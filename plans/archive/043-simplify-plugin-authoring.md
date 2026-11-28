@@ -143,7 +143,7 @@ Gezielt prüfen mit `pnpm nx run tooling-testing:test:unit --testFiles=scripts/c
 
 ### Optionale i18n-Konsolidierung
 
-Der Prüfungspfad bleibt vorerst separat. Das heutige i18n-Inventar ordnet Ressourcen und Quellpfade bewusst unabhängig zu. Seine Umstellung setzt einen nachweislich gleichwertigen Vertrag für serverfrei lesbare Ressourcen, die Legacy-Namespaces und die Quellabdeckung voraus.
+Der nachträglich umgesetzte Check bezieht alle Workspace-Quellpfade und in Node ladbaren Sprachressourcen aus dem validierten Katalog und den Deskriptoren. Er erhält die bisherigen 8.962 definierten Schlüssel und alle zuvor erkannten Aufrufe. Der erweiterte Prüfumfang enthält 9.304 definierte Schlüssel. Negative Prüfungen bestätigen die Erkennung fehlender Schlüssel und kollidierender Ressourcen.
 
 **i18n-Inventar zusammenführen.** `scripts/ci/check-i18n-keys.ts` führt heute Quellen, Namespaces und importierte Ressourcen separat. Die Workspace-Quellwurzeln aus dem validierten Katalog beziehen und Sprachressourcen aus dem vorhandenen Descriptor-Vertrag lesen, soweit sie ohne Browser-Runtime verfügbar sind. Die Fachmodule besitzen die Übersetzungen. Bestehende Legacy-Namespace-Zuordnungen wie `genericItems` und `wasteManagement` einmalig und nachvollziehbar weiterführen. Die bestehende Quellabdeckung und die Erkennung fehlender Schlüssel und Kollisionen mit gezielten Fällen belegen. Externe Plugin-Quellen werden weiterhin über ihren eigenen Qualitätsvertrag geprüft. `pnpm nx run sva-studio-react:check:i18n` muss mit dem vollständigen bisherigen Prüfumfang erfolgreich sein.
 

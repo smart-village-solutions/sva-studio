@@ -33,6 +33,7 @@ export default defineConfig({
       '../../scripts/ci/run-integration-gate.test.ts',
       '../../scripts/ci/check-db-schema-snapshot.test.ts',
       '../../scripts/ci/check-documentation.test.ts',
+        '../../scripts/ci/check-i18n-keys.test.ts',
       '../../scripts/ci/wiki-publication.test.ts',
       '../../scripts/ci/database-restore-workflow-contract.test.ts',
       '../../scripts/ci/pr-review-intake.test.ts',

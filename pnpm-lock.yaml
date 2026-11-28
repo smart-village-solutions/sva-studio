@@ -109,6 +109,9 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: ^1.43.0
         version: 1.43.0
+      '@sva/plugin-sdk':
+        specifier: workspace:*
+        version: link:packages/plugin-sdk
       '@tailwindcss/postcss':
         specifier: 4.3.3
         version: 4.3.3

@@ -132,6 +132,7 @@
     "@opentelemetry/sdk-metrics": "^2.12.0",
     "@opentelemetry/sdk-node": "^0.222.0",
     "@opentelemetry/semantic-conventions": "^1.43.0",
+    "@sva/plugin-sdk": "workspace:*",
     "@tailwindcss/postcss": "4.3.3",
     "@types/mdast": "4.0.4",
     "@types/node": "^25.6.0",

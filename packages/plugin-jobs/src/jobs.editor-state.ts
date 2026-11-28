@@ -14,7 +14,14 @@ import {
 import { useEditorData, useEditorLoads, type JobEditorData } from './jobs.editor-data.js';
 import { jobTranslationsDe } from './plugin.translations.de.js';
 
-function rejectionMessage(code: string | undefined): string {
+function getRejectionMessage(error: unknown, kind: JobPending['kind'], recover: boolean) {
+  if (recover) return undefined;
+  const rejected =
+    kind === 'delete'
+      ? Boolean(jobDeleteRejection(error))
+      : readMainserverMutationFailureOutcome(error) === 'not_applied';
+  if (!rejected) return undefined;
+  const code = error instanceof MainserverApiError ? error.code : undefined;
   return code && Object.prototype.hasOwnProperty.call(jobTranslationsDe.errors, code)
     ? `errors.${code}`
     : 'messages.saveError';
@@ -79,15 +86,11 @@ function useEditorCommit({
       }
       setMessage('messages.saved');
     } catch (error) {
-      const rejected =
-        operation.kind === 'delete'
-          ? Boolean(jobDeleteRejection(error))
-          : readMainserverMutationFailureOutcome(error) === 'not_applied';
-      if (!recover && rejected) {
-        const code = error instanceof MainserverApiError ? error.code : undefined;
+      const rejection = getRejectionMessage(error, operation.kind, recover);
+      if (rejection) {
         sessionStorage.removeItem(key);
         setPending(undefined);
-        setFailure(rejectionMessage(code));
+        setFailure(rejection);
       } else
         setFailure(operation.kind === 'delete' ? 'messages.deleteUnknown' : 'messages.unknown');
     } finally {

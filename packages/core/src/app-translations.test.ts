@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   readDeepLSettings,
+  readSsfTranslationSettings,
+  isSsfTranslationTarget,
+  isSsfTranslationApiKey,
+  isSsfTranslationLocaleList,
+  parseSsfTranslationOrigin,
   deepLTargetCode,
   canonicalCatalogJson,
   catalogDigest,
@@ -345,6 +350,62 @@ describe('DeepL settings', () => {
       'zh-Hant',
     ]);
     expect(() => validateCatalogLocales(['de', 'pt-br'])).toThrow();
+  });
+});
+
+describe('SSF translation settings', () => {
+  const config = {
+    origin: ' https://translation.example.invalid/ ',
+    revision: 'revision-1',
+    credentialRevision: 'credential-1',
+    verifiedCredentialRevision: 'credential-1',
+    selectedLocales: ['en'],
+    availableLanguages: ['en', 'fr'],
+  };
+
+  it('normalizes the origin and retains the translation and credential revisions', () => {
+    expect(readSsfTranslationSettings(config)).toEqual({
+      ...config,
+      origin: 'https://translation.example.invalid',
+    });
+    expect(
+      readSsfTranslationSettings({ ...config, verifiedCredentialRevision: null })
+    ).toHaveProperty('verifiedCredentialRevision', undefined);
+  });
+
+  it('accepts plain provider origins and validates API key format', () => {
+    for (const input of [
+      'http://translation.example.invalid',
+      'https://translation.example.invalid/path',
+      'https://translation.example.invalid?mode=test',
+      'https://user@translation.example.invalid',
+      'bad-url',
+    ]) {
+      expect(parseSsfTranslationOrigin(input)).toBeUndefined();
+    }
+    expect(isSsfTranslationApiKey('fixture-key')).toBe(true);
+    for (const key of ['', 'key with space', 'key\nwith-newline', 'x'.repeat(4097)]) {
+      expect(isSsfTranslationApiKey(key)).toBe(false);
+    }
+  });
+
+  it('validates translated targets and rejects invalid settings', () => {
+    expect(isSsfTranslationTarget('en')).toBe(true);
+    for (const locale of ['de', 'pt-BR', 'unknown', undefined]) {
+      expect(isSsfTranslationTarget(locale)).toBe(false);
+    }
+    expect(isSsfTranslationLocaleList([])).toBe(true);
+    expect(isSsfTranslationLocaleList(Array.from({ length: 501 }, () => 'en'))).toBe(false);
+    for (const values of [
+      { origin: {} },
+      { revision: null },
+      { credentialRevision: null },
+      { selectedLocales: ['en', 'en'] },
+      { availableLanguages: ['de'] },
+      { availableLanguages: 'en' },
+    ]) {
+      expect(readSsfTranslationSettings({ ...config, ...values })).toBeUndefined();
+    }
   });
 });
 

@@ -1,95 +1,87 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { DEFAULT_LOCALE, i18nResources } from '../../apps/sva-studio-react/src/i18n/resources';
-import { appTranslationsPlugin } from '../../packages/plugin-app-translations/src/descriptor';
-import { pluginCockpitCardsTranslations } from '../../packages/plugin-cockpit-cards/src/plugin.translations';
-import { pluginEventsTranslations } from '../../packages/plugin-events/src/plugin.translations';
-import { pluginFaqTranslations } from '../../packages/plugin-faq/src/plugin.translations';
-import { pluginGenericItemsTranslations } from '../../packages/plugin-generic-items/src/plugin.translations';
-import { pluginJobsTranslations } from '../../packages/plugin-jobs/src/plugin.translations';
-import { pluginNewsTranslations } from '../../packages/plugin-news/src/plugin.translations';
-import { pluginPoiTranslations } from '../../packages/plugin-poi/src/plugin.translations';
-import { pluginProjectsTranslations } from '../../packages/plugin-projects/src/plugin.translations';
-import { ivCampusTranslations } from '../../packages/plugin-ivcampus/src/translations';
-import { searchTranslations } from '../../packages/plugin-search/src/plugin.translations';
-import { pluginSurveysTranslations } from '../../packages/plugin-surveys/src/plugin.translations';
-import { toursTranslations } from '../../packages/plugin-tours/src/plugin.translations';
-import { pluginConstructionSitesTranslations } from '../../packages/plugin-construction-sites/src/plugin.translations';
-import { pluginVouchersTranslations } from '../../packages/plugin-vouchers/src/plugin.translations';
-import { wasteManagementPluginTranslations } from '../../packages/plugin-waste-management/src/plugin.translations';
+import {
+  definePluginManifest,
+  mergePluginTranslations,
+  type PluginDescriptor,
+  type PluginManifest,
+} from '@sva/plugin-sdk';
+import rawPluginCatalog from '../../apps/sva-studio-react/plugin-catalog.json';
+import { DEFAULT_LOCALE, i18nResources } from '../../apps/sva-studio-react/src/i18n/resources.js';
+import {
+  createMergeTracker,
+  mergePluginLocaleResources,
+  type TranslationRecord,
+} from '../../apps/sva-studio-react/src/i18n/resources-merge.js';
+import {
+  isWorkspacePluginCatalogEntry,
+  parsePluginCatalogConfig,
+  type WorkspacePluginCatalogConfigEntry,
+} from '../../apps/sva-studio-react/src/lib/plugin-catalog-config.js';
+import {
+  extractPluginDefinition,
+  getWorkspacePluginDescriptorCandidates,
+} from '../../apps/sva-studio-react/src/lib/plugin-catalog-loader.js';
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = path.resolve(SCRIPT_DIR, '../..');
+const PROJECT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx']);
-const I18N_USAGE_PATTERN = /\b(?:t|pt)\(\s*(['"`])([^'"`]+)\1/g;
+const I18N_USAGE_PATTERN = /\b(t|pt)\(\s*(['"`])([^'"`]+)\2(?=\s*[,)])/g;
 
-export const SOURCE_ROOTS = [
-  'apps/sva-studio-react/src',
-  'packages/plugin-app-translations/src',
-  'packages/plugin-news/src',
-  'packages/plugin-events/src',
-  'packages/plugin-faq/src',
-  'packages/plugin-generic-items/src',
-  'packages/plugin-cockpit-cards/src',
-  'packages/plugin-poi/src',
-  'packages/plugin-construction-sites/src',
-  'packages/plugin-jobs/src',
-  'packages/plugin-projects/src',
-  'packages/plugin-surveys/src',
-  'packages/plugin-tours/src',
-  'packages/plugin-search/src',
-  'packages/plugin-ivcampus/src',
-  'packages/plugin-waste-management/src',
-] as const;
+const legacyNamespaces = new Map([
+  ['app-translations', 'appTranslations.ui'],
+  ['generic-items', 'genericItems'],
+  ['waste-management', 'wasteManagement'],
+]);
 
-const SOURCE_ROOT_CONFIGS = [
-  { relativeRoot: 'apps/sva-studio-react/src', namespace: null },
-  { relativeRoot: 'packages/plugin-app-translations/src', namespace: 'appTranslations.ui' },
-  { relativeRoot: 'packages/plugin-news/src', namespace: 'news' },
-  { relativeRoot: 'packages/plugin-events/src', namespace: 'events' },
-  { relativeRoot: 'packages/plugin-faq/src', namespace: 'faq' },
-  { relativeRoot: 'packages/plugin-generic-items/src', namespace: 'genericItems' },
-  { relativeRoot: 'packages/plugin-cockpit-cards/src', namespace: 'cockpit-cards' },
-  { relativeRoot: 'packages/plugin-poi/src', namespace: 'poi' },
-  { relativeRoot: 'packages/plugin-construction-sites/src', namespace: 'construction-sites' },
-  { relativeRoot: 'packages/plugin-jobs/src', namespace: 'jobs' },
-  { relativeRoot: 'packages/plugin-projects/src', namespace: 'projects' },
-  { relativeRoot: 'packages/plugin-surveys/src', namespace: 'surveys' },
-  { relativeRoot: 'packages/plugin-tours/src', namespace: 'tours' },
-  { relativeRoot: 'packages/plugin-search/src', namespace: 'search' },
-  { relativeRoot: 'packages/plugin-ivcampus/src', namespace: 'ivcampus' },
-  { relativeRoot: 'packages/plugin-waste-management/src', namespace: 'wasteManagement' },
-] as const;
+export const resolveTranslationSources = (catalog: unknown) => [
+  { relativeRoot: 'apps/sva-studio-react/src', namespace: null, relativeT: false },
+  ...parsePluginCatalogConfig(catalog)
+    .filter(isWorkspacePluginCatalogEntry)
+    .map((entry) => ({
+      relativeRoot: `${entry.sourceRef}/src`,
+      namespace: legacyNamespaces.get(entry.pluginId) ?? entry.pluginId,
+      // Voucher form and editor helpers pass their plugin-scoped translator as t.
+    relativeT: entry.pluginId === 'vouchers',
+    })),
+];
 
-const pluginTranslationResources = [
-  appTranslationsPlugin.translations ?? {},
-  pluginNewsTranslations,
-  pluginEventsTranslations,
-  pluginFaqTranslations,
-  pluginGenericItemsTranslations,
-  pluginCockpitCardsTranslations,
-  pluginPoiTranslations,
-  pluginProjectsTranslations,
-  pluginSurveysTranslations,
-  toursTranslations,
-  searchTranslations,
-  ivCampusTranslations,
-  pluginVouchersTranslations,
-  pluginConstructionSitesTranslations,
-  pluginJobsTranslations,
-  wasteManagementPluginTranslations,
-] as const;
+const loadWorkspaceDescriptor = async ({
+  pluginId,
+  sourceRef,
+}: WorkspacePluginCatalogConfigEntry) => {
+  const root = path.join(PROJECT_ROOT, sourceRef);
+  const manifest = definePluginManifest(
+    JSON.parse(await readFile(path.join(root, 'plugin.manifest.json'), 'utf8')) as PluginManifest
+  );
+  const entry = getWorkspacePluginDescriptorCandidates(manifest)
+    .filter((candidate) => candidate.startsWith('src/'))
+    .map((candidate) => path.join(root, candidate))
+    .find(existsSync);
+  if (manifest.pluginId !== pluginId || (manifest.entryPoints.descriptor && !entry)) {
+    throw new Error(`plugin_i18n_descriptor_invalid:${pluginId}`);
+  }
+  if (!entry) return undefined;
+  const descriptor = extractPluginDefinition(await import(pathToFileURL(entry).href));
+  if (descriptor?.id !== pluginId) throw new Error(`plugin_i18n_descriptor_invalid:${pluginId}`);
+  return descriptor;
+};
+
+export const loadWorkspaceDescriptors = async (catalog: unknown = rawPluginCatalog) =>
+  Promise.all(
+    parsePluginCatalogConfig(catalog)
+      .filter(isWorkspacePluginCatalogEntry)
+      .map(loadWorkspaceDescriptor)
+  );
 
 type TranslationNode = Readonly<Record<string, unknown>>;
-type SourceFileContext = Readonly<{
-  filePath: string;
-  namespace: string | null;
-}>;
 type TranslationKeyExtractionOptions = Readonly<{
   namespace?: string | null;
+  relativeT?: boolean;
 }>;
+type SourceFileContext = Readonly<{ filePath: string }> & TranslationKeyExtractionOptions;
 
 const flattenTranslationKeys = (input: TranslationNode, prefix = ''): string[] => {
   const keys: string[] = [];
@@ -114,7 +106,7 @@ const isTestSourceFile = (fileName: string): boolean => /\.(?:test|spec)\.[jt]sx
 
 const collectSourceFiles = async (
   directory: string,
-  namespace: string | null
+  options: TranslationKeyExtractionOptions
 ): Promise<SourceFileContext[]> => {
   const entries = await readdir(directory, { withFileTypes: true });
   const files: SourceFileContext[] = [];
@@ -123,7 +115,7 @@ const collectSourceFiles = async (
     const entryPath = path.join(directory, entry.name);
 
     if (entry.isDirectory()) {
-      files.push(...(await collectSourceFiles(entryPath, namespace)));
+      files.push(...(await collectSourceFiles(entryPath, options)));
       continue;
     }
 
@@ -139,7 +131,7 @@ const collectSourceFiles = async (
       continue;
     }
 
-    files.push({ filePath: entryPath, namespace });
+    files.push({ filePath: entryPath, ...options });
   }
 
   return files;
@@ -154,13 +146,13 @@ export const collectTranslationKeysFromSource = (
   const keyMatches = new Set<string>();
 
   for (const match of sourceCode.matchAll(I18N_USAGE_PATTERN)) {
-    const functionName = match[0]?.startsWith('pt(') ? 'pt' : 't';
-    const key = match[2]?.trim();
+    const [, functionName, , literal] = match;
+    const key = literal?.trim();
     if (!key || key.includes('${')) {
       continue;
     }
 
-    if (functionName === 'pt' && options.namespace) {
+    if ((functionName === 'pt' || options.relativeT) && options.namespace) {
       keyMatches.add(`${options.namespace}.${key}`);
       continue;
     }
@@ -176,9 +168,9 @@ const collectUsedTranslationKeys = async (
 ): Promise<Map<string, Set<string>>> => {
   const usedByFile = new Map<string, Set<string>>();
 
-  for (const { filePath, namespace } of files) {
+  for (const { filePath, ...options } of files) {
     const sourceCode = await readFile(filePath, 'utf8');
-    const keyMatches = collectTranslationKeysFromSource(sourceCode, { namespace });
+    const keyMatches = collectTranslationKeysFromSource(sourceCode, options);
 
     if (keyMatches.size > 0) {
       usedByFile.set(filePath, keyMatches);
@@ -227,15 +219,25 @@ const ensureLocaleParity = (): string[] => {
   return problems;
 };
 
-export const collectAvailableKeys = (): Set<string> => {
-  const availableKeys = new Set(flattenTranslationKeys(i18nResources[DEFAULT_LOCALE]));
-
-  for (const resources of pluginTranslationResources) {
-    for (const key of flattenTranslationKeys(resources[DEFAULT_LOCALE] as TranslationNode)) {
-      availableKeys.add(key);
-    }
-  }
-
+export const collectAvailableKeys = (
+  descriptors: readonly (
+    Pick<PluginDescriptor, 'id' | 'displayName' | 'translations'> | undefined
+  )[]
+): Set<string> => {
+  const definitions = descriptors.flatMap((descriptor) =>
+    descriptor ? [{ ...descriptor, routes: [] }] : []
+  );
+  const pluginResources = mergePluginTranslations(definitions);
+  const tracker = createMergeTracker(['de', 'en'] as const);
+  const mergeLocale = (locale: keyof typeof i18nResources) =>
+    mergePluginLocaleResources({
+      locale,
+      source: (pluginResources[locale] ?? {}) as TranslationRecord,
+      target: i18nResources[locale],
+      tracker,
+    }).mergedLocaleResource;
+  const availableKeys = new Set(flattenTranslationKeys(mergeLocale(DEFAULT_LOCALE)));
+  mergeLocale('en');
   return availableKeys;
 };
 
@@ -243,14 +245,14 @@ const run = async (): Promise<void> => {
   const parityProblems = ensureLocaleParity();
 
   const fileGroups = await Promise.all(
-    SOURCE_ROOT_CONFIGS.map(({ relativeRoot, namespace }) =>
-      collectSourceFiles(resolveSourceRoot(relativeRoot), namespace)
+    resolveTranslationSources(rawPluginCatalog).map(({ relativeRoot, ...options }) =>
+      collectSourceFiles(resolveSourceRoot(relativeRoot), options)
     )
   );
   const files = fileGroups.flat();
   const usedByFile = await collectUsedTranslationKeys(files);
 
-  const availableKeys = collectAvailableKeys();
+  const availableKeys = collectAvailableKeys(await loadWorkspaceDescriptors());
   const missingUsageKeys: string[] = [];
 
   for (const [filePath, keys] of usedByFile.entries()) {
@@ -287,8 +289,10 @@ const run = async (): Promise<void> => {
   );
 };
 
-void run().catch((error: unknown) => {
-  console.error('i18n-Key-Check fehlgeschlagen (unerwarteter Fehler).');
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void run().catch((error: unknown) => {
+    console.error('i18n-Key-Check fehlgeschlagen (unerwarteter Fehler).');
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  });
+}

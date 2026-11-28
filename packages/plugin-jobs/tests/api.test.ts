@@ -8,7 +8,7 @@ import {
   listJobCategories,
   readJobPending,
   jobRequestHash,
-  jobRejection,
+  jobDeleteRejection,
 } from '../src/jobs.api.js';
 import { createJobDefaults } from '../src/contract.js';
 afterEach(() => {
@@ -83,9 +83,9 @@ describe('Job HTTP client', () => {
     expect(await jobRequestHash({ recover: true, inputHash: 'a'.repeat(64) })).toMatch(
       /^[a-f0-9]{64}$/
     );
-    expect(jobRejection(new MainserverApiError('forbidden'))).toBe('forbidden');
-    expect(jobRejection(new MainserverApiError('job_outcome_unknown'))).toBeUndefined();
-    expect(jobRejection(new TypeError())).toBeUndefined();
+    expect(jobDeleteRejection(new MainserverApiError('forbidden'))).toBe('forbidden');
+    expect(jobDeleteRejection(new MainserverApiError('job_outcome_unknown'))).toBeUndefined();
+    expect(jobDeleteRejection(new TypeError())).toBeUndefined();
   });
   it('obtains a fresh delete context after reload and sends the original operation without retries', async () => {
     const mock = vi

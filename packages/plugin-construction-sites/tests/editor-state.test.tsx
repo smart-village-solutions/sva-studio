@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MainserverApiError, publishSessionAccessSnapshot } from '@sva/plugin-sdk';
+import { publishSessionAccessSnapshot, requestMainserverJson } from '@sva/plugin-sdk';
 import { createConstructionSiteDefaults } from '../src/contract.js';
 import { useConstructionSiteEditor } from '../src/construction-sites.editor-state.js';
 const api = vi.hoisted(() => ({ save: vi.fn(), get: vi.fn(), categories: vi.fn() }));
@@ -10,6 +10,15 @@ vi.mock('../src/construction-sites.api.js', async (original) => ({
   getConstructionSite: api.get,
   listConstructionSiteCategories: api.categories,
 }));
+const mutationRejection = (code: string, outcome: 'not_applied' | 'unknown' = 'not_applied') =>
+  requestMainserverJson({
+    url: '/mutation-test',
+    fetch: async () =>
+      Response.json(
+        { error: code },
+        { status: 409, headers: { 'X-SVA-Mutation-Outcome': outcome } }
+      ),
+  }).catch((error: unknown) => error);
 beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
@@ -106,7 +115,7 @@ describe('construction site editor operations', () => {
   });
   it('preserves the draft after a concurrent update and allows correction without retrying an unknown outcome', async () => {
     api.get.mockResolvedValue({ data: record, access: { 'construction-sites.update': true } });
-    api.save.mockRejectedValueOnce(new MainserverApiError('construction_site_content_conflict'));
+    api.save.mockRejectedValueOnce(await mutationRejection('construction_site_content_conflict'));
     const { result } = renderHook(() => useConstructionSiteEditor('123', 'conflict'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.change('title', 'My changes'));
@@ -114,6 +123,20 @@ describe('construction site editor operations', () => {
     expect(result.current.draft.title).toBe('My changes');
     expect(result.current.pending).toBeUndefined();
     expect(result.current.failure).toBe('errors.construction_site_content_conflict');
+  });
+  it('keeps the original operation when a familiar error code has an unknown outcome', async () => {
+    api.save.mockRejectedValueOnce(await mutationRejection('construction_site_content_conflict', 'unknown'));
+    const { result } = renderHook(() => useConstructionSiteEditor(undefined, 'unknown-conflict'));
+    act(() => {
+      result.current.change('title', 'Road');
+    });
+    await act(async () => result.current.save());
+    const operation = result.current.pending;
+    expect(operation).toBeDefined();
+    expect(result.current.failure).toBe('messages.unknown');
+    await act(async () => result.current.save());
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(result.current.pending).toEqual(operation);
   });
   it('never turns a failed detail load into a create request', async () => {
     api.get.mockRejectedValue(new Error('offline'));
@@ -174,7 +197,7 @@ describe('construction site editor operations', () => {
   ])('keeps an unknown create blocked when recovery is rejected: %s', async (code) => {
     api.save
       .mockRejectedValueOnce(new TypeError('network'))
-      .mockRejectedValueOnce(new MainserverApiError(code));
+      .mockRejectedValueOnce(await mutationRejection(code));
     const { result } = renderHook(() => useConstructionSiteEditor(undefined, 'denied-recovery'));
     act(() => result.current.change('title', 'Road'));
     await act(async () => result.current.save());
@@ -186,8 +209,24 @@ describe('construction site editor operations', () => {
     expect(sessionStorage.length).toBe(1);
   });
 
+  it.each([
+    'missing_credentials',
+    'organization_mainserver_credentials_missing',
+    'identity_provider_unavailable',
+  ])('keeps a draft editable when the host rejects the write: %s', async (code) => {
+    api.save.mockRejectedValueOnce(await mutationRejection(code)).mockResolvedValue(record);
+    const { result } = renderHook(() => useConstructionSiteEditor(undefined, code));
+    act(() => result.current.change('title', 'Road'));
+    await act(async () => result.current.save());
+    expect(result.current.draft.title).toBe('Road');
+    expect(result.current.pending).toBeUndefined();
+    expect(sessionStorage.length).toBe(0);
+    await act(async () => result.current.save());
+    expect(api.save).toHaveBeenCalledTimes(2);
+    expect(api.save.mock.calls[0]?.[3]).not.toBe(api.save.mock.calls[1]?.[3]);
+  });
   it('keeps the draft when a fresh save is rejected for missing permission', async () => {
-    api.save.mockRejectedValueOnce(new MainserverApiError('forbidden'));
+    api.save.mockRejectedValueOnce(await mutationRejection('forbidden'));
     const { result } = renderHook(() => useConstructionSiteEditor(undefined, 'forbidden'));
     act(() => result.current.change('title', 'Road'));
     await act(async () => result.current.save());
@@ -203,7 +242,7 @@ describe('construction site editor operations', () => {
     'construction_site_incomplete',
     'construction_site_dependents_unsupported',
   ])('keeps a definite pre-write rejection editable: %s', async (code) => {
-    api.save.mockRejectedValueOnce(new MainserverApiError(code)).mockResolvedValue(record);
+    api.save.mockRejectedValueOnce(await mutationRejection(code)).mockResolvedValue(record);
     const { result } = renderHook(() => useConstructionSiteEditor(undefined, code));
     act(() => result.current.change('title', 'Road'));
     await act(async () => result.current.save());

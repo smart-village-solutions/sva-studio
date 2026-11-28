@@ -245,7 +245,7 @@ Modulen der jeweiligen Bausteine.
 - `@sva/iam-governance` bleibt fachlicher Owner der DSR-Exportdatensätze; Self-Service-Exporte verknüpfen diese Datensätze zusätzlich mit einem Host-Job über `studio_job_id`
 - strukturierte Progress-Details wie `processedRows` und `totalRows` bleiben Teil desselben generischen Jobdatensatzes und werden nicht in plugin- oder DSR-spezifische Nebenspeicher ausgelagert
 - eine interne Worker-Anbindung wie Graphile Worker bleibt hinter diesem Hostpfad austauschbar und ist kein Teil öffentlicher Plugin- oder Self-Service-Verträge
-- die Runtime trennt den enqueue-only Zugriff der App von der Ausführung über den dedizierten Datenbank-Principal `sva_job_worker`; Schema-Migrationen gehören ausschließlich zum privilegierten Deploy-One-shot
+- Die Runtime trennt Einreihung und tenantgebundene Erschöpfungsprüfung der App von der Ausführung durch den Datenbank-Principal `sva_job_worker`. Der Standard-Worker prüft in seinem bestehenden 60-Sekunden-Takt beide Task-Lanes. Jobstatus und Historie schließen unter derselben Studio- und Queue-Zeilensperre atomar ab. Schema-Migrationen gehören zum privilegierten Deploy-One-shot.
 
 15. Waste-Server-Komposition (`packages/plugin-waste-management`, `packages/waste-management-runtime`, `packages/auth-runtime`)
 
@@ -320,6 +320,7 @@ Modulen der jeweiligen Bausteine.
   - `apps/sva-studio-react/src/routes/content/*` für Listen- und Editor-UI unter `/admin/content`
   - `apps/sva-studio-react/src/lib/iam-content-list-api.server.ts` als host-geführte Read-Model-Fassade für `GET /api/v1/iam/contents`, die ausschließlich aus der persistierten Projektion `iam.content_list_projection` liest und Mainserver-Typen bei Bedarf serverseitig in diese Projektion refresht
   - die interne Listenprojektion ist entlang ihrer Ownership in Modell, Repository, Source, Read, Authorization, List, Sync und Mutation getrennt; Repository-Details gliedern sich zusätzlich in Schema, Sync-State und statische SQL-Verträge, Source-Details in Loader, Binding und Mutationsquelle sowie Sync in Zustandsableitung und Worker. `iam-content-list-projection.server.ts` bleibt die schmale kompatible Exportfassade
+  - der direkte Mutationspfad und die journalgebundene Reconciliation verwenden für Mainserver-Inhalte dieselbe Ableitung der Eingabe für externe Referenzen und Studio-Historie in `@sva/auth-runtime`. Der Host behält die Listenprojektion. Beide Aufrufer liefern die bereits geprüfte Provider-Identität und ihren gebundenen Mutationskontext.
   - Read besitzt Visibility-SQL, Deduplizierung, Sortierung und Paging; Authorization besitzt Request-Aufbau, Typprüfung, Actor-Auflösung und Item-Access; List orchestriert Snapshot-Vorbereitung, Blocking-Entscheidung und Response-Aufbau
   - Modellentscheidungen bleiben I/O-frei, das Repository besitzt SQL- und Schema-Kompatibilität, die Source besitzt Mainserver-Page-/Detailzugriffe und Binding-Enrichment, Sync besitzt Generationen und Laufregistrierung, Mutation nutzt dieselbe Sync-Queue für gezielte Nachsynchronisation
   - die Mainserver-Projektionspersistenz ist account- und scope-isoliert: Snapshot, Deduplizierung und Sync-State werden über `instanceId`, `actorAccountId`, aktiven Organisationskontext und `contentType` getrennt geführt, damit keine Listenstände oder Fehlerzustände account-übergreifend wiederverwendet werden
@@ -836,6 +837,7 @@ Neu hinzugekommene Bausteine im Change `add-iam-organization-management-hierarch
    - Seed-Lookup, Provider-Update und Persistenz bleiben an dieselbe `instanceId` und dasselbe Keycloak-Subject gebunden; das Provider-Update enthält ausschließlich tatsächlich geänderte Felder. Eine nach den zulässigen Fallbacks weiterhin fehlende E-Mail oder eine fehlgeschlagene erforderliche E-Mail-Reparatur bleibt fail-closed. Fehlende Vor- oder Nachnamen bleiben dagegen optional: Leerzeichen werden vor der IAM-Persistenz als abwesend normalisiert, und nur wenn sämtliche strukturierten Keycloak-Feldfehler ausschließlich schreibgeschützte Vor- oder Nachnamen betreffen, blockiert eine reine Namensreparatur weder Account-Upsert noch Membership. Technische, retrybare, Not-found-, gemischte Validierungs- und unbekannte Fehler bleiben fail-closed. Unvollständige Keycloak-Fehlereinträge ohne `errorMessage` sowie fehlerhaft strukturierte Einträge verwirft der Admin-Client nicht, sondern führt sie mit dem Code `unclassified` und gegebenenfalls ihrem Feld weiter; eine schreibgeschützte Namensablehnung zusammen mit einem solchen Eintrag bleibt damit fail-closed. Es werden keine Default-Namen nach Keycloak oder IAM geschrieben. Logs enthalten nur einen gehashten Subject-Verweis, Ursachen und Reparaturflags.
 7. Medienvertrag (`packages/media`)
    - kanonische Typen für `MediaAsset`, `MediaVariant`, `MediaReference`, Rollen, Sichtbarkeit, Upload- und Processing-Status
+   - MP3 und Bilder verwenden denselben Asset- und Referenzvertrag; `audio` ist ein zusätzlicher Medien-Typ
    - fail-closed Regeln für Löschbarkeit und Referenzierbarkeit
 8. Datenzugriff (`packages/data-repositories`)
    - Medien-Repositories für Assets, Varianten, Referenzen, Upload-Sessions, Quota und Usage-Impact
@@ -1141,6 +1143,8 @@ Details offen.
   den Passwortlink nie.
 
 ### Distributionsgrenze Studio und SSF
+
+Die Workspace-Einträge der benannten Profile und die Auswahl für das Artefakt kommen aus dem validierten Host-Katalog. Die manuelle Deklaration eines Workspace-Plugins erfolgt daher ausschließlich in `apps/sva-studio-react/plugin-catalog.json`. Die Manifestprüfung und Profilzuordnung für installierte Pakete erfolgen über die bestehende Installationsauflösung. Deaktivierte Vorschauen bleiben in der Modulübersicht sichtbar.
 
 Browser-, Server-, Job-, Mainserver- und IAM-Eingaben werden am Build-Zeitpunkt profiliert: `studio` enthält kein SSF, `ssf` ausschließlich SSF und Media. Der bestehende Build kann zusätzlich eine explizite Workspace-Plugin-Menge annehmen. Der Plugin-Katalog erzeugt daraus die statischen Registries; Media bleibt eine Host-Funktion und ist keine Plugin-ID. Das Laufzeit-Manifest hält die normalisierte Auswahl und ihren Fingerabdruck fest.
 

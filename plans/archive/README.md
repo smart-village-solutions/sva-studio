@@ -5,6 +5,10 @@ Planrunden. Aktive Pläne stehen ausschließlich im übergeordneten
 [`plans/README.md`](../README.md). Die Plan-IDs bleiben dauerhaft stabil und
 werden nicht neu vergeben.
 
+## Plugin-Einstieg und Auslieferungsprüfung
+
+[Plan 043](./043-simplify-plugin-authoring.md) dokumentiert den Schnellstart, die gemeinsame Behandlung der Speicherergebnisse und die technische Prüfung der Studio-, SSF- und Custom-Images.
+
 ## CI-Gate-Konsolidierung
 
 | Plan                                          | Titel                                                 | Status |

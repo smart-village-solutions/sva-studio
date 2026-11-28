@@ -4,6 +4,178 @@ Dieser Guide beschreibt den verbindlichen Entwicklungsweg für Studio-Plugins ab
 
 Er beschreibt die verpflichtenden Regeln für Studio-Plugins sowie den kanonischen Dev-, Publish- und Installationspfad. Ein Plugin wird nicht mehr über harte Imports in `apps/sva-studio-react` registriert, sondern über Manifest plus Katalogeintrag in einen hostvalidierten Snapshot materialisiert.
 
+## Schnellstart für Workspace-Plugins
+
+Für eine **geschützte Studio-Seite** verwende die Basisvorlage. Für **redaktionelle Datensätze** ergänze das CRUD-Muster. Eigene Request- oder Job-Handler folgen den [serverseitigen Plugin-Handlern](#serverseitige-plugin-handler). Separat versionierte Pakete verwenden den [Installationsworkflow](#publish--und-installationsworkflow).
+
+### Geschützte Studio-Seite
+
+`studio-example` ist die Beispiel-ID. Verwende eine freie ID und ersetze sie konsistent in Paketname, Nx-Projekt, Manifest, Route, Übersetzungsnamespace, Action und Host-Einträgen. Die Seite hat eine Route unter `/plugins/studio-example`. Für den direkten Aufruf braucht das Konto das aktive Modul und die Action `studio-example.read`.
+
+```text
+packages/plugin-studio-example/
+  package.json
+  project.json
+  plugin.manifest.json
+  publiccode.yml
+  tsconfig.json
+  tsconfig.lib.json
+  vitest.config.ts
+  src/descriptor.ts
+  src/index.tsx
+  src/translations.ts
+  tests/plugin.test.ts
+```
+
+Übernimm die [Paketkonfiguration](../../packages/plugin-faq/package.json) und die [Nx-Konfiguration](../../packages/plugin-faq/project.json) aus dem FAQ-Plugin. Verwende auch `tsconfig.json`, `tsconfig.lib.json` und `vitest.config.ts` aus diesem Paket. Ändere in diesen Dateien alle Vorkommen von `plugin-faq` in `plugin-studio-example`. Die Paketliste enthält `dist`, `plugin.manifest.json` und `publiccode.yml`. Der Root-Export verwendet `./dist/index.js` und `./dist/index.d.ts`. Übernimm den Manifest-Export und die Abhängigkeiten auf `@sva/plugin-sdk` und `@sva/studio-ui-react` mit `workspace:*`. Entferne fachliche Abhängigkeiten und zusätzliche FAQ-Exporte. Die React- und Router-Peer-Dependencies entsprechen dem Host. Orientiere dich für `publiccode.yml` an [ivCampus](../../packages/plugin-ivcampus/publiccode.yml) und ersetze Modulname, Beschreibungen und Features durch die Informationen des neuen Moduls.
+
+`plugin.manifest.json`
+
+```json
+{
+  "pluginId": "studio-example",
+  "manifestVersion": 1,
+  "extensionTier": "feature",
+  "tenantActivationPolicy": "optional",
+  "version": "0.0.1",
+  "sdkVersion": "0.0.1",
+  "hostCompatibility": { "studioVersionRange": "^0.0.1" },
+  "entryPoints": {
+    "descriptor": "./dist/descriptor.js",
+    "browser": "./dist/index.js"
+  }
+}
+```
+
+`src/translations.ts`
+
+```ts
+export const studioExampleTranslations = {
+  de: { 'studio-example': { title: 'Beispielseite', read: 'Beispielseite lesen' } },
+  en: { 'studio-example': { title: 'Example page', read: 'Read example page' } },
+};
+```
+
+`src/descriptor.ts`
+
+```ts
+import {
+  definePluginActions,
+  definePluginModuleIamContract,
+  definePluginPermissions,
+  type PluginDescriptor,
+} from '@sva/plugin-sdk';
+
+import { studioExampleTranslations } from './translations.js';
+
+const access = {
+  kind: 'tenant',
+  moduleId: 'studio-example',
+  actions: { mode: 'allOf', values: ['studio-example.read'] },
+} as const;
+
+export const studioExampleDescriptor: PluginDescriptor = {
+  id: 'studio-example',
+  displayName: 'Beispielseite',
+  permissions: definePluginPermissions('studio-example', [
+    { id: 'studio-example.read', titleKey: 'studio-example.read' },
+  ]),
+  actions: definePluginActions('studio-example', [
+    { id: 'studio-example.read', titleKey: 'studio-example.read', accessRequirement: access },
+  ]),
+  moduleIam: definePluginModuleIamContract('studio-example', {
+    moduleId: 'studio-example',
+    permissionIds: ['studio-example.read'],
+    systemRoles: [{ roleName: 'system_admin', permissionIds: ['studio-example.read'] }],
+  }),
+  navigation: [],
+  routes: [{
+    id: 'studio-example.page',
+    path: '/plugins/studio-example',
+    documentation: { kind: 'page', id: 'studio-example.page', pageType: 'detail' },
+    actionId: 'studio-example.read',
+    accessRequirement: access,
+  }],
+  contentHistory: { mode: 'none', reasonCode: 'no_editorial_records' },
+  translations: studioExampleTranslations,
+};
+```
+
+`src/index.tsx`
+
+```tsx
+import { usePluginTranslation, type PluginDefinition } from '@sva/plugin-sdk';
+import { StudioPageTitle } from '@sva/studio-ui-react';
+
+import { studioExampleDescriptor } from './descriptor.js';
+
+function ExamplePage() {
+  const pt = usePluginTranslation('studio-example');
+  return <StudioPageTitle>{pt('title')}</StudioPageTitle>;
+}
+
+export const studioExample: PluginDefinition = {
+  ...studioExampleDescriptor,
+  routes: studioExampleDescriptor.routes.map((route) => ({ ...route, component: ExamplePage })),
+};
+```
+
+`tests/plugin.test.ts`
+
+```ts
+import { expect, it } from 'vitest';
+
+import { studioExample } from '../src/index.js';
+
+it('binds the page to its tenant module and read action', () => {
+  expect(studioExample.routes).toEqual([
+    expect.objectContaining({
+      path: '/plugins/studio-example',
+      actionId: 'studio-example.read',
+      accessRequirement: {
+        kind: 'tenant',
+        moduleId: 'studio-example',
+        actions: { mode: 'allOf', values: ['studio-example.read'] },
+      },
+      component: expect.any(Function),
+    }),
+  ]);
+  expect(studioExample.moduleIam?.permissionIds).toContain('studio-example.read');
+});
+```
+
+**Im lokalen Host laden.**
+
+1. Verknüpfe das Workspace-Paket über `pnpm --filter sva-studio-react add '@sva/plugin-studio-example@workspace:*'`. Prüfe die App-Dependency und den Lockfile-Eintrag. Ergänze einen Workspace-Eintrag in `apps/sva-studio-react/plugin-catalog.json`. Verwende `pluginId: studio-example`, `sourceType: workspace`, `enabled: true` und `sourceRef: packages/plugin-studio-example`, wie beim dortigen ivCampus-Eintrag.
+2. Stelle die Sprachressourcen am Descriptor bereit und verwende für `pt()` den Plugin-Namespace. Der Check liest die Workspace-Quellpfade und Ressourcen aus dem Katalog und den in Node ladbaren Deskriptoren. Bei der Registrierung eines weiteren Plugins ist dafür kein Eintrag im Prüfsystem erforderlich. Das Studio-Image leitet seine Workspace-Auswahl und das Sollinventar ebenfalls aus dem Katalog des Quellcommits ab.
+3. Führe die gezielten Plugin- und Host-Prüfungen aus. Ergänze für die Host-Abnahme in `apps/sva-studio-react/src/lib/plugin-catalog.server.test.ts` eine Assertion auf die registrierte Route und Action wie beim vorhandenen ivCampus-Beispiel.
+4. Starte den lokalen Host gemäß [CONTRIBUTING](../../CONTRIBUTING.md). Weise einer lokalen Testinstanz das Modul zu und vergebe die Lese-Action über eine Testrolle. Öffne die Route direkt einmal mit dieser Rolle und einmal mit einem Konto in derselben Instanz ohne die Lese-Action. Die Seite ist im ersten Fall erreichbar und der Host verweigert im zweiten Fall den Zugriff. Ein übersetzter Seitentitel bestätigt den geladenen Namespace.
+5. Erzeuge und prüfe den Dokumentationskatalog für die neue Route. Die `documentation.id` verweist auf die registrierte Seite. Ergänze die zugehörigen Hilfemetadaten nach dem [vorhandenen Seitenmuster](../../packages/plugin-ivcampus/src/descriptor.ts).
+
+```sh
+pnpm nx run plugin-studio-example:test:types
+pnpm nx run plugin-studio-example:test:unit --testFiles=tests/plugin.test.ts
+pnpm nx run sva-studio-react:test:unit:server --testFiles=src/lib/plugin-catalog.server.test.ts
+pnpm nx run sva-studio-react:check:i18n
+pnpm nx run sva-studio-react:documentation-catalog
+pnpm nx run sva-studio-react:check:documentation-catalog
+pnpm nx run sva-studio-react:serve
+```
+
+Wenn das Modul sichtbar ist und die Seite dennoch gesperrt bleibt, prüfe zuerst Modulzuweisung, effektive Lese-Action und den registrierten Routenpfad. Erscheint ein Übersetzungsschlüssel, prüfe den Namespace in Descriptor und Sprachressourcen sowie den Aufruf von `usePluginTranslation`. Bei eigener Server-Integration weist `missing_plugin_server_module_factory` auf den [Pflicht-Export des Server-Entrypoints](#pflicht-export) hin.
+
+### CRUD und Host-Historie ergänzen
+
+Für Create und Update mit Ergebnisprüfung zeigen Stellenanzeigen und Baustellen den Ablauf für [ungewisse Schreibausgänge](#ungewisse-schreibausgänge-prüfen).
+
+Die [FAQ-Definition](../../packages/plugin-faq/src/plugin.tsx) zeigt den vollständigen Anschluss für Inhaltsliste, Detailseite und Editor. Verwende `createStandardContentPluginDefinition` mit dem eigenen Namespace, Inhaltstyp und den benötigten Actions. Wähle die fachlichen Felder in [Modell und Validierung](../../packages/plugin-faq/src/faq.model.ts), binde sie im [Editor](../../packages/plugin-faq/src/faq-editor-view.tsx) an und passe den [API-Client](../../packages/plugin-faq/src/faq.api.ts) an den tatsächlichen Fachvertrag an. Validierung und Feldzuordnung müssen zum Provider-Vertrag passen. Der [FAQ-History-Tab](../../packages/plugin-faq/src/faq.detail-history-tab.tsx) zeigt, wie du den eigenen Inhaltstyp an `fetchIamContentHistory` und `StudioContentHistory` übergibst. Für den Lesezugriff auf die Historie gilt `content.readHistory` im Instance- und Ownership-Scope.
+
+Ergänze als lokale Probe ein Feld, das durch ein vorhandenes Provider-Attribut oder einen dafür vorgesehenen Payload-Wert getragen wird. Gib einem optionalen Textfeld beim Anlegen und beim Laden älterer Datensätze denselben leeren Formularwert. Prüfe, dass das unveränderte Formular ohne Warnung verlassen werden kann. Prüfe dann eine ungültige Eingabe auf sichtbare Feldrückmeldung und eine gültige Eingabe auf erfolgreichen Write. Öffne den Datensatz erneut und prüfe den gespeicherten Feldwert sowie den zugehörigen Eintrag in der Host-Historie. Verwende die vorhandenen FAQ-Tests als Vorlage.
+
+```sh
+pnpm nx run plugin-faq:test:unit --testFiles=tests/plugin.test.ts --testFiles=tests/faq.model.test.ts --testFiles=tests/faq.detail-history-tab.test.tsx
+```
+
 ## Zielbild
 
 Studio-Plugins sind eigenständige Packages mit `scope:plugin`. Sie hängen fachlich vom öffentlichen Plugin-SDK-Vertrag ab, können gemeinsame React-UI aus `@sva/studio-ui-react` nutzen und werden vom Host über einen konfigurierten Plugin-Katalog geladen.
@@ -750,6 +922,33 @@ Vor einer Editormigration ist eine Feldmatrix für harte, kontrollierte, Passthr
 Der Browser-Einstieg darf die bestehenden `contentTypes` seines Descriptors um `mutations.delete` und `mutations.status` ergänzen. Jeder Beitrag nennt eine im eigenen Plugin deklarierte `requiredAction` und einen `execute`-Handler mit Content-ID und `MainserverActingPrincipalType`; Statusbeiträge nennen zusätzlich eindeutige `supportedStatuses`. `requiresMainserverMutationAction: true` erhält die zusätzliche Laufzeitfreigabe der Survey-Mutationen. Die Registry prüft Deklarationen und Handler-Verfügbarkeit, nicht Funktionskörper.
 
 Handler verwenden bestehende Plugin-API-Clients. Bei Read-Merge-Write erhalten sie alle übrigen Felder; Event-/POI-Detailabweichungen mit möglicher Schreibwirkung müssen vor dem Update abbrechen. Node-Descriptor, Manifest und Job-Einstiege enthalten keine Browserhandler. Die gemeinsame Liste orchestriert Dialoge, Berechtigungsanzeige, Bulk-Ergebnisse und Refresh; fehlende Beiträge haben keinen ausführbaren Fallback.
+
+### Ungewisse Schreibausgänge prüfen
+
+Stellenanzeigen und Baustellen unterstützen die Ergebnisprüfung über ihre Fachrouten. Der Host kennzeichnet bestätigte Ablehnungen mit `X-SVA-Mutation-Outcome: not_applied`. `createMainserverCrudClient` übernimmt das Signal in den Fehler. In der Fehlerbehandlung eines Speicherversuchs entscheidest du damit, ob der technische Vorgang freigegeben werden kann.
+
+```ts
+import { readMainserverMutationFailureOutcome } from '@sva/plugin-sdk';
+
+export function handleSaveFailure(
+  error: unknown,
+  recovering: boolean,
+  clearPending: () => void,
+): 'rejected' | 'unknown' {
+  if (!recovering && readMainserverMutationFailureOutcome(error) === 'not_applied') {
+    clearPending();
+    return 'rejected';
+  }
+  return 'unknown';
+}
+```
+
+`clearPending` entfernt nur den technischen Vorgang aus Editorzustand und Session-Speicher. Der Entwurf bleibt zur Korrektur erhalten. Bei `unknown` zeigt der Editor die Ergebnisprüfung und behält die ursprüngliche Vorgangs-ID und den Request-Hash. Die Prüfung verwendet genau diese Identität und bei diesen beiden Fachrouten `recover: true`. Eine abgelehnte Prüfung ändert den Status des ursprünglichen Vorgangs nicht. Bei ungewissem Ausgang gibt erst die bestätigte Speicherung oder die abgeschlossene Wiederherstellung den Editor frei. Ob die Zielroute dieses Protokoll unterstützt, ergibt sich aus ihrem Schreibvertrag. [Stellenanzeigen-Editor](../../packages/plugin-jobs/src/jobs.editor-state.ts) · [Baustellen-Editor](../../packages/plugin-construction-sites/src/construction-sites.editor-state.ts)
+
+```sh
+pnpm nx run plugin-jobs:test:unit --testFiles=tests/editor-state.test.tsx
+pnpm nx run plugin-construction-sites:test:unit --testFiles=tests/editor-state.test.tsx
+```
 
 ## Plugin-Einstellungen und Anwendungsarbeitsplatz
 

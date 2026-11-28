@@ -12,6 +12,7 @@ import {
   getWorkspacePluginModuleCandidates,
   studioHostPluginPlatform,
 } from './plugin-catalog-loader.js';
+import { resolveNamedWorkspacePluginCatalog } from './plugin-catalog-config.js';
 
 describe('plugin catalog loader', () => {
   it('advertises the export capability required by data-exporting plugins', () => {
@@ -51,7 +52,7 @@ describe('plugin catalog loader', () => {
     expect(getPackagePluginDescriptorCandidates(withoutDescriptor)).toEqual([]);
   });
 
-  it('binds a browser component to a validated descriptor route', async () => {
+  it('binds a browser route and action from one named-profile catalog declaration', async () => {
     const manifest = definePluginManifest({
       pluginId: 'news',
       manifestVersion: 1,
@@ -62,13 +63,22 @@ describe('plugin catalog loader', () => {
       hostCompatibility: { studioVersionRange: '^0.0.1' },
       entryPoints: { descriptor: './dist/plugin.js', browser: './dist/index.js' },
     });
+    const accessRequirement = {
+      kind: 'tenant',
+      moduleId: 'news',
+      actions: { mode: 'allOf', values: ['news.open'] },
+    } as const;
     const descriptor = {
       id: 'news',
       displayName: 'News',
+      permissions: [{ id: 'news.open', titleKey: 'news.open' }],
+      actions: [{ id: 'news.open', titleKey: 'news.open', accessRequirement }],
       routes: [
         {
           id: 'news.home',
           path: '/plugins/news',
+          actionId: 'news.open',
+          accessRequirement,
           documentation: { kind: 'page', id: 'news.home', pageType: 'overview' },
         },
       ],
@@ -76,14 +86,17 @@ describe('plugin catalog loader', () => {
     const component = () => null;
     const newsEditor = () => null;
     const report = await createStudioPluginCatalogReport({
-      catalogConfig: [
-        {
-          pluginId: 'news',
-          sourceType: 'workspace',
-          enabled: true,
-          sourceRef: 'packages/plugin-news',
-        },
-      ],
+      catalogConfig: resolveNamedWorkspacePluginCatalog(
+        [
+          {
+            pluginId: 'news',
+            sourceType: 'workspace',
+            enabled: true,
+            sourceRef: 'packages/plugin-news',
+          },
+        ],
+        'studio'
+      ),
       resolveManifest: () => manifest,
       resolvePluginModule: async () => ({ descriptor }),
       resolveBrowserModule: async () => ({
@@ -95,6 +108,7 @@ describe('plugin catalog loader', () => {
     });
 
     expect(report.issues).toEqual([]);
+    expect(report.snapshot.registry.pluginActionRegistry.has('news.open')).toBe(true);
     expect(report.snapshot.registry.pluginRegistry.get('news')?.routes[0]?.component).toBe(
       component
     );

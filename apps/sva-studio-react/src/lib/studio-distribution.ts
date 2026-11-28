@@ -48,6 +48,32 @@ export const resolveStudioDistribution = (
   throw new Error(`invalid_studio_distribution:${normalized}`);
 };
 
+export const resolveStudioArtifactSelection = (
+  catalog: readonly StudioPluginCatalogConfigEntry[],
+  distribution: StudioDistribution,
+  pluginIdsInput?: string
+) => {
+  const available = catalog
+    .filter(({ sourceType, enabled }) => sourceType === 'workspace' && enabled)
+    .map(({ pluginId }) => pluginId);
+  const pluginIds = resolveStudioPluginIds(distribution, pluginIdsInput, available);
+  if (pluginIds.length === 0 || pluginIds.some((id) => !available.includes(id))) {
+    throw new Error('studio_plugin_selection_unavailable');
+  }
+  // Named image manifests have historically used alphabetical order. Custom fingerprints
+  // and provisioning snapshots depend on the canonical order of the workspace catalog.
+  const orderedIds = distribution === 'custom' ? available : [...available].sort();
+  const selected = new Set(pluginIds);
+  return {
+    pluginIds: orderedIds.filter((id) => selected.has(id)),
+    workspacePluginIds: available,
+    excludedWorkspacePackages: [
+      ...orderedIds.filter((id) => !selected.has(id)).map((id) => `plugin-${id}`),
+      ...(distribution === 'ssf' ? ['waste-management-contracts', 'waste-management-runtime'] : []),
+    ],
+  };
+};
+
 const ssfPluginIds = new Set(['ssf']);
 const ssfModuleIds = new Set(['ssf']);
 

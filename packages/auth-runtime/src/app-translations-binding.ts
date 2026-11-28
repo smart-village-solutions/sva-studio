@@ -13,7 +13,11 @@ import type { StudioJobExecutionHandlerContext } from './plugin-operations/types
 import { withIamAppDb } from './db.js';
 import { normalizePublicUpstreamUrl } from './upstream-url-validation.js';
 import { selectAppTranslationSetupCredentials } from './app-translations-setup-credentials.js';
-import { readDeepLSetupStatus } from './app-translations-deepl.js';
+import {
+  loadTranslationProviderRecords,
+  resolveTranslationProviders,
+} from './app-translations-providers.js';
+import { readSsfTranslationConfig, verifySsfTranslationLocales } from './app-translations-ssf.js';
 import { readBoundedJson } from './app-translations-binding-response.js';
 import {
   appTranslationLanguageNames,
@@ -166,6 +170,14 @@ const newsSetupSchema = identitySchema.extend({
   generation: z.number().int().positive(),
 });
 
+const readNewsLocales = async (instanceId: string): Promise<string[]> => {
+  const { deepL, ssf } = await loadTranslationProviderRecords(instanceId);
+  const selection = resolveTranslationProviders(deepL, ssf);
+  const pilot = ssf ? null : readSsfTranslationConfig(instanceId);
+  const pilotLocales = pilot ? await verifySsfTranslationLocales(pilot) : [];
+  return [...new Set([...selection.setup.selectedLocales, ...pilotLocales])].sort();
+};
+
 export const synchronizeAppTranslationNews = async (
   context: StudioJobExecutionHandlerContext
 ): Promise<boolean> => {
@@ -186,9 +198,7 @@ export const synchronizeAppTranslationNews = async (
   ).toString();
   const url = await resolveIdentityUrl(String(connection.publicConfig.graphqlBaseUrl));
   if (!url) throw new Error('mainserver_identity_unavailable');
-  const provider = await readDeepLSetupStatus(instanceId);
-  const locales =
-    lifecycle.operation !== 'suspend' && provider.ready ? [...provider.selectedLocales].sort() : [];
+  const locales = lifecycle.operation === 'suspend' ? [] : await readNewsLocales(instanceId);
   const newsEnabled = locales.length > 0;
   const languageNames = appTranslationLanguageNames(locales);
   const generation = lifecycle.generation;

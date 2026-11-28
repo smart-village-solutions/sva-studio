@@ -51,10 +51,10 @@ const routeState = vi.hoisted(() => ({
 
 vi.mock('../providers/locale-provider', () => ({ useLocale: () => ({ locale: 'de' }) }));
 
-vi.mock('@sva/plugin-app-translations', () => ({
-  CatalogsPage: ({ platform }: { platform?: boolean }) => (
-    <div data-testid="translation-catalog-scope">{platform ? 'platform' : 'instance'}</div>
-  ),
+vi.mock('../../../../packages/plugin-app-translations/src/catalog.page.js', () => ({
+  CatalogsPage: () => <div data-testid="translation-catalog-scope">instance</div>,
+  PlatformTranslationCatalogsPage: () => <div data-testid="translation-catalog-scope">platform</div>,
+  TranslationCatalogsPage: () => null,
 }));
 
 vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
@@ -321,6 +321,10 @@ vi.mock('../lib/plugins', async () => {
       },
     ],
   } as never);
+  const { appTranslationsPlugin, pluginViewBindings } = await import(
+    '@sva/plugin-app-translations'
+  );
+  studioPlugins.push({ ...appTranslationsPlugin, viewBindings: pluginViewBindings } as never);
   const adminResources = studioPlugins.flatMap((plugin) => plugin.adminResources ?? []);
   return {
     studioPlugins,

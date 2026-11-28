@@ -1,4 +1,9 @@
+-- Externe Waste-Tenant-Datenbanken: waste_tours.reviewed_on (DATE, nullable)
+-- und die Trigger zum Zurücksetzen liegen im versionierten Waste-Migrationskatalog
+-- (20261128_01_add_waste_tour_review). Das externe Schema gehört nicht zum IAM-Dump.
 -- Migration 0119 erweitert nur Provider-JSON-Metadaten um mapstick; keine DDL-Änderung.
+-- Das Graphile-Schema einschließlich sva_lock_exhausted_studio_job wird separat
+-- durch deploy/portainer/migrate-graphile-worker.mjs verwaltet.
 --
 -- PostgreSQL database dump
 --
@@ -1868,7 +1873,7 @@ CREATE TABLE iam.media_assets (
     CONSTRAINT media_assets_editing_source_not_self_chk CHECK (((editing_source_asset_id IS NULL) OR (editing_source_asset_id <> id))),
     CONSTRAINT media_assets_editing_source_private_chk CHECK (((editing_source_key IS NULL) OR starts_with(editing_source_key, (('.protected/'::text || instance_id) || '/'::text)) OR starts_with(editing_source_key, (('.quarantine/'::text || instance_id) || '/'::text)))),
     CONSTRAINT media_assets_lifecycle_status_chk CHECK ((lifecycle_status = ANY (ARRAY['provisional'::text, 'active'::text]))),
-    CONSTRAINT media_assets_media_type_chk CHECK ((media_type = 'image'::text)),
+    CONSTRAINT media_assets_media_type_chk CHECK ((media_type = ANY (ARRAY['image'::text, 'audio'::text]))),
     CONSTRAINT media_assets_processing_status_chk CHECK ((processing_status = ANY (ARRAY['pending'::text, 'ready'::text, 'failed'::text]))),
     CONSTRAINT media_assets_provisional_ownership_chk CHECK ((((lifecycle_status = 'active'::text) AND (provisional_operation_id IS NULL) AND (provisional_owner_subject IS NULL) AND (provisional_draft_id IS NULL) AND (provisional_expires_at IS NULL)) OR ((lifecycle_status = 'provisional'::text) AND (provisional_operation_id IS NOT NULL) AND (provisional_owner_subject IS NOT NULL) AND (provisional_draft_id IS NOT NULL) AND (provisional_expires_at IS NOT NULL)))),
     CONSTRAINT media_assets_upload_status_chk CHECK ((upload_status = ANY (ARRAY['pending'::text, 'validated'::text, 'processed'::text, 'failed'::text, 'blocked'::text]))),
@@ -1909,6 +1914,7 @@ CREATE TABLE iam.media_content_save_operations (
     lease_expires_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    editorial_write_claimed_at timestamp with time zone,
     CONSTRAINT media_content_save_operations_status_chk CHECK ((status = ANY (ARRAY['preparing'::text, 'uploading'::text, 'saving_content'::text, 'content_saved'::text, 'committed'::text, 'abandon_pending'::text, 'abandoned'::text, 'outcome_unknown'::text, 'reconciliation_required'::text]))),
     CONSTRAINT media_content_save_operations_target_chk CHECK ((((status = ANY (ARRAY['content_saved'::text, 'committed'::text])) AND (target_id IS NOT NULL)) OR (status <> ALL (ARRAY['content_saved'::text, 'committed'::text]))))
 );
@@ -3624,6 +3630,13 @@ CREATE INDEX idx_instance_provisioning_runs_claim ON iam.instance_provisioning_r
 --
 
 CREATE INDEX idx_instance_provisioning_runs_instance_created ON iam.instance_provisioning_runs USING btree (instance_id, created_at DESC);
+
+
+--
+-- Name: idx_instance_ssf_translation_interface; Type: INDEX; Schema: iam; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_instance_ssf_translation_interface ON iam.instance_external_interfaces USING btree (instance_id) WHERE (type_key = 'ssf_translation'::text);
 
 
 --

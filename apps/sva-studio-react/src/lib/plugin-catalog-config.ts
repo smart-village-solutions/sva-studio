@@ -4,6 +4,10 @@ import {
   type PluginCatalogSourceType,
 } from '@sva/plugin-sdk';
 import { z } from 'zod';
+import {
+  filterPluginCatalogForDistribution,
+  type StudioDistribution,
+} from './studio-distribution.js';
 
 // Same rule the SDK applies to manifest and catalog plugin ids, so every id the platform can
 // load passes. The exact value is checked: the installed resolver compares it to the manifest id.
@@ -87,3 +91,12 @@ export const isWorkspacePluginCatalogEntry = (
 export const isInstalledPluginCatalogEntry = (
   entry: PluginCatalogConfigEntry
 ): entry is InstalledPluginCatalogConfigEntry => entry.sourceType !== 'workspace';
+
+export const resolveNamedWorkspacePluginCatalog = (
+  catalog: unknown,
+  distribution: Exclude<StudioDistribution, 'custom'>
+) =>
+  filterPluginCatalogForDistribution(
+    parsePluginCatalogConfig(catalog).filter(isWorkspacePluginCatalogEntry),
+    distribution
+  );

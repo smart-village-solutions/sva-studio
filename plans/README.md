@@ -40,6 +40,7 @@ Statuswerte: `TODO`, `IN PROGRESS`, `BLOCKED`. Terminale Statuswerte `DONE` und
   Registry-/Lifecycle-/Runner-Knoten. Erst Handler-Registrierung von Ausführung
   lösen, dann den gemeinsamen Registry-Datenzugriff abtrennen; keine Änderung
   an den Zustandsautomaten oder offenen Betriebsabnahmen der Lifecycle-Arbeiten.
+- Plan 043 ist unter [Plugin-Einstieg und Auslieferungsprüfung](./archive/043-simplify-plugin-authoring.md) dokumentiert.
 
 ## Scope-Grenzen
 

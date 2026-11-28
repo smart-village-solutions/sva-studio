@@ -1,5 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
-import { toDatetimeLocalValue, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
+import {
+  MainserverApiError,
+  readMainserverMutationFailureOutcome,
+  toDatetimeLocalValue,
+  type MainserverActingPrincipalType,
+} from '@sva/plugin-sdk';
 import { useStudioEditorLeaveGuard } from '@sva/studio-ui-react';
 import {
   createConstructionSiteDefaults,
@@ -8,7 +13,6 @@ import {
   type ConstructionSiteRecord,
 } from './contract.js';
 import {
-  constructionSiteRejection,
   getConstructionSite,
   listConstructionSiteCategories,
   readConstructionSitePending,
@@ -169,8 +173,8 @@ function useEditorCommit({
       }
       setMessage('messages.saved');
     } catch (error) {
-      const code = constructionSiteRejection(error);
-      if (code && !recover) {
+      if (!recover && readMainserverMutationFailureOutcome(error) === 'not_applied') {
+        const code = error instanceof MainserverApiError ? error.code : '';
         sessionStorage.removeItem(key);
         setPending(undefined);
         const specific = [
@@ -193,39 +197,28 @@ export function useConstructionSiteEditor(
 ) {
   const data = useEditorData(id, scope, initialPrincipal);
   useEditorLoads(data);
-  const {
-    guard,
-    setDraft,
-    setMessage,
-    saving,
-    draft,
-    record,
-    key,
-    setPending,
-    setErrors,
-    setFailure,
-  } = data;
+  const { guard, saving, draft, record, key, setPending } = data;
   const commit = useEditorCommit(data);
   const change = <K extends keyof ConstructionSiteInput>(
     field: K,
     value: ConstructionSiteInput[K]
   ) => {
     guard.markChanged();
-    setDraft((current) => ({ ...current, [field]: value }));
-    setMessage(undefined);
+    data.setDraft((current) => ({ ...current, [field]: value }));
+    data.setMessage(undefined);
   };
   const save = async () => {
     if (saving.current || data.busy || data.pending || (id && !record)) return;
     if (data.geometryDrawing) {
-      setErrors(['geometry']);
+      data.setErrors(['geometry']);
       return;
     }
     const parsed = constructionSiteInputSchema.safeParse(draft);
     if (!parsed.success) {
-      setErrors(parsed.error.issues.map((issue) => issue.path.join('.')));
+      data.setErrors(parsed.error.issues.map((issue) => issue.path.join('.')));
       return;
     }
-    setErrors([]);
+    data.setErrors([]);
     saving.current = true;
     data.setBusy(true);
     const revision = guard.captureRevision();
@@ -243,7 +236,7 @@ export function useConstructionSiteEditor(
       setPending(operation);
       await commit(operation, false, revision, parsed.data);
     } catch {
-      setFailure('messages.saveError');
+      data.setFailure('messages.saveError');
     } finally {
       saving.current = false;
       data.setBusy(false);

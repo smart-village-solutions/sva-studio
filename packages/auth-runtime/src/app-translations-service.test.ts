@@ -8,10 +8,33 @@ const state = vi.hoisted(() => ({
   translate: vi.fn(),
   ready: vi.fn(),
   rate: vi.fn(),
+  loadById: vi.fn(),
+  saveCheck: vi.fn(),
+  dispatch: new Map<string, string>(),
 }));
 vi.mock('@sva/data-repositories/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/data-repositories/server')>()),
   loadDefaultExternalInterfaceRecord: state.load,
+  loadExternalInterfaceRecordById: state.loadById,
+  saveTranslationInterfaceCheck: state.saveCheck,
+}));
+vi.mock('@sva/server-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/server-runtime')>()),
+  fetchPublicHttps: (input: string, init: RequestInit) => fetch(input, init),
+}));
+vi.mock('./iam-account-management/encryption.js', () => ({
+  revealField: (ciphertext: string | undefined) =>
+    ciphertext === 'ssf-cipher' ? JSON.stringify({ apiKey: 'b'.repeat(64) }) : undefined,
+}));
+vi.mock('./redis.js', () => ({
+  getRedisClient: () => ({
+    get: async (key: string) => state.dispatch.get(key) ?? null,
+    set: async (key: string, value: string) => {
+      if (state.dispatch.has(key)) return null;
+      state.dispatch.set(key, value);
+      return 'OK';
+    },
+  }),
 }));
 vi.mock('./db.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./db.js')>()),
@@ -27,6 +50,12 @@ vi.mock('./app-translations-deepl.js', () => ({
   translateDeepLValues: state.translate,
 }));
 import { appTranslationServiceHandler } from './app-translations-service.js';
+import {
+  checkSsfLanguages,
+  translateSsfValues,
+  readSsfTranslationConfig,
+  verifySsfTranslationLocales,
+} from './app-translations-ssf.js';
 const binding = {
   issuer: 'https://identity.example/realms/test',
   clientId: 'main-server',
@@ -57,8 +86,27 @@ const request = (data = payload(), auth = true) =>
   });
 let connection: Record<string, unknown>;
 let provider: Record<string, unknown>;
+let ssf: Record<string, unknown> | null;
+const ssfRecord = () => ({
+  id: 'ssf-record',
+  typeKey: 'ssf_translation',
+  ownerKind: 'host',
+  enabled: true,
+  lastCheckStatus: 'succeeded',
+  secretConfigCiphertext: 'ssf-cipher',
+  publicConfig: {
+    origin: 'https://ssf-tenant.example',
+    revision: '1',
+    credentialRevision: '1',
+    verifiedCredentialRevision: '1',
+    selectedLocales: ['en'],
+    availableLanguages: ['en', 'pl'],
+  },
+});
 beforeEach(() => {
   vi.resetAllMocks();
+  state.dispatch.clear();
+  ssf = null;
   connection = {
     id: 'connection',
     enabled: true,
@@ -79,7 +127,7 @@ beforeEach(() => {
     },
   };
   state.load.mockImplementation(async (_instance, type) =>
-    type === 'sva_mainserver' ? connection : provider
+    type === 'sva_mainserver' ? connection : type === 'ssf_translation' ? ssf : provider
   );
   state.verify.mockResolvedValue({ azp: binding.clientId, sub: binding.subject });
   state.query.mockResolvedValue({ rows: [{ generation: '1' }] });
@@ -87,8 +135,239 @@ beforeEach(() => {
   state.rate.mockReturnValue(null);
   state.translate.mockResolvedValue(['News', '<p>Hello</p>']);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+const configureSsfPilot = (instanceId = 'de-town') => {
+  vi.stubEnv('SVA_SSF_TRANSLATION_INSTANCE_ID', instanceId);
+  vi.stubEnv('SVA_SSF_TRANSLATION_ORIGIN', 'https://ssf.example');
+  vi.stubEnv('SVA_SSF_TRANSLATION_API_KEY', 'a'.repeat(64));
+  vi.stubEnv('SVA_SSF_TRANSLATION_LOCALES', 'en,pl,ja');
+};
+
+describe('SSF pilot configuration and discovery', () => {
+  it.each([
+    ['SVA_SSF_TRANSLATION_API_KEY', undefined],
+    ['SVA_SSF_TRANSLATION_API_KEY', 'short'],
+    ['SVA_SSF_TRANSLATION_ORIGIN', 'invalid'],
+    ['SVA_SSF_TRANSLATION_ORIGIN', 'http://ssf.example'],
+    ['SVA_SSF_TRANSLATION_ORIGIN', 'https://ssf.example/untrusted-path'],
+    ['SVA_SSF_TRANSLATION_LOCALES', 'pl,pl'],
+    ['SVA_SSF_TRANSLATION_LOCALES', 'de'],
+  ])('rejects invalid configured value for %s before dispatch', (name, value) => {
+    configureSsfPilot();
+    vi.stubEnv(name, value);
+    expect(() => readSsfTranslationConfig('de-town')).toThrow(
+      'ssf_translation_configuration_invalid'
+    );
+  });
+
+  it.each([
+    { languages: ['de', 'en', 'pl', 'ja'], available: true },
+    { languages: ['en', 'pl', 'ja'], available: false },
+    { languages: ['de', 'en', 'pl'], available: false },
+  ])('checks German and every configured pilot target', async ({ languages, available }) => {
+    configureSsfPilot();
+    const config = readSsfTranslationConfig('de-town');
+    if (!config) throw new Error('expected test configuration');
+    const fetchSsf = vi.fn().mockResolvedValue(Response.json({ languages }));
+    vi.stubGlobal('fetch', fetchSsf);
+    const discovery = verifySsfTranslationLocales(config);
+    if (available) {
+      await expect(discovery).resolves.toEqual(['en', 'pl', 'ja']);
+      expect(fetchSsf).toHaveBeenCalledWith(
+        'https://ssf.example/api/v1/languages',
+        expect.objectContaining({
+          method: 'GET',
+          redirect: 'error',
+          headers: expect.objectContaining({ 'X-API-Key': config.key }),
+        })
+      );
+    } else {
+      await expect(discovery).rejects.toThrow('ssf_translation_languages_unavailable');
+    }
+  });
+});
+
 describe('technical app translation', () => {
+  it('checks the saved tenant credential and records only validated targets for its revision', async () => {
+    state.loadById.mockResolvedValue(ssfRecord());
+    const fetchSsf = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ languages: ['de', 'pl', 'ja', 'es', 'pt-PT', 'unknown'] })
+      );
+    vi.stubGlobal('fetch', fetchSsf);
+    expect(await checkSsfLanguages('de-town', 'ssf-record')).toEqual({ ok: true });
+    expect(fetchSsf).toHaveBeenCalledWith(
+      'https://ssf-tenant.example/api/v1/languages',
+      expect.objectContaining({
+        redirect: 'error',
+        headers: expect.objectContaining({ 'X-API-Key': 'b'.repeat(64) }),
+      })
+    );
+    expect(state.saveCheck).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-town',
+        typeKey: 'ssf_translation',
+        expectedRevision: '1',
+        languages: ['pl', 'ja', 'es'],
+      })
+    );
+  });
+
+  it('prefers registered SSF and keeps a failed request from switching to DeepL', async () => {
+    ssf = ssfRecord();
+    const fetchSsf = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', fetchSsf);
+    expect((await appTranslationServiceHandler(request())).status).toBe(503);
+    expect(fetchSsf).toHaveBeenCalledOnce();
+    expect(state.translate).not.toHaveBeenCalled();
+    expect((await appTranslationServiceHandler(request())).status).toBe(503);
+    expect(fetchSsf).toHaveBeenCalledTimes(2);
+
+    ssf = {
+      ...ssf,
+      publicConfig: {
+        ...ssfRecord().publicConfig,
+        credentialRevision: '2',
+        verifiedCredentialRevision: '2',
+      },
+    };
+    expect((await appTranslationServiceHandler(request())).status).toBe(403);
+    expect(fetchSsf).toHaveBeenCalledTimes(2);
+    ssf = { ...ssf, enabled: false };
+    expect((await appTranslationServiceHandler(request())).status).toBe(403);
+    expect(state.translate).not.toHaveBeenCalled();
+
+    expect(
+      (
+        await appTranslationServiceHandler(
+          request({
+            ...payload(),
+            requestId: '22222222-2222-4222-8222-222222222222',
+          })
+        )
+      ).status
+    ).toBe(200);
+    expect(state.translate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { enabled: false },
+    { lastCheckStatus: 'failed' },
+    { publicConfig: { ...ssfRecord().publicConfig, selectedLocales: ['pl'] } },
+  ])('uses DeepL when registered SSF is ineligible (%j)', async (patch) => {
+    configureSsfPilot(); // A saved SSF record supersedes legacy pilot configuration.
+    ssf = { ...ssfRecord(), ...patch };
+    const fetchSsf = vi.fn();
+    vi.stubGlobal('fetch', fetchSsf);
+    expect((await appTranslationServiceHandler(request())).status).toBe(200);
+    expect(state.translate).toHaveBeenCalledOnce();
+    expect(fetchSsf).not.toHaveBeenCalled();
+  });
+
+  it('reports SSF size and marker failures with SSF error codes', async () => {
+    const config = { origin: 'https://ssf.example', key: 'test-key', locales: ['en'] };
+    const signal = new AbortController().signal;
+    const fetchSsf = vi.fn().mockResolvedValue(
+      Response.json({
+        source_lang: 'de',
+        target_lang: 'en',
+        translations: [{ text: 'Hello' }],
+      })
+    );
+    await expect(
+      translateSsfValues(config, 'en', ['x'.repeat(5001)], signal, fetchSsf)
+    ).rejects.toThrow('ssf_translation_too_large');
+    expect(fetchSsf).not.toHaveBeenCalled();
+    await expect(
+      translateSsfValues(config, 'en', ['Hallo {{name}}'], signal, fetchSsf)
+    ).rejects.toThrow('ssf_translation_invalid_response');
+    expect(fetchSsf).toHaveBeenCalledOnce();
+  });
+
+  it('dispatches the configured pilot to SSF v1 and restores its HTML markers', async () => {
+    configureSsfPilot();
+    const fetchSsf = vi.fn(async (_url: string, options: RequestInit) => {
+      const body = JSON.parse(String(options.body)) as { text: string[] };
+      return Response.json({
+        source_lang: 'de',
+        target_lang: 'en',
+        translations: body.text.map((text) => ({
+          text: text.replace('Nachricht', 'News').replace('Hallo', 'Hello'),
+        })),
+      });
+    });
+    vi.stubGlobal('fetch', fetchSsf);
+    const response = await appTranslationServiceHandler(request());
+    expect(response.status).toBe(200);
+    expect((await response.json()).entries).toEqual([
+      { key: 'title', text: 'News', format: 'plain' },
+      { key: 'contentBlocks.0.body', text: '<p>Hello</p>', format: 'html' },
+    ]);
+    expect(fetchSsf).toHaveBeenCalledOnce();
+    const [url, options] = fetchSsf.mock.calls[0]!;
+    expect(url).toBe('https://ssf.example/api/v1/translate');
+    expect(new Headers(options.headers).get('x-api-key')).toBe('a'.repeat(64));
+    expect(String(options.body)).toMatch(/SVA[0-9a-f]{32}X1ZHalloSVA[0-9a-f]{32}X2Z/);
+    expect(state.translate).not.toHaveBeenCalled();
+  });
+
+  it('uses the existing provider for an instance outside the SSF pilot', async () => {
+    configureSsfPilot('de-other-town');
+    const fetchSsf = vi.fn();
+    vi.stubGlobal('fetch', fetchSsf);
+    expect((await appTranslationServiceHandler(request())).status).toBe(200);
+    expect(state.translate).toHaveBeenCalledOnce();
+    expect(fetchSsf).not.toHaveBeenCalled();
+  });
+
+  it('splits static content across ordered SSF batches', async () => {
+    configureSsfPilot();
+    const fetchSsf = vi.fn(async (_url: string, options: RequestInit) => {
+      const body = JSON.parse(String(options.body)) as { text: string[] };
+      return Response.json({
+        source_lang: 'de',
+        target_lang: 'en',
+        translations: body.text.map((text) => ({ text: text.replace('Absatz', 'Paragraph') })),
+      });
+    });
+    vi.stubGlobal('fetch', fetchSsf);
+    const paragraphs = Array.from({ length: 11 }, (_, index) => `<p>Absatz ${index}</p>`).join('');
+    const response = await appTranslationServiceHandler(
+      request({
+        ...payload(),
+        profileId: 'static-html-v1',
+        entries: [{ key: 'content', text: paragraphs, format: 'html' }],
+      })
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).entries[0].text).toBe(
+      paragraphs.replaceAll('Absatz', 'Paragraph')
+    );
+    expect(
+      fetchSsf.mock.calls.map(([, options]) => JSON.parse(String(options.body)).text.length)
+    ).toEqual([10, 1]);
+  });
+
+  it.each([
+    { upstream: 413, status: 502, retryable: false },
+    { upstream: 502, status: 503, retryable: true },
+    { upstream: 503, status: 503, retryable: true },
+  ])(
+    'preserves retry semantics for SSF status $upstream',
+    async ({ upstream, status, retryable }) => {
+      configureSsfPilot();
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: upstream })));
+      const response = await appTranslationServiceHandler(request());
+      expect(response.status).toBe(status);
+      expect((await response.json()).retryable).toBe(retryable);
+    }
+  );
+
   it.each(['', ' \n\t'])(
     'rejects empty optional entries before provider work (%j)',
     async (text) => {
@@ -148,6 +427,7 @@ describe('technical app translation', () => {
           ...payload(),
           targetLocale,
           profileId: 'global-settings-v1',
+          requestId: crypto.randomUUID(),
           entries: [{ key: 'label', format: 'plain', text: 'Unsere Termine' }],
         })
       );
@@ -159,6 +439,7 @@ describe('technical app translation', () => {
           ...payload(),
           targetLocale,
           profileId: 'static-html-v1',
+          requestId: crypto.randomUUID(),
           entries: [{ key: 'content', format: 'html', text: '<p>Impressum</p>' }],
         })
       );
@@ -398,7 +679,13 @@ it('accepts a title-only news group and all agreed plain metadata fields', async
 });
 it('rejects a different tenant binding, disabled languages and revoked access without provider calls', async () => {
   state.load.mockImplementation(async (instance, type) =>
-    instance === 'de-other' ? null : type === 'sva_mainserver' ? connection : provider
+    instance === 'de-other'
+      ? null
+      : type === 'sva_mainserver'
+        ? connection
+        : type === 'ssf_translation'
+          ? ssf
+          : provider
   );
   expect(
     (await appTranslationServiceHandler(request({ ...payload(), instanceId: 'de-other' }))).status
@@ -577,8 +864,9 @@ it.each([false, true])('compares database timestamp values (changed: %s)', async
   connection.updatedAt = timestamp;
   provider.updatedAt = timestamp;
   state.load.mockImplementation(async (_instance, type) => {
-    const record = type === 'sva_mainserver' ? connection : provider;
-    return { ...record, updatedAt: new Date(record.updatedAt as string) };
+    const record =
+      type === 'sva_mainserver' ? connection : type === 'ssf_translation' ? ssf : provider;
+    return record && { ...record, updatedAt: new Date(record.updatedAt as string) };
   });
   state.translate.mockImplementation(async () => {
     if (changed) provider.updatedAt = '2026-10-27T12:00:00.001Z';

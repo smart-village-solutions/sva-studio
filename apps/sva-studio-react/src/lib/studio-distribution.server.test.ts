@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   filterModuleContractsForDistribution,
   filterPluginCatalogForDistribution,
+  resolveStudioArtifactSelection,
   resolveStudioDistribution,
   resolveStudioPluginIds,
 } from './studio-distribution.js';
@@ -111,6 +112,40 @@ describe('studio distribution', () => {
       catalog[1],
       installed,
     ]);
+  });
+
+  it('derives named image inventories and canonical Custom selection from the catalog', () => {
+    const enabled = {
+      ...catalog[0],
+      pluginId: 'example',
+      sourceRef: 'packages/plugin-example',
+    };
+    const preview = { ...enabled, pluginId: 'preview', enabled: false };
+    const entries = [...catalog, preview, enabled];
+
+    expect(resolveStudioArtifactSelection(entries, 'studio')).toMatchObject({
+      pluginIds: ['example', 'news'],
+      excludedWorkspacePackages: ['plugin-ssf'],
+    });
+    expect(resolveStudioArtifactSelection(entries, 'ssf')).toMatchObject({
+      pluginIds: ['ssf'],
+      excludedWorkspacePackages: [
+        'plugin-example',
+        'plugin-news',
+        'waste-management-contracts',
+        'waste-management-runtime',
+      ],
+    });
+    expect(resolveStudioArtifactSelection(entries, 'custom', 'example,news')).toMatchObject({
+      pluginIds: ['news', 'example'],
+      excludedWorkspacePackages: ['plugin-ssf'],
+    });
+    expect(() => resolveStudioArtifactSelection([enabled], 'ssf')).toThrow(
+      'studio_plugin_selection_unavailable'
+    );
+    expect(() => resolveStudioArtifactSelection(entries, 'custom', 'preview')).toThrow(
+      'studio_plugin_selection_unknown:preview'
+    );
   });
 
   it('rejects unknown distributions', () => {

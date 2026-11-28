@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor, cleanup } from '@testing-library/react';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MainserverApiError, publishSessionAccessSnapshot } from '@sva/plugin-sdk';
+import { publishSessionAccessSnapshot, requestMainserverJson } from '@sva/plugin-sdk';
 import { createJobDefaults } from '../src/contract.js';
 import { useJobEditor } from '../src/jobs.editor-state.js';
 const api = vi.hoisted(() => ({
@@ -16,6 +16,15 @@ vi.mock('../src/jobs.api.js', async (original) => ({
   getJob: api.get,
   listJobCategories: api.categories,
 }));
+const mutationRejection = (code: string, outcome: 'not_applied' | 'unknown' = 'not_applied') =>
+  requestMainserverJson({
+    url: '/mutation-test',
+    fetch: async () =>
+      Response.json(
+        { error: code },
+        { status: 409, headers: { 'X-SVA-Mutation-Outcome': outcome } }
+      ),
+  }).catch((error: unknown) => error);
 beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
@@ -117,7 +126,7 @@ describe('Job editor operations', () => {
   });
   it('preserves the draft after a concurrent update and allows correction without retrying an unknown outcome', async () => {
     api.get.mockResolvedValue({ data: record, access: { 'jobs.update': true } });
-    api.save.mockRejectedValueOnce(new MainserverApiError('job_content_conflict'));
+    api.save.mockRejectedValueOnce(await mutationRejection('job_content_conflict'));
     const { result } = renderHook(() => useJobEditor('123', 'conflict'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => {
@@ -128,6 +137,21 @@ describe('Job editor operations', () => {
     expect(result.current.draft.title).toBe('My changes');
     expect(result.current.pending).toBeUndefined();
     expect(result.current.failure).toBe('errors.job_content_conflict');
+  });
+  it('keeps the original operation when a familiar error code has an unknown outcome', async () => {
+    api.save.mockRejectedValueOnce(await mutationRejection('job_content_conflict', 'unknown'));
+    const { result } = renderHook(() => useJobEditor(undefined, 'unknown-conflict'));
+    act(() => {
+      result.current.change('title', 'Road');
+      result.current.change('employmentType', 'Vollzeit');
+    });
+    await act(async () => result.current.save());
+    const operation = result.current.pending;
+    expect(operation).toBeDefined();
+    expect(result.current.failure).toBe('messages.unknown');
+    await act(async () => result.current.save());
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(result.current.pending).toEqual(operation);
   });
   it('never turns a failed detail load into a create request', async () => {
     api.get.mockRejectedValue(new Error('offline'));
@@ -207,7 +231,7 @@ describe('Job editor operations', () => {
   ])('keeps an unknown create blocked when recovery is rejected: %s', async (code) => {
     api.save
       .mockRejectedValueOnce(new TypeError('network'))
-      .mockRejectedValueOnce(new MainserverApiError(code));
+      .mockRejectedValueOnce(await mutationRejection(code));
     const { result } = renderHook(() => useJobEditor(undefined, 'denied-recovery'));
     act(() => {
       result.current.change('employmentType', 'Vollzeit');
@@ -223,7 +247,7 @@ describe('Job editor operations', () => {
   });
 
   it('keeps the draft when a fresh save is rejected for missing permission', async () => {
-    api.save.mockRejectedValueOnce(new MainserverApiError('forbidden'));
+    api.save.mockRejectedValueOnce(await mutationRejection('forbidden'));
     const { result } = renderHook(() => useJobEditor(undefined, 'forbidden'));
     act(() => {
       result.current.change('employmentType', 'Vollzeit');
@@ -242,7 +266,7 @@ describe('Job editor operations', () => {
     'job_incomplete',
     'job_dependents_unsupported',
   ])('keeps a definite pre-write rejection editable: %s', async (code) => {
-    api.save.mockRejectedValueOnce(new MainserverApiError(code)).mockResolvedValue(record);
+    api.save.mockRejectedValueOnce(await mutationRejection(code)).mockResolvedValue(record);
     const { result } = renderHook(() => useJobEditor(undefined, code));
     act(() => {
       result.current.change('employmentType', 'Vollzeit');
@@ -267,7 +291,7 @@ describe('Job editor operations', () => {
     'mainserver_data_provider_identity_conflict',
   ])('retains an editable update after the definitive provider rejection %s', async (code) => {
     api.get.mockResolvedValue({ data: record, access: { 'jobs.update': true } });
-    api.save.mockRejectedValueOnce(new MainserverApiError(code)).mockResolvedValue(record);
+    api.save.mockRejectedValueOnce(await mutationRejection(code)).mockResolvedValue(record);
     const { result } = renderHook(() => useJobEditor('123', code));
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.change('title', 'Updated job'));
@@ -277,6 +301,7 @@ describe('Job editor operations', () => {
     expect(result.current.draft.title).toBe('Updated job');
     await act(async () => result.current.save());
     expect(api.save).toHaveBeenCalledTimes(2);
+    expect(api.save.mock.calls[0]?.[3]).not.toBe(api.save.mock.calls[1]?.[3]);
   });
   it('recovers an uncertain delete after reload even when the original record is already absent', async () => {
     api.get.mockResolvedValue({ data: record, access: { 'jobs.delete': true } });

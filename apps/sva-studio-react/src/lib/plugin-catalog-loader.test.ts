@@ -63,15 +63,22 @@ describe('plugin catalog loader', () => {
       hostCompatibility: { studioVersionRange: '^0.0.1' },
       entryPoints: { descriptor: './dist/plugin.js', browser: './dist/index.js' },
     });
+    const accessRequirement = {
+      kind: 'tenant',
+      moduleId: 'news',
+      actions: { mode: 'allOf', values: ['news.open'] },
+    } as const;
     const descriptor = {
       id: 'news',
       displayName: 'News',
-      actions: [{ id: 'news.open', titleKey: 'news.open' }],
+      permissions: [{ id: 'news.open', titleKey: 'news.open' }],
+      actions: [{ id: 'news.open', titleKey: 'news.open', accessRequirement }],
       routes: [
         {
           id: 'news.home',
           path: '/plugins/news',
           actionId: 'news.open',
+          accessRequirement,
           documentation: { kind: 'page', id: 'news.home', pageType: 'overview' },
         },
       ],
@@ -79,14 +86,17 @@ describe('plugin catalog loader', () => {
     const component = () => null;
     const newsEditor = () => null;
     const report = await createStudioPluginCatalogReport({
-      catalogConfig: resolveNamedWorkspacePluginCatalog([
-        {
-          pluginId: 'news',
-          sourceType: 'workspace',
-          enabled: true,
-          sourceRef: 'packages/plugin-news',
-        },
-      ], 'studio'),
+      catalogConfig: resolveNamedWorkspacePluginCatalog(
+        [
+          {
+            pluginId: 'news',
+            sourceType: 'workspace',
+            enabled: true,
+            sourceRef: 'packages/plugin-news',
+          },
+        ],
+        'studio'
+      ),
       resolveManifest: () => manifest,
       resolvePluginModule: async () => ({ descriptor }),
       resolveBrowserModule: async () => ({

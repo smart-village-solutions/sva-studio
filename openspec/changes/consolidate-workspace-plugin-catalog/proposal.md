@@ -6,7 +6,7 @@ Beim unabhängigen Pilot zu Plan 043 musste `pilot-notes` sowohl in `apps/sva-st
 
 ## Änderung
 
-- Die benannten Profile `studio` und `ssf` leiten ihre Workspace-Einträge über den vorhandenen Parser und Profilfilter aus `plugin-catalog.json` ab. Die bisherigen TypeScript-Listen entfallen.
+- Die benannten Profile `studio` und `ssf` leiten ihre Workspace-Einträge über den vorhandenen Parser und Profilfilter aus `plugin-catalog.json` ab. Die bisherigen TypeScript-Listen entfallen. Ein neuer aktiver Studio-Eintrag ist damit eine ausdrückliche Änderung im Katalogdiff. Das Image-Prüfwerkzeug prüft unabhängig gemessene Artefakte gegen diesen Stand.
 - Der Host ergänzt installierte Einträge weiterhin genau einmal aus der bestehenden manifestgeprüften Profilauflösung. Profilgrenzen, Reihenfolge und die Semantik von deaktivierten Vorschauen werden in den vorhandenen Host-Tests belegt.
 - Der Pilot wiederholt die Host-Registrierung mit einem bereits verknüpften Workspace-Paket. Der messbare Erfolg ist eine manuelle Katalogdeklaration statt zwei. Paketverknüpfung und Übersetzungsressourcen bleiben eigenständige Integrationsschritte.
 

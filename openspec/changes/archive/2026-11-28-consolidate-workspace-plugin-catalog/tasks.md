@@ -10,4 +10,4 @@
 - [x] 8. Die vorhandenen Inventar- und Provenienztests um zwei tatsächliche Quellrevisionen und fehlenden oder ungültigen Quellnachweis ergänzen. Den Image-Vertrag mit Fixtures für alle drei Profile prüfen.
 - [x] 9. Nach dem Merge die regulären Image-Prüfungen für Studio, SSF und den Custom-Abnahmefall auf der Merge-Revision bis zum Digest-Nachweis verfolgen.
 
-Die Digest-Nachweise für die Merge-Revision `7eb05f25a15e8b9bff0aad53c038bee5ab851e72` stehen im [archivierten Plan 043](../../../plans/archive/043-simplify-plugin-authoring.md#liefernachweise).
+Die Digest-Nachweise für die Merge-Revision `7eb05f25a15e8b9bff0aad53c038bee5ab851e72` stehen im [archivierten Plan 043](../../../../plans/archive/043-simplify-plugin-authoring.md#liefernachweise).

@@ -1,10 +1,10 @@
 # Workspace-Plugin-Katalog und Image-Sollinventar vereinheitlichen
 
-## Warum
+## Why
 
 Beim unabhängigen Pilot zu Plan 043 musste `pilot-notes` sowohl in `apps/sva-studio-react/plugin-catalog.json` als auch in `apps/sva-studio-react/src/lib/plugin-catalog-inputs.studio.ts` registriert werden. Der Host besitzt bereits einen Parser für diesen Katalog und einen Filter für die Auslieferungsprofile. Die doppelte Deklaration kann Abweichungen bei Reihenfolge, Sichtbarkeit und registrierten Beiträgen verursachen.
 
-## Änderung
+## What Changes
 
 - Die benannten Profile `studio` und `ssf` leiten ihre Workspace-Einträge über den vorhandenen Parser und Profilfilter aus `plugin-catalog.json` ab. Die bisherigen TypeScript-Listen entfallen. Ein neuer aktiver Studio-Eintrag ist damit eine ausdrückliche Änderung im Katalogdiff. Das Image-Prüfwerkzeug prüft unabhängig gemessene Artefakte gegen diesen Stand.
 - Der Host ergänzt installierte Einträge weiterhin genau einmal aus der bestehenden manifestgeprüften Profilauflösung. Profilgrenzen, Reihenfolge und die Semantik von deaktivierten Vorschauen werden in den vorhandenen Host-Tests belegt.

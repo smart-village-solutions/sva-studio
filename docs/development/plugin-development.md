@@ -751,6 +751,33 @@ Der Browser-Einstieg darf die bestehenden `contentTypes` seines Descriptors um `
 
 Handler verwenden bestehende Plugin-API-Clients. Bei Read-Merge-Write erhalten sie alle übrigen Felder; Event-/POI-Detailabweichungen mit möglicher Schreibwirkung müssen vor dem Update abbrechen. Node-Descriptor, Manifest und Job-Einstiege enthalten keine Browserhandler. Die gemeinsame Liste orchestriert Dialoge, Berechtigungsanzeige, Bulk-Ergebnisse und Refresh; fehlende Beiträge haben keinen ausführbaren Fallback.
 
+### Ungewisse Schreibausgänge prüfen
+
+Stellenanzeigen und Baustellen unterstützen die Ergebnisprüfung über ihre Fachrouten. Der Host kennzeichnet bestätigte Ablehnungen mit `X-SVA-Mutation-Outcome: not_applied`. `createMainserverCrudClient` übernimmt das Signal in den Fehler. In der Fehlerbehandlung eines Speicherversuchs entscheidest du damit, ob der technische Vorgang freigegeben werden kann.
+
+```ts
+import { readMainserverMutationFailureOutcome } from '@sva/plugin-sdk';
+
+export function handleSaveFailure(
+  error: unknown,
+  recovering: boolean,
+  clearPending: () => void,
+): 'rejected' | 'unknown' {
+  if (!recovering && readMainserverMutationFailureOutcome(error) === 'not_applied') {
+    clearPending();
+    return 'rejected';
+  }
+  return 'unknown';
+}
+```
+
+`clearPending` entfernt nur den technischen Vorgang aus Editorzustand und Session-Speicher. Der Entwurf bleibt zur Korrektur erhalten. Bei `unknown` zeigt der Editor die Ergebnisprüfung und behält die ursprüngliche Vorgangs-ID und den Request-Hash. Die Prüfung verwendet genau diese Identität und bei diesen beiden Fachrouten `recover: true`. Eine abgelehnte Prüfung ändert den Status des ursprünglichen Vorgangs nicht. Bei ungewissem Ausgang gibt erst die bestätigte Speicherung oder die abgeschlossene Wiederherstellung den Editor frei. Ob die Zielroute dieses Protokoll unterstützt, ergibt sich aus ihrem Schreibvertrag. [Stellenanzeigen-Editor](../../packages/plugin-jobs/src/jobs.editor-state.ts) · [Baustellen-Editor](../../packages/plugin-construction-sites/src/construction-sites.editor-state.ts)
+
+```sh
+pnpm nx run plugin-jobs:test:unit --testFiles=tests/editor-state.test.tsx
+pnpm nx run plugin-construction-sites:test:unit --testFiles=tests/editor-state.test.tsx
+```
+
 ## Plugin-Einstellungen und Anwendungsarbeitsplatz
 
 Ein Plugin kann optional `settings: { routeId: 'eigenes-plugin.settings' }` deklarieren. Der Host validiert die eigene registrierte Tenant-Route samt Action-/Module-IAM-Bezug. Die Tenant-Modulübersicht zeigt den Einstieg nur bei wirksamer Aktivierung und erlaubter Access-Entscheidung; direkte API-Aufrufe prüfen dieselben Grenzen erneut. Die Root-Modulzuweisung wird dadurch nicht erweitert.

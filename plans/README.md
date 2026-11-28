@@ -13,6 +13,7 @@ vergeben.
 | [036](./036-cut-over-and-delete-legacy-ci-orchestration.md) | Cutover durchführen und Alt-Orchestrierung löschen |        P1 |       M | 035 mit 20-Läufe-Parität | BLOCKED     |
 | [038](./038-enforce-mainserver-credential-readiness.md)     | Mainserver-Credential-Readiness erzwingen          |        P1 |       M | OpenSpec-Freigabe        | IN PROGRESS |
 | [042](./042-break-auth-runtime-import-cycles.md)            | Registry-, Lifecycle- und Runner-Zyklen auflösen   |        P2 |       M | keine fachliche Änderung | IN PROGRESS |
+| [043](./043-simplify-plugin-authoring.md)                  | Plugin-Einstieg mit Vorlagen und geprüftem Speicherpfad | P1 | S / M | Live-Pilot belegt, Testdatensatz ausgeblendet | IN PROGRESS |
 
 Statuswerte: `TODO`, `IN PROGRESS`, `BLOCKED`. Terminale Statuswerte `DONE` und
 `REJECTED` werden zusammen mit der jeweiligen Plandatei archiviert.
@@ -40,6 +41,11 @@ Statuswerte: `TODO`, `IN PROGRESS`, `BLOCKED`. Terminale Statuswerte `DONE` und
   Registry-/Lifecycle-/Runner-Knoten. Erst Handler-Registrierung von Ausführung
   lösen, dann den gemeinsamen Registry-Datenzugriff abtrennen; keine Änderung
   an den Zustandsautomaten oder offenen Betriebsabnahmen der Lifecycle-Arbeiten.
+- Plan 043 liefert den Schnellstart und den unabhängigen lokalen Nachbau in
+  1A. In 1B stellen Stellenanzeigen und Baustellen Create und Update auf den
+  vorhandenen Host- und SDK-Vertrag für Schreibausgänge um. Der Guide ergänzt
+  die Recovery-Referenz nach der Abnahme von 1B. Der Pilot liefert die Grundlage
+  für die Entscheidung über Katalogbereinigung und einen möglichen Nx-Generator.
 
 ## Scope-Grenzen
 

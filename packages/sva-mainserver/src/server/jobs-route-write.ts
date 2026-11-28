@@ -8,7 +8,7 @@ import {
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { jobInputSchema } from './jobs-contract.js';
-import { errorJson, isResponse } from './content-route-core.js';
+import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import { jobLocalAccess, authorizeJobMedia } from './jobs-route-access.js';
 import { jobFingerprint } from './jobs-snapshot.js';
 import { voucherSnapshotHash } from './vouchers-snapshot.js';
@@ -45,19 +45,19 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
     if (validateCsrf(request))
       return errorJson(403, 'csrf_validation_failed', 'csrf_validation_failed');
     const authorized = await jobLocalAccess(ctx, id ? 'jobs.update' : 'jobs.create', id);
-    if (isResponse(authorized)) return authorized;
+    if (isResponse(authorized)) return withMutationNotApplied(authorized);
     const actor = await resolveMainserverMutationActor({
       request,
       ctx,
       authorizedActor: authorized,
     });
-    if (isResponse(actor)) return actor;
+    if (isResponse(actor)) return withMutationNotApplied(actor);
     const text = await request.text();
     let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
-      return errorJson(400, 'job_invalid_input', 'job_invalid_input');
+      return withMutationNotApplied(errorJson(400, 'job_invalid_input', 'job_invalid_input'));
     }
     const scope = {
       instanceId: actor.instanceId,
@@ -74,9 +74,10 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
         id
       );
     const parsed = writeSchema.safeParse(body);
-    if (!parsed.success) return errorJson(400, 'job_invalid_input', 'job_invalid_input');
+    if (!parsed.success)
+      return withMutationNotApplied(errorJson(400, 'job_invalid_input', 'job_invalid_input'));
     const prepared = await prepareWrite(actor, parsed.data, id);
-    if (isResponse(prepared)) return prepared;
+    if (isResponse(prepared)) return withMutationNotApplied(prepared);
     const media = await authorizeJobMedia(
       ctx,
       actor,
@@ -84,9 +85,9 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
       prepared.previousMediaIds,
       id
     );
-    if (isResponse(media)) return media;
+    if (isResponse(media)) return withMutationNotApplied(media);
     const providerAuthorization = await authorizeWrite(actor, prepared);
-    if (isResponse(providerAuthorization)) return providerAuthorization;
+    if (isResponse(providerAuthorization)) return withMutationNotApplied(providerAuthorization);
     // Return without awaiting: failures after this boundary must remain uncertain.
     return executeWrite(
       ctx,
@@ -97,8 +98,11 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
       id
     );
   } catch (error) {
-    if (error instanceof Error && /^job_[a-z_]+$/.test(error.message)) throw error;
-    return errorJson(502, 'job_prewrite_failed', 'job_prewrite_failed');
+    if (error instanceof Error && /^job_[a-z_]+$/.test(error.message)) {
+      const code = error.message;
+      return withMutationNotApplied(errorJson(code === 'job_not_found' ? 404 : 409, code, code));
+    }
+    return withMutationNotApplied(errorJson(502, 'job_prewrite_failed', 'job_prewrite_failed'));
   }
 }
 
@@ -152,7 +156,7 @@ async function executeWrite(
     }).catch(() => undefined);
     const response = errorJson(409, code, code);
     if (providerId) response.headers.set('x-sva-mainserver-entity-id', providerId);
-    return response;
+    return conflict ? withMutationNotApplied(response) : response;
   }
 }
 

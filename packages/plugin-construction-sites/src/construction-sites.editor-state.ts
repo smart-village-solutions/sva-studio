@@ -1,5 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
-import { toDatetimeLocalValue, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
+import {
+  MainserverApiError,
+  readMainserverMutationFailureOutcome,
+  toDatetimeLocalValue,
+  type MainserverActingPrincipalType,
+} from '@sva/plugin-sdk';
 import { useStudioEditorLeaveGuard } from '@sva/studio-ui-react';
 import {
   createConstructionSiteDefaults,
@@ -8,7 +13,6 @@ import {
   type ConstructionSiteRecord,
 } from './contract.js';
 import {
-  constructionSiteRejection,
   getConstructionSite,
   listConstructionSiteCategories,
   readConstructionSitePending,
@@ -169,8 +173,8 @@ function useEditorCommit({
       }
       setMessage('messages.saved');
     } catch (error) {
-      const code = constructionSiteRejection(error);
-      if (code && !recover) {
+      if (!recover && readMainserverMutationFailureOutcome(error) === 'not_applied') {
+        const code = error instanceof MainserverApiError ? error.code : '';
         sessionStorage.removeItem(key);
         setPending(undefined);
         const specific = [

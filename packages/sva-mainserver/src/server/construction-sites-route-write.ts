@@ -8,7 +8,7 @@ import {
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { constructionSiteInputSchema } from './construction-sites-contract.js';
-import { errorJson, isResponse } from './content-route-core.js';
+import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import {
   constructionSiteLocalAccess,
   authorizeConstructionSiteMedia,
@@ -63,19 +63,21 @@ export async function mutateConstructionSite(
       id ? 'construction-sites.update' : 'construction-sites.create',
       id
     );
-    if (isResponse(authorized)) return authorized;
+    if (isResponse(authorized)) return withMutationNotApplied(authorized);
     const actor = await resolveMainserverMutationActor({
       request,
       ctx,
       authorizedActor: authorized,
     });
-    if (isResponse(actor)) return actor;
+    if (isResponse(actor)) return withMutationNotApplied(actor);
     const text = await request.text();
     let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
-      return errorJson(400, 'construction_site_invalid_input', 'construction_site_invalid_input');
+      return withMutationNotApplied(
+        errorJson(400, 'construction_site_invalid_input', 'construction_site_invalid_input')
+      );
     }
     const scope = {
       instanceId: actor.instanceId,
@@ -93,18 +95,20 @@ export async function mutateConstructionSite(
       );
     const parsed = writeSchema.safeParse(body);
     if (!parsed.success)
-      return errorJson(400, 'construction_site_invalid_input', 'construction_site_invalid_input');
+      return withMutationNotApplied(
+        errorJson(400, 'construction_site_invalid_input', 'construction_site_invalid_input')
+      );
     const prepared = await prepareWrite(ctx, actor, parsed.data, id);
-    if (isResponse(prepared)) return prepared;
+    if (isResponse(prepared)) return withMutationNotApplied(prepared);
     const media = await authorizeConstructionSiteMedia(
       ctx,
       parsed.data.site,
       prepared.previousMediaIds,
       id
     );
-    if (isResponse(media)) return media;
+    if (isResponse(media)) return withMutationNotApplied(media);
     const providerAuthorization = await authorizeWrite(actor, prepared);
-    if (isResponse(providerAuthorization)) return providerAuthorization;
+    if (isResponse(providerAuthorization)) return withMutationNotApplied(providerAuthorization);
     // Return without awaiting: failures after this boundary must remain uncertain.
     return executeWrite(
       ctx,
@@ -115,8 +119,15 @@ export async function mutateConstructionSite(
       id
     );
   } catch (error) {
-    if (error instanceof Error && /^construction_site_[a-z_]+$/.test(error.message)) throw error;
-    return errorJson(502, 'construction_site_prewrite_failed', 'construction_site_prewrite_failed');
+    if (error instanceof Error && /^construction_site_[a-z_]+$/.test(error.message)) {
+      const code = error.message;
+      return withMutationNotApplied(
+        errorJson(code === 'construction_site_not_found' ? 404 : 409, code, code)
+      );
+    }
+    return withMutationNotApplied(
+      errorJson(502, 'construction_site_prewrite_failed', 'construction_site_prewrite_failed')
+    );
   }
 }
 
@@ -176,7 +187,9 @@ async function executeWrite(
     }).catch(() => undefined);
     const response = errorJson(409, code, code);
     if (providerId) response.headers.set('x-sva-mainserver-entity-id', providerId);
-    return response;
+    return conflict && error instanceof ConstructionSiteWriteError && providerId === undefined
+      ? withMutationNotApplied(response)
+      : response;
   }
 }
 

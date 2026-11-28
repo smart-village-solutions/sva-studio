@@ -83,24 +83,3 @@ export async function constructionSiteRequestHash(body: ConstructionSiteWrite) {
   );
   return Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, '0')).join('');
 }
-
-export function constructionSiteRejection(error: unknown): string | undefined {
-  if (!(error instanceof MainserverApiError)) return undefined;
-  return [
-    'construction_site_prewrite_failed',
-    'construction_site_content_conflict',
-    'construction_site_invalid_input',
-    'construction_site_geometry_payload_too_large',
-    'construction_site_geometry_unsupported',
-    'construction_site_media_unavailable',
-    'construction_site_not_found',
-    'construction_site_incomplete',
-    'construction_site_dependents_unsupported',
-    'forbidden',
-    'csrf_validation_failed',
-    'stale_mainserver_context',
-    'mainserver_context_binding_missing',
-  ].includes(error.code)
-    ? error.code
-    : undefined;
-}

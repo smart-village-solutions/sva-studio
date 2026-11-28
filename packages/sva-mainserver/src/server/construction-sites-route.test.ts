@@ -12,6 +12,7 @@ import { constructionSiteFingerprint } from './construction-sites-snapshot.js';
 
 const state = vi.hoisted(() => ({
   deny: new Set<string>(),
+  actorFailure: undefined as Response | undefined,
   csrf: false,
   credential: 'credential-1',
   entries: new Map<string, { hash: string; body?: unknown }>(),
@@ -91,7 +92,7 @@ vi.mock('./content-route-context.js', () => ({
   withMainserverContextBinding: (response: Response) => response,
 }));
 vi.mock('./mutation-principal.js', () => ({
-  resolveMainserverMutationActor: () => actor(),
+  resolveMainserverMutationActor: () => state.actorFailure ?? actor(),
   resolveMainserverResourceActor: () => actor(),
   resolveMainserverResourceAccess: (input: unknown) => state.resourceAccess(input),
   authorizeMainserverCreateForPrincipal: async () => ({}),
@@ -134,6 +135,7 @@ const request = (body: unknown, id?: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   state.deny.clear();
+  state.actorFailure = undefined;
   state.entries.clear();
   state.csrf = false;
   state.credential = 'credential-1';
@@ -193,7 +195,9 @@ describe('construction-sites HTTP contract', () => {
     ).toBe(201);
   });
   it('requires a complete matching baseline for updates', async () => {
-    expect((await dispatch(request({ site: input() }, '42')))?.status).toBe(409);
+    const conflict = await dispatch(request({ site: input() }, '42'));
+    expect(conflict?.status).toBe(409);
+    expect(conflict?.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
     expect(state.write).not.toHaveBeenCalled();
     const response = await dispatch(
       request({ site: input(), baseFingerprint: constructionSiteFingerprint(item) }, '42')
@@ -208,15 +212,33 @@ describe('construction-sites HTTP contract', () => {
     const response = await dispatch(request({ site: input() }));
     expect(response?.status).toBe(502);
     expect(await response?.json()).toMatchObject({ error: 'construction_site_prewrite_failed' });
+    expect(response?.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
     expect(state.entries.size).toBe(0);
     expect(state.write).not.toHaveBeenCalled();
     expect((await dispatch(request({ site: input() })))?.status).toBe(201);
     expect(state.write).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    [400, 'missing_credentials'],
+    [409, 'organization_mainserver_credentials_missing'],
+    [503, 'identity_provider_unavailable'],
+  ])('marks a rejected mutation context (%s, %s) as not applied', async (status, code) => {
+    for (const id of [undefined, '42']) {
+      state.actorFailure = Response.json({ error: code, message: code }, { status });
+      const response = await dispatch(request({ site: input() }, id));
+      expect(response?.status).toBe(status);
+      expect(await response?.json()).toMatchObject({ error: code });
+      expect(response?.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
+    }
+    expect(state.entries.size).toBe(0);
+    expect(state.write).not.toHaveBeenCalled();
+  });
   it('retains a durable expectation and recovers a lost response without repeating the write', async () => {
     const body = { site: input() };
     state.write.mockRejectedValueOnce(new Error('response_lost'));
-    expect((await dispatch(request(body)))?.status).toBe(409);
+    const failedWrite = await dispatch(request(body));
+    expect(failedWrite?.status).toBe(409);
+    expect(failedWrite?.headers.has('X-SVA-Mutation-Outcome')).toBe(false);
     const response = await dispatch(
       request({
         recover: true,

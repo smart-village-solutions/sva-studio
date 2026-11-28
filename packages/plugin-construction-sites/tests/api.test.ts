@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MainserverApiError } from '@sva/plugin-sdk';
 import {
   getConstructionSite,
   saveConstructionSite,
@@ -7,7 +6,6 @@ import {
   listConstructionSiteCategories,
   readConstructionSitePending,
   constructionSiteRequestHash,
-  constructionSiteRejection,
 } from '../src/construction-sites.api.js';
 import { createConstructionSiteDefaults } from '../src/contract.js';
 afterEach(() => {
@@ -87,10 +85,5 @@ describe('construction site HTTP client', () => {
     expect(await constructionSiteRequestHash({ recover: true, inputHash: 'a'.repeat(64) })).toMatch(
       /^[a-f0-9]{64}$/
     );
-    expect(constructionSiteRejection(new MainserverApiError('forbidden'))).toBe('forbidden');
-    expect(
-      constructionSiteRejection(new MainserverApiError('construction_site_outcome_unknown'))
-    ).toBeUndefined();
-    expect(constructionSiteRejection(new TypeError())).toBeUndefined();
   });
 });

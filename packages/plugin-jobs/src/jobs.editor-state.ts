@@ -1,12 +1,21 @@
-import type { MainserverActingPrincipalType } from '@sva/plugin-sdk';
+import {
+  MainserverApiError,
+  readMainserverMutationFailureOutcome,
+  type MainserverActingPrincipalType,
+} from '@sva/plugin-sdk';
 import { jobInputSchema, type JobInput } from './contract.js';
-import { jobRejection, jobRequestHash, saveJob, removeJob, type JobPending } from './jobs.api.js';
+import {
+  jobDeleteRejection,
+  jobRequestHash,
+  saveJob,
+  removeJob,
+  type JobPending,
+} from './jobs.api.js';
 import { useEditorData, useEditorLoads, type JobEditorData } from './jobs.editor-data.js';
+import { jobTranslationsDe } from './plugin.translations.de.js';
 
-function rejectionMessage(code: string): string {
-  return (code.startsWith('job_') && code !== 'job_prewrite_failed') ||
-    code === 'forbidden' ||
-    code === 'stale_mainserver_context'
+function rejectionMessage(code: string | undefined): string {
+  return code && Object.prototype.hasOwnProperty.call(jobTranslationsDe.errors, code)
     ? `errors.${code}`
     : 'messages.saveError';
 }
@@ -70,8 +79,12 @@ function useEditorCommit({
       }
       setMessage('messages.saved');
     } catch (error) {
-      const code = jobRejection(error);
-      if (code && !recover) {
+      const rejected =
+        operation.kind === 'delete'
+          ? Boolean(jobDeleteRejection(error))
+          : readMainserverMutationFailureOutcome(error) === 'not_applied';
+      if (!recover && rejected) {
+        const code = error instanceof MainserverApiError ? error.code : undefined;
         sessionStorage.removeItem(key);
         setPending(undefined);
         setFailure(rejectionMessage(code));

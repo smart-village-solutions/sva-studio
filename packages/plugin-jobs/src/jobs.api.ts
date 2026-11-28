@@ -76,7 +76,7 @@ export async function jobRequestHash(body: JobWrite | JobDelete) {
   return Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, '0')).join('');
 }
 
-export function jobRejection(error: unknown): string | undefined {
+export function jobDeleteRejection(error: unknown): string | undefined {
   if (!(error instanceof MainserverApiError)) return undefined;
   return [
     'job_prewrite_failed',

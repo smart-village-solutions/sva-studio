@@ -99,7 +99,7 @@ Die benannten Testdateien müssen tatsächlich ausgeführt werden. Routen- und A
 
 **Aufwand M · Risiko mittel · nach dem ersten Lieferabschnitt separat entscheiden.**
 
-Wenn der Schnellstart funktioniert und die mehrfachen Host-Einträge im Pilot als wiederkehrender Aufwand übrig bleiben, folgt die technische Konsolidierung. Vor ihrer Umsetzung einen geprüften OpenSpec-Entwurf gemäß `openspec/AGENTS.md` erstellen. Er baut auf `allow-selectable-studio-plugin-sets` und `refactor-installed-plugin-entrypoint-resolution` auf.
+Wenn der Schnellstart funktioniert und die mehrfachen Host-Einträge im Pilot als wiederkehrender Aufwand übrig bleiben, folgt die technische Konsolidierung. Der Pilot belegte zwei manuelle Katalogdeklarationen für dasselbe verknüpfte Workspace-Plugin. Der freigegebene OpenSpec `consolidate-workspace-plugin-catalog` konkretisiert die Umsetzung. Vor ihrer Umsetzung einen geprüften OpenSpec-Entwurf gemäß `openspec/AGENTS.md` erstellen. Er baut auf `allow-selectable-studio-plugin-sets` und `refactor-installed-plugin-entrypoint-resolution` auf.
 
 ### Ausgangslage
 
@@ -128,7 +128,11 @@ Wenn der Schnellstart funktioniert und die mehrfachen Host-Einträge im Pilot al
 
 Gezielt prüfen mit `pnpm nx run tooling-testing:test:unit --testFiles=scripts/ci/studio-distribution-artifact.test.ts --testFiles=scripts/ci/verify-studio-image-contract.test.ts` und `pnpm nx run sva-studio-react:test:unit:server --testFiles=src/lib/studio-distribution.server.test.ts --testFiles=src/lib/studio-distribution-ssf-inputs.server.test.ts --testFiles=src/lib/plugin-catalog.server.test.ts --testFiles=src/lib/plugin-server-runtime.server.test.ts`. Beide Läufe müssen die angegebenen Dateien tatsächlich ausführen. Für Änderungen an den CI-Skripten zusätzlich `pnpm exec tsc -p tsconfig.scripts.json --noEmit`. Die vorhandenen Build- und Image-Gates für Studio, SSF und den Custom-Abnahmefall müssen mit der finalen Revision und den jeweiligen Image-Digests erfolgreich sein. Die Auswahl- und Ownership-Beschreibung in `docs/architecture/05-building-block-view.md` und `08-cross-cutting-concepts.md` aktualisieren. Rückweg für den Refactor ist die gemeinsame Rücknahme der Katalog- und Verbraucheränderungen. Ein späterer operativer Rückweg folgt dem regulären Rollout über den vorherigen verifizierten Digest.
 
+**Lokaler Nachweis für Abschnitt 2.** Studio, SSF und `categories,news,ssf` bauen mit dem unveränderten Manifestvertrag. Die Provenienzprüfung schließt das abgewählte Plugin Mehrsprachigkeit im gemischten Custom-Build aus. Seine Host-Ansichten stammen aus dessen vorhandener Browser-Registrierung. Der Custom-Fingerprint bleibt `f3b890292414506dd6a268f1bae9132bd68d34ebcddbbf52f8f264f88e8f2010`. Die Tooling-Tests prüfen 86 Fälle, darunter zwei Git-Revisionen mit unterschiedlichen Katalogen. Die Quellprüfung für die konkreten Image-Digests ist im OpenSpec ausgewiesen.
+
 ### Optionale i18n-Konsolidierung
+
+Der Prüfungspfad bleibt vorerst separat. Das heutige i18n-Inventar ordnet Ressourcen und Quellpfade bewusst unabhängig zu. Seine Umstellung setzt einen nachweislich gleichwertigen Vertrag für serverfrei lesbare Ressourcen, die Legacy-Namespaces und die Quellabdeckung voraus.
 
 **i18n-Inventar zusammenführen.** `scripts/ci/check-i18n-keys.ts` führt heute Quellen, Namespaces und importierte Ressourcen separat. Die Workspace-Quellwurzeln aus dem validierten Katalog beziehen und Sprachressourcen aus dem vorhandenen Descriptor-Vertrag lesen, soweit sie ohne Browser-Runtime verfügbar sind. Die Fachmodule besitzen die Übersetzungen. Bestehende Legacy-Namespace-Zuordnungen wie `genericItems` und `wasteManagement` einmalig und nachvollziehbar weiterführen. Die bestehende Quellabdeckung und die Erkennung fehlender Schlüssel und Kollisionen mit gezielten Fällen belegen. Externe Plugin-Quellen werden weiterhin über ihren eigenen Qualitätsvertrag geprüft. `pnpm nx run sva-studio-react:check:i18n` muss mit dem vollständigen bisherigen Prüfumfang erfolgreich sein.
 

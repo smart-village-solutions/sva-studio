@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
 const validatorPath = fileURLToPath(new URL('./verify-studio-image-contract.mjs', import.meta.url));
-const revision = 'a'.repeat(40);
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const digest = `sha256:${'b'.repeat(64)}`;
 const regularPlugins = JSON.parse(
   execFileSync(
@@ -30,14 +31,13 @@ const excludedWorkspacePackages = {
     'waste-management-runtime',
   ],
 };
-const workspacePluginIds = (
-  JSON.parse(
-    readFileSync(
-      new URL('../../apps/sva-studio-react/plugin-catalog.json', import.meta.url),
-      'utf8'
-    )
-  ) as { pluginId: string; sourceType: string; enabled: boolean }[]
-)
+const catalogPath = 'apps/sva-studio-react/plugin-catalog.json';
+const catalog = JSON.parse(readFileSync(catalogPath, 'utf8')) as {
+  pluginId: string;
+  sourceType: string;
+  enabled: boolean;
+}[];
+const workspacePluginIds = catalog
   .filter((entry) => entry.sourceType === 'workspace' && entry.enabled)
   .map((entry) => entry.pluginId);
 
@@ -139,14 +139,62 @@ const validInput = (
   };
 };
 
-const verify = (input: ReturnType<typeof validInput>) =>
-  execFileSync(process.execPath, [validatorPath], {
+const verify = (input: ReturnType<typeof validInput>, cwd = process.cwd()) =>
+  execFileSync(process.execPath, ['--import', 'tsx', validatorPath], {
+    cwd,
     input: JSON.stringify(input),
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
 describe('verify-studio-image-contract', () => {
+  it('loads the expected revision catalog even when the tool checkout has a newer catalog', () => {
+    const artifacts = join(process.cwd(), 'artifacts');
+    mkdirSync(artifacts, { recursive: true });
+    const cwd = mkdtempSync(join(artifacts, 'image-source-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const bind = (input: ReturnType<typeof validInput>, sourceRevision: string) => {
+      input.expectedRevision = sourceRevision;
+      input.inspection[0]!.Config.Labels['org.opencontainers.image.revision'] = sourceRevision;
+    };
+    const commitCatalog = (entries: typeof catalog) => {
+      writeFileSync(join(cwd, catalogPath), JSON.stringify(entries));
+      git('add', catalogPath);
+      git(
+        '-c', 'user.name=Fixture',
+        '-c', 'user.email=fixture@example.invalid',
+        '-c', 'commit.gpgsign=false',
+        'commit', '-qm', 'Fixture catalog'
+      );
+      return git('rev-parse', 'HEAD');
+    };
+
+    try {
+      git('init', '-q');
+      mkdirSync(join(cwd, 'apps/sva-studio-react'), { recursive: true });
+      const oldRevision = commitCatalog(catalog.filter(({ pluginId }) => pluginId !== 'tours'));
+      const newRevision = commitCatalog(catalog);
+      const oldImage = validInput('ssf');
+      bind(oldImage, oldRevision);
+      oldImage.runtimeManifest.excludedWorkspacePackages =
+        oldImage.runtimeManifest.excludedWorkspacePackages.filter((name) => name !== 'plugin-tours');
+      expect(JSON.parse(verify(oldImage, cwd)).revision).toBe(oldRevision);
+      bind(oldImage, newRevision);
+      expect(() => verify(oldImage, cwd)).toThrow('runtime_manifest_mismatch');
+      const newImage = validInput('ssf');
+      bind(newImage, newRevision);
+      expect(JSON.parse(verify(newImage, cwd)).revision).toBe(newRevision);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed when the requested catalog revision cannot be read', () => {
+    const input = validInput('ssf');
+    input.expectedRevision = 'f'.repeat(40);
+    expect(() => verify(input)).toThrow('image_source_catalog_unavailable');
+  });
+
   describe.each(['construction-sites', 'jobs', 'search'])('%s package inventory', (pluginId) => {
     const packageName = `plugin-${pluginId}`;
     it.each(['studio', 'custom'] as const)(

@@ -5,6 +5,7 @@ import {
   isInstalledPluginCatalogEntry,
   isWorkspacePluginCatalogEntry,
   parsePluginCatalogConfig,
+  resolveNamedWorkspacePluginCatalog,
 } from './plugin-catalog-config';
 import repositoryPluginCatalog from '../../plugin-catalog.json';
 
@@ -167,5 +168,20 @@ describe('parsePluginCatalogConfig', () => {
     expect(parseWith({ ...installedEntry, ...override })).toThrow(
       `plugin_catalog_entry_invalid:${location}`
     );
+  });
+});
+
+describe('resolveNamedWorkspacePluginCatalog', () => {
+  it('derives ordered workspace inputs and preserves previews only in Studio', () => {
+    const preview = {
+      ...workspaceEntry,
+      pluginId: 'preview-example',
+      enabled: false,
+      availability: 'in-development',
+    };
+    const ssf = { ...workspaceEntry, pluginId: 'ssf', sourceRef: 'packages/plugin-ssf' };
+    const catalog = [preview, installedEntry, ssf, workspaceEntry];
+    expect(resolveNamedWorkspacePluginCatalog(catalog, 'studio')).toEqual([preview, workspaceEntry]);
+    expect(resolveNamedWorkspacePluginCatalog(catalog, 'ssf')).toEqual([ssf]);
   });
 });

@@ -444,6 +444,16 @@ Lokal verlinktes Plugin außerhalb des Monorepos:
 4. Studio neu starten; der Host lädt Manifest und Descriptor-Entry, im Browser
    zusätzlich den Browser-Entry, aus dem verlinkten Package. Die Auflösung
    den im Manifest deklarierten Dateien des verlinkten Packages.
+5. `sva-studio-react:build` nimmt den Dateiinhalt der für das gewählte Profil aufgelösten
+   installierten und verlinkten Packages als Nx-Runtime-Input in den Cache-Hash auf.
+   Die Erfassung überspringt `node_modules` und Punktverzeichnisse. Liegt ein aufgelöster
+   Einstiegspunkt in einem Punktverzeichnis wie `.build`, fließen auch die benachbarten
+   Module in den Hash ein. Eine Änderung an Manifest oder gebündelten
+   Modulen eines verlinkten Packages erzwingt daher einen neuen Build, obwohl Lockfile und
+   Katalog unverändert bleiben. Builds ohne verlinkte Packages bleiben cachebar.
+   Änderungen an Abhängigkeiten des verlinkten Packages (dessen eigenes `node_modules`,
+   etwa verlinkte Geschwisterpakete aus einem anderen Monorepo) gehen nicht in den Hash ein;
+   nach solchen Änderungen den Build mit `--skip-nx-cache` ausführen.
 
 ## Publish- und Installationsworkflow
 

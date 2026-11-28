@@ -417,17 +417,26 @@ describe('installed plugin build inputs', () => {
     expect(fingerprint()).toBe(initial);
   });
 
-  it('fingerprints entry files the manifest places in excluded directories', () => {
+  it('fingerprints entries and their imported chunks in hidden build directories', () => {
     const { appRoot, packageRoot } = createFixture({
       browserPath: './.build/calendar-view.js',
       jobsPath: null,
       sourceType: 'linked-package',
     });
+    const entry = join(packageRoot, '.build', 'calendar-view.js');
+    const chunk = join(packageRoot, '.build', 'chunk.js');
+    writeFileSync(entry, 'export { marker } from "./chunk.js";');
+    writeFileSync(chunk, 'export const marker = 1;');
     const fingerprint = () =>
       fingerprintInstalledPluginSources(resolveInstalledPluginSources(appRoot, 'studio'));
     const initial = fingerprint();
 
-    writeFileSync(join(packageRoot, '.build', 'calendar-view.js'), 'export const marker = 2;');
+    writeFileSync(chunk, 'export const marker = 2;');
+    expect(fingerprint()).not.toBe(initial);
+    writeFileSync(chunk, 'export const marker = 1;');
+    expect(fingerprint()).toBe(initial);
+
+    writeFileSync(entry, 'export const marker = 2;');
     expect(fingerprint()).not.toBe(initial);
   });
 

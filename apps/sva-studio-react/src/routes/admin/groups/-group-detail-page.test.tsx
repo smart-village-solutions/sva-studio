@@ -42,6 +42,14 @@ vi.mock('../../../hooks/use-roles', () => ({
   useRoles: () => useRolesMock(),
 }));
 
+vi.mock('../../../providers/auth-provider', () => ({
+  useAuth: () => ({ user: { id: 'account-1', instanceId: 'de-musterhausen' } }),
+}));
+
+vi.mock('../../../hooks/use-organization-context', () => ({
+  useOrganizationContext: () => ({ context: { activeOrganizationId: 'org-1' } }),
+}));
+
 const detailFixture = {
   id: 'group-1',
   groupKey: 'admins',
@@ -173,6 +181,57 @@ describe('GroupDetailPage', () => {
     expect(groups.updateGroup).toHaveBeenCalledWith('group-1', { displayName: 'Neuer Name' });
     expect(groups.removeRole).not.toHaveBeenCalled();
     expect(groups.assignRole).not.toHaveBeenCalled();
+  });
+
+  it('retries only unapplied changes after a partial group save', async () => {
+    let finishRemoval!: (result: boolean) => void;
+    const removal = new Promise<boolean>((resolve) => {
+      finishRemoval = resolve;
+    });
+    const partiallySaved = {
+      ...detailFixture,
+      displayName: 'Neuer Name',
+      assignedRoleIds: ['role-1', 'role-2'],
+    };
+    const groups = createGroupsState({
+      loadGroupDetail: vi
+        .fn()
+        .mockResolvedValueOnce(detailFixture)
+        .mockResolvedValueOnce(partiallySaved)
+        .mockResolvedValue({ ...partiallySaved, assignedRoleIds: ['role-2'] }),
+      removeRole: vi.fn().mockReturnValueOnce(removal).mockResolvedValueOnce(true),
+    });
+    useGroupsMock.mockReturnValue(groups);
+    const route = (scope: number | null) => (
+      <StudioTableQueryProvider scope={scope}>
+        <GroupDetailPage groupId="group-1" />
+      </StudioTableQueryProvider>
+    );
+    const view = render(route(1));
+
+    const name = await screen.findByLabelText('Anzeigename', { selector: '#edit-group-name' });
+    fireEvent.change(name, { target: { value: 'Neuer Name' } });
+    fireEvent.click(screen.getByLabelText('Editor'));
+    fireEvent.click(screen.getByLabelText('Manager'));
+    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+
+    await waitFor(() => expect(groups.removeRole).toHaveBeenCalledOnce());
+    view.rerender(route(null));
+    expect(screen.queryByLabelText('Editor')).toBeNull();
+    await act(async () => finishRemoval(false));
+    view.rerender(route(2));
+    await screen.findByLabelText('Editor');
+    expect(screen.getByLabelText('Editor')).toHaveProperty('checked', false);
+    expect(screen.getByLabelText('Manager')).toHaveProperty('checked', true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Änderungen speichern' }));
+
+    await screen.findByRole('button', { name: 'Gespeichert' });
+    expect(groups.updateGroup).toHaveBeenCalledTimes(1);
+    expect(groups.assignRole).toHaveBeenCalledTimes(1);
+    expect(groups.removeRole.mock.calls).toEqual([
+      ['group-1', 'role-1'],
+      ['group-1', 'role-1'],
+    ]);
   });
 
   it('loads the detail view and persists edits, roles, and memberships', async () => {

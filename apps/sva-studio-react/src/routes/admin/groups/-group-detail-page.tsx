@@ -17,9 +17,11 @@ import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Card } from '../../../components/ui/card';
 import { useGroups } from '../../../hooks/use-groups';
 import { isIamAccessAllowed, useIamResourceAccess } from '../../../hooks/use-iam-resource-access';
+import { useOrganizationContext } from '../../../hooks/use-organization-context';
 import { useRoles } from '../../../hooks/use-roles';
 import { t } from '../../../i18n';
 import { parseOptionalEditorDateTime } from '../../../lib/editor-date-time';
+import { useAuth } from '../../../providers/auth-provider';
 import { diffGroupRoleIds, groupErrorMessage } from './-group-shared';
 
 import { GroupDetailEditForm } from './-group-detail-edit-form';
@@ -66,7 +68,12 @@ async function saveGroupChanges({
   updateGroup,
   assignRole,
   removeRole,
-}: GroupDetailPageProps & { baseline: EditFormState; formValues: EditFormState } & Pick<
+  onApplied,
+}: GroupDetailPageProps & {
+  baseline: EditFormState;
+  formValues: EditFormState;
+  onApplied: (previous: EditFormState, applied: EditFormState) => void;
+} & Pick<
     ReturnType<typeof useGroups>,
     'updateGroup' | 'assignRole' | 'removeRole'
   >) {
@@ -83,8 +90,18 @@ async function saveGroupChanges({
       : {}),
     ...(formValues.isActive !== baseline.isActive ? { isActive: formValues.isActive } : {}),
   };
-  if (Object.keys(changes).length > 0 && !(await updateGroup(groupId, changes))) {
-    return false;
+  let applied = baseline;
+  const advance = (next: EditFormState) => {
+    onApplied(applied, next);
+    applied = next;
+  };
+  if (Object.keys(changes).length > 0) {
+    if (!(await updateGroup(groupId, changes))) return false;
+    advance({
+      ...applied,
+      ...changes,
+      description: changes.description === null ? '' : (changes.description ?? applied.description),
+    });
   }
 
   for (const roleId of roleIdsToAssign) {
@@ -92,6 +109,7 @@ async function saveGroupChanges({
     if (!assigned) {
       return false;
     }
+    advance({ ...applied, roleIds: [...applied.roleIds, roleId] });
   }
 
   for (const roleId of roleIdsToRemove) {
@@ -99,6 +117,7 @@ async function saveGroupChanges({
     if (!removed) {
       return false;
     }
+    advance({ ...applied, roleIds: applied.roleIds.filter((id) => id !== roleId) });
   }
   return true;
 }
@@ -187,17 +206,24 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
   }, []);
 
   const initialFormGroup = React.useRef<string | null>(null);
+  const detailUnavailable = [401, 403, 404].includes(detailError?.status ?? 0);
   React.useLayoutEffect(() => {
-    if (!detailQuery.isAvailable || detailQuery.state === 'error') {
+    if (detailUnavailable) {
       initialFormGroup.current = null;
       formBaseline.current = null;
       hasLocalEdits.current = false;
       return;
     }
     if (!group) return;
-    if (!hasLocalEdits.current || initialFormGroup.current !== groupId) applyDetailToForm(group);
+    if (
+      !hasLocalEdits.current ||
+      initialFormGroup.current !== groupId ||
+      access.update.status === 'denied'
+    ) {
+      applyDetailToForm(group);
+    }
     initialFormGroup.current = groupId;
-  }, [applyDetailToForm, detailQuery.isAvailable, detailQuery.state, group, groupId]);
+  }, [access.update.status, applyDetailToForm, detailUnavailable, group, groupId]);
 
   const loadDetail = React.useCallback(async () => {
     const refreshed = await detailQuery.refresh();
@@ -221,9 +247,13 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
         updateGroup,
         assignRole,
         removeRole,
+        onApplied: (previous, applied) => {
+          if (formBaseline.current === previous) formBaseline.current = applied;
+        },
       }))
     ) {
       saveFeedback.markFailed(operationId);
+      void loadDetail();
       return;
     }
 
@@ -301,7 +331,7 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
 
 export type GroupDetailState = ReturnType<typeof useGroupDetailState>;
 
-export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
+const GroupDetail = ({ groupId }: GroupDetailPageProps) => {
   const state = useGroupDetailState({ groupId });
   const {
     isLoading,
@@ -379,4 +409,11 @@ export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
       />
     </section>
   );
+};
+
+export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
+  const { user } = useAuth();
+  const { context } = useOrganizationContext();
+  const formKey = JSON.stringify([user?.id, user?.instanceId, context?.activeOrganizationId, groupId]);
+  return <GroupDetail key={formKey} groupId={groupId} />;
 };

@@ -60,7 +60,10 @@ describe('mainserver-request', () => {
       expect(events).toEqual([]);
 
       await requestMainserverJson({ url, fetch: successful, init: { method: 'PATCH' } });
-      await requestMainserverJson({ url, fetch: successful, init: { method: 'DELETE' } });
+      const empty = vi.fn(async () => new Response(null, { status: 204 }));
+      await expect(
+        requestMainserverJson({ url, fetch: empty, init: { method: 'DELETE' } })
+      ).rejects.toThrow();
       expect(events).toEqual([
         { resource: 'surveys', deleted: false },
         { resource: 'surveys', deleted: true },

@@ -51,9 +51,14 @@ it('reuses the exact table result on remount and drops it when access changes or
   expect(screen.queryByText('new scope rows')).toBeNull();
 });
 
-it.each(['cold', 'warm failure', 'warm interruption'] as const)(
-  'discards pre-deletion rows for a %s refresh',
-  async (start) => {
+it.each([
+  ['cold', 'projects', 'projects'],
+  ['warm failure', 'interfaces', 'interfaces'],
+  ['warm interruption', 'waste', 'waste'],
+  ['warm interruption', 'projects', 'search'],
+] as const)(
+  'discards pre-deletion rows for a %s refresh after a %s deletion in %s',
+  async (start, resource, queryResource) => {
     let finishOld!: (value: string) => void;
     const old = new Promise<string>((resolve) => {
       finishOld = resolve;
@@ -66,7 +71,7 @@ it.each(['cold', 'warm failure', 'warm interruption'] as const)(
     read.mockResolvedValue('remaining rows');
 
     function Table() {
-      const { data, error } = useStudioTableQuery(['projects', 1], read);
+      const { data, error } = useStudioTableQuery([queryResource, 1], read);
       return <p>{data ?? (error ? 'refresh failed' : 'loading')}</p>;
     }
     const route = (show: boolean) => (
@@ -75,9 +80,15 @@ it.each(['cold', 'warm failure', 'warm interruption'] as const)(
     const view = render(route(true));
     if (start !== 'cold') await screen.findByText('deleted row');
     else await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-    act(() => notifyStudioTableDataChanged('projects', true));
     if (start === 'warm interruption') {
+      view.rerender(route(false));
+      view.rerender(route(true));
       await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      expect(screen.getByText('deleted row')).toBeTruthy();
+    }
+    act(() => notifyStudioTableDataChanged(resource, true));
+    if (start === 'warm interruption') {
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
     } else {
       await screen.findByText('refresh failed');
     }
@@ -128,35 +139,43 @@ it('ignores an older refresh callback once a different query is selected or acce
   expect(result.current.data).toBeUndefined();
 });
 
-it('discards inactive table data after a mutation before the user returns', async () => {
-  let finish: ((value: string) => void) | undefined;
-  const read = vi.fn<() => Promise<string>>().mockResolvedValueOnce('previous rows');
-  read.mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve;
-    })
-  );
-  function Table() {
-    const { data, state } = useStudioTableQuery(['projects', 1], read);
-    return <p>{data ?? state}</p>;
+it.each([
+  ['projects', 'projects', false],
+  ['interfaces', 'interfaces', true],
+  ['waste', 'waste', true],
+  ['projects', 'search', true],
+] as const)(
+  'discards inactive %s mutation results from %s before returning (delete: %s)',
+  async (resource, queryResource, deleted) => {
+    let finish: ((value: string) => void) | undefined;
+    const read = vi.fn<() => Promise<string>>().mockResolvedValueOnce('previous rows');
+    read.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    function Table() {
+      const { data, state } = useStudioTableQuery([queryResource, 1], read);
+      return <p>{data ?? state}</p>;
+    }
+    const view = render(
+      <StudioTableQueryProvider scope={1}>
+        <Table />
+      </StudioTableQueryProvider>
+    );
+    expect(await screen.findByText('previous rows')).toBeTruthy();
+    view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
+    act(() => notifyStudioTableDataChanged(resource, deleted));
+    view.rerender(
+      <StudioTableQueryProvider scope={1}>
+        <Table />
+      </StudioTableQueryProvider>
+    );
+    expect(screen.queryByText('previous rows')).toBeNull();
+    await act(async () => finish?.('current rows'));
+    expect(await screen.findByText('current rows')).toBeTruthy();
   }
-  const view = render(
-    <StudioTableQueryProvider scope={1}>
-      <Table />
-    </StudioTableQueryProvider>
-  );
-  expect(await screen.findByText('previous rows')).toBeTruthy();
-  view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
-  act(() => notifyStudioTableDataChanged('projects'));
-  view.rerender(
-    <StudioTableQueryProvider scope={1}>
-      <Table />
-    </StudioTableQueryProvider>
-  );
-  expect(screen.queryByText('previous rows')).toBeNull();
-  await act(async () => finish?.('current rows'));
-  expect(await screen.findByText('current rows')).toBeTruthy();
-});
+);
 
 it('shares an in-flight request, retains an empty result on failure, and isolates new filters', async () => {
   let resolveInitial: ((rows: readonly string[]) => void) | undefined;

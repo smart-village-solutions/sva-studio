@@ -1,3 +1,4 @@
+import { StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -802,15 +803,21 @@ describe('InterfacesPage', () => {
   });
 
   it('opens the Meilisearch fields from the tenant interface picker', async () => {
-    state.listInterfaces.mockResolvedValue(createListResponse([mainserverEntry], ['mainserver', 'meilisearch']));
+    state.listInterfaces.mockResolvedValue(
+      createListResponse([mainserverEntry], ['mainserver', 'meilisearch'])
+    );
     render(<InterfacesPage />);
     await screen.findByText('1 Schnittstelle(n)');
     fireEvent.click(screen.getByRole('button', { name: 'Neue Schnittstelle' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Meilisearch' }));
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    expect(screen.getByLabelText('HTTPS-Adresse des Suchdienstes').getAttribute('type')).toBe('url');
+    expect(screen.getByLabelText('HTTPS-Adresse des Suchdienstes').getAttribute('type')).toBe(
+      'url'
+    );
     expect(screen.getByLabelText('Gemeinde-IDs (durch Kommas getrennt)')).toBeTruthy();
-    expect(screen.getByLabelText('Suchschlüssel oder Tenant-Token').getAttribute('type')).toBe('password');
+    expect(screen.getByLabelText('Suchschlüssel oder Tenant-Token').getAttribute('type')).toBe(
+      'password'
+    );
   });
 
   it('deletes non-mainserver interfaces through the destructive confirm dialog', async () => {
@@ -819,7 +826,11 @@ describe('InterfacesPage', () => {
       .mockResolvedValueOnce(createListResponse([mainserverEntry]));
     state.deleteInterface.mockResolvedValue({ deleted: true });
 
-    render(<InterfacesPage />);
+    render(
+      <StudioTableQueryProvider scope={1}>
+        <InterfacesPage />
+      </StudioTableQueryProvider>
+    );
 
     await waitFor(() => {
       expect(screen.getByText('2 Schnittstelle(n)')).toBeTruthy();
@@ -847,7 +858,11 @@ describe('InterfacesPage', () => {
       .mockRejectedValueOnce(new Error('refresh failed'));
     state.deleteInterface.mockResolvedValue({ deleted: true });
 
-    render(<InterfacesPage />);
+    render(
+      <StudioTableQueryProvider scope={1}>
+        <InterfacesPage />
+      </StudioTableQueryProvider>
+    );
 
     await waitFor(() => {
       expect(screen.getByText('2 Schnittstelle(n)')).toBeTruthy();
@@ -866,7 +881,9 @@ describe('InterfacesPage', () => {
           'Die Schnittstelle wurde gelöscht, die Liste konnte aber nicht aktualisiert werden. Bitte neu laden.'
         )
       ).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Neu laden' }));
     });
+    expect(screen.queryByRole('cell', { name: 'Uploads' })).toBeNull();
     expect(screen.queryByText('Die Schnittstelle konnte nicht gelöscht werden.')).toBeNull();
   });
 

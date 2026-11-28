@@ -137,18 +137,18 @@ export const InterfacesPage = () => {
   const labels = createStudioDataTableLabels();
   const sortingLabels = createStudioDataTableSortingLabels();
 
-  React.useEffect(() => {
-    if (deleteResultMessage) {
-      deleteFocusFallbackRef.current?.focus();
-    }
-  }, [deleteResultMessage]);
-
   const columns = React.useMemo(createInterfaceColumns, []);
 
   const hasLoadedInterfacesContext = instanceId.length > 0 || interfaces.length > 0;
   const showBlockingLoadError = errorMessage !== null && !isLoading && !hasLoadedInterfacesContext;
   const blockingLoadErrorDescription =
     errorMessage === t('interfaces.messages.loadError') ? null : errorMessage;
+
+  React.useEffect(() => {
+    if (deleteResultMessage && !isLoading) {
+      deleteFocusFallbackRef.current?.focus();
+    }
+  }, [deleteResultMessage, isLoading, showBlockingLoadError]);
 
   return (
     <div className="flex flex-col gap-6 text-foreground">
@@ -181,7 +181,12 @@ export const InterfacesPage = () => {
             <div className="space-y-3">
               {blockingLoadErrorDescription ? <p>{blockingLoadErrorDescription}</p> : null}
               <div className="flex flex-wrap gap-3">
-                <Button type="button" variant="secondary" onClick={() => void refresh()}>
+                <Button
+                  ref={deleteFocusFallbackRef}
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void refresh()}
+                >
                   {t('interfaces.actions.reload')}
                 </Button>
               </div>

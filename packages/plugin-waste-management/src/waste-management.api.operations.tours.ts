@@ -1,3 +1,4 @@
+import { notifyStudioTableDataChanged } from '@sva/plugin-sdk';
 import type {
   WasteTourRecord,
   WasteTourMergeInput,
@@ -39,11 +40,14 @@ export const updateWasteManagementTourStatusBulk = async (
 ): Promise<WasteTourStatusBulkUpdateResult> =>
   requestWasteManagementMutation('/api/v1/waste-management/tours/bulk-status', input, 'PUT');
 
-export const mergeWasteManagementTours = (input: WasteTourMergeInput) =>
-  requestWasteManagementMutation<WasteTourMergeResult>(
+export const mergeWasteManagementTours = async (input: WasteTourMergeInput) => {
+  const result = await requestWasteManagementMutation<WasteTourMergeResult>(
     '/api/v1/waste-management/tours/merge',
     input
   );
+  if (result.kind === 'merged') notifyStudioTableDataChanged('waste', true);
+  return result;
+};
 
 export const deleteWasteManagementTour = async (
   tourId: string

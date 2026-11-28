@@ -1143,6 +1143,8 @@ Details offen.
 
 ### Distributionsgrenze Studio und SSF
 
+Die Workspace-Einträge der benannten Profile und die Auswahl für das Artefakt kommen aus dem validierten Host-Katalog. Die manuelle Deklaration eines Workspace-Plugins erfolgt daher ausschließlich in `apps/sva-studio-react/plugin-catalog.json`. Die Manifestprüfung und Profilzuordnung für installierte Pakete erfolgen über die bestehende Installationsauflösung. Deaktivierte Vorschauen bleiben in der Modulübersicht sichtbar.
+
 Browser-, Server-, Job-, Mainserver- und IAM-Eingaben werden am Build-Zeitpunkt profiliert: `studio` enthält kein SSF, `ssf` ausschließlich SSF und Media. Der bestehende Build kann zusätzlich eine explizite Workspace-Plugin-Menge annehmen. Der Plugin-Katalog erzeugt daraus die statischen Registries; Media bleibt eine Host-Funktion und ist keine Plugin-ID. Das Laufzeit-Manifest hält die normalisierte Auswahl und ihren Fingerabdruck fest.
 
 ### Content-Mutationsbeiträge

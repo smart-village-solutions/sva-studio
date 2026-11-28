@@ -1,66 +1,58 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { parsePluginCatalogConfig } from '../../apps/sva-studio-react/src/lib/plugin-catalog-config.ts';
+import { resolveStudioArtifactSelection } from '../../apps/sva-studio-react/src/lib/studio-distribution.ts';
 
 const source = 'https://github.com/smart-village-solutions/sva-studio';
 const repositories = {
   studio: 'ghcr.io/smart-village-solutions/sva-studio',
   ssf: 'ghcr.io/smart-village-solutions/sva-studio-ssf',
 };
-const regularPlugins = [
-  'app-translations',
-  'categories',
-  'cockpit',
-  'cockpit-cards',
-  'construction-sites',
-  'events',
-  'faq',
-  'generic-items',
-  'ivcampus',
-  'jobs',
-  'news',
-  'poi',
-  'projects',
-  'search',
-  'surveys',
-  'tours',
-  'vouchers',
-  'waste-management',
-];
-const pluginIds = { studio: regularPlugins, ssf: ['ssf'] };
-const workspacePluginIds = [
-  'app-translations',
-  'categories',
-  'news',
-  'events',
-  'poi',
-  'tours',
-  'generic-items',
-  'vouchers',
-  'faq',
-  'cockpit',
-  'cockpit-cards',
-  'jobs',
-  'construction-sites',
-  'projects',
-  'surveys',
-  'ssf',
-  'waste-management',
-  'search',
-  'ivcampus',
-];
-const packagedRegularPlugins = regularPlugins.filter((id) => id !== 'waste-management');
-const excludedWorkspacePackages = {
-  studio: ['plugin-ssf'],
-  ssf: [
-    ...regularPlugins.map((id) => `plugin-${id}`),
-    'waste-management-contracts',
-    'waste-management-runtime',
-  ],
-};
-
 const fail = (code) => {
   throw new Error(code);
+};
+
+const catalogPath = 'apps/sva-studio-react/plugin-catalog.json';
+
+const readRevisionCatalog = (revision) => {
+  if (!/^[a-f0-9]{40}$/.test(revision)) fail('invalid_expected_revision');
+  let content;
+  try {
+    content = execFileSync('git', ['show', `${revision}:${catalogPath}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    fail(`image_source_catalog_unavailable:${revision}`);
+  }
+  try {
+    return parsePluginCatalogConfig(JSON.parse(content));
+  } catch (error) {
+    fail(`image_source_catalog_invalid:${revision}:${error.message}`);
+  }
+};
+
+const expectedWorkspace = (catalog, distribution, expectedPluginIds) => {
+  try {
+    const selection = resolveStudioArtifactSelection(
+      catalog,
+      distribution,
+      distribution === 'custom' && Array.isArray(expectedPluginIds)
+        ? expectedPluginIds.join(',')
+        : undefined
+    );
+    if (
+      distribution !== 'custom' ||
+      JSON.stringify(selection.pluginIds) === JSON.stringify(expectedPluginIds)
+    ) {
+      return selection;
+    }
+  } catch {
+    fail('invalid_expected_plugin_selection');
+  }
+  fail('invalid_expected_plugin_selection');
 };
 
 const isValidPackageRef = (name) =>
@@ -74,7 +66,8 @@ const verifyChunkProvenance = (
   expectedFingerprint,
   provenance,
   files,
-  installedPlugins
+  installedPlugins,
+  excludedWorkspacePackages
 ) => {
   if (
     provenance?.schemaVersion !== 1 ||
@@ -91,12 +84,7 @@ const verifyChunkProvenance = (
     ...selectedPluginIds.map((id) => `plugin-${id}`),
     ...installedPlugins.map((entry) => entry.sourceRef),
   ]);
-  const excluded = new Set([
-    ...workspacePluginIds
-      .filter((id) => !selectedPluginIds.includes(id))
-      .map((id) => `plugin-${id}`),
-    ...(distribution === 'ssf' ? ['waste-management-contracts', 'waste-management-runtime'] : []),
-  ]);
+  const excluded = new Set(excludedWorkspacePackages);
   const paths = new Set();
   const actual = new Map();
   for (const file of files) {
@@ -168,22 +156,15 @@ export const verifyStudioImageContract = (input) => {
   const repository = repositories[distribution === 'custom' ? 'studio' : distribution];
   if (!repository || !['studio', 'ssf', 'custom'].includes(distribution))
     fail('invalid_studio_distribution');
-  const selectedPluginIds = distribution === 'custom' ? expectedPluginIds : pluginIds[distribution];
-  if (
-    !Array.isArray(selectedPluginIds) ||
-    selectedPluginIds.length === 0 ||
-    selectedPluginIds.some((id) => !workspacePluginIds.includes(id)) ||
-    new Set(selectedPluginIds).size !== selectedPluginIds.length ||
-    (distribution === 'custom' &&
-      JSON.stringify(selectedPluginIds) !==
-        JSON.stringify(workspacePluginIds.filter((id) => selectedPluginIds.includes(id))))
-  )
-    fail('invalid_expected_plugin_selection');
+  const {
+    pluginIds: selectedPluginIds,
+    workspacePluginIds,
+    excludedWorkspacePackages,
+  } = expectedWorkspace(readRevisionCatalog(expectedRevision), distribution, expectedPluginIds);
   const expectedFingerprint =
     distribution === 'custom'
       ? createHash('sha256').update(JSON.stringify(selectedPluginIds)).digest('hex')
       : undefined;
-  if (!/^[a-f0-9]{40}$/.test(expectedRevision)) fail('invalid_expected_revision');
   const digestPrefix = `${repository}@sha256:`;
   if (
     typeof imageRef !== 'string' ||
@@ -234,13 +215,7 @@ export const verifyStudioImageContract = (input) => {
         ...runtimeManifest.installedPlugins.map((entry) => entry.pluginId),
       ]) ||
     JSON.stringify(runtimeManifest.excludedWorkspacePackages) !==
-      JSON.stringify(
-        distribution === 'custom'
-          ? workspacePluginIds
-              .filter((id) => !selectedPluginIds.includes(id))
-              .map((id) => `plugin-${id}`)
-          : excludedWorkspacePackages[distribution]
-      ) ||
+      JSON.stringify(excludedWorkspacePackages) ||
     runtimeManifest.pluginSetFingerprint !== expectedFingerprint
   ) {
     fail('runtime_manifest_mismatch');
@@ -261,9 +236,9 @@ export const verifyStudioImageContract = (input) => {
     if (!present.has(name)) fail(`installed_plugin_package_missing:${name}`);
   }
   if (!present.has('plugin-sdk')) fail('workspace_package_inventory_incomplete');
-  for (const id of [...regularPlugins, 'ssf']) {
-    const shouldBePresent =
-      selectedPluginIds.includes(id) && (id === 'ssf' || packagedRegularPlugins.includes(id));
+  const workspacePackages = new Set(workspacePluginIds.map((id) => `plugin-${id}`));
+  for (const id of workspacePluginIds) {
+    const shouldBePresent = selectedPluginIds.includes(id) && id !== 'waste-management';
     if (present.has(`plugin-${id}`) !== shouldBePresent)
       fail(`plugin_package_inventory_mismatch:${id}`);
   }
@@ -272,7 +247,7 @@ export const verifyStudioImageContract = (input) => {
       name.startsWith('plugin-') &&
       name !== 'plugin-sdk' &&
       !installedSvaPackages.has(name) &&
-      ![...regularPlugins, 'ssf'].some((id) => name === `plugin-${id}`)
+      !workspacePackages.has(name)
     ) {
       fail(`unexpected_plugin_package_present:${name}`);
     }
@@ -295,7 +270,8 @@ export const verifyStudioImageContract = (input) => {
     expectedFingerprint,
     chunkProvenance,
     chunkFiles,
-    runtimeManifest.installedPlugins
+    runtimeManifest.installedPlugins,
+    excludedWorkspacePackages
   );
   return {
     imageRef,

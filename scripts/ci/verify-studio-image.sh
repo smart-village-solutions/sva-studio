@@ -11,6 +11,10 @@ ARTIFACT_DIR_INPUT="${2:-artifacts/runtime/image-verify}"
 SVA_STUDIO_DISTRIBUTION="${3:-studio}"
 EXPECTED_REVISION="$4"
 EXPECTED_PLUGIN_IDS="${5:-}"
+if ! [[ "${EXPECTED_REVISION}" =~ ^[a-f0-9]{40}$ ]]; then
+  echo "invalid_expected_revision" >&2
+  exit 1
+fi
 case "${SVA_STUDIO_DISTRIBUTION}" in
   studio|ssf|custom) ;;
   *) echo "invalid_studio_distribution:${SVA_STUDIO_DISTRIBUTION}" >&2; exit 1 ;;
@@ -123,6 +127,15 @@ fail_verify() {
   echo "${message}" >&2
 }
 
+if ! git cat-file -e "${EXPECTED_REVISION}^{commit}" 2>/dev/null &&
+  ! git fetch --no-tags --depth=1 origin "${EXPECTED_REVISION}"; then
+  mark_phase plugin-inventory error
+  fail_verify artifact-inventory-mismatch plugin-inventory "image_source_catalog_unavailable:${EXPECTED_REVISION}"
+  exit 1
+fi
+
+pnpm nx run plugin-sdk:build
+
 if docker pull "${IMAGE_REF}" >/dev/null; then
   set_phase_var IMAGE_PULL_STATUS ok
   mark_phase image-pull ok
@@ -204,7 +217,7 @@ if jq -n \
   --slurpfile chunkFiles "${CHUNK_FILES_PATH}" \
   --rawfile packages "${PACKAGE_INVENTORY_PATH}" \
   '{imageRef: $imageRef, expectedRevision: $expectedRevision, distribution: $distribution, expectedPluginIds: (if $expectedPluginIds == "" then null else ($expectedPluginIds | split(",")) end), inspection: $inspection[0], runtimeManifest: $manifest[0], chunkProvenance: $chunkProvenance[0], chunkFiles: $chunkFiles[0], packages: ($packages | split("\n") | map(select(length > 0)))}' |
-  node "$(dirname "${BASH_SOURCE[0]}")/verify-studio-image-contract.mjs" > "${IMAGE_CONTRACT_PATH}"
+  node --import tsx "$(dirname "${BASH_SOURCE[0]}")/verify-studio-image-contract.mjs" > "${IMAGE_CONTRACT_PATH}"
 then
   set_phase_var PLUGIN_INVENTORY_STATUS ok
   mark_phase plugin-inventory ok

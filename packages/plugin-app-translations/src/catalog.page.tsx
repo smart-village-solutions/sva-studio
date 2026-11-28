@@ -91,3 +91,4 @@ export const CatalogsPage = ({
   );
 };
 export const TranslationCatalogsPage = () => <CatalogsPage sourceOnly={false} />;
+export const PlatformTranslationCatalogsPage = () => <CatalogsPage platform />;

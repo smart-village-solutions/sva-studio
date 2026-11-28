@@ -12,6 +12,7 @@ import {
   getWorkspacePluginModuleCandidates,
   studioHostPluginPlatform,
 } from './plugin-catalog-loader.js';
+import { resolveNamedWorkspacePluginCatalog } from './plugin-catalog-config.js';
 
 describe('plugin catalog loader', () => {
   it('advertises the export capability required by data-exporting plugins', () => {
@@ -51,7 +52,7 @@ describe('plugin catalog loader', () => {
     expect(getPackagePluginDescriptorCandidates(withoutDescriptor)).toEqual([]);
   });
 
-  it('binds a browser component to a validated descriptor route', async () => {
+  it('binds a browser route and action from one named-profile catalog declaration', async () => {
     const manifest = definePluginManifest({
       pluginId: 'news',
       manifestVersion: 1,
@@ -65,10 +66,12 @@ describe('plugin catalog loader', () => {
     const descriptor = {
       id: 'news',
       displayName: 'News',
+      actions: [{ id: 'news.open', titleKey: 'news.open' }],
       routes: [
         {
           id: 'news.home',
           path: '/plugins/news',
+          actionId: 'news.open',
           documentation: { kind: 'page', id: 'news.home', pageType: 'overview' },
         },
       ],
@@ -76,14 +79,14 @@ describe('plugin catalog loader', () => {
     const component = () => null;
     const newsEditor = () => null;
     const report = await createStudioPluginCatalogReport({
-      catalogConfig: [
+      catalogConfig: resolveNamedWorkspacePluginCatalog([
         {
           pluginId: 'news',
           sourceType: 'workspace',
           enabled: true,
           sourceRef: 'packages/plugin-news',
         },
-      ],
+      ], 'studio'),
       resolveManifest: () => manifest,
       resolvePluginModule: async () => ({ descriptor }),
       resolveBrowserModule: async () => ({
@@ -95,6 +98,7 @@ describe('plugin catalog loader', () => {
     });
 
     expect(report.issues).toEqual([]);
+    expect(report.snapshot.registry.pluginActionRegistry.has('news.open')).toBe(true);
     expect(report.snapshot.registry.pluginRegistry.get('news')?.routes[0]?.component).toBe(
       component
     );

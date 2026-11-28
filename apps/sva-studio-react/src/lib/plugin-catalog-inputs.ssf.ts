@@ -1,7 +1,8 @@
-import type { StudioPluginCatalogConfigEntry } from './plugin-catalog-loader.js';
+import rawPluginCatalog from '../../plugin-catalog.json';
 import { installedPluginCatalogConfig } from 'virtual:studio-installed-plugin-catalog';
+import { resolveNamedWorkspacePluginCatalog } from './plugin-catalog-config.js';
 
 export const pluginCatalogConfig = [
-  { pluginId: 'ssf', sourceType: 'workspace', enabled: true, sourceRef: 'packages/plugin-ssf' },
+  ...resolveNamedWorkspacePluginCatalog(rawPluginCatalog, 'ssf'),
   ...installedPluginCatalogConfig,
-] as const satisfies readonly StudioPluginCatalogConfigEntry[];
+];

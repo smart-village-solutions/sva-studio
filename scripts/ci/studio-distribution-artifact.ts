@@ -23,106 +23,24 @@ import {
   parsePluginCatalogConfig,
 } from '../../apps/sva-studio-react/src/lib/plugin-catalog-config.js';
 import rawPluginCatalog from '../../apps/sva-studio-react/plugin-catalog.json';
+import {
+  resolveStudioArtifactSelection,
+  resolveStudioDistribution,
+  type StudioDistribution,
+} from '../../apps/sva-studio-react/src/lib/studio-distribution.js';
 import { writeChunkProvenance } from './studio-chunk-provenance.js';
 
-const distributions = ['studio', 'ssf', 'custom'] as const;
-type StudioDistribution = (typeof distributions)[number];
-
-const excludedPackages: Readonly<Record<'studio' | 'ssf', readonly string[]>> = {
-  studio: ['plugin-ssf'],
-  ssf: [
-    'plugin-app-translations',
-    'plugin-categories',
-    'plugin-cockpit',
-    'plugin-cockpit-cards',
-    'plugin-construction-sites',
-    'plugin-events',
-    'plugin-faq',
-    'plugin-generic-items',
-    'plugin-ivcampus',
-    'plugin-jobs',
-    'plugin-news',
-    'plugin-poi',
-    'plugin-projects',
-    'plugin-search',
-    'plugin-surveys',
-    'plugin-tours',
-    'plugin-vouchers',
-    'plugin-waste-management',
-    'waste-management-contracts',
-    'waste-management-runtime',
-  ],
-};
-
-const includedPluginIds: Readonly<Record<'studio' | 'ssf', readonly string[]>> = {
-  studio: [
-    'app-translations',
-    'categories',
-    'cockpit',
-    'cockpit-cards',
-    'construction-sites',
-    'events',
-    'faq',
-    'generic-items',
-    'ivcampus',
-    'jobs',
-    'news',
-    'poi',
-    'projects',
-    'search',
-    'surveys',
-    'tours',
-    'vouchers',
-    'waste-management',
-  ],
-  ssf: ['ssf'],
-};
-
 const pluginCatalog = parsePluginCatalogConfig(rawPluginCatalog);
-const workspacePluginIds = pluginCatalog
-  .filter(({ sourceType, enabled }) => sourceType === 'workspace' && enabled)
-  .map(({ pluginId }) => pluginId);
-const builtInPluginIds: Readonly<Record<'studio' | 'ssf', readonly string[]>> = {
-  studio: includedPluginIds.studio,
-  ssf: ['ssf'],
-};
-
-const parseSelection = (
-  distributionInput: string | undefined,
-  pluginIdsInput: string | undefined
-): Readonly<{ distribution: StudioDistribution; pluginIds: readonly string[] }> => {
-  const distribution = distributionInput?.trim() || (pluginIdsInput?.trim() ? 'custom' : 'studio');
-  if (!(distributions as readonly string[]).includes(distribution)) {
-    throw new Error(`invalid_studio_distribution:${distribution}`);
-  }
-  if (distribution !== 'custom') {
-    if (pluginIdsInput?.trim())
-      throw new Error('studio_distribution_and_plugin_selection_conflict');
-    return {
-      distribution: distribution as 'studio' | 'ssf',
-      pluginIds: builtInPluginIds[distribution as 'studio' | 'ssf'],
-    };
-  }
-  const supplied = pluginIdsInput?.split(',').map((id) => id.trim()) ?? [];
-  if (supplied.length === 0 || supplied.some((id) => !id)) {
-    throw new Error('studio_plugin_selection_required');
-  }
-  if (new Set(supplied).size !== supplied.length) {
-    throw new Error('studio_plugin_selection_duplicate');
-  }
-  const unknown = supplied.filter((id) => !workspacePluginIds.includes(id));
-  if (unknown.length > 0)
-    throw new Error(`studio_plugin_selection_unknown:${unknown.sort().join(',')}`);
-  const selected = new Set(supplied);
-  return { distribution: 'custom', pluginIds: workspacePluginIds.filter((id) => selected.has(id)) };
-};
-
-const packagesFor = (distribution: StudioDistribution, pluginIds: readonly string[]) => {
-  const selected = new Set(pluginIds);
-  return distribution === 'custom'
-    ? workspacePluginIds.filter((id) => !selected.has(id)).map((id) => `plugin-${id}`)
-    : excludedPackages[distribution];
-};
+const [command, target, distributionInput] = process.argv.slice(2);
+const distribution = resolveStudioDistribution(
+  distributionInput,
+  process.env.SVA_STUDIO_PLUGIN_IDS
+);
+const { pluginIds, excludedWorkspacePackages } = resolveStudioArtifactSelection(
+  pluginCatalog,
+  distribution,
+  process.env.SVA_STUDIO_PLUGIN_IDS
+);
 
 const pluginSetFingerprint = (pluginIds: readonly string[]): string =>
   createHash('sha256').update(JSON.stringify(pluginIds)).digest('hex');
@@ -198,9 +116,28 @@ const writeManifest = async (
   ).filter((source) => source.catalog.enabled);
   const generated = join(outputRoot, 'server', 'generated');
   mkdirSync(generated, { recursive: true });
+  const manifest = {
+    schemaVersion: 1,
+    distribution,
+    ...(distribution === 'custom'
+      ? {
+          pluginSetFingerprint: pluginSetFingerprint(selectedPluginIds),
+          provisioningSnapshot: await createProvisioningSnapshot(selectedPluginIds),
+        }
+      : {}),
+    includedPluginIds: [
+      ...selectedPluginIds,
+      ...installed.map((source) => source.catalog.pluginId),
+    ],
+    installedPlugins: installed.map(({ catalog }) => ({
+      pluginId: catalog.pluginId,
+      sourceRef: catalog.sourceRef,
+    })),
+    excludedWorkspacePackages,
+  };
   writeFileSync(
     join(generated, 'studio-distribution.json'),
-    `${JSON.stringify({ schemaVersion: 1, distribution, ...(distribution === 'custom' ? { pluginSetFingerprint: pluginSetFingerprint(selectedPluginIds), provisioningSnapshot: await createProvisioningSnapshot(selectedPluginIds) } : {}), includedPluginIds: [...selectedPluginIds, ...installed.map((source) => source.catalog.pluginId)], installedPlugins: installed.map((source) => ({ pluginId: source.catalog.pluginId, sourceRef: source.catalog.sourceRef })), excludedWorkspacePackages: packagesFor(distribution, selectedPluginIds) }, null, 2)}\n`,
+    `${JSON.stringify(manifest, null, 2)}\n`,
     'utf8'
   );
 };
@@ -211,7 +148,7 @@ const pruneDeploy = (
   selectedPluginIds: readonly string[]
 ): void => {
   assertDirectory(deployRoot);
-  for (const packageName of packagesFor(distribution, selectedPluginIds)) {
+  for (const packageName of excludedWorkspacePackages) {
     removeDeployedPackage(deployRoot, `@sva/${packageName}`);
   }
   for (const entry of pluginCatalog.filter(isInstalledPluginCatalogEntry)) {
@@ -224,11 +161,6 @@ const pruneDeploy = (
   }
 };
 
-const [command, target, distributionInput] = process.argv.slice(2);
-const { distribution, pluginIds } = parseSelection(
-  distributionInput,
-  process.env.SVA_STUDIO_PLUGIN_IDS
-);
 const targetPath = resolve(target ?? '');
 
 if (command === 'selection') {
@@ -242,7 +174,7 @@ if (command === 'selection') {
   });
 } else if (command === 'write-chunk-provenance') {
   assertDirectory(targetPath);
-  writeChunkProvenance(targetPath, distribution, pluginIds, packagesFor(distribution, pluginIds));
+  writeChunkProvenance(targetPath, distribution, pluginIds, excludedWorkspacePackages);
 } else if (command === 'prune-deploy') {
   pruneDeploy(targetPath, distribution, pluginIds);
 } else {

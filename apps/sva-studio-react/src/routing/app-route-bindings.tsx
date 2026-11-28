@@ -1,6 +1,5 @@
 import { ContentEditorLeaveBoundary } from './content-editor-leave-boundary';
 import type { AppRouteBindings as BaseAppRouteBindings } from '@sva/routing';
-import { CatalogsPage } from '@sva/plugin-app-translations';
 import type { PluginDefinition, PluginViewBinding } from '@sva/plugin-sdk';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import React from 'react';
@@ -62,9 +61,7 @@ const AppConfigurationRoutePage = () => (
 
 const hostAppRouteBindings = {
   ...coreAppRouteBindings,
-  appTexts: () => <CatalogsPage />,
   appConfiguration: AppConfigurationRoutePage,
-  adminAppTranslations: () => <CatalogsPage platform />,
   content: ContentListRoutePage,
   contentCreate: ContentTypePickerPage,
   contentDetail: ContentDetailRoutePage,

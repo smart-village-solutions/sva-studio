@@ -25,7 +25,7 @@ const state = vi.hoisted(() => ({
   categories: vi.fn(),
   resourceAccess: vi.fn(),
   authorizeExisting: vi.fn(),
-  replaceReferences: vi.fn(),
+  replaceGalleryReferences: vi.fn(),
   asset: vi.fn(),
 }));
 const actor = () => ({
@@ -37,7 +37,8 @@ const actor = () => ({
   credentialFingerprint: state.credential,
   mutationPrincipalContext: { actingPrincipalType: 'user' },
 });
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (original) => ({
+  isMediaAssetReady: (await original<typeof import('@sva/auth-runtime/server')>()).isMediaAssetReady,
   withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
     callback({ user: { instanceId: 'tenant-1', id: 'subject-1' } }),
   authorizeContentPrimitiveForUser: ({ action }: { action: string }) =>
@@ -57,8 +58,7 @@ vi.mock('@sva/auth-runtime/server', () => ({
   withMediaService: (_id: string, callback: (service: unknown) => unknown) =>
     callback({
       getAssetById: state.asset,
-      listReferencesByTarget: async () => [],
-      replaceReferences: state.replaceReferences,
+      replaceGalleryReferences: state.replaceGalleryReferences,
     }),
   reserveIdempotency: async (input: {
     endpoint: string;
@@ -85,7 +85,8 @@ vi.mock('@sva/auth-runtime/server', () => ({
     if (entry) entry.body = input.responseBody;
   },
 }));
-vi.mock('@sva/server-runtime', () => ({
+vi.mock('@sva/server-runtime', async (original) => ({
+  ...(await original<typeof import('@sva/server-runtime')>()),
   createSdkLogger: () => ({ warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
 }));
 vi.mock('./content-route-context.js', () => ({
@@ -348,6 +349,43 @@ describe('construction-sites HTTP contract', () => {
     expect(body.data).toHaveLength(total);
     expect(state.write).not.toHaveBeenCalled();
   });
+  it('writes the new gallery order without rechecking asset availability', async () => {
+    const previousAssetIds = [
+      '40000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+    ];
+    const assetIds = [...previousAssetIds].reverse();
+    const site = {
+      ...input(),
+      mediaContents: assetIds.map((hostMediaAssetId) => ({
+        contentType: 'image' as const,
+        hostMediaAssetId,
+        sourceUrl: { url: `https://cdn.test/${hostMediaAssetId}.png`, description: '' },
+        captionText: '',
+        copyright: '',
+      })),
+    };
+    const prepare = state.prepare.getMockImplementation();
+    state.prepare.mockImplementationOnce((...args) => ({
+      ...prepare?.(...args),
+      previousMediaIds: previousAssetIds,
+    }));
+    state.write.mockResolvedValueOnce({ ...record(), input: site });
+
+    const response = await dispatch(
+      request({ site, baseFingerprint: constructionSiteFingerprint(item) }, '42')
+    );
+
+    expect(response?.status).toBe(200);
+    expect(state.asset).not.toHaveBeenCalled();
+    expect(state.replaceGalleryReferences).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'construction-sites.construction-site',
+      targetId: '42',
+      previousAssetIds,
+      assetIds,
+    });
+  });
   it('checks host media read/reference rights and readiness before writing and rechecks them during recovery', async () => {
     const site = {
       ...input(),
@@ -382,11 +420,11 @@ describe('construction-sites HTTP contract', () => {
     state.write.mockResolvedValue({ ...record(), input: site });
     state.recover.mockResolvedValue({ ...record(), input: site });
     expect((await dispatch(request({ site })))?.status).toBe(201);
-    expect(state.replaceReferences).toHaveBeenCalledTimes(1);
+    expect(state.replaceGalleryReferences).toHaveBeenCalledTimes(1);
     const hash = createHash('sha256').update(JSON.stringify({ site })).digest('hex');
     state.asset.mockResolvedValueOnce(provisional);
     expect((await dispatch(request({ recover: true, inputHash: hash })))?.status).toBe(409);
-    expect(state.replaceReferences).toHaveBeenCalledTimes(1);
+    expect(state.replaceGalleryReferences).toHaveBeenCalledTimes(1);
     state.deny.add('media.read');
     expect((await dispatch(request({ recover: true, inputHash: hash })))?.status).toBe(403);
     expect(state.write).toHaveBeenCalledTimes(1);

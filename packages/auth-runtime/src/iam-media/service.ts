@@ -32,6 +32,7 @@ export const createMediaService = (repository: MediaRepository) => ({
   getStorageQuota: repository.getStorageQuota,
   wouldExceedStorageQuota: repository.wouldExceedStorageQuota,
   replaceReferences: repository.replaceReferences,
+  replaceGalleryReferences: repository.replaceGalleryReferences,
   listReferencesByAssetId: repository.listReferencesByAssetId,
   listReferencesByTarget: repository.listReferencesByTarget,
   getUsageImpact: repository.getUsageImpact,

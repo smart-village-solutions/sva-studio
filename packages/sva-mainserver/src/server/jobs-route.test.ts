@@ -3,9 +3,13 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type JobRecord } from './jobs-contract.js';
 import { jobFingerprint } from './jobs-snapshot.js';
-import type { EffectivePermission } from '@sva/iam-core';
+import type { authorizeMediaPrimitiveForUser } from '@sva/auth-runtime/server';
 import { jobActorFixture } from './jobs-test-fixture.js';
 import { JobPrewriteError } from './service-internals/service-jobs.js';
+
+type EffectivePermission = NonNullable<
+  Parameters<typeof authorizeMediaPrimitiveForUser>[0]['permissions']
+>[number];
 
 const state = vi.hoisted(() => ({
   deny: new Set<string>(),
@@ -34,6 +38,7 @@ const state = vi.hoisted(() => ({
   resourceAccess: vi.fn(),
   authorizeExisting: vi.fn(),
   replaceReferences: vi.fn(),
+  replaceGalleryReferences: vi.fn(),
   asset: vi.fn(),
 }));
 const actor = () =>
@@ -46,6 +51,7 @@ vi.mock('@sva/auth-runtime/server', async (original) => {
   const actual = await original<typeof import('@sva/auth-runtime/server')>();
   return {
     authorizeMainserverCreatePrincipal: actual.authorizeMainserverCreatePrincipal,
+    isMediaAssetReady: actual.isMediaAssetReady,
     resolveEffectivePermissions: (input: unknown) => state.permissions(input),
     withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
       callback({ sessionId: 'session-1', user: { instanceId: 'tenant-1', id: 'subject-1' } }),
@@ -74,8 +80,8 @@ vi.mock('@sva/auth-runtime/server', async (original) => {
     withMediaService: (_id: string, callback: (service: unknown) => unknown) =>
       callback({
         getAssetById: state.asset,
-        listReferencesByTarget: async () => [],
         replaceReferences: state.replaceReferences,
+        replaceGalleryReferences: state.replaceGalleryReferences,
       }),
     reserveIdempotency: async (input: {
       endpoint: string;
@@ -285,7 +291,8 @@ describe('jobs HTTP contract', () => {
       expect(responses.filter((response) => response?.status === 409)).toHaveLength(1);
       expect(writes).toBe(1);
       const winner = responses.find((response) => response?.ok);
-      expect((await winner?.json()).data.title).toBe(stored);
+      if (!winner) throw new Error('missing successful response');
+      expect((await winner.json()).data.title).toBe(stored);
       const keys = state.lock.mock.calls.map(([lock]) => lock.referenceId);
       expect(keys).toHaveLength(2);
       expect(new Set(keys).size).toBe(1);
@@ -508,6 +515,43 @@ describe('jobs HTTP contract', () => {
     expect(await response?.json()).toMatchObject({ pagination: { total, page: 1 } });
     expect(state.write).not.toHaveBeenCalled();
   });
+  it('writes the new gallery order without rechecking asset availability', async () => {
+    const previousAssetIds = [
+      '40000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+    ];
+    const assetIds = [...previousAssetIds].reverse();
+    const job = {
+      ...input(),
+      mediaContents: assetIds.map((hostMediaAssetId) => ({
+        contentType: 'image' as const,
+        hostMediaAssetId,
+        sourceUrl: { url: `https://cdn.test/${hostMediaAssetId}.png`, description: '' },
+        captionText: '',
+        copyright: '',
+      })),
+    };
+    const prepare = state.prepare.getMockImplementation();
+    state.prepare.mockImplementationOnce((...args) => ({
+      ...prepare?.(...args),
+      previousMediaIds: previousAssetIds,
+    }));
+    state.write.mockResolvedValueOnce({ ...record(), input: job });
+
+    const response = await dispatch(
+      request({ job, baseFingerprint: jobFingerprint(item) }, '42')
+    );
+
+    expect(response?.status).toBe(200);
+    expect(state.asset).not.toHaveBeenCalled();
+    expect(state.replaceGalleryReferences).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'jobs.job',
+      targetId: '42',
+      previousAssetIds,
+      assetIds,
+    });
+  });
   it('checks host media read/reference rights and readiness before writing and rechecks them during recovery', async () => {
     const job = {
       ...input(),
@@ -542,11 +586,11 @@ describe('jobs HTTP contract', () => {
     state.write.mockResolvedValue({ ...record(), input: job });
     state.recover.mockResolvedValue({ ...record(), input: job });
     expect((await dispatch(request({ job })))?.status).toBe(201);
-    expect(state.replaceReferences).toHaveBeenCalledTimes(1);
+    expect(state.replaceGalleryReferences).toHaveBeenCalledTimes(1);
     const hash = createHash('sha256').update(JSON.stringify({ job })).digest('hex');
     state.asset.mockResolvedValueOnce(provisional);
     expect((await dispatch(request({ recover: true, inputHash: hash })))?.status).toBe(409);
-    expect(state.replaceReferences).toHaveBeenCalledTimes(1);
+    expect(state.replaceGalleryReferences).toHaveBeenCalledTimes(1);
     state.deny.add('media.read');
     expect((await dispatch(request({ recover: true, inputHash: hash })))?.status).toBe(403);
     expect(state.write).toHaveBeenCalledTimes(1);
@@ -727,7 +771,7 @@ describe('selected Job mutation principal', () => {
       };
       expect((await dispatch(request(recovery, '42')))?.status).toBe(403);
       expect(state.recover).not.toHaveBeenCalled();
-      expect(state.replaceReferences).not.toHaveBeenCalled();
+      expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
       state.deny.delete(action);
       expect((await dispatch(request(recovery, '42')))?.status).toBe(200);
       expect(state.authorizeExisting).toHaveBeenCalledWith(
@@ -788,7 +832,7 @@ describe('selected Job mutation principal', () => {
     const inputHash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
     expect((await dispatch(request({ recover: true, inputHash })))?.status).toBe(403);
     expect(state.write).toHaveBeenCalledTimes(1);
-    expect(state.replaceReferences).not.toHaveBeenCalled();
+    expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
   });
   it.each(['media.read', 'media.reference.manage'])(
     'requires actor-bound %s for an existing Job update',

@@ -1,13 +1,16 @@
-import { randomUUID } from 'node:crypto';
 import {
-  authorizeMediaPrimitiveForUser,
   bindExternalContentReference,
   loadExternalContentReferenceBySourceEntity,
   withExternalContentMutationLock,
   withMediaService,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
-import { errorJson } from './content-route-core.js';
+import {
+  authorizeGalleryMedia,
+  galleryAssetIds,
+  galleryOrderChanged,
+  syncGalleryMedia,
+} from './gallery-media.js';
 export async function reconcileVoucherReferences(
   instanceId: string,
   changes: readonly Readonly<{
@@ -78,38 +81,19 @@ export async function authorizeVoucherMedia(
   previousIds: readonly string[],
   targetId?: string
 ) {
-  const ids = [
-    ...new Set(media.flatMap((item) => (item.hostMediaAssetId ? [item.hostMediaAssetId] : []))),
-  ];
-  if (JSON.stringify([...ids].sort()) === JSON.stringify([...new Set(previousIds)].sort()))
-    return null;
-  const manage = await authorizeMediaPrimitiveForUser({
-    ctx,
-    action: 'media.reference.manage',
-    resource: { targetType: 'vouchers.voucher', ...(targetId ? { targetId } : {}) },
-  });
-  if (!manage.ok)
-    return errorJson(manage.status, manage.error, manage.message, manage.permissionDenial);
-  for (const assetId of ids) {
-    const read = await authorizeMediaPrimitiveForUser({
-      ctx,
-      action: 'media.read',
-      resource: { assetId, visibility: 'public' },
-    });
-    if (!read.ok) return errorJson(read.status, read.error, read.message, read.permissionDenial);
-    const asset = await withMediaService(manage.actor.instanceId, (service) =>
-      service.getAssetById(manage.actor.instanceId, assetId)
-    );
-    if (
-      !asset ||
-      asset.visibility !== 'public' ||
-      asset.uploadStatus !== 'processed' ||
-      asset.processingStatus !== 'ready' ||
-      asset.deletionPending
-    )
-      return errorJson(409, 'voucher_media_unavailable', 'voucher_media_unavailable');
-  }
-  return null;
+  const ids = galleryAssetIds(media);
+  if (!galleryOrderChanged(ids, previousIds)) return null;
+
+  return authorizeGalleryMedia(
+    { ctx },
+    {
+      targetType: 'vouchers.voucher',
+      ...(targetId ? { targetId } : {}),
+      ids,
+      previousIds,
+      unavailable: 'voucher_media_unavailable',
+    }
+  );
 }
 export async function syncVoucherMedia(
   instanceId: string,
@@ -119,31 +103,9 @@ export async function syncVoucherMedia(
   }>[],
   previousIds: readonly string[]
 ) {
-  const ids = [
-    ...new Set(media.flatMap((item) => (item.hostMediaAssetId ? [item.hostMediaAssetId] : []))),
-  ];
-  if (JSON.stringify([...ids].sort()) === JSON.stringify([...new Set(previousIds)].sort())) return;
-  await withMediaService(instanceId, async (service) => {
-    const old = await service.listReferencesByTarget(instanceId, 'vouchers.voucher', targetId);
-    const retained = old.filter(
-      (reference) => !previousIds.includes(reference.assetId) && !ids.includes(reference.assetId)
-    );
-    const references = [
-      ...retained,
-      ...ids.map((assetId, sortOrder) => ({
-        id: old.find((ref) => ref.assetId === assetId)?.id ?? randomUUID(),
-        assetId,
-        role: 'gallery_item',
-        targetType: 'vouchers.voucher',
-        targetId,
-        sortOrder,
-      })),
-    ];
-    await service.replaceReferences({
-      instanceId,
-      targetType: 'vouchers.voucher',
-      targetId,
-      references,
-    });
-  });
+  return syncGalleryMedia(
+    { instanceId, targetType: 'vouchers.voucher', targetId },
+    media,
+    previousIds
+  );
 }

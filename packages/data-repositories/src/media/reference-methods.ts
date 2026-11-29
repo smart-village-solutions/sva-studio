@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { SqlExecutor } from '../iam/repositories/types.js';
 import type { MediaRepository } from './repository-types.js';
 import type { MediaReferenceRow } from './rows.js';
 import { mapReferenceRow } from './rows.js';
 import {
+  deleteGalleryReferencesStatement,
   deleteReferencesForTargetStatement,
   insertReferenceStatement,
   listReferencesByAssetIdStatement,
@@ -10,11 +12,83 @@ import {
   lockReferenceAssetsStatement,
 } from './storage-reference-statements.js';
 
+const replaceGalleryReferences = async (
+  executor: SqlExecutor,
+  {
+    instanceId,
+    targetType,
+    targetId,
+    previousAssetIds,
+    assetIds,
+  }: Parameters<MediaRepository['replaceGalleryReferences']>[0]
+): Promise<void> => {
+  const desiredIds = [...new Set(assetIds.map((id) => id.toLowerCase()))];
+  const previousIds = new Set(previousAssetIds.map((id) => id.toLowerCase()));
+  // This content gallery owns the previous and requested selections for its target.
+  const affectedIds = new Set([...previousIds, ...desiredIds]);
+  if (affectedIds.size === 0) return;
+
+  await executor.execute({
+    text: 'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));',
+    values: [instanceId, JSON.stringify(['media.gallery', targetType, targetId])],
+  });
+  const { rows } = await executor.execute<MediaReferenceRow>(
+    listReferencesByTargetStatement(instanceId, targetType, targetId)
+  );
+  const gallery = rows.filter(
+    (row) => row.role === 'gallery_item' && affectedIds.has(row.asset_id)
+  );
+  const byAssetId = new Map(gallery.map((row) => [row.asset_id, row]));
+  const sameOrder =
+    gallery.length === desiredIds.length &&
+    desiredIds.every((id, sortOrder) => byAssetId.get(id)?.sort_order === sortOrder);
+  // A stale reference cannot exempt a provider addition from validation.
+  const newAssetIds = desiredIds.filter((id) => !previousIds.has(id) || !byAssetId.has(id));
+  if (sameOrder && newAssetIds.length === 0) return;
+
+  if (desiredIds.length > 0) {
+    // Lock every asset needed by the inserts in the same order as other reference writes.
+    const locked = await executor.execute(
+      lockReferenceAssetsStatement(instanceId, desiredIds, newAssetIds)
+    );
+    if (locked.rowCount !== desiredIds.length) throw new Error('media_reference_asset_unavailable');
+  }
+
+  if (sameOrder) return;
+
+  if (gallery.length > 0) {
+    await executor.execute(
+      deleteGalleryReferencesStatement(
+        instanceId,
+        targetType,
+        targetId,
+        gallery.map(({ id }) => id)
+      )
+    );
+  }
+  for (const [sortOrder, assetId] of desiredIds.entries()) {
+    await executor.execute(
+      insertReferenceStatement(instanceId, {
+        id: byAssetId.get(assetId)?.id ?? randomUUID(),
+        assetId,
+        targetType,
+        targetId,
+        role: 'gallery_item',
+        sortOrder,
+      })
+    );
+  }
+};
+
 export const createReferenceMethods = (
   executor: SqlExecutor
 ): Pick<
   MediaRepository,
-  'replaceReferences' | 'listReferencesByAssetId' | 'listReferencesByTarget' | 'getUsageImpact'
+  | 'replaceReferences'
+  | 'replaceGalleryReferences'
+  | 'listReferencesByAssetId'
+  | 'listReferencesByTarget'
+  | 'getUsageImpact'
 > => ({
   async replaceReferences(input) {
     const assetIds = [...new Set(input.references.map(({ assetId }) => assetId))];
@@ -31,6 +105,7 @@ export const createReferenceMethods = (
       await executor.execute(insertReferenceStatement(input.instanceId, reference));
     }
   },
+  replaceGalleryReferences: (input) => replaceGalleryReferences(executor, input),
   async listReferencesByAssetId(instanceId, assetId) {
     const result = await executor.execute<MediaReferenceRow>(
       listReferencesByAssetIdStatement(instanceId, assetId)

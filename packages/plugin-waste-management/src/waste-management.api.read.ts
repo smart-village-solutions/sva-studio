@@ -47,12 +47,13 @@ export const getWasteManagementSettings = async (): Promise<WasteManagementSetti
     })
   );
 
-export const getWasteMainserverSyncStatus = async (): Promise<WasteMainserverSyncStatusRecord> =>
-  requestWasteManagementRead('mainserver-sync-status', async () =>
-    requestWasteManagementItem<WasteMainserverSyncStatusRecord>({
-      url: '/api/v1/waste-management/mainserver-sync-status',
-    })
-  );
+export const getWasteMainserverSyncStatus = (
+  signal: AbortSignal
+): Promise<WasteMainserverSyncStatusRecord> =>
+  requestWasteManagementItem<WasteMainserverSyncStatusRecord>({
+    url: '/api/v1/waste-management/mainserver-sync-status',
+    init: { signal, cache: 'no-store' },
+  });
 
 export const getWasteManagementHistoryOverview = async (input: {
   readonly q?: string;

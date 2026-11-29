@@ -13,6 +13,7 @@ import {
   getWasteMainserverSyncStatus,
   startWasteManagementMainserverSync,
 } from './waste-management.api.js';
+import { wasteMainserverSyncStatusChanges } from './waste-management.api.shared.js';
 import { WasteManagementMainserverSyncStatus } from './waste-management-sync-status.js';
 import { WasteManagementPageDescription } from './waste-management.page.description.js';
 import { useWasteManagementUiAccess } from './waste-management.ui-access.js';
@@ -95,61 +96,101 @@ const useWasteManagementSyncAction = (pt: ReturnType<typeof usePluginTranslation
   };
 };
 
-const useWasteManagementMainserverSyncStatus = (enabled: boolean) => {
-  const [status, setStatus] = useState<WasteMainserverSyncStatusRecord | null>(null);
-  const [error, setError] = useState(false);
-  const latestRequestId = useRef(0);
+const syncStatusRetryDelay = (error: unknown, failures: number): number | undefined => {
+  const status =
+    typeof error === 'object' && error !== null && 'httpStatus' in error
+      ? error.httpStatus
+      : undefined;
+  if (typeof status === 'number' && status < 500 && status !== 429 && status !== 408) {
+    return undefined;
+  }
+  return Math.min(5_000 * 2 ** (failures - 1), 60_000);
+};
 
-  const refresh = useCallback(async () => {
-    if (!enabled) return;
-    const requestId = ++latestRequestId.current;
-    try {
-      setError(false);
-      const nextStatus = await getWasteMainserverSyncStatus();
-      if (requestId === latestRequestId.current) {
-        setStatus(nextStatus);
-      }
-    } catch {
-      if (requestId === latestRequestId.current) {
-        setError(true);
-      }
-    }
-  }, [enabled]);
+const useWasteManagementMainserverSyncStatus = (enabled: boolean, contextKey: string | null) => {
+  const [result, setResult] = useState<{
+    readonly contextKey: string | null;
+    readonly status: WasteMainserverSyncStatusRecord | null;
+  } | null>(null);
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
+  const refresh = useCallback(async () => refreshRef.current?.(), []);
 
   useEffect(() => {
     if (!enabled) {
-      latestRequestId.current += 1;
+      setResult(null);
       return;
     }
-    void refresh();
-  }, [enabled, refresh]);
-
-  const pollingDelayMs = status?.activeJob ? 3_000 : 10_000;
-
-  useEffect(() => {
-    if (!enabled) return;
-
-    let cancelled = false;
+    const controller = new AbortController();
     let timeoutId: number | undefined;
-    const scheduleRefresh = () => {
-      timeoutId = window.setTimeout(async () => {
-        await refresh();
-        if (!cancelled) {
-          scheduleRefresh();
-        }
-      }, pollingDelayMs);
-    };
+    let inFlight = false;
+    let refreshPending = false;
+    let failures = 0;
+    let nextDelay: number | undefined;
 
-    scheduleRefresh();
-    return () => {
-      cancelled = true;
-      if (timeoutId !== undefined) {
-        window.clearTimeout(timeoutId);
+    const canRefresh = () =>
+      !controller.signal.aborted && document.visibilityState !== 'hidden' && navigator.onLine;
+
+    const loadStatus = async () => {
+      try {
+        const status = await getWasteMainserverSyncStatus(controller.signal);
+        if (controller.signal.aborted) return;
+        failures = 0;
+        nextDelay = status.activeJob ? 3_000 : undefined;
+        setResult({ contextKey, status });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        nextDelay = syncStatusRetryDelay(error, ++failures);
+        if (nextDelay === undefined) refreshPending = false;
+        setResult({ contextKey, status: null });
       }
     };
-  }, [enabled, pollingDelayMs, refresh]);
 
-  return { error, loading: !status && !error, refresh, status };
+    const refreshStatus = async (): Promise<void> => {
+      window.clearTimeout(timeoutId);
+      if (!canRefresh()) return;
+      if (inFlight) {
+        refreshPending = true;
+        return;
+      }
+
+      inFlight = true;
+      refreshPending = false;
+      await loadStatus();
+      inFlight = false;
+
+      if (!canRefresh()) return;
+      if (refreshPending) {
+        await refreshStatus();
+      } else if (nextDelay !== undefined) {
+        timeoutId = window.setTimeout(refreshStatus, nextDelay);
+      }
+    };
+
+    const requestRefresh = () => void refreshStatus();
+    refreshRef.current = refreshStatus;
+    requestRefresh();
+    document.addEventListener('visibilitychange', requestRefresh);
+    window.addEventListener('online', requestRefresh);
+    window.addEventListener('offline', requestRefresh);
+    wasteMainserverSyncStatusChanges.addEventListener('change', requestRefresh);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeoutId);
+      refreshRef.current = null;
+      document.removeEventListener('visibilitychange', requestRefresh);
+      window.removeEventListener('online', requestRefresh);
+      window.removeEventListener('offline', requestRefresh);
+      wasteMainserverSyncStatusChanges.removeEventListener('change', requestRefresh);
+    };
+  }, [enabled, contextKey]);
+
+  const current = enabled && result?.contextKey === contextKey ? result : null;
+  return {
+    error: current?.status === null,
+    loading: current === null,
+    refresh,
+    status: current?.status ?? null,
+  };
 };
 
 const WasteManagementAccessStatus = ({
@@ -184,7 +225,10 @@ export const WasteManagementPage = () => {
   const isAssignmentPage = search.tab === 'tours' && search.toursView === 'assignments';
   const calendarWebUrl = useWasteManagementCalendarWebUrl(uiAccess);
   const { syncRunning, statusMessage, startSync } = useWasteManagementSyncAction(pt);
-  const syncStatus = useWasteManagementMainserverSyncStatus(uiAccess.canRead && !isAssignmentPage);
+  const syncStatus = useWasteManagementMainserverSyncStatus(
+    uiAccess.canRead && !isAssignmentPage,
+    uiAccess.contextKey
+  );
   const { activeAccess, tabsAccess } = useWasteManagementTabsAccess(uiAccess);
   const { pageStyle, pageRef, restoreTabFocus } = useWasteWorkspaceLayout(
     Boolean(activeAccess),

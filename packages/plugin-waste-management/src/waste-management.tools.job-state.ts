@@ -6,6 +6,7 @@ import {
   getLatestWasteManagementJob,
   getWasteManagementJobDetail,
 } from './waste-management.api.js';
+import { invalidateWasteMainserverSyncStatus } from './waste-management.api.shared.js';
 
 const activePollingIntervalMs = 10_000;
 const activeImportPollingIntervalMs = 3_000;
@@ -113,8 +114,12 @@ export const useWasteTrackedJob = ({
           return;
         }
         setLastJob(detail);
+        const isTerminal = terminalStatuses.has(detail.status);
+        if (isTerminal) {
+          invalidateWasteMainserverSyncStatus();
+        }
         await refreshTechnicalHistory();
-        if (terminalStatuses.has(detail.status)) {
+        if (isTerminal) {
           await latestOnTerminalJobRef.current?.(detail);
         }
       } catch {

@@ -1,13 +1,15 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { WasteMainserverSyncStatusRecord } from '@sva/waste-management-contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { invalidateWasteMainserverSyncStatus } from '../src/waste-management.api.shared.js';
 import { WasteManagementPage } from '../src/waste-management.page.js';
 
 const getWasteManagementSettingsMock = vi.hoisted(() => vi.fn(async () => null));
 const getWasteMainserverSyncStatusMock = vi.hoisted(() =>
-  vi.fn(async () => ({
-    sourceState: 'pending' as const,
+  vi.fn(async (): Promise<WasteMainserverSyncStatusRecord> => ({
+    sourceState: 'pending',
     expectedYearWindow: [2026, 2027] as const,
   }))
 );
@@ -384,41 +386,97 @@ describe('WasteManagementPage shell', () => {
     }
   });
 
-  it('polls a clean status so in-page data changes become actionable without a remount', async () => {
-    const cleanStatus = {
-      sourceState: 'clean' as const,
-      expectedYearWindow: [2026, 2027] as const,
-    };
-    const pendingStatus = {
-      sourceState: 'pending' as const,
-      expectedYearWindow: [2026, 2027] as const,
-    };
-    let poll: (() => Promise<void>) | undefined;
-    const nativeSetTimeout = window.setTimeout.bind(window);
-    const setTimeoutSpy = vi
-      .spyOn(window, 'setTimeout')
-      .mockImplementation((handler: TimerHandler, timeout?: number) => {
-        if (timeout === 10_000) {
-          poll = handler as () => Promise<void>;
-          return 2_147_483_647;
-        }
-        return nativeSetTimeout(handler, timeout);
-      });
+  it('keeps a clean status idle and refreshes after a data change', async () => {
     getWasteMainserverSyncStatusMock
-      .mockResolvedValueOnce(cleanStatus)
-      .mockResolvedValueOnce(pendingStatus);
+      .mockResolvedValueOnce({ sourceState: 'clean', expectedYearWindow: [2026, 2027] })
+      .mockResolvedValueOnce({ sourceState: 'pending', expectedYearWindow: [2026, 2027] });
 
+    vi.useFakeTimers();
     try {
-      render(<WasteManagementPage />);
-      expect(await screen.findByText('page.syncStatus.cleanTitle')).toBeTruthy();
-      await waitFor(() => expect(poll).toBeTypeOf('function'));
+      await act(async () => {
+        render(<WasteManagementPage />);
+      });
+      expect(screen.getByText('page.syncStatus.cleanTitle')).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        await poll?.();
+        invalidateWasteMainserverSyncStatus();
       });
-      expect(await screen.findByText('page.syncStatus.pendingTitle')).toBeTruthy();
+      expect(screen.getByText('page.syncStatus.pendingTitle')).toBeTruthy();
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(2);
     } finally {
-      setTimeoutSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('recovers from temporary errors with backoff and goes idle after a successful read', async () => {
+    getWasteMainserverSyncStatusMock
+      .mockRejectedValueOnce(new TypeError('network unavailable'))
+      .mockRejectedValueOnce(Object.assign(new Error('service unavailable'), { httpStatus: 503 }))
+      .mockResolvedValueOnce({ sourceState: 'clean', expectedYearWindow: [2026, 2027] });
+
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        render(<WasteManagementPage />);
+      });
+      expect(screen.getByText('page.syncStatus.errorTitle')).toBeTruthy();
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(2);
+      await act(() => vi.advanceTimersByTimeAsync(9_999));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(2);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.getByText('page.syncStatus.cleanTitle')).toBeTruthy();
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops an active poll after a 401 and refreshes when the tab becomes visible again', async () => {
+    getWasteMainserverSyncStatusMock
+      .mockResolvedValueOnce({
+        sourceState: 'pending',
+        expectedYearWindow: [2026, 2027],
+        activeJob: { id: 'job-sync-1', status: 'running' },
+      })
+      .mockRejectedValueOnce(Object.assign(new Error('unauthorized'), { httpStatus: 401 }))
+      .mockResolvedValueOnce({ sourceState: 'clean', expectedYearWindow: [2026, 2027] });
+
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      visibility.mockReturnValue('visible');
+      await act(async () => {
+        render(<WasteManagementPage />);
+      });
+      expect(screen.getByText('page.syncStatus.runningTitle')).toBeTruthy();
+
+      visibility.mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('visible');
+      await act(async () => {
+        fireEvent(document, new Event('visibilitychange'));
+      });
+      expect(screen.getByText('page.syncStatus.errorTitle')).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        fireEvent(document, new Event('visibilitychange'));
+      });
+      expect(screen.getByText('page.syncStatus.cleanTitle')).toBeTruthy();
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(3);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
     }
   });
 });

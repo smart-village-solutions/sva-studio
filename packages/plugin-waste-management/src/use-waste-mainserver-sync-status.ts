@@ -51,10 +51,7 @@ export const useWasteManagementMainserverSyncStatus = (
   const refresh = useCallback(async () => refreshRef.current?.(), []);
 
   useEffect(() => {
-    if (!enabled) {
-      setResult(null);
-      return;
-    }
+    if (!enabled) return;
     const controller = new AbortController();
     let timeoutId: number | undefined;
     let inFlight = false;
@@ -105,6 +102,7 @@ export const useWasteManagementMainserverSyncStatus = (
     };
   }, [enabled, contextKey]);
 
+  // Keep the status height stable when access is rechecked for the same context.
   const current = enabled && result?.contextKey === contextKey ? result : null;
   return {
     error: current?.status === null,

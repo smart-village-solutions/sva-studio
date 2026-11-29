@@ -863,11 +863,12 @@ describe('WasteManagementPage', () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  it('preserves the workspace height and restores tab focus after an access check', () => {
+  it('preserves the workspace height, sync status and tab focus after an access check', async () => {
     const measure = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(0, 0, 800, 1600));
     const { container } = render(<WasteManagementPage />);
+    await screen.findByText('wasteManagement.page.syncStatus.cleanTitle');
     measure.mockRestore();
     const page = container.firstElementChild as HTMLElement;
     const activeTab = screen.getByRole('tab', { selected: true });
@@ -876,11 +877,19 @@ describe('WasteManagementPage', () => {
     act(() => invalidateSessionAccessSnapshot());
     expect(activeTab.isConnected).toBe(true);
     expect(activeTab.closest('[hidden]')).toBeTruthy();
+    expect(screen.queryByText('wasteManagement.page.syncStatus.cleanTitle')).toBeNull();
     expect(page.style.minHeight).toBe('1600px');
     activeTab.blur();
 
+    wasteManagementApiMocks.getWasteMainserverSyncStatus.mockReturnValueOnce(
+      new Promise(() => {
+        // Keep the refresh pending while the cached status is displayed.
+      })
+    );
     act(() => publishSessionAccessSnapshot(editorAccess));
     expect(screen.getByRole('tab', { selected: true })).toBe(activeTab);
+    expect(screen.getByText('wasteManagement.page.syncStatus.cleanTitle')).toBeTruthy();
+    expect(wasteManagementApiMocks.getWasteMainserverSyncStatus).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(activeTab);
     expect(page.style.minHeight).toBe('');
   });

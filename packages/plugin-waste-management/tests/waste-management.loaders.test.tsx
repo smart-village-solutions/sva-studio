@@ -169,7 +169,7 @@ describe('waste management data loaders', () => {
     expect(apiMocks.getWasteManagementToursOverview).toHaveBeenCalledTimes(0);
   });
 
-  it('keeps the current location overview and tours available when assignment read-back fails', async () => {
+  it('preserves the location overview on read-back failure and applies confirmed links', async () => {
     const link = { id: 'link-1', locationId: 'location-1', tourId: 'tour-1' };
     const overview = {
       fractions: [],
@@ -207,6 +207,14 @@ describe('waste management data loaders', () => {
       scope: 'locations',
       fresh: true,
     });
+
+    const confirmed = { ...overview, locationTourLinks: [] };
+    apiMocks.getWasteManagementMasterDataOverview.mockResolvedValueOnce(confirmed);
+    await act(async () => {
+      await expect(result.current.readLocationAssignmentOverview()).resolves.toEqual(confirmed);
+    });
+    await waitFor(() => expect(result.current.state.overview?.locationTourLinks).toEqual([]));
+    expect(apiMocks.getWasteManagementToursOverview).toHaveBeenCalledOnce();
   });
 
   it('keeps an overview failure visible when the concurrent location list succeeds later', async () => {

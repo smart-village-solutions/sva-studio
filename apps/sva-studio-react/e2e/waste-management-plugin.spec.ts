@@ -554,6 +554,7 @@ test.describe('waste management plugin', () => {
     await tourRowCheckbox(2027).uncheck();
     await locationSave.click();
     await expectLocationSaved();
+    await expect(tourRowCheckbox(2027)).not.toBeChecked();
     await expect.poll(storedPairs).toEqual(initialPairs);
 
     await toursTab.click();
@@ -566,6 +567,7 @@ test.describe('waste management plugin', () => {
     await tourRowCheckbox(2026).check();
     await locationSave.click();
     await expectLocationSaved();
+    await expect(tourRowCheckbox(2026)).toBeChecked();
     await expect.poll(storedPairs).toEqual([...initialPairs, `${pferdeschwemme}/tour-2026`]);
 
     await toursTab.click();
@@ -1435,8 +1437,8 @@ test.describe('waste management plugin', () => {
     ).toBeVisible();
 
     await page.getByRole('tab', { name: 'Einstellungen' }).click();
-    await page.locator('summary').filter({ hasText: 'Eigene Turnusse' }).click();
     const editedPresetRow = page.getByRole('row', { name: /Ferien 10 Tage.*Alle 10 Tage/ });
+    await expect(editedPresetRow).toBeVisible();
     await editedPresetRow.getByRole('button', { name: 'Bearbeiten' }).click();
     await page.locator('#waste-settings-custom-recurrence-name').fill('Ferien 12 Tage');
     await page.locator('#waste-settings-custom-recurrence-interval-days').selectOption('12');
@@ -1451,8 +1453,8 @@ test.describe('waste management plugin', () => {
     ).toBeVisible();
 
     await page.getByRole('tab', { name: 'Einstellungen' }).click();
-    await page.locator('summary').filter({ hasText: 'Eigene Turnusse' }).click();
     const presetRowToDelete = page.getByRole('row', { name: /Ferien 12 Tage.*Alle 12 Tage/ });
+    await expect(presetRowToDelete).toBeVisible();
     await presetRowToDelete.getByRole('button', { name: 'Löschen' }).click();
     await page.locator('#waste-settings-custom-recurrence-fallback').selectOption({
       label: '14 Tage Fallback (alle 14 Tage)',

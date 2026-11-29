@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect } from 'react';
 import {
   getWasteManagementMasterDataOverview,
   getWasteManagementToursOverview,
+  type WasteManagementMasterDataOverview,
 } from './waste-management.api.js';
 import { resolveApiErrorCode } from './waste-management.page.support.js';
 import type { WasteManagementSearchParams } from './search-params.js';
@@ -20,9 +21,13 @@ function getMasterDataError(error: unknown, pt: Translate) {
   );
 }
 
-async function readLocationAssignmentOverview() {
+async function readLocationAssignmentOverview(
+  applyConfirmed?: (overview: WasteManagementMasterDataOverview) => Promise<void>
+) {
   try {
-    return await getWasteManagementMasterDataOverview({ scope: 'locations', fresh: true });
+    const confirmed = await getWasteManagementMasterDataOverview({ scope: 'locations', fresh: true });
+    await applyConfirmed?.(confirmed);
+    return confirmed;
   } catch {
     return null;
   }
@@ -98,6 +103,7 @@ export const useWasteMasterDataOverview = (
   return {
     loadOverview,
     overviewRefreshing: list.isFetching || fractions.isFetching || tours.isFetching,
-    readLocationAssignmentOverview,
+    readLocationAssignmentOverview: () =>
+      readLocationAssignmentOverview(isLocations ? list.replaceData : undefined),
   };
 };

@@ -1,6 +1,5 @@
 import {
   fetchIamContentHistory,
-  formatDateTimeInEditorTimeZone,
   readPluginLocales,
   type usePluginTranslation,
 } from '@sva/plugin-sdk';
@@ -51,27 +50,23 @@ export function TourDetailContent({
           <p>{pt('noStops')}</p>
         )}
       </StudioDetailCard>
-      <StudioDetailCard title={pt('history')}>
+      <StudioDetailCard title={pt('history.tableLabel')}>
         <StudioContentHistory
           contentId={tour.id}
           contentType="tours.tour"
           loadHistory={(id, signal) =>
             fetchIamContentHistory(id, { contentType: 'tours.tour', signal })
           }
+          translate={pt}
           labels={{
             loading: pt('loading'),
-            error: pt('historyError'),
-            empty: pt('historyEmpty'),
-            createHint: pt('historyEmpty'),
-            tableLabel: pt('history'),
-            time: pt('historyTime'),
-            action: pt('historyAction'),
-            actor: pt('historyActor'),
-            summary: pt('historySummary'),
+            createHint: pt('history.empty'),
             emptySummary: pt('unknown'),
+            sourceNotice: '',
           }}
-          formatAction={(action) => pt(action === 'created' ? 'historyCreated' : 'historyChanged')}
-          formatDate={(date) => formatDateTimeInEditorTimeZone(date) ?? date}
+          formatAction={(action) =>
+            pt(action === 'created' ? 'history.actions.created' : 'history.actions.updated')
+          }
         />
       </StudioDetailCard>
     </>

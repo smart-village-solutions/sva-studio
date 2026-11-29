@@ -86,7 +86,6 @@ vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
         : { status: 'missing' }
     ),
   fetchIamContentHistory: state.history,
-  formatDateTimeInEditorTimeZone: (value: string) => `formatted:${value}`,
   getHostMediaAsset: state.getAsset,
   getHostMediaAssetFileName: () => 'asset.jpg',
   getHostMediaDelivery: state.getDelivery,
@@ -784,7 +783,7 @@ describe('cockpit cards pages', () => {
         signal: expect.any(AbortSignal),
       })
     );
-    expect(await screen.findByText('formatted:2026-08-01')).toBeTruthy();
+    expect(await screen.findByText('2026-08-01')).toBeTruthy();
     expect(screen.getByText('title')).toBeTruthy();
     view.unmount();
 
@@ -793,12 +792,12 @@ describe('cockpit cards pages', () => {
     expect(await screen.findByText('history.error')).toBeTruthy();
   });
 
-  it('formats every known history action and falls back to stored values', async () => {
+  it('recognizes history action aliases and shows unknown actions as stored', async () => {
     state.history.mockResolvedValue([
       {
         id: 'h1',
         createdAt: '',
-        action: 'created',
+        action: 'create',
         actor: 'Ada',
         summary: 'Angelegt',
         changedFields: [],
@@ -814,7 +813,7 @@ describe('cockpit cards pages', () => {
       {
         id: 'h3',
         createdAt: '',
-        action: 'status_changed',
+        action: 'statusChanged',
         actor: 'Ada',
         summary: 'Status',
         changedFields: [],

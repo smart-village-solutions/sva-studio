@@ -1,9 +1,5 @@
 import { useState } from 'react';
-import {
-  fetchIamContentHistory,
-  formatDateTimeInEditorTimeZone,
-  usePluginTranslation,
-} from '@sva/plugin-sdk';
+import { fetchIamContentHistory, usePluginTranslation } from '@sva/plugin-sdk';
 import { StudioContentHistory } from '@sva/studio-ui-react';
 export function VoucherHistory({
   id,
@@ -25,29 +21,8 @@ export function VoucherHistory({
           loadHistory={(contentId, signal) =>
             fetchIamContentHistory(contentId, { contentType: 'vouchers.voucher', signal })
           }
-          labels={{
-            loading: t('history.loading'),
-            error: t('history.errors.load'),
-            empty: t('history.empty'),
-            createHint: t('history.createHint'),
-            tableLabel: t('history.tableLabel'),
-            time: t('history.columns.time'),
-            action: t('history.columns.action'),
-            actor: t('history.columns.actor'),
-            summary: t('history.columns.summary'),
-            sourceNotice: t('history.sourceNotice'),
-            emptySummary: t('history.emptySummary'),
-          }}
-          formatAction={(action) =>
-            t(
-              action === 'created'
-                ? 'history.actions.created'
-                : action === 'status_changed'
-                  ? 'history.actions.statusChanged'
-                  : 'history.actions.updated'
-            )
-          }
-          formatDate={(value) => formatDateTimeInEditorTimeZone(value) ?? value}
+          translate={t}
+          labels={{ error: t('history.errors.load') }}
         />
       )}
     </details>

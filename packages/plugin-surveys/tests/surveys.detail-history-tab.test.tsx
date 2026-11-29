@@ -1,4 +1,5 @@
 // fallow-ignore-file code-duplication
+import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk/temporal';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +10,6 @@ const fetchIamContentHistoryMock = vi.fn();
 vi.mock('@sva/plugin-sdk', () => ({
   usePluginTranslation: () => (key: string) => key,
   fetchIamContentHistory: (...args: unknown[]) => fetchIamContentHistoryMock(...args),
-  formatDateTimeInEditorTimeZone: (value: string) => `formatted:${value}`,
 }));
 
 const pt = (key: string, variables?: Readonly<Record<string, string | number>>) => {
@@ -87,7 +87,9 @@ describe('SurveyDetailHistoryTab', () => {
     expect(rows).toHaveLength(3);
     expect(screen.getByRole('table', { name: 'history.tableLabel' })).toBeTruthy();
     expect(rows[1]?.textContent).toContain('history.actions.created');
-    expect(rows[1]?.textContent).toContain('formatted:2026-07-02T10:00:00.000Z');
+    expect(rows[1]?.textContent).toContain(
+      formatDateTimeInEditorTimeZone('2026-07-02T10:00:00.000Z')
+    );
     expect(rows[1]?.textContent).toContain('Editor One');
     expect(rows[1]?.textContent).toContain('history.emptySummary');
     expect(rows[2]?.textContent).toContain('history.actions.updated');

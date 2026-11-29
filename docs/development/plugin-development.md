@@ -781,7 +781,7 @@ Events und POI verwenden dasselbe Muster als getrennte Fachplugins:
 
 Jede Plugin-Definition klassifiziert ihre Inhaltshistorie über `contentHistory`. `createStandardContentPluginDefinition(...)` setzt für redaktionelle Standardinhalte automatisch `{ mode: 'host', coverage: 'studio_mutations' }`. Manuelle Contributions müssen eine der folgenden Klassifikationen angeben:
 
-- `host`: Der Host persistiert und autorisiert die Studio-Mutationshistorie. Das Plugin lädt sie mit `fetchIamContentHistory(...)` und rendert `StudioContentHistory`.
+- `host`: Der Host persistiert und autorisiert die Studio-Mutationshistorie. Das Plugin lädt sie mit `fetchIamContentHistory(...)` und rendert `StudioContentHistory`. Mit `translate={pt}` verwendet die Komponente die üblichen `history.*`-Schlüssel des Plugin-Editors. `labels`, `formatAction`, `formatDate` und `formatError` können fachliche Abweichungen abbilden. Die Datumsanzeige verwendet standardmäßig die Editor-Zeitzone.
 - `domain`: Eine fachliche Historie bleibt im Plugin bestehen und erfüllt dieselben Rechte-, Scope-, Herkunfts-, Fehler- und Accessibility-Invarianten. Der stabile Grundcode lautet `domain_history`.
 - `none`: Die Contribution besitzt keine veränderbaren redaktionellen Datensätze. Zulässige Grundcodes sind `no_editorial_records`, `infrastructure_only` und `selection_values_only`.
 

@@ -25,7 +25,8 @@ const readSyncStatus = async (signal: AbortSignal, failures: number) => {
     if (status.sourceState === 'unknown') {
       return { status, failures: failures + 1, delay: syncStatusBackoff(failures + 1) };
     }
-    return { status, failures: 0 };
+    // Jobs started elsewhere or before a reload can change the source revision.
+    return { status, failures: 0, delay: 120_000 };
   } catch (error) {
     return {
       status: null,

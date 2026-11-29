@@ -410,6 +410,26 @@ describe('WasteManagementPage shell', () => {
     }
   });
 
+  it('finds source changes from a job detached by a page reload', async () => {
+    getWasteMainserverSyncStatusMock
+      .mockResolvedValueOnce({ sourceState: 'clean', expectedYearWindow: [2026, 2027] })
+      .mockResolvedValueOnce({ sourceState: 'pending', expectedYearWindow: [2026, 2027] });
+
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        render(<WasteManagementPage />);
+      });
+      expect(screen.getByText('page.syncStatus.cleanTitle')).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(119_999));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.getByText('page.syncStatus.pendingTitle')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('recovers from temporary errors with backoff and goes idle after a successful read', async () => {
     getWasteMainserverSyncStatusMock
       .mockRejectedValueOnce(new TypeError('network unavailable'))

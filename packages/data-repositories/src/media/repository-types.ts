@@ -159,6 +159,7 @@ export type MediaRepository = {
     readonly actorSubject: string;
     readonly operationId: string;
     readonly targetType: string;
+    readonly unclaimed?: boolean;
   }): Promise<boolean>;
   markContentSaveOperationOutcomeUnknown(input: {
     readonly instanceId: string;

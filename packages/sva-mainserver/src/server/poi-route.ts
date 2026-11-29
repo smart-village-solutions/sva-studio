@@ -1,6 +1,7 @@
 import { withAuthenticatedUser, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
+import { galleryWriteConflict, withVoucherGalleryScope } from './gallery-media.js';
 import { errorJson, isResponse, json, matchRequestRoute, parseJsonObjectBody } from './content-route-core.js';
 import { withMainserverContextBinding } from './content-route-context.js';
 import { isUnexpectedMainserverError, SvaMainserverError } from './errors.js';
@@ -119,7 +120,11 @@ const handleItemUpdate = async (
       });
       if (isResponse(providerAuthorization)) return providerAuthorization;
       if (!('name' in parsed)) {
-        await changeSvaMainserverPoiVisibility({ ...actor, poiId: route.itemId, visible: parsed.visible });
+        const applied = await withVoucherGalleryScope(actor.instanceId, route.itemId, async () => {
+          await changeSvaMainserverPoiVisibility({ ...actor, poiId: route.itemId, visible: parsed.visible });
+          return true;
+        });
+        if (!applied) return galleryWriteConflict('poi_content_conflict');
         await finalizeMainserverMutation({
           actor,
           providerOutcome: 'succeeded',
@@ -136,14 +141,11 @@ const handleItemUpdate = async (
         parsed.mediaContents,
         existing?.data.mediaContents
       );
-      const result = {
-        data: await updateSvaMainserverPoi({
-          ...actor,
-          poiId: route.itemId,
-          poi: parsed,
-        }),
-      };
-      const saved = await applyPoiVisibilityAfterWrite(actor, result.data, parsed.visible);
+      const saved = await withVoucherGalleryScope(actor.instanceId, route.itemId, async () => {
+        const item = await updateSvaMainserverPoi({ ...actor, poiId: route.itemId, poi: parsed });
+        return applyPoiVisibilityAfterWrite(actor, item, parsed.visible);
+      });
+      if (!saved) return galleryWriteConflict('poi_content_conflict');
       if (isResponse(saved)) return saved;
       await finalizeMainserverMutation({
         actor,
@@ -193,7 +195,10 @@ const handleItemDelete = async (
         item: existing?.data,
       });
       if (isResponse(providerAuthorization)) return providerAuthorization;
-      const data = await deleteSvaMainserverPoi({ ...actor, poiId: route.itemId });
+      const data = await withVoucherGalleryScope(actor.instanceId, route.itemId, () =>
+        deleteSvaMainserverPoi({ ...actor, poiId: route.itemId })
+      );
+      if (!data) return galleryWriteConflict('poi_content_conflict');
       await finalizeMainserverMutation({
         actor,
         providerOutcome: 'succeeded',

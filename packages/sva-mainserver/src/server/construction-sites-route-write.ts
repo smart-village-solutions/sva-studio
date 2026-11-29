@@ -13,9 +13,10 @@ import {
   type ConstructionSiteInput,
 } from './construction-sites-contract.js';
 import {
-  claimGalleryMediaWrite,
+  galleryWriteConflict,
+  reserveGalleryWrite,
   readGalleryMediaSaveId,
-  releaseGalleryMediaWrite,
+  rejectGalleryWrite,
 } from './gallery-media.js';
 import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import {
@@ -23,14 +24,17 @@ import {
   authorizeConstructionSiteMedia,
 } from './construction-sites-route-access.js';
 import { constructionSiteFingerprint } from './construction-sites-snapshot.js';
-import { voucherSnapshotHash } from './vouchers-snapshot.js';
+import { raw, voucherSnapshotHash } from './vouchers-snapshot.js';
 import {
   listSvaMainserverCategories,
   getSvaMainserverConstructionSite,
   prepareSvaMainserverConstructionSite,
   writeSvaMainserverConstructionSite,
 } from './service.js';
-import { ConstructionSiteWriteError } from './service-internals/service-construction-sites.js';
+import {
+  ConstructionSitePrewriteError,
+  ConstructionSiteWriteError,
+} from './service-internals/service-construction-sites.js';
 import {
   finalizeMainserverMutation,
   resolveMainserverMutationActor,
@@ -176,17 +180,20 @@ async function executeWrite(
   });
   if (attempt.status !== 'reserved') return recover(ctx, actor, scope, hash, id);
   const mediaTarget = {
-    instanceId: actor.instanceId,
     targetType: CONSTRUCTION_SITES_TYPE,
     targetId: id,
+    previousOperationId: prepared.galleryPredecessor,
   };
   if (
-    prepared.mediaSaveId &&
-    !(await claimGalleryMediaWrite(mediaTarget, ctx, prepared.mediaSaveId, media))
+    !(await reserveGalleryWrite(
+      actor,
+      mediaTarget,
+      prepared.mediaSaveId
+        ? { operationId: prepared.mediaSaveId, actorSubject: ctx.user.id, media }
+        : undefined
+    ))
   )
-    return withMutationNotApplied(
-      errorJson(409, 'construction_site_media_unavailable', 'construction_site_media_unavailable')
-    );
+    return galleryWriteConflict('construction_site_content_conflict');
 
   try {
     const execute = () => writeSvaMainserverConstructionSite({ ...actor, prepared });
@@ -199,27 +206,28 @@ async function executeWrite(
       : await execute();
     return await finish(ctx, actor, data, prepared);
   } catch (error) {
-    const conflict =
-      error instanceof Error && error.message === 'construction_site_content_conflict';
+    const rejected = error instanceof ConstructionSitePrewriteError;
     const providerId = error instanceof ConstructionSiteWriteError ? error.providerId : undefined;
-    const code = conflict
-      ? 'construction_site_content_conflict'
-      : 'construction_site_outcome_unknown';
+    const code = rejected ? error.message : 'construction_site_outcome_unknown';
+    if (rejected)
+      await rejectGalleryWrite(
+        actor,
+        CONSTRUCTION_SITES_TYPE,
+        prepared.mediaSaveId
+          ? { operationId: prepared.mediaSaveId, actorSubject: ctx.user.id }
+          : undefined
+      );
     await finalizeMainserverMutation({
       actor,
-      providerOutcome: conflict ? 'failed' : providerId ? 'succeeded' : 'unknown',
-      reconciliationStatus: 'reconciliation_required',
+      providerOutcome: rejected ? 'failed' : providerId ? 'succeeded' : 'unknown',
+      reconciliationStatus: rejected ? 'complete' : 'reconciliation_required',
       completedSteps: providerId ? ['provider_write'] : [],
       contentId: providerId ?? id,
       lastErrorCode: code,
     }).catch(() => undefined);
     const response = errorJson(409, code, code);
     if (providerId) response.headers.set('x-sva-mainserver-entity-id', providerId);
-    if (conflict && error instanceof ConstructionSiteWriteError && providerId === undefined) {
-      if (prepared.mediaSaveId)
-        await releaseGalleryMediaWrite(mediaTarget, ctx, prepared.mediaSaveId);
-      return withMutationNotApplied(response);
-    }
+    if (rejected) return withMutationNotApplied(response);
     return response;
   }
 }
@@ -275,5 +283,9 @@ async function prepareWrite(
     actor.operationExternalId,
     current?.item
   );
-  return prepared;
+  const predecessor = raw(current?.item.payload ?? {}).studioConstructionSiteOperation;
+  return {
+    ...prepared,
+    galleryPredecessor: typeof predecessor === 'string' ? predecessor : undefined,
+  };
 }

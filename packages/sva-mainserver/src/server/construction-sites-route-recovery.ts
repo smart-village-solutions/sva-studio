@@ -4,6 +4,7 @@ import {
   CONSTRUCTION_SITES_TYPE,
   type ConstructionSiteRecord,
 } from './construction-sites-contract.js';
+import { finishGalleryWrite, readGalleryWriteRejection } from './gallery-media.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import {
   authorizeConstructionSiteMedia,
@@ -32,6 +33,7 @@ const preparedSchema = z
     providerId: z.string().optional(),
     previousMediaIds: z.array(z.string()),
     mediaSaveId: z.string().uuid().optional(),
+    galleryPredecessor: z.string().optional(),
     expected: z.record(z.string(), z.unknown()),
   })
   .strict();
@@ -84,7 +86,8 @@ export async function authorizeWrite(
   });
 }
 
-export type PreparedWrite = ConstructionSitePreparedWrite & Readonly<{ mediaSaveId?: string }>;
+export type PreparedWrite = ConstructionSitePreparedWrite &
+  Readonly<{ mediaSaveId?: string; galleryPredecessor?: string }>;
 
 export async function finish(
   ctx: AuthenticatedRequestContext,
@@ -104,17 +107,20 @@ export async function finish(
       });
       partial = binding.outcome === 'conflict' || binding.outcome === 'reconciliation_required';
     }
-    await syncConstructionSiteMedia(
-      actor,
-      data,
-      prepared.previousMediaIds,
-      prepared.mediaSaveId
-        ? {
-            operationId: prepared.mediaSaveId,
-            actorSubject: ctx.user.id,
-            originalTargetId: prepared.id,
-          }
-        : undefined
+    await finishGalleryWrite(actor, CONSTRUCTION_SITES_TYPE, (service) =>
+      syncConstructionSiteMedia(
+        actor,
+        data,
+        prepared.previousMediaIds,
+        prepared.mediaSaveId
+          ? {
+              operationId: prepared.mediaSaveId,
+              actorSubject: ctx.user.id,
+              originalTargetId: prepared.id,
+            }
+          : undefined,
+        service
+      )
     );
     await finalizeMainserverMutation({
       actor,
@@ -160,6 +166,8 @@ export async function recover(
       'construction_site_content_conflict',
       'construction_site_content_conflict'
     );
+  const rejection = await readGalleryWriteRejection(actor, CONSTRUCTION_SITES_TYPE);
+  if (rejection) return rejection;
   const authorization = await authorizeWrite(actor, prepared);
   if (isResponse(authorization)) return authorization;
   const data = await recoverSvaMainserverConstructionSite({ ...actor, prepared });

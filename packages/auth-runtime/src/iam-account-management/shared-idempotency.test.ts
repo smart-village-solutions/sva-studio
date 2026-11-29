@@ -18,7 +18,8 @@ const mocks = vi.hoisted(() => ({
   withInstanceScopedDb: vi.fn(),
 }));
 
-vi.mock('./shared-runtime.js', () => ({
+vi.mock('./shared-runtime.js', async (original) => ({
+  ...(await original<typeof import('./shared-runtime.js')>()),
   withInstanceScopedDb: mocks.withInstanceScopedDb,
 }));
 

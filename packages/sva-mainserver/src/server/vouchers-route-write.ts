@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { buildVoucherWrite } from './service-internals/service-vouchers.js';
+import { buildVoucherWrite, VoucherPrewriteError } from './service-internals/service-vouchers.js';
 import { z } from 'zod';
 import {
   completeIdempotency,
@@ -18,9 +18,11 @@ import {
 } from './mutation-principal.js';
 import { writeSvaMainserverVoucher } from './service.js';
 import {
-  claimGalleryMediaWrite,
+  galleryWriteConflict,
+  reserveGalleryWrite,
+  finishGalleryWrite,
   readGalleryMediaSaveId,
-  releaseGalleryMediaWrite,
+  rejectGalleryWrite,
 } from './gallery-media.js';
 import { syncVoucherMedia, reconcileVoucherReferences } from './poi-route-vouchers.js';
 import { raw, voucherSnapshotHash } from './vouchers-snapshot.js';
@@ -133,18 +135,17 @@ async function persistVoucher(
           })
         : await authorizeMainserverCreateForPrincipal({ actor, action, contentType: TYPE });
       if (isResponse(provider)) return withMutationNotApplied(provider);
-      const mediaTarget = {
-        instanceId: actor.instanceId,
-        targetType: TYPE,
-        targetId: body.voucherId,
-      };
+      const staged = mediaSaveId
+        ? { operationId: mediaSaveId, actorSubject: ctx.user.id, media: body.voucher.mediaContents }
+        : undefined;
       if (
-        mediaSaveId &&
-        !(await claimGalleryMediaWrite(mediaTarget, ctx, mediaSaveId, body.voucher.mediaContents))
+        !(await reserveGalleryWrite(
+          actor,
+          { targetType: TYPE, scopeId: aggregate.poiId, targetId: body.voucherId },
+          staged
+        ))
       )
-        return withMutationNotApplied(
-          errorJson(409, 'voucher_media_unavailable', 'voucher_media_unavailable')
-        );
+        return galleryWriteConflict('voucher_content_conflict');
       let savedData: Awaited<ReturnType<typeof writeSvaMainserverVoucher>> | undefined;
       try {
         const data = await writeSvaMainserverVoucher({
@@ -157,20 +158,23 @@ async function persistVoucher(
           expectedFingerprint: aggregate.fingerprint,
         });
         savedData = data;
-        await reconcileVoucherReferences(actor.instanceId, data.voucherIdChanges ?? []);
-        await syncVoucherMedia(
-          actor.instanceId,
-          data.id,
-          mediaSaveId ? data.mediaContents : body.voucher.mediaContents,
-          aggregate.previousMediaIds,
-          mediaSaveId
-            ? {
-                operationId: mediaSaveId,
-                actorSubject: ctx.user.id,
-                originalTargetId: body.voucherId,
-              }
-            : undefined
-        );
+        await finishGalleryWrite(actor, TYPE, async (service) => {
+          await reconcileVoucherReferences(actor.instanceId, data.voucherIdChanges ?? [], service);
+          await syncVoucherMedia(
+            actor.instanceId,
+            data.id,
+            mediaSaveId ? data.mediaContents : body.voucher.mediaContents,
+            aggregate.previousMediaIds,
+            staged
+              ? {
+                  operationId: staged.operationId,
+                  actorSubject: staged.actorSubject,
+                  originalTargetId: body.voucherId,
+                }
+              : undefined,
+            service
+          );
+        });
         await finalizeMainserverMutation({
           actor,
           providerOutcome: 'succeeded',
@@ -197,8 +201,8 @@ async function persistVoucher(
         });
         return json(response);
       } catch (error) {
-        const conflict =
-          !savedData && error instanceof Error && error.message === 'voucher_content_conflict';
+        const conflict = !savedData && error instanceof VoucherPrewriteError;
+        if (conflict) await rejectGalleryWrite(actor, TYPE, staged);
         await finalizeMainserverMutation({
           actor,
           providerOutcome: savedData ? 'succeeded' : conflict ? 'failed' : 'unknown',
@@ -206,9 +210,8 @@ async function persistVoucher(
           completedSteps: savedData ? ['provider_write', 'readback'] : [],
           contentId: savedData?.id ?? body.voucherId,
           lastErrorCode: conflict ? 'voucher_content_conflict' : 'voucher_outcome_unknown',
-        });
+        }).catch(() => undefined);
         if (conflict) {
-          if (mediaSaveId) await releaseGalleryMediaWrite(mediaTarget, ctx, mediaSaveId);
           return withMutationNotApplied(
             errorJson(409, 'voucher_content_conflict', 'voucher_content_conflict')
           );

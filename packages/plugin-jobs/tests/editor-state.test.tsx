@@ -280,6 +280,22 @@ describe('Job editor operations', () => {
       storage.mockRestore();
     }
   });
+  it('clears a pending save only after recovery confirms the gallery write was rejected', async () => {
+    api.save
+      .mockRejectedValueOnce(new TypeError('network'))
+      .mockRejectedValueOnce(await mutationRejection('gallery_write_rejected'));
+    const { result } = renderHook(() => useJobEditor(undefined, 'gallery-conflict'));
+    act(() => {
+      result.current.change('employmentType', 'Vollzeit');
+      result.current.change('title', 'Road');
+    });
+    await act(async () => result.current.save());
+    expect(result.current.pending).toBeDefined();
+    await act(async () => result.current.recover());
+    expect(result.current.pending).toBeUndefined();
+    expect(result.current.draft.title).toBe('Road');
+  });
+
   it.each([
     'forbidden',
     'data_provider_mismatch',

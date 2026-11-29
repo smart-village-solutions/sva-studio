@@ -1823,12 +1823,15 @@ CREATE TABLE iam.mainserver_mutation_journal (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     completed_at timestamp with time zone,
+    gallery_write_scope text,
+    gallery_write_outcome text,
     CONSTRAINT mainserver_mutation_journal_action_chk CHECK ((action_id ~ '^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9-]*$'::text)),
     CONSTRAINT mainserver_mutation_journal_attempt_count_chk CHECK ((attempt_count > 0)),
     CONSTRAINT mainserver_mutation_journal_authorization_mode_chk CHECK ((authorization_mode = ANY (ARRAY['credential_visible_compatibility'::text, 'exact'::text]))),
     CONSTRAINT mainserver_mutation_journal_candidate_mode_chk CHECK (((candidate_authorization_mode IS NULL) OR (candidate_authorization_mode = ANY (ARRAY['credential_visible_compatibility'::text, 'exact'::text])))),
     CONSTRAINT mainserver_mutation_journal_credential_source_chk CHECK ((credential_source = ANY (ARRAY['organization'::text, 'user'::text]))),
     CONSTRAINT mainserver_mutation_journal_fingerprint_chk CHECK ((credential_fingerprint ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT mainserver_mutation_journal_gallery_write_chk CHECK (((gallery_write_outcome IS NULL) OR ((gallery_write_scope IS NOT NULL) AND (gallery_write_outcome = ANY (ARRAY['applied'::text, 'not_applied'::text]))))),
     CONSTRAINT mainserver_mutation_journal_preimage_chk CHECK (((preimage IS NULL) OR (jsonb_typeof(preimage) = 'object'::text))),
     CONSTRAINT mainserver_mutation_journal_principal_type_chk CHECK ((acting_principal_type = ANY (ARRAY['organization'::text, 'user'::text]))),
     CONSTRAINT mainserver_mutation_journal_provider_outcome_chk CHECK ((provider_outcome = ANY (ARRAY['pending'::text, 'succeeded'::text, 'failed'::text, 'unknown'::text]))),
@@ -3959,6 +3962,13 @@ CREATE INDEX mainserver_data_provider_bindings_provider_idx ON iam.mainserver_da
 --
 
 CREATE INDEX mainserver_mutation_journal_content_idx ON iam.mainserver_mutation_journal USING btree (instance_id, content_type, content_id, created_at DESC);
+
+
+--
+-- Name: mainserver_mutation_journal_gallery_write_idx; Type: INDEX; Schema: iam; Owner: -
+--
+
+CREATE UNIQUE INDEX mainserver_mutation_journal_gallery_write_idx ON iam.mainserver_mutation_journal USING btree (instance_id, gallery_write_scope) WHERE ((gallery_write_scope IS NOT NULL) AND (gallery_write_outcome IS NULL));
 
 
 --

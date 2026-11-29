@@ -77,8 +77,8 @@ function useEditorCommit({
       }
       setMessage('messages.saved');
     } catch (error) {
-      if (!recover && readMainserverMutationFailureOutcome(error) === 'not_applied') {
-        const code = error instanceof MainserverApiError ? error.code : '';
+      const code = error instanceof MainserverApiError ? error.code : '';
+      if ((!recover || code === 'gallery_write_rejected') && readMainserverMutationFailureOutcome(error) === 'not_applied') {
         sessionStorage.removeItem(key);
         setPending(undefined);
         const specific = [
@@ -87,7 +87,7 @@ function useEditorCommit({
           'forbidden',
           'stale_mainserver_context',
         ].includes(code);
-        setFailure(specific ? `errors.${code}` : 'messages.saveError');
+        setFailure(recover ? 'errors.construction_site_content_conflict' : specific ? `errors.${code}` : 'messages.saveError');
       } else
         setFailure(
           !operation && !galleryRequestStarted ? 'messages.mediaUploadError' : 'messages.unknown'

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { reserveIdempotency, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { JOBS_TYPE, type JobRecord } from './jobs-contract.js';
+import { finishGalleryWrite, readGalleryWriteRejection } from './gallery-media.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import { authorizeJobMedia, authorizeJobPublication, syncJobMedia } from './jobs-route-access.js';
 import { getSvaMainserverJob, recoverSvaMainserverJob } from './service.js';
@@ -24,6 +25,7 @@ const preparedSchema = z
     previousEmploymentType: z.string().optional(),
     previousMediaIds: z.array(z.string()),
     mediaSaveId: z.string().uuid().optional(),
+    galleryPredecessor: z.string().optional(),
     previousVisible: z.boolean(),
     expected: z.record(z.string(), z.unknown()),
   })
@@ -77,7 +79,8 @@ export async function authorizeWrite(actor: MainserverMutationActor, prepared: J
   });
 }
 
-export type PreparedWrite = JobPreparedWrite & Readonly<{ mediaSaveId?: string }>;
+export type PreparedWrite = JobPreparedWrite &
+  Readonly<{ mediaSaveId?: string; galleryPredecessor?: string }>;
 
 export async function finish(
   ctx: AuthenticatedRequestContext,
@@ -96,17 +99,20 @@ export async function finish(
       });
       partial = binding.outcome === 'conflict' || binding.outcome === 'reconciliation_required';
     }
-    await syncJobMedia(
-      actor,
-      data,
-      prepared.previousMediaIds,
-      prepared.mediaSaveId
-        ? {
-            operationId: prepared.mediaSaveId,
-            actorSubject: ctx.user.id,
-            originalTargetId: prepared.id,
-          }
-        : undefined
+    await finishGalleryWrite(actor, JOBS_TYPE, (service) =>
+      syncJobMedia(
+        actor,
+        data,
+        prepared.previousMediaIds,
+        prepared.mediaSaveId
+          ? {
+              operationId: prepared.mediaSaveId,
+              actorSubject: ctx.user.id,
+              originalTargetId: prepared.id,
+            }
+          : undefined,
+        service
+      )
     );
     await finalizeMainserverMutation({
       actor,
@@ -147,6 +153,8 @@ export async function recover(
     return errorJson(409, 'job_outcome_unknown', 'job_outcome_unknown');
   const prepared = preparedSchema.parse(saved.responseBody);
   if (prepared.id !== id) return errorJson(409, 'job_content_conflict', 'job_content_conflict');
+  const rejection = await readGalleryWriteRejection(actor, JOBS_TYPE);
+  if (rejection) return rejection;
   const authorization = await authorizeWrite(actor, prepared);
   if (isResponse(authorization)) return authorization;
   const data = await recoverSvaMainserverJob({ ...actor, prepared });

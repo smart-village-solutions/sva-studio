@@ -18,6 +18,7 @@ export const mediaENResources = {
     previewUnavailable: 'Preview unavailable. A valid image link can still be used.',
     cancel: 'Cancel',
     useMedia: 'Use media',
+    localDraft: 'Will be saved with the content',
     removeFromContent: 'Remove media from this content',
   },
   scan: {

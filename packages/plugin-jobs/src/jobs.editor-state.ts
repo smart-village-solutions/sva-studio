@@ -22,13 +22,11 @@ import {
 import { jobTranslationsDe } from './plugin.translations.de.js';
 
 function getRejectionMessage(error: unknown, kind: JobPending['kind'], recover: boolean) {
-  if (recover) return undefined;
-  const rejected =
-    kind === 'delete'
-      ? Boolean(jobDeleteRejection(error))
-      : readMainserverMutationFailureOutcome(error) === 'not_applied';
-  if (!rejected) return undefined;
   const code = error instanceof MainserverApiError ? error.code : undefined;
+  const notApplied = readMainserverMutationFailureOutcome(error) === 'not_applied';
+  if (recover)
+    return notApplied && code === 'gallery_write_rejected' ? 'errors.job_content_conflict' : undefined;
+  if (!notApplied && !(kind === 'delete' && jobDeleteRejection(error))) return undefined;
   return code && Object.prototype.hasOwnProperty.call(jobTranslationsDe.errors, code)
     ? `errors.${code}`
     : 'messages.saveError';

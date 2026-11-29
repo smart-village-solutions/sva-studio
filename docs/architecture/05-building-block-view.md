@@ -872,6 +872,8 @@ Neu hinzugekommene Bausteine im Change `add-iam-organization-management-hierarch
    - behalten ihre Mainserver- beziehungsweise Fachmodelle als führenden Snapshot und übersetzen ausschließlich am Pluginrand in `ContentMediaUsage`; `gallery_item` und der normalisierte Listenindex bilden die geordnete Hostreferenz. Fachliche Content-Type-Fallbacks bleiben pluginlokal, während abgelöste Upload-, Picker-, Listen- und Preview-Implementierungen entfernt werden.
 4. `@sva/auth-runtime` und `@sva/data-repositories`
    - führen benutzer- und instanzgebundene Content-Save-Operationen. `provisional`-Assets bleiben aus Listen ausgeschlossen; erst der Commit ersetzt Referenzen und aktiviert die verwendeten Assets in einem Datenbankstatement.
+5. Gutscheine, Stellenanzeigen und Baustellen
+   - Der Mainserver-Adapter reserviert Galerie-Schreibvorgänge im bestehenden Mutationsjournal. Die Auth-Runtime verwendet für Reservierungsabschluss, Medienaktivierung und Galeriereferenzen dieselbe Mandantentransaktion.
 
 ## Zentraler Backup-Agent
 

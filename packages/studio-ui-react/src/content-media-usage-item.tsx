@@ -36,6 +36,7 @@ const statusTone = (status: ContentMediaUsage['referenceStatus']) =>
     : 'secondary';
 
 const Preview = ({ labels, usage }: Pick<ItemProps, 'labels' | 'usage'>) => {
+  const t = useContentMediaTranslation();
   const previewUrl = usage.previewUrl || usage.persistentUrl;
   const status = usage.referenceStatus ?? (usage.assetId ? 'pending' : 'synced');
   const showReferenceStatus = Boolean(usage.assetId) || status !== 'synced';
@@ -53,12 +54,18 @@ const Preview = ({ labels, usage }: Pick<ItemProps, 'labels' | 'usage'>) => {
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Badge variant="secondary">
-          {usage.assetId ? labels.states.linked : labels.states.manual}
-        </Badge>
-        {showReferenceStatus ? (
-          <Badge variant={statusTone(status)}>{labels.states[status]}</Badge>
-        ) : null}
+        {usage.localDraft ? (
+          <Badge variant="secondary">{t('picker.localDraft')}</Badge>
+        ) : (
+          <>
+            <Badge variant="secondary">
+              {usage.assetId ? labels.states.linked : labels.states.manual}
+            </Badge>
+            {showReferenceStatus ? (
+              <Badge variant={statusTone(status)}>{labels.states[status]}</Badge>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );
@@ -88,14 +95,20 @@ const UsageFields = ({
   );
   return (
     <StudioFieldGroup columns={2}>
-      <ContentMediaUrlField
-        probeImage={usage.additionalData?.contentType !== 'audio'}
-        usageId={usage.uiId}
-        value={usage.persistentUrl}
-        externalError={externalUrlError}
-        labels={labels}
-        onUpdate={onUpdate}
-      />
+      {usage.localDraft ? (
+        <StudioField id={`content-media-${usage.uiId}-url`} label={labels.fields.url}>
+          <Input id={`content-media-${usage.uiId}-url`} value="" inputMode="url" disabled />
+        </StudioField>
+      ) : (
+        <ContentMediaUrlField
+          probeImage={usage.additionalData?.contentType !== 'audio'}
+          usageId={usage.uiId}
+          value={usage.persistentUrl}
+          externalError={externalUrlError}
+          labels={labels}
+          onUpdate={onUpdate}
+        />
+      )}
       {supportedFields.altText
         ? field('alt', labels.fields.altText, usage.altText, (altText) => ({ altText }))
         : null}

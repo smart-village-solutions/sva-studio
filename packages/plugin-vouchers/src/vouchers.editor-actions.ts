@@ -3,7 +3,7 @@ import {
   isPersistableContentMediaUrl,
   isPersistableManualContentMediaUrl,
 } from '@sva/studio-ui-react';
-import { MainserverApiError } from '@sva/plugin-sdk';
+import { MainserverApiError, readMainserverMutationFailureOutcome } from '@sva/plugin-sdk';
 import {
   changeVoucherVisibility,
   getVoucher,
@@ -89,8 +89,8 @@ export const reconcileVoucherEditor = async (
 ) => {
   state.setBusy(true);
   state.setFailure('');
+  const key = `voucher-pending:${state.principal}:${state.id ?? 'new'}`;
   try {
-    const key = `voucher-pending:${state.principal}:${state.id ?? 'new'}`;
     const pending: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (
       !pending ||
@@ -121,8 +121,13 @@ export const reconcileVoucherEditor = async (
         state.setFailure(state.t('messages.savedNavigation'));
       }
     }
-  } catch {
-    state.setFailure(state.t('messages.unknown'));
+  } catch (error) {
+    if (error instanceof MainserverApiError && error.code === 'gallery_write_rejected' &&
+      readMainserverMutationFailureOutcome(error) === 'not_applied') {
+      sessionStorage.removeItem(key);
+      state.setUnknown(false);
+      state.setFailure(state.t('errors.voucher_content_conflict'));
+    } else state.setFailure(state.t('messages.unknown'));
   } finally {
     state.setBusy(false);
   }

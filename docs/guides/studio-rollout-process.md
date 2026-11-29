@@ -211,6 +211,44 @@ Ein kontrollierter Datenbankrestore besitzt strengere Nachbedingungen als ein re
 
 Die Production-Paritätsprüfung liest die Artefakte ausschließlich aus erfolgreichen Läufen des festen `Promote`-Workflows; der Backup-Drill verwendet entsprechend `Staging Backup Drill`. Die Suche endet am ersten vollständig verifizierten Nachweis und ist auf 100 Läufe, je Lauf die ersten 100 Artefakte sowie insgesamt 1.000 betrachtete Artefakte begrenzt. Die globale Repository-Artefaktliste wird nicht verwendet. Fehler beim API-Zugriff oder bei der Verifikation blockieren weiterhin vor jeder Mutation; die statischen Phasenmarker enthalten keine Antwortdaten.
 
+### Versionswechsel mit Mainserver-Galerie-Reservierungen
+
+Vor der Einführung von Migration 0125 muss der Schreibverkehr der bisherigen
+Studio-Version bis zum Wechsel ruhen. Nach Abschluss der laufenden Requests
+liefert folgende lesende Prüfung auf der Studio-Datenbank der Zielumgebung mit
+einem mandantenübergreifend berechtigten Betriebszugang die Zahl noch
+wiederanlauffähiger Altvorgänge. Der Wechsel kann bei null Treffern entlang des
+regulären Promote-Pfads fortgesetzt werden.
+
+```sql
+SELECT count(*)
+FROM iam.mainserver_mutation_journal AS journal
+WHERE journal.content_type IN ('jobs.job', 'construction-sites.construction-site', 'vouchers.voucher')
+  AND (
+    journal.provider_outcome IN ('pending', 'unknown')
+    OR (journal.provider_outcome = 'succeeded' AND journal.reconciliation_status <> 'complete')
+  )
+  AND EXISTS (
+    SELECT 1
+    FROM iam.idempotency_keys AS key
+    WHERE key.instance_id = journal.instance_id
+      AND key.actor_account_id = journal.actor_account_id
+      AND key.idempotency_key = journal.operation_external_id
+      AND key.expires_at > now()
+      AND key.endpoint IN (
+        'mainserver:jobs:write', 'mainserver:jobs:delete:write',
+        'mainserver:construction-sites:write', '/api/v1/mainserver/vouchers:commit'
+      )
+  );
+```
+
+Ein Rückwechsel auf einen Digest vor Migration 0125 setzt voraus, dass
+`iam.mainserver_mutation_journal` bei
+`gallery_write_scope IS NOT NULL AND gallery_write_outcome IS NULL`
+keine Einträge enthält. Die Inventur erfolgt auch beim Rückwechsel bei
+ruhendem Schreibverkehr. Bei Treffern müssen die betreffenden Vorgänge mit der
+noch laufenden Version geklärt werden.
+
 ## Backup- und Rollback-Grenzen
 
 - Das Promote-Backup ist ein PostgreSQL-Custom-Dump, kein Snapshot des gesamten Systems.

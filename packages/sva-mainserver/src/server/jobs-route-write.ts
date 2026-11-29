@@ -9,14 +9,15 @@ import {
 } from '@sva/auth-runtime/server';
 import { jobInputSchema, JOBS_TYPE, type JobInput } from './jobs-contract.js';
 import {
-  claimGalleryMediaWrite,
+  galleryWriteConflict,
+  reserveGalleryWrite,
   readGalleryMediaSaveId,
-  releaseGalleryMediaWrite,
+  rejectGalleryWrite,
 } from './gallery-media.js';
 import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import { jobLocalAccess, authorizeJobMedia } from './jobs-route-access.js';
 import { jobFingerprint } from './jobs-snapshot.js';
-import { voucherSnapshotHash } from './vouchers-snapshot.js';
+import { raw, voucherSnapshotHash } from './vouchers-snapshot.js';
 import {
   getSvaMainserverJob,
   prepareSvaMainserverJob,
@@ -151,12 +152,21 @@ async function executeWrite(
     payloadHash: hash,
   });
   if (attempt.status !== 'reserved') return recover(ctx, actor, scope, hash, id);
-  const mediaTarget = { instanceId: actor.instanceId, targetType: JOBS_TYPE, targetId: id };
+  const mediaTarget = {
+    targetType: JOBS_TYPE,
+    targetId: id,
+    previousOperationId: prepared.galleryPredecessor,
+  };
   if (
-    prepared.mediaSaveId &&
-    !(await claimGalleryMediaWrite(mediaTarget, ctx, prepared.mediaSaveId, media))
+    !(await reserveGalleryWrite(
+      actor,
+      mediaTarget,
+      prepared.mediaSaveId
+        ? { operationId: prepared.mediaSaveId, actorSubject: ctx.user.id, media }
+        : undefined
+    ))
   )
-    return withMutationNotApplied(errorJson(409, 'job_media_unavailable', 'job_media_unavailable'));
+    return galleryWriteConflict('job_content_conflict');
 
   try {
     const data = await withExternalContentMutationLock({
@@ -169,8 +179,14 @@ async function executeWrite(
     const conflict = error instanceof JobPrewriteError;
     const providerId = error instanceof JobWriteError ? error.providerId : undefined;
     const code = conflict ? (error as JobPrewriteError).message : 'job_outcome_unknown';
-    if (conflict && prepared.mediaSaveId)
-      await releaseGalleryMediaWrite(mediaTarget, ctx, prepared.mediaSaveId);
+    if (conflict)
+      await rejectGalleryWrite(
+        actor,
+        JOBS_TYPE,
+        prepared.mediaSaveId
+          ? { operationId: prepared.mediaSaveId, actorSubject: ctx.user.id }
+          : undefined
+      );
 
     await finalizeMainserverMutation({
       actor,
@@ -195,8 +211,10 @@ async function prepareWrite(
   if (current && input.baseFingerprint !== jobFingerprint(current.item))
     return errorJson(409, 'job_content_conflict', 'job_content_conflict');
   const prepared = prepareSvaMainserverJob(input.job, actor.operationExternalId, current?.item);
+  const predecessor = raw(current?.item.payload ?? {}).studioJobOperation;
   return {
     ...prepared,
+    galleryPredecessor: typeof predecessor === 'string' ? predecessor : undefined,
     providerId:
       prepared.providerId ?? (await loadSvaMainserverDataProviderIdentity(actor)).dataProvider.id,
   };

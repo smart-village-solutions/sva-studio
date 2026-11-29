@@ -154,7 +154,7 @@ export function ContentMediaPickerOverlay({
   const feedback = resolveStudioMediaPickerFeedback(
     translate,
     picker.errorCode,
-    picker.uploadPhase
+    picker.reviewAsset?.localDraft && picker.uploadPhase === 'success' ? 'idle' : picker.uploadPhase
   );
   return (
     <StudioMediaPickerOverlay

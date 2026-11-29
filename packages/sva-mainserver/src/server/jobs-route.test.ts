@@ -40,6 +40,9 @@ const state = vi.hoisted(() => ({
   replaceReferences: vi.fn(),
   replaceGalleryReferences: vi.fn(),
   claimGalleryWrite: vi.fn(),
+  reserveGallery: vi.fn(),
+  settleGallery: vi.fn(),
+  wasGalleryRejected: vi.fn(),
   completeGallery: vi.fn(),
   asset: vi.fn(),
 }));
@@ -79,6 +82,9 @@ vi.mock('@sva/auth-runtime/server', async (original) => {
     },
     validateCsrf: () => (state.csrf ? {} : null),
     withExternalContentMutationLock: (input: unknown) => state.lock(input),
+    reserveMainserverGalleryWrite: state.reserveGallery,
+    settleMainserverGalleryWrite: state.settleGallery,
+    wasMainserverGalleryWriteRejected: state.wasGalleryRejected,
     withMediaService: (_id: string, callback: (service: unknown) => unknown) =>
       callback({
         getAssetById: state.asset,
@@ -185,6 +191,30 @@ const request = (body: unknown, id?: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.wasGalleryRejected.mockReset().mockResolvedValue(false);
+  state.reserveGallery.mockReset().mockImplementation((_input, execute) =>
+    execute({
+      getAssetById: state.asset,
+      replaceReferences: state.replaceReferences,
+      replaceGalleryReferences: state.replaceGalleryReferences,
+      claimEditorialMediaWrite: state.claimGalleryWrite,
+      completeGalleryContentSaveOperation: state.completeGallery,
+    })
+  );
+  state.settleGallery.mockReset().mockImplementation(async (_input, _outcome, execute) => {
+    await execute({
+      ...{
+        getAssetById: state.asset,
+        replaceReferences: state.replaceReferences,
+        replaceGalleryReferences: state.replaceGalleryReferences,
+        claimEditorialMediaWrite: state.claimGalleryWrite,
+        completeGalleryContentSaveOperation: state.completeGallery,
+      },
+      releaseEditorialMediaWrite: async () => true,
+    });
+    return true;
+  });
+
   state.deny.clear();
   state.actorFailure = undefined;
   state.principal = 'user';
@@ -397,6 +427,33 @@ describe('jobs HTTP contract', () => {
       expect(response?.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
     }
     expect(state.entries.size).toBe(0);
+    expect(state.write).not.toHaveBeenCalled();
+  });
+  it('rejects a blocked gallery update before writing to Mainserver', async () => {
+    const pendingCreation = '40000000-0000-4000-8000-000000000099';
+    const existing = { ...item, payload: { studioJobOperation: pendingCreation } };
+    state.get.mockResolvedValue({ item: existing, data: record() });
+    state.reserveGallery.mockResolvedValueOnce(false);
+    const body = { job: input(), baseFingerprint: jobFingerprint(existing) };
+    const response = await dispatch(request(body, '42'));
+    expect(response?.status).toBe(409);
+    expect(state.reserveGallery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: JSON.stringify(['jobs.job', 'target', '42']),
+        previousOperationId: pendingCreation,
+      }),
+      expect.any(Function),
+      undefined
+    );
+    state.wasGalleryRejected.mockResolvedValueOnce(true);
+    const retry = await dispatch(
+      request(
+        { recover: true, inputHash: createHash('sha256').update(JSON.stringify(body)).digest('hex') },
+        '42'
+      )
+    );
+    expect(retry?.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
+    expect(state.recover).not.toHaveBeenCalled();
     expect(state.write).not.toHaveBeenCalled();
   });
   it('retains a durable expectation and recovers a lost response without repeating the write', async () => {

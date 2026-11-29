@@ -2,7 +2,6 @@ import {
   bindExternalContentReference,
   loadExternalContentReferenceBySourceEntity,
   withExternalContentMutationLock,
-  withMediaService,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import {
@@ -16,7 +15,8 @@ export async function reconcileVoucherReferences(
   changes: readonly Readonly<{
     previousId: string;
     id: string;
-  }>[]
+  }>[],
+  media: Parameters<typeof syncGalleryMedia>[4]
 ) {
   for (const change of changes) {
     if (change.previousId === change.id) continue;
@@ -48,28 +48,26 @@ export async function reconcileVoucherReferences(
           });
         },
       });
-    await withMediaService(instanceId, async (media) => {
-      const previous = await media.listReferencesByTarget(
-        instanceId,
-        'vouchers.voucher',
-        change.previousId
-      );
-      if (!previous.length) return;
-      const next = await media.listReferencesByTarget(instanceId, 'vouchers.voucher', change.id);
-      if (next.length) throw new Error('voucher_identity_conflict');
-      // Both replacements use the same instance transaction, retaining reference IDs.
-      await media.replaceReferences({
-        instanceId,
-        targetType: 'vouchers.voucher',
-        targetId: change.previousId,
-        references: [],
-      });
-      await media.replaceReferences({
-        instanceId,
-        targetType: 'vouchers.voucher',
-        targetId: change.id,
-        references: previous.map((reference) => ({ ...reference, targetId: change.id })),
-      });
+    const previousReferences = await media.listReferencesByTarget(
+      instanceId,
+      'vouchers.voucher',
+      change.previousId
+    );
+    if (!previousReferences.length) continue;
+    const next = await media.listReferencesByTarget(instanceId, 'vouchers.voucher', change.id);
+    if (next.length) throw new Error('voucher_identity_conflict');
+    // Both replacements use the same instance transaction, retaining reference IDs.
+    await media.replaceReferences({
+      instanceId,
+      targetType: 'vouchers.voucher',
+      targetId: change.previousId,
+      references: [],
+    });
+    await media.replaceReferences({
+      instanceId,
+      targetType: 'vouchers.voucher',
+      targetId: change.id,
+      references: previousReferences.map((reference) => ({ ...reference, targetId: change.id })),
     });
   }
 }
@@ -104,12 +102,14 @@ export async function syncVoucherMedia(
     hostMediaAssetId?: string;
   }>[],
   previousIds: readonly string[],
-  mediaSave?: Parameters<typeof syncGalleryMedia>[3]
+  mediaSave: Parameters<typeof syncGalleryMedia>[3],
+  service: Parameters<typeof syncGalleryMedia>[4]
 ) {
   return syncGalleryMedia(
     { instanceId, targetType: 'vouchers.voucher', targetId },
     media,
     previousIds,
-    mediaSave
+    mediaSave,
+    service
   );
 }

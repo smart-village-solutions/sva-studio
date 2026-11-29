@@ -151,10 +151,7 @@ export {
   mediaContentSaveRecoveryStudioJobRegistration,
   scheduleMediaContentSaveRecovery,
 } from './iam-media/content-save-recovery.js';
-export {
-  markMediaContentSaveFromMainserverMutation,
-  type MarkMediaContentSaveFromMainserverResult,
-} from './iam-media/content-save-correlation.js';
+export * from './iam-media/content-save-correlation.js';
 export {
   authorizeMediaPrimitiveForUser,
   type MediaPrimitiveAuthorizationResource,

@@ -125,12 +125,14 @@ export async function syncJobMedia(
   actor: MainserverMutationActor,
   data: JobRecord,
   previousIds: readonly string[],
-  mediaSave?: Parameters<typeof syncGalleryMedia>[3]
+  mediaSave: Parameters<typeof syncGalleryMedia>[3],
+  service: Parameters<typeof syncGalleryMedia>[4]
 ) {
   return syncGalleryMedia(
     { instanceId: actor.instanceId, targetType: JOBS_TYPE, targetId: data.id },
     data.input.mediaContents,
     previousIds,
-    mediaSave
+    mediaSave,
+    service
   );
 }

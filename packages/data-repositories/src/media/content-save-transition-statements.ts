@@ -66,11 +66,11 @@ WHERE id = $1::uuid
   AND instance_id = $2
   AND actor_subject = $3
   AND target_type = $4
-  AND editorial_write_claimed_at IS NOT NULL
+  AND (editorial_write_claimed_at IS NULL) = $5
   AND status IN ('saving_content', 'outcome_unknown', 'reconciliation_required')
 RETURNING id;
 `,
-  values: [input.operationId, input.instanceId, input.actorSubject, input.targetType],
+  values: [input.operationId, input.instanceId, input.actorSubject, input.targetType, input.unclaimed ?? false],
 });
 
 export const markContentSaveOperationContentSavedStatement = (input: {

@@ -64,6 +64,8 @@ Dieser Abschnitt beschreibt kritische Laufzeitszenarien und Interaktionen.
 
 ### Medien-Upload und Referenzierung
 
+Bei Gutscheinen, Stellenanzeigen und Baustellen reserviert die Fachroute den Schreibbereich vor dem Mainserver-Aufruf. Beim Gutschein ist das der übergeordnete POI. Nach einem Abbruch prüft dieselbe Operation den ursprünglichen Sollstand erneut. Die Host-Transaktion aktiviert dann die Uploads, gleicht die Galerie ab und gibt den Schreibbereich frei. Ein späterer Wiederanlauf führt diesen Abschluss höchstens einmal aus.
+
 1. Host-UI unter `/admin/media` initialisiert einen Upload.
 2. `@sva/auth-runtime` prüft Instanzkontext und IAM-Rechte und legt Asset plus Upload-Session an. Eine vorläufige Größenangabe ist keine harte Quotenentscheidung.
 3. Der interne Storage-Port erzeugt eine signierte Upload-Möglichkeit gegen den S3-/MinIO-kompatiblen Objektspeicher.

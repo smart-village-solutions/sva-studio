@@ -21,6 +21,7 @@ export const mediaDEResources = {
       'Keine Vorschau verfügbar. Ein gültiger Bildlink kann trotzdem übernommen werden.',
     cancel: 'Abbrechen',
     useMedia: 'Medium übernehmen',
+    localDraft: 'Wird mit dem Inhalt gespeichert',
     removeFromContent: 'Medium aus diesem Inhalt entfernen',
   },
   scan: {

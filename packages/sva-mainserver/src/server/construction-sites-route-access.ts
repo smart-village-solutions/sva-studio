@@ -63,12 +63,14 @@ export async function syncConstructionSiteMedia(
   actor: MainserverMutationActor,
   data: ConstructionSiteRecord,
   previousIds: readonly string[],
-  mediaSave?: Parameters<typeof syncGalleryMedia>[3]
+  mediaSave: Parameters<typeof syncGalleryMedia>[3],
+  service: Parameters<typeof syncGalleryMedia>[4]
 ) {
   return syncGalleryMedia(
     { instanceId: actor.instanceId, targetType: CONSTRUCTION_SITES_TYPE, targetId: data.id },
     data.input.mediaContents,
     previousIds,
-    mediaSave
+    mediaSave,
+    service
   );
 }

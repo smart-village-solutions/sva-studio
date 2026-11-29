@@ -282,6 +282,11 @@ const invalidCreateAction = 'create';
 
 ## 1.6 Plan-Checkboxen und Umsetzungsstand
 
+Offene Implementierungsarbeit wird in GitHub Issues geführt. Ein
+archivierter Plan mit übertragenen Restaufgaben verlinkt die zuständigen
+Issues und trägt den Status `ÜBERTRAGEN`. OpenSpec-Checklisten führen
+weiterhin den Nachweis für ihre Anforderungen und Abnahmekriterien.
+
 ### ✅ REQUIRED
 
 - Bei Plan-Dateien unter `docs/superpowers/plans/` müssen Checkboxen während der Umsetzung fortlaufend gepflegt werden.
@@ -290,7 +295,7 @@ const invalidCreateAction = 'create';
 - Wenn eine Umsetzung inhaltlich abgeschlossen ist, darf kein Plan mit offensichtlich veraltetem offenen Checkbox-Stand zurückbleiben.
 - Vollständig abgeschlossene Pläne sind aus `docs/superpowers/plans/` nach `docs/superpowers/archived-plans/` zu verschieben.
 - Den Plan im Abschluss der Umsetzung anhand von Merge-Commit, abgeschlossener OpenSpec-Checkliste oder dokumentierter Abnahme auf den belegten Stand bringen und im selben Lieferabschnitt archivieren. Bei nummerierten Plänen auch den aktiven Index und den Archivindex aktualisieren.
-- Gehört ein ausstehender Rollout oder Betriebsnachweis zu einem bestehenden separaten OpenSpec, beim Abschluss des Implementierungsplans dorthin verlinken. Ausstehende Abnahmekriterien innerhalb des Planumfangs bleiben im aktiven Plan sichtbar.
+- Gehört ein ausstehender Rollout oder Betriebsnachweis zu einem bestehenden separaten OpenSpec, beim Abschluss des Implementierungsplans dorthin verlinken. Ausstehende Abnahmekriterien innerhalb des Planumfangs im zuständigen GitHub Issue oder OpenSpec aufführen.
 
 ### ❌ FORBIDDEN
 

@@ -1,14 +1,17 @@
 # Archived Plans
 
-Dieser Ordner enthält abgeschlossene Implementierungspläne aus `docs/superpowers/plans/`.
+Dieser Ordner enthält abgeschlossene und nach GitHub Issues übertragene Implementierungspläne.
 
 Ein Plan gehört hierher, wenn:
 - alle inhaltlichen Umsetzungsschritte abgeschlossen sind,
 - der Abschluss durch nachvollziehbare Nachweise im Plan belegt ist,
 - kein echter Rest-Backlog mehr im aktiven Plan verbleibt.
 
-Der aktive Arbeitsordner bleibt `docs/superpowers/plans/`.
-Abgeschlossene Pläne werden nach `docs/superpowers/archived-plans/` verschoben, damit der offene Backlog im aktiven Ordner sichtbar bleibt.
+Ein übertragener Plan trägt den Status `ÜBERTRAGEN` und verlinkt die Issues, die seine offenen Aufgaben führen.
+
+## In GitHub Issues übertragene Pläne
+
+- [Zuschnitt der Auth-Runtime](./2026-06-14-auth-runtime-domain-decomposition.md) · [#2278 Architekturentscheidung und Restaufgaben](https://github.com/smart-village-solutions/sva-studio/issues/2278) · [#2276 IdP-Port](https://github.com/smart-village-solutions/sva-studio/issues/2276)
 
 ## Nachträglich abgeglichene Pläne
 

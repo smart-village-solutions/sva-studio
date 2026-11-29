@@ -1,14 +1,10 @@
 # auth-runtime Domain Decomposition Implementation Plan
 
-**Status am 29. November 2026:** Teile des Entwurfs sind ausgeliefert.
-Für die Verlagerung der Waste-Serverlogik gilt der Abschlussnachweis in
-[Waste-Plugin-Ownership](../../../openspec/changes/refactor-waste-plugin-ownership/tasks.md)
-und [Waste-Runtime-Grenzen](../../../openspec/changes/refactor-waste-plugin-runtime-boundaries/tasks.md).
-Die weitere Verlagerung von Plugin-Operations und der Zuschnitt der
-verbleibenden IAM-Fachdomänen sind im Repository noch nicht vollständig
-belegt. Die Phasen unten stammen aus der ursprünglichen Planung.
+**Status** ÜBERTRAGEN · Die offenen Aufgaben werden in [GitHub Issue #2278](https://github.com/smart-village-solutions/sva-studio/issues/2278) geführt. Der IdP-Port ist in [#2276](https://github.com/smart-village-solutions/sva-studio/issues/2276) erfasst. Die Zuständigkeiten und Reihenfolge der Folgearbeiten werden über die ADR in #2278 festgelegt.
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+Die Verlagerung der Waste-Serverlogik ist über [Waste-Plugin-Ownership](../../../openspec/changes/refactor-waste-plugin-ownership/tasks.md) und [Waste-Runtime-Grenzen](../../../openspec/changes/refactor-waste-plugin-runtime-boundaries/tasks.md) belegt.
+
+Die folgenden Abschnitte dokumentieren den ursprünglichen Entwurf.
 
 **Goal:** Das 41k-LOC-Gott-Paket `@sva/auth-runtime` schrittweise entlang der Domänengrenzen in eine kohärente Server-Topologie überführen, sodass die bereits vorhandenen Modulgrenzen-Guards (`@nx/enforce-module-boundaries`, Plugin-Boundary-Guards) tatsächlich greifen und der `credentials:yes`-Scope nur noch echte Auth-/Identitäts-Infrastruktur umfasst.
 
@@ -86,15 +82,15 @@ Schlüsselbefunde:
 ## Absicherungsstrategie
 
 ### Technische Gates vor Start JEDER Phase
-- [ ] `pnpm test:eslint` (enthält `check:plugin-architecture-boundary`, `check:plugin-ui-boundary`)
-- [ ] `pnpm test:types:affected`
-- [ ] `pnpm test:unit:affected`
+- `pnpm test:eslint` (enthält `check:plugin-architecture-boundary`, `check:plugin-ui-boundary`)
+- `pnpm test:types:affected`
+- `pnpm test:unit:affected`
 
 ### Zusätzliche Gates nach Abschluss JEDER Phase
-- [ ] `pnpm test:coverage:affected`
-- [ ] `pnpm complexity-gate`
-- [ ] `pnpm check:file-placement`
-- [ ] Diff-Review: Kein neues Fachpaket importiert `@sva/auth-runtime` direkt (Boundary-Tags geprüft).
+- `pnpm test:coverage:affected`
+- `pnpm complexity-gate`
+- `pnpm check:file-placement`
+- Diff-Review: Kein neues Fachpaket importiert `@sva/auth-runtime` direkt (Boundary-Tags geprüft).
 
 ### Grundregeln
 - Jede Phase ist eigenständig mergebar und revertierbar.
@@ -114,12 +110,12 @@ Schlüsselbefunde:
 - Modify: Aufrufer von `@sva/auth-runtime` Waste-Exports (Routen/Loader in `sva-studio-react`)
 
 **Steps:**
-- [ ] Genaue externe Aufrufer der Waste-Exports ermitteln: `grep -rn "auth-runtime" --include='*.ts' --include='*.tsx' | grep -i waste`
-- [ ] Ziel-Server-Paket bestimmen/anlegen (mit [2026-06-14-plugin-waste-management-boundary-refactor.md](../archived-plans/2026-06-14-plugin-waste-management-boundary-refactor.md) abstimmen, um Doppelarbeit zu vermeiden). Scope-Tag passend zu Plugin-Server-Runtime, **ohne** `credentials:yes` falls fachlich vertretbar.
-- [ ] Erlaubte Restabhängigkeiten von `waste-management` (`middleware`, `iam-account-management`, `log-context`, `db`) auf den IAM-Kernel-Vertrag bzw. SDK umbiegen. Falls Kernel-Extraktion (Phase 3) noch aussteht: temporäre, schmale Re-Export-Brücke aus `auth-runtime` nur für diese vier Symbole.
-- [ ] Code + Tests verschieben, Importpfade anpassen.
-- [ ] Kompatibilitäts-Re-Exports aus altem `auth-runtime`-Pfad, dann Aufrufer umstellen, dann Re-Exports entfernen.
-- [ ] Gates vor/nach Phase ausführen (s. o.).
+- Genaue externe Aufrufer der Waste-Exports ermitteln: `grep -rn "auth-runtime" --include='*.ts' --include='*.tsx' | grep -i waste`
+- Ziel-Server-Paket bestimmen/anlegen (mit [2026-06-14-plugin-waste-management-boundary-refactor.md](../archived-plans/2026-06-14-plugin-waste-management-boundary-refactor.md) abstimmen, um Doppelarbeit zu vermeiden). Scope-Tag passend zu Plugin-Server-Runtime, **ohne** `credentials:yes` falls fachlich vertretbar.
+- Erlaubte Restabhängigkeiten von `waste-management` (`middleware`, `iam-account-management`, `log-context`, `db`) auf den IAM-Kernel-Vertrag bzw. SDK umbiegen. Falls Kernel-Extraktion (Phase 3) noch aussteht: temporäre, schmale Re-Export-Brücke aus `auth-runtime` nur für diese vier Symbole.
+- Code + Tests verschieben, Importpfade anpassen.
+- Kompatibilitäts-Re-Exports aus altem `auth-runtime`-Pfad, dann Aufrufer umstellen, dann Re-Exports entfernen.
+- Gates vor/nach Phase ausführen (s. o.).
 
 ## Phase 1: `plugin-operations` aus auth-runtime herauslösen
 
@@ -131,10 +127,10 @@ Schlüsselbefunde:
 - Modify: Aufrufer (u. a. `iam-data-subject-rights` importiert `plugin-operations` 2×)
 
 **Steps:**
-- [ ] Aufrufer ermitteln: `grep -rn "plugin-operations" packages apps --include='*.ts'`
-- [ ] Zielort festlegen (bevorzugt `@sva/plugin-sdk` Server-Subpfad, da Plugins generisch betroffen).
-- [ ] Verschieben mit Brücke → Umstellung → Brücke entfernen.
-- [ ] Gates vor/nach Phase.
+- Aufrufer ermitteln: `grep -rn "plugin-operations" packages apps --include='*.ts'`
+- Zielort festlegen (bevorzugt `@sva/plugin-sdk` Server-Subpfad, da Plugins generisch betroffen).
+- Verschieben mit Brücke → Umstellung → Brücke entfernen.
+- Gates vor/nach Phase.
 
 ## Phase 2: IAM-Fachdomänen in bestehende Pakete konsolidieren
 
@@ -146,11 +142,11 @@ Schlüsselbefunde:
 - Modify: `packages/iam-governance/src/index.ts`, `auth-runtime/src/index.ts`, betroffene `project.json`
 
 **Steps:**
-- [ ] Überschneidungen mit vorhandenen `iam-governance`-Dateien (`dsr-*`, `deletion-rules-*`, `legal-text-*`) prüfen und zusammenführen (keine Doppel-Implementierung stehen lassen).
-- [ ] Gemeinsame Abhängigkeit `iam-account-management` über Kernel-Vertrag/Brücke beziehen (final nach Phase 3).
-- [ ] Verschieben mit Brücke → Umstellung → Brücke entfernen.
-- [ ] Sicherstellen, dass `pii:yes`-Tag korrekt bleibt.
-- [ ] Gates vor/nach Phase.
+- Überschneidungen mit vorhandenen `iam-governance`-Dateien (`dsr-*`, `deletion-rules-*`, `legal-text-*`) prüfen und zusammenführen (keine Doppel-Implementierung stehen lassen).
+- Gemeinsame Abhängigkeit `iam-account-management` über Kernel-Vertrag/Brücke beziehen (final nach Phase 3).
+- Verschieben mit Brücke → Umstellung → Brücke entfernen.
+- Sicherstellen, dass `pii:yes`-Tag korrekt bleibt.
+- Gates vor/nach Phase.
 
 ### Phase 2b: Admin-Domäne → `@sva/iam-admin`
 **Files:**
@@ -158,10 +154,10 @@ Schlüsselbefunde:
 - Modify: `packages/iam-admin/src/index.ts`, `auth-runtime/src/index.ts`
 
 **Steps:**
-- [ ] Mit vorhandenen `organization-*`/`group-*`-Dateien in `iam-admin` zusammenführen, Duplikate auflösen.
-- [ ] `identity-provider-port.ts`-Dopplung (existiert in `auth-runtime` und `iam-admin`) konsolidieren — kanonische Quelle festlegen.
-- [ ] Verschieben mit Brücke → Umstellung → Brücke entfernen.
-- [ ] Gates vor/nach Phase.
+- Mit vorhandenen `organization-*`/`group-*`-Dateien in `iam-admin` zusammenführen, Duplikate auflösen.
+- `identity-provider-port.ts`-Dopplung (existiert in `auth-runtime` und `iam-admin`) konsolidieren — kanonische Quelle festlegen.
+- Verschieben mit Brücke → Umstellung → Brücke entfernen.
+- Gates vor/nach Phase.
 
 ## Phase 3: IAM-Kernel nach `@sva/iam-core` extrahieren
 
@@ -172,11 +168,11 @@ Schlüsselbefunde:
 - Modify: `packages/iam-core/src/index.ts` (heute leer), `project.json` (Scope/`credentials:yes`), alle Tier-2/3-Importeure
 
 **Steps:**
-- [ ] Zyklen kartieren: `grep -rn "from '\\.\\./iam-account-management" packages/auth-runtime/src/*.ts`
-- [ ] Zyklen auflösen — geteilte Typen/Ports in `iam-core` ziehen oder Dependency-Inversion via `identity-provider-port`, sodass `auth-runtime` → `iam-core` zeigt, nicht umgekehrt.
-- [ ] `iam-core` `project.json` mit `scope:iam-core`, `credentials:yes`, ggf. `pii:yes` versehen; Modulgrenzen-Regeln in der Workspace-ESLint-Config ergänzen (Tier-2/3 → `iam-core` erlaubt; `auth-runtime` → `iam-core` erlaubt; `iam-core` → `auth-runtime` verboten).
-- [ ] Kernel verschieben, alle Aufrufer (Phase-0–2-Brücken inklusive) auf `@sva/iam-core` umstellen, alle temporären `auth-runtime`-Brücken entfernen.
-- [ ] Gates vor/nach Phase + expliziter Boundary-Check: kein Fachpaket importiert mehr `@sva/auth-runtime`.
+- Zyklen kartieren: `grep -rn "from '\\.\\./iam-account-management" packages/auth-runtime/src/*.ts`
+- Zyklen auflösen — geteilte Typen/Ports in `iam-core` ziehen oder Dependency-Inversion via `identity-provider-port`, sodass `auth-runtime` → `iam-core` zeigt, nicht umgekehrt.
+- `iam-core` `project.json` mit `scope:iam-core`, `credentials:yes`, ggf. `pii:yes` versehen; Modulgrenzen-Regeln in der Workspace-ESLint-Config ergänzen (Tier-2/3 → `iam-core` erlaubt; `auth-runtime` → `iam-core` erlaubt; `iam-core` → `auth-runtime` verboten).
+- Kernel verschieben, alle Aufrufer (Phase-0–2-Brücken inklusive) auf `@sva/iam-core` umstellen, alle temporären `auth-runtime`-Brücken entfernen.
+- Gates vor/nach Phase + expliziter Boundary-Check: kein Fachpaket importiert mehr `@sva/auth-runtime`.
 
 ## Phase 4 (optional): `iam-media` + `iam-contents` → `@sva/iam-content`
 
@@ -187,21 +183,21 @@ Schlüsselbefunde:
 - Move: `packages/auth-runtime/src/iam-media/**`, `iam-contents/**` → `packages/iam-content/src/`
 
 **Steps:**
-- [ ] Neues Paket gerüstet (Scope-Tags `scope:iam-content`, `pii:yes` je nach Inhalt; **kein** `credentials:yes`).
-- [ ] Abhängigkeiten ausschließlich auf `@sva/iam-core`.
-- [ ] Verschieben mit Brücke → Umstellung → Brücke entfernen.
-- [ ] `iam-instance-registry` separat bewerten: gehört es zu `@sva/instance-registry`? Entscheidung dokumentieren (ADR), ggf. eigene Mini-Phase.
-- [ ] Gates vor/nach Phase.
+- Neues Paket gerüstet (Scope-Tags `scope:iam-content`, `pii:yes` je nach Inhalt; **kein** `credentials:yes`).
+- Abhängigkeiten ausschließlich auf `@sva/iam-core`.
+- Verschieben mit Brücke → Umstellung → Brücke entfernen.
+- `iam-instance-registry` separat bewerten: gehört es zu `@sva/instance-registry`? Entscheidung dokumentieren (ADR), ggf. eigene Mini-Phase.
+- Gates vor/nach Phase.
 
 ---
 
-## Abschluss / Definition of Done
+## Ursprüngliche Abschlusskriterien
 
-- [ ] `@sva/auth-runtime` enthält nur noch Auth-/Session-/Runtime-Infrastruktur; Volumen deutlich reduziert.
-- [ ] Kein Tier-2/3-Paket importiert `@sva/auth-runtime`-Interna (per Boundary-Guard erzwungen).
-- [ ] `credentials:yes` nur noch auf `auth-runtime` und `iam-core`.
-- [ ] Keine Domänen-Duplikate mehr zwischen `auth-runtime` und `iam-admin`/`iam-governance`.
-- [ ] Alle temporären Re-Export-Brücken entfernt.
-- [ ] `pnpm test:ci` grün.
-- [ ] ADR unter `docs/adr/` zur neuen Server-Topologie; relevante arc42-Abschnitte (`docs/architecture/`) aktualisiert.
-- [ ] Complexity-/Coverage-Baselines nicht gewachsen (idealerweise geschrumpft durch kleinere, fokussierte Dateien).
+- `@sva/auth-runtime` enthält nur noch Auth-/Session-/Runtime-Infrastruktur; Volumen deutlich reduziert.
+- Kein Tier-2/3-Paket importiert `@sva/auth-runtime`-Interna (per Boundary-Guard erzwungen).
+- `credentials:yes` nur noch auf `auth-runtime` und `iam-core`.
+- Keine Domänen-Duplikate mehr zwischen `auth-runtime` und `iam-admin`/`iam-governance`.
+- Alle temporären Re-Export-Brücken entfernt.
+- `pnpm test:ci` grün.
+- ADR unter `docs/adr/` zur neuen Server-Topologie; relevante arc42-Abschnitte (`docs/architecture/`) aktualisiert.
+- Complexity-/Coverage-Baselines nicht gewachsen (idealerweise geschrumpft durch kleinere, fokussierte Dateien).

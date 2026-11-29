@@ -13,7 +13,8 @@ import {
   type SqlStatement,
 } from '@sva/data-repositories';
 
-import { reserveIdempotency } from '../iam-account-management/shared-idempotency.js';
+import { withResolvedInstanceDb } from '../db.js';
+import { cleanupExpiredIdempotencyKeys } from '../iam-account-management/shared-runtime.js';
 import { enqueueStudioJobWithClient } from '../plugin-operations/runner-queue.js';
 import { createMediaService } from './service.js';
 import {
@@ -281,32 +282,24 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
         'IAM_DATABASE_URL',
         `postgres://postgres:${adminPassword}@127.0.0.1:${pool.options.port}/${database}`
       );
-      const retry = () =>
-        reserveIdempotency({
-          instanceId: tenant,
-          actorAccountId,
-          endpoint,
-          idempotencyKey: operationExternalId,
-          payloadHash,
+      const cleanupAndRead = () =>
+        withResolvedInstanceDb(() => pool, tenant, async (client) => {
+          await cleanupExpiredIdempotencyKeys(client);
+          const { rows } = await client.query(
+            'SELECT endpoint, response_body FROM iam.idempotency_keys WHERE idempotency_key = $1',
+            [operationExternalId]
+          );
+          return rows;
         });
       try {
-        expect(await retry()).toMatchObject({
-          status: 'replay',
-          responseBody: { readback: 'original' },
-        });
-        expect(
-          (
-            await pool.query(
-              'SELECT endpoint FROM iam.idempotency_keys WHERE idempotency_key = $1',
-              [operationExternalId]
-            )
-          ).rows
-        ).toEqual([{ endpoint }]);
+        expect(await cleanupAndRead()).toEqual([
+          { endpoint, response_body: { readback: 'original' } },
+        ]);
         expect(
           await settleMainserverGalleryWrite(owner, 'not_applied', async () => undefined)
         ).toBe(true);
         vi.setSystemTime(Date.now() + 61_000);
-        expect(await retry()).toMatchObject({ status: 'reserved' });
+        expect(await cleanupAndRead()).toEqual([]);
       } finally {
         vi.useRealTimers();
         vi.unstubAllEnvs();

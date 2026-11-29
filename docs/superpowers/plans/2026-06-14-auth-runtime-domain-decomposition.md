@@ -1,5 +1,13 @@
 # auth-runtime Domain Decomposition Implementation Plan
 
+**Status am 29. November 2026:** Teile des Entwurfs sind ausgeliefert.
+Für die Verlagerung der Waste-Serverlogik gilt der Abschlussnachweis in
+[Waste-Plugin-Ownership](../../../openspec/changes/refactor-waste-plugin-ownership/tasks.md)
+und [Waste-Runtime-Grenzen](../../../openspec/changes/refactor-waste-plugin-runtime-boundaries/tasks.md).
+Die weitere Verlagerung von Plugin-Operations und der Zuschnitt der
+verbleibenden IAM-Fachdomänen sind im Repository noch nicht vollständig
+belegt. Die Phasen unten stammen aus der ursprünglichen Planung.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Das 41k-LOC-Gott-Paket `@sva/auth-runtime` schrittweise entlang der Domänengrenzen in eine kohärente Server-Topologie überführen, sodass die bereits vorhandenen Modulgrenzen-Guards (`@nx/enforce-module-boundaries`, Plugin-Boundary-Guards) tatsächlich greifen und der `credentials:yes`-Scope nur noch echte Auth-/Identitäts-Infrastruktur umfasst.
@@ -9,8 +17,8 @@
 **Tech Stack:** TypeScript strict mode, pnpm workspace, Nx, Vitest, tsx, `@nx/enforce-module-boundaries`, Plugin Boundary Guards, Complexity-/Coverage-Gate
 
 **Verwandte Pläne:**
-- `2026-06-14-plugin-waste-management-boundary-refactor.md` — betrifft das **Browser-Plugin-Paket** `@sva/plugin-waste-management` (Client-Drift). Dieser Plan hier betrifft die **server-seitige** Waste-Logik in `auth-runtime`. Phase 1 unten landet im Zielzustand jenes Plans.
-- `2026-05-31-plugin-architecture-boundary-governance.md` und `2026-06-13-plugin-boundary-guard-implementation.md` — Guard-Grundlagen.
+- [2026-06-14-plugin-waste-management-boundary-refactor.md](../archived-plans/2026-06-14-plugin-waste-management-boundary-refactor.md) — betrifft das **Browser-Plugin-Paket** `@sva/plugin-waste-management` (Client-Drift). Dieser Plan hier betrifft die **server-seitige** Waste-Logik in `auth-runtime`. Phase 1 unten landet im Zielzustand jenes Plans.
+- [2026-05-31-plugin-architecture-boundary-governance.md](../archived-plans/2026-05-31-plugin-architecture-boundary-governance.md) und [2026-06-13-plugin-boundary-guard-implementation.md](../archived-plans/2026-06-13-plugin-boundary-guard-implementation.md) — Guard-Grundlagen.
 
 ---
 
@@ -100,14 +108,14 @@ Schlüsselbefunde:
 **Warum zuerst:** Größtes Volumen (17,7k), geringste Kopplung, schwerste Scope-Verletzung (Business-Logik unter `credentials:yes`). Allein diese Phase entfernt ~43 % des auth-runtime-Volumens.
 
 **Files:**
-- Move: `packages/auth-runtime/src/waste-management/**` → Ziel-Paket (Server-Runtime-Heimat des Waste-Plugins, abgestimmt mit `2026-06-14-plugin-waste-management-boundary-refactor.md` — host-owned Server-Package außerhalb von `packages/plugin-*`, NICHT in das Browser-Plugin-Paket)
+- Move: `packages/auth-runtime/src/waste-management/**` → Ziel-Paket (Server-Runtime-Heimat des Waste-Plugins, abgestimmt mit [2026-06-14-plugin-waste-management-boundary-refactor.md](../archived-plans/2026-06-14-plugin-waste-management-boundary-refactor.md) — host-owned Server-Package außerhalb von `packages/plugin-*`, NICHT in das Browser-Plugin-Paket)
 - Modify: `packages/auth-runtime/src/index.ts` (Re-Exports entfernen)
 - Modify: Ziel-`project.json` (Scope-Tags), `tsconfig`-Pfade, `package.json` (workspace-Deps)
 - Modify: Aufrufer von `@sva/auth-runtime` Waste-Exports (Routen/Loader in `sva-studio-react`)
 
 **Steps:**
 - [ ] Genaue externe Aufrufer der Waste-Exports ermitteln: `grep -rn "auth-runtime" --include='*.ts' --include='*.tsx' | grep -i waste`
-- [ ] Ziel-Server-Paket bestimmen/anlegen (mit `2026-06-14-plugin-waste-management-boundary-refactor.md` abstimmen, um Doppelarbeit zu vermeiden). Scope-Tag passend zu Plugin-Server-Runtime, **ohne** `credentials:yes` falls fachlich vertretbar.
+- [ ] Ziel-Server-Paket bestimmen/anlegen (mit [2026-06-14-plugin-waste-management-boundary-refactor.md](../archived-plans/2026-06-14-plugin-waste-management-boundary-refactor.md) abstimmen, um Doppelarbeit zu vermeiden). Scope-Tag passend zu Plugin-Server-Runtime, **ohne** `credentials:yes` falls fachlich vertretbar.
 - [ ] Erlaubte Restabhängigkeiten von `waste-management` (`middleware`, `iam-account-management`, `log-context`, `db`) auf den IAM-Kernel-Vertrag bzw. SDK umbiegen. Falls Kernel-Extraktion (Phase 3) noch aussteht: temporäre, schmale Re-Export-Brücke aus `auth-runtime` nur für diese vier Symbole.
 - [ ] Code + Tests verschieben, Importpfade anpassen.
 - [ ] Kompatibilitäts-Re-Exports aus altem `auth-runtime`-Pfad, dann Aufrufer umstellen, dann Re-Exports entfernen.

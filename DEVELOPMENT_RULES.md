@@ -289,6 +289,8 @@ const invalidCreateAction = 'create';
 - Vor Commit, Push oder PR ist zu prüfen, ob der tatsächliche Umsetzungsstand und die Checkboxen im betroffenen Plan noch übereinstimmen.
 - Wenn eine Umsetzung inhaltlich abgeschlossen ist, darf kein Plan mit offensichtlich veraltetem offenen Checkbox-Stand zurückbleiben.
 - Vollständig abgeschlossene Pläne sind aus `docs/superpowers/plans/` nach `docs/superpowers/archived-plans/` zu verschieben.
+- Den Plan im Abschluss der Umsetzung anhand von Merge-Commit, abgeschlossener OpenSpec-Checkliste oder dokumentierter Abnahme auf den belegten Stand bringen und im selben Lieferabschnitt archivieren. Bei nummerierten Plänen auch den aktiven Index und den Archivindex aktualisieren.
+- Gehört ein ausstehender Rollout oder Betriebsnachweis zu einem bestehenden separaten OpenSpec, beim Abschluss des Implementierungsplans dorthin verlinken. Ausstehende Abnahmekriterien innerhalb des Planumfangs bleiben im aktiven Plan sichtbar.
 
 ### ❌ FORBIDDEN
 

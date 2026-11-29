@@ -14,11 +14,19 @@
 - **Priorität**: P1
 - **Aufwand**: M
 - **Risiko**: HIGH
-- **Status**: BLOCKED
-- **Abhängig von**: Plan 034 und 035 vollständig; Accelerate abgeschlossen;
-  menschliche Cutover-Freigabe
+- **Status**: IN PROGRESS · Cutover abgeschlossen, Laufzeitnachweis offen
+- **Abhängig von**: Post-Cutover-Messung auf der produktiven Topologie
 - **Kategorie**: tech-debt / dx
 - **Reconciled auf**: Commit `7bacf2bbb`, 2026-08-24
+
+[PR #1234](https://github.com/smart-village-solutions/sva-studio/pull/1234)
+hat die produktive Topologie aktiviert und die vier Altworkflows entfernt.
+Der [Baseline-Report](../docs/reports/ci-gate-ownership-baseline-2026-08.md)
+belegt die Löschbilanz und die erste Stichprobe ohne Doppelarbeit. Deren
+Unit-/Coverage-Median von 445 Sekunden lag über dem Grenzwert von 438 Sekunden.
+Offen bleiben die erneute Zehn-Läufe-Stichprobe nach der Scope-Job-Korrektur
+und anschließend der Abschluss des
+[OpenSpec-Changes](../openspec/changes/refactor-ci-gate-orchestration/tasks.md).
 
 ## Warum das wichtig ist
 
@@ -148,16 +156,14 @@ kein erwarteter Kontext ausstehend und kein Workflow doppelt sein. Zusätzlich
 informative A11y-/Build-/DB-Snapshot-Signale gemäß Scope prüfen. Erst danach ist
 die Konsolidierung merge-bereit; dieser Plan autorisiert keinen Merge.
 
-## Done-Kriterien
+## Abnahme
 
-- [ ] Jeder Required-Kontext erscheint genau einmal und ist SHA-genau terminal.
-- [ ] Scope-, No-op-, affected- und Full-Fallback-Contract-Tests sind grün.
-- [ ] Main-/Nightly-Vollständigkeit bleibt erhalten.
-- [ ] Release-, Security-, Monitoring-, Schema-, Backup-/Restore-Pfade sind unverändert.
-- [ ] YAML im Zielscope sank um mindestens 20 %, CI-TS wuchs netto nicht.
-- [ ] Keine doppelte allgemeine Scope-Auswertung oder Gate-Ausführung bleibt.
-- [ ] Tooling-Unit, Types, Lint, `test:pr`, OpenSpec, Placement und Diff sind grün.
-- [ ] OpenSpec-Tasks spiegeln den tatsächlich nachgewiesenen Stand.
+Die belegte Cutover-Abnahme ist in den Schritten 4.1 bis 4.4 der
+[OpenSpec-Checkliste](../openspec/changes/refactor-ci-gate-orchestration/tasks.md)
+dokumentiert. Die frühere Umsetzungsfolge oberhalb dient als Referenz.
+
+- [ ] Zehn repräsentative PR-Läufe nach der Scope-Job-Korrektur auswerten. Doppelte Ausführungen ausschließen und einen Unit-/Coverage-Median von höchstens 438 Sekunden belegen.
+- [ ] Nach erreichtem Laufzeitziel den neuen Nachweis im Baseline-Report und im OpenSpec dokumentieren und Plan und Change abschließen.
 
 ## STOP-Bedingungen
 

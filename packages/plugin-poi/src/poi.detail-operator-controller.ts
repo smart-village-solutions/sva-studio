@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   geocodeHostMapAddress,
   getHostMapGeocodingConfig,
+  resolveMapGeocodingMessageKey,
   reverseGeocodeHostCoordinates,
   type MapGeocodingFeature,
 } from '@sva/plugin-sdk';
@@ -17,7 +18,6 @@ import {
   type PoiOperatorTextFieldPath,
   type PoiOperatorWebUrlUpdate,
 } from './poi.detail-operator-shared.js';
-import { resolvePoiMapGeocodingMessageKey } from './poi.map-geocoding-messages.js';
 
 type Translate = (key: string) => string;
 
@@ -171,7 +171,7 @@ const usePoiOperatorGeocoding = ({
       );
       setMapError(null);
     } catch (cause) {
-      setError(pt(resolvePoiMapGeocodingMessageKey(cause)));
+      setError(pt(resolveMapGeocodingMessageKey(cause)));
     } finally {
       setGeocoding(false);
     }
@@ -190,7 +190,7 @@ const usePoiOperatorGeocoding = ({
       );
       setMapError(null);
     } catch (cause) {
-      setError(pt(resolvePoiMapGeocodingMessageKey(cause)));
+      setError(pt(resolveMapGeocodingMessageKey(cause)));
     } finally {
       setReverseGeocoding(false);
     }

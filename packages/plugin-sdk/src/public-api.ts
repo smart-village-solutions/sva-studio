@@ -64,6 +64,7 @@ export type {
   MapGeocodingProvider,
   MapGeocodingRuntimeConfig,
 } from './map-geocoding.js';
+export { resolveMapGeocodingMessageKey } from './map-geocoding.js';
 export {
   MapGeocodingClientError,
   geocodeHostMapAddress,

@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { geocodeHostMapAddress, reverseGeocodeHostCoordinates } from '@sva/plugin-sdk';
+import {
+  geocodeHostMapAddress,
+  resolveMapGeocodingMessageKey,
+  reverseGeocodeHostCoordinates,
+} from '@sva/plugin-sdk';
 import {
   Alert,
   AlertDescription,
@@ -11,9 +15,6 @@ import {
 } from '@sva/studio-ui-react';
 
 import { EventsLocationMap } from './events.location-map.js';
-import { resolveEventsMapGeocodingMessageKey } from './events.map-geocoding-messages.js';
-
-type Translator = (key: string) => string;
 
 export function EventsGeoAddressFields({
   createMode = false,
@@ -45,7 +46,7 @@ export function EventsGeoAddressFields({
   onZipChange,
 }: Readonly<{
   createMode?: boolean;
-  pt: Translator;
+  pt: (key: string) => string;
   addition: string;
   additionId: string;
   city: string;
@@ -110,7 +111,7 @@ export function EventsGeoAddressFields({
       });
       setMapError(null);
     } catch (error) {
-      setGeocodingError(pt(resolveEventsMapGeocodingMessageKey(error)));
+      setGeocodingError(pt(resolveMapGeocodingMessageKey(error)));
     } finally {
       setIsGeocoding(false);
     }
@@ -133,7 +134,7 @@ export function EventsGeoAddressFields({
       onCityChange(result.city ?? '');
       setMapError(null);
     } catch (error) {
-      setGeocodingError(pt(resolveEventsMapGeocodingMessageKey(error)));
+      setGeocodingError(pt(resolveMapGeocodingMessageKey(error)));
     } finally {
       setIsReverseGeocoding(false);
     }

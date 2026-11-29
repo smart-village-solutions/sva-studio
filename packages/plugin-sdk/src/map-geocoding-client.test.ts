@@ -10,7 +10,7 @@ import {
   reverseGeocodeHostCoordinates,
   suggestHostMapAddresses,
 } from './map-geocoding-client.js';
-import type { MapGeocodingFeature } from './map-geocoding.js';
+import { resolveMapGeocodingMessageKey, type MapGeocodingFeature } from './map-geocoding.js';
 
 const suggestFeature: MapGeocodingFeature = {
   label: 'Suggest',
@@ -29,6 +29,24 @@ const reverseFeature: MapGeocodingFeature = {
   coordinates: { latitude: 52.5, longitude: 13.4 },
   source: 'geoapify',
 };
+
+describe('resolveMapGeocodingMessageKey', () => {
+  it.each([
+    [{ code: 'disabled' }, 'messages.locationGeocodeDisabled'],
+    [{ code: 'invalid_config' }, 'messages.locationGeocodeDisabled'],
+    [{ code: 'no_result' }, 'messages.locationGeocodeEmpty'],
+    [{ code: 'rate_limited' }, 'messages.locationGeocodeRateLimited'],
+    [{ code: 'timeout' }, 'messages.locationGeocodeTimeout'],
+    [new Error('mainserver_timeout'), 'messages.locationGeocodeTimeout'],
+    [{ code: 'forbidden' }, 'messages.locationGeocodeForbidden'],
+    [{ code: 'unauthorized' }, 'messages.locationGeocodeUnauthorized'],
+    [new MapGeocodingClientError('unauthorized', 'timeout'), 'messages.locationGeocodeUnauthorized'],
+    [{ code: 403 }, 'messages.locationGeocodeError'],
+    ['unexpected', 'messages.locationGeocodeError'],
+  ] as const)('maps %j to %s', (error, expected) => {
+    expect(resolveMapGeocodingMessageKey(error)).toBe(expected);
+  });
+});
 
 describe('map geocoding client', () => {
   beforeEach(() => {

@@ -983,6 +983,7 @@ Details stehen unter [Kontextbezogene Anwenderdokumentation](./contextual-user-d
 ### Ergänzung 2026-08: gemeinsame Editor-Primitiven
 
 - `@sva/plugin-sdk` besitzt List-Search-Normalisierung, Map-/Geocoding-Client und die schmalen öffentlichen Subpaths `content-media` und `temporal`.
+- Events, POI und Generic Items verwenden `resolveMapGeocodingMessageKey` aus dem Plugin-SDK. Die Plugins übersetzen den Schlüssel mit ihren eigenen Sprachressourcen.
 - `@sva/studio-ui-react` besitzt den Map-Lifecycle, Media-Picker-Konfiguration sowie den Media-Reference-Sync-Controller und seine Retry-Aktion.
 - Plugins besitzen weiterhin Payload, Mutation, Navigation, Übersetzung und bundlelokales Laden der MapLibre-Runtime.
 

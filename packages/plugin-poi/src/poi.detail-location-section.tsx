@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   geocodeHostMapAddress,
+  resolveMapGeocodingMessageKey,
   reverseGeocodeHostCoordinates,
   type MapGeocodingFeature,
 } from '@sva/plugin-sdk';
@@ -16,7 +17,6 @@ import {
 
 import { PoiDetailSectionCard } from './poi.detail-section-card.js';
 import { PoiLocationMap } from './poi.location-map.js';
-import { resolvePoiMapGeocodingMessageKey } from './poi.map-geocoding-messages.js';
 
 type PoiDetailLocationSectionProps = Readonly<{
   createMode?: boolean;
@@ -102,7 +102,7 @@ export function PoiDetailLocationSection({
       onApplyResult(result);
       onMapError(null);
     } catch (error) {
-      setGeocodingError(pt(resolvePoiMapGeocodingMessageKey(error)));
+      setGeocodingError(pt(resolveMapGeocodingMessageKey(error)));
     } finally {
       setIsGeocoding(false);
     }
@@ -133,7 +133,7 @@ export function PoiDetailLocationSection({
       onApplyReverseGeocodeResult(result);
       onMapError(null);
     } catch (error) {
-      setGeocodingError(pt(resolvePoiMapGeocodingMessageKey(error)));
+      setGeocodingError(pt(resolveMapGeocodingMessageKey(error)));
     } finally {
       setIsReverseGeocoding(false);
     }

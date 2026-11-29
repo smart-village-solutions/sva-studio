@@ -1,5 +1,23 @@
 # Change: App-Grenzen von `sva-studio-react` auf Zielpackages zurückführen
 
+## Abschluss am 29. November 2026
+
+Der Sammel-Change wird als eigenständiges Vorhaben geschlossen. Die wesentliche
+Paketmigration wurde mit `6ff99f454` umgesetzt. Die App verwendet die gemeinsamen
+Listen- und Tabellenbausteine aus `@sva/studio-ui-react`, delegiert News-, Events-
+und POI-Requests an `@sva/sva-mainserver/server` und verwendet einen gemeinsamen
+Helper für Instanzkontext und Berechtigungsprüfung der Schnittstellen.
+
+Die verbleibenden lokalen UI-Primitives werden im
+[Design-System-Change, Aufgabe 8.8](../../align-studio-ui-design-system/tasks.md#8-fortsetzung-nach-elementaudit)
+berücksichtigt. Die gemeinsamen Sanitizing-Regeln für Rechtstexte werden in
+[#2317](https://github.com/smart-village-solutions/sva-studio/issues/2317)
+weiterverfolgt.
+
+Die ursprünglichen Spec-Deltas bleiben als historischer Entwurf im Archiv.
+Maßgeblich sind die aktuellen Spezifikationen und die
+[Paket-Zielarchitektur](../../../../docs/architecture/package-zielarchitektur.md).
+
 ## Why
 
 `apps/sva-studio-react` enthält derzeit mehrere Verantwortungen, die bereits fachlich passenden Workspace-Packages gehören oder dort in abgeschwächter Form schon existieren. Dazu zählen insbesondere duplizierte Studio-UI-Bausteine, ein eigener Legal-Text-HTML-Sanitizer sowie umfangreiche Mainserver-Request-Parser und Host-Handler für News, Events und POI.

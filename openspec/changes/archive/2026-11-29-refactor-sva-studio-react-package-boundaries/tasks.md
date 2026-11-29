@@ -1,3 +1,6 @@
+> Historische Aufgabenliste. Der [Abschlussvermerk](proposal.md#abschluss-am-29-november-2026)
+> dokumentiert den umgesetzten Umfang und die verbleibenden Folgearbeiten.
+
 ## 1. Boundary-Scope und Zielverträge
 
 - [ ] 1.1 OpenSpec-Deltas für `monorepo-structure`, `ui-layout-shell` und `sva-mainserver-integration` finalisieren

@@ -3,6 +3,7 @@ import {
   compileEmailVerificationTemplate,
   DEFAULT_ACCOUNT_INVITATION_TEMPLATE,
   DEFAULT_EMAIL_VERIFICATION_TEMPLATE,
+  type InstanceAuditRun,
   type MailTemplateView,
 } from '@sva/core';
 
@@ -24,8 +25,26 @@ test('tenant admin mutations fail closed in the browser when the admin client co
   await page.route('**/api/v1/iam/instances/demo/plugin-readiness', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: { data: [] } }) : route.fallback()
   );
+  const audit: InstanceAuditRun = {
+    generatedAt: '2026-04-12T10:00:00.000Z',
+    includeOnlyActive: false,
+    targetInstanceIds: ['demo'],
+    overallStatus: 'pass',
+    summary: { totalInstances: 1, passCount: 1, failCount: 0, warnCount: 0, skipCount: 0 },
+    checks: [],
+    instances: [
+      {
+        instanceId: 'demo',
+        displayName: 'Demo',
+        status: 'requested',
+        primaryHostname: 'demo.studio.example.org',
+        overallStatus: 'pass',
+        checks: [],
+      },
+    ],
+  };
   await page.route('**/api/v1/iam/instances/demo/audit', (route) =>
-    route.fulfill({ json: { data: null } })
+    route.fulfill({ json: { data: audit } })
   );
   await page.route('**/api/v1/iam/instances/demo/bus-api-keys', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: { data: [] } }) : route.fallback()

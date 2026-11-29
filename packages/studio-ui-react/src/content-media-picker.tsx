@@ -1,16 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
-  getHostMediaAsset,
-  getHostMediaAssetFileName,
-  getHostMediaDelivery,
-  isSupportedContentMediaUploadFile,
+  contentMediaPickerLibrary,
   listHostMediaAssets,
-  readHostMediaAssetFileName,
-  readHostMediaAssetTitle,
   resolveContentMediaCapabilities,
-  updateHostMediaAsset,
-  uploadHostMediaFile,
-  type HostMediaAssetListItem,
   type HostMediaUploadCheckpoint,
 } from '@sva/plugin-sdk/content-media';
 import { isPersistableContentMediaUrl, revokeBrowserObjectUrl } from './content-media-usage.js';
@@ -36,14 +28,14 @@ type SelectedContentMedia = Readonly<{
 
 const loadAsset = async (assetId: string): Promise<StudioMediaPickerAssetDetail> => {
   const [asset, delivery] = await Promise.all([
-    getHostMediaAsset({ fetch, assetId }),
-    getHostMediaDelivery({ fetch, assetId }),
+    contentMediaPickerLibrary.getAsset({ fetch, assetId }),
+    contentMediaPickerLibrary.getDelivery({ fetch, assetId }),
   ]);
   return {
     id: asset.id,
     instanceId: asset.instanceId,
     hasEditingDocument: asset.hasEditingDocument,
-    fileName: getHostMediaAssetFileName(asset),
+    fileName: contentMediaPickerLibrary.getFileName(asset),
     title: asset.metadata.title ?? '',
     mimeType: asset.mimeType,
     visibility: asset.visibility,
@@ -61,6 +53,48 @@ const loadAsset = async (assetId: string): Promise<StudioMediaPickerAssetDetail>
   };
 };
 
+type UploadCheckpoint = { draftId: string; upload: HostMediaUploadCheckpoint };
+
+async function uploadDraft(
+  draft: NonNullable<StudioMediaPickerAssetDetail['localDraft']>,
+  metadata: StudioMediaPickerAssetDetail['metadata'],
+  checkpoint: RefObject<UploadCheckpoint | null>,
+  setInitializedDraftId: (id: string) => void
+) {
+  const uploaded = await contentMediaPickerLibrary.uploadFile({
+    fetch,
+    file: draft.file,
+    visibility: 'public',
+    mediaType: 'image',
+    editing: draft.editing,
+    metadata: {
+      ...draft.metadata,
+      ...metadata,
+      tags: metadata.tags ? [...metadata.tags] : undefined,
+    },
+    checkpoint: checkpoint.current?.draftId === draft.id ? checkpoint.current.upload : undefined,
+    onCheckpoint: (upload) => {
+      checkpoint.current = { draftId: draft.id, upload };
+      setInitializedDraftId(draft.id);
+    },
+  });
+  return loadAsset(uploaded.assetId);
+}
+
+function canAcceptContentMedia(
+  asset: StudioMediaPickerAssetDetail,
+  capabilities: ReturnType<typeof resolveContentMediaCapabilities>,
+  imagesOnly: boolean
+): boolean {
+  if (!capabilities.canSelect) return false;
+  if (asset.localDraft) return capabilities.canUpload;
+  return (
+    asset.visibility === 'public' &&
+    (!imagesOnly || Boolean(asset.mimeType?.startsWith('image/'))) &&
+    Boolean(asset.persistentUrl && isPersistableContentMediaUrl(asset.persistentUrl))
+  );
+}
+
 export function useContentMediaPicker({
   canEditContent,
   permissionActions,
@@ -73,10 +107,10 @@ export function useContentMediaPicker({
   onSelect: (asset: SelectedContentMedia) => void;
 }>) {
   const capabilities = resolveContentMediaCapabilities({ canEditContent, permissionActions });
-  const [assets, setAssets] = useState<readonly HostMediaAssetListItem[]>([]);
+  const [assets, setAssets] = useState<Awaited<ReturnType<typeof listHostMediaAssets>>>([]);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
-  const checkpoint = useRef<{ draftId: string; upload: HostMediaUploadCheckpoint } | null>(null);
+  const checkpoint = useRef<UploadCheckpoint | null>(null);
   const [initializedDraftId, setInitializedDraftId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -94,45 +128,21 @@ export function useContentMediaPicker({
   const picker = useStudioMediaPickerOverlay({
     loadAsset,
     saveAssetMetadata: async (assetId, metadata) => {
-      await updateHostMediaAsset({ fetch, assetId, metadata });
+      await contentMediaPickerLibrary.updateAsset({ fetch, assetId, metadata });
       await refresh();
       return loadAsset(assetId);
     },
-    isSupportedUploadFile: isSupportedContentMediaUploadFile,
+    isSupportedUploadFile: contentMediaPickerLibrary.isSupportedUploadFile,
     createLocalAsset: createLocalStudioMediaPickerAsset,
     editableMetadataFields,
     persistenceContext: 'content',
-    canAcceptAsset: (asset) =>
-      capabilities.canSelect &&
-      (asset.localDraft
-        ? capabilities.canUpload
-        : asset.visibility === 'public' &&
-          (!imagesOnly || Boolean(asset.mimeType?.startsWith('image/'))) &&
-          Boolean(asset.persistentUrl && isPersistableContentMediaUrl(asset.persistentUrl))),
+    canAcceptAsset: (asset) => canAcceptContentMedia(asset, capabilities, imagesOnly),
     onAccept: async (asset) => {
       let selected = asset;
       const draft = asset.localDraft;
       if (draft) {
         if (!capabilities.canUpload) throw new Error('media_upload_forbidden');
-        const uploaded = await uploadHostMediaFile({
-          fetch,
-          file: draft.file,
-          visibility: 'public',
-          mediaType: 'image',
-          editing: draft.editing,
-          metadata: {
-            ...draft.metadata,
-            ...asset.metadata,
-            tags: asset.metadata.tags ? [...asset.metadata.tags] : undefined,
-          },
-          checkpoint:
-            checkpoint.current?.draftId === draft.id ? checkpoint.current.upload : undefined,
-          onCheckpoint: (upload) => {
-            checkpoint.current = { draftId: draft.id, upload };
-            setInitializedDraftId(draft.id);
-          },
-        });
-        selected = await loadAsset(uploaded.assetId);
+        selected = await uploadDraft(draft, asset.metadata, checkpoint, setInitializedDraftId);
         await refresh();
       }
       if (!selected.persistentUrl || !isPersistableContentMediaUrl(selected.persistentUrl)) {
@@ -188,8 +198,8 @@ export function ContentMediaPickerOverlay({
         .filter((asset) => !imagesOnly || asset.mimeType?.startsWith('image/'))
         .map((asset) => ({
           id: asset.id,
-          fileName: readHostMediaAssetFileName(asset),
-          title: readHostMediaAssetTitle(asset),
+          fileName: contentMediaPickerLibrary.readFileName(asset),
+          title: contentMediaPickerLibrary.readTitle(asset),
           mimeType: asset.mimeType,
           visibility: asset.visibility,
           previewUrl: asset.previewUrl ?? null,

@@ -28,14 +28,20 @@ vi.mock('@sva/plugin-sdk', async (load) => ({
   ...(await load<typeof import('@sva/plugin-sdk')>()),
   fetchIamContentHistory: state.history,
 }));
-vi.mock('@sva/plugin-sdk/content-media', async (load) => ({
-  ...(await load<typeof import('@sva/plugin-sdk/content-media')>()),
-  uploadHostMediaFile: state.upload,
-  updateHostMediaAsset: state.updateAsset,
-  listHostMediaAssets: state.assets,
-  getHostMediaAsset: state.asset,
-  getHostMediaDelivery: state.delivery,
-}));
+vi.mock('@sva/plugin-sdk/content-media', async (load) => {
+  const actual = await load<typeof import('@sva/plugin-sdk/content-media')>();
+  return {
+    ...actual,
+    listHostMediaAssets: state.assets,
+    contentMediaPickerLibrary: {
+      ...actual.contentMediaPickerLibrary,
+      uploadFile: state.upload,
+      updateAsset: state.updateAsset,
+      getAsset: state.asset,
+      getDelivery: state.delivery,
+    },
+  };
+});
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => state.navigate,
   useParams: () => ({}),

@@ -14,15 +14,21 @@ vi.mock('@sva/plugin-sdk', async (original) => ({
   ...(await original<object>()),
   usePluginTranslation: () => (key: string) => key,
 }));
-vi.mock('@sva/plugin-sdk/content-media', async (original) => ({
-  ...(await original<object>()),
-  useContentMediaTranslation: () => (key: string) => key,
-  listHostMediaAssets: host.assets,
-  getHostMediaAsset: host.asset,
-  getHostMediaDelivery: host.delivery,
-  uploadHostMediaFile: host.upload,
-  updateHostMediaAsset: host.update,
-}));
+vi.mock('@sva/plugin-sdk/content-media', async (original) => {
+  const actual = await original<typeof import('@sva/plugin-sdk/content-media')>();
+  return {
+    ...actual,
+    useContentMediaTranslation: () => (key: string) => key,
+    listHostMediaAssets: host.assets,
+    contentMediaPickerLibrary: {
+      ...actual.contentMediaPickerLibrary,
+      getAsset: host.asset,
+      getDelivery: host.delivery,
+      uploadFile: host.upload,
+      updateAsset: host.update,
+    },
+  };
+});
 vi.mock('../src/jobs.access.js', () => ({
   useJobAccess: () => ({
     permissionActions: ['media.read', 'media.reference.manage', 'media.create', 'media.update'],

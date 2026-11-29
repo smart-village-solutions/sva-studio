@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StudioContentHistory, type StudioContentHistoryLabels } from './studio-content-history.js';
@@ -22,8 +22,20 @@ afterEach(cleanup);
 describe('StudioContentHistory', () => {
   it('loads, sorts, and renders host-owned history with its coverage notice', async () => {
     const loadHistory = vi.fn().mockResolvedValue([
-      { id: '1', action: 'created', actor: 'Ada', changedFields: [], createdAt: '2026-01-01T10:00:00Z' },
-      { id: '2', action: 'updated', actor: 'Lin', changedFields: ['title'], createdAt: '2026-01-02T10:00:00Z' },
+      {
+        id: '1',
+        action: 'created',
+        actor: 'Ada',
+        changedFields: [],
+        createdAt: '2026-01-01T10:00:00Z',
+      },
+      {
+        id: '2',
+        action: 'updated',
+        actor: 'Lin',
+        changedFields: ['title'],
+        createdAt: '2026-01-02T10:00:00Z',
+      },
     ]);
 
     render(
@@ -38,12 +50,107 @@ describe('StudioContentHistory', () => {
     );
 
     expect(screen.getByRole('note').textContent).toContain('Only changes made in Studio');
-    await waitFor(() => expect(screen.queryByRole('table', { name: 'Content history' })).not.toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('table', { name: 'Content history' })).not.toBeNull()
+    );
     for (const header of screen.getAllByRole('columnheader')) {
       expect(header.getAttribute('scope')).toBe('col');
     }
     expect(screen.getAllByRole('row')[1]?.textContent).toContain('UPDATED');
     expect(loadHistory).toHaveBeenCalledWith('content-1', expect.any(AbortSignal));
+  });
+
+  it.each([
+    {
+      locale: 'de',
+      tableLabel: 'Historie',
+      headers: ['Zeitpunkt', 'Aktion', 'Bearbeitet von', 'Zusammenfassung'],
+      actions: ['Erstellt', 'Status geändert', 'Aktualisiert'],
+      formattedDate: '01.07.2026, 00:15',
+    },
+    {
+      locale: 'en',
+      tableLabel: 'History',
+      headers: ['Time', 'Action', 'Changed by', 'Summary'],
+      actions: ['Created', 'Status changed', 'Updated'],
+      formattedDate: '01/07/2026, 00:15',
+    },
+  ] as const)(
+    'uses translated defaults and editor time for $locale',
+    async ({ locale, tableLabel, headers, actions, formattedDate }) => {
+      const previousLanguage = document.documentElement.lang;
+      document.documentElement.lang = locale;
+      try {
+        const translations = new Map([
+          ['history.tableLabel', tableLabel],
+          ['history.columns.time', headers[0]],
+          ['history.columns.action', headers[1]],
+          ['history.columns.actor', headers[2]],
+          ['history.columns.summary', headers[3]],
+          ['history.actions.created', actions[0]],
+          ['history.actions.statusChanged', actions[1]],
+          ['history.actions.updated', actions[2]],
+        ]);
+        const loadHistory = vi.fn().mockResolvedValue(
+          ['created', 'status_changed', 'other'].map((action, index) => ({
+            id: String(index),
+            action,
+            actor: 'Editor',
+            changedFields: [],
+            createdAt: index === 0 ? '2026-06-30T22:15:00Z' : 'invalid',
+          }))
+        );
+
+        render(
+          <StudioContentHistory
+            contentId="content-1"
+            contentType="generic"
+            loadHistory={loadHistory}
+            translate={(key) => translations.get(key) ?? key}
+          />
+        );
+
+        expect(await screen.findByRole('table', { name: tableLabel })).toBeTruthy();
+        expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(
+          headers
+        );
+        for (const action of actions)
+          expect(screen.getByRole('cell', { name: action })).toBeTruthy();
+        expect(screen.getByRole('cell', { name: formattedDate })).toBeTruthy();
+        expect(screen.getAllByRole('cell', { name: 'invalid' })).toHaveLength(2);
+      } finally {
+        document.documentElement.lang = previousLanguage;
+      }
+    }
+  );
+
+  it('combines translated defaults with an explicit action formatter and hidden source notice', async () => {
+    const loadHistory = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          id: '1',
+          action: 'status_changed',
+          actor: 'Ada',
+          changedFields: [],
+          createdAt: '2026-01-01T10:00:00Z',
+        },
+      ]);
+
+    render(
+      <StudioContentHistory
+        contentId="content-1"
+        contentType="generic"
+        loadHistory={loadHistory}
+        translate={(key) => key}
+        labels={{ sourceNotice: '' }}
+        formatAction={() => 'Geändert'}
+      />
+    );
+
+    const table = await screen.findByRole('table', { name: 'history.tableLabel' });
+    expect(table.textContent).toContain('Geändert');
+    expect(screen.queryByRole('note')).toBeNull();
   });
 
   it('shows create, empty, and error states without exposing stale entries', async () => {
@@ -58,11 +165,15 @@ describe('StudioContentHistory', () => {
     );
     expect(screen.queryByText('Save first')).not.toBeNull();
 
+    const loadHistory = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('forbidden'))
+      .mockResolvedValueOnce([]);
     rerender(
       <StudioContentHistory
         contentType="generic"
         contentId="content-1"
-        loadHistory={vi.fn().mockRejectedValue(new Error('forbidden'))}
+        loadHistory={loadHistory}
         labels={labels}
         formatAction={(action) => action}
         formatDate={(value) => value}
@@ -70,5 +181,9 @@ describe('StudioContentHistory', () => {
     );
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('History failed'));
     expect(screen.queryByRole('table')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'shared.errorFallback.retry' }));
+    expect(await screen.findByText('No history')).toBeTruthy();
+    expect(loadHistory).toHaveBeenCalledTimes(2);
   });
 });

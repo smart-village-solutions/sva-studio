@@ -3,7 +3,6 @@ import {
   usePluginTranslation,
   type MainserverActingPrincipalType,
   fetchIamContentHistory,
-  formatDateTimeInEditorTimeZone,
 } from '@sva/plugin-sdk';
 import { StudioContentHistory, type MainserverPrincipalControlModel } from '@sva/studio-ui-react';
 import { JOBS_TYPE } from './contract.js';
@@ -19,29 +18,7 @@ function JobHistory({ id }: Readonly<{ id: string }>) {
       contentId={id}
       contentType={JOBS_TYPE}
       loadHistory={(contentId, signal) => fetchIamContentHistory(contentId, { contentType: JOBS_TYPE, signal })}
-      labels={{
-        loading: pt('history.loading'),
-        error: pt('history.error'),
-        empty: pt('history.empty'),
-        createHint: pt('history.createHint'),
-        tableLabel: pt('history.tableLabel'),
-        time: pt('history.time'),
-        action: pt('history.action'),
-        actor: pt('history.actor'),
-        summary: pt('history.summary'),
-        sourceNotice: pt('history.sourceNotice'),
-        emptySummary: pt('history.emptySummary'),
-      }}
-      formatAction={(action) =>
-        pt(
-          action === 'created'
-            ? 'history.created'
-            : action === 'status_changed'
-              ? 'history.statusChanged'
-              : 'history.updated'
-        )
-      }
-      formatDate={(date) => formatDateTimeInEditorTimeZone(date) ?? date}
+      translate={pt}
     />
   );
 }

@@ -6,7 +6,6 @@ const fetchHistory = vi.fn();
 vi.mock('@sva/plugin-sdk', () => ({
   usePluginTranslation: () => (key: string) => key,
   fetchIamContentHistory: (...args: unknown[]) => fetchHistory(...args),
-  formatDateTimeInEditorTimeZone: (value: string) => value,
 }));
 
 import { FaqDetailHistoryTab } from '../src/faq.detail-history-tab.js';

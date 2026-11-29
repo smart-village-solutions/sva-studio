@@ -7,11 +7,13 @@ export const cockpitCardsHistoryTranslations = {
     sourceNotice:
       'Diese Historie enthält ausschließlich Änderungen, die über das Studio ausgeführt wurden.',
     emptySummary: 'Keine weiteren Änderungsdetails.',
-    label: 'Kachelhistorie',
-    time: 'Zeitpunkt',
-    action: 'Aktion',
-    actor: 'Bearbeitet von',
-    summary: 'Zusammenfassung',
+    tableLabel: 'Kachelhistorie',
+    columns: {
+      time: 'Zeitpunkt',
+      action: 'Aktion',
+      actor: 'Bearbeitet von',
+      summary: 'Zusammenfassung',
+    },
     actions: { created: 'Angelegt', updated: 'Aktualisiert', statusChanged: 'Status geändert' },
   },
   en: {
@@ -21,11 +23,13 @@ export const cockpitCardsHistoryTranslations = {
     createHint: 'Save the cockpit card before history becomes available.',
     sourceNotice: 'This history only contains changes made through Studio.',
     emptySummary: 'No further change details.',
-    label: 'Cockpit card history',
-    time: 'Time',
-    action: 'Action',
-    actor: 'Actor',
-    summary: 'Summary',
+    tableLabel: 'Cockpit card history',
+    columns: {
+      time: 'Time',
+      action: 'Action',
+      actor: 'Actor',
+      summary: 'Summary',
+    },
     actions: { created: 'Created', updated: 'Updated', statusChanged: 'Status changed' },
   },
 } as const;

@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect } from 'react';
 import {
   getWasteManagementMasterDataOverview,
   getWasteManagementToursOverview,
+  type WasteManagementMasterDataOverview,
 } from './waste-management.api.js';
 import { resolveApiErrorCode } from './waste-management.page.support.js';
 import type { WasteManagementSearchParams } from './search-params.js';
@@ -18,6 +19,18 @@ function getMasterDataError(error: unknown, pt: Translate) {
       ? 'masterData.messages.loadForbidden'
       : 'masterData.messages.loadError'
   );
+}
+
+async function readLocationAssignmentOverview(
+  applyConfirmed?: (overview: WasteManagementMasterDataOverview) => Promise<void>
+) {
+  try {
+    const confirmed = await getWasteManagementMasterDataOverview({ scope: 'locations', fresh: true });
+    await applyConfirmed?.(confirmed);
+    return confirmed;
+  } catch {
+    return null;
+  }
 }
 
 export const useWasteMasterDataOverview = (
@@ -90,17 +103,7 @@ export const useWasteMasterDataOverview = (
   return {
     loadOverview,
     overviewRefreshing: list.isFetching || fractions.isFetching || tours.isFetching,
-    readLocationAssignmentOverview: async () => {
-      try {
-        const confirmed = await getWasteManagementMasterDataOverview({
-          scope: 'locations',
-          fresh: true,
-        });
-        if (isLocations) await list.replaceData(confirmed);
-        return confirmed;
-      } catch {
-        return null;
-      }
-    },
+    readLocationAssignmentOverview: () =>
+      readLocationAssignmentOverview(isLocations ? list.replaceData : undefined),
   };
 };

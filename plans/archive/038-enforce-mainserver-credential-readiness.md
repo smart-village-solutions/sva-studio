@@ -27,10 +27,11 @@ Metriken und keine allgemeine Audit-Infrastruktur.
 - **Abgrenzung:** #1331 / PR #1356 ist gemergt; #1336 bleibt separat
 
 [PR #1362](https://github.com/smart-village-solutions/sva-studio/pull/1362)
-lieferte die Implementierung mit Merge-Commit `38894af97`. Die Bestätigung
-der damaligen GitHub-Gates und der Betriebsnachweis sind im separaten
+lieferte die Implementierung mit Merge-Commit `38894af97`. Für den
+PR-HEAD `70d0681adb5cb4763efe1d36a7dea1f0f6d57589` meldet GitHub 24
+erfolgreiche Checks. Der Betriebsnachweis ist im separaten
 [Rollout-OpenSpec](../../openspec/changes/verify-mainserver-credential-readiness-rollout/tasks.md)
-aufgeführt.
+aufgeführt. [GitHub-Checks zu PR #1362](https://github.com/smart-village-solutions/sva-studio/pull/1362/checks)
 
 ## Invarianten
 

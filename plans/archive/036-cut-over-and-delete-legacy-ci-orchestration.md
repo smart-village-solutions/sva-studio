@@ -1,6 +1,6 @@
 # Plan 036: Auf konsolidierte Gates umschalten und Alt-Orchestrierung löschen
 
-**Status** DONE · Cutover und Entfernung der vier Altworkflows sind gemergt.
+**Status** ÜBERTRAGEN · Cutover und Entfernung der vier Altworkflows sind gemergt. Die Laufzeitabnahme wird in [GitHub Issue #2387](https://github.com/smart-village-solutions/sva-studio/issues/2387) verfolgt.
 
 [PR #1234](https://github.com/smart-village-solutions/sva-studio/pull/1234)
 hat die produktive Topologie aktiviert. Der

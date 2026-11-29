@@ -1,8 +1,8 @@
 # Archivierte Implementierungspläne
 
-Dieser Index bewahrt abgeschlossene (`DONE`) und abgewiesene (`REJECTED`)
-Planrunden. Aktive Pläne stehen ausschließlich im übergeordneten
-[`plans/README.md`](../README.md). Die Plan-IDs bleiben dauerhaft stabil und
+Dieser Index bewahrt abgeschlossene (`DONE`), abgewiesene (`REJECTED`) und
+nach GitHub Issues übertragene (`ÜBERTRAGEN`) Planrunden. Der
+[Planindex](../README.md) verweist auf die laufende Arbeit. Die Plan-IDs bleiben dauerhaft stabil und
 werden nicht neu vergeben.
 
 ## Plugin-Einstieg und Auslieferungsprüfung
@@ -15,7 +15,7 @@ werden nicht neu vergeben.
 | --- | --- | --- |
 | [034](./034-specify-ci-gate-consolidation.md) | CI-Konsolidierung als OpenSpec und Baseline festlegen | DONE |
 | [035](./035-shadow-consolidated-ci-gates.md) | Shadow-Parität der konsolidierten Gates belegen | DONE |
-| [036](./036-cut-over-and-delete-legacy-ci-orchestration.md) | Auf konsolidierte Gates umschalten und Alt-Orchestrierung löschen | DONE |
+| [036](./036-cut-over-and-delete-legacy-ci-orchestration.md) | Auf konsolidierte Gates umschalten und Alt-Orchestrierung löschen | ÜBERTRAGEN |
 
 Der ausstehende Laufzeitnachweis steht in der [OpenSpec-Checkliste](../../openspec/changes/refactor-ci-gate-orchestration/tasks.md).
 

@@ -13,9 +13,11 @@ Eine unabhängige, rein lesende Planprüfung hat die Graph-Trennung, die Map-/Po
 
 **Umsetzung am 28.10.2026:** Worktree `.worktrees/cycle-refactor`, Branch `refactor/auth-runtime-import-cycles`, Basis `648f08c86`. Fallow meldet nach den zwei Schritten `20 → 2 → 0` Datei-Zyklen sowie null Package- und Re-Export-Zyklen. Gezielte Unit-Tests, die Typprüfungen beider Packages, Lint, `check:server-runtime`, der reale Lifecycle-PostgreSQL-/Graphile-Vertrag, Dokumentationsprüfung und Komplexitätsgate sind lokal erfolgreich; der New-only-Audit meldet keine neu eingeführten Befunde. Ein erster parallel zum Runtime-Gate ausgeführter DB-Vertragslauf scheiterte in der Queue-Isolation; ein isolierter Wiederholungslauf bestand vollständig. Der anschließende lokale Systemtest lief nach der abschließenden Formatierung erfolgreich. [PR #1999](https://github.com/smart-village-solutions/sva-studio/pull/1999)
 liefert den Implementierungscommit `0ecb436f8` auf `main` mit Merge-Commit
-`551ab6e4d`. Die im Plan aufgeführten lokalen Nachweise stammen aus der
-damaligen Umsetzung. Die terminalen Ergebnisse der historischen GitHub-Gates
-sind hier nicht separat belegt.
+`551ab6e4d`. Für den PR-HEAD `0ecb436f8efbbfcf1c21b3fd839fa4482d8d8a19` meldet GitHub
+26 erfolgreiche Checks, einschließlich Unit, Types und PR Integration.
+Der gezielte Lifecycle-Datenbankvertrag und die Server-Runtime-Prüfung
+sind als lokale Nachweise im Umsetzungsprotokoll dokumentiert.
+[GitHub-Checks zu PR #1999](https://github.com/smart-village-solutions/sva-studio/pull/1999/checks)
 
 **Einmaliger lokaler Systemtest:** Der ignorierte Prüfstand `artifacts/local-lifecycle-system-check/run.mts` startete Studio und eigene, anschließend entfernte PostgreSQL-/Redis-Container. Ohne HTTP-Interception oder ersetzten Plugin-Handler wurden ausstehende Readiness, fehlende CSRF-Freigabe (403), zunächst gesperrter Modulzugriff über `/auth/me`, Queue-Persistenz bei deaktiviertem Worker, Wiederaufnahme nach Studio-Neustart und erfolgreiche Provisionierung durch den tatsächlichen Waste-Handler geprüft. Danach waren die Readiness-Evidenz gültig und das Modul in `/auth/me` freigegeben (`permissionStatus=ok`); Chromium lud die Studio-Oberfläche. Ergebnis: `LOCAL_LIFECYCLE_SYSTEM_CHECK PASS`, Exit 0. Admin-Anmeldung über Dev-Auth, synthetische Sitzung in Redis und vorab gesetzte Modulaktivierung sind Testvoraussetzungen; echter Keycloak-Login, Aktivierung über die Oberfläche, vollständige Tenant-Erstellung und gezielt ausgelöste Provisionierungsfehler sind damit nicht nachgewiesen. Keine regulären Tests, Nx-Targets oder CI-Workflows wurden für diesen einmaligen Lauf ergänzt.
 
@@ -231,7 +233,7 @@ Abgeschlossen ist der spätere Umbau erst, wenn:
 - [x] derselbe vollständige Fallow-Scan 0 Datei-, Package- und Re-Export-Zyklen meldet;
 - [x] Registrierung über die bestehenden Einstiege und Lesen über den schmalen Pfad denselben Zustand verwenden;
 - [x] nur ein Poolresolver erzeugt wird und Shutdown, Client-Freigabe und Fehlerweitergabe erhalten sind;
-- [x] die genannten Unit-, Type-, Server-Runtime- und realen DB-Nachweise im Umsetzungsprotokoll dokumentiert sind;
+- [x] Unit, Types und PR Integration am exakten PR-HEAD erfolgreich waren und die lokalen Server-Runtime- und Lifecycle-Datenbankprüfungen bestanden;
 - [x] der New-only-Audit keine neu eingeführten Befunde und das Komplexitätsgate keine neue Überschreitung zeigen;
 
 

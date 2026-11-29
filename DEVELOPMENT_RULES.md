@@ -289,12 +289,11 @@ weiterhin den Nachweis für ihre Anforderungen und Abnahmekriterien.
 
 ### ✅ REQUIRED
 
-- Bei Plan-Dateien unter `docs/superpowers/plans/` müssen Checkboxen während der Umsetzung fortlaufend gepflegt werden.
+- Die Checkboxen im zuständigen GitHub Issue und in der zugehörigen OpenSpec-Checkliste während der Umsetzung fortlaufend pflegen.
 - Nach jedem abgeschlossenen Änderungsblock sind die zugehörigen Plan-Schritte im selben Arbeitszug auf `- [x]` zu setzen oder bei bewusst verworfenem Scope klar zu bereinigen.
 - Vor Commit, Push oder PR ist zu prüfen, ob der tatsächliche Umsetzungsstand und die Checkboxen im betroffenen Plan noch übereinstimmen.
 - Wenn eine Umsetzung inhaltlich abgeschlossen ist, darf kein Plan mit offensichtlich veraltetem offenen Checkbox-Stand zurückbleiben.
-- Vollständig abgeschlossene Pläne sind aus `docs/superpowers/plans/` nach `docs/superpowers/archived-plans/` zu verschieben.
-- Den Plan im Abschluss der Umsetzung anhand von Merge-Commit, abgeschlossener OpenSpec-Checkliste oder dokumentierter Abnahme auf den belegten Stand bringen und im selben Lieferabschnitt archivieren. Bei nummerierten Plänen auch den aktiven Index und den Archivindex aktualisieren.
+- Bei der Übernahme eines Bestandsplans den belegten Stand festhalten und die historische Fassung im selben Lieferabschnitt archivieren. Nummerierte Pläne gehören nach `plans/archive/`, ältere Superpowers-Pläne nach `docs/superpowers/archived-plans/`. Den jeweiligen Index mitführen.
 - Gehört ein ausstehender Rollout oder Betriebsnachweis zu einem bestehenden separaten OpenSpec, beim Abschluss des Implementierungsplans dorthin verlinken. Ausstehende Abnahmekriterien innerhalb des Planumfangs im zuständigen GitHub Issue oder OpenSpec aufführen.
 
 ### ❌ FORBIDDEN
@@ -302,7 +301,7 @@ weiterhin den Nachweis für ihre Anforderungen und Abnahmekriterien.
 - Plan-Schritte umzusetzen, ohne den Checkbox-Stand im Plan nachzuführen.
 - Gemergte oder pushbereite Änderungen mit sichtbar veraltetem Plan-Status als „fertig“ zu behandeln.
 - Plan-Checkboxen nachträglich pauschal abzuhaken, wenn der tatsächliche Umsetzungsstand nicht belastbar geprüft wurde.
-- Vollständig abgeschlossene Pläne dauerhaft im aktiven Plan-Ordner zu belassen.
+- Eine übertragene historische Plandatei als zweiten aktiven Backlog zu führen.
 
 **Warum diese Regel wichtig ist:**
 

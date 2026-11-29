@@ -15,8 +15,9 @@ werden nicht neu vergeben.
 | --- | --- | --- |
 | [034](./034-specify-ci-gate-consolidation.md) | CI-Konsolidierung als OpenSpec und Baseline festlegen | DONE |
 | [035](./035-shadow-consolidated-ci-gates.md) | Shadow-Parität der konsolidierten Gates belegen | DONE |
+| [036](./036-cut-over-and-delete-legacy-ci-orchestration.md) | Auf konsolidierte Gates umschalten und Alt-Orchestrierung löschen | DONE |
 
-Die ausstehende Laufzeitmessung der produktiven Topologie steht in [Plan 036](../036-cut-over-and-delete-legacy-ci-orchestration.md).
+Der ausstehende Laufzeitnachweis steht in der [OpenSpec-Checkliste](../../openspec/changes/refactor-ci-gate-orchestration/tasks.md).
 
 ## Mainserver und Auth-Runtime
 

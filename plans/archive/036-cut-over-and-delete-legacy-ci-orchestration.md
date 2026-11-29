@@ -1,32 +1,16 @@
 # Plan 036: Auf konsolidierte Gates umschalten und Alt-Orchestrierung löschen
 
-> **Executor-Anweisung**: Nur nach vollständig grüner, dokumentierter
-> Shadow-Parität aus Plan 035 ausführen. Cutover und Löschung müssen in einem
-> reviewbaren Change erfolgen; kein Zwischenstand darf Required Checks fehlen
-> lassen.
->
-> **Drift-Check (zuerst ausführen)**:
-> `git diff --stat 7bacf2bbb..HEAD -- .github/workflows .github/actions package.json nx.json scripts/ci docs/development/testing-coverage.md openspec/changes/accelerate-pr-failure-feedback openspec/changes/refactor-ci-gate-orchestration`
-> Bei Drift die Shadow-Parität neu bestätigen.
-
-## Status
-
-- **Priorität**: P1
-- **Aufwand**: M
-- **Risiko**: HIGH
-- **Status**: IN PROGRESS · Cutover abgeschlossen, Laufzeitnachweis offen
-- **Abhängig von**: Post-Cutover-Messung auf der produktiven Topologie
-- **Kategorie**: tech-debt / dx
-- **Reconciled auf**: Commit `7bacf2bbb`, 2026-08-24
+**Status** DONE · Cutover und Entfernung der vier Altworkflows sind gemergt.
 
 [PR #1234](https://github.com/smart-village-solutions/sva-studio/pull/1234)
-hat die produktive Topologie aktiviert und die vier Altworkflows entfernt.
-Der [Baseline-Report](../docs/reports/ci-gate-ownership-baseline-2026-08.md)
+hat die produktive Topologie aktiviert. Der
+[Baseline-Report](../../docs/reports/ci-gate-ownership-baseline-2026-08.md)
 belegt die Löschbilanz und die erste Stichprobe ohne Doppelarbeit. Deren
-Unit-/Coverage-Median von 445 Sekunden lag über dem Grenzwert von 438 Sekunden.
-Offen bleiben die erneute Zehn-Läufe-Stichprobe nach der Scope-Job-Korrektur
-und anschließend der Abschluss des
-[OpenSpec-Changes](../openspec/changes/refactor-ci-gate-orchestration/tasks.md).
+Unit-/Coverage-Median lag bei 445 Sekunden. Der Nachweis nach der
+Scope-Job-Korrektur mit einem Zielmedian von höchstens 438 Sekunden steht
+weiterhin in [OpenSpec-Aufgabe 3.5](../../openspec/changes/refactor-ci-gate-orchestration/tasks.md#3-parität-und-messung).
+
+Die folgenden Abschnitte dokumentieren den damaligen Cutover-Entwurf.
 
 ## Warum das wichtig ist
 
@@ -155,15 +139,6 @@ Auf dem finalen Push müssen alle sieben Required Checks terminal erfolgreich,
 kein erwarteter Kontext ausstehend und kein Workflow doppelt sein. Zusätzlich
 informative A11y-/Build-/DB-Snapshot-Signale gemäß Scope prüfen. Erst danach ist
 die Konsolidierung merge-bereit; dieser Plan autorisiert keinen Merge.
-
-## Abnahme
-
-Die belegte Cutover-Abnahme ist in den Schritten 4.1 bis 4.4 der
-[OpenSpec-Checkliste](../openspec/changes/refactor-ci-gate-orchestration/tasks.md)
-dokumentiert. Die frühere Umsetzungsfolge oberhalb dient als Referenz.
-
-- [ ] Zehn repräsentative PR-Läufe nach der Scope-Job-Korrektur auswerten. Doppelte Ausführungen ausschließen und einen Unit-/Coverage-Median von höchstens 438 Sekunden belegen.
-- [ ] Nach erreichtem Laufzeitziel den neuen Nachweis im Baseline-Report und im OpenSpec dokumentieren und Plan und Change abschließen.
 
 ## STOP-Bedingungen
 

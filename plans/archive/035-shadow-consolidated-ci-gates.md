@@ -24,7 +24,7 @@ und identischen terminalen Entscheidungen. Der gepaarte Median stieg um
 78 Sekunden und blieb innerhalb der Shadow-Grenze von 90 Sekunden.
 [Paritätsreport](../../docs/reports/ci-gate-shadow-parity-2026-08.md)
 
-Die Laufzeitmessung der produktiven Topologie gehört zu [Plan 036](../036-cut-over-and-delete-legacy-ci-orchestration.md).
+[Plan 036](./036-cut-over-and-delete-legacy-ci-orchestration.md) dokumentiert den Cutover. Der ausstehende Laufzeitnachweis steht in der [OpenSpec-Checkliste](../../openspec/changes/refactor-ci-gate-orchestration/tasks.md).
 
 ## Warum das wichtig ist
 

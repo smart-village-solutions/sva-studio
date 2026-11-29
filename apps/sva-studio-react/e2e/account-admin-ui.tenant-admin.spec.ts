@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { DEFAULT_ACCOUNT_INVITATION_TEMPLATE } from '@sva/core';
+import {
+  compileEmailVerificationTemplate,
+  DEFAULT_ACCOUNT_INVITATION_TEMPLATE,
+  DEFAULT_EMAIL_VERIFICATION_TEMPLATE,
+  type MailTemplateView,
+} from '@sva/core';
 
 import {
   adminAuthPayload,
@@ -16,6 +21,48 @@ test('tenant admin mutations fail closed in the browser when the admin client co
   const registryAdminAuthPayload = { user: { ...adminAuthPayload.user, roles: ['system_admin', 'instance_registry_admin'] } };
   await registerAccountAdminAuthRoute(page, registryAdminAuthPayload);
   await registerInstanceListRoutes(page, []);
+  await page.route('**/api/v1/iam/instances/demo/plugin-readiness', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: { data: [] } }) : route.fallback()
+  );
+  await page.route('**/api/v1/iam/instances/demo/audit', (route) =>
+    route.fulfill({ json: { data: null } })
+  );
+  await page.route('**/api/v1/iam/instances/demo/bus-api-keys', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: { data: [] } }) : route.fallback()
+  );
+  const verificationTemplate: MailTemplateView = {
+    stored: {
+      instanceId: 'demo',
+      kind: 'verification',
+      revision: 0,
+      template: null,
+      syncStatus: 'unreviewed',
+      confirmedRealm: null,
+      confirmedTexts: null,
+    },
+    source: 'sva_default',
+    template: DEFAULT_EMAIL_VERIFICATION_TEMPLATE,
+    studioTexts: compileEmailVerificationTemplate(DEFAULT_EMAIL_VERIFICATION_TEMPLATE),
+    keycloakTexts: null,
+    status: 'unreviewed',
+    realm: 'demo',
+    tenantName: 'Demo',
+    tenantHomepageUrl: 'https://demo.studio.example.org',
+    canAdopt: false,
+  };
+  await page.route('**/api/v1/iam/instances/demo/keycloak/mail-templates/verification', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: verificationTemplate } })
+      : route.fallback()
+  );
+  await page.route('**/api/v1/iam/organizations?**', (route) =>
+    route.fulfill({ json: { data: [], pagination: { page: 1, pageSize: 100, total: 0 } } })
+  );
+  await page.route('**/api/v1/iam/users/account-2/keycloak-roles', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: { userRef: 'account-2', mappingStatus: 'mapped', roles: [] } } })
+      : route.fallback()
+  );
   await page.route('**/api/v1/iam/instances/demo', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { instanceId: 'demo', displayName: 'Demo', status: 'requested', parentDomain: 'studio.example.org', primaryHostname: 'demo.studio.example.org', realmMode: 'existing', authRealm: 'demo', authClientId: 'sva-studio', authClientSecretConfigured: true, tenantAdminClient: { clientId: 'sva-studio-admin', secretConfigured: true }, hostnames: [], effectiveAccountInvitationTemplate: { ...DEFAULT_ACCOUNT_INVITATION_TEMPLATE, revision: 0 }, accountInvitationTemplateSource: 'sva_default', serverAccountInvitationTemplateRevision: 0, provisioningRuns: [], auditEvents: [], tenantAdminBootstrap: { username: 'demo-admin', email: 'demo@example.org' }, keycloakPreflight: { overallStatus: 'ready', checkedAt: '2026-04-12T10:00:00.000Z', generatedAt: '2026-04-12T10:00:00.000Z', checks: [] }, keycloakPlan: { mode: 'existing', overallStatus: 'ready', generatedAt: '2026-04-12T10:00:00.000Z', driftSummary: 'Kein Drift.', steps: [] }, keycloakProvisioningRuns: [], keycloakStatus: { realmExists: true, clientExists: true, tenantAdminClientExists: true, tenantAdminExists: true, tenantAdminHasSystemAdmin: true, tenantAdminHasInstanceRegistryAdmin: false, redirectUrisMatch: true, logoutUrisMatch: true, webOriginsMatch: true, clientSecretConfigured: true, tenantClientSecretReadable: true, clientSecretAligned: true, tenantAdminClientSecretConfigured: true, tenantAdminClientSecretReadable: true, tenantAdminClientSecretAligned: true, runtimeSecretSource: 'tenant' }, latestKeycloakProvisioningRun: null } }) });
   });
@@ -46,6 +93,17 @@ test('tenant admin mutations fail closed in the browser when the admin client co
   await navigateClientSide(page, '/admin/users/account-2');
   await page.getByRole('tab', { name: 'Verwaltung' }).click();
   await page.getByLabel('Mainserver Application-ID').fill('updated-app-id');
-  await page.getByRole('button', { name: 'Änderungen speichern' }).last().click();
+  const [rejectedUpdate] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/iam/users/account-2' &&
+        response.request().method() === 'PATCH'
+    ),
+    page.getByRole('button', { name: 'Änderungen speichern' }).last().click(),
+  ]);
+  expect(rejectedUpdate.status()).toBe(409);
+  expect(rejectedUpdate.request().postDataJSON()).toMatchObject({
+    mainserverUserApplicationId: 'updated-app-id',
+  });
   await expect(page.getByText('Der technische Zugang zum Anmeldedienst fehlt für diese Instanz. Bitte lassen Sie die Einrichtung der Instanz prüfen.')).toBeVisible();
 });

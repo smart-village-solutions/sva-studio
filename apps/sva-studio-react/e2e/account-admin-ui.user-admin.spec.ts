@@ -10,6 +10,19 @@ configureRootAccountAdminTest(test, { mockAdminAuth: true });
 
 test('admin user list and edit page are reachable for system_admin', async ({ page }) => {
   let updateRequestBody: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/iam/groups', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: [], pagination: { page: 1, pageSize: 100, total: 0 } } })
+      : route.fallback()
+  );
+  await page.route('**/api/v1/iam/organizations?**', (route) =>
+    route.fulfill({ json: { data: [], pagination: { page: 1, pageSize: 100, total: 0 } } })
+  );
+  await page.route('**/api/v1/iam/users/account-2/keycloak-roles', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: { userRef: 'account-2', mappingStatus: 'mapped', roles: [] } } })
+      : route.fallback()
+  );
   await page.route('**/api/v1/iam/users?**', async (route) => {
     await route.fulfill({
       status: 200,

@@ -258,6 +258,7 @@ export {
   readHostMediaAssetFileName,
   readHostMediaAssetTitle,
   readSessionAccessSnapshot,
+  resolveMapGeocodingMessageKey,
   reverseGeocodeHostCoordinates,
   registerPluginTranslationResolver,
   resetSessionAccessSnapshot,

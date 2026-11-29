@@ -1,6 +1,5 @@
 import * as React from 'react';
-
-import { resolveGenericItemsMapGeocodingMessageKey } from './generic-items.map-geocoding-messages.js';
+import { resolveMapGeocodingMessageKey } from '@sva/plugin-sdk';
 
 type GeoState = {
   handleGeocode: () => Promise<void>;
@@ -13,7 +12,7 @@ type Translator = (key: string) => string;
 const wrapGeocodingHandler =
   (action: () => Promise<void>, geoState: GeoState, pt: Translator) => () =>
     void action().catch((error) => {
-      geoState.setGeocodingError(pt(resolveGenericItemsMapGeocodingMessageKey(error)));
+      geoState.setGeocodingError(pt(resolveMapGeocodingMessageKey(error)));
     });
 
 export const useGenericItemsGeocodingHandlers = ({

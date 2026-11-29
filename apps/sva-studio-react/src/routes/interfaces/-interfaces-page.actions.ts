@@ -1,8 +1,12 @@
+import { notifyStudioTableDataChanged } from '@sva/plugin-sdk';
 import { useServerFn } from '@tanstack/react-start';
 import React from 'react';
 
 import { getActiveLocale, t } from '../../i18n';
-import { deleteInstanceInterfaceServerFn, testMailInterfaceServerFn } from '../../lib/interfaces-api';
+import {
+  deleteInstanceInterfaceServerFn,
+  testMailInterfaceServerFn,
+} from '../../lib/interfaces-api';
 import type { InstanceInterface } from '../../lib/instance-interfaces';
 
 export const useMailInterfaceTest = (
@@ -49,7 +53,7 @@ export const useMailInterfaceTest = (
 
 export const useInterfaceDeletion = (
   instanceId: string,
-  refresh: (reportError?: boolean) => Promise<unknown>,
+  refresh: () => Promise<unknown>,
   translateError: (error: unknown, fallback: string) => string
 ) => {
   const deleteInterface = useServerFn(deleteInstanceInterfaceServerFn);
@@ -77,7 +81,8 @@ export const useInterfaceDeletion = (
         throw new Error('interface_not_found');
       }
       const deletedName = pendingDelete.name;
-      const refreshed = await refresh(false);
+      notifyStudioTableDataChanged('interfaces', true);
+      const refreshed = await refresh();
       if (!refreshed) {
         setPendingDelete(null);
         setDeleteResultMessage(t('interfaces.messages.refreshAfterDeleteError'));

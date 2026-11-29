@@ -1,3 +1,4 @@
+import { STUDIO_TABLE_DATA_CHANGED } from '@sva/plugin-sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -32,6 +33,7 @@ import {
   getWasteManagementSchedulingOverview,
   getWasteManagementSettings,
   getWasteManagementToursOverview,
+  mergeWasteManagementTours,
   previewWasteAnnualTourTransfer,
   startWasteManagementInitialize,
   startWasteManagementImport,
@@ -98,6 +100,47 @@ describe('waste-management api client', () => {
         body: JSON.stringify({ confirmationToken: 'snapshot', targetEntityId: 'target' }),
       })
     );
+  });
+
+  it('discards cached waste rows only after the delete succeeds', async () => {
+    const onTableChanged = vi.fn();
+    window.addEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);
+    fetchMock
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { counts: {} } })));
+
+    try {
+      await expect(deleteWasteAddressEntity('street', 'source', 'snapshot')).rejects.toThrow();
+      expect(onTableChanged).not.toHaveBeenCalled();
+
+      await deleteWasteAddressEntity('street', 'source', 'snapshot');
+      expect(onTableChanged).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: { resource: 'waste', deleted: true } })
+      );
+    } finally {
+      window.removeEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);
+    }
+  });
+
+  it('waits for a completed tour merge before discarding cached waste rows', async () => {
+    const onTableChanged = vi.fn();
+    window.addEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { kind: 'preview' } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { kind: 'merged' } })));
+    const input = { tourIds: ['source', 'target'], targetTourId: 'target' };
+
+    try {
+      await mergeWasteManagementTours(input);
+      expect(onTableChanged).not.toHaveBeenCalled();
+
+      await mergeWasteManagementTours({ ...input, confirmationToken: 'preview-token' });
+      expect(onTableChanged).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: { resource: 'waste', deleted: true } })
+      );
+    } finally {
+      window.removeEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);
+    }
   });
 
   it('loads waste settings through the host facade', async () => {

@@ -376,6 +376,21 @@ describe('useGroups', () => {
     }
   );
 
+  it('returns an empty detail result for a deleted group during a cache refresh', async () => {
+    const missing = { status: 404, code: 'not_found', message: 'Not found' };
+    asIamErrorMock.mockReturnValue(missing);
+    getGroupMock.mockRejectedValueOnce(new Error('missing group'));
+
+    const { result } = renderHook(() => useGroups());
+    await act(async () => {
+      await expect(
+        result.current.loadGroupDetail('group-1', new AbortController().signal)
+      ).resolves.toBeNull();
+    });
+
+    expect(result.current.detailError).toBe(missing);
+  });
+
   it('keeps list data visible when a row detail fetch fails', async () => {
     const databaseError = {
       status: 503,

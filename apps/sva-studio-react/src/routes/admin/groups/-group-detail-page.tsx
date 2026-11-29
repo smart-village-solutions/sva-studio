@@ -6,6 +6,7 @@ import {
   StudioPageTitle,
   StudioPersistentFormError,
   useStudioSaveFeedback,
+  useStudioTableQuery,
 } from '@sva/studio-ui-react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import React from 'react';
@@ -16,23 +17,18 @@ import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Card } from '../../../components/ui/card';
 import { useGroups } from '../../../hooks/use-groups';
 import { isIamAccessAllowed, useIamResourceAccess } from '../../../hooks/use-iam-resource-access';
+import { useOrganizationContext } from '../../../hooks/use-organization-context';
 import { useRoles } from '../../../hooks/use-roles';
 import { t } from '../../../i18n';
 import { parseOptionalEditorDateTime } from '../../../lib/editor-date-time';
-import { diffGroupRoleIds, groupErrorMessage } from './-group-shared';
+import { useAuth } from '../../../providers/auth-provider';
+import { groupErrorMessage, saveGroupChanges, type EditFormState } from './-group-shared';
 
 import { GroupDetailEditForm } from './-group-detail-edit-form';
 import { GroupDetailMemberships } from './-group-detail-memberships';
 
 type GroupDetailPageProps = {
   readonly groupId: string;
-};
-
-type EditFormState = {
-  displayName: string;
-  description: string;
-  roleIds: string[];
-  isActive: boolean;
 };
 
 type MembershipFormState = {
@@ -47,43 +43,28 @@ const emptyMembershipForm = (): MembershipFormState => ({
   validUntil: '',
 });
 
-const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
+function parseMembership(form: MembershipFormState) {
+  const validFrom = parseOptionalEditorDateTime(form.validFrom);
+  const validUntil = parseOptionalEditorDateTime(form.validUntil);
+  if (validFrom.kind === 'invalid' || validUntil.kind === 'invalid') return null;
+  return {
+    keycloakSubject: form.keycloakSubject.trim(),
+    validFrom: validFrom.kind === 'value' ? validFrom.value : undefined,
+    validUntil: validUntil.kind === 'value' ? validUntil.value : undefined,
+  };
+}
+
+function useCreatedGroupFeedback(
+  groupId: string,
+  ready: boolean,
+  saveFeedback: ReturnType<typeof useStudioSaveFeedback>
+) {
   const location = useLocation();
   const navigate = useNavigate();
-  const groupsApi = useGroups();
-  const rolesApi = useRoles();
-  const access = useIamResourceAccess('group');
-  const canUpdateGroup = isIamAccessAllowed(access.update);
-  const canDeleteGroup = isIamAccessAllowed(access.delete);
-  const {
-    isLoading,
-    detailError,
-    mutationError,
-    loadGroupDetail,
-    updateGroup,
-    assignRole,
-    removeRole,
-    assignMembership,
-    removeMembership,
-    deleteGroup,
-  } = groupsApi;
-  const [group, setGroup] = React.useState<IamAdminGroupDetail | null>(null);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
-  const [formError, setFormError] = React.useState<string | null>(null);
-  const [formValues, setFormValues] = React.useState<EditFormState>({
-    displayName: '',
-    description: '',
-    roleIds: [],
-    isActive: true,
-  });
-  const [membershipForm, setMembershipForm] =
-    React.useState<MembershipFormState>(emptyMembershipForm);
-  const saveFeedback = useStudioSaveFeedback();
   const initialSaveFeedbackShownRef = React.useRef(false);
   React.useEffect(() => {
     if (
-      isLoading ||
-      !group ||
+      !ready ||
       initialSaveFeedbackShownRef.current ||
       !hasStudioCreatedSaveFeedback(location.state, 'groups', groupId)
     ) {
@@ -98,70 +79,110 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
       replace: true,
       state: (previous) => removeStudioSaveFeedback(previous),
     });
-  }, [group, groupId, isLoading, location.state, navigate, saveFeedback]);
+  }, [groupId, ready, location.state, navigate, saveFeedback]);
+}
+
+const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
+  const groupsApi = useGroups();
+  const rolesApi = useRoles();
+  const access = useIamResourceAccess('group');
+  const canUpdateGroup = isIamAccessAllowed(access.update);
+  const canDeleteGroup = isIamAccessAllowed(access.delete);
+  const {
+    isLoading: isGroupListLoading,
+    detailError,
+    mutationError,
+    loadGroupDetail,
+    updateGroup,
+    assignRole,
+    removeRole,
+    assignMembership,
+    removeMembership,
+    deleteGroup,
+  } = groupsApi;
+  const detailQuery = useStudioTableQuery(['iam-group-detail', groupId], (signal) =>
+    loadGroupDetail(groupId, signal)
+  );
+  const detailUnavailable = [401, 403, 404].includes(detailError?.status ?? 0);
+  const group = detailQuery.data ?? null;
+  const isLoading = isGroupListLoading || detailQuery.state === 'loading';
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [formValues, setFormValues] = React.useState<EditFormState>({
+    displayName: '',
+    description: '',
+    roleIds: [],
+    isActive: true,
+  });
+  const [membershipForm, setMembershipForm] =
+    React.useState<MembershipFormState>(emptyMembershipForm);
+  const saveFeedback = useStudioSaveFeedback();
+  const formBaseline = React.useRef<EditFormState | null>(null);
+  const hasLocalEdits = React.useRef(false);
+  useCreatedGroupFeedback(groupId, !isLoading && Boolean(group), saveFeedback);
   const setDirtyFormValues: typeof setFormValues = (value) => {
+    hasLocalEdits.current = true;
     saveFeedback.markDirty();
     setFormValues(value);
   };
 
-  const loadDetail = React.useCallback(async () => {
-    const detail = await loadGroupDetail(groupId);
-    if (!detail) {
-      return null;
-    }
-
-    setGroup(detail);
-    setFormValues({
+  const applyDetailToForm = React.useCallback((detail: IamAdminGroupDetail) => {
+    const next = {
       displayName: detail.displayName,
       description: detail.description ?? '',
       roleIds: [...detail.assignedRoleIds],
       isActive: detail.isActive,
-    });
-    return detail;
-  }, [groupId, loadGroupDetail]);
+    };
+    formBaseline.current = next;
+    hasLocalEdits.current = false;
+    setFormValues(next);
+  }, []);
 
-  React.useEffect(() => {
-    void loadDetail();
-  }, [loadDetail]);
+  React.useLayoutEffect(() => {
+    if (detailUnavailable) {
+      formBaseline.current = null;
+      hasLocalEdits.current = false;
+      return;
+    }
+    if (!group) return;
+    if (!hasLocalEdits.current || access.update.status === 'denied') {
+      applyDetailToForm(group);
+    }
+  }, [access.update.status, applyDetailToForm, detailUnavailable, group]);
+
+  const loadDetail = React.useCallback(async () => {
+    const refreshed = await detailQuery.refresh();
+    if (refreshed && !hasLocalEdits.current) applyDetailToForm(refreshed);
+    return refreshed ?? null;
+  }, [applyDetailToForm, detailQuery.refresh]);
 
   const onEdit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!group || !canUpdateGroup) {
+    const baseline = formBaseline.current;
+    if (!group || !baseline || !canUpdateGroup) {
       return;
     }
 
     const operationId = saveFeedback.beginSaving();
-    const updated = await updateGroup(groupId, {
-      displayName: formValues.displayName.trim(),
-      description: formValues.description.trim() || undefined,
-      isActive: formValues.isActive,
-    });
-    if (!updated) {
+    if (
+      !(await saveGroupChanges({
+        groupId,
+        baseline,
+        formValues,
+        updateGroup,
+        assignRole,
+        removeRole,
+        onApplied: (previous, applied) => {
+          if (formBaseline.current === previous) formBaseline.current = applied;
+        },
+      }))
+    ) {
       saveFeedback.markFailed(operationId);
+      void loadDetail();
       return;
     }
 
-    const { roleIdsToAssign, roleIdsToRemove } = diffGroupRoleIds(
-      group.assignedRoleIds,
-      formValues.roleIds
-    );
-
-    for (const roleId of roleIdsToAssign) {
-      const assigned = await assignRole(groupId, roleId);
-      if (!assigned) {
-        saveFeedback.markFailed(operationId);
-        return;
-      }
-    }
-
-    for (const roleId of roleIdsToRemove) {
-      const removed = await removeRole(groupId, roleId);
-      if (!removed) {
-        saveFeedback.markFailed(operationId);
-        return;
-      }
-    }
-
+    hasLocalEdits.current = false;
     await loadDetail();
     saveFeedback.markSaved(operationId);
   };
@@ -173,18 +194,13 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
     }
     setFormError(null);
 
-    const validFrom = parseOptionalEditorDateTime(membershipForm.validFrom);
-    const validUntil = parseOptionalEditorDateTime(membershipForm.validUntil);
-    if (validFrom.kind === 'invalid' || validUntil.kind === 'invalid') {
+    const membership = parseMembership(membershipForm);
+    if (!membership) {
       setFormError(t('admin.groups.validation.membershipDateInvalid'));
       return;
     }
 
-    const assigned = await assignMembership(groupId, {
-      keycloakSubject: membershipForm.keycloakSubject.trim(),
-      validFrom: validFrom.kind === 'value' ? validFrom.value : undefined,
-      validUntil: validUntil.kind === 'value' ? validUntil.value : undefined,
-    });
+    const assigned = await assignMembership(groupId, membership);
     if (!assigned) {
       return;
     }
@@ -240,7 +256,7 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
 
 export type GroupDetailState = ReturnType<typeof useGroupDetailState>;
 
-export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
+const GroupDetail = ({ groupId }: GroupDetailPageProps) => {
   const state = useGroupDetailState({ groupId });
   const {
     isLoading,
@@ -318,4 +334,16 @@ export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
       />
     </section>
   );
+};
+
+export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
+  const { user } = useAuth();
+  const { context } = useOrganizationContext();
+  const formKey = JSON.stringify([
+    user?.id,
+    user?.instanceId,
+    context?.activeOrganizationId,
+    groupId,
+  ]);
+  return <GroupDetail key={formKey} groupId={groupId} />;
 };

@@ -23,8 +23,9 @@ const replaceGalleryReferences = async (
   }: Parameters<MediaRepository['replaceGalleryReferences']>[0]
 ): Promise<void> => {
   const desiredIds = [...new Set(assetIds.map((id) => id.toLowerCase()))];
+  const previousIds = new Set(previousAssetIds.map((id) => id.toLowerCase()));
   // This content gallery owns the previous and requested selections for its target.
-  const affectedIds = new Set([...previousAssetIds.map((id) => id.toLowerCase()), ...desiredIds]);
+  const affectedIds = new Set([...previousIds, ...desiredIds]);
   if (affectedIds.size === 0) return;
 
   await executor.execute({
@@ -38,20 +39,22 @@ const replaceGalleryReferences = async (
     (row) => row.role === 'gallery_item' && affectedIds.has(row.asset_id)
   );
   const byAssetId = new Map(gallery.map((row) => [row.asset_id, row]));
-  if (
+  const sameOrder =
     gallery.length === desiredIds.length &&
-    desiredIds.every((id, sortOrder) => byAssetId.get(id)?.sort_order === sortOrder)
-  )
-    return;
+    desiredIds.every((id, sortOrder) => byAssetId.get(id)?.sort_order === sortOrder);
+  // A stale reference cannot exempt a provider addition from validation.
+  const newAssetIds = desiredIds.filter((id) => !previousIds.has(id) || !byAssetId.has(id));
+  if (sameOrder && newAssetIds.length === 0) return;
 
   if (desiredIds.length > 0) {
     // Lock every asset needed by the inserts in the same order as other reference writes.
-    const newAssetIds = desiredIds.filter((id) => !byAssetId.has(id));
     const locked = await executor.execute(
       lockReferenceAssetsStatement(instanceId, desiredIds, newAssetIds)
     );
     if (locked.rowCount !== desiredIds.length) throw new Error('media_reference_asset_unavailable');
   }
+
+  if (sameOrder) return;
 
   if (gallery.length > 0) {
     await executor.execute(

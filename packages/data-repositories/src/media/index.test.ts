@@ -578,6 +578,20 @@ describe('media repository', () => {
       expect(statements).toHaveLength(2);
     });
 
+    it('rechecks an addition even when a stale gallery reference already has the desired order', async () => {
+      const { executor, statements } = createQueuedExecutor([[], existing, [{ id: 'asset-1' }]]);
+      await expect(
+        createMediaRepository(executor).replaceGalleryReferences({
+          ...target,
+          previousAssetIds: ['ASSET-1'],
+          assetIds: ['asset-1', 'asset-2'],
+        })
+      ).rejects.toThrow('media_reference_asset_unavailable');
+
+      expect(statements[2]?.values).toEqual(['tenant-a', ['asset-1', 'asset-2'], ['asset-2']]);
+      expect(statements).toHaveLength(3);
+    });
+
     it('rejects an unavailable addition before modifying any references', async () => {
       const { executor, statements } = createQueuedExecutor([[], existing, []]);
       await expect(

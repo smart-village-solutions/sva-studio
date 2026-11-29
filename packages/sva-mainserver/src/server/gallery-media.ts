@@ -6,11 +6,15 @@ import {
 import { errorJson } from './content-route-core.js';
 
 export const galleryAssetIds = (media: readonly Readonly<{ hostMediaAssetId?: string }>[]) => [
-  ...new Set(media.flatMap(({ hostMediaAssetId }) => (hostMediaAssetId ? [hostMediaAssetId] : []))),
+  ...new Set(
+    media.flatMap(({ hostMediaAssetId }) =>
+      hostMediaAssetId ? [hostMediaAssetId.toLowerCase()] : []
+    )
+  ),
 ];
 
 export const galleryOrderChanged = (ids: readonly string[], previousIds: readonly string[]) => {
-  const previous = [...new Set(previousIds)];
+  const previous = [...new Set(previousIds.map((id) => id.toLowerCase()))];
   return ids.length !== previous.length || ids.some((id, index) => id !== previous[index]);
 };
 
@@ -37,6 +41,7 @@ export async function authorizeGalleryMedia(
   if (!manage.ok)
     return errorJson(manage.status, manage.error, manage.message, manage.permissionDenial);
 
+  const previousIds = new Set(gallery.previousIds.map((id) => id.toLowerCase()));
   for (const assetId of gallery.ids) {
     const read = await authorizeMediaPrimitiveForUser({
       ...scope,
@@ -44,7 +49,7 @@ export async function authorizeGalleryMedia(
       resource: { assetId, visibility: 'public' },
     });
     if (!read.ok) return errorJson(read.status, read.error, read.message, read.permissionDenial);
-    if (gallery.previousIds.includes(assetId)) continue;
+    if (previousIds.has(assetId)) continue;
 
     const asset = await withMediaService(manage.actor.instanceId, (service) =>
       service.getAssetById(manage.actor.instanceId, assetId)

@@ -495,55 +495,71 @@ describe('media repository', () => {
     ];
     const existing = [referenceRow, ...gallery, { ...referenceRow, asset_id: 'unrelated-asset' }];
 
-    it('preserves gallery IDs on reorder and scopes deletion to the selected gallery assets', async () => {
-      const { executor, statements } = createQueuedExecutor([[], existing]);
+    it('preserves gallery IDs on reorder and deletes only known gallery reference IDs', async () => {
+      const { executor, statements } = createQueuedExecutor([
+        [],
+        existing,
+        [{ id: 'asset-1' }, { id: 'asset-2' }],
+      ]);
       await createMediaRepository(executor).replaceGalleryReferences({
         ...target,
-        previousAssetIds: ['asset-1', 'asset-2'],
-        assetIds: ['asset-2', 'asset-1'],
+        previousAssetIds: ['ASSET-1', 'legacy-invalid-asset-id', 'asset-2'],
+        assetIds: ['ASSET-2', 'asset-1'],
       });
 
       expect(statements[0]?.text).toContain('pg_advisory_xact_lock');
-      expect(statements[2]?.text).toContain("AND role = 'gallery_item'");
-      expect(statements[2]?.values).toEqual(['tenant-a', 'news', 'news-1', ['asset-1', 'asset-2']]);
-      expect(statements.slice(3).map(({ values }) => values)).toEqual([
+      expect(statements[2]?.values).toEqual(['tenant-a', ['asset-1', 'asset-2'], []]);
+      expect(statements[3]?.text).toContain("AND role = 'gallery_item'");
+      expect(statements[3]?.text).toContain('AND id = ANY($4::uuid[])');
+      expect(statements[3]?.values).toEqual([
+        'tenant-a',
+        'news',
+        'news-1',
+        ['gallery-a', 'gallery-b'],
+      ]);
+      expect(statements.slice(4).map(({ values }) => values)).toEqual([
         ['gallery-b', 'tenant-a', 'asset-2', 'news', 'news-1', 'gallery_item', 0],
         ['gallery-a', 'tenant-a', 'asset-1', 'news', 'news-1', 'gallery_item', 1],
       ]);
     });
 
-    it('checks only the added asset when replacing a selected gallery image', async () => {
-      const { executor, statements } = createQueuedExecutor([[], existing, [{ id: 'asset-3' }]]);
+    it('locks retained and added assets in ID order while checking only added asset availability', async () => {
+      const { executor, statements } = createQueuedExecutor([
+        [],
+        existing,
+        [{ id: 'asset-2' }, { id: 'asset-3' }],
+      ]);
       await createMediaRepository(executor).replaceGalleryReferences({
         ...target,
         previousAssetIds: ['asset-1', 'asset-2'],
-        assetIds: ['asset-2', 'asset-3'],
+        assetIds: ['asset-3', 'asset-2'],
       });
 
+      expect(statements[2]?.text).toContain('NOT (id = ANY($3::uuid[]))');
       expect(statements[2]?.text).toContain(
         "visibility = 'public' AND lifecycle_status = 'active'"
       );
-      expect(statements[2]?.text).toContain('FOR UPDATE');
-      expect(statements[2]?.values).toEqual(['tenant-a', ['asset-3']]);
+      expect(statements[2]?.text).toContain('ORDER BY id\nFOR UPDATE');
+      expect(statements[2]?.values).toEqual(['tenant-a', ['asset-2', 'asset-3'], ['asset-3']]);
       expect(statements[3]?.text).toContain("AND role = 'gallery_item'");
       expect(statements[3]?.values).toEqual([
         'tenant-a',
         'news',
         'news-1',
-        ['asset-1', 'asset-2', 'asset-3'],
+        ['gallery-a', 'gallery-b'],
       ]);
-      expect(statements[4]?.values).toEqual([
-        'gallery-b',
+      expect(statements[4]?.values.slice(1)).toEqual([
         'tenant-a',
-        'asset-2',
+        'asset-3',
         'news',
         'news-1',
         'gallery_item',
         0,
       ]);
-      expect(statements[5]?.values.slice(1)).toEqual([
+      expect(statements[5]?.values).toEqual([
+        'gallery-b',
         'tenant-a',
-        'asset-3',
+        'asset-2',
         'news',
         'news-1',
         'gallery_item',

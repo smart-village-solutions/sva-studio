@@ -116,9 +116,9 @@ describe('voucher Studio reference preservation', () => {
     );
   });
   it('passes the new order to the gallery repository and skips an unchanged order', async () => {
-    const media = [{ hostMediaAssetId: 'b' }, { hostMediaAssetId: 'a' }];
+    const media = [{ hostMediaAssetId: 'B' }, { hostMediaAssetId: 'a' }];
 
-    await syncVoucherMedia('tenant', '20', media, ['b', 'a']);
+    await syncVoucherMedia('tenant', '20', media, ['b', 'A']);
     expect(state.media.replaceGalleryReferences).not.toHaveBeenCalled();
     await syncVoucherMedia('tenant', '20', media, ['a', 'b']);
 

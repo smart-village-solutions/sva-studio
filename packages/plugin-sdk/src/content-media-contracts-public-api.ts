@@ -19,10 +19,23 @@ export {
   ContentMediaSaveError,
 } from './content-media-persistence.js';
 export type { UpdateHostMediaMetadataInput } from './media-picker-client.js';
-export { listHostMediaAssets } from './media-picker-client.js';
-export { waitForHostMediaUpload } from './media-upload-client.js';
+export {
+  getHostMediaAsset,
+  getHostMediaAssetFileName,
+  getHostMediaDelivery,
+  listHostMediaAssets,
+  updateHostMediaAsset,
+  type HostMediaAssetListItem,
+} from './media-picker-client.js';
+export { uploadHostMediaFile, waitForHostMediaUpload } from './media-upload-client.js';
+export {
+  isSupportedContentMediaUploadFile,
+  readHostMediaAssetFileName,
+  readHostMediaAssetTitle,
+} from './content-ui-utils.js';
 
 export type {
+  HostMediaUploadCheckpoint,
   HostMediaUploadMetadata,
   HostMediaEditingUpload,
   HostMediaEditingUploadPayload,

@@ -26,12 +26,15 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@sva/plugin-sdk', async (load) => ({
   ...(await load<typeof import('@sva/plugin-sdk')>()),
+  fetchIamContentHistory: state.history,
+}));
+vi.mock('@sva/plugin-sdk/content-media', async (load) => ({
+  ...(await load<typeof import('@sva/plugin-sdk/content-media')>()),
   uploadHostMediaFile: state.upload,
   updateHostMediaAsset: state.updateAsset,
   listHostMediaAssets: state.assets,
   getHostMediaAsset: state.asset,
   getHostMediaDelivery: state.delivery,
-  fetchIamContentHistory: state.history,
 }));
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => state.navigate,
@@ -599,7 +602,10 @@ describe('shared editorial controls', () => {
     details.open = true;
     fireEvent(details, new Event('toggle'));
     await screen.findByText(labels.history.errors.load);
-    expect(state.history).toHaveBeenCalledWith('2', { contentType: 'vouchers.voucher', signal: expect.any(AbortSignal) });
+    expect(state.history).toHaveBeenCalledWith('2', {
+      contentType: 'vouchers.voucher',
+      signal: expect.any(AbortSignal),
+    });
   });
 });
 

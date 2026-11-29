@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConstructionSiteDefaults } from '../src/contract.js';
 const host = vi.hoisted(() => ({
@@ -8,19 +8,27 @@ const host = vi.hoisted(() => ({
   delivery: vi.fn(),
   upload: vi.fn(),
   update: vi.fn(),
-  options: null as unknown,
   usage: null as unknown,
-  overlay: null as unknown,
 }));
 vi.mock('@sva/plugin-sdk', async (original) => ({
   ...(await original<object>()),
   usePluginTranslation: () => (key: string) => key,
-  listHostMediaAssets: host.assets,
-  getHostMediaAsset: host.asset,
-  getHostMediaDelivery: host.delivery,
-  uploadHostMediaFile: host.upload,
-  updateHostMediaAsset: host.update,
 }));
+vi.mock('@sva/plugin-sdk/content-media', async (original) => {
+  const actual = await original<typeof import('@sva/plugin-sdk/content-media')>();
+  return {
+    ...actual,
+    useContentMediaTranslation: () => (key: string) => key,
+    listHostMediaAssets: host.assets,
+    contentMediaPickerLibrary: {
+      ...actual.contentMediaPickerLibrary,
+      getAsset: host.asset,
+      getDelivery: host.delivery,
+      uploadFile: host.upload,
+      updateAsset: host.update,
+    },
+  };
+});
 vi.mock('../src/construction-sites.access.js', () => ({
   useConstructionSiteAccess: () => ({
     permissionActions: ['media.read', 'media.reference.manage', 'media.create', 'media.update'],
@@ -28,29 +36,6 @@ vi.mock('../src/construction-sites.access.js', () => ({
 }));
 vi.mock('@sva/studio-ui-react', async (original) => ({
   ...(await original<object>()),
-  useStudioMediaPickerOverlay: (options: unknown) => {
-    host.options = options;
-    return {
-      open: false,
-      searchValue: '',
-      openLibrary: vi.fn(),
-      openUpload: vi.fn(),
-      close: vi.fn(),
-      setSearchValue: vi.fn(),
-      selectAsset: vi.fn(),
-      uploadFile: vi.fn(),
-      updateMetadataField: vi.fn(),
-      goBackFromReview: vi.fn(),
-      confirmSelection: vi.fn(),
-      saveCentralMetadata: vi.fn(),
-      applyImageEdit: vi.fn(),
-      updateImageFocus: vi.fn(),
-    };
-  },
-  StudioMediaPickerOverlay: (props: unknown) => {
-    host.overlay = props;
-    return null;
-  },
   ContentMediaUsageBlock: (props: unknown) => {
     host.usage = props;
     return null;
@@ -61,12 +46,7 @@ import {
   ConstructionSiteMediaOverlay,
 } from '../src/construction-sites.media.js';
 import { ConstructionSiteMediaFields } from '../src/construction-sites.form-media.js';
-type PickerOptions = {
-  loadAsset: (id: string) => Promise<unknown>;
-  saveAssetMetadata: (id: string, metadata: object) => Promise<unknown>;
-  canAcceptAsset: (asset: unknown) => boolean;
-  onAccept: (asset: unknown) => Promise<void>;
-};
+const libraryAsset = { id: 'asset-1', fileName: 'image.png', title: 'Image' };
 beforeEach(() => {
   vi.clearAllMocks();
   host.assets.mockResolvedValue([]);
@@ -89,20 +69,18 @@ describe('construction site media integration', () => {
     ['application/pdf', 'attachement'],
   ])('keeps the selected %s file kind and metadata', async (mimeType, contentType) => {
     const select = vi.fn();
-    renderHook(() => useConstructionSiteMediaPicker(select));
-    const options = host.options as PickerOptions;
-    expect(
-      options.canAcceptAsset({ visibility: 'private', persistentUrl: 'https://cdn.test/image.png' })
-    ).toBe(false);
-    await act(async () =>
-      options.onAccept({
-        id: 'asset-1',
-        mimeType,
-        visibility: 'public',
-        persistentUrl: 'https://cdn.test/image.png',
-        metadata: { altText: 'Alt', description: 'Caption', copyright: 'Credit' },
-      })
-    );
+    host.asset.mockResolvedValueOnce({
+      id: 'asset-1',
+      storageKey: 'assets/file',
+      mimeType,
+      visibility: 'public',
+      metadata: { altText: 'Alt', description: 'Caption', copyright: 'Credit' },
+    });
+    const { result } = renderHook(() => useConstructionSiteMediaPicker(select));
+    await act(async () => result.current.picker.selectAsset(libraryAsset));
+    expect(result.current.picker.canConfirmSelection).toBe(true);
+    await act(async () => result.current.picker.confirmSelection());
+    expect(host.upload).not.toHaveBeenCalled();
     expect(select).toHaveBeenCalledWith(
       expect.objectContaining({
         hostMediaAssetId: 'asset-1',
@@ -113,45 +91,63 @@ describe('construction site media integration', () => {
       })
     );
   });
-  it('loads current delivery and saves central metadata before refreshing the selection', async () => {
+  it('loads current delivery and refreshes the library after saving central metadata', async () => {
     const { result } = renderHook(() => useConstructionSiteMediaPicker(vi.fn()));
-    const options = host.options as PickerOptions;
-    await expect(options.loadAsset('asset-1')).resolves.toMatchObject({
-      persistentUrl: 'https://cdn.test/image.png',
+    await act(async () => result.current.picker.selectAsset(libraryAsset));
+    expect(result.current.picker.reviewAsset?.persistentUrl).toBe('https://cdn.test/image.png');
+    await act(async () => {
+      expect(await result.current.picker.saveCentralMetadata({ altText: 'Corrected' })).toBe(true);
     });
-    await act(async () => options.saveAssetMetadata('asset-1', { altText: 'Corrected' }));
     expect(host.update).toHaveBeenCalledWith(
       expect.objectContaining({ assetId: 'asset-1', metadata: { altText: 'Corrected' } })
     );
+    expect(host.assets).toHaveBeenCalledWith(expect.objectContaining({ visibility: 'public' }));
+    expect(host.asset).toHaveBeenCalledTimes(2);
+
     host.assets.mockRejectedValueOnce(new Error('network'));
     await act(async () => result.current.libraryStatus.onRetry());
     expect(result.current.libraryStatus.error).toBe(true);
-    host.delivery.mockResolvedValueOnce({ isPublicUrl: false });
-    await expect(options.loadAsset('asset-1')).resolves.toMatchObject({ persistentUrl: null });
+    await act(async () => result.current.libraryStatus.onRetry());
+    expect(result.current.libraryStatus.error).toBe(false);
   });
-  it('uploads only once using a retained checkpoint and rejects unavailable delivery', async () => {
-    host.upload.mockResolvedValue({ assetId: 'asset-1' });
+
+  it('retains the upload checkpoint when public delivery is unavailable and retries selection', async () => {
+    const uploadCheckpoint = { assetId: 'asset-1' };
+    host.upload
+      .mockImplementationOnce(async (input) => {
+        input.onCheckpoint(uploadCheckpoint);
+        return { assetId: 'asset-1' };
+      })
+      .mockResolvedValueOnce({ assetId: 'asset-1' });
+    host.delivery.mockResolvedValueOnce({ isPublicUrl: false });
     const select = vi.fn();
-    renderHook(() => useConstructionSiteMediaPicker(select));
-    const options = host.options as PickerOptions;
-    const asset = {
-      id: 'draft',
-      previewUrl: null,
-      localDraft: {
-        id: 'draft',
-        file: new File(['image'], 'image.png', { type: 'image/png' }),
-        metadata: {},
-      },
-      metadata: { altText: 'Alt' },
-    };
-    await act(async () => options.onAccept(asset));
-    expect(host.upload).toHaveBeenCalledWith(
-      expect.objectContaining({ visibility: 'public', mediaType: 'image' })
+    const { result } = renderHook(() => useConstructionSiteMediaPicker(select));
+    const file = new File(['image'], 'image.png', { type: 'image/png' });
+    await act(async () => result.current.picker.uploadFile(file));
+    expect(host.upload).not.toHaveBeenCalled();
+    act(() => result.current.picker.updateMetadataField('altText', 'Draft alt text'));
+    await act(async () => result.current.picker.confirmSelection());
+
+    expect(select).not.toHaveBeenCalled();
+    expect(result.current.picker.errorCode).toBe('metadata_save_failed');
+    expect(result.current.isUploadInitialized).toBe(true);
+
+    await act(async () => result.current.picker.confirmSelection());
+    expect(host.upload).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        visibility: 'public',
+        mediaType: 'image',
+        checkpoint: uploadCheckpoint,
+        metadata: expect.objectContaining({ altText: 'Draft alt text' }),
+      })
     );
-    expect(select).toHaveBeenCalledTimes(1);
-    await expect(
-      options.onAccept({ id: 'bad', persistentUrl: null, metadata: {} })
-    ).rejects.toThrow('media_delivery_unavailable');
+    expect(select).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        hostMediaAssetId: 'asset-1',
+        sourceUrl: { url: 'https://cdn.test/image.png', description: 'Draft alt text' },
+      })
+    );
   });
   it('keeps source indices and file order when usage rows change or are removed', () => {
     const draft = {
@@ -212,58 +208,74 @@ describe('construction site media integration', () => {
     act(() => usage.onChange([]));
     expect(change).toHaveBeenLastCalledWith('mediaContents', []);
   });
-  it('passes the current library and capability controls to the host overlay', () => {
+  it('opens the shared library overlay with the plugin labels', async () => {
     function Example() {
       const media = useConstructionSiteMediaPicker(vi.fn());
-      return <ConstructionSiteMediaOverlay media={media} onAddManual={() => 'manual'} />;
+      return (
+        <>
+          <button type="button" onClick={media.picker.openLibrary}>
+            Open library
+          </button>
+          <ConstructionSiteMediaOverlay media={media} onAddManual={() => 'manual'} />
+        </>
+      );
     }
     render(<Example />);
-    expect(host.overlay).toMatchObject({
-      open: false,
-      persistenceContext: 'content',
-      visibleMetadataFields: ['altText', 'description', 'copyright'],
-    });
+    await act(async () => screen.getByRole('button', { name: 'Open library' }).click());
+    expect(screen.getByRole('dialog', { name: 'messages.mediaPickerTitle' })).toBeTruthy();
+    expect(host.assets).toHaveBeenCalledWith(expect.objectContaining({ visibility: 'public' }));
   });
+
   it('handles empty optional metadata and permits only public persistent selections', async () => {
-    host.asset.mockResolvedValue({
-      id: 'empty',
-      instanceId: 'tenant',
+    const asset = {
+      id: 'asset-1',
       storageKey: 'assets/empty',
-      mimeType: 'image/png',
+      mimeType: 'application/pdf',
       visibility: 'public',
       metadata: {},
-    });
+    };
+    host.asset.mockResolvedValue(asset);
     const select = vi.fn();
-    renderHook(() => useConstructionSiteMediaPicker(select));
-    const options = host.options as PickerOptions;
-    await expect(options.loadAsset('empty')).resolves.toMatchObject({
+    const { result } = renderHook(() => useConstructionSiteMediaPicker(select));
+    host.asset.mockResolvedValueOnce({ ...asset, visibility: 'private' });
+    await act(async () => result.current.picker.selectAsset(libraryAsset));
+    expect(result.current.picker.canConfirmSelection).toBe(false);
+    host.delivery.mockResolvedValueOnce({ isPublicUrl: false });
+    await act(async () => result.current.picker.selectAsset(libraryAsset));
+    expect(result.current.picker.canConfirmSelection).toBe(false);
+
+    await act(async () => result.current.picker.selectAsset(libraryAsset));
+    expect(result.current.picker.reviewAsset).toMatchObject({
       title: '',
       previewUrl: null,
       metadata: { title: '', altText: '', description: '', copyright: '', license: '' },
     });
-    expect(
-      options.canAcceptAsset({ visibility: 'public', persistentUrl: 'https://cdn.test/file.pdf' })
-    ).toBe(true);
-    expect(options.canAcceptAsset({ visibility: 'public', persistentUrl: null })).toBe(false);
-    expect(options.canAcceptAsset({ localDraft: {} })).toBe(true);
-    await act(async () =>
-      options.onAccept({ id: 'empty', persistentUrl: 'https://cdn.test/file.pdf', metadata: {} })
-    );
+    expect(result.current.picker.canConfirmSelection).toBe(true);
+    await act(async () => result.current.picker.confirmSelection());
     expect(select).toHaveBeenCalledWith(
       expect.objectContaining({
         contentType: 'attachement',
         captionText: '',
         copyright: '',
-        sourceUrl: { url: 'https://cdn.test/file.pdf', description: '' },
+        sourceUrl: { url: 'https://cdn.test/image.png', description: '' },
       })
     );
   });
-  it('disables library selections when the content is read-only', () => {
-    renderHook(() => useConstructionSiteMediaPicker(vi.fn(), false));
-    const options = host.options as PickerOptions;
-    expect(
-      options.canAcceptAsset({ visibility: 'public', persistentUrl: 'https://cdn.test/file.pdf' })
-    ).toBe(false);
+
+  it('disables media selection, upload and central metadata controls for read-only content', async () => {
+    const select = vi.fn();
+    const { result } = renderHook(() => useConstructionSiteMediaPicker(select, false));
+    act(() => result.current.picker.openLibrary());
+    expect(host.assets).not.toHaveBeenCalled();
+    expect(result.current.capabilities).toEqual({
+      canSelect: false,
+      canUpload: false,
+      canEditAssetMetadata: false,
+    });
+    await act(async () => result.current.picker.selectAsset(libraryAsset));
+    expect(result.current.picker.canConfirmSelection).toBe(false);
+    await act(async () => result.current.picker.confirmSelection());
+    expect(select).not.toHaveBeenCalled();
   });
   it('keeps manual URL entries unlinked and reports invalid persistent URLs', () => {
     const draft = {

@@ -26,13 +26,22 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@sva/plugin-sdk', async (load) => ({
   ...(await load<typeof import('@sva/plugin-sdk')>()),
-  uploadHostMediaFile: state.upload,
-  updateHostMediaAsset: state.updateAsset,
-  listHostMediaAssets: state.assets,
-  getHostMediaAsset: state.asset,
-  getHostMediaDelivery: state.delivery,
   fetchIamContentHistory: state.history,
 }));
+vi.mock('@sva/plugin-sdk/content-media', async (load) => {
+  const actual = await load<typeof import('@sva/plugin-sdk/content-media')>();
+  return {
+    ...actual,
+    listHostMediaAssets: state.assets,
+    contentMediaPickerLibrary: {
+      ...actual.contentMediaPickerLibrary,
+      uploadFile: state.upload,
+      updateAsset: state.updateAsset,
+      getAsset: state.asset,
+      getDelivery: state.delivery,
+    },
+  };
+});
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => state.navigate,
   useParams: () => ({}),
@@ -599,7 +608,10 @@ describe('shared editorial controls', () => {
     details.open = true;
     fireEvent(details, new Event('toggle'));
     await screen.findByText(labels.history.errors.load);
-    expect(state.history).toHaveBeenCalledWith('2', { contentType: 'vouchers.voucher', signal: expect.any(AbortSignal) });
+    expect(state.history).toHaveBeenCalledWith('2', {
+      contentType: 'vouchers.voucher',
+      signal: expect.any(AbortSignal),
+    });
   });
 });
 

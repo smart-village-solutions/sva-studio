@@ -586,6 +586,8 @@ Erlaubt:
 
 Alle Content-Medienblöcke verwenden genau einen primären Einstieg mit der Beschriftung „Medium hinzufügen“. Dieser öffnet den gemeinsamen Picker im aktiven Upload-Modus. Im Picker ist „Medium hochladen“ die primäre Aktion, „Medium aus der Bibliothek hinzufügen“ die sekundäre Aktion und „Medium per Link hinzufügen“ ein tertiärer Textlink. Plugins dürfen daneben keine parallelen Direktaktionen für Upload, Bibliothek oder Linkeingabe rendern.
 
+Stellenanzeigen, Baustellen und Gutscheine verwenden `useContentMediaPicker` und `ContentMediaPickerOverlay` aus `@sva/studio-ui-react` für Bibliothek, Metadaten und Upload. Die Plugins bilden das Auswahlergebnis auf ihren Fachvertrag ab. Bis zur Umstellung ihres Speicherflows in [Issue #2335](https://github.com/smart-village-solutions/sva-studio/issues/2335) laden diese drei Picker neue Dateien weiterhin beim Bestätigen der Auswahl hoch.
+
 Nach der Migration auf diesen gemeinsamen Flow dürfen frühere pluginlokale Upload-Hooks, Bibliotheksdialoge, Bildlisten oder Preview-Komponenten nicht als unverbundene Parallelimplementierung verbleiben. Pluginlokal bleiben nur fachlich abweichende Adapter, Validierung und Persistenzsemantik.
 
 Nicht erlaubt:

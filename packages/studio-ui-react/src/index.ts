@@ -216,6 +216,7 @@ export {
   type StudioMediaPickerReviewSource,
   type StudioMediaPickerUploadPhase,
 } from './studio-media-picker-overlay.js';
+export { ContentMediaPickerOverlay, useContentMediaPicker } from './content-media-picker.js';
 export * from './studio-media-picker-config.js';
 export * from './studio-media-reference-sync.js';
 export { Textarea } from './textarea.js';
@@ -251,7 +252,6 @@ export {
 } from './temporal-inputs.js';
 export { parseDatePickerValue, initialDatePickerMonth } from './date-picker-value.js';
 export * from './studio-map-style.js';
-
 export {
   StudioMediaImageFocus,
   StudioMediaImageExamples,

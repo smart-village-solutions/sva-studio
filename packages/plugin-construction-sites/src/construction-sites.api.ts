@@ -27,11 +27,12 @@ export const saveConstructionSite = (
   id: string | undefined,
   body: ConstructionSiteWrite,
   principal: MainserverActingPrincipalType,
-  operationId: string
+  operationId: string,
+  contentMediaSaveOperationId?: string
 ) =>
   id
-    ? client.update(id, body, principal, { operationId })
-    : client.create(body, principal, { operationId });
+    ? client.update(id, body, principal, { operationId, contentMediaSaveOperationId })
+    : client.create(body, principal, { operationId, contentMediaSaveOperationId });
 export const listConstructionSites = (
   query: Record<string, string | number>,
   principal: MainserverActingPrincipalType = 'user',

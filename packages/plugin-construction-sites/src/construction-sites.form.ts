@@ -1,7 +1,11 @@
+import type { ConstructionSiteMediaDraft } from './construction-sites.media.js';
 import type { ConstructionSiteInput } from './contract.js';
+export type ConstructionSiteDraft = Omit<ConstructionSiteInput, 'mediaContents'> & {
+  mediaContents: ConstructionSiteMediaDraft[];
+};
 export type ConstructionSiteFormProps = Readonly<{
-  draft: ConstructionSiteInput;
-  change: <K extends keyof ConstructionSiteInput>(key: K, value: ConstructionSiteInput[K]) => void;
+  draft: ConstructionSiteDraft;
+  change: <K extends keyof ConstructionSiteDraft>(key: K, value: ConstructionSiteDraft[K]) => void;
   errors: readonly string[];
   categories: readonly { id: string; name: string }[];
   categoriesLoading?: boolean;

@@ -1,8 +1,20 @@
+import type { JobDraft } from './jobs.form.js';
 import { useEffect, useState, useRef } from 'react';
 import { toDatetimeLocalValue, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
-import { useStudioEditorLeaveGuard } from '@sva/studio-ui-react';
+import {
+  saveMainserverGalleryWithLocalDrafts,
+  useMainserverGalleryPreviews,
+  useStudioEditorLeaveGuard,
+} from '@sva/studio-ui-react';
 import { createJobDefaults, type JobRecord } from './contract.js';
-import { getJob, listJobCategories, readJobPending, type JobPending } from './jobs.api.js';
+import {
+  getJob,
+  jobRequestHash,
+  listJobCategories,
+  readJobPending,
+  saveJob,
+  type JobPending,
+} from './jobs.api.js';
 import { useJobAccess } from './jobs.access.js';
 
 export function useEditorData(
@@ -13,9 +25,10 @@ export function useEditorData(
   const principal = initialPrincipal;
   const key = `jobs:${scope}:${principal}:${id ?? 'new'}`;
   const [record, setRecord] = useState<JobRecord>();
-  const [draft, setDraft] = useState(() =>
+  const [draft, setDraft] = useState<JobDraft>(() =>
     createJobDefaults(toDatetimeLocalValue(new Date().toISOString()).slice(0, 10))
   );
+  useMainserverGalleryPreviews(draft.mediaContents);
   const [baseline, setBaseline] = useState(JSON.stringify(draft));
   const [resourceAccess, setResourceAccess] = useState<Readonly<Record<string, boolean>>>({});
   const [deleted, setDeleted] = useState(false);
@@ -123,3 +136,32 @@ export function useEditorLoads({
 }
 
 export type JobEditorData = ReturnType<typeof useEditorData>;
+
+export async function saveJobGallery({
+  draft,
+  id,
+  record,
+  key,
+  principal,
+  setPending,
+  onWriteStarted,
+}: Pick<JobEditorData, 'draft' | 'id' | 'record' | 'key' | 'principal' | 'setPending'> &
+  Readonly<{ onWriteStarted: () => void }>) {
+  const { saved } = await saveMainserverGalleryWithLocalDrafts({
+    media: draft.mediaContents,
+    targetType: 'jobs.job',
+    getTargetId: (job: JobRecord) => job.id,
+    save: async (mediaContents, operationId) => {
+      const body = {
+        job: { ...draft, mediaContents },
+        ...(record ? { baseFingerprint: record.contentFingerprint } : {}),
+      };
+      const pending = { id, operationId, inputHash: await jobRequestHash(body) };
+      sessionStorage.setItem(key, JSON.stringify(pending));
+      setPending(pending);
+      onWriteStarted();
+      return saveJob(id, body, principal, operationId, operationId);
+    },
+  });
+  return saved;
+}

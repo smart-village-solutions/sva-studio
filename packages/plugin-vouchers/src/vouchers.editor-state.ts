@@ -1,3 +1,4 @@
+import { useMainserverGalleryPreviews } from '@sva/studio-ui-react';
 import { useEffect, useState } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
@@ -20,6 +21,7 @@ export type VoucherEditorProps = Readonly<{
 }>;
 function useVoucherForm() {
   const [draft, setDraft] = useState<VoucherDraft>(emptyVoucherDraft);
+  useMainserverGalleryPreviews(draft.mediaContents);
   const [record, setRecord] = useState<VoucherRecord | null>(null);
   const [resourceAccess, setResourceAccess] = useState<Readonly<Record<string, boolean>>>({});
   const [dirty, setDirty] = useState(false);

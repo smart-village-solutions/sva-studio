@@ -5,10 +5,17 @@ import {
   reserveIdempotency,
   validateCsrf,
   withExternalContentMutationLock,
-  withMediaService,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { JOBS_TYPE } from './jobs-contract.js';
+import {
+  galleryWriteConflict,
+  finishGalleryWrite,
+  readGalleryWriteRejection,
+  rejectGalleryWrite,
+  reserveGalleryWrite,
+} from './gallery-media.js';
+import { raw } from './vouchers-snapshot.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import { jobLocalAccess } from './jobs-route-access.js';
 import { operationHash } from './jobs-route-write.js';
@@ -36,7 +43,7 @@ const endpoint = 'mainserver:jobs:delete';
 async function finish(actor: MainserverMutationActor, id: string, providerId: string) {
   let partial = false;
   try {
-    await withMediaService(actor.instanceId, (service) =>
+    await finishGalleryWrite(actor, JOBS_TYPE, (service) =>
       service.replaceReferences({
         instanceId: actor.instanceId,
         targetType: JOBS_TYPE,
@@ -74,6 +81,34 @@ async function finish(actor: MainserverMutationActor, id: string, providerId: st
   response.headers.set('x-sva-mainserver-entity-id', id);
   return response;
 }
+async function recoverDelete(
+  actor: MainserverMutationActor,
+  scope: { instanceId: string; actorAccountId: string; idempotencyKey: string },
+  hash: string,
+  id: string
+) {
+  const saved = await reserveIdempotency({
+    ...scope,
+    endpoint: `${endpoint}:expected`,
+    payloadHash: hash,
+  });
+  if (saved.status !== 'replay')
+    return errorJson(409, 'job_outcome_unknown', 'job_outcome_unknown');
+  const expected = savedSchema.parse(saved.responseBody);
+  if (expected.id !== id) return errorJson(409, 'job_content_conflict', 'job_content_conflict');
+  const permission = await authorizeMainserverExistingContent({
+    actor,
+    action: 'jobs.delete',
+    contentType: JOBS_TYPE,
+    contentId: id,
+    item: expected,
+  });
+  if (isResponse(permission)) return permission;
+  const rejection = await readGalleryWriteRejection(actor, JOBS_TYPE);
+  if (rejection) return rejection;
+  await verifySvaMainserverJobDeleted({ ...actor, jobId: id });
+  return finish(actor, id, expected.dataProvider.id);
+}
 export async function removeJob(request: Request, ctx: AuthenticatedRequestContext, id: string) {
   if (validateCsrf(request))
     return errorJson(403, 'csrf_validation_failed', 'csrf_validation_failed');
@@ -102,34 +137,9 @@ export async function removeJob(request: Request, ctx: AuthenticatedRequestConte
     actorAccountId: actor.actorAccountId,
     idempotencyKey: actor.operationExternalId,
   };
-  const recovery = 'recover' in parsed.data;
-  // Read-only reconciliation must use the original provider binding, even after the record disappeared.
-  if (recovery) {
-    const saved = await reserveIdempotency({
-      ...scope,
-      endpoint: `${endpoint}:expected`,
-      payloadHash: hash,
-    });
-    if (saved.status !== 'replay')
-      return errorJson(409, 'job_outcome_unknown', 'job_outcome_unknown');
-    const expected = savedSchema.parse(saved.responseBody);
-    if (expected.id !== id) return errorJson(409, 'job_content_conflict', 'job_content_conflict');
-    const permission = await authorizeMainserverExistingContent({
-      actor,
-      action: 'jobs.delete',
-      contentType: JOBS_TYPE,
-      contentId: id,
-      item: expected,
-    });
-    if (isResponse(permission)) return permission;
-    await verifySvaMainserverJobDeleted({ ...actor, jobId: id });
-    return finish(actor, id, expected.dataProvider.id);
-  }
+  if ('recover' in parsed.data) return recoverDelete(actor, scope, hash, id);
   const current = await getSvaMainserverJob({ ...actor, jobId: id });
-  if (
-    !('baseFingerprint' in parsed.data) ||
-    current.data.contentFingerprint !== parsed.data.baseFingerprint
-  )
+  if (current.data.contentFingerprint !== parsed.data.baseFingerprint)
     return errorJson(409, 'job_content_conflict', 'job_content_conflict');
   const permission = await authorizeMainserverExistingContent({
     actor,
@@ -164,6 +174,20 @@ export async function removeJob(request: Request, ctx: AuthenticatedRequestConte
   });
   if (attempt.status !== 'reserved')
     return errorJson(409, 'job_outcome_unknown', 'job_outcome_unknown');
+  const predecessor = raw(current.item.payload ?? {}).studioJobOperation;
+  if (
+    !(await reserveGalleryWrite(
+      actor,
+      {
+        targetType: JOBS_TYPE,
+        targetId: id,
+        previousOperationId: typeof predecessor === 'string' ? predecessor : undefined,
+      },
+      undefined
+    ))
+  )
+    return galleryWriteConflict('job_content_conflict');
+
   try {
     await withExternalContentMutationLock({
       instanceId: actor.instanceId,
@@ -179,6 +203,7 @@ export async function removeJob(request: Request, ctx: AuthenticatedRequestConte
   } catch (error) {
     const definitive = error instanceof JobPrewriteError;
     const code = definitive ? error.message : 'job_outcome_unknown';
+    if (definitive) await rejectGalleryWrite(actor, JOBS_TYPE);
     await finalizeMainserverMutation({
       actor,
       contentId: id,

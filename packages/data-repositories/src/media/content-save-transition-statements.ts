@@ -1,6 +1,6 @@
 import type { SqlStatement } from '../iam/repositories/types.js';
 import type { MediaRepository } from './repository-types.js';
-
+import { mainserverGalleryContentTypes } from './model-types.js';
 export const claimEditorialMediaWriteStatement = (
   input: Parameters<MediaRepository['claimEditorialMediaWrite']>[0]
 ): SqlStatement => ({
@@ -24,6 +24,21 @@ WHERE operation.id = $1::uuid
       WHERE prepared.operation_id = operation.id
         AND prepared.instance_id = operation.instance_id
         AND prepared.asset_id = requested.asset_id
+        AND (operation.target_type <> ALL($7::text[]) OR prepared.role = 'gallery_item')
+    )
+  )
+  AND (
+    operation.target_type <> ALL($7::text[]) OR (
+      EXISTS (
+        SELECT 1 FROM iam.media_assets AS asset
+        WHERE asset.instance_id = $2 AND asset.provisional_operation_id = operation.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM iam.media_assets AS asset
+        WHERE asset.instance_id = $2
+          AND asset.provisional_operation_id = operation.id
+          AND NOT (asset.id = ANY($6::uuid[]))
+      )
     )
   )
 RETURNING operation.id;
@@ -35,7 +50,27 @@ RETURNING operation.id;
     input.targetType,
     input.targetId ?? null,
     input.assetIds,
+    mainserverGalleryContentTypes,
   ],
+});
+
+export const releaseEditorialMediaWriteStatement = (
+  input: Parameters<MediaRepository['releaseEditorialMediaWrite']>[0]
+): SqlStatement => ({
+  text: `
+UPDATE iam.media_content_save_operations
+SET editorial_write_claimed_at = NULL,
+    status = 'abandon_pending',
+    updated_at = NOW()
+WHERE id = $1::uuid
+  AND instance_id = $2
+  AND actor_subject = $3
+  AND target_type = $4
+  AND (editorial_write_claimed_at IS NULL) = $5
+  AND status IN ('saving_content', 'outcome_unknown', 'reconciliation_required')
+RETURNING id;
+`,
+  values: [input.operationId, input.instanceId, input.actorSubject, input.targetType, input.unclaimed ?? false],
 });
 
 export const markContentSaveOperationContentSavedStatement = (input: {
@@ -197,5 +232,28 @@ export const commitContentSaveOperationStatement = (input: {
   readonly actorSubject: string;
 }): SqlStatement => ({
   text: commitContentSaveOperationSql,
+  values: [input.operationId, input.instanceId, input.actorSubject],
+});
+
+export const finalizeContentSaveOperationAbandonedStatement = (input: {
+  readonly instanceId: string;
+  readonly operationId: string;
+  readonly actorSubject: string;
+}): SqlStatement => ({
+  text: `
+UPDATE iam.media_content_save_operations AS operation
+SET status = 'abandoned',
+    updated_at = NOW()
+WHERE operation.id = $1::uuid
+  AND operation.instance_id = $2
+  AND operation.actor_subject = $3
+  AND operation.status IN ('abandon_pending', 'abandoned')
+  AND NOT EXISTS (
+    SELECT 1
+    FROM iam.media_assets AS asset
+    WHERE asset.provisional_operation_id = operation.id
+  )
+RETURNING id;
+`,
   values: [input.operationId, input.instanceId, input.actorSubject],
 });

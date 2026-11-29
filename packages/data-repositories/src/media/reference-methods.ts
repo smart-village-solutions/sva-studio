@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SqlExecutor } from '../iam/repositories/types.js';
 import type { MediaRepository } from './repository-types.js';
+import { completeGalleryContentSaveOperationStatement } from './content-save-finalize-statements.js';
 import type { MediaReferenceRow } from './rows.js';
 import { mapReferenceRow } from './rows.js';
 import {
@@ -11,6 +12,19 @@ import {
   listReferencesByTargetStatement,
   lockReferenceAssetsStatement,
 } from './storage-reference-statements.js';
+
+const lockGallery = (
+  executor: SqlExecutor,
+  {
+    instanceId,
+    targetType,
+    targetId,
+  }: Readonly<{ instanceId: string; targetType: string; targetId: string }>
+) =>
+  executor.execute({
+    text: 'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));',
+    values: [instanceId, JSON.stringify(['media.gallery', targetType, targetId])],
+  });
 
 const replaceGalleryReferences = async (
   executor: SqlExecutor,
@@ -28,10 +42,7 @@ const replaceGalleryReferences = async (
   const affectedIds = new Set([...previousIds, ...desiredIds]);
   if (affectedIds.size === 0) return;
 
-  await executor.execute({
-    text: 'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));',
-    values: [instanceId, JSON.stringify(['media.gallery', targetType, targetId])],
-  });
+  await lockGallery(executor, { instanceId, targetType, targetId });
   const { rows } = await executor.execute<MediaReferenceRow>(
     listReferencesByTargetStatement(instanceId, targetType, targetId)
   );
@@ -86,6 +97,7 @@ export const createReferenceMethods = (
   MediaRepository,
   | 'replaceReferences'
   | 'replaceGalleryReferences'
+  | 'completeGalleryContentSaveOperation'
   | 'listReferencesByAssetId'
   | 'listReferencesByTarget'
   | 'getUsageImpact'
@@ -106,6 +118,15 @@ export const createReferenceMethods = (
     }
   },
   replaceGalleryReferences: (input) => replaceGalleryReferences(executor, input),
+  async completeGalleryContentSaveOperation(input) {
+    await lockGallery(executor, input);
+    const { rows } = await executor.execute<{ outcome: 'unchanged' | 'committed' | 'denied' }>(
+      completeGalleryContentSaveOperationStatement(input)
+    );
+    if (rows[0]?.outcome === 'unchanged') return;
+    if (rows[0]?.outcome !== 'committed') throw new Error('media_content_save_gallery_conflict');
+    await replaceGalleryReferences(executor, input);
+  },
   async listReferencesByAssetId(instanceId, assetId) {
     const result = await executor.execute<MediaReferenceRow>(
       listReferencesByAssetIdStatement(instanceId, assetId)

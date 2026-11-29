@@ -16,6 +16,7 @@ import { createUploadMethods } from './upload-methods.js';
 import { createStorageMethods } from './storage-methods.js';
 import { createReferenceMethods } from './reference-methods.js';
 
+export { isMainserverGalleryContentType } from './model-types.js';
 export type * from './model-types.js';
 export type * from './repository-types.js';
 
@@ -80,7 +81,7 @@ export const mediaStatements = {
   markContentSaveOperationAbandonPending:
     content_save_finalize_statements.markContentSaveOperationAbandonPendingStatement,
   finalizeContentSaveOperationAbandoned:
-    content_save_finalize_statements.finalizeContentSaveOperationAbandonedStatement,
+    content_save_transition_statements.finalizeContentSaveOperationAbandonedStatement,
   claimContentSaveOperationRecovery:
     content_save_finalize_statements.claimContentSaveOperationRecoveryStatement,
   finalizeContentSaveOperationCleanup:

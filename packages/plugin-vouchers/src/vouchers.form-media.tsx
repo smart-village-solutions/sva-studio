@@ -4,6 +4,7 @@ import {
   isPersistableContentMediaUrl,
   isPersistableManualContentMediaUrl,
   createContentMediaUiId,
+  mainserverGalleryRowToUsage,
   type ContentMediaUsage,
 } from '@sva/studio-ui-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
@@ -62,6 +63,8 @@ const toVoucherMedia = (
   original: VoucherFormProps['draft']['mediaContents'][number] | undefined
 ) => ({
   ...original,
+  localDraft: usage.localDraft,
+  previewUrl: usage.previewUrl,
   contentType: original?.contentType ?? 'image',
   hostMediaAssetId: original?.sourceUrl.url === usage.persistentUrl ? usage.assetId : undefined,
   sourceUrl: {
@@ -86,17 +89,7 @@ export function VoucherMediaFields({ draft, change, errors }: VoucherFormProps) 
       uiId = createContentMediaUiId();
       ids.current.set(media, uiId);
     }
-    return {
-      uiId,
-      assetId: media.hostMediaAssetId,
-      persistentUrl: media.sourceUrl.url,
-      altText: media.sourceUrl.description ?? '',
-      caption: media.captionText ?? '',
-      credit: media.copyright ?? '',
-      role: 'gallery_item',
-      sortOrder,
-      referenceStatus: media.hostMediaAssetId ? 'pending' : 'synced',
-    };
+    return mainserverGalleryRowToUsage(media, uiId, sortOrder);
   });
   const addManual = (persistentUrl = '') => {
     const media = { contentType: 'image', sourceUrl: { url: persistentUrl } };
@@ -128,6 +121,7 @@ export function VoucherMediaFields({ draft, change, errors }: VoucherFormProps) 
             .filter(
               (usage) =>
                 errors.includes('mediaContents') &&
+                !usage.localDraft &&
                 !(usage.assetId
                   ? isPersistableContentMediaUrl(usage.persistentUrl)
                   : isPersistableManualContentMediaUrl(usage.persistentUrl))

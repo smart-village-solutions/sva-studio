@@ -97,6 +97,16 @@ export type MediaRepository = {
     readonly previousAssetIds: readonly string[];
     readonly assetIds: readonly string[];
   }): Promise<void>;
+  completeGalleryContentSaveOperation(input: {
+    readonly instanceId: string;
+    readonly actorSubject: string;
+    readonly operationId: string;
+    readonly targetType: string;
+    readonly targetId: string;
+    readonly originalTargetId?: string;
+    readonly previousAssetIds: readonly string[];
+    readonly assetIds: readonly string[];
+  }): Promise<void>;
   listReferencesByAssetId(
     instanceId: string,
     assetId: string
@@ -143,6 +153,13 @@ export type MediaRepository = {
     readonly targetType: string;
     readonly targetId?: string;
     readonly assetIds: readonly string[];
+  }): Promise<boolean>;
+  releaseEditorialMediaWrite(input: {
+    readonly instanceId: string;
+    readonly actorSubject: string;
+    readonly operationId: string;
+    readonly targetType: string;
+    readonly unclaimed?: boolean;
   }): Promise<boolean>;
   markContentSaveOperationOutcomeUnknown(input: {
     readonly instanceId: string;

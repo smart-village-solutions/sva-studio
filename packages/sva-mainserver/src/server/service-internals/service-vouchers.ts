@@ -131,16 +131,12 @@ const getPoiVoucherState = async (
     fingerprint: voucherSnapshotHash({ snapshot, provider: poi.dataProvider }),
   };
 };
-const getVoucherPoi = async (
-  context: VoucherServiceContext,
-  input: SvaMainserverConnectionInput & {
-    poiId: string;
-  }
-) => {
+const getVoucherPoi = async (context: VoucherServiceContext, input: SvaMainserverConnectionInput & { poiId: string }) => {
   const state = await getPoiVoucherState(context, input);
   assertVoucherPoiWritable(state.poi, state.categories);
   return state;
 };
+export class VoucherPrewriteError extends Error {}
 const writeVoucher = async (
   context: VoucherServiceContext,
   input: SvaMainserverConnectionInput & {
@@ -152,9 +148,11 @@ const writeVoucher = async (
     siblingIdentities?: Readonly<Record<string, string>>;
   }
 ) => {
-  const current = await getVoucherPoi(context, input);
+  const current = await getVoucherPoi(context, input).catch((error: unknown) => {
+    throw new VoucherPrewriteError(error instanceof Error ? error.message : 'voucher_content_conflict');
+  });
   if (current.fingerprint !== input.expectedFingerprint)
-    throw new Error('voucher_content_conflict');
+    throw new VoucherPrewriteError('voucher_content_conflict');
   const { existing, next, uuid, updated, expected } = buildVoucherWrite(current, input);
   const lunches = current.snapshot.lunches;
   // DateType returns strings, while DateInput expects booleans. Keep snapshots in read format.
@@ -164,7 +162,14 @@ const writeVoucher = async (
     vouchers: records(expected.vouchers).map(withGraphqlDateInputs),
     lunches: lunches === undefined ? undefined : records(lunches).map(withGraphqlDateInputs),
   };
-  await execute(context, input, voucherWriteDocument, 'SvaMainserverVoucherWrite', variables, false);
+  await execute(
+    context,
+    input,
+    voucherWriteDocument,
+    'SvaMainserverVoucherWrite',
+    variables,
+    false
+  );
   const refreshed = await execute<{
     pointOfInterest: unknown;
   }>(context, input, voucherPoiDocument, 'SvaMainserverVoucherPoi', { id: input.poiId });
@@ -208,7 +213,7 @@ export function buildVoucherWrite(
 ) {
   const existing = records(current.poi.vouchers);
   const index = input.voucherId ? existing.findIndex((v) => v.id === input.voucherId) : -1;
-  if (input.voucherId && index < 0) throw new Error('voucher_content_conflict');
+  if (input.voucherId && index < 0) throw new VoucherPrewriteError('voucher_content_conflict');
   const currentPayload =
     index < 0 || existing[index]?.payload == null ? {} : raw(existing[index]?.payload);
   const uuid =

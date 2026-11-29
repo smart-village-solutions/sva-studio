@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { type IdempotencyReserveResult, type IdempotencyStatus } from './types.js';
-import { withInstanceScopedDb } from './shared-runtime.js';
+import { cleanupExpiredIdempotencyKeys, withInstanceScopedDb } from './shared-runtime.js';
 
-const IDEMPOTENCY_CLEANUP_INTERVAL_MS = 60_000;
 type InstanceScopedClient = Parameters<Parameters<typeof withInstanceScopedDb>[1]>[0];
 type IdempotencyScope = Readonly<{
   instanceId: string;
@@ -20,17 +19,6 @@ const hasExpiredIdempotencyLease = (
   return (
     leaseMs !== undefined && Number.isFinite(updatedAtMs) && Date.now() - updatedAtMs >= leaseMs
   );
-};
-
-let nextCleanupAt = 0;
-
-const cleanupExpiredIdempotencyKeys = async (client: InstanceScopedClient) => {
-  const now = Date.now();
-  if (now < nextCleanupAt) {
-    return;
-  }
-  nextCleanupAt = now + IDEMPOTENCY_CLEANUP_INTERVAL_MS;
-  await client.query('DELETE FROM iam.idempotency_keys WHERE expires_at < NOW();');
 };
 
 const insertIdempotencyReservation = (

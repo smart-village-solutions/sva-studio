@@ -6,6 +6,7 @@ import { mapContentSaveOperationRow } from './rows.js';
 import { lockReferenceAssetsStatement } from './storage-reference-statements.js';
 import {
   claimEditorialMediaWriteStatement,
+  releaseEditorialMediaWriteStatement,
   markContentSaveOperationContentSavedStatement,
   markContentSaveOperationSavingContentStatement,
   markContentSaveOperationOutcomeUnknownStatement,
@@ -28,6 +29,7 @@ export const createContentSaveMethods = (
   | 'markContentSaveOperationContentSaved'
   | 'markContentSaveOperationSavingContent'
   | 'claimEditorialMediaWrite'
+  | 'releaseEditorialMediaWrite'
   | 'markContentSaveOperationOutcomeUnknown'
 > => ({
   async createContentSaveOperation(input: MediaContentSaveOperationRecord) {
@@ -83,6 +85,10 @@ export const createContentSaveMethods = (
     input: Parameters<MediaRepository['claimEditorialMediaWrite']>[0]
   ) {
     const result = await executor.execute(claimEditorialMediaWriteStatement(input));
+    return result.rowCount > 0;
+  },
+  async releaseEditorialMediaWrite(input) {
+    const result = await executor.execute(releaseEditorialMediaWriteStatement(input));
     return result.rowCount > 0;
   },
   async markContentSaveOperationOutcomeUnknown(

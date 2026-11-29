@@ -40,7 +40,8 @@ export async function authorizeConstructionSiteMedia(
   ctx: AuthenticatedRequestContext,
   site: ConstructionSiteInput,
   previousIds: readonly string[],
-  targetId?: string
+  targetId?: string,
+  mediaSaveId?: string
 ) {
   const ids = galleryAssetIds(site.mediaContents);
   if (!galleryOrderChanged(ids, previousIds)) return null;
@@ -53,6 +54,7 @@ export async function authorizeConstructionSiteMedia(
       ids,
       previousIds,
       unavailable: 'construction_site_media_unavailable',
+      mediaSaveId,
     }
   );
 }
@@ -60,11 +62,15 @@ export async function authorizeConstructionSiteMedia(
 export async function syncConstructionSiteMedia(
   actor: MainserverMutationActor,
   data: ConstructionSiteRecord,
-  previousIds: readonly string[]
+  previousIds: readonly string[],
+  mediaSave: Parameters<typeof syncGalleryMedia>[3],
+  service: Parameters<typeof syncGalleryMedia>[4]
 ) {
   return syncGalleryMedia(
     { instanceId: actor.instanceId, targetType: CONSTRUCTION_SITES_TYPE, targetId: data.id },
     data.input.mediaContents,
-    previousIds
+    previousIds,
+    mediaSave,
+    service
   );
 }

@@ -1,16 +1,20 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { ContentMediaPickerOverlay, useContentMediaPicker } from '@sva/studio-ui-react';
+import {
+  ContentMediaPickerOverlay,
+  useContentMediaPicker,
+  type MainserverGalleryMediaDraft,
+} from '@sva/studio-ui-react';
 import { useJobAccess } from './jobs.access.js';
 import type { JobInput } from './contract.js';
 
-type Media = JobInput['mediaContents'][number];
+export type JobMediaDraft = JobInput['mediaContents'][number] & MainserverGalleryMediaDraft;
 
-export function useJobMediaPicker(onSelect: (media: Media) => void, canEditContent = true) {
+export function useJobMediaPicker(onSelect: (media: JobMediaDraft) => void, canEditContent = true) {
   const { permissionActions } = useJobAccess();
   return useContentMediaPicker({
     canEditContent,
     permissionActions,
-    onSelect: ({ id, mimeType, persistentUrl, metadata }) =>
+    onSelect: ({ id, mimeType, persistentUrl, metadata, localDraft, previewUrl }) =>
       onSelect({
         contentType: mimeType?.startsWith('audio/')
           ? 'audio'
@@ -20,6 +24,7 @@ export function useJobMediaPicker(onSelect: (media: Media) => void, canEditConte
               ? 'image'
               : 'attachement',
         hostMediaAssetId: id,
+        ...(localDraft ? { localDraft, previewUrl } : {}),
         sourceUrl: { url: persistentUrl, description: metadata.altText ?? '' },
         captionText: metadata.description ?? '',
         copyright: metadata.copyright ?? '',

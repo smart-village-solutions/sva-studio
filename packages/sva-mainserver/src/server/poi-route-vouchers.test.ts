@@ -46,7 +46,11 @@ describe('voucher Studio reference preservation', () => {
     state.media.listReferencesByTarget.mockImplementation(async (_tenant, _type, id) =>
       id === '2' ? [reference] : []
     );
-    await reconcileVoucherReferences('tenant', [{ previousId: '2', id: '20' }]);
+    await reconcileVoucherReferences(
+      'tenant',
+      [{ previousId: '2', id: '20' }],
+      state.media as never
+    );
     expect(state.bind).toHaveBeenCalledWith({
       instanceId: 'tenant',
       referenceId: 'ref',
@@ -67,7 +71,7 @@ describe('voucher Studio reference preservation', () => {
       .mockResolvedValueOnce({ id: 'ref', contentId: 'core' })
       .mockResolvedValueOnce({ id: 'other-ref', contentId: 'different' });
     await expect(
-      reconcileVoucherReferences('tenant', [{ previousId: '2', id: '20' }])
+      reconcileVoucherReferences('tenant', [{ previousId: '2', id: '20' }], state.media as never)
     ).rejects.toThrow('voucher_identity_conflict');
     expect(state.bind).not.toHaveBeenCalled();
   });
@@ -118,9 +122,9 @@ describe('voucher Studio reference preservation', () => {
   it('passes the new order to the gallery repository and skips an unchanged order', async () => {
     const media = [{ hostMediaAssetId: 'B' }, { hostMediaAssetId: 'a' }];
 
-    await syncVoucherMedia('tenant', '20', media, ['b', 'A']);
+    await syncVoucherMedia('tenant', '20', media, ['b', 'A'], undefined, state.media as never);
     expect(state.media.replaceGalleryReferences).not.toHaveBeenCalled();
-    await syncVoucherMedia('tenant', '20', media, ['a', 'b']);
+    await syncVoucherMedia('tenant', '20', media, ['a', 'b'], undefined, state.media as never);
 
     expect(state.media.replaceGalleryReferences).toHaveBeenCalledExactlyOnceWith({
       instanceId: 'tenant',

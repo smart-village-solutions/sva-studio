@@ -3,14 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MainserverApiError,
-  type HostMediaUploadCheckpoint,
-  type uploadHostMediaFile,
   publishSessionAccessSnapshot,
   registerPluginTranslationResolver,
 } from '@sva/plugin-sdk';
 import { pluginVouchersTranslations } from '../src/plugin.translations.js';
 const state = vi.hoisted(() => ({
-  upload: vi.fn(),
+  mediaSave: vi.fn(),
   updateAsset: vi.fn(),
   assets: vi.fn(),
   asset: vi.fn(),
@@ -32,13 +30,13 @@ vi.mock('@sva/plugin-sdk/content-media', async (load) => {
   const actual = await load<typeof import('@sva/plugin-sdk/content-media')>();
   return {
     ...actual,
+    saveContentWithHostMediaReferences: state.mediaSave,
     listHostMediaAssets: state.assets,
     contentMediaPickerLibrary: {
       ...actual.contentMediaPickerLibrary,
-      uploadFile: state.upload,
-      updateAsset: state.updateAsset,
       getAsset: state.asset,
       getDelivery: state.delivery,
+      updateAsset: state.updateAsset,
     },
   };
 });
@@ -408,7 +406,7 @@ describe('shared editorial controls', () => {
     await waitFor(() => expect(state.prepare).toHaveBeenCalledOnce());
     expect(state.prepare.mock.calls[0][0].mediaContents[0].hostMediaAssetId).toBeUndefined();
   });
-  it('uploads an image on acceptance without saving the voucher and preserves usage metadata', async () => {
+  it('keeps the image local through picker acceptance and resolves it at voucher save', async () => {
     publishSessionAccessSnapshot({
       isResolved: true,
       assignedModules: ['vouchers'],
@@ -423,40 +421,24 @@ describe('shared editorial controls', () => {
       ],
       unscopedPermissionActions: ['vouchers.read', 'vouchers.update'],
     });
+    const operationId = preparation.preparationId;
+    const assetId = '40000000-0000-4000-8000-000000000005';
     state.assets.mockResolvedValue([]);
-    const checkpoint = {
-      initialized: {
-        assetId: 'uploaded',
-        uploadSessionId: 'session',
-        uploadUrl: 'https://storage.test/output',
-        method: 'PUT',
-        headers: {},
-        expiresAt: '2026-12-01T00:00:00Z',
-        initializedAt: '2026-10-27T10:00:00Z',
-        status: 'pending',
-      },
-      outputTransferred: true,
-      sourceTransferred: false,
-    } satisfies HostMediaUploadCheckpoint;
-    state.upload
-      .mockImplementationOnce(async (input: Parameters<typeof uploadHostMediaFile>[0]) => {
-        input.onCheckpoint?.(checkpoint);
-        throw new Error('offline');
-      })
-      .mockResolvedValueOnce({ assetId: 'uploaded' });
-    state.asset.mockResolvedValue({
-      id: 'uploaded',
-      storageKey: 'media/new.jpg',
-      fileName: 'new.jpg',
-      mimeType: 'image/jpeg',
-      visibility: 'public',
-      metadata: { title: 'New', tags: [] },
-    });
-    state.delivery.mockResolvedValue({
-      isPublicUrl: true,
-      deliveryUrl: 'https://example.org/uploaded.jpg',
-    });
-    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:voucher-upload');
+    state.prepare.mockResolvedValueOnce({ data: { ...preparation, requiresReset: false } });
+    state.mediaSave.mockImplementationOnce(async (input) => ({
+      status: 'complete',
+      saved: await input.saveContent(
+        [
+          {
+            draftId: input.drafts[0].draftId,
+            assetId,
+            persistentUrl: 'https://example.org/uploaded.jpg',
+          },
+        ],
+        { operationId }
+      ),
+    }));
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:voucher-local-save');
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     render(<VoucherEditor id="2" />);
     fireEvent.click(await screen.findByRole('button', { name: labels.media.add }));
@@ -465,33 +447,42 @@ describe('shared editorial controls', () => {
     fireEvent.change(await screen.findByLabelText(labels.messages.mediaPickerAltText), {
       target: { value: 'Gutscheinbild' },
     });
-    expect(state.upload).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: labels.messages.mediaPickerUseMedia }));
-    await screen.findAllByText(labels.messages.mediaPickerMetadataSaveError);
-    expect(screen.getByLabelText(labels.messages.mediaPickerAltText)).toHaveProperty(
-      'value',
-      'Gutscheinbild'
-    );
     fireEvent.click(screen.getByRole('button', { name: labels.messages.mediaPickerUseMedia }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByLabelText(labels.media.url)).toHaveProperty(
-      'value',
-      'https://example.org/uploaded.jpg'
-    );
-    expect(screen.getByLabelText(labels.messages.mediaPickerAltText)).toHaveProperty(
-      'value',
-      'Gutscheinbild'
-    );
-    expect(state.upload).toHaveBeenLastCalledWith(
+    expect(state.mediaSave).not.toHaveBeenCalled();
+    expect(state.prepare).not.toHaveBeenCalled();
+    expect(revokeUrl).not.toHaveBeenCalledWith('blob:voucher-local-save');
+
+    fireEvent.click(screen.getByRole('button', { name: labels.actions.update }));
+    await waitFor(() => expect(state.commit).toHaveBeenCalledOnce());
+    expect(state.mediaSave).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        file,
-        checkpoint,
-        metadata: expect.objectContaining({ altText: 'Gutscheinbild' }),
+        drafts: [
+          expect.objectContaining({
+            file,
+            metadata: expect.objectContaining({ altText: 'Gutscheinbild' }),
+          }),
+        ],
       })
     );
-    expect(state.prepare).not.toHaveBeenCalled();
-    expect(state.commit).not.toHaveBeenCalled();
-    expect(revokeUrl).toHaveBeenCalledWith('blob:voucher-upload');
+    expect(state.commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaContents: [
+          {
+            contentType: 'image',
+            hostMediaAssetId: assetId,
+            sourceUrl: { url: 'https://example.org/uploaded.jpg', description: 'Gutscheinbild' },
+            captionText: '',
+            copyright: '',
+          },
+        ],
+      }),
+      '2',
+      expect.objectContaining({ preparationId: operationId }),
+      'user',
+      operationId
+    );
+    await waitFor(() => expect(revokeUrl).toHaveBeenCalledWith('blob:voucher-local-save'));
     createUrl.mockRestore();
     revokeUrl.mockRestore();
   });

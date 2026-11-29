@@ -1,4 +1,6 @@
 import type { SqlStatement } from '../iam/repositories/types.js';
+import { mainserverGalleryContentTypes } from './model-types.js';
+import type { MediaRepository } from './repository-types.js';
 
 export const markContentSaveOperationAbandonPendingStatement = (input: {
   readonly instanceId: string;
@@ -15,32 +17,16 @@ WHERE id = $1::uuid
   AND instance_id = $2
   AND actor_subject = $3
   AND status IN ('preparing', 'uploading', 'saving_content', 'abandon_pending')
+  AND (target_type <> ALL($5::text[]) OR editorial_write_claimed_at IS NULL)
 RETURNING id;
 `,
-  values: [input.operationId, input.instanceId, input.actorSubject, input.errorCode ?? null],
-});
-
-export const finalizeContentSaveOperationAbandonedStatement = (input: {
-  readonly instanceId: string;
-  readonly operationId: string;
-  readonly actorSubject: string;
-}): SqlStatement => ({
-  text: `
-UPDATE iam.media_content_save_operations AS operation
-SET status = 'abandoned',
-    updated_at = NOW()
-WHERE operation.id = $1::uuid
-  AND operation.instance_id = $2
-  AND operation.actor_subject = $3
-  AND operation.status IN ('abandon_pending', 'abandoned')
-  AND NOT EXISTS (
-    SELECT 1
-    FROM iam.media_assets AS asset
-    WHERE asset.provisional_operation_id = operation.id
-  )
-RETURNING id;
-`,
-  values: [input.operationId, input.instanceId, input.actorSubject],
+  values: [
+    input.operationId,
+    input.instanceId,
+    input.actorSubject,
+    input.errorCode ?? null,
+    mainserverGalleryContentTypes,
+  ],
 });
 
 export const claimContentSaveOperationRecoveryStatement = (input: {
@@ -173,4 +159,94 @@ WITH eligible_operation AS (
 SELECT EXISTS(SELECT 1 FROM finalized) AS successful;
 `,
   values: [input.operationId, input.instanceId, input.actorSubject],
+});
+
+const completeGalleryContentSaveOperationSql = `
+WITH operation AS (
+  SELECT id, target_id, status
+  FROM iam.media_content_save_operations
+  WHERE id = $1::uuid
+    AND instance_id = $2
+    AND actor_subject = $3
+    AND target_type = $4
+    AND editorial_write_claimed_at IS NOT NULL
+  FOR UPDATE
+), eligible AS (
+  SELECT id FROM operation
+  WHERE status IN ('saving_content', 'outcome_unknown', 'reconciliation_required')
+    AND target_id IS NOT DISTINCT FROM $5::text
+    AND EXISTS (
+      SELECT 1 FROM iam.media_assets AS asset
+      WHERE asset.instance_id = $2
+        AND asset.provisional_operation_id = operation.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM iam.media_assets AS asset
+      WHERE asset.instance_id = $2
+        AND asset.provisional_operation_id = operation.id
+        AND (
+          asset.provisional_owner_subject IS DISTINCT FROM $3::text
+          OR asset.lifecycle_status <> 'provisional'
+          OR asset.visibility <> 'public'
+          OR asset.upload_status <> 'processed'
+          OR asset.processing_status <> 'ready'
+          OR asset.deletion_pending
+          OR NOT (asset.id = ANY($7::uuid[]))
+          OR NOT EXISTS (
+            SELECT 1 FROM iam.media_content_save_operation_references AS reference
+            WHERE reference.instance_id = $2
+              AND reference.operation_id = operation.id
+              AND reference.asset_id = asset.id
+              AND reference.role = 'gallery_item'
+          )
+        )
+    )
+), activated AS (
+  UPDATE iam.media_assets AS asset
+  SET lifecycle_status = 'active',
+      provisional_operation_id = NULL,
+      provisional_owner_subject = NULL,
+      provisional_draft_id = NULL,
+      provisional_expires_at = NULL,
+      updated_at = NOW()
+  FROM eligible
+  WHERE asset.instance_id = $2
+    AND asset.provisional_operation_id = eligible.id
+  RETURNING asset.id
+), committed AS (
+  UPDATE iam.media_content_save_operations AS saved
+  SET target_id = $6,
+      status = 'committed',
+      error_code = NULL,
+      updated_at = NOW()
+  WHERE saved.id IN (SELECT id FROM eligible)
+    AND EXISTS (SELECT 1 FROM activated)
+  RETURNING saved.id, saved.instance_id
+), released AS (
+  DELETE FROM iam.media_content_save_operation_references AS reference
+  USING committed
+  WHERE reference.operation_id = committed.id
+    AND reference.instance_id = committed.instance_id
+)
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM operation WHERE status = 'committed' AND target_id = $6::text)
+    THEN 'unchanged'
+  WHEN EXISTS (SELECT 1 FROM committed) THEN 'committed'
+  ELSE 'denied'
+END AS outcome;
+`;
+
+export const completeGalleryContentSaveOperationStatement = (
+  input: Parameters<MediaRepository['completeGalleryContentSaveOperation']>[0]
+): SqlStatement => ({
+  text: completeGalleryContentSaveOperationSql,
+  values: [
+    input.operationId,
+    input.instanceId,
+    input.actorSubject,
+    input.targetType,
+    input.originalTargetId ?? null,
+    input.targetId,
+    [...new Set(input.assetIds)].sort(),
+  ],
 });

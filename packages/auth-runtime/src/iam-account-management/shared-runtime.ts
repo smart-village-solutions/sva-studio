@@ -228,3 +228,40 @@ export const withInstanceScopedDb = async <T>(
   instanceId: string,
   work: (client: QueryClient) => Promise<T>
 ): Promise<T> => withResolvedInstanceDb(resolvePool, instanceId, work);
+
+const IDEMPOTENCY_CLEANUP_INTERVAL_MS = 60_000;
+let nextCleanupAt = 0;
+
+export const cleanupExpiredIdempotencyKeys = async (client: QueryClient) => {
+  const now = Date.now();
+  if (now < nextCleanupAt) {
+    return;
+  }
+  nextCleanupAt = now + IDEMPOTENCY_CLEANUP_INTERVAL_MS;
+  // Preserve the original readback evidence while a Mainserver gallery write is unresolved.
+  await client.query(`
+DELETE FROM iam.idempotency_keys AS key
+WHERE key.expires_at < NOW()
+  AND NOT EXISTS (
+    SELECT 1 FROM iam.mainserver_mutation_journal AS pending
+    WHERE pending.instance_id = key.instance_id
+      AND pending.actor_account_id = key.actor_account_id
+      AND pending.operation_external_id = key.idempotency_key
+      AND pending.gallery_write_scope IS NOT NULL
+      AND pending.gallery_write_outcome IS NULL
+      AND CASE pending.content_type
+        WHEN 'jobs.job' THEN key.endpoint IN (
+          'mainserver:jobs:expected', 'mainserver:jobs:write',
+          'mainserver:jobs:delete:expected', 'mainserver:jobs:delete:write'
+        )
+        WHEN 'construction-sites.construction-site' THEN key.endpoint IN (
+          'mainserver:construction-sites:expected', 'mainserver:construction-sites:write'
+        )
+        WHEN 'vouchers.voucher' THEN key.endpoint IN (
+          '/api/v1/mainserver/vouchers:prepare', '/api/v1/mainserver/vouchers:commit'
+        )
+        ELSE FALSE
+      END
+  );
+`);
+};

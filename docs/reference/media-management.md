@@ -86,7 +86,7 @@ Der Mülleimer-Button oben rechts an jeder Medienkarte entfernt ausschließlich 
 
 Ladezustand, leerer Bestand und ein fehlgeschlagener Bibliotheksabruf werden getrennt angezeigt. Bei einem Fehler bleibt ein bereits geladener Bestand erhalten; der Abruf kann im Dialog wiederholt werden. Eine fehlgeschlagene Auswahl eines anderen Bibliotheksbildes darf das vorherige Bild nicht als neue Auswahl anbieten. Lokale Dateientwürfe bleiben bei fehlgeschlagenem Ersatz erhalten.
 
-Die Auswahlprüfung verwendet die dauerhafte Auslieferungsadresse; die Vorschau ist optional und dient ausschließlich der Darstellung. Der Gutschein-Upload wird bei der Übernahme in die Mediathek gespeichert, bevor der bestehende Gutschein-Vorbereitungs- und Bestätigungsablauf startet; siehe [Gutscheine](vouchers.md).
+Die Auswahlprüfung verwendet die dauerhafte Auslieferungsadresse; die Vorschau ist optional und dient ausschließlich der Darstellung. Bei Stellenanzeigen, Baustellen und Gutscheinen bleiben neu übernommene Bilder bis zum Speichern des Inhalts im Formular. Entfernen oder Verlassen des Formulars vor dem Speichern verwirft den lokalen Entwurf.
 
 Bei News, Events und Generic Items bleibt eine ausdrücklich leere Bildliste beim Speichern erhalten, damit das Entfernen des letzten Bildes nicht als „unverändert“ interpretiert wird. Nach bestätigter Veranstaltungslöschung und unabhängigem Readback werden die Host-Medienreferenzen entfernt. Kann der Abschluss oder die Referenzbereinigung nicht bestätigt werden, bleibt die vorhandene Mutation als abzugleichen markiert; die Oberfläche meldet keinen uneingeschränkten Löscherfolg.
 
@@ -107,7 +107,7 @@ Aktuelle Rollen im MVP:
 
 Die Rollen werden im jeweiligen Plugin über den hostseitigen Media-Picker ausgewählt.
 
-Gutscheine, Stellenanzeigen und Baustellen speichern die Reihenfolge ihrer Bibliotheksbilder in den Galeriereferenzen. Beim Umsortieren behalten bestehende Galerieeinträge ihre Referenz-ID. Andere Medienrollen am selben Inhalt bleiben auch dann erhalten, wenn sie auf dasselbe Asset verweisen. Galerieänderungen erfordern die bestehenden Lese- und Referenzrechte. Neu verknüpfte Assets müssen öffentlich und fertig verarbeitet sein. Vorläufige oder zur Löschung vorgemerkte Assets können nicht neu verknüpft werden.
+Gutscheine, Stellenanzeigen und Baustellen speichern die Reihenfolge ihrer Bibliotheksbilder in den Galeriereferenzen. Beim Umsortieren behalten bestehende Galerieeinträge ihre Referenz-ID. Andere Medienrollen am selben Inhalt bleiben auch dann erhalten, wenn sie auf dasselbe Asset verweisen. Galerieänderungen erfordern die bestehenden Lese- und Referenzrechte. Neu verknüpfte Assets müssen öffentlich und fertig verarbeitet sein. Der Server akzeptiert vorläufige Uploads nur für den zugehörigen Speichervorgang desselben Mandanten und Nutzers. Nach bestätigtem Fach-Write aktiviert er die Medien und aktualisiert die Galerie in derselben Transaktion. Bei unklarem Fach-Write prüft der Wiederanlauf denselben Vorgang mit dem ursprünglich erwarteten Inhaltsstand. Weitere Galerie-Speichervorgänge für denselben Inhalt beziehungsweise denselben Gutschein-POI bleiben bis zum geklärten Ergebnis gesperrt. Zur Löschung vorgemerkte Assets sind von neuen Verknüpfungen ausgeschlossen.
 
 ## Nutzungstransparenz
 

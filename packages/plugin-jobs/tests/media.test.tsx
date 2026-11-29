@@ -6,7 +6,7 @@ const host = vi.hoisted(() => ({
   assets: vi.fn(),
   asset: vi.fn(),
   delivery: vi.fn(),
-  upload: vi.fn(),
+  mediaSave: vi.fn(),
   update: vi.fn(),
   usage: null as unknown,
 }));
@@ -18,13 +18,13 @@ vi.mock('@sva/plugin-sdk/content-media', async (original) => {
   const actual = await original<typeof import('@sva/plugin-sdk/content-media')>();
   return {
     ...actual,
+    saveContentWithHostMediaReferences: host.mediaSave,
     useContentMediaTranslation: () => (key: string) => key,
     listHostMediaAssets: host.assets,
     contentMediaPickerLibrary: {
       ...actual.contentMediaPickerLibrary,
       getAsset: host.asset,
       getDelivery: host.delivery,
-      uploadFile: host.upload,
       updateAsset: host.update,
     },
   };
@@ -77,7 +77,7 @@ describe('Job media integration', () => {
     await act(async () => result.current.picker.selectAsset(libraryAsset));
     expect(result.current.picker.canConfirmSelection).toBe(true);
     await act(async () => result.current.picker.confirmSelection());
-    expect(host.upload).not.toHaveBeenCalled();
+    expect(host.mediaSave).not.toHaveBeenCalled();
     expect(select).toHaveBeenCalledWith(
       expect.objectContaining({
         hostMediaAssetId: 'asset-1',
@@ -108,41 +108,25 @@ describe('Job media integration', () => {
     expect(result.current.libraryStatus.error).toBe(false);
   });
 
-  it('retains the upload checkpoint when public delivery is unavailable and retries selection', async () => {
-    const uploadCheckpoint = { assetId: 'asset-1' };
-    host.upload
-      .mockImplementationOnce(async (input) => {
-        input.onCheckpoint(uploadCheckpoint);
-        return { assetId: 'asset-1' };
-      })
-      .mockResolvedValueOnce({ assetId: 'asset-1' });
-    host.delivery.mockResolvedValueOnce({ isPublicUrl: false });
+  it('keeps selected files and edited metadata local until the content is saved', async () => {
     const select = vi.fn();
     const { result } = renderHook(() => useJobMediaPicker(select));
     const file = new File(['image'], 'image.png', { type: 'image/png' });
     await act(async () => result.current.picker.uploadFile(file));
-    expect(host.upload).not.toHaveBeenCalled();
     act(() => result.current.picker.updateMetadataField('altText', 'Draft alt text'));
     await act(async () => result.current.picker.confirmSelection());
 
-    expect(select).not.toHaveBeenCalled();
-    expect(result.current.picker.errorCode).toBe('metadata_save_failed');
-    expect(result.current.isUploadInitialized).toBe(true);
-
-    await act(async () => result.current.picker.confirmSelection());
-    expect(host.upload).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        visibility: 'public',
-        mediaType: 'image',
-        checkpoint: uploadCheckpoint,
-        metadata: expect.objectContaining({ altText: 'Draft alt text' }),
-      })
-    );
+    expect(host.mediaSave).not.toHaveBeenCalled();
+    expect(host.delivery).not.toHaveBeenCalled();
     expect(select).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        hostMediaAssetId: 'asset-1',
-        sourceUrl: { url: 'https://cdn.test/image.png', description: 'Draft alt text' },
+        hostMediaAssetId: undefined,
+        previewUrl: expect.stringMatching(/^blob:/),
+        sourceUrl: { url: '', description: 'Draft alt text' },
+        localDraft: expect.objectContaining({
+          file,
+          metadata: expect.objectContaining({ altText: 'Draft alt text' }),
+        }),
       })
     );
   });

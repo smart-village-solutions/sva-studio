@@ -3,10 +3,9 @@ import {
   isPersistableContentMediaUrl,
   isPersistableManualContentMediaUrl,
 } from '@sva/studio-ui-react';
-import { MainserverApiError } from '@sva/plugin-sdk';
+import { MainserverApiError, readMainserverMutationFailureOutcome } from '@sva/plugin-sdk';
 import {
   changeVoucherVisibility,
-  commitVoucher,
   getVoucher,
   prepareVoucher,
   reconcileVoucher,
@@ -18,6 +17,7 @@ import {
   voucherToDraft,
   type VoucherDraft,
 } from './vouchers.form-model.js';
+import { saveVoucherEditor, saveVoucherGallery } from './vouchers.editor-save.js';
 import type { VoucherEditorState } from './vouchers.editor-state.js';
 export const changeVoucherEditor = <K extends keyof VoucherDraft>(
   state: VoucherEditorState,
@@ -30,88 +30,14 @@ export const changeVoucherEditor = <K extends keyof VoucherDraft>(
   state.setMessage('');
   state.setDraft((previous) => ({ ...previous, [key]: value }));
 };
-export const saveVoucherEditor = async (
-  state: VoucherEditorState,
-  navigate: ReturnType<typeof useNavigate>,
-  prepared: VoucherPreparation
-) => {
-  state.setBusy(true);
-  state.setFailure('');
-  const revision = state.guard.captureRevision();
-  // Keep the server-issued identity in this tab before sending the destructive request.
-  const pendingKey = `voucher-pending:${state.principal}:${state.id ?? 'new'}`;
-  try {
-    sessionStorage.setItem(
-      pendingKey,
-      JSON.stringify({ preparationId: prepared.preparationId, payloadHash: prepared.payloadHash })
-    );
-    const response = await commitVoucher(
-      parseVoucherDraft(state.draft),
-      state.id,
-      prepared,
-      state.principal
-    );
-    sessionStorage.removeItem(pendingKey);
-    state.setUnknown(false);
-    state.setPreparation(null);
-    if (state.guard.acknowledgeSaved(revision)) {
-      state.setDraft(voucherToDraft(response.data));
-      state.setSavedDraft(JSON.stringify(voucherToDraft(response.data)));
-      state.setDirty(false);
-    }
-    state.setRecord(response.data);
-    state.setBaseFingerprint(response.data.contentFingerprint);
-    state.setFetchedAt(new Date().toISOString());
-    state.setMessage(state.t(response.meta.reset ? 'messages.savedReset' : 'messages.saved'));
-    if (response.data.id !== state.id) {
-      try {
-        await navigate({ to: '/admin/vouchers/$id', params: { id: response.data.id } });
-      } catch {
-        state.setFailure(state.t('messages.savedNavigation'));
-      }
-    }
-  } catch (error) {
-    if (
-      error instanceof MainserverApiError &&
-      [
-        'forbidden',
-        'voucher_invalid_input',
-        'voucher_content_conflict',
-        'voucher_confirmation_required',
-        'voucher_no_changes',
-        'voucher_media_unavailable',
-        'voucher_ownership_conflict',
-        'voucher_snapshot_incomplete',
-        'voucher_poi_provider_unsupported',
-        'voucher_inactive_categories',
-        'voucher_dependents_unsupported',
-        'voucher_identity_conflict',
-        'csrf_validation_failed',
-      ].includes(error.code)
-    ) {
-      sessionStorage.removeItem(pendingKey);
-      state.setPreparation(null);
-      state.setUnknown(false);
-      state.setFailure(
-        error.code.startsWith('voucher_')
-          ? state.t(`errors.${error.code}`)
-          : state.t('messages.error')
-      );
-    } else {
-      state.setPreparation(null);
-      state.setUnknown(true);
-      state.setFailure(state.t('messages.unknown'));
-    }
-  } finally {
-    state.setBusy(false);
-  }
-};
 export const prepareVoucherEditor = async (
   state: VoucherEditorState,
-  save: (prepared: VoucherPreparation) => Promise<void>
+  save: (prepared: VoucherPreparation) => Promise<void>,
+  navigate: ReturnType<typeof useNavigate>
 ) => {
   const invalidMediaIndex = state.draft.mediaContents.findIndex(
     (media) =>
+      !media.localDraft &&
       !(media.hostMediaAssetId
         ? isPersistableContentMediaUrl(media.sourceUrl.url)
         : isPersistableManualContentMediaUrl(media.sourceUrl.url))
@@ -135,6 +61,10 @@ export const prepareVoucherEditor = async (
   state.setFailure('');
   state.setMessage('');
   try {
+    if (state.draft.mediaContents.some((row) => row.localDraft)) {
+      await saveVoucherGallery(state, navigate);
+      return;
+    }
     const result = await prepareVoucher(
       parseVoucherDraft(state.draft),
       state.id,
@@ -159,8 +89,8 @@ export const reconcileVoucherEditor = async (
 ) => {
   state.setBusy(true);
   state.setFailure('');
+  const key = `voucher-pending:${state.principal}:${state.id ?? 'new'}`;
   try {
-    const key = `voucher-pending:${state.principal}:${state.id ?? 'new'}`;
     const pending: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (
       !pending ||
@@ -191,8 +121,13 @@ export const reconcileVoucherEditor = async (
         state.setFailure(state.t('messages.savedNavigation'));
       }
     }
-  } catch {
-    state.setFailure(state.t('messages.unknown'));
+  } catch (error) {
+    if (error instanceof MainserverApiError && error.code === 'gallery_write_rejected' &&
+      readMainserverMutationFailureOutcome(error) === 'not_applied') {
+      sessionStorage.removeItem(key);
+      state.setUnknown(false);
+      state.setFailure(state.t('errors.voucher_content_conflict'));
+    } else state.setFailure(state.t('messages.unknown'));
   } finally {
     state.setBusy(false);
   }
@@ -244,7 +179,7 @@ export function useVoucherEditorActions(state: VoucherEditorState) {
     save,
     change: <K extends keyof VoucherDraft>(key: K, value: VoucherDraft[K]) =>
       changeVoucherEditor(state, key, value),
-    prepare: () => prepareVoucherEditor(state, save),
+    prepare: () => prepareVoucherEditor(state, save, navigate),
     reconcile: () => reconcileVoucherEditor(state, navigate),
     refresh: () => refreshVoucherEditor(state),
     toggle: () => toggleVoucherEditor(state),

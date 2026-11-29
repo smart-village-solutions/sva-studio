@@ -25,6 +25,15 @@ export type MediaAssetRecord = {
   readonly updatedAt?: string;
 };
 
+export const mainserverGalleryContentTypes = [
+  'jobs.job',
+  'construction-sites.construction-site',
+  'vouchers.voucher',
+] as const;
+
+export const isMainserverGalleryContentType = (targetType: string): boolean =>
+  mainserverGalleryContentTypes.some((galleryType) => galleryType === targetType);
+
 export type MediaContentSaveOperationStatus =
   | 'preparing'
   | 'uploading'

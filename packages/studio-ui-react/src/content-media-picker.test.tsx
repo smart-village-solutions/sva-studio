@@ -157,38 +157,21 @@ describe('shared content media picker', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('uses the saved checkpoint if delivery is unavailable after the upload', async () => {
-    const checkpoint = { assetId: image.id };
+  it('returns the reviewed local file for content save without starting an upload', async () => {
     const onSelect = vi.fn();
-    host.uploadFile
-      .mockImplementationOnce(async (input) => {
-        input.onCheckpoint(checkpoint);
-        return { assetId: image.id };
-      })
-      .mockResolvedValueOnce({ assetId: image.id });
-    host.getDelivery.mockResolvedValueOnce({ isPublicUrl: false });
     const { result } = renderHook(() => useContentMediaPicker({ ...baseOptions, onSelect }));
     const file = new File(['image'], 'hero.png', { type: 'image/png' });
     await act(async () => result.current.picker.uploadFile(file));
+    await act(async () => result.current.picker.confirmSelection(['photo']));
+
     expect(host.uploadFile).not.toHaveBeenCalled();
-
-    await act(async () => result.current.picker.confirmSelection(['photo']));
-    expect(result.current.isUploadInitialized).toBe(true);
-    expect(onSelect).not.toHaveBeenCalled();
-    await act(async () => result.current.picker.confirmSelection(['photo']));
-
-    expect(host.uploadFile).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        file,
-        checkpoint,
-        metadata: expect.objectContaining({ tags: ['photo'] }),
-      })
-    );
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        id: image.id,
-        persistentUrl: delivery.deliveryUrl,
+        persistentUrl: '',
+        localDraft: expect.objectContaining({
+          file,
+          metadata: expect.objectContaining({ tags: ['photo'] }),
+        }),
       })
     );
   });

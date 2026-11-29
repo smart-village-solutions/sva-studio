@@ -43,6 +43,8 @@ export class ConstructionSiteWriteError extends Error {
   }
 }
 
+export class ConstructionSitePrewriteError extends Error {}
+
 const execute = async <T>(
   context: Context,
   input: SvaMainserverConnectionInput,
@@ -181,11 +183,16 @@ const writeConstructionSite = async (
   input: SvaMainserverConnectionInput & { prepared: ConstructionSitePreparedWrite }
 ) => {
   const { prepared } = input;
-  if (prepared.id) {
-    const current = await getConstructionSite(context, { ...input, siteId: prepared.id });
-    assertConstructionSiteWritable(current.item);
-    if (constructionSiteFingerprint(current.item) !== prepared.fingerprint)
-      throw new ConstructionSiteWriteError('construction_site_content_conflict');
+  try {
+    if (prepared.id) {
+      const current = await getConstructionSite(context, { ...input, siteId: prepared.id });
+      assertConstructionSiteWritable(current.item);
+      if (constructionSiteFingerprint(current.item) !== prepared.fingerprint)
+        throw new ConstructionSitePrewriteError('construction_site_content_conflict');
+    }
+  } catch (error) {
+    if (error instanceof ConstructionSitePrewriteError) throw error;
+    throw new ConstructionSitePrewriteError('construction_site_prewrite_failed');
   }
   const response = await execute<{ createGenericItem: { id: string } | null }>(
     context,

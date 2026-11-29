@@ -7,28 +7,37 @@ import {
   withExternalContentMutationLock,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
-import { jobInputSchema } from './jobs-contract.js';
+import { jobInputSchema, JOBS_TYPE, type JobInput } from './jobs-contract.js';
+import {
+  galleryWriteConflict,
+  reserveGalleryWrite,
+  readGalleryMediaSaveId,
+  rejectGalleryWrite,
+} from './gallery-media.js';
 import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import { jobLocalAccess, authorizeJobMedia } from './jobs-route-access.js';
 import { jobFingerprint } from './jobs-snapshot.js';
-import { voucherSnapshotHash } from './vouchers-snapshot.js';
+import { raw, voucherSnapshotHash } from './vouchers-snapshot.js';
 import {
   getSvaMainserverJob,
   prepareSvaMainserverJob,
   writeSvaMainserverJob,
   loadSvaMainserverDataProviderIdentity,
 } from './service.js';
-import {
-  JobPrewriteError,
-  JobWriteError,
-  type JobPreparedWrite,
-} from './service-internals/service-jobs.js';
+import { JobPrewriteError, JobWriteError } from './service-internals/service-jobs.js';
 import {
   finalizeMainserverMutation,
   resolveMainserverMutationActor,
   type MainserverMutationActor,
 } from './mutation-principal.js';
-import { endpoint, authorizeWrite, finish, recover, type Scope } from './jobs-route-recovery.js';
+import {
+  endpoint,
+  authorizeWrite,
+  finish,
+  recover,
+  type Scope,
+  type PreparedWrite,
+} from './jobs-route-recovery.js';
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const writeSchema = z.object({ job: jobInputSchema, baseFingerprint: hex.optional() }).strict();
 const recoverSchema = z.object({ recover: z.literal(true), inputHash: hex }).strict();
@@ -78,12 +87,18 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
       return withMutationNotApplied(errorJson(400, 'job_invalid_input', 'job_invalid_input'));
     const prepared = await prepareWrite(actor, parsed.data, id);
     if (isResponse(prepared)) return withMutationNotApplied(prepared);
+    const mediaSaveId = readGalleryMediaSaveId(request);
+    if (mediaSaveId && mediaSaveId !== actor.operationExternalId)
+      return withMutationNotApplied(
+        errorJson(409, 'job_media_unavailable', 'job_media_unavailable')
+      );
     const media = await authorizeJobMedia(
       ctx,
       actor,
       parsed.data.job,
       prepared.previousMediaIds,
-      id
+      id,
+      mediaSaveId
     );
     if (isResponse(media)) return withMutationNotApplied(media);
     const providerAuthorization = await authorizeWrite(actor, prepared);
@@ -94,7 +109,8 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
       actor,
       scope,
       operationHash(actor, createHash('sha256').update(text).digest('hex'), id),
-      prepared,
+      { ...prepared, mediaSaveId },
+      parsed.data.job.mediaContents,
       id
     );
   } catch (error) {
@@ -111,7 +127,8 @@ async function executeWrite(
   actor: MainserverMutationActor,
   scope: Scope,
   hash: string,
-  prepared: JobPreparedWrite & Readonly<{ providerId: string }>,
+  prepared: PreparedWrite & Readonly<{ providerId: string }>,
+  media: JobInput['mediaContents'],
   id?: string
 ) {
   const reservation = await reserveIdempotency({
@@ -135,17 +152,42 @@ async function executeWrite(
     payloadHash: hash,
   });
   if (attempt.status !== 'reserved') return recover(ctx, actor, scope, hash, id);
+  const mediaTarget = {
+    targetType: JOBS_TYPE,
+    targetId: id,
+    previousOperationId: prepared.galleryPredecessor,
+  };
+  if (
+    !(await reserveGalleryWrite(
+      actor,
+      mediaTarget,
+      prepared.mediaSaveId
+        ? { operationId: prepared.mediaSaveId, actorSubject: ctx.user.id, media }
+        : undefined
+    ))
+  )
+    return galleryWriteConflict('job_content_conflict');
+
   try {
     const data = await withExternalContentMutationLock({
       instanceId: actor.instanceId,
       referenceId: `GenericItem:jobs-provider:${createHash('sha256').update(prepared.providerId).digest('hex')}`,
       execute: () => writeSvaMainserverJob({ ...actor, prepared }),
     });
-    return await finish(actor, data, prepared);
+    return await finish(ctx, actor, data, prepared);
   } catch (error) {
     const conflict = error instanceof JobPrewriteError;
     const providerId = error instanceof JobWriteError ? error.providerId : undefined;
     const code = conflict ? (error as JobPrewriteError).message : 'job_outcome_unknown';
+    if (conflict)
+      await rejectGalleryWrite(
+        actor,
+        JOBS_TYPE,
+        prepared.mediaSaveId
+          ? { operationId: prepared.mediaSaveId, actorSubject: ctx.user.id }
+          : undefined
+      );
+
     await finalizeMainserverMutation({
       actor,
       providerOutcome: conflict ? 'failed' : providerId ? 'succeeded' : 'unknown',
@@ -169,8 +211,10 @@ async function prepareWrite(
   if (current && input.baseFingerprint !== jobFingerprint(current.item))
     return errorJson(409, 'job_content_conflict', 'job_content_conflict');
   const prepared = prepareSvaMainserverJob(input.job, actor.operationExternalId, current?.item);
+  const predecessor = raw(current?.item.payload ?? {}).studioJobOperation;
   return {
     ...prepared,
+    galleryPredecessor: typeof predecessor === 'string' ? predecessor : undefined,
     providerId:
       prepared.providerId ?? (await loadSvaMainserverDataProviderIdentity(actor)).dataProvider.id,
   };

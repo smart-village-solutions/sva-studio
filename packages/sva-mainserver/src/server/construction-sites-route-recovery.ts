@@ -4,6 +4,7 @@ import {
   CONSTRUCTION_SITES_TYPE,
   type ConstructionSiteRecord,
 } from './construction-sites-contract.js';
+import { finishGalleryWrite, readGalleryWriteRejection } from './gallery-media.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import {
   authorizeConstructionSiteMedia,
@@ -31,6 +32,8 @@ const preparedSchema = z
     fingerprint: hex.optional(),
     providerId: z.string().optional(),
     previousMediaIds: z.array(z.string()),
+    mediaSaveId: z.string().uuid().optional(),
+    galleryPredecessor: z.string().optional(),
     expected: z.record(z.string(), z.unknown()),
   })
   .strict();
@@ -83,12 +86,17 @@ export async function authorizeWrite(
   });
 }
 
+export type PreparedWrite = ConstructionSitePreparedWrite &
+  Readonly<{ mediaSaveId?: string; galleryPredecessor?: string }>;
+
 export async function finish(
+  ctx: AuthenticatedRequestContext,
   actor: MainserverMutationActor,
   data: ConstructionSiteRecord,
-  prepared: ConstructionSitePreparedWrite
+  prepared: PreparedWrite
 ) {
   let partial = false;
+  let gallerySettled = false;
   try {
     if (!prepared.id) {
       const binding = await recordCreatedMainserverDataProvider({
@@ -100,7 +108,22 @@ export async function finish(
       });
       partial = binding.outcome === 'conflict' || binding.outcome === 'reconciliation_required';
     }
-    await syncConstructionSiteMedia(actor, data, prepared.previousMediaIds);
+    await finishGalleryWrite(actor, CONSTRUCTION_SITES_TYPE, (service) =>
+      syncConstructionSiteMedia(
+        actor,
+        data,
+        prepared.previousMediaIds,
+        prepared.mediaSaveId
+          ? {
+              operationId: prepared.mediaSaveId,
+              actorSubject: ctx.user.id,
+              originalTargetId: prepared.id,
+            }
+          : undefined,
+        service
+      )
+    );
+    gallerySettled = true;
     await finalizeMainserverMutation({
       actor,
       providerOutcome: 'succeeded',
@@ -120,6 +143,15 @@ export async function finish(
       observedDataProviderId: data.dataProvider?.id,
       lastErrorCode: 'construction_site_follow_up_failed',
     }).catch(() => undefined);
+  }
+  if (!gallerySettled && prepared.mediaSaveId) {
+    const response = errorJson(
+      409,
+      'construction_site_outcome_unknown',
+      'construction_site_outcome_unknown'
+    );
+    response.headers.set('x-sva-mainserver-entity-id', data.id);
+    return response;
   }
   return mutationReply(data, prepared.id ? 'update' : 'create', partial);
 }
@@ -145,6 +177,8 @@ export async function recover(
       'construction_site_content_conflict',
       'construction_site_content_conflict'
     );
+  const rejection = await readGalleryWriteRejection(actor, CONSTRUCTION_SITES_TYPE);
+  if (rejection) return rejection;
   const authorization = await authorizeWrite(actor, prepared);
   if (isResponse(authorization)) return authorization;
   const data = await recoverSvaMainserverConstructionSite({ ...actor, prepared });
@@ -161,8 +195,9 @@ export async function recover(
     ctx,
     data.input,
     prepared.previousMediaIds,
-    data.id
+    data.id,
+    prepared.mediaSaveId
   );
   if (isResponse(media)) return media;
-  return finish(actor, data, prepared);
+  return finish(ctx, actor, data, prepared);
 }

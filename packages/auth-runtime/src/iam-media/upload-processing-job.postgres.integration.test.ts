@@ -13,8 +13,15 @@ import {
   type SqlStatement,
 } from '@sva/data-repositories';
 
+import { withResolvedInstanceDb } from '../db.js';
+import { cleanupExpiredIdempotencyKeys } from '../iam-account-management/shared-runtime.js';
 import { enqueueStudioJobWithClient } from '../plugin-operations/runner-queue.js';
 import { createMediaService } from './service.js';
+import {
+  reserveMainserverGalleryWrite,
+  settleMainserverGalleryWrite,
+  wasMainserverGalleryWriteRejected,
+} from './content-save-correlation.js';
 import { createMediaHttpHandlers } from './core.js';
 import { scanConfiguredMedia } from './clamav.js';
 import { mp3WithId3 } from '../../tests/iam-media-mp3.test-fixtures.js';
@@ -43,6 +50,8 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
     let assetId: string;
     const tenant = 'media-test-a';
     const tables = [
+      'mainserver_mutation_journal',
+      'idempotency_keys',
       'media_assets',
       'media_references',
       'media_content_save_operations',
@@ -151,6 +160,13 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
             : 'id';
         await pool.query(`ALTER TABLE iam.${table} ADD PRIMARY KEY (${primaryKey})`);
       }
+      await pool.query(`CREATE UNIQUE INDEX mainserver_mutation_journal_gallery_write_idx
+        ON iam.mainserver_mutation_journal (instance_id, gallery_write_scope)
+        WHERE gallery_write_scope IS NOT NULL AND gallery_write_outcome IS NULL`);
+      await pool.query('GRANT USAGE ON SCHEMA iam TO iam_app');
+      await pool.query(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA iam TO iam_app'
+      );
       await pool.query('ALTER TABLE iam.media_assets ADD UNIQUE (instance_id, id)');
       await pool.query(`ALTER TABLE iam.media_assets ADD FOREIGN KEY (instance_id, editing_source_asset_id)
         REFERENCES iam.media_assets(instance_id, id) ON DELETE RESTRICT`);
@@ -224,6 +240,359 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
       }
       throw new Error('fixture_expected_asset_lock');
     };
+
+    it('keeps expired readback evidence only while its gallery reservation is unresolved', async () => {
+      const operationExternalId = randomUUID();
+      const actorAccountId = randomUUID();
+      const payloadHash = 'a'.repeat(64);
+      const endpoint = 'mainserver:jobs:expected';
+      const owner = {
+        instanceId: tenant,
+        actorAccountId,
+        operationExternalId,
+        targetType: 'jobs.job',
+      };
+      await pool.query(
+        `INSERT INTO iam.mainserver_mutation_journal (
+           instance_id, operation_external_id, actor_account_id, acting_principal_type,
+           acting_principal_id, credential_source, credential_fingerprint, action_id, content_type,
+           authorization_mode, gallery_write_scope
+         ) VALUES ($1,$2,$3,'user',$3,$4,$5,'jobs.update',$6,'exact',$7)`,
+        [
+          tenant,
+          operationExternalId,
+          actorAccountId,
+          'user',
+          payloadHash,
+          owner.targetType,
+          randomUUID(),
+        ]
+      );
+      for (const operationEndpoint of [endpoint, 'unrelated:endpoint']) {
+        await pool.query(
+          `INSERT INTO iam.idempotency_keys (
+             instance_id, actor_account_id, endpoint, idempotency_key, payload_hash, status,
+             response_body, expires_at
+           ) VALUES ($1,$2,$3,$4,$5,'COMPLETED','{"readback":"original"}',NOW()-INTERVAL '1 hour')`,
+          [tenant, actorAccountId, operationEndpoint, operationExternalId, payloadHash]
+        );
+      }
+      vi.stubEnv(
+        'IAM_DATABASE_URL',
+        `postgres://postgres:${adminPassword}@127.0.0.1:${pool.options.port}/${database}`
+      );
+      const cleanupAndRead = () =>
+        withResolvedInstanceDb(() => pool, tenant, async (client) => {
+          await cleanupExpiredIdempotencyKeys(client);
+          const { rows } = await client.query(
+            'SELECT endpoint, response_body FROM iam.idempotency_keys WHERE idempotency_key = $1',
+            [operationExternalId]
+          );
+          return rows;
+        });
+      try {
+        expect(await cleanupAndRead()).toEqual([
+          { endpoint, response_body: { readback: 'original' } },
+        ]);
+        expect(
+          await settleMainserverGalleryWrite(owner, 'not_applied', async () => undefined)
+        ).toBe(true);
+        vi.setSystemTime(Date.now() + 61_000);
+        expect(await cleanupAndRead()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it.each(['jobs.job', 'construction-sites.construction-site', 'vouchers.voucher'])(
+      'keeps a durable gallery reservation until %s settles and fences a late replay',
+      async (targetType) => {
+        const original = await readyAsset();
+        const firstAssetId = randomUUID();
+        const latestAssetId = randomUUID();
+        const firstOperationId = randomUUID();
+        const actorAccountId = randomUUID();
+        const targetId = randomUUID();
+        const unrelatedReference = randomUUID();
+        const actorSubject = 'concurrent-gallery-editor';
+        const first = {
+          instanceId: tenant,
+          targetType,
+          actorAccountId,
+          operationExternalId: firstOperationId,
+        };
+        const second = { ...first, operationExternalId: randomUUID() };
+        const latest = { ...first, operationExternalId: randomUUID() };
+        for (const owner of [first, second, latest]) {
+          await pool.query(
+            `INSERT INTO iam.mainserver_mutation_journal (
+               instance_id, operation_external_id, actor_account_id, acting_principal_type,
+               acting_principal_id, credential_source, credential_fingerprint, action_id,
+               content_type, authorization_mode
+             ) VALUES ($1,$2,$3,'user',$3,'user',$4,'studio.update',$5,'exact')`,
+            [tenant, owner.operationExternalId, actorAccountId, 'a'.repeat(64), targetType]
+          );
+        }
+        const scope = JSON.stringify([targetType, 'target', targetId]);
+        const target = { instanceId: tenant, targetType, targetId };
+        const identity = { instanceId: tenant, operationId: firstOperationId, actorSubject };
+        const rejected = { ...identity, operationId: second.operationExternalId };
+        const expiresAt = new Date(Date.now() + 60_000).toISOString();
+        await withRepositories(tenant, async ({ media }) => {
+          await media.createContentSaveOperation({
+            ...identity,
+            id: firstOperationId,
+            targetType,
+            status: 'preparing',
+            expiresAt,
+          });
+          await media.createContentSaveOperation({
+            ...rejected,
+            id: rejected.operationId,
+            targetType,
+            status: 'uploading',
+            expiresAt,
+          });
+          expect(await media.markContentSaveOperationSavingContent(rejected)).toBe(true);
+          expect(await media.markContentSaveOperationOutcomeUnknown(rejected)).toBe(true);
+          await media.upsertAsset({
+            ...original,
+            id: firstAssetId,
+            storageKey: `${tenant}/${firstAssetId}.jpg`,
+            lifecycleStatus: 'provisional',
+            provisionalOperationId: firstOperationId,
+            provisionalOwnerSubject: actorSubject,
+            provisionalDraftId: randomUUID(),
+            provisionalExpiresAt: expiresAt,
+          });
+          await media.upsertAsset({
+            ...original,
+            id: latestAssetId,
+            storageKey: `${tenant}/${latestAssetId}.jpg`,
+          });
+          await media.replaceReferences({
+            ...target,
+            references: [
+              {
+                ...target,
+                id: randomUUID(),
+                assetId: original.id,
+                role: 'gallery_item',
+                sortOrder: 0,
+              },
+              { ...target, id: unrelatedReference, assetId: original.id, role: 'teaser_image' },
+            ],
+          });
+          expect(
+            await media.replaceContentSaveOperationReferences({
+              ...identity,
+              references: [
+                { id: randomUUID(), assetId: firstAssetId, role: 'gallery_item', sortOrder: 0 },
+              ],
+            })
+          ).toBe(true);
+          expect(await media.markContentSaveOperationSavingContent(identity)).toBe(true);
+        });
+        vi.stubEnv(
+          'IAM_DATABASE_URL',
+          `postgres://postgres:${adminPassword}@127.0.0.1:${pool.options.port}/${database}`
+        );
+        try {
+          const claim = { ...target, ...identity, assetIds: [firstAssetId] };
+          expect(
+            await reserveMainserverGalleryWrite({ ...first, scope }, (media) =>
+              media.claimEditorialMediaWrite(claim)
+            )
+          ).toBe(true);
+          const attemptSecond = () =>
+            reserveMainserverGalleryWrite(
+              { ...second, scope },
+              async () => true,
+              (media) => media.releaseEditorialMediaWrite({ ...rejected, targetType, unclaimed: true })
+            );
+          expect(await attemptSecond()).toBe(false);
+          const rejectedMedia = await withRepositories(tenant, ({ media }) =>
+            media.getContentSaveOperation(rejected)
+          );
+          expect(rejectedMedia?.status).toBe('abandon_pending');
+          expect(await wasMainserverGalleryWriteRejected(second)).toBe(true);
+          expect(await wasMainserverGalleryWriteRejected({ ...second, actorAccountId: randomUUID() })).toBe(false);
+          const applyFirst = (media: ReturnType<typeof createMediaService>) =>
+            media.completeGalleryContentSaveOperation({
+              ...claim,
+              originalTargetId: targetId,
+              previousAssetIds: [original.id],
+            });
+          await expect(
+            settleMainserverGalleryWrite(first, 'applied', async (media) => {
+              await applyFirst(media);
+              throw new Error('crash_before_commit');
+            })
+          ).rejects.toThrow('crash_before_commit');
+          expect(await attemptSecond()).toBe(false);
+          expect(
+            (
+              await withRepositories(tenant, ({ media }) =>
+                media.getAssetById(tenant, firstAssetId)
+              )
+            )?.lifecycleStatus
+          ).toBe('provisional');
+
+          expect(await settleMainserverGalleryWrite(first, 'applied', applyFirst)).toBe(true);
+          expect(await attemptSecond()).toBe(false);
+          expect(await reserveMainserverGalleryWrite({ ...latest, scope }, async () => true)).toBe(true);
+          expect(
+            await settleMainserverGalleryWrite(latest, 'applied', (media) =>
+              media.replaceGalleryReferences({
+                ...target,
+                previousAssetIds: [firstAssetId],
+                assetIds: [latestAssetId],
+              })
+            )
+          ).toBe(true);
+          const lateReplay = vi.fn(applyFirst);
+          expect(await settleMainserverGalleryWrite(first, 'applied', lateReplay)).toBe(true);
+          expect(lateReplay).not.toHaveBeenCalled();
+          const refs = await withRepositories(tenant, ({ media }) =>
+            media.listReferencesByTarget(tenant, targetType, targetId)
+          );
+          expect(
+            refs.filter(({ role }) => role === 'gallery_item').map(({ assetId }) => assetId)
+          ).toEqual([latestAssetId]);
+          expect(refs).toContainEqual(
+            expect.objectContaining({ id: unrelatedReference, role: 'teaser_image' })
+          );
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      }
+    );
+
+    it('activates a confirmed gallery atomically and keeps existing reference identities on replay', async () => {
+      const retained = await readyAsset();
+      const actorSubject = 'gallery-editor';
+      const operationId = randomUUID();
+      const newAssetId = randomUUID();
+      const galleryRefId = randomUUID();
+      const otherRoleRefId = randomUUID();
+      const targetType = 'jobs.job';
+      const targetId = '42';
+      const identity = { instanceId: tenant, operationId, actorSubject };
+      const gallery = {
+        ...identity,
+        targetType,
+        targetId,
+        originalTargetId: targetId,
+        previousAssetIds: [retained.id],
+        assetIds: [newAssetId, retained.id],
+      };
+      await withRepositories(tenant, async ({ media }) => {
+        const expiresAt = new Date(Date.now() + 60_000).toISOString();
+        await media.createContentSaveOperation({
+          ...identity,
+          id: operationId,
+          targetType,
+          status: 'preparing',
+          expiresAt,
+        });
+        await media.upsertAsset({
+          ...retained,
+          id: newAssetId,
+          storageKey: `${tenant}/${newAssetId}.jpg`,
+          lifecycleStatus: 'provisional',
+          provisionalOperationId: operationId,
+          provisionalOwnerSubject: actorSubject,
+          provisionalDraftId: randomUUID(),
+          provisionalExpiresAt: expiresAt,
+        });
+        await media.replaceReferences({
+          instanceId: tenant,
+          targetType,
+          targetId,
+          references: [
+            {
+              id: galleryRefId,
+              assetId: retained.id,
+              targetType,
+              targetId,
+              role: 'gallery_item',
+              sortOrder: 0,
+            },
+            {
+              id: otherRoleRefId,
+              assetId: retained.id,
+              targetType,
+              targetId,
+              role: 'teaser_image',
+            },
+          ],
+        });
+        expect(
+          await media.replaceContentSaveOperationReferences({
+            ...identity,
+            references: gallery.assetIds.map((id, sortOrder) => ({
+              id: randomUUID(),
+              assetId: id,
+              role: 'gallery_item',
+              sortOrder,
+            })),
+          })
+        ).toBe(true);
+        expect(await media.markContentSaveOperationSavingContent(identity)).toBe(true);
+        expect(
+          await media.claimEditorialMediaWrite({ ...gallery, actorSubject: 'different-actor' })
+        ).toBe(false);
+        expect(await media.claimEditorialMediaWrite(gallery)).toBe(true);
+        expect(await media.markContentSaveOperationAbandonPending(identity)).toBe(false);
+      });
+
+      await expect(
+        withRepositories(tenant, ({ media }) =>
+          media.completeGalleryContentSaveOperation({
+            ...gallery,
+            assetIds: [newAssetId, randomUUID()],
+          })
+        )
+      ).rejects.toThrow('media_reference_asset_unavailable');
+      const provisional = await withRepositories(tenant, ({ media }) =>
+        media.getAssetById(tenant, newAssetId)
+      );
+      expect(provisional?.lifecycleStatus).toBe('provisional');
+
+      const finish = () =>
+        withRepositories(tenant, ({ media }) => media.completeGalleryContentSaveOperation(gallery));
+      await Promise.all([finish(), finish()]);
+      const prepared = await pool.query(
+        'SELECT id FROM iam.media_content_save_operation_references WHERE instance_id = $1 AND operation_id = $2',
+        [tenant, operationId]
+      );
+      expect(prepared.rows).toEqual([]);
+      const refs = await withRepositories(tenant, ({ media }) =>
+        media.listReferencesByTarget(tenant, targetType, targetId)
+      );
+      expect(refs).toHaveLength(3);
+      expect(refs).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ assetId: newAssetId, role: 'gallery_item', sortOrder: 0 }),
+          expect.objectContaining({
+            id: galleryRefId,
+            assetId: retained.id,
+            role: 'gallery_item',
+            sortOrder: 1,
+          }),
+          expect.objectContaining({
+            id: otherRoleRefId,
+            assetId: retained.id,
+            role: 'teaser_image',
+          }),
+        ])
+      );
+      const active = await withRepositories(tenant, ({ media }) =>
+        media.getAssetById(tenant, newAssetId)
+      );
+      expect(active?.lifecycleStatus).toBe('active');
+    });
 
     it('applies the additive audio migration to an existing image and finalizes MP3 once', async () => {
       const migration = readFileSync(

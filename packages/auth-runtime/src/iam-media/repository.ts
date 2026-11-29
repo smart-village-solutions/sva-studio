@@ -60,6 +60,14 @@ export const withMediaService = async <T>(
 ): Promise<T> =>
   withMediaRepository(instanceId, async (repository) => work(createMediaService(repository)));
 
+export const withMediaTransaction = <T>(
+  instanceId: string,
+  work: (client: QueryClient, media: MediaService) => Promise<T>
+): Promise<T> =>
+  withResolvedInstanceDb(resolvePool, instanceId, (client) =>
+    work(client, createMediaService(createMediaRepository(createSqlExecutor(client))))
+  );
+
 export const withMediaUploadJobRepositories = async <T>(
   instanceId: string,
   work: (repositories: {

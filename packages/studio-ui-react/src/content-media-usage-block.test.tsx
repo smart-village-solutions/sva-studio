@@ -351,6 +351,9 @@ describe('ContentMediaUsageBlock', () => {
       />
     );
 
+    expect(screen.getByText('media.picker.localDraft')).toBeTruthy();
+    expect(screen.getByLabelText(labels.fields.url)).toHaveProperty('disabled', true);
+
     fireEvent.click(screen.getByRole('button', { name: 'media.picker.removeFromContent' }));
 
     expect(revokeObjectUrl).toHaveBeenCalledOnce();

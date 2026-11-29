@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2382](https://github.com/smart-village-solutions/sva-studio/issues/2382)
+
 # Lieferplan: drei Studio-PRs
 
 PR 1 baut auf dem gemergten Vorschlag #1990 und aktuellem `main` auf. Die Implementierung und lokalen Nachweise für 1.1–1.9 sind abgeschlossen; GitHub-Gates am PR-HEAD und die gesonderte Staging-/Loki-Abnahme bleiben offen. PR 2 und PR 3 werden erst nach Merge ihres Vorgängers von aktuellem `main` eröffnet.

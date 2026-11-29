@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2362](https://github.com/smart-village-solutions/sva-studio/issues/2362)
+
 ## 1. Vertrag und Server
 
 - [x] 1.1 Getrennte Root-/Tenant-Lese- und Schreibverträge ohne Branding definieren

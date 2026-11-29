@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2376](https://github.com/smart-village-solutions/sva-studio/issues/2376)
+
 ## 1. Credential-Vertrag und Provisioning
 
 - [x] 1.1 Vorhandene Statusableitung auf `ready`, `missing`, `partial`, `stale`

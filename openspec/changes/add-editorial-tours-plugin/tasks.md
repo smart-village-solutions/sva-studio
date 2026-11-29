@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #1428](https://github.com/smart-village-solutions/sva-studio/issues/1428)
+
 ## 1. Bestandszugriff im eigenen Modul
 
 - [x] `@sva/plugin-tours` über die kanonische Registry mit `tours.read`, tenantgeschützter Liste `/plugins/tours` und Detail `/plugins/tours/$id` registrieren. Kontext-Hilfe und Dokumentationskatalog für beide Routen anbinden.

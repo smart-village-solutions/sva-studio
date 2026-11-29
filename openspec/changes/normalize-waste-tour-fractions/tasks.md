@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2381](https://github.com/smart-village-solutions/sva-studio/issues/2381)
+
 ## 1. Entwurf und Ausführungsgrenzen
 
 - [x] 1.1 Proposal und Design fachlich prüfen und vor Implementierung freigeben; ausschließlich Tour–Fraktions-Zuordnungen als PR-Scope festhalten.

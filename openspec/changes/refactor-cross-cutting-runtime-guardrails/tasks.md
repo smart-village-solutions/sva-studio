@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2388](https://github.com/smart-village-solutions/sva-studio/issues/2388)
+
 ## 0. Sichtbarkeit ohne Blockade
 
 - [x] 0.1 Report-only Guardrail-Runner mit menschenlesbarer und JSON-fähiger Ausgabe einführen

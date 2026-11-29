@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2368](https://github.com/smart-village-solutions/sva-studio/issues/2368)
+
 ## 1. Verträge und tenantbezogene Persistenz
 
 - [x] 1.1 Core-Verträge für beide Störungsoptionen und getrennte reguläre/Störungs-`wasteTypes`-Einträge ergänzen.

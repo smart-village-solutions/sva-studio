@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2347](https://github.com/smart-village-solutions/sva-studio/issues/2347)
+
 ## 0. Planung und Freigabe
 
 ### Instanzzuweisung der App-Redaktion

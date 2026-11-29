@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2355](https://github.com/smart-village-solutions/sva-studio/issues/2355)
+
 ## 1. Architektur und Verträge
 
 - [ ] 1.1 Neues ADR für den nativen Public-Client, externen Browser, PKCE, Claimed-HTTPS-Callback, Keychain-Grenze und die begrenzte Ausnahme von ADR-009 anlegen.

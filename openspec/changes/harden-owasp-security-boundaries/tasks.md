@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2384](https://github.com/smart-village-solutions/sva-studio/issues/2384)
+
 # Umsetzungsplan
 
 Status: **A–C und E lokal implementiert; D bis zur kontrollierten Report-Only-Vorbereitung umgesetzt.** Produktive Browser-/Live-/Enforcement-Abnahme bleibt separat offen; lokale Browserfälle sind im Design nachgewiesen. Nachweise stehen im Design; finale Build-/Dokumentationsgates werden nach ihrem tatsächlichen Ergebnis gepflegt. F07/GitHub Actions ist ausgeschlossen; keine Aufgabe verlangt eine Änderung an `.github/workflows/` oder `.github/actions/`.

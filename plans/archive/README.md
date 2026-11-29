@@ -1,8 +1,8 @@
 # Archivierte Implementierungspläne
 
-Dieser Index bewahrt abgeschlossene (`DONE`) und abgewiesene (`REJECTED`)
-Planrunden. Aktive Pläne stehen ausschließlich im übergeordneten
-[`plans/README.md`](../README.md). Die Plan-IDs bleiben dauerhaft stabil und
+Dieser Index bewahrt abgeschlossene (`DONE`), abgewiesene (`REJECTED`) und
+nach GitHub Issues übertragene (`ÜBERTRAGEN`) Planrunden. Der
+[Planindex](../README.md) verweist auf die laufende Arbeit. Die Plan-IDs bleiben dauerhaft stabil und
 werden nicht neu vergeben.
 
 ## Plugin-Einstieg und Auslieferungsprüfung
@@ -11,14 +11,20 @@ werden nicht neu vergeben.
 
 ## CI-Gate-Konsolidierung
 
-| Plan                                          | Titel                                                 | Status |
-| --------------------------------------------- | ----------------------------------------------------- | ------ |
-| [034](./034-specify-ci-gate-consolidation.md) | CI-Konsolidierung als OpenSpec und Baseline festlegen | DONE   |
+| Plan | Titel | Status |
+| --- | --- | --- |
+| [034](./034-specify-ci-gate-consolidation.md) | CI-Konsolidierung als OpenSpec und Baseline festlegen | DONE |
+| [035](./035-shadow-consolidated-ci-gates.md) | Shadow-Parität der konsolidierten Gates belegen | DONE |
+| [036](./036-cut-over-and-delete-legacy-ci-orchestration.md) | Auf konsolidierte Gates umschalten und Alt-Orchestrierung löschen | ÜBERTRAGEN |
 
-Plan 034 wurde am 28. August 2026 nach aktueller Workflow-/Ruleset-Baseline,
-strikt validiertem OpenSpec `refactor-ci-gate-orchestration` und menschlicher
-Proposal-Freigabe abgeschlossen. Die produktive Shadow-Umsetzung bleibt im
-aktiven Plan 035 und wurde durch die Freigabe noch nicht begonnen.
+Der ausstehende Laufzeitnachweis steht in der [OpenSpec-Checkliste](../../openspec/changes/refactor-ci-gate-orchestration/tasks.md).
+
+## Mainserver und Auth-Runtime
+
+| Plan | Titel | Status |
+| --- | --- | --- |
+| [038](./038-enforce-mainserver-credential-readiness.md) | Mainserver-Credential-Readiness erzwingen | DONE |
+| [042](./042-break-auth-runtime-import-cycles.md) | Registry-, Lifecycle- und Runner-Zyklen auflösen | DONE |
 
 ## SonarCloud-Runde 1 – Live-Baseline und Ausführung
 

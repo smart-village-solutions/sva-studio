@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2393](https://github.com/smart-village-solutions/sva-studio/issues/2393)
+
 ## 1. Freigabe und Rollout
 
 - [ ] 1.1 Merge- und GitHub-Gates des Implementierungs-Changes bestätigen

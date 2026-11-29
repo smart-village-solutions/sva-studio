@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2380](https://github.com/smart-village-solutions/sva-studio/issues/2380)
+
 ## 1. Planer und Versandinhalt
 
 - [x] Die vorhandene Termin- und Slotberechnung wiederverwenden. Die fachlichen Mitglieder nach Abo, wirksamem Datum und berechnetem ursprünglichem Versandzeitpunkt gruppieren.

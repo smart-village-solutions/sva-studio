@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #1334](https://github.com/smart-village-solutions/sva-studio/issues/1334)
+
 ## 1. Vertrag und Kernlogik
 
 - [x] 1.1 Profil-Vollständigkeitsentscheidung so begrenzen, dass nur eine weiterhin fehlende E-Mail den Import blockiert.

@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2361](https://github.com/smart-village-solutions/sva-studio/issues/2361)
+
 ## 1. Contract and administration
 
 - [x] 1.1 Carry the reviewed producer obligations into the Studio OpenSpec change and update the API schema/examples.

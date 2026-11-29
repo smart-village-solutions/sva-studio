@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2359](https://github.com/smart-village-solutions/sva-studio/issues/2359)
+
 ## 1. Verträge
 
 - [x] 1.1 Lifecycle-Capabilities und namespaced Operationen im Plugin-SDK definieren

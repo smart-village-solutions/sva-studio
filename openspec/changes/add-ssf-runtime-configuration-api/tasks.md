@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2360](https://github.com/smart-village-solutions/sva-studio/issues/2360)
+
 ## 0. Voraussetzungen und Baseline
 
 - [x] 0.1 `extend-plugin-platform-scopes-and-activation` auf dem

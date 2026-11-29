@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2371](https://github.com/smart-village-solutions/sva-studio/issues/2371)
+
 ## 1. Verträge und Baseline
 
 - [x] 1.1 Typisierte und versionierte Baseline im bestehenden `instance-registry`-Package anlegen; Theme, Dark Mode, ausschließlich `de`, Events, Recovery, Benutzerprofil, Mapper und nicht geheime SMTP-Werte aufnehmen.

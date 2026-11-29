@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2367](https://github.com/smart-village-solutions/sva-studio/issues/2367)
+
 ## 1. Vertrag und Datenintegrität nachweisen
 
 - [ ] 1.1 Ziel-Mainserver-Vertrag gegen Schema-Snapshot und Quellen prüfen; POI-Update/Reset sowie separate Sichtbarkeit mit isolierten Testdaten nachweisen, keine schreibende Produktionsdiagnose.

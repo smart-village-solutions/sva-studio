@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2391](https://github.com/smart-village-solutions/sva-studio/issues/2391)
+
 ## 1. Ausgangsstand und Umsetzung vorbereiten
 
 - [x] 1.1 Gegen den aktuellen Zielbranch die Aktionsliste aus `design.md` für alle neun Tabs bestätigen. Vorhandene Aktionen, Sichtbarkeitsbedingungen, Bestätigungen, Rücksprungziele und Leer-, Lade- und Fehlerzustände einschließlich gleichzeitig aktiver Waste-Changes erfassen. Die bereits gezielt geprüften 41 Bestandstests als Orientierung verwenden und die zutreffenden Tests auf dem Implementierungsstand erneut heranziehen.

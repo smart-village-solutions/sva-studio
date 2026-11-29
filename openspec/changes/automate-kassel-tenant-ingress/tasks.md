@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2372](https://github.com/smart-village-solutions/sva-studio/issues/2372)
+
 ## 0. Review- und Abhängigkeitsgrenzen
 
 - [x] 0.1 Revidiertes Proposal, Design, Assurance und Spec-Deltas fachlich

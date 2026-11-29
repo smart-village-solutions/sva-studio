@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2345](https://github.com/smart-village-solutions/sva-studio/issues/2345)
+
 # Aufgaben
 
 Die Umsetzung wurde am 8. November 2026 freigegeben. Erledigte Arbeiten und ausstehende Abnahme-/Auslieferungsschritte sind getrennt markiert; Einzelbelege stehen im Design.

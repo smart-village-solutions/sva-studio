@@ -1,3 +1,4 @@
+import { isMainserverGalleryContentType } from '@sva/data-repositories';
 import { isMediaAssetReady } from './asset-support.js';
 import { asApiItem, createApiError, parseRequestBody } from '../shared/request-helpers.js';
 import { jsonResponse } from '../db.js';
@@ -57,7 +58,12 @@ export const replaceContentSaveOperationReferences = async (
     for (const reference of references) {
       const asset = await service.getAssetById(operationContext.instanceId, reference.assetId);
       if (!asset || !isMediaAssetReady(asset)) return false;
-      if (asset.lifecycleStatus === 'provisional' && (asset.provisionalOperationId !== operationContext.operationId || asset.provisionalOwnerSubject !== ctx.user.id)) return false;
+      if (
+        asset.lifecycleStatus === 'provisional' &&
+        (asset.provisionalOperationId !== operationContext.operationId ||
+          asset.provisionalOwnerSubject !== ctx.user.id)
+      )
+        return false;
     }
     return service.replaceContentSaveOperationReferences({
       instanceId: operationContext.instanceId,
@@ -96,14 +102,17 @@ export const markContentSaveOperationContentSaved = async (
   if (operationContext instanceof Response) return operationContext;
   const denied = await authorizeOperation(deps, ctx, operationContext, parsed.data.targetId);
   if (denied) return denied;
-  const successful = await deps.withMediaService(operationContext.instanceId, (service) =>
-    service.markContentSaveOperationContentSaved({
-      instanceId: operationContext.instanceId,
-      operationId: operationContext.operationId,
-      actorSubject: ctx.user.id,
-      targetId: parsed.data.targetId,
-    })
-  );
+  const successful = isMainserverGalleryContentType(operationContext.operation.targetType)
+    ? operationContext.operation.status === 'committed' &&
+      operationContext.operation.targetId === parsed.data.targetId
+    : await deps.withMediaService(operationContext.instanceId, (service) =>
+        service.markContentSaveOperationContentSaved({
+          instanceId: operationContext.instanceId,
+          operationId: operationContext.operationId,
+          actorSubject: ctx.user.id,
+          targetId: parsed.data.targetId,
+        })
+      );
   return successful
     ? jsonResponse(
         200,
@@ -134,6 +143,11 @@ const executeOperationCommand = async (input: {
     operationId: input.operationContext.operationId,
     actorSubject: input.ctx.user.id,
   };
+  if (
+    input.command === 'commit' &&
+    isMainserverGalleryContentType(input.operationContext.operation.targetType)
+  )
+    return input.operationContext.operation.status === 'committed';
   return input.deps.withMediaService(input.operationContext.instanceId, (service) => {
     if (input.command === 'saving') return service.markContentSaveOperationSavingContent(common);
     if (input.command === 'commit') return service.commitContentSaveOperation(common);

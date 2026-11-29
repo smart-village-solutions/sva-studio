@@ -64,6 +64,8 @@ export const reconcile = async (request: Request, ctx: AuthenticatedRequestConte
       siblingIdentities: z.record(z.string(), z.string()),
       previousMediaIds: z.array(z.string()).default([]),
       expectedSnapshot: rawRecordSchema.nullable().default(null),
+      mediaSaveId: z.string().uuid().optional(),
+      originalTargetId: z.string().optional(),
     })
     .parse(prepared.responseBody);
   if (
@@ -110,11 +112,24 @@ export const reconcile = async (request: Request, ctx: AuthenticatedRequestConte
     ctx,
     data.mediaContents,
     binding.previousMediaIds,
-    data.id
+    data.id,
+    binding.mediaSaveId
   );
   if (mediaAccess) return mediaAccess;
   await reconcileVoucherReferences(actor.instanceId, changes);
-  await syncVoucherMedia(actor.instanceId, data.id, data.mediaContents, binding.previousMediaIds);
+  await syncVoucherMedia(
+    actor.instanceId,
+    data.id,
+    data.mediaContents,
+    binding.previousMediaIds,
+    binding.mediaSaveId
+      ? {
+          operationId: binding.mediaSaveId,
+          actorSubject: ctx.user.id,
+          originalTargetId: binding.originalTargetId,
+        }
+      : undefined
+  );
   await finalizeMainserverMutation({
     actor,
     providerOutcome: 'succeeded',

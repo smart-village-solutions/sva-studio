@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
   resourceAccess: vi.fn(),
   authorizeExisting: vi.fn(),
   replaceGalleryReferences: vi.fn(),
+  claimGalleryWrite: vi.fn(),
+  completeGallery: vi.fn(),
   asset: vi.fn(),
 }));
 const actor = () => ({
@@ -38,7 +40,8 @@ const actor = () => ({
   mutationPrincipalContext: { actingPrincipalType: 'user' },
 });
 vi.mock('@sva/auth-runtime/server', async (original) => ({
-  isMediaAssetReady: (await original<typeof import('@sva/auth-runtime/server')>()).isMediaAssetReady,
+  isMediaAssetReady: (await original<typeof import('@sva/auth-runtime/server')>())
+    .isMediaAssetReady,
   withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
     callback({ user: { instanceId: 'tenant-1', id: 'subject-1' } }),
   authorizeContentPrimitiveForUser: ({ action }: { action: string }) =>
@@ -59,6 +62,8 @@ vi.mock('@sva/auth-runtime/server', async (original) => ({
     callback({
       getAssetById: state.asset,
       replaceGalleryReferences: state.replaceGalleryReferences,
+      claimEditorialMediaWrite: state.claimGalleryWrite,
+      completeGalleryContentSaveOperation: state.completeGallery,
     }),
   reserveIdempotency: async (input: {
     endpoint: string;
@@ -386,6 +391,68 @@ describe('construction-sites HTTP contract', () => {
       assetIds,
     });
   });
+  it('recovers its own provisional gallery through the original journal without another provider write', async () => {
+    const operationId = '4f392d13-2d02-4c24-845b-109bddbc5ff0';
+    const assetId = '40000000-0000-4000-8000-000000000003';
+    const site = {
+      ...input(),
+      mediaContents: [
+        {
+          contentType: 'image' as const,
+          hostMediaAssetId: assetId,
+          sourceUrl: { url: 'https://cdn.test/new.png', description: '' },
+          captionText: '',
+          copyright: '',
+        },
+      ],
+    };
+    const initial = request({ site });
+    initial.headers.set('X-SVA-Content-Media-Save-Operation-Id', operationId);
+    const provisional = {
+      visibility: 'public',
+      uploadStatus: 'processed',
+      processingStatus: 'ready',
+      lifecycleStatus: 'provisional',
+      provisionalOperationId: operationId,
+    };
+    state.asset.mockResolvedValueOnce({
+      ...provisional,
+      provisionalOwnerSubject: 'different-subject',
+    });
+    expect((await dispatch(initial.clone()))?.status).toBe(409);
+    expect(state.claimGalleryWrite).not.toHaveBeenCalled();
+    expect(state.write).not.toHaveBeenCalled();
+
+    state.asset.mockResolvedValue({ ...provisional, provisionalOwnerSubject: 'subject-1' });
+    state.claimGalleryWrite.mockResolvedValueOnce(true);
+    state.write.mockRejectedValueOnce(new Error('lost provider response'));
+    state.recover.mockResolvedValueOnce({ ...record(), input: site });
+    expect((await dispatch(initial))?.status).toBe(409);
+    expect(state.completeGallery).not.toHaveBeenCalled();
+    expect(state.claimGalleryWrite).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'construction-sites.construction-site',
+      targetId: undefined,
+      actorSubject: 'subject-1',
+      operationId,
+      assetIds: [assetId],
+    });
+
+    const inputHash = createHash('sha256').update(JSON.stringify({ site })).digest('hex');
+    const response = await dispatch(request({ recover: true, inputHash }));
+    expect(response?.status).toBe(201);
+    expect(state.completeGallery).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        targetType: 'construction-sites.construction-site',
+        actorSubject: 'subject-1',
+        operationId,
+        assetIds: [assetId],
+      })
+    );
+    expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
+    expect(state.write).toHaveBeenCalledTimes(1);
+  });
+
   it('checks host media read/reference rights and readiness before writing and rechecks them during recovery', async () => {
     const site = {
       ...input(),

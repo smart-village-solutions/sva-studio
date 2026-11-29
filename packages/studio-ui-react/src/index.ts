@@ -62,12 +62,7 @@ export {
   probeContentMediaImageUrl,
   type ManualContentMediaUrlInspection,
 } from './content-media-url.js';
-export {
-  contentMediaUsagesToMainserver,
-  mainserverContentMediaToUsages,
-  readMainserverMediaFocusPoint,
-  type MainserverContentMedia,
-} from './mainserver-content-media-adapter.js';
+export * from './mainserver-content-media-adapter.js';
 export {
   Dialog,
   DialogClose,

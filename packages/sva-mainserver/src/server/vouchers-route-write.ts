@@ -7,7 +7,7 @@ import {
   validateCsrf,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
-import { errorJson, isResponse, json } from './content-route-core.js';
+import { errorJson, isResponse, json, withMutationNotApplied } from './content-route-core.js';
 import {
   authorizeMainserverCreateForPrincipal,
   authorizeMainserverExistingContent,
@@ -17,6 +17,11 @@ import {
   type MainserverMutationActor,
 } from './mutation-principal.js';
 import { writeSvaMainserverVoucher } from './service.js';
+import {
+  claimGalleryMediaWrite,
+  readGalleryMediaSaveId,
+  releaseGalleryMediaWrite,
+} from './gallery-media.js';
 import { syncVoucherMedia, reconcileVoucherReferences } from './poi-route-vouchers.js';
 import { raw, voucherSnapshotHash } from './vouchers-snapshot.js';
 import {
@@ -34,7 +39,8 @@ async function preparedVoucherResult(
   body: VoucherPreparationBody,
   scope: Pick<MainserverMutationActor, 'instanceId' | 'actorAccountId'>,
   preparationId: string,
-  payloadHash: string
+  payloadHash: string,
+  mediaSaveId?: string
 ) {
   const target = aggregate.siblings.find((item) => item.id === body.voucherId);
   const voucherIdentity =
@@ -91,18 +97,24 @@ async function preparedVoucherResult(
     idempotencyKey: preparationId,
     status: 'COMPLETED',
     responseStatus: 200,
-    responseBody: { ...data, expectedSnapshot },
+    responseBody: {
+      ...data,
+      expectedSnapshot,
+      ...(mediaSaveId ? { mediaSaveId, originalTargetId: body.voucherId } : {}),
+    },
   });
   return json({ data });
 }
 async function persistVoucher(
+  ctx: AuthenticatedRequestContext,
   actor: MainserverMutationActor,
   aggregate: VoucherAggregate,
   body: VoucherPreparationBody,
   scope: Pick<MainserverMutationActor, 'instanceId' | 'actorAccountId'>,
   preparationId: string,
   siblingIdentities: Readonly<Record<string, string>>,
-  action: string
+  action: string,
+  mediaSaveId?: string
 ) {
   return runMainserverMutationWithFailureFinalization({
     actor,
@@ -120,7 +132,19 @@ async function persistVoucher(
             },
           })
         : await authorizeMainserverCreateForPrincipal({ actor, action, contentType: TYPE });
-      if (isResponse(provider)) return provider;
+      if (isResponse(provider)) return withMutationNotApplied(provider);
+      const mediaTarget = {
+        instanceId: actor.instanceId,
+        targetType: TYPE,
+        targetId: body.voucherId,
+      };
+      if (
+        mediaSaveId &&
+        !(await claimGalleryMediaWrite(mediaTarget, ctx, mediaSaveId, body.voucher.mediaContents))
+      )
+        return withMutationNotApplied(
+          errorJson(409, 'voucher_media_unavailable', 'voucher_media_unavailable')
+        );
       let savedData: Awaited<ReturnType<typeof writeSvaMainserverVoucher>> | undefined;
       try {
         const data = await writeSvaMainserverVoucher({
@@ -137,8 +161,15 @@ async function persistVoucher(
         await syncVoucherMedia(
           actor.instanceId,
           data.id,
-          body.voucher.mediaContents,
-          aggregate.previousMediaIds
+          mediaSaveId ? data.mediaContents : body.voucher.mediaContents,
+          aggregate.previousMediaIds,
+          mediaSaveId
+            ? {
+                operationId: mediaSaveId,
+                actorSubject: ctx.user.id,
+                originalTargetId: body.voucherId,
+              }
+            : undefined
         );
         await finalizeMainserverMutation({
           actor,
@@ -176,11 +207,13 @@ async function persistVoucher(
           contentId: savedData?.id ?? body.voucherId,
           lastErrorCode: conflict ? 'voucher_content_conflict' : 'voucher_outcome_unknown',
         });
-        return errorJson(
-          409,
-          conflict ? 'voucher_content_conflict' : 'voucher_outcome_unknown',
-          conflict ? 'voucher_content_conflict' : 'voucher_outcome_unknown'
-        );
+        if (conflict) {
+          if (mediaSaveId) await releaseGalleryMediaWrite(mediaTarget, ctx, mediaSaveId);
+          return withMutationNotApplied(
+            errorJson(409, 'voucher_content_conflict', 'voucher_content_conflict')
+          );
+        }
+        return errorJson(409, 'voucher_outcome_unknown', 'voucher_outcome_unknown');
       }
     },
   });
@@ -190,25 +223,29 @@ export const mutate = async (
   ctx: AuthenticatedRequestContext,
   operation: string
 ) => {
+  const reject = (status: number, code: string) =>
+    withMutationNotApplied(errorJson(status, code, code));
   const csrf = validateCsrf(request);
-  if (csrf) return errorJson(403, 'csrf_validation_failed', 'csrf_validation_failed');
+  if (csrf) return reject(403, 'csrf_validation_failed');
   const parsed = preparationSchema.safeParse(await request.json());
-  if (!parsed.success) return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
+  if (!parsed.success) return reject(400, 'voucher_invalid_input');
   const body = parsed.data;
   const action = body.voucherId ? 'vouchers.update' : 'vouchers.create';
   const authorized = await local(ctx, action, body.voucherId);
-  if (isResponse(authorized)) return authorized;
+  if (isResponse(authorized)) return withMutationNotApplied(authorized);
   const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
-  if (isResponse(actor)) return actor;
+  if (isResponse(actor)) return withMutationNotApplied(actor);
   if (operation === 'commit' && actor.operationExternalId !== body.preparationId)
-    return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
-  const aggregate = await authorizedAggregate(ctx, actor, body);
-  if (isResponse(aggregate)) return aggregate;
-  const payloadHash = preparedVoucherHash(actor, aggregate, body, operation);
+    return reject(400, 'voucher_invalid_input');
+  const mediaSaveId = readGalleryMediaSaveId(request);
+  const preparationId =
+    operation === 'prepare' ? (mediaSaveId ?? randomUUID()) : body.preparationId;
+  if (!preparationId) return reject(400, 'voucher_confirmation_required');
+  if (mediaSaveId && mediaSaveId !== preparationId) return reject(409, 'voucher_media_unavailable');
+  const aggregate = await authorizedAggregate(ctx, actor, body, mediaSaveId);
+  if (isResponse(aggregate)) return withMutationNotApplied(aggregate);
+  const payloadHash = preparedVoucherHash(actor, aggregate, body, operation, mediaSaveId);
   const scope = { instanceId: actor.instanceId, actorAccountId: actor.actorAccountId };
-  const preparationId = operation === 'prepare' ? randomUUID() : body.preparationId;
-  if (!preparationId)
-    return errorJson(400, 'voucher_confirmation_required', 'voucher_confirmation_required');
   const prepared = await reserveIdempotency({
     ...scope,
     endpoint: `${BASE}:prepare`,
@@ -216,12 +253,18 @@ export const mutate = async (
     payloadHash,
   });
   if (operation === 'prepare') {
-    if (prepared.status !== 'reserved')
-      return errorJson(409, 'voucher_content_conflict', 'voucher_content_conflict');
-    return preparedVoucherResult(actor, aggregate, body, scope, preparationId, payloadHash);
+    if (prepared.status !== 'reserved') return reject(409, 'voucher_content_conflict');
+    return preparedVoucherResult(
+      actor,
+      aggregate,
+      body,
+      scope,
+      preparationId,
+      payloadHash,
+      mediaSaveId
+    );
   }
-  if (prepared.status !== 'replay')
-    return errorJson(409, 'voucher_content_conflict', 'voucher_content_conflict');
+  if (prepared.status !== 'replay') return reject(409, 'voucher_content_conflict');
   const preparedIdentities = z
     .object({
       siblingIdentities: z.record(z.string(), z.string()),
@@ -238,15 +281,17 @@ export const mutate = async (
   if (attempt.status !== 'reserved')
     return errorJson(409, 'voucher_outcome_unknown', 'voucher_outcome_unknown');
   if (body.preparationFingerprint !== aggregate.fingerprint)
-    return errorJson(409, 'voucher_content_conflict', 'voucher_content_conflict');
+    return reject(409, 'voucher_content_conflict');
   return persistVoucher(
+    ctx,
     actor,
     aggregate,
     body,
     scope,
     preparationId,
     preparedIdentities.siblingIdentities,
-    action
+    action,
+    mediaSaveId
   );
 };
 
@@ -254,12 +299,14 @@ function preparedVoucherHash(
   actor: MainserverMutationActor,
   aggregate: VoucherAggregate,
   body: VoucherPreparationBody,
-  operation: string
+  operation: string,
+  mediaSaveId?: string
 ) {
   return voucherSnapshotHash({
     fingerprint: operation === 'prepare' ? aggregate.fingerprint : body.preparationFingerprint,
     voucher: body.voucher,
     voucherId: body.voucherId ?? null,
+    ...(mediaSaveId ? { mediaSaveId } : {}),
     organization: actor.activeOrganizationId ?? null,
     principal: actor.actingPrincipalType,
     credential: actor.credentialFingerprint,

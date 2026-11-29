@@ -19,11 +19,12 @@ export const saveJob = (
   id: string | undefined,
   body: JobWrite,
   principal: MainserverActingPrincipalType,
-  operationId: string
+  operationId: string,
+  contentMediaSaveOperationId?: string
 ) =>
   id
-    ? client.update(id, body, principal, { operationId })
-    : client.create(body, principal, { operationId });
+    ? client.update(id, body, principal, { operationId, contentMediaSaveOperationId })
+    : client.create(body, principal, { operationId, contentMediaSaveOperationId });
 export const listJobs = (
   query: Record<string, string | number>,
   principal: MainserverActingPrincipalType = 'user',
@@ -33,8 +34,10 @@ export const listJobs = (
     init: { headers: createMainserverReadHeaders(principal), signal },
     url: `/api/v1/mainserver/jobs?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]))}`,
   });
-export const listJobCategories = async (principal: MainserverActingPrincipalType = 'user',
-  signal?: AbortSignal) =>
+export const listJobCategories = async (
+  principal: MainserverActingPrincipalType = 'user',
+  signal?: AbortSignal
+) =>
   (
     await requestMainserverJson<{ data: readonly { id: string; name: string }[] }>({
       init: { headers: createMainserverReadHeaders(principal), signal },

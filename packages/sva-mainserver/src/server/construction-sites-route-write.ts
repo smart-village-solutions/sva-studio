@@ -7,7 +7,16 @@ import {
   withExternalContentMutationLock,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
-import { constructionSiteInputSchema } from './construction-sites-contract.js';
+import {
+  constructionSiteInputSchema,
+  CONSTRUCTION_SITES_TYPE,
+  type ConstructionSiteInput,
+} from './construction-sites-contract.js';
+import {
+  claimGalleryMediaWrite,
+  readGalleryMediaSaveId,
+  releaseGalleryMediaWrite,
+} from './gallery-media.js';
 import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import {
   constructionSiteLocalAccess,
@@ -21,10 +30,7 @@ import {
   prepareSvaMainserverConstructionSite,
   writeSvaMainserverConstructionSite,
 } from './service.js';
-import {
-  ConstructionSiteWriteError,
-  type ConstructionSitePreparedWrite,
-} from './service-internals/service-construction-sites.js';
+import { ConstructionSiteWriteError } from './service-internals/service-construction-sites.js';
 import {
   finalizeMainserverMutation,
   resolveMainserverMutationActor,
@@ -36,6 +42,7 @@ import {
   finish,
   recover,
   type Scope,
+  type PreparedWrite,
 } from './construction-sites-route-recovery.js';
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const writeSchema = z
@@ -100,11 +107,17 @@ export async function mutateConstructionSite(
       );
     const prepared = await prepareWrite(ctx, actor, parsed.data, id);
     if (isResponse(prepared)) return withMutationNotApplied(prepared);
+    const mediaSaveId = readGalleryMediaSaveId(request);
+    if (mediaSaveId && mediaSaveId !== actor.operationExternalId)
+      return withMutationNotApplied(
+        errorJson(409, 'construction_site_media_unavailable', 'construction_site_media_unavailable')
+      );
     const media = await authorizeConstructionSiteMedia(
       ctx,
       parsed.data.site,
       prepared.previousMediaIds,
-      id
+      id,
+      mediaSaveId
     );
     if (isResponse(media)) return withMutationNotApplied(media);
     const providerAuthorization = await authorizeWrite(actor, prepared);
@@ -115,7 +128,8 @@ export async function mutateConstructionSite(
       actor,
       scope,
       operationHash(actor, createHash('sha256').update(text).digest('hex'), id),
-      prepared,
+      { ...prepared, mediaSaveId },
+      parsed.data.site.mediaContents,
       id
     );
   } catch (error) {
@@ -136,7 +150,8 @@ async function executeWrite(
   actor: MainserverMutationActor,
   scope: Scope,
   hash: string,
-  prepared: ConstructionSitePreparedWrite,
+  prepared: PreparedWrite,
+  media: ConstructionSiteInput['mediaContents'],
   id?: string
 ) {
   const reservation = await reserveIdempotency({
@@ -160,6 +175,19 @@ async function executeWrite(
     payloadHash: hash,
   });
   if (attempt.status !== 'reserved') return recover(ctx, actor, scope, hash, id);
+  const mediaTarget = {
+    instanceId: actor.instanceId,
+    targetType: CONSTRUCTION_SITES_TYPE,
+    targetId: id,
+  };
+  if (
+    prepared.mediaSaveId &&
+    !(await claimGalleryMediaWrite(mediaTarget, ctx, prepared.mediaSaveId, media))
+  )
+    return withMutationNotApplied(
+      errorJson(409, 'construction_site_media_unavailable', 'construction_site_media_unavailable')
+    );
+
   try {
     const execute = () => writeSvaMainserverConstructionSite({ ...actor, prepared });
     const data = id
@@ -169,7 +197,7 @@ async function executeWrite(
           execute,
         })
       : await execute();
-    return await finish(actor, data, prepared);
+    return await finish(ctx, actor, data, prepared);
   } catch (error) {
     const conflict =
       error instanceof Error && error.message === 'construction_site_content_conflict';
@@ -187,9 +215,12 @@ async function executeWrite(
     }).catch(() => undefined);
     const response = errorJson(409, code, code);
     if (providerId) response.headers.set('x-sva-mainserver-entity-id', providerId);
-    return conflict && error instanceof ConstructionSiteWriteError && providerId === undefined
-      ? withMutationNotApplied(response)
-      : response;
+    if (conflict && error instanceof ConstructionSiteWriteError && providerId === undefined) {
+      if (prepared.mediaSaveId)
+        await releaseGalleryMediaWrite(mediaTarget, ctx, prepared.mediaSaveId);
+      return withMutationNotApplied(response);
+    }
+    return response;
   }
 }
 

@@ -2004,7 +2004,7 @@ describe('media http handlers', () => {
     const { register, storage } = bucketImportFixture();
     const read = await storage.readObject();
     storage.readObject.mockClear();
-    let release: () => void = () => {};
+    let release: () => void = () => undefined;
     const hold = new Promise<void>((resolve) => { release = resolve; });
     storage.readObject.mockImplementation(async () => {
       await hold;
@@ -2682,6 +2682,46 @@ describe('media http handlers', () => {
       ],
     });
   });
+
+  it.each(['saving_content', 'committed'] as const)(
+    'lets the browser observe a %s Mainserver gallery without mutating it',
+    async (status) => {
+      const operationId = '00000000-0000-4000-8000-000000000001';
+      const service = createService();
+      service.getContentSaveOperation.mockResolvedValue({
+        id: operationId,
+        instanceId: 'tenant-a',
+        actorSubject: 'kc-user-1',
+        targetType: 'jobs.job',
+        targetId: '17',
+        status,
+      } as never);
+      const handlers = createMediaHttpHandlers({
+        withMediaService: async (_instanceId, work) => work(service as never),
+        storagePort: {} as never,
+        authorizeAction: allowAuthorization,
+        createId: () => 'id-1',
+        now: () => '2026-04-29T19:00:00.000Z',
+        emitAuditEvent,
+      });
+      const command = (name: string, targetId?: string) =>
+        new Request(`http://localhost/api/v1/iam/media/content-save-operations/${operationId}/${name}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instanceId: 'tenant-a', ...(targetId ? { targetId } : {}) }),
+        });
+      const expectedStatus = status === 'committed' ? 200 : 409;
+      const mark = await handlers.markContentSaveOperationContentSaved(
+        command('content-saved', '17'),
+        createContext()
+      );
+      const commit = await handlers.commitContentSaveOperation(command('commit'), createContext());
+      expect(mark.status).toBe(expectedStatus);
+      expect(commit.status).toBe(expectedStatus);
+      expect(service.markContentSaveOperationContentSaved).not.toHaveBeenCalled();
+      expect(service.commitContentSaveOperation).not.toHaveBeenCalled();
+    }
+  );
 
   it('rejects unfinished content-save references before changing an existing reference set', async () => {
     const operationId = '00000000-0000-4000-8000-000000000001';

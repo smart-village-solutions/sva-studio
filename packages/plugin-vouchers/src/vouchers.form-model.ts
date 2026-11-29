@@ -1,6 +1,9 @@
+import { toPersistableGalleryRow } from '@sva/studio-ui-react';
+import type { VoucherMediaDraft } from './vouchers.media.js';
 import type { VoucherInput, VoucherRecord } from './vouchers.types.js';
 type Numbers = 'discountValue' | 'originalPrice' | 'maxQuantity' | 'maxPerPerson';
-export type VoucherDraft = Omit<VoucherInput, Numbers> & Record<Numbers, string>;
+export type VoucherDraft = Omit<VoucherInput, Numbers | 'mediaContents'> &
+  Record<Numbers, string> & { mediaContents: readonly VoucherMediaDraft[] };
 export const emptyVoucherDraft = (): VoucherDraft => ({
   title: '',
   teaser: '',
@@ -18,8 +21,12 @@ export const emptyVoucherDraft = (): VoucherDraft => ({
   categories: [],
   mediaContents: [],
 });
-export const parseVoucherDraft = (draft: VoucherDraft): VoucherInput => ({
+export const parseVoucherDraft = (
+  draft: VoucherDraft,
+  mediaContents: readonly VoucherMediaDraft[] = draft.mediaContents
+): VoucherInput => ({
   ...draft,
+  mediaContents: mediaContents.map(toPersistableGalleryRow),
   title: draft.title.trim(),
   discountValue: Number(draft.discountValue.replace(',', '.')),
   originalPrice:

@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   locations: vi.fn(),
   replaceGalleryReferences: vi.fn(),
+  claimGalleryWrite: vi.fn(),
+  completeGallery: vi.fn(),
+  asset: vi.fn(),
 }));
 const ctx = { user: { id: 'subject', instanceId: 'tenant' }, activeOrganizationId: 'org' };
 vi.mock('@sva/auth-runtime/server', () => ({
@@ -25,7 +28,14 @@ vi.mock('@sva/auth-runtime/server', () => ({
   authorizeContentPrimitiveForUser: state.local,
   authorizeMediaPrimitiveForUser: async () => ({ ok: true, actor: { instanceId: 'tenant' } }),
   withMediaService: (_instance: string, callback: (service: unknown) => unknown) =>
-    callback({ replaceGalleryReferences: state.replaceGalleryReferences }),
+    callback({
+      replaceGalleryReferences: state.replaceGalleryReferences,
+      getAssetById: state.asset,
+      claimEditorialMediaWrite: state.claimGalleryWrite,
+      completeGalleryContentSaveOperation: state.completeGallery,
+    }),
+  isMediaAssetReady: (asset: { uploadStatus: string; processingStatus: string }) =>
+    asset.uploadStatus === 'processed' && asset.processingStatus === 'ready',
   validateCsrf: state.csrf,
   reserveIdempotency: state.reserve,
   completeIdempotency: state.complete,
@@ -88,6 +98,7 @@ const request = (path: string, body: unknown) =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
+  state.asset.mockReset();
   state.readActor.mockReturnValue(undefined);
   state.csrf.mockReturnValue(null);
   state.local.mockResolvedValue({
@@ -296,6 +307,82 @@ describe('voucher request boundaries', () => {
   });
 });
 describe('voucher recovery', () => {
+  it('uses the preparation identity to recover and activate only the confirmed gallery', async () => {
+    const assetId = '40000000-0000-4000-8000-000000000006';
+    const mediaContents = [
+      {
+        contentType: 'image',
+        hostMediaAssetId: assetId,
+        sourceUrl: { url: 'https://cdn.test/voucher.png', description: '' },
+        captionText: '',
+        copyright: '',
+      },
+    ];
+    const provisional = {
+      visibility: 'public',
+      uploadStatus: 'processed',
+      processingStatus: 'ready',
+      lifecycleStatus: 'provisional',
+      provisionalOperationId: id,
+      provisionalOwnerSubject: 'subject',
+    };
+    const withMedia = (path: string, body: unknown) => {
+      const mutation = request(path, body);
+      mutation.headers.set('X-SVA-Content-Media-Save-Operation-Id', id);
+      return mutation;
+    };
+    const write = { voucher: { ...voucher, mediaContents } };
+    const poi = { id: '1', name: 'Ort', dataProvider: { id: 'provider' }, vouchers: [] };
+    state.aggregate.mockResolvedValue({ poi, snapshot: poi, fingerprint });
+    state.asset.mockResolvedValue(provisional);
+    const preparation = await dispatchSvaMainserverVouchersRequest(withMedia('prepare', write));
+    if (!preparation) throw new Error('missing prepare response');
+    expect(preparation.status).toBe(200);
+    expect(await preparation.json()).toMatchObject({ data: { preparationId: id } });
+    const binding = state.complete.mock.calls.at(-1)?.[0].responseBody;
+    expect(binding).toMatchObject({ mediaSaveId: id, preparationId: id });
+    state.reserve.mockResolvedValueOnce({ status: 'replay', responseBody: binding });
+    state.claimGalleryWrite.mockResolvedValueOnce(true);
+    state.write.mockRejectedValueOnce(new Error('lost provider response'));
+    const commit = await dispatchSvaMainserverVouchersRequest(
+      withMedia('commit', {
+        ...write,
+        preparationId: id,
+        preparationFingerprint: fingerprint,
+      })
+    );
+    expect(commit?.status).toBe(409);
+    expect(state.write).toHaveBeenCalledOnce();
+    expect(state.completeGallery).not.toHaveBeenCalled();
+
+    state.reserve.mockResolvedValueOnce({ status: 'replay', responseBody: binding });
+    state.aggregate.mockResolvedValue({
+      poi: {
+        ...binding.expectedSnapshot,
+        vouchers: [{ ...binding.expectedSnapshot.vouchers[0], id: '55' }],
+      },
+    });
+    state.detail.mockResolvedValue({ id: '55', mediaContents, dataProvider: { id: 'provider' } });
+    const recovered = await dispatchSvaMainserverVouchersRequest(
+      request('reconcile', {
+        preparationId: id,
+        payloadHash: binding.payloadHash,
+      })
+    );
+    expect(recovered?.status).toBe(200);
+    expect(state.completeGallery).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        operationId: id,
+        targetId: '55',
+        targetType: 'vouchers.voucher',
+        actorSubject: 'subject',
+        assetIds: [assetId],
+      })
+    );
+    expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
+    expect(state.write).toHaveBeenCalledTimes(1);
+  });
+
   it('reads back by pre-issued identity after response loss without another provider write', async () => {
     const prepared = await dispatchSvaMainserverVouchersRequest(
       request('prepare', { voucher: { ...voucher, dateStart: '2026-11-25' } })

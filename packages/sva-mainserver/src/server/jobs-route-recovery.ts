@@ -23,6 +23,7 @@ const preparedSchema = z
     providerId: z.string().optional(),
     previousEmploymentType: z.string().optional(),
     previousMediaIds: z.array(z.string()),
+    mediaSaveId: z.string().uuid().optional(),
     previousVisible: z.boolean(),
     expected: z.record(z.string(), z.unknown()),
   })
@@ -76,10 +77,13 @@ export async function authorizeWrite(actor: MainserverMutationActor, prepared: J
   });
 }
 
+export type PreparedWrite = JobPreparedWrite & Readonly<{ mediaSaveId?: string }>;
+
 export async function finish(
+  ctx: AuthenticatedRequestContext,
   actor: MainserverMutationActor,
   data: JobRecord,
-  prepared: JobPreparedWrite
+  prepared: PreparedWrite
 ) {
   let partial = false;
   try {
@@ -92,7 +96,18 @@ export async function finish(
       });
       partial = binding.outcome === 'conflict' || binding.outcome === 'reconciliation_required';
     }
-    await syncJobMedia(actor, data, prepared.previousMediaIds);
+    await syncJobMedia(
+      actor,
+      data,
+      prepared.previousMediaIds,
+      prepared.mediaSaveId
+        ? {
+            operationId: prepared.mediaSaveId,
+            actorSubject: ctx.user.id,
+            originalTargetId: prepared.id,
+          }
+        : undefined
+    );
     await finalizeMainserverMutation({
       actor,
       providerOutcome: 'succeeded',
@@ -144,7 +159,14 @@ export async function recover(
     item: data,
   });
   if (isResponse(readAccess)) return readAccess;
-  const media = await authorizeJobMedia(ctx, actor, data.input, prepared.previousMediaIds, data.id);
+  const media = await authorizeJobMedia(
+    ctx,
+    actor,
+    data.input,
+    prepared.previousMediaIds,
+    data.id,
+    prepared.mediaSaveId
+  );
   if (isResponse(media)) return media;
-  return finish(actor, data, prepared);
+  return finish(ctx, actor, data, prepared);
 }

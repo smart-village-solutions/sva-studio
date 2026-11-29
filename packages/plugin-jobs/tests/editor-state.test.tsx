@@ -4,10 +4,15 @@ import { publishSessionAccessSnapshot, requestMainserverJson } from '@sva/plugin
 import { createJobDefaults } from '../src/contract.js';
 import { useJobEditor } from '../src/jobs.editor-state.js';
 const api = vi.hoisted(() => ({
+  mediaSave: vi.fn(),
   remove: vi.fn(),
   save: vi.fn(),
   get: vi.fn(),
   categories: vi.fn(),
+}));
+vi.mock('@sva/plugin-sdk/content-media', async (original) => ({
+  ...(await original<object>()),
+  saveContentWithHostMediaReferences: api.mediaSave,
 }));
 vi.mock('../src/jobs.api.js', async (original) => ({
   ...(await original<object>()),
@@ -77,6 +82,69 @@ describe('Job editor operations', () => {
     act(() => result.current.change('publicationDate', '2026-11-15'));
     expect(result.current.draft.dates[0]?.dateEnd).toBe('2026-12-20');
   });
+  it('resolves a local gallery draft during save and recovers the same write without uploading again', async () => {
+    const mediaId = '40000000-0000-4000-8000-000000000005';
+    const operationId = '40000000-0000-4000-8000-000000000006';
+    const file = new File(['image'], 'local.jpg', { type: 'image/jpeg' });
+    api.mediaSave.mockImplementationOnce(async (input) => ({
+      status: 'complete',
+      saved: await input.saveContent(
+        [{ draftId: 'local', assetId: mediaId, persistentUrl: 'https://cdn.test/photo.jpg' }],
+        { operationId }
+      ),
+    }));
+    api.save.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(record);
+    const first = renderHook(() => useJobEditor(undefined, 'gallery'));
+    act(() => {
+      first.result.current.change('employmentType', 'Vollzeit');
+      first.result.current.change('title', 'Road');
+      first.result.current.change('mediaContents', [
+        {
+          contentType: 'image',
+          sourceUrl: { url: '', description: 'Local caption' },
+          captionText: '',
+          copyright: '',
+          localDraft: { id: 'local', file },
+        },
+      ]);
+    });
+    expect(api.mediaSave).not.toHaveBeenCalled();
+    await act(async () => first.result.current.save());
+    expect(api.mediaSave).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        targetType: 'jobs.job',
+        drafts: [expect.objectContaining({ file, draftId: 'local', role: 'gallery_item' })],
+      })
+    );
+    const [id, body, principal, writeId, mediaSaveId] = api.save.mock.calls[0] ?? [];
+    expect([id, principal, writeId, mediaSaveId]).toEqual([
+      undefined,
+      'user',
+      operationId,
+      operationId,
+    ]);
+    expect(body.job.mediaContents).toEqual([
+      {
+        contentType: 'image',
+        hostMediaAssetId: mediaId,
+        sourceUrl: { url: 'https://cdn.test/photo.jpg', description: 'Local caption' },
+        captionText: '',
+        copyright: '',
+      },
+    ]);
+    first.unmount();
+    const second = renderHook(() => useJobEditor(undefined, 'gallery'));
+    await act(async () => second.result.current.recover());
+    expect(api.save.mock.calls[1]).toEqual([
+      undefined,
+      { recover: true, inputHash: expect.any(String) },
+      'user',
+      operationId,
+    ]);
+    expect(api.mediaSave).toHaveBeenCalledTimes(1);
+    expect(second.result.current.pending).toBeUndefined();
+  });
+
   it('recovers the same operation after reload without a second create and stores no form data', async () => {
     api.save.mockRejectedValueOnce(new TypeError('network')).mockResolvedValue(record);
     const first = renderHook(() => useJobEditor(undefined, 'test:actor'));

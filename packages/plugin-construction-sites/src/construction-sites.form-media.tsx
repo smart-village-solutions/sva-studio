@@ -4,6 +4,7 @@ import {
   isPersistableContentMediaUrl,
   isPersistableManualContentMediaUrl,
   createContentMediaUiId,
+  mainserverGalleryRowToUsage,
   type ContentMediaUsage,
 } from '@sva/studio-ui-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
@@ -65,6 +66,8 @@ const toConstructionSiteMedia = (
   original: ConstructionSiteFormProps['draft']['mediaContents'][number] | undefined
 ) => ({
   ...original,
+  localDraft: usage.localDraft,
+  previewUrl: usage.previewUrl,
   contentType: original?.contentType ?? 'image',
   hostMediaAssetId: original?.sourceUrl.url === usage.persistentUrl ? usage.assetId : undefined,
   sourceUrl: {
@@ -86,17 +89,7 @@ function constructionSiteMediaUsages(
       uiId = createContentMediaUiId();
       ids.set(media, uiId);
     }
-    return {
-      uiId,
-      assetId: media.hostMediaAssetId,
-      persistentUrl: media.sourceUrl.url,
-      altText: media.sourceUrl.description ?? '',
-      caption: media.captionText ?? '',
-      credit: media.copyright ?? '',
-      role: 'gallery_item',
-      sortOrder,
-      referenceStatus: media.hostMediaAssetId ? 'pending' : 'synced',
-    };
+    return mainserverGalleryRowToUsage(media, uiId, sortOrder);
   });
 }
 
@@ -152,6 +145,7 @@ export function ConstructionSiteMediaFields({
             .filter(
               (usage) =>
                 errors.some((path) => path.startsWith('mediaContents')) &&
+                !usage.localDraft &&
                 !(usage.assetId
                   ? isPersistableContentMediaUrl(usage.persistentUrl)
                   : isPersistableManualContentMediaUrl(usage.persistentUrl))

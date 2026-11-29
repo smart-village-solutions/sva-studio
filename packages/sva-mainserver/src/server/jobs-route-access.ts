@@ -70,7 +70,8 @@ export async function authorizeJobMedia(
   actor: MainserverMutationActor,
   job: JobInput,
   previousIds: readonly string[],
-  targetId?: string
+  targetId?: string,
+  mediaSaveId?: string
 ) {
   const ids = galleryAssetIds(job.mediaContents);
   if (!galleryOrderChanged(ids, previousIds)) return null;
@@ -89,6 +90,7 @@ export async function authorizeJobMedia(
       ids,
       previousIds,
       unavailable: 'job_media_unavailable',
+      mediaSaveId,
     }
   );
 }
@@ -122,11 +124,13 @@ export async function authorizeJobPublication(actor: MainserverMutationActor) {
 export async function syncJobMedia(
   actor: MainserverMutationActor,
   data: JobRecord,
-  previousIds: readonly string[]
+  previousIds: readonly string[],
+  mediaSave?: Parameters<typeof syncGalleryMedia>[3]
 ) {
   return syncGalleryMedia(
     { instanceId: actor.instanceId, targetType: JOBS_TYPE, targetId: data.id },
     data.input.mediaContents,
-    previousIds
+    previousIds,
+    mediaSave
   );
 }

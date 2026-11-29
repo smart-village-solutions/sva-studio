@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   authorizeExisting: vi.fn(),
   replaceReferences: vi.fn(),
   replaceGalleryReferences: vi.fn(),
+  claimGalleryWrite: vi.fn(),
+  completeGallery: vi.fn(),
   asset: vi.fn(),
 }));
 const actor = () =>
@@ -82,6 +84,8 @@ vi.mock('@sva/auth-runtime/server', async (original) => {
         getAssetById: state.asset,
         replaceReferences: state.replaceReferences,
         replaceGalleryReferences: state.replaceGalleryReferences,
+        claimEditorialMediaWrite: state.claimGalleryWrite,
+        completeGalleryContentSaveOperation: state.completeGallery,
       }),
     reserveIdempotency: async (input: {
       endpoint: string;
@@ -538,9 +542,7 @@ describe('jobs HTTP contract', () => {
     }));
     state.write.mockResolvedValueOnce({ ...record(), input: job });
 
-    const response = await dispatch(
-      request({ job, baseFingerprint: jobFingerprint(item) }, '42')
-    );
+    const response = await dispatch(request({ job, baseFingerprint: jobFingerprint(item) }, '42'));
 
     expect(response?.status).toBe(200);
     expect(state.asset).not.toHaveBeenCalled();
@@ -552,6 +554,68 @@ describe('jobs HTTP contract', () => {
       assetIds,
     });
   });
+  it('recovers its own provisional gallery through the original journal without another provider write', async () => {
+    const operationId = actor().operationExternalId;
+    const assetId = '40000000-0000-4000-8000-000000000003';
+    const job = {
+      ...input(),
+      mediaContents: [
+        {
+          contentType: 'image' as const,
+          hostMediaAssetId: assetId,
+          sourceUrl: { url: 'https://cdn.test/new.png', description: '' },
+          captionText: '',
+          copyright: '',
+        },
+      ],
+    };
+    const initial = request({ job });
+    initial.headers.set('X-SVA-Content-Media-Save-Operation-Id', operationId);
+    const provisional = {
+      visibility: 'public',
+      uploadStatus: 'processed',
+      processingStatus: 'ready',
+      lifecycleStatus: 'provisional',
+      provisionalOperationId: operationId,
+    };
+    state.asset.mockResolvedValueOnce({
+      ...provisional,
+      provisionalOwnerSubject: 'different-subject',
+    });
+    expect((await dispatch(initial.clone()))?.status).toBe(409);
+    expect(state.claimGalleryWrite).not.toHaveBeenCalled();
+    expect(state.write).not.toHaveBeenCalled();
+
+    state.asset.mockResolvedValue({ ...provisional, provisionalOwnerSubject: 'subject-1' });
+    state.claimGalleryWrite.mockResolvedValueOnce(true);
+    state.write.mockRejectedValueOnce(new Error('lost provider response'));
+    state.recover.mockResolvedValueOnce({ ...record(), input: job });
+    expect((await dispatch(initial))?.status).toBe(409);
+    expect(state.completeGallery).not.toHaveBeenCalled();
+    expect(state.claimGalleryWrite).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'jobs.job',
+      targetId: undefined,
+      actorSubject: 'subject-1',
+      operationId,
+      assetIds: [assetId],
+    });
+
+    const inputHash = createHash('sha256').update(JSON.stringify({ job })).digest('hex');
+    const response = await dispatch(request({ recover: true, inputHash }));
+    expect(response?.status).toBe(201);
+    expect(state.completeGallery).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        targetType: 'jobs.job',
+        actorSubject: 'subject-1',
+        operationId,
+        assetIds: [assetId],
+      })
+    );
+    expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
+    expect(state.write).toHaveBeenCalledTimes(1);
+  });
+
   it('checks host media read/reference rights and readiness before writing and rechecks them during recovery', async () => {
     const job = {
       ...input(),

@@ -1,19 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  getHostMediaAsset,
-  getHostMediaAssetFileName,
-  getHostMediaDelivery,
-  isSupportedContentMediaUploadFile,
-  listHostMediaAssets,
-  readHostMediaAssetFileName,
-  readHostMediaAssetTitle,
+  contentMediaLibrary,
   resolveContentMediaCapabilities,
-  updateHostMediaAsset,
-  uploadHostMediaFile,
-  type HostMediaAssetListItem,
-  type HostMediaUploadCheckpoint,
 } from '@sva/plugin-sdk/content-media';
-import { isPersistableContentMediaUrl, revokeBrowserObjectUrl } from './content-media-usage.js';
+import { isPersistableContentMediaUrl, type ContentMediaUsage } from './content-media-usage.js';
 import {
   createStudioMediaPickerLabels,
   resolveStudioMediaPickerFeedback,
@@ -28,22 +18,24 @@ import {
 const editableMetadataFields = ['altText', 'description', 'copyright'] as const;
 
 type SelectedContentMedia = Readonly<{
-  id: string;
+  id?: string;
   mimeType: StudioMediaPickerAssetDetail['mimeType'];
   persistentUrl: string;
+  previewUrl?: string;
+  localDraft?: ContentMediaUsage['localDraft'];
   metadata: StudioMediaPickerAssetDetail['metadata'];
 }>;
 
 const loadAsset = async (assetId: string): Promise<StudioMediaPickerAssetDetail> => {
   const [asset, delivery] = await Promise.all([
-    getHostMediaAsset({ fetch, assetId }),
-    getHostMediaDelivery({ fetch, assetId }),
+    contentMediaLibrary.getAsset({ fetch, assetId }),
+    contentMediaLibrary.getDelivery({ fetch, assetId }),
   ]);
   return {
     id: asset.id,
     instanceId: asset.instanceId,
     hasEditingDocument: asset.hasEditingDocument,
-    fileName: getHostMediaAssetFileName(asset),
+    fileName: contentMediaLibrary.getAssetFileName(asset),
     title: asset.metadata.title ?? '',
     mimeType: asset.mimeType,
     visibility: asset.visibility,
@@ -61,6 +53,30 @@ const loadAsset = async (assetId: string): Promise<StudioMediaPickerAssetDetail>
   };
 };
 
+const toSelectedContentMedia = (asset: StudioMediaPickerAssetDetail): SelectedContentMedia => {
+  const { mimeType, metadata, localDraft } = asset;
+  if (localDraft) {
+    return {
+      mimeType,
+      persistentUrl: '',
+      previewUrl: asset.previewUrl ?? undefined,
+      metadata,
+      localDraft: {
+        ...localDraft,
+        metadata: {
+          ...localDraft.metadata,
+          ...metadata,
+          tags: metadata.tags ? [...metadata.tags] : undefined,
+        },
+      },
+    };
+  }
+  if (!asset.persistentUrl || !isPersistableContentMediaUrl(asset.persistentUrl)) {
+    throw new Error('media_delivery_unavailable');
+  }
+  return { id: asset.id, mimeType, persistentUrl: asset.persistentUrl, metadata };
+};
+
 export function useContentMediaPicker({
   canEditContent,
   permissionActions,
@@ -73,17 +89,17 @@ export function useContentMediaPicker({
   onSelect: (asset: SelectedContentMedia) => void;
 }>) {
   const capabilities = resolveContentMediaCapabilities({ canEditContent, permissionActions });
-  const [assets, setAssets] = useState<readonly HostMediaAssetListItem[]>([]);
+  const [assets, setAssets] = useState<Awaited<ReturnType<typeof contentMediaLibrary.listAssets>>>(
+    []
+  );
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
-  const checkpoint = useRef<{ draftId: string; upload: HostMediaUploadCheckpoint } | null>(null);
-  const [initializedDraftId, setInitializedDraftId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(false);
     try {
-      setAssets(await listHostMediaAssets({ fetch, visibility: 'public' }));
+      setAssets(await contentMediaLibrary.listAssets({ fetch, visibility: 'public' }));
     } catch {
       setError(true);
     } finally {
@@ -94,11 +110,11 @@ export function useContentMediaPicker({
   const picker = useStudioMediaPickerOverlay({
     loadAsset,
     saveAssetMetadata: async (assetId, metadata) => {
-      await updateHostMediaAsset({ fetch, assetId, metadata });
+      await contentMediaLibrary.updateAsset({ fetch, assetId, metadata });
       await refresh();
       return loadAsset(assetId);
     },
-    isSupportedUploadFile: isSupportedContentMediaUploadFile,
+    isSupportedUploadFile: contentMediaLibrary.isSupportedUploadFile,
     createLocalAsset: createLocalStudioMediaPickerAsset,
     editableMetadataFields,
     persistenceContext: 'content',
@@ -109,43 +125,7 @@ export function useContentMediaPicker({
         : asset.visibility === 'public' &&
           (!imagesOnly || Boolean(asset.mimeType?.startsWith('image/'))) &&
           Boolean(asset.persistentUrl && isPersistableContentMediaUrl(asset.persistentUrl))),
-    onAccept: async (asset) => {
-      let selected = asset;
-      const draft = asset.localDraft;
-      if (draft) {
-        if (!capabilities.canUpload) throw new Error('media_upload_forbidden');
-        const uploaded = await uploadHostMediaFile({
-          fetch,
-          file: draft.file,
-          visibility: 'public',
-          mediaType: 'image',
-          editing: draft.editing,
-          metadata: {
-            ...draft.metadata,
-            ...asset.metadata,
-            tags: asset.metadata.tags ? [...asset.metadata.tags] : undefined,
-          },
-          checkpoint:
-            checkpoint.current?.draftId === draft.id ? checkpoint.current.upload : undefined,
-          onCheckpoint: (upload) => {
-            checkpoint.current = { draftId: draft.id, upload };
-            setInitializedDraftId(draft.id);
-          },
-        });
-        selected = await loadAsset(uploaded.assetId);
-        await refresh();
-      }
-      if (!selected.persistentUrl || !isPersistableContentMediaUrl(selected.persistentUrl)) {
-        throw new Error('media_delivery_unavailable');
-      }
-      onSelect({
-        id: selected.id,
-        mimeType: selected.mimeType,
-        persistentUrl: selected.persistentUrl,
-        metadata: asset.metadata,
-      });
-      if (draft) revokeBrowserObjectUrl(asset.previewUrl);
-    },
+    onAccept: (asset) => onSelect(toSelectedContentMedia(asset)),
   });
 
   useEffect(() => {
@@ -158,8 +138,6 @@ export function useContentMediaPicker({
     capabilities,
     imagesOnly,
     libraryStatus: { loading, error, onRetry: refresh },
-    isUploadInitialized:
-      initializedDraftId !== null && initializedDraftId === picker.reviewAsset?.localDraft?.id,
   };
 }
 
@@ -188,8 +166,8 @@ export function ContentMediaPickerOverlay({
         .filter((asset) => !imagesOnly || asset.mimeType?.startsWith('image/'))
         .map((asset) => ({
           id: asset.id,
-          fileName: readHostMediaAssetFileName(asset),
-          title: readHostMediaAssetTitle(asset),
+          fileName: contentMediaLibrary.readAssetFileName(asset),
+          title: contentMediaLibrary.readAssetTitle(asset),
           mimeType: asset.mimeType,
           visibility: asset.visibility,
           previewUrl: asset.previewUrl ?? null,
@@ -209,7 +187,6 @@ export function ContentMediaPickerOverlay({
       onConfirmSelection={(tags) => void picker.confirmSelection(tags)}
       isLoadingReviewAsset={picker.isLoadingReviewAsset}
       isSavingReviewAsset={picker.isSavingReviewAsset}
-      isUploadInitialized={media.isUploadInitialized}
       canConfirmSelection={picker.canConfirmSelection}
       isMetadataEditable
       visibleMetadataFields={editableMetadataFields}

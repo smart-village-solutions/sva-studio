@@ -4,7 +4,10 @@ import {
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { errorJson, isResponse } from './content-route-core.js';
-import { resolveMainserverResourceAccess, type MainserverMutationActor } from './mutation-principal.js';
+import {
+  resolveMainserverResourceAccess,
+  type MainserverMutationActor,
+} from './mutation-principal.js';
 import { getSvaMainserverVoucherPoi } from './service.js';
 import { authorizeVoucherMedia } from './poi-route-vouchers.js';
 import { voucherHasContentChanges, voucherInputSchema } from './vouchers-model.js';
@@ -52,14 +55,17 @@ export const local = async (
 export const authorizedAggregate = async (
   ctx: AuthenticatedRequestContext,
   actor: MainserverMutationActor,
-  body: z.infer<typeof preparationSchema>
+  body: z.infer<typeof preparationSchema>,
+  mediaSaveId?: string
 ) => {
   const poiId = body.voucher.pointOfInterestIds[0];
   if (!poiId) return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
   const current = await getSvaMainserverVoucherPoi({ ...actor, poiId });
   if (!allowedVoucherCategories(body.voucher.categories, current.categories ?? []))
     return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
-  const dataProvider = z.object({ id: z.string().trim().min(1) }).safeParse(current.poi.dataProvider);
+  const dataProvider = z
+    .object({ id: z.string().trim().min(1) })
+    .safeParse(current.poi.dataProvider);
   if (!dataProvider.success)
     return errorJson(403, 'voucher_ownership_conflict', 'voucher_ownership_conflict');
   const poiAccess = await resolveMainserverResourceAccess({
@@ -96,7 +102,8 @@ export const authorizedAggregate = async (
     ctx,
     body.voucher.mediaContents,
     previousMediaIds,
-    body.voucherId
+    body.voucherId,
+    mediaSaveId
   );
   if (mediaAccess) return mediaAccess;
   return { ...current, siblings, poiId, previousMediaIds };

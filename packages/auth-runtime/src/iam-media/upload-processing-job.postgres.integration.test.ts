@@ -225,6 +225,126 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
       throw new Error('fixture_expected_asset_lock');
     };
 
+    it('activates a confirmed gallery atomically and keeps existing reference identities on replay', async () => {
+      const retained = await readyAsset();
+      const actorSubject = 'gallery-editor';
+      const operationId = randomUUID();
+      const newAssetId = randomUUID();
+      const galleryRefId = randomUUID();
+      const otherRoleRefId = randomUUID();
+      const targetType = 'jobs.job';
+      const targetId = '42';
+      const identity = { instanceId: tenant, operationId, actorSubject };
+      const gallery = {
+        ...identity,
+        targetType,
+        targetId,
+        originalTargetId: targetId,
+        previousAssetIds: [retained.id],
+        assetIds: [newAssetId, retained.id],
+      };
+      await withRepositories(tenant, async ({ media }) => {
+        const expiresAt = new Date(Date.now() + 60_000).toISOString();
+        await media.createContentSaveOperation({
+          ...identity,
+          id: operationId,
+          targetType,
+          status: 'preparing',
+          expiresAt,
+        });
+        await media.upsertAsset({
+          ...retained,
+          id: newAssetId,
+          storageKey: `${tenant}/${newAssetId}.jpg`,
+          lifecycleStatus: 'provisional',
+          provisionalOperationId: operationId,
+          provisionalOwnerSubject: actorSubject,
+          provisionalDraftId: randomUUID(),
+          provisionalExpiresAt: expiresAt,
+        });
+        await media.replaceReferences({
+          instanceId: tenant,
+          targetType,
+          targetId,
+          references: [
+            {
+              id: galleryRefId,
+              assetId: retained.id,
+              targetType,
+              targetId,
+              role: 'gallery_item',
+              sortOrder: 0,
+            },
+            {
+              id: otherRoleRefId,
+              assetId: retained.id,
+              targetType,
+              targetId,
+              role: 'teaser_image',
+            },
+          ],
+        });
+        expect(
+          await media.replaceContentSaveOperationReferences({
+            ...identity,
+            references: gallery.assetIds.map((id, sortOrder) => ({
+              id: randomUUID(),
+              assetId: id,
+              role: 'gallery_item',
+              sortOrder,
+            })),
+          })
+        ).toBe(true);
+        expect(await media.markContentSaveOperationSavingContent(identity)).toBe(true);
+        expect(
+          await media.claimEditorialMediaWrite({ ...gallery, actorSubject: 'different-actor' })
+        ).toBe(false);
+        expect(await media.claimEditorialMediaWrite(gallery)).toBe(true);
+        expect(await media.markContentSaveOperationAbandonPending(identity)).toBe(false);
+      });
+
+      await expect(
+        withRepositories(tenant, ({ media }) =>
+          media.completeGalleryContentSaveOperation({
+            ...gallery,
+            assetIds: [newAssetId, randomUUID()],
+          })
+        )
+      ).rejects.toThrow('media_reference_asset_unavailable');
+      const provisional = await withRepositories(tenant, ({ media }) =>
+        media.getAssetById(tenant, newAssetId)
+      );
+      expect(provisional?.lifecycleStatus).toBe('provisional');
+
+      const finish = () =>
+        withRepositories(tenant, ({ media }) => media.completeGalleryContentSaveOperation(gallery));
+      await Promise.all([finish(), finish()]);
+      const refs = await withRepositories(tenant, ({ media }) =>
+        media.listReferencesByTarget(tenant, targetType, targetId)
+      );
+      expect(refs).toHaveLength(3);
+      expect(refs).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ assetId: newAssetId, role: 'gallery_item', sortOrder: 0 }),
+          expect.objectContaining({
+            id: galleryRefId,
+            assetId: retained.id,
+            role: 'gallery_item',
+            sortOrder: 1,
+          }),
+          expect.objectContaining({
+            id: otherRoleRefId,
+            assetId: retained.id,
+            role: 'teaser_image',
+          }),
+        ])
+      );
+      const active = await withRepositories(tenant, ({ media }) =>
+        media.getAssetById(tenant, newAssetId)
+      );
+      expect(active?.lifecycleStatus).toBe('active');
+    });
+
     it('applies the additive audio migration to an existing image and finalizes MP3 once', async () => {
       const migration = readFileSync(
         new URL('../../../data/migrations/0123_iam_media_audio.sql', import.meta.url),

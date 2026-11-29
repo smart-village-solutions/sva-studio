@@ -1,4 +1,5 @@
 import {
+  CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER,
   createMainserverCrudClient,
   createMainserverMutationHeaders,
   createMainserverReadHeaders,
@@ -75,7 +76,8 @@ export const prepareVoucher = (
   voucher: VoucherInput,
   voucherId: string | undefined,
   principal: MainserverActingPrincipalType,
-  baseFingerprint?: string
+  baseFingerprint?: string,
+  mediaSaveId?: string
 ) =>
   requestMainserverJson<{
     data: VoucherPreparation;
@@ -83,7 +85,10 @@ export const prepareVoucher = (
     url: `${base}/prepare`,
     init: {
       method: 'POST',
-      headers: createMainserverMutationHeaders(principal),
+      headers: createMainserverMutationHeaders(
+        principal,
+        mediaSaveId ? { [CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER]: mediaSaveId } : undefined
+      ),
       body: JSON.stringify({ voucher, ...(voucherId ? { voucherId, baseFingerprint } : {}) }),
     },
   });
@@ -91,7 +96,8 @@ export const commitVoucher = (
   voucher: VoucherInput,
   voucherId: string | undefined,
   preparation: VoucherPreparation,
-  principal: MainserverActingPrincipalType
+  principal: MainserverActingPrincipalType,
+  mediaSaveId?: string
 ) =>
   requestMainserverJson<{
     data: VoucherRecord;
@@ -102,7 +108,11 @@ export const commitVoucher = (
     url: `${base}/commit`,
     init: {
       method: 'POST',
-      headers: createMainserverMutationHeaders(principal, undefined, preparation.preparationId),
+      headers: createMainserverMutationHeaders(
+        principal,
+        mediaSaveId ? { [CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER]: mediaSaveId } : undefined,
+        preparation.preparationId
+      ),
       body: JSON.stringify({
         voucher,
         ...(voucherId ? { voucherId, baseFingerprint: preparation.baseFingerprint } : {}),

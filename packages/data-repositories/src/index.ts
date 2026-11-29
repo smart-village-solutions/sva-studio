@@ -18,6 +18,7 @@ export {
   createInstanceRegistryRepository,
   DEFAULT_INSTANCE_INTEGRATION_CACHE_TTL_MS,
   createMediaRepository,
+  isMainserverGalleryContentType,
   createStudioJobRepository,
   externalInterfaceStatements,
   iamSeedPlan,

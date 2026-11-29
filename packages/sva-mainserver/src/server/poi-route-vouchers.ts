@@ -79,7 +79,8 @@ export async function authorizeVoucherMedia(
     hostMediaAssetId?: string;
   }>[],
   previousIds: readonly string[],
-  targetId?: string
+  targetId?: string,
+  mediaSaveId?: string
 ) {
   const ids = galleryAssetIds(media);
   if (!galleryOrderChanged(ids, previousIds)) return null;
@@ -92,6 +93,7 @@ export async function authorizeVoucherMedia(
       ids,
       previousIds,
       unavailable: 'voucher_media_unavailable',
+      mediaSaveId,
     }
   );
 }
@@ -101,11 +103,13 @@ export async function syncVoucherMedia(
   media: readonly Readonly<{
     hostMediaAssetId?: string;
   }>[],
-  previousIds: readonly string[]
+  previousIds: readonly string[],
+  mediaSave?: Parameters<typeof syncGalleryMedia>[3]
 ) {
   return syncGalleryMedia(
     { instanceId, targetType: 'vouchers.voucher', targetId },
     media,
-    previousIds
+    previousIds,
+    mediaSave
   );
 }

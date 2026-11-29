@@ -2,10 +2,26 @@ import {
   authorizeMediaPrimitiveForUser,
   isMediaAssetReady,
   withMediaService,
+  type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { errorJson } from './content-route-core.js';
 
-export const galleryAssetIds = (media: readonly Readonly<{ hostMediaAssetId?: string }>[]) => [
+const operationIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
+
+export const readGalleryMediaSaveId = (request: Request): string | undefined => {
+  const id = request.headers.get('X-SVA-Content-Media-Save-Operation-Id')?.trim();
+  return id && operationIdPattern.test(id) ? id.toLowerCase() : undefined;
+};
+
+type GalleryMediaSave = Readonly<{
+  operationId: string;
+  actorSubject: string;
+  originalTargetId?: string;
+}>;
+
+type GalleryMedia = readonly Readonly<{ hostMediaAssetId?: string }>[];
+
+export const galleryAssetIds = (media: GalleryMedia) => [
   ...new Set(
     media.flatMap(({ hostMediaAssetId }) =>
       hostMediaAssetId ? [hostMediaAssetId.toLowerCase()] : []
@@ -28,6 +44,7 @@ export async function authorizeGalleryMedia(
     ids: readonly string[];
     previousIds: readonly string[];
     unavailable: string;
+    mediaSaveId?: string;
   }>
 ) {
   const manage = await authorizeMediaPrimitiveForUser({
@@ -57,7 +74,10 @@ export async function authorizeGalleryMedia(
     if (
       !asset ||
       asset.visibility !== 'public' ||
-      asset.lifecycleStatus === 'provisional' ||
+      (asset.lifecycleStatus === 'provisional' &&
+        (!gallery.mediaSaveId ||
+          asset.provisionalOperationId !== gallery.mediaSaveId ||
+          asset.provisionalOwnerSubject !== scope.ctx.user.id)) ||
       !isMediaAssetReady(asset)
     ) {
       return errorJson(409, gallery.unavailable, gallery.unavailable);
@@ -70,12 +90,48 @@ export async function authorizeGalleryMedia(
 export async function syncGalleryMedia(
   target: Readonly<{ instanceId: string; targetType: string; targetId: string }>,
   media: Parameters<typeof galleryAssetIds>[0],
-  previousAssetIds: readonly string[]
+  previousAssetIds: readonly string[],
+  mediaSave?: GalleryMediaSave
 ) {
   const assetIds = galleryAssetIds(media);
+  if (mediaSave)
+    return withMediaService(target.instanceId, (service) =>
+      service.completeGalleryContentSaveOperation({
+        ...target,
+        ...mediaSave,
+        previousAssetIds,
+        assetIds,
+      })
+    );
   if (!galleryOrderChanged(assetIds, previousAssetIds)) return;
 
   await withMediaService(target.instanceId, (service) =>
     service.replaceGalleryReferences({ ...target, previousAssetIds, assetIds })
+  );
+}
+
+export async function claimGalleryMediaWrite(
+  target: Readonly<{ instanceId: string; targetType: string; targetId?: string }>,
+  ctx: AuthenticatedRequestContext,
+  operationId: string,
+  media: GalleryMedia
+): Promise<boolean> {
+  return withMediaService(target.instanceId, (service) =>
+    service.claimEditorialMediaWrite({
+      ...target,
+      operationId,
+      actorSubject: ctx.user.id,
+      assetIds: galleryAssetIds(media),
+    })
+  );
+}
+
+export async function releaseGalleryMediaWrite(
+  target: Readonly<{ instanceId: string; targetType: string }>,
+  ctx: AuthenticatedRequestContext,
+  operationId: string
+): Promise<void> {
+  await withMediaService(target.instanceId, (service) =>
+    service.releaseEditorialMediaWrite({ ...target, operationId, actorSubject: ctx.user.id })
   );
 }

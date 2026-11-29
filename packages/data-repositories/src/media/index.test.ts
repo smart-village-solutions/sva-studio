@@ -1125,6 +1125,7 @@ describe('media repository', () => {
       'news.article',
       '99',
       [assetId],
+      ['jobs.job', 'construction-sites.construction-site', 'vouchers.voucher'],
     ]);
   });
 
@@ -1267,7 +1268,9 @@ describe('media repository', () => {
     expect(statement.text).toContain("'outcome_unknown', 'reconciliation_required'");
     expect(statement.text).toContain('(target_id IS NULL OR target_id = $4)');
     expect(statement.text).toContain("status = 'committed' AND target_id = $4");
-    expect(statement.text).toContain("CASE WHEN status = 'committed' THEN status ELSE 'content_saved' END");
+    expect(statement.text).toContain(
+      "CASE WHEN status = 'committed' THEN status ELSE 'content_saved' END"
+    );
     expect(statement.text).not.toContain("'abandon_pending'");
     expect(statement.text).not.toContain("'abandoned'");
   });

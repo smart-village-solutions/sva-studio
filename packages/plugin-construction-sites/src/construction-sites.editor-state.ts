@@ -1,131 +1,22 @@
-import { useEffect, useState, useRef } from 'react';
+import { mainserverGalleryValidationPath, toPersistableGalleryRow } from '@sva/studio-ui-react';
 import {
   MainserverApiError,
   readMainserverMutationFailureOutcome,
-  toDatetimeLocalValue,
   type MainserverActingPrincipalType,
 } from '@sva/plugin-sdk';
-import { useStudioEditorLeaveGuard } from '@sva/studio-ui-react';
+import { constructionSiteInputSchema, type ConstructionSiteInput } from './contract.js';
 import {
-  createConstructionSiteDefaults,
-  constructionSiteInputSchema,
-  type ConstructionSiteInput,
-  type ConstructionSiteRecord,
-} from './contract.js';
-import {
-  getConstructionSite,
-  listConstructionSiteCategories,
-  readConstructionSitePending,
   constructionSiteRequestHash,
   saveConstructionSite,
   type ConstructionSitePending,
 } from './construction-sites.api.js';
-import { useConstructionSiteAccess } from './construction-sites.access.js';
+import {
+  saveConstructionSiteGallery,
+  useEditorData,
+  useEditorLoads,
+} from './construction-sites.editor-data.js';
+import type { ConstructionSiteDraft } from './construction-sites.form.js';
 
-function useEditorData(
-  id: string | undefined,
-  scope: string,
-  initialPrincipal: MainserverActingPrincipalType
-) {
-  const [principal, setPrincipal] = useState<MainserverActingPrincipalType>(initialPrincipal);
-  const key = `construction-sites:${scope}:${principal}:${id ?? 'new'}`;
-  const [record, setRecord] = useState<ConstructionSiteRecord>();
-  const [draft, setDraft] = useState(() =>
-    createConstructionSiteDefaults(toDatetimeLocalValue(new Date().toISOString()).slice(0, 10))
-  );
-  const [baseline, setBaseline] = useState(JSON.stringify(draft));
-  const [resourceAccess, setResourceAccess] = useState<Readonly<Record<string, boolean>>>({});
-  const [loading, setLoading] = useState(Boolean(id));
-  const [geometryDrawing, setGeometryDrawing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const [message, setMessage] = useState<string>();
-  const [errors, setErrors] = useState<readonly string[]>([]);
-  const [categories, setCategories] = useState<readonly { id: string; name: string }[]>();
-  const [categoryError, setCategoryError] = useState(false);
-  const [pending, setPending] = useState<ConstructionSitePending | undefined>(() =>
-    readConstructionSitePending(key)
-  );
-  const saving = useRef(false);
-  const access = useConstructionSiteAccess(resourceAccess);
-  const dirty = baseline !== JSON.stringify(draft);
-  const guard = useStudioEditorLeaveGuard({
-    enabled: true,
-    hasUnsavedChanges: dirty || geometryDrawing || Boolean(pending),
-  });
-  return {
-    id,
-    principal,
-    setPrincipal,
-    key,
-    record,
-    setRecord,
-    draft,
-    setDraft,
-    setBaseline,
-    resourceAccess,
-    setResourceAccess,
-    loading,
-    setLoading,
-    busy,
-    setBusy,
-    geometryDrawing,
-    setGeometryDrawing,
-    failure,
-    setFailure,
-    message,
-    setMessage,
-    errors,
-    setErrors,
-    categories: categories ?? [],
-    setCategories,
-    categoryError,
-    setCategoryError,
-    categoriesLoading: categories === undefined && !categoryError,
-    pending,
-    setPending,
-    saving,
-    access,
-    dirty,
-    guard,
-  };
-}
-function useEditorLoads(data: ReturnType<typeof useEditorData>) {
-  const { id, principal, key } = data;
-  useEffect(() => {
-    let active = true;
-    data.setCategories(undefined);
-    data.setCategoryError(false);
-    void listConstructionSiteCategories(principal).then(
-      (items) => active && data.setCategories(items),
-      () => active && data.setCategoryError(true)
-    );
-    return () => {
-      active = false;
-    };
-  }, [principal, key]);
-  useEffect(() => {
-    data.setPending(readConstructionSitePending(key));
-    if (!id) return;
-    let active = true;
-    data.setLoading(true);
-    void getConstructionSite(id, principal)
-      .then(
-        (result) => {
-          if (!active) return;
-          data.setRecord(result.data);
-          data.setDraft(result.data.input);
-          data.setBaseline(JSON.stringify(result.data.input));
-          data.setResourceAccess(result.access);
-        },
-        () => active && data.setFailure('messages.loadError')
-      )
-      .finally(() => active && data.setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [id, principal, key]);
-}
 function useEditorCommit({
   key,
   setBusy,
@@ -139,27 +30,40 @@ function useEditorCommit({
   setPending,
   setDraft,
   setBaseline,
+  id,
 }: ReturnType<typeof useEditorData>) {
   return async (
-    operation: ConstructionSitePending,
+    operation: ConstructionSitePending | undefined,
     recover: boolean,
     revision = guard.captureRevision(),
     submittedSite: ConstructionSiteInput = draft
   ) => {
+    let galleryRequestStarted = false;
     setBusy(true);
     setFailure(undefined);
     try {
-      const result = await saveConstructionSite(
-        operation.id,
-        recover
-          ? { recover: true, inputHash: operation.inputHash }
-          : {
-              site: submittedSite,
-              ...(record ? { baseFingerprint: record.contentFingerprint } : {}),
+      const baseFingerprint = record ? { baseFingerprint: record.contentFingerprint } : {};
+      const result = operation
+        ? await saveConstructionSite(
+            operation.id,
+            recover
+              ? { recover: true, inputHash: operation.inputHash }
+              : { site: submittedSite, ...baseFingerprint },
+            principal,
+            operation.operationId
+          )
+        : await saveConstructionSiteGallery({
+            draft,
+            id,
+            record,
+            key,
+            principal,
+            setPending,
+            submittedSite,
+            onWriteStarted: () => {
+              galleryRequestStarted = true;
             },
-        principal,
-        operation.operationId
-      );
+          });
       setRecord(result);
       if (result.reconciliationRequired) {
         setMessage('messages.partial');
@@ -184,7 +88,10 @@ function useEditorCommit({
           'stale_mainserver_context',
         ].includes(code);
         setFailure(specific ? `errors.${code}` : 'messages.saveError');
-      } else setFailure('messages.unknown');
+      } else
+        setFailure(
+          !operation && !galleryRequestStarted ? 'messages.mediaUploadError' : 'messages.unknown'
+        );
     } finally {
       setBusy(false);
     }
@@ -199,9 +106,9 @@ export function useConstructionSiteEditor(
   useEditorLoads(data);
   const { guard, saving, draft, record, key, setPending } = data;
   const commit = useEditorCommit(data);
-  const change = <K extends keyof ConstructionSiteInput>(
+  const change = <K extends keyof ConstructionSiteDraft>(
     field: K,
-    value: ConstructionSiteInput[K]
+    value: ConstructionSiteDraft[K]
   ) => {
     guard.markChanged();
     data.setDraft((current) => ({ ...current, [field]: value }));
@@ -213,9 +120,23 @@ export function useConstructionSiteEditor(
       data.setErrors(['geometry']);
       return;
     }
-    const parsed = constructionSiteInputSchema.safeParse(draft);
+    const localMedia = draft.mediaContents.some((row) => row.localDraft);
+    const parsed = constructionSiteInputSchema.safeParse({
+      ...draft,
+      mediaContents: draft.mediaContents.flatMap((row) =>
+        row.localDraft ? [] : [toPersistableGalleryRow(row)]
+      ),
+    });
+    if (draft.mediaContents.length > 100) {
+      data.setErrors(['mediaContents']);
+      return;
+    }
     if (!parsed.success) {
-      data.setErrors(parsed.error.issues.map((issue) => issue.path.join('.')));
+      data.setErrors(
+        parsed.error.issues.map(({ path }) =>
+          mainserverGalleryValidationPath(path, draft.mediaContents)
+        )
+      );
       return;
     }
     data.setErrors([]);
@@ -223,6 +144,10 @@ export function useConstructionSiteEditor(
     data.setBusy(true);
     const revision = guard.captureRevision();
     try {
+      if (localMedia) {
+        await commit(undefined, false, revision, parsed.data);
+        return;
+      }
       const body = {
         site: parsed.data,
         ...(record ? { baseFingerprint: record.contentFingerprint } : {}),

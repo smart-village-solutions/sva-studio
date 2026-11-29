@@ -31,6 +31,7 @@ const preparedSchema = z
     fingerprint: hex.optional(),
     providerId: z.string().optional(),
     previousMediaIds: z.array(z.string()),
+    mediaSaveId: z.string().uuid().optional(),
     expected: z.record(z.string(), z.unknown()),
   })
   .strict();
@@ -83,10 +84,13 @@ export async function authorizeWrite(
   });
 }
 
+export type PreparedWrite = ConstructionSitePreparedWrite & Readonly<{ mediaSaveId?: string }>;
+
 export async function finish(
+  ctx: AuthenticatedRequestContext,
   actor: MainserverMutationActor,
   data: ConstructionSiteRecord,
-  prepared: ConstructionSitePreparedWrite
+  prepared: PreparedWrite
 ) {
   let partial = false;
   try {
@@ -100,7 +104,18 @@ export async function finish(
       });
       partial = binding.outcome === 'conflict' || binding.outcome === 'reconciliation_required';
     }
-    await syncConstructionSiteMedia(actor, data, prepared.previousMediaIds);
+    await syncConstructionSiteMedia(
+      actor,
+      data,
+      prepared.previousMediaIds,
+      prepared.mediaSaveId
+        ? {
+            operationId: prepared.mediaSaveId,
+            actorSubject: ctx.user.id,
+            originalTargetId: prepared.id,
+          }
+        : undefined
+    );
     await finalizeMainserverMutation({
       actor,
       providerOutcome: 'succeeded',
@@ -161,8 +176,9 @@ export async function recover(
     ctx,
     data.input,
     prepared.previousMediaIds,
-    data.id
+    data.id,
+    prepared.mediaSaveId
   );
   if (isResponse(media)) return media;
-  return finish(actor, data, prepared);
+  return finish(ctx, actor, data, prepared);
 }

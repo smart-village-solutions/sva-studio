@@ -2,10 +2,12 @@ import type { SqlExecutor } from '../iam/repositories/types.js';
 import type { MediaRepository } from './repository-types.js';
 import type { MediaContentSaveOperationRow } from './rows.js';
 import { mapContentSaveOperationRow } from './rows.js';
-import { commitContentSaveOperationStatement } from './content-save-transition-statements.js';
+import {
+  commitContentSaveOperationStatement,
+  finalizeContentSaveOperationAbandonedStatement,
+} from './content-save-transition-statements.js';
 import {
   markContentSaveOperationAbandonPendingStatement,
-  finalizeContentSaveOperationAbandonedStatement,
   claimContentSaveOperationRecoveryStatement,
   finalizeContentSaveOperationCleanupStatement,
 } from './content-save-finalize-statements.js';

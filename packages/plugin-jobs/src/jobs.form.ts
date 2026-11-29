@@ -1,7 +1,9 @@
+import type { JobMediaDraft } from './jobs.media.js';
 import type { JobInput } from './contract.js';
+export type JobDraft = Omit<JobInput, 'mediaContents'> & { mediaContents: JobMediaDraft[] };
 export type JobFormProps = Readonly<{
-  draft: JobInput;
-  change: <K extends keyof JobInput>(key: K, value: JobInput[K]) => void;
+  draft: JobDraft;
+  change: <K extends keyof JobDraft>(key: K, value: JobDraft[K]) => void;
   errors: readonly string[];
   categories: readonly { id: string; name: string }[];
   categoriesLoading?: boolean;

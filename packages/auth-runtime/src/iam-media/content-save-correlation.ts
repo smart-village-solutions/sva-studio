@@ -1,3 +1,4 @@
+import { isMainserverGalleryContentType } from '@sva/data-repositories';
 import { withMediaService } from './repository.js';
 
 export type MarkMediaContentSaveFromMainserverResult =
@@ -21,6 +22,11 @@ export const markMediaContentSaveFromMainserverMutation = async (input: {
     }
     if (operation.targetType !== input.targetType) {
       return 'target_mismatch';
+    }
+    if (isMainserverGalleryContentType(operation.targetType)) {
+      return operation.status === 'committed' && operation.targetId === input.targetId
+        ? 'marked'
+        : 'state_conflict';
     }
     const marked = await service.markContentSaveOperationContentSaved({
       instanceId: input.instanceId,

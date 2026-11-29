@@ -1,7 +1,6 @@
-import { Activity, useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { type WasteMainserverSyncStatusRecord } from '@sva/waste-management-contracts';
 import {
   StudioErrorState,
   StudioLoadingState,
@@ -10,10 +9,9 @@ import {
 import { normalizeWasteManagementSearchParams } from './search-params.js';
 import {
   getWasteManagementSettings,
-  getWasteMainserverSyncStatus,
   startWasteManagementMainserverSync,
 } from './waste-management.api.js';
-import { wasteMainserverSyncStatusChanges } from './waste-management.api.shared.js';
+import { useWasteManagementMainserverSyncStatus } from './use-waste-mainserver-sync-status.js';
 import { WasteManagementMainserverSyncStatus } from './waste-management-sync-status.js';
 import { WasteManagementPageDescription } from './waste-management.page.description.js';
 import { useWasteManagementUiAccess } from './waste-management.ui-access.js';
@@ -96,107 +94,6 @@ const useWasteManagementSyncAction = (pt: ReturnType<typeof usePluginTranslation
   };
 };
 
-const syncStatusBackoff = (failures: number): number =>
-  Math.min(5_000 * 2 ** (failures - 1), 60_000);
-
-const syncStatusRetryDelay = (error: unknown, failures: number): number | undefined => {
-  const status =
-    typeof error === 'object' && error !== null && 'httpStatus' in error
-      ? error.httpStatus
-      : undefined;
-  if (typeof status === 'number' && status < 500 && status !== 429 && status !== 408) {
-    return undefined;
-  }
-  return syncStatusBackoff(failures);
-};
-
-const useWasteManagementMainserverSyncStatus = (enabled: boolean, contextKey: string | null) => {
-  const [result, setResult] = useState<{
-    readonly contextKey: string | null;
-    readonly status: WasteMainserverSyncStatusRecord | null;
-  } | null>(null);
-  const refreshRef = useRef<(() => Promise<void>) | null>(null);
-  const refresh = useCallback(async () => refreshRef.current?.(), []);
-
-  useEffect(() => {
-    if (!enabled) {
-      setResult(null);
-      return;
-    }
-    const controller = new AbortController();
-    let timeoutId: number | undefined;
-    let inFlight = false;
-    let refreshPending = false;
-    let failures = 0;
-    let nextDelay: number | undefined;
-
-    const canRefresh = () =>
-      !controller.signal.aborted && document.visibilityState !== 'hidden' && navigator.onLine;
-
-    const loadStatus = async () => {
-      try {
-        const status = await getWasteMainserverSyncStatus(controller.signal);
-        if (controller.signal.aborted) return;
-        failures = status.sourceState === 'unknown' && !status.activeJob ? failures + 1 : 0;
-        nextDelay = status.activeJob ? 3_000 : undefined;
-        if (failures > 0) nextDelay = syncStatusBackoff(failures);
-        setResult({ contextKey, status });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        nextDelay = syncStatusRetryDelay(error, ++failures);
-        if (nextDelay === undefined) refreshPending = false;
-        setResult({ contextKey, status: null });
-      }
-    };
-
-    const refreshStatus = async (): Promise<void> => {
-      window.clearTimeout(timeoutId);
-      if (!canRefresh()) return;
-      if (inFlight) {
-        refreshPending = true;
-        return;
-      }
-
-      inFlight = true;
-      refreshPending = false;
-      await loadStatus();
-      inFlight = false;
-
-      if (!canRefresh()) return;
-      if (refreshPending) {
-        await refreshStatus();
-      } else if (nextDelay !== undefined) {
-        timeoutId = window.setTimeout(refreshStatus, nextDelay);
-      }
-    };
-
-    const requestRefresh = () => void refreshStatus();
-    refreshRef.current = refreshStatus;
-    requestRefresh();
-    document.addEventListener('visibilitychange', requestRefresh);
-    window.addEventListener('online', requestRefresh);
-    window.addEventListener('offline', requestRefresh);
-    wasteMainserverSyncStatusChanges.addEventListener('change', requestRefresh);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeoutId);
-      refreshRef.current = null;
-      document.removeEventListener('visibilitychange', requestRefresh);
-      window.removeEventListener('online', requestRefresh);
-      window.removeEventListener('offline', requestRefresh);
-      wasteMainserverSyncStatusChanges.removeEventListener('change', requestRefresh);
-    };
-  }, [enabled, contextKey]);
-
-  const current = enabled && result?.contextKey === contextKey ? result : null;
-  return {
-    error: current?.status === null,
-    loading: current === null,
-    refresh,
-    status: current?.status ?? null,
-  };
-};
-
 const WasteManagementAccessStatus = ({
   uiAccess,
   pt,
@@ -229,10 +126,7 @@ export const WasteManagementPage = () => {
   const isAssignmentPage = search.tab === 'tours' && search.toursView === 'assignments';
   const calendarWebUrl = useWasteManagementCalendarWebUrl(uiAccess);
   const { syncRunning, statusMessage, startSync } = useWasteManagementSyncAction(pt);
-  const syncStatus = useWasteManagementMainserverSyncStatus(
-    uiAccess.canRead && !isAssignmentPage,
-    uiAccess.contextKey
-  );
+  const syncStatus = useWasteManagementMainserverSyncStatus(uiAccess, !isAssignmentPage);
   const { activeAccess, tabsAccess } = useWasteManagementTabsAccess(uiAccess);
   const { pageStyle, pageRef, restoreTabFocus } = useWasteWorkspaceLayout(
     Boolean(activeAccess),

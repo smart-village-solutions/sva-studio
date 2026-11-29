@@ -31,9 +31,9 @@ vi.mock('@sva/plugin-sdk/content-media', async (load) => {
   return {
     ...actual,
     saveContentWithHostMediaReferences: state.mediaSave,
-    contentMediaLibrary: {
-      ...actual.contentMediaLibrary,
-      listAssets: state.assets,
+    listHostMediaAssets: state.assets,
+    contentMediaPickerLibrary: {
+      ...actual.contentMediaPickerLibrary,
       getAsset: state.asset,
       getDelivery: state.delivery,
       updateAsset: state.updateAsset,

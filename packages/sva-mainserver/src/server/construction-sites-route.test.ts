@@ -63,7 +63,7 @@ vi.mock('@sva/auth-runtime/server', async (original) => ({
   withExternalContentMutationLock: ({ execute }: { execute: () => unknown }) => execute(),
   reserveMainserverGalleryWrite: state.reserveGallery,
   settleMainserverGalleryWrite: state.settleGallery,
-    wasMainserverGalleryWriteRejected: state.wasGalleryRejected,
+  wasMainserverGalleryWriteRejected: state.wasGalleryRejected,
   withMediaService: (_id: string, callback: (service: unknown) => unknown) =>
     callback({
       getAssetById: state.asset,
@@ -286,7 +286,10 @@ describe('construction-sites HTTP contract', () => {
     state.wasGalleryRejected.mockResolvedValueOnce(true);
     const retry = await dispatch(
       request(
-        { recover: true, inputHash: createHash('sha256').update(JSON.stringify(body)).digest('hex') },
+        {
+          recover: true,
+          inputHash: createHash('sha256').update(JSON.stringify(body)).digest('hex'),
+        },
         '42'
       )
     );
@@ -446,67 +449,77 @@ describe('construction-sites HTTP contract', () => {
       assetIds,
     });
   });
-  it('recovers its own provisional gallery through the original journal without another provider write', async () => {
-    const operationId = '4f392d13-2d02-4c24-845b-109bddbc5ff0';
-    const assetId = '40000000-0000-4000-8000-000000000003';
-    const site = {
-      ...input(),
-      mediaContents: [
-        {
-          contentType: 'image' as const,
-          hostMediaAssetId: assetId,
-          sourceUrl: { url: 'https://cdn.test/new.png', description: '' },
-          captionText: '',
-          copyright: '',
-        },
-      ],
-    };
-    const initial = request({ site });
-    initial.headers.set('X-SVA-Content-Media-Save-Operation-Id', operationId);
-    const provisional = {
-      visibility: 'public',
-      uploadStatus: 'processed',
-      processingStatus: 'ready',
-      lifecycleStatus: 'provisional',
-      provisionalOperationId: operationId,
-    };
-    state.asset.mockResolvedValueOnce({
-      ...provisional,
-      provisionalOwnerSubject: 'different-subject',
-    });
-    expect((await dispatch(initial.clone()))?.status).toBe(409);
-    expect(state.claimGalleryWrite).not.toHaveBeenCalled();
-    expect(state.write).not.toHaveBeenCalled();
+  it.each(['lost provider reply', 'local gallery commit failure'])(
+    'recovers its own provisional gallery after %s without another provider write',
+    async (failure) => {
+      const operationId = '4f392d13-2d02-4c24-845b-109bddbc5ff0';
+      const assetId = '40000000-0000-4000-8000-000000000003';
+      const site = {
+        ...input(),
+        mediaContents: [
+          {
+            contentType: 'image' as const,
+            hostMediaAssetId: assetId,
+            sourceUrl: { url: 'https://cdn.test/new.png', description: '' },
+            captionText: '',
+            copyright: '',
+          },
+        ],
+      };
+      const initial = request({ site });
+      initial.headers.set('X-SVA-Content-Media-Save-Operation-Id', operationId);
+      const provisional = {
+        visibility: 'public',
+        uploadStatus: 'processed',
+        processingStatus: 'ready',
+        lifecycleStatus: 'provisional',
+        provisionalOperationId: operationId,
+      };
+      state.asset.mockResolvedValueOnce({
+        ...provisional,
+        provisionalOwnerSubject: 'different-subject',
+      });
+      expect((await dispatch(initial.clone()))?.status).toBe(409);
+      expect(state.claimGalleryWrite).not.toHaveBeenCalled();
+      expect(state.write).not.toHaveBeenCalled();
 
-    state.asset.mockResolvedValue({ ...provisional, provisionalOwnerSubject: 'subject-1' });
-    state.claimGalleryWrite.mockResolvedValueOnce(true);
-    state.write.mockRejectedValueOnce(new Error('lost provider response'));
-    state.recover.mockResolvedValueOnce({ ...record(), input: site });
-    expect((await dispatch(initial))?.status).toBe(409);
-    expect(state.completeGallery).not.toHaveBeenCalled();
-    expect(state.claimGalleryWrite).toHaveBeenCalledExactlyOnceWith({
-      instanceId: 'tenant-1',
-      targetType: 'construction-sites.construction-site',
-      targetId: undefined,
-      actorSubject: 'subject-1',
-      operationId,
-      assetIds: [assetId],
-    });
-
-    const inputHash = createHash('sha256').update(JSON.stringify({ site })).digest('hex');
-    const response = await dispatch(request({ recover: true, inputHash }));
-    expect(response?.status).toBe(201);
-    expect(state.completeGallery).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
+      state.asset.mockResolvedValue({ ...provisional, provisionalOwnerSubject: 'subject-1' });
+      state.claimGalleryWrite.mockResolvedValueOnce(true);
+      if (failure === 'lost provider reply') {
+        state.write.mockRejectedValueOnce(new Error('lost provider response'));
+      } else {
+        state.write.mockResolvedValueOnce({ ...record(), input: site });
+        state.settleGallery.mockRejectedValueOnce(new Error('media_gallery_commit_failed'));
+      }
+      state.recover.mockResolvedValueOnce({ ...record(), input: site });
+      const failed = await dispatch(initial);
+      expect(failed?.status).toBe(409);
+      expect(failed?.headers.has('X-SVA-Mutation-Outcome')).toBe(false);
+      expect(state.completeGallery).not.toHaveBeenCalled();
+      expect(state.claimGalleryWrite).toHaveBeenCalledExactlyOnceWith({
+        instanceId: 'tenant-1',
         targetType: 'construction-sites.construction-site',
+        targetId: undefined,
         actorSubject: 'subject-1',
         operationId,
         assetIds: [assetId],
-      })
-    );
-    expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
-    expect(state.write).toHaveBeenCalledTimes(1);
-  });
+      });
+
+      const inputHash = createHash('sha256').update(JSON.stringify({ site })).digest('hex');
+      const response = await dispatch(request({ recover: true, inputHash }));
+      expect(response?.status).toBe(201);
+      expect(state.completeGallery).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          targetType: 'construction-sites.construction-site',
+          actorSubject: 'subject-1',
+          operationId,
+          assetIds: [assetId],
+        })
+      );
+      expect(state.replaceGalleryReferences).not.toHaveBeenCalled();
+      expect(state.write).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('checks host media read/reference rights and readiness before writing and rechecks them during recovery', async () => {
     const site = {

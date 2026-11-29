@@ -89,6 +89,7 @@ export async function finish(
   prepared: PreparedWrite
 ) {
   let partial = false;
+  let gallerySettled = false;
   try {
     if (!prepared.id) {
       const binding = await recordCreatedMainserverDataProvider({
@@ -114,6 +115,7 @@ export async function finish(
         service
       )
     );
+    gallerySettled = true;
     await finalizeMainserverMutation({
       actor,
       providerOutcome: 'succeeded',
@@ -133,6 +135,11 @@ export async function finish(
       observedDataProviderId: data.dataProvider?.id,
       lastErrorCode: 'job_follow_up_failed',
     }).catch(() => undefined);
+  }
+  if (!gallerySettled && prepared.mediaSaveId) {
+    const response = errorJson(409, 'job_outcome_unknown', 'job_outcome_unknown');
+    response.headers.set('x-sva-mainserver-entity-id', data.id);
+    return response;
   }
   return mutationReply(data, prepared.id ? 'update' : 'create', partial);
 }

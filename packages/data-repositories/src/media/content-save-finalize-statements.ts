@@ -221,7 +221,12 @@ WITH operation AS (
       updated_at = NOW()
   WHERE saved.id IN (SELECT id FROM eligible)
     AND EXISTS (SELECT 1 FROM activated)
-  RETURNING saved.id
+  RETURNING saved.id, saved.instance_id
+), released AS (
+  DELETE FROM iam.media_content_save_operation_references AS reference
+  USING committed
+  WHERE reference.operation_id = committed.id
+    AND reference.instance_id = committed.instance_id
 )
 SELECT CASE
   WHEN EXISTS (SELECT 1 FROM operation WHERE status = 'committed' AND target_id = $6::text)

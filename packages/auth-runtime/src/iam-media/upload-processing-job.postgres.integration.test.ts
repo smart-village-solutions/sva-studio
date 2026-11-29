@@ -570,6 +570,11 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
       const finish = () =>
         withRepositories(tenant, ({ media }) => media.completeGalleryContentSaveOperation(gallery));
       await Promise.all([finish(), finish()]);
+      const prepared = await pool.query(
+        'SELECT id FROM iam.media_content_save_operation_references WHERE instance_id = $1 AND operation_id = $2',
+        [tenant, operationId]
+      );
+      expect(prepared.rows).toEqual([]);
       const refs = await withRepositories(tenant, ({ media }) =>
         media.listReferencesByTarget(tenant, targetType, targetId)
       );

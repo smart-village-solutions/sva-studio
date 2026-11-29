@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  contentMediaLibrary,
+  contentMediaPickerLibrary,
+  listHostMediaAssets,
   resolveContentMediaCapabilities,
 } from '@sva/plugin-sdk/content-media';
 import { isPersistableContentMediaUrl, type ContentMediaUsage } from './content-media-usage.js';
@@ -28,14 +29,14 @@ type SelectedContentMedia = Readonly<{
 
 const loadAsset = async (assetId: string): Promise<StudioMediaPickerAssetDetail> => {
   const [asset, delivery] = await Promise.all([
-    contentMediaLibrary.getAsset({ fetch, assetId }),
-    contentMediaLibrary.getDelivery({ fetch, assetId }),
+    contentMediaPickerLibrary.getAsset({ fetch, assetId }),
+    contentMediaPickerLibrary.getDelivery({ fetch, assetId }),
   ]);
   return {
     id: asset.id,
     instanceId: asset.instanceId,
     hasEditingDocument: asset.hasEditingDocument,
-    fileName: contentMediaLibrary.getAssetFileName(asset),
+    fileName: contentMediaPickerLibrary.getFileName(asset),
     title: asset.metadata.title ?? '',
     mimeType: asset.mimeType,
     visibility: asset.visibility,
@@ -77,6 +78,20 @@ const toSelectedContentMedia = (asset: StudioMediaPickerAssetDetail): SelectedCo
   return { id: asset.id, mimeType, persistentUrl: asset.persistentUrl, metadata };
 };
 
+function canAcceptContentMedia(
+  asset: StudioMediaPickerAssetDetail,
+  capabilities: ReturnType<typeof resolveContentMediaCapabilities>,
+  imagesOnly: boolean
+): boolean {
+  if (!capabilities.canSelect) return false;
+  if (asset.localDraft) return capabilities.canUpload;
+  return (
+    asset.visibility === 'public' &&
+    (!imagesOnly || Boolean(asset.mimeType?.startsWith('image/'))) &&
+    Boolean(asset.persistentUrl && isPersistableContentMediaUrl(asset.persistentUrl))
+  );
+}
+
 export function useContentMediaPicker({
   canEditContent,
   permissionActions,
@@ -89,9 +104,7 @@ export function useContentMediaPicker({
   onSelect: (asset: SelectedContentMedia) => void;
 }>) {
   const capabilities = resolveContentMediaCapabilities({ canEditContent, permissionActions });
-  const [assets, setAssets] = useState<Awaited<ReturnType<typeof contentMediaLibrary.listAssets>>>(
-    []
-  );
+  const [assets, setAssets] = useState<Awaited<ReturnType<typeof listHostMediaAssets>>>([]);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -99,7 +112,7 @@ export function useContentMediaPicker({
     setLoading(true);
     setError(false);
     try {
-      setAssets(await contentMediaLibrary.listAssets({ fetch, visibility: 'public' }));
+      setAssets(await listHostMediaAssets({ fetch, visibility: 'public' }));
     } catch {
       setError(true);
     } finally {
@@ -110,21 +123,15 @@ export function useContentMediaPicker({
   const picker = useStudioMediaPickerOverlay({
     loadAsset,
     saveAssetMetadata: async (assetId, metadata) => {
-      await contentMediaLibrary.updateAsset({ fetch, assetId, metadata });
+      await contentMediaPickerLibrary.updateAsset({ fetch, assetId, metadata });
       await refresh();
       return loadAsset(assetId);
     },
-    isSupportedUploadFile: contentMediaLibrary.isSupportedUploadFile,
+    isSupportedUploadFile: contentMediaPickerLibrary.isSupportedUploadFile,
     createLocalAsset: createLocalStudioMediaPickerAsset,
     editableMetadataFields,
     persistenceContext: 'content',
-    canAcceptAsset: (asset) =>
-      capabilities.canSelect &&
-      (asset.localDraft
-        ? capabilities.canUpload
-        : asset.visibility === 'public' &&
-          (!imagesOnly || Boolean(asset.mimeType?.startsWith('image/'))) &&
-          Boolean(asset.persistentUrl && isPersistableContentMediaUrl(asset.persistentUrl))),
+    canAcceptAsset: (asset) => canAcceptContentMedia(asset, capabilities, imagesOnly),
     onAccept: (asset) => onSelect(toSelectedContentMedia(asset)),
   });
 
@@ -166,8 +173,8 @@ export function ContentMediaPickerOverlay({
         .filter((asset) => !imagesOnly || asset.mimeType?.startsWith('image/'))
         .map((asset) => ({
           id: asset.id,
-          fileName: contentMediaLibrary.readAssetFileName(asset),
-          title: contentMediaLibrary.readAssetTitle(asset),
+          fileName: contentMediaPickerLibrary.readFileName(asset),
+          title: contentMediaPickerLibrary.readTitle(asset),
           mimeType: asset.mimeType,
           visibility: asset.visibility,
           previewUrl: asset.previewUrl ?? null,

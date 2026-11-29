@@ -1,6 +1,10 @@
 import type { ApiItemResponse, StudioJobDetail, StudioJobResponse } from '@sva/plugin-sdk';
 import type { WasteManagementHistoryOverview } from '@sva/waste-management-contracts';
-import { createMainserverJsonRequestHeaders, requestMainserverJson } from '@sva/plugin-sdk';
+import {
+  createMainserverJsonRequestHeaders,
+  notifyStudioTableDataChanged,
+  requestMainserverJson,
+} from '@sva/plugin-sdk';
 
 export const wasteMainserverSyncStatusChanges = new EventTarget();
 
@@ -105,6 +109,9 @@ export const requestWasteManagementResponse = async <T>(input: {
       init: input.init,
       errorFactory: createWasteManagementApiError,
     });
+    if (input.init?.method === 'DELETE' && input.url.startsWith('/api/v1/waste-management/')) {
+      notifyStudioTableDataChanged('waste', true);
+    }
     logWasteManagementRequest('success', input);
     if (
       input.init?.method &&

@@ -80,6 +80,25 @@ const hasStoredMeilisearchKey = (editState: EditState): boolean =>
   editState.entry.type === 'meilisearch' &&
   editState.entry.apiKeyConfigured;
 
+function MailTestResult({
+  result,
+}: {
+  result: ReturnType<typeof useInterfacesPageController>['mailTestResult'];
+}) {
+  return result ? (
+    <Alert
+      role={result.kind === 'error' ? 'alert' : 'status'}
+      className={
+        result.kind === 'error'
+          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+          : undefined
+      }
+    >
+      <AlertDescription>{result.message}</AlertDescription>
+    </Alert>
+  ) : null;
+}
+
 export const InterfacesPage = () => {
   const deleteFocusFallbackRef = React.useRef<HTMLButtonElement>(null);
   const {
@@ -118,18 +137,18 @@ export const InterfacesPage = () => {
   const labels = createStudioDataTableLabels();
   const sortingLabels = createStudioDataTableSortingLabels();
 
-  React.useEffect(() => {
-    if (deleteResultMessage) {
-      deleteFocusFallbackRef.current?.focus();
-    }
-  }, [deleteResultMessage]);
-
   const columns = React.useMemo(createInterfaceColumns, []);
 
   const hasLoadedInterfacesContext = instanceId.length > 0 || interfaces.length > 0;
   const showBlockingLoadError = errorMessage !== null && !isLoading && !hasLoadedInterfacesContext;
   const blockingLoadErrorDescription =
     errorMessage === t('interfaces.messages.loadError') ? null : errorMessage;
+
+  React.useEffect(() => {
+    if (deleteResultMessage && !isLoading) {
+      deleteFocusFallbackRef.current?.focus();
+    }
+  }, [deleteResultMessage, isLoading, showBlockingLoadError]);
 
   return (
     <div className="flex flex-col gap-6 text-foreground">
@@ -149,6 +168,9 @@ export const InterfacesPage = () => {
       {errorMessage && !showBlockingLoadError ? (
         <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
           <AlertDescription>{errorMessage}</AlertDescription>
+          <Button type="button" variant="secondary" onClick={() => void refresh()}>
+            {t('interfaces.actions.reload')}
+          </Button>
         </Alert>
       ) : null}
 
@@ -159,7 +181,12 @@ export const InterfacesPage = () => {
             <div className="space-y-3">
               {blockingLoadErrorDescription ? <p>{blockingLoadErrorDescription}</p> : null}
               <div className="flex flex-wrap gap-3">
-                <Button type="button" variant="secondary" onClick={() => void refresh()}>
+                <Button
+                  ref={deleteFocusFallbackRef}
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void refresh()}
+                >
                   {t('interfaces.actions.reload')}
                 </Button>
               </div>
@@ -203,18 +230,7 @@ export const InterfacesPage = () => {
         />
       )}
 
-      {mailTestResult ? (
-        <Alert
-          role={mailTestResult.kind === 'error' ? 'alert' : 'status'}
-          className={
-            mailTestResult.kind === 'error'
-              ? 'border-destructive/40 bg-destructive/10 text-destructive'
-              : undefined
-          }
-        >
-          <AlertDescription>{mailTestResult.message}</AlertDescription>
-        </Alert>
-      ) : null}
+      <MailTestResult result={mailTestResult} />
 
       {deleteResultMessage ? (
         <StudioPersistentActionResult
@@ -226,7 +242,7 @@ export const InterfacesPage = () => {
         />
       ) : null}
 
-      {editState.mode !== 'closed' ? (
+      {hasLoadedInterfacesContext && editState.mode !== 'closed' ? (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm uppercase tracking-[0.16em] text-muted-foreground">
@@ -267,7 +283,7 @@ export const InterfacesPage = () => {
       ) : null}
 
       <TypePickerDialog
-        open={pickerOpen}
+        open={hasLoadedInterfacesContext && pickerOpen}
         availableTypes={availableTypes}
         selectedType={pickerType}
         onSelectType={setPickerType}
@@ -276,7 +292,7 @@ export const InterfacesPage = () => {
       />
 
       <StudioDestructiveActionDialog
-        open={pendingDelete !== null}
+        open={hasLoadedInterfacesContext && pendingDelete !== null}
         title={t('interfaces.edit.deleteConfirmTitle')}
         description={t('interfaces.edit.deleteConfirmDescription', {
           name: pendingDelete?.name ?? '',

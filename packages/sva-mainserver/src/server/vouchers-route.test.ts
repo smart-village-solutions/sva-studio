@@ -33,7 +33,6 @@ vi.mock('@sva/auth-runtime/server', () => ({
   reserveMainserverGalleryWrite: state.reserveGallery,
   settleMainserverGalleryWrite: state.settleGallery,
     wasMainserverGalleryWriteRejected: state.wasGalleryRejected,
-  withMainserverGalleryScope: (_scope: unknown, execute: () => unknown) => execute(),
   withMediaService: (_instance: string, callback: (service: unknown) => unknown) =>
     callback({
       replaceGalleryReferences: state.replaceGalleryReferences,

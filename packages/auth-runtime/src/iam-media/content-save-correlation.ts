@@ -95,24 +95,6 @@ RETURNING gallery_write_outcome
     return false;
   });
 
-export const withMainserverGalleryScope = <T>(
-  input: Readonly<{ instanceId: string; scope: string }>,
-  execute: () => Promise<T>
-): Promise<T | undefined> =>
-  withMediaTransaction(input.instanceId, async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [
-      input.instanceId,
-      input.scope,
-    ]);
-    const { rowCount } = await client.query(
-      `SELECT 1 FROM iam.mainserver_mutation_journal
-       WHERE instance_id = $1 AND gallery_write_scope = $2 AND gallery_write_outcome IS NULL`,
-      [input.instanceId, input.scope]
-    );
-    if (rowCount) return undefined;
-    return execute();
-  });
-
 export const wasMainserverGalleryWriteRejected = (input: GalleryWriteOwner): Promise<boolean> =>
   withMediaTransaction(input.instanceId, async (client) => {
     const { rowCount } = await client.query(

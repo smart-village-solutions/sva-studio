@@ -21,7 +21,6 @@ import {
   reserveMainserverGalleryWrite,
   settleMainserverGalleryWrite,
   wasMainserverGalleryWriteRejected,
-  withMainserverGalleryScope,
 } from './content-save-correlation.js';
 import { createMediaHttpHandlers } from './core.js';
 import { scanConfiguredMedia } from './clamav.js';
@@ -418,10 +417,6 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
           );
           expect(rejectedMedia?.status).toBe('abandon_pending');
           expect(await wasMainserverGalleryWriteRejected(second)).toBe(true);
-          const directWrite = vi.fn(async () => true);
-          expect(await withMainserverGalleryScope({ instanceId: tenant, scope }, directWrite))
-            .toBeUndefined();
-          expect(directWrite).not.toHaveBeenCalled();
           expect(await wasMainserverGalleryWriteRejected({ ...second, actorAccountId: randomUUID() })).toBe(false);
           const applyFirst = (media: ReturnType<typeof createMediaService>) =>
             media.completeGalleryContentSaveOperation({
@@ -445,8 +440,6 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
           ).toBe('provisional');
 
           expect(await settleMainserverGalleryWrite(first, 'applied', applyFirst)).toBe(true);
-          expect(await withMainserverGalleryScope({ instanceId: tenant, scope }, directWrite))
-            .toBe(true);
           expect(await attemptSecond()).toBe(false);
           expect(await reserveMainserverGalleryWrite({ ...latest, scope }, async () => true)).toBe(true);
           expect(

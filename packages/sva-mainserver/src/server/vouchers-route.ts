@@ -5,7 +5,6 @@ import {
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { createSdkLogger } from '@sva/server-runtime';
-import { galleryWriteConflict, withVoucherGalleryScope } from './gallery-media.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import { withMainserverContextBinding } from './content-route-context.js';
 import {
@@ -43,11 +42,7 @@ const remove = async (request: Request, ctx: AuthenticatedRequestContext, id: st
         item: { id: item.id, dataProvider: item.dataProvider ?? undefined },
       });
       if (isResponse(check)) return check;
-      const execute = () => deleteSvaMainserverVoucher({ ...actor, voucherId: id });
-      const data = item.pointOfInterest
-        ? await withVoucherGalleryScope(actor.instanceId, item.pointOfInterest.id, execute)
-        : await execute();
-      if (!data) return galleryWriteConflict('voucher_content_conflict');
+      const data = await deleteSvaMainserverVoucher({ ...actor, voucherId: id });
       await finalizeMainserverMutation({
         actor,
         providerOutcome: 'succeeded',
@@ -85,18 +80,12 @@ const visibility = async (request: Request, ctx: AuthenticatedRequestContext, id
         item: { id: item.id, dataProvider: item.dataProvider ?? undefined },
       });
       if (isResponse(check)) return check;
-      const execute = async () => {
-        await changeSvaMainserverGenericItemVisibility({
-          ...actor,
-          genericItemId: id,
-          visible: parsed.data.visible,
-        });
-        return getSvaMainserverVoucher({ ...actor, voucherId: id });
-      };
-      const data = item.pointOfInterest
-        ? await withVoucherGalleryScope(actor.instanceId, item.pointOfInterest.id, execute)
-        : await execute();
-      if (!data) return galleryWriteConflict('voucher_content_conflict');
+      await changeSvaMainserverGenericItemVisibility({
+        ...actor,
+        genericItemId: id,
+        visible: parsed.data.visible,
+      });
+      const data = await getSvaMainserverVoucher({ ...actor, voucherId: id });
       if (data.visible !== parsed.data.visible) throw new Error('voucher_reconciliation_required');
       await finalizeMainserverMutation({
         actor,

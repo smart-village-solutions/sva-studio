@@ -5,7 +5,6 @@ import {
   reserveMainserverGalleryWrite,
   settleMainserverGalleryWrite,
   wasMainserverGalleryWriteRejected,
-  withMainserverGalleryScope,
 } from '@sva/auth-runtime/server';
 import type { MainserverMutationActor } from './mutation-principal.js';
 import { errorJson, withMutationNotApplied } from './content-route-core.js';
@@ -124,13 +123,6 @@ export async function syncGalleryMedia(
 
 const voucherGalleryScope = (poiId: string) =>
   JSON.stringify(['vouchers.voucher', 'aggregate', poiId]);
-
-export const withVoucherGalleryScope = <T>(
-  instanceId: string,
-  poiId: string,
-  execute: () => Promise<T>
-): Promise<T | undefined> =>
-  withMainserverGalleryScope({ instanceId, scope: voucherGalleryScope(poiId) }, execute);
 
 export const reserveGalleryWrite = (
   actor: GalleryActor,

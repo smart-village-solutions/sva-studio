@@ -6,6 +6,11 @@ import {
   requestMainserverJson,
 } from '@sva/plugin-sdk';
 
+export const wasteMainserverSyncStatusChanges = new EventTarget();
+
+export const invalidateWasteMainserverSyncStatus = () =>
+  wasteMainserverSyncStatusChanges.dispatchEvent(new Event('change'));
+
 export class WasteManagementApiError extends Error {
   declare readonly details?: unknown;
 
@@ -108,6 +113,17 @@ export const requestWasteManagementResponse = async <T>(input: {
       notifyStudioTableDataChanged('waste', true);
     }
     logWasteManagementRequest('success', input);
+    if (
+      input.init?.method &&
+      !['GET', 'HEAD'].includes(input.init.method) &&
+      input.url.startsWith('/api/v1/waste-management/') &&
+      !input.url.startsWith('/api/v1/waste-management/tools/') &&
+      !input.url.endsWith('/preview') &&
+      !input.url.endsWith('/impact-preview') &&
+      !input.url.endsWith('/email-monitoring/search')
+    ) {
+      invalidateWasteMainserverSyncStatus();
+    }
     return response;
   } catch (error) {
     logWasteManagementRequest('error', {

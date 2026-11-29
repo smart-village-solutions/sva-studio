@@ -1,7 +1,6 @@
-import { Activity, useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { type WasteMainserverSyncStatusRecord } from '@sva/waste-management-contracts';
 import {
   StudioErrorState,
   StudioLoadingState,
@@ -10,9 +9,9 @@ import {
 import { normalizeWasteManagementSearchParams } from './search-params.js';
 import {
   getWasteManagementSettings,
-  getWasteMainserverSyncStatus,
   startWasteManagementMainserverSync,
 } from './waste-management.api.js';
+import { useWasteManagementMainserverSyncStatus } from './use-waste-mainserver-sync-status.js';
 import { WasteManagementMainserverSyncStatus } from './waste-management-sync-status.js';
 import { WasteManagementPageDescription } from './waste-management.page.description.js';
 import { useWasteManagementUiAccess } from './waste-management.ui-access.js';
@@ -95,63 +94,6 @@ const useWasteManagementSyncAction = (pt: ReturnType<typeof usePluginTranslation
   };
 };
 
-const useWasteManagementMainserverSyncStatus = (enabled: boolean) => {
-  const [status, setStatus] = useState<WasteMainserverSyncStatusRecord | null>(null);
-  const [error, setError] = useState(false);
-  const latestRequestId = useRef(0);
-
-  const refresh = useCallback(async () => {
-    if (!enabled) return;
-    const requestId = ++latestRequestId.current;
-    try {
-      setError(false);
-      const nextStatus = await getWasteMainserverSyncStatus();
-      if (requestId === latestRequestId.current) {
-        setStatus(nextStatus);
-      }
-    } catch {
-      if (requestId === latestRequestId.current) {
-        setError(true);
-      }
-    }
-  }, [enabled]);
-
-  useEffect(() => {
-    if (!enabled) {
-      latestRequestId.current += 1;
-      return;
-    }
-    void refresh();
-  }, [enabled, refresh]);
-
-  const pollingDelayMs = status?.activeJob ? 3_000 : 10_000;
-
-  useEffect(() => {
-    if (!enabled) return;
-
-    let cancelled = false;
-    let timeoutId: number | undefined;
-    const scheduleRefresh = () => {
-      timeoutId = window.setTimeout(async () => {
-        await refresh();
-        if (!cancelled) {
-          scheduleRefresh();
-        }
-      }, pollingDelayMs);
-    };
-
-    scheduleRefresh();
-    return () => {
-      cancelled = true;
-      if (timeoutId !== undefined) {
-        window.clearTimeout(timeoutId);
-      }
-    };
-  }, [enabled, pollingDelayMs, refresh]);
-
-  return { error, loading: !status && !error, refresh, status };
-};
-
 const WasteManagementAccessStatus = ({
   uiAccess,
   pt,
@@ -184,7 +126,7 @@ export const WasteManagementPage = () => {
   const isAssignmentPage = search.tab === 'tours' && search.toursView === 'assignments';
   const calendarWebUrl = useWasteManagementCalendarWebUrl(uiAccess);
   const { syncRunning, statusMessage, startSync } = useWasteManagementSyncAction(pt);
-  const syncStatus = useWasteManagementMainserverSyncStatus(uiAccess.canRead && !isAssignmentPage);
+  const syncStatus = useWasteManagementMainserverSyncStatus(uiAccess, !isAssignmentPage);
   const { activeAccess, tabsAccess } = useWasteManagementTabsAccess(uiAccess);
   const { pageStyle, pageRef, restoreTabFocus } = useWasteWorkspaceLayout(
     Boolean(activeAccess),

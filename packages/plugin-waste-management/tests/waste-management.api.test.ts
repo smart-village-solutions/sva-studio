@@ -32,6 +32,7 @@ import {
   getWasteCollectionLocationPage,
   getWasteManagementSchedulingOverview,
   getWasteManagementSettings,
+  getWasteMainserverSyncStatus,
   getWasteManagementToursOverview,
   mergeWasteManagementTours,
   previewWasteAnnualTourTransfer,
@@ -63,6 +64,7 @@ import {
   updateWasteManagementSettings,
   WasteManagementApiError,
 } from '../src/waste-management.api.js';
+import { wasteMainserverSyncStatusChanges } from '../src/waste-management.api.shared.js';
 
 describe('waste-management api client', () => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -87,6 +89,41 @@ describe('waste-management api client', () => {
       }),
       { status: 202, headers: { 'Content-Type': 'application/json' } }
     );
+
+  it('invalidates the sync status only after the successful data write', async () => {
+    const onChange = vi.fn();
+    wasteMainserverSyncStatusChanges.addEventListener('change', onChange);
+    const response = (status: number) => new Response(JSON.stringify({ data: {} }), { status });
+    fetchMock
+      .mockResolvedValueOnce(response(200))
+      .mockResolvedValueOnce(response(400))
+      .mockResolvedValueOnce(response(200));
+
+    try {
+      await previewWasteAnnualTourTransfer({ sourceYear: 2026 });
+      expect(onChange).not.toHaveBeenCalled();
+
+      const removeStreet = () => deleteWasteAddressEntity('street', 'source', 'snapshot', 'target');
+      await expect(removeStreet()).rejects.toBeInstanceOf(WasteManagementApiError);
+      expect(onChange).not.toHaveBeenCalled();
+
+      await removeStreet();
+      expect(onChange).toHaveBeenCalledOnce();
+    } finally {
+      wasteMainserverSyncStatusChanges.removeEventListener('change', onChange);
+    }
+  });
+
+  it('preserves the HTTP status on a failed sync status read', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401,
+      })
+    );
+    await expect(getWasteMainserverSyncStatus(new AbortController().signal)).rejects.toMatchObject({
+      httpStatus: 401,
+    });
+  });
 
   it('sends the optional merge target with the delete confirmation', async () => {
     fetchMock.mockResolvedValueOnce(

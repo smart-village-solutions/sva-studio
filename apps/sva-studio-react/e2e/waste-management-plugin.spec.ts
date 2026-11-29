@@ -554,6 +554,7 @@ test.describe('waste management plugin', () => {
     await tourRowCheckbox(2027).uncheck();
     await locationSave.click();
     await expectLocationSaved();
+    await expect(tourRowCheckbox(2027)).not.toBeChecked();
     await expect.poll(storedPairs).toEqual(initialPairs);
 
     await toursTab.click();
@@ -566,6 +567,7 @@ test.describe('waste management plugin', () => {
     await tourRowCheckbox(2026).check();
     await locationSave.click();
     await expectLocationSaved();
+    await expect(tourRowCheckbox(2026)).toBeChecked();
     await expect.poll(storedPairs).toEqual([...initialPairs, `${pferdeschwemme}/tour-2026`]);
 
     await toursTab.click();

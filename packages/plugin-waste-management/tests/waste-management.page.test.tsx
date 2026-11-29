@@ -881,7 +881,11 @@ describe('WasteManagementPage', () => {
     expect(page.style.minHeight).toBe('1600px');
     activeTab.blur();
 
-    wasteManagementApiMocks.getWasteMainserverSyncStatus.mockReturnValueOnce(new Promise(() => {}));
+    wasteManagementApiMocks.getWasteMainserverSyncStatus.mockReturnValueOnce(
+      new Promise(() => {
+        // Keep the refresh pending while the cached status is displayed.
+      })
+    );
     act(() => publishSessionAccessSnapshot(editorAccess));
     expect(screen.getByRole('tab', { selected: true })).toBe(activeTab);
     expect(screen.getByText('wasteManagement.page.syncStatus.cleanTitle')).toBeTruthy();

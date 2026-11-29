@@ -20,14 +20,6 @@ function getMasterDataError(error: unknown, pt: Translate) {
   );
 }
 
-async function readLocationAssignmentOverview() {
-  try {
-    return await getWasteManagementMasterDataOverview({ scope: 'locations', fresh: true });
-  } catch {
-    return null;
-  }
-}
-
 export const useWasteMasterDataOverview = (
   state: WasteMasterDataState,
   pt: Translate,
@@ -98,6 +90,17 @@ export const useWasteMasterDataOverview = (
   return {
     loadOverview,
     overviewRefreshing: list.isFetching || fractions.isFetching || tours.isFetching,
-    readLocationAssignmentOverview,
+    readLocationAssignmentOverview: async () => {
+      try {
+        const confirmed = await getWasteManagementMasterDataOverview({
+          scope: 'locations',
+          fresh: true,
+        });
+        if (isLocations) await list.replaceData(confirmed);
+        return confirmed;
+      } catch {
+        return null;
+      }
+    },
   };
 };

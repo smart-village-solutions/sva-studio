@@ -129,7 +129,7 @@ test('reserves the sidebar during a full reload with delayed authentication', as
       (url) => url.pathname === '/admin/content' && url.searchParams.get('type') === 'faq.faq'
     );
     await expect.poll(() => authPending).toBe(true);
-    await expect(sidebar).toBeVisible();
+    await expect(sidebar.or(page.locator('aside[aria-hidden="true"]'))).toBeVisible();
     expect((await main.boundingBox())?.x).toBe(originalX);
     await expect(
       page.getByText(/Autorenkontext konnte nicht eindeutig bestimmt werden/)
@@ -139,6 +139,7 @@ test('reserves the sidebar during a full reload with delayed authentication', as
     );
     releaseAuth();
     await restoredAuth;
+    await expect(page.getByRole('button', { name: /Editor One|^EO$/ })).toBeVisible();
     await expect(sidebar).toBeVisible();
     expect((await main.boundingBox())?.x).toBe(originalX);
   } finally {

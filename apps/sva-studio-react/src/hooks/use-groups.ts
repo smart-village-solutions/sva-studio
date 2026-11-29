@@ -155,7 +155,7 @@ export const useGroups = (): UseGroupsResult => {
           operation: 'get_group',
           group_id: groupId,
         });
-        if (signal) throw resolvedError;
+        if (signal && resolvedError.status !== 404) throw resolvedError;
         return null;
       }
     },

@@ -305,11 +305,8 @@ export async function requestMainserverJson<T, TError extends Error = Mainserver
           'non_json_response'
         );
       }
-      try {
-        return (await response.json()) as T;
-      } finally {
-        publishMainserverTableMutation(input.url, method);
-      }
+      publishMainserverTableMutation(input.url, method);
+      return (await response.json()) as T;
     } catch (error) {
       return wrapMainserverTimeoutError(error, input.errorFactory, combinedSignal.signal);
     }

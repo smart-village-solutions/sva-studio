@@ -22,20 +22,13 @@ import { useRoles } from '../../../hooks/use-roles';
 import { t } from '../../../i18n';
 import { parseOptionalEditorDateTime } from '../../../lib/editor-date-time';
 import { useAuth } from '../../../providers/auth-provider';
-import { diffGroupRoleIds, groupErrorMessage } from './-group-shared';
+import { groupErrorMessage, saveGroupChanges, type EditFormState } from './-group-shared';
 
 import { GroupDetailEditForm } from './-group-detail-edit-form';
 import { GroupDetailMemberships } from './-group-detail-memberships';
 
 type GroupDetailPageProps = {
   readonly groupId: string;
-};
-
-type EditFormState = {
-  displayName: string;
-  description: string;
-  roleIds: string[];
-  isActive: boolean;
 };
 
 type MembershipFormState = {
@@ -59,67 +52,6 @@ function parseMembership(form: MembershipFormState) {
     validFrom: validFrom.kind === 'value' ? validFrom.value : undefined,
     validUntil: validUntil.kind === 'value' ? validUntil.value : undefined,
   };
-}
-
-async function saveGroupChanges({
-  groupId,
-  baseline,
-  formValues,
-  updateGroup,
-  assignRole,
-  removeRole,
-  onApplied,
-}: GroupDetailPageProps & {
-  baseline: EditFormState;
-  formValues: EditFormState;
-  onApplied: (previous: EditFormState, applied: EditFormState) => void;
-} & Pick<
-    ReturnType<typeof useGroups>,
-    'updateGroup' | 'assignRole' | 'removeRole'
-  >) {
-  const { roleIdsToAssign, roleIdsToRemove } = diffGroupRoleIds(
-    baseline.roleIds,
-    formValues.roleIds
-  );
-  const changes = {
-    ...(formValues.displayName.trim() !== baseline.displayName.trim()
-      ? { displayName: formValues.displayName.trim() }
-      : {}),
-    ...(formValues.description.trim() !== baseline.description.trim()
-      ? { description: formValues.description.trim() || null }
-      : {}),
-    ...(formValues.isActive !== baseline.isActive ? { isActive: formValues.isActive } : {}),
-  };
-  let applied = baseline;
-  const advance = (next: EditFormState) => {
-    onApplied(applied, next);
-    applied = next;
-  };
-  if (Object.keys(changes).length > 0) {
-    if (!(await updateGroup(groupId, changes))) return false;
-    advance({
-      ...applied,
-      ...changes,
-      description: changes.description === null ? '' : (changes.description ?? applied.description),
-    });
-  }
-
-  for (const roleId of roleIdsToAssign) {
-    const assigned = await assignRole(groupId, roleId);
-    if (!assigned) {
-      return false;
-    }
-    advance({ ...applied, roleIds: [...applied.roleIds, roleId] });
-  }
-
-  for (const roleId of roleIdsToRemove) {
-    const removed = await removeRole(groupId, roleId);
-    if (!removed) {
-      return false;
-    }
-    advance({ ...applied, roleIds: applied.roleIds.filter((id) => id !== roleId) });
-  }
-  return true;
 }
 
 function useCreatedGroupFeedback(
@@ -171,6 +103,7 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
   const detailQuery = useStudioTableQuery(['iam-group-detail', groupId], (signal) =>
     loadGroupDetail(groupId, signal)
   );
+  const detailUnavailable = [401, 403, 404].includes(detailError?.status ?? 0);
   const group = detailQuery.data ?? null;
   const isLoading = isGroupListLoading || detailQuery.state === 'loading';
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
@@ -205,25 +138,17 @@ const useGroupDetailState = ({ groupId }: GroupDetailPageProps) => {
     setFormValues(next);
   }, []);
 
-  const initialFormGroup = React.useRef<string | null>(null);
-  const detailUnavailable = [401, 403, 404].includes(detailError?.status ?? 0);
   React.useLayoutEffect(() => {
     if (detailUnavailable) {
-      initialFormGroup.current = null;
       formBaseline.current = null;
       hasLocalEdits.current = false;
       return;
     }
     if (!group) return;
-    if (
-      !hasLocalEdits.current ||
-      initialFormGroup.current !== groupId ||
-      access.update.status === 'denied'
-    ) {
+    if (!hasLocalEdits.current || access.update.status === 'denied') {
       applyDetailToForm(group);
     }
-    initialFormGroup.current = groupId;
-  }, [access.update.status, applyDetailToForm, detailUnavailable, group, groupId]);
+  }, [access.update.status, applyDetailToForm, detailUnavailable, group]);
 
   const loadDetail = React.useCallback(async () => {
     const refreshed = await detailQuery.refresh();
@@ -414,6 +339,11 @@ const GroupDetail = ({ groupId }: GroupDetailPageProps) => {
 export const GroupDetailPage = ({ groupId }: GroupDetailPageProps) => {
   const { user } = useAuth();
   const { context } = useOrganizationContext();
-  const formKey = JSON.stringify([user?.id, user?.instanceId, context?.activeOrganizationId, groupId]);
+  const formKey = JSON.stringify([
+    user?.id,
+    user?.instanceId,
+    context?.activeOrganizationId,
+    groupId,
+  ]);
   return <GroupDetail key={formKey} groupId={groupId} />;
 };

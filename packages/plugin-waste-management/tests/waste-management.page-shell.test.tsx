@@ -414,6 +414,7 @@ describe('WasteManagementPage shell', () => {
     getWasteMainserverSyncStatusMock
       .mockRejectedValueOnce(new TypeError('network unavailable'))
       .mockRejectedValueOnce(Object.assign(new Error('service unavailable'), { httpStatus: 503 }))
+      .mockResolvedValueOnce({ sourceState: 'unknown', expectedYearWindow: [2026, 2027] })
       .mockResolvedValueOnce({ sourceState: 'clean', expectedYearWindow: [2026, 2027] });
 
     vi.useFakeTimers();
@@ -428,10 +429,14 @@ describe('WasteManagementPage shell', () => {
       await act(() => vi.advanceTimersByTimeAsync(9_999));
       expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(2);
       await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.getByText('page.syncStatus.unknownTitle')).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(19_999));
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(3);
+      await act(() => vi.advanceTimersByTimeAsync(1));
       expect(screen.getByText('page.syncStatus.cleanTitle')).toBeTruthy();
 
       await act(() => vi.advanceTimersByTimeAsync(60_000));
-      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(3);
+      expect(getWasteMainserverSyncStatusMock).toHaveBeenCalledTimes(4);
     } finally {
       vi.useRealTimers();
     }

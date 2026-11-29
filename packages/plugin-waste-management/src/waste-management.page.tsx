@@ -96,6 +96,9 @@ const useWasteManagementSyncAction = (pt: ReturnType<typeof usePluginTranslation
   };
 };
 
+const syncStatusBackoff = (failures: number): number =>
+  Math.min(5_000 * 2 ** (failures - 1), 60_000);
+
 const syncStatusRetryDelay = (error: unknown, failures: number): number | undefined => {
   const status =
     typeof error === 'object' && error !== null && 'httpStatus' in error
@@ -104,7 +107,7 @@ const syncStatusRetryDelay = (error: unknown, failures: number): number | undefi
   if (typeof status === 'number' && status < 500 && status !== 429 && status !== 408) {
     return undefined;
   }
-  return Math.min(5_000 * 2 ** (failures - 1), 60_000);
+  return syncStatusBackoff(failures);
 };
 
 const useWasteManagementMainserverSyncStatus = (enabled: boolean, contextKey: string | null) => {
@@ -134,8 +137,9 @@ const useWasteManagementMainserverSyncStatus = (enabled: boolean, contextKey: st
       try {
         const status = await getWasteMainserverSyncStatus(controller.signal);
         if (controller.signal.aborted) return;
-        failures = 0;
+        failures = status.sourceState === 'unknown' && !status.activeJob ? failures + 1 : 0;
         nextDelay = status.activeJob ? 3_000 : undefined;
+        if (failures > 0) nextDelay = syncStatusBackoff(failures);
         setResult({ contextKey, status });
       } catch (error) {
         if (controller.signal.aborted) return;

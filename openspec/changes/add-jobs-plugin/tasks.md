@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #1433](https://github.com/smart-village-solutions/sva-studio/issues/1433)
+
 # Aufgaben und Nachweise
 
 Status am 07.11.2026: Lokale Studio-Implementierung im eigenen Worktree `feature/jobs-plugin` abgeschlossen und gezielt geprüft. Der Nutzer hat die Fortsetzung vor dem Mainserver-Fix ausdrücklich freigegeben; ausschließlich die Neuerzeugung der technischen Importreferenz bleibt vorübergehend akzeptiert. SVA-1786 wurde für Daniel Külpmann erstellt und unabhängig zurückgelesen. Kein Mainserver-Quellcode, keine Live-Daten, kein Push, PR, Merge oder Rollout wurden verändert beziehungsweise ausgeführt. Zielinstanz-/App-Abnahme bleibt ausdrücklich offen.

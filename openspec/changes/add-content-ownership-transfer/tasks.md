@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2349](https://github.com/smart-village-solutions/sva-studio/issues/2349)
+
 ## 0. Vertrags- und Scope-Preflight
 
 - [x] 0.1 Die V1-Matrix für NewsItem, EventRecord, PointOfInterest, Tour und Root-GenericItem einschließlich abhängiger Datensätze gegen den aktuellen Mainserver-Vertrag und Mainserver-Commit `ee619d0e` dokumentieren.

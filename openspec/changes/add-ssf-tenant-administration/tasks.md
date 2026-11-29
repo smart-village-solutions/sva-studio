@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2364](https://github.com/smart-village-solutions/sva-studio/issues/2364)
+
 ## 0. Übernommene Baseline
 
 - [x] 0.1 Das mit PR #1246 eingeführte `@sva/plugin-ssf` und seine

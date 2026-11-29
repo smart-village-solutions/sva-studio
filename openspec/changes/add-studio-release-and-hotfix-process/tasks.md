@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2366](https://github.com/smart-village-solutions/sva-studio/issues/2366)
+
 ## 1. Freigabe und Baseline
 
 - [ ] Proposal, Design, Invarianten und ADR-066 prüfen und freigeben; offene Workflow-PRs sowie aktuellen `main`-Stand erneut abgleichen.

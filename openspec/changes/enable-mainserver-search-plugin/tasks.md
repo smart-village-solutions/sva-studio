@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2375](https://github.com/smart-village-solutions/sva-studio/issues/2375)
+
 ## 1. Entwurf
 
 - [x] 1.1 Bestehendes Suchplugin, Header-Vorschau, Mainserver-Indexierung und Suchpfade untersuchen.

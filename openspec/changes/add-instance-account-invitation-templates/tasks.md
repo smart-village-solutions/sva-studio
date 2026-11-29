@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2353](https://github.com/smart-village-solutions/sva-studio/issues/2353)
+
 ## 1. Verträge und Persistenz
 
 - [x] 1.1 Typisierten Vertrag für Individualvorlage, Servervorlage, Revision und wirksame Quelle in `@sva/core` ergänzen.

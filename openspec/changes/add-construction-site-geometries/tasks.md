@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2346](https://github.com/smart-village-solutions/sva-studio/issues/2346)
+
 ## 1. Planung und technische Absicherung
 
 - [x] 1.1 Funktionsumfang mit Nutzer klären: zunächst ausschließlich Bearbeitung und Speicherung im Studio.

@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2344](https://github.com/smart-village-solutions/sva-studio/issues/2344)
+
 ## Herkunft und Status
 
 Dieser Plan übernimmt alle im Bus-Change `add-studio-api-key-management` noch offenen

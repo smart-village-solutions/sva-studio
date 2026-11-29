@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2292](https://github.com/smart-village-solutions/sva-studio/issues/2292)
+
 ## 1. Erster Lieferabschnitt
 
 - [ ] 1.1 Aktive Studio- und SSF-Routen, Aliase und Tabs mit servergespeisten Tabellen mit dem Seitenkatalog und den Plugin-Kompositionen abgleichen. Datenquellen, Abfrageparameter, Zugriffskontext, Mutation und lokale Ladeanzeige pro Tabelle erfassen.

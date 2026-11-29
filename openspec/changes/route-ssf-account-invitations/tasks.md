@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #1771](https://github.com/smart-village-solutions/sva-studio/issues/1771)
+
 ## 1. Vertrag und Persistenz
 
 - [x] 1.1 Typisierten Einladungszweck und systemweite Standardauswahl im bestehenden Vorlagenvertrag ergänzen.

@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2363](https://github.com/smart-village-solutions/sva-studio/issues/2363)
+
 ## 1. Review
 
 - [x] 1.1 Inspect the existing SSF content editor, contract, resolver, override model, and local counsel source.

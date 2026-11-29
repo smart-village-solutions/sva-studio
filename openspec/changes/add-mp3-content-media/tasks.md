@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2253](https://github.com/smart-village-solutions/sva-studio/issues/2253)
+
 ## 1. Medien, Nachrichten und Orte
 
  1.1 In Studio zuerst `packages/auth-runtime/src/iam-media` für Upload-Initialisierung, tatsächliche Byte-Prüfung und Finalisierung ergänzen. MP3 für Bibliotheks- und Content-Save-Uploads ausschließlich über den bestehenden Quarantäne-/Scanpfad mit unveränderlichen Objekten freigeben. Kein Bildeditor und keine Bildvarianten für MP3. Das bestehende Größenlimit vor und nach dem Transfer prüfen. Mit echten MP3-Fixtures, lediglich ID3, falsch deklariertem Inhalt, Scanfehler, Wiederholung der Finalisierung und unverändertem Bild-Upload testen. Die freigegebene Original-URL mit einem Byte-Range-Abruf prüfen.

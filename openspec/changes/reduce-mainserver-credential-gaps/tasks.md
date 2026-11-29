@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2385](https://github.com/smart-village-solutions/sva-studio/issues/2385)
+
 ## 1. Reader und sichere Diagnose
 
 - [x] 1.1 Vorhandene Reader, Organisationszustände, Accountzuordnung, Verschlüsselung, Binding-Fingerprints und POST-Refresh gegen aktuellen Quellstand prüfen; bestehende Readiness-/Rollout-Nachweise nicht als erledigt übernehmen.

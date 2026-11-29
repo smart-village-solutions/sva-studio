@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2383](https://github.com/smart-village-solutions/sva-studio/issues/2383)
+
 ## 1. Abo-Ende und Versandgrenze
 
 - [x] Waste-Schema, Migration und Abo-/Outbox-Verbraucher auf nullable Adressdaten für beendete Abos prüfen. Schema-SQL und Schemareferenz aktualisieren.

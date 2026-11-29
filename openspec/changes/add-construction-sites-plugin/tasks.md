@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2350](https://github.com/smart-village-solutions/sva-studio/issues/2350)
+
 # Umsetzung und Nachweise
 
 Status: Fachlicher Zuschnitt und anschließend Umsetzung am 01.11.2026 freigegeben. Lokal auf Branch `feature/construction-sites-plugin` umgesetzt, einschließlich der explizit akzeptierten Ausnahme für deaktivierte Kategoriezuordnungen. Die belegten Vertragslücken und der Korrekturvorschlag stehen unter „Vertragsprüfung nach Umsetzungsfreigabe“ im Design. Nicht abgehakte Aufgaben sind keine bereits erbrachten Nachweise. Die Reihenfolge ist verbindlich: auf einem roten kleinsten Pflicht-Gate nicht weiterimplementieren.

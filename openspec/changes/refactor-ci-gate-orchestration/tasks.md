@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2387](https://github.com/smart-village-solutions/sva-studio/issues/2387)
+
 ## 1. Reconciliation und Vertragsfundament
 
 - [x] 1.1 Vor der Umsetzung Workflow-LOC, Jobmatrix, Live-Ruleset und aktive parallele Changes gegen `docs/reports/ci-gate-ownership-baseline-2026-08.md` reconciliieren.

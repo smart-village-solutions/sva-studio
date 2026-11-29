@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2378](https://github.com/smart-village-solutions/sva-studio/issues/2378)
+
 ## 1. Minimale Tags im vorhandenen Metadatenpfad
 
 - [x] 1.1 Optionale Tag-Liste im bestehenden Metadatenvertrag ergänzen; höchstens 20 Tags mit je 1–64 Zeichen, Normalisierung, Duplikate und Patch-Semantik client- und serverseitig absichern, ohne eigene Taxonomietabellen

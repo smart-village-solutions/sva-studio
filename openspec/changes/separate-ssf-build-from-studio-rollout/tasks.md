@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #1534](https://github.com/smart-village-solutions/sva-studio/issues/1534)
+
 ## 1. Implementierung
 
 - [x] 1.1 SSF-Build und -Verifikation aus `build.yml` entfernen; Studio-Dev-Abhängigkeiten und getrennte Concurrency prüfen.

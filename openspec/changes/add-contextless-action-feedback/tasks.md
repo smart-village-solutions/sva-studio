@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2348](https://github.com/smart-village-solutions/sva-studio/issues/2348)
+
 ## 1. Entscheidung und Inventur
 
 - [ ] 1.1 Bestehende globale Meldungen und Kandidaten wie Kopieren, Exportstart und Duplizieren inventarisieren

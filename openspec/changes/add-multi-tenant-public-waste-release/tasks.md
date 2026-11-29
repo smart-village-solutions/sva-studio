@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2354](https://github.com/smart-village-solutions/sva-studio/issues/2354)
+
 ## 1. Workflow and tests
 
 - [x] 1.1 Split the existing Public-Waste workflow into a single image build/push job and two environment-bound deploy jobs for the existing Prignitz and Frankfurt (Oder) environments.

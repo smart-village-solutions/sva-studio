@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2374](https://github.com/smart-village-solutions/sva-studio/issues/2374)
+
 ## 0. Vertrags- und Scope-Preflight
 
 - [ ] 0.1 Den als Baseline vorausgesetzten GraphQL-Vertrag aus Jira `SVA-1753` und Mainserver-Commit `b01aead122485848cd03ea774c12eb9fc3efdd28` gegen eine vorgesehene Dev-Zielumgebung als Release-Evidenz verifizieren; daraus keinen Laufzeitschalter ableiten.

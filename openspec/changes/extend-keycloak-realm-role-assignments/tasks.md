@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2377](https://github.com/smart-village-solutions/sva-studio/issues/2377)
+
 ## 1. Verträge und Schutzklassifikation
 
 - [x] 1.1 Additive Core-Verträge für Keycloak-Rollenmetadaten, direkte/effektive Benutzerzuweisungen, Zuweisbarkeit und stabile Fehlercodes definieren.

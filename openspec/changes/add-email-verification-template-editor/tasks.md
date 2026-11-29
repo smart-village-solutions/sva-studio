@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2352](https://github.com/smart-village-solutions/sva-studio/issues/2352)
+
 ## 1. Gemeinsamer Speicher
 
 - [x] 1.1 Schema-Snapshot und vorhandene Speicher-/Vererbungs-/Sperrpfade prüfen.

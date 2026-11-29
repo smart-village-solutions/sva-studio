@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2357](https://github.com/smart-village-solutions/sva-studio/issues/2357)
+
 ## Umsetzung
 
 - [x] 1. Vorhandenen Mainserver-Speicherpfad, HTTP-Dispatcher, persönliche Auth und MCP-Allowlist prüfen.

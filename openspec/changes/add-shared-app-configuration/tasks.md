@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2180](https://github.com/smart-village-solutions/sva-studio/issues/2180)
+
 ## 1. Entwurf und belegter Ausgangspunkt
 
 - [x] 1.1 Produktentscheidungen zum zentralen Abgleich, unveränderten Mainserver, akzeptierten Zwischenwrites, Variantenverwaltung, direktem Speichern, Rechten und Kopieren der Vorlage dokumentieren.

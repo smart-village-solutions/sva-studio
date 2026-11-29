@@ -1,3 +1,5 @@
+[Tracking in GitHub Issue #2392](https://github.com/smart-village-solutions/sva-studio/issues/2392)
+
 ## 1. Restore-Vertrag und Agent
 
 - [ ] 1.1 Effektiven Runtime-Principal für Staging und Production read-only bestätigen und als interne, nicht request-steuerbare Allowlist festlegen.

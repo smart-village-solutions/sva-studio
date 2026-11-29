@@ -124,6 +124,32 @@ WHERE instance_id = $1
   values: [instanceId, targetType, targetId],
 });
 
+export const lockGalleryTargetStatement = (
+  instanceId: string,
+  targetType: string,
+  targetId: string
+): SqlStatement => ({
+  text: 'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));',
+  values: [instanceId, JSON.stringify(['media.gallery', targetType, targetId])],
+});
+
+export const deleteGalleryReferencesStatement = (
+  instanceId: string,
+  targetType: string,
+  targetId: string,
+  assetIds: readonly string[]
+): SqlStatement => ({
+  text: `
+DELETE FROM iam.media_references
+WHERE instance_id = $1
+  AND target_type = $2
+  AND target_id = $3
+  AND role = 'gallery_item'
+  AND asset_id = ANY($4::uuid[]);
+`,
+  values: [instanceId, targetType, targetId, assetIds],
+});
+
 export const insertReferenceStatement = (
   instanceId: string,
   reference: MediaReferenceRecord
@@ -153,13 +179,16 @@ VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 export const lockReferenceAssetsStatement = (
   instanceId: string,
-  assetIds: readonly string[]
+  assetIds: readonly string[],
+  requireRegularPublicAsset = false
 ): SqlStatement => ({
   text: `
 SELECT id FROM iam.media_assets
 WHERE instance_id = $1 AND id = ANY($2::uuid[])
   AND upload_status = 'processed' AND processing_status = 'ready'
-  AND deletion_pending = false
+  AND deletion_pending = false${
+    requireRegularPublicAsset ? " AND visibility = 'public' AND lifecycle_status = 'active'" : ''
+  }
 ORDER BY id
 FOR UPDATE;
 `,

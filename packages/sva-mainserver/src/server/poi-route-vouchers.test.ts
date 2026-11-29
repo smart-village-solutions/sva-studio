@@ -3,9 +3,16 @@ const state = vi.hoisted(() => ({
   ref: vi.fn(),
   bind: vi.fn(),
   mediaAuthorization: vi.fn(),
-  media: { listReferencesByTarget: vi.fn(), replaceReferences: vi.fn(), getAssetById: vi.fn() },
+  media: {
+    listReferencesByTarget: vi.fn(),
+    replaceReferences: vi.fn(),
+    replaceGalleryReferences: vi.fn(),
+    getAssetById: vi.fn(),
+  },
 }));
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (original) => ({
+  isMediaAssetReady: (await original<typeof import('@sva/auth-runtime/server')>())
+    .isMediaAssetReady,
   authorizeMediaPrimitiveForUser: state.mediaAuthorization,
   loadExternalContentReferenceBySourceEntity: state.ref,
   bindExternalContentReference: state.bind,
@@ -20,7 +27,9 @@ import {
 } from './poi-route-vouchers.js';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 const ctx = { user: { instanceId: 'tenant', id: 'subject' } } as AuthenticatedRequestContext;
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 describe('voucher Studio reference preservation', () => {
   it('rebinds stable Core history and moves media references in the same media transaction', async () => {
     state.ref
@@ -83,23 +92,69 @@ describe('voucher Studio reference preservation', () => {
       409
     );
   });
-  it('retains unrecognized existing references when changing selected images', async () => {
-    const retained = {
-      id: 'unknown-ref',
-      assetId: 'unknown',
-      targetType: 'vouchers.voucher',
-      targetId: '20',
-      role: 'attachment',
-    };
-    state.media.listReferencesByTarget.mockResolvedValue([
-      retained,
-      { ...retained, assetId: 'removed', id: 'removed-ref' },
-    ]);
-    await syncVoucherMedia('tenant', '20', [{ hostMediaAssetId: 'new' }], ['removed']);
-    expect(state.media.replaceReferences).toHaveBeenCalledWith(
+  it('requires reference management when a voucher gallery is reordered', async () => {
+    state.mediaAuthorization.mockResolvedValue({
+      ok: false,
+      status: 403,
+      error: 'forbidden',
+      message: 'forbidden',
+    });
+
+    const denial = await authorizeVoucherMedia(
+      ctx,
+      [{ hostMediaAssetId: 'b' }, { hostMediaAssetId: 'a' }],
+      ['a', 'b'],
+      '20'
+    );
+
+    expect(denial?.status).toBe(403);
+    expect(state.mediaAuthorization).toHaveBeenCalledWith(
       expect.objectContaining({
-        references: [retained, expect.objectContaining({ assetId: 'new', role: 'gallery_item' })],
+        action: 'media.reference.manage',
+        resource: { targetType: 'vouchers.voucher', targetId: '20' },
       })
     );
+  });
+  it('passes the new order to the gallery repository and skips an unchanged order', async () => {
+    const media = [{ hostMediaAssetId: 'b' }, { hostMediaAssetId: 'a' }];
+
+    await syncVoucherMedia('tenant', '20', media, ['b', 'a']);
+    expect(state.media.replaceGalleryReferences).not.toHaveBeenCalled();
+    await syncVoucherMedia('tenant', '20', media, ['a', 'b']);
+
+    expect(state.media.replaceGalleryReferences).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant',
+      targetType: 'vouchers.voucher',
+      targetId: '20',
+      assetIds: ['b', 'a'],
+      previousAssetIds: ['a', 'b'],
+    });
+    expect(state.media.replaceReferences).not.toHaveBeenCalled();
+  });
+
+  it('checks read access on retained gallery assets and availability only on additions', async () => {
+    state.mediaAuthorization.mockResolvedValue({ ok: true, actor: { instanceId: 'tenant' } });
+    state.media.getAssetById.mockResolvedValue({
+      visibility: 'public',
+      uploadStatus: 'processed',
+      processingStatus: 'ready',
+      lifecycleStatus: 'provisional',
+    });
+
+    await expect(
+      authorizeVoucherMedia(
+        ctx,
+        [{ hostMediaAssetId: 'a' }, { hostMediaAssetId: 'b' }],
+        ['a'],
+        '20'
+      )
+    ).resolves.toHaveProperty('status', 409);
+    expect(state.mediaAuthorization).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'media.read',
+        resource: { assetId: 'a', visibility: 'public' },
+      })
+    );
+    expect(state.media.getAssetById).toHaveBeenCalledExactlyOnceWith('tenant', 'b');
   });
 });

@@ -144,6 +144,7 @@ export {
   type PermissionDirectorySubject,
 } from './iam-authorization/tenant-permission-projection.js';
 export { canUseEditorialAudioSources, withMediaRepository, withMediaService } from './iam-media/index.js';
+export { isMediaAssetReady } from './iam-media/asset-support.js';
 export { completeMediaUploadHandler } from './iam-media/core.js';
 export {
   cleanupMediaContentSaveOperation,

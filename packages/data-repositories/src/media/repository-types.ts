@@ -90,6 +90,13 @@ export type MediaRepository = {
     readonly targetId: string;
     readonly references: readonly MediaReferenceRecord[];
   }): Promise<void>;
+  replaceGalleryReferences(input: {
+    readonly instanceId: string;
+    readonly targetType: string;
+    readonly targetId: string;
+    readonly previousAssetIds: readonly string[];
+    readonly assetIds: readonly string[];
+  }): Promise<void>;
   listReferencesByAssetId(
     instanceId: string,
     assetId: string

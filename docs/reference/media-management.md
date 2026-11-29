@@ -107,6 +107,8 @@ Aktuelle Rollen im MVP:
 
 Die Rollen werden im jeweiligen Plugin über den hostseitigen Media-Picker ausgewählt.
 
+Gutscheine, Stellenanzeigen und Baustellen speichern die Reihenfolge ihrer Bibliotheksbilder in den Galeriereferenzen. Beim Umsortieren behalten bestehende Galerieeinträge ihre Referenz-ID. Andere Medienrollen am selben Inhalt bleiben auch dann erhalten, wenn sie auf dasselbe Asset verweisen. Galerieänderungen erfordern die bestehenden Lese- und Referenzrechte. Neu verknüpfte Assets müssen öffentlich und fertig verarbeitet sein. Vorläufige oder zur Löschung vorgemerkte Assets können nicht neu verknüpft werden.
+
 ## Nutzungstransparenz
 
 Jedes Asset zeigt an, wo es aktuell verwendet wird.

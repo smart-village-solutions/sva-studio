@@ -35,6 +35,12 @@ test('role create page opens and submits successfully', async ({ page }) => {
   await page.route('**/api/v1/iam/keycloak-roles', (route) =>
     route.fulfill({ json: { data: [] } })
   );
+  await page.route('**/api/v1/iam/permissions', (route) =>
+    route.fulfill({ json: { data: [] } })
+  );
+  await page.route('**/api/v1/iam/users?**', (route) =>
+    route.fulfill({ json: { data: [], pagination: { page: 1, pageSize: 100, total: 0 } } })
+  );
 
   await page.route('**/api/v1/iam/roles', async (route) => {
     const method = route.request().method();

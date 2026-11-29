@@ -23,11 +23,9 @@ type ReadResult<T> = Readonly<{ data: T }> | Readonly<{ denied: unknown }>;
 const TableQueryContext = createContext<TableQueryContext | null>(null);
 const independentTableResources = new Set(['interfaces', 'media', 'waste']);
 
-function affectedTableResources(resource: string, deleted: boolean): readonly string[] {
+function affectedTableResources(resource: string): readonly string[] {
   if (independentTableResources.has(resource)) return [resource];
-  return deleted
-    ? [resource, 'contents', 'content-history', 'search']
-    : [resource, 'contents', 'content-history'];
+  return [resource, 'contents', 'content-history', 'search'];
 }
 
 const createTableQueryClient = () =>
@@ -67,7 +65,7 @@ export function StudioTableQueryProvider({
       if (!(event instanceof CustomEvent) || typeof event.detail?.resource !== 'string') return;
       const { resource } = event.detail;
       const deleted = event.detail.deleted === true;
-      for (const key of new Set(affectedTableResources(resource, deleted))) {
+      for (const key of new Set(affectedTableResources(resource))) {
         void invalidateTableQueries(client, [scope, key], true, deleted);
       }
     };

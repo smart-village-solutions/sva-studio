@@ -13,7 +13,7 @@ gleichzeitig beeinflussen.
 
 Migrierte Tabellen verwenden TanStack Query im Arbeitsspeicher des Browsers. Die Abfragekennung enthält den bestätigten Zugriffskontext, die Ressource und ihre Abfrageparameter. Nach 30 Sekunden Inaktivität werden Ergebnisse verworfen. Konto-, Organisations- und Berechtigungswechsel verwerfen die Abfragen des vorherigen Kontexts. Autorisierungsfehler verwerfen das betroffene Ergebnis. Der Zwischenspeicher wird weder im initialen HTML noch in Web Storage abgelegt und ersetzt keine serverseitige Berechtigungsprüfung.
 
-Nach einer bestätigten Löschung verwirft der Tabellen-Cache die betroffenen aktiven und inaktiven Ergebnisse und bricht ältere Abrufe ab. Abfragen zur gelöschten Ressource werden aus dem aktuellen Zugriffskontext entfernt oder neu geladen. Bei Mainserver-Inhalten umfasst das auch die generische Inhaltsliste, die Inhaltshistorie und die Suche. Schnittstellen, Medien und Abfalltabellen invalidieren jeweils ihren eigenen Bereich. Eine Tourenzusammenführung invalidiert Abfalltabellen ebenfalls, da dabei die Quelltouren entfallen.
+Nach einer bestätigten Löschung verwirft der Tabellen-Cache die betroffenen aktiven und inaktiven Ergebnisse und bricht ältere Abrufe ab. Abfragen zur gelöschten Ressource werden aus dem aktuellen Zugriffskontext entfernt oder neu geladen. Der Cache berücksichtigt bei Änderungen an Mainserver-Inhalten auch die generische Inhaltsliste, die Inhaltshistorie und die Suche. Schnittstellen, Medien und Abfalltabellen invalidieren jeweils ihren eigenen Bereich. Eine Tourenzusammenführung invalidiert Abfalltabellen ebenfalls, da dabei die Quelltouren entfallen.
 
 ## Gemeinsamer Abgleich der App-Konfiguration
 

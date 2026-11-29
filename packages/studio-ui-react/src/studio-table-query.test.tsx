@@ -141,6 +141,7 @@ it('ignores an older refresh callback once a different query is selected or acce
 
 it.each([
   ['projects', 'projects', false],
+  ['projects', 'search', false],
   ['interfaces', 'interfaces', true],
   ['waste', 'waste', true],
   ['projects', 'search', true],

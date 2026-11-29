@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { isCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, DateInput, Select, StudioField } from '@sva/studio-ui-react';
 import { WasteListFilterDialog, WasteListSearch } from './waste-management.list-filter-dialog.js';
@@ -131,7 +131,7 @@ export const SchedulingFiltersToolbar = ({
 }) => {
   const pt = usePluginTranslation('wasteManagement');
   const assignmentsTab = search.tab === 'tourAssignments';
-  const triggerId = `waste-${search.tab}-filter-trigger`;
+  const triggerId = useId();
   const [draft, setDraft] = useState<SchedulingFilters | null>(null);
   const [resetQuery, setResetQuery] = useState(false);
   const edit = (patch: Partial<SchedulingFilters>) =>

@@ -110,7 +110,11 @@ export const requestWasteManagementResponse = async <T>(input: {
       errorFactory: createWasteManagementApiError,
     });
     if (input.init?.method === 'DELETE' && input.url.startsWith('/api/v1/waste-management/')) {
-      notifyStudioTableDataChanged('waste', true);
+      // Keep the assignment editor mounted until it verifies the saved links.
+      notifyStudioTableDataChanged(
+        'waste',
+        !input.url.startsWith('/api/v1/waste-management/location-tour-links/')
+      );
     }
     logWasteManagementRequest('success', input);
     if (

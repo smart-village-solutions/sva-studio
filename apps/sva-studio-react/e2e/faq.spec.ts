@@ -6,6 +6,7 @@ import {
   mockSharedShellRequests,
   navigateClientSide,
 } from './news-plugin.fixtures';
+import { establishServerReadableAuthSession } from './studio-shell.helpers';
 
 if (process.env.PLAYWRIGHT_RUNTIME_PROFILE === 'local-builder') {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -104,27 +105,42 @@ test('reserves the sidebar during a full reload with delayed authentication', as
     route.fulfill({ json: { data: [], pagination: { page: 1, pageSize: 25, total: 0 } } })
   );
   await gotoHomeAsAuthenticatedUser(page);
+  await establishServerReadableAuthSession(page.context(), page);
   await navigateClientSide(page, '/admin/content?type=faq.faq&page=1');
   const sidebar = page.getByRole('complementary', { name: 'Seitenleiste' });
   await expect(sidebar).toBeVisible();
-  const originalMain = await page.locator('main').boundingBox();
+  const main = page.locator('main');
+  await expect(main).toBeVisible();
+  const originalX = (await main.boundingBox())?.x;
+  expect(originalX).toEqual(expect.any(Number));
+  let authPending = false;
   let releaseAuth!: () => void;
   const auth = new Promise<void>((resolve) => {
     releaseAuth = resolve;
   });
   await page.route('**/auth/me', async (route) => {
+    authPending = true;
     await auth;
     await route.fulfill({ json: faqUser });
   });
   try {
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('aside[aria-hidden="true"]')).toBeVisible();
-    expect((await page.locator('main').boundingBox())?.x).toBe(originalMain?.x);
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/admin/content' && url.searchParams.get('type') === 'faq.faq'
+    );
+    await expect.poll(() => authPending).toBe(true);
+    await expect(sidebar).toBeVisible();
+    expect((await main.boundingBox())?.x).toBe(originalX);
     await expect(
       page.getByText(/Autorenkontext konnte nicht eindeutig bestimmt werden/)
     ).toHaveCount(0);
+    const restoredAuth = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/auth/me' && response.status() === 200
+    );
     releaseAuth();
+    await restoredAuth;
     await expect(sidebar).toBeVisible();
+    expect((await main.boundingBox())?.x).toBe(originalX);
   } finally {
     releaseAuth();
   }

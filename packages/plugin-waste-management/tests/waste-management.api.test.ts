@@ -159,6 +159,21 @@ describe('waste-management api client', () => {
     }
   });
 
+  it('refreshes cached waste rows without clearing them after removing a tour assignment', async () => {
+    const onTableChanged = vi.fn();
+    window.addEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'link-1' } })));
+
+    try {
+      await deleteWasteManagementLocationTourLink('link-1');
+      expect(onTableChanged).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: { resource: 'waste', deleted: false } })
+      );
+    } finally {
+      window.removeEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);
+    }
+  });
+
   it('waits for a completed tour merge before discarding cached waste rows', async () => {
     const onTableChanged = vi.fn();
     window.addEventListener(STUDIO_TABLE_DATA_CHANGED, onTableChanged);

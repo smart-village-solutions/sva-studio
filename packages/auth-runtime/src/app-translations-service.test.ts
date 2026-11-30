@@ -319,6 +319,26 @@ describe('technical app translation', () => {
     ).resolves.toEqual([`${greeting} {{name}}`]);
   });
 
+  it('waits for one bounded SSF retry for catalog batches', async () => {
+    const config = { origin: 'https://ssf.example', key: 'test-key', locales: ['en'] };
+    const fetchSsf = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '1' } }))
+      .mockResolvedValueOnce(
+        Response.json({
+          source_lang: 'de',
+          target_lang: 'en',
+          translations: [{ text: 'Hello' }],
+        })
+      );
+    await expect(
+      translateSsfValues(config, 'en', ['Hallo'], AbortSignal.timeout(5000), fetchSsf, {
+        waitForRateLimit: true,
+      })
+    ).resolves.toEqual(['Hello']);
+    expect(fetchSsf).toHaveBeenCalledTimes(2);
+  });
+
   it('dispatches the configured pilot to SSF v1 and restores its HTML markers', async () => {
     configureSsfPilot();
     const fetchSsf = vi.fn(async (_url: string, options: RequestInit) => {

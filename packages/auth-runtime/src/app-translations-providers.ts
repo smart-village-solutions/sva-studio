@@ -130,7 +130,14 @@ export const translateWithInstanceProvider = (
     const config = readSsfRecordConfig(record);
     const target = config && selectSsfTranslationTarget(config, targetCode);
     if (!config || !target) throw new Error('catalog_setup_required');
-    return translateSsfValues(config, target, values, signal, fetchWhileActive?.(fetchPublicHttps));
+    return translateSsfValues(
+      config,
+      target,
+      values,
+      signal,
+      fetchWhileActive?.(fetchPublicHttps),
+      { waitForRateLimit: fetchWhileActive !== undefined }
+    );
   }
   return fetchWhileActive
     ? translateDeepLValues(record, targetCode, values, signal, fetchWhileActive(fetch))

@@ -278,6 +278,13 @@ Studio MUST allow authorized administrators to configure one SSF and one DeepL t
 - **WHEN** Studio dispatches a fixed-catalog batch or a dynamic translation
 - **THEN** Studio sends the text to SSF using the current instance credentials
 
+#### Scenario: SSF v1 advertises Portuguese and Chinese
+
+- **WHEN** the verified SSF v1 connection advertises `pt` and `zh`
+- **THEN** Studio offers generic Portuguese as `pt` and simplified Chinese as `zh-Hans`
+- **AND** sends `zh` to SSF for `zh-Hans` and verifies `zh` in the response
+- **AND** keeps generic Portuguese distinct from the explicit `pt-PT` target
+
 #### Scenario: SSF is ineligible for the target locale
 
 - **GIVEN** SSF is absent, disabled, unverified, or ineligible for the requested target locale

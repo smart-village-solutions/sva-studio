@@ -527,7 +527,7 @@ describe('Sidebar', () => {
       </StudioBrandingProvider>
     );
 
-    expect(screen.getByText('Kassel DIALOG')).toBeTruthy();
+    expect(screen.getByText('KasselDIALOG')).toBeTruthy();
     expect(screen.queryByText('SVA Studio')).toBeNull();
   });
 
@@ -1381,7 +1381,7 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Cockpit' })).toBeNull();
   });
 
-  it('behält benötigte fremde Inhaltsmodule in der Kassel-DIALOG-Navigation', () => {
+  it('behält benötigte fremde Inhaltsmodule in der KasselDIALOG-Navigation', () => {
     studioPluginNavigationMock.items = [
       {
         id: 'ssf.tenant-navigation',
@@ -1427,7 +1427,7 @@ describe('Sidebar', () => {
     );
 
     expect(screen.getByText('Anwendungen')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Kassel DIALOG' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'KasselDIALOG' }).getAttribute('href')).toBe(
       '/plugins/ssf/configuration'
     );
     expect(screen.getByRole('link', { name: 'Inhalt erstellen' })).toBeTruthy();
@@ -1446,7 +1446,7 @@ describe('Sidebar', () => {
       route: '/admin/app-translations',
     },
   ])(
-    'hides the App menu for $scope administrators in Kassel DIALOG',
+    'hides the App menu for $scope administrators in KasselDIALOG',
     ({ roles, instanceId, route }) => {
       studioPluginNavigationMock.items = [];
       useRouterStateMock.mockReturnValue({ pathname: route, search: {} });
@@ -1506,7 +1506,7 @@ describe('Sidebar', () => {
     );
   });
 
-  it('keeps an explicitly assigned App editor discoverable in Kassel DIALOG', () => {
+  it('keeps an explicitly assigned App editor discoverable in KasselDIALOG', () => {
     studioPluginNavigationMock.items = [];
     setupSidebarSession({
       user: createSidebarUser({
@@ -1552,7 +1552,7 @@ describe('Sidebar', () => {
       </StudioBrandingProvider>
     );
     expect(
-      screen.getByRole('button', { name: 'Kassel DIALOG' }).getAttribute('aria-expanded')
+      screen.getByRole('button', { name: 'KasselDIALOG' }).getAttribute('aria-expanded')
     ).toBe('true');
     expect(screen.getByRole('link', { name: 'Sprachen' }).getAttribute('href')).toBe(
       '/plugins/ssf/languages'

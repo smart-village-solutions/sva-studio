@@ -51,6 +51,7 @@ jobs:
           pnpm exec vitest run \
             scripts/ci/public-waste-web-release-workflow-contract.test.ts \
             scripts/ops/public-waste/portainer-release.test.ts
+          pnpm nx run auth-runtime:build
           pnpm exec tsc -p tsconfig.scripts.json --noEmit
 
       - name: Build public waste app

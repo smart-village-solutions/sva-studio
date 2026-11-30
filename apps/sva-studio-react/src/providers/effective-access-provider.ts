@@ -8,16 +8,16 @@ import React from 'react';
 import { publishSessionAccessSnapshot } from '@sva/plugin-sdk';
 import { StudioTableQueryProvider } from '@sva/studio-ui-react';
 
-import { asIamError, EFFECTIVE_ACCESS_INVALIDATION_REQUIRED_EVENT } from '../lib/iam-api';
-import {
-  createOperationLogger,
-  logBrowserOperationFailure,
-} from '../lib/browser-operation-logging';
+import { EFFECTIVE_ACCESS_INVALIDATION_REQUIRED_EVENT } from '../lib/iam-api';
 import { useOrganizationContext } from '../hooks/use-organization-context';
 import { useAuth } from './auth-provider';
-import { loadPermissionsWithRetry } from './effective-access-permissions';
+import {
+  useLoadEffectiveAccessSnapshot,
+  type ResolvedAccess,
+} from './effective-access-permissions';
 import {
   getEffectiveAccessInvalidationGeneration,
+  getEffectiveAccessRevalidationGeneration,
   requestEffectiveAccessInvalidation,
   subscribeToEffectiveAccessInvalidation,
 } from './effective-access-invalidation';
@@ -35,7 +35,6 @@ export type EffectiveAccessContextValue = Readonly<{
 }>;
 
 const EffectiveAccessContext = React.createContext<EffectiveAccessContextValue | null>(null);
-const effectiveAccessLogger = createOperationLogger('effective-access-provider', 'debug');
 
 const collectPermissionActions = (snapshot: EffectiveAccessSnapshot): readonly string[] =>
   snapshot.status === 'ready' && snapshot.scope.kind === 'tenant' && 'permissions' in snapshot
@@ -89,147 +88,21 @@ const usePublishSessionAccessSnapshot = (
   }, [instanceId, organizationId, roles, snapshot, snapshotIsCurrent, subjectId]);
 };
 
-const useLoadEffectiveAccessSnapshot = (input: {
-  readonly auth: ReturnType<typeof useAuth>;
-  readonly organizationContext: ReturnType<typeof useOrganizationContext>;
-  readonly invalidationGeneration: number;
-  readonly currentScopeKey: string;
-  readonly assignedModulesKey: string;
-  readonly platformRolesKey: string;
-  readonly generationRef: React.MutableRefObject<number>;
-  readonly resolvedScopeKeyRef: React.MutableRefObject<string | null>;
-  readonly resolvedInvalidationGenerationRef: React.MutableRefObject<number | null>;
-  readonly setSnapshot: React.Dispatch<React.SetStateAction<EffectiveAccessSnapshot>>;
-}): void => {
-  const {
-    auth,
-    organizationContext,
-    invalidationGeneration,
-    currentScopeKey,
-    assignedModulesKey,
-    platformRolesKey,
-    generationRef,
-    resolvedScopeKeyRef,
-    resolvedInvalidationGenerationRef,
-    setSnapshot,
-  } = input;
-
-  React.useEffect(() => {
-    const generation = generationRef.current + 1;
-    generationRef.current = generation;
-    resolvedScopeKeyRef.current = null;
-    resolvedInvalidationGenerationRef.current = null;
-
-    if (!auth.hasResolvedSession) {
-      setSnapshot({
-        status: auth.isLoading ? 'loading' : 'unresolved',
-        scope: { kind: 'platform', authGeneration: generation },
-        generation,
-      });
-      return;
-    }
-
-    if (!auth.user) {
-      setSnapshot({
-        status: 'unresolved',
-        scope: { kind: 'platform', authGeneration: generation },
-        generation,
-      });
-      return;
-    }
-
-    if (!auth.user.instanceId) {
-      resolvedScopeKeyRef.current = currentScopeKey;
-      resolvedInvalidationGenerationRef.current = invalidationGeneration;
-      setSnapshot({
-        status: 'ready',
-        scope: { kind: 'platform', authGeneration: generation },
-        generation,
-        platformRoles: auth.user.roles,
-      });
-      return;
-    }
-
-    const instanceId = auth.user.instanceId;
-    const organizationId = organizationContext.context?.activeOrganizationId ?? null;
-    const scope = {
-      kind: 'tenant' as const,
-      authGeneration: generation,
-      instanceId,
-      organizationId,
-      moduleAssignmentGeneration: generation,
-    };
-
-    if (organizationContext.isLoading) {
-      setSnapshot({ status: 'loading', scope, generation });
-      return;
-    }
-    if (organizationContext.error) {
-      setSnapshot({
-        status: 'error',
-        scope,
-        generation,
-        errorCode: organizationContext.error.code,
-      });
-      return;
-    }
-
-    const abortController = new AbortController();
-    setSnapshot({ status: 'loading', scope, generation });
-
-    void loadPermissionsWithRetry(instanceId, organizationId, abortController.signal)
-      .then((payload) => {
-        if (!payload || generationRef.current !== generation) return;
-        setSnapshot({
-          status: 'ready',
-          scope,
-          generation,
-          assignedModules: auth.user?.assignedModules ?? [],
-          permissions: payload.permissions,
-          ...(payload.snapshotVersion ? { snapshotVersion: payload.snapshotVersion } : {}),
-        });
-        resolvedScopeKeyRef.current = currentScopeKey;
-        resolvedInvalidationGenerationRef.current = invalidationGeneration;
-      })
-      .catch((cause: unknown) => {
-        if (abortController.signal.aborted || generationRef.current !== generation) return;
-        const error = asIamError(cause);
-        resolvedScopeKeyRef.current = currentScopeKey;
-        resolvedInvalidationGenerationRef.current = invalidationGeneration;
-        setSnapshot({ status: 'error', scope, generation, errorCode: error.code });
-        logBrowserOperationFailure(effectiveAccessLogger, 'effective_access_load_failed', error, {
-          operation: 'load_effective_access',
-          instance_id: instanceId,
-        });
-      });
-
-    return () => abortController.abort();
-  }, [
-    assignedModulesKey,
-    auth.hasResolvedSession,
-    auth.isLoading,
-    auth.user?.id,
-    auth.user?.instanceId,
-    invalidationGeneration,
-    currentScopeKey,
-    organizationContext.context?.activeOrganizationId,
-    organizationContext.error,
-    organizationContext.isLoading,
-    platformRolesKey,
-  ]);
-};
-
 export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   const auth = useAuth();
   const organizationContext = useOrganizationContext();
   const generationRef = React.useRef(0);
-  const resolvedScopeKeyRef = React.useRef<string | null>(null);
-  const resolvedInvalidationGenerationRef = React.useRef<number | null>(null);
+  const resolvedAccessRef = React.useRef<ResolvedAccess | null>(null);
   const lastInvalidatedSnapshotGenerationRef = React.useRef<number | null>(null);
   const invalidationGeneration = React.useSyncExternalStore(
     subscribeToEffectiveAccessInvalidation,
     getEffectiveAccessInvalidationGeneration,
     getEffectiveAccessInvalidationGeneration
+  );
+  const revalidationGeneration = React.useSyncExternalStore(
+    subscribeToEffectiveAccessInvalidation,
+    getEffectiveAccessRevalidationGeneration,
+    getEffectiveAccessRevalidationGeneration
   );
   const [snapshot, setSnapshot] = React.useState<EffectiveAccessSnapshot>({
     status: 'unresolved',
@@ -239,24 +112,28 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
 
   const assignedModulesKey = (auth.user?.assignedModules ?? []).join('\u0000');
   const platformRolesKey = (auth.user?.roles ?? []).join('\u0000');
+  const canRevalidateInBackground =
+    auth.user?.permissionStatus !== 'degraded' && !auth.user?.moduleAccessPending;
   const currentScopeKey = JSON.stringify([
     auth.user?.id,
     auth.user?.instanceId,
     organizationContext.context?.activeOrganizationId,
     assignedModulesKey,
     platformRolesKey,
+    canRevalidateInBackground,
   ]);
 
   useLoadEffectiveAccessSnapshot({
     auth,
     organizationContext,
     invalidationGeneration,
+    revalidationGeneration,
     currentScopeKey,
+    canRevalidateInBackground,
     assignedModulesKey,
     platformRolesKey,
     generationRef,
-    resolvedScopeKeyRef,
-    resolvedInvalidationGenerationRef,
+    resolvedAccessRef,
     setSnapshot,
   });
 
@@ -282,10 +159,11 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
       globalThis.removeEventListener(EFFECTIVE_ACCESS_INVALIDATION_REQUIRED_EVENT, invalidate);
   }, [invalidate]);
 
+  const resolvedAccess = resolvedAccessRef.current;
   const snapshotIsCurrent =
-    snapshot.generation === generationRef.current &&
-    resolvedScopeKeyRef.current === currentScopeKey &&
-    resolvedInvalidationGenerationRef.current === invalidationGeneration;
+    resolvedAccess?.scopeKey === currentScopeKey &&
+    resolvedAccess.invalidationGeneration === invalidationGeneration;
+  const revalidating = resolvedAccess?.revalidationGeneration !== revalidationGeneration;
 
   usePublishSessionAccessSnapshot(
     snapshot,
@@ -293,20 +171,21 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     auth.user?.id,
     auth.user?.instanceId,
     organizationContext.context?.activeOrganizationId ?? null,
-    snapshotIsCurrent
+    snapshotIsCurrent && !revalidating && !auth.isRecoveringSession
   );
 
   const isCurrent =
     snapshotIsCurrent &&
     !auth.isLoading &&
     !auth.isRecoveringSession &&
+    !auth.error &&
     !organizationContext.isLoading &&
     !organizationContext.isUpdating &&
     !organizationContext.error;
   const value = React.useMemo<EffectiveAccessContextValue>(
     () => ({
       snapshot,
-      isCurrent,
+      isCurrent: isCurrent && !revalidating,
       permissionActions: collectPermissionActions(snapshot),
       unscopedPermissionActions: collectGloballyAllowedPermissionActions(snapshot),
       decide: (requirement) =>
@@ -318,14 +197,20 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
       invalidate,
       retry,
     }),
-    [auth.isAuthenticated, invalidate, isCurrent, retry, snapshot]
+    [auth.isAuthenticated, invalidate, isCurrent, revalidating, retry, snapshot]
   );
 
   return React.createElement(
     EffectiveAccessContext.Provider,
     { value },
     React.createElement(StudioTableQueryProvider, {
-      scope: isCurrent && snapshot.status === 'ready' ? snapshot.generation : null,
+      scope:
+        isCurrent &&
+        snapshot.status === 'ready' &&
+        (!revalidating || resolvedAccess?.continuityKey != null)
+          ? snapshot.generation
+          : null,
+      paused: revalidating,
       children,
     })
   );

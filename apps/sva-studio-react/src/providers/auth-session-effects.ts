@@ -9,7 +9,10 @@ import {
 } from './auth-provider-helpers';
 import type { AuthSessionBase } from './auth-session-base';
 import type { useSilentAuthRecovery } from './auth-silent-recovery';
-import { requestEffectiveAccessInvalidation } from './effective-access-invalidation';
+import {
+  requestEffectiveAccessInvalidation,
+  requestEffectiveAccessRevalidation,
+} from './effective-access-invalidation';
 
 export const useAuthSessionEffects = (
   base: AuthSessionBase,
@@ -139,7 +142,12 @@ export const useAuthSessionEffects = (
           authLogger.warn('auth_pre_expiry_silent_recovery_failed');
         }
         if (confirmedUserRef.current) {
-          await refreshSessionAndAccess();
+          const refreshed = await loadUser(true);
+          if (refreshed && Date.now() < sessionExpiresAt) {
+            requestEffectiveAccessRevalidation();
+          } else if (refreshed) {
+            requestEffectiveAccessInvalidation();
+          }
         }
       })();
     }, delayMs);
@@ -161,7 +169,6 @@ export const useAuthSessionEffects = (
     clearSessionExpiryTimer,
     loadUser,
     recordTrail,
-    refreshSessionAndAccess,
     sessionExpiresAt,
     user,
   ]);

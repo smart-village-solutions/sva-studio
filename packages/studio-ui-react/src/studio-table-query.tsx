@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 
-type TableQueryContext = Readonly<{ client: QueryClient; scope: number | null }>;
+type TableQueryContext = Readonly<{ client: QueryClient; scope: number | null; paused: boolean }>;
 type ReadResult<T> = Readonly<{ data: T }> | Readonly<{ denied: unknown }>;
 
 const TableQueryContext = createContext<TableQueryContext | null>(null);
@@ -56,9 +56,13 @@ async function invalidateTableQueries(
 
 export function StudioTableQueryProvider({
   scope,
+  paused = false,
   children,
-}: Readonly<{ scope: number | null; children: ReactNode }>) {
+}: Readonly<{ scope: number | null; paused?: boolean; children: ReactNode }>) {
   const [client] = useState(createTableQueryClient);
+  useLayoutEffect(() => {
+    if (paused && scope !== null) void client.cancelQueries({ queryKey: [scope] });
+  }, [client, paused, scope]);
   useEffect(() => {
     if (scope === null) return;
     const onTableDataChanged = (event: Event) => {
@@ -78,7 +82,9 @@ export function StudioTableQueryProvider({
 
   return (
     <QueryClientProvider client={client}>
-      <TableQueryContext.Provider value={{ client, scope }}>{children}</TableQueryContext.Provider>
+      <TableQueryContext.Provider value={{ client, scope, paused }}>
+        {children}
+      </TableQueryContext.Provider>
     </QueryClientProvider>
   );
 }
@@ -161,6 +167,22 @@ function readTableView<T>(
   };
 }
 
+function useDisplayedTableResult<T>(
+  hash: string,
+  canRead: boolean,
+  paused: boolean,
+  result: ReadResult<T> | undefined
+) {
+  const displayed = useRef<{ hash: string; result: ReadResult<T> } | null>(null);
+  const hasRows = result && 'data' in result;
+  useLayoutEffect(() => {
+    if (canRead && hasRows) displayed.current = { hash, result };
+    else if (!paused || !hasRows || displayed.current?.hash !== hash) displayed.current = null;
+  }, [canRead, hasRows, hash, paused, result]);
+  if (!paused || !hasRows) return result;
+  return displayed.current?.hash === hash ? displayed.current.result : undefined;
+}
+
 export function useStudioTableQuery<T>(
   key: QueryKey,
   read: (signal: AbortSignal, previous: T | undefined) => Promise<T>,
@@ -169,25 +191,28 @@ export function useStudioTableQuery<T>(
   const context = useContext(TableQueryContext);
   const [standaloneClient] = useState(() => (context ? undefined : createTableQueryClient()));
   const available = enabled && context?.scope !== null;
+  const paused = available && context?.paused === true;
+  const canRead = available && !paused;
   const client = context?.client ?? standaloneClient;
   const queryKey = [context?.scope ?? null, ...key];
   const queryHash = hashKey(queryKey);
   const activeHash = useRef<string | null>(null);
   useLayoutEffect(() => {
-    activeHash.current = available ? queryHash : null;
+    activeHash.current = canRead ? queryHash : null;
     return () => {
       activeHash.current = null;
     };
-  }, [available, queryHash]);
+  }, [canRead, queryHash]);
   const query = useQuery<ReadResult<T>>(
     {
       queryKey,
-      enabled: available,
+      enabled: canRead,
       queryFn: ({ signal, client, queryKey }) => readTableResult(read, signal, client, queryKey),
     },
     client
   );
-  const { data, error } = readTableView(available, query.data, query.error);
+  const visibleResult = useDisplayedTableResult(queryHash, canRead, paused, query.data);
+  const { data, error } = readTableView(available, visibleResult, query.error);
   const refresh = useCallback(
     (replacePending = false) => refreshTable<T>(client, activeHash, queryHash, replacePending),
     [client, queryHash]
@@ -201,7 +226,7 @@ export function useStudioTableQuery<T>(
     isAvailable: available,
     state:
       data !== undefined ? ('ready' as const) : error ? ('error' as const) : ('loading' as const),
-    isFetching: available && query.isFetching,
+    isFetching: canRead && query.isFetching,
     refresh,
     refetch,
     replaceData,

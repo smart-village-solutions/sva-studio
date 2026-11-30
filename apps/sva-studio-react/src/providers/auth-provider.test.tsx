@@ -5,7 +5,10 @@ import { readSessionAccessSnapshot, resetSessionAccessSnapshot } from '@sva/plug
 import { clearAuthDiagnosticTrail, readAuthDiagnosticTrail } from '../lib/auth-diagnostics';
 import { redirectToLogin, redirectToSessionExpiredNotice } from './auth-provider-helpers';
 import { AuthProvider, useAuth } from './auth-provider';
-import { getEffectiveAccessInvalidationGeneration } from './effective-access-invalidation';
+import {
+  getEffectiveAccessInvalidationGeneration,
+  getEffectiveAccessRevalidationGeneration,
+} from './effective-access-invalidation';
 
 const browserLoggerMock = vi.hoisted(() => ({
   debug: vi.fn(),
@@ -343,6 +346,7 @@ describe('AuthProvider', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const accessGenerationBeforeRenewal = getEffectiveAccessInvalidationGeneration();
+    const revalidationBeforeRenewal = getEffectiveAccessRevalidationGeneration();
     await waitFor(() => {
       expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 60_000);
       expect(scheduledCallback).not.toBeNull();
@@ -363,7 +367,8 @@ describe('AuthProvider', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(getEffectiveAccessInvalidationGeneration()).toBe(accessGenerationBeforeRenewal + 1);
+      expect(getEffectiveAccessRevalidationGeneration()).toBe(revalidationBeforeRenewal + 1);
+      expect(getEffectiveAccessInvalidationGeneration()).toBe(accessGenerationBeforeRenewal);
     });
 
     expect(readAuthDiagnosticTrail()).toEqual(

@@ -129,6 +129,27 @@ export const prepareExistingContentSaveUpload = async (input: {
   });
 };
 
+// Scanning was enabled after the first initialization: the unscanned public intake is
+// superseded. It is deleted at once and, because its signed URL may still be used, again
+// together with the other intakes once the upload ends.
+const findSupersededPublicIntake = (previousKey: string, nextKey: string): string | undefined =>
+  !isPrivateMediaStorageKey(previousKey) && isPrivateMediaStorageKey(nextKey)
+    ? previousKey
+    : undefined;
+
+const deleteSupersededIntake = async (
+  storagePort: MediaStoragePort,
+  instanceId: string,
+  storageKey: string | undefined
+): Promise<void> => {
+  if (!storageKey) return;
+  try {
+    await storagePort.deleteObject({ instanceId, storageKey });
+  } catch {
+    /* The recorded key keeps this deletion part of the terminal intake cleanup. */
+  }
+};
+
 const retryExistingUpload = async (
   input: Parameters<typeof prepareExistingContentSaveUpload>[0],
   asset: MediaAssetRecord,
@@ -165,14 +186,10 @@ const retryExistingUpload = async (
     asset.id,
     uploadSession.id
   );
-  // Scanning was enabled after the first initialization: the unscanned public intake is
-  // superseded. It is deleted now and, because its signed URL may still be used, again
-  // together with the other intakes once the upload ends.
-  const supersededIntakeKey =
-    !isPrivateMediaStorageKey(uploadSession.storageKey) &&
-    isPrivateMediaStorageKey(upload.storageKey)
-      ? uploadSession.storageKey
-      : undefined;
+  const supersededIntakeKey = findSupersededPublicIntake(
+    uploadSession.storageKey,
+    upload.storageKey
+  );
   const refreshed = await input.deps.withMediaService(input.instanceId, async (service) => {
     const pending = await service.refreshPendingUploadSession({
       instanceId: input.instanceId,
@@ -208,16 +225,7 @@ const retryExistingUpload = async (
       { reason: 'content_save_upload_session_not_pending' }
     );
   }
-  if (supersededIntakeKey) {
-    try {
-      await storagePort.deleteObject({
-        instanceId: input.instanceId,
-        storageKey: supersededIntakeKey,
-      });
-    } catch {
-      /* The recorded key keeps this deletion part of the terminal intake cleanup. */
-    }
-  }
+  await deleteSupersededIntake(storagePort, input.instanceId, supersededIntakeKey);
   return jsonResponse(
     200,
     asApiItem(

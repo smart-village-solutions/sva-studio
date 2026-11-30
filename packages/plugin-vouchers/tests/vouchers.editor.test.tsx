@@ -406,7 +406,13 @@ describe('shared editorial controls', () => {
     await waitFor(() => expect(state.prepare).toHaveBeenCalledOnce());
     expect(state.prepare.mock.calls[0][0].mediaContents[0].hostMediaAssetId).toBeUndefined();
   });
-  it('keeps the image local through picker acceptance and resolves it at voucher save', async () => {
+  it.each([
+    'saved',
+    'reset required',
+    'preparation unavailable',
+    'commit rejected',
+    'commit unknown',
+  ] as const)('keeps a local image staged until save and handles the outcome %s', async (outcome) => {
     publishSessionAccessSnapshot({
       isResolved: true,
       assignedModules: ['vouchers'],
@@ -424,7 +430,20 @@ describe('shared editorial controls', () => {
     const operationId = preparation.preparationId;
     const assetId = '40000000-0000-4000-8000-000000000005';
     state.assets.mockResolvedValue([]);
-    state.prepare.mockResolvedValueOnce({ data: { ...preparation, requiresReset: false } });
+    if (outcome === 'preparation unavailable') {
+      state.prepare.mockRejectedValueOnce('unavailable');
+    } else {
+      state.prepare.mockResolvedValueOnce({
+        data: { ...preparation, requiresReset: outcome === 'reset required' },
+      });
+    }
+    if (outcome === 'commit rejected') {
+      state.commit.mockRejectedValueOnce(
+        Object.assign(new MainserverApiError('voucher_content_conflict'), { mutationOutcome: 'not_applied' })
+      );
+    } else if (outcome === 'commit unknown') {
+      state.commit.mockRejectedValueOnce(new Error('connection_lost'));
+    }
     state.mediaSave.mockImplementationOnce(async (input) => ({
       status: 'complete',
       saved: await input.saveContent(
@@ -454,6 +473,32 @@ describe('shared editorial controls', () => {
     expect(revokeUrl).not.toHaveBeenCalledWith('blob:voucher-local-save');
 
     fireEvent.click(screen.getByRole('button', { name: labels.actions.update }));
+    if (outcome !== 'saved') {
+      const messages = {
+        'reset required': labels.errors.voucher_confirmation_required,
+        'preparation unavailable': labels.messages.mediaUploadError,
+        'commit rejected': labels.errors.voucher_content_conflict,
+        'commit unknown': labels.messages.unknown,
+      };
+      await screen.findAllByText(messages[outcome]);
+      const commitAttempted = outcome === 'commit rejected' || outcome === 'commit unknown';
+      expect(state.commit).toHaveBeenCalledTimes(commitAttempted ? 1 : 0);
+      expect(state.navigate).not.toHaveBeenCalled();
+      const pending = sessionStorage.getItem('voucher-pending:user:2');
+      if (outcome === 'commit unknown') {
+        expect(screen.getByRole('button', { name: labels.actions.reconcile })).toBeDefined();
+        expect(JSON.parse(pending ?? 'null')).toEqual({
+          preparationId: operationId,
+          payloadHash: preparation.payloadHash,
+        });
+      } else {
+        expect(pending).toBeNull();
+        expect(revokeUrl).not.toHaveBeenCalledWith('blob:voucher-local-save');
+      }
+      createUrl.mockRestore();
+      revokeUrl.mockRestore();
+      return;
+    }
     await waitFor(() => expect(state.commit).toHaveBeenCalledOnce());
     expect(state.mediaSave).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

@@ -50,7 +50,7 @@ describe('user create invitation', () => {
       expect.objectContaining({ instanceId: 'tenant-a', purpose: 'ssf' })
     );
     expect(executeActionsEmail).toHaveBeenCalledWith('kc-a', {
-      actions: ['UPDATE_PASSWORD'],
+      actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       clientId: 'ssf-frontend',
       redirectUri: 'https://dialog.kassel.de/login',
     });

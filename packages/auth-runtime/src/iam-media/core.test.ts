@@ -1540,6 +1540,7 @@ describe('media http handlers', () => {
         })),
         resolveDelivery: vi.fn(),
       };
+      const scheduleSupersededIntakeCleanup = vi.fn();
       const handlers = createMediaHttpHandlers({
         withMediaService: async (_instanceId, work) => work(service as never),
         storagePort,
@@ -1547,6 +1548,7 @@ describe('media http handlers', () => {
         createId: vi.fn(),
         now: () => '2026-04-29T19:00:00.000Z',
         emitAuditEvent,
+        scheduleSupersededIntakeCleanup,
       });
 
       const response = await handlers.initializeUpload(
@@ -1577,6 +1579,7 @@ describe('media http handlers', () => {
         })
       );
       expect(service.upsertAsset).not.toHaveBeenCalled();
+      expect(scheduleSupersededIntakeCleanup).not.toHaveBeenCalled();
       expect(service.wouldExceedStorageQuota).not.toHaveBeenCalled();
       expect(service.refreshPendingUploadSession).toHaveBeenCalledWith({
         instanceId: 'tenant-a',
@@ -1589,12 +1592,13 @@ describe('media http handlers', () => {
   );
 
   it.each([
-    [true, false],
-    [true, true],
-    [false, false],
+    [true, false, false],
+    [true, true, false],
+    [false, false, false],
+    [true, false, true],
   ])(
-    'moves a public draft retried after scan enablement into quarantine (session still pending: %s, deletion fails: %s)',
-    async (stillPending, deletionFails) => {
+    'moves a public draft retried after scan enablement into quarantine (session still pending: %s, deletion fails: %s, scheduling fails: %s)',
+    async (stillPending, deletionFails, schedulingFails) => {
       const publicIntake = 'tenant-a/originals/asset-1.jpg';
       const quarantineIntake = '.quarantine/tenant-a/asset-1/upload-1';
       const asset = {
@@ -1646,6 +1650,9 @@ describe('media http handlers', () => {
           if (deletionFails) throw new Error('public-storage-error');
         }),
       };
+      const scheduleSupersededIntakeCleanup = vi.fn(async () => {
+        if (schedulingFails) throw new Error('queue-unavailable');
+      });
       const handlers = createMediaHttpHandlers({
         withMediaService: async (_instanceId, work) => work(service as never),
         storagePort,
@@ -1653,6 +1660,7 @@ describe('media http handlers', () => {
         createId: vi.fn(),
         now: () => '2026-04-29T19:00:00.000Z',
         emitAuditEvent,
+        scheduleSupersededIntakeCleanup,
       });
 
       const response = await handlers.initializeUpload(
@@ -1672,6 +1680,26 @@ describe('media http handlers', () => {
         createContext()
       );
 
+      // The late-write cleanup is scheduled before the move, from the retry URL's expiry.
+      expect(scheduleSupersededIntakeCleanup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instanceId: 'tenant-a',
+          assetId: 'asset-1',
+          uploadSessionId: 'upload-1',
+          storageKey: publicIntake,
+          uploadUrlExpiresAt: '2026-04-29T20:00:00.000Z',
+        })
+      );
+      if (schedulingFails) {
+        expect(response.status).toBe(503);
+        await expect(response.json()).resolves.toMatchObject({
+          error: { details: { reason: 'media_superseded_intake_cleanup_unavailable' } },
+        });
+        expect(service.refreshPendingUploadSession).not.toHaveBeenCalled();
+        expect(service.upsertAsset).not.toHaveBeenCalled();
+        expect(storagePort.deleteObject).not.toHaveBeenCalled();
+        return;
+      }
       expect(response.status).toBe(stillPending ? 200 : 409);
       expect(storagePort.prepareUpload).toHaveBeenCalledWith(
         expect.not.objectContaining({ privateInput: true })

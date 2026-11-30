@@ -1,6 +1,7 @@
 import {
   dsrExportStudioJobRegistration,
   mediaContentSaveRecoveryStudioJobRegistration,
+  mediaSupersededIntakeCleanupStudioJobRegistration,
   mediaUploadProcessingStudioJobRegistration,
   mediaInventoryScanStudioJobRegistration,
   registerPluginOperationExecutionHandlers,
@@ -387,6 +388,7 @@ export const registerStudioPluginOperationHandlers = async (): Promise<
       mediaContentSaveRecoveryStudioJobRegistration,
       mediaUploadProcessingStudioJobRegistration,
   mediaInventoryScanStudioJobRegistration,
+      mediaSupersededIntakeCleanupStudioJobRegistration,
     ]);
     registerPluginOperationExecutionHandlers(handlers);
     return handlers;

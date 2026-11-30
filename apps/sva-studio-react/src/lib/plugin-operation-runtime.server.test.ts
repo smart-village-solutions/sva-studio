@@ -10,6 +10,9 @@ vi.mock('@sva/auth-runtime/server', () => ({
   dsrExportStudioJobRegistration: { jobTypeId: 'studio.dsr-export' },
   mediaUploadProcessingStudioJobRegistration: { jobTypeId: 'media.process-upload' },
   mediaInventoryScanStudioJobRegistration: { jobTypeId: 'media.scan-existing' },
+  mediaSupersededIntakeCleanupStudioJobRegistration: {
+    jobTypeId: 'media.superseded-intake-cleanup',
+  },
   mediaContentSaveRecoveryStudioJobRegistration: {
     jobTypeId: 'media.content-save-recovery',
   },
@@ -287,6 +290,7 @@ describe('plugin operation runtime registration', () => {
       expect.objectContaining({ jobTypeId: 'media.content-save-recovery' }),
       expect.objectContaining({ jobTypeId: 'media.process-upload' }),
       expect.objectContaining({ jobTypeId: 'media.scan-existing' }),
+      expect.objectContaining({ jobTypeId: 'media.superseded-intake-cleanup' }),
     ]);
     expect(handlers['waste-management.sync-mainserver']).toMatchObject({
       supportsCancellation: true,

@@ -1,4 +1,5 @@
 import type { MediaAssetRecord, MediaUploadSessionRecord } from '@sva/data-repositories';
+import { createSdkLogger } from '@sva/server-runtime';
 import { asApiItem, createApiError, toPayloadHash } from '../shared/request-helpers.js';
 import { jsonResponse } from '../db.js';
 import type { AuthenticatedRequestContext } from '../middleware.js';
@@ -13,6 +14,8 @@ import {
 } from './http-support.js';
 
 type UploadInitialization = ReturnType<(typeof uploadInitializationSchema)['parse']>;
+
+const logger = createSdkLogger({ component: 'media-upload-preparation', level: 'info' });
 
 export const uploadFingerprint = (data: UploadInitialization): string =>
   toPayloadHash(JSON.stringify({ metadata: data.metadata, editing: data.editing }));
@@ -130,24 +133,96 @@ export const prepareExistingContentSaveUpload = async (input: {
 };
 
 // Scanning was enabled after the first initialization: the unscanned public intake is
-// superseded. It is deleted at once and, because its signed URL may still be used, again
-// together with the other intakes once the upload ends.
+// superseded. Its signed URLs cannot be revoked, so it is deleted at once, again together
+// with the other intakes once the upload ends, and finally after those URLs have expired.
 const findSupersededPublicIntake = (previousKey: string, nextKey: string): string | undefined =>
   !isPrivateMediaStorageKey(previousKey) && isPrivateMediaStorageKey(nextKey)
     ? previousKey
     : undefined;
 
+// Runs before the move commits; the job skips the key while the asset still uses it.
+const scheduleSupersededIntakeCleanup = async (
+  input: Parameters<typeof prepareExistingContentSaveUpload>[0],
+  assetId: string,
+  uploadSession: MediaUploadSessionRecord,
+  upload: MediaUploadPreparation,
+  storageKey: string
+): Promise<Response | undefined> => {
+  if (!input.deps.scheduleSupersededIntakeCleanup) return undefined;
+  try {
+    await input.deps.scheduleSupersededIntakeCleanup({
+      instanceId: input.instanceId,
+      assetId,
+      uploadSessionId: uploadSession.id,
+      storageKey,
+      uploadUrlExpiresAt: upload.expiresAt,
+      requestId: getRequestId(),
+    });
+    return undefined;
+  } catch {
+    logger.error('Bereinigung des überholten Upload-Eingangs konnte nicht eingeplant werden', {
+      operation: 'media_superseded_intake_cleanup_schedule_failed',
+      instance_id: input.instanceId,
+      asset_id: assetId,
+    });
+    return createApiError(
+      503,
+      'internal_error',
+      'Der Upload kann momentan nicht erneut vorbereitet werden.',
+      getRequestId(),
+      { reason: 'media_superseded_intake_cleanup_unavailable' }
+    );
+  }
+};
+
 const deleteSupersededIntake = async (
   storagePort: MediaStoragePort,
   instanceId: string,
+  assetId: string,
   storageKey: string | undefined
 ): Promise<void> => {
   if (!storageKey) return;
   try {
     await storagePort.deleteObject({ instanceId, storageKey });
   } catch {
-    /* The recorded key keeps this deletion part of the terminal intake cleanup. */
+    // The terminal intake cleanup and the scheduled job delete it again. No key is logged.
+    logger.warn('Überholter öffentlicher Upload-Eingang konnte nicht sofort gelöscht werden', {
+      operation: 'media_superseded_intake_delete_failed',
+      instance_id: instanceId,
+      asset_id: assetId,
+    });
   }
+};
+
+// A retry keeps a private intake private and a quarantined one scanned.
+const prepareRetryUploads = async (
+  input: Parameters<typeof prepareExistingContentSaveUpload>[0],
+  assetId: string,
+  uploadSession: MediaUploadSessionRecord
+) => {
+  const storagePort = await resolveMediaStoragePort(input.deps, input.instanceId);
+  const upload = await storagePort.prepareUpload({
+    instanceId: input.instanceId,
+    assetId,
+    uploadSessionId: uploadSession.id,
+    mediaType: input.data.mediaType,
+    mimeType: input.data.mimeType,
+    byteSize: input.data.byteSize,
+    ...(input.data.editing || isPrivateMediaStorageKey(uploadSession.storageKey)
+      ? { privateInput: true }
+      : {}),
+    ...(input.data.mediaType === 'audio' || isMediaQuarantineKey(uploadSession.storageKey)
+      ? { requireScan: true }
+      : {}),
+  });
+  const sourceUpload = await prepareSourceUpload(
+    storagePort,
+    input.data,
+    input.instanceId,
+    assetId,
+    uploadSession.id
+  );
+  return { storagePort, upload, sourceUpload };
 };
 
 const retryExistingUpload = async (
@@ -164,32 +239,25 @@ const retryExistingUpload = async (
       { reason: 'content_save_upload_session_not_pending' }
     );
   }
-  const storagePort = await resolveMediaStoragePort(input.deps, input.instanceId);
-  const upload = await storagePort.prepareUpload({
-    instanceId: input.instanceId,
-    assetId: asset.id,
-    uploadSessionId: uploadSession.id,
-    mediaType: input.data.mediaType,
-    mimeType: input.data.mimeType,
-    byteSize: input.data.byteSize,
-    ...(input.data.editing || isPrivateMediaStorageKey(uploadSession.storageKey)
-      ? { privateInput: true }
-      : {}),
-    ...(input.data.mediaType === 'audio' || isMediaQuarantineKey(uploadSession.storageKey)
-      ? { requireScan: true }
-      : {}),
-  });
-  const sourceUpload = await prepareSourceUpload(
-    storagePort,
-    input.data,
-    input.instanceId,
+  const { storagePort, upload, sourceUpload } = await prepareRetryUploads(
+    input,
     asset.id,
-    uploadSession.id
+    uploadSession
   );
   const supersededIntakeKey = findSupersededPublicIntake(
     uploadSession.storageKey,
     upload.storageKey
   );
+  if (supersededIntakeKey) {
+    const unavailable = await scheduleSupersededIntakeCleanup(
+      input,
+      asset.id,
+      uploadSession,
+      upload,
+      supersededIntakeKey
+    );
+    if (unavailable) return unavailable;
+  }
   const refreshed = await input.deps.withMediaService(input.instanceId, async (service) => {
     const pending = await service.refreshPendingUploadSession({
       instanceId: input.instanceId,
@@ -225,7 +293,7 @@ const retryExistingUpload = async (
       { reason: 'content_save_upload_session_not_pending' }
     );
   }
-  await deleteSupersededIntake(storagePort, input.instanceId, supersededIntakeKey);
+  await deleteSupersededIntake(storagePort, input.instanceId, asset.id, supersededIntakeKey);
   return jsonResponse(
     200,
     asApiItem(

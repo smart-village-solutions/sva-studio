@@ -9,6 +9,7 @@ import type { MediaPrimitiveAuthorizationResult } from './server-authorization.j
 import type { scheduleMediaUploadProcessing } from './upload-processing-job.js';
 import type { scheduleMediaInventoryScan, getMediaInventoryScan } from './inventory-scan-job.js';
 import type { scheduleMediaContentSaveRecovery } from './content-save-recovery.js';
+import type { scheduleMediaSupersededIntakeCleanup } from './superseded-intake-cleanup.js';
 import { getMediaRequestId } from './request-context.js';
 
 export type MediaHttpHandlerDeps = {
@@ -36,6 +37,7 @@ export type MediaHttpHandlerDeps = {
   readonly getInventoryScan?: typeof getMediaInventoryScan;
   readonly scheduleUploadProcessing?: typeof scheduleMediaUploadProcessing;
   readonly scheduleContentSaveRecovery?: typeof scheduleMediaContentSaveRecovery;
+  readonly scheduleSupersededIntakeCleanup?: typeof scheduleMediaSupersededIntakeCleanup;
 };
 
 type MediaAuditResult = 'success' | 'failure' | 'denied';

@@ -15,6 +15,10 @@ import { createMediaInventoryScanHandler } from './inventory-scan-job.js';
 import { createS3MediaStoragePort } from './storage-s3.js';
 import { createMediaUploadProcessingService } from './processing.js';
 import { createMediaUploadProcessingHandler } from './upload-processing-job.js';
+import {
+  createMediaSupersededIntakeCleanupHandler,
+  type scheduleMediaSupersededIntakeCleanup,
+} from './superseded-intake-cleanup.js';
 import { mp3WithoutTags } from '../../tests/iam-media-mp3.test-fixtures.js';
 import type { MediaAssetRecord, MediaUploadSessionRecord } from '@sva/data-repositories';
 
@@ -486,7 +490,9 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         session?: MediaUploadSessionRecord;
         variants: { storageKey: string }[];
       } = { variants: [] };
-      const uploads: { uploadUrl: string; headers?: Record<string, string> }[] = [];
+      const uploads: { uploadUrl: string; headers?: Record<string, string>; expiresAt: string }[] =
+        [];
+      const scheduledCleanups: Parameters<typeof scheduleMediaSupersededIntakeCleanup>[0][] = [];
       let processed: unknown;
       const service = {
         getContentSaveOperation: async () => ({ id: operationId, status: 'uploading' }),
@@ -510,7 +516,7 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
           records.session = session;
         },
         // Mirrors the repository: only the addressed pending session still on the expected
-        // intake receives a new one.
+        // intake (or already on the target one) receives a new one.
         refreshPendingUploadSession: async (input: {
           instanceId: string;
           sessionId: string;
@@ -523,7 +529,8 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
             session?.instanceId !== input.instanceId ||
             session.id !== input.sessionId ||
             session.status !== 'pending' ||
-            session.storageKey !== input.expectedStorageKey
+            (session.storageKey !== input.expectedStorageKey &&
+              session.storageKey !== input.storageKey)
           )
             return false;
           records.session = {
@@ -558,6 +565,24 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         emitAuditEvent: async () => undefined,
         getJobAttempts: async () => 1,
       });
+      const cleanupSupersededIntake = createMediaSupersededIntakeCleanupHandler({
+        withMediaService,
+        resolveStoragePort: async () => storage,
+      });
+      // Runs what the queue starts once the scheduled time has passed.
+      const runScheduledCleanups = () =>
+        Promise.all(
+          scheduledCleanups.map(({ assetId, storageKey }) =>
+            cleanupSupersededIntake({
+              job: {
+                id: crypto.randomUUID(),
+                instanceId: 'tenant-a',
+                inputPayload: { assetId, storageKey },
+              },
+              progressReporter: { reportProgress: async () => undefined },
+            } as never)
+          )
+        );
       const handlers = createMediaHttpHandlers({
         withMediaService,
         storagePort: storage,
@@ -582,6 +607,9 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
             progressReporter: { reportProgress: async () => undefined },
           } as never).catch((error: Error) => ({ error: error.message }));
           return 'queued';
+        },
+        scheduleSupersededIntakeCleanup: async (input) => {
+          scheduledCleanups.push(input);
         },
       });
       const initializeUpload = async () => {
@@ -628,6 +656,8 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         completeUpload,
         abandon,
         uploads,
+        scheduledCleanups,
+        runScheduledCleanups,
         getAsset: () => present(records.asset),
         getSession: () => present(records.session),
       };
@@ -771,6 +801,46 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
       expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
       expect(await listKeys('studio-intake', `.quarantine/tenant-a/${assetId}/`)).toEqual([]);
     }, 30000);
+    it.each(['completion', 'abandon'] as const)(
+      'deletes a public intake recreated by a late write after %s once the old signed URLs expired',
+      async (terminal) => {
+        const { draft, assetId, publicIntake } = await retryPublicDraftIntoQuarantine(original);
+        if (terminal === 'completion') {
+          expect((await withScanSwitch(true, draft.completeUpload)).processed).toEqual({
+            resultPayload: { plugin: { assetId } },
+          });
+        } else {
+          expect((await draft.abandon()).status).toBe(200);
+        }
+        expect((await fetch(publicIntake)).status).not.toBe(200);
+
+        // The first signed URL is still valid after the terminal cleanup has run.
+        await putUpload(draft.uploads[0], original);
+        expect((await fetch(publicIntake)).status).toBe(200);
+
+        // One cleanup was scheduled for the key, after the last public URL's expiry.
+        expect(draft.scheduledCleanups).toEqual([
+          expect.objectContaining({
+            assetId,
+            storageKey: `tenant-a/originals/${assetId}.jpg`,
+            uploadUrlExpiresAt: draft.uploads[1]?.expiresAt,
+          }),
+        ]);
+        expect(Date.parse(present(draft.uploads[0]).expiresAt)).toBeLessThanOrEqual(
+          Date.parse(present(draft.scheduledCleanups[0]).uploadUrlExpiresAt)
+        );
+        expect(await draft.runScheduledCleanups()).toEqual([
+          { resultPayload: { plugin: { assetId, status: 'deleted' } } },
+        ]);
+        expect((await fetch(publicIntake)).status).not.toBe(200);
+        expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
+        if (terminal === 'completion') {
+          const published = await fetch(`${endpoint}/studio-public/${draft.getAsset().storageKey}`);
+          expect(published.status).toBe(200);
+        }
+      },
+      30000
+    );
     it('keeps protected originals and variants private and delivers only through signed URLs', async () => {
       const upload = await initialize(original, 'protected');
       expect((await upload.run()).ok).toBe(true);

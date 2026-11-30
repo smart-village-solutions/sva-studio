@@ -7,6 +7,7 @@ import { withMediaService } from './repository.js';
 import { createConfiguredMediaStoragePortForInstance } from './storage-s3.js';
 import { authorizeMediaPrimitiveForUser } from './server-authorization.js';
 import { scheduleMediaContentSaveRecovery } from './content-save-recovery.js';
+import { scheduleMediaSupersededIntakeCleanup } from './superseded-intake-cleanup.js';
 import { createMediaContentSaveHandlers } from './content-save-handlers.js';
 import { createMediaReferenceHandlers } from './reference-handlers.js';
 import { createMediaUploadHandlers } from './upload-handlers.js';
@@ -30,6 +31,7 @@ const mediaHttpHandlers = createMediaHttpHandlers({
   now: () => new Date().toISOString(),
   emitAuditEvent: emitAuthAuditEvent,
   scheduleContentSaveRecovery: scheduleMediaContentSaveRecovery,
+  scheduleSupersededIntakeCleanup: scheduleMediaSupersededIntakeCleanup,
 });
 
 const withMediaRequest = async (

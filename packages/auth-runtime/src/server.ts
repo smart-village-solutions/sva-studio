@@ -311,6 +311,7 @@ export {
 } from './ssf-login-clients.js';
 export { mediaUploadProcessingStudioJobRegistration } from './iam-media/upload-processing-job.js';
 export { mediaInventoryScanStudioJobRegistration } from './iam-media/inventory-scan-job.js';
+export { mediaSupersededIntakeCleanupStudioJobRegistration } from './iam-media/superseded-intake-cleanup.js';
 export * from './app-translations.server.js';
 export { consumeGeocodingBudget } from './shared/rate-limit.js';
 export { evaluateTenantPluginAccess } from './plugin-server-handlers/tenant-authorization.js';

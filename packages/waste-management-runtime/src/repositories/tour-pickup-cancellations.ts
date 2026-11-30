@@ -34,6 +34,22 @@ export const lockWasteReminderPlanning = async (client: QueryClient): Promise<vo
   );
 };
 
+export const lockWastePickupCancellationSchedule = async (client: QueryClient): Promise<void> => {
+  await lockWasteReminderPlanning(client);
+  try {
+    // Keep the inputs stable across the snapshot and the outbox write. Fail fast on other writer lock orders.
+    await client.query(`LOCK TABLE waste_tours, waste_custom_recurrence_presets,
+      waste_collection_locations, waste_location_tour_links, waste_location_tour_pickup_dates,
+      waste_tour_assignments, waste_tour_assignment_locations, waste_tour_date_shifts,
+      waste_global_date_shifts, waste_holiday_rules IN EXCLUSIVE MODE NOWAIT`);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === '55P03') {
+      throw new WasteTourPickupCancellationError('tour_pickup_stale');
+    }
+    throw error;
+  }
+};
+
 const loadSchedule = async (repository: WasteMasterDataRepository) => {
   const [
     tours,
@@ -191,8 +207,7 @@ export const writeWasteTourPickupCancellation = async (
   write: 'insert' | 'upsert',
   expectedActualDate?: string
 ): Promise<void> => {
-  await lockWasteReminderPlanning(client);
-  await client.query('SELECT id FROM waste_tours WHERE id = $1::uuid FOR UPDATE', [input.tourId]);
+  await lockWastePickupCancellationSchedule(client);
   const schedule = await loadSchedule(repository);
   const existing = schedule.tourDateShifts.find((shift) => shift.id === input.id);
   if (

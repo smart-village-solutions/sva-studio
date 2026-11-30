@@ -35,7 +35,7 @@ import {
   readWasteDataPackage,
 } from './waste-management-data-exchange-package.server.js';
 
-import { lockWasteReminderPlanning, writeWasteTourPickupCancellation } from '../repositories/tour-pickup-cancellations.js';
+import { lockWastePickupCancellationSchedule, writeWasteTourPickupCancellation } from '../repositories/tour-pickup-cancellations.js';
 
 const isCancellationRecord = (record: WasteManagementDataExchangeRecord) =>
   record.entityType === 'tourDateShift' && record.actualDate === null;
@@ -118,7 +118,7 @@ const executeAtomicCanonicalImport = async <T>(
     await client.query('BEGIN');
     let portableSettingsPersisted = false;
     try {
-      if (input.containsCancellation) await lockWasteReminderPlanning(client);
+      if (input.containsCancellation) await lockWastePickupCancellationSchedule(client);
       const result = await input.apply(repository, client, !input.dryRun || input.containsCancellation);
       if (!input.dryRun && input.portableInterface && input.portableRecord) {
         await persistPortableWasteSettings(

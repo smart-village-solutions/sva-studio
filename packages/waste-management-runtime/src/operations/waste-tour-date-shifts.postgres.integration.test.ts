@@ -182,6 +182,32 @@ describe('Waste tour date shifts against PostgreSQL', () => {
     }
   });
 
+  it.each(['waste_global_date_shifts', 'waste_holiday_rules', 'waste_tour_date_shifts'])(
+    'rejects a cancellation snapshot during a concurrent write to %s',
+    async (table) => {
+      await withClient(async (writer) => {
+        await writer.query('BEGIN');
+        try {
+          await writer.query(`LOCK TABLE ${table} IN ROW EXCLUSIVE MODE`);
+          await withClient(async (canceller) => {
+            const scoped = createWasteMasterDataRepository(createSqlExecutor(canceller));
+            const candidate = { ...buildShift(randomUUID(), true), actualDate: null };
+            await canceller.query('BEGIN');
+            try {
+              await expect(writeWasteTourPickupCancellation(canceller, scoped, candidate, 'insert'))
+                .rejects.toMatchObject({ reasonCode: 'tour_pickup_stale' });
+            } finally {
+              await canceller.query('ROLLBACK');
+            }
+            expect(await scoped.getWasteTourDateShiftById(candidate.id)).toBeNull();
+          });
+        } finally {
+          await writer.query('ROLLBACK');
+        }
+      });
+    }
+  );
+
   it.each([
     ['tour shift', '2026-06-19'],
     ['distant global shift', '2029-06-19'],

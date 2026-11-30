@@ -51,26 +51,30 @@ async function refreshTable<T>(
   if (!client || activation?.hash !== queryHash) return undefined;
   const exactQuery = client.getQueryCache().get<ReadResult<T>>(queryHash);
   if (!exactQuery) return undefined;
-  let resume = waitForResume?.();
-  const deferred = Boolean(resume);
-  while (resume) {
-    await resume;
-    if (activeTable.current !== activation) return undefined;
-    resume = waitForResume?.();
-  }
   const isCurrent = () =>
     activeTable.current === activation && client.getQueryCache().get(queryHash) === exactQuery;
-  if (!isCurrent()) return undefined;
-  if (replacePending) {
-    await client.cancelQueries({ queryKey: exactQuery.queryKey, exact: true });
+  let deferred = false;
+  let cancelPending = replacePending;
+  while (isCurrent()) {
+    const resume = waitForResume?.();
+    if (resume) {
+      deferred = true;
+      await resume;
+      continue;
+    }
+    if (cancelPending) {
+      cancelPending = false;
+      await client.cancelQueries({ queryKey: exactQuery.queryKey, exact: true });
+      continue;
+    }
+    try {
+      const result = await exactQuery.fetch(undefined, { cancelRefetch: !deferred });
+      return isCurrent() && 'data' in result ? result.data : undefined;
+    } catch {
+      return undefined;
+    }
   }
-  if (!isCurrent()) return undefined;
-  try {
-    const result = await exactQuery.fetch(undefined, { cancelRefetch: !deferred });
-    return isCurrent() && 'data' in result ? result.data : undefined;
-  } catch {
-    return undefined;
-  }
+  return undefined;
 }
 
 async function replaceTableData<T>(
@@ -80,17 +84,23 @@ async function replaceTableData<T>(
   queryKey: QueryKey,
   data: T,
   waitForResume: WaitForResume
-) {
+): Promise<boolean> {
   const activation = activeTable.current;
-  if (activation?.hash !== queryHash || !client) return;
+  if (activation?.hash !== queryHash || !client) return false;
   const exactQuery = client.getQueryCache().get<ReadResult<T>>(queryHash);
-  if (!exactQuery) return;
+  if (!exactQuery) return false;
+  const isCurrent = () =>
+    activeTable.current === activation && client.getQueryCache().get(queryHash) === exactQuery;
   await client.cancelQueries({ queryKey, exact: true });
-  if (activeTable.current === activation && client.getQueryCache().get(queryHash) === exactQuery) {
-    client.setQueryData<ReadResult<T>>(queryKey, () => ({ data }));
-    // Keep the action busy until its saved result can be displayed.
-    await waitForResume?.();
+  if (!isCurrent()) return false;
+  client.setQueryData<ReadResult<T>>(queryKey, () => ({ data }));
+  // Keep the action busy until its saved result can be displayed.
+  while (isCurrent()) {
+    const resume = waitForResume?.();
+    if (!resume) return true;
+    await resume;
   }
+  return false;
 }
 
 function readTableView<T>(

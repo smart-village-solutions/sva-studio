@@ -176,8 +176,10 @@ export const useSurveyEditorController = ({
     pt,
     navigateToCreatedDetail,
     setLoadedItem: async (item) => {
-      setFormBaseline(item);
-      if (detail.data) await detail.replaceData({ ...detail.data, data: item });
+      const { data, replaceData } = detail;
+      const accepted = !editing || Boolean(data && (await replaceData({ ...data, data: item })));
+      if (accepted) setFormBaseline(item);
+      return accepted;
     },
     setStatus,
     saveFeedback,

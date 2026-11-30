@@ -58,7 +58,8 @@ async function invalidateTableQueries(
     await client.resetQueries(paused ? { queryKey } : { queryKey, type: 'active' });
     return;
   }
-  if (!paused) await client.cancelQueries({ queryKey });
+  // A data change supersedes any read started before it, even during verification.
+  await client.cancelQueries({ queryKey });
   await client.invalidateQueries({
     queryKey,
     refetchType: !paused && refetchActive ? 'active' : 'none',

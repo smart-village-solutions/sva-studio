@@ -29,7 +29,7 @@ type SurveySaveInput = {
   readonly actingPrincipalType: MainserverPrincipalType;
   readonly pt: SurveyEditorTranslation;
   readonly navigateToCreatedDetail: (contentId: string) => Promise<void>;
-  readonly setLoadedItem: (item: SurveyContentItem) => Promise<void>;
+  readonly setLoadedItem: (item: SurveyContentItem) => Promise<boolean>;
   readonly setStatus: React.Dispatch<React.SetStateAction<SurveyEditorStatus>>;
   readonly saveFeedback: ReturnType<typeof useStudioSaveFeedback>;
 };
@@ -53,7 +53,10 @@ export const createSurveyEditorSubmit = (input: SurveySaveInput) =>
         const savedItem = await saveSurveyMutation(input, values);
 
         if (input.mode === 'create') input.rememberCreated(savedItem.id);
-        await input.setLoadedItem(savedItem);
+        if (!(await input.setLoadedItem(savedItem))) {
+          input.saveFeedback.markFailed(operationId);
+          return;
+        }
         if (input.mode !== 'create') input.methods.reset(mapSurveyItemToFormValues(savedItem));
         else if (input.leaveGuard.acknowledgeSaved(leaveRevision))
           input.methods.reset(input.methods.getValues());

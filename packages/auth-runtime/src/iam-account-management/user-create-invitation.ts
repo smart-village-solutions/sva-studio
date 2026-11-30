@@ -94,7 +94,7 @@ const executeActionsEmailWithRetry = async (input: {
     try {
       await trackKeycloakCall('execute_actions_email', async () => {
         await input.executeActionsEmail(input.keycloakSubject, {
-          actions: ['UPDATE_PASSWORD'],
+          actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
           clientId: input.destination.clientId,
           redirectUri: input.destination.redirectUri,
         });

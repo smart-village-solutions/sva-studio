@@ -111,6 +111,34 @@ describe('instance registry observability', () => {
     expect(JSON.stringify(error)).not.toContain('audit_event_insert');
   });
 
+  it('logs the classified failure cause so database and Keycloak failures can be told apart', () => {
+    const error = Object.assign(new Error('new row violates row-level security policy'), {
+      code: '42501',
+      table: 'permissions',
+    });
+
+    expect(
+      buildInstanceRegistryFailureLog(
+        error,
+        { operation: 'assign_module', instanceId: 'demo' },
+        classifyInstanceMutationError(error)
+      )
+    ).toMatchObject({
+      error: 'database_unavailable',
+      error_code: '42501',
+      dependency: 'database',
+      reason_code: 'rls_denied',
+      database_table: 'permissions',
+    });
+    expect(
+      buildInstanceRegistryFailureLog(
+        error,
+        { operation: 'assign_module', dependency: 'instance_registry' },
+        classifyInstanceMutationError(error)
+      )
+    ).toMatchObject({ dependency: 'instance_registry', reason_code: 'rls_denied' });
+  });
+
   it('uses the stable classification when no provider code exists', () => {
     expect(
       buildInstanceRegistryFailureLog(

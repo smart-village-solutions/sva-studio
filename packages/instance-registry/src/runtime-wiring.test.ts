@@ -188,6 +188,27 @@ describe('runtime wiring', () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
+  it('keeps the original failure when the rollback fails on a lost connection', async () => {
+    const client = createClient();
+    vi.mocked(client.query).mockImplementation(async (sql: string) => {
+      if (sql === 'ROLLBACK') throw new Error('Client has encountered a connection error');
+      return { rowCount: 1, rows: [] };
+    });
+    const terminated = Object.assign(new Error('terminating connection'), { code: '57P01' });
+    const runtime = createInstanceRegistryRuntime({
+      resolvePool: () => ({ connect: async () => client }),
+      createRepository: () => ({}) as InstanceRegistryRepository,
+      serviceDeps: { invalidateHost: vi.fn() },
+    });
+
+    await expect(
+      runtime.withScopedRegistryRepository('tenant-a', async () => {
+        throw terminated;
+      })
+    ).rejects.toBe(terminated);
+    expect(client.release).toHaveBeenCalledOnce();
+  });
+
   it('serializes provisioning worker work in the scoped instance transaction', async () => {
     const client = createClient();
     const realmAssignments = [{ instanceId: 'tenant-a', authRealm: 'realm-a' }];

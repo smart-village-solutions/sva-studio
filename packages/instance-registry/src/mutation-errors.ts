@@ -1,3 +1,5 @@
+import { classifyDatabaseError } from './database-errors.js';
+
 export type BlockedDriftErrorCode =
   | 'tenant_admin_client_not_configured'
   | 'tenant_admin_client_secret_missing'
@@ -96,6 +98,8 @@ const inferBlockedDriftErrorCode = (driftSummary: string): BlockedDriftErrorCode
 export const classifyInstanceMutationError = (
   error: unknown
 ): InstanceMutationErrorClassification => {
+  const databaseFailure = classifyDatabaseError(error);
+  if (databaseFailure) return databaseFailure;
   const message = readMutationErrorMessage(error);
   if (message.startsWith('registry_or_provisioning_drift_blocked:')) {
     const driftSummary = message.slice('registry_or_provisioning_drift_blocked:'.length).trim();
@@ -218,18 +222,6 @@ export const classifyInstanceMutationError = (
     return {
       status: 503,
       code: 'encryption_not_configured',
-    };
-  }
-  if (
-    message.includes('row-level security policy') ||
-    message.includes('does not exist') ||
-    message.includes('relation "') ||
-    message.includes('undefined_table') ||
-    message.includes('database_unavailable')
-  ) {
-    return {
-      status: 503,
-      code: 'database_unavailable',
     };
   }
   if (message.includes('keycloak_unavailable')) {

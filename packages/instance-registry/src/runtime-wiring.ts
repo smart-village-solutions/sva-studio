@@ -61,11 +61,15 @@ const createExecutor = (client: InstanceRegistryQueryClient): SqlExecutor => ({
   },
 });
 
-const logActivationPolicyFollowUpError = (error: unknown, instanceId: string): void => {
-  logger.error('instance_registry_activation_follow_up_failed', {
-    operation: 'instance_registry_activation_follow_up',
+const logRuntimeFailure = (
+  step: 'activation_follow_up' | 'transaction_rollback',
+  error: unknown,
+  instanceId: string
+): void => {
+  logger.error(`instance_registry_${step}_failed`, {
+    operation: `instance_registry_${step}`,
     result: 'failed',
-    error_code: 'activation_follow_up_failed',
+    error_code: `${step}_failed`,
     error_type: error instanceof Error ? error.name : typeof error,
     instance_id: instanceId,
   });
@@ -78,10 +82,12 @@ const runActivationPolicyFollowUp = (
   try {
     const followUp = deps.afterModuleActivationPolicyReconcile?.(input);
     if (followUp) {
-      void followUp.catch((error) => logActivationPolicyFollowUpError(error, input.instanceId));
+      void followUp.catch((error) =>
+        logRuntimeFailure('activation_follow_up', error, input.instanceId)
+      );
     }
   } catch (error) {
-    logActivationPolicyFollowUpError(error, input.instanceId);
+    logRuntimeFailure('activation_follow_up', error, input.instanceId);
   }
 };
 
@@ -145,7 +151,12 @@ const withInstanceTransaction = async <T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    // A rollback on a lost connection must not replace the failure that caused it.
+    await client
+      .query('ROLLBACK')
+      .catch((rollbackError) =>
+        logRuntimeFailure('transaction_rollback', rollbackError, instanceId)
+      );
     throw error;
   } finally {
     client.release();

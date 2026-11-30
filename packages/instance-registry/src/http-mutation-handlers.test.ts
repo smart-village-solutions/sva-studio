@@ -177,6 +177,7 @@ describe('http mutation handlers', () => {
       database_table: 'instances',
       database_constraint: 'instances_pkey',
       classification: 'internal_unclassified',
+      reason_code: 'internal_unclassified',
       http_status: 500,
     });
   });
@@ -461,7 +462,10 @@ describe('http mutation handlers', () => {
       data: { moduleId: 'news' },
     });
     vi.mocked(deps.withScopedRegistryService).mockImplementationOnce(async () => {
-      throw new Error('new row violates row-level security policy for table "permissions"');
+      throw Object.assign(
+        new Error('new row violates row-level security policy for table "permissions"'),
+        { code: '42501' }
+      );
     });
     const handlers = createInstanceRegistryMutationHttpHandlers(deps);
 
@@ -478,6 +482,7 @@ describe('http mutation handlers', () => {
     );
     expect(response.status).toBe(503);
     expect(body.code).toBe('database_unavailable');
+    expect(body.details).toMatchObject({ dependency: 'database', reason_code: 'rls_denied' });
   });
 
   it('revokeModule returns the refreshed instance detail on success', async () => {

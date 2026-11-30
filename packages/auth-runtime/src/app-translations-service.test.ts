@@ -197,7 +197,7 @@ describe('technical app translation', () => {
     const fetchSsf = vi
       .fn()
       .mockResolvedValue(
-        Response.json({ languages: ['de', 'pl', 'ja', 'es', 'pt-PT', 'unknown'] })
+        Response.json({ languages: ['de', 'pl', 'ja', 'es', 'pt', 'pt-PT', 'zh', 'unknown'] })
       );
     vi.stubGlobal('fetch', fetchSsf);
     expect(await checkSsfLanguages('de-town', 'ssf-record')).toEqual({ ok: true });
@@ -213,7 +213,7 @@ describe('technical app translation', () => {
         instanceId: 'de-town',
         typeKey: 'ssf_translation',
         expectedRevision: '1',
-        languages: ['pl', 'ja', 'es'],
+        languages: ['pl', 'ja', 'es', 'pt', 'zh-Hans'],
       })
     );
   });
@@ -287,6 +287,25 @@ describe('technical app translation', () => {
       translateSsfValues(config, 'en', ['Hallo {{name}}'], signal, fetchSsf)
     ).rejects.toThrow('ssf_translation_invalid_response');
     expect(fetchSsf).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['pt', 'pt', 'Olá'],
+    ['zh-Hans', 'zh', '你好'],
+  ])('translates the app locale %s using SSF code %s', async (locale, code, greeting) => {
+    const config = { origin: 'https://ssf.example', key: 'test-key', locales: [locale] };
+    const fetchSsf = vi.fn<typeof fetch>().mockImplementation(async (_url, options) => {
+      const body = JSON.parse(String(options?.body)) as { text: string[]; target_lang: string };
+      expect(body.target_lang).toBe(code);
+      return Response.json({
+        source_lang: 'de',
+        target_lang: code,
+        translations: body.text.map((text) => ({ text: text.replace('Hallo', greeting) })),
+      });
+    });
+    await expect(
+      translateSsfValues(config, locale, ['Hallo {{name}}'], AbortSignal.timeout(1000), fetchSsf)
+    ).resolves.toEqual([`${greeting} {{name}}`]);
   });
 
   it('dispatches the configured pilot to SSF v1 and restores its HTML markers', async () => {

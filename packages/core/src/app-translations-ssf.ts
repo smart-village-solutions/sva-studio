@@ -7,7 +7,9 @@ import {
 export type SsfTranslationTarget = AppTranslationLocale;
 
 export const isSsfTranslationTarget = (locale: unknown): locale is SsfTranslationTarget =>
-  isAppTranslationLocale(locale) && locale !== 'de' && /^[a-z]{2,3}$/u.test(locale);
+  isAppTranslationLocale(locale) &&
+  locale !== 'de' &&
+  (locale === 'zh-Hans' || /^[a-z]{2,3}$/u.test(locale));
 
 export const isSsfTranslationApiKey = (key: string): boolean => /^[!-~]{1,4096}$/u.test(key);
 

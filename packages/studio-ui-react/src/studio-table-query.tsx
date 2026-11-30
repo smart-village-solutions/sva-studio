@@ -168,8 +168,11 @@ export function useStudioTableQuery<T>(
     [client, queryHash, waitForResume]
   );
   const refetch = useCallback(async () => (await refresh()) !== undefined, [refresh]);
-  const replaceData = (data: T) =>
+  const replaceDataIfCurrent = (data: T) =>
     replaceTableData(client, activeTable, queryHash, queryKey, data, waitForResume);
+  const replaceData = async (data: T): Promise<void> => {
+    await replaceDataIfCurrent(data);
+  };
   return {
     data,
     dataUpdatedAt: available ? query.dataUpdatedAt : 0,
@@ -181,5 +184,6 @@ export function useStudioTableQuery<T>(
     refresh,
     refetch,
     replaceData,
+    replaceDataIfCurrent,
   };
 }

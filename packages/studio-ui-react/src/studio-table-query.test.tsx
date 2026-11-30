@@ -174,13 +174,13 @@ it.each([1, 2])(
       }
     );
     await waitFor(() => expect(result.current.data).toBeNull());
-    const replaceData = result.current.replaceData;
+    const replaceDataIfCurrent = result.current.replaceDataIfCurrent;
     paused = true;
     rerender();
     const deferred = result.current.refresh(true);
     let writing!: Promise<boolean>;
     await act(async () => {
-      writing = replaceData('new job ID');
+      writing = replaceDataIfCurrent('new job ID');
     });
     expect(result.current.data).toBeNull();
     expect(read).toHaveBeenCalledOnce();

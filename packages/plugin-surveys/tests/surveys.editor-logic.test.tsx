@@ -33,6 +33,7 @@ describe('useSurveyEditorController', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    getSurveyMock.mockReset();
   });
 
   it.each([false, true, 'default'] as const)(
@@ -262,7 +263,7 @@ describe('useSurveyEditorController', () => {
     });
   });
 
-  it('accepts reordered translations and preserves results when edit saves omit them', async () => {
+  it('waits for session verification before saving and preserves existing survey results', async () => {
     const navigateToContentList = vi.fn(async () => undefined);
     const existing = {
       id: 'survey-1',
@@ -285,12 +286,10 @@ describe('useSurveyEditorController', () => {
         questions: [],
       },
     };
-    getSurveyMock
-      .mockResolvedValueOnce(existing)
-      .mockResolvedValueOnce({
-        ...existing,
-        title: { en: 'Existing survey', de: 'Bestandsumfrage' },
-      });
+    getSurveyMock.mockResolvedValueOnce(existing).mockResolvedValue({
+      ...existing,
+      title: { en: 'Existing survey', de: 'Bestandsumfrage' },
+    });
     updateSurveyMock.mockResolvedValue({
       id: 'survey-1',
       title: { de: 'Bestandsumfrage aktualisiert' },
@@ -307,46 +306,67 @@ describe('useSurveyEditorController', () => {
       updatedAt: '2026-07-02T09:00:00.000Z',
     });
 
-    const { result } = renderHook(() => {
-      const methods = useForm<SurveyDetailFormValues>({
-        defaultValues: {
-          title: '',
-          basis: {
-            status: 'DRAFT',
-            startAt: '',
-            endAt: '',
-            targetAreaIds: [],
+    let paused = false;
+    const { result, rerender } = renderHook(
+      () => {
+        const methods = useForm<SurveyDetailFormValues>({
+          defaultValues: {
+            title: '',
+            basis: {
+              status: 'DRAFT',
+              startAt: '',
+              endAt: '',
+              targetAreaIds: [],
+            },
+            content: {
+              shortDescription: '',
+              description: '',
+              isAnonymous: false,
+              showResultsInApp: false,
+              resultVisibility: 'NONE',
+              privacyNotice: '',
+              transparencyNotice: '',
+              questions: [],
+            },
           },
-          content: {
-            shortDescription: '',
-            description: '',
-            isAnonymous: false,
-            showResultsInApp: false,
-            resultVisibility: 'NONE',
-            privacyNotice: '',
-            transparencyNotice: '',
-            questions: [],
-          },
-        },
-      });
+        });
 
-      return useSurveyEditorController({
-        mode: 'edit',
-        contentId: 'survey-1',
-        methods,
-        pt,
-        navigateToCreatedDetail: navigateToContentList,
-        actingPrincipalType: 'organization',
-      });
-    });
+        return useSurveyEditorController({
+          mode: 'edit',
+          contentId: 'survey-1',
+          methods,
+          pt,
+          navigateToCreatedDetail: navigateToContentList,
+          actingPrincipalType: 'organization',
+        });
+      },
+      {
+        wrapper: ({ children }) => (
+          <StudioTableQueryProvider scope={1} paused={paused}>
+            {children}
+          </StudioTableQueryProvider>
+        ),
+      }
+    );
 
     await waitFor(() => {
       expect(result.current.loadedItem?.id).toBe('survey-1');
       expect(result.current.loadedItem?.results?.participationCount).toBe(4);
     });
 
+    paused = true;
+    rerender();
+    let saving!: Promise<void>;
     await act(async () => {
-      await result.current.submit();
+      saving = result.current.submit();
+    });
+    expect(getSurveyMock).toHaveBeenCalledOnce();
+    expect(updateSurveyMock).not.toHaveBeenCalled();
+
+    paused = false;
+    rerender();
+    await act(async () => {
+      await saving;
     });
 
     expect(updateSurveyMock).toHaveBeenCalledOnce();
@@ -603,6 +623,75 @@ describe('useSurveyEditorController', () => {
       methodsRef?.setValue('title', 'Geänderte Umfrage', { shouldDirty: true });
     });
     await waitFor(() => expect(result.current.saveStatus).toBe('idle'));
+  });
+
+  it('does not apply a saved response after access is lost during session verification', async () => {
+    const existing = {
+      id: 'survey-1',
+      title: { de: 'Bestandsumfrage' },
+      status: 'DRAFT',
+      isAnonymous: false,
+      resultVisibility: 'NONE',
+      showResultsInApp: false,
+      targetAreaIds: [],
+      questions: [],
+      questionCount: 0,
+      participationCount: 0,
+      submissionCount: 0,
+      createdAt: '2026-07-01T08:00:00.000Z',
+      updatedAt: '2026-07-01T08:00:00.000Z',
+    };
+    getSurveyMock.mockResolvedValue(existing);
+    let finishSave!: (value: unknown) => void;
+    updateSurveyMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishSave = resolve;
+      })
+    );
+    let scope: number | null = 1;
+    let paused = false;
+    const { result, rerender } = renderHook(
+      () => {
+        const methods = useForm<SurveyDetailFormValues>({ defaultValues: createEmptyFormValues() });
+        const controller = useSurveyEditorController({
+          mode: 'edit',
+          contentId: 'survey-1',
+          methods,
+          pt,
+          navigateToCreatedDetail: vi.fn(async () => undefined),
+          actingPrincipalType: 'user',
+        });
+        return { methods, controller };
+      },
+      {
+        wrapper: ({ children }) => (
+          <StudioTableQueryProvider scope={scope} paused={paused}>
+            {children}
+          </StudioTableQueryProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(result.current.controller.loadedItem?.id).toBe('survey-1'));
+    let saving!: Promise<void>;
+    await act(async () => {
+      saving = result.current.controller.submit();
+    });
+    await waitFor(() => expect(updateSurveyMock).toHaveBeenCalledOnce());
+
+    paused = true;
+    rerender();
+    await act(async () => finishSave({ ...existing, title: { de: 'Alte Speicherantwort' } }));
+    expect(result.current.controller.saveStatus).toBe('saving');
+    scope = null;
+    paused = false;
+    rerender();
+    await act(async () => {
+      await saving;
+    });
+
+    expect(result.current.controller.loadedItem).toBeNull();
+    expect(result.current.controller.saveStatus).toBe('idle');
+    expect(result.current.methods.getValues('title')).toBe('');
   });
 
   it('returns failed edit saves to idle and uses the edit error fallback', async () => {

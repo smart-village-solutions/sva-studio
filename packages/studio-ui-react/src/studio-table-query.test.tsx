@@ -9,6 +9,192 @@ import {
 
 afterEach(cleanup);
 
+it('finishes a running editor read and defers a new read until verification completes', async () => {
+  let finishRunning!: (value: string) => void;
+  const runningRead = new Promise<string>((resolve) => {
+    finishRunning = resolve;
+  });
+  const read = vi
+    .fn<(signal: AbortSignal) => Promise<string>>()
+    .mockResolvedValueOnce('visible')
+    .mockReturnValueOnce(runningRead)
+    .mockResolvedValue('after verification');
+  let paused = false;
+  const { result, rerender } = renderHook(() => useStudioTableQuery(['editor'], read), {
+    wrapper: ({ children }) => (
+      <StudioTableQueryProvider scope={1} paused={paused}>
+        {children}
+      </StudioTableQueryProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.data).toBe('visible'));
+  const running = result.current.refresh(true);
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  paused = true;
+  rerender();
+  const deferred = result.current.refresh(true);
+  expect(read.mock.calls[1]?.[0].aborted).toBe(false);
+  await act(async () => finishRunning('editor preflight'));
+  expect(await running).toBe('editor preflight');
+  expect(result.current.data).toBe('visible');
+  expect(read).toHaveBeenCalledTimes(2);
+
+  paused = false;
+  rerender();
+  await act(async () => expect(await deferred).toBe('after verification'));
+});
+
+it('discards a deferred read when the selected record changes and then returns', async () => {
+  const read = vi.fn(async () => 'rows');
+  let paused = false;
+  const { result, rerender } = renderHook(({ id }) => useStudioTableQuery(['editor', id], read), {
+    initialProps: { id: 'first' },
+    wrapper: ({ children }) => (
+      <StudioTableQueryProvider scope={1} paused={paused}>
+        {children}
+      </StudioTableQueryProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.data).toBe('rows'));
+  paused = true;
+  rerender({ id: 'first' });
+  const deferred = result.current.refresh(true);
+  rerender({ id: 'second' });
+  rerender({ id: 'first' });
+  paused = false;
+  rerender({ id: 'first' });
+  await act(async () => expect(await deferred).toBeUndefined());
+});
+
+it('waits when verification starts while a manual refresh cancels its previous read', async () => {
+  const read = vi.fn(async () => 'rows');
+  let paused = false;
+  const { result, rerender } = renderHook(() => useStudioTableQuery(['editor'], read), {
+    wrapper: ({ children }) => (
+      <StudioTableQueryProvider scope={1} paused={paused}>
+        {children}
+      </StudioTableQueryProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.data).toBe('rows'));
+  const refresh = result.current.refresh(true);
+  paused = true;
+  rerender();
+  await act(() => Promise.resolve());
+  expect(read).toHaveBeenCalledOnce();
+  paused = false;
+  rerender();
+  await act(async () => expect(await refresh).toBe('rows'));
+});
+
+it('replaces a pre-mutation read when rows change during verification', async () => {
+  let finishOld!: (rows: string) => void;
+  let finishFresh!: (rows: string) => void;
+  const read = vi
+    .fn<(signal: AbortSignal) => Promise<string>>()
+    .mockResolvedValueOnce('visible rows')
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOld = resolve;
+        })
+    )
+    .mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishFresh = resolve;
+        })
+    );
+  let paused = false;
+  const { result, rerender } = renderHook(() => useStudioTableQuery(['contents'], read), {
+    wrapper: ({ children }) => (
+      <StudioTableQueryProvider scope={1} paused={paused}>
+        {children}
+      </StudioTableQueryProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.data).toBe('visible rows'));
+  const old = result.current.refresh();
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  paused = true;
+  rerender();
+  act(() => notifyStudioTableDataChanged('contents'));
+  const afterMutation = result.current.refetch();
+  expect(read.mock.calls[1]?.[0].aborted).toBe(true);
+  await old;
+
+  paused = false;
+  rerender();
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+  await act(async () => finishOld('response before archive'));
+  expect(result.current.data).toBe('visible rows');
+  await act(async () => finishFresh('response after archive'));
+  expect(await afterMutation).toBe(true);
+  await waitFor(() => expect(result.current.data).toBe('response after archive'));
+});
+
+it.each([false, true])(
+  'retains mounted rows for a paused update and clears them for deletion (%s)',
+  async (deleted) => {
+    const read = vi.fn(async () => 'visible rows');
+    let paused = false;
+    const { result, rerender } = renderHook(() => useStudioTableQuery(['contents'], read), {
+      wrapper: ({ children }) => (
+        <StudioTableQueryProvider scope={1} paused={paused}>
+          {children}
+        </StudioTableQueryProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.data).toBe('visible rows'));
+    paused = true;
+    rerender();
+    act(() => notifyStudioTableDataChanged('contents', deleted));
+    rerender();
+    await waitFor(() => expect(result.current.data).toBe(deleted ? undefined : 'visible rows'));
+    expect(read).toHaveBeenCalledOnce();
+  }
+);
+
+it.each([1, 2])(
+  'keeps mutation job data only when verification resumes in the same access scope (%s)',
+  async (nextScope) => {
+    const read = vi.fn(
+      async (_signal: AbortSignal, previous: string | null | undefined) => previous ?? null
+    );
+    let scope = 1;
+    let paused = false;
+    const { result, rerender } = renderHook(
+      () => useStudioTableQuery(['media-inventory-scan'], read),
+      {
+        wrapper: ({ children }) => (
+          <StudioTableQueryProvider scope={scope} paused={paused}>
+            {children}
+          </StudioTableQueryProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(result.current.data).toBeNull());
+    const replaceDataIfCurrent = result.current.replaceDataIfCurrent;
+    paused = true;
+    rerender();
+    const deferred = result.current.refresh(true);
+    let writing!: Promise<boolean>;
+    await act(async () => {
+      writing = replaceDataIfCurrent('new job ID');
+    });
+    expect(result.current.data).toBeNull();
+    expect(read).toHaveBeenCalledOnce();
+
+    scope = nextScope;
+    paused = false;
+    rerender();
+    const expected = nextScope === 1 ? 'new job ID' : null;
+    expect(await writing).toBe(nextScope === 1);
+    await act(async () => expect(await deferred).toBe(nextScope === 1 ? expected : undefined));
+    await waitFor(() => expect(result.current.data).toBe(expected));
+  }
+);
+
 it('reuses the exact table result on remount and drops it when access changes or is denied', async () => {
   let resolveDeferred: ((rows: string) => void) | undefined;
   const deferred = new Promise<string>((resolve) => {

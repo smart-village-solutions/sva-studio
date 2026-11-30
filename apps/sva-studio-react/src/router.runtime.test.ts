@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  beginSessionAccessRevalidation,
   publishSessionAccessSnapshot,
   readSessionAccessSnapshot,
   resetSessionAccessSnapshot,
@@ -506,54 +507,70 @@ describe('router runtime helpers', () => {
     );
   });
 
-  it('uses the current shared access snapshot for client route guards when identity and organization match', async () => {
-    publishSessionAccessSnapshot({
-      isResolved: true,
-      subjectId: 'user-1',
-      instanceId: 'instance-1',
-      organizationId: 'org-1',
-      permissionActions: ['news.read'],
-      assignedModules: ['news'],
-      roles: ['editor'],
-    });
-    expect(readSessionAccessSnapshot()).toMatchObject({
-      subjectId: 'user-1',
-      instanceId: 'instance-1',
-      organizationId: 'org-1',
-      isResolved: true,
-    });
-    const { getRouter } = await import('./router');
-    const getUser = readRouteGuardGetUser(await getRouter());
-    routerMocks.fetchWithRequestTimeoutSpy
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            user: { id: 'user-1', instanceId: 'instance-1', roles: ['editor'] },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } }
+  it.each([false, true])(
+    'uses only verified shared access for client route guards (revalidating: %s)',
+    async (revalidating) => {
+      publishSessionAccessSnapshot({
+        isResolved: true,
+        subjectId: 'user-1',
+        instanceId: 'instance-1',
+        organizationId: 'org-1',
+        permissionActions: ['news.read'],
+        assignedModules: ['news'],
+        roles: ['editor'],
+      });
+      expect(readSessionAccessSnapshot()).toMatchObject({
+        subjectId: 'user-1',
+        instanceId: 'instance-1',
+        organizationId: 'org-1',
+        isResolved: true,
+      });
+      const { getRouter } = await import('./router');
+      const getUser = readRouteGuardGetUser(await getRouter());
+      if (revalidating) beginSessionAccessRevalidation();
+      routerMocks.fetchWithRequestTimeoutSpy
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              user: { id: 'user-1', instanceId: 'instance-1', roles: ['editor'] },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
         )
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: { activeOrganizationId: 'org-1' } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })
-      );
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ data: { activeOrganizationId: 'org-1' } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        );
 
-    await expect(getUser()).resolves.toEqual({
-      id: 'user-1',
-      instanceId: 'instance-1',
-      roles: ['editor'],
-      permissionActions: ['news.read'],
-      permissionStatus: 'ok',
-      assignedModules: ['news'],
-    });
-    expect(routerMocks.fetchWithRequestTimeoutSpy.mock.calls.map(([input]) => input)).toEqual([
-      'http://localhost:3000/auth/me',
-      'http://localhost:3000/auth/me',
-      'http://localhost:3000/api/v1/iam/me/context',
-    ]);
-  });
+      const scopedPermissionsUrl =
+        'http://localhost:3000/iam/me/permissions?instanceId=instance-1&organizationId=org-1';
+      if (revalidating) {
+        routerMocks.fetchWithRequestTimeoutSpy.mockResolvedValueOnce(
+          new Response(JSON.stringify({ instanceId: 'instance-1', permissions: [] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        );
+      }
+
+      await expect(getUser()).resolves.toEqual({
+        id: 'user-1',
+        instanceId: 'instance-1',
+        roles: ['editor'],
+        permissionActions: revalidating ? [] : ['news.read'],
+        permissionStatus: 'ok',
+        assignedModules: revalidating ? [] : ['news'],
+      });
+      expect(routerMocks.fetchWithRequestTimeoutSpy.mock.calls.map(([input]) => input)).toEqual([
+        'http://localhost:3000/auth/me',
+        'http://localhost:3000/auth/me',
+        'http://localhost:3000/api/v1/iam/me/context',
+        ...(revalidating ? [scopedPermissionsUrl] : []),
+      ]);
+    }
+  );
 
   it('keeps authenticated client route guards degraded when scoped access loading throws', async () => {
     const { getRouter } = await import('./router');

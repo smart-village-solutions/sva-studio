@@ -1,4 +1,7 @@
-import type { MePermissionsResponse } from '@sva/iam-core';
+import type { EffectiveAccessSnapshot, MePermissionsResponse } from '@sva/iam-core';
+import { invalidateSessionAccessSnapshot } from '@sva/plugin-sdk';
+import React from 'react';
+import { flushSync } from 'react-dom';
 import {
   asIamError,
   fetchWithRequestTimeout,
@@ -6,7 +9,46 @@ import {
   readIamErrorResponse,
 } from '../lib/iam-api';
 
+import type { useOrganizationContext } from '../hooks/use-organization-context';
+import {
+  createOperationLogger,
+  logBrowserOperationFailure,
+} from '../lib/browser-operation-logging';
+import type { useAuth } from './auth-provider';
+import {
+  getEffectiveAccessInvalidationGeneration,
+  getEffectiveAccessRevalidationGeneration,
+} from './effective-access-invalidation';
+
 export type { MePermissionsResponse };
+
+const effectiveAccessLogger = createOperationLogger('effective-access-provider', 'debug');
+
+const getPermissionContinuityKey = (
+  payload: MePermissionsResponse,
+  userId: string,
+  organizationId: string | null
+): string | null => {
+  const revision = payload.permissionRevision;
+  if (
+    payload.subject?.actorUserId !== userId ||
+    payload.subject.effectiveUserId !== userId ||
+    payload.subject.isImpersonating !== false ||
+    (payload.organizationId ?? null) !== organizationId ||
+    !revision ||
+    !Number.isSafeInteger(revision.instanceRevision) ||
+    !Number.isSafeInteger(revision.userRevision) ||
+    revision.instanceRevision < 0 ||
+    revision.userRevision < 0 ||
+    payload.permissions.some((permission) => typeof permission.resourceType !== 'string')
+  ) {
+    return null;
+  }
+
+  // Time-limited grants can change without a revision bump.
+  const grants = payload.permissions.map((permission) => JSON.stringify(permission)).sort();
+  return JSON.stringify([revision.instanceRevision, revision.userRevision, grants]);
+};
 
 const buildPermissionsPath = (instanceId: string, organizationId: string | null): string => {
   const searchParams = new URLSearchParams({ instanceId });
@@ -33,7 +75,7 @@ const isMePermissionsResponse = (value: unknown): value is MePermissionsResponse
   );
 };
 
-export const loadPermissionsWithRetry = async (
+const loadPermissionsWithRetry = async (
   instanceId: string,
   organizationId: string | null,
   signal: AbortSignal
@@ -66,4 +108,204 @@ export const loadPermissionsWithRetry = async (
     throw new IamHttpError({ status: 502, code: 'invalid_response', message: 'invalid_response' });
   }
   return payload;
+};
+
+export type ResolvedAccess = Readonly<{
+  scopeKey: string;
+  invalidationGeneration: number;
+  revalidationGeneration: number;
+  continuityKey: string | null;
+}>;
+
+type AccessLoadInput = Readonly<{
+  readonly auth: ReturnType<typeof useAuth>;
+  readonly organizationContext: ReturnType<typeof useOrganizationContext>;
+  readonly invalidationGeneration: number;
+  readonly revalidationGeneration: number;
+  readonly currentScopeKey: string;
+  readonly canRevalidateInBackground: boolean;
+  readonly assignedModulesKey: string;
+  readonly platformRolesKey: string;
+  readonly generationRef: React.MutableRefObject<number>;
+  readonly resolvedAccessRef: React.MutableRefObject<ResolvedAccess | null>;
+  readonly setSnapshot: React.Dispatch<React.SetStateAction<EffectiveAccessSnapshot>>;
+  readonly setCompletedRevalidation: React.Dispatch<React.SetStateAction<number | null>>;
+}>;
+
+function readPreviousContinuity(input: AccessLoadInput): string | null {
+  const { auth, organizationContext, resolvedAccessRef } = input;
+  const previous = resolvedAccessRef.current;
+  return input.canRevalidateInBackground &&
+    auth.hasResolvedSession &&
+    !auth.isLoading &&
+    !auth.isRecoveringSession &&
+    !auth.error &&
+    !organizationContext.isLoading &&
+    !organizationContext.isUpdating &&
+    !organizationContext.error &&
+    previous?.scopeKey === input.currentScopeKey &&
+    previous.invalidationGeneration === input.invalidationGeneration &&
+    previous.revalidationGeneration !== input.revalidationGeneration
+    ? previous.continuityKey
+    : null;
+}
+
+function isStaleAccessRequest(input: AccessLoadInput, generation: number, signal: AbortSignal) {
+  return (
+    signal.aborted ||
+    input.generationRef.current !== generation ||
+    getEffectiveAccessInvalidationGeneration() !== input.invalidationGeneration ||
+    getEffectiveAccessRevalidationGeneration() !== input.revalidationGeneration
+  );
+}
+
+export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => {
+  const {
+    auth,
+    organizationContext,
+    invalidationGeneration,
+    revalidationGeneration,
+    currentScopeKey,
+    canRevalidateInBackground,
+    assignedModulesKey,
+    platformRolesKey,
+    generationRef,
+    resolvedAccessRef,
+    setSnapshot,
+    setCompletedRevalidation,
+  } = input;
+
+  React.useEffect(() => {
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
+    const previousPermissions = readPreviousContinuity(input);
+    if (previousPermissions === null) resolvedAccessRef.current = null;
+    const resolveAccess = (continuityKey: string | null) => {
+      resolvedAccessRef.current = {
+        scopeKey: currentScopeKey,
+        invalidationGeneration,
+        revalidationGeneration,
+        continuityKey,
+      };
+      setCompletedRevalidation(revalidationGeneration);
+    };
+
+    if (!auth.hasResolvedSession || auth.isRecoveringSession) {
+      setSnapshot({
+        status: auth.isLoading ? 'loading' : 'unresolved',
+        scope: { kind: 'platform', authGeneration: generation },
+        generation,
+      });
+      return;
+    }
+
+    if (!auth.user) {
+      setSnapshot({
+        status: 'unresolved',
+        scope: { kind: 'platform', authGeneration: generation },
+        generation,
+      });
+      return;
+    }
+
+    if (!auth.user.instanceId) {
+      resolveAccess(canRevalidateInBackground ? 'platform-roles' : null);
+      if (previousPermissions !== null) return;
+      setSnapshot({
+        status: 'ready',
+        scope: { kind: 'platform', authGeneration: generation },
+        generation,
+        platformRoles: auth.user.roles,
+      });
+      return;
+    }
+
+    const instanceId = auth.user.instanceId;
+    const organizationId = organizationContext.context?.activeOrganizationId ?? null;
+    const scope = {
+      kind: 'tenant' as const,
+      authGeneration: generation,
+      instanceId,
+      organizationId,
+      moduleAssignmentGeneration: generation,
+    };
+
+    if (organizationContext.isLoading) {
+      setSnapshot({ status: 'loading', scope, generation });
+      return;
+    }
+    if (organizationContext.error) {
+      setSnapshot({
+        status: 'error',
+        scope,
+        generation,
+        errorCode: organizationContext.error.code,
+      });
+      return;
+    }
+
+    const abortController = new AbortController();
+    if (previousPermissions === null) setSnapshot({ status: 'loading', scope, generation });
+    const superseded = () => isStaleAccessRequest(input, generation, abortController.signal);
+    const userId = auth.user.id;
+
+    void loadPermissionsWithRetry(instanceId, organizationId, abortController.signal)
+      .then((payload) => {
+        if (!payload || superseded()) return;
+        const nextPermissions = canRevalidateInBackground
+          ? getPermissionContinuityKey(payload, userId, organizationId)
+          : null;
+        if (previousPermissions !== null && previousPermissions === nextPermissions) {
+          resolveAccess(nextPermissions);
+          return;
+        }
+        if (previousPermissions !== null) {
+          // Commit the access boundary before republishing rights with the same action names.
+          resolvedAccessRef.current = null;
+          flushSync(() => {
+            invalidateSessionAccessSnapshot();
+            setSnapshot({ status: 'loading', scope, generation });
+          });
+          if (superseded()) return;
+        }
+        resolveAccess(nextPermissions);
+        setSnapshot({
+          status: 'ready',
+          scope,
+          generation,
+          assignedModules: auth.user?.assignedModules ?? [],
+          permissions: payload.permissions,
+          ...(payload.snapshotVersion ? { snapshotVersion: payload.snapshotVersion } : {}),
+        });
+      })
+      .catch((cause: unknown) => {
+        if (superseded()) return;
+        const error = asIamError(cause);
+        resolveAccess(null);
+        setSnapshot({ status: 'error', scope, generation, errorCode: error.code });
+        logBrowserOperationFailure(effectiveAccessLogger, 'effective_access_load_failed', error, {
+          operation: 'load_effective_access',
+          instance_id: instanceId,
+        });
+      });
+
+    return () => abortController.abort();
+  }, [
+    assignedModulesKey,
+    auth.error,
+    auth.hasResolvedSession,
+    auth.isLoading,
+    auth.isRecoveringSession,
+    auth.user?.id,
+    auth.user?.instanceId,
+    canRevalidateInBackground,
+    invalidationGeneration,
+    revalidationGeneration,
+    currentScopeKey,
+    organizationContext.context?.activeOrganizationId,
+    organizationContext.error,
+    organizationContext.isLoading,
+    organizationContext.isUpdating,
+    platformRolesKey,
+  ]);
 };

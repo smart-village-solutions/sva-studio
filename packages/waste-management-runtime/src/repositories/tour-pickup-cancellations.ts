@@ -86,15 +86,9 @@ const validateWasteTourPickupCancellation = (
   input: CancellationInput,
   explicitOrigins: readonly string[] = []
 ): void => {
-  const supported =
-    tour &&
-    (tour.recurrence === 'weekly' ||
-      tour.recurrence === 'biweekly' ||
-      tour.recurrence === 'fourweekly' ||
-      tour.recurrence === 'yearly' ||
-      (tour.recurrence === 'custom' && (tour.customRecurrenceIntervalDays ?? 0) > 0));
   if (
-    !supported ||
+    !tour ||
+    !isWasteTourGlobalDateShiftApplicable(tour) ||
     !input.hasYear ||
     input.followUpMode != null ||
     (!collectRecurrenceDates(tour, [yearOf(input.originalDate)]).includes(input.originalDate) &&

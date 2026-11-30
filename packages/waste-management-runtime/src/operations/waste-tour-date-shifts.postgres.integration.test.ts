@@ -210,6 +210,7 @@ describe('Waste tour date shifts against PostgreSQL', () => {
 
   it.each([
     ['tour shift', '2026-06-19'],
+    ['preset tour shift', '2026-06-19'],
     ['distant global shift', '2029-06-19'],
   ] as const)('suppresses a leased pickup after a %s and preserves the surviving member', async (shift, movedDate) => {
     await withClient(async (client) => {
@@ -229,6 +230,17 @@ describe('Waste tour date shifts against PostgreSQL', () => {
           "UPDATE waste_tours SET recurrence='weekly',status='published',active=true WHERE id=$1",
           [tourId]
         );
+        if (shift === 'preset tour shift') {
+          const presetId = randomUUID();
+          await client.query(
+            "INSERT INTO waste_custom_recurrence_presets (id, name, interval_days) VALUES ($1,'Preset',7)",
+            [presetId]
+          );
+          await client.query(
+            'UPDATE waste_tours SET recurrence = NULL, custom_recurrence_id = $2 WHERE id = $1',
+            [tourId, presetId]
+          );
+        }
         await client.query('SELECT replace_waste_tour_fractions($1,$2)', [tourId, [fraction]]);
         await client.query(
           "INSERT INTO waste_tours (id,name,recurrence,first_date,end_date,status,active) VALUES ($1,'Other tour','weekly',$2,$2,'published',true)",
@@ -238,7 +250,7 @@ describe('Waste tour date shifts against PostgreSQL', () => {
         await client.query("INSERT INTO waste_cities (id,name) VALUES ($1,'City')", [city]);
         await client.query('INSERT INTO waste_collection_locations (id,city_id,active) VALUES ($1,$2,true)', [location, city]);
         await client.query('INSERT INTO waste_location_tour_links (location_id,tour_id) VALUES ($1,$2),($1,$3)', [location, tourId, otherTour]);
-        if (shift === 'tour shift') {
+        if (shift !== 'distant global shift') {
           await scoped.insertWasteTourDateShift({
             ...buildShift(randomUUID(), true), originalDate, actualDate: movedDate,
           });
@@ -247,7 +259,7 @@ describe('Waste tour date shifts against PostgreSQL', () => {
             id: randomUUID(), originalDate, actualDate: movedDate, hasYear: true, tourIds: [tourId],
           });
         }
-        const expectedDate = shift === 'tour shift' ? movedDate : undefined;
+        const expectedDate = shift === 'distant global shift' ? undefined : movedDate;
         await client.query(`
           INSERT INTO waste_email_reminder_subscriptions
             (id,email,email_hash,city_id,street_id,location_label,consent_version,consent_accepted_at,doi_token_hash,unsubscribe_token_hash,expires_at,status)

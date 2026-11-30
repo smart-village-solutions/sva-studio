@@ -232,7 +232,8 @@ export const collectRecurrenceDates = (
     }
   }
 
-  if (!tour.recurrence || tour.recurrence === 'on-demand') {
+  const recurrence = tour.recurrence ?? 'custom';
+  if (recurrence === 'on-demand') {
     return [...dates];
   }
 
@@ -242,7 +243,7 @@ export const collectRecurrenceDates = (
   }
 
   if (
-    advanceRecurrenceDate(startDate, tour.recurrence, tour.customRecurrenceIntervalDays) === null
+    advanceRecurrenceDate(startDate, recurrence, tour.customRecurrenceIntervalDays) === null
   ) {
     return [...dates];
   }
@@ -256,7 +257,7 @@ export const collectRecurrenceDates = (
     if (yearSet.has(current.getUTCFullYear())) {
       dates.add(entry);
     }
-    const next = advanceRecurrenceDate(current, tour.recurrence, tour.customRecurrenceIntervalDays);
+    const next = advanceRecurrenceDate(current, recurrence, tour.customRecurrenceIntervalDays);
     if (!next) {
       break;
     }

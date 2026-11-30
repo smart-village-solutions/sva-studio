@@ -1,31 +1,59 @@
 import { readProperty } from './observability.js';
 
 type DatabaseFailureReason =
-  'rls_denied' | 'missing_table' | 'missing_column' | 'schema_drift' | 'database_connection_failed';
+  | 'insufficient_privilege'
+  | 'missing_table'
+  | 'missing_column'
+  | 'schema_drift'
+  | 'database_not_configured'
+  | 'database_connection_failed';
+
+type PoolFailureReason = Extract<
+  DatabaseFailureReason,
+  'database_not_configured' | 'database_connection_failed'
+>;
 
 const databaseFailureReasonBySqlState = new Map<string, DatabaseFailureReason>([
-  ['42501', 'rls_denied'],
+  ['42501', 'insufficient_privilege'],
   ['42P01', 'missing_table'],
-  ['3F000', 'schema_drift'],
   ['42703', 'missing_column'],
+  ['3F000', 'schema_drift'],
+  ['42704', 'schema_drift'],
   ['42883', 'schema_drift'],
+  ['3D000', 'database_not_configured'],
+  ['28000', 'database_not_configured'],
+  ['28P01', 'database_not_configured'],
   ['53300', 'database_connection_failed'],
   ['57P01', 'database_connection_failed'],
   ['57P02', 'database_connection_failed'],
   ['57P03', 'database_connection_failed'],
 ]);
 
-// Socket errors raised directly by the pg pool when the database cannot be reached.
-const poolConnectionErrorCodes = new Set([
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'ETIMEDOUT',
-  'ENOTFOUND',
-  'EHOSTUNREACH',
-  'EAI_AGAIN',
-]);
-
+const poolFailure = Symbol('instanceRegistryPoolFailure');
 const maxCauseDepth = 3;
+
+/**
+ * Marks a failure raised at the pg pool boundary. Pool failures often carry no SQLSTATE
+ * (socket errors, connect timeouts), and their socket codes alone cannot tell the database
+ * apart from other dependencies.
+ */
+export const markDatabaseFailure = <TError>(error: TError, reason: PoolFailureReason): TError => {
+  if (typeof error === 'object' && error !== null) {
+    Object.defineProperty(error, poolFailure, { value: reason, enumerable: false });
+  }
+  return error;
+};
+
+const readOwnFailureReason = (error: unknown): DatabaseFailureReason | undefined => {
+  const code = readProperty(error, 'code');
+  if (typeof code === 'string') {
+    // SQLSTATE class 08 covers all connection exceptions.
+    if (code.startsWith('08')) return 'database_connection_failed';
+    const sqlStateReason = databaseFailureReasonBySqlState.get(code);
+    if (sqlStateReason) return sqlStateReason;
+  }
+  return readProperty(error, poolFailure) as PoolFailureReason | undefined;
+};
 
 // Rollback wrappers keep the original failure in `cause`, `cause.syncError` or `cause.error`.
 const readWrappedFailure = (error: unknown): unknown => {
@@ -33,27 +61,14 @@ const readWrappedFailure = (error: unknown): unknown => {
   return readProperty(cause, 'syncError') ?? readProperty(cause, 'error') ?? cause;
 };
 
-const readSqlState = (error: unknown): string | undefined => {
+const readDatabaseFailureReason = (error: unknown): DatabaseFailureReason | undefined => {
   let current = error;
   for (let depth = 0; depth <= maxCauseDepth && current !== undefined; depth += 1) {
-    const code = readProperty(current, 'code');
-    if (typeof code === 'string') return code;
+    const reason = readOwnFailureReason(current);
+    if (reason) return reason;
     current = readWrappedFailure(current);
   }
   return undefined;
-};
-
-const readDatabaseFailureReason = (error: unknown): DatabaseFailureReason | undefined => {
-  // Only top-level: nested network codes belong to other dependencies, e.g. a Keycloak fetch.
-  const code = readProperty(error, 'code');
-  if (typeof code === 'string' && poolConnectionErrorCodes.has(code)) {
-    return 'database_connection_failed';
-  }
-  const sqlState = readSqlState(error);
-  if (!sqlState) return undefined;
-  // SQLSTATE class 08 covers all connection exceptions.
-  if (sqlState.startsWith('08')) return 'database_connection_failed';
-  return databaseFailureReasonBySqlState.get(sqlState);
 };
 
 export type DatabaseErrorClassification = {
@@ -63,8 +78,8 @@ export type DatabaseErrorClassification = {
 };
 
 /**
- * Classifies PostgreSQL failures by SQLSTATE (and pg pool socket codes) instead of provider
- * message text, so RLS, schema and connection failures stay distinguishable.
+ * Classifies PostgreSQL failures by SQLSTATE and pg pool boundary markers instead of provider
+ * message text, so privilege, schema, configuration and connection failures stay distinguishable.
  */
 export const classifyDatabaseError = (error: unknown): DatabaseErrorClassification | undefined => {
   const reasonCode = readDatabaseFailureReason(error);

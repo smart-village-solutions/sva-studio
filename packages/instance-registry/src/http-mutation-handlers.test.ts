@@ -482,7 +482,7 @@ describe('http mutation handlers', () => {
     );
     expect(response.status).toBe(503);
     expect(body.code).toBe('database_unavailable');
-    expect(body.details).toMatchObject({ dependency: 'database', reason_code: 'rls_denied' });
+    expect(body.details).toMatchObject({ dependency: 'database', reason_code: 'insufficient_privilege' });
   });
 
   it('revokeModule returns the refreshed instance detail on success', async () => {

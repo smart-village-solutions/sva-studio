@@ -6,6 +6,8 @@ import type {
 } from '@sva/data-repositories';
 import { createSdkLogger } from '@sva/server-runtime';
 
+import { markDatabaseFailure } from './database-errors.js';
+import { readDiagnosticErrorCode } from './observability.js';
 import { createInstanceRegistryService } from './service.js';
 import { createReconcileModuleActivationPoliciesHandler } from './service-module-activation.js';
 import type { InstanceRegistryService, InstanceRegistryServiceDeps } from './service-types.js';
@@ -21,7 +23,7 @@ export type InstanceRegistryQueryClient = {
     text: string,
     values?: readonly unknown[]
   ): Promise<{ rowCount: number; rows: TRow[] }>;
-  release(): void;
+  release(destroyConnection?: boolean): void;
 };
 
 export type InstanceRegistryPool = {
@@ -69,7 +71,7 @@ const logRuntimeFailure = (
   logger.error(`instance_registry_${step}_failed`, {
     operation: `instance_registry_${step}`,
     result: 'failed',
-    error_code: `${step}_failed`,
+    error_code: readDiagnosticErrorCode(error, `${step}_failed`),
     error_type: error instanceof Error ? error.name : typeof error,
     instance_id: instanceId,
   });
@@ -134,32 +136,40 @@ const beginScopedTransaction = async (
   await beginLockedTransaction(client, instanceId);
 };
 
+const connectClient = async (
+  deps: Pick<InstanceRegistryRuntimeDeps, 'resolvePool'>
+): Promise<InstanceRegistryQueryClient> => {
+  const pool = deps.resolvePool();
+  if (!pool) {
+    throw markDatabaseFailure(new Error('IAM database not configured'), 'database_not_configured');
+  }
+  return pool.connect().catch((error: unknown) => {
+    throw markDatabaseFailure(error, 'database_connection_failed');
+  });
+};
+
 const withInstanceTransaction = async <T>(
   deps: InstanceRegistryRuntimeDeps,
   instanceId: string,
   begin: (client: InstanceRegistryQueryClient, instanceId: string) => Promise<void>,
   work: (client: InstanceRegistryQueryClient) => Promise<T>
 ): Promise<T> => {
-  const pool = deps.resolvePool();
-  if (!pool) {
-    throw new Error('IAM database not configured');
-  }
-  const client = await pool.connect();
+  const client = await connectClient(deps);
+  let rollbackFailed = false;
   try {
     await begin(client, instanceId);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    // A rollback on a lost connection must not replace the failure that caused it.
-    await client
-      .query('ROLLBACK')
-      .catch((rollbackError) =>
-        logRuntimeFailure('transaction_rollback', rollbackError, instanceId)
-      );
+    // Keep the original failure; never pool a connection left inside a transaction.
+    await client.query('ROLLBACK').catch((rollbackError) => {
+      rollbackFailed = true;
+      logRuntimeFailure('transaction_rollback', rollbackError, instanceId);
+    });
     throw error;
   } finally {
-    client.release();
+    client.release(rollbackFailed);
   }
 };
 
@@ -210,11 +220,7 @@ export const withInstanceRegistryRepository = async <T>(
   deps: Pick<InstanceRegistryRuntimeDeps, 'resolvePool' | 'createRepository'>,
   work: (repository: InstanceRegistryRepository) => Promise<T>
 ): Promise<T> => {
-  const pool = deps.resolvePool();
-  if (!pool) {
-    throw new Error('IAM database not configured');
-  }
-  const client = await pool.connect();
+  const client = await connectClient(deps);
   try {
     return await work(deps.createRepository(createExecutor(client)));
   } finally {

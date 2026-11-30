@@ -127,7 +127,7 @@ describe('instance registry observability', () => {
       error: 'database_unavailable',
       error_code: '42501',
       dependency: 'database',
-      reason_code: 'rls_denied',
+      reason_code: 'insufficient_privilege',
       database_table: 'permissions',
     });
     expect(
@@ -136,7 +136,7 @@ describe('instance registry observability', () => {
         { operation: 'assign_module', dependency: 'instance_registry' },
         classifyInstanceMutationError(error)
       )
-    ).toMatchObject({ dependency: 'instance_registry', reason_code: 'rls_denied' });
+    ).toMatchObject({ dependency: 'instance_registry', reason_code: 'insufficient_privilege' });
   });
 
   it('uses the stable classification when no provider code exists', () => {

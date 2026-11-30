@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { InstanceRegistryRepository, SqlExecutor } from '@sva/data-repositories';
 
+const logger = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() }));
+
+vi.mock('@sva/server-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/server-runtime')>()),
+  createSdkLogger: () => logger,
+}));
+
+import { classifyDatabaseError } from './database-errors.js';
 import {
   createInstanceRegistryRuntime,
   withInstanceRegistryRepository,
@@ -63,9 +71,37 @@ describe('runtime wiring', () => {
       },
     });
 
-    await expect(runtime.withRegistryRepository(async () => null)).rejects.toThrow(
-      'IAM database not configured'
-    );
+    const failure = await runtime.withRegistryRepository(async () => null).catch((error) => error);
+
+    expect(failure).toEqual(new Error('IAM database not configured'));
+    expect(classifyDatabaseError(failure)?.details).toMatchObject({
+      reason_code: 'database_not_configured',
+    });
+  });
+
+  it.each([
+    [
+      'unscoped',
+      (runtime: ReturnType<typeof createInstanceRegistryRuntime>) =>
+        runtime.withRegistryRepository(async () => null),
+    ],
+    [
+      'scoped',
+      (runtime: ReturnType<typeof createInstanceRegistryRuntime>) =>
+        runtime.withScopedRegistryRepository('tenant-a', async () => null),
+    ],
+  ])('marks %s pool connect failures as database connection failures', async (_scope, run) => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    const runtime = createInstanceRegistryRuntime({
+      resolvePool: () => ({ connect: async () => Promise.reject(refused) }),
+      createRepository: vi.fn(),
+      serviceDeps: { invalidateHost: vi.fn() },
+    });
+
+    await expect(run(runtime)).rejects.toBe(refused);
+    expect(classifyDatabaseError(refused)?.details).toMatchObject({
+      reason_code: 'database_connection_failed',
+    });
   });
 
   it('uses dedicated provisioning worker service dependencies when supplied', async () => {
@@ -207,6 +243,37 @@ describe('runtime wiring', () => {
       })
     ).rejects.toBe(terminated);
     expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith(true);
+    expect(logger.error).toHaveBeenCalledWith(
+      'instance_registry_transaction_rollback_failed',
+      expect.objectContaining({
+        error_code: 'transaction_rollback_failed',
+        instance_id: 'tenant-a',
+      })
+    );
+  });
+
+  it('logs the provider code of a failed rollback', async () => {
+    const client = createClient();
+    vi.mocked(client.query).mockImplementation(async (sql: string) => {
+      if (sql === 'ROLLBACK') throw Object.assign(new Error('admin shutdown'), { code: '57P01' });
+      return { rowCount: 1, rows: [] };
+    });
+    const runtime = createInstanceRegistryRuntime({
+      resolvePool: () => ({ connect: async () => client }),
+      createRepository: () => ({}) as InstanceRegistryRepository,
+      serviceDeps: { invalidateHost: vi.fn() },
+    });
+
+    await expect(
+      runtime.withScopedRegistryRepository('tenant-a', async () => {
+        throw new Error('work failed');
+      })
+    ).rejects.toThrow('work failed');
+    expect(logger.error).toHaveBeenCalledWith(
+      'instance_registry_transaction_rollback_failed',
+      expect.objectContaining({ error_code: '57P01' })
+    );
   });
 
   it('serializes provisioning worker work in the scoped instance transaction', async () => {

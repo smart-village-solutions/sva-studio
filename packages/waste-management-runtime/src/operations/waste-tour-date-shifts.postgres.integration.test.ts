@@ -182,7 +182,10 @@ describe('Waste tour date shifts against PostgreSQL', () => {
     }
   });
 
-  it('atomically suppresses a leased cancelled pickup and preserves a surviving group member', async () => {
+  it.each([
+    ['tour shift', '2026-06-19'],
+    ['distant global shift', '2029-06-19'],
+  ] as const)('suppresses a leased pickup after a %s and preserves the surviving member', async (shift, movedDate) => {
     await withClient(async (client) => {
       await client.query('BEGIN');
       try {
@@ -191,7 +194,6 @@ describe('Waste tour date shifts against PostgreSQL', () => {
         const [fraction, other, city, location, subscription, otherTour, order] =
           Array.from({ length: 7 }, () => randomUUID());
         const originalDate = '2026-06-18';
-        const movedDate = '2026-06-19';
         const leasedAt = '2026-06-18T06:00:00.000Z';
         await client.query(
           "INSERT INTO waste_fractions(id,name,pdf_short_label,color) VALUES ($1,'Test','TEST','#000000'),($2,'Other','OTH','#000000')",
@@ -210,9 +212,16 @@ describe('Waste tour date shifts against PostgreSQL', () => {
         await client.query("INSERT INTO waste_cities (id,name) VALUES ($1,'City')", [city]);
         await client.query('INSERT INTO waste_collection_locations (id,city_id,active) VALUES ($1,$2,true)', [location, city]);
         await client.query('INSERT INTO waste_location_tour_links (location_id,tour_id) VALUES ($1,$2),($1,$3)', [location, tourId, otherTour]);
-        await scoped.insertWasteTourDateShift({
-          ...buildShift(randomUUID(), true), originalDate, actualDate: movedDate,
-        });
+        if (shift === 'tour shift') {
+          await scoped.insertWasteTourDateShift({
+            ...buildShift(randomUUID(), true), originalDate, actualDate: movedDate,
+          });
+        } else {
+          await scoped.upsertWasteGlobalDateShift({
+            id: randomUUID(), originalDate, actualDate: movedDate, hasYear: true, tourIds: [tourId],
+          });
+        }
+        const expectedDate = shift === 'tour shift' ? movedDate : undefined;
         await client.query(`
           INSERT INTO waste_email_reminder_subscriptions
             (id,email,email_hash,city_id,street_id,location_label,consent_version,consent_accepted_at,doi_token_hash,unsubscribe_token_hash,expires_at,status)
@@ -246,11 +255,11 @@ describe('Waste tour date shifts against PostgreSQL', () => {
         await client.query('SAVEPOINT cancelled_pickup_write');
         await expect(writeWasteTourPickupCancellation(client, {
           ...scoped, insertWasteTourDateShift: async () => { throw new Error('fixture_write_failure'); },
-        }, candidate, 'insert', movedDate)).rejects.toThrow('fixture_write_failure');
+        }, candidate, 'insert', expectedDate)).rejects.toThrow('fixture_write_failure');
         await client.query('ROLLBACK TO SAVEPOINT cancelled_pickup_write');
         expect((await client.query('SELECT status FROM waste_email_reminder_outbox WHERE id = $1',
           [order])).rows[0]).toEqual({ status: 'processing' });
-        await writeWasteTourPickupCancellation(client, scoped, candidate, 'insert', movedDate);
+        await writeWasteTourPickupCancellation(client, scoped, candidate, 'insert', expectedDate);
         await withClient(async (planner) => {
           const advisory = await planner.query(`
             SELECT pg_try_advisory_xact_lock(hashtext(current_schema()), hashtext('waste-fraction-deletion')) AS acquired

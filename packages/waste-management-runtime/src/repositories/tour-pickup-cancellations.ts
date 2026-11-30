@@ -1,12 +1,16 @@
 /** Validates and applies a cancellation within the caller's Waste tenant transaction. */
-import type { WasteTourDateShiftRecord, WasteTourRecord } from '@sva/waste-management-contracts';
+import {
+  isWasteTourGlobalDateShiftApplicable,
+  type WasteTourDateShiftRecord,
+  type WasteTourRecord,
+} from '@sva/waste-management-contracts';
 
 import {
   buildMaterializedLocationTourPickupDates,
   resolveWasteStudioPickupDate,
 } from '../operations/waste-management-mainserver-sync.materialization.js';
 import { collectRecurrenceDates } from '../operations/waste-management-mainserver-sync.materialization.shared.js';
-import { queryRows, type QueryClient } from './address-mutation-shared.js';
+import type { QueryClient } from './address-mutation-shared.js';
 import { reconcileWaitingReminders } from './tour-pickup-cancellations.reminders.js';
 import type { WasteMasterDataRepository } from './master-data.contract.js';
 
@@ -84,7 +88,7 @@ const validateWasteTourPickupCancellation = (
   }
 };
 
-const cancellationYears = (schedule: Schedule, input: CancellationInput) => {
+const cancellationYears = (schedule: Schedule, input: CancellationInput, tour: WasteTourRecord) => {
   const ownYear = yearOf(input.originalDate);
   const years = new Set(
     [ownYear - 1, ownYear, ownYear + 1].filter((year) => year > 0 && year <= 9999)
@@ -97,6 +101,19 @@ const cancellationYears = (schedule: Schedule, input: CancellationInput) => {
       shift.actualDate
     ) {
       years.add(yearOf(shift.actualDate));
+    }
+  }
+  if (isWasteTourGlobalDateShiftApplicable(tour)) {
+    for (const shift of schedule.globalDateShifts) {
+      if (shift.tourIds?.length && !shift.tourIds.includes(tour.id)) continue;
+      const targetYear = yearOf(shift.actualDate);
+      const effectiveYear = shift.hasYear
+        ? targetYear
+        : ownYear + targetYear - yearOf(shift.originalDate);
+      // Include date arithmetic and holiday adjustments at the year's boundary.
+      for (const year of [effectiveYear - 1, effectiveYear, effectiveYear + 1]) {
+        if (year > 0 && year <= 9999) years.add(year);
+      }
     }
   }
   return [...years].sort((left, right) => left - right);
@@ -195,7 +212,6 @@ export const writeWasteTourPickupCancellation = async (
       .filter((date) => date.tourId === input.tourId)
       .map((date) => date.pickupDate),
   ]);
-  const years = cancellationYears(schedule, input);
   if (
     tour &&
     expectedActualDate &&
@@ -207,7 +223,14 @@ export const writeWasteTourPickupCancellation = async (
   }
   // Metadata edits preserve the existing cancellation and its reminder state.
   if (tour && !existing)
-    await reconcileCancellationReminders(client, repository, schedule, tour, input, years);
+    await reconcileCancellationReminders(
+      client,
+      repository,
+      schedule,
+      tour,
+      input,
+      cancellationYears(schedule, input, tour)
+    );
   if (write === 'insert') await repository.insertWasteTourDateShift(input);
   else await repository.upsertWasteTourDateShift(input);
 };

@@ -218,6 +218,17 @@ describe('technical app translation', () => {
     );
   });
 
+  it('keeps generic Chinese for existing selections when refreshing capabilities', async () => {
+    const record = ssfRecord();
+    state.loadById.mockResolvedValue({
+      ...record,
+      publicConfig: { ...record.publicConfig, selectedLocales: ['zh'] },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ languages: ['de', 'zh'] })));
+    expect(await checkSsfLanguages('de-town', record.id)).toEqual({ ok: true });
+    expect(state.saveCheck).toHaveBeenCalledWith(expect.objectContaining({ languages: ['zh'] }));
+  });
+
   it('prefers registered SSF and keeps a failed request from switching to DeepL', async () => {
     ssf = ssfRecord();
     const fetchSsf = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));

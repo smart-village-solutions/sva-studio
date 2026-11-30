@@ -102,7 +102,7 @@ export const verifySsfTranslationLocales = async (config: SsfTranslationConfig) 
   );
   if (
     !result.languages.includes('de') ||
-    config.locales.some((locale) => !result.languages.includes(ssfLanguageCode(locale)))
+    config.locales.some((code) => !result.languages.includes(code))
   )
     throw terminal('ssf_translation_languages_unavailable');
   return config.locales;

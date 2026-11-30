@@ -5,7 +5,10 @@ import { buttonVariants, cn, type ButtonProps } from '@sva/studio-ui-react';
 import type { ReactNode } from 'react';
 
 import type { WasteManagementSearchParams } from './search-params.js';
-import { toCreateTourShiftSearch } from './waste-management.tour-shift-navigation.js';
+import {
+  clearTourShiftCreateContext,
+  toCreateTourShiftSearch,
+} from './waste-management.tour-shift-navigation.js';
 
 export const WasteTourShiftCreateLink = ({
   search,
@@ -43,9 +46,7 @@ export const WasteTourShiftCreateLink = ({
   const content = (
     <>
       {children ?? <span>{label}</span>}
-      {showExternalIcon ? (
-        <IconExternalLink aria-hidden="true" className="h-4 w-4" />
-      ) : null}
+      {showExternalIcon ? <IconExternalLink aria-hidden="true" className="h-4 w-4" /> : null}
       {disabledDescription ? <span className="sr-only"> {disabledDescription}</span> : null}
     </>
   );
@@ -73,6 +74,43 @@ export const WasteTourShiftCreateLink = ({
       className={linkClassName}
     >
       {content}
+    </Link>
+  );
+};
+
+export const WasteTourCancellationEditLink = ({
+  id,
+  search,
+  tourName,
+  date,
+  overlayClass,
+  pt,
+}: {
+  id?: string;
+  search: WasteManagementSearchParams;
+  tourName?: string;
+  date: string;
+  overlayClass?: string;
+  pt: ReturnType<typeof usePluginTranslation>;
+}) => {
+  if (!id) return null;
+  const label = pt('tours.yearCalendar.actions.editCancellation', { name: tourName ?? '', date });
+  return (
+    <Link
+      to="/plugins/waste-management"
+      search={{
+        ...clearTourShiftCreateContext(search),
+        tab: 'scheduling',
+        schedulingView: 'edit',
+        schedulingEntryType: 'tour-shift',
+        schedulingEntryId: id,
+      }}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${label} ${pt('tours.actions.opensInNewTab')}`}
+      className={overlayClass ?? 'text-sm font-medium text-link underline'}
+    >
+      <span className={overlayClass ? 'sr-only' : undefined}>{label}</span>
     </Link>
   );
 };

@@ -14,6 +14,21 @@ import type { WasteSchedulingState } from './use-waste-scheduling-state.js';
 
 type Translate = (key: string, variables?: Readonly<Record<string, string | number>>) => string;
 
+const findExistingShift = (state: WasteSchedulingState) => {
+  const form = state.tourShiftForm;
+  return form.actualDate !== null &&
+    form.expectedActualDate &&
+    form.expectedActualDate !== form.originalDate
+    ? state.overview?.tourDateShifts.find(
+        (shift) =>
+          shift.tourId === form.tourId &&
+          shift.hasYear === form.hasYear &&
+          shift.originalDate === form.originalDate &&
+          shift.actualDate !== null
+      )
+    : undefined;
+};
+
 export const createWasteSchedulingTourMutationHandlers = ({
   state,
   pt,
@@ -30,11 +45,7 @@ export const createWasteSchedulingTourMutationHandlers = ({
     state.setLastOutcome(null);
     try {
       const form = state.tourShiftForm;
-      const existingShift = mode === 'create' && form.actualDate !== null &&
-        form.expectedActualDate && form.expectedActualDate !== form.originalDate
-        ? state.overview?.tourDateShifts.find((shift) => shift.tourId === form.tourId &&
-            shift.hasYear === form.hasYear && shift.originalDate === form.originalDate && shift.actualDate !== null)
-        : undefined;
+      const existingShift = mode === 'create' ? findExistingShift(state) : undefined;
       if (mode === 'create' && !existingShift) {
         await createWasteManagementTourDateShift(toCreateTourDateShiftInput(form));
       } else {
@@ -53,8 +64,8 @@ export const createWasteSchedulingTourMutationHandlers = ({
             state.tourShiftForm.actualDate === null
               ? pt('scheduling.tour.messages.cancellationSaved')
               : mode === 'create'
-              ? pt('scheduling.tour.messages.createSuccess')
-              : pt('scheduling.tour.messages.updateSuccess'),
+                ? pt('scheduling.tour.messages.createSuccess')
+                : pt('scheduling.tour.messages.updateSuccess'),
         });
       });
     } catch (saveError) {
@@ -65,7 +76,11 @@ export const createWasteSchedulingTourMutationHandlers = ({
           code === 'forbidden'
             ? pt('scheduling.tour.messages.saveForbidden')
             : code === 'conflict'
-              ? pt(state.tourShiftForm.actualDate === null ? 'scheduling.tour.messages.cancellationConflict' : 'scheduling.tour.messages.saveConflict')
+              ? pt(
+                  state.tourShiftForm.actualDate === null
+                    ? 'scheduling.tour.messages.cancellationConflict'
+                    : 'scheduling.tour.messages.saveConflict'
+                )
               : pt('scheduling.tour.messages.saveError'),
       });
     } finally {
@@ -80,7 +95,10 @@ export const createWasteSchedulingTourMutationHandlers = ({
       await deleteWasteManagementTourDateShift(state.tourShiftForm.id);
       await loadOverview(true);
       state.setLastOutcome('update-success');
-      state.setMessage({ kind: 'success', text: pt('scheduling.tour.messages.cancellationRestored') });
+      state.setMessage({
+        kind: 'success',
+        text: pt('scheduling.tour.messages.cancellationRestored'),
+      });
     } catch {
       state.setMessage({ kind: 'error', text: pt('scheduling.tour.messages.restoreError') });
     } finally {

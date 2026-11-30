@@ -174,7 +174,7 @@ Für den vollständigen Medieneditor akzeptiert [ADR-069](../adr/ADR-069-filerob
 - Der Portainer-Updatepfad verändert ausschließlich `PUBLIC_WASTE_IMAGE_TAG` und belässt alle übrigen Stack-Variablen unverändert, damit Host, Datenbankpfad und PDF-Konfiguration operativ getrennt steuerbar bleiben.
 - Für diesen speziellen Bürger-Frontend-Stack ist bewusst das einfache SemVer-Tag-Modell führend; Digest-Pinning des Studio-Referenzpfads wird hier nicht auf den Waste-Web-Stack übertragen.
 - Bei ersatzlosen Abfuhrausfällen müssen alle öffentlichen Leser einer gemeinsam genutzten Waste-Datenbank NULL als Ausfall auswerten, bevor Studio oder Import erstmals einen solchen Wert speichern. Auch Studio- und Worker-Übergänge müssen vollständig sein. Der Rückfallstand muss nach dem ersten Ausfall dieselbe Auswertung unterstützen.
-- Der Waste-Schreibpfad gleicht wartende Erinnerungen in der Transaktion des Ausfalls ab. Der Planungslock und die Dispatch-Zeilensperre serialisieren konkurrierende Verarbeitung. Eine bereits zur Zustellung übernommene Erinnerung kann den Transport erreicht haben.
+- Der Waste-Schreibpfad gleicht wartende Erinnerungen in der Transaktion des Ausfalls ab. Der Planungslock und die Dispatch-Zeilensperre serialisieren konkurrierende Verarbeitung. Eine bereits zur Zustellung übernommene Erinnerung kann den Transport erreicht haben. Nach Wiederherstellung des Termins liest der reguläre Planungslauf den aktualisierten Kalender und kann weiterhin fällige, noch nicht versandte Erinnerungen erneut einplanen.
 
 ### Direkte Einbettung des öffentlichen Abfallkalenders
 

@@ -2,7 +2,7 @@ import { isPlausibleEmailAddress } from '@sva/core';
 import { wasteManagementMasterDataContract } from '@sva/waste-management-contracts';
 import { z } from 'zod';
 export { wasteManagementMasterDataSchemas } from './http-schemas.master-data.js';
-export { wasteManagementTourSchemas } from './http-schemas.tours.js';
+import { wasteManagementTourSchemas as tourSchemas } from './http-schemas.tours.js';
 
 const wasteCustomRecurrencePresetSchema = z.object({
   id: z.string().trim().min(1),
@@ -143,4 +143,29 @@ const updateWasteSettingsSchema = z.object({
 export const wasteManagementSettingsSchemas = {
   wasteCustomRecurrencePresetSchema,
   updateWasteSettingsSchema,
+} as const;
+
+const createWasteGlobalDateShiftSchema = z.object({
+  id: z.string().trim().min(1),
+  originalDate: tourSchemas.wasteTourDateSchema,
+  actualDate: tourSchemas.wasteTourDateSchema,
+  hasYear: z.boolean(),
+  reasonType: z.enum(wasteManagementMasterDataContract.dateShiftReasonTypes).optional(),
+  reasonKey: z.string().trim().min(1).optional(),
+  description: z.string().trim().min(1).optional(),
+  tourIds: z.array(z.string().trim().min(1)).optional(),
+});
+
+const updateWasteGlobalDateShiftSchema = createWasteGlobalDateShiftSchema.omit({ id: true });
+
+const updateWasteHolidayRuleSchema = z.object({
+  scope: z.enum(wasteManagementMasterDataContract.holidayRuleScopes).optional(),
+  strategy: z.enum(wasteManagementMasterDataContract.holidayRuleStrategies).optional(),
+});
+
+export const wasteManagementTourSchemas = {
+  ...tourSchemas,
+  createWasteGlobalDateShiftSchema,
+  updateWasteGlobalDateShiftSchema,
+  updateWasteHolidayRuleSchema,
 } as const;

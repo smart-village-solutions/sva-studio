@@ -16,7 +16,8 @@ import type { WasteManagementSchedulingOverview } from './waste-management.api.j
 import { calculateTourCalendarForYear } from './waste-management.tours.presentation.js';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 import type { WasteManagementSearchParams } from './search-params.js';
-import { TourYearCalendarMonth, type CalendarOccurrence } from './waste-management.tours-year-calendar-day.js';
+import type { CalendarOccurrence } from './waste-management.tours-year-calendar-day.js';
+import { TourYearCalendarMonth } from './waste-management.tours-year-calendar-month.js';
 
 type TourYearCalendarTranslate = ReturnType<typeof usePluginTranslation>;
 
@@ -99,7 +100,9 @@ const calendarMonths = (
     }
     const emptyMessage =
       calendar?.issues.length === 0
-        ? pt(`tours.yearCalendar.meta.${calendar.outsideValidityMonths[monthIndex] ? 'outsideValidity' : 'noDatesInMonth'}`)
+        ? pt(
+            `tours.yearCalendar.meta.${calendar.outsideValidityMonths[monthIndex] ? 'outsideValidity' : 'noDatesInMonth'}`
+          )
         : undefined;
     return { monthIndex, highlightedDays, emptyMessage };
   });
@@ -143,6 +146,25 @@ const TourYearCalendarStatus = ({
 const calendarStatusKey = (loading: boolean, complete: boolean, entryCount: number) =>
   loading ? 'loading' : complete ? null : entryCount ? 'partial' : 'unavailable';
 
+const TourYearCalendarHeader = ({
+  tour,
+  pt,
+}: {
+  tour: WasteTourRecord | null;
+  pt: TourYearCalendarTranslate;
+}) => (
+  <div className="border-b border-border-subtle bg-background px-6 py-5">
+    <DialogHeader className="space-y-2">
+      <DialogTitle>{pt('tours.yearCalendar.title')}</DialogTitle>
+      <DialogDescription>
+        {tour
+          ? pt('tours.yearCalendar.description', { value: tour.name })
+          : pt('tours.yearCalendar.descriptionFallback')}
+      </DialogDescription>
+    </DialogHeader>
+  </div>
+);
+
 export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const locale = resolveEditorLocale();
@@ -173,22 +195,14 @@ export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="max-h-[90vh] w-[min(96vw,1500px)] max-w-none overflow-hidden p-0">
         <div className="flex max-h-[90vh] flex-col">
-          <div className="border-b border-border-subtle bg-background px-6 py-5">
-            <DialogHeader className="space-y-2">
-              <DialogTitle>{pt('tours.yearCalendar.title')}</DialogTitle>
-              <DialogDescription>
-                {props.tour
-                  ? pt('tours.yearCalendar.description', { value: props.tour.name })
-                  : pt('tours.yearCalendar.descriptionFallback')}
-              </DialogDescription>
-            </DialogHeader>
-          </div>
+          <TourYearCalendarHeader tour={props.tour} pt={pt} />
 
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
             <TourYearCalendarControls year={year} setYear={setYear} pt={pt} />
             {calendar?.cancellations?.length ? (
               <p className="text-sm text-muted-foreground">
-                <span aria-hidden="true">⊘ </span>{pt('scheduling.tour.fields.cancelled')}
+                <span aria-hidden="true">⊘ </span>
+                {pt('scheduling.tour.fields.cancelled')}
               </p>
             ) : null}
 

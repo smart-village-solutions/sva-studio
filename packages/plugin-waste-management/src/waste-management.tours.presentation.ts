@@ -1,6 +1,13 @@
 import { formatCalendarDate } from '@sva/plugin-sdk';
 import type { WasteManagementSchedulingOverview, WasteTourRecord } from './waste-management.api.js';
-import { calculateTourOccurrenceEntriesForYearInternal } from './waste-management.tours.presentation.calendar.js';
+import {
+  indexWasteTourPickupCancellations,
+  isWasteTourValidityApplicable,
+} from '@sva/waste-management-contracts';
+import {
+  calculateTourOccurrenceEntriesForYearInternal,
+  type TourCalendarIssue,
+} from './waste-management.tours.presentation.calendar.js';
 
 type Translate = (key: string, variables?: Readonly<Record<string, string | number>>) => string;
 type TourValidity = Pick<WasteTourRecord, 'firstDate' | 'endDate' | 'recurrence' | 'customDates'>;
@@ -43,7 +50,8 @@ export const formatTourDateRange = (pt: Translate, tour: TourValidity): string |
   if (firstDate && endDate) return `${firstDate} – ${endDate}`;
   if (firstDate) return `${pt('tours.fields.firstDate')} ${firstDate}`;
   if (endDate) return `${pt('tours.fields.endDate')} ${endDate}`;
-  if (tour.recurrence === 'custom' || tour.customDates?.length) return pt('tours.fields.customDates');
+  if (tour.recurrence === 'custom' || tour.customDates?.length)
+    return pt('tours.fields.customDates');
   return undefined;
 };
 
@@ -55,7 +63,6 @@ export const formatTourSelectionLabel = (
   return range ? `${tour.name} (${range})` : tour.name;
 };
 
-export { calculateTourCalendarForYear } from './waste-management.tours.presentation.calendar.js';
 export { resolveTourShiftDetails } from './waste-management.tours.presentation.shift-details.js';
 export type { TourShiftDetail } from './waste-management.tours.presentation.shift-details.js';
 
@@ -82,3 +89,37 @@ export const calculateTourOccurrenceEntriesForYear = (
       originalDate,
     })
   );
+
+export const calculateTourCalendarForYear = (
+  tour: WasteTourRecord,
+  year: number,
+  scheduling: WasteManagementSchedulingOverview
+) => {
+  const issues = new Set<TourCalendarIssue>();
+  const entries = calculateTourOccurrenceEntriesForYearInternal(tour, year, scheduling, issues).map(
+    ({ date, shifted, originalDate, origins }) => ({
+      date,
+      shifted,
+      originalDate,
+      ...(origins.length > 1 ? { origins } : {}),
+    })
+  );
+  const outsideValidityMonths = Array.from({ length: 12 }, (_, monthIndex) => {
+    const firstDay = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+    const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).toISOString().slice(0, 10);
+    return (
+      isWasteTourValidityApplicable(tour) &&
+      issues.size === 0 &&
+      !entries.some((entry) => entry.date.slice(0, 7) === firstDay.slice(0, 7)) &&
+      Boolean(
+        (tour.firstDate && tour.firstDate > lastDay) || (tour.endDate && tour.endDate < firstDay)
+      )
+    );
+  });
+  const cancellations = [
+    ...(indexWasteTourPickupCancellations(scheduling.tourDateShifts ?? [])
+      .get(tour.id)
+      ?.values() ?? []),
+  ].filter((entry) => entry.originalDate.startsWith(`${year}-`));
+  return { entries, cancellations, issues: [...issues], outsideValidityMonths };
+};

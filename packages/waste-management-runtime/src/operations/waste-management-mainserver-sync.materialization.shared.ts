@@ -311,3 +311,43 @@ export const isDateAffectedByRule = (
     ? dateWeekday >= triggerWeekday
     : dateWeekday <= triggerWeekday;
 };
+
+export const applySingleRule = (
+  dates: readonly Pick<WasteLocationTourPickupDateRecord, 'pickupDate' | 'note'>[],
+  rule: MaterializationRule
+): readonly Pick<WasteLocationTourPickupDateRecord, 'pickupDate' | 'note'>[] => {
+  const next = dates.map((entry) => {
+    if (!isDateAffectedByRule(entry.pickupDate, rule)) {
+      return entry;
+    }
+
+    const shifted =
+      rule.direction === 'advance'
+        ? addDaysWithWeekendClampForAdvance(entry.pickupDate, -rule.shiftDays)
+        : addDays(entry.pickupDate, rule.shiftDays);
+
+    return shifted
+      ? {
+          ...entry,
+          pickupDate: shifted,
+        }
+      : entry;
+  });
+
+  const deduplicated = new Map<
+    string,
+    Pick<WasteLocationTourPickupDateRecord, 'pickupDate' | 'note'>
+  >();
+  for (const entry of next) {
+    if (typeof entry.pickupDate !== 'string' || entry.pickupDate.length === 0) {
+      continue;
+    }
+    const current = deduplicated.get(entry.pickupDate);
+    if (!current || (current.note == null && entry.note != null)) {
+      deduplicated.set(entry.pickupDate, entry);
+    }
+  }
+  return [...deduplicated.values()].sort((left, right) =>
+    left.pickupDate.localeCompare(right.pickupDate)
+  );
+};

@@ -90,53 +90,73 @@ const WasteSchedulingTourReasonFields = ({
   </>
 );
 
+type TourFieldsProps = {
+  readonly form: TourDateShiftFormState;
+  readonly tours: readonly WasteTourRecord[];
+  readonly pt: Translate;
+  readonly onChange: (patch: Partial<TourDateShiftFormState>) => void;
+};
+
+const WasteSchedulingTourEffectField = ({ form, tours, pt, onChange }: TourFieldsProps) => {
+  const selectedTour = tours.find((tour) => tour.id === form.tourId);
+  const canCancel = selectedTour !== undefined && isWasteTourValidityApplicable(selectedTour);
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">{pt('scheduling.tour.fields.effect')}</legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name="tour-shift-effect"
+          checked={form.actualDate !== null}
+          onChange={() => onChange({ actualDate: '', hasYear: true })}
+        />
+        {pt('scheduling.tour.fields.effectShift')}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name="tour-shift-effect"
+          checked={form.actualDate === null}
+          disabled={!canCancel}
+          onChange={() =>
+            onChange({
+              actualDate: null,
+              hasYear: true,
+            })
+          }
+        />
+        {pt('scheduling.tour.fields.effectCancel')}
+      </label>
+    </fieldset>
+  );
+};
+
+const WasteSchedulingTourReplacementField = ({
+  form,
+  pt,
+  onChange,
+}: Omit<TourFieldsProps, 'tours'>) =>
+  form.actualDate !== null ? (
+    <StudioField id="waste-tour-shift-actual-date" label={pt('scheduling.tour.fields.actualDate')}>
+      <DateInput
+        label={pt('scheduling.tour.fields.actualDate')}
+        id="waste-tour-shift-actual-date"
+        value={form.actualDate}
+        onValueChange={(value) => onChange({ actualDate: value })}
+      />
+    </StudioField>
+  ) : null;
+
 export const WasteSchedulingTourFields = ({
   form,
   tours,
   pt,
   onChange,
   mode = 'create',
-}: {
-  readonly mode?: 'edit' | 'create';
-  readonly form: TourDateShiftFormState;
-  readonly tours: readonly WasteTourRecord[];
-  readonly pt: Translate;
-  readonly onChange: (patch: Partial<TourDateShiftFormState>) => void;
-}) => {
-  const selectedTour = tours.find((tour) => tour.id === form.tourId);
-  const canCancel = selectedTour !== undefined && isWasteTourValidityApplicable(selectedTour);
+}: TourFieldsProps & { readonly mode?: 'edit' | 'create' }) => {
   const effectField =
     mode === 'create' ? (
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">{pt('scheduling.tour.fields.effect')}</legend>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="tour-shift-effect"
-            checked={form.actualDate !== null}
-            onChange={() => onChange({ actualDate: '', hasYear: true })}
-          />
-          {pt('scheduling.tour.fields.effectShift')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="tour-shift-effect"
-            checked={form.actualDate === null}
-          disabled={!canCancel}
-            onChange={() =>
-              onChange({
-                actualDate: null,
-                hasYear: true,
-                followUpMode: '',
-                reasonType: '',
-                reasonKey: '',
-              })
-            }
-          />
-          {pt('scheduling.tour.fields.effectCancel')}
-        </label>
-      </fieldset>
+      <WasteSchedulingTourEffectField form={form} tours={tours} pt={pt} onChange={onChange} />
     ) : null;
   return (
     <StudioFieldGroup>
@@ -152,7 +172,8 @@ export const WasteSchedulingTourFields = ({
             onChange({
               tourId,
               expectedActualDate: undefined,
-              ...(form.actualDate === null && (!nextTour || !isWasteTourValidityApplicable(nextTour))
+              ...(form.actualDate === null &&
+              (!nextTour || !isWasteTourValidityApplicable(nextTour))
                 ? { actualDate: '' }
                 : {}),
             });
@@ -181,19 +202,7 @@ export const WasteSchedulingTourFields = ({
         />
       </StudioField>
       {!form.expectedActualDate ? effectField : null}
-      {form.actualDate !== null ? (
-        <StudioField
-          id="waste-tour-shift-actual-date"
-          label={pt('scheduling.tour.fields.actualDate')}
-        >
-          <DateInput
-            label={pt('scheduling.tour.fields.actualDate')}
-            id="waste-tour-shift-actual-date"
-            value={form.actualDate ?? ''}
-            onValueChange={(value) => onChange({ actualDate: value })}
-          />
-        </StudioField>
-      ) : null}
+      <WasteSchedulingTourReplacementField form={form} pt={pt} onChange={onChange} />
       <StudioField
         id="waste-tour-shift-description"
         label={pt(

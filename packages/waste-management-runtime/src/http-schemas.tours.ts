@@ -212,37 +212,22 @@ const tourDateShiftInputSchema = z.object({
   description: z.string().trim().min(1).optional(),
 });
 
-const isValidWasteTourDateShiftEffect = (input: Pick<z.infer<typeof tourDateShiftInputSchema>, 'actualDate' | 'hasYear' | 'followUpMode'>) =>
-  input.actualDate !== null || (input.hasYear && input.followUpMode === undefined);
+const isValidWasteTourDateShiftEffect = (
+  input: Pick<z.infer<typeof tourDateShiftInputSchema>, 'actualDate' | 'hasYear' | 'followUpMode'>
+) => input.actualDate !== null || (input.hasYear && input.followUpMode === undefined);
 
 const cancellationIssue = {
   path: ['actualDate'],
   message: 'Ein Ausfall gilt nur für ein konkretes Datum und hat keinen Folgeeffekt.',
 };
 
-const createWasteTourDateShiftSchema = tourDateShiftInputSchema.refine(isValidWasteTourDateShiftEffect, cancellationIssue);
-const updateWasteTourDateShiftSchema = tourDateShiftInputSchema.omit({ id: true }).refine(
+const createWasteTourDateShiftSchema = tourDateShiftInputSchema.refine(
   isValidWasteTourDateShiftEffect,
   cancellationIssue
 );
-
-const createWasteGlobalDateShiftSchema = z.object({
-  id: z.string().trim().min(1),
-  originalDate: wasteTourDateSchema,
-  actualDate: wasteTourDateSchema,
-  hasYear: z.boolean(),
-  reasonType: z.enum(wasteManagementMasterDataContract.dateShiftReasonTypes).optional(),
-  reasonKey: z.string().trim().min(1).optional(),
-  description: z.string().trim().min(1).optional(),
-  tourIds: z.array(z.string().trim().min(1)).optional(),
-});
-
-const updateWasteGlobalDateShiftSchema = createWasteGlobalDateShiftSchema.omit({ id: true });
-
-const updateWasteHolidayRuleSchema = z.object({
-  scope: z.enum(wasteManagementMasterDataContract.holidayRuleScopes).optional(),
-  strategy: z.enum(wasteManagementMasterDataContract.holidayRuleStrategies).optional(),
-});
+const updateWasteTourDateShiftSchema = tourDateShiftInputSchema
+  .omit({ id: true })
+  .refine(isValidWasteTourDateShiftEffect, cancellationIssue);
 
 export const wasteManagementTourSchemas = {
   wasteCustomTourDateSchema,
@@ -262,7 +247,4 @@ export const wasteManagementTourSchemas = {
   updateWasteTourStatusBulkSchema,
   createWasteTourDateShiftSchema,
   updateWasteTourDateShiftSchema,
-  createWasteGlobalDateShiftSchema,
-  updateWasteGlobalDateShiftSchema,
-  updateWasteHolidayRuleSchema,
 } as const;

@@ -24,7 +24,6 @@ import {
 import { stableWasteAnnualSerialize } from './waste-management-annual-tour-transfer.identity.js';
 import { wasteAnnualIntervalForTour } from './waste-management-annual-tour-transfer.shift-cadence.js';
 import { sortWasteAnnualItems } from './waste-management-annual-tour-transfer.sort.js';
-
 export const wasteAnnualTourOverlapsYear = (tour: WasteTourRecord, year: number): boolean => {
   if (!tour.firstDate && !tour.endDate) return false;
   return (

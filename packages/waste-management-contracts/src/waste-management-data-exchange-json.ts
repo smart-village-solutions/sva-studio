@@ -81,6 +81,25 @@ const hasValidEnvelopeShape = (
   isIsoTimestamp(value.exportedAt) &&
   Array.isArray(value.records);
 
+const validateCancellation = (
+  normalized: WasteManagementDataExchangeRecord | undefined,
+  isLegacySchedulingEnvelope: boolean,
+  index: number,
+  issues: WasteManagementDataExchangeIssue[]
+) => {
+  if (
+    normalized?.entityType === 'tourDateShift' &&
+    normalized.actualDate === null &&
+    (isLegacySchedulingEnvelope || normalized.hasYear === false || normalized.followUpMode != null)
+  ) {
+    issues.push({
+      code: 'invalid_field_type',
+      path: `records[${index}].actualDate`,
+      message: 'Ein Ausfall benötigt Profilversion 2, ein konkretes Datum und keinen Folgeeffekt.',
+    });
+  }
+};
+
 export const parseWasteManagementDataExchangeJson = (
   source: string | unknown,
   options: Readonly<{ applyDefaults?: boolean }> = {}
@@ -111,8 +130,13 @@ export const parseWasteManagementDataExchangeJson = (
   const isLegacyTourEnvelope =
     profile.profileId === wasteManagementDataProfileIds.tours && value.formatVersion === '1.0.0';
   const isLegacySchedulingEnvelope =
-    profile.profileId === wasteManagementDataProfileIds.dateShifts && value.formatVersion === '1.0.0';
-  if (value.formatVersion !== profile.formatVersion && !isLegacyTourEnvelope && !isLegacySchedulingEnvelope) {
+    profile.profileId === wasteManagementDataProfileIds.dateShifts &&
+    value.formatVersion === '1.0.0';
+  if (
+    value.formatVersion !== profile.formatVersion &&
+    !isLegacyTourEnvelope &&
+    !isLegacySchedulingEnvelope
+  ) {
     return unsupportedFormatVersion();
   }
 
@@ -131,14 +155,7 @@ export const parseWasteManagementDataExchangeJson = (
       issues,
       defaultedFields,
     });
-    if (normalized?.entityType === 'tourDateShift' && normalized.actualDate === null &&
-      (isLegacySchedulingEnvelope || normalized.hasYear === false || normalized.followUpMode != null)) {
-      issues.push({
-        code: 'invalid_field_type',
-        path: `records[${index}].actualDate`,
-        message: 'Ein Ausfall benötigt Profilversion 2, ein konkretes Datum und keinen Folgeeffekt.',
-      });
-    }
+    validateCancellation(normalized, isLegacySchedulingEnvelope, index, issues);
     return normalized === undefined ? [] : [normalized];
   });
   collectDuplicateRecordIssues(records, issues);

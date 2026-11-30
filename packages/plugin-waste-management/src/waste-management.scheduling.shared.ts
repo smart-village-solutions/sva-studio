@@ -113,14 +113,16 @@ export const toCreateTourDateShiftInput = (
   form: TourDateShiftFormState
 ): CreateWasteManagementTourDateShiftInput => ({
   id: form.id,
-  ...(form.actualDate === null && form.expectedActualDate ? { expectedActualDate: form.expectedActualDate } : {}),
+  ...(form.actualDate === null && form.expectedActualDate
+    ? { expectedActualDate: form.expectedActualDate }
+    : {}),
   tourId: form.tourId,
   originalDate: form.originalDate,
   actualDate: form.actualDate,
   hasYear: form.hasYear,
-  reasonType: form.reasonType || undefined,
-  reasonKey: compactOptionalString(form.reasonKey),
-  followUpMode: form.followUpMode || undefined,
+  reasonType: form.actualDate === null ? undefined : form.reasonType || undefined,
+  reasonKey: form.actualDate === null ? undefined : compactOptionalString(form.reasonKey),
+  followUpMode: form.actualDate === null ? undefined : form.followUpMode || undefined,
   description: compactOptionalString(form.description),
 });
 
@@ -131,9 +133,9 @@ export const toUpdateTourDateShiftInput = (
   originalDate: form.originalDate,
   actualDate: form.actualDate,
   hasYear: form.hasYear,
-  reasonType: form.reasonType || undefined,
-  reasonKey: compactOptionalString(form.reasonKey),
-  followUpMode: form.followUpMode || undefined,
+  reasonType: form.actualDate === null ? undefined : form.reasonType || undefined,
+  reasonKey: form.actualDate === null ? undefined : compactOptionalString(form.reasonKey),
+  followUpMode: form.actualDate === null ? undefined : form.followUpMode || undefined,
   description: compactOptionalString(form.description),
 });
 

@@ -7,12 +7,10 @@ import {
   type WasteTourRecord,
 } from '@sva/waste-management-contracts';
 import {
-  addDays,
-  addDaysWithWeekendClampForAdvance,
+  applySingleRule,
   collectRecurrenceDates,
   getEffectiveYearWindow,
   isAllowedByRuleYear,
-  isDateAffectedByRule,
   parseIsoDateUtc,
   setIsoDateYear,
   shiftDirection,
@@ -190,49 +188,12 @@ const buildMaterializationRules = (
     .sort((left, right) => sortMaterializationRules(left, right));
 };
 
-const applySingleRule = (
-  dates: readonly Pick<WasteLocationTourPickupDateRecord, 'pickupDate' | 'note'>[],
-  rule: MaterializationRule
-): readonly Pick<WasteLocationTourPickupDateRecord, 'pickupDate' | 'note'>[] => {
-  const next = dates.map((entry) => {
-    if (!isDateAffectedByRule(entry.pickupDate, rule)) {
-      return entry;
-    }
-
-    const shifted =
-      rule.direction === 'advance'
-        ? addDaysWithWeekendClampForAdvance(entry.pickupDate, -rule.shiftDays)
-        : addDays(entry.pickupDate, rule.shiftDays);
-
-    return shifted
-      ? {
-          ...entry,
-          pickupDate: shifted,
-        }
-      : entry;
-  });
-
-  const deduplicated = new Map<
-    string,
-    Pick<WasteLocationTourPickupDateRecord, 'pickupDate' | 'note'>
-  >();
-  for (const entry of next) {
-    if (typeof entry.pickupDate !== 'string' || entry.pickupDate.length === 0) {
-      continue;
-    }
-    const current = deduplicated.get(entry.pickupDate);
-    if (!current || (current.note == null && entry.note != null)) {
-      deduplicated.set(entry.pickupDate, entry);
-    }
-  }
-  return [...deduplicated.values()].sort((left, right) =>
-    left.pickupDate.localeCompare(right.pickupDate)
-  );
-};
-
 /** Resolves the Studio calendar's displayed date for optimistic cancellation validation. */
 export const resolveWasteStudioPickupDate = (
-  schedule: Pick<WasteMaterializationContext, 'tourDateShifts' | 'globalDateShifts' | 'holidayRules'>,
+  schedule: Pick<
+    WasteMaterializationContext,
+    'tourDateShifts' | 'globalDateShifts' | 'holidayRules'
+  >,
   tour: WasteTourRecord,
   originalDate: string,
   displayedYear: number
@@ -240,22 +201,38 @@ export const resolveWasteStudioPickupDate = (
   const sourceYear = Number(originalDate.slice(0, 4));
   const applicable = isWasteTourGlobalDateShiftApplicable(tour);
   const tourShift = resolveEffectiveWasteTourDateShiftsForYear(
-    schedule.tourDateShifts.filter((shift) => shift.tourId === tour.id), sourceYear
+    schedule.tourDateShifts.filter((shift) => shift.tourId === tour.id),
+    sourceYear
   ).find((shift) => shift.originalDate === originalDate);
-  if (displayedYear !== sourceYear && !(
-    displayedYear === sourceYear + 1 && tourShift?.actualDate.startsWith(`${displayedYear}-`)
-  )) return undefined;
-  const globalShift = applicable ? [...schedule.globalDateShifts].reverse().find((shift) =>
-    shift.originalDate === originalDate && (!shift.tourIds?.length || shift.tourIds.includes(tour.id))
-  ) : undefined;
+  if (
+    displayedYear !== sourceYear &&
+    !(displayedYear === sourceYear + 1 && tourShift?.actualDate.startsWith(`${displayedYear}-`))
+  )
+    return undefined;
+  const globalShift = applicable
+    ? [...schedule.globalDateShifts]
+        .reverse()
+        .find(
+          (shift) =>
+            shift.originalDate === originalDate &&
+            (!shift.tourIds?.length || shift.tourIds.includes(tour.id))
+        )
+    : undefined;
   const shifted = tourShift?.actualDate ?? globalShift?.actualDate ?? originalDate;
   const initial = isValidWasteIsoDateOnly(shifted) ? shifted : originalDate;
   if (!applicable) return initial;
   const rules = buildMaterializationRules({
-    ...schedule, tours: [], links: [], currentYear: displayedYear, nextYear: displayedYear,
+    ...schedule,
+    tours: [],
+    links: [],
+    currentYear: displayedYear,
+    nextYear: displayedYear,
     years: [displayedYear],
   }).filter((rule) => rule.source === 'holiday');
-  return rules.reduce((date, rule) => applySingleRule([{ pickupDate: date, note: null }], rule)[0].pickupDate, initial);
+  return rules.reduce(
+    (date, rule) => applySingleRule([{ pickupDate: date, note: null }], rule)[0].pickupDate,
+    initial
+  );
 };
 
 export type MaterializedLocationTourPickupDateRecord = Omit<

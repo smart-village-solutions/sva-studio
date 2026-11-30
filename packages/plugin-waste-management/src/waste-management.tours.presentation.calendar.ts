@@ -1,7 +1,6 @@
 import {
   isValidWasteIsoDateOnly,
   indexWasteTourPickupCancellations,
-  isWasteTourValidityApplicable,
   isWasteTourGlobalDateShiftApplicable,
   resolveEffectiveWasteTourDateShiftsForYear,
 } from '@sva/waste-management-contracts';
@@ -60,7 +59,8 @@ const resolveAdvanceStrategy = (
   customRecurrenceIntervalDays?: number
 ) => {
   const cadenceDays = resolveFixedTourCadenceDays(recurrence, customRecurrenceIntervalDays);
-  if (cadenceDays !== null) return (current: Date) => current.setUTCDate(current.getUTCDate() + cadenceDays);
+  if (cadenceDays !== null)
+    return (current: Date) => current.setUTCDate(current.getUTCDate() + cadenceDays);
   if (recurrence === 'yearly') {
     return (current: Date) => current.setUTCFullYear(current.getUTCFullYear() + 1);
   }
@@ -158,23 +158,41 @@ const addInboundTourShifts = (
     (scheduling.tourDateShifts ?? []).filter((shift) => shift.tourId === tour.id),
     year - 1
   ).filter(
-    (shift) => !cancelledOrigins?.has(shift.originalDate) && priorYearDates.has(shift.originalDate) && shift.actualDate.startsWith(`${year}-`)
+    (shift) =>
+      !cancelledOrigins?.has(shift.originalDate) &&
+      priorYearDates.has(shift.originalDate) &&
+      shift.actualDate.startsWith(`${year}-`)
   );
   for (const shift of shifts) {
     const { date, holidayNames } = applyTourHolidayRules(
-      shift.actualDate, scheduling, holidayRules, issues
+      shift.actualDate,
+      scheduling,
+      holidayRules,
+      issues
     );
     if (!date.startsWith(`${year}-`)) continue;
-    const previous = target.get(date);
-    const combinedHolidayNames = [...new Set([...(previous?.holidayNames ?? []), ...holidayNames])];
-    target.set(date, {
-      shifted: true,
-      originalDate: previous?.originalDate ?? shift.originalDate,
-      origins: [...(previous?.origins ?? []), shift.originalDate],
-      shiftedByHoliday: combinedHolidayNames.length > 0,
-      holidayNames: combinedHolidayNames,
-    });
+    mergeCalendarOccurrence(target, shift.originalDate, date, holidayNames, true);
   }
+};
+
+const mergeCalendarOccurrence = (
+  shiftedResults: Map<string, ShiftedTourOccurrence>,
+  date: string,
+  holidayShifted: string,
+  holidayNames: readonly string[],
+  shifted: boolean
+) => {
+  const previous = shiftedResults.get(holidayShifted);
+  const combinedHolidayNames = Array.from(
+    new Set([...(previous?.holidayNames ?? []), ...holidayNames])
+  );
+  shiftedResults.set(holidayShifted, {
+    shifted: previous?.shifted === true || shifted,
+    originalDate: previous?.originalDate ?? (shifted ? date : null),
+    origins: [...(previous?.origins ?? []), date],
+    shiftedByHoliday: combinedHolidayNames.length > 0,
+    holidayNames: combinedHolidayNames,
+  });
 };
 
 export const calculateTourOccurrenceEntriesForYearInternal = (
@@ -190,7 +208,9 @@ export const calculateTourOccurrenceEntriesForYearInternal = (
   collectScheduledTourDates(results, tour, year, issues);
   collectCustomTourDates(results, tour, year, issues);
 
-  const cancelledOrigins = indexWasteTourPickupCancellations(effective.tourDateShifts ?? []).get(tour.id);
+  const cancelledOrigins = indexWasteTourPickupCancellations(effective.tourDateShifts ?? []).get(
+    tour.id
+  );
   const tourShiftMap = buildShiftMap(
     resolveEffectiveWasteTourDateShiftsForYear(
       (effective.tourDateShifts ?? []).filter((shift) => shift.tourId === tour.id),
@@ -211,61 +231,27 @@ export const calculateTourOccurrenceEntriesForYearInternal = (
     const manuallyShifted = isValidWasteIsoDateOnly(shiftTarget) ? shiftTarget : date;
     if (manuallyShifted !== shiftTarget) issues?.add('invalidDates');
     const { date: holidayShifted, holidayNames } = applyTourHolidayRules(
-      manuallyShifted, effective, holidayRules, issues
+      manuallyShifted,
+      effective,
+      holidayRules,
+      issues
     );
     const shifted = holidayShifted !== date;
-    const previous = shiftedResults.get(holidayShifted);
-    const combinedHolidayNames = Array.from(
-      new Set([...(previous?.holidayNames ?? []), ...holidayNames])
-    );
-    shiftedResults.set(holidayShifted, {
-      shifted: previous?.shifted === true || shifted,
-      originalDate: previous?.originalDate ?? (shifted ? date : null),
-      origins: [...(previous?.origins ?? []), date],
-      shiftedByHoliday: combinedHolidayNames.length > 0,
-      holidayNames: combinedHolidayNames,
-    });
+    mergeCalendarOccurrence(shiftedResults, date, holidayShifted, holidayNames, shifted);
   }
 
-  addInboundTourShifts(shiftedResults, tour, year, effective, holidayRules, issues, cancelledOrigins);
+  addInboundTourShifts(
+    shiftedResults,
+    tour,
+    year,
+    effective,
+    holidayRules,
+    issues,
+    cancelledOrigins
+  );
 
   return Array.from(shiftedResults.entries())
     .filter(([date]) => date.startsWith(`${year}-`))
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([date, entry]) => ({
-      date,
-      shifted: entry.shifted,
-      originalDate: entry.originalDate,
-      origins: entry.origins,
-      shiftedByHoliday: entry.shiftedByHoliday,
-      holidayNames: entry.holidayNames,
-    }));
-};
-
-export const calculateTourCalendarForYear = (
-  tour: WasteTourRecord,
-  year: number,
-  scheduling: WasteManagementSchedulingOverview
-) => {
-  const issues = new Set<TourCalendarIssue>();
-  const entries = calculateTourOccurrenceEntriesForYearInternal(tour, year, scheduling, issues).map(
-    ({ date, shifted, originalDate, origins }) => ({
-      date, shifted, originalDate, ...(origins.length > 1 ? { origins } : {}),
-    })
-  );
-  const outsideValidityMonths = Array.from({ length: 12 }, (_, monthIndex) => {
-    const firstDay = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
-    const lastDay = formatUtcDate(new Date(Date.UTC(year, monthIndex + 1, 0)));
-    return (
-      isWasteTourValidityApplicable(tour) &&
-      issues.size === 0 &&
-      !entries.some((entry) => entry.date.slice(0, 7) === firstDay.slice(0, 7)) &&
-      Boolean(
-        (tour.firstDate && tour.firstDate > lastDay) || (tour.endDate && tour.endDate < firstDay)
-      )
-    );
-  });
-  const cancellations = [...(indexWasteTourPickupCancellations(scheduling.tourDateShifts ?? [])
-    .get(tour.id)?.values() ?? [])].filter((entry) => entry.originalDate.startsWith(`${year}-`));
-  return { entries, cancellations, issues: [...issues], outsideValidityMonths };
+    .map(([date, entry]) => ({ date, ...entry }));
 };

@@ -1,93 +1,13 @@
-import {
-  hashKey,
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-  type QueryKey,
-} from '@tanstack/react-query';
-import { STUDIO_TABLE_DATA_CHANGED } from '@sva/plugin-sdk/studio-table-events';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { hashKey, type QueryClient, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { createTableQueryClient, TableQueryContext } from './studio-table-query-provider.js';
 
-type TableQueryContext = Readonly<{ client: QueryClient; scope: number | null; paused: boolean }>;
+export {
+  StudioTableQueryProvider,
+  useStudioTableInvalidation,
+} from './studio-table-query-provider.js';
+
 type ReadResult<T> = Readonly<{ data: T }> | Readonly<{ denied: unknown }>;
-
-const TableQueryContext = createContext<TableQueryContext | null>(null);
-const independentTableResources = new Set(['interfaces', 'media', 'waste']);
-
-function affectedTableResources(resource: string): readonly string[] {
-  if (independentTableResources.has(resource)) return [resource];
-  return [resource, 'contents', 'content-history', 'search'];
-}
-
-const createTableQueryClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: {
-        gcTime: 30_000,
-        retry: false,
-        refetchOnWindowFocus: false,
-      },
-    },
-  });
-
-async function invalidateTableQueries(
-  client: QueryClient,
-  queryKey: QueryKey,
-  refetchActive = true,
-  deleted = false
-) {
-  client.removeQueries({ queryKey, type: 'inactive' });
-  if (deleted) {
-    await client.resetQueries({ queryKey, type: 'active' });
-    return;
-  }
-  await client.cancelQueries({ queryKey });
-  await client.invalidateQueries({ queryKey, refetchType: refetchActive ? 'active' : 'none' });
-}
-
-export function StudioTableQueryProvider({
-  scope,
-  paused = false,
-  children,
-}: Readonly<{ scope: number | null; paused?: boolean; children: ReactNode }>) {
-  const [client] = useState(createTableQueryClient);
-  useLayoutEffect(() => {
-    if (paused && scope !== null) void client.cancelQueries({ queryKey: [scope] });
-  }, [client, paused, scope]);
-  useEffect(() => {
-    if (scope === null) return;
-    const onTableDataChanged = (event: Event) => {
-      if (!(event instanceof CustomEvent) || typeof event.detail?.resource !== 'string') return;
-      const { resource } = event.detail;
-      const deleted = event.detail.deleted === true;
-      for (const key of new Set(affectedTableResources(resource))) {
-        void invalidateTableQueries(client, [scope, key], true, deleted);
-      }
-    };
-    globalThis.addEventListener(STUDIO_TABLE_DATA_CHANGED, onTableDataChanged);
-    return () => {
-      globalThis.removeEventListener(STUDIO_TABLE_DATA_CHANGED, onTableDataChanged);
-      client.removeQueries({ queryKey: [scope] });
-    };
-  }, [client, scope]);
-
-  return (
-    <QueryClientProvider client={client}>
-      <TableQueryContext.Provider value={{ client, scope, paused }}>
-        {children}
-      </TableQueryContext.Provider>
-    </QueryClientProvider>
-  );
-}
 
 function isAccessDenied(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
@@ -117,25 +37,37 @@ async function readTableResult<T>(
   }
 }
 
-type ActiveTable = Readonly<{ current: string | null }>;
+type ActiveTable = Readonly<{ current: Readonly<{ hash: string }> | null }>;
+type WaitForResume = (() => Promise<void> | null) | undefined;
 
 async function refreshTable<T>(
   client: QueryClient | undefined,
-  activeHash: ActiveTable,
+  activeTable: ActiveTable,
   queryHash: string,
-  replacePending: boolean
+  replacePending: boolean,
+  waitForResume: WaitForResume
 ): Promise<T | undefined> {
-  if (!client || activeHash.current !== queryHash) return undefined;
+  const activation = activeTable.current;
+  if (!client || activation?.hash !== queryHash) return undefined;
   const exactQuery = client.getQueryCache().get<ReadResult<T>>(queryHash);
   if (!exactQuery) return undefined;
+  let resume = waitForResume?.();
+  const deferred = Boolean(resume);
+  while (resume) {
+    await resume;
+    if (activeTable.current !== activation) return undefined;
+    resume = waitForResume?.();
+  }
+  const isCurrent = () =>
+    activeTable.current === activation && client.getQueryCache().get(queryHash) === exactQuery;
+  if (!isCurrent()) return undefined;
   if (replacePending) {
     await client.cancelQueries({ queryKey: exactQuery.queryKey, exact: true });
   }
-  if (activeHash.current !== queryHash || client.getQueryCache().get(queryHash) !== exactQuery)
-    return undefined;
+  if (!isCurrent()) return undefined;
   try {
-    const result = await exactQuery.fetch(undefined, { cancelRefetch: true });
-    return activeHash.current === queryHash && 'data' in result ? result.data : undefined;
+    const result = await exactQuery.fetch(undefined, { cancelRefetch: !deferred });
+    return isCurrent() && 'data' in result ? result.data : undefined;
   } catch {
     return undefined;
   }
@@ -143,15 +75,21 @@ async function refreshTable<T>(
 
 async function replaceTableData<T>(
   client: QueryClient | undefined,
-  activeHash: ActiveTable,
+  activeTable: ActiveTable,
   queryHash: string,
   queryKey: QueryKey,
-  data: T
+  data: T,
+  waitForResume: WaitForResume
 ) {
-  if (activeHash.current !== queryHash || !client) return;
+  const activation = activeTable.current;
+  if (activation?.hash !== queryHash || !client) return;
+  const exactQuery = client.getQueryCache().get<ReadResult<T>>(queryHash);
+  if (!exactQuery) return;
   await client.cancelQueries({ queryKey, exact: true });
-  if (activeHash.current === queryHash && client.getQueryState(queryKey)) {
+  if (activeTable.current === activation && client.getQueryCache().get(queryHash) === exactQuery) {
     client.setQueryData<ReadResult<T>>(queryKey, () => ({ data }));
+    // Keep the action busy until its saved result can be displayed.
+    await waitForResume?.();
   }
 }
 
@@ -196,13 +134,13 @@ export function useStudioTableQuery<T>(
   const client = context?.client ?? standaloneClient;
   const queryKey = [context?.scope ?? null, ...key];
   const queryHash = hashKey(queryKey);
-  const activeHash = useRef<string | null>(null);
+  const activeTable = useRef<ActiveTable['current']>(null);
   useLayoutEffect(() => {
-    activeHash.current = canRead ? queryHash : null;
+    activeTable.current = available ? { hash: queryHash } : null;
     return () => {
-      activeHash.current = null;
+      activeTable.current = null;
     };
-  }, [canRead, queryHash]);
+  }, [available, queryHash]);
   const query = useQuery<ReadResult<T>>(
     {
       queryKey,
@@ -213,12 +151,15 @@ export function useStudioTableQuery<T>(
   );
   const visibleResult = useDisplayedTableResult(queryHash, canRead, paused, query.data);
   const { data, error } = readTableView(available, visibleResult, query.error);
+  const waitForResume = context?.waitForResume;
   const refresh = useCallback(
-    (replacePending = false) => refreshTable<T>(client, activeHash, queryHash, replacePending),
-    [client, queryHash]
+    (replacePending = false) =>
+      refreshTable<T>(client, activeTable, queryHash, replacePending, waitForResume),
+    [client, queryHash, waitForResume]
   );
   const refetch = useCallback(async () => (await refresh()) !== undefined, [refresh]);
-  const replaceData = (data: T) => replaceTableData(client, activeHash, queryHash, queryKey, data);
+  const replaceData = (data: T) =>
+    replaceTableData(client, activeTable, queryHash, queryKey, data, waitForResume);
   return {
     data,
     dataUpdatedAt: available ? query.dataUpdatedAt : 0,
@@ -226,22 +167,9 @@ export function useStudioTableQuery<T>(
     isAvailable: available,
     state:
       data !== undefined ? ('ready' as const) : error ? ('error' as const) : ('loading' as const),
-    isFetching: canRead && query.isFetching,
+    isFetching: available && query.isFetching,
     refresh,
     refetch,
     replaceData,
   };
-}
-
-export function useStudioTableInvalidation() {
-  const context = useContext(TableQueryContext);
-  const client = context?.client;
-  const scope = context?.scope;
-  return useCallback(
-    (key: QueryKey, refetchActive = true) => {
-      if (!client || scope == null) return Promise.resolve();
-      return invalidateTableQueries(client, [scope, ...key], refetchActive);
-    },
-    [client, scope]
-  );
 }

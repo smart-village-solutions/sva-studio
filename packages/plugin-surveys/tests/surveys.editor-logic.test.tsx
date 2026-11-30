@@ -33,6 +33,7 @@ describe('useSurveyEditorController', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    getSurveyMock.mockReset();
   });
 
   it.each([false, true, 'default'] as const)(
@@ -262,7 +263,7 @@ describe('useSurveyEditorController', () => {
     });
   });
 
-  it('accepts reordered translations and preserves results when edit saves omit them', async () => {
+  it('waits for session verification before saving and preserves existing survey results', async () => {
     const navigateToContentList = vi.fn(async () => undefined);
     const existing = {
       id: 'survey-1',
@@ -285,12 +286,10 @@ describe('useSurveyEditorController', () => {
         questions: [],
       },
     };
-    getSurveyMock
-      .mockResolvedValueOnce(existing)
-      .mockResolvedValueOnce({
-        ...existing,
-        title: { en: 'Existing survey', de: 'Bestandsumfrage' },
-      });
+    getSurveyMock.mockResolvedValueOnce(existing).mockResolvedValue({
+      ...existing,
+      title: { en: 'Existing survey', de: 'Bestandsumfrage' },
+    });
     updateSurveyMock.mockResolvedValue({
       id: 'survey-1',
       title: { de: 'Bestandsumfrage aktualisiert' },
@@ -307,46 +306,67 @@ describe('useSurveyEditorController', () => {
       updatedAt: '2026-07-02T09:00:00.000Z',
     });
 
-    const { result } = renderHook(() => {
-      const methods = useForm<SurveyDetailFormValues>({
-        defaultValues: {
-          title: '',
-          basis: {
-            status: 'DRAFT',
-            startAt: '',
-            endAt: '',
-            targetAreaIds: [],
+    let paused = false;
+    const { result, rerender } = renderHook(
+      () => {
+        const methods = useForm<SurveyDetailFormValues>({
+          defaultValues: {
+            title: '',
+            basis: {
+              status: 'DRAFT',
+              startAt: '',
+              endAt: '',
+              targetAreaIds: [],
+            },
+            content: {
+              shortDescription: '',
+              description: '',
+              isAnonymous: false,
+              showResultsInApp: false,
+              resultVisibility: 'NONE',
+              privacyNotice: '',
+              transparencyNotice: '',
+              questions: [],
+            },
           },
-          content: {
-            shortDescription: '',
-            description: '',
-            isAnonymous: false,
-            showResultsInApp: false,
-            resultVisibility: 'NONE',
-            privacyNotice: '',
-            transparencyNotice: '',
-            questions: [],
-          },
-        },
-      });
+        });
 
-      return useSurveyEditorController({
-        mode: 'edit',
-        contentId: 'survey-1',
-        methods,
-        pt,
-        navigateToCreatedDetail: navigateToContentList,
-        actingPrincipalType: 'organization',
-      });
-    });
+        return useSurveyEditorController({
+          mode: 'edit',
+          contentId: 'survey-1',
+          methods,
+          pt,
+          navigateToCreatedDetail: navigateToContentList,
+          actingPrincipalType: 'organization',
+        });
+      },
+      {
+        wrapper: ({ children }) => (
+          <StudioTableQueryProvider scope={1} paused={paused}>
+            {children}
+          </StudioTableQueryProvider>
+        ),
+      }
+    );
 
     await waitFor(() => {
       expect(result.current.loadedItem?.id).toBe('survey-1');
       expect(result.current.loadedItem?.results?.participationCount).toBe(4);
     });
 
+    paused = true;
+    rerender();
+    let saving!: Promise<void>;
     await act(async () => {
-      await result.current.submit();
+      saving = result.current.submit();
+    });
+    expect(getSurveyMock).toHaveBeenCalledOnce();
+    expect(updateSurveyMock).not.toHaveBeenCalled();
+
+    paused = false;
+    rerender();
+    await act(async () => {
+      await saving;
     });
 
     expect(updateSurveyMock).toHaveBeenCalledOnce();

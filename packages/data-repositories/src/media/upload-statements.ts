@@ -147,7 +147,7 @@ SET storage_key = $3,
 WHERE instance_id = $1
   AND id = $2::uuid
   AND status = 'pending'
-  AND storage_key = $5
+  AND storage_key IN ($5, $3)
 RETURNING id;
 `,
   values: [

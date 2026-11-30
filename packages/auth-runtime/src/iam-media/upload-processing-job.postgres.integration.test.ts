@@ -230,16 +230,20 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
       return ready;
     };
 
-    const waitForAssetLock = async () => {
+    const waitForLockOn = async (table: string) => {
       for (let attempt = 0; attempt < 200; attempt++) {
-        const result = await pool.query(`SELECT 1 FROM pg_stat_activity
+        const result = await pool.query(
+          `SELECT 1 FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND query LIKE '%iam.media_assets%'`);
+            AND query LIKE $1`,
+          [`%${table}%`]
+        );
         if (result.rowCount) return;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      throw new Error('fixture_expected_asset_lock');
+      throw new Error('fixture_expected_lock');
     };
+    const waitForAssetLock = () => waitForLockOn('iam.media_assets');
 
     it('keeps expired readback evidence only while its gallery reservation is unresolved', async () => {
       const operationExternalId = randomUUID();
@@ -818,6 +822,45 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
         await client.query('ROLLBACK');
         client.release();
         await deleting;
+      }
+    });
+
+    // #2265: a double submit of the same scan-enabled retry must not see a misleading 409, while
+    // a stale retry that still decided on the public intake cannot move the session back.
+    it('lets an identical concurrent retry share the move into quarantine and rejects a stale one', async () => {
+      const publicKey = `${tenant}/${assetId}.jpg`;
+      const quarantineKey = `.quarantine/${tenant}/${assetId}/${sessionId}`;
+      const refresh = (
+        media: Pick<ReturnType<typeof createMediaRepository>, 'refreshPendingUploadSession'>,
+        storageKey: string
+      ) =>
+        media.refreshPendingUploadSession({
+          instanceId: tenant,
+          sessionId,
+          expectedStorageKey: publicKey,
+          storageKey,
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        });
+      const client = await pool.connect();
+      let concurrent: Promise<boolean> | undefined;
+      try {
+        await client.query('BEGIN');
+        expect(await refresh(repositoryForClient(client), quarantineKey)).toBe(true);
+        concurrent = withRepositories(tenant, ({ media }) => refresh(media, quarantineKey));
+        await waitForLockOn('iam.media_upload_sessions');
+        await client.query('COMMIT');
+        expect(await concurrent).toBe(true);
+        expect(await withRepositories(tenant, ({ media }) => refresh(media, publicKey))).toBe(
+          false
+        );
+        const session = await withRepositories(tenant, ({ media }) =>
+          media.getUploadSessionById(tenant, sessionId)
+        );
+        expect(session).toMatchObject({ status: 'pending', storageKey: quarantineKey });
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+        await concurrent;
       }
     });
 

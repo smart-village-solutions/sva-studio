@@ -120,7 +120,6 @@ const persistDraft = async (
         ...actor,
         document: createTourDraftDocument,
         operationName: 'SvaMainserverCreateTourDraft',
-        editorialAudio: true,
         variables: input,
         allowRetry: false,
       },

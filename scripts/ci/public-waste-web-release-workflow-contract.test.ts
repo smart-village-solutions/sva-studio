@@ -20,6 +20,14 @@ describe('public Waste Web release workflow', () => {
     expect(workflow).toContain('fail-fast: false');
   });
 
+  it('builds the script typecheck prerequisite before checking scripts on a fresh runner', () => {
+    const build = 'pnpm nx run auth-runtime:build';
+    const typecheck = 'pnpm exec tsc -p tsconfig.scripts.json --noEmit';
+    expect(workflow).toContain(build);
+    expect(workflow).toContain(typecheck);
+    expect(workflow.indexOf(build)).toBeLessThan(workflow.indexOf(typecheck));
+  });
+
   it('keeps the two configured release targets isolated by GitHub Environment', () => {
     expect(workflow).toContain('environment: web-waste-calendar');
     expect(workflow).toContain('environment: web-waste-calendar-frankfurt-oder');

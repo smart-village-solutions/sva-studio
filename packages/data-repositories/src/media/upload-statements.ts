@@ -135,6 +135,7 @@ LIMIT 1;
 export const refreshPendingUploadSessionStatement = (input: {
   readonly instanceId: string;
   readonly sessionId: string;
+  readonly expectedStorageKey: string;
   readonly storageKey: string;
   readonly expiresAt?: string;
 }): SqlStatement => ({
@@ -146,9 +147,16 @@ SET storage_key = $3,
 WHERE instance_id = $1
   AND id = $2::uuid
   AND status = 'pending'
+  AND storage_key = $5
 RETURNING id;
 `,
-  values: [input.instanceId, input.sessionId, input.storageKey, input.expiresAt ?? null],
+  values: [
+    input.instanceId,
+    input.sessionId,
+    input.storageKey,
+    input.expiresAt ?? null,
+    input.expectedStorageKey,
+  ],
 });
 
 export const getUploadSessionByAssetIdStatement = (

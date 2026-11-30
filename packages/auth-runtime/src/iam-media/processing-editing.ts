@@ -18,13 +18,16 @@ type EditingData = Readonly<{
   source?: { body: Uint8Array; contentType: string; extension: string };
 }>;
 
-export const getMediaEditingIntakeKeys = (asset: {
+/** Intake objects every terminal upload path deletes, besides the session's own intake. */
+export const getMediaUploadIntakeKeys = (asset: {
   technical?: Readonly<Record<string, unknown>>;
 }): readonly string[] => [
   ...new Set(
-    [asset.technical?.editingSourceIntakeKey, asset.technical?.editingOutputIntakeKey].filter(
-      (key): key is string => typeof key === 'string'
-    )
+    [
+      asset.technical?.editingSourceIntakeKey,
+      asset.technical?.editingOutputIntakeKey,
+      asset.technical?.supersededIntakeKey,
+    ].filter((key): key is string => typeof key === 'string')
   ),
 ];
 
@@ -85,7 +88,10 @@ export const prepareMediaEditingData = async (input: {
   };
 };
 
-/** Remove only an asset's own private editing files, after its primary objects. */
+/**
+ * Remove an asset's own private editing files and recorded upload intakes, including a
+ * superseded public intake, after its primary objects.
+ */
 export const deleteMediaEditingObjects = async (
   storage: Pick<MediaStoragePort, 'deleteObject'>,
   instanceId: string,
@@ -96,7 +102,7 @@ export const deleteMediaEditingObjects = async (
   }
 ): Promise<void> => {
   const keys = new Set([
-    ...getMediaEditingIntakeKeys(asset),
+    ...getMediaUploadIntakeKeys(asset),
     ...(asset.editingSourceKey ? [asset.editingSourceKey] : []),
   ]);
   keys.delete(asset.storageKey);

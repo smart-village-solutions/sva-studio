@@ -1,5 +1,5 @@
 import type { MediaService } from './service.js';
-import { getMediaEditingIntakeKeys } from './processing-editing.js';
+import { getMediaUploadIntakeKeys } from './processing-editing.js';
 import type { MediaHttpHandlerDeps } from './http-support.js';
 import type {
   MediaUploadFailure,
@@ -130,7 +130,7 @@ export const markProcessingFailure = async (input: {
     [
       ...new Set([
         String(input.uploadSession.storageKey),
-        ...getMediaEditingIntakeKeys(input.asset),
+        ...getMediaUploadIntakeKeys(input.asset),
       ]),
     ].map((storageKey) =>
       input.deps.storagePort.deleteObject({

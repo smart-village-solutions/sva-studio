@@ -165,13 +165,28 @@ const retryExistingUpload = async (
     asset.id,
     uploadSession.id
   );
+  // Scanning was enabled after the first initialization: the unscanned public intake is
+  // superseded. It is deleted now and, because its signed URL may still be used, again
+  // together with the other intakes once the upload ends.
+  const supersededIntakeKey =
+    !isPrivateMediaStorageKey(uploadSession.storageKey) &&
+    isPrivateMediaStorageKey(upload.storageKey)
+      ? uploadSession.storageKey
+      : undefined;
   const refreshed = await input.deps.withMediaService(input.instanceId, async (service) => {
     const pending = await service.refreshPendingUploadSession({
       instanceId: input.instanceId,
       sessionId: uploadSession.id,
+      expectedStorageKey: uploadSession.storageKey,
       storageKey: upload.storageKey,
       expiresAt: upload.expiresAt,
     });
+    if (pending && supersededIntakeKey)
+      await service.upsertAsset({
+        ...asset,
+        storageKey: upload.storageKey,
+        technical: { ...asset.technical, supersededIntakeKey },
+      });
     if (pending && input.data.editing)
       await service.upsertAsset({
         ...asset,
@@ -192,6 +207,16 @@ const retryExistingUpload = async (
       getRequestId(),
       { reason: 'content_save_upload_session_not_pending' }
     );
+  }
+  if (supersededIntakeKey) {
+    try {
+      await storagePort.deleteObject({
+        instanceId: input.instanceId,
+        storageKey: supersededIntakeKey,
+      });
+    } catch {
+      /* The recorded key keeps this deletion part of the terminal intake cleanup. */
+    }
   }
   return jsonResponse(
     200,

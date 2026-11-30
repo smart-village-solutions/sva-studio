@@ -14,6 +14,7 @@ import { createMediaHttpHandlers } from './core.js';
 import { createMediaInventoryScanHandler } from './inventory-scan-job.js';
 import { createS3MediaStoragePort } from './storage-s3.js';
 import { createMediaUploadProcessingService } from './processing.js';
+import { createMediaUploadProcessingHandler } from './upload-processing-job.js';
 import { mp3WithoutTags } from '../../tests/iam-media-mp3.test-fixtures.js';
 import type { MediaAssetRecord, MediaUploadSessionRecord } from '@sva/data-repositories';
 
@@ -474,14 +475,19 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
       },
       30000
     );
-    // One content-save draft initialized, retried and completed through the real HTTP handlers
-    // (#1952). Only the job queue is replaced: it claims the session and runs real processing.
+    // One content-save draft initialized, retried, completed or abandoned through the real HTTP
+    // handlers (#1952, #2265). Only the job queue is replaced: it runs the real upload job.
     const createContentSaveDraft = (body: Uint8Array) => {
       const operationId = crypto.randomUUID();
       const draftId = crypto.randomUUID();
       const ctx = { user: { id: 'actor', instanceId: 'tenant-a' } } as never;
-      const { records, finalized, failed, run } = createUploadRecords();
-      let processed: Awaited<ReturnType<typeof run>> | undefined;
+      const records: {
+        asset?: MediaAssetRecord;
+        session?: MediaUploadSessionRecord;
+        variants: { storageKey: string }[];
+      } = { variants: [] };
+      const uploads: { uploadUrl: string; headers?: Record<string, string> }[] = [];
+      let processed: unknown;
       const service = {
         getContentSaveOperation: async () => ({ id: operationId, status: 'uploading' }),
         getProvisionalAssetByDraft: async () => records.asset ?? null,
@@ -503,10 +509,12 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         upsertUploadSession: async (session: MediaUploadSessionRecord) => {
           records.session = session;
         },
-        // Mirrors the repository: only the addressed pending session receives a new intake.
+        // Mirrors the repository: only the addressed pending session still on the expected
+        // intake receives a new one.
         refreshPendingUploadSession: async (input: {
           instanceId: string;
           sessionId: string;
+          expectedStorageKey: string;
           storageKey: string;
           expiresAt: string;
         }) => {
@@ -514,7 +522,8 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
           if (
             session?.instanceId !== input.instanceId ||
             session.id !== input.sessionId ||
-            session.status !== 'pending'
+            session.status !== 'pending' ||
+            session.storageKey !== input.expectedStorageKey
           )
             return false;
           records.session = {
@@ -524,9 +533,33 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
           };
           return true;
         },
+        claimUploadSession: async () => {
+          records.session = { ...present(records.session), claimToken: crypto.randomUUID() };
+          return records.session;
+        },
+        lockUploadSessionClaim: async (input: { claimToken: string }) =>
+          records.session?.claimToken === input.claimToken,
+        lockOpenContentSaveOperationForUpload: async () => true,
+        tryApplyStorageUsageWithinQuota: async () => true,
+        upsertVariant: async (_instanceId: string, variant: { storageKey: string }) => {
+          records.variants.push(variant);
+        },
+        listAssetsByOperation: async () => (records.asset ? [records.asset] : []),
+        listVariantsByAssetId: async () => records.variants,
+        markContentSaveOperationAbandonPending: async () => true,
+        finalizeContentSaveOperationCleanup: async () => true,
       };
+      const withMediaService = async <T>(_instanceId: string, work: (s: never) => Promise<T>) =>
+        work(service as never);
+      const processUpload = createMediaUploadProcessingHandler({
+        withMediaService,
+        resolveStoragePort: async () => storage,
+        createId: () => crypto.randomUUID(),
+        emitAuditEvent: async () => undefined,
+        getJobAttempts: async () => 1,
+      });
       const handlers = createMediaHttpHandlers({
-        withMediaService: async (_instance, work) => work(service as never),
+        withMediaService,
         storagePort: storage,
         authorizeAction: async () => ({
           ok: true,
@@ -536,9 +569,18 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         createId: () => crypto.randomUUID(),
         now: () => new Date().toISOString(),
         emitAuditEvent: async () => undefined,
-        scheduleUploadProcessing: async () => {
+        scheduleUploadProcessing: async ({ uploadSessionId }) => {
           records.session = { ...present(records.session), status: 'uploaded' };
-          processed = await run();
+          processed = await processUpload({
+            job: {
+              id: uploadSessionId,
+              instanceId: 'tenant-a',
+              attempts: 0,
+              maxAttempts: 5,
+              inputPayload: { uploadSessionId },
+            },
+            progressReporter: { reportProgress: async () => undefined },
+          } as never).catch((error: Error) => ({ error: error.message }));
           return 'queued';
         },
       });
@@ -558,7 +600,9 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
           }),
           ctx
         );
-        await putUpload((await response.json()).data, body);
+        const upload = (await response.json()).data;
+        uploads.push(upload);
+        await putUpload(upload, body);
         return { status: response.status, storageKey: present(records.session).storageKey };
       };
       const completeUpload = async () => {
@@ -571,19 +615,28 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         );
         return { status: response.status, processed };
       };
+      const abandon = () =>
+        handlers.abandonContentSaveOperation(
+          new Request(
+            `http://localhost/api/v1/iam/media/content-save-operations/${operationId}/abandon`,
+            { method: 'POST', body: JSON.stringify({ instanceId: 'tenant-a' }) }
+          ),
+          ctx
+        );
       return {
         initializeUpload,
         completeUpload,
-        finalized,
-        failed,
+        abandon,
+        uploads,
         getAsset: () => present(records.asset),
+        getSession: () => present(records.session),
       };
     };
-    const listPublicKeys = async (prefix: string) =>
+    const listKeys = async (bucket: string, prefix: string) =>
       (
-        (await s3.send(new ListObjectsV2Command({ Bucket: 'studio-public', Prefix: prefix })))
-          .Contents ?? []
+        (await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix }))).Contents ?? []
       ).map((object) => object.Key);
+    const listPublicKeys = (prefix: string) => listKeys('studio-public', prefix);
     const withScanSwitch = async <T>(enabled: boolean, work: () => Promise<T>) => {
       vi.stubEnv('MEDIA_SCAN_ENABLED', String(enabled));
       try {
@@ -609,8 +662,8 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
 
         const completed = await withScanSwitch(scanAtRetry, draft.completeUpload);
         expect(completed.status).toBe(202);
-        expect(completed.processed?.ok).toBe(true);
-        expect(draft.finalized).toHaveBeenCalledOnce();
+        expect(completed.processed).toEqual({ resultPayload: { plugin: { assetId } } });
+        expect(draft.getAsset().processingStatus).toBe('ready');
         expect(draft.getAsset().technical.scanStatus).toBe('clean');
         expect(draft.getAsset().storageKey).toMatch(/^tenant-a\/variants\//);
         expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
@@ -626,20 +679,16 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
 
       const completed = await withScanSwitch(false, draft.completeUpload);
       expect(completed.status).toBe(202);
-      expect(completed.processed).toEqual({
-        ok: false,
-        status: 422,
-        errorCode: 'media_scan_infected',
+      expect(completed.processed).toEqual({ error: 'media_scan_infected' });
+      expect(draft.getAsset()).toMatchObject({
+        uploadStatus: 'blocked',
+        processingStatus: 'failed',
+        technical: { lastError: { code: 'media_scan_infected' } },
       });
-      expect(draft.finalized).not.toHaveBeenCalled();
-      expect(draft.failed).toHaveBeenCalledOnce();
-      expect(draft.failed).toHaveBeenCalledWith(
-        expect.objectContaining({
-          errorCode: 'media_scan_infected',
-          uploadSession: expect.objectContaining({ storageKey: initialized.storageKey }),
-        })
-      );
-      // Intake deletion belongs to the job cleanup; until then the bytes stay private.
+      expect(draft.getSession()).toMatchObject({
+        status: 'failed',
+        storageKey: initialized.storageKey,
+      });
       expect((await fetch(`${endpoint}/studio-intake/${retried.storageKey}`)).status).toBe(403);
       expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
       expect(await listPublicKeys(`tenant-a/variants/${assetId}/`)).toEqual([]);
@@ -652,8 +701,75 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
       expect(retried).toEqual({ status: 200, storageKey: initialized.storageKey });
       const completed = await withScanSwitch(false, draft.completeUpload);
       expect(completed.status).toBe(202);
-      expect(completed.processed?.ok).toBe(true);
+      expect(completed.processed).toEqual({
+        resultPayload: { plugin: { assetId: draft.getAsset().id } },
+      });
       expect(draft.getAsset().technical.scanStatus).toBeUndefined();
+      // The unscanned public intake is the published original here and must stay in place.
+      expect(draft.getAsset().storageKey).toBe(initialized.storageKey);
+      expect(await listPublicKeys(initialized.storageKey)).toEqual([initialized.storageKey]);
+    }, 30000);
+    // #2265: scanning is switched on while a draft still holds its unscanned public intake.
+    const retryPublicDraftIntoQuarantine = async (body: Uint8Array) => {
+      const draft = createContentSaveDraft(body);
+      const initialized = await withScanSwitch(false, draft.initializeUpload);
+      const assetId = draft.getAsset().id;
+      expect(initialized).toEqual({ status: 201, storageKey: `tenant-a/originals/${assetId}.jpg` });
+      const publicIntake = `${endpoint}/studio-public/${initialized.storageKey}`;
+      expect((await fetch(publicIntake)).status).toBe(200);
+
+      const retried = await withScanSwitch(true, draft.initializeUpload);
+      expect(retried).toEqual({
+        status: 200,
+        storageKey: `.quarantine/tenant-a/${assetId}/${draft.getSession().id}`,
+      });
+      // The retry deletes the unscanned public copy at once ...
+      expect((await fetch(publicIntake)).status).not.toBe(200);
+      // ... but the first signed URL stays valid, so a late write can recreate it.
+      await putUpload(draft.uploads[0], body);
+      expect((await fetch(publicIntake)).status).toBe(200);
+      return { draft, assetId, publicIntake, quarantineIntake: retried.storageKey };
+    };
+    it('removes the superseded public intake once the scanned original is published', async () => {
+      const { draft, assetId, publicIntake } = await retryPublicDraftIntoQuarantine(original);
+
+      const completed = await withScanSwitch(true, draft.completeUpload);
+      expect(completed.processed).toEqual({ resultPayload: { plugin: { assetId } } });
+      const asset = draft.getAsset();
+      expect(asset).toMatchObject({
+        processingStatus: 'ready',
+        technical: { scanStatus: 'clean' },
+      });
+      expect(asset.storageKey).toMatch(new RegExp(`^tenant-a/variants/${assetId}/`));
+      const published = await fetch(`${endpoint}/studio-public/${asset.storageKey}`);
+      expect(Buffer.from(await published.arrayBuffer())).toEqual(original);
+
+      expect((await fetch(publicIntake)).status).not.toBe(200);
+      expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
+      expect(await listKeys('studio-intake', `.quarantine/tenant-a/${assetId}/`)).toEqual([]);
+    }, 30000);
+    it('rejects infected bytes after the retry and leaves no public copy of the draft', async () => {
+      const { draft, assetId, publicIntake } = await retryPublicDraftIntoQuarantine(eicar);
+
+      const completed = await withScanSwitch(true, draft.completeUpload);
+      expect(completed.processed).toEqual({ error: 'media_scan_infected' });
+      expect(draft.getAsset()).toMatchObject({
+        uploadStatus: 'blocked',
+        processingStatus: 'failed',
+      });
+
+      expect((await fetch(publicIntake)).status).not.toBe(200);
+      expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
+      expect(await listPublicKeys(`tenant-a/variants/${assetId}/`)).toEqual([]);
+    }, 30000);
+    it('removes the superseded public and the quarantine intake when the draft is abandoned', async () => {
+      const { draft, assetId, publicIntake } = await retryPublicDraftIntoQuarantine(original);
+
+      expect((await draft.abandon()).status).toBe(200);
+
+      expect((await fetch(publicIntake)).status).not.toBe(200);
+      expect(await listPublicKeys(`tenant-a/originals/${assetId}`)).toEqual([]);
+      expect(await listKeys('studio-intake', `.quarantine/tenant-a/${assetId}/`)).toEqual([]);
     }, 30000);
     it('keeps protected originals and variants private and delivers only through signed URLs', async () => {
       const upload = await initialize(original, 'protected');

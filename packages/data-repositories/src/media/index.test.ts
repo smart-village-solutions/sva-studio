@@ -792,12 +792,13 @@ describe('media repository', () => {
     });
   });
 
-  it('refreshes upload retries only while the session remains pending', async () => {
+  it('refreshes upload retries only while the session remains pending on the expected intake', async () => {
     const { executor, statements } = createQueuedExecutor([[{ id: 'upload-1' }], []]);
     const repository = createMediaRepository(executor);
     const input = {
       instanceId: 'tenant-a',
       sessionId: 'upload-1',
+      expectedStorageKey: 'tenant-a/uploads/upload-1.bin',
       storageKey: 'tenant-a/uploads/upload-1-retry.bin',
       expiresAt: '2026-04-29T12:00:00.000Z',
     };
@@ -806,12 +807,14 @@ describe('media repository', () => {
     await expect(repository.refreshPendingUploadSession(input)).resolves.toBe(false);
 
     expect(statements[0]?.text).toContain("AND status = 'pending'");
+    expect(statements[0]?.text).toContain('AND storage_key = $5');
     expect(statements[0]?.text).toContain('RETURNING id');
     expect(statements[0]?.values).toEqual([
       'tenant-a',
       'upload-1',
       'tenant-a/uploads/upload-1-retry.bin',
       '2026-04-29T12:00:00.000Z',
+      'tenant-a/uploads/upload-1.bin',
     ]);
   });
 

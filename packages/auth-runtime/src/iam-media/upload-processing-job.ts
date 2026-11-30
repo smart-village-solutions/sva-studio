@@ -10,7 +10,7 @@ import { withMediaService, withMediaUploadJobRepositories } from './repository.j
 import { createConfiguredMediaStoragePortForInstance } from './storage-s3.js';
 import { cleanupReplacedClaimVariants } from './processing-variants.js';
 import { createMediaUploadProcessingService } from './processing.js';
-import { getMediaEditingIntakeKeys } from './processing-editing.js';
+import { getMediaUploadIntakeKeys } from './processing-editing.js';
 import { failClaimedUpload, finalizeProcessedUpload } from './upload-finalization.js';
 import type { MediaHttpHandlerDeps } from './http-support.js';
 import type { MediaService } from './service.js';
@@ -191,7 +191,7 @@ const cleanupUploadIntakes = async (
   session: UploadSession,
   asset: UploadAsset
 ): Promise<void> => {
-  for (const storageKey of new Set([session.storageKey, ...getMediaEditingIntakeKeys(asset)])) {
+  for (const storageKey of new Set([session.storageKey, ...getMediaUploadIntakeKeys(asset)])) {
     await storage.deleteObject({ instanceId, storageKey });
   }
 };

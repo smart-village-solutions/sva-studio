@@ -1,4 +1,4 @@
-import { invalidateSessionAccessSnapshot } from '@sva/plugin-sdk';
+import { beginSessionAccessRevalidation, invalidateSessionAccessSnapshot } from '@sva/plugin-sdk';
 
 type Listener = () => void;
 
@@ -17,7 +17,6 @@ export const subscribeToEffectiveAccessInvalidation = (listener: Listener): (() 
 };
 
 const notifyAccessChange = (): void => {
-  invalidateSessionAccessSnapshot();
   for (const listener of listeners) {
     listener();
   }
@@ -25,10 +24,12 @@ const notifyAccessChange = (): void => {
 
 export const requestEffectiveAccessInvalidation = (): void => {
   generation += 1;
+  invalidateSessionAccessSnapshot();
   notifyAccessChange();
 };
 
 export const requestEffectiveAccessRevalidation = (): void => {
   revalidationGeneration += 1;
+  beginSessionAccessRevalidation();
   notifyAccessChange();
 };

@@ -1,5 +1,6 @@
 import {
   readSessionAccessSnapshot,
+  readVerifiedSessionAccessSnapshot,
   subscribeSessionAccessSnapshot,
   type SessionAccessSnapshot,
 } from '@sva/plugin-sdk';
@@ -120,8 +121,9 @@ export const getWasteManagementNavigationContext = (access: SessionAccessSnapsho
     : null;
 
 export const captureWasteTourAssignmentWriteAccess = (contextKey: string) => {
-  const access = readSessionAccessSnapshot();
+  const access = readVerifiedSessionAccessSnapshot();
   if (
+    !access ||
     !canReadWasteManagement(access) ||
     !access.permissionActions.includes('waste-management.tours.manage') ||
     getWasteManagementContextKey(access) !== contextKey
@@ -129,7 +131,7 @@ export const captureWasteTourAssignmentWriteAccess = (contextKey: string) => {
     return null;
   }
 
-  return () => readSessionAccessSnapshot() === access;
+  return () => readVerifiedSessionAccessSnapshot() === access;
 };
 
 export const useWasteManagementUiAccess = (currentTab?: WasteManagementTabId) => {

@@ -1,5 +1,7 @@
 import type { EffectiveAccessSnapshot, MePermissionsResponse } from '@sva/iam-core';
+import { invalidateSessionAccessSnapshot } from '@sva/plugin-sdk';
 import React from 'react';
+import { flushSync } from 'react-dom';
 import {
   asIamError,
   fetchWithRequestTimeout,
@@ -127,6 +129,7 @@ type AccessLoadInput = Readonly<{
   readonly generationRef: React.MutableRefObject<number>;
   readonly resolvedAccessRef: React.MutableRefObject<ResolvedAccess | null>;
   readonly setSnapshot: React.Dispatch<React.SetStateAction<EffectiveAccessSnapshot>>;
+  readonly setCompletedRevalidation: React.Dispatch<React.SetStateAction<number | null>>;
 }>;
 
 function readPreviousContinuity(input: AccessLoadInput): string | null {
@@ -147,6 +150,15 @@ function readPreviousContinuity(input: AccessLoadInput): string | null {
     : null;
 }
 
+function isStaleAccessRequest(input: AccessLoadInput, generation: number, signal: AbortSignal) {
+  return (
+    signal.aborted ||
+    input.generationRef.current !== generation ||
+    getEffectiveAccessInvalidationGeneration() !== input.invalidationGeneration ||
+    getEffectiveAccessRevalidationGeneration() !== input.revalidationGeneration
+  );
+}
+
 export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => {
   const {
     auth,
@@ -160,6 +172,7 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
     generationRef,
     resolvedAccessRef,
     setSnapshot,
+    setCompletedRevalidation,
   } = input;
 
   React.useEffect(() => {
@@ -174,6 +187,7 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
         revalidationGeneration,
         continuityKey,
       };
+      setCompletedRevalidation(revalidationGeneration);
     };
 
     if (!auth.hasResolvedSession || auth.isRecoveringSession) {
@@ -195,7 +209,8 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
     }
 
     if (!auth.user.instanceId) {
-      resolveAccess(null);
+      resolveAccess(canRevalidateInBackground ? 'platform-roles' : null);
+      if (previousPermissions !== null) return;
       setSnapshot({
         status: 'ready',
         scope: { kind: 'platform', authGeneration: generation },
@@ -231,11 +246,7 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
 
     const abortController = new AbortController();
     if (previousPermissions === null) setSnapshot({ status: 'loading', scope, generation });
-    const superseded = () =>
-      abortController.signal.aborted ||
-      generationRef.current !== generation ||
-      getEffectiveAccessInvalidationGeneration() !== invalidationGeneration ||
-      getEffectiveAccessRevalidationGeneration() !== revalidationGeneration;
+    const superseded = () => isStaleAccessRequest(input, generation, abortController.signal);
     const userId = auth.user.id;
 
     void loadPermissionsWithRetry(instanceId, organizationId, abortController.signal)
@@ -244,11 +255,20 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
         const nextPermissions = canRevalidateInBackground
           ? getPermissionContinuityKey(payload, userId, organizationId)
           : null;
-        resolveAccess(nextPermissions);
         if (previousPermissions !== null && previousPermissions === nextPermissions) {
-          setSnapshot((current) => ({ ...current }));
+          resolveAccess(nextPermissions);
           return;
         }
+        if (previousPermissions !== null) {
+          // Commit the access boundary before republishing rights with the same action names.
+          resolvedAccessRef.current = null;
+          flushSync(() => {
+            invalidateSessionAccessSnapshot();
+            setSnapshot({ status: 'loading', scope, generation });
+          });
+          if (superseded()) return;
+        }
+        resolveAccess(nextPermissions);
         setSnapshot({
           status: 'ready',
           scope,

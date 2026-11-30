@@ -61,9 +61,18 @@ const usePublishSessionAccessSnapshot = (
   subjectId: string | undefined,
   instanceId: string | undefined,
   organizationId: string | null,
-  snapshotIsCurrent: boolean
+  snapshotIsCurrent: boolean,
+  keepPageDuringRevalidation: boolean,
+  invalidationGeneration: number,
+  revalidationGeneration: number
 ): void => {
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    if (
+      keepPageDuringRevalidation ||
+      getEffectiveAccessInvalidationGeneration() !== invalidationGeneration ||
+      getEffectiveAccessRevalidationGeneration() !== revalidationGeneration
+    )
+      return;
     const isResolved = snapshotIsCurrent && snapshot.status === 'ready';
     publishSessionAccessSnapshot({
       isResolved,
@@ -85,7 +94,17 @@ const usePublishSessionAccessSnapshot = (
           : [],
       roles: snapshotIsCurrent && snapshot.status === 'ready' ? (roles ?? []) : [],
     });
-  }, [instanceId, organizationId, roles, snapshot, snapshotIsCurrent, subjectId]);
+  }, [
+    instanceId,
+    invalidationGeneration,
+    keepPageDuringRevalidation,
+    organizationId,
+    revalidationGeneration,
+    roles,
+    snapshot,
+    snapshotIsCurrent,
+    subjectId,
+  ]);
 };
 
 export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React.ReactNode }>) => {
@@ -109,6 +128,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     scope: { kind: 'platform', authGeneration: 0 },
     generation: 0,
   });
+  const [completedRevalidation, setCompletedRevalidation] = React.useState<number | null>(null);
 
   const assignedModulesKey = (auth.user?.assignedModules ?? []).join('\u0000');
   const platformRolesKey = (auth.user?.roles ?? []).join('\u0000');
@@ -135,6 +155,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     generationRef,
     resolvedAccessRef,
     setSnapshot,
+    setCompletedRevalidation,
   });
 
   const invalidate = React.useCallback(() => {
@@ -163,17 +184,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
   const snapshotIsCurrent =
     resolvedAccess?.scopeKey === currentScopeKey &&
     resolvedAccess.invalidationGeneration === invalidationGeneration;
-  const revalidating = resolvedAccess?.revalidationGeneration !== revalidationGeneration;
-
-  usePublishSessionAccessSnapshot(
-    snapshot,
-    auth.user?.roles,
-    auth.user?.id,
-    auth.user?.instanceId,
-    organizationContext.context?.activeOrganizationId ?? null,
-    snapshotIsCurrent && !revalidating && !auth.isRecoveringSession
-  );
-
+  const revalidating = completedRevalidation !== revalidationGeneration;
   const isCurrent =
     snapshotIsCurrent &&
     !auth.isLoading &&
@@ -182,12 +193,34 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     !organizationContext.isLoading &&
     !organizationContext.isUpdating &&
     !organizationContext.error;
+  const keepPageDuringRevalidation =
+    revalidating &&
+    isCurrent &&
+    snapshot.status === 'ready' &&
+    resolvedAccess?.continuityKey != null;
+  usePublishSessionAccessSnapshot(
+    snapshot,
+    auth.user?.roles,
+    auth.user?.id,
+    auth.user?.instanceId,
+    organizationContext.context?.activeOrganizationId ?? null,
+    snapshotIsCurrent && !revalidating && !auth.isRecoveringSession,
+    keepPageDuringRevalidation,
+    invalidationGeneration,
+    revalidationGeneration
+  );
+
+  const permissionActions = React.useMemo(() => collectPermissionActions(snapshot), [snapshot]);
+  const unscopedPermissionActions = React.useMemo(
+    () => collectGloballyAllowedPermissionActions(snapshot),
+    [snapshot]
+  );
   const value = React.useMemo<EffectiveAccessContextValue>(
     () => ({
       snapshot,
       isCurrent: isCurrent && !revalidating,
-      permissionActions: collectPermissionActions(snapshot),
-      unscopedPermissionActions: collectGloballyAllowedPermissionActions(snapshot),
+      permissionActions,
+      unscopedPermissionActions,
       decide: (requirement) =>
         evaluateUiAccess({
           isAuthenticated: auth.isAuthenticated,
@@ -197,7 +230,16 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
       invalidate,
       retry,
     }),
-    [auth.isAuthenticated, invalidate, isCurrent, revalidating, retry, snapshot]
+    [
+      auth.isAuthenticated,
+      invalidate,
+      isCurrent,
+      permissionActions,
+      revalidating,
+      retry,
+      snapshot,
+      unscopedPermissionActions,
+    ]
   );
 
   return React.createElement(
@@ -205,9 +247,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     { value },
     React.createElement(StudioTableQueryProvider, {
       scope:
-        isCurrent &&
-        snapshot.status === 'ready' &&
-        (!revalidating || resolvedAccess?.continuityKey != null)
+        isCurrent && snapshot.status === 'ready' && (!revalidating || keepPageDuringRevalidation)
           ? snapshot.generation
           : null,
       paused: revalidating,

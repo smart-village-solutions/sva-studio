@@ -265,9 +265,11 @@ export {
 } from './plugin-translations.js';
 export type { SessionAccessSnapshot } from './session-access.js';
 export {
+  beginSessionAccessRevalidation,
   invalidateSessionAccessSnapshot,
   publishSessionAccessSnapshot,
   readSessionAccessSnapshot,
+  readVerifiedSessionAccessSnapshot,
   resetSessionAccessSnapshot,
   subscribeSessionAccessSnapshot,
 } from './session-access.js';

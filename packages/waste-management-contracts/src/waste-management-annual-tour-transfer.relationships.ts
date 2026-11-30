@@ -1,3 +1,4 @@
+import { hasWasteTourDateShiftTarget } from './waste-management/master-data-tour-date-shifts.js';
 import type { WasteTourRecord } from './waste-management/master-data-tours.js';
 import type { WasteAnnualTourTransferSource } from './waste-management-annual-tour-transfer.contract.js';
 import {
@@ -100,7 +101,7 @@ type MappedShiftDates = Readonly<{
 }>;
 
 const mapYearSpecificShift = (
-  source: WasteAnnualTourTransferSource['tourDateShifts'][number],
+  source: WasteAnnualTourTransferSource['tourDateShifts'][number] & { readonly actualDate: string },
   input: AnnualRelationshipMappingInput
 ): MappedShiftDates => {
   const recurring = mapWasteAnnualRecurringShiftDates({
@@ -138,6 +139,7 @@ const mapYearSpecificShift = (
 
 const mapShifts = (input: AnnualRelationshipMappingInput) =>
   wasteAnnualRelationshipsFor(input.source.tourDateShifts, input.tour.id)
+    .filter(hasWasteTourDateShiftTarget)
     .filter((item) => !item.hasYear || isWasteAnnualDateInYear(item.originalDate, input.sourceYear))
     .map((source) => {
       const mapped = source.hasYear

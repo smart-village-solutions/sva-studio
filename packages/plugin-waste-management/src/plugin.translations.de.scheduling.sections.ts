@@ -68,6 +68,7 @@ export const wasteManagementPluginTranslationsDESchedulingSections = {
     deleteSelected: 'Markierte löschen',
   },
   create: {
+    effectiveDate: 'Aktuell geplanter Termin: {{date}}',
     scope: 'Typ des Ausweichtermins',
     scopeHint:
       'Legen Sie hier fest, ob der Ausweichtermin global wirkt oder zu einer konkreten Tour gehört.',
@@ -153,7 +154,7 @@ export const wasteManagementPluginTranslationsDESchedulingSections = {
     },
   },
   table: {
-    title: 'Ausweichtermine',
+    title: 'Terminänderungen',
     description:
       'Feiertagsregeln, globale und tourbezogene Ausweichtermine in einer gemeinsamen Tabelle.',
     ariaLabel: 'Tabelle der Abfall-Ausweichtermine',
@@ -168,7 +169,7 @@ export const wasteManagementPluginTranslationsDESchedulingSections = {
     globalContext: 'Alle Touren',
     validity: 'Gültigkeit',
     originalDate: 'Ursprünglicher Termin',
-    actualDate: 'Verschobener Termin',
+    actualDate: 'Ergebnis',
     reason: 'Grund',
     descriptionColumn: 'Beschreibung',
     followUpMode: 'Folgeeffekt',

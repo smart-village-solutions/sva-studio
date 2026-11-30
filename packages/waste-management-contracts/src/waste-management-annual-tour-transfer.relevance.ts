@@ -37,7 +37,9 @@ export const wasteAnnualTourRelationshipCounts = (
     isWasteAnnualDateInYear(item.pickupDate, sourceYear)
   ).length,
   shifts: wasteAnnualRelationshipsFor(source.tourDateShifts, tour.id).filter(
-    (item) => !item.hasYear || isWasteAnnualDateInYear(item.originalDate, sourceYear)
+    (item) =>
+      item.actualDate !== null &&
+      (!item.hasYear || isWasteAnnualDateInYear(item.originalDate, sourceYear))
   ).length,
   excluded: 0,
 });

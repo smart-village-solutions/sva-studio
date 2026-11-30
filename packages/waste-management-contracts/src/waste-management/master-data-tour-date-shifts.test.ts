@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  indexWasteTourPickupCancellations,
   isValidWasteIsoDateOnly,
   resolveEffectiveWasteTourDateShiftsForYear,
 } from './master-data-tour-date-shifts.js';
 
-const shift = (id: string, originalDate: string, actualDate: string, hasYear: boolean) => ({
+const shift = (id: string, originalDate: string, actualDate: string | null, hasYear: boolean) => ({
   id,
   tourId: 'tour-1',
   originalDate,
@@ -148,5 +149,25 @@ describe('resolveEffectiveWasteTourDateShiftsForYear', () => {
         Number.NaN
       )
     ).toEqual([]);
+  });
+});
+
+describe('indexWasteTourPickupCancellations', () => {
+  it('keeps the saved shift available while cancelling only its original, year-specific occurrence', () => {
+    const cancellation = shift('cancel', '2026-12-31', null, true);
+    const shifts = [
+      cancellation,
+      shift('move', '2026-12-31', '2027-01-02', true),
+      shift('invalid-annual', '2026-05-05', null, false),
+      shift('invalid-date', '2026-02-31', null, true),
+    ];
+    const indexed = indexWasteTourPickupCancellations(shifts);
+
+    expect(indexed.get('tour-1')).toEqual(new Map([['2026-12-31', cancellation]]));
+    expect(indexed.get('tour-1')?.has('2027-01-02')).toBe(false);
+    expect(indexed.has('tour-2')).toBe(false);
+    expect(resolveEffectiveWasteTourDateShiftsForYear(shifts, 2026)).toEqual([
+      expect.objectContaining({ id: 'move', actualDate: '2027-01-02' }),
+    ]);
   });
 });

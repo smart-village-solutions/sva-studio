@@ -103,7 +103,9 @@ const mapWasteAnnualRelativeDate = (input: {
   return mappedDate >= `${input.targetYear}-01-01` ? mappedDate : null;
 };
 
-type Shift = WasteAnnualTourTransferSource['tourDateShifts'][number];
+type Shift = WasteAnnualTourTransferSource['tourDateShifts'][number] & {
+  readonly actualDate: string;
+};
 
 const mapIntervalShiftOrigin = (input: {
   readonly source: Shift;

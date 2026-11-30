@@ -110,7 +110,9 @@ export const parseWasteManagementDataExchangeJson = (
   }
   const isLegacyTourEnvelope =
     profile.profileId === wasteManagementDataProfileIds.tours && value.formatVersion === '1.0.0';
-  if (value.formatVersion !== profile.formatVersion && !isLegacyTourEnvelope) {
+  const isLegacySchedulingEnvelope =
+    profile.profileId === wasteManagementDataProfileIds.dateShifts && value.formatVersion === '1.0.0';
+  if (value.formatVersion !== profile.formatVersion && !isLegacyTourEnvelope && !isLegacySchedulingEnvelope) {
     return unsupportedFormatVersion();
   }
 
@@ -129,6 +131,14 @@ export const parseWasteManagementDataExchangeJson = (
       issues,
       defaultedFields,
     });
+    if (normalized?.entityType === 'tourDateShift' && normalized.actualDate === null &&
+      (isLegacySchedulingEnvelope || normalized.hasYear === false || normalized.followUpMode != null)) {
+      issues.push({
+        code: 'invalid_field_type',
+        path: `records[${index}].actualDate`,
+        message: 'Ein Ausfall benötigt Profilversion 2, ein konkretes Datum und keinen Folgeeffekt.',
+      });
+    }
     return normalized === undefined ? [] : [normalized];
   });
   collectDuplicateRecordIssues(records, issues);

@@ -548,6 +548,62 @@ describe('public waste endpoints', () => {
     );
   });
 
+  it('omits the same cancelled pickup from the web calendar, PDF and iCal', async () => {
+    const loadCalendarEntries = ({ selection }: Pick<Parameters<typeof calculatePublicWasteCalendarEntries>[0], 'selection'>) =>
+      Promise.resolve(calculatePublicWasteCalendarEntries({
+        selection, referenceDate: '2026-06-01',
+        linkedTours: [{
+          linkId: 'link', locationId: 'location', tour: {
+            id: 'tour', name: 'Bio', recurrence: 'weekly',
+            firstDate: '2026-06-18', endDate: '2026-06-25',
+            fractions: [{ id: 'bio', label: 'Bioabfall' }],
+          },
+        }],
+        tourDateShifts: [
+          { id: 'shift', tourId: 'tour', originalDate: '2026-06-18', actualDate: '2026-06-19', hasYear: true },
+          { id: 'cancel', tourId: 'tour', originalDate: '2026-06-18', actualDate: null, hasYear: true },
+        ],
+        globalDateShifts: [],
+      }));
+    const repository = {
+      loadCalendarEntries,
+      loadSelectionSummary: vi.fn().mockResolvedValue('Musterstadt'),
+      loadReminderOptions: vi.fn().mockResolvedValue([]),
+    };
+    const selection = 'cityId=22222222-2222-4222-8222-222222222222&streetId=33333333-3333-4333-8333-333333333333&houseNumberId=44444444-4444-4444-8444-444444444444';
+    const buildDocument = vi.spyOn(wasteOutput, 'buildWasteCalendarPdfDocument');
+    const [web, pdf, ical] = await Promise.all([
+      handlePublicWasteCalendarRequest({
+        repository: {
+          ...repository,
+          loadCalendarEntriesForDates: async ({ selection, referenceDates }) =>
+            new Map(await Promise.all(referenceDates.map(async (date) =>
+              [date, await loadCalendarEntries({ selection })] as const
+            ))),
+        },
+        request: new Request(`https://example.invalid/public-waste/calendar?${selection}&referenceDate=2026-06-01`),
+      }),
+      handlePublicWastePdfRequest({
+        repository, request: new Request(`https://example.invalid/public-waste/pdf?${selection}&year=2026&fractionId=bio`),
+        loadPdfStaticConfig: vi.fn().mockResolvedValue({}),
+      }),
+      handlePublicWasteIcalRequest({
+        repository, request: new Request(`https://example.invalid/public-waste/calendar.ics?${selection}`),
+      }),
+    ]);
+    expect(web.status).toBe(200);
+    expect(pdf.status).toBe(200);
+    expect(ical.status).toBe(200);
+    expect((await web.json() as { listEntries: Array<{ date: string }> }).listEntries.map((entry) => entry.date))
+      .toEqual(['2026-06-25']);
+    expect(buildDocument).toHaveBeenCalledWith(expect.objectContaining({
+      pickups: [expect.objectContaining({ date: '2026-06-25' })],
+    }));
+    const feed = await ical.text();
+    expect(feed).toContain('DTSTART;VALUE=DATE:20260625');
+    expect(feed).not.toMatch(/DTSTART;VALUE=DATE:2026061[89]/);
+  });
+
   it('returns an iCal feed for the resolved calendar request', async () => {
     const response = await handlePublicWasteIcalRequest({
       repository: {

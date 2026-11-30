@@ -7,6 +7,7 @@ import {
   type WasteEmailReminderRepository,
 } from '../repositories.js';
 
+import { lockWasteReminderPlanning } from '../repositories/tour-pickup-cancellations.js';
 import type { WasteEmailReminderPlanningOrder } from '../repositories/email-reminders.js';
 import { buildMaterializedLocationTourPickupDates } from './waste-management-mainserver-sync.materialization.js';
 import {
@@ -58,8 +59,7 @@ const scheduleReminder = async (
 const withReminderPlanningLock = async <T>(client: SqlClient, work: () => Promise<T>): Promise<T> => {
   await client.query('BEGIN');
   try {
-    await client.query("SET LOCAL lock_timeout = '5s'");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext('waste-fraction-deletion'))");
+    await lockWasteReminderPlanning(client);
     const result = await work();
     await client.query('COMMIT');
     return result;

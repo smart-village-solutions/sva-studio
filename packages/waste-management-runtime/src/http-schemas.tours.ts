@@ -199,11 +199,12 @@ const updateWasteTourStatusBulkSchema = z
     }
   });
 
-const createWasteTourDateShiftSchema = z.object({
+const tourDateShiftInputSchema = z.object({
   id: z.string().trim().min(1),
   tourId: z.string().trim().min(1),
   originalDate: wasteTourDateSchema,
-  actualDate: wasteTourDateSchema,
+  actualDate: wasteTourDateSchema.nullable(),
+  expectedActualDate: wasteTourDateSchema.optional(),
   hasYear: z.boolean(),
   reasonType: z.enum(wasteManagementMasterDataContract.dateShiftReasonTypes).optional(),
   reasonKey: z.string().trim().min(1).optional(),
@@ -211,7 +212,19 @@ const createWasteTourDateShiftSchema = z.object({
   description: z.string().trim().min(1).optional(),
 });
 
-const updateWasteTourDateShiftSchema = createWasteTourDateShiftSchema.omit({ id: true });
+const isValidWasteTourDateShiftEffect = (input: Pick<z.infer<typeof tourDateShiftInputSchema>, 'actualDate' | 'hasYear' | 'followUpMode'>) =>
+  input.actualDate !== null || (input.hasYear && input.followUpMode === undefined);
+
+const cancellationIssue = {
+  path: ['actualDate'],
+  message: 'Ein Ausfall gilt nur für ein konkretes Datum und hat keinen Folgeeffekt.',
+};
+
+const createWasteTourDateShiftSchema = tourDateShiftInputSchema.refine(isValidWasteTourDateShiftEffect, cancellationIssue);
+const updateWasteTourDateShiftSchema = tourDateShiftInputSchema.omit({ id: true }).refine(
+  isValidWasteTourDateShiftEffect,
+  cancellationIssue
+);
 
 const createWasteGlobalDateShiftSchema = z.object({
   id: z.string().trim().min(1),

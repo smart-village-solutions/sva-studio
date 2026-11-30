@@ -157,6 +157,7 @@ export const useWasteSchedulingCreateRouteHydration = ({
       ...current,
       tourId: context.tourId,
       ...(context.originalDate ? { originalDate: context.originalDate } : {}),
+      ...(context.effectiveDate ? { expectedActualDate: context.effectiveDate } : {}),
     }));
     hydratedRef.current = true;
   }, [context, controller.loading, controller.setTourShiftForm, controller.tourShiftForm, search]);

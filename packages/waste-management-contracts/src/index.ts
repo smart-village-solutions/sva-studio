@@ -195,6 +195,7 @@ export type {
 } from './waste-management-master-data.js';
 export {
   buildWasteStreetKey,
+  indexWasteTourPickupCancellations,
   isValidWasteIsoDateOnly,
   isWasteTourValidityApplicable,
   isWasteTourGlobalDateShiftApplicable,

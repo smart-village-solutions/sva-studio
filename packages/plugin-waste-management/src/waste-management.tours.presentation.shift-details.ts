@@ -11,7 +11,7 @@ export type TourShiftDetail =
       id: string;
       source: 'tour' | 'global';
       originalDate: string;
-      actualDate: string;
+      actualDate: string | null;
       reasonType: ManualTourShift['reasonType'] | GlobalTourShift['reasonType'];
       reasonKey: string | undefined;
       description: string | undefined;
@@ -92,6 +92,6 @@ export const resolveTourShiftDetails = (
   return [...tourShifts, ...globalShifts, ...resolveHolidayShiftDetails(tour, scheduling)].sort(
     (left, right) =>
       left.originalDate.localeCompare(right.originalDate) ||
-      left.actualDate.localeCompare(right.actualDate)
+      (left.actualDate ?? '').localeCompare(right.actualDate ?? '')
   );
 };

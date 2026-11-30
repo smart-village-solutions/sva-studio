@@ -54,6 +54,15 @@ export const useWasteToursViewModel = (pt: Translate, search: WasteManagementSea
     state.tourForm.id,
   ]);
 
+  useEffect(() => {
+    if (!state.calendarOpen) return;
+    const refreshVisibleCalendar = () => {
+      if (document.visibilityState === 'visible') void refreshScheduling(true);
+    };
+    document.addEventListener('visibilitychange', refreshVisibleCalendar);
+    return () => document.removeEventListener('visibilitychange', refreshVisibleCalendar);
+  }, [state.calendarOpen, refreshScheduling]);
+
   return {
     ...state,
     tours: filterTours(state.overview?.tours ?? [], effectiveSearch),

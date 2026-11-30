@@ -173,6 +173,8 @@ Für den vollständigen Medieneditor akzeptiert [ADR-069](../adr/ADR-069-filerob
 - Git-Tags `waste-web-vX.Y.Z` sind die kanonische Freigabe für diese Bürgeroberfläche; ein Tag baut das Image einmal und verteilt denselben Tag über getrennte Jobs auf `web-waste-calendar` und `web-waste-calendar-frankfurt-oder`. Andere Branch- oder Studio-Releases dürfen diese Stacks nicht mitverändern.
 - Der Portainer-Updatepfad verändert ausschließlich `PUBLIC_WASTE_IMAGE_TAG` und belässt alle übrigen Stack-Variablen unverändert, damit Host, Datenbankpfad und PDF-Konfiguration operativ getrennt steuerbar bleiben.
 - Für diesen speziellen Bürger-Frontend-Stack ist bewusst das einfache SemVer-Tag-Modell führend; Digest-Pinning des Studio-Referenzpfads wird hier nicht auf den Waste-Web-Stack übertragen.
+- Bei ersatzlosen Abfuhrausfällen müssen alle öffentlichen Leser einer gemeinsam genutzten Waste-Datenbank NULL als Ausfall auswerten, bevor Studio oder Import erstmals einen solchen Wert speichern. Auch Studio- und Worker-Übergänge müssen vollständig sein. Der Rückfallstand muss nach dem ersten Ausfall dieselbe Auswertung unterstützen.
+- Der Waste-Schreibpfad gleicht wartende Erinnerungen in der Transaktion des Ausfalls ab. Der Planungslock und die Dispatch-Zeilensperre serialisieren konkurrierende Verarbeitung. Eine bereits zur Zustellung übernommene Erinnerung kann den Transport erreicht haben.
 
 ### Direkte Einbettung des öffentlichen Abfallkalenders
 

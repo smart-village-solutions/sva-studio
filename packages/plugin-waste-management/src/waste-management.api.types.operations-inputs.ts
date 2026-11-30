@@ -86,9 +86,10 @@ export type CreateWasteAnnualTourTransferInput = WasteAnnualTourTransferCreateIn
 
 export type CreateWasteManagementTourDateShiftInput = Readonly<{
   id: string;
+  expectedActualDate?: string;
   tourId: string;
   originalDate: string;
-  actualDate: string;
+  actualDate: string | null;
   hasYear: boolean;
   reasonType?: WasteDateShiftReasonType;
   reasonKey?: string;
@@ -99,7 +100,7 @@ export type CreateWasteManagementTourDateShiftInput = Readonly<{
 export type UpdateWasteManagementTourDateShiftInput = Readonly<{
   tourId: string;
   originalDate: string;
-  actualDate: string;
+  actualDate: string | null;
   hasYear: boolean;
   reasonType?: WasteDateShiftReasonType;
   reasonKey?: string;

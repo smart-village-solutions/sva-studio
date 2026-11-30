@@ -1,10 +1,26 @@
 import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { useId } from 'react';
+import { Link } from '@tanstack/react-router';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@sva/studio-ui-react';
+import { clearTourShiftCreateContext } from './waste-management.tour-shift-navigation.js';
 
 import type { WasteManagementSearchParams } from './search-params.js';
 import { WasteTourShiftCreateLink } from './waste-management.tour-shift-create-link.js';
 
-export type CalendarOccurrence = Readonly<{ shifted: boolean; originalDate: string | null }>;
+export type CalendarOccurrence = Readonly<{
+  shifted: boolean;
+  originalDate: string | null;
+  origins?: readonly string[];
+  cancellationId?: string;
+  cancelledOnly?: boolean;
+}>;
 
 const resolveCalendarDayClassName = (active: boolean, shifted: boolean): string => {
   if (!active) return 'border-transparent bg-transparent text-foreground';
@@ -41,22 +57,83 @@ const CalendarShiftLink = ({
   'occurrence' | 'canCreateShift' | 'search' | 'tourId' | 'tourName' | 'locale' | 'pt'
 > &
   Readonly<{ originalDate: string }>) => {
-  if (!occurrence || occurrence.shifted || !canCreateShift || !search || !tourId) return null;
-  return (
+  if (!occurrence || !canCreateShift || !search || !tourId) return null;
+
+  const effectiveDate = originalDate;
+  const format = (date: string) => formatCalendarDate(date, locale) ?? date;
+  const overlayClass =
+    'absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+  const origins = occurrence.cancelledOnly
+    ? []
+    : (occurrence.origins ?? [occurrence.originalDate ?? originalDate]);
+  const pickerLabel = pt('tours.yearCalendar.actions.chooseOccurrence', {
+    date: format(effectiveDate),
+  });
+  const cancellationLabel = pt('tours.yearCalendar.actions.editCancellation', {
+    name: tourName ?? '',
+    date: format(originalDate),
+  });
+  const cancellationLink = (overlay: boolean) =>
+    occurrence.cancellationId ? (
+      <Link
+        to="/plugins/waste-management"
+        search={{
+          ...clearTourShiftCreateContext(search),
+          tab: 'scheduling',
+          schedulingView: 'edit',
+          schedulingEntryType: 'tour-shift',
+          schedulingEntryId: occurrence.cancellationId,
+        }}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${cancellationLabel} ${pt('tours.actions.opensInNewTab')}`}
+        className={overlay ? overlayClass : 'text-sm font-medium text-link underline'}
+      >
+        <span className={overlay ? 'sr-only' : undefined}>{cancellationLabel}</span>
+      </Link>
+    ) : null;
+  const changeLink = (origin: string, overlay: boolean) => (
     <WasteTourShiftCreateLink
+      key={origin}
       search={search}
       tourId={tourId}
-      originalDate={originalDate}
-      label={pt('tours.actions.shiftDateAccessible', {
-        date: formatCalendarDate(originalDate, locale) ?? originalDate,
+      originalDate={origin}
+      effectiveDate={effectiveDate}
+      label={pt('tours.yearCalendar.actions.changeOccurrence', {
+        date: format(origin),
         name: tourName ?? '',
       })}
-      unstyled
-      showExternalIcon={false}
-      className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      unstyled={overlay}
+      showExternalIcon={!overlay}
+      className={overlay ? overlayClass : 'justify-start whitespace-normal'}
     >
-      <span className="sr-only">{pt('tours.actions.shiftDate')}</span>
+      <span className={overlay ? 'sr-only' : undefined}>
+        {pt('tours.yearCalendar.meta.originalOccurrence', { date: format(origin) })}
+      </span>
     </WasteTourShiftCreateLink>
+  );
+  if (origins.length === 0) return cancellationLink(true);
+  if (origins.length === 1 && !occurrence.cancellationId) return changeLink(origins[0], true);
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className={`${overlayClass} h-full w-full`}
+          aria-label={pickerLabel}
+        />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{pickerLabel}</DialogTitle>
+          <DialogDescription>{pt('tours.yearCalendar.meta.chooseOrigin')}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          {origins.map((origin) => changeLink(origin, false))}
+          {cancellationLink(false)}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -76,6 +153,7 @@ export const TourYearCalendarDay = ({
   const descriptionId = useId();
   const shifted = occurrence?.shifted ?? false;
   const active = occurrence !== undefined;
+  const cancelled = Boolean(occurrence?.cancellationId);
   const originalDate = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const shiftedLabel =
     shifted && occurrence?.originalDate
@@ -91,9 +169,21 @@ export const TourYearCalendarDay = ({
       aria-describedby={shiftedDescriptionId}
       data-shifted={active ? String(shifted) : undefined}
       tabIndex={shiftedLabel ? 0 : undefined}
-      className={`group relative flex min-h-11 items-center ${layout === 'list' ? 'flex-col justify-center gap-1 px-3 py-2' : 'min-w-11 justify-center p-1'} rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${resolveCalendarDayClassName(active, shifted)}`}
+      className={`group relative flex min-h-11 items-center ${layout === 'list' ? 'flex-col justify-center gap-1 px-3 py-2' : 'min-w-11 justify-center p-1'} rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${resolveCalendarDayClassName(active && !occurrence?.cancelledOnly, shifted)}`}
     >
       {layout === 'list' ? formatCalendarDate(originalDate, locale) : day}
+      {cancelled ? (
+        layout === 'grid' ? (
+          <>
+            <span aria-hidden="true" className="ml-1">
+              ⊘
+            </span>
+            <span className="sr-only">{pt('scheduling.tour.fields.cancelled')}</span>
+          </>
+        ) : (
+          <span className="text-xs">{pt('scheduling.tour.fields.cancelled')}</span>
+        )
+      ) : null}
       <CalendarShiftLink
         occurrence={occurrence}
         canCreateShift={canCreateShift}

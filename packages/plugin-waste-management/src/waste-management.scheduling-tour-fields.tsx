@@ -1,3 +1,4 @@
+import { isWasteTourValidityApplicable } from '@sva/waste-management-contracts';
 import {
   Checkbox,
   DateInput,
@@ -94,53 +95,122 @@ export const WasteSchedulingTourFields = ({
   tours,
   pt,
   onChange,
+  mode = 'create',
 }: {
+  readonly mode?: 'edit' | 'create';
   readonly form: TourDateShiftFormState;
   readonly tours: readonly WasteTourRecord[];
   readonly pt: Translate;
   readonly onChange: (patch: Partial<TourDateShiftFormState>) => void;
-}) => (
-  <StudioFieldGroup>
-    <StudioField id="waste-tour-shift-tour" label={pt('scheduling.tour.fields.tourId')}>
-      <Select
-        id="waste-tour-shift-tour"
-        value={form.tourId}
-        onChange={(event) => onChange({ tourId: event.target.value })}
-      >
-        <option value="">{pt('scheduling.tour.fields.tourUnset')}</option>
-        {tours.map((tour) => (
-          <option key={tour.id} value={tour.id}>
-            {formatTourSelectionLabel(pt, tour)}
-          </option>
-        ))}
-      </Select>
-    </StudioField>
-    <StudioField
-      id="waste-tour-shift-original-date"
-      label={pt('scheduling.tour.fields.originalDate')}
-    >
-      <DateInput
-        label={pt('scheduling.tour.fields.originalDate')}
+}) => {
+  const selectedTour = tours.find((tour) => tour.id === form.tourId);
+  const canCancel = selectedTour !== undefined && isWasteTourValidityApplicable(selectedTour);
+  const effectField =
+    mode === 'create' ? (
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">{pt('scheduling.tour.fields.effect')}</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="tour-shift-effect"
+            checked={form.actualDate !== null}
+            onChange={() => onChange({ actualDate: '', hasYear: true })}
+          />
+          {pt('scheduling.tour.fields.effectShift')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="tour-shift-effect"
+            checked={form.actualDate === null}
+          disabled={!canCancel}
+            onChange={() =>
+              onChange({
+                actualDate: null,
+                hasYear: true,
+                followUpMode: '',
+                reasonType: '',
+                reasonKey: '',
+              })
+            }
+          />
+          {pt('scheduling.tour.fields.effectCancel')}
+        </label>
+      </fieldset>
+    ) : null;
+  return (
+    <StudioFieldGroup>
+      {form.expectedActualDate ? effectField : null}
+      <StudioField id="waste-tour-shift-tour" label={pt('scheduling.tour.fields.tourId')}>
+        <Select
+          id="waste-tour-shift-tour"
+          value={form.tourId}
+          disabled={mode === 'edit' && form.actualDate === null}
+          onChange={(event) => {
+            const tourId = event.target.value;
+            const nextTour = tours.find((tour) => tour.id === tourId);
+            onChange({
+              tourId,
+              expectedActualDate: undefined,
+              ...(form.actualDate === null && (!nextTour || !isWasteTourValidityApplicable(nextTour))
+                ? { actualDate: '' }
+                : {}),
+            });
+          }}
+        >
+          <option value="">{pt('scheduling.tour.fields.tourUnset')}</option>
+          {tours.map((tour) => (
+            <option key={tour.id} value={tour.id}>
+              {formatTourSelectionLabel(pt, tour)}
+            </option>
+          ))}
+        </Select>
+      </StudioField>
+      <StudioField
         id="waste-tour-shift-original-date"
-        value={form.originalDate}
-        onValueChange={(value) => onChange({ originalDate: value })}
-      />
-    </StudioField>
-    <StudioField id="waste-tour-shift-actual-date" label={pt('scheduling.tour.fields.actualDate')}>
-      <DateInput
-        label={pt('scheduling.tour.fields.actualDate')}
-        id="waste-tour-shift-actual-date"
-        value={form.actualDate}
-        onValueChange={(value) => onChange({ actualDate: value })}
-      />
-    </StudioField>
-    <StudioField id="waste-tour-shift-description" label={pt('scheduling.tour.fields.description')}>
-      <Textarea
+        label={pt('scheduling.tour.fields.originalDate')}
+      >
+        <DateInput
+          label={pt('scheduling.tour.fields.originalDate')}
+          id="waste-tour-shift-original-date"
+          value={form.originalDate}
+          disabled={mode === 'edit' && form.actualDate === null}
+          onValueChange={(value) =>
+            onChange({ originalDate: value, expectedActualDate: undefined })
+          }
+        />
+      </StudioField>
+      {!form.expectedActualDate ? effectField : null}
+      {form.actualDate !== null ? (
+        <StudioField
+          id="waste-tour-shift-actual-date"
+          label={pt('scheduling.tour.fields.actualDate')}
+        >
+          <DateInput
+            label={pt('scheduling.tour.fields.actualDate')}
+            id="waste-tour-shift-actual-date"
+            value={form.actualDate ?? ''}
+            onValueChange={(value) => onChange({ actualDate: value })}
+          />
+        </StudioField>
+      ) : null}
+      <StudioField
         id="waste-tour-shift-description"
-        value={form.description}
-        onChange={(event) => onChange({ description: event.target.value })}
-      />
-    </StudioField>
-    <WasteSchedulingTourReasonFields form={form} pt={pt} onChange={onChange} />
-  </StudioFieldGroup>
-);
+        label={pt(
+          form.actualDate === null
+            ? 'scheduling.tour.fields.cancellationReason'
+            : 'scheduling.tour.fields.description'
+        )}
+      >
+        <Textarea
+          id="waste-tour-shift-description"
+          value={form.description}
+          onChange={(event) => onChange({ description: event.target.value })}
+        />
+      </StudioField>
+      {form.actualDate !== null ? (
+        <WasteSchedulingTourReasonFields form={form} pt={pt} onChange={onChange} />
+      ) : null}
+    </StudioFieldGroup>
+  );
+};

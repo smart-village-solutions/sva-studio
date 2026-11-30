@@ -110,7 +110,9 @@ export const materializeWasteDataRecord = (
   for (const field of definition.fields) {
     if (field.transfer !== 'included') continue;
     if (hasOwnProperty(record, field.key))
-      result[field.key] = record[field.key] === null ? undefined : record[field.key];
+      result[field.key] = record[field.key] === null && field.input.kind !== 'required'
+        ? undefined
+        : record[field.key];
     else if (hasOwnProperty(current, field.key)) result[field.key] = current[field.key];
     else if (field.input.kind === 'defaultable') {
       result[field.key] = structuredClone(field.input.defaultValue);

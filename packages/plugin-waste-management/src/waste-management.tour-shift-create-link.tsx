@@ -11,6 +11,7 @@ export const WasteTourShiftCreateLink = ({
   search,
   tourId,
   originalDate,
+  effectiveDate,
   label,
   accessibleLabel = label,
   variant = 'secondary',
@@ -25,6 +26,7 @@ export const WasteTourShiftCreateLink = ({
   readonly search: WasteManagementSearchParams;
   readonly tourId: string;
   readonly originalDate?: string;
+  readonly effectiveDate?: string;
   readonly label: string;
   readonly accessibleLabel?: string;
   readonly variant?: ButtonProps['variant'];
@@ -64,7 +66,7 @@ export const WasteTourShiftCreateLink = ({
   return (
     <Link
       to="/plugins/waste-management"
-      search={toCreateTourShiftSearch(search, { tourId, originalDate })}
+      search={toCreateTourShiftSearch(search, { tourId, originalDate, effectiveDate })}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${accessibleLabel} ${pt('tours.actions.opensInNewTab')}`}

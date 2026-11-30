@@ -92,6 +92,7 @@ export type WasteManagementSearchParams = Readonly<{
   schedulingEntryId?: string;
   schedulingTourId?: string;
   schedulingOriginalDate?: string;
+  schedulingEffectiveDate?: string;
   tourDateShiftId?: string;
   globalDateShiftId?: string;
 }> &
@@ -238,6 +239,9 @@ export const normalizeWasteManagementSearchParams = (
     schedulingTourId: keepsTourShiftCreateContext ? schedulingTourId : undefined,
     schedulingOriginalDate: keepsTourShiftCreateContext
       ? normalizedSchedulingOriginalDate
+      : undefined,
+    schedulingEffectiveDate: keepsTourShiftCreateContext && normalizedSchedulingOriginalDate
+      ? normalizeOptionalIsoDate(search.schedulingEffectiveDate)
       : undefined,
     tourDateShiftId: undefined,
     globalDateShiftId: undefined,

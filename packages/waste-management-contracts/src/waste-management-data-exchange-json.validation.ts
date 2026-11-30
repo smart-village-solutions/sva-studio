@@ -140,7 +140,7 @@ const materializeRecordFields = (
       continue;
     }
     const fieldValue = value[field.key];
-    if (fieldValue === null && field.input.kind === 'optional' && field.input.nullable) {
+    if (fieldValue === null && field.input.kind !== 'defaultable' && field.input.nullable) {
       normalized[field.key] = null;
     } else if (!hasExpectedType(fieldValue, field)) {
       issues.push({ code: 'invalid_field_type', path: fieldPath, message: `Erwarteter Feldtyp: ${field.valueType}.` });

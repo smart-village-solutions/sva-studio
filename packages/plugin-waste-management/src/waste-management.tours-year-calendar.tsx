@@ -16,7 +16,7 @@ import type { WasteManagementSchedulingOverview } from './waste-management.api.j
 import { calculateTourCalendarForYear } from './waste-management.tours.presentation.js';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 import type { WasteManagementSearchParams } from './search-params.js';
-import { TourYearCalendarMonth } from './waste-management.tours-year-calendar-day.js';
+import { TourYearCalendarMonth, type CalendarOccurrence } from './waste-management.tours-year-calendar-day.js';
 
 type TourYearCalendarTranslate = ReturnType<typeof usePluginTranslation>;
 
@@ -78,26 +78,31 @@ const calendarMonths = (
   calendar: ReturnType<typeof calculateTourCalendarForYear> | null,
   pt: TourYearCalendarTranslate
 ) =>
-  Array.from({ length: 12 }, (_, monthIndex) => ({
-    monthIndex,
-    emptyMessage:
+  Array.from({ length: 12 }, (_, monthIndex) => {
+    const highlightedDays = new Map<number, CalendarOccurrence>();
+    for (const entry of entries) {
+      if (Number(entry.date.slice(5, 7)) !== monthIndex + 1) continue;
+      highlightedDays.set(Number(entry.date.slice(8, 10)), {
+        shifted: entry.shifted,
+        originalDate: entry.originalDate,
+        origins: entry.origins,
+      });
+    }
+    for (const cancellation of calendar?.cancellations ?? []) {
+      if (Number(cancellation.originalDate.slice(5, 7)) !== monthIndex + 1) continue;
+      const day = Number(cancellation.originalDate.slice(8, 10));
+      const active = highlightedDays.get(day);
+      highlightedDays.set(day, {
+        ...(active ?? { shifted: false, originalDate: null, cancelledOnly: true }),
+        cancellationId: cancellation.id,
+      });
+    }
+    const emptyMessage =
       calendar?.issues.length === 0
-        ? pt(
-            `tours.yearCalendar.meta.${calendar.outsideValidityMonths[monthIndex] ? 'outsideValidity' : 'noDatesInMonth'}`
-          )
-        : undefined,
-    highlightedDays: new Map(
-      entries
-        .filter((entry) => Number(entry.date.slice(5, 7)) === monthIndex + 1)
-        .map(
-          (entry) =>
-            [
-              Number(entry.date.slice(8, 10)),
-              { shifted: entry.shifted, originalDate: entry.originalDate },
-            ] as const
-        )
-    ),
-  }));
+        ? pt(`tours.yearCalendar.meta.${calendar.outsideValidityMonths[monthIndex] ? 'outsideValidity' : 'noDatesInMonth'}`)
+        : undefined;
+    return { monthIndex, highlightedDays, emptyMessage };
+  });
 
 const initialCalendarYear = (tour: WasteTourRecord | null): number => {
   const currentYear = Number(toDatetimeLocalValue(new Date().toISOString()).slice(0, 4));
@@ -181,6 +186,11 @@ export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
 
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
             <TourYearCalendarControls year={year} setYear={setYear} pt={pt} />
+            {calendar?.cancellations?.length ? (
+              <p className="text-sm text-muted-foreground">
+                <span aria-hidden="true">⊘ </span>{pt('scheduling.tour.fields.cancelled')}
+              </p>
+            ) : null}
 
             <TourYearCalendarStatus
               id={statusId}

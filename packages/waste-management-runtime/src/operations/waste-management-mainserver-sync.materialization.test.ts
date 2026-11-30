@@ -22,6 +22,34 @@ const buildTour = (override: Partial<WasteTourRecord> = {}): WasteTourRecord =>
   }) as unknown as WasteTourRecord;
 
 describe('waste-management-mainserver-sync.materialization', () => {
+  it('cancels the original recurrence, imported date and assignment before shifts are applied', () => {
+    const timestamps = { createdAt: '', updatedAt: '' };
+    const originalDate = '2026-05-12';
+    const replacementDate = '2026-05-13';
+    const shift = { id: 'move', tourId: 'tour-1', originalDate, actualDate: replacementDate, hasYear: true, ...timestamps };
+    const input: Parameters<typeof buildMaterializedLocationTourPickupDates>[0] = {
+      tours: [
+        buildTour({ recurrence: 'weekly', firstDate: originalDate, endDate: '2026-05-19' }),
+        buildTour({ id: 'tour-2', recurrence: 'weekly', firstDate: replacementDate, endDate: replacementDate }),
+      ],
+      links: [
+        { id: 'link', tourId: 'tour-1', locationId: 'linked', ...timestamps },
+        { id: 'other-link', tourId: 'tour-2', locationId: 'linked', ...timestamps },
+      ],
+      locationTourPickupDates: [{ id: 'import', tourId: 'tour-1', locationId: 'linked', pickupDate: originalDate, note: null, ...timestamps }],
+      tourAssignments: [{ id: 'assignment', tourId: 'tour-1', locationIds: ['assigned'], pickupDate: originalDate, note: null, ...timestamps }],
+      tourDateShifts: [shift, { ...shift, id: 'cancel', actualDate: null }],
+      globalDateShifts: [],
+      holidayRules: [],
+      currentYear: 2026,
+      nextYear: 2027,
+    };
+    expect(buildMaterializedLocationTourPickupDates(input).map(({ tourId, pickupDate }) =>
+      `${tourId}:${pickupDate}`).sort()).toEqual(['tour-1:2026-05-19', 'tour-2:2026-05-13']);
+    expect(buildMaterializedLocationTourPickupDates({ ...input, tourDateShifts: [shift] }))
+      .toContainEqual(expect.objectContaining({ tourId: 'tour-1', locationId: 'assigned', pickupDate: replacementDate }));
+  });
+
   it.each([
     ['on-demand', undefined, false],
     ['custom', undefined, false],

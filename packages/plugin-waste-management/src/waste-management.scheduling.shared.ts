@@ -37,7 +37,8 @@ export type TourDateShiftFormState = {
   readonly id: string;
   readonly tourId: string;
   readonly originalDate: string;
-  readonly actualDate: string;
+  readonly actualDate: string | null;
+  readonly expectedActualDate?: string;
   readonly hasYear: boolean;
   readonly reasonType: WasteDateShiftReasonType | '';
   readonly reasonKey: string;
@@ -112,6 +113,7 @@ export const toCreateTourDateShiftInput = (
   form: TourDateShiftFormState
 ): CreateWasteManagementTourDateShiftInput => ({
   id: form.id,
+  ...(form.actualDate === null && form.expectedActualDate ? { expectedActualDate: form.expectedActualDate } : {}),
   tourId: form.tourId,
   originalDate: form.originalDate,
   actualDate: form.actualDate,

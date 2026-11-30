@@ -758,7 +758,7 @@ test.describe('waste management plugin', () => {
 
     for (const [linkLabel, tabLabel, tabParam] of [
       ['Tour-Einsätze', 'Tour-Einsätze', 'tourAssignments'],
-      ['Tourbezogene Ausweichtermine', 'Ausweichtermine', 'scheduling'],
+      ['Tourbezogene Ausweichtermine', 'Terminänderungen', 'scheduling'],
     ]) {
       const popupPromise = page.waitForEvent('popup');
       await page.getByRole('link', { name: new RegExp(`^${linkLabel}`) }).click();
@@ -815,6 +815,44 @@ test.describe('waste management plugin', () => {
       ],
     });
 
+    const timestamp = '2026-05-12T12:00:00.000Z';
+    const savedShift = {
+      id: 'shift-1',
+      tourId: 'tour-1',
+      originalDate: '2026-05-12',
+      actualDate: '2026-05-13',
+      hasYear: true,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    const otherShift = { ...savedShift, id: 'shift-2', originalDate: '2026-05-19' };
+    let cancellation: (Omit<typeof savedShift, 'actualDate'> & { actualDate: null }) | undefined;
+    await context.route('**/api/v1/waste-management/scheduling', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            globalDateShifts: [],
+            locationTourPickupDates: [],
+            tourDateShifts: cancellation ? [savedShift, otherShift, cancellation] : [savedShift, otherShift],
+          },
+        },
+      })
+    );
+    await context.route('**/api/v1/waste-management/tour-date-shifts**', async (route) => {
+      if (route.request().method() === 'POST') {
+        const { expectedActualDate, ...write } = route.request().postDataJSON();
+        expect(expectedActualDate).toBe('2026-05-13');
+        cancellation = { ...write, createdAt: timestamp, updatedAt: timestamp };
+        await route.fulfill({ status: 201, json: { data: cancellation } });
+      } else if (route.request().method() === 'DELETE') {
+        expect(route.request().url()).toContain(`tour-date-shifts/${cancellation?.id}`);
+        const id = cancellation?.id;
+        cancellation = undefined;
+        await route.fulfill({ status: 200, json: { data: { id } } });
+      } else {
+        await route.fallback();
+      }
+    });
     await page.goto('/health/live');
     await establishServerReadableAuthSession(context, page);
     await openWastePlugin(page);
@@ -822,9 +860,11 @@ test.describe('waste management plugin', () => {
     await page.getByRole('button', { name: 'Jahreskalender anzeigen' }).click();
     await captureStudioDesignState(page, 'waste-year-calendar', '[role=dialog]');
 
+    await page.getByRole('button', { name: 'Abfuhr am 13.05.2026 auswählen' }).first().click();
+    await expect(page.getByRole('link', { name: /Termin 19.05.2026 der Tour Restmüll Nord ändern/ }).last()).toBeVisible();
     const createShiftLink = page
       .getByRole('link', {
-        name: /Termin .* der Tour Restmüll Nord verschieben Öffnet in neuem Tab/u,
+        name: /Termin 12.05.2026 der Tour Restmüll Nord ändern Öffnet in neuem Tab/u,
       })
       .first();
     await expect(createShiftLink).toHaveAttribute('target', '_blank');
@@ -842,6 +882,43 @@ test.describe('waste management plugin', () => {
     await expect(popup.locator('#waste-tour-shift-original-date')).toHaveValue('12.05.2026');
     await expect(popup).toHaveURL(/schedulingTourId=tour-1/u);
     await expect(popup).toHaveURL(/schedulingOriginalDate=2026-05-12/u);
+    await popup.getByRole('radio', { name: 'Ersatzlos streichen' }).check();
+    await expect(popup.locator('#waste-tour-shift-actual-date')).toHaveCount(0);
+    await expect(popup.getByRole('button', { name: 'Ausfall speichern' }).first()).toBeVisible();
+    await popup.getByRole('radio', { name: 'Verschieben' }).check();
+    await expect(popup.locator('#waste-tour-shift-actual-date')).toBeVisible();
+    await popup.getByRole('radio', { name: 'Ersatzlos streichen' }).check();
+    await popup.getByRole('button', { name: 'Ausfall speichern' }).first().click();
+    await expect
+      .poll(() => cancellation)
+      .toMatchObject({
+        tourId: 'tour-1',
+        originalDate: '2026-05-12',
+        actualDate: null,
+      });
+    await popup.close();
+    await page.bringToFront();
+    if (await page.getByRole('heading', { name: 'Abfuhr am 13.05.2026 auswählen' }).isVisible()) {
+      await page.keyboard.press('Escape');
+    }
+    await expect(page.getByRole('heading', { name: 'Jahreskalender' })).toBeVisible();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const cancelledLink = page
+      .getByRole('link', { name: /Ausfall am 12.05.2026.*Restmüll Nord/ })
+      .first();
+    await expect(cancelledLink).toBeVisible();
+    await expect(page.getByText('Fällt aus', { exact: true }).first()).toBeVisible();
+    await cancelledLink.scrollIntoViewIfNeeded();
+    await captureStudioDesignState(page, 'waste-year-calendar-cancelled', '[role=dialog]');
+    const restorePopupPromise = page.waitForEvent('popup');
+    await cancelledLink.click();
+    const restorePopup = await restorePopupPromise;
+    await restorePopup.getByRole('button', { name: 'Ausfall aufheben' }).click();
+    await restorePopup
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Ausfall aufheben' })
+      .click();
+    await expect.poll(() => cancellation).toBeUndefined();
     await expect(page).toHaveURL(sourceUrl);
     await expect(page.getByRole('heading', { name: 'Jahreskalender' })).toBeVisible();
   });
@@ -963,7 +1040,7 @@ test.describe('waste management plugin', () => {
       ['Touren', 'tours'],
       ['Abholpunkte', 'locations'],
       ['Stammdaten', 'addresses'],
-      ['Ausweichtermine', 'shifts'],
+      ['Terminänderungen', 'shifts'],
       ['Tour-Einsätze', 'visits'],
       ['Ausgabe', 'output'],
       ['Datentools', 'tools'],

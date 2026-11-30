@@ -202,8 +202,14 @@ export const wasteManagementPluginTranslationsDEToursDetails = {
     title: 'Jahreskalender',
     description: 'Zeigt die geplanten Termine für {{value}} inklusive bekannter Verschiebungen.',
     descriptionFallback: 'Zeigt die geplanten Termine inklusive bekannter Verschiebungen.',
-    actions: { open: 'Jahreskalender', previousYear: 'Vorjahr', nextYear: 'Folgejahr' },
+    actions: {
+      chooseOccurrence: 'Abfuhr am {{date}} auswählen',
+      editCancellation: 'Ausfall am {{date}} der Tour {{name}} bearbeiten',
+      changeOccurrence: 'Termin {{date}} der Tour {{name}} ändern',
+ open: 'Jahreskalender', previousYear: 'Vorjahr', nextYear: 'Folgejahr' },
     meta: {
+      originalOccurrence: 'Ursprünglicher Termin: {{date}}',
+      chooseOrigin: 'Wählen Sie die Abholung anhand ihres ursprünglichen Termins.',
       loading: 'Termine werden geladen …',
       outsideValidity: 'Außerhalb des Gültigkeitszeitraums.',
       unavailable: 'Termine können derzeit nicht berechnet werden.',

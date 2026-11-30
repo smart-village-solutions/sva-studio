@@ -46,7 +46,9 @@ export const findWasteAnnualTourReplacementResources = (
   const shifts = wasteAnnualRelationshipsFor(input.source.tourDateShifts, input.tour.id);
   return resourceIds.map((sourceResourceId) => {
     const actualShift = shifts.find((shift) => `${shift.id}:actual` === sourceResourceId);
-    const sourceDateYear = actualShift ? wasteAnnualYearOf(actualShift.actualDate) : null;
+    const sourceDateYear = actualShift?.actualDate
+      ? wasteAnnualYearOf(actualShift.actualDate)
+      : null;
     return {
       sourceResourceId,
       targetYear:

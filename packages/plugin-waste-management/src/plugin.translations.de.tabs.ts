@@ -22,7 +22,7 @@ export const wasteManagementPluginTranslationsDETabs = createWasteManagementTabs
   ],
   masterData: ['Stammdaten', 'Pflegen Sie Regionen, Orte, Straßen und Hausnummern.', 'Keine Adressdaten vorhanden', 'Legen Sie eine Region an und bauen Sie die erforderliche Adresshierarchie auf.'],
   scheduling: [
-    'Ausweichtermine',
+    'Terminänderungen',
     'Pflegen Sie Feiertagsregeln sowie globale und tourbezogene Verschiebungen.',
     'Keine Ausweichtermine vorhanden',
     'Legen Sie einen Ausweichtermin für einen regulären Abholtermin an.',

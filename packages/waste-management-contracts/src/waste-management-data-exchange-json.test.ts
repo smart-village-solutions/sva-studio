@@ -32,6 +32,29 @@ const exampleValue = (valueType: WasteManagementDataFieldValueType, key: string)
 };
 
 describe('Waste data exchange JSON', () => {
+  it('roundtrips an explicit cancellation in version 2 and requires a shift date in version 1', () => {
+    const cancellation = { entityType: 'tourDateShift', id: 'cancel-1', tourId: 'tour-1',
+      originalDate: '2026-06-18', actualDate: null, hasYear: true };
+    const base = {
+      pluginId: 'waste-management', profileId: 'waste-management.ausweichtermine',
+      exportedAt: '2026-06-01T00:00:00Z',
+    };
+    expect(parseWasteManagementDataExchangeJson({
+      ...base, formatVersion: '2.0.0', records: [cancellation],
+    })).toMatchObject({ ok: true, envelope: { records: [cancellation] } });
+    expect(parseWasteManagementDataExchangeJson({
+      ...base, formatVersion: '1.0.0', records: [cancellation],
+    })).toMatchObject({ ok: false });
+    const shift = { ...cancellation, actualDate: '2026-06-19' };
+    expect(parseWasteManagementDataExchangeJson({
+      ...base, formatVersion: '1.0.0', records: [shift],
+    })).toMatchObject({ ok: true, envelope: { records: [shift] } });
+    const { actualDate, ...incomplete } = cancellation;
+    expect(parseWasteManagementDataExchangeJson({
+      ...base, formatVersion: '2.0.0', records: [incomplete],
+    })).toMatchObject({ ok: false });
+  });
+
   it('roundtrips an individual profile with deterministic defaults and nulls', () => {
     const serialized = serializeWasteManagementDataExchangeJson({
       profileId: wasteManagementDataProfileIds.fractions,

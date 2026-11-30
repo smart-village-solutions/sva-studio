@@ -24,7 +24,7 @@ const WasteTourShiftDetailItem = ({ detail }: { readonly detail: TourShiftDetail
       <p className="mt-1 text-sm">
         {pt('tours.shiftDetails.dateChange', {
           originalDate: formatTourDisplayDate(detail.originalDate),
-          actualDate: formatTourDisplayDate(detail.actualDate),
+          actualDate: detail.actualDate ? formatTourDisplayDate(detail.actualDate) : pt('scheduling.tour.fields.cancelled'),
         })}
       </p>
       {detail.source === 'holiday' ? (

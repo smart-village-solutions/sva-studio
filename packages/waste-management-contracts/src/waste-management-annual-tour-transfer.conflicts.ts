@@ -208,7 +208,8 @@ const tourHasEffectiveDateInYear = (indexed: IndexedWasteAnnualTargetTour, year:
   wasteAnnualTourOverlapsYear(indexed.tour, year) ||
   indexed.effectiveDates.some((date) => wasteAnnualYearOf(date) === year) ||
   indexed.tourDateShifts.some(
-    (shift) => shift.hasYear && wasteAnnualYearOf(shift.actualDate) === year
+    (shift) =>
+      shift.hasYear && shift.actualDate !== null && wasteAnnualYearOf(shift.actualDate) === year
   );
 
 export const findWasteAnnualTourConflicts = (

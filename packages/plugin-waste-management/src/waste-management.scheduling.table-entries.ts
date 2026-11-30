@@ -65,7 +65,7 @@ export type WasteSchedulingTableEntry =
       entryType: 'tour-shift';
       kind: 'tour';
       originalDate: string;
-      actualDate: string;
+      actualDate: string | null;
       shift: WasteTourDateShiftRecord;
       contextLabel: string;
       sortLabel: string;

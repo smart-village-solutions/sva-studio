@@ -12,7 +12,7 @@ type WasteTourDateShiftRow = {
   readonly id: string;
   readonly tour_id: string;
   readonly original_date: string;
-  readonly actual_date: string;
+  readonly actual_date: string | null;
   readonly has_year: boolean;
   readonly reason_type: WasteDateShiftReasonType | null;
   readonly reason_key: string | null;
@@ -144,7 +144,11 @@ SET tour_id = EXCLUDED.tour_id,
     reason_key = EXCLUDED.reason_key,
     follow_up_mode = EXCLUDED.follow_up_mode,
     description = EXCLUDED.description,
-    updated_at = NOW();`,
+    updated_at = NOW()
+WHERE (waste_tour_date_shifts.actual_date IS NULL) = (EXCLUDED.actual_date IS NULL)
+  AND (EXCLUDED.actual_date IS NOT NULL
+    OR (waste_tour_date_shifts.tour_id = EXCLUDED.tour_id
+      AND waste_tour_date_shifts.original_date = EXCLUDED.original_date));`,
     values: buildTourDateShiftValues(input),
   };
 };
@@ -190,7 +194,8 @@ export const createWasteTourDateShiftRepositoryPart = (
     await executor.execute(buildTourDateShiftInsertStatement(input));
   },
   async upsertWasteTourDateShift(input) {
-    await executor.execute(buildTourDateShiftUpsertStatement(input));
+    const result = await executor.execute(buildTourDateShiftUpsertStatement(input));
+    if (result.rowCount === 0) throw new Error('tour_date_shift_kind_conflict');
   },
   async deleteWasteTourDateShift(id) {
     await executor.execute(buildTourDateShiftDeleteStatement(id));

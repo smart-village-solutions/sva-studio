@@ -1,3 +1,4 @@
+import { hasWasteTourDateShiftTarget } from './waste-management/master-data-tour-date-shifts.js';
 import type { WasteAnnualTourTransferSource } from './waste-management-annual-tour-transfer.contract.js';
 import { stableWasteAnnualSerialize } from './waste-management-annual-tour-transfer.identity.js';
 import { wasteAnnualIntervalForTour } from './waste-management-annual-tour-transfer.shift-cadence.js';
@@ -79,6 +80,7 @@ export const createWasteAnnualTourConflictIndex = (
       effectiveDates: [
         ...baseDates,
         ...(shifts.get(tour.id) ?? [])
+          .filter(hasWasteTourDateShiftTarget)
           .filter((item) => item.hasYear)
           .map((item) => item.actualDate),
       ],

@@ -175,7 +175,8 @@ describe('waste management operations runtime', () => {
     expect(statements).toContain('waste_location_tour_pickup_dates_tour_id_fkey');
     expect(statements).toContain('waste_tour_date_shifts_tour_id_fkey');
     expect(statements).toContain('original_date DATE NOT NULL');
-    expect(statements).toContain('actual_date DATE NOT NULL');
+    expect(statements).toContain('actual_date DATE, has_year');
+    expect(statements).toContain('waste_tour_date_shifts_effect_check');
     expect(statements).toContain(
       'UNIQUE INDEX IF NOT EXISTS uq_waste_tour_date_shifts_specific_origin ON "wm".waste_tour_date_shifts(tour_id, original_date) WHERE has_year'
     );

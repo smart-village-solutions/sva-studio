@@ -8,7 +8,7 @@ Die Modulzuweisung und die Katalogpflege sind im [Dossier zu Kategorien und Modu
 - **Nutzerziel:** Abfallstammdaten, Touren, Termine, Ausgabe und Werkzeuge in einem Fachbereich
   verwalten.
 - **Produktfakten:** Die Seite besitzt Bereiche für Abfallarten, Touren, Abholpunkte,
-  Ausweichtermine, Ausgabe, Datentools und Einstellungen sowie technische und Audit-Historie. Die
+  Terminänderungen, Ausgabe, Datentools und Einstellungen sowie technische und Audit-Historie. Die
   Ausgabe konfiguriert die statischen PDF-Inhalte für Branding und Kontaktinformationen. Die
   öffentliche Webversion des Abfallkalenders erzeugt das PDF anschließend ad hoc für die gewählte
   Adresse, die Fraktionen und das Jahr. Abholpunkte verbinden Regionen, Orte, Straßen, Hausnummern
@@ -55,6 +55,12 @@ Ein ausgefüllter Kontaktblock erhält rechts unter dem Raster eine eigene Spalt
 nutzen ohne Kontaktblock die gesamte Restbreite. Das Landkreislogo muss als konkret freigegebene,
 öffentlich ladbare Grafik vorliegen. Fehlt diese, zeigt der Export den vorhandenen Platzhalter.
 Details zu Pflegewegen und Grenzen stehen in der [Public-Waste-Referenz](../../../reference/public-waste-api.md#pdf-legende-und-landkreislogo-pflegen).
+
+### Einen Abfuhrtermin ersatzlos streichen
+
+Öffnen Sie **Touren**, wählen Sie den **Jahreskalender** der Tour und öffnen Sie den betroffenen Abfuhrtermin. Wählen Sie **Ersatzlos streichen** und anschließend **Ausfall speichern**. Bei einer bereits verschobenen Abfuhr zeigt die Erfassung den ursprünglichen und den aktuell geplanten Termin.
+
+Der Ausfall erscheint im Studio am ursprünglichen Datum sowie unter **Terminänderungen** als **Fällt aus**. Öffnen Sie den Eintrag und wählen Sie **Ausfall aufheben**, um die Abfuhr nach den aktuell gültigen Regeln wieder einzuplanen. Die App übernimmt die Änderung mit dem nächsten erfolgreichen Mainserver-Abgleich.
 
 ### Abfallfraktionen kontrolliert löschen
 

@@ -1,5 +1,6 @@
 import {
   resolveEffectiveWasteTourDateShiftsForYear,
+  indexWasteTourPickupCancellations,
   isWasteTourGlobalDateShiftApplicable,
   type WasteHolidayRuleRecord,
 } from '@sva/waste-management-contracts';
@@ -56,7 +57,7 @@ type PublicWasteTourDateShift = {
   readonly id: string;
   readonly tourId: string;
   readonly originalDate: string;
-  readonly actualDate: string;
+  readonly actualDate: string | null;
   readonly hasYear: boolean;
   readonly description?: string;
 };
@@ -188,7 +189,9 @@ export const calculatePublicWasteCalendarEntries = (
       } => Boolean(rule.triggerDate) && rule.direction !== null && rule.coverage !== null
     );
 
+  const cancellations = indexWasteTourPickupCancellations(input.tourDateShifts);
   for (const linkedTour of input.linkedTours) {
+    const cancelledOrigins = cancellations.get(linkedTour.tour.id);
     const occurrences = calculateTourOccurrences(linkedTour.tour, windowStart, windowEnd);
     const occurrenceYears = Array.from(
       new Set(occurrences.map((occurrence) => Number(occurrence.date.slice(0, 4))))
@@ -207,6 +210,7 @@ export const calculatePublicWasteCalendarEntries = (
     const globalShiftMap = buildShiftMap(relevantGlobalDateShifts);
 
     for (const occurrence of occurrences) {
+      if (cancelledOrigins?.has(occurrence.date)) continue;
       const tourShift = tourShiftMap.get(occurrence.date);
       const globalShift = globalShiftMap.get(occurrence.date);
       const manuallyShiftedDate =

@@ -1,3 +1,6 @@
+-- Externe Waste-Tenant-Datenbanken: waste_tour_date_shifts.actual_date erlaubt
+-- NULL für jahresbezogene Ausfälle ohne Folgeeffekt. Migration
+-- 20261130_01_allow_waste_tour_pickup_cancellations pflegt die getrennten Unique-Indizes.
 -- Externe Waste-Tenant-Datenbanken: waste_tours.reviewed_on (DATE, nullable)
 -- und die Trigger zum Zurücksetzen liegen im versionierten Waste-Migrationskatalog
 -- (20261128_01_add_waste_tour_review). Das externe Schema gehört nicht zum IAM-Dump.

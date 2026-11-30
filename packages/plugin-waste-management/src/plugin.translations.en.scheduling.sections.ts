@@ -68,6 +68,7 @@ export const wasteManagementPluginTranslationsENSchedulingSections = {
     deleteSelected: 'Delete selected',
   },
   create: {
+    effectiveDate: 'Currently scheduled for {{date}}',
     scope: 'Shift type',
     scopeHint: 'Choose whether this shift applies globally or belongs to a specific tour.',
     scopeGlobal: 'Global shift',
@@ -162,7 +163,7 @@ export const wasteManagementPluginTranslationsENSchedulingSections = {
     globalContext: 'All tours',
     validity: 'Validity',
     originalDate: 'Original date',
-    actualDate: 'Shifted date',
+    actualDate: 'Outcome',
     reason: 'Reason',
     descriptionColumn: 'Description',
     followUpMode: 'Follow-up effect',

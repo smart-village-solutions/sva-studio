@@ -92,6 +92,7 @@ export type WasteManagementSearchParams = Readonly<{
   schedulingEntryId?: string;
   schedulingTourId?: string;
   schedulingOriginalDate?: string;
+  schedulingEffectiveDate?: string;
   tourDateShiftId?: string;
   globalDateShiftId?: string;
 }> &
@@ -169,11 +170,7 @@ const normalizeMasterDataTabForTab = (
   return masterDataTab;
 };
 
-export const normalizeWasteManagementSearchParams = (
-  search: Record<string, unknown>
-): WasteManagementSearchParams => {
-  const tab = normalizeTab(search.tab);
-  const pageSize = normalizePageSize(search.pageSize);
+const normalizeSchedulingSearch = (search: Record<string, unknown>, tab: WasteManagementTabId) => {
   const schedulingView =
     tab === 'tourAssignments'
       ? 'list'
@@ -186,6 +183,27 @@ export const normalizeWasteManagementSearchParams = (
     tab === 'scheduling' && schedulingView === 'create' && schedulingEntryType === 'tour-shift';
   const normalizedSchedulingOriginalDate = normalizeOptionalIsoDate(search.schedulingOriginalDate);
   const schedulingTourId = compactOptionalString(search.schedulingTourId);
+  return {
+    schedulingView,
+    schedulingEntryType,
+    schedulingEntryId:
+      tab === 'tourAssignments' ? undefined : compactOptionalString(search.schedulingEntryId),
+    schedulingTourId: keepsTourShiftCreateContext ? schedulingTourId : undefined,
+    schedulingOriginalDate: keepsTourShiftCreateContext
+      ? normalizedSchedulingOriginalDate
+      : undefined,
+    schedulingEffectiveDate:
+      keepsTourShiftCreateContext && normalizedSchedulingOriginalDate
+        ? normalizeOptionalIsoDate(search.schedulingEffectiveDate)
+        : undefined,
+  };
+};
+
+export const normalizeWasteManagementSearchParams = (
+  search: Record<string, unknown>
+): WasteManagementSearchParams => {
+  const tab = normalizeTab(search.tab);
+  const pageSize = normalizePageSize(search.pageSize);
   const shiftDateFrom = normalizeOptionalIsoDate(search.shiftDateFrom);
   const shiftDateTo = normalizeOptionalIsoDate(search.shiftDateTo);
 
@@ -204,7 +222,6 @@ export const normalizeWasteManagementSearchParams = (
     fractionsView: normalizeListView(search.fractionsView, wasteManagementFractionsViews),
     toursView: normalizeListView(search.toursView, wasteManagementToursViews),
     locationsView: normalizeListView(search.locationsView, wasteManagementLocationsViews),
-    schedulingView,
     q: compactOptionalString(search.q) ?? '',
     page: normalizePositiveInteger(search.page, 1),
     pageSize,
@@ -232,13 +249,7 @@ export const normalizeWasteManagementSearchParams = (
     firstDateTo: normalizeOptionalIsoDate(search.firstDateTo),
     endDateFrom: normalizeOptionalIsoDate(search.endDateFrom),
     endDateTo: normalizeOptionalIsoDate(search.endDateTo),
-    schedulingEntryType,
-    schedulingEntryId:
-      tab === 'tourAssignments' ? undefined : compactOptionalString(search.schedulingEntryId),
-    schedulingTourId: keepsTourShiftCreateContext ? schedulingTourId : undefined,
-    schedulingOriginalDate: keepsTourShiftCreateContext
-      ? normalizedSchedulingOriginalDate
-      : undefined,
+    ...normalizeSchedulingSearch(search, tab),
     tourDateShiftId: undefined,
     globalDateShiftId: undefined,
   };

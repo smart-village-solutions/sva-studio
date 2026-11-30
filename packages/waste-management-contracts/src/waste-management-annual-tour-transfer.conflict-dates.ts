@@ -7,12 +7,19 @@ import {
   wasteAnnualYearOf,
 } from './waste-management-annual-tour-transfer.dates.js';
 import type { WasteTourRecord } from './waste-management/master-data-tours.js';
-import { resolveEffectiveWasteTourDateShiftsForYear } from './waste-management/master-data-tour-date-shifts.js';
+import {
+  resolveEffectiveWasteTourDateShiftsForYear,
+  indexWasteTourPickupCancellations,
+} from './waste-management/master-data-tour-date-shifts.js';
 
 type MappedShifts = WasteAnnualTourTransferMappedTour['tourDateShifts'];
 
-const resolvedShifts = (shifts: MappedShifts, year: number) =>
-  resolveEffectiveWasteTourDateShiftsForYear(shifts, year);
+const resolvedShifts = (shifts: MappedShifts, year: number) => {
+  const cancellations = indexWasteTourPickupCancellations(shifts);
+  return resolveEffectiveWasteTourDateShiftsForYear(shifts, year).filter(
+    (shift) => !cancellations.get(shift.tourId)?.has(shift.originalDate)
+  );
+};
 
 export const resolvedWasteAnnualShiftActualDates = (
   shifts: MappedShifts,
@@ -32,7 +39,7 @@ export const effectiveWasteAnnualShiftedDates = (
   const effectiveShifts = resolvedShifts(shifts, year).filter((shift) =>
     baseDateSet.has(shift.originalDate)
   );
-  const shiftedOrigins = new Set(effectiveShifts.map((shift) => shift.originalDate));
+  const shiftedOrigins = shiftedOriginsFor(shifts, year);
   return [
     ...new Set([
       ...baseDates.filter((date) => !shiftedOrigins.has(date)),
@@ -42,7 +49,17 @@ export const effectiveWasteAnnualShiftedDates = (
 };
 
 const shiftedOriginsFor = (shifts: MappedShifts, year: number) =>
-  new Set(resolvedShifts(shifts, year).map((shift) => shift.originalDate));
+  new Set([
+    ...resolvedShifts(shifts, year).map((shift) => shift.originalDate),
+    ...shifts
+      .filter(
+        (shift) =>
+          shift.actualDate === null &&
+          shift.hasYear &&
+          wasteAnnualYearOf(shift.originalDate) === year
+      )
+      .map((shift) => shift.originalDate),
+  ]);
 
 const yearlySchedulesIntersect = (
   left: WasteTourRecord,

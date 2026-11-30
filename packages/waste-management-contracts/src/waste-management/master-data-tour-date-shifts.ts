@@ -2,9 +2,33 @@ type WasteTourDateShiftSelectionInput = Readonly<{
   id: string;
   tourId: string;
   originalDate: string;
-  actualDate: string;
+  actualDate: string | null;
   hasYear: boolean;
 }>;
+
+export const hasWasteTourDateShiftTarget = <T extends { readonly actualDate: string | null }>(
+  shift: T
+): shift is T & { readonly actualDate: string } => shift.actualDate !== null;
+
+/** Indexes once per projection while keeping each cancellation bound to its original tour date. */
+export const indexWasteTourPickupCancellations = <T extends WasteTourDateShiftSelectionInput>(
+  shifts: readonly T[]
+): ReadonlyMap<string, ReadonlyMap<string, T>> => {
+  const byTour = new Map<string, Map<string, T>>();
+  for (const shift of shifts) {
+    if (
+      shift.actualDate !== null ||
+      !shift.hasYear ||
+      !isValidWasteIsoDateOnly(shift.originalDate)
+    ) {
+      continue;
+    }
+    const byDate = byTour.get(shift.tourId) ?? new Map<string, T>();
+    byDate.set(shift.originalDate, shift);
+    byTour.set(shift.tourId, byDate);
+  }
+  return byTour;
+};
 
 export type EffectiveWasteTourDateShift<TShift extends WasteTourDateShiftSelectionInput> = TShift &
   Readonly<{
@@ -39,7 +63,7 @@ const replaceIsoYear = (value: string, year: number): string | null => {
 };
 
 const expandAnnualShift = <TShift extends WasteTourDateShiftSelectionInput>(
-  shift: TShift,
+  shift: TShift & { readonly actualDate: string },
   year: number
 ): EffectiveWasteTourDateShift<TShift> | null => {
   const sourceOriginal = parseIsoDateOnlyUtc(shift.originalDate);
@@ -63,7 +87,7 @@ const expandAnnualShift = <TShift extends WasteTourDateShiftSelectionInput>(
 };
 
 const normalizeSpecificShift = <TShift extends WasteTourDateShiftSelectionInput>(
-  shift: TShift,
+  shift: TShift & { readonly actualDate: string },
   year: number
 ): EffectiveWasteTourDateShift<TShift> | null => {
   const originalDate = parseIsoDateOnlyUtc(shift.originalDate);
@@ -99,6 +123,7 @@ export const resolveEffectiveWasteTourDateShiftsForYear = <
   const effective = new Map<string, EffectiveWasteTourDateShift<TShift>>();
 
   for (const shift of shifts) {
+    if (!hasWasteTourDateShiftTarget(shift)) continue;
     const candidate = shift.hasYear
       ? normalizeSpecificShift(shift, year)
       : expandAnnualShift(shift, year);

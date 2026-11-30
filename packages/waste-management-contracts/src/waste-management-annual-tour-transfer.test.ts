@@ -47,6 +47,20 @@ const source = (
 });
 
 describe('waste annual tour transfer', () => {
+  it('excludes a one-off cancellation from the next year without requesting a replacement date', async () => {
+    const original = tour();
+    const preview = await buildWasteAnnualTourTransferPreview({
+      instanceId: 'tenant-a', sourceYear: 2026, currentYear: 2026,
+      source: source([original], { tourDateShifts: [{
+        id: 'cancel', tourId: original.id, originalDate: original.firstDate!,
+        actualDate: null, hasYear: true, createdAt: '', updatedAt: '',
+      }] }), target: source([]),
+    });
+    expect(preview.tours[0]).toMatchObject({
+      classification: 'transferable', mappedTour: { tourDateShifts: [] },
+    });
+  });
+
   it('derives only the direct following year from the current or previous year', () => {
     expect(deriveWasteAnnualTourTransferTargetYear(2026, 2026)).toBe(2027);
     expect(deriveWasteAnnualTourTransferTargetYear(2025, 2026)).toBe(2026);

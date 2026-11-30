@@ -4,8 +4,40 @@ import type {
   WasteGlobalDateShiftRecord,
   WasteHolidayRuleRecord,
 } from '@sva/waste-management-contracts';
+import { writeWasteTourPickupCancellation } from './repositories/tour-pickup-cancellations.js';
+import { createWasteMasterDataRepository } from './repositories/master-data.js';
 import type { WasteRepository } from './server-loaders.context.js';
 import type { WasteLoaderContext } from './server-loaders.context.js';
+
+const createTourDateShiftWriter =
+  (context: WasteLoaderContext) =>
+  (
+    instanceId: string,
+    input: Omit<WasteTourDateShiftRecord, 'createdAt' | 'updatedAt'>,
+    mode: 'insert' | 'upsert',
+    expectedActualDate?: string
+  ): Promise<void> => {
+    const operation =
+      mode === 'insert' ? 'create_waste_tour_date_shift' : 'save_waste_tour_date_shift';
+    if (input.actualDate !== null) {
+      return context.withWasteRepository(instanceId, operation, (repository) =>
+        mode === 'insert'
+          ? repository.insertWasteTourDateShift(input)
+          : repository.upsertWasteTourDateShift(input)
+      );
+    }
+    return context.withWasteClient(instanceId, operation, async (client) => {
+      await client.query('BEGIN');
+      try {
+        const repository = createWasteMasterDataRepository(context.createSqlExecutor(client));
+        await writeWasteTourPickupCancellation(client, repository, input, mode, expectedActualDate);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+  };
 
 export const createEntitiesRules = (context: WasteLoaderContext) => {
   const { createLoader } = context;
@@ -32,16 +64,16 @@ export const createEntitiesRules = (context: WasteLoaderContext) => {
     'delete_waste_tour_date_shift',
     (repository, shiftId: string) => repository.deleteWasteTourDateShift(shiftId)
   );
-  const saveWasteTourDateShift = createLoader(
-    'save_waste_tour_date_shift',
-    (repository, input: Omit<WasteTourDateShiftRecord, 'createdAt' | 'updatedAt'>) =>
-      repository.upsertWasteTourDateShift(input)
-  );
-  const createWasteTourDateShift = createLoader(
-    'create_waste_tour_date_shift',
-    (repository, input: Omit<WasteTourDateShiftRecord, 'createdAt' | 'updatedAt'>) =>
-      repository.insertWasteTourDateShift(input)
-  );
+  const writeTourDateShift = createTourDateShiftWriter(context);
+  const saveWasteTourDateShift = (
+    instanceId: string,
+    input: Omit<WasteTourDateShiftRecord, 'createdAt' | 'updatedAt'>
+  ) => writeTourDateShift(instanceId, input, 'upsert');
+  const createWasteTourDateShift = (
+    instanceId: string,
+    input: Omit<WasteTourDateShiftRecord, 'createdAt' | 'updatedAt'>,
+    expectedActualDate?: string
+  ) => writeTourDateShift(instanceId, input, 'insert', expectedActualDate);
   const loadWasteGlobalDateShiftById = createLoader(
     'load_waste_global_date_shift_by_id',
     (repository, shiftId: string) => repository.getWasteGlobalDateShiftById(shiftId)

@@ -137,7 +137,13 @@ const WasteSchedulingCreateContextFields = ({
         )}
       </div>
     )}
-    {hasAnnualBaseRule(controller) ? (
+    {context.kind === 'valid' && context.effectiveDate && context.effectiveDate !== context.originalDate &&
+      controller.tourShiftForm.expectedActualDate ? (
+      <p className="text-sm">{pt('scheduling.create.effectiveDate', {
+        date: formatSchedulingDisplayDate(context.effectiveDate),
+      })}</p>
+    ) : null}
+    {controller.tourShiftForm.actualDate !== null && hasAnnualBaseRule(controller) ? (
       <p role="note" className="rounded-lg border border-info/40 bg-info/5 px-4 py-3 text-sm">
         {pt('scheduling.create.annualOverrideHint', {
           year: controller.tourShiftForm.originalDate.slice(0, 4),

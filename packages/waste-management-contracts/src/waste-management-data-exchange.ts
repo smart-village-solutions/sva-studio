@@ -22,7 +22,7 @@ export type WasteManagementStructuredFieldShape =
   | 'localized-text';
 
 export type WasteManagementDataFieldInput =
-  | { readonly kind: 'required' }
+  | { readonly kind: 'required'; readonly nullable?: boolean }
   | { readonly kind: 'optional'; readonly nullable: boolean }
   | { readonly kind: 'defaultable'; readonly defaultValue: unknown };
 

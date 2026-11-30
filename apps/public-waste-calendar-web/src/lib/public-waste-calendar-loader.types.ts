@@ -24,7 +24,7 @@ export type TourDateShiftRow = {
   readonly id: string;
   readonly tour_id: string;
   readonly original_date: string;
-  readonly actual_date: string;
+  readonly actual_date: string | null;
   readonly has_year: boolean;
   readonly description: string | null;
 };

@@ -98,8 +98,8 @@ export const wasteManagementSchedulingDataProfiles = [
   {
     profileId: wasteManagementDataProfileIds.dateShifts,
     displayName: 'Ausweichtermine',
-    description: 'Globale und tourbezogene Terminverschiebungen.',
-    formatVersion: '1.0.0',
+    description: 'Globale und tourbezogene Terminverschiebungen sowie tourbezogene Ausfälle.',
+    formatVersion: '2.0.0',
     dependencies: [wasteManagementDataProfileIds.tours],
     formats: ['application/json'],
     entities: [
@@ -118,7 +118,7 @@ export const wasteManagementSchedulingDataProfiles = [
         required('id', 'string'),
         reference(required('tourId', 'string'), 'tour'),
         required('originalDate', 'date'),
-        required('actualDate', 'date'),
+        { ...required('actualDate', 'date'), input: { kind: 'required', nullable: true } },
         defaultable('hasYear', 'boolean', true),
         optionalEnum('reasonType', wasteManagementMasterDataContract.dateShiftReasonTypes),
         optional('reasonKey', 'string'),

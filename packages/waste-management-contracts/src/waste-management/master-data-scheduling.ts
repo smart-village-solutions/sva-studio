@@ -15,7 +15,8 @@ export type WasteTourDateShiftRecord = {
   readonly id: string;
   readonly tourId: string;
   readonly originalDate: string;
-  readonly actualDate: string;
+  /** Null denotes an explicit, year-specific cancellation. */
+  readonly actualDate: string | null;
   readonly hasYear: boolean;
   readonly reasonType?: WasteDateShiftReasonType;
   readonly reasonKey?: string;

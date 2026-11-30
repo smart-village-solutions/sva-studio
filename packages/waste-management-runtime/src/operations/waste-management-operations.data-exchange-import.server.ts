@@ -13,6 +13,8 @@ import {
 } from './waste-management-operations.shared.js';
 import type {
   OperationSummary,
+  SqlClient,
+
   WasteOperationRuntimeDeps,
 } from './waste-management-operations.types.js';
 import {
@@ -32,6 +34,11 @@ import {
   collectWasteDataPackageSourceIds,
   readWasteDataPackage,
 } from './waste-management-data-exchange-package.server.js';
+
+import { lockWastePickupCancellationSchedule, writeWasteTourPickupCancellation } from '../repositories/tour-pickup-cancellations.js';
+
+const isCancellationRecord = (record: WasteManagementDataExchangeRecord) =>
+  record.entityType === 'tourDateShift' && record.actualDate === null;
 
 type CanonicalImportResult = Readonly<{
   created: number;
@@ -103,14 +110,16 @@ const executeAtomicCanonicalImport = async <T>(
     dryRun: boolean;
     portableInterface: PortableInterface | null;
     portableRecord?: WasteManagementDataExchangeRecord;
-    apply: (repository: WasteMasterDataRepository) => Promise<T>;
+    containsCancellation: boolean;
+    apply: (repository: WasteMasterDataRepository, client: SqlClient, write: boolean) => Promise<T>;
   }>
 ): Promise<T> =>
   withWasteClient(input.deps, input.instanceId, async ({ client, repository }) => {
     await client.query('BEGIN');
     let portableSettingsPersisted = false;
     try {
-      const result = await input.apply(repository);
+      if (input.containsCancellation) await lockWastePickupCancellationSchedule(client);
+      const result = await input.apply(repository, client, !input.dryRun || input.containsCancellation);
       if (!input.dryRun && input.portableInterface && input.portableRecord) {
         await persistPortableWasteSettings(
           input.deps,
@@ -143,9 +152,10 @@ const executeAtomicCanonicalImport = async <T>(
 
 const applyCanonicalRecords = async (
   repository: WasteMasterDataRepository,
+  client: SqlClient,
   profileId: WasteManagementDataProfileId,
   records: readonly WasteManagementDataExchangeRecord[],
-  dryRun: boolean,
+  write: boolean,
   portableExisting: object | null = null,
   packageSourceIds?: ReadonlyMap<string, ReadonlySet<string>>
 ): Promise<CanonicalImportResult> => {
@@ -181,7 +191,16 @@ const applyCanonicalRecords = async (
     else if (comparableWasteDataRecord(existing) === comparableWasteDataRecord(materialized))
       unchanged += 1;
     else updated += 1;
-    if (!dryRun) await upsertWasteDataRecord(repository, materialized);
+    if (!write) continue;
+    if (isCancellationRecord(materialized)) {
+      await writeWasteTourPickupCancellation(
+        client, repository,
+        materialized as unknown as Parameters<typeof writeWasteTourPickupCancellation>[2],
+        'upsert'
+      );
+    } else {
+      await upsertWasteDataRecord(repository, materialized);
+    }
   }
 
   return { created, updated, unchanged, defaultedFields, rowCount: orderedRecords.length };
@@ -230,12 +249,14 @@ export const importCanonicalWasteManagementJson = async (
     dryRun: input.dryRun,
     portableInterface,
     portableRecord,
-    apply: async (repository) =>
+    containsCancellation: parsed.envelope.records.some(isCancellationRecord),
+    apply: async (repository, client, write) =>
       applyCanonicalRecords(
         repository,
+        client,
         input.profileId,
         parsed.envelope.records,
-        input.dryRun,
+        write,
         portableInterface?.publicConfig ?? null
       ),
   });
@@ -287,14 +308,16 @@ export const importCanonicalWasteManagementPackage = async (
     dryRun: input.dryRun,
     portableInterface,
     portableRecord,
-    apply: async (repository) => {
+    containsCancellation: parsedProfiles.some((profile) => profile.records.some(isCancellationRecord)),
+    apply: async (repository, client, write) => {
       const imported: Record<string, CanonicalImportResult> = {};
       for (const profile of parsedProfiles) {
         imported[profile.manifest.profileId] = await applyCanonicalRecords(
           repository,
+          client,
           profile.manifest.profileId,
           profile.records,
-          input.dryRun,
+          write,
           portableInterface?.publicConfig ?? null,
           packageSourceIds
         );

@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { writeWasteTourPickupCancellation } from '../repositories/tour-pickup-cancellations.js';
+import { createWasteEmailReminderRepository } from '../repositories/email-reminders.js';
 import { createWasteMasterDataRepository } from '@sva/waste-management-runtime/repositories';
 import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,7 +74,7 @@ describe('Waste tour date shifts against PostgreSQL', () => {
     }
   });
 
-  it('creates DATE columns and the two exact partial unique indexes', async () => {
+  it('creates DATE columns and the three exact partial unique indexes', async () => {
     const columns = await pool.query<{ column_name: string; data_type: string }>(
       `SELECT column_name, data_type
        FROM information_schema.columns
@@ -91,16 +94,231 @@ describe('Waste tour date shifts against PostgreSQL', () => {
        WHERE schemaname = 'public'
          AND indexname IN (
            'uq_waste_tour_date_shifts_annual_origin',
+           'uq_waste_tour_date_shifts_cancelled_origin',
            'uq_waste_tour_date_shifts_specific_origin'
          )
        ORDER BY indexname;`
     );
-    expect(indexes.rows).toHaveLength(2);
+    expect(indexes.rows).toHaveLength(3);
     expect(indexes.rows[0]?.indexdef).toContain(
       'EXTRACT(month FROM original_date), EXTRACT(day FROM original_date)'
     );
     expect(indexes.rows[0]?.indexdef).toContain('WHERE (NOT has_year)');
-    expect(indexes.rows[1]?.indexdef).toContain('(tour_id, original_date) WHERE has_year');
+    expect(indexes.rows[1]?.indexdef).toContain('(tour_id, original_date) WHERE (actual_date IS NULL)');
+    expect(indexes.rows[2]?.indexdef).toContain('WHERE (has_year AND (actual_date IS NOT NULL))');
+  });
+
+  it('preserves saved shifts when migrating an existing date-only schema', async () => {
+    await withClient(async (client) => {
+      await client.query('BEGIN');
+      try {
+        const scoped = createWasteMasterDataRepository(createSqlExecutor(client));
+        const shift = buildShift(randomUUID(), true);
+        await client.query('DROP INDEX uq_waste_tour_date_shifts_cancelled_origin');
+        await client.query('DROP INDEX uq_waste_tour_date_shifts_specific_origin');
+        await client.query('CREATE UNIQUE INDEX uq_waste_tour_date_shifts_specific_origin ON waste_tour_date_shifts (tour_id, original_date) WHERE has_year');
+        await client.query('ALTER TABLE waste_tour_date_shifts DROP CONSTRAINT waste_tour_date_shifts_effect_check');
+        await client.query('ALTER TABLE waste_tour_date_shifts ALTER COLUMN actual_date SET NOT NULL');
+        await scoped.insertWasteTourDateShift(shift);
+        const cancellation = { ...shift, id: randomUUID(), actualDate: null };
+        await client.query('SAVEPOINT before_waste_cancellation_migration');
+        await expect(scoped.insertWasteTourDateShift(cancellation)).rejects.toMatchObject({ code: '23502' });
+        await client.query('ROLLBACK TO SAVEPOINT before_waste_cancellation_migration');
+        const migration = wasteTenantMigrations.find(({ id }) => id === '20261130_01_allow_waste_tour_pickup_cancellations');
+        if (!migration) throw new Error('missing cancellation migration');
+        for (const statement of migration.statements) await client.query(statement);
+        expect(await scoped.getWasteTourDateShiftById(shift.id)).toMatchObject(shift);
+        await scoped.insertWasteTourDateShift(cancellation);
+        expect(await scoped.getWasteTourDateShiftById(cancellation.id)).toMatchObject(cancellation);
+        for (const verification of [wasteTenantMigrations[1].verification, migration.verification]) {
+          expect((await client.query(verification.sql, [...verification.values])).rows[0]?.satisfied).toBe(true);
+        }
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+  });
+
+  it('keeps a shift and an explicit cancellation for the same origin, including under SQL DMY', async () => {
+    const originalDate = '2026-06-18';
+    const [shiftId, cancelledId, duplicateId] = [
+      '20000000-0000-4000-8000-000000000011',
+      '20000000-0000-4000-8000-000000000012',
+      '20000000-0000-4000-8000-000000000013',
+    ];
+    const cancellation = { ...buildShift(cancelledId, true), originalDate, actualDate: null };
+    await withClient(async (client) => {
+      await client.query('BEGIN');
+      try {
+        await client.query("SET LOCAL DateStyle TO 'SQL, DMY'");
+        const scoped = createWasteMasterDataRepository(createSqlExecutor(client));
+        await scoped.insertWasteTourDateShift({ ...buildShift(shiftId, true), originalDate });
+        await scoped.insertWasteTourDateShift(cancellation);
+        expect(await scoped.getWasteTourDateShiftById(cancelledId)).toMatchObject(cancellation);
+        await expect(scoped.insertWasteTourDateShift({ ...cancellation, id: duplicateId }))
+          .rejects.toMatchObject({ code: '23505', constraint: 'uq_waste_tour_date_shifts_cancelled_origin' });
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
+    await expect(repository.insertWasteTourDateShift({ ...cancellation, hasYear: false }))
+      .rejects.toMatchObject({ code: '23514', constraint: 'waste_tour_date_shifts_effect_check' });
+  });
+
+  it('accepts exactly one of two concurrent cancellations for the same tour and origin', async () => {
+    const first = { ...buildShift(randomUUID(), true), originalDate: '2026-06-18', actualDate: null };
+    const second = { ...first, id: randomUUID() };
+    try {
+      const results = await Promise.allSettled([
+        repository.insertWasteTourDateShift(first),
+        repository.insertWasteTourDateShift(second),
+      ]);
+      expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+      expect(results.find(({ status }) => status === 'rejected')).toMatchObject({
+        reason: { code: '23505', constraint: 'uq_waste_tour_date_shifts_cancelled_origin' },
+      });
+    } finally {
+      await pool.query('DELETE FROM waste_tour_date_shifts WHERE id = ANY($1::uuid[])', [[first.id, second.id]]);
+    }
+  });
+
+  it.each(['waste_global_date_shifts', 'waste_holiday_rules', 'waste_tour_date_shifts'])(
+    'rejects a cancellation snapshot during a concurrent write to %s',
+    async (table) => {
+      await withClient(async (writer) => {
+        await writer.query('BEGIN');
+        try {
+          await writer.query(`LOCK TABLE ${table} IN ROW EXCLUSIVE MODE`);
+          await withClient(async (canceller) => {
+            const scoped = createWasteMasterDataRepository(createSqlExecutor(canceller));
+            const candidate = { ...buildShift(randomUUID(), true), actualDate: null };
+            await canceller.query('BEGIN');
+            try {
+              await expect(writeWasteTourPickupCancellation(canceller, scoped, candidate, 'insert'))
+                .rejects.toMatchObject({ reasonCode: 'tour_pickup_stale' });
+            } finally {
+              await canceller.query('ROLLBACK');
+            }
+            expect(await scoped.getWasteTourDateShiftById(candidate.id)).toBeNull();
+          });
+        } finally {
+          await writer.query('ROLLBACK');
+        }
+      });
+    }
+  );
+
+  it.each([
+    ['tour shift', '2026-06-19'],
+    ['preset tour shift', '2026-06-19'],
+    ['distant global shift', '2029-06-19'],
+  ] as const)('suppresses a leased pickup after a %s and preserves the surviving member', async (shift, movedDate) => {
+    await withClient(async (client) => {
+      await client.query('BEGIN');
+      try {
+        const scoped = createWasteMasterDataRepository(createSqlExecutor(client));
+        const reminder = createWasteEmailReminderRepository(createSqlExecutor(client));
+        const [fraction, other, city, location, subscription, otherTour, order] =
+          Array.from({ length: 7 }, () => randomUUID());
+        const originalDate = '2026-06-18';
+        const leasedAt = '2026-06-18T06:00:00.000Z';
+        await client.query(
+          "INSERT INTO waste_fractions(id,name,pdf_short_label,color) VALUES ($1,'Test','TEST','#000000'),($2,'Other','OTH','#000000')",
+          [fraction, other]
+        );
+        await client.query(
+          "UPDATE waste_tours SET recurrence='weekly',status='published',active=true WHERE id=$1",
+          [tourId]
+        );
+        if (shift === 'preset tour shift') {
+          const presetId = randomUUID();
+          await client.query(
+            "INSERT INTO waste_custom_recurrence_presets (id, name, interval_days) VALUES ($1,'Preset',7)",
+            [presetId]
+          );
+          await client.query(
+            'UPDATE waste_tours SET recurrence = NULL, custom_recurrence_id = $2 WHERE id = $1',
+            [tourId, presetId]
+          );
+        }
+        await client.query('SELECT replace_waste_tour_fractions($1,$2)', [tourId, [fraction]]);
+        await client.query(
+          "INSERT INTO waste_tours (id,name,recurrence,first_date,end_date,status,active) VALUES ($1,'Other tour','weekly',$2,$2,'published',true)",
+          [otherTour, movedDate]
+        );
+        await client.query('SELECT replace_waste_tour_fractions($1,$2)', [otherTour, [other]]);
+        await client.query("INSERT INTO waste_cities (id,name) VALUES ($1,'City')", [city]);
+        await client.query('INSERT INTO waste_collection_locations (id,city_id,active) VALUES ($1,$2,true)', [location, city]);
+        await client.query('INSERT INTO waste_location_tour_links (location_id,tour_id) VALUES ($1,$2),($1,$3)', [location, tourId, otherTour]);
+        if (shift !== 'distant global shift') {
+          await scoped.insertWasteTourDateShift({
+            ...buildShift(randomUUID(), true), originalDate, actualDate: movedDate,
+          });
+        } else {
+          await scoped.upsertWasteGlobalDateShift({
+            id: randomUUID(), originalDate, actualDate: movedDate, hasYear: true, tourIds: [tourId],
+          });
+        }
+        const expectedDate = shift === 'distant global shift' ? undefined : movedDate;
+        await client.query(`
+          INSERT INTO waste_email_reminder_subscriptions
+            (id,email,email_hash,city_id,street_id,location_label,consent_version,consent_accepted_at,doi_token_hash,unsubscribe_token_hash,expires_at,status)
+            VALUES ($1::uuid,'fixture@example.invalid','hash',$2,'all','City','v1',NOW(),$1::text,$1::text,'2099-01-01','active')
+        `, [subscription, city]);
+        const memberKeys = [fraction, other].map((id) => `reminder:${subscription}:${id}:slot:first:${movedDate}`);
+        await client.query(`
+          INSERT INTO waste_email_reminder_outbox
+            (id,subscription_id,message_kind,transport_id,template_key,send_at,dedupe_key,payload,status,leased_at,attempt_count)
+            VALUES ($1,$2,'reminder','mail','reminder',$3,$4,$5,'processing',$3,1)
+        `, [order, subscription, leasedAt, `reminder-group:${subscription}:${movedDate}:${leasedAt}`, {
+          metadata: { pickupDate: movedDate, reminderMemberKeys: JSON.stringify(memberKeys) },
+        }]);
+        const claimedOrder = randomUUID();
+        await client.query(`
+          INSERT INTO waste_email_reminder_outbox
+            (id,subscription_id,message_kind,transport_id,template_key,send_at,dedupe_key,payload,status,leased_at,attempt_count,last_error)
+            VALUES ($1,$2,'reminder','mail','reminder',$3,$4,'{}','processing',$3,1,'dispatch_claimed')
+        `, [claimedOrder, subscription, leasedAt, `reminder:${subscription}:${fraction}:first:${movedDate}`]);
+        const [waitingRetry, unknownDelivery] = [randomUUID(), randomUUID()];
+        await client.query(`
+          INSERT INTO waste_email_reminder_outbox
+            (id, subscription_id, message_kind, transport_id, template_key, send_at, dedupe_key, payload, status, attempt_count, last_error)
+            VALUES ($1,$2,'reminder','mail','reminder',$3,$4,'{}','pending',2,'mail_transport_not_available'),
+              ($5,$2,'reminder','mail','reminder',$3,$6,'{}','failed',1,'mail_dispatch_outcome_unknown')
+        `, [waitingRetry, subscription, leasedAt, `reminder:${subscription}:${fraction}:retry:${movedDate}`,
+          unknownDelivery, `reminder:${subscription}:${fraction}:unknown:${movedDate}`]);
+        const candidate = { ...buildShift(randomUUID(), true), originalDate, actualDate: null };
+        await expect(writeWasteTourPickupCancellation(client, scoped, candidate, 'insert', originalDate))
+          .rejects.toMatchObject({ reasonCode: 'tour_pickup_stale' });
+        await client.query('SAVEPOINT cancelled_pickup_write');
+        await expect(writeWasteTourPickupCancellation(client, {
+          ...scoped, insertWasteTourDateShift: async () => { throw new Error('fixture_write_failure'); },
+        }, candidate, 'insert', expectedDate)).rejects.toThrow('fixture_write_failure');
+        await client.query('ROLLBACK TO SAVEPOINT cancelled_pickup_write');
+        expect((await client.query('SELECT status FROM waste_email_reminder_outbox WHERE id = $1',
+          [order])).rows[0]).toEqual({ status: 'processing' });
+        await writeWasteTourPickupCancellation(client, scoped, candidate, 'insert', expectedDate);
+        await withClient(async (planner) => {
+          const advisory = await planner.query(`
+            SELECT pg_try_advisory_xact_lock(hashtext(current_schema()), hashtext('waste-fraction-deletion')) AS acquired
+          `);
+          expect(advisory.rows[0]).toEqual({ acquired: false });
+        });
+        expect((await client.query('SELECT status,last_error FROM waste_email_reminder_outbox WHERE id = $1',
+          [waitingRetry])).rows[0]).toEqual({ status: 'cancelled', last_error: 'mail_transport_not_available' });
+        expect((await client.query('SELECT status,last_error FROM waste_email_reminder_outbox WHERE id = $1',
+          [unknownDelivery])).rows[0]).toEqual({ status: 'failed', last_error: 'mail_dispatch_outcome_unknown' });
+
+        expect(await scoped.getWasteTourDateShiftById(candidate.id)).toMatchObject({ actualDate: null });
+        expect((await client.query('SELECT status,last_error,leased_at FROM waste_email_reminder_outbox WHERE id = $1', [order])).rows[0])
+          .toEqual({ status: 'pending', last_error: 'reminder_replan_required', leased_at: null });
+        expect(await reminder.claimOutboxEntryForDispatch({ outboxId: order, leasedAt })).toBe(false);
+        expect((await client.query('SELECT status,last_error FROM waste_email_reminder_outbox WHERE id = $1',
+          [claimedOrder])).rows[0]).toEqual({ status: 'processing', last_error: 'dispatch_claimed' });
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    });
   });
 
   it.each([

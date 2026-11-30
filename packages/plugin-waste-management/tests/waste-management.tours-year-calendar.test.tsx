@@ -184,18 +184,18 @@ describe('TourYearCalendarDialog', () => {
     expect(shiftedDay?.className).toContain('border-input');
     expect(shiftedDay?.getAttribute('tabindex')).toBe('0');
     expect(shiftedDay?.getAttribute('aria-describedby')).toBe(
-      shiftedDay?.querySelector('.sr-only')?.id
+      shiftedDay?.querySelector('.sr-only[id]')?.id
     );
     expect(shiftedDay?.querySelector('[aria-hidden="true"]')?.className).toContain(
       'group-focus:block'
     );
-    expect(shiftedDay?.querySelector('.sr-only')?.textContent).toBe(
+    expect(shiftedDay?.querySelector('.sr-only[id]')?.textContent).toBe(
       'tours.yearCalendar.meta.shiftedReplacementFor:01.03.2026'
     );
     const shiftLinks = screen.getAllByRole('link', {
-      name: /tours\.actions\.shiftDateAccessible/,
+      name: /tours\.yearCalendar\.actions\.changeOccurrence/,
     });
-    expect(shiftLinks).toHaveLength(2);
+    expect(shiftLinks).toHaveLength(4);
     expect(container.querySelectorAll('[id]').length).toBe(
       new Set(Array.from(container.querySelectorAll('[id]'), (element) => element.id)).size
     );

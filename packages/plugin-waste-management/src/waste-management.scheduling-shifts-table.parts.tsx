@@ -151,7 +151,7 @@ export const useSchedulingColumns = () => {
           header: pt('scheduling.table.actualDate'),
           sortable: true,
           sortLabel: pt('scheduling.table.actualDate'),
-          sortValue: (row) => row.actualDate,
+          sortValue: (row) => row.actualDate ?? undefined,
           className: 'whitespace-nowrap',
           headerClassName: 'whitespace-nowrap',
           cell: (row) =>
@@ -159,6 +159,8 @@ export const useSchedulingColumns = () => {
               <span className="font-medium tabular-nums">
                 {formatSchedulingDisplayDate(row.actualDate)}
               </span>
+            ) : row.kind === 'tour' ? (
+              <span className="font-medium">{pt('scheduling.tour.fields.cancelled')}</span>
             ) : (
               <WasteSchedulingMissingValue />
             ),

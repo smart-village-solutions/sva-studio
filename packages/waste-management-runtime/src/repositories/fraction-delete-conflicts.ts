@@ -74,10 +74,10 @@ const replacementYears = (
       .map((a) => a.pickupDate),
     ...state.tourDateShifts
       .filter((s) => relevantIds.has(s.tourId) && s.hasYear)
-      .flatMap((s) => [s.originalDate, s.actualDate]),
+      .flatMap((s) => [s.originalDate, ...(s.actualDate === null ? [] : [s.actualDate])]),
     ...state.globalDateShifts
       .filter((s) => s.hasYear)
-      .flatMap((s) => [s.originalDate, s.actualDate]),
+      .flatMap((s) => [s.originalDate, ...(s.actualDate === null ? [] : [s.actualDate])]),
     ...state.holidayRules.map((r) => r.holidayDate),
   ].filter((date): date is string => Boolean(date));
   if (!dates.length) return [];
@@ -91,7 +91,10 @@ const replacementYears = (
   // Annual rules moving across a year require a period extending beyond the bounded source years.
   if (
     [...state.tourDateShifts, ...state.globalDateShifts].some(
-      (shift) => !shift.hasYear && shift.originalDate.slice(0, 4) !== shift.actualDate.slice(0, 4)
+      (shift) =>
+        !shift.hasYear &&
+        shift.actualDate !== null &&
+        shift.originalDate.slice(0, 4) !== shift.actualDate.slice(0, 4)
     )
   ) {
     return null;

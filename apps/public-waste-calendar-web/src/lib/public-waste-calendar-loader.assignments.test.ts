@@ -58,6 +58,13 @@ const mergeAssignment = (input: {
   });
 
 describe('public waste calendar assignment projection', () => {
+  it('omits a cancelled assignment even when it has a saved shift and global fallback', () => {
+    expect(mergeAssignment({
+      tourDateShiftRows: [tourShift(), tourShift({ id: 'cancel', actual_date: null })],
+      globalDateShiftRows: [globalShift()],
+    })).toEqual([]);
+  });
+
   it('uses the tour-shift description when an assignment has no note', () => {
     expect(mergeAssignment({ tourDateShiftRows: [tourShift()] })).toContainEqual(
       expect.objectContaining({

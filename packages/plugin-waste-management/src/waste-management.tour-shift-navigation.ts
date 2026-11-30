@@ -3,16 +3,18 @@ import type { WasteManagementSearchParams } from './search-params.js';
 export type TourShiftCreateContext = Readonly<{
   tourId: string;
   originalDate?: string;
+  effectiveDate?: string;
 }>;
 
 export type TourShiftCreatePrefill = Readonly<{
   tourId: string;
   originalDate?: string;
+  effectiveDate?: string;
 }>;
 
 export type TourShiftCreateContextResolution =
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'valid'; tourId: string; originalDate?: string }>
+  | Readonly<{ kind: 'valid'; tourId: string; originalDate?: string; effectiveDate?: string }>
   | Readonly<{
       kind: 'invalid';
       reason: 'invalid-date' | 'missing-tour' | 'contradictory-context';
@@ -56,10 +58,12 @@ export const resolveTourShiftCreateContext = (
   }
 
   const originalDate = normalizeIsoDateOnly(rawOriginalDate);
+  const effectiveDate = originalDate && normalizeIsoDateOnly(rawSearch.schedulingEffectiveDate);
   return {
     kind: 'valid',
     tourId,
     ...(originalDate ? { originalDate } : {}),
+    ...(effectiveDate ? { effectiveDate } : {}),
   };
 };
 
@@ -69,6 +73,7 @@ export const clearTourShiftCreateContext = (
   ...search,
   schedulingTourId: undefined,
   schedulingOriginalDate: undefined,
+  schedulingEffectiveDate: undefined,
 });
 
 export const toCreateTourShiftSearch = (
@@ -91,6 +96,7 @@ export const toCreateTourShiftSearch = (
   schedulingEntryId: undefined,
   schedulingTourId: context.tourId,
   schedulingOriginalDate: context.originalDate,
+  schedulingEffectiveDate: context.effectiveDate,
 });
 
 export const resolveTourShiftCreatePrefill = (

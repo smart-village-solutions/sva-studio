@@ -4,5 +4,6 @@ type WasteTourDateShiftWriteInput = Omit<WasteTourDateShiftRecord, 'createdAt' |
 
 export type WasteTourDateShiftWriter = (
   instanceId: string,
-  input: WasteTourDateShiftWriteInput
+  input: WasteTourDateShiftWriteInput,
+  expectedActualDate?: string
 ) => Promise<void>;

@@ -577,6 +577,32 @@ describe('waste-management-mainserver-sync.server', () => {
     }
   );
 
+  it('deletes the last remote pickup when cancellation empties the local schedule', async () => {
+    const previous = {
+      id: 'cancelled-pickup', pickupDate: '2026-08-18',
+      wasteType: 'SM', street: 'Hauptstraße', zip: '16928', city: 'Pritzwalk',
+    };
+    let remote = [{ ...previous, key: buildWasteSyncKey(previous) }];
+    let local: Omit<(typeof remote)[number], 'id'>[] = [];
+    const createItems = vi.fn(async (items: readonly WasteMainserverSyncItem[]) => {
+      remote = items.map((item) => ({ ...previous, ...item, id: 'restored', key: buildWasteSyncKey(item) }));
+    });
+    const deleteItems = vi.fn(async () => { remote = []; });
+    const sync = (dryRun: boolean) => runWasteManagementMainserverSync({
+      studioRows: local, mainserverRows: remote, dryRun, createItems, deleteItems,
+    });
+    expect(await sync(true)).toMatchObject({ deleteCount: 1, createCount: 0 });
+    expect(deleteItems).not.toHaveBeenCalled();
+    expect(await sync(false)).toMatchObject({ deleteCount: 1, createCount: 0 });
+    expect(await sync(false)).toMatchObject({ deleteCount: 0, createCount: 0 });
+    expect(deleteItems).toHaveBeenCalledOnce();
+    expect(createItems).not.toHaveBeenCalled();
+    const { id: _id, ...restored } = previous;
+    local = [{ ...restored, key: buildWasteSyncKey(restored) }];
+    expect(await sync(false)).toMatchObject({ deleteCount: 0, createCount: 1 });
+    expect(await sync(false)).toMatchObject({ deleteCount: 0, createCount: 0 });
+  });
+
   it('does not create replacements when deleting their stale records fails', async () => {
     const createItems = vi.fn(async () => undefined);
     await expect(

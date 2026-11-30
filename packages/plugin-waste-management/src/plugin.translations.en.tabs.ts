@@ -22,7 +22,7 @@ export const wasteManagementPluginTranslationsENTabs = createWasteManagementTabs
   ],
   masterData: ['Master data', 'Maintain regions, cities, streets, and house numbers.', 'No address data yet', 'Create a region to start building the required address hierarchy.'],
   scheduling: [
-    'Schedule deviations',
+    'Schedule changes',
     'Maintain holiday rules, global shifts and shifts for specific tours.',
     'No schedule deviations yet',
     'Create a deviation for a regular collection date.',

@@ -201,8 +201,14 @@ export const wasteManagementPluginTranslationsENToursDetails = {
     title: 'Annual calendar',
     description: 'Shows the planned dates for {{value}} including known shifts.',
     descriptionFallback: 'Shows the planned dates including known shifts.',
-    actions: { open: 'Annual calendar', previousYear: 'Previous year', nextYear: 'Next year' },
+    actions: {
+      chooseOccurrence: 'Select pickup on {{date}}',
+      editCancellation: 'Edit cancellation on {{date}} for {{name}}',
+      changeOccurrence: 'Change pickup on {{date}} for {{name}}',
+ open: 'Annual calendar', previousYear: 'Previous year', nextYear: 'Next year' },
     meta: {
+      originalOccurrence: 'Original pickup: {{date}}',
+      chooseOrigin: 'Select the pickup by its original date.',
       loading: 'Loading dates …',
       outsideValidity: 'Outside the validity period.',
       unavailable: 'Dates cannot currently be calculated.',

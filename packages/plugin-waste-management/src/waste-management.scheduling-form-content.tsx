@@ -37,13 +37,15 @@ type WasteSchedulingFormContentProps =
       readonly onCancel: () => void;
       readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
       readonly beforeFields?: ReactNode;
+      readonly restoreAction?: ReactNode;
       readonly message?: StatusMessage | null;
     };
 
 export const WasteSchedulingFormContent = (props: WasteSchedulingFormContentProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const copy = resolveWasteSchedulingFormCopy(props.variant, props.mode);
-  const saveLabel = props.saving ? pt(copy.savingKey) : pt(copy.submitKey);
+  const cancelled = props.variant === 'tour' && props.form.actualDate === null;
+  const saveLabel = props.saving ? pt(copy.savingKey) : pt(cancelled ? 'scheduling.tour.actions.saveCancellation' : copy.submitKey);
 
   const topActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -68,6 +70,7 @@ export const WasteSchedulingFormContent = (props: WasteSchedulingFormContentProp
       />
       <StatusNotice message={props.message ?? null} />
 
+      {props.variant === 'tour' ? props.restoreAction : null}
       <form
         id="waste-scheduling-form"
         className="space-y-6"
@@ -88,6 +91,7 @@ export const WasteSchedulingFormContent = (props: WasteSchedulingFormContentProp
               tours={props.tours}
               pt={pt}
               onChange={props.onChange}
+              mode={props.mode}
             />
           )}
         </section>

@@ -18,6 +18,7 @@ const wasteTourStatusMigrationId = '20260915_01_add_waste_tour_status';
 const tourFractionsMigrationId = '20261030_01_expand_waste_tour_fractions';
 const emailReminderSettingsMigrationId = '20261018_01_add_waste_email_reminder_settings';
 const emailAddressRedactionMigrationId = '20261123_01_allow_waste_subscription_address_redaction';
+const cancellationMigrationId = '20261130_01_allow_waste_tour_pickup_cancellations';
 const wasteTourReviewMigrationId = '20261128_01_add_waste_tour_review';
 
 const namesFor = (instanceId: string) => ({
@@ -90,8 +91,9 @@ describe('Waste-Tenant-Migration', () => {
   });
   it('contains the additive postal-code, tour-shift, collation, and source-revision contracts', () => {
     expect(validateWasteTenantMigrations(wasteTenantMigrations)).toBe(wasteTenantMigrations);
-    expect(wasteTenantMigrations).toHaveLength(10);
-    const reviewMigration = wasteTenantMigrations.at(-1);
+    expect(wasteTenantMigrations).toHaveLength(11);
+    const reviewMigration = wasteTenantMigrations.find(({ id }) => id === wasteTourReviewMigrationId);
+    expect(wasteTenantMigrations.at(-1)).toMatchObject({ id: cancellationMigrationId });
     expect(reviewMigration).toMatchObject({ id: wasteTourReviewMigrationId });
     expect(reviewMigration?.statements.some((sql) => /^(?:DELETE|TRUNCATE|UPDATE)\b/u.test(sql.trim()))).toBe(false);
     const redactionMigration = wasteTenantMigrations.find(({ id }) => id === emailAddressRedactionMigrationId);
@@ -211,7 +213,7 @@ describe('Waste-Tenant-Migration', () => {
 
     await expect(
       migrateWasteTenantDatabases({ adminClient, connectTenant, deriveNames: namesFor })
-    ).resolves.toEqual({ appliedMigrationCount: 20, migratedTenantCount: 2, status: 'ok' });
+    ).resolves.toEqual({ appliedMigrationCount: 2 * wasteTenantMigrations.length, migratedTenantCount: 2, status: 'ok' });
 
     for (const database of ['alpha_db', 'beta_db']) {
       const client = tenantClients.get(database);
@@ -247,18 +249,7 @@ describe('Waste-Tenant-Migration', () => {
 
   it('verifies but does not reapply an already recorded migration', async () => {
     const client = createTenantClient({
-      appliedMigrationIds: [
-        migrationId,
-        tourShiftMigrationId,
-        germanNumericCollationMigrationId,
-        mainserverRevisionMigrationId,
-        disruptionSettingsMigrationId,
-        wasteTourStatusMigrationId,
-        emailReminderSettingsMigrationId,
-        tourFractionsMigrationId,
-        emailAddressRedactionMigrationId,
-        wasteTourReviewMigrationId,
-      ],
+      appliedMigrationIds: wasteTenantMigrations.map(({ id }) => id),
     });
 
     await expect(

@@ -1677,7 +1677,7 @@ describe('waste master data repository', () => {
       updatedAt: '2026-05-09T11:00:00.000Z',
     });
 
-    const write = createExecutor();
+    const write = createExecutor([{ id: 'shift-2' }]);
     const repository = createWasteMasterDataRepository(write.executor);
     await repository.insertWasteTourDateShift({
       id: 'shift-1',

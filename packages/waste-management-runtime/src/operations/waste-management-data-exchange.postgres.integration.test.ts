@@ -61,7 +61,7 @@ const createDeps = (body: Uint8Array): WasteOperationRuntimeDeps => ({
 
 const jsonBody = (
   input: Readonly<{
-    profileId: 'waste-management.fraktionen' | 'waste-management.touren';
+    profileId: 'waste-management.fraktionen' | 'waste-management.touren' | 'waste-management.ausweichtermine';
     records: readonly WasteManagementDataExchangeRecord[];
   }>
 ): Uint8Array =>
@@ -114,6 +114,28 @@ describe('Waste data exchange against PostgreSQL', () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  it('validates a cancellation during preview and keeps its explicit null after import', async () => {
+    const tourId = '20000000-0000-4000-8000-000000000204';
+    const cancellationId = '20000000-0000-4000-8000-000000000205';
+    await pool.query(
+      "INSERT INTO waste_tours (id,name,recurrence,first_date,end_date) VALUES ($1,'Bio','weekly','2026-06-18','2026-06-30')",
+      [tourId]
+    );
+    const profileId = 'waste-management.ausweichtermine' as const;
+    const record = { entityType: 'tourDateShift', id: cancellationId, tourId, originalDate: '2026-06-18', actualDate: null, hasYear: true };
+    const apply = (dryRun: boolean, originalDate = record.originalDate) =>
+      importCanonicalWasteManagementJson({
+        deps: createDeps(jsonBody({ profileId, records: [{ ...record, originalDate }] })),
+        instanceId, profileId, blobRef: 'fixture', dryRun,
+      });
+    await expect(apply(true, '2026-06-19')).rejects.toThrow('tour_pickup_invalid_origin');
+    await expect(apply(true)).resolves.toMatchObject({ details: { created: 1 } });
+    expect((await pool.query('SELECT id FROM waste_tour_date_shifts')).rows).toEqual([]);
+    await expect(apply(false)).resolves.toMatchObject({ details: { created: 1 } });
+    expect((await pool.query('SELECT actual_date, has_year FROM waste_tour_date_shifts WHERE id=$1', [cancellationId])).rows)
+      .toEqual([{ actual_date: null, has_year: true }]);
   });
 
   it('roundtrips a tour through the actual JSON export and relational import without losing fraction order', async () => {

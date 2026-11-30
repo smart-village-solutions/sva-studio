@@ -106,6 +106,34 @@ describe('waste-management scheduling shared helpers', () => {
     });
   });
 
+  it('omits shift-only draft values when saving a cancellation', () => {
+    const form = {
+      id: 'cancellation-1',
+      tourId: 'tour-1',
+      originalDate: '2027-04-02',
+      actualDate: null,
+      expectedActualDate: '2027-04-03',
+      hasYear: true,
+      reasonType: 'holiday',
+      reasonKey: 'easter',
+      followUpMode: 'propagate-series',
+      description: '  Tour fällt aus  ',
+    } as const;
+
+    const create = toCreateTourDateShiftInput(form);
+    const update = toUpdateTourDateShiftInput(form);
+    expect(create.expectedActualDate).toBe(form.expectedActualDate);
+    for (const payload of [create, update]) {
+      expect(payload).toMatchObject({
+        actualDate: null,
+        description: 'Tour fällt aus',
+        reasonType: undefined,
+        reasonKey: undefined,
+        followUpMode: undefined,
+      });
+    }
+  });
+
   it('builds create and update payloads with trimmed optional values', () => {
     const tourForm = {
       id: 'tour-shift-2',

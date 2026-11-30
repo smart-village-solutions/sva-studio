@@ -195,6 +195,7 @@ export type {
 } from './waste-management-master-data.js';
 export {
   buildWasteStreetKey,
+  indexWasteTourPickupCancellations,
   isValidWasteIsoDateOnly,
   isWasteTourValidityApplicable,
   isWasteTourGlobalDateShiftApplicable,
@@ -253,7 +254,6 @@ export {
 } from './waste-management-annual-tour-transfer.preview.js';
 export { buildWasteHolidayApiUrl, deriveHolidayRuleConfigurationStatus, normalizeWasteHolidayApiResponse, wasteHolidaySyncHorizonYears } from './waste-management-holiday-sync.js';
 export type { WasteHolidayApiEntry } from './waste-management-holiday-sync.js';
-
 export * from './waste-management-email-monitoring.js';
 export type * from './waste-management/fraction-deletion.js';
 export type * from './waste-management/master-data-tour-merge.js';

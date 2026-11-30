@@ -276,7 +276,8 @@ export const wasteTenantMigrations = Object.freeze([
               AND indnkeyatts = 2
               AND first_key = 'tour_id'
               AND second_key = 'original_date'
-              AND regexp_replace(lower(predicate), '[[:space:]()]', '', 'g') = 'has_year'
+              AND regexp_replace(lower(predicate), '[[:space:]()]', '', 'g')
+                IN ('has_year', 'has_yearandactual_dateisnotnull')
             FROM index_contracts
             WHERE index_name = 'uq_waste_tour_date_shifts_specific_origin'
           ), FALSE)
@@ -720,6 +721,48 @@ SELECT
           'waste_holiday_rules',
         ],
       ]),
+    }),
+  }),
+  Object.freeze({
+    id: '20261130_01_allow_waste_tour_pickup_cancellations',
+    statements: Object.freeze([
+      'ALTER TABLE public.waste_tour_date_shifts ALTER COLUMN actual_date DROP NOT NULL;',
+      'ALTER TABLE public.waste_tour_date_shifts DROP CONSTRAINT IF EXISTS waste_tour_date_shifts_effect_check;',
+      'ALTER TABLE public.waste_tour_date_shifts ADD CONSTRAINT waste_tour_date_shifts_effect_check CHECK (actual_date IS NOT NULL OR (has_year AND follow_up_mode IS NULL));',
+      'DROP INDEX IF EXISTS public.uq_waste_tour_date_shifts_specific_origin;',
+      'CREATE UNIQUE INDEX uq_waste_tour_date_shifts_specific_origin ON public.waste_tour_date_shifts(tour_id, original_date) WHERE has_year AND actual_date IS NOT NULL;',
+      'CREATE UNIQUE INDEX IF NOT EXISTS uq_waste_tour_date_shifts_cancelled_origin ON public.waste_tour_date_shifts(tour_id, original_date) WHERE actual_date IS NULL;',
+    ]),
+    verification: Object.freeze({
+      sql: `
+        SELECT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'waste_tour_date_shifts'
+            AND column_name = 'actual_date' AND data_type = 'date' AND is_nullable = 'YES'
+        ) AND EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'public.waste_tour_date_shifts'::regclass
+            AND conname = 'waste_tour_date_shifts_effect_check' AND contype = 'c' AND convalidated
+            AND regexp_replace(lower(pg_get_constraintdef(oid)), '[[:space:]()]', '', 'g')
+              = 'checkactual_dateisnotnullorhas_yearandfollow_up_modeisnull'
+        ) AND (
+          SELECT count(*) = 2
+          FROM pg_index i JOIN pg_class idx ON idx.oid = i.indexrelid
+          WHERE i.indrelid = 'public.waste_tour_date_shifts'::regclass
+            AND i.indisunique AND i.indisvalid AND i.indnkeyatts = 2
+            AND pg_get_indexdef(i.indexrelid, 1, TRUE) = 'tour_id'
+            AND pg_get_indexdef(i.indexrelid, 2, TRUE) = 'original_date'
+            AND CASE idx.relname
+              WHEN 'uq_waste_tour_date_shifts_specific_origin' THEN
+                regexp_replace(lower(pg_get_expr(i.indpred, i.indrelid)), '[[:space:]()]', '', 'g')
+                  = 'has_yearandactual_dateisnotnull'
+              WHEN 'uq_waste_tour_date_shifts_cancelled_origin' THEN
+                regexp_replace(lower(pg_get_expr(i.indpred, i.indrelid)), '[[:space:]()]', '', 'g')
+                  = 'actual_dateisnull'
+              ELSE FALSE
+            END
+        ) AS satisfied;`,
+      values: Object.freeze([]),
     }),
   }),
 ]);

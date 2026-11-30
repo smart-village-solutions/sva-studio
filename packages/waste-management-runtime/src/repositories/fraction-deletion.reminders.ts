@@ -73,7 +73,9 @@ const membersLosingTheirLastPickup = (
     const dates = outbox.flatMap((row) => row.member_keys.map((key) => key.slice(-10)));
     const shiftDates = [...state.tourDateShifts, ...state.globalDateShifts]
       .filter((shift) => shift.hasYear)
-      .flatMap((shift) => [shift.originalDate, shift.actualDate]);
+      .flatMap(({ originalDate, actualDate }) =>
+        actualDate === null ? [originalDate] : [originalDate, actualDate]
+      );
     const years = [
       ...new Set(
         [...dates, ...shiftDates].flatMap((date) => {

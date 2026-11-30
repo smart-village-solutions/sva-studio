@@ -1,8 +1,3 @@
-import type {
-  WasteDateShiftReasonType,
-  WasteTourDateShiftFollowUpMode,
-} from '@sva/waste-management-contracts';
-
 import type { AuthenticatedRequestContext } from './types.js';
 import { validateCsrf } from './host-controls.js';
 import { createApiError, parseRequestBody, readPathSegment } from '@sva/server-runtime';
@@ -12,6 +7,7 @@ import {
   runWasteDeleteMutation,
   runWasteUpdateMutation,
 } from './mutation-helpers.js';
+import { WasteTourPickupCancellationError } from '../repositories/tour-pickup-cancellations.js';
 import { wasteManagementTourSchemas } from '../http-schemas.js';
 import type { WasteManagementHandlerDeps } from './types.js';
 import {
@@ -28,9 +24,28 @@ const tourDateShiftUniqueConstraints = new Set([
   'waste_tour_date_shifts_pkey',
   'uq_waste_tour_date_shifts_specific_origin',
   'uq_waste_tour_date_shifts_annual_origin',
+  'uq_waste_tour_date_shifts_cancelled_origin',
 ]);
 
 const mapTourDateShiftPersistenceConflict = (error: unknown) => {
+  if (
+    error instanceof WasteTourPickupCancellationError ||
+    (error instanceof Error && error.message === 'tour_date_shift_kind_conflict')
+  ) {
+    const reasonCode =
+      error instanceof WasteTourPickupCancellationError
+        ? error.reasonCode
+        : 'tour_date_shift_kind_conflict';
+    return {
+      status: 409,
+      code: 'conflict' as const,
+      reasonCode,
+      message:
+        reasonCode === 'tour_pickup_invalid_origin'
+          ? 'Am ursprünglichen Datum ist für diese Tour keine Abfuhr geplant.'
+          : 'Die Terminplanung wurde geändert. Öffnen Sie den Termin erneut.',
+    };
+  }
   if (typeof error !== 'object' || error === null) return undefined;
   const candidate = error as { readonly code?: unknown; readonly constraint?: unknown };
   if (
@@ -51,25 +66,11 @@ const mapTourDateShiftPersistenceConflict = (error: unknown) => {
 
 const toTourDateShiftInput = (
   id: string,
-  data: {
-    tourId: string;
-    originalDate: string;
-    actualDate: string;
-    hasYear: boolean;
-    reasonType?: WasteDateShiftReasonType;
-    reasonKey?: string;
-    followUpMode?: WasteTourDateShiftFollowUpMode;
-    description?: string;
-  }
+  data: ReturnType<typeof updateWasteTourDateShiftSchema.parse>
 ) => ({
+  ...data,
   id,
-  tourId: data.tourId,
-  originalDate: data.originalDate,
-  actualDate: data.actualDate,
-  hasYear: data.hasYear,
-  reasonType: data.reasonType,
   reasonKey: normalizeOptionalString(data.reasonKey),
-  followUpMode: data.followUpMode,
   description: normalizeOptionalString(data.description),
 });
 
@@ -105,12 +106,13 @@ export const wasteManagementTourDateShiftHandlers = {
       return createApiError(400, 'invalid_request', parsed.message, requestId);
     }
 
+    const { id, expectedActualDate, ...data } = parsed.data;
     return runWasteCreateMutation({
       deps,
       ctx,
       instanceId,
       requestId,
-      resourceId: parsed.data.id,
+      resourceId: id,
       audit: {
         actionId: 'waste-management.tour-date-shift.created',
         resourceType: 'waste_tour_date_shift',
@@ -124,13 +126,11 @@ export const wasteManagementTourDateShiftHandlers = {
       save: () =>
         requireDeps(deps.createWasteTourDateShift, 'createWasteTourDateShift')(
           instanceId,
-          toTourDateShiftInput(parsed.data.id, parsed.data)
+          toTourDateShiftInput(id, data),
+          ...(expectedActualDate ? ([expectedActualDate] as const) : [])
         ),
       loadSaved: () =>
-        requireDeps(deps.loadWasteTourDateShiftById, 'loadWasteTourDateShiftById')(
-          instanceId,
-          parsed.data.id
-        ),
+        requireDeps(deps.loadWasteTourDateShiftById, 'loadWasteTourDateShiftById')(instanceId, id),
     });
   },
   updateWasteManagementTourDateShiftInternal: async (

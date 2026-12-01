@@ -21,7 +21,8 @@
 - [x] Den Mainserver-Vertrag für den freigegebenen Patch auf Name, Länge, Beschreibung, Route und Stationen lokal gegen Rails/MySQL bestätigen. Fehlende und fremde IDs erzeugen keine Tour. Die Tests decken Stopp-Identität, Reihenfolge, leere Geometrie, verdeckte Werte und veraltete Revisionen ab. Weitere Felder benötigen einen eigenen Erhaltungsnachweis.
 - [x] `tours.update` über den bestehenden Host-Pfad integrieren. Persistierte Stationen erst nach Bestätigung entfernen. Der Redaktion bleibt der gespeicherte Stand nach dem Update verfügbar.
 - [x] Veröffentlichung und Zurückziehen über `changeVisibility` und `tours.delete` über `destroyRecord` für `Tour` anbinden. Vorher im berechtigten Mainserver-Kontext lesen. Sichtbarkeitswechsel und Löschung anhand ihres jeweiligen Endzustands prüfen.
-- [ ] `tours.delete` erst freigeben, wenn der Mainserver Precheck und Bestätigung für gemeinsam referenzierte Stationen unterstützt. Studio verlinkt lesbare betroffene Touren und verlangt dann eine zweite Bestätigung. Der Mainserver prüft den Datenstand beim Löschen erneut und erhält gemeinsam referenzierte Stationen.
+- [x] Studio verlinkt in der Löschvorschau lesbare betroffene Touren aus dem vorhandenen Tourenbestand. `tours.delete` ist auf Touren ohne Stationen begrenzt.
+- [ ] Löschung von Touren mit Stationen nach einem verlustfreien Mainserver-Vertragsnachweis freigeben.
 - [ ] Veröffentlichung, Zurückziehen und Löschung auf Studio-Staging mit dem Mainserver abnehmen.
 - [ ] Inhabertransfer nach Vertragsnachweis integrieren.
 - [x] Nach Einzeländerungen prüfen, dass die gezielte Projektion `active=false, visible=true` als veröffentlicht ausweist. PATCH aktualisiert die Projektion für die betroffene Tour mit demselben Principal.

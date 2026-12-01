@@ -113,8 +113,16 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       if (writes.length === 2) await deferredSave;
       return route.fulfill({ status: 201, json: { data: { id: '44', visible: false } } });
     }
+    if (url.pathname.endsWith('/44/deletion-impact'))
+      return route.fulfill({ json: { data: { otherTours: [], hasStops: false } } });
+    if (url.pathname.endsWith('/44') && route.request().method() === 'DELETE') {
+      expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+      deleted = true;
+      return route.fulfill({ json: { data: { id: '44' } } });
+    }
     if (url.pathname.endsWith('/44'))
       return route.fulfill({
+        headers: { 'X-SVA-Context-Binding': detailBinding },
         json: {
           data: {
             ...tour,
@@ -136,8 +144,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
         json: {
           data: {
             otherTours: [{ id: '43', name: 'Stadtrundgang' }],
-            hiddenTourCount: 0,
-            confirmation: 'a'.repeat(64),
+            hasStops: true,
           },
         },
       });
@@ -153,7 +160,6 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       if (route.request().method() === 'DELETE') {
         expect(route.request().headers()['x-sva-acting-principal-type']).toBe('organization');
         expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
-        expect(route.request().headers()['x-sva-tour-deletion-confirmation']).toBe('a'.repeat(64));
         deleted = true;
         return route.fulfill({ json: { data: { id: '42' } } });
       }
@@ -306,18 +312,21 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   expect(deleted).toBe(false);
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
   const sharedWarning = page.getByRole('alertdialog', {
-    name: 'Tour mit gemeinsam genutzten Stationen löschen?',
+    name: 'Tour mit Stationen',
   });
   await expect(sharedWarning.getByRole('link', { name: 'Stadtrundgang' })).toHaveAttribute(
     'href',
     '/admin/tours/43'
   );
   expect(deleted).toBe(false);
+  await expect(
+    sharedWarning.getByRole('button', { name: 'Tour löschen', exact: true })
+  ).toBeDisabled();
   await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
   expect(deleted).toBe(false);
+  await navigateClientSide(page, '/admin/tours/44');
   await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
-  await sharedWarning.getByRole('button', { name: 'Tour trotzdem löschen' }).click();
   await expect(page).toHaveURL(/\/admin\/tours(?:\?|$)/);
   expect(deleted).toBe(true);
 });

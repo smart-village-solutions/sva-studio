@@ -28,6 +28,14 @@ export const tourDetailDocument = `
   }
 `;
 
+export const tourStopLinksDocument = `
+  query SvaMainserverTourStopLinks($provider: ID!, $limit: Int!, $skip: Int!) {
+    tours(dataProviderId: $provider, limit: $limit, skip: $skip, order: id_DESC) {
+      id name dataProvider { id } tourStops { id }
+    }
+  }
+`;
+
 const namedRecord = z.object({ id: z.string().min(1), name: z.string().nullish() });
 const tourSummary = namedRecord.extend({
   active: z.boolean().nullish(),
@@ -45,10 +53,7 @@ const tourDetail = tourSummary.extend({
   geometryTourData: z.array(
     z.object({ latitude: z.number().nullish(), longitude: z.number().nullish() })
   ),
-  tourStops: z
-    .array(namedRecord)
-    .nullish()
-    .transform((value) => value ?? []),
+  tourStops: z.array(namedRecord).nullish(),
 });
 const tourListResponse = z.object({ tours: z.array(tourSummary) });
 const tourDetailResponse = z.object({ tour: tourDetail.nullable() });
@@ -103,7 +108,51 @@ export const createTourReads = (
         tours.length > query.pageSize
       );
     },
-    async detail(actor: SvaMainserverConnectionInput, id: string) {
+    async findToursSharingStops(
+      actor: SvaMainserverConnectionInput,
+      id: string,
+      stopIds: readonly string[]
+    ) {
+      if (!stopIds.length) return [];
+      const { config, provider } = await loadScope(actor);
+      const schema = z.object({
+        tours: z.array(
+          namedRecord.extend({
+            dataProvider: z.object({ id: z.string() }),
+            tourStops: z.array(z.object({ id: z.string() })).nullish(),
+          })
+        ),
+      });
+      const links: z.infer<typeof namedRecord>[] = [];
+      const seen = new Set<string>();
+      const stations = new Set(stopIds);
+      const limit = 100;
+      for (let skip = 0; ; skip += limit) {
+        const response = schema.safeParse(
+          await context.executeGraphqlWithConfig(
+            {
+              ...actor,
+              document: tourStopLinksDocument,
+              operationName: 'SvaMainserverTourStopLinks',
+              variables: { provider, limit, skip },
+            },
+            config
+          )
+        );
+        if (
+          !response.success ||
+          response.data.tours.some((tour) => tour.dataProvider.id !== provider || seen.has(tour.id))
+        )
+          throw invalidResponse();
+        for (const tour of response.data.tours) {
+          seen.add(tour.id);
+          if (tour.id !== id && tour.tourStops?.some((stop) => stations.has(stop.id)))
+            links.push({ id: tour.id, name: tour.name });
+        }
+        if (response.data.tours.length < limit) return links;
+      }
+    },
+    async detail(actor: SvaMainserverConnectionInput, id: string, requireStationList = false) {
       const { config, provider } = await loadScope(actor);
       const result = tourDetailResponse.safeParse(
         await context.executeGraphqlWithConfig<unknown>(
@@ -118,7 +167,9 @@ export const createTourReads = (
       );
       if (!result.success) throw invalidResponse();
       const { tour } = result.data;
-      return tour?.id === id && tour.dataProvider?.id === provider ? tour : null;
+      if (tour?.id !== id || tour.dataProvider?.id !== provider) return null;
+      if (requireStationList && tour.tourStops == null) throw invalidResponse();
+      return { ...tour, tourStops: tour.tourStops ?? [] };
     },
   };
 };

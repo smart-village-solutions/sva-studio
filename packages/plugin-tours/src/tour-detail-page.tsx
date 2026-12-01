@@ -1,5 +1,4 @@
 import {
-  MainserverApiError,
   normalizeListSearch,
   readSessionAccessSnapshot,
   subscribeSessionAccessSnapshot,
@@ -47,7 +46,6 @@ export function TourDetailPage({
   const [deleteDialog, setDeleteDialog] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [impact, setImpact] = useState<{ scope: string; data: TourDeletionImpact }>();
-  const [impactChanged, setImpactChanged] = useState(false);
   const id = useParams({ strict: false, select: (params) => (params as { id: string }).id });
   const search = normalizeListSearch(useSearch({ strict: false }));
   const result = useTourRead<{ data: TourDetail }>(`${apiPath}/${encodeURIComponent(id)}`);
@@ -80,7 +78,6 @@ export function TourDetailPage({
   const closeDelete = () => {
     setDeleteDialog(undefined);
     setImpact(undefined);
-    setImpactChanged(false);
     setActionError(undefined);
   };
 
@@ -97,12 +94,11 @@ export function TourDetailPage({
     try {
       if (visible === undefined) {
         const deletionImpact = confirmedImpact ?? (await getTourDeletionImpact(id, principal));
-        if (!confirmedImpact && deletionImpact.confirmation) {
+        if (deletionImpact.hasStops) {
           setImpact({ scope: actionScope, data: deletionImpact });
-          setImpactChanged(false);
           return;
         }
-        await deleteTour(id, principal, deletionImpact.confirmation);
+        await deleteTour(id, principal);
         closeDelete();
         await navigate({ to: toursPath, search });
       } else {
@@ -110,14 +106,7 @@ export function TourDetailPage({
         await result.refetch();
       }
       await invalidate(['tours']);
-    } catch (error) {
-      if (
-        error instanceof MainserverApiError &&
-        error.code === 'tour_delete_confirmation_required'
-      ) {
-        setImpact(undefined);
-        setImpactChanged(true);
-      }
+    } catch {
       setActionError(actionScope);
     } finally {
       setPending(false);
@@ -190,15 +179,12 @@ export function TourDetailPage({
         description={pt(confirmedImpact ? 'deleteSharedDescription' : 'deleteDescription', {
           name: tour?.name || pt('title'),
         })}
-        confirmLabel={pt(confirmedImpact ? 'deleteSharedConfirm' : 'actions.delete')}
+        confirmLabel={pt('actions.delete')}
+        confirmDisabled={Boolean(confirmedImpact?.hasStops)}
         pendingLabel={pt('deleting')}
         cancelLabel={pt('cancel')}
         pending={pending}
-        errorMessage={
-          actionError === actionScope
-            ? pt(impactChanged ? 'deleteImpactChanged' : 'lifecycleUnconfirmed')
-            : null
-        }
+        errorMessage={actionError === actionScope ? pt('lifecycleUnconfirmed') : null}
         onConfirm={() => void changeLifecycle()}
         onCancel={closeDelete}
       >
@@ -218,9 +204,6 @@ export function TourDetailPage({
                 </li>
               ))}
             </ul>
-            {confirmedImpact.hiddenTourCount > 0 ? (
-              <p>{pt('deleteHiddenTours', { count: confirmedImpact.hiddenTourCount })}</p>
-            ) : null}
           </div>
         ) : null}
       </StudioDestructiveActionDialog>

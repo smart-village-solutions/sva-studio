@@ -16,14 +16,9 @@ export const toursTranslations = {
       deleteTitle: 'Tour endgültig löschen?',
       deleteDescription: 'Die Tour „{{name}}“ wird endgültig gelöscht.',
       deleting: 'Löschung wird geprüft …',
-      deleteSharedTitle: 'Tour mit gemeinsam genutzten Stationen löschen?',
+      deleteSharedTitle: 'Tour mit Stationen',
       deleteSharedDescription:
-        'Stationen von „{{name}}“ werden auch in anderen Touren verwendet. Diese Stationen bleiben dort erhalten.',
-      deleteSharedConfirm: 'Tour trotzdem löschen',
-      deleteHiddenTours:
-        'Außerdem betroffen sind {{count}} Touren, für die Ihnen die Leseberechtigung fehlt.',
-      deleteImpactChanged:
-        'Die betroffenen Touren haben sich geändert. Prüfen Sie die Löschung erneut.',
+        '„{{name}}“ hat Stationen. Diese Tour kann derzeit nicht sicher gelöscht werden. Hier sehen Sie andere lesbare Touren, die dieselben Stationen verwenden.',
       lifecycleUnconfirmed:
         'Die Aktion konnte nicht bestätigt werden. Laden Sie die Tour neu und prüfen Sie ihren Status.',
       create: 'Tour anlegen',
@@ -165,13 +160,9 @@ export const toursTranslations = {
       deleteTitle: 'Permanently delete this tour?',
       deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
       deleting: 'Checking deletion …',
-      deleteSharedTitle: 'Delete tour with shared stops?',
+      deleteSharedTitle: 'Tour with stops',
       deleteSharedDescription:
-        'Other tours use stops from “{{name}}”. Those stops will remain available in the other tours.',
-      deleteSharedConfirm: 'Delete tour anyway',
-      deleteHiddenTours:
-        '{{count}} additional tours are affected and you do not have permission to view them.',
-      deleteImpactChanged: 'The affected tours have changed. Check the deletion again.',
+        '“{{name}}” has stops and cannot currently be deleted safely. This list shows other tours you can view that use the same stops.',
       lifecycleUnconfirmed:
         'The action could not be confirmed. Reload the tour and check its status.',
       create: 'Create tour',

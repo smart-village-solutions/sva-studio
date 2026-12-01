@@ -1,19 +1,19 @@
 ## ADDED Requirements
 
-### Requirement: Wetter-Seite unter App › Module mit bestehenden Rechten
+### Requirement: Wetter-Seite unter App › Module mit eigenen Plugin-Rechten
 
-Das Studio MUST die Übersicht **Anwendungen → App → Module** unter `/app-configuration/modules` und dahinter die Wetter-Detailseite `/app-configuration/modules/weather` für Mandantennutzer mit Modul `app` und dem Recht `application-workspace.settings.read` bereitstellen. Speichern MUST zusätzlich `application-workspace.settings.update` erfordern.
+Das Studio MUST die Übersicht **Anwendungen → App → Module** unter `/app-configuration/modules` und dahinter die Wetter-Detailseite `/app-configuration/modules/weather` für Mandantennutzer mit Modul `app` und dem Recht `weather.appConfiguration.read` des Wetter-Plugins bereitstellen. Speichern MUST zusätzlich `weather.appConfiguration.update` erfordern. Der Host MUST diese Rechte serverseitig prüfen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT genügen.
 
 #### Scenario: Zugriff ohne Leserecht
 
-- **GIVEN** ein Nutzer hat das Modul `app`, aber nicht `application-workspace.settings.read`
+- **GIVEN** ein Nutzer hat das Modul `app`, aber nicht `weather.appConfiguration.read`
 - **WHEN** er die Seitenleiste öffnet oder `/app-configuration/modules/weather` direkt aufruft
-- **THEN** sieht er keinen Eintrag „Module“ unter „App“
+- **THEN** sieht er die Kachel „Wetter“ nicht
 - **AND** verweigert der Host den Zugriff auf die Seite
 
 #### Scenario: Lesen ohne Schreibrecht
 
-- **GIVEN** ein Nutzer hat das Leserecht, aber nicht `application-workspace.settings.update`
+- **GIVEN** ein Nutzer hat das Leserecht, aber nicht `weather.appConfiguration.update`
 - **WHEN** er die Seite öffnet
 - **THEN** sieht er die Werte schreibgeschützt und kann nicht speichern
 
@@ -129,3 +129,33 @@ Die Seite MUST alle geänderten Wetter-Einstellungen mit einer gemeinsamen Aktio
 - **WHEN** der Redakteur „Einstellungen speichern“ wählt
 - **THEN** zeigt die Seite die abweichenden Felder mit Auswahl „Meine Änderung“ oder „Stand im Mainserver“
 - **AND** wird erst nach allen Entscheidungen mit „Abgleich bestätigen“ geschrieben
+
+### Requirement: Einstellungen gelten für alle App-Versionen
+
+Die Seite MUST ohne Versionswähler arbeiten und eine Änderung in jede `globalSettings`-Variante der Kommune schreiben. Unterschiedliche Werte in den Varianten MUST die Seite am Feld kennzeichnen. Lässt sich eine Versionsnummer nicht nach `Gem::Version` lesen, MUST die Seite einen Fehler zeigen und Speichern sperren.
+
+#### Scenario: Speichern in alle Varianten
+
+- **GIVEN** es gibt `globalSettings` für „2.1.0“, „3.0.0“ und eine unversionierte Variante
+- **WHEN** der Redakteur Unwetterwarnungen einschaltet und speichert
+- **THEN** enthält jede der drei Varianten `settings.weather.showAlerts: true`
+
+#### Scenario: Werte unterscheiden sich je Version
+
+- **GIVEN** `showAlerts` ist in „2.1.0“ `false` und in „3.0.0“ `true`
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** zeigt der Schalter den Wert der neuesten Variante und den Hinweis „In den App-Versionen unterschiedlich“
+
+#### Scenario: Speichern scheitert bei einer Variante
+
+- **GIVEN** das Schreiben in Variante „2.1.0“ schlägt fehl, die anderen gelingen
+- **WHEN** der Redakteur speichert
+- **THEN** meldet die Seite, für welche Versionen gespeichert wurde und für welche nicht
+- **AND** bietet sie „Erneut versuchen“ an
+
+#### Scenario: Ungültige Versionsnummer
+
+- **GIVEN** eine Variante hat die Versionsnummer „v3“
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** zeigt die Seite einen Fehler mit dieser Variante
+- **AND** ist Speichern gesperrt

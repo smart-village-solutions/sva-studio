@@ -12,14 +12,16 @@ Redakteure können die Wetter-Einstellungen der Smart Village App bisher nur im 
 - Neue Feldart **Geheimnis** im gemeinsamen Vertrag: Der Wert wird nie an den Browser ausgeliefert; das Studio zeigt nur „Hinterlegt“ oder „Nicht hinterlegt“ und bietet Ersetzen und Entfernen an.
 - Hinweis „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“ mit Link auf System › Schnittstellen; die Schnittstelle wird vorerst im Mainserver gepflegt.
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich mit Entscheidung je Feld.
+- Eigenes Wetter-Plugin mit eigenen Lese- und Schreibrechten; die Seite liegt unter App › Module und nutzt den gemeinsamen Abgleich.
+- Änderungen gelten für alle App-Versionen (alle `globalSettings`-Varianten), ohne Versionswähler.
 - Navigation in zwei Ebenen: „App“ › „Module“; Modul-Kacheln als `Card` (Density=Compact) mit Tabler-Icon wie die Kacheln der Studio-Startseite, vier je Zeile.
 
 ## Nicht-Ziele
 
-- Kein eigener Versionswähler je Seite: Der bereichsweite Wähler kommt aus `add-app-version-selection` und wird zusammen mit diesem Change geliefert.
+- Kein Versionswähler: Die Einstellungen gelten für alle App-Versionen (design.md, Entscheidung 4).
 - Keine Pflege von OpenWeatherMap-API-Key, Breiten- und Längengrad (Mainserver-Tabelle `municipalities`, keine GraphQL-Mutation).
 - Keine Anzeige und kein Schreiben der Widget-Platzierung (`globalSettings.widgets`); das regelt die Startseiten-Verwaltung. Keine Darstellungsoption `settings.flat` (#2182), keine App-Texte.
-- Kein eigenes Plugin-Package und kein Plugin-Vertrag für Feldbeiträge; der Change folgt dem technischen Muster von „Allgemein“ und „Design“.
+- Kein eigener JSON-Writer im Plugin; das neue Wetter-Plugin liefert Seite und Rechte, geschrieben wird über den gemeinsamen Abgleich.
 - Keine Änderung an App oder Mainserver; keine dritte Navigationsebene.
 - Keine Bereinigung der öffentlichen Auslieferung von `authSecret`.
 

@@ -4,7 +4,8 @@
 
 - [ ] 0.1 Die 17 Modul-Icons von der Figma-Seite „App · Wetter“ (Block „Icon-Vorschläge · App-Module (Tabler)“) in die Komponentenbibliothek übernehmen; im Code die gleichnamigen Icons aus `@tabler/icons-react` verwenden.
 - [ ] 0.2 Offene Fragen aus `design.md` (Namensgleichheit „System › Module“, Widget-Darstellungsoptionen, Modul-Gruppen, Auswahl der Modul-Icons) bestätigen lassen; Annahmen gelten bis dahin.
-- [ ] 0.3 Versionswähler: `add-app-version-selection` zusammen mit diesem Change umsetzen (Seitenkopf aller Frames der Seite „App · Wetter“).
+- [ ] 0.3 Wetter-Plugin anlegen (technische ID festlegen) mit den Actions `weather.appConfiguration.read` / `.update`; Registrierung im Plugin-Katalog und Rollenverwaltung; Host prüft die Actions serverseitig.
+- [ ] 0.4 Gemeinsamen Abgleich um „in alle `globalSettings`-Varianten schreiben“ erweitern (design.md, Entscheidung 4): Lesen aller Varianten, Kennzeichnung abweichender Werte, Schreiben je Variante mit Konfliktprüfung, Teilfehler mit „Erneut versuchen“, Fehler bei nicht lesbarer Versionsnummer (`Gem::Version`). Tests dafür in `app-configuration-reconciliation.test.ts`.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
@@ -26,7 +27,7 @@
 ## 2. Route und Navigation
 
 - [ ] 2.1 `packages/routing/src/route-paths.ts`: `appModules: '/app-configuration/modules'` und `appModuleWeather: '/app-configuration/modules/weather'`.
-- [ ] 2.2 `packages/routing/src/app-admin-route-definitions.ts`: Bindings `appModules` und `appModuleWeather` mit denselben Angaben wie `appConfiguration` (Guard `account`, Modul `app`, Recht `application-workspace.settings.read`); Dokumentationsseite `mobile-app.configuration`.
+- [ ] 2.2 `packages/routing/src/app-admin-route-definitions.ts`: Bindings `appModules` und `appModuleWeather` mit denselben Angaben wie `appConfiguration` (Guard `account`, Modul `app`, Recht `weather.appConfiguration.read`; die Übersicht ist sichtbar, sobald der Nutzer für mindestens ein Modul ein Leserecht hat); Dokumentationsseite `mobile-app.configuration`.
 - [ ] 2.3 `packages/routing/src/app-route-bindings.ts` und `apps/sva-studio-react/src/routing/app-route-bindings.tsx`: Bindings auf Übersicht und Detailseite (lazy wie `AppConfigurationRoutePage`).
 - [ ] 2.4 `apps/sva-studio-react/src/components/sidebar-primary-items.tsx`: in `buildAppConfigurationItems` den Eintrag `{ id: 'app-modules', to: '/app-configuration/modules', label: t('interfaces.appConfiguration.modules.navigation'), icon: IconLayoutDashboard }` als Unterpunkt der Gruppe „App“ (Figma Frames 00/01); auf der Detailseite bleibt „Module“ ausgewählt. Keine dritte Ebene.
 - [ ] 2.5 Breadcrumbs in `apps/sva-studio-react/src/lib/breadcrumbs.routes.ts`: Übersicht „Anwendungen / App“ › „Module“; Detailseite „Anwendungen / App / Module“ › „Wetter“.
@@ -34,7 +35,7 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 Übersichtsseite `/app-configuration/modules` nach Figma Frame 00: Seitentitel „Module“ mit Hilfe-Symbol, Kacheln (`Card` Density=Compact mit Icon-Fläche wie `-home-action-cards.tsx`, Icon laut `design.md` Entscheidung 3, vier je Zeile, ganze Kachel als Link) je App-Modul mit Titel und Kurzbeschreibung, gruppiert unter Zwischenüberschriften mit Anzahl und Erklärsatz (Inhalte; Alltag und Service; Beteiligung und Engagement; Information und Sicherheit; Gruppen als statische Liste im Code, leere Gruppen ausgeblendet); die Kachel „Wetter“ führt auf die Detailseite, Kacheln ohne Detailseite sind als „in Vorbereitung“ erkennbar oder ausgeblendet (Annahme: ausgeblendet). Übersicht und Detailseite zeigen im Seitenkopf den Versionswähler „App-Version“ aus `add-app-version-selection` und arbeiten auf der dort gewählten Variante von `globalSettings`.
+- [ ] 3.1 Übersichtsseite `/app-configuration/modules` nach Figma Frame 00: Seitentitel „Module“ mit Hilfe-Symbol, Kacheln (`Card` Density=Compact mit Icon-Fläche wie `-home-action-cards.tsx`, Icon laut `design.md` Entscheidung 3, vier je Zeile, ganze Kachel als Link) je App-Modul mit Titel und Kurzbeschreibung, gruppiert unter Zwischenüberschriften mit Anzahl und Erklärsatz (Inhalte; Alltag und Service; Beteiligung und Engagement; Information und Sicherheit; Gruppen als statische Liste im Code, leere Gruppen ausgeblendet); die Kachel „Wetter“ führt auf die Detailseite, Kacheln ohne Detailseite sind als „in Vorbereitung“ erkennbar oder ausgeblendet (Annahme: ausgeblendet). Übersicht und Detailseite haben keinen Versionswähler; die Detailseite arbeitet auf allen `globalSettings`-Varianten (0.4).
 - [ ] 3.1a Block „Benötigte Schnittstelle“ auf der Detailseite: `Alert` (Info) mit Link „Zu den Schnittstellen“ (Route der Schnittstellen-Seite unter System).
 - [ ] 3.2 `-weather-form.tsx`: Aufbau exakt nach Figma-Seite „App · Wetter“ (Frames 01, 01b und 02–06) und `design.md` → „Oberfläche“: Seitentitel mit Hilfe-Symbol (`Help` Layout=Icon, Hilfetext unter `interfaces.appConfiguration.weather.help.*`), Abschnitte als Cards mit Titel und Erklärsatz, Optionszeile Switch + Titel + Beschreibung ohne eigenen Kasten, Badge „Nicht festgelegt“, ein gemeinsames „Einstellungen speichern“. Komponenten ausschließlich aus `@sva/studio-ui-react`.
 - [ ] 3.3 Geheimnis wie Figma Frames 01/02/03: Badge „Hinterlegt“/„Nicht hinterlegt“/„Wird beim Speichern ersetzt“; „Schlüssel ersetzen“/„Schlüssel hinterlegen“ öffnet ein Passwortfeld (eigene Eingabe ein-/ausblendbar); „Schlüssel entfernen“ (tertiär) mit Bestätigungsdialog, destruktive Aktion im Dialog. Konfliktanzeige für dieses Feld nur mit Zuständen.

@@ -112,7 +112,7 @@ Die Wetter-Detailseite MUST darauf hinweisen, dass das Modul die Schnittstelle z
 #### Scenario: Hinweis auf die Schnittstelle
 
 - **WHEN** der Redakteur die Wetter-Detailseite öffnet
-- **THEN** zeigt die Seite oberhalb der Abschnitte den Hinweis „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“
+- **THEN** zeigt die Seite oberhalb der Reiter den Hinweis „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“
 - **AND** führt der Link „Zu den Schnittstellen“ zur Schnittstellenverwaltung
 
 ### Requirement: Widget-Platzierung bleibt unberührt

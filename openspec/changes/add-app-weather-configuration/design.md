@@ -33,15 +33,16 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Wetter“**: https:
 | Frame | Inhalt |
 | --- | --- |
 | 00 · App › Module (Übersicht) | Kacheln aller App-Module in vier Gruppen; Einstieg zur Wetter-Detailseite |
-| 01 · Wetter verwalten | Normalzustand mit gesetzten Werten |
-| 02 · Nicht festgelegt | `showAlerts` fehlt, keine Adresse, kein Schlüssel |
-| 03 · Adresse ungültig, Schlüssel wird ersetzt | Feldfehler, Passwortfeld für neuen Schlüssel, Speichern gesperrt |
+| 01 · Wetter verwalten | Normalzustand, Reiter „Unwetterwarnungen“ |
+| 01b · Wassertemperatur | Normalzustand, Reiter „Wassertemperatur“ |
+| 02 · Nicht festgelegt | `showAlerts` fehlt (Reiter „Unwetterwarnungen“) |
+| 03 · Adresse ungültig, Schlüssel wird ersetzt | Reiter „Wassertemperatur“: Feldfehler, Passwortfeld für neuen Schlüssel, Speichern gesperrt |
 | 04 · Konflikt beim Speichern | Abweichende Felder mit Entscheidung je Feld, „Abgleich bestätigen“ |
 | 05 · Ohne Schreibrecht | „Wetter ansehen“, alles schreibgeschützt |
-| 06 · Smartphone | 390 px, einspaltig |
+| 06 · Smartphone | 390 px; Auswahlfeld „Wetter-Bereiche“ statt Reitern (wie im Live-Studio) |
 | Dialog · Zugangsschlüssel entfernen | Bestätigung mit destruktiver Primäraktion |
 | Notiz | „Bedienung und Barrierefreiheit“ |
-| Icon-Vorschläge · App-Module (Tabler) | 17 Modul-Icons als lokale Komponenten `SVA Studio/Icon/<name> (Vorschlag)`; vor Umsetzung in die Komponentenbibliothek übernehmen |
+| Icon-Vorschläge · App-Module (Tabler) | Gruppe „Reiter“ mit Icons für die Reiter; 17 Modul-Icons als lokale Komponenten `SVA Studio/Icon/<name> (Vorschlag)`; vor Umsetzung in die Komponentenbibliothek übernehmen |
 
 Maßgeblich für das Bedienmuster ist der Live-Stand der Moduleinstellungen im Abfallkalender (Staging, Tab „Einstellungen“, Abschnitt „Störungshinweise in der App“). Bei Abweichungen zwischen Figma-Konzeptseiten und Live-Stand gilt der Live-Stand.
 
@@ -59,6 +60,8 @@ Maßgeblich für das Bedienmuster ist der Live-Stand der Moduleinstellungen im A
 10. **Widgets sind nicht Sache des Moduls (Vorgabe Philipp).** Ob und wo ein Widget erscheint, regelt ein eigener Bereich der App-Verwaltung (Startseite). Die Wetter-Seite zeigt dazu nichts an und schreibt nie in `globalSettings.widgets`. Das Modul-Konzept beschreibt nur, wie die Widgets aussehen (siehe „Widget-Darstellung“).
 11. **Benötigte Schnittstelle sichtbar machen (Vorgabe Philipp).** Das Wetter-Modul braucht eine eigene Schnittstelle zum Wetterdienst (OpenWeatherMap). Sie wird vorerst im Mainserver gepflegt, künftig unter System › Schnittstellen. Die Seite zeigt oben einen `Alert` (Info) „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“ mit Link „Zu den Schnittstellen“. Keine Mainserver-Änderung in diesem Change.
 12. **Kein Write ohne Änderung** und keine Default-Anreicherung beim Laden.
+13. **Reiter wie die übrigen Modulseiten.** Die Bereiche „Unwetterwarnungen“ und „Wassertemperatur“ sind Reiter mit Icon (`SVA Studio/Tab mit Icon (Vorschlag)`, Icons `alert-triangle` und `temperature`) über einem `TabPanel`, wie im Live-Studio beim Abfallkalender. Auf dem Smartphone ersetzt ein Auswahlfeld „Wetter-Bereiche“ die Reiter. Die Speicherleiste gilt für beide Reiter; ungespeicherte Änderungen bleiben beim Wechsel erhalten, ein Reiter mit Fehler wird beim Speichern markiert.
+14. **Einheitliche Feldzeile** wie auf allen Modulseiten: Beschriftung, Feld, Hilfetext; Badge „Nicht festgelegt“ neben der Beschriftung bei fehlendem Wert, „Auf App-Standard zurücksetzen“ darunter bei gesetztem Wert.
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
@@ -109,10 +112,10 @@ Aufbau (entspricht Frame 01):
 
 1. Breadcrumb „Anwendungen / App / Module“, `StudioPageTitle` „Wetter“ (ohne Schreibrecht: „Wetter ansehen“) mit Hilfe-Symbol (`Help` Layout=Icon, wie live bei „Abfallkalender“), ein Beschreibungssatz, darunter der Versionswähler „App-Version“
 2. Block **Benötigte Schnittstelle**: `Alert` (Info) „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“ + tertiärer Link „Zu den Schnittstellen“ (Ziel: System › Schnittstellen)
-3. Abschnitt **Unwetterwarnungen** (Card mit Abschnittstitel und Erklärsatz):
+3. Reiter **Unwetterwarnungen** und **Wassertemperatur** (Entscheidung 13). Reiter **Unwetterwarnungen** (`TabPanel` mit Titel und Erklärsatz):
    - Optionszeile: `Switch` (Layout=Control) + Titel „Unwetterwarnungen anzeigen“ + Beschreibung; bei fehlendem Wert Badge „Nicht festgelegt“ und Hinweis auf den App-Standard
    - tertiärer Button „Auf App-Standard zurücksetzen“ (nur bei gesetztem Wert)
-4. Abschnitt **Wassertemperatur**:
+4. Reiter **Wassertemperatur**:
    - Erklärsatz: „Ob und wo das Widget erscheint, wird in der Startseiten-Verwaltung der App festgelegt.“
    - `Field` „Adresse des Messdienstes“ mit Hilfe „Muss mit https:// beginnen. Leer lassen entfernt die Einstellung.“
    - „Zugangsschlüssel“ (`FieldText` Label) + `Badge` „Hinterlegt“ / „Nicht hinterlegt“ + sekundärer Button „Schlüssel ersetzen“ bzw. „Schlüssel hinterlegen“ + tertiärer Button „Schlüssel entfernen“; `FieldText` Help „Der Schlüssel wird nie angezeigt. Er kann nur ersetzt oder entfernt werden.“

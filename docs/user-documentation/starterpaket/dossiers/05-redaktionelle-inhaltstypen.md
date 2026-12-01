@@ -53,12 +53,13 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 - Ändern Sie Name, Länge, Beschreibung oder Routenpunkte. Leeren Sie das Feld **Routenpunkte**, um die bisherige Route zu entfernen.
 - Ergänzen und bearbeiten Sie Stationen oder verschieben Sie sie mit **Nach oben** und **Nach unten**. Bestätigen Sie das Entfernen einer vorhandenen Station. Die Änderung wird erst beim Speichern übernommen.
 - **Änderungen speichern** zeigt den gesicherten Stand. Beim Verlassen schützt Studio offene Eingaben. Falls jemand die Tour inzwischen geändert hat, öffnen Sie die aktuelle Fassung erneut.
+- Im Toureneditor können Sie Kategorien, Adressen, Kontaktdaten, Betreibername und das primäre Tourbild bearbeiten. Historische Kategorien werden angezeigt. Beim Bearbeiten des Tourbilds bleiben Audio und weitere Medien erhalten.
 
 ## Touren veröffentlichen, zurückziehen und löschen
 
 - Öffnen Sie die Detailansicht der Tour. **Veröffentlichen** macht den Entwurf sichtbar. **Zurückziehen** setzt eine veröffentlichte Tour wieder auf Entwurf. Die fachliche Aktivität ist ein eigenes Feld.
 - Für den Statuswechsel brauchen Sie **Touren bearbeiten** und die entsprechende Berechtigung zum Veröffentlichen oder Statuswechsel.
-- **Tour löschen** erfordert das Recht **Touren löschen** und eine Bestätigung. Studio löscht aktuell nur Touren ohne Stationen. Bei Touren mit Stationen zeigt die Vorschau erkannte gemeinsam genutzte Stationen über Links zu den lesbaren betroffenen Touren an. Nach bestätigter Löschung öffnet Studio wieder die Tourenliste.
+- **Tour löschen** erfordert das Recht **Touren löschen** und eine Bestätigung. Wenn andere Touren dieselben Stationen verwenden, zeigt Studio die betroffenen lesbaren Touren an und bittet um eine zweite Bestätigung. Gemeinsam genutzte Stationen bleiben bei den anderen Touren erhalten. Nach bestätigter Löschung öffnet Studio wieder die Tourenliste.
 
 ## Hörbeiträge zu Nachrichten, Orten, Touren und Stationen hinzufügen
 

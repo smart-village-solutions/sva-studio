@@ -45,10 +45,21 @@ const tour = {
   dataProvider: { id: 'provider', name: 'Mainserver' },
   geometryTourData: [{ latitude: null, longitude: 13 }],
   mediaContents: [],
-  tourStops: [{
-    id: '18', name: 'Stop', description: null, geoLocation: null,
-    mediaContents: [], inheritedPoiMediaContents: [],
-  }],
+  categories: [],
+  addresses: [],
+  contact: null,
+  operatingCompany: null,
+  tourImage: null,
+  tourStops: [
+    {
+      id: '18',
+      name: 'Stop',
+      description: null,
+      geoLocation: null,
+      mediaContents: [],
+      inheritedPoiMediaContents: [],
+    },
+  ],
 };
 const request = (body: unknown) =>
   new Request('https://studio.test/api/v1/mainserver/tours/42', {
@@ -88,12 +99,15 @@ describe('tour editor', () => {
   it('loads the tour editor when old audio entries have missing sources', async () => {
     const { execute, editor } = setup();
     const valid = {
-      id: '51', contentType: 'audio', sourceUrl: { url: 'https://audio.test/valid.mp3' },
+      id: '51',
+      contentType: 'audio',
+      sourceUrl: { url: 'https://audio.test/valid.mp3' },
     };
     const old = { ...valid, id: '52', sourceUrl: null };
     execute.mockResolvedValueOnce({
       editableTour: {
-        ...tour, mediaContents: [old, valid],
+        ...tour,
+        mediaContents: [old, valid],
         tourStops: tour.tourStops.map((stop) => ({
           ...stop,
           mediaContents: [{ ...old, sourceUrl: { url: null } }],
@@ -109,16 +123,30 @@ describe('tour editor', () => {
 
   it('validates changed audio across the tour and all stations in one claim and strips media ids', async () => {
     const { execute, update } = setup();
-    const audio = { contentType: 'audio' as const, sourceUrl: { url: 'https://audio.test/tour.mp3' } };
+    const audio = {
+      contentType: 'audio' as const,
+      sourceUrl: { url: 'https://audio.test/tour.mp3' },
+    };
     const stationAudio = { ...audio, sourceUrl: { url: 'https://audio.test/station.mp3' } };
     const unchanged = { ...audio, sourceUrl: { url: 'https://audio.test/existing.mp3' } };
     const [station] = tour.tourStops;
-    const before = { ...tour, tourStops: [{ ...station, mediaContents: [{ ...unchanged, id: '55' }] }] };
+    const before = {
+      ...tour,
+      tourStops: [{ ...station, mediaContents: [{ ...unchanged, id: '55' }] }],
+    };
     const saved = {
-      ...before, revision: 'r2', mediaContents: [{ ...audio, id: '101' }],
-      tourStops: [{
-        ...station, mediaContents: [{ ...stationAudio, id: '102' }, { ...unchanged, id: '55' }],
-      }],
+      ...before,
+      revision: 'r2',
+      mediaContents: [{ ...audio, id: '101' }],
+      tourStops: [
+        {
+          ...station,
+          mediaContents: [
+            { ...stationAudio, id: '102' },
+            { ...unchanged, id: '55' },
+          ],
+        },
+      ],
     };
     execute
       .mockResolvedValueOnce({ editableTour: before })
@@ -132,10 +160,14 @@ describe('tour editor', () => {
       },
     });
     expect(response.status).toBe(200);
-    expect(state.validateAudio).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      instanceId: 'tenant', targetType: 'tours.tour', targetId: '42',
-      urls: [audio.sourceUrl.url, stationAudio.sourceUrl.url],
-    }));
+    expect(state.validateAudio).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        instanceId: 'tenant',
+        targetType: 'tours.tour',
+        targetId: '42',
+        urls: [audio.sourceUrl.url, stationAudio.sourceUrl.url],
+      })
+    );
     const variables = execute.mock.calls[1]?.[0]?.variables;
     expect(variables?.mediaContents).toEqual([audio]);
     expect(variables?.tourStops).toEqual([{ id: '18', mediaContents: [stationAudio, unchanged] }]);
@@ -147,9 +179,19 @@ describe('tour editor', () => {
     state.validateAudio.mockResolvedValue(false);
     const response = await update({
       expectedRevision: 'r1',
-      patch: { tourStops: [{ id: '18', mediaContents: [{
-        contentType: 'audio', sourceUrl: { url: 'https://cdn.test/private.mp3' },
-      }] }] },
+      patch: {
+        tourStops: [
+          {
+            id: '18',
+            mediaContents: [
+              {
+                contentType: 'audio',
+                sourceUrl: { url: 'https://cdn.test/private.mp3' },
+              },
+            ],
+          },
+        ],
+      },
     });
     expect(response.status).toBe(400);
     expect(execute).toHaveBeenCalledTimes(1);
@@ -222,6 +264,35 @@ describe('tour editor', () => {
       'SvaMainserverEditableTour',
       'SvaMainserverEditableTour',
     ]);
+  });
+
+  it('passes explicit metadata edits and clear operations without inserting missing fields', async () => {
+    const { execute, update } = setup();
+    const saved = { ...tour, revision: 'r2' };
+    execute
+      .mockResolvedValueOnce({ editableTour: tour })
+      .mockResolvedValueOnce({ createTour: { editorialSnapshot: saved } })
+      .mockResolvedValueOnce({ editableTour: saved });
+
+    const response = await update({
+      expectedRevision: 'r1',
+      patch: {
+        categories: [],
+        addresses: [{ id: '18', city: 'Potsdam', geoLocation: null }],
+        contact: { phone: null },
+        tourImage: null,
+      },
+    });
+
+    expect(response.status).toBe(200);
+    expect(execute.mock.calls[1]?.[0].variables).toEqual({
+      id: '42',
+      expectedRevision: 'r1',
+      categories: [],
+      addresses: [{ id: 18, city: 'Potsdam', geoLocation: null }],
+      contact: { phone: null },
+      tourImage: null,
+    });
   });
 
   it('rejects a fresh update without exact read access before any GraphQL write', async () => {

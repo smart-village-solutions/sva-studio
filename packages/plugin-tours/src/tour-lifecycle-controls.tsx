@@ -1,4 +1,8 @@
-import type { normalizeListSearch, usePluginTranslation } from '@sva/plugin-sdk';
+import {
+  MainserverApiError,
+  type normalizeListSearch,
+  type usePluginTranslation,
+} from '@sva/plugin-sdk';
 import {
   Button,
   StudioDestructiveActionDialog,
@@ -19,6 +23,9 @@ import {
 type Translator = ReturnType<typeof usePluginTranslation>;
 type Search = ReturnType<typeof normalizeListSearch>;
 
+const isDeletionConflict = (error: unknown) =>
+  error instanceof MainserverApiError && error.code === 'tour_delete_confirmation_required';
+
 export function useLifecycle({
   id,
   scope,
@@ -37,7 +44,7 @@ export function useLifecycle({
   const invalidate = useStudioTableInvalidation();
   const [pending, setPending] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<string>();
-  const [actionError, setActionError] = useState<string>();
+  const [actionError, setActionError] = useState<{ scope: string; conflict: boolean }>();
   const [impact, setImpact] = useState<{ scope: string; data: TourDeletionImpact }>();
   const actionScope = JSON.stringify([scope, id, principal]);
   const activeAction = useRef<object | undefined>(undefined);
@@ -61,12 +68,13 @@ export function useLifecycle({
       if (visible === undefined) {
         const origin = activeAction.current;
         const location = history.location;
-        const deletionImpact = await getTourDeletionImpact(id, principal);
-        if (deletionImpact.hasStops) {
+        const deletionImpact = confirmedImpact ?? (await getTourDeletionImpact(id, principal));
+        if (activeAction.current !== origin || history.location !== location) return;
+        if (!confirmedImpact && deletionImpact.confirmation) {
           setImpact({ scope: actionScope, data: deletionImpact });
           return;
         }
-        await deleteTour(id, principal);
+        await deleteTour(id, principal, deletionImpact.confirmation);
         if (activeAction.current === origin && history.location === location) {
           closeDelete();
           await navigate({ to: toursPath, search });
@@ -76,8 +84,10 @@ export function useLifecycle({
         await refetch();
       }
       await invalidate(['tours']);
-    } catch {
-      setActionError(actionScope);
+    } catch (error) {
+      const conflict = isDeletionConflict(error);
+      if (conflict) setImpact(undefined);
+      setActionError({ scope: actionScope, conflict });
     } finally {
       setPending(false);
     }
@@ -88,7 +98,7 @@ export function useLifecycle({
     confirmedImpact,
     pending,
     deleteOpen: deleteDialog === actionScope,
-    failed: actionError === actionScope,
+    failed: actionError?.scope === actionScope ? actionError : undefined,
     openDelete: () => {
       closeDelete();
       setDeleteDialog(actionScope);
@@ -163,32 +173,41 @@ export function TourDeleteDialog({
       description={pt(confirmedImpact ? 'deleteSharedDescription' : 'deleteDescription', {
         name: tour?.name || pt('title'),
       })}
-      confirmLabel={pt('actions.delete')}
-      confirmDisabled={Boolean(confirmedImpact?.hasStops)}
+      confirmLabel={pt(confirmedImpact ? 'deleteSharedConfirm' : 'actions.delete')}
       pendingLabel={pt('deleting')}
       cancelLabel={pt('cancel')}
       pending={pending}
-      errorMessage={failed ? pt('lifecycleUnconfirmed') : null}
+      errorMessage={
+        failed ? pt(failed.conflict ? 'deleteImpactChanged' : 'lifecycleUnconfirmed') : null
+      }
       onConfirm={() => {
         if (allowed) void lifecycle.change();
       }}
       onCancel={closeDelete}
     >
+      <p role="status" className="sr-only">
+        {confirmedImpact ? pt('deleteSharedTitle') : null}
+      </p>
       {confirmedImpact ? (
-        <ul aria-live="polite" className="list-disc space-y-1 pl-5">
-          {confirmedImpact.otherTours.map((other) => (
-            <li key={other.id}>
-              <Link
-                to={tourDetailPath}
-                params={{ id: other.id }}
-                onClick={closeDelete}
-                className="underline"
-              >
-                {other.name || other.id}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div>
+          <ul className="list-disc space-y-1 pl-5">
+            {confirmedImpact.otherTours.map((other) => (
+              <li key={other.id}>
+                <Link
+                  to={tourDetailPath}
+                  params={{ id: other.id }}
+                  onClick={closeDelete}
+                  className="underline"
+                >
+                  {other.name || other.id}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {confirmedImpact.hiddenTourCount > 0 ? (
+            <p>{pt('deleteHiddenTours', { count: confirmedImpact.hiddenTourCount })}</p>
+          ) : null}
+        </div>
       ) : null}
     </StudioDestructiveActionDialog>
   );

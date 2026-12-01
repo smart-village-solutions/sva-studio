@@ -7,10 +7,81 @@ import {
 import { Button, Input, StudioDetailCard, StudioField } from '@sva/studio-ui-react';
 import { useState } from 'react';
 
+import type { TourImage } from './tour-edit-metadata.js';
+
 type Translate = ReturnType<typeof usePluginTranslation>;
 
-export function TourMediaFields({ pt, instanceId }: { pt: Translate; instanceId?: string }) {
-  const [image, setImage] = useState('');
+export function TourMediaFields({
+  pt,
+  instanceId,
+  existing,
+}: {
+  pt: Translate;
+  instanceId?: string;
+  existing?: TourImage | null;
+}) {
+  const initialUrl = existing?.sourceUrl?.url ?? '';
+  const [image, setImage] = useState(initialUrl);
+  const [clear, setClear] = useState(false);
+  const unchangedImage = existing && image === initialUrl;
+
+  return (
+    <StudioDetailCard title={pt('media')}>
+      {existing ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="clearTourImage"
+            checked={clear}
+            onChange={(event) => setClear(event.target.checked)}
+          />
+          {pt('clearTourImage')}
+        </label>
+      ) : null}
+      <fieldset disabled={clear} className="space-y-3">
+        <StudioField id="tour-media" label={pt('imageUrl')}>
+          <Input
+            id="tour-media"
+            name="media"
+            type={unchangedImage ? 'text' : 'url'}
+            pattern={unchangedImage ? undefined : 'https://.+'}
+            value={image}
+            onChange={(event) => setImage(event.target.value)}
+          />
+        </StudioField>
+        <TourImageLibrary pt={pt} instanceId={instanceId} image={image} onSelect={setImage} />
+        <StudioField id="tour-caption" label={pt('caption')}>
+          <Input
+            id="tour-caption"
+            name="caption"
+            maxLength={250}
+            defaultValue={existing?.captionText ?? undefined}
+          />
+        </StudioField>
+        <StudioField id="tour-copyright" label={pt('copyright')}>
+          <Input
+            id="tour-copyright"
+            name="copyright"
+            maxLength={250}
+            defaultValue={existing?.copyright ?? undefined}
+          />
+        </StudioField>
+      </fieldset>
+    </StudioDetailCard>
+  );
+}
+
+function TourImageLibrary({
+  pt,
+  instanceId,
+  image,
+  onSelect,
+}: {
+  pt: Translate;
+  instanceId?: string;
+  image: string;
+  onSelect: (url: string) => void;
+}) {
   const [library, setLibrary] = useState<readonly { name: string; url: string }[] | null>(null);
   const [libraryState, setLibraryState] = useState<'loading' | 'error' | null>(null);
   const loadLibrary = async () => {
@@ -38,17 +109,7 @@ export function TourMediaFields({ pt, instanceId }: { pt: Translate; instanceId?
   };
 
   return (
-    <StudioDetailCard title={pt('media')}>
-      <StudioField id="tour-media" label={pt('imageUrl')}>
-        <Input
-          id="tour-media"
-          name="media"
-          type="url"
-          pattern="https://.+"
-          value={image}
-          onChange={(event) => setImage(event.target.value)}
-        />
-      </StudioField>
+    <>
       <Button
         variant="secondary"
         type="button"
@@ -66,7 +127,7 @@ export function TourMediaFields({ pt, instanceId }: { pt: Translate; instanceId?
             id="tour-media-library"
             className="min-h-9 w-full rounded-md border bg-background px-3 text-sm"
             value={library.some(({ url }) => url === image) ? image : ''}
-            onChange={(event) => setImage(event.target.value)}
+            onChange={(event) => onSelect(event.target.value)}
           >
             <option value="">{pt('unknown')}</option>
             {library.map(({ url, name }) => (
@@ -77,12 +138,6 @@ export function TourMediaFields({ pt, instanceId }: { pt: Translate; instanceId?
           </select>
         </StudioField>
       ) : null}
-      <StudioField id="tour-caption" label={pt('caption')}>
-        <Input id="tour-caption" name="caption" maxLength={250} />
-      </StudioField>
-      <StudioField id="tour-copyright" label={pt('copyright')}>
-        <Input id="tour-copyright" name="copyright" maxLength={250} />
-      </StudioField>
-    </StudioDetailCard>
+    </>
   );
 }

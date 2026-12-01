@@ -20,7 +20,8 @@ const client = createMainserverCrudClient<
 
 export type TourDeletionImpact = {
   otherTours: readonly { id: string; name: string | null }[];
-  hasStops: boolean;
+  hiddenTourCount: number;
+  confirmation: string | null;
 };
 
 const tourUrl = (id: string) => `${apiPath}/${encodeURIComponent(id)}`;
@@ -39,9 +40,11 @@ export const getTourDeletionImpact = async (
 
 export const deleteTour = async (
   id: string,
-  principal: MainserverActingPrincipalType
+  principal: MainserverActingPrincipalType,
+  confirmation: string | null
 ): Promise<void> => {
   const headers = client.mutationHeaders(id, principal);
+  if (confirmation) headers.set('x-sva-tour-deletion-confirmation', confirmation);
   await requestMainserverJson({ url: tourUrl(id), init: { method: 'DELETE', headers } });
 };
 

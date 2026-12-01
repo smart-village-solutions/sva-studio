@@ -104,8 +104,15 @@ const writeTour = async (
   if (route.kind === 'update') return handleTourUpdate(request, actor, route.id, getEditor(), ctx);
   if (route.kind === 'deletion-impact')
     return handleTourLifecycle(actor, route.id, getContext(), getReads(), { kind: route.kind });
-  if (route.kind === 'delete')
-    return handleTourLifecycle(actor, route.id, getContext(), getReads(), { kind: route.kind });
+  if (route.kind === 'delete') {
+    const confirmation = request.headers.get('x-sva-tour-deletion-confirmation') ?? undefined;
+    if (confirmation !== undefined && !/^[a-f0-9]{64}$/.test(confirmation))
+      return errorJson(400, 'invalid_request', 'Ungültige Löschbestätigung.');
+    return handleTourLifecycle(actor, route.id, getContext(), getReads(), {
+      kind: route.kind,
+      confirmation,
+    });
+  }
   const body = await parseJsonObjectBody(request, 'Sichtbarkeit muss als Boolean gesendet werden.');
   if (body instanceof Response) return body;
   if (Object.keys(body).length !== 1 || typeof body.visible !== 'boolean')

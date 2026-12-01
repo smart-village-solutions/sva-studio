@@ -21,8 +21,7 @@
 - [x] Den Mainserver-Vertrag für den freigegebenen Patch auf Name, Länge, Beschreibung, Route und Stationen lokal gegen Rails/MySQL bestätigen. Fehlende und fremde IDs erzeugen keine Tour. Die Tests decken Stopp-Identität, Reihenfolge, leere Geometrie, verdeckte Werte und veraltete Revisionen ab. Weitere Felder benötigen einen eigenen Erhaltungsnachweis.
 - [x] `tours.update` über den bestehenden Host-Pfad integrieren. Persistierte Stationen erst nach Bestätigung entfernen. Der Redaktion bleibt der gespeicherte Stand nach dem Update verfügbar.
 - [x] Veröffentlichung und Zurückziehen über `changeVisibility` und `tours.delete` über `destroyRecord` für `Tour` anbinden. Vorher im berechtigten Mainserver-Kontext lesen. Sichtbarkeitswechsel und Löschung anhand ihres jeweiligen Endzustands prüfen.
-- [x] Studio verlinkt in der Löschvorschau lesbare betroffene Touren aus dem vorhandenen Tourenbestand. `tours.delete` ist auf Touren ohne Stationen begrenzt.
-- [ ] Löschung von Touren mit Stationen nach einem verlustfreien Mainserver-Vertragsnachweis freigeben.
+- [x] Touren ohne Stationen und Touren mit ausschließlich eigenen Stationen regulär löschen. Bei gemeinsam genutzten Stationen lesbare betroffene Touren verlinken und eine zweite Bestätigung verlangen. Rails/MySQL bestätigt, dass gemeinsam genutzte Stationen bei den anderen Touren erhalten bleiben und veraltete Bestätigungen abgewiesen werden.
 - [ ] Veröffentlichung, Zurückziehen und Löschung auf Studio-Staging mit dem Mainserver abnehmen.
 - [ ] Inhabertransfer nach Vertragsnachweis integrieren.
 - [x] Nach Einzeländerungen prüfen, dass die gezielte Projektion `active=false, visible=true` als veröffentlicht ausweist. PATCH aktualisiert die Projektion für die betroffene Tour mit demselben Principal.
@@ -30,3 +29,11 @@
 - [x] Mapping, Validierung, Bestandsfelder, Kontextgrenzen und Fehler lokal absichern. Der Studio-Browsertest prüft Anlegen, Stationsreihenfolge, Routenänderung, Speichern und erneutes Laden mit gemockter Host-Fassade. Der separate Rails/MySQL-Vertragstest führt die beiden Studio-GraphQL-Dokumente aus.
 - [ ] Bestandsbearbeitung nach Mainserver-Migration und Capability-Freigabe auf Studio-Staging abnehmen.
 - [ ] Den App-Konfigurationsabgleich aus #1428 mit dem derzeit belegten Ergebnis dokumentieren, dass keine exklusiven Touren-Einstellungen vorliegen.
+
+## 4. Bestandsfelder redaktionell pflegen
+
+- [x] `editableTour`, `editorialSnapshot` und revisionsgeprüftes `createTour` für Kategorien, Adressen, Kontakt, Betreiber und das primäre Tourbild erweitern. Mit Rails/MySQL nachweisen, dass inaktive Kategorien, zusätzliche Adressen, unbeteiligte Unterfelder, Audio, weitere Medien und Stationsdaten bei Einzeländerungen erhalten bleiben.
+- [x] Die vorhandenen Formularbausteine im Studio-Bestandseditor wiederverwenden. Nur geänderte Felder über den Host-Pfad senden. Beim Speichern und Neuladen geänderte Werte und den Erhalt der übrigen Daten prüfen.
+- [ ] Mobile Beschreibung, Links, Tags, Barrierefreiheit und weitere Stationsfelder aus der Feldmatrix im selben Vertrag ergänzen. Editierbare Rohwerte von der öffentlichen POI-Überlagerung trennen.
+- [ ] POI-Auswahl für berechtigte Ziele anbinden. Setzen, Wechseln und Lösen sowie Fehler für unzulässige Ziele mit stabilen Stations-IDs und erhaltenen Rohwerten nachweisen.
+- [ ] Erweiterungen zuerst im Mainserver und anschließend im Studio auf Staging prüfen. Den alten Editor gegen das erweiterte Schema und den neuen Editor gegen den gespeicherten Bestandszustand testen.

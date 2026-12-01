@@ -9,7 +9,7 @@ vi.mock('../iam-account-management/shared-runtime.js', () => ({
 }));
 
 import { readEffectiveSvaMainserverCredentialsWithStatus } from '../mainserver-effective-credentials.js';
-import { readLeasedProvisioningOrganizationMainserverCredentials } from './organization-mainserver-leased-credentials.js';
+import { requireLeasedProvisioningOrganizationMainserverCredentials } from './organization-mainserver-leased-credentials.js';
 
 const leaseInput = {
   instanceId: 'de-musterhausen',
@@ -23,7 +23,7 @@ const mockRows = (rows: readonly Record<string, unknown>[]) => {
   return query;
 };
 
-describe('readLeasedProvisioningOrganizationMainserverCredentials', () => {
+describe('requireLeasedProvisioningOrganizationMainserverCredentials', () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
@@ -36,7 +36,7 @@ describe('readLeasedProvisioningOrganizationMainserverCredentials', () => {
       },
     ]);
 
-    const leased = await readLeasedProvisioningOrganizationMainserverCredentials(leaseInput);
+    const leased = await requireLeasedProvisioningOrganizationMainserverCredentials(leaseInput);
 
     expect(leased).toMatchObject({
       credentials: { apiKey: 'org-app-1', apiSecret: 'org-secret-1' },
@@ -59,7 +59,7 @@ describe('readLeasedProvisioningOrganizationMainserverCredentials', () => {
         mainserver_application_secret_ciphertext: 'org-secret-1',
       },
     ]);
-    const leased = await readLeasedProvisioningOrganizationMainserverCredentials(leaseInput);
+    const leased = await requireLeasedProvisioningOrganizationMainserverCredentials(leaseInput);
 
     mockRows([
       {
@@ -82,15 +82,28 @@ describe('readLeasedProvisioningOrganizationMainserverCredentials', () => {
     });
   });
 
-  it('returns null without an active lease held by the calling operation', async () => {
+  it('reports a lost lease when the calling operation no longer holds it', async () => {
     mockRows([]);
 
     await expect(
-      readLeasedProvisioningOrganizationMainserverCredentials(leaseInput)
-    ).resolves.toBeNull();
+      requireLeasedProvisioningOrganizationMainserverCredentials(leaseInput)
+    ).rejects.toThrow('organization_provisioning_lease_lost');
   });
 
-  it('returns null for an incomplete credential pair under the lease', async () => {
+  it('maps database failures to a typed database_unavailable error', async () => {
+    state.withInstanceScopedDb.mockRejectedValue(new Error('connection refused'));
+
+    await expect(
+      requireLeasedProvisioningOrganizationMainserverCredentials(leaseInput)
+    ).rejects.toMatchObject({
+      name: 'MainserverUserProvisioningError',
+      code: 'database_unavailable',
+      statusCode: 503,
+      retryable: true,
+    });
+  });
+
+  it('reports missing credentials for an incomplete pair under the lease', async () => {
     mockRows([
       {
         mainserver_application_id: 'org-app-1',
@@ -99,7 +112,10 @@ describe('readLeasedProvisioningOrganizationMainserverCredentials', () => {
     ]);
 
     await expect(
-      readLeasedProvisioningOrganizationMainserverCredentials(leaseInput)
-    ).resolves.toBeNull();
+      requireLeasedProvisioningOrganizationMainserverCredentials(leaseInput)
+    ).rejects.toMatchObject({
+      code: 'organization_mainserver_credentials_missing',
+      statusCode: 409,
+    });
   });
 });

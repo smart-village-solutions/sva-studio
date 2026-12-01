@@ -31,10 +31,10 @@ describe('@sva/auth-runtime package scaffold', () => {
 
   it('keeps the lease-bound provisioning credential readback internal', () => {
     expect(indexEntry).not.toHaveProperty(
-      'readLeasedProvisioningOrganizationMainserverCredentials'
+      'requireLeasedProvisioningOrganizationMainserverCredentials'
     );
     expect(serverEntry).not.toHaveProperty(
-      'readLeasedProvisioningOrganizationMainserverCredentials'
+      'requireLeasedProvisioningOrganizationMainserverCredentials'
     );
     expect(typeof indexEntry.readEffectiveSvaMainserverCredentialsWithStatus).toBe('function');
   });

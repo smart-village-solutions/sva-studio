@@ -2,7 +2,7 @@ import { loadDefaultExternalInterfaceRecord } from '@sva/data-repositories/serve
 import { z } from 'zod';
 
 import { readEffectiveSvaMainserverCredentialsWithStatus } from '../mainserver-effective-credentials.js';
-import { readLeasedProvisioningOrganizationMainserverCredentials } from './organization-mainserver-leased-credentials.js';
+import { requireLeasedProvisioningOrganizationMainserverCredentials } from './organization-mainserver-leased-credentials.js';
 import { MainserverUserProvisioningError } from '../iam-account-management/mainserver-user-provisioning-error.js';
 import {
   fetchMainserverUpstream,
@@ -166,14 +166,7 @@ export const verifyExistingOrganizationCredentials = async (input: {
     readonly apiSecret: string;
   };
 }> => {
-  const effective = await readLeasedProvisioningOrganizationMainserverCredentials(input);
-  if (!effective) {
-    throw new MainserverUserProvisioningError({
-      code: 'organization_mainserver_credentials_missing',
-      message: 'Organisationsbezogene Mainserver-Credentials fehlen.',
-      statusCode: 409,
-    });
-  }
+  const effective = await requireLeasedProvisioningOrganizationMainserverCredentials(input);
   const config = await requireConfiguredMainserver(input.instanceId);
   const signal = AbortSignal.timeout(10_000);
   const accessToken = await requestAccessToken({

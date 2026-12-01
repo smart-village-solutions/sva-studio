@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   writeActiveOrganizationProvisioningCredentials: vi.fn(),
   recordMainserverDataProviderObservation: vi.fn(),
   readEffectiveSvaMainserverCredentialsWithStatus: vi.fn(),
-  readLeasedProvisioningOrganizationMainserverCredentials: vi.fn(),
+  requireLeasedProvisioningOrganizationMainserverCredentials: vi.fn(),
   provisionMainserverUserCredentials: vi.fn(),
   fetchMainserverUpstream: vi.fn(),
   parseMainserverJsonBody: vi.fn(),
@@ -48,8 +48,8 @@ vi.mock('../mainserver-effective-credentials.js', () => ({
     state.readEffectiveSvaMainserverCredentialsWithStatus,
 }));
 vi.mock('./organization-mainserver-leased-credentials.js', () => ({
-  readLeasedProvisioningOrganizationMainserverCredentials:
-    state.readLeasedProvisioningOrganizationMainserverCredentials,
+  requireLeasedProvisioningOrganizationMainserverCredentials:
+    state.requireLeasedProvisioningOrganizationMainserverCredentials,
 }));
 vi.mock('../iam-account-management/mainserver-user-provisioning.js', () => ({
   provisionMainserverUserCredentials: state.provisionMainserverUserCredentials,
@@ -154,7 +154,7 @@ describe('organization Mainserver provisioning', () => {
     state.updateOrganizationMainserverProvisioningState.mockResolvedValue({});
     state.writeActiveOrganizationProvisioningCredentials.mockResolvedValue(true);
     state.recordMainserverDataProviderObservation.mockResolvedValue({ outcome: 'created' });
-    state.readLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue({
+    state.requireLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue({
       credentials: { apiKey: 'org-app', apiSecret: 'org-secret' },
       credentialFingerprint: 'a'.repeat(64),
     });
@@ -711,7 +711,7 @@ describe('organization Mainserver provisioning', () => {
     expect(
       state.writeActiveOrganizationProvisioningCredentials.mock.invocationCallOrder[0]
     ).toBeLessThan(state.persistProvisionedMainserverCredentials.mock.invocationCallOrder[0] ?? 0);
-    expect(state.readLeasedProvisioningOrganizationMainserverCredentials).toHaveBeenCalledWith({
+    expect(state.requireLeasedProvisioningOrganizationMainserverCredentials).toHaveBeenCalledWith({
       instanceId: 'de-koeln',
       organizationId: organization.id,
       operationReference: 'operation-1',
@@ -785,7 +785,7 @@ describe('organization Mainserver provisioning', () => {
         technicalAccountId: '33333333-3333-4333-8333-333333333333',
       },
     });
-    state.readLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue({
+    state.requireLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue({
       credentials: { apiKey: 'existing-app', apiSecret: 'existing-secret' },
       credentialFingerprint: 'b'.repeat(64),
     });
@@ -831,7 +831,7 @@ describe('organization Mainserver provisioning', () => {
       outcome: 'ready',
     });
     expect(state.provisionMainserverUserCredentials).not.toHaveBeenCalled();
-    expect(state.readLeasedProvisioningOrganizationMainserverCredentials).toHaveBeenCalledWith({
+    expect(state.requireLeasedProvisioningOrganizationMainserverCredentials).toHaveBeenCalledWith({
       instanceId: 'de-koeln',
       organizationId: organization.id,
       operationReference: 'operation-1',
@@ -860,27 +860,69 @@ describe('organization Mainserver provisioning', () => {
     );
   });
 
-  it('fails closed when existing credentials are not readable under the active lease', async () => {
-    state.reserveOrganizationMainserverProvisioning.mockResolvedValue({
-      acquired: true,
-      state: {
-        provisioningStatus: 'provisioning',
-        attemptCount: 2,
-        mainserverApplicationId: 'existing-app',
-        mainserverApplicationSecretSet: true,
-        technicalAccountId: '33333333-3333-4333-8333-333333333333',
-      },
+  it.each([
+    [new Error('organization_provisioning_lease_lost'), 'organization_provisioning_lease_lost'],
+    [
+      new MainserverUserProvisioningError({
+        code: 'organization_mainserver_credentials_missing',
+        message: 'missing',
+        statusCode: 409,
+      }),
+      'organization_mainserver_credentials_missing',
+    ],
+    [
+      new MainserverUserProvisioningError({
+        code: 'database_unavailable',
+        message: 'db down',
+        statusCode: 503,
+        retryable: true,
+      }),
+      'database_unavailable',
+    ],
+  ])(
+    'fails closed with a precise code when the leased readback of existing credentials fails (%s)',
+    async (error, errorCode) => {
+      state.reserveOrganizationMainserverProvisioning.mockResolvedValue({
+        acquired: true,
+        state: {
+          provisioningStatus: 'provisioning',
+          attemptCount: 2,
+          mainserverApplicationId: 'existing-app',
+          mainserverApplicationSecretSet: true,
+          technicalAccountId: '33333333-3333-4333-8333-333333333333',
+        },
+      });
+      state.requireLeasedProvisioningOrganizationMainserverCredentials.mockRejectedValue(error);
+
+      const { provisionOrganizationMainserver } =
+        await import('./organization-mainserver-provisioning.js');
+      await expect(provisionOrganizationMainserver(actorInput)).resolves.toMatchObject({
+        outcome: 'reconciliation_required',
+        errorCode,
+      });
+      expect(state.fetchMainserverUpstream).not.toHaveBeenCalled();
+      expect(state.persistProvisionedMainserverCredentials).not.toHaveBeenCalled();
+      expect(state.recordMainserverDataProviderObservation).not.toHaveBeenCalled();
+    }
+  );
+
+  it('reports a lost lease when the readback after persisting new credentials fails', async () => {
+    prepareNewProvisioningAccount();
+    state.provisionMainserverUserCredentials.mockResolvedValue({
+      dataProviderId: '4711',
+      mainserverUserApplicationId: 'org-app',
+      mainserverUserApplicationSecret: 'org-secret',
     });
-    state.readLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue(null);
+    state.requireLeasedProvisioningOrganizationMainserverCredentials.mockRejectedValue(
+      new Error('organization_provisioning_lease_lost')
+    );
 
     const { provisionOrganizationMainserver } =
       await import('./organization-mainserver-provisioning.js');
     await expect(provisionOrganizationMainserver(actorInput)).resolves.toMatchObject({
-      outcome: 'reconciliation_required',
-      errorCode: 'organization_mainserver_credentials_missing',
+      errorCode: 'organization_provisioning_lease_lost',
     });
-    expect(state.fetchMainserverUpstream).not.toHaveBeenCalled();
-    expect(state.persistProvisionedMainserverCredentials).not.toHaveBeenCalled();
+    expect(state.persistProvisionedMainserverCredentials).toHaveBeenCalledOnce();
     expect(state.recordMainserverDataProviderObservation).not.toHaveBeenCalled();
   });
 });

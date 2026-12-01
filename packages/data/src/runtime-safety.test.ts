@@ -814,7 +814,7 @@ test('runtime artifact checks avoid stale images and dev JSX false positives', (
     );
   }
   assert.match(productionJsxRuntimeGuard, /collectRuntimeSpecifiers/);
-  assert.match(productionJsxRuntimeGuard, /pendingPaths/);
+  assert.match(productionJsxRuntimeGuard, /pendingModules/);
   assert.match(productionJsxRuntimeGuard, /stripKnownOptionalJsxDevReferences/);
   assert.match(portainerDockerfile, /RUN apk add --no-cache bash git/);
   assert.match(
@@ -996,6 +996,27 @@ test(
       expect(() => execFileSync('node', ['--import', 'tsx', guardScript, tempRoot])).toThrowError(
         /Command failed/
       );
+      writeFileSync(resolve(ssrDir, 'payload.custom'), 'module.exports = "jsxDEV";\n');
+      writeFileSync(resolve(ssrDir, 'server-test.mjs'), 'require("./payload.custom");\n');
+      expect(() => execFileSync('node', ['--import', 'tsx', guardScript, tempRoot])).toThrowError(
+        /Development-JSX: .*payload\.custom/
+      );
+      writeFileSync(
+        resolve(ssrDir, 'server-test.mjs'),
+        'require("./payload.custom");\nimport("./payload.custom");\n'
+      );
+      expect(() => execFileSync('node', ['--import', 'tsx', guardScript, tempRoot])).toThrowError(
+        /Development-JSX: .*payload\.custom/
+      );
+      writeFileSync(resolve(ssrDir, 'server-test.mjs'), 'import("./payload.custom");\n');
+      execFileSync('node', ['--import', 'tsx', guardScript, tempRoot]);
+      writeFileSync(resolve(ssrDir, 'payload.json'), '{ "marker": "jsxDEV" }\n');
+      writeFileSync(resolve(ssrDir, 'addon.node'), 'require("./missing"); jsxDEV\n');
+      writeFileSync(
+        resolve(ssrDir, 'server-test.mjs'),
+        'require("./payload.json");\nrequire("./addon.node");\n'
+      );
+      execFileSync('node', ['--import', 'tsx', guardScript, tempRoot]);
       writeFileSync(resolve(ssrDir, 'server-test.mjs'), 'export const chunk = "prod-runtime";\n');
 
       writeFileSync(resolve(otelChunkDir, 'server.mjs'), 'const preload = "jsxDEV";\n');

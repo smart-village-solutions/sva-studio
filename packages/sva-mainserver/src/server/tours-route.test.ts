@@ -310,6 +310,21 @@ describe('Studio tour lifecycle routes', () => {
     expect(state.execute).not.toHaveBeenCalled();
   });
 
+  it('passes a shared stop conflict from the existing provider mutation to the preview', async () => {
+    state.detail.mockResolvedValue({ ...existing, tourStops: [{ id: '10' }] });
+    state.execute.mockResolvedValue({
+      destroyRecord: { id: 1, statusCode: 409, status: 'Tour stops are assigned to another tour' },
+    });
+
+    const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));
+
+    expect(response?.status).toBe(409);
+    expect(response?.headers.get('x-sva-mutation-outcome')).toBe('not_applied');
+    expect(await response?.json()).toMatchObject({ error: 'tour_delete_shared_stops' });
+    expect(state.execute).toHaveBeenCalledTimes(1);
+    expect(state.finalize).not.toHaveBeenCalled();
+  });
+
   it('blocks deletion when the last read finds a newly added station', async () => {
     state.detail.mockResolvedValueOnce(existing).mockResolvedValueOnce({
       ...existing,

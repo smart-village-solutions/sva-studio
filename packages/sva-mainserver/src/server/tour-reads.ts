@@ -141,15 +141,17 @@ export const createTourReads = (
         );
         if (
           !response.success ||
-          response.data.tours.some((tour) => tour.dataProvider.id !== provider || seen.has(tour.id))
+          response.data.tours.some((tour) => tour.dataProvider.id !== provider)
         )
           throw invalidResponse();
+        const previousCount = seen.size;
         for (const tour of response.data.tours) {
+          if (seen.has(tour.id)) continue;
           seen.add(tour.id);
           if (tour.id !== id && tour.tourStops?.some((stop) => stations.has(stop.id)))
             links.push({ id: tour.id, name: tour.name });
         }
-        if (response.data.tours.length < limit) return links;
+        if (response.data.tours.length < limit || seen.size === previousCount) return links;
       }
     },
     async detail(actor: SvaMainserverConnectionInput, id: string, requireStationList = false) {

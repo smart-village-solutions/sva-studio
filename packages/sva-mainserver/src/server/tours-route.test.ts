@@ -295,8 +295,23 @@ describe('Studio tour lifecycle routes', () => {
     expect(state.execute).not.toHaveBeenCalled();
   });
 
+  it('blocks deletion when the last read finds a newly added station', async () => {
+    state.detail.mockResolvedValueOnce(existing).mockResolvedValueOnce({
+      ...existing,
+      tourStops: [{ id: '10' }],
+    });
+    const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));
+    expect(response?.status).toBe(409);
+    expect(response?.headers.get('x-sva-mutation-outcome')).toBe('not_applied');
+    expect(state.detail).toHaveBeenCalledTimes(2);
+    expect(state.execute).not.toHaveBeenCalled();
+  });
+
   it('deletes an authorized tour and confirms the record is absent', async () => {
-    state.detail.mockResolvedValueOnce(existing).mockResolvedValueOnce(null);
+    state.detail
+      .mockResolvedValueOnce(existing)
+      .mockResolvedValueOnce(existing)
+      .mockResolvedValueOnce(null);
     state.execute.mockResolvedValue({ destroyRecord: { id: 1, statusCode: 200 } });
 
     const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));

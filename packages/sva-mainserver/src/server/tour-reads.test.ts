@@ -82,6 +82,22 @@ describe('Mainserver tour reads', () => {
     );
   });
 
+  it('keeps scanning when a newly added tour shifts the next page', async () => {
+    const { reads, execute } = setup({});
+    const linked = { ...tour('3'), name: 'Already seen', tourStops: [{ id: '10' }] };
+    execute
+      .mockResolvedValueOnce({
+        tours: [...Array.from({ length: 99 }, (_, index) => tour(String(102 - index))), linked],
+      })
+      .mockResolvedValueOnce({
+        tours: [linked, { ...tour('2'), name: 'Next tour', tourStops: [{ id: '10' }] }],
+      });
+    await expect(reads.findToursSharingStops(actor, '102', ['10'])).resolves.toEqual([
+      { id: '3', name: 'Already seen' },
+      { id: '2', name: 'Next tour' },
+    ]);
+  });
+
   it('requires a known station list before allowing the delete precheck', async () => {
     const { reads } = setup({ tour: { ...tour('1'), geometryTourData: [], tourStops: null } });
     await expect(reads.detail(actor, '1', true)).rejects.toMatchObject({

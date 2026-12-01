@@ -12,6 +12,7 @@ import {
   errorJson,
   json,
   matchRequestRoute,
+  parseJsonObjectBody,
   withMutationNotApplied,
 } from './content-route-core.js';
 import {
@@ -26,6 +27,7 @@ import {
   resolveMainserverMutationActor,
   resolveMainserverResourceActor,
 } from './mutation-principal.js';
+import { handleTourLifecycle } from './tour-lifecycle.js';
 import { handleTourCreate } from './tour-create.js';
 import { createTourEditor, handleTourUpdate, hasExactTourEditorAccess } from './tour-editor.js';
 import { createServiceContext } from './service-internals/service-context.js';
@@ -42,11 +44,14 @@ const getContext = () => (context ??= createServiceContext());
 const getReads = () => (tourReads ??= createTourReads(getContext()));
 const getEditor = () => (tourEditor ??= createTourEditor(getContext()));
 
-const matchEditor = (request: Request) => {
+const matchItemSubroute = (
+  request: Request,
+  segment: '/editor' | '/visibility' | '/deletion-impact'
+) => {
   const pathname = new URL(request.url).pathname;
-  if (!pathname.endsWith('/editor')) return null;
+  if (!pathname.endsWith(segment)) return null;
   const url = new URL(request.url);
-  url.pathname = pathname.slice(0, -'/editor'.length);
+  url.pathname = pathname.slice(0, -segment.length);
   const route = matchRequestRoute(new Request(url), collectionPath, 'tours');
   return route?.kind === 'item' ? route : null;
 };
@@ -84,18 +89,38 @@ const writeTour = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
   authorizedActor: SvaMainserverConnectionInput,
-  updateId?: string
+  route: TourWriteOperation
 ) => {
-  if (validateCsrf(request))
+  if (route.kind !== 'deletion-impact' && validateCsrf(request))
     return errorJson(403, 'csrf_validation_failed', 'Sicherheitsprüfung fehlgeschlagen.');
   const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
   if (actor instanceof Response) return actor;
-  if (!updateId) return handleTourCreate(request, actor, getContext(), getReads(), ctx);
+  if (route.kind === 'create')
+    return handleTourCreate(request, actor, getContext(), getReads(), ctx);
   if (!hasActivePrincipal(actor))
     return withMutationNotApplied(
       errorJson(403, 'forbidden', 'Die Tour kann im aktiven Kontext nicht bearbeitet werden.')
     );
-  return handleTourUpdate(request, actor, updateId, getEditor(), ctx);
+  if (route.kind === 'update') return handleTourUpdate(request, actor, route.id, getEditor(), ctx);
+  if (route.kind === 'deletion-impact')
+    return handleTourLifecycle(actor, route.id, getContext(), getReads(), { kind: route.kind });
+  if (route.kind === 'delete') {
+    const confirmation = request.headers.get('x-sva-tour-deletion-confirmation') ?? undefined;
+    if (confirmation !== undefined && !/^[a-f0-9]{64}$/.test(confirmation))
+      return errorJson(400, 'invalid_request', 'Ungültige Löschbestätigung.');
+    return handleTourLifecycle(actor, route.id, getContext(), getReads(), {
+      kind: route.kind,
+      confirmation,
+    });
+  }
+  const body = await parseJsonObjectBody(request, 'Sichtbarkeit muss als Boolean gesendet werden.');
+  if (body instanceof Response) return body;
+  if (Object.keys(body).length !== 1 || typeof body.visible !== 'boolean')
+    return errorJson(400, 'invalid_request', 'Sichtbarkeit muss als Boolean gesendet werden.');
+  return handleTourLifecycle(actor, route.id, getContext(), getReads(), {
+    kind: 'visibility',
+    visible: body.visible,
+  });
 };
 
 export const listSvaMainserverTours: ReturnType<typeof createTourReads>['list'] = (...input) =>
@@ -103,16 +128,31 @@ export const listSvaMainserverTours: ReturnType<typeof createTourReads>['list'] 
 export const getSvaMainserverTour: ReturnType<typeof createTourReads>['detail'] = (...input) =>
   getReads().detail(...input);
 
+type TourWriteOperation =
+  { kind: 'update' | 'visibility' | 'delete' | 'deletion-impact'; id: string } | { kind: 'create' };
+
 type TourOperation =
-  { kind: 'editor' | 'detail' | 'update'; id: string } | { kind: 'list' } | { kind: 'create' };
+  { kind: 'editor' | 'detail'; id: string } | { kind: 'list' } | TourWriteOperation;
 
 const unsupportedMethod = () =>
   errorJson(405, 'method_not_allowed', 'Diese Methode wird für Touren nicht unterstützt.');
 
 const matchTourOperation = (request: Request): TourOperation | Response | null => {
-  const editor = matchEditor(request);
+  const editor = matchItemSubroute(request, '/editor');
   if (editor)
     return request.method === 'GET' ? { kind: 'editor', id: editor.itemId } : unsupportedMethod();
+
+  const impact = matchItemSubroute(request, '/deletion-impact');
+  if (impact)
+    return request.method === 'GET'
+      ? { kind: 'deletion-impact', id: impact.itemId }
+      : unsupportedMethod();
+
+  const visibility = matchItemSubroute(request, '/visibility');
+  if (visibility)
+    return request.method === 'PATCH'
+      ? { kind: 'visibility', id: visibility.itemId }
+      : unsupportedMethod();
 
   const route = matchRequestRoute(request, collectionPath, 'tours');
   if (!route) return null;
@@ -122,6 +162,7 @@ const matchTourOperation = (request: Request): TourOperation | Response | null =
   } else {
     if (request.method === 'GET') return { kind: 'detail', id: route.itemId };
     if (request.method === 'PATCH') return { kind: 'update', id: route.itemId };
+    if (request.method === 'DELETE') return { kind: 'delete', id: route.itemId };
   }
   return unsupportedMethod();
 };
@@ -132,6 +173,9 @@ const routeActions = {
   editor: updateAction,
   list: 'tours.read',
   update: updateAction,
+  visibility: updateAction,
+  delete: 'tours.delete',
+  'deletion-impact': 'tours.delete',
 } as const;
 
 const dispatchTourOperation = async (
@@ -144,9 +188,11 @@ const dispatchTourOperation = async (
     case 'editor':
       return readEditor(request, ctx, authorizedActor, route.id);
     case 'update':
-      return writeTour(request, ctx, authorizedActor, route.id);
+    case 'visibility':
+    case 'deletion-impact':
+    case 'delete':
     case 'create':
-      return writeTour(request, ctx, authorizedActor);
+      return writeTour(request, ctx, authorizedActor, route);
     default: {
       const actor = {
         ...authorizedActor,
@@ -156,7 +202,7 @@ const dispatchTourOperation = async (
         return json(await listSvaMainserverTours(actor, parseMainserverListQuery(request)));
       const tour = await getSvaMainserverTour(actor, route.id);
       return tour
-        ? json({ data: tour })
+        ? withMainserverContextBinding(json({ data: tour }), ctx)
         : errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
     }
   }
@@ -168,23 +214,26 @@ export const dispatchSvaMainserverToursRequest = async (
   const route = matchTourOperation(request);
   if (!route || route instanceof Response) return route;
   const action = routeActions[route.kind];
-  const editing = action === updateAction;
+  const scopedMutation = action === updateAction || action === 'tours.delete';
 
   return withAuthenticatedUser(request, async (ctx) => {
     try {
-      if (editing && !isMainserverMutationCapabilityEnabled(updateAction))
+      if (scopedMutation && !isMainserverMutationCapabilityEnabled(action))
         return withMutationNotApplied(
           errorJson(
             503,
             'mainserver_capability_unconfirmed',
-            'Tourenbearbeitung ist noch nicht freigegeben.'
+            'Diese Tourenaktion ist noch nicht freigegeben.'
           )
         );
       const authorization = await authorizeContentPrimitiveForUser({
         ctx,
         action,
-        resource: { contentType, ...(editing && 'id' in route ? { contentId: route.id } : {}) },
-        ...(editing ? { credentialVisibleCompatibility: true } : {}),
+        resource: {
+          contentType,
+          ...(scopedMutation && 'id' in route ? { contentId: route.id } : {}),
+        },
+        ...(scopedMutation ? { credentialVisibleCompatibility: true } : {}),
       });
       if (!authorization.ok) {
         return errorJson(

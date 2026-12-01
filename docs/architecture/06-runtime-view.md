@@ -1238,6 +1238,8 @@ Vor Schritt 1 ruft `Promote` mit derselben GitHub-OIDC-Grenze `GET /_ops/backup/
 6. **Tour bearbeiten** lädt die originären Redaktionsfelder über `GET /api/v1/mainserver/tours/$id/editor`. Der Host bindet den Read an den aktiven Principal, prüft `tours.update` im exakten DataProvider-Scope und übernimmt die Kontextbindung aus dem bestehenden Mainserver-Pfad.
 7. Die Host-Fassade ruft für das Update `createTour` mit Tour-ID, `expectedRevision` und den geänderten Feldern auf. Rails prüft Tour, Anbieter und Stations-IDs, schreibt in einer Transaktion und erhält unberührte Daten. Die Reihenfolge liegt an den Stationszuordnungen. Die Host-Fassade bestätigt den gesicherten Stand über `editableTour` und verwendet für Historie und Projektion den bestehenden Folgepfad.
 
+8. Statuswechsel und Löschen verwenden `changeVisibility` und `destroyRecord` für `Tour`. Die Host-Fassade prüft das jeweilige Recht im exakten Anbieter-Scope, liest vor und nach der Schreibmutation und aktualisiert Historie und Projektion über den bestehenden Mainserver-Folgepfad. `tourDeletionImpact` liefert die lesbaren betroffenen Touren und eine Bestätigung für den geprüften Zuordnungsstand. `destroyRecord` prüft diese Bestätigung erneut und erhält gemeinsam referenzierte Stationen.
+
 ## Kontrollierter Datenbank-Vollrestore
 
 1. Der freigegebene Workflow `database-restore.yml` bindet Zielumgebung, unveränderliches App-Image, Wartungsfenster, MinIO-Objekt und SHA-256. Staging und Production werden unabhängig durch ihr jeweiliges GitHub Environment autorisiert und geprüft.

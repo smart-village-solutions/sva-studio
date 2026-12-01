@@ -4,8 +4,28 @@ export const toursTranslations = {
   de: {
     tours: {
       title: 'Touren',
-      permissions: { read: 'Touren lesen', create: 'Touren anlegen', update: 'Touren bearbeiten' },
-      actions: { create: 'Tour anlegen', update: 'Tour bearbeiten' },
+      permissions: {
+        read: 'Touren lesen',
+        create: 'Touren anlegen',
+        update: 'Touren bearbeiten',
+        delete: 'Touren löschen',
+      },
+      actions: { create: 'Tour anlegen', update: 'Tour bearbeiten', delete: 'Tour löschen' },
+      publish: 'Veröffentlichen',
+      withdraw: 'Zurückziehen',
+      deleteTitle: 'Tour endgültig löschen?',
+      deleteDescription: 'Die Tour „{{name}}“ wird endgültig gelöscht.',
+      deleting: 'Löschung wird geprüft …',
+      deleteSharedTitle: 'Tour mit gemeinsam genutzten Stationen löschen?',
+      deleteSharedDescription:
+        'Stationen von „{{name}}“ werden auch in anderen Touren verwendet. Diese Stationen bleiben dort erhalten.',
+      deleteSharedConfirm: 'Tour trotzdem löschen',
+      deleteHiddenTours:
+        'Außerdem betroffen sind {{count}} Touren, für die Ihnen die Leseberechtigung fehlt.',
+      deleteImpactChanged:
+        'Die betroffenen Touren haben sich geändert. Prüfen Sie die Löschung erneut.',
+      lifecycleUnconfirmed:
+        'Die Aktion konnte nicht bestätigt werden. Laden Sie die Tour neu und prüfen Sie ihren Status.',
       create: 'Tour anlegen',
       saveDraft: 'Als Entwurf speichern',
       edit: 'Tour bearbeiten',
@@ -85,6 +105,13 @@ export const toursTranslations = {
           summary: 'Zusammenfassung',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Angelegt',
           updated: 'Geändert',
         },
@@ -126,8 +153,27 @@ export const toursTranslations = {
   en: {
     tours: {
       title: 'Tours',
-      permissions: { read: 'View tours', create: 'Create tours', update: 'Edit tours' },
-      actions: { create: 'Create tour', update: 'Edit tour' },
+      permissions: {
+        read: 'View tours',
+        create: 'Create tours',
+        update: 'Edit tours',
+        delete: 'Delete tours',
+      },
+      actions: { create: 'Create tour', update: 'Edit tour', delete: 'Delete tour' },
+      publish: 'Publish',
+      withdraw: 'Unpublish',
+      deleteTitle: 'Permanently delete this tour?',
+      deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+      deleting: 'Checking deletion …',
+      deleteSharedTitle: 'Delete tour with shared stops?',
+      deleteSharedDescription:
+        'Other tours use stops from “{{name}}”. Those stops will remain available in the other tours.',
+      deleteSharedConfirm: 'Delete tour anyway',
+      deleteHiddenTours:
+        '{{count}} additional tours are affected and you do not have permission to view them.',
+      deleteImpactChanged: 'The affected tours have changed. Check the deletion again.',
+      lifecycleUnconfirmed:
+        'The action could not be confirmed. Reload the tour and check its status.',
       create: 'Create tour',
       saveDraft: 'Save as draft',
       edit: 'Edit tour',
@@ -201,6 +247,13 @@ export const toursTranslations = {
           summary: 'Summary',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Created',
           updated: 'Changed',
         },

@@ -10,10 +10,10 @@ import {
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test('lists, creates and edits tours in the active organization', async ({ page }) => {
+test('manages the tour lifecycle in the active organization', async ({ page }) => {
   await mockSharedShellRequests(page);
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
-    route.fulfill({ json: { data: { enabledActions: ['tours.update'] } } })
+    route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
   );
   await page.route('**/api/v1/iam/me/context', (route) =>
     route.fulfill({
@@ -46,7 +46,14 @@ test('lists, creates and edits tours in the active organization', async ({ page 
         user: {
           ...authenticatedUser.user,
           assignedModules: ['tours'],
-          permissionActions: ['tours.read', 'tours.create', 'tours.update'],
+          permissionActions: [
+            'tours.read',
+            'tours.create',
+            'tours.update',
+            'tours.delete',
+            'content.publish',
+            'content.changeStatus',
+          ],
         },
       },
     })
@@ -59,6 +66,9 @@ test('lists, creates and edits tours in the active organization', async ({ page 
           { action: 'tours.read', resourceType: 'tours' },
           { action: 'tours.create', resourceType: 'tours' },
           { action: 'tours.update', resourceType: 'tours' },
+          { action: 'tours.delete', resourceType: 'tours' },
+          { action: 'content.publish', resourceType: 'content' },
+          { action: 'content.changeStatus', resourceType: 'content' },
         ],
       },
     })
@@ -85,6 +95,9 @@ test('lists, creates and edits tours in the active organization', async ({ page 
     tourStops: [harbor, viewpoint],
   };
   const updates: unknown[] = [];
+  const visibilityChanges: boolean[] = [];
+  let detailBinding = 'v1.tour-context';
+  let deleted = false;
   const writes: unknown[] = [];
   let releaseSave!: () => void;
   const deferredSave = new Promise<void>((resolve) => {
@@ -115,10 +128,35 @@ test('lists, creates and edits tours in the active organization', async ({ page 
       });
     if (url.pathname.endsWith('/42/editor'))
       return route.fulfill({
-        headers: { 'X-SVA-Context-Binding': 'v1.tour-context' },
+        headers: { 'X-SVA-Context-Binding': detailBinding },
         json: { data: editable },
       });
+    if (url.pathname.endsWith('/42/deletion-impact')) {
+      return route.fulfill({
+        json: {
+          data: {
+            otherTours: [{ id: '43', name: 'Stadtrundgang' }],
+            hiddenTourCount: 0,
+            confirmation: 'a'.repeat(64),
+          },
+        },
+      });
+    }
+    if (url.pathname.endsWith('/42/visibility')) {
+      const { visible } = route.request().postDataJSON();
+      expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+      visibilityChanges.push(visible);
+      editable = { ...editable, visible };
+      return route.fulfill({ json: { data: editable } });
+    }
     if (url.pathname.endsWith('/42')) {
+      if (route.request().method() === 'DELETE') {
+        expect(route.request().headers()['x-sva-acting-principal-type']).toBe('organization');
+        expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+        expect(route.request().headers()['x-sva-tour-deletion-confirmation']).toBe('a'.repeat(64));
+        deleted = true;
+        return route.fulfill({ json: { data: { id: '42' } } });
+      }
       if (route.request().method() === 'PATCH') {
         const body = route.request().postDataJSON();
         updates.push({
@@ -133,7 +171,10 @@ test('lists, creates and edits tours in the active organization', async ({ page 
           tourStops: [viewpoint, harbor],
         };
       }
-      return route.fulfill({ json: { data: editable } });
+      return route.fulfill({
+        headers: { 'X-SVA-Context-Binding': detailBinding },
+        json: { data: editable },
+      });
     }
     const currentPage = Number(url.searchParams.get('page'));
     return route.fulfill({
@@ -251,4 +292,32 @@ test('lists, creates and edits tours in the active organization', async ({ page 
       .filter({ hasText: /Hafen|Aussichtspunkt/ })
   ).toHaveText(['Aussichtspunkt', 'Hafen']);
   await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zurückziehen', exact: true }).first().click();
+  await expect(page.getByText('Unveröffentlicht', { exact: true })).toBeVisible();
+  detailBinding = 'v1.updated-tour-context';
+  await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).first().click();
+  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+  expect(visibilityChanges).toEqual([false, true]);
+
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  const deleteConfirmation = page.getByRole('alertdialog', { name: 'Tour endgültig löschen?' });
+  await expect(deleteConfirmation).toBeVisible();
+  expect(deleted).toBe(false);
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  const sharedWarning = page.getByRole('alertdialog', {
+    name: 'Tour mit gemeinsam genutzten Stationen löschen?',
+  });
+  await expect(sharedWarning.getByRole('link', { name: 'Stadtrundgang' })).toHaveAttribute(
+    'href',
+    '/admin/tours/43'
+  );
+  expect(deleted).toBe(false);
+  await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(deleted).toBe(false);
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  await sharedWarning.getByRole('button', { name: 'Tour trotzdem löschen' }).click();
+  await expect(page).toHaveURL(/\/admin\/tours(?:\?|$)/);
+  expect(deleted).toBe(true);
 });

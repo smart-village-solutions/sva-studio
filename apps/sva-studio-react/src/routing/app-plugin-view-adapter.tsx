@@ -63,6 +63,7 @@ const TourDetailRoute = ({ Page }: { Page: PluginViewComponent }) => {
     <ContentEditorLeaveBoundary protectContextChanges>
       <Page
         canUpdate={enabledActions.includes('tours.update')}
+        canDelete={enabledActions.includes('tours.delete')}
         principalControl={principal.kind === 'ready' ? principal.control : undefined}
       />
     </ContentEditorLeaveBoundary>

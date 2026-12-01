@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   pluginAccess: vi.fn(),
+  connection: vi.fn(),
   ownership: vi.fn(),
   provider: vi.fn(),
   list: vi.fn(),
@@ -44,10 +45,7 @@ vi.mock('@sva/auth-runtime/server', () => ({
 }));
 
 vi.mock('./config-store.js', () => ({
-  loadSvaMainserverInstanceConfig: vi.fn(async () => ({
-    graphqlBaseUrl: 'https://mainserver.test/stadt-a',
-    oauthTokenUrl: 'https://mainserver.test/stadt-a/oauth',
-  })),
+  loadSvaMainserverConnection: mocks.connection,
 }));
 vi.mock('./service.js', () => ({
   getSvaMainserverStaticPage: mocks.get,
@@ -57,6 +55,13 @@ vi.mock('./service.js', () => ({
 
 import { dispatchSvaMainserverStaticPagesRequest as dispatch } from './static-pages-route.js';
 
+const connection = {
+  interfaceId: 'sva-mainserver:stadt-a',
+  config: {
+    graphqlBaseUrl: 'https://mainserver.test/stadt-a',
+    oauthTokenUrl: 'https://mainserver.test/stadt-a/oauth',
+  },
+};
 const page = {
   id: '8',
   name: 'mitmachen',
@@ -96,6 +101,7 @@ const authorizer =
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.connection.mockResolvedValue(connection);
   mocks.pluginAccess.mockResolvedValue({ allowed: true });
   mocks.authorize.mockImplementation(authorizer('all'));
   mocks.ownership.mockResolvedValue(undefined);
@@ -107,6 +113,40 @@ beforeEach(() => {
 });
 
 describe('static page authorization', () => {
+  it('reads the new endpoints while keeping the page binding and scope after a configuration edit', async () => {
+    mocks.authorize.mockImplementation(authorizer('own'));
+    mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8', '9'] });
+    const first = await (await dispatch(request('/8', 'GET')))?.json();
+    const before = mocks.ownership.mock.lastCall?.[0];
+    const updatedConfig = {
+      graphqlBaseUrl: 'https://renamed.mainserver.test/graphql',
+      oauthTokenUrl: 'https://login.mainserver.test/oauth',
+    };
+    mocks.connection.mockResolvedValueOnce({ ...connection, config: updatedConfig });
+
+    const current = await (await dispatch(request('/8', 'GET')))?.json();
+
+    expect(mocks.get).toHaveBeenLastCalledWith(
+      expect.objectContaining({ staticPageConfig: updatedConfig }),
+      '8'
+    );
+    expect(mocks.ownership.mock.lastCall?.[0]).toEqual(before);
+    expect(current).toMatchObject({
+      data: { scopeKey: first.data.scopeKey, historyId: 'core-id', canUpdate: true },
+    });
+
+    mocks.connection.mockResolvedValueOnce({ ...connection, config: updatedConfig });
+    const mutation = await dispatch(
+      request('/8', 'PATCH', { baseline: page.fingerprint, content: page.content })
+    );
+    expect(mutation?.status).toBe(200);
+    expect(mocks.provider).toHaveBeenLastCalledWith(
+      expect.objectContaining({ staticPageConfig: updatedConfig }),
+      expect.objectContaining({ action: 'update', id: '8' })
+    );
+    expect(mocks.record).toHaveBeenLastCalledWith(expect.objectContaining(before));
+  });
+
   it('does not contact the provider for a disabled plugin or a missing CSRF header', async () => {
     mocks.pluginAccess.mockResolvedValueOnce({ allowed: false });
     expect((await dispatch(request('/8', 'GET')))?.status).toBe(403);

@@ -13,7 +13,7 @@ import {
 import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
 import { createSdkLogger } from '@sva/server-runtime';
 import { z } from 'zod';
-import { loadSvaMainserverInstanceConfig } from './config-store.js';
+import { loadSvaMainserverConnection } from './config-store.js';
 import { getSvaMainserverStaticPage, listSvaMainserverStaticPages } from './service.js';
 import { staticPageCommandSchema } from './service-internals/service-static-pages.js';
 import { authorizeStaticPage, staticPageSourceId } from './static-pages-state.js';
@@ -28,7 +28,7 @@ const targetSchema = z.strictObject({ type: z.enum(['account', 'organization']),
 const json = (data: unknown) =>
   Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
 type RequestContext = Parameters<Parameters<typeof withAuthenticatedUser>[1]>[0];
-type Connection = Parameters<typeof listSvaMainserverStaticPages>[0];
+type Connection = Parameters<typeof listSvaMainserverStaticPages>[0] & { interfaceId: string };
 type Entry = NonNullable<Awaited<ReturnType<typeof getSvaMainserverStaticPage>>>;
 type Ownership = Awaited<ReturnType<typeof loadStaticPageOwnership>>;
 type TransferTarget = z.output<typeof targetSchema>;
@@ -70,11 +70,11 @@ async function read(
   const pages = await listSvaMainserverStaticPages(connection);
   if (!id) return json(pages);
   const entry = await getSvaMainserverStaticPage(connection, id);
-  if (!entry || !connection.staticPageConfig) return new Response(null, { status: 404 });
+  if (!entry) return new Response(null, { status: 404 });
   const family = matchingFamily(pages, entry.name);
   const ownership = await loadStaticPageOwnership({
     instanceId: connection.instanceId,
-    sourceEntityId: staticPageSourceId(connection.staticPageConfig, entry.name),
+    sourceEntityId: staticPageSourceId(connection.interfaceId, entry.name),
   });
   const familyOwnership = completeOwnership(family, ownership);
   const transfer = await authorizeStaticPage(ctx, 'transfer', ownership?.id ?? id, familyOwnership);
@@ -108,7 +108,7 @@ async function read(
     scopeKey: [
       connection.instanceId,
       connection.activeOrganizationId ?? '',
-      staticPageSourceId(connection.staticPageConfig, entry.name),
+      staticPageSourceId(connection.interfaceId, entry.name),
     ].join(':'),
   });
 }
@@ -135,14 +135,14 @@ async function mutate(
   const csrf = validateCsrf(request);
   if (csrf) return csrf;
   const input = await parseMutation(request, routeId, transfer);
-  if (!input.success || !connection.staticPageConfig) return new Response(null, { status: 400 });
+  if (!input.success) return new Response(null, { status: 400 });
   const { data } = input;
   const readAccess = await authorizeStaticPage(ctx, 'read', routeId);
   if (!readAccess.ok) return new Response(null, { status: readAccess.status });
   const entry = routeId ? await getSvaMainserverStaticPage(connection, routeId) : null;
   const name = entry?.name ?? ('action' in data && data.action === 'create' ? data.name : null);
   if (!name) return new Response(null, { status: 404 });
-  const sourceEntityId = staticPageSourceId(connection.staticPageConfig, name);
+  const sourceEntityId = staticPageSourceId(connection.interfaceId, name);
   return withExternalContentMutationLock({
     instanceId: connection.instanceId,
     referenceId: sourceEntityId,
@@ -262,11 +262,13 @@ export async function dispatchSvaMainserverStaticPagesRequest(
 
     try {
       if (isPreview) return await preview(request, ctx);
-      const staticPageConfig = await loadSvaMainserverInstanceConfig(instanceId);
+      const { interfaceId, config: staticPageConfig } =
+        await loadSvaMainserverConnection(instanceId);
       const connection = {
         instanceId,
         keycloakSubject: ctx.user.id,
         activeOrganizationId: ctx.activeOrganizationId,
+        interfaceId,
         staticPageConfig,
       };
       return await (request.method === 'GET'

@@ -1,0 +1,155 @@
+# Technischer Entwurf: Wetter-Einstellungen der App
+
+## Belegter Bestand
+
+Quellenprüfung vom 25.11.2026 ohne Laufzeitabnahme: Studio `main` (`c351420d9`), App `smart-village-app-app` `master` (`3bfea58`), Mainserver `saas` (`4a518b32`).
+
+| Pfad / Ort | Verbraucher | Befund |
+| --- | --- | --- |
+| `globalSettings.settings.weather.showAlerts` | App `src/screens/WeatherScreen.js` | Truthy → Warnungen aus `weatherMap.alerts` (`parseValidAlerts`). Fehlend → keine Warnungen. Im Strukturkatalog nur Code-Nachweis, kein Bestandsvorkommen. |
+| `globalSettings.settings.waterTemperature.serverUrl` | App `src/queries/waterTemperature.js` | App ruft die URL direkt per `GET` ab; ohne Wert schlägt die Abfrage fehl. Mainserver unbeteiligt. Im Bestand vorhanden. |
+| `globalSettings.settings.waterTemperature.authSecret` | wie oben | Wird unverändert als `Authorization`-Header gesendet und mit `globalSettings` an jede App ausgeliefert. Im Bestand vorhanden. |
+| OpenWeatherMap-Zugang | Mainserver `municipalities.openweathermap_{api_key,lat,lon}`, `WeatherMapService` | Nur über das Mainserver-Admin-Formular pflegbar; keine GraphQL-Mutation. Außerhalb dieses Change. |
+
+### Vorhandener gemeinsamer Abgleich (Ausgangspunkt der Umsetzung)
+
+Der erste schreibende Abschnitt von `add-shared-app-configuration` ist geliefert. Die Umsetzung erweitert genau diesen Pfad und baut keinen zweiten.
+
+| Baustein | Datei | Rolle |
+| --- | --- | --- |
+| Verträge (zod) | `packages/sva-mainserver/src/app-configuration.ts` | `appConfigurationFieldsSchema` (Projektion je Feld: `missing` / `unsupported` / `value`), `appConfigurationSaveSchema` (`changes`, `baseline`, `choices`), Ergebnis-Typen `saved` / `review` / `unsupported` / `unconfirmed` / `missing` |
+| Feldregister und Abgleich | `packages/sva-mainserver/src/server/app-configuration-reconciliation.ts` | `paths` ordnet Feld → JSON-Pfad zu; `readAppConfigurationFields` projiziert; `reconcileAppConfiguration` erkennt Konflikte und schreibt gezielt per `jsonc-parser` (`modify` mit `undefined` entfernt den Schlüssel) |
+| Mainserver-Write | `packages/sva-mainserver/src/server/service-internals/service-app-configuration.ts` | Lesen nach ID, Write mit Revisionsprüfung (`REVISION_CONFLICT` → `review`), Readback |
+| Server-Funktionen | `apps/sva-studio-react/src/lib/app-configuration-sync-api.ts`, `app-configuration-sync.server.ts` | `readAppConfiguration`, `saveAppConfiguration`, `changeAppConfigurationVariant` |
+| Rechte | `apps/sva-studio-react/src/lib/app-configuration-access.ts` | Modul `application-workspace`, Actions `application-workspace.settings.read` / `.update`; Varianten zusätzlich `integration.manage` |
+| Oberfläche | `apps/sva-studio-react/src/routes/app-configuration/-editor.tsx`, `-form.tsx`, `-variants.tsx` | Seite **Anwendungen → App → App-Konfiguration**: Datei- und Versionswahl, Formular, Konfliktauflösung (`ConflictTable`), Verlassen-Schutz |
+| Navigation und Route | `apps/sva-studio-react/src/components/sidebar-primary-items.tsx` (`buildAppConfigurationItems`), `packages/routing/src/route-paths.ts`, `packages/routing/src/app-admin-route-definitions.ts`, `apps/sva-studio-react/src/routing/app-route-bindings.tsx` | Eintrag in der Gruppe „App“, Route `/app-configuration`, Modul `app` |
+| Texte | `apps/sva-studio-react/src/i18n/resources/{de,en}/interfaces.resources.ts` | Namensraum `interfaces.appConfiguration.*` |
+
+## Gestaltungsvorlage (verbindlich)
+
+Figma-Datei „Designsystem SVA Studio“, Seite **„App · Wetter“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=314-1244
+
+| Frame | Inhalt |
+| --- | --- |
+| 00 · App › Module (Übersicht) | Kacheln aller App-Module in vier Gruppen; Einstieg zur Wetter-Detailseite |
+| 01 · Wetter verwalten | Normalzustand mit gesetzten Werten |
+| 02 · Nicht festgelegt | `showAlerts` fehlt, keine Adresse, kein Schlüssel |
+| 03 · Adresse ungültig, Schlüssel wird ersetzt | Feldfehler, Passwortfeld für neuen Schlüssel, Speichern gesperrt |
+| 04 · Konflikt beim Speichern | Abweichende Felder mit Entscheidung je Feld, „Abgleich bestätigen“ |
+| 05 · Ohne Schreibrecht | „Wetter ansehen“, alles schreibgeschützt |
+| 06 · Smartphone | 390 px, einspaltig |
+| Dialog · Zugangsschlüssel entfernen | Bestätigung mit destruktiver Primäraktion |
+| Notiz | „Bedienung und Barrierefreiheit“ |
+| Icon-Vorschläge · App-Module (Tabler) | 17 Modul-Icons als lokale Komponenten `SVA Studio/Icon/<name> (Vorschlag)`; vor Umsetzung in die Komponentenbibliothek übernehmen |
+
+Maßgeblich für das Bedienmuster ist der Live-Stand der Moduleinstellungen im Abfallkalender (Staging, Tab „Einstellungen“, Abschnitt „Störungshinweise in der App“). Bei Abweichungen zwischen Figma-Konzeptseiten und Live-Stand gilt der Live-Stand.
+
+## Entscheidungen
+
+1. **Gleiches technisches Muster wie Allgemein und Design.** Die Wetter-Felder werden im bestehenden Feldregister und in den bestehenden Verträgen ergänzt. Ein Plugin-Vertrag für Feldbeiträge existiert noch nicht und ist nicht Teil dieses Change.
+2. **Rechte wie der bestehende Editor:** `application-workspace.settings.read` zum Lesen, zusätzlich `.update` zum Speichern.
+3. **Navigation zwei Ebenen (Vorgabe Philipp):** „App“ › „Module“, nicht tiefer. Sidebar-Eintrag „Module“ als Unterpunkt der Gruppe „App“ führt auf die Übersicht `/app-configuration/modules` (Frame 00, Kacheln je Modul, gruppiert nach Themen: Inhalte; Alltag und Service; Beteiligung und Engagement; Information und Sicherheit; Gruppenüberschrift mit Anzahl und Erklärsatz). Die Wetter-Konfiguration ist die Detailseite dahinter: `/app-configuration/modules/weather`, Breadcrumb „Anwendungen / App / Module“, Sidebar-Eintrag „Module“ bleibt ausgewählt. Kacheln: `Card` Density=Compact im Muster der Studio-Startseite (`-home-action-cards.tsx`): Icon-Fläche 48 × 48 (Auswahl-Hintergrund, Icon 24 in Auswahlfarbe), darunter Titel und Beschreibung; vier je Zeile, ganze Kachel als Link. Icons aus `@tabler/icons-react`: Nachrichten `news`, Events `calendar-month`, Orte `map-pin`, Gutscheine `ticket`, Abfall `recycle`, Mängelmelder `message-report`, Wallet `wallet`, ÖPNV und Mobilität `bus`, Wetter `cloud`, Ehrenamt `heart-handshake`, Hinweisgebersystem `shield-lock`, Warnmeldungen `alert-triangle`, Chatbot `message-chatbot`, Ratsinformation `building-bank`, Klima-Taler `leaf`, Beteiligungsprojekte `bulb`, Bürgerbeteiligung `users-group`.
+4. **Bereichsweiter Versionswähler** (freigegeben von Philipp am 30.11.2026). Seitenkopf aller Frames mit `Select` „App-Version“, Standard „App ab … (neueste)“. Die Wetter-Seite bearbeitet die dort gewählte Variante von `globalSettings`. Wähler, Schreibschutz älterer Varianten und Dialog kommen aus `add-app-version-selection` und werden zusammen mit diesem Change geliefert.
+5. **Ja/Nein als Schalter mit Zustand „nicht festgelegt“.** `showAlerts` wird als Optionszeile mit `Switch` (Layout=Control), fettem Titel „Unwetterwarnungen anzeigen“ und Beschreibung dargestellt. Fehlt der Wert, steht neben dem Titel das Badge „Nicht festgelegt“ und die Beschreibung nennt den App-Standard (aus). Erst Ein- oder Ausschalten schreibt den Wert. „Auf App-Standard zurücksetzen“ (tertiärer Button, nur bei gesetztem Wert) entfernt den Schlüssel.
+6. **Kein Kasten um eine einzelne Option** (Vorgabe Philipp, Huddle 25.11.2026). Abweichend vom Live-Stand, der jede Option einrahmt.
+7. **Ein gemeinsames „Einstellungen speichern“** am Seitenende wie live im Abfallkalender; kein „Änderungen verwerfen“. Bei Konflikt heißt die Primäraktion „Abgleich bestätigen“ und ist erst nach der Entscheidung je Feld aktiv.
+8. **`authSecret` als neue Feldart „Geheimnis“.** Projektion ohne Wert, nur `missing` / `unsupported` / `set`. Anzeige als Badge „Hinterlegt“ / „Nicht hinterlegt“ mit „Schlüssel ersetzen“ (öffnet Passwortfeld mit Anzeigen/Verbergen der eigenen Eingabe) bzw. „Schlüssel hinterlegen“ und „Schlüssel entfernen“ (tertiär; die destruktive Bestätigung liegt im Dialog). Der Wert erscheint nie in Antwort, Konflikttabelle, Fehlermeldung oder Log.
+9. **`serverUrl` mit https-Pflicht.** Validierung clientseitig und im Save-Schema; Feldfehler über `Field` Validation=Error. Ein ungültiger Bestandswert wird angezeigt, aber nicht automatisch geändert.
+10. **Widgets sind nicht Sache des Moduls (Vorgabe Philipp).** Ob und wo ein Widget erscheint, regelt ein eigener Bereich der App-Verwaltung (Startseite). Die Wetter-Seite zeigt dazu nichts an und schreibt nie in `globalSettings.widgets`. Das Modul-Konzept beschreibt nur, wie die Widgets aussehen (siehe „Widget-Darstellung“).
+11. **Benötigte Schnittstelle sichtbar machen (Vorgabe Philipp).** Das Wetter-Modul braucht eine eigene Schnittstelle zum Wetterdienst (OpenWeatherMap). Sie wird vorerst im Mainserver gepflegt, künftig unter System › Schnittstellen. Die Seite zeigt oben einen `Alert` (Info) „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“ mit Link „Zu den Schnittstellen“. Keine Mainserver-Änderung in diesem Change.
+12. **Kein Write ohne Änderung** und keine Default-Anreicherung beim Laden.
+
+## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
+
+```ts
+const secretField = z.union([
+  unavailableField,
+  z.object({ state: z.literal('set') }).strict(),
+]);
+const stringField = z.union([
+  unavailableField,
+  z.object({ state: z.literal('value'), value: z.string() }).strict(),
+]);
+const httpsUrl = z.string().trim().max(2048).url().refine((v) => v.startsWith('https://'));
+
+// appConfigurationFieldsSchema ergänzen:
+weatherAlerts: booleanField,
+waterTemperatureUrl: stringField,
+waterTemperatureSecret: secretField,
+
+// appConfigurationSaveSchema.changes ergänzen:
+weatherAlerts: z.boolean().nullable().optional(),
+waterTemperatureUrl: httpsUrl.nullable().optional(),
+waterTemperatureSecret: z.string().min(1).max(1024).nullable().optional(),
+
+// appConfigurationSaveSchema.choices ergänzen (gleiche enum wie bestehend):
+weatherAlerts, waterTemperatureUrl, waterTemperatureSecret
+```
+
+## Abgleich in `app-configuration-reconciliation.ts`
+
+- `paths` ergänzen:
+  - `weatherAlerts: ['settings', 'weather', 'showAlerts']`
+  - `waterTemperatureUrl: ['settings', 'waterTemperature', 'serverUrl']`
+  - `waterTemperatureSecret: ['settings', 'waterTemperature', 'authSecret']`
+- `readAppConfigurationFields`: `weatherAlerts` wie `alternativeLocation`; `waterTemperatureUrl` gültig bei `typeof value === 'string'`; `waterTemperatureSecret` liefert `{ state: 'set' }` bei nicht leerem String, `missing` bei fehlendem Schlüssel, sonst `unsupported`. Der Wert wird nicht zurückgegeben.
+- `reconcileAppConfiguration`, Sonderregel für das Geheimnis (es gibt keinen Vergleichswert im Browser):
+  - geändert, wenn `changes.waterTemperatureSecret !== undefined`;
+  - Konflikt, wenn der aktuelle Zustand vom Baseline-Zustand abweicht **oder** `revision !== baselineRevision` (die Revision ist der einzige Hinweis, dass ein anderer den Wert verändert haben kann);
+  - bei `choices.waterTemperatureSecret === 'mainserver'` bleibt der Wert unverändert.
+- Ein Zwischen-Container (`settings.weather`, `settings.waterTemperature`), der kein Objekt ist, ergibt wie bisher `unsupported`; keine Konvertierung.
+- `modify` legt fehlende Container an und entfernt bei `null` nur den Blatt-Schlüssel; leere Container bleiben stehen.
+
+## Oberfläche
+
+Neue Übersichtsseite `/app-configuration/modules` (Frame 00) und Detailseite `/app-configuration/modules/weather` mit Formular `apps/sva-studio-react/src/routes/app-configuration/-weather-form.tsx` (technisch nach dem Muster von `-form.tsx`, gestalterisch nach der Figma-Seite „App · Wetter“). Versionswähler im Seitenkopf (siehe Entscheidung 4). Das bestehende Formular „Allgemein/Design“ zeigt die Wetter-Felder nicht.
+
+Aufbau (entspricht Frame 01):
+
+1. Breadcrumb „Anwendungen / App / Module“, `StudioPageTitle` „Wetter“ (ohne Schreibrecht: „Wetter ansehen“) mit Hilfe-Symbol (`Help` Layout=Icon, wie live bei „Abfallkalender“), ein Beschreibungssatz, darunter der Versionswähler „App-Version“
+2. Block **Benötigte Schnittstelle**: `Alert` (Info) „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“ + tertiärer Link „Zu den Schnittstellen“ (Ziel: System › Schnittstellen)
+3. Abschnitt **Unwetterwarnungen** (Card mit Abschnittstitel und Erklärsatz):
+   - Optionszeile: `Switch` (Layout=Control) + Titel „Unwetterwarnungen anzeigen“ + Beschreibung; bei fehlendem Wert Badge „Nicht festgelegt“ und Hinweis auf den App-Standard
+   - tertiärer Button „Auf App-Standard zurücksetzen“ (nur bei gesetztem Wert)
+4. Abschnitt **Wassertemperatur**:
+   - Erklärsatz: „Ob und wo das Widget erscheint, wird in der Startseiten-Verwaltung der App festgelegt.“
+   - `Field` „Adresse des Messdienstes“ mit Hilfe „Muss mit https:// beginnen. Leer lassen entfernt die Einstellung.“
+   - „Zugangsschlüssel“ (`FieldText` Label) + `Badge` „Hinterlegt“ / „Nicht hinterlegt“ + sekundärer Button „Schlüssel ersetzen“ bzw. „Schlüssel hinterlegen“ + tertiärer Button „Schlüssel entfernen“; `FieldText` Help „Der Schlüssel wird nie angezeigt. Er kann nur ersetzt oder entfernt werden.“
+   - beim Ersetzen: zusätzliches Feld „Neuer Zugangsschlüssel“ (Passwort mit Anzeigen), Badge „Wird beim Speichern ersetzt“, Button „Ersetzen abbrechen“
+   - `Alert` (Warning) „Der Schlüssel ist nicht geheim“
+5. Speicherleiste: Statuszeile („Alle Änderungen gespeichert …“ / „Ungespeicherte Änderungen …“ / „Nicht gespeichert · Konflikt …“) + Primäraktion „Einstellungen speichern“ bzw. „Abgleich bestätigen“
+6. Dialog „Zugangsschlüssel entfernen?“ (`Dialog` Intent=Destructive)
+
+Konfliktdarstellung (Frame 04): `Alert` (Error) über der Speicherleiste, Card „Abweichende Felder“ mit Stand beim Laden, eigener Änderung und Mainserver-Stand je Feld sowie je Feld einer Auswahl „Meine Änderung“ / „Stand im Mainserver“. Beim Geheimnis nur Zustände, nie Werte. Verlassen-Schutz über `useStudioEditorLeaveGuard`.
+
+Ergebniszustände unverändert aus dem gemeinsamen Pfad: gespeichert, Konflikt, `unsupported`, `unconfirmed`, `missing`. Alle Texte unter `interfaces.appConfiguration.weather.*` in DE und EN.
+
+## Widget-Darstellung (nur Beschreibung, Pflege in der Startseiten-Verwaltung)
+
+Laut App-Code (`src/components/widgets/`):
+
+- **`weather`** (`WeatherWidget.tsx`): zeigt aktuelle Temperatur und Wetter-Icon aus `weatherMap.current`, Beschriftung aus `text` des Widget-Eintrags; Tippen öffnet die Wetter-Seite der App.
+- **`water`** (`WaterTemperatureWidget.tsx`): zeigt die Wassertemperatur vom Messdienst; Titel aus `additionalProps.staticContentTitle`, sonst „Wassertemperatur“; Beschriftung aus `text`.
+
+Diese Werte liegen je Platzierung in `globalSettings.widgets[*]` und gehören zur Startseiten-Verwaltung.
+
+## Risiken / Trade-offs
+
+- Die Wassertemperatur-Einstellungen wirken nur, wenn das Widget auf der Startseite eingebunden ist. Die Seite weist im Erklärsatz darauf hin, zeigt den Status aber bewusst nicht (Zuständigkeit Startseite).
+- Der Warnungen-Schalter kann „an“ zeigen, ohne dass Warnungen erscheinen, wenn der Mainserver keine OpenWeatherMap-Daten liefert. Der Hilfetext benennt die Abhängigkeit.
+- Beim Geheimnis meldet jede fremde Änderung am Dokument einen Konflikt, auch wenn der Schlüssel selbst unverändert blieb. Das ist gewollt: ohne Vergleichswert ist das die sichere Seite.
+- `authSecret` bleibt öffentlich, solange die App das verlangt. Das Studio verschärft das nicht.
+- Die App-Wirkung von Warnungen ist auf Dev schwer zu erzwingen. Speicherung und App-Wirkung werden getrennt nachgewiesen.
+
+## Offene Fragen (Umsetzung startet mit den markierten Annahmen)
+
+1. Navigation: Entschieden – „App“ › „Module“ › Detailseite. Offen: „System › Module“ (Plugin-Verwaltung) heißt gleich wie „App › Module“; Umbenennung?
+2. Widgets: Entschieden – Startseiten-Verwaltung regelt Platzierung. Offen: Welche Darstellungsoptionen der Widgets „weather“ und „water“ soll die Startseiten-Verwaltung anbieten (heute `text` und `additionalProps` je Eintrag)?
+3. `authSecret` Pflicht, sobald `serverUrl` gesetzt ist? **Annahme: nein**, da offene Messdienste möglich sind. Öffentliche Auslieferung des Schlüssels als eigener Sicherheitsauftrag? **Offen**, nicht Teil dieses Change.
+4. Versionen: Entschieden (Philipp, 30.11.2026) – ein Versionswähler für den ganzen Bereich App im Seitenkopf, automatisch auf der neuesten Version; ältere Versionen schreibgeschützt mit Hinweis (Figma-Seite „App · Versionen“). Umsetzung im Change `add-app-version-selection`, zusammen mit diesem Change.
+5. Schnittstelle: Entschieden – eigene Wetterdienst-Schnittstelle, vorerst im Mainserver; Link auf System › Schnittstellen. Offen: Sobald es die Schnittstellenseite für den Wetterdienst gibt, Link direkt auf deren Detailseite.
+6. Eigene Actions für Wetter statt `application-workspace.settings.*`? **Annahme: nein.**
+7. Testinstanz mit Wassertemperatur-Anbindung für die Abnahme? **Offen**, nötig erst für die Abnahme.
+8. Modul-Übersicht: Gruppen und Zuordnung der Module (Inhalte; Alltag und Service; Beteiligung und Engagement; Information und Sicherheit) bestätigen? **Annahme: Vorschlag aus Frame 00.** Leere Gruppen werden ausgeblendet.
+9. Icons der Modul-Kacheln: Entschieden (Philipp) – Tabler-Icons, die im Studio eingebunden sind; Auswahl siehe Entscheidung 3. Offen: Auswahl fachlich bestätigen.

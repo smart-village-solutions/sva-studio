@@ -112,6 +112,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   const visibilityChanges: boolean[] = [];
   let detailBinding = 'v1.tour-context';
   let deleted = false;
+  let sharingAppearsDuringDelete = false;
   let sharedDeleteRequests = 0;
   const writes: unknown[] = [];
   let releaseSave!: () => void;
@@ -162,11 +163,12 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
         json: { data: editable },
       });
     if (url.pathname.endsWith('/42/deletion-impact')) {
+      const shared = !sharingAppearsDuringDelete || sharedDeleteRequests > 0;
       return route.fulfill({
         json: {
           data: {
-            otherTours: [{ id: '43', name: 'Stadtrundgang' }],
-            hasSharedStops: true,
+            otherTours: shared ? [{ id: '43', name: 'Stadtrundgang' }] : [],
+            hasSharedStops: shared,
           },
         },
       });
@@ -356,6 +358,16 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   ).toBeDisabled();
   await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
   expect(sharedDeleteRequests).toBe(0);
+  sharingAppearsDuringDelete = true;
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  await expect(sharedWarning.getByRole('status')).toHaveText('Gemeinsam genutzte Stationen');
+  await expect(sharedWarning.getByRole('link', { name: 'Stadtrundgang' })).toBeVisible();
+  await expect(
+    sharedWarning.getByRole('button', { name: 'Tour löschen', exact: true })
+  ).toBeDisabled();
+  await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(sharedDeleteRequests).toBe(1);
   await navigateClientSide(page, '/admin/tours/44');
   await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();

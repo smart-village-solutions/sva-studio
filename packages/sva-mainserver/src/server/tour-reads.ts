@@ -29,8 +29,8 @@ export const tourDetailDocument = `
 `;
 
 export const tourStopLinksDocument = `
-  query SvaMainserverTourStopLinks($provider: ID!, $limit: Int!, $skip: Int!) {
-    tours(dataProviderId: $provider, limit: $limit, skip: $skip, order: id_DESC) {
+  query SvaMainserverTourStopLinks($provider: ID!) {
+    tours(dataProviderId: $provider, order: id_DESC) {
       id name dataProvider { id } tourStops { id }
     }
   }
@@ -123,37 +123,26 @@ export const createTourReads = (
           })
         ),
       });
-      const links: z.infer<typeof namedRecord>[] = [];
-      const seen = new Set<string>();
       const stations = new Set(stopIds);
-      const limit = 100;
-      for (let skip = 0; ; skip += limit) {
-        const response = schema.safeParse(
-          await context.executeGraphqlWithConfig(
-            {
-              ...actor,
-              document: tourStopLinksDocument,
-              operationName: 'SvaMainserverTourStopLinks',
-              variables: { provider, limit, skip },
-            },
-            config
-          )
-        );
-        if (
-          !response.success ||
-          response.data.tours.some((tour) => tour.dataProvider.id !== provider)
+      const response = schema.safeParse(
+        await context.executeGraphqlWithConfig(
+          {
+            ...actor,
+            document: tourStopLinksDocument,
+            operationName: 'SvaMainserverTourStopLinks',
+            variables: { provider },
+          },
+          config
         )
-          throw invalidResponse();
-        const previousCount = seen.size;
-        for (const tour of response.data.tours) {
-          if (seen.has(tour.id)) continue;
-          seen.add(tour.id);
-          if (tour.id !== id && tour.tourStops.some((stop) => stations.has(stop.id)))
-            links.push({ id: tour.id, name: tour.name });
-        }
-        if (response.data.tours.length < limit) return links;
-        if (seen.size === previousCount) throw invalidResponse();
-      }
+      );
+      if (
+        !response.success ||
+        response.data.tours.some((tour) => tour.dataProvider.id !== provider)
+      )
+        throw invalidResponse();
+      return response.data.tours
+        .filter((tour) => tour.id !== id && tour.tourStops.some((stop) => stations.has(stop.id)))
+        .map(({ id, name }) => ({ id, name }));
     },
     async detail(actor: SvaMainserverConnectionInput, id: string, requireStationList = false) {
       const { config, provider } = await loadScope(actor);

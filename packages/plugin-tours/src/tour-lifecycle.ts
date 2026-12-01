@@ -40,9 +40,16 @@ export const getTourDeletionImpact = async (
 export const deleteTour = async (
   id: string,
   principal: MainserverActingPrincipalType
-): Promise<void> => {
+): Promise<TourDeletionImpact | undefined> => {
   const headers = client.mutationHeaders(id, principal);
-  await requestMainserverJson({ url: tourUrl(id), init: { method: 'DELETE', headers } });
+  try {
+    await requestMainserverJson({ url: tourUrl(id), init: { method: 'DELETE', headers } });
+  } catch (error) {
+    if (!(error instanceof MainserverApiError) || error.code !== 'tour_delete_shared_stops')
+      throw error;
+    const refreshed = await getTourDeletionImpact(id, principal).catch(() => undefined);
+    return { hasSharedStops: true, otherTours: refreshed?.otherTours ?? [] };
+  }
 };
 
 export const setTourVisibility = async (

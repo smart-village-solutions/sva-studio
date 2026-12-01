@@ -2,7 +2,7 @@
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Zusammen mit der ersten Modulseite (`add-app-weather-configuration` oder `add-app-places-configuration`) umsetzen.
+- [ ] 0.1 `resolveAppVersionRanges` mit der ersten Modulseite liefern (Fehlererkennung beim Schreiben in alle Varianten); Wähler und Rahmen mit der ersten versionsabhängigen Seite (Startseite #2187 oder Navigation #2183).
 - [ ] 0.2 Offene Fragen 1 und 2 aus `design.md` bestätigen lassen; Annahmen gelten bis dahin. (Konzept von Philipp, Daniel und Julia am 30.11.2026 freigegeben.)
 
 ## 1. Versionsbereiche (`packages/sva-mainserver`)
@@ -13,27 +13,28 @@
   - unversioniert + `2.1.0` + `3.0.0` → `legacy`, `range` 2.1.0–3.0.0, `newest` ab 3.0.0
   - `2.1` und `2.1.0` gelten als gleich → `duplicate`
   - Sortierung numerisch (`2.10.0` > `2.9.0`)
-  - `2.1.0-beta`, `v3`, leere Zeichenkette mit Leerzeichen → `unclear`, nie neueste
-  - Einträge mit anderem Namen als `globalSettings` werden ignoriert
+  - Vorabversionen wie `Gem::Version`: `2.1.0-beta` < `2.1.0`, `2.0.0` + `2.1.0-beta` → `2.1.0-beta` ist neueste
+  - `v3` oder Leerzeichen in der Nummer → `status: 'invalid'` mit den betroffenen IDs, keine Bereiche
+  - nur Einträge der übergebenen Datei werden berücksichtigt
   - Prüfbeispiele, die dieselbe Auswahl ergeben wie `find_static_content` im Mainserver für App-Versionen 1.0.0, 2.1.0, 2.5.3, 3.0.0, 4.2.0
 
 ## 2. Bereichszustand und Layout
 
-- [ ] 2.1 Layout-Route für `/app-configuration/modules` und Unterseiten mit `AppVersionProvider` (React-Kontext: Liste, gewählte `id`, `unlocked`, `select(id)`, `unlock()`); Liste über `readAppConfiguration({})`.
-- [ ] 2.2 Zurücksetzen auf die neueste Variante bei Neuladen, Benutzer-, Instanz- oder Organisationswechsel (gleiche Identität wie `ContextEditor` in `-editor.tsx`) und beim Verlassen des Bereichs. Keine Speicherung in URL oder Browser-Speicher.
-- [ ] 2.3 Modul-Detailseiten lesen das Dokument zur gewählten `id`.
-- [ ] 2.4 Tests: Standard ist neueste; Auswahl bleibt beim Wechsel Übersicht ↔ Detailseite; Verlassen des Bereichs setzt zurück; Organisationswechsel setzt zurück.
+- [ ] 2.1 `AppVersionProvider` je versionsabhängiger Seite (React-Kontext: Liste, gewählte `id`, `unlocked`, `select(id)`, `unlock()`); Liste über `readAppConfiguration({})`.
+- [ ] 2.2 Zurücksetzen auf die neueste Variante bei Neuladen, Benutzer-, Instanz- oder Organisationswechsel (gleiche Identität wie `ContextEditor` in `-editor.tsx`) und beim Verlassen der Seite. Keine Speicherung in URL oder Browser-Speicher.
+- [ ] 2.3 Die Seite liest das Dokument zur gewählten `id`.
+- [ ] 2.4 Tests: Standard ist neueste; Verlassen der Seite setzt zurück; Organisationswechsel setzt zurück; Modulseiten haben keinen Wähler.
 
 ## 3. Oberfläche
 
 - [ ] 3.1 Komponente `AppVersionSelect` im Seitenkopf (Figma V1/V2): `Select` „App-Version“, Optionen mit Gültigkeitsbereich, Hilfetext; deaktiviert bei ungespeicherten Änderungen.
-- [ ] 3.2 Rahmen für ältere Varianten (Figma V3/V4): Hinweis, „Diese Version bearbeiten“, „Zur neuesten Version wechseln“, Schreibschutz bis zur Freischaltung.
+- [ ] 3.2 Rahmen für ältere Varianten (Figma V3/V4): Hinweis, „Diese Version bearbeiten“, „Zur neuesten Version wechseln“ (bei ungespeicherten Änderungen gesperrt wie der Wähler), Schreibschutz bis zur Freischaltung.
 - [ ] 3.3 Bestätigungsdialog vor dem Speichern in älterer Variante (Figma V5); Fokus beim Öffnen auf „Abbrechen“, Rückkehr des Fokus nach dem Schließen.
 - [ ] 3.4 Speicher-Rückmeldung mit Gültigkeitsbereich (Figma V6).
-- [ ] 3.5 Abweichungshinweis je Feld (Figma V4/V6) nach `design.md` Entscheidung 7, zunächst für die Felder der Modulseiten Wetter und Orte.
-- [ ] 3.6 Fehlerzustand für `unclear` und `duplicate` mit Verweis auf die Seite „App-Konfiguration“.
+- [ ] 3.5 Abweichungshinweis je Feld (Figma V4/V6) nach `design.md` Entscheidung 7, für die Felder der jeweiligen Seite.
+- [ ] 3.6 Fehlerzustand bei `status: 'invalid'` (ganze Auswahl, Speichern gesperrt) und Kennzeichnung `duplicate`, mit Verweis auf die Seite „App-Konfiguration“.
 - [ ] 3.7 Texte unter `interfaces.appConfiguration.versions.*` in DE und EN.
-- [ ] 3.8 Komponententests: Optionsbeschriftungen, Schreibschutz und Freischalten, Dialog nur bei älterer Variante, Rückmeldung nennt den Bereich, Wechsel bei ungespeicherten Änderungen gesperrt, Abweichungshinweis mit Werten, Geheimnis nur mit Zustand, `unclear` nicht wählbar als Standard.
+- [ ] 3.8 Komponententests: Optionsbeschriftungen, Schreibschutz und Freischalten, Dialog nur bei älterer Variante, Rückmeldung nennt den Bereich, Wechsel bei ungespeicherten Änderungen gesperrt, ältere Variante freischalten → Feld ändern → „Zur neuesten Version wechseln“ ist gesperrt und wechselt erst nach Speichern oder Verwerfen, Abweichungshinweis mit Werten, Geheimnis nur mit Zustand, ungültige Nummer sperrt Speichern.
 
 ## 4. Dokumentation
 

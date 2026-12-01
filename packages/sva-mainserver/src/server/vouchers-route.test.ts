@@ -48,8 +48,21 @@ vi.mock('@sva/auth-runtime/server', () => ({
 }));
 vi.mock('@sva/server-runtime', () => ({ createSdkLogger: () => ({ warn: vi.fn() }) }));
 vi.mock('./mutation-principal-resource-access.js', () => ({
-  createMainserverResourceAccessResolver: async (input: object) => (item: unknown) =>
-    state.access({ ...input, item }),
+  filterMainserverItemsByResourceAccess: async ({
+    items,
+    ...input
+  }: {
+    items: readonly unknown[];
+    actions: readonly string[];
+  }) => {
+    const allowed = await Promise.all(
+      items.map(async (item) => {
+        const access = await state.access({ ...input, item });
+        return input.actions.every((action) => access[action]);
+      })
+    );
+    return items.filter((_, index) => allowed[index]);
+  },
 }));
 vi.mock('./mutation-principal.js', () => ({
   resolveMainserverMutationActor: ({ request }: { request: Request }) => ({
@@ -153,7 +166,7 @@ beforeEach(() => {
     },
     fingerprint,
   });
-  state.access.mockReturnValue({ 'vouchers.read': true, 'poi.read': true, 'poi.update': true });
+  state.access.mockResolvedValue({ 'vouchers.read': true, 'poi.read': true, 'poi.update': true });
   state.provider.mockResolvedValue({});
   state.reserve.mockResolvedValue({ status: 'reserved' });
   state.write.mockResolvedValue({ id: '3', dataProvider: { id: 'provider' } });

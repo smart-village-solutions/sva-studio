@@ -2,7 +2,9 @@ import { evaluateAuthorizeDecision, type EffectivePermission } from '@sva/iam-co
 import type { IamContentAuthorPolicy } from '@sva/core';
 
 import {
+  createBindingLookup,
   loadRelevantBindings,
+  type BindingLookup,
   type RelevantBindings,
 } from './mainserver-content-authorization-bindings.js';
 import {
@@ -210,17 +212,44 @@ export const authorizeMainserverDataProviderAccess = async (
   );
 };
 
-export type MainserverDataProviderAccessDecider = (
-  target: Readonly<{ dataProviderId: string; contentId?: string }>
-) => MainserverContentAuthorizationDecision;
+export type MainserverDataProviderAccessTarget = Readonly<{
+  dataProviderId: string;
+  contentId?: string;
+}>;
 
-/** Loads the actor bindings once so that list routes decide every item without further I/O. */
-export const createMainserverDataProviderAccessDecider = async (
-  context: Omit<BoundAuthorizationContext, 'contentId'>
-): Promise<MainserverDataProviderAccessDecider> => {
-  const bindings = await loadRelevantBindings(context);
-  return (target) => {
+type ActionAuthorizationContext = Omit<BoundAuthorizationContext, 'contentId'>;
+
+const decideTargets = async (
+  context: ActionAuthorizationContext,
+  targets: readonly MainserverDataProviderAccessTarget[],
+  lookup: BindingLookup
+): Promise<MainserverContentAuthorizationDecision[]> => {
+  let bindings: RelevantBindings | undefined;
+  const decisions: MainserverContentAuthorizationDecision[] = [];
+  for (const target of targets) {
     const input = { ...context, ...target, dataProviderId: target.dataProviderId.trim() };
-    return resolveWithoutBindings(input) ?? resolveWithBindings(input, bindings);
-  };
+    const decision = resolveWithoutBindings(input);
+    if (decision) {
+      decisions.push(decision);
+      continue;
+    }
+    bindings ??= await loadRelevantBindings(context, lookup);
+    decisions.push(resolveWithBindings(input, bindings));
+  }
+  return decisions;
+};
+
+/**
+ * List variant of `authorizeMainserverDataProviderAccess` for one actor: decides every target for
+ * every action check and returns the decisions as `[check][target]`. Bindings are loaded only when
+ * a target needs them and at most once per principal, shared across all checks.
+ */
+export const authorizeMainserverDataProviderAccessBatch = async (input: {
+  readonly checks: readonly ActionAuthorizationContext[];
+  readonly targets: readonly MainserverDataProviderAccessTarget[];
+}): Promise<MainserverContentAuthorizationDecision[][]> => {
+  const [actor] = input.checks;
+  if (!actor) return [];
+  const lookup = createBindingLookup(actor);
+  return Promise.all(input.checks.map((check) => decideTargets(check, input.targets, lookup)));
 };

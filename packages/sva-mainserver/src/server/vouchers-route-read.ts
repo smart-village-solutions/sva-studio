@@ -12,7 +12,7 @@ import {
   resolveMainserverResourceActor,
   resolveMainserverResourceAccess,
 } from './mutation-principal.js';
-import { createMainserverResourceAccessResolver } from './mutation-principal-resource-access.js';
+import { filterMainserverItemsByResourceAccess } from './mutation-principal-resource-access.js';
 import {
   getSvaMainserverVoucher,
   getSvaMainserverVoucherPoi,
@@ -167,19 +167,18 @@ export const locations = async (request: Request, ctx: AuthenticatedRequestConte
     ...parseMainserverListQuery(request),
     includeInvisible: true,
   });
-  const poiAccess = await createMainserverResourceAccessResolver({
+  const editable = await filterMainserverItemsByResourceAccess({
     actor,
     actions: ['poi.read', 'poi.update'],
     contentType: 'poi.point-of-interest',
     forceExactScopeActions: ['poi.read', 'poi.update'],
+    items: page.data.filter((item) => item.dataProvider?.id?.trim()),
   });
-  const data = page.data
-    .filter((item) => {
-      if (!item.dataProvider?.id?.trim()) return false;
-      const access = poiAccess(item);
-      return access['poi.read'] && access['poi.update'];
-    })
-    .map((item) => ({ id: item.id, name: item.name, addresses: item.addresses }));
+  const data = editable.map((item) => ({
+    id: item.id,
+    name: item.name,
+    addresses: item.addresses,
+  }));
   return json({ data, pagination: page.pagination });
 };
 export const read = async (request: Request, ctx: AuthenticatedRequestContext, id?: string) => {
@@ -200,16 +199,13 @@ export const read = async (request: Request, ctx: AuthenticatedRequestContext, i
       search: url.searchParams.get('search') ?? undefined,
       categoryId: url.searchParams.get('categoryId') ?? undefined,
     });
-    const readAccess = await createMainserverResourceAccessResolver({
+    const data = await filterMainserverItemsByResourceAccess({
       actor,
       actions: ['vouchers.read'],
       contentType: TYPE,
       forceExactScopeActions: ['vouchers.read'],
+      items: result.data,
     });
-    const data = result.data.filter(
-      (item) =>
-        readAccess({ id: item.id, dataProvider: item.dataProvider ?? undefined })['vouchers.read']
-    );
     return json({ ...result, data });
   }
   const data = await getSvaMainserverVoucher({ ...connection, voucherId: id });

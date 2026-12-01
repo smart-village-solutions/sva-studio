@@ -1,7 +1,7 @@
 import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverDataProviderAccess,
-  createMainserverDataProviderAccessDecider,
+  authorizeMainserverDataProviderAccessBatch,
   resolveEffectivePermissions,
 } from '@sva/auth-runtime/server';
 
@@ -13,10 +13,10 @@ import { selectMainserverActionAccessScopePermissions } from './mutation-princip
 
 export type MainserverResourceAccess = Readonly<Record<string, boolean>>;
 
-/** Decides the configured actions for one item without further I/O. */
-export type MainserverResourceAccessResolver = (
-  item: DataProviderBearingItem
-) => MainserverResourceAccess;
+type AccessCheckedItem = Readonly<{
+  id: string;
+  dataProvider?: Readonly<{ id?: string }> | null;
+}>;
 
 type ResourceAccessScope = Readonly<{
   actor: MainserverMutationActor;
@@ -77,7 +77,7 @@ const buildActionContext = (
   };
 };
 
-const readDataProviderId = (item: DataProviderBearingItem | undefined): string =>
+const readDataProviderId = (item: AccessCheckedItem | undefined): string =>
   item?.dataProvider?.id?.trim() ?? '';
 
 export const resolveMainserverResourceAccess = async (
@@ -103,32 +103,31 @@ export const resolveMainserverResourceAccess = async (
 };
 
 /**
- * List variant of `resolveMainserverResourceAccess`: loads the actor-bound permissions and
- * data provider bindings once, so checking many items costs no per-item I/O.
+ * List variant of `resolveMainserverResourceAccess`: returns the items for which every action is
+ * allowed. Actor permissions and bindings are loaded at most once per request, and only when an
+ * item needs them.
  */
-export const createMainserverResourceAccessResolver = async (
-  input: ResourceAccessScope
-): Promise<MainserverResourceAccessResolver> => {
+export const filterMainserverItemsByResourceAccess = async <TItem extends AccessCheckedItem>(
+  input: ResourceAccessScope & Readonly<{ items: readonly TItem[] }>
+): Promise<TItem[]> => {
+  if (input.items.length === 0) return [];
   const permissions = await loadActorPermissions(input.actor);
-  if (!permissions) {
-    const denied = denyAll(input.actions);
-    return () => denied;
-  }
+  if (!permissions) return [];
 
-  const deciders = await Promise.all(
-    input.actions.map(async (action) => {
-      const context = buildActionContext(input, permissions, action);
-      return [
-        action,
-        context ? await createMainserverDataProviderAccessDecider(context) : undefined,
-      ] as const;
-    })
+  const checks = [];
+  for (const action of input.actions) {
+    const context = buildActionContext(input, permissions, action);
+    if (!context) return [];
+    checks.push(context);
+  }
+  const decisions = await authorizeMainserverDataProviderAccessBatch({
+    checks,
+    targets: input.items.map((item) => ({
+      dataProviderId: readDataProviderId(item),
+      contentId: item.id,
+    })),
+  });
+  return input.items.filter((_, index) =>
+    decisions.every((checkDecisions) => checkDecisions[index]?.allowed === true)
   );
-  return (item) =>
-    Object.fromEntries(
-      deciders.map(([action, decide]) => [
-        action,
-        decide?.({ dataProviderId: readDataProviderId(item), contentId: item.id }).allowed === true,
-      ])
-    );
 };

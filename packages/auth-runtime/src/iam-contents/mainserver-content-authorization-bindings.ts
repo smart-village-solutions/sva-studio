@@ -6,17 +6,18 @@ import {
   type MainserverDataProviderBinding,
 } from './mainserver-data-provider-bindings.js';
 
-/** Actor-bound context of a data provider check; independent of the checked item. */
-export type BindingLookupContext = Readonly<{
+/** Actor whose data provider bindings are looked up; independent of action and checked item. */
+type BindingActorContext = Readonly<{
   instanceId: string;
   keycloakSubject: string;
   actorAccountId: string;
   activeOrganizationId?: string;
-  action: string;
-  permissions: readonly EffectivePermission[];
   actingPrincipalType: 'organization' | 'user';
   credentialFingerprint: string;
 }>;
+
+export type BindingLookupContext = BindingActorContext &
+  Readonly<{ action: string; permissions: readonly EffectivePermission[] }>;
 
 const hasScopedPermission = (
   permissions: readonly EffectivePermission[],
@@ -44,11 +45,13 @@ const loadCurrentBinding = async (
   }
 };
 
+type BindingLookupResult = MainserverDataProviderBinding | BindingLookupError | undefined;
+
 const loadBinding = async (input: {
-  readonly context: BindingLookupContext;
+  readonly context: BindingActorContext;
   readonly principalType: 'organization' | 'user';
   readonly principalId: string;
-}) => {
+}): Promise<BindingLookupResult> => {
   if (input.principalType === input.context.actingPrincipalType) {
     return loadCurrentBinding({
       instanceId: input.context.instanceId,
@@ -82,6 +85,22 @@ const loadBinding = async (input: {
   });
 };
 
+export type BindingLookup = (
+  principalType: 'organization' | 'user',
+  principalId: string
+) => Promise<BindingLookupResult>;
+
+/** Memoizes the actor's binding lookups so that all actions and items of a request share them. */
+export const createBindingLookup = (context: BindingActorContext): BindingLookup => {
+  const lookups = new Map<string, Promise<BindingLookupResult>>();
+  return (principalType, principalId) => {
+    const key = `${principalType}:${principalId}`;
+    const lookup = lookups.get(key) ?? loadBinding({ context, principalType, principalId });
+    lookups.set(key, lookup);
+    return lookup;
+  };
+};
+
 export type RelevantBindings = Readonly<{
   needsOwn: boolean;
   needsOrganization: boolean;
@@ -92,21 +111,16 @@ export type RelevantBindings = Readonly<{
 
 /** Loads the actor's own and organization bindings that the scoped grants of `input.action` need. */
 export const loadRelevantBindings = async (
-  input: BindingLookupContext
+  input: BindingLookupContext,
+  lookup: BindingLookup = createBindingLookup(input)
 ): Promise<RelevantBindings> => {
   const needsOwn = hasScopedPermission(input.permissions, input.action, 'own');
   const needsOrganization = hasScopedPermission(input.permissions, input.action, 'organization');
   const needsUserBinding = needsOwn || needsOrganization;
   const [userLookup, organizationLookup] = await Promise.all([
-    needsUserBinding
-      ? loadBinding({ context: input, principalType: 'user', principalId: input.actorAccountId })
-      : undefined,
+    needsUserBinding ? lookup('user', input.actorAccountId) : undefined,
     needsOrganization && input.activeOrganizationId
-      ? loadBinding({
-          context: input,
-          principalType: 'organization',
-          principalId: input.activeOrganizationId,
-        })
+      ? lookup('organization', input.activeOrganizationId)
       : undefined,
   ]);
   const error = [userLookup, organizationLookup].find(

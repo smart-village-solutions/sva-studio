@@ -152,6 +152,10 @@ function readPreviousContinuity(input: AccessLoadInput): string | null {
     : null;
 }
 
+function shouldWaitForSession({ auth, sessionCheckPending }: AccessLoadInput): boolean {
+  return sessionCheckPending || !auth.hasResolvedSession || auth.isRecoveringSession;
+}
+
 function isStaleAccessRequest(input: AccessLoadInput, generation: number, signal: AbortSignal) {
   return (
     signal.aborted ||
@@ -195,7 +199,7 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
       setCompletedRevalidation(revalidationGeneration);
     };
 
-    if (!auth.hasResolvedSession || auth.isRecoveringSession || sessionCheckPending) {
+    if (shouldWaitForSession(input)) {
       setSnapshot({
         status: auth.isLoading || sessionCheckPending ? 'loading' : 'unresolved',
         scope: { kind: 'platform', authGeneration: generation },

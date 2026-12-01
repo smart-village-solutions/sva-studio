@@ -1,8 +1,8 @@
 ## ADDED Requirements
 
-### Requirement: Events-Seite unter App › Module mit bestehenden Rechten
+### Requirement: Events-Seite unter App › Module mit eigenen Plugin-Rechten
 
-Das Studio MUST die Detailseite `/app-configuration/modules/events` hinter der Modul-Übersicht für Mandantennutzer mit Modul `app` und dem Recht `application-workspace.settings.read` bereitstellen. Speichern MUST zusätzlich `application-workspace.settings.update` erfordern.
+Das Studio MUST die Detailseite `/app-configuration/modules/events` hinter der Modul-Übersicht für Mandantennutzer mit Modul `app` und dem Recht `events.appConfiguration.read` des Plugins `events` bereitstellen. Speichern MUST zusätzlich `events.appConfiguration.update` erfordern. Der Host MUST diese Rechte serverseitig prüfen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT genügen.
 
 #### Scenario: Von der Übersicht zu Events
 
@@ -12,7 +12,7 @@ Das Studio MUST die Detailseite `/app-configuration/modules/events` hinter der M
 
 #### Scenario: Lesen ohne Schreibrecht
 
-- **GIVEN** ein Nutzer hat das Leserecht, aber nicht `application-workspace.settings.update`
+- **GIVEN** ein Nutzer hat das Leserecht, aber nicht `events.appConfiguration.update`
 - **WHEN** er die Seite öffnet
 - **THEN** heißt die Seite „Events ansehen“ und alle Felder sind schreibgeschützt
 
@@ -93,3 +93,13 @@ Die Seite MUST Änderungen aus allen Tabs mit einem „Einstellungen speichern�
 - **WHEN** der Redakteur denselben Wert ändert und speichert
 - **THEN** zeigt die Seite „Meine Änderung“ oder „Stand im Mainserver“
 - **AND** wird erst nach der Entscheidung mit „Abgleich bestätigen“ geschrieben
+
+### Requirement: Einstellungen gelten für alle App-Versionen
+
+Die Seite MUST ohne Versionswähler arbeiten und Änderungen in jede Variante der bearbeiteten Datei der Kommune schreiben, nach den Regeln aus `add-app-weather-configuration` (Entscheidung 4): unterschiedliche Werte am Feld kennzeichnen, je Variante mit Konfliktprüfung schreiben, Teilfehler melden, bei nicht lesbarer Versionsnummer Speichern sperren.
+
+#### Scenario: Speichern in alle Varianten
+
+- **GIVEN** es gibt die bearbeitete Datei für „2.1.0“ und „3.0.0“
+- **WHEN** der Redakteur auf der Seite „Events“ eine Einstellung ändert und speichert
+- **THEN** enthalten beide Varianten den neuen Wert

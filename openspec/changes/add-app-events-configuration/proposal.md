@@ -12,12 +12,12 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart
   - **Veranstaltung melden**: `sections.eventListIntro.introText`, `.buttonType`, `.buttonTitle`, `.url`, `.formIntroText`
 - `settings.eventCalendar.genericItemEventSources` (weitere Inhalte im Kalender) wird angezeigt, nicht bearbeitet, und bleibt erhalten.
 - Ein gemeinsames „Einstellungen speichern“ über alle Tabs; Konflikte über den bestehenden Abgleich.
-- Versionswähler „App-Version“ im Seitenkopf aus `add-app-version-selection`.
+- Rechte über das Plugin `events` (`events.appConfiguration.read` / `.update`); Änderungen gelten für alle App-Versionen, ohne Versionswähler.
 - Kachel „Events“ in der Modul-Übersicht führt auf die Detailseite.
 
 ## Abhängigkeit
 
-Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `stringField`), `add-app-version-selection` und dem Tab-Aufbau aus `add-app-news-configuration` auf.
+Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `stringField`) und dem Tab-Aufbau aus `add-app-news-configuration` auf.
 
 ## Nicht-Ziele
 

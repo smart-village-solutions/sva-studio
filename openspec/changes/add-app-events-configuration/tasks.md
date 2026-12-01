@@ -2,8 +2,9 @@
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Prüfen, ob `add-app-weather-configuration`, `add-app-version-selection` und der Tab-Aufbau aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
+- [ ] 0.1 Prüfen, ob `add-app-weather-configuration` und der Tab-Aufbau aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
+- [ ] 0.9 Plugin `events`: Actions `events.appConfiguration.read` / `.update` ergänzen und im Host serverseitig prüfen.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 

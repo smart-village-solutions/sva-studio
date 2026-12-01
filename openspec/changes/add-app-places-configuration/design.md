@@ -26,7 +26,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Orte“**: https://
 | 03 · Ohne Schreibrecht | „Orte ansehen“, Hinweis „Nur lesen“, Schalter schreibgeschützt |
 | 04 · Ältere Version – schreibgeschützt | „App 2.1.0 bis vor 3.0.0“ gewählt: Hinweis „Ältere Version“, „Diese Version bearbeiten“, „Zur neuesten Version wechseln“ (aus `add-app-version-selection`) |
 
-Konflikt beim Speichern und Smartphone-Ansicht folgen den Frames 04 und 06 der Seite „App · Wetter“. Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Orte“, Icon `map-pin`).
+Konflikt beim Speichern folgt Frame 04 der Seite „App · Wetter“. Smartphone wie Wetter 06, ohne Auswahlfeld (nur ein Bereich). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Orte“, Icon `map-pin`).
 
 ## Entscheidungen
 
@@ -36,6 +36,8 @@ Konflikt beim Speichern und Smartphone-Ansicht folgen den Frames 04 und 06 der S
    - „Status „Geöffnet / Geschlossen“ anzeigen“ – „Zeigt in der Ortsansicht, ob der Ort gerade geöffnet ist. Die Öffnungszeiten selbst bleiben immer sichtbar.“
    - „Gleiche Öffnungszeiten zusammenfassen“ – „Fasst Wochentage mit gleichen Zeiten zu einer Zeile zusammen, z. B. „Mo–Fr 9:00–17:00“. Ausgeschaltet steht jeder Tag einzeln.“
 4. **Kein Hinweis auf eine Schnittstelle:** Orte kommen aus dem Mainserver selbst.
+5. **Ein Bereich ohne Reiter.** Die Seite hat nur „Öffnungszeiten“; sie steht als `TabPanel` ohne Reiterleiste, damit sie aussieht wie die übrigen Modulseiten. Ein einzelner Reiter wäre ohne Nutzen.
+6. **Einheitliche Feldzeile** wie auf allen Modulseiten: Badge „Nicht festgelegt“ bei fehlendem Wert, „Auf App-Standard zurücksetzen“ bei gesetztem Wert.
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
@@ -67,7 +69,7 @@ placesOpenStatus, placesGroupOpeningTimes
 Detailseite `/app-configuration/modules/places` mit Formular `apps/sva-studio-react/src/routes/app-configuration/-places-form.tsx` (technisch wie `-weather-form.tsx`).
 
 1. Breadcrumb „Anwendungen / App / Module“, `StudioPageTitle` „Orte“ (ohne Schreibrecht: „Orte ansehen“) mit Hilfe-Symbol, Beschreibung „Legt fest, wie die App Öffnungszeiten in der Ortsansicht darstellt.“, darunter der Versionswähler „App-Version“.
-2. Abschnitt **Öffnungszeiten** (Card mit Titel und Erklärsatz) mit zwei Optionszeilen (`Switch` Layout=Control + Titel + Beschreibung), je mit Badge „Nicht festgelegt“ bei fehlendem Wert und tertiärem Button „Auf App-Standard zurücksetzen“ bei gesetztem Wert.
+2. Bereich **Öffnungszeiten** (`TabPanel` ohne Reiterleiste, mit Titel und Erklärsatz) mit zwei Optionszeilen (`Switch` Layout=Control + Titel + Beschreibung), je mit Badge „Nicht festgelegt“ bei fehlendem Wert und tertiärem Button „Auf App-Standard zurücksetzen“ bei gesetztem Wert.
 3. Speicherleiste mit Statuszeile und „Einstellungen speichern“ bzw. „Abgleich bestätigen“.
 
 Texte unter `interfaces.appConfiguration.places.*` in DE und EN.

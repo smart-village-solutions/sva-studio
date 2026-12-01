@@ -80,9 +80,7 @@ vi.mock('../src/waste-management.tour-shift-create-link.js', () => ({
     disabled ? (
       <span aria-disabled="true">{label}</span>
     ) : (
-      <a href="/plugins/waste-management" target="_blank">
-        {label}
-      </a>
+      <a href="/plugins/waste-management">{label}</a>
     ),
 }));
 
@@ -228,13 +226,9 @@ describe('WasteToursFormContent', () => {
 
     const { rerender } = render(<WasteToursFormContent {...props} mode="edit" />);
     expect(screen.getByRole('link', { name: 'tours.actions.createShift' })).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'tours.workspace.scheduling – tours.actions.opensInNewTab' })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'tours.workspace.tourAssignments – tours.actions.opensInNewTab' })
-        .getAttribute('target')
-    ).toBe('_blank');
+    for (const name of ['tours.workspace.scheduling', 'tours.workspace.tourAssignments']) {
+      expect(screen.getByRole('link', { name }).hasAttribute('target')).toBe(false);
+    }
     fireEvent.click(screen.getByRole('button', { name: 'tours.workspace.assignments' }));
     fireEvent.click(screen.getByRole('button', { name: 'tours.workspace.calendar' }));
     expect(onOpenAssignments).toHaveBeenCalledOnce();

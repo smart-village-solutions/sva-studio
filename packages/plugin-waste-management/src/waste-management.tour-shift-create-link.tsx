@@ -1,14 +1,28 @@
 import { Link } from '@tanstack/react-router';
-import { IconExternalLink } from '@tabler/icons-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { buttonVariants, cn, type ButtonProps } from '@sva/studio-ui-react';
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 
 import type { WasteManagementSearchParams } from './search-params.js';
 import {
   clearTourShiftCreateContext,
   toCreateTourShiftSearch,
 } from './waste-management.tour-shift-navigation.js';
+
+const closeBeforeNavigation =
+  (close?: () => void): MouseEventHandler<HTMLAnchorElement> =>
+  (event) => {
+    if (
+      !event.defaultPrevented &&
+      event.button === 0 &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
+      close?.();
+    }
+  };
 
 export const WasteTourShiftCreateLink = ({
   search,
@@ -22,9 +36,9 @@ export const WasteTourShiftCreateLink = ({
   className,
   children,
   unstyled = false,
-  showExternalIcon = true,
   disabled = false,
   disabledDescription,
+  onNavigate,
 }: {
   readonly search: WasteManagementSearchParams;
   readonly tourId: string;
@@ -37,16 +51,13 @@ export const WasteTourShiftCreateLink = ({
   readonly className?: string;
   readonly children?: ReactNode;
   readonly unstyled?: boolean;
-  readonly showExternalIcon?: boolean;
   readonly disabled?: boolean;
   readonly disabledDescription?: string;
+  readonly onNavigate?: () => void;
 }) => {
-  const pt = usePluginTranslation('wasteManagement');
-
   const content = (
     <>
       {children ?? <span>{label}</span>}
-      {showExternalIcon ? <IconExternalLink aria-hidden="true" className="h-4 w-4" /> : null}
       {disabledDescription ? <span className="sr-only"> {disabledDescription}</span> : null}
     </>
   );
@@ -68,9 +79,8 @@ export const WasteTourShiftCreateLink = ({
     <Link
       to="/plugins/waste-management"
       search={toCreateTourShiftSearch(search, { tourId, originalDate, effectiveDate })}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${accessibleLabel} ${pt('tours.actions.opensInNewTab')}`}
+      aria-label={accessibleLabel}
+      onClick={closeBeforeNavigation(onNavigate)}
       className={linkClassName}
     >
       {content}
@@ -84,6 +94,7 @@ export const WasteTourCancellationEditLink = ({
   tourName,
   date,
   overlayClass,
+  onNavigate,
   pt,
 }: {
   id?: string;
@@ -91,6 +102,7 @@ export const WasteTourCancellationEditLink = ({
   tourName?: string;
   date: string;
   overlayClass?: string;
+  onNavigate?: () => void;
   pt: ReturnType<typeof usePluginTranslation>;
 }) => {
   if (!id) return null;
@@ -105,9 +117,7 @@ export const WasteTourCancellationEditLink = ({
         schedulingEntryType: 'tour-shift',
         schedulingEntryId: id,
       }}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${label} ${pt('tours.actions.opensInNewTab')}`}
+      onClick={closeBeforeNavigation(onNavigate)}
       className={overlayClass ?? 'text-sm font-medium text-link underline'}
     >
       <span className={overlayClass ? 'sr-only' : undefined}>{label}</span>

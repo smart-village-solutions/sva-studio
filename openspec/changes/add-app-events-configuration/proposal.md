@@ -1,0 +1,35 @@
+# Change: Liste, Kalender, Detailansicht und „Veranstaltung melden“ für Events im Studio einstellen
+
+## Why
+
+App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart Village App Veranstaltungen in Liste, Kalender und Detailansicht zeigt ([#2189](https://github.com/smart-village-solutions/sva-studio/issues/2189), Reihenfolge 3/31 laut [#2180](https://github.com/smart-village-solutions/sva-studio/issues/2180)). Erster Arbeitsschritt laut Ticket: Kalender- und Detailoptionen.
+
+## What Changes
+
+- Neue Detailseite **Anwendungen → App → Module → Events** (`/app-configuration/modules/events`), gestaltet nach der Figma-Seite **„App · Events“**, mit drei Tabs:
+  - **Liste und Kalender**: `settings.calendarToggle`, `settings.eventCalendar.subList`, `settings.eventCalendar.dotCount`, `sections.limitEvents`
+  - **Detailansicht**: `settings.eventDetail.numToRender`, `settings.eventDetail.appointmentsShowMoreButton`
+  - **Veranstaltung melden**: `sections.eventListIntro.introText`, `.buttonType`, `.buttonTitle`, `.url`, `.formIntroText`
+- `settings.eventCalendar.genericItemEventSources` (weitere Inhalte im Kalender) wird angezeigt, nicht bearbeitet, und bleibt erhalten.
+- Ein gemeinsames „Einstellungen speichern“ über alle Tabs; Konflikte über den bestehenden Abgleich.
+- Versionswähler „App-Version“ im Seitenkopf aus `add-app-version-selection`.
+- Kachel „Events“ in der Modul-Übersicht führt auf die Detailseite.
+
+## Abhängigkeit
+
+Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `stringField`), `add-app-version-selection` und dem Tab-Aufbau aus `add-app-news-configuration` auf.
+
+## Nicht-Ziele
+
+- Keine Pflege von Veranstaltungen (Plugin `events`).
+- `sections.showEvents`, `headlineEvents`, `buttonEvents` gehören zur Startseite; sie werden erhalten, nicht bearbeitet.
+- `sections.eventDetailTitle`: kein Verbraucher im App-Code; wird erhalten.
+- `genericItemEventSources` bearbeiten (offene Frage).
+- Keine Änderung an App oder Mainserver.
+
+## Impact
+
+- Affected specs: neue Capability `app-events-configuration`
+- Affected code: `packages/sva-mainserver` (Verträge, Abgleich), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n)
+- Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Events“
+- Referenzen: App `smart-village-app-app` (`src/components/screens/EventRecords.js`, `src/components/Calendar.tsx`, `src/components/screens/EventRecord.js`, `src/components/screens/OpeningTimesCard.js`, `src/screens/EventSuggestionScreen.tsx`, `src/screens/HomeScreen.js`)

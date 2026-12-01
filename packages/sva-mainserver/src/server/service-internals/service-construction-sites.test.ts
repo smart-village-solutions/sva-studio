@@ -48,6 +48,7 @@ function setup(defaultCategory?: string) {
         dateStart: '2026-11-01',
         dateEnd: '2026-11-10',
         weekday: 'Monday',
+        useOnlyTimeDescription: 'false',
       },
     ],
     contentBlocks: [
@@ -100,6 +101,12 @@ function setup(defaultCategory?: string) {
           ...stored,
           ...emptyRelations,
           ...structuredClone(call.variables),
+          dates: (call.variables.dates as RawRecord[]).map((date) => ({
+            ...date,
+            ...(typeof date.useOnlyTimeDescription === 'boolean'
+              ? { useOnlyTimeDescription: String(date.useOnlyTimeDescription) }
+              : {}),
+          })),
           categories: [
             ...(call.variables.categories as RawRecord[]).map((item) => ({
               ...item,
@@ -161,6 +168,7 @@ describe('ConstructionSite GraphQL roundtrip', () => {
     const writes = execute.mock.calls.filter(([call]) => call.operationName.endsWith('Write'));
     expect(writes).toHaveLength(1);
     expect(writes[0]![0].allowRetry).toBe(false);
+    expect(writes[0]![0].variables.dates).toMatchObject([{ useOnlyTimeDescription: false }]);
   });
   it('accepts provider defaults while removing a deselected ordinary category', async () => {
     const { service, stored, execute } = setup('Providerstandard');

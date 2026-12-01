@@ -929,6 +929,14 @@ Mainserver-basierte Plugins verwenden für neue Detailseiten `getDetail(id)`, we
 
 Vor einer Editormigration ist eine Feldmatrix für harte, kontrollierte, Passthrough-, nur lesbare und nicht erhaltbare Felder erforderlich. Passthrough-Erhaltung setzt voraus, dass Detailquery und Mutation-Input das Feld typisiert unterstützen. Optionale Anreicherungen werden unabhängig geladen und erhalten eine eigene lokalisierte Fehler- und Wiederholungsdarstellung.
 
+## Datumsrelationen bei Generic Items
+
+Bei `dates[].useOnlyTimeDescription` liefert GraphQL im Lesetyp `Date` die Zeichenketten `"true"` oder `"false"`. `DateInput` erwartet einen booleschen Wert. Das gilt auch bei Änderungen anderer Felder, wenn der Schreibpfad bestehende Datumsrelationen mitschickt.
+
+Für Fachadapter mit vollständigem Mainserver-Snapshot verwende die bestehende Funktion [`withGraphqlDateInputs`](../../packages/sva-mainserver/src/server/vouchers-snapshot.ts) beim Aufbau der ausgehenden GraphQL-Variablen. Sie wandelt die beiden Zeichenketten explizit um. Der erwartete Snapshot für Ergebnisprüfung und Rücklesen bleibt im Leseformat. Wenn das Plugin den typisierten Generic-Item-Schreibpfad nutzt, übergibt es bereits boolesche Werte.
+
+Prüfe bei einem neuen Fachadapter die tatsächlichen Mutationsvariablen gegen das GraphQL-Eingabeschema. Teste eine Änderung an einem anderen Feld mit einem vorhandenen Datum, dessen Flag als `"false"` gelesen wird. Der Request muss `false` enthalten, und die anschließende Ergebnisprüfung muss die gespeicherte Änderung bestätigen.
+
 ## Content-Mutationen im Browser
 
 Der Browser-Einstieg darf die bestehenden `contentTypes` seines Descriptors um `mutations.delete` und `mutations.status` ergänzen. Jeder Beitrag nennt eine im eigenen Plugin deklarierte `requiredAction` und einen `execute`-Handler mit Content-ID und `MainserverActingPrincipalType`; Statusbeiträge nennen zusätzlich eindeutige `supportedStatuses`. `requiresMainserverMutationAction: true` erhält die zusätzliche Laufzeitfreigabe der Survey-Mutationen. Die Registry prüft Deklarationen und Handler-Verfügbarkeit, nicht Funktionskörper.

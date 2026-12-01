@@ -4,7 +4,7 @@
 
 Quellenprüfung vom 01.12.2026 ohne Laufzeitabnahme: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`).
 
-| Pfad | Verbraucher | Wirkung | App-Standard | Einstufung |
+| Pfad | Verbraucher | Wirkung | Ohne Angabe (im App-Code) | Einstufung |
 | --- | --- | --- | --- | --- |
 | `settings.calendarToggle` | `EventRecords.js` Z. 77, 352 | Umschalter „Liste / Kalender“ über der Veranstaltungsliste | aus | editierbar |
 | `settings.eventCalendar.subList` | `Calendar.tsx` Z. 76, 428 | Termine des gewählten Tages direkt unter dem Kalender statt eigener Liste | aus | editierbar |
@@ -27,7 +27,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Events“**: https:
 
 | Frame | Inhalt |
 | --- | --- |
-| 01 · Liste und Kalender | Zwei Schalter (einer „Nicht festgelegt“, einer gesetzt mit „Auf App-Standard zurücksetzen“), zwei Zahlen, Hinweis auf weitere Inhalte im Kalender |
+| 01 · Liste und Kalender | Zwei Schalter (einer „Nicht festgelegt“, einer gesetzt), zwei Zahlen (eine mit „Festlegung entfernen“), Hinweis auf weitere Inhalte im Kalender |
 | 02 · Detailansicht | Zahl „Termine zuerst anzeigen“, Text des Buttons für weitere Termine |
 | 03 · Veranstaltung melden · Link | Hinweistext, Button „Über der Liste“, Beschriftung, Ziel „Link öffnen“ mit Link |
 | 04 · Veranstaltung melden · Formular | Button „Unten, schwebend“, Ziel „Formular in der App“ mit Einleitung |
@@ -39,7 +39,7 @@ Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter�
 ## Entscheidungen
 
 1. **Muster wie Wetter, Orte und Nachrichten**: Feldregister, Rechte `application-workspace.settings.read` / `.update`, Tabs mit `TabPanel`, alles untereinander, ein Speichern für alle Tabs, Versionswähler, kein Write ohne Änderung.
-2. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert, steht das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt den App-Standard und der Hilfetext nennt ihn. Ist ein Wert gesetzt, steht darunter der tertiäre Button „Auf App-Standard zurücksetzen“; er entfernt den Schlüssel. Das gilt für Schalter, Auswahl, Zahl und Text gleich. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit). Schalter mit fehlendem Wert stehen auf „aus“ (App-Standard).
+2. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit). Schalter mit fehlendem Wert stehen auf „aus“, so verhält sich die App ohne Angabe.
 3. **Zahlen:** `dotCount` 1–10, `limitEvents` 1–50, `numToRender` 1–50. Leer = „Nicht festgelegt“.
 4. **„Veranstaltung melden“ als geführte Auswahl statt roher Felder:**
    - Button: „Kein Button“ / „Über der Liste“ (`top`) / „Unten, schwebend“ (`bottom-floating`). „Kein Button“ entfernt `buttonType`.

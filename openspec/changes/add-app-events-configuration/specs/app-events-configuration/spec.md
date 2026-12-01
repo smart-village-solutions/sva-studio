@@ -27,9 +27,9 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur d
 - **THEN** bleibt `genericItemEventSources` unverändert
 - **AND** zeigt die Seite einen Hinweis mit den Inhaltstypen dieser Quellen
 
-### Requirement: Schalter und Zahlen mit App-Standard
+### Requirement: Schalter und Zahlen, auch ohne gespeicherten Wert
 
-Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount`, `limitEvents` und `numToRender` als Zahlen anbieten. Fehlende Werte MUST als „Nicht festgelegt“ mit dem App-Standard erscheinen und MUST NOT automatisch geschrieben werden.
+Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount`, `limitEvents` und `numToRender` als Zahlen anbieten. Fehlt ein Wert, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe `design.md`). Die Seite MUST das als „Nicht festgelegt“ mit diesem Verhalten zeigen und MUST NOT den Wert automatisch schreiben. Schalter haben keinen Zurücksetzen-Button.
 
 #### Scenario: Schalter nicht festgelegt
 

@@ -35,7 +35,7 @@
 - [ ] 3.4 `formIntroText`: Text mit Absätzen; HTML-Bestand schreibgeschützt mit „Ersetzen“.
 - [ ] 3.5 Info-Hinweis zu weiteren Inhalten im Kalender.
 - [ ] 3.6 Texte unter `interfaces.appConfiguration.events.*` in DE und EN.
-- [ ] 3.7 Komponententests: Nicht festgelegt, Zurücksetzen, Zahlgrenzen, Kombinationen „Veranstaltung melden“, Tabwechsel ohne Verlust, Speichern ohne Änderung schreibt nicht, Konflikt, Schreibschutz ohne `.update`.
+- [ ] 3.7 Komponententests: Nicht festgelegt, „Festlegung entfernen“ bei Zahlen, kein Zurücksetzen bei Schaltern, Zahlgrenzen, Kombinationen „Veranstaltung melden“, Tabwechsel ohne Verlust, Speichern ohne Änderung schreibt nicht, Konflikt, Schreibschutz ohne `.update`.
 
 ## 4. Dokumentation
 

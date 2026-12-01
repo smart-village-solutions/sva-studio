@@ -4,7 +4,7 @@
 
 - [ ] 0.1 Prüfen, ob `add-app-weather-configuration` (Modul-Übersicht, Route `/app-configuration/modules`, Sidebar-Eintrag „Module“) bereits umgesetzt ist. Falls nicht: dessen Aufgaben 2.1–2.5 und 3.1 hier mit erledigen.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
-- [ ] 0.3 Versionswähler aus `add-app-version-selection` einbinden (liefern, falls noch nicht vorhanden).
+- [ ] 0.3 Plugin `poi`: Actions `poi.appConfiguration.read` / `.update` ergänzen; Schreiben in alle Varianten aus `add-app-weather-configuration` (0.4) nutzen.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 

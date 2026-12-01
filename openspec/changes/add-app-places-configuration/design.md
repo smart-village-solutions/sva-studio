@@ -24,13 +24,12 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Orte“**: https://
 | 01 · Orte verwalten | Beide Werte gesetzt (Status an, Zusammenfassen aus) |
 | 02 · Nicht festgelegt | Beide Werte fehlen: Schalter eingeschaltet (so verhält sich die App ohne Angabe), Badge „Nicht festgelegt“ und Hinweis |
 | 03 · Ohne Schreibrecht | „Orte ansehen“, Hinweis „Nur lesen“, Schalter schreibgeschützt |
-| 04 · Ältere Version – schreibgeschützt | „App 2.1.0 bis vor 3.0.0“ gewählt: Hinweis „Ältere Version“, „Diese Version bearbeiten“, „Zur neuesten Version wechseln“ (aus `add-app-version-selection`) |
 
 Konflikt beim Speichern folgt Frame 04 der Seite „App · Wetter“. Smartphone wie Wetter 06, ohne Auswahlfeld (nur ein Bereich). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Orte“, Icon `map-pin`).
 
 ## Entscheidungen
 
-1. **Gleiches Muster wie Wetter** (`add-app-weather-configuration`, Entscheidungen 1–7 und 12): bestehendes Feldregister und bestehende Verträge, Rechte `application-workspace.settings.read` / `.update`, Detailseite hinter „App“ › „Module“, Optionszeilen ohne eigenen Kasten, ein gemeinsames Speichern, Versionswähler im Seitenkopf aus `add-app-version-selection`, kein Write ohne Änderung.
+1. **Gleiches Muster wie Wetter** (`add-app-weather-configuration`, Entscheidungen 1–7 und 12): bestehendes Feldregister und bestehende Verträge, Rechte des Plugins `poi`: `poi.appConfiguration.read` zum Lesen, zusätzlich `poi.appConfiguration.update` zum Speichern (Review Daniel, #2418/#2423; Action-Namen vor Umsetzung festlegen), Detailseite hinter „App“ › „Module“, Optionszeilen ohne eigenen Kasten, ein gemeinsames Speichern, kein Write ohne Änderung.
 2. **Nicht festgelegt heißt hier „an“.** Fehlt ein Wert, steht der Schalter eingeschaltet, daneben das Badge „Nicht festgelegt“, und die Beschreibung sagt, was die App dann macht (im App-Code festgelegt, siehe Tabelle). Erst Ein- oder Ausschalten schreibt den Wert. Einen Zurücksetzen-Button gibt es beim Schalter nicht.
 3. **Beschriftung nach Wirkung:**
    - „Status „Geöffnet / Geschlossen“ anzeigen“ – „Zeigt in der Ortsansicht, ob der Ort gerade geöffnet ist. Die Öffnungszeiten selbst bleiben immer sichtbar.“
@@ -68,7 +67,7 @@ placesOpenStatus, placesGroupOpeningTimes
 
 Detailseite `/app-configuration/modules/places` mit Formular `apps/sva-studio-react/src/routes/app-configuration/-places-form.tsx` (technisch wie `-weather-form.tsx`).
 
-1. Breadcrumb „Anwendungen / App / Module“, `StudioPageTitle` „Orte“ (ohne Schreibrecht: „Orte ansehen“) mit Hilfe-Symbol, Beschreibung „Legt fest, wie die App Öffnungszeiten in der Ortsansicht darstellt.“, darunter der Versionswähler „App-Version“.
+1. Breadcrumb „Anwendungen / App / Module“, `StudioPageTitle` „Orte“ (ohne Schreibrecht: „Orte ansehen“) mit Hilfe-Symbol, Beschreibung „Legt fest, wie die App Öffnungszeiten in der Ortsansicht darstellt.“.
 2. Bereich **Öffnungszeiten** (`TabPanel` ohne Reiterleiste, mit Titel und Erklärsatz) mit zwei Optionszeilen (`Switch` Layout=Control + Titel + Beschreibung), je mit Badge „Nicht festgelegt“ bei fehlendem Wert; ohne Zurücksetzen-Button.
 3. Speicherleiste mit Statuszeile und „Einstellungen speichern“ bzw. „Abgleich bestätigen“.
 
@@ -81,8 +80,8 @@ Texte unter `interfaces.appConfiguration.places.*` in DE und EN.
 
 ## Offene Fragen (Umsetzung startet mit den markierten Annahmen)
 
-1. Gehört die Seite technisch ins Plugin `poi` (Ticket: „Bestehendes Plugin poi erweitern“, plugin-eigene Actions) oder wie Wetter in den Host? **Annahme: wie Wetter**, bis die Architekturfrage für alle Module entschieden ist.
+1. Plugin: Entschieden (Daniel, Review #2418/#2423) – Seite unter App › Module, Rechte über das Plugin `poi`, Schreiben über den gemeinsamen Abgleich.
 2. `settings.showDistanceDirection.poi` in Orte aufnehmen oder Allgemein/Karte zuordnen? **Annahme: nicht in diesem Change.**
 3. Beschriftungen fachlich bestätigen (Entscheidung 3).
 
-Versionen: wie bei Wetter (bereichsweiter Versionswähler laut Figma-Seite „App · Versionen“, freigegeben am 30.11.2026, Change `add-app-version-selection`). Er wird zusammen mit der ersten Modulseite geliefert.
+Versionen: Entschieden (Daniel, Review #2423) – kein Versionswähler, die Einstellungen gelten für alle App-Versionen (wie `add-app-weather-configuration`, Entscheidung 4).

@@ -34,14 +34,13 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Nachrichten“**: h
 | 02 · Nachrichtenbereiche | Tab „Nachrichtenbereiche“: Bereiche als zugeklappte Zeilen untereinander (`Disclosure`), der erste geöffnet mit allen Feldern und „Nach oben“ / „Nach unten“ / „Bereich entfernen“ |
 | 03 · Eigenes Datumsformat | Bestandswert außerhalb der Auswahl: „Eigenes Format: …“, bleibt erhalten; zweites Format nicht festgelegt |
 | 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung, was die App ohne Angabe zeigt, „Ersten Bereich anlegen“ |
-| 05 · Ältere Version | Hinweis „Ältere Version“, Felder, Reihenfolge und Speichern gesperrt (aus `add-app-version-selection`) |
 | 06 · Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
 
 Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (03) und „App · Wetter“ (04). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Nachrichten“, Icon `news`).
 
 ## Entscheidungen
 
-1. **Gleiches Muster wie Wetter und Orte**: Feldregister, Rechte `application-workspace.settings.read` / `.update`, Detailseite hinter „App“ › „Module“, ein gemeinsames Speichern, Versionswähler im Seitenkopf, kein Write ohne Änderung.
+1. **Gleiches Muster wie Wetter und Orte**: Feldregister, Rechte des Plugins `news`: `news.appConfiguration.read` zum Lesen, zusätzlich `news.appConfiguration.update` zum Speichern (Review Daniel, #2418/#2423; Action-Namen vor Umsetzung festlegen), Detailseite hinter „App“ › „Module“, ein gemeinsames Speichern, kein Versionswähler (Einstellungen gelten für alle App-Versionen), kein Write ohne Änderung.
 2. **Datumsformat als Auswahl.** moment-Formate sind für Redaktionen unverständlich. Angeboten werden:
    - „12.03.2026“ = `DD.MM.YYYY` (so zeigt die App das Datum ohne Angabe)
    - „12.03.2026, 14:30 Uhr“ = `DD.MM.YYYY, HH:mm [Uhr]`
@@ -96,7 +95,7 @@ newsSections: newsSectionsField,
 
 Detailseite `/app-configuration/modules/news`, Formular `apps/sva-studio-react/src/routes/app-configuration/-news-form.tsx`.
 
-1. Breadcrumb „Anwendungen / App / Module“, Titel „Nachrichten“ (ohne Schreibrecht „Nachrichten ansehen“), Beschreibung, Versionswähler.
+1. Breadcrumb „Anwendungen / App / Module“, Titel „Nachrichten“ (ohne Schreibrecht „Nachrichten ansehen“), Beschreibung, kein Versionswähler.
 2. Tabs **Anzeige** und **Nachrichtenbereiche** mit `TabPanel` (Muster StudioDetailTabs). Die Speicherleiste gilt für beide Tabs; ungespeicherte Änderungen bleiben beim Tabwechsel erhalten.
 3. Tab **Anzeige**: zwei `Select`, ein `NumberField` mit Einheit „Nachrichten“.
    Tab **Nachrichtenbereiche**: je Bereich eine `Disclosure`-Zeile untereinander mit „Position · Überschrift · Kategorie“. Es ist höchstens ein Bereich geöffnet. Geöffnet: drei `Field`, `SearchableSelect` „Kategorie“, `SearchableMultiSelect` „Weitere Kategorien für die Übersicht (optional)“, darunter „Nach oben“ / „Nach unten“ (am Rand deaktiviert) und „Bereich entfernen“. Am Ende „Bereich hinzufügen“; der neue Bereich öffnet sich, der Fokus springt in sein erstes Feld. Ein Bereich mit Fehler öffnet sich beim Speichern und zeigt den Fehler. Kein Nebeneinander (Vorgabe Philipp: lieber untereinander).
@@ -111,7 +110,7 @@ Texte unter `interfaces.appConfiguration.news.*` in DE und EN.
 
 ## Offene Fragen (Umsetzung startet mit den markierten Annahmen)
 
-1. Gehört die Seite ins Plugin `news` (Ticket) oder wie Wetter in den Host? **Annahme: wie Wetter.**
+1. Plugin: Entschieden (Daniel, Review #2418/#2423) – Seite unter App › Module, Rechte über das Plugin `news`, Schreiben über den gemeinsamen Abgleich.
 2. Gehört `showNews` zur Startseite? **Annahme: ja.**
 3. Welche Datumsformate werden angeboten? **Annahme: die drei aus Entscheidung 2.**
 4. Werden Nachrichtenbereiche hier gepflegt oder unter Navigation/Startseite? **Annahme: hier, weil sie die Struktur des Moduls sind.**

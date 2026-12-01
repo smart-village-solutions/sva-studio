@@ -14,12 +14,12 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart
 - Abschnitt **Nachrichtenbereiche** (`sections.categoriesNews`): Liste mit Reihenfolge; je Bereich Überschrift, Titel in der Nachricht, Button-Text, Kategorie und optional weitere Kategorien für die Übersicht. Kategorien kommen aus den Nachrichtenkategorien des Mainservers.
 - Unbekannte Schlüssel in einem Bereich (z. B. `rootRouteName`, `parentCategoryId`) bleiben beim Speichern erhalten.
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich.
-- Versionswähler „App-Version“ im Seitenkopf aus `add-app-version-selection`.
+- Rechte über das Plugin `news` (`news.appConfiguration.read` / `.update`); Änderungen gelten für alle App-Versionen, ohne Versionswähler.
 - Kachel „Nachrichten“ in der Modul-Übersicht führt auf die Detailseite.
 
 ## Abhängigkeit
 
-Baut auf `add-app-weather-configuration` auf (Modul-Übersicht, Seitenaufbau, Speicherleiste, Konfliktdarstellung, Feldart `stringField`) und auf `add-app-version-selection`.
+Baut auf `add-app-weather-configuration` auf (Modul-Übersicht, Seitenaufbau, Speicherleiste, Konfliktdarstellung, Feldart `stringField`).
 
 ## Nicht-Ziele
 

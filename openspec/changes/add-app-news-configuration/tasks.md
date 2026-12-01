@@ -2,8 +2,9 @@
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Prüfen, ob `add-app-weather-configuration` (Modul-Übersicht, `stringField`) und `add-app-version-selection` umgesetzt sind; sonst deren Grundlagen mitliefern.
+- [ ] 0.1 Prüfen, ob `add-app-weather-configuration` (Modul-Übersicht, `stringField`)umgesetzt ist (inkl. Schreiben in alle Varianten); sonst deren Grundlagen mitliefern.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
+- [ ] 0.9 Plugin `news`: Actions `news.appConfiguration.read` / `.update` ergänzen und im Host serverseitig prüfen.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 

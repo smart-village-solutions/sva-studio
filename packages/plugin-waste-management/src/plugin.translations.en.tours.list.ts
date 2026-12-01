@@ -16,7 +16,6 @@ export const wasteManagementPluginTranslationsENToursList = {
     createAnotherShift: 'Create tour-specific replacement date',
     shiftDate: 'Shift this date',
     shiftDateAccessible: 'Shift date {{date}} of tour {{name}}',
-    opensInNewTab: 'Opens in a new tab',
     openAssignmentsAccessible: 'Edit assigned pickup locations for {{name}} ({{count}})',
     changeStatusAccessible: 'Change status of tour {{name}}',
     edit: 'Edit',

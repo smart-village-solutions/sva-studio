@@ -14,13 +14,24 @@ export const TourYearCalendarMonth = ({
   canCreateShift,
   tourName,
   locale,
+  onSchedulingLinkClick,
   pt,
 }: Omit<CalendarDayProps, 'day' | 'occurrence' | 'layout'> &
   Readonly<{
     highlightedDays: ReadonlyMap<number, CalendarOccurrence>;
     emptyMessage: string | undefined;
   }>) => {
-  const dayProps = { monthIndex, year, tourId, search, canCreateShift, tourName, locale, pt };
+  const dayProps = {
+    monthIndex,
+    year,
+    tourId,
+    search,
+    canCreateShift,
+    tourName,
+    locale,
+    onSchedulingLinkClick,
+    pt,
+  };
   const first = new Date(Date.UTC(year, monthIndex, 1));
   const startWeekday = (first.getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();

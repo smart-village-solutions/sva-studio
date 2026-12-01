@@ -712,7 +712,7 @@ test.describe('waste management plugin', () => {
     await expect(dialog.getByText('Keine berechneten Termine in diesem Monat.')).toHaveCount(0);
   });
 
-  test('opens separate assignment and date-shift tabs from the same tour', async ({
+  test('opens assignments and date shifts from the tour in the current browser tab', async ({
     context,
     page,
   }) => {
@@ -760,24 +760,21 @@ test.describe('waste management plugin', () => {
       ['Tour-Einsätze', 'Tour-Einsätze', 'tourAssignments'],
       ['Tourbezogene Ausweichtermine', 'Terminänderungen', 'scheduling'],
     ]) {
-      const popupPromise = page.waitForEvent('popup');
-      await page.getByRole('link', { name: new RegExp(`^${linkLabel}`) }).click();
-      const popup = await popupPromise;
-      // A new document initializes authentication and permissions before rendering the tabs.
-      await expect(popup.getByRole('tab', { name: tabLabel, exact: true })).toHaveAttribute(
+      await page.getByRole('link', { name: linkLabel, exact: true }).click();
+      await expect(page.getByRole('tab', { name: tabLabel, exact: true })).toHaveAttribute(
         'aria-selected',
-        'true',
-        { timeout: 30_000 }
+        'true'
       );
-      const params = new URL(popup.url()).searchParams;
+      const params = new URL(page.url()).searchParams;
       expect(params.get('tab')).toBe(tabParam);
       expect(params.get('tourId')).toBe('tour-1');
-      await popup.close();
+      expect(context.pages()).toEqual([page]);
+      await page.goBack();
     }
     await expect(page).toHaveURL(/toursView=edit/u);
   });
 
-  test('opens contextual tour-shift creation in a new tab without losing the tour workflow', async ({
+  test('creates and restores a contextual tour cancellation in the current browser tab', async ({
     context,
     page,
   }) => {
@@ -864,31 +861,26 @@ test.describe('waste management plugin', () => {
     await expect(page.getByRole('link', { name: /Termin 19.05.2026 der Tour Restmüll Nord ändern/ }).last()).toBeVisible();
     const createShiftLink = page
       .getByRole('link', {
-        name: /Termin 12.05.2026 der Tour Restmüll Nord ändern Öffnet in neuem Tab/u,
+        name: /Termin 12.05.2026 der Tour Restmüll Nord ändern/u,
       })
       .first();
-    await expect(createShiftLink).toHaveAttribute('target', '_blank');
-    await expect(createShiftLink).toHaveAttribute('rel', 'noopener noreferrer');
-
-    const sourceUrl = page.url();
-    const popupPromise = page.waitForEvent('popup');
     await createShiftLink.click();
-    const popup = await popupPromise;
 
-    await expect(popup.getByRole('heading', { name: 'Abfallkalender' })).toBeVisible();
-    await expect(popup.locator('#waste-tour-shift-tour')).toHaveValue('tour-1', {
+    await expect(page.getByRole('heading', { name: 'Jahreskalender', exact: true })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Abfallkalender' })).toBeVisible();
+    await expect(page.locator('#waste-tour-shift-tour')).toHaveValue('tour-1', {
       timeout: 30_000,
     });
-    await expect(popup.locator('#waste-tour-shift-original-date')).toHaveValue('12.05.2026');
-    await expect(popup).toHaveURL(/schedulingTourId=tour-1/u);
-    await expect(popup).toHaveURL(/schedulingOriginalDate=2026-05-12/u);
-    await popup.getByRole('radio', { name: 'Ersatzlos streichen' }).check();
-    await expect(popup.locator('#waste-tour-shift-actual-date')).toHaveCount(0);
-    await expect(popup.getByRole('button', { name: 'Ausfall speichern' }).first()).toBeVisible();
-    await popup.getByRole('radio', { name: 'Verschieben' }).check();
-    await expect(popup.locator('#waste-tour-shift-actual-date')).toBeVisible();
-    await popup.getByRole('radio', { name: 'Ersatzlos streichen' }).check();
-    await popup.getByRole('button', { name: 'Ausfall speichern' }).first().click();
+    await expect(page.locator('#waste-tour-shift-original-date')).toHaveValue('12.05.2026');
+    await expect(page).toHaveURL(/schedulingTourId=tour-1/u);
+    await expect(page).toHaveURL(/schedulingOriginalDate=2026-05-12/u);
+    await page.getByRole('radio', { name: 'Ersatzlos streichen' }).check();
+    await expect(page.locator('#waste-tour-shift-actual-date')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ausfall speichern' }).first()).toBeVisible();
+    await page.getByRole('radio', { name: 'Verschieben' }).check();
+    await expect(page.locator('#waste-tour-shift-actual-date')).toBeVisible();
+    await page.getByRole('radio', { name: 'Ersatzlos streichen' }).check();
+    await page.getByRole('button', { name: 'Ausfall speichern' }).first().click();
     await expect
       .poll(() => cancellation)
       .toMatchObject({
@@ -896,13 +888,10 @@ test.describe('waste management plugin', () => {
         originalDate: '2026-05-12',
         actualDate: null,
       });
-    await popup.close();
-    await page.bringToFront();
-    if (await page.getByRole('heading', { name: 'Abfuhr am 13.05.2026 auswählen' }).isVisible()) {
-      await page.keyboard.press('Escape');
-    }
-    await expect(page.getByRole('heading', { name: 'Jahreskalender' })).toBeVisible();
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page).toHaveURL(/toursView=edit/u);
+    expect(new URL(page.url()).searchParams.get('tourId')).toBe('tour-1');
+    expect(context.pages()).toEqual([page]);
+    await page.getByRole('button', { name: 'Jahreskalender und Feiertagsverschiebungen' }).click();
     const cancelledLink = page
       .getByRole('link', { name: /Ausfall am 12.05.2026.*Restmüll Nord/ })
       .first();
@@ -910,17 +899,17 @@ test.describe('waste management plugin', () => {
     await expect(page.getByText('Fällt aus', { exact: true }).first()).toBeVisible();
     await cancelledLink.scrollIntoViewIfNeeded();
     await captureStudioDesignState(page, 'waste-year-calendar-cancelled', '[role=dialog]');
-    const restorePopupPromise = page.waitForEvent('popup');
     await cancelledLink.click();
-    const restorePopup = await restorePopupPromise;
-    await restorePopup.getByRole('button', { name: 'Ausfall aufheben' }).click();
-    await restorePopup
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Ausfall aufheben' })
-      .click();
+    await expect(page.getByRole('heading', { name: 'Jahreskalender', exact: true })).toBeHidden();
+    await page.getByRole('button', { name: 'Ausfall aufheben' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Ausfall aufheben' }).click();
     await expect.poll(() => cancellation).toBeUndefined();
-    await expect(page).toHaveURL(sourceUrl);
-    await expect(page.getByRole('heading', { name: 'Jahreskalender' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Terminänderungen' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(page).not.toHaveURL(/schedulingView=edit/u);
+    expect(context.pages()).toEqual([page]);
   });
 
   test('supports settings, fraction creation and technical job starters through the host facade', async ({

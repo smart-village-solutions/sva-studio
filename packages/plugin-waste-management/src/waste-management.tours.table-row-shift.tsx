@@ -71,7 +71,6 @@ export const WasteToursRowShiftCell = ({
               label={pt('tours.actions.createShiftShort')}
               accessibleLabel={pt('tours.actions.createShiftAccessible', { name: tourName })}
               unstyled
-              showExternalIcon={false}
             />
           </StudioTableValueAction>
         ) : (

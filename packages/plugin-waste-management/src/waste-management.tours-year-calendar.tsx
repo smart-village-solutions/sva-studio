@@ -10,7 +10,14 @@ import {
 } from '@sva/studio-ui-react';
 import { resolveEditorLocale, usePluginTranslation } from '@sva/plugin-sdk';
 import { isWasteTourValidityApplicable } from '@sva/waste-management-contracts';
-import { useEffect, useId, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type Dispatch,
+  type MouseEventHandler,
+  type SetStateAction,
+} from 'react';
 
 import type { WasteManagementSchedulingOverview } from './waste-management.api.js';
 import { calculateTourCalendarForYear } from './waste-management.tours.presentation.js';
@@ -178,6 +185,19 @@ export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
     if (props.open) setYear(startYear);
   }, [props.open, startYear]);
 
+  const closeOnSchedulingNavigation: MouseEventHandler<HTMLAnchorElement> = (event) => {
+    if (
+      !event.defaultPrevented &&
+      event.button === 0 &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
+      props.onOpenChange(false);
+    }
+  };
+
   const statusId = useId();
   const loading = props.schedulingLoadState === 'loading';
   const calendar =
@@ -229,6 +249,7 @@ export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
                   canCreateShift={canCreateShift}
                   tourName={props.tour?.name}
                   locale={locale}
+                  onSchedulingLinkClick={closeOnSchedulingNavigation}
                   pt={pt}
                 />
               ))}

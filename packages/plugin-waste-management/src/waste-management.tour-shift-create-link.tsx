@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { IconExternalLink } from '@tabler/icons-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { buttonVariants, cn, type ButtonProps } from '@sva/studio-ui-react';
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 
 import type { WasteManagementSearchParams } from './search-params.js';
 import {
@@ -22,9 +21,9 @@ export const WasteTourShiftCreateLink = ({
   className,
   children,
   unstyled = false,
-  showExternalIcon = true,
   disabled = false,
   disabledDescription,
+  onClick,
 }: {
   readonly search: WasteManagementSearchParams;
   readonly tourId: string;
@@ -37,16 +36,13 @@ export const WasteTourShiftCreateLink = ({
   readonly className?: string;
   readonly children?: ReactNode;
   readonly unstyled?: boolean;
-  readonly showExternalIcon?: boolean;
   readonly disabled?: boolean;
   readonly disabledDescription?: string;
+  readonly onClick?: MouseEventHandler<HTMLAnchorElement>;
 }) => {
-  const pt = usePluginTranslation('wasteManagement');
-
   const content = (
     <>
       {children ?? <span>{label}</span>}
-      {showExternalIcon ? <IconExternalLink aria-hidden="true" className="h-4 w-4" /> : null}
       {disabledDescription ? <span className="sr-only"> {disabledDescription}</span> : null}
     </>
   );
@@ -68,9 +64,8 @@ export const WasteTourShiftCreateLink = ({
     <Link
       to="/plugins/waste-management"
       search={toCreateTourShiftSearch(search, { tourId, originalDate, effectiveDate })}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${accessibleLabel} ${pt('tours.actions.opensInNewTab')}`}
+      aria-label={accessibleLabel}
+      onClick={onClick}
       className={linkClassName}
     >
       {content}
@@ -84,6 +79,7 @@ export const WasteTourCancellationEditLink = ({
   tourName,
   date,
   overlayClass,
+  onClick,
   pt,
 }: {
   id?: string;
@@ -91,6 +87,7 @@ export const WasteTourCancellationEditLink = ({
   tourName?: string;
   date: string;
   overlayClass?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
   pt: ReturnType<typeof usePluginTranslation>;
 }) => {
   if (!id) return null;
@@ -105,9 +102,7 @@ export const WasteTourCancellationEditLink = ({
         schedulingEntryType: 'tour-shift',
         schedulingEntryId: id,
       }}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${label} ${pt('tours.actions.opensInNewTab')}`}
+      onClick={onClick}
       className={overlayClass ?? 'text-sm font-medium text-link underline'}
     >
       <span className={overlayClass ? 'sr-only' : undefined}>{label}</span>

@@ -71,7 +71,21 @@ export const createWasteManagementTabContentMap = (
   ),
   scheduling: (
     <Activity mode={search.tab === 'scheduling' ? 'visible' : 'hidden'}>
-      <WasteSchedulingPanel search={search} rawSearch={rawSearch} />
+      <WasteSchedulingPanel
+        key={
+          search.tab === 'scheduling' &&
+          search.schedulingView === 'create' &&
+          search.schedulingTourId
+            ? JSON.stringify([
+                search.schedulingTourId,
+                search.schedulingOriginalDate,
+                search.schedulingEffectiveDate,
+              ])
+            : undefined
+        }
+        search={search}
+        rawSearch={rawSearch}
+      />
     </Activity>
   ),
   tourAssignments: (

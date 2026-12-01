@@ -1,5 +1,5 @@
 import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
-import { useId } from 'react';
+import { useId, type MouseEventHandler } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -41,6 +41,7 @@ export type CalendarDayProps = {
   readonly canCreateShift: boolean;
   readonly tourName?: string;
   readonly locale: string;
+  readonly onSchedulingLinkClick: MouseEventHandler<HTMLAnchorElement>;
   readonly pt: ReturnType<typeof usePluginTranslation>;
 };
 
@@ -57,10 +58,18 @@ const CalendarShiftLink = ({
   originalDate,
   tourName,
   locale,
+  onSchedulingLinkClick,
   pt,
 }: Pick<
   CalendarDayProps,
-  'occurrence' | 'canCreateShift' | 'search' | 'tourId' | 'tourName' | 'locale' | 'pt'
+  | 'occurrence'
+  | 'canCreateShift'
+  | 'search'
+  | 'tourId'
+  | 'tourName'
+  | 'locale'
+  | 'onSchedulingLinkClick'
+  | 'pt'
 > &
   Readonly<{ originalDate: string }>) => {
   if (!occurrence || !canCreateShift || !search || !tourId) return null;
@@ -79,6 +88,7 @@ const CalendarShiftLink = ({
       tourName={tourName}
       date={format(originalDate)}
       overlayClass={overlay ? overlayClass : undefined}
+      onClick={onSchedulingLinkClick}
       pt={pt}
     />
   );
@@ -94,7 +104,7 @@ const CalendarShiftLink = ({
         name: tourName ?? '',
       })}
       unstyled={overlay}
-      showExternalIcon={!overlay}
+      onClick={onSchedulingLinkClick}
       className={overlay ? overlayClass : 'justify-start whitespace-normal'}
     >
       <span className={overlay ? 'sr-only' : undefined}>
@@ -169,6 +179,7 @@ export const TourYearCalendarDay = ({
   canCreateShift,
   tourName,
   locale,
+  onSchedulingLinkClick,
   pt,
   layout = 'grid',
 }: CalendarDayProps) => {
@@ -203,6 +214,7 @@ export const TourYearCalendarDay = ({
         originalDate={originalDate}
         tourName={tourName}
         locale={locale}
+        onSchedulingLinkClick={onSchedulingLinkClick}
         pt={pt}
       />
       {shiftedLabel && (

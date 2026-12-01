@@ -3,7 +3,10 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { WasteManagementSearchParams } from '../src/search-params.js';
-import { WasteTourShiftCreateLink } from '../src/waste-management.tour-shift-create-link.js';
+import {
+  WasteTourCancellationEditLink,
+  WasteTourShiftCreateLink,
+} from '../src/waste-management.tour-shift-create-link.js';
 
 const linkSpy = vi.fn();
 
@@ -52,7 +55,7 @@ describe('WasteTourShiftCreateLink', () => {
     linkSpy.mockReset();
   });
 
-  it('opens the typed prefilled creation route in a safe new tab', () => {
+  it('opens the typed prefilled creation route in the current tab', () => {
     render(
       <WasteTourShiftCreateLink
         search={search}
@@ -63,21 +66,44 @@ describe('WasteTourShiftCreateLink', () => {
     );
 
     const link = screen.getByRole('link', {
-      name: 'tours.actions.shiftDate tours.actions.opensInNewTab',
+      name: 'tours.actions.shiftDate',
     });
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.hasAttribute('target')).toBe(false);
     expect(linkSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         to: '/plugins/waste-management',
-        target: '_blank',
-        rel: 'noopener noreferrer',
         search: expect.objectContaining({
           tab: 'scheduling',
           schedulingView: 'create',
           schedulingEntryType: 'tour-shift',
           schedulingTourId: 'tour-42',
           schedulingOriginalDate: '2026-12-24',
+        }),
+      })
+    );
+  });
+
+  it('opens the cancellation editor in the current tab', () => {
+    render(
+      <WasteTourCancellationEditLink
+        id="shift-42"
+        search={search}
+        tourName="Restmüll Nord"
+        date="24.12.2026"
+        pt={(key) => key}
+      />
+    );
+
+    const link = screen.getByRole('link', { name: 'tours.yearCalendar.actions.editCancellation' });
+    expect(link.hasAttribute('target')).toBe(false);
+    expect(linkSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '/plugins/waste-management',
+        search: expect.objectContaining({
+          tab: 'scheduling',
+          schedulingView: 'edit',
+          schedulingEntryType: 'tour-shift',
+          schedulingEntryId: 'shift-42',
         }),
       })
     );
@@ -96,7 +122,7 @@ describe('WasteTourShiftCreateLink', () => {
     expect(screen.getByText('Anlegen')).toBeTruthy();
     expect(
       screen.getByRole('link', {
-        name: 'Ausweichtermin für die Tour Restmüll Nord anlegen tours.actions.opensInNewTab',
+        name: 'Ausweichtermin für die Tour Restmüll Nord anlegen',
       })
     ).toBeTruthy();
   });

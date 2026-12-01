@@ -1,0 +1,117 @@
+# Technischer Entwurf: Nachrichten
+
+## Belegter Bestand
+
+Quellenprüfung vom 01.12.2026 ohne Laufzeitabnahme: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`).
+
+| Pfad | Verbraucher | Wirkung | App-Standard | Einstufung |
+| --- | --- | --- | --- | --- |
+| `settings.news.listDateFormat` | `HomeScreen.js` Z. 259, `Overviews.js` Z. 230 → `listItemParser.js` Z. 216 | Datum in Nachrichtenlisten (Startseite, Übersicht) | `DD.MM.YYYY` (`momentHelper.js` Z. 24) | editierbar |
+| `settings.news.detailDateFormat` | `NewsItem.js` Z. 34, 93 | Datum in der geöffneten Nachricht | `DD.MM.YYYY` | editierbar |
+| `sections.limitNews` | `HomeScreen.js` Z. 256 → `NEWS_ITEMS_INDEX` → `Overviews.js` Z. 350 | Seitengröße der Übersicht, weitere beim Scrollen | 15 | editierbar |
+| `sections.categoriesNews[*]` | `HomeScreen.js`, `BookmarkScreen.js`, `SearchScreen.tsx`, `DetailScreen.js` | je Bereich ein Startseitenblock, eine Übersicht, eine Merklisten-Gruppe | ein Bereich „Nachrichten“ / „Nachricht“ / „Alle Nachrichten“ ohne Kategorie | editierbar (Liste) |
+| `…categoryTitle` | `HomeScreen.js` Z. 171 | Überschrift auf der Startseite und Titel der Übersicht | – | editierbar |
+| `…categoryTitleDetail` | `HomeScreen.js` Z. 172, `BookmarkScreen.js` | Titel der Nachricht und Merklisten-Abschnitt | – | editierbar |
+| `…categoryButton` | `HomeScreen.js` Z. 169 | Button unter dem Bereich | – | editierbar |
+| `…categoryId` | `HomeScreen.js`, `DetailScreen.js` Z. 89 | Kategorie des Bereichs | – | editierbar |
+| `…indexCategoryIds[*]` | `HomeScreen.js` Z. 142 | Übersicht zeigt diese Kategorien statt nur `categoryId` | – | editierbar |
+| `…parentCategoryId` | `BookmarkScreen.js` Z. 36 | Merklisten-Gruppierung | – | erhalten |
+| `…rootRouteName` | `HomeScreen.js` Z. 136, `DetailScreen.js` Z. 90 | aktiver Menüpunkt | – | erhalten (Navigation) |
+| `sections.showNews` | `HomeScreen.js` Z. 241 | Nachrichten auf der Startseite | an | erhalten (Startseite) |
+| `sections.headlineNews`, `sections.buttonNews` | kein Verbraucher gefunden | – | – | erhalten |
+
+Hinweis: `homeScreenConfig[*].categoriesNews` und `.limitNews` überschreiben die Werte je Startseitenblock (`HomeScreen.js` Z. 367–370). Sie gehören zur Startseite und werden hier nicht bearbeitet. Die Seite weist darauf hin, wenn `homeScreenConfig` einen Nachrichtenblock mit eigenen Bereichen enthält.
+
+Das Plugin `news` lädt Nachrichtenkategorien bereits (`listNewsCategories`, `/api/v1/mainserver/categories?dataType=news_item`).
+
+## Gestaltungsvorlage (verbindlich)
+
+Figma-Datei „Designsystem SVA Studio“, Seite **„App · Nachrichten“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=400-361
+
+| Frame | Inhalt |
+| --- | --- |
+| 01 · Anzeige | Tab „Anzeige“: zwei Datumsformate, Anzahl pro Ladevorgang |
+| 02 · Nachrichtenbereiche | Tab „Nachrichtenbereiche“: Bereiche als zugeklappte Zeilen untereinander (`Disclosure`), der erste geöffnet mit allen Feldern und „Nach oben“ / „Nach unten“ / „Bereich entfernen“ |
+| 03 · Eigenes Datumsformat | Bestandswert außerhalb der Auswahl: „Eigenes Format: …“, bleibt erhalten; zweites Format nicht festgelegt |
+| 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung des App-Standards, „Ersten Bereich anlegen“ |
+| 05 · Ältere Version | Hinweis „Ältere Version“, Felder, Reihenfolge und Speichern gesperrt (aus `add-app-version-selection`) |
+| 06 · Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
+
+Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (03) und „App · Wetter“ (04). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Nachrichten“, Icon `news`).
+
+## Entscheidungen
+
+1. **Gleiches Muster wie Wetter und Orte**: Feldregister, Rechte `application-workspace.settings.read` / `.update`, Detailseite hinter „App“ › „Module“, ein gemeinsames Speichern, Versionswähler im Seitenkopf, kein Write ohne Änderung.
+2. **Datumsformat als Auswahl.** moment-Formate sind für Redaktionen unverständlich. Angeboten werden:
+   - „12.03.2026“ = `DD.MM.YYYY` (App-Standard)
+   - „12.03.2026, 14:30 Uhr“ = `DD.MM.YYYY, HH:mm [Uhr]`
+   - „Do., 12. März 2026“ = `dd., D. MMMM YYYY`
+   Ein anderer Bestandswert erscheint als „Eigenes Format: …“ mit Beispiel und bleibt unverändert, bis eine Option gewählt wird. „Nicht festgelegt“ zeigt die Standard-Option; erst eine Auswahl schreibt.
+3. **Anzahl als Zahl 1–50.** Leer heißt „Nicht festgelegt“ (App-Standard 15).
+4. **Nachrichtenbereiche als ein Listenfeld.** Der Abgleich behandelt `sections.categoriesNews` als ein Feld (Konflikt für die ganze Liste, nicht je Eintrag). Reihenfolge = Reihenfolge im Array.
+5. **Unbekannte Schlüssel je Bereich bleiben erhalten.** Jeder Eintrag trägt `source`, den Index des Eintrags in der Baseline (neu: `null`). Beim Speichern baut der Server jeden Eintrag aus dem Baseline-Eintrag `source` und überschreibt nur die bearbeitbaren Schlüssel. So bleiben `rootRouteName`, `parentCategoryId` und alles Unbekannte stehen, auch beim Umsortieren.
+6. **Kategorie per Auswahl.** `categoryId` über `SearchableSelect` (leer = „Alle Nachrichten“), `indexCategoryIds` über `SearchableMultiSelect`, beide aus den Nachrichtenkategorien. Eine ID ohne passende Kategorie erscheint als „Unbekannte Kategorie (ID …)“ und bleibt erhalten.
+7. **Typ der Kategorie-ID bleibt.** Steht `categoryId` als String im Bestand, schreibt der Abgleich bei unveränderter Auswahl den String zurück (die App vergleicht mit `==`).
+8. **Leere Liste ist erlaubt, aber nicht der Standard.** Entfernen des letzten Bereichs fragt nach: ohne Bereich zeigt die App keine Nachrichten auf der Startseite. „Auf App-Standard zurücksetzen“ entfernt den Schlüssel `categoriesNews`.
+9. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert, steht das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt den App-Standard und der Hilfetext nennt ihn. Ist ein Wert gesetzt, steht darunter der tertiäre Button „Auf App-Standard zurücksetzen“; er entfernt den Schlüssel. Das gilt für Schalter, Auswahl, Zahl und Text gleich. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit).
+
+## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
+
+```ts
+const newsSectionSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  titleDetail: z.string().trim().min(1).max(80),
+  button: z.string().trim().min(1).max(80),
+  categoryId: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]).optional(),
+  indexCategoryIds: z.array(z.number().int().positive()).optional(),
+  source: z.number().int().nonnegative().nullable(), // Index in der Baseline, neu: null
+}).strict();
+const newsSectionsField = z.union([
+  unavailableField,
+  z.object({ state: z.literal('value'), value: z.array(newsSectionSchema).max(20) }).strict(),
+]);
+
+// appConfigurationFieldsSchema ergänzen:
+newsListDateFormat: stringField,
+newsDetailDateFormat: stringField,
+newsLimit: numberField,
+newsSections: newsSectionsField,
+```
+
+`changes` und `choices` entsprechend; `newsLimit` mit `max(50)` im Save-Schema.
+
+## Abgleich in `app-configuration-reconciliation.ts`
+
+- `paths`:
+  - `newsListDateFormat: ['settings', 'news', 'listDateFormat']`
+  - `newsDetailDateFormat: ['settings', 'news', 'detailDateFormat']`
+  - `newsLimit: ['sections', 'limitNews']`
+  - `newsSections: ['sections', 'categoriesNews']`
+- `newsSections` ist `unsupported`, wenn der Wert kein Array ist oder ein Eintrag kein Objekt ist.
+- Schreiben der Liste: `modify` ersetzt das Array als Ganzes; jeder Eintrag entsteht aus dem Baseline-Eintrag `source` plus den bearbeiteten Schlüsseln. Bestehende Schlüsselreihenfolge je Eintrag bleibt, neue Schlüssel kommen ans Ende.
+- Ein `source`, das in der Baseline nicht existiert oder doppelt vorkommt, führt zu `unsupported`, kein Write.
+- Überschrift, Titel in der Nachricht und Button-Text sind Pflicht (die App hat je Bereich keinen Ersatztext). Ohne Kategorie zeigt der Bereich alle Nachrichten; der Schlüssel `categoryId` wird dann entfernt.
+
+## Oberfläche
+
+Detailseite `/app-configuration/modules/news`, Formular `apps/sva-studio-react/src/routes/app-configuration/-news-form.tsx`.
+
+1. Breadcrumb „Anwendungen / App / Module“, Titel „Nachrichten“ (ohne Schreibrecht „Nachrichten ansehen“), Beschreibung, Versionswähler.
+2. Tabs **Anzeige** und **Nachrichtenbereiche** mit `TabPanel` (Muster StudioDetailTabs). Die Speicherleiste gilt für beide Tabs; ungespeicherte Änderungen bleiben beim Tabwechsel erhalten.
+3. Tab **Anzeige**: zwei `Select`, ein `NumberField` mit Einheit „Nachrichten“.
+   Tab **Nachrichtenbereiche**: je Bereich eine `Disclosure`-Zeile untereinander mit „Position · Überschrift · Kategorie“. Es ist höchstens ein Bereich geöffnet. Geöffnet: drei `Field`, `SearchableSelect` „Kategorie“, `SearchableMultiSelect` „Weitere Kategorien für die Übersicht (optional)“, darunter „Nach oben“ / „Nach unten“ (am Rand deaktiviert) und „Bereich entfernen“. Am Ende „Bereich hinzufügen“; der neue Bereich öffnet sich, der Fokus springt in sein erstes Feld. Ein Bereich mit Fehler öffnet sich beim Speichern und zeigt den Fehler. Kein Nebeneinander (Vorgabe Philipp: lieber untereinander).
+4. Speicherleiste wie Wetter.
+
+Texte unter `interfaces.appConfiguration.news.*` in DE und EN.
+
+## Risiken / Trade-offs
+
+- Konflikt für die ganze Liste ist grob. Gleichzeitiges Bearbeiten derselben Liste ist selten; feinere Konflikte bräuchten stabile IDs, die es im JSON nicht gibt.
+- Bereiche in `homeScreenConfig` überschreiben die hier gepflegten. Der Hinweis auf der Seite verhindert Verwirrung, die Pflege gehört zur Startseite.
+
+## Offene Fragen (Umsetzung startet mit den markierten Annahmen)
+
+1. Gehört die Seite ins Plugin `news` (Ticket) oder wie Wetter in den Host? **Annahme: wie Wetter.**
+2. Gehört `showNews` zur Startseite? **Annahme: ja.**
+3. Welche Datumsformate werden angeboten? **Annahme: die drei aus Entscheidung 2.**
+4. Werden Nachrichtenbereiche hier gepflegt oder unter Navigation/Startseite? **Annahme: hier, weil sie die Struktur des Moduls sind.**

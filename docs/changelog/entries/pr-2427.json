@@ -1,0 +1,4 @@
+{
+  "prNumber": 2427,
+  "body": "Die Listen für Jobs, Baustellen, Gutscheine und die Standortauswahl für Gutscheine laden deutlich schneller, weil die Berechtigungsprüfung nicht mehr pro Eintrag die Datenbank abfragt.\n\n- Rechte und DataProvider-Bindungen des Akteurs werden einmal pro Anfrage geladen; die Entscheidung pro Eintrag erfolgt ohne weitere Datenbankzugriffe.\n- Die Berechtigungsregeln bleiben unverändert; Detailansichten und Schreibvorgänge prüfen weiterhin einzeln."
+}

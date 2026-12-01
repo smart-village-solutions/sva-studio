@@ -1,5 +1,5 @@
 import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
-import { useId, type MouseEventHandler } from 'react';
+import { useId } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -41,7 +41,7 @@ export type CalendarDayProps = {
   readonly canCreateShift: boolean;
   readonly tourName?: string;
   readonly locale: string;
-  readonly onSchedulingLinkClick: MouseEventHandler<HTMLAnchorElement>;
+  readonly onNavigate: () => void;
   readonly pt: ReturnType<typeof usePluginTranslation>;
 };
 
@@ -58,19 +58,9 @@ const CalendarShiftLink = ({
   originalDate,
   tourName,
   locale,
-  onSchedulingLinkClick,
+  onNavigate,
   pt,
-}: Pick<
-  CalendarDayProps,
-  | 'occurrence'
-  | 'canCreateShift'
-  | 'search'
-  | 'tourId'
-  | 'tourName'
-  | 'locale'
-  | 'onSchedulingLinkClick'
-  | 'pt'
-> &
+}: Omit<CalendarDayProps, 'day' | 'monthIndex' | 'year' | 'layout'> &
   Readonly<{ originalDate: string }>) => {
   if (!occurrence || !canCreateShift || !search || !tourId) return null;
 
@@ -88,7 +78,7 @@ const CalendarShiftLink = ({
       tourName={tourName}
       date={format(originalDate)}
       overlayClass={overlay ? overlayClass : undefined}
-      onClick={onSchedulingLinkClick}
+      onNavigate={onNavigate}
       pt={pt}
     />
   );
@@ -104,7 +94,7 @@ const CalendarShiftLink = ({
         name: tourName ?? '',
       })}
       unstyled={overlay}
-      onClick={onSchedulingLinkClick}
+      onNavigate={onNavigate}
       className={overlay ? overlayClass : 'justify-start whitespace-normal'}
     >
       <span className={overlay ? 'sr-only' : undefined}>
@@ -179,7 +169,7 @@ export const TourYearCalendarDay = ({
   canCreateShift,
   tourName,
   locale,
-  onSchedulingLinkClick,
+  onNavigate,
   pt,
   layout = 'grid',
 }: CalendarDayProps) => {
@@ -214,7 +204,7 @@ export const TourYearCalendarDay = ({
         originalDate={originalDate}
         tourName={tourName}
         locale={locale}
-        onSchedulingLinkClick={onSchedulingLinkClick}
+        onNavigate={onNavigate}
         pt={pt}
       />
       {shiftedLabel && (

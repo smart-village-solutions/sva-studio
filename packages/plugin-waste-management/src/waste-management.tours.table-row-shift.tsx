@@ -110,6 +110,7 @@ export const WasteToursRowShiftCell = ({
                 tourId={tourId}
                 label={pt('tours.actions.createAnotherShift')}
                 accessibleLabel={pt('tours.actions.createShiftAccessible', { name: tourName })}
+                onNavigate={() => setOpen(false)}
                 className="min-w-0 shrink-0 whitespace-normal text-center"
               />
             ) : null}

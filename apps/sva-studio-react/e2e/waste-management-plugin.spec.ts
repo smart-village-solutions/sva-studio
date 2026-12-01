@@ -910,6 +910,17 @@ test.describe('waste management plugin', () => {
     );
     await expect(page).not.toHaveURL(/schedulingView=edit/u);
     expect(context.pages()).toEqual([page]);
+
+    await navigateClientSide(page, '/plugins/waste-management?tab=tours&toursView=list');
+    await page.getByRole('button', { name: /Verschiebungen für Restmüll Nord anzeigen/ }).click();
+    const shiftDetails = page.getByRole('dialog', { name: 'Verschiebungen: Restmüll Nord' });
+    await shiftDetails
+      .getByRole('link', { name: 'Ausweichtermin für die Tour Restmüll Nord anlegen' })
+      .click();
+    await expect(shiftDetails).toBeHidden();
+    await expect(page.locator('#waste-tour-shift-tour')).toHaveValue('tour-1');
+    await expect(page.getByRole('radio', { name: 'Verschieben' })).toBeVisible();
+    expect(context.pages()).toEqual([page]);
   });
 
   test('supports settings, fraction creation and technical job starters through the host facade', async ({

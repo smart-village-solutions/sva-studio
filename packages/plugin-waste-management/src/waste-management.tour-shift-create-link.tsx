@@ -9,6 +9,21 @@ import {
   toCreateTourShiftSearch,
 } from './waste-management.tour-shift-navigation.js';
 
+const closeBeforeNavigation =
+  (close?: () => void): MouseEventHandler<HTMLAnchorElement> =>
+  (event) => {
+    if (
+      !event.defaultPrevented &&
+      event.button === 0 &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
+      close?.();
+    }
+  };
+
 export const WasteTourShiftCreateLink = ({
   search,
   tourId,
@@ -23,7 +38,7 @@ export const WasteTourShiftCreateLink = ({
   unstyled = false,
   disabled = false,
   disabledDescription,
-  onClick,
+  onNavigate,
 }: {
   readonly search: WasteManagementSearchParams;
   readonly tourId: string;
@@ -38,7 +53,7 @@ export const WasteTourShiftCreateLink = ({
   readonly unstyled?: boolean;
   readonly disabled?: boolean;
   readonly disabledDescription?: string;
-  readonly onClick?: MouseEventHandler<HTMLAnchorElement>;
+  readonly onNavigate?: () => void;
 }) => {
   const content = (
     <>
@@ -65,7 +80,7 @@ export const WasteTourShiftCreateLink = ({
       to="/plugins/waste-management"
       search={toCreateTourShiftSearch(search, { tourId, originalDate, effectiveDate })}
       aria-label={accessibleLabel}
-      onClick={onClick}
+      onClick={closeBeforeNavigation(onNavigate)}
       className={linkClassName}
     >
       {content}
@@ -79,7 +94,7 @@ export const WasteTourCancellationEditLink = ({
   tourName,
   date,
   overlayClass,
-  onClick,
+  onNavigate,
   pt,
 }: {
   id?: string;
@@ -87,7 +102,7 @@ export const WasteTourCancellationEditLink = ({
   tourName?: string;
   date: string;
   overlayClass?: string;
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
+  onNavigate?: () => void;
   pt: ReturnType<typeof usePluginTranslation>;
 }) => {
   if (!id) return null;
@@ -102,7 +117,7 @@ export const WasteTourCancellationEditLink = ({
         schedulingEntryType: 'tour-shift',
         schedulingEntryId: id,
       }}
-      onClick={onClick}
+      onClick={closeBeforeNavigation(onNavigate)}
       className={overlayClass ?? 'text-sm font-medium text-link underline'}
     >
       <span className={overlayClass ? 'sr-only' : undefined}>{label}</span>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { WasteManagementSearchParams } from '../src/search-params.js';
@@ -107,6 +107,35 @@ describe('WasteTourShiftCreateLink', () => {
         }),
       })
     );
+  });
+
+  it('closes the originating dialog only for an unmodified primary click', () => {
+    const onNavigate = vi.fn();
+    render(
+      <div onClick={(event) => event.preventDefault()}>
+        <WasteTourShiftCreateLink
+          search={search}
+          tourId="tour-42"
+          label="Ausweichtermin anlegen"
+          onNavigate={onNavigate}
+        />
+      </div>
+    );
+
+    const link = screen.getByRole('link', { name: 'Ausweichtermin anlegen' });
+    for (const modifiers of [
+      { altKey: true },
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { button: 1 },
+    ]) {
+      fireEvent.click(link, modifiers);
+    }
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(link);
+    expect(onNavigate).toHaveBeenCalledOnce();
   });
 
   it('keeps a compact visible label while exposing the complete accessible action', () => {

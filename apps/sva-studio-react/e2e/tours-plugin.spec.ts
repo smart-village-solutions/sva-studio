@@ -103,6 +103,10 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   const deferredSave = new Promise<void>((resolve) => {
     releaseSave = resolve;
   });
+  let releaseDelete!: () => void;
+  const deferredDelete = new Promise<void>((resolve) => {
+    releaseDelete = resolve;
+  });
   await page.route('**/api/v1/mainserver/tours**', async (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === 'POST') {
@@ -117,6 +121,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       return route.fulfill({ json: { data: { otherTours: [], hasStops: false } } });
     if (url.pathname.endsWith('/44') && route.request().method() === 'DELETE') {
       expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+      if (deleted) await deferredDelete;
       deleted = true;
       return route.fulfill({ json: { data: { id: '44' } } });
     }
@@ -329,4 +334,25 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/tours(?:\?|$)/);
   expect(deleted).toBe(true);
+
+  await navigateClientSide(page, '/admin/tours/42');
+  await navigateClientSide(page, '/admin/tours/44');
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  const isTourDelete = (request: { url(): string; method(): string }) =>
+    request.url().endsWith('/api/v1/mainserver/tours/44') && request.method() === 'DELETE';
+  const deleteRequest = page.waitForRequest(isTourDelete);
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  await deleteRequest;
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Rund um den See' })).toBeVisible();
+  const deleteResponse = page.waitForResponse((response) => isTourDelete(response.request()));
+  releaseDelete();
+  expect(await (await deleteResponse).finished()).toBeNull();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+  );
+  await expect(page).toHaveURL(/\/admin\/tours\/42(?:\?|$)/);
 });

@@ -5,8 +5,8 @@ import {
   useStudioTableInvalidation,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { tourDetailPath, toursPath } from './descriptor.js';
 import {
@@ -33,12 +33,20 @@ export function useLifecycle({
   refetch: () => Promise<unknown>;
 }) {
   const navigate = useNavigate();
+  const { history } = useRouter();
   const invalidate = useStudioTableInvalidation();
   const [pending, setPending] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [impact, setImpact] = useState<{ scope: string; data: TourDeletionImpact }>();
   const actionScope = JSON.stringify([scope, id, principal]);
+  const activeAction = useRef<object | undefined>(undefined);
+  useLayoutEffect(() => {
+    activeAction.current = { actionScope };
+    return () => {
+      activeAction.current = undefined;
+    };
+  }, [actionScope]);
   const confirmedImpact = impact?.scope === actionScope ? impact.data : undefined;
   const closeDelete = () => {
     setDeleteDialog(undefined);
@@ -51,14 +59,18 @@ export function useLifecycle({
     setPending(true);
     try {
       if (visible === undefined) {
+        const origin = activeAction.current;
+        const location = history.location;
         const deletionImpact = await getTourDeletionImpact(id, principal);
         if (deletionImpact.hasStops) {
           setImpact({ scope: actionScope, data: deletionImpact });
           return;
         }
         await deleteTour(id, principal);
-        closeDelete();
-        await navigate({ to: toursPath, search });
+        if (activeAction.current === origin && history.location === location) {
+          closeDelete();
+          await navigate({ to: toursPath, search });
+        }
       } else {
         await setTourVisibility(id, visible, principal);
         await refetch();

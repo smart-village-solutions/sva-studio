@@ -18,18 +18,20 @@ import {
   type Translator,
 } from './static-pages-api.js';
 
-function validateKey(key: string, t: Translator) {
-  if (!key) return t('validation.keyRequired');
-  if (key.length > 255) return t('validation.keyLength');
+function validateKey(key: string, pt: Translator) {
+  if (!key) return pt('validation.keyRequired');
+  if (key.length > 255) return pt('validation.keyLength');
   return undefined;
 }
 
-function validateVersion(version: string, required: boolean, t: Translator) {
-  if (!version) return required ? t('validation.versionRequired') : undefined;
-  return /^\d{1,15}(?:\.\d{1,15}){0,2}$/.test(version) ? undefined : t('validation.versionFormat');
+function validateVersion(version: string, required: boolean, pt: Translator) {
+  if (!version) return required ? pt('validation.versionRequired') : undefined;
+  return /^\d{1,15}(?:\.\d{1,15}){0,2}$/.test(version) && /[1-9]/.test(version)
+    ? undefined
+    : pt('validation.versionFormat');
 }
 
-function useCreateDraft(source: Detail | undefined, t: Translator, status: string | undefined) {
+function useCreateDraft(source: Detail | undefined, pt: Translator, status: string | undefined) {
   const [key, setKey] = useState(source?.name ?? '');
   const [version, setVersion] = useState('');
   const [content, setContent] = useState(source?.content ?? '');
@@ -43,8 +45,8 @@ function useCreateDraft(source: Detail | undefined, t: Translator, status: strin
     hasUnsavedChanges: status !== 'saved' && dirty,
   });
   const normalizedKey = source?.name ?? normalizeKey(key);
-  const keyError = validateKey(normalizedKey, t);
-  const versionError = validateVersion(version, Boolean(source), t);
+  const keyError = validateKey(normalizedKey, pt);
+  const versionError = validateVersion(version, Boolean(source), pt);
   const keyField = getStudioFormFieldProps({
     id: 'static-page-name',
     error: submitted && keyError ? { type: 'validation', message: keyError } : undefined,
@@ -78,12 +80,12 @@ function useCreateDraft(source: Detail | undefined, t: Translator, status: strin
   };
 }
 
-export function useCreateActions(source: Detail | undefined, t: Translator) {
+export function useCreateActions(source: Detail | undefined, pt: Translator) {
   const navigate = useNavigate();
   const invalidate = useStudioTableInvalidation();
   const [status, setStatus] = useState<string>();
   const [pending, setPending] = useState(false);
-  const draft = useCreateDraft(source, t, status);
+  const draft = useCreateDraft(source, pt, status);
   const {
     content,
     version,
@@ -122,7 +124,11 @@ export function useCreateActions(source: Detail | undefined, t: Translator) {
           to: detailPath,
           params: { id: result.page.id },
           state: (previous) =>
-            addStudioCreatedSaveFeedback(previous, 'static-pages', result.page.id),
+            addStudioCreatedSaveFeedback(
+              { ...previous, staticPageReconciliation: result.reconciliationRequired },
+              'static-pages',
+              result.page.id
+            ),
         });
       } else saveFeedback.markFailed(operationId);
     } catch (error) {

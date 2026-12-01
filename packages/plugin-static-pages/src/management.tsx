@@ -51,16 +51,16 @@ const ownershipLabelKeys = [
 function PageOwnership({
   page,
   onReload,
-  t,
+  pt,
 }: {
   page: Detail;
   onReload: () => void;
-  t: Translator;
+  pt: Translator;
 }) {
   const shared = usePluginTranslation('content');
   const labels = {
     ...Object.fromEntries(ownershipLabelKeys.map((key) => [key, shared('ownership.' + key)])),
-    authorEffect: t('transfer.effect'),
+    authorEffect: pt('transfer.effect'),
     transferError: shared('ownership.error'),
   } as OwnershipLabels;
 
@@ -101,32 +101,32 @@ function VariantList({
   variants,
   pending,
   select,
-  t,
+  pt,
 }: {
   variants: Variant[];
   pending: boolean;
   select: (id: string) => Promise<void>;
-  t: Translator;
+  pt: Translator;
 }) {
   return (
-    <section className="space-y-2" aria-label={t('fields.selection')}>
+    <section className="space-y-2" aria-label={pt('fields.selection')}>
       <ul className="divide-y rounded-md border">
         {variants.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
             <div>
-              <p className="font-medium">{versionLabel(item.version, t)}</p>
+              <p className="font-medium">{versionLabel(item.version, pt)}</p>
               <details className="text-sm text-muted-foreground">
-                <summary className="cursor-pointer">{t('fields.technical')}</summary>
+                <summary className="cursor-pointer">{pt('fields.technical')}</summary>
                 <dl>
-                  <dt>{t('fields.mainserverId')}</dt>
+                  <dt>{pt('fields.mainserverId')}</dt>
                   <dd>{item.id}</dd>
-                  <dt>{t('fields.createdAt')}</dt>
+                  <dt>{pt('fields.createdAt')}</dt>
                   <dd>
                     {item.createdAt
                       ? (formatDateTimeInEditorTimeZone(item.createdAt) ?? item.createdAt)
                       : '–'}
                   </dd>
-                  <dt>{t('fields.updatedAt')}</dt>
+                  <dt>{pt('fields.updatedAt')}</dt>
                   <dd>
                     {item.updatedAt
                       ? (formatDateTimeInEditorTimeZone(item.updatedAt) ?? item.updatedAt)
@@ -142,7 +142,7 @@ function VariantList({
                 disabled={pending}
                 onClick={() => void select(item.id)}
               >
-                {t('actions.delete')}
+                {pt('actions.delete')}
               </Button>
             ) : null}
           </li>
@@ -172,13 +172,13 @@ export function StaticPagesManagement({
   variants,
   onReload,
   onDeleted,
-  t,
+  pt,
 }: {
   page: Detail;
   variants: Variant[];
   onReload: () => void;
-  onDeleted: (id: string) => void;
-  t: Translator;
+  onDeleted: (id: string, reconciliationRequired?: boolean) => void;
+  pt: Translator;
 }) {
   const shared = usePluginTranslation('content');
   const [selected, setSelected] = useState<Detail>();
@@ -190,7 +190,7 @@ export function StaticPagesManagement({
     try {
       setSelected(id === page.id ? page : await byId(id));
     } catch {
-      setError(t('error'));
+      setError(pt('error'));
     } finally {
       setPending(false);
     }
@@ -203,14 +203,14 @@ export function StaticPagesManagement({
         method: 'DELETE',
         body: { baseline: selected.fingerprint },
       });
-      if (result.status !== 'deleted') setError(t('outcome.' + result.status));
+      if (result.status !== 'deleted') setError(pt('outcome.' + result.status));
       else {
         const id = selected.id;
         setSelected(undefined);
-        onDeleted(id);
+        onDeleted(id, result.reconciliationRequired);
       }
     } catch (error) {
-      setError(t('outcome.' + writeFailureStatus(error)));
+      setError(pt('outcome.' + writeFailureStatus(error)));
     } finally {
       setPending(false);
     }
@@ -219,19 +219,19 @@ export function StaticPagesManagement({
   const alternative = fallbackVariant(selected, variants);
   return (
     <div className="space-y-5">
-      <PageOwnership page={page} onReload={onReload} t={t} />
-      <VariantList variants={variants} pending={pending} select={select} t={t} />
+      <PageOwnership page={page} onReload={onReload} pt={pt} />
+      <VariantList variants={variants} pending={pending} select={select} pt={pt} />
       {error && !selected ? <p role="alert">{error}</p> : null}
       <StudioDestructiveActionDialog
         open={Boolean(selected)}
-        title={t('delete.title', { version: versionLabel(selected?.version ?? null, t) })}
+        title={pt('delete.title', { version: versionLabel(selected?.version ?? null, pt) })}
         description={
           alternative
-            ? t('delete.fallback', { version: versionLabel(alternative.version, t) })
-            : t('delete.missing')
+            ? pt('delete.fallback', { version: versionLabel(alternative.version, pt) })
+            : pt('delete.missing')
         }
-        confirmLabel={t('actions.delete')}
-        pendingLabel={t('delete.pending')}
+        confirmLabel={pt('actions.delete')}
+        pendingLabel={pt('delete.pending')}
         cancelLabel={shared('ownership.cancel')}
         pending={pending}
         confirmDisabled={Boolean(error)}

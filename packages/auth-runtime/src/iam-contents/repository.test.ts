@@ -1185,6 +1185,7 @@ describe('iam content repository', () => {
         null,
         '00000000-0000-4000-8000-000000000020',
         '00000000-0000-4000-8000-000000000001',
+        null,
       ]
     );
     expect(state.insertContentHistoryMock).toHaveBeenCalledWith(
@@ -1234,9 +1235,9 @@ describe('iam content repository', () => {
 
     const payload = { variantIds: ['8', '9'], lastOperation: 'transfer' };
     expect(state.queryMock).toHaveBeenNthCalledWith(
-      4,
-      expect.stringContaining('SET payload_json = $3::jsonb'),
-      ['instance-1', 'content-1', JSON.stringify(payload)]
+      3,
+      expect.stringContaining('payload_json = COALESCE($7::jsonb, payload_json)'),
+      expect.arrayContaining(['instance-1', 'content-1', JSON.stringify(payload)])
     );
     expect(state.insertContentHistoryMock).toHaveBeenCalledWith(
       { query: state.queryMock },
@@ -1330,6 +1331,7 @@ describe('iam content repository', () => {
         '00000000-0000-4000-8000-000000000030',
         null,
         '00000000-0000-4000-8000-000000000001',
+        null,
       ]
     );
   });

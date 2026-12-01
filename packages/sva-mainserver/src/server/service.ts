@@ -43,7 +43,6 @@ export const writeSvaMainserverConstructionSite = (
 export const recoverSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['recoverConstructionSite']>
 ) => getDefaultService().recoverConstructionSite(...args);
-
 export const getSvaMainserverJob = (...args: Parameters<DefaultService['getJob']>) =>
   getDefaultService().getJob(...args);
 export const listSvaMainserverJobCandidates = (
@@ -296,15 +295,12 @@ export const listSvaMainserverWasteSyncSnapshot = (input: SvaMainserverConnectio
 export const createSvaMainserverWastePickupTimes = (
   input: SvaMainserverConnectionInput & { readonly items: readonly SvaMainserverWasteSyncItem[] }
 ) => getDefaultService().createWastePickupTimes(input);
-
 export const deleteSvaMainserverWastePickupTimes = (
   input: SvaMainserverConnectionInput & { readonly items: readonly SvaMainserverWasteSyncItem[] }
 ) => getDefaultService().deleteWastePickupTimes(input);
-
 export const verifySvaMainserverJobDeleted = (
   ...args: Parameters<DefaultService['verifyJobDeleted']>
 ) => getDefaultService().verifyJobDeleted(...args);
-
 export const listSvaMainserverAppConfiguration: DefaultService['listAppConfiguration'] = (
   ...args
 ) => getDefaultService().listAppConfiguration(...args);
@@ -315,12 +311,9 @@ export const changeSvaMainserverAppConfigurationVariant: DefaultService['changeA
 export const saveSvaMainserverAppConfiguration: DefaultService['saveAppConfiguration'] = (
   ...args
 ) => getDefaultService().saveAppConfiguration(...args);
-
 export const listSvaMainserverStaticPages: DefaultService['listStaticPages'] = (...args) =>
   getDefaultService().listStaticPages(...args);
-
 export const getSvaMainserverStaticPage: DefaultService['getStaticPage'] = (...args) =>
   getDefaultService().getStaticPage(...args);
-
 export const mutateSvaMainserverStaticPage: DefaultService['mutateStaticPage'] = (...args) =>
   getDefaultService().mutateStaticPage(...args);

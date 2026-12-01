@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createStaticPageService } from './service-static-pages.js';
+import { createStaticPageService, staticPageCommandSchema } from './service-static-pages.js';
 
 type Context = Parameters<typeof createStaticPageService>[0];
 const actor = { instanceId: 'test-kommune' };
@@ -165,4 +165,15 @@ describe('legacy HTML variants', () => {
       'StudioStaticPageList',
     ]);
   });
+});
+
+it.each(['0', '0.0', '0.0.0', '00.000.00'])('rejects unreachable minimum version %s', (version) => {
+  expect(
+    staticPageCommandSchema.safeParse({
+      action: 'create',
+      name: 'mitmachen',
+      version,
+      content: '<p>Teilnehmen</p>',
+    }).success
+  ).toBe(false);
 });

@@ -223,7 +223,6 @@ export const transferContentOwnership = async (
       input.targetPrincipal.type === 'account' ? input.targetPrincipal.id : null;
     const targetOwnerOrganizationId =
       input.targetPrincipal.type === 'organization' ? input.targetPrincipal.id : null;
-    const targetOrganizationId = targetOwnerOrganizationId;
     const updatedVariantPayload = input.staticPageVariantIds && current.content_type === 'static-pages.page'
       ? { variantIds: [...input.staticPageVariantIds], lastOperation: 'transfer' }
       : undefined;
@@ -234,25 +233,20 @@ export const transferContentOwnership = async (
            owner_user_id = $4::uuid,
            owner_organization_id = $5::uuid,
            updater_account_id = $6::uuid,
+           payload_json = COALESCE($7::jsonb, payload_json),
            updated_at = NOW()
        WHERE instance_id = $1
          AND id = $2::uuid;`,
       [
         input.instanceId,
         input.contentId,
-        targetOrganizationId,
+        targetOwnerOrganizationId,
         targetOwnerUserId,
         targetOwnerOrganizationId,
         input.actorAccountId,
+        updatedVariantPayload ? JSON.stringify(updatedVariantPayload) : null,
       ]
     );
-
-    if (updatedVariantPayload) {
-      await client.query(
-        'UPDATE iam.contents SET payload_json = $3::jsonb WHERE instance_id = $1 AND id = $2::uuid;',
-        [input.instanceId, input.contentId, JSON.stringify(updatedVariantPayload)]
-      );
-    }
 
     const historyId = await insertContentHistory(client, {
       instanceId: input.instanceId,

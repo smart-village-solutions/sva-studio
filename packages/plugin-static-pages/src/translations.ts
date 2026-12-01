@@ -24,11 +24,11 @@ export const translations = {
         keyRequired: 'Gib einen gültigen Seitenschlüssel ein.',
         keyLength: 'Der Seitenschlüssel darf höchstens 255 Zeichen lang sein.',
         versionRequired: 'Gib eine Mindest-App-Version für die neue Variante ein.',
-        versionFormat: 'Gib bis zu drei durch Punkte getrennte Zahlen ein, zum Beispiel 5.2.0.',
+        versionFormat: 'Gib eine Version größer als 0 ein, zum Beispiel 5.2.0.',
       },
       editor: {
         paragraph: 'Absatz',
-        heading: 'Überschrift',
+        heading: 'Überschrift {{level}}',
         quote: 'Zitat',
         mode: 'Editormodus',
         visual: 'Visuell',
@@ -70,7 +70,7 @@ export const translations = {
         current: 'Aktueller Mainserver-Inhalt',
         checkedMissing: 'Im aktuellen Bestand ist diese Variante nicht vorhanden.',
         reconciliation:
-          'Veröffentlicht. Die Studio-Zuordnung oder Historie konnte noch nicht bestätigt werden.',
+          'Im Mainserver bestätigt. Die Studio-Zuordnung oder Historie ist noch offen.',
         conflict: 'Der Mainserver-Bestand hat sich geändert oder diese Variante besteht bereits.',
         unsupported:
           'Die vorhandene Seite enthält einen Schlüssel oder HTML, den der Editor beim Speichern verändern würde.',
@@ -150,7 +150,7 @@ export const translations = {
       },
       editor: {
         paragraph: 'Paragraph',
-        heading: 'Heading',
+        heading: 'Heading {{level}}',
         quote: 'Quote',
         mode: 'Editor mode',
         visual: 'Visual',
@@ -191,7 +191,7 @@ export const translations = {
         reloaded: 'The current Mainserver state was checked. Your text remains in the editor.',
         current: 'Current Mainserver content',
         checkedMissing: 'This variant is absent from the current Mainserver list.',
-        reconciliation: 'Published. Studio ownership or history could not be confirmed yet.',
+        reconciliation: 'Confirmed in Mainserver. Studio ownership or history is still pending.',
         conflict: 'Mainserver data changed or this variant already exists.',
         unsupported:
           'The existing page contains a key or HTML that the editor would alter on save.',

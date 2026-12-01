@@ -78,8 +78,8 @@ export const request = async <T>(
 export const list = (signal?: AbortSignal) => request<Variant[]>('', { signal });
 export const byId = (id: string, signal?: AbortSignal) =>
   request<Detail>('/' + encodeURIComponent(id), { signal });
-export const versionLabel = (version: string | null, t: Translator) =>
-  version ?? t('variants.standard');
+export const versionLabel = (version: string | null, pt: Translator) =>
+  version ?? pt('variants.standard');
 
 const numericVersion = (version: string | null) =>
   version && /^\d+(?:\.\d+)*$/.test(version) ? version.split('.').map(BigInt) : null;

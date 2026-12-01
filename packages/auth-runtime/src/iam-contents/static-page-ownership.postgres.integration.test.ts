@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import { withExternalContentMutationLock } from './external-content-references.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -114,6 +115,28 @@ describe.skipIf(!databaseUrl)('Static page ownership and journal with PostgreSQL
       ).rows
     ).toEqual([{ summary: 'Inhaber übertragen' }, { summary: 'Inhaber übertragen' }]);
   });
+
+  it('completes parallel page writes without occupying the IAM pool with lock waiters', async () => {
+    const held = new Set<string>();
+    const pages = Array.from({ length: 5 }, () => randomUUID());
+    await Promise.all(
+      [...pages, ...Array.from({ length: 6 }, () => pages[0])].map((referenceId) =>
+        withExternalContentMutationLock({
+          instanceId: tenant,
+          referenceId,
+          execute: async () => {
+            expect(held.has(referenceId)).toBe(false);
+            held.add(referenceId);
+            try {
+              await loadStaticPageOwnership({ instanceId: tenant, sourceEntityId: referenceId });
+            } finally {
+              held.delete(referenceId);
+            }
+          },
+        })
+      )
+    );
+  }, 4_000);
 
   it('persists readback evidence only inside the operation tenant', async () => {
     const operationExternalId = randomUUID();

@@ -27,8 +27,18 @@ function useDetailSaveFeedback(id: string) {
   return feedback;
 }
 
-export function useDetailActions(page: Detail, onReload: () => void) {
+function useVariantNavigation() {
   const navigate = useNavigate();
+  return (id: string, reconciliationRequired?: boolean) =>
+    void navigate({
+      to: detailPath,
+      params: { id },
+      ignoreBlocker: true,
+      state: (previous) => ({ ...previous, staticPageReconciliation: reconciliationRequired }),
+    });
+}
+
+export function useDetailActions(page: Detail, onReload: () => void) {
   const invalidate = useStudioTableInvalidation();
   const {
     status: saveStatus,
@@ -45,7 +55,7 @@ export function useDetailActions(page: Detail, onReload: () => void) {
   const [status, setStatus] = useState<string>();
   const dirty = savedValue !== value;
   const allowed = page.canUpdate && status !== 'unconfirmed' && !pending;
-  const go = (id: string) => void navigate({ to: detailPath, params: { id }, ignoreBlocker: true });
+  const go = useVariantNavigation();
   useStudioEditorLeaveGuard({ enabled: true, hasUnsavedChanges: dirty });
   const publish = async (after?: string) => {
     if (!allowed || !dirty) return;

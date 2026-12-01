@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { toPayloadHash } from '@sva/server-runtime';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import {
   authorizeContentPrimitiveForUser,
@@ -8,9 +8,7 @@ import {
 import type { SvaMainserverInstanceConfig } from '../types.js';
 
 export const staticPageSourceId = (config: SvaMainserverInstanceConfig, name: string) =>
-  createHash('sha256')
-    .update(JSON.stringify([config.graphqlBaseUrl, config.oauthTokenUrl, name]))
-    .digest('hex');
+  toPayloadHash(JSON.stringify([config.graphqlBaseUrl, config.oauthTokenUrl, name]));
 
 export type StaticPageOwnership = Awaited<ReturnType<typeof loadStaticPageOwnership>>;
 

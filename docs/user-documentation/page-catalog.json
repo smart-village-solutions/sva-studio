@@ -719,6 +719,16 @@
       "titleKey": "static-pages.navigation.title"
     },
     {
+      "id": "static-pages.content.list",
+      "path": "/admin/static-pages",
+      "pageType": "list",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "static-pages"
+      },
+      "titleKey": "static-pages.navigation.title"
+    },
+    {
       "id": "surveys.content.create",
       "path": "/admin/surveys/new",
       "pageType": "create",

@@ -1,4 +1,5 @@
 import { useSearch } from '@tanstack/react-router';
+import { useId } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Input,
@@ -17,11 +18,11 @@ import { useCreateActions } from './create-actions.js';
 function CreateFields({
   actions,
   source,
-  t,
+  pt,
 }: {
   actions: ReturnType<typeof useCreateActions>;
   source?: Detail;
-  t: Translator;
+  pt: Translator;
 }) {
   const {
     key,
@@ -36,11 +37,11 @@ function CreateFields({
   } = actions;
   return (
     <>
-      <StudioDetailCard title={t('create.contentSection')}>
+      <StudioDetailCard title={pt('create.contentSection')}>
         <StudioField
           {...keyField}
-          label={t('fields.name')}
-          description={t('create.keyHelp')}
+          label={pt('fields.name')}
+          description={pt('create.keyHelp')}
           required
         >
           <Input
@@ -68,11 +69,11 @@ function CreateFields({
             setContent(next);
           }}
           disabled={locked}
-          t={t}
+          pt={pt}
         />
-        <Preview html={content} t={t} />
+        <Preview html={content} pt={pt} />
       </StudioDetailCard>
-      <CreateVersionField actions={actions} source={source} t={t} />
+      <CreateVersionField actions={actions} source={source} pt={pt} />
     </>
   );
 }
@@ -80,19 +81,19 @@ function CreateFields({
 function CreateVersionField({
   actions,
   source,
-  t,
+  pt,
 }: {
   actions: ReturnType<typeof useCreateActions>;
   source?: Detail;
-  t: Translator;
+  pt: Translator;
 }) {
   const { version, setVersion, versionField, versionInput, locked, leaveGuard } = actions;
   return (
-    <StudioDetailCard title={t('create.versionSection')}>
+    <StudioDetailCard title={pt('create.versionSection')}>
       <StudioField
         {...versionField}
-        label={t('fields.version')}
-        description={t(source ? 'create.copyVersionHelp' : 'create.versionHelp')}
+        label={pt('fields.version')}
+        description={pt(source ? 'create.copyVersionHelp' : 'create.versionHelp')}
         required={Boolean(source)}
       >
         <Input
@@ -113,21 +114,21 @@ function CreateVersionField({
   );
 }
 
-function CreateForm({ source, t }: { source?: Detail; t: Translator }) {
-  const actions = useCreateActions(source, t);
+function CreateForm({ source, pt }: { source?: Detail; pt: Translator }) {
+  const actions = useCreateActions(source, pt);
   const { status, pending, locked, saveFeedback, publish, checkCreated } = actions;
   return (
     <StudioDetailPageTemplate
-      title={t('actions.create')}
-      actions={<Back t={t} />}
-      description={t('create.effect')}
+      title={pt('actions.create')}
+      actions={<Back pt={pt} />}
+      description={pt('create.effect')}
       primaryAction={
         <StudioSaveButton
           type="submit"
           form="static-page-create"
           disabled={locked}
           status={saveFeedback.status}
-          labels={publishLabels(t, 'publish')}
+          labels={publishLabels(pt, 'publish')}
         />
       }
     >
@@ -143,28 +144,32 @@ function CreateForm({ source, t }: { source?: Detail; t: Translator }) {
         <PublishResult
           status={status}
           pending={pending}
-          t={t}
+          pt={pt}
           onCheck={status === 'unconfirmed' ? () => void checkCreated() : undefined}
         />
-        <CreateFields actions={actions} source={source} t={t} />
+        <CreateFields actions={actions} source={source} pt={pt} />
       </form>
     </StudioDetailPageTemplate>
   );
 }
 
-function CopyForm({ id, t }: { id: string; t: Translator }) {
-  const query = useStudioTableQuery(['static-pages', id], (signal) => byId(id, signal));
-  if (query.state === 'loading') return <StudioLoadingState>{t('loading')}</StudioLoadingState>;
-  if (!query.data?.canCopy || query.error) return <StudioErrorState>{t('error')}</StudioErrorState>;
-  return <CreateForm source={query.data} t={t} />;
+function CopyForm({ id, pt }: { id: string; pt: Translator }) {
+  const copySession = useId();
+  const query = useStudioTableQuery(['static-pages', id, 'copy', copySession], (signal) =>
+    byId(id, signal)
+  );
+  if (query.state === 'loading') return <StudioLoadingState>{pt('loading')}</StudioLoadingState>;
+  if (!query.data?.canCopy || query.error)
+    return <StudioErrorState>{pt('error')}</StudioErrorState>;
+  return <CreateForm source={query.data} pt={pt} />;
 }
 
 export function StaticPagesCreate() {
-  const t = usePluginTranslation('static-pages');
+  const pt = usePluginTranslation('static-pages');
   const search = useSearch({ strict: false }) as { sourceId?: unknown };
   return typeof search.sourceId === 'string' && /^[1-9]\d*$/.test(search.sourceId) ? (
-    <CopyForm id={search.sourceId} t={t} />
+    <CopyForm id={search.sourceId} pt={pt} />
   ) : (
-    <CreateForm t={t} />
+    <CreateForm pt={pt} />
   );
 }

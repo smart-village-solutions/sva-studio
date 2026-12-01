@@ -33,6 +33,7 @@ const fixture = vi.hoisted(() => {
     refetch: vi.fn(),
     queryState: 'ready',
     queryError: false,
+    locationState: {} as Record<string, unknown>,
     canCreate: false,
     search: {} as { sourceId?: string },
   };
@@ -53,7 +54,11 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
-  useLocation: () => ({}),
+  useLocation: ({
+    select,
+  }: {
+    select: (location: { state: Record<string, unknown> }) => unknown;
+  }) => select({ state: fixture.locationState }),
   useNavigate: () => fixture.navigate,
   useParams: () => ({ id: '12' }),
   useSearch: () => fixture.search,
@@ -148,6 +153,7 @@ afterEach(() => {
   fixture.refetch.mockClear();
   fixture.queryState = 'ready';
   fixture.queryError = false;
+  fixture.locationState = {};
   fixture.canCreate = false;
   fixture.detail.canEditHtml = true;
   fixture.detail.variants[1].canDelete = true;
@@ -534,4 +540,10 @@ it('leaves untouched drafts out of the way when switching variants', () => {
   });
   expect(fixture.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { id: '11' } }));
   expect(screen.queryByText('static-pages.switch.title')).toBeNull();
+});
+
+it('shows a pending Studio follow-up after returning to the list', () => {
+  fixture.locationState = { staticPageReconciliation: true };
+  render(<StaticPagesList />);
+  expect(screen.getByText('static-pages.outcome.reconciliation')).toBeTruthy();
 });

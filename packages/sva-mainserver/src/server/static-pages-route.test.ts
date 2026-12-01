@@ -206,6 +206,13 @@ describe('static page authorization', () => {
     expect(mocks.provider).not.toHaveBeenCalled();
   });
 
+  it('requires update scope for every variant before offering a copy', async () => {
+    mocks.authorize.mockImplementation(authorizer('own'));
+    mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8'] });
+    const result = await dispatch(request('/8', 'GET'));
+    expect(await result?.json()).toMatchObject({ data: { canUpdate: true, canCopy: false } });
+  });
+
   it('previews the same sanitized HTML used on writes', async () => {
     const response = await dispatch(
       request('/preview', 'POST', { content: '<p>Text</p><script>removed</script>' })

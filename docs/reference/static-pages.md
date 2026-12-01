@@ -19,3 +19,5 @@ Lesen, Erstellen, Bearbeiten und Löschen haben eigene Plugin-Actions. Für Bear
 Der Mainserver bleibt führend für HTML, IDs und Varianten. Studio autorisiert Änderungen anhand einer instanzgebundenen Seitenreferenz mit bestätigten Varianten-IDs. Vorlage und Löschziel werden frisch gelesen. Der Mainserver wird nach einem Schreibvorgang unabhängig rückgelesen. Bei unklarem Ausgang prüft die Redaktion den aktuellen Bestand. Ein Fresh Read erkennt bereits sichtbare Änderungen. Eine Fremdänderung zwischen Vergleich und Mutation kann weiterhin eintreten.
 
 Bestätigte Ablehnungen lassen den Entwurf zur Korrektur offen. Bei einem bestätigten Mainserver-Schreibvorgang mit ausstehendem Studio-Nachlauf bleibt der Vorgang im vorhandenen Mutationsjournal nachvollziehbar.
+
+Bestands-HTML, das der visuelle Editor verändern würde, öffnet Studio schreibgeschützt in der HTML-Ansicht. Eine Kopie lädt den aktuellen Mainserver-Stand als Vorlage. Mindest-App-Versionen müssen größer als null sein.

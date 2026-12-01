@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
@@ -16,28 +16,32 @@ export function Editor({
   value,
   setValue,
   disabled,
-  t,
+  pt,
 }: {
   value: string;
   setValue: (value: string) => void;
   disabled: boolean;
-  t: Translator;
+  pt: Translator;
 }) {
   const rt = usePluginTranslation('static-pages');
   return (
     <section className="space-y-2" aria-labelledby="static-page-content-label">
       <h2 id="static-page-content-label" className="text-sm font-medium">
-        {t('fields.body')}
+        {pt('fields.body')}
       </h2>
       <RichTextHtmlEditor
         id="static-page-content"
         labelId="static-page-content-label"
         value={value}
         disabled={disabled}
+        preserveMarkup
         onChange={setValue}
         blockTypeOptions={[
           { value: 'paragraph', label: rt('editor.paragraph') },
-          { value: 'heading-2', label: rt('editor.heading') },
+          ...([1, 2, 3, 4, 5, 6] as const).map((level) => ({
+            value: `heading-${level}` as const,
+            label: rt('editor.heading', { level }),
+          })),
           { value: 'blockquote', label: rt('editor.quote') },
         ]}
         toolbarLabels={{
@@ -61,7 +65,7 @@ export function Editor({
   );
 }
 
-export function Preview({ html, t }: { html: string; t: Translator }) {
+export function Preview({ html, pt }: { html: string; pt: Translator }) {
   const [preview, setPreview] = useState<{ source: string; content: string }>();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -81,14 +85,14 @@ export function Preview({ html, t }: { html: string; t: Translator }) {
     }
   };
   return (
-    <section className="space-y-3" aria-label={t('preview')}>
+    <section className="space-y-3" aria-label={pt('preview')}>
       <Button type="button" variant="tertiary" disabled={pending} onClick={() => void load()}>
-        {t('preview')}
+        {pt('preview')}
       </Button>
-      {failed ? <StudioErrorState>{t('error')}</StudioErrorState> : null}
+      {failed ? <StudioErrorState>{pt('error')}</StudioErrorState> : null}
       {preview?.source === html ? (
         <iframe
-          title={t('preview')}
+          title={pt('preview')}
           sandbox=""
           className="min-h-72 w-full rounded-md border bg-white"
           srcDoc={preview.content}
@@ -98,42 +102,49 @@ export function Preview({ html, t }: { html: string; t: Translator }) {
   );
 }
 
-export const Back = ({ t }: { t: Translator }) => (
+export const Back = ({ pt }: { pt: Translator }) => (
   <Button asChild variant="secondary">
-    <Link to={base}>{t('actions.back')}</Link>
+    <Link to={base}>{pt('actions.back')}</Link>
   </Button>
 );
 
-export const publishLabels = (t: Translator, action: 'update' | 'publish') => ({
-  idle: t(`actions.${action}`),
-  saving: t('actions.publishing'),
-  saved: t('actions.published'),
+export const publishLabels = (pt: Translator, action: 'update' | 'publish') => ({
+  idle: pt(`actions.${action}`),
+  saving: pt('actions.publishing'),
+  saved: pt('actions.published'),
 });
 
 export function PublishResult({
   status,
   onCheck,
   pending,
-  t,
+  pt,
 }: {
   status?: string;
   onCheck?: () => void;
   pending: boolean;
-  t: Translator;
+  pt: Translator;
 }) {
   if (!status || status === 'saved') return null;
   const isPositive = status === 'reloaded' || status === 'reconciliation';
   return (
     <StudioPersistentActionResult
       kind={isPositive ? 'success' : 'error'}
-      title={t(`outcome.${status}`)}
+      title={pt(`outcome.${status}`)}
       actions={
         onCheck ? (
           <Button type="button" variant="secondary" disabled={pending} onClick={onCheck}>
-            {t('actions.refresh')}
+            {pt('actions.refresh')}
           </Button>
         ) : undefined
       }
     />
   );
+}
+
+export function ReconciliationNotice({ pt }: { pt: Translator }) {
+  const state = useLocation({ select: (location) => location.state });
+  return state && 'staticPageReconciliation' in state && state.staticPageReconciliation === true ? (
+    <PublishResult status="reconciliation" pending={false} pt={pt} />
+  ) : null;
 }

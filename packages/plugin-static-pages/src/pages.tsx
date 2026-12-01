@@ -1,3 +1,4 @@
+import { ReconciliationNotice } from './editor-controls.js';
 import { Link } from '@tanstack/react-router';
 import {
   formatDateTimeInEditorTimeZone,
@@ -33,11 +34,11 @@ import {
 function VariantTable({
   items,
   variants,
-  t,
+  pt,
 }: {
   items: Variant[];
   variants: Variant[];
-  t: Translator;
+  pt: Translator;
 }) {
   const latest = new Map<string, Variant>();
   for (const variant of [...variants].sort(byNewestVersion)) {
@@ -45,11 +46,11 @@ function VariantTable({
   }
   return (
     <StudioDataTable
-      ariaLabel={t('navigation.title')}
+      ariaLabel={pt('navigation.title')}
       columns={[
         {
           id: 'key',
-          header: t('fields.name'),
+          header: pt('fields.name'),
           cell: (item) => (
             <Link
               className="font-medium underline underline-offset-2"
@@ -62,19 +63,19 @@ function VariantTable({
         },
         {
           id: 'version',
-          header: t('fields.version'),
+          header: pt('fields.version'),
           cell: (item) => (
             <div className="flex flex-wrap items-center gap-2">
-              {versionLabel(item.version, t)}
+              {versionLabel(item.version, pt)}
               {latest.get(item.name)?.id === item.id ? (
-                <Badge variant="secondary">{t('variants.latest')}</Badge>
+                <Badge variant="secondary">{pt('variants.latest')}</Badge>
               ) : null}
             </div>
           ),
         },
         {
           id: 'updatedAt',
-          header: t('fields.updatedAt'),
+          header: pt('fields.updatedAt'),
           cell: (item) =>
             item.updatedAt
               ? (formatDateTimeInEditorTimeZone(item.updatedAt) ?? item.updatedAt)
@@ -85,18 +86,18 @@ function VariantTable({
       getRowId={(item) => item.id}
       sorting={{ mode: 'disabled' }}
       selectionMode="none"
-      emptyState={<StudioEmptyState>{t('empty')}</StudioEmptyState>}
+      emptyState={<StudioEmptyState>{pt('empty')}</StudioEmptyState>}
       rowActions={(item) => (
         <Button asChild size="sm" variant="secondary">
           <Link to="/admin/static-pages/$id" params={{ id: item.id }}>
-            {t('actions.open')}
+            {pt('actions.open')}
           </Link>
         </Button>
       )}
       labels={{
-        actionsColumn: t('fields.actions'),
-        selectionColumn: t('fields.name'),
-        loading: t('loading'),
+        actionsColumn: pt('fields.actions'),
+        selectionColumn: pt('fields.name'),
+        loading: pt('loading'),
         selectAllRows: (label) => label,
         selectRow: ({ label }) => label,
       }}
@@ -105,7 +106,7 @@ function VariantTable({
 }
 
 export const StaticPagesList = () => {
-  const t = usePluginTranslation('static-pages');
+  const pt = usePluginTranslation('static-pages');
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
@@ -123,43 +124,44 @@ export const StaticPagesList = () => {
 
   return (
     <StudioOverviewPageTemplate
-      title={t('navigation.title')}
+      title={pt('navigation.title')}
       primaryAction={
         canCreate ? (
           <Button asChild>
-            <Link to="/admin/static-pages/new">{t('actions.create')}</Link>
+            <Link to="/admin/static-pages/new">{pt('actions.create')}</Link>
           </Button>
         ) : undefined
       }
       toolbar={
         <div className="flex flex-wrap gap-3">
-          <StudioField id="static-pages-search" label={t('fields.search')}>
+          <StudioField id="static-pages-search" label={pt('fields.search')}>
             <Input
               id="static-pages-search"
               value={search}
               onChange={(event) => setSearch(event.currentTarget.value)}
             />
           </StudioField>
-          <StudioField id="static-pages-filter" label={t('fields.filter')}>
+          <StudioField id="static-pages-filter" label={pt('fields.filter')}>
             <Select
               id="static-pages-filter"
               value={versionFilter}
               onChange={(event) => setVersionFilter(event.currentTarget.value as VersionFilter)}
             >
-              <option value="all">{t('variants.all')}</option>
-              <option value="standard">{t('variants.standard')}</option>
-              <option value="versioned">{t('variants.versioned')}</option>
+              <option value="all">{pt('variants.all')}</option>
+              <option value="standard">{pt('variants.standard')}</option>
+              <option value="versioned">{pt('variants.versioned')}</option>
             </Select>
           </StudioField>
         </div>
       }
     >
-      {query.state === 'loading' ? <StudioLoadingState>{t('loading')}</StudioLoadingState> : null}
+      <ReconciliationNotice pt={pt} />
+      {query.state === 'loading' ? <StudioLoadingState>{pt('loading')}</StudioLoadingState> : null}
       {query.error ? (
-        <StudioErrorState onRetry={() => void query.refetch()}>{t('error')}</StudioErrorState>
+        <StudioErrorState onRetry={() => void query.refetch()}>{pt('error')}</StudioErrorState>
       ) : null}
       {query.state === 'ready' ? (
-        <VariantTable items={items} variants={query.data ?? []} t={t} />
+        <VariantTable items={items} variants={query.data ?? []} pt={pt} />
       ) : null}
     </StudioOverviewPageTemplate>
   );

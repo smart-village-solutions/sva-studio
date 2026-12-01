@@ -1,14 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  beginMainserverMutationJournal,
-  finalizeMainserverMutationJournal,
-  staticPagesContentType,
   listStaticPageOwnershipTargets,
   loadStaticPageOwnership,
   readConfiguredPluginTenantAccess,
   recordStaticPageMutation,
   resolveActorAccountIdWithProvision,
-  resolveMutationPrincipalContext,
   transferStaticPageOwnership,
   validateCsrf,
   withAuthenticatedUser,
@@ -18,13 +14,10 @@ import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
 import { createSdkLogger } from '@sva/server-runtime';
 import { z } from 'zod';
 import { loadSvaMainserverInstanceConfig } from './config-store.js';
-import {
-  getSvaMainserverStaticPage,
-  listSvaMainserverStaticPages,
-  mutateSvaMainserverStaticPage,
-} from './service.js';
+import { getSvaMainserverStaticPage, listSvaMainserverStaticPages } from './service.js';
 import { staticPageCommandSchema } from './service-internals/service-static-pages.js';
 import { authorizeStaticPage, staticPageSourceId } from './static-pages-state.js';
+import { writeStaticPage, canUpdateFamily, exactOwnership } from './static-pages-write.js';
 
 const routePattern =
   /^\/api\/v1\/mainserver\/static-pages(?:\/([1-9]\d*)(?:\/(targets|transfer))?)?$/;
@@ -38,26 +31,21 @@ type RequestContext = Parameters<Parameters<typeof withAuthenticatedUser>[1]>[0]
 type Connection = Parameters<typeof listSvaMainserverStaticPages>[0];
 type Entry = NonNullable<Awaited<ReturnType<typeof getSvaMainserverStaticPage>>>;
 type Ownership = Awaited<ReturnType<typeof loadStaticPageOwnership>>;
-type Command = z.output<typeof staticPageCommandSchema>;
-
-const principalOwner = (
-  context: Extract<
-    Awaited<ReturnType<typeof resolveMutationPrincipalContext>>,
-    { ok: true }
-  >['context']
-) =>
-  ({
-    type: context.actingPrincipalType === 'organization' ? 'organization' : 'account',
-    id: context.actingPrincipalId,
-  }) as const;
+type TransferTarget = z.output<typeof targetSchema>;
 
 const matchingFamily = (
   list: Awaited<ReturnType<typeof listSvaMainserverStaticPages>>,
   name: string
 ) => list.filter((entry) => entry.name === name);
 
-const exactOwnership = (ownership: Ownership, id: string) =>
-  ownership?.variantIds.includes(id) ? ownership : undefined;
+const isCreate = <T extends { action: string } | TransferTarget>(data: T) =>
+  'action' in data && data.action === 'create';
+
+const hasConflictingCase = (pages: readonly { name: string }[], name: string) =>
+  pages.some((page) => page.name.toLowerCase() === name && page.name !== name);
+
+const completeOwnership = (family: readonly { id: string }[], ownership: Ownership) =>
+  family.every((item) => ownership?.variantIds.includes(item.id)) ? ownership : undefined;
 
 const listTargets = (request: Request, instanceId: string, ownership: Ownership) => {
   const params = new URL(request.url).searchParams;
@@ -88,18 +76,17 @@ async function read(
     instanceId: connection.instanceId,
     sourceEntityId: staticPageSourceId(connection.staticPageConfig, entry.name),
   });
-  const familyOwnership = family.every((item) => ownership?.variantIds.includes(item.id))
-    ? ownership
-    : undefined;
+  const familyOwnership = completeOwnership(family, ownership);
   const transfer = await authorizeStaticPage(ctx, 'transfer', ownership?.id ?? id, familyOwnership);
   if (subroute === 'targets') {
     return transfer.ok
-      ? json(await listTargets(request, connection.instanceId, familyOwnership))
+      ? json(await listTargets(request, connection.instanceId, ownership))
       : new Response(null, { status: transfer.status });
   }
-  const [update, create, variants] = await Promise.all([
+  const [update, create, familyCanUpdate, variants] = await Promise.all([
     authorizeStaticPage(ctx, 'update', id, exactOwnership(ownership, id)),
     authorizeStaticPage(ctx, 'create'),
+    canUpdateFamily(ctx, family, ownership),
     Promise.all(
       family.map(async (item) => ({
         ...item,
@@ -113,7 +100,7 @@ async function read(
     ...entry,
     variants,
     canUpdate: update.ok && entry.canEditHtml,
-    canCopy: create.ok && update.ok && entry.canEditHtml,
+    canCopy: create.ok && update.ok && familyCanUpdate && entry.canEditHtml,
     canTransfer: transfer.ok,
     owner: familyOwnership?.owner ?? null,
     ownerDisplayName: familyOwnership?.ownerDisplayName ?? null,
@@ -164,11 +151,7 @@ async function mutate(
       if (routeId && current?.name !== name) return new Response(null, { status: 409 });
 
       const pages = await listSvaMainserverStaticPages(connection);
-      if (
-        'action' in data &&
-        data.action === 'create' &&
-        pages.some((page) => page.name.toLowerCase() === name && page.name !== name)
-      ) {
+      if (isCreate(data) && hasConflictingCase(pages, name)) {
         return json({ status: 'conflict' });
       }
       const family = matchingFamily(pages, name);
@@ -184,45 +167,12 @@ async function mutate(
         actorAccountId,
         actorDisplayName: ctx.user.displayName ?? ctx.user.username ?? ctx.user.id,
       };
-      if (!('action' in data) && current) {
-        const familyOwnership = family.every((item) => ownership?.variantIds.includes(item.id))
-          ? ownership
-          : undefined;
-        const access = await authorizeStaticPage(
-          ctx,
-          'transfer',
-          ownership?.id ?? current.id,
-          familyOwnership
-        );
-        if (!access.ok) return new Response(null, { status: access.status });
-        const variantIds = family.map((item) => item.id);
-        if (!variantIds.includes(current.id)) return new Response(null, { status: 409 });
-        if (ownership) {
-          await transferStaticPageOwnership({
-            instanceId: connection.instanceId,
-            ...actor,
-            contentId: ownership.id,
-            expectedSourcePrincipal: ownership.owner,
-            targetPrincipal: data,
-            staticPageVariantIds: variantIds,
-          });
-        } else {
-          await recordStaticPageMutation({
-            ...identity,
-            ...actor,
-            name,
-            operation: 'adopt',
-            variantId: current.id,
-            variantIds,
-            version: current.version,
-            mutationRef: randomUUID(),
-            initialOwner: data,
-          });
-        }
-        return json({ status: 'transferred' });
+      if (!('action' in data)) {
+        return current
+          ? transferOwnership(ctx, identity, actor, current, family, ownership, data)
+          : new Response(null, { status: 400 });
       }
-      if (!('action' in data)) return new Response(null, { status: 400 });
-      return write(ctx, connection, data, current, family, ownership, {
+      return writeStaticPage(ctx, connection, data, current, family, ownership, {
         ...identity,
         ...actor,
         name,
@@ -231,169 +181,47 @@ async function mutate(
   });
 }
 
-async function write(
+async function transferOwnership(
   ctx: RequestContext,
-  connection: Connection,
-  command: Command,
-  current: Entry | null,
-  family: Awaited<ReturnType<typeof listSvaMainserverStaticPages>>,
+  identity: { instanceId: string; sourceEntityId: string },
+  actor: { actorAccountId: string; actorDisplayName: string },
+  current: Entry,
+  family: readonly { id: string }[],
   ownership: Ownership,
-  identity: {
-    instanceId: string;
-    sourceEntityId: string;
-    actorAccountId: string;
-    actorDisplayName: string;
-    name: string;
-  }
+  target: TransferTarget
 ) {
   const access = await authorizeStaticPage(
     ctx,
-    command.action,
-    current?.id,
-    current ? exactOwnership(ownership, current.id) : undefined
+    'transfer',
+    ownership?.id ?? current.id,
+    completeOwnership(family, ownership)
   );
   if (!access.ok) return new Response(null, { status: access.status });
-  if (command.action === 'create' && family.length) {
-    const canEdit = await Promise.all(
-      family.map((item) =>
-        authorizeStaticPage(ctx, 'update', item.id, exactOwnership(ownership, item.id))
-      )
-    );
-    if (canEdit.some((result) => !result.ok)) return new Response(null, { status: 403 });
-  }
-  const principal = await resolveMutationPrincipalContext({
-    ...connection,
-    actorAccountId: identity.actorAccountId,
-  });
-  if (!principal.ok) return new Response(null, { status: 403 });
-  const operationExternalId = randomUUID();
-  const journal = { instanceId: identity.instanceId, operationExternalId };
-  const initialOwner =
-    command.action === 'create' && family.length === 0
-      ? principalOwner(principal.context)
-      : undefined;
-  try {
-    await beginMainserverMutationJournal({
-      ...journal,
-      actorAccountId: identity.actorAccountId,
-      activeOrganizationId: connection.activeOrganizationId,
-      actingPrincipalType: principal.context.actingPrincipalType,
-      actingPrincipalId: principal.context.actingPrincipalId,
-      credentialSource: principal.context.credentialSource,
-      credentialFingerprint: principal.context.credentialFingerprint,
-      actionId: 'static-pages.' + command.action,
-      contentType: staticPagesContentType,
-      contentId: ownership?.id,
-      authorizationMode: 'exact',
-      resolverMode: 'automatic',
-      preimage: {
-        sourceEntityId: identity.sourceEntityId,
-        name: identity.name,
-        version: command.action === 'create' ? (command.version ?? null) : current?.version,
-        variantId: current?.id,
-        fingerprint: current?.fingerprint,
-        variantIds: ownership?.variantIds,
-        currentOwner: ownership?.owner,
-        initialOwner,
-      },
+  const variantIds = family.map((item) => item.id);
+  if (!variantIds.includes(current.id)) return new Response(null, { status: 409 });
+  if (ownership) {
+    await transferStaticPageOwnership({
+      instanceId: identity.instanceId,
+      ...actor,
+      contentId: ownership.id,
+      expectedSourcePrincipal: ownership.owner,
+      targetPrincipal: target,
+      staticPageVariantIds: variantIds,
     });
-  } catch {
-    logger.warn('Static page mutation journal could not be opened', { operationExternalId });
-    return json({ status: 'unavailable' });
-  }
-
-  const result = await mutateSvaMainserverStaticPage(
-    {
-      ...connection,
-      actingPrincipalType: principal.context.actingPrincipalType,
-      credentialFingerprint: principal.context.credentialFingerprint,
-    },
-    command
-  ).catch(() => ({ status: 'unconfirmed' }) as const);
-  if (result.status !== 'saved' && result.status !== 'deleted') {
-    const unknown = result.status === 'unconfirmed';
-    try {
-      await finalizeMainserverMutationJournal({
-        ...journal,
-        providerOutcome: unknown ? 'unknown' : 'failed',
-        reconciliationStatus: unknown ? 'reconciliation_required' : 'failed',
-        completedSteps: [],
-        lastErrorCode: result.status,
-      });
-    } catch {
-      logger.warn('Static page mutation outcome could not be journaled', { operationExternalId });
-    }
-    return json(result);
-  }
-
-  const id = result.status === 'saved' ? result.page.id : result.id;
-  const knownIds = (ownership?.variantIds ?? []).filter(
-    (variantId) =>
-      family.some((item) => item.id === variantId) &&
-      !(result.status === 'deleted' && variantId === id)
-  );
-  if (command.action === 'create' && (initialOwner || (ownership?.owner && knownIds.length))) {
-    knownIds.push(id);
-  }
-  const confirmed = {
-    ...journal,
-    providerOutcome: 'succeeded' as const,
-    completedSteps: ['provider_readback'],
-  };
-  try {
-    await requireJournalUpdate({
-      ...confirmed,
-      reconciliationStatus: 'reconciliation_required',
-      metadata: {
-        confirmedVariantId: id,
-        confirmedFingerprint: result.status === 'saved' ? result.page.fingerprint : undefined,
-        confirmedVariantIds: knownIds,
-      },
-    });
-    if (
-      initialOwner &&
-      ownership &&
-      (ownership.owner?.type !== initialOwner.type || ownership.owner.id !== initialOwner.id)
-    ) {
-      await transferStaticPageOwnership({
-        instanceId: identity.instanceId,
-        actorAccountId: identity.actorAccountId,
-        actorDisplayName: identity.actorDisplayName,
-        contentId: ownership.id,
-        expectedSourcePrincipal: ownership.owner,
-        targetPrincipal: initialOwner,
-        staticPageVariantIds: [id],
-      });
-    }
-    const contentId = await recordStaticPageMutation({
+  } else {
+    await recordStaticPageMutation({
       ...identity,
-      operation: command.action,
-      variantId: id,
-      variantIds: knownIds,
-      version: result.status === 'saved' ? result.page.version : (current?.version ?? null),
-      mutationRef: operationExternalId,
-      initialOwner,
-      currentOwner: ownership?.owner,
-      currentOwnerDisplayName: ownership?.ownerDisplayName,
+      ...actor,
+      name: current.name,
+      operation: 'adopt',
+      variantId: current.id,
+      variantIds,
+      version: current.version,
+      mutationRef: randomUUID(),
+      initialOwner: target,
     });
-    await requireJournalUpdate({
-      ...confirmed,
-      contentId,
-      reconciliationStatus: 'complete',
-      completedSteps: [...confirmed.completedSteps, 'studio_metadata'],
-    });
-  } catch {
-    logger.warn('Static page mutation metadata needs reconciliation', { operationExternalId });
-    return json({ ...result, reconciliationRequired: true });
   }
-  return json(result);
-}
-
-async function requireJournalUpdate(
-  input: Parameters<typeof finalizeMainserverMutationJournal>[0]
-) {
-  if (!(await finalizeMainserverMutationJournal(input)))
-    throw new Error('static_page_journal_missing');
+  return json({ status: 'transferred' });
 }
 
 async function preview(request: Request, ctx: RequestContext) {

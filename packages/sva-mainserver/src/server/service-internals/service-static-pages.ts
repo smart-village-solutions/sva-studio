@@ -19,20 +19,22 @@ const metadataSchema = z.object({
   createdAt: z.string().nullable(),
 });
 const htmlSchema = metadataSchema.extend({ content: z.string().nullable() });
+const nameSchema = z
+  .string()
+  .max(255)
+  .regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/);
 const contentSchema = z.string().max(65_535);
 const fingerprintSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const baseCommand = { id: idSchema, baseline: fingerprintSchema };
 export const staticPageCommandSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('create'),
-    name: z
-      .string()
-      .max(255)
-      .regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/),
+    name: nameSchema,
     version: z
       .string()
       .max(60)
       .regex(/^\d{1,15}(?:\.\d{1,15}){0,2}$/)
+      .regex(/[1-9]/)
       .nullable(),
     content: contentSchema,
   }),
@@ -98,7 +100,7 @@ const present = (page: Html): Detail => {
     ...metadata,
     content: safe,
     fingerprint: fingerprint(page),
-    canEditHtml: safe === (content ?? ''),
+    canEditHtml: safe === (content ?? '') && nameSchema.safeParse(page.name).success,
   };
 };
 
@@ -148,92 +150,103 @@ export const createStaticPageService = (context: Context) => {
           )
         )
           return { status: 'conflict' };
-        return write(input, config, parsed, undefined);
+        return write(context, readAll, input, config, parsed, undefined);
       }
 
       const current = (await readAll(input, config)).find((page) => page.id === parsed.id);
       if (!current) return { status: 'missing' };
       if (fingerprint(current) !== parsed.baseline) return { status: 'conflict' };
-      if (parsed.action === 'delete') return remove(input, config, current.id);
-      if (!present(current).canEditHtml || !/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(current.name)) {
+      if (parsed.action === 'delete') return remove(context, listAll, input, config, current.id);
+      if (!present(current).canEditHtml) {
         return { status: 'unsupported' };
       }
-      return write(input, config, { ...current, content: parsed.content }, current.id);
+      return write(
+        context,
+        readAll,
+        input,
+        config,
+        { ...current, content: parsed.content },
+        current.id
+      );
     },
   };
-
-  async function write(
-    input: Connection,
-    config: Awaited<ReturnType<typeof configFor>>,
-    target: Pick<Html, 'name' | 'version'> & { content: string },
-    id: string | undefined
-  ): Promise<Outcome> {
-    const content = sanitizeRichTextHtml(target.content);
-    let responseId = id;
-    let acknowledged = false;
-    try {
-      const response = writeResponse.parse(
-        await context.executeGraphqlWithConfig<unknown>(
-          {
-            ...input,
-            document: writeDocument,
-            operationName: 'StudioStaticPageWrite',
-            allowRetry: false,
-            variables: { id, name: target.name, version: target.version, content },
-          },
-          config
-        )
-      );
-      responseId = response.createOrUpdateStaticContent.id;
-      acknowledged = id === undefined || responseId === id;
-    } catch {
-      // The response can fail after commit. The independent read must still run.
-    }
-
-    try {
-      const matching = (await readAll(input, config)).find((page) => page.id === responseId);
-      if (
-        acknowledged &&
-        matching?.name === target.name &&
-        matching.version === target.version &&
-        matching.content === content
-      )
-        return { status: 'saved', page: present(matching) };
-    } catch {
-      // An unavailable or malformed readback cannot establish the outcome.
-    }
-    return { status: 'unconfirmed' };
-  }
-
-  async function remove(
-    input: Connection,
-    config: Awaited<ReturnType<typeof configFor>>,
-    id: string
-  ): Promise<Outcome> {
-    let acknowledged = false;
-    try {
-      const response = deleteResponse.parse(
-        await context.executeGraphqlWithConfig<unknown>(
-          {
-            ...input,
-            document: deleteDocument,
-            operationName: 'StudioStaticPageDelete',
-            allowRetry: false,
-            variables: { id },
-          },
-          config
-        )
-      );
-      acknowledged = response.destroyRecord.id === id;
-    } catch {
-      // A transport error does not establish that the entry still exists.
-    }
-    try {
-      const existing = (await listAll(input, config)).some((page) => page.id === id);
-      if (acknowledged && !existing) return { status: 'deleted', id };
-    } catch {
-      // Keep the outcome open while the list cannot be read.
-    }
-    return { status: 'unconfirmed' };
-  }
 };
+
+async function write(
+  context: Context,
+  readAll: (input: Connection, config: SvaMainserverInstanceConfig) => Promise<Html[]>,
+  input: Connection,
+  config: SvaMainserverInstanceConfig,
+  target: Pick<Html, 'name' | 'version'> & { content: string },
+  id: string | undefined
+): Promise<Outcome> {
+  const content = sanitizeRichTextHtml(target.content);
+  let responseId = id;
+  let acknowledged = false;
+  try {
+    const response = writeResponse.parse(
+      await context.executeGraphqlWithConfig<unknown>(
+        {
+          ...input,
+          document: writeDocument,
+          operationName: 'StudioStaticPageWrite',
+          allowRetry: false,
+          variables: { id, name: target.name, version: target.version, content },
+        },
+        config
+      )
+    );
+    responseId = response.createOrUpdateStaticContent.id;
+    acknowledged = id === undefined || responseId === id;
+  } catch {
+    // The response can fail after commit. The independent read must still run.
+  }
+
+  try {
+    const matching = (await readAll(input, config)).find((page) => page.id === responseId);
+    if (
+      acknowledged &&
+      matching?.name === target.name &&
+      matching.version === target.version &&
+      matching.content === content
+    )
+      return { status: 'saved', page: present(matching) };
+  } catch {
+    // An unavailable or malformed readback cannot establish the outcome.
+  }
+  return { status: 'unconfirmed' };
+}
+
+async function remove(
+  context: Context,
+  listAll: (input: Connection, config: SvaMainserverInstanceConfig) => Promise<Metadata[]>,
+  input: Connection,
+  config: SvaMainserverInstanceConfig,
+  id: string
+): Promise<Outcome> {
+  let acknowledged = false;
+  try {
+    const response = deleteResponse.parse(
+      await context.executeGraphqlWithConfig<unknown>(
+        {
+          ...input,
+          document: deleteDocument,
+          operationName: 'StudioStaticPageDelete',
+          allowRetry: false,
+          variables: { id },
+        },
+        config
+      )
+    );
+    acknowledged = response.destroyRecord.id === id;
+  } catch {
+    // A transport error does not establish that the entry still exists.
+  }
+  try {
+    const existing = (await listAll(input, config)).some((page) => page.id === id);
+    if (acknowledged && !existing) return { status: 'deleted', id };
+  } catch {
+    // Keep the outcome open while the list cannot be read.
+  }
+  return { status: 'unconfirmed' };
+}

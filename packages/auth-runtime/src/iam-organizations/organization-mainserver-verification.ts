@@ -2,6 +2,7 @@ import { loadDefaultExternalInterfaceRecord } from '@sva/data-repositories/serve
 import { z } from 'zod';
 
 import { readEffectiveSvaMainserverCredentialsWithStatus } from '../mainserver-effective-credentials.js';
+import { readLeasedProvisioningOrganizationMainserverCredentials } from './organization-mainserver-leased-credentials.js';
 import { MainserverUserProvisioningError } from '../iam-account-management/mainserver-user-provisioning-error.js';
 import {
   fetchMainserverUpstream,
@@ -155,7 +156,7 @@ const requestDataProvider = async (input: {
 export const verifyExistingOrganizationCredentials = async (input: {
   readonly instanceId: string;
   readonly organizationId: string;
-  readonly actorSubject: string;
+  readonly operationReference: string;
 }): Promise<{
   readonly dataProviderId: string;
   readonly dataProviderName?: string;
@@ -165,14 +166,8 @@ export const verifyExistingOrganizationCredentials = async (input: {
     readonly apiSecret: string;
   };
 }> => {
-  const effective = await readEffectiveSvaMainserverCredentialsWithStatus({
-    instanceId: input.instanceId,
-    keycloakSubject: input.actorSubject,
-    activeOrganizationId: input.organizationId,
-    actingPrincipalType: 'organization',
-    allowProvisioningOrganizationCredentials: true,
-  });
-  if (effective.status !== 'ok' || effective.source !== 'organization') {
+  const effective = await readLeasedProvisioningOrganizationMainserverCredentials(input);
+  if (!effective) {
     throw new MainserverUserProvisioningError({
       code: 'organization_mainserver_credentials_missing',
       message: 'Organisationsbezogene Mainserver-Credentials fehlen.',

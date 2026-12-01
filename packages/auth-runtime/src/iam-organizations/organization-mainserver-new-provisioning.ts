@@ -6,7 +6,7 @@ import {
 } from '@sva/iam-admin';
 
 import { recordMainserverDataProviderObservation } from '../iam-contents/mainserver-data-provider-bindings.js';
-import { readEffectiveSvaMainserverCredentialsWithStatus } from '../mainserver-effective-credentials.js';
+import { readLeasedProvisioningOrganizationMainserverCredentials } from './organization-mainserver-leased-credentials.js';
 import { provisionMainserverUserCredentials } from '../iam-account-management/mainserver-user-provisioning.js';
 import { persistProvisionedMainserverCredentials } from '../iam-account-management/mainserver-credential-persistence.js';
 import {
@@ -139,14 +139,12 @@ const completeProvisioning = async (
   dataProviderId: string
 ): Promise<OrganizationMainserverProvisioningResult> => {
   input.setPhase('data_provider_binding');
-  const effective = await readEffectiveSvaMainserverCredentialsWithStatus({
+  const effective = await readLeasedProvisioningOrganizationMainserverCredentials({
     instanceId: input.instanceId,
-    keycloakSubject: input.actorSubject,
-    activeOrganizationId: input.organizationId,
-    actingPrincipalType: 'organization',
-    allowProvisioningOrganizationCredentials: true,
+    organizationId: input.organizationId,
+    operationReference: input.operationReference,
   });
-  if (effective.status !== 'ok' || effective.source !== 'organization') {
+  if (!effective) {
     throw new Error('organization_credentials_unavailable_after_persist');
   }
   const binding = await recordMainserverDataProviderObservation({

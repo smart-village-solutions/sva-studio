@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import * as indexEntry from './index.js';
 import { authRoutePaths, authRuntimePackageRoles, authRuntimeVersion } from './index.js';
+import * as serverEntry from './server.js';
 import { withAuthenticatedUser, withMediaRepository } from './server.js';
 
 describe('@sva/auth-runtime package scaffold', () => {
@@ -17,11 +19,23 @@ describe('@sva/auth-runtime package scaffold', () => {
     expect(authRoutePaths).toContain('/api/v1/iam/health/ready');
     expect(authRoutePaths).toContain('/api/v1/iam/instances/audit');
     expect(authRoutePaths).toContain('/api/v1/iam/instances/$instanceId/audit');
-    expect(authRoutePaths.filter((path) => path.startsWith('/api/v1/waste-management/'))).toEqual([]);
+    expect(authRoutePaths.filter((path) => path.startsWith('/api/v1/waste-management/'))).toEqual(
+      []
+    );
   });
 
   it('exposes auth runtime server contracts through the target edge', () => {
     expect(typeof withAuthenticatedUser).toBe('function');
     expect(typeof withMediaRepository).toBe('function');
+  });
+
+  it('keeps the lease-bound provisioning credential readback internal', () => {
+    expect(indexEntry).not.toHaveProperty(
+      'readLeasedProvisioningOrganizationMainserverCredentials'
+    );
+    expect(serverEntry).not.toHaveProperty(
+      'readLeasedProvisioningOrganizationMainserverCredentials'
+    );
+    expect(typeof indexEntry.readEffectiveSvaMainserverCredentialsWithStatus).toBe('function');
   });
 });

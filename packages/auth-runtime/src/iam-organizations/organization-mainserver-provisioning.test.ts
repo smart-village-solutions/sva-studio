@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   writeActiveOrganizationProvisioningCredentials: vi.fn(),
   recordMainserverDataProviderObservation: vi.fn(),
   readEffectiveSvaMainserverCredentialsWithStatus: vi.fn(),
+  readLeasedProvisioningOrganizationMainserverCredentials: vi.fn(),
   provisionMainserverUserCredentials: vi.fn(),
   fetchMainserverUpstream: vi.fn(),
   parseMainserverJsonBody: vi.fn(),
@@ -45,6 +46,10 @@ vi.mock('../iam-contents/mainserver-data-provider-bindings.js', () => ({
 vi.mock('../mainserver-effective-credentials.js', () => ({
   readEffectiveSvaMainserverCredentialsWithStatus:
     state.readEffectiveSvaMainserverCredentialsWithStatus,
+}));
+vi.mock('./organization-mainserver-leased-credentials.js', () => ({
+  readLeasedProvisioningOrganizationMainserverCredentials:
+    state.readLeasedProvisioningOrganizationMainserverCredentials,
 }));
 vi.mock('../iam-account-management/mainserver-user-provisioning.js', () => ({
   provisionMainserverUserCredentials: state.provisionMainserverUserCredentials,
@@ -149,6 +154,10 @@ describe('organization Mainserver provisioning', () => {
     state.updateOrganizationMainserverProvisioningState.mockResolvedValue({});
     state.writeActiveOrganizationProvisioningCredentials.mockResolvedValue(true);
     state.recordMainserverDataProviderObservation.mockResolvedValue({ outcome: 'created' });
+    state.readLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue({
+      credentials: { apiKey: 'org-app', apiSecret: 'org-secret' },
+      credentialFingerprint: 'a'.repeat(64),
+    });
     state.loadDefaultExternalInterfaceRecord.mockResolvedValue({
       enabled: true,
       publicConfig: {
@@ -270,19 +279,12 @@ describe('organization Mainserver provisioning', () => {
       mainserverUserApplicationId: 'org-app',
       mainserverUserApplicationSecret: 'org-secret',
     });
-    state.readEffectiveSvaMainserverCredentialsWithStatus
-      .mockResolvedValueOnce({
-        status: 'ok',
-        source: 'user',
-        credentials: { apiKey: 'actor-app', apiSecret: 'actor-secret' },
-        credentialFingerprint: 'c'.repeat(64),
-      })
-      .mockResolvedValueOnce({
-        status: 'ok',
-        source: 'organization',
-        credentials: { apiKey: 'org-app', apiSecret: 'org-secret' },
-        credentialFingerprint: 'a'.repeat(64),
-      });
+    state.readEffectiveSvaMainserverCredentialsWithStatus.mockResolvedValueOnce({
+      status: 'ok',
+      source: 'user',
+      credentials: { apiKey: 'actor-app', apiSecret: 'actor-secret' },
+      credentialFingerprint: 'c'.repeat(64),
+    });
     const { provisionOrganizationMainserver } =
       await import('./organization-mainserver-provisioning.js');
     await expect(provisionOrganizationMainserver(actorInput)).resolves.toMatchObject({
@@ -598,20 +600,12 @@ describe('organization Mainserver provisioning', () => {
       mainserverUserApplicationId: 'org-app',
       mainserverUserApplicationSecret: 'org-secret',
     });
-    state.readEffectiveSvaMainserverCredentialsWithStatus
-      .mockReset()
-      .mockResolvedValueOnce({
-        status: 'ok',
-        source: 'user',
-        credentials: { apiKey: 'actor-app', apiSecret: 'actor-secret' },
-        credentialFingerprint: 'c'.repeat(64),
-      })
-      .mockResolvedValueOnce({
-        status: 'ok',
-        source: 'organization',
-        credentials: { apiKey: 'org-app', apiSecret: 'org-secret' },
-        credentialFingerprint: 'a'.repeat(64),
-      });
+    state.readEffectiveSvaMainserverCredentialsWithStatus.mockReset().mockResolvedValueOnce({
+      status: 'ok',
+      source: 'user',
+      credentials: { apiKey: 'actor-app', apiSecret: 'actor-secret' },
+      credentialFingerprint: 'c'.repeat(64),
+    });
     state.recordMainserverDataProviderObservation.mockResolvedValue({ outcome: 'conflict' });
 
     const { provisionOrganizationMainserver } =
@@ -663,19 +657,12 @@ describe('organization Mainserver provisioning', () => {
       mainserverUserApplicationId: 'org-app',
       mainserverUserApplicationSecret: 'org-secret',
     });
-    state.readEffectiveSvaMainserverCredentialsWithStatus
-      .mockResolvedValueOnce({
-        status: 'ok',
-        source: 'user',
-        credentials: { apiKey: 'actor-app', apiSecret: 'actor-secret' },
-        credentialFingerprint: 'c'.repeat(64),
-      })
-      .mockResolvedValueOnce({
-        status: 'ok',
-        source: 'organization',
-        credentials: { apiKey: 'org-app', apiSecret: 'org-secret' },
-        credentialFingerprint: 'a'.repeat(64),
-      });
+    state.readEffectiveSvaMainserverCredentialsWithStatus.mockResolvedValueOnce({
+      status: 'ok',
+      source: 'user',
+      credentials: { apiKey: 'actor-app', apiSecret: 'actor-secret' },
+      credentialFingerprint: 'c'.repeat(64),
+    });
 
     const { provisionOrganizationMainserver } =
       await import('./organization-mainserver-provisioning.js');
@@ -724,6 +711,11 @@ describe('organization Mainserver provisioning', () => {
     expect(
       state.writeActiveOrganizationProvisioningCredentials.mock.invocationCallOrder[0]
     ).toBeLessThan(state.persistProvisionedMainserverCredentials.mock.invocationCallOrder[0] ?? 0);
+    expect(state.readLeasedProvisioningOrganizationMainserverCredentials).toHaveBeenCalledWith({
+      instanceId: 'de-koeln',
+      organizationId: organization.id,
+      operationReference: 'operation-1',
+    });
     expect(state.recordMainserverDataProviderObservation).toHaveBeenCalledWith({
       instanceId: 'de-koeln',
       principalType: 'organization',
@@ -793,9 +785,7 @@ describe('organization Mainserver provisioning', () => {
         technicalAccountId: '33333333-3333-4333-8333-333333333333',
       },
     });
-    state.readEffectiveSvaMainserverCredentialsWithStatus.mockResolvedValue({
-      status: 'ok',
-      source: 'organization',
+    state.readLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue({
       credentials: { apiKey: 'existing-app', apiSecret: 'existing-secret' },
       credentialFingerprint: 'b'.repeat(64),
     });
@@ -841,6 +831,12 @@ describe('organization Mainserver provisioning', () => {
       outcome: 'ready',
     });
     expect(state.provisionMainserverUserCredentials).not.toHaveBeenCalled();
+    expect(state.readLeasedProvisioningOrganizationMainserverCredentials).toHaveBeenCalledWith({
+      instanceId: 'de-koeln',
+      organizationId: organization.id,
+      operationReference: 'operation-1',
+    });
+    expect(state.readEffectiveSvaMainserverCredentialsWithStatus).not.toHaveBeenCalled();
     expect(state.persistProvisionedMainserverCredentials).toHaveBeenCalledWith({
       identityProvider: provider,
       instanceId: 'de-koeln',
@@ -862,5 +858,29 @@ describe('organization Mainserver provisioning', () => {
         evidenceKind: 'identity_endpoint',
       })
     );
+  });
+
+  it('fails closed when existing credentials are not readable under the active lease', async () => {
+    state.reserveOrganizationMainserverProvisioning.mockResolvedValue({
+      acquired: true,
+      state: {
+        provisioningStatus: 'provisioning',
+        attemptCount: 2,
+        mainserverApplicationId: 'existing-app',
+        mainserverApplicationSecretSet: true,
+        technicalAccountId: '33333333-3333-4333-8333-333333333333',
+      },
+    });
+    state.readLeasedProvisioningOrganizationMainserverCredentials.mockResolvedValue(null);
+
+    const { provisionOrganizationMainserver } =
+      await import('./organization-mainserver-provisioning.js');
+    await expect(provisionOrganizationMainserver(actorInput)).resolves.toMatchObject({
+      outcome: 'reconciliation_required',
+      errorCode: 'organization_mainserver_credentials_missing',
+    });
+    expect(state.fetchMainserverUpstream).not.toHaveBeenCalled();
+    expect(state.persistProvisionedMainserverCredentials).not.toHaveBeenCalled();
+    expect(state.recordMainserverDataProviderObservation).not.toHaveBeenCalled();
   });
 });

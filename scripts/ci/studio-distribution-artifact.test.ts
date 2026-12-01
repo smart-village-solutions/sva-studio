@@ -116,6 +116,34 @@ describe('studio-distribution-artifact', () => {
     }
   );
 
+  it.each([
+    '.env',
+    'assets/.ENV.local',
+    'assets/.git/config',
+    'assets/database.sql.gz',
+    'assets/editor.log',
+    'assets/config.json.bak',
+  ])('rejects a sensitive entry in the public build (%s)', (publicPath) => {
+    const { outputRoot } = createChunkFixture('studio');
+    const file = path.join(outputRoot, 'public', publicPath);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'fixture');
+
+    expect(() => runArtifactCommand('write-chunk-provenance', outputRoot, 'studio')).toThrow(
+      'sensitive_studio_public_asset:'
+    );
+  });
+
+  it('preserves ordinary public files and well-known paths', () => {
+    const { outputRoot } = createChunkFixture('studio');
+    const wellKnown = path.join(outputRoot, 'public', '.well-known');
+    mkdirSync(wellKnown);
+    writeFileSync(path.join(wellKnown, 'security.txt'), 'fixture');
+    writeFileSync(path.join(outputRoot, 'public', 'assets', 'document.pdf'), 'fixture');
+
+    expect(() => runArtifactCommand('write-chunk-provenance', outputRoot, 'studio')).not.toThrow();
+  });
+
   it('includes app texts and vouchers in Studio and supports explicit custom voucher selection', () => {
     const studio = JSON.parse(runArtifactCommand('selection', '', 'studio').toString('utf8'));
     expect(studio.pluginIds).toContain('vouchers');

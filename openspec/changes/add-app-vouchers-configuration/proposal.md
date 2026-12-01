@@ -11,11 +11,11 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Kachel
 - Je Kachel ein Reiter; im Reiter die Felder der Kachel: Kachelbild (`tile`), Text für Screenreader (`accessibilityLabel`), Titel der Liste (`params.title`), Kopfbild (`params.headerImage`), Kategorie-Auswahl anzeigen (`params.showFilter`), Gutscheine pro Ladevorgang (`params.queryVariables.limit`), Sortierung (`params.queryVariables.order`). Kacheln anlegen, entfernen und umsortieren ist im Studio nicht vorgesehen.
 - `routeName`, `params.query`, `params.queryVariables.categoryIds`, `params.skipResourceFilters` und unbekannte Schlüssel werden angezeigt bzw. erhalten, nicht bearbeitet.
 - Kacheln, die nicht auf die Gutscheinliste (`VoucherIndex`) führen, sind nur sichtbar.
-- Versionswähler „App-Version“ aus `add-app-version-selection`, angewendet auf `voucherHome`.
+- Rechte über das Plugin `vouchers` (`vouchers.appConfiguration.read` / `.update`); Änderungen gelten für alle App-Versionen, ohne Versionswähler.
 
 ## Abhängigkeit
 
-Baut auf `add-app-weather-configuration`, `add-app-version-selection` und dem Reiter-Aufbau aus `add-app-news-configuration` auf. Neu: Der gemeinsame Abgleich aus #2180 muss ein zweites Dokument (`voucherHome`) mit Liste als Wurzel lesen und schreiben.
+Baut auf `add-app-weather-configuration` und dem Reiter-Aufbau aus `add-app-news-configuration` auf. Neu: Der gemeinsame Abgleich aus #2180 muss ein zweites Dokument (`voucherHome`) mit Liste als Wurzel lesen und schreiben.
 
 ## Nicht-Ziele
 

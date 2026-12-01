@@ -1,8 +1,8 @@
 ## ADDED Requirements
 
-### Requirement: Gutschein-Seite unter App › Module mit bestehenden Rechten
+### Requirement: Gutschein-Seite unter App › Module mit eigenen Plugin-Rechten
 
-Das Studio MUST die Detailseite `/app-configuration/modules/vouchers` hinter der Modul-Übersicht für Mandantennutzer mit Modul `app` und dem Recht `application-workspace.settings.read` bereitstellen. Speichern MUST zusätzlich `application-workspace.settings.update` erfordern.
+Das Studio MUST die Detailseite `/app-configuration/modules/vouchers` hinter der Modul-Übersicht für Mandantennutzer mit Modul `app` und dem Recht `vouchers.appConfiguration.read` des Plugins `vouchers` bereitstellen. Speichern MUST zusätzlich `vouchers.appConfiguration.update` erfordern. Der Host MUST diese Rechte serverseitig prüfen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT genügen.
 
 #### Scenario: Von der Übersicht zu Gutschein
 
@@ -12,11 +12,11 @@ Das Studio MUST die Detailseite `/app-configuration/modules/vouchers` hinter der
 
 ### Requirement: Datei voucherHome über den gemeinsamen Abgleich
 
-Die Seite MUST die Datei `voucherHome` der gewählten App-Version über den gemeinsamen Abgleich lesen und schreiben. Fehlt die Datei, MUST die Seite „Nicht festgelegt“ mit einer Erklärung zeigen und MUST NOT die Datei anlegen.
+Die Seite MUST die Datei `voucherHome` aller App-Versionen über den gemeinsamen Abgleich lesen und schreiben. Fehlt die Datei, MUST die Seite „Nicht festgelegt“ mit einer Erklärung zeigen und MUST NOT die Datei anlegen.
 
 #### Scenario: Datei fehlt
 
-- **GIVEN** für die gewählte App-Version gibt es keine Datei `voucherHome`
+- **GIVEN** für die App gibt es keine Datei `voucherHome`
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** zeigt sie „Nicht festgelegt“ und eine Erklärung ohne Reiter
 - **AND** findet kein Write statt
@@ -76,3 +76,13 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen; d
 - **WHEN** der Redakteur ebenfalls eine Kachel ändert und speichert
 - **THEN** zeigt die Seite „Meine Änderung“ oder „Stand im Mainserver“ für die ganze Liste
 - **AND** wird erst nach der Entscheidung mit „Abgleich bestätigen“ geschrieben
+
+### Requirement: Einstellungen gelten für alle App-Versionen
+
+Die Seite MUST ohne Versionswähler arbeiten und Änderungen in jede Variante der bearbeiteten Datei der Kommune schreiben, nach den Regeln aus `add-app-weather-configuration` (Entscheidung 4): unterschiedliche Werte am Feld kennzeichnen, je Variante mit Konfliktprüfung schreiben, Teilfehler melden, bei nicht lesbarer Versionsnummer Speichern sperren.
+
+#### Scenario: Speichern in alle Varianten
+
+- **GIVEN** es gibt die bearbeitete Datei für „2.1.0“ und „3.0.0“
+- **WHEN** der Redakteur auf der Seite „Gutschein“ eine Einstellung ändert und speichert
+- **THEN** enthalten beide Varianten den neuen Wert

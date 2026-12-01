@@ -2,12 +2,13 @@
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Prüfen, ob `add-app-weather-configuration`, `add-app-version-selection` und das Listenfeld aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
+- [ ] 0.1 Prüfen, ob `add-app-weather-configuration` und das Listenfeld aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen, insbesondere `categoryIds` mit Daniel.
+- [ ] 0.9 Plugin `vouchers`: Actions `vouchers.appConfiguration.read` / `.update` ergänzen und im Host serverseitig prüfen.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
-- [ ] 1.1 Dokumenttyp `voucherHome` (Liste als Wurzel) lesen und schreiben, je App-Version wie `globalSettings`; kein Anlegen der Datei.
+- [ ] 1.1 Dokumenttyp `voucherHome` (Liste als Wurzel) lesen und schreiben, in allen Varianten wie `globalSettings`; kein Anlegen der Datei.
 - [ ] 1.2 Feld `voucherTiles` je Index, Lese-Projektion und Schreiben nach `design.md`.
 - [ ] 1.3 Tests:
   - fehlende Datei → `missing`, kein Write ohne Änderung

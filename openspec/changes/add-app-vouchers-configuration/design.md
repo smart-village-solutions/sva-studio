@@ -29,13 +29,12 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Gutschein“**: htt
 | 01 · Kacheln | Je Kachel ein Reiter („Alle Gutscheine“, „Gastronomie“, „Einzelhandel“); im gewählten Reiter alle Felder, „Weitere Angaben aus der Datei“ |
 | 02 · Kachel mit anderem Ziel | Reiter einer Kachel, die nicht zur Gutscheinliste führt: Info-Hinweis, nur anzeigen |
 | 03 · Keine Kacheln | Datei `voucherHome` fehlt: „Nicht festgelegt“ und Erklärung, keine Reiter |
-| 04 · Ältere Version | Hinweis „Ältere Version“, alles gesperrt |
 | 05 · Smartphone | Auswahlfeld „Gutschein-Kacheln“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter die Kachel „Alle Gutscheine“ |
 
 ## Entscheidungen
 
 1. **Ein Reiter je Kachel.** Die Kacheln sind ein fester Satz, deshalb Reiter (Designsystem: Reiter für feste Bereiche einer Detailansicht), in der Reihenfolge der Datei. Reiterbeschriftung = Titel der Liste. Im Reiter die einheitliche Feldzeile wie auf allen Modulseiten (Badge „Nicht festgelegt“; „Festlegung entfernen“ nur bei Auswahl und Zahl, nicht beim Schalter), ein Speichern für alle Reiter, Versionswähler. Ein Reiter mit Fehler wird beim Speichern markiert.
-2. **Eigener Dokumenttyp `voucherHome`.** Der Abgleich liest und schreibt neben `globalSettings` die Datei `voucherHome` derselben App-Version. Fehlt sie, zeigt die Seite nur einen Hinweis; das Studio legt sie nicht an.
+2. **Eigener Dokumenttyp `voucherHome`.** Der Abgleich liest und schreibt neben `globalSettings` die Datei `voucherHome`, und zwar alle Varianten (alle App-Versionen). Fehlt sie, zeigt die Seite nur einen Hinweis; das Studio legt sie nicht an.
 3. **Kacheln einzeln abgleichen.** Anzahl und Reihenfolge der Kacheln bleiben, wie sie in der Datei stehen. Der Abgleich schreibt je Kachel nur die bearbeitbaren Schlüssel an ihrem Index; `categoryIds`, `skipResourceFilters` und unbekannte Schlüssel bleiben unverändert. Hat sich Anzahl oder Reihenfolge seit dem Laden geändert (z. B. durch das SVS-Team), gilt das als Konflikt für die ganze Liste.
 4. **Kein Anlegen, Entfernen oder Umsortieren.** Reiter sind laut Designsystem feste Bereiche einer Detailansicht. Wer Kacheln anlegt, entfernt oder umsortiert, macht das außerhalb des Studios.
 5. **Andere Ziele nur anzeigen.** Kacheln mit `routeName` ≠ `VoucherIndex` oder `params.query` ≠ `vouchers` sind schreibgeschützt.
@@ -57,7 +56,7 @@ Detailseite `/app-configuration/modules/vouchers`, Formular `-vouchers-form.tsx`
 ## Offene Fragen (Umsetzung startet mit den markierten Annahmen)
 
 1. Wirken `categoryIds` in Gutscheinlisten? `GET_VOUCHERS` deklariert nur `categoryId`. **Annahme: nicht bearbeiten, nur „Kategorien: n hinterlegt“ anzeigen.** Klärung mit Daniel; ggf. Folgeänderung in der App.
-2. Plugin `vouchers` oder Host? **Annahme: Host wie Wetter.**
+2. Plugin: Entschieden (Daniel, Review #2418/#2423) – Seite unter App › Module, Rechte über das Plugin `vouchers`, Schreiben über den gemeinsamen Abgleich.
 3. Standard für `limit`: Der Mainserver begrenzt ohne Angabe nicht. **Annahme: „Nicht festgelegt“ heißt „alle auf einmal“.**
 4. Gehört `voucherHomeText` hierher? **Annahme: nein, App-Texte.**
 5. Wer legt Kacheln an, entfernt oder sortiert sie, wenn das Studio es nicht kann? **Annahme: das SVS-Team direkt im Mainserver.**

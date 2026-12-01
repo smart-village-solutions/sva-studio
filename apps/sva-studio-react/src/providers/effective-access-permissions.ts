@@ -18,6 +18,7 @@ import type { useAuth } from './auth-provider';
 import {
   getEffectiveAccessInvalidationGeneration,
   getEffectiveAccessRevalidationGeneration,
+  isEffectiveAccessSessionCheckPending,
 } from './effective-access-invalidation';
 
 export type { MePermissionsResponse };
@@ -122,6 +123,7 @@ type AccessLoadInput = Readonly<{
   readonly organizationContext: ReturnType<typeof useOrganizationContext>;
   readonly invalidationGeneration: number;
   readonly revalidationGeneration: number;
+  readonly sessionCheckPending: boolean;
   readonly currentScopeKey: string;
   readonly canRevalidateInBackground: boolean;
   readonly assignedModulesKey: string;
@@ -145,14 +147,19 @@ function readPreviousContinuity(input: AccessLoadInput): string | null {
     !organizationContext.error &&
     previous?.scopeKey === input.currentScopeKey &&
     previous.invalidationGeneration === input.invalidationGeneration &&
-    previous.revalidationGeneration !== input.revalidationGeneration
+    (input.sessionCheckPending || previous.revalidationGeneration !== input.revalidationGeneration)
     ? previous.continuityKey
     : null;
+}
+
+function shouldWaitForSession({ auth, sessionCheckPending }: AccessLoadInput): boolean {
+  return sessionCheckPending || !auth.hasResolvedSession || auth.isRecoveringSession;
 }
 
 function isStaleAccessRequest(input: AccessLoadInput, generation: number, signal: AbortSignal) {
   return (
     signal.aborted ||
+    isEffectiveAccessSessionCheckPending() ||
     input.generationRef.current !== generation ||
     getEffectiveAccessInvalidationGeneration() !== input.invalidationGeneration ||
     getEffectiveAccessRevalidationGeneration() !== input.revalidationGeneration
@@ -165,6 +172,7 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
     organizationContext,
     invalidationGeneration,
     revalidationGeneration,
+    sessionCheckPending,
     currentScopeKey,
     canRevalidateInBackground,
     assignedModulesKey,
@@ -176,9 +184,10 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
   } = input;
 
   React.useEffect(() => {
+    const previousPermissions = readPreviousContinuity(input);
+    if (sessionCheckPending && previousPermissions !== null) return;
     const generation = generationRef.current + 1;
     generationRef.current = generation;
-    const previousPermissions = readPreviousContinuity(input);
     if (previousPermissions === null) resolvedAccessRef.current = null;
     const resolveAccess = (continuityKey: string | null) => {
       resolvedAccessRef.current = {
@@ -190,9 +199,9 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
       setCompletedRevalidation(revalidationGeneration);
     };
 
-    if (!auth.hasResolvedSession || auth.isRecoveringSession) {
+    if (shouldWaitForSession(input)) {
       setSnapshot({
-        status: auth.isLoading ? 'loading' : 'unresolved',
+        status: auth.isLoading || sessionCheckPending ? 'loading' : 'unresolved',
         scope: { kind: 'platform', authGeneration: generation },
         generation,
       });
@@ -301,6 +310,7 @@ export const useLoadEffectiveAccessSnapshot = (input: AccessLoadInput): void => 
     canRevalidateInBackground,
     invalidationGeneration,
     revalidationGeneration,
+    sessionCheckPending,
     currentScopeKey,
     organizationContext.context?.activeOrganizationId,
     organizationContext.error,

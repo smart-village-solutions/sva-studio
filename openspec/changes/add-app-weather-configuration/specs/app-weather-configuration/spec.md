@@ -29,7 +29,7 @@ Die Seite MUST ausschließlich den bestehenden gemeinsamen Abgleich der App-Konf
 
 ### Requirement: Unwetterwarnungen als Schalter mit Zustand „nicht festgelegt“
 
-Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen fehlenden Wert als „Nicht festgelegt“ mit Hinweis auf den App-Standard kennzeichnen. „Auf App-Standard zurücksetzen“ MUST den Schlüssel entfernen. Ein fehlender Wert MUST NOT beim Laden oder Speichern durch einen Default ersetzt werden.
+Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen fehlenden Wert als „Nicht festgelegt“ kennzeichnen. Fehlt der Wert, zeigt die App keine Warnungen (im App-Code festgelegt); die Seite MUST den Schalter dann ausgeschaltet zeigen und das sagen. Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn.
 
 #### Scenario: Wert ist nicht gesetzt
 
@@ -43,12 +43,6 @@ Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen feh
 - **GIVEN** `settings.weather` fehlt im Bestand
 - **WHEN** der Redakteur den Schalter einschaltet und „Einstellungen speichern“ wählt
 - **THEN** enthält `globalSettings` danach `settings.weather.showAlerts: true`
-
-#### Scenario: Auf App-Standard zurücksetzen
-
-- **GIVEN** `settings.weather.showAlerts` ist gesetzt
-- **WHEN** der Redakteur „Auf App-Standard zurücksetzen“ wählt und speichert
-- **THEN** entfernt der Abgleich nur den Schlüssel `showAlerts`
 
 #### Scenario: Inkompatibler Bestand
 

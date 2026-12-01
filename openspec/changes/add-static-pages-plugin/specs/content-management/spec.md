@@ -15,4 +15,4 @@ Das Studio SHALL eine Tabelle, einen Onepager und die Detailtabs Inhalt, Verwalt
 
 - **WHEN** ein autorisierter Redakteur die ausgewählte Variante nach Anzeige der Fallback-Wirkung löscht
 - **THEN** öffnet Studio die höchste verbleibende Version oder bei leerem Bestand die Tabelle
-- **AND** die Historie erfasst die bestätigte Studio-Mutation
+- **AND** Studio trägt die bestätigte Mutation in die Historie ein oder zeigt an, dass die Aktualisierung der Studio-Daten fehlgeschlagen ist

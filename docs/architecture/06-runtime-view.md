@@ -1744,4 +1744,4 @@ Bei der Aktivierung erzeugt der Tab das Schlüsselpaar. Nach Vorbereitung durch 
 
 ## Statische Seiten
 
-Studio prüft Varianten-ID und sichtbare Fremdänderungen durch einen aktuellen Read. Es bestätigt den Mutationsausgang durch einen separaten Read derselben ID oder ihrer Abwesenheit. Das Mutationsjournal wird vor dem Mainserver-Aufruf eröffnet. Ein bestätigter Mainserver-Stand wird vor dem Studio-Nachlauf festgehalten. Unklare Ausgänge lösen keine automatische Wiederholung aus. [Fachreferenz](../reference/static-pages.md)
+Studio prüft Varianten-ID und sichtbare Fremdänderungen durch einen aktuellen Read. Es bestätigt den Mutationsausgang durch einen separaten Read derselben ID oder ihrer Abwesenheit. Studio aktualisiert die Zuordnung und Historie nach einem bestätigten Mainserver-Ergebnis. Bei einem Fehler in diesem Schritt zeigt Studio die fehlgeschlagene Aktualisierung an. Die Historie kann Lücken enthalten. Unklare Ausgänge lösen keine automatische Wiederholung aus. [Fachreferenz](../reference/static-pages.md)

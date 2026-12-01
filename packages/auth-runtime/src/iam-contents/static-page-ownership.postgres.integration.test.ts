@@ -4,11 +4,6 @@ import { withExternalContentMutationLock } from './external-content-references.j
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
-  beginMainserverMutationJournal,
-  finalizeMainserverMutationJournal,
-  loadMainserverMutationJournal,
-} from './mainserver-mutation-journal.js';
-import {
   loadStaticPageOwnership,
   recordStaticPageMutation,
   transferStaticPageOwnership,
@@ -34,7 +29,7 @@ const mutation = {
   initialOwner: owner,
 } as const;
 
-describe.skipIf(!databaseUrl)('Static page ownership and journal with PostgreSQL', () => {
+describe.skipIf(!databaseUrl)('Static page ownership with PostgreSQL', () => {
   const admin = new Pool({ connectionString: databaseUrl });
 
   beforeAll(async () => {
@@ -137,44 +132,4 @@ describe.skipIf(!databaseUrl)('Static page ownership and journal with PostgreSQL
       )
     );
   }, 4_000);
-
-  it('persists readback evidence only inside the operation tenant', async () => {
-    const operationExternalId = randomUUID();
-    const key = { instanceId: tenant, operationExternalId };
-    await beginMainserverMutationJournal({
-      ...key,
-      actorAccountId: actor,
-      actingPrincipalType: 'user',
-      actingPrincipalId: actor,
-      credentialSource: 'user',
-      credentialFingerprint: 'a'.repeat(64),
-      actionId: 'static-pages.create',
-      contentType: 'static-pages.page',
-      authorizationMode: 'exact',
-      resolverMode: 'automatic',
-      preimage: { sourceEntityId: identity.sourceEntityId },
-    });
-    await finalizeMainserverMutationJournal({
-      ...key,
-      providerOutcome: 'succeeded',
-      reconciliationStatus: 'reconciliation_required',
-      completedSteps: ['provider_readback'],
-      metadata: { confirmedVariantId: '5' },
-    });
-    expect(await loadMainserverMutationJournal(key)).toMatchObject({
-      providerOutcome: 'succeeded',
-      reconciliationStatus: 'reconciliation_required',
-    });
-    expect(
-      await loadMainserverMutationJournal({ ...key, instanceId: otherTenant })
-    ).toBeUndefined();
-    expect(
-      (
-        await admin.query(
-          'SELECT preimage FROM iam.mainserver_mutation_journal WHERE instance_id = $1 AND operation_external_id = $2;',
-          [tenant, operationExternalId]
-        )
-      ).rows[0]?.preimage
-    ).toEqual({ sourceEntityId: identity.sourceEntityId, confirmedVariantId: '5' });
-  });
 });

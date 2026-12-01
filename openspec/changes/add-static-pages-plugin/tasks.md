@@ -10,7 +10,7 @@
 - [x] 2.3 Fehler, Auth-Gates, Mandantentrennung, Variantenwechsel und Tastaturbedienung lokal prüfen.
 - [x] 2.4 arc42 03, 05, 06, 08, 10 und 11 sowie Anwenderdokumentation pflegen.
 
-Die lokalen Handler- und UI-Tests prüfen Scopes, Mandantenzuordnung, HTTP-Fehler, Tabaufteilung und Variantenwechsel. Ein Wegwerf-PostgreSQL mit Studio-Schema belegt die Rücknahme bei einem Auditfehler sowie die Isolation von Inhaberschaft und Mutationseinträgen. Im lokalen Studio mit Testdaten geprüft wurden die Tabellenverlinkung, das Kopieren einer Variante, der Tabwechsel per Pfeiltaste, die Löschbestätigung mit Escape und die mobile Ansicht im Dunkelmodus. Axe meldete für den Hauptinhalt der mobilen Detailansicht keine Befunde zu den geprüften WCAG-2.1-AA-Regeln.
+Die lokalen Handler- und UI-Tests prüfen Scopes, Mandantenzuordnung, HTTP-Fehler, Tabaufteilung und Variantenwechsel. Ein Wegwerf-PostgreSQL mit Studio-Schema belegt die Rücknahme bei einem Auditfehler sowie die Mandantentrennung bei der Inhaberschaft. Im lokalen Studio mit Testdaten geprüft wurden die Tabellenverlinkung, das Kopieren einer Variante, der Tabwechsel per Pfeiltaste, die Löschbestätigung mit Escape und die mobile Ansicht im Dunkelmodus. Axe meldete für den Hauptinhalt der mobilen Detailansicht keine Befunde zu den geprüften WCAG-2.1-AA-Regeln.
 
 ## 3. Abnahme
 

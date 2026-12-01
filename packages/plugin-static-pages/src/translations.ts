@@ -64,13 +64,12 @@ export const translations = {
       outcome: {
         invalid: 'Die Anfrage wurde abgelehnt. Prüfe die Eingaben.',
         denied: 'Du hast keine Berechtigung für diese Aktion.',
-        unavailable: 'Der Schreibvorgang konnte nicht gestartet werden. Bitte erneut versuchen.',
         saved: 'Änderungen wurden veröffentlicht und geprüft.',
         reloaded: 'Der Mainserver-Stand wurde geprüft. Dein Text bleibt im Editor.',
         current: 'Aktueller Mainserver-Inhalt',
         checkedMissing: 'Im aktuellen Bestand ist diese Variante nicht vorhanden.',
         reconciliation:
-          'Im Mainserver bestätigt. Die Studio-Zuordnung oder Historie ist noch offen.',
+          'Im Mainserver bestätigt. Studio konnte die Zuordnung oder den Eintrag in der Historie nicht speichern.',
         conflict: 'Der Mainserver-Bestand hat sich geändert oder diese Variante besteht bereits.',
         unsupported:
           'Die vorhandene Seite enthält einen Schlüssel oder HTML, den der Editor beim Speichern verändern würde.',
@@ -186,12 +185,12 @@ export const translations = {
       outcome: {
         invalid: 'The request was rejected. Check your input.',
         denied: 'You do not have permission for this action.',
-        unavailable: 'The write could not be started. Please try again.',
         saved: 'Changes were published and verified.',
         reloaded: 'The current Mainserver state was checked. Your text remains in the editor.',
         current: 'Current Mainserver content',
         checkedMissing: 'This variant is absent from the current Mainserver list.',
-        reconciliation: 'Confirmed in Mainserver. Studio ownership or history is still pending.',
+        reconciliation:
+          'Confirmed in Mainserver. Studio could not save the ownership assignment or history entry.',
         conflict: 'Mainserver data changed or this variant already exists.',
         unsupported:
           'The existing page contains a key or HTML that the editor would alter on save.',

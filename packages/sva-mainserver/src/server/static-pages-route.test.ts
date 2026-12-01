@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
-  begin: vi.fn(),
-  finalize: vi.fn(),
   pluginAccess: vi.fn(),
   ownership: vi.fn(),
   provider: vi.fn(),
@@ -19,8 +17,6 @@ const context = {
 
 vi.mock('@sva/auth-runtime/server', () => ({
   authorizeContentPrimitiveForUser: mocks.authorize,
-  beginMainserverMutationJournal: mocks.begin,
-  finalizeMainserverMutationJournal: mocks.finalize,
   listStaticPageOwnershipTargets: vi.fn(),
   loadStaticPageOwnership: mocks.ownership,
   readConfiguredPluginTenantAccess: mocks.pluginAccess,
@@ -100,8 +96,6 @@ const authorizer =
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.begin.mockResolvedValue({ id: 'journal-id' });
-  mocks.finalize.mockResolvedValue({ id: 'journal-id' });
   mocks.pluginAccess.mockResolvedValue({ allowed: true });
   mocks.authorize.mockImplementation(authorizer('all'));
   mocks.ownership.mockResolvedValue(undefined);
@@ -222,74 +216,68 @@ describe('static page authorization', () => {
   });
 });
 
-describe('static page write journal', () => {
+describe('Studio metadata after a static page write', () => {
   const update = () =>
     dispatch(request('/8', 'PATCH', { baseline: page.fingerprint, content: page.content }));
 
-  it('journals the write before contacting Mainserver and correlates confirmed history', async () => {
-    expect((await update())?.status).toBe(200);
-    const operationId = mocks.begin.mock.lastCall?.[0].operationExternalId;
-    expect(operationId).toBeTruthy();
-    expect(mocks.begin).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actionId: 'static-pages.update',
-        preimage: expect.objectContaining({ variantId: '8', fingerprint: page.fingerprint }),
-      })
-    );
-    expect(mocks.begin.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.provider.mock.invocationCallOrder[0]
-    );
+  it('records history after Mainserver confirms the update', async () => {
+    expect(await (await update())?.json()).toMatchObject({ data: { status: 'saved' } });
+    expect(mocks.provider).toHaveBeenCalledOnce();
     expect(mocks.provider.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.finalize.mock.invocationCallOrder[0]
-    );
-    expect(mocks.finalize.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.record.mock.invocationCallOrder[0]
     );
-    expect(mocks.record).toHaveBeenCalledWith(
-      expect.objectContaining({ mutationRef: operationId })
-    );
-    expect(mocks.finalize).toHaveBeenLastCalledWith(
+    expect(mocks.record).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        operationExternalId: operationId,
-        contentId: 'core-id',
-        providerOutcome: 'succeeded',
-        reconciliationStatus: 'complete',
+        operation: 'update',
+        variantId: '8',
+        mutationRef: expect.any(String),
       })
     );
   });
 
-  it('does not send a mutation when the journal cannot be opened', async () => {
-    mocks.begin.mockRejectedValueOnce(new Error('database unavailable'));
-    expect(await (await update())?.json()).toEqual({ data: { status: 'unavailable' } });
-    expect(mocks.provider).not.toHaveBeenCalled();
-  });
+  it.each(['saved', 'deleted'] as const)(
+    'reports a confirmed %s outcome even if Studio metadata cannot be saved',
+    async (status) => {
+      mocks.provider.mockResolvedValueOnce(
+        status === 'saved' ? { status, page } : { status, id: page.id }
+      );
+      mocks.record.mockRejectedValueOnce(new Error('database unavailable'));
+      const response =
+        status === 'saved'
+          ? await update()
+          : await dispatch(request('/8', 'DELETE', { baseline: page.fingerprint }));
+      expect(await response?.json()).toMatchObject({
+        data: { status, reconciliationRequired: true },
+      });
+      expect(mocks.provider).toHaveBeenCalledOnce();
+    }
+  );
 
-  it('retains the confirmed provider identity when Studio metadata fails', async () => {
+  it('preserves the published page link if initial ownership cannot be saved', async () => {
+    const created = { ...page, id: '10' };
+    mocks.list.mockResolvedValueOnce([]);
+    mocks.provider.mockResolvedValueOnce({ status: 'saved', page: created });
     mocks.record.mockRejectedValueOnce(new Error('database unavailable'));
-    expect(await (await update())?.json()).toMatchObject({
-      data: { status: 'saved', reconciliationRequired: true },
-    });
-    expect(mocks.finalize).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        providerOutcome: 'succeeded',
-        reconciliationStatus: 'reconciliation_required',
-        metadata: expect.objectContaining({
-          confirmedVariantId: '8',
-          confirmedFingerprint: page.fingerprint,
-        }),
+    const response = await dispatch(
+      request('', 'POST', {
+        name: created.name,
+        version: created.version,
+        content: created.content,
       })
+    );
+    expect(await response?.json()).toMatchObject({
+      data: { status: 'saved', page: { id: '10' }, reconciliationRequired: true },
+    });
+    expect(mocks.provider).toHaveBeenCalledOnce();
+    expect(mocks.record).toHaveBeenCalledWith(
+      expect.objectContaining({ initialOwner: account, variantIds: ['10'] })
     );
   });
 
-  it('leaves uncertain outcomes for reconciliation without recording a history event', async () => {
+  it('does not record a history event or repeat the write when Mainserver times out', async () => {
     mocks.provider.mockRejectedValueOnce(new Error('timeout'));
     expect(await (await update())?.json()).toEqual({ data: { status: 'unconfirmed' } });
-    expect(mocks.finalize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        providerOutcome: 'unknown',
-        reconciliationStatus: 'reconciliation_required',
-      })
-    );
+    expect(mocks.provider).toHaveBeenCalledOnce();
     expect(mocks.record).not.toHaveBeenCalled();
   });
 });

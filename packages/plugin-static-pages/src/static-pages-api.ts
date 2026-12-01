@@ -29,7 +29,7 @@ export type Result =
       reconciliationRequired?: boolean;
     }
   | { status: 'deleted' | 'transferred'; reconciliationRequired?: boolean }
-  | { status: 'conflict' | 'missing' | 'unsupported' | 'unconfirmed' | 'unavailable' };
+  | { status: 'conflict' | 'missing' | 'unsupported' | 'unconfirmed' };
 export type Translator = ReturnType<typeof usePluginTranslation>;
 export type VersionFilter = 'all' | 'standard' | 'versioned';
 

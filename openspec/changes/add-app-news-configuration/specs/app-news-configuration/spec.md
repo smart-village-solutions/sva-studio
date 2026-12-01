@@ -45,7 +45,7 @@ Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl v
 
 ### Requirement: Anzahl pro Ladevorgang
 
-Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten. Ein fehlender Wert MUST als „Nicht festgelegt“ mit App-Standard 15 erscheinen und MUST NOT automatisch geschrieben werden.
+Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten. Ein fehlender Wert MUST als „Nicht festgelegt“ erscheinen, mit dem Hinweis, dass die App dann 15 lädt, und MUST NOT automatisch geschrieben werden.
 
 #### Scenario: Ungültige Zahl
 

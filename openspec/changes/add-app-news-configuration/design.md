@@ -4,7 +4,7 @@
 
 Quellenprüfung vom 01.12.2026 ohne Laufzeitabnahme: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`).
 
-| Pfad | Verbraucher | Wirkung | App-Standard | Einstufung |
+| Pfad | Verbraucher | Wirkung | Ohne Angabe (im App-Code) | Einstufung |
 | --- | --- | --- | --- | --- |
 | `settings.news.listDateFormat` | `HomeScreen.js` Z. 259, `Overviews.js` Z. 230 → `listItemParser.js` Z. 216 | Datum in Nachrichtenlisten (Startseite, Übersicht) | `DD.MM.YYYY` (`momentHelper.js` Z. 24) | editierbar |
 | `settings.news.detailDateFormat` | `NewsItem.js` Z. 34, 93 | Datum in der geöffneten Nachricht | `DD.MM.YYYY` | editierbar |
@@ -33,7 +33,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Nachrichten“**: h
 | 01 · Anzeige | Tab „Anzeige“: zwei Datumsformate, Anzahl pro Ladevorgang |
 | 02 · Nachrichtenbereiche | Tab „Nachrichtenbereiche“: Bereiche als zugeklappte Zeilen untereinander (`Disclosure`), der erste geöffnet mit allen Feldern und „Nach oben“ / „Nach unten“ / „Bereich entfernen“ |
 | 03 · Eigenes Datumsformat | Bestandswert außerhalb der Auswahl: „Eigenes Format: …“, bleibt erhalten; zweites Format nicht festgelegt |
-| 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung des App-Standards, „Ersten Bereich anlegen“ |
+| 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung, was die App ohne Angabe zeigt, „Ersten Bereich anlegen“ |
 | 05 · Ältere Version | Hinweis „Ältere Version“, Felder, Reihenfolge und Speichern gesperrt (aus `add-app-version-selection`) |
 | 06 · Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
 
@@ -43,17 +43,17 @@ Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (0
 
 1. **Gleiches Muster wie Wetter und Orte**: Feldregister, Rechte `application-workspace.settings.read` / `.update`, Detailseite hinter „App“ › „Module“, ein gemeinsames Speichern, Versionswähler im Seitenkopf, kein Write ohne Änderung.
 2. **Datumsformat als Auswahl.** moment-Formate sind für Redaktionen unverständlich. Angeboten werden:
-   - „12.03.2026“ = `DD.MM.YYYY` (App-Standard)
+   - „12.03.2026“ = `DD.MM.YYYY` (so zeigt die App das Datum ohne Angabe)
    - „12.03.2026, 14:30 Uhr“ = `DD.MM.YYYY, HH:mm [Uhr]`
    - „Do., 12. März 2026“ = `dd., D. MMMM YYYY`
    Ein anderer Bestandswert erscheint als „Eigenes Format: …“ mit Beispiel und bleibt unverändert, bis eine Option gewählt wird. „Nicht festgelegt“ zeigt die Standard-Option; erst eine Auswahl schreibt.
-3. **Anzahl als Zahl 1–50.** Leer heißt „Nicht festgelegt“ (App-Standard 15).
+3. **Anzahl als Zahl 1–50.** Leer heißt „Nicht festgelegt“; die App lädt dann 15.
 4. **Nachrichtenbereiche als ein Listenfeld.** Der Abgleich behandelt `sections.categoriesNews` als ein Feld (Konflikt für die ganze Liste, nicht je Eintrag). Reihenfolge = Reihenfolge im Array.
 5. **Unbekannte Schlüssel je Bereich bleiben erhalten.** Jeder Eintrag trägt `source`, den Index des Eintrags in der Baseline (neu: `null`). Beim Speichern baut der Server jeden Eintrag aus dem Baseline-Eintrag `source` und überschreibt nur die bearbeitbaren Schlüssel. So bleiben `rootRouteName`, `parentCategoryId` und alles Unbekannte stehen, auch beim Umsortieren.
 6. **Kategorie per Auswahl.** `categoryId` über `SearchableSelect` (leer = „Alle Nachrichten“), `indexCategoryIds` über `SearchableMultiSelect`, beide aus den Nachrichtenkategorien. Eine ID ohne passende Kategorie erscheint als „Unbekannte Kategorie (ID …)“ und bleibt erhalten.
 7. **Typ der Kategorie-ID bleibt.** Steht `categoryId` als String im Bestand, schreibt der Abgleich bei unveränderter Auswahl den String zurück (die App vergleicht mit `==`).
-8. **Leere Liste ist erlaubt, aber nicht der Standard.** Entfernen des letzten Bereichs fragt nach: ohne Bereich zeigt die App keine Nachrichten auf der Startseite. „Auf App-Standard zurücksetzen“ entfernt den Schlüssel `categoriesNews`.
-9. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert, steht das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt den App-Standard und der Hilfetext nennt ihn. Ist ein Wert gesetzt, steht darunter der tertiäre Button „Auf App-Standard zurücksetzen“; er entfernt den Schlüssel. Das gilt für Schalter, Auswahl, Zahl und Text gleich. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit).
+8. **Leere Liste ist erlaubt, aber nicht der Standard.** Entfernen des letzten Bereichs fragt nach: ohne Bereich zeigt die App keine Nachrichten auf der Startseite. „Festlegung entfernen“ entfernt den Schlüssel `categoriesNews`.
+9. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit).
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 

@@ -73,9 +73,11 @@ export type {
 export {
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
+  createMainserverDataProviderAccessDecider,
   readMainserverScopeResolverMode,
   type MainserverContentAuthorizationDecision,
   type MainserverContentAuthorizationMode,
+  type MainserverDataProviderAccessDecider,
   type MainserverScopeResolverMode,
 } from './iam-contents/mainserver-content-authorization.js';
 export {

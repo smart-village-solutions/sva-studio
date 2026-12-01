@@ -47,6 +47,10 @@ vi.mock('@sva/auth-runtime/server', () => ({
   completeIdempotency: state.complete,
 }));
 vi.mock('@sva/server-runtime', () => ({ createSdkLogger: () => ({ warn: vi.fn() }) }));
+vi.mock('./mutation-principal-resource-access.js', () => ({
+  createMainserverResourceAccessResolver: async (input: object) => (item: unknown) =>
+    state.access({ ...input, item }),
+}));
 vi.mock('./mutation-principal.js', () => ({
   resolveMainserverMutationActor: ({ request }: { request: Request }) => ({
     instanceId: 'tenant',
@@ -149,7 +153,7 @@ beforeEach(() => {
     },
     fingerprint,
   });
-  state.access.mockResolvedValue({ 'vouchers.read': true, 'poi.read': true, 'poi.update': true });
+  state.access.mockReturnValue({ 'vouchers.read': true, 'poi.read': true, 'poi.update': true });
   state.provider.mockResolvedValue({});
   state.reserve.mockResolvedValue({ status: 'reserved' });
   state.write.mockResolvedValue({ id: '3', dataProvider: { id: 'provider' } });

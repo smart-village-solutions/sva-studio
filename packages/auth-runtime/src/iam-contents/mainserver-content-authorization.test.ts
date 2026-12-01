@@ -6,6 +6,7 @@ import type { EffectivePermission } from '@sva/iam-core';
 import {
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
+  createMainserverDataProviderAccessDecider,
 } from './mainserver-content-authorization.js';
 
 const state = vi.hoisted(() => ({
@@ -606,4 +607,90 @@ describe('Mainserver content authorization', () => {
       ).toBe(false);
     }
   );
+
+  describe('prefetching decider for lists', () => {
+    const { contentId: _contentId, ...listContext } = context;
+    const scopedContext = {
+      ...listContext,
+      forceExactScopeAuthorization: true,
+      permissions: [permission('organization')],
+    };
+
+    beforeEach(() => {
+      state.loadBinding.mockImplementation(
+        async ({ principalType }: { principalType: string }) => ({
+          dataProviderId:
+            principalType === 'organization' ? 'provider-organization' : 'provider-user',
+        })
+      );
+    });
+
+    it('loads the actor bindings once and decides every item without further lookups', async () => {
+      const decide = await createMainserverDataProviderAccessDecider(scopedContext);
+      const lookups = state.loadBinding.mock.calls.length + state.readCredentials.mock.calls.length;
+
+      const decisions = [
+        'provider-user',
+        ' provider-organization ',
+        'provider-foreign',
+        '',
+        'provider-user',
+      ].map((dataProviderId, index) => decide({ dataProviderId, contentId: `news-${index}` }));
+
+      expect(decisions.map(({ allowed, reason }) => ({ allowed, reason }))).toEqual([
+        { allowed: true, reason: 'allowed' },
+        { allowed: true, reason: 'allowed' },
+        { allowed: false, reason: 'data_provider_mismatch' },
+        { allowed: false, reason: 'data_provider_missing' },
+        { allowed: true, reason: 'allowed' },
+      ]);
+      expect(state.loadBinding).toHaveBeenCalledTimes(2);
+      expect(state.loadBinding.mock.calls.length + state.readCredentials.mock.calls.length).toBe(
+        lookups
+      );
+    });
+
+    it('matches the single-item decision for each item', async () => {
+      const decide = await createMainserverDataProviderAccessDecider(scopedContext);
+      for (const dataProviderId of [
+        'provider-user',
+        'provider-organization',
+        'provider-foreign',
+        '',
+      ]) {
+        await expect(
+          authorizeMainserverDataProviderAccess({
+            ...scopedContext,
+            contentId: 'news-1',
+            dataProviderId,
+          })
+        ).resolves.toEqual(decide({ dataProviderId, contentId: 'news-1' }));
+      }
+    });
+
+    it('skips binding lookups for unscoped grants', async () => {
+      const decide = await createMainserverDataProviderAccessDecider({
+        ...listContext,
+        permissions: [permission('all')],
+      });
+      expect(decide({ dataProviderId: 'provider-foreign' })).toMatchObject({ allowed: true });
+      expect(state.loadBinding).not.toHaveBeenCalled();
+      expect(state.readCredentials).not.toHaveBeenCalled();
+    });
+
+    it('denies every item when the binding lookup fails', async () => {
+      state.loadBinding.mockRejectedValue(new Error('db down'));
+      const decide = await createMainserverDataProviderAccessDecider(scopedContext);
+      expect(decide({ dataProviderId: 'provider-user' })).toMatchObject({
+        allowed: false,
+        reason: 'database_unavailable',
+      });
+      expect(decide({ dataProviderId: 'provider-organization' })).toMatchObject({
+        allowed: false,
+        reason: 'database_unavailable',
+      });
+      // One user and one organization lookup during the prefetch, none per item.
+      expect(state.loadBinding).toHaveBeenCalledTimes(2);
+    });
+  });
 });

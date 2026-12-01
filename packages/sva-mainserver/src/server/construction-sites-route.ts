@@ -14,6 +14,7 @@ import {
   resolveMainserverResourceActor,
   resolveMainserverResourceAccess,
 } from './mutation-principal.js';
+import { createMainserverResourceAccessResolver } from './mutation-principal-resource-access.js';
 import {
   getSvaMainserverConstructionSite,
   listSvaMainserverConstructionSiteCandidates,
@@ -83,12 +84,15 @@ async function read(request: Request, ctx: AuthenticatedRequestContext, id?: str
     return errorJson(400, 'construction_site_invalid_input', 'construction_site_invalid_input');
   const filter = parsed.data;
   const candidates = await listSvaMainserverConstructionSiteCandidates(actor);
-  const readable = [];
-  for (const item of candidates) {
-    if (!matchesConstructionSite(item, filter)) continue;
-    if ((await access(item, ['construction-sites.read']))['construction-sites.read'])
-      readable.push(item);
-  }
+  const readAccess = await createMainserverResourceAccessResolver({
+    actor,
+    actions: ['construction-sites.read'],
+    contentType: CONSTRUCTION_SITES_TYPE,
+    forceExactScopeActions: ['construction-sites.read'],
+  });
+  const readable = candidates.filter(
+    (item) => matchesConstructionSite(item, filter) && readAccess(item)['construction-sites.read']
+  );
   readable.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
   const { page, pageSize } = parseMainserverListQuery(request);
   const start = (page - 1) * pageSize;

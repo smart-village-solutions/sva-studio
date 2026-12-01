@@ -103,6 +103,10 @@ vi.mock('@sva/server-runtime', async (original) => ({
 vi.mock('./content-route-context.js', () => ({
   withMainserverContextBinding: (response: Response) => response,
 }));
+vi.mock('./mutation-principal-resource-access.js', () => ({
+  createMainserverResourceAccessResolver: async (input: object) => (item: unknown) =>
+    state.resourceAccess({ ...input, item }),
+}));
 vi.mock('./mutation-principal.js', () => ({
   resolveMainserverMutationActor: () => state.actorFailure ?? actor(),
   resolveMainserverResourceActor: () => actor(),

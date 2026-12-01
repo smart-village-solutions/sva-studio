@@ -1,11 +1,10 @@
 import { evaluateAuthorizeDecision, type EffectivePermission } from '@sva/iam-core';
 import type { IamContentAuthorPolicy } from '@sva/core';
 
-import { readEffectiveSvaMainserverCredentialsWithStatus } from '../mainserver-effective-credentials.js';
 import {
-  loadCurrentMainserverDataProviderBinding,
-  type MainserverDataProviderBinding,
-} from './mainserver-data-provider-bindings.js';
+  loadRelevantBindings,
+  type RelevantBindings,
+} from './mainserver-content-authorization-bindings.js';
 import {
   buildAuthorizeRequest,
   resolveCredentialVisibleCompatibilityDecision,
@@ -74,6 +73,16 @@ const buildRequest = (
     actorAccountId: input.actorAccountId,
   });
 
+const exactDecision = (
+  allowed: boolean,
+  reason: MainserverContentAuthorizationDecision['reason']
+): MainserverContentAuthorizationDecision => ({
+  allowed,
+  authorizationMode: 'exact',
+  reason,
+  resolverMode: readMainserverScopeResolverMode(),
+});
+
 export const authorizeMainserverCreatePrincipal = (
   input: AuthorizationContext & Readonly<{ actingPrincipalType: 'organization' | 'user' }>
 ): MainserverContentAuthorizationDecision => {
@@ -88,12 +97,7 @@ export const authorizeMainserverCreatePrincipal = (
       : { ownerUserId: input.actorAccountId }
   );
   const allowed = evaluateAuthorizeDecision(request, input.permissions).allowed;
-  return {
-    allowed,
-    authorizationMode: 'exact',
-    reason: allowed ? 'allowed' : 'forbidden',
-    resolverMode: readMainserverScopeResolverMode(),
-  };
+  return exactDecision(allowed, allowed ? 'allowed' : 'forbidden');
 };
 
 const applyScopeResolverMode = (
@@ -126,70 +130,6 @@ const applyScopeResolverMode = (
   };
 };
 
-const hasScopedPermission = (
-  permissions: readonly EffectivePermission[],
-  action: string,
-  scope: 'organization' | 'own'
-): boolean => {
-  const resourceType = action.split('.')[0] ?? '';
-  return permissions.some(
-    (permission) =>
-      permission.action === action &&
-      permission.resourceType === resourceType &&
-      permission.accessScope === scope
-  );
-};
-
-type BindingLookupError = 'database_unavailable' | 'identity_provider_unavailable';
-
-const loadCurrentBinding = async (
-  input: Parameters<typeof loadCurrentMainserverDataProviderBinding>[0]
-): Promise<MainserverDataProviderBinding | BindingLookupError | undefined> => {
-  try {
-    return await loadCurrentMainserverDataProviderBinding(input);
-  } catch {
-    return 'database_unavailable';
-  }
-};
-
-const loadBinding = async (input: {
-  readonly context: BoundAuthorizationContext;
-  readonly principalType: 'organization' | 'user';
-  readonly principalId: string;
-}) => {
-  if (input.principalType === input.context.actingPrincipalType) {
-    return loadCurrentBinding({
-      instanceId: input.context.instanceId,
-      principalType: input.principalType,
-      principalId: input.principalId,
-      credentialFingerprint: input.context.credentialFingerprint,
-    });
-  }
-
-  const credentials = await readEffectiveSvaMainserverCredentialsWithStatus({
-    instanceId: input.context.instanceId,
-    keycloakSubject: input.context.keycloakSubject,
-    activeOrganizationId: input.context.activeOrganizationId,
-    actingPrincipalType: input.principalType,
-  });
-  if (
-    credentials.status === 'database_unavailable' ||
-    credentials.status === 'identity_provider_unavailable'
-  ) {
-    return credentials.status;
-  }
-  if (credentials.status !== 'ok') {
-    return undefined;
-  }
-
-  return loadCurrentBinding({
-    instanceId: input.context.instanceId,
-    principalType: input.principalType,
-    principalId: input.principalId,
-    credentialFingerprint: credentials.credentialFingerprint,
-  });
-};
-
 const resolveCompatibilityAllowed = (input: BoundAuthorizationContext): boolean => {
   const permissions = input.permissions.map((permission) =>
     permission.accessScope === 'own' || permission.accessScope === 'organization'
@@ -197,46 +137,6 @@ const resolveCompatibilityAllowed = (input: BoundAuthorizationContext): boolean 
       : permission
   );
   return resolveCredentialVisibleCompatibilityDecision(buildRequest(input), permissions);
-};
-
-type RelevantBindings = Readonly<{
-  needsOwn: boolean;
-  needsOrganization: boolean;
-  user?: MainserverDataProviderBinding;
-  organization?: MainserverDataProviderBinding;
-  error?: BindingLookupError;
-}>;
-
-const loadRelevantBindings = async (
-  input: BoundAuthorizationContext
-): Promise<RelevantBindings> => {
-  const needsOwn = hasScopedPermission(input.permissions, input.action, 'own');
-  const needsOrganization = hasScopedPermission(input.permissions, input.action, 'organization');
-  const needsUserBinding = needsOwn || needsOrganization;
-  const [userLookup, organizationLookup] = await Promise.all([
-    needsUserBinding
-      ? loadBinding({ context: input, principalType: 'user', principalId: input.actorAccountId })
-      : undefined,
-    needsOrganization && input.activeOrganizationId
-      ? loadBinding({
-          context: input,
-          principalType: 'organization',
-          principalId: input.activeOrganizationId,
-        })
-      : undefined,
-  ]);
-  const error = [userLookup, organizationLookup].find(
-    (lookup): lookup is BindingLookupError => typeof lookup === 'string'
-  );
-  const user = typeof userLookup === 'object' ? userLookup : undefined;
-  const organization = typeof organizationLookup === 'object' ? organizationLookup : undefined;
-  return {
-    needsOwn,
-    needsOrganization,
-    ...(user ? { user } : {}),
-    ...(organization ? { organization } : {}),
-    ...(error ? { error } : {}),
-  };
 };
 
 type AuthorizationCandidate = Omit<MainserverContentAuthorizationDecision, 'resolverMode'>;
@@ -279,34 +179,48 @@ const resolveBoundAuthorizationCandidate = (
   return { allowed: false, authorizationMode: 'exact', reason: 'data_provider_mismatch' };
 };
 
-export const authorizeMainserverDataProviderAccess = async (
-  input: BoundAuthorizationContext & Readonly<{ dataProviderId: string }>
-): Promise<MainserverContentAuthorizationDecision> => {
-  const providerId = input.dataProviderId.trim();
-  if (!providerId) {
-    return {
-      allowed: false,
-      authorizationMode: 'exact',
-      reason: 'data_provider_missing',
-      resolverMode: readMainserverScopeResolverMode(),
-    };
-  }
+type DataProviderAccessInput = BoundAuthorizationContext & Readonly<{ dataProviderId: string }>;
 
-  const unownedRequest = buildRequest(input);
-  if (evaluateAuthorizeDecision(unownedRequest, input.permissions).allowed) {
-    return {
-      allowed: true,
-      authorizationMode: 'exact',
-      reason: 'allowed',
-      resolverMode: readMainserverScopeResolverMode(),
-    };
+/** Decides without bindings when the provider is missing or an unowned grant already allows access. */
+const resolveWithoutBindings = (input: DataProviderAccessInput) => {
+  if (!input.dataProviderId) return exactDecision(false, 'data_provider_missing');
+  if (evaluateAuthorizeDecision(buildRequest(input), input.permissions).allowed) {
+    return exactDecision(true, 'allowed');
   }
+  return undefined;
+};
 
-  const compatibilityAllowed = resolveCompatibilityAllowed(input);
-  const bindings = await loadRelevantBindings(input);
-  return applyScopeResolverMode(
-    resolveBoundAuthorizationCandidate({ ...input, dataProviderId: providerId }, bindings),
-    compatibilityAllowed,
+const resolveWithBindings = (
+  input: DataProviderAccessInput,
+  bindings: RelevantBindings
+): MainserverContentAuthorizationDecision =>
+  applyScopeResolverMode(
+    resolveBoundAuthorizationCandidate(input, bindings),
+    resolveCompatibilityAllowed(input),
     input.forceExactScopeAuthorization === true
   );
+
+export const authorizeMainserverDataProviderAccess = async (
+  input: DataProviderAccessInput
+): Promise<MainserverContentAuthorizationDecision> => {
+  const target = { ...input, dataProviderId: input.dataProviderId.trim() };
+  return (
+    resolveWithoutBindings(target) ??
+    resolveWithBindings(target, await loadRelevantBindings(target))
+  );
+};
+
+export type MainserverDataProviderAccessDecider = (
+  target: Readonly<{ dataProviderId: string; contentId?: string }>
+) => MainserverContentAuthorizationDecision;
+
+/** Loads the actor bindings once so that list routes decide every item without further I/O. */
+export const createMainserverDataProviderAccessDecider = async (
+  context: Omit<BoundAuthorizationContext, 'contentId'>
+): Promise<MainserverDataProviderAccessDecider> => {
+  const bindings = await loadRelevantBindings(context);
+  return (target) => {
+    const input = { ...context, ...target, dataProviderId: target.dataProviderId.trim() };
+    return resolveWithoutBindings(input) ?? resolveWithBindings(input, bindings);
+  };
 };

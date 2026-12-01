@@ -171,6 +171,24 @@ describe('mainserver projection refresh', () => {
     );
   });
 
+  it.each([
+    ['PATCH', 'tours/42/visibility', 'update'],
+    ['DELETE', 'tours/42', 'delete'],
+  ])('projects tour lifecycle requests with %s', async (method, path, operation) => {
+    const descriptor = serverEntryRouteDispatchers.find(
+      (entry) => entry.label === 'mainserver tours'
+    );
+    if (!descriptor) throw new Error('Missing Studio dispatcher for tours');
+    providerRoutes.tours.mockResolvedValueOnce(Response.json({ data: { id: '42' } }));
+
+    const dispatch = await descriptor.getDispatcher();
+    await dispatch(new Request(`https://studio.test/api/v1/mainserver/${path}`, { method }));
+
+    expect(state.refreshProjectedContentsForMainserverMutation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ contentType: 'tours.tour', entityId: '42', operation })
+    );
+  });
+
   it('correlates a successful provider mutation with its media save operation', async () => {
     await refreshProjectionAfterMainserverMutation(
       new Request('https://studio.test/api/v1/mainserver/news', {

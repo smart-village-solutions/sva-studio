@@ -20,7 +20,11 @@
 
 - [x] Den Mainserver-Vertrag für den freigegebenen Patch auf Name, Länge, Beschreibung, Route und Stationen lokal gegen Rails/MySQL bestätigen. Fehlende und fremde IDs erzeugen keine Tour. Die Tests decken Stopp-Identität, Reihenfolge, leere Geometrie, verdeckte Werte und veraltete Revisionen ab. Weitere Felder benötigen einen eigenen Erhaltungsnachweis.
 - [x] `tours.update` über den bestehenden Host-Pfad integrieren. Persistierte Stationen erst nach Bestätigung entfernen. Der Redaktion bleibt der gespeicherte Stand nach dem Update verfügbar.
-- [ ] `tours.delete`, Veröffentlichung und Inhabertransfer nach jeweiligem Vertragsnachweis integrieren. Sichtbarkeitswechsel und Löschung anhand ihres jeweiligen Endzustands prüfen.
+- [x] Veröffentlichung und Zurückziehen über `changeVisibility` und `tours.delete` über `destroyRecord` für `Tour` anbinden. Vorher im berechtigten Mainserver-Kontext lesen. Sichtbarkeitswechsel und Löschung anhand ihres jeweiligen Endzustands prüfen.
+- [x] Studio verlinkt in der Löschvorschau lesbare betroffene Touren aus dem vorhandenen Tourenbestand. `tours.delete` ist auf Touren ohne Stationen begrenzt.
+- [ ] Löschung von Touren mit Stationen nach einem verlustfreien Mainserver-Vertragsnachweis freigeben.
+- [ ] Veröffentlichung, Zurückziehen und Löschung auf Studio-Staging mit dem Mainserver abnehmen.
+- [ ] Inhabertransfer nach Vertragsnachweis integrieren.
 - [x] Nach Einzeländerungen prüfen, dass die gezielte Projektion `active=false, visible=true` als veröffentlicht ausweist. PATCH aktualisiert die Projektion für die betroffene Tour mit demselben Principal.
 - [ ] Namenssuche und Filter für Kategorie, Aktivität und Veröffentlichung vor der Pagination auf den vollständigen autorisierten Umfang anwenden. Streckenkarte mit dauerhaft verfügbarer strukturierter Alternative ergänzen.
 - [x] Mapping, Validierung, Bestandsfelder, Kontextgrenzen und Fehler lokal absichern. Der Studio-Browsertest prüft Anlegen, Stationsreihenfolge, Routenänderung, Speichern und erneutes Laden mit gemockter Host-Fassade. Der separate Rails/MySQL-Vertragstest führt die beiden Studio-GraphQL-Dokumente aus.

@@ -10,10 +10,10 @@ import {
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test('lists, creates and edits tours in the active organization', async ({ page }) => {
+test('manages the tour lifecycle in the active organization', async ({ page }) => {
   await mockSharedShellRequests(page);
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
-    route.fulfill({ json: { data: { enabledActions: ['tours.update'] } } })
+    route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
   );
   await page.route('**/api/v1/iam/me/context', (route) =>
     route.fulfill({
@@ -46,7 +46,14 @@ test('lists, creates and edits tours in the active organization', async ({ page 
         user: {
           ...authenticatedUser.user,
           assignedModules: ['tours'],
-          permissionActions: ['tours.read', 'tours.create', 'tours.update'],
+          permissionActions: [
+            'tours.read',
+            'tours.create',
+            'tours.update',
+            'tours.delete',
+            'content.publish',
+            'content.changeStatus',
+          ],
         },
       },
     })
@@ -59,6 +66,9 @@ test('lists, creates and edits tours in the active organization', async ({ page 
           { action: 'tours.read', resourceType: 'tours' },
           { action: 'tours.create', resourceType: 'tours' },
           { action: 'tours.update', resourceType: 'tours' },
+          { action: 'tours.delete', resourceType: 'tours' },
+          { action: 'content.publish', resourceType: 'content' },
+          { action: 'content.changeStatus', resourceType: 'content' },
         ],
       },
     })
@@ -85,10 +95,17 @@ test('lists, creates and edits tours in the active organization', async ({ page 
     tourStops: [harbor, viewpoint],
   };
   const updates: unknown[] = [];
+  const visibilityChanges: boolean[] = [];
+  let detailBinding = 'v1.tour-context';
+  let deleted = false;
   const writes: unknown[] = [];
   let releaseSave!: () => void;
   const deferredSave = new Promise<void>((resolve) => {
     releaseSave = resolve;
+  });
+  let releaseDelete!: () => void;
+  const deferredDelete = new Promise<void>((resolve) => {
+    releaseDelete = resolve;
   });
   await page.route('**/api/v1/mainserver/tours**', async (route) => {
     const url = new URL(route.request().url());
@@ -100,8 +117,17 @@ test('lists, creates and edits tours in the active organization', async ({ page 
       if (writes.length === 2) await deferredSave;
       return route.fulfill({ status: 201, json: { data: { id: '44', visible: false } } });
     }
+    if (url.pathname.endsWith('/44/deletion-impact'))
+      return route.fulfill({ json: { data: { otherTours: [], hasStops: false } } });
+    if (url.pathname.endsWith('/44') && route.request().method() === 'DELETE') {
+      expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+      if (deleted) await deferredDelete;
+      deleted = true;
+      return route.fulfill({ json: { data: { id: '44' } } });
+    }
     if (url.pathname.endsWith('/44'))
       return route.fulfill({
+        headers: { 'X-SVA-Context-Binding': detailBinding },
         json: {
           data: {
             ...tour,
@@ -115,10 +141,33 @@ test('lists, creates and edits tours in the active organization', async ({ page 
       });
     if (url.pathname.endsWith('/42/editor'))
       return route.fulfill({
-        headers: { 'X-SVA-Context-Binding': 'v1.tour-context' },
+        headers: { 'X-SVA-Context-Binding': detailBinding },
         json: { data: editable },
       });
+    if (url.pathname.endsWith('/42/deletion-impact')) {
+      return route.fulfill({
+        json: {
+          data: {
+            otherTours: [{ id: '43', name: 'Stadtrundgang' }],
+            hasStops: true,
+          },
+        },
+      });
+    }
+    if (url.pathname.endsWith('/42/visibility')) {
+      const { visible } = route.request().postDataJSON();
+      expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+      visibilityChanges.push(visible);
+      editable = { ...editable, visible };
+      return route.fulfill({ json: { data: editable } });
+    }
     if (url.pathname.endsWith('/42')) {
+      if (route.request().method() === 'DELETE') {
+        expect(route.request().headers()['x-sva-acting-principal-type']).toBe('organization');
+        expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+        deleted = true;
+        return route.fulfill({ json: { data: { id: '42' } } });
+      }
       if (route.request().method() === 'PATCH') {
         const body = route.request().postDataJSON();
         updates.push({
@@ -133,7 +182,10 @@ test('lists, creates and edits tours in the active organization', async ({ page 
           tourStops: [viewpoint, harbor],
         };
       }
-      return route.fulfill({ json: { data: editable } });
+      return route.fulfill({
+        headers: { 'X-SVA-Context-Binding': detailBinding },
+        json: { data: editable },
+      });
     }
     const currentPage = Number(url.searchParams.get('page'));
     return route.fulfill({
@@ -251,4 +303,56 @@ test('lists, creates and edits tours in the active organization', async ({ page 
       .filter({ hasText: /Hafen|Aussichtspunkt/ })
   ).toHaveText(['Aussichtspunkt', 'Hafen']);
   await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zurückziehen', exact: true }).first().click();
+  await expect(page.getByText('Unveröffentlicht', { exact: true })).toBeVisible();
+  detailBinding = 'v1.updated-tour-context';
+  await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).first().click();
+  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+  expect(visibilityChanges).toEqual([false, true]);
+
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  const deleteConfirmation = page.getByRole('alertdialog', { name: 'Tour endgültig löschen?' });
+  await expect(deleteConfirmation).toBeVisible();
+  expect(deleted).toBe(false);
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  const sharedWarning = page.getByRole('alertdialog', {
+    name: 'Tour mit Stationen',
+  });
+  await expect(sharedWarning.getByRole('link', { name: 'Stadtrundgang' })).toHaveAttribute(
+    'href',
+    '/admin/tours/43'
+  );
+  expect(deleted).toBe(false);
+  await expect(
+    sharedWarning.getByRole('button', { name: 'Tour löschen', exact: true })
+  ).toBeDisabled();
+  await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(deleted).toBe(false);
+  await navigateClientSide(page, '/admin/tours/44');
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/tours(?:\?|$)/);
+  expect(deleted).toBe(true);
+
+  await navigateClientSide(page, '/admin/tours/42');
+  await navigateClientSide(page, '/admin/tours/44');
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  const isTourDelete = (request: { url(): string; method(): string }) =>
+    request.url().endsWith('/api/v1/mainserver/tours/44') && request.method() === 'DELETE';
+  const deleteRequest = page.waitForRequest(isTourDelete);
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  await deleteRequest;
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Rund um den See' })).toBeVisible();
+  const deleteResponse = page.waitForResponse((response) => isTourDelete(response.request()));
+  releaseDelete();
+  expect(await (await deleteResponse).finished()).toBeNull();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+  );
+  await expect(page).toHaveURL(/\/admin\/tours\/42(?:\?|$)/);
 });

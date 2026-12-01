@@ -54,6 +54,12 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 - Ergänzen und bearbeiten Sie Stationen oder verschieben Sie sie mit **Nach oben** und **Nach unten**. Bestätigen Sie das Entfernen einer vorhandenen Station. Die Änderung wird erst beim Speichern übernommen.
 - **Änderungen speichern** zeigt den gesicherten Stand. Beim Verlassen schützt Studio offene Eingaben. Falls jemand die Tour inzwischen geändert hat, öffnen Sie die aktuelle Fassung erneut.
 
+## Touren veröffentlichen, zurückziehen und löschen
+
+- Öffnen Sie die Detailansicht der Tour. **Veröffentlichen** macht den Entwurf sichtbar. **Zurückziehen** setzt eine veröffentlichte Tour wieder auf Entwurf. Die fachliche Aktivität ist ein eigenes Feld.
+- Für den Statuswechsel brauchen Sie **Touren bearbeiten** und die entsprechende Berechtigung zum Veröffentlichen oder Statuswechsel.
+- **Tour löschen** erfordert das Recht **Touren löschen** und eine Bestätigung. Studio löscht aktuell nur Touren ohne Stationen. Bei Touren mit Stationen zeigt die Vorschau erkannte gemeinsam genutzte Stationen über Links zu den lesbaren betroffenen Touren an. Nach bestätigter Löschung öffnet Studio wieder die Tourenliste.
+
 ## Hörbeiträge zu Nachrichten, Orten, Touren und Stationen hinzufügen
 
 - Öffnen Sie den Medienbereich der Nachricht oder des Orts beziehungsweise den Audiobereich der Tour oder Station. Laden Sie eine MP3 hoch, wählen Sie eine bereits freigegebene MP3 aus der Medienbibliothek oder geben Sie einen direkten Link zur Audiodatei ein. Wählen Sie bei Nachrichten und Orten für einen manuellen Hörbeitrag den Typ **Audio**.

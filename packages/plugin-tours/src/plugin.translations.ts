@@ -1,11 +1,11 @@
+import { tourLifecycleTranslations } from './tour-lifecycle.translations.js';
 import { tourAudioTranslations } from './tour-audio.translations.js';
 
 export const toursTranslations = {
   de: {
     tours: {
       title: 'Touren',
-      permissions: { read: 'Touren lesen', create: 'Touren anlegen', update: 'Touren bearbeiten' },
-      actions: { create: 'Tour anlegen', update: 'Tour bearbeiten' },
+      ...tourLifecycleTranslations.de,
       create: 'Tour anlegen',
       saveDraft: 'Als Entwurf speichern',
       edit: 'Tour bearbeiten',
@@ -85,6 +85,13 @@ export const toursTranslations = {
           summary: 'Zusammenfassung',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Angelegt',
           updated: 'Geändert',
         },
@@ -126,8 +133,7 @@ export const toursTranslations = {
   en: {
     tours: {
       title: 'Tours',
-      permissions: { read: 'View tours', create: 'Create tours', update: 'Edit tours' },
-      actions: { create: 'Create tour', update: 'Edit tour' },
+      ...tourLifecycleTranslations.en,
       create: 'Create tour',
       saveDraft: 'Save as draft',
       edit: 'Edit tour',
@@ -201,6 +207,13 @@ export const toursTranslations = {
           summary: 'Summary',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Created',
           updated: 'Changed',
         },

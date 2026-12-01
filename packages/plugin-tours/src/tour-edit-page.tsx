@@ -15,7 +15,8 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { toursPath } from './descriptor.js';
-import { TourBasisFields, TourRouteFields } from './tour-create-fields.js';
+import { TourBasisFields } from './tour-create-fields.js';
+import { TourMediaFields } from './tour-create-media.js';
 import { Stations } from './tour-create-stations.js';
 import {
   audioStopKeys,
@@ -33,6 +34,7 @@ import {
   TourAudioReferenceStatus,
   useTourAudio,
 } from './tour-audio.js';
+import { TourRouteFields } from './tour-route-fields.js';
 import { useTourSave } from './tour-save.js';
 
 type EditProps = {
@@ -171,7 +173,10 @@ function EditForm(props: EditFormProps) {
             existing={tour}
             onDescriptionChange={markChanged}
           />
-          <TourRouteFields pt={pt} initialRoute={routeValue(tour)} />
+          <TourRouteFields pt={pt} initialRoute={routeValue(tour)} addresses={tour.addresses} />
+          {tour.tourImage !== undefined ? (
+            <TourMediaFields pt={pt} instanceId={audio.mediaInstanceId} existing={tour.tourImage} />
+          ) : null}
           <TourAudioFields editor={audio} target={tourAudioTarget} />
           <Stations
             pt={pt}

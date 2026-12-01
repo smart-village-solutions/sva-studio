@@ -19,6 +19,31 @@ import type { createTourReads } from './tour-reads.js';
 
 type TourLifecycleOperation =
   { kind: 'visibility'; visible: boolean } | { kind: 'delete' } | { kind: 'deletion-impact' };
+type TourReads = Pick<ReturnType<typeof createTourReads>, 'detail' | 'findToursSharingStops'>;
+
+async function rejectTourDeletion(
+  actor: MainserverMutationActor,
+  id: string,
+  observedDataProviderId: string,
+  shared: boolean
+) {
+  const error = shared ? 'tour_delete_shared_stops' : 'tour_delete_stations_changed';
+  await finalizeMainserverMutationFailure({
+    actor,
+    error: { code: error },
+    contentId: id,
+    observedDataProviderId,
+  });
+  return withMutationNotApplied(
+    errorJson(
+      409,
+      error,
+      shared
+        ? 'Andere Touren verwenden Stationen dieser Tour.'
+        : 'Die Tour hat sich geändert. Prüfen Sie die Löschung erneut.'
+    )
+  );
+}
 
 async function readDeletionImpact(
   actor: MainserverMutationActor,
@@ -57,35 +82,31 @@ async function readDeletionImpact(
   return json({
     data: {
       otherTours: matches.filter((_, index) => peerAccess[index]),
-      hasStops: tourStops.length > 0,
+      hasSharedStops: matches.length > 0,
     },
   });
 }
 
-async function confirmEmptyTour(
+async function confirmUnsharedTour(
   actor: MainserverMutationActor,
   id: string,
-  reads: Pick<ReturnType<typeof createTourReads>, 'detail'>,
-  observedDataProviderId: string
+  reads: TourReads,
+  observedDataProviderId: string,
+  originalStopIds: readonly string[]
 ) {
   const current = await reads.detail(actor, id, true);
-  if (
-    !current ||
-    current.dataProvider?.id !== observedDataProviderId ||
-    current.tourStops.length > 0
-  ) {
-    const error = 'tour_delete_stations_present';
-    await finalizeMainserverMutationFailure({
-      actor,
-      error: { code: error },
-      contentId: id,
-      observedDataProviderId,
-    });
-    return withMutationNotApplied(
-      errorJson(409, error, 'Die Tour hat sich geändert. Prüfen Sie die Löschung erneut.')
-    );
-  }
-  return null;
+  const stopIds = current?.tourStops.map(({ id }) => id);
+  const unchanged =
+    current?.dataProvider?.id === observedDataProviderId &&
+    stopIds?.length === originalStopIds.length &&
+    stopIds.every((stopId) => originalStopIds.includes(stopId));
+  const shared =
+    unchanged && stopIds?.length
+      ? (await reads.findToursSharingStops(actor, id, stopIds)).length > 0
+      : false;
+  return !unchanged || shared
+    ? rejectTourDeletion(actor, id, observedDataProviderId, shared)
+    : null;
 }
 
 async function completeTourMutation(
@@ -115,7 +136,7 @@ export async function handleTourLifecycle(
   actor: MainserverMutationActor,
   id: string,
   context: Pick<ServiceContext, 'loadValidatedInstanceConfig' | 'executeGraphqlWithConfig'>,
-  reads: Pick<ReturnType<typeof createTourReads>, 'detail' | 'findToursSharingStops'>,
+  reads: TourReads,
   operation: TourLifecycleOperation
 ): Promise<Response> {
   const existing = await reads.detail(actor, id, operation.kind !== 'visibility');
@@ -131,15 +152,6 @@ export async function handleTourLifecycle(
 
   if (operation.kind === 'deletion-impact')
     return readDeletionImpact(actor, item, reads, existing.tourStops);
-
-  if (deleting && existing.tourStops.length > 0)
-    return withMutationNotApplied(
-      errorJson(
-        409,
-        'tour_delete_stations_present',
-        'Touren mit Stationen können noch nicht sicher gelöscht werden.'
-      )
-    );
 
   const authorization = await authorizeMainserverExistingContent({
     actor,
@@ -162,7 +174,13 @@ export async function handleTourLifecycle(
     const config = await context.loadValidatedInstanceConfig(actor, 'load_instance_config');
     const variables = { id, recordType: 'Tour' };
     if (deleting) {
-      const unconfirmed = await confirmEmptyTour(actor, id, reads, observedDataProviderId);
+      const unconfirmed = await confirmUnsharedTour(
+        actor,
+        id,
+        reads,
+        observedDataProviderId,
+        existing.tourStops.map(({ id }) => id)
+      );
       if (unconfirmed) return unconfirmed;
     }
     attempted = true;
@@ -191,6 +209,13 @@ export async function handleTourLifecycle(
             config
           )
         ).changeVisibility;
+    if (
+      deleting &&
+      result?.statusCode === 409 &&
+      result.status === 'Tour stops are assigned to another tour'
+    )
+      return await rejectTourDeletion(actor, id, observedDataProviderId, true);
+
     accepted = result?.statusCode === 200 && String(result.id) === id;
     if (!accepted) throw { code: 'tour_lifecycle_unconfirmed' };
 

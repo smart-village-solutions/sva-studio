@@ -84,10 +84,24 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   };
   const harbor = { id: '18', name: 'Hafen', description: 'Am Wasser', geoLocation: null };
   const viewpoint = { id: '10', name: 'Aussichtspunkt', description: null, geoLocation: null };
+  const address = {
+    id: '66',
+    street: 'Uferweg 1',
+    addition: null,
+    zip: '14467',
+    city: 'Potsdam',
+    kind: 'start',
+    geoLocation: null,
+  };
   let editable = {
     ...tour,
     revision: 'revision-1',
     description: '<p>Bestehende Beschreibung</p>',
+    categories: [{ id: '7', name: 'Freizeit', active: true, editable: true }],
+    addresses: [address],
+    contact: { firstName: 'Alex', lastName: null, email: null, phone: null, fax: null },
+    operatingCompany: { name: 'Stadtredaktion' },
+    tourImage: null,
     geometryTourData: [
       { latitude: 52, longitude: 13 },
       { latitude: 52.5, longitude: 13.3 },
@@ -98,6 +112,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   const visibilityChanges: boolean[] = [];
   let detailBinding = 'v1.tour-context';
   let deleted = false;
+  let sharingAppearsDuringDelete = false;
+  let sharedDeleteRequests = 0;
   const writes: unknown[] = [];
   let releaseSave!: () => void;
   const deferredSave = new Promise<void>((resolve) => {
@@ -118,7 +134,9 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       return route.fulfill({ status: 201, json: { data: { id: '44', visible: false } } });
     }
     if (url.pathname.endsWith('/44/deletion-impact'))
-      return route.fulfill({ json: { data: { otherTours: [], hasStops: false } } });
+      return route.fulfill({
+        json: { data: { otherTours: [], hasSharedStops: false } },
+      });
     if (url.pathname.endsWith('/44') && route.request().method() === 'DELETE') {
       expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
       if (deleted) await deferredDelete;
@@ -135,7 +153,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
             name: 'Neuer Rundweg',
             visible: false,
             geometryTourData: [],
-            tourStops: [],
+            tourStops: [viewpoint],
           },
         },
       });
@@ -145,11 +163,12 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
         json: { data: editable },
       });
     if (url.pathname.endsWith('/42/deletion-impact')) {
+      const shared = !sharingAppearsDuringDelete || sharedDeleteRequests > 0;
       return route.fulfill({
         json: {
           data: {
-            otherTours: [{ id: '43', name: 'Stadtrundgang' }],
-            hasStops: true,
+            otherTours: shared ? [{ id: '43', name: 'Stadtrundgang' }] : [],
+            hasSharedStops: shared,
           },
         },
       });
@@ -165,8 +184,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       if (route.request().method() === 'DELETE') {
         expect(route.request().headers()['x-sva-acting-principal-type']).toBe('organization');
         expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
-        deleted = true;
-        return route.fulfill({ json: { data: { id: '42' } } });
+        sharedDeleteRequests += 1;
+        return route.fulfill({ status: 409, json: { error: 'tour_delete_shared_stops' } });
       }
       if (route.request().method() === 'PATCH') {
         const body = route.request().postDataJSON();
@@ -180,6 +199,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
           revision: 'revision-2',
           geometryTourData: body.patch.geometryTourData,
           tourStops: [viewpoint, harbor],
+          addresses: [{ ...address, ...body.patch.addresses[0] }],
+          contact: { ...editable.contact, ...body.patch.contact },
         };
       }
       return route.fulfill({
@@ -276,6 +297,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await removeConfirmation.getByRole('button', { name: 'Abbrechen' }).click();
   await firstStop.getByRole('button', { name: 'Nach unten' }).press('Enter');
   await page.getByRole('textbox', { name: 'Routenpunkte', exact: true }).fill('52 13\n53 14');
+  await page.locator('#address-0-street').fill('Uferweg 2');
+  await page.locator('#tour-email').fill('tour@example.org');
   await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).first().click();
   await expect(page.getByRole('status').filter({ hasText: 'Tour gespeichert' })).toBeVisible();
   expect(updates).toEqual([
@@ -290,6 +313,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
             { latitude: 53, longitude: 14 },
           ],
           tourStops: [{ id: '10' }, { id: '18' }],
+          addresses: [{ id: '66', street: 'Uferweg 2' }],
+          contact: { email: 'tour@example.org' },
         },
       },
     },
@@ -303,6 +328,11 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       .filter({ hasText: /Hafen|Aussichtspunkt/ })
   ).toHaveText(['Aussichtspunkt', 'Hafen']);
   await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Tour bearbeiten', exact: true }).first().click();
+  await expect(page.locator('#address-0-street')).toHaveValue('Uferweg 2');
+  await expect(page.locator('#tour-email')).toHaveValue('tour@example.org');
+  await expect(page.locator('#tour-firstName')).toHaveValue('Alex');
+  await page.reload();
 
   await page.getByRole('button', { name: 'Zurückziehen', exact: true }).first().click();
   await expect(page.getByText('Unveröffentlicht', { exact: true })).toBeVisible();
@@ -317,18 +347,27 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   expect(deleted).toBe(false);
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
   const sharedWarning = page.getByRole('alertdialog', {
-    name: 'Tour mit Stationen',
+    name: 'Gemeinsam genutzte Stationen',
   });
   await expect(sharedWarning.getByRole('link', { name: 'Stadtrundgang' })).toHaveAttribute(
     'href',
     '/admin/tours/43'
   );
-  expect(deleted).toBe(false);
   await expect(
     sharedWarning.getByRole('button', { name: 'Tour löschen', exact: true })
   ).toBeDisabled();
   await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
-  expect(deleted).toBe(false);
+  expect(sharedDeleteRequests).toBe(0);
+  sharingAppearsDuringDelete = true;
+  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
+  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
+  await expect(sharedWarning.getByRole('status')).toHaveText('Gemeinsam genutzte Stationen');
+  await expect(sharedWarning.getByRole('link', { name: 'Stadtrundgang' })).toBeVisible();
+  await expect(
+    sharedWarning.getByRole('button', { name: 'Tour löschen', exact: true })
+  ).toBeDisabled();
+  await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(sharedDeleteRequests).toBe(1);
   await navigateClientSide(page, '/admin/tours/44');
   await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();

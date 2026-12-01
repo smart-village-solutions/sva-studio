@@ -61,13 +61,17 @@ export function useLifecycle({
       if (visible === undefined) {
         const origin = activeAction.current;
         const location = history.location;
+        const isCurrent = () => activeAction.current === origin && history.location === location;
         const deletionImpact = await getTourDeletionImpact(id, principal);
-        if (deletionImpact.hasStops) {
-          setImpact({ scope: actionScope, data: deletionImpact });
+        if (!isCurrent()) return;
+        const blockedImpact = deletionImpact.hasSharedStops
+          ? deletionImpact
+          : await deleteTour(id, principal);
+        if (blockedImpact) {
+          if (isCurrent()) setImpact({ scope: actionScope, data: blockedImpact });
           return;
         }
-        await deleteTour(id, principal);
-        if (activeAction.current === origin && history.location === location) {
+        if (isCurrent()) {
           closeDelete();
           await navigate({ to: toursPath, search });
         }
@@ -164,7 +168,7 @@ export function TourDeleteDialog({
         name: tour?.name || pt('title'),
       })}
       confirmLabel={pt('actions.delete')}
-      confirmDisabled={Boolean(confirmedImpact?.hasStops)}
+      confirmDisabled={Boolean(confirmedImpact?.hasSharedStops)}
       pendingLabel={pt('deleting')}
       cancelLabel={pt('cancel')}
       pending={pending}
@@ -174,8 +178,11 @@ export function TourDeleteDialog({
       }}
       onCancel={closeDelete}
     >
-      {confirmedImpact ? (
-        <ul aria-live="polite" className="list-disc space-y-1 pl-5">
+      <p role="status" className="sr-only">
+        {confirmedImpact ? pt('deleteSharedTitle') : null}
+      </p>
+      {confirmedImpact?.otherTours.length ? (
+        <ul className="list-disc space-y-1 pl-5">
           {confirmedImpact.otherTours.map((other) => (
             <li key={other.id}>
               <Link

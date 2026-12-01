@@ -61,41 +61,31 @@ describe('Mainserver tour reads', () => {
     });
   });
 
-  it('matches station IDs across pages and excludes the source tour', async () => {
-    const { reads, execute } = setup({});
-    execute
-      .mockResolvedValueOnce({
-        tours: Array.from({ length: 100 }, (_, index) => ({
-          ...tour(String(102 - index)),
-          tourStops: index === 0 ? [{ id: '10' }] : [],
+  it('checks tours beyond the old page boundary without offset pagination', async () => {
+    const { reads, execute } = setup({
+      tours: [
+        { ...tour('102'), tourStops: [{ id: '10' }] },
+        ...Array.from({ length: 99 }, (_, index) => ({
+          ...tour(String(101 - index)),
+          tourStops: [],
         })),
-      })
-      .mockResolvedValueOnce({
-        tours: [{ ...tour('2'), name: 'Linked tour', tourStops: [{ id: '10' }] }],
-      });
+        { ...tour('2'), name: 'Linked tour', tourStops: [{ id: '10' }] },
+      ],
+    });
     await expect(reads.findToursSharingStops(actor, '102', ['10'])).resolves.toEqual([
       { id: '2', name: 'Linked tour' },
     ]);
-    expect(execute).toHaveBeenLastCalledWith(
-      expect.objectContaining({ variables: { provider: 'provider', limit: 100, skip: 100 } }),
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ variables: { provider: 'provider' } }),
       {}
     );
   });
 
-  it('keeps scanning when a newly added tour shifts the next page', async () => {
-    const { reads, execute } = setup({});
-    const linked = { ...tour('3'), name: 'Already seen', tourStops: [{ id: '10' }] };
-    execute
-      .mockResolvedValueOnce({
-        tours: [...Array.from({ length: 99 }, (_, index) => tour(String(102 - index))), linked],
-      })
-      .mockResolvedValueOnce({
-        tours: [linked, { ...tour('2'), name: 'Next tour', tourStops: [{ id: '10' }] }],
-      });
-    await expect(reads.findToursSharingStops(actor, '102', ['10'])).resolves.toEqual([
-      { id: '3', name: 'Already seen' },
-      { id: '2', name: 'Next tour' },
-    ]);
+  it('rejects a scan that cannot determine the stations of another tour', async () => {
+    const { reads } = setup({ tours: [{ ...tour('2'), tourStops: null }] });
+    await expect(reads.findToursSharingStops(actor, '1', ['10'])).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
   });
 
   it('requires a known station list before allowing the delete precheck', async () => {

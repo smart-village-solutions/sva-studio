@@ -221,6 +221,7 @@ describe('Studio tour lifecycle routes', () => {
     state.resolveMutationActor.mockResolvedValue({ ...actor, actingPrincipalType: 'user' });
     state.authorizeExisting.mockResolvedValue({});
     state.detail.mockResolvedValue(existing);
+    state.findToursSharingStops.mockResolvedValue([]);
   });
 
   it.each([
@@ -282,17 +283,46 @@ describe('Studio tour lifecycle routes', () => {
       .mockResolvedValueOnce({ 'tours.read': false });
 
     const response = await dispatchSvaMainserverToursRequest(request('/1/deletion-impact'));
-    expect(await response?.json()).toEqual({ data: { otherTours: [allowed], hasStops: true } });
+    expect(await response?.json()).toEqual({
+      data: { otherTours: [allowed], hasSharedStops: true },
+    });
     expect(state.findToursSharingStops).toHaveBeenCalledWith(expect.anything(), '1', ['10']);
     expect(state.execute).not.toHaveBeenCalled();
   });
 
-  it('blocks direct deletes of tours with stations without writing', async () => {
+  it('reports a shared station without disclosing a tour the user cannot read', async () => {
     state.detail.mockResolvedValue({ ...existing, tourStops: [{ id: '10' }] });
+    state.findToursSharingStops.mockResolvedValue([{ id: '2', name: 'Restricted tour' }]);
+    state.resolveLifecycleAccess
+      .mockResolvedValueOnce({ 'tours.delete': true, 'tours.read': true })
+      .mockResolvedValueOnce({ 'tours.read': false });
+
+    const response = await dispatchSvaMainserverToursRequest(request('/1/deletion-impact'));
+    expect(await response?.json()).toEqual({ data: { otherTours: [], hasSharedStops: true } });
+  });
+
+  it('blocks direct deletes when other tours share a station without writing', async () => {
+    state.detail.mockResolvedValue({ ...existing, tourStops: [{ id: '10' }] });
+    state.findToursSharingStops.mockResolvedValue([{ id: '2', name: 'Other tour' }]);
     const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));
     expect(response?.status).toBe(409);
     expect(response?.headers.get('x-sva-mutation-outcome')).toBe('not_applied');
     expect(state.execute).not.toHaveBeenCalled();
+  });
+
+  it('passes a shared stop conflict from the existing provider mutation to the preview', async () => {
+    state.detail.mockResolvedValue({ ...existing, tourStops: [{ id: '10' }] });
+    state.execute.mockResolvedValue({
+      destroyRecord: { id: 1, statusCode: 409, status: 'Tour stops are assigned to another tour' },
+    });
+
+    const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));
+
+    expect(response?.status).toBe(409);
+    expect(response?.headers.get('x-sva-mutation-outcome')).toBe('not_applied');
+    expect(await response?.json()).toMatchObject({ error: 'tour_delete_shared_stops' });
+    expect(state.execute).toHaveBeenCalledTimes(1);
+    expect(state.finalize).not.toHaveBeenCalled();
   });
 
   it('blocks deletion when the last read finds a newly added station', async () => {
@@ -307,33 +337,37 @@ describe('Studio tour lifecycle routes', () => {
     expect(state.execute).not.toHaveBeenCalled();
   });
 
-  it('deletes an authorized tour and confirms the record is absent', async () => {
-    state.detail
-      .mockResolvedValueOnce(existing)
-      .mockResolvedValueOnce(existing)
-      .mockResolvedValueOnce(null);
-    state.execute.mockResolvedValue({ destroyRecord: { id: 1, statusCode: 200 } });
+  it.each([[[]], [[{ id: '10' }]]])(
+    'deletes an authorized tour and confirms absence (stops %j)',
+    async (tourStops) => {
+      const candidate = { ...existing, tourStops };
+      state.detail
+        .mockResolvedValueOnce(candidate)
+        .mockResolvedValueOnce(candidate)
+        .mockResolvedValueOnce(null);
+      state.execute.mockResolvedValue({ destroyRecord: { id: 1, statusCode: 200 } });
 
-    const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));
+      const response = await dispatchSvaMainserverToursRequest(request('/1', 'DELETE'));
 
-    expect(response?.status).toBe(200);
-    expect(state.authorizeExisting).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'tours.delete' })
-    );
-    expect(state.execute).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        operationName: 'SvaMainserverDestroyRecord',
-        variables: { id: '1', recordType: 'Tour' },
-        allowRetry: false,
-      }),
-      {}
-    );
-    expect(state.finalize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        completedSteps: ['provider_write', 'tombstone'],
-      })
-    );
-  });
+      expect(response?.status).toBe(200);
+      expect(state.authorizeExisting).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'tours.delete' })
+      );
+      expect(state.execute).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          operationName: 'SvaMainserverDestroyRecord',
+          variables: { id: '1', recordType: 'Tour' },
+          allowRetry: false,
+        }),
+        {}
+      );
+      expect(state.finalize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          completedSteps: ['provider_write', 'tombstone'],
+        })
+      );
+    }
+  );
 
   it('does not write invalid visibility, out-of-scope records or denied transitions', async () => {
     expect((await dispatchSvaMainserverToursRequest(visibilityRequest('true')))?.status).toBe(400);

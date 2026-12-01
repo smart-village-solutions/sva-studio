@@ -1387,3 +1387,7 @@ externe Schnittstellen.
 ## Bausteine der SSF-Aufzeichnungsverwaltung
 
 Das SSF-Plugin stellt die beiden geschützten Routen, lokale WebCrypto-Funktionen und Serverhandler mit festen DTOs bereit. Der Auth-Runtime-Dispatcher bindet die Gateway-Capability an den aktuellen Request. Die Runtime prüft Sitzung, Realm, Mandant und Benutzer, tauscht das Access-Token und ruft den fest konfigurierten Gateway-Origin auf.
+
+## Statische Seiten
+
+Das optionale Plugin `static-pages` verantwortet Tabelle, Onepager und Detailtabs. Der Host autorisiert Aktionen, speichert ausschließlich Studio-Zuordnung und Historie und vermittelt HTML-Operationen an den typisierten Mainserver-Adapter. [Fachreferenz](../reference/static-pages.md)

@@ -58,6 +58,7 @@ export type CreateContentInput = {
   contentType: string;
   organizationId?: string;
   confirmedExternalOwner?: IamContentOwnerPrincipal;
+  externalOwnershipUnassigned?: boolean;
   authorDisplayMode?: IamContentAuthorDisplayMode;
   authorDisplayName?: string;
   title: string;
@@ -78,6 +79,7 @@ export type UpdateContentInput = {
   requestId?: string;
   traceId?: string;
   mutationRef?: string;
+  historySummary?: string;
   contentId: string;
   confirmedExternalOwner?: IamContentOwnerPrincipal;
   preserveExistingContentState?: boolean;
@@ -105,6 +107,7 @@ export type TransferContentOwnershipInput = {
   contentId: string;
   expectedSourcePrincipal?: IamContentOwnerPrincipal;
   targetPrincipal: IamContentOwnerPrincipal;
+  staticPageVariantIds?: readonly string[];
 };
 
 export type DeleteContentInput = {

@@ -202,6 +202,7 @@ export const finalizeMainserverMutationJournal = async (input: {
   readonly observedDataProviderId?: string;
   readonly contentId?: string;
   readonly lastErrorCode?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }): Promise<MainserverMutationJournalEntry | undefined> =>
   withInstanceScopedDb(input.instanceId, async (client) => {
     const result = await client.query<JournalRow>(
@@ -222,6 +223,7 @@ SET
   observed_data_provider_id = COALESCE(observed_data_provider_id, $6),
   content_id = COALESCE(content_id, $7),
   last_error_code = $8,
+  preimage = CASE WHEN $9::jsonb IS NULL THEN preimage ELSE COALESCE(preimage, '{}'::jsonb) || $9::jsonb END,
   completed_at = CASE WHEN $3 = 'succeeded' AND $4 = 'complete' THEN COALESCE(completed_at, NOW()) ELSE completed_at END,
   updated_at = NOW()
 WHERE instance_id = $1 AND operation_external_id = $2
@@ -236,6 +238,7 @@ RETURNING ${columns};
         input.observedDataProviderId ?? null,
         input.contentId ?? null,
         input.lastErrorCode ?? null,
+        input.metadata ? JSON.stringify(input.metadata) : null,
       ]
     );
     return result.rows[0] ? mapEntry(result.rows[0]) : undefined;

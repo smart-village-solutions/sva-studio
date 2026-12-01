@@ -34,6 +34,14 @@ export const serverEntryRouteDispatchers: readonly RouteDispatchDescriptor[] = [
     ),
   },
   {
+    label: 'mainserver static pages',
+    getDispatcher: lazyDispatcher(() =>
+      import('@sva/sva-mainserver/server').then(
+        (module) => module.dispatchSvaMainserverStaticPagesRequest
+      )
+    ),
+  },
+  {
     label: 'mainserver news',
     getDispatcher: lazyDispatcher(() =>
       import('./mainserver-news-api.server').then((module) => module.dispatchMainserverNewsRequest)

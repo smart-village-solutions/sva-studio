@@ -315,3 +315,12 @@ export const changeSvaMainserverAppConfigurationVariant: DefaultService['changeA
 export const saveSvaMainserverAppConfiguration: DefaultService['saveAppConfiguration'] = (
   ...args
 ) => getDefaultService().saveAppConfiguration(...args);
+
+export const listSvaMainserverStaticPages: DefaultService['listStaticPages'] = (...args) =>
+  getDefaultService().listStaticPages(...args);
+
+export const getSvaMainserverStaticPage: DefaultService['getStaticPage'] = (...args) =>
+  getDefaultService().getStaticPage(...args);
+
+export const mutateSvaMainserverStaticPage: DefaultService['mutateStaticPage'] = (...args) =>
+  getDefaultService().mutateStaticPage(...args);

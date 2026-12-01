@@ -51,7 +51,7 @@ export const persistContentUpdateHistory = async (
     changedFields: next.changedFields,
     previousStatus: current.status,
     nextStatus: next.status,
-    summary: input.confirmedExternalOwner ? 'Inhaber übertragen' : next.historySummary,
+    summary: input.confirmedExternalOwner ? 'Inhaber übertragen' : (input.historySummary ?? next.historySummary),
     snapshot: next.payload,
     mutationRef: input.mutationRef,
   });
@@ -87,11 +87,13 @@ RETURNING id;
       input.instanceId,
       input.contentType,
       input.organizationId ?? null,
-      input.confirmedExternalOwner?.type === 'account'
-        ? input.confirmedExternalOwner.id
-        : input.organizationId
-          ? null
-          : input.actorAccountId,
+      input.externalOwnershipUnassigned
+        ? null
+        : input.confirmedExternalOwner?.type === 'account'
+          ? input.confirmedExternalOwner.id
+          : input.organizationId
+            ? null
+            : input.actorAccountId,
       input.organizationId ?? null,
       input.title,
       input.publishedAt ?? null,

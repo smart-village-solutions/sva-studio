@@ -1209,6 +1209,41 @@ describe('iam content repository', () => {
     );
   });
 
+  it('updates all static-page variant bindings in the ownership transfer transaction', async () => {
+    state.loadCurrentContentRowMock.mockResolvedValueOnce(
+      createContentRow({
+        content_type: 'static-pages.page',
+        owner_user_id: null,
+        owner_organization_id: null,
+        payload_json: { variantIds: ['8'] },
+      })
+    );
+    state.queryMock
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ is_active: true }] })
+      .mockResolvedValue({ rows: [] });
+
+    await transferContentOwnership({
+      instanceId: 'instance-1',
+      actorAccountId: '00000000-0000-4000-8000-000000000001',
+      actorDisplayName: 'Actor',
+      contentId: 'content-1',
+      targetPrincipal: { type: 'organization', id: '00000000-0000-4000-8000-000000000020' },
+      staticPageVariantIds: ['8', '9'],
+    });
+
+    const payload = { variantIds: ['8', '9'], lastOperation: 'transfer' };
+    expect(state.queryMock).toHaveBeenNthCalledWith(
+      4,
+      expect.stringContaining('SET payload_json = $3::jsonb'),
+      ['instance-1', 'content-1', JSON.stringify(payload)]
+    );
+    expect(state.insertContentHistoryMock).toHaveBeenCalledWith(
+      { query: state.queryMock },
+      expect.objectContaining({ summary: 'Inhaber übertragen', snapshot: payload })
+    );
+  });
+
   it.each([
     ['missing', undefined, { rows: [] }, 'content_not_found'],
     ['unchanged', createContentRow(), { rows: [] }, 'ownership_target_unchanged'],

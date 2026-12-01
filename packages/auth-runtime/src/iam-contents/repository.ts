@@ -212,13 +212,21 @@ export const transferContentOwnership = async (
       throw new ContentOwnershipTransferError('ownership_target_unchanged');
     }
 
-    await assertActiveOwnershipTarget(client, input.instanceId, input.targetPrincipal);
+    await assertActiveOwnershipTarget(
+      client,
+      input.instanceId,
+      input.targetPrincipal,
+      current.content_type !== 'static-pages.page'
+    );
 
     const targetOwnerUserId =
       input.targetPrincipal.type === 'account' ? input.targetPrincipal.id : null;
     const targetOwnerOrganizationId =
       input.targetPrincipal.type === 'organization' ? input.targetPrincipal.id : null;
     const targetOrganizationId = targetOwnerOrganizationId;
+    const updatedVariantPayload = input.staticPageVariantIds && current.content_type === 'static-pages.page'
+      ? { variantIds: [...input.staticPageVariantIds], lastOperation: 'transfer' }
+      : undefined;
 
     await client.query(
       `UPDATE iam.contents
@@ -239,6 +247,13 @@ export const transferContentOwnership = async (
       ]
     );
 
+    if (updatedVariantPayload) {
+      await client.query(
+        'UPDATE iam.contents SET payload_json = $3::jsonb WHERE instance_id = $1 AND id = $2::uuid;',
+        [input.instanceId, input.contentId, JSON.stringify(updatedVariantPayload)]
+      );
+    }
+
     const historyId = await insertContentHistory(client, {
       instanceId: input.instanceId,
       contentId: input.contentId,
@@ -249,7 +264,7 @@ export const transferContentOwnership = async (
       previousStatus: current.status,
       nextStatus: current.status,
       summary: 'Inhaber übertragen',
-      snapshot: current.payload_json,
+      snapshot: updatedVariantPayload ?? current.payload_json,
     });
     await updateContentRevisionRefs(client, input.instanceId, input.contentId, historyId);
     await emitContentOwnershipTransferredActivity(client, {

@@ -302,6 +302,7 @@ export const updateExternalContentCore = async (input: {
   readonly requestId?: string;
   readonly traceId?: string;
   readonly mutationRef?: string;
+  readonly historySummary?: string;
   readonly contentId: string;
   readonly confirmedExternalOwner?: UpdateContentInput['confirmedExternalOwner'];
   readonly preserveExistingContentState?: boolean;

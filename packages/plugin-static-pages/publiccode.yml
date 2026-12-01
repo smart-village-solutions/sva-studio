@@ -1,0 +1,40 @@
+publiccodeYmlVersion: '0'
+name: Statische Seiten
+url: https://github.com/smart-village-solutions/sva-studio
+platforms:
+  - web
+developmentStatus: development
+softwareType: addon
+description:
+  de:
+    shortDescription: Pflegt öffentliche, versionierte HTML-Seiten im Mainserver.
+    longDescription: Redaktionen finden öffentliche HTML-Seiten ihrer Kommune anhand des
+      Seitenschlüssels und können Varianten anlegen, bearbeiten oder löschen. Die Mindestversion
+      zeigt, ab welcher App-Version ein Inhalt für die Anzeige in Frage kommt. Das optionale
+      Studio-Modul verwendet die bestehende Mainserver-Anbindung. Die Zuweisung zum Mandanten
+      und die Inhaltsberechtigungen regeln, wer die HTML-Seiten im Studio verwalten darf.
+    features:
+      - Statische HTML-Seiten und ihre Varianten im Studio finden
+  en:
+    localisedName: Static pages
+    shortDescription: Manages public, versioned HTML pages in Mainserver.
+    longDescription: Editors can find their municipality's public HTML pages by key and
+      create, edit, or delete variants. The minimum version indicates which app releases
+      can display a variant. This optional Studio module uses the existing Mainserver
+      integration. Tenant assignment and content permissions determine who can manage the
+      HTML pages in Studio.
+    features:
+      - Find static HTML pages and their variants in Studio
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Smart Village Solutions SVS GmbH
+maintenance:
+  type: community
+  contacts:
+    - name: Smart Village Solutions
+      affiliation: Smart Village Solutions SVS GmbH
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - de
+    - en

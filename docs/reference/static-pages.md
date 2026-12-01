@@ -1,0 +1,21 @@
+# Statische Seiten im Studio
+
+Unter **Datenverwaltung → Statische Seiten** stehen die öffentlichen HTML-Seiten der ausgewählten Kommune. Die Tabelle zeigt eine Zeile pro Variante. Der Seitenschlüssel und **Öffnen** führen zur Variante derselben Zeile. Die aktuellste Variante ist gekennzeichnet.
+
+**Statische Seite erstellen** öffnet einen Onepager mit Seitenschlüssel, Rich-Text-Inhalt, Vorschau und optionaler Mindest-App-Version. Eine leere Mindest-App-Version erzeugt die Standardvariante. Durch die Veröffentlichung wird die Seite im Mainserver öffentlich abrufbar. Die App-Navigation oder Fachfunktion verlinkt weiterhin über den Seitenschlüssel.
+
+## Detailansicht
+
+- **Inhalt** enthält Variantenauswahl, **Neue Variante aus dieser erstellen**, Rich-Text-Editor, Vorschau und **Änderungen veröffentlichen**. Der Variantenwechsel berücksichtigt unveröffentlichte Änderungen. Vorhandene Schlüssel und Mindest-App-Versionen sind schreibgeschützt.
+- **Verwaltung** zeigt den Inhaber der Seite. Berechtigte Personen können sämtliche Varianten gemeinsam übertragen oder einzelne Varianten nach Anzeige der Fallback-Wirkung löschen.
+- **Historie** zeigt die vom Studio beobachteten Veröffentlichungen, Löschungen und Inhaberwechsel. Die Mindest-App-Version ist unabhängig von der Historie.
+
+Die App wählt die höchste gespeicherte Mindestversion, die ihre eigene Version unterstützt. Sofern vorhanden, greift die Standardvariante, falls keine versionierte Variante passt.
+
+## Rollen und Abgleich
+
+Lesen, Erstellen, Bearbeiten und Löschen haben eigene Plugin-Actions. Für Bearbeiten und Löschen gelten **Alle** in der autorisierten Kommune, **Meine Organisation** für eigene und der aktiven Organisation zugeordnete Seiten sowie **Nur meine** für die persönliche Zuordnung. Ohne belegte Zuordnung ist für Änderungen **Alle** erforderlich. Die Übertragung an einen aktiven persönlichen Account oder eine Organisation derselben Studio-Instanz erfordert `content.transferOwnership`. [Inhaber von Inhalten übertragen](./content-ownership-transfer.md)
+
+Der Mainserver bleibt führend für HTML, IDs und Varianten. Studio autorisiert Änderungen anhand einer instanzgebundenen Seitenreferenz mit bestätigten Varianten-IDs. Vorlage und Löschziel werden frisch gelesen. Der Mainserver wird nach einem Schreibvorgang unabhängig rückgelesen. Bei unklarem Ausgang prüft die Redaktion den aktuellen Bestand. Ein Fresh Read erkennt bereits sichtbare Änderungen. Eine Fremdänderung zwischen Vergleich und Mutation kann weiterhin eintreten.
+
+Bestätigte Ablehnungen lassen den Entwurf zur Korrektur offen. Bei einem bestätigten Mainserver-Schreibvorgang mit ausstehendem Studio-Nachlauf bleibt der Vorgang im vorhandenen Mutationsjournal nachvollziehbar.

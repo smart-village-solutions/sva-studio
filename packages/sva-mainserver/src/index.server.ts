@@ -25,3 +25,4 @@ export {
 export { dispatchSvaMainserverVouchersRequest } from './server/vouchers-route.js';
 
 export { dispatchSvaMainserverConstructionSitesRequest } from './server/construction-sites-route.js';
+export { dispatchSvaMainserverStaticPagesRequest } from './server/static-pages-route.js';

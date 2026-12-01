@@ -11,6 +11,10 @@ import {
   loadExternalContentReferenceBySourceEntity,
   updateExternalContentCore,
 } from './external-content-references.js';
+import {
+  assertActiveOwnershipTarget,
+  ContentOwnershipTransferError,
+} from './repository-ownership.js';
 import { insertContentHistory } from './repository-shared.js';
 import {
   emitContentCreatedActivity,
@@ -25,6 +29,7 @@ export type SuccessfulExternalContentMutation = Readonly<{
   actorAccountId: string;
   actorDisplayName: string;
   mutationRef: string;
+  historySummary?: string;
   operation: 'create' | 'update';
   sourceSystem: string;
   sourceEntityType: string;
@@ -32,6 +37,7 @@ export type SuccessfulExternalContentMutation = Readonly<{
   contentType: string;
   organizationId?: string;
   ownershipPrincipal?: IamContentOwnerPrincipal;
+  externalOwnershipUnassigned?: boolean;
   preserveExistingContentState?: boolean;
   title: string;
   payload: ContentJsonValue;
@@ -66,6 +72,7 @@ const updateExistingContent = async (
     actorAccountId: input.actorAccountId,
     actorDisplayName: input.actorDisplayName,
     mutationRef: input.mutationRef,
+    ...(input.historySummary ? { historySummary: input.historySummary } : {}),
     contentId,
     confirmedExternalOwner: input.ownershipPrincipal,
     preserveExistingContentState,
@@ -88,7 +95,11 @@ const updateExistingContent = async (
 
 const createBoundContent = async (
   input: SuccessfulExternalContentMutation
-): Promise<{ readonly contentId: string; readonly created: boolean; readonly skipUpdate?: boolean }> =>
+): Promise<{
+  readonly contentId: string;
+  readonly created: boolean;
+  readonly skipUpdate?: boolean;
+}> =>
   withInstanceScopedDb(input.instanceId, async (client) => {
     const project = input.contentType === 'projects.project';
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));', [
@@ -113,11 +124,19 @@ const createBoundContent = async (
       [input.instanceId, input.sourceSystem, sourceEntityTypes, input.sourceEntityId]
     );
     const concurrent = concurrentReference.rows[0];
-    if (concurrent) return {
-      contentId: concurrent.content_id,
-      created: false,
-      skipUpdate: project && !input.ownershipPrincipal && concurrent.source_entity_type === 'GenericItem',
-    };
+    const firstStaticPageOwner =
+      input.contentType === 'static-pages.page' ? input.ownershipPrincipal : undefined;
+    if (firstStaticPageOwner) {
+      if (concurrent) throw new ContentOwnershipTransferError('ownership_source_changed');
+      await assertActiveOwnershipTarget(client, input.instanceId, firstStaticPageOwner, false);
+    }
+    if (concurrent)
+      return {
+        contentId: concurrent.content_id,
+        created: false,
+        skipUpdate:
+          project && !input.ownershipPrincipal && concurrent.source_entity_type === 'GenericItem',
+      };
 
     const contentId = await insertContentRow(client, {
       ...(input.ownershipPrincipal
@@ -147,7 +166,8 @@ const createBoundContent = async (
       nextStatus: input.status,
       summary: input.ownershipPrincipal
         ? 'Inhaber übertragen'
-        : input.operation === 'create' ? 'Inhalt erstellt' : 'Inhalt aktualisiert',
+        : (input.historySummary ??
+          (input.operation === 'create' ? 'Inhalt erstellt' : 'Inhalt aktualisiert')),
       snapshot: input.payload,
     });
     await updateContentRevisionRefs(client, input.instanceId, contentId, historyId);
@@ -231,6 +251,9 @@ const preserveFullProjectCore = async (
 export const recordSuccessfulExternalContentMutation = async (
   input: SuccessfulExternalContentMutation
 ): Promise<string> => {
+  if (input.contentType === 'static-pages.page' && input.ownershipPrincipal) {
+    return (await createBoundContent(input)).contentId;
+  }
   const transferredProjectContentId = await updateProjectTransferReferences(input);
   if (transferredProjectContentId) return transferredProjectContentId;
   const mutation = input.contentType === 'projects.project' && input.ownershipPrincipal

@@ -314,3 +314,11 @@ export { mediaInventoryScanStudioJobRegistration } from './iam-media/inventory-s
 export * from './app-translations.server.js';
 export { consumeGeocodingBudget } from './shared/rate-limit.js';
 export { evaluateTenantPluginAccess } from './plugin-server-handlers/tenant-authorization.js';
+
+export {
+  listStaticPageOwnershipTargets,
+  loadStaticPageOwnership,
+  recordStaticPageMutation,
+  staticPagesContentType,
+  transferStaticPageOwnership,
+} from './iam-contents/static-page-ownership.js';

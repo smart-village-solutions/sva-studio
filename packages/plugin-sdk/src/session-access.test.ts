@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  beginSessionAccessRevalidation,
   invalidateSessionAccessSnapshot,
   publishSessionAccessSnapshot,
   readSessionAccessSnapshot,
+  readVerifiedSessionAccessSnapshot,
   resetSessionAccessSnapshot,
   type SessionAccessSnapshot,
   subscribeSessionAccessSnapshot,
@@ -125,5 +127,29 @@ describe('plugin-sdk session access store', () => {
       assignedModules: [],
       roles: [],
     });
+  });
+
+  it('exposes a verified snapshot only while no revalidation is pending', () => {
+    resetSessionAccessSnapshot();
+    const resolvedSnapshot = {
+      isResolved: true,
+      permissionActions: ['news.create'],
+      assignedModules: ['news'],
+      roles: ['editor'],
+    };
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+
+    publishSessionAccessSnapshot(resolvedSnapshot);
+    expect(readVerifiedSessionAccessSnapshot()).toBe(readSessionAccessSnapshot());
+
+    beginSessionAccessRevalidation();
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    expect(readSessionAccessSnapshot()).toMatchObject({ isResolved: true, roles: ['editor'] });
+
+    publishSessionAccessSnapshot(resolvedSnapshot);
+    expect(readVerifiedSessionAccessSnapshot()).toBe(readSessionAccessSnapshot());
+
+    publishSessionAccessSnapshot({ ...resolvedSnapshot, hasError: true });
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
   });
 });

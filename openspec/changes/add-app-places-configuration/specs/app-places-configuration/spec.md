@@ -27,9 +27,9 @@ Die Seite MUST ausschließlich den bestehenden gemeinsamen Abgleich verwenden un
 - **WHEN** ein Redakteur eine Öffnungszeiten-Einstellung ändert und speichert
 - **THEN** bleiben alle anderen Felder unverändert
 
-### Requirement: Schalter mit App-Standard „an“
+### Requirement: Schalter, auch ohne gespeicherten Wert
 
-Die Seite MUST beide Werte als Schalter anbieten. Fehlt ein Wert, MUST der Schalter eingeschaltet erscheinen, das Badge „Nicht festgelegt“ zeigen und den App-Standard nennen. Ein fehlender Wert MUST NOT beim Laden oder Speichern durch einen Default ersetzt werden. „Auf App-Standard zurücksetzen“ MUST den Schlüssel entfernen.
+Die Seite MUST beide Werte als Schalter anbieten. Fehlt ein Wert in globalSettings, verhält sich die App so, wie es in ihrem Code festgelegt ist (für beide Werte: eingeschaltet, siehe `design.md`). Die Seite MUST dann den Schalter eingeschaltet zeigen und das Badge „Nicht festgelegt“ anzeigen. Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn.
 
 #### Scenario: Wert ist nicht gesetzt
 
@@ -43,12 +43,6 @@ Die Seite MUST beide Werte als Schalter anbieten. Fehlt ein Wert, MUST der Schal
 - **GIVEN** `settings.openingTimes` fehlt im Bestand
 - **WHEN** der Redakteur „Gleiche Öffnungszeiten zusammenfassen“ ausschaltet und speichert
 - **THEN** enthält `globalSettings` danach `settings.openingTimes.groupByWeekday: false`
-
-#### Scenario: Auf App-Standard zurücksetzen
-
-- **GIVEN** `settings.showOpeningTimes` ist gesetzt
-- **WHEN** der Redakteur „Auf App-Standard zurücksetzen“ wählt und speichert
-- **THEN** entfernt der Abgleich nur den Schlüssel `showOpeningTimes`
 
 #### Scenario: Inkompatibler Bestand
 

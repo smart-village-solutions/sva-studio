@@ -30,9 +30,9 @@
 ## 3. Oberfläche
 
 - [ ] 3.1 `-places-form.tsx` nach Figma-Seite „App · Orte“ (Frames 01–04) und `design.md` → „Oberfläche“; Komponenten ausschließlich aus `@sva/studio-ui-react`.
-- [ ] 3.2 Zustand „Nicht festgelegt“: Schalter eingeschaltet, Badge, Hinweis auf den App-Standard „an“.
+- [ ] 3.2 Zustand „Nicht festgelegt“: Schalter eingeschaltet, Badge, Hinweis, dass die App ohne Angabe beides anzeigt.
 - [ ] 3.3 Texte unter `interfaces.appConfiguration.places.*` in `apps/sva-studio-react/src/i18n/resources/de/interfaces.resources.ts` und `en/…`.
-- [ ] 3.4 Komponententests nach Muster `-editor.test.tsx`: Laden mit fehlenden Werten (Badge, Schalter an), Ausschalten setzt `false`, „Auf App-Standard zurücksetzen“ entfernt den Wert, Speichern ohne Änderung schreibt nicht, Konfliktdarstellung, Schreibschutz ohne `.update` („Orte ansehen“).
+- [ ] 3.4 Komponententests nach Muster `-editor.test.tsx`: Laden mit fehlenden Werten (Badge, Schalter an), Ausschalten setzt `false`, kein Zurücksetzen-Button, Speichern ohne Änderung schreibt nicht, Konfliktdarstellung, Schreibschutz ohne `.update` („Orte ansehen“).
 
 ## 4. Dokumentation
 
@@ -42,5 +42,5 @@
 ## 5. Nachweise
 
 - [ ] 5.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-places-configuration --strict`.
-- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Schalter, Badges, Zurücksetzen) und Smartphone-Ansicht.
+- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Schalter, Badges) und Smartphone-Ansicht.
 - [ ] 5.3 Abnahme auf Dev, getrennt dokumentiert: (a) Speicherung im Mainserver-JSON per Readback, (b) App-Wirkung in einer Test-App (Status „Geöffnet“ ein/aus; Öffnungszeiten zusammengefasst/einzeln), (c) Prüfaufgabe aus #2180 „Öffnungszeiten bei Orten anzeigen“ mit einer App-verantwortlichen Person ohne Anleitung.

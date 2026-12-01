@@ -7,10 +7,10 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart
 ## What Changes
 
 - Neue Detailseite **Anwendungen → App → Module → Orte** (`/app-configuration/modules/places`) hinter der Modul-Übersicht aus `add-app-weather-configuration`, gestaltet nach der Figma-Seite **„App · Orte“**.
-- Abschnitt **Öffnungszeiten** mit zwei Schaltern, je mit Zustand „Nicht festgelegt“ und „Auf App-Standard zurücksetzen“:
+- Abschnitt **Öffnungszeiten** mit zwei Schaltern, je mit Zustand „Nicht festgelegt“:
   - `globalSettings.settings.showOpeningTimes`: Status „Geöffnet / Geschlossen“ in der Ortsansicht
   - `globalSettings.settings.openingTimes.groupByWeekday`: gleiche Öffnungszeiten mehrerer Wochentage zusammenfassen
-- Beide App-Standards sind **an**. „Nicht festgelegt“ zeigt den Schalter deshalb eingeschaltet.
+- Ohne Angabe zeigt die App beides an (im App-Code festgelegt). „Nicht festgelegt“ zeigt den Schalter deshalb eingeschaltet.
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich mit Entscheidung je Feld.
 - Versionswähler „App-Version“ im Seitenkopf aus `add-app-version-selection`.
 - Kachel „Orte“ in der Modul-Übersicht führt auf die Detailseite.

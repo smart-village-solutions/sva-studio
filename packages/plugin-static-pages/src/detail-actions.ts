@@ -75,7 +75,7 @@ export function useDetailActions(page: Detail, onReload: () => void) {
         setFreshContent(undefined);
         if (result.reconciliationRequired) setStatus('reconciliation');
         void invalidate(['static-pages'], false);
-        if (after) go(after);
+        if (after) go(after, result.reconciliationRequired);
         else onReload();
       } else markFailed(operationId);
     } catch (error) {

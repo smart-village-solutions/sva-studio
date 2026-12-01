@@ -70,8 +70,8 @@ const main = async (): Promise<void> => {
     await runRedelivery({ adminPool, workerPool, runtime, port });
     await runGeneration({ adminPool, workerPool, runtime, port });
     await runObservability({ adminPool, workerPool, runtime, port });
-    await runObservabilityMigration({ adminPool, workerPool, runtime, port });
     verifyStaticPageStorage(port);
+    await runObservabilityMigration({ adminPool, workerPool, runtime, port });
     process.stdout.write(
       `Plugin lifecycle database contract passed in ${Date.now() - startedAt}ms\n`
     );

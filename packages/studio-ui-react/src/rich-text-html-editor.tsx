@@ -57,6 +57,7 @@ export const RichTextHtmlEditor = ({
   const [roundTrip, setRoundTrip] = React.useState<{ content: string; safe: boolean }>();
   const [htmlDraft, setHtmlDraft] = React.useState(normalizedValue);
   const lastHtmlDraftEmission = React.useRef<string | null>(null);
+  const sourceDraftValue = React.useRef<string | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled && (!preserveMarkup || (roundTrip?.content === value && roundTrip.safe)),
@@ -104,8 +105,7 @@ export const RichTextHtmlEditor = ({
       },
     },
     onUpdate: ({ editor: currentEditor }) => {
-      const nextHtml = currentEditor.getHTML();
-      onChange(sanitizeAndNormalizeHtml(nextHtml));
+      onChange(sanitizeAndNormalizeHtml(currentEditor.getHTML()));
     },
   });
 
@@ -115,7 +115,10 @@ export const RichTextHtmlEditor = ({
       editor.commands.setContent(normalizedValue, { emitUpdate: false });
     }
     if (preserveMarkup) {
-      const safe = value === '' || sanitizeAndNormalizeHtml(editor.getHTML()) === value;
+      const fromSourceDraft = (lastHtmlDraftEmission.current ?? sourceDraftValue.current) === value;
+      sourceDraftValue.current = fromSourceDraft ? value : null;
+      const safe =
+        fromSourceDraft || value === '' || sanitizeAndNormalizeHtml(editor.getHTML()) === value;
       editor.setEditable(!disabled && safe, false);
       setRoundTrip({ content: value, safe });
     }

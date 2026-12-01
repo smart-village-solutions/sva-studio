@@ -207,6 +207,39 @@ describe('static page authorization', () => {
     expect(await result?.json()).toMatchObject({ data: { canUpdate: true, canCopy: false } });
   });
 
+  it.each([
+    { owner: { type: 'account', id: 'other-account' }, status: 403 },
+    { owner: account, status: 200 },
+  ])(
+    'checks the retained owner when recreating an empty family ($status)',
+    async ({ owner, status }) => {
+      mocks.authorize.mockImplementation(authorizer('own'));
+      mocks.ownership.mockResolvedValue({ id: 'core-id', owner, variantIds: [] });
+      mocks.list.mockResolvedValue([]);
+      const response = await dispatch(
+        request('', 'POST', {
+          name: page.name,
+          version: page.version,
+          content: page.content,
+        })
+      );
+      expect(response?.status).toBe(status);
+      expect(mocks.transfer).not.toHaveBeenCalled();
+      if (status === 403) {
+        expect(mocks.provider).not.toHaveBeenCalled();
+        expect(mocks.record).not.toHaveBeenCalled();
+      } else {
+        expect(mocks.record).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            initialOwner: undefined,
+            currentOwner: owner,
+            variantIds: [page.id],
+          })
+        );
+      }
+    }
+  );
+
   it('previews the same sanitized HTML used on writes', async () => {
     const response = await dispatch(
       request('/preview', 'POST', { content: '<p>Text</p><script>removed</script>' })

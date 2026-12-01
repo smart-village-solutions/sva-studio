@@ -313,7 +313,11 @@ it('explains that a forbidden write did not publish and keeps the editor enabled
 it('publishes the selected draft before switching to another variant', async () => {
   const fetchPage = vi.fn(async () =>
     Response.json({
-      data: { status: 'saved', page: { ...fixture.detail, content: 'Neuer Inhalt' } },
+      data: {
+        status: 'saved',
+        page: { ...fixture.detail, content: 'Neuer Inhalt' },
+        reconciliationRequired: true,
+      },
     })
   );
   vi.stubGlobal('fetch', fetchPage);
@@ -328,6 +332,9 @@ it('publishes the selected draft before switching to another variant', async () 
   await waitFor(() =>
     expect(fixture.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { id: '11' } }))
   );
+  expect(fixture.navigate.mock.lastCall?.[0].state({})).toMatchObject({
+    staticPageReconciliation: true,
+  });
   expect(fetchPage).toHaveBeenCalledWith(
     expect.stringMatching(/\/12$/),
     expect.objectContaining({ method: 'PATCH' })
@@ -359,6 +366,9 @@ it('normalizes and validates a new key and verifies an uncertain creation withou
   await waitFor(() =>
     expect(fixture.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { id: '15' } }))
   );
+  expect(fixture.navigate.mock.lastCall?.[0].state({})).toMatchObject({
+    staticPageReconciliation: true,
+  });
   expect(fetchPage.mock.calls.map((call) => call[1].method)).toEqual(['POST', undefined]);
 });
 

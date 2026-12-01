@@ -80,6 +80,9 @@ function useCreateDraft(source: Detail | undefined, pt: Translator, status: stri
   };
 }
 
+const findPublishedVariant = async (name: string, version: string) =>
+  (await list()).find((page) => page.name === name && page.version === (version || null));
+
 export function useCreateActions(source: Detail | undefined, pt: Translator) {
   const navigate = useNavigate();
   const invalidate = useStudioTableInvalidation();
@@ -142,14 +145,13 @@ export function useCreateActions(source: Detail | undefined, pt: Translator) {
   const checkCreated = async () => {
     setPending(true);
     try {
-      const match = (await list()).find(
-        (page) => page.name === normalizedKey && page.version === (version || null)
-      );
-      if (match) {
-        void navigate({ to: detailPath, params: { id: match.id } });
-      } else {
-        setStatus('checkedMissing');
-      }
+      const match = await findPublishedVariant(normalizedKey, version);
+      if (!match) return setStatus('checkedMissing');
+      void navigate({
+        to: detailPath,
+        params: { id: match.id },
+        state: (previous) => ({ ...previous, staticPageReconciliation: true }),
+      });
     } catch {
       setStatus('unconfirmed');
     } finally {

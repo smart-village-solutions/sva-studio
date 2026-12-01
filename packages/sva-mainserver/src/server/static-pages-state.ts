@@ -7,8 +7,19 @@ import {
 } from '@sva/auth-runtime/server';
 import type { SvaMainserverInstanceConfig } from '../types.js';
 
+const publicEndpoint = (url: string) => {
+  const { origin, pathname, search } = new URL(url);
+  return origin + pathname + search;
+};
+
 export const staticPageSourceId = (config: SvaMainserverInstanceConfig, name: string) =>
-  toPayloadHash(JSON.stringify([config.graphqlBaseUrl, config.oauthTokenUrl, name]));
+  toPayloadHash(
+    JSON.stringify([
+      publicEndpoint(config.graphqlBaseUrl),
+      publicEndpoint(config.oauthTokenUrl),
+      name,
+    ])
+  );
 
 export type StaticPageOwnership = Awaited<ReturnType<typeof loadStaticPageOwnership>>;
 

@@ -4,7 +4,6 @@ import {
   loadStaticPageOwnership,
   recordStaticPageMutation,
   resolveMutationPrincipalContext,
-  transferStaticPageOwnership,
 } from '@sva/auth-runtime/server';
 import { createSdkLogger } from '@sva/server-runtime';
 import type { z } from 'zod';
@@ -60,6 +59,13 @@ export const canUpdateFamily = async (
     )
   ).every(({ ok }) => ok);
 
+async function canCreateVariant(ctx: RequestContext, family: Family, ownership: Ownership) {
+  if (family.length === 0 && ownership) {
+    return (await authorizeStaticPage(ctx, 'update', ownership.id, ownership)).ok;
+  }
+  return canUpdateFamily(ctx, family, ownership);
+}
+
 export async function writeStaticPage(
   ctx: RequestContext,
   connection: Connection,
@@ -76,7 +82,7 @@ export async function writeStaticPage(
     current ? exactOwnership(ownership, current.id) : undefined
   );
   if (!access.ok) return new Response(null, { status: access.status });
-  if (command.action === 'create' && !(await canUpdateFamily(ctx, family, ownership))) {
+  if (command.action === 'create' && !(await canCreateVariant(ctx, family, ownership))) {
     return new Response(null, { status: 403 });
   }
   const principal = await resolveMutationPrincipalContext({
@@ -85,7 +91,7 @@ export async function writeStaticPage(
   });
   if (!principal.ok) return new Response(null, { status: 403 });
   const initialOwner =
-    command.action === 'create' && family.length === 0
+    command.action === 'create' && family.length === 0 && !ownership
       ? principalOwner(principal.context)
       : undefined;
   const result = await mutateSvaMainserverStaticPage(
@@ -132,25 +138,13 @@ async function finishWrite({
       family.some((item) => item.id === variantId) &&
       !(result.status === 'deleted' && variantId === id)
   );
-  if (command.action === 'create' && (initialOwner || (ownership?.owner && knownIds.length))) {
+  if (
+    command.action === 'create' &&
+    (initialOwner || (ownership?.owner && (knownIds.length || family.length === 0)))
+  ) {
     knownIds.push(id);
   }
   try {
-    if (
-      initialOwner &&
-      ownership &&
-      (ownership.owner?.type !== initialOwner.type || ownership.owner.id !== initialOwner.id)
-    ) {
-      await transferStaticPageOwnership({
-        instanceId: identity.instanceId,
-        actorAccountId: identity.actorAccountId,
-        actorDisplayName: identity.actorDisplayName,
-        contentId: ownership.id,
-        expectedSourcePrincipal: ownership.owner,
-        targetPrincipal: initialOwner,
-        staticPageVariantIds: [id],
-      });
-    }
     await recordStaticPageMutation({
       ...identity,
       operation: command.action,

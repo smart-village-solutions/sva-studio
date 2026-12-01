@@ -59,7 +59,7 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 
 - Öffnen Sie die Detailansicht der Tour. **Veröffentlichen** macht den Entwurf sichtbar. **Zurückziehen** setzt eine veröffentlichte Tour wieder auf Entwurf. Die fachliche Aktivität ist ein eigenes Feld.
 - Für den Statuswechsel brauchen Sie **Touren bearbeiten** und die entsprechende Berechtigung zum Veröffentlichen oder Statuswechsel.
-- **Tour löschen** erfordert das Recht **Touren löschen** und eine Bestätigung. Wenn andere Touren dieselben Stationen verwenden, zeigt Studio die betroffenen lesbaren Touren an und bittet um eine zweite Bestätigung. Gemeinsam genutzte Stationen bleiben bei den anderen Touren erhalten. Nach bestätigter Löschung öffnet Studio wieder die Tourenliste.
+- **Tour löschen** erfordert das Recht **Touren löschen** und eine Bestätigung. Erkennt Studio gemeinsam genutzte Stationen im Bestand des aktiven Datenanbieters, sperrt es die Löschung und verlinkt die lesbaren betroffenen Touren. Nach erfolgreicher Löschung öffnet Studio wieder die Tourenliste.
 
 ## Hörbeiträge zu Nachrichten, Orten, Touren und Stationen hinzufügen
 

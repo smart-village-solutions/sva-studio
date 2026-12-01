@@ -112,9 +112,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   const visibilityChanges: boolean[] = [];
   let detailBinding = 'v1.tour-context';
   let deleted = false;
-  let sharedDeleted = false;
-  let sharedConfirmation = 'a'.repeat(64);
-  const sharedDeleteRequests: string[] = [];
+  let sharedDeleteRequests = 0;
   const writes: unknown[] = [];
   let releaseSave!: () => void;
   const deferredSave = new Promise<void>((resolve) => {
@@ -136,7 +134,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
     }
     if (url.pathname.endsWith('/44/deletion-impact'))
       return route.fulfill({
-        json: { data: { otherTours: [], hiddenTourCount: 0, confirmation: null } },
+        json: { data: { otherTours: [], hasSharedStops: false } },
       });
     if (url.pathname.endsWith('/44') && route.request().method() === 'DELETE') {
       expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
@@ -168,8 +166,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
         json: {
           data: {
             otherTours: [{ id: '43', name: 'Stadtrundgang' }],
-            hiddenTourCount: 1,
-            confirmation: sharedConfirmation,
+            hasSharedStops: true,
           },
         },
       });
@@ -185,20 +182,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       if (route.request().method() === 'DELETE') {
         expect(route.request().headers()['x-sva-acting-principal-type']).toBe('organization');
         expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
-        expect(route.request().headers()['x-sva-tour-deletion-confirmation']).toBe(
-          sharedConfirmation
-        );
-        sharedDeleteRequests.push(sharedConfirmation);
-        if (sharedDeleteRequests.length === 1) {
-          sharedConfirmation = 'b'.repeat(64);
-          return route.fulfill({
-            status: 409,
-            headers: { 'X-SVA-Mutation-Outcome': 'not_applied' },
-            json: { error: 'tour_delete_confirmation_required' },
-          });
-        }
-        sharedDeleted = true;
-        return route.fulfill({ json: { data: { id: '42' } } });
+        sharedDeleteRequests += 1;
+        return route.fulfill({ status: 409, json: { error: 'tour_delete_shared_stops' } });
       }
       if (route.request().method() === 'PATCH') {
         const body = route.request().postDataJSON();
@@ -366,12 +351,11 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
     'href',
     '/admin/tours/43'
   );
-  expect(sharedDeleted).toBe(false);
   await expect(
-    sharedWarning.getByRole('button', { name: 'Trotzdem löschen', exact: true })
-  ).toBeEnabled();
+    sharedWarning.getByRole('button', { name: 'Tour löschen', exact: true })
+  ).toBeDisabled();
   await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
-  expect(sharedDeleteRequests).toEqual([]);
+  expect(sharedDeleteRequests).toBe(0);
   await navigateClientSide(page, '/admin/tours/44');
   await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
@@ -398,19 +382,4 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       )
   );
   await expect(page).toHaveURL(/\/admin\/tours\/42(?:\?|$)/);
-  await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
-  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
-  await sharedWarning.getByRole('button', { name: 'Trotzdem löschen', exact: true }).click();
-  await expect(
-    deleteConfirmation.getByText(
-      'Betroffene Touren haben sich geändert. Prüfen Sie die Löschung erneut.'
-    )
-  ).toBeVisible();
-  await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
-  await expect(sharedWarning).toBeVisible();
-  expect(sharedDeleteRequests).toEqual(['a'.repeat(64)]);
-  await sharedWarning.getByRole('button', { name: 'Trotzdem löschen', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/tours(?:\?|$)/);
-  expect(sharedDeleted).toBe(true);
-  expect(sharedDeleteRequests).toEqual(['a'.repeat(64), 'b'.repeat(64)]);
 });

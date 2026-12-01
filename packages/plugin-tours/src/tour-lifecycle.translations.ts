@@ -14,10 +14,7 @@ export const tourLifecycleTranslations = {
     deleting: 'Löschung wird geprüft …',
     deleteSharedTitle: 'Gemeinsam genutzte Stationen',
     deleteSharedDescription:
-      'Andere Touren verwenden Stationen von „{{name}}“. Wenn Sie fortfahren, bleiben diese Stationen bei den anderen Touren erhalten.',
-    deleteSharedConfirm: 'Trotzdem löschen',
-    deleteImpactChanged: 'Betroffene Touren haben sich geändert. Prüfen Sie die Löschung erneut.',
-    deleteHiddenTours: 'Weitere betroffene Touren ohne Lesezugriff: {{count}}',
+      'Andere Touren verwenden Stationen von „{{name}}“. Solange diese Zuordnungen bestehen, kann die Tour nicht gelöscht werden. Lesbare betroffene Touren sind hier verlinkt.',
     lifecycleUnconfirmed:
       'Die Aktion konnte nicht bestätigt werden. Laden Sie die Tour neu und prüfen Sie ihren Status.',
   },
@@ -36,10 +33,7 @@ export const tourLifecycleTranslations = {
     deleting: 'Checking deletion …',
     deleteSharedTitle: 'Shared stops',
     deleteSharedDescription:
-      'Other tours use stops from “{{name}}”. If you continue, the shared stops will remain on those other tours.',
-    deleteSharedConfirm: 'Delete anyway',
-    deleteImpactChanged: 'The affected tours have changed. Review the deletion again.',
-    deleteHiddenTours: 'Other affected tours you cannot view: {{count}}',
+      'Other tours use stops from “{{name}}”. You can delete this tour once those links are removed. Affected tours you can view are linked here.',
     lifecycleUnconfirmed:
       'The action could not be confirmed. Reload the tour and check its status.',
   },

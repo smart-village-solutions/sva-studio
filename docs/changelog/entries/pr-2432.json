@@ -1,4 +1,4 @@
 {
   "prNumber": 2432,
-  "body": "You can now edit categories, addresses, contact details, the operator name and the main image of an existing tour. Tours with their own stops can be deleted with the usual confirmation. If other tours use the same stops, Studio asks for a second confirmation and preserves those stops on the other tours."
+  "body": "You can now edit categories, addresses, contact details, the operator name and the main image of an existing tour. Tours with their own stops can be deleted with the usual confirmation. If Studio detects that other tours use the same stops, it blocks deletion and links to the affected tours you can view."
 }

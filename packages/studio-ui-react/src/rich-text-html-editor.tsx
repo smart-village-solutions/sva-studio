@@ -31,6 +31,7 @@ export const RichTextHtmlEditor = ({
   describedBy,
   ariaInvalid = false,
   disabled = false,
+  preserveMarkup = false,
   normalizeHtml,
   className,
 }: RichTextHtmlEditorProps) => {
@@ -53,11 +54,13 @@ export const RichTextHtmlEditor = ({
     () => sanitizeAndNormalizeHtml(value),
     [sanitizeAndNormalizeHtml, value]
   );
+  const [roundTrip, setRoundTrip] = React.useState<{ content: string; safe: boolean }>();
   const [htmlDraft, setHtmlDraft] = React.useState(normalizedValue);
   const lastHtmlDraftEmission = React.useRef<string | null>(null);
+  const sourceDraftValue = React.useRef<string | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
-    editable: disabled === false,
+    editable: !disabled && (!preserveMarkup || (roundTrip?.content === value && roundTrip.safe)),
     extensions: [
       StarterKit.configure({
         heading: {
@@ -102,22 +105,27 @@ export const RichTextHtmlEditor = ({
       },
     },
     onUpdate: ({ editor: currentEditor }) => {
-      const nextHtml = currentEditor.getHTML();
-      onChange(sanitizeAndNormalizeHtml(nextHtml));
+      onChange(sanitizeAndNormalizeHtml(currentEditor.getHTML()));
     },
   });
 
-  React.useEffect(() => {
-    if (!editor) {
-      return;
-    }
-
+  React.useLayoutEffect(() => {
+    if (!editor) return;
     if (editor.getHTML() !== normalizedValue) {
-      editor.commands.setContent(normalizedValue, {
-        emitUpdate: false,
-      });
+      editor.commands.setContent(normalizedValue, { emitUpdate: false });
     }
-  }, [editor, normalizedValue]);
+    if (preserveMarkup) {
+      const fromSourceDraft = (lastHtmlDraftEmission.current ?? sourceDraftValue.current) === value;
+      sourceDraftValue.current = fromSourceDraft ? value : null;
+      const safe =
+        fromSourceDraft || value === '' || sanitizeAndNormalizeHtml(editor.getHTML()) === value;
+      editor.setEditable(!disabled && safe, false);
+      setRoundTrip({ content: value, safe });
+    }
+  }, [editor, normalizedValue, value, disabled, preserveMarkup, sanitizeAndNormalizeHtml]);
+
+  const protectedSource = preserveMarkup && (roundTrip?.content !== value || !roundTrip.safe);
+  const visibleMode = protectedSource ? 'html' : mode;
 
   React.useEffect(() => {
     if (mode !== 'html') {
@@ -175,7 +183,7 @@ export const RichTextHtmlEditor = ({
   }, [editor, toolbarLabels.linkPrompt]);
 
   const showVisualMode = React.useCallback(() => {
-    if (!editor) {
+    if (!editor || protectedSource) {
       return;
     }
 
@@ -184,12 +192,21 @@ export const RichTextHtmlEditor = ({
       emitUpdate: false,
     });
     const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
+    if (preserveMarkup && normalizedHtml !== sanitizedDraft) return;
     setHtmlDraft(normalizedHtml);
     if (normalizedHtml !== value) {
       onChange(normalizedHtml);
     }
     setMode('visual');
-  }, [editor, htmlDraft, onChange, sanitizeAndNormalizeHtml, value]);
+  }, [
+    editor,
+    htmlDraft,
+    onChange,
+    preserveMarkup,
+    protectedSource,
+    sanitizeAndNormalizeHtml,
+    value,
+  ]);
 
   const showHtmlMode = React.useCallback(() => {
     lastHtmlDraftEmission.current = null;
@@ -209,8 +226,8 @@ export const RichTextHtmlEditor = ({
     >
       <RichTextEditorToolbar
         editor={editor}
-        mode={mode}
-        disabled={disabled}
+        mode={visibleMode}
+        disabled={disabled || protectedSource}
         blockTypeOptions={blockTypeOptions}
         toolbarLabels={toolbarLabels}
         activeFormat={activeFormat}
@@ -218,18 +235,18 @@ export const RichTextHtmlEditor = ({
         showVisualMode={showVisualMode}
         showHtmlMode={showHtmlMode}
       />
-      <div hidden={mode === 'html'}>
+      <div hidden={visibleMode === 'html'}>
         <EditorContent editor={editor} />
       </div>
-      {mode === 'html' ? (
+      {visibleMode === 'html' ? (
         <RichTextEditorHtml
           id={id}
           labelId={labelId}
           describedBy={describedBy}
           ariaInvalid={ariaInvalid}
-          disabled={disabled}
+          disabled={disabled || protectedSource}
           value={value}
-          htmlDraft={htmlDraft}
+          htmlDraft={protectedSource ? value : htmlDraft}
           setHtmlDraft={setHtmlDraft}
           lastHtmlDraftEmission={lastHtmlDraftEmission}
           onChange={onChange}

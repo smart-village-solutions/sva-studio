@@ -14,7 +14,8 @@ export type ContentReadAction =
   | 'cockpit-cards.read'
   | 'projects.read'
   | 'vouchers.read'
-  | 'surveys.read';
+  | 'surveys.read'
+  | 'static-pages.read';
 export type ContentAuthorizationAction = IamContentPrimitiveAction | ContentReadAction;
 
 export type ContentAuthorizationResource = {

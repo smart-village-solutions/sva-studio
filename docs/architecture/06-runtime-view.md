@@ -1741,3 +1741,7 @@ Bei erfolgreicher erstmaliger Mandantenanlage schreibt dasselbe SQL-Statement di
 ## Aktivierung und Zugangsübertragung
 
 Bei der Aktivierung erzeugt der Tab das Schlüsselpaar. Nach Vorbereitung durch das Gateway exportiert die Person die lokale Datei, bestätigt ihre Verwahrung und sendet den Besitznachweis. Bei einem Ersatz bleiben bestehende Aufzeichnungsfenster ihrer historischen Version zugeordnet. Für eine Übertragung wählt die Person Aufzeichnungen, Versionsgruppe, Ziel und Grund. Der Tab prüft Umfang und Signaturen, entschlüsselt die ausgewählten Inhaltsschlüssel lokal und verschlüsselt jeden für die bestätigte Zielversion. Das Gateway schließt den vorbereiteten Umfang atomar ab. Identische Wiederholungen liefern den bestehenden Beleg.
+
+## Statische Seiten
+
+Studio prüft Varianten-ID und sichtbare Fremdänderungen durch einen aktuellen Read. Es bestätigt den Mutationsausgang durch einen separaten Read derselben ID oder ihrer Abwesenheit. Studio aktualisiert die Zuordnung und Historie nach einem bestätigten Mainserver-Ergebnis. Bei einem Fehler in diesem Schritt zeigt Studio die fehlgeschlagene Aktualisierung an. Die Historie kann Lücken enthalten. Unklare Ausgänge lösen keine automatische Wiederholung aus. [Fachreferenz](../reference/static-pages.md)

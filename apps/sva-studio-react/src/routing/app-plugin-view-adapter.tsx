@@ -178,6 +178,13 @@ export const createHostOwnedPluginView = (
     return () => <TourDetailRoute Page={Component} />;
   if (!resource?.contentUi?.contentType || !viewKind || viewKind === 'list')
     return () => <Component />;
+  // StaticContent resolves variant permissions in its own Host API and has no DataProvider.
+  if (pluginId === 'static-pages')
+    return () => (
+      <ContentEditorLeaveBoundary protectContextChanges>
+        <Component />
+      </ContentEditorLeaveBoundary>
+    );
   return () => (
     <PluginContentView
       Page={Component}

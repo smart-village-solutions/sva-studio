@@ -54,6 +54,12 @@
     "sourceRef": "packages/plugin-faq"
   },
   {
+    "pluginId": "static-pages",
+    "sourceType": "workspace",
+    "enabled": true,
+    "sourceRef": "packages/plugin-static-pages"
+  },
+  {
     "pluginId": "cockpit",
     "sourceType": "workspace",
     "enabled": true,

@@ -197,4 +197,6 @@ export const rejectDedicatedEditorCoreMutation = (
     ? createApiError(409, 'conflict', 'voucher_dedicated_editor_required', requestId)
     : contentType === 'jobs.job'
       ? createApiError(409, 'conflict', 'job_dedicated_editor_required', requestId)
-      : null;
+      : contentType === 'static-pages.page'
+        ? createApiError(409, 'conflict', 'static_page_dedicated_editor_required', requestId)
+        : null;

@@ -44,6 +44,41 @@ describe('server plugin catalog', () => {
     expect(studioHostModuleContracts.some(({ moduleId }) => moduleId === 'app')).toBe(true);
   });
 
+  it('loads the static-pages workspace descriptor and exposes its optional routes', () => {
+    const registry = studioServerPluginCatalogReport.snapshot.registry;
+    const plugin = registry.pluginRegistry.get('static-pages');
+    expect(plugin?.navigation).toEqual(
+      expect.arrayContaining([expect.objectContaining({ to: '/admin/static-pages' })])
+    );
+    expect(plugin?.contentTypes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          contentType: 'static-pages.page',
+          studioContentType: undefined,
+        }),
+      ])
+    );
+    expect(plugin?.adminResources).toEqual([
+      expect.objectContaining({
+        basePath: 'static-pages',
+        capabilities: { list: { dedicatedRoute: true } },
+        contentUi: expect.objectContaining({
+          bindings: {
+            list: { bindingKey: 'staticPagesList' },
+            detail: { bindingKey: 'staticPagesDetail' },
+            editor: { bindingKey: 'staticPagesCreate' },
+          },
+        }),
+      }),
+    ]);
+    expect(plugin?.permissions?.map(({ id }) => id)).toEqual([
+      'static-pages.read',
+      'static-pages.create',
+      'static-pages.update',
+      'static-pages.delete',
+    ]);
+  });
+
   it('loads the active descriptors without evaluating browser pages', () => {
     const registry = studioServerPluginCatalogReport.snapshot.registry;
     expect(registry.pluginRegistry.has('app-translations')).toBe(true);

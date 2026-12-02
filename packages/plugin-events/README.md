@@ -112,7 +112,6 @@ Verfügbare Targets:
 - `lint`: prüft Quell- und Testdateien über `@nx/eslint:lint`
 - `test:unit`: führt die Vitest-Unit-Tests im Paket aus
 - `test:coverage`: führt die Tests mit Coverage aus
-- `test:integration`: Platzhalter-Target ohne konfigurierte Integrationstests
 
 `vitest.config.ts` verwendet `jsdom` und Alias-Auflösungen auf Workspace-Quellpakete, damit die Paket-Tests direkt gegen die lokalen Quellen laufen.
 

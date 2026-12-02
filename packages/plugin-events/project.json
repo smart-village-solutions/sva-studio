@@ -41,12 +41,6 @@
         "cwd": "packages/plugin-events",
         "command": "pnpm exec tsx ../../scripts/ci/run-vitest-target.ts tests --coverage --reporter=verbose --config vitest.config.ts --passWithNoTests"
       }
-    },
-    "test:integration": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node -e \"console.log('no integration tests configured for @sva/plugin-events')\""
-      }
     }
   },
   "tags": ["scope:plugin", "type:lib"]

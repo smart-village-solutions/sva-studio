@@ -17,6 +17,38 @@ import {
   catalogRevision as revision,
   type CatalogRepositoryContext,
 } from './app-translations-context.js';
+
+const assertSourceUpgrade = (previousManifest: CatalogManifest, manifest: CatalogManifest) => {
+  if (
+    manifest.contractId !== 'sva-mobile-app-texts' ||
+    previousManifest.manifestVersion !== manifest.manifestVersion
+  )
+    return;
+  for (const [key, previous] of Object.entries(previousManifest.keys)) {
+    const next = manifest.keys[key];
+    catalogAssert(
+      next &&
+        next.type === previous.type &&
+        JSON.stringify(Object.entries(next.placeholders).sort()) ===
+          JSON.stringify(Object.entries(previous.placeholders).sort()),
+      'catalog_export_incompatible'
+    );
+  }
+};
+
+const refreshDefaultTexts = (draft: CatalogDraft, defaults: CatalogTexts) => {
+  for (const [key, value] of Object.entries(defaults.de!))
+    if (!draft.valuesByLocale.de![key] || draft.valuesByLocale.de![key]!.origin === 'default')
+      draft.valuesByLocale.de![key] = value;
+  for (const [locale, values] of Object.entries(draft.valuesByLocale)) {
+    catalogAssert(draft.supportedLocales.includes(locale as AppTranslationLocale));
+    catalogAssert(values);
+    for (const [key, text] of Object.entries(values))
+      if (Object.prototype.hasOwnProperty.call(draft.manifest.keys, key))
+        validateCatalogValue(draft.manifest, key, text.value);
+  }
+};
+
 export const importManifest = async (
   context: CatalogRepositoryContext,
   raw: unknown,
@@ -72,37 +104,14 @@ export const importManifest = async (
     return draft;
   }
   catalogAssert(draft.draftRevision === expectedRevision, 'catalog_conflict');
-  if (
-    manifest.contractId === 'sva-mobile-app-texts' &&
-    draft.manifest.manifestVersion === manifest.manifestVersion
-  ) {
-    for (const [key, previous] of Object.entries(draft.manifest.keys)) {
-      const next = manifest.keys[key];
-      catalogAssert(
-        next &&
-          next.type === previous.type &&
-          JSON.stringify(Object.entries(next.placeholders).sort()) ===
-            JSON.stringify(Object.entries(previous.placeholders).sort()),
-        'catalog_export_incompatible'
-      );
-    }
-  }
+  assertSourceUpgrade(draft.manifest, manifest);
   draft.manifestId = entry.id;
   draft.manifest = manifest;
   // Importing a new source never removes existing target languages or their values.
   draft.supportedLocales = validateCatalogLocales([
     ...new Set([...draft.supportedLocales, ...supportedLocales]),
   ]);
-  for (const [key, value] of Object.entries(defaults.de!))
-    if (!draft.valuesByLocale.de![key] || draft.valuesByLocale.de![key]!.origin === 'default')
-      draft.valuesByLocale.de![key] = value;
-  for (const [locale, values] of Object.entries(draft.valuesByLocale)) {
-    catalogAssert(draft.supportedLocales.includes(locale as AppTranslationLocale));
-    catalogAssert(values);
-    for (const [key, text] of Object.entries(values))
-      if (Object.prototype.hasOwnProperty.call(manifest.keys, key))
-        validateCatalogValue(manifest, key, text.value);
-  }
+  refreshDefaultTexts(draft, defaults);
   return save(draft);
 };
 export const createMunicipalDraft = async (

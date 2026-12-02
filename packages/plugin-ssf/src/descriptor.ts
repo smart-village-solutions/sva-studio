@@ -125,15 +125,6 @@ export const ssfPlugin = {
     })),
   ],
   navigation: [
-    ...keyPages.map(({ page, actionId, accessRequirement }) => ({
-      id: `ssf.tenant-navigation-${page}`,
-      to: `/plugins/ssf/${page}`,
-      titleKey: `ssf.administration.pages.${page}`,
-      section: 'applications' as const,
-      group: { id: 'ssf.application', titleKey: 'ssf.navigation.tenant' },
-      actionId,
-      accessRequirement,
-    })),
     ...(['overview', 'appearance', 'languages', 'recordings', 'feedback'] as const).map((page) => ({
       id: `ssf.tenant-navigation-${page}`,
       to: `/plugins/ssf/${page}`,
@@ -142,6 +133,15 @@ export const ssfPlugin = {
       group: { id: 'ssf.application', titleKey: 'ssf.navigation.tenant' },
       actionId: SSF_ADMIN_ACTIONS.tenantRead,
       accessRequirement: tenantReadAccess,
+    })),
+    ...keyPages.map(({ page, actionId, accessRequirement }) => ({
+      id: `ssf.tenant-navigation-${page}`,
+      to: `/plugins/ssf/${page}`,
+      titleKey: `ssf.administration.pages.${page}`,
+      section: 'applications' as const,
+      group: { id: 'ssf.application', titleKey: 'ssf.navigation.tenant' },
+      actionId,
+      accessRequirement,
     })),
     ...(['overview', 'default-configuration', 'default-content'] as const).map((page) => ({
       id: `ssf.system-navigation-${page}`,

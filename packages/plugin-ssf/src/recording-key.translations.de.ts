@@ -52,6 +52,9 @@ export const recordingKeyTranslationsDe = {
     description:
       'Erteilen Sie Zugänge zu ausgewählten Aufzeichnungen mit dem privaten Organisationsschlüssel. Unterschiedliche Schlüsselversionen benötigen jeweils eine eigene Bestätigung. Bestehende Zugänge bleiben erhalten.',
     selection: 'Ausgewählte Aufzeichnungen und Schlüssel',
+    selectedGroups: 'Auswahl nach Schlüsselversion',
+    groupHint:
+      'Wählen Sie Aufzeichnungen aus. Jede verwendete Version des Organisationsschlüssels wird einzeln bestätigt.',
     sourceHint: 'Name auswählen oder bekannte frühere Benutzerkennung eingeben',
     source: 'Bisherige Person',
     target: 'Zielperson',

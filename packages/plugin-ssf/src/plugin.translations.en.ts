@@ -13,7 +13,7 @@ export const en = {
 
       pages: {
         'organisation-keys': 'Organisation keys',
-        'access-transfers': 'Manage recording access',
+        'access-transfers': 'Transfer recording access',
 
         overview: 'Overview',
         appearance: 'Appearance and content',
@@ -25,7 +25,7 @@ export const en = {
         'default-content': 'Default content',
       },
       descriptions: {
-        overview: 'Saved configuration and links to its editing pages.',
+        overview: 'Saved settings for this office. Choose the area you want to review.',
         appearance: 'Manage branding and staff and guest content.',
         languages:
           'Configure the staff language and offered guest languages. This does not change installed translation models.',
@@ -46,6 +46,23 @@ export const en = {
         feedback: 'Feedback',
       },
       languageVersion: 'Language version',
+      staffLanguage: 'Staff language',
+      languageDetails: 'Guest language names and icon',
+      viewTemplate: 'View template',
+      templatePreview:
+        'This guest language is not selected for this office. The content shown comes from the template.',
+      finishEditing: 'Save or discard your changes before opening another area.',
+      guestLinks: { appearance: 'View introduction', feedback: 'View questionnaire' },
+      recordingAccess: 'Keys and recording access',
+      applicableRetention: 'Recording retention period',
+      retentionDraft: 'Draft (hours)',
+      retentionAfterReset: 'When restored to the template (hours)',
+      overviewLinks: {
+        appearance: 'View content',
+        languages: 'View available languages',
+        recordings: 'View recording rules',
+        feedback: 'View questionnaires',
+      },
       unfinishedLanguage: 'New entry without a language code',
       recordingWording: 'Recording wording',
       conflict:

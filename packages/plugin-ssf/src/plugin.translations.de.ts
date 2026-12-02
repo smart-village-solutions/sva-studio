@@ -11,7 +11,7 @@ export const de = {
 
       pages: {
         'organisation-keys': 'Organisationsschlüssel',
-        'access-transfers': 'Zugänge verwalten',
+        'access-transfers': 'Aufzeichnungszugriff übertragen',
 
         overview: 'Übersicht',
         appearance: 'Erscheinungsbild und Inhalte',
@@ -23,7 +23,8 @@ export const de = {
         'default-content': 'Standardinhalte',
       },
       descriptions: {
-        overview: 'Gespeicherte Konfiguration und die passenden Bearbeitungsseiten.',
+        overview:
+          'Gespeicherte Einstellungen für dieses Amt. Wählen Sie den Bereich, den Sie prüfen möchten.',
         appearance: 'Logo und Texte für Mitarbeitende und Gäste pflegen.',
         languages:
           'Mitarbeitersprache und angebotene Gastsprachen konfigurieren. Dies ändert keine installierten Übersetzungsmodelle.',
@@ -45,6 +46,24 @@ export const de = {
         feedback: 'Feedback',
       },
       languageVersion: 'Sprachfassung',
+      staffLanguage: 'Sprache der Mitarbeitenden',
+      languageDetails: 'Namen und Icon der Gastsprache',
+      viewTemplate: 'Vorlage ansehen',
+      templatePreview:
+        'Diese Gastsprache ist im Amt nicht ausgewählt. Angezeigt werden die Inhalte der Vorlage.',
+      finishEditing:
+        'Speichern oder verwerfen Sie Ihre Änderungen, bevor Sie einen anderen Bereich öffnen.',
+      guestLinks: { appearance: 'Begrüßung ansehen', feedback: 'Fragebogen ansehen' },
+      recordingAccess: 'Schlüssel und Aufzeichnungszugriff',
+      applicableRetention: 'Aufbewahrungsfrist',
+      retentionDraft: 'Entwurf (Stunden)',
+      retentionAfterReset: 'Bei Rückkehr zur Vorlage (Stunden)',
+      overviewLinks: {
+        appearance: 'Inhalte ansehen',
+        languages: 'Sprachangebot ansehen',
+        recordings: 'Aufzeichnungsregeln ansehen',
+        feedback: 'Fragebögen ansehen',
+      },
       unfinishedLanguage: 'Neue Sprachfassung ohne Sprachcode',
       recordingWording: 'Aufnahmetexte',
       conflict:

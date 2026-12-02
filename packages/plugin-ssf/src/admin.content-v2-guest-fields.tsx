@@ -9,6 +9,8 @@ import {
 } from './admin.content-v2-field-control.js';
 import { FeedbackFields } from './admin.content-v2-fields.js';
 import { AddLanguage, LanguageToggle } from './admin.content-v2-guest-membership.js';
+import { GuestContentPreview } from './admin.content-v2-guest-preview.js';
+import { StaffFields } from './admin.content-v2-staff-fields.js';
 import type {
   SsfGuestLanguage as Language,
   SsfRuntimeEditorProps as Props,
@@ -44,7 +46,7 @@ const GuestIconFields = ({ props, language, index }: GuestEntryProps) => {
         />
       ) : null}
       {props.inherited ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
           <span>
             {pt(
               JSON.stringify(language.icon ?? null) ===
@@ -91,7 +93,11 @@ const LanguageTab = ({
 }) => {
   const pt = usePluginTranslation('ssf');
   return (
-    <div className="space-y-5">
+    <div
+      className={
+        props.part === 'metadata' && props.inherited ? 'grid gap-5 sm:grid-cols-2' : 'space-y-5'
+      }
+    >
       {props.part === 'metadata' && !props.inherited && props.value.guestLanguages.length > 1 ? (
         <Button
           type="button"
@@ -152,11 +158,16 @@ const LanguageTab = ({
 export const GuestLanguages = (props: Props) => {
   const pt = usePluginTranslation('ssf');
   const hiddenLanguages = useRef(new Map<string, Language>());
-  const [selected, setSelected] = useState(props.value.guestLanguages[0]?.locale ?? '');
+  const [selected, setSelected] = useState(
+    props.initialGuestLocale ?? props.value.guestLanguages[0]?.locale ?? ''
+  );
+  const tenantOffer = props.part === 'metadata' ? props.inherited?.guestLanguages : undefined;
+  const choices = props.value.guestLanguages;
+  const [previewLocale, setPreviewLocale] = useState<string>();
   const lastErrors = useRef(props.errors);
-  const active = props.value.guestLanguages.some((entry) => entry.locale === selected)
+  const active = choices.some((entry) => entry.locale === selected)
     ? selected
-    : (props.value.guestLanguages[0]?.locale ?? '');
+    : (choices[0]?.locale ?? '');
   const index = props.value.guestLanguages.findIndex((entry) => entry.locale === active);
   useEffect(() => {
     // A validation round may reveal a language once; later edits respect manual selection.
@@ -164,44 +175,95 @@ export const GuestLanguages = (props: Props) => {
     lastErrors.current = props.errors;
     const path = Object.keys(props.errors ?? {}).find((key) => key.startsWith('guestLanguages.'));
     const language = path ? props.value.guestLanguages[Number(path.split('.')[1])] : undefined;
-    if (language) setSelected(language.locale);
+    if (language) {
+      setSelected(language.locale);
+      setPreviewLocale(undefined);
+    }
   }, [props.errors, props.value.guestLanguages]);
+  const selector = (
+    <SsfLanguageVersionSelect
+      entries={choices.map((entry) => ({
+        id: entry.locale,
+        locale: entry.locale,
+        name: entry.nativeName,
+      }))}
+      selected={active}
+      onSelect={(locale) => {
+        setSelected(locale);
+        setPreviewLocale(undefined);
+      }}
+      catalog={props.supportedLanguages}
+    />
+  );
+  const selectedLanguage = props.value.guestLanguages[index];
+  const details = selectedLanguage && (
+    <LanguageTab key={active} props={props} language={selectedLanguage} index={index} />
+  );
+  if (tenantOffer) {
+    const preview = previewLocale ?? active;
+    const offered = choices.find((entry) => entry.locale === preview);
+    const language = offered ?? tenantOffer.find((entry) => entry.locale === preview);
+    return (
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="min-w-0 space-y-5 rounded-lg border border-border-subtle bg-card p-4 sm:p-6">
+          <StaffFields {...props} part="metadata" />
+          <StudioSection title={pt('v2.guestLanguages')}>
+            {tenantOffer.map((language) => (
+              <div
+                key={language.locale}
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <LanguageToggle
+                  props={props}
+                  language={language}
+                  hiddenLanguages={hiddenLanguages}
+                  onToggle={(enabled) => {
+                    setPreviewLocale(language.locale);
+                    if (enabled) setSelected(language.locale);
+                  }}
+                />
+                {!choices.some((entry) => entry.locale === language.locale) && (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    aria-label={`${pt('administration.viewTemplate')} · ${language.nativeName}`}
+                    onClick={() => setPreviewLocale(language.locale)}
+                  >
+                    {pt('administration.viewTemplate')}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </StudioSection>
+        </div>
+        {language && (
+          <GuestContentPreview
+            language={language}
+            active={!!offered}
+            canFollowLinks={props.canFollowLinks === true}
+          />
+        )}
+        {details && (
+          <StudioSection
+            className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6 lg:col-span-2"
+            title={pt('administration.languageDetails')}
+          >
+            {selector}
+            {details}
+          </StudioSection>
+        )}
+      </div>
+    );
+  }
   return (
     <StudioSection title={pt('v2.guestLanguages')}>
-      {props.part === 'metadata' ? (
-        props.inherited ? (
-          props.inherited.guestLanguages.map((language) => (
-            <LanguageToggle
-              key={language.locale}
-              props={props}
-              language={language}
-              hiddenLanguages={hiddenLanguages}
-            />
-          ))
-        ) : (
-          <AddLanguage {...props} onAdded={setSelected} />
-        )
-      ) : null}
-      {index >= 0 ? (
+      {props.part === 'metadata' ? <AddLanguage {...props} onAdded={setSelected} /> : null}
+      {details && (
         <>
-          <SsfLanguageVersionSelect
-            entries={props.value.guestLanguages.map((language) => ({
-              id: language.locale,
-              locale: language.locale,
-              name: language.nativeName,
-            }))}
-            selected={active}
-            onSelect={setSelected}
-            catalog={props.supportedLanguages}
-          />
-          <LanguageTab
-            key={active}
-            props={props}
-            language={props.value.guestLanguages[index]!}
-            index={index}
-          />
+          {selector}
+          {details}
         </>
-      ) : null}
+      )}
     </StudioSection>
   );
 };

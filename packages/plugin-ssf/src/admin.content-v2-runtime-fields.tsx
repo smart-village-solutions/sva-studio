@@ -14,6 +14,10 @@ export type SsfRuntimeEditorProps = SsfV2EditorProps<SsfRuntimeContentV2Fields> 
   Readonly<{
     supportedLanguages: SsfSupportedLanguagesCatalog | null;
     existingGuestLocales?: readonly string[];
+    canFollowLinks?: boolean;
+    initialGuestLocale?: string;
+    recordingAccess?: { keys: boolean; transfer: boolean };
+    savedTenantRetention?: number | null;
     part?: 'all' | 'metadata' | 'texts' | 'feedback';
   }>;
 export type SsfGuestLanguage = SsfRuntimeContentV2Fields['guestLanguages'][number];
@@ -54,6 +58,7 @@ const RuntimeGroup = ({ group, ...props }: PageProps & { group: string }) => {
     case 'appearance':
       return <BrandingFields {...props} />;
     case 'languages':
+      if (props.page === 'languages') return <GuestLanguages {...props} part="metadata" />;
       return (
         <>
           <StaffFields {...props} part="metadata" />
@@ -93,7 +98,14 @@ const RuntimeGroup = ({ group, ...props }: PageProps & { group: string }) => {
 export const SsfRuntimeV2Editor = (props: PageProps) => {
   const pt = usePluginTranslation('ssf');
   const groups: readonly string[] = pageGroups[props.page];
-  const [selected, setSelected] = useState(groups[0]!);
+  const firstGroup = pageGroups[props.page][0];
+  const [initialGuestLocale] = useState(() => {
+    if ((props.page !== 'feedback' && props.page !== 'appearance') || typeof window === 'undefined')
+      return undefined;
+    const locale = new URLSearchParams(window.location.hash.slice(1)).get('guest');
+    return props.value.guestLanguages.find((entry) => entry.locale === locale)?.locale;
+  });
+  const [selected, setSelected] = useState<string>(initialGuestLocale ? 'guests' : firstGroup);
   useEffect(() => {
     const path = Object.keys(props.errors ?? {})[0];
     if (!path) return;
@@ -106,7 +118,7 @@ export const SsfRuntimeV2Editor = (props: PageProps) => {
         <p role="status">{pt('v2.languageCatalogUnavailable')}</p>
       ) : null}
       {groups.length === 1 ? (
-        <RuntimeGroup {...props} group={groups[0]!} />
+        <RuntimeGroup {...props} group={firstGroup} />
       ) : (
         <Tabs value={selected} onValueChange={setSelected}>
           <TabsList
@@ -120,8 +132,18 @@ export const SsfRuntimeV2Editor = (props: PageProps) => {
             ))}
           </TabsList>
           {groups.map((group) => (
-            <TabsContent key={group} value={group} forceMount hidden={selected !== group}>
-              <RuntimeGroup {...props} group={group} />
+            <TabsContent
+              key={group}
+              value={group}
+              forceMount
+              hidden={selected !== group}
+              className={
+                props.page === 'appearance' || props.page === 'feedback'
+                  ? 'rounded-lg border border-border-subtle bg-card p-4 sm:p-6'
+                  : 'space-y-5'
+              }
+            >
+              <RuntimeGroup {...props} group={group} initialGuestLocale={initialGuestLocale} />
             </TabsContent>
           ))}
         </Tabs>

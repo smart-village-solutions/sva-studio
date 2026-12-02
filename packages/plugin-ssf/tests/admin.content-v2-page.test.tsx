@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SsfTenantContentV2Page } from '../src/admin.content-v2-tenant-page.js';
 import { SsfSystemContentV2Page } from '../src/admin.content-v2-page.js';
 import { SsfContentConflictError, SsfRecordingPolicyConflictError } from '../src/admin-api.js';
@@ -342,6 +342,13 @@ describe('SSF independently saved administration pages', () => {
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="overview" canManage={false} />);
     await screen.findByText('v2.recording.effectiveRetention: 48');
+    for (const page of ['appearance', 'languages', 'recordings', 'feedback']) {
+      expect(
+        screen
+          .getByRole('link', { name: `administration.overviewLinks.${page}` })
+          .getAttribute('href')
+      ).toBe(`/plugins/ssf/${page}`);
+    }
   });
 
   it('keeps tenant activation off independently of a root enabled value and rejects incomplete activation', async () => {
@@ -376,12 +383,114 @@ describe('SSF independently saved administration pages', () => {
     render(<SsfTenantContentV2Page page="recordings" canManage />);
     await screen.findByRole('tab', { name: 'administration.sections.retention' });
     clickTab('administration.sections.retention');
+    expect(screen.getByText('v2.recording.effectiveRetention: 24')).toBeTruthy();
+    expect(screen.getByText('administration.retentionAfterReset: 48')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'v2.recording.resetRetention' }));
+    expect(screen.getByText('v2.recording.effectiveRetention: 24')).toBeTruthy();
+    expect(screen.getByText('administration.retentionDraft: 48')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() =>
       expect(api.writeTenant).toHaveBeenCalledWith({ recording: { enabled: true } }, revision)
     );
   });
+
+  it('previews an inactive template language without enabling it and links only after a saved activation', async () => {
+    const view = tenantView();
+    const guest = view.runtimeTemplate.guestLanguages[1];
+    assert.isDefined(guest);
+    guest.guest.explanationHtml = '<p>Already <strong>translated</strong> &amp; ready</p>';
+    guest.feedback.headline = 'Guest questionnaire';
+    view.overrides = { guestLanguages: [{ locale: guest.locale, enabled: false }] };
+    api.readTenant.mockResolvedValue(view);
+    api.writeTenant.mockImplementation(async (overrides) => ({ ...view, overrides }));
+    render(<SsfTenantContentV2Page page="languages" canManage />);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `administration.viewTemplate · ${guest.nativeName}`,
+      })
+    );
+    expect(screen.getByText('Already translated & ready')).toBeTruthy();
+    expect(screen.getByText('Guest questionnaire')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(api.writeTenant).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: `${guest.nativeName} (${guest.locale})` })
+    );
+    expect(screen.getByRole('textbox', { name: 'v2.nativeName' })).toHaveProperty(
+      'value',
+      guest.nativeName
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+    await screen.findByText('status.saved');
+    for (const page of ['appearance', 'feedback']) {
+      expect(
+        screen.getByRole('link', { name: `administration.guestLinks.${page}` }).getAttribute('href')
+      ).toBe(`/plugins/ssf/${page}#guest=${guest.locale}`);
+    }
+    expect(api.writeTenant).toHaveBeenCalledWith({}, revision);
+  });
+
+  it.each(['appearance', 'feedback'] as const)(
+    'opens the saved guest locale in %s and falls back for an unavailable locale',
+    async (page) => {
+      try {
+        window.history.replaceState(null, '', '#guest=tr');
+        const { unmount } = render(<SsfTenantContentV2Page page={page} canManage={false} />);
+        expect(
+          await screen.findByRole('tab', { name: 'administration.sections.guests', selected: true })
+        ).toBeTruthy();
+        expect(
+          screen.getByRole('combobox', { name: 'administration.languageVersion' })
+        ).toHaveProperty('value', 'tr');
+        expect(screen.queryByRole('button', { name: 'actions.save' })).toBeNull();
+        unmount();
+        window.history.replaceState(null, '', '#guest=missing');
+        render(<SsfTenantContentV2Page page={page} canManage={false} />);
+        expect(
+          await screen.findByRole('tab', {
+            name:
+              page === 'appearance'
+                ? 'administration.sections.appearance'
+                : 'administration.sections.staff',
+            selected: true,
+          })
+        ).toBeTruthy();
+      } finally {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }
+  );
+
+  it.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])(
+    'shows recording destinations for manage=%s and transfer=%s',
+    async (canManage, canTransfer) => {
+      render(
+        <SsfTenantContentV2Page page="recordings" canManage={canManage} canTransfer={canTransfer} />
+      );
+      await screen.findByRole('tab', { name: 'administration.sections.settings' });
+      expect(!!screen.queryByRole('link', { name: 'administration.pages.organisation-keys' })).toBe(
+        canManage
+      );
+      expect(!!screen.queryByRole('link', { name: 'administration.pages.access-transfers' })).toBe(
+        canTransfer
+      );
+      expect(!!screen.queryByRole('button', { name: 'actions.save' })).toBe(canManage);
+      if (canManage) {
+        fireEvent.click(screen.getByRole('checkbox', { name: 'v2.recording.enabled' }));
+        expect(screen.queryAllByRole('link')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('button', { name: 'actions.discard' }));
+        expect(
+          screen.getByRole('link', { name: 'administration.pages.organisation-keys' })
+        ).toBeTruthy();
+      }
+    }
+  );
 
   it('keeps incomplete recording rows attached to their drafts and saves all surviving locales', async () => {
     const view = tenantView();

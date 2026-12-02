@@ -8,8 +8,11 @@ supplied cross-repository field map and the approved implementation refinements.
 ## Navigation and authority
 
 The existing Applications section contains the branded Smart Speech Flow or
-Kassel DIALOG group. Tenant pages are Overview, Appearance and content, Languages,
+KasselDIALOG group. Tenant pages are Overview, Appearance and content, Languages,
 Recordings and Feedback at `/plugins/ssf/{overview,appearance,languages,recordings,feedback}`.
+Organisation keys and Transfer recording access follow these pages in the plugin
+group. Recordings links to the existing destinations according to the user's
+tenant management and explicit transfer permissions respectively.
 Root pages are Installation overview, Default configuration and Default content
 at `/plugins/ssf/system/{overview,default-configuration,default-content}`.
 
@@ -21,8 +24,9 @@ assignment before composition. Root and tenant presentations follow the active
 host scope. Group visibility does not confer authority.
 
 Tenant pages use existing `ssf.configuration.tenant.read/manage` rights. Root uses
-existing platform actions. Neither configuration permission grants recording,
-reviewer, recovery-custodian or key access. The active host binds the tenant; no
+existing platform actions. Tenant management authorises organisation key
+administration. Recording, reviewing and transferring recording access each
+require their own grants. The active host binds the tenant; no
 new tenant selector exists.
 
 ## Field ownership and initial language creation
@@ -65,6 +69,13 @@ content includes both Installation and Tenant template tabs in its atomic unit.
 Language selectors list actual entries independently for guest content, recording
 wording and legal localisations. UI language, staff/installation locale and content
 selection remain distinct; changing a locale does not translate text.
+
+On the tenant Languages page the selected language shows its guest introduction
+and questionnaire title alongside the offer. An inactive language shows template
+content. For an active language, links open the existing Appearance or Feedback
+guest tab at that locale after changes have been saved or discarded. The normal
+entry and an unavailable locale use the editor's usual initial tab. The retention
+tab displays the number of hours a reset would restore before the user saves.
 
 Tab/language changes keep drafts. Hidden language errors expose their tab, locale
 and collapsed question before focusing the invalid field. Automatic error navigation

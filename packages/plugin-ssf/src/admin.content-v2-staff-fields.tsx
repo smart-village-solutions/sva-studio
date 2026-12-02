@@ -59,7 +59,11 @@ const StaffLocaleField = (props: Props) => {
 export const StaffFields = (props: Props) => {
   const pt = usePluginTranslation('ssf');
   return (
-    <StudioSection title={pt('v2.staff')}>
+    <StudioSection
+      title={pt(
+        props.part === 'metadata' && props.inherited ? 'administration.staffLanguage' : 'v2.staff'
+      )}
+    >
       {props.part !== 'texts' ? (
         <StaffLocaleField {...props} />
       ) : (

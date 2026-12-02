@@ -196,6 +196,7 @@ export const useSsfTenantEditor = (page: SsfTenantEditorPage | 'overview', canMa
   };
   return {
     ...state,
+    dirty,
     discard,
     load,
     formRef,

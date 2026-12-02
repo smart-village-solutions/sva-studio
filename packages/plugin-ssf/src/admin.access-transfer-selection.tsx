@@ -1,5 +1,5 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { Button, Select, StudioSection } from '@sva/studio-ui-react';
+import { Button, Checkbox, Input, Select, StudioSection, Textarea } from '@sva/studio-ui-react';
 import { subject } from './organisation-key-contracts.js';
 import type { AccessTransferEditor } from './admin.access-transfer-state.js';
 function SourceConversations({ editor }: { editor: AccessTransferEditor }) {
@@ -10,7 +10,7 @@ function SourceConversations({ editor }: { editor: AccessTransferEditor }) {
     <>
       <label>
         {pt('transfer.source')}{' '}
-        <input
+        <Input
           list="ssf-transfer-sources"
           value={source}
           maxLength={255}
@@ -33,8 +33,7 @@ function SourceConversations({ editor }: { editor: AccessTransferEditor }) {
         {items.map((c) => (
           <li key={c.conversationId}>
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={selected.includes(c.conversationId)}
                 disabled={!selected.includes(c.conversationId) && selected.length >= 100}
                 onChange={(e) => {
@@ -61,7 +60,7 @@ function SourceConversations({ editor }: { editor: AccessTransferEditor }) {
 }
 function TransferTarget({ editor }: { editor: AccessTransferEditor }) {
   const pt = usePluginTranslation('ssf');
-  const { target, discard, setTarget, people, reason, setReason, groups, orgs, prepare } = editor;
+  const { target, discard, setTarget, people, reason, setReason } = editor;
   return (
     <>
       <label>
@@ -83,7 +82,7 @@ function TransferTarget({ editor }: { editor: AccessTransferEditor }) {
       </label>
       <label>
         {pt('transfer.reason')}{' '}
-        <textarea
+        <Textarea
           maxLength={1000}
           value={reason}
           onChange={(e) => {
@@ -92,31 +91,47 @@ function TransferTarget({ editor }: { editor: AccessTransferEditor }) {
           }}
         />
       </label>
-      {[...groups].map(([id, members]) => (
-        <div key={id}>
-          <p>
-            {pt('keys.version')} {orgs.find((o) => o.keyId === id)?.version} · {id} ·{' '}
-            {pt('transfer.keyCount')} {members.length}
-          </p>
-          <Button
-            disabled={!target || !reason.trim() || members.length > 1000}
-            onClick={() => void prepare(id, members)}
-          >
-            {pt('transfer.preview')}
-          </Button>
-        </div>
-      ))}
     </>
   );
 }
 export function TransferSelection({ editor }: { editor: AccessTransferEditor }) {
   const pt = usePluginTranslation('ssf');
+  const { groups, orgs, target, reason, prepare } = editor;
   return (
-    <StudioSection title={pt('transfer.selection')}>
-      <fieldset disabled={editor.task.busy || !!editor.submission} className="space-y-3">
+    <fieldset
+      disabled={editor.task.busy || !!editor.submission}
+      className="grid min-w-0 items-start gap-5 lg:grid-cols-2"
+    >
+      <legend className="sr-only">{pt('transfer.selection')}</legend>
+      <StudioSection
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        title={pt('transfer.selection')}
+      >
         <SourceConversations editor={editor} />
         <TransferTarget editor={editor} />
-      </fieldset>
-    </StudioSection>
+      </StudioSection>
+      <StudioSection
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        title={pt('transfer.selectedGroups')}
+      >
+        {groups.size === 0 && (
+          <p className="text-sm text-muted-foreground">{pt('transfer.groupHint')}</p>
+        )}
+        {[...groups].map(([id, members]) => (
+          <div key={id}>
+            <p>
+              {pt('keys.version')} {orgs.find((o) => o.keyId === id)?.version} · {id} ·{' '}
+              {pt('transfer.keyCount')} {members.length}
+            </p>
+            <Button
+              disabled={!target || !reason.trim() || members.length > 1000}
+              onClick={() => void prepare(id, members)}
+            >
+              {pt('transfer.preview')}
+            </Button>
+          </div>
+        ))}
+      </StudioSection>
+    </fieldset>
   );
 }

@@ -46,10 +46,12 @@ const TenantForm = ({
   editor,
   page,
   canManage,
+  canTransfer,
 }: {
   editor: Editor;
   page: SsfTenantEditorPage;
   canManage: boolean;
+  canTransfer: boolean;
 }) => {
   const pt = usePluginTranslation('ssf');
   const { saved, draft, formRef, epoch, errors, suspended, status, save, discard } = editor;
@@ -66,6 +68,11 @@ const TenantForm = ({
         errors={errors}
         disabled={editor.disabled}
         supportedLanguages={saved.supportedLanguages}
+        savedTenantRetention={editor.baseline?.recording?.retentionHours}
+        canFollowLinks={!editor.dirty && !suspended && status !== 'saving'}
+        recordingAccess={
+          page === 'recordings' ? { keys: canManage, transfer: canTransfer } : undefined
+        }
       />
       {canManage ? (
         <StudioFormActionBar>
@@ -91,9 +98,11 @@ const TenantForm = ({
 };
 export const SsfTenantContentV2Page = ({
   canManage,
+  canTransfer = false,
   page = 'appearance',
 }: {
   canManage: boolean;
+  canTransfer?: boolean;
   page?: SsfTenantEditorPage | 'overview';
 }) => {
   const pt = usePluginTranslation('ssf');
@@ -126,7 +135,7 @@ export const SsfTenantContentV2Page = ({
           )}
         />
       ) : (
-        <TenantForm editor={editor} page={page} canManage={canManage} />
+        <TenantForm editor={editor} page={page} canManage={canManage} canTransfer={canTransfer} />
       )}
     </StudioOverviewPageTemplate>
   );

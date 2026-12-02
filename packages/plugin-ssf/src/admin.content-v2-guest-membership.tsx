@@ -80,10 +80,12 @@ export const LanguageToggle = ({
   props,
   language,
   hiddenLanguages,
+  onToggle,
 }: {
   props: Props;
   language: Language;
   hiddenLanguages: RefObject<Map<string, Language>>;
+  onToggle: (enabled: boolean) => void;
 }) => {
   const inherited = props.inherited;
   if (!inherited) return null;
@@ -120,7 +122,10 @@ export const LanguageToggle = ({
           !props.supportedLanguages ||
           (active && props.value.guestLanguages.length === 1)
         }
-        onChange={(event) => toggle(event.currentTarget.checked)}
+        onChange={(event) => {
+          toggle(event.currentTarget.checked);
+          onToggle(event.currentTarget.checked);
+        }}
       />
       <span>
         {language.nativeName} ({language.locale})

@@ -137,14 +137,15 @@ describe('external interfaces server', () => {
     const { saveExternalInterfaceRecord } = await import('./external-interfaces.server.js');
 
     const release = vi.fn();
+    const query = vi.fn(async (text: string) => {
+      if (text.includes('INSERT INTO iam.instance_external_interfaces')) {
+        throw new Error('write failed');
+      }
+      return { rowCount: 0, rows: [] };
+    });
     mocks.poolFactory.mockReturnValue({
       connect: vi.fn(async () => ({
-        query: vi.fn(async (text: string) => {
-          if (text.includes('INSERT INTO iam.instance_external_interfaces')) {
-            throw new Error('write failed');
-          }
-          return { rowCount: 0, rows: [] };
-        }),
+        query,
         release,
       })),
     });
@@ -175,6 +176,7 @@ describe('external interfaces server', () => {
       )
     ).rejects.toThrow('write failed');
 
+    expect(query).toHaveBeenCalledWith('ROLLBACK');
     expect(mocks.logger.warn).toHaveBeenCalledWith(
       'external_interface_db_tx_rolled_back',
       expect.objectContaining({

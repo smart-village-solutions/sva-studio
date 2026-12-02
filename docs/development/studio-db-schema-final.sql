@@ -2465,11 +2465,11 @@ ALTER TABLE ONLY iam.app_translation_catalog_releases
 
 
 --
--- Name: app_translation_manifests app_translation_manifests_contract_id_manifest_version_key; Type: CONSTRAINT; Schema: iam; Owner: -
+-- Name: app_translation_manifests app_translation_manifests_source_key; Type: CONSTRAINT; Schema: iam; Owner: -
 --
 
 ALTER TABLE ONLY iam.app_translation_manifests
-    ADD CONSTRAINT app_translation_manifests_contract_id_manifest_version_key UNIQUE (contract_id, manifest_version);
+    ADD CONSTRAINT app_translation_manifests_source_key UNIQUE (contract_id, manifest_version, digest);
 
 
 --

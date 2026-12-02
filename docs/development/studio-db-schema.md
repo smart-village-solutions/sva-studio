@@ -87,7 +87,6 @@ Migration `0124_instance_ssf_translation_interface.sql` registers Smart Speech F
 
 Migration `0125_mainserver_gallery_write_reservation.sql` ergänzt das Mainserver-Journal um eine dauerhafte Schreibreservierung. Der partielle Unique-Index erlaubt pro Mandant und Schreibziel höchstens einen offenen Vorgang. Die Reservierung bleibt bei einem unklaren Mainserver-Ergebnis aktiv. Ein bestätigter Galerieabschluss oder eine nachweisliche Ablehnung setzt den Ausgang in derselben lokalen Transaktion wie den jeweiligen Medienübergang.
 
-
 Migration `0109_instance_deepl_interface.sql` löst die Sprachbestände aus 0108 ab. Ein hostverwalteter `deepl`-Schnittstellendatensatz je Instanz speichert Tarif, explizite Englischvariante, ausgewählte technisch unterstützte Zielsprachen, geprüfte Anbieterantwort und Konfigurations-/Zugangsrevisionen in `public_config_json`. Der API-Key liegt ausschließlich datensatzgebunden verschlüsselt in `secret_config_ciphertext`. Ein partieller Unique-Index erzwingt eine DeepL-Schnittstelle je Instanz; vorhandene FORCE-RLS isoliert Instanzen. Änderungen und Prüfergebnisse verwenden die erwartete Konfigurationsrevision; modulgebundene Mutationen sperren Modul-/Lifecyclezeilen. Katalogmutationen sperren zusätzlich die aktuelle Schnittstelle. Alte Sprachzuordnungen bleiben für Rollback als `legacyLanguageAssignments`/`legacyLanguageAvailability` im vorhandenen Datensatz erhalten, ohne Runtimeverbraucher oder zweite Freigabequelle. Platzhalter besitzen weder Key noch Prüfnachweis. Down stellt 0108-Sprachtabellen einschließlich inzwischen ausgewählter zusätzlicher DeepL-Sprachkennungen wieder her und erhält DeepL-Secrets sowie sämtliche Katalogdaten.
 
 Migration 0108 ergänzt außerdem `app-texts.catalog.read`, `.write` und `.publish` für vorhandene `system_admin`-Rollen und invalidiert den Berechtigungscache. Die deutsche Textbasis nutzt unverändert die drei Katalogtabellen aus 0107. Source- und mehrsprachige Versiegelung derselben Draftrevision teilen den Satzrevisionszähler, haben aber getrennte Retry-Identitäten nach Sprachmenge. Ein Rücklauf von 0108 entfernt nur die zwei Sprachverwaltungstabellen; potenziell delegierte Hostrechte und Katalogdaten bleiben erhalten.
@@ -98,9 +97,11 @@ Der bestehende Draft erhält `machine_standard_values_by_locale` als JSONB-Objek
 
 ### Interne App-Katalogbasis — Migration 0107
 
+Migration `0126_app_translation_source_revisions.sql` ersetzt ausschließlich die Manifest-Eindeutigkeit durch `(contract_id, manifest_version, digest)`. Bestehende UUIDs, Zeilen, Fremdschlüssel, RLS-Regeln und Unveränderlichkeitstrigger bleiben erhalten. Die Formatversion bleibt der technische App-Vertrag, die vorhandene Manifest-UUID bezeichnet den jeweiligen Quellenstand. Nach Nutzung mehrerer Quellenstände desselben Formats blockiert ein Schema-Down mit `app_translation_source_revisions_in_use`, statt Revisionen oder versiegelte Textstände zu löschen. Der Soll-Snapshot wurde dafür gezielt fortgeschrieben; die Schemaänderung wird an einer isolierten Datenbank mit den regulären Migrationen geprüft.
+
 Die additive Migration `0107_app_translation_catalog_basis.sql` ergänzt ausschließlich drei Tabellen im Schema `iam`:
 
-- `app_translation_manifests`: unveränderliche Manifeste, Unique Vertrag/Version und Digest.
+- `app_translation_manifests`: unveränderliche Textdefinitionen; seit Migration 0126 ist Vertrag/Formatversion/Inhaltsdigest eindeutig. Die bestehende UUID bezeichnet den jeweiligen Quellenstand.
 - `app_translation_catalog_drafts`: genau ein Draft je globalem Vertrag beziehungsweise Instanz/Organisation/Vertrag. Sprachmenge und sprachbezogene Werte/Override-Metadaten liegen gemeinsam als JSONB vor; bedingte Draftrevision und Zeilensperre sichern konkurrierende Änderungen.
 - `app_translation_catalog_releases`: vollständige unveränderliche lokale Sätze mit einer gemeinsamen Satzrevision, gepinnter Manifest-/Basis-/Draftidentität, Sprachsnapshot-Nutzlasten und Prüfsummen. Zustand ausschließlich `sealed`, noch keine Remote-Aktivierung oder Veröffentlichung.
 

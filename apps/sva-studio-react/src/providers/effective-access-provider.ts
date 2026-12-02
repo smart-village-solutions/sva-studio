@@ -18,6 +18,7 @@ import {
 import {
   getEffectiveAccessInvalidationGeneration,
   getEffectiveAccessRevalidationGeneration,
+  isEffectiveAccessSessionCheckPending,
   requestEffectiveAccessInvalidation,
   subscribeToEffectiveAccessInvalidation,
 } from './effective-access-invalidation';
@@ -64,11 +65,13 @@ const usePublishSessionAccessSnapshot = (
   snapshotIsCurrent: boolean,
   keepPageDuringRevalidation: boolean,
   invalidationGeneration: number,
-  revalidationGeneration: number
+  revalidationGeneration: number,
+  sessionCheckPending: boolean
 ): void => {
   React.useLayoutEffect(() => {
     if (
       keepPageDuringRevalidation ||
+      isEffectiveAccessSessionCheckPending() !== sessionCheckPending ||
       getEffectiveAccessInvalidationGeneration() !== invalidationGeneration ||
       getEffectiveAccessRevalidationGeneration() !== revalidationGeneration
     )
@@ -101,6 +104,7 @@ const usePublishSessionAccessSnapshot = (
     organizationId,
     revalidationGeneration,
     roles,
+    sessionCheckPending,
     snapshot,
     snapshotIsCurrent,
     subjectId,
@@ -122,6 +126,11 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     subscribeToEffectiveAccessInvalidation,
     getEffectiveAccessRevalidationGeneration,
     getEffectiveAccessRevalidationGeneration
+  );
+  const sessionCheckPending = React.useSyncExternalStore(
+    subscribeToEffectiveAccessInvalidation,
+    isEffectiveAccessSessionCheckPending,
+    () => false
   );
   const [snapshot, setSnapshot] = React.useState<EffectiveAccessSnapshot>({
     status: 'unresolved',
@@ -148,6 +157,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     organizationContext,
     invalidationGeneration,
     revalidationGeneration,
+    sessionCheckPending,
     currentScopeKey,
     canRevalidateInBackground,
     assignedModulesKey,
@@ -184,7 +194,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
   const snapshotIsCurrent =
     resolvedAccess?.scopeKey === currentScopeKey &&
     resolvedAccess.invalidationGeneration === invalidationGeneration;
-  const revalidating = completedRevalidation !== revalidationGeneration;
+  const revalidating = sessionCheckPending || completedRevalidation !== revalidationGeneration;
   const isCurrent =
     snapshotIsCurrent &&
     !auth.isLoading &&
@@ -207,7 +217,8 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     snapshotIsCurrent && !revalidating && !auth.isRecoveringSession,
     keepPageDuringRevalidation,
     invalidationGeneration,
-    revalidationGeneration
+    revalidationGeneration,
+    sessionCheckPending
   );
 
   const permissionActions = React.useMemo(() => collectPermissionActions(snapshot), [snapshot]);

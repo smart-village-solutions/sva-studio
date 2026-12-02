@@ -212,13 +212,20 @@ export const transferContentOwnership = async (
       throw new ContentOwnershipTransferError('ownership_target_unchanged');
     }
 
-    await assertActiveOwnershipTarget(client, input.instanceId, input.targetPrincipal);
+    await assertActiveOwnershipTarget(
+      client,
+      input.instanceId,
+      input.targetPrincipal,
+      current.content_type !== 'static-pages.page'
+    );
 
     const targetOwnerUserId =
       input.targetPrincipal.type === 'account' ? input.targetPrincipal.id : null;
     const targetOwnerOrganizationId =
       input.targetPrincipal.type === 'organization' ? input.targetPrincipal.id : null;
-    const targetOrganizationId = targetOwnerOrganizationId;
+    const updatedVariantPayload = input.staticPageVariantIds && current.content_type === 'static-pages.page'
+      ? { variantIds: [...input.staticPageVariantIds], lastOperation: 'transfer' }
+      : undefined;
 
     await client.query(
       `UPDATE iam.contents
@@ -226,16 +233,18 @@ export const transferContentOwnership = async (
            owner_user_id = $4::uuid,
            owner_organization_id = $5::uuid,
            updater_account_id = $6::uuid,
+           payload_json = COALESCE($7::jsonb, payload_json),
            updated_at = NOW()
        WHERE instance_id = $1
          AND id = $2::uuid;`,
       [
         input.instanceId,
         input.contentId,
-        targetOrganizationId,
+        targetOwnerOrganizationId,
         targetOwnerUserId,
         targetOwnerOrganizationId,
         input.actorAccountId,
+        updatedVariantPayload ? JSON.stringify(updatedVariantPayload) : null,
       ]
     );
 
@@ -249,7 +258,7 @@ export const transferContentOwnership = async (
       previousStatus: current.status,
       nextStatus: current.status,
       summary: 'Inhaber übertragen',
-      snapshot: current.payload_json,
+      snapshot: updatedVariantPayload ?? current.payload_json,
     });
     await updateContentRevisionRefs(client, input.instanceId, input.contentId, historyId);
     await emitContentOwnershipTransferredActivity(client, {

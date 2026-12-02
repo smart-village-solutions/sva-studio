@@ -19,6 +19,7 @@ import { useStudioTableQuery } from '@sva/studio-ui-react';
 
 import { EffectiveAccessProvider, useEffectiveAccess } from './effective-access-provider';
 import {
+  revalidateEffectiveAccessAfterSessionCheck,
   requestEffectiveAccessInvalidation,
   requestEffectiveAccessRevalidation,
 } from './effective-access-invalidation';
@@ -203,6 +204,10 @@ describe('EffectiveAccessProvider', () => {
   });
 
   it('keeps the rendered table through revalidation and updates rows in the background', async () => {
+    let finishSession!: (value: boolean) => void;
+    const session = new Promise<boolean>((resolve) => {
+      finishSession = resolve;
+    });
     let finishPermissions!: (value: ReturnType<typeof verifiedResponse>) => void;
     const permissions = new Promise<ReturnType<typeof verifiedResponse>>((resolve) => {
       finishPermissions = resolve;
@@ -245,8 +250,8 @@ describe('EffectiveAccessProvider', () => {
     );
     const table = screen.getByRole('table', { name: 'Users' });
 
-    act(requestEffectiveAccessRevalidation);
-    await waitFor(() => expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2));
+    act(() => revalidateEffectiveAccessAfterSessionCheck(() => session));
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
     expect(read).toHaveBeenCalledTimes(1);
     expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
@@ -259,6 +264,12 @@ describe('EffectiveAccessProvider', () => {
     expect(readOther).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('table', { name: 'Other' })).toBeNull();
 
+    await act(async () => finishSession(true));
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    expect(screen.queryByRole('table', { name: 'Other' })).toBeNull();
+
     await act(async () => finishPermissions(verifiedResponse()));
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
@@ -266,6 +277,37 @@ describe('EffectiveAccessProvider', () => {
     expect(readSessionAccessSnapshot().isResolved).toBe(true);
     await act(async () => finishRows('updated rows'));
     expect(await screen.findByText('updated rows')).toBeTruthy();
+  });
+
+  it('discards the visible snapshot on explicit invalidation during a session check', async () => {
+    let finishSession!: (value: boolean) => void;
+    const session = new Promise<boolean>((resolve) => {
+      finishSession = resolve;
+    });
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(verifiedResponse('record-2'));
+    const read = vi.fn().mockResolvedValueOnce('old rows').mockResolvedValueOnce('new rows');
+    const { result } = renderHook(
+      () => ({
+        table: useStudioTableQuery(['table'], read),
+        snapshot: useEffectiveAccess().snapshot,
+      }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.table.data).toBe('old rows'));
+
+    act(() => revalidateEffectiveAccessAfterSessionCheck(() => session));
+    expect(result.current.table.data).toBe('old rows');
+    act(requestEffectiveAccessInvalidation);
+    expect(result.current.table.data).toBeUndefined();
+    expect(result.current.snapshot.status).toBe('loading');
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishSession(true));
+    await waitFor(() => expect(result.current.table.data).toBe('new rows'));
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2);
   });
 
   it('keeps an open plugin page and its unsaved input mounted during an unchanged revalidation', async () => {

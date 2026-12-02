@@ -26,6 +26,7 @@ export const DEFAULT_MAINSERVER_VISIBLE_TYPES = [
   'projects.project',
   'vouchers.voucher',
   'surveys.survey',
+  'static-pages.page',
 ] as const;
 
 const MAIN_SERVER_CONTENT_TYPES = new Set<string>(DEFAULT_MAINSERVER_VISIBLE_TYPES);

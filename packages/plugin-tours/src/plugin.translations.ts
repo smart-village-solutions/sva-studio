@@ -1,11 +1,12 @@
+import { tourEditMetadataTranslations } from './tour-edit-metadata.translations.js';
+import { tourLifecycleTranslations } from './tour-lifecycle.translations.js';
 import { tourAudioTranslations } from './tour-audio.translations.js';
 
 export const toursTranslations = {
   de: {
     tours: {
       title: 'Touren',
-      permissions: { read: 'Touren lesen', create: 'Touren anlegen', update: 'Touren bearbeiten' },
-      actions: { create: 'Tour anlegen', update: 'Tour bearbeiten' },
+      ...tourLifecycleTranslations.de,
       create: 'Tour anlegen',
       saveDraft: 'Als Entwurf speichern',
       edit: 'Tour bearbeiten',
@@ -26,7 +27,7 @@ export const toursTranslations = {
       inputInvalid:
         'Der Entwurf wurde nicht angelegt. Prüfen Sie die Eingaben und versuchen Sie es erneut.',
       coordinatesInvalid:
-        'Geben Sie für eine Route mindestens zwei vollständige und gültige Koordinatenpaare ein.',
+        'Geben Sie vollständige und gültige Koordinatenpaare ein. Eine Route braucht mindestens zwei Punkte.',
       basis: 'Basis',
       principal: 'Anlegen als',
       personal: 'Persönlich',
@@ -50,6 +51,7 @@ export const toursTranslations = {
         linkPrompt: 'Linkadresse eingeben',
       },
       operator: 'Betreiber',
+      ...tourEditMetadataTranslations.de,
       email: 'E-Mail',
       phone: 'Telefon',
       street: 'Straße',
@@ -85,6 +87,13 @@ export const toursTranslations = {
           summary: 'Zusammenfassung',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Angelegt',
           updated: 'Geändert',
         },
@@ -126,8 +135,7 @@ export const toursTranslations = {
   en: {
     tours: {
       title: 'Tours',
-      permissions: { read: 'View tours', create: 'Create tours', update: 'Edit tours' },
-      actions: { create: 'Create tour', update: 'Edit tour' },
+      ...tourLifecycleTranslations.en,
       create: 'Create tour',
       saveDraft: 'Save as draft',
       edit: 'Edit tour',
@@ -142,7 +150,8 @@ export const toursTranslations = {
       cancel: 'Cancel',
       createError: 'The draft could not be confirmed. Check the list before creating another tour.',
       inputInvalid: 'The draft was not created. Check the inputs and try again.',
-      coordinatesInvalid: 'Enter at least two complete, valid coordinate pairs for a route.',
+      coordinatesInvalid:
+        'Enter complete, valid coordinate pairs. A route needs at least two points.',
       basis: 'Basics',
       principal: 'Create as',
       personal: 'Personal',
@@ -166,6 +175,7 @@ export const toursTranslations = {
         linkPrompt: 'Enter link address',
       },
       operator: 'Operator',
+      ...tourEditMetadataTranslations.en,
       email: 'Email',
       phone: 'Phone',
       street: 'Street',
@@ -201,6 +211,13 @@ export const toursTranslations = {
           summary: 'Summary',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Created',
           updated: 'Changed',
         },

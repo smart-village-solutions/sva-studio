@@ -13,7 +13,8 @@ import {
 import { svaMainserverDestroyRecordDocument } from '../../generated/events-poi.js';
 import type { SvaMainserverConnectionInput } from '../../types.js';
 import { assertJobWritable, buildJobWrite, jobFingerprint, jobRead } from '../jobs-snapshot.js';
-import { raw, records, voucherWriteMatches, type RawRecord } from '../vouchers-snapshot.js';
+import { raw, records, voucherWriteMatches, withGraphqlDateInputs } from '../vouchers-snapshot.js';
+import type { RawRecord } from '../vouchers-snapshot.js';
 import type { ServiceContext } from './service-context.js';
 import { assertUpstreamScanLimit, withUpdatedPayload } from './shared.js';
 
@@ -257,7 +258,7 @@ const writeJob = async (
     jobWriteDocument,
     'SvaMainserverJobWrite',
     {
-      ...variables,
+      ...withGraphqlDateInputs(variables),
       visible: prepared.expected.visible,
       ...(prepared.id ? { id: prepared.id } : {}),
     },

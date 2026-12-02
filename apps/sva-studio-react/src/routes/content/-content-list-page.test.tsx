@@ -137,6 +137,14 @@ const { mockedStudioContentTypes } = vi.hoisted(() => ({
       createPath: '/admin/projects/new',
       detailPath: '/admin/projects/$contentId',
     },
+    {
+      contentType: 'static-pages.page',
+      displayName: 'Statische Seiten',
+      requiredReadAction: 'static-pages.read',
+      requiredCreateAction: 'static-pages.create',
+      createPath: '/admin/static-pages/new',
+      detailPath: '/admin/static-pages/$id',
+    },
   ] as const,
 }));
 
@@ -617,6 +625,48 @@ describe('ContentListPage', () => {
     expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe(path);
     expect(screen.queryByRole('link', { name: 'Neuer Inhalt' })).toBeNull();
   });
+
+  it.each([false, true])(
+    'matches the static page list and row link to the module assignment %s',
+    (assigned) => {
+      const auth = useAuthMock();
+      const assignedModules = assigned ? ['static-pages'] : [];
+      useAuthMock.mockReturnValue({ ...auth, user: { ...auth.user, assignedModules } });
+      const access = useContentAccessMock();
+      useContentAccessMock.mockReturnValue({
+        ...access,
+        permissionActions: [...access.permissionActions, 'static-pages.read'],
+      });
+      useContentsMock.mockReturnValue(
+        createContentsApiResult({
+          contents: [
+            {
+              id: '27',
+              title: 'impressum (5.1)',
+              contentType: 'static-pages.page',
+              createdAt: '',
+              updatedAt: '2026-03-21T10:00:00Z',
+              status: 'published',
+              payload: {},
+            },
+          ],
+        })
+      );
+
+      render(<ContentListPage />);
+
+      const links = screen.queryAllByRole('link', { name: 'impressum (5.1)' });
+      expect(useContentsMock.mock.lastCall?.[0].visibleTypes.includes('static-pages.page')).toBe(
+        assigned
+      );
+      if (assigned) {
+        expect(links[0]?.getAttribute('href')).toBe('/admin/static-pages/27');
+        expect(screen.getAllByText('Nicht verfügbar').length).toBeGreaterThan(0);
+      } else {
+        expect(links).toHaveLength(0);
+      }
+    }
+  );
 
   it('keeps the general creation flow when the filtered type cannot be created', () => {
     searchState = { type: 'faq.faq' };

@@ -10,6 +10,7 @@ import {
 import type { AuthSessionBase } from './auth-session-base';
 import type { useSilentAuthRecovery } from './auth-silent-recovery';
 import {
+  revalidateEffectiveAccessAfterSessionCheck,
   requestEffectiveAccessInvalidation,
   requestEffectiveAccessRevalidation,
 } from './effective-access-invalidation';
@@ -46,15 +47,14 @@ export const useAuthSessionEffects = (
         return;
       }
 
-      requestEffectiveAccessInvalidation();
-      void refreshSessionAndAccess();
+      revalidateEffectiveAccessAfterSessionCheck(() => loadUser(true));
     };
 
     currentDocument.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       currentDocument.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [refreshSessionAndAccess]);
+  }, [confirmedUserRef, loadUser]);
 
   React.useEffect(() => {
     const currentWindow = globalThis.window;

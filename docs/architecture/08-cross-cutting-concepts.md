@@ -1669,3 +1669,7 @@ Popover gibt den Fokus beim Schließen zurück.
 Private Organisationsschlüssel und entschlüsselte Inhaltsschlüssel werden im Browser verarbeitet. Download und temporäre Druckansicht sind bewusste Exporte. Das Gateway erhält öffentliche Metadaten, verschlüsselte Umschläge und einen an die konkrete Challenge gebundenen HMAC. Dieser bestätigt den Besitz des Organisationsschlüssels. Die lokale Prüfung jeder Quellsignatur und des vorbereiteten Umfangs sichert die Zuordnung der Inhaltsschlüssel. Die persönliche Richtlinie `passphraseFileEnabled` bleibt separat.
 
 Eine gültige Mandantensitzung reicht für alle berechtigten SSF-Aufzeichnungsaktionen. Passwortlogin bei optionaler MFA und Sitzungen mit älterer MFA sind zulässig. Das Ende einer Vorbereitung verlangt eine neue Challenge, das Ende der Sitzung einen normalen Login.
+
+## Statische Seiten
+
+Für statische Seiten autorisiert der Host Update und Delete unabhängig voneinander anhand der bestätigten Varianten-IDs und der Studio-Seitenzuordnung. Ein Transfer ändert Inhaber und Variantenbindung gemeinsam im IAM-Datensatz. [Fachreferenz](../reference/static-pages.md)

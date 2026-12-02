@@ -22,6 +22,4 @@ export {
   type SvaMainserverWasteSyncSnapshot,
 } from './server/service-internals/waste-operations.js';
 
-export { dispatchSvaMainserverVouchersRequest } from './server/vouchers-route.js';
-
-export { dispatchSvaMainserverConstructionSitesRequest } from './server/construction-sites-route.js';
+export * from './server/content-route-exports.js';

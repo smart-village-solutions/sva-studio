@@ -135,3 +135,150 @@ describe('tour audio writes', () => {
     ]);
   });
 });
+
+describe('tour metadata patches', () => {
+  const existing: EditableTour = {
+    ...tour,
+    categories: [
+      { id: 'category-active', name: 'Wandern', active: true, editable: true },
+      { id: 'category-historical', name: 'Historisch', active: false, editable: false },
+    ],
+    addresses: [
+      {
+        id: 'address-1',
+        street: 'Am Wasser',
+        addition: 'Haus 3',
+        zip: '12345',
+        city: 'Musterstadt',
+        kind: 'start',
+        geoLocation: { latitude: 49, longitude: 11 },
+      },
+      {
+        id: 'address-2',
+        street: 'Am Berg',
+        addition: null,
+        zip: '12346',
+        city: 'Musterstadt',
+        kind: 'end',
+        geoLocation: null,
+      },
+    ],
+    contact: {
+      firstName: 'Ada',
+      lastName: null,
+      email: 'ada@example.test',
+      phone: null,
+      fax: null,
+    },
+    operatingCompany: { name: 'Touristik' },
+    tourImage: {
+      id: 'image-1',
+      contentType: 'image',
+      captionText: 'Alter Titel',
+      copyright: 'Stadtarchiv',
+      sourceUrl: { url: 'https://example.test/tour.jpg', description: 'Beschreibung' },
+    },
+  };
+  const existingForm = () => {
+    const form = tourForm();
+    form.set('editableCategories', '1');
+    form.set('category', 'category-active');
+    form.set('operator', 'Touristik');
+    form.set('firstName', 'Ada');
+    form.set('email', 'ada@example.test');
+    form.set('address-0-street', 'Am Wasser');
+    form.set('address-0-addition', 'Haus 3');
+    form.set('address-0-latitude', '49');
+    form.set('address-0-longitude', '11');
+    form.set('address-1-street', 'Am Berg');
+    form.set('media', 'https://example.test/tour.jpg');
+    form.set('caption', 'Alter Titel');
+    form.set('copyright', 'Stadtarchiv');
+    return form;
+  };
+
+  it('omits unchanged fields and omits categories while the choices are unavailable', () => {
+    const form = existingForm();
+    expect(buildTourEdit(form, editableStops(existing), existing).patch).toEqual({});
+
+    form.delete('editableCategories');
+    form.delete('category');
+    expect(buildTourEdit(form, editableStops(existing), existing).patch).toEqual({});
+  });
+
+  it('ignores category controls for snapshots that do not identify editable categories', () => {
+    const legacy = {
+      ...existing,
+      categories: [{ id: 'category-active', name: 'Wandern' }],
+    } as EditableTour;
+    const form = existingForm();
+    form.set('category', 'different-category');
+
+    expect(buildTourEdit(form, editableStops(legacy), legacy).patch).toEqual({});
+  });
+
+  it('writes only edited metadata, keeps the changed address ID and sends new addresses without an ID', () => {
+    const form = existingForm();
+    form.set('category', 'new-category');
+    form.set('address-0-street', ' Uferweg ');
+    form.set('address-0-longitude', '12');
+    form.set('address-2-city', 'Nachbarstadt');
+    form.set('email', '');
+    form.set('operator', ' Touristik GmbH ');
+    form.set('caption', 'Neuer Titel');
+
+    expect(buildTourEdit(form, editableStops(existing), existing)).toEqual({
+      expectedRevision: 'revision-1',
+      patch: {
+        categories: [{ id: 'new-category' }],
+        addresses: [
+          { id: 'address-1', street: 'Uferweg', geoLocation: { latitude: 49, longitude: 12 } },
+          { city: 'Nachbarstadt' },
+        ],
+        contact: { email: null },
+        operatingCompany: { name: 'Touristik GmbH' },
+        tourImage: {
+          contentType: 'image',
+          captionText: 'Neuer Titel',
+        },
+      },
+    });
+  });
+
+  it('leaves a historical image URL out of a caption-only change', () => {
+    const url = 'http://example.test/legacy-image.jpg';
+    const image = existing.tourImage;
+    if (!image) throw new Error('Expected the existing tour to have an image');
+    const legacy = { ...existing, tourImage: { ...image, sourceUrl: { url } } };
+    const form = existingForm();
+    form.set('media', url);
+    form.set('caption', 'Archivbild');
+    expect(buildTourEdit(form, editableStops(legacy), legacy).patch).toEqual({
+      tourImage: { contentType: 'image', captionText: 'Archivbild' },
+    });
+  });
+
+  it('clears only the relations explicitly selected for removal', () => {
+    const form = existingForm();
+    form.delete('category');
+    form.set('clearAddresses', 'on');
+    form.set('operator', '');
+    form.set('clearTourImage', 'on');
+
+    expect(buildTourEdit(form, editableStops(existing), existing).patch).toEqual({
+      categories: [],
+      addresses: [],
+      tourImage: null,
+    });
+  });
+
+  it('clears explicitly blank address coordinates without removing the address or changing its text', () => {
+    const form = existingForm();
+    form.set('address-0-latitude', '');
+    form.set('address-0-longitude', '');
+
+    expect(buildTourEdit(form, editableStops(existing), existing).patch).toEqual({
+      addresses: [{ id: 'address-1', geoLocation: null }],
+    });
+  });
+});

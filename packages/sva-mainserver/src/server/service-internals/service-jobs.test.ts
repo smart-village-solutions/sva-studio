@@ -66,6 +66,12 @@ function setup() {
             width: null,
             ...media,
           }));
+          stored.dates = (stored.dates as RawRecord[]).map((date) => ({
+            ...date,
+            ...(typeof date.useOnlyTimeDescription === 'boolean'
+              ? { useOnlyTimeDescription: String(date.useOnlyTimeDescription) }
+              : {}),
+          }));
           if (tamper) stored.contacts = [];
           if (lostResponse) throw new Error('network_error');
           return { createGenericItem: { id: stored.id } };
@@ -147,6 +153,10 @@ describe('Job provider writes and independent readback', () => {
   );
   it('roundtrips a title edit through replacing nested writes with all unrelated legacy data intact', async () => {
     const test = setup();
+    test.stored().dates = (test.stored().dates as RawRecord[]).map((date) => ({
+      ...date,
+      useOnlyTimeDescription: 'false',
+    }));
     const before = structuredClone(test.stored());
     const prepared = test.service.prepareJob(
       { ...jobRead(before).input, title: 'Neue Stelle' },
@@ -170,6 +180,7 @@ describe('Job provider writes and independent readback', () => {
       expect(test.stored()[key], key).toEqual(before[key]);
     expect(test.stored().payload).toMatchObject(before.payload as RawRecord);
     expect(test.writes()).toHaveLength(1);
+    expect(test.writes()[0]?.[0].variables.dates).toMatchObject([{ useOnlyTimeDescription: false }]);
   });
   it('blocks provider-wide collisions with a different GenericItem type before create', async () => {
     const test = setup();

@@ -10,7 +10,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { tourDetailPath, toursPath } from './descriptor.js';
-import { TourBasisFields, TourRouteFields } from './tour-create-fields.js';
+import { TourBasisFields } from './tour-create-fields.js';
 import {
   serializeTourAudio,
   TourAudioFields,
@@ -20,6 +20,7 @@ import {
 import { buildTourDraft, tourAudioTarget } from './tour-edit-data.js';
 import { TourMediaFields } from './tour-create-media.js';
 import { Stations, type Stop } from './tour-create-stations.js';
+import { TourRouteFields } from './tour-route-fields.js';
 import { useTourSave } from './tour-save.js';
 
 const api = '/api/v1/mainserver/tours';

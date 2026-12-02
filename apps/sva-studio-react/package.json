@@ -48,6 +48,7 @@
     "@sva/plugin-sdk": "workspace:*",
     "@sva/plugin-search": "workspace:*",
     "@sva/plugin-ssf": "workspace:*",
+    "@sva/plugin-static-pages": "workspace:*",
     "@sva/plugin-surveys": "workspace:*",
     "@sva/plugin-tours": "workspace:*",
     "@sva/plugin-vouchers": "workspace:*",

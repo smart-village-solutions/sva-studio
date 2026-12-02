@@ -63,6 +63,7 @@ const TourDetailRoute = ({ Page }: { Page: PluginViewComponent }) => {
     <ContentEditorLeaveBoundary protectContextChanges>
       <Page
         canUpdate={enabledActions.includes('tours.update')}
+        canDelete={enabledActions.includes('tours.delete')}
         principalControl={principal.kind === 'ready' ? principal.control : undefined}
       />
     </ContentEditorLeaveBoundary>
@@ -177,6 +178,13 @@ export const createHostOwnedPluginView = (
     return () => <TourDetailRoute Page={Component} />;
   if (!resource?.contentUi?.contentType || !viewKind || viewKind === 'list')
     return () => <Component />;
+  // StaticContent resolves variant permissions in its own Host API and has no DataProvider.
+  if (pluginId === 'static-pages')
+    return () => (
+      <ContentEditorLeaveBoundary protectContextChanges>
+        <Component />
+      </ContentEditorLeaveBoundary>
+    );
   return () => (
     <PluginContentView
       Page={Component}

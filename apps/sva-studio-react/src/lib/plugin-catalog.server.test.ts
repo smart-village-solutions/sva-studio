@@ -44,6 +44,56 @@ describe('server plugin catalog', () => {
     expect(studioHostModuleContracts.some(({ moduleId }) => moduleId === 'app')).toBe(true);
   });
 
+  it('registers static pages in the shared content navigation and retains its variant table', () => {
+    const registry = studioServerPluginCatalogReport.snapshot.registry;
+    const plugin = registry.pluginRegistry.get('static-pages');
+    expect(registry.studioContentTypes).toContainEqual(
+      expect.objectContaining({ contentType: 'static-pages.page' })
+    );
+    expect(plugin?.navigation).toEqual(
+      expect.arrayContaining([expect.objectContaining({ to: '/admin/static-pages' })])
+    );
+    expect(plugin?.contentTypes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          contentType: 'static-pages.page',
+          studioContentType: expect.objectContaining({
+            requiredReadAction: 'static-pages.read',
+            requiredCreateAction: 'static-pages.create',
+            createPath: '/admin/static-pages/new',
+            detailPath: '/admin/static-pages/$id',
+          }),
+        }),
+      ])
+    );
+    expect(plugin?.adminResources).toEqual([
+      expect.objectContaining({
+        basePath: 'static-pages',
+        capabilities: { list: { dedicatedRoute: true } },
+        accessRequirements: expect.objectContaining({
+          create: {
+            kind: 'tenant',
+            moduleId: 'static-pages',
+            actions: { mode: 'allOf', values: ['static-pages.read', 'static-pages.create'] },
+          },
+        }),
+        contentUi: expect.objectContaining({
+          bindings: {
+            list: { bindingKey: 'staticPagesList' },
+            detail: { bindingKey: 'staticPagesDetail' },
+            editor: { bindingKey: 'staticPagesCreate' },
+          },
+        }),
+      }),
+    ]);
+    expect(plugin?.permissions?.map(({ id }) => id)).toEqual([
+      'static-pages.read',
+      'static-pages.create',
+      'static-pages.update',
+      'static-pages.delete',
+    ]);
+  });
+
   it('loads the active descriptors without evaluating browser pages', () => {
     const registry = studioServerPluginCatalogReport.snapshot.registry;
     expect(registry.pluginRegistry.has('app-translations')).toBe(true);

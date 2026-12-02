@@ -19,8 +19,7 @@ export const WasteManagementPageDescription = ({
         {webVersionLead}{' '}
         <a
           href={calendarWebUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          rel="noreferrer"
           className="font-medium underline underline-offset-2"
         >
           {webVersionLinkLabel}

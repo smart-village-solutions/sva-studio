@@ -14,6 +14,8 @@ const contribution = createStandardContentPluginContribution({
   editorBindingKey: 'staticPagesCreate',
 });
 
+const createActions = ['static-pages.read', 'static-pages.create'] as const;
+
 export const pluginStaticPages = createStandardContentPluginDefinition({
   pluginId: 'static-pages',
   displayName: 'Statische Seiten',
@@ -23,6 +25,15 @@ export const pluginStaticPages = createStandardContentPluginDefinition({
     adminResources: contribution.adminResources.map((resource) => ({
       ...resource,
       capabilities: { list: { dedicatedRoute: true } },
+      permissions: { ...resource.permissions, create: createActions },
+      accessRequirements: {
+        ...resource.accessRequirements,
+        create: {
+          kind: 'tenant',
+          moduleId: 'static-pages',
+          actions: { mode: 'allOf', values: createActions },
+        },
+      },
     })),
   },
   translations,

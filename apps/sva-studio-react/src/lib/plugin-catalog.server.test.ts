@@ -70,6 +70,13 @@ describe('server plugin catalog', () => {
       expect.objectContaining({
         basePath: 'static-pages',
         capabilities: { list: { dedicatedRoute: true } },
+        accessRequirements: expect.objectContaining({
+          create: {
+            kind: 'tenant',
+            moduleId: 'static-pages',
+            actions: { mode: 'allOf', values: ['static-pages.read', 'static-pages.create'] },
+          },
+        }),
         contentUi: expect.objectContaining({
           bindings: {
             list: { bindingKey: 'staticPagesList' },

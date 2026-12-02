@@ -116,15 +116,26 @@ describe('ContentTypePickerPage', () => {
     expect(screen.queryByText('Umfragen')).toBeNull();
   });
 
-  it('requires an assigned static pages module even when the create permission is retained', () => {
+  it('requires the assigned module and both static page permissions', () => {
     useContentAccessMock.mockReturnValue({
-      permissionActions: ['static-pages.create'],
+      permissionActions: ['static-pages.read', 'static-pages.create'],
       isLoading: false,
     });
     const view = render(<ContentTypePickerPage />);
     expect(screen.queryByRole('link', { name: 'Statische Seiten' })).toBeNull();
 
     useAuthMock.mockReturnValue({ user: { assignedModules: ['static-pages'] } });
+    useContentAccessMock.mockReturnValue({
+      permissionActions: ['static-pages.create'],
+      isLoading: false,
+    });
+    view.rerender(<ContentTypePickerPage />);
+    expect(screen.queryByRole('link', { name: 'Statische Seiten' })).toBeNull();
+
+    useContentAccessMock.mockReturnValue({
+      permissionActions: ['static-pages.read', 'static-pages.create'],
+      isLoading: false,
+    });
     view.rerender(<ContentTypePickerPage />);
     expect(screen.getByRole('link', { name: 'Statische Seiten' }).getAttribute('href')).toBe(
       '/admin/static-pages/new'

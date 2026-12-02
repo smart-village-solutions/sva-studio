@@ -32,7 +32,11 @@ export const filterCreatableStudioContentTypes = (
   studioContentTypes: readonly RegisteredStudioContentType[],
   permissionActions: readonly string[]
 ): readonly RegisteredStudioContentType[] =>
-  studioContentTypes.filter((definition) => hasGrantedAction(permissionActions, definition.requiredCreateAction));
+  studioContentTypes.filter(
+    ({ contentType, requiredCreateAction, requiredReadAction }) =>
+      hasGrantedAction(permissionActions, requiredCreateAction) &&
+      (contentType !== 'static-pages.page' || hasGrantedAction(permissionActions, requiredReadAction))
+  );
 
 export const filterRegisteredStudioContentItems = (
   items: readonly IamContentListItem[],

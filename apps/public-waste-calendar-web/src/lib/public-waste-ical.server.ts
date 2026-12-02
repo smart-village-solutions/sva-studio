@@ -1,6 +1,7 @@
 export type PublicWasteIcalModel = {
   readonly calendarName: string;
   readonly calendarDescription?: string;
+  readonly location: string;
   readonly events: readonly {
     readonly uid: string;
     readonly startDate: string;
@@ -52,6 +53,8 @@ export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string => {
       `DTSTAMP:${timestamp}`,
       `DTSTART;VALUE=DATE:${event.startDate}`,
       `SUMMARY:${escapeIcalText(event.summary)}`,
+      `LOCATION:${escapeIcalText(input.location)}`,
+      'TRANSP:TRANSPARENT',
       ...(event.description ? [`DESCRIPTION:${escapeIcalText(event.description)}`] : []),
       ...(event.alarms ?? []).flatMap((alarm) => [
         'BEGIN:VALARM',

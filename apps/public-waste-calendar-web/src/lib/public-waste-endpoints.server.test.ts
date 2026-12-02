@@ -668,6 +668,8 @@ describe('public waste endpoints', () => {
     const body = await response.text();
     expect(body).toContain('SUMMARY:Bioabfall');
     expect(body).toContain('SUMMARY:Papier');
+    expect(body.match(/\r\nLOCATION:Musterstadt\\, Hauptstraße 1\r\n/g)).toHaveLength(2);
+    expect(body.match(/\r\nTRANSP:TRANSPARENT\r\n/g)).toHaveLength(2);
     expect(body).not.toContain('BEGIN:VALARM');
   });
 

@@ -44,9 +44,12 @@ describe('server plugin catalog', () => {
     expect(studioHostModuleContracts.some(({ moduleId }) => moduleId === 'app')).toBe(true);
   });
 
-  it('loads the static-pages workspace descriptor and exposes its optional routes', () => {
+  it('registers static pages in the shared content navigation and retains its variant table', () => {
     const registry = studioServerPluginCatalogReport.snapshot.registry;
     const plugin = registry.pluginRegistry.get('static-pages');
+    expect(registry.studioContentTypes).toContainEqual(
+      expect.objectContaining({ contentType: 'static-pages.page' })
+    );
     expect(plugin?.navigation).toEqual(
       expect.arrayContaining([expect.objectContaining({ to: '/admin/static-pages' })])
     );
@@ -54,7 +57,12 @@ describe('server plugin catalog', () => {
       expect.arrayContaining([
         expect.objectContaining({
           contentType: 'static-pages.page',
-          studioContentType: undefined,
+          studioContentType: expect.objectContaining({
+            requiredReadAction: 'static-pages.read',
+            requiredCreateAction: 'static-pages.create',
+            createPath: '/admin/static-pages/new',
+            detailPath: '/admin/static-pages/$id',
+          }),
         }),
       ])
     );

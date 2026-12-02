@@ -21,7 +21,8 @@ import {
   buildProjectionLogContext,
   countProjectedRowsForScopeWithClient,
   deleteMainserverProjectionRowByEntity,
-  invalidateOtherMainserverProjectionSnapshots,
+  buildMainserverSyncScopeKey,
+  invalidateMainserverProjectionSnapshots,
   lockMainserverProjectionType,
   loadProjectionRefreshLeader,
   loadProjectionSyncStateSchemaMode,
@@ -362,7 +363,11 @@ export const refreshGenericItemSiblingProjections = async (
     const successorTarget = { ...input.target, contentType: successor };
     await withInstanceScopedDb(successorTarget.instanceId, async (client) => {
       await lockMainserverProjectionType(client, successorTarget);
-      await invalidateOtherMainserverProjectionSnapshots(client, successorTarget);
+      await invalidateMainserverProjectionSnapshots(
+        client,
+        successorTarget,
+        buildMainserverSyncScopeKey(successorTarget)
+      );
       await markMainserverGlobalMutationSucceeded(client, successorTarget);
     });
   }

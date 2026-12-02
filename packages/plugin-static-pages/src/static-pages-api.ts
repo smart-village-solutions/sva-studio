@@ -1,4 +1,5 @@
 import type { usePluginTranslation } from '@sva/plugin-sdk';
+import { notifyStudioTableDataChanged } from '@sva/plugin-sdk/studio-table-events';
 
 export type Variant = {
   id: string;
@@ -72,8 +73,17 @@ export const request = async <T>(
     ...(options?.method ? { body: JSON.stringify(options.body) } : {}),
   });
   if (!response.ok) throw new StaticPageHttpError(response.status);
-  return ((await response.json()) as { data: T }).data;
+  const { data } = (await response.json()) as { data: T };
+  if (isConfirmedMutation(options?.method, data)) {
+    notifyStudioTableDataChanged('contents', options?.method === 'DELETE');
+  }
+  return data;
 };
+
+function isConfirmedMutation(method: string | undefined, data: unknown): boolean {
+  if (!method || !data || typeof data !== 'object' || !('status' in data)) return false;
+  return data.status === 'saved' || data.status === 'deleted';
+}
 
 export const list = (signal?: AbortSignal) => request<Variant[]>('', { signal });
 export const byId = (id: string, signal?: AbortSignal) =>

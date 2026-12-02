@@ -137,6 +137,14 @@ const { mockedStudioContentTypes } = vi.hoisted(() => ({
       createPath: '/admin/projects/new',
       detailPath: '/admin/projects/$contentId',
     },
+    {
+      contentType: 'static-pages.page',
+      displayName: 'Statische Seiten',
+      requiredReadAction: 'static-pages.read',
+      requiredCreateAction: 'static-pages.create',
+      createPath: '/admin/static-pages/new',
+      detailPath: '/admin/static-pages/$id',
+    },
   ] as const,
 }));
 
@@ -616,6 +624,35 @@ describe('ContentListPage', () => {
 
     expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe(path);
     expect(screen.queryByRole('link', { name: 'Neuer Inhalt' })).toBeNull();
+  });
+
+  it('opens the exact static page variant from the shared contents table', () => {
+    const access = useContentAccessMock();
+    useContentAccessMock.mockReturnValue({
+      ...access,
+      permissionActions: [...access.permissionActions, 'static-pages.read'],
+    });
+    useContentsMock.mockReturnValue(
+      createContentsApiResult({
+        contents: [
+          {
+            id: '27',
+            title: 'impressum (5.1)',
+            contentType: 'static-pages.page',
+            createdAt: '2026-03-20T10:00:00Z',
+            updatedAt: '2026-03-21T10:00:00Z',
+            status: 'published',
+            payload: {},
+          },
+        ],
+      })
+    );
+
+    render(<ContentListPage />);
+
+    expect(
+      screen.getAllByRole('link', { name: 'impressum (5.1)' })[0]?.getAttribute('href')
+    ).toBe('/admin/static-pages/27');
   });
 
   it('keeps the general creation flow when the filtered type cannot be created', () => {

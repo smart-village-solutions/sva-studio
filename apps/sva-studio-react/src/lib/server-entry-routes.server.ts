@@ -35,11 +35,16 @@ export const serverEntryRouteDispatchers: readonly RouteDispatchDescriptor[] = [
   },
   {
     label: 'mainserver static pages',
-    getDispatcher: lazyDispatcher(() =>
-      import('@sva/sva-mainserver/server').then(
-        (module) => module.dispatchSvaMainserverStaticPagesRequest
-      )
-    ),
+    getDispatcher: lazyDispatcher(async () => {
+      const { dispatchSvaMainserverStaticPagesRequest } =
+        await import('@sva/sva-mainserver/server');
+      return (request) =>
+        dispatchSvaMainserverStaticPagesRequest(request, async (instanceId) => {
+          const { markMainserverProjectionOutdated } =
+            await import('./iam-content-list-projection.server.js');
+          await markMainserverProjectionOutdated(instanceId, 'static-pages.page');
+        });
+    }),
   },
   {
     label: 'mainserver news',

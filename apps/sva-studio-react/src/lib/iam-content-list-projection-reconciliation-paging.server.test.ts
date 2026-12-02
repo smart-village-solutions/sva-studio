@@ -6,6 +6,7 @@ import {
   fixture,
   listProjectedContentsForTest as listProjectedContents,
   mapInsertedProjectionRow,
+  markMainserverProjectionOutdatedForTest as markMainserverProjectionOutdated,
   refreshProjectedContentsForTest as refreshProjectedContents,
   getProjectionTestState,
 } from './iam-content-list-projection.test-fixture.js';
@@ -14,6 +15,57 @@ const state = getProjectionTestState();
 
 describe('content projection reconciliation paging', () => {
   registerProjectionFixture();
+
+  it('projects existing public HTML variants by their exact provider IDs without local ownership', async () => {
+    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
+    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: true });
+    state.listSvaMainserverStaticPages.mockResolvedValue([
+      { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },
+      {
+        id: '27',
+        name: 'impressum',
+        version: '5.1',
+        createdAt: null,
+        updatedAt: '2026-06-22T10:00:00.000Z',
+      },
+    ]);
+
+    const refresh = await refreshProjectedContents(ctx, {
+      visibleTypes: ['static-pages.page'],
+      force: true,
+    });
+
+    await expect(refresh.json()).resolves.toMatchObject({ data: { status: 'completed' } });
+    expect(state.listSvaMainserverStaticPages).toHaveBeenCalledOnce();
+    expect(fixture.projectionRows).toEqual([
+      expect.objectContaining({ source_entity_id: '18', title: 'impressum', payload_json: {} }),
+      expect.objectContaining({
+        source_entity_id: '27',
+        title: 'impressum (5.1)',
+        payload_json: {},
+      }),
+    ]);
+    const response = await listProjectedContents(ctx, {
+      visibleTypes: ['static-pages.page'],
+      page: 1,
+      pageSize: 1,
+      sortBy: 'updatedAt',
+      sortDirection: 'desc',
+    });
+
+    await expect(response.json()).resolves.toMatchObject({
+      data: [{ id: '27', contentType: 'static-pages.page', title: 'impressum (5.1)' }],
+      pagination: { total: 2 },
+    });
+
+    state.listSvaMainserverStaticPages.mockResolvedValue([
+      { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },
+    ]);
+    await markMainserverProjectionOutdated(ctx.user.instanceId, 'static-pages.page');
+    await refreshProjectedContents(ctx, { visibleTypes: ['static-pages.page'] });
+
+    expect(fixture.projectionRows.map((row) => row.source_entity_id)).toEqual(['18']);
+  });
 
   it('continues mainserver pagination after an empty intermediate page', async () => {
     state.listSvaMainserverEvents.mockImplementation(async ({ page }: { page: number }) => ({

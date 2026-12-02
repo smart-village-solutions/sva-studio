@@ -235,7 +235,8 @@ async function preview(request: Request, ctx: RequestContext) {
 }
 
 export async function dispatchSvaMainserverStaticPagesRequest(
-  request: Request
+  request: Request,
+  onConfirmedMutation?: (instanceId: string) => Promise<void>
 ): Promise<Response | null> {
   const pathname = new URL(request.url).pathname;
   const isPreview = pathname === previewPath;
@@ -271,9 +272,17 @@ export async function dispatchSvaMainserverStaticPagesRequest(
         interfaceId,
         staticPageConfig,
       };
-      return await (request.method === 'GET'
-        ? read(request, ctx, connection, id, subroute)
-        : mutate(request, ctx, connection, id, subroute === 'transfer'));
+      if (request.method === 'GET') return await read(request, ctx, connection, id, subroute);
+      const response = await mutate(request, ctx, connection, id, subroute === 'transfer');
+      if (onConfirmedMutation && !subroute && response.ok) {
+        const { data } = (await response.clone().json()) as { data: { status?: string } };
+        if (data.status === 'saved' || data.status === 'deleted') {
+          await onConfirmedMutation(instanceId).catch(() => {
+            logger.warn('Static page list could not be invalidated');
+          });
+        }
+      }
+      return response;
     } catch {
       logger.warn('Static page operation failed', { operation: request.method });
       return new Response(null, { status: 502 });

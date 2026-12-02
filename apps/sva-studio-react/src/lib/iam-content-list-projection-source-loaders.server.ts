@@ -5,6 +5,7 @@ import {
   listSvaMainserverGenericItems,
   listSvaMainserverNews,
   listSvaMainserverPoi,
+  listSvaMainserverStaticPages,
   listSvaMainserverSurveys,
   toursRoute,
 } from '@sva/sva-mainserver/server';
@@ -125,6 +126,47 @@ type MainserverProjectionPageLoader = (
 export const toProjectionPrincipalContext = (target: ContentProjectionSyncTarget) =>
   target.actingPrincipalType ? { actingPrincipalType: target.actingPrincipalType } : {};
 
+export async function loadStaticPageProjection(
+  target: ContentProjectionSyncTarget,
+  credentialSource: 'user' | 'organization'
+): Promise<MainserverProjectionLoadedPage> {
+  const pages = await listSvaMainserverStaticPages({
+    instanceId: target.instanceId,
+    keycloakSubject: target.keycloakSubject,
+    activeOrganizationId: target.organizationId,
+    ...toProjectionPrincipalContext(target),
+  });
+  return {
+    refreshCredentialSource: credentialSource,
+    rows: pages.map((page) => {
+      const createdAt = page.createdAt ?? page.updatedAt ?? '1970-01-01T00:00:00.000Z';
+      return {
+        id: page.id,
+        instanceId: target.instanceId,
+        contentType: 'static-pages.page',
+        title: page.version ? `${page.name} (${page.version})` : page.name,
+        createdAt,
+        updatedAt: page.updatedAt ?? createdAt,
+        createdBy: 'mainserver',
+        updatedBy: 'mainserver',
+        author: 'mainserver',
+        authorDisplayMode: 'organization',
+        credentialSource,
+        authorizationMode: 'credential_visible_compatibility',
+        payload: {},
+        status: 'published',
+        validationState: 'valid',
+        historyRef: `mainserver:static-pages.page:${page.id}`,
+        sourceEntityType: 'static-pages.page',
+        sourceEntityId: page.id,
+      };
+    }),
+    hasNextPage: false,
+    nextPage: 2,
+    skippedInvalidCount: 0,
+  };
+}
+
 const createGenericItemPageLoader =
   (options: {
     readonly overrideContentType: boolean;
@@ -162,7 +204,7 @@ const createGenericItemPageLoader =
   };
 
 export const mainserverProjectionPageLoaders: Record<
-  MainserverContentType,
+  Exclude<MainserverContentType, 'static-pages.page'>,
   MainserverProjectionPageLoader
 > = {
   'events.event-record': async ({ target, pageQuery }) =>

@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  DEFAULT_MAINSERVER_VISIBLE_TYPES,
-  type MainserverContentType,
-} from './iam-content-list-api.shared';
+import { DEFAULT_MAINSERVER_VISIBLE_TYPES } from './iam-content-list-api.shared';
+import type { TargetedMutationContentType } from './iam-content-list-projection-model.server';
 import { serverEntryRouteDispatchers } from './server-entry-routes.server';
 
 const providerRoutes = vi.hoisted(() => ({
@@ -50,7 +48,7 @@ const mutationRoutes = {
   'jobs.job': ['generic items', 'jobs', 'PATCH', 'jobs/42', 'update'],
   'vouchers.voucher': ['generic items', 'vouchers', 'POST', 'vouchers/commit', 'update'],
 } as const satisfies Record<
-  MainserverContentType,
+  TargetedMutationContentType,
   readonly [string, keyof typeof providerRoutes, 'POST' | 'PATCH', string, 'create' | 'update']
 >;
 
@@ -118,7 +116,7 @@ describe('mainserver projection refresh', () => {
     });
   });
 
-  it.each(DEFAULT_MAINSERVER_VISIBLE_TYPES)(
+  it.each(DEFAULT_MAINSERVER_VISIBLE_TYPES.filter((type) => type !== 'static-pages.page'))(
     'dispatches a supported %s mutation to the canonical projection',
     async (contentType) => {
       const [label, providerRoute, method, path, operation] = mutationRoutes[contentType];

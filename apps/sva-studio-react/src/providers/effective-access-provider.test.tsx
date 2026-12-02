@@ -279,6 +279,38 @@ describe('EffectiveAccessProvider', () => {
     expect(await screen.findByText('updated rows')).toBeTruthy();
   });
 
+  it('keeps category rows visible when the same grants arrive with reordered fields', async () => {
+    const body = await verifiedResponse().json();
+    const grant = {
+      action: 'categories.read',
+      resourceType: 'categories',
+      sourceRoleIds: ['direct-role', 'group-role'],
+      provenance: { sourceKinds: ['direct_role', 'group_role'] },
+      sourceGroupIds: ['category-editors'],
+    };
+    const { provenance, sourceGroupIds, ...rest } = grant;
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...body, permissions: [grant] }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...body, permissions: [{ ...rest, sourceGroupIds, provenance }] }),
+      });
+    let finishRows!: (value: string) => void;
+    const rows = new Promise<string>((resolve) => {
+      finishRows = resolve;
+    });
+    const read = vi.fn().mockResolvedValueOnce('existing categories').mockReturnValueOnce(rows);
+    const { result } = renderHook(() => useStudioTableQuery(['categories'], read), { wrapper });
+    await waitFor(() => expect(result.current.data).toBe('existing categories'));
+
+    await act(async () => requestEffectiveAccessRevalidation());
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(result.current.data).toBe('existing categories');
+
+    await act(async () => finishRows('updated categories'));
+    await waitFor(() => expect(result.current.data).toBe('updated categories'));
+  });
+
   it('discards the visible snapshot on explicit invalidation during a session check', async () => {
     let finishSession!: (value: boolean) => void;
     const session = new Promise<boolean>((resolve) => {

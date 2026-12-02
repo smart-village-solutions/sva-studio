@@ -2,6 +2,7 @@ import type { normalizeListSearch, usePluginTranslation } from '@sva/plugin-sdk'
 import {
   Button,
   StudioDestructiveActionDialog,
+  StudioErrorState,
   useStudioTableInvalidation,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
@@ -150,14 +151,27 @@ export function TourStatusActions({
   );
 }
 
-export function TourDeleteDialog({
+export function TourLifecycleFeedback(props: Parameters<typeof TourDeleteDialog>[0]) {
+  return (
+    <>
+      {props.lifecycle.failed && !props.lifecycle.deleteOpen ? (
+        <StudioErrorState>{props.pt('lifecycleUnconfirmed')}</StudioErrorState>
+      ) : null}
+      <TourDeleteDialog {...props} />
+    </>
+  );
+}
+
+function TourDeleteDialog({
   tour,
   allowed,
+  disabled,
   pt,
   lifecycle,
 }: {
   tour?: { name?: string | null };
   allowed: boolean;
+  disabled: boolean;
   pt: Translator;
   lifecycle: Lifecycle;
 }) {
@@ -170,13 +184,13 @@ export function TourDeleteDialog({
         name: tour?.name || pt('title'),
       })}
       confirmLabel={pt('actions.delete')}
-      confirmDisabled={Boolean(confirmedImpact?.hasSharedStops)}
+      confirmDisabled={disabled || Boolean(confirmedImpact?.hasSharedStops)}
       pendingLabel={pt('deleting')}
       cancelLabel={pt('cancel')}
       pending={pending}
       errorMessage={failed ? pt('lifecycleUnconfirmed') : null}
       onConfirm={() => {
-        if (allowed) void lifecycle.change();
+        if (allowed && !disabled) void lifecycle.change();
       }}
       onCancel={closeDelete}
     >

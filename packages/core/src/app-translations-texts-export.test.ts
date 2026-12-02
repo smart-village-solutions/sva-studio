@@ -271,6 +271,66 @@ describe('mobile-app 5 texts.js format', () => {
   const manifestV2 = validateCatalogManifest(
     JSON.parse(readFileSync(new URL('manifest-v2.json', fixture), 'utf8'))
   );
+  it('exports and delivers compatible source revisions without changing the app format', async () => {
+    const updated = structuredClone(manifestV2);
+    updated.keys['accessibilityLabels.common.versionInfos'] = {
+      type: 'string',
+      allowEmpty: false,
+      defaultValue: 'Versionshinweise',
+      placeholders: {},
+    };
+    updated.keys.close!.defaultValue = 'Fenster schließen';
+    const snapshot = await release({}, updated);
+    const result = load(await exportCatalogTextsJs(snapshot, updated));
+    expect(get(result.texts, ['accessibilityLabels', 'common', 'versionInfos'])).toBe(
+      'Versionshinweise'
+    );
+    expect(get(result.texts, ['close'])).toBe('Fenster schließen');
+    expect(await createCatalogDelivery(snapshot, updated)).toMatchObject({
+      schema: 'sva-mobile-app-texts-v2',
+      catalogs: { de: { 'accessibilityLabels.common.versionInfos': 'Versionshinweise' } },
+    });
+    expect(await createCatalogDelivery(await release({}, manifestV2), manifestV2)).toMatchObject({
+      schema: 'sva-mobile-app-texts-v2',
+    });
+  });
+  it('rejects unsafe trees, unreviewed functions and incompatible format changes', async () => {
+    for (const change of [
+      (value: CatalogManifest) => {
+        value.appCompatibility.minVersion = '6.0.0';
+      },
+      (value: CatalogManifest) => {
+        delete value.keys['weather.alertsText'];
+      },
+      ...['close.child', 'unsafe.constructor.label', 'unsafe..label'].map(
+        (key) => (value: CatalogManifest) => {
+          value.keys[key] = {
+            type: 'string',
+            allowEmpty: false,
+            defaultValue: 'Text',
+            placeholders: {},
+          };
+        }
+      ),
+      (value: CatalogManifest) => {
+        value.keys.newFunction = {
+          type: 'string',
+          allowEmpty: false,
+          defaultValue: '{{value}}',
+          placeholders: { value: 'number' },
+        };
+      },
+      (value: CatalogManifest) => {
+        value.keys['weather.alertsText']!.placeholders.from = 'number';
+      },
+    ]) {
+      const incompatible = structuredClone(manifestV2);
+      change(incompatible);
+      await expect(
+        exportCatalogTextsJs(await release({}, incompatible), incompatible)
+      ).rejects.toThrow('catalog_export_incompatible');
+    }
+  });
   it('delivers the verified v2 snapshot as data and rejects an older schema', async () => {
     const snapshot = await release({}, manifestV2);
     const result = await createCatalogDelivery(snapshot, manifestV2);

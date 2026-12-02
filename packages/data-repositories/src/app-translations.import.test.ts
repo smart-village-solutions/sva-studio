@@ -1,8 +1,98 @@
 import { describe, expect, it, vi } from 'vitest';
-import { catalogDigest, type CatalogManifest, type CatalogTexts } from '@sva/core';
+import {
+  catalogDigest,
+  catalogTextIsCurrent,
+  type CatalogManifest,
+  type CatalogTexts,
+} from '@sva/core';
 import { createAppTranslationRepository, type CatalogSqlClient } from './app-translations.js';
 
 describe('source manifest upgrades', () => {
+  it('imports a new source under the same format, refreshes defaults and keeps existing translations', async () => {
+    const definition = (defaultValue: string) => ({
+      type: 'string' as const,
+      defaultValue,
+      placeholders: {},
+      allowEmpty: false,
+    });
+    const source: CatalogManifest = JSON.parse(
+      readFileSync(
+        new URL('../../core/__tests__/fixtures/mobile-texts/manifest-v2.json', import.meta.url),
+        'utf8'
+      )
+    );
+    const previous: CatalogManifest = {
+      ...source,
+      keys: {
+        ...source.keys,
+        title: definition('Alt'),
+        manual: definition('Default'),
+      },
+    };
+    const changed: CatalogManifest = {
+      ...previous,
+      keys: {
+        ...previous.keys,
+        title: definition('Neu'),
+        manual: definition('Neuer Default'),
+        added: definition('Neu hinzugefügt'),
+      },
+    };
+    const text = async (value: string, origin: 'default' | 'manual') => ({
+      value,
+      origin,
+      sourceDigest: await catalogDigest('Alt'),
+      confirmedSourceDigest: await catalogDigest('Alt'),
+    });
+    const values: CatalogTexts = {
+      de: { title: await text('Alt', 'default'), manual: await text('Redaktion', 'manual') },
+      en: { title: await text('Previous translation', 'manual') },
+    };
+    const row = {
+      id: 'draft',
+      manifest_id: 'old-source',
+      manifest: previous,
+      draft_revision: '1',
+      supported_locales: ['de', 'en'],
+      values_by_locale: values,
+      machine_standard_values_by_locale: {},
+      base_release_id: null,
+    };
+    const digest = await catalogDigest(changed);
+    const query = vi.fn(async (sql: string, params?: readonly unknown[]) => {
+      if (sql.startsWith('SELECT id, digest'))
+        return {
+          rows: [
+            {
+              id: 'new-source',
+              digest: params?.[2] === digest ? digest : await catalogDigest(previous),
+            },
+          ],
+          rowCount: 1,
+        };
+      if (sql.startsWith('SELECT d.*')) return { rows: [structuredClone(row)], rowCount: 1 };
+      if (sql.startsWith('UPDATE iam.app_translation_catalog_drafts')) {
+        row.manifest_id = params![1] as string;
+        row.manifest = changed;
+        row.supported_locales = JSON.parse(params![2] as string);
+        row.values_by_locale = JSON.parse(params![3] as string);
+        row.draft_revision = '2';
+        return { rows: [{ id: 'draft' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const repo = await createAppTranslationRepository({ query }, { kind: 'global' });
+    const result = await repo.importManifest(changed, '1', ['de']);
+    expect(result.manifestId).toBe('new-source');
+    expect(result.supportedLocales).toEqual(['de', 'en']);
+    expect(result.valuesByLocale.de!.title!.value).toBe('Neu');
+    expect(result.valuesByLocale.de!.manual!.value).toBe('Redaktion');
+    expect(result.valuesByLocale.de!.added!.value).toBe('Neu hinzugefügt');
+    expect(result.valuesByLocale.en).toEqual(values.en);
+    expect(await catalogTextIsCurrent(result.valuesByLocale.en!.title!, 'Neu')).toBe(false);
+    expect(await repo.importManifest(changed, '1', ['de'])).toEqual(result);
+    expect(query.mock.calls.filter(([sql]) => sql.startsWith('UPDATE'))).toHaveLength(1);
+  });
   it('keeps translations, retired keys and target locales when importing a new German basis', async () => {
     const definition = {
       type: 'string' as const,
@@ -273,7 +363,9 @@ describe('transaction-bound catalog guards and edits', () => {
             sourceKind: 'standard',
             sourceDigest: reason === 'stale source' ? '0'.repeat(64) : await catalogDigest('Titel'),
             ...(reason === 'stale confirmation' ? { overrideDigest: '0'.repeat(64) } : {}),
-            ...(reason === 'stale source' ? { overrideDigest: await catalogDigest(manualText) } : {}),
+            ...(reason === 'stale source'
+              ? { overrideDigest: await catalogDigest(manualText) }
+              : {}),
           },
         ])
       ).rejects.toThrow('catalog_conflict');
@@ -596,3 +688,4 @@ describe('immutable export metadata', () => {
     expect(query).toHaveBeenCalledTimes(3);
   });
 });
+import { readFileSync } from 'node:fs';

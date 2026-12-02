@@ -246,12 +246,17 @@ export {
   type CreateInstanceBusKey,
   type InstanceBusKeyCreated,
 } from './iam/account-instance-contract.js';
-export { mapstickResourcePath, mapstickStyleIds, type MapstickStyleId } from './external-interfaces-contract.js';
+export {
+  mapstickResourcePath,
+  mapstickStyleIds,
+  type MapstickStyleId,
+} from './external-interfaces-contract.js';
 export * from './app-translations.js';
 
 export {
   exportCatalogTextsJs,
   createCatalogDelivery,
+  catalogTextsFormat,
   CATALOG_TEXTS_EXPORT_MAX_BYTES,
 } from './app-translations-texts-export.js';
 

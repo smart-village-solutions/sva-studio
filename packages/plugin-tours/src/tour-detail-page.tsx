@@ -5,7 +5,6 @@ import {
   usePluginTranslation,
 } from '@sva/plugin-sdk';
 import {
-  Button,
   isMainserverPrincipalReady,
   StudioDetailPageTemplate,
   StudioErrorState,
@@ -20,9 +19,9 @@ import { TourEditPage } from './tour-edit-page.js';
 import { TourDeleteDialog, TourStatusActions, useLifecycle } from './tour-lifecycle-controls.js';
 import { apiPath, summaryFields, useTourRead, type TourSummary } from './tours.pages.js';
 
-type TourDetail = TourSummary & TourDetailFields;
+type TourDetailRecord = TourSummary & TourDetailFields;
 type Translator = ReturnType<typeof usePluginTranslation>;
-type DetailRead = ReturnType<typeof useTourRead<{ data: TourDetail }>>;
+type DetailRead = ReturnType<typeof useTourRead<{ data: TourDetailRecord }>>;
 
 function TourDetailData({ result, pt }: { result: DetailRead; pt: Translator }) {
   const tour = result.data?.data;
@@ -61,7 +60,7 @@ function tourCapabilities({
   canUpdate?: boolean;
   canDelete?: boolean;
   principalControl?: MainserverPrincipalControlModel;
-  tour?: TourDetail;
+  tour?: TourDetailRecord;
   access: ReturnType<typeof readSessionAccessSnapshot>;
 }) {
   const editControl =
@@ -81,25 +80,22 @@ function tourCapabilities({
   return { editControl, principal, visible, mayEdit, canChangeVisibility, mayDelete };
 }
 
-export function TourDetailPage({
-  canUpdate,
-  canDelete,
-  principalControl,
-}: {
+type DetailProps = {
   canUpdate?: boolean;
   canDelete?: boolean;
   principalControl?: MainserverPrincipalControlModel;
-}) {
-  const pt = usePluginTranslation('tours');
+};
+
+export function TourDetailPage(props: DetailProps) {
   const id = useParams({ strict: false, select: (params) => (params as { id: string }).id });
+  return <TourDetail key={id} id={id} {...props} />;
+}
+
+function TourDetail({ id, canUpdate, canDelete, principalControl }: DetailProps & { id: string }) {
+  const pt = usePluginTranslation('tours');
   const search = normalizeListSearch(useSearch({ strict: false }));
-  const result = useTourRead<{ data: TourDetail }>(`${apiPath}/${encodeURIComponent(id)}`);
+  const result = useTourRead<{ data: TourDetailRecord }>(`${apiPath}/${encodeURIComponent(id)}`);
   const tour = result.data?.data;
-  const [editing, setEditing] = useState<{
-    id: string;
-    scope: string;
-    control: MainserverPrincipalControlModel;
-  }>();
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
@@ -110,46 +106,71 @@ export function TourDetailPage({
     tourCapabilities({ canUpdate, canDelete, principalControl, tour, access });
   const lifecycle = useLifecycle({ id, scope, search, principal, refetch: result.refetch });
 
-  if (editing?.id === id)
-    return (
-      <TourEditPage
-        key={id}
-        id={id}
-        principalControl={editing.control}
-        canSave={scope === editing.scope && editControl?.value === editing.control.value}
-      />
-    );
+  const { editor, editorMatchesContext, onDraftChange } = useTourEditorScope(
+    scope,
+    mayEdit ? editControl : undefined
+  );
 
-  return (
-    <StudioDetailPageTemplate
-      title={tour?.name || pt('title')}
-      primaryAction={
-        mayEdit && editControl ? (
-          <Button
-            type="button"
-            disabled={lifecycle.pending}
-            onClick={() => setEditing({ id, scope, control: editControl })}
-          >
-            {pt('edit')}
-          </Button>
-        ) : undefined
-      }
-      actions={
-        <TourStatusActions
-          pt={pt}
-          search={search}
-          visible={visible}
-          canChangeVisibility={canChangeVisibility}
-          mayDelete={mayDelete}
-          lifecycle={lifecycle}
-        />
-      }
-    >
+  const actions = (disabled = false) => (
+    <TourStatusActions
+      pt={pt}
+      search={search}
+      visible={visible}
+      canChangeVisibility={canChangeVisibility}
+      mayDelete={mayDelete}
+      lifecycle={lifecycle}
+      disabled={disabled}
+    />
+  );
+  const lifecycleFeedback = (
+    <>
       {lifecycle.failed && !lifecycle.deleteOpen ? (
         <StudioErrorState>{pt('lifecycleUnconfirmed')}</StudioErrorState>
       ) : null}
       <TourDeleteDialog tour={tour} allowed={mayDelete} pt={pt} lifecycle={lifecycle} />
+    </>
+  );
+  const readOnly = (
+    <StudioDetailPageTemplate title={tour?.name || pt('title')} actions={actions()}>
+      {lifecycleFeedback}
       <TourDetailData result={result} pt={pt} />
     </StudioDetailPageTemplate>
   );
+
+  if (!editor) return readOnly;
+  return (
+    <TourEditPage
+      key={editor.key}
+      id={id}
+      principalControl={editor.control}
+      canSave={mayEdit && editorMatchesContext}
+      lifecyclePending={lifecycle.pending || lifecycle.deleteOpen}
+      actions={editorMatchesContext ? actions : () => actions(true)}
+      feedback={editorMatchesContext ? lifecycleFeedback : null}
+      publicationStatus={editorMatchesContext ? publicationLabel(tour, pt) : undefined}
+      readOnly={readOnly}
+      onDraftChange={onDraftChange}
+      onSaved={() => void result.refetch()}
+    />
+  );
+}
+
+function publicationLabel(tour: TourDetailRecord | undefined, pt: Translator) {
+  if (tour?.visible == null) return undefined;
+  return pt(tour.visible ? 'published' : 'unpublished');
+}
+
+function useTourEditorScope(scope: string, control?: MainserverPrincipalControlModel) {
+  const [draftEditor, setDraftEditor] = useState<{
+    key: string;
+    control: MainserverPrincipalControlModel;
+  }>();
+  const key = JSON.stringify([scope, control?.value]);
+  const editor = draftEditor ?? (control ? { key, control } : undefined);
+  return {
+    editor,
+    editorMatchesContext: editor?.key === key,
+    onDraftChange: (hasDraft: boolean) =>
+      setDraftEditor((current) => (hasDraft ? (current ?? editor) : undefined)),
+  };
 }

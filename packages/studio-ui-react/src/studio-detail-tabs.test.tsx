@@ -213,6 +213,25 @@ describe('StudioDetailTabs', () => {
     expect(screen.getByText('Historie Panel')).toBeTruthy();
   });
 
+  it('includes unvisited fields in form data when all panels stay mounted', () => {
+    render(
+      <form aria-label="Tour">
+        <StudioDetailTabs
+          ariaLabel="Detailbereiche"
+          keepMounted="all"
+          tabs={[
+            { id: 'base', label: 'Basis', panel: <input name="name" defaultValue="Rundweg" /> },
+            { id: 'route', label: 'Route', panel: <input name="route" defaultValue="52 13" /> },
+          ]}
+        />
+      </form>
+    );
+
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Tour' });
+    expect(screen.getByRole('tab', { name: 'Basis' }).getAttribute('data-state')).toBe('active');
+    expect(new FormData(form).get('route')).toBe('52 13');
+  });
+
   it('does not preload unvisited panels on hover by default', () => {
     render(
       <StudioDetailTabs

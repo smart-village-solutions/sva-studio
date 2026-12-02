@@ -109,6 +109,7 @@ export function TourStatusActions({
   canChangeVisibility,
   mayDelete,
   lifecycle,
+  disabled,
 }: {
   pt: Translator;
   search: Search;
@@ -116,6 +117,7 @@ export function TourStatusActions({
   canChangeVisibility: boolean;
   mayDelete: boolean;
   lifecycle: Lifecycle;
+  disabled: boolean;
 }) {
   return (
     <>
@@ -128,7 +130,7 @@ export function TourStatusActions({
         <Button
           type="button"
           variant="secondary"
-          disabled={lifecycle.pending}
+          disabled={disabled || lifecycle.pending}
           onClick={() => void lifecycle.change(!visible)}
         >
           {pt(visible ? 'withdraw' : 'publish')}
@@ -138,7 +140,7 @@ export function TourStatusActions({
         <Button
           type="button"
           variant="destructive"
-          disabled={lifecycle.pending}
+          disabled={disabled || lifecycle.pending}
           onClick={lifecycle.openDelete}
         >
           {pt('actions.delete')}

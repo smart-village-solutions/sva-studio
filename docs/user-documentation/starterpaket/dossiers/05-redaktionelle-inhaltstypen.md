@@ -45,11 +45,11 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 
 - **Route:** `/admin/tours/new`. Sie brauchen das Recht **Touren anlegen** und einen bereiten Mainserver-Kontext unter **Anlegen als**.
 - **Ablauf:** Geben Sie Name und Länge in Kilometern ein. Ergänzen Sie bei Bedarf Beschreibung, Kategorie, Ort, Kontaktdaten, Betreiber, Routenpunkte, Stationen und einen Bildlink. Die Stationsliste lässt sich auch per Tastatur sortieren.
-- **Speichern:** **Als Entwurf speichern** legt die Tour unveröffentlicht an und öffnet die Detailansicht. Studio zeigt den Vorgang in der Historie an.
+- **Speichern:** **Als Entwurf speichern** legt die Tour unveröffentlicht an und öffnet die gespeicherte Tour. Studio zeigt den Vorgang in der Historie an.
 
 ## `tours.content.detail` – Bestehende Tour bearbeiten
 
-- Öffnen Sie die Tour und wählen Sie **Tour bearbeiten**. Die Aktion ist bei freigeschalteter Bestandsbearbeitung und mit dem Recht **Touren bearbeiten** verfügbar.
+- Wählen Sie die Tour in der Liste aus. Mit dem Recht **Touren bearbeiten** und einem passenden Autorenkontext öffnet Studio direkt den Editor mit den Reitern **Basis**, **Route und Ort**, **Stationen**, **Medien** und **Historie**. Ohne Bearbeitungszugriff öffnet Studio die Leseansicht.
 - Ändern Sie Name, Länge, Beschreibung oder Routenpunkte. Leeren Sie das Feld **Routenpunkte**, um die bisherige Route zu entfernen.
 - Ergänzen und bearbeiten Sie Stationen oder verschieben Sie sie mit **Nach oben** und **Nach unten**. Bestätigen Sie das Entfernen einer vorhandenen Station. Die Änderung wird erst beim Speichern übernommen.
 - **Änderungen speichern** zeigt den gesicherten Stand. Beim Verlassen schützt Studio offene Eingaben. Falls jemand die Tour inzwischen geändert hat, öffnen Sie die aktuelle Fassung erneut.
@@ -57,7 +57,7 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 
 ## Touren veröffentlichen, zurückziehen und löschen
 
-- Öffnen Sie die Detailansicht der Tour. **Veröffentlichen** macht den Entwurf sichtbar. **Zurückziehen** setzt eine veröffentlichte Tour wieder auf Entwurf. Die fachliche Aktivität ist ein eigenes Feld.
+- Öffnen Sie die Tour. **Veröffentlichen** macht den Entwurf sichtbar. **Zurückziehen** setzt eine veröffentlichte Tour wieder auf Entwurf. Die fachliche Aktivität ist ein eigenes Feld.
 - Für den Statuswechsel brauchen Sie **Touren bearbeiten** und die entsprechende Berechtigung zum Veröffentlichen oder Statuswechsel.
 - **Tour löschen** erfordert das Recht **Touren löschen** und eine Bestätigung. Erkennt Studio gemeinsam genutzte Stationen im Bestand des aktiven Datenanbieters, sperrt es die Löschung und verlinkt die lesbaren betroffenen Touren. Nach erfolgreicher Löschung öffnet Studio wieder die Tourenliste.
 

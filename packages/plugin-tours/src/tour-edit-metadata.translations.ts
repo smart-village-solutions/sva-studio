@@ -1,5 +1,6 @@
 export const tourEditMetadataTranslations = {
   de: {
+    editorTabs: 'Tourenbereiche',
     contact: 'Kontakt',
     firstName: 'Vorname',
     lastName: 'Nachname',
@@ -19,6 +20,7 @@ export const tourEditMetadataTranslations = {
     imageUrlInvalid: 'Geben Sie eine gültige Bild-URL ein.',
   },
   en: {
+    editorTabs: 'Tour sections',
     contact: 'Contact',
     firstName: 'First name',
     lastName: 'Last name',

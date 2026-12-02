@@ -15,25 +15,44 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
     route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
   );
-  await page.route('**/api/v1/iam/me/context', (route) =>
-    route.fulfill({
+  let activeOrganizationId = 'org-1';
+  await page.route('**/api/v1/iam/me/context', (route) => {
+    if (route.request().method() === 'PUT') {
+      activeOrganizationId = route.request().postDataJSON().organizationId;
+    }
+    return route.fulfill({
       json: {
         data: {
-          activeOrganizationId: 'org-1',
+          activeOrganizationId,
           personalMainserverReadiness: 'ready',
-          organizations: [
-            {
-              organizationId: 'org-1',
-              organizationKey: 'stadtredaktion',
-              displayName: 'Stadtredaktion',
-              organizationType: 'municipality',
-              contentAuthorPolicy: 'org_or_personal',
-              isActive: true,
-              isDefaultContext: true,
-              mainserverReadiness: 'ready',
-            },
-          ],
+          organizations: ['Stadtredaktion', 'Tourismus'].map((displayName, index) => ({
+            organizationId: `org-${index + 1}`,
+            organizationKey: displayName.toLowerCase(),
+            displayName,
+            organizationType: 'municipality',
+            contentAuthorPolicy: 'org_or_personal',
+            isActive: true,
+            isDefaultContext: index === 0,
+            mainserverReadiness: 'ready',
+          })),
         },
+      },
+    });
+  });
+  await page.route('**/api/v1/iam/contents/42/history?contentType=tours.tour', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: 'tour-history-1',
+            contentId: '42',
+            action: 'updated',
+            actor: 'Stadtredaktion',
+            changedFields: ['name'],
+            createdAt: '2026-04-13T12:00:00.000Z',
+            summary: 'Testeintrag der Tourenhistorie',
+          },
+        ],
       },
     })
   );
@@ -133,6 +152,8 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       if (writes.length === 2) await deferredSave;
       return route.fulfill({ status: 201, json: { data: { id: '44', visible: false } } });
     }
+    if (url.pathname.endsWith('/44/editor'))
+      return route.fulfill({ status: 403, json: { error: 'forbidden' } });
     if (url.pathname.endsWith('/44/deletion-impact'))
       return route.fulfill({
         json: { data: { otherTours: [], hasSharedStops: false } },
@@ -160,7 +181,12 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
     if (url.pathname.endsWith('/42/editor'))
       return route.fulfill({
         headers: { 'X-SVA-Context-Binding': detailBinding },
-        json: { data: editable },
+        json: {
+          data:
+            activeOrganizationId === 'org-2'
+              ? { ...editable, name: 'Tourismus-Rundweg' }
+              : editable,
+        },
       });
     if (url.pathname.endsWith('/42/deletion-impact')) {
       const shared = !sharingAppearsDuringDelete || sharedDeleteRequests > 0;
@@ -225,19 +251,55 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await expect(page).toHaveURL(/\/admin\/tours\?.*page=2/);
   await page.getByRole('link', { name: 'Rund um den See' }).click();
   await expect(page.getByRole('heading', { name: 'Rund um den See' })).toBeVisible();
-  const detail = page.getByRole('main');
-  await expect(detail.getByText('Breitengrad 52, Längengrad 13', { exact: true })).toBeVisible();
-  await expect(detail.getByRole('listitem').filter({ hasText: /Hafen|Aussichtspunkt/ })).toHaveText(
-    ['Hafen', 'Aussichtspunkt']
+  const basisTab = page.getByRole('tab', { name: 'Basis', exact: true });
+  const routeTab = page.getByRole('tab', { name: 'Route und Ort', exact: true });
+  const stopsTab = page.getByRole('tab', { name: 'Stationen', exact: true });
+  const mediaTab = page.getByRole('tab', { name: 'Medien', exact: true });
+  const tourName = page.getByRole('textbox', { name: 'Name', exact: true });
+  await expect(basisTab).toHaveAttribute('aria-selected', 'true');
+  await expect(tourName).toHaveValue('Rund um den See');
+  await expect(mediaTab).toBeVisible();
+  await page.getByRole('tab', { name: 'Historie', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Historie' })).toContainText(
+    'Testeintrag der Tourenhistorie'
   );
-  await expect(detail.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+
+  const saveChanges = page
+    .getByRole('button', { name: 'Änderungen speichern', exact: true })
+    .first();
+  const desktopViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: desktopViewport.height });
+  const mobileTabs = page.getByRole('combobox', { name: 'Tourenbereiche' });
+  await mobileTabs.selectOption('route');
+  await expect(page.getByRole('textbox', { name: 'Routenpunkte' })).toBeVisible();
+  await expect(saveChanges).toBeDisabled();
+  await page.setViewportSize(desktopViewport);
+  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+  const organizationSelect = page.getByRole('combobox', {
+    name: 'Aktive Organisation',
+    exact: true,
+  });
+  const switchOrganization = async (id: string) => {
+    if (!(await organizationSelect.isVisible())) {
+      await page.getByRole('button', { name: /Editor One|EO/ }).click();
+    }
+    await organizationSelect.selectOption(id);
+  };
+  await switchOrganization('org-2');
+  await expect(tourName).toHaveValue('Tourismus-Rundweg');
+  await tourName.fill('Ungespeicherter Testname');
+  await switchOrganization('org-1');
+  const leavePrompt = page.getByRole('alertdialog', { name: 'Ungespeicherte Eingaben verwerfen?' });
+  await leavePrompt.getByRole('button', { name: 'Verwerfen und verlassen' }).click();
+  await expect(tourName).toHaveValue('Rund um den See');
+  expect(updates).toHaveLength(0);
+
   await page.getByRole('link', { name: 'Zurück zur Liste' }).click();
   await expect(page).toHaveURL(/\/admin\/tours\?.*page=2/);
   await expect(page.getByRole('link', { name: 'Rund um den See' })).toBeVisible();
   await page.getByRole('link', { name: 'Tour anlegen' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Neuer Rundweg');
   await page.getByRole('link', { name: 'Zurück zur Liste' }).click();
-  const leavePrompt = page.getByRole('alertdialog', { name: 'Ungespeicherte Eingaben verwerfen?' });
   await expect(leavePrompt).toBeVisible();
   await leavePrompt.getByRole('button', { name: 'Weiterbearbeiten' }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Neuer Rundweg');
@@ -246,10 +308,17 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await expect(page.locator('#tour-principal')).toHaveValue('Stadtredaktion');
   await expect(page.locator('#tour-principal')).not.toBeEditable();
   await page.locator('#tour-category').selectOption({ label: 'Freizeit' });
+  const deniedEditor = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith('/44/editor') && response.status() === 403
+  );
   await page.getByRole('button', { name: 'Als Entwurf speichern', exact: true }).first().click();
+  await deniedEditor;
   await expect(page).toHaveURL(/\/admin\/tours\/44/);
   await expect(leavePrompt).toHaveCount(0);
   await expect(page.getByText('Unveröffentlicht', { exact: true })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Aussichtspunkt' })).toBeVisible();
+  await expect(basisTab).toHaveCount(0);
   expect(writes).toEqual([
     {
       principal: 'organization',
@@ -288,7 +357,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   expect(writes).toHaveLength(2);
 
   await navigateClientSide(page, '/admin/tours/42');
-  await page.getByRole('button', { name: 'Tour bearbeiten', exact: true }).first().click();
+  await stopsTab.click();
   const firstStop = page.getByRole('group', { name: 'Station 1' });
   await expect(firstStop.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Hafen');
   await firstStop.getByRole('button', { name: 'Station entfernen' }).click();
@@ -296,10 +365,22 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await expect(removeConfirmation).toBeVisible();
   await removeConfirmation.getByRole('button', { name: 'Abbrechen' }).click();
   await firstStop.getByRole('button', { name: 'Nach unten' }).press('Enter');
-  await page.getByRole('textbox', { name: 'Routenpunkte', exact: true }).fill('52 13\n53 14');
+  await routeTab.click();
+  const routePoints = page.getByRole('textbox', { name: 'Routenpunkte', exact: true });
+  await routePoints.fill('52 13\n53 14');
   await page.locator('#address-0-street').fill('Uferweg 2');
+  await basisTab.click();
   await page.locator('#tour-email').fill('tour@example.org');
-  await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).first().click();
+  await tourName.fill('');
+  await routeTab.click();
+  await saveChanges.click();
+  await expect(basisTab).toHaveAttribute('aria-selected', 'true');
+  await expect(tourName).toBeFocused();
+  expect(updates).toHaveLength(0);
+  await tourName.fill('Rund um den See');
+  await routeTab.click();
+  await expect(routePoints).toHaveValue('52 13\n53 14');
+  await saveChanges.click();
   await expect(page.getByRole('status').filter({ hasText: 'Tour gespeichert' })).toBeVisible();
   expect(updates).toEqual([
     {
@@ -320,19 +401,22 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
     },
   ]);
   await page.reload();
-  await expect(page.getByText('Breitengrad 53, Längengrad 14', { exact: true })).toBeVisible();
+  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+  await routeTab.click();
+  await expect(routePoints).toHaveValue('52 13\n53 14');
+  await expect(page.locator('#address-0-street')).toHaveValue('Uferweg 2');
+  await stopsTab.click();
+  await expect(firstStop.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(
+    'Aussichtspunkt'
+  );
   await expect(
     page
-      .getByRole('main')
-      .getByRole('listitem')
-      .filter({ hasText: /Hafen|Aussichtspunkt/ })
-  ).toHaveText(['Aussichtspunkt', 'Hafen']);
-  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Tour bearbeiten', exact: true }).first().click();
-  await expect(page.locator('#address-0-street')).toHaveValue('Uferweg 2');
+      .getByRole('group', { name: 'Station 2' })
+      .getByRole('textbox', { name: 'Name', exact: true })
+  ).toHaveValue('Hafen');
+  await basisTab.click();
   await expect(page.locator('#tour-email')).toHaveValue('tour@example.org');
   await expect(page.locator('#tour-firstName')).toHaveValue('Alex');
-  await page.reload();
 
   await page.getByRole('button', { name: 'Zurückziehen', exact: true }).first().click();
   await expect(page.getByText('Unveröffentlicht', { exact: true })).toBeVisible();

@@ -7,34 +7,27 @@ import {
 import {
   Button,
   StudioDetailPageTemplate,
-  StudioDetailTabs,
-  type StudioDetailTab,
   StudioErrorState,
   StudioLoadingState,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { TourBasisFields } from './tour-create-fields.js';
-import { TourMediaFields } from './tour-create-media.js';
-import { Stations } from './tour-create-stations.js';
 import {
   audioStopKeys,
   buildTourEdit,
   editableStops,
   preservesAudioStopOrder,
-  routeValue,
   tourAudioTarget,
   type EditableTour,
 } from './tour-edit-data.js';
 import {
   serializeTourAudio,
-  TourAudioFields,
   TourAudioPicker,
   TourAudioReferenceStatus,
   useTourAudio,
 } from './tour-audio.js';
-import { TourRouteFields } from './tour-route-fields.js';
+import { revealInvalidTourField, TourEditTabs, type TourTab } from './tour-edit-tabs.js';
 import { useTourSave } from './tour-save.js';
 
 type EditProps = {
@@ -49,7 +42,6 @@ type EditProps = {
   onSaved: () => void;
   onDraftChange: (hasDraft: boolean) => void;
 };
-type TourTab = 'basis' | 'route' | 'stops' | 'media';
 type EditorData = { tour: EditableTour; contextBinding: string };
 type EditState = { data: EditorData } | { error: 'forbidden' | 'notFound' | 'error' };
 
@@ -159,19 +151,15 @@ function EditForm(props: EditFormProps) {
   const pt = usePluginTranslation('tours');
   const { audio, stops, setStops, save, lockedAudioStops, maySave } = useEditTourForm(props);
   const { principal, busy, dirty, error, submit, markChanged, referenceSyncPending } = save;
-  const storedStops = new Map(tour.tourStops.map((stop) => [stop.id, stop]));
   const disabled = busy || props.lifecyclePending;
+  const submitDisabled = disabled || !maySave || error === 'editConflict';
   return (
     <StudioDetailPageTemplate
       title={tour.name || pt('edit')}
       description={props.publicationStatus}
       actions={props.actions(dirty || busy)}
       primaryAction={
-        <Button
-          form="tour-edit-form"
-          type="submit"
-          disabled={disabled || !dirty || !maySave || error === 'editConflict'}
-        >
+        <Button form="tour-edit-form" type="submit" disabled={submitDisabled || !dirty}>
           {pt('save')}
         </Button>
       }
@@ -183,18 +171,8 @@ function EditForm(props: EditFormProps) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (disabled || !maySave || error === 'editConflict') return;
-          const invalid = event.currentTarget.querySelector<
-            HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-          >(':is(input, select, textarea):invalid');
-          if (invalid) {
-            // Reveal the invalid field before asking the browser to focus it.
-            const tab = invalid.closest<HTMLElement>('[data-tour-tab]')?.dataset.tourTab as
-              TourTab | undefined;
-            if (tab) setActiveTab(tab);
-            requestAnimationFrame(() => invalid.reportValidity());
-            return;
-          }
+          if (submitDisabled) return;
+          if (revealInvalidTourField(event.currentTarget, setActiveTab)) return;
           void submit(event);
         }}
       >
@@ -202,94 +180,18 @@ function EditForm(props: EditFormProps) {
         {saved && !dirty ? <p role="status">{pt('saved')}</p> : null}
         {canSave ? <TourAudioReferenceStatus editor={audio} /> : null}
         <fieldset disabled={disabled || referenceSyncPending || !canSave}>
-          <StudioDetailTabs<TourTab>
-            ariaLabel={pt('editorTabs')}
-            value={activeTab}
-            onValueChange={setActiveTab}
-            keepMounted="all"
-            tabs={(
-              [
-                {
-                  id: 'basis',
-                  label: pt('basis'),
-                  icon: 'basis',
-                  panel: (
-                    <TourBasisFields
-                      pt={pt}
-                      busy={disabled}
-                      principal={principal}
-                      principalControl={principalControl}
-                      existing={tour}
-                      onDescriptionChange={markChanged}
-                    />
-                  ),
-                },
-                {
-                  id: 'route',
-                  label: pt('routeAndLocation'),
-                  icon: 'route',
-                  panel: (
-                    <TourRouteFields
-                      pt={pt}
-                      initialRoute={routeValue(tour)}
-                      addresses={tour.addresses}
-                    />
-                  ),
-                },
-                {
-                  id: 'stops',
-                  label: pt('stops'),
-                  icon: 'mapPin',
-                  panel: (
-                    <Stations
-                      pt={pt}
-                      stops={stops}
-                      lockedAudioStops={lockedAudioStops}
-                      setStops={(next) => {
-                        markChanged();
-                        setStops(next);
-                      }}
-                      renderAudio={(stop) => (
-                        <TourAudioFields
-                          editor={audio}
-                          target={stop.key}
-                          inherited={
-                            stop.id
-                              ? storedStops.get(stop.id)?.inheritedPoiMediaContents
-                              : undefined
-                          }
-                        />
-                      )}
-                    />
-                  ),
-                },
-                {
-                  id: 'media',
-                  label: pt('media'),
-                  icon: 'content',
-                  panel: (
-                    <div className="space-y-5">
-                      {tour.tourImage !== undefined ? (
-                        <TourMediaFields
-                          pt={pt}
-                          instanceId={audio.mediaInstanceId}
-                          existing={tour.tourImage}
-                        />
-                      ) : null}
-                      <TourAudioFields editor={audio} target={tourAudioTarget} />
-                    </div>
-                  ),
-                },
-              ] satisfies StudioDetailTab<TourTab>[]
-            ).map(({ panel, ...tab }) => ({
-              ...tab,
-              title: null,
-              panel: (
-                <div data-tour-tab={tab.id} onChange={markChanged}>
-                  {panel}
-                </div>
-              ),
-            }))}
+          <TourEditTabs
+            tour={tour}
+            principal={principal}
+            principalControl={principalControl}
+            disabled={disabled}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            audio={audio}
+            stops={stops}
+            lockedAudioStops={lockedAudioStops}
+            setStops={setStops}
+            markChanged={markChanged}
           />
         </fieldset>
         <TourAudioPicker editor={audio} />

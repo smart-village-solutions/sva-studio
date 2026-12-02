@@ -96,10 +96,6 @@ function TourDetail({ id, canUpdate, canDelete, principalControl }: DetailProps 
   const search = normalizeListSearch(useSearch({ strict: false }));
   const result = useTourRead<{ data: TourDetailRecord }>(`${apiPath}/${encodeURIComponent(id)}`);
   const tour = result.data?.data;
-  const [draftEditor, setDraftEditor] = useState<{
-    key: string;
-    control: MainserverPrincipalControlModel;
-  }>();
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
@@ -110,9 +106,10 @@ function TourDetail({ id, canUpdate, canDelete, principalControl }: DetailProps 
     tourCapabilities({ canUpdate, canDelete, principalControl, tour, access });
   const lifecycle = useLifecycle({ id, scope, search, principal, refetch: result.refetch });
 
-  const editorKey = JSON.stringify([scope, editControl?.value]);
-  const editor =
-    draftEditor ?? (mayEdit && editControl ? { key: editorKey, control: editControl } : undefined);
+  const { editor, editorMatchesContext, onDraftChange } = useTourEditorScope(
+    scope,
+    mayEdit ? editControl : undefined
+  );
 
   const actions = (disabled = false) => (
     <TourStatusActions
@@ -141,7 +138,6 @@ function TourDetail({ id, canUpdate, canDelete, principalControl }: DetailProps 
   );
 
   if (!editor) return readOnly;
-  const editorMatchesContext = editor.key === editorKey;
   return (
     <TourEditPage
       key={editor.key}
@@ -151,16 +147,30 @@ function TourDetail({ id, canUpdate, canDelete, principalControl }: DetailProps 
       lifecyclePending={lifecycle.pending || lifecycle.deleteOpen}
       actions={editorMatchesContext ? actions : () => actions(true)}
       feedback={editorMatchesContext ? lifecycleFeedback : null}
-      publicationStatus={
-        editorMatchesContext && tour?.visible != null
-          ? pt(visible ? 'published' : 'unpublished')
-          : undefined
-      }
+      publicationStatus={editorMatchesContext ? publicationLabel(tour, pt) : undefined}
       readOnly={readOnly}
-      onDraftChange={(hasDraft) =>
-        setDraftEditor((current) => (hasDraft ? (current ?? editor) : undefined))
-      }
+      onDraftChange={onDraftChange}
       onSaved={() => void result.refetch()}
     />
   );
+}
+
+function publicationLabel(tour: TourDetailRecord | undefined, pt: Translator) {
+  if (tour?.visible == null) return undefined;
+  return pt(tour.visible ? 'published' : 'unpublished');
+}
+
+function useTourEditorScope(scope: string, control?: MainserverPrincipalControlModel) {
+  const [draftEditor, setDraftEditor] = useState<{
+    key: string;
+    control: MainserverPrincipalControlModel;
+  }>();
+  const key = JSON.stringify([scope, control?.value]);
+  const editor = draftEditor ?? (control ? { key, control } : undefined);
+  return {
+    editor,
+    editorMatchesContext: editor?.key === key,
+    onDraftChange: (hasDraft: boolean) =>
+      setDraftEditor((current) => (hasDraft ? (current ?? editor) : undefined)),
+  };
 }

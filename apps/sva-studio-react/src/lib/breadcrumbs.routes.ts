@@ -12,6 +12,12 @@ const mobileAppBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
   { label },
 ];
 
+const contentEditorBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
+  overviewBreadcrumb(),
+  { href: '/admin/content', label: t('content.page.title') },
+  { label },
+];
+
 export const breadcrumbRoutes: ReadonlyArray<
   Readonly<{
     build: () => ReadonlyArray<BreadcrumbItem>;
@@ -109,19 +115,19 @@ export const breadcrumbRoutes: ReadonlyArray<
   },
   {
     pattern: /^\/admin\/poi\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('poi.editor.createTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('poi.editor.createTitle')),
   },
   {
     pattern: /^\/admin\/poi\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('poi.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('poi.editor.editTitle')),
+  },
+  {
+    pattern: /^\/admin\/tours\/new$/,
+    build: () => contentEditorBreadcrumbs(t('tours.create')),
+  },
+  {
+    pattern: /^\/admin\/tours\/[^/]+$/,
+    build: () => contentEditorBreadcrumbs(t('tours.edit')),
   },
   {
     pattern: /^\/admin\/generic-items\/new$/,

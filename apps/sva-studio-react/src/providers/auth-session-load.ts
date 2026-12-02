@@ -2,11 +2,12 @@ import React from 'react';
 import type { AuthMeResult } from '../lib/auth-me-singleflight';
 import type { AuthSessionBase } from './auth-session-base';
 import { useAuthSessionCommit } from './auth-session-commit';
+import type { AuthLoadMode } from './auth-provider-types';
 
 export const useAuthLoad = (
   base: AuthSessionBase,
   handleUnauthorizedSession: (input: {
-    silent: boolean;
+    mode: AuthLoadMode;
     authFlowId: string;
     firstAttempt: number;
     result: AuthMeResult;
@@ -29,9 +30,11 @@ export const useAuthLoad = (
     commitLoadUserFailure,
   } = useAuthSessionCommit(base);
   const loadUser = React.useCallback(
-    async (silent: boolean): Promise<boolean> => {
+    async (mode: AuthLoadMode): Promise<boolean> => {
+      const silent = mode !== 'foreground';
       if (silent && inFlightSilentLoadRef.current) {
-        return inFlightSilentLoadRef.current;
+        const refreshed = await inFlightSilentLoadRef.current;
+        if (refreshed || mode === 'background') return refreshed;
       }
 
       const runLoadUser = async (): Promise<boolean> => {
@@ -60,19 +63,19 @@ export const useAuthLoad = (
               authFlowId,
               firstAttempt,
               result,
-              silent,
+              mode,
             });
           }
 
           if (!result.ok) {
-            commitUnauthenticatedSession(silent, authFlowId, result);
+            commitUnauthenticatedSession(mode, authFlowId, result);
             return false;
           }
 
           commitAuthenticatedSession(silent, authFlowId, result);
           return true;
         } catch (cause) {
-          commitLoadUserFailure(silent, authFlowId, firstAttempt, cause);
+          commitLoadUserFailure(mode, authFlowId, firstAttempt, cause);
           return false;
         } finally {
           if (!silent && isMountedRef.current) {

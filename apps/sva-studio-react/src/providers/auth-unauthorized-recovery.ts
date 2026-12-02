@@ -7,7 +7,7 @@ import {
   redirectToLogin,
   redirectToSessionExpiredNotice,
 } from './auth-provider-helpers';
-import type { AuthDiagnosticMeta } from './auth-provider-types';
+import type { AuthDiagnosticMeta, AuthLoadMode } from './auth-provider-types';
 import type { AuthSessionBase } from './auth-session-base';
 import type { useSilentAuthRecovery } from './auth-silent-recovery';
 
@@ -31,12 +31,12 @@ export const useUnauthorizedAuthRecovery = (
   } = base;
   const handleUnauthorizedSession = React.useCallback(
     async (input: {
-      silent: boolean;
+      mode: AuthLoadMode;
       authFlowId: string;
       firstAttempt: number;
       result: AuthMeResult;
     }): Promise<AuthMeResult> => {
-      const { authFlowId, firstAttempt, silent } = input;
+      const { authFlowId, firstAttempt, mode } = input;
       const devAuthSessionActive = hasActiveDevAuthSession();
       const hadKnownSession = readHadKnownSession();
       const responseMeta = readAuthDiagnosticMeta(input.result.error);
@@ -48,7 +48,7 @@ export const useUnauthorizedAuthRecovery = (
         result: 'failed',
       });
 
-      if (!silent && isMountedRef.current) {
+      if (mode === 'foreground' && isMountedRef.current) {
         setUser(null);
         setSessionExpiresAt(null);
         setHasResolvedSession(true);
@@ -80,7 +80,7 @@ export const useUnauthorizedAuthRecovery = (
         setIsRecoveringSession(false);
       }
 
-      if (!recovered && hadKnownSession && !silent && isMountedRef.current) {
+      if (!recovered && hadKnownSession && mode !== 'background' && isMountedRef.current) {
         setSessionRecoveryFailed(true);
         const redirectMeta = {
           attempt: firstAttempt,
@@ -120,7 +120,7 @@ export const useUnauthorizedAuthRecovery = (
         !recoveryResult.ok &&
         recoveryResult.status === 401 &&
         hadKnownSession &&
-        !silent &&
+        mode !== 'background' &&
         isMountedRef.current
       ) {
         const retryResponseMeta = readAuthDiagnosticMeta(recoveryResult.error);

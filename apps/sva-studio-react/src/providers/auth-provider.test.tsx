@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   publishSessionAccessSnapshot,
   readSessionAccessSnapshot,
@@ -395,12 +395,13 @@ describe('AuthProvider', () => {
     dateNowSpy.mockRestore();
   });
 
-  it('retries before expiry when pre-expiry renewal keeps the same expiry', async () => {
+  it.each(['expiry 503', 'focus 503', 'focus 200'])('checks expiry after %s', async (outcome) => {
     const baseTime = new Date('2026-05-06T12:00:00.000Z');
     let currentTimeMs = baseTime.getTime();
     const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => currentTimeMs);
     const scheduledCallbacks: Array<() => void> = [];
     const scheduledAuthTimeouts: number[] = [];
+    let expiryCallback: (() => void) | null = null;
     const originalSetTimeout = window.setTimeout.bind(window);
     const setTimeoutSpy = vi.spyOn(window, 'setTimeout').mockImplementation(((
       handler: TimerHandler,
@@ -419,42 +420,44 @@ describe('AuthProvider', () => {
           callback(...args);
         });
       }
+      if (timeout === 999 && typeof handler === 'function') {
+        const callback = handler as (...callbackArgs: unknown[]) => void;
+        expiryCallback = () => callback(...args);
+      }
       return originalSetTimeout(handler, timeout, ...args);
     }) as typeof window.setTimeout);
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        createJsonResponse(200, {
-          expiresAt: baseTime.getTime() + 120_000,
-          user: {
-            id: 'user-1',
-            roles: ['editor'],
-            instanceId: 'instance-1',
-          },
-        })
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse(200, {
-          expiresAt: baseTime.getTime() + 120_000,
-          user: {
-            id: 'user-1',
-            roles: ['editor'],
-            instanceId: 'instance-1',
-          },
-        })
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse(200, {
-          expiresAt: baseTime.getTime() + 120_000,
-          user: {
-            id: 'user-1',
-            roles: ['editor'],
-            instanceId: 'instance-1',
-          },
-        })
-      )
-      .mockRejectedValueOnce(new Error('session-check-unavailable'));
+    const activeSession = (seconds: number) =>
+      createJsonResponse(200, {
+        expiresAt: baseTime.getTime() + seconds * 1_000,
+        user: { id: 'user-1', roles: ['editor'], instanceId: 'instance-1' },
+      });
+    let finishFocusCheck!: (response: Response) => void;
+    let finishFinalCheck!: (response: Response) => void;
+    const failedFocusCheck = new Promise<Response>((resolve) => {
+      finishFocusCheck = resolve;
+    });
+    const finalCheck = new Promise<Response>((resolve) => {
+      finishFinalCheck = resolve;
+    });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    onTestFinished(async () => {
+      await act(async () => {
+        finishFocusCheck(createJsonResponse(503, {}));
+        finishFinalCheck(createJsonResponse(503, {}));
+      });
+      visibility.mockRestore();
+      setTimeoutSpy.mockRestore();
+      dateNowSpy.mockRestore();
+    });
+    const focusFailed = outcome === 'focus 503';
+    const focusRenewed = outcome === 'focus 200';
+    const fetchMock = vi.fn().mockResolvedValueOnce(activeSession(120));
+    if (focusFailed) fetchMock.mockReturnValueOnce(failedFocusCheck);
+    fetchMock
+      .mockResolvedValueOnce(activeSession(120))
+      .mockResolvedValueOnce(activeSession(120))
+      .mockReturnValueOnce(finalCheck);
 
     vi.stubGlobal('fetch', fetchMock);
 
@@ -474,9 +477,18 @@ describe('AuthProvider', () => {
     });
 
     currentTimeMs += 60_000;
-    await act(async () => {
-      scheduledCallbacks[0]?.();
-      await Promise.resolve();
+    if (focusFailed) {
+      await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    }
+    await act(async () => scheduledCallbacks[0]?.());
+    if (focusFailed) {
+      expect(document.querySelector('iframe[title="silent-auth-recovery"]')).toBeNull();
+      await act(async () => finishFocusCheck(createJsonResponse(503, {})));
+    }
+
+    await waitFor(() => {
+      expect(document.querySelector('iframe[title="silent-auth-recovery"]')).not.toBeNull();
     });
 
     window.dispatchEvent(
@@ -487,7 +499,7 @@ describe('AuthProvider', () => {
     );
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(focusFailed ? 3 : 2);
     });
 
     await waitFor(() => {
@@ -500,26 +512,36 @@ describe('AuthProvider', () => {
       scheduledCallbacks[1]?.();
       await Promise.resolve();
     });
+    currentTimeMs += 1;
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
         data: { type: 'sva-auth:silent-sso', status: 'failure' },
       })
     );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(focusFailed ? 4 : 3));
     expect(scheduledAuthTimeouts).toEqual([60_000, 59_000]);
     expect(
       readAuthDiagnosticTrail().filter(({ event }) => event === 'auth_pre_expiry_recovery_started')
     ).toHaveLength(2);
 
-    currentTimeMs += 1_000;
-    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('no'), {
-      timeout: 2_500,
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-
-    setTimeoutSpy.mockRestore();
-    dateNowSpy.mockRestore();
+    await waitFor(() => expect(expiryCallback).not.toBeNull());
+    currentTimeMs += 999;
+    if (focusRenewed) {
+      await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    }
+    await act(async () => requireScheduledCallback(expiryCallback)());
+    const expectedCalls = focusFailed ? 5 : 4;
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(expectedCalls));
+    const statusDuringFinalCheck = screen.getByTestId('status').textContent;
+    await act(async () =>
+      finishFinalCheck(outcome === 'expiry 503' ? createJsonResponse(503, {}) : activeSession(240))
+    );
+    expect(statusDuringFinalCheck).toBe('ready');
+    expect(screen.getByTestId('authenticated').textContent).toBe(
+      outcome === 'expiry 503' ? 'no' : 'yes'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(expectedCalls);
   });
 
   it('resolves to the signed-out state immediately while silent recovery still runs', async () => {

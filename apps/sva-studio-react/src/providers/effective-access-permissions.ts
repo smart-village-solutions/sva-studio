@@ -146,17 +146,27 @@ type AccessLoadInput = Readonly<{
   readonly setCompletedRevalidation: React.Dispatch<React.SetStateAction<number | null>>;
 }>;
 
+export function hasStableAccessContext(
+  auth: AccessLoadInput['auth'],
+  organizationContext: AccessLoadInput['organizationContext'],
+  sessionCheckPending: boolean
+): boolean {
+  return (
+    !auth.isLoading &&
+    (!auth.isRecoveringSession || sessionCheckPending) &&
+    !auth.error &&
+    !organizationContext.isLoading &&
+    !organizationContext.isUpdating &&
+    !organizationContext.error
+  );
+}
+
 function readPreviousContinuity(input: AccessLoadInput): string | null {
   const { auth, organizationContext, resolvedAccessRef } = input;
   const previous = resolvedAccessRef.current;
   return input.canRevalidateInBackground &&
     auth.hasResolvedSession &&
-    !auth.isLoading &&
-    (!auth.isRecoveringSession || input.sessionCheckPending) &&
-    !auth.error &&
-    !organizationContext.isLoading &&
-    !organizationContext.isUpdating &&
-    !organizationContext.error &&
+    hasStableAccessContext(auth, organizationContext, input.sessionCheckPending) &&
     previous?.scopeKey === input.currentScopeKey &&
     previous.invalidationGeneration === input.invalidationGeneration &&
     (input.sessionCheckPending || previous.revalidationGeneration !== input.revalidationGeneration)

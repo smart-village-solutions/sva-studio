@@ -14,6 +14,7 @@ import {
   readAuthDiagnosticMeta,
 } from './auth-provider-helpers';
 import type { AuthSessionBase } from './auth-session-base';
+import type { AuthLoadMode } from './auth-provider-types';
 
 export const useAuthSessionCommit = (base: AuthSessionBase) => {
   const {
@@ -57,9 +58,10 @@ export const useAuthSessionCommit = (base: AuthSessionBase) => {
   );
 
   const commitUnauthenticatedSession = React.useCallback(
-    (silent: boolean, authFlowId: string, result: AuthMeResult) => {
+    (mode: AuthLoadMode, authFlowId: string, result: AuthMeResult) => {
+      const silent = mode !== 'foreground';
       const shouldClearConfirmedSnapshot =
-        !silent || result.status === 401 || result.status === 403;
+        mode !== 'background' || result.status === 401 || result.status === 403;
       if (isMountedRef.current) {
         if (shouldClearConfirmedSnapshot) {
           setUser(null);
@@ -84,6 +86,7 @@ export const useAuthSessionCommit = (base: AuthSessionBase) => {
     (silent: boolean, authFlowId: string, result: AuthMeResult) => {
       const payload = parseAuthUser(result.payload);
       const expiresAt = parseSessionExpiresAt(result.payload);
+      warmProjectedContentsAfterSessionLoad(silent, payload);
       if (isMountedRef.current) {
         setUser(payload);
         setSessionExpiresAt(expiresAt ?? null);
@@ -93,7 +96,6 @@ export const useAuthSessionCommit = (base: AuthSessionBase) => {
       if (payload) {
         markKnownSession();
       }
-      warmProjectedContentsAfterSessionLoad(silent, payload);
       logBrowserOperationSuccess(authLogger, 'auth_session_authenticated', {
         auth_flow_id: authFlowId,
         attempt: authAttemptRef.current,
@@ -109,7 +111,8 @@ export const useAuthSessionCommit = (base: AuthSessionBase) => {
   );
 
   const commitLoadUserFailure = React.useCallback(
-    (silent: boolean, authFlowId: string, firstAttempt: number, cause: unknown) => {
+    (mode: AuthLoadMode, authFlowId: string, firstAttempt: number, cause: unknown) => {
+      const silent = mode !== 'foreground';
       const resolvedError = asIamError(cause);
       recordTrail('auth_session_load_failed', {
         attempt: authAttemptRef.current || firstAttempt,
@@ -119,7 +122,7 @@ export const useAuthSessionCommit = (base: AuthSessionBase) => {
         result: 'failed',
       });
       if (isMountedRef.current) {
-        if (!silent) {
+        if (mode !== 'background') {
           setUser(null);
           setSessionExpiresAt(null);
           setError(resolvedError);

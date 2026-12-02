@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { useSyncExternalStore, type PropsWithChildren } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   readSessionAccessSnapshot,
   readVerifiedSessionAccessSnapshot,
@@ -211,6 +211,7 @@ describe('EffectiveAccessProvider', () => {
     const session = new Promise<boolean>((resolve) => {
       finishSession = resolve;
     });
+    onTestFinished(async () => act(async () => finishSession(false)));
     let finishPermissions!: (value: ReturnType<typeof verifiedResponse>) => void;
     const permissions = new Promise<ReturnType<typeof verifiedResponse>>((resolve) => {
       finishPermissions = resolve;

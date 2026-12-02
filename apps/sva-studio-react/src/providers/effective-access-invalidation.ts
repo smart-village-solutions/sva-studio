@@ -4,12 +4,14 @@ type Listener = () => void;
 
 let generation = 0;
 let revalidationGeneration = 0;
-let sessionCheckPending = false;
+let pendingSessionCheck: Promise<void> | null = null;
 const listeners = new Set<Listener>();
 
 export const getEffectiveAccessInvalidationGeneration = (): number => generation;
 export const getEffectiveAccessRevalidationGeneration = (): number => revalidationGeneration;
-export const isEffectiveAccessSessionCheckPending = (): boolean => sessionCheckPending;
+export const isEffectiveAccessSessionCheckPending = (): boolean => pendingSessionCheck !== null;
+export const readPendingEffectiveAccessSessionCheck = (): Promise<void> | null =>
+  pendingSessionCheck;
 
 export const subscribeToEffectiveAccessInvalidation = (listener: Listener): (() => void) => {
   listeners.add(listener);
@@ -31,7 +33,7 @@ export const requestEffectiveAccessInvalidation = (): void => {
 };
 
 export const requestEffectiveAccessRevalidation = (): void => {
-  if (sessionCheckPending) return;
+  if (pendingSessionCheck) return;
   revalidationGeneration += 1;
   beginSessionAccessRevalidation();
   notifyAccessChange();
@@ -40,15 +42,16 @@ export const requestEffectiveAccessRevalidation = (): void => {
 export const revalidateEffectiveAccessAfterSessionCheck = (
   checkSession: () => Promise<boolean>
 ): void => {
-  if (sessionCheckPending) return;
-  sessionCheckPending = true;
-  beginSessionAccessRevalidation();
-  notifyAccessChange();
+  if (pendingSessionCheck) return;
 
   const finish = (refreshed: boolean) => {
-    sessionCheckPending = false;
+    pendingSessionCheck = null;
     if (refreshed) requestEffectiveAccessRevalidation();
     else requestEffectiveAccessInvalidation();
   };
-  void checkSession().then(finish, () => finish(false));
+  pendingSessionCheck = Promise.resolve()
+    .then(checkSession)
+    .then(finish, () => finish(false));
+  beginSessionAccessRevalidation();
+  notifyAccessChange();
 };

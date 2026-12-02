@@ -21,7 +21,7 @@ import type { AuthDiagnosticMeta, SessionUser } from './auth-provider-types';
 
 export const useAuthSessionBase = () => {
   const devAuthAvailable = isDevAuthAvailable();
-  const [user, setUser] = React.useState<SessionUser | null>(null);
+  const [user, setUserState] = React.useState<SessionUser | null>(null);
   const [sessionExpiresAt, setSessionExpiresAt] = React.useState<number | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<Error | null>(null);
@@ -48,9 +48,11 @@ export const useAuthSessionBase = () => {
     };
   }, []);
 
-  React.useEffect(() => {
-    confirmedUserRef.current = user;
-  }, [user]);
+  // Queued expiry checks must see the latest session before React commits it.
+  const setUser = React.useCallback((next: SessionUser | null) => {
+    confirmedUserRef.current = next;
+    setUserState(next);
+  }, []);
 
   const clearSessionExpiryTimer = React.useCallback(() => {
     if (sessionExpiryTimeoutRef.current !== null) {

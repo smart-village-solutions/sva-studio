@@ -12,6 +12,7 @@ import { EFFECTIVE_ACCESS_INVALIDATION_REQUIRED_EVENT } from '../lib/iam-api';
 import { useOrganizationContext } from '../hooks/use-organization-context';
 import { useAuth } from './auth-provider';
 import {
+  hasStableAccessContext,
   useLoadEffectiveAccessSnapshot,
   type ResolvedAccess,
 } from './effective-access-permissions';
@@ -196,13 +197,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     resolvedAccess.invalidationGeneration === invalidationGeneration;
   const revalidating = sessionCheckPending || completedRevalidation !== revalidationGeneration;
   const isCurrent =
-    snapshotIsCurrent &&
-    !auth.isLoading &&
-    (!auth.isRecoveringSession || sessionCheckPending) &&
-    !auth.error &&
-    !organizationContext.isLoading &&
-    !organizationContext.isUpdating &&
-    !organizationContext.error;
+    snapshotIsCurrent && hasStableAccessContext(auth, organizationContext, sessionCheckPending);
   const keepPageDuringRevalidation =
     revalidating &&
     isCurrent &&

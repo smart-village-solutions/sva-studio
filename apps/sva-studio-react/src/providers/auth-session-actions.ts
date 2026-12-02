@@ -19,11 +19,12 @@ import {
   authLogger,
 } from './auth-provider-helpers';
 import type { AuthSessionBase } from './auth-session-base';
+import type { AuthLoadMode } from './auth-provider-types';
 import { requestEffectiveAccessInvalidation } from './effective-access-invalidation';
 
 export const useAuthSessionActions = (
   base: AuthSessionBase,
-  loadUser: (silent: boolean) => Promise<boolean>
+  loadUser: (mode: AuthLoadMode) => Promise<boolean>
 ) => {
   const {
     devAuthAvailable,
@@ -40,7 +41,7 @@ export const useAuthSessionActions = (
     recordTrail,
   } = base;
   const refetch = React.useCallback(async () => {
-    await loadUser(false);
+    await loadUser('foreground');
   }, [loadUser]);
 
   const loginWithDevAuth = React.useCallback(async () => {
@@ -60,11 +61,11 @@ export const useAuthSessionActions = (
         timeoutMs: 5_000,
       }
     );
-    await loadUser(false);
+    await loadUser('foreground');
   }, [devAuthAvailable, loadUser]);
 
   const refreshSession = React.useCallback(async () => {
-    await loadUser(true);
+    await loadUser('background');
   }, [loadUser]);
 
   const logout = React.useCallback(async () => {

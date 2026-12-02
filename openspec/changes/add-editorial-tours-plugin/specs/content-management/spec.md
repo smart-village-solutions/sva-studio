@@ -31,6 +31,13 @@ Im Ausbau der vollständigen Fachliste SHALL das System Suche nach Name sowie Fi
 
 Das System SHALL beim Übergang zum Standard-Content-Pfad vorhandene Lese-URLs auf die entsprechenden neuen Ansichten weiterleiten. Der Host SHALL Anlegen, Aktualisieren und Entfernen getrennt autorisieren und für die Veröffentlichung die bestehende Lifecycle-Aktion verwenden. Schreibfähigkeiten SHALL nur gemäß ihres bestätigten Mainserver-Vertrags verfügbar sein. Zentrale Leseflächen SHALL `tours.read` anwenden. Touren SHALL fachliche Aktivität und Veröffentlichung in der Projektion getrennt abbilden.
 
+#### Scenario: Berechtigte Redaktion wechselt den Autorenkontext einer Tour
+
+- **GIVEN** die Organisation erlaubt persönliche und organisatorische Autorenkontexte und der Benutzer darf Touren bearbeiten oder löschen
+- **WHEN** der Benutzer unter „Handeln als“ einen anderen Kontext auswählt
+- **THEN** Laden, Speichern, Veröffentlichen, Zurückziehen und Löschen verwenden den gewählten Kontext und prüfen den Zugriff auf die Tour in diesem Kontext
+- **AND** offene Änderungen sperren den Wechsel
+
 #### Scenario: Anlegen wird vor der Bestandsbearbeitung verfügbar
 
 - **GIVEN** der Create-Vertrag ist bestätigt und der Bestandsupdate-Vertrag ist noch offen

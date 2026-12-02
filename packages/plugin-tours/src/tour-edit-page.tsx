@@ -28,11 +28,14 @@ import {
   useTourAudio,
 } from './tour-audio.js';
 import { revealInvalidTourField, TourEditTabs, type TourTab } from './tour-edit-tabs.js';
+import { TourEditorPrincipalField } from './tour-create-fields.js';
 import { useTourSave } from './tour-save.js';
 
 type EditProps = {
   id: string;
   principalControl: MainserverPrincipalControlModel;
+  principalField: ReactNode;
+  principalLocked: boolean;
   canSave: boolean;
   canEditDraft: boolean;
   lifecyclePending: boolean;
@@ -80,17 +83,7 @@ function useEditableTour(id: string, principal: MainserverPrincipalControlModel[
   return result;
 }
 
-type EditFormProps = Pick<
-  EditProps,
-  | 'principalControl'
-  | 'canSave'
-  | 'canEditDraft'
-  | 'lifecyclePending'
-  | 'actions'
-  | 'feedback'
-  | 'publicationStatus'
-  | 'onDraftChange'
-> & {
+type EditFormProps = Omit<EditProps, 'id' | 'readOnly' | 'onSaved'> & {
   snapshot: EditorData;
   saved: boolean;
   onSaved: (tour: EditableTour) => void;
@@ -148,12 +141,29 @@ function useEditTourForm({
   return { audio, stops, setStops, save, lockedAudioStops, maySave };
 }
 
+function TourSaveFeedback({
+  error,
+  saved,
+  pt,
+}: {
+  error: ReturnType<typeof useTourSave>['error'];
+  saved: boolean;
+  pt: ReturnType<typeof usePluginTranslation>;
+}) {
+  return (
+    <>
+      {error ? <StudioErrorState>{pt(error)}</StudioErrorState> : null}
+      {saved ? <p role="status">{pt('saved')}</p> : null}
+    </>
+  );
+}
+
 function EditForm(props: EditFormProps) {
-  const { snapshot, saved, canEditDraft, principalControl, activeTab, setActiveTab } = props;
+  const { snapshot, saved, canEditDraft, activeTab, setActiveTab } = props;
   const { tour } = snapshot;
   const pt = usePluginTranslation('tours');
   const { audio, stops, setStops, save, lockedAudioStops, maySave } = useEditTourForm(props);
-  const { principal, busy, dirty, error, submit, markChanged, referenceSyncPending } = save;
+  const { busy, dirty, error, submit, markChanged, referenceSyncPending } = save;
   const disabled = busy || props.lifecyclePending;
   const submitDisabled = disabled || !maySave || error === 'editConflict';
   return (
@@ -168,6 +178,12 @@ function EditForm(props: EditFormProps) {
       }
     >
       {props.feedback}
+      <TourEditorPrincipalField
+        field={props.principalField}
+        locked={props.principalLocked}
+        draftOpen={dirty || audio.picker.open}
+        busy={busy || referenceSyncPending}
+      />
       <form
         id="tour-edit-form"
         className="space-y-5"
@@ -179,14 +195,11 @@ function EditForm(props: EditFormProps) {
           void submit(event);
         }}
       >
-        {error ? <StudioErrorState>{pt(error)}</StudioErrorState> : null}
-        {saved && !dirty ? <p role="status">{pt('saved')}</p> : null}
+        <TourSaveFeedback error={error} saved={saved && !dirty} pt={pt} />
         {canEditDraft ? <TourAudioReferenceStatus editor={audio} /> : null}
         <fieldset disabled={disabled || referenceSyncPending || !canEditDraft}>
           <TourEditTabs
             tour={tour}
-            principal={principal}
-            principalControl={principalControl}
             disabled={disabled}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -230,6 +243,7 @@ export function TourEditPage(props: EditProps) {
   return (
     <StudioDetailPageTemplate title={pt('edit')} actions={props.actions()}>
       {props.feedback}
+      <TourEditorPrincipalField field={props.principalField} locked={props.principalLocked} />
       {result ? (
         <StudioErrorState>{pt(result.error)}</StudioErrorState>
       ) : (

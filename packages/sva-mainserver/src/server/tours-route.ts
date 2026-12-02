@@ -56,27 +56,14 @@ const matchItemSubroute = (
   return route?.kind === 'item' ? route : null;
 };
 
-const hasActivePrincipal = (actor: SvaMainserverConnectionInput) =>
-  actor.actingPrincipalType === (actor.activeOrganizationId ? 'organization' : 'user');
-
 const readEditor = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
   authorizedActor: SvaMainserverConnectionInput,
   id: string
 ) => {
-  // The read uses the same principal as the existing list and detail routes.
-  const headers = new Headers(request.headers);
-  headers.set(
-    MAINSERVER_ACTING_PRINCIPAL_HEADER,
-    authorizedActor.activeOrganizationId ? 'organization' : 'user'
-  );
-  const actor = await resolveMainserverResourceActor({
-    request: new Request(request.url, { method: request.method, headers }),
-    ctx,
-    authorizedActor,
-  });
-  if (!actor || !hasActivePrincipal(actor))
+  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor });
+  if (!actor)
     return errorJson(403, 'forbidden', 'Die Tour kann im aktiven Kontext nicht bearbeitet werden.');
   const tour = await getEditor().read(actor, id);
   if (!tour) return errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
@@ -97,10 +84,6 @@ const writeTour = async (
   if (actor instanceof Response) return actor;
   if (route.kind === 'create')
     return handleTourCreate(request, actor, getContext(), getReads(), ctx);
-  if (!hasActivePrincipal(actor))
-    return withMutationNotApplied(
-      errorJson(403, 'forbidden', 'Die Tour kann im aktiven Kontext nicht bearbeitet werden.')
-    );
   if (route.kind === 'update') return handleTourUpdate(request, actor, route.id, getEditor(), ctx);
   if (route.kind === 'deletion-impact')
     return handleTourLifecycle(actor, route.id, getContext(), getReads(), { kind: route.kind });
@@ -187,12 +170,17 @@ const dispatchTourOperation = async (
     case 'create':
       return writeTour(request, ctx, authorizedActor, route);
     default: {
-      const actor = {
+      const defaultActor = {
         ...authorizedActor,
         actingPrincipalType: authorizedActor.activeOrganizationId ? 'organization' : 'user',
       } as const;
       if (route.kind === 'list')
-        return json(await listSvaMainserverTours(actor, parseMainserverListQuery(request)));
+        return json(await listSvaMainserverTours(defaultActor, parseMainserverListQuery(request)));
+      const actor = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
+        ? await resolveMainserverResourceActor({ request, ctx, authorizedActor })
+        : defaultActor;
+      if (!actor)
+        return errorJson(403, 'forbidden', 'Die Tour ist im gewählten Kontext nicht lesbar.');
       const tour = await getSvaMainserverTour(actor, route.id);
       return tour
         ? withMainserverContextBinding(json({ data: tour }), ctx)

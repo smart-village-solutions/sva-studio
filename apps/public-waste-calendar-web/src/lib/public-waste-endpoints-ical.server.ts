@@ -129,6 +129,7 @@ export const handlePublicWasteIcalRequest = async (input: {
       status: 200,
       headers: {
         'content-type': 'text/calendar; charset=utf-8',
+        'content-disposition': 'attachment; filename="abfallkalender.ics"',
       },
     });
   } catch {

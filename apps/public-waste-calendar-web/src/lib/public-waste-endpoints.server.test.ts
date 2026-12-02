@@ -626,8 +626,9 @@ describe('public waste endpoints', () => {
       ),
     });
 
-    expect(response.headers.get('content-type')).toContain('text/calendar');
-    const body = await response.text();
+    expect(response.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="abfallkalender.ics"');
+    const body = (await response.text()).replace(/\r\n /g, '');
     expect(body).toContain('DESCRIPTION:Abholort: Musterstadt\\, Hauptstraße 1');
     expect(body).toContain(
       'DESCRIPTION:Fraktion: Bioabfall aus Küche & Garten.\\nTour: Regelabfuhr für die Innenstadt.\\nHinweis: Bitte Tonne ab 6 Uhr bereitstellen.\\n\\n- Keine Säcke\\n\\nMehr Infos [https://example.org/hinweise]'

@@ -559,8 +559,11 @@ test('embeds the built calendar on another origin with isolated styles, keyboard
     );
     const icalDownload = page.waitForEvent('download');
     await exportLink.click();
-    expect((await icalResponse).status()).toBe(200);
-    await icalDownload;
+    const response = await icalResponse;
+    expect(response.status()).toBe(200);
+    expect(await response.headerValue('content-disposition')).toBe('attachment; filename="abfallkalender.ics"');
+    expect((await icalDownload).suggestedFilename()).toBe('abfallkalender.ics');
+    await expect(page).toHaveURL(hostUrl);
     await widget.getByRole('button', { name: 'PDF / Druckversion' }).click();
     for (const pdfYear of [year, year + 1]) {
       const pdfResponse = page.waitForResponse((response) => {

@@ -21,11 +21,27 @@ describe('public waste iCal', () => {
     expect(ical).toContain('BEGIN:VCALENDAR');
     expect(ical).toContain('DESCRIPTION:Abholort: Musterstadt\\, Hauptstraße 1');
     expect(ical).toContain('X-WR-CALDESC:Abholort: Musterstadt\\, Hauptstraße 1');
-    expect(ical).toContain(
+    expect(ical.replace(/\r\n /g, '')).toContain(
       'DESCRIPTION:Fraktion: Bioabfall aus Küche und Garten\\nTour: Regelabfuhr für die Innenstadt\\nHinweis: Bitte Tonne ab 6 Uhr bereitstellen.'
     );
     expect(ical).toContain('SUMMARY:Bioabfall');
     expect(ical).toContain('DTSTART;VALUE=DATE:20260519');
+    expect(ical).toMatch(/\r\nDTSTAMP:\d{8}T\d{6}Z\r\n/);
+    expect(ical.endsWith('END:VCALENDAR\r\n')).toBe(true);
+  });
+
+  it('folds UTF-8 lines without splitting multibyte characters', () => {
+    const summary = `${'a'.repeat(66)}ä${'🍃'.repeat(35)}`;
+    const ical = renderPublicWasteIcal({
+      calendarName: 'Abfallkalender',
+      events: [{ uid: 'pickup-1@example.invalid', startDate: '20260519', summary }],
+    });
+
+    expect(ical).toContain(`SUMMARY:${'a'.repeat(66)}\r\n ä`);
+    for (const line of ical.split('\r\n')) {
+      expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(75);
+    }
+    expect(Buffer.from(ical, 'utf8').toString('utf8').replace(/\r\n /g, '')).toContain(`SUMMARY:${summary}\r\n`);
   });
 
   it('normalizes carriage returns in calendar and event descriptions before escaping', () => {

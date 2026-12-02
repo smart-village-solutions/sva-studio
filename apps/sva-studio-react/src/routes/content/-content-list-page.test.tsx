@@ -644,7 +644,7 @@ describe('ContentListPage', () => {
               id: '27',
               title: 'impressum (5.1)',
               contentType: 'static-pages.page',
-              createdAt: '2026-03-20T10:00:00Z',
+              createdAt: '',
               updatedAt: '2026-03-21T10:00:00Z',
               status: 'published',
               payload: {},
@@ -661,6 +661,7 @@ describe('ContentListPage', () => {
       );
       if (assigned) {
         expect(links[0]?.getAttribute('href')).toBe('/admin/static-pages/27');
+        expect(screen.getAllByText('Nicht verfügbar').length).toBeGreaterThan(0);
       } else {
         expect(links).toHaveLength(0);
       }

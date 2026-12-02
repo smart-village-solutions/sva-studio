@@ -237,7 +237,8 @@ export const useContentColumns = ({
       {
         id: 'createdAt',
         header: t('content.table.headerCreated'),
-        cell: (item) => formatDateTime(item.createdAt),
+        cell: (item) =>
+          item.createdAt ? formatDateTime(item.createdAt) : t('content.table.notAvailable'),
         sortable: true,
         sortLabel: t('content.table.headerCreated'),
         sortValue: (item) => item.createdAt,

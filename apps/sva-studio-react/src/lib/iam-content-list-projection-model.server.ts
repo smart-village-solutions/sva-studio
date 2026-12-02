@@ -248,6 +248,11 @@ const pickPresentProjectionFields = (row: ProjectionRow): Partial<OptionalProjec
     }).filter(([, value]) => typeof value === 'string' && value.length > 0)
   ) as Partial<OptionalProjectionItemFields>;
 
+// The projection table requires timestamps. PostgreSQL's native sentinel preserves an unknown date.
+export const UNKNOWN_PROJECTION_TIMESTAMP = '-infinity';
+const knownProjectionTimestamp = (value: string): string | null =>
+  value === UNKNOWN_PROJECTION_TIMESTAMP ? null : value;
+
 export const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
   id:
     row.content_type === 'projects.project' && row.resolved_content_id
@@ -257,9 +262,9 @@ export const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
   ...pickPresentProjectionFields(row),
   contentType: row.content_type,
   title: row.title,
-  createdAt: row.created_at,
+  createdAt: knownProjectionTimestamp(row.created_at) ?? '',
   createdBy: row.created_by,
-  updatedAt: row.updated_at,
+  updatedAt: knownProjectionTimestamp(row.updated_at) ?? '',
   updatedBy: row.updated_by,
   authorDisplayMode: row.author_display_mode,
   author: row.author_display_name,
@@ -347,8 +352,11 @@ export const compareProjectionRows = (
       primaryResult = compareProjectionTitles(left.title, right.title) * direction;
       break;
     case 'createdAt':
-      primaryResult =
-        compareNormalizedProjectionText(left.created_at, right.created_at) * direction;
+      primaryResult = compareOptionalProjectionValues(
+        knownProjectionTimestamp(left.created_at),
+        knownProjectionTimestamp(right.created_at),
+        direction
+      );
       break;
     case 'publishedAt':
       primaryResult = compareOptionalProjectionValues(
@@ -358,8 +366,11 @@ export const compareProjectionRows = (
       );
       break;
     default:
-      primaryResult =
-        compareNormalizedProjectionText(left.updated_at, right.updated_at) * direction;
+      primaryResult = compareOptionalProjectionValues(
+        knownProjectionTimestamp(left.updated_at),
+        knownProjectionTimestamp(right.updated_at),
+        direction
+      );
   }
 
   return primaryResult !== 0 ? primaryResult : left.id.localeCompare(right.id);

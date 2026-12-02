@@ -22,9 +22,10 @@ import {
   MAINSERVER_PROJECTION_ITEM_LIMIT,
   type MainserverContentType,
 } from './iam-content-list-api.shared.js';
-import type {
-  ContentProjectionSyncTarget,
-  MainserverProjectionRowInput,
+import {
+  UNKNOWN_PROJECTION_TIMESTAMP,
+  type ContentProjectionSyncTarget,
+  type MainserverProjectionRowInput,
 } from './iam-content-list-projection-model.server.js';
 import { studioMainserverGenericTypeRegistry } from './mainserver-generic-type-registry.server.js';
 
@@ -138,29 +139,26 @@ export async function loadStaticPageProjection(
   });
   return {
     refreshCredentialSource: credentialSource,
-    rows: pages.map((page) => {
-      const createdAt = page.createdAt ?? page.updatedAt ?? '1970-01-01T00:00:00.000Z';
-      return {
-        id: page.id,
-        instanceId: target.instanceId,
-        contentType: 'static-pages.page',
-        title: page.version ? `${page.name} (${page.version})` : page.name,
-        createdAt,
-        updatedAt: page.updatedAt ?? createdAt,
-        createdBy: 'mainserver',
-        updatedBy: 'mainserver',
-        author: 'mainserver',
-        authorDisplayMode: 'organization',
-        credentialSource,
-        authorizationMode: 'credential_visible_compatibility',
-        payload: {},
-        status: 'published',
-        validationState: 'valid',
-        historyRef: `mainserver:static-pages.page:${page.id}`,
-        sourceEntityType: 'static-pages.page',
-        sourceEntityId: page.id,
-      };
-    }),
+    rows: pages.map((page) => ({
+      id: page.id,
+      instanceId: target.instanceId,
+      contentType: 'static-pages.page',
+      title: page.version ? `${page.name} (${page.version})` : page.name,
+      createdAt: page.createdAt ?? UNKNOWN_PROJECTION_TIMESTAMP,
+      updatedAt: page.updatedAt ?? UNKNOWN_PROJECTION_TIMESTAMP,
+      createdBy: 'mainserver',
+      updatedBy: 'mainserver',
+      author: 'mainserver',
+      authorDisplayMode: 'organization',
+      credentialSource,
+      authorizationMode: 'credential_visible_compatibility',
+      payload: {},
+      status: 'published',
+      validationState: 'valid',
+      historyRef: `mainserver:static-pages.page:${page.id}`,
+      sourceEntityType: 'static-pages.page',
+      sourceEntityId: page.id,
+    })),
     hasNextPage: false,
     nextPage: 2,
     skippedInvalidCount: 0,

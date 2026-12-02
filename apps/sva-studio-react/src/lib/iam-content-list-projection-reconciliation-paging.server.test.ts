@@ -48,13 +48,22 @@ describe('content projection reconciliation paging', () => {
     const response = await listProjectedContents(ctx, {
       visibleTypes: ['static-pages.page'],
       page: 1,
-      pageSize: 1,
+      pageSize: 2,
       sortBy: 'updatedAt',
-      sortDirection: 'desc',
+      sortDirection: 'asc',
     });
 
     await expect(response.json()).resolves.toMatchObject({
-      data: [{ id: '27', contentType: 'static-pages.page', title: 'impressum (5.1)' }],
+      data: [
+        {
+          id: '27',
+          contentType: 'static-pages.page',
+          title: 'impressum (5.1)',
+          createdAt: '',
+          updatedAt: '2026-06-22T10:00:00.000Z',
+        },
+        { id: '18', createdAt: '', updatedAt: '' },
+      ],
       pagination: { total: 2 },
     });
 

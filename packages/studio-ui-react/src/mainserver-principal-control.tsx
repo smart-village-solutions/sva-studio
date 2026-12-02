@@ -73,6 +73,11 @@ const resolveOptionLabel = (
   value: MainserverPrincipalType
 ) => options.find((option) => option.value === value)?.label ?? value;
 
+const resolveDataProviderLabel = (
+  provider: MainserverPrincipalControlProps['dataProvider'],
+  fallback: string
+) => provider?.name?.trim() || provider?.id?.trim() || fallback;
+
 export const MainserverPrincipalControl = ({
   id,
   label,
@@ -138,9 +143,7 @@ export const MainserverPrincipalControl = ({
           <div className="space-y-1">
             <dt className="font-medium text-foreground">{dataProviderLabel}</dt>
             <dd className="text-muted-foreground">
-              {dataProvider?.name?.trim() ||
-                dataProvider?.id?.trim() ||
-                dataProviderUnavailableLabel}
+              {resolveDataProviderLabel(dataProvider, dataProviderUnavailableLabel)}
             </dd>
           </div>
         </dl>

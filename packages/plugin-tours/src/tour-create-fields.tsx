@@ -97,6 +97,21 @@ export function TourPrincipalField({
   );
 }
 
+export function TourEditorPrincipalField({
+  field,
+  locked,
+  draftOpen,
+  busy,
+}: {
+  field: ReactNode;
+  locked: boolean;
+  draftOpen?: boolean;
+  busy?: boolean;
+}) {
+  if (!field) return null;
+  return <fieldset disabled={locked || draftOpen || busy}>{field}</fieldset>;
+}
+
 export function TourBasisFields({
   pt,
   busy,

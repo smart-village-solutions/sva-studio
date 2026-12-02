@@ -3,13 +3,51 @@ import {
   readPluginLocales,
   type usePluginTranslation,
 } from '@sva/plugin-sdk';
-import { StudioContentHistory, StudioDetailCard } from '@sva/studio-ui-react';
+import {
+  StudioContentHistory,
+  StudioDetailCard,
+  StudioErrorState,
+  StudioLoadingState,
+} from '@sva/studio-ui-react';
+
+import { summaryFields, type TourSummary, type useTourRead } from './tours.pages.js';
+
+type Translator = ReturnType<typeof usePluginTranslation>;
+export type TourDetailRecord = TourSummary & TourDetailFields;
+export type DetailRead = ReturnType<typeof useTourRead<{ data: TourDetailRecord }>>;
 
 export type TourDetailFields = {
   id: string;
   geometryTourData: readonly { latitude?: number | null; longitude?: number | null }[];
   tourStops: readonly { id: string; name?: string | null }[];
 };
+
+export function TourDetailData({ result, pt }: { result: DetailRead; pt: Translator }) {
+  const tour = result.data?.data;
+  return (
+    <>
+      {result.loading ? <StudioLoadingState>{pt('loading')}</StudioLoadingState> : null}
+      {result.error ? (
+        <StudioErrorState onRetry={tour ? () => void result.refetch() : undefined}>
+          {pt(result.error)}
+        </StudioErrorState>
+      ) : null}
+      {tour ? (
+        <>
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {summaryFields(pt).map(({ id, header, cell }) => (
+              <div key={id}>
+                <dt className="font-medium">{header}</dt>
+                <dd>{cell(tour)}</dd>
+              </div>
+            ))}
+          </dl>
+          <TourDetailContent tour={tour} pt={pt} />
+        </>
+      ) : null}
+    </>
+  );
+}
 
 export function TourDetailContent({
   tour,

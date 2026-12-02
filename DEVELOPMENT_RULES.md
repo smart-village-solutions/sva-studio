@@ -338,10 +338,16 @@ mit weniger langfristiger Ownership abdecken; für triviale Hilfslogik wird
 keine neue Dependency eingeführt.
 
 Ersetzt eine Änderung einen bestehenden Pfad, wird dieser im selben
-Lieferabschnitt gelöscht. Parallele, alternative oder Shadow-Pfade sind nur für
-eine unvermeidbare Migration mit expliziter Endbedingung und festgelegter
-Entfernung zulässig. Keine Kontrollschicht darf ausschließlich eine andere
-Kontrollschicht koordinieren. Neue CI-Gates, Wrapper, Agenten oder
+Lieferabschnitt gelöscht. Vor der Entfernung die regulären Einstiegspunkte,
+dynamisch geladene Beiträge und öffentlich zugesagte Exporte prüfen. Tests,
+die nur den Altpfad aufrufen, begründen dessen Fortbestand nicht. Weiterhin
+gültige Verhaltenszusagen am zuständigen Einstiegspunkt absichern. Tests und
+Hilfscode, die ausschließlich die abgelöste Implementierung stützen, mit ihr
+entfernen. Aktuelle Anleitungen auf den gültigen Pfad umstellen.
+
+Parallele Pfade sind nur für eine unvermeidbare Migration mit expliziter
+Endbedingung und festgelegter Entfernung zulässig. Keine Kontrollschicht darf
+ausschließlich eine andere Kontrollschicht koordinieren. Neue CI-Gates, Wrapper, Agenten oder
 Governance-Dokumente benötigen einen eigenständigen, messbaren Sicherheits-
 oder Qualitätsgewinn.
 
@@ -673,6 +679,7 @@ Neue Abstraktionen brauchen einen konkreten Bedarf und folgen der [Anti-Ausdehnu
 
 ### Gate-Anforderungen
 
+- Ein Test-Target, das lediglich das Fehlen von Tests meldet, zählt als übersprungen. Nur ausgeführte Tests oder deren gültige Cache-Ergebnisse gelten als Testnachweis.
 - Neue Features und Änderungen fachlichen oder interaktiven Verhaltens müssen angemessene Unit-Tests erhalten. Reine Darstellungsänderungen folgen dem proportionalen Nachweis nach Abschnitt 5.2.
 - Coverage darf pro Projekt und global nicht unter die Baseline bzw. definierte Floors fallen.
 - Kritische Module müssen ihre definierten Mindest-Floors in `tooling/testing/coverage-policy.json` erfüllen.

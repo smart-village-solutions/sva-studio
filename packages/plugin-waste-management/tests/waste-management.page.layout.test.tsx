@@ -52,7 +52,12 @@ vi.mock('../src/waste-management.tours-panel.js', () => ({
 }));
 
 vi.mock('../src/waste-management.scheduling-panel.js', () => ({
-  WasteSchedulingPanel: () => <div>scheduling</div>,
+  WasteSchedulingPanel: () => (
+    <div>
+      scheduling
+      <input aria-label="scheduling-draft" />
+    </div>
+  ),
 }));
 
 vi.mock('../src/waste-management.output-panel.js', () => ({
@@ -292,6 +297,35 @@ describe('WasteManagementPageTabs', () => {
         locationsView: 'list',
       }),
     });
+  });
+
+  it('starts a fresh scheduling form when reopening a contextual link in the same tab', () => {
+    const renderTab = (rawSearch: Record<string, unknown>) => (
+      <WasteManagementPageTabs
+        pt={(key) => key}
+        search={normalizeWasteManagementSearchParams(rawSearch)}
+        onTabChange={() => undefined}
+        onAddressSearchChange={() => undefined}
+      />
+    );
+    const context = {
+      tab: 'scheduling',
+      schedulingView: 'create',
+      schedulingEntryType: 'tour-shift',
+      schedulingTourId: 'tour-42',
+      schedulingOriginalDate: '2026-12-24',
+    };
+    const { rerender } = render(renderTab(context));
+    const draft = screen.getByRole<HTMLInputElement>('textbox', { name: 'scheduling-draft' });
+    fireEvent.change(draft, { target: { value: 'alter Entwurf' } });
+    expect(draft.value).toBe('alter Entwurf');
+
+    rerender(renderTab({ tab: 'tours' }));
+    rerender(renderTab(context));
+
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'scheduling-draft' }).value
+    ).toBe('');
   });
 
   it('keeps visited panels and their input mounted across route-driven tab changes', () => {

@@ -1,3 +1,4 @@
+import { createStaticPageService } from './service-static-pages.js';
 import { createAppConfigurationService } from './service-app-configuration.js';
 import { createServiceContext } from './service-context.js';
 import { createCategoryService } from './service-categories.js';
@@ -77,6 +78,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
 
   return {
     ...createAppConfigurationService(context),
+    ...createStaticPageService(context),
     ...createJobService(context),
     ...createConstructionSiteService(context),
     ...createVoucherService(context),

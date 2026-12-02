@@ -1,5 +1,11 @@
-import { parsePoint, parseRoute, type Coordinates } from './tour-coordinates.js';
+import {
+  parsePoint,
+  parseRoute,
+  type Coordinates,
+  type StoredCoordinates,
+} from './tour-coordinates.js';
 import type { Stop } from './tour-create-stations.js';
+import { tourMetadataChanges, type TourMetadata } from './tour-edit-metadata.js';
 
 export type TourAudio = Readonly<{
   id?: string | null;
@@ -12,7 +18,6 @@ export type TourAudio = Readonly<{
 export type TourAudioByTarget = Readonly<Record<string, readonly TourAudio[]>>;
 export const tourAudioTarget = 'tour';
 
-type StoredCoordinates = { latitude: number | null; longitude: number | null };
 type StoredStop = {
   id: string;
   name: string | null;
@@ -22,7 +27,7 @@ type StoredStop = {
   inheritedPoiMediaContents?: readonly TourAudio[];
 };
 
-export type EditableTour = {
+export type EditableTour = TourMetadata & {
   id: string;
   revision: string;
   name: string | null;
@@ -151,6 +156,7 @@ export const buildTourEdit = (
     expectedRevision: initial.revision,
     patch: {
       ...tourFieldChanges(form, initial),
+      ...tourMetadataChanges(form, initial),
       ...(mediaContents !== undefined ? { mediaContents } : {}),
       ...(stationsChanged ? { tourStops: stationChanges } : {}),
     },

@@ -21,6 +21,7 @@ import {
   records,
   voucherWriteMatches,
   voucherSnapshotHash,
+  withGraphqlDateInputs,
   type RawRecord,
 } from '../vouchers-snapshot.js';
 import type { ServiceContext } from './service-context.js';
@@ -199,7 +200,7 @@ const writeConstructionSite = async (
     input,
     constructionSiteWriteDocument,
     'SvaMainserverConstructionSiteWrite',
-    { ...prepared.expected, ...(prepared.id ? { id: prepared.id } : {}) },
+    { ...withGraphqlDateInputs(prepared.expected), ...(prepared.id ? { id: prepared.id } : {}) },
     false
   );
   const id = response.createGenericItem?.id;

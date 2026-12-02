@@ -39,6 +39,17 @@ export const buildProjectionReadVisibilityRules = (
   permissions: readonly EffectivePermission[]
 ): readonly ProjectionReadVisibilityRule[] =>
   contentTypes.map((contentType) => {
+    if (contentType === 'static-pages.page') {
+      // The collection check ran in authorizeRequestedTypes. Only provider rows
+      // from the authorized credential scope are visible, never IAM metadata records.
+      return {
+        contentType,
+        allowGlobal: false,
+        allowOrganizationIds: [],
+        allowOwn: false,
+        allowCredentialCompatibility: true,
+      };
+    }
     const action = buildReadAction(contentType);
     const matchingPermissions = permissions.filter((permission) =>
       matchesReadPermission(permission, action)

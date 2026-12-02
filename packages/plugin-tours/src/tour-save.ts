@@ -32,7 +32,8 @@ type SaveError =
   | ReturnType<typeof mutationError>
   | 'coordinatesInvalid'
   | 'audioUrlInvalid'
-  | 'audioReferenceError';
+  | 'audioReferenceError'
+  | 'imageUrlInvalid';
 type ReferenceRetry<T> = { saved: T; retry: () => Promise<void> };
 
 const invalidAudio = (request: TourRequestOptions) =>
@@ -53,7 +54,9 @@ const prepareTour = (
   let body: string | undefined;
   try {
     body = JSON.stringify(request.buildBody(form, []));
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'imageUrlInvalid')
+      return { error: 'imageUrlInvalid' as const };
     return { error: 'coordinatesInvalid' as const };
   }
   if (!body) return null;

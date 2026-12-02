@@ -1,6 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSessionAccessSnapshot, resetSessionAccessSnapshot } from '@sva/plugin-sdk';
+import {
+  publishSessionAccessSnapshot,
+  readSessionAccessSnapshot,
+  readVerifiedSessionAccessSnapshot,
+  resetSessionAccessSnapshot,
+} from '@sva/plugin-sdk';
 
 import { clearAuthDiagnosticTrail, readAuthDiagnosticTrail } from '../lib/auth-diagnostics';
 import { redirectToLogin, redirectToSessionExpiredNotice } from './auth-provider-helpers';
@@ -1006,8 +1011,17 @@ describe('AuthProvider', () => {
     );
   });
 
-  it('revalidates the session when the document becomes visible again', async () => {
+  it.each([
+    { status: 200, roles: 'editor', invalidations: 0, revalidations: 1 },
+    { status: 403, roles: 'none', invalidations: 1, revalidations: 0 },
+  ])('revalidates the session when the document becomes visible again ($status)', async ({
+    status,
+    roles,
+    invalidations,
+    revalidations,
+  }) => {
     let visibilityState: DocumentVisibilityState = 'hidden';
+    let resolveVisibleSession: ((response: Response) => void) | null = null;
     const originalVisibilityStateDescriptor = Object.getOwnPropertyDescriptor(
       document,
       'visibilityState'
@@ -1023,14 +1037,11 @@ describe('AuthProvider', () => {
           },
         })
       )
-      .mockResolvedValueOnce(
-        createJsonResponse(200, {
-          user: {
-            id: 'user-1',
-            roles: ['system_admin'],
-            instanceId: 'instance-1',
-          },
-        })
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveVisibleSession = resolve;
+          })
       );
 
     vi.stubGlobal('fetch', fetchMock);
@@ -1056,17 +1067,49 @@ describe('AuthProvider', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const accessGenerationBeforeResume = getEffectiveAccessInvalidationGeneration();
+      const revalidationBeforeResume = getEffectiveAccessRevalidationGeneration();
+      publishSessionAccessSnapshot({
+        isResolved: true,
+        subjectId: 'user-1',
+        instanceId: 'instance-1',
+        organizationId: null,
+        permissionActions: ['content.read'],
+        assignedModules: [],
+        roles: ['editor'],
+      });
+      const visibleAccess = readVerifiedSessionAccessSnapshot();
+      expect(visibleAccess?.isResolved).toBe(true);
 
       visibilityState = 'visible';
       await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
         document.dispatchEvent(new Event('visibilitychange'));
       });
 
       await waitFor(() => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
       });
-      expect(screen.getByTestId('user-roles').textContent).toBe('system_admin');
-      expect(getEffectiveAccessInvalidationGeneration()).toBe(accessGenerationBeforeResume + 2);
+      expect(screen.getByTestId('status').textContent).toBe('ready');
+      expect(readSessionAccessSnapshot()).toBe(visibleAccess);
+      expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+      expect(getEffectiveAccessInvalidationGeneration()).toBe(accessGenerationBeforeResume);
+      expect(getEffectiveAccessRevalidationGeneration()).toBe(revalidationBeforeResume);
+
+      await act(async () => {
+        requireFetchResolver(resolveVisibleSession)(
+          createJsonResponse(status, {
+            user: { id: 'user-1', roles: ['editor'], instanceId: 'instance-1' },
+          })
+        );
+      });
+
+      expect(screen.getByTestId('user-roles').textContent).toBe(roles);
+      expect(getEffectiveAccessInvalidationGeneration()).toBe(
+        accessGenerationBeforeResume + invalidations
+      );
+      expect(getEffectiveAccessRevalidationGeneration()).toBe(
+        revalidationBeforeResume + revalidations
+      );
     } finally {
       if (originalVisibilityStateDescriptor) {
         Object.defineProperty(document, 'visibilityState', originalVisibilityStateDescriptor);
@@ -1138,7 +1181,7 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(clearIntervalSpy).toHaveBeenCalledWith(7_777));
   });
 
-  it('does not start a second silent revalidation while a visibility-triggered refresh is still in flight', async () => {
+  it('joins an in-flight session refresh and revalidates access once for repeated visibility events', async () => {
     let visibilityState: DocumentVisibilityState = 'hidden';
     let resolveSecondFetch: ((response: Response) => void) | null = null;
     const originalVisibilityStateDescriptor = Object.getOwnPropertyDescriptor(
@@ -1185,6 +1228,8 @@ describe('AuthProvider', () => {
         expect(screen.getByTestId('user-id').textContent).toBe('user-1');
       });
 
+      const revalidationBeforeResume = getEffectiveAccessRevalidationGeneration();
+      fireEvent.click(screen.getByRole('button', { name: 'refresh-session' }));
       visibilityState = 'visible';
       await act(async () => {
         document.dispatchEvent(new Event('visibilitychange'));
@@ -1210,6 +1255,7 @@ describe('AuthProvider', () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(getEffectiveAccessRevalidationGeneration()).toBe(revalidationBeforeResume + 1);
     } finally {
       if (originalVisibilityStateDescriptor) {
         Object.defineProperty(document, 'visibilityState', originalVisibilityStateDescriptor);

@@ -45,7 +45,8 @@ export const resolveContentItemOwnerPrincipal = (item: {
 export const assertActiveOwnershipTarget = async (
   client: Parameters<Parameters<typeof withInstanceScopedDb>[1]>[0],
   instanceId: string,
-  target: IamContentOwnerPrincipal
+  target: IamContentOwnerPrincipal,
+  allowTechnicalAccount = true
 ): Promise<void> => {
   const result =
     target.type === 'account'
@@ -56,6 +57,7 @@ export const assertActiveOwnershipTarget = async (
              AND soft_deleted_at IS NULL
              AND permanently_deleted_at IS NULL
              AND deletion_lifecycle_state = 'active'
+             ${allowTechnicalAccount ? '' : 'AND is_technical_account = FALSE'}
            ) AS is_active
            FROM iam.accounts
            WHERE instance_id = $1

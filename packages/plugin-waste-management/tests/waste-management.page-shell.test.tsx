@@ -238,7 +238,8 @@ describe('WasteManagementPage shell', () => {
     expect(publicCalendarLink.getAttribute('href')).toBe(
       'https://bb-prignitz.abfallkalender.smart-village.app/'
     );
-    expect(publicCalendarLink.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(publicCalendarLink.hasAttribute('target')).toBe(false);
+    expect(publicCalendarLink.getAttribute('rel')).toBe('noreferrer');
     expect(screen.queryByRole('button', { name: 'change-search' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'change-status' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'change-shift-context' })).toBeNull();

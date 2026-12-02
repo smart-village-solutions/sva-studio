@@ -229,6 +229,7 @@ export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
                   canCreateShift={canCreateShift}
                   tourName={props.tour?.name}
                   locale={locale}
+                  onNavigate={() => props.onOpenChange(false)}
                   pt={pt}
                 />
               ))}

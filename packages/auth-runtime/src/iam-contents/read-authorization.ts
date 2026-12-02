@@ -31,6 +31,8 @@ const buildReadActionForContentType = (contentType: string | undefined): Content
       return 'vouchers.read';
     case 'surveys.survey':
       return 'surveys.read';
+    case 'static-pages.page':
+      return 'static-pages.read';
     default:
       return 'content.read';
   }

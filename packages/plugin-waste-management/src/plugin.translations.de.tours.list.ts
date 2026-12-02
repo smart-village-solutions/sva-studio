@@ -16,7 +16,6 @@ export const wasteManagementPluginTranslationsDEToursList = {
     createAnotherShift: 'Tourbezogenen Ausweichtermin anlegen',
     shiftDate: 'Diesen Termin verschieben',
     shiftDateAccessible: 'Termin {{date}} der Tour {{name}} verschieben',
-    opensInNewTab: 'Öffnet in neuem Tab',
     openAssignmentsAccessible: 'Zugeordnete Abholpunkte für {{name}} bearbeiten ({{count}})',
     changeStatusAccessible: 'Status der Tour {{name}} ändern',
     edit: 'Bearbeiten',

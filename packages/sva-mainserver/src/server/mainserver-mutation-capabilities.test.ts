@@ -24,6 +24,7 @@ describe('Mainserver mutation capabilities', () => {
     expect(isMainserverMutationCapabilityEnabled('news.update')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('surveys.create')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('tours.update')).toBe(true);
+    expect(isMainserverMutationCapabilityEnabled('tours.delete')).toBe(true);
     expect(getEnabledMainserverMutationCapabilities()).toContain('tours.update');
   });
 

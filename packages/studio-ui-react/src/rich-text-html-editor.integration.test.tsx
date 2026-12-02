@@ -26,13 +26,22 @@ const labels = {
 function ControlledEditor({
   onChange,
   initialValue = '<p>Alpha Beta</p>',
-}: Readonly<{ onChange?: (value: string) => void; initialValue?: string }>) {
+  preserveMarkup = false,
+  disabled = false,
+}: Readonly<{
+  onChange?: (value: string) => void;
+  initialValue?: string;
+  preserveMarkup?: boolean;
+  disabled?: boolean;
+}>) {
   const [value, setValue] = React.useState(initialValue);
 
   return (
     <RichTextHtmlEditor
       id="integration-editor"
       value={value}
+      preserveMarkup={preserveMarkup}
+      disabled={disabled}
       onChange={(nextValue) => {
         setValue(nextValue);
         onChange?.(nextValue);
@@ -144,5 +153,50 @@ describe('RichTextHtmlEditor integration', () => {
     const normalizedHtml = onChange.mock.lastCall?.[0];
     expect(normalizedHtml).toContain('<h2>Überschrift</h2>');
     expect(normalizedHtml).not.toContain('data-unsupported');
+  });
+
+  it('displays existing markup that the editor cannot preserve as read-only source', () => {
+    const initialValue = '<h1>Bestehende Überschrift</h1>';
+    const onChange = vi.fn();
+    render(<ControlledEditor preserveMarkup initialValue={initialValue} onChange={onChange} />);
+
+    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'HTML' });
+    expect(source.value).toBe(initialValue);
+    expect(source.readOnly).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the HTML draft when switching to WYSIWYG would discard markup', async () => {
+    const onChange = vi.fn();
+    render(<ControlledEditor preserveMarkup initialValue="" onChange={onChange} />);
+    const editor = await screen.findByRole('textbox');
+    expect(editor.getAttribute('contenteditable')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'HTML' });
+    const draft = '<h1>Neue Überschrift</h1>';
+    fireEvent.change(source, { target: { value: draft } });
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+
+    expect(screen.getByRole('textbox', { name: 'HTML' })).toBe(source);
+    expect(source.value).toBe(draft);
+    expect(source.readOnly).toBe(false);
+    expect(onChange).toHaveBeenLastCalledWith(draft);
+
+    const supportedDraft = '<p>Neuer Absatz</p>';
+    fireEvent.change(source, { target: { value: supportedDraft } });
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'HTML' })).toBeNull());
+    expect(screen.getByRole('textbox').querySelector('p')?.textContent).toBe('Neuer Absatz');
+    expect(onChange).toHaveBeenLastCalledWith(supportedDraft);
+  });
+
+  it('keeps supported markup in the visual editor when editing is disabled', () => {
+    render(<ControlledEditor preserveMarkup disabled />);
+
+    const editor = screen.getByRole('textbox');
+    expect(editor.textContent).toBe('Alpha Beta');
+    expect(editor.getAttribute('contenteditable')).toBe('false');
   });
 });

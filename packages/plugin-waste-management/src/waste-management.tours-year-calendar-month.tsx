@@ -5,22 +5,15 @@ import {
 } from './waste-management.tours-year-calendar-day.js';
 
 export const TourYearCalendarMonth = ({
-  monthIndex,
-  year,
   highlightedDays,
   emptyMessage,
-  tourId,
-  search,
-  canCreateShift,
-  tourName,
-  locale,
-  pt,
+  ...dayProps
 }: Omit<CalendarDayProps, 'day' | 'occurrence' | 'layout'> &
   Readonly<{
     highlightedDays: ReadonlyMap<number, CalendarOccurrence>;
     emptyMessage: string | undefined;
   }>) => {
-  const dayProps = { monthIndex, year, tourId, search, canCreateShift, tourName, locale, pt };
+  const { monthIndex, year, locale, pt } = dayProps;
   const first = new Date(Date.UTC(year, monthIndex, 1));
   const startWeekday = (first.getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();

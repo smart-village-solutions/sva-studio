@@ -38,7 +38,7 @@ describe.each(profiles)(
     const source = readFileSync(resolve(process.cwd(), composeFile), 'utf8');
     const contract = studioIngressContracts[environment];
 
-    it('keeps Traefik v1 and v2 labels equivalent without coupling them to the tenant registry', () => {
+    it('keeps the same explicit hosts in both Traefik labels without coupling them to the tenant registry', () => {
       const v1Hosts = parseV1Hosts(readLabel(source, 'traefik.frontend.rule'));
       const v2Hosts = parseV2Hosts(readLabel(source, `traefik.http.routers.${router}.rule`));
 
@@ -58,6 +58,32 @@ describe.each(profiles)(
       expect(source).toContain(`traefik.http.routers.${router}.tls=true`);
       expect(source).toContain(`traefik.http.routers.${router}.tls.certresolver=default`);
       expect(source).not.toContain('HostRegexp');
+    });
+
+    it('excludes sensitive path segments for every Studio host', () => {
+      const hosts = parseV1Hosts(readLabel(source, 'traefik.frontend.rule'));
+      const rule = readLabel(source, `traefik.http.routers.${router}.rule`);
+      const hostRule = hosts.map((host) => `Host(\`${host}\`)`).join(' || ');
+      const prefix = `(${hostRule}) && `;
+      expect(rule.startsWith(prefix)).toBe(true);
+      const matcher = rule.slice(prefix.length).match(/^!PathRegexp\(`\(\?i\)([^`]+)`\)$/u);
+
+      const pattern = matcher?.[1];
+      if (!pattern) throw new Error('Studio path exclusion is missing');
+      const path = new RegExp(pattern.replace('\\z', '$'), 'iu');
+      for (const blocked of ['/.env', '/api/v1/.env', '/api/.ENV.local', '/nested/.git/config']) {
+        expect(path.test(blocked)).toBe(true);
+      }
+      for (const allowed of [
+        '/health/ready',
+        '/auth/login',
+        '/.well-known/acme-challenge/token',
+        '/api/.github',
+        '/api/.envelope',
+        '/assets/config.env',
+      ]) {
+        expect(path.test(allowed)).toBe(false);
+      }
     });
 
     it('binds the live app service to the selected non-sensitive config revision', () => {

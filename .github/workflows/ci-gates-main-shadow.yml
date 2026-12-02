@@ -416,7 +416,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: smart-village-solutions/sva-studio_plugin-application-overview/.github/workflows/quality.yml@46b261d9ad1f46db66228f68cc4a0eb50ae6bc1e
+    uses: smart-village-solutions/sva-studio_plugin-application-overview/.github/workflows/quality.yml@310610b6adc32d3599a483e1d36f37e1055d4cdc
     with:
-      plugin-ref: 46b261d9ad1f46db66228f68cc4a0eb50ae6bc1e
+      plugin-ref: 310610b6adc32d3599a483e1d36f37e1055d4cdc
       studio-ref: ${{ github.sha }}

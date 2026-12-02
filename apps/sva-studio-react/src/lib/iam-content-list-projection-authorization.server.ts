@@ -5,7 +5,9 @@ import {
   type EffectivePermission,
 } from '@sva/iam-core';
 import {
+  authorizeContentPrimitiveForUser,
   type AuthenticatedRequestContext,
+  readConfiguredPluginTenantAccess,
   readMainserverScopeResolverMode,
   resolveActorAccountIdWithProvision,
   resolveEffectivePermissions,
@@ -164,6 +166,20 @@ export const authorizeRequestedTypes = async (
   const allowedTypes: string[] = [];
   let sawForbidden = false;
   for (const contentType of effectiveTypes) {
+    if (contentType === 'static-pages.page') {
+      const moduleAccess = await readConfiguredPluginTenantAccess(instanceId, 'static-pages');
+      const access = moduleAccess.allowed
+        ? await authorizeContentPrimitiveForUser({
+            ctx,
+            action: 'static-pages.read',
+            resource: { contentType },
+            permissions: resolvedPermissions.permissions,
+          })
+        : undefined;
+      if (access?.ok) allowedTypes.push(contentType);
+      else sawForbidden = true;
+      continue;
+    }
     const decision = evaluateAuthorizeDecision(
       buildTypeAuthorizeRequest(instanceId, contentType, ctx.activeOrganizationId),
       resolvedPermissions.permissions
@@ -220,10 +236,11 @@ const resolveItemAccess = (
       : {}),
   }));
   const canUpdate =
-    evaluateAuthorizeDecision(updateRequest, permissions).allowed ||
-    ((item.authorizationMode === 'credential_visible_compatibility' ||
-      readMainserverScopeResolverMode() !== 'automatic') &&
-      evaluateAuthorizeDecision(updateRequest, compatibilityPermissions).allowed);
+    item.contentType !== 'static-pages.page' &&
+    (evaluateAuthorizeDecision(updateRequest, permissions).allowed ||
+      ((item.authorizationMode === 'credential_visible_compatibility' ||
+        readMainserverScopeResolverMode() !== 'automatic') &&
+        evaluateAuthorizeDecision(updateRequest, compatibilityPermissions).allowed));
 
   return canUpdate
     ? {

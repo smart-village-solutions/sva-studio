@@ -1,8 +1,8 @@
 # Statische Seiten im Studio
 
-Unter **Datenverwaltung → Statische Seiten** stehen die öffentlichen HTML-Seiten der ausgewählten Kommune. Die Tabelle zeigt eine Zeile pro Variante. Der Seitenschlüssel und **Öffnen** führen zur Variante derselben Zeile. Die aktuellste Variante ist gekennzeichnet.
+Unter **Inhalte → Statische Seiten** stehen die öffentlichen HTML-Seiten der ausgewählten Kommune. Die Varianten sind auch in **Alle Inhalte** sichtbar. Jede Zeile öffnet die konkrete Variante. Mit einer Mindest-App-Version steht diese beim Seitenschlüssel. Die Variantenübersicht aus der Detailansicht kennzeichnet zusätzlich die aktuellste Variante.
 
-**Statische Seite erstellen** öffnet einen Onepager mit Seitenschlüssel, Rich-Text-Inhalt, Vorschau und optionaler Mindest-App-Version. Eine leere Mindest-App-Version erzeugt die Standardvariante. Durch die Veröffentlichung wird die Seite im Mainserver öffentlich abrufbar. Die App-Navigation oder Fachfunktion verlinkt weiterhin über den Seitenschlüssel.
+**Inhalt erstellen → Statische Seiten** öffnet einen Onepager mit Seitenschlüssel, Rich-Text-Inhalt, Vorschau und optionaler Mindest-App-Version. Eine leere Mindest-App-Version erzeugt die Standardvariante. Durch die Veröffentlichung wird die Seite im Mainserver öffentlich abrufbar. Die App-Navigation oder Fachfunktion verlinkt weiterhin über den Seitenschlüssel.
 
 ## Detailansicht
 

@@ -1390,4 +1390,4 @@ Das SSF-Plugin stellt die beiden geschützten Routen, lokale WebCrypto-Funktione
 
 ## Statische Seiten
 
-Das optionale Plugin `static-pages` verantwortet Tabelle, Onepager und Detailtabs. Der Host autorisiert Aktionen, speichert ausschließlich Studio-Zuordnung und Historie und vermittelt HTML-Operationen an den typisierten Mainserver-Adapter. [Fachreferenz](../reference/static-pages.md)
+Das optionale Plugin `static-pages` verantwortet Variantenübersicht, Onepager und Detailtabs. Der Host projiziert die Metadaten der Mainserver-Varianten für die gemeinsame Inhaltsliste und speichert Studio-Zuordnung und Historie. Er autorisiert Aktionen und vermittelt HTML-Operationen an den typisierten Mainserver-Adapter. [Fachreferenz](../reference/static-pages.md)

@@ -39,6 +39,7 @@ const MAIN_SERVER_CONTENT_TYPES = new Set([
   'projects.project',
   'vouchers.voucher',
   'jobs.job',
+  'static-pages.page',
 ]);
 
 export const resolveRowAccess = (
@@ -194,12 +195,16 @@ export const useContentColumns = ({
             <StudioTableValueAction asChild emphasis="primary">
               <Link
                 to={item.editPath}
-                aria-label={t(
-                  access.canUpdate
-                    ? 'content.actions.editTitle'
-                    : 'content.actions.openReadOnlyTitle',
-                  { title: item.title }
-                )}
+                aria-label={
+                  item.contentType === 'static-pages.page'
+                    ? undefined
+                    : t(
+                        access.canUpdate
+                          ? 'content.actions.editTitle'
+                          : 'content.actions.openReadOnlyTitle',
+                        { title: item.title }
+                      )
+                }
               >
                 {item.title}
               </Link>
@@ -232,7 +237,8 @@ export const useContentColumns = ({
       {
         id: 'createdAt',
         header: t('content.table.headerCreated'),
-        cell: (item) => formatDateTime(item.createdAt),
+        cell: (item) =>
+          item.createdAt ? formatDateTime(item.createdAt) : t('content.table.notAvailable'),
         sortable: true,
         sortLabel: t('content.table.headerCreated'),
         sortValue: (item) => item.createdAt,

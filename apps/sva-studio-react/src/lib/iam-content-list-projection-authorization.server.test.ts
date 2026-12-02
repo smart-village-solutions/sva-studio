@@ -18,6 +18,40 @@ const state = getProjectionTestState();
 describe('content projection authorization and blocking', () => {
   registerProjectionFixture();
 
+  it('refuses to load static pages without the tenant module', async () => {
+    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: false });
+    const response = await listProjectedContents(ctx, {
+      page: 1,
+      pageSize: 25,
+      type: 'static-pages.page',
+      sortBy: 'updatedAt',
+      sortDirection: 'desc',
+    });
+
+    expect(response.status).toBe(403);
+    expect(state.readConfiguredPluginTenantAccess).toHaveBeenCalledWith(
+      ctx.user.instanceId,
+      'static-pages'
+    );
+    expect(state.authorizeContentPrimitiveForUser).not.toHaveBeenCalled();
+    expect(state.listSvaMainserverStaticPages).not.toHaveBeenCalled();
+  });
+
+  it('uses the same collection read permission as the static pages editor', async () => {
+    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
+    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: false, status: 403 });
+    const response = await refreshProjectedContents(ctx, { visibleTypes: ['static-pages.page'] });
+
+    expect(response.status).toBe(403);
+    expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'static-pages.read',
+        resource: { contentType: 'static-pages.page' },
+      })
+    );
+    expect(state.listSvaMainserverStaticPages).not.toHaveBeenCalled();
+  });
+
   it('uses the tenant-bound actor lookup without provisioning accounts', async () => {
     await expect(resolveProjectionActorAccountId({
       ctx,

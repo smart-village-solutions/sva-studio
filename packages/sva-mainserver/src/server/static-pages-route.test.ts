@@ -290,11 +290,17 @@ describe('static page authorization', () => {
 });
 
 describe('Studio metadata after a static page write', () => {
-  const update = () =>
-    dispatch(request('/8', 'PATCH', { baseline: page.fingerprint, content: page.content }));
+  const update = (onConfirmedMutation?: (instanceId: string) => Promise<void>) =>
+    dispatch(
+      request('/8', 'PATCH', { baseline: page.fingerprint, content: page.content }),
+      onConfirmedMutation
+    );
 
   it('records history after Mainserver confirms the update', async () => {
-    expect(await (await update())?.json()).toMatchObject({ data: { status: 'saved' } });
+    const invalidateProjection = vi.fn(async () => {});
+    expect(await (await update(invalidateProjection))?.json()).toMatchObject({
+      data: { status: 'saved' },
+    });
     expect(mocks.provider).toHaveBeenCalledOnce();
     expect(mocks.provider.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.record.mock.invocationCallOrder[0]
@@ -305,6 +311,10 @@ describe('Studio metadata after a static page write', () => {
         variantId: '8',
         mutationRef: expect.any(String),
       })
+    );
+    expect(invalidateProjection).toHaveBeenCalledExactlyOnceWith('stadt-a');
+    expect(invalidateProjection.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mocks.record.mock.invocationCallOrder[0]
     );
   });
 
@@ -348,9 +358,13 @@ describe('Studio metadata after a static page write', () => {
   });
 
   it('does not record a history event or repeat the write when Mainserver times out', async () => {
+    const invalidateProjection = vi.fn(async () => {});
     mocks.provider.mockRejectedValueOnce(new Error('timeout'));
-    expect(await (await update())?.json()).toEqual({ data: { status: 'unconfirmed' } });
+    expect(await (await update(invalidateProjection))?.json()).toEqual({
+      data: { status: 'unconfirmed' },
+    });
     expect(mocks.provider).toHaveBeenCalledOnce();
     expect(mocks.record).not.toHaveBeenCalled();
+    expect(invalidateProjection).not.toHaveBeenCalled();
   });
 });

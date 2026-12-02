@@ -28,10 +28,11 @@ import {
 } from './iam-content-list-projection-repository-sql.server.js';
 
 const globalMutationScopeKey = '__mainserver_global_mutation__';
+type ProjectionTypeScope = Pick<ContentProjectionSyncTarget, 'instanceId' | 'contentType'>;
 
 const reserveProjectionGeneration = async (
   client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget
+  target: ProjectionTypeScope
 ): Promise<string> => {
   const result = await client.query<{ generation: string }>(reserveProjectionGenerationSql, [
     target.instanceId,
@@ -45,7 +46,7 @@ const reserveProjectionGeneration = async (
 
 export const lockMainserverProjectionType = async (
   client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget
+  target: ProjectionTypeScope
 ): Promise<void> => {
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));', [
     `mainserver-projection:${target.instanceId}`,
@@ -88,7 +89,7 @@ export const hasNewerMainserverProjectionSuccess = async (
 
 export const markMainserverGlobalMutationSucceeded = async (
   client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget
+  target: ProjectionTypeScope
 ): Promise<void> => {
   await withProjectionSchemaModeRetry(target, 'sync-state', async () => {
     if ((await loadProjectionSyncStateSchemaMode(client, target.instanceId)) !== 'scoped') return;
@@ -108,21 +109,18 @@ export const markMainserverGlobalMutationSucceeded = async (
   });
 };
 
-export const invalidateOtherMainserverProjectionSnapshots = async (
+export const invalidateMainserverProjectionSnapshots = async (
   client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget
+  target: ProjectionTypeScope,
+  retainedScopeKey?: string
 ): Promise<void> => {
   await withProjectionSchemaModeRetry(target, 'sync-state', async () => {
     const schemaMode = await loadProjectionSyncStateSchemaMode(client, target.instanceId);
+    const keepScope = schemaMode === 'scoped' && retainedScopeKey;
     await client.query(
-      schemaMode === 'scoped' ? scopedSnapshotInvalidationSql : legacySnapshotInvalidationSql,
-      schemaMode === 'scoped'
-        ? [
-            target.instanceId,
-            target.contentType,
-            buildMainserverSyncScopeKey(target),
-            globalMutationScopeKey,
-          ]
+      keepScope ? scopedSnapshotInvalidationSql : legacySnapshotInvalidationSql,
+      keepScope
+        ? [target.instanceId, target.contentType, keepScope, globalMutationScopeKey]
         : [target.instanceId, target.contentType]
     );
   });

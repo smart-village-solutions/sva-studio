@@ -144,6 +144,8 @@ export const loadProjectionPage = async (
           projection.source_system <> 'mainserver'
           OR projection.projection_scope_key = ANY($${params.length}::text[])
         )`);
+      } else {
+        conditions.push(`projection.content_type <> 'static-pages.page'`);
       }
 
       const result = await client.query<ProjectionRow>(
@@ -210,7 +212,10 @@ WHERE ${conditions.join('\n  AND ')};
       );
       const offset = Math.max(0, (query.page - 1) * query.pageSize);
       return {
-        items: (selection === 'all' ? filteredRows : filteredRows.slice(offset, offset + query.pageSize)).map(mapProjectionRow),
+        items: (selection === 'all'
+          ? filteredRows
+          : filteredRows.slice(offset, offset + query.pageSize)
+        ).map(mapProjectionRow),
         total: filteredRows.length,
       };
     });

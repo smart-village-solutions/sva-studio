@@ -35,6 +35,7 @@ const fixture = vi.hoisted(() => {
     queryError: false,
     locationState: {} as Record<string, unknown>,
     canCreate: false,
+    canRead: false,
     search: {} as { sourceId?: string },
   };
 });
@@ -65,7 +66,10 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/plugin-sdk')>()),
-  resolveStandardContentAccessCapabilities: () => ({ canCreate: fixture.canCreate }),
+  resolveStandardContentAccessCapabilities: () => ({
+    canCreate: fixture.canCreate,
+    canRead: fixture.canRead,
+  }),
 }));
 vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/studio-ui-react')>()),
@@ -155,6 +159,7 @@ afterEach(() => {
   fixture.queryError = false;
   fixture.locationState = {};
   fixture.canCreate = false;
+  fixture.canRead = false;
   fixture.detail.canEditHtml = true;
   fixture.detail.variants[1].canDelete = true;
   fixture.detail.canCopy = true;
@@ -474,6 +479,9 @@ it('displays the overview loading and retry states and only offers creation when
   fixture.queryState = 'loading';
   const view = render(<StaticPagesList />);
   expect(screen.getByText('static-pages.loading')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'static-pages.actions.create' })).toBeNull();
+  fixture.canRead = true;
+  view.rerender(<StaticPagesList />);
   expect(
     screen.getByRole('link', { name: 'static-pages.actions.create' }).getAttribute('href')
   ).toBe('/admin/static-pages/new');

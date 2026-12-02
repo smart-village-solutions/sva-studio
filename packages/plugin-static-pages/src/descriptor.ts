@@ -14,19 +14,26 @@ const contribution = createStandardContentPluginContribution({
   editorBindingKey: 'staticPagesCreate',
 });
 
+const createActions = ['static-pages.read', 'static-pages.create'] as const;
+
 export const pluginStaticPages = createStandardContentPluginDefinition({
   pluginId: 'static-pages',
   displayName: 'Statische Seiten',
   contribution: {
     ...contribution,
-    // These pages are listed by the StaticContent endpoint outside the unified IAM projection.
+    // Keep the variant table for direct links and navigation from the editor.
     adminResources: contribution.adminResources.map((resource) => ({
       ...resource,
       capabilities: { list: { dedicatedRoute: true } },
-    })),
-    contentTypes: contribution.contentTypes.map((definition) => ({
-      ...definition,
-      studioContentType: undefined,
+      permissions: { ...resource.permissions, create: createActions },
+      accessRequirements: {
+        ...resource.accessRequirements,
+        create: {
+          kind: 'tenant',
+          moduleId: 'static-pages',
+          actions: { mode: 'allOf', values: createActions },
+        },
+      },
     })),
   },
   translations,

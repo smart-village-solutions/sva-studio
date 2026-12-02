@@ -112,7 +112,7 @@ export const StaticPagesList = () => {
     readSessionAccessSnapshot,
     readSessionAccessSnapshot
   );
-  const canCreate = resolveStandardContentAccessCapabilities('static-pages', access, {}).canCreate;
+  const { canRead, canCreate } = resolveStandardContentAccessCapabilities('static-pages', access, {});
   const [search, setSearch] = useState('');
   const [versionFilter, setVersionFilter] = useState<VersionFilter>('all');
   const query = useStudioTableQuery(['static-pages'], list);
@@ -126,7 +126,7 @@ export const StaticPagesList = () => {
     <StudioOverviewPageTemplate
       title={pt('navigation.title')}
       primaryAction={
-        canCreate ? (
+        canRead && canCreate ? (
           <Button asChild>
             <Link to="/admin/static-pages/new">{pt('actions.create')}</Link>
           </Button>

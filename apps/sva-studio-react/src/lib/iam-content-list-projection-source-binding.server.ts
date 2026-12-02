@@ -16,6 +16,7 @@ import type {
 import {
   GENERIC_ITEMS_CONTENT_TYPE,
   hasNextProjectionPage,
+  loadStaticPageProjection,
   mainserverProjectionPageLoaders,
   registeredGenericItemContentTypes,
   toProjectionPrincipalContext,
@@ -273,10 +274,14 @@ export const loadMainserverProjectionPage = async (
       'Kein Instanzkontext für diese Inhalte vorhanden.'
     );
   }
+  if (target.contentType === 'static-pages.page') {
+    return loadStaticPageProjection(target, await assertProjectionCredentialsReady(target));
+  }
+  const contentType = target.contentType;
   const refreshCredentialSource =
     pageQuery.page === 1 ? await assertProjectionCredentialsReady(target) : undefined;
   if (
-    target.contentType !== 'tours.tour' &&
+    contentType !== 'tours.tour' &&
     (process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE ?? 'slim') !== 'legacy'
   ) {
     const result = await listSvaMainserverProjection({
@@ -284,7 +289,7 @@ export const loadMainserverProjectionPage = async (
       keycloakSubject: target.keycloakSubject,
       activeOrganizationId: target.organizationId,
       ...toProjectionPrincipalContext(target),
-      contentType: target.contentType,
+      contentType,
       genericTypeOwnership: studioMainserverGenericTypeOwnership,
       includeInvisible: true,
       ...pageQuery,
@@ -313,7 +318,7 @@ export const loadMainserverProjectionPage = async (
   }
   return enrichProjectionRowsWithBindingState(target, {
     ...(refreshCredentialSource ? { refreshCredentialSource } : {}),
-    ...(await mainserverProjectionPageLoaders[target.contentType]({
+    ...(await mainserverProjectionPageLoaders[contentType]({
       target,
       pageQuery,
     })),

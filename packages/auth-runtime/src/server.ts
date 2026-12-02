@@ -235,7 +235,6 @@ export {
   readMainserverScopeResolverMode,
   type MainserverContentAuthorizationDecision,
   type MainserverContentAuthorizationMode,
-  type MainserverDataProviderAccessTarget,
   type MainserverScopeResolverMode,
 } from './iam-contents/mainserver-content-authorization.js';
 export { buildMainserverContentMutation } from './iam-contents/mainserver-content-mutation-input.js';

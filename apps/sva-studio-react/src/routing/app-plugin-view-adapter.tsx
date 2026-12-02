@@ -11,6 +11,7 @@ import { useOrganizationContext } from '../hooks/use-organization-context';
 import { t } from '../i18n';
 import { studioBuildTimeRegistry } from '../lib/plugins';
 import { useAuth } from '../providers/auth-provider';
+import { useEffectiveAccess } from '../providers/effective-access-provider';
 import { ContentEditorLeaveBoundary } from './content-editor-leave-boundary';
 import {
   MainserverPrincipalBoundary,
@@ -57,13 +58,19 @@ const CategoriesRoutePage = ({ Page }: Readonly<{ Page: PluginViewComponent }>) 
 };
 
 const TourDetailRoute = ({ Page }: { Page: PluginViewComponent }) => {
-  const { enabledActions } = useMainserverMutationCapabilities();
+  const { enabledActions, isLoading } = useMainserverMutationCapabilities();
+  const { isCurrent } = useEffectiveAccess();
   const principal = useMainserverPrincipalControl();
+  const authorizationPending =
+    !isCurrent ||
+    isLoading ||
+    (principal.kind === 'unavailable' && principal.reason === 'context_loading');
   return (
     <ContentEditorLeaveBoundary protectContextChanges>
       <Page
         canUpdate={enabledActions.includes('tours.update')}
         canDelete={enabledActions.includes('tours.delete')}
+        authorizationPending={authorizationPending}
         principalControl={principal.kind === 'ready' ? principal.control : undefined}
       />
     </ContentEditorLeaveBoundary>

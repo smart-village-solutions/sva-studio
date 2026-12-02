@@ -153,11 +153,13 @@ export function TourStatusActions({
 export function TourDeleteDialog({
   tour,
   allowed,
+  disabled,
   pt,
   lifecycle,
 }: {
   tour?: { name?: string | null };
   allowed: boolean;
+  disabled: boolean;
   pt: Translator;
   lifecycle: Lifecycle;
 }) {
@@ -170,13 +172,13 @@ export function TourDeleteDialog({
         name: tour?.name || pt('title'),
       })}
       confirmLabel={pt('actions.delete')}
-      confirmDisabled={Boolean(confirmedImpact?.hasSharedStops)}
+      confirmDisabled={disabled || Boolean(confirmedImpact?.hasSharedStops)}
       pendingLabel={pt('deleting')}
       cancelLabel={pt('cancel')}
       pending={pending}
       errorMessage={failed ? pt('lifecycleUnconfirmed') : null}
       onConfirm={() => {
-        if (allowed) void lifecycle.change();
+        if (allowed && !disabled) void lifecycle.change();
       }}
       onCancel={closeDelete}
     >

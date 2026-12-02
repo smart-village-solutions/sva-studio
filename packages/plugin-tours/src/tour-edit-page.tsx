@@ -34,6 +34,7 @@ type EditProps = {
   id: string;
   principalControl: MainserverPrincipalControlModel;
   canSave: boolean;
+  canEditDraft: boolean;
   lifecyclePending: boolean;
   actions: (disabled?: boolean) => ReactNode;
   feedback: ReactNode;
@@ -83,6 +84,7 @@ type EditFormProps = Pick<
   EditProps,
   | 'principalControl'
   | 'canSave'
+  | 'canEditDraft'
   | 'lifecyclePending'
   | 'actions'
   | 'feedback'
@@ -100,13 +102,14 @@ function useEditTourForm({
   snapshot,
   principalControl,
   canSave,
+  canEditDraft,
   onSaved,
   onDraftChange,
 }: EditFormProps) {
   const { tour, contextBinding } = snapshot;
   const [stops, setStops] = useState(() => editableStops(tour));
   const markAudioChanged: () => void = () => save.markChanged();
-  const audio = useTourAudio(tour, canSave, markAudioChanged);
+  const audio = useTourAudio(tour, canEditDraft, markAudioChanged);
   const targets = [tourAudioTarget, ...stops.map(({ key }) => key)];
   const syncReferences = audio.shouldSync(targets);
   const referencesReady = audio.referenceStatus === 'ready';
@@ -146,7 +149,7 @@ function useEditTourForm({
 }
 
 function EditForm(props: EditFormProps) {
-  const { snapshot, saved, canSave, principalControl, activeTab, setActiveTab } = props;
+  const { snapshot, saved, canEditDraft, principalControl, activeTab, setActiveTab } = props;
   const { tour } = snapshot;
   const pt = usePluginTranslation('tours');
   const { audio, stops, setStops, save, lockedAudioStops, maySave } = useEditTourForm(props);
@@ -178,8 +181,8 @@ function EditForm(props: EditFormProps) {
       >
         {error ? <StudioErrorState>{pt(error)}</StudioErrorState> : null}
         {saved && !dirty ? <p role="status">{pt('saved')}</p> : null}
-        {canSave ? <TourAudioReferenceStatus editor={audio} /> : null}
-        <fieldset disabled={disabled || referenceSyncPending || !canSave}>
+        {canEditDraft ? <TourAudioReferenceStatus editor={audio} /> : null}
+        <fieldset disabled={disabled || referenceSyncPending || !canEditDraft}>
           <TourEditTabs
             tour={tour}
             principal={principal}

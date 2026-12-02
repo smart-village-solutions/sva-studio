@@ -25,6 +25,16 @@ export type { MePermissionsResponse };
 
 const effectiveAccessLogger = createOperationLogger('effective-access-provider', 'debug');
 
+const sortPermissionFields = (_key: string, value: unknown): unknown => {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  const fields = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.keys(fields)
+      .sort()
+      .map((key) => [key, fields[key]])
+  );
+};
+
 const getPermissionContinuityKey = (
   payload: MePermissionsResponse,
   userId: string,
@@ -47,7 +57,9 @@ const getPermissionContinuityKey = (
   }
 
   // Time-limited grants can change without a revision bump.
-  const grants = payload.permissions.map((permission) => JSON.stringify(permission)).sort();
+  const grants = payload.permissions
+    .map((permission) => JSON.stringify(permission, sortPermissionFields))
+    .sort();
   return JSON.stringify([revision.instanceRevision, revision.userRevision, grants]);
 };
 

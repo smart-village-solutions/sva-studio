@@ -83,35 +83,19 @@ export const breadcrumbRoutes: ReadonlyArray<
   },
   {
     pattern: /^\/admin\/news\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('news.editor.createTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('news.editor.createTitle')),
   },
   {
     pattern: /^\/admin\/news\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('news.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('news.editor.editTitle')),
   },
   {
     pattern: /^\/admin\/events\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('events.editor.createTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('events.editor.createTitle')),
   },
   {
     pattern: /^\/admin\/events\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('events.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('events.editor.editTitle')),
   },
   {
     pattern: /^\/admin\/poi\/new$/,

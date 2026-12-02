@@ -104,6 +104,7 @@ export const handlePublicWasteIcalRequest = async (input: {
     const body = renderPublicWasteIcal({
       calendarName: readPublicWasteCalendarName(url),
       calendarDescription: `Abholort: ${selectionSummary}`,
+      location: selectionSummary,
       events: filteredEntries.map((entry) => {
         const description = buildPublicWasteIcalEventDescription(entry);
         const reminderSlot = reminderSlotSelections.get(entry.fractionId);

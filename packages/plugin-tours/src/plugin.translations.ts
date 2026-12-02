@@ -29,6 +29,7 @@ export const toursTranslations = {
       coordinatesInvalid:
         'Geben Sie vollständige und gültige Koordinatenpaare ein. Eine Route braucht mindestens zwei Punkte.',
       basis: 'Basis',
+      editorTabs: 'Tourenbereiche',
       principal: 'Anlegen als',
       personal: 'Persönlich',
       tourDescription: 'Beschreibung',
@@ -153,6 +154,7 @@ export const toursTranslations = {
       coordinatesInvalid:
         'Enter complete, valid coordinate pairs. A route needs at least two points.',
       basis: 'Basics',
+      editorTabs: 'Tour sections',
       principal: 'Create as',
       personal: 'Personal',
       tourDescription: 'Description',

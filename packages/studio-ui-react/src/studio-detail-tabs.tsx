@@ -53,7 +53,8 @@ export type StudioDetailTabsProps<TTabId extends string = string> = Readonly<{
     context: Readonly<{ currentValue: TTabId; nextValue: TTabId }>
   ) => boolean | string | void;
   blockedTabChangeMessage?: string;
-  keepMounted?: boolean;
+  /** Use "all" for forms that submit fields from every panel, including unvisited ones. */
+  keepMounted?: boolean | 'all';
   /** Prepare enabled panels on pointer/focus intent without changing tab activation. */
   preloadOnIntent?: boolean;
   status?: React.ReactNode;
@@ -232,7 +233,7 @@ export function StudioDetailTabs<TTabId extends string = string>({
       {visibleTabs.map((tab) => {
         const title = getTabTitle(tab);
         const description = getTabDescription(tab);
-        const shouldForceMount = keepMounted && visitedTabs.has(tab.id);
+        const shouldForceMount = keepMounted === 'all' || (keepMounted && visitedTabs.has(tab.id));
         return (
           <StudioDetailTabsPanel
             key={tab.id}

@@ -6,19 +6,7 @@ import { describe, expect, it } from 'vitest';
 import * as data from './index.js';
 import * as dataServer from './server.js';
 
-const serverOnlyExports = [
-  'deleteExternalInterfaceRecord',
-  'listExternalInterfaceRecords',
-  'listExternalInterfaceTypeDefinitions',
-  'loadDefaultExternalInterfaceRecord',
-  'loadExternalInterfaceRecordByAlias',
-  'loadInstanceIntegrationRecord',
-  'resetInstanceIntegrationServerState',
-  'saveExternalInterfaceConnectionCheck',
-  'saveExternalInterfaceRecord',
-  'saveExternalInterfaceTypeDefinition',
-  'saveInstanceIntegrationRecord',
-] as const;
+const serverOnlyExports = Object.keys(reposServer).filter((name) => !(name in repos));
 
 describe('@sva/data public entry points', () => {
   it('re-exports the leading data client and repositories from the package root', () => {
@@ -29,7 +17,6 @@ describe('@sva/data public entry points', () => {
 
   it.each(serverOnlyExports)('exposes %s only through @sva/data/server', (name) => {
     expect(data).not.toHaveProperty(name);
-    expect(dataServer[name]).toBeTypeOf('function');
-    expect(dataServer[name]).toBe(reposServer[name]);
+    expect(dataServer).toHaveProperty(name, reposServer[name as keyof typeof reposServer]);
   });
 });

@@ -16,7 +16,11 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { TourDetailContent, type TourDetailFields } from './tour-detail-content.js';
 import { TourEditPage } from './tour-edit-page.js';
-import { TourDeleteDialog, TourStatusActions, useLifecycle } from './tour-lifecycle-controls.js';
+import {
+  TourLifecycleFeedback,
+  TourStatusActions,
+  useLifecycle,
+} from './tour-lifecycle-controls.js';
 import { apiPath, summaryFields, useTourRead, type TourSummary } from './tours.pages.js';
 
 type TourDetailRecord = TourSummary & TourDetailFields;
@@ -119,7 +123,7 @@ function TourDetail({
     result.isAvailable &&
     Boolean(tour) &&
     !result.error;
-  const { editor, editorMatchesContext, onDraftChange } = useTourEditorScope(
+  const { editor, canSave, canEditDraft, onDraftChange } = useTourEditorScope(
     scope,
     mayEdit && !authorizationPending ? editControl : undefined,
     keepDuringAuthorization
@@ -137,18 +141,13 @@ function TourDetail({
     />
   );
   const lifecycleFeedback = (
-    <>
-      {lifecycle.failed && !lifecycle.deleteOpen ? (
-        <StudioErrorState>{pt('lifecycleUnconfirmed')}</StudioErrorState>
-      ) : null}
-      <TourDeleteDialog
-        tour={tour}
-        allowed={mayDelete}
-        disabled={authorizationPending}
-        pt={pt}
-        lifecycle={lifecycle}
-      />
-    </>
+    <TourLifecycleFeedback
+      tour={tour}
+      allowed={mayDelete}
+      disabled={authorizationPending}
+      pt={pt}
+      lifecycle={lifecycle}
+    />
   );
   const readOnly = (
     <StudioDetailPageTemplate title={tour?.name || pt('title')} actions={actions()}>
@@ -158,19 +157,17 @@ function TourDetail({
   );
 
   if (!editor) return readOnly;
-  const showEditorContext =
-    editorMatchesContext || (keepDuringAuthorization && editor.scope === scope);
   return (
     <TourEditPage
       key={editor.key}
       id={id}
       principalControl={editor.control}
-      canSave={editorMatchesContext}
-      canEditDraft={showEditorContext}
+      canSave={canSave}
+      canEditDraft={canEditDraft}
       lifecyclePending={lifecycle.pending || lifecycle.deleteOpen}
-      actions={editorMatchesContext ? actions : () => actions(true)}
-      feedback={showEditorContext ? lifecycleFeedback : null}
-      publicationStatus={showEditorContext ? publicationLabel(tour, pt) : undefined}
+      actions={canSave ? actions : () => actions(true)}
+      feedback={canEditDraft ? lifecycleFeedback : null}
+      publicationStatus={canEditDraft ? publicationLabel(tour, pt) : undefined}
       readOnly={readOnly}
       onDraftChange={onDraftChange}
       onSaved={() => void result.refetch()}
@@ -207,9 +204,11 @@ function useTourEditorScope(
       ? confirmedEditor.current
       : undefined;
   const editor = draftEditor ?? (control ? { key, scope, control } : retained);
+  const canSave = Boolean(control && editor?.key === key);
   return {
     editor,
-    editorMatchesContext: Boolean(control && editor?.key === key),
+    canSave,
+    canEditDraft: canSave || (keepDuringAuthorization && editor?.scope === scope),
     onDraftChange: (hasDraft: boolean) =>
       setDraftEditor((current) => (hasDraft ? (current ?? editor) : undefined)),
   };

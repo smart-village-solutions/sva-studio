@@ -2,6 +2,7 @@ import type { normalizeListSearch, usePluginTranslation } from '@sva/plugin-sdk'
 import {
   Button,
   StudioDestructiveActionDialog,
+  StudioErrorState,
   useStudioTableInvalidation,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
@@ -150,7 +151,18 @@ export function TourStatusActions({
   );
 }
 
-export function TourDeleteDialog({
+export function TourLifecycleFeedback(props: Parameters<typeof TourDeleteDialog>[0]) {
+  return (
+    <>
+      {props.lifecycle.failed && !props.lifecycle.deleteOpen ? (
+        <StudioErrorState>{props.pt('lifecycleUnconfirmed')}</StudioErrorState>
+      ) : null}
+      <TourDeleteDialog {...props} />
+    </>
+  );
+}
+
+function TourDeleteDialog({
   tour,
   allowed,
   disabled,

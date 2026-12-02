@@ -160,7 +160,7 @@ describe('tour editor during authorization checks', () => {
     );
     const confirmed = <TourDetail canUpdate principalControl={principalControl} />;
     const { rerender } = render(confirmed);
-    fireEvent.click(await screen.findByRole('tab', { name: 'media', exact: true }));
+    fireEvent.click(await screen.findByRole('tab', { name: /^media$/ }));
     const add = screen.getByRole<HTMLButtonElement>('button', { name: 'addAudio' });
     await waitFor(() => expect(add.matches(':disabled')).toBe(false));
     fireEvent.click(add);

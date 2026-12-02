@@ -141,6 +141,7 @@ describe('resolveBreadcrumbItems', () => {
   });
 
   it.each([
+    ['tours', 'Tour anlegen', 'Tour bearbeiten'],
     ['generic-items', 'Generischen Inhalt anlegen', 'Generischen Inhalt bearbeiten'],
     ['vouchers', 'Gutschein erstellen', 'Gutschein bearbeiten'],
     ['faq', 'FAQ anlegen', 'FAQ bearbeiten'],

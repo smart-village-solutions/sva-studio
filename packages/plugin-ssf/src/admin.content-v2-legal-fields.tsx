@@ -16,7 +16,10 @@ export const SsfLegalTextsEditor = (props: Props) => {
   const legal = props.value.legalTexts;
   const inherited = props.inherited?.legalTexts;
   return (
-    <StudioSection title={pt('v2.legalTexts.title')}>
+    <StudioSection
+      className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+      title={pt('v2.legalTexts.title')}
+    >
       <p className="text-sm text-muted-foreground">{pt('v2.legalTexts.sourceNotice')}</p>
       {!legal ? (
         <Button

@@ -29,7 +29,8 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
   return (
     <StudioSection title={pt('v2.branding')}>
       {(['logo', 'icon'] as const).map((purpose) => (
-        <div key={purpose} className="grid gap-4 md:grid-cols-2">
+        <fieldset key={purpose} className="grid min-w-0 gap-4 md:grid-cols-2">
+          <legend className="mb-2 font-semibold">{pt(`v2.media.${purpose}`)}</legend>
           <StudioField id={`${idBase}-ssf-v2-${purpose}-url`} label={pt(`v2.${purpose}Url`)}>
             <Input
               id={`${idBase}-ssf-v2-${purpose}-url`}
@@ -80,7 +81,7 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
               </Button>
             </div>
           ) : null}
-        </div>
+        </fieldset>
       ))}
     </StudioSection>
   );

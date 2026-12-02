@@ -1,6 +1,8 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  Checkbox,
+  Input,
   StudioFormSummary,
   StudioOverviewPageTemplate,
   StudioSection,
@@ -22,7 +24,7 @@ function TransferScope({ editor }: { editor: AccessTransferEditor }) {
   return (
     <>
       {' '}
-      <dl>
+      <dl className="grid min-w-0 gap-x-4 gap-y-2 break-words sm:grid-cols-[auto_minmax(0,1fr)] [&_code]:break-all">
         <dt>{pt('transfer.source')}</dt>
         <dd>
           {label(source)} · {source}
@@ -73,7 +75,7 @@ function ConfirmationControls({ editor }: { editor: AccessTransferEditor }) {
     <>
       <label>
         {pt('transfer.file')}{' '}
-        <input
+        <Input
           type="file"
           ref={fileInput}
           key={fileEpoch}
@@ -83,8 +85,7 @@ function ConfirmationControls({ editor }: { editor: AccessTransferEditor }) {
         />
       </label>
       <label>
-        <input
-          type="checkbox"
+        <Checkbox
           disabled={task.busy || !hasLocalKey}
           checked={confirmed}
           onChange={(e) => setConfirmed(e.target.checked)}
@@ -126,7 +127,10 @@ export const AccessTransferForm = (actor: RecordingActor) => {
         </StudioSection>
       )}
       {preview && (
-        <StudioSection title={pt('transfer.confirmTitle')}>
+        <StudioSection
+          className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+          title={pt('transfer.confirmTitle')}
+        >
           <TransferScope editor={editor} />
           <ConfirmationControls editor={editor} />
         </StudioSection>

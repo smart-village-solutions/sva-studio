@@ -87,8 +87,11 @@ export const FeedbackFields = <T extends FormValue>(props: EditorProps<T> & { pa
           </details>
         ) : null
       )}
-      <Field {...props} path={[...props.path, 'noticeHtml']} labelKey="v2.notice" kind="html" />
-      <Field {...props} path={[...props.path, 'button']} labelKey="v2.button" />
+      <fieldset className="min-w-0 space-y-4">
+        <legend className="font-semibold">{pt('v2.feedbackSubmission')}</legend>
+        <Field {...props} path={[...props.path, 'noticeHtml']} labelKey="v2.notice" kind="html" />
+        <Field {...props} path={[...props.path, 'button']} labelKey="v2.button" />
+      </fieldset>
     </StudioSection>
   );
 };

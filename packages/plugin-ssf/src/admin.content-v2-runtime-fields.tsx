@@ -1,7 +1,7 @@
 /** Compose page-owned runtime field groups without owning persistence. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@sva/studio-ui-react';
-import { useEffect, useState } from 'react';
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@sva/studio-ui-react';
+import { useEffect, useRef, useState } from 'react';
 import type { SsfV2EditorProps } from './admin.content-v2-field-control.js';
 import { BrandingFields, FeedbackFields } from './admin.content-v2-fields.js';
 import { GuestLanguages } from './admin.content-v2-guest-fields.js';
@@ -14,6 +14,10 @@ export type SsfRuntimeEditorProps = SsfV2EditorProps<SsfRuntimeContentV2Fields> 
   Readonly<{
     supportedLanguages: SsfSupportedLanguagesCatalog | null;
     existingGuestLocales?: readonly string[];
+    canFollowLinks?: boolean;
+    initialGuestLocale?: string;
+    recordingAccess?: { keys: boolean; transfer: boolean };
+    savedTenantRetention?: number | null;
     part?: 'all' | 'metadata' | 'texts' | 'feedback';
   }>;
 export type SsfGuestLanguage = SsfRuntimeContentV2Fields['guestLanguages'][number];
@@ -49,11 +53,61 @@ const errorGroup = (path: string, groups: readonly string[], page: RuntimePage):
     return groups.includes('languages') ? 'languages' : 'guests';
   return page === 'languages' || page === 'default-configuration' ? 'languages' : 'staff';
 };
+function RecordingTextSections(props: Props) {
+  const pt = usePluginTranslation('ssf');
+  const prompts = useRef<HTMLDivElement>(null);
+  const releases = useRef<HTMLDivElement>(null);
+  const goTo = (section: HTMLDivElement | null) => {
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView?.({ block: 'start' });
+  };
+  return (
+    <>
+      <nav aria-label={pt('administration.sections.wording')} className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          className="max-w-full whitespace-normal"
+          onClick={() => goTo(prompts.current)}
+        >
+          {pt('v2.recording.toPrompts')}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          className="max-w-full whitespace-normal"
+          onClick={() => goTo(releases.current)}
+        >
+          {pt('v2.legalTexts.toReleases')}
+        </Button>
+      </nav>
+      <div
+        role="region"
+        aria-label={pt('administration.recordingWording')}
+        tabIndex={-1}
+        ref={prompts}
+        className="scroll-mt-24 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <RecordingFields {...props} section="wording" />
+      </div>
+      <div
+        role="region"
+        aria-label={pt('v2.legalTexts.title')}
+        tabIndex={-1}
+        ref={releases}
+        className="scroll-mt-24 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <SsfLegalTextsEditor {...props} />
+      </div>
+    </>
+  );
+}
 const RuntimeGroup = ({ group, ...props }: PageProps & { group: string }) => {
   switch (group) {
     case 'appearance':
       return <BrandingFields {...props} />;
     case 'languages':
+      if (props.page === 'languages') return <GuestLanguages {...props} part="metadata" />;
       return (
         <>
           <StaffFields {...props} part="metadata" />
@@ -73,12 +127,7 @@ const RuntimeGroup = ({ group, ...props }: PageProps & { group: string }) => {
     case 'retention':
       return <RecordingFields {...props} section="retention" />;
     case 'wording':
-      return (
-        <>
-          <RecordingFields {...props} section="wording" />
-          <SsfLegalTextsEditor {...props} />
-        </>
-      );
+      return <RecordingTextSections {...props} />;
     case 'feedback':
       return (
         <>
@@ -93,7 +142,14 @@ const RuntimeGroup = ({ group, ...props }: PageProps & { group: string }) => {
 export const SsfRuntimeV2Editor = (props: PageProps) => {
   const pt = usePluginTranslation('ssf');
   const groups: readonly string[] = pageGroups[props.page];
-  const [selected, setSelected] = useState(groups[0]!);
+  const firstGroup = pageGroups[props.page][0];
+  const [initialGuestLocale] = useState(() => {
+    if ((props.page !== 'feedback' && props.page !== 'appearance') || typeof window === 'undefined')
+      return undefined;
+    const locale = new URLSearchParams(window.location.hash.slice(1)).get('guest');
+    return props.value.guestLanguages.find((entry) => entry.locale === locale)?.locale;
+  });
+  const [selected, setSelected] = useState<string>(initialGuestLocale ? 'guests' : firstGroup);
   useEffect(() => {
     const path = Object.keys(props.errors ?? {})[0];
     if (!path) return;
@@ -106,7 +162,7 @@ export const SsfRuntimeV2Editor = (props: PageProps) => {
         <p role="status">{pt('v2.languageCatalogUnavailable')}</p>
       ) : null}
       {groups.length === 1 ? (
-        <RuntimeGroup {...props} group={groups[0]!} />
+        <RuntimeGroup {...props} group={firstGroup} />
       ) : (
         <Tabs value={selected} onValueChange={setSelected}>
           <TabsList
@@ -120,8 +176,18 @@ export const SsfRuntimeV2Editor = (props: PageProps) => {
             ))}
           </TabsList>
           {groups.map((group) => (
-            <TabsContent key={group} value={group} forceMount hidden={selected !== group}>
-              <RuntimeGroup {...props} group={group} />
+            <TabsContent
+              key={group}
+              value={group}
+              forceMount
+              hidden={selected !== group}
+              className={
+                props.page === 'appearance' || props.page === 'feedback'
+                  ? 'rounded-lg border border-border-subtle bg-card p-4 sm:p-6'
+                  : 'space-y-5'
+              }
+            >
+              <RuntimeGroup {...props} group={group} initialGuestLocale={initialGuestLocale} />
             </TabsContent>
           ))}
         </Tabs>

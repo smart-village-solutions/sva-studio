@@ -1,7 +1,7 @@
 /** Guest-language creation and activation preserve existing membership rules. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, Checkbox, Select, StudioField } from '@sva/studio-ui-react';
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { blankFeedback } from './admin.content-v2-fields.js';
 import type {
   SsfGuestLanguage as Language,
@@ -80,11 +80,16 @@ export const LanguageToggle = ({
   props,
   language,
   hiddenLanguages,
+  onPreview,
+  onToggle,
 }: {
   props: Props;
   language: Language;
   hiddenLanguages: RefObject<Map<string, Language>>;
+  onPreview: () => void;
+  onToggle: (enabled: boolean) => void;
 }) => {
+  const pt = usePluginTranslation('ssf');
   const inherited = props.inherited;
   if (!inherited) return null;
   const active = props.value.guestLanguages.some((entry) => entry.locale === language.locale);
@@ -112,19 +117,64 @@ export const LanguageToggle = ({
     });
   };
   return (
-    <label className="flex items-center gap-2">
-      <Checkbox
-        checked={active}
-        disabled={
-          props.disabled ||
-          !props.supportedLanguages ||
-          (active && props.value.guestLanguages.length === 1)
-        }
-        onChange={(event) => toggle(event.currentTarget.checked)}
-      />
-      <span>
-        {language.nativeName} ({language.locale})
-      </span>
-    </label>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <label className="flex items-center gap-2">
+        <Checkbox
+          checked={active}
+          disabled={
+            props.disabled ||
+            !props.supportedLanguages ||
+            (active && props.value.guestLanguages.length === 1)
+          }
+          onChange={(event) => {
+            toggle(event.currentTarget.checked);
+            onToggle(event.currentTarget.checked);
+          }}
+        />
+        <span>
+          {language.nativeName} ({language.locale})
+        </span>
+      </label>
+      {!active && (
+        <Button
+          type="button"
+          variant="tertiary"
+          aria-label={`${pt('administration.viewTemplate')} · ${language.nativeName}`}
+          onClick={onPreview}
+        >
+          {pt('administration.viewTemplate')}
+        </Button>
+      )}
+    </div>
   );
 };
+
+export function useGuestLanguageSelection(props: Props) {
+  const [selected, setSelected] = useState(
+    props.initialGuestLocale ?? props.value.guestLanguages[0]?.locale ?? ''
+  );
+  const [previewLocale, setPreviewLocale] = useState<string>();
+  const lastErrors = useRef(props.errors);
+  useEffect(() => {
+    // A validation round may reveal a language once; later edits respect manual selection.
+    if (lastErrors.current === props.errors) return;
+    lastErrors.current = props.errors;
+    const path = Object.keys(props.errors ?? {}).find((key) => key.startsWith('guestLanguages.'));
+    const language = path ? props.value.guestLanguages[Number(path.split('.')[1])] : undefined;
+    if (language) {
+      setSelected(language.locale);
+      setPreviewLocale(undefined);
+    }
+  }, [props.errors, props.value.guestLanguages]);
+  const index = Math.max(
+    0,
+    props.value.guestLanguages.findIndex((entry) => entry.locale === selected)
+  );
+  const selectedLanguage = props.value.guestLanguages[index];
+  const active = selectedLanguage?.locale ?? '';
+  const select = (locale: string) => {
+    setSelected(locale);
+    setPreviewLocale(undefined);
+  };
+  return { active, selectedLanguage, index, select, setSelected, previewLocale, setPreviewLocale };
+}

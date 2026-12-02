@@ -1,60 +1,10 @@
+import { administrationTranslationsDe } from './administration.translations.de.js';
 import { recordingKeyTranslationsDe } from './recording-key.translations.de.js';
 
 /** German SSF interface resources. */
 export const de = {
   ssf: {
-    administration: {
-      templateRequired: 'Für diese Seite wird eine vorhandene gültige SSF-Vorlage benötigt.',
-      newLanguageContent: 'Pflichttexte der neuen Sprache',
-      newLanguageContentHint:
-        'Die neue Sprache benötigt vollständige Ausgangstexte. Nach dem Speichern bearbeitest du diese unter Standardinhalte.',
-
-      pages: {
-        'organisation-keys': 'Organisationsschlüssel',
-        'access-transfers': 'Zugänge verwalten',
-
-        overview: 'Übersicht',
-        appearance: 'Erscheinungsbild und Inhalte',
-        languages: 'Sprachen',
-        recordings: 'Aufzeichnungen',
-        feedback: 'Feedback',
-        'installation-overview': 'Installationsübersicht',
-        'default-configuration': 'Standardkonfiguration',
-        'default-content': 'Standardinhalte',
-      },
-      descriptions: {
-        overview: 'Gespeicherte Konfiguration und die passenden Bearbeitungsseiten.',
-        appearance: 'Logo und Texte für Mitarbeitende und Gäste pflegen.',
-        languages:
-          'Mitarbeitersprache und angebotene Gastsprachen konfigurieren. Dies ändert keine installierten Übersetzungsmodelle.',
-        recordings: 'Aufnahmeeinstellungen, Aufbewahrung und Einwilligungstexte pflegen.',
-        feedback: 'Bestehende Feedbackformulare für Mitarbeitende und Gäste bearbeiten.',
-        'installation-overview': 'Gespeicherte Installationswerte und Mandantenvorgaben.',
-        'default-configuration': 'Sprachen und Aufnahmevorgaben für Mandanten konfigurieren.',
-        'default-content':
-          'Installationsinhalte und die Inhaltsvorlage für Mandanten getrennt pflegen.',
-      },
-      sections: {
-        appearance: 'Erscheinungsbild',
-        staff: 'Mitarbeitende',
-        guests: 'Gäste',
-        settings: 'Einstellungen',
-        retention: 'Aufbewahrung und Technik',
-        wording: 'Einwilligungen und Freigaben',
-        languages: 'Sprachen',
-        feedback: 'Feedback',
-      },
-      languageVersion: 'Sprachfassung',
-      unfinishedLanguage: 'Neue Sprachfassung ohne Sprachcode',
-      recordingWording: 'Aufnahmetexte',
-      conflict:
-        'Die gespeicherte Konfiguration wurde zwischenzeitlich geändert. Dein Entwurf bleibt erhalten. Prüfe die Änderungen oder lade den aktuellen Stand neu.',
-      reloadDiscard: 'Entwurf verwerfen und aktuellen Stand laden',
-      configuredRecording: 'Aufnahmen konfiguriert',
-      enabled: 'Aktiviert',
-      disabled: 'Deaktiviert',
-      open: 'Öffnen',
-    },
+    administration: administrationTranslationsDe,
     navigation: { system: 'SSF-Standards', tenant: 'Smart Speech Flow' },
     ...recordingKeyTranslationsDe,
     readiness: { login: 'SSF-Anmeldung und Mandant bereit' },
@@ -71,6 +21,17 @@ export const de = {
       installation: 'Installation',
       template: 'Vorlage für Mandanten',
       recording: {
+        toPrompts: 'Zu den Aufnahmetexten',
+        unspecified: 'Keine Angabe',
+        verificationGroup: 'Signatur, Identität und Verifikation',
+        recoveryGroup: 'Wiederherstellung und Passphrase',
+        retentionTitle: 'Aufbewahrung der Aufnahmen',
+        retentionRange: '1 bis 8.760 Stunden, in ganzen Stunden.',
+        evidenceGroup: 'Prüfprotokolle und Zeitstempel',
+        auditMinimum:
+          'Die Prüfprotokolle müssen mindestens so lange aufbewahrt werden wie die Aufnahmen.',
+        wordingScope:
+          'Wählen Sie die Sprachfassung für den Einwilligungstext und die Abfrage zur Wiederaufnahme. Diese Texte haben eine eigene Sprachauswahl.',
         passphraseFileEnabled: 'Lokalen Passphrase-Datei-Export und -Import erlauben',
         passphraseFileNotice:
           'Standardmäßig deaktiviert. Erlaubt Beschäftigten den lokalen Export und Import einer unverschlüsselten TXT-Datei mit ihrer Passphrase. Die Datei muss privat und auf gemeinsam genutzten Geräten besonders geschützt aufbewahrt werden. Sie ist keine Sicherung privater Schlüssel oder Aufnahmen und aktiviert keine Aufnahme.',
@@ -106,6 +67,11 @@ export const de = {
         },
       },
       legalTexts: {
+        toReleases: 'Zu den Rechtstexten und Freigaben',
+        languageSource:
+          'Welche Sprachfassungen hier verfügbar sind, legt die gemeinsame Vorlage unter „Standardinhalte“ fest.',
+        hasWording: 'Textgruppe ausgewählt',
+        noWording: 'Nicht ausgewählt',
         title: 'Einwilligungen und Aufnahmefreigaben',
         add: 'Rechtstexte einrichten',
         sourceLocale: 'Sprache der Originalfassung',
@@ -133,6 +99,11 @@ export const de = {
         renewedReleaseRequired: 'Erneute Freigabe erforderlich',
       },
       branding: 'Branding',
+      media: { logo: 'Logo', icon: 'Icon' },
+      staffDashboard: 'Startansicht für Mitarbeitende',
+      staffLoad: 'Meldungen zur Systemauslastung',
+      staffConversation: 'Beginn eines neuen Gesprächs',
+      feedbackSubmission: 'Hinweis und Absenden des Fragebogens',
       logoUrl: 'Logo-URL',
       iconUrl: 'Icon-URL',
       alternativeText: 'Alternativtext',
@@ -142,6 +113,8 @@ export const de = {
       privacyPolicyUrl: 'Datenschutz (HTTPS)',
       accessibilityStatementUrl: 'Barrierefreiheit (HTTPS, optional)',
       startAndLogin: 'Start und Anmeldung',
+      startPage: 'Öffentliche Startseite',
+      loginPage: 'Anmeldeseite',
       locale: 'Sprache',
       enterCode: 'Code eingeben',
       send: 'Weiter',

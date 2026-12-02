@@ -14,7 +14,7 @@ import type { SsfRuntimeContentV2Fields } from './content-v2-contracts.js';
 type Props = SsfV2EditorProps<SsfRuntimeContentV2Fields> & {
   supportedLanguages: SsfSupportedLanguagesCatalog | null;
 };
-const AddLegalLanguage = (props: Props) => {
+const AddLegalLanguage = (props: Props & { onAdded: (locale: string) => void }) => {
   const pt = usePluginTranslation('ssf');
   const [locale, setLocale] = useState('');
   const legal = props.value.legalTexts;
@@ -53,6 +53,7 @@ const AddLegalLanguage = (props: Props) => {
               localizations: [...legal.localizations, blankLocalization(locale)],
             },
           });
+          props.onAdded(locale);
           setLocale('');
         }}
       >
@@ -82,7 +83,6 @@ export const LegalLanguages = (props: Props) => {
   if (!legal) return null;
   return (
     <>
-      <AddLegalLanguage {...props} />
       <SsfLanguageVersionSelect
         entries={legal.localizations.map((entry) => ({ id: entry.locale, locale: entry.locale }))}
         selected={
@@ -93,6 +93,10 @@ export const LegalLanguages = (props: Props) => {
         onSelect={setSelected}
         catalog={props.supportedLanguages}
       />
+      {props.inherited?.legalTexts && (
+        <p className="text-sm text-muted-foreground">{pt('v2.legalTexts.languageSource')}</p>
+      )}
+      <AddLegalLanguage {...props} onAdded={setSelected} />
       {legal.localizations.map((entry, index) => (
         <div
           key={entry.locale}

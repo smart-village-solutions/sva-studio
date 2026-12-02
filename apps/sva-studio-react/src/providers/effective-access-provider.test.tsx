@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { useSyncExternalStore, type PropsWithChildren } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   readSessionAccessSnapshot,
   readVerifiedSessionAccessSnapshot,
@@ -40,11 +40,13 @@ const authMockValue: {
   hasResolvedSession: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isRecoveringSession: boolean;
   user: AuthMockUser | null;
 } = {
   hasResolvedSession: true,
   isAuthenticated: true,
   isLoading: false,
+  isRecoveringSession: false,
   user: {
     id: 'user-1',
     instanceId: 'instance-1' as string | undefined,
@@ -126,6 +128,7 @@ describe('EffectiveAccessProvider', () => {
     authMockValue.hasResolvedSession = true;
     authMockValue.isAuthenticated = true;
     authMockValue.isLoading = false;
+    authMockValue.isRecoveringSession = false;
     authMockValue.user = {
       id: 'user-1',
       instanceId: 'instance-1',
@@ -203,11 +206,12 @@ describe('EffectiveAccessProvider', () => {
     });
   });
 
-  it('keeps the rendered table through revalidation and updates rows in the background', async () => {
+  it.each([false, true])('keeps rows during checks (recovery: %s)', async (recovering) => {
     let finishSession!: (value: boolean) => void;
     const session = new Promise<boolean>((resolve) => {
       finishSession = resolve;
     });
+    onTestFinished(async () => act(async () => finishSession(false)));
     let finishPermissions!: (value: ReturnType<typeof verifiedResponse>) => void;
     const permissions = new Promise<ReturnType<typeof verifiedResponse>>((resolve) => {
       finishPermissions = resolve;
@@ -251,6 +255,8 @@ describe('EffectiveAccessProvider', () => {
     const table = screen.getByRole('table', { name: 'Users' });
 
     act(() => revalidateEffectiveAccessAfterSessionCheck(() => session));
+    authMockValue.isRecoveringSession = recovering;
+    view.rerender(<Table key="users" />);
     expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
     expect(read).toHaveBeenCalledTimes(1);
@@ -264,7 +270,16 @@ describe('EffectiveAccessProvider', () => {
     expect(readOther).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('table', { name: 'Other' })).toBeNull();
 
-    await act(async () => finishSession(true));
+    await act(async () => {
+      authMockValue.isRecoveringSession = false;
+      view.rerender(
+        <>
+          <Table key="users" />
+          <Table key="other" other />
+        </>
+      );
+      finishSession(true);
+    });
     expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
     expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();

@@ -94,15 +94,19 @@ describe('tour editor during authorization checks', () => {
     const tabs = await screen.findByRole('tablist');
     const routeTab = within(tabs).getAllByRole('tab')[1];
     fireEvent.click(routeTab);
+    const activePanel = screen.getByRole('tabpanel', { name: 'routeAndLocation' });
 
     rerender(page(true));
     expect(screen.getByRole('tablist')).toBe(tabs);
+    expect(screen.getByRole('tabpanel', { name: 'routeAndLocation' })).toBe(activePanel);
     expect(routeTab.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('heading', { name: tour.name })).toBeTruthy();
     expect(screen.getByText('unpublished')).toBeTruthy();
 
     rerender(page());
     expect(screen.getByRole('tablist')).toBe(tabs);
+    expect(screen.getByRole('tabpanel', { name: 'routeAndLocation' })).toBe(activePanel);
+    expect(routeTab.getAttribute('aria-selected')).toBe('true');
     expect(editorReads).toHaveBeenCalledTimes(1);
   });
 

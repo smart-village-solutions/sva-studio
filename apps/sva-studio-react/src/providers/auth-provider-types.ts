@@ -43,6 +43,8 @@ export type AuthMeResponse = {
   readonly user?: SessionUser;
 };
 
+export type AuthLoadMode = 'foreground' | 'background' | 'expiry';
+
 export type AuthDiagnosticMeta = Readonly<{
   authFlowId: string;
   attempt: number;

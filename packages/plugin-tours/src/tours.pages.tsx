@@ -1,5 +1,6 @@
 import {
   buildMainserverListUrl,
+  createMainserverReadHeaders,
   MainserverApiError,
   normalizeListSearch,
   readPluginLocales,
@@ -17,6 +18,7 @@ import {
   StudioOverviewPageTemplate,
   StudioPagination,
   useStudioTableQuery,
+  type MainserverPrincipalType,
 } from '@sva/studio-ui-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
@@ -40,18 +42,22 @@ type ReadError = 'forbidden' | 'notFound' | 'error';
 type Translator = ReturnType<typeof usePluginTranslation>;
 export const apiPath = '/api/v1/mainserver/tours';
 
-export function useTourRead<T>(url: string) {
+export function useTourRead<T>(url: string, principal?: MainserverPrincipalType) {
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
     readSessionAccessSnapshot
   );
   const result = useStudioTableQuery(
-    ['tours', url],
+    ['tours', url, principal],
     (signal) =>
       requestMainserverJson<T, MainserverApiError>({
         url,
-        init: { signal, cache: 'no-store' },
+        init: {
+          signal,
+          cache: 'no-store',
+          headers: principal ? createMainserverReadHeaders(principal) : undefined,
+        },
         errorFactory: (code, message, denial) => new MainserverApiError(code, message, denial),
       }),
     access.isResolved && !access.hasError

@@ -173,6 +173,42 @@ describe('tour editor during authorization checks', () => {
     expect(readReferences).toHaveBeenCalledOnce();
   });
 
+  it('keeps the author selection available when the selected provider cannot read the tour', async () => {
+    publishSessionAccessSnapshot({ ...snapshot, organizationId: 'org' });
+    studioMswServer.use(
+      http.get('/api/v1/mainserver/tours/42', ({ request }) =>
+        request.headers.get('x-sva-acting-principal-type') === 'user'
+          ? HttpResponse.json({ error: 'not_found' }, { status: 404 })
+          : HttpResponse.json({ data: tour })
+      )
+    );
+    render(
+      <TourDetail
+        canUpdate
+        principalControl={{
+          kind: 'selectable',
+          value: 'organization',
+          options: [
+            { value: 'organization', label: 'Organization' },
+            { value: 'user', label: 'Editor' },
+          ],
+          readinessByPrincipal: { user: 'ready', organization: 'ready' },
+        }}
+      />
+    );
+    await screen.findByRole('tablist');
+    const authorControl = () => screen.getByRole('combobox', { name: 'editPrincipal' });
+    fireEvent.change(authorControl(), { target: { value: 'user' } });
+    await screen.findByText('notFound');
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect((authorControl() as HTMLSelectElement).value).toBe('user');
+    expect(editorReads).toHaveBeenCalledOnce();
+
+    fireEvent.change(authorControl(), { target: { value: 'organization' } });
+    await screen.findByRole('tablist');
+    expect(editorReads).toHaveBeenCalledTimes(2);
+  });
+
   it('hides the clean editor when the session or organization is replaced', async () => {
     const { rerender } = render(<TourDetail canUpdate principalControl={principalControl} />);
     await screen.findByRole('tablist');

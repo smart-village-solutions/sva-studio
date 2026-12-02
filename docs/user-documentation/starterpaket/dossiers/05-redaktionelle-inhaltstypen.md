@@ -49,7 +49,7 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 
 ## `tours.content.detail` – Bestehende Tour bearbeiten
 
-- Wählen Sie die Tour in der Liste aus. Mit dem Recht **Touren bearbeiten** und einem passenden Autorenkontext öffnet Studio direkt den Editor mit den Reitern **Basis**, **Route und Ort**, **Stationen**, **Medien** und **Historie**. Ohne Bearbeitungszugriff öffnet Studio die Leseansicht.
+- Wählen Sie die Tour in der Liste aus. Mit dem Recht **Touren bearbeiten** und einem passenden Autorenkontext öffnet Studio direkt den Editor mit den Reitern **Basis**, **Route und Ort**, **Stationen**, **Medien** und **Historie**. Ohne Bearbeitungszugriff öffnet Studio die Leseansicht. Unter **Handeln als** oberhalb der Reiter können Sie zwischen der aktiven Organisation und Ihrem persönlichen Kontext wählen, sofern die Organisation beide Kontexte zulässt. Studio verwendet die Auswahl zum Laden, Speichern, Veröffentlichen, Zurückziehen und Löschen. Speichern Sie offene Änderungen vor dem Wechsel.
 - Ändern Sie Name, Länge, Beschreibung oder Routenpunkte. Leeren Sie das Feld **Routenpunkte**, um die bisherige Route zu entfernen.
 - Ergänzen und bearbeiten Sie Stationen oder verschieben Sie sie mit **Nach oben** und **Nach unten**. Bestätigen Sie das Entfernen einer vorhandenen Station. Die Änderung wird erst beim Speichern übernommen.
 - **Änderungen speichern** zeigt den gesicherten Stand. Beim Verlassen schützt Studio offene Eingaben. Falls jemand die Tour inzwischen geändert hat, öffnen Sie die aktuelle Fassung erneut.

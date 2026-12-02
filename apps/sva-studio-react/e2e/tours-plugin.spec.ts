@@ -10,7 +10,8 @@ import {
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test('manages the tour lifecycle in the active organization', async ({ page }) => {
+test('manages the tour lifecycle with the selected author', async ({ page }) => {
+  test.setTimeout(60_000);
   await mockSharedShellRequests(page);
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
     route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
@@ -30,7 +31,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
             organizationKey: displayName.toLowerCase(),
             displayName,
             organizationType: 'municipality',
-            contentAuthorPolicy: 'org_or_personal',
+            contentAuthorPolicy: index === 0 ? 'org_or_personal' : 'org_only',
             isActive: true,
             isDefaultContext: index === 0,
             mainserverReadiness: 'ready',
@@ -144,6 +145,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   });
   await page.route('**/api/v1/mainserver/tours**', async (route) => {
     const url = new URL(route.request().url());
+    const principal = route.request().headers()['x-sva-acting-principal-type'];
     if (route.request().method() === 'POST') {
       writes.push({
         principal: route.request().headers()['x-sva-acting-principal-type'],
@@ -160,6 +162,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       });
     if (url.pathname.endsWith('/44') && route.request().method() === 'DELETE') {
       expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
+      expect(principal).toBe(deleted ? 'organization' : 'user');
       if (deleted) await deferredDelete;
       deleted = true;
       return route.fulfill({ json: { data: { id: '44' } } });
@@ -200,6 +203,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       });
     }
     if (url.pathname.endsWith('/42/visibility')) {
+      expect(principal).toBe('user');
       const { visible } = route.request().postDataJSON();
       expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
       visibilityChanges.push(visible);
@@ -208,7 +212,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
     }
     if (url.pathname.endsWith('/42')) {
       if (route.request().method() === 'DELETE') {
-        expect(route.request().headers()['x-sva-acting-principal-type']).toBe('organization');
+        expect(principal).toBe('user');
         expect(route.request().headers()['x-sva-context-binding']).toBe(detailBinding);
         sharedDeleteRequests += 1;
         return route.fulfill({ status: 409, json: { error: 'tour_delete_shared_stops' } });
@@ -260,6 +264,12 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await expect(tourName).toHaveValue('Rund um den See');
   await expect(mediaTab).toBeVisible();
   await page.getByRole('tab', { name: 'Historie', exact: true }).click();
+  const actingPrincipal = page.getByRole('combobox', { name: 'Handeln als', exact: true });
+  await expect(actingPrincipal).toBeVisible();
+  await expect(actingPrincipal).toHaveValue('organization');
+  await expect(actingPrincipal).toHaveAccessibleDescription(
+    'Wählen Sie, in wessen Namen Sie arbeiten.'
+  );
   await expect(page.getByRole('table', { name: 'Historie' })).toContainText(
     'Testeintrag der Tourenhistorie'
   );
@@ -287,6 +297,10 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   };
   await switchOrganization('org-2');
   await expect(tourName).toHaveValue('Tourismus-Rundweg');
+  await expect(page.getByRole('textbox', { name: 'Handeln als', exact: true })).toHaveValue(
+    'Tourismus'
+  );
+  await expect(actingPrincipal).toHaveCount(0);
   await tourName.fill('Ungespeicherter Testname');
   await switchOrganization('org-1');
   const leavePrompt = page.getByRole('alertdialog', { name: 'Ungespeicherte Eingaben verwerfen?' });
@@ -357,6 +371,16 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   expect(writes).toHaveLength(2);
 
   await navigateClientSide(page, '/admin/tours/42');
+  const personalRead = (path: string) =>
+    page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === `/api/v1/mainserver/tours/${path}` &&
+        request.method() === 'GET' &&
+        request.headers()['x-sva-acting-principal-type'] === 'user'
+    );
+  const reads = Promise.all([personalRead('42'), personalRead('42/editor')]);
+  await actingPrincipal.selectOption('user');
+  await reads;
   await stopsTab.click();
   const firstStop = page.getByRole('group', { name: 'Station 1' });
   await expect(firstStop.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Hafen');
@@ -368,6 +392,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await routeTab.click();
   const routePoints = page.getByRole('textbox', { name: 'Routenpunkte', exact: true });
   await routePoints.fill('52 13\n53 14');
+  await expect(actingPrincipal).toBeDisabled();
   await page.locator('#address-0-street').fill('Uferweg 2');
   await basisTab.click();
   await page.locator('#tour-email').fill('tour@example.org');
@@ -384,7 +409,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await expect(page.getByRole('status').filter({ hasText: 'Tour gespeichert' })).toBeVisible();
   expect(updates).toEqual([
     {
-      principal: 'organization',
+      principal: 'user',
       binding: 'v1.tour-context',
       body: {
         expectedRevision: 'revision-1',
@@ -401,6 +426,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
     },
   ]);
   await page.reload();
+  await actingPrincipal.selectOption('user');
   await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
   await routeTab.click();
   await expect(routePoints).toHaveValue('52 13\n53 14');
@@ -453,6 +479,7 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await sharedWarning.getByRole('button', { name: 'Abbrechen' }).click();
   expect(sharedDeleteRequests).toBe(1);
   await navigateClientSide(page, '/admin/tours/44');
+  await actingPrincipal.selectOption('user');
   await page.getByRole('button', { name: 'Tour löschen', exact: true }).first().click();
   await deleteConfirmation.getByRole('button', { name: 'Tour löschen', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/tours(?:\?|$)/);

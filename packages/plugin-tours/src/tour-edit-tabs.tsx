@@ -1,9 +1,5 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import {
-  StudioDetailTabs,
-  type MainserverPrincipalControlModel,
-  type StudioDetailTabDefinition,
-} from '@sva/studio-ui-react';
+import { StudioDetailTabs, type StudioDetailTabDefinition } from '@sva/studio-ui-react';
 import type { ComponentProps } from 'react';
 
 import { TourAudioFields, type useTourAudio } from './tour-audio.js';
@@ -21,8 +17,6 @@ type TourEditTabsProps = Pick<
   'stops' | 'lockedAudioStops' | 'setStops'
 > & {
   tour: EditableTour;
-  principal: MainserverPrincipalControlModel['value'];
-  principalControl: MainserverPrincipalControlModel;
   disabled: boolean;
   activeTab: TourTab;
   setActiveTab: (tab: TourTab) => void;
@@ -42,8 +36,6 @@ export function TourEditTabs(props: TourEditTabsProps) {
         <TourBasisFields
           pt={pt}
           busy={props.disabled}
-          principal={props.principal}
-          principalControl={props.principalControl}
           existing={tour}
           onDescriptionChange={markChanged}
         />

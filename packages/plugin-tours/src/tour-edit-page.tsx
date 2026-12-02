@@ -33,6 +33,8 @@ import { useTourSave } from './tour-save.js';
 type EditProps = {
   id: string;
   principalControl: MainserverPrincipalControlModel;
+  principalField: ReactNode;
+  principalLocked: boolean;
   canSave: boolean;
   canEditDraft: boolean;
   lifecyclePending: boolean;
@@ -83,6 +85,8 @@ function useEditableTour(id: string, principal: MainserverPrincipalControlModel[
 type EditFormProps = Pick<
   EditProps,
   | 'principalControl'
+  | 'principalField'
+  | 'principalLocked'
   | 'canSave'
   | 'canEditDraft'
   | 'lifecyclePending'
@@ -149,11 +153,11 @@ function useEditTourForm({
 }
 
 function EditForm(props: EditFormProps) {
-  const { snapshot, saved, canEditDraft, principalControl, activeTab, setActiveTab } = props;
+  const { snapshot, saved, canEditDraft, activeTab, setActiveTab } = props;
   const { tour } = snapshot;
   const pt = usePluginTranslation('tours');
   const { audio, stops, setStops, save, lockedAudioStops, maySave } = useEditTourForm(props);
-  const { principal, busy, dirty, error, submit, markChanged, referenceSyncPending } = save;
+  const { busy, dirty, error, submit, markChanged, referenceSyncPending } = save;
   const disabled = busy || props.lifecyclePending;
   const submitDisabled = disabled || !maySave || error === 'editConflict';
   return (
@@ -168,6 +172,15 @@ function EditForm(props: EditFormProps) {
       }
     >
       {props.feedback}
+      {props.principalField ? (
+        <fieldset
+          disabled={
+            props.principalLocked || dirty || busy || audio.picker.open || referenceSyncPending
+          }
+        >
+          {props.principalField}
+        </fieldset>
+      ) : null}
       <form
         id="tour-edit-form"
         className="space-y-5"
@@ -185,8 +198,6 @@ function EditForm(props: EditFormProps) {
         <fieldset disabled={disabled || referenceSyncPending || !canEditDraft}>
           <TourEditTabs
             tour={tour}
-            principal={principal}
-            principalControl={principalControl}
             disabled={disabled}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -230,6 +241,9 @@ export function TourEditPage(props: EditProps) {
   return (
     <StudioDetailPageTemplate title={pt('edit')} actions={props.actions()}>
       {props.feedback}
+      {props.principalField ? (
+        <fieldset disabled={props.principalLocked}>{props.principalField}</fieldset>
+      ) : null}
       {result ? (
         <StudioErrorState>{pt(result.error)}</StudioErrorState>
       ) : (

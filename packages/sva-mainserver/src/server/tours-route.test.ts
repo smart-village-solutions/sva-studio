@@ -85,7 +85,7 @@ describe('Studio tour read routes', () => {
     expect(state.list).not.toHaveBeenCalled();
   });
 
-  it('uses the same authorized context for the list and detail without honoring a caller-supplied principal', async () => {
+  it('uses the active context for the list and for detail without a selected author', async () => {
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
     state.list.mockResolvedValue({ data: [] });
     state.detail.mockResolvedValue(null);
@@ -100,6 +100,20 @@ describe('Studio tour read routes', () => {
     };
     expect(state.list).toHaveBeenCalledWith(connection, { page: 2, pageSize: 25 });
     expect(state.detail).toHaveBeenCalledWith(connection, '1');
+  });
+
+  it('uses the authorized selected principal for detail and does not fall back when denied', async () => {
+    const input = request('/1');
+    input.headers.set('x-sva-acting-principal-type', 'user');
+    const personalActor = { ...actor, activeOrganizationId: 'org', actingPrincipalType: 'user' };
+    state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
+    state.resolveResourceActor.mockResolvedValueOnce(personalActor);
+    state.detail.mockResolvedValue({ id: '1' });
+
+    expect((await dispatchSvaMainserverToursRequest(input))?.status).toBe(200);
+    expect(state.detail).toHaveBeenCalledWith(personalActor, '1');
+    expect((await dispatchSvaMainserverToursRequest(input))?.status).toBe(403);
+    expect(state.detail).toHaveBeenCalledOnce();
   });
 
   it('uses personal credentials without an organization and rejects edits', async () => {
@@ -134,13 +148,13 @@ describe('Studio tour editor routes', () => {
     expect(state.update).not.toHaveBeenCalled();
   });
 
-  it('returns editor data and a context binding after exact authorization in the active organization', async () => {
+  it('returns editor data and a context binding after exact authorization for the selected principal', async () => {
     state.capability.mockReturnValue(true);
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
     const resourceActor = {
       ...actor,
       activeOrganizationId: 'org',
-      actingPrincipalType: 'organization',
+      actingPrincipalType: 'user',
     };
     const data = { id: '1', revision: 'revision' };
     state.resolveResourceActor.mockResolvedValue(resourceActor);
@@ -164,32 +178,30 @@ describe('Studio tour editor routes', () => {
       state.resolveResourceActor.mock.calls[0]?.[0].request.headers.get(
         'x-sva-acting-principal-type'
       )
-    ).toBe('organization');
+    ).toBe('user');
     expect(state.resolveResourceAccess).toHaveBeenCalledWith(resourceActor, data);
     state.resolveResourceAccess.mockResolvedValueOnce(false);
     expect((await dispatchSvaMainserverToursRequest(input))?.status).toBe(403);
   });
 
-  it('checks CSRF and the resolved principal against the active context before update', async () => {
+  it('checks CSRF and principal authorization before updating as the selected principal', async () => {
     state.capability.mockReturnValue(true);
     const patch = request('/1', 'PATCH');
     state.validateCsrf.mockReturnValueOnce('csrf');
     expect((await dispatchSvaMainserverToursRequest(patch))?.status).toBe(403);
     expect(state.resolveMutationActor).not.toHaveBeenCalled();
 
-    const organizationActor = {
+    const personalActor = {
       ...actor,
       activeOrganizationId: 'org',
-      actingPrincipalType: 'organization',
-    };
-    state.resolveMutationActor.mockResolvedValueOnce({
-      ...organizationActor,
       actingPrincipalType: 'user',
-    });
+    };
+    patch.headers.set('x-sva-acting-principal-type', 'user');
+    state.resolveMutationActor.mockResolvedValueOnce(new Response(null, { status: 403 }));
     expect((await dispatchSvaMainserverToursRequest(patch))?.status).toBe(403);
     expect(state.update).not.toHaveBeenCalled();
 
-    state.resolveMutationActor.mockResolvedValueOnce(organizationActor);
+    state.resolveMutationActor.mockResolvedValueOnce(personalActor);
     state.update.mockResolvedValueOnce(Response.json({ data: { id: '1' } }));
     expect((await dispatchSvaMainserverToursRequest(patch))?.status).toBe(200);
     expect(state.authorize).toHaveBeenCalledWith(
@@ -200,7 +212,7 @@ describe('Studio tour editor routes', () => {
     );
     expect(state.update).toHaveBeenCalledWith(
       patch,
-      organizationActor,
+      personalActor,
       '1',
       expect.anything(),
       expect.objectContaining({ user: expect.anything() })
@@ -209,6 +221,7 @@ describe('Studio tour editor routes', () => {
 });
 
 describe('Studio tour lifecycle routes', () => {
+  const personalActor = { ...actor, activeOrganizationId: 'org', actingPrincipalType: 'user' };
   const existing = { id: '1', visible: false, dataProvider: { id: 'provider' }, tourStops: [] };
   const visibilityRequest = (visible: unknown) =>
     new Request('https://studio.test/api/v1/mainserver/tours/1/visibility', {
@@ -218,7 +231,8 @@ describe('Studio tour lifecycle routes', () => {
 
   beforeEach(() => {
     state.capability.mockReturnValue(true);
-    state.resolveMutationActor.mockResolvedValue({ ...actor, actingPrincipalType: 'user' });
+    state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
+    state.resolveMutationActor.mockResolvedValue(personalActor);
     state.authorizeExisting.mockResolvedValue({});
     state.detail.mockResolvedValue(existing);
     state.findToursSharingStops.mockResolvedValue([]);
@@ -248,6 +262,8 @@ describe('Studio tour lifecycle routes', () => {
     expect(state.execute).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         operationName: 'SvaMainserverChangeNewsVisibility',
+        actingPrincipalType: 'user',
+        activeOrganizationId: 'org',
         variables: { id: '1', recordType: 'Tour', visible },
         allowRetry: false,
       }),
@@ -356,6 +372,8 @@ describe('Studio tour lifecycle routes', () => {
       expect(state.execute).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           operationName: 'SvaMainserverDestroyRecord',
+          actingPrincipalType: 'user',
+          activeOrganizationId: 'org',
           variables: { id: '1', recordType: 'Tour' },
           allowRetry: false,
         }),

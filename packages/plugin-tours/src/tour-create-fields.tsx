@@ -8,7 +8,7 @@ import {
   StudioField,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { TourCategoryField } from './tour-category-field.js';
 import type { EditableTour } from './tour-edit-data.js';
@@ -66,35 +66,53 @@ function TourDescription({ pt, disabled, onChange, initialDescription }: TourDes
   );
 }
 
+export function TourPrincipalField({
+  pt,
+  principal,
+  principalControl,
+  mode,
+  onChange,
+}: {
+  pt: Translate;
+  principal: Principal;
+  principalControl?: MainserverPrincipalControlModel;
+  mode: 'create' | 'edit';
+  onChange?: (principal: Principal) => void;
+}) {
+  const options = resolveMainserverPrincipalOptions(principalControl, {
+    value: 'user',
+    label: pt('personal'),
+  });
+  return (
+    <MainserverPrincipalControl
+      id="tour-principal"
+      label={pt(mode === 'edit' ? 'editPrincipal' : 'principal')}
+      description={mode === 'edit' ? pt('editPrincipalDescription') : undefined}
+      value={principal}
+      onChange={onChange ?? (() => undefined)}
+      options={onChange ? options : options.filter(({ value }) => value === principal)}
+      readinessByPrincipal={principalControl?.readinessByPrincipal}
+      readinessMessage={principalControl?.readinessMessage}
+    />
+  );
+}
+
 export function TourBasisFields({
   pt,
   busy,
-  principal,
-  principalControl,
+  children,
   onDescriptionChange,
   existing,
 }: {
   pt: Translate;
   busy: boolean;
-  principal: Principal;
-  principalControl?: MainserverPrincipalControlModel;
+  children?: ReactNode;
   onDescriptionChange: () => void;
   existing?: EditableTour;
 }) {
   return (
     <StudioDetailCard title={pt('basis')}>
-      <MainserverPrincipalControl
-        id="tour-principal"
-        label={pt(existing ? 'editPrincipal' : 'principal')}
-        value={principal}
-        onChange={() => undefined}
-        options={resolveMainserverPrincipalOptions(principalControl, {
-          value: 'user',
-          label: pt('personal'),
-        }).filter(({ value }) => value === principal)}
-        readinessByPrincipal={principalControl?.readinessByPrincipal}
-        readinessMessage={principalControl?.readinessMessage}
-      />
+      {children}
       <StudioField id="tour-name" label={pt('name')}>
         <Input
           id="tour-name"

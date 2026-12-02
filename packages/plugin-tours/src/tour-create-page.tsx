@@ -10,7 +10,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { tourDetailPath, toursPath } from './descriptor.js';
-import { TourBasisFields } from './tour-create-fields.js';
+import { TourBasisFields, TourPrincipalField } from './tour-create-fields.js';
 import {
   serializeTourAudio,
   TourAudioFields,
@@ -85,13 +85,14 @@ export function TourCreatePage({
           <StudioErrorState>{pt(error === 'saveError' ? 'createError' : error)}</StudioErrorState>
         ) : null}
         <fieldset disabled={busy || referenceSyncPending} className="space-y-5">
-          <TourBasisFields
-            pt={pt}
-            busy={busy}
-            principal={principal}
-            principalControl={principalControl}
-            onDescriptionChange={markChanged}
-          />
+          <TourBasisFields pt={pt} busy={busy} onDescriptionChange={markChanged}>
+            <TourPrincipalField
+              pt={pt}
+              mode="create"
+              principal={principal}
+              principalControl={principalControl}
+            />
+          </TourBasisFields>
           <TourRouteFields pt={pt} />
           <Stations
             pt={pt}

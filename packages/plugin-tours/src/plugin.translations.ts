@@ -17,7 +17,7 @@ export const toursTranslations = {
         'Die Tour wurde nicht geändert. Prüfen Sie die Eingaben und versuchen Sie es erneut.',
       editConflict:
         'Die Tour wurde inzwischen geändert. Öffnen Sie die Bearbeitung erneut, bevor Sie speichern.',
-      editPrincipal: 'Bearbeiten als',
+      editPrincipal: 'Handeln als',
       confirmRemoveStop: 'Station entfernen?',
       confirmRemoveStopDescription:
         'Die Station „{{name}}“ wird beim Speichern aus der Tour entfernt.',
@@ -144,7 +144,7 @@ export const toursTranslations = {
       saveError: 'Your changes could not be confirmed.',
       editNotApplied: 'The tour was not changed. Check your entries and try again.',
       editConflict: 'The tour has changed in the meantime. Reopen the editor before saving.',
-      editPrincipal: 'Edit as',
+      editPrincipal: 'Act as',
       confirmRemoveStop: 'Remove stop?',
       confirmRemoveStopDescription: 'The stop “{{name}}” will be removed when you save the tour.',
       cancel: 'Cancel',

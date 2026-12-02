@@ -10,10 +10,12 @@ import {
   StudioErrorState,
   StudioLoadingState,
   type MainserverPrincipalControlModel,
+  type MainserverPrincipalType,
 } from '@sva/studio-ui-react';
 import { useParams, useSearch } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { TourPrincipalField } from './tour-create-fields.js';
 import { TourDetailContent, type TourDetailFields } from './tour-detail-content.js';
 import { TourEditPage } from './tour-edit-page.js';
 import {
@@ -101,18 +103,37 @@ function TourDetail({
   canUpdate,
   canDelete,
   authorizationPending = false,
-  principalControl,
+  principalControl: control,
 }: DetailProps & { id: string }) {
   const pt = usePluginTranslation('tours');
   const search = normalizeListSearch(useSearch({ strict: false }));
-  const result = useTourRead<{ data: TourDetailRecord }>(`${apiPath}/${encodeURIComponent(id)}`);
-  const tour = result.data?.data;
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
     readSessionAccessSnapshot
   );
   const scope = JSON.stringify([access.subjectId, access.instanceId, access.organizationId]);
+  const [selection, setSelection] = useState<{ scope: string; value: MainserverPrincipalType }>();
+  const canAct =
+    (canUpdate && access.permissionActions.includes('tours.update')) ||
+    (canDelete && access.permissionActions.includes('tours.delete'));
+  const availableControl = canAct ? control : undefined;
+  const selected = selection?.scope === scope ? selection.value : undefined;
+  const selectedOverride =
+    availableControl?.kind === 'selectable' &&
+    selected !== availableControl.value &&
+    availableControl.options.some(({ value }) => value === selected)
+      ? selected
+      : undefined;
+  const principalControl =
+    availableControl && selectedOverride
+      ? { ...availableControl, value: selectedOverride }
+      : availableControl;
+  const result = useTourRead<{ data: TourDetailRecord }>(
+    `${apiPath}/${encodeURIComponent(id)}`,
+    authorizationPending ? selected : selectedOverride
+  );
+  const tour = result.data?.data;
   const { editControl, principal, visible, mayEdit, canChangeVisibility, mayDelete } =
     tourCapabilities({ canUpdate, canDelete, principalControl, tour, access });
   const lifecycle = useLifecycle({ id, scope, search, principal, refetch: result.refetch });
@@ -149,9 +170,21 @@ function TourDetail({
       lifecycle={lifecycle}
     />
   );
+  const principalField =
+    principalControl && principal ? (
+      <TourPrincipalField
+        pt={pt}
+        mode="edit"
+        principal={principal}
+        principalControl={principalControl}
+        onChange={(value) => setSelection(value === control?.value ? undefined : { scope, value })}
+      />
+    ) : null;
+  const principalLocked = authorizationPending || lifecycle.pending || lifecycle.deleteOpen;
   const readOnly = (
     <StudioDetailPageTemplate title={tour?.name || pt('title')} actions={actions()}>
       {lifecycleFeedback}
+      {principalField ? <fieldset disabled={principalLocked}>{principalField}</fieldset> : null}
       <TourDetailData result={result} pt={pt} />
     </StudioDetailPageTemplate>
   );
@@ -162,6 +195,8 @@ function TourDetail({
       key={editor.key}
       id={id}
       principalControl={editor.control}
+      principalField={principalField}
+      principalLocked={principalLocked || !canSave}
       canSave={canSave}
       canEditDraft={canEditDraft}
       lifecyclePending={lifecycle.pending || lifecycle.deleteOpen}

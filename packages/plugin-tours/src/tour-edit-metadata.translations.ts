@@ -1,6 +1,7 @@
 export const tourEditMetadataTranslations = {
   de: {
     editorTabs: 'Tourenbereiche',
+    editPrincipalDescription: 'Wählen Sie, in wessen Namen Sie arbeiten.',
     contact: 'Kontakt',
     firstName: 'Vorname',
     lastName: 'Nachname',
@@ -21,6 +22,7 @@ export const tourEditMetadataTranslations = {
   },
   en: {
     editorTabs: 'Tour sections',
+    editPrincipalDescription: 'Choose who you are acting on behalf of.',
     contact: 'Contact',
     firstName: 'First name',
     lastName: 'Last name',

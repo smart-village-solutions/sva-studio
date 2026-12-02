@@ -198,7 +198,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
   const isCurrent =
     snapshotIsCurrent &&
     !auth.isLoading &&
-    !auth.isRecoveringSession &&
+    (!auth.isRecoveringSession || sessionCheckPending) &&
     !auth.error &&
     !organizationContext.isLoading &&
     !organizationContext.isUpdating &&

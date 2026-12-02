@@ -152,7 +152,7 @@ function readPreviousContinuity(input: AccessLoadInput): string | null {
   return input.canRevalidateInBackground &&
     auth.hasResolvedSession &&
     !auth.isLoading &&
-    !auth.isRecoveringSession &&
+    (!auth.isRecoveringSession || input.sessionCheckPending) &&
     !auth.error &&
     !organizationContext.isLoading &&
     !organizationContext.isUpdating &&

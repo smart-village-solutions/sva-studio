@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from './auth-provider';
 import {
   getEffectiveAccessInvalidationGeneration,
   getEffectiveAccessRevalidationGeneration,
+  isEffectiveAccessSessionCheckPending,
 } from './effective-access-invalidation';
 
 const browserLoggerMock = vi.hoisted(() => ({
@@ -295,7 +296,7 @@ describe('AuthProvider', () => {
     );
   });
 
-  it('renews the session silently shortly before cookie expiry', async () => {
+  it.each([false, true])('renews the session silently (delayed timer: %s)', async (delayed) => {
     const now = new Date('2026-05-06T12:00:00.000Z');
     const dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
     let scheduledCallback: (() => void) | null = null;
@@ -357,12 +358,14 @@ describe('AuthProvider', () => {
       expect(scheduledCallback).not.toBeNull();
     });
 
+    if (delayed) dateNowSpy.mockReturnValue(now.getTime() + 121_000);
     requireScheduledCallback(scheduledCallback)();
 
     await waitFor(() => {
       expect(document.querySelector('iframe[title="silent-auth-recovery"]')).not.toBeNull();
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    const wasPendingDuringRenewal = isEffectiveAccessSessionCheckPending();
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
@@ -372,6 +375,10 @@ describe('AuthProvider', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(isEffectiveAccessSessionCheckPending()).toBe(false);
+    });
+    expect(wasPendingDuringRenewal).toBe(true);
+    await waitFor(() => {
       expect(getEffectiveAccessRevalidationGeneration()).toBe(revalidationBeforeRenewal + 1);
       expect(getEffectiveAccessInvalidationGeneration()).toBe(accessGenerationBeforeRenewal);
     });

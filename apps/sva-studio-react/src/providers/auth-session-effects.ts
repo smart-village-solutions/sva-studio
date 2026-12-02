@@ -12,7 +12,6 @@ import type { useSilentAuthRecovery } from './auth-silent-recovery';
 import {
   revalidateEffectiveAccessAfterSessionCheck,
   requestEffectiveAccessInvalidation,
-  requestEffectiveAccessRevalidation,
 } from './effective-access-invalidation';
 
 export const useAuthSessionEffects = (
@@ -130,7 +129,7 @@ export const useAuthSessionEffects = (
           recovery_step: 'pre_expiry_silent_sso',
         },
       });
-      void (async () => {
+      revalidateEffectiveAccessAfterSessionCheck(async () => {
         try {
           if (!hasActiveDevAuthSession()) {
             await attemptSilentSessionRecovery({
@@ -141,15 +140,8 @@ export const useAuthSessionEffects = (
         } catch {
           authLogger.warn('auth_pre_expiry_silent_recovery_failed');
         }
-        if (confirmedUserRef.current) {
-          const refreshed = await loadUser(true);
-          if (refreshed && Date.now() < sessionExpiresAt) {
-            requestEffectiveAccessRevalidation();
-          } else if (refreshed) {
-            requestEffectiveAccessInvalidation();
-          }
-        }
-      })();
+        return Boolean(confirmedUserRef.current) && loadUser(true);
+      });
     }, delayMs);
 
     recordTrail('auth_pre_expiry_recovery_scheduled', {

@@ -10,10 +10,11 @@ import { TourAudioFields, type useTourAudio } from './tour-audio.js';
 import { TourBasisFields } from './tour-create-fields.js';
 import { TourMediaFields } from './tour-create-media.js';
 import { Stations } from './tour-create-stations.js';
+import { TourHistory } from './tour-detail-content.js';
 import { routeValue, tourAudioTarget, type EditableTour } from './tour-edit-data.js';
 import { TourRouteFields } from './tour-route-fields.js';
 
-export type TourTab = 'basis' | 'route' | 'stops' | 'media';
+export type TourTab = 'basis' | 'route' | 'stops' | 'media' | 'history';
 
 type TourEditTabsProps = Pick<
   ComponentProps<typeof Stations>,
@@ -65,6 +66,12 @@ export function TourEditTabs(props: TourEditTabsProps) {
       label: pt('media'),
       icon: 'content',
       panel: <TourEditorMedia tour={tour} audio={audio} />,
+    },
+    {
+      id: 'history',
+      label: pt('history.tableLabel'),
+      icon: 'history',
+      panel: activeTab === 'history' ? <TourHistory id={tour.id} pt={pt} /> : null,
     },
   ];
   return (

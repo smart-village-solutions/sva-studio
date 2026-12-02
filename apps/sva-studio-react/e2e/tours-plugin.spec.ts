@@ -39,6 +39,23 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
       },
     });
   });
+  await page.route('**/api/v1/iam/contents/42/history?contentType=tours.tour', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: 'tour-history-1',
+            contentId: '42',
+            action: 'updated',
+            actor: 'Stadtredaktion',
+            changedFields: ['name'],
+            createdAt: '2026-04-13T12:00:00.000Z',
+            summary: 'Testeintrag der Tourenhistorie',
+          },
+        ],
+      },
+    })
+  );
   await page.route('**/api/v1/mainserver/categories?dataType=tour', (route) =>
     route.fulfill({ json: { data: [{ id: '7', name: 'Freizeit' }] } })
   );
@@ -242,6 +259,11 @@ test('manages the tour lifecycle in the active organization', async ({ page }) =
   await expect(basisTab).toHaveAttribute('aria-selected', 'true');
   await expect(tourName).toHaveValue('Rund um den See');
   await expect(mediaTab).toBeVisible();
+  await page.getByRole('tab', { name: 'Historie', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Historie' })).toContainText(
+    'Testeintrag der Tourenhistorie'
+  );
+
   const saveChanges = page
     .getByRole('button', { name: 'Änderungen speichern', exact: true })
     .first();

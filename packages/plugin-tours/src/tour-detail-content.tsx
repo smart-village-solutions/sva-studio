@@ -50,25 +50,37 @@ export function TourDetailContent({
           <p>{pt('noStops')}</p>
         )}
       </StudioDetailCard>
-      <StudioDetailCard title={pt('history.tableLabel')}>
-        <StudioContentHistory
-          contentId={tour.id}
-          contentType="tours.tour"
-          loadHistory={(id, signal) =>
-            fetchIamContentHistory(id, { contentType: 'tours.tour', signal })
-          }
-          translate={pt}
-          labels={{
-            loading: pt('loading'),
-            createHint: pt('history.empty'),
-            emptySummary: pt('unknown'),
-            sourceNotice: '',
-          }}
-          formatAction={(action) =>
-            pt(action === 'created' ? 'history.actions.created' : 'history.actions.updated')
-          }
-        />
-      </StudioDetailCard>
+      <TourHistory id={tour.id} pt={pt} />
     </>
+  );
+}
+
+export function TourHistory({
+  id,
+  pt,
+}: {
+  id: string;
+  pt: ReturnType<typeof usePluginTranslation>;
+}) {
+  return (
+    <StudioDetailCard title={pt('history.tableLabel')}>
+      <StudioContentHistory
+        contentId={id}
+        contentType="tours.tour"
+        loadHistory={(id, signal) =>
+          fetchIamContentHistory(id, { contentType: 'tours.tour', signal })
+        }
+        translate={pt}
+        labels={{
+          loading: pt('loading'),
+          createHint: pt('history.empty'),
+          emptySummary: pt('unknown'),
+          sourceNotice: '',
+        }}
+        formatAction={(action) =>
+          pt(action === 'created' ? 'history.actions.created' : 'history.actions.updated')
+        }
+      />
+    </StudioDetailCard>
   );
 }

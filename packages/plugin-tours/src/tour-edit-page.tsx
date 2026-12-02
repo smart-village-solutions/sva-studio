@@ -147,6 +147,8 @@ function useEditTourForm({
     },
     onSaved,
     onDraftChange,
+    mediaPickerOpen: audio.picker.open,
+    closeMediaPicker: audio.picker.close,
   });
   return { audio, stops, setStops, save, lockedAudioStops, maySave };
 }

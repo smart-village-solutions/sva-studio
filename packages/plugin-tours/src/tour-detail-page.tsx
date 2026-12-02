@@ -157,7 +157,9 @@ function TourDetail({ id, canUpdate, canDelete, principalControl }: DetailProps 
           : undefined
       }
       readOnly={readOnly}
-      onDraftChange={(hasDraft) => setDraftEditor(hasDraft ? editor : undefined)}
+      onDraftChange={(hasDraft) =>
+        setDraftEditor((current) => (hasDraft ? (current ?? editor) : undefined))
+      }
       onSaved={() => void result.refetch()}
     />
   );

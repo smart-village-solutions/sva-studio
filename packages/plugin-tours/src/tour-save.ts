@@ -7,7 +7,7 @@ import {
   type MainserverPrincipalControlModel,
   type MainserverPrincipalType,
 } from '@sva/studio-ui-react';
-import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import {
   executeTourSave,
@@ -20,6 +20,8 @@ type SaveOptions<T> = TourRequestOptions & {
   principalControl?: MainserverPrincipalControlModel;
   onSaved: (data: T) => void | Promise<void>;
   onDraftChange?: (hasDraft: boolean) => void;
+  mediaPickerOpen?: boolean;
+  closeMediaPicker?: () => void;
 };
 
 const mutationError = (error: unknown, method: TourRequestOptions['method']) => {
@@ -153,12 +155,17 @@ export function useTourSave<T extends { id: string }>(request: SaveOptions<T>) {
   const inFlight = useRef(false);
   const pending = useRef<TourSaveAttempt | undefined>(undefined);
   const referenceRetry = useRef<ReferenceRetry<T> | undefined>(undefined);
+  const { onDraftChange, mediaPickerOpen, closeMediaPicker } = request;
+  const hasDraft = dirty || busy || mediaPickerOpen === true;
+  useLayoutEffect(() => onDraftChange?.(hasDraft), [hasDraft, onDraftChange]);
   const guard = useStudioEditorLeaveGuard({
     enabled: true,
-    hasUnsavedChanges: dirty || busy,
+    hasUnsavedChanges: hasDraft,
     onDiscard: () => {
       discarded.current = true;
-      request.onDraftChange?.(false);
+      closeMediaPicker?.();
+      setDirty(false);
+      onDraftChange?.(false);
     },
   });
   const markBusy = (value: boolean) => {
@@ -168,7 +175,6 @@ export function useTourSave<T extends { id: string }>(request: SaveOptions<T>) {
   const acknowledge = (revision: number) => {
     if (discarded.current || !guard.acknowledgeSaved(revision)) return false;
     setDirty(false);
-    request.onDraftChange?.(false);
     return true;
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -196,7 +202,6 @@ export function useTourSave<T extends { id: string }>(request: SaveOptions<T>) {
   const markChanged = () => {
     guard.markChanged();
     setDirty(true);
-    request.onDraftChange?.(true);
   };
   return {
     principal,

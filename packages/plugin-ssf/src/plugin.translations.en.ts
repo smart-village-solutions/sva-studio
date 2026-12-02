@@ -54,7 +54,7 @@ export const en = {
       finishEditing: 'Save or discard your changes before opening another area.',
       guestLinks: { appearance: 'View introduction', feedback: 'View questionnaire' },
       recordingAccess: 'Keys and recording access',
-      applicableRetention: 'Recording retention period',
+      applicableRetention: 'Effective retention and template',
       retentionDraft: 'Draft (hours)',
       retentionAfterReset: 'When restored to the template (hours)',
       overviewLinks: {
@@ -64,7 +64,7 @@ export const en = {
         feedback: 'View questionnaires',
       },
       unfinishedLanguage: 'New entry without a language code',
-      recordingWording: 'Recording wording',
+      recordingWording: 'Wording for starting and resuming a recording',
       conflict:
         'The saved configuration has changed. Your draft is retained. Review the changes or reload the current saved version.',
       reloadDiscard: 'Discard draft and reload current version',
@@ -87,6 +87,16 @@ export const en = {
       installation: 'Installation',
       template: 'Tenant template',
       recording: {
+        toPrompts: 'Go to recording prompts',
+        unspecified: 'Not specified',
+        verificationGroup: 'Signature, identity and verification',
+        recoveryGroup: 'Recovery and passphrase',
+        retentionTitle: 'Recording retention',
+        retentionRange: 'Enter a whole number from 1 to 8,760 hours.',
+        evidenceGroup: 'Audit logs and timestamps',
+        auditMinimum: 'Audit logs must be kept for at least as long as recordings.',
+        wordingScope:
+          'Select the language version of the recording consent and resume prompts. These texts have their own language selection.',
         passphraseFileEnabled: 'Allow local passphrase file export and import',
         passphraseFileNotice:
           'Disabled by default. Allows staff to export and import an unencrypted local TXT file containing their passphrase. Keep it private and take particular care on shared computers. It does not back up private keys or recordings and does not enable recording.',
@@ -122,6 +132,11 @@ export const en = {
         },
       },
       legalTexts: {
+        toReleases: 'Go to legal wording and releases',
+        languageSource:
+          'The tenant template under Default content determines which language versions are available here.',
+        hasWording: 'Text group selected',
+        noWording: 'Not selected',
         title: 'Consents and recording releases',
         add: 'Configure legal texts',
         sourceLocale: 'Source language',
@@ -149,6 +164,11 @@ export const en = {
         renewedReleaseRequired: 'Renewed release required',
       },
       branding: 'Branding',
+      media: { logo: 'Logo', icon: 'Icon' },
+      staffDashboard: 'Staff start page',
+      staffLoad: 'System load messages',
+      staffConversation: 'Starting a new conversation',
+      feedbackSubmission: 'Questionnaire notice and submission',
       logoUrl: 'Logo URL',
       iconUrl: 'Icon URL',
       alternativeText: 'Alternative text',
@@ -158,6 +178,8 @@ export const en = {
       privacyPolicyUrl: 'Privacy policy (HTTPS)',
       accessibilityStatementUrl: 'Accessibility statement (HTTPS, optional)',
       startAndLogin: 'Start and login',
+      startPage: 'Public start page',
+      loginPage: 'Login page',
       locale: 'Language',
       enterCode: 'Enter code',
       send: 'Continue',

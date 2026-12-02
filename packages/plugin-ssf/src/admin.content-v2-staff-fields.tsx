@@ -73,41 +73,50 @@ export const StaffFields = (props: Props) => {
       )}
       {props.part !== 'metadata' ? (
         <>
-          <Field
-            {...props}
-            path={['staff', 'dashboard', 'headline']}
-            labelKey="v2.dashboardHeadline"
-          />
-          <Field
-            {...props}
-            path={['staff', 'dashboard', 'explanationHtml']}
-            labelKey="v2.dashboardExplanation"
-            kind="html"
-          />
-          <Field
-            {...props}
-            path={['staff', 'dashboard', 'callToAction']}
-            labelKey="v2.callToAction"
-          />
-          {(['headline', 'green', 'yellow', 'red'] as const).map((key) => (
+          <fieldset className="min-w-0 space-y-4">
+            <legend className="font-semibold">{pt('v2.staffDashboard')}</legend>
             <Field
-              key={key}
               {...props}
-              path={['staff', 'dashboard', 'load', key]}
-              labelKey={`v2.load.${key}`}
+              path={['staff', 'dashboard', 'headline']}
+              labelKey="v2.dashboardHeadline"
             />
-          ))}
-          <Field
-            {...props}
-            path={['staff', 'newConversation', 'headline']}
-            labelKey="v2.newConversationHeadline"
-          />
-          <Field
-            {...props}
-            path={['staff', 'newConversation', 'descriptionHtml']}
-            labelKey="v2.newConversationDescription"
-            kind="html"
-          />
+            <Field
+              {...props}
+              path={['staff', 'dashboard', 'explanationHtml']}
+              labelKey="v2.dashboardExplanation"
+              kind="html"
+            />
+            <Field
+              {...props}
+              path={['staff', 'dashboard', 'callToAction']}
+              labelKey="v2.callToAction"
+            />
+          </fieldset>
+          <fieldset className="min-w-0 space-y-4">
+            <legend className="font-semibold">{pt('v2.staffLoad')}</legend>
+            {(['headline', 'green', 'yellow', 'red'] as const).map((key) => (
+              <Field
+                key={key}
+                {...props}
+                path={['staff', 'dashboard', 'load', key]}
+                labelKey={`v2.load.${key}`}
+              />
+            ))}
+          </fieldset>
+          <fieldset className="min-w-0 space-y-4">
+            <legend className="font-semibold">{pt('v2.staffConversation')}</legend>
+            <Field
+              {...props}
+              path={['staff', 'newConversation', 'headline']}
+              labelKey="v2.newConversationHeadline"
+            />
+            <Field
+              {...props}
+              path={['staff', 'newConversation', 'descriptionHtml']}
+              labelKey="v2.newConversationDescription"
+              kind="html"
+            />
+          </fieldset>
         </>
       ) : null}
     </StudioSection>

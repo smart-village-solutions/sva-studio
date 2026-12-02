@@ -58,6 +58,21 @@ no new translations or approvals are supplied by this change.
 
 ## Drafts and languages
 
+The tenant and template recording editors group signature, identity and verification
+under the participation checks. Recovery mode and local passphrase-file handling
+share a separate group. The retention editor keeps recording hours, audit-log
+retention and the timestamp service on the same tab. Recording prompts and
+versioned legal texts have independent language selectors. In-form shortcuts focus
+either text section without navigating away or saving the draft. Each legal text group
+can be opened separately. Validation opens the affected group before focusing the
+invalid field.
+
+Appearance pairs each logo or icon with its own alternative text and reset. Staff
+copy is grouped by where it appears (start page, system load and new conversation).
+Question-specific controls remain inside each feedback question. The notice and
+submit label belong to the end of the questionnaire. In installation content,
+staff can distinguish copy for the public start page from copy for the login page.
+
 The existing page controllers compose focused field owners and read-only overview
 components. Tenant and root draft lifecycles live in their corresponding
 `admin.content-v2-tenant-state.ts` and `admin.content-v2-system-state.ts`; these

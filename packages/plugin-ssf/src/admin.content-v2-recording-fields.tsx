@@ -135,37 +135,33 @@ const RecordingPassphraseFileField = (props: Props) => {
   );
 };
 
-const RecordingChoices = (props: Props) => {
+const recordingChoices = {
+  legalBasis: ['consent', 'statutory'],
+  signature: ['off', 'optional', 'required'],
+  idCheck: ['off', 'optional', 'required'],
+  recoveryMode: ['standard', 'enhanced'],
+} as const;
+const RecordingChoice = ({ field, ...props }: Props & { field: keyof typeof recordingChoices }) => {
   const pt = usePluginTranslation('ssf');
   const settings = props.value.recording ?? {};
   const set = (key: string, next: unknown) =>
     props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
-  const choices = {
-    legalBasis: ['consent', 'statutory'],
-    signature: ['off', 'optional', 'required'],
-    idCheck: ['off', 'optional', 'required'],
-    recoveryMode: ['standard', 'enhanced'],
-  } as const;
   return (
-    <>
-      {Object.entries(choices).map(([key, options]) => (
-        <StudioField key={key} id={`ssf-v2-recording-${key}`} label={pt(`v2.recording.${key}`)}>
-          <Select
-            id={`ssf-v2-recording-${key}`}
-            disabled={props.disabled}
-            value={settings[key as keyof typeof choices] ?? ''}
-            onChange={(event) => set(key, event.currentTarget.value || undefined)}
-          >
-            <option value="">{pt('v2.notConfigured')}</option>
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {pt(`v2.recording.options.${option}`)}
-              </option>
-            ))}
-          </Select>
-        </StudioField>
-      ))}
-    </>
+    <StudioField id={`ssf-v2-recording-${field}`} label={pt(`v2.recording.${field}`)}>
+      <Select
+        id={`ssf-v2-recording-${field}`}
+        disabled={props.disabled}
+        value={settings[field] ?? ''}
+        onChange={(event) => set(field, event.currentTarget.value || undefined)}
+      >
+        <option value="">{pt('v2.recording.unspecified')}</option>
+        {recordingChoices[field].map((option) => (
+          <option key={option} value={option}>
+            {pt(`v2.recording.options.${option}`)}
+          </option>
+        ))}
+      </Select>
+    </StudioField>
   );
 };
 
@@ -179,6 +175,7 @@ const RecordingRetentionInput = (props: Props) => {
       <StudioField
         id="ssf-v2-recording-retention"
         label={pt('v2.recording.retentionHours')}
+        description={pt('v2.recording.retentionRange')}
         error={props.errors?.['recording.retentionHours']}
       >
         <Input
@@ -187,6 +184,12 @@ const RecordingRetentionInput = (props: Props) => {
           min={1}
           max={8760}
           step={1}
+          aria-describedby={
+            props.errors?.['recording.retentionHours']
+              ? 'ssf-v2-recording-retention-description ssf-v2-recording-retention-error'
+              : 'ssf-v2-recording-retention-description'
+          }
+          aria-invalid={props.errors?.['recording.retentionHours'] ? true : undefined}
           disabled={props.disabled}
           value={settings.retentionHours ?? ''}
           onChange={(event) =>
@@ -213,6 +216,7 @@ export const RecordingFields = (
   const tenantRetention = props.section === 'retention' && !!props.inherited;
   const access = props.section === 'settings' ? props.recordingAccess : undefined;
   const showAccess = access && (access.keys || access.transfer);
+  if (props.section === 'wording') return <RecordingWording {...props} />;
   return (
     <div
       className={
@@ -220,10 +224,12 @@ export const RecordingFields = (
       }
     >
       <StudioSection
-        title={pt('v2.recording.title')}
+        title={pt(
+          props.section === 'retention' ? 'v2.recording.retentionTitle' : 'v2.recording.title'
+        )}
         className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
       >
-        <p>{pt('v2.recording.notice')}</p>
+        {props.section !== 'retention' && <p>{pt('v2.recording.notice')}</p>}
         {(!props.section || props.section === 'settings') && props.inherited ? (
           <StudioField
             id="ssf-v2-recording-enabled"
@@ -246,34 +252,45 @@ export const RecordingFields = (
         ) : null}
         {!props.section || props.section === 'settings' ? (
           <>
-            <RecordingPassphraseFileField {...props} />
-            <RecordingChoices {...props} />
-            <Field
-              {...editor}
-              path={['recording', 'verificationRequired']}
-              labelKey="v2.recording.verificationRequired"
-              kind="checkbox"
-            />
+            <RecordingChoice {...props} field="legalBasis" />
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="font-semibold">{pt('v2.recording.verificationGroup')}</legend>
+              <RecordingChoice {...props} field="signature" />
+              <RecordingChoice {...props} field="idCheck" />
+              <Field
+                {...editor}
+                path={['recording', 'verificationRequired']}
+                labelKey="v2.recording.verificationRequired"
+                kind="checkbox"
+              />
+            </fieldset>
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="font-semibold">{pt('v2.recording.recoveryGroup')}</legend>
+              <RecordingChoice {...props} field="recoveryMode" />
+              <RecordingPassphraseFileField {...props} />
+            </fieldset>
           </>
         ) : null}
         {!props.section || props.section === 'retention' ? (
-          <>
-            <Field
-              {...editor}
-              path={['recording', 'timestampAuthorityUrl']}
-              labelKey="v2.recording.timestampAuthorityUrl"
-              kind="url"
-            />
+          <fieldset className="min-w-0 space-y-3">
+            <legend className="font-semibold">{pt('v2.recording.evidenceGroup')}</legend>
+            <p className="text-sm text-muted-foreground">{pt('v2.recording.auditMinimum')}</p>
             <Field
               {...editor}
               path={['recording', 'auditRetentionHours']}
               labelKey="v2.recording.auditRetentionHours"
               kind="number"
             />
-          </>
+            <Field
+              {...editor}
+              path={['recording', 'timestampAuthorityUrl']}
+              labelKey="v2.recording.timestampAuthorityUrl"
+              kind="url"
+            />
+          </fieldset>
         ) : null}
-        {!props.section || props.section === 'wording' ? <RecordingWording {...props} /> : null}
       </StudioSection>
+      {!props.section && <RecordingWording {...props} />}
       {tenantRetention && (
         <StudioSection
           className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"

@@ -383,6 +383,18 @@ describe('SSF independently saved administration pages', () => {
     render(<SsfTenantContentV2Page page="recordings" canManage />);
     await screen.findByRole('tab', { name: 'administration.sections.retention' });
     clickTab('administration.sections.retention');
+    const evidence = within(screen.getByRole('group', { name: 'v2.recording.evidenceGroup' }));
+    expect(
+      evidence.getByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })
+    ).toBeTruthy();
+    expect(
+      evidence.getByRole('spinbutton', { name: 'v2.recording.auditRetentionHours' })
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('spinbutton', { name: 'v2.recording.retentionHours' })
+        .getAttribute('aria-describedby')
+    ).toContain('ssf-v2-recording-retention-description');
     expect(screen.getByText('v2.recording.effectiveRetention: 24')).toBeTruthy();
     expect(screen.getByText('administration.retentionAfterReset: 48')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'v2.recording.resetRetention' }));
@@ -411,6 +423,13 @@ describe('SSF independently saved administration pages', () => {
     );
     expect(screen.getByText('Already translated & ready')).toBeTruthy();
     expect(screen.getByText('Guest questionnaire')).toBeTruthy();
+    const activeLanguage = view.runtimeTemplate.guestLanguages[0];
+    assert.isDefined(activeLanguage);
+    expect(
+      screen.getByRole('heading', {
+        name: `administration.languageDetails · ${activeLanguage.staffName} (${activeLanguage.locale})`,
+      })
+    ).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
     expect(api.writeTenant).not.toHaveBeenCalled();
     fireEvent.click(
@@ -818,10 +837,25 @@ describe('SSF independently saved administration pages', () => {
       wording
         .getAllByLabelText('v2.legalTexts.headline')
         .find((node) => !node.closest('[hidden]'))!;
+    const consentGroup = visibleHeadline().closest('details');
+    assert.isNotNull(consentGroup);
+    consentGroup.open = true;
     fireEvent.change(visibleHeadline(), { target: { value: '' } });
+    fireEvent.click(wording.getByRole('button', { name: 'v2.recording.toPrompts' }));
+    expect(document.activeElement).toBe(
+      wording.getByRole('region', { name: 'administration.recordingWording' })
+    );
+    fireEvent.click(wording.getByRole('button', { name: 'v2.legalTexts.toReleases' }));
+    expect(document.activeElement).toBe(
+      wording.getByRole('region', { name: 'v2.legalTexts.title' })
+    );
+    expect(visibleHeadline()).toHaveProperty('value', '');
+    expect(api.writeSystem).not.toHaveBeenCalled();
+    consentGroup.open = false;
     const save = screen.getByRole('button', { name: 'actions.save' });
     fireEvent.click(save);
     await waitFor(() => expect(document.activeElement).toHaveProperty('value', ''));
+    expect(consentGroup.open).toBe(true);
     const selector = wording.getByRole('combobox', { name: 'administration.languageVersion' });
     fireEvent.change(selector, { target: { value: 'en' } });
     fireEvent.change(visibleHeadline(), { target: { value: 'English edit' } });
@@ -850,6 +884,14 @@ describe('SSF independently saved administration pages', () => {
       target: { value: 'ar' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'v2.legalTexts.addLanguage' }));
+    expect(screen.getByRole('combobox', { name: 'administration.languageVersion' })).toHaveProperty(
+      'value',
+      'ar'
+    );
+    expect(screen.getByRole('combobox', { name: 'v2.legalTexts.sourceLocale' })).toHaveProperty(
+      'value',
+      'de-DE'
+    );
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() => expect(api.writeSystem).toHaveBeenCalled());
     const next = api.writeSystem.mock.calls[0]?.[0].runtimeTemplate;
@@ -892,6 +934,17 @@ describe('passphrase file administration', () => {
     const toggle = await screen.findByRole('checkbox', {
       name: 'v2.recording.passphraseFileEnabled',
     });
+    const recovery = within(screen.getByRole('group', { name: 'v2.recording.recoveryGroup' }));
+    expect(recovery.getByRole('combobox', { name: 'v2.recording.recoveryMode' })).toBeTruthy();
+    expect(recovery.getByRole('checkbox', { name: 'v2.recording.passphraseFileEnabled' })).toBe(
+      toggle
+    );
+    const checks = within(screen.getByRole('group', { name: 'v2.recording.verificationGroup' }));
+    expect(checks.getByRole('combobox', { name: 'v2.recording.idCheck' })).toBeTruthy();
+    expect(checks.getByRole('combobox', { name: 'v2.recording.signature' })).toBeTruthy();
+    expect(
+      checks.getByRole('checkbox', { name: 'v2.recording.verificationRequired' })
+    ).toBeTruthy();
     expect(toggle).toHaveProperty('checked', false);
     expect(screen.getByText('v2.recording.passphraseFileNotice')).toBeTruthy();
     fireEvent.click(toggle);

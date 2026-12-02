@@ -39,7 +39,11 @@ export const RecordingWording = (props: Props) => {
     if (ids.current[invalid]) setSelected(ids.current[invalid]!);
   }, [props.errors]);
   return (
-    <StudioSection title={pt('administration.recordingWording')}>
+    <StudioSection
+      className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+      title={pt('administration.recordingWording')}
+      description={pt('v2.recording.wordingScope')}
+    >
       {texts.length ? (
         <>
           <SsfLanguageVersionSelect

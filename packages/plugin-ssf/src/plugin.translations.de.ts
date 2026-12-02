@@ -55,7 +55,7 @@ export const de = {
         'Speichern oder verwerfen Sie Ihre Änderungen, bevor Sie einen anderen Bereich öffnen.',
       guestLinks: { appearance: 'Begrüßung ansehen', feedback: 'Fragebogen ansehen' },
       recordingAccess: 'Schlüssel und Aufzeichnungszugriff',
-      applicableRetention: 'Aufbewahrungsfrist',
+      applicableRetention: 'Wirksame Frist und Vorlage',
       retentionDraft: 'Entwurf (Stunden)',
       retentionAfterReset: 'Bei Rückkehr zur Vorlage (Stunden)',
       overviewLinks: {
@@ -65,7 +65,7 @@ export const de = {
         feedback: 'Fragebögen ansehen',
       },
       unfinishedLanguage: 'Neue Sprachfassung ohne Sprachcode',
-      recordingWording: 'Aufnahmetexte',
+      recordingWording: 'Texte zu Aufnahmebeginn und Wiederaufnahme',
       conflict:
         'Die gespeicherte Konfiguration wurde zwischenzeitlich geändert. Dein Entwurf bleibt erhalten. Prüfe die Änderungen oder lade den aktuellen Stand neu.',
       reloadDiscard: 'Entwurf verwerfen und aktuellen Stand laden',
@@ -90,6 +90,17 @@ export const de = {
       installation: 'Installation',
       template: 'Vorlage für Mandanten',
       recording: {
+        toPrompts: 'Zu den Aufnahmetexten',
+        unspecified: 'Keine Angabe',
+        verificationGroup: 'Signatur, Identität und Verifikation',
+        recoveryGroup: 'Wiederherstellung und Passphrase',
+        retentionTitle: 'Aufbewahrung der Aufnahmen',
+        retentionRange: '1 bis 8.760 Stunden, in ganzen Stunden.',
+        evidenceGroup: 'Prüfprotokolle und Zeitstempel',
+        auditMinimum:
+          'Die Prüfprotokolle müssen mindestens so lange aufbewahrt werden wie die Aufnahmen.',
+        wordingScope:
+          'Wählen Sie die Sprachfassung für den Einwilligungstext und die Abfrage zur Wiederaufnahme. Diese Texte haben eine eigene Sprachauswahl.',
         passphraseFileEnabled: 'Lokalen Passphrase-Datei-Export und -Import erlauben',
         passphraseFileNotice:
           'Standardmäßig deaktiviert. Erlaubt Beschäftigten den lokalen Export und Import einer unverschlüsselten TXT-Datei mit ihrer Passphrase. Die Datei muss privat und auf gemeinsam genutzten Geräten besonders geschützt aufbewahrt werden. Sie ist keine Sicherung privater Schlüssel oder Aufnahmen und aktiviert keine Aufnahme.',
@@ -125,6 +136,11 @@ export const de = {
         },
       },
       legalTexts: {
+        toReleases: 'Zu den Rechtstexten und Freigaben',
+        languageSource:
+          'Welche Sprachfassungen hier verfügbar sind, legt die gemeinsame Vorlage unter „Standardinhalte“ fest.',
+        hasWording: 'Textgruppe ausgewählt',
+        noWording: 'Nicht ausgewählt',
         title: 'Einwilligungen und Aufnahmefreigaben',
         add: 'Rechtstexte einrichten',
         sourceLocale: 'Sprache der Originalfassung',
@@ -152,6 +168,11 @@ export const de = {
         renewedReleaseRequired: 'Erneute Freigabe erforderlich',
       },
       branding: 'Branding',
+      media: { logo: 'Logo', icon: 'Icon' },
+      staffDashboard: 'Startansicht für Mitarbeitende',
+      staffLoad: 'Meldungen zur Systemauslastung',
+      staffConversation: 'Beginn eines neuen Gesprächs',
+      feedbackSubmission: 'Hinweis und Absenden des Fragebogens',
       logoUrl: 'Logo-URL',
       iconUrl: 'Icon-URL',
       alternativeText: 'Alternativtext',
@@ -161,6 +182,8 @@ export const de = {
       privacyPolicyUrl: 'Datenschutz (HTTPS)',
       accessibilityStatementUrl: 'Barrierefreiheit (HTTPS, optional)',
       startAndLogin: 'Start und Anmeldung',
+      startPage: 'Öffentliche Startseite',
+      loginPage: 'Anmeldeseite',
       locale: 'Sprache',
       enterCode: 'Code eingeben',
       send: 'Weiter',

@@ -246,7 +246,7 @@ export const GuestLanguages = (props: Props) => {
         {details && (
           <StudioSection
             className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6 lg:col-span-2"
-            title={pt('administration.languageDetails')}
+            title={`${pt('administration.languageDetails')} · ${selectedLanguage.staffName || active} (${active})`}
           >
             {selector}
             {details}

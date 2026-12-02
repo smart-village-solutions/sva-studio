@@ -1,3 +1,4 @@
+import { administrationTranslationsEn } from './administration.translations.en.js';
 import { recordingKeyTranslationsEn } from './recording-key.translations.en.js';
 
 /** English SSF interface resources. */
@@ -5,74 +6,7 @@ export const en = {
   ssf: {
     ...recordingKeyTranslationsEn,
     readiness: { login: 'SSF login and tenant ready' },
-    administration: {
-      templateRequired: 'This page requires an existing valid SSF template.',
-      newLanguageContent: 'Required content for the new language',
-      newLanguageContentHint:
-        'The new language needs complete initial content. After saving, edit this content under Default content.',
-
-      pages: {
-        'organisation-keys': 'Organisation keys',
-        'access-transfers': 'Transfer recording access',
-
-        overview: 'Overview',
-        appearance: 'Appearance and content',
-        languages: 'Languages',
-        recordings: 'Recordings',
-        feedback: 'Feedback',
-        'installation-overview': 'Installation overview',
-        'default-configuration': 'Default configuration',
-        'default-content': 'Default content',
-      },
-      descriptions: {
-        overview: 'Saved settings for this office. Choose the area you want to review.',
-        appearance: 'Manage branding and staff and guest content.',
-        languages:
-          'Configure the staff language and offered guest languages. This does not change installed translation models.',
-        recordings: 'Manage recording settings, retention and consent wording.',
-        feedback: 'Edit existing feedback forms for staff and guests.',
-        'installation-overview': 'Saved installation configuration and tenant defaults.',
-        'default-configuration': 'Configure language and recording defaults for tenants.',
-        'default-content': 'Manage installation content separately from tenant template content.',
-      },
-      sections: {
-        appearance: 'Appearance',
-        staff: 'Staff',
-        guests: 'Guests',
-        settings: 'Settings',
-        retention: 'Retention and technical settings',
-        wording: 'Consent and releases',
-        languages: 'Languages',
-        feedback: 'Feedback',
-      },
-      languageVersion: 'Language version',
-      staffLanguage: 'Staff language',
-      languageDetails: 'Guest language names and icon',
-      viewTemplate: 'View template',
-      templatePreview:
-        'This guest language is not selected for this office. The content shown comes from the template.',
-      finishEditing: 'Save or discard your changes before opening another area.',
-      guestLinks: { appearance: 'View introduction', feedback: 'View questionnaire' },
-      recordingAccess: 'Keys and recording access',
-      applicableRetention: 'Effective retention and template',
-      retentionDraft: 'Draft (hours)',
-      retentionAfterReset: 'When restored to the template (hours)',
-      overviewLinks: {
-        appearance: 'View content',
-        languages: 'View available languages',
-        recordings: 'View recording rules',
-        feedback: 'View questionnaires',
-      },
-      unfinishedLanguage: 'New entry without a language code',
-      recordingWording: 'Wording for starting and resuming a recording',
-      conflict:
-        'The saved configuration has changed. Your draft is retained. Review the changes or reload the current saved version.',
-      reloadDiscard: 'Discard draft and reload current version',
-      configuredRecording: 'Configured recording enablement',
-      enabled: 'Enabled',
-      disabled: 'Disabled',
-      open: 'Open',
-    },
+    administration: administrationTranslationsEn,
     navigation: { system: 'SSF defaults', tenant: 'Smart Speech Flow' },
     page: {
       systemTitle: 'SSF defaults',

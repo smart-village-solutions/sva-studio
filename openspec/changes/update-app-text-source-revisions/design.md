@@ -10,6 +10,8 @@ Format-2-Export und -Delivery prüfen den Vertrag statt einer einzigen Inhaltspr
 
 Die geprüfte Format-2-App-Kompatibilität bleibt `minVersion: "5.0.0"` ohne `maxVersion`. Änderungen dieser technischen Grenze gehören zu einem gesondert geprüften Format-/App-Vertrag und nicht zu einem normalen Textupload.
 
+Die 1860 Schlüssel und Werttypen der geprüften Format-2-Ausgangsbasis sind auch beim Erstimport oder Wechsel von Format 1 erforderlich. Die reine Schlüsselliste im bestehenden Core-Exportpfad sichert diesen Mindestvertrag unabhängig vom aktuellen Entwurf ab; zusätzliche normale Beschriftungen benötigen keinen Eintrag in dieser Liste.
+
 ## Invarianten und Nachweise
 
 | Invariante                                                       | Nachweis                                                                              |

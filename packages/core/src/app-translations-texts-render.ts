@@ -5,6 +5,7 @@ import {
   type CatalogRelease,
   type CatalogManifest,
 } from './app-translations.js';
+import { requiredV2Keys } from './app-translations-texts-v2-keys.js';
 export const manifestDigest = '3239ba0e6210114ef53b8cffb98830233c4f9f318052ddce92bc4b34971421d8';
 const functions: Readonly<Record<string, readonly string[]>> = {
   'components.sueReportProgress': ['step', 'ofStep'],
@@ -74,8 +75,8 @@ export const assertCompatibleV2Manifest = (manifest: CatalogManifest): void => {
     manifest.appCompatibility.minVersion === '5.0.0' && !manifest.appCompatibility.maxVersion
   );
   const keys = new Set(Object.keys(manifest.keys));
-  compatible(keys.has('screenTitles.home'));
-  for (const key of Object.keys(functionsV2)) compatible(keys.has(key));
+  for (const key of requiredV2Keys)
+    compatible(manifest.keys[key]?.type === (pluralKeys.has(key) ? 'stringArray' : 'string'));
   for (const [key, definition] of Object.entries(manifest.keys)) {
     const path = key.split('.');
     compatible(
@@ -97,12 +98,6 @@ export const assertCompatibleV2Manifest = (manifest: CatalogManifest): void => {
       JSON.stringify(Object.entries(definition.placeholders).sort()) ===
         JSON.stringify(Object.entries(expected!).sort())
     );
-    if (
-      parameters ||
-      Object.prototype.hasOwnProperty.call(literalTemplates, key) ||
-      key === 'screenTitles.home'
-    )
-      compatible(definition.type === (pluralKeys.has(key) ? 'stringArray' : 'string'));
   }
 };
 const interpolate = (value: string, args: readonly string[], key: string): string => {

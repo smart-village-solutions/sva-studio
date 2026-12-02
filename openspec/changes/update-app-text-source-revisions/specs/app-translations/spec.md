@@ -1,3 +1,15 @@
+## ADDED Requirements
+
+### Requirement: Mindestbestand beim Format-2-Import
+
+Das System MUST die Schlüssel und Werttypen der geprüften Format-2-Ausgangsbasis unabhängig von einem vorhandenen Entwurf prüfen. Dies MUST auch beim Erstimport und beim Wechsel von Format 1 gelten. Zusätzliche kompatible Beschriftungen MUST ohne Erweiterung dieses Mindestbestands importierbar sein.
+
+#### Scenario: Fehlender gewöhnlicher App-Schlüssel
+
+- **GIVEN** es existiert noch kein Format-2-Entwurf
+- **WHEN** eine Format-2-Definition ohne `voucher.detailScreen.daily` importiert oder exportiert wird
+- **THEN** wird sie als inkompatibel abgewiesen, bevor ein unvollständiger App-Vertrag ausgeliefert wird
+
 ## MODIFIED Requirements
 
 ### Requirement: Kontrollierter versionierter App-Schlüsselvertrag

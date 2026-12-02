@@ -13,7 +13,12 @@ import {
   type CatalogTexts,
   catalogAssert,
 } from './app-translations.js';
-import { createCatalogDelivery, exportCatalogTextsJs } from './app-translations-texts-export.js';
+import {
+  catalogTextsFormat,
+  createCatalogDelivery,
+  exportCatalogTextsJs,
+} from './app-translations-texts-export.js';
+import { requiredV2Keys } from './app-translations-texts-v2-keys.js';
 const fixture = new URL('../__tests__/fixtures/mobile-texts/', import.meta.url);
 const manifest = validateCatalogManifest(
   JSON.parse(readFileSync(new URL('manifest.json', fixture), 'utf8'))
@@ -271,6 +276,18 @@ describe('mobile-app 5 texts.js format', () => {
   const manifestV2 = validateCatalogManifest(
     JSON.parse(readFileSync(new URL('manifest-v2.json', fixture), 'utf8'))
   );
+  it('requires every original App key and type independently of a previous draft', async () => {
+    expect([...requiredV2Keys].sort()).toEqual(Object.keys(manifestV2.keys).sort());
+    for (const key of ['voucher.detailScreen.daily', 'close', 'detailActions.share']) {
+      const missing = structuredClone(manifestV2);
+      delete missing.keys[key];
+      await expect(catalogTextsFormat(missing)).rejects.toThrow('catalog_export_incompatible');
+      const wrongType = structuredClone(manifestV2);
+      wrongType.keys[key]!.type = 'stringArray';
+      wrongType.keys[key]!.defaultValue = [String(wrongType.keys[key]!.defaultValue)];
+      await expect(catalogTextsFormat(wrongType)).rejects.toThrow('catalog_export_incompatible');
+    }
+  });
   it('exports and delivers compatible source revisions without changing the app format', async () => {
     const updated = structuredClone(manifestV2);
     updated.keys['accessibilityLabels.common.versionInfos'] = {

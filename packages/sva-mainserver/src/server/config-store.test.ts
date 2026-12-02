@@ -69,8 +69,13 @@ describe('loadSvaMainserverInstanceConfig', () => {
       lastCheckedAt: '2026-03-15T10:00:00.000Z',
     });
 
-    const { loadSvaMainserverInstanceConfig } = await import('./config-store');
+    const { loadSvaMainserverConnection, loadSvaMainserverInstanceConfig } =
+      await import('./config-store');
 
+    await expect(loadSvaMainserverConnection('de-musterhausen')).resolves.toMatchObject({
+      interfaceId: 'sva-mainserver:de-musterhausen',
+      config: { instanceId: 'de-musterhausen' },
+    });
     await expect(loadSvaMainserverInstanceConfig('de-musterhausen')).resolves.toMatchObject({
       instanceId: 'de-musterhausen',
       graphqlBaseUrl: 'https://mainserver.example.invalid/graphql',

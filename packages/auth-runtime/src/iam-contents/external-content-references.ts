@@ -247,18 +247,7 @@ WHERE instance_id = $1
     );
   });
 
-export const withExternalContentMutationLock = async <T>(input: {
-  readonly instanceId: string;
-  readonly referenceId: string;
-  readonly execute: () => Promise<T>;
-}): Promise<T> =>
-  withInstanceScopedDb(input.instanceId, async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));', [
-      input.instanceId,
-      input.referenceId,
-    ]);
-    return input.execute();
-  });
+export { withExternalContentMutationLock } from './external-content-lock.js';
 
 export const prepareExternalContent = async (input: CreateContentInput & {
   readonly sourceSystem: string;
@@ -302,6 +291,7 @@ export const updateExternalContentCore = async (input: {
   readonly requestId?: string;
   readonly traceId?: string;
   readonly mutationRef?: string;
+  readonly historySummary?: string;
   readonly contentId: string;
   readonly confirmedExternalOwner?: UpdateContentInput['confirmedExternalOwner'];
   readonly preserveExistingContentState?: boolean;

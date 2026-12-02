@@ -24,7 +24,7 @@ import {
   studioContentTypes,
   studioPluginNavigation,
 } from '../lib/plugins';
-import { resolveStudioContentTypeLabel } from '../lib/studio-content-types';
+import { filterCreatableStudioContentTypes, resolveStudioContentTypeLabel } from '../lib/studio-content-types';
 import {
   hasRequiredContentAccess,
   isModuleAssignedToUser,
@@ -176,15 +176,15 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
       isModuleAssignedToUser(moduleId, user)
     );
   });
-  const creatableContentTypes = studioContentTypes.filter((definition) => {
-    const moduleId = definition.requiredCreateAction.startsWith('content.')
-      ? null
-      : definition.requiredCreateAction.split('.')[0];
-    return (
-      contentAccessApi.permissionActions.includes(definition.requiredCreateAction) &&
-      isModuleAssignedToUser(moduleId, user)
-    );
-  });
+  const creatableContentTypes = filterCreatableStudioContentTypes(
+    studioContentTypes,
+    contentAccessApi.permissionActions
+  ).filter(({ requiredCreateAction }) =>
+    isModuleAssignedToUser(
+      requiredCreateAction.startsWith('content.') ? null : requiredCreateAction.split('.')[0],
+      user
+    )
+  );
   const contentChildren: SidebarLeafItem[] = [
     ...(canAccessContent || readableContentTypes.length > 0
       ? [

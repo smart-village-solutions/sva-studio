@@ -742,3 +742,7 @@ Die lokale Härtung ergänzt Header und eine Script-Policy im Report-Only-Modus.
 ## Verlust der Organisationsschlüsseldatei
 
 Geht die zu einer historischen Version gehörige Datei verloren, kann das Studio deren Inhaltsschlüssel nicht für eine weitere Person umschlüsseln. Bestehende persönliche Zugänge bleiben nutzbar. Betreiber prüfen Dateiverwahrung und Lesbarkeit der exportierten Sicherung. Der Betreiber muss den zur Keycloak-Version passenden Assurance-Mapper bereitstellen und den Mandantenclient abgleichen. Ein fehlender Mapper oder eine von der Quellsitzung abweichende Assurance sperrt den Verwaltungsvorgang.
+
+## Statische Seiten
+
+Der HTML-Vertrag des Mainservers bietet keine verwendete atomare Revisionsprüfung. Eine Fremdänderung zwischen Fresh Read und Mutation bleibt möglich. Die Entscheidung setzt den üblichen Betrieb mit einer redaktionell verantwortlichen Person voraus. [Fachreferenz](../reference/static-pages.md)

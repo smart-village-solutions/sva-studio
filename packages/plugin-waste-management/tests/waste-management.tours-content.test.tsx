@@ -271,12 +271,7 @@ vi.mock('../src/waste-management.tour-shift-create-link.js', () => ({
     readonly label: string;
     readonly accessibleLabel?: string;
   }) => (
-    <a
-      href="/plugins/waste-management"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={accessibleLabel ?? label}
-    >
+    <a href="/plugins/waste-management" aria-label={accessibleLabel ?? label}>
       {label}
     </a>
   ),

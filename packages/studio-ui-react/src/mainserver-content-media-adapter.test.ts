@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   contentMediaUsagesToMainserver,
   mainserverContentMediaToUsages,
+  mainserverGalleryRowToUsage,
+  mainserverGalleryValidationPath,
+  toPersistableGalleryRow,
 } from './mainserver-content-media-adapter.js';
 
 describe('mainserver content media adapter', () => {
@@ -78,6 +81,60 @@ describe('mainserver content media adapter', () => {
         sourceUrl: { url: '', description: '' },
       },
     ]);
+  });
+
+  it('keeps linked and local media pending while leaving external URLs synced', () => {
+    const localDraft = {
+      id: 'draft-1',
+      file: new File(['image'], 'gallery.jpg', { type: 'image/jpeg' }),
+    };
+    const linked = {
+      hostMediaAssetId: 'asset-1',
+      sourceUrl: { url: 'https://cdn.example.test/image.jpg', description: 'Alt' },
+      captionText: 'Bild',
+      copyright: 'Stadt',
+    };
+    const external = { sourceUrl: { url: 'https://cdn.example.test/external.jpg' } };
+    const pending = { sourceUrl: { url: '' }, localDraft, previewUrl: 'blob:gallery-preview' };
+
+    expect(mainserverGalleryRowToUsage(linked, 'linked', 0)).toMatchObject({
+      assetId: 'asset-1',
+      altText: 'Alt',
+      caption: 'Bild',
+      credit: 'Stadt',
+      referenceStatus: 'pending',
+    });
+    expect(mainserverGalleryRowToUsage(external, 'external', 1)).toMatchObject({
+      altText: '',
+      caption: '',
+      credit: '',
+      persistentUrl: external.sourceUrl.url,
+      referenceStatus: 'synced',
+      sortOrder: 1,
+    });
+    expect(mainserverGalleryRowToUsage(pending, 'pending', 2)).toMatchObject({
+      localDraft,
+      previewUrl: pending.previewUrl,
+      referenceStatus: 'pending',
+    });
+    expect(toPersistableGalleryRow({ ...linked, ...pending })).toEqual({
+      ...linked,
+      sourceUrl: pending.sourceUrl,
+    });
+  });
+
+  it('maps server gallery errors across local drafts while keeping unrelated fields intact', () => {
+    const media = [{ localDraft: { id: 'draft-1', file: new File([], 'gallery.jpg') } }, {}];
+    expect(mainserverGalleryValidationPath(['mediaContents', 0, 'sourceUrl', 'url'], media)).toBe(
+      'mediaContents.1.sourceUrl.url'
+    );
+    expect(mainserverGalleryValidationPath(['mediaContents', 2, 'copyright'], media)).toBe(
+      'mediaContents.2.copyright'
+    );
+    expect(mainserverGalleryValidationPath(['mediaContents', 'sourceUrl'], media)).toBe(
+      'mediaContents.sourceUrl'
+    );
+    expect(mainserverGalleryValidationPath(['title'], media)).toBe('title');
   });
 });
 

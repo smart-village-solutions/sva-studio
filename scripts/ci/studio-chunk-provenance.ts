@@ -28,12 +28,19 @@ const readBuildChunks = (
   return chunks as BuildChunk[];
 };
 
-const listJavaScriptFiles = (root: string): string[] => {
+const sensitivePublicAsset =
+  /^(?:\.env(?:\.|$)|\.git$)|~$|\.(?:bak|old|orig|dump|log|sql|db|sqlite3?)(?:\.(?:br|bz2|gz|xz|zip|zst))?$/iu;
+
+const listJavaScriptFiles = (outputRoot: string, scope: 'public' | 'server'): string[] => {
+  const root = join(outputRoot, scope);
   const files: string[] = [];
   const walk = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (entry.isSymbolicLink()) throw new Error(`chunk_provenance_symlink_present:${path}`);
+      if (scope === 'public' && sensitivePublicAsset.test(entry.name)) {
+        throw new Error(`sensitive_studio_public_asset:${JSON.stringify(relative(root, path))}`);
+      }
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile() && /\.(?:[cm]?js|map)$/.test(entry.name)) {
         files.push(relative(root, path).split(sep).join('/'));
@@ -109,8 +116,8 @@ const collectFinalChunkSources = (outputRoot: string) => {
     expected.set(path, []);
   }
   const actual = [
-    ...listJavaScriptFiles(join(outputRoot, 'public')).map((path) => `public/${path}`),
-    ...listJavaScriptFiles(join(outputRoot, 'server')).map((path) => `server/${path}`),
+    ...listJavaScriptFiles(outputRoot, 'public').map((path) => `public/${path}`),
+    ...listJavaScriptFiles(outputRoot, 'server').map((path) => `server/${path}`),
   ].sort();
   if (JSON.stringify(actual) !== JSON.stringify([...expected.keys()].sort())) {
     throw new Error('chunk_provenance_final_file_inventory_mismatch');

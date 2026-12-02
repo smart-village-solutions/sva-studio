@@ -1,4 +1,7 @@
-import type { MainserverContentType } from './iam-content-list-api.shared.js';
+import {
+  isMainserverContentType,
+  type MainserverContentType,
+} from './iam-content-list-api.shared.js';
 import {
   type ContentProjectionSyncTarget,
   type ProjectionDbClient,
@@ -59,7 +62,7 @@ const isProjectionSchemaModeMismatchError = (error: unknown): boolean => {
 };
 
 export const withProjectionSchemaModeRetry = async <T>(
-  target: ContentProjectionSyncTarget,
+  target: Pick<ContentProjectionSyncTarget, 'instanceId'>,
   category: ProjectionSchemaModeCategory,
   work: () => Promise<T>
 ): Promise<T> => {
@@ -212,23 +215,5 @@ export const buildProjectionLogContext = (
   refresh_trigger: trigger,
 });
 
-export const toMainserverContentType = (value: string): MainserverContentType | null => {
-  if (
-    value === 'news.article' ||
-    value === 'events.event-record' ||
-    value === 'poi.point-of-interest' ||
-    value === 'tours.tour' ||
-    value === 'generic-items.generic-item' ||
-    value === 'faq.faq' ||
-    value === 'cockpit-cards.cockpit-card' ||
-    value === 'vouchers.voucher' ||
-    value === 'construction-sites.construction-site' ||
-    value === 'jobs.job' ||
-    value === 'projects.project' ||
-    value === 'surveys.survey'
-  ) {
-    return value;
-  }
-
-  return null;
-};
+export const toMainserverContentType = (value: string): MainserverContentType | null =>
+  isMainserverContentType(value) ? value : null;

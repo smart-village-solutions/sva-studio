@@ -146,10 +146,7 @@ const TourWorkspaceActions = (props: WasteToursFormContentProps) => {
             key={tab}
             to="/plugins/waste-management"
             search={toWasteTourSchedulingSearch(search, persistedTour.id, tab)}
-            target="_blank"
-            rel="noopener noreferrer"
             className={buttonVariants({ variant: 'secondary' })}
-            aria-label={`${pt(`tours.workspace.${tab}`)} – ${pt('tours.actions.opensInNewTab')}`}
           >
             {pt(`tours.workspace.${tab}`)}
           </Link>

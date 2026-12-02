@@ -12,7 +12,7 @@ export const toursPath = '/admin/tours';
 export const toursCreatePath = '/admin/tours/new';
 export const tourDetailPath = '/admin/tours/$id';
 const pluginId = 'tours';
-const permissionIds = ['tours.read', 'tours.create', 'tours.update'] as const;
+const permissionIds = ['tours.read', 'tours.create', 'tours.update', 'tours.delete'] as const;
 const standard = createStandardContentPluginContribution({
   pluginId,
   displayName: 'Touren',
@@ -33,7 +33,9 @@ export const pluginTours: PluginDescriptor = createStandardContentPluginDefiniti
       permissionIds.some((permissionId) => id === permissionId)
     ),
     actions: [
-      ...standard.actions.filter(({ id }) => id === 'tours.create' || id === 'tours.update'),
+      ...standard.actions.filter(
+        ({ id }) => id === 'tours.create' || id === 'tours.update' || id === 'tours.delete'
+      ),
       ...definePluginActions(pluginId, [
         {
           id: 'tours.read',

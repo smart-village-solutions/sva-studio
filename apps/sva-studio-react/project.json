@@ -99,6 +99,7 @@
         "{workspaceRoot}/scripts/ci/generate-studio-changelog-artifact.ts",
         "{workspaceRoot}/scripts/ci/patch-runtime-artifact.ts",
         "{workspaceRoot}/scripts/ci/studio-distribution-artifact.ts",
+        "{workspaceRoot}/scripts/ci/studio-chunk-provenance.ts",
         "{workspaceRoot}/scripts/ci/run-workspace-node.sh",
         "{workspaceRoot}/apps/sva-studio-react/plugin-catalog.json",
         "{workspaceRoot}/apps/sva-studio-react/src/routing/admin-resources.ts",

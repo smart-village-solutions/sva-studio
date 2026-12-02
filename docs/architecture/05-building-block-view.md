@@ -1276,6 +1276,8 @@ und Kalendergitter lesen dieselben berechneten Terminobjekte.
 
 `@sva/plugin-construction-sites` liefert Fachschema, Liste und Editor. Browser und Studio-Mainserver-Adapter validieren an ihren jeweiligen Eingangsgrenzen; gemeinsame Vertragsfixtures prüfen die Kompatibilität. Der Server benötigt kein optionales Fachplugin zur Laufzeit. Der Host registriert Zuständigkeit, Routing, Rechte und die bestehende Inhaltsprojektion. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
+Der Mainserver liefert `useOnlyTimeDescription` in Datumsrelationen als Zeichenkette. Die Adapter für Baustellen und Stellenanzeigen wandeln diese für die GraphQL-Mutation in einen booleschen Wert um und vergleichen beim Rücklesen weiterhin im Leseformat.
+
 ## Stellenplugin
 
 `@sva/plugin-jobs` liefert Fachschema, Liste, Editor, Medienanbindung und eigene `jobs.*`-Rechte. Der Studio-Mainserver-Adapter besitzt einen unabhängig validierten Eingangsvertrag; browserseitige Kompatibilität wird mit gemeinsamen Fällen geprüft. Der Host ergänzt ausschließlich die bestehenden Katalog-, Routing-, Principal- und Projektionspfade. Siehe [Stellenanzeigenreferenz](../reference/jobs.md).
@@ -1385,3 +1387,7 @@ externe Schnittstellen.
 ## Bausteine der SSF-Aufzeichnungsverwaltung
 
 Das SSF-Plugin stellt die beiden geschützten Routen, lokale WebCrypto-Funktionen und Serverhandler mit festen DTOs bereit. Der Auth-Runtime-Dispatcher bindet die Gateway-Capability an den aktuellen Request. Die Runtime prüft Sitzung, Realm, Mandant und Benutzer, tauscht das Access-Token und ruft den fest konfigurierten Gateway-Origin auf.
+
+## Statische Seiten
+
+Das optionale Plugin `static-pages` verantwortet Variantenübersicht, Onepager und Detailtabs. Der Host projiziert die Metadaten der Mainserver-Varianten für die gemeinsame Inhaltsliste und speichert Studio-Zuordnung und Historie. Er autorisiert Aktionen und vermittelt HTML-Operationen an den typisierten Mainserver-Adapter. [Fachreferenz](../reference/static-pages.md)

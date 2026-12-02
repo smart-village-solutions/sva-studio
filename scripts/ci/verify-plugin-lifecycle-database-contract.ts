@@ -1,5 +1,5 @@
 import { Pool } from './plugin-lifecycle-contract-database.js';
-import { migrateDatabase, startDatabase } from './plugin-lifecycle-contract-database.js';
+import { migrateDatabase, run, startDatabase } from './plugin-lifecycle-contract-database.js';
 import { contractWorkerProcesses } from './plugin-lifecycle-contract-worker.js';
 import { runActivation } from './plugin-lifecycle-contract-activation.js';
 import {
@@ -21,6 +21,23 @@ import { runTerminalRetry } from './plugin-lifecycle-contract-terminal-retry.js'
 import { runTopology } from './plugin-lifecycle-contract-topology.js';
 
 import { spawnSync } from 'node:child_process';
+
+const verifyStaticPageStorage = (port: string): void => {
+  const output = run(
+    'pnpm',
+    [
+      'exec',
+      'vitest',
+      'run',
+      'packages/auth-runtime/src/iam-contents/static-page-ownership.postgres.integration.test.ts',
+    ],
+    {
+      ...process.env,
+      TEST_STATIC_PAGES_POSTGRES_URL: `postgres://postgres:${adminPassword}@127.0.0.1:${port}/${database}`,
+    }
+  );
+  process.stdout.write(output + '\n');
+};
 
 const main = async (): Promise<void> => {
   let adminPool: ContractPool | undefined;
@@ -53,6 +70,7 @@ const main = async (): Promise<void> => {
     await runRedelivery({ adminPool, workerPool, runtime, port });
     await runGeneration({ adminPool, workerPool, runtime, port });
     await runObservability({ adminPool, workerPool, runtime, port });
+    verifyStaticPageStorage(port);
     await runObservabilityMigration({ adminPool, workerPool, runtime, port });
     process.stdout.write(
       `Plugin lifecycle database contract passed in ${Date.now() - startedAt}ms\n`

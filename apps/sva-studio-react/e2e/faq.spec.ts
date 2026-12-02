@@ -6,7 +6,7 @@ import {
   mockSharedShellRequests,
   navigateClientSide,
 } from './news-plugin.fixtures';
-import { establishServerReadableAuthSession } from './studio-shell.helpers';
+import { establishServerReadableAuthSession, expectAppShellReady } from './studio-shell.helpers';
 
 if (process.env.PLAYWRIGHT_RUNTIME_PROFILE === 'local-builder') {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -370,6 +370,7 @@ test('creates an FAQ on one page and retains edit tabs for update and delete', a
   await page.getByRole('link', { name: 'Zurück', exact: true }).click();
   await leaveDialog.getByRole('button', { name: 'Verwerfen und verlassen' }).click();
   await expect(page).toHaveURL(/\/admin\/content(?:\?.*)?$/);
+  await expectAppShellReady(page);
   await navigateClientSide(page, '/admin/faq/new');
 
   // Browser Back reaches the same host guard rather than silently discarding the form.

@@ -287,6 +287,17 @@ describe('static page authorization', () => {
     expect(await response?.json()).toEqual({ data: { content: '<p>Text</p>' } });
     expect(mocks.provider).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { path: '/preview', method: 'POST' },
+    { path: '/8', method: 'PATCH' },
+  ])('rejects malformed JSON on $method $path before contacting the provider', async ({ path, method }) => {
+    const response = await dispatch(new Request(request(path, method), { body: '{' }));
+
+    expect(response?.status).toBe(400);
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.provider).not.toHaveBeenCalled();
+  });
 });
 
 describe('Studio metadata after a static page write', () => {
@@ -316,6 +327,17 @@ describe('Studio metadata after a static page write', () => {
     expect(invalidateProjection.mock.invocationCallOrder[0]).toBeGreaterThan(
       mocks.record.mock.invocationCallOrder[0]
     );
+  });
+
+  it('reports the confirmed write when list invalidation fails', async () => {
+    const invalidateProjection = vi.fn().mockRejectedValue(new Error('projection unavailable'));
+    const response = await update(invalidateProjection);
+
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toMatchObject({ data: { status: 'saved' } });
+    expect(invalidateProjection).toHaveBeenCalledExactlyOnceWith('stadt-a');
+    expect(mocks.provider).toHaveBeenCalledOnce();
+    expect(mocks.record).toHaveBeenCalledOnce();
   });
 
   it.each(['saved', 'deleted'] as const)(

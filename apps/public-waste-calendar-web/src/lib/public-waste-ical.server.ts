@@ -18,8 +18,24 @@ const normalizeIcalText = (value: string): string => value.replaceAll('\r\n', '\
 const escapeIcalText = (value: string): string =>
   normalizeIcalText(value).replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll(',', '\\,').replaceAll(';', '\\;');
 
-export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string =>
-  [
+const foldIcalLine = (line: string): string => {
+  let folded = '';
+  let lineBytes = 0;
+  for (const character of line) {
+    const characterBytes = Buffer.byteLength(character, 'utf8');
+    if (lineBytes + characterBytes > 75) {
+      folded += '\r\n ';
+      lineBytes = 1;
+    }
+    folded += character;
+    lineBytes += characterBytes;
+  }
+  return folded;
+};
+
+export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string => {
+  const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//SVA Studio//Public Waste Calendar//DE',
@@ -33,6 +49,7 @@ export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string =>
     ...input.events.flatMap((event) => [
       'BEGIN:VEVENT',
       `UID:${escapeIcalText(event.uid)}`,
+      `DTSTAMP:${timestamp}`,
       `DTSTART;VALUE=DATE:${event.startDate}`,
       `SUMMARY:${escapeIcalText(event.summary)}`,
       ...(event.description ? [`DESCRIPTION:${escapeIcalText(event.description)}`] : []),
@@ -46,4 +63,6 @@ export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string =>
       'END:VEVENT',
     ]),
     'END:VCALENDAR',
-  ].join('\r\n');
+  ];
+  return `${lines.map(foldIcalLine).join('\r\n')}\r\n`;
+};

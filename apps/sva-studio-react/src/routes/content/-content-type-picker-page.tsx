@@ -6,7 +6,12 @@ import type { TablerIcon } from '@tabler/icons-react';
 import { useContentAccess } from '../../hooks/use-content-access';
 import { t } from '../../i18n';
 import { studioContentTypes } from '../../lib/plugins';
-import { filterCreatableStudioContentTypes, resolveStudioContentTypeLabel } from '../../lib/studio-content-types';
+import {
+  filterCreatableStudioContentTypes,
+  filterStudioContentTypesByAssignedModules,
+  resolveStudioContentTypeLabel,
+} from '../../lib/studio-content-types';
+import { useAuth } from '../../providers/auth-provider';
 import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 
 const contentTypePresentationByNamespace = {
@@ -65,7 +70,11 @@ const resolveTypeDescription = (contentType: string): string => resolveTypePrese
 
 export const ContentTypePickerPage = () => {
   const contentAccessApi = useContentAccess();
-  const creatableContentTypes = filterCreatableStudioContentTypes(studioContentTypes, contentAccessApi.permissionActions);
+  const { user } = useAuth();
+  const creatableContentTypes = filterCreatableStudioContentTypes(
+    filterStudioContentTypesByAssignedModules(studioContentTypes, user?.assignedModules),
+    contentAccessApi.permissionActions
+  );
 
   return (
     <section className="space-y-6" aria-busy={contentAccessApi.isLoading}>

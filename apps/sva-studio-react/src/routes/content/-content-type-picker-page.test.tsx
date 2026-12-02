@@ -6,6 +6,11 @@ import { mergeI18nResources, resetMergedI18nResources, resetTranslatorCache } fr
 import { ContentTypePickerPage } from './-content-type-picker-page';
 
 const useContentAccessMock = vi.fn();
+const useAuthMock = vi.fn();
+
+vi.mock('../../providers/auth-provider', () => ({
+  useAuth: () => useAuthMock(),
+}));
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
@@ -50,12 +55,21 @@ vi.mock('../../lib/plugins', () => ({
       createPath: '/admin/surveys/new',
       detailPath: '/admin/surveys/$id',
     },
+    {
+      contentType: 'static-pages.page',
+      displayName: 'Statische Seiten',
+      requiredReadAction: 'static-pages.read',
+      requiredCreateAction: 'static-pages.create',
+      createPath: '/admin/static-pages/new',
+      detailPath: '/admin/static-pages/$id',
+    },
   ],
 }));
 
 describe('ContentTypePickerPage', () => {
   beforeEach(() => {
     useContentAccessMock.mockReset();
+    useAuthMock.mockReturnValue({ user: null });
     resetMergedI18nResources();
     mergeI18nResources({
       de: {
@@ -100,6 +114,21 @@ describe('ContentTypePickerPage', () => {
     expect(screen.queryByText('news.article')).toBeNull();
     expect(screen.queryByText('Events')).toBeNull();
     expect(screen.queryByText('Umfragen')).toBeNull();
+  });
+
+  it('requires an assigned static pages module even when the create permission is retained', () => {
+    useContentAccessMock.mockReturnValue({
+      permissionActions: ['static-pages.create'],
+      isLoading: false,
+    });
+    const view = render(<ContentTypePickerPage />);
+    expect(screen.queryByRole('link', { name: 'Statische Seiten' })).toBeNull();
+
+    useAuthMock.mockReturnValue({ user: { assignedModules: ['static-pages'] } });
+    view.rerender(<ContentTypePickerPage />);
+    expect(screen.getByRole('link', { name: 'Statische Seiten' }).getAttribute('href')).toBe(
+      '/admin/static-pages/new'
+    );
   });
 
   it('uses a better fallback description for unknown content types', () => {

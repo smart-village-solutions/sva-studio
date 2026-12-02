@@ -626,34 +626,46 @@ describe('ContentListPage', () => {
     expect(screen.queryByRole('link', { name: 'Neuer Inhalt' })).toBeNull();
   });
 
-  it('opens the exact static page variant from the shared contents table', () => {
-    const access = useContentAccessMock();
-    useContentAccessMock.mockReturnValue({
-      ...access,
-      permissionActions: [...access.permissionActions, 'static-pages.read'],
-    });
-    useContentsMock.mockReturnValue(
-      createContentsApiResult({
-        contents: [
-          {
-            id: '27',
-            title: 'impressum (5.1)',
-            contentType: 'static-pages.page',
-            createdAt: '2026-03-20T10:00:00Z',
-            updatedAt: '2026-03-21T10:00:00Z',
-            status: 'published',
-            payload: {},
-          },
-        ],
-      })
-    );
+  it.each([false, true])(
+    'matches the static page list and row link to the module assignment %s',
+    (assigned) => {
+      const auth = useAuthMock();
+      const assignedModules = assigned ? ['static-pages'] : [];
+      useAuthMock.mockReturnValue({ ...auth, user: { ...auth.user, assignedModules } });
+      const access = useContentAccessMock();
+      useContentAccessMock.mockReturnValue({
+        ...access,
+        permissionActions: [...access.permissionActions, 'static-pages.read'],
+      });
+      useContentsMock.mockReturnValue(
+        createContentsApiResult({
+          contents: [
+            {
+              id: '27',
+              title: 'impressum (5.1)',
+              contentType: 'static-pages.page',
+              createdAt: '2026-03-20T10:00:00Z',
+              updatedAt: '2026-03-21T10:00:00Z',
+              status: 'published',
+              payload: {},
+            },
+          ],
+        })
+      );
 
-    render(<ContentListPage />);
+      render(<ContentListPage />);
 
-    expect(
-      screen.getAllByRole('link', { name: 'impressum (5.1)' })[0]?.getAttribute('href')
-    ).toBe('/admin/static-pages/27');
-  });
+      const links = screen.queryAllByRole('link', { name: 'impressum (5.1)' });
+      expect(useContentsMock.mock.lastCall?.[0].visibleTypes.includes('static-pages.page')).toBe(
+        assigned
+      );
+      if (assigned) {
+        expect(links[0]?.getAttribute('href')).toBe('/admin/static-pages/27');
+      } else {
+        expect(links).toHaveLength(0);
+      }
+    }
+  );
 
   it('keeps the general creation flow when the filtered type cannot be created', () => {
     searchState = { type: 'faq.faq' };

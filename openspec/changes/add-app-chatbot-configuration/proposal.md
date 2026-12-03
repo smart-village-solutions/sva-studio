@@ -1,0 +1,49 @@
+# Change: Verbindung und Darstellung des Chatbots im Studio einstellen
+
+## Why
+
+App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, mit welchem Chatbot-Dienst sich die Smart Village App verbindet und wie der Chat aussieht ([#2200](https://github.com/smart-village-solutions/sva-studio/issues/2200), Reihenfolge 17/31 laut [#2180](https://github.com/smart-village-solutions/sva-studio/issues/2180)). Erster Arbeitsschritt laut Ticket: Anbietertyp und unterstützte Optionen anhand der App-Version bestätigen.
+
+Ergebnis: Seit App 4.3.0 gibt es einen Chatbot-Screen, der Vertrag ist in 4.3.0 und 5.0.0 gleich. Die App unterstützt genau einen Anbieter (viind, Socket.IO). `settings.chatbotType` wählt die Datei `<Typ>-chatbotSettings`.
+
+## What Changes
+
+- Neue Detailseite **Anwendungen → App → Module → Chatbot** (`/app-configuration/modules/chatbot`), gestaltet nach der Figma-Seite **„App · Chatbot“**, mit zwei Reitern:
+  - **Verbindung**: Anbieter (`globalSettings` `settings.chatbotType`, nur `viind`), Adresse des Chatbot-Servers (`socketUrl`), Pfad (`socketPath`), Kundenkennung (`customerId`)
+  - **Darstellung**: Name des Chatbots (`title`), Avatar anzeigen (`showAvatar`), Platzhalter im Eingabefeld (`inputHint`), Startnachricht (`initPayload`)
+- Alle Felder außer dem Anbieter liegen in der eigenen Datei **`viind-chatbotSettings`**. `subtitle` und `devtoolsListenAddress` bleiben erhalten, werden nicht angezeigt.
+- Hinweis „Benötigte Schnittstelle: Chatbot-Dienst (viind)“, weil die App den Dienst direkt anspricht.
+- Ein gemeinsames „Einstellungen speichern“ über beide Reiter; Konflikte über den bestehenden Abgleich.
+- Rechte über ein eigenes Plugin (Planungskennung `app-chatbot`, technische ID vor Umsetzung festlegen; im Folgenden `chatbot`): `chatbot.appConfiguration.read` / `.update`.
+- Versionswähler „App-Version“ aus `add-app-version-selection` mit grünem bzw. gelbem Hinweis.
+- Kachel „Chatbot“ (Icon `message-chatbot`) in der Modul-Übersicht führt auf die Detailseite.
+
+## Abhängigkeit
+
+Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `stringField`) und dem Reiter-Aufbau aus `add-app-news-configuration` auf. Neu: Der gemeinsame Abgleich aus #2180 muss das zweite Dokument `viind-chatbotSettings` (Objekt als Wurzel) der gewählten App-Version lesen, schreiben und bei Bedarf anlegen, wie `voucherHome` bei `add-app-vouchers-configuration`.
+
+## Nicht-Ziele
+
+- Einstieg in den Chatbot (Kachel oder Menüeintrag mit `routeName: "Chatbot"`): gehört zu Navigation (#2183) bzw. Startseite (#2187).
+- Weitere Anbieter als viind, solange die App sie nicht unterstützt.
+- Verbindungstest beim Speichern (offene Frage 3).
+- Keine Schlüssel, Passwörter oder ausführbaren Inhalte in der öffentlichen Datei.
+- `subtitle` und `devtoolsListenAddress` bearbeiten.
+- Keine Änderung an App, Mainserver oder viind.
+
+## Offene Fragen
+
+1. **Produkt:** Anbieter-Auswahl zeigen, obwohl es nur viind gibt, oder fest viind und ein Schalter „Chatbot nutzen“? **Annahme: Auswahl mit einer Option (Figma).**
+2. **Produkt:** Reicht das Avatar-Kürzel aus dem Namen, oder soll die App den Namen künftig als Text zeigen (App-Thema)? **Annahme: Hilfetext erklärt das Kürzel.**
+3. **Produkt:** Verbindungstest beim Speichern gewünscht? **Annahme: nein, späterer Schritt.**
+4. **Technik:** Wofür ist `devtoolsListenAddress`? **Annahme: erhalten.**
+5. **Technik:** `subtitle` laut App-Doku ungenutzt. **Annahme: erhalten, nicht anzeigen.**
+6. **Technik:** Ist `customerId` aus Sicht von viind unbedenklich öffentlich? **Annahme: ja, öffentliche Kennung, Hilfetext warnt vor Passwörtern.**
+7. **Technik:** Zwei Dateien in einem Speichern mit Teilerfolgsmeldung oder getrennt? **Annahme: ein Speichern, zuerst `viind-chatbotSettings`, dann `globalSettings`, Teilerfolg wird gemeldet.**
+
+## Impact
+
+- Affected specs: neue Capability `app-chatbot-configuration`
+- Affected code: `packages/sva-mainserver` (Dokumenttyp `viind-chatbotSettings`, Verträge, Abgleich), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n), Plugin-Vertrag (Actions)
+- Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Chatbot“
+- Referenzen: App `smart-village-app-app` (`src/screens/ChatbotScreen.tsx`, `src/hooks/Chatbot.ts`, `src/types/Chatbot.ts`, `src/components/Chat.js`, `src/config/texts.js`)

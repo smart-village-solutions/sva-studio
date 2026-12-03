@@ -1,0 +1,49 @@
+[Tracking in GitHub Issue #2200](https://github.com/smart-village-solutions/sva-studio/issues/2200)
+
+## 0. Vorbereitung
+
+- [ ] 0.1 Prüfen, ob `add-app-weather-configuration`, der Reiter-Aufbau aus `add-app-news-configuration` und ein zweiter Dokumenttyp im Abgleich (`add-app-vouchers-configuration`) umgesetzt sind; sonst Grundlagen mitliefern.
+- [ ] 0.2 Offene Fragen aus `proposal.md` bestätigen lassen; Annahmen gelten bis dahin.
+- [ ] 0.3 Technische Plugin-ID festlegen; Actions `<plugin>.appConfiguration.read` / `.update` ergänzen und im Host serverseitig prüfen.
+
+## 1. Verträge und Abgleich (`packages/sva-mainserver`)
+
+- [ ] 1.1 Dokumenttyp `viind-chatbotSettings` lesen, schreiben und anlegen.
+- [ ] 1.2 Felder aus `design.md` in Fields-, Save- und Choices-Schema; Pflichtprüfung bei gesetztem Anbieter.
+- [ ] 1.3 Schreibreihenfolge `viind-chatbotSettings` vor `globalSettings`, Teilerfolg als eigenes Ergebnis.
+- [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
+  - fehlende Werte → `missing`, kein Default
+  - `showAvatar: null` → wie fehlend, kein Write ohne Änderung
+  - anderer `chatbotType` im Bestand → nur lesend, bleibt unverändert
+  - Adresse ohne `https://`, Pfad ohne `/` → Fehler, kein Write
+  - `subtitle`, `devtoolsListenAddress` und unbekannte Schlüssel bleiben byte-gleich
+  - fehlende Datei wird beim Speichern angelegt
+  - zweiter Write scheitert → Teilerfolg gemeldet
+  - Konflikt je Dokument → `review`
+
+## 2. Route und Navigation
+
+- [ ] 2.1 `appModuleChatbot: '/app-configuration/modules/chatbot'`; Bindings wie `appModuleWeather`.
+- [ ] 2.2 Breadcrumbs „Anwendungen / App / Module“; Seitenleiste bleibt auf „Module“.
+- [ ] 2.3 Kachel „Chatbot“ (Icon `message-chatbot`) verlinken.
+- [ ] 2.4 Tests: `breadcrumbs.test.ts`, `app-route-bindings.test.tsx`, `packages/routing/src/app.routes.test.tsx`.
+
+## 3. Oberfläche
+
+- [ ] 3.1 `-chatbot-form.tsx` nach Figma-Seite „App · Chatbot“ (Frames 01–06); Komponenten nur aus `@sva/studio-ui-react`.
+- [ ] 3.2 Reiter mit erhaltenem Zustand und Fehlermarkierung; Smartphone-Auswahl „Chatbot-Bereiche“.
+- [ ] 3.3 Zustand „Nicht eingerichtet“ (Frame 03) und nicht gestaltete Zustände aus `design.md`.
+- [ ] 3.4 Speicherleiste: ohne Änderung „Alle Änderungen gespeichert“ ohne Button; bei Feldfehler Hinweis und deaktiviertes „Einstellungen speichern“.
+- [ ] 3.5 Texte unter `interfaces.appConfiguration.chatbot.*` in DE und EN.
+- [ ] 3.6 Komponententests: Nicht festgelegt, „Festlegung entfernen“ nur bei optionalen Feldern, kein Zurücksetzen beim Schalter, Validierung, Speichern ohne Änderung schreibt nicht, Teilerfolg, Konflikt, Schreibschutz ohne `.update`.
+
+## 4. Dokumentation
+
+- [ ] 4.1 `docs/reference/static-jsons-mainserver-app.md`: `settings.chatbotType` und `viind-chatbotSettings` als im Studio bearbeitbar kennzeichnen.
+- [ ] 4.2 Benutzerdoku `docs/user-documentation/starterpaket/dossiers/04-kategorien-und-module.md`: Abschnitt Chatbot.
+
+## 5. Nachweise
+
+- [ ] 5.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-chatbot-configuration --strict`.
+- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung und Smartphone-Ansicht (Frame „05 · Smartphone“).
+- [ ] 5.3 Abnahme auf Dev: (a) Speicherung beider Dateien per Readback, (b) App-Wirkung in einer Test-App mit viind-Testzugang (Verbindung, Avatar, Platzhalter, Startnachricht), (c) fachliche Abnahme durch Carsten.

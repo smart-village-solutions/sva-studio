@@ -6,12 +6,10 @@ const STUDIO_CHANGELOG_RAW_HTML_PATTERN = /<\/?[a-z][\w-]*(?:\/?>|\s[^<>]*>)/iu;
 export type StudioChangelogEntry = {
   readonly prNumber: number;
   readonly body: string;
+  readonly plugins?: Readonly<Record<string, { readonly version: string; readonly body: string }>>;
 };
 
-export type StudioChangelogEntryDocument = {
-  readonly prNumber: number;
-  readonly body: string;
-};
+export type StudioChangelogEntryDocument = StudioChangelogEntry;
 
 const isPositiveInteger = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 0;
 
@@ -37,6 +35,19 @@ export const assertStudioChangelogBody = (filePath: string, body: unknown): stri
   return trimmedBody;
 };
 
+const parsePluginChangelogEntries = (filePath: string, value: unknown): NonNullable<StudioChangelogEntry['plugins']> => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error(`Datei ${filePath} muss plugins als JSON-Objekt angeben.`);
+  }
+  return Object.fromEntries(Object.entries(value).map(([pluginId, rawEntry]) => {
+    const entry = rawEntry as { version?: unknown; body?: unknown } | null;
+    if (!entry || typeof entry.version !== 'string' || entry.version.trim().length === 0) {
+      throw new Error(`Ungültiger Plugin-Changelog in ${filePath} für ${pluginId}.`);
+    }
+    return [pluginId, { version: entry.version, body: assertStudioChangelogBody(filePath, entry.body) }];
+  }));
+};
+
 export const parseStudioChangelogEntryDocument = (
   filePath: string,
   source: string
@@ -54,7 +65,7 @@ export const parseStudioChangelogEntryDocument = (
     throw new Error(`Datei ${filePath} muss ein JSON-Objekt enthalten.`);
   }
 
-  const candidate = parsed as { prNumber?: unknown; body?: unknown };
+  const candidate = parsed as { prNumber?: unknown; body?: unknown; plugins?: unknown };
   if (!isPositiveInteger(candidate.prNumber)) {
     throw new Error(`Datei ${filePath} muss ein positives Integer-Feld prNumber enthalten.`);
   }
@@ -62,6 +73,7 @@ export const parseStudioChangelogEntryDocument = (
   return {
     prNumber: Number(candidate.prNumber),
     body: assertStudioChangelogBody(filePath, candidate.body),
+    ...(candidate.plugins !== undefined ? { plugins: parsePluginChangelogEntries(filePath, candidate.plugins) } : {}),
   };
 };
 

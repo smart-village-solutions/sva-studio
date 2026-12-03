@@ -1,12 +1,48 @@
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
   collectStudioChangelogEntries,
   validateStudioChangelogPullRequest,
   validateStudioChangelogRepository,
+  validateExternalEvidence,
 } from './check-studio-changelog.ts';
 
 describe('check-studio-changelog', () => {
+  it('requires an external package to match its successful quality run, release and lockfile', () => {
+    const archive = Buffer.from('archive used by Studio');
+    const sha = 'a'.repeat(40);
+    const integrity = `sha512-${createHash('sha512').update(archive).digest('base64')}`;
+    const digest = `sha256:${createHash('sha256').update(archive).digest('hex')}`;
+    const input = {
+      pluginId: 'application-workspace',
+      sourceRef: '@sva/plugin-application-workspace',
+      distribution: 'studio' as const,
+      releaseRepository: 'example/plugin',
+      pin: 'https://github.com/example/plugin/releases/download/v1.0.0/plugin.tgz',
+      integrity,
+      releaseEvidence: { version: '1.0.0', tag: 'v1.0.0', artifact: 'package', asset: 'plugin.tgz', commit: sha, runId: '123' },
+    };
+    const gh = (args: readonly string[]): string => {
+      if (args.includes('download')) {
+        const directory = args[args.indexOf('--dir') + 1]!;
+        writeFileSync(join(directory, 'plugin.tgz'), archive);
+        return '';
+      }
+      return args.at(-1)?.includes('/actions/runs/')
+        ? JSON.stringify({ conclusion: 'success', head_sha: sha })
+        : JSON.stringify({ draft: false, body: 'Externe Änderungen', assets: [{ name: 'plugin.tgz', digest }] });
+    };
+    expect(() => validateExternalEvidence(input, gh)).not.toThrow();
+    expect(() => validateExternalEvidence({ ...input, integrity: 'sha512-wrong' }, gh)).toThrow(/Lockdatei/u);
+    expect(() => validateExternalEvidence({ ...input, releaseEvidence: undefined }, gh)).toThrow(/Prüfnachweis fehlt/u);
+    expect(() => validateExternalEvidence({ ...input, releaseEvidence: { ...input.releaseEvidence, commit: 'b'.repeat(40) } }, gh))
+      .toThrow(/QS-Lauf passt nicht/u);
+  });
+
   it('accepts a pull request with the current pr entry', () => {
     const changedFiles = [
       'docs/changelog/entries/pr-412.json',

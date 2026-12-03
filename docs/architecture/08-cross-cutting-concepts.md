@@ -1673,3 +1673,7 @@ Eine gültige Mandantensitzung reicht für alle berechtigten SSF-Aufzeichnungsak
 ## Statische Seiten
 
 Für statische Seiten autorisiert der Host Update und Delete unabhängig voneinander anhand der bestätigten Varianten-IDs und der Studio-Seitenzuordnung. Ein Transfer ändert Inhaber und Variantenbindung gemeinsam im IAM-Datensatz. [Fachreferenz](../reference/static-pages.md)
+
+### Plugin-Version und Freigabe
+
+Plugin-SemVer bezeichnet den ausgelieferten Paketstand. Reine Versionssprünge ändern die Revision der Mandanten-Aktivierungsrichtlinie nicht. Änderungen der Richtlinie oder des Lifecycle-Vertrags werden weiterhin über deren eigene Revisionsmerkmale abgeglichen.

@@ -4,6 +4,7 @@
   "extensionTier": "feature",
   "tenantActivationPolicy": "optional",
   "version": "0.0.1",
+  "status": "in-development",
   "sdkVersion": "0.0.1",
   "hostCompatibility": {
     "studioVersionRange": "^0.0.1"

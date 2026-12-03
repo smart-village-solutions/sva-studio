@@ -6,10 +6,14 @@ export const instanceModulesInstancesAdminENResources = {
   title: 'Instance modules',
   subtitle: 'Assign and revoke modules per instance and rebuild the matching IAM baseline.',
   empty: 'Select an instance to manage module assignments.',
-  development: {
-    title: 'Plugins in development',
-    description: 'These plugins are prepared but cannot yet be used or assigned.',
-    status: 'In development',
+  pluginCatalog: {
+    title: 'Plugin catalog',
+    active: 'Active',
+    inDevelopment: 'In development',
+    versionLink: 'Show changelog for {{name}} {{version}}',
+    changelogTitle: '{{name}} {{version}}',
+    changelogDescription: 'Changes in this plugin version',
+    unpublished: 'This plugin version has not been published yet.',
   },
   instanceSelect: {
     label: 'Select instance',

@@ -14,3 +14,12 @@ export const studioReleaseNotesSchema = z
   )
   .max(20);
 export type StudioReleaseNotes = z.infer<typeof studioReleaseNotesSchema>;
+
+export const studioPluginReleaseTag = (pluginId: string, version: string): string =>
+  `plugin-${pluginId}-v${version}`;
+
+export const pluginReleaseNotesSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('published'), body: z.string().max(200_000), sourceUrl: z.url() }),
+  z.object({ status: z.enum(['unpublished', 'no-notes']) }),
+]);
+export type PluginReleaseNotes = z.infer<typeof pluginReleaseNotesSchema>;

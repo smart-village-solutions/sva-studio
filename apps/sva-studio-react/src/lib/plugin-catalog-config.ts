@@ -1,4 +1,5 @@
 import {
+  isPluginSemanticVersion,
   isValidPluginNamespace,
   pluginCatalogSourceTypes,
   type PluginCatalogSourceType,
@@ -27,7 +28,7 @@ const isPackageName = (name: string): boolean =>
 const sharedEntryFields = {
   pluginId: pluginIdSchema,
   enabled: z.boolean(),
-  availability: z.literal('in-development').optional(),
+  legacyActivationVersion: z.string().refine(isPluginSemanticVersion).optional(),
 };
 
 const workspaceEntrySchema = z.strictObject({
@@ -41,6 +42,20 @@ const installedEntrySchema = z.strictObject({
   sourceType: z.enum(['installed-distribution', 'linked-package']),
   sourceRef: z.string().refine(isPackageName),
   distribution: z.enum(['studio', 'ssf']),
+  releaseRepository: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/u)
+    .optional(),
+  releaseEvidence: z
+    .strictObject({
+      version: z.string().refine(isPluginSemanticVersion),
+      tag: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/u),
+      artifact: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/u),
+      asset: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*\.tgz$/u),
+      commit: z.string().regex(/^[a-f0-9]{40}$/u),
+      runId: z.string().regex(/^[1-9][0-9]*$/u),
+    })
+    .optional(),
 });
 
 export type WorkspacePluginCatalogConfigEntry = z.infer<typeof workspaceEntrySchema>;

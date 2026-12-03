@@ -8,8 +8,9 @@ import {
   collectStudioChangelogEntries,
   validateStudioChangelogPullRequest,
   validateStudioChangelogRepository,
-  validateExternalEvidence,
 } from './check-studio-changelog.ts';
+
+import { validateExternalEvidence } from './check-external-plugin-release.ts';
 
 describe('check-studio-changelog', () => {
   it('requires an external package to match its successful quality run, release and lockfile', () => {

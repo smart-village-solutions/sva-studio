@@ -1,8 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 import {
   compareStudioChangelogEntriesDescending,
@@ -14,6 +12,7 @@ import {
 } from '../../apps/sva-studio-react/src/lib/studio-changelog.shared.ts';
 import { comparePluginSemanticVersions, isPluginSemanticVersion } from '../../packages/plugin-sdk/src/plugin-platform/version-range.ts';
 import { isPluginRuntimePath, listPluginManifestsAt, readGitPluginManifest, readGitPluginPackage } from './generate-studio-changelog-artifact.ts';
+import { externalPluginCatalogInputs, validateExternalPluginUpdates } from './check-external-plugin-release.ts';
 import { resolveChangedFiles } from './pr-scope.ts';
 import {
   listStudioChangelogEntryFiles,
@@ -178,20 +177,35 @@ export const validateStudioChangelogRepository = (input: RepositoryValidationInp
 const git = (args: readonly string[]): string =>
   execFileSync('git', [...args], { encoding: 'utf8' }).trim();
 
-const manifestVersionChanged = (
-  base: ReturnType<typeof readGitPluginManifest> | undefined,
-  head: ReturnType<typeof readGitPluginManifest>
-): boolean => base === undefined || base.version !== head.version;
-
-const pluginManifestPath = 'plugin.manifest.json';
-
 const comparablePluginManifest = (manifest: ReturnType<typeof readGitPluginManifest>, baseline: boolean) => {
   const { version: _version, status, ...other } = manifest;
   return { ...other, ...(!baseline ? { status } : {}) };
 };
 
-const readGitJson = <T>(commit: string, filePath: string): T =>
-  JSON.parse(git(['show', `${commit}:${filePath}`])) as T;
+const workspaceRuntimeChanged = ({
+  directory,
+  files,
+  manifest,
+  previous,
+  readPreviousPackage,
+  currentPackage,
+}: {
+  directory: string;
+  files: readonly string[];
+  manifest: ReturnType<typeof readGitPluginManifest>;
+  previous: ReturnType<typeof readGitPluginManifest> | undefined;
+  readPreviousPackage: () => ReturnType<typeof readGitPluginPackage>;
+  currentPackage: ReturnType<typeof readGitPluginPackage>;
+}): boolean =>
+  !previous ||
+  JSON.stringify(comparablePluginManifest(previous, previous.status === undefined)) !==
+    JSON.stringify(comparablePluginManifest(manifest, previous.status === undefined)) ||
+  files.some((file) => isPluginRuntimePath(file.slice(directory.length + 1))) ||
+  (files.includes(`${directory}/package.json`) &&
+    JSON.stringify(readPreviousPackage().runtime) !== JSON.stringify(currentPackage.runtime));
+
+const isVersionIncrement = (previous: string | undefined, current: string): boolean =>
+  previous === undefined || comparePluginSemanticVersions(current, previous) > 0;
 
 export const validateWorkspacePluginReleaseChanges = (
   base: string,
@@ -215,23 +229,24 @@ export const validateWorkspacePluginReleaseChanges = (
     if (!isPluginSemanticVersion(manifest.version) || currentPackage.version !== manifest.version) {
       throw new Error(`Plugin-Version des Manifests und des Pakets stimmen nicht überein: ${manifest.pluginId}.`);
     }
-    const changedVersion = manifestVersionChanged(previous, manifest);
-    if (changedVersion && previous && comparePluginSemanticVersions(manifest.version, previous.version) <= 0) {
+    const changedVersion = previous?.version !== manifest.version;
+    if (changedVersion && !isVersionIncrement(previous?.version, manifest.version)) {
       throw new Error(`Die Plugin-Version muss steigen: ${manifest.pluginId}.`);
     }
-    const changedRuntime = !previous ||
-      JSON.stringify(comparablePluginManifest(previous, previous.status === undefined)) !==
-      JSON.stringify(comparablePluginManifest(manifest, previous.status === undefined)) ||
-      files.some((file) => isPluginRuntimePath(file.slice(directory.length + 1))) ||
-      (files.includes(packagePath) &&
-        JSON.stringify(readGitPluginPackage(repositoryRoot, base, packagePath).runtime) !== JSON.stringify(currentPackage.runtime));
-    // Initial previews may be prepared without publishing a release. Every later version
-    // change, including in a preview, must already have notes for its intended version.
+    const changedRuntime = workspaceRuntimeChanged({
+      directory,
+      files,
+      manifest,
+      previous,
+      readPreviousPackage: () => readGitPluginPackage(repositoryRoot, base, packagePath),
+      currentPackage,
+    });
+    // Only the initial development preview is exempt from release notes.
     if (!previous && manifest.status === 'in-development' && !hasNotes) continue;
     if (changedRuntime && !changedVersion) {
-      throw new Error(`Änderung an ${directory}/${pluginManifestPath} oder auslieferungsrelevanten Dateien erfordert einen Versionssprung.`);
+      throw new Error(`Änderung an ${filePath} oder auslieferungsrelevanten Dateien erfordert einen Versionssprung.`);
     }
-    if (changedVersion !== hasNotes || (hasNotes && notes?.[manifest.pluginId]?.version !== manifest.version)) {
+    if (notes?.[manifest.pluginId]?.version !== (changedVersion ? manifest.version : undefined)) {
       throw new Error(`PR-Changelog und neue Version müssen für ${manifest.pluginId}@${manifest.version} zusammen vorliegen.`);
     }
     if (changedVersion && git(['-C', repositoryRoot, 'tag', '--list', `plugin-${manifest.pluginId}-v${manifest.version}`])) {
@@ -242,87 +257,6 @@ export const validateWorkspacePluginReleaseChanges = (
     throw new Error(`Unbekannte Workspace-Plugins im Changelog: ${[...documented].join(', ')}.`);
   }
 };
-
-type ExternalPluginEntry = {
-  pluginId: string;
-  sourceRef: string;
-  sourceType: string;
-  distribution: 'studio' | 'ssf';
-  releaseRepository?: string;
-  releaseEvidence?: { version: string; tag: string; artifact: string; asset: string; commit: string; runId: string };
-};
-
-const appRoot = 'apps/sva-studio-react';
-const readExternalEntries = (commit: string) => {
-  const catalog = readGitJson<ExternalPluginEntry[]>(commit, `${appRoot}/plugin-catalog.json`);
-  const { dependencies } = readGitJson<{ dependencies: Record<string, string> }>(commit, `${appRoot}/package.json`);
-  const lockfile = git(['show', `${commit}:pnpm-lock.yaml`]).split('\n');
-  return catalog.filter((entry) => entry.sourceType === 'installed-distribution')
-    .map(({ pluginId, sourceRef, distribution, releaseRepository, releaseEvidence }) => {
-      const pin = dependencies[sourceRef];
-      const key = lockfile.indexOf(`  '${sourceRef}@${pin}':`);
-      const integrity = key < 0 ? undefined : lockfile[key + 1]?.match(/integrity: (sha512-[A-Za-z0-9+/=]+)[,}]/u)?.[1];
-      return { pluginId, sourceRef, distribution, releaseRepository, releaseEvidence, pin, integrity };
-    });
-};
-
-export const validateExternalEvidence = (
-  entry: ReturnType<typeof readExternalEntries>[number],
-  gh: (args: readonly string[]) => string = (args) =>
-    execFileSync('gh', [...args], { encoding: 'utf8', timeout: 60_000 })
-): void => {
-  const { releaseEvidence: evidence, releaseRepository: repository, pin, pluginId } = entry;
-  if (!repository || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/u.test(repository) ||
-      !evidence || !isPluginSemanticVersion(evidence.version) || !/^[1-9][0-9]*$/u.test(evidence.runId) || !/^[a-f0-9]{40}$/u.test(evidence.commit) ||
-      !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/u.test(evidence.tag) ||
-      !/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(evidence.artifact) ||
-      !/^[A-Za-z0-9][A-Za-z0-9._-]*\.tgz$/u.test(evidence.asset) ||
-      pin !== `https://github.com/${repository}/releases/download/${evidence.tag}/${evidence.asset}`) {
-    throw new Error(`Externer Paket-Pin oder Prüfnachweis fehlt für ${pluginId}.`);
-  }
-  const run = JSON.parse(gh(['api', `repos/${repository}/actions/runs/${evidence.runId}`])) as {
-    conclusion?: string; head_sha?: string;
-  };
-  if (run.conclusion !== 'success' || run.head_sha !== evidence.commit) {
-    throw new Error(`Plugin-QS-Lauf passt nicht zum Paket: ${pluginId}.`);
-  }
-  const release = JSON.parse(gh(['api', `repos/${repository}/releases/tags/${encodeURIComponent(evidence.tag)}`])) as {
-    draft?: boolean; body?: string; assets?: { name: string; digest: string }[];
-  };
-  const expectedDigest = release.assets?.find((asset) => asset.name === evidence.asset)?.digest;
-  if (release.draft !== false || !release.body?.trim() || !expectedDigest) {
-    throw new Error(`Veröffentlichtes Paket oder Release Notes fehlen für ${pluginId}.`);
-  }
-  const directory = mkdtempSync(join(tmpdir(), 'studio-plugin-evidence-'));
-  try {
-    gh(['run', 'download', evidence.runId, '--repo', repository, '--name', evidence.artifact, '--dir', directory]);
-    const artifact = readFileSync(join(directory, evidence.asset));
-    const digest = `sha256:${createHash('sha256').update(artifact).digest('hex')}`;
-    const integrity = `sha512-${createHash('sha512').update(artifact).digest('base64')}`;
-    if (digest !== expectedDigest || integrity !== entry.integrity) {
-      throw new Error(`Paket, QS-Artefakt und Lockdatei stimmen für ${pluginId} nicht überein.`);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-};
-
-export const validateExternalPluginUpdates = (
-  base: string,
-  head: string,
-  verify = validateExternalEvidence
-): readonly ('studio' | 'ssf')[] => {
-  const previous = new Map(readExternalEntries(base).map((entry) => [entry.pluginId, entry]));
-  const changedProfiles = new Set<'studio' | 'ssf'>();
-  for (const entry of readExternalEntries(head)) {
-    if (JSON.stringify(previous.get(entry.pluginId)) === JSON.stringify(entry)) continue;
-    verify(entry);
-    changedProfiles.add(entry.distribution);
-  }
-  return [...changedProfiles];
-};
-
-const readEntryFile = (filePath: string): string => readFileSync(filePath, 'utf8');
 
 export const runStudioChangelogCheck = (args: readonly string[]): number => {
   const options = parseCliOptions(args);
@@ -338,14 +272,14 @@ export const runStudioChangelogCheck = (args: readonly string[]): number => {
       changedFiles,
       expectedPrNumber: options.prNumber,
       fileExists: existsSync,
-      readFile: readEntryFile,
+      readFile: (filePath) => readFileSync(filePath, 'utf8'),
     });
 
     if (changedFiles.some((file) => file.startsWith('packages/plugin-') || STUDIO_CHANGELOG_ENTRY_PATTERN.test(file))) {
       validateWorkspacePluginReleaseChanges(base, options.head, changedFiles, result?.entry.plugins);
     }
     const externalProfiles = changedFiles.some((file) =>
-      [`${appRoot}/plugin-catalog.json`, `${appRoot}/package.json`, 'pnpm-lock.yaml'].includes(file)
+      externalPluginCatalogInputs.includes(file)
     ) ? validateExternalPluginUpdates(base, options.head) : [];
     console.log(
       JSON.stringify(
@@ -364,7 +298,7 @@ export const runStudioChangelogCheck = (args: readonly string[]): number => {
 
   const entries = validateStudioChangelogRepository({
     entryFiles: listStudioChangelogEntryFiles(resolveStudioChangelogWorkspaceRoot()),
-    readFile: readEntryFile,
+    readFile: (filePath) => readFileSync(filePath, 'utf8'),
   });
 
   console.log(

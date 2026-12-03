@@ -3,6 +3,29 @@ import { describe, expect, it } from 'vitest';
 import type { PluginDefinition } from './plugins.js';
 import { definePluginCatalogEntry, definePluginManifest } from './plugin-platform-contracts.js';
 import { resolvePluginCatalog } from './plugin-platform-resolution.js';
+import { comparePluginSemanticVersions } from './plugin-platform/version-range.js';
+
+describe('plugin version precedence', () => {
+  it.each([
+    ['1.2.3', '2.0.0'],
+    ['1.2.3', '1.2.10'],
+    ['1.2.3-alpha', '1.2.3-alpha.1'],
+    ['1.2.3-beta.2', '1.2.3-beta.11'],
+    ['1.2.3-beta.10', '1.2.3-beta.rc'],
+    ['1.2.3-beta', '1.2.3-rc'],
+    ['1.2.3-rc.1', '1.2.3'],
+  ])('orders %s before %s in both directions', (older, newer) => {
+    expect(comparePluginSemanticVersions(older, newer)).toBeLessThan(0);
+    expect(comparePluginSemanticVersions(newer, older)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['1.2.3+build.2', '1.2.3+build.3'],
+    ['1.2.3-alpha.1+first', '1.2.3-alpha.1+second'],
+  ])('ignores build metadata for %s and %s', (left, right) => {
+    expect(comparePluginSemanticVersions(left, right)).toBe(0);
+  });
+});
 
 const createTestPlugin = (pluginId: string): PluginDefinition => ({
   id: pluginId,

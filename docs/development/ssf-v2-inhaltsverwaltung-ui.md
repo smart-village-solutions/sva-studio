@@ -64,8 +64,12 @@ reviews for individual archived recordings in SSF. For gateway compatibility, th
 published v2 policy preserves stored values of `verificationRequired` and `recoveryMode`,
 with tenant settings taking precedence over installation defaults. When neither scope
 supplies a value, the response uses `false` and `standard` respectively. These defaults
-apply only to the response. The retention editor keeps recording hours, audit-log
-retention and the timestamp service on the same tab. Recording prompts and
+apply only to the response. Both retention editors contain recording hours and
+audit-log retention. The timestamp service is editable under the installation's
+Default configuration. Tenant activation names missing or invalid policy fields
+and points users to the installation administrator if the timestamp service is
+missing. Tenant form saves preserve previously stored timestamp overrides.
+Recording prompts and
 versioned legal texts have independent language selectors. In-form shortcuts focus
 either text section without navigating away or saving the draft. Each legal text group
 can be opened separately. Validation opens the affected group before focusing the

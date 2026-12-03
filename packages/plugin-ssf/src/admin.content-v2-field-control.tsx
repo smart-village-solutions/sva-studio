@@ -106,6 +106,7 @@ const ContentField = <T extends FormValue>({
       >
         <EditorControl
           describedBy={describedBy}
+          invalid={Boolean(error)}
           id={id}
           kind={kind}
           value={value}

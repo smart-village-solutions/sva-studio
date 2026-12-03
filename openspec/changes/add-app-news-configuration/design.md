@@ -35,12 +35,13 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Nachrichten“**: h
 | 03 · Eigenes Datumsformat | Bestandswert außerhalb der Auswahl: „Eigenes Format: …“, bleibt erhalten; zweites Format nicht festgelegt |
 | 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung, was die App ohne Angabe zeigt, „Ersten Bereich anlegen“ |
 | 06 · Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
+| 06 · Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 
 Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (03) und „App · Wetter“ (04). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Nachrichten“, Icon `news`).
 
 ## Entscheidungen
 
-1. **Gleiches Muster wie Wetter und Orte**: Feldregister, Rechte des Plugins `news`: `news.appConfiguration.read` zum Lesen, zusätzlich `news.appConfiguration.update` zum Speichern (Review Daniel, #2418/#2423; Action-Namen vor Umsetzung festlegen), Detailseite hinter „App“ › „Module“, ein gemeinsames Speichern, kein Versionswähler (Einstellungen gelten für alle App-Versionen), kein Write ohne Änderung.
+1. **Gleiches Muster wie Wetter und Orte**: Feldregister, Rechte des Plugins `news`: `news.appConfiguration.read` zum Lesen, zusätzlich `news.appConfiguration.update` zum Speichern (Review Daniel, #2418/#2423; Action-Namen vor Umsetzung festlegen), Detailseite hinter „App“ › „Module“, ein gemeinsames Speichern, Versionswähler im Seitenkopf mit Hinweis zur gewählten Version, kein Write ohne Änderung.
 2. **Datumsformat als Auswahl.** moment-Formate sind für Redaktionen unverständlich. Angeboten werden:
    - „12.03.2026“ = `DD.MM.YYYY` (so zeigt die App das Datum ohne Angabe)
    - „12.03.2026, 14:30 Uhr“ = `DD.MM.YYYY, HH:mm [Uhr]`
@@ -52,7 +53,8 @@ Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (0
 6. **Kategorie per Auswahl.** `categoryId` über `SearchableSelect` (leer = „Alle Nachrichten“), `indexCategoryIds` über `SearchableMultiSelect`, beide aus den Nachrichtenkategorien. Eine ID ohne passende Kategorie erscheint als „Unbekannte Kategorie (ID …)“ und bleibt erhalten.
 7. **Typ der Kategorie-ID bleibt.** Steht `categoryId` als String im Bestand, schreibt der Abgleich bei unveränderter Auswahl den String zurück (die App vergleicht mit `==`).
 8. **Leere Liste ist erlaubt, aber nicht der Standard.** Entfernen des letzten Bereichs fragt nach: ohne Bereich zeigt die App keine Nachrichten auf der Startseite. „Festlegung entfernen“ entfernt den Schlüssel `categoriesNews`.
-9. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit).
+9. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit). **Nur nutzbare Aktionen** (Call 03.12.2026): Buttons erscheinen nur, wenn sie gerade nutzbar sind; Felder ohne Schreibrecht oder in gesperrter Version bleiben sichtbar und ausgegraut (wie `add-app-weather-configuration`, Entscheidung 15).
+10. **Formular auf Weiß (Call 03.12.2026).** Unter den Reitern liegt die graue Fläche (`TabPanel`), darin eine weiße Karte (`Card`) mit Titel, Beschreibung und allen Feldern, wie im Live-Studio beim Abfallkalender. Titel und Beschreibung stehen nur in der Karte, nicht zusätzlich auf der grauen Fläche.
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
@@ -95,7 +97,7 @@ newsSections: newsSectionsField,
 
 Detailseite `/app-configuration/modules/news`, Formular `apps/sva-studio-react/src/routes/app-configuration/-news-form.tsx`.
 
-1. Breadcrumb „Anwendungen / App / Module“, Titel „Nachrichten“ (ohne Schreibrecht „Nachrichten ansehen“), Beschreibung, kein Versionswähler.
+1. Breadcrumb „Anwendungen / App / Module“, Titel „Nachrichten“ (ohne Schreibrecht „Nachrichten ansehen“), Beschreibung, darunter Versionswähler „App-Version“ und Hinweis zur gewählten Version.
 2. Tabs **Anzeige** und **Nachrichtenbereiche** mit `TabPanel` (Muster StudioDetailTabs). Die Speicherleiste gilt für beide Tabs; ungespeicherte Änderungen bleiben beim Tabwechsel erhalten.
 3. Tab **Anzeige**: zwei `Select`, ein `NumberField` mit Einheit „Nachrichten“.
    Tab **Nachrichtenbereiche**: je Bereich eine `Disclosure`-Zeile untereinander mit „Position · Überschrift · Kategorie“. Es ist höchstens ein Bereich geöffnet. Geöffnet: drei `Field`, `SearchableSelect` „Kategorie“, `SearchableMultiSelect` „Weitere Kategorien für die Übersicht (optional)“, darunter „Nach oben“ / „Nach unten“ (am Rand deaktiviert) und „Bereich entfernen“. Am Ende „Bereich hinzufügen“; der neue Bereich öffnet sich, der Fokus springt in sein erstes Feld. Ein Bereich mit Fehler öffnet sich beim Speichern und zeigt den Fehler. Kein Nebeneinander (Vorgabe Philipp: lieber untereinander).

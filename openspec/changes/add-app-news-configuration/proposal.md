@@ -14,7 +14,8 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart
 - Abschnitt **Nachrichtenbereiche** (`sections.categoriesNews`): Liste mit Reihenfolge; je Bereich Überschrift, Titel in der Nachricht, Button-Text, Kategorie und optional weitere Kategorien für die Übersicht. Kategorien kommen aus den Nachrichtenkategorien des Mainservers.
 - Unbekannte Schlüssel in einem Bereich (z. B. `rootRouteName`, `parentCategoryId`) bleiben beim Speichern erhalten.
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich.
-- Rechte über das Plugin `news` (`news.appConfiguration.read` / `.update`); Änderungen gelten für alle App-Versionen, ohne Versionswähler.
+- Rechte über das Plugin `news` (`news.appConfiguration.read` / `.update`).
+- Versionswähler „App-Version“ aus `add-app-version-selection` mit grünem Hinweis bei der aktuellen und gelbem Hinweis samt „Diese Version bearbeiten“ bei älteren Versionen.
 - Kachel „Nachrichten“ in der Modul-Übersicht führt auf die Detailseite.
 
 ## Abhängigkeit

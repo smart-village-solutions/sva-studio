@@ -90,6 +90,7 @@
           "type": "boolean"
         },
         "recoveryMode": {
+          "description": "Legacy threshold recovery mode retained for v2 consumers. Effective policies preserve the stored tenant or installation value and otherwise return standard.",
           "enum": [
             "standard",
             "enhanced"

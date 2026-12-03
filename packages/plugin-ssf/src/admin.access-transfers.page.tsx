@@ -1,3 +1,4 @@
+import { SsfFieldHelp } from './admin.field-help.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
@@ -114,6 +115,9 @@ export const AccessTransferForm = (actor: RecordingActor) => {
       description={pt('transfer.description')}
     >
       <RecordingError code={task.error} />
+      <p className="text-sm text-muted-foreground">
+        <SsfFieldHelp hint="transfer" />
+      </p>
       <TransferSelection editor={editor} />
       {submission && (
         <StudioSection title={pt('keys.confirmedStatus')}>

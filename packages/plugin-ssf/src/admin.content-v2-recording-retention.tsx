@@ -105,6 +105,7 @@ export const RecordingEvidenceFields = (props: Props) => {
         {...props}
         path={['recording', 'timestampAuthorityUrl']}
         labelKey="v2.recording.timestampAuthorityUrl"
+        hint="timestamp"
         kind="url"
       />
     </fieldset>

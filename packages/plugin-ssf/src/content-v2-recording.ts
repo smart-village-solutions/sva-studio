@@ -30,13 +30,23 @@ export const resolveRecordingRetentionHours = (installationHours?: number | null
   if (tenantHours != null) hours.parse(tenantHours);
   return tenantHours ?? installationHours ?? 720;
 };
-export const resolveSsfRecordingPolicy = (installation: unknown, tenant: unknown): RecordingPolicy | undefined => {
-  if (installation === undefined && tenant === undefined) return undefined;
+function effectiveRecordingSettings(installation: unknown, tenant: unknown) {
   const defaults = ssfRecordingSettingsSchema.parse(installation === undefined ? {} : installation);
   const overrides = ssfRecordingSettingsSchema.parse(tenant === undefined ? {} : tenant);
-  const candidate = { ...defaults, ...overrides, enabled: overrides.enabled ?? false,
+  return {
+    ...defaults,
+    ...overrides,
+    enabled: overrides.enabled ?? false,
+    // Only the effective v2 output needs the legacy mode when both stored scopes omit it.
+    recoveryMode: overrides.recoveryMode ?? defaults.recoveryMode ?? 'standard',
     passphraseFileEnabled: overrides.passphraseFileEnabled ?? defaults.passphraseFileEnabled ?? false,
-    retentionHours: resolveRecordingRetentionHours(defaults.retentionHours, overrides.retentionHours) };
+    retentionHours: resolveRecordingRetentionHours(defaults.retentionHours, overrides.retentionHours),
+  };
+}
+
+export const resolveSsfRecordingPolicy = (installation: unknown, tenant: unknown): RecordingPolicy | undefined => {
+  if (installation === undefined && tenant === undefined) return undefined;
+  const candidate = effectiveRecordingSettings(installation, tenant);
   if (candidate.auditRetentionHours !== undefined && candidate.auditRetentionHours < candidate.retentionHours) {
     throw new z.ZodError([{ code: 'custom', path: ['auditRetentionHours'], message: 'recording_audit_retention_too_short' }]);
   }

@@ -84,9 +84,14 @@ const InstallationLocaleField = (
       ? (props.value.localization.locale.split(/[-_]/, 1)[0] ?? props.value.localization.locale)
       : props.value.localization.locale;
   return (
-    <StudioField id="ssf-v2-localization-locale" label={pt('v2.locale')}>
+    <StudioField
+      id="ssf-v2-localization-locale"
+      label={pt('v2.locale')}
+      description={pt('fieldHelp.hints.installationLocale')}
+    >
       <Select
         id="ssf-v2-localization-locale"
+        aria-describedby="ssf-v2-localization-locale-description"
         disabled={props.disabled || !props.supportedLanguages}
         value={locale}
         onChange={(event) =>

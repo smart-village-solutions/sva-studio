@@ -11,6 +11,11 @@ import type {
 
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
 
+const alternativeTextHint = {
+  logo: 'fieldHelp.hints.alternativeText',
+  icon: 'fieldHelp.hints.brandingIcon',
+} as const;
+
 export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
   const pt = usePluginTranslation('ssf');
   const idBase = useId();
@@ -40,9 +45,14 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
               onChange={(event) => updateMedia(purpose, 'url', event.currentTarget.value)}
             />
           </StudioField>
-          <StudioField id={`${idBase}-ssf-v2-${purpose}-alt`} label={pt('v2.alternativeText')}>
+          <StudioField
+            id={`${idBase}-ssf-v2-${purpose}-alt`}
+            label={pt('v2.alternativeText')}
+            description={pt(alternativeTextHint[purpose])}
+          >
             <Input
               id={`${idBase}-ssf-v2-${purpose}-alt`}
+              aria-describedby={`${idBase}-ssf-v2-${purpose}-alt-description`}
               disabled={props.disabled}
               value={props.value.branding[purpose]?.alternativeText ?? ''}
               onChange={(event) =>

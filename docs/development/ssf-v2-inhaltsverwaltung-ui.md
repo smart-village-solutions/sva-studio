@@ -59,8 +59,10 @@ no new translations or approvals are supplied by this change.
 ## Drafts and languages
 
 The tenant and template recording editors group signature, identity and verification
-under the participation checks. Recovery mode and local passphrase-file handling
-share a separate group. The retention editor keeps recording hours, audit-log
+under the participation checks. Local passphrase file import/export remains a separate
+control. The retired threshold recovery selector has been removed from both editors.
+Studio preserves any saved legacy mode. When both scopes omit it, the effective v2
+policy supplies `standard` for gateway compatibility without writing an override. The retention editor keeps recording hours, audit-log
 retention and the timestamp service on the same tab. Recording prompts and
 versioned legal texts have independent language selectors. In-form shortcuts focus
 either text section without navigating away or saving the draft. Each legal text group

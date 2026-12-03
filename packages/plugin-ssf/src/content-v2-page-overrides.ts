@@ -19,7 +19,6 @@ const recordingKeys = [
   'signature',
   'idCheck',
   'verificationRequired',
-  'recoveryMode',
   'retentionHours',
   'auditRetentionHours',
   'timestampAuthorityUrl',

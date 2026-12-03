@@ -47,6 +47,7 @@ const GuestIconFields = ({ props, language, index }: GuestEntryProps) => {
           {...props}
           path={['guestLanguages', index, 'icon', 'alternativeText']}
           labelKey="v2.alternativeText"
+          hint="languageIcon"
         />
       ) : null}
       {props.inherited ? (
@@ -117,8 +118,14 @@ const LanguageTab = ({ props, language, index }: GuestEntryProps) => {
             {...props}
             path={['guestLanguages', index, 'nativeName']}
             labelKey="v2.nativeName"
+            hint="nativeName"
           />
-          <Field {...props} path={['guestLanguages', index, 'staffName']} labelKey="v2.staffName" />
+          <Field
+            {...props}
+            path={['guestLanguages', index, 'staffName']}
+            labelKey="v2.staffName"
+            hint="staffName"
+          />
           <GuestIconFields props={props} language={language} index={index} />
           {!props.inherited &&
           props.existingGuestLocales &&
@@ -129,6 +136,7 @@ const LanguageTab = ({ props, language, index }: GuestEntryProps) => {
                 {...props}
                 path={['guestLanguages', index, 'guest', 'explanationHtml']}
                 labelKey="v2.guestExplanation"
+                hint="guestExplanation"
                 kind="html"
               />
               <FeedbackFields {...props} path={['guestLanguages', index, 'feedback']} />
@@ -141,6 +149,7 @@ const LanguageTab = ({ props, language, index }: GuestEntryProps) => {
           {...props}
           path={['guestLanguages', index, 'guest', 'explanationHtml']}
           labelKey="v2.guestExplanation"
+          hint="guestExplanation"
           kind="html"
         />
       ) : null}
@@ -181,7 +190,10 @@ export const GuestLanguages = (props: Props) => {
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="min-w-0 space-y-5 rounded-lg border border-border-subtle bg-card p-4 sm:p-6">
           <StaffFields {...props} part="metadata" />
-          <StudioSection title={pt('v2.guestLanguages')}>
+          <StudioSection
+            title={pt('v2.guestLanguages')}
+            description={pt('fieldHelp.hints.guestOffer')}
+          >
             {tenantOffer.map((language) => (
               <LanguageToggle
                 key={language.locale}

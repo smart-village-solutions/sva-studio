@@ -378,10 +378,11 @@ describe('SSF independently saved administration pages', () => {
       timestampAuthorityUrl: 'https://tsa.example.org',
       auditRetentionHours: 8760,
     };
-    view.overrides = { recording: { enabled: true, retentionHours: 24 } };
+    view.overrides = { recording: { enabled: true, retentionHours: 24, recoveryMode: 'enhanced' } };
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="recordings" canManage />);
     await screen.findByRole('tab', { name: 'administration.sections.retention' });
+    expect(screen.queryByRole('combobox', { name: 'v2.recording.recoveryMode' })).toBeNull();
     clickTab('administration.sections.retention');
     const evidence = within(screen.getByRole('group', { name: 'v2.recording.evidenceGroup' }));
     expect(
@@ -402,7 +403,10 @@ describe('SSF independently saved administration pages', () => {
     expect(screen.getByText('administration.retentionDraft: 48')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() =>
-      expect(api.writeTenant).toHaveBeenCalledWith({ recording: { enabled: true } }, revision)
+      expect(api.writeTenant).toHaveBeenCalledWith(
+        { recording: { enabled: true, recoveryMode: 'enhanced' } },
+        revision
+      )
     );
   });
 
@@ -928,17 +932,16 @@ describe('passphrase file administration', () => {
     api.writeSystem.mockImplementation(async (input) => ({ ...rootView(), ...input }));
   });
   it('saves an explicit installation default with a translated label and warning', async () => {
+    const view = rootView();
+    view.runtimeTemplate.recording = { recoveryMode: 'enhanced' };
+    api.readSystem.mockResolvedValue(view);
     render(<SsfSystemContentV2Page page="default-configuration" />);
     await screen.findByRole('tab', { name: 'administration.sections.settings' });
     clickTab('administration.sections.settings');
     const toggle = await screen.findByRole('checkbox', {
       name: 'v2.recording.passphraseFileEnabled',
     });
-    const recovery = within(screen.getByRole('group', { name: 'v2.recording.recoveryGroup' }));
-    expect(recovery.getByRole('combobox', { name: 'v2.recording.recoveryMode' })).toBeTruthy();
-    expect(recovery.getByRole('checkbox', { name: 'v2.recording.passphraseFileEnabled' })).toBe(
-      toggle
-    );
+    expect(screen.queryByRole('combobox', { name: 'v2.recording.recoveryMode' })).toBeNull();
     const checks = within(screen.getByRole('group', { name: 'v2.recording.verificationGroup' }));
     expect(checks.getByRole('combobox', { name: 'v2.recording.idCheck' })).toBeTruthy();
     expect(checks.getByRole('combobox', { name: 'v2.recording.signature' })).toBeTruthy();
@@ -952,6 +955,9 @@ describe('passphrase file administration', () => {
     await waitFor(() => expect(api.writeSystem).toHaveBeenCalled());
     expect(api.writeSystem.mock.calls[0]?.[0].runtimeTemplate.recording.passphraseFileEnabled).toBe(
       true
+    );
+    expect(api.writeSystem.mock.calls[0]?.[0].runtimeTemplate.recording.recoveryMode).toBe(
+      'enhanced'
     );
     expect(api.writeSystem.mock.calls[0]?.[1]).toBe(revision);
   });
@@ -998,6 +1004,29 @@ describe('passphrase file administration', () => {
       await waitFor(() => expect(api.writeTenant).toHaveBeenLastCalledWith({}, revision));
     }
   );
+  it.each([
+    ['checkbox', 'verificationRequired'],
+    ['combobox', 'idCheck'],
+  ] as const)(
+    'opens field help for the read-only %s %s without editing the policy',
+    async (role, key) => {
+      render(<SsfTenantContentV2Page page="recordings" canManage={false} />);
+      const field = await screen.findByRole(role, { name: `v2.recording.${key}` });
+      expect(field).toHaveProperty('disabled', true);
+      const description = document.getElementById(field.getAttribute('aria-describedby')!);
+      expect(description?.textContent).toContain(`fieldHelp.hints.${key}`);
+      const trigger = within(description!).getByRole('button', { name: 'fieldHelp.open' });
+      trigger.focus();
+      fireEvent.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: `v2.recording.${key}` });
+      expect(within(dialog).getByText(`fieldHelp.details.${key}`)).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'fieldHelp.close' }));
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(api.writeTenant).not.toHaveBeenCalled();
+    }
+  );
+
   it('keeps the passphrase policy disabled for read-only tenant users', async () => {
     api.readTenant.mockResolvedValue(tenantView());
     render(<SsfTenantContentV2Page page="recordings" canManage={false} />);

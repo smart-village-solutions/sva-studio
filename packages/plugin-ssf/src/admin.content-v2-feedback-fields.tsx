@@ -15,24 +15,25 @@ import type {
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
 type Path = readonly (string | number)[];
 
+const editableQuestionIds = new Set([
+  'translationQuality',
+  'performance',
+  'usability',
+  'recommendation',
+  'improvementIdeas',
+]);
+
 export const FeedbackFields = <T extends FormValue>(props: EditorProps<T> & { path: Path }) => {
   const pt = usePluginTranslation('ssf');
   const feedback = readPath(
     props.value,
     props.path
   ) as SsfInstallationContentV2Fields['localization']['feedback'];
-  const known = new Set([
-    'translationQuality',
-    'performance',
-    'usability',
-    'recommendation',
-    'improvementIdeas',
-  ]);
   return (
     <StudioSection title={pt('v2.feedback')}>
       <Field {...props} path={[...props.path, 'headline']} labelKey="v2.formHeadline" />
       {feedback.questions.map((question, index) =>
-        known.has(question.id) ? (
+        editableQuestionIds.has(question.id) ? (
           <details key={question.id} className="rounded-lg border border-border/70 p-4">
             <summary className="cursor-pointer font-medium">
               {question.headline || pt(`v2.questions.${question.id}`)}
@@ -60,11 +61,13 @@ export const FeedbackFields = <T extends FormValue>(props: EditorProps<T> & { pa
                     {...props}
                     path={[...props.path, 'questions', index, 'minLabel']}
                     labelKey="v2.minLabel"
+                    hint="minLabel"
                   />
                   <Field
                     {...props}
                     path={[...props.path, 'questions', index, 'maxLabel']}
                     labelKey="v2.maxLabel"
+                    hint="maxLabel"
                   />
                 </div>
               ) : null}
@@ -74,6 +77,7 @@ export const FeedbackFields = <T extends FormValue>(props: EditorProps<T> & { pa
                     {...props}
                     path={[...props.path, 'questions', index, 'placeholder']}
                     labelKey="v2.placeholder"
+                    hint="placeholder"
                   />
                   <Field
                     {...props}

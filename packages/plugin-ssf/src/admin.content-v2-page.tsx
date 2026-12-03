@@ -1,4 +1,5 @@
 /** Root pages compose the existing atomic editor state and field owners. */
+import { SsfFieldHelp } from './admin.field-help.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
@@ -176,6 +177,9 @@ export const SsfSystemContentV2Page = ({
       title={pt(`administration.pages.${page}`)}
       description={pt(`administration.descriptions.${page}`)}
     >
+      <p className="text-sm text-muted-foreground">
+        <SsfFieldHelp hint="scope" />
+      </p>
       {page === 'installation-overview' ? (
         <SystemOverview saved={saved} />
       ) : (

@@ -2,6 +2,7 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, Checkbox, Select, StudioField, StudioSection } from '@sva/studio-ui-react';
 import { SsfV2Field as Field } from './admin.content-v2-field-control.js';
+import { SsfFieldHelp, SsfHelpDialog } from './admin.field-help.js';
 import { RecordingWording } from './admin.content-v2-recording-wording.js';
 import {
   RecordingEvidenceFields,
@@ -88,7 +89,9 @@ const RecordingPassphraseFileField = (props: Props) => {
           />
         )}
       </StudioField>
-      <p id="ssf-v2-recording-passphrase-file-notice">{pt('v2.recording.passphraseFileNotice')}</p>
+      <p id="ssf-v2-recording-passphrase-file-notice">
+        {pt('v2.recording.passphraseFileNotice')} <SsfHelpDialog topic="passphrase" />
+      </p>
     </>
   );
 };
@@ -97,7 +100,6 @@ const recordingChoices = {
   legalBasis: ['consent', 'statutory'],
   signature: ['off', 'optional', 'required'],
   idCheck: ['off', 'optional', 'required'],
-  recoveryMode: ['standard', 'enhanced'],
 } as const;
 const RecordingChoice = ({ field, ...props }: Props & { field: keyof typeof recordingChoices }) => {
   const pt = usePluginTranslation('ssf');
@@ -105,9 +107,14 @@ const RecordingChoice = ({ field, ...props }: Props & { field: keyof typeof reco
   const set = (key: string, next: unknown) =>
     props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
   return (
-    <StudioField id={`ssf-v2-recording-${field}`} label={pt(`v2.recording.${field}`)}>
+    <StudioField
+      id={`ssf-v2-recording-${field}`}
+      label={pt(`v2.recording.${field}`)}
+      description={<SsfFieldHelp hint={field} />}
+    >
       <Select
         id={`ssf-v2-recording-${field}`}
+        aria-describedby={`ssf-v2-recording-${field}-description`}
         disabled={props.disabled}
         value={settings[field] ?? ''}
         onChange={(event) => set(field, event.currentTarget.value || undefined)}
@@ -136,14 +143,11 @@ const RecordingPolicyFields = (props: Props) => {
           {...props}
           path={['recording', 'verificationRequired']}
           labelKey="v2.recording.verificationRequired"
+          hint="verificationRequired"
           kind="checkbox"
         />
       </fieldset>
-      <fieldset className="min-w-0 space-y-3">
-        <legend className="font-semibold">{pt('v2.recording.recoveryGroup')}</legend>
-        <RecordingChoice {...props} field="recoveryMode" />
-        <RecordingPassphraseFileField {...props} />
-      </fieldset>
+      <RecordingPassphraseFileField {...props} />
     </>
   );
 };

@@ -11,15 +11,22 @@ import {
 } from './mainserver-content-bindings';
 
 describe('mainserver content bindings', () => {
-  it('declares each content type, collection segment and read action exactly once', () => {
+  it('declares each content type, segment, read action and dedicated model exactly once', () => {
     const segments = mainserverContentBindings.flatMap((binding) =>
       'collectionSegment' in binding ? [binding.collectionSegment] : []
     );
     const readActions = mainserverContentBindings.map((binding) => binding.readAction);
+    // Search maps a non-GenericItem upstream model straight back to its content type.
+    const dedicatedModels = mainserverContentBindings.flatMap((binding) =>
+      'upstreamModel' in binding && binding.upstreamModel !== 'GenericItem'
+        ? [binding.upstreamModel]
+        : []
+    );
 
     expect(new Set(mainserverContentTypes).size).toBe(mainserverContentTypes.length);
     expect(new Set(segments).size).toBe(segments.length);
     expect(new Set(readActions).size).toBe(readActions.length);
+    expect(new Set(dedicatedModels).size).toBe(dedicatedModels.length);
   });
 
   it('recognizes registered content types only', () => {

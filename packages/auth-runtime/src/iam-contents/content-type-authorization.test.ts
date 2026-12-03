@@ -23,7 +23,9 @@ describe('content type authorization', () => {
     expect(() => resolveContentTypeReadAction(undefined)).toThrow(
       'content_type_authorization_not_configured'
     );
-    expect(isOrganizationOptionalContentType('news.article')).toBe(false);
+    expect(() => isOrganizationOptionalContentType('news.article')).toThrow(
+      'content_type_authorization_not_configured'
+    );
   });
 
   it('uses the core read action for content types the host did not bind', () => {

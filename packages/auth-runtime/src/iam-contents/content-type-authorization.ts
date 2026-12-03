@@ -2,7 +2,8 @@
  * Content-type-specific authorization facts. The host derives them from its content type
  * registry and configures them at startup, so this package keeps no list of plugin content
  * types. Configured but unknown content types use the core `content.read` action. Before the
- * host configures anything, read checks fail closed instead of falling back to `content.read`.
+ * host configures anything, both lookups throw, so a missed configuration surfaces as an error
+ * instead of a silent `content.read` fallback or an unexplained 403.
  */
 export type ContentTypeAuthorizationBinding = Readonly<{
   contentType: string;
@@ -33,15 +34,17 @@ export const configureContentTypeAuthorization = (
   };
 };
 
-export const resolveContentTypeReadAction = (contentType: string | undefined): `${string}.read` => {
+const readConfiguredState = (): ContentTypeAuthorizationState => {
   if (!state) {
     throw new Error('content_type_authorization_not_configured');
   }
-  return (
-    (contentType ? state.readActionByContentType.get(contentType) : undefined) ?? 'content.read'
-  );
+  return state;
 };
 
-/** Unconfigured, no content type is organization-optional: the stricter decision. */
+export const resolveContentTypeReadAction = (contentType: string | undefined): `${string}.read` => {
+  const { readActionByContentType } = readConfiguredState();
+  return (contentType ? readActionByContentType.get(contentType) : undefined) ?? 'content.read';
+};
+
 export const isOrganizationOptionalContentType = (contentType: string): boolean =>
-  state?.organizationOptionalContentTypes.has(contentType) ?? false;
+  readConfiguredState().organizationOptionalContentTypes.has(contentType);

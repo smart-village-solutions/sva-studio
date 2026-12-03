@@ -8,6 +8,7 @@ const loggerInfoMock = vi.fn();
 const loggerWarnMock = vi.fn();
 const loggerErrorMock = vi.fn();
 const pluginSources: { pluginId: string }[] = [];
+const registryContentTypes: { contentType: string; mainserverGenericType?: string }[] = [];
 const pluginModuleIamContract = {
   moduleId: 'news',
   namespace: 'news',
@@ -52,7 +53,7 @@ vi.mock('./plugin-catalog.server.js', () => ({
     registry: {
       pluginModuleIamContracts: [pluginModuleIamContract],
       tenantLifecycles: [tenantLifecycle],
-      contentTypes: [{ contentType: 'news.article' }],
+      contentTypes: registryContentTypes,
     },
   },
 }));
@@ -114,6 +115,7 @@ beforeEach(() => {
   loggerWarnMock.mockReset();
   loggerErrorMock.mockReset();
   pluginSources.splice(0, pluginSources.length, { pluginId: 'news' });
+  registryContentTypes.splice(0, registryContentTypes.length, { contentType: 'news.article' });
   snapshot.revision = 'catalog-1';
   reconcileMock.mockResolvedValue({ status: 'ready' });
   resetPluginActivationPolicyBootstrapForTests();
@@ -146,6 +148,25 @@ describe('plugin activation policy bootstrap', () => {
     });
     await vi.waitFor(() => expect(reconcileMock).toHaveBeenCalledTimes(1));
     expect(reconcileMock).toHaveBeenCalledWith({ revision: 'catalog-1' });
+  });
+
+  it('rejects every pass when the content bindings disagree with the registry, logging once', async () => {
+    registryContentTypes.push({ contentType: 'unbound.item', mainserverGenericType: 'Unbound' });
+
+    await expect(ensurePluginActivationPoliciesConfigured()).rejects.toThrow(
+      'mainserver_content_binding_missing:unbound.item'
+    );
+    await expect(ensurePluginActivationPoliciesConfigured()).rejects.toThrow(
+      'mainserver_content_binding_missing:unbound.item'
+    );
+
+    expect(configureContentTypeAuthorizationMock).not.toHaveBeenCalled();
+    expect(configureMock).not.toHaveBeenCalled();
+    expect(loggerErrorMock).toHaveBeenCalledTimes(1);
+    expect(loggerErrorMock).toHaveBeenCalledWith(
+      'Mainserver content bindings do not match the registry',
+      { reason: 'mainserver_content_binding_missing:unbound.item' }
+    );
   });
 
   it('derives SSF OIDC requirements only from the loaded host plugin sources', async () => {

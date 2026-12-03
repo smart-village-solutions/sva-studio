@@ -6,9 +6,14 @@ import {
 } from './mainserver-content-bindings.js';
 import { refreshProjectionAfterMainserverMutation } from './mainserver-projection-refresh.server.js';
 
+const MAINSERVER_API_PREFIX = '/api/v1/mainserver/';
+
 const resolveGenericItemContentType = (request: Request): MainserverGenericItemContentType => {
-  const segment = new URL(request.url).pathname.split('/')[4] ?? '';
-  const contentType = resolveMainserverContentTypeBySegment(segment);
+  const { pathname } = new URL(request.url);
+  const segment = pathname.startsWith(MAINSERVER_API_PREFIX)
+    ? pathname.slice(MAINSERVER_API_PREFIX.length).split('/')[0]
+    : undefined;
+  const contentType = segment ? resolveMainserverContentTypeBySegment(segment) : undefined;
   return contentType && isMainserverGenericItemContentType(contentType)
     ? contentType
     : 'generic-items.generic-item';

@@ -140,6 +140,8 @@ const externalReadActions = [
   ['surveys.survey', 'surveys.read'],
   ['jobs.job', 'jobs.read'],
   ['construction-sites.construction-site', 'construction-sites.read'],
+  ['tours.tour', 'tours.read'],
+  ['static-pages.page', 'static-pages.read'],
 ] as const;
 
 describe('content core authorization', () => {

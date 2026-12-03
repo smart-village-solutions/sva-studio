@@ -18,6 +18,7 @@ let reconciliationRetryAfterMs = 0;
 let reconciliationRetryTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
 let reconciliationFailureState: FleetReconcileFailureState | undefined;
 let bootstrapGeneration = 0;
+let contentBindingMismatchLogged = false;
 
 const retryableFleetReconcileDelaysMs = [60_000, 300_000, 900_000] as const;
 const degradedFleetReconcileDelayMs = 1_800_000;
@@ -56,7 +57,7 @@ const configurePluginActivationPolicies =
           .digest('hex')}`
       : activationPolicies.revision;
     // Applied on every pass: cheap, and it survives a reload of the auth-runtime module.
-    assertMainserverContentBindingsMatchRegistry(studioServerPluginSnapshot.registry.contentTypes);
+    await assertContentBindingsMatchRegistry(studioServerPluginSnapshot.registry.contentTypes);
     authRuntime.configureContentTypeAuthorization(mainserverContentAuthorizationBindings);
     if (configuredRevision !== revision) {
       authRuntime.configureInstanceRegistryPluginRuntimeSnapshot({
@@ -76,13 +77,33 @@ const configurePluginActivationPolicies =
     return configuration;
   };
 
-const logReconcileFailure = async (
+const logBootstrapEvent = async (
   level: 'info' | 'warn' | 'error',
   message: string,
   metadata: Record<string, unknown>
 ): Promise<void> => {
   const { createSdkLogger } = await import('@sva/server-runtime');
   createSdkLogger({ component: 'plugin-activation-policy-bootstrap' })[level](message, metadata);
+};
+
+/**
+ * The registry snapshot is fixed at build time, so a mismatch fails every configuration pass.
+ * Log it once per process instead of on every request; the error still propagates.
+ */
+const assertContentBindingsMatchRegistry = async (
+  contentTypes: Parameters<typeof assertMainserverContentBindingsMatchRegistry>[0]
+): Promise<void> => {
+  try {
+    assertMainserverContentBindingsMatchRegistry(contentTypes);
+  } catch (error) {
+    if (!contentBindingMismatchLogged) {
+      contentBindingMismatchLogged = true;
+      await logBootstrapEvent('error', 'Mainserver content bindings do not match the registry', {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+    throw error;
+  }
 };
 
 const clearFleetReconcileRetry = (): void => {
@@ -203,7 +224,7 @@ const startFleetReconcileInBackground = (
         clearFleetReconcileRetry();
         reconciliationFailureState = undefined;
         if (recoveredFailure?.revision === revision) {
-          await logReconcileFailure('info', 'Plugin activation policy fleet reconcile recovered', {
+          await logBootstrapEvent('info', 'Plugin activation policy fleet reconcile recovered', {
             revision,
             previous_retry_class: recoveredFailure.retryClass,
             previous_reason_codes: recoveredFailure.reasonCodes,
@@ -216,7 +237,7 @@ const startFleetReconcileInBackground = (
       const decision = updateFleetFailureState({ revision, ...failure });
       scheduleFleetReconcileRetry(configuration, generation, decision.state.retryDelayMs);
       if (decision.shouldWarn) {
-        await logReconcileFailure(
+        await logBootstrapEvent(
           'warn',
           'Plugin activation policy fleet reconcile completed with failures',
           {
@@ -246,7 +267,7 @@ const startFleetReconcileInBackground = (
       });
       scheduleFleetReconcileRetry(configuration, generation, decision.state.retryDelayMs);
       if (decision.shouldWarn) {
-        await logReconcileFailure(
+        await logBootstrapEvent(
           'error',
           'Plugin activation policy fleet reconcile failed unexpectedly',
           {
@@ -291,4 +312,5 @@ export const resetPluginActivationPolicyBootstrapForTests = (): void => {
   configurationPromise = undefined;
   reconciliationPromise = undefined;
   reconciliationFailureState = undefined;
+  contentBindingMismatchLogged = false;
 };

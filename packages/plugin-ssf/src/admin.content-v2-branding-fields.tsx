@@ -11,6 +11,11 @@ import type {
 
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
 
+const alternativeTextHint = {
+  logo: 'fieldHelp.hints.alternativeText',
+  icon: 'fieldHelp.hints.brandingIcon',
+} as const;
+
 export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
   const pt = usePluginTranslation('ssf');
   const idBase = useId();
@@ -43,7 +48,7 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
           <StudioField
             id={`${idBase}-ssf-v2-${purpose}-alt`}
             label={pt('v2.alternativeText')}
-            description={pt('fieldHelp.hints.alternativeText')}
+            description={pt(alternativeTextHint[purpose])}
           >
             <Input
               id={`${idBase}-ssf-v2-${purpose}-alt`}

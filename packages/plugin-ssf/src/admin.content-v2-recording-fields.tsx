@@ -100,7 +100,6 @@ const recordingChoices = {
   legalBasis: ['consent', 'statutory'],
   signature: ['off', 'optional', 'required'],
   idCheck: ['off', 'optional', 'required'],
-  recoveryMode: ['standard', 'enhanced'],
 } as const;
 const RecordingChoice = ({ field, ...props }: Props & { field: keyof typeof recordingChoices }) => {
   const pt = usePluginTranslation('ssf');
@@ -148,11 +147,7 @@ const RecordingPolicyFields = (props: Props) => {
           kind="checkbox"
         />
       </fieldset>
-      <fieldset className="min-w-0 space-y-3">
-        <legend className="font-semibold">{pt('v2.recording.recoveryGroup')}</legend>
-        <RecordingChoice {...props} field="recoveryMode" />
-        <RecordingPassphraseFileField {...props} />
-      </fieldset>
+      <RecordingPassphraseFileField {...props} />
     </>
   );
 };

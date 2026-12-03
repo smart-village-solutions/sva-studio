@@ -47,7 +47,7 @@ const GuestIconFields = ({ props, language, index }: GuestEntryProps) => {
           {...props}
           path={['guestLanguages', index, 'icon', 'alternativeText']}
           labelKey="v2.alternativeText"
-          hint="alternativeText"
+          hint="languageIcon"
         />
       ) : null}
       {props.inherited ? (
@@ -136,6 +136,7 @@ const LanguageTab = ({ props, language, index }: GuestEntryProps) => {
                 {...props}
                 path={['guestLanguages', index, 'guest', 'explanationHtml']}
                 labelKey="v2.guestExplanation"
+                hint="guestExplanation"
                 kind="html"
               />
               <FeedbackFields {...props} path={['guestLanguages', index, 'feedback']} />
@@ -148,6 +149,7 @@ const LanguageTab = ({ props, language, index }: GuestEntryProps) => {
           {...props}
           path={['guestLanguages', index, 'guest', 'explanationHtml']}
           labelKey="v2.guestExplanation"
+          hint="guestExplanation"
           kind="html"
         />
       ) : null}

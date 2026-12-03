@@ -565,7 +565,7 @@ language/content configuration, not a control over installed translation models.
 
 | Tab                              | Fields owned here                                                                                                         |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Settings                         | `recording.enabled`, `legalBasis`, `signature`, `idCheck`, `verificationRequired`, `recoveryMode`                         |
+| Settings                         | `recording.enabled`, `legalBasis`, `signature`, `idCheck`, `verificationRequired`, `passphraseFileEnabled`                         |
 | Retention and technical settings | `recording.retentionHours`, effective retention and existing reset action; `auditRetentionHours`, `timestampAuthorityUrl` |
 | Consent and releases             | Existing `recording.texts` entries (`locale`, `consentHtml`, `resumePromptHtml`); the separate `legalTexts` editor        |
 

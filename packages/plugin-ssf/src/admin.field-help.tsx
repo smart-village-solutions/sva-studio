@@ -19,7 +19,6 @@ const titles = {
   legal: 'v2.legalTexts.title',
   idCheck: 'v2.recording.idCheck',
   verificationRequired: 'v2.recording.verificationRequired',
-  recoveryMode: 'v2.recording.recoveryMode',
   signature: 'v2.recording.signature',
   inheritance: 'fields.inherit',
   scope: 'v2.template',

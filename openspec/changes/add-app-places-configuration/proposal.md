@@ -12,7 +12,8 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart
   - `globalSettings.settings.openingTimes.groupByWeekday`: gleiche Öffnungszeiten mehrerer Wochentage zusammenfassen
 - Ohne Angabe zeigt die App beides an (im App-Code festgelegt). „Nicht festgelegt“ zeigt den Schalter deshalb eingeschaltet.
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich mit Entscheidung je Feld.
-- Rechte über das Plugin `poi` (`poi.appConfiguration.read` / `.update`); Änderungen gelten für alle App-Versionen, ohne Versionswähler.
+- Rechte über das Plugin `poi` (`poi.appConfiguration.read` / `.update`).
+- Versionswähler „App-Version“ aus `add-app-version-selection` mit grünem Hinweis bei der aktuellen und gelbem Hinweis samt „Diese Version bearbeiten“ bei älteren Versionen.
 - Kachel „Orte“ in der Modul-Übersicht führt auf die Detailseite.
 
 ## Abhängigkeit
@@ -24,7 +25,7 @@ Baut auf `add-app-weather-configuration` auf (Modul-Übersicht, Routenmuster, Se
 - Keine Pflege von Orten oder Öffnungszeiten selbst (Inhalte im Plugin `poi`).
 - Keine Einstellung `settings.showDistanceDirection.poi` (Entfernung und Richtung); die App wertet sie aus, sie steht aber in keinem Ticket (offene Frage).
 - Keine Karten- und Standorteinstellungen (gehören zu Allgemein, #2181), keine Suche (Suchen & Filtern, #2184).
-- Kein Versionswähler; keine Änderung an App oder Mainserver.
+- Keine Änderung an App oder Mainserver.
 
 ## Impact
 

@@ -72,12 +72,12 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. L
 - **THEN** zeigt die Seite das Feld mit Auswahl „Meine Änderung“ oder „Stand im Mainserver“
 - **AND** wird erst nach der Entscheidung mit „Abgleich bestätigen“ geschrieben
 
-### Requirement: Einstellungen gelten für alle App-Versionen
+### Requirement: Versionswähler mit Hinweis zur gewählten Version
 
-Die Seite MUST ohne Versionswähler arbeiten und Änderungen in jede Variante der bearbeiteten Datei der Kommune schreiben, nach den Regeln aus `add-app-weather-configuration` (Entscheidung 4): unterschiedliche Werte am Feld kennzeichnen, je Variante mit Konfliktprüfung schreiben, Teilfehler melden, bei nicht lesbarer Versionsnummer Speichern sperren.
+Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante bearbeiten, mit grünem Hinweis „Aktuelle Version“ bei der neuesten und gelbem Hinweis „Ältere Version“ samt Aktionen im Hinweiskasten bei älteren Varianten (wie `add-app-weather-configuration`, Entscheidung 4). Aktionen MUST nur erscheinen, wenn sie gerade nutzbar sind (ebd., Entscheidung 15).
 
-#### Scenario: Speichern in alle Varianten
+#### Scenario: Ältere Version auf der Seite „Orte“
 
-- **GIVEN** es gibt die bearbeitete Datei für „2.1.0“ und „3.0.0“
-- **WHEN** der Redakteur auf der Seite „Orte“ eine Einstellung ändert und speichert
-- **THEN** enthalten beide Varianten den neuen Wert
+- **WHEN** der Redakteur „App 2.1.0 bis vor 3.0.0“ wählt
+- **THEN** zeigt der Hinweis „Ältere Version“ die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“
+- **AND** sind die Felder schreibgeschützt, ohne Aktionen und ohne Speichern

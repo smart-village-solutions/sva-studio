@@ -33,13 +33,14 @@ Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `strin
 
 ## Offene Fragen
 
-1. **Produkt:** Anbieter-Auswahl zeigen, obwohl es nur viind gibt, oder fest viind und ein Schalter „Chatbot nutzen“? **Annahme: Auswahl mit einer Option (Figma).**
+1. **Produkt (Frage an Philipp):** Anbieter-Auswahl zeigen, obwohl es nur viind gibt, oder fest viind und ein Schalter „Chatbot nutzen“? **Offen; bis zur Antwort Auswahl mit einer Option (Figma).**
 2. **Produkt:** Reicht das Avatar-Kürzel aus dem Namen, oder soll die App den Namen künftig als Text zeigen (App-Thema)? **Annahme: Hilfetext erklärt das Kürzel.**
 3. **Produkt:** Verbindungstest beim Speichern gewünscht? **Annahme: nein, späterer Schritt.**
 4. **Technik:** Wofür ist `devtoolsListenAddress`? **Annahme: erhalten.**
 5. **Technik:** `subtitle` laut App-Doku ungenutzt. **Annahme: erhalten, nicht anzeigen.**
 6. **Technik:** Ist `customerId` aus Sicht von viind unbedenklich öffentlich? **Annahme: ja, öffentliche Kennung, Hilfetext warnt vor Passwörtern.**
 7. **Technik:** Zwei Dateien in einem Speichern mit Teilerfolgsmeldung oder getrennt? **Annahme: ein Speichern, zuerst `viind-chatbotSettings`, dann `globalSettings`, Teilerfolg wird gemeldet.**
+8. **Technik (Frage an Daniel):** Die App verbindet sich per WebSocket (`src/hooks/Chatbot.ts` Z. 129–133). Muss die Adresse auch `wss://` erlauben, oder nutzt viind immer `https://`? **Annahme: nur `https://`; ein abweichender Bestandswert wird erst bei Änderung geprüft.**
 
 ## Impact
 

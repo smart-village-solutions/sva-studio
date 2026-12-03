@@ -59,7 +59,7 @@ Die Seite MUST den Anbieter als Auswahl mit der einzigen Option „viind“ anbi
 
 ### Requirement: Verbindung und Darstellung mit App-Verhalten ohne Angabe
 
-Die Seite MUST Adresse und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhalter und Startnachricht als optionale Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST sie „Nicht festgelegt“ mit dem Verhalten der App laut `design.md` zeigen und MUST NOT ihn automatisch schreiben. `showAvatar: null` MUST wie ein fehlender Wert gelten.
+Die Seite MUST Adresse (nur `https://`) und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhalter und Startnachricht als optionale Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST sie „Nicht festgelegt“ mit dem App-Verhalten zeigen und MUST NOT ihn automatisch schreiben. „Festlegung entfernen“ MUST genau bei gesetzten Feldern mit App-Standard erscheinen. Eine ungültige Bestandsadresse MUST erst bei Änderung geprüft werden.
 
 #### Scenario: Avatar nicht festgelegt
 
@@ -78,6 +78,13 @@ Die Seite MUST Adresse und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhal
 
 - **WHEN** der Redakteur als Adresse `chat.musterstadt.de` einträgt
 - **THEN** zeigt das Feld „Bitte eine vollständige Adresse mit https:// angeben.“
+
+#### Scenario: Ungültige Adresse im Bestand
+
+- **GIVEN** `socketUrl` ist im Bestand `wss://chat.musterstadt.de`
+- **WHEN** der Redakteur nur den Platzhalter ändert und speichert
+- **THEN** zeigt die Adresse keinen Feldfehler und das Speichern ist möglich
+- **AND** bleibt `socketUrl` unverändert
 
 ### Requirement: Speichern nur bei Änderung
 

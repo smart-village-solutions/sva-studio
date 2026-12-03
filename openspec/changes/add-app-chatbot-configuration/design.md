@@ -37,17 +37,18 @@ Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter�
 ## Entscheidungen
 
 1. **Muster wie Wetter.** Eigenes Plugin mit `chatbot.appConfiguration.read` / `.update`, Host prüft serverseitig, Schreiben nur über den gemeinsamen Abgleich (`add-app-weather-configuration`, Entscheidungen 1/2). Versionswähler mit grünem/gelbem Hinweis (ebd. 4), einheitliche Feldzeile (ebd. 14), nur nutzbare Aktionen mit der Ausnahme des gesperrten Versionswechsels (ebd. 15), Formular auf Weiß (ebd. 17). Kein Write ohne Änderung.
-2. **Anbieter als Auswahl, nur `viind`.** `chatbotType` ist ein Baustein des Dateinamens; Freitext würde auf eine fehlende Datei zeigen. Steht im Bestand ein anderer Wert, zeigt die Seite „Eigener Anbieter ({{Wert}})“ schreibgeschützt und ändert ihn nicht. Ohne App-Standard gibt es beim Anbieter kein „Festlegung entfernen“.
+2. **Anbieter als Auswahl, nur `viind`.** Ob eine Auswahl mit nur einer Option sinnvoll ist oder ein Schalter „Chatbot nutzen“ besser passt, ist offen (offene Frage 1, Philipp); Figma zeigt die Auswahl. `chatbotType` ist ein Baustein des Dateinamens; Freitext würde auf eine fehlende Datei zeigen. Steht im Bestand ein anderer Wert, zeigt die Seite „Eigener Anbieter ({{Wert}})“ schreibgeschützt und ändert ihn nicht. Ohne App-Standard gibt es beim Anbieter kein „Festlegung entfernen“.
 3. **Erst Anbieter, dann Verbindung (Frame 03).** Fehlt `chatbotType`, zeigt der Reiter „Verbindung“ nur den Anbieter und die Info „Erst Anbieter wählen“; die Felder der Datei `viind-chatbotSettings` erscheinen, sobald viind gewählt ist. Der Reiter „Darstellung“ zeigt dann denselben Hinweis.
 4. **Zwei Dokumente, ein Speichern.** `chatbotType` liegt in `globalSettings`, alle anderen Felder in `viind-chatbotSettings` der gewählten App-Version. Beim Speichern schreibt der Abgleich zuerst `viind-chatbotSettings`, dann `globalSettings`, damit die App nie auf eine fehlende Datei zeigt. Jedes Dokument hat eigenen Konfliktschutz und Readback. Gelingt nur das erste, meldet die Seite, was gespeichert ist und was nicht.
 5. **Datei anlegen.** Fehlt `viind-chatbotSettings` und wählt der Redakteur viind, legt der Abgleich die Datei beim Speichern mit den eingegebenen Feldern an (**Annahme**, offene Frage 7).
 6. **Validierung (Client und Save-Schema):**
-   - Adresse: Pflicht, beginnt mit `https://`, max. 2048 Zeichen.
+   - Adresse: Pflicht, beginnt mit `https://`, max. 2048 Zeichen. Die App verbindet sich per WebSocket (`src/hooks/Chatbot.ts` Z. 129–133, `transports: ['websocket']`); ob auch `wss://` zulässig sein muss, klärt offene Frage 8 (**Annahme: nur `https://`**).
+   - Ein ungültiger Bestandswert (z. B. `wss://…` oder ohne Schema) wird erst geprüft, wenn der Redakteur die Adresse ändert. Sonst wäre das Speichern anderer Felder gesperrt, obwohl niemand die Adresse angefasst hat.
    - Pfad: optional, beginnt mit `/`, max. 200 Zeichen (**Annahme**, kein Beleg im App-Code).
    - Kundenkennung: Pflicht, max. 200 Zeichen (**Annahme**).
    - Name des Chatbots: max. 60, Platzhalter: max. 100, Startnachricht: max. 500 Zeichen (**Annahme**).
    - Texte werden getrimmt; leer entfernt den Schlüssel.
-7. **„Festlegung entfernen“** bei Pfad, Name des Chatbots, Platzhalter und Startnachricht (App-Standard vorhanden). Nicht bei Adresse und Kundenkennung (Pflicht) und nicht beim Schalter.
+7. **„Festlegung entfernen“** genau bei den Feldern mit App-Standard, deren Hilfetext „Ohne Angabe …“ nennt: Pfad, Name des Chatbots, Platzhalter und Startnachricht; jeweils nur, wenn ein Wert gesetzt ist. Nicht bei Adresse und Kundenkennung (Pflicht), nicht beim Anbieter und nicht beim Schalter.
 8. **`false`/`null` wie die App.** `showAvatar` wird mit `?? true` gelesen (`ChatbotScreen.tsx` Z. 136): `false` = aus, fehlend oder `null` = an. Die Seite zeigt `null` wie einen fehlenden Wert (Badge „Nicht festgelegt“, Schalter an) und schreibt ihn erst bei einer Änderung. Leere Texte und `null` bei Texten gelten als nicht festgelegt (**Annahme**, Verhalten der App bei leerem Text nicht geprüft).
 9. **Hilfetexte nennen die Wirkung:** Startnachricht erscheint im Chat als Nachricht des Nutzers; der Name erscheint nur als Anfangsbuchstaben im Avatar; die Kundenkennung ist öffentlich lesbar.
 10. **Erhalt.** `subtitle`, `devtoolsListenAddress` und unbekannte Schlüssel in `viind-chatbotSettings` sowie alle Nachbarn in `globalSettings` bleiben byte-gleich.
@@ -94,6 +95,7 @@ Folgen den Mustern von Wetter und Orte:
 - **Teilerfolg:** `Alert` (Error) „Darstellung gespeichert, Anbieter nicht gespeichert. Bitte erneut speichern.“; die nicht gespeicherten Felder bleiben als ungespeicherte Änderung stehen.
 - **App-Version vor 4.3.0:** Info „Kein Chatbot in dieser Version. Den Chatbot gibt es in der App erst ab Version 4.3.0.“, keine Felder, Leiste „Keine Änderungen“ (wie „App · Beteiligungsprojekte“ 05).
 - **Anbieter gesetzt, Datei fehlt:** Felder leer mit „Nicht festgelegt“, Warnung „Die Datei mit den Verbindungsdaten fehlt. Die App zeigt den Chatbot erst nach dem Speichern.“
+- **Ungültige Adresse im Bestand:** Feld zeigt den Wert ohne Fehler; erst nach einer Änderung prüft die Seite und zeigt ggf. den Feldfehler wie Frame 06.
 - **Unbekannter Anbieter im Bestand:** „Eigener Anbieter ({{Wert}})“ schreibgeschützt, übrige Felder ausgeblendet, Hinweis, dass das Studio diesen Anbieter nicht kennt.
 - **Datei nicht lesbar** (Wurzel kein Objekt): Fehlerhinweis, keine Felder, kein Speichern (`unsupported`).
 

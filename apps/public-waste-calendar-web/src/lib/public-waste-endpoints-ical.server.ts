@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { convertRichTextHtmlToPlainText } from '@sva/core';
 import { wasteManagementMasterDataContract } from '@sva/waste-management-contracts';
+import type { PublicWasteReminderFractionOption } from './public-waste-contract.js';
 import { loadResolvedPublicWasteCalendar } from './public-waste-api.js';
 import { renderPublicWasteIcal } from './public-waste-ical.server.js';
 import {
@@ -62,6 +63,42 @@ const buildPublicWasteIcalEventDescription = (entry: {
   return parts.length > 0 ? parts.join('\n') : undefined;
 };
 
+const resolveReminderSlotSelections = (
+  calendarReminderFractions: readonly PublicWasteReminderFractionOption[],
+  reminderItems: ReturnType<typeof readPublicWasteReminderItems>,
+  reminderTimings: ReturnType<typeof readPublicWasteReminderTimings>,
+  fractionIds: readonly string[]
+) => {
+  const allowedReminderSlots = new Map(
+    calendarReminderFractions.map((fraction) => [
+      fraction.id,
+      new Map(fraction.slots.map((slot) => [slot.id, slot])),
+    ])
+  );
+  const reminderSlotSelections = new Map<string, { leadDays: number; time?: string }>();
+  for (const item of reminderItems) {
+    const slot = allowedReminderSlots.get(item.fractionId)?.get(item.slotId);
+    if (!slot) {
+      throw new Error('invalid_query_param:reminderItem');
+    }
+
+    const timing = reminderTimings.get(item.fractionId);
+    if (
+      timing &&
+      ((fractionIds.length > 0 && !fractionIds.includes(item.fractionId)) ||
+        timing.leadDays >
+          Math.min(slot.maxLeadDays, wasteManagementMasterDataContract.fractionReminderLeadDayMax))
+    ) {
+      throw new Error('invalid_query_param:reminderTiming');
+    }
+    reminderSlotSelections.set(item.fractionId, timing ?? { leadDays: slot.defaultLeadDays });
+  }
+  if ([...reminderTimings.keys()].some((fractionId) => !reminderSlotSelections.has(fractionId))) {
+    throw new Error('invalid_query_param:reminderTiming');
+  }
+  return reminderSlotSelections;
+};
+
 export const handlePublicWasteIcalRequest = async (input: {
   readonly repository: Pick<
     PublicWasteRepository,
@@ -89,36 +126,12 @@ export const handlePublicWasteIcalRequest = async (input: {
         : Promise.resolve([]),
     ]);
     const filteredEntries = filterCalendarEntriesByFractionIds(calendar.listEntries, fractionIds);
-    const allowedReminderSlots = new Map(
-      calendarReminderFractions.map((fraction) => [
-        fraction.id,
-        new Map(fraction.slots.map((slot) => [slot.id, slot])),
-      ])
+    const reminderSlotSelections = resolveReminderSlotSelections(
+      calendarReminderFractions,
+      reminderItems,
+      reminderTimings,
+      fractionIds
     );
-    const reminderSlotSelections = new Map<string, { leadDays: number; time?: string }>();
-    for (const item of reminderItems) {
-      const slot = allowedReminderSlots.get(item.fractionId)?.get(item.slotId);
-      if (!slot) {
-        throw new Error('invalid_query_param:reminderItem');
-      }
-
-      const timing = reminderTimings.get(item.fractionId);
-      if (
-        timing &&
-        ((fractionIds.length > 0 && !fractionIds.includes(item.fractionId)) ||
-          timing.leadDays >
-            Math.min(
-              slot.maxLeadDays,
-              wasteManagementMasterDataContract.fractionReminderLeadDayMax
-            ))
-      ) {
-        throw new Error('invalid_query_param:reminderTiming');
-      }
-      reminderSlotSelections.set(item.fractionId, timing ?? { leadDays: slot.defaultLeadDays });
-    }
-    if ([...reminderTimings.keys()].some((fractionId) => !reminderSlotSelections.has(fractionId))) {
-      throw new Error('invalid_query_param:reminderTiming');
-    }
 
     const body = renderPublicWasteIcal({
       calendarName: readPublicWasteCalendarName(url),

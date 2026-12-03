@@ -1,7 +1,5 @@
 import type { TranslationVariables } from '@sva/core';
-import { isWasteReminderTime } from '@sva/waste-management-contracts';
 import { IconCalendarPlus, IconDownload, IconFileTypePdf, IconMail } from '@tabler/icons-react';
-import { useId } from 'react';
 
 import type { PublicWasteCalendarResponse } from '../lib/public-waste-api.js';
 import type { PublicWasteResolvedSelection } from '../lib/public-waste-contract.js';
@@ -10,6 +8,7 @@ import {
   type PublicWasteTranslationKey,
 } from '../lib/public-waste-translations.js';
 import { usePublicWasteActionState } from './public-waste-reminder-selection.js';
+import { ReminderTimingFields } from './public-waste-reminder-timing-fields.js';
 
 type ActionPanel = 'calendar' | 'pdf' | 'email';
 type Props = Readonly<{
@@ -65,69 +64,6 @@ const ActionToolbar = ({
   </div>
 );
 
-const ReminderTimingFields = ({
-  items,
-  updateTiming,
-}: {
-  items: State['calendarItems'];
-  updateTiming: State['updateCalendarTiming'];
-}) => {
-  const fieldId = useId();
-  return (
-    <>
-      {items.map(({ fractionId, label, maxLeadDays, timing }) => {
-        const invalidTime = !isWasteReminderTime(timing.time);
-        const errorId = fieldId + '-' + fractionId;
-        return (
-          <fieldset className="calendar-reminder-fraction" key={fractionId}>
-            <legend>{label}</legend>
-            <div className="calendar-reminder-fields">
-              <label className="action-field">
-                <span>{t('calendarExport.leadDays')}</span>
-                <select
-                  value={timing.leadDays}
-                  onChange={(event) =>
-                    updateTiming(fractionId, { ...timing, leadDays: Number(event.target.value) })
-                  }
-                >
-                  <option value={0}>{t('calendarExport.collectionDay')}</option>
-                  <option value={1}>{t('calendarExport.oneDayBefore')}</option>
-                  {Array.from({ length: maxLeadDays - 1 }, (_, index) => {
-                    const days = index + 2;
-                    return (
-                      <option key={days} value={days}>
-                        {t('calendarExport.daysBefore', { days })}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-              <label className="action-field">
-                <span>{t('calendarExport.time')}</span>
-                <input
-                  type="time"
-                  required
-                  value={timing.time}
-                  aria-invalid={invalidTime || undefined}
-                  aria-describedby={invalidTime ? errorId : undefined}
-                  onChange={(event) =>
-                    updateTiming(fractionId, { ...timing, time: event.target.value })
-                  }
-                />
-              </label>
-            </div>
-            {invalidTime ? (
-              <p id={errorId} role="alert" className="action-warning">
-                {t('calendarExport.invalidTime')}
-              </p>
-            ) : null}
-          </fieldset>
-        );
-      })}
-    </>
-  );
-};
-
 const CalendarAction = ({
   selectedFractions,
   state,
@@ -142,6 +78,7 @@ const CalendarAction = ({
         <ReminderTimingFields
           items={state.calendarItems}
           updateTiming={state.updateCalendarTiming}
+          t={t}
         />
       </>
     ) : (
@@ -201,7 +138,7 @@ const PdfAction = ({ props }: { props: Props }) => (
 const ReminderFields = ({ props, state }: { props: Props; state: State }) => (
   <>
     <p className="action-panel-copy">{t('reminder.description')}</p>
-    <ReminderTimingFields items={state.emailItems} updateTiming={state.updateEmailTiming} />
+    <ReminderTimingFields items={state.emailItems} updateTiming={state.updateEmailTiming} t={t} />
     <p className="action-panel-copy">{t('reminder.sendTime')}</p>
     <label className="action-field">
       <span>{t('reminder.email')}</span>

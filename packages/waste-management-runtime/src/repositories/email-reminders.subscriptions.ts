@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SqlExecutor, SqlStatement } from '@sva/data-repositories';
 import type {
+  WasteEmailReminderActiveSubscription,
   WasteEmailReminderPendingSignupInput,
   WasteEmailReminderPendingSignupItem,
   WasteEmailReminderRepository,
@@ -11,9 +12,7 @@ export const normalizeWasteReminderEmail = (value: string): string => value.trim
 export const hashWasteReminderEmail = (value: string): string =>
   `sha256:${createHash('sha256').update(normalizeWasteReminderEmail(value)).digest('hex')}`;
 
-type CountRow = Readonly<{
-  total: number | string;
-}>;
+type CountRow = Readonly<{ total: number | string }>;
 
 type ActiveSubscriptionRow = Readonly<{
   subscription_id: string;
@@ -213,20 +212,10 @@ export const createSubscriptionMethods = (
     const result = await executor.execute<ActiveSubscriptionRow>(
       buildListActiveSubscriptionsStatement()
     );
-    const subscriptions = new Map<
-      string,
-      {
-        id: string;
-        email: string;
-        locationLabel: string;
-        regionId?: string;
-        cityId: string;
-        streetId: string;
-        houseNumberId?: string;
-        unsubscribeTokenHash: string;
-        items: Array<Omit<WasteEmailReminderPendingSignupItem, 'id'>>;
-      }
-    >();
+    type ActiveSubscription = Omit<WasteEmailReminderActiveSubscription, 'items'> & {
+      items: Array<Omit<WasteEmailReminderPendingSignupItem, 'id'>>;
+    };
+    const subscriptions = new Map<string, ActiveSubscription>();
     for (const row of result.rows) {
       const existing = subscriptions.get(row.subscription_id) ?? {
         id: row.subscription_id,

@@ -8,8 +8,6 @@ export const fieldHelpEn = {
       'The browser tab uses the installation icon. SSF currently displays neither the tenant icon nor the icon alternative text.',
     languageIcon: 'SSF currently uses the language name as the alternative text for this symbol.',
 
-    verificationRequired:
-      'Records whether translations should be reviewed. A review is requested separately.',
     legalBasis:
       'Choose whether guests are asked for consent or informed of the statutory basis for recording.',
     signature: 'Choose whether guests may or must sign when agreeing to a recording.',
@@ -45,8 +43,6 @@ export const fieldHelpEn = {
       'File export and import are off by default. When allowed, staff can save the file locally and import it again when needed. On a shared device, make sure no copy is left behind. The file contains neither private keys nor recordings.',
     legal:
       'The initial recording prompt appears on the first request. The resume prompt appears when a stopped recording is requested again. The legal text groups hold explanations, accept and decline labels and status messages. Mode 2 concerns documentation recordings. For Mode 3, the legal information view displays the heading and text. It does not display the accept and decline labels.',
-    verificationRequired:
-      'An authorised person requests a review for a specific recording in SSF. This setting does not assign a reviewer or block recording. Review eligibility depends on the person’s permissions and competence languages. Checking ID before recording is a separate setting.',
     signature:
       'Off skips signature collection. With Optional, the guest may continue without signing. With Required, the guest must sign or explicitly indicate that they cannot sign. SSF records that exception.',
     inheritance:

@@ -1,7 +1,6 @@
 /** Existing recording policy settings and retention controls. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, Checkbox, Select, StudioField, StudioSection } from '@sva/studio-ui-react';
-import { SsfV2Field as Field } from './admin.content-v2-field-control.js';
 import { SsfFieldHelp, SsfHelpDialog } from './admin.field-help.js';
 import { RecordingWording } from './admin.content-v2-recording-wording.js';
 import {
@@ -136,16 +135,9 @@ const RecordingPolicyFields = (props: Props) => {
     <>
       <RecordingChoice {...props} field="legalBasis" />
       <fieldset className="min-w-0 space-y-3">
-        <legend className="font-semibold">{pt('v2.recording.verificationGroup')}</legend>
+        <legend className="font-semibold">{pt('v2.recording.identityGroup')}</legend>
         <RecordingChoice {...props} field="signature" />
         <RecordingChoice {...props} field="idCheck" />
-        <Field
-          {...props}
-          path={['recording', 'verificationRequired']}
-          labelKey="v2.recording.verificationRequired"
-          hint="verificationRequired"
-          kind="checkbox"
-        />
       </fieldset>
       <RecordingPassphraseFileField {...props} />
     </>

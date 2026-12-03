@@ -32,13 +32,14 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Events“**: https:
 | 03 · Veranstaltung melden · Link | Hinweistext, Button „Über der Liste“, Beschriftung, Ziel „Link öffnen“ mit Link |
 | 04 · Veranstaltung melden · Formular | Button „Unten, schwebend“, Ziel „Formular in der App“ mit Einleitung |
 | 06 · Smartphone | Auswahlfeld „Event-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter „Liste und Kalender“ |
+| 06 · Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 
 Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter“ (04).
 
 ## Entscheidungen
 
-1. **Muster wie Wetter, Orte und Nachrichten**: Feldregister, Rechte des Plugins `events`: `events.appConfiguration.read` zum Lesen, zusätzlich `events.appConfiguration.update` zum Speichern (Review Daniel, #2418/#2423; Action-Namen vor Umsetzung festlegen), Tabs mit `TabPanel`, alles untereinander, ein Speichern für alle Tabs, kein Versionswähler (Einstellungen gelten für alle App-Versionen), kein Write ohne Änderung.
-2. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit). Schalter mit fehlendem Wert stehen auf „aus“, so verhält sich die App ohne Angabe.
+1. **Muster wie Wetter, Orte und Nachrichten**: Feldregister, Rechte des Plugins `events`: `events.appConfiguration.read` zum Lesen, zusätzlich `events.appConfiguration.update` zum Speichern (Review Daniel, #2418/#2423; Action-Namen vor Umsetzung festlegen), Tabs mit `TabPanel`, alles untereinander, ein Speichern für alle Tabs, Versionswähler im Seitenkopf mit Hinweis zur gewählten Version, kein Write ohne Änderung.
+2. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit). Schalter mit fehlendem Wert stehen auf „aus“, so verhält sich die App ohne Angabe. **Nur nutzbare Aktionen** (Call 03.12.2026): Buttons erscheinen nur, wenn sie gerade nutzbar sind; Felder ohne Schreibrecht oder in gesperrter Version bleiben sichtbar und ausgegraut (wie `add-app-weather-configuration`, Entscheidung 15).
 3. **Zahlen:** `dotCount` 1–10, `limitEvents` 1–50, `numToRender` 1–50. Leer = „Nicht festgelegt“.
 4. **„Veranstaltung melden“ als geführte Auswahl statt roher Felder:**
    - Button: „Kein Button“ / „Über der Liste“ (`top`) / „Unten, schwebend“ (`bottom-floating`). „Kein Button“ entfernt `buttonType`.
@@ -48,6 +49,7 @@ Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter�
 5. **`formIntroText` als Text.** Die Studio-Eingabe ist einfacher Text; Absätze werden als `<p>` gespeichert. Enthält der Bestand anderes HTML, zeigt das Studio den Text schreibgeschützt mit „Ersetzen“; er bleibt erhalten, bis jemand ersetzt.
 6. **Weitere Inhalte im Kalender** (`genericItemEventSources`) werden als Info-Hinweis mit den Inhaltstypen angezeigt und nicht verändert.
 7. **Leeres `eventListIntro`-Objekt vermeiden.** Werden alle Teilwerte entfernt, entfernt der Abgleich `sections.eventListIntro` ganz (die App zeigt sonst eine leere Trennlinie).
+8. **Formular auf Weiß (Call 03.12.2026).** Unter den Reitern liegt die graue Fläche (`TabPanel`), darin eine weiße Karte (`Card`) mit Titel, Beschreibung und allen Feldern, wie im Live-Studio beim Abfallkalender. Titel und Beschreibung stehen nur in der Karte, nicht zusätzlich auf der grauen Fläche.
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
@@ -79,7 +81,7 @@ Save-Schema prüft die Kombinationen aus Entscheidung 4 (z. B. `top` ohne `url` 
 
 Detailseite `/app-configuration/modules/events`, Formular `-events-form.tsx`.
 
-1. Breadcrumb, Titel „Events“ (ohne Schreibrecht „Events ansehen“), Beschreibung, kein Versionswähler.
+1. Breadcrumb, Titel „Events“ (ohne Schreibrecht „Events ansehen“), Beschreibung, darunter Versionswähler „App-Version“ und Hinweis zur gewählten Version.
 2. Tabs **Liste und Kalender**, **Detailansicht**, **Veranstaltung melden**; ungespeicherte Änderungen bleiben beim Tabwechsel erhalten; ein Tab mit Fehler zeigt das beim Speichern an der Tab-Beschriftung.
 3. Inhalte je Tab laut Figma, untereinander.
 4. Speicherleiste wie Wetter.

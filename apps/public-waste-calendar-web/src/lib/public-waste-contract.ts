@@ -1,3 +1,5 @@
+import type { WasteReminderTiming } from '@sva/waste-management-contracts';
+
 export type PublicWasteSelectionStep = 'region' | 'city' | 'street' | 'houseNumber' | 'complete';
 
 export type PublicWasteSelectableEntry = {
@@ -112,6 +114,7 @@ export type PublicWasteCalendarReminderView = Readonly<{
 export type PublicWasteReminderSelectionItem = Readonly<{
   readonly fractionId: string;
   readonly slotId: string;
+  readonly timing?: WasteReminderTiming;
 }>;
 
 export type PublicWasteReminderSignupView = Readonly<{

@@ -1,5 +1,6 @@
 import type { MailDispatchPayload } from '@sva/core';
 import type { SqlExecutor } from '@sva/data-repositories';
+import type { WasteReminderTiming } from '@sva/waste-management-contracts';
 import {
   createSubscriptionMethods,
   subscriptionStatements,
@@ -22,6 +23,7 @@ export type WasteEmailReminderPendingSignupItem = Readonly<{
   id: string;
   fractionId: string;
   slotId: string;
+  timing?: WasteReminderTiming;
 }>;
 
 export type WasteEmailReminderPendingSignupInput = Readonly<{
@@ -80,10 +82,7 @@ export type WasteEmailReminderActiveSubscription = Readonly<{
   streetId: string;
   houseNumberId?: string;
   unsubscribeTokenHash: string;
-  items: readonly Readonly<{
-    fractionId: string;
-    slotId: string;
-  }>[];
+  items: readonly Omit<WasteEmailReminderPendingSignupItem, 'id'>[];
 }>;
 
 export type WasteEmailReminderUnsubscribeSubscription = Readonly<{

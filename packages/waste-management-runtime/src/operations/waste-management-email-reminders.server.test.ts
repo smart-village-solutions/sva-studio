@@ -819,13 +819,15 @@ describe('waste management operations runtime', () => {
   });
 
   it.each([
-    { label: 'same send time', paperLeadDays: 1, pickupDate: '2026-06-16', sendDates: ['2026-06-15'] },
-    { label: 'different send times', paperLeadDays: 0, pickupDate: '2026-06-16', sendDates: ['2026-06-15', '2026-06-16'] },
-    { label: 'shifted pickup date', paperLeadDays: 1, pickupDate: '2026-06-17', sendDates: ['2026-06-16'] },
+    { label: 'same send time', paperLeadDays: 1, pickupDate: '2026-06-16', sendTimes: ['2026-06-15T06:00:00.000Z'] },
+    { label: 'different send times', paperLeadDays: 0, pickupDate: '2026-06-16', sendTimes: ['2026-06-15T06:00:00.000Z', '2026-06-16T06:00:00.000Z'] },
+    { label: 'shifted pickup date', paperLeadDays: 1, pickupDate: '2026-06-17', sendTimes: ['2026-06-16T06:00:00.000Z'] },
+    { label: 'same-day custom local time', paperLeadDays: 1, paperTiming: { leadDays: 0, time: '09:15' }, pickupDate: '2026-06-16', sendTimes: ['2026-06-15T06:00:00.000Z', '2026-06-16T07:15:00.000Z'] },
   ])('materializes explicit assignments with $label even when signup is disabled', async ({
     paperLeadDays,
     pickupDate,
-    sendDates,
+    paperTiming,
+    sendTimes,
   }) => {
     const enqueueOutboxEntry = vi.fn(async () => 'inserted' as const);
     const listWasteTours = vi.fn(async () => [
@@ -852,7 +854,7 @@ describe('waste management operations runtime', () => {
           unsubscribeTokenHash: 'sha256:unsubscribe',
           items: [
             { fractionId: 'fraction-bio', slotId: 'bio:first' },
-            { fractionId: 'fraction-paper', slotId: 'paper:first' },
+            { fractionId: 'fraction-paper', slotId: 'paper:first', ...(paperTiming ? { timing: paperTiming } : {}) },
           ],
         },
       ]),
@@ -976,12 +978,11 @@ describe('waste management operations runtime', () => {
     });
 
     expect(listWasteTours).toHaveBeenCalledWith({ status: 'published' });
-    expect(enqueueOutboxEntry).toHaveBeenCalledTimes(sendDates.length);
-    const fractionsByOrder = sendDates.length === 1
+    expect(enqueueOutboxEntry).toHaveBeenCalledTimes(sendTimes.length);
+    const fractionsByOrder = sendTimes.length === 1
       ? [['Biotonne', 'Papiertonne']]
       : [['Biotonne'], ['Papiertonne']];
-    for (const [index, sendDate] of sendDates.entries()) {
-      const sendAt = `${sendDate}T06:00:00.000Z`;
+    for (const [index, sendAt] of sendTimes.entries()) {
       expect(enqueueOutboxEntry).toHaveBeenNthCalledWith(
         index + 1,
         expect.objectContaining({
@@ -1003,7 +1004,7 @@ describe('waste management operations runtime', () => {
     expect(result.details).toMatchObject({
       operation: 'materialize-email-reminders',
       mode: 'executed',
-      createdOutboxCount: sendDates.length,
+      createdOutboxCount: sendTimes.length,
     });
   });
 

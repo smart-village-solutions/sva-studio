@@ -44,7 +44,9 @@ describe('public waste iCal', () => {
     for (const line of ical.split('\r\n')) {
       expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(75);
     }
-    expect(Buffer.from(ical, 'utf8').toString('utf8').replace(/\r\n /g, '')).toContain(`SUMMARY:${summary}\r\n`);
+    expect(Buffer.from(ical, 'utf8').toString('utf8').replace(/\r\n /g, '')).toContain(
+      `SUMMARY:${summary}\r\n`
+    );
   });
 
   it('normalizes carriage returns in calendar and event descriptions before escaping', () => {
@@ -64,13 +66,18 @@ describe('public waste iCal', () => {
 
     expect(ical).toContain('DESCRIPTION:Abholort:\\nMusterstadt\\nHauptstraße 1');
     expect(ical).toContain('X-WR-CALDESC:Abholort:\\nMusterstadt\\nHauptstraße 1');
-    expect(ical).toContain('DESCRIPTION:Fraktion: Bioabfall\\nTour: Innenstadt\\nHinweis: Bereitstellen');
+    expect(ical).toContain(
+      'DESCRIPTION:Fraktion: Bioabfall\\nTour: Innenstadt\\nHinweis: Bereitstellen'
+    );
     expect(ical).toContain('LOCATION:Musterstadt\\nHauptstraße 1');
     expect(ical).not.toContain('\rHauptstraße 1');
     expect(ical).not.toContain('\rTour: Innenstadt');
   });
 
-  it('renders optional display alarms for reminder-enabled events', () => {
+  it.each([
+    [1, '-PT6H'],
+    [2, '-P1DT6H'],
+  ])('renders an evening display alarm %i days before pickup', (triggerDaysBefore, trigger) => {
     const ical = renderPublicWasteIcal({
       calendarName: 'Abfallkalender Musterstadt',
       location: 'Musterstadt',
@@ -79,14 +86,41 @@ describe('public waste iCal', () => {
           uid: 'pickup-1@example.invalid',
           startDate: '20260519',
           summary: 'Bioabfall',
-          alarms: [{ triggerDaysBefore: 2 }],
+          alarms: [{ triggerDaysBefore }],
         },
       ],
     });
 
     expect(ical).toContain('BEGIN:VALARM');
     expect(ical).toContain('ACTION:DISPLAY');
-    expect(ical).toContain('TRIGGER:-P2D');
+    expect(ical).toContain('DTSTART;VALUE=DATE:20260519\r\n');
+    expect(ical).toContain(`TRIGGER:${trigger}\r\n`);
     expect(ical).toContain('DESCRIPTION:Erinnerung: Bioabfall');
   });
+
+  it.each([
+    ['20260519', 0, '09:00', '20260519T070000Z'],
+    ['20260107', 2, '09:00', '20260105T080000Z'],
+    ['20260330', 1, '02:30', '20260329T013000Z'],
+    ['20261026', 1, '02:30', '20261025T003000Z'],
+  ])(
+    'renders the chosen Berlin alarm for %s with %i days of lead time',
+    (startDate, leadDays, time, expected) => {
+      const ical = renderPublicWasteIcal({
+        calendarName: 'Abfallkalender',
+        location: 'Musterstadt',
+        events: [
+          {
+            uid: 'pickup-1',
+            startDate,
+            summary: 'Bioabfall',
+            alarms: [{ triggerDaysBefore: leadDays, time }],
+          },
+        ],
+      });
+
+      expect(ical).toContain('DTSTART;VALUE=DATE:' + startDate + '\r\n');
+      expect(ical).toContain('TRIGGER;VALUE=DATE-TIME:' + expected + '\r\n');
+    }
+  );
 });

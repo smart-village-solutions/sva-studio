@@ -1,4 +1,9 @@
 import React from 'react';
+import {
+  isWasteReminderTime,
+  wasteManagementMasterDataContract,
+  type WasteReminderTiming,
+} from '@sva/waste-management-contracts';
 import { PublicWasteApiOriginContext } from '../lib/public-waste-api-context.js';
 
 import {
@@ -11,39 +16,19 @@ import type {
   PublicWasteReminderSelectionItem,
   PublicWasteResolvedSelection,
 } from '../lib/public-waste-contract.js';
-import type { PublicWasteCalendarViewModel } from '../lib/public-waste-view-model.js';
 import {
   createPublicWasteTranslator,
   type PublicWasteTranslationKey,
 } from '../lib/public-waste-translations.js';
 
-type ReminderSelectionState = Readonly<Record<string, string>>;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const reminderText = (key: PublicWasteTranslationKey): string =>
   createPublicWasteTranslator(
     typeof document === 'undefined' ? 'de' : document.documentElement.lang || 'de'
   )(key);
 
-const buildReminderSlotSelection = (
-  activeFractionIds: readonly string[],
-  fractions: readonly PublicWasteReminderFractionOption[],
-  previous: ReminderSelectionState
-): ReminderSelectionState => {
-  const activeFractionSet = new Set(activeFractionIds);
-  const next: Record<string, string> = {};
-  for (const fraction of fractions) {
-    if (!activeFractionSet.has(fraction.id) || fraction.slots.length === 0) continue;
-    const previousSlotId = previous[fraction.id];
-    next[fraction.id] = fraction.slots.some((slot) => slot.id === previousSlotId)
-      ? previousSlotId
-      : fraction.slots[0]!.id;
-  }
-  return next;
-};
-
 const resolveReminderContext = (
   activeFractionIds: readonly string[],
-  fractionOptions: PublicWasteCalendarViewModel['fractionOptions'],
   reminderFractions: readonly PublicWasteReminderFractionOption[]
 ) => {
   const reminderFractionMap = new Map(reminderFractions.map((fraction) => [fraction.id, fraction]));
@@ -59,47 +44,10 @@ const resolveReminderContext = (
   };
 };
 
-const buildReminderItems = (
-  fractions: readonly PublicWasteReminderFractionOption[],
-  selectedSlots: ReminderSelectionState
-): readonly PublicWasteReminderSelectionItem[] =>
-  fractions
-    .map((fraction) => {
-      const slotId = selectedSlots[fraction.id];
-      return slotId ? { fractionId: fraction.id, slotId } : null;
-    })
-    .filter((item): item is PublicWasteReminderSelectionItem => item !== null);
-
-const useReminderItems = (
-  selectedFractions: readonly string[],
-  context: ReturnType<typeof resolveReminderContext>
-) => {
-  const [selectedSlots, setSelectedSlots] = React.useState<ReminderSelectionState>({});
-  React.useEffect(() => {
-    setSelectedSlots((current) => {
-      const next = buildReminderSlotSelection(
-        selectedFractions,
-        context.supportedFractions,
-        current
-      );
-      const currentEntries = Object.entries(current);
-      const unchanged =
-        currentEntries.length === Object.keys(next).length &&
-        currentEntries.every(([fractionId, slotId]) => next[fractionId] === slotId);
-      return unchanged ? current : next;
-    });
-  }, [context.supportedFractions, selectedFractions]);
-  return React.useMemo(
-    () => buildReminderItems(context.supportedFractions, selectedSlots),
-    [context.supportedFractions, selectedSlots]
-  );
-};
-
 type ActionStateInput = Readonly<{
   selection: PublicWasteResolvedSelection;
   selectionSummary: string;
   locationKey: string;
-  fractionOptions: PublicWasteCalendarViewModel['fractionOptions'];
   selectedFractions: readonly string[];
   calendarReminderOptions?: PublicWasteCalendarResponse['calendarReminderOptions'];
   reminderSignup?: PublicWasteCalendarResponse['reminderSignup'];
@@ -175,7 +123,11 @@ const useReminderSubmission = (
         {
           selection: input.selection,
           email: feedback.email.trim(),
-          items: emailItems,
+          items: emailItems.map(({ fractionId, slotId, timing }) => ({
+            fractionId,
+            slotId,
+            timing,
+          })),
           consentAccepted: true,
         },
         apiOrigin
@@ -194,6 +146,54 @@ const useReminderSubmission = (
   return { submit, submitting };
 };
 
+const useReminderSettings = (
+  context: ReturnType<typeof resolveReminderContext>,
+  locationKey: string
+) => {
+  const [overrides, setOverrides] = React.useState<{
+    locationKey: string;
+    byFraction: ReadonlyMap<string, WasteReminderTiming>;
+  }>();
+  const items = context.supportedFractions.flatMap((fraction) => {
+    const slot = fraction.slots[0];
+    if (!slot) return [];
+
+    const maxLeadDays = Math.min(
+      slot.maxLeadDays,
+      wasteManagementMasterDataContract.fractionReminderLeadDayMax
+    );
+    const override =
+      overrides?.locationKey === locationKey ? overrides.byFraction.get(fraction.id) : undefined;
+    return [
+      {
+        fractionId: fraction.id,
+        slotId: slot.id,
+        label: fraction.label,
+        maxLeadDays,
+        timing: {
+          leadDays: Math.min(override?.leadDays ?? slot.defaultLeadDays, maxLeadDays),
+          time: override?.time ?? '09:00',
+        },
+      },
+    ];
+  });
+  const updateTiming = (fractionId: string, timing: WasteReminderTiming) => {
+    setOverrides((current) => {
+      const byFraction = new Map(
+        current?.locationKey === locationKey ? current.byFraction : undefined
+      );
+      byFraction.set(fractionId, timing);
+      return { locationKey, byFraction };
+    });
+  };
+  return {
+    items,
+    updateTiming,
+    complete: context.isFullySupported && items.length === context.supportedFractions.length,
+    valid: items.every(({ timing }) => isWasteReminderTime(timing.time)),
+  };
+};
+
 export const usePublicWasteActionState = (input: ActionStateInput) => {
   const apiOrigin = React.useContext(PublicWasteApiOriginContext);
   const feedback = useReminderFeedback(input.locationKey, input.selectedFractions.join('|'));
@@ -201,42 +201,43 @@ export const usePublicWasteActionState = (input: ActionStateInput) => {
     () =>
       resolveReminderContext(
         input.selectedFractions,
-        input.fractionOptions,
         input.reminderSignup?.fractions ?? EMPTY_REMINDER_FRACTIONS
       ),
-    [input.fractionOptions, input.reminderSignup?.fractions, input.selectedFractions]
+    [input.reminderSignup?.fractions, input.selectedFractions]
   );
   const calendarContext = React.useMemo(
     () =>
       resolveReminderContext(
         input.selectedFractions,
-        input.fractionOptions,
         input.calendarReminderOptions?.fractions ?? EMPTY_REMINDER_FRACTIONS
       ),
-    [input.calendarReminderOptions?.fractions, input.fractionOptions, input.selectedFractions]
+    [input.calendarReminderOptions?.fractions, input.selectedFractions]
   );
-  const emailItems = useReminderItems(input.selectedFractions, emailContext);
-  const calendarItems = useReminderItems(input.selectedFractions, calendarContext);
-  const emailSelectionComplete =
-    emailContext.isFullySupported && emailItems.length === emailContext.supportedFractions.length;
-  const calendarSelectionComplete =
-    calendarContext.isFullySupported &&
-    calendarItems.length === calendarContext.supportedFractions.length;
-  const submission = useReminderSubmission(input, emailItems, emailSelectionComplete, feedback);
+  const email = useReminderSettings(emailContext, input.locationKey);
+  const calendar = useReminderSettings(calendarContext, input.locationKey);
+  const emailSelectionComplete = email.complete && email.valid;
+  const submission = useReminderSubmission(input, email.items, emailSelectionComplete, feedback);
 
   return {
     activePanel: feedback.activePanel,
     calendarContext,
-    calendarExportUrl: buildPublicWasteIcalUrl(
-      {
-        selection: input.selection,
-        calendarName: input.selectionSummary,
-        fractionIds: input.selectedFractions,
-        reminderItems: calendarSelectionComplete ? calendarItems : [],
-      },
-      apiOrigin
-    ),
-    calendarSelectionComplete,
+    calendarExportUrl:
+      !calendar.complete || calendar.valid
+        ? buildPublicWasteIcalUrl(
+            {
+              selection: input.selection,
+              calendarName: input.selectionSummary,
+              fractionIds: input.selectedFractions,
+              reminderItems: calendar.complete ? calendar.items : [],
+            },
+            apiOrigin
+          )
+        : undefined,
+    calendarItems: calendar.items,
+    calendarSelectionComplete: calendar.complete,
+    updateCalendarTiming: calendar.updateTiming,
+    emailItems: email.items,
+    updateEmailTiming: email.updateTiming,
     canSubmit:
       emailSelectionComplete &&
       feedback.consentAccepted &&

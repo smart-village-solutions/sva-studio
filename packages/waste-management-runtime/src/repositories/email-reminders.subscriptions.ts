@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SqlExecutor, SqlStatement } from '@sva/data-repositories';
 import type {
+  WasteEmailReminderActiveSubscription,
   WasteEmailReminderPendingSignupInput,
   WasteEmailReminderPendingSignupItem,
   WasteEmailReminderRepository,
@@ -11,9 +12,7 @@ export const normalizeWasteReminderEmail = (value: string): string => value.trim
 export const hashWasteReminderEmail = (value: string): string =>
   `sha256:${createHash('sha256').update(normalizeWasteReminderEmail(value)).digest('hex')}`;
 
-type CountRow = Readonly<{
-  total: number | string;
-}>;
+type CountRow = Readonly<{ total: number | string }>;
 
 type ActiveSubscriptionRow = Readonly<{
   subscription_id: string;
@@ -26,6 +25,8 @@ type ActiveSubscriptionRow = Readonly<{
   unsubscribe_token_hash: string;
   fraction_id: string;
   slot_id: string;
+  lead_days: number | null;
+  reminder_local_time: string | null;
 }>;
 
 const buildInsertSubscriptionStatement = (
@@ -76,11 +77,13 @@ INSERT INTO waste_email_reminder_subscription_items (
   id,
   subscription_id,
   fraction_id,
-  slot_id
+  slot_id,
+  lead_days,
+  reminder_local_time
 )
-VALUES ($1::uuid, $2::uuid, $3::uuid, $4);
+VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::smallint, $6::time);
 `,
-  values: [item.id, subscriptionId, item.fractionId, item.slotId],
+  values: [item.id, subscriptionId, item.fractionId, item.slotId, item.timing?.leadDays ?? null, item.timing?.time ?? null],
 });
 
 const buildInsertOutboxStatement = (input: WasteEmailReminderPendingSignupInput): SqlStatement => ({
@@ -148,7 +151,9 @@ SELECT
   s.house_number_id,
   s.unsubscribe_token_hash,
   i.fraction_id,
-  i.slot_id
+  i.slot_id,
+  i.lead_days,
+  LEFT(i.reminder_local_time::text, 5) AS reminder_local_time
 FROM waste_email_reminder_subscriptions AS s
 INNER JOIN waste_email_reminder_subscription_items AS i
   ON i.subscription_id = s.id
@@ -207,20 +212,10 @@ export const createSubscriptionMethods = (
     const result = await executor.execute<ActiveSubscriptionRow>(
       buildListActiveSubscriptionsStatement()
     );
-    const subscriptions = new Map<
-      string,
-      {
-        id: string;
-        email: string;
-        locationLabel: string;
-        regionId?: string;
-        cityId: string;
-        streetId: string;
-        houseNumberId?: string;
-        unsubscribeTokenHash: string;
-        items: Array<{ fractionId: string; slotId: string }>;
-      }
-    >();
+    type ActiveSubscription = Omit<WasteEmailReminderActiveSubscription, 'items'> & {
+      items: Array<Omit<WasteEmailReminderPendingSignupItem, 'id'>>;
+    };
+    const subscriptions = new Map<string, ActiveSubscription>();
     for (const row of result.rows) {
       const existing = subscriptions.get(row.subscription_id) ?? {
         id: row.subscription_id,
@@ -236,6 +231,9 @@ export const createSubscriptionMethods = (
       existing.items.push({
         fractionId: row.fraction_id,
         slotId: row.slot_id,
+        ...(row.lead_days != null && row.reminder_local_time != null
+          ? { timing: { leadDays: row.lead_days, time: row.reminder_local_time } }
+          : {}),
       });
       subscriptions.set(row.subscription_id, existing);
     }

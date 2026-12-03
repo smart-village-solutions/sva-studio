@@ -153,10 +153,10 @@ describe('PublicWasteApp', () => {
     renderCompletePublicWasteApp();
 
     fireEvent.click(screen.getByRole('button', { name: 'Kalender exportieren' }));
-    expect(screen.getByRole('link', { name: 'Kalender exportieren' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ICS-Datei herunterladen' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'PDF / Druckversion' }));
-    expect(screen.queryByRole('link', { name: 'Kalender exportieren' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'ICS-Datei herunterladen' })).toBeNull();
     expect(screen.getByRole('button', { name: 'PDF für 2026 herunterladen' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'PDF / Druckversion' }));
@@ -254,7 +254,7 @@ describe('PublicWasteApp', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Kalender exportieren' }));
 
-    const exportLink = screen.getByRole('link', { name: 'Kalender exportieren' });
+    const exportLink = screen.getByRole('link', { name: 'ICS-Datei herunterladen' });
     expect(exportLink.getAttribute('href')).toContain('fractionId=bio');
     expect(exportLink.getAttribute('href')).toContain('fractionId=paper');
     expect(exportLink.getAttribute('href')).toContain('reminderItem=bio%7Cbio%3Acalendar%3Afirst');
@@ -262,6 +262,24 @@ describe('PublicWasteApp', () => {
       'reminderItem=paper%7Cpaper%3Acalendar%3Afirst'
     );
     expect(screen.queryByRole('checkbox', { name: 'Mit Erinnerungen exportieren' })).toBeNull();
+
+    const bio = within(screen.getByRole('group', { name: 'Bioabfall' }));
+    const paper = within(screen.getByRole('group', { name: 'Papier' }));
+    expect((bio.getByLabelText('Uhrzeit') as HTMLInputElement).value).toBe('09:00');
+    expect(bio.getByRole('option', { name: 'Am Tag der Abholung' })).toBeTruthy();
+    expect(bio.queryByRole('option', { name: '3 Tage vorher' })).toBeNull();
+    expect(paper.getByRole('option', { name: '4 Tage vorher' })).toBeTruthy();
+    fireEvent.change(bio.getByLabelText('Vorlauf'), { target: { value: '0' } });
+    fireEvent.change(bio.getByLabelText('Uhrzeit'), { target: { value: '08:15' } });
+
+    const readTimings = () => new URL(exportLink.getAttribute('href')!, 'https://example.invalid')
+      .searchParams.getAll('reminderTiming');
+    expect(readTimings()).toEqual(['bio|0|08:15', 'paper|2|09:00']);
+    fireEvent.change(bio.getByLabelText('Uhrzeit'), { target: { value: '' } });
+    expect(exportLink.hasAttribute('href')).toBe(false);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bioabfall' }));
+    expect(screen.queryByRole('group', { name: 'Bioabfall' })).toBeNull();
+    expect(readTimings()).toEqual(['paper|2|09:00']);
   });
 
   it('exports without reminders when active fractions only have partial calendar support', () => {
@@ -279,7 +297,7 @@ describe('PublicWasteApp', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Kalender exportieren' }));
 
-    const exportLink = screen.getByRole('link', { name: 'Kalender exportieren' });
+    const exportLink = screen.getByRole('link', { name: 'ICS-Datei herunterladen' });
     expect(exportLink.getAttribute('href')).not.toContain('reminderItem=');
     expect(
       screen.getByText(/nicht für alle Fraktionen Kalender-Erinnerungen verfügbar/u)
@@ -409,7 +427,7 @@ describe('PublicWasteApp', () => {
     ).toBe(false);
   });
 
-  it('submits the e-mail signup from the active fractions with automatic default reminder slots', async () => {
+  it('submits individual e-mail times from the active fractions and their default slots', async () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -457,9 +475,14 @@ describe('PublicWasteApp', () => {
       .find(
         (element) => element.getAttribute('id') === 'public-waste-action-panel-email'
       ) as HTMLElement;
-    expect(within(emailPanel).getByText('Bioabfall: 1 Tag vor der Abholung')).toBeTruthy();
-    expect(within(emailPanel).getByText('Papier: 2 Tage vor der Abholung')).toBeTruthy();
-    expect(within(emailPanel).getByText(/7 Uhr im Winter und 8 Uhr im Sommer/)).toBeTruthy();
+    const bio = within(within(emailPanel).getByRole('group', { name: 'Bioabfall' }));
+    const paper = within(within(emailPanel).getByRole('group', { name: 'Papier' }));
+    expect((bio.getByLabelText('Vorlauf') as HTMLSelectElement).value).toBe('1');
+    expect((paper.getByLabelText('Vorlauf') as HTMLSelectElement).value).toBe('2');
+    expect((paper.getByLabelText('Uhrzeit') as HTMLInputElement).value).toBe('09:00');
+    expect(bio.queryByRole('option', { name: '3 Tage vorher' })).toBeNull();
+    fireEvent.change(bio.getByLabelText('Vorlauf'), { target: { value: '0' } });
+    fireEvent.change(bio.getByLabelText('Uhrzeit'), { target: { value: '08:15' } });
     fireEvent.change(within(emailPanel).getByLabelText('E-Mail-Adresse'), {
       target: { value: 'person@example.invalid' },
     });
@@ -485,8 +508,8 @@ describe('PublicWasteApp', () => {
             selection: publicWasteSelectionFixture,
             email: 'person@example.invalid',
             items: [
-              { fractionId: 'bio', slotId: 'bio:first' },
-              { fractionId: 'paper', slotId: 'paper:first' },
+              { fractionId: 'bio', slotId: 'bio:first', timing: { leadDays: 0, time: '08:15' } },
+              { fractionId: 'paper', slotId: 'paper:first', timing: { leadDays: 2, time: '09:00' } },
             ],
             consentAccepted: true,
           }),

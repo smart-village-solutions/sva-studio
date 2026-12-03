@@ -1,21 +1,20 @@
 import type { TranslationVariables } from '@sva/core';
-import { IconCalendarPlus, IconFileTypePdf, IconMail } from '@tabler/icons-react';
+import { IconCalendarPlus, IconDownload, IconFileTypePdf, IconMail } from '@tabler/icons-react';
 
 import type { PublicWasteCalendarResponse } from '../lib/public-waste-api.js';
 import type { PublicWasteResolvedSelection } from '../lib/public-waste-contract.js';
-import type { PublicWasteCalendarViewModel } from '../lib/public-waste-view-model.js';
 import {
   createPublicWasteTranslator,
   type PublicWasteTranslationKey,
 } from '../lib/public-waste-translations.js';
 import { usePublicWasteActionState } from './public-waste-reminder-selection.js';
+import { ReminderTimingFields } from './public-waste-reminder-timing-fields.js';
 
 type ActionPanel = 'calendar' | 'pdf' | 'email';
 type Props = Readonly<{
   selection: PublicWasteResolvedSelection;
   selectionSummary: string;
   locationKey: string;
-  fractionOptions: PublicWasteCalendarViewModel['fractionOptions'];
   selectedFractions: readonly string[];
   calendarReminderOptions?: PublicWasteCalendarResponse['calendarReminderOptions'];
   reminderSignup?: PublicWasteCalendarResponse['reminderSignup'];
@@ -42,8 +41,8 @@ const ActionToolbar = ({
   <div className="action-hub-toolbar" role="group" aria-label="Export- und Erinnerungsaktionen">
     {(
       [
-        ['calendar', IconCalendarPlus, 'Kalender exportieren'],
-        ['pdf', IconFileTypePdf, 'PDF / Druckversion'],
+        ['calendar', IconCalendarPlus, t('calendarExport.action')],
+        ['pdf', IconFileTypePdf, t('pdf.action')],
         ['email', IconMail, t('reminder.action')],
       ] as const
     )
@@ -73,28 +72,44 @@ const CalendarAction = ({
   state: State;
 }) => (
   <div className="action-panel-body">
-    <p className="action-panel-copy">
-      {state.calendarSelectionComplete
-        ? 'Der Export übernimmt automatisch die Standard-Erinnerungen der aktiven Fraktionen.'
-        : 'Der Export enthält die aktiven Abholtermine ohne zusätzliche Erinnerungen.'}
-    </p>
-    {!state.calendarContext.isFullySupported &&
-    state.calendarContext.supportedFractions.length > 0 ? (
-      <p className="action-warning">
-        Für die aktuelle Fraktionsauswahl sind nicht für alle Fraktionen Kalender-Erinnerungen
-        verfügbar. Der Export wird deshalb ohne Erinnerungen erstellt.
+    {state.calendarSelectionComplete ? (
+      <>
+        <h3 className="section-title">{t('calendarExport.reminders')}</h3>
+        <ReminderTimingFields
+          items={state.calendarItems}
+          updateTiming={state.updateCalendarTiming}
+          t={t}
+        />
+      </>
+    ) : (
+      <p
+        className={
+          state.calendarContext.supportedFractions.length > 0
+            ? 'action-warning'
+            : 'action-panel-copy'
+        }
+      >
+        {t(
+          state.calendarContext.supportedFractions.length > 0
+            ? 'calendarExport.partialSupport'
+            : 'calendarExport.noReminders'
+        )}
       </p>
-    ) : null}
+    )}
     <a
       href={selectedFractions.length > 0 ? state.calendarExportUrl : undefined}
-      className={`action-cta-link${selectedFractions.length === 0 ? ' is-disabled' : ''}`}
-      aria-disabled={selectedFractions.length === 0}
-      onClick={(event) => {
-        if (selectedFractions.length === 0) event.preventDefault();
-      }}
+      className={
+        'action-cta-link calendar-download' +
+        (selectedFractions.length === 0 || !state.calendarExportUrl ? ' is-disabled' : '')
+      }
+      aria-disabled={selectedFractions.length === 0 || !state.calendarExportUrl}
     >
-      Kalender exportieren
+      <IconDownload size={20} stroke={1.8} aria-hidden="true" />
+      {t('calendarExport.download')}
     </a>
+    {state.calendarSelectionComplete ? (
+      <p className="action-panel-copy">{t('calendarExport.hint')}</p>
+    ) : null}
   </div>
 );
 
@@ -123,22 +138,7 @@ const PdfAction = ({ props }: { props: Props }) => (
 const ReminderFields = ({ props, state }: { props: Props; state: State }) => (
   <>
     <p className="action-panel-copy">{t('reminder.description')}</p>
-    <ul className="action-panel-copy">
-      {state.emailContext.supportedFractions.map((fraction) => {
-        const days = fraction.slots[0]?.defaultLeadDays ?? 0;
-        const timing =
-          days === 0
-            ? t('reminder.sameDay')
-            : days === 1
-              ? t('reminder.oneDayBefore')
-              : t('reminder.daysBefore', { days });
-        return (
-          <li key={fraction.id}>
-            {fraction.label}: {timing}
-          </li>
-        );
-      })}
-    </ul>
+    <ReminderTimingFields items={state.emailItems} updateTiming={state.updateEmailTiming} t={t} />
     <p className="action-panel-copy">{t('reminder.sendTime')}</p>
     <label className="action-field">
       <span>{t('reminder.email')}</span>

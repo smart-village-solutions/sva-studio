@@ -99,6 +99,23 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
         monthBuckets: [],
         yearBuckets: [],
         fractionOptions: [{ id: 'bio', label: 'Bioabfall' }],
+        calendarReminderOptions: {
+          fractions: [{
+            id: 'bio',
+            label: 'Bioabfall',
+            slots: [{ id: 'bio:calendar:first', maxLeadDays: 2, defaultLeadDays: 1 }],
+          }],
+        },
+        reminderSignup: {
+          enabled: true,
+          consentLabel: 'Ich stimme der Verarbeitung meiner Daten zu.',
+          privacyPolicyUrl: 'https://example.invalid/datenschutz',
+          fractions: [{
+            id: 'bio',
+            label: 'Bioabfall',
+            slots: [{ id: 'bio:email:first', maxLeadDays: 2, defaultLeadDays: 1 }],
+          }],
+        },
       },
     });
   });
@@ -138,7 +155,21 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
   await expect(calendarExportAction).toHaveAttribute('aria-expanded', 'true');
   await expect(calendarExportAction).toHaveCSS('background-color', 'rgb(232, 232, 232)');
   await expect(calendarExportAction).toHaveCSS('box-shadow', 'none');
-  await expect(page.getByRole('link', { name: 'Kalender exportieren' })).toBeVisible();
+  const reminders = page.getByRole('group', { name: 'Bioabfall' });
+  await expect(reminders.getByLabel('Uhrzeit')).toHaveValue('09:00');
+  await reminders.getByLabel('Vorlauf').selectOption({ label: 'Am Tag der Abholung' });
+  await expect(page.getByRole('link', { name: 'ICS-Datei herunterladen' })).toHaveAttribute(
+    'href',
+    /reminderTiming=bio%7C0%7C09%3A00/u
+  );
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole('button', { name: 'E-Mail-Erinnerung', exact: true }).click();
+  const emailReminder = page.getByRole('group', { name: 'Bioabfall' });
+  await expect(emailReminder.getByLabel('Uhrzeit')).toHaveValue('09:00');
+  await emailReminder.getByLabel('Vorlauf').selectOption({ label: 'Am Tag der Abholung' });
+  await expect(emailReminder.getByLabel('Vorlauf')).toHaveValue('0');
+  await expectNoAccessibilityViolations(page);
 
   await page.getByRole('tab', { name: 'Jahr' }).click();
   const pickupButton = page.getByRole('button', { name: 'Termin Bioabfall am 19.05.2026' });
@@ -158,7 +189,7 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
   await expect(page.getByText('Am alten Hafen')).toBeVisible();
   await expect(page.getByText('12')).toBeVisible();
   await page.getByRole('button', { name: 'Kalender exportieren' }).click();
-  await expect(page.getByRole('link', { name: 'Kalender exportieren' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ICS-Datei herunterladen' })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 900 });
   await page.setContent(`
@@ -179,10 +210,12 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
   await expect(
     embeddedCalendar.getByRole('button', { name: 'Kalender exportieren' })
   ).toBeVisible();
+  await embeddedCalendar.getByRole('button', { name: 'Kalender exportieren' }).click();
+  await expect(embeddedCalendar.getByRole('group', { name: 'Bioabfall' }).getByLabel('Uhrzeit')).toBeVisible();
   await embeddedCalendar.getByRole('button', { name: 'Informationen zu Abfallfraktionen' }).click();
   await expect(
     embeddedCalendar.getByText(
-      'Diese Auswahl steuert Liste, Kalenderexport und PDF/Druckversion gemeinsam.'
+      'Diese Auswahl steuert Liste, Kalenderexport, PDF/Druckversion und E-Mail-Erinnerung gemeinsam.'
     )
   ).toBeVisible();
 
@@ -382,7 +415,7 @@ test('keeps an iframe calendar bound to its URL region across repeated address s
   await selectAddress();
 
   await page.getByRole('button', { name: 'Kalender exportieren' }).click();
-  await expect(page.getByRole('link', { name: 'Kalender exportieren' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'ICS-Datei herunterladen' })).toHaveAttribute(
     'href',
     new RegExp(`regionId=${regionId}`, 'u')
   );
@@ -552,7 +585,7 @@ test('embeds the built calendar on another origin with isolated styles, keyboard
     await close.press('Escape');
     await expect(pickup).toBeFocused();
     await widget.getByRole('button', { name: 'Kalender exportieren' }).click();
-    const exportLink = widget.getByRole('link', { name: 'Kalender exportieren' });
+    const exportLink = widget.getByRole('link', { name: 'ICS-Datei herunterladen' });
     expect(new URL((await exportLink.getAttribute('href')) ?? '').origin).toBe(calendarOrigin);
     const icalResponse = page.waitForResponse((response) =>
       response.url().startsWith(`${calendarOrigin}/api/public-waste/ical?`)

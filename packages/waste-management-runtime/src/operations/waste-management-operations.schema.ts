@@ -284,6 +284,23 @@ export const applySchemaStatements = (schemaName: string): readonly string[] => 
     `CREATE INDEX IF NOT EXISTS idx_waste_email_reminder_subscriptions_email_location_status ON ${schema}.waste_email_reminder_subscriptions (email_hash, city_id, street_id, house_number_id, status);`,
     `CREATE INDEX IF NOT EXISTS idx_waste_email_reminder_subscriptions_status_expires_at ON ${schema}.waste_email_reminder_subscriptions (status, expires_at);`,
     `CREATE TABLE IF NOT EXISTS ${schema}.waste_email_reminder_subscription_items (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), subscription_id UUID NOT NULL REFERENCES ${schema}.waste_email_reminder_subscriptions(id) ON DELETE CASCADE, fraction_id UUID NOT NULL REFERENCES ${schema}.waste_fractions(id) ON DELETE CASCADE, slot_id TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CONSTRAINT waste_email_reminder_subscription_items_unique UNIQUE (subscription_id, fraction_id, slot_id));`,
+    `ALTER TABLE ${schema}.waste_email_reminder_subscription_items
+      ADD COLUMN IF NOT EXISTS lead_days smallint,
+      ADD COLUMN IF NOT EXISTS reminder_local_time time(0) without time zone;`,
+    `DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conrelid = '${schema}.waste_email_reminder_subscription_items'::regclass
+          AND conname = 'waste_email_reminder_subscription_items_timing_check'
+      ) THEN
+        ALTER TABLE ${schema}.waste_email_reminder_subscription_items
+          ADD CONSTRAINT waste_email_reminder_subscription_items_timing_check CHECK (
+            (lead_days IS NULL AND reminder_local_time IS NULL)
+            OR (lead_days IS NOT NULL AND lead_days BETWEEN 0 AND 14
+              AND reminder_local_time IS NOT NULL AND reminder_local_time < TIME '24:00'
+              AND EXTRACT(SECOND FROM reminder_local_time) = 0)
+          );
+      END IF;
+    END $$;`,
     `CREATE INDEX IF NOT EXISTS idx_waste_email_reminder_subscription_items_subscription_id ON ${schema}.waste_email_reminder_subscription_items (subscription_id);`,
     `CREATE TABLE IF NOT EXISTS ${schema}.waste_email_reminder_outbox (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), subscription_id UUID NOT NULL REFERENCES ${schema}.waste_email_reminder_subscriptions(id) ON DELETE CASCADE, message_kind TEXT NOT NULL, transport_id TEXT NOT NULL, template_key TEXT NOT NULL, send_at TIMESTAMPTZ NOT NULL, dedupe_key TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', payload JSONB NOT NULL, leased_at TIMESTAMPTZ, sent_at TIMESTAMPTZ, attempt_count INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CONSTRAINT waste_email_reminder_outbox_message_kind_check CHECK (message_kind IN ('doi', 'reminder')), CONSTRAINT waste_email_reminder_outbox_status_check CHECK (status IN ('pending', 'processing', 'sent', 'failed', 'cancelled')), CONSTRAINT waste_email_reminder_outbox_dedupe_key_unique UNIQUE (dedupe_key));`,
     `CREATE INDEX IF NOT EXISTS idx_waste_email_reminder_outbox_status_send_at ON ${schema}.waste_email_reminder_outbox (status, send_at);`,

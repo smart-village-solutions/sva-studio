@@ -1,9 +1,13 @@
+import { isWasteReminderTime, type WasteReminderTiming } from '@sva/waste-management-contracts';
 import type {
   PublicWasteReminderSelectionItem,
   PublicWasteResolvedSelection,
   PublicWasteSelectionState,
 } from './public-waste-contract.js';
-import { isPublicWasteStreetSelectionId, isPublicWasteUuid } from './public-waste-contract.js';
+import {
+  isPublicWasteStreetSelectionId,
+  isPublicWasteUuid,
+} from './public-waste-contract.js';
 import { normalizeDateOnly } from './public-waste-date-utils.js';
 
 const readRequiredParam = (url: URL, key: string): string => {
@@ -62,9 +66,18 @@ export const readPublicWasteReferenceDate = (url: URL): string =>
   normalizeDateOnly(url.searchParams.get('referenceDate')) ?? new Date().toISOString().slice(0, 10);
 
 export const readPublicWasteFractionIds = (url: URL): readonly string[] =>
-  Array.from(new Set(url.searchParams.getAll('fractionId').map((value) => value.trim()).filter(Boolean)));
+  Array.from(
+    new Set(
+      url.searchParams
+        .getAll('fractionId')
+        .map((value) => value.trim())
+        .filter(Boolean)
+    )
+  );
 
-export const readPublicWasteReminderItems = (url: URL): readonly PublicWasteReminderSelectionItem[] =>
+export const readPublicWasteReminderItems = (
+  url: URL
+): readonly PublicWasteReminderSelectionItem[] =>
   url.searchParams
     .getAll('reminderItem')
     .map((value) => value.trim())
@@ -86,6 +99,28 @@ export const readPublicWasteReminderItems = (url: URL): readonly PublicWasteRemi
         slotId,
       };
     });
+
+export const readPublicWasteReminderTimings = (
+  url: URL
+): ReadonlyMap<string, WasteReminderTiming> => {
+  const timings = new Map<string, WasteReminderTiming>();
+  for (const value of url.searchParams.getAll('reminderTiming')) {
+    const [fractionId, days, time, extra] = value.split('|');
+    if (
+      !fractionId ||
+      !days ||
+      !/^\d{1,2}$/u.test(days) ||
+      !time ||
+      !isWasteReminderTime(time) ||
+      extra !== undefined ||
+      timings.has(fractionId)
+    ) {
+      throw new Error('invalid_query_param:reminderTiming');
+    }
+    timings.set(fractionId, { leadDays: Number(days), time });
+  }
+  return timings;
+};
 
 export const readPublicWasteCalendarName = (url: URL): string =>
   url.searchParams.get('calendarName')?.trim() || 'Abfallkalender';

@@ -78,6 +78,31 @@ describe.skipIf(!databaseUrl)('Email reminder outbox against PostgreSQL', () => 
     }
   });
 
+  it('reads legacy and individual timings from the same subscription and rejects incomplete timings', async () => {
+    const subscriptionId = await createSubscription();
+    const { rows: [fraction] } = await client.query<{ id: string }>(
+      "INSERT INTO waste_fractions (name, pdf_short_label) VALUES ('Timing fixture', 'TIME') RETURNING id"
+    );
+    const fractionId = fraction!.id;
+    await client.query(
+      `INSERT INTO waste_email_reminder_subscription_items
+       (subscription_id, fraction_id, slot_id, lead_days, reminder_local_time)
+       VALUES ($1, $2, 'legacy', NULL, NULL), ($1, $2, 'custom', 0, '09:15')`,
+      [subscriptionId, fractionId]
+    );
+    await expect(client.query(
+      `INSERT INTO waste_email_reminder_subscription_items
+       (subscription_id, fraction_id, slot_id, lead_days)
+       VALUES ($1, $2, 'incomplete', 0)`,
+      [subscriptionId, fractionId]
+    )).rejects.toMatchObject({ code: '23514' });
+    const subscriptions = await createRepository().listActiveSubscriptions();
+    expect(subscriptions.find(({ id }) => id === subscriptionId)?.items).toEqual(expect.arrayContaining([
+      { fractionId, slotId: 'legacy' },
+      { fractionId, slotId: 'custom', timing: { leadDays: 0, time: '09:15' } },
+    ]));
+  });
+
   it('keeps a prefixed transport failure from the previous worker retryable', async () => {
     const subscriptionId = await createSubscription();
     const id = randomUUID();

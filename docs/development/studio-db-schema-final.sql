@@ -2344,7 +2344,10 @@ CREATE TABLE public.waste_email_reminder_subscription_items (
     subscription_id uuid NOT NULL,
     fraction_id uuid NOT NULL,
     slot_id text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    lead_days smallint,
+    reminder_local_time time(0) without time zone,
+    CONSTRAINT waste_email_reminder_subscription_items_timing_check CHECK ((((lead_days IS NULL) AND (reminder_local_time IS NULL)) OR ((lead_days IS NOT NULL) AND ((lead_days >= 0) AND (lead_days <= 14)) AND (reminder_local_time IS NOT NULL) AND (reminder_local_time < '24:00:00'::time without time zone) AND (EXTRACT(second FROM reminder_local_time) = (0)::numeric))))
 );
 
 

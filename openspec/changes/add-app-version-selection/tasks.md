@@ -2,7 +2,7 @@
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 `resolveAppVersionRanges` mit der ersten Modulseite liefern (Fehlererkennung beim Schreiben in alle Varianten); Wähler und Rahmen mit der ersten versionsabhängigen Seite (Startseite #2187 oder Navigation #2183).
+- [ ] 0.1 Zusammen mit der ersten Modulseite (`add-app-weather-configuration` oder `add-app-places-configuration`) umsetzen.
 - [ ] 0.2 Offene Fragen 1 und 2 aus `design.md` bestätigen lassen; Annahmen gelten bis dahin. (Konzept von Philipp, Daniel und Julia am 30.11.2026 freigegeben.)
 
 ## 1. Versionsbereiche (`packages/sva-mainserver`)
@@ -20,15 +20,15 @@
 
 ## 2. Bereichszustand und Layout
 
-- [ ] 2.1 `AppVersionProvider` je versionsabhängiger Seite (React-Kontext: Liste, gewählte `id`, `unlocked`, `select(id)`, `unlock()`); Liste über `readAppConfiguration({})`.
-- [ ] 2.2 Zurücksetzen auf die neueste Variante bei Neuladen, Benutzer-, Instanz- oder Organisationswechsel (gleiche Identität wie `ContextEditor` in `-editor.tsx`) und beim Verlassen der Seite. Keine Speicherung in URL oder Browser-Speicher.
-- [ ] 2.3 Die Seite liest das Dokument zur gewählten `id`.
-- [ ] 2.4 Tests: Standard ist neueste; Verlassen der Seite setzt zurück; Organisationswechsel setzt zurück; Modulseiten haben keinen Wähler.
+- [ ] 2.1 Layout-Route für `/app-configuration/modules` und Unterseiten mit `AppVersionProvider` (React-Kontext: Liste, gewählte `id`, `unlocked`, `select(id)`, `unlock()`); Liste über `readAppConfiguration({})`.
+- [ ] 2.2 Zurücksetzen auf die neueste Variante bei Neuladen, Benutzer-, Instanz- oder Organisationswechsel (gleiche Identität wie `ContextEditor` in `-editor.tsx`) und beim Verlassen des Bereichs. Keine Speicherung in URL oder Browser-Speicher.
+- [ ] 2.3 Modul-Detailseiten lesen das Dokument zur gewählten `id`.
+- [ ] 2.4 Tests: Standard ist neueste; Auswahl bleibt beim Wechsel Übersicht ↔ Detailseite; Verlassen des Bereichs setzt zurück; Organisationswechsel setzt zurück.
 
 ## 3. Oberfläche
 
 - [ ] 3.1 Komponente `AppVersionSelect` im Seitenkopf (Figma V1/V2): `Select` „App-Version“, Optionen mit Gültigkeitsbereich, Hilfetext; deaktiviert bei ungespeicherten Änderungen.
-- [ ] 3.2 Rahmen für ältere Varianten (Figma V3/V4): Hinweis, „Diese Version bearbeiten“, „Zur neuesten Version wechseln“ (bei ungespeicherten Änderungen gesperrt wie der Wähler), Schreibschutz bis zur Freischaltung.
+- [ ] 3.2 Hinweise (Figma V1/V3/V4): grün „Aktuelle Version“; gelb „Ältere Version“ mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Hinweiskasten (Komponente `Alert` um Aktionen erweitern, Vorschlag in Figma) (bei ungespeicherten Änderungen gesperrt wie der Wähler), Schreibschutz bis zur Freischaltung.
 - [ ] 3.3 Bestätigungsdialog vor dem Speichern in älterer Variante (Figma V5); Fokus beim Öffnen auf „Abbrechen“, Rückkehr des Fokus nach dem Schließen.
 - [ ] 3.4 Speicher-Rückmeldung mit Gültigkeitsbereich (Figma V6).
 - [ ] 3.5 Abweichungshinweis je Feld (Figma V4/V6) nach `design.md` Entscheidung 7, für die Felder der jeweiligen Seite.

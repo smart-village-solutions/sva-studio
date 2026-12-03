@@ -1,20 +1,30 @@
 ## ADDED Requirements
 
-### Requirement: Versionswähler nur auf versionsabhängigen Seiten
+### Requirement: Ein Versionswähler für den Bereich App › Module
 
-Das Studio MUST den Wähler „App-Version“ im Seitenkopf von Seiten anzeigen, deren Inhalt je App-Version unterschiedlich sein muss (zuerst Startseite und Navigation). Modulseiten unter App › Module MUST NOT einen Wähler zeigen; sie schreiben in alle Varianten.
+Das Studio MUST auf der Modul-Übersicht und allen Modul-Detailseiten unter `/app-configuration/modules` einen Wähler „App-Version“ für die Varianten der bearbeiteten Datei anzeigen. Die Auswahl MUST für den ganzen Bereich gelten und beim Seitenwechsel innerhalb des Bereichs erhalten bleiben.
 
-#### Scenario: Startseite mit Wähler
+#### Scenario: Auswahl bleibt im Bereich
 
-- **GIVEN** ein Redakteur öffnet eine versionsabhängige Seite, z. B. die Startseite
-- **WHEN** die Seite lädt
-- **THEN** zeigt der Seitenkopf den Wähler „App-Version“ mit der neuesten Variante
+- **GIVEN** ein Redakteur hat auf der Modul-Übersicht eine Variante gewählt
+- **WHEN** er die Detailseite „Wetter“ öffnet
+- **THEN** zeigt der Wähler dieselbe Variante
 - **AND** bearbeitet die Seite das Dokument dieser Variante
 
-#### Scenario: Modulseite ohne Wähler
+### Requirement: Hinweis zur gewählten Version
 
-- **WHEN** ein Redakteur eine Modulseite unter App › Module öffnet
-- **THEN** gibt es keinen Versionswähler
+Bei der neuesten Variante MUST unter dem Wähler ein grüner Hinweis „Aktuelle Version“ mit ihrem Gültigkeitsbereich stehen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ stehen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
+
+#### Scenario: Aktuelle Version
+
+- **WHEN** ein Redakteur eine Modulseite öffnet
+- **THEN** zeigt sie den grünen Hinweis „Aktuelle Version“
+
+#### Scenario: Aktionen im Hinweis
+
+- **WHEN** der Redakteur eine ältere Variante wählt
+- **THEN** stehen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im gelben Hinweiskasten
+- **AND** zeigen die Felder keine Aktionen und es gibt kein Speichern, bis die Version freigeschaltet ist
 
 ### Requirement: Gültigkeitsbereich statt Versionsnummer
 
@@ -41,12 +51,12 @@ Der Wähler MUST jede Variante mit dem Bereich der App-Versionen benennen, für 
 
 ### Requirement: Standard ist die neueste Variante, die Auswahl wird nicht gespeichert
 
-Ohne Auswahl MUST die neueste Variante gelten. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen der Seite MUST auf die neueste Variante zurücksetzen.
+Ohne Auswahl MUST die neueste Variante gelten. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
 
-#### Scenario: Zurück nach Verlassen der Seite
+#### Scenario: Zurück nach Verlassen des Bereichs
 
 - **GIVEN** ein Redakteur hat eine ältere Variante gewählt
-- **WHEN** er eine andere Seite öffnet und danach zurückkehrt
+- **WHEN** er eine Seite außerhalb von App › Module öffnet und danach zurückkehrt
 - **THEN** ist die neueste Variante gewählt
 
 ### Requirement: Ältere Varianten zunächst schreibgeschützt

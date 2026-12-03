@@ -1,4 +1,4 @@
-# Technischer Entwurf: Versionswähler für versionsabhängige App-Bereiche
+# Technischer Entwurf: Versionswähler für die Modulseiten und weitere App-Bereiche
 
 ## Belegter Bestand
 
@@ -29,11 +29,11 @@ Figma „Designsystem SVA Studio“, Seite **„App · Versionen“**: https://w
 | V5 · Dialog – Speichern in älterer Version bestätigen | `Dialog` mit „Abbrechen“ und „Für ältere Version speichern“ |
 | V6 · Gespeichert, Abweichung anzeigen | `Alert` (Success) „Gespeichert für App 2.1.0 bis vor 3.0.0“, `Help` (Expanded) mit Werten je Variante |
 
-Die Frames zeigen den Wähler auf der Wetter-Seite nur als Beispiel. Modulseiten haben laut Review keinen Wähler; Aufbau und Zustände gelten für die versionsabhängigen Seiten.
+Seit dem Call am 03.12.2026: V1/V2 zeigen zusätzlich den grünen Hinweis „Aktuelle Version“; in V3, V4 und V6 stehen die Aktionen im gelben Hinweiskasten (`SVA Studio/Alert mit Aktionen (Vorschlag)`, weil `SVA Studio/Alert` keinen Platz für Buttons hat). Die Modulseiten „App · Wetter“, „App · Orte“, „App · Nachrichten“, „App · Events“ und „App · Gutschein“ haben je einen Frame „Ältere Version“.
 
 ## Entscheidungen
 
-1. **Nur für versionsabhängige Seiten (Review Daniel, #2423).** Modulseiten haben keinen Wähler und schreiben in alle Varianten. Den Wähler bekommen Seiten, deren Aufbau sich mit der App-Version ändert, zuerst Startseite (#2187) und Navigation (#2183). Der Wähler listet die Einträge der Datei, die die Seite bearbeitet (z. B. `globalSettings`).
+1. **Auf allen Modulseiten (Entscheidung Philipp, Call 03.12.2026).** Der Wähler steht auf der Modul-Übersicht und allen Modul-Detailseiten und listet die Varianten der Datei, die die Seite bearbeitet (meist `globalSettings`, bei Gutschein `voucherHome`). Der Vorschlag aus dem Review #2423, ihn auf den Modulseiten wegzulassen, ist damit überholt. Startseite (#2187) und Navigation (#2183) nutzen denselben Baustein.
 2. **Gültigkeitsbereich berechnen, nicht speichern.** Reine Funktion `resolveAppVersionRanges(records)` in `packages/sva-mainserver/src/app-version-ranges.ts` (clientsicher exportiert):
    - Vergleich genau nach `Gem::Version` (Review Daniel, #2424): Segmente an Punkten, Ziffernfolgen numerisch, Buchstaben beginnen eine Vorabversion, `-` wird wie `.pre.` gelesen. Damit gilt `2.1` = `2.1.0` und `2.1.0-beta` < `2.1.0`. Fehlende Segmente zählen als 0.
    - Vorabversionen zählen normal mit: Bei `2.0.0` und `2.1.0-beta` bekommt eine App 2.1.0 die Beta-Variante; ihr Bereich lautet „2.1.0-beta bis vor …“.
@@ -42,9 +42,9 @@ Die Frames zeigen den Wähler auf der Wetter-Seite nur als Beispiel. Modulseiten
    - doppelte Nummern (nach `Gem::Version` gleich) erhalten den Zustand `duplicate`: nur lesend, Hinweis, dass die App nur eine davon nutzt
    - **Verlässlich oder Fehler:** Lassen sich alle Nummern nach `Gem::Version` lesen, sind die Bereiche verlässlich. Ist auch nur eine Nummer nicht lesbar (z. B. `v3`, Leerzeichen in der Nummer), liefert der Mainserver für alle Anfragen `nil`. Die Funktion gibt dann `{ status: 'invalid', invalid: [ids] }` statt Bereichen zurück; die Seite zeigt einen Fehlerzustand für die ganze Auswahl und sperrt Speichern für diese Datei.
    - Ergebnis sonst: `{ status: 'ok', ranges: [{ id, version, kind: 'newest' | 'range' | 'legacy' | 'all' | 'duplicate', from?, to? }] }`
-3. **Auswahl je Seite ohne Speicherung.** Ein React-Kontext `AppVersionProvider` je versionsabhängiger Seite hält die gewählte `id`.
+3. **Bereichszustand ohne Speicherung.** Ein React-Kontext `AppVersionProvider` in einer gemeinsamen Layout-Route für `/app-configuration/modules` und alle Unterseiten hält die gewählte `id` (Startseite und Navigation je eigener Provider).
    - Kein URL-Parameter, kein `localStorage`, kein `sessionStorage`.
-   - Neuladen, neue Anmeldung, Mandantenwechsel oder Verlassen der Seite setzen auf die neueste Variante zurück.
+   - Neuladen, neue Anmeldung, Mandantenwechsel oder Verlassen von `/app-configuration/modules*` setzen auf die neueste Variante zurück.
 4. **Freischalten je Auswahl.** „Diese Version bearbeiten“ setzt `unlocked = true` für die aktuell gewählte ältere Variante. Ein Versionswechsel oder das Verlassen des Bereichs setzt die Freischaltung zurück. Ohne Schreibrecht der Seite gibt es die Aktion nicht.
 5. **Wechsel gesperrt bei ungespeicherten Änderungen (Review Daniel, #2424).** Jede Aktion, die die Variante wechselt, ist dann gesperrt: der `Select` und der Button „Zur neuesten Version wechseln“ im Hinweis. Beide zeigen „Erst speichern oder Änderungen verwerfen“. Nach Speichern oder Verwerfen sind beide wieder bedienbar. Zusätzlich bleibt der bestehende Verlassen-Schutz aktiv.
 6. **Bestätigung nur bei älterer Variante.** Speichern in der neuesten Variante bleibt ohne Dialog.
@@ -57,12 +57,14 @@ Die Frames zeigen den Wähler auf der Wetter-Seite nur als Beispiel. Modulseiten
 
 ## Oberfläche
 
-- **Seitenkopf** der versionsabhängigen Seite, unter der Beschreibung:
+- **Seitenkopf** (Übersicht und Modul-Detailseiten), unter der Beschreibung:
   - `Select` „App-Version“, Optionen = Gültigkeitsbereiche, neueste zuerst
-  - Hilfetext je Auswahl: „Gilt für die aktuelle und alle künftigen App-Versionen.“ oder „Gilt nur für App-Versionen ab {{from}} und vor {{to}}.“
+  - kein Hilfetext am Wähler; die Gültigkeit steht im Hinweis darunter
+- **Neueste Variante:** `Alert` (Success) „Aktuelle Version“ mit „Änderungen gelten für die App ab {{from}} und alle künftigen Versionen.“
 - **Ältere Variante, gesperrt:**
   - `Alert` (Warning) „Ältere Version“ mit Beschreibung des Bereichs
-  - `Button` Secondary „Diese Version bearbeiten“, `Button` Tertiary „Zur neuesten Version wechseln“
+  - im Hinweiskasten selbst: `Button` Secondary „Diese Version bearbeiten“, `Button` Tertiary „Zur neuesten Version wechseln“
+  - keine Aktionen an den Feldern und kein Speichern, solange nicht freigeschaltet (nur nutzbare Aktionen)
   - alle Felder schreibgeschützt (wie ohne Schreibrecht)
 - **Ältere Variante, freigeschaltet:** `Alert` (Warning) „Sie bearbeiten eine ältere Version“ + „Zur neuesten Version wechseln“ (gesperrt bei ungespeicherten Änderungen, Entscheidung 5).
 - **Feldhinweis:** `Help` Layout=Labeled „In {{count}} anderen Version(en) abweichend“; aufgeklappt eine Zeile je Variante „{{Bereich}}: {{Wert}}“, die eigene mit „(diese Version)“.
@@ -86,5 +88,5 @@ Texte unter `interfaces.appConfiguration.versions.*` in DE und EN.
 
 1. Soll auch die Seite „App-Konfiguration“ den Gültigkeitsbereich anzeigen? **Annahme: nein, eigener Folgeauftrag.**
 2. Bearbeiten älterer Varianten zusätzlich nur mit `integration.manage`? **Annahme: nein.**
-4. Welche Bereiche sind versionsabhängig? **Annahme: Startseite und Navigation**; je Ticket festlegen.
+4. Komponente `Alert` um Aktionen erweitern (Vorschlag liegt in Figma)? **Annahme: ja**, vor der Umsetzung mit Philipp abstimmen.
 3. ~~Feedback von Julia und Daniel~~ Beide haben dem Konzept am 30.11.2026 zugestimmt (Daumen hoch).

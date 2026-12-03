@@ -1,15 +1,16 @@
-# Change: Versionswähler für versionsabhängige App-Bereiche
+# Change: Versionswähler für die Modulseiten und weitere App-Bereiche
 
 ## Why
 
 Die Einstellungen in `globalSettings` können je App-Version verschieden sein. Die App fragt mit ihrer Versionsnummer ab, der Mainserver liefert die passende Variante. Heute sieht ein Redakteur nur Versionsnummern, aber nicht, für welche Apps eine Variante gilt. Er kann so versehentlich eine Variante ändern, die die aktuelle App gar nicht nutzt. Philipp hat am 30.11.2026 den Vorschlag freigegeben: ein Versionswähler für den ganzen Bereich App, automatisch auf der neuesten Version, ältere Versionen schreibgeschützt mit Hinweis ([#2180](https://github.com/smart-village-solutions/sva-studio/issues/2180): „Die Oberfläche zeigt, für welche App und gegebenenfalls welche Variante die Änderung gilt.“).
 
-Im Review (#2423, Daniel, 01.12.2026) wurde der Einsatz eingegrenzt: Moduleinstellungen gelten für die ganze App und haben keinen Versionswähler, sie schreiben in alle Varianten (`add-app-weather-configuration`, Entscheidung 4). Den Wähler brauchen nur Bereiche, deren Aufbau sich mit der App-Version ändert, zuerst Startseite (#2187) und Navigation (#2183).
+Im Review (#2423, 01.12.2026) wurde vorgeschlagen, den Wähler auf den Modulseiten wegzulassen. Philipp hat im Call am 03.12.2026 entschieden, dass er auf jeder Modulseite bleibt. Startseite (#2187) und Navigation (#2183) nutzen denselben Baustein.
 
 ## What Changes
 
-- **Versionswähler „App-Version“** als wiederverwendbarer Baustein im Seitenkopf von Seiten, die je App-Version unterschiedlich sein müssen (zuerst Startseite und Navigation). Nicht auf den Modulseiten.
-- **Versionsregel wie im Mainserver:** Eine reine Funktion berechnet die Bereiche genau nach `Gem::Version`, einschließlich Vorabversionen wie `2.1.0-beta`. Die Modulseiten nutzen sie, um nicht lesbare Versionsnummern zu erkennen.
+- **Versionswähler „App-Version“** im Seitenkopf der Modul-Übersicht und aller Modul-Detailseiten unter **Anwendungen → App → Module**; die Auswahl gilt für den ganzen Bereich. Derselbe Baustein dient später Startseite und Navigation.
+- **Hinweis zur gewählten Version:** grün „Aktuelle Version“ bei der neuesten, gelb „Ältere Version“ bei älteren Varianten, mit den Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Hinweiskasten.
+- **Versionsregel wie im Mainserver:** Eine reine Funktion berechnet die Bereiche genau nach `Gem::Version`, einschließlich Vorabversionen wie `2.1.0-beta`. 
 - **Gültigkeit statt Nummer:** Jede Variante von `globalSettings` wird mit dem Bereich der App-Versionen benannt, für die der Mainserver sie ausliefert („App ab 3.0.0 (neueste)“, „App 2.1.0 bis vor 3.0.0“, „Ältere Apps (ohne Version)“).
 - **Standard ist die neueste Variante.** Die Auswahl wird nicht gespeichert; nach Neuladen, neuer Anmeldung oder beim Verlassen des Bereichs steht wieder die neueste.
 - **Schutz vor der falschen Version:**
@@ -27,15 +28,14 @@ Im Review (#2423, Daniel, 01.12.2026) wurde der Einsatz eingegrenzt: Moduleinste
 - Kein Anlegen, Kopieren oder Löschen von Varianten im Wähler; das bleibt auf der Seite „App-Konfiguration“ (`-variants.tsx`, Recht `integration.manage`).
 - Die Seite „App-Konfiguration“ (Datei- und Versionswahl für alle JSON-Dateien) bleibt unverändert.
 - Keine Aktion „In andere Versionen übernehmen“.
-- Kein Versionswähler auf den Modulseiten unter App › Module.
 
 ## Abhängigkeit
 
-Die Funktion `resolveAppVersionRanges` wird mit der ersten Modulseite geliefert (Fehlererkennung beim Schreiben in alle Varianten). Wähler und Rahmen für ältere Varianten werden mit der ersten versionsabhängigen Seite geliefert (Startseite oder Navigation).
+Wird zusammen mit der ersten Modulseite geliefert (`add-app-weather-configuration` oder `add-app-places-configuration`).
 
 ## Impact
 
 - Affected specs: neue Capability `app-version-selection`
-- Affected code: `apps/sva-studio-react` (Auswahlzustand je Seite, Seitenkopf, Formularrahmen, Dialog, i18n), `packages/sva-mainserver` (reine Funktion für Versionsbereiche, keine Vertragsänderung am Mainserver)
-- Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Versionen“ (V1–V6; die Frames zeigen eine Modulseite nur als Beispiel für den Aufbau)
+- Affected code: `apps/sva-studio-react` (Bereichszustand, Seitenkopf, Formularrahmen der Modulseiten, Hinweise, Dialog, i18n), `packages/sva-mainserver` (reine Funktion für Versionsbereiche, keine Vertragsänderung am Mainserver)
+- Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Versionen“ (V1–V6); Hinweis mit Aktionen als lokaler Vorschlag `SVA Studio/Alert mit Aktionen (Vorschlag)` auf derselben Seite
 - Referenzen: Mainserver `app/graphql/types/query_type.rb` (`find_static_content`), App `src/index.js` (Abfrage mit `appJson.expo.version`)

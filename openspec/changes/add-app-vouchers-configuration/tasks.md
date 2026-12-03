@@ -8,7 +8,7 @@
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
-- [ ] 1.1 Dokumenttyp `voucherHome` (Liste als Wurzel) lesen und schreiben, in allen Varianten wie `globalSettings`; kein Anlegen der Datei.
+- [ ] 1.1 Dokumenttyp `voucherHome` (Liste als Wurzel) lesen und schreiben, je App-Version wie `globalSettings`; kein Anlegen der Datei.
 - [ ] 1.2 Feld `voucherTiles` je Index, Lese-Projektion und Schreiben nach `design.md`.
 - [ ] 1.3 Tests:
   - fehlende Datei → `missing`, kein Write ohne Änderung

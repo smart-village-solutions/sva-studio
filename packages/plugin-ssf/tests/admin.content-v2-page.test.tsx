@@ -998,6 +998,29 @@ describe('passphrase file administration', () => {
       await waitFor(() => expect(api.writeTenant).toHaveBeenLastCalledWith({}, revision));
     }
   );
+  it.each([
+    ['checkbox', 'verificationRequired'],
+    ['combobox', 'recoveryMode'],
+  ] as const)(
+    'opens field help for the read-only %s %s without editing the policy',
+    async (role, key) => {
+      render(<SsfTenantContentV2Page page="recordings" canManage={false} />);
+      const field = await screen.findByRole(role, { name: `v2.recording.${key}` });
+      expect(field).toHaveProperty('disabled', true);
+      const description = document.getElementById(field.getAttribute('aria-describedby')!);
+      expect(description?.textContent).toContain(`fieldHelp.hints.${key}`);
+      const trigger = within(description!).getByRole('button', { name: 'fieldHelp.open' });
+      trigger.focus();
+      fireEvent.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: `v2.recording.${key}` });
+      expect(within(dialog).getByText(`fieldHelp.details.${key}`)).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'fieldHelp.close' }));
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(api.writeTenant).not.toHaveBeenCalled();
+    }
+  );
+
   it('keeps the passphrase policy disabled for read-only tenant users', async () => {
     api.readTenant.mockResolvedValue(tenantView());
     render(<SsfTenantContentV2Page page="recordings" canManage={false} />);

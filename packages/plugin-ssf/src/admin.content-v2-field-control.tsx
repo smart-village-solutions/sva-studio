@@ -1,15 +1,8 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import {
-  Button,
-  Checkbox,
-  Input,
-  RichTextHtmlEditor,
-  Select,
-  StudioField,
-  Textarea,
-} from '@sva/studio-ui-react';
-import { useId, useMemo } from 'react';
-import { createSsfEditorLabels } from './admin.editor-labels.js';
+import { Button, Select, StudioField } from '@sva/studio-ui-react';
+import { useId } from 'react';
+import { EditorControl, type FieldKind } from './admin.content-v2-input.js';
+import { SsfFieldHelp, type SsfHint } from './admin.field-help.js';
 import type { SsfSupportedLanguagesCatalog } from './content-v2-admin-contracts.js';
 import type {
   SsfInstallationContentV2Fields,
@@ -17,7 +10,6 @@ import type {
 } from './content-v2-contracts.js';
 type Path = readonly (string | number)[];
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
-type FieldKind = 'text' | 'html' | 'url' | 'number' | 'checkbox' | 'textarea';
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 export const readSsfV2Path = (value: unknown, path: Path): unknown =>
@@ -73,75 +65,6 @@ export type SsfV2EditorProps<T extends FormValue> = Readonly<{
   errors?: Readonly<Record<string, string>>;
 }>;
 
-const parseInput = (
-  raw: string,
-  kind: FieldKind,
-  nullable: boolean,
-  optional: boolean
-): unknown => {
-  if (raw !== '') return kind === 'number' ? Number(raw) : raw;
-  if (nullable) return null;
-  return optional ? undefined : raw;
-};
-
-const EditorControl = ({
-  id,
-  kind,
-  value,
-  disabled,
-  nullable,
-  optional,
-  set,
-}: {
-  id: string;
-  kind: FieldKind;
-  value: unknown;
-  disabled: boolean;
-  nullable: boolean;
-  optional: boolean;
-  set: (value: unknown) => void;
-}) => {
-  const pt = usePluginTranslation('ssf');
-  const richText = useMemo(() => createSsfEditorLabels(pt), [pt]);
-  if (kind === 'html')
-    return (
-      <RichTextHtmlEditor
-        id={id}
-        value={typeof value === 'string' ? value : ''}
-        disabled={disabled}
-        onChange={set}
-        {...richText}
-      />
-    );
-  if (kind === 'checkbox')
-    return (
-      <Checkbox
-        id={id}
-        checked={value === true}
-        disabled={disabled}
-        onChange={(event) => set(event.currentTarget.checked)}
-      />
-    );
-  if (kind === 'textarea')
-    return (
-      <Textarea
-        id={id}
-        value={typeof value === 'string' ? value : ''}
-        disabled={disabled}
-        onChange={(event) => set(event.currentTarget.value)}
-      />
-    );
-  return (
-    <Input
-      id={id}
-      type={kind === 'number' ? 'number' : kind === 'url' ? 'url' : 'text'}
-      value={value === null || value === undefined ? '' : String(value)}
-      disabled={disabled}
-      onChange={(event) => set(parseInput(event.currentTarget.value, kind, nullable, optional))}
-    />
-  );
-};
-
 const ContentField = <T extends FormValue>({
   root,
   onChange,
@@ -150,6 +73,7 @@ const ContentField = <T extends FormValue>({
   errors,
   path,
   labelKey,
+  hint,
   kind = 'text',
   nullable = false,
 }: Readonly<
@@ -157,6 +81,7 @@ const ContentField = <T extends FormValue>({
     root: T;
     path: Path;
     labelKey: string;
+    hint?: SsfHint;
     kind?: FieldKind;
     nullable?: boolean;
   }
@@ -168,10 +93,19 @@ const ContentField = <T extends FormValue>({
   const overridden = inherited !== undefined && !Object.is(value, inheritedValue);
   const id = `${useId()}-ssf-v2-${path.join('-')}`;
   const set = (next: unknown) => onChange(updateSsfV2Field(root, path, next));
+  const error = errors?.[path.join('.')];
+  const describedBy =
+    [hint && `${id}-description`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="space-y-2" data-ssf-field={path.join('.')}>
-      <StudioField id={id} label={pt(labelKey)} error={errors?.[path.join('.')]}>
+      <StudioField
+        id={id}
+        label={pt(labelKey)}
+        error={error}
+        description={hint && <SsfFieldHelp hint={hint} />}
+      >
         <EditorControl
+          describedBy={describedBy}
           id={id}
           kind={kind}
           value={value}
@@ -204,7 +138,13 @@ const ContentField = <T extends FormValue>({
 
 export const SsfV2Field = <T extends FormValue>(
   props: Readonly<
-    SsfV2EditorProps<T> & { path: Path; labelKey: string; kind?: FieldKind; nullable?: boolean }
+    SsfV2EditorProps<T> & {
+      path: Path;
+      labelKey: string;
+      hint?: SsfHint;
+      kind?: FieldKind;
+      nullable?: boolean;
+    }
   >
 ) => <ContentField {...props} root={props.value} />;
 

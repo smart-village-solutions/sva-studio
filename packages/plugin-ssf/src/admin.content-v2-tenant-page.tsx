@@ -1,4 +1,5 @@
 /** Independently saved tenant pages over the existing SSF content aggregate. */
+import { SsfFieldHelp } from './admin.field-help.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
@@ -122,6 +123,9 @@ export const SsfTenantContentV2Page = ({
       title={pt(`administration.pages.${page}`)}
       description={pt(`administration.descriptions.${page}`)}
     >
+      <p className="text-sm text-muted-foreground">
+        <SsfFieldHelp hint="inheritance" />
+      </p>
       {!saved.runtimeTemplate || !draft ? (
         <StudioSection title={pt('v2.template')}>
           <p>{pt('v2.notConfigured')}</p>

@@ -1,9 +1,11 @@
+import { fieldHelpEn } from './field-help.translations.en.js';
 import { administrationTranslationsEn } from './administration.translations.en.js';
 import { recordingKeyTranslationsEn } from './recording-key.translations.en.js';
 
 /** English SSF interface resources. */
 export const en = {
   ssf: {
+    fieldHelp: fieldHelpEn,
     ...recordingKeyTranslationsEn,
     readiness: { login: 'SSF login and tenant ready' },
     administration: administrationTranslationsEn,
@@ -33,7 +35,7 @@ export const en = {
           'Select the language version of the recording consent and resume prompts. These texts have their own language selection.',
         passphraseFileEnabled: 'Allow local passphrase file export and import',
         passphraseFileNotice:
-          'Disabled by default. Allows staff to export and import an unencrypted local TXT file containing their passphrase. Keep it private and take particular care on shared computers. It does not back up private keys or recordings and does not enable recording.',
+          'The TXT file contains the unencrypted personal passphrase. Store it privately.',
         affectedTenants:
           'The recording policy was not saved. First increase audit retention for the following tenants to cover the new recording retention, then retry.',
         installationDefault: 'Installation default',

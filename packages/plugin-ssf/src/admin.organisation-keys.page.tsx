@@ -1,3 +1,4 @@
+import { SsfFieldHelp } from './admin.field-help.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
@@ -25,6 +26,9 @@ function KeyHistory({ editor }: { editor: OrganisationKeyEditor }) {
         className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
         title={pt('keys.history')}
       >
+        <p className="text-sm text-muted-foreground">
+          <SsfFieldHelp hint="keyVersions" />
+        </p>
         {list ? (
           <>
             {!list.activeKeyId && <p>{pt('keys.noActive')}</p>}

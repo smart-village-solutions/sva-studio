@@ -1,9 +1,11 @@
+import { fieldHelpDe } from './field-help.translations.de.js';
 import { administrationTranslationsDe } from './administration.translations.de.js';
 import { recordingKeyTranslationsDe } from './recording-key.translations.de.js';
 
 /** German SSF interface resources. */
 export const de = {
   ssf: {
+    fieldHelp: fieldHelpDe,
     administration: administrationTranslationsDe,
     navigation: { system: 'SSF-Standards', tenant: 'Smart Speech Flow' },
     ...recordingKeyTranslationsDe,
@@ -34,7 +36,7 @@ export const de = {
           'Wählen Sie die Sprachfassung für den Einwilligungstext und die Abfrage zur Wiederaufnahme. Diese Texte haben eine eigene Sprachauswahl.',
         passphraseFileEnabled: 'Lokalen Passphrase-Datei-Export und -Import erlauben',
         passphraseFileNotice:
-          'Standardmäßig deaktiviert. Erlaubt Beschäftigten den lokalen Export und Import einer unverschlüsselten TXT-Datei mit ihrer Passphrase. Die Datei muss privat und auf gemeinsam genutzten Geräten besonders geschützt aufbewahrt werden. Sie ist keine Sicherung privater Schlüssel oder Aufnahmen und aktiviert keine Aufnahme.',
+          'Die TXT-Datei enthält die unverschlüsselte persönliche Passphrase. Verwahren Sie sie privat.',
         affectedTenants:
           'Die Aufnahmerichtlinie wurde nicht gespeichert. Passen Sie zuerst die Aufbewahrung der Prüfprotokolle für die folgenden Mandanten an die neue Aufnahmefrist an und versuchen Sie es erneut.',
         installationDefault: 'Installationsstandard',

@@ -40,9 +40,14 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
               onChange={(event) => updateMedia(purpose, 'url', event.currentTarget.value)}
             />
           </StudioField>
-          <StudioField id={`${idBase}-ssf-v2-${purpose}-alt`} label={pt('v2.alternativeText')}>
+          <StudioField
+            id={`${idBase}-ssf-v2-${purpose}-alt`}
+            label={pt('v2.alternativeText')}
+            description={pt('fieldHelp.hints.alternativeText')}
+          >
             <Input
               id={`${idBase}-ssf-v2-${purpose}-alt`}
+              aria-describedby={`${idBase}-ssf-v2-${purpose}-alt-description`}
               disabled={props.disabled}
               value={props.value.branding[purpose]?.alternativeText ?? ''}
               onChange={(event) =>

@@ -19,9 +19,14 @@ const StaffLocaleField = (props: Props) => {
       )
     : [];
   return (
-    <StudioField id="ssf-v2-staff-locale" label={pt('v2.locale')}>
+    <StudioField
+      id="ssf-v2-staff-locale"
+      label={pt('v2.locale')}
+      description={pt('fieldHelp.hints.staffLocale')}
+    >
       <Select
         id="ssf-v2-staff-locale"
+        aria-describedby="ssf-v2-staff-locale-description"
         disabled={props.disabled || !props.supportedLanguages}
         value={
           props.supportedLanguages

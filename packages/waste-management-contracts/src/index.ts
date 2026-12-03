@@ -21,6 +21,12 @@ export {
 } from './waste-management-settings-public-config.js';
 export type { WasteManagementEmailReminderConfig } from './waste-management-settings-public-config.js';
 export { fixedWasteEmailReminderPaths, withFixedWasteEmailReminderPaths } from './waste-management-email-reminder-paths.js';
+export {
+  isWasteReminderTime,
+  isWasteReminderTiming,
+  resolveWasteReminderInstant,
+  type WasteReminderTiming,
+} from './waste-management-reminder-timing.js';
 export type {
   WasteManagementAuditOverview,
   WasteManagementAuditOutcome,

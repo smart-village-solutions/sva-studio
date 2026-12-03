@@ -1,5 +1,6 @@
 import {
   isWasteReminderEmailAddress,
+  isWasteReminderTiming,
   type WasteManagementEmailReminderConfig,
 } from '@sva/waste-management-contracts';
 import { PublicWasteReminderSignupError } from '../server/public-waste-email-reminders.server.js';
@@ -25,7 +26,8 @@ const isReminderItem = (
     typeof next.fractionId === 'string' &&
     next.fractionId.length > 0 &&
     typeof next.slotId === 'string' &&
-    next.slotId.length > 0
+    next.slotId.length > 0 &&
+    (next.timing === undefined || isWasteReminderTiming(next.timing))
   );
 };
 
@@ -85,8 +87,8 @@ export const handlePublicWasteReminderSignupRequest = async (input: {
     });
     const allowedFractionMap = new Map(allowedFractions.map((fraction) => [fraction.id, fraction]));
     const hasInvalidItem = payload.items.some((item) => {
-      const fraction = allowedFractionMap.get(item.fractionId);
-      return !fraction || !fraction.slots.some((slot) => slot.id === item.slotId);
+      const slot = allowedFractionMap.get(item.fractionId)?.slots.find(({ id }) => id === item.slotId);
+      return !slot || (item.timing !== undefined && item.timing.leadDays > slot.maxLeadDays);
     });
 
     if (hasInvalidItem) {

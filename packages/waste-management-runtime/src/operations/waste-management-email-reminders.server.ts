@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { WasteCollectionLocationRecord, WasteFractionRecord } from '@sva/waste-management-contracts';
+import { resolveWasteReminderInstant, type WasteCollectionLocationRecord, type WasteFractionRecord } from '@sva/waste-management-contracts';
 import {
   createWasteEmailReminderRepository,
   type WasteEmailReminderActiveSubscription,
@@ -107,12 +107,13 @@ const planSubscriptionPickupDates = (
     }
 
     for (const [pickupDate, hints] of reminderHintsByDate) {
-      const pickupDateValue = parseIsoDateUtc(pickupDate);
-      const sendAtDate = addDaysUtc(pickupDateValue, -slot.defaultLeadDays);
+      const originalSendAt = item.timing
+        ? resolveWasteReminderInstant(pickupDate, item.timing).toISOString()
+        : createUtcIsoAtHour(addDaysUtc(parseIsoDateUtc(pickupDate), -slot.defaultLeadDays), DEFAULT_REMINDER_SEND_HOUR_UTC);
       planned.push({
         subscriptionId: subscription.id,
         pickupDate,
-        originalSendAt: createUtcIsoAtHour(sendAtDate, DEFAULT_REMINDER_SEND_HOUR_UTC),
+        originalSendAt,
         fraction,
         slotId: slot.id,
         hints: [...hints],

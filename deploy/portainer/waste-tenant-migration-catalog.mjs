@@ -765,6 +765,45 @@ SELECT
       values: Object.freeze([]),
     }),
   }),
+  Object.freeze({
+    id: '20261203_01_add_waste_email_reminder_timing',
+    statements: Object.freeze([
+      `ALTER TABLE public.waste_email_reminder_subscription_items
+        ADD COLUMN IF NOT EXISTS lead_days smallint,
+        ADD COLUMN IF NOT EXISTS reminder_local_time time(0) without time zone;`,
+      `DO $reminder_timing$ BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'public.waste_email_reminder_subscription_items'::regclass
+            AND conname = 'waste_email_reminder_subscription_items_timing_check'
+        ) THEN
+          ALTER TABLE public.waste_email_reminder_subscription_items
+            ADD CONSTRAINT waste_email_reminder_subscription_items_timing_check CHECK (
+              (lead_days IS NULL AND reminder_local_time IS NULL)
+              OR (lead_days IS NOT NULL AND lead_days BETWEEN 0 AND 14
+                AND reminder_local_time IS NOT NULL AND reminder_local_time < TIME '24:00'
+                AND EXTRACT(SECOND FROM reminder_local_time) = 0)
+            );
+        END IF;
+      END $reminder_timing$;`,
+    ]),
+    verification: Object.freeze({
+      sql: `SELECT (
+        SELECT COUNT(*) = 2 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'waste_email_reminder_subscription_items'
+          AND is_nullable = 'YES' AND (
+            (column_name = 'lead_days' AND data_type = 'smallint')
+            OR (column_name = 'reminder_local_time' AND data_type = 'time without time zone' AND datetime_precision = 0)
+          )
+      ) AND EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.waste_email_reminder_subscription_items'::regclass
+          AND conname = 'waste_email_reminder_subscription_items_timing_check'
+          AND contype = 'c' AND convalidated
+      ) AS satisfied;`,
+      values: Object.freeze([]),
+    }),
+  }),
 ]);
 
 // Explicitly selected by the existing runner only after all legacy writers have retired.

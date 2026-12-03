@@ -94,6 +94,7 @@ describe('waste email reminder repository', () => {
           id: '55555555-5555-4555-8555-555555555555',
           fractionId: '66666666-6666-4666-8666-666666666666',
           slotId: 'bio:first',
+          timing: { leadDays: 0, time: '09:00' },
         },
       ],
       outbox: {
@@ -111,7 +112,7 @@ describe('waste email reminder repository', () => {
     expect(statements[0]?.values).toContain('person@example.org');
     expect(statements[0]?.values).toContain('sha256:doi');
     expect(statements[1]?.text).toContain('INSERT INTO waste_email_reminder_subscription_items');
-    expect(statements[1]?.values).toContain('bio:first');
+    expect(statements[1]?.values.slice(3)).toEqual(['bio:first', 0, '09:00']);
     expect(statements[2]?.text).toContain('INSERT INTO waste_email_reminder_outbox');
     expect(statements[2]?.values).toContain('doi:11111111-1111-4111-8111-111111111111');
     expect(statements[2]?.values).toContain(JSON.stringify(mailDispatch));
@@ -159,6 +160,8 @@ describe('waste email reminder repository', () => {
           unsubscribe_token_hash: 'sha256:unsubscribe',
           fraction_id: 'fraction-1',
           slot_id: 'bio:first',
+          lead_days: 0,
+          reminder_local_time: '09:00',
         },
         {
           subscription_id: 'sub-1',
@@ -171,6 +174,8 @@ describe('waste email reminder repository', () => {
           unsubscribe_token_hash: 'sha256:unsubscribe',
           fraction_id: 'fraction-2',
           slot_id: 'paper:second',
+          lead_days: null,
+          reminder_local_time: null,
         },
       ],
     });
@@ -186,7 +191,7 @@ describe('waste email reminder repository', () => {
         houseNumberId: 'house-1',
         unsubscribeTokenHash: 'sha256:unsubscribe',
         items: [
-          { fractionId: 'fraction-1', slotId: 'bio:first' },
+          { fractionId: 'fraction-1', slotId: 'bio:first', timing: { leadDays: 0, time: '09:00' } },
           { fractionId: 'fraction-2', slotId: 'paper:second' },
         ],
       },

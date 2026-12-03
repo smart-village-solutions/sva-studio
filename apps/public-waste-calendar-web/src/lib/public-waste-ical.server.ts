@@ -1,3 +1,5 @@
+import { resolveWasteReminderInstant } from '@sva/waste-management-contracts';
+
 export type PublicWasteIcalModel = {
   readonly calendarName: string;
   readonly calendarDescription?: string;
@@ -9,15 +11,21 @@ export type PublicWasteIcalModel = {
     readonly description?: string;
     readonly alarms?: readonly {
       readonly triggerDaysBefore: number;
+      readonly time?: string;
       readonly description?: string;
     }[];
   }[];
 };
 
-const normalizeIcalText = (value: string): string => value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+const normalizeIcalText = (value: string): string =>
+  value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 
 const escapeIcalText = (value: string): string =>
-  normalizeIcalText(value).replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll(',', '\\,').replaceAll(';', '\\;');
+  normalizeIcalText(value)
+    .replaceAll('\\', '\\\\')
+    .replaceAll('\n', '\\n')
+    .replaceAll(',', '\\,')
+    .replaceAll(';', '\\;');
 
 const foldIcalLine = (line: string): string => {
   let folded = '';
@@ -34,8 +42,21 @@ const foldIcalLine = (line: string): string => {
   return folded;
 };
 
+const formatUtcTimestamp = (date: Date): string =>
+  date.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+
+const formatAlarmTrigger = (startDate: string, leadDays: number, time?: string): string => {
+  if (time === undefined) {
+    // An existing link without a user-selected time schedules the alarm for 18:00.
+    return `TRIGGER:-P${leadDays > 1 ? `${leadDays - 1}D` : ''}T6H`;
+  }
+  const date = startDate.replace(/^(\d{4})(\d{2})(\d{2})$/u, '$1-$2-$3');
+  const instant = resolveWasteReminderInstant(date, { leadDays, time });
+  return `TRIGGER;VALUE=DATE-TIME:${formatUtcTimestamp(instant)}`;
+};
+
 export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string => {
-  const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+  const timestamp = formatUtcTimestamp(new Date());
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -59,7 +80,7 @@ export const renderPublicWasteIcal = (input: PublicWasteIcalModel): string => {
       ...(event.alarms ?? []).flatMap((alarm) => [
         'BEGIN:VALARM',
         'ACTION:DISPLAY',
-        `TRIGGER:-P${alarm.triggerDaysBefore}D`,
+        formatAlarmTrigger(event.startDate, alarm.triggerDaysBefore, alarm.time),
         `DESCRIPTION:${escapeIcalText(alarm.description ?? `Erinnerung: ${event.summary}`)}`,
         'END:VALARM',
       ]),

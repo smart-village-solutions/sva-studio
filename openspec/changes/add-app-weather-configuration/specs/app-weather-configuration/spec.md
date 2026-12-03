@@ -130,32 +130,43 @@ Die Seite MUST alle geänderten Wetter-Einstellungen mit einer gemeinsamen Aktio
 - **THEN** zeigt die Seite die abweichenden Felder mit Auswahl „Meine Änderung“ oder „Stand im Mainserver“
 - **AND** wird erst nach allen Entscheidungen mit „Abgleich bestätigen“ geschrieben
 
-### Requirement: Einstellungen gelten für alle App-Versionen
+### Requirement: Versionswähler mit Hinweis zur gewählten Version
 
-Die Seite MUST ohne Versionswähler arbeiten und eine Änderung in jede `globalSettings`-Variante der Kommune schreiben. Unterschiedliche Werte in den Varianten MUST die Seite am Feld kennzeichnen. Lässt sich eine Versionsnummer nicht nach `Gem::Version` lesen, MUST die Seite einen Fehler zeigen und Speichern sperren.
+Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante von `globalSettings` bearbeiten. Bei der neuesten Variante MUST ein grüner Hinweis „Aktuelle Version“ erscheinen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ erscheinen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
 
-#### Scenario: Speichern in alle Varianten
+#### Scenario: Aktuelle Version
 
-- **GIVEN** es gibt `globalSettings` für „2.1.0“, „3.0.0“ und eine unversionierte Variante
-- **WHEN** der Redakteur Unwetterwarnungen einschaltet und speichert
-- **THEN** enthält jede der drei Varianten `settings.weather.showAlerts: true`
+- **WHEN** der Redakteur die Wetter-Seite öffnet
+- **THEN** ist die neueste Variante gewählt und der Hinweis „Aktuelle Version“ sichtbar
 
-#### Scenario: Werte unterscheiden sich je Version
+#### Scenario: Ältere Version
 
-- **GIVEN** `showAlerts` ist in „2.1.0“ `false` und in „3.0.0“ `true`
-- **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt der Schalter den Wert der neuesten Variante und den Hinweis „In den App-Versionen unterschiedlich“
+- **WHEN** der Redakteur „App 2.1.0 bis vor 3.0.0“ wählt
+- **THEN** zeigt der Hinweis „Ältere Version“ die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“
+- **AND** sind die Felder schreibgeschützt, ohne Aktionen und ohne Speichern
 
-#### Scenario: Speichern scheitert bei einer Variante
+### Requirement: Nur nutzbare Aktionen
 
-- **GIVEN** das Schreiben in Variante „2.1.0“ schlägt fehl, die anderen gelingen
+Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibrecht, in einer nicht freigeschalteten älteren Version oder bei ungültigen Eingaben MUST NOT ein Button erscheinen, der nichts bewirken kann; Felder bleiben sichtbar und ausgegraut.
+
+#### Scenario: Ungültige Adresse
+
+- **GIVEN** die Adresse beginnt mit `http://`
+- **WHEN** der Redakteur die Seite ansieht
+- **THEN** zeigt das Feld den Fehler und „Einstellungen speichern“ ist nicht vorhanden
+
+### Requirement: Zugangsschlüssel Pflicht und vor dem Speichern geprüft
+
+Ist `settings.waterTemperature.serverUrl` gesetzt, MUST ein Zugangsschlüssel vorhanden sein. Vor dem Speichern MUST der Server den Messdienst mit Adresse und Schlüssel abrufen und bei Fehler nicht speichern. Der Schlüssel MUST NOT dabei an den Browser gelangen.
+
+#### Scenario: Schlüssel fehlt
+
+- **GIVEN** eine Adresse ist eingetragen, ein Schlüssel ist nicht hinterlegt
+- **WHEN** der Redakteur speichern will
+- **THEN** wird nicht gespeichert und das Feld „Zugangsschlüssel“ nennt den Grund
+
+#### Scenario: Schlüssel falsch
+
+- **GIVEN** der Messdienst antwortet beim Prüfabruf mit 401
 - **WHEN** der Redakteur speichert
-- **THEN** meldet die Seite, für welche Versionen gespeichert wurde und für welche nicht
-- **AND** bietet sie „Erneut versuchen“ an
-
-#### Scenario: Ungültige Versionsnummer
-
-- **GIVEN** eine Variante hat die Versionsnummer „v3“
-- **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt die Seite einen Fehler mit dieser Variante
-- **AND** ist Speichern gesperrt
+- **THEN** wird nicht gespeichert und die Seite meldet, dass Adresse oder Schlüssel nicht stimmen

@@ -3,9 +3,10 @@
 ## 0. Vorbereitung
 
 - [ ] 0.1 Die 17 Modul-Icons von der Figma-Seite „App · Wetter“ (Block „Icon-Vorschläge · App-Module (Tabler)“) in die Komponentenbibliothek übernehmen; im Code die gleichnamigen Icons aus `@tabler/icons-react` verwenden.
-- [ ] 0.2 Offene Fragen aus `design.md` (Namensgleichheit „System › Module“, Widget-Darstellungsoptionen, Modul-Gruppen, Auswahl der Modul-Icons) bestätigen lassen; Annahmen gelten bis dahin.
+- [ ] 0.2 Offene Fragen aus `design.md` (Widget-Darstellungsoptionen, Modul-Gruppen, Auswahl der Modul-Icons) bestätigen lassen; Annahmen gelten bis dahin.
 - [ ] 0.3 Wetter-Plugin anlegen (technische ID festlegen) mit den Actions `weather.appConfiguration.read` / `.update`; Registrierung im Plugin-Katalog und Rollenverwaltung; Host prüft die Actions serverseitig.
-- [ ] 0.4 Gemeinsamen Abgleich um „in alle `globalSettings`-Varianten schreiben“ erweitern (design.md, Entscheidung 4): Lesen aller Varianten, Kennzeichnung abweichender Werte, Schreiben je Variante mit Konfliktprüfung, Teilfehler mit „Erneut versuchen“, Fehler bei nicht lesbarer Versionsnummer (`Gem::Version`). Tests dafür in `app-configuration-reconciliation.test.ts`.
+- [ ] 0.4 Versionswähler aus `add-app-version-selection` mit dieser Seite liefern (Seitenkopf, grüner und gelber Hinweis, Aktionen im Hinweiskasten).
+- [ ] 0.5 Prüfabruf für Adresse und Zugangsschlüssel vor dem Speichern (serverseitig, mit Zeitlimit); Tests für fehlenden Schlüssel, 401/403, keine Antwort, Erfolg.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
@@ -35,7 +36,7 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 Übersichtsseite `/app-configuration/modules` nach Figma Frame 00: Seitentitel „Module“ mit Hilfe-Symbol, Kacheln (`Card` Density=Compact mit Icon-Fläche wie `-home-action-cards.tsx`, Icon laut `design.md` Entscheidung 3, vier je Zeile, ganze Kachel als Link) je App-Modul mit Titel und Kurzbeschreibung, gruppiert unter Zwischenüberschriften mit Anzahl und Erklärsatz (Inhalte; Alltag und Service; Beteiligung und Engagement; Information und Sicherheit; Gruppen als statische Liste im Code, leere Gruppen ausgeblendet); die Kachel „Wetter“ führt auf die Detailseite, Kacheln ohne Detailseite sind als „in Vorbereitung“ erkennbar oder ausgeblendet (Annahme: ausgeblendet). Übersicht und Detailseite haben keinen Versionswähler; die Detailseite arbeitet auf allen `globalSettings`-Varianten (0.4).
+- [ ] 3.1 Übersichtsseite `/app-configuration/modules` nach Figma Frame 00: Seitentitel „Module“ mit Hilfe-Symbol, Kacheln (`Card` Density=Compact mit Icon-Fläche wie `-home-action-cards.tsx`, Icon laut `design.md` Entscheidung 3, vier je Zeile, ganze Kachel als Link) je App-Modul mit Titel und Kurzbeschreibung, gruppiert unter Zwischenüberschriften mit Anzahl und Erklärsatz (Inhalte; Alltag und Service; Beteiligung und Engagement; Information und Sicherheit; Gruppen als statische Liste im Code, leere Gruppen ausgeblendet); die Kachel „Wetter“ führt auf die Detailseite, Kacheln ohne Detailseite sind als „in Vorbereitung“ erkennbar oder ausgeblendet (Annahme: ausgeblendet). Übersicht und Detailseite zeigen den Versionswähler „App-Version“ aus `add-app-version-selection` (0.4).
 - [ ] 3.1a Block „Benötigte Schnittstelle“ auf der Detailseite: `Alert` (Info) mit Link „Zu den Schnittstellen“ (Route der Schnittstellen-Seite unter System).
 - [ ] 3.2 `-weather-form.tsx`: Aufbau exakt nach Figma-Seite „App · Wetter“ (Frames 01, 01b und 02–06) und `design.md` → „Oberfläche“: Seitentitel mit Hilfe-Symbol (`Help` Layout=Icon, Hilfetext unter `interfaces.appConfiguration.weather.help.*`), Abschnitte als Cards mit Titel und Erklärsatz, Optionszeile Switch + Titel + Beschreibung ohne eigenen Kasten, Badge „Nicht festgelegt“, ein gemeinsames „Einstellungen speichern“. Komponenten ausschließlich aus `@sva/studio-ui-react`.
 - [ ] 3.3 Geheimnis wie Figma Frames 01/02/03: Badge „Hinterlegt“/„Nicht hinterlegt“/„Wird beim Speichern ersetzt“; „Schlüssel ersetzen“/„Schlüssel hinterlegen“ öffnet ein Passwortfeld (eigene Eingabe ein-/ausblendbar); „Schlüssel entfernen“ (tertiär) mit Bestätigungsdialog, destruktive Aktion im Dialog. Konfliktanzeige für dieses Feld nur mit Zuständen.

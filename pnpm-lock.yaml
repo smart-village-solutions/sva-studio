@@ -352,8 +352,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-app-translations
       '@sva/plugin-application-workspace':
-        specifier: https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.1/sva-plugin-application-workspace-0.0.1.tgz
-        version: https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.1/sva-plugin-application-workspace-0.0.1.tgz(@sva/plugin-sdk@file:packages/plugin-sdk)(@sva/studio-ui-react@file:packages/studio-ui-react(@babel/core@7.29.7)(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@9.3.18)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.80.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+        specifier: https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.2/sva-plugin-application-workspace-0.0.2.tgz
+        version: https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.2/sva-plugin-application-workspace-0.0.2.tgz(@sva/plugin-sdk@file:packages/plugin-sdk)(@sva/studio-ui-react@file:packages/studio-ui-react(@babel/core@7.29.7)(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@9.3.18)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.80.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@sva/plugin-categories':
         specifier: workspace:*
         version: link:../../packages/plugin-categories
@@ -6089,9 +6089,9 @@ packages:
   '@sva/monitoring-client@file:packages/monitoring-client':
     resolution: {directory: packages/monitoring-client, type: directory}
 
-  '@sva/plugin-application-workspace@https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.1/sva-plugin-application-workspace-0.0.1.tgz':
-    resolution: {integrity: sha512-9aLtyuRU7s+3+vZlrg3ep9m5woZ//iXSgQz9yUWQw10Xpln5YcYvOugSv+j583c7AgoR+eKsOPKaL9l8lkR61Q==, tarball: https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.1/sva-plugin-application-workspace-0.0.1.tgz}
-    version: 0.0.1
+  '@sva/plugin-application-workspace@https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.2/sva-plugin-application-workspace-0.0.2.tgz':
+    resolution: {integrity: sha512-CHAL+gp5ePgBZMxNaVNqVc3xLLJnnvs/rRleaKg3MwPxx8VYLz81+u1wM78Ew8AfhTgBe9anC3pdk6YWxwP8kg==, tarball: https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.2/sva-plugin-application-workspace-0.0.2.tgz}
+    version: 0.0.2
     engines: {node: '>=24.15.0'}
     peerDependencies:
       '@sva/plugin-sdk': ^0.0.1
@@ -15496,7 +15496,7 @@ snapshots:
       - '@opentelemetry/core'
       - supports-color
 
-  '@sva/plugin-application-workspace@https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.1/sva-plugin-application-workspace-0.0.1.tgz(@sva/plugin-sdk@file:packages/plugin-sdk)(@sva/studio-ui-react@file:packages/studio-ui-react(@babel/core@7.29.7)(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@9.3.18)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.80.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
+  '@sva/plugin-application-workspace@https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/download/v0.0.2/sva-plugin-application-workspace-0.0.2.tgz(@sva/plugin-sdk@file:packages/plugin-sdk)(@sva/studio-ui-react@file:packages/studio-ui-react(@babel/core@7.29.7)(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@9.3.18)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.80.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@sva/plugin-sdk': file:packages/plugin-sdk
       '@sva/studio-ui-react': file:packages/studio-ui-react(@babel/core@7.29.7)(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@9.3.18)(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.80.0(react@19.3.0))(react@19.3.0)

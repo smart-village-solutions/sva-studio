@@ -1,3 +1,50 @@
+// SemVer 2.0.0, including prerelease identifiers and build metadata.
+const semanticVersionPattern =
+  /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+
+export const isPluginSemanticVersion = (value: unknown): value is string =>
+  typeof value === 'string' && value === value.trim() && semanticVersionPattern.test(value);
+
+const compareVersionIdentifier = (left: string, right: string): number => {
+  if (left === right) return 0;
+  const leftNumeric = /^\d+$/u.test(left);
+  const rightNumeric = /^\d+$/u.test(right);
+  if (leftNumeric && rightNumeric) return left.length - right.length || (left < right ? -1 : 1);
+  if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
+  return left < right ? -1 : 1;
+};
+
+// Both inputs have already passed the SemVer validator. Build metadata does not affect precedence.
+export const comparePluginSemanticVersions = (left: string, right: string): number => {
+  const split = (version: string): [string, string | undefined] => {
+    const coreAndPrerelease = version.split('+', 1)[0]!;
+    const start = coreAndPrerelease.indexOf('-');
+    return start === -1
+      ? [coreAndPrerelease, undefined]
+      : [coreAndPrerelease.slice(0, start), coreAndPrerelease.slice(start + 1)];
+  };
+  const [leftCore, leftPrerelease] = split(left);
+  const [rightCore, rightPrerelease] = split(right);
+  const leftCoreParts = leftCore.split('.');
+  const rightCoreParts = rightCore.split('.');
+  for (let index = 0; index < 3; index += 1) {
+    const comparison = compareVersionIdentifier(leftCoreParts[index]!, rightCoreParts[index]!);
+    if (comparison !== 0) return comparison;
+  }
+  if (leftPrerelease === undefined || rightPrerelease === undefined) {
+    return Number(leftPrerelease === undefined) - Number(rightPrerelease === undefined);
+  }
+  const leftIdentifiers = leftPrerelease.split('.');
+  const rightIdentifiers = rightPrerelease.split('.');
+  for (const [index, identifier] of leftIdentifiers.entries()) {
+    const other = rightIdentifiers[index];
+    if (other === undefined) return 1;
+    const comparison = compareVersionIdentifier(identifier, other);
+    if (comparison !== 0) return comparison;
+  }
+  return leftIdentifiers.length - rightIdentifiers.length;
+};
+
 const parseVersion = (
   rawVersion: string
 ): { readonly major: number; readonly minor: number; readonly patch: number } | undefined => {

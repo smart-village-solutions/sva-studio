@@ -6,10 +6,14 @@ export const instanceModulesInstancesAdminDEResources = {
   title: 'Instanzmodule',
   subtitle: 'Module pro Instanz zuweisen, entziehen und die zugehörige IAM-Basis neu aufbauen.',
   empty: 'Wählen Sie eine Instanz aus, um Modulzuweisungen zu verwalten.',
-  development: {
-    title: 'Plugins in Entwicklung',
-    description: 'Diese Plugins sind vorbereitet, aber noch nicht verfügbar oder zuweisbar.',
-    status: 'In Entwicklung',
+  pluginCatalog: {
+    title: 'Plugin-Katalog',
+    active: 'Aktiv',
+    inDevelopment: 'In Entwicklung',
+    versionLink: 'Changelog für {{name}} {{version}} anzeigen',
+    changelogTitle: '{{name}} {{version}}',
+    changelogDescription: 'Änderungen in dieser Plugin-Version',
+    unpublished: 'Diese Plugin-Version wurde noch nicht veröffentlicht.',
   },
   instanceSelect: {
     label: 'Instanz auswählen',

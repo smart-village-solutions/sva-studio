@@ -1,3 +1,4 @@
+import { isPluginSemanticVersion } from './version-range.js';
 import { normalizePluginNamespace } from '../plugin-identifiers.js';
 import type {
   PluginCatalogEntry,
@@ -73,13 +74,21 @@ export const definePluginManifest = (manifest: PluginManifest): PluginManifest =
     );
   }
 
+  if (!isPluginSemanticVersion(manifest.version)) {
+    throw new Error(`plugin_manifest_version_invalid:${pluginId}`);
+  }
+  if (manifest.status !== 'active' && manifest.status !== 'in-development') {
+    throw new Error(`plugin_manifest_status_invalid:${pluginId}`);
+  }
+
   const jobsRuntimeRequirement = normalizeRuntimeRequirement(manifest.runtimeRequirements?.jobs);
   const normalizedManifest = {
     pluginId,
     manifestVersion,
     extensionTier: normalizedExtensionTier,
     tenantActivationPolicy: normalizedTenantActivationPolicy,
-    version: manifest.version.trim(),
+    version: manifest.version,
+    status: manifest.status,
     sdkVersion: manifest.sdkVersion.trim(),
     hostCompatibility: {
       studioVersionRange: manifest.hostCompatibility.studioVersionRange.trim(),
@@ -110,10 +119,13 @@ export const definePluginCatalogEntry = (entry: PluginCatalogEntry): PluginCatal
   const pluginId = normalizePluginNamespace(entry.pluginId);
   const manifest = definePluginManifest(entry.manifest);
 
-  if (entry.availability === 'in-development' && entry.enabled) {
+  if (manifest.status === 'in-development' && entry.enabled) {
     throw new Error(`plugin_catalog_development_enabled:${pluginId}`);
   }
 
+  if (entry.legacyActivationVersion !== undefined && !isPluginSemanticVersion(entry.legacyActivationVersion)) {
+    throw new Error(`plugin_catalog_activation_revision_invalid:${pluginId}`);
+  }
   if (manifest.pluginId !== pluginId) {
     throw new Error(`plugin_catalog_manifest_mismatch:${pluginId}:${manifest.pluginId}`);
   }
@@ -122,7 +134,7 @@ export const definePluginCatalogEntry = (entry: PluginCatalogEntry): PluginCatal
     pluginId,
     sourceType: entry.sourceType,
     enabled: entry.enabled,
-    ...(entry.availability ? { availability: entry.availability } : {}),
+    ...(entry.legacyActivationVersion ? { legacyActivationVersion: entry.legacyActivationVersion } : {}),
     sourceRef: entry.sourceRef.trim(),
     manifest,
   };

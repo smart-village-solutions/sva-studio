@@ -78,7 +78,7 @@ Modulen der jeweiligen Bausteine.
    - `@sva/server-runtime`: Logger, Request-Kontext, JSON-Fehlerantworten, Workspace-Kontext, OTEL-Bootstrap und zentraler Resolver für External-Interface-Secrets und Statusprüfungen
    - Namespacing- und Ownership-Validierung für plugin-beigestellte registrierte Host-Identifier
    - Zielbild Plugin-Plattform v2: zusätzlich serialisierbarer Manifest-Vertrag, hostgeführter Katalog, Loader zur Snapshot-Materialisierung und host-owned Runtime-Boundaries für pluginseitige Server-, Job- und Integrationsbeiträge
-   - Die vorbereiteten Plugins `notifications`, `assistant` und `search` bleiben mit `availability: in-development` und `enabled: false` im Katalog sichtbar, jedoch außerhalb des Runtime-Snapshots und der zuweisbaren Instanzmodule. Ihre bisherigen Header-Darstellungen liegen als Plugin-Vorschau in den jeweiligen Paketen; die Studio-Shell zeigt sie bis zur fachlichen Umsetzung nicht an.
+   - Die vorbereiteten Plugins `notifications` und `assistant` bleiben mit Manifeststatus `in-development` und `enabled: false` im Katalog sichtbar, jedoch außerhalb des Runtime-Snapshots und der zuweisbaren Instanzmodule. Ihre bisherigen Header-Darstellungen liegen als Plugin-Vorschau in den jeweiligen Paketen; die Studio-Shell zeigt sie bis zur fachlichen Umsetzung nicht an.
    - `@sva/plugin-cockpit` liefert ausschließlich den externen HTTPS-Navigationsbeitrag für das Cockpit. Das optionale Modul ist zunächst keiner Instanz zugewiesen; die Sidebar prüft zusätzlich zur Zuweisung weiterhin `cockpit.read`, `experimental.read` und das Branding-Profil. Eine spätere Zuweisung kann gezielt für Guben erfolgen; das fachlich getrennte Plugin `cockpit-cards` bleibt unverändert.
    - der Manifest-Vertrag führt den verpflichtenden Extension-Tier `feature`, `admin` oder `platform`; der Loader trägt ihn in die Registry-Preflight-Phase, bevor Route, Navigation oder Action veröffentlicht werden
    - die Registry erlaubt Plattformbeiträge nur für freigegebene Tiers und die Rolle `instance_registry_admin`; tenantbezogene Plugin-Rechte bleiben vollständig namespaced und modulgebunden
@@ -1393,3 +1393,7 @@ Das SSF-Plugin stellt die beiden geschützten Routen, lokale WebCrypto-Funktione
 ## Statische Seiten
 
 Das optionale Plugin `static-pages` verantwortet Variantenübersicht, Onepager und Detailtabs. Der Host projiziert die Metadaten der Mainserver-Varianten für die gemeinsame Inhaltsliste und speichert Studio-Zuordnung und Historie. Er autorisiert Aktionen und vermittelt HTML-Operationen an den typisierten Mainserver-Adapter. [Fachreferenz](../reference/static-pages.md)
+
+### Plugin-Version und Freigabe
+
+Die Studio-Modulübersicht verwendet den normalisierten Plugin-Katalog als Quelle für Produktstatus und ausgelieferte Plugin-Version. Sie öffnet anhand dieser Version den Plugin-Changelog. Die Mandantenaktivierung bleibt Teil des Modulvertrags.

@@ -333,6 +333,7 @@ describe('studio-distribution-artifact', () => {
       path.join(packageRoot, 'package.json'),
       JSON.stringify({
         name: '@vendor/calendar',
+        version: '1.0.0',
         exports: { './plugin.manifest.json': './plugin.manifest.json' },
       })
     );
@@ -342,6 +343,7 @@ describe('studio-distribution-artifact', () => {
         pluginId: 'calendar',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.0.0',
         sdkVersion: '0.0.1',

@@ -444,3 +444,7 @@ Die App ergänzt fehlende MIME-/Referrer-/Framing-Header. Die Script-CSP bleibt 
 Neue Suchanbindungen werden als Tenant-Schnittstelle eingerichtet. Der Host löst den verschlüsselten Zugang für dieselbe Instanz und Mainserver-Verbindung auf, die der Suchrequest verwendet. Der bestehende Deployment-Zugang bleibt während der Umstellung auf Sandbox und Guben begrenzt. [Einrichtung im Mainserver-Runbook](../development/runbook-sva-mainserver.md#suchplugin-einrichten)
 
 Das Suchplugin verwendet die vorhandene Meilisearch-Instanz ausschließlich vom Studio-Server aus. `MEILI_URL`, der geschützte `MEILI_SEARCH_KEY` und die instanzbezogene Zuordnung `MEILI_SOURCES` werden serverseitig zugeführt. Der Quellvertrag bindet Gemeindeumfang und Indexumgebung an die konfigurierte Mainserver-Verbindung. Ein Master Key ist kein Anwendungsschlüssel. Diese Erweiterung erzeugt keinen neuen Dienst oder Deploymentpfad; Einrichtungsregeln stehen im [Mainserver-Runbook](../development/runbook-sva-mainserver.md#suchplugin-einrichten).
+
+### Plugin-Version und Freigabe
+
+Ein stabiles Studio-Release kann neue interne Plugin-Versionen mit eigenen Git-Tags und Release Notes veröffentlichen. Erneut ausgelieferte Plugin-Versionen verwenden dieselbe Historie. Externe Paketupdates werden über den exakt gepinnten Paketstand und dessen Integritäts- und Kompatibilitätsnachweise übernommen.

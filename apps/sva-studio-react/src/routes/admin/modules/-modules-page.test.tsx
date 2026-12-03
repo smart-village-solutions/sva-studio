@@ -236,6 +236,7 @@ describe('ModulesPage', () => {
           pluginId: entry.pluginId,
           manifestVersion: 1,
           extensionTier: 'feature',
+          status: 'active',
           tenantActivationPolicy: 'optional',
           version: '0.0.1',
           sdkVersion: '0.0.1',
@@ -278,24 +279,45 @@ describe('ModulesPage', () => {
     setActiveLocale('de');
   });
 
-  it('shows prepared plugins as in development without assignment controls', () => {
-    useAuthMock.mockReturnValue({
-      user: { instanceId: 'demo', assignedModules: [] },
-    });
+  it('shows active and prepared plugins with clickable versions, including unassigned modules', async () => {
+    useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      Response.json({ status: 'published', body: 'Neue **FAQ**-Funktion', sourceUrl: 'https://github.com/org/studio' })
+    ));
+    try {
+      render(<ModulesPage />);
+      const card = screen.getByRole('region', { name: 'Plugin-Katalog' });
+      expect(card).toBeTruthy();
+      expect(within(card!).getByText('Meldungen')).toBeTruthy();
+      expect(within(card!).getByText('Frag den Assistenten')).toBeTruthy();
+      expect(within(card!).getAllByText('In Entwicklung')).toHaveLength(2);
+      expect(within(card!).getAllByText('Aktiv').length).toBeGreaterThan(0);
+      fireEvent.click(within(card!).getByRole('button', { name: /Changelog für Häufige Fragen/i }));
+      const dialog = await screen.findByRole('dialog');
+      expect((await within(dialog).findByText('FAQ', { selector: 'strong' })).textContent).toBe('FAQ');
+      expect(fetch).toHaveBeenCalledWith('/api/studio/plugin-changelog?pluginId=faq&version=0.0.1', expect.anything());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
-    render(<ModulesPage />);
-
-    const heading = screen.getByRole('heading', { name: 'Plugins in Entwicklung' });
-    const card = heading.closest('div');
-    expect(card).toBeTruthy();
-    expect(within(card!).getByText('Meldungen')).toBeTruthy();
-    expect(within(card!).getByText('Frag den Assistenten')).toBeTruthy();
-    expect(within(card!).queryByText('Suche')).toBeNull();
-    expect(within(card!).getAllByText('In Entwicklung')).toHaveLength(2);
-    expect(within(card!).queryByRole('button')).toBeNull();
-    expect(studioPluginSnapshot.registry.plugins.some((plugin) => plugin.id === 'search')).toBe(
-      true
-    );
+  it('allows retrying plugin notes after an upstream failure', async () => {
+    useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
+    const fetchNotes = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ status: 'unpublished' }));
+    vi.stubGlobal('fetch', fetchNotes);
+    try {
+      render(<ModulesPage />);
+      fireEvent.click(screen.getByRole('button', { name: /Changelog für Frag den Assistenten/i }));
+      const dialog = within(await screen.findByRole('dialog'));
+      expect((await dialog.findByRole('alert')).textContent).toContain('Release Notes konnten nicht geladen');
+      fireEvent.click(dialog.getByRole('button', { name: 'Erneut versuchen' }));
+      expect(await dialog.findByText('Diese Plugin-Version wurde noch nicht veröffentlicht.')).toBeTruthy();
+      expect(fetchNotes).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   beforeEach(() => {
@@ -336,11 +358,11 @@ describe('ModulesPage', () => {
     expect(studioModuleIamContracts.every((module) => module.descriptionKey.length > 0)).toBe(true);
 
     expect(screen.getByDisplayValue('Demo (demo)')).toBeTruthy();
-    expect(screen.getByText('Nachrichten')).toBeTruthy();
-    expect(screen.getByText('Kategorien')).toBeTruthy();
-    expect(screen.getByText('Veranstaltungen')).toBeTruthy();
-    expect(screen.getByText('Mediathek')).toBeTruthy();
-    expect(screen.getByText('Abfallwirtschaft')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'news' })).getByText('Nachrichten')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'categories' })).getByText('Kategorien')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'events' })).getByText('Veranstaltungen')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'media' })).getByText('Mediathek')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'waste-management' })).getByText('Abfallwirtschaft')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'IAM-Basis neu aufbauen' }));
     await waitFor(() =>
@@ -470,17 +492,18 @@ describe('ModulesPage', () => {
 
     render(<ModulesPage />);
 
-    expect(screen.getByText('IAM-Basis der Module')).toBeTruthy();
-    expect(screen.getByText('Nachrichten')).toBeTruthy();
-    expect(screen.getByText('Veranstaltungen')).toBeTruthy();
-    expect(screen.getAllByText('Aktiv')).toHaveLength(2);
-    expect(screen.getAllByText('Deaktiviert').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('removed-plugin')).toBeTruthy();
-    expect(screen.getByText('Nicht verfügbar (historische Zuweisung)')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'IAM-Basis der Module' })).toBeTruthy();
+    const modules = within(screen.getByRole('table'));
+    expect(modules.getByText('Nachrichten')).toBeTruthy();
+    expect(modules.getByText('Veranstaltungen')).toBeTruthy();
+    expect(modules.getAllByText('Aktiv')).toHaveLength(2);
+    expect(modules.getAllByText('Deaktiviert').length).toBeGreaterThanOrEqual(1);
+    expect(modules.getByText('removed-plugin')).toBeTruthy();
+    expect(modules.getByText('Nicht verfügbar (historische Zuweisung)')).toBeTruthy();
     expect(
-      screen.getByText(/Erstellt und veröffentlicht Nachrichten mit Text, Medien/)
+      modules.getByText(/Erstellt und veröffentlicht Nachrichten mit Text, Medien/)
     ).toBeTruthy();
-    expect(screen.getByText(/Verwaltet Bilder und Dokumente zentral für Upload/)).toBeTruthy();
+    expect(modules.getByText(/Verwaltet Bilder und Dokumente zentral für Upload/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Modul zuweisen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'IAM-Basis neu aufbauen' })).toBeNull();
     expect(useInstancesMock).not.toHaveBeenCalled();
@@ -492,9 +515,10 @@ describe('ModulesPage', () => {
 
     render(<ModulesPage />);
 
-    expect(screen.getByText('News')).toBeTruthy();
-    expect(screen.getByText(/Creates and publishes news with text, media/)).toBeTruthy();
-    expect(screen.getByText('Media Library')).toBeTruthy();
+    const modules = within(screen.getByRole('table'));
+    expect(modules.getByText('News')).toBeTruthy();
+    expect(modules.getByText(/Creates and publishes news with text, media/)).toBeTruthy();
+    expect(modules.getByText('Media Library')).toBeTruthy();
   });
 
   it('offers translation repair to tenant integration admins even while module access is blocked', () => {

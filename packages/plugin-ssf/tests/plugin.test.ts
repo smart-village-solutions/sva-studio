@@ -104,6 +104,7 @@ describe('SSF plugin metadata', () => {
       pluginId: 'ssf',
       manifestVersion: 1,
       extensionTier: 'admin',
+      status: 'active',
       tenantActivationPolicy: 'optional',
     });
     expect(manifest['hostCompatibility']).toMatchObject({

@@ -51,11 +51,7 @@ describe('parsePluginCatalogConfig', () => {
     ]);
   });
 
-  it('accepts the optional in-development availability flag', () => {
-    expect(
-      parsePluginCatalogConfig([{ ...workspaceEntry, availability: 'in-development' }])[0]
-    ).toMatchObject({ availability: 'in-development' });
-  });
+
 
   it.each(['calendar--tools', 'calendar-', 'c4', 'a'.repeat(31)])(
     'accepts the SDK-valid plugin id %s that the manifest and catalog contracts also accept',
@@ -143,7 +139,7 @@ describe('parsePluginCatalogConfig', () => {
     ['an absolute source reference', { sourceRef: '/etc/plugin' }, 'news:sourceRef'],
     ['a Windows drive source reference', { sourceRef: 'C:/plugin' }, 'news:sourceRef'],
     ['a backslash source reference', { sourceRef: 'packages\\plugin-news' }, 'news:sourceRef'],
-    ['an unknown availability', { availability: 'beta' }, 'news:availability'],
+    ['an invalid activation revision seed', { legacyActivationVersion: 'beta' }, 'news:legacyActivationVersion'],
     ['an unknown field', { enable: true }, 'news:enable'],
     ['a distribution', { distribution: 'studio' }, 'news:distribution'],
   ])('rejects a workspace entry with %s', (_label, override, location) => {
@@ -177,7 +173,6 @@ describe('resolveNamedWorkspacePluginCatalog', () => {
       ...workspaceEntry,
       pluginId: 'preview-example',
       enabled: false,
-      availability: 'in-development',
     };
     const ssf = { ...workspaceEntry, pluginId: 'ssf', sourceRef: 'packages/plugin-ssf' };
     const catalog = [preview, installedEntry, ssf, workspaceEntry];

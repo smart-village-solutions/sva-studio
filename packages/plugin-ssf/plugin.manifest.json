@@ -4,6 +4,7 @@
   "extensionTier": "admin",
   "tenantActivationPolicy": "optional",
   "version": "0.0.1",
+  "status": "active",
   "sdkVersion": "0.0.1",
   "hostCompatibility": {
     "studioVersionRange": "^0.0.1",

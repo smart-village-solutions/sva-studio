@@ -5,9 +5,12 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { validateWorkspacePluginReleaseChanges } from './check-studio-changelog.ts';
+
 import {
   collectEntriesForArtifact,
   collectEntriesFromWorkspaceRoot,
+  collectPluginReleases,
   findLatestStableStudioTag,
   renderStudioReleaseNotes,
   assertPrebuiltStudioChangelog,
@@ -100,6 +103,57 @@ describe('generate-studio-changelog-artifact', () => {
 
     expect(findLatestStableStudioTag(rootDirectory)).toBe('studio-v0.10.5');
     expect(collectEntriesFromWorkspaceRoot(rootDirectory)).toEqual([{ prNumber: 20, body: 'Main feature' }]);
+  });
+
+  it('publishes the FAQ change once across a Studio hotfix and the next regular release', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-plugin-releases-'));
+    temporaryDirectories.push(root);
+    git(root, 'init', '-q');
+    const entries = path.join(root, 'docs', 'changelog', 'entries');
+    const faq = path.join(root, 'packages', 'plugin-faq');
+    fs.mkdirSync(entries, { recursive: true });
+    fs.mkdirSync(path.join(faq, 'src'), { recursive: true });
+    const setVersion = (version: string) => {
+      fs.writeFileSync(path.join(faq, 'plugin.manifest.json'), JSON.stringify({ pluginId: 'faq', version, status: 'active' }));
+      fs.writeFileSync(path.join(faq, 'package.json'), JSON.stringify({ name: '@sva/plugin-faq', version }));
+      git(root, 'add', 'packages');
+    };
+    fs.writeFileSync(path.join(entries, 'pr-12.json'), JSON.stringify({ prNumber: 12, body: 'Basis' }));
+    setVersion('0.0.1');
+    const baseline = commitEntries(root, 'Production baseline');
+    git(root, 'tag', 'studio-v1.5.0');
+    fs.writeFileSync(path.join(entries, 'pr-13.json'), JSON.stringify({ prNumber: 13, body: 'Studio-Änderung' }));
+    const studioOnly = commitEntries(root, 'Studio-only change');
+    expect(collectPluginReleases(root, 'studio-v1.5.0', studioOnly)).toEqual([]);
+    expect(() => validateWorkspacePluginReleaseChanges(baseline, studioOnly, [], undefined, root))
+      .not.toThrow();
+
+    git(root, 'checkout', '-qb', 'hotfix', baseline);
+    setVersion('0.0.2');
+    fs.writeFileSync(path.join(entries, 'pr-14.json'), JSON.stringify({
+      prNumber: 14, body: 'Allgemeiner Text', plugins: { faq: { version: '0.0.2', body: 'FAQ-Import repariert.' } },
+    }));
+    const hotfix = commitEntries(root, 'FAQ hotfix');
+    expect(collectPluginReleases(root, 'studio-v1.5.0', hotfix)).toEqual([{
+      tag: 'plugin-faq-v0.0.2', targetCommit: hotfix, body: '### PR #14\n\nFAQ-Import repariert.\n',
+    }]);
+    const changed = ['packages/plugin-faq/plugin.manifest.json', 'packages/plugin-faq/package.json'];
+    expect(() => validateWorkspacePluginReleaseChanges(baseline, hotfix, changed, undefined, root))
+      .toThrow(/PR-Changelog/u);
+    expect(() => validateWorkspacePluginReleaseChanges(baseline, hotfix, changed, {
+      faq: { version: '0.0.2', body: 'FAQ-Import repariert.' },
+    }, root)).not.toThrow();
+    git(root, 'tag', 'studio-v1.5.1');
+    git(root, 'tag', 'plugin-faq-v0.0.2');
+    git(root, 'checkout', '-q', studioOnly);
+    git(root, '-c', 'user.name=Studio Test', '-c', 'user.email=studio@example.test', 'cherry-pick', hotfix);
+    expect(collectPluginReleases(root, 'studio-v1.5.1', 'HEAD')).toEqual([]);
+
+    fs.writeFileSync(path.join(faq, 'src', 'index.ts'), 'export const incompatibleVersion = true;\n');
+    git(root, 'add', 'packages');
+    fs.writeFileSync(path.join(entries, 'pr-15.json'), JSON.stringify({ prNumber: 15, body: 'Weiterer PR' }));
+    const conflict = commitEntries(root, 'Reused plugin version');
+    expect(() => collectPluginReleases(root, 'studio-v1.5.1', conflict)).toThrow(/gleicher Version/u);
   });
 
   it('renders release notes from the same selected entries', () => {

@@ -70,6 +70,7 @@ const buildPluginSources = (loadedPlugins: readonly LoadedPluginEntry[]) =>
   });
 
 const buildTenantActivationPolicySnapshot = (
+  enabledCatalog: ReadonlyMap<string, PluginCatalogEntry>,
   pluginSources: PluginSnapshot['pluginSources']
 ): TenantModuleActivationPolicySnapshot => {
   const modules = pluginSources
@@ -77,7 +78,9 @@ const buildTenantActivationPolicySnapshot = (
       moduleId: pluginId,
       activationPolicy: manifest.tenantActivationPolicy,
       manifestVersion: manifest.manifestVersion,
-      policyRevision: `${manifest.version}:${manifest.manifestVersion}:${manifest.tenantActivationPolicy}`,
+      // Preserve the deployed revision format and its original seed for existing plugins.
+      // Product releases do not change activation policy or invalidate lifecycle evidence.
+      policyRevision: `${enabledCatalog.get(pluginId)?.legacyActivationVersion ?? '0.0.1'}:${manifest.manifestVersion}:${manifest.tenantActivationPolicy}`,
     }))
     .sort((left, right) => left.moduleId.localeCompare(right.moduleId, 'de'));
 
@@ -107,7 +110,7 @@ export const createPluginSnapshot = (input: {
   return {
     catalog,
     pluginSources,
-    tenantActivationPolicySnapshot: buildTenantActivationPolicySnapshot(pluginSources),
+    tenantActivationPolicySnapshot: buildTenantActivationPolicySnapshot(enabledCatalogByPluginId, pluginSources),
     registry: createBuildTimeRegistry({
       plugins: input.loadedPlugins.map((loadedPlugin) =>
         resolveLoadedPluginDefinition(loadedPlugin, enabledCatalogByPluginId)

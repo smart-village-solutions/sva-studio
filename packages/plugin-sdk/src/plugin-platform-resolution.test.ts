@@ -3,6 +3,29 @@ import { describe, expect, it } from 'vitest';
 import type { PluginDefinition } from './plugins.js';
 import { definePluginCatalogEntry, definePluginManifest } from './plugin-platform-contracts.js';
 import { resolvePluginCatalog } from './plugin-platform-resolution.js';
+import { comparePluginSemanticVersions } from './plugin-platform/version-range.js';
+
+describe('plugin version precedence', () => {
+  it.each([
+    ['1.2.3', '2.0.0'],
+    ['1.2.3', '1.2.10'],
+    ['1.2.3-alpha', '1.2.3-alpha.1'],
+    ['1.2.3-beta.2', '1.2.3-beta.11'],
+    ['1.2.3-beta.10', '1.2.3-beta.rc'],
+    ['1.2.3-beta', '1.2.3-rc'],
+    ['1.2.3-rc.1', '1.2.3'],
+  ])('orders %s before %s in both directions', (older, newer) => {
+    expect(comparePluginSemanticVersions(older, newer)).toBeLessThan(0);
+    expect(comparePluginSemanticVersions(newer, older)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['1.2.3+build.2', '1.2.3+build.3'],
+    ['1.2.3-alpha.1+first', '1.2.3-alpha.1+second'],
+  ])('ignores build metadata for %s and %s', (left, right) => {
+    expect(comparePluginSemanticVersions(left, right)).toBe(0);
+  });
+});
 
 const createTestPlugin = (pluginId: string): PluginDefinition => ({
   id: pluginId,
@@ -23,6 +46,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -61,6 +85,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -80,6 +105,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'weather',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '2.0.0',
         sdkVersion: '0.0.1',
@@ -123,6 +149,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'waste-management',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -164,6 +191,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'sdk-mismatch',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '9.9.9',
@@ -180,6 +208,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'missing-browser',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -196,6 +225,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'missing-module',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -212,6 +242,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'catalog-plugin-id',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -259,6 +290,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'wildcard',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -275,6 +307,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'exact',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -291,6 +324,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'caret-pre-1-0',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',
@@ -333,6 +367,7 @@ describe('plugin platform resolution', () => {
         pluginId: 'caret-pre-0-0',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '0.0.1',
         sdkVersion: '0.0.1',

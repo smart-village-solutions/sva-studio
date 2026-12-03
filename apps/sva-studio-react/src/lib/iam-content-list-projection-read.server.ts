@@ -19,6 +19,29 @@ import {
   withProjectionSchemaModeRetry,
 } from './iam-content-list-projection-repository.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
+import { getMainserverContentBinding } from './mainserver-content-bindings.js';
+
+/** Translates the payload filters the queried content type declares into SQL conditions. */
+const appendPayloadFilterConditions = (
+  query: IamContentListQuery,
+  conditions: string[],
+  params: unknown[]
+): void => {
+  const filters = query.type ? getMainserverContentBinding(query.type)?.payloadFilters : undefined;
+  for (const filter of filters ?? []) {
+    const value = query[filter.param];
+    if (!value) continue;
+    params.push(filter.payloadKey);
+    const field = `projection.payload_json ->> $${params.length}::text`;
+    if (filter.format === 'case_insensitive') {
+      params.push(value.trim().toLowerCase());
+      conditions.push(`LOWER(BTRIM(${field})) = $${params.length}`);
+    } else {
+      params.push(value);
+      conditions.push(`${field} = $${params.length}`);
+    }
+  }
+};
 
 export const resolveEffectiveTypes = (query: IamContentListQuery): readonly string[] => {
   const visibleTypes =
@@ -104,16 +127,7 @@ export const loadProjectionPage = async (
         params.push(query.status);
         conditions.push(`projection.status = $${params.length}`);
       }
-      if (query.type === 'faq.faq' && query.languageCode) {
-        params.push(query.languageCode.trim().toLowerCase());
-        conditions.push(
-          `LOWER(BTRIM(projection.payload_json ->> 'languageCode')) = $${params.length}`
-        );
-      }
-      if (query.type === 'vouchers.voucher' && query.poiId) {
-        params.push(query.poiId);
-        conditions.push(`projection.payload_json ->> 'pointOfInterestId' = $${params.length}`);
-      }
+      appendPayloadFilterConditions(query, conditions, params);
       if (query.categoryId) {
         params.push(query.categoryId);
         conditions.push(`(

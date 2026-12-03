@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const configureMock = vi.fn();
+const configureContentTypeAuthorizationMock = vi.fn();
 const reconcileMock = vi.fn();
 const recordUnexpectedFailureMock = vi.fn();
 const loggerInfoMock = vi.fn();
@@ -51,11 +52,13 @@ vi.mock('./plugin-catalog.server.js', () => ({
     registry: {
       pluginModuleIamContracts: [pluginModuleIamContract],
       tenantLifecycles: [tenantLifecycle],
+      contentTypes: [{ contentType: 'news.article' }],
     },
   },
 }));
 
 vi.mock('@sva/auth-runtime/server', () => ({
+  configureContentTypeAuthorization: configureContentTypeAuthorizationMock,
   configureInstanceRegistryPluginRuntimeSnapshot: configureMock,
   readConfiguredPluginTenantAccess: vi.fn(),
   reconcileConfiguredPluginActivationPoliciesForAllInstances: reconcileMock,
@@ -104,6 +107,7 @@ import {
 beforeEach(() => {
   vi.unstubAllEnvs();
   configureMock.mockReset();
+  configureContentTypeAuthorizationMock.mockReset();
   reconcileMock.mockReset();
   recordUnexpectedFailureMock.mockReset();
   loggerInfoMock.mockReset();
@@ -125,6 +129,14 @@ describe('plugin activation policy bootstrap', () => {
     startPluginActivationPolicyFleetReconcileInBackground();
 
     expect(configureMock).toHaveBeenCalledTimes(1);
+    // Content type authorization is re-applied on each configuration pass, not once per revision.
+    expect(configureContentTypeAuthorizationMock).toHaveBeenCalledTimes(2);
+    expect(configureContentTypeAuthorizationMock).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        { contentType: 'news.article', readAction: 'news.read', organizationOptional: true },
+        { contentType: 'jobs.job', readAction: 'jobs.read' },
+      ])
+    );
     expect(configureMock).toHaveBeenCalledWith({
       activationPolicies: snapshot,
       moduleIamContracts: [pluginModuleIamContract, hostModuleIamContract],

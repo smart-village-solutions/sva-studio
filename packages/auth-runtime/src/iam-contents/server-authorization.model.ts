@@ -13,6 +13,7 @@ import {
   databaseUnavailableAuthorizationResult,
   forbiddenAuthorizationResult,
 } from './server-authorization.results.js';
+import { isOrganizationOptionalContentType } from './content-type-authorization.js';
 
 export {
   allowedAuthorizationResult,
@@ -50,11 +51,6 @@ export type ContentPrimitiveAuthorizationResult =
 
 const ACTION_PATTERN = /^[a-z][a-z0-9-]{1,30}\.[A-Za-z][A-Za-z0-9-]*$/;
 const ORGANIZATION_OPTIONAL_ACTIONS = new Set(['categories.read']);
-const ORGANIZATION_OPTIONAL_CONTENT_TYPES = new Set([
-  'events.event-record',
-  'news.article',
-  'poi.point-of-interest',
-]);
 
 export const normalizeAuthorizationAction = (action: string): string | null => {
   const normalized = action.trim();
@@ -146,7 +142,7 @@ const shouldRetryWithoutOrganizationScope = (
   permissions.some((permission) => permission.organizationId) &&
   (ORGANIZATION_OPTIONAL_ACTIONS.has(action) ||
     (action.endsWith('.read') && contentType
-      ? ORGANIZATION_OPTIONAL_CONTENT_TYPES.has(contentType)
+      ? isOrganizationOptionalContentType(contentType)
       : false));
 
 export const resolveOrganizationOptionalDecision = (

@@ -8,35 +8,7 @@ import {
   type ResolvedContentActor,
 } from './request-context.js';
 import type { LoadContentListAuthorizationInput } from './repository-types.js';
-
-const buildReadActionForContentType = (contentType: string | undefined): ContentReadAction => {
-  switch (contentType) {
-    case 'news.article':
-      return 'news.read';
-    case 'events.event-record':
-      return 'events.read';
-    case 'poi.point-of-interest':
-      return 'poi.read';
-    case 'tours.tour':
-      return 'tours.read';
-    case 'generic-items.generic-item':
-      return 'generic-items.read';
-    case 'faq.faq':
-      return 'faq.read';
-    case 'cockpit-cards.cockpit-card':
-      return 'cockpit-cards.read';
-    case 'projects.project':
-      return 'projects.read';
-    case 'vouchers.voucher':
-      return 'vouchers.read';
-    case 'surveys.survey':
-      return 'surveys.read';
-    case 'static-pages.page':
-      return 'static-pages.read';
-    default:
-      return 'content.read';
-  }
-};
+import { resolveContentTypeReadAction } from './content-type-authorization.js';
 
 export const isServerAuthorizationError = (response: Response): boolean => response.status >= 500;
 
@@ -47,7 +19,7 @@ export const collectListReadActions = (
     query.type && query.type.trim().length > 0 ? [query.type] : (query.visibleTypes ?? []);
 
   const actions = requestedContentTypes.map((contentType) =>
-    buildReadActionForContentType(contentType)
+    resolveContentTypeReadAction(contentType)
   );
   return actions.length > 0 ? [...new Set(actions)] : ['content.read'];
 };
@@ -63,7 +35,7 @@ export const authorizeReadableContentItem = (
     readonly ownerOrganizationId?: string;
   }
 ) =>
-  authorizeContentAction(actor, buildReadActionForContentType(item.contentType), {
+  authorizeContentAction(actor, resolveContentTypeReadAction(item.contentType), {
     contentId: item.id,
     contentType: item.contentType,
     organizationId: item.organizationId,

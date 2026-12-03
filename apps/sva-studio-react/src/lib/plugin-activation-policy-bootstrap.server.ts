@@ -3,6 +3,11 @@ import { createHash } from 'node:crypto';
 import { resolvePluginAuthComposition } from '#studio-plugin-auth-composition';
 import { studioHostModuleContracts } from '#studio-module-iam-inputs';
 
+import {
+  assertMainserverContentBindingsMatchRegistry,
+  mainserverContentAuthorizationBindings,
+} from './mainserver-content-registry.server.js';
+
 let configuredRevision: string | undefined;
 let reconciledRevision: string | undefined;
 let latestConfiguration: PluginActivationPolicyConfiguration | undefined;
@@ -50,6 +55,9 @@ const configurePluginActivationPolicies =
           .update(JSON.stringify(pluginOidcClientRequirements))
           .digest('hex')}`
       : activationPolicies.revision;
+    // Applied on every pass: cheap, and it survives a reload of the auth-runtime module.
+    assertMainserverContentBindingsMatchRegistry(studioServerPluginSnapshot.registry.contentTypes);
+    authRuntime.configureContentTypeAuthorization(mainserverContentAuthorizationBindings);
     if (configuredRevision !== revision) {
       authRuntime.configureInstanceRegistryPluginRuntimeSnapshot({
         activationPolicies,

@@ -301,6 +301,25 @@ describe('ModulesPage', () => {
     }
   });
 
+  it('allows retrying plugin notes after an upstream failure', async () => {
+    useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
+    const fetchNotes = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ status: 'unpublished' }));
+    vi.stubGlobal('fetch', fetchNotes);
+    try {
+      render(<ModulesPage />);
+      fireEvent.click(screen.getByRole('button', { name: /Changelog für Frag den Assistenten/i }));
+      const dialog = within(await screen.findByRole('dialog'));
+      expect((await dialog.findByRole('alert')).textContent).toContain('Release Notes konnten nicht geladen');
+      fireEvent.click(dialog.getByRole('button', { name: 'Erneut versuchen' }));
+      expect(await dialog.findByText('Diese Plugin-Version wurde noch nicht veröffentlicht.')).toBeTruthy();
+      expect(fetchNotes).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   beforeEach(() => {
     useInstancesMock.mockReset();
     useAuthMock.mockReset();

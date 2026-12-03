@@ -71,6 +71,28 @@ describe('studio-changelog.shared', () => {
     });
   });
 
+  it('keeps the plugin version and trims its own release notes', () => {
+    const entry = parseStudioChangelogEntryDocument('entry.json', JSON.stringify({
+      prNumber: 412, body: 'Studio-Änderung',
+      plugins: { faq: { version: '0.2.0', body: '  FAQ pflegen  ' } },
+    }));
+    expect(entry.plugins).toEqual({ faq: { version: '0.2.0', body: 'FAQ pflegen' } });
+  });
+
+  it.each([
+    { plugins: 'faq', message: /plugins als JSON-Objekt/u },
+    { plugins: null, message: /plugins als JSON-Objekt/u },
+    { plugins: [], message: /plugins als JSON-Objekt/u },
+    { plugins: { faq: null }, message: /Ungültiger Plugin-Changelog.*faq/u },
+    { plugins: { faq: { version: 2, body: 'Änderung' } }, message: /Ungültiger Plugin-Changelog.*faq/u },
+    { plugins: { faq: { version: ' ', body: 'Änderung' } }, message: /Ungültiger Plugin-Changelog.*faq/u },
+    { plugins: { faq: { version: '0.2.0', body: ' ' } }, message: /nicht leer/u },
+  ])('rejects malformed plugin entries with $message', ({ plugins, message }) => {
+    expect(() => parseStudioChangelogEntryDocument(
+      'entry.json', JSON.stringify({ prNumber: 412, body: 'Studio-Änderung', plugins })
+    )).toThrow(message);
+  });
+
   it('rejects invalid entry documents', () => {
     expect(() => parseStudioChangelogEntryDocument('entry.json', '{"prNumber":0,"body":"Eintrag"}')).toThrow(
       /positives Integer-Feld/

@@ -5,11 +5,18 @@ import { pathToFileURL } from 'node:url';
 
 import * as ts from 'typescript';
 
-const scannableRuntimeExtensions = new Set(['', '.cjs', '.js', '.mjs']);
+const esmJavaScriptExtensions = new Set(['', '.cjs', '.js', '.mjs']);
+// Node's CommonJS loader executes every file without a registered non-JS handler as JavaScript.
+const commonJsNonJavaScriptExtensions = new Set(['.json', '.node']);
 
 type RuntimeSpecifier = {
   readonly kind: 'commonjs' | 'module';
   readonly value: string;
+};
+
+type RuntimeModule = {
+  readonly path: string;
+  readonly loadsAsJavaScript: boolean;
 };
 
 const collectRuntimeSpecifiers = (
@@ -52,7 +59,18 @@ const collectRuntimeSpecifiers = (
   return specifiers;
 };
 
-const resolveRuntimeImport = (importerPath: string, specifier: RuntimeSpecifier): string | null => {
+const toRuntimeModule = (path: string, kind: RuntimeSpecifier['kind']): RuntimeModule => ({
+  path,
+  loadsAsJavaScript:
+    kind === 'commonjs'
+      ? !commonJsNonJavaScriptExtensions.has(extname(path))
+      : esmJavaScriptExtensions.has(extname(path)),
+});
+
+const resolveRuntimeImport = (
+  importerPath: string,
+  specifier: RuntimeSpecifier
+): RuntimeModule | null => {
   if (!specifier.value.startsWith('.')) {
     return null;
   }
@@ -67,7 +85,7 @@ const resolveRuntimeImport = (importerPath: string, specifier: RuntimeSpecifier)
 
   for (const path of candidates) {
     if (existsSync(path) && statSync(path).isFile()) {
-      return realpathSync(path);
+      return toRuntimeModule(realpathSync(path), specifier.kind);
     }
   }
 
@@ -140,27 +158,30 @@ export const checkProductionJsxRuntime = (appDirectoryInput: string): readonly s
     throw new Error(`Finaler Server-Entry fehlt: ${serverEntryPath}`);
   }
 
-  const pendingPaths = [serverEntryPath];
+  const pendingModules = [toRuntimeModule(serverEntryPath, 'module')];
   for (const optionalRuntimeRoot of [otelPreloadServerPath, recoveryServerPath]) {
     if (existsSync(optionalRuntimeRoot)) {
-      pendingPaths.push(optionalRuntimeRoot);
+      pendingModules.push(toRuntimeModule(optionalRuntimeRoot, 'module'));
     }
   }
   const reachablePaths = new Set<string>();
+  const scannedPaths = new Set<string>();
 
-  while (pendingPaths.length > 0) {
-    const filePath = pendingPaths.pop();
-    if (!filePath || reachablePaths.has(filePath)) {
+  while (pendingModules.length > 0) {
+    const runtimeModule = pendingModules.pop();
+    if (!runtimeModule || scannedPaths.has(runtimeModule.path)) {
       continue;
     }
+    const filePath = runtimeModule.path;
     if (!isWithinDirectory(serverDirectory, filePath)) {
       throw new Error(`Runtime-Import verlässt das Server-Artefakt: ${filePath}`);
     }
 
     reachablePaths.add(filePath);
-    if (!scannableRuntimeExtensions.has(extname(filePath))) {
+    if (!runtimeModule.loadsAsJavaScript) {
       continue;
     }
+    scannedPaths.add(filePath);
 
     const sourceText = readFileSync(filePath, 'utf8');
     const guardedSourceText = stripKnownTypeScriptCompilerReferences(
@@ -174,9 +195,9 @@ export const checkProductionJsxRuntime = (appDirectoryInput: string): readonly s
     }
 
     for (const specifier of collectRuntimeSpecifiers(filePath, sourceText)) {
-      const importedPath = resolveRuntimeImport(filePath, specifier);
-      if (importedPath && !reachablePaths.has(importedPath)) {
-        pendingPaths.push(importedPath);
+      const importedModule = resolveRuntimeImport(filePath, specifier);
+      if (importedModule && !scannedPaths.has(importedModule.path)) {
+        pendingModules.push(importedModule);
       }
     }
   }

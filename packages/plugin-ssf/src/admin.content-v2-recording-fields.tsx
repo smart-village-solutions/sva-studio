@@ -103,29 +103,39 @@ const recordingChoices = {
 const RecordingChoice = ({ field, ...props }: Props & { field: keyof typeof recordingChoices }) => {
   const pt = usePluginTranslation('ssf');
   const settings = props.value.recording ?? {};
-  const set = (key: string, next: unknown) =>
-    props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
+  const path = `recording.${field}`;
+  const id = `ssf-v2-recording-${field}`;
+  const error = props.errors?.[path];
   return (
-    <StudioField
-      id={`ssf-v2-recording-${field}`}
-      label={pt(`v2.recording.${field}`)}
-      description={<SsfFieldHelp hint={field} />}
-    >
-      <Select
-        id={`ssf-v2-recording-${field}`}
-        aria-describedby={`ssf-v2-recording-${field}-description`}
-        disabled={props.disabled}
-        value={settings[field] ?? ''}
-        onChange={(event) => set(field, event.currentTarget.value || undefined)}
+    <div data-ssf-field={path}>
+      <StudioField
+        id={id}
+        label={pt(`v2.recording.${field}`)}
+        description={<SsfFieldHelp hint={field} />}
+        error={error}
       >
-        <option value="">{pt('v2.recording.unspecified')}</option>
-        {recordingChoices[field].map((option) => (
-          <option key={option} value={option}>
-            {pt(`v2.recording.options.${option}`)}
-          </option>
-        ))}
-      </Select>
-    </StudioField>
+        <Select
+          id={id}
+          aria-describedby={error ? `${id}-description ${id}-error` : `${id}-description`}
+          aria-invalid={error ? true : undefined}
+          disabled={props.disabled}
+          value={settings[field] ?? ''}
+          onChange={(event) =>
+            props.onChange({
+              ...props.value,
+              recording: { ...settings, [field]: event.currentTarget.value || undefined },
+            })
+          }
+        >
+          <option value="">{pt('v2.recording.unspecified')}</option>
+          {recordingChoices[field].map((option) => (
+            <option key={option} value={option}>
+              {pt(`v2.recording.options.${option}`)}
+            </option>
+          ))}
+        </Select>
+      </StudioField>
+    </div>
   );
 };
 

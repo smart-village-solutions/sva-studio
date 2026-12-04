@@ -295,7 +295,7 @@ describe('ModulesPage', () => {
       fireEvent.click(within(card!).getByRole('button', { name: /Changelog für Häufige Fragen/i }));
       const dialog = await screen.findByRole('dialog');
       expect((await within(dialog).findByText('FAQ', { selector: 'strong' })).textContent).toBe('FAQ');
-      expect(fetch).toHaveBeenCalledWith('/api/studio/plugin-changelog?pluginId=faq&version=0.0.1', expect.anything());
+      expect(fetch).toHaveBeenCalledWith('/api/studio/plugin-changelog?pluginId=faq&version=0.0.2', expect.anything());
     } finally {
       vi.unstubAllGlobals();
     }

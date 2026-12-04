@@ -1,0 +1,10 @@
+{
+  "prNumber": 2474,
+  "body": "Beim Anlegen und Bearbeiten von Touren können Sie Stationsbilder hinzufügen und Stationen mit bestehenden Orten verknüpfen.",
+  "plugins": {
+    "tours": {
+      "version": "0.0.3",
+      "body": "Wählen Sie Stationsbilder aus der Medienbibliothek und verknüpfen Sie Stationen mit vorhandenen Orten."
+    }
+  }
+}

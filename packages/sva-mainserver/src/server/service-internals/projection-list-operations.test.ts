@@ -99,7 +99,10 @@ describe('projection list operations', () => {
 
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute.mock.calls[0]?.[0]).toEqual(
-      expect.objectContaining({ variables: { archived: true, order: 'updatedAt_DESC' } })
+      expect.objectContaining({
+        document: expect.not.stringMatching(/\barchived\s*:/),
+        variables: { order: 'updatedAt_DESC' },
+      })
     );
     expect(result.pagination).toEqual({ page: 1, pageSize: 1, hasNextPage: false, total: 1 });
   });

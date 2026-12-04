@@ -100,7 +100,9 @@ export const surveySchema = z.object({
 // than making the complete survey unavailable.
 export const surveyReadSchema = surveySchema.partial().extend({
   title: localizedTextSchema.nullish(),
-  status: surveyStatusSchema.nullish(),
+  status: surveyStatusSchema
+    .or(z.enum(['SCHEDULED', 'ENDED']).transform(() => 'ACTIVE' as const))
+    .nullish(),
   questions: z.array(surveyQuestionSchema).nullish(),
   results: surveyResultsSchema.nullish(),
 });

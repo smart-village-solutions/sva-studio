@@ -39,7 +39,7 @@ const addressesInput = z
     })
   )
   .max(100);
-const tourImageInput = z
+export const tourImageInput = z
   .strictObject({
     contentType: z.literal('image'),
     captionText: optionalText,
@@ -126,6 +126,8 @@ const patchInput = z
             description: description.optional(),
             geoLocation: coordinate.nullable().optional(),
             mediaContents: ownAudio.optional(),
+            pointOfInterestId: id.nullish(),
+            stopImage: tourImageInput,
           })
           .refine((stop) => Boolean(stop.id || stop.name))
       )
@@ -156,6 +158,17 @@ const readCoordinate = z.object({
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
 });
+const readImage = z
+  .object({
+    id,
+    contentType: z.literal('image'),
+    captionText: z.string().nullable(),
+    copyright: z.string().nullable(),
+    sourceUrl: z
+      .object({ url: z.string().nullable(), description: z.string().nullable() })
+      .nullable(),
+  })
+  .nullable();
 const editableTour = z.object({
   id,
   revision,
@@ -186,17 +199,7 @@ const editableTour = z.object({
     })
     .nullable(),
   operatingCompany: z.object({ name: z.string().nullable() }).nullable(),
-  tourImage: z
-    .object({
-      id,
-      contentType: z.literal('image'),
-      captionText: z.string().nullable(),
-      copyright: z.string().nullable(),
-      sourceUrl: z
-        .object({ url: z.string().nullable(), description: z.string().nullable() })
-        .nullable(),
-    })
-    .nullable(),
+  tourImage: readImage,
   dataProvider: z.object({
     id,
     name: z
@@ -214,6 +217,8 @@ const editableTour = z.object({
       geoLocation: readCoordinate.nullable(),
       mediaContents: readAudio,
       inheritedPoiMediaContents: readAudio,
+      pointOfInterestId: id.nullish(),
+      stopImage: readImage.optional(),
     })
   ),
 });
@@ -232,7 +237,8 @@ const editorFields = `
   operatingCompany { name }
   tourImage { ${audioFields} }
   tourStops {
-    id name description geoLocation { latitude longitude }
+    id name description pointOfInterestId geoLocation { latitude longitude }
+    stopImage { ${audioFields} }
     mediaContents { ${audioFields} }
     inheritedPoiMediaContents { ${audioFields} }
   }

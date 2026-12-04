@@ -295,6 +295,49 @@ describe('tour editor', () => {
     });
   });
 
+  it('passes explicit station clears through to Mainserver and returns the fresh station snapshot', async () => {
+    const { execute, update } = setup();
+    const [station] = tour.tourStops;
+    const linkedStation = {
+      ...station,
+      pointOfInterestId: '23',
+      stopImage: {
+        id: '54',
+        contentType: 'image',
+        captionText: 'Station image',
+        copyright: null,
+        sourceUrl: { url: 'https://example.test/stop.jpg', description: null },
+      },
+    };
+    const otherStation = { ...station, id: '19', pointOfInterestId: '24', stopImage: null };
+    const original = { ...tour, tourStops: [linkedStation, otherStation] };
+    const saved = {
+      ...original,
+      revision: 'r2',
+      tourStops: [{ ...linkedStation, pointOfInterestId: null, stopImage: null }, otherStation],
+    };
+    execute
+      .mockResolvedValueOnce({ editableTour: original })
+      .mockResolvedValueOnce({ createTour: { editorialSnapshot: saved } })
+      .mockResolvedValueOnce({ editableTour: saved });
+
+    const patch = {
+      tourStops: [
+        { id: linkedStation.id, pointOfInterestId: null, stopImage: null },
+        { id: otherStation.id },
+      ],
+    };
+    const response = await update({ expectedRevision: 'r1', patch });
+
+    expect(response.status).toBe(200);
+    expect(execute.mock.calls[1]?.[0].variables).toEqual({
+      id: tour.id,
+      expectedRevision: 'r1',
+      ...patch,
+    });
+    await expect(response.json()).resolves.toEqual({ data: saved });
+  });
+
   it('rejects a fresh update without exact read access before any GraphQL write', async () => {
     const { execute, update } = setup();
     execute.mockResolvedValueOnce({ editableTour: tour });

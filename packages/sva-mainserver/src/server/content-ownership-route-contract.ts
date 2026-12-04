@@ -6,10 +6,20 @@ import {
 } from './mutation-principal.js';
 import type {
   SvaMainserverConnectionInput,
+  SvaMainserverGenericTypeOwnership,
+  SvaMainserverOwnershipContentType,
   SvaMainserverOwnershipTransferContent,
-  SvaMainserverProjectionContentType,
+  SvaMainserverTransferableContentType,
 } from '../types.js';
-import { PROJECTS_GENERIC_TYPE } from './projects-contract.js';
+import {
+  isSvaMainserverGenericItemProjectionContentType,
+  isSvaMainserverOwnershipContentType,
+  svaMainserverProjectionContentTypes,
+} from '../projection-content-types.js';
+import {
+  isDedicatedRouteGenericType,
+  resolveGenericItemContentType,
+} from './service-internals/generic-type-ownership.js';
 import {
   getSvaMainserverEvent,
   getSvaMainserverGenericItem,
@@ -17,38 +27,22 @@ import {
   getSvaMainserverPoi,
 } from './service.js';
 
-export type SupportedOwnershipContentType = Exclude<
-  SvaMainserverProjectionContentType,
-  'surveys.survey' | 'vouchers.voucher' | 'construction-sites.construction-site' | 'jobs.job'
->;
+export type SupportedOwnershipContentType = SvaMainserverTransferableContentType;
 
 export type ContentOwnershipRouteMatch = Readonly<{
-  contentType: Exclude<
-    SvaMainserverProjectionContentType,
-    'vouchers.voucher' | 'construction-sites.construction-site' | 'jobs.job'
-  >;
+  contentType: SvaMainserverOwnershipContentType;
   contentId: string;
   operation: 'authorization' | 'targets' | 'transfer';
 }>;
 
 export type SupportedContentOwnershipRouteMatch = Omit<ContentOwnershipRouteMatch, 'contentType'> &
-  Readonly<{ contentType: SupportedOwnershipContentType }>;
+  Readonly<{
+    contentType: SupportedOwnershipContentType;
+    /** The host's generic type registry: decides which GenericItems belong to the content type. */
+    genericTypeOwnership: SvaMainserverGenericTypeOwnership;
+  }>;
 
 const routePrefix = '/api/v1/mainserver/content-ownership/';
-const supportedContentTypes = new Set<ContentOwnershipRouteMatch['contentType']>([
-  'news.article',
-  'events.event-record',
-  'poi.point-of-interest',
-  'generic-items.generic-item',
-  'faq.faq',
-  'cockpit-cards.cockpit-card',
-  'projects.project',
-  'surveys.survey',
-]);
-const isProjectionContentType = (
-  value: string
-): value is ContentOwnershipRouteMatch['contentType'] =>
-  supportedContentTypes.has(value as ContentOwnershipRouteMatch['contentType']);
 
 export const matchContentOwnershipRoute = (request: Request): ContentOwnershipRouteMatch | null => {
   const pathname = new URL(request.url).pathname;
@@ -64,7 +58,7 @@ export const matchContentOwnershipRoute = (request: Request): ContentOwnershipRo
   } catch {
     return null;
   }
-  return isProjectionContentType(contentType) &&
+  return isSvaMainserverOwnershipContentType(contentType) &&
     contentId.length > 0 &&
     (operation === 'authorization' || operation === 'targets' || operation === 'transfer')
     ? { contentType, contentId, operation }
@@ -109,24 +103,25 @@ export const resolveOwnershipRouteActor = async (
   });
 };
 
+type TransferableSource =
+  (typeof svaMainserverProjectionContentTypes)[SupportedOwnershipContentType]['source'];
+
+const transferContentTypeBySource: Readonly<
+  Record<TransferableSource, SvaMainserverOwnershipTransferContent['type']>
+> = {
+  news: 'news',
+  events: 'event',
+  poi: 'poi',
+  'generic-items': 'generic-item',
+};
+
 export const toOwnershipTransferContent = (
   contentType: SupportedOwnershipContentType,
   contentId: string
-): SvaMainserverOwnershipTransferContent => {
-  switch (contentType) {
-    case 'news.article':
-      return { type: 'news', id: contentId };
-    case 'events.event-record':
-      return { type: 'event', id: contentId };
-    case 'poi.point-of-interest':
-      return { type: 'poi', id: contentId };
-    case 'generic-items.generic-item':
-    case 'faq.faq':
-    case 'cockpit-cards.cockpit-card':
-    case 'projects.project':
-      return { type: 'generic-item', id: contentId };
-  }
-};
+): SvaMainserverOwnershipTransferContent => ({
+  type: transferContentTypeBySource[svaMainserverProjectionContentTypes[contentType].source],
+  id: contentId,
+});
 
 export const loadOwnershipItem = async (
   connection: SvaMainserverConnectionInput | MainserverMutationActor,
@@ -144,23 +139,20 @@ export const loadOwnershipItem = async (
   }
 };
 
+/**
+ * A GenericItem matches only the content type its generic type is registered to. Items on
+ * dedicated routes (jobs, vouchers) never match: those types do not support transfer.
+ */
 export const matchesOwnershipContentType = (
-  contentType: SupportedOwnershipContentType,
+  route: Pick<SupportedContentOwnershipRouteMatch, 'contentType' | 'genericTypeOwnership'>,
   item: Awaited<ReturnType<typeof loadOwnershipItem>>
 ): boolean => {
-  if (item === undefined || !('genericType' in item)) return item !== undefined;
-  switch (contentType) {
-    case 'faq.faq':
-      return item.genericType === 'FAQ';
-    case 'cockpit-cards.cockpit-card':
-      return item.genericType === 'COCKPIT_CARD';
-    case 'projects.project':
-      return item.genericType === PROJECTS_GENERIC_TYPE;
-    case 'generic-items.generic-item':
-      return !['FAQ', 'COCKPIT_CARD', PROJECTS_GENERIC_TYPE, 'Voucher', 'Job'].includes(
-        item.genericType
-      );
-    default:
-      return true;
-  }
+  if (item === undefined) return false;
+  if (!isSvaMainserverGenericItemProjectionContentType(route.contentType)) return true;
+  if (!('genericType' in item)) return true;
+  if (isDedicatedRouteGenericType(item.genericType)) return false;
+  return (
+    resolveGenericItemContentType(item.genericType, route.genericTypeOwnership) ===
+    route.contentType
+  );
 };

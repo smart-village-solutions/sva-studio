@@ -54,6 +54,7 @@ vi.mock('./plugin-catalog.server.js', () => ({
       pluginModuleIamContracts: [pluginModuleIamContract],
       tenantLifecycles: [tenantLifecycle],
       contentTypes: registryContentTypes,
+      adminResources: [],
     },
   },
 }));

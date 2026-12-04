@@ -6,13 +6,13 @@ import type {
   SvaMainserverProjectionContentType,
 } from '../../types.js';
 
+import { resolveGenericItemContentType } from './generic-type-ownership.js';
 import { MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS, type GraphqlExecutor } from './shared.js';
 
 type GenericItemProjectionDefinition = Readonly<{
   document: string;
   operationName: string;
   responseField: string;
-  contentType: SvaMainserverProjectionContentType;
   order: string;
 }>;
 
@@ -24,19 +24,13 @@ const matchesProjectionContentType = (
   if (item === null || typeof item !== 'object') return false;
   const record = item as Record<string, unknown>;
   if (typeof record.genericType !== 'string') return false;
-  const ownedContentType = Object.prototype.hasOwnProperty.call(
-    genericTypeOwnership,
-    record.genericType
-  )
-    ? genericTypeOwnership[record.genericType]
-    : undefined;
-  const resolvedContentType = ownedContentType ?? 'generic-items.generic-item';
-  return resolvedContentType === contentType;
+  return resolveGenericItemContentType(record.genericType, genericTypeOwnership) === contentType;
 };
 
 export const loadFilteredGenericItemProjectionPage = async (input: {
   executeGraphqlWithConfig: GraphqlExecutor;
   definition: GenericItemProjectionDefinition;
+  contentType: SvaMainserverProjectionContentType;
   connectionInput: SvaMainserverConnectionInput & SvaMainserverListQuery;
   config: SvaMainserverInstanceConfig;
   page: number;
@@ -60,9 +54,7 @@ export const loadFilteredGenericItemProjectionPage = async (input: {
 
   while (matchingItems.length < requestedEnd) {
     if (upstreamSkip >= MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS) {
-      throw new Error(
-        `GenericItem projection scan limit exceeded for ${input.definition.contentType}.`
-      );
+      throw new Error(`GenericItem projection scan limit exceeded for ${input.contentType}.`);
     }
     const response = await input.executeGraphqlWithConfig<Record<string, unknown>>(
       {
@@ -82,9 +74,7 @@ export const loadFilteredGenericItemProjectionPage = async (input: {
       throw new Error(`Invalid projection page structure for ${input.definition.responseField}.`);
     }
     for (const [index, item] of responseItems.entries()) {
-      if (
-        matchesProjectionContentType(item, input.definition.contentType, input.genericTypeOwnership)
-      ) {
+      if (matchesProjectionContentType(item, input.contentType, input.genericTypeOwnership)) {
         matchingItems.push(item);
         if (matchingItems.length === requestedStart + input.pageSize) {
           nextGenericItemScanOffset = upstreamSkip + index + 1;

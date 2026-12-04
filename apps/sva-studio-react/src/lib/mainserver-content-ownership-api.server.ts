@@ -7,26 +7,21 @@ import {
 } from '@sva/auth-runtime/server';
 import { createSdkLogger } from '@sva/server-runtime';
 import {
+  isSvaMainserverOwnershipContentType,
+  type SvaMainserverOwnershipContentType,
+} from '@sva/sva-mainserver';
+import {
   dispatchSvaMainserverContentOwnershipRequest,
   readMainserverMutationFollowUpContext,
 } from '@sva/sva-mainserver/server';
 
 import { transferActorProjectionError } from './iam-content-list-projection-model.server.js';
 import { refreshProjectedContentsForMainserverMutation } from './iam-content-list-projection.server.js';
+import { studioMainserverGenericTypeOwnership } from './mainserver-generic-type-registry.server.js';
 import { refreshProjectionAfterMainserverMutation } from './mainserver-projection-refresh.server.js';
 
-type ProjectionContentType = Parameters<typeof refreshProjectionAfterMainserverMutation>[2];
-
-const supportedContentTypes = new Set<ProjectionContentType>([
-  'news.article',
-  'events.event-record',
-  'poi.point-of-interest',
-  'generic-items.generic-item',
-  'faq.faq',
-  'cockpit-cards.cockpit-card',
-  'projects.project',
-  'surveys.survey',
-]);
+// Passing it to `refreshProjectionAfterMainserverMutation` makes every ownership type refreshable.
+type ProjectionContentType = SvaMainserverOwnershipContentType;
 const logger = createSdkLogger({ component: 'mainserver-content-ownership-api', level: 'info' });
 
 type MutationFollowUpContext = NonNullable<
@@ -47,9 +42,7 @@ const readContentType = (request: Request): ProjectionContentType | undefined =>
   } catch {
     return undefined;
   }
-  return supportedContentTypes.has(contentType as ProjectionContentType)
-    ? (contentType as ProjectionContentType)
-    : undefined;
+  return isSvaMainserverOwnershipContentType(contentType) ? contentType : undefined;
 };
 
 const readContentId = (request: Request): string | undefined => {
@@ -145,6 +138,7 @@ export const dispatchMainserverContentOwnershipRequest = async (
 ): Promise<Response | null> => {
   const contentType = readContentType(request);
   const response = await dispatchSvaMainserverContentOwnershipRequest(request, {
+    genericTypeOwnership: studioMainserverGenericTypeOwnership,
     ...(contentType
       ? {
           reconcilePreviousTransfer: async (input: {

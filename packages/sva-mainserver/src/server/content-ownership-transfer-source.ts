@@ -155,7 +155,7 @@ export const observeTransferSource = async (input: {
   const permissionError = await preflightTransferPermission(input);
   if (permissionError) return { ok: false, response: permissionError };
   const actorVisibleCurrent = await loadOwnershipItem(input.actor, input.content);
-  if (!matchesOwnershipContentType(input.route.contentType, actorVisibleCurrent)) {
+  if (!matchesOwnershipContentType(input.route, actorVisibleCurrent)) {
     return { ok: false, response: errorJson(404, 'not_found', 'Inhalt wurde nicht gefunden.') };
   }
   const initialDataProviderId = actorVisibleCurrent.dataProvider?.id?.trim();

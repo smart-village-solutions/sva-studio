@@ -16,6 +16,7 @@ const contribution = createStandardContentPluginContribution({
   listBindingKey: 'faqList',
   detailBindingKey: 'faqDetail',
   editorBindingKey: 'faqEditor',
+  hostContentList: { searchParams: [{ param: 'languageCode', format: 'lowercase' }] },
 });
 
 export const pluginFaq: PluginDefinition = createStandardContentPluginDefinition({

@@ -288,7 +288,7 @@ Fehlerpfad:
 4. Core-/Auth-Runtime-Routen, host-owned Admin-Routen und verbleibende Plugin-Sonderrouten werden zu einem gemeinsamen Route-Tree kombiniert
 5. Router wird mit RouteTree und SSR-Kontext erstellt
 
-Spezialisierte Content-Views bleiben in ihrem Plugin-Paket. Der Host setzt die Views anhand der validierten `contentUi`-Bindungen ein und stellt Principal-, Ownership- und Mutationskontext bereit. Das Routing-Paket enthält dafür keine plugin-spezifischen Pflichtfelder.
+Spezialisierte Content-Views bleiben in ihrem Plugin-Paket. Der Host setzt die Views anhand der validierten `contentUi`-Bindungen ein und stellt Principal-, Ownership- und Mutationskontext bereit. Das Routing-Paket enthält dafür keine plugin-spezifischen Pflichtfelder. Auch die Suchparameter der Host-Inhaltsliste je Inhaltstyp und die Wahl einer Plugin-Liste kommen aus `contentUi.hostContentList`.
 
 Fehlerpfad:
 

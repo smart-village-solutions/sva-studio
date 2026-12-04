@@ -33,7 +33,7 @@ const appendPayloadFilterConditions = (
     if (!value) continue;
     params.push(filter.payloadKey);
     const field = `projection.payload_json ->> $${params.length}::text`;
-    if (filter.format === 'case_insensitive') {
+    if (filter.format === 'lowercase') {
       params.push(value.trim().toLowerCase());
       conditions.push(`LOWER(BTRIM(${field})) = $${params.length}`);
     } else {

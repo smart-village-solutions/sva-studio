@@ -8,7 +8,6 @@ import { WasteMasterDataAddressesPanel } from '../src/waste-management.master-da
 
 const dialogState = vi.hoisted(() => ({
   realTable: false,
-  fallbackFocusRef: null as { current: HTMLElement | null } | null,
 }));
 const controller = vi.hoisted(() => ({
   loading: false,
@@ -52,6 +51,7 @@ vi.mock('../src/waste-management.table-frame.js', async (importOriginal) => ({
 vi.mock('@sva/studio-ui-react', async (importOriginal) => {
   const {
     StudioDataTable: RealStudioDataTable,
+    StudioDestructiveActionDialog,
     Dialog,
     DialogContent,
     DialogFooter,
@@ -60,6 +60,7 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => {
     DialogHeader,
   } = await importOriginal<typeof import('@sva/studio-ui-react')>();
   return {
+    StudioDestructiveActionDialog,
     Dialog,
     DialogContent,
     DialogFooter,
@@ -157,32 +158,6 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => {
         </section>
       );
     },
-    StudioDestructiveActionDialog: ({
-      open,
-      onConfirm,
-      fallbackFocusRef,
-      children,
-      errorMessage,
-      confirmDisabled,
-    }: {
-      open: boolean;
-      onConfirm: () => void;
-      fallbackFocusRef?: { current: HTMLElement | null };
-      children?: React.ReactNode;
-      errorMessage?: string;
-      confirmDisabled?: boolean;
-    }) => {
-      dialogState.fallbackFocusRef = fallbackFocusRef ?? null;
-      return open ? (
-        <div>
-          {errorMessage}
-          <button type="button" disabled={confirmDisabled} onClick={onConfirm}>
-            confirm-address-delete
-          </button>
-          {children}
-        </div>
-      ) : null;
-    },
     StudioErrorState: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     StudioLoadingState: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   };
@@ -208,7 +183,6 @@ describe('Waste master-data addresses panel', () => {
       houseNumbers: [{ id: 'house-1', number: '12', streetId: 'street-1' }],
     };
     dialogState.realTable = false;
-    dialogState.fallbackFocusRef = null;
     vi.clearAllMocks();
   });
 
@@ -248,7 +222,11 @@ describe('Waste master-data addresses panel', () => {
     fireEvent.change(screen.getByLabelText('masterData.locationsWorkspace.addresses.deleteMode'), {
       target: { value: 'transfer' },
     });
-    expect(screen.getByText('confirm-address-delete').hasAttribute('disabled')).toBe(true);
+    expect(
+      screen
+        .getByRole('button', { name: 'masterData.locationsWorkspace.addresses.transferConfirm' })
+        .hasAttribute('disabled')
+    ).toBe(true);
     const target = screen.getByLabelText('masterData.locationsWorkspace.addresses.transferTarget');
     expect(target.querySelector('option[value="region-1"]')).toBeNull();
     fireEvent.change(target, { target: { value: 'region-2' } });
@@ -261,9 +239,17 @@ describe('Waste master-data addresses panel', () => {
       })
     );
     await waitFor(() =>
-      expect(screen.getByText('confirm-address-delete').hasAttribute('disabled')).toBe(false)
+      expect(
+        screen
+          .getByRole('button', { name: 'masterData.locationsWorkspace.addresses.transferConfirm' })
+          .hasAttribute('disabled')
+      ).toBe(false)
     );
-    fireEvent.click(screen.getByText('confirm-address-delete'));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'masterData.locationsWorkspace.addresses.transferConfirm',
+      })
+    );
     await waitFor(() =>
       expect(api.deleteWasteAddressEntity).toHaveBeenCalledWith(
         'region',
@@ -634,16 +620,23 @@ describe('Waste master-data addresses panel', () => {
       />
     );
 
+    const trigger = screen.getByRole('button', {
+      name: 'masterData.locationsWorkspace.addresses.delete: 12 · Hauptstraße · 12345 · Musterstadt · Nord',
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
     fireEvent.click(
-      screen.getByRole('button', {
-        name: 'masterData.locationsWorkspace.addresses.delete: 12 · Hauptstraße · 12345 · Musterstadt · Nord',
+      await screen.findByRole('button', {
+        name: 'masterData.locationsWorkspace.addresses.deleteConfirm',
       })
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'confirm-address-delete' }));
 
     await screen.findByText('masterData.locationsWorkspace.addresses.empty.houseNumber');
-    expect(dialogState.fallbackFocusRef?.current).toBe(
-      screen.getByLabelText('masterData.locationsWorkspace.addresses.typeLabel')
+    expect(trigger.isConnected).toBe(false);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText('masterData.locationsWorkspace.addresses.typeLabel')
+      )
     );
   });
 
@@ -684,18 +677,27 @@ describe('Waste master-data addresses panel', () => {
       await screen.findByText('masterData.locationsWorkspace.addresses.previewError')
     ).toBeTruthy();
     expect(
-      (screen.getByRole('button', { name: 'confirm-address-delete' }) as HTMLButtonElement).disabled
+      (
+        screen.getByRole('button', {
+          name: 'masterData.locationsWorkspace.addresses.deleteConfirm',
+        }) as HTMLButtonElement
+      ).disabled
     ).toBe(true);
     fireEvent.click(
       screen.getByRole('button', { name: 'masterData.locationsWorkspace.addresses.reloadPreview' })
     );
     await vi.waitFor(() =>
       expect(
-        (screen.getByRole('button', { name: 'confirm-address-delete' }) as HTMLButtonElement)
-          .disabled
+        (
+          screen.getByRole('button', {
+            name: 'masterData.locationsWorkspace.addresses.deleteConfirm',
+          }) as HTMLButtonElement
+        ).disabled
       ).toBe(false)
     );
-    fireEvent.click(screen.getByRole('button', { name: 'confirm-address-delete' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'masterData.locationsWorkspace.addresses.deleteConfirm' })
+    );
     await vi.waitFor(() =>
       expect(api.deleteWasteAddressEntity).toHaveBeenCalledWith(
         'region',

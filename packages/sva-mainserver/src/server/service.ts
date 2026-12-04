@@ -191,6 +191,10 @@ export const listSvaMainserverPoi = (
   input: SvaMainserverConnectionInput & SvaMainserverListQuery
 ) => getDefaultService().listPoi(input);
 
+export const listSvaMainserverStationPoiOptions = (
+  input: Parameters<DefaultService['listStationPoiOptions']>[0]
+) => getDefaultService().listStationPoiOptions(input);
+
 export const listSvaMainserverGenericItems = (
   input: SvaMainserverConnectionInput & SvaMainserverListQuery
 ) => getDefaultService().listGenericItems(input);

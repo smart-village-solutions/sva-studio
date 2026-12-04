@@ -84,6 +84,7 @@ function useEditableTour(id: string, principal: MainserverPrincipalControlModel[
 }
 
 type EditFormProps = Omit<EditProps, 'id' | 'readOnly' | 'onSaved'> & {
+  poiLabels: Map<string, string>;
   snapshot: EditorData;
   saved: boolean;
   onSaved: (tour: EditableTour) => void;
@@ -200,11 +201,13 @@ function EditForm(props: EditFormProps) {
         <fieldset disabled={disabled || referenceSyncPending || !canEditDraft}>
           <TourEditTabs
             tour={tour}
-            disabled={disabled}
+            disabled={disabled || referenceSyncPending || !canEditDraft}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             audio={audio}
             stops={stops}
+            principal={props.principalControl.value}
+            poiLabels={props.poiLabels}
             lockedAudioStops={lockedAudioStops}
             setStops={setStops}
             markChanged={markChanged}
@@ -219,6 +222,7 @@ function EditForm(props: EditFormProps) {
 function LoadedEditor({ initial, onSaved, ...props }: EditProps & { initial: EditorData }) {
   const [activeTab, setActiveTab] = useState<TourTab>('basis');
   const [saved, setSaved] = useState<{ tour: EditableTour; version: number }>();
+  const [poiLabels] = useState(() => new Map<string, string>());
   return (
     <EditForm
       {...props}
@@ -226,6 +230,7 @@ function LoadedEditor({ initial, onSaved, ...props }: EditProps & { initial: Edi
       snapshot={saved ? { ...initial, tour: saved.tour } : initial}
       saved={!!saved}
       activeTab={activeTab}
+      poiLabels={poiLabels}
       setActiveTab={setActiveTab}
       onSaved={(tour) => {
         setSaved((previous) => ({ tour, version: (previous?.version ?? 0) + 1 }));

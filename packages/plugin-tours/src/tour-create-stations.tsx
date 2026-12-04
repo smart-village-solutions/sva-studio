@@ -1,13 +1,23 @@
-import type { usePluginTranslation } from '@sva/plugin-sdk';
+import {
+  buildMainserverListUrl,
+  createMainserverReadHeaders,
+  requestMainserverJson,
+  type MainserverActingPrincipalType,
+  type usePluginTranslation,
+} from '@sva/plugin-sdk';
 import {
   Button,
   Input,
+  SearchableSelect,
   StudioConfirmDialog,
   StudioDetailCard,
   StudioField,
   Textarea,
 } from '@sva/studio-ui-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { TourMediaFields } from './tour-create-media.js';
+import type { TourImage } from './tour-edit-metadata.js';
 
 type Translate = ReturnType<typeof usePluginTranslation>;
 export type Stop = {
@@ -17,6 +27,8 @@ export type Stop = {
   description: string;
   latitude: string;
   longitude: string;
+  pointOfInterestId?: string;
+  stopImage?: TourImage | null;
 };
 const createStop = (): Stop => ({
   key: crypto.randomUUID(),
@@ -25,6 +37,10 @@ const createStop = (): Stop => ({
   latitude: '',
   longitude: '',
 });
+
+type StationPoi = { id: string; name: string | null };
+type StationPoiPage = { data: StationPoi[]; pagination: { hasNextPage: boolean } };
+const morePlaces = 'more-station-places';
 
 function StationFields({
   pt,
@@ -125,14 +141,144 @@ export function Stations({
   setStops,
   renderAudio,
   lockedAudioStops,
+  principal,
+  instanceId,
+  onImageChange,
+  disabled,
+  poiLabels: savedPoiLabels,
 }: {
   pt: Translate;
   stops: Stop[];
   setStops: (next: Stop[]) => void;
   renderAudio?: (stop: Stop) => ReactNode;
   lockedAudioStops?: ReadonlySet<string>;
+  principal: MainserverActingPrincipalType;
+  instanceId?: string;
+  onImageChange?: () => void;
+  disabled?: boolean;
+  /** Editor-local labels retained when the editable form remounts after a save. */
+  poiLabels?: Map<string, string>;
 }) {
   const [pendingRemoval, setPendingRemoval] = useState<Stop>();
+  const [localPoiLabels] = useState(() => new Map<string, string>());
+  const poiLabels = savedPoiLabels ?? localPoiLabels;
+  const [linkedPoiLabels, setLinkedPoiLabels] = useState<ReadonlyMap<string, string>>(new Map());
+  const linkedPoiIds = Array.from(
+    new Set(
+      stops.flatMap(({ pointOfInterestId }) => (pointOfInterestId ? [pointOfInterestId] : []))
+    )
+  ).join(',');
+  useEffect(() => {
+    if (!linkedPoiIds) return;
+    const ids = linkedPoiIds
+      .split(',')
+      .filter((id) => /^[1-9][0-9]{0,18}$/.test(id) && !poiLabels.has(`${principal}:${id}`));
+    if (!ids.length) return;
+    const abort = new AbortController();
+    const loadPage = (page: number) =>
+      requestMainserverJson<StationPoiPage>({
+        url: `${buildMainserverListUrl('/api/v1/mainserver/poi', { page, pageSize: 100 })}&selection=station&ids=${encodeURIComponent(ids.join(','))}`,
+        init: { headers: createMainserverReadHeaders(principal), signal: abort.signal },
+      });
+    void Promise.all(ids.length > 100 ? [loadPage(1), loadPage(2)] : [loadPage(1)]).then(
+      (pages) => {
+        if (abort.signal.aborted) return;
+        const labels = new Map<string, string>();
+        for (const { data } of pages) {
+          for (const { id, name } of data) {
+            if (!name) continue;
+            labels.set(`${principal}:${id}`, name);
+            poiLabels.set(`${principal}:${id}`, name);
+          }
+        }
+        setLinkedPoiLabels(labels);
+      },
+      () => undefined
+    );
+    return () => abort.abort();
+  }, [linkedPoiIds, poiLabels, principal]);
+  const poiLabel = (id: string) =>
+    poiLabels.get(`${principal}:${id}`) ?? linkedPoiLabels.get(`${principal}:${id}`) ?? id;
+  const [poiRequest, setPoiRequest] = useState({ search: '', page: 1 });
+  const keepSearchOnClose = useRef(false);
+  const [poiList, setPoiList] = useState<{
+    principal: MainserverActingPrincipalType;
+    search: string;
+    page: number;
+    places: StationPoi[];
+    hasNextPage: boolean;
+    failed?: boolean;
+  }>();
+  const hasStops = stops.length > 0;
+  const currentPois =
+    poiList?.principal === principal && poiList.search === poiRequest.search ? poiList : undefined;
+  const poisLoading = !currentPois || currentPois.page !== poiRequest.page;
+  useEffect(() => {
+    if (!hasStops || disabled) return;
+    const abort = new AbortController();
+    const { search, page } = poiRequest;
+    const pageUrl = buildMainserverListUrl('/api/v1/mainserver/poi', { page, pageSize: 25 });
+    const timer = setTimeout(
+      () => {
+        void requestMainserverJson<StationPoiPage>({
+          url: `${pageUrl}&selection=station&search=${encodeURIComponent(search.trim().slice(0, 100))}`,
+          init: { headers: createMainserverReadHeaders(principal), signal: abort.signal },
+        }).then(
+          ({ data, pagination }) => {
+            if (abort.signal.aborted) return;
+            for (const { id, name } of data) if (name) poiLabels.set(`${principal}:${id}`, name);
+            setPoiList((previous) => ({
+              principal,
+              search,
+              page,
+              places:
+                page > 1 && previous?.principal === principal && previous.search === search
+                  ? [...previous.places, ...data]
+                  : data,
+              hasNextPage: pagination.hasNextPage,
+            }));
+          },
+          () => {
+            if (!abort.signal.aborted)
+              setPoiList((previous) => ({
+                principal,
+                search,
+                page,
+                places:
+                  previous?.search === search && previous.principal === principal
+                    ? previous.places
+                    : [],
+                hasNextPage: false,
+                failed: true,
+              }));
+          }
+        );
+      },
+      search ? 250 : 0
+    );
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [disabled, hasStops, poiLabels, poiRequest, principal]);
+  const poiOptions = useMemo(
+    () => [
+      ...Array.from(
+        new Map((currentPois?.places ?? []).map((place) => [place.id, place])).values()
+      ).map(({ id, name }) => ({ value: id, label: name ?? id, keywords: [poiRequest.search] })),
+      ...(currentPois?.hasNextPage && !poisLoading
+        ? [{ value: morePlaces, label: pt('moreStopPois'), keywords: [poiRequest.search] }]
+        : []),
+    ],
+    [currentPois?.hasNextPage, currentPois?.places, poiRequest.search, poisLoading, pt]
+  );
+  const searchPois = (search: string) => {
+    if (!search && keepSearchOnClose.current) {
+      keepSearchOnClose.current = false;
+      return;
+    }
+    setPoiRequest((previous) => (previous.search === search ? previous : { search, page: 1 }));
+  };
   const remove = (stop: Stop) => {
     if (!lockedAudioStops?.has(stop.key)) setStops(stops.filter(({ key }) => key !== stop.key));
   };
@@ -151,6 +297,14 @@ export function Stations({
   };
   return (
     <StudioDetailCard title={pt('stops')}>
+      {currentPois?.failed ? (
+        <p role="alert">
+          {pt('stopPoisUnavailable')}{' '}
+          <Button type="button" variant="tertiary" onClick={() => setPoiRequest({ ...poiRequest })}>
+            {pt('loadStopPois')}
+          </Button>
+        </p>
+      ) : null}
       <ol className="space-y-4">
         {stops.map((stop, index) => (
           <li key={stop.key}>
@@ -160,6 +314,56 @@ export function Stations({
               number={index + 1}
               onChange={(patch) => change(index, patch)}
             >
+              <SearchableSelect
+                id={`${stop.key}-poi`}
+                label={pt('stopPoi')}
+                value={stop.pointOfInterestId ?? ''}
+                placeholder={pt('noStopPoi')}
+                searchPlaceholder={pt('searchStopPoi')}
+                describedBy={stop.pointOfInterestId ? `${stop.key}-poi-selection` : undefined}
+                emptyText={pt(
+                  poisLoading
+                    ? 'stopPoisLoading'
+                    : currentPois?.failed
+                      ? 'stopPoisUnavailable'
+                      : 'noStopPoiResults'
+                )}
+                clearLabel={stop.pointOfInterestId ? pt('clearStopPoi') : undefined}
+                searchValue={poiRequest.search}
+                onSearchValueChange={searchPois}
+                options={poiOptions}
+                selectedOption={
+                  stop.pointOfInterestId &&
+                  !poiOptions.some(({ value }) => value === stop.pointOfInterestId)
+                    ? {
+                        value: stop.pointOfInterestId,
+                        label: poiLabel(stop.pointOfInterestId),
+                      }
+                    : null
+                }
+                disabled={disabled}
+                onValueChange={(pointOfInterestId) => {
+                  if (pointOfInterestId === morePlaces) {
+                    keepSearchOnClose.current = true;
+                    setPoiRequest((previous) => ({ ...previous, page: previous.page + 1 }));
+                    return;
+                  }
+                  change(index, { pointOfInterestId });
+                }}
+              />
+              {stop.pointOfInterestId ? (
+                <span id={`${stop.key}-poi-selection`} className="sr-only">
+                  {poiLabel(stop.pointOfInterestId)}
+                </span>
+              ) : null}
+              <TourMediaFields
+                pt={pt}
+                instanceId={instanceId}
+                existing={stop.stopImage}
+                fieldPrefix={`${stop.key}-`}
+                disabled={disabled}
+                onChange={onImageChange}
+              />
               {renderAudio?.(stop)}
               <StationActions
                 pt={pt}

@@ -1,4 +1,5 @@
 import type { SvaMainserverConnectionInput, SvaMainserverGenericItemInput } from '../../types.js';
+import type { StationPoiOptionsInput } from './poi-operations.js';
 import { toSvaMainserverError, withUpdatedPayload, type SvaMainserverListInput } from './shared.js';
 import type { ServiceContext } from './service-context.js';
 
@@ -14,6 +15,7 @@ const assertNonJob = (...types: readonly string[]) => {
 export const createItemService = ({
   loadValidatedInstanceConfig,
   loadListCredentialMetadata,
+  loadDataProviderIdentityWithConfig,
   poiOperations,
   genericItemOperations,
   genericItemVisibilityOperations,
@@ -21,6 +23,7 @@ export const createItemService = ({
   ServiceContext,
   | 'loadValidatedInstanceConfig'
   | 'loadListCredentialMetadata'
+  | 'loadDataProviderIdentityWithConfig'
   | 'poiOperations'
   | 'genericItemOperations'
   | 'genericItemVisibilityOperations'
@@ -32,6 +35,12 @@ export const createItemService = ({
       ...(await poiOperations.listPoiWithConfig(input, config)),
       ...credentialMetadata,
     };
+  };
+
+  const listStationPoiOptions = async (input: StationPoiOptionsInput) => {
+    const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
+    const { dataProvider } = await loadDataProviderIdentityWithConfig(input, config);
+    return poiOperations.listStationPoiOptionsWithConfig(input, config, dataProvider.id);
   };
 
   const listGenericItems = async (input: SvaMainserverListInput) => {
@@ -121,6 +130,7 @@ export const createItemService = ({
 
   return {
     listPoi,
+    listStationPoiOptions,
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,

@@ -21,7 +21,7 @@ import { buildTourDraft, tourAudioTarget } from './tour-edit-data.js';
 import { TourMediaFields } from './tour-create-media.js';
 import { Stations, type Stop } from './tour-create-stations.js';
 import { TourRouteFields } from './tour-route-fields.js';
-import { useTourSave } from './tour-save.js';
+import { isTourFormField, useTourSave } from './tour-save.js';
 
 const api = '/api/v1/mainserver/tours';
 function useTourDraft(principalControl?: MainserverPrincipalControlModel, instanceId?: string) {
@@ -78,14 +78,16 @@ export function TourCreatePage({
       <form
         id="tour-draft-form"
         className="space-y-5"
-        onChange={markChanged}
+        onChange={(event) => {
+          if (isTourFormField(event.target)) markChanged();
+        }}
         onSubmit={(event) => void submit(event)}
       >
         {error ? (
           <StudioErrorState>{pt(error === 'saveError' ? 'createError' : error)}</StudioErrorState>
         ) : null}
         <fieldset disabled={busy || referenceSyncPending} className="space-y-5">
-          <TourBasisFields pt={pt} busy={busy} onDescriptionChange={markChanged}>
+          <TourBasisFields pt={pt} busy={busy || referenceSyncPending} onChange={markChanged}>
             <TourPrincipalField
               pt={pt}
               mode="create"
@@ -97,13 +99,22 @@ export function TourCreatePage({
           <Stations
             pt={pt}
             stops={stops}
+            principal={principal}
+            instanceId={instanceId}
+            disabled={busy || referenceSyncPending}
+            onImageChange={markChanged}
             setStops={(nextStops) => {
               markChanged();
               setStops(nextStops);
             }}
             renderAudio={(stop) => <TourAudioFields editor={audio} target={stop.key} />}
           />
-          <TourMediaFields pt={pt} instanceId={instanceId} />
+          <TourMediaFields
+            pt={pt}
+            instanceId={instanceId}
+            disabled={busy || referenceSyncPending}
+            onChange={markChanged}
+          />
           <TourAudioFields editor={audio} target={tourAudioTarget} />
         </fieldset>
         <TourAudioPicker editor={audio} />

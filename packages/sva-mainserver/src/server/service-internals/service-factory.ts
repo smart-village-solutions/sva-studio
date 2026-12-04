@@ -40,6 +40,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
   } = createEventService(context);
   const {
     listPoi,
+    listStationPoiOptions,
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,
@@ -117,6 +118,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     listGenericItems,
     listNews,
     listPoi,
+    listStationPoiOptions,
     listProjection,
     listSurveys,
     listWasteSyncSnapshot,

@@ -4,7 +4,13 @@ import {
   readHostMediaAssetFileName,
   type usePluginTranslation,
 } from '@sva/plugin-sdk';
-import { Button, Input, StudioDetailCard, StudioField } from '@sva/studio-ui-react';
+import {
+  Button,
+  Input,
+  SearchableSelect,
+  StudioDetailCard,
+  StudioField,
+} from '@sva/studio-ui-react';
 import { useState } from 'react';
 
 import type { TourImage } from './tour-edit-metadata.js';
@@ -15,10 +21,16 @@ export function TourMediaFields({
   pt,
   instanceId,
   existing,
+  fieldPrefix = '',
+  disabled,
+  onChange,
 }: {
   pt: Translate;
   instanceId?: string;
   existing?: TourImage | null;
+  fieldPrefix?: string;
+  disabled?: boolean;
+  onChange?: () => void;
 }) {
   const initialUrl = existing?.sourceUrl?.url ?? '';
   const [image, setImage] = useState(initialUrl);
@@ -26,42 +38,52 @@ export function TourMediaFields({
   const unchangedImage = existing && image === initialUrl;
 
   return (
-    <StudioDetailCard title={pt('media')}>
+    <StudioDetailCard title={pt(fieldPrefix ? 'stopImage' : 'media')}>
       {existing ? (
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
-            name="clearTourImage"
+            name={`${fieldPrefix}clearTourImage`}
             checked={clear}
             onChange={(event) => setClear(event.target.checked)}
           />
-          {pt('clearTourImage')}
+          {pt(fieldPrefix ? 'clearStopImage' : 'clearTourImage')}
         </label>
       ) : null}
       <fieldset disabled={clear} className="space-y-3">
-        <StudioField id="tour-media" label={pt('imageUrl')}>
+        <StudioField id={`${fieldPrefix}tour-media`} label={pt('imageUrl')}>
           <Input
-            id="tour-media"
-            name="media"
+            id={`${fieldPrefix}tour-media`}
+            name={`${fieldPrefix}media`}
             type={unchangedImage ? 'text' : 'url'}
             pattern={unchangedImage ? undefined : 'https://.+'}
             value={image}
             onChange={(event) => setImage(event.target.value)}
           />
         </StudioField>
-        <TourImageLibrary pt={pt} instanceId={instanceId} image={image} onSelect={setImage} />
-        <StudioField id="tour-caption" label={pt('caption')}>
+        <TourImageLibrary
+          pt={pt}
+          instanceId={instanceId}
+          fieldId={`${fieldPrefix}tour-media-library`}
+          image={image}
+          disabled={disabled || clear}
+          onSelect={(url) => {
+            setImage(url);
+            onChange?.();
+          }}
+        />
+        <StudioField id={`${fieldPrefix}tour-caption`} label={pt('caption')}>
           <Input
-            id="tour-caption"
-            name="caption"
+            id={`${fieldPrefix}tour-caption`}
+            name={`${fieldPrefix}caption`}
             maxLength={250}
             defaultValue={existing?.captionText ?? undefined}
           />
         </StudioField>
-        <StudioField id="tour-copyright" label={pt('copyright')}>
+        <StudioField id={`${fieldPrefix}tour-copyright`} label={pt('copyright')}>
           <Input
-            id="tour-copyright"
-            name="copyright"
+            id={`${fieldPrefix}tour-copyright`}
+            name={`${fieldPrefix}copyright`}
             maxLength={250}
             defaultValue={existing?.copyright ?? undefined}
           />
@@ -74,16 +96,21 @@ export function TourMediaFields({
 function TourImageLibrary({
   pt,
   instanceId,
+  fieldId,
   image,
+  disabled,
   onSelect,
 }: {
   pt: Translate;
   instanceId?: string;
+  fieldId: string;
   image: string;
+  disabled: boolean;
   onSelect: (url: string) => void;
 }) {
   const [library, setLibrary] = useState<readonly { name: string; url: string }[] | null>(null);
   const [libraryState, setLibraryState] = useState<'loading' | 'error' | null>(null);
+  const selectedImage = library?.find(({ url }) => url === image);
   const loadLibrary = async () => {
     setLibraryState('loading');
     try {
@@ -113,7 +140,7 @@ function TourImageLibrary({
       <Button
         variant="secondary"
         type="button"
-        disabled={libraryState === 'loading'}
+        disabled={disabled || libraryState === 'loading'}
         onClick={() => void loadLibrary()}
       >
         {pt('mediaLibrary')}
@@ -122,21 +149,24 @@ function TourImageLibrary({
       {libraryState === 'error' ? <p role="alert">{pt('mediaError')}</p> : null}
       {library?.length === 0 ? <p>{pt('mediaEmpty')}</p> : null}
       {library && library.length > 0 ? (
-        <StudioField id="tour-media-library" label={pt('mediaLibrary')}>
-          <select
-            id="tour-media-library"
-            className="min-h-9 w-full rounded-md border bg-background px-3 text-sm"
-            value={library.some(({ url }) => url === image) ? image : ''}
-            onChange={(event) => onSelect(event.target.value)}
-          >
-            <option value="">{pt('unknown')}</option>
-            {library.map(({ url, name }) => (
-              <option key={url} value={url}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </StudioField>
+        <SearchableSelect
+          id={fieldId}
+          label={pt('chooseLibraryImage')}
+          value={selectedImage?.url ?? ''}
+          disabled={disabled}
+          placeholder={pt('chooseLibraryImage')}
+          searchPlaceholder={pt('searchLibraryImages')}
+          emptyText={pt('noLibraryImagesFound')}
+          clearLabel={selectedImage ? pt('clearLibraryImage') : undefined}
+          describedBy={selectedImage ? `${fieldId}-selection` : undefined}
+          options={library.map(({ url, name }) => ({ value: url, label: name }))}
+          onValueChange={onSelect}
+        />
+      ) : null}
+      {selectedImage ? (
+        <span id={`${fieldId}-selection`} className="sr-only">
+          {selectedImage.name}
+        </span>
       ) : null}
     </>
   );

@@ -13,7 +13,11 @@ import {
 } from './content-route-core.js';
 import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
 import { parseMainserverListQuery } from './list-pagination.js';
-import { getSvaMainserverPoiDetail, listSvaMainserverPoi } from './service.js';
+import {
+  getSvaMainserverPoiDetail,
+  listSvaMainserverPoi,
+  listSvaMainserverStationPoiOptions,
+} from './service.js';
 import {
   resolveMainserverMutationActor,
   resolveMainserverResourceAccess,
@@ -99,7 +103,36 @@ export const handleCollectionRead = async (
     return actor;
   }
 
-  const data = await listSvaMainserverPoi({ ...actor, ...parseMainserverListQuery(request) });
+  const query = parseMainserverListQuery(request);
+  const { searchParams } = new URL(request.url);
+  if (searchParams.get('selection') === 'station') {
+    const resourceActor = await resolveMainserverResourceActor({
+      request,
+      ctx,
+      authorizedActor: actor,
+    });
+    if (!resourceActor)
+      return errorJson(
+        403,
+        'forbidden',
+        'Die Orte können im aktiven Kontext nicht geladen werden.'
+      );
+    const search = searchParams.get('search')?.trim().slice(0, 100);
+    const ids = searchParams.get('ids')?.split(',');
+    if (ids && (search || ids.length > 200 || ids.some((id) => !/^[1-9]\d{0,18}$/u.test(id)))) {
+      return errorJson(400, 'invalid_request', 'Die Ortsauswahl enthält ungültige Orts-IDs.');
+    }
+    const data = await listSvaMainserverStationPoiOptions({
+      ...resourceActor,
+      ...query,
+      ...(search ? { search } : {}),
+      ...(ids ? { ids: [...new Set(ids)] } : {}),
+    });
+    logSuccess('mainserver_poi_station_options');
+    return json(data);
+  }
+
+  const data = await listSvaMainserverPoi({ ...actor, ...query });
   logSuccess(`mainserver_${route.contentKind}_list`);
   return json(data);
 };

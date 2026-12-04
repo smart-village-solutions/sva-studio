@@ -44,7 +44,7 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 ## `tours.content.create` – Tourenentwurf anlegen
 
 - **Route:** `/admin/tours/new`. Sie brauchen das Recht **Touren anlegen** und einen bereiten Mainserver-Kontext unter **Anlegen als**.
-- **Ablauf:** Geben Sie Name und Länge in Kilometern ein. Ergänzen Sie bei Bedarf Beschreibung, Kategorie, Ort, Kontaktdaten, Betreiber, Routenpunkte, Stationen und einen Bildlink. Die Stationsliste lässt sich auch per Tastatur sortieren.
+- **Ablauf:** Geben Sie Name und Länge in Kilometern ein. Wählen Sie bei Bedarf eine Kategorie über das Suchfeld. Ergänzen Sie Beschreibung, Ort, Kontaktdaten, Betreiber, Routenpunkte, Stationen und ein Tourbild. Die Stationsliste lässt sich auch per Tastatur sortieren. Den verknüpften Ort und das eigene Stationsbild können Sie bereits beim Anlegen einer Station setzen.
 - **Speichern:** **Als Entwurf speichern** legt die Tour unveröffentlicht an und öffnet die gespeicherte Tour. Studio zeigt den Vorgang in der Historie an.
 
 ## `tours.content.detail` – Bestehende Tour bearbeiten
@@ -52,8 +52,9 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 - Wählen Sie die Tour in der Liste aus. Mit dem Recht **Touren bearbeiten** und einem passenden Autorenkontext öffnet Studio direkt den Editor mit den Reitern **Basis**, **Route und Ort**, **Stationen**, **Medien** und **Historie**. Ohne Bearbeitungszugriff öffnet Studio die Leseansicht. Unter **Handeln als** oberhalb der Reiter können Sie zwischen der aktiven Organisation und Ihrem persönlichen Kontext wählen, sofern die Organisation beide Kontexte zulässt. Studio verwendet die Auswahl zum Laden, Speichern, Veröffentlichen, Zurückziehen und Löschen. Speichern Sie offene Änderungen vor dem Wechsel.
 - Ändern Sie Name, Länge, Beschreibung oder Routenpunkte. Leeren Sie das Feld **Routenpunkte**, um die bisherige Route zu entfernen.
 - Ergänzen und bearbeiten Sie Stationen oder verschieben Sie sie mit **Nach oben** und **Nach unten**. Bestätigen Sie das Entfernen einer vorhandenen Station. Die Änderung wird erst beim Speichern übernommen.
+- Suchen Sie unter **Verknüpfter Ort** nach einem Ort oder lösen Sie die Verbindung mit **Ortsverknüpfung entfernen**. Unter **Eigenes Stationsbild** können Sie eine HTTPS-Adresse eintragen, nach einem öffentlichen Bild aus der Mediathek suchen oder das aktuelle Bild entfernen. Bei verknüpften Stationen kann die App weiterhin Bilder des Orts anzeigen.
 - **Änderungen speichern** zeigt den gesicherten Stand. Beim Verlassen schützt Studio offene Eingaben. Falls jemand die Tour inzwischen geändert hat, öffnen Sie die aktuelle Fassung erneut.
-- Im Toureneditor können Sie Kategorien, Adressen, Kontaktdaten, Betreibername und das primäre Tourbild bearbeiten. Historische Kategorien werden angezeigt. Beim Bearbeiten des Tourbilds bleiben Audio und weitere Medien erhalten.
+- Im Toureneditor können Sie mehrere bearbeitbare Kategorien über das Suchfeld hinzufügen oder entfernen. Historische und schreibgeschützte Kategorien stehen separat. Auch für das Tourbild können Sie die Mediathek durchsuchen. Beim Bearbeiten des Tourbilds bleiben Audio und weitere Medien erhalten.
 
 ## Touren veröffentlichen, zurückziehen und löschen
 

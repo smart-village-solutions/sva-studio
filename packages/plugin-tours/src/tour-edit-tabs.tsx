@@ -9,12 +9,13 @@ import { Stations } from './tour-create-stations.js';
 import { TourHistory } from './tour-detail-content.js';
 import { routeValue, tourAudioTarget, type EditableTour } from './tour-edit-data.js';
 import { TourRouteFields } from './tour-route-fields.js';
+import { isTourFormField } from './tour-save.js';
 
 export type TourTab = 'basis' | 'route' | 'stops' | 'media' | 'history';
 
 type TourEditTabsProps = Pick<
   ComponentProps<typeof Stations>,
-  'stops' | 'lockedAudioStops' | 'setStops'
+  'stops' | 'lockedAudioStops' | 'setStops' | 'principal' | 'poiLabels'
 > & {
   tour: EditableTour;
   disabled: boolean;
@@ -33,12 +34,7 @@ export function TourEditTabs(props: TourEditTabsProps) {
       label: pt('basis'),
       icon: 'basis',
       panel: (
-        <TourBasisFields
-          pt={pt}
-          busy={props.disabled}
-          existing={tour}
-          onDescriptionChange={markChanged}
-        />
+        <TourBasisFields pt={pt} busy={props.disabled} existing={tour} onChange={markChanged} />
       ),
     },
     {
@@ -57,7 +53,14 @@ export function TourEditTabs(props: TourEditTabsProps) {
       id: 'media',
       label: pt('media'),
       icon: 'content',
-      panel: <TourEditorMedia tour={tour} audio={audio} />,
+      panel: (
+        <TourEditorMedia
+          tour={tour}
+          audio={audio}
+          disabled={props.disabled}
+          markChanged={markChanged}
+        />
+      ),
     },
     {
       id: 'history',
@@ -76,7 +79,12 @@ export function TourEditTabs(props: TourEditTabsProps) {
         ...tab,
         title: null,
         panel: (
-          <div data-tour-tab={tab.id} onChange={markChanged}>
+          <div
+            data-tour-tab={tab.id}
+            onChange={(event) => {
+              if (isTourFormField(event.target)) markChanged();
+            }}
+          >
             {panel}
           </div>
         ),
@@ -92,6 +100,9 @@ function TourEditorStops({
   lockedAudioStops,
   setStops,
   markChanged,
+  principal,
+  disabled,
+  poiLabels,
 }: TourEditTabsProps) {
   const pt = usePluginTranslation('tours');
   const storedStops = new Map(tour.tourStops.map((stop) => [stop.id, stop]));
@@ -100,27 +111,44 @@ function TourEditorStops({
       pt={pt}
       stops={stops}
       lockedAudioStops={lockedAudioStops}
+      principal={principal}
+      poiLabels={poiLabels}
+      disabled={disabled}
+      instanceId={audio.mediaInstanceId}
+      onImageChange={markChanged}
       setStops={(next) => {
         markChanged();
         setStops(next);
       }}
-      renderAudio={(stop) => (
-        <TourAudioFields
-          editor={audio}
-          target={stop.key}
-          inherited={stop.id ? storedStops.get(stop.id)?.inheritedPoiMediaContents : undefined}
-        />
-      )}
+      renderAudio={(stop) => {
+        const stored = stop.id ? storedStops.get(stop.id) : undefined;
+        const inherited =
+          (stop.pointOfInterestId || null) === (stored?.pointOfInterestId ?? null)
+            ? stored?.inheritedPoiMediaContents
+            : undefined;
+        return <TourAudioFields editor={audio} target={stop.key} inherited={inherited} />;
+      }}
     />
   );
 }
 
-function TourEditorMedia({ tour, audio }: Pick<TourEditTabsProps, 'tour' | 'audio'>) {
+function TourEditorMedia({
+  tour,
+  audio,
+  disabled,
+  markChanged,
+}: Pick<TourEditTabsProps, 'tour' | 'audio' | 'disabled' | 'markChanged'>) {
   const pt = usePluginTranslation('tours');
   return (
     <div className="space-y-5">
       {tour.tourImage !== undefined ? (
-        <TourMediaFields pt={pt} instanceId={audio.mediaInstanceId} existing={tour.tourImage} />
+        <TourMediaFields
+          pt={pt}
+          instanceId={audio.mediaInstanceId}
+          existing={tour.tourImage}
+          disabled={disabled}
+          onChange={markChanged}
+        />
       ) : null}
       <TourAudioFields editor={audio} target={tourAudioTarget} />
     </div>

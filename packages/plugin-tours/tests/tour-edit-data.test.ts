@@ -137,6 +137,61 @@ describe('tour audio writes', () => {
 });
 
 describe('tour metadata patches', () => {
+  it('patches a station image and POI independently of existing audio', () => {
+    const form = tourForm();
+    form.set('stop-2-media', 'https://example.test/first.jpg');
+    form.set('stop-2-caption', 'Station 2');
+    const original: EditableTour = {
+      ...tour,
+      tourStops: tour.tourStops.map((stop) => ({
+        ...stop,
+        stopImage: null,
+        pointOfInterestId: stop.id === 'stop-2' ? '42' : null,
+      })),
+    };
+    const stops = editableStops(original).map((stop) =>
+      stop.id === 'stop-2' ? { ...stop, pointOfInterestId: '' } : stop
+    );
+    expect(buildTourEdit(form, stops, original).patch.tourStops).toEqual([
+      { id: 'stop-1' },
+      {
+        id: 'stop-2',
+        pointOfInterestId: null,
+        stopImage: {
+          contentType: 'image',
+          sourceUrl: { url: 'https://example.test/first.jpg' },
+          captionText: 'Station 2',
+        },
+      },
+      { id: 'stop-3' },
+    ]);
+  });
+
+  it('includes the image and selected POI for a new station', () => {
+    const form = tourForm();
+    form.set('new-stop-media', 'https://example.test/first.jpg');
+    const stop = {
+      key: 'new-stop',
+      name: 'Neue Station',
+      description: '',
+      latitude: '',
+      longitude: '',
+      pointOfInterestId: '42',
+    };
+    expect(buildTourDraft(form, [stop], {}).tourStops).toMatchObject([
+      {
+        pointOfInterestId: '42',
+        stopImage: { contentType: 'image', sourceUrl: { url: 'https://example.test/first.jpg' } },
+      },
+    ]);
+  });
+
+  it('rejects station image metadata without an image on draft creation', () => {
+    const form = tourForm();
+    form.set('stop-2-caption', 'Ein Bild fehlt');
+    expect(() => buildTourDraft(form, editableStops(tour), {})).toThrow('imageUrlInvalid');
+  });
+
   const existing: EditableTour = {
     ...tour,
     categories: [

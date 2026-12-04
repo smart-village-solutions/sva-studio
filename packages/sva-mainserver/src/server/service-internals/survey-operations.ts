@@ -34,18 +34,6 @@ import {
 } from './shared.js';
 import { buildSurveyMutationInput } from './survey-operation-inputs.js';
 
-const buildSurveySnapshotQueryVariables = (input: {
-  readonly ids?: readonly string[];
-  readonly includeArchived?: boolean;
-  readonly ongoingOnly?: boolean;
-  readonly order?: 'updatedAt_DESC';
-}) => ({
-  ...(input.ids && input.ids.length > 0 ? { ids: [...input.ids] } : {}),
-  ...(input.ongoingOnly === undefined ? {} : { ongoing: input.ongoingOnly }),
-  ...(input.includeArchived === undefined ? {} : { archived: input.includeArchived }),
-  ...(input.order === undefined ? {} : { order: input.order }),
-});
-
 const findSurvey = <TItem extends { readonly id?: string | null }>(
   surveys: readonly (TItem | null | undefined)[] | null | undefined
 ): TItem | undefined => (surveys ?? []).find((item): item is TItem => Boolean(item?.id));
@@ -95,12 +83,11 @@ const createListSurveysWithConfig = (executeGraphqlWithConfig: GraphqlExecutor) 
       ...input,
       document: svaMainserverSurveysListDocument,
       operationName: 'SvaMainserverSurveysList',
-      variables: buildSurveySnapshotQueryVariables({
-        ids: input.ids,
-        includeArchived: input.includeArchived ?? false,
-        ongoingOnly: input.ongoingOnly,
+      variables: {
+        ...(input.ids?.length ? { ids: [...input.ids] } : {}),
+        ...(input.ongoingOnly === undefined ? {} : { ongoing: input.ongoingOnly }),
         order: 'updatedAt_DESC',
-      }),
+      },
     },
     config
   );
@@ -115,7 +102,11 @@ const createListSurveysWithConfig = (executeGraphqlWithConfig: GraphqlExecutor) 
       statusCode: 502,
     });
   }
-  const pagedItems = [...rawSurveys]
+  // Mainserver's archived argument selects surveys by past end date.
+  const surveys = rawSurveys.filter(
+    (survey) => input.includeArchived || survey?.status !== 'ARCHIVED'
+  );
+  const pagedItems = surveys
     .sort(compareSurveyListItems)
     .slice(offset, offset + pagination.pageSize)
     .map(mapSurveyItem);
@@ -125,8 +116,8 @@ const createListSurveysWithConfig = (executeGraphqlWithConfig: GraphqlExecutor) 
     pagination: {
       page: pagination.page,
       pageSize: pagination.pageSize,
-      hasNextPage: offset + pagination.pageSize < rawSurveys.length,
-      total: rawSurveys.length,
+      hasNextPage: offset + pagination.pageSize < surveys.length,
+      total: surveys.length,
     },
   };
 };
@@ -140,7 +131,7 @@ const createGetSurveyWithConfig = (executeGraphqlWithConfig: GraphqlExecutor) =>
       ...input,
       document: svaMainserverSurveyDetailDocument,
       operationName: 'SvaMainserverSurveyDetail',
-      variables: buildSurveySnapshotQueryVariables({ ids: [input.surveyId], includeArchived: true }),
+      variables: { ids: [input.surveyId] },
     },
     config
   );
@@ -157,7 +148,7 @@ const createGetSurveyResultsWithConfig = (executeGraphqlWithConfig: GraphqlExecu
       ...input,
       document: svaMainserverSurveyResultsDocument,
       operationName: 'SvaMainserverSurveyResults',
-      variables: buildSurveySnapshotQueryVariables({ ids: [input.surveyId], includeArchived: true }),
+      variables: { ids: [input.surveyId] },
     },
     config
   );

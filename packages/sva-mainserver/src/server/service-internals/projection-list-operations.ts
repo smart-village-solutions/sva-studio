@@ -278,7 +278,7 @@ export const createProjectionListOperations = (executeGraphqlWithConfig: Graphql
               skip: (query.page - 1) * query.pageSize,
               order: definition.order,
             }
-          : { archived: true, order: definition.order },
+          : { order: definition.order },
       },
       config
     );

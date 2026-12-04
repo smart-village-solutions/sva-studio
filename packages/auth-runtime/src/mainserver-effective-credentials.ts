@@ -15,7 +15,6 @@ export type EffectiveMainserverCredentialsInput = {
   readonly keycloakSubject: string;
   readonly activeOrganizationId?: string;
   readonly actingPrincipalType?: EffectiveMainserverCredentialSource;
-  readonly allowProvisioningOrganizationCredentials?: boolean;
 };
 
 type OrganizationMainserverCredentialRow = {
@@ -24,6 +23,11 @@ type OrganizationMainserverCredentialRow = {
   readonly mainserver_application_secret_ciphertext: string | null;
   readonly provisioning_status: string | null;
 };
+
+export type OrganizationMainserverCredentialPairRow = Pick<
+  OrganizationMainserverCredentialRow,
+  'mainserver_application_id' | 'mainserver_application_secret_ciphertext'
+>;
 
 export type EffectiveMainserverCredentialSource = 'organization' | 'user';
 
@@ -100,14 +104,13 @@ LIMIT 1;
     return result.rows[0] ?? null;
   });
 
-const resolveOrganizationCredentialReadiness = (
-  row: OrganizationMainserverCredentialRow,
-  organizationId: string,
-  allowProvisioningCredentials: boolean
+/** Intern für Provisionierungspfade; nicht über die Package-Entry-Points exportiert. */
+export const readOrganizationMainserverCredentialPair = (
+  row: OrganizationMainserverCredentialPairRow,
+  organizationId: string
 ):
-  | { readonly status: 'ready'; readonly credentials: SvaMainserverCredentials }
+  | { readonly status: 'complete'; readonly credentials: SvaMainserverCredentials }
   | { readonly status: 'missing' }
-  | { readonly status: 'verification_pending' }
   | { readonly status: 'partial'; readonly missingAttributeNames: readonly string[] } => {
   const apiKey = normalizeOptionalText(row.mainserver_application_id);
   const apiSecret = normalizeOptionalText(
@@ -126,11 +129,22 @@ const resolveOrganizationCredentialReadiness = (
     };
   }
 
-  if (row.provisioning_status !== 'ready' && !allowProvisioningCredentials) {
-    return { status: 'verification_pending' };
-  }
+  return { status: 'complete', credentials: { apiKey, apiSecret } };
+};
 
-  return { status: 'ready', credentials: { apiKey, apiSecret } };
+const resolveOrganizationCredentialReadiness = (
+  row: OrganizationMainserverCredentialRow,
+  organizationId: string
+):
+  | { readonly status: 'ready'; readonly credentials: SvaMainserverCredentials }
+  | { readonly status: 'missing' }
+  | { readonly status: 'verification_pending' }
+  | { readonly status: 'partial'; readonly missingAttributeNames: readonly string[] } => {
+  const pair = readOrganizationMainserverCredentialPair(row, organizationId);
+  if (pair.status !== 'complete') return pair;
+  if (row.provisioning_status !== 'ready') return { status: 'verification_pending' };
+
+  return { status: 'ready', credentials: pair.credentials };
 };
 
 const organizationCredentialsUnavailable = (
@@ -233,8 +247,7 @@ export const readEffectiveSvaMainserverCredentialsWithStatus = async (
 
   const organizationReadiness = resolveOrganizationCredentialReadiness(
     organizationCredentialRow,
-    input.activeOrganizationId,
-    input.allowProvisioningOrganizationCredentials === true
+    input.activeOrganizationId
   );
   if (
     input.actingPrincipalType === 'organization' ||

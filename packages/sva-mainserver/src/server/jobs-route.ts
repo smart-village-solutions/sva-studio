@@ -11,6 +11,7 @@ import {
   resolveMainserverResourceActor,
   resolveMainserverResourceAccess,
 } from './mutation-principal.js';
+import { filterMainserverItemsByResourceAccess } from './mutation-principal-resource-access.js';
 import { getSvaMainserverJob, listSvaMainserverJobCandidates } from './service.js';
 import { parseMainserverListQuery } from './list-pagination.js';
 
@@ -83,11 +84,13 @@ async function read(request: Request, ctx: AuthenticatedRequestContext, id?: str
   if (!parsed.success) return errorJson(400, 'job_invalid_input', 'job_invalid_input');
   const filter = parsed.data;
   const candidates = await listSvaMainserverJobCandidates(actor);
-  const readable = [];
-  for (const item of candidates) {
-    if (!matchesJob(item, filter)) continue;
-    if ((await access(item, ['jobs.read']))['jobs.read']) readable.push(item);
-  }
+  const readable = await filterMainserverItemsByResourceAccess({
+    actor,
+    actions: ['jobs.read'],
+    contentType: JOBS_TYPE,
+    forceExactScopeActions: ['jobs.read'],
+    items: candidates.filter((item) => matchesJob(item, filter)),
+  });
   readable.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
   const { page, pageSize } = parseMainserverListQuery(request);
   const start = (page - 1) * pageSize;

@@ -12,6 +12,7 @@ import {
   resolveMainserverResourceActor,
   resolveMainserverResourceAccess,
 } from './mutation-principal.js';
+import { filterMainserverItemsByResourceAccess } from './mutation-principal-resource-access.js';
 import {
   getSvaMainserverVoucher,
   getSvaMainserverVoucherPoi,
@@ -166,19 +167,18 @@ export const locations = async (request: Request, ctx: AuthenticatedRequestConte
     ...parseMainserverListQuery(request),
     includeInvisible: true,
   });
-  const data = [];
-  for (const item of page.data) {
-    if (!item.dataProvider?.id?.trim()) continue;
-    const access = await resolveMainserverResourceAccess({
-      actor,
-      actions: ['poi.read', 'poi.update'],
-      contentType: 'poi.point-of-interest',
-      item,
-      forceExactScopeActions: ['poi.read', 'poi.update'],
-    });
-    if (access['poi.read'] && access['poi.update'])
-      data.push({ id: item.id, name: item.name, addresses: item.addresses });
-  }
+  const editable = await filterMainserverItemsByResourceAccess({
+    actor,
+    actions: ['poi.read', 'poi.update'],
+    contentType: 'poi.point-of-interest',
+    forceExactScopeActions: ['poi.read', 'poi.update'],
+    items: page.data.filter((item) => item.dataProvider?.id?.trim()),
+  });
+  const data = editable.map((item) => ({
+    id: item.id,
+    name: item.name,
+    addresses: item.addresses,
+  }));
   return json({ data, pagination: page.pagination });
 };
 export const read = async (request: Request, ctx: AuthenticatedRequestContext, id?: string) => {
@@ -199,17 +199,13 @@ export const read = async (request: Request, ctx: AuthenticatedRequestContext, i
       search: url.searchParams.get('search') ?? undefined,
       categoryId: url.searchParams.get('categoryId') ?? undefined,
     });
-    const data = [];
-    for (const item of result.data) {
-      const access = await resolveMainserverResourceAccess({
-        actor,
-        actions: ['vouchers.read'],
-        contentType: TYPE,
-        item: { id: item.id, dataProvider: item.dataProvider ?? undefined },
-        forceExactScopeActions: ['vouchers.read'],
-      });
-      if (access['vouchers.read']) data.push(item);
-    }
+    const data = await filterMainserverItemsByResourceAccess({
+      actor,
+      actions: ['vouchers.read'],
+      contentType: TYPE,
+      forceExactScopeActions: ['vouchers.read'],
+      items: result.data,
+    });
     return json({ ...result, data });
   }
   const data = await getSvaMainserverVoucher({ ...connection, voucherId: id });

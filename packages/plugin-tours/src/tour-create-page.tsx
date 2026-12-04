@@ -93,7 +93,7 @@ export function TourCreatePage({
               principalControl={principalControl}
             />
           </TourBasisFields>
-          <TourRouteFields pt={pt} />
+          <TourRouteFields pt={pt} onImport={markChanged} />
           <Stations
             pt={pt}
             stops={stops}

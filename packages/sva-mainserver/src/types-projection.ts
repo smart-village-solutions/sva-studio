@@ -1,5 +1,6 @@
 import type {
   SvaMainserverGenericItemProjectionContentType,
+  SvaMainserverProjectedPayloadField,
   SvaMainserverProjectionContentType,
 } from './projection-content-types.js';
 import type { SvaMainserverListResult } from './types.js';
@@ -19,11 +20,11 @@ export type SvaMainserverProjectionListItem = Readonly<{
   visible?: boolean;
   active?: boolean;
   status?: string;
-  languageCode?: string;
   categoryIds?: readonly string[];
-  pointOfInterestId?: string;
   dataProvider?: Readonly<{ id?: string; name?: string }>;
-}>;
+}> &
+  /** The type-specific fields the projection table declares (`payloadFields`). */
+  Readonly<Partial<Record<SvaMainserverProjectedPayloadField, string>>>;
 
 export type SvaMainserverProjectionListResult =
   SvaMainserverListResult<SvaMainserverProjectionListItem> &

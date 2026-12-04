@@ -590,6 +590,9 @@ describe('admin resource routes', () => {
     expect(
       listRoute?.validateSearch?.({ type: 'vouchers.voucher', poiId: ' 33394 ' })
     ).toMatchObject({ type: 'vouchers.voucher', poiId: '33394' });
+    // A number is dropped too. That is current behaviour, not a requirement: the router parses a
+    // hand-typed `?poiId=33394` as a number, while app links send the string. Accepting numbers
+    // and booleans would also make `?visible=true` work for jobs.
     for (const poiId of ['other', [], 33394])
       expect(listRoute?.validateSearch?.({ type: 'vouchers.voucher', poiId })).not.toHaveProperty(
         'poiId'

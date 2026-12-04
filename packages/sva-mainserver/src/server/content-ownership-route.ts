@@ -33,7 +33,11 @@ import {
 } from './mutation-principal.js';
 import { projectSourceReferenceInput } from './projects-route-transport.js';
 import { getSvaMainserverSurvey } from './service.js';
-import { isSvaMainserverTransferableContentType } from '../projection-content-types.js';
+import {
+  isSvaMainserverTransferableContentType,
+  type SvaMainserverOwnershipContentType,
+  type SvaMainserverTransferableContentType,
+} from '../projection-content-types.js';
 import type { SvaMainserverGenericTypeOwnership } from '../types.js';
 
 const MAX_OWNERSHIP_TARGET_SEARCH_LENGTH = 200;
@@ -189,6 +193,21 @@ const handleSurveyAuthorization = async (
   });
 };
 
+type DisplayOnlyOwnershipContentType = Exclude<
+  SvaMainserverOwnershipContentType,
+  SvaMainserverTransferableContentType
+>;
+
+/** Owner lookups for types whose owner can be shown but not transferred. */
+const displayOnlyOwnerLookups: Readonly<
+  Record<
+    DisplayOnlyOwnershipContentType,
+    (route: ContentOwnershipRouteMatch, actor: MainserverMutationActor) => Promise<Response>
+  >
+> = {
+  'surveys.survey': handleSurveyAuthorization,
+};
+
 const dispatchAuthenticated = async (
   request: Request,
   route: ContentOwnershipRouteMatch,
@@ -196,8 +215,7 @@ const dispatchAuthenticated = async (
   options: ContentOwnershipRequestOptions
 ): Promise<Response> => {
   const { contentType } = route;
-  const transferable = isSvaMainserverTransferableContentType(contentType);
-  if (!transferable && route.operation !== 'authorization') {
+  if (!isSvaMainserverTransferableContentType(contentType) && route.operation !== 'authorization') {
     return errorJson(
       409,
       'content_transfer_type_unsupported',
@@ -208,10 +226,9 @@ const dispatchAuthenticated = async (
   if (isResponse(actor)) {
     return route.operation === 'transfer' ? withMutationNotApplied(actor) : actor;
   }
-  // Surveys are the only display-only type; a new one needs its own owner lookup here.
-  if (!transferable) {
+  if (!isSvaMainserverTransferableContentType(contentType)) {
     try {
-      return await handleSurveyAuthorization(route, actor);
+      return await displayOnlyOwnerLookups[contentType](route, actor);
     } catch (error) {
       return ownershipRouteFailureResponse(
         error,

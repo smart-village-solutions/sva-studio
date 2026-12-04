@@ -63,10 +63,27 @@ export const normalizeContentListSearchParam = (
   return normalized;
 };
 
+const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isStringArray = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
+/** Rejects declarations whose shape does not match the type, e.g. from untyped plugin code. */
+const assertDeclarationShape = (resourceId: string, condition: boolean): void => {
+  if (!condition) throw new Error(`invalid_host_content_list_declaration:${resourceId}`);
+};
+
 const normalizeSearchParamDefinition = (
   resourceId: string,
   definition: ContentListSearchParamDefinition
 ): ContentListSearchParamDefinition => {
+  assertDeclarationShape(
+    resourceId,
+    isPlainObject(definition) &&
+      typeof definition.param === 'string' &&
+      (definition.values === undefined || isStringArray(definition.values))
+  );
   assertAllowedCapabilityKeys(
     resourceId,
     `${resourceId}.contentUi.hostContentList.searchParams`,
@@ -84,7 +101,15 @@ const normalizeSearchParamDefinition = (
   const values = definition.values?.map((value) =>
     definition.format === 'lowercase' ? value.trim().toLowerCase() : value.trim()
   );
-  if (values && (values.length === 0 || values.some((value) => value.length === 0))) {
+  if (
+    values &&
+    (values.length === 0 ||
+      new Set(values).size !== values.length ||
+      values.some(
+        (value) =>
+          value.length === 0 || (definition.format === 'numeric-id' && !/^\d+$/.test(value))
+      ))
+  ) {
     throw new Error(`invalid_content_list_search_param_values:${resourceId}:${param}`);
   }
   return {
@@ -100,6 +125,13 @@ export const normalizeHostContentListDefinition = (
   hasListBinding: boolean
 ): AdminResourceHostContentListDefinition | undefined => {
   if (!definition) return undefined;
+  assertDeclarationShape(
+    resourceId,
+    isPlainObject(definition) &&
+      (definition.usePluginListView === undefined ||
+        typeof definition.usePluginListView === 'boolean') &&
+      (definition.searchParams === undefined || Array.isArray(definition.searchParams))
+  );
   assertAllowedCapabilityKeys(
     resourceId,
     `${resourceId}.contentUi.hostContentList`,

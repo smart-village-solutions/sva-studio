@@ -1,6 +1,7 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
+import type { MainserverCollectionContentType } from './mainserver-content-bindings.js';
 
 type ProjectionOwnership = Readonly<{
   organization_id: string | null;
@@ -118,19 +119,7 @@ export type TriggerProjectionRefreshResult = Readonly<{
 
 export type MainserverProjectionMutationOperation = 'create' | 'update' | 'delete';
 
-export type TargetedMutationContentType =
-  | 'news.article'
-  | 'events.event-record'
-  | 'poi.point-of-interest'
-  | 'tours.tour'
-  | 'generic-items.generic-item'
-  | 'faq.faq'
-  | 'cockpit-cards.cockpit-card'
-  | 'vouchers.voucher'
-  | 'construction-sites.construction-site'
-  | 'jobs.job'
-  | 'projects.project'
-  | 'surveys.survey';
+export type TargetedMutationContentType = MainserverCollectionContentType;
 
 export type ProjectionRefreshTrigger =
   'manual' | 'mutation_follow_up' | 'reconciliation' | 'scheduler';

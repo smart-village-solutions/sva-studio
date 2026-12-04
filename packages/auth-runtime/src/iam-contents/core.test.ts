@@ -81,6 +81,7 @@ const {
   updateContentHandler,
   updateContentInternal,
 } = await import('./core.js');
+const { configureContentTypeAuthorization } = await import('./content-type-authorization.js');
 
 const actor = {
   instanceId: 'instance-1',
@@ -127,8 +128,27 @@ const ctx = {
   user: { sub: 'subject-1' },
 } as unknown as AuthenticatedRequestContext;
 
+const externalReadActions = [
+  ['news.article', 'news.read'],
+  ['events.event-record', 'events.read'],
+  ['poi.point-of-interest', 'poi.read'],
+  ['generic-items.generic-item', 'generic-items.read'],
+  ['faq.faq', 'faq.read'],
+  ['cockpit-cards.cockpit-card', 'cockpit-cards.read'],
+  ['projects.project', 'projects.read'],
+  ['vouchers.voucher', 'vouchers.read'],
+  ['surveys.survey', 'surveys.read'],
+  ['jobs.job', 'jobs.read'],
+  ['construction-sites.construction-site', 'construction-sites.read'],
+  ['tours.tour', 'tours.read'],
+  ['static-pages.page', 'static-pages.read'],
+] as const;
+
 describe('content core authorization', () => {
   beforeEach(() => {
+    configureContentTypeAuthorization(
+      externalReadActions.map(([contentType, readAction]) => ({ contentType, readAction }))
+    );
     authorizeContentActionMock.mockReset();
     createContentResponseMock.mockReset();
     deleteContentResponseMock.mockReset();
@@ -726,17 +746,7 @@ describe('content core authorization', () => {
     expect(authorizeContentActionMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['news.article', 'news.read'],
-    ['events.event-record', 'events.read'],
-    ['poi.point-of-interest', 'poi.read'],
-    ['generic-items.generic-item', 'generic-items.read'],
-    ['faq.faq', 'faq.read'],
-    ['cockpit-cards.cockpit-card', 'cockpit-cards.read'],
-    ['projects.project', 'projects.read'],
-    ['vouchers.voucher', 'vouchers.read'],
-    ['surveys.survey', 'surveys.read'],
-  ] as const)(
+  it.each(externalReadActions)(
     'authorizes external %s detail reads with %s',
     async (contentType, expectedAction) => {
       const content = item('local-content-1', '11111111-1111-4111-8111-111111111111');

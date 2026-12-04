@@ -20,34 +20,42 @@ import type {
 import { studioServerPluginSnapshot } from './plugin-catalog.server.js';
 import { studioMainserverGenericTypeRegistry } from './mainserver-generic-type-registry.server.js';
 import { parseSecretConfig } from './instance-interface-record-mapping.server.js';
+import {
+  getMainserverContentBinding,
+  mainserverContentBindings,
+  type MainserverUpstreamModel,
+} from './mainserver-content-bindings.js';
 
 const record = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 const string = (value: unknown): string => (typeof value === 'string' ? value : '');
-const routes = {
-  'news.article': { path: 'news', handler: 'dispatchSvaMainserverNewsRequest' },
-  'events.event-record': { path: 'events', handler: 'dispatchSvaMainserverEventsRequest' },
-  'poi.point-of-interest': { path: 'poi', handler: 'dispatchSvaMainserverPoiRequest' },
-  'generic-items.generic-item': {
-    path: 'generic-items',
-    handler: 'dispatchSvaMainserverGenericItemsRequest',
-  },
-  'faq.faq': { path: 'faqs', handler: 'dispatchSvaMainserverGenericItemsRequest' },
-  'cockpit-cards.cockpit-card': {
-    path: 'cockpit-cards',
-    handler: 'dispatchSvaMainserverGenericItemsRequest',
-  },
-  'projects.project': { path: 'projects', handler: 'dispatchSvaMainserverGenericItemsRequest' },
-  'vouchers.voucher': { path: 'vouchers', handler: 'dispatchSvaMainserverVouchersRequest' },
-  'jobs.job': { path: 'jobs', handler: 'dispatchSvaMainserverJobsRequest' },
-  'construction-sites.construction-site': {
-    path: 'construction-sites',
-    handler: 'dispatchSvaMainserverConstructionSitesRequest',
-  },
-} as const;
-type RoutedType = keyof typeof routes;
+// GenericItem candidates resolve through their genericType instead.
+const searchContentTypeByModel = new Map<string, string>(
+  mainserverContentBindings.flatMap((binding) =>
+    'upstreamModel' in binding && binding.upstreamModel !== 'GenericItem'
+      ? [[binding.upstreamModel, binding.contentType]]
+      : []
+  )
+);
+const dispatchSearchRead = async (
+  model: MainserverUpstreamModel,
+  request: Request
+): Promise<Response | null> => {
+  if (model === 'GenericItem') {
+    const { dispatchSvaMainserverGenericItemFamilyRequest } =
+      await import('./mainserver-generic-item-dispatch.server.js');
+    return dispatchSvaMainserverGenericItemFamilyRequest(request);
+  }
+  const mainserver = await import('@sva/sva-mainserver/server');
+  const handlers = {
+    NewsItem: mainserver.dispatchSvaMainserverNewsRequest,
+    EventRecord: mainserver.dispatchSvaMainserverEventsRequest,
+    PointOfInterest: mainserver.dispatchSvaMainserverPoiRequest,
+  } satisfies Record<Exclude<MainserverUpstreamModel, 'GenericItem'>, unknown>;
+  return handlers[model](request);
+};
 // Keep only the automatically selected principal for this request, never its credentials.
 const principalByRequest = new WeakMap<Request, 'organization' | 'user'>();
 const typeFor = async (
@@ -55,11 +63,8 @@ const typeFor = async (
   candidate: SearchCandidate,
   principal: 'organization' | 'user'
 ): Promise<{ contentType: string; visible: boolean; source?: Record<string, unknown> }> => {
-  if (candidate.model === 'NewsItem') return { contentType: 'news.article', visible: true };
-  if (candidate.model === 'EventRecord')
-    return { contentType: 'events.event-record', visible: true };
-  if (candidate.model === 'PointOfInterest')
-    return { contentType: 'poi.point-of-interest', visible: true };
+  const modelContentType = searchContentTypeByModel.get(candidate.model);
+  if (modelContentType) return { contentType: modelContentType, visible: true };
   const instanceId = context.actor.instanceId;
   if (!instanceId) throw new Error('missing_instance');
   const { getSvaMainserverGenericItem } = await import('@sva/sva-mainserver/server');
@@ -154,21 +159,21 @@ export const resolveSearchCandidate = async (
     if (!principal) return { kind: 'unresolved' };
     const { contentType, visible, source } = await typeFor(context, candidate, principal);
     if (!visible) return { kind: 'unresolved' };
-    if (!Object.hasOwn(routes, contentType)) return { kind: 'unresolved' };
+    const binding = getMainserverContentBinding(contentType);
+    if (!binding?.upstreamModel || !binding.collectionSegment) return { kind: 'unresolved' };
     const definition = studioServerPluginSnapshot.registry.studioContentTypes.find(
       (entry) => entry.contentType === contentType
     );
     if (!definition?.detailPath) return { kind: 'unresolved' };
-    const route = routes[contentType as RoutedType];
     const url = new URL(context.request.url);
-    url.pathname = `/api/v1/mainserver/${route.path}/${encodeURIComponent(candidate.id)}`;
+    url.pathname = `/api/v1/mainserver/${binding.collectionSegment}/${encodeURIComponent(candidate.id)}`;
     url.search = '';
     const headers = new Headers(context.request.headers);
     headers.delete('content-length');
     headers.delete('content-type');
     headers.set('X-SVA-Acting-Principal-Type', principal);
-    const mainserver = await import('@sva/sva-mainserver/server');
-    const response = await mainserver[route.handler](
+    const response = await dispatchSearchRead(
+      binding.upstreamModel,
       new Request(url, { method: 'GET', headers, signal: context.request.signal })
     );
     if (response?.status === 403) {

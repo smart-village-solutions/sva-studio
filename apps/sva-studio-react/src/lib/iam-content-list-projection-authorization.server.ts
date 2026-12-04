@@ -28,11 +28,8 @@ import {
 import { buildProjectionTargetKey } from './iam-content-list-projection-repository-schema.server.js';
 import { loadMainserverProjectionMutationRow } from './iam-content-list-projection-source-mutation.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
+import { resolveContentReadAction } from './mainserver-content-bindings.js';
 
-const buildReadAction = (contentType: string): string =>
-  isMainserverContentType(contentType)
-    ? `${contentType.split('.')[0] ?? 'content'}.read`
-    : 'content.read';
 const buildCreateAction = (contentType: string): string =>
   isMainserverContentType(contentType)
     ? `${contentType.split('.')[0] ?? 'content'}.create`
@@ -96,7 +93,7 @@ const buildTypeAuthorizeRequest = (
   contentType: string,
   organizationId: string | undefined
 ): AuthorizeRequest => {
-  const action = buildReadAction(contentType);
+  const action = resolveContentReadAction(contentType);
   const workspaceContext = getWorkspaceContext();
   return {
     instanceId,
@@ -119,7 +116,7 @@ const hasDeferredRowScopedReadPermission = (
   permissions: readonly EffectivePermission[],
   contentType: string
 ): boolean => {
-  const action = buildReadAction(contentType);
+  const action = resolveContentReadAction(contentType);
   const resourceType = action.split('.')[0] ?? 'content';
   return permissions.some(
     (permission) =>
@@ -171,7 +168,7 @@ export const authorizeRequestedTypes = async (
       const access = moduleAccess.allowed
         ? await authorizeContentPrimitiveForUser({
             ctx,
-            action: 'static-pages.read',
+            action: resolveContentReadAction(contentType),
             resource: { contentType },
             permissions: resolvedPermissions.permissions,
           })
@@ -337,7 +334,7 @@ export const loadTransferActorProjection = async (
     });
     if (!result.ok) throw new Error(transferActorProjectionError);
 
-    const action = buildReadAction(confirmedRow.contentType);
+    const action = resolveContentReadAction(confirmedRow.contentType);
     const resourceType = action.split('.')[0] ?? 'content';
     const resourceOrganizationId = confirmedRow.ownerOrganizationId ?? organizationId;
     const decision = evaluateAuthorizeDecision(

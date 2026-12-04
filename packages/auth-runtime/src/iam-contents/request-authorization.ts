@@ -3,19 +3,7 @@ import type { AuthorizeRequest } from '@sva/iam-core';
 
 import type { ResolvedContentActor } from './request-context.js';
 
-export type ContentReadAction =
-  | 'content.read'
-  | 'news.read'
-  | 'events.read'
-  | 'poi.read'
-  | 'tours.read'
-  | 'generic-items.read'
-  | 'faq.read'
-  | 'cockpit-cards.read'
-  | 'projects.read'
-  | 'vouchers.read'
-  | 'surveys.read'
-  | 'static-pages.read';
+export type ContentReadAction = `${string}.read`;
 export type ContentAuthorizationAction = IamContentPrimitiveAction | ContentReadAction;
 
 export type ContentAuthorizationResource = {

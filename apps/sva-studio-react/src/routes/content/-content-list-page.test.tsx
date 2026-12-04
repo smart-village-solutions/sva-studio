@@ -2622,6 +2622,15 @@ describe('ContentListPage', () => {
   });
 });
 
-it('keeps projected Jobs out of Core bulk mutations', () => {
-  expect(isBulkActionableContent({ contentType: 'jobs.job' } as RegisteredContentRow)).toBe(false);
+it.each([
+  'jobs.job',
+  'faq.faq',
+  'tours.tour',
+  'construction-sites.construction-site',
+])('keeps projected %s out of Core bulk mutations', (contentType) => {
+  expect(isBulkActionableContent({ contentType } as RegisteredContentRow)).toBe(false);
+});
+
+it('keeps local Core content bulk actionable', () => {
+  expect(isBulkActionableContent({ contentType: 'generic' } as RegisteredContentRow)).toBe(true);
 });

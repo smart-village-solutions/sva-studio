@@ -51,6 +51,7 @@ vi.mock('../iam-account-management/shared.js', () => ({
 }));
 
 const { authorizeContentPrimitiveForUser } = await import('./server-authorization.js');
+const { configureContentTypeAuthorization } = await import('./content-type-authorization.js');
 
 const permission: EffectivePermission = {
   action: 'content.read',
@@ -79,6 +80,10 @@ const createCtx = (instanceId: string = 'instance-1'): AuthenticatedRequestConte
 
 describe('authorizeContentPrimitiveForUser', () => {
   beforeEach(() => {
+    configureContentTypeAuthorization([
+      { contentType: 'news.article', readAction: 'news.read', organizationOptional: true },
+      { contentType: 'poi.point-of-interest', readAction: 'poi.read', organizationOptional: true },
+    ]);
     accountLogger.error.mockReset();
     accountLogger.warn.mockReset();
     evaluateAuthorizeDecisionMock.mockReset();

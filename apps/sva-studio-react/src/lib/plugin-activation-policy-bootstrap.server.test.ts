@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const configureMock = vi.fn();
+const configureContentTypeAuthorizationMock = vi.fn();
 const reconcileMock = vi.fn();
 const recordUnexpectedFailureMock = vi.fn();
 const loggerInfoMock = vi.fn();
 const loggerWarnMock = vi.fn();
 const loggerErrorMock = vi.fn();
 const pluginSources: { pluginId: string }[] = [];
+const registryContentTypes: { contentType: string; mainserverGenericType?: string }[] = [];
 const pluginModuleIamContract = {
   moduleId: 'news',
   namespace: 'news',
@@ -51,11 +53,13 @@ vi.mock('./plugin-catalog.server.js', () => ({
     registry: {
       pluginModuleIamContracts: [pluginModuleIamContract],
       tenantLifecycles: [tenantLifecycle],
+      contentTypes: registryContentTypes,
     },
   },
 }));
 
 vi.mock('@sva/auth-runtime/server', () => ({
+  configureContentTypeAuthorization: configureContentTypeAuthorizationMock,
   configureInstanceRegistryPluginRuntimeSnapshot: configureMock,
   readConfiguredPluginTenantAccess: vi.fn(),
   reconcileConfiguredPluginActivationPoliciesForAllInstances: reconcileMock,
@@ -104,12 +108,14 @@ import {
 beforeEach(() => {
   vi.unstubAllEnvs();
   configureMock.mockReset();
+  configureContentTypeAuthorizationMock.mockReset();
   reconcileMock.mockReset();
   recordUnexpectedFailureMock.mockReset();
   loggerInfoMock.mockReset();
   loggerWarnMock.mockReset();
   loggerErrorMock.mockReset();
   pluginSources.splice(0, pluginSources.length, { pluginId: 'news' });
+  registryContentTypes.splice(0, registryContentTypes.length, { contentType: 'news.article' });
   snapshot.revision = 'catalog-1';
   reconcileMock.mockResolvedValue({ status: 'ready' });
   resetPluginActivationPolicyBootstrapForTests();
@@ -125,6 +131,14 @@ describe('plugin activation policy bootstrap', () => {
     startPluginActivationPolicyFleetReconcileInBackground();
 
     expect(configureMock).toHaveBeenCalledTimes(1);
+    // Content type authorization is re-applied on each configuration pass, not once per revision.
+    expect(configureContentTypeAuthorizationMock).toHaveBeenCalledTimes(2);
+    expect(configureContentTypeAuthorizationMock).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        { contentType: 'news.article', readAction: 'news.read', organizationOptional: true },
+        { contentType: 'jobs.job', readAction: 'jobs.read' },
+      ])
+    );
     expect(configureMock).toHaveBeenCalledWith({
       activationPolicies: snapshot,
       moduleIamContracts: [pluginModuleIamContract, hostModuleIamContract],
@@ -134,6 +148,25 @@ describe('plugin activation policy bootstrap', () => {
     });
     await vi.waitFor(() => expect(reconcileMock).toHaveBeenCalledTimes(1));
     expect(reconcileMock).toHaveBeenCalledWith({ revision: 'catalog-1' });
+  });
+
+  it('rejects every pass when the content bindings disagree with the registry, logging once', async () => {
+    registryContentTypes.push({ contentType: 'unbound.item', mainserverGenericType: 'Unbound' });
+
+    await expect(ensurePluginActivationPoliciesConfigured()).rejects.toThrow(
+      'mainserver_content_binding_missing:unbound.item'
+    );
+    await expect(ensurePluginActivationPoliciesConfigured()).rejects.toThrow(
+      'mainserver_content_binding_missing:unbound.item'
+    );
+
+    expect(configureContentTypeAuthorizationMock).not.toHaveBeenCalled();
+    expect(configureMock).not.toHaveBeenCalled();
+    expect(loggerErrorMock).toHaveBeenCalledTimes(1);
+    expect(loggerErrorMock).toHaveBeenCalledWith(
+      'Mainserver content bindings do not match the registry',
+      { reason: 'mainserver_content_binding_missing:unbound.item' }
+    );
   });
 
   it('derives SSF OIDC requirements only from the loaded host plugin sources', async () => {

@@ -18,6 +18,7 @@ import type { IamHttpError } from '../../lib/iam-api';
 import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
 import type { IamContentListMetadata } from '../../lib/iam-api';
 import { EMPTY_VISIBLE_TYPE_SENTINEL } from '../../lib/iam-content-list-api.shared';
+import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { useAuth } from '../../providers/auth-provider';
 import {
@@ -157,12 +158,7 @@ export const ContentListPage = ({
       page: routeState.page,
       pageSize: routeState.pageSize,
       ...(routeState.type !== 'all' ? { type: routeState.type } : {}),
-      ...(routeState.type === 'faq.faq' && routeState.languageCode
-        ? { languageCode: routeState.languageCode }
-        : {}),
-      ...(routeState.type === 'vouchers.voucher' && routeState.poiId
-        ? { poiId: routeState.poiId }
-        : {}),
+      ...readMainserverPayloadFilters(routeState.type, (param) => routeState[param]),
       ...(routeState.categoryId ? { categoryId: routeState.categoryId } : {}),
       ...(routeState.status !== 'all' ? { status: routeState.status } : {}),
       visibleTypes,

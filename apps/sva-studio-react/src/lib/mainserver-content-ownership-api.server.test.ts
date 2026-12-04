@@ -31,6 +31,7 @@ vi.mock('./mainserver-projection-refresh.server.js', () => ({
 }));
 
 import { dispatchMainserverContentOwnershipRequest } from './mainserver-content-ownership-api.server.js';
+import { studioMainserverGenericTypeOwnership } from './mainserver-generic-type-registry.server.js';
 
 const originalActor = {
   instanceId: 'instance-1',
@@ -68,6 +69,25 @@ describe('mainserver content ownership API projection follow-up', () => {
           credentialFingerprint: 'a'.repeat(64),
         },
       },
+    });
+  });
+
+  it('passes the generic type registry of the installed plugins to the dispatcher', async () => {
+    state.dispatch.mockResolvedValue(new Response(null, { status: 404 }));
+
+    await dispatchMainserverContentOwnershipRequest(
+      new Request(
+        'https://studio.test/api/v1/mainserver/content-ownership/faq.faq/faq-1/authorization'
+      )
+    );
+
+    expect(state.dispatch).toHaveBeenCalledWith(
+      expect.any(Request),
+      expect.objectContaining({ genericTypeOwnership: studioMainserverGenericTypeOwnership })
+    );
+    expect(studioMainserverGenericTypeOwnership).toMatchObject({
+      FAQ: 'faq.faq',
+      ConstructionSite: 'construction-sites.construction-site',
     });
   });
 

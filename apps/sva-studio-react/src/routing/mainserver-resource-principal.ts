@@ -4,6 +4,10 @@ import {
   MainserverApiError,
   requestMainserverJson,
 } from '@sva/plugin-sdk';
+import {
+  isSvaMainserverOwnershipContentType,
+  isSvaMainserverTransferableContentType,
+} from '@sva/sva-mainserver';
 import type {
   ContentOwnershipPanelLabels,
   MainserverPrincipalControlModel,
@@ -39,6 +43,21 @@ export type MainserverResolvedOwner = Readonly<{
 export const resolveMainserverDetailUrl = (contentType: string, contentId: string): string => {
   const collection = getMainserverContentBinding(contentType)?.collectionSegment ?? 'generic-items';
   return `/api/v1/mainserver/${collection}/${encodeURIComponent(contentId)}`;
+};
+
+/**
+ * What the ownership routes support for this content type, as the adapter declares it:
+ * `owner` loads the owner and transfer authorization, `transfer` also offers the transfer.
+ */
+export const resolveContentOwnershipSupport = (
+  contentType: string,
+  contentId: string | undefined
+): Readonly<{ owner: boolean; transfer: boolean }> => {
+  const hasContent = contentId !== undefined && contentId.length > 0;
+  return {
+    owner: hasContent && isSvaMainserverOwnershipContentType(contentType),
+    transfer: hasContent && isSvaMainserverTransferableContentType(contentType),
+  };
 };
 
 export const resolveOwnershipTransferError = (error: unknown): string => {

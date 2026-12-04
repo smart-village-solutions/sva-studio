@@ -9,6 +9,7 @@ import {
   assertAllowedCapabilityKeys,
   validateContentResourceBindingDefinition,
 } from './admin-resource-validation-shared.js';
+import { normalizeHostContentListDefinition } from './content-list-search-params.js';
 
 const adminResourcePermissionsAllowedKeys = new Set([
   'list',
@@ -16,7 +17,11 @@ const adminResourcePermissionsAllowedKeys = new Set([
   'detail',
   'history',
 ] as const);
-const adminResourceContentUiAllowedKeys = new Set(['contentType', 'bindings'] as const);
+const adminResourceContentUiAllowedKeys = new Set([
+  'contentType',
+  'bindings',
+  'hostContentList',
+] as const);
 const adminResourceContentUiBindingsAllowedKeys = new Set(['list', 'detail', 'editor'] as const);
 export const normalizeAdminResourcePermissions = (
   resourceId: string,
@@ -123,8 +128,15 @@ export const normalizeAdminResourceContentUi = (
       })()
     : undefined;
 
+  const hostContentList = normalizeHostContentListDefinition(
+    resourceId,
+    contentUi.hostContentList,
+    bindings?.list !== undefined
+  );
+
   return {
     contentType: normalizedContentType,
     bindings,
+    ...(hostContentList ? { hostContentList } : {}),
   };
 };

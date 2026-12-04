@@ -1,4 +1,9 @@
 import type { IamContentListQuery } from '@sva/core';
+import {
+  normalizeContentListSearchParam,
+  type ContentListSearchParamFormat,
+} from '@sva/plugin-sdk';
+import type { SvaMainserverProjectedPayloadField } from '@sva/sva-mainserver';
 
 /**
  * Host bindings for content types whose source of truth is the Mainserver.
@@ -8,7 +13,8 @@ import type { IamContentListQuery } from '@sva/core';
  * the REST collection segment, the read action, the upstream search model and
  * declared payload filters. Every host list, union and lookup over Mainserver
  * content types derives from here. `mainserver-content-registry.server.ts`
- * checks the table against the plugin SDK registry at startup.
+ * checks the table against the plugin SDK registry at startup, and
+ * `mainserver-content-bindings.test.ts` checks it against the Mainserver adapter's types.
  *
  * This module is client-safe: keep it free of server and plugin imports.
  */
@@ -23,12 +29,12 @@ export type MainserverPayloadFilterParam = keyof Pick<
 export type MainserverPayloadFilters = Partial<Record<MainserverPayloadFilterParam, string>>;
 
 export type MainserverPayloadFilter = Readonly<{
-  /** Query and search parameter name. */
+  /** Query and search param; the plugin declares it in `contentUi.hostContentList`. */
   param: MainserverPayloadFilterParam;
-  /** Key in the projected payload (`payload_json ->> payloadKey`). */
-  payloadKey: string;
-  /** `case_insensitive` compares trimmed lowercase text; `numeric_id` accepts digits only. */
-  format: 'case_insensitive' | 'numeric_id';
+  /** Field the adapter projects into the payload (`payload_json ->> payloadKey`). */
+  payloadKey: SvaMainserverProjectedPayloadField;
+  /** The plugin's declared format. `lowercase` filters compare case-insensitively. */
+  format: ContentListSearchParamFormat;
 }>;
 
 export type MainserverContentBinding = Readonly<{
@@ -80,9 +86,7 @@ export const mainserverContentBindings = [
     readAction: 'faq.read',
     collectionSegment: 'faqs',
     upstreamModel: 'GenericItem',
-    payloadFilters: [
-      { param: 'languageCode', payloadKey: 'languageCode', format: 'case_insensitive' },
-    ],
+    payloadFilters: [{ param: 'languageCode', payloadKey: 'languageCode', format: 'lowercase' }],
   },
   {
     contentType: 'cockpit-cards.cockpit-card',
@@ -113,7 +117,7 @@ export const mainserverContentBindings = [
     readAction: 'vouchers.read',
     collectionSegment: 'vouchers',
     upstreamModel: 'GenericItem',
-    payloadFilters: [{ param: 'poiId', payloadKey: 'pointOfInterestId', format: 'numeric_id' }],
+    payloadFilters: [{ param: 'poiId', payloadKey: 'pointOfInterestId', format: 'numeric-id' }],
   },
   { contentType: 'surveys.survey', readAction: 'surveys.read', collectionSegment: 'surveys' },
   { contentType: 'static-pages.page', readAction: 'static-pages.read' },
@@ -164,16 +168,6 @@ export const resolveMainserverContentTypeBySegment = (
   segment: string
 ): MainserverCollectionContentType | undefined => contentTypeBySegment.get(segment);
 
-const normalizePayloadFilterValue = (
-  filter: MainserverPayloadFilter,
-  value: unknown
-): string | undefined => {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (filter.format === 'numeric_id') return /^\d+$/.test(trimmed) ? trimmed : undefined;
-  return trimmed.toLowerCase() || undefined;
-};
-
 /** Reads and normalizes the payload filters declared for `contentType`; other filters are dropped. */
 export const readMainserverPayloadFilters = (
   contentType: string | undefined,
@@ -184,7 +178,7 @@ export const readMainserverPayloadFilters = (
     : undefined;
   return Object.fromEntries(
     (filters ?? []).flatMap((filter) => {
-      const value = normalizePayloadFilterValue(filter, read(filter.param));
+      const value = normalizeContentListSearchParam(filter, read(filter.param));
       return value ? [[filter.param, value]] : [];
     })
   );

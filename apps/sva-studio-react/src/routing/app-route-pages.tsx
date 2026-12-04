@@ -11,20 +11,26 @@ import {
   useMainserverPrincipalControl,
 } from './mainserver-principal-control';
 
+type PluginListView = React.ComponentType<{ principalControl?: MainserverPrincipalControlModel }>;
+
+/** Plugins that show their own list view in the host content list, by content type. */
+const pluginListViewByContentType: ReadonlyMap<string, PluginListView> = new Map(
+  studioPlugins.flatMap((plugin) =>
+    (plugin.adminResources ?? []).flatMap(({ contentUi }) => {
+      const bindingKey = contentUi?.hostContentList?.usePluginListView
+        ? contentUi.bindings?.list?.bindingKey
+        : undefined;
+      const component = plugin.viewBindings?.find(
+        (binding) => binding.bindingKey === bindingKey
+      )?.component;
+      return contentUi && component ? [[contentUi.contentType, component as PluginListView]] : [];
+    })
+  )
+);
+
 export const ContentListRoutePage = () => {
   const search = useSearch({ strict: false }) as { type?: string };
-  const listBinding =
-    search.type === 'jobs.job'
-      ? studioPlugins
-          .find((plugin) => plugin.id === 'jobs')
-          ?.viewBindings?.find((binding) => binding.bindingKey === 'jobsList')
-      : search.type === 'construction-sites.construction-site'
-        ? studioPlugins
-            .find((plugin) => plugin.id === 'construction-sites')
-            ?.viewBindings?.find((binding) => binding.bindingKey === 'constructionSitesList')
-        : undefined;
-  const PluginList = listBinding?.component as
-    React.ComponentType<{ principalControl?: MainserverPrincipalControlModel }> | undefined;
+  const PluginList = search.type ? pluginListViewByContentType.get(search.type) : undefined;
   const mutationCapabilities = useMainserverMutationCapabilities();
   const resolution = useMainserverPrincipalControl();
   const { user } = useAuth();

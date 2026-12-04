@@ -41,6 +41,7 @@ describe('pluginFaq contract', () => {
             detail: { bindingKey: 'faqDetail' },
             editor: { bindingKey: 'faqEditor' },
           },
+          hostContentList: { searchParams: [{ param: 'languageCode', format: 'lowercase' }] },
         },
       }),
     ]);

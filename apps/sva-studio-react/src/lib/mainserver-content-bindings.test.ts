@@ -1,3 +1,8 @@
+import {
+  getSvaMainserverProjectionContentType,
+  isSvaMainserverGenericItemProjectionContentType,
+  svaMainserverProjectionContentTypes,
+} from '@sva/sva-mainserver';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -27,6 +32,33 @@ describe('mainserver content bindings', () => {
     expect(new Set(segments).size).toBe(segments.length);
     expect(new Set(readActions).size).toBe(readActions.length);
     expect(new Set(dedicatedModels).size).toBe(dedicatedModels.length);
+  });
+
+  it('binds every Mainserver adapter content type, and only host-served types besides', () => {
+    const adapterContentTypes = Object.keys(svaMainserverProjectionContentTypes);
+
+    expect(
+      adapterContentTypes.filter((contentType) => !isMainserverContentType(contentType))
+    ).toEqual([]);
+    // Tours and static pages have their own adapter routes outside the projection list.
+    expect(
+      mainserverContentTypes.filter((contentType) => !adapterContentTypes.includes(contentType))
+    ).toEqual(['tours.tour', 'static-pages.page']);
+  });
+
+  it('agrees with the adapter on GenericItem types and projected payload fields', () => {
+    for (const binding of mainserverContentBindings) {
+      const adapterType = getSvaMainserverProjectionContentType(binding.contentType);
+      if (!adapterType) continue;
+      expect(binding.contentType).toSatisfy(
+        (contentType: string) =>
+          isSvaMainserverGenericItemProjectionContentType(contentType) ===
+          ('upstreamModel' in binding && binding.upstreamModel === 'GenericItem')
+      );
+      for (const filter of 'payloadFilters' in binding ? binding.payloadFilters : []) {
+        expect(adapterType.payloadFields).toContain(filter.payloadKey);
+      }
+    }
   });
 
   it('recognizes registered content types only', () => {

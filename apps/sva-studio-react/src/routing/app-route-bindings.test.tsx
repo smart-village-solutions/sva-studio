@@ -309,7 +309,24 @@ vi.mock('../lib/plugins', async () => {
     id: 'construction-sites',
     displayName: 'Construction sites',
     routes: [],
-    adminResources: [],
+    adminResources: [
+      {
+        resourceId: 'construction-sites.content',
+        basePath: 'construction-sites',
+        titleKey: 'construction-sites.navigation.title',
+        guard: 'content',
+        views: {
+          list: { bindingKey: 'content' },
+          create: { bindingKey: 'contentCreate' },
+          detail: { bindingKey: 'contentDetail' },
+        },
+        contentUi: {
+          contentType: 'construction-sites.construction-site',
+          bindings: { list: { bindingKey: 'constructionSitesList' } },
+          hostContentList: { usePluginListView: true },
+        },
+      },
+    ],
     viewBindings: [
       {
         bindingKey: 'constructionSitesList',

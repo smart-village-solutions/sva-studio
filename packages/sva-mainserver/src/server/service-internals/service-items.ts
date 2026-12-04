@@ -1,6 +1,7 @@
 import type { SvaMainserverConnectionInput, SvaMainserverGenericItemInput } from '../../types.js';
 import { toSvaMainserverError, withUpdatedPayload, type SvaMainserverListInput } from './shared.js';
 import type { ServiceContext } from './service-context.js';
+import { assertNoDedicatedRouteGenericType } from './generic-type-ownership.js';
 
 const assertNonJob = (...types: readonly string[]) => {
   if (types.includes('Job'))
@@ -65,13 +66,7 @@ export const createItemService = ({
   const createGenericItem = async (
     input: SvaMainserverConnectionInput & { readonly genericItem: SvaMainserverGenericItemInput }
   ) => {
-    assertNonJob(input.genericItem.genericType);
-    if (input.genericItem.genericType === 'Voucher')
-      throw toSvaMainserverError({
-        code: 'invalid_response',
-        message: 'voucher_dedicated_editor_required',
-        statusCode: 409,
-      });
+    assertNoDedicatedRouteGenericType(input.genericItem.genericType);
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     return genericItemOperations.writeGenericItemWithConfig(input, config);
   };
@@ -84,13 +79,7 @@ export const createItemService = ({
   ) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const current = await genericItemOperations.getGenericItemWithConfig(input, config);
-    assertNonJob(current.genericType, input.genericItem.genericType);
-    if (current.genericType === 'Voucher' || input.genericItem.genericType === 'Voucher')
-      throw toSvaMainserverError({
-        code: 'invalid_response',
-        message: 'voucher_dedicated_editor_required',
-        statusCode: 409,
-      });
+    assertNoDedicatedRouteGenericType(current.genericType, input.genericItem.genericType);
     return genericItemOperations.writeGenericItemWithConfig(
       {
         ...input,

@@ -15,6 +15,15 @@ const base = createStandardContentPluginContribution({
   listBindingKey: 'jobsList',
   detailBindingKey: 'jobsDetail',
   editorBindingKey: 'jobsEditor',
+  hostContentList: {
+    usePluginListView: true,
+    searchParams: [
+      { param: 'employmentType' },
+      { param: 'visible' },
+      { param: 'temporal' },
+      { param: 'principal', values: ['user', 'organization'] },
+    ],
+  },
 });
 const permissions = base.permissions;
 const actions = base.actions;

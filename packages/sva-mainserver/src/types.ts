@@ -18,8 +18,15 @@ export type {
 } from './types-connection.js';
 
 export type {
-  SvaMainserverProjectionContentType,
   SvaMainserverGenericItemProjectionContentType,
+  SvaMainserverOwnershipContentType,
+  SvaMainserverProjectedPayloadField,
+  SvaMainserverProjectionContentType,
+  SvaMainserverProjectionSource,
+  SvaMainserverTransferableContentType,
+} from './projection-content-types.js';
+
+export type {
   SvaMainserverGenericTypeOwnership,
   SvaMainserverProjectionListItem,
   SvaMainserverProjectionListResult,
@@ -32,7 +39,14 @@ export type {
   SvaMainserverAddressInput,
 } from './types-projection.js';
 
-export { isSvaMainserverGenericItemProjectionContentType } from './types-projection.js';
+export {
+  getSvaMainserverProjectionContentType,
+  isSvaMainserverGenericItemProjectionContentType,
+  isSvaMainserverOwnershipContentType,
+  isSvaMainserverProjectionContentType,
+  isSvaMainserverTransferableContentType,
+  svaMainserverProjectionContentTypes,
+} from './projection-content-types.js';
 
 export type {
   SvaMainserverCategoryInput,

@@ -159,13 +159,13 @@ const applyProjectionFilters = (
   }
 
   const payloadFilterMatches = text.matchAll(
-    /(LOWER\(BTRIM\()?projection\.payload_json ->> \$(\d+)::text(?:\)\))? = \$(\d+)/g
+    /(LOWER\()?BTRIM\(projection\.payload_json ->> \$(\d+)::text\)\)?\s*=\s*\$(\d+)/g
   );
   for (const [, caseInsensitive, keyIndex, valueIndex] of payloadFilterMatches) {
     const key = readNullableString(values?.[Number(keyIndex) - 1]) ?? '';
     const expected = readNullableString(values?.[Number(valueIndex) - 1]);
     const normalize = (value: string | null | undefined) =>
-      caseInsensitive ? value?.trim().toLowerCase() : value;
+      caseInsensitive ? value?.trim().toLowerCase() : value?.trim();
     rows = rows.filter((row) => normalize(readNullableString(row.payload_json[key])) === expected);
   }
   const categoryMatch = text.match(/'mainserverCategoryIds'\) \? \$(\d+)/);

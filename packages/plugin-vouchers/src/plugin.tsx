@@ -15,6 +15,7 @@ const base = createStandardContentPluginContribution({
   listBindingKey: 'vouchersList',
   detailBindingKey: 'vouchersDetail',
   editorBindingKey: 'vouchersEditor',
+  hostContentList: { searchParams: [{ param: 'poiId', format: 'numeric-id' }] },
 });
 const permissions = definePluginPermissions('vouchers', [
   ...base.permissions,

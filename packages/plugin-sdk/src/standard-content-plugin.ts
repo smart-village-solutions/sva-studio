@@ -1,5 +1,6 @@
 import { definePluginAdminResources, type AdminResourceDefinition } from './admin-resources.js';
 import { definePluginContentTypes, type ContentTypeDefinition } from './content-types.js';
+import type { AdminResourceHostContentListDefinition } from './content-list-search-params.js';
 import {
   definePluginActions,
   definePluginAuditEvents,
@@ -39,6 +40,8 @@ export type StandardContentAdminResourceOptions = Readonly<{
   detailBindingKey: string;
   editorBindingKey: string;
   basePath?: string;
+  /** How the plugin takes part in the host content list for its content type. */
+  hostContentList?: AdminResourceHostContentListDefinition;
 }>;
 
 export type StandardContentPluginContributionOptions = StandardContentAdminResourceOptions &
@@ -222,6 +225,7 @@ export const createStandardContentAdminResource = (
       detail: { bindingKey: options.detailBindingKey },
       editor: { bindingKey: options.editorBindingKey },
     },
+    ...(options.hostContentList ? { hostContentList: options.hostContentList } : {}),
   },
 });
 

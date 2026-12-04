@@ -1,9 +1,11 @@
 import { isIamContentCategoryId } from '@sva/core';
-import type {
-  AdminResourceDefinition,
-  AdminResourceListFilterCapability,
-  AdminResourceListPaginationCapability,
-  AdminResourceListCapabilities,
+import {
+  normalizeContentListSearchParam,
+  type AdminResourceDefinition,
+  type AdminResourceListFilterCapability,
+  type AdminResourceListPaginationCapability,
+  type AdminResourceListCapabilities,
+  type ContentListSearchParamDefinition,
 } from '@sva/plugin-sdk';
 
 export type AdminResourceListSortDirection = 'asc' | 'desc';
@@ -148,40 +150,43 @@ export const normalizeAdminResourceListSearch = (
   };
 };
 
-const normalizeContentFilters = (contentType: string, search: Record<string, unknown>) => {
-  const fields =
-    contentType === 'jobs.job'
-      ? ['employmentType', 'visible', 'temporal', 'principal']
-      : contentType === 'construction-sites.construction-site'
-        ? ['category', 'dateStart', 'dateEnd']
+/** Search params each plugin declares for its content type in the host content list. */
+export type ContentListSearchParamsByType = ReadonlyMap<
+  string,
+  readonly ContentListSearchParamDefinition[]
+>;
+
+export const collectContentListSearchParams = (
+  resources: readonly AdminResourceDefinition[]
+): ContentListSearchParamsByType =>
+  new Map(
+    resources.flatMap((resource) => {
+      const searchParams = resource.contentUi?.hostContentList?.searchParams;
+      return resource.contentUi && searchParams
+        ? [[resource.contentUi.contentType, searchParams] as const]
         : [];
-  return Object.fromEntries(
-    fields.flatMap((key) => {
-      const value = typeof search[key] === 'string' ? search[key].trim() : '';
-      if (!value) return [];
-      if (key === 'principal' && value !== 'user' && value !== 'organization') return [];
-      return [[key, value]];
     })
   );
-};
+
+const normalizeContentTypeSearchParams = (
+  searchParams: readonly ContentListSearchParamDefinition[],
+  search: Readonly<Record<string, unknown>>
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    searchParams.flatMap((definition) => {
+      const value = normalizeContentListSearchParam(definition, search[definition.param]);
+      return value === undefined ? [] : [[definition.param, value]];
+    })
+  );
 
 export const normalizeContentAdminResourceListSearch = (
   resource: AdminResourceDefinition,
-  search: Record<string, unknown>
+  search: Record<string, unknown>,
+  searchParamsByType: ContentListSearchParamsByType = new Map()
 ) => {
   const normalized = normalizeAdminResourceListSearch(resource, search);
   const contentType =
     resource.resourceId === 'content' && typeof search.type === 'string' ? search.type.trim() : '';
-  const languageCode =
-    contentType === 'faq.faq' && typeof search.languageCode === 'string'
-      ? search.languageCode.trim().toLowerCase()
-      : '';
-  const poiId =
-    contentType === 'vouchers.voucher' &&
-    typeof search.poiId === 'string' &&
-    /^\d+$/.test(search.poiId.trim())
-      ? search.poiId.trim()
-      : '';
   const rawCategoryId = resource.resourceId === 'content' ? search.categoryId : undefined;
   const categoryId =
     typeof rawCategoryId === 'number' || typeof rawCategoryId === 'boolean'
@@ -191,8 +196,6 @@ export const normalizeContentAdminResourceListSearch = (
     ...normalized,
     ...(isIamContentCategoryId(categoryId) ? { categoryId } : {}),
     ...(contentType === '' ? {} : { type: contentType }),
-    ...(languageCode === '' ? {} : { languageCode }),
-    ...(poiId === '' ? {} : { poiId }),
-    ...normalizeContentFilters(contentType, search),
+    ...normalizeContentTypeSearchParams(searchParamsByType.get(contentType) ?? [], search),
   };
 };

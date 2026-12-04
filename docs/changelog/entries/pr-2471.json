@@ -1,0 +1,22 @@
+{
+  "prNumber": 2471,
+  "body": "Plugins legen jetzt selbst fest, welche Filter die Inhaltsliste für ihre Inhaltstypen behält und ob sie dort ihre eigene Liste zeigen.\n\n- Der Sprachfilter für FAQ, der Ortsfilter für Gutscheine sowie die Filter für Stellenanzeigen und Baustellen kommen aus den jeweiligen Plugins.\n- Baustellen lassen sich nicht mehr als generische Inhalte übertragen.\n- FAQ-, Kachel- und Projekt-Einträge gelten als generische Inhalte, wenn ihr Plugin nicht installiert ist. Ihr Inhaber lässt sich dann nur noch über die generischen Inhalte anzeigen und übertragen.\n- Die Detailseiten von Stellenanzeigen, Gutscheinen und Baustellen zeigen die Inhaberübertragung nicht mehr als möglich an. Der Server hat sie für diese Typen schon vorher abgelehnt.",
+  "plugins": {
+    "construction-sites": {
+      "version": "0.0.2",
+      "body": "Das Plugin legt selbst fest, dass die Inhaltsliste für Baustellen seine eigene Liste mit den Filtern für Kategorie, Beginn und Ende zeigt. Die Detailseite zeigt die Inhaberübertragung nicht mehr als möglich an, weil der Server sie für Baustellen nicht unterstützt."
+    },
+    "faq": {
+      "version": "0.0.2",
+      "body": "Das Plugin legt den Sprachfilter der Inhaltsliste jetzt selbst fest. Der Filter funktioniert wie bisher und unterscheidet nicht zwischen Groß- und Kleinschreibung."
+    },
+    "jobs": {
+      "version": "0.0.2",
+      "body": "Das Plugin legt selbst fest, dass die Inhaltsliste für Stellenanzeigen seine eigene Liste mit den Filtern für Anstellungsart, Sichtbarkeit und Laufzeit zeigt. Die Detailseite zeigt die Inhaberübertragung nicht mehr als möglich an, weil der Server sie für Stellenanzeigen nicht unterstützt."
+    },
+    "vouchers": {
+      "version": "0.0.2",
+      "body": "Das Plugin legt den Ortsfilter der Inhaltsliste jetzt selbst fest. Die Detailseite zeigt die Inhaberübertragung nicht mehr als möglich an, weil der Server sie für Gutscheine nicht unterstützt."
+    }
+  }
+}

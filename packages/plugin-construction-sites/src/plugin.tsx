@@ -15,6 +15,10 @@ const base = createStandardContentPluginContribution({
   listBindingKey: 'constructionSitesList',
   detailBindingKey: 'constructionSitesDetail',
   editorBindingKey: 'constructionSitesEditor',
+  hostContentList: {
+    usePluginListView: true,
+    searchParams: [{ param: 'category' }, { param: 'dateStart' }, { param: 'dateEnd' }],
+  },
 });
 const permissions = base.permissions.filter((entry) => entry.id !== 'construction-sites.delete');
 const actions = base.actions.filter((entry) => entry.id !== 'construction-sites.delete');

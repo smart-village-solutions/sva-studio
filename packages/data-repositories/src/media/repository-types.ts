@@ -50,9 +50,14 @@ export type MediaRepository = {
     assetId: string
   ): Promise<readonly MediaVariantRecord[]>;
   upsertUploadSession(input: MediaUploadSessionRecord): Promise<void>;
+  /**
+   * Replaces the intake only if the pending session still has the key the retry decided on,
+   * or already has the target key because a concurrent identical retry moved it first.
+   */
   refreshPendingUploadSession(input: {
     readonly instanceId: string;
     readonly sessionId: string;
+    readonly expectedStorageKey: string;
     readonly storageKey: string;
     readonly expiresAt?: string;
   }): Promise<boolean>;

@@ -1,4 +1,5 @@
 import type { MediaAssetRecord, MediaUploadSessionRecord } from '@sva/data-repositories';
+import { createSdkLogger } from '@sva/server-runtime';
 import { asApiItem, createApiError, toPayloadHash } from '../shared/request-helpers.js';
 import { jsonResponse } from '../db.js';
 import type { AuthenticatedRequestContext } from '../middleware.js';
@@ -13,6 +14,8 @@ import {
 } from './http-support.js';
 
 type UploadInitialization = ReturnType<(typeof uploadInitializationSchema)['parse']>;
+
+const logger = createSdkLogger({ component: 'media-upload-preparation', level: 'info' });
 
 export const uploadFingerprint = (data: UploadInitialization): string =>
   toPayloadHash(JSON.stringify({ metadata: data.metadata, editing: data.editing }));
@@ -129,24 +132,78 @@ export const prepareExistingContentSaveUpload = async (input: {
   });
 };
 
-const retryExistingUpload = async (
+// Scanning was enabled after the first initialization: the unscanned public intake is
+// superseded. Its signed URLs cannot be revoked, so it is deleted at once, again together
+// with the other intakes once the upload ends, and finally after those URLs have expired.
+const findSupersededPublicIntake = (previousKey: string, nextKey: string): string | undefined =>
+  !isPrivateMediaStorageKey(previousKey) && isPrivateMediaStorageKey(nextKey)
+    ? previousKey
+    : undefined;
+
+// Runs before the move commits; the job skips the key while the asset still uses it.
+const scheduleSupersededIntakeCleanup = async (
   input: Parameters<typeof prepareExistingContentSaveUpload>[0],
-  asset: MediaAssetRecord,
-  uploadSession: MediaUploadSessionRecord
-): Promise<Response> => {
-  if (uploadSession.status !== 'pending') {
+  assetId: string,
+  uploadSession: MediaUploadSessionRecord,
+  upload: MediaUploadPreparation,
+  storageKey: string
+): Promise<Response | undefined> => {
+  if (!input.deps.scheduleSupersededIntakeCleanup) return undefined;
+  try {
+    await input.deps.scheduleSupersededIntakeCleanup({
+      instanceId: input.instanceId,
+      assetId,
+      uploadSessionId: uploadSession.id,
+      storageKey,
+      uploadUrlExpiresAt: upload.expiresAt,
+      requestId: getRequestId(),
+    });
+    return undefined;
+  } catch {
+    logger.error('Bereinigung des überholten Upload-Eingangs konnte nicht eingeplant werden', {
+      operation: 'media_superseded_intake_cleanup_schedule_failed',
+      instance_id: input.instanceId,
+      asset_id: assetId,
+    });
     return createApiError(
-      409,
-      'conflict',
-      'Die Upload-Session wird bereits verarbeitet oder ist abgeschlossen.',
+      503,
+      'internal_error',
+      'Der Upload kann momentan nicht erneut vorbereitet werden.',
       getRequestId(),
-      { reason: 'content_save_upload_session_not_pending' }
+      { reason: 'media_superseded_intake_cleanup_unavailable' }
     );
   }
+};
+
+const deleteSupersededIntake = async (
+  storagePort: MediaStoragePort,
+  instanceId: string,
+  assetId: string,
+  storageKey: string | undefined
+): Promise<void> => {
+  if (!storageKey) return;
+  try {
+    await storagePort.deleteObject({ instanceId, storageKey });
+  } catch {
+    // The terminal intake cleanup and the scheduled job delete it again. No key is logged.
+    logger.warn('Überholter öffentlicher Upload-Eingang konnte nicht sofort gelöscht werden', {
+      operation: 'media_superseded_intake_delete_failed',
+      instance_id: instanceId,
+      asset_id: assetId,
+    });
+  }
+};
+
+// A retry keeps a private intake private and a quarantined one scanned.
+const prepareRetryUploads = async (
+  input: Parameters<typeof prepareExistingContentSaveUpload>[0],
+  assetId: string,
+  uploadSession: MediaUploadSessionRecord
+) => {
   const storagePort = await resolveMediaStoragePort(input.deps, input.instanceId);
   const upload = await storagePort.prepareUpload({
     instanceId: input.instanceId,
-    assetId: asset.id,
+    assetId,
     uploadSessionId: uploadSession.id,
     mediaType: input.data.mediaType,
     mimeType: input.data.mimeType,
@@ -162,16 +219,59 @@ const retryExistingUpload = async (
     storagePort,
     input.data,
     input.instanceId,
-    asset.id,
+    assetId,
     uploadSession.id
   );
+  return { storagePort, upload, sourceUpload };
+};
+
+const retryExistingUpload = async (
+  input: Parameters<typeof prepareExistingContentSaveUpload>[0],
+  asset: MediaAssetRecord,
+  uploadSession: MediaUploadSessionRecord
+): Promise<Response> => {
+  if (uploadSession.status !== 'pending') {
+    return createApiError(
+      409,
+      'conflict',
+      'Die Upload-Session wird bereits verarbeitet oder ist abgeschlossen.',
+      getRequestId(),
+      { reason: 'content_save_upload_session_not_pending' }
+    );
+  }
+  const { storagePort, upload, sourceUpload } = await prepareRetryUploads(
+    input,
+    asset.id,
+    uploadSession
+  );
+  const supersededIntakeKey = findSupersededPublicIntake(
+    uploadSession.storageKey,
+    upload.storageKey
+  );
+  if (supersededIntakeKey) {
+    const unavailable = await scheduleSupersededIntakeCleanup(
+      input,
+      asset.id,
+      uploadSession,
+      upload,
+      supersededIntakeKey
+    );
+    if (unavailable) return unavailable;
+  }
   const refreshed = await input.deps.withMediaService(input.instanceId, async (service) => {
     const pending = await service.refreshPendingUploadSession({
       instanceId: input.instanceId,
       sessionId: uploadSession.id,
+      expectedStorageKey: uploadSession.storageKey,
       storageKey: upload.storageKey,
       expiresAt: upload.expiresAt,
     });
+    if (pending && supersededIntakeKey)
+      await service.upsertAsset({
+        ...asset,
+        storageKey: upload.storageKey,
+        technical: { ...asset.technical, supersededIntakeKey },
+      });
     if (pending && input.data.editing)
       await service.upsertAsset({
         ...asset,
@@ -193,6 +293,7 @@ const retryExistingUpload = async (
       { reason: 'content_save_upload_session_not_pending' }
     );
   }
+  await deleteSupersededIntake(storagePort, input.instanceId, asset.id, supersededIntakeKey);
   return jsonResponse(
     200,
     asApiItem(

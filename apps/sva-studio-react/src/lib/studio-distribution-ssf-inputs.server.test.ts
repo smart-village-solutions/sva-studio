@@ -19,6 +19,9 @@ vi.mock('@sva/auth-runtime/server', () => ({
   dsrExportStudioJobRegistration: { jobTypeId: 'studio.dsr-export' },
   mediaUploadProcessingStudioJobRegistration: { jobTypeId: 'media.process-upload' },
   mediaInventoryScanStudioJobRegistration: { jobTypeId: 'media.scan-existing' },
+  mediaSupersededIntakeCleanupStudioJobRegistration: {
+    jobTypeId: 'media.superseded-intake-cleanup',
+  },
   mediaContentSaveRecoveryStudioJobRegistration: {
     jobTypeId: 'media.content-save-recovery',
   },
@@ -112,6 +115,7 @@ describe('SSF Studio distribution inputs', () => {
       { jobTypeId: 'media.content-save-recovery' },
       { jobTypeId: 'media.process-upload' },
       { jobTypeId: 'media.scan-existing' },
+      { jobTypeId: 'media.superseded-intake-cleanup' },
     ]);
     expect(registerPluginOperationExecutionHandlersMock).toHaveBeenCalledOnce();
   });

@@ -846,6 +846,7 @@ Neu hinzugekommene Bausteine im Change `add-iam-organization-management-hierarch
    - hostseitige Media-HTTP-Endpunkte
    - interner Storage-Port und S3-/MinIO-Adapter
    - Audit, Autorisierung und Upload-Processing für Medien über den hosteigenen Studio-Job `media.process-upload` in der vorhandenen Graphile-Runtime
+   - `iam-media/superseded-intake-cleanup.ts` löscht über den hosteigenen Studio-Job `media.superseded-intake-cleanup` einen öffentlichen Upload-Eingang, den eine erneute Initialisierung in die Quarantäne verschoben hat, erst nach Ablauf seiner signierten Upload-Ziele endgültig
    - `iam-media/upload-processing-job.ts` verbindet atomare Annahme und vorhandene Jobausführung; `iam-media/processing.ts` koordiniert die Verarbeitung mit Finalisierung und Fehlerpfaden; `processing-variants.ts` erzeugt Bildvarianten und bereinigt Varianten abgelöster Claims. `storage-s3.ts` hält den Storage-Port, während `storage-s3-config.ts` die Instanz-/Umgebungskonfiguration und `storage-s3-listing.ts` die tenantgebundene Objektauflistung tragen.
    - hält `iam-media/core.ts` als schmale öffentliche Fassade; Bibliotheks-/Asset-, Upload-, Content-Save- und Referenz-Handler sowie Request-, Schema- und HTTP-Helfer liegen in fachlich getrennten Modulen
    - verbindet registrierte Assets und Bucket-Objekte über einen versionierten Storage-Key-Cursor, ohne Gesamtzählung oder vollständigen Bucket-Scan

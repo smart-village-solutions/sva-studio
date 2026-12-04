@@ -34,7 +34,8 @@ export const toMediaAssetResponse = (
       ([key]) =>
         !key.startsWith('editing') &&
         !key.startsWith('importSource') &&
-        key !== 'uploadDraftFingerprint'
+        key !== 'uploadDraftFingerprint' &&
+        key !== 'supersededIntakeKey'
     )
   );
   return {

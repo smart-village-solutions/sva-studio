@@ -35,12 +35,6 @@
         "command": "pnpm exec tsx ../../scripts/ci/run-vitest-target.ts --coverage --reporter=verbose --config vitest.config.ts --passWithNoTests"
       }
     },
-    "test:integration": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node -e \"console.log('no integration tests configured for @sva/plugin-waste-management')\""
-      }
-    },
     "test:types": {
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],

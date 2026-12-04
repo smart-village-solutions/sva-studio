@@ -23,6 +23,7 @@
 - [x] Veröffentlichung und Zurückziehen über `changeVisibility` und `tours.delete` über `destroyRecord` für `Tour` anbinden. Vorher im berechtigten Mainserver-Kontext lesen. Sichtbarkeitswechsel und Löschung anhand ihres jeweiligen Endzustands prüfen.
 - [x] Vor dem bisherigen Löschaufruf den Tourenbestand des aktiven Datenanbieters auf Mehrfachzuordnungen prüfen. Erkannte Fälle sperren und lesbare betroffene Touren verlinken. Fassade und Browsertest decken die Sperre und das Löschen von Touren mit eigenen Stationen ab.
 - [ ] Veröffentlichung, Zurückziehen und Löschung auf Studio-Staging mit dem Mainserver abnehmen.
+- [x] GPX/KML im Routenfeld von Anlage und Editor einlesen, Vorschau und explizite Übernahme prüfen und die Route über den bestehenden Speicherpfad bestätigen.
 - [ ] Inhabertransfer nach Vertragsnachweis integrieren.
 - [x] Nach Einzeländerungen prüfen, dass die gezielte Projektion `active=false, visible=true` als veröffentlicht ausweist. PATCH aktualisiert die Projektion für die betroffene Tour mit demselben Principal.
 - [ ] Namenssuche und Filter für Kategorie, Aktivität und Veröffentlichung vor der Pagination auf den vollständigen autorisierten Umfang anwenden. Streckenkarte mit dauerhaft verfügbarer strukturierter Alternative ergänzen.

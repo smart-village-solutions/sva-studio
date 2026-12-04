@@ -133,3 +133,14 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     transferContentOwnership,
   };
 };
+
+let defaultService: ReturnType<typeof createSvaMainserverService> | null = null;
+
+export const getDefaultService = () => {
+  defaultService ??= createSvaMainserverService();
+  return defaultService;
+};
+
+export const resetSvaMainserverServiceState = (): void => {
+  defaultService = null;
+};

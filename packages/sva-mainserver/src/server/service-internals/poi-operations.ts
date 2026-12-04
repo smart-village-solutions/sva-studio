@@ -116,6 +116,47 @@ const assertPoiWithoutVouchers = async (
     });
 };
 
+const listStationPoiOptions = async (
+  executeGraphqlWithConfig: GraphqlExecutor,
+  input: StationPoiOptionsInput,
+  config: SvaMainserverInstanceConfig,
+  providerId: string
+) => {
+  const { page, pageSize } = normalizeVisibleListQuery(input);
+  const response = await executeGraphqlWithConfig<{
+    readonly pointsOfInterest: readonly StationPoiRow[] | null;
+  }>(
+    {
+      ...input,
+      document: stationPoiOptionsDocument,
+      operationName: 'SvaMainserverStationPoiOptions',
+      variables: {
+        dataProviderId: providerId,
+        search: input.search,
+        ids: input.ids,
+        limit: pageSize + 1,
+        skip: (page - 1) * pageSize,
+      },
+    },
+    config
+  );
+  const items = response.pointsOfInterest ?? [];
+  const requestedIds = input.ids && new Set(input.ids);
+  const options = items
+    .slice(0, pageSize)
+    .flatMap(({ id, name, visible, dataProvider }) =>
+      id &&
+      visible === true &&
+      dataProvider?.id === providerId &&
+      (!requestedIds || requestedIds.has(id))
+        ? [{ id, name: name ?? null }]
+        : []
+    );
+  const hasNextPage =
+    items.length > pageSize && page * pageSize < MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS;
+  return toListResult({ ...input, page, pageSize }, options, hasNextPage);
+};
+
 export const createPoiOperations = (executeGraphqlWithConfig: GraphqlExecutor) => ({
   assertPoiWithoutVouchersWithConfig: (
     input: SvaMainserverConnectionInput & { poiId: string },
@@ -138,45 +179,11 @@ export const createPoiOperations = (executeGraphqlWithConfig: GraphqlExecutor) =
       mapItem: (item) => projectMediaFocus(mapPoiItem(item)),
     }),
 
-  listStationPoiOptionsWithConfig: async (
+  listStationPoiOptionsWithConfig: (
     input: StationPoiOptionsInput,
     config: SvaMainserverInstanceConfig,
     providerId: string
-  ) => {
-    const { page, pageSize } = normalizeVisibleListQuery(input);
-    const response = await executeGraphqlWithConfig<{
-      readonly pointsOfInterest: readonly StationPoiRow[] | null;
-    }>(
-      {
-        ...input,
-        document: stationPoiOptionsDocument,
-        operationName: 'SvaMainserverStationPoiOptions',
-        variables: {
-          dataProviderId: providerId,
-          search: input.search,
-          ids: input.ids,
-          limit: pageSize + 1,
-          skip: (page - 1) * pageSize,
-        },
-      },
-      config
-    );
-    const items = response.pointsOfInterest ?? [];
-    const requestedIds = input.ids && new Set(input.ids);
-    const options = items
-      .slice(0, pageSize)
-      .flatMap(({ id, name, visible, dataProvider }) =>
-        id &&
-        visible === true &&
-        dataProvider?.id === providerId &&
-        (!requestedIds || requestedIds.has(id))
-          ? [{ id, name: name ?? null }]
-          : []
-      );
-    const hasNextPage =
-      items.length > pageSize && page * pageSize < MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS;
-    return toListResult({ ...input, page, pageSize }, options, hasNextPage);
-  },
+  ) => listStationPoiOptions(executeGraphqlWithConfig, input, config, providerId),
 
   getPoiWithConfig: async (
     input: SvaMainserverConnectionInput & { readonly poiId: string },

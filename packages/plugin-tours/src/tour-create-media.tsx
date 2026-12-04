@@ -93,6 +93,16 @@ export function TourMediaFields({
   );
 }
 
+const publicLibraryImages = (items: Awaited<ReturnType<typeof listHostMediaAssets>>) =>
+  items.flatMap((item) => {
+    const url = getHostMediaAssetPersistentUrl(item);
+    return item.visibility === 'public' &&
+      item.mimeType?.startsWith('image/') &&
+      url?.startsWith('https://')
+      ? [{ name: readHostMediaAssetFileName(item) ?? item.id, url }]
+      : [];
+  });
+
 function TourImageLibrary({
   pt,
   instanceId,
@@ -119,16 +129,7 @@ function TourImageLibrary({
         instanceId,
         visibility: 'public',
       });
-      setLibrary(
-        items.flatMap((item) => {
-          const url = getHostMediaAssetPersistentUrl(item);
-          return item.visibility === 'public' &&
-            item.mimeType?.startsWith('image/') &&
-            url?.startsWith('https://')
-            ? [{ name: readHostMediaAssetFileName(item) ?? item.id, url }]
-            : [];
-        })
-      );
+      setLibrary(publicLibraryImages(items));
       setLibraryState(null);
     } catch {
       setLibraryState('error');

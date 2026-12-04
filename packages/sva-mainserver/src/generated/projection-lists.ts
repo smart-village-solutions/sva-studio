@@ -35,8 +35,8 @@ export const svaMainserverGenericItemProjectionListDocument = /* GraphQL */ `
 `;
 
 export const svaMainserverSurveyProjectionListDocument = /* GraphQL */ `
-  query SvaMainserverSurveyProjectionList($archived: Boolean, $order: SurveyPollsOrder) {
-    surveys(archived: $archived, order: $order) {
+  query SvaMainserverSurveyProjectionList($order: SurveyPollsOrder) {
+    surveys(order: $order) {
       id title status createdAt updatedAt publishedAt archivedAt visible ${provider}
     }
   }

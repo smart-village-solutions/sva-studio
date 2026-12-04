@@ -63,6 +63,14 @@ Das System SHALL einen zugänglichen Toureneditor mit Basisdaten, Route und Ort,
 - **THEN** sind die Route und Reihenfolge nach dem erneuten Laden unverändert gegenüber der gespeicherten Auswahl
 - **AND** persistierte Stationen können erst nach ausdrücklicher Bestätigung entfernt werden
 
+#### Scenario: Redaktion übernimmt einen Tourverlauf aus einer Datei
+
+- **GIVEN** die Redaktion legt eine Tour an oder bearbeitet eine bestehende Tour
+- **WHEN** sie aus einer GPX- oder KML-Datei einen zusammenhängenden Verlauf mit gültigen Koordinaten auswählt
+- **THEN** Studio zeigt die Routenpunkte zur Prüfung und übernimmt sie erst nach Bestätigung in das weiterhin manuell editierbare Routenfeld
+- **AND** erst das reguläre Speichern persistiert die Geometrie, während Länge und Stationen von der Übernahme unberührt bleiben
+- **AND** ungültige Dateien oder Dateien mit mehreren Verläufen verändern das Routenfeld nicht
+
 ### Requirement: Der Toureneditor pflegt vorhandene Touren- und Stationsfelder
 
 Der Editor SHALL vorhandene Werte für Kategorien, Adressen, Kontakt, Betreiber, Tourbild, mobile Beschreibung, Links, Tags und Barrierefreiheit anzeigen und zur Bearbeitung anbieten, sobald der jeweilige Schreibvertrag bestätigt ist. Für Stationen SHALL er originäre Stationswerte und geerbte POI-Daten unterscheidbar darstellen. Berechtigte Redakteure SHALL eine POI-Verknüpfung setzen, wechseln und lösen können.

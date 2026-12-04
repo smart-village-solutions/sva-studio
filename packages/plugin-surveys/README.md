@@ -27,7 +27,7 @@ Das im Studio geführte Survey-Zielmodell verwendet nur:
 - `ACTIVE`
 - `ARCHIVED`
 
-Zeitliche Wirkung wird über `startAt` und `endAt` modelliert. `SCHEDULED`, `ENDED` und eine redaktionelle Option `allowsMultipleSubmissionsPerDevice` gehören nicht zum Studio-Vertrag.
+Zeitliche Wirkung wird über `startAt` und `endAt` modelliert. Der Adapter übernimmt `SCHEDULED` und `ENDED` aus Mainserver-Antworten als `ACTIVE` und erhält den Zeitraum. Eine redaktionelle Option `allowsMultipleSubmissionsPerDevice` gehört nicht zum Studio-Vertrag.
 
 ## Öffentliche API
 

@@ -104,6 +104,19 @@ const diffAudio = (
     : normalized;
 };
 
+const stationPositionChanges = (stop: Stop, initial?: Stop) => {
+  if (
+    stop.latitude !== (initial?.latitude ?? '') ||
+    stop.longitude !== (initial?.longitude ?? '')
+  ) {
+    return {
+      geoLocation:
+        stop.latitude || stop.longitude ? parsePoint(stop.latitude, stop.longitude) : null,
+    };
+  }
+  return {};
+};
+
 const stationPatch = (
   form: FormData,
   stop: Stop,
@@ -120,14 +133,7 @@ const stationPatch = (
   if (stop.name !== (initial?.name ?? '')) patch.name = stop.name.trim();
   if (stop.description !== (initial?.description ?? ''))
     patch.description = stop.description.trim() || null;
-  if (
-    stop.latitude !== (initial?.latitude ?? '') ||
-    stop.longitude !== (initial?.longitude ?? '')
-  ) {
-    patch.geoLocation =
-      stop.latitude || stop.longitude ? parsePoint(stop.latitude, stop.longitude) : null;
-  }
-  return patch;
+  return { ...patch, ...stationPositionChanges(stop, initial) };
 };
 
 const tourFieldChanges = (form: FormData, initial: EditableTour) => {

@@ -12,7 +12,6 @@ import {
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
 import { useEffect, useState, type ReactNode } from 'react';
-
 import {
   audioStopKeys,
   buildTourEdit,
@@ -167,6 +166,7 @@ function EditForm(props: EditFormProps) {
   const { busy, dirty, error, submit, markChanged, referenceSyncPending } = save;
   const disabled = busy || props.lifecyclePending;
   const submitDisabled = disabled || !maySave || error === 'editConflict';
+  const fieldsDisabled = disabled || referenceSyncPending || !canEditDraft;
   return (
     <StudioDetailPageTemplate
       title={tour.name || pt('edit')}
@@ -198,10 +198,10 @@ function EditForm(props: EditFormProps) {
       >
         <TourSaveFeedback error={error} saved={saved && !dirty} pt={pt} />
         {canEditDraft ? <TourAudioReferenceStatus editor={audio} /> : null}
-        <fieldset disabled={disabled || referenceSyncPending || !canEditDraft}>
+        <fieldset disabled={fieldsDisabled}>
           <TourEditTabs
             tour={tour}
-            disabled={disabled || referenceSyncPending || !canEditDraft}
+            disabled={fieldsDisabled}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             audio={audio}

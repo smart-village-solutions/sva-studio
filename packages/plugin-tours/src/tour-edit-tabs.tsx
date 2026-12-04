@@ -41,7 +41,14 @@ export function TourEditTabs(props: TourEditTabsProps) {
       id: 'route',
       label: pt('routeAndLocation'),
       icon: 'route',
-      panel: <TourRouteFields pt={pt} initialRoute={routeValue(tour)} addresses={tour.addresses} />,
+      panel: (
+        <TourRouteFields
+          pt={pt}
+          onImport={markChanged}
+          initialRoute={routeValue(tour)}
+          addresses={tour.addresses}
+        />
+      ),
     },
     {
       id: 'stops',

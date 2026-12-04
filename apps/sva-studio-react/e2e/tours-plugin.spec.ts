@@ -11,7 +11,7 @@ import {
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('manages the tour lifecycle with the selected author', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(75_000);
   await mockSharedShellRequests(page);
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
     route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
@@ -412,6 +412,17 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await expect(
     newStation.getByRole('button', { name: 'Verknüpfter Ort', exact: true })
   ).toHaveAccessibleDescription('Alter Hafen');
+  const routeFile = page.getByLabel('Tourverlauf aus GPX oder KML laden', { exact: true });
+  const applyRoute = page.getByRole('button', { name: 'Verlauf übernehmen', exact: true });
+  await routeFile.setInputFiles({
+    name: 'tour.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      '<gpx><rte><rtept lat="52" lon="13"/><rtept lat="53" lon="14"/></rte></gpx>'
+    ),
+  });
+  await expect(page.getByRole('textbox', { name: 'Routenpunkte', exact: true })).toHaveValue('');
+  await applyRoute.click();
   const deniedEditor = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith('/44/editor') && response.status() === 403
@@ -431,6 +442,10 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
         lengthKm: 4,
         visible: false,
         categories: [{ id: '7' }],
+        geometryTourData: [
+          { latitude: 52, longitude: 13 },
+          { latitude: 53, longitude: 14 },
+        ],
         mediaContents: [
           { contentType: 'image', sourceUrl: { url: 'https://media.example.test/Tourbild.jpg' } },
         ],
@@ -483,6 +498,24 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   const reads = Promise.all([personalRead('42'), personalRead('42/editor')]);
   await actingPrincipal.selectOption('user');
   await reads;
+  await routeTab.click();
+  const routePoints = page.getByRole('textbox', { name: 'Routenpunkte', exact: true });
+  await routeFile.setInputFiles({
+    name: 'tour.kml',
+    mimeType: 'application/vnd.google-earth.kml+xml',
+    buffer: Buffer.from(
+      '<kml><Placemark><LineString><coordinates>13,52 14,53</coordinates></LineString></Placemark></kml>'
+    ),
+  });
+  await expect(page.getByRole('status').filter({ hasText: 'tour.kml' })).toContainText(
+    '2 Routenpunkte'
+  );
+  await expect(routePoints).toHaveValue('52 13\n52.5 13.3');
+  await expect(saveChanges).toBeDisabled();
+  await applyRoute.click();
+  await expect(routePoints).toBeFocused();
+  await expect(routePoints).toHaveValue('52 13\n53 14');
+  await expect(actingPrincipal).toBeDisabled();
   await stopsTab.click();
   const firstStop = page.getByRole('group', { name: 'Station 1' });
   await expect(firstStop.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Hafen');
@@ -492,9 +525,6 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await removeConfirmation.getByRole('button', { name: 'Abbrechen' }).click();
   await firstStop.getByRole('button', { name: 'Nach unten' }).press('Enter');
   await routeTab.click();
-  const routePoints = page.getByRole('textbox', { name: 'Routenpunkte', exact: true });
-  await routePoints.fill('52 13\n53 14');
-  await expect(actingPrincipal).toBeDisabled();
   await page.locator('#address-0-street').fill('Uferweg 2');
   await basisTab.click();
   await page.locator('#tour-email').fill('tour@example.org');

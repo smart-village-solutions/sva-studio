@@ -12,14 +12,7 @@ const assertNonJob = (...types: readonly string[]) => {
     });
 };
 
-export const createItemService = ({
-  loadValidatedInstanceConfig,
-  loadListCredentialMetadata,
-  loadDataProviderIdentityWithConfig,
-  poiOperations,
-  genericItemOperations,
-  genericItemVisibilityOperations,
-}: Pick<
+type ItemServiceContext = Pick<
   ServiceContext,
   | 'loadValidatedInstanceConfig'
   | 'loadListCredentialMetadata'
@@ -27,7 +20,14 @@ export const createItemService = ({
   | 'poiOperations'
   | 'genericItemOperations'
   | 'genericItemVisibilityOperations'
->) => {
+>;
+
+const createPoiReads = ({
+  loadValidatedInstanceConfig,
+  loadListCredentialMetadata,
+  loadDataProviderIdentityWithConfig,
+  poiOperations,
+}: ItemServiceContext) => {
   const listPoi = async (input: SvaMainserverListInput) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const credentialMetadata = await loadListCredentialMetadata(input);
@@ -42,7 +42,16 @@ export const createItemService = ({
     const { dataProvider } = await loadDataProviderIdentityWithConfig(input, config);
     return poiOperations.listStationPoiOptionsWithConfig(input, config, dataProvider.id);
   };
+  return { listPoi, listStationPoiOptions };
+};
 
+export const createItemService = (context: ItemServiceContext) => {
+  const {
+    loadValidatedInstanceConfig,
+    loadListCredentialMetadata,
+    genericItemOperations,
+    genericItemVisibilityOperations,
+  } = context;
   const listGenericItems = async (input: SvaMainserverListInput) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const credentialMetadata = await loadListCredentialMetadata(input);
@@ -129,8 +138,7 @@ export const createItemService = ({
   };
 
   return {
-    listPoi,
-    listStationPoiOptions,
+    ...createPoiReads(context),
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,

@@ -2,7 +2,7 @@
 
 ### Requirement: Ein Versionswähler für den Bereich App › Module
 
-Das Studio MUST auf der Modul-Übersicht und allen Modul-Detailseiten unter `/app-configuration/modules` einen Wähler „App-Version“ für die Varianten der bearbeiteten Datei anzeigen. Die Auswahl MUST für den ganzen Bereich gelten und beim Seitenwechsel innerhalb des Bereichs erhalten bleiben.
+Das Studio MUST auf der Modul-Übersicht und allen Modul-Detailseiten unter `/app-configuration/modules` einen Wähler „App-Version“ für die Varianten der bearbeiteten Datei anzeigen. Die Auswahl MUST je Konfigurationsdatei gelten und beim Seitenwechsel innerhalb des Bereichs für dieselbe Datei erhalten bleiben. Lesen und Schreiben MUST ausschließlich die Auswahl der jeweils bearbeiteten Datei verwenden.
 
 #### Scenario: Auswahl bleibt im Bereich
 
@@ -11,9 +11,16 @@ Das Studio MUST auf der Modul-Übersicht und allen Modul-Detailseiten unter `/ap
 - **THEN** zeigt der Wähler dieselbe Variante
 - **AND** bearbeitet die Seite das Dokument dieser Variante
 
+#### Scenario: Wechsel zwischen Dateien
+
+- **GIVEN** ein Redakteur hat in Wetter eine ältere Variante von `globalSettings` gewählt und zum Bearbeiten freigeschaltet
+- **WHEN** er Gutschein öffnet und zu Wetter zurückkehrt
+- **THEN** verwendet Gutschein nur die Auswahl oder den Standard aus `voucherHome` und keine Freischaltung von Wetter
+- **AND** Wetter zeigt wieder die gewählte Variante schreibgeschützt
+
 ### Requirement: Hinweis zur gewählten Version
 
-Bei der neuesten Variante MUST unter dem Wähler ein grüner Hinweis „Aktuelle Version“ mit ihrem Gültigkeitsbereich stehen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ stehen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
+Bei einer eindeutigen neuesten Variante MUST unter dem Wähler ein grüner Hinweis „Aktuelle Version“ mit ihrem Gültigkeitsbereich stehen. Bei ausschließlich unversionierter Datei MUST der Hinweis „Änderungen gelten für alle App-Versionen“ lauten. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ stehen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
 
 #### Scenario: Aktuelle Version
 
@@ -51,7 +58,7 @@ Der Wähler MUST jede Variante mit dem Bereich der App-Versionen benennen, für 
 
 ### Requirement: Standard ist die neueste Variante, die Auswahl wird nicht gespeichert
 
-Ohne Auswahl MUST die neueste Variante gelten. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
+Ohne Auswahl MUST die neueste Variante der jeweiligen Datei gelten. Bei Gleichstand auf der höchsten Nummer MUST die Mainserver-Reihenfolge maßgeblich sein. Ist sie nicht belegt, MUST die Seite eine explizite Lesewahl verlangen. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
 
 #### Scenario: Zurück nach Verlassen des Bereichs
 
@@ -61,7 +68,7 @@ Ohne Auswahl MUST die neueste Variante gelten. Die Auswahl MUST NOT in URL oder 
 
 ### Requirement: Ältere Varianten zunächst schreibgeschützt
 
-Ist eine ältere Variante gewählt, MUST die Seite den Hinweis „Ältere Version“ mit ihrem Gültigkeitsbereich zeigen und alle Felder schreibgeschützt darstellen. Erst die Aktion „Diese Version bearbeiten“ MUST die Felder freischalten; danach MUST der Hinweis „Sie bearbeiten eine ältere Version“ lauten. Ein Versionswechsel MUST die Freischaltung aufheben.
+Ist eine ältere Variante gewählt, MUST die Seite den Hinweis „Ältere Version“ mit ihrem Gültigkeitsbereich zeigen und alle Felder schreibgeschützt darstellen. Erst die Aktion „Diese Version bearbeiten“ MUST die Felder freischalten; danach MUST der Hinweis „Sie bearbeiten eine ältere Version“ lauten. Ein Versions- oder Dateiwechsel MUST die Freischaltung aufheben.
 
 #### Scenario: Ältere Variante öffnen
 
@@ -121,7 +128,7 @@ Weicht der Wert eines Felds in einer anderen auswertbaren Variante ab, MUST die 
 
 ### Requirement: Nicht lesbare Versionsnummern als Fehler der ganzen Auswahl
 
-Lässt sich eine Versionsnummer der bearbeiteten Datei nicht nach `Gem::Version` lesen, MUST der Wähler statt Bereichen einen Fehler zeigen, der die betroffene Variante nennt und erklärt, dass die App dann keine Einstellungen bekommt. Speichern MUST für diese Datei gesperrt sein, bis die Nummer korrigiert oder die Variante gelöscht ist. Doppelte Nummern MUST gekennzeichnet und nur lesend sein.
+Lässt sich eine Versionsnummer der bearbeiteten Datei nicht nach `Gem::Version` lesen, MUST der Wähler statt Bereichen einen Fehler zeigen, der die betroffene Variante nennt und erklärt, dass die App dann keine Einstellungen bekommt. Speichern MUST für diese Datei gesperrt sein, bis die Nummer korrigiert oder die Variante gelöscht ist. Doppelte Nummern MUST gekennzeichnet und nur lesend sein. Ist die höchste Nummer doppelt, MUST die Seite warnen und darf keine Bearbeitungsfreigabe für diese Varianten anbieten.
 
 #### Scenario: Nummer mit Zusatz
 

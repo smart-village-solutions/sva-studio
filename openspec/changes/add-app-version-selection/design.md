@@ -22,7 +22,7 @@ Figma „Designsystem SVA Studio“, Seite **„App · Versionen“**: https://w
 
 | Frame | Inhalt |
 | --- | --- |
-| V1 · Module – neueste Version gewählt | `Select` „App-Version“ im Seitenkopf unter der Beschreibung, Hilfetext zur Gültigkeit |
+| V1 · Module – neueste Version gewählt | `Select` „App-Version“ im Seitenkopf unter der Beschreibung, Gültigkeit im Hinweis darunter |
 | V2 · Versionsauswahl geöffnet | Optionen mit Gültigkeitsbereich |
 | V3 · Ältere Version – schreibgeschützt | `Alert` (Warning) „Ältere Version“, sekundärer Button „Diese Version bearbeiten“, tertiär „Zur neuesten Version wechseln“ |
 | V4 · Ältere Version wird bearbeitet | `Alert` (Warning) „Sie bearbeiten eine ältere Version“, Feldhinweis „In 1 anderen Version abweichend“ |
@@ -35,17 +35,18 @@ Seit dem Call am 03.12.2026: V1/V2 zeigen zusätzlich den grünen Hinweis „Akt
 
 1. **Auf allen Modulseiten (Entscheidung Philipp, Call 03.12.2026).** Der Wähler steht auf der Modul-Übersicht und allen Modul-Detailseiten und listet die Varianten der Datei, die die Seite bearbeitet (meist `globalSettings`, bei Gutschein `voucherHome`). Der Vorschlag aus dem Review #2423, ihn auf den Modulseiten wegzulassen, ist damit überholt. Startseite (#2187) und Navigation (#2183) nutzen denselben Baustein.
 2. **Gültigkeitsbereich berechnen, nicht speichern.** Reine Funktion `resolveAppVersionRanges(records)` in `packages/sva-mainserver/src/app-version-ranges.ts` (clientsicher exportiert):
-   - Vergleich genau nach `Gem::Version` (Review Daniel, #2424): Segmente an Punkten, Ziffernfolgen numerisch, Buchstaben beginnen eine Vorabversion, `-` wird wie `.pre.` gelesen. Damit gilt `2.1` = `2.1.0` und `2.1.0-beta` < `2.1.0`. Fehlende Segmente zählen als 0.
+   - Vergleich genau nach `Gem::Version` (Review Daniel, #2424): Nach RubyGems-Validierung und Normalisierung (`-` wird wie `.pre.` gelesen) in zusammenhängende Ziffern- und Buchstabenfolgen zerlegen. Ziffern numerisch und Buchstabenfolgen nach RubyGems vergleichen. Die kanonische Behandlung der Nullsegmente folgt `Gem::Version` vor dem Vorabversions-Teil und am Ende. Beispiele: `3.0.0rc1` → `3, 0, 0, rc, 1` vor Kanonisierung, `beta9` vor `beta10`, `2.1` = `2.1.0`, `2.1.0-beta` < `2.1.0`.
    - Vorabversionen zählen normal mit: Bei `2.0.0` und `2.1.0-beta` bekommt eine App 2.1.0 die Beta-Variante; ihr Bereich lautet „2.1.0-beta bis vor …“.
    - aufsteigend sortiert gilt jede Variante von ihrer Nummer bis vor die nächsthöhere; die höchste gilt „ab … (neueste)“
    - die unversionierte gilt für „Ältere Apps (ohne Version)“; gibt es keine versionierte, heißt sie „Alle App-Versionen“ und ist die neueste
-   - doppelte Nummern (nach `Gem::Version` gleich) erhalten den Zustand `duplicate`: nur lesend, Hinweis, dass die App nur eine davon nutzt
-   - **Verlässlich oder Fehler:** Lassen sich alle Nummern nach `Gem::Version` lesen, sind die Bereiche verlässlich. Ist auch nur eine Nummer nicht lesbar (z. B. `v3`, Leerzeichen in der Nummer), liefert der Mainserver für alle Anfragen `nil`. Die Funktion gibt dann `{ status: 'invalid', invalid: [ids] }` statt Bereichen zurück; die Seite zeigt einen Fehlerzustand für die ganze Auswahl und sperrt Speichern für diese Datei.
-   - Ergebnis sonst: `{ status: 'ok', ranges: [{ id, version, kind: 'newest' | 'range' | 'legacy' | 'all' | 'duplicate', from?, to? }] }`
-3. **Bereichszustand ohne Speicherung.** Ein React-Kontext `AppVersionProvider` in einer gemeinsamen Layout-Route für `/app-configuration/modules` und alle Unterseiten hält die gewählte `id` (Startseite und Navigation je eigener Provider).
+   - doppelte Nummern (nach `Gem::Version` gleich) erhalten zusätzlich `duplicate: true`, behalten ihren Bereichstyp und bleiben immer nur lesend. Bei einem Gleichstand auf der höchsten Nummer ist der erste Datensatz in derselben Reihenfolge wie bei der Mainserver-Auswahl der Standard. Die Seite kennzeichnet den Gleichstand mit einem Warnhinweis und bietet keine Freischaltung an. Ist die Reihenfolge nicht belegt, fordert sie eine explizite Lesewahl und zeigt keine Variante als maßgeblich an
+   - **Verlässlich oder Fehler:** Lassen sich alle Nummern nach `Gem::Version` lesen, sind die Bereiche verlässlich. Ist auch nur eine Nummer nicht lesbar (z. B. `v3`, eingebettete Leerzeichen), liefert der Mainserver für alle Anfragen `nil`. Die Funktion gibt dann `{ status: 'invalid', invalid: [ids] }` statt Bereichen zurück; die Seite zeigt einen Fehlerzustand für die ganze Auswahl und sperrt Speichern für diese Datei.
+   - Ergebnis sonst: `{ status: 'ok', ranges: [{ id, version, kind: 'newest' | 'range' | 'legacy' | 'all', duplicate: boolean, from?, to? }] }`
+3. **Bereichszustand ohne Speicherung.** Ein React-Kontext `AppVersionProvider` in einer gemeinsamen Layout-Route für `/app-configuration/modules` und alle Unterseiten hält die Auswahl und Freischaltung getrennt nach Dateiname (Startseite und Navigation je eigener Provider). Die Modulübersicht und die Wetterseite verwenden `globalSettings`; Gutschein verwendet `voucherHome`.
+   - Jede Seite filtert die Datensätze für ihren Dateinamen vor der Auswahl. Eine ID einer anderen Datei wird weder gelesen noch geschrieben. Beim ersten Besuch gilt der Standard der Zieldatei, beim Zurückkehren die zuvor gewählte ID dieser Datei, sofern sie weiterhin gültig ist. Fehlt die Datei, bleibt die Auswahl leer.
    - Kein URL-Parameter, kein `localStorage`, kein `sessionStorage`.
    - Neuladen, neue Anmeldung, Mandantenwechsel oder Verlassen von `/app-configuration/modules*` setzen auf die neueste Variante zurück.
-4. **Freischalten je Auswahl.** „Diese Version bearbeiten“ setzt `unlocked = true` für die aktuell gewählte ältere Variante. Ein Versionswechsel oder das Verlassen des Bereichs setzt die Freischaltung zurück. Ohne Schreibrecht der Seite gibt es die Aktion nicht.
+4. **Freischalten je Auswahl.** „Diese Version bearbeiten“ setzt `unlocked = true` für die aktuell gewählte ältere Variante. Ein Wechsel der Variante, der Datei oder das Verlassen des Bereichs setzt die Freischaltung zurück. Ohne Schreibrecht der Seite gibt es die Aktion nicht.
 5. **Wechsel gesperrt bei ungespeicherten Änderungen (Review Daniel, #2424).** Jede Aktion, die die Variante wechselt, ist dann gesperrt: der `Select` und der Button „Zur neuesten Version wechseln“ im Hinweis. Beide zeigen „Erst speichern oder Änderungen verwerfen“. Nach Speichern oder Verwerfen sind beide wieder bedienbar. Zusätzlich bleibt der bestehende Verlassen-Schutz aktiv.
 6. **Bestätigung nur bei älterer Variante.** Speichern in der neuesten Variante bleibt ohne Dialog.
 7. **Abweichungshinweis aus den gelesenen Varianten.**
@@ -59,8 +60,8 @@ Seit dem Call am 03.12.2026: V1/V2 zeigen zusätzlich den grünen Hinweis „Akt
 
 - **Seitenkopf** (Übersicht und Modul-Detailseiten), unter der Beschreibung:
   - `Select` „App-Version“, Optionen = Gültigkeitsbereiche, neueste zuerst
-  - kein Hilfetext am Wähler; die Gültigkeit steht im Hinweis darunter
-- **Neueste Variante:** `Alert` (Success) „Aktuelle Version“ mit „Änderungen gelten für die App ab {{from}} und alle künftigen Versionen.“
+  - Gültigkeit im Hinweis darunter. Bei gesperrtem Wechsel nennt der Hilfetext am Wähler den Grund
+- **Neueste Variante:** `Alert` (Success) „Aktuelle Version“ mit „Änderungen gelten für die App ab {{from}} und alle künftigen Versionen.“ Bei `kind: all` lautet der Text „Änderungen gelten für alle App-Versionen.“
 - **Ältere Variante, gesperrt:**
   - `Alert` (Warning) „Ältere Version“ mit Beschreibung des Bereichs
   - im Hinweiskasten selbst: `Button` Secondary „Diese Version bearbeiten“, `Button` Tertiary „Zur neuesten Version wechseln“

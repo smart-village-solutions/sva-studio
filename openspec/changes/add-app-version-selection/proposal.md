@@ -8,7 +8,7 @@ Im Review (#2423, 01.12.2026) wurde vorgeschlagen, den Wähler auf den Modulseit
 
 ## What Changes
 
-- **Versionswähler „App-Version“** im Seitenkopf der Modul-Übersicht und aller Modul-Detailseiten unter **Anwendungen → App → Module**; die Auswahl gilt für den ganzen Bereich. Derselbe Baustein dient später Startseite und Navigation.
+- **Versionswähler „App-Version“** im Seitenkopf der Modul-Übersicht und aller Modul-Detailseiten unter **Anwendungen → App → Module**; die Auswahl bleibt im Bereich je Konfigurationsdatei erhalten. Derselbe Baustein dient später Startseite und Navigation.
 - **Hinweis zur gewählten Version:** grün „Aktuelle Version“ bei der neuesten, gelb „Ältere Version“ bei älteren Varianten, mit den Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Hinweiskasten.
 - **Versionsregel wie im Mainserver:** Eine reine Funktion berechnet die Bereiche genau nach `Gem::Version`, einschließlich Vorabversionen wie `2.1.0-beta`. 
 - **Gültigkeit statt Nummer:** Jede Variante von `globalSettings` wird mit dem Bereich der App-Versionen benannt, für die der Mainserver sie ausliefert („App ab 3.0.0 (neueste)“, „App 2.1.0 bis vor 3.0.0“, „Ältere Apps (ohne Version)“).

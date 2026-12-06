@@ -38,7 +38,7 @@ Konflikt beim Speichern folgt Frame 04 der Seite „App · Wetter“. Smartphone
 4. **Kein Hinweis auf eine Schnittstelle:** Orte kommen aus dem Mainserver selbst.
 5. **Ein Bereich ohne Reiter.** Die Seite hat nur „Öffnungszeiten“; sie steht als `TabPanel` ohne Reiterleiste, damit sie aussieht wie die übrigen Modulseiten. Ein einzelner Reiter wäre ohne Nutzen.
 6. **Einheitliche Feldzeile (gilt für alle Modulseiten).** Jede Einstellung besteht aus Beschriftung, Feld und Hilfetext. Fehlt der Wert in der Datei, verhält sich die App so, wie es in ihrem Code festgelegt ist (siehe Tabelle „Belegter Bestand“); das Studio kennt diese Werte aus der Spec, sie stehen in keiner Datei. Die Seite zeigt dann das Badge „Nicht festgelegt“ neben der Beschriftung, das Feld zeigt dieses Verhalten und der Hilfetext nennt es, z. B. „Noch nicht festgelegt. Die App zeigt den Status dann an.“ Schalter haben keinen Zurücksetzen-Button, man schaltet einfach um. Bei Auswahl-, Zahl- und Textfeldern mit gesetztem Wert steht darunter der tertiäre Button „Festlegung entfernen“; er entfernt den Schlüssel. Zahlenfelder sind einheitlich schmal (480 px inkl. Einheit). **Nur nutzbare Aktionen** (Call 03.12.2026): Buttons erscheinen nur, wenn sie gerade nutzbar sind; Felder ohne Schreibrecht oder in gesperrter Version bleiben sichtbar und ausgegraut (wie `add-app-weather-configuration`, Entscheidung 15).
-7. **Formular auf Weiß (Call 03.12.2026).** Unter den Reitern liegt die graue Fläche (`TabPanel`), darin eine weiße Karte (`Card`) mit Titel, Beschreibung und allen Feldern, wie im Live-Studio beim Abfallkalender. Titel und Beschreibung stehen nur in der Karte, nicht zusätzlich auf der grauen Fläche.
+7. **Formular auf Weiß (Call 03.12.2026).** Auf der grauen Fläche (`TabPanel` ohne Reiterleiste) liegt eine weiße Karte (`Card`) mit Titel, Beschreibung und allen Feldern, wie im Live-Studio beim Abfallkalender. Titel und Beschreibung stehen nur in der Karte, nicht zusätzlich auf der grauen Fläche.
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
@@ -70,7 +70,7 @@ placesOpenStatus, placesGroupOpeningTimes
 Detailseite `/app-configuration/modules/places` mit Formular `apps/sva-studio-react/src/routes/app-configuration/-places-form.tsx` (technisch wie `-weather-form.tsx`).
 
 1. Breadcrumb „Anwendungen / App / Module“, `StudioPageTitle` „Orte“ (ohne Schreibrecht: „Orte ansehen“) mit Hilfe-Symbol, Beschreibung „Legt fest, wie die App Öffnungszeiten in der Ortsansicht darstellt.“.
-2. Bereich **Öffnungszeiten** (`TabPanel` ohne Reiterleiste, mit Titel und Erklärsatz) mit zwei Optionszeilen (`Switch` Layout=Control + Titel + Beschreibung), je mit Badge „Nicht festgelegt“ bei fehlendem Wert; ohne Zurücksetzen-Button.
+2. Bereich **Öffnungszeiten** als graues `TabPanel` ohne Reiterleiste. Die weiße `Card` darin enthält Titel, Erklärsatz und zwei Optionszeilen (`Switch` Layout=Control + Titel + Beschreibung), je mit Badge „Nicht festgelegt“ bei fehlendem Wert; ohne Zurücksetzen-Button.
 3. Speicherleiste mit Statuszeile und „Einstellungen speichern“ bzw. „Abgleich bestätigen“.
 
 Texte unter `interfaces.appConfiguration.places.*` in DE und EN.

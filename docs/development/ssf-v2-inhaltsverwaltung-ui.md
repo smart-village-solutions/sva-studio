@@ -75,8 +75,12 @@ either text section without navigating away or saving the draft. Each legal text
 can be opened separately. Validation opens the affected group before focusing the
 invalid field.
 
-Appearance pairs each logo or icon with its own alternative text and reset. Staff
-copy is grouped by where it appears (start page, system load and new conversation).
+Tenant Appearance and the shared tenant template provide a logo URL and alternative
+text. Tenants can reset both fields together to the template values. The Installation
+tab provides separate controls for the logo URL, logo alternative text and browser
+favicon URL. Guest language icons are configured with the language metadata.
+
+Staff copy is grouped by where it appears (start page, system load and new conversation).
 Question-specific controls remain inside each feedback question. The notice and
 submit label belong to the end of the questionnaire. In installation content,
 staff can distinguish copy for the public start page from copy for the login page.

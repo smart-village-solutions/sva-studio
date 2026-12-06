@@ -30,7 +30,7 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 `-events-form.tsx` nach Figma-Seite „App · Events“ (Frames 01–05); Komponenten nur aus `@sva/studio-ui-react`.
+- [ ] 3.1 `-events-form.tsx` nach Figma-Seite „App · Events“ (Ansichten aus „Gestaltungsvorlage“, einschließlich „Smartphone“ und „Ältere Version“); Komponenten nur aus `@sva/studio-ui-react`.
 - [ ] 3.2 Tabs mit erhaltenem Zustand und Fehlermarkierung am Tab.
 - [ ] 3.3 Geführte Auswahl „Veranstaltung melden“ (Entscheidung 4) mit Validierung.
 - [ ] 3.4 `formIntroText`: Text mit Absätzen; HTML-Bestand schreibgeschützt mit „Ersetzen“.
@@ -46,5 +46,5 @@
 ## 5. Nachweise
 
 - [ ] 5.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-events-configuration --strict`.
-- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Tabs, Radios, Schalter) und Smartphone-Ansicht (Frame „06 · Smartphone“: Auswahlfeld statt Reitern).
+- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Tabs, Radios, Schalter) und Smartphone-Ansicht (Frame „Smartphone“: Auswahlfeld statt Reitern).
 - [ ] 5.3 Abnahme auf Dev: (a) Speicherung per Readback, (b) App-Wirkung in einer Test-App (Umschalter, Tagesliste, Punkte, Termine, Melde-Button oben/unten, Link und Formular), (c) fachliche Abnahme durch Carsten.

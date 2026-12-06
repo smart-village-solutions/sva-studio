@@ -15,19 +15,15 @@ import type {
   SvaMainserverSurveyListInput,
   SvaMainserverSaveCategoryInput,
 } from '../types.js';
-import { createSvaMainserverService } from './service-internals/service-factory.js';
+import { getDefaultService } from './service-internals/service-factory.js';
 import type { VoucherInput } from '../types-vouchers.js';
-export { createSvaMainserverService } from './service-internals/service-factory.js';
+export {
+  createSvaMainserverService,
+  resetSvaMainserverServiceState,
+} from './service-internals/service-factory.js';
 export type { SvaMainserverServiceOptions } from './service-internals/service-factory.js';
 
-let defaultService: ReturnType<typeof createSvaMainserverService> | null = null;
-
-const getDefaultService = () => {
-  defaultService ??= createSvaMainserverService();
-  return defaultService;
-};
-
-type DefaultService = ReturnType<typeof createSvaMainserverService>;
+type DefaultService = ReturnType<typeof getDefaultService>;
 export const getSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['getConstructionSite']>
 ) => getDefaultService().getConstructionSite(...args);
@@ -90,10 +86,6 @@ export const writeSvaMainserverVoucher = (
     siblingIdentities?: Readonly<Record<string, string>>;
   }
 ) => getDefaultService().writeVoucher(input);
-
-export const resetSvaMainserverServiceState = (): void => {
-  defaultService = null;
-};
 
 export const getSvaMainserverConnectionStatus = (input: SvaMainserverConnectionInput) =>
   getDefaultService().getConnectionStatus(input);
@@ -190,6 +182,10 @@ export const deleteSvaMainserverEvent = (
 export const listSvaMainserverPoi = (
   input: SvaMainserverConnectionInput & SvaMainserverListQuery
 ) => getDefaultService().listPoi(input);
+
+export const listSvaMainserverStationPoiOptions = (
+  input: Parameters<DefaultService['listStationPoiOptions']>[0]
+) => getDefaultService().listStationPoiOptions(input);
 
 export const listSvaMainserverGenericItems = (
   input: SvaMainserverConnectionInput & SvaMainserverListQuery

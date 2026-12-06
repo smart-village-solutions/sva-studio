@@ -38,45 +38,6 @@ vi.mock('@sva/plugin-sdk', () => ({
 
 vi.mock('@sva/studio-ui-react', async () => ({
   ...(await vi.importActual<typeof import('@sva/studio-ui-react')>('@sva/studio-ui-react')),
-  StudioDestructiveActionDialog: ({
-    open,
-    title,
-    description,
-    confirmLabel,
-    cancelLabel,
-    onConfirm,
-    onCancel,
-    pending,
-    confirmDisabled,
-    errorMessage,
-    children,
-  }: {
-    readonly open: boolean;
-    readonly title: React.ReactNode;
-    readonly description: React.ReactNode;
-    readonly confirmLabel: React.ReactNode;
-    readonly cancelLabel: React.ReactNode;
-    readonly onConfirm: () => void;
-    readonly onCancel: () => void;
-    readonly pending?: boolean;
-    readonly confirmDisabled?: boolean;
-    readonly errorMessage?: React.ReactNode;
-    readonly children?: React.ReactNode;
-  }) =>
-    open ? (
-      <div role="alertdialog">
-        <div>{title}</div>
-        <div>{description}</div>
-        {children}
-        {errorMessage ? <div role="alert">{errorMessage}</div> : null}
-        <button type="button" disabled={pending} onClick={onCancel}>
-          {cancelLabel}
-        </button>
-        <button type="button" disabled={pending || confirmDisabled} onClick={onConfirm}>
-          {confirmLabel}
-        </button>
-      </div>
-    ) : null,
   Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
   Select: (props: React.ComponentProps<'select'>) => <select {...props} />,
   Dialog: ({ open, children }: { readonly open?: boolean; readonly children: React.ReactNode }) =>
@@ -384,8 +345,9 @@ describe('WasteMasterDataFractionsContent', () => {
 
     expect(onOpenCreateFraction).toHaveBeenCalledTimes(0);
     expect(onOpenEditFraction).toHaveBeenCalledWith(fraction);
-    expect(screen.getByRole('button', { name: 'filters.reset' })).toBeTruthy();
-    expect(screen.getByText('masterData.fractions.deleteDialog.title')).toBeTruthy();
+    expect(
+      screen.getByRole('alertdialog', { name: 'masterData.fractions.deleteDialog.title' })
+    ).toBeTruthy();
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'masterData.fractions.deleteOptions.confirm.detach',

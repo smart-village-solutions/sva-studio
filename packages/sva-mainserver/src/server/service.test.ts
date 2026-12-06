@@ -1,5 +1,7 @@
 // fallow-ignore-file code-duplication
+import { buildClientSchema, parse, validate, type IntrospectionQuery } from 'graphql';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import mainserverSchemaSnapshot from '../generated/schema.snapshot.json';
 import { jobFixture } from './jobs-test-fixture.js';
 
 const state = vi.hoisted(() => ({
@@ -3715,6 +3717,110 @@ describe('createSvaMainserverService', () => {
         expect.objectContaining({ id: 'poi-visible', visible: true }),
         expect.objectContaining({ id: 'poi-hidden', visible: false }),
       ]),
+    });
+  });
+
+  it('searches and pages station options upstream and drops unpublished and foreign places', async () => {
+    const dataProvider = { id: 'provider-1' };
+    const visible = { id: '37', name: 'Kirche', dataProvider, visible: true };
+    const hidden = { id: '38', name: 'Nicht veröffentlicht', dataProvider, visible: false };
+    const foreign = {
+      id: '39',
+      name: 'Anderer Anbieter',
+      dataProvider: { id: 'provider-2' },
+      visible: true,
+    };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(createJsonResponse(200, { access_token: 'token-1', expires_in: 120 }))
+      .mockResolvedValueOnce(createJsonResponse(200, { data_provider: dataProvider }))
+      .mockResolvedValueOnce(
+        createJsonResponse(200, {
+          data: { pointsOfInterest: [visible, hidden, foreign, ...Array(23).fill(hidden)] },
+        })
+      );
+    const service = createSvaMainserverService({
+      loadInstanceConfig: async () => baseConfig,
+      readCredentials: async () => ({ apiKey: 'key-1', apiSecret: 'secret-1' }),
+      fetchImpl,
+    });
+
+    await expect(
+      service.listStationPoiOptions({
+        instanceId: 'instance-1',
+        keycloakSubject: 'user-1',
+        page: 2,
+        pageSize: 25,
+        search: 'Kirche',
+      })
+    ).resolves.toEqual({
+      data: [{ id: '37', name: 'Kirche' }],
+      pagination: { page: 2, pageSize: 25, hasNextPage: true },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const request = JSON.parse(String(fetchImpl.mock.calls[2]?.[1]?.body)) as {
+      operationName: string;
+      variables: unknown;
+      query: string;
+    };
+    expect(request.operationName).toBe('SvaMainserverStationPoiOptions');
+    expect(request.variables).toEqual({
+      dataProviderId: 'provider-1',
+      search: 'Kirche',
+      skip: 25,
+      limit: 26,
+    });
+    expect(request.query).toContain('id name visible dataProvider { id }');
+    expect(request.query).not.toContain('mediaContents');
+    const schema = buildClientSchema(mainserverSchemaSnapshot.data as IntrospectionQuery);
+    expect(validate(schema, parse(request.query))).toEqual([]);
+  });
+
+  it('bounds stored station POI lookup to the requested IDs and excludes hidden or foreign places', async () => {
+    const dataProvider = { id: 'provider-1' };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(createJsonResponse(200, { access_token: 'token-1', expires_in: 120 }))
+      .mockResolvedValueOnce(createJsonResponse(200, { data_provider: dataProvider }))
+      .mockResolvedValueOnce(
+        createJsonResponse(200, {
+          data: {
+            pointsOfInterest: [
+              { id: '431', name: 'Kirche', visible: true, dataProvider },
+              { id: '819', name: 'Entwurf', visible: false, dataProvider },
+              { id: '901', name: 'Fremder Ort', visible: true, dataProvider: { id: 'provider-2' } },
+              { id: '999', name: 'Nicht verknüpft', visible: true, dataProvider },
+            ],
+          },
+        })
+      );
+    const service = createSvaMainserverService({
+      loadInstanceConfig: async () => baseConfig,
+      readCredentials: async () => ({ apiKey: 'key-1', apiSecret: 'secret-1' }),
+      fetchImpl,
+    });
+
+    await expect(
+      service.listStationPoiOptions({
+        instanceId: 'instance-1',
+        keycloakSubject: 'user-1',
+        page: 2,
+        pageSize: 100,
+        ids: ['431', '819', '901'],
+      })
+    ).resolves.toEqual({
+      data: [{ id: '431', name: 'Kirche' }],
+      pagination: { page: 2, pageSize: 100, hasNextPage: false },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const request = JSON.parse(String(fetchImpl.mock.calls[2]?.[1]?.body)) as {
+      variables: unknown;
+    };
+    expect(request.variables).toEqual({
+      dataProviderId: 'provider-1',
+      ids: ['431', '819', '901'],
+      skip: 100,
+      limit: 101,
     });
   });
 

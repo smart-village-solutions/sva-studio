@@ -11,7 +11,7 @@ export const mediaENResources = {
       'Paste the direct link to the image. You can add further image details in the content after confirming.',
     url: 'Image URL',
     urlUpgradedToHttps: 'The URL was upgraded to HTTPS.',
-    urlInsecureHttp: 'This HTTP address is unencrypted. Your browser may block the image.',
+    urlInsecureHttp: 'This HTTP address is unencrypted. Your browser may block the file.',
     urlHttpsUnavailable: 'No working HTTPS version was found. Please use a complete image link.',
     urlInvalid: 'The URL is invalid or not suitable for permanent storage.',
     preview: 'Linked image preview',

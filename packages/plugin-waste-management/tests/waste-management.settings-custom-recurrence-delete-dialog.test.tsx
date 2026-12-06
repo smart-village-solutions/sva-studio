@@ -9,35 +9,9 @@ vi.mock('@sva/plugin-sdk', () => ({
     variables ? `${key}:${JSON.stringify(variables)}` : key,
 }));
 
-vi.mock('@sva/studio-ui-react', () => ({
-  StudioDestructiveActionDialog: ({
-    children,
-    open,
-    title,
-    description,
-    confirmLabel,
-    cancelLabel,
-    onConfirm,
-    onCancel,
-  }: {
-    readonly children: React.ReactNode;
-    readonly open: boolean;
-    readonly title: React.ReactNode;
-    readonly description: React.ReactNode;
-    readonly confirmLabel: React.ReactNode;
-    readonly cancelLabel: React.ReactNode;
-    readonly onConfirm: () => void;
-    readonly onCancel: () => void;
-  }) =>
-    open ? (
-      <div role="alertdialog">
-        <div>{title}</div>
-        <div>{description}</div>
-        {children}
-        <button onClick={onCancel}>{cancelLabel}</button>
-        <button onClick={onConfirm}>{confirmLabel}</button>
-      </div>
-    ) : null,
+vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
+  StudioDestructiveActionDialog: (await importOriginal<typeof import('@sva/studio-ui-react')>())
+    .StudioDestructiveActionDialog,
   Select: ({ id, value, onChange, children }: React.ComponentProps<'select'>) => (
     <select id={id} value={value} onChange={onChange}>
       {children}

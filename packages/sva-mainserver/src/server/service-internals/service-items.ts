@@ -1,4 +1,5 @@
 import type { SvaMainserverConnectionInput, SvaMainserverGenericItemInput } from '../../types.js';
+import type { StationPoiOptionsInput } from './poi-operations.js';
 import { toSvaMainserverError, withUpdatedPayload, type SvaMainserverListInput } from './shared.js';
 import type { ServiceContext } from './service-context.js';
 
@@ -11,20 +12,22 @@ const assertNonJob = (...types: readonly string[]) => {
     });
 };
 
-export const createItemService = ({
-  loadValidatedInstanceConfig,
-  loadListCredentialMetadata,
-  poiOperations,
-  genericItemOperations,
-  genericItemVisibilityOperations,
-}: Pick<
+type ItemServiceContext = Pick<
   ServiceContext,
   | 'loadValidatedInstanceConfig'
   | 'loadListCredentialMetadata'
+  | 'loadDataProviderIdentityWithConfig'
   | 'poiOperations'
   | 'genericItemOperations'
   | 'genericItemVisibilityOperations'
->) => {
+>;
+
+const createPoiReads = ({
+  loadValidatedInstanceConfig,
+  loadListCredentialMetadata,
+  loadDataProviderIdentityWithConfig,
+  poiOperations,
+}: ItemServiceContext) => {
   const listPoi = async (input: SvaMainserverListInput) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const credentialMetadata = await loadListCredentialMetadata(input);
@@ -34,6 +37,21 @@ export const createItemService = ({
     };
   };
 
+  const listStationPoiOptions = async (input: StationPoiOptionsInput) => {
+    const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
+    const { dataProvider } = await loadDataProviderIdentityWithConfig(input, config);
+    return poiOperations.listStationPoiOptionsWithConfig(input, config, dataProvider.id);
+  };
+  return { listPoi, listStationPoiOptions };
+};
+
+export const createItemService = (context: ItemServiceContext) => {
+  const {
+    loadValidatedInstanceConfig,
+    loadListCredentialMetadata,
+    genericItemOperations,
+    genericItemVisibilityOperations,
+  } = context;
   const listGenericItems = async (input: SvaMainserverListInput) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const credentialMetadata = await loadListCredentialMetadata(input);
@@ -120,7 +138,7 @@ export const createItemService = ({
   };
 
   return {
-    listPoi,
+    ...createPoiReads(context),
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,

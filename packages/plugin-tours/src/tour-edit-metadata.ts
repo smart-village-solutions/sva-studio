@@ -105,13 +105,13 @@ const tourAddressChanges = (form: FormData, addresses?: readonly TourAddress[]) 
   return changes.length > 0 ? changes : undefined;
 };
 
-const imageChanges = (form: FormData, image: TourMetadata['tourImage']) => {
+export const imageChanges = (form: FormData, image: TourMetadata['tourImage'], prefix = '') => {
   if (image === undefined) return undefined;
-  if (form.has('clearTourImage')) return image === null ? undefined : null;
+  if (form.has(`${prefix}clearTourImage`)) return image === null ? undefined : null;
   const previousUrl = image?.sourceUrl?.url;
-  const url = fieldChange(form, 'media', previousUrl);
-  const captionText = fieldChange(form, 'caption', image?.captionText);
-  const copyright = fieldChange(form, 'copyright', image?.copyright);
+  const url = fieldChange(form, `${prefix}media`, previousUrl);
+  const captionText = fieldChange(form, `${prefix}caption`, image?.captionText);
+  const copyright = fieldChange(form, `${prefix}copyright`, image?.copyright);
   if (url === undefined && captionText === undefined && copyright === undefined) return undefined;
   if (url === null && previousUrl) return null;
   if (!image && !url) throw new Error('imageUrlInvalid');

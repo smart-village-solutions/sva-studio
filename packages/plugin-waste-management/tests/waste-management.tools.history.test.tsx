@@ -33,7 +33,9 @@ vi.mock('../src/waste-management.page.support.js', () => ({
   toJobStatusTone: (value?: string | null) => `tone:${value ?? 'none'}`,
 }));
 
-vi.mock('@sva/studio-ui-react', () => ({
+vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
+  StudioDestructiveActionDialog: (await importOriginal<typeof import('@sva/studio-ui-react')>())
+    .StudioDestructiveActionDialog,
   Badge: ({
     children,
     variant,
@@ -46,40 +48,6 @@ vi.mock('@sva/studio-ui-react', () => ({
     </span>
   ),
   Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
-  StudioDestructiveActionDialog: ({
-    open,
-    title,
-    description,
-    confirmLabel,
-    cancelLabel,
-    onConfirm,
-    onCancel,
-    pending,
-    errorMessage,
-  }: {
-    readonly open: boolean;
-    readonly title: React.ReactNode;
-    readonly description: React.ReactNode;
-    readonly confirmLabel: React.ReactNode;
-    readonly cancelLabel: React.ReactNode;
-    readonly onConfirm: () => void;
-    readonly onCancel: () => void;
-    readonly pending?: boolean;
-    readonly errorMessage?: React.ReactNode;
-  }) =>
-    open ? (
-      <div role="alertdialog">
-        <div>{title}</div>
-        <div>{description}</div>
-        {errorMessage ? <div role="alert">{errorMessage}</div> : null}
-        <button disabled={pending} onClick={onCancel}>
-          {cancelLabel}
-        </button>
-        <button disabled={pending} onClick={onConfirm}>
-          {confirmLabel}
-        </button>
-      </div>
-    ) : null,
   StudioEmptyState: ({ children }: { readonly children: React.ReactNode }) => (
     <div data-testid="empty-state">{children}</div>
   ),
@@ -121,6 +89,27 @@ describe('WasteToolsHistory', () => {
   afterEach(() => {
     cleanup();
   });
+
+  const renderDeletableHistory = (onDeleteEntry: (jobId: string) => Promise<boolean>) =>
+    render(
+      <WasteToolsHistory
+        lastJob={null}
+        technicalHistory={
+          [
+            {
+              id: 'entry-5',
+              eventType: 'import.failed',
+              outcome: 'failure',
+              occurredAt: '2026-05-10T13:00:00.000Z',
+              jobId: 'job-10',
+              jobTypeId: 'waste-management.import-data',
+            },
+          ] as never
+        }
+        canDeleteHistoryEntries
+        onDeleteEntry={onDeleteEntry}
+      />
+    );
 
   it('renders empty history and no job action when no job exists yet', () => {
     render(<WasteToolsHistory lastJob={null} technicalHistory={[]} />);
@@ -388,26 +377,7 @@ describe('WasteToolsHistory', () => {
   });
 
   it('keeps the history deletion dialog open with a persistent error', async () => {
-    const onDeleteEntry = vi.fn(async () => false);
-    render(
-      <WasteToolsHistory
-        lastJob={null}
-        technicalHistory={
-          [
-            {
-              id: 'entry-5',
-              eventType: 'import.failed',
-              outcome: 'failure',
-              occurredAt: '2026-05-10T13:00:00.000Z',
-              jobId: 'job-10',
-              jobTypeId: 'waste-management.import-data',
-            },
-          ] as never
-        }
-        canDeleteHistoryEntries
-        onDeleteEntry={onDeleteEntry}
-      />
-    );
+    renderDeletableHistory(vi.fn(async () => false));
 
     fireEvent.click(screen.getByRole('button', { name: 'tools.meta.historyDeleteAction' }));
     fireEvent.click(screen.getByRole('button', { name: 'tools.meta.historyDeleteConfirm' }));
@@ -416,6 +386,50 @@ describe('WasteToolsHistory', () => {
       expect(screen.getByRole('alert').textContent).toBe('tools.messages.historyDeleteError')
     );
     expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+
+  it('dismisses the history deletion dialog with Escape and restores focus to its trigger', async () => {
+    const onDeleteEntry = vi.fn(async () => true);
+    renderDeletableHistory(onDeleteEntry);
+    const trigger = screen.getByRole('button', { name: 'tools.meta.historyDeleteAction' });
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('alertdialog', { name: 'tools.meta.historyDeleteTitle' }), {
+      key: 'Escape',
+    });
+
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(onDeleteEntry).not.toHaveBeenCalled();
+  });
+
+  it('suppresses confirm, cancel and Escape while the history deletion is pending', async () => {
+    let resolveDelete: (deleted: boolean) => void = () => undefined;
+    const onDeleteEntry = vi.fn(() => new Promise<boolean>((resolve) => (resolveDelete = resolve)));
+    renderDeletableHistory(onDeleteEntry);
+
+    fireEvent.click(screen.getByRole('button', { name: 'tools.meta.historyDeleteAction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'tools.meta.historyDeleteConfirm' }));
+
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'tools.meta.historyDeleteTitle',
+    });
+    const pendingConfirm = await screen.findByRole('button', { name: 'common.deleting' });
+    expect(dialog.getAttribute('aria-busy')).toBe('true');
+    expect((pendingConfirm as HTMLButtonElement).disabled).toBe(true);
+    const pendingCancel = screen.getByRole('button', {
+      name: 'tools.meta.historyDeleteCancel',
+    }) as HTMLButtonElement;
+    expect(pendingCancel.disabled).toBe(true);
+    fireEvent.click(pendingConfirm);
+    fireEvent.click(pendingCancel);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(onDeleteEntry).toHaveBeenCalledTimes(1);
+
+    resolveDelete(true);
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
   it('uses the latest persisted technical job after a page reload', () => {

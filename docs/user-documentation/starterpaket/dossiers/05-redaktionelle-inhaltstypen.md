@@ -44,7 +44,7 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 ## `tours.content.create` – Tourenentwurf anlegen
 
 - **Route:** `/admin/tours/new`. Sie brauchen das Recht **Touren anlegen** und einen bereiten Mainserver-Kontext unter **Anlegen als**.
-- **Ablauf:** Geben Sie Name und Länge in Kilometern ein. Ergänzen Sie bei Bedarf Beschreibung, Kategorie, Ort, Kontaktdaten, Betreiber, Routenpunkte, Stationen und einen Bildlink. Die Stationsliste lässt sich auch per Tastatur sortieren.
+- **Ablauf:** Geben Sie Name und Länge in Kilometern ein. Wählen Sie bei Bedarf eine Kategorie über das Suchfeld. Ergänzen Sie Beschreibung, Ort, Kontaktdaten, Betreiber, Routenpunkte, Stationen und ein Tourbild. Die Stationsliste lässt sich auch per Tastatur sortieren. Den verknüpften Ort und das eigene Stationsbild können Sie bereits beim Anlegen einer Station setzen.
 - **Speichern:** **Als Entwurf speichern** legt die Tour unveröffentlicht an und öffnet die gespeicherte Tour. Studio zeigt den Vorgang in der Historie an.
 
 ## `tours.content.detail` – Bestehende Tour bearbeiten
@@ -53,8 +53,9 @@ sich im Formular korrigieren; betroffene geschlossene Bereiche werden dafür ge�
 - Ändern Sie Name, Länge, Beschreibung oder Routenpunkte. Leeren Sie das Feld **Routenpunkte**, um die bisherige Route zu entfernen.
 - Beim Anlegen und unter **Route und Ort** im Editor können Sie einen Verlauf aus einer GPX- oder KML-Datei laden. Prüfen Sie die Punkte, wählen Sie **Verlauf übernehmen** und speichern Sie die Tour. Unterstützt wird ein zusammenhängender Verlauf mit 2 bis 10.000 Punkten und bis zu 5 MiB Dateigröße. KML-Dateien müssen den Verlauf als Linie (`LineString`) enthalten. Länge und Stationen werden durch den Import nicht geändert.
 - Ergänzen und bearbeiten Sie Stationen oder verschieben Sie sie mit **Nach oben** und **Nach unten**. Bestätigen Sie das Entfernen einer vorhandenen Station. Die Änderung wird erst beim Speichern übernommen.
+- Suchen Sie unter **Verknüpfter Ort** nach einem Ort oder lösen Sie die Verbindung mit **Ortsverknüpfung entfernen**. Unter **Eigenes Stationsbild** können Sie eine HTTPS-Adresse eintragen, nach einem öffentlichen Bild aus der Mediathek suchen oder das aktuelle Bild entfernen. Bei verknüpften Stationen kann die App weiterhin Bilder des Orts anzeigen.
 - **Änderungen speichern** zeigt den gesicherten Stand. Beim Verlassen schützt Studio offene Eingaben. Falls jemand die Tour inzwischen geändert hat, öffnen Sie die aktuelle Fassung erneut.
-- Im Toureneditor können Sie Kategorien, Adressen, Kontaktdaten, Betreibername und das primäre Tourbild bearbeiten. Historische Kategorien werden angezeigt. Beim Bearbeiten des Tourbilds bleiben Audio und weitere Medien erhalten.
+- Im Toureneditor können Sie mehrere bearbeitbare Kategorien über das Suchfeld hinzufügen oder entfernen. Historische und schreibgeschützte Kategorien stehen separat. Auch für das Tourbild können Sie die Mediathek durchsuchen. Beim Bearbeiten des Tourbilds bleiben Audio und weitere Medien erhalten.
 
 ## Touren veröffentlichen, zurückziehen und löschen
 

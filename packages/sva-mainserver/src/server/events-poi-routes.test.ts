@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   getSvaMainserverEventDetail: vi.fn(),
   deleteSvaMainserverEvent: vi.fn(),
   listSvaMainserverPoi: vi.fn(),
+  listSvaMainserverStationPoiOptions: vi.fn(),
   getSvaMainserverPoiDetail: vi.fn(),
   deleteSvaMainserverPoi: vi.fn(),
   loggerInfo: vi.fn(),
@@ -93,6 +94,7 @@ vi.mock('./service.js', () => ({
   getSvaMainserverEventDetail: state.getSvaMainserverEventDetail,
   deleteSvaMainserverEvent: state.deleteSvaMainserverEvent,
   listSvaMainserverPoi: state.listSvaMainserverPoi,
+  listSvaMainserverStationPoiOptions: state.listSvaMainserverStationPoiOptions,
   getSvaMainserverPoiDetail: state.getSvaMainserverPoiDetail,
   deleteSvaMainserverPoi: state.deleteSvaMainserverPoi,
 }));
@@ -279,6 +281,76 @@ describe('mainserver content route contracts', () => {
       page: 1,
       pageSize: 25,
     });
+  });
+
+  it('uses the explicit acting principal for places offered to tour stations', async () => {
+    mockAuthorizedMutation();
+    const optionsPage = {
+      data: [{ id: 'poi-1', name: 'Kirche' }],
+      pagination: { page: 2, pageSize: 25, hasNextPage: false },
+    };
+    state.listSvaMainserverStationPoiOptions.mockResolvedValue(optionsPage);
+    const url =
+      'https://studio.test/api/v1/mainserver/poi?selection=station&page=2&search=%20Kirche%20';
+    const missingPrincipal = await dispatchSvaMainserverPoiRequest(createRequest(url));
+    expect(missingPrincipal?.status).toBe(403);
+    expect(state.listSvaMainserverStationPoiOptions).not.toHaveBeenCalled();
+
+    const response = await dispatchSvaMainserverPoiRequest(
+      createRequest(url, { headers: { 'X-SVA-Acting-Principal-Type': 'organization' } })
+    );
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual(optionsPage);
+    expect(state.listSvaMainserverPoi).not.toHaveBeenCalled();
+    expect(state.listSvaMainserverStationPoiOptions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actingPrincipalType: 'organization',
+        page: 2,
+        pageSize: 25,
+        search: 'Kirche',
+      })
+    );
+  });
+
+  it('resolves only the requested stored POI IDs in the explicit principal', async () => {
+    mockAuthorizedMutation();
+    state.listSvaMainserverStationPoiOptions.mockResolvedValue({
+      data: [{ id: '431', name: 'Kirche' }],
+      pagination: { page: 2, pageSize: 100, hasNextPage: false },
+    });
+    const url =
+      'https://studio.test/api/v1/mainserver/poi?selection=station&ids=431%2C819%2C431&page=2&pageSize=100';
+    const response = await dispatchSvaMainserverPoiRequest(
+      createRequest(url, { headers: { 'X-SVA-Acting-Principal-Type': 'organization' } })
+    );
+
+    expect(response?.status).toBe(200);
+    expect(state.listSvaMainserverStationPoiOptions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actingPrincipalType: 'organization',
+        ids: ['431', '819'],
+        page: 2,
+        pageSize: 100,
+      })
+    );
+  });
+
+  it.each([
+    '',
+    '01',
+    '1,,2',
+    '1,other',
+    '1&search=Kirche',
+    Array.from({ length: 201 }, (_, index) => index + 1).join(','),
+  ])('rejects invalid stored POI selection IDs before reading Mainserver data: %s', async (ids) => {
+    mockAuthorizedMutation();
+    const url = `https://studio.test/api/v1/mainserver/poi?selection=station&ids=${ids}`;
+    const response = await dispatchSvaMainserverPoiRequest(
+      createRequest(url, { headers: { 'X-SVA-Acting-Principal-Type': 'organization' } })
+    );
+
+    expect(response?.status).toBe(400);
+    expect(state.listSvaMainserverStationPoiOptions).not.toHaveBeenCalled();
   });
 
   it('reads event and POI details after item authorization', async () => {

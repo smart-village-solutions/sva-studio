@@ -102,8 +102,6 @@ export {
 export type {
   PluginOperationExecutionHandler,
   PluginOperationExecutionResult,
-} from './plugin-operations/runner.js';
-export type {
   PluginOperationExecutionHandlerContext,
   PluginOperationExecutionRegistration,
   PluginOperationProgressReporter,

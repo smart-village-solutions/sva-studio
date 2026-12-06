@@ -1,0 +1,10 @@
+{
+  "prNumber": 2483,
+  "body": "The SSF branding editor shows the tenant logo fields and a separate installation favicon URL.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.4",
+      "body": "Edit the logo and its alternative text for an installation or tenant. Set the browser favicon through its URL in the installation settings."
+    }
+  }
+}

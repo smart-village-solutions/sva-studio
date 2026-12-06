@@ -20,7 +20,6 @@ const recordingKeys = [
   'idCheck',
   'retentionHours',
   'auditRetentionHours',
-  'timestampAuthorityUrl',
   'texts',
 ] as const;
 const pagePaths: Readonly<Record<SsfTenantEditorPage, readonly Path[]>> = {

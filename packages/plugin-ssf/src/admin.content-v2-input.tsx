@@ -23,6 +23,7 @@ export const EditorControl = ({
   disabled,
   nullable,
   describedBy,
+  invalid,
   optional,
   set,
 }: {
@@ -32,6 +33,7 @@ export const EditorControl = ({
   disabled: boolean;
   nullable: boolean;
   describedBy?: string;
+  invalid?: boolean;
   optional: boolean;
   set: (value: unknown) => void;
 }) => {
@@ -71,6 +73,7 @@ export const EditorControl = ({
   return (
     <Input
       aria-describedby={describedBy}
+      aria-invalid={invalid || undefined}
       id={id}
       type={kind === 'number' ? 'number' : kind === 'url' ? 'url' : 'text'}
       value={value === null || value === undefined ? '' : String(value)}

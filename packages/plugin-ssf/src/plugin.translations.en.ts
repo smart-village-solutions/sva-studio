@@ -26,6 +26,12 @@ export const en = {
         toPrompts: 'Go to recording prompts',
         unspecified: 'Not specified',
         identityGroup: 'Signature and identity check',
+        policyInvalid: 'The recording policy could not be saved. Check the following fields.',
+        chooseValue: 'Select a value.',
+        configureTimestampAuthority:
+          'Ask the installation administrator to configure an HTTPS timestamp authority under Default configuration → Retention and technical settings.',
+        enterHttpsTimestampUrl: 'Enter a valid timestamp authority URL starting with https://.',
+        enterAuditRetention: 'Enter a positive whole number of hours.',
         retentionTitle: 'Recording retention',
         retentionRange: 'Enter a whole number from 1 to 8,760 hours.',
         evidenceGroup: 'Audit logs and timestamps',

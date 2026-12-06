@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import { resolveSsfRecordingPolicy } from './content-v2-recording.js';
 import {
   ssfRuntimeContentV2FieldsSchema,
@@ -150,10 +151,21 @@ export const effectiveSsfRuntimeFieldsV2 = (
     isSsfContentRecord(value)
       ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'recording'))
       : value;
-  const recording = resolveSsfRecordingPolicy(
-    isSsfContentRecord(template) ? template['recording'] : undefined,
-    isSsfContentRecord(overrides) ? overrides['recording'] : undefined
-  );
+  let recording: ReturnType<typeof resolveSsfRecordingPolicy>;
+  try {
+    recording = resolveSsfRecordingPolicy(
+      isSsfContentRecord(template) ? template['recording'] : undefined,
+      isSsfContentRecord(overrides) ? overrides['recording'] : undefined
+    );
+  } catch (error) {
+    if (!(error instanceof ZodError)) throw error;
+    throw new ZodError(
+      error.issues.map((issue) => ({
+        ...issue,
+        path: ['recording', ...issue.path],
+      }))
+    );
+  }
   const merged = mergeSsfContentV2(
     withoutRecording(template),
     withoutRecording(overrides) ?? undefined

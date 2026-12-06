@@ -2,6 +2,7 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { useStudioEditorLeaveGuard, useStudioEditorSuspended } from '@sva/studio-ui-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ZodError, type ZodIssue } from 'zod';
 import {
   readSsfTenantContentV2,
   writeSsfTenantContentV2,
@@ -97,6 +98,27 @@ const useTenantState = () => {
   };
 };
 type TenantState = ReturnType<typeof useTenantState>;
+const issueMessage = (issue: ZodIssue, pt: ReturnType<typeof usePluginTranslation>) => {
+  const path = issue.path.join('.');
+  switch (path) {
+    case 'recording.legalBasis':
+    case 'recording.signature':
+    case 'recording.idCheck':
+      return pt('v2.recording.chooseValue');
+    case 'recording.timestampAuthorityUrl':
+      return pt('v2.recording.configureTimestampAuthority');
+    case 'recording.retentionHours':
+      return pt('v2.recording.retentionRange');
+    case 'recording.auditRetentionHours':
+      return pt(
+        issue.message === 'recording_audit_retention_too_short'
+          ? 'v2.recording.auditMinimum'
+          : 'v2.recording.enterAuditRetention'
+      );
+    default:
+      return pt('v2.invalid');
+  }
+};
 const saveTenant = async (
   state: TenantState,
   page: SsfTenantEditorPage | 'overview',
@@ -139,10 +161,11 @@ const saveTenant = async (
     setStatus('saved');
     return true;
   } catch (error) {
-    if (error && typeof error === 'object' && 'issues' in error) {
-      const issues = (error as { issues: { path: PropertyKey[] }[] }).issues;
+    if (error instanceof ZodError) {
       setErrors(
-        Object.fromEntries(issues.map((issue) => [issue.path.join('.'), pt('v2.invalid')]))
+        Object.fromEntries(
+          error.issues.map((issue) => [issue.path.join('.'), issueMessage(issue, pt)])
+        )
       );
       setStatus('invalid');
     } else setStatus(error instanceof SsfContentConflictError ? 'conflict' : 'error');

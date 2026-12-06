@@ -1,0 +1,10 @@
+{
+  "prNumber": 2469,
+  "body": "SSF shows which recording settings to correct when activation cannot be saved.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.3",
+      "body": "Recording activation identifies missing or invalid settings. Installation administrators configure the timestamp authority under Default configuration. Existing tenant overrides remain effective."
+    }
+  }
+}

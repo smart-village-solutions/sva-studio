@@ -20,9 +20,33 @@ import {
 } from './content-v2-recording.js';
 import { effectiveSsfRuntimeFieldsV2 } from './content-v2-overrides.js';
 type Editor = ReturnType<typeof useSsfTenantEditor>;
+const recordingPolicyFields = [
+  'legalBasis',
+  'signature',
+  'idCheck',
+  'retentionHours',
+  'auditRetentionHours',
+  'timestampAuthorityUrl',
+] as const;
+
 const TenantStatus = ({ editor }: { editor: Editor }) => {
   const pt = usePluginTranslation('ssf');
-  const { status, load } = editor;
+  const { status, load, errors } = editor;
+  const policyErrors = recordingPolicyFields.filter((field) => errors[`recording.${field}`]);
+  if (status === 'invalid' && policyErrors.length) {
+    return (
+      <div role="alert" className="space-y-2 text-sm text-destructive">
+        <p>{pt('v2.recording.policyInvalid')}</p>
+        <ul className="list-disc space-y-1 ps-5">
+          {policyErrors.map((field) => (
+            <li key={field}>
+              <strong>{pt(`v2.recording.${field}`)}</strong> {errors[`recording.${field}`]}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <>
       {' '}

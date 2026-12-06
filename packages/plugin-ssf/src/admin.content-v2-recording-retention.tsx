@@ -101,13 +101,15 @@ export const RecordingEvidenceFields = (props: Props) => {
         labelKey="v2.recording.auditRetentionHours"
         kind="number"
       />
-      <Field
-        {...props}
-        path={['recording', 'timestampAuthorityUrl']}
-        labelKey="v2.recording.timestampAuthorityUrl"
-        hint="timestamp"
-        kind="url"
-      />
+      {!props.inherited && (
+        <Field
+          {...props}
+          path={['recording', 'timestampAuthorityUrl']}
+          labelKey="v2.recording.timestampAuthorityUrl"
+          hint="timestamp"
+          kind="url"
+        />
+      )}
     </fieldset>
   );
 };

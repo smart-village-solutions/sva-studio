@@ -16,9 +16,9 @@ rights MUST NOT confer recording, reviewer or recovery-custodian rights.
 | --- | --- |
 | Tenant Appearance and content | branding logo/icon URL and alternative text; staff dashboard/load/new-conversation texts; guest explanation HTML |
 | Tenant Languages | staff locale; template-constrained guest activation; guest nativeName, staffName and icon |
-| Tenant Recordings | recording enablement/settings; retention/reset and technical fields; recording wording; legal source/version/localisations and all five legal groups |
+| Tenant Recordings | recording enablement/settings; retention/reset and audit retention; recording wording; legal source/version/localisations and all five legal groups |
 | Tenant Feedback | staff.feedback and guest-language feedback, using only current supported controls |
-| Root Default configuration | template staff/guest language membership/metadata; recording behaviour excluding tenant enablement; retention and technical settings |
+| Root Default configuration | template staff/guest language membership/metadata; recording behaviour excluding tenant enablement; retention and technical settings including the timestamp authority URL |
 | Root Default content | installation branding/legal links/localisation/start/login/feedback; template branding/staff/guest texts/recording wording/legal wording/feedback |
 
 #### Scenario: Administrator changes staff language

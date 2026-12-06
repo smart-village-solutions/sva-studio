@@ -26,6 +26,14 @@ export const de = {
         toPrompts: 'Zu den Aufnahmetexten',
         unspecified: 'Keine Angabe',
         identityGroup: 'Unterschrift und Identitätsprüfung',
+        policyInvalid:
+          'Die Aufnahmerichtlinie konnte nicht gespeichert werden. Prüfen Sie die folgenden Angaben.',
+        chooseValue: 'Wählen Sie einen Wert aus.',
+        configureTimestampAuthority:
+          'Bitten Sie die Installationsadministration, unter Standardkonfiguration → Aufbewahrung und Technik einen HTTPS-Zeitstempeldienst einzutragen.',
+        enterHttpsTimestampUrl:
+          'Geben Sie eine gültige Adresse des Zeitstempeldienstes ein, die mit https:// beginnt.',
+        enterAuditRetention: 'Geben Sie mindestens eine volle Stunde ein.',
         retentionTitle: 'Aufbewahrung der Aufnahmen',
         retentionRange: '1 bis 8.760 Stunden, in ganzen Stunden.',
         evidenceGroup: 'Prüfprotokolle und Zeitstempel',

@@ -271,16 +271,28 @@ describe('SSF independently saved administration pages', () => {
     expect(screen.queryByRole('checkbox', { name: 'v2.recording.enabled' })).toBeNull();
   });
 
-  it('offers root technical settings without a tenant activation control', async () => {
+  it('validates and saves the timestamp authority in the installation editor', async () => {
     render(<SsfSystemContentV2Page page="default-configuration" />);
     await screen.findByRole('tab', { name: 'administration.sections.retention' });
     clickTab('administration.sections.retention');
     expect(screen.getByRole('spinbutton', { name: 'v2.recording.retentionHours' })).toBeTruthy();
-    expect(
-      screen.getByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })
-    ).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'v2.recording.enabled' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'v2.dashboardHeadline' })).toBeNull();
+
+    const url = screen.getByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' });
+    const save = screen.getByRole('button', { name: 'actions.save' });
+    fireEvent.change(url, { target: { value: 'http://tsa.example.org' } });
+    fireEvent.click(save);
+    await screen.findByText('v2.recording.enterHttpsTimestampUrl');
+    expect(url.getAttribute('aria-invalid')).toBe('true');
+    expect(api.writeSystem).not.toHaveBeenCalled();
+
+    fireEvent.change(url, { target: { value: 'https://tsa.example.org' } });
+    fireEvent.click(save);
+    await screen.findByText('status.saved');
+    expect(api.writeSystem.mock.calls[0]?.[0]).toMatchObject({
+      runtimeTemplate: { recording: { timestampAuthorityUrl: 'https://tsa.example.org' } },
+    });
   });
 
   it('distinguishes load failures from an unconfigured template on Overview', async () => {
@@ -351,9 +363,14 @@ describe('SSF independently saved administration pages', () => {
     }
   });
 
-  it('keeps tenant activation off independently of a root enabled value and rejects incomplete activation', async () => {
+  it('explains incomplete activation and lets the user complete the policy and save', async () => {
     const view = tenantView();
-    view.runtimeTemplate.recording = { enabled: true, retentionHours: 720 };
+    view.runtimeTemplate.recording = {
+      enabled: true,
+      retentionHours: 720,
+      timestampAuthorityUrl: 'https://tsa.example.org',
+    };
+    api.writeTenant.mockImplementation(async (overrides) => ({ ...view, overrides }));
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="recordings" canManage />);
     const enabled = (await screen.findByRole('checkbox', {
@@ -362,9 +379,120 @@ describe('SSF independently saved administration pages', () => {
     expect(enabled.checked).toBe(false);
     fireEvent.click(enabled);
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
-    await screen.findByText('v2.invalid');
+    const summary = await screen.findByRole('alert');
+    expect(within(summary).getByText('v2.recording.policyInvalid')).toBeTruthy();
+    expect(within(summary).getByText('v2.recording.legalBasis')).toBeTruthy();
+    expect(api.writeTenant).not.toHaveBeenCalled();
+
+    const legalBasis = screen.getByRole('combobox', {
+      name: 'v2.recording.legalBasis',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(legalBasis));
+    expect(legalBasis.getAttribute('aria-invalid')).toBe('true');
+    const choices = {
+      legalBasis: 'consent',
+      signature: 'off',
+      idCheck: 'off',
+    };
+    for (const [field, value] of Object.entries(choices)) {
+      fireEvent.change(screen.getByRole('combobox', { name: `v2.recording.${field}` }), {
+        target: { value },
+      });
+    }
+    clickTab('administration.sections.retention');
+    fireEvent.change(
+      screen.getByRole('spinbutton', {
+        name: 'v2.recording.auditRetentionHours',
+      }),
+      {
+        target: { value: '720' },
+      }
+    );
+    expect(screen.queryByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+    await screen.findByText('status.saved');
+    expect(api.writeTenant).toHaveBeenCalledExactlyOnceWith(
+      {
+        recording: {
+          ...choices,
+          enabled: true,
+          auditRetentionHours: 720,
+        },
+      },
+      revision
+    );
+  });
+
+  it('directs the tenant to installation administration when the timestamp authority is missing', async () => {
+    const view = tenantView();
+    view.runtimeTemplate.recording = {
+      legalBasis: 'consent', signature: 'off', idCheck: 'off', verificationRequired: false,
+      recoveryMode: 'standard', auditRetentionHours: 720,
+    };
+    api.readTenant.mockResolvedValue(view);
+    render(<SsfTenantContentV2Page page="recordings" canManage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'v2.recording.enabled' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+
+    const summary = await screen.findByRole('alert');
+    expect(within(summary).getByText(/configureTimestampAuthority/u)).toBeTruthy();
+    clickTab('administration.sections.retention');
+    expect(screen.queryByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })).toBeNull();
     expect(api.writeTenant).not.toHaveBeenCalled();
   });
+
+  it.each([720, 24])(
+    'validates inherited audit retention of %i hours on activation',
+    async (auditRetentionHours) => {
+      const view = tenantView();
+      view.runtimeTemplate.recording = {
+        legalBasis: 'consent',
+        signature: 'off',
+        idCheck: 'off',
+        verificationRequired: false,
+        recoveryMode: 'standard',
+        timestampAuthorityUrl: 'https://tsa.example.org',
+        auditRetentionHours,
+        retentionHours: auditRetentionHours,
+      };
+      api.readTenant.mockResolvedValue(view);
+      api.writeTenant.mockImplementation(async (overrides) => ({
+        ...view,
+        overrides,
+      }));
+      render(<SsfTenantContentV2Page page="recordings" canManage />);
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'v2.recording.enabled' }));
+      if (auditRetentionHours < 720) {
+        clickTab('administration.sections.retention');
+        fireEvent.change(
+          screen.getByRole('spinbutton', {
+            name: 'v2.recording.retentionHours',
+          }),
+          {
+            target: { value: '720' },
+          }
+        );
+        clickTab('administration.sections.settings');
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+      if (auditRetentionHours === 720) {
+        await screen.findByText('status.saved');
+        expect(api.writeTenant).toHaveBeenCalledExactlyOnceWith(
+          { recording: { enabled: true } },
+          revision
+        );
+      } else {
+        const summary = await screen.findByRole('alert');
+        expect(within(summary).getByText(/auditMinimum/u)).toBeTruthy();
+        const audit = screen.getByRole('spinbutton', {
+          name: 'v2.recording.auditRetentionHours',
+        });
+        await waitFor(() => expect(document.activeElement).toBe(audit));
+        expect(audit.getAttribute('aria-invalid')).toBe('true');
+        expect(api.writeTenant).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   it('resets only tenant retention while preserving explicit activation', async () => {
     const view = tenantView();
@@ -378,8 +506,9 @@ describe('SSF independently saved administration pages', () => {
       timestampAuthorityUrl: 'https://tsa.example.org',
       auditRetentionHours: 8760,
     };
+    const legacyUrl = 'https://legacy-tsa.example.org';
     view.overrides = {
-      recording: { enabled: true, retentionHours: 24, recoveryMode: 'enhanced', verificationRequired: true },
+      recording: { enabled: true, retentionHours: 24, timestampAuthorityUrl: legacyUrl, recoveryMode: 'enhanced', verificationRequired: true },
     };
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="recordings" canManage />);
@@ -389,8 +518,8 @@ describe('SSF independently saved administration pages', () => {
     clickTab('administration.sections.retention');
     const evidence = within(screen.getByRole('group', { name: 'v2.recording.evidenceGroup' }));
     expect(
-      evidence.getByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })
-    ).toBeTruthy();
+      evidence.queryByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })
+    ).toBeNull();
     expect(
       evidence.getByRole('spinbutton', { name: 'v2.recording.auditRetentionHours' })
     ).toBeTruthy();
@@ -407,7 +536,7 @@ describe('SSF independently saved administration pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() =>
       expect(api.writeTenant).toHaveBeenCalledWith(
-        { recording: { enabled: true, recoveryMode: 'enhanced', verificationRequired: true } },
+        { recording: { enabled: true, timestampAuthorityUrl: legacyUrl, recoveryMode: 'enhanced', verificationRequired: true } },
         revision
       )
     );

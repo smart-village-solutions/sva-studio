@@ -566,11 +566,13 @@ language/content configuration, not a control over installed translation models.
 | Tab                              | Fields owned here                                                                                                         |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Settings                         | `recording.enabled`, `legalBasis`, `signature`, `idCheck`, `passphraseFileEnabled`                         |
-| Retention and technical settings | `recording.retentionHours`, effective retention and existing reset action; `auditRetentionHours`, `timestampAuthorityUrl` |
+| Retention and technical settings | `recording.retentionHours`, effective retention and existing reset action; `auditRetentionHours` |
 | Consent and releases             | Existing `recording.texts` entries (`locale`, `consentHtml`, `resumePromptHtml`); the separate `legalTexts` editor        |
 
-Keep technical fields editable wherever current permissions allow them. Moving
-them to root-only administration would be an authority change outside scope.
+The timestamp authority URL is editable in the installation's Default
+configuration. When no effective timestamp authority is configured, tenant
+activation directs the user to the installation administrator. Tenant form
+saves preserve existing timestamp authority overrides for compatibility.
 Keep current retention units and numeric constraints; a days/hours conversion
 editor is not required. Defaults never enable tenant recording.
 

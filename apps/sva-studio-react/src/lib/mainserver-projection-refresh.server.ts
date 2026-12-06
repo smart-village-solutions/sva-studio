@@ -7,20 +7,10 @@ import { readMainserverMutationFollowUpContext } from '@sva/sva-mainserver/serve
 import { createSdkLogger } from '@sva/server-runtime';
 
 import { refreshProjectedContentsForMainserverMutation } from './iam-content-list-projection.server.js';
-
-type MainserverProjectionContentType =
-  | 'news.article'
-  | 'events.event-record'
-  | 'poi.point-of-interest'
-  | 'tours.tour'
-  | 'generic-items.generic-item'
-  | 'faq.faq'
-  | 'cockpit-cards.cockpit-card'
-  | 'vouchers.voucher'
-  | 'construction-sites.construction-site'
-  | 'jobs.job'
-  | 'projects.project'
-  | 'surveys.survey';
+import {
+  resolveMainserverContentTypeBySegment,
+  type MainserverCollectionContentType,
+} from './mainserver-content-bindings.js';
 
 type MainserverProjectionMutationOperation = 'create' | 'update' | 'delete';
 
@@ -28,21 +18,6 @@ const logger = createSdkLogger({
   component: 'mainserver-projection-refresh',
   level: 'info',
 });
-
-const mainserverCollectionSegments = new Set([
-  'tours',
-  'news',
-  'events',
-  'poi',
-  'generic-items',
-  'faqs',
-  'cockpit-cards',
-  'projects',
-  'surveys',
-  'vouchers',
-  'construction-sites',
-  'jobs',
-]);
 
 const shouldRefreshProjectionForRequest = (request: Request, response: Response): boolean =>
   response.ok &&
@@ -83,7 +58,7 @@ const parseEntityIdFromRequestPath = (request: Request): string | undefined => {
     const entityIdSegment = segments[mainserverIndex + 3];
     return entityIdSegment && entityIdSegment.length > 0 ? entityIdSegment : undefined;
   }
-  if (!collectionSegment || !mainserverCollectionSegments.has(collectionSegment)) {
+  if (!collectionSegment || !resolveMainserverContentTypeBySegment(collectionSegment)) {
     return undefined;
   }
 
@@ -123,7 +98,7 @@ const parseEntityIdFromResponse = async (response: Response): Promise<string | u
 export const refreshProjectionAfterMainserverMutation = async (
   request: Request,
   response: Response,
-  contentType: MainserverProjectionContentType
+  contentType: MainserverCollectionContentType
 ): Promise<false | void> => {
   if (!shouldRefreshProjectionForRequest(request, response)) {
     return;
@@ -239,7 +214,7 @@ async function refreshVoucherAggregateProjection(
     data?: { voucherIdChanges?: readonly unknown[] };
   } | null,
   followUpContext: NonNullable<ReturnType<typeof readMainserverMutationFollowUpContext>>,
-  contentType: MainserverProjectionContentType,
+  contentType: MainserverCollectionContentType,
   authorizationMode: Parameters<
     typeof refreshProjectedContentsForMainserverMutation
   >[0]['authorizationMode']

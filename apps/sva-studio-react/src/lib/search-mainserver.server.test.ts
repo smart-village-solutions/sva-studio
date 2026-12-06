@@ -17,17 +17,26 @@ vi.mock('@sva/auth-runtime/server', () => ({
   withAuthenticatedUser: async (_request: Request, callback: (ctx: unknown) => Promise<Response>) =>
     callback(state.current),
 }));
-vi.mock('@sva/sva-mainserver/server', () => ({
-  dispatchSvaMainserverNewsRequest: state.dispatch,
-  dispatchSvaMainserverEventsRequest: state.dispatch,
-  dispatchSvaMainserverPoiRequest: state.dispatch,
-  dispatchSvaMainserverGenericItemsRequest: state.dispatch,
-  dispatchSvaMainserverVouchersRequest: state.dispatch,
-  dispatchSvaMainserverJobsRequest: state.dispatch,
-  dispatchSvaMainserverConstructionSitesRequest: state.dispatch,
-  getSvaMainserverGenericItem: state.generic,
-  loadSvaMainserverSettings: state.config,
-}));
+vi.mock('@sva/sva-mainserver/server', () => {
+  // Like the real adapters, each dispatcher only answers for its own collection; generic items
+  // takes the rest of the GenericItem family. The second argument records who handled it.
+  const routed = (segment: string) => (request: Request) =>
+    new URL(request.url).pathname.startsWith(`/api/v1/mainserver/${segment}/`)
+      ? state.dispatch(request, segment)
+      : null;
+  return {
+    dispatchSvaMainserverNewsRequest: routed('news'),
+    dispatchSvaMainserverEventsRequest: routed('events'),
+    dispatchSvaMainserverPoiRequest: routed('poi'),
+    dispatchSvaMainserverGenericItemsRequest: (request: Request) =>
+      state.dispatch(request, 'generic-items'),
+    dispatchSvaMainserverVouchersRequest: routed('vouchers'),
+    dispatchSvaMainserverJobsRequest: routed('jobs'),
+    dispatchSvaMainserverConstructionSitesRequest: routed('construction-sites'),
+    getSvaMainserverGenericItem: state.generic,
+    loadSvaMainserverSettings: state.config,
+  };
+});
 vi.mock('./plugin-catalog.server.js', () => ({
   studioServerPluginSnapshot: {
     registry: {
@@ -41,6 +50,7 @@ vi.mock('./plugin-catalog.server.js', () => ({
           contentType: 'construction-sites.construction-site',
           detailPath: '/admin/construction-sites/$id',
         },
+        { contentType: 'vouchers.voucher', detailPath: '/admin/vouchers/$id' },
       ],
     },
   },
@@ -51,6 +61,7 @@ vi.mock('./mainserver-generic-type-registry.server.js', () => ({
     ['FeaturedProject', 'projects.project'],
     ['Job', 'jobs.job'],
     ['ConstructionSite', 'construction-sites.construction-site'],
+    ['Voucher', 'vouchers.voucher'],
   ]),
 }));
 import { resolveSearchCandidate, searchMainserverHost } from './search-mainserver.server.js';
@@ -295,4 +306,19 @@ it('discards a project that becomes a draft between source and typed reads', asy
   expect(await resolveSearchCandidate(context, query, { model: 'GenericItem', id: '42' })).toEqual({
     kind: 'unresolved',
   });
+});
+it.each([
+  ['Job', '/api/v1/mainserver/jobs/42', 'jobs'],
+  ['ConstructionSite', '/api/v1/mainserver/construction-sites/42', 'construction-sites'],
+  ['Voucher', '/api/v1/mainserver/vouchers/42', 'vouchers'],
+  ['FAQ', '/api/v1/mainserver/faqs/42', 'generic-items'],
+])('reads %s GenericItems through their own adapter route', async (genericType, path, handler) => {
+  state.generic.mockResolvedValue({ id: '42', genericType, visible: true });
+
+  await resolveSearchCandidate(context, query, { model: 'GenericItem', id: '42' });
+
+  expect(state.dispatch).toHaveBeenCalledTimes(1);
+  const [request, handledBy] = state.dispatch.mock.calls[0] ?? [];
+  expect(new URL((request as Request).url).pathname).toBe(path);
+  expect(handledBy).toBe(handler);
 });

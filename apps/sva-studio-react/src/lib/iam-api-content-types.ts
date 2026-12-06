@@ -5,6 +5,8 @@ import type {
   UpdateIamContentInput,
 } from '@sva/core';
 
+import type { MainserverContentType } from './mainserver-content-bindings';
+
 export type ContentSelectionItem = Pick<
   IamContentListItem,
   'id' | 'contentType' | 'title' | 'historyRef' | 'credentialSource'
@@ -15,12 +17,7 @@ export type CreateContentPayload = CreateIamContentInput;
 export type UpdateContentPayload = UpdateIamContentInput;
 
 export type IamContentProjectionSyncState = Readonly<{
-  contentType:
-    | 'news.article'
-    | 'events.event-record'
-    | 'poi.point-of-interest'
-    | 'generic-items.generic-item'
-    | 'surveys.survey';
+  contentType: MainserverContentType;
   lastStartedAt?: string;
   lastSucceededAt?: string;
   lastFailedAt?: string;

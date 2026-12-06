@@ -34,7 +34,7 @@ interface NxProjectJson {
       cache?: boolean;
       dependsOn?: string[];
       inputs?: string[];
-      options?: { command?: string; lintFilePatterns?: string[] };
+      options?: { command?: string };
     }
   >;
 }
@@ -613,13 +613,14 @@ describe('workspace package scripts', () => {
     );
   });
 
-  it('lints TypeScript script sources through the tooling-testing project', () => {
+  it('passes the tooling and TypeScript script paths to ESLint', () => {
     const toolingTestingProject = loadToolingTestingProject();
-    const lintPatterns = toolingTestingProject.targets?.lint?.options?.lintFilePatterns ?? [];
+    const lintCommand = toolingTestingProject.targets?.lint?.options?.command;
 
-    expect(lintPatterns).toEqual(
-      expect.arrayContaining(['tooling/testing/tests/**/*.{ts,tsx,js,jsx}', 'scripts/**/*.ts'])
-    );
+    expect(lintCommand).toMatch(/^eslint\s/);
+    expect(lintCommand).toContain('tooling/testing/src');
+    expect(lintCommand).toContain("'tooling/testing/tests/**/*.{ts,tsx,js,jsx}'");
+    expect(lintCommand).toContain("'scripts/**/*.ts'");
   });
 
   it('uses the shared Vitest wrapper so Nx test-file filters work for tooling tests', () => {

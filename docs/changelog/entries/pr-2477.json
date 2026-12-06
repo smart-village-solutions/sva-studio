@@ -1,0 +1,10 @@
+{
+  "prNumber": 2477,
+  "body": "The SSF field help explains where guests see the published guest explanation.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.3",
+      "body": "The guest explanation help describes the Studio preview and explains that guests see the published text before starting their conversation."
+    }
+  }
+}

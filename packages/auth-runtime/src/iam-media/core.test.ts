@@ -1540,7 +1540,7 @@ describe('media http handlers', () => {
         })),
         resolveDelivery: vi.fn(),
       };
-      const scheduleSupersededIntakeCleanup = vi.fn();
+      const withMediaUploadJobRepositories = vi.fn();
       const handlers = createMediaHttpHandlers({
         withMediaService: async (_instanceId, work) => work(service as never),
         storagePort,
@@ -1548,7 +1548,7 @@ describe('media http handlers', () => {
         createId: vi.fn(),
         now: () => '2026-04-29T19:00:00.000Z',
         emitAuditEvent,
-        scheduleSupersededIntakeCleanup,
+        withMediaUploadJobRepositories,
       });
 
       const response = await handlers.initializeUpload(
@@ -1579,7 +1579,7 @@ describe('media http handlers', () => {
         })
       );
       expect(service.upsertAsset).not.toHaveBeenCalled();
-      expect(scheduleSupersededIntakeCleanup).not.toHaveBeenCalled();
+      expect(withMediaUploadJobRepositories).not.toHaveBeenCalled();
       expect(service.wouldExceedStorageQuota).not.toHaveBeenCalled();
       expect(service.refreshPendingUploadSession).toHaveBeenCalledWith({
         instanceId: 'tenant-a',
@@ -1650,9 +1650,14 @@ describe('media http handlers', () => {
           if (deletionFails) throw new Error('public-storage-error');
         }),
       };
-      const scheduleSupersededIntakeCleanup = vi.fn(async () => {
+      const jobs = {
+        createJob: vi.fn(async () => ({ id: 'cleanup-job', maxAttempts: 5 })),
+        appendJobEvent: vi.fn(async () => undefined),
+      };
+      const enqueue = vi.fn(async () => {
         if (schedulingFails) throw new Error('queue-unavailable');
       });
+      const media = { ...service, lockAssetById: vi.fn(async () => asset) };
       const handlers = createMediaHttpHandlers({
         withMediaService: async (_instanceId, work) => work(service as never),
         storagePort,
@@ -1660,7 +1665,8 @@ describe('media http handlers', () => {
         createId: vi.fn(),
         now: () => '2026-04-29T19:00:00.000Z',
         emitAuditEvent,
-        scheduleSupersededIntakeCleanup,
+        withMediaUploadJobRepositories: async (_instanceId, work) =>
+          work({ media: media as never, jobs: jobs as never, enqueue }),
       });
 
       const response = await handlers.initializeUpload(
@@ -1680,23 +1686,12 @@ describe('media http handlers', () => {
         createContext()
       );
 
-      // The late-write cleanup is scheduled before the move, from the retry URL's expiry.
-      expect(scheduleSupersededIntakeCleanup).toHaveBeenCalledWith(
-        expect.objectContaining({
-          instanceId: 'tenant-a',
-          assetId: 'asset-1',
-          uploadSessionId: 'upload-1',
-          storageKey: publicIntake,
-          uploadUrlExpiresAt: '2026-04-29T20:00:00.000Z',
-        })
-      );
       if (schedulingFails) {
         expect(response.status).toBe(503);
         await expect(response.json()).resolves.toMatchObject({
           error: { details: { reason: 'media_superseded_intake_cleanup_unavailable' } },
         });
-        expect(service.refreshPendingUploadSession).not.toHaveBeenCalled();
-        expect(service.upsertAsset).not.toHaveBeenCalled();
+        expect(enqueue).toHaveBeenCalledOnce();
         expect(storagePort.deleteObject).not.toHaveBeenCalled();
         return;
       }
@@ -1708,6 +1703,14 @@ describe('media http handlers', () => {
         expect.objectContaining({ expectedStorageKey: publicIntake, storageKey: quarantineIntake })
       );
       if (stillPending) {
+        expect(jobs.createJob).toHaveBeenCalledWith(
+          expect.objectContaining({
+            idempotencyKey: 'media-superseded-intake:upload-1',
+            inputPayload: { assetId: 'asset-1', storageKey: publicIntake },
+            scheduledAt: '2026-04-29T20:10:00.000Z',
+          })
+        );
+        expect(enqueue).toHaveBeenCalledOnce();
         expect(service.upsertAsset).toHaveBeenCalledOnce();
         expect(service.upsertAsset).toHaveBeenCalledWith({
           ...asset,
@@ -1720,6 +1723,8 @@ describe('media http handlers', () => {
           storageKey: publicIntake,
         });
       } else {
+        expect(jobs.createJob).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
         expect(service.upsertAsset).not.toHaveBeenCalled();
         expect(storagePort.deleteObject).not.toHaveBeenCalled();
       }

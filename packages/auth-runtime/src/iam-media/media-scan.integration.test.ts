@@ -15,10 +15,7 @@ import { createMediaInventoryScanHandler } from './inventory-scan-job.js';
 import { createS3MediaStoragePort } from './storage-s3.js';
 import { createMediaUploadProcessingService } from './processing.js';
 import { createMediaUploadProcessingHandler } from './upload-processing-job.js';
-import {
-  createMediaSupersededIntakeCleanupHandler,
-  type scheduleMediaSupersededIntakeCleanup,
-} from './superseded-intake-cleanup.js';
+import { createMediaSupersededIntakeCleanupHandler } from './superseded-intake-cleanup.js';
 import { mp3WithoutTags } from '../../tests/iam-media-mp3.test-fixtures.js';
 import type { MediaAssetRecord, MediaUploadSessionRecord } from '@sva/data-repositories';
 
@@ -492,7 +489,9 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
       } = { variants: [] };
       const uploads: { uploadUrl: string; headers?: Record<string, string>; expiresAt: string }[] =
         [];
-      const scheduledCleanups: Parameters<typeof scheduleMediaSupersededIntakeCleanup>[0][] = [];
+      type CleanupPayload = { assetId: string; storageKey: string };
+      const cleanupJobs = new Map<string, CleanupPayload>();
+      const scheduledCleanups: (CleanupPayload & { runAt: Date })[] = [];
       let processed: unknown;
       const service = {
         getContentSaveOperation: async () => ({ id: operationId, status: 'uploading' }),
@@ -608,9 +607,20 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
           } as never).catch((error: Error) => ({ error: error.message }));
           return 'queued';
         },
-        scheduleSupersededIntakeCleanup: async (input) => {
-          scheduledCleanups.push(input);
-        },
+        withMediaUploadJobRepositories: async (_instanceId, work) =>
+          work({
+            media: { ...service, lockAssetById: service.getAssetById } as never,
+            jobs: {
+              createJob: async (job: { id: string; inputPayload: CleanupPayload }) => {
+                cleanupJobs.set(job.id, job.inputPayload);
+                return job;
+              },
+              appendJobEvent: async () => undefined,
+            } as never,
+            enqueue: async ({ jobId, runAt }) => {
+              scheduledCleanups.push({ ...present(cleanupJobs.get(jobId)), runAt: present(runAt) });
+            },
+          }),
       });
       const initializeUpload = async () => {
         const response = await handlers.initializeUpload(
@@ -802,7 +812,7 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
       expect(await listKeys('studio-intake', `.quarantine/tenant-a/${assetId}/`)).toEqual([]);
     }, 30000);
     it.each(['completion', 'abandon'] as const)(
-      'deletes a public intake recreated by a late write after %s once the old signed URLs expired',
+      'deletes a public intake recreated by a late write after %s when scheduled cleanup runs',
       async (terminal) => {
         const { draft, assetId, publicIntake } = await retryPublicDraftIntoQuarantine(original);
         if (terminal === 'completion') {
@@ -818,16 +828,16 @@ describe.skipIf(process.env.RUN_MEDIA_SCAN_INTEGRATION !== '1')(
         await putUpload(draft.uploads[0], original);
         expect((await fetch(publicIntake)).status).toBe(200);
 
-        // One cleanup was scheduled for the key, after the last public URL's expiry.
+        // The separate job is scheduled beyond the old public URL, regardless of the new URL.
         expect(draft.scheduledCleanups).toEqual([
           expect.objectContaining({
             assetId,
             storageKey: `tenant-a/originals/${assetId}.jpg`,
-            uploadUrlExpiresAt: draft.uploads[1]?.expiresAt,
+            runAt: expect.any(Date),
           }),
         ]);
-        expect(Date.parse(present(draft.uploads[0]).expiresAt)).toBeLessThanOrEqual(
-          Date.parse(present(draft.scheduledCleanups[0]).uploadUrlExpiresAt)
+        expect(present(draft.scheduledCleanups[0]).runAt.getTime()).toBeGreaterThan(
+          Date.parse(present(draft.uploads[0]).expiresAt)
         );
         expect(await draft.runScheduledCleanups()).toEqual([
           { resultPayload: { plugin: { assetId, status: 'deleted' } } },

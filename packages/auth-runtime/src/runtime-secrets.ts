@@ -87,13 +87,15 @@ export const getMediaStoragePublicBaseUrl = (): string | undefined => {
   return new URL(value).toString().replace(/\/$/, '');
 };
 
+export const mediaStorageMaxSignedUrlTtlSeconds = 3600;
+
 export const getMediaStorageSignedUrlTtlSeconds = (): number => {
   const raw = readFirstEnv('MEDIA_STORAGE_SIGNED_URL_TTL_SECONDS');
   const parsed = raw ? Number(raw) : Number.NaN;
   if (!Number.isFinite(parsed) || parsed <= 0) {
     return 900;
   }
-  return Math.min(Math.floor(parsed), 3600);
+  return Math.min(Math.floor(parsed), mediaStorageMaxSignedUrlTtlSeconds);
 };
 
 const ensureValidDatabaseUrl = (databaseUrl: string | undefined): string | undefined => {

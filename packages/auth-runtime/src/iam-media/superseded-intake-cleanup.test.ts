@@ -1,22 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  createStudioJob: vi.fn(),
-  markStudioJobEnqueueFailed: vi.fn(),
-  queueStudioJob: vi.fn(),
+  createJob: vi.fn(),
+  appendJobEvent: vi.fn(),
+  enqueue: vi.fn(),
   createStoragePort: vi.fn(),
   deleteObject: vi.fn(),
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   service: { getAssetById: vi.fn() },
-}));
-
-vi.mock('../plugin-operations/core.shared.js', () => ({
-  createStudioJob: state.createStudioJob,
-  markStudioJobEnqueueFailed: state.markStudioJobEnqueueFailed,
-}));
-
-vi.mock('../plugin-operations/runner.js', () => ({
-  queueStudioJob: state.queueStudioJob,
 }));
 
 vi.mock('./repository.js', () => ({
@@ -38,6 +29,18 @@ import {
 } from './superseded-intake-cleanup.js';
 
 const publicIntake = 'tenant-a/originals/asset-1.jpg';
+const scheduleInput = {
+  instanceId: 'tenant-a',
+  assetId: 'asset-1',
+  uploadSessionId: 'upload-1',
+  storageKey: publicIntake,
+  movedAt: '2026-08-18T10:01:00.000Z',
+  requestId: 'request-1',
+};
+const repositories = {
+  jobs: { createJob: state.createJob, appendJobEvent: state.appendJobEvent } as never,
+  enqueue: state.enqueue,
+};
 const runJob = (inputPayload: Record<string, unknown>) =>
   mediaSupersededIntakeCleanupStudioJobRegistration.handler({
     job: { id: 'job-1', instanceId: 'tenant-a', inputPayload },
@@ -47,13 +50,13 @@ const runJob = (inputPayload: Record<string, unknown>) =>
 describe('media superseded intake cleanup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    state.createStudioJob.mockResolvedValue({
+    state.createJob.mockResolvedValue({
       id: 'job-1',
       queueName: 'media-superseded-intake-cleanup',
       maxAttempts: 5,
     });
-    state.queueStudioJob.mockResolvedValue(undefined);
-    state.markStudioJobEnqueueFailed.mockResolvedValue(undefined);
+    state.enqueue.mockResolvedValue(undefined);
+    state.appendJobEvent.mockResolvedValue(undefined);
     state.deleteObject.mockResolvedValue(undefined);
     state.createStoragePort.mockResolvedValue({ deleteObject: state.deleteObject });
     state.service.getAssetById.mockResolvedValue({
@@ -62,65 +65,38 @@ describe('media superseded intake cleanup', () => {
     });
   });
 
-  it('persists and queues one deletion per session after the last signed URL has expired', async () => {
-    await scheduleMediaSupersededIntakeCleanup({
-      instanceId: 'tenant-a',
-      assetId: 'asset-1',
-      uploadSessionId: 'upload-1',
-      storageKey: publicIntake,
-      uploadUrlExpiresAt: '2026-08-18T10:00:00.000Z',
-      requestId: 'request-1',
-    });
+  it.each([
+    ['a shortened recorded expiry', '2026-08-18T10:16:00.000Z', '2026-08-18T11:11:00.000Z'],
+    ['a later recorded expiry', '2026-08-18T11:04:00.000Z', '2026-08-18T11:14:00.000Z'],
+    ['no recorded expiry', undefined, '2026-08-18T11:11:00.000Z'],
+  ])('queues the cleanup with %s', async (_case, publicUrlExpiresAt, expected) => {
+    await scheduleMediaSupersededIntakeCleanup(
+      { ...scheduleInput, publicUrlExpiresAt },
+      repositories
+    );
 
-    expect(state.createStudioJob).toHaveBeenCalledWith(
+    expect(state.createJob).toHaveBeenCalledWith(
       expect.objectContaining({
         instanceId: 'tenant-a',
-        create: expect.objectContaining({
-          jobTypeId: 'media.superseded-intake-cleanup',
-          inputPayload: { assetId: 'asset-1', storageKey: publicIntake },
-          idempotencyKey: 'media-superseded-intake:upload-1',
-          scheduledAt: '2026-08-18T10:10:00.000Z',
-        }),
+        jobTypeId: 'media.superseded-intake-cleanup',
+        inputPayload: { assetId: 'asset-1', storageKey: publicIntake },
+        idempotencyKey: 'media-superseded-intake:upload-1',
+        scheduledAt: expected,
       })
     );
-    expect(state.queueStudioJob).toHaveBeenCalledWith(
-      expect.objectContaining({
-        instanceId: 'tenant-a',
-        jobId: 'job-1',
-        runAt: new Date('2026-08-18T10:10:00.000Z'),
-      })
+    expect(state.appendJobEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: 'job-1', eventType: 'job.queued' })
+    );
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ instanceId: 'tenant-a', jobId: 'job-1', runAt: new Date(expected) })
     );
   });
 
-  it('treats an existing job for the session as already scheduled', async () => {
-    state.createStudioJob.mockRejectedValueOnce(Object.assign(new Error('dup'), { code: '23505' }));
+  it('propagates an enqueue failure so the transaction can roll back', async () => {
+    state.enqueue.mockRejectedValueOnce(new Error('queue-down'));
 
-    await expect(
-      scheduleMediaSupersededIntakeCleanup({
-        instanceId: 'tenant-a',
-        assetId: 'asset-1',
-        uploadSessionId: 'upload-1',
-        storageKey: publicIntake,
-        uploadUrlExpiresAt: '2026-08-18T10:00:00.000Z',
-      })
-    ).resolves.toBeUndefined();
-    expect(state.queueStudioJob).not.toHaveBeenCalled();
-  });
-
-  it('marks the job failed and rethrows when it cannot be queued', async () => {
-    state.queueStudioJob.mockRejectedValueOnce(new Error('queue-down'));
-
-    await expect(
-      scheduleMediaSupersededIntakeCleanup({
-        instanceId: 'tenant-a',
-        assetId: 'asset-1',
-        uploadSessionId: 'upload-1',
-        storageKey: publicIntake,
-        uploadUrlExpiresAt: '2026-08-18T10:00:00.000Z',
-      })
-    ).rejects.toThrow('queue-down');
-    expect(state.markStudioJobEnqueueFailed).toHaveBeenCalledWith(
-      expect.objectContaining({ errorCode: 'media_superseded_intake_cleanup_enqueue_failed' })
+    await expect(scheduleMediaSupersededIntakeCleanup(scheduleInput, repositories)).rejects.toThrow(
+      'queue-down'
     );
   });
 

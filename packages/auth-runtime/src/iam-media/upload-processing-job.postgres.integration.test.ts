@@ -1305,6 +1305,134 @@ describe.skipIf(process.env.RUN_POSTGRES_INTEGRATION !== '1')(
       ).toBe(1);
     });
 
+    it('rolls back a public intake move on enqueue failure and schedules only once on retry', async () => {
+      const operationId = randomUUID();
+      const draftId = randomUUID();
+      const actorSubject = 'media-editor';
+      const publicKey = `${tenant}/originals/${assetId}.jpg`;
+      const quarantineKey = `.quarantine/${tenant}/${assetId}/${sessionId}`;
+      const movedAt = new Date();
+      const publicExpiry = new Date(movedAt.getTime() + 30 * 60_000).toISOString();
+      const quarantineExpiry = new Date(movedAt.getTime() + 15 * 60_000).toISOString();
+
+      await withRepositories(tenant, async ({ media }) => {
+        const asset = await media.getAssetById(tenant, assetId);
+        const session = await media.getUploadSessionById(tenant, sessionId);
+        if (!asset || !session) throw new Error('fixture_upload_missing');
+        await media.createContentSaveOperation({
+          id: operationId,
+          instanceId: tenant,
+          actorSubject,
+          targetType: 'news.article',
+          status: 'uploading',
+          expiresAt: publicExpiry,
+        });
+        await media.upsertAsset({
+          ...asset,
+          storageKey: publicKey,
+          lifecycleStatus: 'provisional',
+          provisionalOperationId: operationId,
+          provisionalOwnerSubject: actorSubject,
+          provisionalDraftId: draftId,
+          provisionalExpiresAt: publicExpiry,
+        });
+        await media.upsertUploadSession({
+          ...session,
+          storageKey: publicKey,
+          expiresAt: publicExpiry,
+        });
+      });
+
+      let failEnqueue = true;
+      const deleteObject = vi.fn(async () => undefined);
+      const handlers = createMediaHttpHandlers({
+        withMediaService: (instance, work) =>
+          withRepositories(instance, ({ media }) => work(media)),
+        withMediaUploadJobRepositories: (instance, work) =>
+          withRepositories(instance, (repositories) =>
+            work({
+              ...repositories,
+              enqueue: async (job) => {
+                if (failEnqueue) throw new Error('fixture-enqueue-failure');
+                await repositories.enqueue(job);
+              },
+            })
+          ),
+        storagePort: {
+          prepareUpload: async () => ({
+            storageKey: quarantineKey,
+            uploadUrl: 'https://private.invalid/unused',
+            method: 'PUT',
+            expiresAt: quarantineExpiry,
+          }),
+          deleteObject,
+        } as never,
+        authorizeAction: async () => ({ ok: true }),
+        createId: randomUUID,
+        now: () => movedAt.toISOString(),
+        emitAuditEvent: async () => undefined,
+      });
+
+      const retry = () =>
+        handlers.initializeUpload(
+          new Request('http://localhost/api/v1/iam/media/upload-sessions', {
+            method: 'POST',
+            body: JSON.stringify({
+              instanceId: tenant,
+              mediaType: 'image',
+              mimeType: 'image/jpeg',
+              byteSize: 100000,
+              visibility: 'public',
+              uploadContext: 'content-save',
+              contentSaveOperationId: operationId,
+              draftId,
+            }),
+          }),
+          { user: { id: actorSubject, instanceId: tenant } } as never
+        );
+      const readState = () =>
+        withRepositories(tenant, async ({ media }) => ({
+          session: await media.getUploadSessionById(tenant, sessionId),
+          asset: await media.getAssetById(tenant, assetId),
+        }));
+      const readJobs = () =>
+        pool.query<{ id: string; scheduled_at: Date }>(
+          'SELECT id, scheduled_at FROM iam.studio_jobs WHERE idempotency_key = $1',
+          [`media-superseded-intake:${sessionId}`]
+        );
+
+      const failed = await retry();
+      expect({ status: failed.status, body: await failed.json() }).toMatchObject({
+        status: 503,
+        body: { error: { details: { reason: 'media_superseded_intake_cleanup_unavailable' } } },
+      });
+      expect(await readState()).toMatchObject({
+        session: { storageKey: publicKey, expiresAt: new Date(publicExpiry) },
+        asset: { storageKey: publicKey, technical: {} },
+      });
+      expect((await readJobs()).rowCount).toBe(0);
+      expect(deleteObject).not.toHaveBeenCalled();
+
+      failEnqueue = false;
+      const retried = await Promise.all([retry(), retry()]);
+      expect(retried.map((response) => response.status)).toEqual([200, 200]);
+      expect(await readState()).toMatchObject({
+        session: { storageKey: quarantineKey },
+        asset: { storageKey: quarantineKey, technical: { supersededIntakeKey: publicKey } },
+      });
+      const { rows } = await readJobs();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.scheduled_at).toEqual(new Date(movedAt.getTime() + 70 * 60_000));
+      expect(
+        (
+          await pool.query('SELECT id FROM graphile_worker._private_jobs WHERE key = $1', [
+            `studio-job:${rows[0]?.id}`,
+          ])
+        ).rowCount
+      ).toBe(1);
+      expect(deleteObject).toHaveBeenCalledWith({ instanceId: tenant, storageKey: publicKey });
+    });
+
     it('rotates tokens on immediate retries and rejects both a stale publication and another tenant', async () => {
       const interrupted = await withRepositories(tenant, ({ media }) =>
         media.claimUploadSession(tenant, sessionId)

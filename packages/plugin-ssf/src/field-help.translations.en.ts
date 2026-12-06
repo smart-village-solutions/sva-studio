@@ -3,7 +3,7 @@ export const fieldHelpEn = {
   close: 'Close',
   hints: {
     guestExplanation:
-      'This text appears in the Studio preview. When entering a conversation, guests see the built-in introduction in their language.',
+      'You can check this text in the Studio preview. After publication, guests see the explanation in their selected language before starting the conversation.',
     brandingIcon:
       'The browser tab uses the installation icon. SSF currently displays neither the tenant icon nor the icon alternative text.',
     languageIcon: 'SSF currently uses the language name as the alternative text for this symbol.',

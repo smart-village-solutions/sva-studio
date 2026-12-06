@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveMainserverDetailUrl } from './mainserver-resource-principal';
+import {
+  resolveContentOwnershipSupport,
+  resolveMainserverDetailUrl,
+} from './mainserver-resource-principal';
 
 describe('resolveMainserverDetailUrl', () => {
   it.each([
@@ -19,5 +22,30 @@ describe('resolveMainserverDetailUrl', () => {
     expect(resolveMainserverDetailUrl('unknown.type', '7')).toBe(
       '/api/v1/mainserver/generic-items/7'
     );
+  });
+});
+
+describe('resolveContentOwnershipSupport', () => {
+  it.each([
+    ['faq.faq', { owner: true, transfer: true }],
+    ['news.article', { owner: true, transfer: true }],
+    ['surveys.survey', { owner: true, transfer: false }],
+    ['jobs.job', { owner: false, transfer: false }],
+    ['vouchers.voucher', { owner: false, transfer: false }],
+    ['construction-sites.construction-site', { owner: false, transfer: false }],
+    ['tours.tour', { owner: false, transfer: false }],
+  ])('follows the adapter for %s', (contentType, support) => {
+    expect(resolveContentOwnershipSupport(contentType, '7')).toEqual(support);
+  });
+
+  it('supports nothing without a content id', () => {
+    expect(resolveContentOwnershipSupport('faq.faq', '')).toEqual({
+      owner: false,
+      transfer: false,
+    });
+    expect(resolveContentOwnershipSupport('faq.faq', undefined)).toEqual({
+      owner: false,
+      transfer: false,
+    });
   });
 });

@@ -57,7 +57,7 @@ const configurePluginActivationPolicies =
           .digest('hex')}`
       : activationPolicies.revision;
     // Applied on every pass: cheap, and it survives a reload of the auth-runtime module.
-    await assertContentBindingsMatchRegistry(studioServerPluginSnapshot.registry.contentTypes);
+    await assertContentBindingsMatchRegistry(studioServerPluginSnapshot.registry);
     authRuntime.configureContentTypeAuthorization(mainserverContentAuthorizationBindings);
     if (configuredRevision !== revision) {
       authRuntime.configureInstanceRegistryPluginRuntimeSnapshot({
@@ -91,10 +91,10 @@ const logBootstrapEvent = async (
  * Log it once per process instead of on every request; the error still propagates.
  */
 const assertContentBindingsMatchRegistry = async (
-  contentTypes: Parameters<typeof assertMainserverContentBindingsMatchRegistry>[0]
+  registry: Parameters<typeof assertMainserverContentBindingsMatchRegistry>[0]
 ): Promise<void> => {
   try {
-    assertMainserverContentBindingsMatchRegistry(contentTypes);
+    assertMainserverContentBindingsMatchRegistry(registry);
   } catch (error) {
     if (!contentBindingMismatchLogged) {
       contentBindingMismatchLogged = true;

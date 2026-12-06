@@ -32,12 +32,13 @@ const appendPayloadFilterConditions = (
     const value = query[filter.param];
     if (!value) continue;
     params.push(filter.payloadKey);
-    const field = `projection.payload_json ->> $${params.length}::text`;
-    if (filter.format === 'case_insensitive') {
+    // Compares trimmed values, as the search param normalizer trims them too.
+    const field = `BTRIM(projection.payload_json ->> $${params.length}::text)`;
+    if (filter.format === 'lowercase') {
       params.push(value.trim().toLowerCase());
-      conditions.push(`LOWER(BTRIM(${field})) = $${params.length}`);
+      conditions.push(`LOWER(${field}) = $${params.length}`);
     } else {
-      params.push(value);
+      params.push(value.trim());
       conditions.push(`${field} = $${params.length}`);
     }
   }

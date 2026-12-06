@@ -4,6 +4,7 @@ import {
   loadBatchOwnershipTargets,
   runTransferJob,
   selectTransferCandidate,
+  transferCandidate,
   type TransferJob,
   type TransferSelectionItem,
 } from './-content-list-transfer';
@@ -35,6 +36,19 @@ const setup = () => {
 
 describe('batch ownership transfer', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['faq.faq', true],
+    ['projects.project', true],
+    ['surveys.survey', false],
+    ['jobs.job', false],
+    ['tours.tour', false],
+  ])('offers %s rows for transfer: %s', (contentType, transferable) => {
+    const row = { id: '1', contentType, title: 'Row', historyRef: 'ref-1' };
+    const candidate = transferCandidate({ ...row, credentialSource: 'organization' }, undefined);
+
+    expect(candidate !== undefined).toBe(transferable);
+  });
 
   it('represents a shared Mainserver GenericItem by its dedicated content type', () => {
     const generic = {

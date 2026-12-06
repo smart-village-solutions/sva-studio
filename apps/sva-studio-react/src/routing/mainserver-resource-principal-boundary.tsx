@@ -19,6 +19,7 @@ import { t } from '../i18n';
 import { useAuth } from '../providers/auth-provider';
 import {
   readStringParam,
+  resolveContentOwnershipSupport,
   resolveMainserverDetailUrl,
   resolveOwnershipTransferError,
   ownershipPanelLabels,
@@ -63,7 +64,7 @@ export const MainserverResourcePrincipalBoundary = ({
       : lastReady.current?.key === resourceKey
         ? lastReady.current.resolution
         : null;
-  const transferSupported = contentId !== undefined && contentType !== 'surveys.survey';
+  const ownershipSupport = resolveContentOwnershipSupport(contentType, contentId);
   const transferCapabilityConfirmed = mutationCapabilities.enabledActions.includes(
     'content.transferOwnership'
   );
@@ -103,7 +104,7 @@ export const MainserverResourcePrincipalBoundary = ({
     [actingPrincipalType, baseUrl]
   );
   React.useEffect(() => {
-    if (resolution.kind !== 'ready' || !contentId) {
+    if (resolution.kind !== 'ready' || !ownershipSupport.owner) {
       setTransferAuthorized(false);
       return;
     }
@@ -126,7 +127,7 @@ export const MainserverResourcePrincipalBoundary = ({
     return () => {
       active = false;
     };
-  }, [contentId, actingPrincipalType, baseUrl, resolution.kind, user?.id]);
+  }, [ownershipSupport.owner, actingPrincipalType, baseUrl, resolution.kind, user?.id]);
   const unavailable =
     resolution.kind === 'loading' ? (
       <StudioLoadingState className={cn({ 'sr-only': Boolean(ready) })}>
@@ -150,7 +151,7 @@ export const MainserverResourcePrincipalBoundary = ({
             }
           : ready.owner
       }
-      supported={transferSupported && transferCapabilityConfirmed}
+      supported={ownershipSupport.transfer && transferCapabilityConfirmed}
       canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized}
       labels={ownershipPanelLabels()}
       loadTargets={loadOwnershipTargets}

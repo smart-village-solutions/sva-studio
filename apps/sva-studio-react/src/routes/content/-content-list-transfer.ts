@@ -7,20 +7,11 @@ import {
   requestMainserverJson,
   type MainserverActingPrincipalType,
 } from '@sva/plugin-sdk';
+import { isSvaMainserverTransferableContentType } from '@sva/sva-mainserver';
 import type { MainserverPrincipalControlModel } from '@sva/studio-ui-react';
 
 import { resolveStandaloneMainserverPrincipal } from '../../lib/content-status-mutation';
 import type { ContentSelectionItem } from '../../lib/iam-api-content-types';
-
-const supportedTypes = new Set([
-  'news.article',
-  'events.event-record',
-  'poi.point-of-interest',
-  'generic-items.generic-item',
-  'faq.faq',
-  'cockpit-cards.cockpit-card',
-  'projects.project',
-]);
 
 export type TransferSelectionItem = ContentSelectionItem & {
   readonly principal: MainserverActingPrincipalType;
@@ -31,7 +22,7 @@ export const transferCandidate = (
   control: MainserverPrincipalControlModel | undefined
 ): TransferSelectionItem | undefined => {
   const principal = resolveStandaloneMainserverPrincipal(item, control);
-  if (!principal || !supportedTypes.has(item.contentType)) return undefined;
+  if (!principal || !isSvaMainserverTransferableContentType(item.contentType)) return undefined;
   const { id, contentType, title, historyRef } = item;
   return { id, contentType, title, historyRef, principal };
 };

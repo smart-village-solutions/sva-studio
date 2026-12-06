@@ -400,7 +400,8 @@ describe('content projection read visibility', () => {
 
   it('filters the complete voucher projection by POI before total and pagination', async () => {
     fixture.projectionRows = [
-      ['voucher-poi-older', 'Älterer Ortsgutschein', '33394', '2026-06-20T10:00:00.000Z'],
+      // Padded on purpose: numeric-id filters compare trimmed values.
+      ['voucher-poi-older', 'Älterer Ortsgutschein', ' 33394 ', '2026-06-20T10:00:00.000Z'],
       ['voucher-other-poi', 'Anderer Ort', '33395', '2026-06-22T10:00:00.000Z'],
       ['voucher-poi-newer', 'Neuerer Ortsgutschein', '33394', '2026-06-21T10:00:00.000Z'],
     ].map(([id, title, pointOfInterestId, updatedAt]) => ({

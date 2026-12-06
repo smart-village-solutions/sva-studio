@@ -687,6 +687,28 @@ export const pluginNews: PluginDefinition = {
 - `resourceId` und `basePath` bleiben global kollisionsfrei
 - Host-Ressourcen wie `content` bleiben unverändert und fallen nicht unter die Plugin-Namespace-Pflicht
 
+#### Teilnahme an der Host-Inhaltsliste (`contentUi.hostContentList`)
+
+Ein Content-Plugin legt in `contentUi.hostContentList` fest, wie sein Inhaltstyp in der Host-Inhaltsliste (`/admin/content?type=<contentType>`) erscheint. Mit `createStandardContentPluginContribution(...)` wird das Feld über die Option `hostContentList` gesetzt.
+
+- `searchParams`: Suchparameter, die die Host-Liste behält, solange der Typ gewählt ist. Jeder Eintrag nennt `param`, optional `format` (`text`, `lowercase` oder `numeric-id`, Standard `text`) und optional erlaubte `values`.
+- `usePluginListView`: Die Host-Liste zeigt statt ihrer Tabelle die Listenansicht des Plugins (`contentUi.bindings.list`). Ohne diese Bindung lehnt das SDK die Deklaration ab.
+
+Das SDK prüft die Deklaration beim Registrieren:
+
+- Reservierte Parameter der Host-Liste (`type`, `q`, `status`, `page`, `sort` usw.) sind nicht erlaubt.
+- Parameternamen dürfen nicht doppelt vorkommen.
+- `values` müssen eindeutig sein und zum Format passen. Bei `lowercase` werden sie kleingeschrieben angegeben, bei `numeric-id` bestehen sie nur aus Ziffern.
+- Pro Inhaltstyp ist nur eine Deklaration erlaubt.
+
+Beispiel aus dem Gutschein-Plugin:
+
+```ts
+hostContentList: { searchParams: [{ param: 'poiId', format: 'numeric-id' }] },
+```
+
+Filtert der Host eine Projektionsspalte nach einem dieser Parameter, muss seine Binding-Tabelle (`mainserver-content-bindings.ts`) denselben Parameter mit demselben Format führen. Die Registry-Prüfung beim Start schlägt sonst mit `mainserver_content_binding_payload_filter_mismatch` fehl.
+
 ### `auditEvents`
 
 - Plugin-spezifische Audit-Event-Typen verwenden das Format `<pluginId>.<eventName>`

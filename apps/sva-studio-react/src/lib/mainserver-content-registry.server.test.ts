@@ -9,10 +9,10 @@ import { studioServerPluginSnapshot } from './plugin-catalog.server';
 
 describe('mainserver content registry', () => {
   it('matches every installed plugin content type of the real catalog', () => {
-    const { contentTypes } = studioServerPluginSnapshot.registry;
-    const registeredContentTypes = new Set(contentTypes.map((entry) => entry.contentType));
+    const { registry } = studioServerPluginSnapshot;
+    const registeredContentTypes = new Set(registry.contentTypes.map((entry) => entry.contentType));
 
-    expect(() => assertMainserverContentBindingsMatchRegistry(contentTypes)).not.toThrow();
+    expect(() => assertMainserverContentBindingsMatchRegistry(registry)).not.toThrow();
     expect(
       mainserverContentBindings.filter(
         (binding) => !registeredContentTypes.has(binding.contentType)
@@ -22,31 +22,53 @@ describe('mainserver content registry', () => {
 
   it('rejects a binding whose read action differs from the plugin contract', () => {
     expect(() =>
-      assertMainserverContentBindingsMatchRegistry([
-        {
-          contentType: 'jobs.job',
-          studioContentType: {
-            requiredReadAction: 'jobs.view',
-            requiredCreateAction: 'jobs.create',
-            createPath: '/admin/jobs/new',
-            detailPath: '/admin/jobs/$id',
+      assertMainserverContentBindingsMatchRegistry({
+        adminResources: [],
+        contentTypes: [
+          {
+            contentType: 'jobs.job',
+            studioContentType: {
+              requiredReadAction: 'jobs.view',
+              requiredCreateAction: 'jobs.create',
+              createPath: '/admin/jobs/new',
+              detailPath: '/admin/jobs/$id',
+            },
           },
-        },
-      ])
+        ],
+      })
     ).toThrow('mainserver_content_binding_read_action_mismatch:jobs.job:jobs.read:jobs.view');
   });
 
   it('rejects a GenericItem content type without a host binding', () => {
     expect(() =>
-      assertMainserverContentBindingsMatchRegistry([
-        { contentType: 'events.event-record', mainserverGenericType: 'Event' },
-        { contentType: 'parking.lot', mainserverGenericType: 'ParkingLot' },
-      ])
+      assertMainserverContentBindingsMatchRegistry({
+        adminResources: [],
+        contentTypes: [
+          { contentType: 'events.event-record', mainserverGenericType: 'Event' },
+          { contentType: 'parking.lot', mainserverGenericType: 'ParkingLot' },
+        ],
+      })
     ).toThrow('mainserver_content_binding_missing:events.event-record');
   });
 
+  it.each([
+    ['an undeclared payload filter', []],
+    ['a payload filter in another format', [{ param: 'languageCode', format: 'text' as const }]],
+  ])('rejects %s', (_case, searchParams) => {
+    expect(() =>
+      assertMainserverContentBindingsMatchRegistry({
+        contentTypes: [],
+        adminResources: [
+          { contentUi: { contentType: 'faq.faq', hostContentList: { searchParams } } },
+        ],
+      })
+    ).toThrow('mainserver_content_binding_payload_filter_mismatch:faq.faq:languageCode');
+  });
+
   it('accepts bindings whose plugin is not installed', () => {
-    expect(() => assertMainserverContentBindingsMatchRegistry([])).not.toThrow();
+    expect(() =>
+      assertMainserverContentBindingsMatchRegistry({ contentTypes: [], adminResources: [] })
+    ).not.toThrow();
   });
 
   it('passes read actions and organization-optional types to auth runtime', () => {

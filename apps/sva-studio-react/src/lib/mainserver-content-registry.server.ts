@@ -1,23 +1,19 @@
-import type { ContentTypeDefinition } from '@sva/plugin-sdk';
+import type { AdminResourceDefinition, ContentTypeDefinition } from '@sva/plugin-sdk';
 
 import {
   getMainserverContentBinding,
   mainserverContentBindings,
 } from './mainserver-content-bindings.js';
 
-type PluginContentTypeContract = Pick<
-  ContentTypeDefinition,
-  'contentType' | 'mainserverGenericType' | 'studioContentType'
->;
+type PluginRegistryContract = Readonly<{
+  contentTypes: readonly Pick<
+    ContentTypeDefinition,
+    'contentType' | 'mainserverGenericType' | 'studioContentType'
+  >[];
+  adminResources: readonly Pick<AdminResourceDefinition, 'contentUi'>[];
+}>;
 
-/**
- * Fails fast when the host bindings contradict the plugin SDK registry: a read action that
- * differs from the plugin's `requiredReadAction`, or a GenericItem content type the host does
- * not bind. A binding whose plugin is not installed has nothing to contradict and stays valid.
- */
-export const assertMainserverContentBindingsMatchRegistry = (
-  contentTypes: readonly PluginContentTypeContract[]
-): void => {
+const assertContentTypesMatch = (contentTypes: PluginRegistryContract['contentTypes']): void => {
   for (const definition of contentTypes) {
     const binding = getMainserverContentBinding(definition.contentType);
     if (
@@ -33,6 +29,41 @@ export const assertMainserverContentBindingsMatchRegistry = (
       );
     }
   }
+};
+
+const assertPayloadFiltersMatch = (
+  adminResources: PluginRegistryContract['adminResources']
+): void => {
+  for (const { contentUi } of adminResources) {
+    const binding = contentUi ? getMainserverContentBinding(contentUi.contentType) : undefined;
+    if (!contentUi || !binding) continue;
+    const declaredFormats = new Map(
+      (contentUi.hostContentList?.searchParams ?? []).map((entry) => [
+        entry.param,
+        entry.format ?? 'text',
+      ])
+    );
+    for (const filter of binding.payloadFilters ?? []) {
+      if (declaredFormats.get(filter.param) !== filter.format) {
+        throw new Error(
+          `mainserver_content_binding_payload_filter_mismatch:${contentUi.contentType}:${filter.param}`
+        );
+      }
+    }
+  }
+};
+
+/**
+ * Fails fast when the host bindings contradict the plugin SDK registry: a read action that
+ * differs from the plugin's `requiredReadAction`, a GenericItem content type the host does not
+ * bind, or a payload filter the plugin does not declare as a host content list search param in
+ * the same format. A binding whose plugin is not installed has nothing to contradict.
+ */
+export const assertMainserverContentBindingsMatchRegistry = (
+  registry: PluginRegistryContract
+): void => {
+  assertContentTypesMatch(registry.contentTypes);
+  assertPayloadFiltersMatch(registry.adminResources);
 };
 
 export const mainserverContentAuthorizationBindings = mainserverContentBindings.map((binding) => ({

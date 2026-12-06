@@ -1,5 +1,12 @@
 export type * from './types.js';
-export { isSvaMainserverGenericItemProjectionContentType } from './types.js';
+export {
+  getSvaMainserverProjectionContentType,
+  isSvaMainserverGenericItemProjectionContentType,
+  isSvaMainserverOwnershipContentType,
+  isSvaMainserverProjectionContentType,
+  isSvaMainserverTransferableContentType,
+  svaMainserverProjectionContentTypes,
+} from './types.js';
 
 export {
   appConfigurationIdSchema,

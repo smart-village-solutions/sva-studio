@@ -24,7 +24,7 @@
 
 - Stellenangebote (`jobs.read`) und Baustellen (`construction-sites.read`) werden mit ihrer Plugin-Action geprüft. Rollen, die diese Inhalte bisher nur über `content.read` lesen konnten, brauchen die Plugin-Berechtigung.
 - Ein Host, der `@sva/auth-runtime` für Inhaltsprüfungen nutzt, muss `configureContentTypeAuthorization` aufrufen. Tests konfigurieren das Modul explizit.
-- Die Registry-Prüfung erkennt nur GenericItem-Typen ohne Binding. Ein künftiger Mainserver-Typ mit eigenem Upstream-Modell und ohne Binding fiele weiterhin unbemerkt auf `content.read` zurück. Die Schnittstelle zu `@sva/sva-mainserver` schließt diese Lücke erst mit [#2466](https://github.com/smart-village-solutions/sva-studio/issues/2466).
+- Die Registry-Prüfung erkennt nur GenericItem-Typen ohne Binding. Seit [#2466](https://github.com/smart-village-solutions/sva-studio/issues/2466) prüft ein Unit-Test die Binding-Tabelle zusätzlich gegen die Inhaltstypen von `@sva/sva-mainserver` in beide Richtungen. Ein Mainserver-Typ mit eigenem Upstream-Modell und ohne Binding fällt damit vor dem Release auf.
 - Da der Registry-Snapshot zur Build-Zeit entsteht, ist der Unit-Test gegen den echten Katalog die eigentliche Absicherung. Die Laufzeitprüfung verhindert nur, dass ein inkonsistenter Build Inhalte ausliefert.
 
 ## Verworfene Alternativen

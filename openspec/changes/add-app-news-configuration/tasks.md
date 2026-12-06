@@ -17,7 +17,7 @@
   - Umsortieren zweier Bereiche erhält `rootRouteName`, `parentCategoryId` und unbekannte Schlüssel je Eintrag
   - neuer Bereich (`source: null`) enthält nur die bearbeiteten Schlüssel
   - `categoryId` als String bleibt String, wenn unverändert
-  - `categoriesNews` kein Array oder Eintrag kein Objekt → `unsupported`, kein Write
+  - `categoriesNews` fehlt → `missing`; Nicht-Array, Nicht-Objekt, mehr als 20 Einträge, fehlender oder zu langer Pflichttext oder String-ID in `indexCategoryIds` → `unsupported`, erfolgreiche Leseantwort ohne Rohwert. Änderung der Liste wird abgelehnt; Speichern eines anderen Feldes lässt die Liste unverändert.
   - ungültiges oder doppeltes `source` → `unsupported`, kein Write
   - `null` für `newsSections` entfernt nur `categoriesNews`
   - Konflikt bei fremder Änderung der Liste → `review`
@@ -31,7 +31,7 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 `-news-form.tsx` nach Figma-Seite „App · Nachrichten“ (Frames 01–05) und `design.md` → „Oberfläche“; Komponenten nur aus `@sva/studio-ui-react`.
+- [ ] 3.1 `-news-form.tsx` nach Figma-Seite „App · Nachrichten“ (Ansichten aus „Gestaltungsvorlage“, einschließlich „Smartphone“ und „Ältere Version“) und `design.md` → „Oberfläche“; Komponenten nur aus `@sva/studio-ui-react`.
 - [ ] 3.2 Datumsformat-Auswahl mit „Eigenes Format: …“ für Bestandswerte außerhalb der Liste.
 - [ ] 3.3 Tabs „Anzeige“ / „Nachrichtenbereiche“; Bereiche als `Disclosure` untereinander, nur einer geöffnet, Reihenfolge per „Nach oben“ / „Nach unten“ (tastaturbedienbar, Fokus folgt dem Bereich), Hinzufügen öffnet den neuen Bereich, Entfernen mit Rückfrage beim letzten Bereich, Bereich mit Fehler öffnet sich beim Speichern.
 - [ ] 3.4 Kategorien über `listNewsCategories` aus dem Plugin `news` (oder gemeinsamen Client) laden; unbekannte IDs anzeigen und erhalten; Lade- und Fehlerzustand.
@@ -47,5 +47,5 @@
 ## 5. Nachweise
 
 - [ ] 5.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-news-configuration --strict`.
-- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Liste, Reihenfolge, Auswahlfelder) und Smartphone-Ansicht (Frame „06 · Smartphone“: Auswahlfeld statt Reitern).
+- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Liste, Reihenfolge, Auswahlfelder) und Smartphone-Ansicht (Frame „Smartphone“: Auswahlfeld statt Reitern).
 - [ ] 5.3 Abnahme auf Dev, getrennt dokumentiert: (a) Speicherung per Readback, (b) App-Wirkung in einer Test-App (Datumsformat, Anzahl, Bereiche auf der Startseite und in den Merklisten), (c) fachliche Abnahme durch Carsten.

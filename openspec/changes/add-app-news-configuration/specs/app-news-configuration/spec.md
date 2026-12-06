@@ -89,9 +89,10 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 
 #### Scenario: Inkompatibler Bestand
 
-- **GIVEN** `sections.categoriesNews` ist kein Array
+- **GIVEN** `sections.categoriesNews` ist vorhanden, passt aber nach Projektion auf die bearbeiteten Schlüssel nicht zum Leseschema
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** meldet die Seite den Zustand „nicht unterstützt“ und die Bereiche sind nicht bearbeitbar
+- **AND** kann der Redakteur andere bearbeitbare Felder speichern, wobei die bestehende Liste unverändert bleibt
 
 ### Requirement: Ein gemeinsames Speichern für die Nachrichten-Seite
 
@@ -106,7 +107,7 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. B
 
 ### Requirement: Versionswähler mit Hinweis zur gewählten Version
 
-Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante bearbeiten, mit grünem Hinweis „Aktuelle Version“ bei der neuesten und gelbem Hinweis „Ältere Version“ samt Aktionen im Hinweiskasten bei älteren Varianten (wie `add-app-weather-configuration`, Entscheidung 4). Aktionen MUST nur erscheinen, wenn sie gerade nutzbar sind (ebd., Entscheidung 15).
+Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante bearbeiten, mit grünem Hinweis „Aktuelle Version“ bei der eindeutigen neuesten Variante und gelbem Hinweis „Ältere Version“ samt Aktionen im Hinweiskasten bei älteren Varianten (wie `add-app-weather-configuration`, Entscheidung 4). Aktionen MUST nur erscheinen, wenn sie gerade nutzbar sind (ebd., Entscheidung 15).
 
 #### Scenario: Ältere Version auf der Seite „Nachrichten“
 

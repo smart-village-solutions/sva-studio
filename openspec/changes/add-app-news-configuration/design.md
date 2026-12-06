@@ -34,8 +34,8 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Nachrichten“**: h
 | 02 · Nachrichtenbereiche | Tab „Nachrichtenbereiche“: Bereiche als zugeklappte Zeilen untereinander (`Disclosure`), der erste geöffnet mit allen Feldern und „Nach oben“ / „Nach unten“ / „Bereich entfernen“ |
 | 03 · Eigenes Datumsformat | Bestandswert außerhalb der Auswahl: „Eigenes Format: …“, bleibt erhalten; zweites Format nicht festgelegt |
 | 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung, was die App ohne Angabe zeigt, „Ersten Bereich anlegen“ |
-| 06 · Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
-| 06 · Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
+| Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 
 Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (03) und „App · Wetter“ (04). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Nachrichten“, Icon `news`).
 
@@ -88,7 +88,7 @@ newsSections: newsSectionsField,
   - `newsDetailDateFormat: ['settings', 'news', 'detailDateFormat']`
   - `newsLimit: ['sections', 'limitNews']`
   - `newsSections: ['sections', 'categoriesNews']`
-- `newsSections` ist `unsupported`, wenn der Wert kein Array ist oder ein Eintrag kein Objekt ist.
+- `newsSections` ist `unsupported`, wenn ein vorhandener Wert nach Projektion auf die bearbeiteten Schlüssel nicht zum Leseschema passt. Das umfasst Nicht-Arrays, Nicht-Objekte, mehr als 20 Einträge, fehlende oder zu lange Pflichttexte und `indexCategoryIds` mit String-IDs. Unbekannte zusätzliche Schlüssel allein machen den Bestand nicht inkompatibel. Die Projektion liefert den Zustand ohne unverträglichen Rohwert. Die Seite zeigt den Zustand an und sperrt die Bearbeitung der Liste. Unveränderte Bestandsdaten bleiben auch beim Speichern anderer Felder erhalten.
 - Schreiben der Liste: `modify` ersetzt das Array als Ganzes; jeder Eintrag entsteht aus dem Baseline-Eintrag `source` plus den bearbeiteten Schlüsseln. Bestehende Schlüsselreihenfolge je Eintrag bleibt, neue Schlüssel kommen ans Ende.
 - Ein `source`, das in der Baseline nicht existiert oder doppelt vorkommt, führt zu `unsupported`, kein Write.
 - Überschrift, Titel in der Nachricht und Button-Text sind Pflicht (die App hat je Bereich keinen Ersatztext). Ohne Kategorie zeigt der Bereich alle Nachrichten; der Schlüssel `categoryId` wird dann entfernt.

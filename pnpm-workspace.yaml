@@ -5,17 +5,17 @@ preferWorkspacePackages: true
 engineStrict: true
 nodeVersion: 24.15.0
 minimumReleaseAge: 1440
-# First-party GitHub artifact: CI run 42520182805; integrity remains pinned in pnpm-lock.yaml.
+# First-party GitHub artifact: CI run 47055444686; integrity remains pinned in pnpm-lock.yaml.
 # Remove this exact exception when the dependency moves to an age-verifiable npm release.
 minimumReleaseAgeExclude:
-  - "@sva/plugin-application-workspace@0.0.1"
+  - "@sva/plugin-application-workspace@0.0.2"
 minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeStrict: true
 trustPolicy: no-downgrade
 trustPolicyExclude:
   # Same first-party GitHub artifact as above; no npm provenance history exists.
   # Remove together with its exact minimumReleaseAgeExclude entry on registry migration.
-  - "@sva/plugin-application-workspace@0.0.1"
+  - "@sva/plugin-application-workspace@0.0.2"
   # Legacy toolchains in the current Nx/Babel/TanStack plugin graph still resolve semver 6.3.1.
   # Remove this exact-version exception once the transitive graph no longer requires semver 6.x.
   - semver@6.3.1
@@ -40,18 +40,18 @@ allowBuilds:
   bufferutil: true
   esbuild: true
   msw: false
-  nx@22.7.1 || 22.7.4 || 23.0.1 || 23.0.2 || 23.1.1 || 23.2.1: true
+  nx@22.7.1 || 22.7.4 || 23.0.1 || 23.0.2 || 23.1.1 || 23.2.1 || 24.1.0: true
   protobufjs: false
   sharp: true
 overrides:
   # @tiptap/react resolves these optional peers independently; keep their exact peer versions aligned.
-  "@tiptap/react>@tiptap/extension-bubble-menu": "3.31.3"
-  "@tiptap/react>@tiptap/extension-floating-menu": "3.31.3"
+  "@tiptap/react>@tiptap/extension-bubble-menu": "3.35.1"
+  "@tiptap/react>@tiptap/extension-floating-menu": "3.35.1"
   "@tanstack/react-router": "1.170.46"
-  "@tanstack/react-start": "1.169.4"
+  "@tanstack/react-start": "1.170.0"
   "@tanstack/router-core": "1.171.39"
-  "@tanstack/router-plugin": "1.168.48"
-  "@tanstack/start-plugin-core": "1.171.55"
+  "@tanstack/router-plugin": "1.170.0"
+  "@tanstack/start-plugin-core": "1.173.0"
   ast-v8-to-istanbul: "1.0.0"
   tinyexec: "1.1.2"
   esbuild: "0.28.1"

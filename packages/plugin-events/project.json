@@ -13,12 +13,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-events/src/**/*.{ts,tsx,js,jsx}",
-          "packages/plugin-events/tests/**/*.{ts,tsx,js,jsx}"
-        ]
+        "command": "eslint 'packages/plugin-events/src/**/*.{ts,tsx,js,jsx}' 'packages/plugin-events/tests/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {
@@ -40,12 +37,6 @@
       "options": {
         "cwd": "packages/plugin-events",
         "command": "pnpm exec tsx ../../scripts/ci/run-vitest-target.ts tests --coverage --reporter=verbose --config vitest.config.ts --passWithNoTests"
-      }
-    },
-    "test:integration": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node -e \"console.log('no integration tests configured for @sva/plugin-events')\""
       }
     }
   },

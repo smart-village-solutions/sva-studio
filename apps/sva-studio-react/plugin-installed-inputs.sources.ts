@@ -16,7 +16,7 @@ export type CatalogRecord = PluginCatalogConfigEntry;
 export type InstalledSource = {
   readonly catalog: Pick<
     InstalledPluginCatalogConfigEntry,
-    'pluginId' | 'sourceType' | 'enabled' | 'sourceRef'
+    'pluginId' | 'sourceType' | 'enabled' | 'sourceRef' | 'legacyActivationVersion'
   >;
   readonly manifest: PluginManifest;
   readonly packageRoot: string;
@@ -154,15 +154,23 @@ const resolveInstalledPluginSource = (
     throw new Error(`installed_plugin_package_mismatch:${entry.pluginId}`);
   }
   const manifest = definePluginManifest(readJson(manifestPath) as PluginManifest);
-  if (manifest.pluginId !== entry.pluginId) {
-    throw new Error(`installed_plugin_manifest_mismatch:${entry.pluginId}`);
-  }
   const catalog = {
     pluginId: entry.pluginId,
     sourceType: entry.sourceType,
     enabled: entry.enabled,
     sourceRef: entry.sourceRef,
+    ...(entry.legacyActivationVersion ? { legacyActivationVersion: entry.legacyActivationVersion } : {}),
   };
+  if (packageJson.version !== manifest.version ||
+      (entry.releaseEvidence && entry.releaseEvidence.version !== manifest.version)) {
+    throw new Error(`installed_plugin_version_mismatch:${entry.pluginId}`);
+  }
+  if (entry.enabled && manifest.status === 'in-development') {
+    throw new Error(`plugin_catalog_development_enabled:${entry.pluginId}`);
+  }
+  if (manifest.pluginId !== entry.pluginId) {
+    throw new Error(`installed_plugin_manifest_mismatch:${entry.pluginId}`);
+  }
   if (!entry.enabled) {
     return { catalog, manifest, packageRoot, files: {} };
   }

@@ -5,6 +5,7 @@ import {
   type CatalogRelease,
   type CatalogManifest,
 } from './app-translations.js';
+import { requiredV2Keys } from './app-translations-texts-v2-keys.js';
 export const manifestDigest = '3239ba0e6210114ef53b8cffb98830233c4f9f318052ddce92bc4b34971421d8';
 const functions: Readonly<Record<string, readonly string[]>> = {
   'components.sueReportProgress': ['step', 'ofStep'],
@@ -30,7 +31,6 @@ const functions: Readonly<Record<string, readonly string[]>> = {
   'wallet.detail.deleteConfirmationMessage': ['value'],
   'weather.alertsText': ['from', 'to'],
 };
-export const manifestV2Digest = '5ead916a8b42364d87252736d481268076132044efb0cd962ce3448717ce62d1';
 const functionsV2: Readonly<Record<string, readonly string[]>> = {
   ...functions,
   'bus.locationFilter.resetTo': ['areaName'],
@@ -45,6 +45,61 @@ const pluralKeys = new Set([
   'participationProject.categoryCount',
   'wasteCalendar.scheduledWasteReminderCount',
 ]);
+const numericParameters = new Set([
+  'step',
+  'ofStep',
+  'requestedDateDifference',
+  'count',
+  'maxFileCount',
+  'commentsCount',
+  'amount',
+  'percentage',
+  'maxPerPerson',
+  'availableQuantity',
+  'maxQuantity',
+  'maxLength',
+]);
+const literalTemplates: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'detailActions.remember': { title: 'string' },
+  'detailActions.share': { title: 'string' },
+  'settingsContents.accessibility.textSize.currentValue': { value: 'number' },
+  'settingsContents.accessibility.readAloud.progress': { current: 'number', total: 'number' },
+};
+
+/** Additional labels are data; executable function shapes remain the reviewed App contract. */
+export const assertCompatibleV2Manifest = (manifest: CatalogManifest): void => {
+  const compatible = (condition: unknown) =>
+    catalogAssert(condition, 'catalog_export_incompatible');
+  compatible(manifest.contractId === 'sva-mobile-app-texts' && manifest.manifestVersion === '2');
+  compatible(
+    manifest.appCompatibility.minVersion === '5.0.0' && !manifest.appCompatibility.maxVersion
+  );
+  const keys = new Set(Object.keys(manifest.keys));
+  for (const key of requiredV2Keys)
+    compatible(manifest.keys[key]?.type === (pluralKeys.has(key) ? 'stringArray' : 'string'));
+  for (const [key, definition] of Object.entries(manifest.keys)) {
+    const path = key.split('.');
+    compatible(
+      path.every((part) => part && !['__proto__', 'constructor', 'prototype'].includes(part))
+    );
+    for (let length = 1; length < path.length; length++)
+      compatible(!keys.has(path.slice(0, length).join('.')));
+    const parameters = Object.prototype.hasOwnProperty.call(functionsV2, key)
+      ? functionsV2[key]
+      : undefined;
+    const expected = parameters
+      ? Object.fromEntries(
+          parameters.map((name) => [name, numericParameters.has(name) ? 'number' : 'string'])
+        )
+      : Object.prototype.hasOwnProperty.call(literalTemplates, key)
+        ? literalTemplates[key]
+        : {};
+    compatible(
+      JSON.stringify(Object.entries(definition.placeholders).sort()) ===
+        JSON.stringify(Object.entries(expected!).sort())
+    );
+  }
+};
 const interpolate = (value: string, args: readonly string[], key: string): string => {
   const parts: string[] = [];
   let start = 0;
@@ -93,7 +148,7 @@ const renderValue = (key: string, value: CatalogValue, version: number): string 
   return expression;
 };
 const insertValue = (tree: Tree, key: string, expression: string): void => {
-  // Segments are unambiguous only because this exact manifest is bound to the reviewed App tree.
+  // Compatibility validation rejects unsafe segments and leaf/branch collisions before rendering.
   const path = key.split('.');
   let parent = tree;
   for (const segment of path.slice(0, -1)) {

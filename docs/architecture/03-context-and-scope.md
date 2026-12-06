@@ -164,3 +164,7 @@ Der Anwendungsarbeitsplatz wird als externes Paket `@sva/plugin-application-work
 ## SSF-Aufzeichnungszugänge
 
 Der Mandantenhost verbindet das Studio-Plugin mit dem SSF-Gateway und dem gemeinsamen Mandanten-Realm. Das Gateway führt öffentliche Organisationsschlüsselversionen, Zuordnungen zu Aufzeichnungsfenstern und Transferbelege. Die zuständige Person verwahrt die private Organisationsschlüsseldatei außerhalb beider Systeme.
+
+## Statische Seiten
+
+Die statischen HTML-Seiten bleiben in der bestehenden Mainserver-GraphQL-Schnittstelle. Studio stellt den redaktionellen Zugriff und die Inhaberzuordnung bereit. App und Altsystem konsumieren weiterhin den Mainserver-Vertrag. [Fachreferenz](../reference/static-pages.md)

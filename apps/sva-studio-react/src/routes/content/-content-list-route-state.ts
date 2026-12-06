@@ -1,4 +1,5 @@
 import { isIamContentCategoryId, type IamContentListQuery } from '@sva/core';
+import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { appAdminResources } from '../../routing/admin-resources';
 
@@ -131,29 +132,21 @@ export const readNormalizedRouteState = (search: RouteSearchState): ContentListR
   const normalizedFilters = asRouteSearchState(search.filters);
   const pageSizeDefault = contentPagination?.defaultPageSize ?? 25;
   const type = normalizeTypeFilter(normalizedFilters?.type ?? search.type);
-  const languageCode =
-    type === 'faq.faq' ? normalizeLanguageFilter(search.languageCode) : undefined;
 
   return {
     type,
     status: normalizeStatusFilter(normalizedFilters?.status ?? search.status),
     page: normalizePositiveInteger(search.page, 1),
     pageSize: normalizePositiveInteger(search.pageSize, pageSizeDefault),
-    ...(languageCode ? { languageCode } : {}),
+    ...readMainserverPayloadFilters(type, (param) => search[param]),
     ...(isIamContentCategoryId(search.categoryId) ? { categoryId: search.categoryId } : {}),
-    ...(type === 'vouchers.voucher' &&
-    typeof search.poiId === 'string' &&
-    /^\d+$/.test(search.poiId.trim())
-      ? { poiId: search.poiId.trim() }
-      : {}),
     sort: resolveRouteSortState(search) ?? resolveFallbackSortState(),
   };
 };
 
 const serializeRouteState = (state: ContentListRouteState): RouteSearchState => ({
   ...(state.type !== 'all' ? { type: state.type } : {}),
-  ...(state.type === 'faq.faq' && state.languageCode ? { languageCode: state.languageCode } : {}),
-  ...(state.type === 'vouchers.voucher' && state.poiId ? { poiId: state.poiId } : {}),
+  ...readMainserverPayloadFilters(state.type, (param) => state[param]),
   ...(state.categoryId ? { categoryId: state.categoryId } : {}),
   ...(state.status !== 'all' ? { status: state.status } : {}),
   ...(state.sort ? { sortBy: state.sort.field, sortDirection: state.sort.direction } : {}),

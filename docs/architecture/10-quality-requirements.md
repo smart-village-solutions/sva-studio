@@ -574,3 +574,7 @@ Job-Vertragstests müssen ersetzende Provider-Mutationen und unabhängigen Readb
 - Wenn ein Paket nur durch zufällige Elternabhängigkeiten funktioniert, scheitert der frische Consumer außerhalb des Studio-Baums. Commit, öffentliche Peers und Paket-Digest sind Teil der Evidenz.
 - Wenn Sitzung, Instanz, Modulaktivierung oder Rechte fehlen beziehungsweise entzogen werden, verhindert der tatsächliche Host-Dispatcher den direkten Zugriff. Ein Fehler im tatsächlichen Audit-Insert rollt die Konfigurationsänderung vollständig zurück; ein Readback belegt den unveränderten Zustand.
 - Wenn sich öffentliche SDK-/UI-/Host-Verträge ändern, muss das Referenzpaket gegen den neuen Kandidaten geprüft werden, auch ohne Plugin-Commit. Veröffentlichung und Studio-Übernahme müssen dieselben geprüften Paketbytes verwenden. CI-Erfolg, manuelle UI-/Fachabnahme und Freigabe als Musterlösung bleiben getrennte Nachweise.
+
+## Statische Seiten
+
+Die Abnahme prüft die drei Scopes pro Aktion, den Zugriff nach Inhaberwechsel, HTML-Vorschau und Speicherung sowie die unabhängige Bestätigung per Mainserver-ID in einer Testkommune. [Fachreferenz](../reference/static-pages.md)

@@ -12,7 +12,7 @@ import {
 
 import {
   manifestDigest,
-  manifestV2Digest,
+  assertCompatibleV2Manifest,
   renderCatalogTrees,
 } from './app-translations-texts-render.js';
 import {
@@ -20,18 +20,19 @@ import {
   verifyTextsRelease,
 } from './app-translations-texts-verify.js';
 export { CATALOG_TEXTS_EXPORT_MAX_BYTES } from './app-translations-texts-verify.js';
+/** Source revisions can change while the reviewed App format stays compatible. */
+export const catalogTextsFormat = async (manifest: CatalogManifest): Promise<1 | 2> => {
+  if ((await catalogDigest(manifest)) === manifestDigest) return 1;
+  assertCompatibleV2Manifest(manifest);
+  return 2;
+};
 /** Only immutable, fully verified municipal snapshots of the reviewed format are exportable. */
 export const exportCatalogTextsJs = async (
   release: CatalogRelease,
   rawManifest: CatalogManifest
 ): Promise<string> => {
   const manifest = validateCatalogManifest(rawManifest);
-  const digest = await catalogDigest(manifest);
-  catalogAssert(
-    digest === manifestDigest || digest === manifestV2Digest,
-    'catalog_export_incompatible'
-  );
-  const version = digest === manifestV2Digest ? 2 : 1;
+  const version = await catalogTextsFormat(manifest);
   const locales = await verifyTextsRelease(release, manifest);
   const catalogs = renderCatalogTrees(release, manifest, locales, version);
   const source = `// Studio texts.js format ${version}; sealed revision ${release.catalogSetRevision}\nimport appJson from '../../app.json';\nexport const textsByLocale={${catalogs.join(',')}};\nexport let texts=textsByLocale.de;\nexport function setTextsLocale(locale){const selected=typeof locale==='string'&&Object.prototype.hasOwnProperty.call(textsByLocale,locale)?locale:'de';texts=textsByLocale[selected];return selected;}\n`;
@@ -44,10 +45,7 @@ export const createCatalogDelivery = async (
   rawManifest: CatalogManifest
 ) => {
   const manifest = validateCatalogManifest(rawManifest);
-  catalogAssert(
-    (await catalogDigest(manifest)) === manifestV2Digest,
-    'catalog_export_incompatible'
-  );
+  catalogAssert((await catalogTextsFormat(manifest)) === 2, 'catalog_export_incompatible');
   const locales = await verifyTextsRelease(release, manifest);
   catalogAssert(release.scope.kind === 'municipal');
   return {

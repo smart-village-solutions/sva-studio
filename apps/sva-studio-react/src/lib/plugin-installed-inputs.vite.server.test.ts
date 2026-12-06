@@ -80,6 +80,7 @@ const createFixture = (
       pluginId,
       manifestVersion: 1,
       extensionTier: 'feature',
+      status: 'active',
       tenantActivationPolicy: 'optional',
       version: '1.0.0',
       sdkVersion: input.sdkVersion ?? pluginSdkVersion,
@@ -314,6 +315,18 @@ describe('installed plugin build inputs', () => {
     expect(sources.map((source) => source.catalog.pluginId)).toEqual(['calendar']);
   });
 
+  it('requires an explicit product status in an installed plugin manifest', () => {
+    const { appRoot, packageRoot } = createFixture({ jobsPath: null });
+    const manifestPath = join(packageRoot, 'plugin.manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+    delete manifest.status;
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+
+    expect(() => resolveInstalledPluginSources(appRoot, 'studio')).toThrow(
+      'plugin_manifest_status_invalid:calendar'
+    );
+  });
+
   it('resolves linked-package catalog entries like installed distributions', () => {
     const { appRoot } = createFixture({ jobsPath: null, sourceType: 'linked-package' });
     const sources = resolveInstalledPluginSources(appRoot, 'studio');
@@ -335,10 +348,15 @@ describe('installed plugin build inputs', () => {
     expect(fingerprint()).toBe(initial);
 
     const manifestPath = join(packageRoot, 'plugin.manifest.json');
+    const packagePath = join(packageRoot, 'package.json');
     const manifest = readFileSync(manifestPath, 'utf8');
+    const packageJson = readFileSync(packagePath, 'utf8');
     writeFileSync(manifestPath, manifest.replace('"version":"1.0.0"', '"version":"1.0.1"'));
+    expect(fingerprint).toThrow('installed_plugin_version_mismatch:calendar');
+    writeFileSync(packagePath, packageJson.replace('"version":"1.0.0"', '"version":"1.0.1"'));
     expect(fingerprint()).not.toBe(initial);
     writeFileSync(manifestPath, manifest);
+    writeFileSync(packagePath, packageJson);
     expect(fingerprint()).toBe(initial);
 
     writeFileSync(sharedModule, 'export const label = "v2";');

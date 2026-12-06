@@ -1,6 +1,6 @@
 import type { EffectivePermission } from '@sva/iam-core';
 
-import { isMainserverContentType } from './iam-content-list-api.shared.js';
+import { resolveContentReadAction } from './mainserver-content-bindings.js';
 
 type ProjectionRowReadView = {
   readonly contentType: string;
@@ -19,11 +19,6 @@ export type ProjectionReadVisibilityRule = {
   readonly allowCredentialCompatibility: boolean;
 };
 
-const buildReadAction = (contentType: string): string =>
-  isMainserverContentType(contentType)
-    ? `${contentType.split('.')[0] ?? 'content'}.read`
-    : 'content.read';
-
 const buildReadResourceType = (action: string): string => action.split('.')[0] ?? 'content';
 
 const uniqueSortedStrings = (values: readonly string[]) =>
@@ -39,7 +34,18 @@ export const buildProjectionReadVisibilityRules = (
   permissions: readonly EffectivePermission[]
 ): readonly ProjectionReadVisibilityRule[] =>
   contentTypes.map((contentType) => {
-    const action = buildReadAction(contentType);
+    if (contentType === 'static-pages.page') {
+      // The collection check ran in authorizeRequestedTypes. Only provider rows
+      // from the authorized credential scope are visible, never IAM metadata records.
+      return {
+        contentType,
+        allowGlobal: false,
+        allowOrganizationIds: [],
+        allowOwn: false,
+        allowCredentialCompatibility: true,
+      };
+    }
+    const action = resolveContentReadAction(contentType);
     const matchingPermissions = permissions.filter((permission) =>
       matchesReadPermission(permission, action)
     );

@@ -1,5 +1,16 @@
-import { parsePoint, parseRoute, type Coordinates } from './tour-coordinates.js';
+import {
+  parsePoint,
+  parseRoute,
+  type Coordinates,
+  type StoredCoordinates,
+} from './tour-coordinates.js';
 import type { Stop } from './tour-create-stations.js';
+import {
+  imageChanges,
+  tourMetadataChanges,
+  type TourImage,
+  type TourMetadata,
+} from './tour-edit-metadata.js';
 
 export type TourAudio = Readonly<{
   id?: string | null;
@@ -12,7 +23,6 @@ export type TourAudio = Readonly<{
 export type TourAudioByTarget = Readonly<Record<string, readonly TourAudio[]>>;
 export const tourAudioTarget = 'tour';
 
-type StoredCoordinates = { latitude: number | null; longitude: number | null };
 type StoredStop = {
   id: string;
   name: string | null;
@@ -20,9 +30,11 @@ type StoredStop = {
   geoLocation: StoredCoordinates | null;
   mediaContents?: readonly TourAudio[];
   inheritedPoiMediaContents?: readonly TourAudio[];
+  pointOfInterestId?: string | null;
+  stopImage?: TourImage | null;
 };
 
-export type EditableTour = {
+export type EditableTour = TourMetadata & {
   id: string;
   revision: string;
   name: string | null;
@@ -39,6 +51,8 @@ type StationPatch = {
   description?: string | null;
   geoLocation?: Coordinates | null;
   mediaContents?: readonly TourAudio[];
+  pointOfInterestId?: string | null;
+  stopImage?: ReturnType<typeof imageChanges>;
 };
 
 export const routeValue = (tour: EditableTour) =>
@@ -54,6 +68,8 @@ export const editableStops = (tour: EditableTour): Stop[] =>
     description: stop.description ?? '',
     latitude: String(stop.geoLocation?.latitude ?? ''),
     longitude: String(stop.geoLocation?.longitude ?? ''),
+    pointOfInterestId: stop.pointOfInterestId ?? '',
+    stopImage: stop.stopImage,
   }));
 
 export const audioStopKeys = (tour: EditableTour) =>
@@ -88,24 +104,36 @@ const diffAudio = (
     : normalized;
 };
 
+const stationPositionChanges = (stop: Stop, initial?: Stop) => {
+  if (
+    stop.latitude !== (initial?.latitude ?? '') ||
+    stop.longitude !== (initial?.longitude ?? '')
+  ) {
+    return {
+      geoLocation:
+        stop.latitude || stop.longitude ? parsePoint(stop.latitude, stop.longitude) : null,
+    };
+  }
+  return {};
+};
+
 const stationPatch = (
+  form: FormData,
   stop: Stop,
   initial?: Stop,
   mediaContents?: readonly TourAudio[]
 ): StationPatch => {
   const patch: StationPatch = { id: stop.id };
   if (mediaContents !== undefined) patch.mediaContents = mediaContents;
+  if ((stop.pointOfInterestId ?? '') !== (initial?.pointOfInterestId ?? '')) {
+    patch.pointOfInterestId = stop.pointOfInterestId || null;
+  }
+  const stopImage = imageChanges(form, stop.id ? stop.stopImage : null, `${stop.key}-`);
+  if (stopImage !== undefined) patch.stopImage = stopImage;
   if (stop.name !== (initial?.name ?? '')) patch.name = stop.name.trim();
   if (stop.description !== (initial?.description ?? ''))
     patch.description = stop.description.trim() || null;
-  if (
-    stop.latitude !== (initial?.latitude ?? '') ||
-    stop.longitude !== (initial?.longitude ?? '')
-  ) {
-    patch.geoLocation =
-      stop.latitude || stop.longitude ? parsePoint(stop.latitude, stop.longitude) : null;
-  }
-  return patch;
+  return { ...patch, ...stationPositionChanges(stop, initial) };
 };
 
 const tourFieldChanges = (form: FormData, initial: EditableTour) => {
@@ -135,6 +163,7 @@ export const buildTourEdit = (
   const storedStops = new Map(initial.tourStops.map((stop) => [stop.id, stop]));
   const stationChanges = stops.map((stop) =>
     stationPatch(
+      form,
       stop,
       stopsById.get(stop.id),
       diffAudio(audio[stop.key], stop.id ? storedStops.get(stop.id)?.mediaContents : undefined)
@@ -151,20 +180,26 @@ export const buildTourEdit = (
     expectedRevision: initial.revision,
     patch: {
       ...tourFieldChanges(form, initial),
+      ...tourMetadataChanges(form, initial),
       ...(mediaContents !== undefined ? { mediaContents } : {}),
       ...(stationsChanged ? { tourStops: stationChanges } : {}),
     },
   };
 };
 
-const buildDraftStop = (stop: Stop, audio: readonly TourAudio[] = []) => ({
-  name: stop.name.trim(),
-  description: stop.description.trim() || undefined,
-  ...(stop.latitude || stop.longitude
-    ? { location: { geoLocation: parsePoint(stop.latitude, stop.longitude) } }
-    : {}),
-  ...(audio.length ? { mediaContents: audio.map(normalizedAudio) } : {}),
-});
+const buildDraftStop = (form: FormData, stop: Stop, audio: readonly TourAudio[] = []) => {
+  const stopImage = imageChanges(form, null, `${stop.key}-`);
+  return {
+    name: stop.name.trim(),
+    description: stop.description.trim() || undefined,
+    ...(stop.latitude || stop.longitude
+      ? { location: { geoLocation: parsePoint(stop.latitude, stop.longitude) } }
+      : {}),
+    ...(audio.length ? { mediaContents: audio.map(normalizedAudio) } : {}),
+    ...(stop.pointOfInterestId ? { pointOfInterestId: stop.pointOfInterestId } : {}),
+    ...(stopImage ? { stopImage } : {}),
+  };
+};
 
 export const buildTourDraft = (
   form: FormData,
@@ -202,6 +237,6 @@ export const buildTourDraft = (
     ...(company ? { operatingCompany: { name: company } } : {}),
     ...(mediaContents.length ? { mediaContents } : {}),
     ...(route.length ? { geometryTourData: route } : {}),
-    tourStops: stops.map((stop) => buildDraftStop(stop, audio[stop.key])),
+    tourStops: stops.map((stop) => buildDraftStop(form, stop, audio[stop.key])),
   };
 };

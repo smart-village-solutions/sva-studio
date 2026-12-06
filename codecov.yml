@@ -82,6 +82,7 @@ coverage:
         - packages/plugin-news/
         - packages/plugin-poi/
         - packages/plugin-search/
+        - packages/plugin-static-pages/
         - packages/plugin-sdk/
         - packages/plugin-ssf/
         - packages/plugin-surveys/

@@ -15,6 +15,7 @@ export type InstanceRegistryFailureContext = {
 type InstanceRegistryFailureClassification = {
   readonly code: string;
   readonly status: number;
+  readonly details?: Readonly<Record<string, unknown>>;
 };
 
 type InstanceRegistryFailureDiagnostics = Readonly<{
@@ -245,6 +246,8 @@ export const buildInstanceRegistryFailureLog = (
     annotatedDiagnostics !== null && typeof annotatedDiagnostics === 'object'
       ? (annotatedDiagnostics as InstanceRegistryFailureDiagnostics)
       : undefined;
+  const dependency = context.dependency ?? readSafeString(classification.details, 'dependency');
+  const reasonCode = readSafeString(classification.details, 'reason_code');
   return {
     operation: context.operation,
     result: 'failed',
@@ -258,7 +261,8 @@ export const buildInstanceRegistryFailureLog = (
     ...(context.runId ? { run_id: context.runId } : {}),
     ...(context.intent ? { intent: context.intent } : {}),
     ...(stepKey ? { step_key: stepKey } : {}),
-    ...(context.dependency ? { dependency: context.dependency } : {}),
+    ...(dependency ? { dependency } : {}),
+    ...(reasonCode ? { reason_code: reasonCode } : {}),
     ...(diagnostics ?? {}),
     ...(readSafeString(error, 'table') ? { database_table: readSafeString(error, 'table') } : {}),
     ...(readSafeString(error, 'column')

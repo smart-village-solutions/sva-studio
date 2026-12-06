@@ -30,6 +30,39 @@ Verbindliche Regeln:
 - Markdown ist erlaubt
 - rohes HTML ist nicht erlaubt
 
+## Plugin-Versionen
+
+Auslieferungsrelevante Änderungen eines internen Plugins stehen zusammen mit
+dem Versionssprung im selben Studio-PR. Die Version in `package.json` und in
+`plugin.manifest.json` muss übereinstimmen. Änderungen an Tests oder der
+Studio-Host-App können Prüfungen auslösen, ohne eine Plugin-Version zu ändern.
+
+Ergänze im bestehenden PR-Eintrag die betroffenen Plugins und ihre konkreten
+Änderungen. `body` auf der obersten Ebene bleibt der Text für das Studio-Release.
+
+```json
+{
+  "prNumber": 412,
+  "body": "Die FAQ-Verwaltung speichert Änderungen zuverlässiger.",
+  "plugins": {
+    "faq": {
+      "version": "0.0.2",
+      "body": "Das Bearbeiten vorhandener Fragen speichert die Antwort zuverlässig."
+    }
+  }
+}
+```
+
+Der veröffentlichte stabile Studio-Release-Tag löst im bestehenden
+Studio-Changelog-Workflow die Veröffentlichung neuer Plugin-Versionen aus.
+Der Workflow verwendet den ausgelieferten Studio-Commit, den vorherigen
+stabilen Studio-Tag und den Plugin-Changelog. Beispielsweise verweist
+`plugin-faq-v0.0.2` auf den Commit der Erstauslieferung. Weitere Studio-Releases
+mit derselben Plugin-Version behalten deren Historie. Unterschiedliche
+auslieferungsrelevante Inhalte mit demselben Plugin-Tag stoppen die Prüfung.
+Bei einem fehlgeschlagenen Veröffentlichungsschritt kann der Workflow für
+denselben Studio-Release erneut ausgeführt werden.
+
 ## Schreibregeln
 
 Der Text soll für Studio-Nutzer verständlich sein.
@@ -53,7 +86,7 @@ Minimaltext angelegt.
 
 Ein dediziertes GitHub-Action-Gate prüft:
 
-- im PR: alle noch vorhandenen geänderten Einträge; ein PR ohne Eintrag besteht dieses Gate
+- im PR: alle noch vorhandenen geänderten Einträge und der Abgleich zwischen neuen Plugin-Versionen und zugeordneten Changelogs
 - der aktuelle Eintrag muss zur PR-Nummer passen; zusätzliche Änderungen an
   älteren Einträgen sind erlaubt
 - auf `main`: den gesamten Eintragskatalog
@@ -73,8 +106,7 @@ Hotfixes nach `main` nicht erneut. Solange kein verifizierter Basistag existiert
 bleibt die Auswahl leer; es werden keine historischen Einträge als neues Release
 ausgegeben. Die Build-Prüfung schreibt eine auf 20 Einträge begrenzte Auswahl
 unter `apps/sva-studio-react/.generated/studio-changelog.json` und bindet sie
-an den Quellcommit. Sie wird nicht in das Runtime-Artefakt kopiert oder im
-Studio-Dashboard angezeigt.
+an den Quellcommit. Das Studio-Dashboard zeigt diese Auswahl nicht an. Für den Plugin-Dialog werden nur Plugin-Tags mit vorbereiteten Changelogs in den Server-Build übernommen. Ein Klick in der Modulübersicht liest die veröffentlichten Notes anhand der in diesem Studio ausgelieferten Version.
 
 Maßgeblich sind der ausgecheckte Build-Commit und der letzte stabile
 Production-Tag. Der reguläre Release-Kandidat muss nach dem letzten

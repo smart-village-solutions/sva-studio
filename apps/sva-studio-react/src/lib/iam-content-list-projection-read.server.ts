@@ -19,6 +19,30 @@ import {
   withProjectionSchemaModeRetry,
 } from './iam-content-list-projection-repository.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
+import { getMainserverContentBinding } from './mainserver-content-bindings.js';
+
+/** Translates the payload filters the queried content type declares into SQL conditions. */
+const appendPayloadFilterConditions = (
+  query: IamContentListQuery,
+  conditions: string[],
+  params: unknown[]
+): void => {
+  const filters = query.type ? getMainserverContentBinding(query.type)?.payloadFilters : undefined;
+  for (const filter of filters ?? []) {
+    const value = query[filter.param];
+    if (!value) continue;
+    params.push(filter.payloadKey);
+    // Compares trimmed values, as the search param normalizer trims them too.
+    const field = `BTRIM(projection.payload_json ->> $${params.length}::text)`;
+    if (filter.format === 'lowercase') {
+      params.push(value.trim().toLowerCase());
+      conditions.push(`LOWER(${field}) = $${params.length}`);
+    } else {
+      params.push(value.trim());
+      conditions.push(`${field} = $${params.length}`);
+    }
+  }
+};
 
 export const resolveEffectiveTypes = (query: IamContentListQuery): readonly string[] => {
   const visibleTypes =
@@ -104,16 +128,7 @@ export const loadProjectionPage = async (
         params.push(query.status);
         conditions.push(`projection.status = $${params.length}`);
       }
-      if (query.type === 'faq.faq' && query.languageCode) {
-        params.push(query.languageCode.trim().toLowerCase());
-        conditions.push(
-          `LOWER(BTRIM(projection.payload_json ->> 'languageCode')) = $${params.length}`
-        );
-      }
-      if (query.type === 'vouchers.voucher' && query.poiId) {
-        params.push(query.poiId);
-        conditions.push(`projection.payload_json ->> 'pointOfInterestId' = $${params.length}`);
-      }
+      appendPayloadFilterConditions(query, conditions, params);
       if (query.categoryId) {
         params.push(query.categoryId);
         conditions.push(`(
@@ -144,6 +159,8 @@ export const loadProjectionPage = async (
           projection.source_system <> 'mainserver'
           OR projection.projection_scope_key = ANY($${params.length}::text[])
         )`);
+      } else {
+        conditions.push(`projection.content_type <> 'static-pages.page'`);
       }
 
       const result = await client.query<ProjectionRow>(
@@ -210,7 +227,10 @@ WHERE ${conditions.join('\n  AND ')};
       );
       const offset = Math.max(0, (query.page - 1) * query.pageSize);
       return {
-        items: (selection === 'all' ? filteredRows : filteredRows.slice(offset, offset + query.pageSize)).map(mapProjectionRow),
+        items: (selection === 'all'
+          ? filteredRows
+          : filteredRows.slice(offset, offset + query.pageSize)
+        ).map(mapProjectionRow),
         total: filteredRows.length,
       };
     });

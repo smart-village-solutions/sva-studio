@@ -4,6 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ auth: vi.fn(), warn: vi.fn() }));
 vi.mock('@sva/auth-runtime/server', () => ({ withAuthenticatedUser: state.auth }));
 vi.mock('@sva/server-runtime', () => ({ createSdkLogger: () => ({ warn: state.warn }) }));
+vi.mock('./plugin-catalog.server.js', () => ({
+  studioServerPluginCatalogReport: { catalog: [
+    { pluginId: 'faq', sourceType: 'workspace', manifest: { version: '1.2.3', status: 'active' } },
+    { pluginId: 'assistant', sourceType: 'workspace', manifest: { version: '0.0.1', status: 'in-development' } },
+    { pluginId: 'local-preview', sourceType: 'linked-package', manifest: { version: '0.0.1', status: 'active' } },
+    { pluginId: 'other-package', sourceType: 'installed-distribution', manifest: { version: '0.0.1', status: 'active' } },
+    { pluginId: 'news', sourceType: 'workspace', manifest: { version: '0.0.1', status: 'active' } },
+    {
+      pluginId: 'application-workspace', sourceType: 'installed-distribution', sourceRef: '@sva/plugin-application-workspace',
+      manifest: { version: '0.0.2', status: 'active' },
+    },
+  ] },
+}));
 const release = (tag = 'studio-v1.4.0', extra = {}) => ({
   tag_name: tag,
   name: 'Studio 1.4',
@@ -24,6 +37,65 @@ describe('Studio release feed', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('resolves notes with the catalog version and configured repository', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(release('plugin-faq-v1.2.3')))
+      .mockResolvedValueOnce(Response.json(release('v0.0.2')))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { dispatchStudioReleaseNotesRequest } = await import('./studio-release-notes.server');
+    const requestPlugin = (id: string, version = '0.0.1') => dispatchStudioReleaseNotesRequest(
+      new Request(`https://studio.test/api/studio/plugin-changelog?pluginId=${id}&version=${version}`)
+    );
+    expect((await requestPlugin('faq', '9.9.9'))?.status).toBe(409);
+    expect(await (await requestPlugin('faq', '1.2.3'))?.json()).toMatchObject({ status: 'published' });
+    expect(await (await requestPlugin('faq', '1.2.3'))?.json()).toMatchObject({ status: 'published' });
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/smart-village-solutions/sva-studio/releases/tags/plugin-faq-v1.2.3');
+    expect(await (await requestPlugin('application-workspace', '0.0.2'))?.json()).toMatchObject({ status: 'published' });
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('/smart-village-solutions/sva-studio_plugin-application-overview/releases/tags/v0.0.2');
+    expect(await (await requestPlugin('assistant'))?.json()).toEqual({ status: 'unpublished' });
+    expect(await (await requestPlugin('news'))?.json()).toEqual({ status: 'no-notes' });
+    expect((await requestPlugin('news'))?.status).toBe(502);
+    expect((await requestPlugin('unknown'))?.status).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('rejects invalid plugin parameters and distinguishes unknown release sources', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { dispatchStudioReleaseNotesRequest } = await import('./studio-release-notes.server');
+    const pluginNotes = (query: string) => dispatchStudioReleaseNotesRequest(
+      new Request(`https://studio.test/api/studio/plugin-changelog?${query}`)
+    );
+    expect((await pluginNotes('version=0.0.1'))?.status).toBe(400);
+    expect((await pluginNotes('pluginId=faq&version=not-semver'))?.status).toBe(400);
+    expect(await (await pluginNotes('pluginId=local-preview&version=0.0.1'))?.json()).toEqual({ status: 'unpublished' });
+    expect(await (await pluginNotes('pluginId=other-package&version=0.0.1'))?.json()).toEqual({ status: 'no-notes' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { tag: 'plugin-news-v0.0.1', fields: { draft: true }, expected: 'unpublished' },
+    { tag: 'plugin-news-v0.0.1', fields: { body: null }, expected: 'no-notes' },
+    { tag: 'plugin-news-v0.0.2', fields: {}, expected: 'release_notes_unavailable' },
+    { tag: 'plugin-news-v0.0.1', fields: { body: 'x'.repeat(200_001) }, expected: 'release_notes_unavailable' },
+  ])('handles plugin release response $expected', async ({ tag, fields, expected }) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(release(tag, fields))));
+    const { dispatchStudioReleaseNotesRequest } = await import('./studio-release-notes.server');
+    const response = await dispatchStudioReleaseNotesRequest(
+      new Request('https://studio.test/api/studio/plugin-changelog?pluginId=news&version=0.0.1')
+    );
+    if (expected === 'release_notes_unavailable') {
+      expect(response?.status).toBe(502);
+      expect(await response?.json()).toEqual({ error: expected });
+    } else {
+      expect(response?.status).toBe(200);
+      expect(await response?.json()).toEqual({ status: expected });
+    }
   });
 
   it('filters other products, drafts and prereleases, sorts newest first and bounds the result', async () => {

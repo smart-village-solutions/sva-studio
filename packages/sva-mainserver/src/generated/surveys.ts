@@ -227,24 +227,24 @@ const surveyMutationPayloadFields = `
 `;
 
 export const svaMainserverSurveysListDocument = `
-  query SvaMainserverSurveysList($ids: [ID!], $ongoing: Boolean, $archived: Boolean, $order: SurveyPollsOrder) {
-    surveys(ids: $ids, ongoing: $ongoing, archived: $archived, order: $order) {
+  query SvaMainserverSurveysList($ids: [ID!], $ongoing: Boolean, $order: SurveyPollsOrder) {
+    surveys(ids: $ids, ongoing: $ongoing, order: $order) {
       ${surveyListFields}
     }
   }
 `;
 
 export const svaMainserverSurveyDetailDocument = `
-  query SvaMainserverSurveyDetail($ids: [ID!], $archived: Boolean) {
-    surveys(ids: $ids, archived: $archived) {
+  query SvaMainserverSurveyDetail($ids: [ID!]) {
+    surveys(ids: $ids) {
       ${surveyFields}
     }
   }
 `;
 
 export const svaMainserverSurveyResultsDocument = `
-  query SvaMainserverSurveyResults($ids: [ID!], $archived: Boolean) {
-    surveys(ids: $ids, archived: $archived) {
+  query SvaMainserverSurveyResults($ids: [ID!]) {
+    surveys(ids: $ids) {
       id
       results {
         ${surveyResultsFields}

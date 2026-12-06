@@ -1,13 +1,10 @@
-import type { usePluginTranslation } from '@sva/plugin-sdk';
-import {
-  Button,
-  Input,
-  StudioConfirmDialog,
-  StudioDetailCard,
-  StudioField,
-  Textarea,
-} from '@sva/studio-ui-react';
+import { type MainserverActingPrincipalType, type usePluginTranslation } from '@sva/plugin-sdk';
+import { Button, StudioConfirmDialog, StudioDetailCard } from '@sva/studio-ui-react';
 import { useState, type ReactNode } from 'react';
+
+import { StationRows } from './tour-station-rows.js';
+import { useStationPois } from './tour-station-places.js';
+import type { TourImage } from './tour-edit-metadata.js';
 
 type Translate = ReturnType<typeof usePluginTranslation>;
 export type Stop = {
@@ -17,6 +14,8 @@ export type Stop = {
   description: string;
   latitude: string;
   longitude: string;
+  pointOfInterestId?: string;
+  stopImage?: TourImage | null;
 };
 const createStop = (): Stop => ({
   key: crypto.randomUUID(),
@@ -26,98 +25,19 @@ const createStop = (): Stop => ({
   longitude: '',
 });
 
-function StationFields({
-  pt,
-  stop,
-  number,
-  onChange,
-  children,
-}: {
+type StationsProps = {
   pt: Translate;
-  stop: Stop;
-  number: number;
-  onChange: (patch: Partial<Stop>) => void;
-  children: ReactNode;
-}) {
-  return (
-    <fieldset className="space-y-3 rounded-lg border p-3">
-      <legend className="font-medium">{pt('stopLabel', { number })}</legend>
-      <StudioField id={`${stop.key}-name`} label={pt('name')}>
-        <Input
-          id={`${stop.key}-name`}
-          required={!stop.id}
-          maxLength={250}
-          value={stop.name}
-          onChange={(event) => onChange({ name: event.target.value })}
-        />
-      </StudioField>
-      <StudioField id={`${stop.key}-description`} label={pt('tourDescription')}>
-        <Textarea
-          id={`${stop.key}-description`}
-          value={stop.description}
-          onChange={(event) => onChange({ description: event.target.value })}
-        />
-      </StudioField>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StudioField id={`${stop.key}-latitude`} label={pt('latitude')}>
-          <Input
-            id={`${stop.key}-latitude`}
-            type="number"
-            step="any"
-            min={-90}
-            max={90}
-            value={stop.latitude}
-            onChange={(event) => onChange({ latitude: event.target.value })}
-          />
-        </StudioField>
-        <StudioField id={`${stop.key}-longitude`} label={pt('longitude')}>
-          <Input
-            id={`${stop.key}-longitude`}
-            type="number"
-            step="any"
-            min={-180}
-            max={180}
-            value={stop.longitude}
-            onChange={(event) => onChange({ longitude: event.target.value })}
-          />
-        </StudioField>
-      </div>
-      {children}
-    </fieldset>
-  );
-}
-
-function StationActions({
-  pt,
-  first,
-  last,
-  removeDisabled,
-  moveUp,
-  moveDown,
-  remove,
-}: {
-  pt: Translate;
-  first: boolean;
-  last: boolean;
-  removeDisabled: boolean;
-  moveUp: () => void;
-  moveDown: () => void;
-  remove: () => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="secondary" disabled={first} onClick={moveUp}>
-        {pt('moveUp')}
-      </Button>
-      <Button type="button" variant="secondary" disabled={last} onClick={moveDown}>
-        {pt('moveDown')}
-      </Button>
-      <Button type="button" variant="secondary" disabled={removeDisabled} onClick={remove}>
-        {pt('removeStop')}
-      </Button>
-    </div>
-  );
-}
+  stops: Stop[];
+  setStops: (next: Stop[]) => void;
+  renderAudio?: (stop: Stop) => ReactNode;
+  lockedAudioStops?: ReadonlySet<string>;
+  principal: MainserverActingPrincipalType;
+  instanceId?: string;
+  onImageChange?: () => void;
+  disabled?: boolean;
+  /** Editor-local labels retained when the editable form remounts after a save. */
+  poiLabels?: Map<string, string>;
+};
 
 export function Stations({
   pt,
@@ -125,14 +45,14 @@ export function Stations({
   setStops,
   renderAudio,
   lockedAudioStops,
-}: {
-  pt: Translate;
-  stops: Stop[];
-  setStops: (next: Stop[]) => void;
-  renderAudio?: (stop: Stop) => ReactNode;
-  lockedAudioStops?: ReadonlySet<string>;
-}) {
+  principal,
+  instanceId,
+  onImageChange,
+  disabled,
+  poiLabels: savedPoiLabels,
+}: StationsProps) {
   const [pendingRemoval, setPendingRemoval] = useState<Stop>();
+  const pois = useStationPois(pt, stops, savedPoiLabels, principal, disabled);
   const remove = (stop: Stop) => {
     if (!lockedAudioStops?.has(stop.key)) setStops(stops.filter(({ key }) => key !== stop.key));
   };
@@ -151,29 +71,28 @@ export function Stations({
   };
   return (
     <StudioDetailCard title={pt('stops')}>
-      <ol className="space-y-4">
-        {stops.map((stop, index) => (
-          <li key={stop.key}>
-            <StationFields
-              pt={pt}
-              stop={stop}
-              number={index + 1}
-              onChange={(patch) => change(index, patch)}
-            >
-              {renderAudio?.(stop)}
-              <StationActions
-                pt={pt}
-                first={index === 0 || swapBlocked(index, index - 1)}
-                last={index === stops.length - 1 || swapBlocked(index, index + 1)}
-                removeDisabled={lockedAudioStops?.has(stop.key) === true}
-                moveUp={() => move(index, index - 1)}
-                moveDown={() => move(index, index + 1)}
-                remove={() => (stop.id ? setPendingRemoval(stop) : remove(stop))}
-              />
-            </StationFields>
-          </li>
-        ))}
-      </ol>
+      {pois.failed ? (
+        <p role="alert">
+          {pt('stopPoisUnavailable')}{' '}
+          <Button type="button" variant="tertiary" onClick={pois.retry}>
+            {pt('loadStopPois')}
+          </Button>
+        </p>
+      ) : null}
+      <StationRows
+        pt={pt}
+        stops={stops}
+        pois={pois}
+        disabled={disabled}
+        instanceId={instanceId}
+        renderAudio={renderAudio}
+        lockedAudioStops={lockedAudioStops}
+        onImageChange={onImageChange}
+        swapBlocked={swapBlocked}
+        onChange={change}
+        onMove={move}
+        onRemove={(stop) => (stop.id ? setPendingRemoval(stop) : remove(stop))}
+      />
       <Button
         type="button"
         variant="secondary"

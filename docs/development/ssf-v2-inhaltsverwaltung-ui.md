@@ -8,8 +8,11 @@ supplied cross-repository field map and the approved implementation refinements.
 ## Navigation and authority
 
 The existing Applications section contains the branded Smart Speech Flow or
-Kassel DIALOG group. Tenant pages are Overview, Appearance and content, Languages,
+KasselDIALOG group. Tenant pages are Overview, Appearance and content, Languages,
 Recordings and Feedback at `/plugins/ssf/{overview,appearance,languages,recordings,feedback}`.
+Organisation keys and Transfer recording access follow these pages in the plugin
+group. Recordings links to the existing destinations according to the user's
+tenant management and explicit transfer permissions respectively.
 Root pages are Installation overview, Default configuration and Default content
 at `/plugins/ssf/system/{overview,default-configuration,default-content}`.
 
@@ -21,8 +24,9 @@ assignment before composition. Root and tenant presentations follow the active
 host scope. Group visibility does not confer authority.
 
 Tenant pages use existing `ssf.configuration.tenant.read/manage` rights. Root uses
-existing platform actions. Neither configuration permission grants recording,
-reviewer, recovery-custodian or key access. The active host binds the tenant; no
+existing platform actions. Tenant management authorises organisation key
+administration. Recording, reviewing and transferring recording access each
+require their own grants. The active host binds the tenant; no
 new tenant selector exists.
 
 ## Field ownership and initial language creation
@@ -54,6 +58,29 @@ no new translations or approvals are supplied by this change.
 
 ## Drafts and languages
 
+The tenant and template recording editors group signature and identity checks together.
+Local passphrase file import/export has a separate control. Staff request translation
+reviews for individual archived recordings in SSF. For gateway compatibility, the
+published v2 policy preserves stored values of `verificationRequired` and `recoveryMode`,
+with tenant settings taking precedence over installation defaults. When neither scope
+supplies a value, the response uses `false` and `standard` respectively. These defaults
+apply only to the response. Both retention editors contain recording hours and
+audit-log retention. The timestamp service is editable under the installation's
+Default configuration. Tenant activation names missing or invalid policy fields
+and points users to the installation administrator if the timestamp service is
+missing. Tenant form saves preserve previously stored timestamp overrides.
+Recording prompts and
+versioned legal texts have independent language selectors. In-form shortcuts focus
+either text section without navigating away or saving the draft. Each legal text group
+can be opened separately. Validation opens the affected group before focusing the
+invalid field.
+
+Appearance pairs each logo or icon with its own alternative text and reset. Staff
+copy is grouped by where it appears (start page, system load and new conversation).
+Question-specific controls remain inside each feedback question. The notice and
+submit label belong to the end of the questionnaire. In installation content,
+staff can distinguish copy for the public start page from copy for the login page.
+
 The existing page controllers compose focused field owners and read-only overview
 components. Tenant and root draft lifecycles live in their corresponding
 `admin.content-v2-tenant-state.ts` and `admin.content-v2-system-state.ts`; these
@@ -65,6 +92,13 @@ content includes both Installation and Tenant template tabs in its atomic unit.
 Language selectors list actual entries independently for guest content, recording
 wording and legal localisations. UI language, staff/installation locale and content
 selection remain distinct; changing a locale does not translate text.
+
+On the tenant Languages page the selected language shows its guest introduction
+and questionnaire title alongside the offer. An inactive language shows template
+content. For an active language, links open the existing Appearance or Feedback
+guest tab at that locale after changes have been saved or discarded. The normal
+entry and an unavailable locale use the editor's usual initial tab. The retention
+tab displays the number of hours a reset would restore before the user saves.
 
 Tab/language changes keep drafts. Hidden language errors expose their tab, locale
 and collapsed question before focusing the invalid field. Automatic error navigation

@@ -10,6 +10,56 @@ const coordinate = z.strictObject({
 });
 const id = z.string().trim().min(1).max(250);
 const revision = z.string().min(1).max(256);
+const optionalText = z.string().trim().max(250).nullish();
+const addressTextFields = {
+  street: optionalText,
+  addition: optionalText,
+  zip: optionalText,
+  city: optionalText,
+};
+const contactFields = {
+  firstName: optionalText,
+  lastName: optionalText,
+  email: optionalText,
+  phone: optionalText,
+  fax: optionalText,
+};
+const addressesInput = z
+  .array(
+    z.strictObject({
+      ...addressTextFields,
+      id: z
+        .string()
+        .regex(/^[1-9][0-9]{0,9}$/)
+        .refine((value) => Number(value) <= 2_147_483_647)
+        .transform(Number)
+        .optional(),
+      kind: z.enum(['default', 'start', 'end']).nullish(),
+      geoLocation: coordinate.nullish(),
+    })
+  )
+  .max(100);
+export const tourImageInput = z
+  .strictObject({
+    contentType: z.literal('image'),
+    captionText: optionalText,
+    copyright: optionalText,
+    sourceUrl: z
+      .strictObject({
+        url: z
+          .string()
+          .trim()
+          .max(2048)
+          .pipe(z.url({ protocol: /^https$/ }))
+          .refine((value) => {
+            const url = URL.parse(value);
+            return url !== null && !url.username && !url.password;
+          }),
+        description: optionalText,
+      })
+      .optional(),
+  })
+  .nullish();
 export const audioInput = z.strictObject({
   id: id.optional(),
   contentType: z.literal('audio'),
@@ -35,7 +85,9 @@ const readAudio = z
       contentType: z.literal('audio'),
       captionText: z.string().nullish(),
       copyright: z.string().nullish(),
-      sourceUrl: z.object({ url: z.string().nullish(), description: z.string().nullish() }).nullish(),
+      sourceUrl: z
+        .object({ url: z.string().nullish(), description: z.string().nullish() })
+        .nullish(),
     })
   )
   .transform((entries) =>
@@ -49,6 +101,16 @@ const patchInput = z
     name: name.optional(),
     lengthKm: lengthKm.optional(),
     description: description.optional(),
+    categories: z.array(z.strictObject({ id })).max(100).optional(),
+    addresses: addressesInput.optional(),
+    contact: z
+      .strictObject({
+        ...contactFields,
+        email: z.string().trim().max(250).pipe(z.email()).nullish(),
+      })
+      .optional(),
+    operatingCompany: z.strictObject({ name }).optional(),
+    tourImage: tourImageInput,
     mediaContents: ownAudio.optional(),
     geometryTourData: z
       .array(coordinate)
@@ -64,6 +126,8 @@ const patchInput = z
             description: description.optional(),
             geoLocation: coordinate.nullable().optional(),
             mediaContents: ownAudio.optional(),
+            pointOfInterestId: id.nullish(),
+            stopImage: tourImageInput,
           })
           .refine((stop) => Boolean(stop.id || stop.name))
       )
@@ -94,12 +158,48 @@ const readCoordinate = z.object({
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
 });
+const readImage = z
+  .object({
+    id,
+    contentType: z.literal('image'),
+    captionText: z.string().nullable(),
+    copyright: z.string().nullable(),
+    sourceUrl: z
+      .object({ url: z.string().nullable(), description: z.string().nullable() })
+      .nullable(),
+  })
+  .nullable();
 const editableTour = z.object({
   id,
   revision,
   name: z.string().nullable(),
   lengthKm: z.number().int().nullable(),
   description: z.string().nullable(),
+  categories: z.array(
+    z.object({ id, name: z.string().nullable(), active: z.boolean(), editable: z.boolean() })
+  ),
+  addresses: z.array(
+    z.object({
+      id,
+      street: z.string().nullable(),
+      addition: z.string().nullable(),
+      zip: z.string().nullable(),
+      city: z.string().nullable(),
+      kind: z.string().nullable(),
+      geoLocation: readCoordinate.nullable(),
+    })
+  ),
+  contact: z
+    .object({
+      firstName: z.string().nullable(),
+      lastName: z.string().nullable(),
+      email: z.string().nullable(),
+      phone: z.string().nullable(),
+      fax: z.string().nullable(),
+    })
+    .nullable(),
+  operatingCompany: z.object({ name: z.string().nullable() }).nullable(),
+  tourImage: readImage,
   dataProvider: z.object({
     id,
     name: z
@@ -117,6 +217,8 @@ const editableTour = z.object({
       geoLocation: readCoordinate.nullable(),
       mediaContents: readAudio,
       inheritedPoiMediaContents: readAudio,
+      pointOfInterestId: id.nullish(),
+      stopImage: readImage.optional(),
     })
   ),
 });
@@ -129,8 +231,14 @@ const editorFields = `
   dataProvider { id name }
   geometryTourData { latitude longitude }
   mediaContents { ${audioFields} }
+  categories { id name active editable }
+  addresses { id street addition zip city kind geoLocation { latitude longitude } }
+  contact { firstName lastName email phone fax }
+  operatingCompany { name }
+  tourImage { ${audioFields} }
   tourStops {
-    id name description geoLocation { latitude longitude }
+    id name description pointOfInterestId geoLocation { latitude longitude }
+    stopImage { ${audioFields} }
     mediaContents { ${audioFields} }
     inheritedPoiMediaContents { ${audioFields} }
   }
@@ -146,12 +254,14 @@ export const editTourDocument = `
   mutation SvaMainserverEditTour(
     $id: ID!, $expectedRevision: String!, $name: String, $lengthKm: Int,
     $description: String, $geometryTourData: [GeoLocationInput!], $tourStops: [TourStopInput!],
-    $mediaContents: [MediaContentInput!]
+    $mediaContents: [MediaContentInput!], $categories: [CategoryInput!], $addresses: [AddressInput!],
+    $contact: ContactInput, $operatingCompany: OperatingCompanyInput, $tourImage: MediaContentInput
   ) {
     createTour(
       id: $id, expectedRevision: $expectedRevision, name: $name, lengthKm: $lengthKm,
       description: $description, geometryTourData: $geometryTourData, tourStops: $tourStops,
-      mediaContents: $mediaContents
+      mediaContents: $mediaContents, categories: $categories, addresses: $addresses,
+      contact: $contact, operatingCompany: $operatingCompany, tourImage: $tourImage
     ) {
       editorialSnapshot { ${editorFields} }
     }

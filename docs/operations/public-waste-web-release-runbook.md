@@ -40,6 +40,13 @@ deaktiviert.
 Danach die Anmeldemöglichkeit an einem Standort mit aktivierter
 E-Mail-Fraktion und eine echte Double-Opt-In-Mail prüfen.
 
+Die Public-Waste-Version mit individuellen E-Mail-Zeiten setzt die zentrale
+Migration `0127_waste_email_reminder_timing`, die Tenant-Migration
+`20261203_01_add_waste_email_reminder_timing` und einen Studio-Worker voraus,
+der die gespeicherten Zeiten auswertet. Erst danach die Public-Waste-Version
+ausrollen. Bereits gespeicherte individuelle Zeiten erfordern auch bei einer
+Rücknahme der Public-Waste-Version einen kompatiblen Studio-Worker.
+
 `PUBLIC_WASTE_DATABASE_URL` muss die vom Waste-Provisionierer für
 `PUBLIC_WASTE_INSTANCE_ID` abgeleitete Public-Runtime-Rolle und genau die
 zugehörige tenantbezogene Datenbank verwenden. `PUBLIC_WASTE_SCHEMA_NAME` ist

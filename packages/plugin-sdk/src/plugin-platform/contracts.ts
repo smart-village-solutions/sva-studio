@@ -17,12 +17,15 @@ export type PluginManifestCapability =
 export type PluginExtensionTier = 'feature' | 'admin' | 'platform';
 export type PluginTenantActivationPolicy = TenantModuleActivationPolicy;
 
+export type PluginProductStatus = 'in-development' | 'active';
+
 export type PluginManifest = {
   readonly pluginId: string;
   readonly manifestVersion: 1;
   readonly extensionTier: PluginExtensionTier;
   readonly tenantActivationPolicy: PluginTenantActivationPolicy;
   readonly version: string;
+  readonly status: PluginProductStatus;
   readonly sdkVersion: string;
   readonly hostCompatibility: {
     readonly studioVersionRange: string;
@@ -52,7 +55,7 @@ export type PluginCatalogEntry = {
   readonly pluginId: string;
   readonly sourceType: PluginCatalogSourceType;
   readonly enabled: boolean;
-  readonly availability?: 'in-development';
+  readonly legacyActivationVersion?: string;
   readonly sourceRef: string;
   readonly manifest: PluginManifest;
 };

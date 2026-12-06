@@ -33,8 +33,20 @@ import {
 } from './mutation-principal.js';
 import { projectSourceReferenceInput } from './projects-route-transport.js';
 import { getSvaMainserverSurvey } from './service.js';
+import {
+  isSvaMainserverTransferableContentType,
+  type SvaMainserverOwnershipContentType,
+  type SvaMainserverTransferableContentType,
+} from '../projection-content-types.js';
+import type { SvaMainserverGenericTypeOwnership } from '../types.js';
 
 const MAX_OWNERSHIP_TARGET_SEARCH_LENGTH = 200;
+
+export type ContentOwnershipRequestOptions = Readonly<{
+  /** The host's generic type registry, as passed to the projection list. */
+  genericTypeOwnership: SvaMainserverGenericTypeOwnership;
+  reconcilePreviousTransfer?: MainserverOwnershipTransferReconciler;
+}>;
 
 const handleTargets = async (
   request: Request,
@@ -94,7 +106,7 @@ const handleAuthorizedTargets = async (
   content: ReturnType<typeof toOwnershipTransferContent>
 ): Promise<Response> => {
   const current = await loadOwnershipItem(actor, content);
-  if (!matchesOwnershipContentType(route.contentType, current)) {
+  if (!matchesOwnershipContentType(route, current)) {
     return errorJson(404, 'not_found', 'Inhalt wurde nicht gefunden.');
   }
   const dataProviderId = current.dataProvider?.id?.trim();
@@ -181,13 +193,29 @@ const handleSurveyAuthorization = async (
   });
 };
 
+type DisplayOnlyOwnershipContentType = Exclude<
+  SvaMainserverOwnershipContentType,
+  SvaMainserverTransferableContentType
+>;
+
+/** Owner lookups for types whose owner can be shown but not transferred. */
+const displayOnlyOwnerLookups: Readonly<
+  Record<
+    DisplayOnlyOwnershipContentType,
+    (route: ContentOwnershipRouteMatch, actor: MainserverMutationActor) => Promise<Response>
+  >
+> = {
+  'surveys.survey': handleSurveyAuthorization,
+};
+
 const dispatchAuthenticated = async (
   request: Request,
   route: ContentOwnershipRouteMatch,
   ctx: AuthenticatedRequestContext,
-  reconcilePreviousTransfer?: MainserverOwnershipTransferReconciler
+  options: ContentOwnershipRequestOptions
 ): Promise<Response> => {
-  if (route.contentType === 'surveys.survey' && route.operation !== 'authorization') {
+  const { contentType } = route;
+  if (!isSvaMainserverTransferableContentType(contentType) && route.operation !== 'authorization') {
     return errorJson(
       409,
       'content_transfer_type_unsupported',
@@ -198,9 +226,9 @@ const dispatchAuthenticated = async (
   if (isResponse(actor)) {
     return route.operation === 'transfer' ? withMutationNotApplied(actor) : actor;
   }
-  if (route.contentType === 'surveys.survey') {
+  if (!isSvaMainserverTransferableContentType(contentType)) {
     try {
-      return await handleSurveyAuthorization(route, actor);
+      return await displayOnlyOwnerLookups[contentType](route, actor);
     } catch (error) {
       return ownershipRouteFailureResponse(
         error,
@@ -212,7 +240,8 @@ const dispatchAuthenticated = async (
   }
   const supportedRoute: SupportedContentOwnershipRouteMatch = {
     ...route,
-    contentType: route.contentType,
+    contentType,
+    genericTypeOwnership: options.genericTypeOwnership,
   };
   const providerContentId =
     supportedRoute.contentType === 'projects.project'
@@ -231,7 +260,7 @@ const dispatchAuthenticated = async (
           supportedRoute,
           actor,
           content,
-          reconcilePreviousTransfer
+          options.reconcilePreviousTransfer
         )
       : handleAuthorizedTargets(request, supportedRoute, actor, content));
   } catch (error) {
@@ -258,9 +287,7 @@ const dispatchAuthenticated = async (
 
 export const dispatchSvaMainserverContentOwnershipRequest = async (
   request: Request,
-  options: Readonly<{
-    reconcilePreviousTransfer?: MainserverOwnershipTransferReconciler;
-  }> = {}
+  options: ContentOwnershipRequestOptions
 ): Promise<Response | null> => {
   const operationId = readTransferOperationId(request);
   if (operationId) {
@@ -277,12 +304,7 @@ export const dispatchSvaMainserverContentOwnershipRequest = async (
   if (!methodAllowed)
     return errorJson(405, 'method_not_allowed', 'HTTP-Methode wird nicht unterstützt.');
   return withAuthenticatedUser(request, async (ctx) => {
-    const response = await dispatchAuthenticated(
-      request,
-      route,
-      ctx,
-      options.reconcilePreviousTransfer
-    );
+    const response = await dispatchAuthenticated(request, route, ctx, options);
     return route.operation === 'targets' && response.ok
       ? withMainserverContextBinding(response, ctx)
       : response;

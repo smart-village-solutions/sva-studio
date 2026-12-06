@@ -18,11 +18,13 @@ import type { IamHttpError } from '../../lib/iam-api';
 import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
 import type { IamContentListMetadata } from '../../lib/iam-api';
 import { EMPTY_VISIBLE_TYPE_SENTINEL } from '../../lib/iam-content-list-api.shared';
+import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { useAuth } from '../../providers/auth-provider';
 import {
   filterCreatableStudioContentTypes,
   filterRegisteredStudioContentItems,
+  filterStudioContentTypesByAssignedModules,
   resolveStudioContentTypeLabel,
 } from '../../lib/studio-content-types';
 import {
@@ -109,6 +111,11 @@ export const ContentListPage = ({
   const search = useSearch({ strict: false }) as RouteSearchState;
   const auth = useAuth();
   const contentAccessApi = useContentAccess();
+  const assignedModules = auth.user?.assignedModules;
+  const availableContentTypes = React.useMemo(
+    () => filterStudioContentTypesByAssignedModules(studioContentTypes, assignedModules),
+    [assignedModules]
+  );
   const routeState = readNormalizedRouteState(search);
   const routeSortField = routeState.sort?.field;
   const routeSortDirection = routeState.sort?.direction;
@@ -119,28 +126,18 @@ export const ContentListPage = ({
       contentAccessApi.access === null &&
       contentAccessApi.error === null);
   const contentListEnabled = !authSessionPending && Boolean(auth.user) && !contentAccessPending;
-  const effectivePermissionActions = React.useMemo(
-    () =>
-      authSessionPending || contentAccessApi.isLoading || contentAccessPending
-        ? []
-        : contentAccessApi.permissionActions,
-    [
-      authSessionPending,
-      contentAccessApi.isLoading,
-      contentAccessApi.permissionActions,
-      contentAccessApi.access,
-      contentAccessApi.error,
-      contentAccessPending,
-    ]
-  );
+  const effectivePermissionActions =
+    authSessionPending || contentAccessPending
+      ? EMPTY_PERMISSION_ACTIONS
+      : contentAccessApi.permissionActions;
   const unscopedPermissionActions =
     contentAccessApi.unscopedPermissionActions ?? EMPTY_PERMISSION_ACTIONS;
   const readableContentTypes = React.useMemo(
     () =>
-      studioContentTypes.filter((definition) =>
+      availableContentTypes.filter((definition) =>
         effectivePermissionActions.includes(definition.requiredReadAction)
       ),
-    [effectivePermissionActions]
+    [availableContentTypes, effectivePermissionActions]
   );
   const visibleTypeSignature = React.useMemo(() => {
     if (readableContentTypes.length === 0) {
@@ -161,12 +158,7 @@ export const ContentListPage = ({
       page: routeState.page,
       pageSize: routeState.pageSize,
       ...(routeState.type !== 'all' ? { type: routeState.type } : {}),
-      ...(routeState.type === 'faq.faq' && routeState.languageCode
-        ? { languageCode: routeState.languageCode }
-        : {}),
-      ...(routeState.type === 'vouchers.voucher' && routeState.poiId
-        ? { poiId: routeState.poiId }
-        : {}),
+      ...readMainserverPayloadFilters(routeState.type, (param) => routeState[param]),
       ...(routeState.categoryId ? { categoryId: routeState.categoryId } : {}),
       ...(routeState.status !== 'all' ? { status: routeState.status } : {}),
       visibleTypes,
@@ -193,8 +185,8 @@ export const ContentListPage = ({
     [contentsApi.metadata]
   );
   const creatableContentTypes = React.useMemo(
-    () => filterCreatableStudioContentTypes(studioContentTypes, effectivePermissionActions),
-    [effectivePermissionActions]
+    () => filterCreatableStudioContentTypes(availableContentTypes, effectivePermissionActions),
+    [availableContentTypes, effectivePermissionActions]
   );
   const createDisabled =
     creatableContentTypes.length === 0 &&
@@ -228,7 +220,7 @@ export const ContentListPage = ({
     () =>
       filterRegisteredStudioContentItems(
         contentsApi.contents,
-        studioContentTypes,
+        availableContentTypes,
         effectivePermissionActions
       ).map(({ item, definition }) => ({
         ...item,
@@ -237,7 +229,7 @@ export const ContentListPage = ({
           .replace('$contentId', encodeURIComponent(item.id))
           .replace('$id', encodeURIComponent(item.id)),
       })),
-    [contentsApi.contents, effectivePermissionActions]
+    [availableContentTypes, contentsApi.contents, effectivePermissionActions]
   );
   const navigateSearch = React.useCallback(
     (next: Partial<ContentListRouteState>) => {

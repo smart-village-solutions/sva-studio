@@ -34,7 +34,7 @@ interface NxProjectJson {
       cache?: boolean;
       dependsOn?: string[];
       inputs?: string[];
-      options?: { command?: string; lintFilePatterns?: string[] };
+      options?: { command?: string };
     }
   >;
 }
@@ -450,7 +450,7 @@ describe('workspace package scripts', () => {
       'tsx scripts/ci/affected-coverage-gate.ts --base ${NX_BASE:-origin/main} --head ${NX_HEAD:-HEAD}'
     );
     expect(packageJson.scripts?.['test:types:affected']).toBe(
-      'pnpm clean:generated-source-artifacts && env -u NO_COLOR nx affected -t test:types typecheck --base=${NX_BASE:-origin/main} --parallel=1 && pnpm check:server-runtime:affected && pnpm exec tsc -p tsconfig.scripts.json --noEmit'
+      'pnpm clean:generated-source-artifacts && env -u NO_COLOR nx affected -t test:types typecheck --base=${NX_BASE:-origin/main} --parallel=1 && pnpm check:server-runtime:affected && pnpm nx run auth-runtime:build && pnpm exec tsc -p tsconfig.scripts.json --noEmit'
     );
     expect(packageJson.scripts?.['check:server-runtime:affected']).toBe(
       'env -u NO_COLOR NODE_OPTIONS="${NODE_OPTIONS:-} --import=./scripts/ci/node-listener-budget.mjs" nx affected --target=check:runtime --base=${NX_BASE:-origin/main} --parallel=1'
@@ -613,13 +613,14 @@ describe('workspace package scripts', () => {
     );
   });
 
-  it('lints TypeScript script sources through the tooling-testing project', () => {
+  it('passes the tooling and TypeScript script paths to ESLint', () => {
     const toolingTestingProject = loadToolingTestingProject();
-    const lintPatterns = toolingTestingProject.targets?.lint?.options?.lintFilePatterns ?? [];
+    const lintCommand = toolingTestingProject.targets?.lint?.options?.command;
 
-    expect(lintPatterns).toEqual(
-      expect.arrayContaining(['tooling/testing/tests/**/*.{ts,tsx,js,jsx}', 'scripts/**/*.ts'])
-    );
+    expect(lintCommand).toMatch(/^eslint\s/);
+    expect(lintCommand).toContain('tooling/testing/src');
+    expect(lintCommand).toContain("'tooling/testing/tests/**/*.{ts,tsx,js,jsx}'");
+    expect(lintCommand).toContain("'scripts/**/*.ts'");
   });
 
   it('uses the shared Vitest wrapper so Nx test-file filters work for tooling tests', () => {

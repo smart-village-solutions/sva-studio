@@ -1,43 +1,50 @@
 /** Existing recording policy settings and retention controls. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { Button, Checkbox, Input, Select, StudioField, StudioSection } from '@sva/studio-ui-react';
-import { SsfV2Field as Field } from './admin.content-v2-field-control.js';
+import { Button, Checkbox, Select, StudioField, StudioSection } from '@sva/studio-ui-react';
+import { SsfFieldHelp, SsfHelpDialog } from './admin.field-help.js';
 import { RecordingWording } from './admin.content-v2-recording-wording.js';
+import {
+  RecordingEvidenceFields,
+  RecordingRetentionInput,
+  RecordingRetentionStatus,
+} from './admin.content-v2-recording-retention.js';
 import type { SsfRuntimeEditorProps as Props } from './admin.content-v2-runtime-fields.js';
-const RecordingRetentionStatus = (props: Props) => {
+function RecordingAccessLinks({
+  access,
+  canFollowLinks,
+}: {
+  access: NonNullable<Props['recordingAccess']>;
+  canFollowLinks: boolean;
+}) {
   const pt = usePluginTranslation('ssf');
-  const settings = props.value.recording ?? {};
-  const set = (key: string, next: unknown) =>
-    props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
-  const effectiveHours =
-    settings.retentionHours ?? props.inherited?.recording?.retentionHours ?? 720;
   return (
-    <>
-      <p role="status">
-        {pt('v2.recording.effectiveRetention')}: {effectiveHours}
-      </p>
-      <p>
-        {pt(
-          props.inherited
-            ? settings.retentionHours == null
-              ? 'v2.inherited'
-              : 'v2.overridden'
-            : 'v2.recording.installationDefault'
-        )}
-      </p>
-      {props.inherited ? (
-        <Button
-          type="button"
-          variant="tertiary"
-          disabled={props.disabled}
-          onClick={() => set('retentionHours', null)}
-        >
-          {pt('v2.recording.resetRetention')}
-        </Button>
-      ) : null}
-    </>
+    <StudioSection
+      className="self-start rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+      title={pt('administration.recordingAccess')}
+    >
+      {canFollowLinks ? (
+        <div className="flex flex-wrap gap-2">
+          {access.keys && (
+            <Button asChild variant="secondary">
+              <a href="/plugins/ssf/organisation-keys">
+                {pt('administration.pages.organisation-keys')}
+              </a>
+            </Button>
+          )}
+          {access.transfer && (
+            <Button asChild variant="secondary">
+              <a href="/plugins/ssf/access-transfers">
+                {pt('administration.pages.access-transfers')}
+              </a>
+            </Button>
+          )}
+        </div>
+      ) : (
+        <p>{pt('administration.finishEditing')}</p>
+      )}
+    </StudioSection>
   );
-};
+}
 
 const RecordingPassphraseFileField = (props: Props) => {
   const pt = usePluginTranslation('ssf');
@@ -81,138 +88,137 @@ const RecordingPassphraseFileField = (props: Props) => {
           />
         )}
       </StudioField>
-      <p id="ssf-v2-recording-passphrase-file-notice">{pt('v2.recording.passphraseFileNotice')}</p>
+      <p id="ssf-v2-recording-passphrase-file-notice">
+        {pt('v2.recording.passphraseFileNotice')} <SsfHelpDialog topic="passphrase" />
+      </p>
     </>
   );
 };
 
-const RecordingChoices = (props: Props) => {
+const recordingChoices = {
+  legalBasis: ['consent', 'statutory'],
+  signature: ['off', 'optional', 'required'],
+  idCheck: ['off', 'optional', 'required'],
+} as const;
+const RecordingChoice = ({ field, ...props }: Props & { field: keyof typeof recordingChoices }) => {
   const pt = usePluginTranslation('ssf');
   const settings = props.value.recording ?? {};
-  const set = (key: string, next: unknown) =>
-    props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
-  const choices = {
-    legalBasis: ['consent', 'statutory'],
-    signature: ['off', 'optional', 'required'],
-    idCheck: ['off', 'optional', 'required'],
-    recoveryMode: ['standard', 'enhanced'],
-  } as const;
+  const path = `recording.${field}`;
+  const id = `ssf-v2-recording-${field}`;
+  const error = props.errors?.[path];
   return (
-    <>
-      {Object.entries(choices).map(([key, options]) => (
-        <StudioField key={key} id={`ssf-v2-recording-${key}`} label={pt(`v2.recording.${key}`)}>
-          <Select
-            id={`ssf-v2-recording-${key}`}
-            disabled={props.disabled}
-            value={settings[key as keyof typeof choices] ?? ''}
-            onChange={(event) => set(key, event.currentTarget.value || undefined)}
-          >
-            <option value="">{pt('v2.notConfigured')}</option>
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {pt(`v2.recording.options.${option}`)}
-              </option>
-            ))}
-          </Select>
-        </StudioField>
-      ))}
-    </>
-  );
-};
-
-const RecordingRetentionInput = (props: Props) => {
-  const pt = usePluginTranslation('ssf');
-  const settings = props.value.recording ?? {};
-  const set = (key: string, next: unknown) =>
-    props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
-  return (
-    <div data-ssf-field="recording.retentionHours">
+    <div data-ssf-field={path}>
       <StudioField
-        id="ssf-v2-recording-retention"
-        label={pt('v2.recording.retentionHours')}
-        error={props.errors?.['recording.retentionHours']}
+        id={id}
+        label={pt(`v2.recording.${field}`)}
+        description={<SsfFieldHelp hint={field} />}
+        error={error}
       >
-        <Input
-          id="ssf-v2-recording-retention"
-          type="number"
-          min={1}
-          max={8760}
-          step={1}
+        <Select
+          id={id}
+          aria-describedby={error ? `${id}-description ${id}-error` : `${id}-description`}
+          aria-invalid={error ? true : undefined}
           disabled={props.disabled}
-          value={settings.retentionHours ?? ''}
+          value={settings[field] ?? ''}
           onChange={(event) =>
-            set(
-              'retentionHours',
-              event.currentTarget.value === '' ? null : Number(event.currentTarget.value)
-            )
+            props.onChange({
+              ...props.value,
+              recording: { ...settings, [field]: event.currentTarget.value || undefined },
+            })
           }
-        />
+        >
+          <option value="">{pt('v2.recording.unspecified')}</option>
+          {recordingChoices[field].map((option) => (
+            <option key={option} value={option}>
+              {pt(`v2.recording.options.${option}`)}
+            </option>
+          ))}
+        </Select>
       </StudioField>
     </div>
   );
 };
 
-export const RecordingFields = (
-  props: Props & { section?: 'settings' | 'retention' | 'wording' }
-) => {
+const RecordingPolicyFields = (props: Props) => {
   const pt = usePluginTranslation('ssf');
+  return (
+    <>
+      <RecordingChoice {...props} field="legalBasis" />
+      <fieldset className="min-w-0 space-y-3">
+        <legend className="font-semibold">{pt('v2.recording.identityGroup')}</legend>
+        <RecordingChoice {...props} field="signature" />
+        <RecordingChoice {...props} field="idCheck" />
+      </fieldset>
+      <RecordingPassphraseFileField {...props} />
+    </>
+  );
+};
+
+type RecordingFieldsProps = Props & { section?: 'settings' | 'retention' | 'wording' };
+
+function recordingSidePanel(props: RecordingFieldsProps, retentionTitle: string) {
+  if (props.section === 'retention' && props.inherited) {
+    return (
+      <StudioSection
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        title={retentionTitle}
+      >
+        <RecordingRetentionStatus {...props} />
+      </StudioSection>
+    );
+  }
+  const access = props.recordingAccess;
+  if (props.section === 'settings' && access && (access.keys || access.transfer)) {
+    return <RecordingAccessLinks access={access} canFollowLinks={props.canFollowLinks === true} />;
+  }
+  return null;
+}
+
+export const RecordingFields = (props: RecordingFieldsProps) => {
+  const pt = usePluginTranslation('ssf');
+  if (props.section === 'wording') return <RecordingWording {...props} />;
+  const showSettings = props.section !== 'retention';
+  const showRetention = props.section !== 'settings';
   const settings = props.value.recording ?? {};
   const value = { ...props.value, recording: settings };
   const editor = { ...props, value };
   const set = (key: string, next: unknown) =>
     props.onChange({ ...props.value, recording: { ...settings, [key]: next } });
+  const sidePanel = recordingSidePanel(props, pt('administration.applicableRetention'));
   return (
-    <StudioSection title={pt('v2.recording.title')}>
-      <p>{pt('v2.recording.notice')}</p>
-      {(!props.section || props.section === 'settings') && props.inherited ? (
-        <StudioField
-          id="ssf-v2-recording-enabled"
-          label={pt('v2.recording.enabled')}
-          error={props.errors?.['recording.enabled']}
-        >
-          <Checkbox
+    <div className={sidePanel ? 'grid items-start gap-5 lg:grid-cols-2' : undefined}>
+      <StudioSection
+        title={pt(
+          props.section === 'retention' ? 'v2.recording.retentionTitle' : 'v2.recording.title'
+        )}
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+      >
+        {showSettings && <p>{pt('v2.recording.notice')}</p>}
+        {showSettings && props.inherited ? (
+          <StudioField
             id="ssf-v2-recording-enabled"
-            checked={settings.enabled === true}
-            disabled={props.disabled}
-            onChange={(event) => set('enabled', event.currentTarget.checked)}
-          />
-        </StudioField>
-      ) : null}
-      {!props.section || props.section === 'retention' ? (
-        <>
-          <RecordingRetentionInput {...props} />
-          <RecordingRetentionStatus {...props} />
-        </>
-      ) : null}
-      {!props.section || props.section === 'settings' ? (
-        <>
-          <RecordingPassphraseFileField {...props} />
-          <RecordingChoices {...props} />
-          <Field
-            {...editor}
-            path={['recording', 'verificationRequired']}
-            labelKey="v2.recording.verificationRequired"
-            kind="checkbox"
-          />
-        </>
-      ) : null}
-      {!props.section || props.section === 'retention' ? (
-        <>
-          <Field
-            {...editor}
-            path={['recording', 'timestampAuthorityUrl']}
-            labelKey="v2.recording.timestampAuthorityUrl"
-            kind="url"
-          />
-          <Field
-            {...editor}
-            path={['recording', 'auditRetentionHours']}
-            labelKey="v2.recording.auditRetentionHours"
-            kind="number"
-          />
-        </>
-      ) : null}
-      {!props.section || props.section === 'wording' ? <RecordingWording {...props} /> : null}
-    </StudioSection>
+            label={pt('v2.recording.enabled')}
+            error={props.errors?.['recording.enabled']}
+          >
+            <Checkbox
+              id="ssf-v2-recording-enabled"
+              checked={settings.enabled === true}
+              disabled={props.disabled}
+              onChange={(event) => set('enabled', event.currentTarget.checked)}
+            />
+          </StudioField>
+        ) : null}
+        {showRetention ? (
+          <>
+            <RecordingRetentionInput {...props} />
+            {!sidePanel && <RecordingRetentionStatus {...props} />}
+          </>
+        ) : null}
+        {showSettings ? <RecordingPolicyFields {...editor} /> : null}
+        {showRetention ? <RecordingEvidenceFields {...editor} /> : null}
+      </StudioSection>
+      {!props.section && <RecordingWording {...props} />}
+      {sidePanel}
+    </div>
   );
 };

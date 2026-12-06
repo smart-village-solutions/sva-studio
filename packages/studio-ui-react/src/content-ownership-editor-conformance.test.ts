@@ -67,7 +67,12 @@ describe('content ownership editor conformance', () => {
     );
 
     expect(boundary).toMatch(/enabledActions\.includes\(\s*'content\.transferOwnership'\s*\)/u);
-    expect(boundary).toContain('supported={transferSupported && transferCapabilityConfirmed}');
+    expect(boundary).toContain(
+      'const ownershipSupport = resolveContentOwnershipSupport(contentType, contentId);'
+    );
+    expect(boundary).toContain(
+      'supported={ownershipSupport.transfer && transferCapabilityConfirmed}'
+    );
     expect(boundary).toContain(
       "canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized}"
     );

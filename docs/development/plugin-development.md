@@ -201,6 +201,8 @@ Zusätzlich für publishbare Plugins:
 - jedes Plugin liefert ein `plugin.manifest.json` am Package-Root
 - veröffentlichte Artefakte müssen mindestens `dist/` und `plugin.manifest.json` enthalten
 - `package.json` exportiert zusätzlich `./plugin.manifest.json`
+- Das Manifest führt eine SemVer-Version und `status: "active"` oder `status: "in-development"`. Die Paketversion muss mit der Manifestversion übereinstimmen. Katalogeinträge von Plugins in Entwicklung bleiben deaktiviert.
+- Die Modulübersicht zeigt Produktstatus und Version für das ausgewählte Profil. Änderungen an einem internen Plugin erhalten im selben PR eine neue Version und einen [Plugin-Changelog](../governance/studio-changelog-workflow.md#plugin-versionen).
 
 ## Standard Path und Advanced Path
 
@@ -685,6 +687,28 @@ export const pluginNews: PluginDefinition = {
 - `resourceId` und `basePath` bleiben global kollisionsfrei
 - Host-Ressourcen wie `content` bleiben unverändert und fallen nicht unter die Plugin-Namespace-Pflicht
 
+#### Teilnahme an der Host-Inhaltsliste (`contentUi.hostContentList`)
+
+Ein Content-Plugin legt in `contentUi.hostContentList` fest, wie sein Inhaltstyp in der Host-Inhaltsliste (`/admin/content?type=<contentType>`) erscheint. Mit `createStandardContentPluginContribution(...)` wird das Feld über die Option `hostContentList` gesetzt.
+
+- `searchParams`: Suchparameter, die die Host-Liste behält, solange der Typ gewählt ist. Jeder Eintrag nennt `param`, optional `format` (`text`, `lowercase` oder `numeric-id`, Standard `text`) und optional erlaubte `values`.
+- `usePluginListView`: Die Host-Liste zeigt statt ihrer Tabelle die Listenansicht des Plugins (`contentUi.bindings.list`). Ohne diese Bindung lehnt das SDK die Deklaration ab.
+
+Das SDK prüft die Deklaration beim Registrieren:
+
+- Reservierte Parameter der Host-Liste (`type`, `q`, `status`, `page`, `sort` usw.) sind nicht erlaubt.
+- Parameternamen dürfen nicht doppelt vorkommen.
+- `values` müssen eindeutig sein und zum Format passen. Bei `lowercase` werden sie kleingeschrieben angegeben, bei `numeric-id` bestehen sie nur aus Ziffern.
+- Pro Inhaltstyp ist nur eine Deklaration erlaubt.
+
+Beispiel aus dem Gutschein-Plugin:
+
+```ts
+hostContentList: { searchParams: [{ param: 'poiId', format: 'numeric-id' }] },
+```
+
+Filtert der Host eine Projektionsspalte nach einem dieser Parameter, muss seine Binding-Tabelle (`mainserver-content-bindings.ts`) denselben Parameter mit demselben Format führen. Die Registry-Prüfung beim Start schlägt sonst mit `mainserver_content_binding_payload_filter_mismatch` fehl.
+
 ### `auditEvents`
 
 - Plugin-spezifische Audit-Event-Typen verwenden das Format `<pluginId>.<eventName>`
@@ -905,6 +929,23 @@ Genau das geprüfte Paket wird veröffentlicht beziehungsweise in Studio überno
 - Reviews folgen der vorhandenen Trigger-Matrix, insbesondere Testqualität, i18n/Content, UX/Accessibility und bei entsprechenden Grenzen Security/Assurance. Kein eigenes kopiertes Agentensystem je Plugin anlegen.
 - Untrusted PR-/Fork-Code erhält keine Release- oder Organisationsgeheimnisse. Vertrauensgrenzen und Berechtigungen von Tests, Analyse und Veröffentlichung bleiben getrennt. Keine allgemeinen automatischen Retries für deterministische Test-/Policy-Fehler; E2E-/Integrations-Evidenz nicht durch unsichere Cache-Wiederverwendung ersetzen.
 
+### Externe Paketupdates in Studio
+
+Externe Updates benötigen einen Studio-PR mit exakt gepinntem Paket und
+erfolgreichem Plugin-QS-Lauf für dieselben Paketbytes. Im Katalog gibt
+`releaseRepository` das GitHub-Repository an. Das zugehörige
+`releaseEvidence` enthält `version`, `tag`, `asset`, `artifact`, `commit` und
+`runId`. `asset` ist der Dateiname der veröffentlichten Tarball-Datei.
+`artifact` ist der Name des Artefakts im erfolgreichen Prüflauf und enthält
+dieselbe Tarball-Datei an seiner Wurzel.
+
+CI vergleicht den Lauf mit dem angegebenen Plugin-Commit und prüft das
+Tarball-Artefakt gegen den Digest des Release-Assets und die Integrität in
+`pnpm-lock.yaml`. Studio baut und verifiziert das betroffene Profil aus genau
+dem gepinnten Paket. Im Review müssen auch die anwendbaren Nachweise für
+geänderte Bedienabläufe, Rechte, Migrationen oder Jobs vorliegen. Die
+Übernahme erfolgt nach erfolgreicher Prüfung und Review.
+
 ### QS-09: Ownership, Ausnahmen und Referenzstatus
 
 Das Plattformteam besitzt die gemeinsamen SDK-/Host-/QS-Verträge; Plugin-Maintainer besitzen Plugin-Code, eigene Gates und die gemeldete Kompatibilität. Die Referenzfreigabe wird gemeinsam anhand der tatsächlichen anwendbaren Nachweise erteilt und nennt einen konkreten Commit.
@@ -928,6 +969,14 @@ Die gemeinsame Policy wird über einen festgelegten Versions-/Commit-Stand refer
 Mainserver-basierte Plugins verwenden für neue Detailseiten `getDetail(id)`, wenn feldgruppenbezogene Abweichungen sichtbar werden müssen. `data` bleibt das Fachmodell; `deviations` wird über die gemeinsame `MainserverDeviationSummary` lokalisiert dargestellt. Plugins dürfen daraus weder Rohwerte rekonstruieren noch unbekannte GraphQL-Felder schreiben.
 
 Vor einer Editormigration ist eine Feldmatrix für harte, kontrollierte, Passthrough-, nur lesbare und nicht erhaltbare Felder erforderlich. Passthrough-Erhaltung setzt voraus, dass Detailquery und Mutation-Input das Feld typisiert unterstützen. Optionale Anreicherungen werden unabhängig geladen und erhalten eine eigene lokalisierte Fehler- und Wiederholungsdarstellung.
+
+## Datumsrelationen bei Generic Items
+
+Bei `dates[].useOnlyTimeDescription` liefert GraphQL im Lesetyp `Date` die Zeichenketten `"true"` oder `"false"`. `DateInput` erwartet einen booleschen Wert. Das gilt auch bei Änderungen anderer Felder, wenn der Schreibpfad bestehende Datumsrelationen mitschickt.
+
+Für Fachadapter mit vollständigem Mainserver-Snapshot verwende die bestehende Funktion [`withGraphqlDateInputs`](../../packages/sva-mainserver/src/server/vouchers-snapshot.ts) beim Aufbau der ausgehenden GraphQL-Variablen. Sie wandelt die beiden Zeichenketten explizit um. Der erwartete Snapshot für Ergebnisprüfung und Rücklesen bleibt im Leseformat. Wenn das Plugin den typisierten Generic-Item-Schreibpfad nutzt, übergibt es bereits boolesche Werte.
+
+Prüfe bei einem neuen Fachadapter die tatsächlichen Mutationsvariablen gegen das GraphQL-Eingabeschema. Teste eine Änderung an einem anderen Feld mit einem vorhandenen Datum, dessen Flag als `"false"` gelesen wird. Der Request muss `false` enthalten, und die anschließende Ergebnisprüfung muss die gespeicherte Änderung bestätigen.
 
 ## Content-Mutationen im Browser
 
@@ -973,7 +1022,7 @@ Die gemeinsame `IconPicker`-Komponente aus `@sva/studio-ui-react` nimmt lokalisi
 
 ### Externer Anwendungsarbeitsplatz
 
-`@sva/plugin-application-workspace` wird im eigenständigen Repository `studio-plugin-application-workspace` gepflegt. Die lokale Entwicklung verwendet einen benachbarten Checkout und den vorhandenen Katalogtyp `linked-package`; ein veröffentlichtes Paket verwendet `installed-distribution`. Beide benötigen eine direkte App-Abhängigkeit, manifestierte `dist`-Entrypoints und `distribution: studio`. Es gibt keine Workspace-Kopie des Plugins. Die reguläre Studio-Distribution installiert `@sva/plugin-application-workspace@0.0.1` als direkte App-Dependency aus dem versionierten [GitHub-Release](https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/tag/v0.0.1) und führt es im Katalog als `installed-distribution` mit `distribution: studio`. Das Paket stammt unverändert aus dem erfolgreichen Plugin-QS-Lauf `42520182805` (SHA-256 `e2b7d4590a7b6b09110333de8a16b9d7b7c4ba3897e3bb449f5d89b9d7253526`); die Lockdatei bindet zusätzlich die Paketintegrität. Der bestehende Imagevertrag verlangt für deklarierte installierte `@sva`-Pakete zusätzlich deren tatsächliche Präsenz im Paket-Inventar; nicht deklarierte Plugin-Pakete bleiben verboten. Da das Eigenpaket ausschließlich als GitHub-Artefakt veröffentlicht ist und keinen npm-Veröffentlichungszeitpunkt besitzt, nehmen `minimumReleaseAgeExclude` und `trustPolicyExclude` ausschließlich `@sva/plugin-application-workspace@0.0.1` von der npm-Alters-/Provenienzabfrage aus; beide Ausnahmen entfallen beim Wechsel auf eine zeitlich prüfbare npm-Veröffentlichung. Der bestehende Build-/Promote-Pfad liefert dasselbe Studio-Image nach Dev, Staging und Production. Die Instanzaktivierung bleibt optional; die SSF-Distribution lädt das Plugin nicht. Der bestehende Docker-Build verwendet für die isolierte Produktions-Paketierung `pnpm deploy --legacy`, da pnpm 11 die Tarball-Abhängigkeit mit Workspace-Peers im Shared-Lockfile-Deploy beschädigt. Da dieser Modus den Installationszustand des Build-Workspace auf Produktion umstellt, stellt der Builder anschließend mit `pnpm install --frozen-lockfile --prod=false` ausschließlich seine noch benötigten Build-Werkzeuge wieder her. Das getrennte Deployment-Verzeichnis bleibt ein reines Produktionspaket. Die Option und diese Wiederherstellung entfallen, sobald der reguläre pnpm-Pfad diese Abhängigkeits-IDs korrekt erhält; Build, Imagevertrag und Promote-Gates bleiben bestehen. Studio lässt sich ohne Plugin-Checkout installieren und bauen. Lokale Links dienen ausschließlich der Entwicklung.
+`@sva/plugin-application-workspace` wird im eigenständigen Repository `studio-plugin-application-workspace` gepflegt. Die lokale Entwicklung verwendet einen benachbarten Checkout und den vorhandenen Katalogtyp `linked-package`; ein veröffentlichtes Paket verwendet `installed-distribution`. Beide benötigen eine direkte App-Abhängigkeit, manifestierte `dist`-Entrypoints und `distribution: studio`. Es gibt keine Workspace-Kopie des Plugins. Die reguläre Studio-Distribution installiert `@sva/plugin-application-workspace@0.0.2` als direkte App-Dependency aus dem versionierten [GitHub-Release](https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/releases/tag/v0.0.2) und führt es im Katalog als `installed-distribution` mit `distribution: studio`. Das Paket stammt unverändert aus dem erfolgreichen Plugin-QS-Lauf `47055444686` (SHA-256 `49a7ac180e5a9e398d968301e15d7650a8a8351b29b06d04b95d2d44f939e0b0`); die Lockdatei bindet zusätzlich die Paketintegrität. Der bestehende Imagevertrag verlangt für deklarierte installierte `@sva`-Pakete zusätzlich deren tatsächliche Präsenz im Paket-Inventar; nicht deklarierte Plugin-Pakete bleiben verboten. Da das Eigenpaket ausschließlich als GitHub-Artefakt veröffentlicht ist und keinen npm-Veröffentlichungszeitpunkt besitzt, nehmen `minimumReleaseAgeExclude` und `trustPolicyExclude` ausschließlich `@sva/plugin-application-workspace@0.0.2` von der npm-Alters-/Provenienzabfrage aus; beide Ausnahmen entfallen beim Wechsel auf eine zeitlich prüfbare npm-Veröffentlichung. Der bestehende Build-/Promote-Pfad liefert dasselbe Studio-Image nach Dev, Staging und Production. Die Instanzaktivierung bleibt optional; die SSF-Distribution lädt das Plugin nicht. Der bestehende Docker-Build verwendet für die isolierte Produktions-Paketierung `pnpm deploy --legacy`, da pnpm 11 die Tarball-Abhängigkeit mit Workspace-Peers im Shared-Lockfile-Deploy beschädigt. Da dieser Modus den Installationszustand des Build-Workspace auf Produktion umstellt, stellt der Builder anschließend mit `pnpm install --frozen-lockfile --prod=false` ausschließlich seine noch benötigten Build-Werkzeuge wieder her. Das getrennte Deployment-Verzeichnis bleibt ein reines Produktionspaket. Die Option und diese Wiederherstellung entfallen, sobald der reguläre pnpm-Pfad diese Abhängigkeits-IDs korrekt erhält; Build, Imagevertrag und Promote-Gates bleiben bestehen. Studio lässt sich ohne Plugin-Checkout installieren und bauen. Lokale Links dienen ausschließlich der Entwicklung.
 
 `prune-deploy` entfernt zusätzlich zu ausgeschlossenen Workspace-Paketen alle installierten Katalogpakete, die für das gewählte Profil nicht aktiviert beziehungsweise ausgewählt sind. Dabei werden direkte Paketlinks sowie Paketverzeichnisse und transitive Links im pnpm-Store entfernt, einschließlich dadurch verwaister Symlinks. So bleibt `@sva/plugin-application-workspace` im Studio-Image erhalten und fehlt vollständig im SSF-Image; die unabhängige Image-Inventarprüfung bleibt unverändert verpflichtend.
 

@@ -4,6 +4,7 @@ import {
 } from './iam-content-list-projection.test-database-sync-state.js';
 import type { TestProjectionRow } from './iam-content-list-projection.test-database-types.js';
 import { deleteProjectionQueryResult } from './iam-content-list-projection.test-database-delete.js';
+import { applyStatusAndSearchFilters } from './iam-content-list-projection.test-database-search.js';
 type TestQueryResult = { rows: unknown[]; rowCount: number };
 const readNullableString = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
@@ -146,7 +147,11 @@ const applyProjectionFilters = (
   values: readonly unknown[] | undefined
 ): TestProjectionRow[] => {
   const scopedInstanceId = readNullableString(values?.[0]) ?? '';
-  let rows = fixture.projectionRows.filter((row) => row.instance_id === scopedInstanceId);
+  let rows = applyStatusAndSearchFilters(
+    fixture.projectionRows.filter((row) => row.instance_id === scopedInstanceId),
+    text,
+    values
+  );
 
   const contentTypeMatches = [...text.matchAll(/projection\.content_type = \$(\d+)/g)];
   if (contentTypeMatches.length > 0) {
@@ -158,10 +163,15 @@ const applyProjectionFilters = (
     rows = rows.filter((row) => contentTypes.has(row.content_type));
   }
 
-  const poiIdMatch = text.match(/payload_json ->> 'pointOfInterestId' = \$(\d+)/);
-  if (poiIdMatch) {
-    const poiId = readNullableString(values?.[Number.parseInt(poiIdMatch[1] ?? '0', 10) - 1]);
-    rows = rows.filter((row) => readNullableString(row.payload_json.pointOfInterestId) === poiId);
+  const payloadFilterMatches = text.matchAll(
+    /(LOWER\()?BTRIM\(projection\.payload_json ->> \$(\d+)::text\)\)?\s*=\s*\$(\d+)/g
+  );
+  for (const [, caseInsensitive, keyIndex, valueIndex] of payloadFilterMatches) {
+    const key = readNullableString(values?.[Number(keyIndex) - 1]) ?? '';
+    const expected = readNullableString(values?.[Number(valueIndex) - 1]);
+    const normalize = (value: string | null | undefined) =>
+      caseInsensitive ? value?.trim().toLowerCase() : value?.trim();
+    rows = rows.filter((row) => normalize(readNullableString(row.payload_json[key])) === expected);
   }
   const categoryMatch = text.match(/'mainserverCategoryIds'\) \? \$(\d+)/);
   if (categoryMatch) {
@@ -171,15 +181,6 @@ const applyProjectionFilters = (
         row.source_system === 'mainserver' &&
         Array.isArray(row.payload_json.mainserverCategoryIds) &&
         row.payload_json.mainserverCategoryIds.includes(categoryId)
-    );
-  }
-  const languageCodeMatch = text.match(/payload_json ->> 'languageCode'\)\) = \$(\d+)/);
-  if (languageCodeMatch) {
-    const index = Number.parseInt(languageCodeMatch[1] ?? '0', 10) - 1;
-    const languageCode = readNullableString(values?.[index])?.trim().toLowerCase();
-    rows = rows.filter(
-      (row) =>
-        readNullableString(row.payload_json.languageCode)?.trim().toLowerCase() === languageCode
     );
   }
   const mainserverSourceGuardIndex = text.indexOf("projection.source_system <> 'mainserver'");

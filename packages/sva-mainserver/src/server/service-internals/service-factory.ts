@@ -1,3 +1,4 @@
+import { createStaticPageService } from './service-static-pages.js';
 import { createAppConfigurationService } from './service-app-configuration.js';
 import { createServiceContext } from './service-context.js';
 import { createCategoryService } from './service-categories.js';
@@ -39,6 +40,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
   } = createEventService(context);
   const {
     listPoi,
+    listStationPoiOptions,
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,
@@ -77,6 +79,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
 
   return {
     ...createAppConfigurationService(context),
+    ...createStaticPageService(context),
     ...createJobService(context),
     ...createConstructionSiteService(context),
     ...createVoucherService(context),
@@ -115,6 +118,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     listGenericItems,
     listNews,
     listPoi,
+    listStationPoiOptions,
     listProjection,
     listSurveys,
     listWasteSyncSnapshot,
@@ -128,4 +132,15 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     updateSurvey,
     transferContentOwnership,
   };
+};
+
+let defaultService: ReturnType<typeof createSvaMainserverService> | null = null;
+
+export const getDefaultService = () => {
+  defaultService ??= createSvaMainserverService();
+  return defaultService;
+};
+
+export const resetSvaMainserverServiceState = (): void => {
+  defaultService = null;
 };

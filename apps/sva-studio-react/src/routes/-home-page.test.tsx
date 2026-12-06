@@ -40,14 +40,14 @@ describe('HomePage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the server-selected Kassel DIALOG texts before login', () => {
+  it('renders the server-selected KasselDIALOG texts before login', () => {
     useAuthMock.mockReturnValue({ isAuthenticated: false, isLoading: false });
     render(
       <StudioBrandingProvider branding="kassel-dialog">
         <HomePage />
       </StudioBrandingProvider>
     );
-    expect(screen.getByRole('heading', { name: 'Kassel DIALOG' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'KasselDIALOG' })).toBeTruthy();
     expect(screen.getByText('Die Steueroberfläche für den virtuellen Dolmetscher.')).toBeTruthy();
     expect(
       screen.getByText('Melden Sie sich an, um Ihre Einstellungen und Benutzer zu verwalten.')
@@ -64,7 +64,7 @@ describe('HomePage', () => {
       </StudioBrandingProvider>
     );
 
-    expect(screen.getByRole('heading', { name: 'Kassel DIALOG' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'KasselDIALOG' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'SVA Studio' })).toBeNull();
   });
 

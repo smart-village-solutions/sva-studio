@@ -11,6 +11,7 @@ import type {
 import { notifyStudioTableDataChanged } from '@sva/plugin-sdk';
 
 import { IAM_HEADERS, patchJson, postJson, requestJson } from './iam-http-client';
+import { readMainserverPayloadFilters } from './mainserver-content-bindings';
 
 import type {
   ContentSelectionItem,
@@ -36,11 +37,9 @@ const createContentListParams = (query: IamContentListQuery): URLSearchParams =>
   if (query.type) {
     params.set('type', query.type);
   }
-  if (query.type === 'faq.faq' && query.languageCode) {
-    params.set('languageCode', query.languageCode);
-  }
-  if (query.type === 'vouchers.voucher' && query.poiId) {
-    params.set('poiId', query.poiId);
+  const payloadFilters = readMainserverPayloadFilters(query.type, (param) => query[param]);
+  for (const [param, value] of Object.entries(payloadFilters)) {
+    params.set(param, value);
   }
   if (query.categoryId) params.set('categoryId', query.categoryId);
   if (query.status) {

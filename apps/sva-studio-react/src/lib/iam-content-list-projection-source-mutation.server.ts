@@ -25,6 +25,7 @@ import type {
   TargetedMutationContentType,
 } from './iam-content-list-projection-model.server.js';
 import { buildProjectionLogContext } from './iam-content-list-projection-repository.server.js';
+import type { MainserverGenericItemContentType } from './mainserver-content-bindings.js';
 
 const contentProjectionLogger = createSdkLogger({
   component: 'iam-content-list-projection',
@@ -106,16 +107,7 @@ export const buildGenericItemSiblingRow = (
 
 const createGenericItemMutationLoader =
   (
-    contentType: Extract<
-      TargetedMutationContentType,
-      | 'generic-items.generic-item'
-      | 'faq.faq'
-      | 'cockpit-cards.cockpit-card'
-      | 'vouchers.voucher'
-      | 'construction-sites.construction-site'
-      | 'jobs.job'
-      | 'projects.project'
-    >,
+    contentType: MainserverGenericItemContentType,
     overrideContentType: boolean
   ): MainserverMutationProjectionLoader =>
   async ({ target, entityId, credentialSource, projectedOrganizationId }) => {

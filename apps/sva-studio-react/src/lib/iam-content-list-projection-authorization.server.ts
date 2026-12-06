@@ -5,7 +5,9 @@ import {
   type EffectivePermission,
 } from '@sva/iam-core';
 import {
+  authorizeContentPrimitiveForUser,
   type AuthenticatedRequestContext,
+  readConfiguredPluginTenantAccess,
   readMainserverScopeResolverMode,
   resolveActorAccountIdWithProvision,
   resolveEffectivePermissions,
@@ -26,11 +28,8 @@ import {
 import { buildProjectionTargetKey } from './iam-content-list-projection-repository-schema.server.js';
 import { loadMainserverProjectionMutationRow } from './iam-content-list-projection-source-mutation.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
+import { resolveContentReadAction } from './mainserver-content-bindings.js';
 
-const buildReadAction = (contentType: string): string =>
-  isMainserverContentType(contentType)
-    ? `${contentType.split('.')[0] ?? 'content'}.read`
-    : 'content.read';
 const buildCreateAction = (contentType: string): string =>
   isMainserverContentType(contentType)
     ? `${contentType.split('.')[0] ?? 'content'}.create`
@@ -94,7 +93,7 @@ const buildTypeAuthorizeRequest = (
   contentType: string,
   organizationId: string | undefined
 ): AuthorizeRequest => {
-  const action = buildReadAction(contentType);
+  const action = resolveContentReadAction(contentType);
   const workspaceContext = getWorkspaceContext();
   return {
     instanceId,
@@ -117,7 +116,7 @@ const hasDeferredRowScopedReadPermission = (
   permissions: readonly EffectivePermission[],
   contentType: string
 ): boolean => {
-  const action = buildReadAction(contentType);
+  const action = resolveContentReadAction(contentType);
   const resourceType = action.split('.')[0] ?? 'content';
   return permissions.some(
     (permission) =>
@@ -164,6 +163,20 @@ export const authorizeRequestedTypes = async (
   const allowedTypes: string[] = [];
   let sawForbidden = false;
   for (const contentType of effectiveTypes) {
+    if (contentType === 'static-pages.page') {
+      const moduleAccess = await readConfiguredPluginTenantAccess(instanceId, 'static-pages');
+      const access = moduleAccess.allowed
+        ? await authorizeContentPrimitiveForUser({
+            ctx,
+            action: resolveContentReadAction(contentType),
+            resource: { contentType },
+            permissions: resolvedPermissions.permissions,
+          })
+        : undefined;
+      if (access?.ok) allowedTypes.push(contentType);
+      else sawForbidden = true;
+      continue;
+    }
     const decision = evaluateAuthorizeDecision(
       buildTypeAuthorizeRequest(instanceId, contentType, ctx.activeOrganizationId),
       resolvedPermissions.permissions
@@ -220,10 +233,11 @@ const resolveItemAccess = (
       : {}),
   }));
   const canUpdate =
-    evaluateAuthorizeDecision(updateRequest, permissions).allowed ||
-    ((item.authorizationMode === 'credential_visible_compatibility' ||
-      readMainserverScopeResolverMode() !== 'automatic') &&
-      evaluateAuthorizeDecision(updateRequest, compatibilityPermissions).allowed);
+    item.contentType !== 'static-pages.page' &&
+    (evaluateAuthorizeDecision(updateRequest, permissions).allowed ||
+      ((item.authorizationMode === 'credential_visible_compatibility' ||
+        readMainserverScopeResolverMode() !== 'automatic') &&
+        evaluateAuthorizeDecision(updateRequest, compatibilityPermissions).allowed));
 
   return canUpdate
     ? {
@@ -320,7 +334,7 @@ export const loadTransferActorProjection = async (
     });
     if (!result.ok) throw new Error(transferActorProjectionError);
 
-    const action = buildReadAction(confirmedRow.contentType);
+    const action = resolveContentReadAction(confirmedRow.contentType);
     const resourceType = action.split('.')[0] ?? 'content';
     const resourceOrganizationId = confirmedRow.ownerOrganizationId ?? organizationId;
     const decision = evaluateAuthorizeDecision(

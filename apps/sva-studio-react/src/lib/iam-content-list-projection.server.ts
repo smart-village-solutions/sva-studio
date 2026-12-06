@@ -1,6 +1,7 @@
 import { recoverProjectionCredentials } from './iam-content-list-projection-credential-recovery.server.js';
 import {
   withAuthenticatedUser,
+  withInstanceScopedDb,
   resolveEffectivePermissions,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
@@ -24,6 +25,11 @@ import {
   refreshMainserverProjectionForMutation,
 } from './iam-content-list-projection-mutation.server.js';
 import {
+  invalidateMainserverProjectionSnapshots,
+  lockMainserverProjectionType,
+  markMainserverGlobalMutationSucceeded,
+} from './iam-content-list-projection-repository-sync-state.server.js';
+import {
   GENERIC_ITEMS_CONTENT_TYPE,
   mainserverMutationProjectionLoaders,
   registeredGenericItemContentTypes,
@@ -37,6 +43,18 @@ import {
 export { listProjectedContents } from './iam-content-list-projection-list.server.js';
 export type { ProjectionRow } from './iam-content-list-projection-model.server.js';
 export { resetContentProjectionRuntimeStateForTests } from './iam-content-list-projection-sync.server.js';
+
+export async function markMainserverProjectionOutdated(
+  instanceId: string,
+  contentType: MainserverContentType
+): Promise<void> {
+  await withInstanceScopedDb(instanceId, async (client) => {
+    const target = { instanceId, contentType };
+    await lockMainserverProjectionType(client, target);
+    await markMainserverGlobalMutationSucceeded(client, target);
+    await invalidateMainserverProjectionSnapshots(client, target);
+  });
+}
 
 export const refreshProjectedContents = async (
   ctx: AuthenticatedRequestContext,

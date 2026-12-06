@@ -167,7 +167,7 @@ const sendPasswordSetupEmail = async (input: {
   await ensureAccountInvitationRealmValues({ instanceId: input.actor.instanceId });
   await trackKeycloakCall('send_password_setup_email', () =>
     input.executeActionsEmail(input.user.keycloakSubject, {
-      actions: ['UPDATE_PASSWORD'],
+      actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       clientId: destination.clientId,
       redirectUri: destination.redirectUri,
     })

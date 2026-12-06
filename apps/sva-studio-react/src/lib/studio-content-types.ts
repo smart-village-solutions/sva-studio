@@ -11,6 +11,14 @@ const createStudioContentTypeMap = (
 const hasGrantedAction = (permissionActions: readonly string[], actionId: string): boolean =>
   permissionActions.includes(actionId);
 
+export const filterStudioContentTypesByAssignedModules = (
+  definitions: readonly RegisteredStudioContentType[],
+  assignedModules: readonly string[] | undefined
+): readonly RegisteredStudioContentType[] =>
+  assignedModules?.includes('static-pages')
+    ? definitions
+    : definitions.filter(({ contentType }) => contentType !== 'static-pages.page');
+
 export const resolveStudioContentTypeLabel = (definition: RegisteredStudioContentType): string => {
   if (!definition.titleKey) {
     return definition.displayName;
@@ -24,7 +32,11 @@ export const filterCreatableStudioContentTypes = (
   studioContentTypes: readonly RegisteredStudioContentType[],
   permissionActions: readonly string[]
 ): readonly RegisteredStudioContentType[] =>
-  studioContentTypes.filter((definition) => hasGrantedAction(permissionActions, definition.requiredCreateAction));
+  studioContentTypes.filter(
+    ({ contentType, requiredCreateAction, requiredReadAction }) =>
+      hasGrantedAction(permissionActions, requiredCreateAction) &&
+      (contentType !== 'static-pages.page' || hasGrantedAction(permissionActions, requiredReadAction))
+  );
 
 export const filterRegisteredStudioContentItems = (
   items: readonly IamContentListItem[],

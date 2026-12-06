@@ -8,11 +8,12 @@ import { usePluginTenantReadiness } from '../../../hooks/use-plugin-tenant-readi
 import { useInstances } from '../../../hooks/use-instances';
 import { t } from '../../../i18n';
 import { hasInterfacesAccess } from '../../../lib/iam-admin-access';
-import { studioModuleIamContracts, studioPluginCatalog, studioPlugins } from '../../../lib/plugins';
+import { studioModuleIamContracts, studioPlugins } from '../../../lib/plugins';
 import { useEffectiveAccess, useEffectiveAuth } from '../../../providers/effective-access-provider';
 import { PluginReadinessCard } from '../instances/-instance-plugin-readiness-card';
 import { InstanceModulesWorkspace } from './-instance-modules-workspace';
 import { resolveModuleDescription, resolveModuleName } from './-module-description';
+import { PluginCatalog } from './-plugin-catalog';
 
 const TenantModulesPage = ({
   assignedModules,
@@ -201,10 +202,6 @@ const AdminModulesPage = () => {
 
 export const ModulesPage = () => {
   const { user } = useEffectiveAuth();
-  const developmentPlugins = studioPluginCatalog.filter(
-    (entry) => entry.availability === 'in-development'
-  );
-
   return (
     <div className="space-y-5">
       {user?.instanceId ? (
@@ -215,32 +212,7 @@ export const ModulesPage = () => {
       ) : (
         <AdminModulesPage />
       )}
-      {developmentPlugins.length > 0 ? (
-        <Card className="space-y-3 p-4">
-          <h2 className="font-medium">{t('admin.instances.instanceModules.development.title')}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t('admin.instances.instanceModules.development.description')}
-          </p>
-          <ul className="space-y-2">
-            {developmentPlugins.map((entry) => (
-              <li
-                key={entry.pluginId}
-                className="flex flex-wrap justify-between gap-2 rounded-lg border border-border p-3"
-              >
-                <span className="space-y-1">
-                  <span className="block font-medium">{resolveModuleName(entry.pluginId)}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {resolveModuleDescription(entry.pluginId)}
-                  </span>
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {t('admin.instances.instanceModules.development.status')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      <PluginCatalog />
     </div>
   );
 };

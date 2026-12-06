@@ -1,7 +1,9 @@
 // prettier-ignore
 export { pluginSdkPackageRoles, pluginSdkVersion, type PluginSdkPackageRole } from './sdk-metadata.js';
-export { satisfiesVersionRange } from './plugin-platform/version-range.js';
+export { isPluginSemanticVersion, satisfiesVersionRange } from './plugin-platform/version-range.js';
 export type { HostMediaUploadCheckpoint } from './media-upload-client.js';
+// prettier-ignore
+export { normalizeContentListSearchParam, type AdminResourceHostContentListDefinition, type ContentListSearchParamDefinition, type ContentListSearchParamFormat } from './content-list-search-params.js';
 // prettier-ignore
 export type { PluginServerHandlerAccessRequirement, PluginServerHandlerExecutionContext, PluginServerHandlerModuleFactory, PluginServerExecutionHandler, PluginTechnicalServiceAccessRequirement, PluginTechnicalServiceTenantContext } from './plugins.js';
 export type {
@@ -249,6 +251,7 @@ export {
   mergePluginRouteDefinitions,
   mergePluginTranslations,
   pluginGuardrailViolationCodes,
+  beginSessionAccessRevalidation,
   invalidateSessionAccessSnapshot,
   publishSessionAccessSnapshot,
   readFieldError,
@@ -258,6 +261,7 @@ export {
   readHostMediaAssetFileName,
   readHostMediaAssetTitle,
   readSessionAccessSnapshot,
+  readVerifiedSessionAccessSnapshot,
   resolveMapGeocodingMessageKey,
   reverseGeocodeHostCoordinates,
   registerPluginTranslationResolver,

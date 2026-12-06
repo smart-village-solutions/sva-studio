@@ -1,11 +1,13 @@
+import { tourEditMetadataTranslations } from './tour-edit-metadata.translations.js';
+import { tourLifecycleTranslations } from './tour-lifecycle.translations.js';
 import { tourAudioTranslations } from './tour-audio.translations.js';
+import { tourRouteTranslations } from './tour-route.translations.js';
 
 export const toursTranslations = {
   de: {
     tours: {
       title: 'Touren',
-      permissions: { read: 'Touren lesen', create: 'Touren anlegen', update: 'Touren bearbeiten' },
-      actions: { create: 'Tour anlegen', update: 'Tour bearbeiten' },
+      ...tourLifecycleTranslations.de,
       create: 'Tour anlegen',
       saveDraft: 'Als Entwurf speichern',
       edit: 'Tour bearbeiten',
@@ -16,7 +18,7 @@ export const toursTranslations = {
         'Die Tour wurde nicht geändert. Prüfen Sie die Eingaben und versuchen Sie es erneut.',
       editConflict:
         'Die Tour wurde inzwischen geändert. Öffnen Sie die Bearbeitung erneut, bevor Sie speichern.',
-      editPrincipal: 'Bearbeiten als',
+      editPrincipal: 'Handeln als',
       confirmRemoveStop: 'Station entfernen?',
       confirmRemoveStopDescription:
         'Die Station „{{name}}“ wird beim Speichern aus der Tour entfernt.',
@@ -26,7 +28,7 @@ export const toursTranslations = {
       inputInvalid:
         'Der Entwurf wurde nicht angelegt. Prüfen Sie die Eingaben und versuchen Sie es erneut.',
       coordinatesInvalid:
-        'Geben Sie für eine Route mindestens zwei vollständige und gültige Koordinatenpaare ein.',
+        'Geben Sie vollständige und gültige Koordinatenpaare ein. Eine Route braucht mindestens zwei Punkte.',
       basis: 'Basis',
       principal: 'Anlegen als',
       personal: 'Persönlich',
@@ -50,14 +52,13 @@ export const toursTranslations = {
         linkPrompt: 'Linkadresse eingeben',
       },
       operator: 'Betreiber',
+      ...tourEditMetadataTranslations.de,
       email: 'E-Mail',
       phone: 'Telefon',
       street: 'Straße',
       zip: 'Postleitzahl',
       city: 'Ort',
-      routeAndLocation: 'Route und Ort',
-      routeHint:
-        'Ein Koordinatenpaar pro Zeile. Schreiben Sie zuerst den Breitengrad und dann mit einem Leerzeichen den Längengrad. Nutzen Sie einen Dezimalpunkt.',
+      ...tourRouteTranslations.de,
       addStop: 'Station hinzufügen',
       stopLabel: 'Station {{number}}',
       moveUp: 'Nach oben',
@@ -85,6 +86,13 @@ export const toursTranslations = {
           summary: 'Zusammenfassung',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Angelegt',
           updated: 'Geändert',
         },
@@ -126,8 +134,7 @@ export const toursTranslations = {
   en: {
     tours: {
       title: 'Tours',
-      permissions: { read: 'View tours', create: 'Create tours', update: 'Edit tours' },
-      actions: { create: 'Create tour', update: 'Edit tour' },
+      ...tourLifecycleTranslations.en,
       create: 'Create tour',
       saveDraft: 'Save as draft',
       edit: 'Edit tour',
@@ -136,13 +143,14 @@ export const toursTranslations = {
       saveError: 'Your changes could not be confirmed.',
       editNotApplied: 'The tour was not changed. Check your entries and try again.',
       editConflict: 'The tour has changed in the meantime. Reopen the editor before saving.',
-      editPrincipal: 'Edit as',
+      editPrincipal: 'Act as',
       confirmRemoveStop: 'Remove stop?',
       confirmRemoveStopDescription: 'The stop “{{name}}” will be removed when you save the tour.',
       cancel: 'Cancel',
       createError: 'The draft could not be confirmed. Check the list before creating another tour.',
       inputInvalid: 'The draft was not created. Check the inputs and try again.',
-      coordinatesInvalid: 'Enter at least two complete, valid coordinate pairs for a route.',
+      coordinatesInvalid:
+        'Enter complete, valid coordinate pairs. A route needs at least two points.',
       basis: 'Basics',
       principal: 'Create as',
       personal: 'Personal',
@@ -166,14 +174,13 @@ export const toursTranslations = {
         linkPrompt: 'Enter link address',
       },
       operator: 'Operator',
+      ...tourEditMetadataTranslations.en,
       email: 'Email',
       phone: 'Phone',
       street: 'Street',
       zip: 'Postal code',
       city: 'City',
-      routeAndLocation: 'Route and location',
-      routeHint:
-        'Enter one coordinate pair per line. Put latitude first, then a space and longitude. Use a decimal point.',
+      ...tourRouteTranslations.en,
       addStop: 'Add stop',
       stopLabel: 'Stop {{number}}',
       moveUp: 'Move up',
@@ -201,6 +208,13 @@ export const toursTranslations = {
           summary: 'Summary',
         },
         actions: {
+          publish: 'Publish',
+          withdraw: 'Unpublish',
+          deleteTitle: 'Permanently delete this tour?',
+          deleteDescription: 'The tour “{{name}}” will be permanently deleted.',
+          deleting: 'Deleting tour …',
+          lifecycleUnconfirmed:
+            'The action could not be confirmed. Reload the tour and check its status.',
           created: 'Created',
           updated: 'Changed',
         },

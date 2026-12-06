@@ -3,10 +3,16 @@ import type {
   SvaMainserverInstanceConfig,
   SvaMainserverGenericTypeOwnership,
   SvaMainserverListQuery,
+  SvaMainserverProjectedPayloadField,
   SvaMainserverProjectionContentType,
   SvaMainserverProjectionListItem,
   SvaMainserverProjectionListResult,
+  SvaMainserverProjectionSource,
 } from '../../types.js';
+import {
+  getSvaMainserverProjectionContentType,
+  svaMainserverProjectionContentTypes,
+} from '../../projection-content-types.js';
 import {
   svaMainserverEventProjectionListDocument,
   svaMainserverGenericItemProjectionListDocument,
@@ -47,14 +53,27 @@ const firstContentBlockTitle = (value: unknown): string | undefined => {
   return localizedTitle((firstBlock as RawItem).title);
 };
 
-const readFaqLanguageCode = (
+const readNestedString = (value: unknown, key: string): string | undefined =>
+  value && typeof value === 'object' ? stringValue((value as RawItem)[key]) : undefined;
+
+const payloadFieldReaders: Readonly<
+  Record<SvaMainserverProjectedPayloadField, (source: RawItem) => string | undefined>
+> = {
+  languageCode: (source) => readNestedString(source.payload, 'languageCode'),
+  pointOfInterestId: (source) => readNestedString(source.pointOfInterest, 'id'),
+};
+
+const mapPayloadFields = (
   source: RawItem,
   contentType: SvaMainserverProjectionContentType
-): string | undefined => {
-  if (contentType !== 'faq.faq' || !source.payload || typeof source.payload !== 'object') {
-    return undefined;
-  }
-  return stringValue((source.payload as RawItem).languageCode);
+): Partial<Record<SvaMainserverProjectedPayloadField, string>> => {
+  const payloadFields = getSvaMainserverProjectionContentType(contentType)?.payloadFields ?? [];
+  return Object.fromEntries(
+    payloadFields.flatMap((field) => {
+      const value = payloadFieldReaders[field](source);
+      return value ? [[field, value]] : [];
+    })
+  );
 };
 
 const mapCategoryIds = (source: RawItem): Pick<SvaMainserverProjectionListItem, 'categoryIds'> => {
@@ -70,18 +89,16 @@ const mapCategoryIds = (source: RawItem): Pick<SvaMainserverProjectionListItem, 
   return ids.size > 0 ? { categoryIds: [...ids] } : {};
 };
 
-const resolveTitle = (
-  source: RawItem,
-  contentType: SvaMainserverProjectionContentType,
-  titleField: 'title' | 'name'
-): string | undefined =>
-  localizedTitle(source[titleField]) ??
-  (contentType === 'news.article' ? firstContentBlockTitle(source.contentBlocks) : undefined);
+const resolveTitle = (source: RawItem, definition: ProjectionListDefinition): string | undefined =>
+  localizedTitle(source[definition.titleField]) ??
+  (definition.titleFallback === 'firstContentBlock'
+    ? firstContentBlockTitle(source.contentBlocks)
+    : undefined);
 
 const mapItem = (
   value: unknown,
   contentType: SvaMainserverProjectionContentType,
-  titleField: 'title' | 'name'
+  definition: ProjectionListDefinition
 ): SvaMainserverProjectionListItem | null => {
   if (!value || typeof value !== 'object') return null;
   const source = value as RawItem;
@@ -90,16 +107,9 @@ const mapItem = (
   const createdAt =
     stringValue(source.createdAt) ?? stringValue(source.updatedAt) ?? new Date(0).toISOString();
   const updatedAt = stringValue(source.updatedAt) ?? createdAt;
-  const title = resolveTitle(source, contentType, titleField) ?? id;
+  const title = resolveTitle(source, definition) ?? id;
   const publication = stringValue(source.publishedAt) ?? stringValue(source.publicationDate);
   const provider = mapProvider(source.dataProvider);
-  const languageCode = readFaqLanguageCode(source, contentType);
-  const pointOfInterestId =
-    contentType === 'vouchers.voucher' &&
-    source.pointOfInterest &&
-    typeof source.pointOfInterest === 'object'
-      ? stringValue((source.pointOfInterest as RawItem).id)
-      : undefined;
   return {
     id,
     contentType,
@@ -111,119 +121,62 @@ const mapItem = (
     ...(typeof source.visible === 'boolean' ? { visible: source.visible } : {}),
     ...(typeof source.active === 'boolean' ? { active: source.active } : {}),
     ...(stringValue(source.status) ? { status: stringValue(source.status) } : {}),
-    ...(languageCode ? { languageCode } : {}),
     ...mapCategoryIds(source),
-    ...(pointOfInterestId ? { pointOfInterestId } : {}),
+    ...mapPayloadFields(source, contentType),
     ...(provider ? { dataProvider: provider } : {}),
   };
 };
 
-type ProjectionDefinition = Readonly<{
+type ProjectionListDefinition = Readonly<{
   document: string;
   operationName: string;
   responseField: string;
-  contentType: SvaMainserverProjectionContentType;
   titleField: 'title' | 'name';
+  /** Where to read a title from when the record has none. */
+  titleFallback?: 'firstContentBlock';
   order: string;
   paginated: boolean;
 }>;
 
-const definitions: Record<SvaMainserverProjectionContentType, ProjectionDefinition> = {
-  'news.article': {
+/** One GraphQL list per upstream collection; content types pick theirs by `source`. */
+const listDefinitions: Readonly<Record<SvaMainserverProjectionSource, ProjectionListDefinition>> = {
+  news: {
     document: svaMainserverNewsProjectionListDocument,
     operationName: 'SvaMainserverNewsProjectionList',
     responseField: 'newsItems',
-    contentType: 'news.article',
     titleField: 'title',
+    titleFallback: 'firstContentBlock',
     order: 'updatedAt_DESC',
     paginated: true,
   },
-  'events.event-record': {
+  events: {
     document: svaMainserverEventProjectionListDocument,
     operationName: 'SvaMainserverEventProjectionList',
     responseField: 'eventRecords',
-    contentType: 'events.event-record',
     titleField: 'title',
     order: 'updatedAt_DESC',
     paginated: true,
   },
-  'poi.point-of-interest': {
+  poi: {
     document: svaMainserverPoiProjectionListDocument,
     operationName: 'SvaMainserverPoiProjectionList',
     responseField: 'pointsOfInterest',
-    contentType: 'poi.point-of-interest',
     titleField: 'name',
     order: 'updatedAt_DESC',
     paginated: true,
   },
-  'generic-items.generic-item': {
+  'generic-items': {
     document: svaMainserverGenericItemProjectionListDocument,
     operationName: 'SvaMainserverGenericItemProjectionList',
     responseField: 'genericItems',
-    contentType: 'generic-items.generic-item',
     titleField: 'title',
     order: 'updatedAt_DESC',
     paginated: true,
   },
-  'vouchers.voucher': {
-    document: svaMainserverGenericItemProjectionListDocument,
-    operationName: 'SvaMainserverGenericItemProjectionList',
-    responseField: 'genericItems',
-    contentType: 'vouchers.voucher',
-    titleField: 'title',
-    order: 'updatedAt_DESC',
-    paginated: true,
-  },
-  'faq.faq': {
-    document: svaMainserverGenericItemProjectionListDocument,
-    operationName: 'SvaMainserverGenericItemProjectionList',
-    responseField: 'genericItems',
-    contentType: 'faq.faq',
-    titleField: 'title',
-    order: 'updatedAt_DESC',
-    paginated: true,
-  },
-  'cockpit-cards.cockpit-card': {
-    document: svaMainserverGenericItemProjectionListDocument,
-    operationName: 'SvaMainserverGenericItemProjectionList',
-    responseField: 'genericItems',
-    contentType: 'cockpit-cards.cockpit-card',
-    titleField: 'title',
-    order: 'updatedAt_DESC',
-    paginated: true,
-  },
-  'construction-sites.construction-site': {
-    document: svaMainserverGenericItemProjectionListDocument,
-    operationName: 'SvaMainserverGenericItemProjectionList',
-    responseField: 'genericItems',
-    contentType: 'construction-sites.construction-site',
-    titleField: 'title',
-    order: 'updatedAt_DESC',
-    paginated: true,
-  },
-  'jobs.job': {
-    document: svaMainserverGenericItemProjectionListDocument,
-    operationName: 'SvaMainserverGenericItemProjectionList',
-    responseField: 'genericItems',
-    contentType: 'jobs.job',
-    titleField: 'title',
-    order: 'updatedAt_DESC',
-    paginated: true,
-  },
-  'projects.project': {
-    document: svaMainserverGenericItemProjectionListDocument,
-    operationName: 'SvaMainserverGenericItemProjectionList',
-    responseField: 'genericItems',
-    contentType: 'projects.project',
-    titleField: 'title',
-    order: 'updatedAt_DESC',
-    paginated: true,
-  },
-  'surveys.survey': {
+  surveys: {
     document: svaMainserverSurveyProjectionListDocument,
     operationName: 'SvaMainserverSurveyProjectionList',
     responseField: 'surveys',
-    contentType: 'surveys.survey',
     titleField: 'title',
     order: 'updatedAt_DESC',
     paginated: false,
@@ -237,12 +190,14 @@ export const createProjectionListOperations = (executeGraphqlWithConfig: Graphql
     config: SvaMainserverInstanceConfig,
     genericTypeOwnership: SvaMainserverGenericTypeOwnership
   ): Promise<SvaMainserverProjectionListResult> => {
-    const definition = definitions[contentType];
+    const { source } = svaMainserverProjectionContentTypes[contentType];
+    const definition = listDefinitions[source];
     const query = normalizeVisibleListQuery(input);
-    if (definition.paginated && definition.responseField === 'genericItems') {
+    if (source === 'generic-items') {
       const page = await loadFilteredGenericItemProjectionPage({
         executeGraphqlWithConfig,
         definition,
+        contentType,
         connectionInput: input,
         config,
         page: query.page,
@@ -252,7 +207,7 @@ export const createProjectionListOperations = (executeGraphqlWithConfig: Graphql
           : {}),
         genericTypeOwnership,
       });
-      const mapped = page.items.map((item) => mapItem(item, contentType, definition.titleField));
+      const mapped = page.items.map((item) => mapItem(item, contentType, definition));
       const skippedInvalidCount = mapped.filter((item) => item === null).length;
       return {
         data: mapped.filter((item): item is SvaMainserverProjectionListItem => item !== null),
@@ -278,7 +233,7 @@ export const createProjectionListOperations = (executeGraphqlWithConfig: Graphql
               skip: (query.page - 1) * query.pageSize,
               order: definition.order,
             }
-          : { archived: true, order: definition.order },
+          : { order: definition.order },
       },
       config
     );
@@ -290,7 +245,7 @@ export const createProjectionListOperations = (executeGraphqlWithConfig: Graphql
       ? responseItems.slice(0, query.pageSize)
       : responseItems;
     const rawItems: readonly unknown[] = upstreamPageItems;
-    const mapped = rawItems.map((item) => mapItem(item, contentType, definition.titleField));
+    const mapped = rawItems.map((item) => mapItem(item, contentType, definition));
     const skippedInvalidCount = mapped.filter((item) => item === null).length;
     const data = mapped.filter((item): item is SvaMainserverProjectionListItem => item !== null);
     const pageData = definition.paginated ? data.slice(0, query.pageSize) : data;

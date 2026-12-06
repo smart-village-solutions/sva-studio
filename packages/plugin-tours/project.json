@@ -23,8 +23,8 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "options": { "lintFilePatterns": ["packages/plugin-tours/src/**/*.{ts,tsx}"] }
+      "executor": "nx:run-commands",
+      "options": { "command": "eslint 'packages/plugin-tours/src/**/*.{ts,tsx}'" }
     }
   },
   "tags": ["scope:plugin", "type:lib"]

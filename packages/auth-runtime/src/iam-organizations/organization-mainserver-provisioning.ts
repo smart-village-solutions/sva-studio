@@ -65,7 +65,11 @@ const verifyReservedCredentials = async (
   technicalAccountId: string | undefined,
   setPhase: (phase: string) => void
 ): Promise<OrganizationMainserverProvisioningResult> => {
-  const verified = await verifyExistingOrganizationCredentials(input);
+  const verified = await verifyExistingOrganizationCredentials({
+    instanceId: input.instanceId,
+    organizationId: input.organizationId,
+    operationReference,
+  });
   setPhase('account_resolution');
   const tenant = await loadInstanceById(input.instanceId);
   const identityProvider = await resolveIdentityProviderForInstance(input.instanceId, {

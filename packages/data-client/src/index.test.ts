@@ -44,6 +44,10 @@ describe('@sva/data-client package scaffold', () => {
     expect(first).toEqual({ name: 'Max', age: 42 });
     expect(second).toEqual({ name: 'Max', age: 42 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://data.example.invalid/users/1',
+      expect.objectContaining({ headers: expect.any(Headers) })
+    );
     expect(state.logger.debug).toHaveBeenCalledWith(
       'cache_hit',
       expect.objectContaining({ operation: 'get', path: '/users/1' })
@@ -225,6 +229,16 @@ describe('@sva/data-client package scaffold', () => {
         path: '/users/downstream',
         status: 503,
       })
+    );
+  });
+
+  it('rejects non-ok responses without an injected logger', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 })));
+
+    const client = createDataClient({ baseUrl: 'https://data.example.invalid' });
+
+    await expect(client.get('/users/default-logger')).rejects.toThrow(
+      'DataClient GET /users/default-logger failed with 500'
     );
   });
 

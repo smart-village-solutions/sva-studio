@@ -42,8 +42,7 @@ export type MainserverPrincipalControlModel = (
 export const isMainserverPrincipalReady = (
   control: MainserverPrincipalControlModel | undefined,
   principal: MainserverPrincipalType
-): boolean =>
-  !control || control.readinessByPrincipal?.[principal] === 'ready';
+): boolean => !control || control.readinessByPrincipal?.[principal] === 'ready';
 
 export const resolveMainserverPrincipalOptions = (
   control: MainserverPrincipalControlModel | undefined,
@@ -74,6 +73,11 @@ const resolveOptionLabel = (
   value: MainserverPrincipalType
 ) => options.find((option) => option.value === value)?.label ?? value;
 
+const resolveDataProviderLabel = (
+  provider: MainserverPrincipalControlProps['dataProvider'],
+  fallback: string
+) => provider?.name?.trim() || provider?.id?.trim() || fallback;
+
 export const MainserverPrincipalControl = ({
   id,
   label,
@@ -99,6 +103,8 @@ export const MainserverPrincipalControl = ({
     }
   };
 
+  const descriptionId = description ? `${id}-description` : undefined;
+
   return (
     <div className="space-y-4">
       {fixedLabel && options.length + contextOptions.length === 1 ? (
@@ -107,9 +113,9 @@ export const MainserverPrincipalControl = ({
           <dd className="font-medium">{resolveOptionLabel(options, value)}</dd>
         </dl>
       ) : (
-        <StudioField id={id} label={label} description={description}>
+        <StudioField id={id} label={label} description={description} descriptionId={descriptionId}>
           {options.length + contextOptions.length > 1 ? (
-            <Select id={id} value={value} onChange={handleChange}>
+            <Select id={id} value={value} onChange={handleChange} aria-describedby={descriptionId}>
               {options.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -122,7 +128,12 @@ export const MainserverPrincipalControl = ({
               ))}
             </Select>
           ) : (
-            <Input id={id} readOnly value={resolveOptionLabel(options, value)} />
+            <Input
+              id={id}
+              readOnly
+              value={resolveOptionLabel(options, value)}
+              aria-describedby={descriptionId}
+            />
           )}
         </StudioField>
       )}
@@ -132,9 +143,7 @@ export const MainserverPrincipalControl = ({
           <div className="space-y-1">
             <dt className="font-medium text-foreground">{dataProviderLabel}</dt>
             <dd className="text-muted-foreground">
-              {dataProvider?.name?.trim() ||
-                dataProvider?.id?.trim() ||
-                dataProviderUnavailableLabel}
+              {resolveDataProviderLabel(dataProvider, dataProviderUnavailableLabel)}
             </dd>
           </div>
         </dl>

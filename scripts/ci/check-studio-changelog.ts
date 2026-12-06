@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 import {
   compareStudioChangelogEntriesDescending,
@@ -6,17 +8,16 @@ import {
   parseStudioChangelogEntryPathPrNumber,
   STUDIO_CHANGELOG_ENTRY_LIMIT,
   STUDIO_CHANGELOG_ENTRY_PATTERN,
+  type StudioChangelogEntry,
 } from '../../apps/sva-studio-react/src/lib/studio-changelog.shared.ts';
+import { comparePluginSemanticVersions, isPluginSemanticVersion } from '../../packages/plugin-sdk/src/plugin-platform/version-range.ts';
+import { isPluginRuntimePath, listPluginManifestsAt, readGitPluginManifest, readGitPluginPackage } from './generate-studio-changelog-artifact.ts';
+import { externalPluginCatalogInputs, validateExternalPluginUpdates } from './check-external-plugin-release.ts';
 import { resolveChangedFiles } from './pr-scope.ts';
 import {
   listStudioChangelogEntryFiles,
   resolveStudioChangelogWorkspaceRoot,
 } from './studio-changelog-entry-files.ts';
-
-type StudioChangelogEntry = {
-  prNumber: number;
-  body: string;
-};
 
 type PullRequestValidationResult = {
   entryPath: string;
@@ -173,7 +174,89 @@ export const validateStudioChangelogRepository = (input: RepositoryValidationInp
   return allEntries.sort(compareStudioChangelogEntriesDescending).slice(0, STUDIO_CHANGELOG_ENTRY_LIMIT);
 };
 
-const readEntryFile = (filePath: string): string => readFileSync(filePath, 'utf8');
+const git = (args: readonly string[]): string =>
+  execFileSync('git', [...args], { encoding: 'utf8' }).trim();
+
+const comparablePluginManifest = (manifest: ReturnType<typeof readGitPluginManifest>, baseline: boolean) => {
+  const { version: _version, status, ...other } = manifest;
+  return { ...other, ...(!baseline ? { status } : {}) };
+};
+
+const workspaceRuntimeChanged = ({
+  directory,
+  files,
+  manifest,
+  previous,
+  readPreviousPackage,
+  currentPackage,
+}: {
+  directory: string;
+  files: readonly string[];
+  manifest: ReturnType<typeof readGitPluginManifest>;
+  previous: ReturnType<typeof readGitPluginManifest> | undefined;
+  readPreviousPackage: () => ReturnType<typeof readGitPluginPackage>;
+  currentPackage: ReturnType<typeof readGitPluginPackage>;
+}): boolean =>
+  !previous ||
+  JSON.stringify(comparablePluginManifest(previous, previous.status === undefined)) !==
+    JSON.stringify(comparablePluginManifest(manifest, previous.status === undefined)) ||
+  files.some((file) => isPluginRuntimePath(file.slice(directory.length + 1))) ||
+  (files.includes(`${directory}/package.json`) &&
+    JSON.stringify(readPreviousPackage().runtime) !== JSON.stringify(currentPackage.runtime));
+
+const isVersionIncrement = (previous: string | undefined, current: string): boolean =>
+  previous === undefined || comparePluginSemanticVersions(current, previous) > 0;
+
+export const validateWorkspacePluginReleaseChanges = (
+  base: string,
+  head: string,
+  changedFiles: readonly string[],
+  notes: StudioChangelogEntry['plugins'],
+  repositoryRoot = process.cwd()
+): void => {
+  const currentPaths = listPluginManifestsAt(repositoryRoot, head);
+  const previousPaths = new Set(listPluginManifestsAt(repositoryRoot, base));
+  const documented = new Set(Object.keys(notes ?? {}));
+  for (const filePath of currentPaths) {
+    const directory = dirname(filePath);
+    const files = changedFiles.filter((file) => file.startsWith(`${directory}/`));
+    const manifest = readGitPluginManifest(repositoryRoot, head, filePath);
+    const hasNotes = documented.delete(manifest.pluginId);
+    if (files.length === 0 && !hasNotes) continue;
+    const previous = previousPaths.has(filePath) ? readGitPluginManifest(repositoryRoot, base, filePath) : undefined;
+    const packagePath = `${directory}/package.json`;
+    const currentPackage = readGitPluginPackage(repositoryRoot, head, packagePath);
+    if (!isPluginSemanticVersion(manifest.version) || currentPackage.version !== manifest.version) {
+      throw new Error(`Plugin-Version des Manifests und des Pakets stimmen nicht überein: ${manifest.pluginId}.`);
+    }
+    const changedVersion = previous?.version !== manifest.version;
+    if (changedVersion && !isVersionIncrement(previous?.version, manifest.version)) {
+      throw new Error(`Die Plugin-Version muss steigen: ${manifest.pluginId}.`);
+    }
+    const changedRuntime = workspaceRuntimeChanged({
+      directory,
+      files,
+      manifest,
+      previous,
+      readPreviousPackage: () => readGitPluginPackage(repositoryRoot, base, packagePath),
+      currentPackage,
+    });
+    // Only the initial development preview is exempt from release notes.
+    if (!previous && manifest.status === 'in-development' && !hasNotes) continue;
+    if (changedRuntime && !changedVersion) {
+      throw new Error(`Änderung an ${filePath} oder auslieferungsrelevanten Dateien erfordert einen Versionssprung.`);
+    }
+    if (notes?.[manifest.pluginId]?.version !== (changedVersion ? manifest.version : undefined)) {
+      throw new Error(`PR-Changelog und neue Version müssen für ${manifest.pluginId}@${manifest.version} zusammen vorliegen.`);
+    }
+    if (changedVersion && git(['-C', repositoryRoot, 'tag', '--list', `plugin-${manifest.pluginId}-v${manifest.version}`])) {
+      throw new Error(`Plugin-Version ${manifest.pluginId}@${manifest.version} wurde bereits veröffentlicht.`);
+    }
+  }
+  if (documented.size) {
+    throw new Error(`Unbekannte Workspace-Plugins im Changelog: ${[...documented].join(', ')}.`);
+  }
+};
 
 export const runStudioChangelogCheck = (args: readonly string[]): number => {
   const options = parseCliOptions(args);
@@ -183,18 +266,26 @@ export const runStudioChangelogCheck = (args: readonly string[]): number => {
       throw new Error('PR-Modus erfordert --pr-number <Nummer>.');
     }
 
-    const changedFiles = resolveChangedFiles(options.base, options.head);
+    const base = git(['merge-base', options.base, options.head]);
+    const changedFiles = resolveChangedFiles(base, options.head);
     const result = validateStudioChangelogPullRequest({
       changedFiles,
       expectedPrNumber: options.prNumber,
       fileExists: existsSync,
-      readFile: readEntryFile,
+      readFile: (filePath) => readFileSync(filePath, 'utf8'),
     });
 
+    if (changedFiles.some((file) => file.startsWith('packages/plugin-') || STUDIO_CHANGELOG_ENTRY_PATTERN.test(file))) {
+      validateWorkspacePluginReleaseChanges(base, options.head, changedFiles, result?.entry.plugins);
+    }
+    const externalProfiles = changedFiles.some((file) =>
+      externalPluginCatalogInputs.includes(file)
+    ) ? validateExternalPluginUpdates(base, options.head) : [];
     console.log(
       JSON.stringify(
         {
           mode: 'pr',
+          externalProfiles,
           validatedEntry: result?.entryPath ?? null,
           prNumber: result?.entry.prNumber ?? null,
         },
@@ -207,7 +298,7 @@ export const runStudioChangelogCheck = (args: readonly string[]): number => {
 
   const entries = validateStudioChangelogRepository({
     entryFiles: listStudioChangelogEntryFiles(resolveStudioChangelogWorkspaceRoot()),
-    readFile: readEntryFile,
+    readFile: (filePath) => readFileSync(filePath, 'utf8'),
   });
 
   console.log(

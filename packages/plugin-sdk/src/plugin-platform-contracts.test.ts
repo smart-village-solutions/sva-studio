@@ -65,6 +65,7 @@ describe('plugin platform contracts', () => {
         pluginId: ' news ',
         manifestVersion: 1,
         extensionTier: 'admin',
+        status: 'active',
         tenantActivationPolicy: 'automatic',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -86,6 +87,7 @@ describe('plugin platform contracts', () => {
       pluginId: 'news',
       manifestVersion: 1,
       extensionTier: 'admin',
+      status: 'active',
       tenantActivationPolicy: 'automatic',
       version: '1.2.3',
       sdkVersion: '0.0.1',
@@ -104,6 +106,18 @@ describe('plugin platform contracts', () => {
         jobs: 'waste-management.operations',
       },
     });
+  });
+
+  it.each([
+    { version: '01.2.3', status: 'active', error: 'plugin_manifest_version_invalid:news' },
+    { version: '1.2.3-01', status: 'active', error: 'plugin_manifest_version_invalid:news' },
+    { version: '1.2.3', status: undefined, error: 'plugin_manifest_status_invalid:news' },
+    { version: '1.2.3', status: 'deprecated', error: 'plugin_manifest_status_invalid:news' },
+  ])('rejects invalid manifest release metadata ($error)', ({ version, status, error }) => {
+    expect(() => definePluginManifest({
+      pluginId: 'news', manifestVersion: 1, extensionTier: 'feature', tenantActivationPolicy: 'optional',
+      version, status, sdkVersion: '0.0.1', hostCompatibility: { studioVersionRange: '*' }, entryPoints: {},
+    } as never)).toThrowError(error);
   });
 
   it('rejects manifests without an explicit extension tier', () => {
@@ -125,6 +139,7 @@ describe('plugin platform contracts', () => {
       definePluginManifest({
         pluginId: 'news',
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -138,6 +153,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'news',
         manifestVersion: 2,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -153,6 +169,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         version: '1.2.3',
         sdkVersion: '0.0.1',
         hostCompatibility: { studioVersionRange: '^2.0.0' },
@@ -165,6 +182,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'always',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -180,6 +198,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'super-admin',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -195,6 +214,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'waste-management',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -215,6 +235,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -229,6 +250,7 @@ describe('plugin platform contracts', () => {
       pluginId: 'news',
       manifestVersion: 1,
       extensionTier: 'feature',
+      status: 'active',
       tenantActivationPolicy: 'optional',
       version: '1.2.3',
       sdkVersion: '0.0.1',
@@ -252,6 +274,7 @@ describe('plugin platform contracts', () => {
         pluginId: 'news',
         manifestVersion: 1,
         extensionTier: 'feature',
+        status: 'active',
         tenantActivationPolicy: 'optional',
         version: '1.2.3',
         sdkVersion: '0.0.1',
@@ -277,6 +300,7 @@ describe('plugin platform contracts', () => {
           pluginId: 'news',
           manifestVersion: 1,
           extensionTier: 'feature',
+          status: 'active',
           tenantActivationPolicy: 'optional',
           version: '1.0.0',
           sdkVersion: '0.0.1',
@@ -299,6 +323,7 @@ describe('plugin platform contracts', () => {
       pluginId: 'search',
       manifestVersion: 1,
       extensionTier: 'feature',
+      status: 'in-development',
       tenantActivationPolicy: 'optional',
       version: '0.0.1',
       sdkVersion: '0.0.1',
@@ -309,12 +334,11 @@ describe('plugin platform contracts', () => {
       pluginId: 'search',
       sourceType: 'workspace',
       enabled: false,
-      availability: 'in-development',
       sourceRef: 'packages/plugin-search',
       manifest,
     });
 
-    expect(entry.availability).toBe('in-development');
+    expect(entry.manifest.status).toBe('in-development');
     expect(() => definePluginCatalogEntry({ ...entry, enabled: true })).toThrowError(
       'plugin_catalog_development_enabled:search'
     );
@@ -325,6 +349,7 @@ describe('plugin platform contracts', () => {
       pluginId: 'news',
       manifestVersion: 1,
       extensionTier: 'feature',
+      status: 'active',
       tenantActivationPolicy: 'optional',
       version: '1.0.0',
       sdkVersion: '0.0.1',
@@ -354,16 +379,27 @@ describe('plugin platform contracts', () => {
       },
     ]);
     expect(snapshot.tenantActivationPolicySnapshot).toEqual({
-      revision: 'news:optional:1:1.0.0:1:optional',
+      revision: 'news:optional:1:0.0.1:1:optional',
       modules: [
         {
           moduleId: 'news',
           activationPolicy: 'optional',
           manifestVersion: 1,
-          policyRevision: '1.0.0:1:optional',
+          policyRevision: '0.0.1:1:optional',
         },
       ],
     });
+    const updatedEntry = { ...workspaceEntry, manifest: { ...manifest, version: '1.0.1' } };
+    const snapshotFor = (entry: typeof workspaceEntry) =>
+      createPluginSnapshot({
+        catalog: [entry],
+        loadedPlugins: [{ catalogEntry: entry, plugin: createTestPlugin() }],
+      }).tenantActivationPolicySnapshot;
+    expect(snapshotFor(updatedEntry)).toEqual(snapshot.tenantActivationPolicySnapshot);
+    expect(snapshotFor({
+      ...updatedEntry,
+      manifest: { ...updatedEntry.manifest, tenantActivationPolicy: 'required' },
+    })).not.toEqual(snapshot.tenantActivationPolicySnapshot);
     expect(snapshot.registry.plugins.map((plugin) => plugin.id)).toEqual(['news']);
   });
 
@@ -372,6 +408,7 @@ describe('plugin platform contracts', () => {
       pluginId: 'news',
       manifestVersion: 1,
       extensionTier: 'feature',
+      status: 'active',
       tenantActivationPolicy: 'optional',
       version: '1.0.0',
       sdkVersion: '0.0.1',
@@ -414,6 +451,7 @@ describe('plugin platform contracts', () => {
       pluginId: 'news',
       manifestVersion: 1,
       extensionTier: 'admin',
+      status: 'active',
       tenantActivationPolicy: 'automatic',
       version: '1.0.0',
       sdkVersion: '0.0.1',

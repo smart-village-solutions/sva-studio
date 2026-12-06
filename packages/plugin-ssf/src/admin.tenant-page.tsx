@@ -3,6 +3,8 @@ import { readSessionAccessSnapshot, subscribeSessionAccessSnapshot } from '@sva/
 import { useSyncExternalStore } from 'react';
 import { SsfTenantContentV2Page } from './admin.content-v2-tenant-page.js';
 import type { SsfTenantEditorPage } from './content-v2-editor-contracts.js';
+import { SSF_ADMIN_ACTIONS } from './admin-contracts.js';
+import { SSF_TRANSFER_PERMISSION } from './recording-permissions.js';
 
 const TenantPage = ({ page }: { page: SsfTenantEditorPage | 'overview' }) => {
   const access = useSyncExternalStore(
@@ -13,7 +15,8 @@ const TenantPage = ({ page }: { page: SsfTenantEditorPage | 'overview' }) => {
   return (
     <SsfTenantContentV2Page
       page={page}
-      canManage={access.permissionActions.includes('ssf.configuration.tenant.manage')}
+      canManage={access.permissionActions.includes(SSF_ADMIN_ACTIONS.tenantManage)}
+      canTransfer={access.permissionActions.includes(SSF_TRANSFER_PERMISSION)}
     />
   );
 };

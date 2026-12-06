@@ -1,4 +1,5 @@
 /** Independently saved tenant pages over the existing SSF content aggregate. */
+import { SsfFieldHelp } from './admin.field-help.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
@@ -19,9 +20,33 @@ import {
 } from './content-v2-recording.js';
 import { effectiveSsfRuntimeFieldsV2 } from './content-v2-overrides.js';
 type Editor = ReturnType<typeof useSsfTenantEditor>;
+const recordingPolicyFields = [
+  'legalBasis',
+  'signature',
+  'idCheck',
+  'retentionHours',
+  'auditRetentionHours',
+  'timestampAuthorityUrl',
+] as const;
+
 const TenantStatus = ({ editor }: { editor: Editor }) => {
   const pt = usePluginTranslation('ssf');
-  const { status, load } = editor;
+  const { status, load, errors } = editor;
+  const policyErrors = recordingPolicyFields.filter((field) => errors[`recording.${field}`]);
+  if (status === 'invalid' && policyErrors.length) {
+    return (
+      <div role="alert" className="space-y-2 text-sm text-destructive">
+        <p>{pt('v2.recording.policyInvalid')}</p>
+        <ul className="list-disc space-y-1 ps-5">
+          {policyErrors.map((field) => (
+            <li key={field}>
+              <strong>{pt(`v2.recording.${field}`)}</strong> {errors[`recording.${field}`]}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <>
       {' '}
@@ -46,10 +71,12 @@ const TenantForm = ({
   editor,
   page,
   canManage,
+  canTransfer,
 }: {
   editor: Editor;
   page: SsfTenantEditorPage;
   canManage: boolean;
+  canTransfer: boolean;
 }) => {
   const pt = usePluginTranslation('ssf');
   const { saved, draft, formRef, epoch, errors, suspended, status, save, discard } = editor;
@@ -66,6 +93,11 @@ const TenantForm = ({
         errors={errors}
         disabled={editor.disabled}
         supportedLanguages={saved.supportedLanguages}
+        savedTenantRetention={editor.baseline?.recording?.retentionHours}
+        canFollowLinks={!editor.dirty && !suspended && status !== 'saving'}
+        recordingAccess={
+          page === 'recordings' ? { keys: canManage, transfer: canTransfer } : undefined
+        }
       />
       {canManage ? (
         <StudioFormActionBar>
@@ -91,9 +123,11 @@ const TenantForm = ({
 };
 export const SsfTenantContentV2Page = ({
   canManage,
+  canTransfer = false,
   page = 'appearance',
 }: {
   canManage: boolean;
+  canTransfer?: boolean;
   page?: SsfTenantEditorPage | 'overview';
 }) => {
   const pt = usePluginTranslation('ssf');
@@ -113,6 +147,9 @@ export const SsfTenantContentV2Page = ({
       title={pt(`administration.pages.${page}`)}
       description={pt(`administration.descriptions.${page}`)}
     >
+      <p className="text-sm text-muted-foreground">
+        <SsfFieldHelp hint="inheritance" />
+      </p>
       {!saved.runtimeTemplate || !draft ? (
         <StudioSection title={pt('v2.template')}>
           <p>{pt('v2.notConfigured')}</p>
@@ -126,7 +163,7 @@ export const SsfTenantContentV2Page = ({
           )}
         />
       ) : (
-        <TenantForm editor={editor} page={page} canManage={canManage} />
+        <TenantForm editor={editor} page={page} canManage={canManage} canTransfer={canTransfer} />
       )}
     </StudioOverviewPageTemplate>
   );

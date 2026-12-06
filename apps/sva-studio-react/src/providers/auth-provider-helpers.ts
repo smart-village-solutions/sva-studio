@@ -5,7 +5,7 @@ import {
   createSessionExpiredHref,
   resolveCurrentReturnTo,
 } from '../lib/auth-navigation';
-import { DEFAULT_MAINSERVER_VISIBLE_TYPES } from '../lib/iam-content-list-api.shared';
+import { mainserverContentBindings } from '../lib/mainserver-content-bindings';
 import type { IamHttpError } from '../lib/iam-api';
 import type { AuthDiagnosticMeta, AuthMeResponse, SessionUser } from './auth-provider-types';
 
@@ -32,18 +32,6 @@ export const authLogger = createOperationLogger(
   'auth-provider',
   AUTH_DEBUG_ENABLED ? 'debug' : 'info'
 );
-const MAIN_SERVER_VISIBLE_TYPE_BY_READ_ACTION = new Map<string, string>([
-  ['news.read', 'news.article'],
-  ['events.read', 'events.event-record'],
-  ['poi.read', 'poi.point-of-interest'],
-  ['tours.read', 'tours.tour'],
-  ['generic-items.read', 'generic-items.generic-item'],
-  ['faq.read', 'faq.faq'],
-  ['cockpit-cards.read', 'cockpit-cards.cockpit-card'],
-  ['projects.read', 'projects.project'],
-  ['surveys.read', 'surveys.survey'],
-]);
-
 export const readAuthDiagnosticMeta = (
   error: IamHttpError | undefined
 ): Partial<AuthDiagnosticMeta> => ({
@@ -143,10 +131,7 @@ export const resolveReadableMainserverVisibleTypes = (
   }
 
   const grantedActions = new Set(permissionActions);
-  return DEFAULT_MAINSERVER_VISIBLE_TYPES.filter((visibleType) =>
-    [...MAIN_SERVER_VISIBLE_TYPE_BY_READ_ACTION.entries()].some(
-      ([actionId, mappedVisibleType]) =>
-        mappedVisibleType === visibleType && grantedActions.has(actionId)
-    )
-  );
+  return mainserverContentBindings
+    .filter((binding) => grantedActions.has(binding.readAction))
+    .map((binding) => binding.contentType);
 };

@@ -161,7 +161,15 @@ const saveSystem = async (
     const issues = validateSystemChanges({ installation, runtimeTemplate });
     if (issues.length) {
       setErrors(
-        Object.fromEntries(issues.map((issue) => [issue.path.join('.'), pt('v2.invalid')]))
+        Object.fromEntries(
+          issues.map((issue) => {
+            const path = issue.path.join('.');
+            const message = path === 'runtimeTemplate.recording.timestampAuthorityUrl'
+              ? 'v2.recording.enterHttpsTimestampUrl'
+              : 'v2.invalid';
+            return [path, pt(message)];
+          })
+        )
       );
       if (page === 'default-content')
         setTab(issues[0]!.path[0] === 'installation' ? 'installation' : 'runtimeTemplate');

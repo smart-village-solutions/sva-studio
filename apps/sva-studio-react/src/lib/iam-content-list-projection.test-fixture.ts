@@ -9,6 +9,7 @@ export { fixture, mapInsertedProjectionRow } from './iam-content-list-projection
 
 const state = vi.hoisted(() => ({
   authorizeContentPrimitiveForUser: vi.fn(),
+  readConfiguredPluginTenantAccess: vi.fn(),
   loggerError: vi.fn(),
   loggerDebug: vi.fn(),
   loggerInfo: vi.fn(),
@@ -38,6 +39,7 @@ const state = vi.hoisted(() => ({
   listSvaMainserverGenericItems: vi.fn(),
   listSvaMainserverPoi: vi.fn(),
   listSvaMainserverSurveys: vi.fn(),
+  listSvaMainserverStaticPages: vi.fn(),
   listSvaMainserverProjection: vi.fn(),
   getWorkspaceContext: vi.fn(),
 }));
@@ -51,6 +53,7 @@ vi.mock('@sva/auth-runtime/server', async () => ({
     >('../../../../packages/auth-runtime/src/iam-contents/mainserver-content-mutation-input.js')
   ).buildMainserverContentMutation,
   authorizeContentPrimitiveForUser: state.authorizeContentPrimitiveForUser,
+  readConfiguredPluginTenantAccess: state.readConfiguredPluginTenantAccess,
   deferMainserverMutationProjection: state.deferMainserverMutationProjection,
   loadMainserverMutationJournal: state.loadMainserverMutationJournal,
   reconcileDeferredMainserverMutationProjections:
@@ -78,6 +81,7 @@ vi.mock('@sva/sva-mainserver/server', () => ({
   listSvaMainserverGenericItems: state.listSvaMainserverGenericItems,
   listSvaMainserverPoi: state.listSvaMainserverPoi,
   listSvaMainserverSurveys: state.listSvaMainserverSurveys,
+  listSvaMainserverStaticPages: state.listSvaMainserverStaticPages,
   listSvaMainserverProjection: state.listSvaMainserverProjection,
 }));
 
@@ -94,6 +98,7 @@ vi.mock('@sva/server-runtime', () => ({
 
 import {
   listProjectedContents as listProjectedContentsBase,
+  markMainserverProjectionOutdated,
   refreshProjectedContents as refreshProjectedContentsBase,
   refreshProjectedContentsForMainserverMutation as refreshProjectedContentsForMainserverMutationBase,
   resetContentProjectionRuntimeStateForTests,
@@ -107,6 +112,10 @@ export const computeProjectionSyncStatesForTest = (
 export const listProjectedContentsForTest = (
   ...args: Parameters<typeof listProjectedContentsBase>
 ): ReturnType<typeof listProjectedContentsBase> => listProjectedContentsBase(...args);
+
+export const markMainserverProjectionOutdatedForTest = (
+  ...args: Parameters<typeof markMainserverProjectionOutdated>
+): ReturnType<typeof markMainserverProjectionOutdated> => markMainserverProjectionOutdated(...args);
 
 export const refreshProjectedContentsForTest = (
   ...args: Parameters<typeof refreshProjectedContentsBase>
@@ -164,6 +173,7 @@ export const registerProjectionFixture = (): void => {
     fixture.syncScopeKeyColumnAvailable = true;
     fixture.projectionScopeKeyColumnAvailable = true;
     state.authorizeContentPrimitiveForUser.mockReset();
+    state.readConfiguredPluginTenantAccess.mockReset();
     state.resolveActorAccountIdWithProvision.mockReset();
     state.resolveEffectivePermissions.mockReset();
     state.withAuthenticatedUser
@@ -187,6 +197,7 @@ export const registerProjectionFixture = (): void => {
     state.listSvaMainserverGenericItems.mockReset();
     state.listSvaMainserverPoi.mockReset();
     state.listSvaMainserverSurveys.mockReset();
+    state.listSvaMainserverStaticPages.mockReset();
     state.listSvaMainserverProjection.mockReset();
     state.getWorkspaceContext.mockReset();
     state.loggerError.mockReset();

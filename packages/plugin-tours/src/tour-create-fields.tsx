@@ -1,4 +1,4 @@
-import { requestMainserverJson, type usePluginTranslation } from '@sva/plugin-sdk';
+import type { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Input,
   MainserverPrincipalControl,
@@ -6,10 +6,13 @@ import {
   RichTextHtmlEditor,
   StudioDetailCard,
   StudioField,
-  Textarea,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
-import { useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
+
+import { TourCategoryField } from './tour-category-field.js';
+import type { EditableTour } from './tour-edit-data.js';
+import { tourContactFields } from './tour-edit-metadata.js';
 
 type Translate = ReturnType<typeof usePluginTranslation>;
 type Principal = MainserverPrincipalControlModel['value'];
@@ -63,68 +66,68 @@ function TourDescription({ pt, disabled, onChange, initialDescription }: TourDes
   );
 }
 
-function TourCategoryField({ pt }: { pt: Translate }) {
-  const [categories, setCategories] = useState<readonly { id: string; name: string }[]>([]);
-  useEffect(() => {
-    const abort = new AbortController();
-    void requestMainserverJson<{ data: readonly { id: string; name: string }[] }>({
-      url: '/api/v1/mainserver/categories?dataType=tour',
-      init: { signal: abort.signal },
-    }).then(
-      ({ data }) => {
-        if (!abort.signal.aborted) setCategories(data);
-      },
-      () => undefined
-    );
-    return () => abort.abort();
-  }, []);
+export function TourPrincipalField({
+  pt,
+  principal,
+  principalControl,
+  mode,
+  onChange,
+}: {
+  pt: Translate;
+  principal: Principal;
+  principalControl?: MainserverPrincipalControlModel;
+  mode: 'create' | 'edit';
+  onChange?: (principal: Principal) => void;
+}) {
+  const options = resolveMainserverPrincipalOptions(principalControl, {
+    value: 'user',
+    label: pt('personal'),
+  });
   return (
-    <StudioField id="tour-category" label={pt('categories')}>
-      <select
-        id="tour-category"
-        name="category"
-        className="min-h-9 w-full rounded-md border bg-background px-3 text-sm"
-      >
-        <option value="">{pt('unknown')}</option>
-        {categories.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </StudioField>
+    <MainserverPrincipalControl
+      id="tour-principal"
+      label={pt(mode === 'edit' ? 'editPrincipal' : 'principal')}
+      description={mode === 'edit' ? pt('editPrincipalDescription') : undefined}
+      value={principal}
+      onChange={onChange ?? (() => undefined)}
+      options={onChange ? options : options.filter(({ value }) => value === principal)}
+      readinessByPrincipal={principalControl?.readinessByPrincipal}
+      readinessMessage={principalControl?.readinessMessage}
+    />
   );
+}
+
+export function TourEditorPrincipalField({
+  field,
+  locked,
+  draftOpen,
+  busy,
+}: {
+  field: ReactNode;
+  locked: boolean;
+  draftOpen?: boolean;
+  busy?: boolean;
+}) {
+  if (!field) return null;
+  return <fieldset disabled={locked || draftOpen || busy}>{field}</fieldset>;
 }
 
 export function TourBasisFields({
   pt,
   busy,
-  principal,
-  principalControl,
-  onDescriptionChange,
+  children,
+  onChange,
   existing,
 }: {
   pt: Translate;
   busy: boolean;
-  principal: Principal;
-  principalControl?: MainserverPrincipalControlModel;
-  onDescriptionChange: () => void;
-  existing?: { name: string | null; lengthKm: number | null; description: string | null };
+  children?: ReactNode;
+  onChange: () => void;
+  existing?: EditableTour;
 }) {
   return (
     <StudioDetailCard title={pt('basis')}>
-      <MainserverPrincipalControl
-        id="tour-principal"
-        label={pt(existing ? 'editPrincipal' : 'principal')}
-        value={principal}
-        onChange={() => undefined}
-        options={resolveMainserverPrincipalOptions(principalControl, {
-          value: 'user',
-          label: pt('personal'),
-        }).filter(({ value }) => value === principal)}
-        readinessByPrincipal={principalControl?.readinessByPrincipal}
-        readinessMessage={principalControl?.readinessMessage}
-      />
+      {children}
       <StudioField id="tour-name" label={pt('name')}>
         <Input
           id="tour-name"
@@ -149,18 +152,24 @@ export function TourBasisFields({
       <TourDescription
         pt={pt}
         disabled={busy}
-        onChange={onDescriptionChange}
+        onChange={onChange}
         initialDescription={existing?.description}
       />
-      {!existing && <TourCreateMetadata pt={pt} />}
+      {existing ? (
+        <TourEditMetadata pt={pt} tour={existing} disabled={busy} onChange={onChange} />
+      ) : (
+        <TourCreateMetadata pt={pt} disabled={busy} onChange={onChange} />
+      )}
     </StudioDetailCard>
   );
 }
 
-function TourCreateMetadata({ pt }: { pt: Translate }) {
+type MetadataProps = { pt: Translate; disabled: boolean; onChange: () => void };
+
+function TourCreateMetadata({ pt, disabled, onChange }: MetadataProps) {
   return (
     <>
-      <TourCategoryField pt={pt} />
+      <TourCategoryField pt={pt} disabled={disabled} onChange={onChange} />
       <div className="grid gap-3 sm:grid-cols-3">
         {(['operator', 'email', 'phone'] as const).map((name) => (
           <StudioField key={name} id={`tour-${name}`} label={pt(name)}>
@@ -177,29 +186,55 @@ function TourCreateMetadata({ pt }: { pt: Translate }) {
   );
 }
 
-export function TourRouteFields({ pt, initialRoute }: { pt: Translate; initialRoute?: string }) {
+function TourEditMetadata({
+  pt,
+  tour,
+  disabled,
+  onChange,
+}: MetadataProps & { tour: EditableTour }) {
   return (
-    <StudioDetailCard title={pt(initialRoute === undefined ? 'routeAndLocation' : 'route')}>
-      {initialRoute === undefined && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(['street', 'zip', 'city'] as const).map((name) => (
+    <>
+      {tour.categories ? (
+        <TourCategoryField
+          pt={pt}
+          existing={tour.categories}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      ) : null}
+      {tour.operatingCompany !== undefined ? (
+        <StudioField id="tour-operator" label={pt('operator')}>
+          <Input
+            id="tour-operator"
+            name="operator"
+            maxLength={250}
+            required={Boolean(tour.operatingCompany?.name?.trim())}
+            defaultValue={tour.operatingCompany?.name ?? undefined}
+          />
+        </StudioField>
+      ) : null}
+      {tour.contact !== undefined ? (
+        <fieldset className="grid gap-3 sm:grid-cols-3">
+          <legend className="mb-2 text-sm font-medium">{pt('contact')}</legend>
+          {tourContactFields.map((name) => (
             <StudioField key={name} id={`tour-${name}`} label={pt(name)}>
-              <Input id={`tour-${name}`} name={name} maxLength={250} />
+              <Input
+                id={`tour-${name}`}
+                name={name}
+                inputMode={
+                  name === 'email'
+                    ? 'email'
+                    : name === 'phone' || name === 'fax'
+                      ? 'tel'
+                      : undefined
+                }
+                maxLength={250}
+                defaultValue={tour.contact?.[name] ?? undefined}
+              />
             </StudioField>
           ))}
-        </div>
-      )}
-      <StudioField id="tour-route" label={pt('route')}>
-        <Textarea
-          id="tour-route"
-          name="route"
-          aria-describedby="tour-route-hint"
-          defaultValue={initialRoute}
-        />
-      </StudioField>
-      <p id="tour-route-hint" className="text-sm text-muted-foreground">
-        {pt('routeHint')}
-      </p>
-    </StudioDetailCard>
+        </fieldset>
+      ) : null}
+    </>
   );
 }

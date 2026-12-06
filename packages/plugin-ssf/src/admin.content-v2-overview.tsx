@@ -14,9 +14,13 @@ export const TenantOverview = ({
   return (
     <div className="grid gap-5 md:grid-cols-2">
       {(['appearance', 'languages', 'recordings', 'feedback'] as const).map((page) => (
-        <StudioSection key={page} title={pt(`administration.pages.${page}`)}>
+        <StudioSection
+          key={page}
+          title={pt(`administration.pages.${page}`)}
+          className="flex flex-col items-start rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        >
           {page === 'appearance' ? (
-            <p>
+            <p className="break-all">
               {pt('v2.logoUrl')}: {value.branding.logo?.url ?? pt('v2.notConfigured')}
             </p>
           ) : page === 'languages' ? (
@@ -55,9 +59,11 @@ export const TenantOverview = ({
               ))}
             </>
           )}
-          <Button asChild variant="secondary">
-            <a href={`/plugins/ssf/${page}`}>{pt('administration.open')}</a>
-          </Button>
+          <div className="mt-auto pt-2">
+            <Button asChild variant="secondary">
+              <a href={`/plugins/ssf/${page}`}>{pt(`administration.overviewLinks.${page}`)}</a>
+            </Button>
+          </div>
         </StudioSection>
       ))}
     </div>
@@ -68,7 +74,10 @@ export const SystemOverview = ({ saved }: { saved: SsfSystemContentV2View }) => 
   const pt = usePluginTranslation('ssf');
   return (
     <div className="grid gap-5 md:grid-cols-2">
-      <StudioSection title={pt('v2.installation')}>
+      <StudioSection
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        title={pt('v2.installation')}
+      >
         {saved.installation ? (
           <>
             <p>
@@ -87,7 +96,10 @@ export const SystemOverview = ({ saved }: { saved: SsfSystemContentV2View }) => 
           </a>
         </Button>
       </StudioSection>
-      <StudioSection title={pt('v2.template')}>
+      <StudioSection
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        title={pt('v2.template')}
+      >
         {saved.runtimeTemplate ? (
           <>
             <p>

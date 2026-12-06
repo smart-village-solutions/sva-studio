@@ -390,8 +390,10 @@ describe('SSF translation settings', () => {
   });
 
   it('validates translated targets and rejects invalid settings', () => {
-    expect(isSsfTranslationTarget('en')).toBe(true);
-    for (const locale of ['de', 'pt-BR', 'unknown', undefined]) {
+    for (const locale of ['en', 'pt', 'zh-Hans']) {
+      expect(isSsfTranslationTarget(locale)).toBe(true);
+    }
+    for (const locale of ['de', 'pt-PT', 'pt-BR', 'zh-Hant', 'unknown', undefined]) {
       expect(isSsfTranslationTarget(locale)).toBe(false);
     }
     expect(isSsfTranslationLocaleList([])).toBe(true);

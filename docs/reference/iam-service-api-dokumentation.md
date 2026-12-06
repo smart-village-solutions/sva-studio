@@ -68,11 +68,11 @@ Diese Anleitung beschreibt die aktuell stabilen IAM-v1-Endpunkte, Response-Envel
   - legt administrativ erstellte Accounts ohne ausdrücklichen `status` als `active` an; ein ausdrücklich übergebener Status bleibt erhalten. Die automatische Account-Anlage beim ersten Login bleibt davon getrennt und beginnt mit `pending`.
   - akzeptiert additiv `groupIds: string[]` für initiale Gruppenmitgliedschaften im aktiven Instanzkontext
   - akzeptiert weiterhin optionale direkte `roleIds: string[]` als additive Sonderfälle
-  - akzeptiert additiv `sendPasswordSetupEmail?: boolean`
+  - akzeptiert additiv `sendPasswordSetupEmail?: boolean`. Der Einladungslink bestätigt die E-Mail-Adresse beim Einlösen und führt zum Setzen des Passworts.
   - liefert bei erfolgreicher Anlage `data.user` plus `data.invitation.status` mit `not_requested`, `sent` oder `failed`
   - bei `data.invitation.status = failed` enthält `data.invitation.error` additiv `code`, `message` und `retryable`, damit UI und Betrieb zwischen reiner Einladungsstörung und eigentlichem Anlagefehler unterscheiden können
 - `POST /api/v1/iam/users/{userId}/send-password-setup-email`
-  - sendet die Keycloak-Einladung zum Passwort setzen erneut
+  - sendet die Keycloak-Einladung zur E-Mail-Bestätigung und zum Setzen des Passworts erneut
   - benötigt `Idempotency-Key`
 - `PATCH /api/v1/iam/users/{userId}`
   - akzeptiert additiv `groupIds: string[]`

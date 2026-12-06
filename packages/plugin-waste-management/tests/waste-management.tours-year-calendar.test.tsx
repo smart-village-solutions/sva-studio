@@ -39,11 +39,7 @@ vi.mock('../src/waste-management.tour-shift-create-link.js', () => ({
     readonly originalDate?: string;
     readonly children?: React.ReactNode;
   }) => (
-    <a
-      href={`/plugins/waste-management?originalDate=${originalDate ?? ''}`}
-      target="_blank"
-      aria-label={label}
-    >
+    <a href={`/plugins/waste-management?originalDate=${originalDate ?? ''}`} aria-label={label}>
       {children ?? label}
     </a>
   ),

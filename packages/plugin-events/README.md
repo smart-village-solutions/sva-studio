@@ -109,10 +109,9 @@ Das Paket ist in `project.json` als Nx-Library `plugin-events` mit den Tags `sco
 Verfügbare Targets:
 
 - `build`: kompiliert mit `tsc -p packages/plugin-events/tsconfig.lib.json` nach `dist/`
-- `lint`: prüft Quell- und Testdateien über `@nx/eslint:lint`
+- `lint`: prüft Quell- und Testdateien mit ESLint
 - `test:unit`: führt die Vitest-Unit-Tests im Paket aus
 - `test:coverage`: führt die Tests mit Coverage aus
-- `test:integration`: Platzhalter-Target ohne konfigurierte Integrationstests
 
 `vitest.config.ts` verwendet `jsdom` und Alias-Auflösungen auf Workspace-Quellpakete, damit die Paket-Tests direkt gegen die lokalen Quellen laufen.
 

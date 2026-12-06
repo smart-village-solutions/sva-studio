@@ -1,6 +1,8 @@
 import type { SvaMainserverConnectionInput, SvaMainserverGenericItemInput } from '../../types.js';
+import type { StationPoiOptionsInput } from './poi-operations.js';
 import { toSvaMainserverError, withUpdatedPayload, type SvaMainserverListInput } from './shared.js';
 import type { ServiceContext } from './service-context.js';
+import { assertNoDedicatedRouteGenericType } from './generic-type-ownership.js';
 
 const assertNonJob = (...types: readonly string[]) => {
   if (types.includes('Job'))
@@ -11,20 +13,22 @@ const assertNonJob = (...types: readonly string[]) => {
     });
 };
 
-export const createItemService = ({
-  loadValidatedInstanceConfig,
-  loadListCredentialMetadata,
-  poiOperations,
-  genericItemOperations,
-  genericItemVisibilityOperations,
-}: Pick<
+type ItemServiceContext = Pick<
   ServiceContext,
   | 'loadValidatedInstanceConfig'
   | 'loadListCredentialMetadata'
+  | 'loadDataProviderIdentityWithConfig'
   | 'poiOperations'
   | 'genericItemOperations'
   | 'genericItemVisibilityOperations'
->) => {
+>;
+
+const createPoiReads = ({
+  loadValidatedInstanceConfig,
+  loadListCredentialMetadata,
+  loadDataProviderIdentityWithConfig,
+  poiOperations,
+}: ItemServiceContext) => {
   const listPoi = async (input: SvaMainserverListInput) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const credentialMetadata = await loadListCredentialMetadata(input);
@@ -34,6 +38,21 @@ export const createItemService = ({
     };
   };
 
+  const listStationPoiOptions = async (input: StationPoiOptionsInput) => {
+    const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
+    const { dataProvider } = await loadDataProviderIdentityWithConfig(input, config);
+    return poiOperations.listStationPoiOptionsWithConfig(input, config, dataProvider.id);
+  };
+  return { listPoi, listStationPoiOptions };
+};
+
+export const createItemService = (context: ItemServiceContext) => {
+  const {
+    loadValidatedInstanceConfig,
+    loadListCredentialMetadata,
+    genericItemOperations,
+    genericItemVisibilityOperations,
+  } = context;
   const listGenericItems = async (input: SvaMainserverListInput) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const credentialMetadata = await loadListCredentialMetadata(input);
@@ -65,13 +84,7 @@ export const createItemService = ({
   const createGenericItem = async (
     input: SvaMainserverConnectionInput & { readonly genericItem: SvaMainserverGenericItemInput }
   ) => {
-    assertNonJob(input.genericItem.genericType);
-    if (input.genericItem.genericType === 'Voucher')
-      throw toSvaMainserverError({
-        code: 'invalid_response',
-        message: 'voucher_dedicated_editor_required',
-        statusCode: 409,
-      });
+    assertNoDedicatedRouteGenericType(input.genericItem.genericType);
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     return genericItemOperations.writeGenericItemWithConfig(input, config);
   };
@@ -84,13 +97,7 @@ export const createItemService = ({
   ) => {
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');
     const current = await genericItemOperations.getGenericItemWithConfig(input, config);
-    assertNonJob(current.genericType, input.genericItem.genericType);
-    if (current.genericType === 'Voucher' || input.genericItem.genericType === 'Voucher')
-      throw toSvaMainserverError({
-        code: 'invalid_response',
-        message: 'voucher_dedicated_editor_required',
-        statusCode: 409,
-      });
+    assertNoDedicatedRouteGenericType(current.genericType, input.genericItem.genericType);
     return genericItemOperations.writeGenericItemWithConfig(
       {
         ...input,
@@ -120,7 +127,7 @@ export const createItemService = ({
   };
 
   return {
-    listPoi,
+    ...createPoiReads(context),
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,

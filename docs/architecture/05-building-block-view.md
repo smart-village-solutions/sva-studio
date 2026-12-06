@@ -78,7 +78,7 @@ Modulen der jeweiligen Bausteine.
    - `@sva/server-runtime`: Logger, Request-Kontext, JSON-Fehlerantworten, Workspace-Kontext, OTEL-Bootstrap und zentraler Resolver für External-Interface-Secrets und Statusprüfungen
    - Namespacing- und Ownership-Validierung für plugin-beigestellte registrierte Host-Identifier
    - Zielbild Plugin-Plattform v2: zusätzlich serialisierbarer Manifest-Vertrag, hostgeführter Katalog, Loader zur Snapshot-Materialisierung und host-owned Runtime-Boundaries für pluginseitige Server-, Job- und Integrationsbeiträge
-   - Die vorbereiteten Plugins `notifications`, `assistant` und `search` bleiben mit `availability: in-development` und `enabled: false` im Katalog sichtbar, jedoch außerhalb des Runtime-Snapshots und der zuweisbaren Instanzmodule. Ihre bisherigen Header-Darstellungen liegen als Plugin-Vorschau in den jeweiligen Paketen; die Studio-Shell zeigt sie bis zur fachlichen Umsetzung nicht an.
+   - Die vorbereiteten Plugins `notifications` und `assistant` bleiben mit Manifeststatus `in-development` und `enabled: false` im Katalog sichtbar, jedoch außerhalb des Runtime-Snapshots und der zuweisbaren Instanzmodule. Ihre bisherigen Header-Darstellungen liegen als Plugin-Vorschau in den jeweiligen Paketen; die Studio-Shell zeigt sie bis zur fachlichen Umsetzung nicht an.
    - `@sva/plugin-cockpit` liefert ausschließlich den externen HTTPS-Navigationsbeitrag für das Cockpit. Das optionale Modul ist zunächst keiner Instanz zugewiesen; die Sidebar prüft zusätzlich zur Zuweisung weiterhin `cockpit.read`, `experimental.read` und das Branding-Profil. Eine spätere Zuweisung kann gezielt für Guben erfolgen; das fachlich getrennte Plugin `cockpit-cards` bleibt unverändert.
    - der Manifest-Vertrag führt den verpflichtenden Extension-Tier `feature`, `admin` oder `platform`; der Loader trägt ihn in die Registry-Preflight-Phase, bevor Route, Navigation oder Action veröffentlicht werden
    - die Registry erlaubt Plattformbeiträge nur für freigegebene Tiers und die Rolle `instance_registry_admin`; tenantbezogene Plugin-Rechte bleiben vollständig namespaced und modulgebunden
@@ -1171,6 +1171,8 @@ Tags erweitern das vorhandene Asset-Metadatenfeld und die instanzbezogene Suche 
 
 ### Interne App-Katalogbasis (Abschnitt A)
 
+Formatversion und Quellenrevision sind getrennt. Migration 0126 erlaubt mehrere unveränderliche Manifest-UUIDs je Vertrag und Formatversion, dedupliziert über den Inhaltsdigest. Der vorhandene globale Entwurf wählt den aktuellen Stand. Core prüft bei Format 2 den bekannten App-/Funktionsvertrag und sichere Schlüsselbäume statt einer einzigen erlaubten Inhaltsprüfsumme; neue normale Beschriftungen sind Daten. Alte Releases bleiben an ihre ursprüngliche Manifest-UUID und die exakten gespeicherten Prüfsummen gebunden. Import und kommunaler Basiswechsel erhalten Redaktion, Übersetzungen und gewählte Zielsprachen.
+
 `packages/core/src/app-translations.ts` enthält den frameworkunabhängigen Manifest-/Wert-/Platzhaltervertrag, deterministische JSON-Kanonisierung, Prüfsummen und die Zusammenstellung vollständiger Sprachsätze. `packages/data-repositories/src/app-translations.ts` implementiert Import, Draftbearbeitung, sprachbezogene Overrides/Reset, Korrekturbestätigung, gepinnte globale Basen und lokale Versiegelung innerhalb der vorhandenen PostgreSQL-Transaktion. Drei Fachbestände aus Migration 0107 genügen; keine zweite Queue oder Tabelle pro Sprache.
 
 Die Fassade `executeAppTranslationOperation` aus `@sva/auth-runtime/server` wird seit Abschnitt 2C über den schmalen UI-Handler `/api/v1/iam/app-translations` angebunden. Sie nutzt bestehende Session-/CSRF-/Root-Guards und tenantseitige Actionprüfung, bindet die Organisation an die gespeicherte Session und öffnet erst danach den Repositorypfad. Root-Administratoren im verifizierten Plattformkontext verwalten die globalen Standards/Manifeste nach der bestehenden Root-Policy; für zusätzliche Sprachfassungen sind tenantseitig `app-translations.catalog.read`, `app-translations.catalog.write` und `app-translations.catalog.publish` getrennt autorisiert, Manifestimport bleibt der Plattform vorbehalten. Der Zustand `sealed` besagt ausschließlich lokale Unveränderlichkeit. Den lokalen Editor liefert 2C, die DeepL-Einrichtung 2E; Dynamische Inhaltsübersetzungen, Main-Server-Publikation und App-Build folgen in weiteren Abschnitten, ihr Vertragsabgleich bleibt offen.
@@ -1276,6 +1278,8 @@ und Kalendergitter lesen dieselben berechneten Terminobjekte.
 ## Baustellenplugin
 
 `@sva/plugin-construction-sites` liefert Fachschema, Liste und Editor. Browser und Studio-Mainserver-Adapter validieren an ihren jeweiligen Eingangsgrenzen; gemeinsame Vertragsfixtures prüfen die Kompatibilität. Der Server benötigt kein optionales Fachplugin zur Laufzeit. Der Host registriert Zuständigkeit, Routing, Rechte und die bestehende Inhaltsprojektion. Siehe [Baustellenreferenz](../reference/construction-sites.md).
+
+Der Mainserver liefert `useOnlyTimeDescription` in Datumsrelationen als Zeichenkette. Die Adapter für Baustellen und Stellenanzeigen wandeln diese für die GraphQL-Mutation in einen booleschen Wert um und vergleichen beim Rücklesen weiterhin im Leseformat.
 
 ## Stellenplugin
 
@@ -1386,3 +1390,11 @@ externe Schnittstellen.
 ## Bausteine der SSF-Aufzeichnungsverwaltung
 
 Das SSF-Plugin stellt die beiden geschützten Routen, lokale WebCrypto-Funktionen und Serverhandler mit festen DTOs bereit. Der Auth-Runtime-Dispatcher bindet die Gateway-Capability an den aktuellen Request. Die Runtime prüft Sitzung, Realm, Mandant und Benutzer, tauscht das Access-Token und ruft den fest konfigurierten Gateway-Origin auf.
+
+## Statische Seiten
+
+Das optionale Plugin `static-pages` verantwortet Variantenübersicht, Onepager und Detailtabs. Der Host projiziert die Metadaten der Mainserver-Varianten für die gemeinsame Inhaltsliste und speichert Studio-Zuordnung und Historie. Er autorisiert Aktionen und vermittelt HTML-Operationen an den typisierten Mainserver-Adapter. [Fachreferenz](../reference/static-pages.md)
+
+### Plugin-Version und Freigabe
+
+Die Studio-Modulübersicht verwendet den normalisierten Plugin-Katalog als Quelle für Produktstatus und ausgelieferte Plugin-Version. Sie öffnet anhand dieser Version den Plugin-Changelog. Die Mandantenaktivierung bleibt Teil des Modulvertrags.

@@ -1,0 +1,4 @@
+{
+  "prNumber": 2467,
+  "body": "Mainserver-Inhaltstypen werden jetzt an einer Stelle beschrieben, statt in vielen Listen verteilt.\n\n- Lese-Berechtigungen, Suche, Listenfilter und Vorladen nach dem Login richten sich nach dieser einen Beschreibung.\n- Stellenangebote und Baustellen erfordern jetzt ihre eigene Lese-Berechtigung statt der allgemeinen Inhalts-Berechtigung.\n- FAQ-, Touren- und Baustellen-Einträge lassen sich nicht mehr für die allgemeinen Sammelaktionen (Archivieren, Löschen) auswählen, die für sie nicht funktionieren."
+}

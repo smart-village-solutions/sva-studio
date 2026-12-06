@@ -626,8 +626,9 @@ describe('public waste endpoints', () => {
       ),
     });
 
-    expect(response.headers.get('content-type')).toContain('text/calendar');
-    const body = await response.text();
+    expect(response.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="abfallkalender.ics"');
+    const body = (await response.text()).replace(/\r\n /g, '');
     expect(body).toContain('DESCRIPTION:Abholort: Musterstadt\\, Hauptstraße 1');
     expect(body).toContain(
       'DESCRIPTION:Fraktion: Bioabfall aus Küche & Garten.\\nTour: Regelabfuhr für die Innenstadt.\\nHinweis: Bitte Tonne ab 6 Uhr bereitstellen.\\n\\n- Keine Säcke\\n\\nMehr Infos [https://example.org/hinweise]'
@@ -638,18 +639,18 @@ describe('public waste endpoints', () => {
   });
 
   it('keeps the public default iCal as an all-fractions feed without calendar alarms', async () => {
-    const response = await handlePublicWasteIcalRequest({
+    const input = {
       repository: {
         loadCalendarEntries: vi.fn().mockResolvedValue([
           {
-            id: 'pickup-1',
+            id: 'tour-1:2026-05-19:location-1',
             date: '2026-05-19',
             fractionId: 'bio',
             fractionLabel: 'Bioabfall',
             note: null,
           },
           {
-            id: 'pickup-2',
+            id: 'tour-2:2026-05-20:location-1',
             date: '2026-05-20',
             fractionId: 'paper',
             fractionLabel: 'Papier',
@@ -662,11 +663,19 @@ describe('public waste endpoints', () => {
       request: new Request(
         'https://example.invalid/public-waste/calendar.ics?cityId=22222222-2222-4222-8222-222222222222&streetId=33333333-3333-4333-8333-333333333333&calendarName=Musterstadt'
       ),
-    });
+    };
 
+    const response = await handlePublicWasteIcalRequest(input);
     const body = await response.text();
+    const uids = body.match(/^UID:[a-f0-9]{64}\r$/gm) ?? [];
+    expect(uids).toHaveLength(2);
+    expect(new Set(uids).size).toBe(2);
+    const repeatedResponse = await handlePublicWasteIcalRequest(input);
+    expect((await repeatedResponse.text()).match(/^UID:[a-f0-9]{64}\r$/gm)).toEqual(uids);
     expect(body).toContain('SUMMARY:Bioabfall');
     expect(body).toContain('SUMMARY:Papier');
+    expect(body.match(/\r\nLOCATION:Musterstadt\\, Hauptstraße 1\r\n/g)).toHaveLength(2);
+    expect(body.match(/\r\nTRANSP:TRANSPARENT\r\n/g)).toHaveLength(2);
     expect(body).not.toContain('BEGIN:VALARM');
   });
 
@@ -698,7 +707,13 @@ describe('public waste endpoints', () => {
     expect(body).not.toContain('\\nHinweis: Bereitstellung am Vorabend.');
   });
 
-  it('renders calendar alarms for explicitly selected reminder slots', async () => {
+  it.each([
+    ['', 'TRIGGER:-P1DT6H', 200],
+    ['&reminderTiming=bio|0|09:00', 'TRIGGER;VALUE=DATE-TIME:20260519T070000Z', 200],
+    ['&reminderTiming=bio|4|09:00', '', 400],
+    ['&reminderTiming=bio|0|24:00', '', 400],
+    ['&reminderTiming=paper|0|09:00', '', 400],
+  ])('validates reminder timing (%s)', async (timing, trigger, status) => {
     const response = await handlePublicWasteIcalRequest({
       repository: {
         loadCalendarEntries: vi.fn().mockResolvedValue([
@@ -720,14 +735,17 @@ describe('public waste endpoints', () => {
         ]),
       },
       request: new Request(
-        'https://example.invalid/public-waste/calendar.ics?cityId=22222222-2222-4222-8222-222222222222&streetId=33333333-3333-4333-8333-333333333333&calendarName=Musterstadt&fractionId=bio&reminderItem=bio|bio:calendar:first'
+        'https://example.invalid/public-waste/calendar.ics?cityId=22222222-2222-4222-8222-222222222222&streetId=33333333-3333-4333-8333-333333333333&calendarName=Musterstadt&fractionId=bio&reminderItem=bio|bio:calendar:first' + timing
       ),
     });
 
-    const body = await response.text();
-    expect(body).toContain('BEGIN:VALARM');
-    expect(body).toContain('TRIGGER:-P2D');
-    expect(body).toContain('DESCRIPTION:Erinnerung: Bioabfall');
+    expect(response.status).toBe(status);
+    if (trigger) {
+      const body = await response.text();
+      expect(body).toContain('BEGIN:VALARM');
+      expect(body).toContain(trigger + '\r\n');
+      expect(body).toContain('DESCRIPTION:Erinnerung: Bioabfall');
+    }
   });
 
   it('accepts the catch-all street sentinel for resolved calendar requests', async () => {
@@ -770,7 +788,13 @@ describe('public waste endpoints', () => {
     });
   });
 
-  it('persists a pending reminder signup and returns a pending confirmation response', async () => {
+  it.each([
+    { timing: undefined, status: 200 },
+    { timing: { leadDays: 0, time: '09:00' }, status: 200 },
+    { timing: { leadDays: 3, time: '09:00' }, status: 400 },
+    { timing: { leadDays: 1, time: '24:00' }, status: 400 },
+    { timing: { leadDays: 0.5, time: '09:00' }, status: 400 },
+  ])('validates e-mail signup timing $timing', async ({ timing, status }) => {
     const submitReminderSignup = vi.fn().mockResolvedValue({
       status: 'pending',
       headline: 'Bestätigungslink versendet',
@@ -796,7 +820,7 @@ describe('public waste endpoints', () => {
             streetId: '33333333-3333-4333-8333-333333333333',
           },
           email: 'person@example.invalid',
-          items: [{ fractionId: 'bio', slotId: 'bio:first' }],
+          items: [{ fractionId: 'bio', slotId: 'bio:first', ...(timing ? { timing } : {}) }],
           consentAccepted: true,
         }),
         headers: {
@@ -834,7 +858,11 @@ describe('public waste endpoints', () => {
       submitReminderSignup,
     });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(status);
+    if (status === 400) {
+      expect(submitReminderSignup).not.toHaveBeenCalled();
+      return;
+    }
     await expect(response.json()).resolves.toEqual({
       status: 'pending',
       headline: 'Bestätigungslink versendet',
@@ -844,7 +872,7 @@ describe('public waste endpoints', () => {
       expect.objectContaining({
         payload: expect.objectContaining({
           email: 'person@example.invalid',
-          items: [{ fractionId: 'bio', slotId: 'bio:first' }],
+          items: [{ fractionId: 'bio', slotId: 'bio:first', ...(timing ? { timing } : {}) }],
         }),
       })
     );

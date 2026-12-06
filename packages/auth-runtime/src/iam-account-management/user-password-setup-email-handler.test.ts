@@ -180,7 +180,7 @@ describe('sendPasswordSetupEmailInternal', () => {
     const targetContext = await state.resolveUserMutationTargetContext.mock.results[0]?.value;
     const identityProvider = targetContext.identityProvider;
     expect(identityProvider.provider.executeActionsEmail).toHaveBeenCalledWith('kc-user-1', {
-      actions: ['UPDATE_PASSWORD'],
+      actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       clientId: 'sva-studio',
       redirectUri: 'https://tenant.example.test/auth/callback',
     });
@@ -238,7 +238,7 @@ describe('sendPasswordSetupEmailInternal', () => {
     expect(targetContext.identityProvider.provider.executeActionsEmail).toHaveBeenCalledWith(
       'kc-user-1',
       {
-        actions: ['UPDATE_PASSWORD'],
+        actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
         clientId: 'ssf-frontend',
         redirectUri: 'https://dialog.kassel.de/login',
       }

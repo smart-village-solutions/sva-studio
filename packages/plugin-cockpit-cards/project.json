@@ -11,12 +11,9 @@
       "options": { "command": "tsc -p packages/plugin-cockpit-cards/tsconfig.lib.json" }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-cockpit-cards/src/**/*.{ts,tsx}",
-          "packages/plugin-cockpit-cards/tests/**/*.{ts,tsx}"
-        ]
+        "command": "eslint 'packages/plugin-cockpit-cards/src/**/*.{ts,tsx}' 'packages/plugin-cockpit-cards/tests/**/*.{ts,tsx}'"
       }
     },
     "test:unit": {
@@ -36,12 +33,6 @@
       "options": {
         "cwd": "packages/plugin-cockpit-cards",
         "command": "pnpm exec tsx ../../scripts/ci/run-vitest-target.ts tests --coverage --reporter=verbose --config vitest.config.ts --passWithNoTests"
-      }
-    },
-    "test:integration": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node -e \"console.log('no integration tests configured for @sva/plugin-cockpit-cards')\""
       }
     }
   },

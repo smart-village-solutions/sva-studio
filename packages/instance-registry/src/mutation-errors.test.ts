@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { markDatabaseFailure } from './database-errors.js';
 import { classifyInstanceMutationError } from './mutation-errors.js';
 
 describe('mutation-errors', () => {
@@ -123,15 +124,124 @@ describe('mutation-errors', () => {
     }
   );
 
-  it('classifies tenant RLS and schema write failures as database failures', () => {
+  it.each([
+    ['42501', 'insufficient_privilege', 'never'],
+    ['42704', 'schema_drift', 'never'],
+    ['3D000', 'database_not_configured', 'never'],
+    ['28000', 'database_not_configured', 'never'],
+    ['28P01', 'database_not_configured', 'never'],
+    ['42P01', 'missing_table', 'never'],
+    ['3F000', 'schema_drift', 'never'],
+    ['42703', 'missing_column', 'never'],
+    ['42883', 'schema_drift', 'never'],
+    ['08006', 'database_connection_failed', 'conditional'],
+    ['08001', 'database_connection_failed', 'conditional'],
+    ['57P01', 'database_connection_failed', 'conditional'],
+    ['57P03', 'database_connection_failed', 'conditional'],
+    ['53300', 'database_connection_failed', 'conditional'],
+  ] as const)(
+    'classifies PostgreSQL SQLSTATE %s as database failure %s',
+    (sqlState, reasonCode, retryClass) => {
+      expect(
+        classifyInstanceMutationError(
+          Object.assign(new Error('provider message'), { code: sqlState })
+        )
+      ).toEqual({
+        status: 503,
+        code: 'database_unavailable',
+        details: {
+          dependency: 'database',
+          reason_code: reasonCode,
+          responsibility: 'platform_operator',
+          retry_class: retryClass,
+        },
+      });
+    }
+  );
+
+  it('does not treat socket errors from unmarked dependencies as database failures', () => {
+    expect(
+      classifyInstanceMutationError(Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }))
+    ).toMatchObject({ status: 500, code: 'internal_unclassified' });
+  });
+
+  it.each([
+    ['database_connection_failed', 'conditional'],
+    ['database_not_configured', 'never'],
+  ] as const)('classifies failures marked at the pg pool boundary as %s', (reason, retryClass) => {
+    expect(
+      classifyInstanceMutationError(
+        markDatabaseFailure(new Error('timeout exceeded when trying to connect'), reason)
+      )
+    ).toMatchObject({
+      status: 503,
+      code: 'database_unavailable',
+      details: { reason_code: reason, retry_class: retryClass },
+    });
+  });
+
+  it('prefers the SQLSTATE of a marked pool failure over the generic connection reason', () => {
+    expect(
+      classifyInstanceMutationError(
+        markDatabaseFailure(
+          Object.assign(new Error('database "iam" does not exist'), { code: '3D000' }),
+          'database_connection_failed'
+        )
+      )
+    ).toMatchObject({ details: { reason_code: 'database_not_configured' } });
+  });
+
+  it('does not treat network failures nested in a cause as database failures', () => {
+    const keycloakFetchFailure = new TypeError('fetch failed', {
+      cause: Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }),
+    });
+
+    expect(classifyInstanceMutationError(keycloakFetchFailure)).toMatchObject({
+      status: 500,
+      code: 'internal_unclassified',
+    });
+  });
+
+  it.each([
+    ['the cause itself', (pgError: Error) => pgError],
+    ['cause.syncError', (pgError: Error) => ({ syncError: pgError, rollbackError: new Error() })],
+    ['cause.error', (pgError: Error) => ({ error: pgError, rollbackError: new Error() })],
+    [
+      'the cause of a wrapper with its own code',
+      (pgError: Error) =>
+        Object.assign(new Error('wrapped'), { code: 'sync_failed', cause: pgError }),
+    ],
+  ])('classifies a database failure kept in %s of a rollback error', (_shape, toCause) => {
+    const pgError = Object.assign(new Error('new row violates row-level security policy'), {
+      code: '42501',
+    });
+    const rollbackFailure = Object.assign(
+      new Error('instance_module_assign_rollback_failed:demo:news'),
+      { cause: toCause(pgError) }
+    );
+
+    expect(classifyInstanceMutationError(rollbackFailure)).toMatchObject({
+      status: 503,
+      code: 'database_unavailable',
+      details: { reason_code: 'insufficient_privilege' },
+    });
+  });
+
+  it('does not infer database failures from provider message text', () => {
     expect(
       classifyInstanceMutationError(
         new Error('new row violates row-level security policy for table "permissions"')
       )
-    ).toEqual({
-      status: 503,
-      code: 'database_unavailable',
-    });
+    ).toMatchObject({ status: 500, code: 'internal_unclassified' });
+    expect(
+      classifyInstanceMutationError(new Error('relation "iam.permissions" does not exist'))
+    ).toMatchObject({ status: 500, code: 'internal_unclassified' });
+  });
+
+  it('keeps unrelated SQLSTATE codes unclassified', () => {
+    expect(
+      classifyInstanceMutationError(Object.assign(new Error('deadlock'), { code: '40P01' }))
+    ).toMatchObject({ status: 500, code: 'internal_unclassified' });
   });
 
   it('keeps unknown failures explicitly unclassified instead of claiming a Keycloak failure', () => {

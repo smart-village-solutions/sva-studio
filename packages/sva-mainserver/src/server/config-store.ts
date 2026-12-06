@@ -40,9 +40,9 @@ const validateUpstreamUrl = async (
   }
 };
 
-export const loadSvaMainserverInstanceConfig = async (
+export const loadSvaMainserverConnection = async (
   instanceId: string
-): Promise<SvaMainserverInstanceConfig> => {
+): Promise<{ interfaceId: string; config: SvaMainserverInstanceConfig }> => {
   logger.debug('Loading SVA Mainserver instance config', {
     ...buildLogContext(instanceId, {
       operation: 'load_instance_config',
@@ -95,7 +95,7 @@ export const loadSvaMainserverInstanceConfig = async (
       }),
     });
 
-    return config;
+    return { interfaceId: record.id, config };
   } catch (error) {
     if (error instanceof SvaMainserverError) {
       logger.warn('SVA Mainserver instance config load failed', {
@@ -123,3 +123,7 @@ export const loadSvaMainserverInstanceConfig = async (
     });
   }
 };
+
+export const loadSvaMainserverInstanceConfig = async (
+  instanceId: string
+): Promise<SvaMainserverInstanceConfig> => (await loadSvaMainserverConnection(instanceId)).config;

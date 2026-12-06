@@ -41,6 +41,7 @@ export type CalendarDayProps = {
   readonly canCreateShift: boolean;
   readonly tourName?: string;
   readonly locale: string;
+  readonly onNavigate: () => void;
   readonly pt: ReturnType<typeof usePluginTranslation>;
 };
 
@@ -57,11 +58,9 @@ const CalendarShiftLink = ({
   originalDate,
   tourName,
   locale,
+  onNavigate,
   pt,
-}: Pick<
-  CalendarDayProps,
-  'occurrence' | 'canCreateShift' | 'search' | 'tourId' | 'tourName' | 'locale' | 'pt'
-> &
+}: Omit<CalendarDayProps, 'day' | 'monthIndex' | 'year' | 'layout'> &
   Readonly<{ originalDate: string }>) => {
   if (!occurrence || !canCreateShift || !search || !tourId) return null;
 
@@ -79,6 +78,7 @@ const CalendarShiftLink = ({
       tourName={tourName}
       date={format(originalDate)}
       overlayClass={overlay ? overlayClass : undefined}
+      onNavigate={onNavigate}
       pt={pt}
     />
   );
@@ -94,7 +94,7 @@ const CalendarShiftLink = ({
         name: tourName ?? '',
       })}
       unstyled={overlay}
-      showExternalIcon={!overlay}
+      onNavigate={onNavigate}
       className={overlay ? overlayClass : 'justify-start whitespace-normal'}
     >
       <span className={overlay ? 'sr-only' : undefined}>
@@ -169,6 +169,7 @@ export const TourYearCalendarDay = ({
   canCreateShift,
   tourName,
   locale,
+  onNavigate,
   pt,
   layout = 'grid',
 }: CalendarDayProps) => {
@@ -203,6 +204,7 @@ export const TourYearCalendarDay = ({
         originalDate={originalDate}
         tourName={tourName}
         locale={locale}
+        onNavigate={onNavigate}
         pt={pt}
       />
       {shiftedLabel && (

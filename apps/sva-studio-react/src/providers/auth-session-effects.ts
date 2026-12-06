@@ -8,16 +8,22 @@ import {
   computePreExpiryRetryDelayMs,
 } from './auth-provider-helpers';
 import type { AuthSessionBase } from './auth-session-base';
+import type { AuthLoadMode } from './auth-provider-types';
 import type { useSilentAuthRecovery } from './auth-silent-recovery';
-import { requestEffectiveAccessInvalidation } from './effective-access-invalidation';
+import {
+  readPendingEffectiveAccessSessionCheck,
+  revalidateEffectiveAccessAfterSessionCheck,
+  requestEffectiveAccessInvalidation,
+} from './effective-access-invalidation';
 
 export const useAuthSessionEffects = (
   base: AuthSessionBase,
-  loadUser: (silent: boolean) => Promise<boolean>,
+  loadUser: (mode: AuthLoadMode) => Promise<boolean>,
   attemptSilentSessionRecovery: ReturnType<typeof useSilentAuthRecovery>
 ) => {
   const {
     confirmedUserRef,
+    inFlightSilentLoadRef,
     user,
     clearSessionExpiryTimer,
     sessionExpiresAt,
@@ -28,7 +34,7 @@ export const useAuthSessionEffects = (
     recordTrail,
   } = base;
   const refreshSessionAndAccess = React.useCallback(async () => {
-    const refreshed = await loadUser(true);
+    const refreshed = await loadUser('background');
     if (refreshed) requestEffectiveAccessInvalidation();
   }, [loadUser]);
 
@@ -43,15 +49,14 @@ export const useAuthSessionEffects = (
         return;
       }
 
-      requestEffectiveAccessInvalidation();
-      void refreshSessionAndAccess();
+      revalidateEffectiveAccessAfterSessionCheck(() => loadUser('background'));
     };
 
     currentDocument.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       currentDocument.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [refreshSessionAndAccess]);
+  }, [confirmedUserRef, loadUser]);
 
   React.useEffect(() => {
     const currentWindow = globalThis.window;
@@ -81,22 +86,37 @@ export const useAuthSessionEffects = (
       preExpiryRecoveryAttemptsRef.current.expiresAt === sessionExpiresAt
         ? preExpiryRecoveryAttemptsRef.current.count
         : 0;
-    const checkExpiredSession = () => {
-      if (!confirmedUserRef.current) return;
-      // The third state marks the final check so a stale expiry cannot schedule it again.
-      preExpiryRecoveryAttemptsRef.current = { expiresAt: sessionExpiresAt, count: 3 };
-      void loadUser(false);
+    let disposed = false;
+    const cleanup = () => {
+      disposed = true;
+      clearSessionExpiryTimer();
     };
+    const afterCurrentCheck = (run: () => void): void => {
+      if (disposed || confirmedUserRef.current !== user) return;
+      const currentCheck =
+        readPendingEffectiveAccessSessionCheck() ?? inFlightSilentLoadRef.current;
+      if (currentCheck) {
+        void currentCheck.then(() => afterCurrentCheck(run));
+      } else {
+        run();
+      }
+    };
+    const checkExpiredSession = () =>
+      afterCurrentCheck(() => {
+        // The third state marks the final check so a stale expiry cannot schedule it again.
+        preExpiryRecoveryAttemptsRef.current = { expiresAt: sessionExpiresAt, count: 3 };
+        revalidateEffectiveAccessAfterSessionCheck(() => loadUser('expiry'));
+      });
     if (msUntilExpiry <= 0) {
       if (attemptCount < 3) checkExpiredSession();
-      return;
+      return cleanup;
     }
     if (attemptCount >= 2) {
       sessionExpiryTimeoutRef.current = globalThis.window.setTimeout(
         checkExpiredSession,
         msUntilExpiry
       );
-      return () => clearSessionExpiryTimer();
+      return cleanup;
     }
     const delayMs =
       msUntilExpiry <= PRE_EXPIRY_REAUTH_LEAD_MS
@@ -105,44 +125,43 @@ export const useAuthSessionEffects = (
           : 0
         : msUntilExpiry - PRE_EXPIRY_REAUTH_LEAD_MS;
 
-    sessionExpiryTimeoutRef.current = globalThis.window.setTimeout(() => {
-      if (!confirmedUserRef.current) return;
-      preExpiryRecoveryAttemptsRef.current = {
-        expiresAt: sessionExpiresAt,
-        count: attemptCount + 1,
-      };
-      logBrowserOperationStart(authLogger, 'auth_pre_expiry_recovery_started', {
-        auth_flow_id: authFlowIdRef.current,
-        attempt: authAttemptRef.current,
-        operation: 'pre_expiry_session_recovery',
-        expires_at: sessionExpiresAt,
-        lead_ms: PRE_EXPIRY_REAUTH_LEAD_MS,
-        delay_ms: delayMs,
-      });
-      recordTrail('auth_pre_expiry_recovery_started', {
-        recoveryStep: 'pre_expiry_silent_sso',
-        result: 'started',
-        safeDetails: {
+    const renewSession = () =>
+      afterCurrentCheck(() => {
+        preExpiryRecoveryAttemptsRef.current = {
+          expiresAt: sessionExpiresAt,
+          count: attemptCount + 1,
+        };
+        logBrowserOperationStart(authLogger, 'auth_pre_expiry_recovery_started', {
           auth_flow_id: authFlowIdRef.current,
-          recovery_step: 'pre_expiry_silent_sso',
-        },
-      });
-      void (async () => {
-        try {
-          if (!hasActiveDevAuthSession()) {
-            await attemptSilentSessionRecovery({
-              authFlowId: authFlowIdRef.current,
-              attempt: authAttemptRef.current,
-            });
+          attempt: authAttemptRef.current,
+          operation: 'pre_expiry_session_recovery',
+          expires_at: sessionExpiresAt,
+          lead_ms: PRE_EXPIRY_REAUTH_LEAD_MS,
+          delay_ms: delayMs,
+        });
+        recordTrail('auth_pre_expiry_recovery_started', {
+          recoveryStep: 'pre_expiry_silent_sso',
+          result: 'started',
+          safeDetails: {
+            auth_flow_id: authFlowIdRef.current,
+            recovery_step: 'pre_expiry_silent_sso',
+          },
+        });
+        revalidateEffectiveAccessAfterSessionCheck(async () => {
+          try {
+            if (!hasActiveDevAuthSession()) {
+              await attemptSilentSessionRecovery({
+                authFlowId: authFlowIdRef.current,
+                attempt: authAttemptRef.current,
+              });
+            }
+          } catch {
+            authLogger.warn('auth_pre_expiry_silent_recovery_failed');
           }
-        } catch {
-          authLogger.warn('auth_pre_expiry_silent_recovery_failed');
-        }
-        if (confirmedUserRef.current) {
-          await refreshSessionAndAccess();
-        }
-      })();
-    }, delayMs);
+          return Boolean(confirmedUserRef.current) && loadUser('background');
+        });
+      });
+    sessionExpiryTimeoutRef.current = globalThis.window.setTimeout(renewSession, delayMs);
 
     recordTrail('auth_pre_expiry_recovery_scheduled', {
       recoveryStep: 'pre_expiry_timer_scheduled',
@@ -153,20 +172,18 @@ export const useAuthSessionEffects = (
       },
     });
 
-    return () => {
-      clearSessionExpiryTimer();
-    };
+    return cleanup;
   }, [
     attemptSilentSessionRecovery,
     clearSessionExpiryTimer,
     loadUser,
+    inFlightSilentLoadRef,
     recordTrail,
-    refreshSessionAndAccess,
     sessionExpiresAt,
     user,
   ]);
 
   React.useEffect(() => {
-    void loadUser(false);
+    void loadUser('foreground');
   }, [loadUser]);
 };

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { resolveRecordingRetentionHours, resolveSsfRecordingPolicy, ssfRecordingPolicySchema, ssfRecordingSettingsSchema } from '../src/content-v2-recording.js';
 import { diffSsfContentV2, effectiveSsfRuntimeFieldsV2 } from '../src/content-v2-overrides.js';
 import { resolveSsfRuntimeContentV2 } from '../src/content-v2.js';
-const policy = { legalBasis: 'consent', signature: 'optional', idCheck: 'off', verificationRequired: true,
-  recoveryMode: 'standard', timestampAuthorityUrl: 'https://tsa.example.org/tsr', auditRetentionHours: 8760 };
+const visiblePolicy = { legalBasis: 'consent', signature: 'optional', idCheck: 'off',
+  timestampAuthorityUrl: 'https://tsa.example.org/tsr', auditRetentionHours: 8760 };
+const policy = { ...visiblePolicy, verificationRequired: true, recoveryMode: 'standard' };
 const template = () => {
   const value = JSON.parse(readFileSync(new URL('../../../docs/api/ssf-runtime-configuration-v2.example.json', import.meta.url), 'utf8'));
   delete value.contractVersion; delete value.configurationRevision; delete value.tenant;
@@ -22,6 +23,28 @@ describe('recording policy', () => {
       expect(() => resolveRecordingRetentionHours(invalid)).toThrow();
       expect(() => resolveRecordingRetentionHours(720, invalid)).toThrow();
     }
+  });
+  it('supplies the legacy mode only in effective policies and preserves saved precedence', () => {
+    const overrides = { enabled: true };
+    expect(resolveSsfRecordingPolicy(visiblePolicy, overrides)?.recoveryMode).toBe('standard');
+    expect(resolveSsfRecordingPolicy({ ...visiblePolicy, recoveryMode: 'enhanced' }, overrides)?.recoveryMode).toBe('enhanced');
+    expect(resolveSsfRecordingPolicy(policy, { ...overrides, recoveryMode: 'enhanced' })?.recoveryMode).toBe('enhanced');
+    expect(ssfRecordingSettingsSchema.parse(visiblePolicy)).not.toHaveProperty('recoveryMode');
+    expect(ssfRecordingSettingsSchema.parse(overrides)).toEqual(overrides);
+  });
+  it.each([
+    [undefined, undefined, false],
+    [true, undefined, true],
+    [false, undefined, false],
+    [true, false, false],
+    [false, true, true],
+  ] as const)('publishes the v2 verification flag for template %s and tenant %s', (base, override, expected) => {
+    const recording = base === undefined ? visiblePolicy : { ...visiblePolicy, verificationRequired: base };
+    const overrides = override === undefined ? { enabled: true } : { enabled: true, verificationRequired: override };
+    const response = resolveSsfRuntimeContentV2({ tenant, template: { ...template(), recording }, overrides: { recording: overrides } });
+    expect(response.recording).toMatchObject({ enabled: true, verificationRequired: expected });
+    expect(ssfRecordingSettingsSchema.parse(overrides)).toEqual(overrides);
+    expect(ssfRecordingSettingsSchema.parse(recording)).toEqual(recording);
   });
   it('never inherits enablement and rejects incomplete enabled policy', () => {
     expect(resolveSsfRecordingPolicy(undefined, undefined)).toBeUndefined();

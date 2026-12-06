@@ -49,6 +49,8 @@ export const recordingKeyTranslationsEn = {
     description:
       'Grant access to specific recordings using the private organisation key. Recordings protected by different key versions require separate confirmations. Existing grants remain in place.',
     selection: 'Selected recordings and keys',
+    selectedGroups: 'Selection by key version',
+    groupHint: 'Select recordings. Each organisation key version is confirmed separately.',
     sourceHint: 'Select a name or enter a known former user ID',
     source: 'Source employee',
     target: 'Recipient',

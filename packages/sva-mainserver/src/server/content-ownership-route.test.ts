@@ -72,8 +72,25 @@ vi.mock('./service.js', () => ({
   transferSvaMainserverContentOwnership: state.transfer,
 }));
 
-import { dispatchSvaMainserverContentOwnershipRequest } from './content-ownership-route.js';
+import {
+  dispatchSvaMainserverContentOwnershipRequest as dispatchOwnershipRequest,
+  type ContentOwnershipRequestOptions,
+} from './content-ownership-route.js';
 import { SvaMainserverError } from './errors.js';
+
+// The host's generic type registry, as the app passes it.
+const genericTypeOwnership = {
+  FAQ: 'faq.faq',
+  COCKPIT_CARD: 'cockpit-cards.cockpit-card',
+  FeaturedProject: 'projects.project',
+  Voucher: 'vouchers.voucher',
+  Job: 'jobs.job',
+  ConstructionSite: 'construction-sites.construction-site',
+} as const;
+const dispatchSvaMainserverContentOwnershipRequest = (
+  request: Request,
+  options: Partial<ContentOwnershipRequestOptions> = {}
+) => dispatchOwnershipRequest(request, { genericTypeOwnership, ...options });
 
 const actor = {
   instanceId: 'de-testkommune',
@@ -1101,6 +1118,68 @@ describe('Mainserver content ownership route', () => {
 
     expect(response?.status).toBe(404);
     expect(state.resolveResourceAccess).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['generic-items.generic-item', 'ConstructionSite', 404],
+    ['generic-items.generic-item', 'Job', 404],
+    ['generic-items.generic-item', 'UNREGISTERED', 200],
+    ['faq.faq', 'COCKPIT_CARD', 404],
+    ['faq.faq', 'FAQ', 200],
+  ] as const)(
+    'matches %s ownership to %s items through the generic type registry',
+    async (contentType, genericType, status) => {
+      state.getGenericItem.mockResolvedValueOnce({
+        id: 'generic-1',
+        dataProvider: { id: 'provider-source' },
+        genericType,
+      });
+
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(
+          `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/generic-1/authorization`
+        )
+      );
+
+      expect(response?.status).toBe(status);
+    }
+  );
+
+  it.each(['Voucher', 'Job'])(
+    'keeps %s items off the generic items ownership route even without their plugin',
+    async (genericType) => {
+      state.getGenericItem.mockResolvedValueOnce({
+        id: 'generic-1',
+        dataProvider: { id: 'provider-source' },
+        genericType,
+      });
+
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(
+          'https://studio.test/api/v1/mainserver/content-ownership/generic-items.generic-item/generic-1/authorization'
+        ),
+        { genericTypeOwnership: {} }
+      );
+
+      expect(response?.status).toBe(404);
+    }
+  );
+
+  it('treats a generic type as plain generic item when no installed plugin owns it', async () => {
+    state.getGenericItem.mockResolvedValueOnce({
+      id: 'generic-1',
+      dataProvider: { id: 'provider-source' },
+      genericType: 'FAQ',
+    });
+
+    const response = await dispatchSvaMainserverContentOwnershipRequest(
+      new Request(
+        'https://studio.test/api/v1/mainserver/content-ownership/generic-items.generic-item/generic-1/authorization'
+      ),
+      { genericTypeOwnership: {} }
+    );
+
+    expect(response?.status).toBe(200);
   });
 
   it('uses the Mainserver source id for projected projects', async () => {

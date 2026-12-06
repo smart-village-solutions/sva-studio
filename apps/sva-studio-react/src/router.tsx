@@ -2,7 +2,7 @@ import { studioAdminResources } from './lib/plugins';
 import { createRouter, type RootRoute } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { isMockAuthRuntimeProfile, parseRuntimeProfile } from '@sva/core';
-import { PLUGIN_ROUTE_SCOPE_HEADER_NAME, readSessionAccessSnapshot } from '@sva/plugin-sdk';
+import { PLUGIN_ROUTE_SCOPE_HEADER_NAME, readVerifiedSessionAccessSnapshot } from '@sva/plugin-sdk';
 import type { AppRouteFactory, RouteGuardUser } from '@sva/routing';
 import {
   createMockRouteGuardUser,
@@ -210,10 +210,9 @@ const loadScopedRouteGuardUser = async (
     }
     const activeOrganizationId = readActiveOrganizationId(await contextResponse.json());
     if (useSharedAccessSnapshot) {
-      const sharedAccess = readSessionAccessSnapshot();
+      const sharedAccess = readVerifiedSessionAccessSnapshot();
       if (
-        sharedAccess.isResolved &&
-        !sharedAccess.hasError &&
+        sharedAccess &&
         sharedAccess.subjectId === user.id &&
         sharedAccess.instanceId === user.instanceId &&
         sharedAccess.organizationId === (activeOrganizationId ?? null)

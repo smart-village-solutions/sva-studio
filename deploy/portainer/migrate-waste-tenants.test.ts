@@ -20,6 +20,7 @@ const emailReminderSettingsMigrationId = '20261018_01_add_waste_email_reminder_s
 const emailAddressRedactionMigrationId = '20261123_01_allow_waste_subscription_address_redaction';
 const cancellationMigrationId = '20261130_01_allow_waste_tour_pickup_cancellations';
 const wasteTourReviewMigrationId = '20261128_01_add_waste_tour_review';
+const emailReminderTimingMigrationId = '20261203_01_add_waste_email_reminder_timing';
 
 const namesFor = (instanceId: string) => ({
   appRole: `${instanceId}_app`,
@@ -91,9 +92,13 @@ describe('Waste-Tenant-Migration', () => {
   });
   it('contains the additive postal-code, tour-shift, collation, and source-revision contracts', () => {
     expect(validateWasteTenantMigrations(wasteTenantMigrations)).toBe(wasteTenantMigrations);
-    expect(wasteTenantMigrations).toHaveLength(11);
+    expect(wasteTenantMigrations).toHaveLength(12);
     const reviewMigration = wasteTenantMigrations.find(({ id }) => id === wasteTourReviewMigrationId);
-    expect(wasteTenantMigrations.at(-1)).toMatchObject({ id: cancellationMigrationId });
+    expect(wasteTenantMigrations.at(-2)).toMatchObject({ id: cancellationMigrationId });
+    const timingMigration = wasteTenantMigrations.at(-1);
+    expect(timingMigration).toMatchObject({ id: emailReminderTimingMigrationId });
+    expect(timingMigration?.statements.join('\n')).not.toMatch(/\b(?:DELETE|DROP|TRUNCATE|UPDATE)\b/u);
+    expect(timingMigration?.verification.sql).toContain('waste_email_reminder_subscription_items_timing_check');
     expect(reviewMigration).toMatchObject({ id: wasteTourReviewMigrationId });
     expect(reviewMigration?.statements.some((sql) => /^(?:DELETE|TRUNCATE|UPDATE)\b/u.test(sql.trim()))).toBe(false);
     const redactionMigration = wasteTenantMigrations.find(({ id }) => id === emailAddressRedactionMigrationId);

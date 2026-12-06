@@ -116,7 +116,6 @@ function CompletePublicWasteApp(props: Readonly<CompletePublicWasteAppProps>) {
         selection={props.selection}
         selectionSummary={props.selectionSummary}
         locationKey={props.calendarModel.locationKey}
-        fractionOptions={props.calendarModel.fractionOptions}
         selectedFractions={calendarFractions}
         calendarReminderOptions={props.calendarReminderOptions}
         reminderSignup={props.reminderSignup}

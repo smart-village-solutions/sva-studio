@@ -32,6 +32,7 @@ const emptySnapshot: SessionAccessSnapshot = {
 };
 
 let currentSnapshot: SessionAccessSnapshot = emptySnapshot;
+let revalidationPending = false;
 const listeners = new Set<() => void>();
 
 const arePermissionActionsEqual = (left: readonly string[], right: readonly string[]): boolean =>
@@ -42,7 +43,18 @@ const areRolesEqual = (left: readonly string[], right: readonly string[]): boole
 
 export const readSessionAccessSnapshot = (): SessionAccessSnapshot => currentSnapshot;
 
+// The rendered view keeps its snapshot while new route and action checks require verification.
+export const beginSessionAccessRevalidation = (): void => {
+  revalidationPending = true;
+};
+
+export const readVerifiedSessionAccessSnapshot = (): SessionAccessSnapshot | undefined =>
+  !revalidationPending && currentSnapshot.isResolved && !currentSnapshot.hasError
+    ? currentSnapshot
+    : undefined;
+
 export const publishSessionAccessSnapshot = (snapshot: PublishedSessionAccessSnapshot): void => {
+  revalidationPending = false;
   const unscopedPermissionActions = snapshot.unscopedPermissionActions ?? [];
   const hasError = snapshot.hasError ?? false;
   if (
@@ -87,6 +99,7 @@ export const subscribeSessionAccessSnapshot = (listener: () => void): (() => voi
 };
 
 export const invalidateSessionAccessSnapshot = (): void => {
+  revalidationPending = false;
   if (!currentSnapshot.isResolved && currentSnapshot.permissionActions.length === 0) return;
   currentSnapshot = {
     ...currentSnapshot,
@@ -103,6 +116,7 @@ export const invalidateSessionAccessSnapshot = (): void => {
 };
 
 export const resetSessionAccessSnapshot = (): void => {
+  revalidationPending = false;
   currentSnapshot = emptySnapshot;
   listeners.clear();
 };

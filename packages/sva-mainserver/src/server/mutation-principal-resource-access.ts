@@ -1,6 +1,7 @@
 import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverDataProviderAccess,
+  authorizeMainserverDataProviderAccessBatch,
   resolveEffectivePermissions,
 } from '@sva/auth-runtime/server';
 
@@ -12,66 +13,121 @@ import { selectMainserverActionAccessScopePermissions } from './mutation-princip
 
 export type MainserverResourceAccess = Readonly<Record<string, boolean>>;
 
-export const resolveMainserverResourceAccess = async (input: {
-  readonly actor: MainserverMutationActor;
-  readonly actions: readonly string[];
-  readonly contentId?: string;
-  readonly contentType: string;
-  readonly item: DataProviderBearingItem | undefined;
-  readonly requireAllScopeActions?: readonly string[];
-  readonly forceExactScopeActions?: readonly string[];
-}): Promise<MainserverResourceAccess> => {
-  const denied = Object.fromEntries(input.actions.map((action) => [action, false]));
+type AccessCheckedItem = Readonly<{
+  id: string;
+  dataProvider?: Readonly<{ id?: string }> | null;
+}>;
+
+type ResourceAccessScope = Readonly<{
+  actor: MainserverMutationActor;
+  actions: readonly string[];
+  contentType: string;
+  requireAllScopeActions?: readonly string[];
+  forceExactScopeActions?: readonly string[];
+}>;
+
+type ActorPermissions = Extract<
+  Awaited<ReturnType<typeof resolveEffectivePermissions>>,
+  { ok: true }
+>['permissions'];
+
+const denyAll = (actions: readonly string[]): MainserverResourceAccess =>
+  Object.fromEntries(actions.map((action) => [action, false]));
+
+const loadActorPermissions = async (
+  actor: MainserverMutationActor
+): Promise<ActorPermissions | undefined> => {
   const permissions = await resolveEffectivePermissions({
-    instanceId: input.actor.instanceId,
-    keycloakSubject: input.actor.keycloakSubject,
-    ...(input.actor.activeOrganizationId
-      ? { organizationId: input.actor.activeOrganizationId }
-      : {}),
+    instanceId: actor.instanceId,
+    keycloakSubject: actor.keycloakSubject,
+    ...(actor.activeOrganizationId ? { organizationId: actor.activeOrganizationId } : {}),
   });
-  if (!permissions.ok) return denied;
+  return permissions.ok ? permissions.permissions : undefined;
+};
 
-  const requireAllScopeActions = new Set(input.requireAllScopeActions ?? []);
-  const forceExactScopeActions = new Set(input.forceExactScopeActions ?? []);
+/** Builds the item-independent authorization context of one action, or `undefined` if it is denied upfront. */
+const buildActionContext = (
+  input: ResourceAccessScope,
+  permissions: ActorPermissions,
+  action: string
+) => {
+  const requireAllScope = input.requireAllScopeActions?.includes(action) === true;
+  const actionPermissions = requireAllScope
+    ? selectMainserverActionAccessScopePermissions(permissions, action, 'content', 'all')
+    : permissions;
+  if (requireAllScope && actionPermissions.length === 0) return undefined;
+  const { actor } = input;
+  return {
+    instanceId: actor.instanceId,
+    keycloakSubject: actor.keycloakSubject,
+    actorAccountId: actor.actorAccountId,
+    actingPrincipalType: actor.mutationPrincipalContext.actingPrincipalType,
+    credentialFingerprint: actor.mutationPrincipalContext.credentialFingerprint,
+    ...(actor.mutationPrincipalContext.contentAuthorPolicy
+      ? { contentAuthorPolicy: actor.mutationPrincipalContext.contentAuthorPolicy }
+      : {}),
+    ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
+    action,
+    contentType: input.contentType,
+    permissions: actionPermissions,
+    ...(input.forceExactScopeActions?.includes(action) ||
+    resolveStandardEditorPermissionScope(action) === 'organization'
+      ? { forceExactScopeAuthorization: true }
+      : {}),
+  };
+};
 
-  const dataProviderId = input.item?.dataProvider?.id?.trim() ?? '';
+const readDataProviderId = (item: AccessCheckedItem | undefined): string =>
+  item?.dataProvider?.id?.trim() ?? '';
+
+export const resolveMainserverResourceAccess = async (
+  input: ResourceAccessScope &
+    Readonly<{ contentId?: string; item: DataProviderBearingItem | undefined }>
+): Promise<MainserverResourceAccess> => {
+  const permissions = await loadActorPermissions(input.actor);
+  if (!permissions) return denyAll(input.actions);
+
   const decisions = await Promise.all(
     input.actions.map(async (action) => {
-      const actionPermissions = requireAllScopeActions.has(action)
-        ? selectMainserverActionAccessScopePermissions(
-            permissions.permissions,
-            action,
-            'content',
-            'all'
-          )
-        : permissions.permissions;
-      if (requireAllScopeActions.has(action) && actionPermissions.length === 0) {
-        return [action, false] as const;
-      }
+      const context = buildActionContext(input, permissions, action);
+      if (!context) return [action, false] as const;
       const decision = await authorizeMainserverDataProviderAccess({
-        instanceId: input.actor.instanceId,
-        keycloakSubject: input.actor.keycloakSubject,
-        actorAccountId: input.actor.actorAccountId,
-        actingPrincipalType: input.actor.mutationPrincipalContext.actingPrincipalType,
-        credentialFingerprint: input.actor.mutationPrincipalContext.credentialFingerprint,
-        ...(input.actor.mutationPrincipalContext.contentAuthorPolicy
-          ? { contentAuthorPolicy: input.actor.mutationPrincipalContext.contentAuthorPolicy }
-          : {}),
-        ...(input.actor.activeOrganizationId
-          ? { activeOrganizationId: input.actor.activeOrganizationId }
-          : {}),
-        action,
-        contentType: input.contentType,
+        ...context,
         contentId: input.contentId ?? input.item?.id,
-        permissions: actionPermissions,
-        dataProviderId,
-        ...(forceExactScopeActions.has(action) ||
-        resolveStandardEditorPermissionScope(action) === 'organization'
-          ? { forceExactScopeAuthorization: true }
-          : {}),
+        dataProviderId: readDataProviderId(input.item),
       });
       return [action, decision.allowed] as const;
     })
   );
   return Object.fromEntries(decisions);
+};
+
+/**
+ * List variant of `resolveMainserverResourceAccess`: returns the items for which every action is
+ * allowed. Actor permissions and bindings are loaded at most once per request, and only when an
+ * item needs them.
+ */
+export const filterMainserverItemsByResourceAccess = async <TItem extends AccessCheckedItem>(
+  input: ResourceAccessScope & Readonly<{ items: readonly TItem[] }>
+): Promise<TItem[]> => {
+  if (input.items.length === 0) return [];
+  const permissions = await loadActorPermissions(input.actor);
+  if (!permissions) return [];
+
+  const checks = [];
+  for (const action of input.actions) {
+    const context = buildActionContext(input, permissions, action);
+    if (!context) return [];
+    checks.push(context);
+  }
+  const decisions = await authorizeMainserverDataProviderAccessBatch({
+    checks,
+    targets: input.items.map((item) => ({
+      dataProviderId: readDataProviderId(item),
+      contentId: item.id,
+    })),
+  });
+  return input.items.filter((_, index) =>
+    decisions.every((checkDecisions) => checkDecisions[index]?.allowed === true)
+  );
 };

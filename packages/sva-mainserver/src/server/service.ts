@@ -15,19 +15,15 @@ import type {
   SvaMainserverSurveyListInput,
   SvaMainserverSaveCategoryInput,
 } from '../types.js';
-import { createSvaMainserverService } from './service-internals/service-factory.js';
+import { getDefaultService } from './service-internals/service-factory.js';
 import type { VoucherInput } from '../types-vouchers.js';
-export { createSvaMainserverService } from './service-internals/service-factory.js';
+export {
+  createSvaMainserverService,
+  resetSvaMainserverServiceState,
+} from './service-internals/service-factory.js';
 export type { SvaMainserverServiceOptions } from './service-internals/service-factory.js';
 
-let defaultService: ReturnType<typeof createSvaMainserverService> | null = null;
-
-const getDefaultService = () => {
-  defaultService ??= createSvaMainserverService();
-  return defaultService;
-};
-
-type DefaultService = ReturnType<typeof createSvaMainserverService>;
+type DefaultService = ReturnType<typeof getDefaultService>;
 export const getSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['getConstructionSite']>
 ) => getDefaultService().getConstructionSite(...args);
@@ -43,7 +39,6 @@ export const writeSvaMainserverConstructionSite = (
 export const recoverSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['recoverConstructionSite']>
 ) => getDefaultService().recoverConstructionSite(...args);
-
 export const getSvaMainserverJob = (...args: Parameters<DefaultService['getJob']>) =>
   getDefaultService().getJob(...args);
 export const listSvaMainserverJobCandidates = (
@@ -91,10 +86,6 @@ export const writeSvaMainserverVoucher = (
     siblingIdentities?: Readonly<Record<string, string>>;
   }
 ) => getDefaultService().writeVoucher(input);
-
-export const resetSvaMainserverServiceState = (): void => {
-  defaultService = null;
-};
 
 export const getSvaMainserverConnectionStatus = (input: SvaMainserverConnectionInput) =>
   getDefaultService().getConnectionStatus(input);
@@ -191,6 +182,10 @@ export const deleteSvaMainserverEvent = (
 export const listSvaMainserverPoi = (
   input: SvaMainserverConnectionInput & SvaMainserverListQuery
 ) => getDefaultService().listPoi(input);
+
+export const listSvaMainserverStationPoiOptions = (
+  input: Parameters<DefaultService['listStationPoiOptions']>[0]
+) => getDefaultService().listStationPoiOptions(input);
 
 export const listSvaMainserverGenericItems = (
   input: SvaMainserverConnectionInput & SvaMainserverListQuery
@@ -296,15 +291,12 @@ export const listSvaMainserverWasteSyncSnapshot = (input: SvaMainserverConnectio
 export const createSvaMainserverWastePickupTimes = (
   input: SvaMainserverConnectionInput & { readonly items: readonly SvaMainserverWasteSyncItem[] }
 ) => getDefaultService().createWastePickupTimes(input);
-
 export const deleteSvaMainserverWastePickupTimes = (
   input: SvaMainserverConnectionInput & { readonly items: readonly SvaMainserverWasteSyncItem[] }
 ) => getDefaultService().deleteWastePickupTimes(input);
-
 export const verifySvaMainserverJobDeleted = (
   ...args: Parameters<DefaultService['verifyJobDeleted']>
 ) => getDefaultService().verifyJobDeleted(...args);
-
 export const listSvaMainserverAppConfiguration: DefaultService['listAppConfiguration'] = (
   ...args
 ) => getDefaultService().listAppConfiguration(...args);
@@ -315,3 +307,9 @@ export const changeSvaMainserverAppConfigurationVariant: DefaultService['changeA
 export const saveSvaMainserverAppConfiguration: DefaultService['saveAppConfiguration'] = (
   ...args
 ) => getDefaultService().saveAppConfiguration(...args);
+export const listSvaMainserverStaticPages: DefaultService['listStaticPages'] = (...args) =>
+  getDefaultService().listStaticPages(...args);
+export const getSvaMainserverStaticPage: DefaultService['getStaticPage'] = (...args) =>
+  getDefaultService().getStaticPage(...args);
+export const mutateSvaMainserverStaticPage: DefaultService['mutateStaticPage'] = (...args) =>
+  getDefaultService().mutateStaticPage(...args);

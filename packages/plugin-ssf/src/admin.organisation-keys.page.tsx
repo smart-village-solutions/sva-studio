@@ -1,6 +1,8 @@
+import { SsfFieldHelp } from './admin.field-help.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  Checkbox,
   StudioFormSummary,
   StudioOverviewPageTemplate,
   StudioSection,
@@ -19,30 +21,44 @@ function KeyHistory({ editor }: { editor: OrganisationKeyEditor }) {
   const pt = usePluginTranslation('ssf');
   const { list, pending, submission, task, create, reload } = editor;
   return (
-    <StudioSection title={pt('keys.history')}>
-      {list ? (
-        <>
-          {!list.activeKeyId && <p>{pt('keys.noActive')}</p>}
-          <ul>
-            {list.keys.map((k) => (
-              <li key={k.keyId}>
-                {pt('keys.version')} {k.version} · {pt('keys.states.' + k.state)} ·{' '}
-                <code>{k.fingerprint}</code>
-              </li>
-            ))}
-          </ul>
-          {!pending && !submission && (
-            <Button disabled={task.busy} onClick={() => void create()}>
-              {pt(list.activeKeyId ? 'keys.replace' : 'keys.create')}
-            </Button>
-          )}
-        </>
-      ) : (
-        <Button disabled={task.busy} onClick={() => void reload()}>
-          {pt(task.busy ? 'status.loading' : 'keys.reload')}
-        </Button>
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <StudioSection
+        className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        title={pt('keys.history')}
+      >
+        <p className="text-sm text-muted-foreground">
+          <SsfFieldHelp hint="keyVersions" />
+        </p>
+        {list ? (
+          <>
+            {!list.activeKeyId && <p>{pt('keys.noActive')}</p>}
+            <ul className="space-y-2 break-all">
+              {list.keys.map((k) => (
+                <li key={k.keyId}>
+                  {pt('keys.version')} {k.version} · {pt('keys.states.' + k.state)} ·{' '}
+                  <code>{k.fingerprint}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <Button disabled={task.busy} onClick={() => void reload()}>
+            {pt(task.busy ? 'status.loading' : 'keys.reload')}
+          </Button>
+        )}
+      </StudioSection>
+      {list && !pending && !submission && (
+        <StudioSection
+          title={pt(list.activeKeyId ? 'keys.replace' : 'keys.create')}
+          className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+        >
+          <p>{pt('keys.custodyNotice')}</p>
+          <Button disabled={task.busy} onClick={() => void create()}>
+            {pt(list.activeKeyId ? 'keys.replace' : 'keys.create')}
+          </Button>
+        </StudioSection>
       )}
-    </StudioSection>
+    </div>
   );
 }
 
@@ -62,7 +78,10 @@ function CustodyPanel({ editor }: { editor: OrganisationKeyEditor }) {
   } = editor;
   if (!pending) return null;
   return (
-    <StudioSection title={pt('keys.custody')}>
+    <StudioSection
+      title={pt('keys.custody')}
+      className="rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+    >
       <p>{pt('keys.custodyNotice')}</p>
       <p>
         {pt('keys.version')} {pending.id.version} · <code>{pending.id.fingerprint}</code>
@@ -76,8 +95,7 @@ function CustodyPanel({ editor }: { editor: OrganisationKeyEditor }) {
         </Button>
       </div>
       <label>
-        <input
-          type="checkbox"
+        <Checkbox
           checked={saved}
           disabled={task.busy || !exported}
           onChange={(e) => setSaved(e.target.checked)}

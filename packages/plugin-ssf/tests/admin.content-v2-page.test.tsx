@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SsfTenantContentV2Page } from '../src/admin.content-v2-tenant-page.js';
 import { SsfSystemContentV2Page } from '../src/admin.content-v2-page.js';
 import { SsfContentConflictError, SsfRecordingPolicyConflictError } from '../src/admin-api.js';
@@ -271,16 +271,28 @@ describe('SSF independently saved administration pages', () => {
     expect(screen.queryByRole('checkbox', { name: 'v2.recording.enabled' })).toBeNull();
   });
 
-  it('offers root technical settings without a tenant activation control', async () => {
+  it('validates and saves the timestamp authority in the installation editor', async () => {
     render(<SsfSystemContentV2Page page="default-configuration" />);
     await screen.findByRole('tab', { name: 'administration.sections.retention' });
     clickTab('administration.sections.retention');
     expect(screen.getByRole('spinbutton', { name: 'v2.recording.retentionHours' })).toBeTruthy();
-    expect(
-      screen.getByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })
-    ).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'v2.recording.enabled' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'v2.dashboardHeadline' })).toBeNull();
+
+    const url = screen.getByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' });
+    const save = screen.getByRole('button', { name: 'actions.save' });
+    fireEvent.change(url, { target: { value: 'http://tsa.example.org' } });
+    fireEvent.click(save);
+    await screen.findByText('v2.recording.enterHttpsTimestampUrl');
+    expect(url.getAttribute('aria-invalid')).toBe('true');
+    expect(api.writeSystem).not.toHaveBeenCalled();
+
+    fireEvent.change(url, { target: { value: 'https://tsa.example.org' } });
+    fireEvent.click(save);
+    await screen.findByText('status.saved');
+    expect(api.writeSystem.mock.calls[0]?.[0]).toMatchObject({
+      runtimeTemplate: { recording: { timestampAuthorityUrl: 'https://tsa.example.org' } },
+    });
   });
 
   it('distinguishes load failures from an unconfigured template on Overview', async () => {
@@ -342,11 +354,23 @@ describe('SSF independently saved administration pages', () => {
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="overview" canManage={false} />);
     await screen.findByText('v2.recording.effectiveRetention: 48');
+    for (const page of ['appearance', 'languages', 'recordings', 'feedback']) {
+      expect(
+        screen
+          .getByRole('link', { name: `administration.overviewLinks.${page}` })
+          .getAttribute('href')
+      ).toBe(`/plugins/ssf/${page}`);
+    }
   });
 
-  it('keeps tenant activation off independently of a root enabled value and rejects incomplete activation', async () => {
+  it('explains incomplete activation and lets the user complete the policy and save', async () => {
     const view = tenantView();
-    view.runtimeTemplate.recording = { enabled: true, retentionHours: 720 };
+    view.runtimeTemplate.recording = {
+      enabled: true,
+      retentionHours: 720,
+      timestampAuthorityUrl: 'https://tsa.example.org',
+    };
+    api.writeTenant.mockImplementation(async (overrides) => ({ ...view, overrides }));
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="recordings" canManage />);
     const enabled = (await screen.findByRole('checkbox', {
@@ -355,9 +379,120 @@ describe('SSF independently saved administration pages', () => {
     expect(enabled.checked).toBe(false);
     fireEvent.click(enabled);
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
-    await screen.findByText('v2.invalid');
+    const summary = await screen.findByRole('alert');
+    expect(within(summary).getByText('v2.recording.policyInvalid')).toBeTruthy();
+    expect(within(summary).getByText('v2.recording.legalBasis')).toBeTruthy();
+    expect(api.writeTenant).not.toHaveBeenCalled();
+
+    const legalBasis = screen.getByRole('combobox', {
+      name: 'v2.recording.legalBasis',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(legalBasis));
+    expect(legalBasis.getAttribute('aria-invalid')).toBe('true');
+    const choices = {
+      legalBasis: 'consent',
+      signature: 'off',
+      idCheck: 'off',
+    };
+    for (const [field, value] of Object.entries(choices)) {
+      fireEvent.change(screen.getByRole('combobox', { name: `v2.recording.${field}` }), {
+        target: { value },
+      });
+    }
+    clickTab('administration.sections.retention');
+    fireEvent.change(
+      screen.getByRole('spinbutton', {
+        name: 'v2.recording.auditRetentionHours',
+      }),
+      {
+        target: { value: '720' },
+      }
+    );
+    expect(screen.queryByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+    await screen.findByText('status.saved');
+    expect(api.writeTenant).toHaveBeenCalledExactlyOnceWith(
+      {
+        recording: {
+          ...choices,
+          enabled: true,
+          auditRetentionHours: 720,
+        },
+      },
+      revision
+    );
+  });
+
+  it('directs the tenant to installation administration when the timestamp authority is missing', async () => {
+    const view = tenantView();
+    view.runtimeTemplate.recording = {
+      legalBasis: 'consent', signature: 'off', idCheck: 'off', verificationRequired: false,
+      recoveryMode: 'standard', auditRetentionHours: 720,
+    };
+    api.readTenant.mockResolvedValue(view);
+    render(<SsfTenantContentV2Page page="recordings" canManage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'v2.recording.enabled' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+
+    const summary = await screen.findByRole('alert');
+    expect(within(summary).getByText(/configureTimestampAuthority/u)).toBeTruthy();
+    clickTab('administration.sections.retention');
+    expect(screen.queryByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })).toBeNull();
     expect(api.writeTenant).not.toHaveBeenCalled();
   });
+
+  it.each([720, 24])(
+    'validates inherited audit retention of %i hours on activation',
+    async (auditRetentionHours) => {
+      const view = tenantView();
+      view.runtimeTemplate.recording = {
+        legalBasis: 'consent',
+        signature: 'off',
+        idCheck: 'off',
+        verificationRequired: false,
+        recoveryMode: 'standard',
+        timestampAuthorityUrl: 'https://tsa.example.org',
+        auditRetentionHours,
+        retentionHours: auditRetentionHours,
+      };
+      api.readTenant.mockResolvedValue(view);
+      api.writeTenant.mockImplementation(async (overrides) => ({
+        ...view,
+        overrides,
+      }));
+      render(<SsfTenantContentV2Page page="recordings" canManage />);
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'v2.recording.enabled' }));
+      if (auditRetentionHours < 720) {
+        clickTab('administration.sections.retention');
+        fireEvent.change(
+          screen.getByRole('spinbutton', {
+            name: 'v2.recording.retentionHours',
+          }),
+          {
+            target: { value: '720' },
+          }
+        );
+        clickTab('administration.sections.settings');
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+      if (auditRetentionHours === 720) {
+        await screen.findByText('status.saved');
+        expect(api.writeTenant).toHaveBeenCalledExactlyOnceWith(
+          { recording: { enabled: true } },
+          revision
+        );
+      } else {
+        const summary = await screen.findByRole('alert');
+        expect(within(summary).getByText(/auditMinimum/u)).toBeTruthy();
+        const audit = screen.getByRole('spinbutton', {
+          name: 'v2.recording.auditRetentionHours',
+        });
+        await waitFor(() => expect(document.activeElement).toBe(audit));
+        expect(audit.getAttribute('aria-invalid')).toBe('true');
+        expect(api.writeTenant).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   it('resets only tenant retention while preserving explicit activation', async () => {
     const view = tenantView();
@@ -371,17 +506,146 @@ describe('SSF independently saved administration pages', () => {
       timestampAuthorityUrl: 'https://tsa.example.org',
       auditRetentionHours: 8760,
     };
-    view.overrides = { recording: { enabled: true, retentionHours: 24 } };
+    const legacyUrl = 'https://legacy-tsa.example.org';
+    view.overrides = {
+      recording: { enabled: true, retentionHours: 24, timestampAuthorityUrl: legacyUrl, recoveryMode: 'enhanced', verificationRequired: true },
+    };
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="recordings" canManage />);
     await screen.findByRole('tab', { name: 'administration.sections.retention' });
+    expect(screen.queryByRole('combobox', { name: 'v2.recording.recoveryMode' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'v2.recording.verificationRequired' })).toBeNull();
     clickTab('administration.sections.retention');
+    const evidence = within(screen.getByRole('group', { name: 'v2.recording.evidenceGroup' }));
+    expect(
+      evidence.queryByRole('textbox', { name: 'v2.recording.timestampAuthorityUrl' })
+    ).toBeNull();
+    expect(
+      evidence.getByRole('spinbutton', { name: 'v2.recording.auditRetentionHours' })
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('spinbutton', { name: 'v2.recording.retentionHours' })
+        .getAttribute('aria-describedby')
+    ).toContain('ssf-v2-recording-retention-description');
+    expect(screen.getByText('v2.recording.effectiveRetention: 24')).toBeTruthy();
+    expect(screen.getByText('administration.retentionAfterReset: 48')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'v2.recording.resetRetention' }));
+    expect(screen.getByText('v2.recording.effectiveRetention: 24')).toBeTruthy();
+    expect(screen.getByText('administration.retentionDraft: 48')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() =>
-      expect(api.writeTenant).toHaveBeenCalledWith({ recording: { enabled: true } }, revision)
+      expect(api.writeTenant).toHaveBeenCalledWith(
+        { recording: { enabled: true, timestampAuthorityUrl: legacyUrl, recoveryMode: 'enhanced', verificationRequired: true } },
+        revision
+      )
     );
   });
+
+  it('previews an inactive template language without enabling it and links only after a saved activation', async () => {
+    const view = tenantView();
+    const guest = view.runtimeTemplate.guestLanguages[1];
+    assert.isDefined(guest);
+    guest.guest.explanationHtml = '<p>Already <strong>translated</strong> &amp; ready</p>';
+    guest.feedback.headline = 'Guest questionnaire';
+    view.overrides = { guestLanguages: [{ locale: guest.locale, enabled: false }] };
+    api.readTenant.mockResolvedValue(view);
+    api.writeTenant.mockImplementation(async (overrides) => ({ ...view, overrides }));
+    render(<SsfTenantContentV2Page page="languages" canManage />);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `administration.viewTemplate · ${guest.nativeName}`,
+      })
+    );
+    expect(screen.getByText('Already translated & ready')).toBeTruthy();
+    expect(screen.getByText('Guest questionnaire')).toBeTruthy();
+    const activeLanguage = view.runtimeTemplate.guestLanguages[0];
+    assert.isDefined(activeLanguage);
+    expect(
+      screen.getByRole('heading', {
+        name: `administration.languageDetails · ${activeLanguage.staffName} (${activeLanguage.locale})`,
+      })
+    ).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(api.writeTenant).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: `${guest.nativeName} (${guest.locale})` })
+    );
+    expect(screen.getByRole('textbox', { name: 'v2.nativeName' })).toHaveProperty(
+      'value',
+      guest.nativeName
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+    await screen.findByText('status.saved');
+    for (const page of ['appearance', 'feedback']) {
+      expect(
+        screen.getByRole('link', { name: `administration.guestLinks.${page}` }).getAttribute('href')
+      ).toBe(`/plugins/ssf/${page}#guest=${guest.locale}`);
+    }
+    expect(api.writeTenant).toHaveBeenCalledWith({}, revision);
+  });
+
+  it.each(['appearance', 'feedback'] as const)(
+    'opens the saved guest locale in %s and falls back for an unavailable locale',
+    async (page) => {
+      try {
+        window.history.replaceState(null, '', '#guest=tr');
+        const { unmount } = render(<SsfTenantContentV2Page page={page} canManage={false} />);
+        expect(
+          await screen.findByRole('tab', { name: 'administration.sections.guests', selected: true })
+        ).toBeTruthy();
+        expect(
+          screen.getByRole('combobox', { name: 'administration.languageVersion' })
+        ).toHaveProperty('value', 'tr');
+        expect(screen.queryByRole('button', { name: 'actions.save' })).toBeNull();
+        unmount();
+        window.history.replaceState(null, '', '#guest=missing');
+        render(<SsfTenantContentV2Page page={page} canManage={false} />);
+        expect(
+          await screen.findByRole('tab', {
+            name:
+              page === 'appearance'
+                ? 'administration.sections.appearance'
+                : 'administration.sections.staff',
+            selected: true,
+          })
+        ).toBeTruthy();
+      } finally {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }
+  );
+
+  it.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])(
+    'shows recording destinations for manage=%s and transfer=%s',
+    async (canManage, canTransfer) => {
+      render(
+        <SsfTenantContentV2Page page="recordings" canManage={canManage} canTransfer={canTransfer} />
+      );
+      await screen.findByRole('tab', { name: 'administration.sections.settings' });
+      expect(!!screen.queryByRole('link', { name: 'administration.pages.organisation-keys' })).toBe(
+        canManage
+      );
+      expect(!!screen.queryByRole('link', { name: 'administration.pages.access-transfers' })).toBe(
+        canTransfer
+      );
+      expect(!!screen.queryByRole('button', { name: 'actions.save' })).toBe(canManage);
+      if (canManage) {
+        fireEvent.click(screen.getByRole('checkbox', { name: 'v2.recording.enabled' }));
+        expect(screen.queryAllByRole('link')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('button', { name: 'actions.discard' }));
+        expect(
+          screen.getByRole('link', { name: 'administration.pages.organisation-keys' })
+        ).toBeTruthy();
+      }
+    }
+  );
 
   it('keeps incomplete recording rows attached to their drafts and saves all surviving locales', async () => {
     const view = tenantView();
@@ -709,10 +973,25 @@ describe('SSF independently saved administration pages', () => {
       wording
         .getAllByLabelText('v2.legalTexts.headline')
         .find((node) => !node.closest('[hidden]'))!;
+    const consentGroup = visibleHeadline().closest('details');
+    assert.isNotNull(consentGroup);
+    consentGroup.open = true;
     fireEvent.change(visibleHeadline(), { target: { value: '' } });
+    fireEvent.click(wording.getByRole('button', { name: 'v2.recording.toPrompts' }));
+    expect(document.activeElement).toBe(
+      wording.getByRole('region', { name: 'administration.recordingWording' })
+    );
+    fireEvent.click(wording.getByRole('button', { name: 'v2.legalTexts.toReleases' }));
+    expect(document.activeElement).toBe(
+      wording.getByRole('region', { name: 'v2.legalTexts.title' })
+    );
+    expect(visibleHeadline()).toHaveProperty('value', '');
+    expect(api.writeSystem).not.toHaveBeenCalled();
+    consentGroup.open = false;
     const save = screen.getByRole('button', { name: 'actions.save' });
     fireEvent.click(save);
     await waitFor(() => expect(document.activeElement).toHaveProperty('value', ''));
+    expect(consentGroup.open).toBe(true);
     const selector = wording.getByRole('combobox', { name: 'administration.languageVersion' });
     fireEvent.change(selector, { target: { value: 'en' } });
     fireEvent.change(visibleHeadline(), { target: { value: 'English edit' } });
@@ -741,6 +1020,14 @@ describe('SSF independently saved administration pages', () => {
       target: { value: 'ar' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'v2.legalTexts.addLanguage' }));
+    expect(screen.getByRole('combobox', { name: 'administration.languageVersion' })).toHaveProperty(
+      'value',
+      'ar'
+    );
+    expect(screen.getByRole('combobox', { name: 'v2.legalTexts.sourceLocale' })).toHaveProperty(
+      'value',
+      'de-DE'
+    );
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() => expect(api.writeSystem).toHaveBeenCalled());
     const next = api.writeSystem.mock.calls[0]?.[0].runtimeTemplate;
@@ -777,20 +1064,30 @@ describe('passphrase file administration', () => {
     api.writeSystem.mockImplementation(async (input) => ({ ...rootView(), ...input }));
   });
   it('saves an explicit installation default with a translated label and warning', async () => {
+    const view = rootView();
+    view.runtimeTemplate.recording = { recoveryMode: 'enhanced', verificationRequired: false };
+    api.readSystem.mockResolvedValue(view);
     render(<SsfSystemContentV2Page page="default-configuration" />);
     await screen.findByRole('tab', { name: 'administration.sections.settings' });
     clickTab('administration.sections.settings');
     const toggle = await screen.findByRole('checkbox', {
       name: 'v2.recording.passphraseFileEnabled',
     });
+    expect(screen.queryByRole('combobox', { name: 'v2.recording.recoveryMode' })).toBeNull();
+    const checks = within(screen.getByRole('group', { name: 'v2.recording.identityGroup' }));
+    expect(checks.getByRole('combobox', { name: 'v2.recording.idCheck' })).toBeTruthy();
+    expect(checks.getByRole('combobox', { name: 'v2.recording.signature' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'v2.recording.verificationRequired' })).toBeNull();
     expect(toggle).toHaveProperty('checked', false);
     expect(screen.getByText('v2.recording.passphraseFileNotice')).toBeTruthy();
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() => expect(api.writeSystem).toHaveBeenCalled());
-    expect(api.writeSystem.mock.calls[0]?.[0].runtimeTemplate.recording.passphraseFileEnabled).toBe(
-      true
-    );
+    expect(api.writeSystem.mock.calls[0]?.[0].runtimeTemplate.recording).toMatchObject({
+      passphraseFileEnabled: true,
+      recoveryMode: 'enhanced',
+      verificationRequired: false,
+    });
     expect(api.writeSystem.mock.calls[0]?.[1]).toBe(revision);
   });
   it.each([true, false])(
@@ -836,6 +1133,26 @@ describe('passphrase file administration', () => {
       await waitFor(() => expect(api.writeTenant).toHaveBeenLastCalledWith({}, revision));
     }
   );
+  it.each(['signature', 'idCheck'])(
+    'opens field help for the read-only %s without editing the policy',
+    async (key) => {
+      render(<SsfTenantContentV2Page page="recordings" canManage={false} />);
+      const field = await screen.findByRole('combobox', { name: `v2.recording.${key}` });
+      expect(field).toHaveProperty('disabled', true);
+      const description = document.getElementById(field.getAttribute('aria-describedby')!);
+      expect(description?.textContent).toContain(`fieldHelp.hints.${key}`);
+      const trigger = within(description!).getByRole('button', { name: 'fieldHelp.open' });
+      trigger.focus();
+      fireEvent.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: `v2.recording.${key}` });
+      expect(within(dialog).getByText(`fieldHelp.details.${key}`)).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'fieldHelp.close' }));
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(api.writeTenant).not.toHaveBeenCalled();
+    }
+  );
+
   it('keeps the passphrase policy disabled for read-only tenant users', async () => {
     api.readTenant.mockResolvedValue(tenantView());
     render(<SsfTenantContentV2Page page="recordings" canManage={false} />);

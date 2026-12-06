@@ -129,8 +129,8 @@ vi.mock('../i18n', async (importOriginal) => ({
       ? 'SVA Studio'
       : key === 'home.branding.kasselDialog.title'
         ? activeLocaleMock.value === 'de'
-          ? 'Kassel DIALOG'
-          : 'Kassel DIALOG EN'
+          ? 'KasselDIALOG'
+          : 'KasselDIALOG EN'
         : key,
 }));
 
@@ -362,7 +362,7 @@ describe('root route document', () => {
           studioParentDomain: 'dialog.kassel.de',
         },
       }).meta
-    ).toContainEqual({ title: 'Kassel DIALOG' });
+    ).toContainEqual({ title: 'KasselDIALOG' });
   });
 
   it('publishes the server-resolved plugin route scope for hydration', () => {
@@ -465,7 +465,7 @@ describe('root route document', () => {
     );
 
     await waitFor(() => {
-      expect(document.title).toBe('content.page.title | Kassel DIALOG');
+      expect(document.title).toBe('content.page.title | KasselDIALOG');
     });
   });
 
@@ -492,7 +492,7 @@ describe('root route document', () => {
     fireEvent.click(localeSwitch);
 
     await waitFor(() => {
-      expect(document.title).toBe('content.page.title | Kassel DIALOG EN');
+      expect(document.title).toBe('content.page.title | KasselDIALOG EN');
       expect(document.activeElement).toBe(localeSwitch);
     });
   });

@@ -3,6 +3,7 @@
     "pluginId": "app-translations",
     "sourceType": "workspace",
     "enabled": true,
+    "legacyActivationVersion": "0.0.2",
     "sourceRef": "packages/plugin-app-translations"
   },
   {
@@ -52,6 +53,12 @@
     "sourceType": "workspace",
     "enabled": true,
     "sourceRef": "packages/plugin-faq"
+  },
+  {
+    "pluginId": "static-pages",
+    "sourceType": "workspace",
+    "enabled": true,
+    "sourceRef": "packages/plugin-static-pages"
   },
   {
     "pluginId": "cockpit",
@@ -105,14 +112,12 @@
     "pluginId": "notifications",
     "sourceType": "workspace",
     "enabled": false,
-    "availability": "in-development",
     "sourceRef": "packages/plugin-notifications"
   },
   {
     "pluginId": "assistant",
     "sourceType": "workspace",
     "enabled": false,
-    "availability": "in-development",
     "sourceRef": "packages/plugin-assistant"
   },
   {
@@ -126,7 +131,16 @@
     "sourceType": "installed-distribution",
     "enabled": true,
     "sourceRef": "@sva/plugin-application-workspace",
-    "distribution": "studio"
+    "releaseRepository": "smart-village-solutions/sva-studio_plugin-application-overview",
+    "distribution": "studio",
+    "releaseEvidence": {
+      "version": "0.0.2",
+      "tag": "v0.0.2",
+      "artifact": "plugin-release-package",
+      "asset": "sva-plugin-application-workspace-0.0.2.tgz",
+      "commit": "6eed4013a685c2b6ac2c9ae452ba464873956eff",
+      "runId": "47055444686"
+    }
   },
   {
     "pluginId": "ivcampus",

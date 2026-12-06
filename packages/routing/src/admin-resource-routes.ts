@@ -15,7 +15,11 @@ import {
   toAdminRoutePath,
 } from './admin-resource-route-paths.js';
 import { createAccountUiRouteGuard, type AccountUiRouteGuardKey } from './account-ui.routes.js';
-import { normalizeContentAdminResourceListSearch } from './admin-resource-search-params.js';
+import {
+  collectContentListSearchParams,
+  normalizeContentAdminResourceListSearch,
+  type ContentListSearchParamsByType,
+} from './admin-resource-search-params.js';
 import type { AppRouteBindings, AppRouteFactory } from './app.routes.shared.js';
 import { createAdminResourceRouteDocumentation } from './admin-resource-route-documentation.js';
 import type { RoutingDiagnosticsHook } from './diagnostics.js';
@@ -134,7 +138,8 @@ const createHistoryRouteDefinition = (
 const createListRouteDefinition = (
   resource: AdminResourceDefinition,
   resolvedBindings: AdminResourceBindingResolver,
-  basePath: string
+  basePath: string,
+  searchParamsByType: ContentListSearchParamsByType
 ): UiRouteDefinition => ({
   binding: resolvedBindings.list,
   resource,
@@ -142,7 +147,8 @@ const createListRouteDefinition = (
   path: basePath,
   routeKind: 'list',
   validateSearch: resource.capabilities?.list
-    ? (search: Record<string, unknown>) => normalizeContentAdminResourceListSearch(resource, search)
+    ? (search: Record<string, unknown>) =>
+        normalizeContentAdminResourceListSearch(resource, search, searchParamsByType)
     : undefined,
 });
 
@@ -153,8 +159,9 @@ const shouldExposeAdminResourceListRoute = (resource: AdminResourceDefinition): 
 const createAdminResourceRouteDefinitions = (
   bindings: AppRouteBindings,
   resources: readonly AdminResourceDefinition[]
-): readonly UiRouteDefinition[] =>
-  withCoreContentAdminResource(resources).flatMap((resource) => {
+): readonly UiRouteDefinition[] => {
+  const searchParamsByType = collectContentListSearchParams(resources);
+  return withCoreContentAdminResource(resources).flatMap((resource) => {
     const resolvedBindings = getAdminResourceBindings(bindings, resource);
     const basePath = toAdminRoutePath(resource.basePath);
     const detailBindingKey = resolveBindingKey(bindings, resource, 'detail', resource.views.detail.bindingKey);
@@ -163,7 +170,7 @@ const createAdminResourceRouteDefinitions = (
 
     return [
       ...(shouldExposeAdminResourceListRoute(resource)
-        ? [createListRouteDefinition(resource, resolvedBindings, basePath)]
+        ? [createListRouteDefinition(resource, resolvedBindings, basePath, searchParamsByType)]
         : []),
       {
         binding: resolvedBindings.create,
@@ -182,6 +189,7 @@ const createAdminResourceRouteDefinitions = (
       ...createHistoryRouteDefinition(resolvedBindings.history, resource, detailPath),
     ] as const;
   });
+};
 
 export const collectAdminResourceRouteDocumentationPages = (
   bindings: AppRouteBindings,

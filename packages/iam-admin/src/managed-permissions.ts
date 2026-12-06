@@ -22,9 +22,13 @@ const RECORD_ACCESS_SCOPES = iamRolePermissionAssignmentScopes;
 const ROOT_ONLY_PERMISSION_KEYS = ['instance.registry.manage'] as const satisfies readonly string[];
 const ROOT_ONLY_PERMISSION_KEY_SET: ReadonlySet<string> = new Set(ROOT_ONLY_PERMISSION_KEYS);
 const INSTANCE_REGISTRY_PERMISSION_DESCRIPTION = 'Manage instance registry and provisioning';
-const RECORD_SCOPED_PERMISSION_KEYS = standardEditorPermissionKeys.filter(
-  (key) => resolveStandardEditorPermissionScope(key) === 'organization'
-);
+const RECORD_SCOPED_PERMISSION_KEYS = [
+  ...standardEditorPermissionKeys.filter(
+    (key) => resolveStandardEditorPermissionScope(key) === 'organization'
+  ),
+  'static-pages.update',
+  'static-pages.delete',
+];
 const RECORD_SCOPED_PERMISSION_KEY_SET: ReadonlySet<string> = new Set(
   RECORD_SCOPED_PERMISSION_KEYS
 );

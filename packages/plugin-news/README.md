@@ -81,7 +81,6 @@ Vorhandene Targets:
 - `lint`: ESLint für Quellcode und Tests
 - `test:unit`: Vitest-Ausführung für die Paket-Tests
 - `test:coverage`: Vitest mit Coverage-Ausgabe
-- `test:integration`: Platzhalter-Target ohne konfigurierte Integrationstests
 
 Die paketlokale Testkonfiguration liegt in [`vitest.config.ts`](./vitest.config.ts) und nutzt `happy-dom` mit Aliasen auf Workspace-Quellpakete.
 

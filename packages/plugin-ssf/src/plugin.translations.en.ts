@@ -1,61 +1,14 @@
+import { fieldHelpEn } from './field-help.translations.en.js';
+import { administrationTranslationsEn } from './administration.translations.en.js';
 import { recordingKeyTranslationsEn } from './recording-key.translations.en.js';
 
 /** English SSF interface resources. */
 export const en = {
   ssf: {
+    fieldHelp: fieldHelpEn,
     ...recordingKeyTranslationsEn,
     readiness: { login: 'SSF login and tenant ready' },
-    administration: {
-      templateRequired: 'This page requires an existing valid SSF template.',
-      newLanguageContent: 'Required content for the new language',
-      newLanguageContentHint:
-        'The new language needs complete initial content. After saving, edit this content under Default content.',
-
-      pages: {
-        'organisation-keys': 'Organisation keys',
-        'access-transfers': 'Manage recording access',
-
-        overview: 'Overview',
-        appearance: 'Appearance and content',
-        languages: 'Languages',
-        recordings: 'Recordings',
-        feedback: 'Feedback',
-        'installation-overview': 'Installation overview',
-        'default-configuration': 'Default configuration',
-        'default-content': 'Default content',
-      },
-      descriptions: {
-        overview: 'Saved configuration and links to its editing pages.',
-        appearance: 'Manage branding and staff and guest content.',
-        languages:
-          'Configure the staff language and offered guest languages. This does not change installed translation models.',
-        recordings: 'Manage recording settings, retention and consent wording.',
-        feedback: 'Edit existing feedback forms for staff and guests.',
-        'installation-overview': 'Saved installation configuration and tenant defaults.',
-        'default-configuration': 'Configure language and recording defaults for tenants.',
-        'default-content': 'Manage installation content separately from tenant template content.',
-      },
-      sections: {
-        appearance: 'Appearance',
-        staff: 'Staff',
-        guests: 'Guests',
-        settings: 'Settings',
-        retention: 'Retention and technical settings',
-        wording: 'Consent and releases',
-        languages: 'Languages',
-        feedback: 'Feedback',
-      },
-      languageVersion: 'Language version',
-      unfinishedLanguage: 'New entry without a language code',
-      recordingWording: 'Recording wording',
-      conflict:
-        'The saved configuration has changed. Your draft is retained. Review the changes or reload the current saved version.',
-      reloadDiscard: 'Discard draft and reload current version',
-      configuredRecording: 'Configured recording enablement',
-      enabled: 'Enabled',
-      disabled: 'Disabled',
-      open: 'Open',
-    },
+    administration: administrationTranslationsEn,
     navigation: { system: 'SSF defaults', tenant: 'Smart Speech Flow' },
     page: {
       systemTitle: 'SSF defaults',
@@ -70,9 +23,24 @@ export const en = {
       installation: 'Installation',
       template: 'Tenant template',
       recording: {
+        toPrompts: 'Go to recording prompts',
+        unspecified: 'Not specified',
+        identityGroup: 'Signature and identity check',
+        policyInvalid: 'The recording policy could not be saved. Check the following fields.',
+        chooseValue: 'Select a value.',
+        configureTimestampAuthority:
+          'Ask the installation administrator to configure an HTTPS timestamp authority under Default configuration → Retention and technical settings.',
+        enterHttpsTimestampUrl: 'Enter a valid timestamp authority URL starting with https://.',
+        enterAuditRetention: 'Enter a positive whole number of hours.',
+        retentionTitle: 'Recording retention',
+        retentionRange: 'Enter a whole number from 1 to 8,760 hours.',
+        evidenceGroup: 'Audit logs and timestamps',
+        auditMinimum: 'Audit logs must be kept for at least as long as recordings.',
+        wordingScope:
+          'Select the language version of the recording consent and resume prompts. These texts have their own language selection.',
         passphraseFileEnabled: 'Allow local passphrase file export and import',
         passphraseFileNotice:
-          'Disabled by default. Allows staff to export and import an unencrypted local TXT file containing their passphrase. Keep it private and take particular care on shared computers. It does not back up private keys or recordings and does not enable recording.',
+          'The TXT file contains the unencrypted personal passphrase. Store it privately.',
         affectedTenants:
           'The recording policy was not saved. First increase audit retention for the following tenants to cover the new recording retention, then retry.',
         installationDefault: 'Installation default',
@@ -86,8 +54,6 @@ export const en = {
         legalBasis: 'Legal basis',
         signature: 'Signature',
         idCheck: 'Identity check',
-        verificationRequired: 'Verification required',
-        recoveryMode: 'Recovery mode',
         timestampAuthorityUrl: 'HTTPS timestamp authority URL',
         auditRetentionHours: 'Audit retention in hours',
         consentHtml: 'Recording consent wording',
@@ -100,11 +66,14 @@ export const en = {
           off: 'Off',
           optional: 'Optional',
           required: 'Required',
-          standard: 'Standard',
-          enhanced: 'Enhanced',
         },
       },
       legalTexts: {
+        toReleases: 'Go to legal wording and releases',
+        languageSource:
+          'The tenant template under Default content determines which language versions are available here.',
+        hasWording: 'Text group selected',
+        noWording: 'Not selected',
         title: 'Consents and recording releases',
         add: 'Configure legal texts',
         sourceLocale: 'Source language',
@@ -132,6 +101,11 @@ export const en = {
         renewedReleaseRequired: 'Renewed release required',
       },
       branding: 'Branding',
+      media: { logo: 'Logo', icon: 'Icon' },
+      staffDashboard: 'Staff start page',
+      staffLoad: 'System load messages',
+      staffConversation: 'Starting a new conversation',
+      feedbackSubmission: 'Questionnaire notice and submission',
       logoUrl: 'Logo URL',
       iconUrl: 'Icon URL',
       alternativeText: 'Alternative text',
@@ -141,6 +115,8 @@ export const en = {
       privacyPolicyUrl: 'Privacy policy (HTTPS)',
       accessibilityStatementUrl: 'Accessibility statement (HTTPS, optional)',
       startAndLogin: 'Start and login',
+      startPage: 'Public start page',
+      loginPage: 'Login page',
       locale: 'Language',
       enterCode: 'Enter code',
       send: 'Continue',

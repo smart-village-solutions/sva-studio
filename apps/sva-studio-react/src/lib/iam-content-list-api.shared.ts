@@ -6,6 +6,13 @@ import {
   isIamContentStatus,
 } from '@sva/core';
 
+import {
+  isMainserverContentType,
+  mainserverContentTypes,
+  readMainserverPayloadFilters,
+  type MainserverContentType,
+} from './mainserver-content-bindings.js';
+
 export class InvalidContentListQueryError extends Error {
   constructor() {
     super('invalid_content_list_query');
@@ -13,26 +20,11 @@ export class InvalidContentListQueryError extends Error {
   }
 }
 
-export const DEFAULT_MAINSERVER_VISIBLE_TYPES = [
-  'news.article',
-  'events.event-record',
-  'poi.point-of-interest',
-  'tours.tour',
-  'generic-items.generic-item',
-  'faq.faq',
-  'cockpit-cards.cockpit-card',
-  'construction-sites.construction-site',
-  'jobs.job',
-  'projects.project',
-  'vouchers.voucher',
-  'surveys.survey',
-] as const;
-
-const MAIN_SERVER_CONTENT_TYPES = new Set<string>(DEFAULT_MAINSERVER_VISIBLE_TYPES);
+export const DEFAULT_MAINSERVER_VISIBLE_TYPES = mainserverContentTypes;
 export const MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE = 100;
 export const MAINSERVER_PROJECTION_ITEM_LIMIT = 5_000;
 export const EMPTY_VISIBLE_TYPE_SENTINEL = '__no_readable_content__';
-export type MainserverContentType = (typeof DEFAULT_MAINSERVER_VISIBLE_TYPES)[number];
+export { isMainserverContentType, type MainserverContentType };
 
 const API_ERROR_CODES = new Set<ApiErrorCode>([
   'unauthorized',
@@ -69,9 +61,6 @@ const API_ERROR_CODES = new Set<ApiErrorCode>([
 export const MAINSERVER_FETCH_PAGE_SIZE = 100;
 const MAX_CONTENT_LIST_PAGE_SIZE = 100;
 
-export const isMainserverContentType = (value: string): value is MainserverContentType =>
-  MAIN_SERVER_CONTENT_TYPES.has(value);
-
 export const normalizeApiErrorCode = (value: unknown): ApiErrorCode =>
   typeof value === 'string' && API_ERROR_CODES.has(value as ApiErrorCode)
     ? (value as ApiErrorCode)
@@ -94,12 +83,9 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
   );
   const q = url.searchParams.get('q')?.trim() || undefined;
   const typeValue = url.searchParams.get('type')?.trim();
-  const languageCode =
-    typeValue === 'faq.faq'
-      ? url.searchParams.get('languageCode')?.trim().toLowerCase() || undefined
-      : undefined;
-  const poiId =
-    typeValue === 'vouchers.voucher' ? url.searchParams.get('poiId')?.trim() : undefined;
+  const payloadFilters = readMainserverPayloadFilters(typeValue, (param) =>
+    url.searchParams.get(param)
+  );
   const categoryId = readCategoryId(url);
   const statusValue = url.searchParams.get('status')?.trim();
   const sortByValue = url.searchParams.get('sortBy')?.trim();
@@ -127,8 +113,7 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
     pageSize,
     ...(q ? { q } : {}),
     ...(typeValue && typeValue !== 'all' ? { type: typeValue } : {}),
-    ...(languageCode ? { languageCode } : {}),
-    ...(poiId && /^\d+$/.test(poiId) ? { poiId } : {}),
+    ...payloadFilters,
     ...(categoryId ? { categoryId } : {}),
     ...(isIamContentStatus(statusValue) ? { status: statusValue } : {}),
     ...(visibleTypes.length > 0

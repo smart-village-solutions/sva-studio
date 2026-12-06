@@ -68,10 +68,9 @@ Die Nx-Definition steht in [`project.json`](./project.json) und beschreibt `plug
 Konfigurierte Targets:
 
 - `build`: kompiliert das Paket mit `tsc -p packages/plugin-poi/tsconfig.lib.json`.
-- `lint`: prüft Quellcode und Tests via `@nx/eslint:lint`.
+- `lint`: prüft Quellcode und Tests mit ESLint.
 - `test:unit`: führt die Vitest-Unit-Tests im Paketkontext aus.
 - `test:coverage`: startet die Tests mit V8-Coverage.
-- `test:integration`: ist derzeit ein Platzhalter und meldet explizit, dass keine Integrationstests konfiguriert sind.
 
 Die lokale Testkonfiguration in [`vitest.config.ts`](./vitest.config.ts) verwendet `jsdom` und Alias-Auflösungen auf Workspace-Quellpakete, damit die Paket-Tests ohne gebaute Artefakte laufen.
 

@@ -1,8 +1,44 @@
 import { describe, expect, it } from 'vitest';
+import {
+  beginSessionAccessRevalidation,
+  publishSessionAccessSnapshot,
+  readSessionAccessSnapshot,
+  resetSessionAccessSnapshot,
+} from '@sva/plugin-sdk';
 
-import { deriveWasteManagementUiAccess } from '../src/waste-management.ui-access.js';
+import {
+  captureWasteTourAssignmentWriteAccess,
+  deriveWasteManagementUiAccess,
+  getWasteManagementNavigationContext,
+} from '../src/waste-management.ui-access.js';
 
 describe('waste-management.ui-access', () => {
+  it('keeps the displayed context while holding tour assignment writes for verification', () => {
+    const snapshot = {
+      isResolved: true,
+      subjectId: 'account-1',
+      instanceId: 'tenant-1',
+      organizationId: null,
+      permissionActions: ['waste-management.read', 'waste-management.tours.manage'],
+      assignedModules: ['waste-management'],
+      roles: [],
+    };
+    try {
+      publishSessionAccessSnapshot(snapshot);
+      const context = JSON.stringify(['account-1', 'tenant-1', null]);
+      expect(getWasteManagementNavigationContext(readSessionAccessSnapshot())).toBe(context);
+      const canContinue = captureWasteTourAssignmentWriteAccess(context);
+      expect(canContinue?.()).toBe(true);
+      beginSessionAccessRevalidation();
+      expect(getWasteManagementNavigationContext(readSessionAccessSnapshot())).toBe(context);
+      expect(captureWasteTourAssignmentWriteAccess(context)).toBeNull();
+      expect(canContinue?.()).toBe(false);
+      publishSessionAccessSnapshot(snapshot);
+      expect(captureWasteTourAssignmentWriteAccess(context)?.()).toBe(true);
+    } finally {
+      resetSessionAccessSnapshot();
+    }
+  });
   it('keeps read-only users away from settings and tools tabs', () => {
     const access = deriveWasteManagementUiAccess(['waste-management.read']);
 

@@ -2,7 +2,7 @@
 
 ### Requirement: Typisierte Tourenadapter nutzen den bestehenden Mainserver-Pfad
 
-Das System SHALL Liste und Detail über getrennte typisierte serverseitige GraphQL-Dokumente an `tours` und `tour` anbinden. Die fachliche Pagination SHALL erst nach Begrenzung auf den gemeinsamen autorisierten Umfang erfolgen. Liste und Detail SHALL im aktiven persönlichen oder organisatorischen Kontext durch denselben Studio-Zugriffsvertrag geschützt sein. Der Toureneditor SHALL neue Entwürfe im aktiven Kontext der Tourenliste anlegen. Schreibaktionen SHALL den bestehenden Mainserver-Hostpfad mit effektiven Credentials, Principal, DataProvider, Idempotenz und Reconciliation verwenden. Veröffentlichung und Entfernen für `Tour` SHALL erst nach bestätigter Mainserver-Semantik verfügbar sein.
+Das System SHALL Liste und Detail über getrennte typisierte serverseitige GraphQL-Dokumente an `tours` und `tour` anbinden. Die fachliche Pagination SHALL erst nach Begrenzung auf den gemeinsamen autorisierten Umfang erfolgen. Liste und Detail SHALL standardmäßig im aktiven persönlichen oder organisatorischen Kontext durch denselben Studio-Zugriffsvertrag geschützt sein. Für bestehende Touren SHALL der Host die gewählte Identität gemäß Autorenrichtlinie und Tourenzugriff prüfen und für Detail, Editor und Schreibaktionen verwenden. Der Toureneditor SHALL neue Entwürfe im aktiven Kontext der Tourenliste anlegen. Schreibaktionen SHALL den bestehenden Mainserver-Hostpfad mit effektiven Credentials, Principal, DataProvider, Idempotenz und Reconciliation verwenden. Veröffentlichung und Entfernen für `Tour` SHALL erst nach bestätigter Mainserver-Semantik verfügbar sein.
 
 #### Scenario: Liste und Detail haben getrennte Datengrenzen
 
@@ -68,3 +68,16 @@ Der Host SHALL bei einer Bestandsänderung den aktuellen Datensatz serverseitig 
 - **WHEN** die Redaktion einen bestätigten Inhabertransfer ausführt
 - **THEN** prüft der Host das Ziel über die bestehende Aktion
 - **AND** der Transfer erhält unbeteiligte Bestandsdaten
+
+#### Scenario: Eine zusätzliche Feldgruppe wird revisionsgeprüft bearbeitet
+
+- **GIVEN** ein Editorial-Snapshot umfasst auch die originären Bestandswerte der bearbeitbaren Feldgruppe
+- **WHEN** eine berechtigte Redaktion mit der aktuellen Revision eine gezielte Änderung sendet
+- **THEN** speichert der Mainserver ausschließlich die gelieferten Änderungen und liefert den aktualisierten Snapshot
+- **AND** ausgelassene Felder, unbeteiligte untergeordnete Datensätze sowie nicht betroffene Medientypen bleiben erhalten
+
+#### Scenario: Eine ungültige Referenz oder veraltete Revision verhindert die gesamte Änderung
+
+- **GIVEN** ein Patch enthält eine nicht zulässige POI-Referenz oder die zugrunde liegende Revision ist veraltet
+- **WHEN** der Mainserver den Patch erhält
+- **THEN** wird der Patch vollständig abgewiesen, auch wenn er weitere gültige Änderungen enthält

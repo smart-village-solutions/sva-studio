@@ -51,9 +51,17 @@ Unter „App-Texte“ und „Mehrsprachigkeit“ bietet jeder gesicherte kommuna
 
 Der Download benötigt dieselben Leserechte wie die Vorschau und erzeugt keine Übersetzung, Versiegelung oder App-Auslieferung. DeepL muss dafür nicht bereit sein. Beschädigte, unvollständige oder formatfremde Stände liefern eine Fehlermeldung statt einer Teil-Datei. Eine Datei enthält `textsByLocale`, den aktiven Export `texts` und `setTextsLocale(locale)`. Ihre spätere Ablage ist `src/config/texts.js` in der Mobile-App; der autorisierte App-Anschluss wählt die gespeicherte Sprache vor dem Laden der App-Module. Ein Sprachwechsel zeigt vorab einen Neustarthinweis und lädt die App nach Bestätigung neu. Bestehende `texts.…`-Zugriffe bleiben erhalten.
 
-
 Format 2 unterstützt die aktuelle Mobile-App 5.0.0 mit 1860 Einträgen und 29 Funktionen einschließlich zweier Singular-/Pluralfunktionen. Die geprüfte neue Ausgangsbasis kann über den bestehenden JSON-Import mit `packages/core/__tests__/fixtures/mobile-texts/manifest-v2.json` eingelesen werden. Der Upload akzeptiert weiterhin ein Manifest, keinen ausführbaren JavaScript-Quelltext. Die Referenz stammt aus dem App-master `608c01b5a` einschließlich der vier neuen Sprachwahltexte; GPL-3.0 gilt auch für `texts-v2.reference.js`. Vorhandene Werte und Zielsprachen bleiben erhalten; ausgemusterte Schlüssel bleiben im gespeicherten Entwurf, gehören aber nicht zum neuen Export. Neue Schlüssel müssen vor Sichern eines mehrsprachigen Stands vollständig übersetzt sein. Gesicherte ältere Stände bleiben mit Format 1 exportierbar und dürfen nur in die passende ältere App übernommen werden. Es wurden keine gespeicherten Kataloge aktualisiert oder Anbieterjobs gestartet.
 
+## Weitere App-Texte importieren
+
+Die Entwicklung kann eine vollständige kompatible Format-2-Definition jederzeit erneut über die Dateiauswahl unter „Gemeinsame App-Texte“ importieren. Neue normale Beschriftungen und Änderungen deutscher Ausgangstexte benötigen keine neue Studio-Version. Derselbe bereits aktuelle Upload verändert nichts. Ein geänderter Upload erzeugt einen neuen unveränderlichen Quellenstand im Entwurf; Formatversion `2` bleibt bestehen. Ein veralteter Bearbeitungsstand muss wie bisher bewusst neu geladen werden.
+
+Deutsche Entwicklerdefaults werden aktualisiert, manuelle deutsche Fassungen und vorhandene Übersetzungen bleiben erhalten. Geänderte tatsächliche Übersetzungsquellen machen bestehende Übersetzungen prüf- beziehungsweise übersetzungsbedürftig. Ein Upload allein ändert keine App und startet keinen Anbieterauftrag.
+
+Nach dem Import die deutschen Texte prüfen und den gemeinsamen Textstand sichern. In der Kommune anschließend diesen gesicherten Ausgangsstand übernehmen. Gewählte Zielsprachen, manuelle Korrekturen und vorhandene maschinelle Übersetzungen bleiben erhalten. Fehlende oder veraltete Übersetzungen ausdrücklich erzeugen beziehungsweise bestätigen, den vollständigen Textstand sichern und erst danach für die App freigeben. Ein laufender Auftrag unter der alten Quellen-/Basisbindung darf keine späteren Antworten in den neuen Stand schreiben.
+
+Normale Textänderungen bleiben vom technischen App-Vertrag getrennt. Format 2 setzt weiterhin App-Kompatibilität `minVersion: "5.0.0"` ohne `maxVersion` voraus. Neue Funktionssignaturen, geänderte Werttypen oder Platzhalter vorhandener Schlüssel, entfernte App-Schlüssel und mehrdeutige oder unsichere Schlüsselpfade benötigen eine gesonderte technische Anpassung. Gesicherte ältere Stände verwenden weiterhin ihre eigene unveränderliche Definition und bleiben exportierbar.
 
 ## Technischer Durchstich für eine Nachricht auf Englisch
 

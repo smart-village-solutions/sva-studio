@@ -5,6 +5,7 @@ import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import snapshot from '../generated/schema.snapshot.json';
 import type { MainserverMutationActor } from './mutation-principal-types.js';
 import type { ServiceContext } from './service-internals/service-context.js';
+import { parseGraphqlPayload, type GraphqlOperationInput } from './service-internals/shared.js';
 
 const state = vi.hoisted(() => ({
   reserve: vi.fn(),
@@ -117,6 +118,38 @@ describe('Tour draft creation', () => {
     expect(state.finalize).toHaveBeenCalledWith(
       expect.objectContaining({ reconciliationStatus: 'reconciliation_required', contentId: '42' })
     );
+  });
+
+  it('lets the editor correct a rejected station reference, including after an idempotent retry', async () => {
+    const { create, execute, detail } = setup();
+    const input = {
+      ...draft,
+      tourStops: [{ name: 'Station', pointOfInterestId: '23' }],
+    };
+    execute.mockImplementationOnce((operation: GraphqlOperationInput) =>
+      parseGraphqlPayload(
+        {
+          errors: [
+            { message: 'Invalid tour stop fields', extensions: { code: 'TOUR_INVALID_PATCH' } },
+          ],
+        },
+        operation.mapErrorCode
+      )
+    );
+
+    const response = await create(input);
+    expect(response.status).toBe(400);
+    expect(response.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
+    const responseBody = await response.json();
+    expect(responseBody).toMatchObject({ error: 'invalid_request' });
+    expect(state.fail).toHaveBeenCalledWith(expect.objectContaining({ providerOutcome: 'failed' }));
+    expect(detail).not.toHaveBeenCalled();
+
+    state.reserve.mockResolvedValueOnce({ status: 'replay', responseStatus: 400, responseBody });
+    const replay = await create(input);
+    expect(replay.status).toBe(400);
+    expect(replay.headers.get('X-SVA-Mutation-Outcome')).toBe('not_applied');
+    expect(execute).toHaveBeenCalledOnce();
   });
 
   it('keeps the write ambiguous after an upstream error and does not repeat it', async () => {

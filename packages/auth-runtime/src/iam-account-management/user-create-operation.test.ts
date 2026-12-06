@@ -869,7 +869,7 @@ describe('executeCreateUser', () => {
     });
 
     expect(identityProvider.provider.executeActionsEmail).toHaveBeenCalledWith('kc-user-1', {
-      actions: ['UPDATE_PASSWORD'],
+      actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       clientId: 'sva-studio',
       redirectUri: 'https://tenant.example.test/auth/callback',
     });
@@ -1080,7 +1080,7 @@ describe('executeCreateUser', () => {
     expect(listUsers).toHaveBeenNthCalledWith(1, { email: 'alice@example.com' });
     expect(listUsers).toHaveBeenNthCalledWith(2, { email: 'alice@example.com' });
     expect(executeActionsEmail).toHaveBeenCalledWith('kc-user-1', {
-      actions: ['UPDATE_PASSWORD'],
+      actions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       clientId: 'sva-studio',
       redirectUri: 'https://tenant.example.test/auth/callback',
     });

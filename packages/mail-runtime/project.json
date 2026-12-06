@@ -20,12 +20,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/mail-runtime/src/**/*.{ts,tsx,js,jsx}",
-          "packages/mail-runtime/tests/**/*.{ts,tsx,js,jsx}"
-        ]
+        "command": "eslint 'packages/mail-runtime/src/**/*.{ts,tsx,js,jsx}' 'packages/mail-runtime/tests/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

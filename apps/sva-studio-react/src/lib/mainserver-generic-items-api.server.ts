@@ -1,35 +1,30 @@
+import { dispatchSvaMainserverGenericItemFamilyRequest } from './mainserver-generic-item-dispatch.server.js';
 import {
-  dispatchSvaMainserverGenericItemsRequest,
-  dispatchSvaMainserverJobsRequest,
-  dispatchSvaMainserverConstructionSitesRequest,
-  dispatchSvaMainserverVouchersRequest,
-} from '@sva/sva-mainserver/server';
-
+  isMainserverGenericItemContentType,
+  resolveMainserverContentTypeBySegment,
+  type MainserverGenericItemContentType,
+} from './mainserver-content-bindings.js';
 import { refreshProjectionAfterMainserverMutation } from './mainserver-projection-refresh.server.js';
+
+const MAINSERVER_API_PREFIX = '/api/v1/mainserver/';
+
+const resolveGenericItemContentType = (request: Request): MainserverGenericItemContentType => {
+  const { pathname } = new URL(request.url);
+  const segment = pathname.startsWith(MAINSERVER_API_PREFIX)
+    ? pathname.slice(MAINSERVER_API_PREFIX.length).split('/')[0]
+    : undefined;
+  const contentType = segment ? resolveMainserverContentTypeBySegment(segment) : undefined;
+  return contentType && isMainserverGenericItemContentType(contentType)
+    ? contentType
+    : 'generic-items.generic-item';
+};
 
 export const dispatchMainserverGenericItemsRequest = async (
   request: Request
 ): Promise<Response | null> => {
-  const response =
-    (await dispatchSvaMainserverJobsRequest(request)) ??
-    (await dispatchSvaMainserverConstructionSitesRequest(request)) ??
-    (await dispatchSvaMainserverVouchersRequest(request)) ??
-    (await dispatchSvaMainserverGenericItemsRequest(request));
+  const response = await dispatchSvaMainserverGenericItemFamilyRequest(request);
   if (response) {
-    const pathname = new URL(request.url).pathname;
-    const contentType = pathname.startsWith('/api/v1/mainserver/jobs')
-      ? 'jobs.job'
-      : pathname.startsWith('/api/v1/mainserver/construction-sites')
-        ? 'construction-sites.construction-site'
-        : pathname.startsWith('/api/v1/mainserver/vouchers')
-          ? 'vouchers.voucher'
-          : pathname.startsWith('/api/v1/mainserver/projects')
-            ? 'projects.project'
-            : pathname.startsWith('/api/v1/mainserver/faqs')
-              ? 'faq.faq'
-              : pathname.startsWith('/api/v1/mainserver/cockpit-cards')
-                ? 'cockpit-cards.cockpit-card'
-                : 'generic-items.generic-item';
+    const contentType = resolveGenericItemContentType(request);
     const complete = await refreshProjectionAfterMainserverMutation(request, response, contentType);
     if (contentType === 'jobs.job' && complete === false) return partialJobResponse(response);
   }

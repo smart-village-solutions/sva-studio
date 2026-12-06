@@ -1,41 +1,9 @@
+import type {
+  SvaMainserverGenericItemProjectionContentType,
+  SvaMainserverProjectedPayloadField,
+  SvaMainserverProjectionContentType,
+} from './projection-content-types.js';
 import type { SvaMainserverListResult } from './types.js';
-
-export type SvaMainserverProjectionContentType =
-  | 'news.article'
-  | 'events.event-record'
-  | 'poi.point-of-interest'
-  | 'generic-items.generic-item'
-  | 'faq.faq'
-  | 'cockpit-cards.cockpit-card'
-  | 'vouchers.voucher'
-  | 'construction-sites.construction-site'
-  | 'jobs.job'
-  | 'projects.project'
-  | 'surveys.survey';
-
-export type SvaMainserverGenericItemProjectionContentType =
-  | 'generic-items.generic-item'
-  | 'faq.faq'
-  | 'cockpit-cards.cockpit-card'
-  | 'vouchers.voucher'
-  | 'construction-sites.construction-site'
-  | 'jobs.job'
-  | 'projects.project';
-
-const svaMainserverGenericItemProjectionContentTypes = new Set<string>([
-  'generic-items.generic-item',
-  'faq.faq',
-  'cockpit-cards.cockpit-card',
-  'construction-sites.construction-site',
-  'jobs.job',
-  'projects.project',
-  'vouchers.voucher',
-]);
-
-export const isSvaMainserverGenericItemProjectionContentType = (
-  value: string
-): value is SvaMainserverGenericItemProjectionContentType =>
-  svaMainserverGenericItemProjectionContentTypes.has(value);
 
 export type SvaMainserverGenericTypeOwnership = Readonly<
   Record<string, SvaMainserverGenericItemProjectionContentType>
@@ -52,11 +20,11 @@ export type SvaMainserverProjectionListItem = Readonly<{
   visible?: boolean;
   active?: boolean;
   status?: string;
-  languageCode?: string;
   categoryIds?: readonly string[];
-  pointOfInterestId?: string;
   dataProvider?: Readonly<{ id?: string; name?: string }>;
-}>;
+}> &
+  /** The type-specific fields the projection table declares (`payloadFields`). */
+  Readonly<Partial<Record<SvaMainserverProjectedPayloadField, string>>>;
 
 export type SvaMainserverProjectionListResult =
   SvaMainserverListResult<SvaMainserverProjectionListItem> &

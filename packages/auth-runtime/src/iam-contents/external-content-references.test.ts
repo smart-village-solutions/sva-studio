@@ -14,6 +14,11 @@ const state = vi.hoisted(() => ({
   withInstanceScopedDb: vi.fn(),
 }));
 
+vi.mock('../db.js', () => ({
+  createPoolResolver: vi.fn(),
+  withResolvedInstanceDb: (_pool: unknown, ...args: unknown[]) => state.withInstanceScopedDb(...args),
+}));
+
 vi.mock('../iam-account-management/shared.js', () => ({
   withInstanceScopedDb: state.withInstanceScopedDb,
 }));

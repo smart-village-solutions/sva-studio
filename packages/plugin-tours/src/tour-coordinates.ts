@@ -1,4 +1,5 @@
 export type Coordinates = { latitude: number; longitude: number };
+export type StoredCoordinates = { latitude: number | null; longitude: number | null };
 export const parsePoint = (latitude: string, longitude: string): Coordinates => {
   const point = { latitude: Number(latitude), longitude: Number(longitude) };
   if (

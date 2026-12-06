@@ -4,6 +4,7 @@ import type {
   AdminResourceViews,
   AdminResourceListCapabilities,
 } from './admin-resource-list-contracts.js';
+import type { AdminResourceHostContentListDefinition } from './content-list-search-params.js';
 
 export type AdminResourceDetailCapabilities = {
   readonly history?: {
@@ -49,6 +50,7 @@ export type AdminResourceContentUiBindings = {
 export type AdminResourceContentUiDefinition = {
   readonly contentType: string;
   readonly bindings?: AdminResourceContentUiBindings;
+  readonly hostContentList?: AdminResourceHostContentListDefinition;
 };
 
 export type AdminResourceDefinition = {

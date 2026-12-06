@@ -84,9 +84,14 @@ const InstallationLocaleField = (
       ? (props.value.localization.locale.split(/[-_]/, 1)[0] ?? props.value.localization.locale)
       : props.value.localization.locale;
   return (
-    <StudioField id="ssf-v2-localization-locale" label={pt('v2.locale')}>
+    <StudioField
+      id="ssf-v2-localization-locale"
+      label={pt('v2.locale')}
+      description={pt('fieldHelp.hints.installationLocale')}
+    >
       <Select
         id="ssf-v2-localization-locale"
+        aria-describedby="ssf-v2-localization-locale-description"
         disabled={props.disabled || !props.supportedLanguages}
         value={locale}
         onChange={(event) =>
@@ -147,24 +152,30 @@ export const SsfInstallationV2Editor = (
       </StudioSection>
       <StudioSection title={pt('v2.startAndLogin')}>
         <InstallationLocaleField {...props} />
-        <Field
-          {...props}
-          path={['localization', 'startpage', 'enterCode']}
-          labelKey="v2.enterCode"
-        />
-        <Field {...props} path={['localization', 'startpage', 'send']} labelKey="v2.send" />
-        <Field {...props} path={['localization', 'startpage', 'login']} labelKey="v2.login" />
-        <Field
-          {...props}
-          path={['localization', 'login', 'headline']}
-          labelKey="v2.loginHeadline"
-        />
-        <Field
-          {...props}
-          path={['localization', 'login', 'descriptionHtml']}
-          labelKey="v2.loginDescription"
-          kind="html"
-        />
+        <fieldset className="min-w-0 space-y-4">
+          <legend className="font-semibold">{pt('v2.startPage')}</legend>
+          <Field
+            {...props}
+            path={['localization', 'startpage', 'enterCode']}
+            labelKey="v2.enterCode"
+          />
+          <Field {...props} path={['localization', 'startpage', 'send']} labelKey="v2.send" />
+          <Field {...props} path={['localization', 'startpage', 'login']} labelKey="v2.login" />
+        </fieldset>
+        <fieldset className="min-w-0 space-y-4">
+          <legend className="font-semibold">{pt('v2.loginPage')}</legend>
+          <Field
+            {...props}
+            path={['localization', 'login', 'headline']}
+            labelKey="v2.loginHeadline"
+          />
+          <Field
+            {...props}
+            path={['localization', 'login', 'descriptionHtml']}
+            labelKey="v2.loginDescription"
+            kind="html"
+          />
+        </fieldset>
       </StudioSection>
       <FeedbackFields {...props} path={['localization', 'feedback']} />
     </div>

@@ -762,3 +762,7 @@ itself establish production promotion or tenant recording readiness.
 ## Delegationsentscheidung für SSF-Aufzeichnungen
 
 Der genehmigte Change `add-ssf-organisation-key-management` konkretisiert die bestehende Mandantendelegation mit RFC 8693 im selben Realm. Der gemeinsame Vertrag im SSF-Change `update-recording-key-lifecycle` definiert Dateiformat, Transkripte, Versionsbezüge und Belege. Beide Implementierungen prüfen denselben deterministischen Testvektor.
+
+## Host-injizierte Lese-Actions für Mainserver-Inhaltstypen
+
+[ADR-072](../adr/ADR-072-host-injizierte-lese-actions-fuer-mainserver-inhaltstypen.md) entfernt die Inhaltstyp-Listen aus `@sva/auth-runtime`. Die App leitet Lese-Actions und organisationsoptionale Lesegrants aus ihrer Mainserver-Binding-Tabelle ab, prüft sie gegen die SDK-Registry und übergibt sie über `configureContentTypeAuthorization`. Ohne Konfiguration schlagen Leseprüfungen fehl (fail-closed). Stellenangebote und Baustellen werden seither mit ihrer Plugin-Action statt mit `content.read` geprüft. Die Umsetzung steht in Abschnitt [08](./08-cross-cutting-concepts.md). [#2466](https://github.com/smart-village-solutions/sva-studio/issues/2466) leitet auch die Inhaltstypen in `@sva/sva-mainserver` und die Listen-Suchparameter in `@sva/routing` aus je einer Deklaration ab.

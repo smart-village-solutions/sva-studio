@@ -53,6 +53,7 @@ import {
   createLegacyContentAliasFactories,
 } from './admin-resource-routes.js';
 import type { AppRouteBindings } from './app.routes.shared.js';
+import type { AdminResourceDefinition, ContentListSearchParamDefinition } from '@sva/plugin-sdk';
 
 type RouteOptionsUnderTest = {
   path?: string;
@@ -516,7 +517,37 @@ describe('admin resource routes', () => {
   });
 
   it('preserves the dynamic content type on the host-owned content list route', () => {
+    // Plugins declare the search params the host content list keeps for their content type.
+    const pluginResource = (
+      pluginId: string,
+      contentType: string,
+      searchParams: readonly ContentListSearchParamDefinition[]
+    ): AdminResourceDefinition => ({
+      resourceId: `${pluginId}.content`,
+      basePath: pluginId,
+      titleKey: `${pluginId}.title`,
+      guard: 'content',
+      views: {
+        list: { bindingKey: 'content' },
+        create: { bindingKey: 'contentCreate' },
+        detail: { bindingKey: 'contentDetail' },
+      },
+      contentUi: { contentType, hostContentList: { searchParams } },
+    });
     const routeFactories = createAdminResourceRouteFactories(bindings, [
+      pluginResource('faq', 'faq.faq', [{ param: 'languageCode', format: 'lowercase' }]),
+      pluginResource('vouchers', 'vouchers.voucher', [{ param: 'poiId', format: 'numeric-id' }]),
+      pluginResource('jobs', 'jobs.job', [
+        { param: 'employmentType' },
+        { param: 'visible' },
+        { param: 'temporal' },
+        { param: 'principal', values: ['user', 'organization'] },
+      ]),
+      pluginResource('construction-sites', 'construction-sites.construction-site', [
+        { param: 'category' },
+        { param: 'dateStart' },
+        { param: 'dateEnd' },
+      ]),
       {
         resourceId: 'content',
         basePath: 'content',
@@ -559,6 +590,9 @@ describe('admin resource routes', () => {
     expect(
       listRoute?.validateSearch?.({ type: 'vouchers.voucher', poiId: ' 33394 ' })
     ).toMatchObject({ type: 'vouchers.voucher', poiId: '33394' });
+    // A number is dropped too. That is current behaviour, not a requirement: the router parses a
+    // hand-typed `?poiId=33394` as a number, while app links send the string. Accepting numbers
+    // and booleans would also make `?visible=true` work for jobs.
     for (const poiId of ['other', [], 33394])
       expect(listRoute?.validateSearch?.({ type: 'vouchers.voucher', poiId })).not.toHaveProperty(
         'poiId'

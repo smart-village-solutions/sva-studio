@@ -1,10 +1,28 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import type { PropsWithChildren } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSessionAccessSnapshot, resetSessionAccessSnapshot } from '@sva/plugin-sdk';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useSyncExternalStore, type PropsWithChildren } from 'react';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  readSessionAccessSnapshot,
+  readVerifiedSessionAccessSnapshot,
+  resetSessionAccessSnapshot,
+  subscribeSessionAccessSnapshot,
+} from '@sva/plugin-sdk';
 import { useStudioTableQuery } from '@sva/studio-ui-react';
 
 import { EffectiveAccessProvider, useEffectiveAccess } from './effective-access-provider';
+import {
+  revalidateEffectiveAccessAfterSessionCheck,
+  requestEffectiveAccessInvalidation,
+  requestEffectiveAccessRevalidation,
+} from './effective-access-invalidation';
 
 const fetchWithRequestTimeoutMock = vi.fn();
 const refetchOrganizationContextMock = vi.fn<() => Promise<void>>();
@@ -22,11 +40,13 @@ const authMockValue: {
   hasResolvedSession: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isRecoveringSession: boolean;
   user: AuthMockUser | null;
 } = {
   hasResolvedSession: true,
   isAuthenticated: true,
   isLoading: false,
+  isRecoveringSession: false,
   user: {
     id: 'user-1',
     instanceId: 'instance-1' as string | undefined,
@@ -85,6 +105,17 @@ const response = (
   json: async () => ({ instanceId, permissions, snapshotVersion }),
 });
 
+const verifiedResponse = (resourceId = 'record-1', userRevision = 2) => ({
+  ok: true,
+  json: async () => ({
+    instanceId: 'instance-1',
+    organizationId: 'org-1',
+    subject: { actorUserId: 'user-1', effectiveUserId: 'user-1', isImpersonating: false },
+    permissionRevision: { instanceRevision: 1, userRevision },
+    permissions: [{ action: 'news.read', resourceType: 'news', resourceId }],
+  }),
+});
+
 describe('EffectiveAccessProvider', () => {
   const wrapper = ({ children }: PropsWithChildren) => (
     <EffectiveAccessProvider>{children}</EffectiveAccessProvider>
@@ -92,10 +123,12 @@ describe('EffectiveAccessProvider', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    fetchWithRequestTimeoutMock.mockReset();
     resetSessionAccessSnapshot();
     authMockValue.hasResolvedSession = true;
     authMockValue.isAuthenticated = true;
     authMockValue.isLoading = false;
+    authMockValue.isRecoveringSession = false;
     authMockValue.user = {
       id: 'user-1',
       instanceId: 'instance-1',
@@ -171,6 +204,259 @@ describe('EffectiveAccessProvider', () => {
       kind: 'tenant',
       organizationId: 'org-2',
     });
+  });
+
+  it.each([false, true])('keeps rows during checks (recovery: %s)', async (recovering) => {
+    let finishSession!: (value: boolean) => void;
+    const session = new Promise<boolean>((resolve) => {
+      finishSession = resolve;
+    });
+    onTestFinished(async () => act(async () => finishSession(false)));
+    let finishPermissions!: (value: ReturnType<typeof verifiedResponse>) => void;
+    const permissions = new Promise<ReturnType<typeof verifiedResponse>>((resolve) => {
+      finishPermissions = resolve;
+    });
+    let finishRows!: (value: string) => void;
+    const rows = new Promise<string>((resolve) => {
+      finishRows = resolve;
+    });
+    const read = vi.fn().mockResolvedValueOnce('existing rows').mockReturnValueOnce(rows);
+    const readOther = vi.fn().mockResolvedValue('other rows');
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockReturnValueOnce(permissions);
+
+    function Table({ other = false }: { other?: boolean }) {
+      const { data } = useStudioTableQuery(['table', other], other ? readOther : read);
+      return data ? (
+        <table aria-label={other ? 'Other' : 'Users'}>
+          <tbody>
+            <tr>
+              <td>{data}</td>
+            </tr>
+          </tbody>
+        </table>
+      ) : null;
+    }
+    const view = render(
+      <>
+        <Table key="users" />
+        <Table key="other" other />
+      </>,
+      { wrapper }
+    );
+    await screen.findByText('existing rows');
+    await screen.findByText('other rows');
+    view.rerender(
+      <>
+        <Table key="users" />
+      </>
+    );
+    const table = screen.getByRole('table', { name: 'Users' });
+
+    act(() => revalidateEffectiveAccessAfterSessionCheck(() => session));
+    authMockValue.isRecoveringSession = recovering;
+    view.rerender(<Table key="users" />);
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    view.rerender(
+      <>
+        <Table key="users" />
+        <Table key="other" other />
+      </>
+    );
+    expect(readOther).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('table', { name: 'Other' })).toBeNull();
+
+    await act(async () => {
+      authMockValue.isRecoveringSession = false;
+      view.rerender(
+        <>
+          <Table key="users" />
+          <Table key="other" other />
+        </>
+      );
+      finishSession(true);
+    });
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    expect(screen.queryByRole('table', { name: 'Other' })).toBeNull();
+
+    await act(async () => finishPermissions(verifiedResponse()));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('table', { name: 'Users' })).toBe(table);
+    expect(table.textContent).toBe('existing rows');
+    expect(readSessionAccessSnapshot().isResolved).toBe(true);
+    await act(async () => finishRows('updated rows'));
+    expect(await screen.findByText('updated rows')).toBeTruthy();
+  });
+
+  it('keeps category rows visible when the same grants arrive with reordered fields', async () => {
+    const body = await verifiedResponse().json();
+    const grant = {
+      action: 'categories.read',
+      resourceType: 'categories',
+      sourceRoleIds: ['direct-role', 'group-role'],
+      provenance: { sourceKinds: ['direct_role', 'group_role'] },
+      sourceGroupIds: ['category-editors'],
+    };
+    const { provenance, sourceGroupIds, ...rest } = grant;
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...body, permissions: [grant] }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...body, permissions: [{ ...rest, sourceGroupIds, provenance }] }),
+      });
+    let finishRows!: (value: string) => void;
+    const rows = new Promise<string>((resolve) => {
+      finishRows = resolve;
+    });
+    const read = vi.fn().mockResolvedValueOnce('existing categories').mockReturnValueOnce(rows);
+    const { result } = renderHook(() => useStudioTableQuery(['categories'], read), { wrapper });
+    await waitFor(() => expect(result.current.data).toBe('existing categories'));
+
+    await act(async () => requestEffectiveAccessRevalidation());
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(result.current.data).toBe('existing categories');
+
+    await act(async () => finishRows('updated categories'));
+    await waitFor(() => expect(result.current.data).toBe('updated categories'));
+  });
+
+  it('discards the visible snapshot on explicit invalidation during a session check', async () => {
+    let finishSession!: (value: boolean) => void;
+    const session = new Promise<boolean>((resolve) => {
+      finishSession = resolve;
+    });
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockResolvedValueOnce(verifiedResponse('record-2'));
+    const read = vi.fn().mockResolvedValueOnce('old rows').mockResolvedValueOnce('new rows');
+    const { result } = renderHook(
+      () => ({
+        table: useStudioTableQuery(['table'], read),
+        snapshot: useEffectiveAccess().snapshot,
+      }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.table.data).toBe('old rows'));
+
+    act(() => revalidateEffectiveAccessAfterSessionCheck(() => session));
+    expect(result.current.table.data).toBe('old rows');
+    act(requestEffectiveAccessInvalidation);
+    expect(result.current.table.data).toBeUndefined();
+    expect(result.current.snapshot.status).toBe('loading');
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishSession(true));
+    await waitFor(() => expect(result.current.table.data).toBe('new rows'));
+    expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an open plugin page and its unsaved input mounted during an unchanged revalidation', async () => {
+    let finishPermissions!: (value: ReturnType<typeof verifiedResponse>) => void;
+    const permissions = new Promise<ReturnType<typeof verifiedResponse>>((resolve) => {
+      finishPermissions = resolve;
+    });
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockReturnValueOnce(permissions);
+
+    function PluginPage() {
+      const access = useSyncExternalStore(
+        subscribeSessionAccessSnapshot,
+        readSessionAccessSnapshot
+      );
+      return access.isResolved ? (
+        <section>
+          <h1>Plugin editor</h1>
+          <input aria-label="Title" />
+        </section>
+      ) : (
+        <p>Checking access</p>
+      );
+    }
+
+    render(<PluginPage />, { wrapper });
+    const editor = await screen.findByRole('textbox', { name: 'Title' });
+    fireEvent.change(editor, { target: { value: 'Unsaved draft' } });
+    const visibleAccess = readSessionAccessSnapshot();
+    const changed = vi.fn();
+    const unsubscribe = subscribeSessionAccessSnapshot(changed);
+
+    act(requestEffectiveAccessRevalidation);
+    await waitFor(() => expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2));
+    expect(readVerifiedSessionAccessSnapshot()).toBeUndefined();
+    expect(readSessionAccessSnapshot()).toBe(visibleAccess);
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBe(editor);
+
+    await act(async () => finishPermissions(verifiedResponse()));
+    expect(readVerifiedSessionAccessSnapshot()).toBe(visibleAccess);
+    expect(screen.getByDisplayValue('Unsaved draft')).toBe(editor);
+    expect(changed).not.toHaveBeenCalled();
+    unsubscribe();
+
+    fetchWithRequestTimeoutMock.mockResolvedValueOnce(verifiedResponse('record-2'));
+    await act(async () => requestEffectiveAccessRevalidation());
+    expect(screen.getByRole('textbox', { name: 'Title' })).not.toBe(editor);
+    expect(screen.queryByDisplayValue('Unsaved draft')).toBeNull();
+  });
+
+  it.each([
+    'changed grant',
+    'changed revision',
+    'missing revision',
+    'denied',
+    'hard invalidation',
+  ] as const)('drops old rows on %s during revalidation', async (outcome) => {
+    let finishPermissions!: (value: unknown) => void;
+    const permissions = new Promise((resolve) => {
+      finishPermissions = resolve;
+    });
+    fetchWithRequestTimeoutMock
+      .mockResolvedValueOnce(verifiedResponse())
+      .mockReturnValueOnce(permissions)
+      .mockResolvedValueOnce(verifiedResponse('record-2'));
+    let finishRows!: (value: string) => void;
+    const rows = new Promise<string>((resolve) => {
+      finishRows = resolve;
+    });
+    const read = vi.fn().mockResolvedValueOnce('old rows').mockReturnValueOnce(rows);
+    const { result } = renderHook(() => useStudioTableQuery(['table'], read), { wrapper });
+    await waitFor(() => expect(result.current.data).toBe('old rows'));
+    act(requestEffectiveAccessRevalidation);
+    await waitFor(() => expect(fetchWithRequestTimeoutMock).toHaveBeenCalledTimes(2));
+    expect(result.current.data).toBe('old rows');
+
+    if (outcome === 'hard invalidation') {
+      act(requestEffectiveAccessInvalidation);
+      expect(result.current.data).toBeUndefined();
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await act(async () => finishPermissions(verifiedResponse()));
+      expect(read).toHaveBeenCalledTimes(2);
+    } else if (outcome === 'denied') {
+      await act(async () => finishPermissions({ ok: false }));
+      expect(result.current.data).toBeUndefined();
+      expect(read).toHaveBeenCalledTimes(1);
+      return;
+    } else {
+      const previousRefresh = result.current.refresh;
+      const nextResponse = {
+        'changed grant': verifiedResponse('record-2'),
+        'changed revision': verifiedResponse('record-1', 3),
+        'missing revision': response([{ action: 'news.read' }]),
+      }[outcome];
+      await act(async () => finishPermissions(nextResponse));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      expect(await previousRefresh()).toBeUndefined();
+    }
+    expect(result.current.data).toBeUndefined();
+    await act(async () => finishRows('new rows'));
+    await waitFor(() => expect(result.current.data).toBe('new rows'));
   });
 
   it('never displays a previous organization table response after switching organizations', async () => {
@@ -457,6 +743,14 @@ describe('EffectiveAccessProvider', () => {
         roles: { mode: 'anyOf', values: ['instance_registry_admin'] },
       })
     ).toEqual({ status: 'allowed', reason: 'allowed_by_permission' });
+
+    const visibleSnapshot = result.current.snapshot;
+    act(requestEffectiveAccessRevalidation);
+    await waitFor(() =>
+      expect(readVerifiedSessionAccessSnapshot()?.roles).toEqual(['instance_registry_admin'])
+    );
+    expect(result.current.snapshot).toBe(visibleSnapshot);
+    expect(fetchWithRequestTimeoutMock).not.toHaveBeenCalled();
   });
 
   it('revokes module-gated access when the session module projection changes', async () => {

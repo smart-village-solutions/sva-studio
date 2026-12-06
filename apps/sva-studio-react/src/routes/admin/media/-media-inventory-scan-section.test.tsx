@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaInventoryScanSection } from './-media-inventory-scan-section';
 
@@ -40,6 +41,33 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('manual inventory scan UI', () => {
+  it('reads the report for a scan that starts on the server during session verification', async () => {
+    let finishStart!: (value: unknown) => void;
+    api.start.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishStart = resolve;
+      })
+    );
+    const renderScan = (paused: boolean) => (
+      <StudioTableQueryProvider scope={1} paused={paused}>
+        <MediaInventoryScanSection />
+      </StudioTableQueryProvider>
+    );
+    const screenView = render(renderScan(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Bestandsscan starten' }));
+    expect(api.start).toHaveBeenCalledOnce();
+    screenView.rerender(renderScan(true));
+
+    await act(async () => finishStart({ data: { id: 'scan-1', status: 'queued' } }));
+    expect(api.get).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Bestandsscan starten' }).disabled
+    ).toBe(true);
+    screenView.rerender(renderScan(false));
+    await screen.findByText('Sauber');
+    expect(api.get.mock.calls[0]?.[0]).toBe('scan-1');
+    expect(api.start).toHaveBeenCalledOnce();
+  });
   it('starts only on request and displays all three outcomes without automatic continuation', async () => {
     render(<MediaInventoryScanSection />);
     expect(api.start).not.toHaveBeenCalled();

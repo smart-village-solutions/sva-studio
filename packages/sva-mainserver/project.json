@@ -20,9 +20,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/sva-mainserver/src/**/*.{ts,tsx,js,jsx}"]
+        "command": "eslint 'packages/sva-mainserver/src/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

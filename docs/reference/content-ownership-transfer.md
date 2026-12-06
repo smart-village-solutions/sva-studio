@@ -30,6 +30,10 @@ Nach Erfolg wird zuerst eine Bestätigung angezeigt und der Inhaber aktualisiert
 
 Der Transfer-Nachlauf prüft die Leseberechtigung des ausführenden Kontos anhand des bestätigten neuen Inhabers. Bei weiter bestehendem Zugriff liest Studio den betroffenen Datensatz mit den Zugangsdaten des bisherigen Kontexts und aktualisiert dessen Listeneintrag zusammen mit dem Eintrag des Empfängers. Bei entfallenem Zugriff entfernt Studio die bisherige Kopie. Bei einem technischen Fehler bleibt der Nachlauf im Journal zur Prüfung offen. Ein Wiederanlauf verwendet den dort gespeicherten ursprünglichen Konto- und Credential-Kontext. Dafür ist kein vollständiger Neuabgleich des Inhaltstyps erforderlich.
 
+## Statische Seiten
+
+Im Plugin **Statische Seiten** steht der Inhaberbereich im Tab **Verwaltung**. Studio prüft `content.transferOwnership` im geltenden Quell-Scope und überträgt die Zuordnung aller Varianten eines Seitenschlüssels in einer lokalen Transaktion. Der HTML-Vertrag liefert keinen DataProvider für diese Ressource. Die bestätigten Varianten-IDs bleiben an den Mainserver-Zielkontext gebunden. Beim ersten Zuordnen eines nicht zugeordneten Altbestands ist der Scope **Alle** erforderlich. [Statische Seiten im Studio](./static-pages.md)
+
 ## Mehrere Inhalte übertragen
 
 In der Studio-Inhaltsübersicht lässt sich die Liste nach einer direkt zugeordneten Mainserver-Kategorie filtern. Die Kategorieauswahl setzt die Leseberechtigung für Kategorien voraus. Unterkategorien sind separat auswählbar. Studio übernimmt die IDs tatsächlicher Kategoriezuordnungen aus der Mainserver-Liste und prüft sie vor der Seiteneinteilung. Bei älteren Listenständen stehen die IDs nach der nächsten Inhaltssynchronisierung zur Verfügung. Kategorienamen und freie Zusatzfelder ändern die Treffermenge nicht.

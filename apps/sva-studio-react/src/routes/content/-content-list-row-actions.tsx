@@ -23,24 +23,13 @@ import {
   resolveStandaloneMainserverPrincipal,
 } from '../../lib/content-status-mutation';
 import type { IamHttpError } from '../../lib/iam-api';
+import { isMainserverContentType } from '../../lib/mainserver-content-bindings';
 
 export type RegisteredContentRow = IamContentListItem &
   Readonly<{
     typeLabel: string;
     editPath: string;
   }>;
-const MAIN_SERVER_CONTENT_TYPES = new Set([
-  'news.article',
-  'events.event-record',
-  'poi.point-of-interest',
-  'surveys.survey',
-  'generic-items.generic-item',
-  'cockpit-cards.cockpit-card',
-  'projects.project',
-  'vouchers.voucher',
-  'jobs.job',
-]);
-
 export const resolveRowAccess = (
   access: IamContentAccessSummary | undefined,
   listError: IamHttpError | null
@@ -102,9 +91,6 @@ export const deleteMainserverItem = async (
   }
   await capability.execute(contentId, actingPrincipalType);
 };
-
-const isMainserverContentType = (contentType: string): boolean =>
-  MAIN_SERVER_CONTENT_TYPES.has(contentType);
 
 export const resolveListMutationPrincipal = (
   item: RegisteredContentRow,
@@ -194,12 +180,16 @@ export const useContentColumns = ({
             <StudioTableValueAction asChild emphasis="primary">
               <Link
                 to={item.editPath}
-                aria-label={t(
-                  access.canUpdate
-                    ? 'content.actions.editTitle'
-                    : 'content.actions.openReadOnlyTitle',
-                  { title: item.title }
-                )}
+                aria-label={
+                  item.contentType === 'static-pages.page'
+                    ? undefined
+                    : t(
+                        access.canUpdate
+                          ? 'content.actions.editTitle'
+                          : 'content.actions.openReadOnlyTitle',
+                        { title: item.title }
+                      )
+                }
               >
                 {item.title}
               </Link>
@@ -232,7 +222,8 @@ export const useContentColumns = ({
       {
         id: 'createdAt',
         header: t('content.table.headerCreated'),
-        cell: (item) => formatDateTime(item.createdAt),
+        cell: (item) =>
+          item.createdAt ? formatDateTime(item.createdAt) : t('content.table.notAvailable'),
         sortable: true,
         sortLabel: t('content.table.headerCreated'),
         sortValue: (item) => item.createdAt,

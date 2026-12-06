@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import {
   AppTranslationError,
   isSsfTranslationApiKey,
@@ -22,14 +23,21 @@ import {
   translateProtectedValues,
 } from './app-translations-provider-values.js';
 
-const targetSchema = z.custom<SsfTranslationTarget>(isSsfTranslationTarget);
+const ssfLanguageCode = (locale: SsfTranslationTarget): string =>
+  locale === 'zh-Hans' ? 'zh' : locale;
 const languageSchema = z.object({ languages: z.array(z.string()).min(1).max(500) });
 const responseSchema = z.object({
   source_lang: z.literal('de'),
-  target_lang: targetSchema,
+  target_lang: z.string(),
   translations: z.array(z.object({ text: z.string().refine((text) => text.trim().length > 0) })),
 });
 type Target = SsfTranslationTarget;
+
+class SsfRateLimitError extends Error {
+  constructor(readonly retryAfterMs: number) {
+    super('ssf_translation_unavailable');
+  }
+}
 
 const terminal = (code: string) =>
   Object.assign(new Error(code), { cause: { retry: { kind: 'terminal' } } });
@@ -80,7 +88,13 @@ const ssfRequest = async (
   });
   if (!response.ok) {
     await response.body?.cancel();
-    if ([408, 429, 500, 502, 503, 504].includes(response.status))
+    if (response.status === 429) {
+      const seconds = response.headers.get('Retry-After') ?? '';
+      if (/^[1-9][0-9]?$/u.test(seconds) && Number(seconds) <= 60)
+        throw new SsfRateLimitError(Number(seconds) * 1000);
+      throw new Error('ssf_translation_unavailable');
+    }
+    if ([408, 500, 502, 503, 504].includes(response.status))
       throw new Error('ssf_translation_unavailable');
     throw terminal(
       response.status === 413 ? 'ssf_translation_too_large' : 'ssf_translation_rejected'
@@ -113,14 +127,15 @@ export const selectSsfTranslationTarget = (
 ): Target | null => config.locales.find((code) => code === target) ?? null;
 
 const translationBody = (target: Target, text: string[]) =>
-  JSON.stringify({ text, source_lang: 'de', target_lang: target });
+  JSON.stringify({ text, source_lang: 'de', target_lang: ssfLanguageCode(target) });
 
 export const translateSsfValues = (
   config: SsfTranslationConfig,
   target: Target,
   values: readonly CatalogValue[],
   signal: AbortSignal,
-  fetchImpl: typeof fetchPublicHttps = fetchPublicHttps
+  fetchImpl: typeof fetchPublicHttps = fetchPublicHttps,
+  options: { readonly waitForRateLimit?: boolean } = {}
 ): Promise<CatalogValue[]> =>
   translateProtectedValues(values, {
     maxItems: 10,
@@ -133,16 +148,22 @@ export const translateSsfValues = (
       texts.reduce((count, text) => count + Array.from(text).length, 0) <= 5000 &&
       new TextEncoder().encode(translationBody(target, texts)).length <= 65_536,
     translate: async (texts) => {
-      const result = responseSchema.safeParse(
-        await ssfRequest(
+      const request = () =>
+        ssfRequest(
           config,
           '/api/v1/translate',
           AbortSignal.any([signal, AbortSignal.timeout(32_000)]),
           translationBody(target, texts),
           fetchImpl
-        )
+        );
+      const result = responseSchema.safeParse(
+        await request().catch(async (error: unknown) => {
+          if (!options.waitForRateLimit || !(error instanceof SsfRateLimitError)) throw error;
+          await wait(error.retryAfterMs, undefined, { signal });
+          return request();
+        })
       );
-      if (!result.success || result.data.target_lang !== target)
+      if (!result.success || result.data.target_lang !== ssfLanguageCode(target))
         throw terminal('ssf_translation_invalid_response');
       return result.data.translations.map(({ text }) => text);
     },
@@ -193,7 +214,14 @@ export const checkSsfLanguages = async (instanceId: string, interfaceId: string)
     );
     if (!response.success || !response.data.languages.includes('de'))
       throw new Error('ssf_translation_invalid_response');
-    const targets = [...new Set(response.data.languages.filter(isSsfTranslationTarget))];
+    const targets = [
+      ...new Set(
+        response.data.languages
+          .filter((code) => /^[a-z]{2,3}$/u.test(code))
+          .map((code) => (code === 'zh' && !config.locales.includes('zh') ? 'zh-Hans' : code))
+          .filter(isSsfTranslationTarget)
+      ),
+    ];
     if (!targets.length) throw new Error('ssf_translation_languages_unavailable');
     languages = targets;
   } catch (error) {

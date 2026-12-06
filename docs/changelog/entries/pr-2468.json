@@ -1,0 +1,10 @@
+{
+  "prNumber": 2468,
+  "body": "Die Option „Verifikation erforderlich“ entfällt in den Aufzeichnungseinstellungen von SSF.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.2",
+      "body": "Der Schalter „Verifikation erforderlich“ entfällt in den Installationsvorgaben und in den Ämtern. Eine fachliche Prüfung der Übersetzung können Sie weiterhin für eine einzelne archivierte Aufzeichnung in SSF anfordern."
+    }
+  }
+}

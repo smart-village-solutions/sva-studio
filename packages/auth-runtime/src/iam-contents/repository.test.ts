@@ -1185,6 +1185,7 @@ describe('iam content repository', () => {
         null,
         '00000000-0000-4000-8000-000000000020',
         '00000000-0000-4000-8000-000000000001',
+        null,
       ]
     );
     expect(state.insertContentHistoryMock).toHaveBeenCalledWith(
@@ -1206,6 +1207,41 @@ describe('iam content repository', () => {
           id: '00000000-0000-4000-8000-000000000020',
         },
       })
+    );
+  });
+
+  it('updates all static-page variant bindings in the ownership transfer transaction', async () => {
+    state.loadCurrentContentRowMock.mockResolvedValueOnce(
+      createContentRow({
+        content_type: 'static-pages.page',
+        owner_user_id: null,
+        owner_organization_id: null,
+        payload_json: { variantIds: ['8'] },
+      })
+    );
+    state.queryMock
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ is_active: true }] })
+      .mockResolvedValue({ rows: [] });
+
+    await transferContentOwnership({
+      instanceId: 'instance-1',
+      actorAccountId: '00000000-0000-4000-8000-000000000001',
+      actorDisplayName: 'Actor',
+      contentId: 'content-1',
+      targetPrincipal: { type: 'organization', id: '00000000-0000-4000-8000-000000000020' },
+      staticPageVariantIds: ['8', '9'],
+    });
+
+    const payload = { variantIds: ['8', '9'], lastOperation: 'transfer' };
+    expect(state.queryMock).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('payload_json = COALESCE($7::jsonb, payload_json)'),
+      expect.arrayContaining(['instance-1', 'content-1', JSON.stringify(payload)])
+    );
+    expect(state.insertContentHistoryMock).toHaveBeenCalledWith(
+      { query: state.queryMock },
+      expect.objectContaining({ summary: 'Inhaber übertragen', snapshot: payload })
     );
   });
 
@@ -1295,6 +1331,7 @@ describe('iam content repository', () => {
         '00000000-0000-4000-8000-000000000030',
         null,
         '00000000-0000-4000-8000-000000000001',
+        null,
       ]
     );
   });

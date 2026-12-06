@@ -7,7 +7,7 @@ import {
   type MainserverPrincipalControlModel,
   type MainserverPrincipalType,
 } from '@sva/studio-ui-react';
-import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import {
   executeTourSave,
@@ -19,6 +19,9 @@ import {
 type SaveOptions<T> = TourRequestOptions & {
   principalControl?: MainserverPrincipalControlModel;
   onSaved: (data: T) => void | Promise<void>;
+  onDraftChange?: (hasDraft: boolean) => void;
+  mediaPickerOpen?: boolean;
+  closeMediaPicker?: () => void;
 };
 
 const mutationError = (error: unknown, method: TourRequestOptions['method']) => {
@@ -32,8 +35,12 @@ type SaveError =
   | ReturnType<typeof mutationError>
   | 'coordinatesInvalid'
   | 'audioUrlInvalid'
-  | 'audioReferenceError';
+  | 'audioReferenceError'
+  | 'imageUrlInvalid';
 type ReferenceRetry<T> = { saved: T; retry: () => Promise<void> };
+
+export const isTourFormField = (target: EventTarget | null) =>
+  target instanceof Element && target.matches('input[name], select[name], textarea[name]');
 
 const invalidAudio = (request: TourRequestOptions) =>
   request.media?.usages.some(
@@ -53,7 +60,9 @@ const prepareTour = (
   let body: string | undefined;
   try {
     body = JSON.stringify(request.buildBody(form, []));
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'imageUrlInvalid')
+      return { error: 'imageUrlInvalid' as const };
     return { error: 'coordinatesInvalid' as const };
   }
   if (!body) return null;
@@ -149,11 +158,17 @@ export function useTourSave<T extends { id: string }>(request: SaveOptions<T>) {
   const inFlight = useRef(false);
   const pending = useRef<TourSaveAttempt | undefined>(undefined);
   const referenceRetry = useRef<ReferenceRetry<T> | undefined>(undefined);
+  const { onDraftChange, mediaPickerOpen, closeMediaPicker } = request;
+  const hasDraft = dirty || busy || mediaPickerOpen === true;
+  useLayoutEffect(() => onDraftChange?.(hasDraft), [hasDraft, onDraftChange]);
   const guard = useStudioEditorLeaveGuard({
     enabled: true,
-    hasUnsavedChanges: dirty || busy,
+    hasUnsavedChanges: hasDraft,
     onDiscard: () => {
       discarded.current = true;
+      closeMediaPicker?.();
+      setDirty(false);
+      onDraftChange?.(false);
     },
   });
   const markBusy = (value: boolean) => {

@@ -1,0 +1,57 @@
+export const fieldHelpEn = {
+  open: 'Help on {{topic}}',
+  close: 'Close',
+  hints: {
+    guestExplanation:
+      'You can check this text in the Studio preview. After publication, guests see the explanation in their selected language before starting the conversation.',
+    brandingIcon:
+      'The browser tab uses the installation icon. SSF currently displays neither the tenant icon nor the icon alternative text.',
+    languageIcon: 'SSF currently uses the language name as the alternative text for this symbol.',
+
+    legalBasis:
+      'Choose whether guests are asked for consent or informed of the statutory basis for recording.',
+    signature: 'Choose whether guests may or must sign when agreeing to a recording.',
+    idCheck:
+      'With Required, staff must confirm that they checked the guest’s identity before the first recording.',
+    timestamp:
+      'Enter the HTTPS address of the service that certifies the time of recording evidence.',
+    alternativeText:
+      'Briefly describe what the image conveys, such as the name of the organisation it represents.',
+    staffLocale:
+      'Language used on the staff side in SSF. The same language cannot also be offered as a guest language.',
+    installationLocale:
+      'Language of the public content edited here, including the start and sign-in pages.',
+    guestOffer:
+      'Preview the template to read its texts. Select and save the language to offer it to guests.',
+    nativeName: 'How guests recognise their language, for example “العربية”.',
+    staffName: 'How staff find the same language, for example “Arabic”.',
+    placeholder: 'A prompt shown in the empty answer box, such as “What was missing?”.',
+    minLabel: 'Text at the low end of the scale, such as “very difficult”.',
+    maxLabel: 'Text at the high end of the scale, such as “very easy”.',
+    legalVersion: 'Identify the version of the original text to which the translations refer.',
+    inheritance: 'System default shows the shared value. A tenant value applies to this office.',
+    scope:
+      'Installation holds the public content. The tenant template provides defaults for offices.',
+    keyVersions: 'Use the version and fingerprint to identify the key file for a recording.',
+    transfer:
+      'The recipient needs an active personal key. Have the matching private organisation key file ready.',
+  },
+  details: {
+    idCheck:
+      'Off skips the check. With Optional, staff can confirm that they checked ID. With Required, staff can request the first recording only after confirming the check. The staff member checks the ID.',
+    passphrase:
+      'File export and import are off by default. When allowed, staff can save the file locally and import it again when needed. On a shared device, make sure no copy is left behind. The file contains neither private keys nor recordings.',
+    legal:
+      'The initial recording prompt appears on the first request. The resume prompt appears when a stopped recording is requested again. The legal text groups hold explanations, accept and decline labels and status messages. Mode 2 concerns documentation recordings. For Mode 3, the legal information view displays the heading and text. It does not display the accept and decline labels.',
+    signature:
+      'Off skips signature collection. With Optional, the guest may continue without signing. With Required, the guest must sign or explicitly indicate that they cannot sign. SSF records that exception.',
+    inheritance:
+      'Editing a default and saving it creates a value for this office. Choose Use system default and save to follow the template again. Resetting a logo or icon restores its image address and alternative text together.',
+    scope:
+      'Edit the start page, sign-in page and legal links in the Installation tab under Default content. Staff and guest texts belong in the tenant template. Set the associated languages and recording rules under Default configuration.',
+    keyVersions:
+      'Prepared means activation is pending. An active key protects new recordings. After replacement, keep the old private file for access transfers involving older recordings. The fingerprint lets you compare keys.',
+    transfer:
+      'The selection is grouped by organisation key version. Check the recipient, reason and recordings for each group before granting access. Prepare an expired group again. If the result is unclear after confirmation, retry that same confirmed submission.',
+  },
+} as const;

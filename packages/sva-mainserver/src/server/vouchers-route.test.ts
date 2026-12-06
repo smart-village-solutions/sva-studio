@@ -47,6 +47,23 @@ vi.mock('@sva/auth-runtime/server', () => ({
   completeIdempotency: state.complete,
 }));
 vi.mock('@sva/server-runtime', () => ({ createSdkLogger: () => ({ warn: vi.fn() }) }));
+vi.mock('./mutation-principal-resource-access.js', () => ({
+  filterMainserverItemsByResourceAccess: async ({
+    items,
+    ...input
+  }: {
+    items: readonly unknown[];
+    actions: readonly string[];
+  }) => {
+    const allowed = await Promise.all(
+      items.map(async (item) => {
+        const access = await state.access({ ...input, item });
+        return input.actions.every((action) => access[action]);
+      })
+    );
+    return items.filter((_, index) => allowed[index]);
+  },
+}));
 vi.mock('./mutation-principal.js', () => ({
   resolveMainserverMutationActor: ({ request }: { request: Request }) => ({
     instanceId: 'tenant',

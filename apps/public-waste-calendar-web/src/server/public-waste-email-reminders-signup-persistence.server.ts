@@ -103,6 +103,7 @@ export const buildPendingReminderSignup = (input: {
     id: input.createId(),
     fractionId: item.fractionId,
     slotId: item.slotId,
+    ...(item.timing ? { timing: item.timing } : {}),
   })),
   outbox: {
     id: input.createId(),

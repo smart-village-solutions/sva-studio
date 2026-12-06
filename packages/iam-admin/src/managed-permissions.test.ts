@@ -105,3 +105,15 @@ it.each(
     listManagedPermissionMetadata().filter((entry) => entry.permissionKey === permissionKey)
   ).toHaveLength(1);
 });
+
+it.each(['static-pages.update', 'static-pages.delete'])(
+  'offers all three assignment scopes for %s',
+  (permissionKey) => {
+    expect(getManagedPermissionMetadata(permissionKey)).toMatchObject({
+      moduleId: 'static-pages',
+      runtimeScope: 'record',
+      isScopeAssignable: true,
+      supportedAccessScopes: ['all', 'own', 'organization'],
+    });
+  }
+);

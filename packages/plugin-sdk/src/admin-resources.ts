@@ -118,6 +118,7 @@ export const createAdminResourceRegistry = (
 ): ReadonlyMap<string, AdminResourceDefinition> => {
   const registry = new Map<string, AdminResourceDefinition>();
   const basePaths = new Map<string, string>();
+  const hostContentListOwners = new Map<string, string>();
 
   for (const resource of resources) {
     const normalizedResource = normalizeAdminResourceDefinition(resource);
@@ -136,6 +137,18 @@ export const createAdminResourceRegistry = (
       throw new Error(
         `admin_resource_base_path_conflict:${existingResourceId}:${resourceId}:${basePath}`
       );
+    }
+
+    // The host content list reads one declaration per content type.
+    const contentUi = normalizedResource.contentUi;
+    if (contentUi?.hostContentList) {
+      const existingOwner = hostContentListOwners.get(contentUi.contentType);
+      if (existingOwner) {
+        throw new Error(
+          `duplicate_host_content_list:${contentUi.contentType}:${existingOwner}:${resourceId}`
+        );
+      }
+      hostContentListOwners.set(contentUi.contentType, resourceId);
     }
 
     registry.set(resourceId, normalizedResource);

@@ -6,6 +6,8 @@ concurrency:
 
 on:
   pull_request:
+  release:
+    types: [published]
   push:
     branches:
       - main
@@ -15,28 +17,51 @@ permissions:
 
 jobs:
   changelog-gate:
+    if: github.event_name != 'release'
     name: Studio Changelog Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           filter: tree:0
           fetch-depth: 0
 
       - name: Setup workspace
         uses: ./.github/actions/setup-pnpm-workspace
 
-      - name: Validate pull request changelog entry
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-        run: >
-          pnpm exec tsx scripts/ci/check-studio-changelog.ts
-          --mode pr
-          --base ${{ github.event.pull_request.base.sha }}
-          --head ${{ github.event.pull_request.head.sha }}
-          --pr-number ${{ github.event.pull_request.number }}
+      - name: Validate pull request changelog and external package evidence
+        id: pr
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          result="$(node --import tsx scripts/ci/check-studio-changelog.ts --mode pr \
+            --base "$PR_BASE" --head "$PR_HEAD" --pr-number "$PR_NUMBER")"
+          echo "$result"
+          echo "external_profiles=$(jq -rc '.externalProfiles | join(" ")' <<< "$result")" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the exact external package in each affected Studio profile
+        if: steps.pr.outputs.external_profiles != ''
+        env:
+          EXTERNAL_PROFILES: ${{ steps.pr.outputs.external_profiles }}
+        run: |
+          set -euo pipefail
+          for profile in $EXTERNAL_PROFILES; do
+            case "$profile" in studio|ssf) ;; *) exit 1 ;; esac
+            SVA_STUDIO_DISTRIBUTION="$profile" VITE_SVA_STUDIO_DISTRIBUTION="$profile" \
+              pnpm nx run sva-studio-react:verify:runtime-artifact
+          done
 
       - name: Validate repository changelog catalog
         if: github.event_name == 'push'
@@ -44,14 +69,48 @@ jobs:
 
       - name: Publish changelog summary
         if: always()
+        env:
+          CHECK_RESULT: ${{ job.status }}
+          EXTERNAL_PROFILES: ${{ steps.pr.outputs.external_profiles }}
         run: |
-          echo 'Studio-Changelog-Gate abgeschlossen.' >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            if [ "${{ github.event.pull_request.user.login }}" = 'dependabot[bot]' ]; then
-              echo 'Validierung: Dependabot-PR – Changelog-Eintrag ist nicht erforderlich.' >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo 'Validierung: Nutzerrelevante Änderungen erhalten einen Eintrag; vorhandene Einträge werden geprüft. Rein technische PRs benötigen keinen Eintrag.' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Studio-Changelog-Gate: $CHECK_RESULT"
+            if [ -n "$EXTERNAL_PROFILES" ]; then
+              echo "Studio-Profile für externe Paketupdates: $EXTERNAL_PROFILES"
             fi
-          else
-            echo 'Validierung: vollständiger Katalog unter `docs/changelog/entries/*.json` inklusive JSON- und Git-Metadaten-Prüfung.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-plugin-releases:
+    name: Publish plugin versions from Studio release
+    if: github.event_name == 'release' && !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'studio-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the released Studio tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-pnpm-workspace
+
+      - name: Publish new plugin release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STUDIO_RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$STUDIO_RELEASE_TAG" =~ ^studio-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          plan="$RUNNER_TEMP/studio-plugin-releases.json"
+          node --import tsx scripts/ci/generate-studio-changelog-artifact.ts \
+            --format plugin-releases --head-ref "$STUDIO_RELEASE_TAG" --output "$plan"
+          while IFS= read -r release; do
+            tag="$(jq -er '.tag' <<< "$release")"
+            if gh release view "$tag" > /dev/null; then continue; fi
+            target="$(jq -er '.targetCommit' <<< "$release")"
+            jq -r '.body' <<< "$release" | gh release create "$tag" \
+              --target "$target" --title "$tag" --notes-file - --latest=false
+          done < <(jq -c '.[]' "$plan")

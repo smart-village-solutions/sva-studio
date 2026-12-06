@@ -4,6 +4,10 @@ import {
   MainserverApiError,
   requestMainserverJson,
 } from '@sva/plugin-sdk';
+import {
+  isSvaMainserverOwnershipContentType,
+  isSvaMainserverTransferableContentType,
+} from '@sva/sva-mainserver';
 import type {
   ContentOwnershipPanelLabels,
   MainserverPrincipalControlModel,
@@ -12,6 +16,7 @@ import { useParams } from '@tanstack/react-router';
 import React from 'react';
 import { t } from '../i18n';
 import { getContent } from '../lib/iam-api';
+import { getMainserverContentBinding } from '../lib/mainserver-content-bindings';
 import { useMainserverPrincipalControl } from './mainserver-principal-control';
 
 export const readStringParam = (value: unknown, fallback = ''): string => {
@@ -36,21 +41,23 @@ export type MainserverResolvedOwner = Readonly<{
 }>;
 
 export const resolveMainserverDetailUrl = (contentType: string, contentId: string): string => {
-  const collections: Readonly<Record<string, string>> = {
-    'news.article': 'news',
-    'events.event-record': 'events',
-    'poi.point-of-interest': 'poi',
-    'vouchers.voucher': 'vouchers',
-    'generic-items.generic-item': 'generic-items',
-    'faq.faq': 'faqs',
-    'cockpit-cards.cockpit-card': 'cockpit-cards',
-    'projects.project': 'projects',
-    'construction-sites.construction-site': 'construction-sites',
-    'jobs.job': 'jobs',
-    'surveys.survey': 'surveys',
-  };
-  const collection = collections[contentType] ?? 'generic-items';
+  const collection = getMainserverContentBinding(contentType)?.collectionSegment ?? 'generic-items';
   return `/api/v1/mainserver/${collection}/${encodeURIComponent(contentId)}`;
+};
+
+/**
+ * What the ownership routes support for this content type, as the adapter declares it:
+ * `owner` loads the owner and transfer authorization, `transfer` also offers the transfer.
+ */
+export const resolveContentOwnershipSupport = (
+  contentType: string,
+  contentId: string | undefined
+): Readonly<{ owner: boolean; transfer: boolean }> => {
+  const hasContent = contentId !== undefined && contentId.length > 0;
+  return {
+    owner: hasContent && isSvaMainserverOwnershipContentType(contentType),
+    transfer: hasContent && isSvaMainserverTransferableContentType(contentType),
+  };
 };
 
 export const resolveOwnershipTransferError = (error: unknown): string => {

@@ -309,7 +309,9 @@ export const ContentListTable = ({
         caption={t('content.table.caption')}
         data={transfer.tableRows}
         columns={contentColumns}
-        getRowId={transfer.active ? transferRowId : (item) => item.id}
+        getRowId={(item) =>
+          transfer.active || item.contentType === 'static-pages.page' ? transferRowId(item) : item.id
+        }
         selectionMode={transfer.active || bulkActionButtons.length > 0 ? 'multiple' : 'none'}
         canSelectRow={transfer.active ? transfer.canSelectRow : canSelectContent}
         bulkActions={transfer.active ? [] : bulkActionButtons}

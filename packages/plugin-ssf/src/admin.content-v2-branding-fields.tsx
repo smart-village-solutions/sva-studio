@@ -11,6 +11,11 @@ import type {
 
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
 
+const alternativeTextHint = {
+  logo: 'fieldHelp.hints.alternativeText',
+  icon: 'fieldHelp.hints.brandingIcon',
+} as const;
+
 export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
   const pt = usePluginTranslation('ssf');
   const idBase = useId();
@@ -29,7 +34,8 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
   return (
     <StudioSection title={pt('v2.branding')}>
       {(['logo', 'icon'] as const).map((purpose) => (
-        <div key={purpose} className="grid gap-4 md:grid-cols-2">
+        <fieldset key={purpose} className="grid min-w-0 gap-4 md:grid-cols-2">
+          <legend className="mb-2 font-semibold">{pt(`v2.media.${purpose}`)}</legend>
           <StudioField id={`${idBase}-ssf-v2-${purpose}-url`} label={pt(`v2.${purpose}Url`)}>
             <Input
               id={`${idBase}-ssf-v2-${purpose}-url`}
@@ -39,9 +45,14 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
               onChange={(event) => updateMedia(purpose, 'url', event.currentTarget.value)}
             />
           </StudioField>
-          <StudioField id={`${idBase}-ssf-v2-${purpose}-alt`} label={pt('v2.alternativeText')}>
+          <StudioField
+            id={`${idBase}-ssf-v2-${purpose}-alt`}
+            label={pt('v2.alternativeText')}
+            description={pt(alternativeTextHint[purpose])}
+          >
             <Input
               id={`${idBase}-ssf-v2-${purpose}-alt`}
+              aria-describedby={`${idBase}-ssf-v2-${purpose}-alt-description`}
               disabled={props.disabled}
               value={props.value.branding[purpose]?.alternativeText ?? ''}
               onChange={(event) =>
@@ -80,7 +91,7 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
               </Button>
             </div>
           ) : null}
-        </div>
+        </fieldset>
       ))}
     </StudioSection>
   );

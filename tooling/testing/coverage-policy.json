@@ -233,6 +233,12 @@
       "functions": 88,
       "branches": 72
     },
+    "plugin-static-pages": {
+      "lines": 85,
+      "statements": 85,
+      "functions": 85,
+      "branches": 85
+    },
     "plugin-search": {
       "lines": 85,
       "statements": 85,

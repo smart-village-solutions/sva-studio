@@ -48,7 +48,7 @@ describe('public waste email reminders server helper', () => {
         },
         email: ' Person@Example.Invalid ',
         items: [
-          { fractionId: 'bio', slotId: 'bio:first' },
+          { fractionId: 'bio', slotId: 'bio:first', timing: { leadDays: 0, time: '09:00' } },
           { fractionId: 'paper', slotId: 'paper:second' },
         ],
         consentAccepted: true,
@@ -111,7 +111,7 @@ describe('public waste email reminders server helper', () => {
         unsubscribeTokenHash: 'sha256:unsubscribe-token',
         expiresAt: '2026-06-15T08:00:00.000Z',
         items: [
-          { id: 'item-1', fractionId: 'bio', slotId: 'bio:first' },
+          { id: 'item-1', fractionId: 'bio', slotId: 'bio:first', timing: { leadDays: 0, time: '09:00' } },
           { id: 'item-2', fractionId: 'paper', slotId: 'paper:second' },
         ],
         outbox: {

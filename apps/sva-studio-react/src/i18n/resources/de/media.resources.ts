@@ -12,7 +12,7 @@ export const mediaDEResources = {
     url: 'Bild-URL',
     urlUpgradedToHttps: 'Die URL wurde auf HTTPS umgestellt.',
     urlInsecureHttp:
-      'Diese HTTP-Adresse ist unverschlüsselt. Der Browser kann das Bild blockieren.',
+      'Diese HTTP-Adresse ist unverschlüsselt. Der Browser kann die Datei blockieren.',
     urlHttpsUnavailable:
       'Keine funktionierende HTTPS-Version gefunden. Bitte verwenden Sie einen vollständigen Bildlink.',
     urlInvalid: 'Die URL ist ungültig oder nicht dauerhaft speicherbar.',

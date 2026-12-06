@@ -39,6 +39,9 @@ type SaveError =
   | 'imageUrlInvalid';
 type ReferenceRetry<T> = { saved: T; retry: () => Promise<void> };
 
+export const isTourFormField = (target: EventTarget | null) =>
+  target instanceof Element && target.matches('input[name], select[name], textarea[name]');
+
 const invalidAudio = (request: TourRequestOptions) =>
   request.media?.usages.some(
     (usage) =>

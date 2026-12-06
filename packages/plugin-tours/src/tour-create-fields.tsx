@@ -116,13 +116,13 @@ export function TourBasisFields({
   pt,
   busy,
   children,
-  onDescriptionChange,
+  onChange,
   existing,
 }: {
   pt: Translate;
   busy: boolean;
   children?: ReactNode;
-  onDescriptionChange: () => void;
+  onChange: () => void;
   existing?: EditableTour;
 }) {
   return (
@@ -152,18 +152,24 @@ export function TourBasisFields({
       <TourDescription
         pt={pt}
         disabled={busy}
-        onChange={onDescriptionChange}
+        onChange={onChange}
         initialDescription={existing?.description}
       />
-      {existing ? <TourEditMetadata pt={pt} tour={existing} /> : <TourCreateMetadata pt={pt} />}
+      {existing ? (
+        <TourEditMetadata pt={pt} tour={existing} disabled={busy} onChange={onChange} />
+      ) : (
+        <TourCreateMetadata pt={pt} disabled={busy} onChange={onChange} />
+      )}
     </StudioDetailCard>
   );
 }
 
-function TourCreateMetadata({ pt }: { pt: Translate }) {
+type MetadataProps = { pt: Translate; disabled: boolean; onChange: () => void };
+
+function TourCreateMetadata({ pt, disabled, onChange }: MetadataProps) {
   return (
     <>
-      <TourCategoryField pt={pt} />
+      <TourCategoryField pt={pt} disabled={disabled} onChange={onChange} />
       <div className="grid gap-3 sm:grid-cols-3">
         {(['operator', 'email', 'phone'] as const).map((name) => (
           <StudioField key={name} id={`tour-${name}`} label={pt(name)}>
@@ -180,10 +186,22 @@ function TourCreateMetadata({ pt }: { pt: Translate }) {
   );
 }
 
-function TourEditMetadata({ pt, tour }: { pt: Translate; tour: EditableTour }) {
+function TourEditMetadata({
+  pt,
+  tour,
+  disabled,
+  onChange,
+}: MetadataProps & { tour: EditableTour }) {
   return (
     <>
-      {tour.categories ? <TourCategoryField pt={pt} existing={tour.categories} /> : null}
+      {tour.categories ? (
+        <TourCategoryField
+          pt={pt}
+          existing={tour.categories}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      ) : null}
       {tour.operatingCompany !== undefined ? (
         <StudioField id="tour-operator" label={pt('operator')}>
           <Input

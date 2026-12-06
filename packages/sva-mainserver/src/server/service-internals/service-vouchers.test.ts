@@ -438,6 +438,7 @@ describe('generic item mutation bypass protection', () => {
     const service = createItemService({
       loadValidatedInstanceConfig: vi.fn(),
       loadListCredentialMetadata: vi.fn(),
+      loadDataProviderIdentityWithConfig: vi.fn(),
       poiOperations: createPoiOperations(execute as GraphqlExecutor),
       genericItemOperations: createGenericItemOperations(execute as GraphqlExecutor),
       genericItemVisibilityOperations: { changeGenericItemVisibilityWithConfig: vi.fn() },

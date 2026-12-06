@@ -1,0 +1,10 @@
+{
+  "prNumber": 2472,
+  "body": "Beim Anlegen und Bearbeiten von Touren können Sie einen Verlauf aus GPX- oder KML-Dateien übernehmen.",
+  "plugins": {
+    "tours": {
+      "version": "0.0.2",
+      "body": "Laden Sie einen zusammenhängenden Tourverlauf aus einer GPX-Datei oder einer KML-Datei mit Linie. Prüfen Sie die Routenpunkte vor der Übernahme und speichern Sie anschließend die Tour."
+    }
+  }
+}

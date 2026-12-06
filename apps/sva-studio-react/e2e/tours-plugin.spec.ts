@@ -11,7 +11,7 @@ import {
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('manages the tour lifecycle with the selected author', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(75_000);
   await mockSharedShellRequests(page);
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
     route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
@@ -58,8 +58,49 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
     })
   );
   await page.route('**/api/v1/mainserver/categories?dataType=tour', (route) =>
-    route.fulfill({ json: { data: [{ id: '7', name: 'Freizeit' }] } })
+    route.fulfill({
+      json: {
+        data: ['Freizeit', 'Natur', 'Kultur', 'Sport', 'Geschichte', 'Wandern'].map(
+          (name, index) => ({
+            id: String(index + 7),
+            name,
+          })
+        ),
+      },
+    })
   );
+  await page.route('**/api/v1/iam/media?**', (route) =>
+    route.fulfill({
+      json: {
+        data: ['Tourbild', 'Stationsbild', 'Markt', 'Wald', 'Fluss', 'Platz'].map((name) => ({
+          id: name,
+          fileName: `${name}.jpg`,
+          previewUrl: `https://media.example.test/${name}.jpg`,
+          visibility: 'public',
+          mimeType: 'image/jpeg',
+          uploadStatus: 'processed',
+          processingStatus: 'ready',
+        })),
+      },
+    })
+  );
+  await page.route('**/api/v1/mainserver/poi?**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('selection') !== 'station') return route.fallback();
+    const matchesSearch = url.searchParams.get('search') === 'Hafen';
+    const firstSearchPage = matchesSearch && url.searchParams.get('page') === '1';
+    return route.fulfill({
+      json: {
+        data:
+          url.searchParams.get('ids') === '501'
+            ? [{ id: '501', name: 'Fähranleger' }]
+            : matchesSearch && !firstSearchPage
+              ? [{ id: '18', name: 'Alter Hafen' }]
+              : [],
+        pagination: { hasNextPage: firstSearchPage },
+      },
+    });
+  });
   await page.route('**/auth/me', (route) =>
     route.fulfill({
       json: {
@@ -102,7 +143,13 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
     categories: [{ id: '7', name: 'Freizeit' }],
     dataProvider: { id: '1', name: 'Stadtredaktion' },
   };
-  const harbor = { id: '18', name: 'Hafen', description: 'Am Wasser', geoLocation: null };
+  const harbor = {
+    id: '18',
+    name: 'Hafen',
+    description: 'Am Wasser',
+    geoLocation: null,
+    pointOfInterestId: '501',
+  };
   const viewpoint = { id: '10', name: 'Aussichtspunkt', description: null, geoLocation: null };
   const address = {
     id: '66',
@@ -117,7 +164,10 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
     ...tour,
     revision: 'revision-1',
     description: '<p>Bestehende Beschreibung</p>',
-    categories: [{ id: '7', name: 'Freizeit', active: true, editable: true }],
+    categories: [
+      { id: '7', name: 'Freizeit', active: true, editable: true },
+      { id: '80', name: 'Historische Kategorie', active: false, editable: false },
+    ],
     addresses: [address],
     contact: { firstName: 'Alex', lastName: null, email: null, phone: null, fax: null },
     operatingCompany: { name: 'Stadtredaktion' },
@@ -277,6 +327,21 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   const saveChanges = page
     .getByRole('button', { name: 'Änderungen speichern', exact: true })
     .first();
+  await stopsTab.click();
+  await expect(
+    page
+      .getByRole('group', { name: 'Station 1' })
+      .getByRole('button', { name: 'Verknüpfter Ort', exact: true })
+  ).toHaveAccessibleDescription('Fähranleger');
+  await expect(saveChanges).toBeDisabled();
+  await basisTab.click();
+  await expect(page.getByText('Historische Kategorie', { exact: true })).toBeVisible();
+  await page.locator('#tour-category').click();
+  const categorySearch = page.getByRole('textbox', { name: 'Kategorie suchen …' });
+  await categorySearch.fill('Natur');
+  await expect(page.getByRole('checkbox', { name: 'Natur', exact: true })).toBeVisible();
+  await expect(saveChanges).toBeDisabled();
+  await categorySearch.press('Escape');
   const desktopViewport = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: desktopViewport.height });
   const mobileTabs = page.getByRole('combobox', { name: 'Tourenbereiche' });
@@ -321,7 +386,43 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await page.getByLabel('Länge', { exact: true }).fill('4');
   await expect(page.locator('#tour-principal')).toHaveValue('Stadtredaktion');
   await expect(page.locator('#tour-principal')).not.toBeEditable();
-  await page.locator('#tour-category').selectOption({ label: 'Freizeit' });
+  await page.getByRole('button', { name: 'Kategorien', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Kategorie suchen …' }).fill('Freizeit');
+  await page.getByRole('option', { name: 'Freizeit', exact: true }).click();
+  await page.getByRole('button', { name: 'Aus Medienbibliothek wählen', exact: true }).click();
+  await page.getByRole('button', { name: 'Bild aus der Mediathek auswählen', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Bild suchen …' }).fill('Tourbild');
+  await page.getByRole('option', { name: 'Tourbild.jpg', exact: true }).click();
+  await page.getByRole('button', { name: 'Station hinzufügen', exact: true }).click();
+  const newStation = page.getByRole('group', { name: 'Station 1', exact: true });
+  await newStation.getByLabel('Name', { exact: true }).fill('Hafen');
+  await newStation
+    .getByRole('button', { name: 'Aus Medienbibliothek wählen', exact: true })
+    .click();
+  await newStation
+    .getByRole('button', { name: 'Bild aus der Mediathek auswählen', exact: true })
+    .click();
+  await page.getByRole('combobox', { name: 'Bild suchen …' }).fill('Stationsbild');
+  await page.getByRole('option', { name: 'Stationsbild.jpg', exact: true }).click();
+  await newStation.getByRole('button', { name: 'Verknüpfter Ort', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Ort suchen …' }).fill('Hafen');
+  await page.getByRole('option', { name: 'Weitere Orte laden', exact: true }).click();
+  await newStation.getByRole('button', { name: 'Verknüpfter Ort', exact: true }).click();
+  await page.getByRole('option', { name: 'Alter Hafen', exact: true }).click();
+  await expect(
+    newStation.getByRole('button', { name: 'Verknüpfter Ort', exact: true })
+  ).toHaveAccessibleDescription('Alter Hafen');
+  const routeFile = page.getByLabel('Tourverlauf aus GPX oder KML laden', { exact: true });
+  const applyRoute = page.getByRole('button', { name: 'Verlauf übernehmen', exact: true });
+  await routeFile.setInputFiles({
+    name: 'tour.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      '<gpx><rte><rtept lat="52" lon="13"/><rtept lat="53" lon="14"/></rte></gpx>'
+    ),
+  });
+  await expect(page.getByRole('textbox', { name: 'Routenpunkte', exact: true })).toHaveValue('');
+  await applyRoute.click();
   const deniedEditor = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith('/44/editor') && response.status() === 403
@@ -341,7 +442,23 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
         lengthKm: 4,
         visible: false,
         categories: [{ id: '7' }],
-        tourStops: [],
+        geometryTourData: [
+          { latitude: 52, longitude: 13 },
+          { latitude: 53, longitude: 14 },
+        ],
+        mediaContents: [
+          { contentType: 'image', sourceUrl: { url: 'https://media.example.test/Tourbild.jpg' } },
+        ],
+        tourStops: [
+          {
+            name: 'Hafen',
+            pointOfInterestId: '18',
+            stopImage: {
+              contentType: 'image',
+              sourceUrl: { url: 'https://media.example.test/Stationsbild.jpg' },
+            },
+          },
+        ],
       },
     },
   ]);
@@ -381,6 +498,24 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   const reads = Promise.all([personalRead('42'), personalRead('42/editor')]);
   await actingPrincipal.selectOption('user');
   await reads;
+  await routeTab.click();
+  const routePoints = page.getByRole('textbox', { name: 'Routenpunkte', exact: true });
+  await routeFile.setInputFiles({
+    name: 'tour.kml',
+    mimeType: 'application/vnd.google-earth.kml+xml',
+    buffer: Buffer.from(
+      '<kml><Placemark><LineString><coordinates>13,52 14,53</coordinates></LineString></Placemark></kml>'
+    ),
+  });
+  await expect(page.getByRole('status').filter({ hasText: 'tour.kml' })).toContainText(
+    '2 Routenpunkte'
+  );
+  await expect(routePoints).toHaveValue('52 13\n52.5 13.3');
+  await expect(saveChanges).toBeDisabled();
+  await applyRoute.click();
+  await expect(routePoints).toBeFocused();
+  await expect(routePoints).toHaveValue('52 13\n53 14');
+  await expect(actingPrincipal).toBeDisabled();
   await stopsTab.click();
   const firstStop = page.getByRole('group', { name: 'Station 1' });
   await expect(firstStop.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Hafen');
@@ -390,9 +525,6 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await removeConfirmation.getByRole('button', { name: 'Abbrechen' }).click();
   await firstStop.getByRole('button', { name: 'Nach unten' }).press('Enter');
   await routeTab.click();
-  const routePoints = page.getByRole('textbox', { name: 'Routenpunkte', exact: true });
-  await routePoints.fill('52 13\n53 14');
-  await expect(actingPrincipal).toBeDisabled();
   await page.locator('#address-0-street').fill('Uferweg 2');
   await basisTab.click();
   await page.locator('#tour-email').fill('tour@example.org');

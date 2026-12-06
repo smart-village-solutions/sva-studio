@@ -185,6 +185,88 @@ describe('targeted content projection mutations', () => {
     }
   );
 
+  it('creates a survey and refreshes its projection with its verified DataProvider', async () => {
+    const { createSvaMainserverService } = await vi.importActual<
+      typeof import('@sva/sva-mainserver/server')
+    >('@sva/sva-mainserver/server');
+    const connection = { instanceId: 'de-musterhausen', keycloakSubject: 'kc-user-1' };
+    const credentialFingerprint = 'b'.repeat(64);
+    const oauthTokenUrl = 'https://mainserver.example.invalid/oauth/token';
+    const survey = {
+      id: 'survey-created-1',
+      title: { de: 'Neue Umfrage' },
+      status: 'ACTIVE',
+      dataProvider: { id: 'provider-org', name: 'Redaktion' },
+    };
+    let savedSurvey: typeof survey | undefined;
+    const service = createSvaMainserverService({
+      loadInstanceConfig: async () => ({
+        instanceId: connection.instanceId,
+        providerKey: 'sva_mainserver',
+        graphqlBaseUrl: 'https://mainserver.example.invalid/graphql',
+        oauthTokenUrl,
+        enabled: true,
+      }),
+      readCredentials: async () => ({ apiKey: 'key', apiSecret: 'secret', credentialFingerprint }),
+      fetchImpl: async (url, init) => {
+        if (String(url) === oauthTokenUrl) {
+          return Response.json({ access_token: 'token', expires_in: 120 });
+        }
+        const { operationName, variables, query } = JSON.parse(String(init?.body)) as {
+          operationName: string;
+          variables: { ids?: string[] };
+          query: string;
+        };
+        if (operationName === 'SvaMainserverCreateOrUpdateSurvey') {
+          savedSurvey = survey;
+          return Response.json({
+            data: {
+              createOrUpdateSurvey: { success: true, action: 'CREATED', survey, errors: [] },
+            },
+          });
+        }
+        expect(operationName).toBe('SvaMainserverSurveyDetail');
+        expect(variables.ids).toEqual([survey.id]);
+        // The legacy Mainserver archive argument requires an elapsed end date.
+        const surveys = savedSurvey && !/\barchived\s*:/.test(query) ? [savedSurvey] : [];
+        return Response.json({ data: { surveys } });
+      },
+    });
+    state.getSvaMainserverSurvey.mockImplementation(service.getSurvey);
+    state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
+      dataProviderId: survey.dataProvider.id,
+    });
+
+    const created = await service.createSurvey({
+      ...connection,
+      survey: { title: survey.title, status: 'ACTIVE' },
+    });
+    expect(created).toMatchObject({
+      success: true,
+      survey: { id: survey.id, status: 'ACTIVE', dataProvider: survey.dataProvider },
+    });
+
+    await refreshProjectedContentsForMainserverMutation({
+      ...connection,
+      authorizationMode: 'exact',
+      contentType: 'surveys.survey',
+      actorAccountId: 'account-1',
+      organizationId: 'org-1',
+      operation: 'create',
+      credentialFingerprint,
+      entityId: survey.id,
+    });
+
+    expect(fixture.projectionRows).toEqual([
+      expect.objectContaining({
+        source_entity_id: survey.id,
+        source_data_provider_id: survey.dataProvider.id,
+        owner_organization_id: 'org-1',
+        authorization_mode: 'exact',
+      }),
+    ]);
+  });
+
   it('records survey mutations through the targeted projection loader', async () => {
     state.getSvaMainserverSurvey.mockResolvedValue({
       id: 'survey-mutation-1',

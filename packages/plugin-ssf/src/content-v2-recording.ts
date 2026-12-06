@@ -37,7 +37,8 @@ function effectiveRecordingSettings(installation: unknown, tenant: unknown) {
     ...defaults,
     ...overrides,
     enabled: overrides.enabled ?? false,
-    // Only the effective v2 output needs the legacy mode when both stored scopes omit it.
+    // The v2 gateway still requires both legacy fields on the published policy.
+    verificationRequired: overrides.verificationRequired ?? defaults.verificationRequired ?? false,
     recoveryMode: overrides.recoveryMode ?? defaults.recoveryMode ?? 'standard',
     passphraseFileEnabled: overrides.passphraseFileEnabled ?? defaults.passphraseFileEnabled ?? false,
     retentionHours: resolveRecordingRetentionHours(defaults.retentionHours, overrides.retentionHours),

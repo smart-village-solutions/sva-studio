@@ -231,6 +231,7 @@ export {
 export {
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
+  authorizeMainserverDataProviderAccessBatch,
   readMainserverScopeResolverMode,
   type MainserverContentAuthorizationDecision,
   type MainserverContentAuthorizationMode,

@@ -25,7 +25,7 @@ export const de = {
       recording: {
         toPrompts: 'Zu den Aufnahmetexten',
         unspecified: 'Keine Angabe',
-        verificationGroup: 'Signatur, Identität und Verifikation',
+        identityGroup: 'Unterschrift und Identitätsprüfung',
         retentionTitle: 'Aufbewahrung der Aufnahmen',
         retentionRange: '1 bis 8.760 Stunden, in ganzen Stunden.',
         evidenceGroup: 'Prüfprotokolle und Zeitstempel',
@@ -49,7 +49,6 @@ export const de = {
         legalBasis: 'Rechtsgrundlage',
         signature: 'Unterschrift',
         idCheck: 'Identitätsprüfung',
-        verificationRequired: 'Verifikation erforderlich',
         timestampAuthorityUrl: 'HTTPS-URL des Zeitstempeldienstes',
         auditRetentionHours: 'Aufbewahrung der Prüfprotokolle in Stunden',
         consentHtml: 'Einwilligungstext zur Aufnahme',

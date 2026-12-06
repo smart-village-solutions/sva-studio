@@ -6,6 +6,7 @@ import type { EffectivePermission } from '@sva/iam-core';
 import {
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
+  authorizeMainserverDataProviderAccessBatch,
 } from './mainserver-content-authorization.js';
 
 const state = vi.hoisted(() => ({
@@ -606,4 +607,104 @@ describe('Mainserver content authorization', () => {
       ).toBe(false);
     }
   );
+
+  describe('batch decisions for lists', () => {
+    const { contentId: _contentId, ...listContext } = context;
+    const scopedCheck = (action: string) => ({
+      ...listContext,
+      action,
+      forceExactScopeAuthorization: true,
+      permissions: [{ ...permission('organization'), action, resourceType: action.split('.')[0]! }],
+    });
+    const lookups = () =>
+      state.loadBinding.mock.calls.length + state.readCredentials.mock.calls.length;
+
+    beforeEach(() => {
+      state.loadBinding.mockImplementation(
+        async ({ principalType }: { principalType: string }) => ({
+          dataProviderId:
+            principalType === 'organization' ? 'provider-organization' : 'provider-user',
+        })
+      );
+    });
+
+    it('looks up each principal binding once for all checks and targets', async () => {
+      const targets = ['provider-user', ' provider-organization ', 'provider-foreign', ''].map(
+        (dataProviderId, index) => ({ dataProviderId, contentId: `poi-${index}` })
+      );
+
+      const decisions = await authorizeMainserverDataProviderAccessBatch({
+        checks: [scopedCheck('poi.read'), scopedCheck('poi.update')],
+        targets,
+      });
+
+      expect(
+        decisions.map((check) => check.map(({ allowed, reason }) => ({ allowed, reason })))
+      ).toEqual(
+        Array.from({ length: 2 }, () => [
+          { allowed: true, reason: 'allowed' },
+          { allowed: true, reason: 'allowed' },
+          { allowed: false, reason: 'data_provider_mismatch' },
+          { allowed: false, reason: 'data_provider_missing' },
+        ])
+      );
+      // One user and one organization binding for the whole batch.
+      expect(state.loadBinding).toHaveBeenCalledTimes(2);
+    });
+
+    it('matches the single-item decision for each target', async () => {
+      const check = scopedCheck('news.update');
+      const targets = ['provider-user', 'provider-organization', 'provider-foreign', ''].map(
+        (dataProviderId) => ({ dataProviderId, contentId: 'news-1' })
+      );
+      const [decisions] = await authorizeMainserverDataProviderAccessBatch({
+        checks: [check],
+        targets,
+      });
+
+      for (const [index, target] of targets.entries()) {
+        await expect(
+          authorizeMainserverDataProviderAccess({ ...check, ...target })
+        ).resolves.toEqual(decisions?.[index]);
+      }
+    });
+
+    it('skips binding lookups when no target needs them', async () => {
+      await expect(
+        authorizeMainserverDataProviderAccessBatch({
+          checks: [{ ...listContext, permissions: [permission('all')] }],
+          targets: [{ dataProviderId: 'provider-foreign' }],
+        })
+      ).resolves.toMatchObject([[{ allowed: true }]]);
+      await expect(
+        authorizeMainserverDataProviderAccessBatch({
+          checks: [scopedCheck('poi.read')],
+          targets: [{ dataProviderId: ' ' }],
+        })
+      ).resolves.toMatchObject([[{ allowed: false, reason: 'data_provider_missing' }]]);
+      await expect(
+        authorizeMainserverDataProviderAccessBatch({
+          checks: [scopedCheck('poi.read')],
+          targets: [],
+        })
+      ).resolves.toEqual([[]]);
+      await expect(
+        authorizeMainserverDataProviderAccessBatch({ checks: [], targets: [] })
+      ).resolves.toEqual([]);
+      expect(lookups()).toBe(0);
+    });
+
+    it('denies every binding-dependent target when the lookup fails', async () => {
+      state.loadBinding.mockRejectedValue(new Error('db down'));
+      const [decisions] = await authorizeMainserverDataProviderAccessBatch({
+        checks: [scopedCheck('poi.read')],
+        targets: [{ dataProviderId: 'provider-user' }, { dataProviderId: 'provider-organization' }],
+      });
+      expect(decisions).toMatchObject([
+        { allowed: false, reason: 'database_unavailable' },
+        { allowed: false, reason: 'database_unavailable' },
+      ]);
+      expect(state.loadBinding).toHaveBeenCalledTimes(2);
+    });
+  });
 });

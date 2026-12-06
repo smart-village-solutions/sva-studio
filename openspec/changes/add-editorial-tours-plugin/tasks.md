@@ -23,6 +23,7 @@
 - [x] Veröffentlichung und Zurückziehen über `changeVisibility` und `tours.delete` über `destroyRecord` für `Tour` anbinden. Vorher im berechtigten Mainserver-Kontext lesen. Sichtbarkeitswechsel und Löschung anhand ihres jeweiligen Endzustands prüfen.
 - [x] Vor dem bisherigen Löschaufruf den Tourenbestand des aktiven Datenanbieters auf Mehrfachzuordnungen prüfen. Erkannte Fälle sperren und lesbare betroffene Touren verlinken. Fassade und Browsertest decken die Sperre und das Löschen von Touren mit eigenen Stationen ab.
 - [ ] Veröffentlichung, Zurückziehen und Löschung auf Studio-Staging mit dem Mainserver abnehmen.
+- [x] GPX/KML im Routenfeld von Anlage und Editor einlesen, Vorschau und explizite Übernahme prüfen und die Route über den bestehenden Speicherpfad bestätigen.
 - [ ] Inhabertransfer nach Vertragsnachweis integrieren.
 - [x] Nach Einzeländerungen prüfen, dass die gezielte Projektion `active=false, visible=true` als veröffentlicht ausweist. PATCH aktualisiert die Projektion für die betroffene Tour mit demselben Principal.
 - [ ] Namenssuche und Filter für Kategorie, Aktivität und Veröffentlichung vor der Pagination auf den vollständigen autorisierten Umfang anwenden. Streckenkarte mit dauerhaft verfügbarer strukturierter Alternative ergänzen.
@@ -35,5 +36,5 @@
 - [x] `editableTour`, `editorialSnapshot` und revisionsgeprüftes `createTour` für Kategorien, Adressen, Kontakt, Betreiber und das primäre Tourbild erweitern. Mit Rails/MySQL nachweisen, dass inaktive Kategorien, zusätzliche Adressen, unbeteiligte Unterfelder, Audio, weitere Medien und Stationsdaten bei Einzeländerungen erhalten bleiben.
 - [x] Die vorhandenen Formularbausteine im Studio-Bestandseditor wiederverwenden. Nur geänderte Felder über den Host-Pfad senden. Beim Speichern und Neuladen geänderte Werte und den Erhalt der übrigen Daten prüfen.
 - [ ] Mobile Beschreibung, Links, Tags, Barrierefreiheit und weitere Stationsfelder aus der Feldmatrix im selben Vertrag ergänzen. Editierbare Rohwerte von der öffentlichen POI-Überlagerung trennen.
-- [ ] POI-Auswahl für berechtigte Ziele anbinden. Setzen, Wechseln und Lösen sowie Fehler für unzulässige Ziele mit stabilen Stations-IDs und erhaltenen Rohwerten nachweisen.
+- [ ] POI-Auswahl für berechtigte Ziele und eigenes Stationsbild anbinden. Setzen, Wechseln und Lösen sowie Fehler für unzulässige Ziele mit stabilen Stations-IDs und erhaltenen Rohwerten nachweisen. Beim Stationsbild die Änderung und das Entfernen bei unverändertem Audio und weiteren Medien nachweisen.
 - [ ] Erweiterungen zuerst im Mainserver und anschließend im Studio auf Staging prüfen. Den alten Editor gegen das erweiterte Schema und den neuen Editor gegen den gespeicherten Bestandszustand testen.

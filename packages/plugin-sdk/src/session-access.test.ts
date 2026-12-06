@@ -128,6 +128,7 @@ describe('plugin-sdk session access store', () => {
       roles: [],
     });
   });
+
   it('exposes a verified snapshot only while no revalidation is pending', () => {
     resetSessionAccessSnapshot();
     const resolvedSnapshot = {

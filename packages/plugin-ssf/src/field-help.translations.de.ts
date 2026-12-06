@@ -3,13 +3,11 @@ export const fieldHelpDe = {
   close: 'Schließen',
   hints: {
     guestExplanation:
-      'Dieser Text erscheint in der Studio-Vorschau. Beim Gesprächseinstieg sehen Gäste die festen Hinweise in ihrer Sprache.',
+      'In der Studio-Vorschau können Sie den Text prüfen. Nach der Veröffentlichung sehen Gäste die Erklärung in der gewählten Sprache, bevor sie das Gespräch starten.',
     brandingIcon:
       'Das Browser-Icon stammt aus den Installationsinhalten. Das Icon des Amts und der Alternativtext des Icons werden in SSF derzeit nicht angezeigt.',
     languageIcon: 'Beim Sprachsymbol verwendet SSF aktuell den Sprachnamen als Alternativtext.',
 
-    verificationRequired:
-      'Hält fest, ob eine Person die Übersetzungen einer Aufzeichnung prüfen soll. Den Prüfauftrag erteilen Sie separat.',
     legalBasis:
       'Wählen Sie, ob der Gast um Einwilligung gebeten oder über die gesetzliche Grundlage informiert wird.',
     signature: 'Legt fest, ob Gäste bei der Freigabe unterschreiben können oder müssen.',
@@ -46,8 +44,6 @@ export const fieldHelpDe = {
       'Standardmäßig ist der Dateiexport und -import ausgeschaltet. Ist er erlaubt, können Mitarbeitende die Datei lokal speichern und bei Bedarf wieder einlesen. Achten Sie auf gemeinsam genutzten Geräten darauf, dass keine Kopie zurückbleibt. Die Datei enthält weder private Schlüssel noch Aufzeichnungen.',
     legal:
       'Der Text zu Aufnahmebeginn erscheint bei der ersten Anfrage, der Text zur Wiederaufnahme bei der Fortsetzung. In den Rechtstexten pflegen Sie die Erklärungen, die Schaltflächen für Zustimmung und Ablehnung sowie die Statusmeldungen. „Modus 2“ betrifft die Dokumentationsaufnahme. Bei „Modus 3“ zeigt die Rechtsinformation Überschrift und Wortlaut. Die Beschriftungen für Zustimmung und Ablehnung erscheinen dort nicht.',
-    verificationRequired:
-      'Eine zuständige Person beauftragt die Prüfung für eine konkrete Aufzeichnung in SSF. Der Schalter weist niemandem einen Auftrag zu und blockiert die Aufnahme nicht. Wer prüfen kann, hängt von den Berechtigungen und Kompetenzsprachen der Person ab. Den Ausweis vor der Aufnahme zu prüfen, gehört zur separaten Identitätsprüfung.',
     signature:
       'Bei „Aus“ wird keine Unterschrift erfasst. Bei „Optional“ kann der Gast ohne Unterschrift fortfahren. Bei „Erforderlich“ unterschreibt der Gast oder gibt ausdrücklich an, dass er nicht unterschreiben kann. SSF hält diesen Fall fest.',
     inheritance:

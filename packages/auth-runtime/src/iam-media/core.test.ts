@@ -1540,6 +1540,7 @@ describe('media http handlers', () => {
         })),
         resolveDelivery: vi.fn(),
       };
+      const withMediaUploadJobRepositories = vi.fn();
       const handlers = createMediaHttpHandlers({
         withMediaService: async (_instanceId, work) => work(service as never),
         storagePort,
@@ -1547,6 +1548,7 @@ describe('media http handlers', () => {
         createId: vi.fn(),
         now: () => '2026-04-29T19:00:00.000Z',
         emitAuditEvent,
+        withMediaUploadJobRepositories,
       });
 
       const response = await handlers.initializeUpload(
@@ -1577,13 +1579,155 @@ describe('media http handlers', () => {
         })
       );
       expect(service.upsertAsset).not.toHaveBeenCalled();
+      expect(withMediaUploadJobRepositories).not.toHaveBeenCalled();
       expect(service.wouldExceedStorageQuota).not.toHaveBeenCalled();
       expect(service.refreshPendingUploadSession).toHaveBeenCalledWith({
         instanceId: 'tenant-a',
         sessionId: 'upload-1',
+        expectedStorageKey: storageKey,
         storageKey,
         expiresAt: '2026-04-29T20:00:00.000Z',
       });
+    }
+  );
+
+  it.each([
+    [true, false, false],
+    [true, true, false],
+    [false, false, false],
+    [true, false, true],
+  ])(
+    'moves a public draft retried after scan enablement into quarantine (session still pending: %s, deletion fails: %s, scheduling fails: %s)',
+    async (stillPending, deletionFails, schedulingFails) => {
+      const publicIntake = 'tenant-a/originals/asset-1.jpg';
+      const quarantineIntake = '.quarantine/tenant-a/asset-1/upload-1';
+      const asset = {
+        id: 'asset-1',
+        instanceId: 'tenant-a',
+        storageKey: publicIntake,
+        mediaType: 'image',
+        mimeType: 'image/jpeg',
+        byteSize: 200,
+        visibility: 'public',
+        uploadStatus: 'pending',
+        processingStatus: 'pending',
+        lifecycleStatus: 'provisional',
+        metadata: {},
+        technical: { contentType: 'image/jpeg' },
+      };
+      const service = createService();
+      service.getContentSaveOperation = vi.fn(async () => ({
+        id: '00000000-0000-4000-8000-000000000001',
+        instanceId: 'tenant-a',
+        actorSubject: 'kc-user-1',
+        targetType: 'news',
+        status: 'uploading',
+        expiresAt: '2026-04-30T19:00:00.000Z',
+      }));
+      service.getProvisionalAssetByDraft = vi.fn(async () => ({
+        ...asset,
+        technical: { ...asset.technical },
+      }));
+      service.getUploadSessionByAssetId = vi.fn(async () => ({
+        id: 'upload-1',
+        instanceId: 'tenant-a',
+        assetId: 'asset-1',
+        storageKey: publicIntake,
+        mimeType: 'image/jpeg',
+        byteSize: 200,
+        status: 'pending',
+      }));
+      service.refreshPendingUploadSession = vi.fn(async () => stillPending);
+      const storagePort = {
+        prepareUpload: vi.fn(async () => ({
+          uploadUrl: 'https://uploads.example.test/put-retry',
+          method: 'PUT' as const,
+          storageKey: quarantineIntake,
+          expiresAt: '2026-04-29T20:00:00.000Z',
+        })),
+        resolveDelivery: vi.fn(),
+        deleteObject: vi.fn(async () => {
+          if (deletionFails) throw new Error('public-storage-error');
+        }),
+      };
+      const jobs = {
+        createJob: vi.fn(async () => ({ id: 'cleanup-job', maxAttempts: 5 })),
+        appendJobEvent: vi.fn(async () => undefined),
+      };
+      const enqueue = vi.fn(async () => {
+        if (schedulingFails) throw new Error('queue-unavailable');
+      });
+      const media = { ...service, lockAssetById: vi.fn(async () => asset) };
+      const handlers = createMediaHttpHandlers({
+        withMediaService: async (_instanceId, work) => work(service as never),
+        storagePort,
+        authorizeAction: allowAuthorization,
+        createId: vi.fn(),
+        now: () => '2026-04-29T19:00:00.000Z',
+        emitAuditEvent,
+        withMediaUploadJobRepositories: async (_instanceId, work) =>
+          work({ media: media as never, jobs: jobs as never, enqueue }),
+      });
+
+      const response = await handlers.initializeUpload(
+        new Request('http://localhost/api/v1/iam/media/upload-sessions', {
+          method: 'POST',
+          body: JSON.stringify({
+            instanceId: 'tenant-a',
+            mediaType: 'image',
+            mimeType: 'image/jpeg',
+            byteSize: 200,
+            visibility: 'public',
+            uploadContext: 'content-save',
+            contentSaveOperationId: '00000000-0000-4000-8000-000000000001',
+            draftId: '00000000-0000-4000-8000-000000000002',
+          }),
+        }),
+        createContext()
+      );
+
+      if (schedulingFails) {
+        expect(response.status).toBe(503);
+        await expect(response.json()).resolves.toMatchObject({
+          error: { details: { reason: 'media_superseded_intake_cleanup_unavailable' } },
+        });
+        expect(enqueue).toHaveBeenCalledOnce();
+        expect(storagePort.deleteObject).not.toHaveBeenCalled();
+        return;
+      }
+      expect(response.status).toBe(stillPending ? 200 : 409);
+      expect(storagePort.prepareUpload).toHaveBeenCalledWith(
+        expect.not.objectContaining({ privateInput: true })
+      );
+      expect(service.refreshPendingUploadSession).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedStorageKey: publicIntake, storageKey: quarantineIntake })
+      );
+      if (stillPending) {
+        expect(jobs.createJob).toHaveBeenCalledWith(
+          expect.objectContaining({
+            idempotencyKey: 'media-superseded-intake:upload-1',
+            inputPayload: { assetId: 'asset-1', storageKey: publicIntake },
+            scheduledAt: '2026-04-29T20:10:00.000Z',
+          })
+        );
+        expect(enqueue).toHaveBeenCalledOnce();
+        expect(service.upsertAsset).toHaveBeenCalledOnce();
+        expect(service.upsertAsset).toHaveBeenCalledWith({
+          ...asset,
+          storageKey: quarantineIntake,
+          technical: { ...asset.technical, supersededIntakeKey: publicIntake },
+        });
+        expect(storagePort.deleteObject).toHaveBeenCalledOnce();
+        expect(storagePort.deleteObject).toHaveBeenCalledWith({
+          instanceId: 'tenant-a',
+          storageKey: publicIntake,
+        });
+      } else {
+        expect(jobs.createJob).not.toHaveBeenCalled();
+        expect(enqueue).not.toHaveBeenCalled();
+        expect(service.upsertAsset).not.toHaveBeenCalled();
+        expect(storagePort.deleteObject).not.toHaveBeenCalled();
+      }
     }
   );
 
@@ -3180,6 +3324,7 @@ describe('media http handlers', () => {
         width: 100,
         editingSourceIntakeKey: '.quarantine/tenant-a/private-source',
         uploadDraftFingerprint: 'internal-fingerprint',
+        supersededIntakeKey: 'tenant-a/originals/superseded-intake.jpg',
       },
     });
     const handlers = createMediaHttpHandlers({
@@ -3203,6 +3348,7 @@ describe('media http handlers', () => {
       'private-source',
       'private design',
       'internal-fingerprint',
+      'superseded',
     ])
       expect(body).not.toContain(value);
   });

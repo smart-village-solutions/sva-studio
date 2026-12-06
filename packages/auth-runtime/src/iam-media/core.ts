@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { withAuthenticatedUser, type AuthenticatedRequestContext } from '../middleware.js';
 import { emitAuthAuditEvent } from '../audit-events.js';
 import { createUnavailableMediaStoragePort } from './storage-port.js';
-import { withMediaService } from './repository.js';
+import { withMediaService, withMediaUploadJobRepositories } from './repository.js';
 import { createConfiguredMediaStoragePortForInstance } from './storage-s3.js';
 import { authorizeMediaPrimitiveForUser } from './server-authorization.js';
 import { scheduleMediaContentSaveRecovery } from './content-save-recovery.js';
@@ -30,6 +30,7 @@ const mediaHttpHandlers = createMediaHttpHandlers({
   now: () => new Date().toISOString(),
   emitAuditEvent: emitAuthAuditEvent,
   scheduleContentSaveRecovery: scheduleMediaContentSaveRecovery,
+  withMediaUploadJobRepositories,
 });
 
 const withMediaRequest = async (

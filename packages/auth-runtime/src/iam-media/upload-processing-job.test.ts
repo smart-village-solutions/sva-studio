@@ -328,6 +328,44 @@ describe('media processing job', () => {
     expect(service.tryApplyStorageUsageWithinQuota).toHaveBeenCalledOnce();
   });
 
+  it('keeps the finalization when a superseded public intake cannot be deleted, and retries only cleanup', async () => {
+    const { storage, service, context, run } = await setup();
+    const intake = '.quarantine/tenant-a/asset-1/session';
+    const supersededIntake = 'tenant-a/originals/asset-1.jpg';
+    service.getUploadSessionById.mockResolvedValue({ ...session, storageKey: intake });
+    service.getAssetById.mockResolvedValue({
+      ...asset,
+      storageKey: intake,
+      technical: { supersededIntakeKey: supersededIntake },
+    });
+    service.upsertAsset.mockImplementation(async (next) => {
+      service.getAssetById.mockResolvedValue(next);
+    });
+    service.upsertUploadSession.mockImplementation(async (next) => {
+      service.getUploadSessionById.mockResolvedValue(next);
+    });
+    context.job.attempts = 4;
+    storage.deleteObject.mockImplementation(async ({ storageKey }) => {
+      if (storageKey === supersededIntake) throw new Error('public-storage-error');
+    });
+    await expect(run()).rejects.toThrow('media_processing_unavailable');
+    expect(storage.deleteObject).toHaveBeenCalledWith({ instanceId, storageKey: intake });
+    expect(service.upsertAsset).toHaveBeenCalledOnce();
+    expect(service.upsertAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processingStatus: 'ready',
+        technical: expect.objectContaining({ supersededIntakeKey: supersededIntake }),
+      })
+    );
+    const writes = storage.writeObject.mock.calls.length;
+    storage.deleteObject.mockResolvedValue(undefined);
+    storage.deleteObject.mockClear();
+    await expect(run()).resolves.toEqual({});
+    expect(storage.deleteObject).toHaveBeenCalledWith({ instanceId, storageKey: supersededIntake });
+    expect(storage.writeObject).toHaveBeenCalledTimes(writes);
+    expect(service.tryApplyStorageUsageWithinQuota).toHaveBeenCalledOnce();
+  });
+
   it('creates the claim, job, queued event and enqueue within the same transaction callback', async () => {
     const jobs = {
       getJobById: vi.fn(async () => null),

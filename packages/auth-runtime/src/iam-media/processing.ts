@@ -13,7 +13,7 @@ import {
   isPrivateMediaStorageKey,
   mediaProcessingPrefix,
 } from './storage-key-paths.js';
-import { getMediaEditingIntakeKeys, prepareMediaEditingData } from './processing-editing.js';
+import { getMediaUploadIntakeKeys, prepareMediaEditingData } from './processing-editing.js';
 import { readOriginalUpload } from './processing-original.js';
 
 export type MediaUploadProcessingFailureCode =
@@ -267,7 +267,7 @@ export const createMediaUploadProcessingService = (deps: {
           [
             ...persistedVariantStorageKeys,
             String(uploadSession.storageKey),
-            ...getMediaEditingIntakeKeys(asset),
+            ...getMediaUploadIntakeKeys(asset),
           ].map((storageKey) =>
             deps.storagePort.deleteObject({ instanceId: input.instanceId, storageKey })
           )

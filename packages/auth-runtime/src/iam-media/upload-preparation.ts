@@ -1,4 +1,5 @@
 import type { MediaAssetRecord, MediaUploadSessionRecord } from '@sva/data-repositories';
+import { createSdkLogger } from '@sva/server-runtime';
 import { asApiItem, createApiError, toPayloadHash } from '../shared/request-helpers.js';
 import { jsonResponse } from '../db.js';
 import type { AuthenticatedRequestContext } from '../middleware.js';
@@ -6,6 +7,8 @@ import { uploadInitializationSchema } from './schemas.js';
 import { isMediaQuarantineKey, isPrivateMediaStorageKey } from './storage-key-paths.js';
 import type { MediaStoragePort, MediaUploadPreparation } from './storage-port.js';
 import { getMediaRequestId as getRequestId } from './request-context.js';
+import type { MediaService } from './service.js';
+import { commitSupersededIntakeMove, deleteSupersededIntake } from './superseded-intake-cleanup.js';
 import {
   resolveMediaStoragePort,
   withMediaStorageGuard,
@@ -13,6 +16,8 @@ import {
 } from './http-support.js';
 
 type UploadInitialization = ReturnType<(typeof uploadInitializationSchema)['parse']>;
+
+const logger = createSdkLogger({ component: 'media-upload-preparation', level: 'info' });
 
 export const uploadFingerprint = (data: UploadInitialization): string =>
   toPayloadHash(JSON.stringify({ metadata: data.metadata, editing: data.editing }));
@@ -89,7 +94,7 @@ export const prepareExistingContentSaveUpload = async (input: {
   if (!asset) return null;
   const draftMatches =
     asset.mimeType === input.data.mimeType &&
-    asset.byteSize === input.data.byteSize &&
+    Number(asset.byteSize) === input.data.byteSize &&
     asset.visibility === input.data.visibility &&
     asset.mediaType === input.data.mediaType &&
     (asset.technical.uploadDraftFingerprint === uploadFingerprint(input.data) ||
@@ -129,24 +134,24 @@ export const prepareExistingContentSaveUpload = async (input: {
   });
 };
 
-const retryExistingUpload = async (
+// Scanning was enabled after the first initialization: the unscanned public intake is
+// superseded. Its signed URLs cannot be revoked, so it is deleted at once, again together
+// with the other intakes once the upload ends, and finally after those URLs have expired.
+const findSupersededPublicIntake = (previousKey: string, nextKey: string): string | undefined =>
+  !isPrivateMediaStorageKey(previousKey) && isPrivateMediaStorageKey(nextKey)
+    ? previousKey
+    : undefined;
+
+// A retry keeps a private intake private and a quarantined one scanned.
+const prepareRetryUploads = async (
   input: Parameters<typeof prepareExistingContentSaveUpload>[0],
-  asset: MediaAssetRecord,
+  assetId: string,
   uploadSession: MediaUploadSessionRecord
-): Promise<Response> => {
-  if (uploadSession.status !== 'pending') {
-    return createApiError(
-      409,
-      'conflict',
-      'Die Upload-Session wird bereits verarbeitet oder ist abgeschlossen.',
-      getRequestId(),
-      { reason: 'content_save_upload_session_not_pending' }
-    );
-  }
+) => {
   const storagePort = await resolveMediaStoragePort(input.deps, input.instanceId);
   const upload = await storagePort.prepareUpload({
     instanceId: input.instanceId,
-    assetId: asset.id,
+    assetId,
     uploadSessionId: uploadSession.id,
     mediaType: input.data.mediaType,
     mimeType: input.data.mimeType,
@@ -162,28 +167,111 @@ const retryExistingUpload = async (
     storagePort,
     input.data,
     input.instanceId,
-    asset.id,
+    assetId,
     uploadSession.id
   );
-  const refreshed = await input.deps.withMediaService(input.instanceId, async (service) => {
-    const pending = await service.refreshPendingUploadSession({
-      instanceId: input.instanceId,
-      sessionId: uploadSession.id,
-      storageKey: upload.storageKey,
-      expiresAt: upload.expiresAt,
-    });
-    if (pending && input.data.editing)
-      await service.upsertAsset({
-        ...asset,
-        editingSourceKey: sourceUpload?.storageKey,
-        technical: {
-          ...asset.technical,
-          editingOutputIntakeKey: upload.storageKey,
-          ...(sourceUpload ? { editingSourceIntakeKey: sourceUpload.storageKey } : {}),
-        },
-      });
-    return pending;
+  return { storagePort, upload, sourceUpload };
+};
+
+type RetryInput = Parameters<typeof prepareExistingContentSaveUpload>[0];
+type RetryUploads = Awaited<ReturnType<typeof prepareRetryUploads>>;
+
+const refreshRetrySession = (
+  media: MediaService,
+  instanceId: string,
+  session: MediaUploadSessionRecord,
+  upload: MediaUploadPreparation
+) =>
+  media.refreshPendingUploadSession({
+    instanceId,
+    sessionId: session.id,
+    expectedStorageKey: session.storageKey,
+    storageKey: upload.storageKey,
+    expiresAt: upload.expiresAt,
   });
+
+const updateRetryAsset = (
+  asset: MediaAssetRecord,
+  prepared: RetryUploads,
+  editing: UploadInitialization['editing'],
+  supersededIntakeKey?: string
+): MediaAssetRecord => ({
+  ...asset,
+  ...(supersededIntakeKey ? { storageKey: prepared.upload.storageKey } : {}),
+  ...(editing ? { editingSourceKey: prepared.sourceUpload?.storageKey } : {}),
+  technical: {
+    ...asset.technical,
+    ...(supersededIntakeKey ? { supersededIntakeKey } : {}),
+    ...(editing ? { editingOutputIntakeKey: prepared.upload.storageKey } : {}),
+    ...(editing && prepared.sourceUpload
+      ? { editingSourceIntakeKey: prepared.sourceUpload.storageKey }
+      : {}),
+  },
+});
+
+const refreshExistingUpload = (
+  input: RetryInput,
+  asset: MediaAssetRecord,
+  session: MediaUploadSessionRecord,
+  prepared: RetryUploads
+) =>
+  input.deps.withMediaService(input.instanceId, async (media) => {
+    const refreshed = await refreshRetrySession(media, input.instanceId, session, prepared.upload);
+    if (refreshed && input.data.editing)
+      await media.upsertAsset(updateRetryAsset(asset, prepared, input.data.editing));
+    return refreshed;
+  });
+
+const retryExistingUpload = async (
+  input: Parameters<typeof prepareExistingContentSaveUpload>[0],
+  asset: MediaAssetRecord,
+  uploadSession: MediaUploadSessionRecord
+): Promise<Response> => {
+  if (uploadSession.status !== 'pending') {
+    return createApiError(
+      409,
+      'conflict',
+      'Die Upload-Session wird bereits verarbeitet oder ist abgeschlossen.',
+      getRequestId(),
+      { reason: 'content_save_upload_session_not_pending' }
+    );
+  }
+  const prepared = await prepareRetryUploads(input, asset.id, uploadSession);
+  const { storagePort, upload, sourceUpload } = prepared;
+  const supersededIntakeKey = findSupersededPublicIntake(
+    uploadSession.storageKey,
+    upload.storageKey
+  );
+  let refreshed: boolean;
+  if (supersededIntakeKey) {
+    try {
+      refreshed = await commitSupersededIntakeMove({
+        instanceId: input.instanceId,
+        withRepositories: input.deps.withMediaUploadJobRepositories,
+        session: uploadSession,
+        upload,
+        updateAsset: (current) =>
+          updateRetryAsset(current, prepared, input.data.editing, supersededIntakeKey),
+        now: input.deps.now,
+        requestId: getRequestId(),
+      });
+    } catch {
+      logger.error('Bereinigung des überholten Upload-Eingangs konnte nicht eingeplant werden', {
+        operation: 'media_superseded_intake_cleanup_schedule_failed',
+        instance_id: input.instanceId,
+        asset_id: asset.id,
+      });
+      return createApiError(
+        503,
+        'internal_error',
+        'Der Upload kann momentan nicht erneut vorbereitet werden.',
+        getRequestId(),
+        { reason: 'media_superseded_intake_cleanup_unavailable' }
+      );
+    }
+  } else {
+    refreshed = await refreshExistingUpload(input, asset, uploadSession, prepared);
+  }
   if (!refreshed) {
     return createApiError(
       409,
@@ -193,6 +281,7 @@ const retryExistingUpload = async (
       { reason: 'content_save_upload_session_not_pending' }
     );
   }
+  await deleteSupersededIntake(storagePort, input.instanceId, asset.id, supersededIntakeKey);
   return jsonResponse(
     200,
     asApiItem(

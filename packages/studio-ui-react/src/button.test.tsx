@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Button, buttonVariants } from './button.js';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './dialog.js';
 
 describe('Button', () => {
   afterEach(() => {
@@ -79,6 +80,43 @@ describe('Button', () => {
 
     fireEvent.blur(button);
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('dismisses a focused tooltip before its surrounding dialog on Escape', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog onOpenChange={onOpenChange}>
+        <DialogTrigger>Dialog öffnen</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Zuordnung</DialogTitle>
+          <Button type="button" size="icon" aria-label="Suche">
+            <span aria-hidden="true">S</span>
+          </Button>
+        </DialogContent>
+      </Dialog>
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Dialog öffnen' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const button = await screen.findByRole('button', { name: 'Suche' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button);
+      expect(screen.getByRole('tooltip', { hidden: true })).toBeTruthy();
+    });
+
+    fireEvent.keyDown(button, { key: 'Escape' });
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(screen.getByRole('dialog', { name: 'Zuordnung' })).toBeTruthy();
+    expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull();
+    expect(document.activeElement).toBe(button);
+
+    fireEvent.keyDown(button, { key: 'Escape' });
+
+    expect(onOpenChange).toHaveBeenNthCalledWith(2, false);
+    expect(screen.queryByRole('dialog', { name: 'Zuordnung' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it('preserves an existing description while the tooltip is visible', () => {

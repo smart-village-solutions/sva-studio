@@ -340,7 +340,7 @@
       "outputs": ["{projectRoot}/playwright-report", "{projectRoot}/test-results"],
       "options": {
         "cwd": "apps/sva-studio-react",
-        "command": "pnpm exec playwright test --config playwright.config.ts"
+        "command": "node --import tsx ../../scripts/ci/run-playwright-target.ts --config playwright.config.ts"
       }
     },
     "test:acceptance": {

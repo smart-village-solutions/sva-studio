@@ -131,3 +131,5 @@ docs/operations/kundenkonto-zugang-freigabe-checkliste.md
 
 # Interner Sicherheitsbericht
 /docs/reports/2026-11-11-svs-automations-forensische-liveanalyse.md
+vitest.config.*.timestamp*
+.vitest

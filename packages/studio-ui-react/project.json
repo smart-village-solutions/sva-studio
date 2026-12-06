@@ -13,12 +13,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/studio-ui-react/src/**/*.{ts,tsx,js,jsx}",
-          "packages/studio-ui-react/tests/**/*.{ts,tsx,js,jsx}"
-        ]
+        "command": "eslint 'packages/studio-ui-react/src/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

@@ -13,12 +13,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-events/src/**/*.{ts,tsx,js,jsx}",
-          "packages/plugin-events/tests/**/*.{ts,tsx,js,jsx}"
-        ]
+        "command": "eslint 'packages/plugin-events/src/**/*.{ts,tsx,js,jsx}' 'packages/plugin-events/tests/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

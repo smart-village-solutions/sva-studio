@@ -94,12 +94,12 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "cache": true,
       "inputs": ["default", "^production", "frontendTooling"],
       "outputs": [],
       "options": {
-        "lintFilePatterns": ["apps/public-waste-calendar-web/src/**/*.{ts,tsx,js,jsx}"]
+        "command": "eslint 'apps/public-waste-calendar-web/src/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:e2e": {

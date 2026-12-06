@@ -22,12 +22,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/waste-management-runtime/src/**/*.{ts,tsx,js,jsx}",
-          "packages/waste-management-runtime/tests/**/*.{ts,tsx,js,jsx}"
-        ]
+        "command": "eslint 'packages/waste-management-runtime/src/**/*.{ts,tsx,js,jsx}' 'packages/waste-management-runtime/tests/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

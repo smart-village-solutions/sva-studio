@@ -13,12 +13,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-static-pages/src/**/*.{ts,tsx}",
-          "packages/plugin-static-pages/tests/**/*.{ts,tsx}"
-        ]
+        "command": "eslint 'packages/plugin-static-pages/src/**/*.{ts,tsx}' 'packages/plugin-static-pages/tests/**/*.{ts,tsx}'"
       }
     },
     "test:unit": {

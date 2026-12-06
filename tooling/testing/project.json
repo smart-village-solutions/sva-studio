@@ -5,14 +5,10 @@
   "projectType": "library",
   "targets": {
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "inputs": ["default", "^production", "lintTooling", "ciGateTooling", "toolingScripts"],
       "options": {
-        "lintFilePatterns": [
-          "tooling/testing/src/**/*.{ts,tsx,js,jsx}",
-          "tooling/testing/tests/**/*.{ts,tsx,js,jsx}",
-          "scripts/**/*.ts"
-        ]
+        "command": "eslint --no-error-on-unmatched-pattern tooling/testing/src 'tooling/testing/tests/**/*.{ts,tsx,js,jsx}' 'scripts/**/*.ts'"
       }
     },
     "test:unit": {

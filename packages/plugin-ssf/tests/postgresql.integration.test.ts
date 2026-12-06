@@ -174,7 +174,7 @@ describe.skipIf(!hasDatabase)('SSF PostgreSQL tenant isolation', () => {
     }
   });
 
-  it('persists V2 installation and tenant content through scoped roles', async () => {
+  it('persists V2 installation and tenant content with a legacy tenant icon through scoped roles', async () => {
     const installation = JSON.parse(
       readFileSync(
         new URL('../../../docs/api/ssf-installation-content-v2.example.json', import.meta.url),
@@ -203,22 +203,32 @@ describe.skipIf(!hasDatabase)('SSF PostgreSQL tenant isolation', () => {
       >[1]['runtimeTemplate'],
     });
     expect(await readSsfInstallationContentV2(tenantPool)).toMatchObject(installationFields);
+    const icon = {
+      url: 'https://example.org/legacy-tenant-icon.svg',
+      alternativeText: 'Legacy tenant icon',
+    };
+    await writeSsfTenantContentV2(tenantPool, 'tenant-a', { branding: { icon } });
+    const saved = await readSsfTenantContentV2(tenantPool, 'tenant-a');
     await writeSsfTenantContentV2(tenantPool, 'tenant-a', {
+      ...saved.overrides,
       staff: { dashboard: { headline: 'Tenant A' } },
     });
     const [a, b] = await Promise.all([
       readSsfTenantContentV2(tenantPool, 'tenant-a'),
       readSsfTenantContentV2(tenantPool, 'tenant-b'),
     ]);
-    expect(a.overrides).toMatchObject({ staff: { dashboard: { headline: 'Tenant A' } } });
+    expect(a.overrides).toMatchObject({
+      branding: { icon },
+      staff: { dashboard: { headline: 'Tenant A' } },
+    });
     expect(b.overrides).toBeNull();
     expect(
       resolveSsfRuntimeContentV2({
         tenant: { id: 'tenant-a', displayName: 'A', timeZone: 'Europe/Berlin' },
         template: a.runtimeTemplate,
         overrides: a.overrides,
-      }).staff.dashboard.headline
-    ).toBe('Tenant A');
+      })
+    ).toMatchObject({ branding: { icon }, staff: { dashboard: { headline: 'Tenant A' } } });
   });
 
   it('serializes two independent database clients and rejects stale tenant/template revisions', async () => {

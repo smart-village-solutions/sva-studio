@@ -4,8 +4,6 @@ export const fieldHelpDe = {
   hints: {
     guestExplanation:
       'In der Studio-Vorschau können Sie den Text prüfen. Nach der Veröffentlichung sehen Gäste die Erklärung in der gewählten Sprache, bevor sie das Gespräch starten.',
-    brandingIcon:
-      'Das Browser-Icon stammt aus den Installationsinhalten. Das Icon des Amts und der Alternativtext des Icons werden in SSF derzeit nicht angezeigt.',
     languageIcon: 'Beim Sprachsymbol verwendet SSF aktuell den Sprachnamen als Alternativtext.',
 
     legalBasis:
@@ -47,7 +45,7 @@ export const fieldHelpDe = {
     signature:
       'Bei „Aus“ wird keine Unterschrift erfasst. Bei „Optional“ kann der Gast ohne Unterschrift fortfahren. Bei „Erforderlich“ unterschreibt der Gast oder gibt ausdrücklich an, dass er nicht unterschreiben kann. SSF hält diesen Fall fest.',
     inheritance:
-      'Wenn Sie eine Vorgabe im Amt anpassen, speichern Sie dort einen eigenen Wert. Mit „Systemstandard verwenden“ und anschließendem Speichern übernimmt das Amt wieder die Vorlage. Bei Logo und Icon gilt das Zurücksetzen jeweils für Bildadresse und Alternativtext zusammen.',
+      'Wenn Sie eine Vorgabe im Amt anpassen, speichern Sie dort einen eigenen Wert. Mit „Systemstandard verwenden“ und anschließendem Speichern übernimmt das Amt wieder die Vorlage. Beim Logo setzt diese Aktion Bildadresse und Alternativtext gemeinsam zurück.',
     scope:
       'Startseite, Anmeldung und rechtliche Links pflegen Sie unter „Standardinhalte“ im Reiter „Installation“. Texte für Mitarbeitende und Gäste gehören in die „Vorlage für Mandanten“. Unter „Standardkonfiguration“ legen Sie die zugehörigen Sprachen und Aufnahmevorgaben fest.',
     keyVersions:

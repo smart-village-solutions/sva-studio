@@ -4,8 +4,6 @@ export const fieldHelpEn = {
   hints: {
     guestExplanation:
       'You can check this text in the Studio preview. After publication, guests see the explanation in their selected language before starting the conversation.',
-    brandingIcon:
-      'The browser tab uses the installation icon. SSF currently displays neither the tenant icon nor the icon alternative text.',
     languageIcon: 'SSF currently uses the language name as the alternative text for this symbol.',
 
     legalBasis:
@@ -46,7 +44,7 @@ export const fieldHelpEn = {
     signature:
       'Off skips signature collection. With Optional, the guest may continue without signing. With Required, the guest must sign or explicitly indicate that they cannot sign. SSF records that exception.',
     inheritance:
-      'Editing a default and saving it creates a value for this office. Choose Use system default and save to follow the template again. Resetting a logo or icon restores its image address and alternative text together.',
+      'Editing a default and saving it creates a value for this office. Choose Use system default and save to follow the template again. Resetting the logo restores its image address and alternative text together.',
     scope:
       'Edit the start page, sign-in page and legal links in the Installation tab under Default content. Staff and guest texts belong in the tenant template. Set the associated languages and recording rules under Default configuration.',
     keyVersions:

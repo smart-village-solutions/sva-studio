@@ -6,11 +6,12 @@ import type { WasteAddressImpactCounts, WasteAddressImpactPreview } from '@sva/w
 import type { AddressRow } from '../src/waste-management.master-data-addresses.helpers.js';
 import { WasteMasterDataAddressDeleteDialog } from '../src/waste-management.master-data-address-delete-dialog.js';
 
-vi.mock('@sva/studio-ui-react', () => ({
+vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
+  StudioDestructiveActionDialog: (await importOriginal<typeof import('@sva/studio-ui-react')>())
+    .StudioDestructiveActionDialog,
   Select: (props: React.ComponentProps<'select'>) => <select {...props} />,
   StudioField: ({ id, label, children }: { id: string; label: string; children: React.ReactNode }) => <label htmlFor={id}>{label}{children}</label>,
   Button: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
-  StudioDestructiveActionDialog: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 
 const zeroCounts: WasteAddressImpactCounts = {

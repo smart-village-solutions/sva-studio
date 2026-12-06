@@ -58,11 +58,13 @@ no new translations or approvals are supplied by this change.
 
 ## Drafts and languages
 
-The tenant and template recording editors group signature, identity and verification
-under the participation checks. Local passphrase file import/export remains a separate
-control. The retired threshold recovery selector has been removed from both editors.
-Studio preserves any saved legacy mode. When both scopes omit it, the effective v2
-policy supplies `standard` for gateway compatibility without writing an override. The retention editor keeps recording hours, audit-log
+The tenant and template recording editors group signature and identity checks together.
+Local passphrase file import/export has a separate control. Staff request translation
+reviews for individual archived recordings in SSF. For gateway compatibility, the
+published v2 policy preserves stored values of `verificationRequired` and `recoveryMode`,
+with tenant settings taking precedence over installation defaults. When neither scope
+supplies a value, the response uses `false` and `standard` respectively. These defaults
+apply only to the response. The retention editor keeps recording hours, audit-log
 retention and the timestamp service on the same tab. Recording prompts and
 versioned legal texts have independent language selectors. In-form shortcuts focus
 either text section without navigating away or saving the draft. Each legal text group

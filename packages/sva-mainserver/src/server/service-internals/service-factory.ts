@@ -40,6 +40,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
   } = createEventService(context);
   const {
     listPoi,
+    listStationPoiOptions,
     listGenericItems,
     changeGenericItemVisibility,
     getGenericItem,
@@ -117,6 +118,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     listGenericItems,
     listNews,
     listPoi,
+    listStationPoiOptions,
     listProjection,
     listSurveys,
     listWasteSyncSnapshot,
@@ -130,4 +132,15 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     updateSurvey,
     transferContentOwnership,
   };
+};
+
+let defaultService: ReturnType<typeof createSvaMainserverService> | null = null;
+
+export const getDefaultService = () => {
+  defaultService ??= createSvaMainserverService();
+  return defaultService;
+};
+
+export const resetSvaMainserverServiceState = (): void => {
+  defaultService = null;
 };

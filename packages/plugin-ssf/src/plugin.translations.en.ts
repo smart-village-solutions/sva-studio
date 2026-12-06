@@ -25,7 +25,7 @@ export const en = {
       recording: {
         toPrompts: 'Go to recording prompts',
         unspecified: 'Not specified',
-        verificationGroup: 'Signature, identity and verification',
+        identityGroup: 'Signature and identity check',
         retentionTitle: 'Recording retention',
         retentionRange: 'Enter a whole number from 1 to 8,760 hours.',
         evidenceGroup: 'Audit logs and timestamps',
@@ -48,7 +48,6 @@ export const en = {
         legalBasis: 'Legal basis',
         signature: 'Signature',
         idCheck: 'Identity check',
-        verificationRequired: 'Verification required',
         timestampAuthorityUrl: 'HTTPS timestamp authority URL',
         auditRetentionHours: 'Audit retention in hours',
         consentHtml: 'Recording consent wording',

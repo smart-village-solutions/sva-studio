@@ -27,6 +27,25 @@ describe('survey-mappers', () => {
     expectInvalidResponseError(() => mapOptionalSurveyItem(null), 'not_found');
   });
 
+  it.each(['SCHEDULED', 'ENDED'])(
+    'maps the Mainserver status %s to ACTIVE in reads and successful writes',
+    (status) => {
+      const survey = {
+        id: 'survey-1',
+        status,
+        startAt: '2026-07-01T08:00:00.000Z',
+        endAt: '2026-07-02T08:00:00.000Z',
+      };
+      const expected = { ...survey, status: 'ACTIVE' };
+      expect.soft(mapSurveyItem(survey)).toMatchObject(expected);
+      expect(mapSurveyMutationPayload({ success: true, action: 'CREATED', survey })).toMatchObject({
+        success: true,
+        action: 'CREATED',
+        survey: expected,
+      });
+    }
+  );
+
   it('maps mutation payloads with optional fields and normalizes nested errors', () => {
     expect(
       mapSurveyMutationPayload({

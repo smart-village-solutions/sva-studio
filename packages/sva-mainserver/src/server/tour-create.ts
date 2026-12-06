@@ -17,7 +17,7 @@ import {
 import type { ServiceContext } from './service-internals/service-context.js';
 import { toSvaMainserverError } from './service-internals/shared.js';
 import type { createTourReads } from './tour-reads.js';
-import { audioInput } from './tour-editor-contract.js';
+import { audioInput, tourImageInput } from './tour-editor-contract.js';
 
 const endpoint = 'POST:/api/v1/mainserver/tours';
 const contentType = 'tours.tour';
@@ -63,6 +63,8 @@ const draftInput = z.strictObject({
         description: description.optional(),
         location: z.object({ geoLocation: coordinates }).optional(),
         mediaContents: z.array(createAudioInput).max(20).optional(),
+        pointOfInterestId: text.optional(),
+        stopImage: tourImageInput,
       })
     )
     .max(200)
@@ -121,6 +123,14 @@ const persistDraft = async (
         document: createTourDraftDocument,
         operationName: 'SvaMainserverCreateTourDraft',
         variables: input,
+        mapErrorCode: (code) =>
+          code === 'TOUR_INVALID_PATCH'
+            ? toSvaMainserverError({
+                code: 'invalid_request',
+                message: 'Bitte prüfen Sie die Angaben zu den Tourstationen.',
+                statusCode: 400,
+              })
+            : undefined,
         allowRetry: false,
       },
       config
@@ -225,8 +235,17 @@ export const handleTourCreate = async (
     .digest('hex');
   const reservation = { instanceId, actorAccountId, endpoint, idempotencyKey };
   const idempotency = await reserveIdempotency({ ...reservation, payloadHash });
-  if (idempotency.status === 'replay')
-    return json(idempotency.responseBody, idempotency.responseStatus);
+  if (idempotency.status === 'replay') {
+    const { responseBody, responseStatus } = idempotency;
+    const response = json(responseBody, responseStatus);
+    const rejectedInput =
+      responseStatus === 400 &&
+      responseBody !== null &&
+      typeof responseBody === 'object' &&
+      'error' in responseBody &&
+      responseBody.error === 'invalid_request';
+    return rejectedInput ? withMutationNotApplied(response) : response;
+  }
   if (idempotency.status === 'conflict')
     return errorJson(409, 'idempotency_key_reuse', idempotency.message);
 
@@ -249,15 +268,15 @@ export const handleTourCreate = async (
       response = await verifyDraft(reads, actor, result);
     }
   } catch (error) {
-    const rejectedAudio = error instanceof SvaMainserverError && error.code === 'invalid_request';
+    const rejectedInput = error instanceof SvaMainserverError && error.code === 'invalid_request';
     await finalizeMainserverMutationFailure({
       actor,
       error,
-      providerOutcome: rejectedAudio ? 'failed' : 'unknown',
+      providerOutcome: rejectedInput ? 'failed' : 'unknown',
       contentId: createdId,
     });
     response = toMainserverErrorResponse(error, 'Der Tourenentwurf konnte nicht bestätigt werden.');
-    if (rejectedAudio) response = withMutationNotApplied(response);
+    if (rejectedInput) response = withMutationNotApplied(response);
   }
   await completeIdempotency({
     ...reservation,

@@ -18,7 +18,6 @@ const titles = {
   passphrase: 'v2.recording.passphraseFileEnabled',
   legal: 'v2.legalTexts.title',
   idCheck: 'v2.recording.idCheck',
-  verificationRequired: 'v2.recording.verificationRequired',
   signature: 'v2.recording.signature',
   inheritance: 'fields.inherit',
   scope: 'v2.template',

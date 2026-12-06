@@ -1,6 +1,7 @@
 import { tourEditMetadataTranslations } from './tour-edit-metadata.translations.js';
 import { tourLifecycleTranslations } from './tour-lifecycle.translations.js';
 import { tourAudioTranslations } from './tour-audio.translations.js';
+import { tourRouteTranslations } from './tour-route.translations.js';
 
 export const toursTranslations = {
   de: {
@@ -57,9 +58,7 @@ export const toursTranslations = {
       street: 'Straße',
       zip: 'Postleitzahl',
       city: 'Ort',
-      routeAndLocation: 'Route und Ort',
-      routeHint:
-        'Ein Koordinatenpaar pro Zeile. Schreiben Sie zuerst den Breitengrad und dann mit einem Leerzeichen den Längengrad. Nutzen Sie einen Dezimalpunkt.',
+      ...tourRouteTranslations.de,
       addStop: 'Station hinzufügen',
       stopLabel: 'Station {{number}}',
       moveUp: 'Nach oben',
@@ -181,9 +180,7 @@ export const toursTranslations = {
       street: 'Street',
       zip: 'Postal code',
       city: 'City',
-      routeAndLocation: 'Route and location',
-      routeHint:
-        'Enter one coordinate pair per line. Put latitude first, then a space and longitude. Use a decimal point.',
+      ...tourRouteTranslations.en,
       addStop: 'Add stop',
       stopLabel: 'Stop {{number}}',
       moveUp: 'Move up',

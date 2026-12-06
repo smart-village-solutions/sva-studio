@@ -254,6 +254,31 @@ describe('IAM schema readiness deployment contract', () => {
     });
   });
 
+  it.each([
+    ['ENOTFOUND', 'ONESHOT_DATABASE_DNS_FAILED'],
+    ['EAI_AGAIN', 'ONESHOT_DATABASE_DNS_FAILED'],
+    ['ECONNREFUSED', 'ONESHOT_DATABASE_CONNECTION_FAILED'],
+    ['08006', 'ONESHOT_DATABASE_CONNECTION_FAILED'],
+    ['28P01', 'ONESHOT_DATABASE_AUTH_FAILED'],
+    ['42501', 'ONESHOT_DATABASE_PERMISSION_DENIED'],
+    ['3D000', 'CANDIDATE_DATABASE_NOT_FOUND'],
+    ['unlisted', 'ONESHOT_UNKNOWN_TASK_FAILURE'],
+  ])(
+    'preserves the candidate failure class for %s without remote logs',
+    async (errorCode, expected) => {
+      const { classifyCandidateFailure } = await import('./candidate-preflight.mjs');
+      const { classifyOneShotDiagnostic } =
+        await import('../../scripts/ops/runtime/one-shot-job-lifecycle.ts');
+
+      const failure = classifyCandidateFailure(
+        'opaque driver message with a database URL',
+        errorCode
+      );
+      expect(classifyOneShotDiagnostic(undefined, 'candidate', failure.exitCode)).toBe(expected);
+      expect(JSON.stringify(failure)).not.toContain('database URL');
+    }
+  );
+
   it('grants only the migration-ledger columns required by the app verifier', () => {
     for (const bootstrap of [bootstrapEntrypoint, localBootstrap]) {
       expect(bootstrap).toContain(

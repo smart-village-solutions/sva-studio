@@ -6,7 +6,7 @@
 - [ ] 0.2 Offene Fragen aus `design.md` (Widget-Darstellungsoptionen, Modul-Gruppen, Auswahl der Modul-Icons) bestätigen lassen; Annahmen gelten bis dahin.
 - [ ] 0.3 Wetter-Plugin anlegen (technische ID festlegen) mit den Actions `weather.appConfiguration.read` / `.update`; Registrierung im Plugin-Katalog und Rollenverwaltung; Host prüft die Actions serverseitig.
 - [ ] 0.4 Versionswähler aus `add-app-version-selection` mit dieser Seite liefern (Seitenkopf, grüner und gelber Hinweis, Aktionen im Hinweiskasten).
-- [ ] 0.5 Prüfabruf für Adresse und Zugangsschlüssel vor dem Speichern (serverseitig, mit Zeitlimit); Tests für fehlenden Schlüssel, 401/403, keine Antwort, Erfolg.
+- [ ] 0.5 Prüfabruf nur bei einer Änderung der Wassertemperatur-Konfiguration mit gesetzter Zieladresse. Bestehenden `fetchPublicHttps` nutzen, ohne Weiterleitungen, mit festem Zeitlimit und ohne Auslesen des Antwortkörpers. Tests für abgewiesene Ziele, Weiterleitung, Timeout, 401/403, Erfolg, einheitliche Fehlermeldung und keine Ausgabe des Schlüssels. Bei reinen Warnungsänderungen kein Abruf; bei Adresswechsel neuen Schlüssel verlangen.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
@@ -21,14 +21,15 @@
   - doppelter Schlüssel → `unsupported`
   - Projektion enthält den Geheimniswert in keinem Feld (`JSON.stringify` der Projektion enthält den Testwert nicht)
   - Geheimnis ersetzen ohne fremde Änderung → `ready`; mit geänderter Revision → `review` mit Konflikt `waterTemperatureSecret`
-  - Geheimnis entfernen → Schlüssel weg, `serverUrl` bleibt
+  - Entfernen bei leerer Adresse → nur Schlüssel weg; Adresse leeren → Adresse und Schlüssel gemeinsam entfernen; Entfernen bei verbleibender Adresse wird abgelehnt
   - ungültige URL (`http://…`, relativ) wird vom Save-Schema abgelehnt
+- [ ] 1.5 Im gemeinsamen Serverpfad `app-configuration-sync.server.ts` die drei Wetter-Felder vor Projektion, Konfliktantwort, Prüfabruf und Write autorisieren. Tests: allgemeine Actions allein gewähren keinen Zugriff auf Wetter-Felder; nur Wetter-Leserecht lässt die Wetter-Projektion zu; nur Wetter-Lese- und -Schreibrecht können ausschließlich Wetter-Felder ändern; gemischte Requests mit unerlaubtem Feld oder unerlaubter Konfliktentscheidung werden vollständig abgelehnt.
 - [ ] 1.6 Test in `src/server/service-internals/service-app-configuration.test.ts`: Antworten von `getAppConfiguration` und `save` enthalten den Geheimniswert nicht, auch nicht im Fehlerfall.
 
 ## 2. Route und Navigation
 
 - [ ] 2.1 `packages/routing/src/route-paths.ts`: `appModules: '/app-configuration/modules'` und `appModuleWeather: '/app-configuration/modules/weather'`.
-- [ ] 2.2 `packages/routing/src/app-admin-route-definitions.ts`: Bindings `appModules` und `appModuleWeather` mit denselben Angaben wie `appConfiguration` (Guard `account`, Modul `app`, Recht `weather.appConfiguration.read`; die Übersicht ist sichtbar, sobald der Nutzer für mindestens ein Modul ein Leserecht hat); Dokumentationsseite `mobile-app.configuration`.
+- [ ] 2.2 `packages/routing/src/app-admin-route-definitions.ts`: Bindings mit Guard `account` und Modul `app`. `appModules` nutzt `requiredAnyPermissions` mit den Leserechten der verfügbaren Module (anfangs Wetter) und zeigt nur die jeweils berechtigten Kacheln. `appModuleWeather` erfordert `weather.appConfiguration.read`; Dokumentationsseite `mobile-app.configuration`.
 - [ ] 2.3 `packages/routing/src/app-route-bindings.ts` und `apps/sva-studio-react/src/routing/app-route-bindings.tsx`: Bindings auf Übersicht und Detailseite (lazy wie `AppConfigurationRoutePage`).
 - [ ] 2.4 `apps/sva-studio-react/src/components/sidebar-primary-items.tsx`: in `buildAppConfigurationItems` den Eintrag `{ id: 'app-modules', to: '/app-configuration/modules', label: t('interfaces.appConfiguration.modules.navigation'), icon: IconLayoutDashboard }` als Unterpunkt der Gruppe „App“ (Figma Frames 00/01); auf der Detailseite bleibt „Module“ ausgewählt. Keine dritte Ebene.
 - [ ] 2.5 Breadcrumbs in `apps/sva-studio-react/src/lib/breadcrumbs.routes.ts`: Übersicht „Anwendungen / App“ › „Module“; Detailseite „Anwendungen / App / Module“ › „Wetter“.
@@ -42,7 +43,7 @@
 - [ ] 3.3 Geheimnis wie Figma Frames 01/02/03: Badge „Hinterlegt“/„Nicht hinterlegt“/„Wird beim Speichern ersetzt“; „Schlüssel ersetzen“/„Schlüssel hinterlegen“ öffnet ein Passwortfeld (eigene Eingabe ein-/ausblendbar); „Schlüssel entfernen“ (tertiär) mit Bestätigungsdialog, destruktive Aktion im Dialog. Konfliktanzeige für dieses Feld nur mit Zuständen.
 - [ ] 3.4 `ConflictTable` und `display` so erweitern, dass Zeichenketten- und Geheimnisfelder lesbar dargestellt werden; das bestehende Formular „Allgemein/Design“ zeigt die Wetter-Felder nicht.
 - [ ] 3.5 Texte unter `interfaces.appConfiguration.weather.*` in `apps/sva-studio-react/src/i18n/resources/de/interfaces.resources.ts` und `en/…` (Seitentitel, Beschreibung, Navigation, Abschnitte, Labels, Optionen, Hilfetexte, Hinweise, Badges, Aktionen, Dialog, Fehler).
-- [ ] 3.6 Komponententests nach Muster `-editor.test.tsx`: Laden mit fehlenden Werten (Badge „Nicht festgelegt“), Schalter setzt Wert, kein Zurücksetzen beim Schalter, ungültige URL blockiert Speichern, Ersetzen und Entfernen des Schlüssels, Konfliktdarstellung ohne Geheimniswert, Hinweis „Benötigte Schnittstelle“ mit Link, Schreibschutz ohne `.update` („Wetter ansehen“).
+- [ ] 3.6 Komponententests nach Muster `-editor.test.tsx`: Laden mit fehlenden Werten (Badge „Nicht festgelegt“), Schalter setzt Wert, kein Zurücksetzen beim Schalter, ungültige URL blockiert Speichern, Ersetzen und Entfernen des Schlüssels, reine Warnungsänderung trotz ungültiger unveränderter Temperaturwerte, Konfliktdarstellung ohne Geheimniswert, Hinweis „Benötigte Schnittstelle“ mit Link, Schreibschutz ohne `.update` („Wetter ansehen“).
 
 ## 4. Dokumentation
 

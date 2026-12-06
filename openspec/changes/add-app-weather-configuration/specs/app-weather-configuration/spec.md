@@ -2,7 +2,7 @@
 
 ### Requirement: Wetter-Seite unter App › Module mit eigenen Plugin-Rechten
 
-Das Studio MUST die Übersicht **Anwendungen → App → Module** unter `/app-configuration/modules` und dahinter die Wetter-Detailseite `/app-configuration/modules/weather` für Mandantennutzer mit Modul `app` und dem Recht `weather.appConfiguration.read` des Wetter-Plugins bereitstellen. Speichern MUST zusätzlich `weather.appConfiguration.update` erfordern. Der Host MUST diese Rechte serverseitig prüfen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT genügen.
+Das Studio MUST die Übersicht **Anwendungen → App → Module** unter `/app-configuration/modules` für Mandantennutzer mit Modul `app` und Leserecht für mindestens eines der verfügbaren Module anbieten. Die Wetter-Kachel und die Detailseite `/app-configuration/modules/weather` MUST `weather.appConfiguration.read` erfordern. Der gemeinsame Serverpfad MUST dieses Recht vor jeder Wetter-Projektion und zusätzlich `weather.appConfiguration.update` vor Wetter-Prüfabruf oder Änderung prüfen. Das gilt auch für direkte Aufrufe und Konfliktentscheidungen. Wetter-Actions MUST nur die drei Wetter-Felder öffnen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT für Wetter genügen. Ein Request mit unerlaubten Änderungen MUST vollständig abgelehnt werden.
 
 #### Scenario: Zugriff ohne Leserecht
 
@@ -64,7 +64,7 @@ Der gemeinsame Vertrag MUST eine Feldart Geheimnis bereitstellen, deren Projekti
 
 ### Requirement: Zugangsschlüssel ersetzen und entfernen
 
-Die Seite MUST für den Zugangsschlüssel Ersetzen und Entfernen anbieten; Entfernen MUST eine Bestätigung erfordern. Hat sich die Dokumentrevision seit dem Laden geändert, MUST eine Änderung des Schlüssels als Konflikt zur Entscheidung vorgelegt werden.
+Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen MUST nur nach Bestätigung und bei leerer Adresse möglich sein. Das bestätigte Leeren der Adresse MUST den Schlüssel im selben Abgleich entfernen. Hat sich die Dokumentrevision seit dem Laden geändert, MUST eine Änderung des Schlüssels als Konflikt zur Entscheidung vorgelegt werden.
 
 #### Scenario: Schlüssel ersetzen bei fremder Änderung
 
@@ -75,9 +75,16 @@ Die Seite MUST für den Zugangsschlüssel Ersetzen und Entfernen anbieten; Entfe
 
 #### Scenario: Schlüssel entfernen
 
+- **GIVEN** es ist keine Adresse gesetzt
 - **WHEN** der Redakteur „Entfernen“ bestätigt und speichert
 - **THEN** entfernt der Abgleich nur `authSecret`
-- **AND** bleibt `serverUrl` unverändert
+
+#### Scenario: Adresse bleibt gesetzt
+
+- **GIVEN** es sind eine Adresse und ein Zugangsschlüssel gesetzt
+- **WHEN** ein Request den Schlüssel allein entfernen will
+- **THEN** lehnt der Host die Änderung vor Prüfabruf und Write ab
+- **AND** beim bestätigten Leeren der Adresse werden beide Werte gemeinsam entfernt
 
 ### Requirement: Adresse des Wassertemperatur-Dienstes validieren
 
@@ -132,11 +139,11 @@ Die Seite MUST alle geänderten Wetter-Einstellungen mit einer gemeinsamen Aktio
 
 ### Requirement: Versionswähler mit Hinweis zur gewählten Version
 
-Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante von `globalSettings` bearbeiten. Bei der neuesten Variante MUST ein grüner Hinweis „Aktuelle Version“ erscheinen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ erscheinen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
+Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante von `globalSettings` bearbeiten. Bei der eindeutigen neuesten Variante MUST ein grüner Hinweis „Aktuelle Version“ erscheinen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ erscheinen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
 
 #### Scenario: Aktuelle Version
 
-- **WHEN** der Redakteur die Wetter-Seite öffnet
+- **WHEN** der Redakteur die Wetter-Seite mit einer eindeutigen neuesten Variante öffnet
 - **THEN** ist die neueste Variante gewählt und der Hinweis „Aktuelle Version“ sichtbar
 
 #### Scenario: Ältere Version
@@ -147,17 +154,17 @@ Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection`
 
 ### Requirement: Nur nutzbare Aktionen
 
-Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibrecht, in einer nicht freigeschalteten älteren Version oder bei ungültigen Eingaben MUST NOT ein Button erscheinen, der nichts bewirken kann; Felder bleiben sichtbar und ausgegraut.
+Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibrecht, in einer nicht freigeschalteten älteren Version oder bei ungültigen geänderten Eingaben MUST NOT ein Button erscheinen, der nichts bewirken kann; Felder bleiben sichtbar und ausgegraut.
 
 #### Scenario: Ungültige Adresse
 
-- **GIVEN** die Adresse beginnt mit `http://`
-- **WHEN** der Redakteur die Seite ansieht
+- **GIVEN** der Redakteur ändert die Adresse auf einen Wert mit `http://`
+- **WHEN** er speichern will
 - **THEN** zeigt das Feld den Fehler und „Einstellungen speichern“ ist nicht vorhanden
 
 ### Requirement: Zugangsschlüssel Pflicht und vor dem Speichern geprüft
 
-Ist `settings.waterTemperature.serverUrl` gesetzt, MUST ein Zugangsschlüssel vorhanden sein. Vor dem Speichern MUST der Server den Messdienst mit Adresse und Schlüssel abrufen und bei Fehler nicht speichern. Der Schlüssel MUST NOT dabei an den Browser gelangen.
+Bei Änderungen an Adresse oder Schlüssel MUST für eine gesetzte Zieladresse ein gültiger Schlüssel vorliegen. Eine neue Adresse MUST mit einem neu eingegebenen Schlüssel geprüft werden. Der Server MUST dafür nach Autorisierung den abgesicherten öffentlichen HTTPS-Client ohne Weiterleitungen mit Zeitlimit verwenden und den Antwortkörper verwerfen. Ein fehlgeschlagener Abruf MUST den Write verhindern und unabhängig von der Fehlerursache dieselbe Meldung liefern. Der Schlüssel MUST NOT an den Browser oder in Logs gelangen. Unveränderte Temperaturwerte MUST reine Warnungsänderungen weder blockieren noch einen Prüfabruf auslösen.
 
 #### Scenario: Schlüssel fehlt
 
@@ -169,4 +176,10 @@ Ist `settings.waterTemperature.serverUrl` gesetzt, MUST ein Zugangsschlüssel vo
 
 - **GIVEN** der Messdienst antwortet beim Prüfabruf mit 401
 - **WHEN** der Redakteur speichert
-- **THEN** wird nicht gespeichert und die Seite meldet, dass Adresse oder Schlüssel nicht stimmen
+- **THEN** wird nicht gespeichert und die Seite meldet „Messdienst konnte nicht geprüft werden“
+
+#### Scenario: Warnungen ändern bei unverändertem Altbestand
+
+- **GIVEN** die bestehende Adresse ist ungültig oder der bestehende Schlüssel fehlt
+- **WHEN** der Redakteur ausschließlich die Unwetterwarnungen ändert
+- **THEN** speichert der Host nur die Warnungseinstellung und führt keinen Prüfabruf aus

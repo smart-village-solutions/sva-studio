@@ -133,7 +133,7 @@ export const SsfInstallationV2Editor = (
   const pt = usePluginTranslation('ssf');
   return (
     <div className="space-y-5">
-      <BrandingFields {...props} />
+      <BrandingFields {...props} scope="installation" />
       <StudioSection title={pt('v2.legal')}>
         <Field {...props} path={['legal', 'imprintUrl']} labelKey="v2.imprintUrl" kind="url" />
         <Field

@@ -1,4 +1,4 @@
-/** Existing logo/icon fields and whole-medium inheritance resets. */
+/** Logo fields and the installation favicon URL. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, Input, StudioField, StudioSection } from '@sva/studio-ui-react';
 import { useId } from 'react';
@@ -11,14 +11,12 @@ import type {
 
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
 
-const alternativeTextHint = {
-  logo: 'fieldHelp.hints.alternativeText',
-  icon: 'fieldHelp.hints.brandingIcon',
-} as const;
-
-export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
+export const BrandingFields = <T extends FormValue>(
+  props: EditorProps<T> & { scope: 'installation' | 'runtime' }
+) => {
   const pt = usePluginTranslation('ssf');
   const idBase = useId();
+  const media = props.scope === 'installation' ? (['logo', 'icon'] as const) : (['logo'] as const);
   const updateMedia = (purpose: 'logo' | 'icon', part: 'url' | 'alternativeText', next: string) => {
     const current = props.value.branding[purpose];
     const medium =
@@ -33,10 +31,15 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
   };
   return (
     <StudioSection title={pt('v2.branding')}>
-      {(['logo', 'icon'] as const).map((purpose) => (
+      {media.map((purpose) => (
         <fieldset key={purpose} className="grid min-w-0 gap-4 md:grid-cols-2">
-          <legend className="mb-2 font-semibold">{pt(`v2.media.${purpose}`)}</legend>
-          <StudioField id={`${idBase}-ssf-v2-${purpose}-url`} label={pt(`v2.${purpose}Url`)}>
+          <legend className="mb-2 font-semibold">
+            {pt(purpose === 'logo' ? 'v2.media.logo' : 'v2.media.favicon')}
+          </legend>
+          <StudioField
+            id={`${idBase}-ssf-v2-${purpose}-url`}
+            label={pt(purpose === 'logo' ? 'v2.logoUrl' : 'v2.faviconUrl')}
+          >
             <Input
               id={`${idBase}-ssf-v2-${purpose}-url`}
               type="url"
@@ -45,22 +48,24 @@ export const BrandingFields = <T extends FormValue>(props: EditorProps<T>) => {
               onChange={(event) => updateMedia(purpose, 'url', event.currentTarget.value)}
             />
           </StudioField>
-          <StudioField
-            id={`${idBase}-ssf-v2-${purpose}-alt`}
-            label={pt('v2.alternativeText')}
-            description={pt(alternativeTextHint[purpose])}
-          >
-            <Input
+          {purpose === 'logo' ? (
+            <StudioField
               id={`${idBase}-ssf-v2-${purpose}-alt`}
-              aria-describedby={`${idBase}-ssf-v2-${purpose}-alt-description`}
-              disabled={props.disabled}
-              value={props.value.branding[purpose]?.alternativeText ?? ''}
-              onChange={(event) =>
-                updateMedia(purpose, 'alternativeText', event.currentTarget.value)
-              }
-            />
-          </StudioField>
-          {props.inherited ? (
+              label={pt('v2.alternativeText')}
+              description={pt('fieldHelp.hints.alternativeText')}
+            >
+              <Input
+                id={`${idBase}-ssf-v2-${purpose}-alt`}
+                aria-describedby={`${idBase}-ssf-v2-${purpose}-alt-description`}
+                disabled={props.disabled}
+                value={props.value.branding[purpose]?.alternativeText ?? ''}
+                onChange={(event) =>
+                  updateMedia(purpose, 'alternativeText', event.currentTarget.value)
+                }
+              />
+            </StudioField>
+          ) : null}
+          {purpose === 'logo' && props.inherited ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
               <span>
                 {pt(

@@ -105,7 +105,7 @@ function RecordingTextSections(props: Props) {
 const RuntimeGroup = ({ group, ...props }: PageProps & { group: string }) => {
   switch (group) {
     case 'appearance':
-      return <BrandingFields {...props} />;
+      return <BrandingFields {...props} scope="runtime" />;
     case 'languages':
       if (props.page === 'languages') return <GuestLanguages {...props} part="metadata" />;
       return (

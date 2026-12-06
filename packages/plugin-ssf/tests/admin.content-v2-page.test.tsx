@@ -167,12 +167,19 @@ describe('SSF independently saved administration pages', () => {
     }
   );
 
-  it('saves Appearance without changing explicit other-page overrides', async () => {
+  it('saves Appearance while preserving a legacy tenant icon and other-page overrides', async () => {
     const view = tenantView();
-    view.overrides = { staff: { feedback: { headline: 'Own feedback' } } };
+    const icon = {
+      url: 'https://example.org/tenant-icon.svg',
+      alternativeText: 'Legacy tenant icon',
+    };
+    view.overrides = { branding: { icon }, staff: { feedback: { headline: 'Own feedback' } } };
     api.readTenant.mockResolvedValue(view);
     render(<SsfTenantContentV2Page page="appearance" canManage />);
-    await screen.findByRole('tab', { name: 'administration.sections.staff' });
+    const logo = await screen.findByRole('group', { name: 'v2.media.logo' });
+    expect(within(logo).getByRole('textbox', { name: 'v2.alternativeText' })).toBeDefined();
+    expect(screen.queryByRole('textbox', { name: /iconUrl/i })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'fields.inherit' })).toHaveLength(1);
     clickTab('administration.sections.staff');
     fireEvent.change(screen.getByRole('textbox', { name: 'v2.dashboardHeadline' }), {
       target: { value: 'New headline' },
@@ -181,6 +188,7 @@ describe('SSF independently saved administration pages', () => {
     await waitFor(() =>
       expect(api.writeTenant).toHaveBeenCalledWith(
         {
+          branding: { icon },
           staff: {
             feedback: { headline: 'Own feedback' },
             dashboard: { headline: 'New headline' },
@@ -189,6 +197,7 @@ describe('SSF independently saved administration pages', () => {
         revision
       )
     );
+    await screen.findByText('status.saved');
     expect(screen.queryByLabelText('v2.recording.enabled')).toBeNull();
   });
 
@@ -254,10 +263,20 @@ describe('SSF independently saved administration pages', () => {
   });
 
   it('commits both Default content tabs together without a default-configuration editor', async () => {
+    const view = rootView();
+    const icon = {
+      url: 'https://example.org/template-icon.svg',
+      alternativeText: 'Legacy template icon',
+    };
+    view.runtimeTemplate.branding.icon = icon;
+    api.readSystem.mockResolvedValue(view);
     render(<SsfSystemContentV2Page page="default-content" />);
     const headline = await screen.findByRole('textbox', { name: 'v2.loginHeadline' });
     fireEvent.change(headline, { target: { value: 'Installation login' } });
     clickTab('v2.template');
+    const template = screen.getByRole('tabpanel', { name: 'v2.template' });
+    expect(within(template).getByRole('textbox', { name: 'v2.logoUrl' })).toBeDefined();
+    expect(within(template).queryByRole('textbox', { name: /iconUrl/i })).toBeNull();
     clickTab('administration.sections.staff');
     fireEvent.change(screen.getByRole('textbox', { name: 'v2.dashboardHeadline' }), {
       target: { value: 'Template dashboard' },
@@ -266,10 +285,47 @@ describe('SSF independently saved administration pages', () => {
     await waitFor(() => expect(api.writeSystem).toHaveBeenCalled());
     expect(api.writeSystem.mock.calls[0]?.[0]).toMatchObject({
       installation: { localization: { login: { headline: 'Installation login' } } },
-      runtimeTemplate: { staff: { dashboard: { headline: 'Template dashboard' } } },
+      runtimeTemplate: {
+        branding: { icon },
+        staff: { dashboard: { headline: 'Template dashboard' } },
+      },
     });
     expect(screen.queryByRole('checkbox', { name: 'v2.recording.enabled' })).toBeNull();
   });
+
+  it.each([
+    { url: '', alternativeText: '' },
+    { url: 'https://example.org/old-favicon.svg', alternativeText: 'Legacy favicon text' },
+  ])(
+    'saves an installation favicon when its previous URL was "$url"',
+    async ({ url, alternativeText }) => {
+      const view = rootView();
+      const logo = {
+        url: 'https://example.org/installation-logo.svg',
+        alternativeText: 'Installation logo',
+      };
+      view.installation.branding = { logo, icon: url ? { url, alternativeText } : null };
+      api.readSystem.mockResolvedValue(view);
+      render(<SsfSystemContentV2Page page="default-content" />);
+      const favicon = await screen.findByRole('group', { name: 'v2.media.favicon' });
+      const input = within(favicon).getByRole('textbox', { name: 'v2.faviconUrl' });
+      expect(input).toHaveProperty('value', url);
+      expect(within(favicon).queryByRole('textbox', { name: 'v2.alternativeText' })).toBeNull();
+      expect(
+        within(screen.getByRole('group', { name: 'v2.media.logo' })).getByRole('textbox', {
+          name: 'v2.alternativeText',
+        })
+      ).toHaveProperty('value', logo.alternativeText);
+
+      const nextUrl = 'https://example.org/new-favicon.svg';
+      fireEvent.change(input, { target: { value: nextUrl } });
+      fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+      await screen.findByText('status.saved');
+      expect(api.writeSystem.mock.calls[0]?.[0]).toMatchObject({
+        installation: { branding: { logo, icon: { url: nextUrl, alternativeText } } },
+      });
+    }
+  );
 
   it('validates and saves the timestamp authority in the installation editor', async () => {
     render(<SsfSystemContentV2Page page="default-configuration" />);

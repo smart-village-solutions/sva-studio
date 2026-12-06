@@ -58,7 +58,7 @@ Der Wähler MUST jede Variante mit dem Bereich der App-Versionen benennen, für 
 
 ### Requirement: Standard ist die neueste Variante, die Auswahl wird nicht gespeichert
 
-Ohne Auswahl MUST die neueste Variante der jeweiligen Datei gelten. Bei Gleichstand auf der höchsten Nummer MUST die Mainserver-Reihenfolge maßgeblich sein. Ist sie nicht belegt, MUST die Seite eine explizite Lesewahl verlangen. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
+Ohne Auswahl MUST die neueste Variante der jeweiligen Datei gelten. Bei Gleichstand auf der höchsten Nummer MUST die automatische Auswahl leer bleiben. Die Seite MUST eine explizite Lesewahl verlangen. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
 
 #### Scenario: Zurück nach Verlassen des Bereichs
 
@@ -142,3 +142,4 @@ Lässt sich eine Versionsnummer der bearbeiteten Datei nicht nach `Gem::Version`
 - **GIVEN** zwei Varianten haben die Versionen `2.1` und `2.1.0`
 - **WHEN** der Wähler die Bereiche berechnet
 - **THEN** sind beide als doppelt gekennzeichnet und nur lesend
+- **AND** bleibt die automatische Auswahl leer, wenn dies die höchsten Nummern sind

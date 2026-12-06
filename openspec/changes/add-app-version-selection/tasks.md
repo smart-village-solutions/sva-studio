@@ -11,7 +11,7 @@
 - [ ] 1.2 Tests `src/app-version-ranges.test.ts`:
   - nur unversioniert → `all`, ist neueste
   - unversioniert + `2.1.0` + `3.0.0` → `legacy`, `range` 2.1.0–3.0.0, `newest` ab 3.0.0
-  - `2.1` und `2.1.0` gelten als gleich → beide `duplicate: true`; bei höchster Nummer Standard in Mainserver-Reihenfolge, Warnung und Schreibschutz
+  - `2.1` und `2.1.0` gelten als gleich → beide `duplicate: true`; bei höchster Nummer beide `kind: newest`, keine automatische Auswahl, Warnung und Schreibschutz
   - Sortierung numerisch (`2.10.0` > `2.9.0`)
   - Vorabversionen wie `Gem::Version`: `3.0.0rc1` < `3.0.0`, `2.1.0.beta9` < `2.1.0.beta10`, `2.1.0-beta` < `2.1.0`, `2.0.0` + `2.1.0-beta` → `2.1.0-beta` ist neueste
   - `v3` oder eingebettete Leerzeichen → `status: 'invalid'` mit den betroffenen IDs, keine Bereiche

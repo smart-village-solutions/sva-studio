@@ -281,51 +281,55 @@ describe('content projection read visibility', () => {
     });
   });
 
-  it('finds projected rows when the search term appears only in payload_json', async () => {
-    fixture.projectionRows = [
-      {
-        id: 'content-1',
-        instance_id: 'de-musterhausen',
-        organization_id: 'org-1',
-        owner_subject_id: null,
-        owner_user_id: 'account-1',
-        owner_organization_id: 'org-1',
-        content_type: 'generic',
-        title: 'Visible',
-        published_at: null,
-        publish_from: null,
-        publish_until: null,
-        created_at: '2026-06-20T10:00:00.000Z',
-        created_by: 'account-9',
-        updated_at: '2026-06-21T10:00:00.000Z',
-        updated_by: 'account-9',
-        author_display_name: 'Alice',
-        payload_json: { teaser: 'Nur im Payload' },
-        status: 'published',
-        validation_state: 'valid',
-        history_ref: 'history-1',
-        current_revision_ref: null,
-        last_audit_event_ref: null,
-        source_system: 'iam',
-        source_entity_type: 'iam.contents',
-        source_entity_id: 'content-1',
-      },
-    ];
+  it('applies search and status filters to title and payload_json before total and pagination', async () => {
+    fixture.projectionRows = (
+      [
+        ['title-match', 'Payload-Hinweis', {}, 'published', '2026-06-22T10:00:00.000Z'],
+        ['payload-match', 'Visible', { teaser: 'Nur im Payload' }, 'published', '2026-06-21T10:00:00.000Z'],
+        ['draft-match', 'Payload-Entwurf', {}, 'draft', '2026-06-23T10:00:00.000Z'],
+        ['no-match', 'Andere Meldung', { teaser: 'Ohne Treffer' }, 'published', '2026-06-24T10:00:00.000Z'],
+      ] as const
+    ).map(([id, title, payload, status, updatedAt]) => ({
+      id,
+      instance_id: 'de-musterhausen',
+      organization_id: 'org-1',
+      owner_subject_id: null,
+      owner_user_id: 'account-1',
+      owner_organization_id: 'org-1',
+      content_type: 'generic',
+      title,
+      published_at: null,
+      publish_from: null,
+      publish_until: null,
+      created_at: '2026-06-20T10:00:00.000Z',
+      created_by: 'account-9',
+      updated_at: updatedAt,
+      updated_by: 'account-9',
+      author_display_name: 'Alice',
+      payload_json: payload,
+      status,
+      validation_state: 'valid' as const,
+      history_ref: `history-${id}`,
+      current_revision_ref: null,
+      last_audit_event_ref: null,
+      source_system: 'iam' as const,
+      source_entity_type: 'iam.contents',
+      source_entity_id: id,
+    }));
 
     const response = await listProjectedContents(ctx, {
-      page: 1,
-      pageSize: 25,
+      page: 2,
+      pageSize: 1,
       visibleTypes: ['generic'],
-      q: 'payload',
+      q: ' PAYLOAD ',
+      status: 'published',
       sortBy: 'updatedAt',
       sortDirection: 'desc',
     });
 
     await expect(response.json()).resolves.toMatchObject({
-      data: [expect.objectContaining({ id: 'content-1' })],
-      pagination: {
-        total: 1,
-      },
+      data: [expect.objectContaining({ id: 'payload-match' })],
+      pagination: { page: 2, pageSize: 1, total: 2 },
     });
   });
 

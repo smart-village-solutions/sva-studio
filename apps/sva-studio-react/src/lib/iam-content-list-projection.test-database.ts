@@ -4,6 +4,7 @@ import {
 } from './iam-content-list-projection.test-database-sync-state.js';
 import type { TestProjectionRow } from './iam-content-list-projection.test-database-types.js';
 import { deleteProjectionQueryResult } from './iam-content-list-projection.test-database-delete.js';
+import { applyStatusAndSearchFilters } from './iam-content-list-projection.test-database-search.js';
 type TestQueryResult = { rows: unknown[]; rowCount: number };
 const readNullableString = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
@@ -146,7 +147,11 @@ const applyProjectionFilters = (
   values: readonly unknown[] | undefined
 ): TestProjectionRow[] => {
   const scopedInstanceId = readNullableString(values?.[0]) ?? '';
-  let rows = fixture.projectionRows.filter((row) => row.instance_id === scopedInstanceId);
+  let rows = applyStatusAndSearchFilters(
+    fixture.projectionRows.filter((row) => row.instance_id === scopedInstanceId),
+    text,
+    values
+  );
 
   const contentTypeMatches = [...text.matchAll(/projection\.content_type = \$(\d+)/g)];
   if (contentTypeMatches.length > 0) {

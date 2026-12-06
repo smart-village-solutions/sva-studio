@@ -29,8 +29,8 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Gutschein“**: htt
 | 01 · Kacheln | Je Kachel ein Reiter („Alle Gutscheine“, „Gastronomie“, „Einzelhandel“); im gewählten Reiter alle Felder, „Weitere Angaben aus der Datei“ |
 | 02 · Kachel mit anderem Ziel | Reiter einer Kachel, die nicht zur Gutscheinliste führt: Info-Hinweis, nur anzeigen |
 | 03 · Keine Kacheln | Datei `voucherHome` fehlt: „Nicht festgelegt“ und Erklärung, keine Reiter |
-| 05 · Smartphone | Auswahlfeld „Gutschein-Kacheln“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter die Kachel „Alle Gutscheine“ |
-| 05 · Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| Smartphone | Auswahlfeld „Gutschein-Kacheln“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter die Kachel „Alle Gutscheine“ |
+| Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 
 ## Entscheidungen
 

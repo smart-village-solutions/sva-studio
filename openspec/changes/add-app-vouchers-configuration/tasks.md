@@ -11,7 +11,7 @@
 - [ ] 1.1 Dokumenttyp `voucherHome` (Liste als Wurzel) lesen und schreiben, je App-Version wie `globalSettings`; kein Anlegen der Datei.
 - [ ] 1.2 Feld `voucherTiles` je Index, Lese-Projektion und Schreiben nach `design.md`.
 - [ ] 1.3 Tests:
-  - fehlende Datei → `missing`, kein Write ohne Änderung
+  - fehlende Datei → `missing`; auch ein Abgleich mit Änderungen schreibt nicht und legt keine Datei an
   - Bearbeiten einer Kachel erhält `categoryIds`, `skipResourceFilters` und unbekannte Schlüssel
   - abweichende Anzahl oder Reihenfolge seit dem Laden → `review`
   - Kachel mit anderem Ziel: Bearbeitung abgelehnt
@@ -29,7 +29,7 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 `-vouchers-form.tsx` nach Figma-Seite „App · Gutschein“ (Frames 01–04); Komponenten nur aus `@sva/studio-ui-react`.
+- [ ] 3.1 `-vouchers-form.tsx` nach Figma-Seite „App · Gutschein“ (Ansichten aus „Gestaltungsvorlage“, einschließlich „Smartphone“ und „Ältere Version“); Komponenten nur aus `@sva/studio-ui-react`.
 - [ ] 3.2 Ein Reiter je Kachel in der Reihenfolge der Datei, Fehlermarkierung am Reiter, einheitliche Feldzeile; kein Hinzufügen, Entfernen oder Umsortieren.
 - [ ] 3.3 Bildauswahl über die Medienauswahl oder https-Adresse.
 - [ ] 3.4 Schreibgeschützte Darstellung für Kacheln mit anderem Ziel.
@@ -44,5 +44,5 @@
 ## 5. Nachweise
 
 - [ ] 5.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-vouchers-configuration --strict`.
-- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung und Smartphone-Ansicht (Frame „05 · Smartphone“: Auswahlfeld statt Reitern).
+- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung und Smartphone-Ansicht (Frame „Smartphone“: Auswahlfeld statt Reitern).
 - [ ] 5.3 Abnahme auf Dev: (a) Speicherung per Readback, (b) App-Wirkung in einer Test-App (Bild, Titel, Kopfbild, Filter, Sortierung), (c) fachliche Abnahme durch Carsten.

@@ -3,7 +3,7 @@ export const fieldHelpDe = {
   close: 'Schließen',
   hints: {
     guestExplanation:
-      'Dieser Text erscheint in der Studio-Vorschau. Beim Gesprächseinstieg sehen Gäste die festen Hinweise in ihrer Sprache.',
+      'In der Studio-Vorschau können Sie den Text prüfen. Nach der Veröffentlichung sehen Gäste die Erklärung in der gewählten Sprache, bevor sie das Gespräch starten.',
     brandingIcon:
       'Das Browser-Icon stammt aus den Installationsinhalten. Das Icon des Amts und der Alternativtext des Icons werden in SSF derzeit nicht angezeigt.',
     languageIcon: 'Beim Sprachsymbol verwendet SSF aktuell den Sprachnamen als Alternativtext.',

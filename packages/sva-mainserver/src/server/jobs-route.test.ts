@@ -129,6 +129,23 @@ vi.mock('./mutation-principal-authorization-audit.js', () => ({
 vi.mock('./content-route-context.js', () => ({
   withMainserverContextBinding: (response: Response) => response,
 }));
+vi.mock('./mutation-principal-resource-access.js', () => ({
+  filterMainserverItemsByResourceAccess: async ({
+    items,
+    ...input
+  }: {
+    items: readonly unknown[];
+    actions: readonly string[];
+  }) => {
+    const allowed = await Promise.all(
+      items.map(async (item) => {
+        const access = await state.resourceAccess({ ...input, item });
+        return input.actions.every((action) => access[action]);
+      })
+    );
+    return items.filter((_, index) => allowed[index]);
+  },
+}));
 vi.mock('./mutation-principal.js', async () => ({
   ...(await import('./mutation-principal-lifecycle.js')),
   resolveMainserverMutationActor: ({ request }: { request: Request }) =>

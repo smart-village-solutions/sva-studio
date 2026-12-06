@@ -13,6 +13,34 @@ export const isCandidatePreflightEntrypoint = (moduleUrl, executablePath) =>
 
 const candidateFailureRules = [
   {
+    code: 'ONESHOT_DATABASE_DNS_FAILED',
+    exitCode: 26,
+    matches: (_message, code) => /^(?:ENOTFOUND|EAI_AGAIN)$/u.test(code),
+  },
+  {
+    code: 'ONESHOT_DATABASE_CONNECTION_FAILED',
+    exitCode: 27,
+    matches: (_message, code) =>
+      /^(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|08[0-9A-Z]{3}|57P03|53300)$/u.test(
+        code
+      ),
+  },
+  {
+    code: 'ONESHOT_DATABASE_AUTH_FAILED',
+    exitCode: 28,
+    matches: (_message, code) => /^(?:28000|28P01)$/u.test(code),
+  },
+  {
+    code: 'ONESHOT_DATABASE_PERMISSION_DENIED',
+    exitCode: 29,
+    matches: (_message, code) => code === '42501',
+  },
+  {
+    code: 'CANDIDATE_DATABASE_NOT_FOUND',
+    exitCode: 30,
+    matches: (_message, code) => code === '3D000',
+  },
+  {
     code: 'PROMOTE_PREFLIGHT_SECRET_REFERENCE_MISSING',
     exitCode: 23,
     matches: (message) => message.includes('ENOENT') || message.includes('EACCES'),
@@ -24,8 +52,8 @@ const candidateFailureRules = [
   },
 ];
 
-export const classifyCandidateFailure = (message) =>
-  candidateFailureRules.find((rule) => rule.matches(message)) ?? {
+export const classifyCandidateFailure = (message, errorCode = '') =>
+  candidateFailureRules.find((rule) => rule.matches(message, errorCode)) ?? {
     code: 'PROMOTE_INTERNAL_ERROR',
     exitCode: 25,
   };
@@ -49,9 +77,7 @@ export const runCandidatePreflight = async () => {
     await client.query('BEGIN READ ONLY');
     await client.query('SELECT 1');
     await client.query('ROLLBACK');
-    process.stdout.write(
-      `${JSON.stringify({ status: 'ok' })}\n`
-    );
+    process.stdout.write(`${JSON.stringify({ status: 'ok' })}\n`);
   } finally {
     await client.end();
   }
@@ -60,7 +86,8 @@ export const runCandidatePreflight = async () => {
 if (isCandidatePreflightEntrypoint(import.meta.url, process.argv[1])) {
   runCandidatePreflight().catch((error) => {
     const message = error instanceof Error ? error.message : 'candidate_internal_error';
-    const failure = classifyCandidateFailure(message);
+    const errorCode = typeof error?.code === 'string' ? error.code : undefined;
+    const failure = classifyCandidateFailure(message, errorCode);
     process.stderr.write(
       `${JSON.stringify({ code: failure.code, phase: 'candidate-preflight', retryable: false })}\n`
     );

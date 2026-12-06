@@ -11,6 +11,33 @@ import type {
 
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
 
+const LogoInheritance = <T extends FormValue>(props: EditorProps<T>) => {
+  const pt = usePluginTranslation('ssf');
+  const inherited = props.inherited;
+  if (!inherited) return null;
+
+  const logo = inherited.branding.logo;
+  const isInherited = JSON.stringify(props.value.branding.logo) === JSON.stringify(logo);
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
+      <span>{pt(isInherited ? 'v2.inherited' : 'v2.overridden')}</span>
+      <Button
+        type="button"
+        variant="tertiary"
+        disabled={props.disabled}
+        onClick={() =>
+          props.onChange({ ...props.value, branding: { ...props.value.branding, logo } }, [
+            'branding',
+            'logo',
+          ])
+        }
+      >
+        {pt('fields.inherit')}
+      </Button>
+    </div>
+  );
+};
+
 export const BrandingFields = <T extends FormValue>(
   props: EditorProps<T> & { scope: 'installation' | 'runtime' }
 ) => {
@@ -65,37 +92,7 @@ export const BrandingFields = <T extends FormValue>(
               />
             </StudioField>
           ) : null}
-          {purpose === 'logo' && props.inherited ? (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
-              <span>
-                {pt(
-                  JSON.stringify(props.value.branding[purpose]) ===
-                    JSON.stringify(props.inherited.branding[purpose])
-                    ? 'v2.inherited'
-                    : 'v2.overridden'
-                )}
-              </span>
-              <Button
-                type="button"
-                variant="tertiary"
-                disabled={props.disabled}
-                onClick={() =>
-                  props.onChange(
-                    {
-                      ...props.value,
-                      branding: {
-                        ...props.value.branding,
-                        [purpose]: props.inherited?.branding[purpose] ?? null,
-                      },
-                    },
-                    ['branding', purpose]
-                  )
-                }
-              >
-                {pt('fields.inherit')}
-              </Button>
-            </div>
-          ) : null}
+          {purpose === 'logo' ? <LogoInheritance {...props} /> : null}
         </fieldset>
       ))}
     </StudioSection>

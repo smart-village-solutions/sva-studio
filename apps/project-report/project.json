@@ -70,12 +70,12 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "cache": true,
       "inputs": ["default", "^production", "frontendTooling"],
       "outputs": [],
       "options": {
-        "lintFilePatterns": ["apps/project-report/src/**/*.{ts,tsx,js,jsx}"]
+        "command": "eslint 'apps/project-report/src/**/*.{ts,tsx,js,jsx}'"
       }
     }
   }

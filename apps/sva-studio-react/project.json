@@ -70,13 +70,13 @@
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
+      "executor": "nx:run-commands",
       "continuous": true,
       "inputs": ["default", "^production", "frontendTooling", "frontendEnvServe"],
       "outputs": [],
       "options": {
-        "buildTarget": "sva-studio-react:build",
-        "port": 3000
+        "cwd": "apps/sva-studio-react",
+        "command": "pnpm exec vite --port 3000"
       }
     },
     "build": {
@@ -137,12 +137,13 @@
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
+      "executor": "nx:run-commands",
       "continuous": true,
+      "dependsOn": ["build"],
       "outputs": [],
       "options": {
-        "buildTarget": "sva-studio-react:build",
-        "port": 4173
+        "cwd": "apps/sva-studio-react",
+        "command": "pnpm exec vite preview --port 4173"
       }
     },
     "test:unit": {
@@ -173,7 +174,6 @@
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "cache": true,
-      "dependsOn": ["^build"],
       "inputs": [
         "default",
         "^production",
@@ -210,7 +210,6 @@
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "cache": true,
-      "dependsOn": ["^build"],
       "inputs": [
         "default",
         "^production",
@@ -246,7 +245,12 @@
     "test:a11y": {
       "executor": "nx:run-commands",
       "cache": true,
-      "dependsOn": [{ "target": "build", "projects": ["plugin-sdk"] }],
+      "dependsOn": [
+        {
+          "target": "build",
+          "projects": ["plugin-sdk"]
+        }
+      ],
       "inputs": [
         "default",
         "^production",
@@ -320,27 +324,23 @@
       "outputs": []
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "cache": true,
       "inputs": ["default", "^production", "frontendTooling"],
-      "outputs": [],
       "options": {
-        "lintFilePatterns": [
-          "apps/sva-studio-react/src/**/*.{ts,tsx,js,jsx}",
-          "apps/sva-studio-react/e2e/**/*.{ts,tsx,js,jsx}",
-          "apps/sva-studio-react/admin-exploration/**/*.{ts,tsx,js,jsx}"
-        ]
-      }
+        "command": "eslint 'apps/sva-studio-react/src/**/*.{ts,tsx,js,jsx}' 'apps/sva-studio-react/e2e/**/*.{ts,tsx,js,jsx}' 'apps/sva-studio-react/admin-exploration/**/*.{ts,tsx,js,jsx}'"
+      },
+      "outputs": []
     },
     "test:e2e": {
-      "executor": "@nx/playwright:playwright",
+      "executor": "nx:run-commands",
       "cache": false,
       "dependsOn": ["^build"],
       "inputs": ["default", "^production", "frontendTooling", "frontendEnvE2E", "frontendEnvServe"],
       "outputs": ["{projectRoot}/playwright-report", "{projectRoot}/test-results"],
       "options": {
-        "config": "apps/sva-studio-react/playwright.config.ts",
-        "skipInstall": true
+        "cwd": "apps/sva-studio-react",
+        "command": "pnpm exec playwright test --config playwright.config.ts"
       }
     },
     "test:acceptance": {

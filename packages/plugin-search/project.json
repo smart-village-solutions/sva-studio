@@ -27,12 +27,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-search/src/**/*.{ts,tsx}",
-          "packages/plugin-search/tests/**/*.{ts,tsx}"
-        ]
+        "command": "eslint 'packages/plugin-search/src/**/*.{ts,tsx}' 'packages/plugin-search/tests/**/*.{ts,tsx}'"
       }
     },
     "test:coverage": {

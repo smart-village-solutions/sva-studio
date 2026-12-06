@@ -13,12 +13,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-construction-sites/src/**/*.{ts,tsx}",
-          "packages/plugin-construction-sites/tests/**/*.{ts,tsx}"
-        ]
+        "command": "eslint 'packages/plugin-construction-sites/src/**/*.{ts,tsx}' 'packages/plugin-construction-sites/tests/**/*.{ts,tsx}'"
       }
     },
     "test:unit": {

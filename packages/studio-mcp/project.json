@@ -16,8 +16,8 @@
       "options": { "command": "pnpm exec node --import tsx scripts/ci/check-server-package-runtime.ts --package studio-mcp" }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "options": { "lintFilePatterns": ["packages/studio-mcp/src/**/*.ts"] }
+      "executor": "nx:run-commands",
+      "options": { "command": "eslint 'packages/studio-mcp/src/**/*.ts'" }
     },
     "test:unit": {
       "executor": "nx:run-commands",

@@ -20,9 +20,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/instance-registry/src/**/*.{ts,tsx,js,jsx}"]
+        "command": "eslint 'packages/instance-registry/src/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

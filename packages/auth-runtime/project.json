@@ -23,9 +23,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/auth-runtime/src/**/*.{ts,tsx,js,jsx}"]
+        "command": "eslint 'packages/auth-runtime/src/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

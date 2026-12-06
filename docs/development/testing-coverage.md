@@ -59,6 +59,7 @@ Das Kommando bildet den blockierenden GitHub-PR-Pfad für lokale Vorprüfung wei
 
 - `check:file-placement`
 - `affected` oder `full` für `lint`, `test:unit` und `test:types` abhängig vom PR-Scope
+  - Nx 24 behält mit `affected.legacy: true` die bisherige projektbasierte Auswahl für diese Gates bei.
 - Coverage im PR nur noch bei Coverage-/CI-kritischen Änderungen; reguläre PRs überspringen den teuren Coverage-Re-Run bewusst
 - bei isolierten App-only-Änderungen führt der Unit-Pfad nur die betroffenen `sva-studio-react`-Slices aus; unklare oder gemischte Änderungen nutzen den sicheren Aggregat-Fallback
 - `patch-coverage-gate --base=origin/main`, `sonar-new-code-gate` und `coverage-gate` nur dann, wenn der PR-Scope auch einen Coverage-Lauf ausführt

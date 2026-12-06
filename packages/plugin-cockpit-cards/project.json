@@ -11,12 +11,9 @@
       "options": { "command": "tsc -p packages/plugin-cockpit-cards/tsconfig.lib.json" }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-cockpit-cards/src/**/*.{ts,tsx}",
-          "packages/plugin-cockpit-cards/tests/**/*.{ts,tsx}"
-        ]
+        "command": "eslint 'packages/plugin-cockpit-cards/src/**/*.{ts,tsx}' 'packages/plugin-cockpit-cards/tests/**/*.{ts,tsx}'"
       }
     },
     "test:unit": {

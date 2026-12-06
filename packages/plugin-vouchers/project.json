@@ -13,12 +13,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": [
-          "packages/plugin-vouchers/src/**/*.{ts,tsx}",
-          "packages/plugin-vouchers/tests/**/*.{ts,tsx}"
-        ]
+        "command": "eslint 'packages/plugin-vouchers/src/**/*.{ts,tsx}' 'packages/plugin-vouchers/tests/**/*.{ts,tsx}'"
       }
     },
     "test:unit": {

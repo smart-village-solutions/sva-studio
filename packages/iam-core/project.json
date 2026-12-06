@@ -20,9 +20,9 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
+      "executor": "nx:run-commands",
       "options": {
-        "lintFilePatterns": ["packages/iam-core/src/**/*.{ts,tsx,js,jsx}"]
+        "command": "eslint 'packages/iam-core/src/**/*.{ts,tsx,js,jsx}'"
       }
     },
     "test:unit": {

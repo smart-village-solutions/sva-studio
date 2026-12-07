@@ -2,7 +2,7 @@
 
 - [ ] Überschneidungen mit `add-studio-release-and-hotfix-process` sowie aktuelle GitHub-Regeln, Controller-Refs und Git-Abstammungsverbraucher prüfen.
 - [ ] Live-Baselines für Dev, Staging und Production belegen. Branch-Basierung, Erhalt unveröffentlichter Änderungen und Rückweg für GitHub-Regeln sowie App/Config/Daten festlegen.
-- [ ] Format für Abnahmenachweise und Risikomatrix der Pflichtchecks beschließen. Für Hotfixes mit DB-, Auth- oder Infrastrukturänderungen eine isolierte produktionsnahe Probe vorsehen.
+- [ ] Abnahmenachweis im Feature-PR, technische Nachweise für rein technische Änderungen, Korrekturprüfung für direkte Hotfixes und diffbezogene Zusatzprüfungen in die bestehenden Release- und PR-Pfade integrieren. Für Hotfixes mit DB-, Auth- oder Infrastrukturänderungen eine isolierte produktionsnahe Probe vorsehen.
 
 ## 2. Bestehenden Pipeline-Pfad erweitern
 
@@ -15,4 +15,4 @@
 
 - [ ] OpenSpec, [arc42-Deployment-Sicht](../../../docs/architecture/07-deployment-view.md), [Rollout-Leitfaden](../../../docs/guides/studio-rollout-process.md), `CONTRIBUTING`, PR-Vorlage und Branching-Hinweise synchronisieren.
 - [ ] Nachweisen, dass ein Dev-Push nur Dev erreicht, ein Staging-only-Digest in Production scheitert, B bei unverändertem A+B+C-Staging gezielt live gehen kann und der direkte Hotfix samt Rückführung funktioniert. Bestehende Backup-, Datenschema-, Readiness- und Rollback-Gates anhand der Live-Quellen prüfen.
-- [ ] Zeitpunkt, Teamkanal und Ansprechperson benennen. Aktive Entwickler:innen und offene Feature-PRs erfassen, Umstellung mit Link ankündigen, PR-Basis-Wechsel begleiten und nach dem Cutover die verifizierten Beispielruns dokumentieren.
+- [ ] Aktive Entwickler:innen vor dem Cutover über Termin, neue PR-Basis und Rollout-Leitfaden informieren. Offene Feature-PRs gegen `main` prüfen und den jeweiligen Autor:innen den Wechsel auf `dev` erläutern. Verifizierte Beispielruns nach dem Cutover verlinken.

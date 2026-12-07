@@ -131,16 +131,34 @@ Das System SHALL reguläre Rollouts und degradierte Production-Ausgangszustände
 
 ### Requirement: Production verlangt Nachweise für genau den freigegebenen Image-Digest
 
-Das System SHALL bei jedem Production-Promote gültige, explizite Production-Freigabe und erfolgreiche Pflichtnachweise für exakt den Production-Zieldigest verlangen. Für selektive Releases und direkte Hotfixes SHALL ein eigener vertrauenswürdiger Kandidatennachweis die bisher zwingende mutierende Staging-Evidenz desselben Images ersetzen. Die fachliche Staging-Abnahme und die technischen Prüfungen des neuen Release-Kandidaten SHALL als getrennte Belege erfasst werden.
+Das System SHALL bei jedem Production-Promote gültige, explizite Production-Freigabe und erfolgreiche Pflichtnachweise für exakt den Production-Zieldigest verlangen. Für selektive Releases und direkte Hotfixes SHALL ein eigener vertrauenswürdiger Kandidatennachweis die bisher zwingende mutierende Staging-Evidenz desselben Images ersetzen. Build-Verifikation und vollständiges App-E2E SHALL für jeden Production-Kandidaten verpflichtend sein. Soweit fachliche Staging-Abnahme erforderlich ist, SHALL sie getrennt von den technischen Prüfungen des Release-Kandidaten erfasst werden.
 
 #### Scenario: B geht live, während Staging auf A+B+C bleibt
 
-- **GIVEN** B ist unter dem auf Staging abgenommenen Stand dokumentiert
+- **GIVEN** der Feature-PR für B dokumentiert prüfende Person, Anwendungsfall, Ergebnis und den fachlich geprüften Staging-Stand
 - **AND** ein kurzlebiger Release-Branch enthält die verifizierte Live-Basis, B und ausschließlich ausdrücklich freigegebene Abhängigkeiten
 - **WHEN** der reguläre Production-Kandidat über `main` freigegeben wird
 - **THEN** validiert der Workflow die fachliche Zuordnung von B, den freigegebenen vollständigen Diff, Build-Verifikation, App-E2E und die der Risikoklasse entsprechenden Pflichtchecks für genau den Kandidaten
 - **AND** rollt er ausschließlich dessen Digest nach Production aus
 - **AND** darf das gemeinsame Staging auf A+B+C bleiben
+
+#### Scenario: Fachlich sichtbare Änderung wird für ein reguläres Release abgenommen
+
+- **WHEN** ein reguläres Release eine fachlich sichtbare Änderung enthält
+- **THEN** verweist der Production-Kandidat auf den Abnahmenachweis im jeweiligen Feature-PR
+- **AND** darf die umsetzende Person die Änderung fachlich abnehmen, wenn sie den Anwendungsfall beurteilen kann
+- **AND** enthält der Feature-PR das Ergebnis einer vereinbarten Kundenabnahme
+- **AND** wird der vom neuen fachlichen Verhalten betroffene Teil erneut abgenommen, wenn sich die Änderung seit der Abnahme entsprechend verändert hat
+
+#### Scenario: Rein technische Änderung verwendet technische Nachweise
+
+- **WHEN** ein regulärer Production-Kandidat ausschließlich rein technische Änderungen enthält
+- **THEN** genügen die verpflichtenden technischen Nachweise
+
+#### Scenario: Diff erfordert zusätzliche Prüfungen
+
+- **WHEN** der vollständige Diff zum Live-Stand bei regulärem Release oder Hotfix zusätzliche Prüfungen erfordert
+- **THEN** blockiert die Production-Freigabe bis zum Erfolg der zutreffenden Zusatzprüfungen
 
 #### Scenario: Berechtigte Person gibt den eigenen Rollout bewusst frei
 
@@ -229,7 +247,7 @@ Das System SHALL einen direkten Production-Hotfix erlauben, wenn er auf der veri
 #### Scenario: Gezielter Fix wird direkt ausgerollt und rückgeführt
 
 - **GIVEN** der vollständige Diff zum verifizierten Production-Stand enthält die gezielte Korrektur
-- **WHEN** isolierte Pflichtprüfungen, gegebenenfalls einschließlich produktionsnaher DB-, Auth- oder Infrastrukturprobe, erfolgreich sind
+- **WHEN** der isolierte Prüflauf die Korrektur belegt und die Pflichtprüfungen einschließlich der vom Diff geforderten produktionsnahen DB-, Auth- oder Infrastrukturproben erfolgreich sind
 - **THEN** rollt der geschützte Workflow den freigegebenen Digest direkt nach Production aus, ohne Dev und Staging hierfür mutieren zu müssen
 - **AND** wird der tatsächlich ausgelieferte Fix in Dev, den Staging-Quellstand und offene Release-Kandidaten rückgeführt
 - **AND** benötigen betroffene Release-Kandidaten neue Evidenz gegen die geänderte Live-Basis

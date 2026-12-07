@@ -8,7 +8,7 @@ Quellenprüfung vom 03.12.2026 ohne Laufzeitabnahme: Studio `main`, App `smart-v
 | --- | --- | --- | --- | --- |
 | `globalSettings` `settings.chatbotType` | `ChatbotScreen.tsx` Z. 29–38 | wählt die Datei `<Typ>-chatbotSettings` | Datei wird nicht geladen; Screen zeigt „Chatbot-Konfiguration nicht verfügbar. Bitte kontaktieren Sie den Administrator.“ (`ChatbotScreen.tsx` Z. 94–96, `texts.js` Z. 222–223) | editierbar (Auswahl, nur `viind`) |
 | `viind-chatbotSettings` `socketUrl` | `Chatbot.ts` Z. 127 | Adresse des Chatbot-Servers, App verbindet sich direkt | keine Verbindung, Fehlerzustand mit „Erneut versuchen“ (`ChatbotScreen.tsx` Z. 102–118; **Annahme**, Verhalten von `io(undefined)` nicht geprüft) | editierbar (Pflicht) |
-| `socketPath` | `Chatbot.ts` Z. 128 | Socket.IO-Pfad | Standard der Bibliothek `/socket.io` (**Annahme**) | editierbar |
+| `socketPath` | `Chatbot.ts` Z. 128 | Socket.IO-Pfad, muss zum Chatbot-Server passen | Standard der Bibliothek `socket.io-client` 4.x: `/socket.io/` (socket.io/docs/v4/client-options, Option `path`) | editierbar |
 | `customerId` | `Chatbot.ts` Z. 105–110, 179–185 | geht mit jeder Nachricht als `customer_id` an den Dienst | wird leer mitgeschickt, Reaktion des Dienstes unbekannt | editierbar (Pflicht) |
 | `initPayload` | `Chatbot.ts` Z. 166–188 | wird nach `session_confirm` einmal gesendet und als Nachricht des Nutzers angezeigt | Chat beginnt leer | editierbar |
 | `inputHint` | `ChatbotScreen.tsx` Z. 135 | Platzhalter im Eingabefeld | „Nachricht eingeben...“ (`texts.js` Z. 227) | editierbar |

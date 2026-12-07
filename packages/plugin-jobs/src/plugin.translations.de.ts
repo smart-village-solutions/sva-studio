@@ -87,6 +87,7 @@ export const jobTranslationsDe = {
     actions: 'Aktionen',
     search: 'Titel suchen',
     allEmploymentTypes: 'Alle Anstellungsarten',
+    employmentTypeLoadError: 'Die Anstellungsarten konnten nicht geladen werden.',
     period: 'Zeitraum',
     state: 'Laufzeit',
     contentBlocks: 'Weitere Informationen',

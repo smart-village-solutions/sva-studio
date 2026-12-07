@@ -602,6 +602,102 @@ describe('construction site editorial UI', () => {
   });
 });
 
+describe('construction site list category filter', () => {
+  const deferred = <T,>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  const filterHint = () => {
+    const id = screen.getByLabelText('Kategorien').getAttribute('aria-describedby');
+    return id ? document.getElementById(id)?.textContent : undefined;
+  };
+  const optionNames = () =>
+    Array.from((screen.getByLabelText('Kategorien') as HTMLSelectElement).options).map(
+      (option) => option.textContent
+    );
+  const failure = 'Die Kategorieauswahl ist derzeit nicht verfügbar.';
+  const selectable = {
+    kind: 'selectable' as const,
+    value: 'organization' as const,
+    options: [
+      { value: 'organization' as const, label: 'Organisation' },
+      { value: 'user' as const, label: 'Persönlich' },
+    ],
+  };
+
+  it('reports a failed lookup at the filter while records and the other filters stay usable', async () => {
+    state.categories.mockRejectedValue(new Error('network'));
+    state.search = { category: 'Verkehr' };
+    render(<ConstructionSitesListPage />);
+    await screen.findAllByRole('link', { name: 'Brückenbau' });
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    const select = screen.getByLabelText('Kategorien') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('Verkehr');
+    expect(screen.getByText(failure).closest('[role="status"]')).not.toBeNull();
+    fireEvent.change(screen.getByLabelText('Titel suchen'), { target: { value: 'Brücke' } });
+    fireEvent.change(select, { target: { value: '' } });
+    expect(state.navigate).toHaveBeenCalledTimes(2);
+    expect(
+      state.navigate.mock.calls[1]?.[0].search({ category: 'Verkehr' }).category
+    ).toBeUndefined();
+    expect(screen.queryByText('Die Baustellen konnten nicht geladen werden.')).toBeNull();
+  });
+
+  it('keeps a successful empty lookup distinguishable from a failure', async () => {
+    state.categories.mockResolvedValue([]);
+    render(<ConstructionSitesListPage />);
+    await screen.findAllByRole('link', { name: 'Brückenbau' });
+    await waitFor(() => expect(state.categories).toHaveBeenCalled());
+    await waitFor(() => expect(optionNames()).toEqual(['Alle Kategorien']));
+    expect(filterHint()).toBeUndefined();
+    expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  it('resets the failure per access context and ignores a late answer from the previous one', async () => {
+    const organization = deferred<{ id: string; name: string }[]>();
+    const user = deferred<{ id: string; name: string }[]>();
+    const userRetry = deferred<{ id: string; name: string }[]>();
+    const lookups = {
+      organization: [organization.promise],
+      user: [user.promise, userRetry.promise],
+    };
+    state.categories.mockImplementation(
+      (principal: 'organization' | 'user') =>
+        lookups[principal].shift() ?? Promise.resolve([{ id: '3', name: 'Kanal' }])
+    );
+    render(<ConstructionSitesListPage principalControl={selectable} />);
+    await waitFor(() =>
+      expect(state.categories).toHaveBeenLastCalledWith('organization', expect.any(AbortSignal))
+    );
+    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    await waitFor(() =>
+      expect(state.categories).toHaveBeenLastCalledWith('user', expect.any(AbortSignal))
+    );
+    await act(async () => user.reject(new Error('network')));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+
+    await act(async () => organization.resolve([{ id: '2', name: 'Leitungsbau' }]));
+    expect(filterHint()).toBe(failure);
+    expect(optionNames()).not.toContain('Leitungsbau');
+
+    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'organization' } });
+    await waitFor(() => expect(optionNames()).toContain('Kanal'));
+    expect(filterHint()).toBeUndefined();
+
+    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    await waitFor(() => expect(state.categories).toHaveBeenCalledTimes(4));
+    expect(filterHint()).toBeUndefined();
+    await act(async () => userRetry.resolve([{ id: '4', name: 'Gehweg' }]));
+    await waitFor(() => expect(optionNames()).toContain('Gehweg'));
+    expect(filterHint()).toBeUndefined();
+  });
+});
 describe('geometry coordinate editor', () => {
   it('creates a route without a map and saves the same typed geometry draft', async () => {
     state.id = undefined;

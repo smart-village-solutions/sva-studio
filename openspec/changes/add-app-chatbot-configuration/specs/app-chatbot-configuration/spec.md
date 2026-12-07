@@ -97,14 +97,14 @@ Ohne ungespeicherte Änderung MUST die Speicherleiste „Alle Änderungen gespei
 
 ### Requirement: Kein Speichern bei Feldfehler
 
-Hat ein Feld einen Fehler, MUST die Speicherleiste „Ungespeicherte Änderungen · Speichern erst nach Korrektur der Adresse möglich“ (mit dem betroffenen Feld) zeigen und „Einstellungen speichern“ MUST deaktiviert sein. Ein Reiter mit Fehler MUST gekennzeichnet sein.
+Hat ein Feld einen Fehler, MUST die Speicherleiste „Ungespeicherte Änderungen · Speichern erst nach Korrektur der Adresse möglich“ (mit dem betroffenen Feld) zeigen und „Einstellungen speichern“ MUST NOT erscheinen. Ein Reiter mit Fehler MUST gekennzeichnet sein.
 
 #### Scenario: Fehler in der Adresse
 
 - **GIVEN** die Adresse lautet `chat.musterstadt.de`
 - **WHEN** der Redakteur auf die Speicherleiste schaut
 - **THEN** steht dort „Ungespeicherte Änderungen · Speichern erst nach Korrektur der Adresse möglich“
-- **AND** ist „Einstellungen speichern“ deaktiviert und es wird nichts geschrieben
+- **AND** ist „Einstellungen speichern“ nicht vorhanden und es wird nichts geschrieben
 
 ### Requirement: Versionswähler mit Hinweis zur gewählten Version
 

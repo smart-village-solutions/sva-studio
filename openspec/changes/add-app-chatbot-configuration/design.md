@@ -30,7 +30,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Chatbot“**: https
 | 03 · Nicht eingerichtet | Anbieter „Nicht festgelegt“, Info „Erst Anbieter wählen“, übrige Felder ausgeblendet |
 | 04 · Ältere Version (App 4.3.0 bis vor 5.0.0) | gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 | 05 · Smartphone | Auswahlfeld „Chatbot-Bereiche“ statt Reitern |
-| 06 · Feldfehler | Adresse ohne `https://`: Feldfehler, Leiste „Ungespeicherte Änderungen · Speichern erst nach Korrektur der Adresse möglich“, „Einstellungen speichern“ deaktiviert |
+| 06 · Feldfehler | Adresse ohne `https://`: Feldfehler, Leiste „Ungespeicherte Änderungen · Speichern erst nach Korrektur der Adresse möglich“, kein „Einstellungen speichern“ |
 
 Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter“ (04).
 

@@ -33,7 +33,7 @@
 - [ ] 3.1 `-chatbot-form.tsx` nach Figma-Seite „App · Chatbot“ (Frames 01–06); Komponenten nur aus `@sva/studio-ui-react`.
 - [ ] 3.2 Reiter mit erhaltenem Zustand und Fehlermarkierung; Smartphone-Auswahl „Chatbot-Bereiche“.
 - [ ] 3.3 Zustand „Nicht eingerichtet“ (Frame 03) und nicht gestaltete Zustände aus `design.md`.
-- [ ] 3.4 Speicherleiste: ohne Änderung „Alle Änderungen gespeichert“ ohne Button; bei Feldfehler Hinweis und deaktiviertes „Einstellungen speichern“.
+- [ ] 3.4 Speicherleiste: ohne Änderung „Alle Änderungen gespeichert“ ohne Button; bei Feldfehler Hinweis und kein „Einstellungen speichern“ (`add-app-weather-configuration`, Entscheidung 15).
 - [ ] 3.5 Texte unter `interfaces.appConfiguration.chatbot.*` in DE und EN.
 - [ ] 3.6 Komponententests: Nicht festgelegt, „Festlegung entfernen“ nur bei optionalen Feldern, kein Zurücksetzen beim Schalter, Validierung, Speichern ohne Änderung schreibt nicht, Teilerfolg, Konflikt, Schreibschutz ohne `.update`.
 

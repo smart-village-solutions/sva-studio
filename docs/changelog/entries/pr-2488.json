@@ -1,0 +1,14 @@
+{
+  "prNumber": 2488,
+  "body": "Die Kategorienfilter der Listen für Stellenanzeigen und Baustellen zeigen jetzt einen Hinweis, wenn die Kategorien nicht geladen werden konnten. Bisher sah ein fehlgeschlagener Abruf aus wie ein erfolgreicher Abruf ohne Kategorien.\n\n- Die geladenen Einträge und die übrigen Filter bleiben bedienbar.\n- Beim Wechsel des Zugriffskontexts verschwindet der Hinweis, und die Kategorien werden für den neuen Kontext geladen.",
+  "plugins": {
+    "construction-sites": {
+      "version": "0.0.3",
+      "body": "Der Kategorienfilter der Baustellenliste zeigt einen Hinweis, wenn die Kategorien nicht geladen werden konnten. Eine aktive Kategorie bleibt im Filter sichtbar und lässt sich zurücksetzen, auch wenn sie nicht unter den geladenen Kategorien ist."
+    },
+    "jobs": {
+      "version": "0.0.3",
+      "body": "Der Filter für Anstellungsarten in der Liste der Stellenanzeigen zeigt einen Hinweis, wenn die Anstellungsarten nicht geladen werden konnten."
+    }
+  }
+}

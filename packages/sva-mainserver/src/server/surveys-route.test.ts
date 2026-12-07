@@ -112,8 +112,7 @@ describe('dispatchSvaMainserverSurveysRequest', () => {
       status: 'verified',
       dataProviderId: 'dp-org-1',
     });
-    process.env.SVA_MAINSERVER_CONFIRMED_CAPABILITIES =
-      'surveys.update,surveys.delete,surveys.moderate';
+    process.env.SVA_MAINSERVER_CONFIRMED_CAPABILITIES = 'surveys.delete,surveys.moderate';
     state.resolveActorInfo.mockResolvedValue({
       actor: {
         instanceId: 'de-musterhausen',
@@ -155,8 +154,7 @@ describe('dispatchSvaMainserverSurveysRequest', () => {
 
     const response = await dispatchSvaMainserverSurveysRequest(
       createRequest('https://studio.test/api/v1/mainserver/surveys/survey-1', {
-        method: 'PATCH',
-        body: JSON.stringify({ title: { de: 'Neu' } }),
+        method: 'DELETE',
       })
     );
 
@@ -165,6 +163,30 @@ describe('dispatchSvaMainserverSurveysRequest', () => {
       error: 'mainserver_capability_unconfirmed',
     });
     expect(state.authorizeContentPrimitiveForUser).not.toHaveBeenCalled();
+    expect(state.deleteSvaMainserverSurvey).not.toHaveBeenCalled();
+  });
+
+  it('rejects survey updates without write authorization even when enabled by default', async () => {
+    delete process.env.SVA_MAINSERVER_CONFIRMED_CAPABILITIES;
+    mockAuthorizedRequest();
+    state.authorizeContentPrimitiveForUser.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      error: 'forbidden',
+      message: 'Bearbeitung nicht erlaubt.',
+    });
+
+    const response = await dispatchSvaMainserverSurveysRequest(
+      createRequest('https://studio.test/api/v1/mainserver/surveys/survey-1', {
+        method: 'PATCH',
+        body: JSON.stringify({ title: { de: 'Neu' } }),
+      })
+    );
+
+    expect(response?.status).toBe(403);
+    expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'surveys.update' })
+    );
     expect(state.updateSvaMainserverSurvey).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,7 @@ describe('dispatchSvaMainserverMutationCapabilitiesRequest', () => {
   });
 
   it('returns the effective capabilities for authenticated users', async () => {
-    process.env[environmentName] = 'surveys.update';
+    delete process.env[environmentName];
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler({}));
 
     const response = await dispatchSvaMainserverMutationCapabilitiesRequest(

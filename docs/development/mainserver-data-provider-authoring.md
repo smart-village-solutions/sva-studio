@@ -46,9 +46,10 @@ Der kanonische Remote-Promote reicht den Wert aus dem getrackten Umgebungsprofil
 
 Die effektive Liste wird angemeldeten Studio-Clients über
 `GET /api/v1/mainserver/mutation-capabilities` bereitgestellt. UI-Rechte allein schalten keine
-unbestätigte Mainserver-Operation frei: Survey-Update, Statuswechsel und Delete bleiben bis zum
-Capability-Nachweis deaktiviert. Kann der Capability-Vertrag nicht geladen werden, gilt derselbe
-fail-closed Zustand.
+unbestätigte Mainserver-Operation frei. `surveys.update` ist nach der Staging-Abnahme eine
+Standard-Capability. Statuswechsel erfordern zusätzlich die jeweilige Lifecycle-Berechtigung.
+`surveys.delete` und `surveys.moderate` bleiben ohne separate Capability-Freigabe deaktiviert.
+Kann der Capability-Vertrag nicht geladen werden, bleiben die betreffenden Aktionen gesperrt.
 
 ## Aktivierungsfolge
 

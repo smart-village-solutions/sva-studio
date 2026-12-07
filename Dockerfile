@@ -1,4 +1,4 @@
-FROM node:24.15.0-alpine AS build
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS build
 
 WORKDIR /workspace
 
@@ -115,7 +115,7 @@ RUN find /workspace/.deploy/sva-studio-react/node_modules/.pnpm \
       fi; \
     done
 
-FROM node:24.15.0-alpine AS runtime
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS runtime
 
 ARG SVA_IMAGE_REVISION
 ARG SVA_STUDIO_DISTRIBUTION=studio
@@ -135,7 +135,8 @@ ENV PORT=3000
 ENV SVA_STUDIO_DISTRIBUTION=${SVA_STUDIO_DISTRIBUTION}
 ENV GIT_SHA=${SVA_IMAGE_REVISION}
 
-RUN apk add --no-cache aws-cli bash curl ca-certificates postgresql-client \
+RUN apk upgrade --no-cache libcrypto3 libssl3 zlib \
+  && apk add --no-cache aws-cli bash curl ca-certificates postgresql-client \
   && aws --version \
   && pg_dump --version \
   && pg_restore --version

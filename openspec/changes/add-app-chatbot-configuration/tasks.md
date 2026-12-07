@@ -9,12 +9,13 @@
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Dokumenttyp `viind-chatbotSettings` lesen, schreiben und anlegen.
-- [ ] 1.2 Felder aus `design.md` in Fields-, Save- und Choices-Schema; Pflichtprüfung bei gesetztem Anbieter.
+- [ ] 1.2 Felder aus `design.md` in Fields-, Save- und Choices-Schema; Pflichtprüfung bei eingeschaltetem Chatbot.
 - [ ] 1.3 Schreibreihenfolge `viind-chatbotSettings` vor `globalSettings`, Teilerfolg als eigenes Ergebnis.
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default
   - `showAvatar: null` → wie fehlend, kein Write ohne Änderung
   - anderer `chatbotType` im Bestand → nur lesend, bleibt unverändert
+  - Schalter aus → `settings.chatbotType` entfernt, `viind-chatbotSettings` unverändert
   - Adresse ohne `https://`, Pfad ohne `/` → Fehler, kein Write
   - `subtitle`, `devtoolsListenAddress` und unbekannte Schlüssel bleiben byte-gleich
   - fehlende Datei wird beim Speichern angelegt

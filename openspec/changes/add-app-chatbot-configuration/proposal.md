@@ -9,9 +9,9 @@ Ergebnis: Seit App 4.3.0 gibt es einen Chatbot-Screen, der Vertrag ist in 4.3.0 
 ## What Changes
 
 - Neue Detailseite **Anwendungen → App → Module → Chatbot** (`/app-configuration/modules/chatbot`), gestaltet nach der Figma-Seite **„App · Chatbot“**, mit zwei Reitern:
-  - **Verbindung**: Anbieter (`globalSettings` `settings.chatbotType`, nur `viind`), Adresse des Chatbot-Servers (`socketUrl`), Pfad (`socketPath`), Kundenkennung (`customerId`)
+  - **Verbindung**: Schalter „Chatbot nutzen“ (`globalSettings` `settings.chatbotType`: an = `viind`, aus = Schlüssel entfernt), Adresse des Chatbot-Servers (`socketUrl`), Pfad (`socketPath`), Kundenkennung (`customerId`)
   - **Darstellung**: Name des Chatbots (`title`), Avatar anzeigen (`showAvatar`), Platzhalter im Eingabefeld (`inputHint`), Startnachricht (`initPayload`)
-- Alle Felder außer dem Anbieter liegen in der eigenen Datei **`viind-chatbotSettings`**. `subtitle` und `devtoolsListenAddress` bleiben erhalten, werden nicht angezeigt.
+- Alle Felder außer dem Schalter liegen in der eigenen Datei **`viind-chatbotSettings`**. `subtitle` und `devtoolsListenAddress` bleiben erhalten, werden nicht angezeigt.
 - Hinweis „Benötigte Schnittstelle: Chatbot-Dienst (viind)“, weil die App den Dienst direkt anspricht.
 - Ein gemeinsames „Einstellungen speichern“ über beide Reiter; Konflikte über den bestehenden Abgleich.
 - Rechte über ein eigenes Plugin (Planungskennung `app-chatbot`, technische ID vor Umsetzung festlegen; im Folgenden `chatbot`): `chatbot.appConfiguration.read` / `.update`.
@@ -33,7 +33,7 @@ Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `strin
 
 ## Offene Fragen
 
-1. **Produkt (Frage an Philipp):** Anbieter-Auswahl zeigen, obwohl es nur viind gibt, oder fest viind und ein Schalter „Chatbot nutzen“? **Offen; bis zur Antwort Auswahl mit einer Option (Figma).**
+1. **Produkt:** Anbieter-Auswahl oder Schalter? **Entschieden (Carsten, 07.12.2026): Schalter „Chatbot nutzen“**, weil die App nur viind unterstützt.
 2. **Produkt:** Reicht das Avatar-Kürzel aus dem Namen, oder soll die App den Namen künftig als Text zeigen (App-Thema)? **Annahme: Hilfetext erklärt das Kürzel.**
 3. **Produkt:** Verbindungstest beim Speichern gewünscht? **Annahme: nein, späterer Schritt.**
 4. **Technik:** Wofür ist `devtoolsListenAddress`? **Annahme: erhalten.**

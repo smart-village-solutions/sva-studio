@@ -30,7 +30,7 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur `
 #### Scenario: Speichern über zwei Dateien
 
 - **GIVEN** `chatbotType` fehlt und es gibt keine Datei `viind-chatbotSettings`
-- **WHEN** der Redakteur „viind“, Adresse und Kundenkennung angibt und speichert
+- **WHEN** der Redakteur „Chatbot nutzen“ einschaltet, Adresse und Kundenkennung angibt und speichert
 - **THEN** legt der Abgleich zuerst `viind-chatbotSettings` an und setzt danach `settings.chatbotType` auf `viind`
 
 #### Scenario: Nur eine Datei gespeichert
@@ -39,22 +39,28 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur `
 - **THEN** meldet die Seite, welche Angaben gespeichert sind und welche nicht
 - **AND** bleiben die nicht gespeicherten Felder als ungespeicherte Änderung stehen
 
-### Requirement: Anbieter als Auswahl mit Zustand „Nicht eingerichtet“
+### Requirement: Schalter „Chatbot nutzen“
 
-Die Seite MUST den Anbieter als Auswahl mit der einzigen Option „viind“ anbieten. Fehlt `settings.chatbotType`, MUST sie das Badge „Nicht festgelegt“ und die Info „Erst Anbieter wählen“ zeigen und die Felder der Verbindungsdatei ausblenden. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
+Die App unterstützt nur viind. Die Seite MUST deshalb statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen; `viind-chatbotSettings` MUST dabei erhalten bleiben. Ist der Schalter aus, MUST die Seite die Felder der Verbindungsdatei ausblenden. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
 
-#### Scenario: Nicht eingerichtet
+#### Scenario: Chatbot aus
 
 - **GIVEN** `settings.chatbotType` fehlt
 - **WHEN** der Redakteur den Reiter „Verbindung“ öffnet
-- **THEN** zeigt der Anbieter „Nicht festgelegt“ und die Info „Erst Anbieter wählen“
-- **AND** sind Adresse, Pfad und Kundenkennung nicht sichtbar
+- **THEN** ist „Chatbot nutzen“ aus und Adresse, Pfad und Kundenkennung sind nicht sichtbar
 
-#### Scenario: Unbekannter Anbieter
+#### Scenario: Chatbot ausschalten
+
+- **GIVEN** `settings.chatbotType` ist `viind`
+- **WHEN** der Redakteur „Chatbot nutzen“ ausschaltet und speichert
+- **THEN** entfernt der Abgleich `settings.chatbotType`
+- **AND** bleibt `viind-chatbotSettings` unverändert
+
+#### Scenario: Unbekannter Wert im Bestand
 
 - **GIVEN** `settings.chatbotType` ist `other`
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt der Anbieter „Eigener Anbieter (other)“ schreibgeschützt
+- **THEN** ist der Schalter schreibgeschützt mit dem Hinweis „Eigener Wert (other)“
 - **AND** bleibt der Wert beim Speichern unverändert
 
 ### Requirement: Verbindung und Darstellung mit App-Verhalten ohne Angabe

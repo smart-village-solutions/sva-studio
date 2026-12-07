@@ -23,6 +23,7 @@ describe('Mainserver mutation capabilities', () => {
     expect(isMainserverMutationCapabilityEnabled('categories.delete')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('news.update')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('surveys.create')).toBe(true);
+    expect(isMainserverMutationCapabilityEnabled('surveys.update')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('tours.update')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('tours.delete')).toBe(true);
     expect(getEnabledMainserverMutationCapabilities()).toContain('tours.update');
@@ -30,14 +31,12 @@ describe('Mainserver mutation capabilities', () => {
 
   it('fails closed for unconfirmed survey mutations', () => {
     delete process.env[environmentName];
-    expect(isMainserverMutationCapabilityEnabled('surveys.update')).toBe(false);
     expect(isMainserverMutationCapabilityEnabled('surveys.delete')).toBe(false);
     expect(isMainserverMutationCapabilityEnabled('surveys.moderate')).toBe(false);
   });
 
   it('enables only explicitly named valid capabilities', () => {
-    process.env[environmentName] = 'surveys.update, invalid, surveys.delete';
-    expect(isMainserverMutationCapabilityEnabled('surveys.update')).toBe(true);
+    process.env[environmentName] = 'invalid, surveys.delete';
     expect(isMainserverMutationCapabilityEnabled('surveys.delete')).toBe(true);
     expect(isMainserverMutationCapabilityEnabled('surveys.moderate')).toBe(false);
     expect(getEnabledMainserverMutationCapabilities()).toEqual(

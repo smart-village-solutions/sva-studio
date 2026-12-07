@@ -28,6 +28,7 @@ const defaultCapabilities = new Set([
   'projects.delete',
   'projects.update',
   'surveys.create',
+  'surveys.update',
   'tours.delete',
   'tours.update',
 ]);

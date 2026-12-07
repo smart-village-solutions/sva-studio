@@ -182,6 +182,42 @@ jobs:
             ghcr.io/smart-village-solutions/sva-studio-backup-agent:${{ steps.source.outputs.sha }}
             ${{ inputs.mode != 'hotfix' && 'ghcr.io/smart-village-solutions/sva-studio-backup-agent:latest' || '' }}
 
+  scan-studio-image:
+    name: Scan Studio image with Grype
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: read
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Scan published Studio image
+        id: grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        env:
+          GRYPE_PLATFORM: linux/amd64
+        with:
+          image: registry:ghcr.io/smart-village-solutions/sva-studio@${{ needs.build.outputs.image_digest }}
+          grype-version: v0.122.1
+          fail-build: false
+          only-fixed: false
+          output-format: json
+          output-file: grype-studio.json
+
+      - name: Upload Grype report
+        uses: actions/upload-artifact@v7
+        with:
+          name: studio-grype-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.grype.outputs.json }}
+          if-no-files-found: error
+          retention-days: 30
+
   promote-dev:
     name: Promote dev
     if: github.event_name == 'push'

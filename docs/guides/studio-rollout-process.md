@@ -71,6 +71,24 @@ Ein Push nach `main` startet [Build](../../.github/workflows/build.yml):
 
 Dev ist die schnelle Integrationsstufe. Der fehlende Datenbank-Backup-Schritt ist bewusst auf Dev begrenzt und darf nicht auf Staging oder Production übertragen werden.
 
+### Grype-Bericht prüfen
+
+Der Job `Scan Studio image with Grype` scannt das veröffentlichte Studio-Standardimage für `linux/amd64` über den SHA-256-Digest aus demselben Build. Er läuft parallel zur Image-Verifikation. Schwachstellentreffer erscheinen als Warnung und der automatische Dev-Promote folgt weiterhin der Image-Verifikation. Technische Scanfehler erscheinen als Jobfehler.
+
+1. Im GitHub-Actions-Lauf **Build** unter **Artifacts** das Artefakt `studio-grype-<Run-ID>-<Versuch>` herunterladen. Es enthält den vollständigen Bericht `grype-studio.json` und bleibt 30 Tage verfügbar.
+2. Unter `source.target.userInput` den gescannten Digest prüfen und mit dem Build-Digest abgleichen. Für die erste Sichtung lassen sich kritische und hohe Treffer mit Paket, installierter Version und verfügbaren Fix-Versionen ausgeben.
+
+   ```bash
+   jq -r '.matches[]
+     | select(.vulnerability.severity == "Critical" or .vulnerability.severity == "High")
+     | [.vulnerability.severity, .vulnerability.id, .artifact.name,
+        .artifact.version, ((.vulnerability.fix.versions // []) | join(", "))]
+     | @tsv' grype-studio.json
+   ```
+
+3. Für relevante Treffer das Paket und den betroffenen Versionsbereich mit dem Original-Advisory abgleichen. Bestätigte Befunde nach der [Sicherheitsrichtlinie](../governance/security-policy.md#bekannte-befunde-und-akzeptierte-ausnahmen) bearbeiten. Fehlzuordnungen bleiben im Rohbericht sichtbar.
+4. Bei einem technischen Fehler das Log des Scan-Jobs prüfen. Fehlt der Bericht, gilt der Scan für diesen Versuch als fehlgeschlagen. Den fehlgeschlagenen Job nach Behebung der Ursache im selben Build erneut ausführen und den neuen Bericht anhand von Digest und Versuch prüfen.
+
 ### Versioniertes Release und Prod-basierter Hotfix
 
 Ein stabiles `studio-vX.Y.Z`-Tag bezeichnet den zuvor anhand von Live-Digest, OCI-Revision und Config-Revision belegten Production-Commit. Ein Beta-Tag ist ein Pre-release und belegt nur den tatsächlich in Staging geprüften Digest. GitHub-Release-Notes und der sichtbare Studio-Changelog werden aus den im jeweiligen Image enthaltenen nutzerrelevanten Einträgen erstellt und vor Veröffentlichung redaktionell geprüft. Ein Release-Text allein ist kein Deploy-Nachweis.

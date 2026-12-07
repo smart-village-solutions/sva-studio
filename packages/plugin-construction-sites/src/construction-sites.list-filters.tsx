@@ -2,13 +2,18 @@ import { isCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { DateInput, Input, Select, StudioField } from '@sva/studio-ui-react';
 import { useNavigate } from '@tanstack/react-router';
 
+type CategoryLookup = Readonly<{
+  options: readonly { id: string; name: string }[];
+  unavailable: boolean;
+}>;
+
 export function ListFilters({
   filters,
   categories,
   filter,
 }: Readonly<{
   filters: Record<string, string>;
-  categories: Readonly<{ options: readonly { id: string; name: string }[]; unavailable: boolean }>;
+  categories: CategoryLookup;
   filter: (key: string, value: string) => void;
 }>) {
   const pt = usePluginTranslation('construction-sites');

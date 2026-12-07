@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { publishSessionAccessSnapshot, registerPluginTranslationResolver } from '@sva/plugin-sdk';
 import { JobsCreatePage, JobsEditPage } from '../src/jobs.pages.js';
 import { JobsListPage } from '../src/jobs.list.js';
@@ -446,6 +447,27 @@ describe('Job list category filter', () => {
     await waitFor(() => expect(optionNames()).toEqual(['Alle Anstellungsarten']));
     expect(filterHint()).toBeUndefined();
     expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  it('reports a failed refetch even while an earlier empty lookup is still cached', async () => {
+    api.categories.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('lookup unavailable'));
+    const view = render(
+      <StudioTableQueryProvider scope={1}>
+        <JobsListPage />
+      </StudioTableQueryProvider>
+    );
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(1));
+    expect(filterHint()).toBeUndefined();
+    view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
+    view.rerender(
+      <StudioTableQueryProvider scope={1}>
+        <JobsListPage />
+      </StudioTableQueryProvider>
+    );
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    expect(optionNames()).toEqual(['Alle Anstellungsarten']);
   });
 
   it('resets the failure per access context and ignores a late answer from the previous one', async () => {

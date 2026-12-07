@@ -48,7 +48,7 @@ function useListData(
     state: list.state,
     error: list.error,
     refetch: list.refetch,
-    categories: { options: categories.data ?? [], unavailable: categories.state === 'error' },
+    categories: { options: categories.data ?? [], unavailable: categories.error != null },
   };
 }
 type Translator = ReturnType<typeof usePluginTranslation>;

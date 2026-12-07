@@ -2,6 +2,7 @@ import { publishSessionAccessSnapshot } from '@sva/plugin-sdk';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { constructionSiteRequestHash } from '../src/construction-sites.api.js';
 import { ConstructionSitesListPage } from '../src/construction-sites.list.js';
 import {
@@ -657,6 +658,27 @@ describe('construction site list category filter', () => {
     await waitFor(() => expect(optionNames()).toEqual(['Alle Kategorien']));
     expect(filterHint()).toBeUndefined();
     expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  it('reports a failed refetch even while an earlier empty lookup is still cached', async () => {
+    state.categories.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('network'));
+    const view = render(
+      <StudioTableQueryProvider scope={1}>
+        <ConstructionSitesListPage />
+      </StudioTableQueryProvider>
+    );
+    await screen.findAllByRole('link', { name: 'Brückenbau' });
+    await waitFor(() => expect(state.categories).toHaveBeenCalledTimes(1));
+    expect(filterHint()).toBeUndefined();
+    view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
+    view.rerender(
+      <StudioTableQueryProvider scope={1}>
+        <ConstructionSitesListPage />
+      </StudioTableQueryProvider>
+    );
+    await waitFor(() => expect(state.categories).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    expect(optionNames()).toEqual(['Alle Kategorien']);
   });
 
   it('resets the failure per access context and ignores a late answer from the previous one', async () => {

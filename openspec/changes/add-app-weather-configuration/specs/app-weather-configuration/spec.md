@@ -1,21 +1,62 @@
 ## ADDED Requirements
 
-### Requirement: Wetter-Seite unter App › Module mit eigenen Plugin-Rechten
+### Requirement: Wetter-Felder im Feldregister
 
-Das Studio MUST die Übersicht **Anwendungen → App → Module** unter `/app-configuration/modules` für Mandantennutzer mit Modul `app` und Leserecht für mindestens eines der verfügbaren Module anbieten. Die Wetter-Kachel und die Detailseite `/app-configuration/modules/weather` MUST `weather.appConfiguration.read` erfordern. Der gemeinsame Serverpfad MUST dieses Recht vor jeder Wetter-Projektion und zusätzlich `weather.appConfiguration.update` vor Wetter-Prüfabruf oder Änderung prüfen. Das gilt auch für direkte Aufrufe und Konfliktentscheidungen. Wetter-Actions MUST nur die drei Wetter-Felder öffnen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT für Wetter genügen. Ein Request mit unerlaubten Änderungen MUST vollständig abgelehnt werden.
+Das Feldregister nach `add-app-configuration-module-contract` MUST für Wetter im Dokumenttyp `globalSettings` genau drei Einträge des Plugins `weather` mit `weather.appConfiguration.read` und `.update` führen: `weatherAlerts` (`settings.weather.showAlerts`, Schalter, ab App 4.0.2), `waterTemperatureUrl` (`settings.waterTemperature.serverUrl`, Text, ab App 3.0.0) und `waterTemperatureSecret` (`settings.waterTemperature.authSecret`, Geheimnis, ab App 3.0.0).
 
-#### Scenario: Zugriff ohne Leserecht
+#### Scenario: Antwort nur mit Wetter-Feldern
 
-- **GIVEN** ein Nutzer hat das Modul `app`, aber nicht `weather.appConfiguration.read`
-- **WHEN** er die Seitenleiste öffnet oder `/app-configuration/modules/weather` direkt aufruft
-- **THEN** sieht er die Kachel „Wetter“ nicht
-- **AND** verweigert der Host den Zugriff auf die Seite
+- **GIVEN** eine Rolle hat nur `weather.appConfiguration.read`
+- **WHEN** sie `globalSettings` liest
+- **THEN** enthält die Antwort genau `weatherAlerts`, `waterTemperatureUrl` und `waterTemperatureSecret`
+- **AND** enthält sie weder `alternativeLocation` noch `tileTitleLines`
+
+### Requirement: Wetter-Rechte nach dem gemeinsamen Vertrag
+
+Lesen, Speichern, Konfliktentscheidungen und Prüfabruf für Wetter-Felder MUST der Server nach den Rechten je Feld aus `add-app-configuration-module-contract` prüfen, auch bei direkten Aufrufen. Vor dem Prüfabruf MUST `weather.appConfiguration.update` vorliegen. Inhaltsrechte, Rechte anderer Module und `application-workspace.settings.*` MUST NOT Wetter-Felder öffnen.
+
+#### Scenario: Allgemeine Rechte genügen nicht
+
+- **GIVEN** eine Rolle hat nur `application-workspace.settings.read` und `.update`
+- **WHEN** ein Request `weatherAlerts` ändert
+- **THEN** antwortet der Server mit `rejected`, Grund `forbiddenField`
+- **AND** findet weder Prüfabruf noch Write statt
 
 #### Scenario: Lesen ohne Schreibrecht
 
 - **GIVEN** ein Nutzer hat das Leserecht, aber nicht `weather.appConfiguration.update`
 - **WHEN** er die Seite öffnet
 - **THEN** sieht er die Werte schreibgeschützt und kann nicht speichern
+
+#### Scenario: Plugin nicht aktiv
+
+- **GIVEN** das Plugin `weather` ist für den Mandanten nicht aktiv
+- **WHEN** ein Nutzer mit Wetter-Rechten die Detailseite oder die API aufruft
+- **THEN** werden Seite und Request abgewiesen
+- **AND** fehlt die Kachel „Wetter“ auf der Übersicht
+
+### Requirement: Wetter-Seite und Kachel unter App › Module
+
+Die Detailseite `/app-configuration/modules/weather` und die Kachel „Wetter“ auf der Übersicht `/app-configuration/modules` MUST das aktive Plugin `weather` und `weather.appConfiguration.read` erfordern. Der Eintrag „Module“ und die Übersicht MUST nach `add-app-configuration-module-contract` erreichbar sein, also auch für eine Rolle nur mit `weather.appConfiguration.read`.
+
+#### Scenario: Kachel ohne Wetter-Leserecht
+
+- **GIVEN** ein Nutzer hat das Modul `app` und das Leserecht eines anderen Moduls, aber nicht `weather.appConfiguration.read`
+- **WHEN** er die Übersicht „Module“ öffnet
+- **THEN** sieht er die Kachel „Wetter“ nicht
+
+#### Scenario: Direktaufruf ohne Wetter-Leserecht
+
+- **GIVEN** ein Nutzer hat nicht `weather.appConfiguration.read`
+- **WHEN** er `/app-configuration/modules/weather` direkt aufruft
+- **THEN** verweigert der Host den Zugriff auf die Seite
+
+#### Scenario: Nur Wetter-Leserecht
+
+- **GIVEN** eine Rolle hat neben dem Modul `app` nur `weather.appConfiguration.read`
+- **WHEN** der Nutzer „App“ öffnet
+- **THEN** zeigt die Seitenleiste „Module“
+- **AND** zeigt die Übersicht die Kachel „Wetter“
 
 ### Requirement: Nur die drei Wetter-Pfade über den gemeinsamen Abgleich ändern
 
@@ -29,7 +70,7 @@ Die Seite MUST ausschließlich den bestehenden gemeinsamen Abgleich der App-Konf
 
 ### Requirement: Unwetterwarnungen als Schalter mit Zustand „nicht festgelegt“
 
-Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen fehlenden Wert als „Nicht festgelegt“ kennzeichnen. Fehlt der Wert, zeigt die App keine Warnungen (im App-Code festgelegt); die Seite MUST den Schalter dann ausgeschaltet zeigen und das sagen. Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn.
+Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen fehlenden Wert als „Nicht festgelegt“ kennzeichnen. Fehlt der Wert, zeigt die App ab 4.0.2 keine Warnungen; die Seite MUST den Schalter dann ausgeschaltet zeigen und das sagen. Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn.
 
 #### Scenario: Wert ist nicht gesetzt
 
@@ -51,9 +92,32 @@ Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen feh
 - **THEN** meldet die Seite den Zustand „nicht unterstützt“
 - **AND** findet kein Write statt
 
+### Requirement: Wetter-Felder erst ab ihrer App-Version
+
+Die Seite MUST die Mindest-App-Versionen des Feldregisters nach `add-app-configuration-module-contract` anwenden. Bei einer Variante, die bei oder unter App 4.0.2 endet, MUST NOT die Seite „keine Warnungen“ als App-Standard nennen, weil ältere Apps Warnungen immer zeigen.
+
+#### Scenario: Variante vor App 4.0.2
+
+- **GIVEN** die gewählte Variante gilt „App 3.0.0 bis vor 4.0.0“ und ist zum Bearbeiten freigeschaltet
+- **WHEN** der Redakteur die Seite ansieht
+- **THEN** ist der Schalter schreibgeschützt mit „Wirkt erst ab App 4.0.2.“
+- **AND** sind Adresse und Zugangsschlüssel bearbeitbar
+
+#### Scenario: Variante vor App 3.0.0
+
+- **GIVEN** die gewählte Variante gilt „App 2.1.0 bis vor 3.0.0“
+- **WHEN** der Redakteur die Seite ansieht
+- **THEN** zeigt die Seite nur den Versionshinweis und „In dieser App-Version gibt es diese Einstellungen noch nicht.“
+
+#### Scenario: Änderung unter der Mindest-Version per API
+
+- **GIVEN** die Variante gilt „App 3.0.0 bis vor 4.0.0“
+- **WHEN** ein Request `weatherAlerts` ändert
+- **THEN** antwortet der Server mit `rejected`, Grund `belowMinAppVersion`, ohne Write
+
 ### Requirement: Zugangsschlüssel wird nie ausgeliefert
 
-Der gemeinsame Vertrag MUST eine Feldart Geheimnis bereitstellen, deren Projektion nur `missing`, `unsupported` und `set` kennt. Der Wert von `settings.waterTemperature.authSecret` MUST NOT an den Browser, in die Konflikttabelle, in Fehlermeldungen oder in Logs gelangen.
+Der gemeinsame Vertrag MUST eine Feldart Geheimnis bereitstellen, deren Projektion nur `missing`, `unsupported` und `set` kennt. `""` und `null` im Bestand MUST als `missing` gelten. Der Wert von `settings.waterTemperature.authSecret` MUST NOT an den Browser, in die Konflikttabelle, in Fehlermeldungen oder in Logs gelangen.
 
 #### Scenario: Schlüssel ist hinterlegt
 
@@ -62,9 +126,22 @@ Der gemeinsame Vertrag MUST eine Feldart Geheimnis bereitstellen, deren Projekti
 - **THEN** zeigt die Seite „Hinterlegt“
 - **AND** enthält keine Serverantwort den Wert
 
+#### Scenario: Leerer Schlüssel im Bestand
+
+- **GIVEN** `authSecret` ist `""` oder `null` und keine Adresse ist gesetzt
+- **WHEN** der Redakteur die Seite öffnet und den Schlüssel entfernt
+- **THEN** zeigt die Seite „Nicht hinterlegt“
+- **AND** entfernt der Abgleich den Schlüssel ohne Status `unsupported`
+
+#### Scenario: Kein Schlüssel im Log
+
+- **GIVEN** ein Request mit neuem Schlüssel scheitert am Prüfabruf oder am Write
+- **WHEN** der Server Fehler protokolliert
+- **THEN** enthält keine Logzeile und keine Antwort den Schlüssel
+
 ### Requirement: Zugangsschlüssel ersetzen und entfernen
 
-Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen MUST nur nach Bestätigung und bei leerer Adresse möglich sein. Das bestätigte Leeren der Adresse MUST den Schlüssel im selben Abgleich entfernen. Hat sich die Dokumentrevision seit dem Laden geändert, MUST eine Änderung des Schlüssels als Konflikt zur Entscheidung vorgelegt werden.
+Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen MUST nur nach Bestätigung und bei leerer Adresse möglich sein. Hat sich die Dokumentrevision seit dem Laden geändert, MUST eine Änderung des Schlüssels als Konflikt zur Entscheidung vorgelegt werden.
 
 #### Scenario: Schlüssel ersetzen bei fremder Änderung
 
@@ -83,17 +160,24 @@ Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen M
 
 - **GIVEN** es sind eine Adresse und ein Zugangsschlüssel gesetzt
 - **WHEN** ein Request den Schlüssel allein entfernen will
-- **THEN** lehnt der Host die Änderung vor Prüfabruf und Write ab
-- **AND** beim bestätigten Leeren der Adresse werden beide Werte gemeinsam entfernt
+- **THEN** antwortet der Server vor Prüfabruf und Write mit `rejected`, Grund `secretWithAddress`
 
 ### Requirement: Adresse des Wassertemperatur-Dienstes validieren
 
-Eine geänderte `settings.waterTemperature.serverUrl` MUST eine absolute `https://`-URL sein; die Regel MUST im Save-Schema serverseitig gelten. Leeren MUST den Schlüssel entfernen. Ein vorhandener ungültiger Bestandswert MUST angezeigt und darf nicht automatisch verändert werden.
+Eine geänderte `serverUrl` MUST eine absolute URL mit Schema `https` ohne Benutzername und Passwort und mit höchstens 2048 Zeichen sein; die Regel MUST im Client und im Save-Schema gelten. Leeren MUST `serverUrl` und `authSecret` im selben Abgleich entfernen. `""` und `null` im Bestand MUST als fehlend gelten. Ein ungültiger Bestandswert MUST angezeigt werden und MUST NOT automatisch verändert werden.
 
 #### Scenario: Ungültige Adresse
 
-- **WHEN** ein Request `serverUrl` mit `http://` oder als relative Adresse enthält
-- **THEN** lehnt der Server die Änderung vor dem Write ab
+- **WHEN** ein Request `serverUrl` mit `http://`, als relative Adresse, mit `https://user:pass@…` oder mit mehr als 2048 Zeichen enthält
+- **THEN** antwortet der Server mit `invalid` für `waterTemperatureUrl` und schreibt nichts
+- **AND** zeigt die Seite denselben Fehler schon vor dem Absenden am Feld
+
+#### Scenario: Adresse leeren
+
+- **GIVEN** Adresse und Zugangsschlüssel sind gesetzt
+- **WHEN** der Redakteur die Adresse leert und speichert
+- **THEN** entfernt der Abgleich `serverUrl` und `authSecret`
+- **AND** findet kein Prüfabruf statt
 
 ### Requirement: Navigation in höchstens zwei Ebenen
 
@@ -108,13 +192,13 @@ Die Seitenleiste MUST unter der Gruppe „App“ einen Eintrag „Module“ zeig
 
 ### Requirement: Benötigte Schnittstelle anzeigen
 
-Die Wetter-Detailseite MUST darauf hinweisen, dass das Modul die Schnittstelle zum Wetterdienst (OpenWeatherMap) benötigt, und MUST auf die Schnittstellenverwaltung unter System verlinken.
+Die Wetter-Detailseite MUST in einem Info-Hinweis nennen, dass das Modul die Schnittstelle zum Wetterdienst (OpenWeatherMap) benötigt und diese im Mainserver gepflegt wird. Die Seite MUST NOT auf die Schnittstellenverwaltung verlinken.
 
 #### Scenario: Hinweis auf die Schnittstelle
 
 - **WHEN** der Redakteur die Wetter-Detailseite öffnet
-- **THEN** zeigt die Seite oberhalb der Reiter den Hinweis „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“
-- **AND** führt der Link „Zu den Schnittstellen“ zur Schnittstellenverwaltung
+- **THEN** zeigt die Seite oberhalb der Reiter den Hinweis „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap). Sie wird im Mainserver gepflegt.“
+- **AND** enthält der Hinweis keinen Link
 
 ### Requirement: Widget-Platzierung bleibt unberührt
 
@@ -139,18 +223,29 @@ Die Seite MUST alle geänderten Wetter-Einstellungen mit einer gemeinsamen Aktio
 
 ### Requirement: Versionswähler mit Hinweis zur gewählten Version
 
-Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die gewählte Variante von `globalSettings` bearbeiten. Bei der eindeutigen neuesten Variante MUST ein grüner Hinweis „Aktuelle Version“ erscheinen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ erscheinen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
+Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` für die Datei `globalSettings` zeigen, die Datei dort nennen und die gewählte Variante bearbeiten. Bei der eindeutigen neuesten Variante MUST ein grüner Hinweis „Aktuelle Version“ erscheinen. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ erscheinen, der „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
 
 #### Scenario: Aktuelle Version
 
 - **WHEN** der Redakteur die Wetter-Seite mit einer eindeutigen neuesten Variante öffnet
 - **THEN** ist die neueste Variante gewählt und der Hinweis „Aktuelle Version“ sichtbar
+- **AND** nennt der Wähler die Datei `globalSettings`
 
 #### Scenario: Ältere Version
 
-- **WHEN** der Redakteur „App 2.1.0 bis vor 3.0.0“ wählt
+- **WHEN** der Redakteur „App 4.1.0 bis vor 5.0.0“ wählt
 - **THEN** zeigt der Hinweis „Ältere Version“ die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“
 - **AND** sind die Felder schreibgeschützt, ohne Aktionen und ohne Speichern
+
+### Requirement: Fehlende globalSettings nur mit Hinweis
+
+Fehlt `globalSettings` für die App oder ist die Datei nicht lesbar, MUST die Wetter-Seite den Hinweis nach `add-app-configuration-module-contract` ohne Felder zeigen. Das Studio MUST NOT die Datei anlegen.
+
+#### Scenario: globalSettings fehlt
+
+- **WHEN** ein Redakteur die Wetter-Seite für eine App ohne `globalSettings` öffnet
+- **THEN** sieht er den Hinweis, keine Felder und die Speicherleiste „Keine Änderungen“
+- **AND** wird keine Datei angelegt
 
 ### Requirement: Nur nutzbare Aktionen
 
@@ -162,24 +257,58 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 - **WHEN** er speichern will
 - **THEN** zeigt das Feld den Fehler und „Einstellungen speichern“ ist nicht vorhanden
 
-### Requirement: Zugangsschlüssel Pflicht und vor dem Speichern geprüft
+### Requirement: Zugangsschlüssel Pflicht bei gesetzter Adresse
 
-Bei Änderungen an Adresse oder Schlüssel MUST für eine gesetzte Zieladresse ein gültiger Schlüssel vorliegen. Eine neue Adresse MUST mit einem neu eingegebenen Schlüssel geprüft werden. Der Server MUST dafür nach Autorisierung den abgesicherten öffentlichen HTTPS-Client ohne Weiterleitungen mit Zeitlimit verwenden und den Antwortkörper verwerfen. Ein fehlgeschlagener Abruf MUST den Write verhindern und unabhängig von der Fehlerursache dieselbe Meldung liefern. Der Schlüssel MUST NOT an den Browser oder in Logs gelangen. Unveränderte Temperaturwerte MUST reine Warnungsänderungen weder blockieren noch einen Prüfabruf auslösen.
+Ändert ein Request Adresse oder Schlüssel, MUST der Server nach den Konfliktentscheidungen ohne Write mit `rejected` ablehnen: `secretRequired`, wenn eine Adresse bleibt und kein Schlüssel vorliegt; `addressNeedsNewSecret`, wenn die Adresse ohne neu eingegebenen Schlüssel geändert wird. Reine Warnungsänderungen MUST NOT daran scheitern und MUST NOT einen Prüfabruf auslösen.
 
 #### Scenario: Schlüssel fehlt
 
 - **GIVEN** eine Adresse ist eingetragen, ein Schlüssel ist nicht hinterlegt
 - **WHEN** der Redakteur speichern will
-- **THEN** wird nicht gespeichert und das Feld „Zugangsschlüssel“ nennt den Grund
+- **THEN** antwortet der Server mit `rejected`, Grund `secretRequired`
+- **AND** nennt das Feld „Zugangsschlüssel“ den Grund
 
-#### Scenario: Schlüssel falsch
+#### Scenario: Neue Adresse mit altem Schlüssel
 
-- **GIVEN** der Messdienst antwortet beim Prüfabruf mit 401
-- **WHEN** der Redakteur speichert
-- **THEN** wird nicht gespeichert und die Seite meldet „Messdienst konnte nicht geprüft werden“
+- **GIVEN** Adresse und Schlüssel sind gesetzt
+- **WHEN** ein Request nur die Adresse ändert
+- **THEN** antwortet der Server mit `rejected`, Grund `addressNeedsNewSecret`, ohne Prüfabruf
 
 #### Scenario: Warnungen ändern bei unverändertem Altbestand
 
 - **GIVEN** die bestehende Adresse ist ungültig oder der bestehende Schlüssel fehlt
 - **WHEN** der Redakteur ausschließlich die Unwetterwarnungen ändert
 - **THEN** speichert der Host nur die Warnungseinstellung und führt keinen Prüfabruf aus
+
+### Requirement: Prüfabruf vor dem Speichern
+
+Vor dem Write einer geänderten Adresse oder eines geänderten Schlüssels MUST der Server nach Autorisierung und Konfliktentscheidung die Adresse per `GET` über `fetchPublicHttps` abrufen: ohne Weiterleitungen, mit festem Zeitlimit, Header `Authorization` mit dem Schlüssel als Rohwert, Antwortkörper verworfen. Nur Status 200 MUST als Erfolg gelten. Sonst MUST der Server ohne Write mit `rejected`, Grund `checkFailed`, antworten.
+
+#### Scenario: Schlüssel falsch
+
+- **GIVEN** der Messdienst antwortet beim Prüfabruf mit 401
+- **WHEN** der Redakteur speichert
+- **THEN** antwortet der Server mit `rejected`, Grund `checkFailed`, und schreibt nichts
+- **AND** meldet die Seite „Messdienst konnte nicht geprüft werden.“
+
+#### Scenario: Erfolg nur mit Status 200
+
+- **GIVEN** der Messdienst antwortet mit 204 oder mit einer Weiterleitung
+- **WHEN** der Redakteur speichert
+- **THEN** antwortet der Server mit `rejected`, Grund `checkFailed`
+
+#### Scenario: Header wie in der App
+
+- **GIVEN** der Redakteur gibt den Schlüssel `abc` ein
+- **WHEN** der Server den Prüfabruf ausführt
+- **THEN** sendet er den Header `Authorization: abc` ohne Präfix
+
+### Requirement: Format des Zugangsschlüssels
+
+Ein neu eingegebener Schlüssel MUST 1 bis 1024 Zeichen haben und MUST NOT Steuerzeichen (U+0000 bis U+001F, U+007F) enthalten; die Regel MUST im Client und im Save-Schema gelten. Ein Verstoß MUST ohne Prüfabruf und Write mit `invalid` für `waterTemperatureSecret` enden.
+
+#### Scenario: Zeilenumbruch im Schlüssel
+
+- **WHEN** ein Request einen Schlüssel mit CR oder LF enthält
+- **THEN** antwortet der Server mit `invalid` für `waterTemperatureSecret`
+- **AND** findet kein Prüfabruf statt

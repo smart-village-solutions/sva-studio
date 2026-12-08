@@ -2,45 +2,76 @@
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Prüfen, ob `add-app-weather-configuration` (Modul-Übersicht, Route `/app-configuration/modules`, Sidebar-Eintrag „Module“) bereits umgesetzt ist. Falls nicht: dessen Aufgaben 2.1–2.5 und 3.1 hier mit erledigen.
+- [ ] 0.1 Prüfen, ob `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, `rejected` / `invalid`, Navigation mit `requiredAnyPermissions`) und `add-app-weather-configuration` (Modul-Übersicht, Route `/app-configuration/modules`, Sidebar-Eintrag „Module“) umgesetzt sind. Falls Wetter nicht: dessen Aufgaben 2.1–2.6 und 3.1 hier mit erledigen. Der Vertrag ist Voraussetzung.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
-- [ ] 0.3 Plugin `poi`: Actions `poi.appConfiguration.read` / `.update` ergänzen; Versionswähler aus `add-app-version-selection` einbinden.
+- [ ] 0.3 Plugin `poi` registrieren (`design.md`, Entscheidung 10):
+  - `packages/plugin-sdk/src/standard-content-plugin.ts`: `createStandardContentPluginContribution` um zusätzliche Permissions erweitern; sie landen in `permissions`, `moduleIam.permissionIds` und den Systemrollen. Test im SDK: Standard-Plugins ohne Option unverändert, mit Option zusätzliche IDs.
+  - `packages/plugin-poi/src/plugin.tsx`: `poi.appConfiguration.read` und `poi.appConfiguration.update` ergänzen; Systemrolle nach Annahme (nur `system_admin`).
+  - Titel-Keys `poi.permissions.appConfigurationRead` / `.appConfigurationUpdate` in `plugin.translations` (DE/EN).
+  - Seed bzw. additiver Permission-Abgleich (ADR-049) und Rollenverwaltung: die neuen Rechte sind vergebbar; Test, dass bestehende Rollen unverändert bleiben.
+- [ ] 0.4 Versionswähler aus `add-app-version-selection` für `globalSettings` einbinden.
 
-## 1. Verträge und Abgleich (`packages/sva-mainserver`)
+## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
-- [ ] 1.1 In `src/app-configuration.ts` `placesOpenStatus` und `placesGroupOpeningTimes` als `booleanField` in `appConfigurationFieldsSchema`, `appConfigurationSaveSchema.changes` und `.choices` ergänzen.
-- [ ] 1.2 In `src/server/app-configuration-reconciliation.ts` die Pfade `['settings','showOpeningTimes']` und `['settings','openingTimes','groupByWeekday']` in `paths` eintragen und in `readAppConfigurationFields` projizieren.
+- [ ] 1.1 Registereinträge `placesOpenStatus` und `placesGroupOpeningTimes` nach `design.md` → „Feldregister“ (Dokument `globalSettings`, Plugin `poi`, Mindest-App-Version 4.0.1 bzw. 5.0.0).
+- [ ] 1.2 In `src/server/app-configuration-reconciliation.ts` die Pfade `['settings','showOpeningTimes']` und `['settings','openingTimes','groupByWeekday']` in `paths` eintragen und nach `design.md` → „Feldzustände“ projizieren.
 - [ ] 1.3 Tests in `src/server/app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default
+  - `showOpeningTimes: null` → Zustand `null`; `groupByWeekday: null` → Zustand `null`
+  - `groupByWeekday: "false"`, `showOpeningTimes: 1` → `unsupported`, kein Write
   - `showOpeningTimes: false` setzen → nur dieser Schlüssel ändert sich, alle anderen Bytes bleiben gleich
   - fehlendes `settings.openingTimes` → `groupByWeekday: false` legt Container und Schlüssel an
-  - `null` entfernt nur den Blatt-Schlüssel, `settings.openingTimes` bleibt stehen
-  - `settings.openingTimes` als String → `unsupported`, kein Write
+  - Entfernen des Schlüssels entfernt nur das Blatt, `settings.openingTimes` bleibt stehen
+  - `settings.openingTimes` als String oder `null` → `unsupported`, kein Write
   - unbekannte Nachbarn in `settings` und `settings.openingTimes` bleiben erhalten
   - Konflikt bei fremder Änderung desselben Felds → `review`
 
-## 2. Route und Navigation
+## 2. Autorisierung (`apps/sva-studio-react/src/lib/app-configuration-sync.server.ts`)
 
-- [ ] 2.1 `packages/routing/src/route-paths.ts`: `appModulePlaces: '/app-configuration/modules/places'`.
-- [ ] 2.2 `packages/routing/src/app-admin-route-definitions.ts`, `packages/routing/src/app-route-bindings.ts`, `apps/sva-studio-react/src/routing/app-route-bindings.tsx`: Binding wie `appModuleWeather`.
-- [ ] 2.3 Breadcrumbs in `apps/sva-studio-react/src/lib/breadcrumbs.routes.ts`: „Anwendungen / App / Module“ › „Orte“; in der Seitenleiste bleibt „Module“ ausgewählt.
-- [ ] 2.4 Kachel „Orte“ (Icon `map-pin`, Gruppe „Inhalte“) in der Modul-Übersicht auf die Detailseite verlinken.
-- [ ] 2.5 Tests: `breadcrumbs.test.ts`, `app-route-bindings.test.tsx`, `packages/routing/src/app.routes.test.tsx`.
+- [ ] 2.1 Rechte je Feld nach dem Vertrag für `poi` anwenden: `poi.appConfiguration.read` / `.update` öffnen nur die beiden Orte-Felder.
+- [ ] 2.2 Server-Tests:
+  - nur `poi.appConfiguration.read` → Antwort enthält nur die Orte-Felder, Speichern → `rejected`
+  - `poi.appConfiguration.read` + `.update` → Speichern der Orte-Felder `saved`
+  - nur `application-workspace.settings.update` ändert `placesOpenStatus` → `rejected` (`forbiddenField`), kein Write
+  - nur Inhaltsrechte `poi.read` / `poi.update` → kein Zugriff
+  - gemischter Request (`placesOpenStatus` + `tileTitleLines`) mit Orte-Rechten → `rejected`, kein Write
+  - Plugin `poi` inaktiv → `rejected` (`pluginInactive`)
+  - Konfliktantwort und Ergebnis enthalten keine fremden Felder
+  - Änderung an `placesGroupOpeningTimes` in einer Variante „vor 5.0.0“ → `rejected` (`belowMinAppVersion`)
 
-## 3. Oberfläche
+## 3. Route und Navigation
 
-- [ ] 3.1 `-places-form.tsx` nach Figma-Seite „App · Orte“ (Frames 01–04) und `design.md` → „Oberfläche“; Komponenten ausschließlich aus `@sva/studio-ui-react`.
-- [ ] 3.2 Zustand „Nicht festgelegt“: Schalter eingeschaltet, Badge, Hinweis, dass die App ohne Angabe beides anzeigt.
-- [ ] 3.3 Texte unter `interfaces.appConfiguration.places.*` in `apps/sva-studio-react/src/i18n/resources/de/interfaces.resources.ts` und `en/…`.
-- [ ] 3.4 Komponententests nach Muster `-editor.test.tsx`: Laden mit fehlenden Werten (Badge, Schalter an), Ausschalten setzt `false`, kein Zurücksetzen-Button, Speichern ohne Änderung schreibt nicht, Konfliktdarstellung, Schreibschutz ohne `.update` („Orte ansehen“).
+- [ ] 3.1 `packages/routing/src/route-paths.ts`: `appModulePlaces: '/app-configuration/modules/places'`.
+- [ ] 3.2 `packages/routing/src/app-admin-route-definitions.ts`, `packages/routing/src/app-route-bindings.ts`, `apps/sva-studio-react/src/routing/app-route-bindings.tsx`: Binding wie `appModuleWeather` mit Modul `app`, Plugin `poi` aktiv und `requiredPermissions: ['poi.appConfiguration.read']`; `poi.appConfiguration.read` in `appModules.requiredAnyPermissions` aufnehmen.
+- [ ] 3.3 Breadcrumbs in `apps/sva-studio-react/src/lib/breadcrumbs.routes.ts`: „Anwendungen / App / Module“ › „Orte“; in der Seitenleiste bleibt „Module“ ausgewählt.
+- [ ] 3.4 Kachel „Orte“ (Icon `map-pin`, Gruppe „Inhalte“) in der Modul-Übersicht auf die Detailseite verlinken; nur mit `poi.appConfiguration.read` und aktivem Plugin.
+- [ ] 3.5 Tests: `breadcrumbs.test.ts`, `app-route-bindings.test.tsx`, `packages/routing/src/app.routes.test.tsx`; zusätzlich ohne Leserecht (nur `poi.read` und `application-workspace.settings.read`): Kachel unsichtbar, Direktaufruf verweigert; Plugin inaktiv: Direktaufruf verweigert; nur `poi.appConfiguration.read`: „Module“ sichtbar mit Kachel „Orte“.
 
-## 4. Dokumentation
+## 4. Oberfläche
 
-- [ ] 4.1 `docs/reference/static-jsons-mainserver-app.md`: beide Pfade als im Studio bearbeitbar kennzeichnen.
-- [ ] 4.2 Benutzerdoku `docs/user-documentation/starterpaket/dossiers/04-kategorien-und-module.md`: Abschnitt Orte.
+- [ ] 4.1 `-places-form.tsx` nach Figma-Seite „App · Orte“ (Frames 01–03; Frame 04 nur nach Anpassung, siehe `design.md`) und `design.md` → „Oberfläche“; Komponenten ausschließlich aus `@sva/studio-ui-react`. Das allgemeine Formular `-form.tsx` zeigt die Orte-Felder nicht.
+- [ ] 4.2 Zustand „Nicht festgelegt“: Schalter eingeschaltet, Badge, Hinweis, dass die App ohne Angabe beides anzeigt; Zustand `null` und `unsupported` nach `design.md` → „Feldzustände“.
+- [ ] 4.3 Rückkehr in die Ausgangsstellung entfernt die Änderung aus `changes`.
+- [ ] 4.4 Texte unter `interfaces.appConfiguration.places.*` in `apps/sva-studio-react/src/i18n/resources/de/interfaces.resources.ts` und `en/…`.
+- [ ] 4.5 Komponententests nach Muster `-editor.test.tsx`:
+  - Laden mit fehlenden Werten (Badge, Schalter an), Ausschalten setzt `false`, kein Zurücksetzen-Button, Speichern ohne Änderung schreibt nicht
+  - Beschriftung nach Wirkung: Titel „Status „Geöffnet / Geschlossen“ anzeigen“, Beschreibung nennt, dass die Öffnungszeiten immer sichtbar bleiben
+  - aus- und wieder einschalten (Ausgangszustand fehlend) → keine Änderung im Request, kein Write; ebenso aus `null`
+  - `showOpeningTimes: null` → Schalter aus mit Hinweis; `groupByWeekday: "false"` → schreibgeschützt „nicht unterstützt“
+  - Konfliktdarstellung, Schreibschutz ohne `.update` („Orte ansehen“)
+  - ältere Variante: alle Felder schreibgeschützt bis „Diese Version bearbeiten“; danach in Variante „ab 4.0.0 und vor 5.0.0“ Status bearbeitbar, Zusammenfassen schreibgeschützt mit „Wirkt erst ab App 5.0.0.“ und ohne Hilfetext zum App-Standard
+  - Variante „App 2.1.0 bis vor 3.0.0“ → nur „In dieser App-Version gibt es diese Einstellungen noch nicht.“
+  - fehlende `globalSettings` → Hinweis „Das SVS-Team legt sie im Mainserver an.“, keine Felder, „Keine Änderungen“, kein Anlegen
+  - `rejected` als Fehlermeldung ohne Daten
 
-## 5. Nachweise
+## 5. Dokumentation
 
-- [ ] 5.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-places-configuration --strict`.
-- [ ] 5.2 Tastatur-, Fokus- und Screenreader-Prüfung (Schalter, Badges) und Smartphone-Ansicht.
-- [ ] 5.3 Abnahme auf Dev, getrennt dokumentiert: (a) Speicherung im Mainserver-JSON per Readback, (b) App-Wirkung in einer Test-App (Status „Geöffnet“ ein/aus; Öffnungszeiten zusammengefasst/einzeln), (c) Prüfaufgabe aus #2180 „Öffnungszeiten bei Orten anzeigen“ mit einer App-verantwortlichen Person ohne Anleitung.
+- [ ] 5.1 `docs/reference/static-jsons-mainserver-app.md`: `settings.showOpeningTimes` und `settings.openingTimes.groupByWeekday` ergänzen (Wirkung, Default, Mindest-App-Version 4.0.1 bzw. 5.0.0) und als im Studio bearbeitbar kennzeichnen.
+- [ ] 5.2 Benutzerdoku `docs/user-documentation/starterpaket/dossiers/04-kategorien-und-module.md`: Abschnitt Orte.
+- [ ] 5.3 arc42: `docs/architecture/05-building-block-view.md` (Orte-Felder im Feldregister, Plugin `poi` mit Konfigurationsrechten) und `docs/architecture/08-cross-cutting-concepts.md` (Rechte je Feld am Beispiel `poi`) ergänzen; auf ADR-073 verweisen (`docs/adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md`).
+
+## 6. Nachweise
+
+- [ ] 6.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm nx run plugin-sdk:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-places-configuration --strict`.
+- [ ] 6.2 Tastatur-, Fokus- und Screenreader-Prüfung (Schalter, Badges) und Smartphone-Ansicht.
+- [ ] 6.3 Abnahme auf Dev, getrennt dokumentiert: (a) Speicherung im Mainserver-JSON per Readback, (b) App-Wirkung in einer Test-App ab 5.0.0 (Status „Geöffnet“ ein/aus; Öffnungszeiten zusammengefasst/einzeln), (c) Prüfaufgabe aus #2180 „Öffnungszeiten bei Orten anzeigen“ mit einer App-verantwortlichen Person ohne Anleitung.

@@ -1,0 +1,33 @@
+## 1. Vertrag und Abgleich (`packages/sva-mainserver`)
+
+- [ ] 1.1 Feldregister mit `field`, `document`, `path`, `kind`, `plugin`, `readAction`, `updateAction`, `minAppVersion` anlegen; `alternativeLocation` und `tileTitleLines` als Einträge von `application-workspace` übernehmen.
+- [ ] 1.2 Lese-, Save- und Choices-Schema aus dem Register erzeugen: alle Felder optional, unbekannte Namen abgelehnt; Feldzustände `missing` / `null` / `unsupported` / `value`; Leseschema ohne Grenzen.
+- [ ] 1.3 Ergebnistyp um `rejected` (`reason`) und `invalid` (`errors`) erweitern.
+- [ ] 1.4 Abgleich: Prüfung des zusammengeführten Ergebnisses nach den Konfliktentscheidungen (→ `invalid`); Listenvergleich tief und reihenfolgesensitiv; Listenkonflikt nur `mainserver`; `origin` eindeutig und mit gleicher Kennung.
+- [ ] 1.5 Tests: je Feldzustand; Grenze nur bei Änderung; unveränderter Wert außerhalb der Grenzen sperrt nicht; `invalid` nach Konfliktentscheidung; Liste ohne Unterschied schreibt nicht; fremdes Einfügen + `studio` → `rejected`; doppelter oder falscher `origin` → `rejected`.
+
+## 2. Autorisierung (`apps/sva-studio-react`)
+
+- [ ] 2.1 `run()` in `app-configuration-sync.server.ts` auf Rechte je Feld umstellen: erlaubte Felder aus Register, Plugin-Aktivierung und Actions; Projektion, Konflikt und Ergebnis filtern; fremde Felder → `rejected`.
+- [ ] 2.2 Variantenliste und Lesen nach ID an den Dokumentnamen binden; ID einer fremden Datei → `rejected`.
+- [ ] 2.3 Änderungen an Feldern unterhalb `minAppVersion` der gewählten Variante → `rejected`.
+- [ ] 2.4 Tests je Plugin: Rolle nur mit Modul-Leserecht (Antwort nur Modulfelder), mit Schreibrecht, mit fremdem Modulrecht, nur mit `application-workspace.settings.*`, Plugin inaktiv, gemischter Request, fremde Datei-ID, Direktaufruf ohne Seite.
+
+## 3. Navigation
+
+- [ ] 3.1 `buildAppConfigurationItems` und Route `/app-configuration/modules`: sichtbar mit dem Leserecht irgendeines aktiven Moduls (`anyOf`); `appModules.requiredAnyPermissions` aus dem Register; `UiRouteDefinition` um `requiredAnyPermissions` erweitern.
+- [ ] 3.2 Übersicht: nur erlaubte Kacheln; Versionswähler nur mit Leserecht für ein Feld von `globalSettings`.
+- [ ] 3.3 Tests: Rolle nur mit einem Modul-Leserecht sieht „Module“ und nur dessen Kachel; ohne Modulrecht kein Eintrag.
+
+## 4. Oberfläche (gemeinsame Bausteine)
+
+- [ ] 4.1 Feldzeile: Zustand „Wirkt erst ab App {{Version}}.“ schreibgeschützt; `unsupported` schreibgeschützt mit Hinweis.
+- [ ] 4.2 Ergebnis `rejected` als Fehlermeldung, `invalid` als Feldfehler mit Reitermarkierung; Listenkonflikt nur mit „Stand im Mainserver übernehmen“.
+- [ ] 4.3 Fehlende oder nicht lesbare Datei: Hinweis ohne Felder, Speicherleiste „Keine Änderungen“.
+- [ ] 4.4 Texte unter `interfaces.appConfiguration.common.*` in DE und EN; Komponententests für 4.1–4.3.
+
+## 5. Dokumentation
+
+- [ ] 5.1 ADR `docs/adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md` übernehmen (liegt diesem Change bei).
+- [ ] 5.2 arc42: `05-building-block-view.md` (Feldregister, Dokumenttypen) und `08-cross-cutting-concepts.md` (Rechte je Feld, Feldzustände, Listenfelder) ergänzen.
+- [ ] 5.3 `pnpm test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement` grün.

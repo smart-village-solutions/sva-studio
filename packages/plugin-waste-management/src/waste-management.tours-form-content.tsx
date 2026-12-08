@@ -27,6 +27,7 @@ type WasteToursFormContentProps = {
   readonly showDuplicationHint?: boolean;
   readonly duplicateFromTourName?: string;
   readonly saving: boolean;
+  readonly hasUnsavedChanges?: boolean;
   readonly message?: StatusMessage | null;
   readonly reviewAction?: ReactNode;
   readonly search?: WasteManagementSearchParams;
@@ -84,20 +85,20 @@ const resolveSaveLabel = (
 const TourFormTopActions = ({
   label,
   onCancel,
-  pt,
+  cancelLabel,
   reviewAction,
   saving,
 }: Readonly<{
   label: string;
   onCancel: () => void;
-  pt: ReturnType<typeof usePluginTranslation>;
+  cancelLabel: string;
   reviewAction: ReactNode;
   saving: boolean;
 }>) => (
   <div className="flex flex-wrap items-center justify-end gap-2">
     {reviewAction}
     <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
-      {pt('tours.actions.cancel')}
+      {cancelLabel}
     </Button>
     <WastePendingSaveButton type="submit" form="waste-tour-form" saving={saving} label={label} />
   </div>
@@ -171,6 +172,11 @@ const TourWorkspaceActions = (props: WasteToursFormContentProps) => {
 export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const saveLabel = resolveSaveLabel(pt, props.mode, props.saving);
+  const cancelLabel = pt(
+    props.mode === 'edit' && props.hasUnsavedChanges === false
+      ? 'tours.assignments.actions.backToList'
+      : 'tours.actions.cancel'
+  );
   return (
     <div className="space-y-6">
       <StudioPageHeader
@@ -186,14 +192,16 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
           <TourFormTopActions
             label={saveLabel}
             onCancel={props.onCancel}
-            pt={pt}
+            cancelLabel={cancelLabel}
             reviewAction={props.reviewAction}
             saving={props.saving}
           />
         }
       />
 
-      {props.message?.kind === 'error' ? <StatusNotice message={props.message} /> : null}
+      {props.message && props.message.kind !== 'success' ? (
+        <StatusNotice message={props.message} />
+      ) : null}
 
       <form
         id="waste-tour-form"
@@ -205,6 +213,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
           fractions={props.fractions}
           locations={props.locations}
           customRecurrencePresets={props.customRecurrencePresets}
+          saving={props.saving}
           statusReadOnly={props.mode === 'create'}
           pt={pt}
           onChange={props.onChange}
@@ -222,6 +231,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
 
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-5 py-4 shadow-shell">
           {props.reviewAction}
+          {props.message?.kind === 'success' ? <StatusNotice message={props.message} /> : null}
           <WastePendingSaveButton type="submit" saving={props.saving} label={saveLabel} />
           <Button
             type="button"
@@ -229,7 +239,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
             onClick={props.onCancel}
             disabled={props.saving}
           >
-            {pt('tours.actions.cancel')}
+            {cancelLabel}
           </Button>
         </div>
       </form>

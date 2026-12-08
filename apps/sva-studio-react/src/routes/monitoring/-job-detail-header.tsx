@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 
 type MonitoringJobDetailHeaderProps = Readonly<{
   jobId: string;
+  wasteOrigin?: 'waste-tools' | 'waste-sync';
   statusLabel: string;
   statusTone: 'error' | 'success' | 'warning';
   announcement: string;
@@ -25,6 +26,7 @@ type MonitoringJobDetailHeaderProps = Readonly<{
 
 const MonitoringJobSummary = ({
   jobId,
+  wasteOrigin,
   statusLabel,
   statusTone,
   announcement,
@@ -33,7 +35,13 @@ const MonitoringJobSummary = ({
   onRequestCancel,
 }: Pick<
   MonitoringJobDetailHeaderProps,
-  'jobId' | 'statusLabel' | 'statusTone' | 'announcement' | 'runtimeLabel' | 'canCancel'
+  | 'jobId'
+  | 'wasteOrigin'
+  | 'statusLabel'
+  | 'statusTone'
+  | 'announcement'
+  | 'runtimeLabel'
+  | 'canCancel'
 > &
   Readonly<{ onRequestCancel: () => void }>) => (
   <div className="space-y-4">
@@ -56,7 +64,16 @@ const MonitoringJobSummary = ({
       actions={
         <>
           <Button asChild variant="secondary">
-            <Link to="/monitoring/jobs">{t('monitoring.jobs.detail.back')}</Link>
+            {wasteOrigin ? (
+              <Link
+                to="/plugins/waste-management"
+                search={wasteOrigin === 'waste-tools' ? { tab: 'tools' } : {}}
+              >
+                {t('monitoring.jobs.detail.backToWaste')}
+              </Link>
+            ) : (
+              <Link to="/monitoring/jobs">{t('monitoring.jobs.detail.back')}</Link>
+            )}
           </Button>
           {canCancel ? (
             <Button type="button" variant="destructive" onClick={onRequestCancel}>
@@ -71,6 +88,7 @@ const MonitoringJobSummary = ({
 
 export const MonitoringJobDetailHeader = ({
   jobId,
+  wasteOrigin,
   statusLabel,
   statusTone,
   announcement,
@@ -99,6 +117,7 @@ export const MonitoringJobDetailHeader = ({
     <>
       <MonitoringJobSummary
         jobId={jobId}
+        wasteOrigin={wasteOrigin}
         statusLabel={statusLabel}
         statusTone={statusTone}
         announcement={announcement}

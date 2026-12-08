@@ -21,7 +21,8 @@ vi.mock('@sva/waste-management-contracts', async (importOriginal) => ({
     ['weekly', 'biweekly', 'fourweekly', 'yearly'].includes(tour.recurrence ?? ''),
 }));
 
-vi.mock('@sva/studio-ui-react', () => ({
+vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/studio-ui-react')>()),
   Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
   buttonVariants: () => 'button',
   StudioPageHeader: ({
@@ -42,6 +43,7 @@ vi.mock('@sva/studio-ui-react', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+  useBlocker: () => ({ status: 'idle' }),
   useNavigate: () => vi.fn(),
   Link: ({
     children,

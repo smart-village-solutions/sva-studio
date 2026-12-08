@@ -42,6 +42,8 @@ export const wasteManagementPluginTranslationsDEPage = {
       runningDeleteCountOther: '{{count}} veraltete Termine werden entfernt.',
       runningDuration: 'Die Übertragung kann bis zu einer Stunde dauern.',
       openJob: 'Vorgang anzeigen',
+      openLatestAttempt: 'Letzten Versuch anzeigen',
+      openLastSuccess: 'Letzten erfolgreichen Abgleich anzeigen',
     },
   },
 } as const;

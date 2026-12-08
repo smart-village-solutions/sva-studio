@@ -79,6 +79,8 @@ const createState = () =>
     setSaving: vi.fn(),
     setMessage: vi.fn(),
     setLastOutcome: vi.fn(),
+    setSelectedTour: vi.fn(),
+    setTourForm: vi.fn(),
     setDialogOpen: vi.fn(),
   }) as never;
 
@@ -90,7 +92,7 @@ describe('createWasteToursTourMutationHandlers', () => {
   it('reconciles pickup-date assignments after updating a tour', async () => {
     const state = createState();
     const loadOverview = vi.fn().mockResolvedValue(undefined);
-    apiMocks.updateWasteManagementTour.mockResolvedValue({});
+    apiMocks.updateWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
     apiMocks.createWasteManagementLocationTourPickupDate.mockResolvedValue({});
     apiMocks.updateWasteManagementLocationTourPickupDate.mockResolvedValue({});
     apiMocks.deleteWasteManagementLocationTourPickupDate.mockResolvedValue({});
@@ -139,7 +141,7 @@ describe('createWasteToursTourMutationHandlers', () => {
       customDates: [],
     };
     const loadOverview = vi.fn().mockResolvedValue(undefined);
-    apiMocks.updateWasteManagementTour.mockResolvedValue({});
+    apiMocks.updateWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
     apiMocks.createWasteManagementLocationTourPickupDate.mockResolvedValue({});
     apiMocks.updateWasteManagementLocationTourPickupDate.mockResolvedValue({});
     apiMocks.deleteWasteManagementLocationTourPickupDate.mockResolvedValue({});
@@ -199,7 +201,7 @@ describe('createWasteToursTourMutationHandlers', () => {
     const state = createState();
     state.dialogMode = 'create';
     const loadOverview = vi.fn().mockResolvedValue(undefined);
-    apiMocks.createWasteManagementTour.mockResolvedValue({});
+    apiMocks.createWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
 
     const mutations = createWasteToursTourMutationHandlers({ state, pt, loadOverview });
 

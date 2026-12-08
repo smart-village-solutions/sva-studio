@@ -11,6 +11,7 @@ import { createWasteToursDeleteMutationHandlers } from './waste-management.tours
 import {
   createTourDateLocationAssignmentKey,
   isCustomDatesRecurrence,
+  mapTourToForm,
   normalizeTourDateLocationAssignments,
   toCreateTourInput,
   toUpdateTourInput,
@@ -83,6 +84,7 @@ const reconcileTourDateLocationAssignments = async ({
   );
 
   await Promise.all([...createOperations, ...updateOperations, ...deleteOperations]);
+  return normalizedAssignments;
 };
 
 const createSubmitTourHandler =
@@ -100,14 +102,22 @@ const createSubmitTourHandler =
       if (!validateTourAssignments(state, pt)) {
         return;
       }
-      if (mode === 'create') {
-        await createWasteManagementTour(toCreateTourInput(state.tourForm, duplicateFromTourId));
-      } else {
-        await updateWasteManagementTour(state.tourForm.id, toUpdateTourInput(state.tourForm));
-      }
-      await reconcileTourDateLocationAssignments({ state, tourId: state.tourForm.id });
+      const savedTour =
+        mode === 'create'
+          ? await createWasteManagementTour(toCreateTourInput(state.tourForm, duplicateFromTourId))
+          : await updateWasteManagementTour(state.tourForm.id, toUpdateTourInput(state.tourForm));
+      const dateLocationAssignments = await reconcileTourDateLocationAssignments({
+        state,
+        tourId: savedTour.id,
+      });
       await loadOverview(true);
       startTransition(() => {
+        state.setSelectedTour(savedTour);
+        state.setTourForm((current) =>
+          current === state.tourForm
+            ? { ...mapTourToForm(savedTour), dateLocationAssignments }
+            : current
+        );
         state.setDialogOpen(false);
         state.setLastOutcome(mode === 'create' ? 'create-success' : 'update-success');
         state.setMessage({

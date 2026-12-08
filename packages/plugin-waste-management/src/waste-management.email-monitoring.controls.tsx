@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import {
   isWasteReminderEmailAddress,
   type WasteEmailSubscriptionStatus,
-  type WasteEmailSubscriptionSummary,
 } from '@sva/waste-management-contracts';
 import { Button, Input, Select, StudioField } from '@sva/studio-ui-react';
 
@@ -13,9 +12,6 @@ export type EmailMonitoringSelection = {
   page: number;
   status: WasteEmailSubscriptionStatus | '';
   searchEmail: string;
-  searchVersion: number;
-  selected: WasteEmailSubscriptionSummary | null;
-  deliveryPage: number;
   refresh: number;
 };
 
@@ -92,11 +88,8 @@ const updateEmailSearch = (
 ): EmailMonitoringSelection => ({
   ...selection,
   searchEmail,
-  searchVersion: selection.searchVersion + 1,
   status: '',
   page: 1,
-  selected: null,
-  deliveryPage: 1,
 });
 
 export const MonitoringControls = ({
@@ -108,11 +101,11 @@ export const MonitoringControls = ({
   selection: EmailMonitoringSelection;
   onChange: (selection: EmailMonitoringSelection) => void;
 }) => {
-  const [draftEmail, setDraftEmail] = useState('');
+  const [draftEmail, setDraftEmail] = useState(selection.searchEmail);
   const [invalidDraft, setInvalidDraft] = useState(false);
   const status = selection.searchEmail ? 'active' : selection.status;
   const changeStatus = (status: EmailMonitoringSelection['status']) =>
-    onChange({ ...selection, status, page: 1, selected: null, deliveryPage: 1 });
+    onChange({ ...selection, status, page: 1 });
   const changeSearch = (email: string) => onChange(updateEmailSearch(selection, email));
   return (
     <WastePanelTableTopBar

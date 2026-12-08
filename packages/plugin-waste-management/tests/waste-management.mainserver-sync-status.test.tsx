@@ -5,8 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WasteManagementMainserverSyncStatus } from '../src/waste-management-sync-status.js';
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, ...props }: Record<string, unknown>) => (
-    <a href={String(to)} {...props}>
+  Link: ({
+    children,
+    to,
+    params,
+    search,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    params: { jobId: string };
+    search: { from: string };
+  }) => (
+    <a href={`${to.replace('$jobId', params.jobId)}?from=${search.from}`}>
       {children as React.ReactNode}
     </a>
   ),
@@ -68,9 +78,11 @@ describe('WasteManagementMainserverSyncStatus', () => {
     expect(screen.getByText('page.syncStatus.unknownTitle')).toBeTruthy();
     expect(screen.queryByText('page.syncStatus.finishChangesFirst')).toBeNull();
     expect(
-      (screen.getByRole('button', {
-        name: 'page.syncStatus.startAction',
-      }) as HTMLButtonElement).disabled
+      (
+        screen.getByRole('button', {
+          name: 'page.syncStatus.startAction',
+        }) as HTMLButtonElement
+      ).disabled
     ).toBe(false);
   });
 
@@ -84,9 +96,11 @@ describe('WasteManagementMainserverSyncStatus', () => {
     );
 
     expect(
-      (screen.getByRole('button', {
-        name: 'page.syncStatus.startingAction',
-      }) as HTMLButtonElement).disabled
+      (
+        screen.getByRole('button', {
+          name: 'page.syncStatus.startingAction',
+        }) as HTMLButtonElement
+      ).disabled
     ).toBe(true);
   });
 
@@ -110,6 +124,12 @@ describe('WasteManagementMainserverSyncStatus', () => {
 
     expect(screen.getByText('page.syncStatus.failedTitle')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'page.syncStatus.startAction' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'page.syncStatus.openLatestAttempt' }).getAttribute('href')
+    ).toBe('/monitoring/jobs/job-2?from=waste-sync');
+    expect(
+      screen.getByRole('link', { name: 'page.syncStatus.openLastSuccess' }).getAttribute('href')
+    ).toBe('/monitoring/jobs/job-1?from=waste-sync');
   });
 
   it('keeps the highlighted action inside the pending status block', () => {

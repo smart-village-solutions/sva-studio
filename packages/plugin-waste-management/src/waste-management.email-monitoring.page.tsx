@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   readSessionAccessSnapshot,
   subscribeSessionAccessSnapshot,
@@ -19,7 +20,8 @@ import {
   searchWasteEmailMonitoring,
 } from './waste-management.api.read.js';
 import {
-  EmailMonitoringTables,
+  EmailMonitoringDeliveryTable,
+  EmailMonitoringSubscriptionTable,
   emailMonitoringPageSize,
 } from './waste-management.email-monitoring.tables.js';
 import type { EmailMonitoringTranslate } from './waste-management.email-monitoring.columns.js';
@@ -27,6 +29,7 @@ import {
   MonitoringControls,
   type EmailMonitoringSelection,
 } from './waste-management.email-monitoring.controls.js';
+import { normalizeWasteEmailMonitoringSearch } from './search-params.js';
 import { resolveApiErrorCode } from './waste-management.page.support.js';
 
 const emptyData: WasteEmailMonitoringOverview = {
@@ -35,90 +38,106 @@ const emptyData: WasteEmailMonitoringOverview = {
   deliveries: [],
   deliveryTotal: 0,
 };
-const useEmailMonitoring = () => {
-  const [selection, setSelection] = useState<EmailMonitoringSelection>({
-    page: 1,
-    status: '',
+const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitoringSearch>) => {
+  const [selection, setSelection] = useState<EmailMonitoringSelection>(() => ({
+    page: route.page ?? 1,
+    status: route.status ?? '',
     searchEmail: '',
-    searchVersion: 0,
-    selected: null,
-    deliveryPage: 1,
     refresh: 0,
-  });
-  const query = { page: selection.page, pageSize: emailMonitoringPageSize };
-  const read = (
-    controls: { deliveryPage: number; subscriptionId?: string },
-    signal: AbortSignal
-  ) =>
-    selection.searchEmail
-      ? searchWasteEmailMonitoring(
-          { ...query, ...controls, email: selection.searchEmail },
-          { signal }
-        )
-      : getWasteEmailMonitoring({
-          ...query,
-          ...controls,
-          ...(selection.status ? { status: selection.status } : {}),
-        });
-  const key = ['waste-email-monitoring', query, selection.status, selection.searchEmail];
-  const overview = useStudioTableQuery([...key, { deliveryPage: 1 }], (signal) =>
-    read({ deliveryPage: 1 }, signal)
+  }));
+  const query = route.subscriptionId
+    ? {
+        page: 1,
+        pageSize: emailMonitoringPageSize,
+        deliveryPage: route.deliveryPage ?? 1,
+        subscriptionId: route.subscriptionId,
+        view: 'detail' as const,
+      }
+    : { page: selection.page, pageSize: emailMonitoringPageSize, deliveryPage: 1 };
+  const table = useStudioTableQuery(
+    ['waste-email-monitoring', query, selection.status, selection.searchEmail],
+    (signal) =>
+      selection.searchEmail
+        ? searchWasteEmailMonitoring({ ...query, email: selection.searchEmail }, { signal })
+        : getWasteEmailMonitoring({
+            ...query,
+            ...(!route.subscriptionId && selection.status ? { status: selection.status } : {}),
+          })
   );
-  const detail = {
-    deliveryPage: selection.deliveryPage,
-    ...(selection.selected ? { subscriptionId: selection.selected.id } : {}),
-  };
-  const hasDeliveryQuery = Boolean(selection.selected) || selection.deliveryPage !== 1;
-  const delivery = useStudioTableQuery(
-    [...key, detail],
-    (signal) => read(detail, signal),
-    hasDeliveryQuery
-  );
-  const list = hasDeliveryQuery ? delivery : overview;
   const refreshVersion = useRef(selection.refresh);
   useEffect(() => {
     if (refreshVersion.current === selection.refresh) return;
     refreshVersion.current = selection.refresh;
-    void list.refetch();
-  }, [list.refetch, selection.refresh]);
-  const error = list.error
-    ? selection.searchEmail && resolveApiErrorCode(list.error) === 'invalid_request'
+    void table.refetch();
+  }, [table.refetch, selection.refresh]);
+  const error = table.error
+    ? selection.searchEmail && resolveApiErrorCode(table.error) === 'invalid_request'
       ? 'emailMonitoring.emailSearch.invalid'
       : 'emailMonitoring.error'
     : null;
-  const data = list.data ?? overview.data ?? emptyData;
   return {
     selection,
     setSelection,
-    data: hasDeliveryQuery && !delivery.data ? { ...data, deliveries: [], deliveryTotal: 0 } : data,
+    data: table.data ?? emptyData,
     error,
-    loading: list.state === 'loading',
+    loading: table.state === 'loading',
+    refetch: table.refetch,
   };
 };
 
-const WasteEmailMonitoringContent = ({ pt }: { pt: EmailMonitoringTranslate }) => {
-  const { selection, setSelection, data, error, loading } = useEmailMonitoring();
-  const activeTotal = data.activeTotal;
+const WasteEmailMonitoringContent = ({
+  pt,
+  route,
+}: {
+  pt: EmailMonitoringTranslate;
+  route: ReturnType<typeof normalizeWasteEmailMonitoringSearch>;
+}) => {
+  const navigate = useNavigate();
+  const { selection, setSelection, data, error, loading, refetch } = useEmailMonitoring(route);
+  const listSearch = { page: selection.page, status: selection.status || undefined };
+  const [lastOpened, setLastOpened] = useState(route.subscriptionId);
+  useEffect(() => {
+    if (route.subscriptionId) setLastOpened(route.subscriptionId);
+  }, [route.subscriptionId]);
+
+  if (route.subscriptionId) {
+    return (
+      <EmailMonitoringDeliveryTable
+        pt={pt}
+        data={data}
+        subscriptionId={route.subscriptionId}
+        listSearch={listSearch}
+        loading={loading}
+        error={error}
+        onRetry={() => void refetch()}
+        deliveryPage={route.deliveryPage ?? 1}
+        onDeliveryPage={(deliveryPage) =>
+          void navigate({
+            to: '/plugins/waste-management/email-monitoring',
+            search: { ...listSearch, subscriptionId: route.subscriptionId, deliveryPage },
+          })
+        }
+      />
+    );
+  }
+
   return (
     <div className="min-w-0 max-w-6xl space-y-6" aria-busy={loading}>
       <p className="min-h-7 text-lg font-semibold tabular-nums" aria-live="polite">
-        {activeTotal === undefined
+        {data.activeTotal === undefined
           ? null
-          : pt('emailMonitoring.activeSubscriptions', { count: activeTotal })}
+          : pt('emailMonitoring.activeSubscriptions', { count: data.activeTotal })}
       </p>
       <MonitoringControls pt={pt} selection={selection} onChange={setSelection} />
       <p className="text-sm text-muted-foreground">{pt('emailMonitoring.privacy')}</p>
-      {error && <StudioErrorState>{pt(error)}</StudioErrorState>}
-      <EmailMonitoringTables
+      {error && <StudioErrorState onRetry={() => void refetch()}>{pt(error)}</StudioErrorState>}
+      <EmailMonitoringSubscriptionTable
         pt={pt}
         data={data}
         loading={loading && data.subscriptions.length === 0}
-        selected={selection.selected}
-        page={selection.page}
-        deliveryPage={selection.deliveryPage}
-        onSelect={(selected) => setSelection({ ...selection, selected, deliveryPage: 1 })}
-        onPage={(page) => setSelection({ ...selection, page, selected: null, deliveryPage: 1 })}
-        onDeliveryPage={(deliveryPage) => setSelection({ ...selection, deliveryPage })}
+        listSearch={listSearch}
+        returnToSubscription={lastOpened}
+        onPage={(page) => setSelection({ ...selection, page })}
       />
     </div>
   );
@@ -131,14 +150,15 @@ export const WasteEmailMonitoringPage = () => {
     readSessionAccessSnapshot
   );
   const pt = usePluginTranslation('wasteManagement');
+  const route = normalizeWasteEmailMonitoringSearch(useSearch({ strict: false }));
   const canRead =
     access.isResolved &&
     !access.hasError &&
     access.permissionActions.includes(wasteEmailMonitoringPermission);
   return (
     <StudioListPageTemplate
-      title={pt('emailMonitoring.title')}
-      description={pt('emailMonitoring.description')}
+      title={pt(route.subscriptionId ? 'emailMonitoring.deliveries' : 'emailMonitoring.title')}
+      description={route.subscriptionId ? undefined : pt('emailMonitoring.description')}
     >
       {!access.isResolved ? (
         <StudioLoadingState>{pt('emailMonitoring.loading')}</StudioLoadingState>
@@ -147,6 +167,7 @@ export const WasteEmailMonitoringPage = () => {
       ) : (
         <WasteEmailMonitoringContent
           pt={pt}
+          route={route}
           key={`${access.instanceId}:${access.subjectId}:${access.organizationId}`}
         />
       )}

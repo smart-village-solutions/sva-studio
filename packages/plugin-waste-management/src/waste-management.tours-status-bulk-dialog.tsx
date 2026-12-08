@@ -168,6 +168,12 @@ const WasteToursStatusBulkForm = ({
         saving={saving}
         onTargetChange={onTargetChange}
       />
+      {target === 'published' ? (
+        <div className="space-y-1 text-sm text-muted-foreground" aria-live="polite">
+          <p>{pt('tours.bulkStatusDialog.publicCalendarEffect')}</p>
+          <p>{pt('tours.bulkStatusDialog.appCalendarEffect')}</p>
+        </div>
+      ) : null}
       <WasteToursStatusFeedback exceedsLimit={exceedsLimit} error={error} />
       <DialogFooter>
         <Button type="button" variant="secondary" disabled={saving} onClick={onCancel}>

@@ -52,7 +52,9 @@ export const TourAssignmentsPage = ({
 }: TourAssignmentsPageProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const [page, setPage] = useState(1);
-  const { filteredLocations, filterProps } = useTourAssignmentLocationFilters(locations, () => setPage(1));
+  const { filteredLocations, filterProps } = useTourAssignmentLocationFilters(locations, () =>
+    setPage(1)
+  );
   const { hasChanges, selectionChanges, selectionProps } = useTourAssignmentSelection({
     locations,
     filteredLocations,
@@ -72,7 +74,12 @@ export const TourAssignmentsPage = ({
   const submitDisabled = loading || unavailable || !hasChanges;
   return (
     <div className="space-y-4">
-      <TourAssignmentsPageHeader tour={tour} firstFocus={firstFocus} onBack={onBack} saving={saving} />
+      <TourAssignmentsPageHeader
+        tour={tour}
+        firstFocus={firstFocus}
+        onBack={onBack}
+        saving={saving}
+      />
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -102,7 +109,12 @@ export const TourAssignmentsPage = ({
           />
         </div>
       </form>
-      <TourAssignmentsDiscardDialog tourId={tour.id} hasChanges={hasChanges} saving={saving} />
+      <WasteTourDiscardDialog
+        tourId={tour.id}
+        view="assignments"
+        hasChanges={hasChanges}
+        saving={saving}
+      />
     </div>
   );
 };
@@ -118,32 +130,32 @@ const TourAssignmentsPageHeader = ({
   const pt = usePluginTranslation('wasteManagement');
   const period = formatTourDateRange(pt, tour);
   return (
-  <header className="flex flex-wrap items-start justify-between gap-3">
-    <div className="min-w-0 space-y-1">
-      <h2 className="break-words text-base font-semibold">{tour.name}</h2>
-      {period ? (
-        <p className="text-sm text-muted-foreground">{period}</p>
-      ) : null}
-    </div>
-    <Button
-      ref={firstFocus}
-      type="button"
-      variant="secondary"
-      onClick={onBack}
-      disabled={saving}
-    >
-      {pt('tours.assignments.actions.backToList')}
-    </Button>
-  </header>
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <h2 className="break-words text-base font-semibold">{tour.name}</h2>
+        {period ? <p className="text-sm text-muted-foreground">{period}</p> : null}
+      </div>
+      <Button ref={firstFocus} type="button" variant="secondary" onClick={onBack} disabled={saving}>
+        {pt('tours.assignments.actions.backToTour')}
+      </Button>
+    </header>
   );
 };
 
-const TourAssignmentsDiscardDialog = ({
+export const WasteTourDiscardDialog = ({
   tourId,
+  view,
   hasChanges,
   saving,
+  discardRequested = false,
+  onKeepEditing,
+  onDiscard,
 }: {
   readonly tourId: string;
+  readonly view: 'assignments' | 'edit';
+  readonly discardRequested?: boolean;
+  readonly onKeepEditing?: () => void;
+  readonly onDiscard?: () => void;
   readonly hasChanges: boolean;
   readonly saving: boolean;
 }) => {
@@ -158,7 +170,7 @@ const TourAssignmentsDiscardDialog = ({
       return (
         current.pathname !== next.pathname ||
         nextSearch.tab !== 'tours' ||
-        nextSearch.toursView !== 'assignments' ||
+        nextSearch.toursView !== view ||
         nextSearch.tourId !== tourId
       );
     },
@@ -166,36 +178,46 @@ const TourAssignmentsDiscardDialog = ({
     withResolver: true,
   });
 
+  const keepEditing = () => (discardRequested ? onKeepEditing?.() : blocker.reset?.());
+  const discard = () => (discardRequested ? onDiscard?.() : blocker.proceed?.());
   return (
-  <AlertDialog open={blocker.status === 'blocked'}>
-    <AlertDialogContent
-      onEscapeKeyDown={() => blocker.reset?.()}
-      onOpenAutoFocus={() => {
-        const active = document.activeElement;
-        focusBeforeDiscard.current = active instanceof HTMLElement ? active : null;
-      }}
-      onCloseAutoFocus={(event) => {
-        if (focusBeforeDiscard.current?.isConnected) {
-          event.preventDefault();
-          focusBeforeDiscard.current.focus();
-        }
-      }}
-    >
-      <AlertDialogHeader>
-        <AlertDialogTitle>{pt('tours.assignments.discard.title')}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {pt('tours.assignments.discard.description')}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel onClick={() => blocker.reset?.()}>
-          {pt('tours.assignments.discard.keepEditing')}
-        </AlertDialogCancel>
-        <AlertDialogAction disabled={saving} onClick={() => blocker.proceed?.()}>
-          {pt('tours.assignments.discard.discardAndReturn')}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    <AlertDialog open={discardRequested || blocker.status === 'blocked'}>
+      <AlertDialogContent
+        onEscapeKeyDown={keepEditing}
+        onOpenAutoFocus={() => {
+          const active = document.activeElement;
+          focusBeforeDiscard.current = active instanceof HTMLElement ? active : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (focusBeforeDiscard.current?.isConnected) {
+            event.preventDefault();
+            focusBeforeDiscard.current.focus();
+          }
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>{pt('tours.assignments.discard.title')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {pt(
+              view === 'assignments'
+                ? 'tours.assignments.discard.description'
+                : 'tours.assignments.discard.tourDescription'
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={keepEditing}>
+            {pt('tours.assignments.discard.keepEditing')}
+          </AlertDialogCancel>
+          <AlertDialogAction disabled={saving} onClick={discard}>
+            {pt(
+              discardRequested
+                ? 'tours.assignments.discard.discardChanges'
+                : 'tours.assignments.discard.discardAndReturn'
+            )}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };

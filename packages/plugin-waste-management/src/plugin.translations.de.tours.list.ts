@@ -163,6 +163,10 @@ export const wasteManagementPluginTranslationsDEToursList = {
     clear: 'Auswahl aufheben',
   },
   bulkStatusDialog: {
+    publicCalendarEffect:
+      'Öffentlicher Abfallkalender: Gültige Termine veröffentlichter Touren werden für die zugeordneten Abholpunkte berücksichtigt.',
+    appCalendarEffect:
+      'Smart Village App: Führen Sie anschließend den Mainserver-Abgleich aus, damit die Termine in der App verfügbar werden.',
     reviewOpen: 'Prüfung ändern',
     reviewTitle: 'Prüfung der Touren ändern',
     reviewDescriptionOne: 'Die Änderung gilt für die ausgewählte Tour.',

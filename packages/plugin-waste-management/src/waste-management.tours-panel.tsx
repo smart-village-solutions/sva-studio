@@ -6,7 +6,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { useWasteToursViewModel } from './use-waste-tours-view-model.js';
 import { TourAssignmentsPage } from './waste-management.tours-assignments-page.js';
 import { resolveTourAssignmentLocationOptions } from './waste-management.tours.locations.js';
-import { toToursListSearch } from './waste-management.tours-list-view.navigation.js';
+import {
+  toEditTourSearch,
+  toToursListSearch,
+} from './waste-management.tours-list-view.navigation.js';
 import { captureWasteTourAssignmentWriteAccess } from './waste-management.ui-access.js';
 import { WasteToursDialogs } from './waste-management.tours-dialogs-panel.js';
 import {
@@ -36,18 +39,24 @@ const WasteToursAssignmentRoute = ({
     [pt, controller.masterDataOverview, assignmentTour?.id]
   );
 
-  const goToList = (saved = false) =>
+  const goBack = (saved = false) =>
     void navigate({
       to: '/plugins/waste-management',
-      search: toToursListSearch(search),
+      search: assignmentTour
+        ? toEditTourSearch(search, assignmentTour.id)
+        : toToursListSearch(search),
       replace: true,
       ignoreBlocker: saved,
     });
   if (!assignmentContextKey || !assignmentTour) {
     return (
       <>
-        <Button type="button" variant="secondary" onClick={() => goToList()}>
-          {pt('tours.assignments.actions.backToList')}
+        <Button type="button" variant="secondary" onClick={() => goBack()}>
+          {pt(
+            assignmentTour
+              ? 'tours.assignments.actions.backToTour'
+              : 'tours.assignments.actions.backToList'
+          )}
         </Button>
         <StudioErrorState>
           {pt(
@@ -68,14 +77,14 @@ const WasteToursAssignmentRoute = ({
       loading={controller.assignmentContextLoading}
       unavailable={!controller.masterDataOverview}
       message={controller.message}
-      onBack={() => goToList()}
+      onBack={() => goBack()}
       onSubmit={async (changes) => {
         const canContinue = captureWasteTourAssignmentWriteAccess(assignmentContextKey);
         if (
           canContinue &&
           (await controller.onSubmitAssignments(assignmentTour.id, changes, canContinue))
         ) {
-          goToList(true);
+          goBack(true);
         }
       }}
     />

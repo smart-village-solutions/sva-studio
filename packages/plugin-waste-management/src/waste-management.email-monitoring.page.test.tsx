@@ -27,6 +27,54 @@ vi.mock('@sva/plugin-sdk', async (original) => ({
   ...(await original<typeof import('@sva/plugin-sdk')>()),
   usePluginTranslation: vi.fn(() => (key: string) => key),
 }));
+const testRoute = vi.hoisted(() => ({
+  search: {} as Record<string, unknown>,
+  listeners: new Set<() => void>(),
+}));
+const setTestRoute = (search: Record<string, unknown>) => {
+  testRoute.search = search;
+  for (const listener of testRoute.listeners) listener();
+};
+vi.mock('@tanstack/react-router', () => ({
+  useSearch: () =>
+    React.useSyncExternalStore(
+      (listener) => {
+        testRoute.listeners.add(listener);
+        return () => testRoute.listeners.delete(listener);
+      },
+      () => testRoute.search
+    ),
+  useNavigate:
+    () =>
+    ({ search }: { search: Record<string, unknown> }) =>
+      setTestRoute(search),
+  Link: ({
+    to,
+    search,
+    children,
+    ...props
+  }: {
+    to: string;
+    search: Record<string, unknown>;
+    children: React.ReactNode;
+    'data-subscription-id'?: string;
+  }) => (
+    <a
+      {...props}
+      href={`${to}?${new URLSearchParams(
+        Object.entries(search)
+          .filter(([, value]) => value !== undefined)
+          .map(([key, value]) => [key, String(value)])
+      )}`}
+      onClick={(event) => {
+        event.preventDefault();
+        setTestRoute(search);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
 const subscription = {
   id: '11111111-1111-4111-8111-111111111111',
   maskedEmail: 'p*****p@e********e',
@@ -64,6 +112,7 @@ const allow = (permissions: string[], instanceId = 'tenant-a') =>
     subjectId: 'reader',
   });
 beforeEach(() => {
+  testRoute.search = {};
   registerPluginLocaleResolver(() => ({ locale: 'de', supportedLocales: ['de', 'en'] }));
   vi.mocked(usePluginTranslation).mockImplementation(() => (key: string) => key);
   resetSessionAccessSnapshot();
@@ -127,7 +176,7 @@ describe('email monitoring page', () => {
       expect(screen.getByText(copy.activeSubscriptions.replace('{{count}}', '2'))).toBeTruthy();
       expect(table.getByText(copy.doiStatus)).toBeTruthy();
       expect(table.getByText(copy.deliveryStates.sent, { exact: false })).toBeTruthy();
-      const [select] = screen.getAllByRole('button', { name: copy.select });
+      const [select] = screen.getAllByRole('link', { name: copy.select });
       if (!select) throw new Error('missing subscription action');
       fireEvent.click(select);
       await screen.findAllByText(copy.pickup.replace('{{date}}', pickupLabel));
@@ -358,14 +407,14 @@ describe('email monitoring page', () => {
       }
     }
   );
-  it('shows masked subscriptions, loads selected mail state and resets selection on filtering', async () => {
+  it('opens an addressable detail screen and restores the list on return', async () => {
     allow([wasteEmailMonitoringPermission]);
     render(<WasteEmailMonitoringPage />);
     await screen.findAllByText(subscription.maskedEmail);
     expect(screen.queryByText(/legacy-slot/)).toBeNull();
     expect(screen.queryByText(subscription.id)).toBeNull();
     expect(screen.getAllByText('emailMonitoring.reminder').length).toBeGreaterThan(0);
-    const [button] = screen.getAllByRole('button', { name: 'emailMonitoring.select' });
+    const [button] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
     if (!button) throw new Error('missing subscription action');
     fireEvent.click(button);
     await waitFor(() =>
@@ -374,6 +423,8 @@ describe('email monitoring page', () => {
       )
     );
     await screen.findByText('emailMonitoring.deliveryNotice');
+    expect(screen.queryByRole('table', { name: 'emailMonitoring.subscriptions' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'emailMonitoring.backToSubscriptions' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'emailMonitoring.statusFilter' }), {
       target: { value: 'pending' },
     });
@@ -395,7 +446,7 @@ describe('email monitoring page', () => {
       allow([wasteEmailMonitoringPermission]);
       render(<WasteEmailMonitoringPage />);
       await screen.findAllByText(subscription.maskedEmail);
-      const [select] = screen.getAllByRole('button', { name: 'emailMonitoring.select' });
+      const [select] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
       if (!select) throw new Error('missing subscription action');
       fireEvent.click(select);
       await screen.findByText('emailMonitoring.deliveryNotice');
@@ -413,7 +464,7 @@ describe('email monitoring page', () => {
     allow([wasteEmailMonitoringPermission]);
     render(<WasteEmailMonitoringPage />);
     await screen.findAllByText(subscription.maskedEmail);
-    const [select] = screen.getAllByRole('button', { name: 'emailMonitoring.select' });
+    const [select] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
     if (!select) throw new Error('missing subscription action');
     fireEvent.click(select);
     await screen.findByText('emailMonitoring.deliveryNotice');
@@ -425,8 +476,37 @@ describe('email monitoring page', () => {
     await details.findByText('emailMonitoring.subscriptionUnavailable');
     const oldDate = '10.11.2026, 11:00';
     expect(details.queryByText(oldDate)).toBeNull();
-    expect(details.getByRole('button', { name: 'emailMonitoring.close' })).toBeTruthy();
+    expect(details.getByRole('link', { name: 'emailMonitoring.backToSubscriptions' })).toBeTruthy();
     expect(document.activeElement).toBe(refresh);
+  });
+  it('loads one subscription on direct entry and uses only safe filters for the return link', async () => {
+    testRoute.search = {
+      subscriptionId: subscription.id,
+      page: 2,
+      status: 'pending',
+      email: 'private@example.invalid',
+    };
+    allow([wasteEmailMonitoringPermission]);
+    render(<WasteEmailMonitoringPage />);
+    await screen.findByText(`emailMonitoring.deliveries · ${subscription.maskedEmail}`);
+    expect(getWasteEmailMonitoring).toHaveBeenCalledExactlyOnceWith({
+      page: 1,
+      pageSize: 100,
+      view: 'detail',
+      subscriptionId: subscription.id,
+      deliveryPage: 1,
+    });
+    const back = screen.getByRole('link', { name: 'emailMonitoring.backToSubscriptions' });
+    expect(back.getAttribute('href')).not.toContain('private');
+    fireEvent.click(back);
+    await waitFor(() =>
+      expect(getWasteEmailMonitoring).toHaveBeenLastCalledWith({
+        page: 2,
+        pageSize: 100,
+        status: 'pending',
+        deliveryPage: 1,
+      })
+    );
   });
   it('refreshes and paginates without exposing mail contents', async () => {
     const subscriptions = Array.from({ length: 101 }, (_, index) => ({
@@ -501,20 +581,21 @@ describe('email monitoring page', () => {
               outcome === 'success' ? resolve(data) : reject(new Error('test transport failure'));
           })
       );
-      const [button] = screen.getAllByRole('button', { name: 'emailMonitoring.select' });
+      const [button] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
       if (!button) throw new Error('missing subscription action');
       button.focus();
       fireEvent.click(button);
       await waitFor(() => expect(getWasteEmailMonitoring).toHaveBeenCalledTimes(2));
-      const heading = screen.getByRole('heading', { name: /emailMonitoring.deliveries/ });
+      const heading = within(
+        screen.getByRole('region', { name: 'emailMonitoring.deliveries' })
+      ).getByRole('heading');
       expect(document.activeElement).toBe(heading);
       await act(async () => finish());
       expect(document.activeElement).toBe(heading);
-      if (outcome === 'failure') expect(await screen.findByText('emailMonitoring.error')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'emailMonitoring.close' }));
-      expect(document.activeElement).toBe(
-        screen.getByRole('heading', { name: 'emailMonitoring.subscriptions' })
-      );
+      if (outcome === 'failure')
+        expect(await screen.findByText('emailMonitoring.error')).toBeTruthy();
+      fireEvent.click(screen.getByRole('link', { name: 'emailMonitoring.backToSubscriptions' }));
+      expect(document.activeElement?.getAttribute('data-subscription-id')).toBe(subscription.id);
     }
   );
   it('retains the pagination control while the next page loads', async () => {
@@ -561,7 +642,7 @@ describe('email monitoring page', () => {
         },
       ],
     });
-    const [open] = screen.getAllByRole('button', { name: 'emailMonitoring.select' });
+    const [open] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
     if (!open) throw new Error('missing subscription action');
     fireEvent.click(open);
     await screen.findAllByText('emailMonitoring.deliveryStates.failed');

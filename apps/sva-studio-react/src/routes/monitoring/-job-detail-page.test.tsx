@@ -17,9 +17,15 @@ vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
-  ),
+  Link: ({
+    children,
+    to,
+    search,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    search?: { tab?: string };
+  }) => <a href={search?.tab ? `${to}?tab=${search.tab}` : to}>{children}</a>,
 }));
 
 vi.mock('../../hooks/use-plugin-operation-jobs', () => ({
@@ -165,6 +171,18 @@ describe('MonitoringJobDetailPage', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('links back to Waste data tools when opened from its job history', () => {
+    usePluginOperationJobDetailMock.mockReturnValue({
+      detail: detailRecord,
+      error: null,
+      isLoading: false,
+    });
+    render(<MonitoringJobDetailPage jobId="job-1" wasteOrigin="waste-tools" />);
+    expect(
+      screen.getByRole('link', { name: 'Zurück zum Abfallkalender' }).getAttribute('href')
+    ).toBe('/plugins/waste-management?tab=tools');
   });
 
   it('renders the job summary, runtime details, result, error, and history', async () => {

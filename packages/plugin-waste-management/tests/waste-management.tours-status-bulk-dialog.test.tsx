@@ -60,8 +60,14 @@ describe('WasteToursStatusBulkDialog', () => {
     const submit = screen.getByRole('button', { name: 'tours.bulkStatusDialog.apply' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('tours.bulkStatusDialog.targetLabel'), {
+      target: { value: 'published' },
+    });
+    expect(screen.getByText('tours.bulkStatusDialog.publicCalendarEffect')).toBeTruthy();
+    expect(screen.getByText('tours.bulkStatusDialog.appCalendarEffect')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('tours.bulkStatusDialog.targetLabel'), {
       target: { value: 'archived' },
     });
+    expect(screen.queryByText('tours.bulkStatusDialog.publicCalendarEffect')).toBeNull();
     view.rerender(<React.Activity mode="hidden">{dialog}</React.Activity>);
     view.rerender(<React.Activity mode="visible">{dialog}</React.Activity>);
     fireEvent.click(submit);

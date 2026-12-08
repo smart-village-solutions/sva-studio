@@ -8,12 +8,14 @@ import {
 } from './waste-management.tours.shared.js';
 import type { WasteManagementSearchParams } from './search-params.js';
 import type { WasteManagementSchedulingOverview } from './waste-management.api.js';
+import { toEditTourSearch } from './waste-management.tours-list-view.navigation.js';
 
 type WasteViewModel = {
   readonly lastOutcome: 'create-success' | 'update-success' | null;
   readonly overview: { readonly tours: readonly WasteTourRecord[] } | null;
   readonly schedulingOverview: WasteManagementSchedulingOverview | null;
   readonly tourForm: { readonly id: string };
+  readonly selectedTour: WasteTourRecord | null;
   readonly setDialogOpen: (open: boolean) => void;
   readonly setDialogMode: (mode: 'create' | 'edit') => void;
   readonly resetTourForm: () => void;
@@ -53,39 +55,19 @@ export const useWasteToursSuccessRedirect = ({
   readonly search: WasteManagementSearchParams;
 }) => {
   const latestSearchRef = useLatestRef(search);
-  const latestControllerRef = useLatestRef({
-    resetTourForm: controller.resetTourForm,
-    setDialogOpen: controller.setDialogOpen,
-    setLastOutcome: controller.setLastOutcome,
-    setSelectedTour: controller.setSelectedTour,
-  });
-  const toursViewSuccess =
-    search.toursView !== 'list' &&
-    (controller.lastOutcome === 'create-success' || controller.lastOutcome === 'update-success');
+  const createdTourId =
+    search.toursView === 'create' && controller.lastOutcome === 'create-success'
+      ? controller.selectedTour?.id
+      : undefined;
 
   useEffect(() => {
-    if (!toursViewSuccess) {
-      return;
-    }
-
-    const latestSearch = latestSearchRef.current;
-    const latestController = latestControllerRef.current;
-
-    latestController.setDialogOpen(false);
-    latestController.resetTourForm();
-    latestController.setSelectedTour(null);
-    latestController.setLastOutcome(null);
+    if (!createdTourId) return;
     void navigate({
       to: '/plugins/waste-management',
-      search: {
-        ...latestSearch,
-        toursView: 'list',
-        tourId: undefined,
-        duplicateFromTourId: undefined,
-      },
+      search: toEditTourSearch(latestSearchRef.current, createdTourId),
       replace: true,
     });
-  }, [latestControllerRef, latestSearchRef, navigate, toursViewSuccess]);
+  }, [createdTourId, latestSearchRef, navigate]);
 };
 
 export const useWasteToursEditRouteHydration = ({

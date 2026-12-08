@@ -85,8 +85,17 @@ const MonitoringJobsRoutePage = lazyRouteComponent(
   'MonitoringJobsPage'
 );
 const MonitoringJobDetailRoutePage = bindLazyRouteParams(
-  lazyRouteComponent(() => import('../routes/monitoring/-job-detail-page'), 'MonitoringJobDetailPage'),
-  () => ({ jobId: readStringParam(useParams({ strict: false }).jobId) })
+  lazyRouteComponent(
+    () => import('../routes/monitoring/-job-detail-page'),
+    'MonitoringJobDetailPage'
+  ),
+  () => {
+    const from = useSearch({ strict: false }).from;
+    return {
+      jobId: readStringParam(useParams({ strict: false }).jobId),
+      ...(from === 'waste-tools' || from === 'waste-sync' ? { wasteOrigin: from } : {}),
+    };
+  }
 );
 const GroupDetailRoutePage = bindLazyRouteParams(
   lazyRouteComponent(() => import('../routes/admin/groups/-group-detail-page'), 'GroupDetailPage'),

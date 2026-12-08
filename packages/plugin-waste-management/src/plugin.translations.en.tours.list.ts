@@ -161,6 +161,10 @@ export const wasteManagementPluginTranslationsENToursList = {
     clear: 'Clear selection',
   },
   bulkStatusDialog: {
+    publicCalendarEffect:
+      'Public waste calendar: Valid dates from published tours are included for the assigned collection points.',
+    appCalendarEffect:
+      'Smart Village App: Run the Mainserver sync afterwards to make these dates available in the app.',
     reviewOpen: 'Change review',
     reviewTitle: 'Change tour review',
     reviewDescriptionOne: 'The change applies to the selected tour.',

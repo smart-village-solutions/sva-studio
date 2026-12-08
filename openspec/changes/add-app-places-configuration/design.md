@@ -48,11 +48,11 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Orte“**: https://
 | 01 · Orte verwalten | Beide Werte gesetzt (Status an, Zusammenfassen aus) |
 | 02 · Nicht festgelegt | Beide Werte fehlen: Schalter eingeschaltet (so verhält sich die App ohne Angabe), Badge „Nicht festgelegt“ und Hinweis |
 | 03 · Ohne Schreibrecht | „Orte ansehen“, Hinweis „Nur lesen“, Schalter schreibgeschützt |
-| 04 · Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| 04 · Ältere Version | „App 4.0.0 bis vor 5.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern; Hilfetexte nennen „Wirkt erst ab App 4.0.1.“ bzw. „Wirkt erst ab App 5.0.0.“ |
 
 Konflikt beim Speichern folgt Frame 04 der Seite „App · Wetter“. Smartphone wie Wetter 06, ohne Auswahlfeld (nur ein Bereich). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Orte“, Icon `map-pin`).
 
-Abweichung Frame 04 (Korrektur Review, Carsten, 08.12.2026): Eine Variante „App 2.1.0 bis vor 3.0.0“ liegt unter beiden Mindest-Versionen. Nach dem Vertrag (Entscheidung 7) zeigt die Seite dann nur den Versionshinweis und „In dieser App-Version gibt es diese Einstellungen noch nicht.“ Maßgeblich ist der Vertrag; Frame 04 muss mit einer Variante „ab 4.0.0 und vor 5.0.0“ nachgezogen werden (siehe Risiken).
+Frame 04 (Figma angepasst am 08.12.2026): zeigt die Variante „App 4.0.0 bis vor 5.0.0“ mit den Hinweisen zur Mindest-App-Version nach Vertrag Entscheidung 7.
 
 ## Entscheidungen
 
@@ -118,7 +118,7 @@ Texte unter `interfaces.appConfiguration.places.*` in DE und EN; gemeinsame Hinw
 
 - Die App liest die Werte beim Laden von `globalSettings`; je nach Cache sieht man die Wirkung erst nach Neustart der App. Die Abnahme trennt Speicherung und App-Wirkung.
 - `showOpeningTimes` wirkt nur in der Ortsansicht. Andere Ansichten (z. B. Beteiligungsprojekte, Betreiber) blenden den Status unabhängig davon aus.
-- Figma Frame 04 zeigt eine Variante unter beiden Mindest-Versionen mit schreibgeschützten Feldern. Das widerspricht dem Vertrag; der Frame muss angepasst werden, bevor er als Vorlage für die Umsetzung dient.
+- Frame 04 ist an den Vertrag angepasst (08.12.2026); kein Risiko mehr.
 - Aus `null` lässt sich `placesOpenStatus` nicht ausdrücklich auf `false` setzen (Aus ist die Ausgangsstellung, Rückkehr verwirft). Die App-Wirkung ist gleich; der Hinweis erklärt den Zustand.
 
 ## Offene Fragen (Umsetzung startet mit den markierten Annahmen)

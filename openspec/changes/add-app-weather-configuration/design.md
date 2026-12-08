@@ -44,13 +44,13 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Wetter“**: https:
 | --- | --- |
 | 00 · App › Module (Übersicht) | Kacheln aller App-Module in vier Gruppen; Einstieg zur Wetter-Detailseite |
 | 01 · Wetter verwalten | Normalzustand, Reiter „Unwetterwarnungen“ |
-| 01b · Wassertemperatur | Normalzustand, Reiter „Wassertemperatur“. Figma nachziehen (Entscheidung Carsten, 08.12.2026): Hilfetext am Zugangsschlüssel nach „Oberfläche“, Beschriftung „Zugangsschlüssel (optional)“, „Schlüssel entfernen“ auch bei gesetzter Adresse (Entscheidung 16) |
+| 01b · Wassertemperatur | Normalzustand, Reiter „Wassertemperatur“. Figma angepasst am 08.12.2026 (Entscheidung Carsten): Hilfetext am Zugangsschlüssel nach „Oberfläche“, Beschriftung „Zugangsschlüssel (optional)“, „Schlüssel entfernen“ auch bei gesetzter Adresse (Entscheidung 16) |
 | 02 · Nicht festgelegt | `showAlerts` fehlt (Reiter „Unwetterwarnungen“) |
-| 03 · Adresse ungültig, Schlüssel wird ersetzt | Reiter „Wassertemperatur“: Feldfehler, Passwortfeld für neuen Schlüssel; „Einstellungen speichern“ fehlt, die Speicherleiste nennt den Grund (Entscheidung 15). Figma nachziehen (Entscheidung Carsten, 08.12.2026): Hilfetext und Beschriftung am Zugangsschlüssel wie bei 01b; kein Fehlerzustand „Schlüssel fehlt“ |
+| 03 · Adresse ungültig, Schlüssel wird ersetzt | Reiter „Wassertemperatur“: Feldfehler, Passwortfeld für neuen Schlüssel; „Einstellungen speichern“ fehlt, die Speicherleiste nennt den Grund (Entscheidung 15). Figma angepasst am 08.12.2026 (Entscheidung Carsten): Hilfetext und Beschriftung am Zugangsschlüssel wie bei 01b; kein Fehlerzustand „Schlüssel fehlt“ |
 | 04 · Konflikt beim Speichern | Abweichende Felder mit Entscheidung je Feld, „Abgleich bestätigen“ |
 | 05 · Ohne Schreibrecht | „Wetter ansehen“, alles schreibgeschützt |
 | 06 · Smartphone | 390 px; Auswahlfeld „Wetter-Bereiche“ statt Reitern (wie im Live-Studio) |
-| 07 · Ältere Version | Ältere Variante gewählt (in Figma noch „App 2.1.0 bis vor 3.0.0“; dort wirkt kein Wetter-Feld, Beschriftung auf „App 3.0.0 bis vor 4.0.0“ ändern, siehe Entscheidung 18): gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| 07 · Ältere Version | „App 3.0.0 bis vor 4.0.0“ gewählt (Entscheidung 18; Schalter mit „Wirkt erst ab App 4.0.2.“): gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 | Dialog · Zugangsschlüssel entfernen | Bestätigung mit destruktiver Primäraktion |
 | Notiz | „Bedienung und Barrierefreiheit“ |
 | Icon-Vorschläge · App-Module (Tabler) | Gruppe „Reiter“ mit Icons für die Reiter; 17 Modul-Icons als lokale Komponenten `SVA Studio/Icon/<name> (Vorschlag)`; vor Umsetzung in die Komponentenbibliothek übernehmen |

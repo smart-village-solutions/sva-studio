@@ -5,7 +5,7 @@
 - [ ] 0.1 Prüfen, ob `add-app-configuration-module-contract` (Feldregister mit `document`, Rechte je Feld, `rejected`/`invalid`, Listenfelder) und ADR-073 umgesetzt sind; sonst zuerst umsetzen.
 - [ ] 0.2 Prüfen, ob `add-app-weather-configuration` und das Listenfeld aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
 - [ ] 0.3 Offene Fragen aus `design.md` bestätigen lassen, insbesondere `categoryIds`, Grenze 50 für `limit` und Konfliktentscheidungen je Kachel und Schlüssel mit Daniel.
-- [ ] 0.4 Figma-Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.0 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version ab 4.0.0“; wie Wetter Aufgabe 0.6) (Korrektur Review, Carsten, 08.12.2026).
+- [x] 0.4 Figma-Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.0 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version ab 4.0.0“; wie Wetter Aufgabe 0.6) (Korrektur Review, Carsten, 08.12.2026).
 
 ## 1. Vertrag und Abgleich (`packages/sva-mainserver`)
 
@@ -48,7 +48,7 @@
 
 - [ ] 3.1 `appModuleVouchers: '/app-configuration/modules/vouchers'`; Bindings wie `appModuleWeather`.
 - [ ] 3.2 `vouchers.appConfiguration.read` in `appModules.requiredAnyPermissions` aufnehmen.
-- [ ] 3.3 Breadcrumbs „Anwendungen / App / Module“ › „Gutschein“; Seitenleiste bleibt auf „Module“.
+- [ ] 3.3 Breadcrumbs „Anwendungen / App / Module“ › „Gutscheine“; Seitenleiste bleibt auf „Module“.
 - [ ] 3.4 Kachel „Gutscheine“ (Icon `ticket`) auf der Übersicht verlinken, nur bei aktivem Plugin und Leserecht.
 - [ ] 3.5 Tests: `breadcrumbs.test.ts`, `app-route-bindings.test.tsx`, `packages/routing/src/app.routes.test.tsx`; Rolle nur mit `vouchers.appConfiguration.read` sieht „Module“ und nur die Kachel „Gutscheine“; Direktaufruf ohne Recht oder bei inaktivem Plugin abgewiesen.
 

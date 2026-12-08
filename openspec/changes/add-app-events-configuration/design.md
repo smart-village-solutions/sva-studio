@@ -61,7 +61,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Events“**: https:
 | 03 · Veranstaltung melden · Link | Hinweistext, Button „Über der Liste“, Beschriftung, Ziel „Link öffnen“ mit Link |
 | 04 · Veranstaltung melden · Formular | Button „Unten, schwebend“, Ziel „Formular in der App“ mit Einleitung |
 | Smartphone | Auswahlfeld „Event-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter „Liste und Kalender“ |
-| Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt (Figma; Spec-Beispiel jetzt „App 4.0.3 bis vor 5.0.0“, siehe offene Frage 5): gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| Ältere Version | „App 4.0.3 bis vor 5.0.0“ gewählt (offene Frage 5; „Weitere Inhalte im Kalender“ mit „Wirkt erst ab App 5.0.0.“): gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 
 Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter“ (04).
 
@@ -176,4 +176,4 @@ Texte unter `interfaces.appConfiguration.events.*` in DE und EN.
 2. `genericItemEventSources` hier bearbeiten? **Annahme: nur anzeigen.** Begründung: Die Liste wirkt auch auf Startseitenblock und Widget, die Einträge brauchen mandantenspezifische `genericType`-, `filterTypes`- und `filterStatuses`-Werte, für die es im Studio keine Auswahl gibt, und das Feld wirkt erst ab App 5.0.0. Bestätigung durch Philipp offen.
 3. Menüpunkt „Events“ oder „Veranstaltungen“? **Annahme: „Events“ wie im Ticket.**
 4. Soll „Kein Button“ `formIntroText` wirklich entfernen oder behalten? **Annahme: entfernen** (kein Verbraucher ohne Button). Bestätigung durch Philipp offen (Korrektur Review, Carsten, 08.12.2026).
-5. Frame „Ältere Version“ und Szenario „App 2.1.0 bis vor 3.0.0“: Alle Events-Felder wirken erst ab 3.1.1. Nach dem Vertrag (Entscheidung 7) zeigt die Seite für diese Variante nur den Versionshinweis und „In dieser App-Version gibt es diese Einstellungen noch nicht.“ statt schreibgeschützter Felder. Das Spec-Szenario nutzt jetzt „App 4.0.3 bis vor 5.0.0“, ein zweites Szenario zeigt den Hinweis für Varianten vor 3.1.1. **Annahme: Vertrag gilt**; Figma wird nachgezogen (Korrektur Review, Carsten, 08.12.2026).
+5. Frame „Ältere Version“ und Szenario „App 2.1.0 bis vor 3.0.0“: Alle Events-Felder wirken erst ab 3.1.1. Nach dem Vertrag (Entscheidung 7) zeigt die Seite für diese Variante nur den Versionshinweis und „In dieser App-Version gibt es diese Einstellungen noch nicht.“ statt schreibgeschützter Felder. Das Spec-Szenario nutzt jetzt „App 4.0.3 bis vor 5.0.0“, ein zweites Szenario zeigt den Hinweis für Varianten vor 3.1.1. **Erledigt:** Vertrag gilt, Figma angepasst am 08.12.2026.

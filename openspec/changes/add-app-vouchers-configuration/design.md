@@ -50,7 +50,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Gutschein“**: htt
 | 02 · Kachel mit anderem Ziel | Reiter einer Kachel, die nicht zur Gutscheinliste führt: Info-Hinweis, nur anzeigen |
 | 03 · Keine Kacheln | Datei `voucherHome` fehlt: Hinweis nach dem Vertrag, keine Reiter |
 | Smartphone | Auswahlfeld „Gutschein-Kacheln“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter die Kachel „Alle Gutscheine“ |
-| Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| Ältere Version | „App 4.0.0 bis vor 5.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 
 Hinweis zum Frame „Ältere Version“: Der Bereich 2.1.0 bis vor 3.0.0 liegt unter der Mindest-App-Version 4.0.0. Nach dem Vertrag zeigt die Seite dafür nur den Versionshinweis und „In dieser App-Version gibt es diese Einstellungen noch nicht.“ Der Frame braucht ein Beispiel ab 4.0.0 (siehe Risiken).
 
@@ -108,7 +108,7 @@ Detailseite `/app-configuration/modules/vouchers`, Formular `-vouchers-form.tsx`
 ## Risiken / Trade-offs
 
 - Abgleich je Schlüssel bei gleicher Struktur nutzt die Ausnahme „Listen mit fester Struktur“ des Vertrags; Konfliktentscheidungen adressieren `voucherTiles[index].key`.
-- Mindest-App-Version 4.0.0: Varianten für ältere Apps bleiben komplett schreibgeschützt. Der Figma-Frame „Ältere Version“ zeigt 2.1.0 bis vor 3.0.0 und passt damit nicht mehr; er wird auf „App 4.0.0 bis vor 5.0.0“ umgestellt (Aufgabe 0.4).
+- Mindest-App-Version 4.0.0: Varianten für ältere Apps bleiben komplett schreibgeschützt. Der Figma-Frame „Ältere Version“ zeigt „App 4.0.0 bis vor 5.0.0“ (Figma angepasst am 08.12.2026, Aufgabe 0.4).
 - Grenze 50 für `limit` ist eine Annahme; Bestandswerte darüber bleiben erhalten, lassen sich aber nur nach unten ändern.
 - Ändern des Screenreader-Texts kann die persönliche Anordnung in der App zurücksetzen; das Studio weist darauf hin, kann es aber nicht verhindern.
 - `accessibilityLabel` als Pflicht nur für geänderte Kacheln lässt Bestandskacheln ohne Label bestehen; Barrierefreiheit verbessert sich erst bei der nächsten Bearbeitung.

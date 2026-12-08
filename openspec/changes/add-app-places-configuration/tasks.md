@@ -48,7 +48,7 @@
 
 ## 4. Oberfläche
 
-- [ ] 4.1 `-places-form.tsx` nach Figma-Seite „App · Orte“ (Frames 01–03; Frame 04 nur nach Anpassung, siehe `design.md`) und `design.md` → „Oberfläche“; Komponenten ausschließlich aus `@sva/studio-ui-react`. Das allgemeine Formular `-form.tsx` zeigt die Orte-Felder nicht.
+- [ ] 4.1 `-places-form.tsx` nach Figma-Seite „App · Orte“ (Frames 01–04) und `design.md` → „Oberfläche“; Komponenten ausschließlich aus `@sva/studio-ui-react`. Das allgemeine Formular `-form.tsx` zeigt die Orte-Felder nicht.
 - [ ] 4.2 Zustand „Nicht festgelegt“: Schalter eingeschaltet, Badge, Hinweis, dass die App ohne Angabe beides anzeigt; Zustand `null` und `unsupported` nach `design.md` → „Feldzustände“.
 - [ ] 4.3 Rückkehr in die Ausgangsstellung entfernt die Änderung aus `changes`.
 - [ ] 4.4 Texte unter `interfaces.appConfiguration.places.*` in `apps/sva-studio-react/src/i18n/resources/de/interfaces.resources.ts` und `en/…`.

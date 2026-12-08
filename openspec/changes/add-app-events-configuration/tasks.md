@@ -4,7 +4,7 @@
 
 - [ ] 0.1 Prüfen, ob `add-app-configuration-module-contract`, `add-app-weather-configuration` und der Tab-Aufbau aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
-- [ ] 0.3 Figma Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.3 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version auf der Seite „Events““; wie Wetter Aufgabe 0.6; `design.md`, offene Frage 5) (Korrektur Review, Carsten, 08.12.2026).
+- [x] 0.3 Figma Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.3 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version auf der Seite „Events““; wie Wetter Aufgabe 0.6; `design.md`, offene Frage 5) (Korrektur Review, Carsten, 08.12.2026).
 - [ ] 0.9 Plugin `events`: Actions `events.appConfiguration.read` / `.update` ergänzen; Felder aus dem Feldregister (`design.md`) mit Plugin, Actions und Mindest-App-Version ins gemeinsame Register eintragen.
 
 ## 1. Verträge und Abgleich (Studio-Paket `packages/sva-mainserver`)

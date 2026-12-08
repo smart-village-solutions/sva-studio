@@ -53,9 +53,9 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Nachrichten“**: h
 | 03 · Eigenes Datumsformat | Bestandswert außerhalb der Auswahl: „Eigenes Format: …“, bleibt erhalten; zweites Format nicht festgelegt |
 | 04 · Keine Bereiche festgelegt | `categoriesNews` fehlt: Badge „Nicht festgelegt“, Erklärung, was die App ohne Angabe zeigt, „Ersten Bereich anlegen“ |
 | Smartphone | Auswahlfeld „Nachrichten-Bereiche“ statt Reitern (wie im Live-Studio, z. B. Abfallkalender „Abfallmanagement-Bereiche“), darunter der Bereich „Nachrichtenbereiche“ |
-| Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
+| Ältere Version | „App 2.1.0 bis vor 3.0.0“ gewählt: gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, Hilfetexte mit „Wirkt erst ab App 5.0.0.“ bzw. „Wirkt erst ab App 3.2.6.“, keine Aktionen und kein Speichern |
 
-Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (03) und „App · Wetter“ (04). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Nachrichten“, Icon `news`). Die Figma-Frames zeigen noch nicht die Korrekturen vom 08.12.2026 (Reiter-Icons, optionaler Button-Text, Konflikt der Liste); maßgeblich ist bei Abweichung dieser Entwurf.
+Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (03) und „App · Wetter“ (04). Modul-Übersicht: Frame 00 der Seite „App · Wetter“ (Kachel „Nachrichten“, Icon `news`). Figma angepasst am 08.12.2026: Reiter-Icons `eye` / `category`, „Button-Text (optional)“ und Hinweise zur Mindest-App-Version im Frame „Ältere Version“. Einen eigenen Frame zum Konflikt der Liste gibt es nicht; er folgt Frame 04 der Seite „App · Wetter“ mit nur „Stand im Mainserver“. Maßgeblich ist bei Abweichung dieser Entwurf.
 
 ## Entscheidungen
 
@@ -168,4 +168,4 @@ Texte unter `interfaces.appConfiguration.news.*` in DE und EN.
 3. Welche Datumsformate werden angeboten? **Annahme: die drei aus Entscheidung 2.**
 4. Werden Nachrichtenbereiche hier gepflegt oder unter Navigation/Startseite? **Annahme: hier, weil sie die Struktur des Moduls sind.**
 5. An Philipp (Korrektur Review, Carsten, 08.12.2026): Passt Annahme 4 zu #2188 („Menü-/Startseitenverlinkungen bleiben bei Navigation bzw. Startseite“), obwohl `categoriesNews` Startseitenblöcke erzeugt? **Annahme: ja, Pflege hier; die Startseite verweist nur darauf.**
-6. Reiter-Icons `eye` und `category` (Entscheidung 11) in Figma übernehmen und von Philipp bestätigen lassen. **Annahme: so.**
+6. Reiter-Icons `eye` und `category` (Entscheidung 11) von Philipp bestätigen lassen. In Figma übernommen am 08.12.2026. **Annahme: so.**

@@ -6,7 +6,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Kachel
 
 ## What Changes
 
-- Neue Detailseite **Anwendungen → App → Module → Gutschein** (`/app-configuration/modules/vouchers`), gestaltet nach der Figma-Seite **„App · Gutschein“**.
+- Neue Detailseite **Anwendungen → App → Module → Gutscheine** (`/app-configuration/modules/vouchers`), gestaltet nach der Figma-Seite **„App · Gutschein“**.
 - Bearbeitet wird die eigene Datei **`voucherHome`** (Wurzel ist eine Liste), nicht `globalSettings`. Gutschein ist das erste Modul mit eigenem Dokumenttyp: `voucherHome` wird neu als Dokumenttyp mit Liste als Wurzel eingeführt, mit eigenen Lese-, Save- und Konfliktschemas über das Feldregister aus `add-app-configuration-module-contract`.
 - Je Kachel ein Reiter; im Reiter die Felder der Kachel: Kachelbild (`tile`), Text für Screenreader (`accessibilityLabel`), Titel der Gutscheinliste (`params.title`), Bild der Gutschein-Startseite nach Anmeldung (`params.headerImage`), Kategorie-Auswahl anzeigen (`params.showFilter`), Höchstzahl angezeigter Gutscheine (`params.queryVariables.limit`), Sortierung (`params.queryVariables.order`). Kacheln anlegen, entfernen und umsortieren ist im Studio nicht vorgesehen.
 - `routeName`, `params.query`, `params.queryVariables.categoryId`, `params.queryVariables.categoryIds`, `params.skipResourceFilters` und unbekannte Schlüssel werden angezeigt bzw. erhalten, nicht bearbeitet.

@@ -96,7 +96,7 @@ Allgemeine Regeln (Register, Rechte je Feld, `rejected`/`invalid`, Feldzustände
 - **Eigene Schemas** aus dem Register: Lesen `voucherTiles` als Liste mit `{ origin, editable, target, tile, accessibilityLabel, title, headerImage, showFilter, limit, order, categoryId, categoryCount }`; `origin` ist der Index im geladenen Stand, `target`, `categoryId` und `categoryCount` nur lesend. Save und Konflikt enthalten nur geänderte Schlüssel je `origin`.
 - **Abgleich für Listenwurzel:** Struktur vergleichen (Anzahl, Reihenfolge, Kennung je Index nach Entscheidung 3). Gleich und Kennungen eindeutig → nur geänderte Schlüssel an ihrem Index schreiben, Konflikt je Schlüssel. Ungleich oder Kennung nicht eindeutig → normale Listenregel: Konflikt nur, wenn sich die Liste seit dem Laden im Mainserver geändert hat, dann nur `mainserver` (Korrektur Review, Carsten, 08.12.2026). Unveränderte Kacheln und Schlüssel bleiben wertgleich, nicht byte-gleich (Vertrag Entscheidung 8; Korrektur Review, Carsten, 08.12.2026).
 - **Wurzel** kein Array, `null` oder doppelter Schlüssel → nicht lesbare Datei nach dem Vertrag, kein Write.
-- **Gründe für `rejected`:** `forbiddenField`, `foreignDocument`, `pluginInactive`, `belowMinAppVersion`, `listConflict` (Vertrag); modulspezifisch `tileNotEditable`.
+- **Gründe für `rejected`:** alle Gründe des Vertrags (Entscheidung 5, darunter `invalidOrigin`); modulspezifisch `tileNotEditable`.
 - **Rechte:** Felder von `voucherHome` sind nur mit Plugin `vouchers` aktiv und `vouchers.appConfiguration.read` (Lesen) bzw. zusätzlich `.update` erlaubt. Rechte von `application-workspace` oder anderen Modulen (z. B. `weather.appConfiguration.*`) geben `voucherHome` nicht frei; Gutschein-Rechte geben `globalSettings` nicht frei.
 - **Plugin-Rechte:** `packages/plugin-vouchers/src/plugin.tsx` vergibt die Plugin-Rechte heute nur an `system_admin` (Z. 49). Die neuen Actions werden dort ergänzt, in der Rollenverwaltung angezeigt und standardmäßig nur `system_admin` zugeordnet.
 - **Navigation:** `vouchers.appConfiguration.read` steht in `appModules.requiredAnyPermissions`.
@@ -108,7 +108,7 @@ Detailseite `/app-configuration/modules/vouchers`, Formular `-vouchers-form.tsx`
 ## Risiken / Trade-offs
 
 - Abgleich je Schlüssel bei gleicher Struktur nutzt die Ausnahme „Listen mit fester Struktur“ des Vertrags; Konfliktentscheidungen adressieren `voucherTiles[index].key`.
-- Mindest-App-Version 4.0.0: Varianten für ältere Apps bleiben komplett schreibgeschützt. Der Figma-Frame „Ältere Version“ zeigt 2.1.0 bis vor 3.0.0 und passt damit nicht mehr; er muss auf ein Beispiel ab 4.0.0 umgestellt werden.
+- Mindest-App-Version 4.0.0: Varianten für ältere Apps bleiben komplett schreibgeschützt. Der Figma-Frame „Ältere Version“ zeigt 2.1.0 bis vor 3.0.0 und passt damit nicht mehr; er wird auf „App 4.0.0 bis vor 5.0.0“ umgestellt (Aufgabe 0.4).
 - Grenze 50 für `limit` ist eine Annahme; Bestandswerte darüber bleiben erhalten, lassen sich aber nur nach unten ändern.
 - Ändern des Screenreader-Texts kann die persönliche Anordnung in der App zurücksetzen; das Studio weist darauf hin, kann es aber nicht verhindern.
 - `accessibilityLabel` als Pflicht nur für geänderte Kacheln lässt Bestandskacheln ohne Label bestehen; Barrierefreiheit verbessert sich erst bei der nächsten Bearbeitung.

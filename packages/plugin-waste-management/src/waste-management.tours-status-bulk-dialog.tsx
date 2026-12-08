@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type {
-  WasteTourStatus,
-  WasteTourStatusBulkUpdateInput,
+import {
+  wasteTourStatusBulkLimit,
+  type WasteTourStatus,
+  type WasteTourStatusBulkUpdateInput,
 } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { wasteTourStatusBulkLimit } from '@sva/waste-management-contracts';
 import {
   Button,
   Dialog,
@@ -16,7 +16,7 @@ import {
   Select,
   StudioField,
 } from '@sva/studio-ui-react';
-
+import { WasteTourPublicationHint } from './waste-management.tours-tour-fields.js';
 import type { WasteTourStatusUpdateResult } from './waste-management.tours.status-mutation.js';
 
 type StatusTarget = '' | WasteTourStatus | 'today' | 'clear';
@@ -168,6 +168,7 @@ const WasteToursStatusBulkForm = ({
         saving={saving}
         onTargetChange={onTargetChange}
       />
+      <WasteTourPublicationHint visible={target === 'published'} pt={pt} />
       <WasteToursStatusFeedback exceedsLimit={exceedsLimit} error={error} />
       <DialogFooter>
         <Button type="button" variant="secondary" disabled={saving} onClick={onCancel}>

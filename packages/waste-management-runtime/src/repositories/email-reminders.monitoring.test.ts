@@ -91,17 +91,75 @@ describe('email monitoring privacy projection', () => {
   });
 
   it('filters rows and total with the same active-address predicate and ignores foreign detail selections', async () => {
-    const execute = vi.fn()
+    const execute = vi
+      .fn()
       .mockResolvedValueOnce({ rows: [{ total: 0, activeTotal: 3 }] })
       .mockResolvedValueOnce({ rows: [] });
-    const data = await loadWasteEmailMonitoring({ execute }, {
-      page: 1, pageSize: 50, deliveryPage: 1, emailHash: 'sha256:fixture', subscriptionId: 'unmatched',
+    const data = await loadWasteEmailMonitoring(
+      { execute },
+      {
+        page: 1,
+        pageSize: 50,
+        deliveryPage: 1,
+        emailHash: 'sha256:fixture',
+        subscriptionId: 'unmatched',
+      }
+    );
+    expect(data).toMatchObject({
+      activeTotal: 3,
+      total: 0,
+      subscriptions: [],
+      deliveries: [],
+      deliveryTotal: 0,
     });
-    expect(data).toMatchObject({ activeTotal: 3, total: 0, subscriptions: [], deliveries: [], deliveryTotal: 0 });
     expect(execute).toHaveBeenCalledTimes(2);
     for (const [statement] of execute.mock.calls) {
       expect(statement.text).toContain("status = 'active' AND email_hash = $2");
       expect(statement.values[1]).toBe('sha256:fixture');
     }
+  });
+
+  it('loads the selected subscription by ID regardless of the overview page', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ id: 'target', email: 'fixture@example.invalid' }] })
+      .mockResolvedValueOnce({ rows: [{ total: 0 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const result = await loadWasteEmailMonitoring(
+      { execute },
+      {
+        page: 7,
+        pageSize: 25,
+        deliveryPage: 2,
+        view: 'detail',
+        subscriptionId: 'target',
+      }
+    );
+    expect(execute.mock.calls[0]?.[0]).toMatchObject({
+      text: expect.stringContaining('AND id = $5::uuid'),
+      values: [null, null, 1, 0, 'target'],
+    });
+    expect(execute.mock.calls[2]?.[0].values).toEqual(['target', 25, 25]);
+    expect(result.subscriptions).toEqual([
+      { id: 'target', maskedEmail: 'f*****e@e*************d' },
+    ]);
+  });
+
+  it('does not read delivery history for an unmatched detail in exact address search', async () => {
+    const execute = vi.fn().mockResolvedValueOnce({ rows: [] });
+    const result = await loadWasteEmailMonitoring(
+      { execute },
+      {
+        page: 1,
+        pageSize: 25,
+        deliveryPage: 1,
+        view: 'detail',
+        subscriptionId: 'unmatched',
+        emailHash: 'sha256:fixture',
+        status: 'active',
+      }
+    );
+    expect(execute).toHaveBeenCalledOnce();
+    expect(result).toEqual({ subscriptions: [], total: 0, deliveries: [], deliveryTotal: 0 });
   });
 });

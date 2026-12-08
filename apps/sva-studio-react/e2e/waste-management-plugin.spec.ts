@@ -307,7 +307,9 @@ test.describe('waste management plugin', () => {
         path: testInfo.outputPath(`monitoring-list-${width}.png`),
         fullPage: true,
       });
-      await page.getByRole('button', { name: 'Versand ansehen' }).filter({ visible: true }).click();
+      await page.getByRole('link', { name: 'Versand ansehen' }).filter({ visible: true }).click();
+      await expect(page).toHaveURL(new RegExp(`subscriptionId=${subscription.id}`));
+      await expect(page.getByRole('table', { name: 'Abonnements' })).toHaveCount(0);
       await expect(
         page
           .getByText(
@@ -323,8 +325,10 @@ test.describe('waste management plugin', () => {
       });
       await page.getByText('Weitere Angaben für Rückfragen', { exact: true }).click();
       await expect(page.getByText(subscription.id, { exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Versand schließen' }).click();
-      await expect(page.getByRole('heading', { name: 'Abonnements', exact: true })).toBeFocused();
+      await page.getByRole('link', { name: 'Zurück zu den E-Mail-Abos' }).click();
+      await expect(
+        page.getByRole('link', { name: 'Versand ansehen' }).filter({ visible: true })
+      ).toBeFocused();
 
       const urlBeforeSearch = page.url();
       const searchRequest = page.waitForRequest(

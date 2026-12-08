@@ -16,6 +16,8 @@ geändert werden.
 2. Wählen Sie einzelne Touren über ihre Checkboxen oder mit `Alle gefilterten Touren auswählen` sämtliche Filtertreffer aus. Diese explizite Auswahl umfasst auch weitere Ergebnisseiten.
 3. Öffnen Sie `Status ändern`, wählen Sie bewusst `Entwurf`, `Veröffentlicht` oder `Archiviert` und bestätigen Sie die Änderung.
 
+Beim Veröffentlichen zeigt der Dialog die Wirkung für den öffentlichen Abfallkalender und die Smart Village App. Der Webkalender berücksichtigt gültige Termine für die zugeordneten Abholpunkte. Für die App folgt der Mainserver-Abgleich. Die Statusanzeige verlinkt bei entsprechendem Monitoring-Recht auch abgeschlossene und fehlgeschlagene Läufe.
+
 Die Auswahl bleibt bei Filterwechseln erhalten; die Oberfläche nennt deshalb zusätzlich ausgewählte Touren außerhalb des aktuellen Filters. Mit `Auswahl aufheben` kann sie vollständig verworfen werden. Die Statusänderung wird für alle ausgewählten Touren atomar gespeichert. Fehlt eine Tour oder schlägt das Speichern fehl, wird keine Tour geändert und die Auswahl bleibt für einen erneuten Versuch erhalten. Pro Änderung können höchstens 1.000 Touren ausgewählt werden.
 
 ## Fachliche Prüfung kennzeichnen
@@ -128,9 +130,11 @@ Die nach Status filterbare, in der Breite begrenzte Abo-Liste bündelt Empfänge
 
 Oberhalb der Tabelle steht die mandantenweite Kennzahl **Aktive E-Mail-Abos**. Tabellenfilter und Seitenwechsel ändern nur die gefilterte Trefferzahl. In der Spalte **E-Mail-Versand** hat der Bestätigungsauftrag eine eigene Statuszeile. Eine spätere Abfuhrerinnerung ändert diesen Status nicht.
 
+**Versand ansehen** öffnet die Detailansicht des gewählten Abos. Sie kann neu geladen werden. Der Rücklink führt zur vorherigen Listenseite mit dem gewählten Statusfilter. Eine exakte Adresssuche bleibt beim Wechsel zwischen Liste und Detail nur im offenen Studio-Tab erhalten. Die Adresse wird dabei nicht in die URL übernommen.
+
 Das Suchformular findet aktive Abos anhand einer vollständigen E-Mail-Adresse. Groß- und Kleinschreibung spielt dabei keine Rolle. Die Treffer bleiben maskiert, und die mandantenweite Kennzahl bleibt unabhängig von der Suche. Nach erfolgreicher Bestätigung kann das Abo in der Suche erscheinen. Abgelaufene und abgemeldete Abos erscheinen dort nicht.
 
-**Versand ansehen** setzt den Tastaturfokus in den Detailbereich; **Versand schließen** führt ihn in die Abo-Übersicht zurück. Die Tabellen bleiben während des Nachladens erhalten. Nach erfolgreichem Aktualisieren stammen die Anmeldezeitpunkte aus der neu geladenen Liste. Ist das ausgewählte Abo dort nicht mehr enthalten, erscheint ein Hinweis anstelle veralteter Zeitpunkte; die Nachrichtenauswahl und ihre Bedienelemente bleiben erhalten.
+**Versand ansehen** setzt den Tastaturfokus auf die Überschrift der Detailansicht. **Zurück zu den E-Mail-Abos** führt zur Liste zurück. Ist das zuletzt geöffnete Abo sichtbar, erhält dessen Link **Versand ansehen** den Fokus. Ansonsten erhält die Tabellenüberschrift den Fokus. Die Tabellen bleiben während des Nachladens erhalten. Die Anmeldezeitpunkte stammen aus dem Detailabruf des Abos. Ist das Abo nicht mehr verfügbar, erscheint ein entsprechender Hinweis.
 
 **Versand ansehen** öffnet die gespeicherten Bestätigungs- und Erinnerungsnachrichten des Abos mit erklärtem Versandstatus, gruppierten Zeitangaben, Anzahl der Versandversuche, Abfallart, Abholtermin und verständlichem Hinweis bei Versandproblemen. Abholtermine und Zeitangaben werden in der gewählten Studiosprache formatiert; Uhrzeiten erscheinen ohne Sekunden. Auf schmalen Bildschirmen nutzt die bestehende Tabelle ihre Kartenansicht. Beide Listen sind seitenweise abrufbar. **Aktualisieren** lädt den aktuellen Stand neu. Es gibt keine Bearbeitung, Löschung, erneuten Versand oder Offenlegung der vollständigen Adresse.
 

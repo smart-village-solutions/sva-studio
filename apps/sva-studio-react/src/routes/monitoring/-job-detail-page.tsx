@@ -27,6 +27,8 @@ import {
 
 type MonitoringJobDetailPageProps = Readonly<{
   jobId: string;
+  wasteOrigin?: 'waste-tools' | 'waste-sync';
+  wasteReturn?: Record<string, unknown>;
 }>;
 type JobDetail = ReturnType<typeof usePluginOperationJobDetail>['detail'];
 type MonitoringJob = NonNullable<JobDetail>;
@@ -329,7 +331,7 @@ const MonitoringJobHistoryCard = ({ job }: Readonly<{ job: MonitoringJob }>) => 
   </Card>
 );
 
-export const MonitoringJobDetailPage = ({ jobId }: MonitoringJobDetailPageProps) => {
+export const MonitoringJobDetailPage = ({ jobId, wasteOrigin, wasteReturn }: MonitoringJobDetailPageProps) => {
   const jobApi = usePluginOperationJobDetail(jobId);
   const job = jobApi.detail;
   const writeSummary = job ? extractMonitoringJobWriteSummary(job) : null;
@@ -343,6 +345,8 @@ export const MonitoringJobDetailPage = ({ jobId }: MonitoringJobDetailPageProps)
       <MonitoringJobDetailHeader
         key={jobId}
         jobId={jobId}
+        wasteOrigin={wasteOrigin}
+        wasteReturn={wasteReturn}
         statusLabel={statusLabel}
         statusTone={
           job?.status === 'failed' ? 'error' : job?.status === 'succeeded' ? 'success' : 'warning'

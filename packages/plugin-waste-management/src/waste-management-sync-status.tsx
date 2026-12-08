@@ -2,6 +2,7 @@ import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
 import { Button } from '@sva/studio-ui-react';
 import type { WasteMainserverSyncStatusRecord } from '@sva/waste-management-contracts';
 import { Link } from '@tanstack/react-router';
+import type { WasteManagementSearchParams } from './search-params.js';
 
 type PluginTranslation = (
   key: string,
@@ -49,6 +50,7 @@ type WasteManagementMainserverSyncStatusProps = Readonly<{
   loading: boolean;
   onStartSync: () => Promise<void>;
   pt: PluginTranslation;
+  returnSearch: WasteManagementSearchParams;
   starting: boolean;
   status: WasteMainserverSyncStatusRecord | null;
 }>;
@@ -70,11 +72,24 @@ const SyncStatusError = ({ pt }: Pick<WasteManagementMainserverSyncStatusProps, 
   </section>
 );
 
+const SyncJobLink = ({
+  id,
+  label,
+  returnSearch,
+}: { id: string; label: string; returnSearch: WasteManagementSearchParams }) => (
+  <Button asChild variant="secondary">
+    <Link to="/monitoring/jobs/$jobId" params={{ jobId: id }} search={{ from: 'waste-sync', wasteReturn: returnSearch }}>
+      {label}
+    </Link>
+  </Button>
+);
+
 const SyncStatusRunning = ({
   canOpenJobDetails,
   pt,
+  returnSearch,
   status,
-}: Pick<WasteManagementMainserverSyncStatusProps, 'canOpenJobDetails' | 'pt'> & {
+}: Pick<WasteManagementMainserverSyncStatusProps, 'canOpenJobDetails' | 'pt' | 'returnSearch'> & {
   status: WasteMainserverSyncStatusRecord;
 }) => {
   const activeJob = status.activeJob;
@@ -103,11 +118,7 @@ const SyncStatusRunning = ({
           </p>
         </div>
         {canOpenJobDetails ? (
-          <Button asChild variant="secondary">
-            <Link to="/monitoring/jobs/$jobId" params={{ jobId: activeJob.id }}>
-              {pt('page.syncStatus.openJob')}
-            </Link>
-          </Button>
+          <SyncJobLink id={activeJob.id} label={pt('page.syncStatus.openJob')} returnSearch={returnSearch} />
         ) : null}
       </div>
     </section>
@@ -115,9 +126,11 @@ const SyncStatusRunning = ({
 };
 
 const SyncStatusClean = ({
+  canOpenJobDetails,
   pt,
+  returnSearch,
   status,
-}: Pick<WasteManagementMainserverSyncStatusProps, 'pt'> & {
+}: Pick<WasteManagementMainserverSyncStatusProps, 'canOpenJobDetails' | 'pt' | 'returnSearch'> & {
   status: WasteMainserverSyncStatusRecord;
 }) => {
   const lastFinishedAt = formatFinishedAt(status.lastSuccessfulSync?.finishedAt);
@@ -129,19 +142,47 @@ const SyncStatusClean = ({
           ? pt('page.syncStatus.cleanWithDate', { date: lastFinishedAt })
           : pt('page.syncStatus.cleanText')}
       </p>
+      {canOpenJobDetails && status.lastSuccessfulSync ? (
+        <div className="mt-3">
+          <SyncJobLink
+            id={status.lastSuccessfulSync.id}
+            label={pt('page.syncStatus.openLastSuccess')}
+            returnSearch={returnSearch}
+          />
+        </div>
+      ) : null}
     </section>
   );
 };
 
+const SyncAttemptLinks = ({
+  pt,
+  returnSearch,
+  status,
+}: Pick<WasteManagementMainserverSyncStatusProps, 'pt' | 'returnSearch'> & {
+  status: WasteMainserverSyncStatusRecord;
+}) => {
+  const { latestAttempt, lastSuccessfulSync } = status;
+  const links = [
+    { id: latestAttempt?.id, label: pt('page.syncStatus.openLatestAttempt') },
+    { id: lastSuccessfulSync?.id, label: pt('page.syncStatus.openLastSuccess') },
+  ];
+  return links
+    .filter(({ id }, index) => id && (index === 0 || id !== latestAttempt?.id))
+    .map(({ id, label }) => id && <SyncJobLink key={id} id={id} label={label} returnSearch={returnSearch} />);
+};
+
 const SyncStatusActionable = ({
+  canOpenJobDetails,
   canRunMainserverSync,
   onStartSync,
   pt,
+  returnSearch,
   starting,
   status,
 }: Pick<
   WasteManagementMainserverSyncStatusProps,
-  'canRunMainserverSync' | 'onStartSync' | 'pt' | 'starting'
+  'canOpenJobDetails' | 'canRunMainserverSync' | 'onStartSync' | 'pt' | 'returnSearch' | 'starting'
 > & { status: WasteMainserverSyncStatusRecord }) => {
   const isUnknown = status.sourceState === 'unknown';
   const latestAttemptFailed = status.latestAttempt?.status === 'failed';
@@ -184,16 +225,21 @@ const SyncStatusActionable = ({
             <p className="mt-2 text-sm font-medium">{pt('page.syncStatus.permissionRequired')}</p>
           ) : null}
         </div>
-        {canRunMainserverSync ? (
-          <Button
-            type="button"
-            variant={isUnknown ? 'secondary' : 'primary'}
-            disabled={starting}
-            onClick={() => void onStartSync()}
-          >
-            {pt(starting ? 'page.syncStatus.startingAction' : 'page.syncStatus.startAction')}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {canOpenJobDetails && (
+            <SyncAttemptLinks pt={pt} returnSearch={returnSearch} status={status} />
+          )}
+          {canRunMainserverSync ? (
+            <Button
+              type="button"
+              variant={isUnknown ? 'secondary' : 'primary'}
+              disabled={starting}
+              onClick={() => void onStartSync()}
+            >
+              {pt(starting ? 'page.syncStatus.startingAction' : 'page.syncStatus.startAction')}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </section>
   );
@@ -204,26 +250,10 @@ export const WasteManagementMainserverSyncStatus = (
 ) => {
   if (props.loading && !props.status) return <SyncStatusLoading pt={props.pt} />;
   if (props.error || !props.status) return <SyncStatusError pt={props.pt} />;
-  if (props.status.activeJob) {
-    return (
-      <SyncStatusRunning
-        canOpenJobDetails={props.canOpenJobDetails}
-        pt={props.pt}
-        status={props.status}
-      />
-    );
+  const available = { ...props, status: props.status };
+  if (available.status.activeJob) return <SyncStatusRunning {...available} />;
+  if (available.status.sourceState === 'clean' && available.status.latestAttempt?.status !== 'failed') {
+    return <SyncStatusClean {...available} />;
   }
-  const latestAttemptFailed = props.status.latestAttempt?.status === 'failed';
-  if (props.status.sourceState === 'clean' && !latestAttemptFailed) {
-    return <SyncStatusClean pt={props.pt} status={props.status} />;
-  }
-  return (
-    <SyncStatusActionable
-      canRunMainserverSync={props.canRunMainserverSync}
-      onStartSync={props.onStartSync}
-      pt={props.pt}
-      starting={props.starting}
-      status={props.status}
-    />
-  );
+  return <SyncStatusActionable {...available} />;
 };

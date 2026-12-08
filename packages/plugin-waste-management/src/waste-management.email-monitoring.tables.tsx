@@ -1,28 +1,33 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Button, StudioDataTable } from '@sva/studio-ui-react';
+import {
+  Button,
+  StudioDataTable,
+  StudioErrorState,
+  StudioLoadingState,
+} from '@sva/studio-ui-react';
+import { Link } from '@tanstack/react-router';
 import type {
   WasteEmailMonitoringOverview,
-  WasteEmailSubscriptionSummary,
+  WasteEmailSubscriptionStatus,
 } from '@sva/waste-management-contracts';
 import {
+  EmailMonitoringSubscriptionSummary,
   emailMonitoringSubscriptionColumns,
   emailMonitoringDeliveryColumns,
-  formatEmailMonitoringTimestamp,
   type EmailMonitoringTranslate,
 } from './waste-management.email-monitoring.columns.js';
 import { defaultWastePageSize } from './pagination-search-params.js';
 
 export const emailMonitoringPageSize = defaultWastePageSize;
+type MonitoringListSearch = {
+  page: number;
+  status?: WasteEmailSubscriptionStatus;
+};
 type TableProps = {
   data: WasteEmailMonitoringOverview;
   loading: boolean;
   pt: EmailMonitoringTranslate;
-  selected: WasteEmailSubscriptionSummary | null;
-  page: number;
-  deliveryPage: number;
-  onSelect: (row: WasteEmailSubscriptionSummary | null) => void;
-  onPage: (page: number) => void;
-  onDeliveryPage: (page: number) => void;
+  listSearch: MonitoringListSearch;
 };
 const tableLabels = (pt: EmailMonitoringTranslate) => ({
   selectionColumn: pt('emailMonitoring.select'),
@@ -59,81 +64,162 @@ const Pagination = ({
     </div>
   );
 };
-const SubscriptionTable = ({ pt, data, loading, selected, onSelect, page, onPage }: TableProps) => (
-  <StudioDataTable
-    selectionMode="none"
-    sorting={{ mode: 'disabled' }}
-    ariaLabel={pt('emailMonitoring.subscriptions')}
-    caption={pt('emailMonitoring.subscriptions')}
-    labels={tableLabels(pt)}
-    data={data.subscriptions}
-    isLoading={loading}
-    loadingState={pt('emailMonitoring.loading')}
-    keepToolbarWhileLoading
-    columns={emailMonitoringSubscriptionColumns(pt)}
-    getRowId={(row) => row.id}
-    emptyState={<p>{pt('emailMonitoring.empty')}</p>}
-    rowActions={(row) => (
-      <Button
-        variant="secondary"
-        aria-pressed={row.id === selected?.id}
-        onClick={() => onSelect(row)}
-      >
-        {pt('emailMonitoring.select')}
-      </Button>
-    )}
-    footer={<Pagination page={page} total={data.total} onPage={onPage} pt={pt} />}
-  />
-);
-const DeliveryTable = ({
+export const EmailMonitoringSubscriptionTable = ({
   pt,
   data,
-  selected,
-  onSelect,
-  deliveryPage,
-  onDeliveryPage,
-}: TableProps & { selected: WasteEmailSubscriptionSummary }) => {
+  loading,
+  listSearch,
+  onPage,
+  returnToSubscription,
+}: TableProps & { onPage: (page: number) => void; returnToSubscription?: string }) => {
   const heading = useRef<HTMLHeadingElement>(null);
-  const currentSubscription = data.subscriptions.find((row) => row.id === selected.id);
+  const section = useRef<HTMLElement>(null);
+  const focusedReturn = useRef(false);
+  useLayoutEffect(() => {
+    if (returnToSubscription && !loading && !focusedReturn.current) {
+      focusedReturn.current = true;
+      const link = Array.from(
+        section.current?.querySelectorAll<HTMLAnchorElement>('a[data-subscription-id]') ?? []
+      ).find(
+        (element) =>
+          element.dataset.subscriptionId === returnToSubscription && !element.closest('.hidden')
+      );
+      (link ?? heading.current)?.focus();
+    }
+  }, [returnToSubscription, loading]);
+  return (
+    <section ref={section} className="space-y-3">
+      <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
+        {pt('emailMonitoring.subscriptions')}
+      </h2>
+      <StudioDataTable
+        selectionMode="none"
+        sorting={{ mode: 'disabled' }}
+        ariaLabel={pt('emailMonitoring.subscriptions')}
+        caption={pt('emailMonitoring.subscriptions')}
+        labels={tableLabels(pt)}
+        data={data.subscriptions}
+        isLoading={loading}
+        loadingState={pt('emailMonitoring.loading')}
+        keepToolbarWhileLoading
+        columns={emailMonitoringSubscriptionColumns(pt)}
+        getRowId={(row) => row.id}
+        emptyState={<p>{pt('emailMonitoring.empty')}</p>}
+        rowActions={(row) => (
+          <Button asChild variant="secondary">
+            <Link
+              data-subscription-id={row.id}
+              to="/plugins/waste-management/email-monitoring"
+              search={{ ...listSearch, subscriptionId: row.id }}
+            >
+              {pt('emailMonitoring.select')}
+            </Link>
+          </Button>
+        )}
+        footer={<Pagination page={listSearch.page} total={data.total} onPage={onPage} pt={pt} />}
+      />
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        {pt('emailMonitoring.deliverySummaryNotice')}
+      </p>
+    </section>
+  );
+};
+
+const EmailMonitoringTechnicalDetails = ({
+  subscriptionId,
+  pt,
+}: { subscriptionId: string; pt: EmailMonitoringTranslate }) => (
+  <details className="text-sm text-muted-foreground">
+    <summary className="cursor-pointer font-medium">
+      {pt('emailMonitoring.technicalDetails')}
+    </summary>
+    <p className="mt-2 max-w-3xl">{pt('emailMonitoring.timingNotice')}</p>
+    <p className="mt-2">{pt('emailMonitoring.subscriptionId')}</p>
+    <code className="break-all">{subscriptionId}</code>
+  </details>
+);
+
+const EmailMonitoringDetailHeader = ({
+  listSearch,
+  maskedEmail,
+  onRetry,
+  pt,
+  subscriptionId,
+}: Pick<TableProps, 'listSearch' | 'pt'> & {
+  maskedEmail?: string;
+  onRetry: () => void;
+  subscriptionId: string;
+}) => {
+  const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus();
-  }, [selected.id]);
+  }, [subscriptionId]);
   return (
-    <section className="space-y-3" aria-label={pt('emailMonitoring.deliveries')}>
+    <>
+      <nav aria-label={pt('emailMonitoring.subscriptions')}>
+        <Link
+          className="text-sm font-medium text-primary hover:underline"
+          to="/plugins/waste-management/email-monitoring"
+          search={listSearch}
+        >
+          {pt('emailMonitoring.backToSubscriptions')}
+        </Link>
+      </nav>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           ref={heading}
           tabIndex={-1}
           className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]"
         >
-          {pt('emailMonitoring.deliveries')} ·{' '}
-          {currentSubscription?.maskedEmail ?? selected.maskedEmail}
+          {pt('emailMonitoring.deliveries')}
+          {maskedEmail ? ` · ${maskedEmail}` : ''}
         </h2>
-        <Button variant="secondary" onClick={() => onSelect(null)}>
-          {pt('emailMonitoring.close')}
+        <Button type="button" variant="secondary" onClick={onRetry}>
+          {pt('emailMonitoring.refresh')}
         </Button>
       </div>
+    </>
+  );
+};
+
+export const EmailMonitoringDeliveryTable = ({
+  pt,
+  data,
+  subscriptionId,
+  listSearch,
+  loading,
+  error,
+  onRetry,
+  deliveryPage,
+  onDeliveryPage,
+}: TableProps & {
+  subscriptionId: string;
+  deliveryPage: number;
+  onDeliveryPage: (page: number) => void;
+  error: string | null;
+  onRetry: () => void;
+}) => {
+  const currentSubscription = data.subscriptions.find((row) => row.id === subscriptionId);
+  return (
+    <section className="space-y-3" aria-label={pt('emailMonitoring.deliveries')}>
+      <EmailMonitoringDetailHeader
+        listSearch={listSearch}
+        maskedEmail={currentSubscription?.maskedEmail}
+        onRetry={onRetry}
+        pt={pt}
+        subscriptionId={subscriptionId}
+      />
+      {error && <StudioErrorState onRetry={onRetry}>{pt(error)}</StudioErrorState>}
+      {loading && !currentSubscription && (
+        <StudioLoadingState>{pt('emailMonitoring.loading')}</StudioLoadingState>
+      )}
       {currentSubscription ? (
-        <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-3">
-          {(['createdAt', 'activatedAt', 'unsubscribedAt'] as const).map((key, i) => (
-            <div key={key}>
-              <dt className="text-muted-foreground">
-                {pt(`emailMonitoring.${['created', 'activated', 'unsubscribed'][i]}`)}
-              </dt>
-              <dd className="mt-1 font-medium">
-                {formatEmailMonitoringTimestamp(
-                  currentSubscription[key],
-                  pt('emailMonitoring.unavailable')
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
+        <EmailMonitoringSubscriptionSummary subscription={currentSubscription} pt={pt} />
+      ) : !loading && !error ? (
         <p className="text-sm text-muted-foreground">
           {pt('emailMonitoring.subscriptionUnavailable')}
         </p>
-      )}
+      ) : null}
       <p className="text-sm text-muted-foreground">{pt('emailMonitoring.deliveryNotice')}</p>
       <StudioDataTable
         selectionMode="none"
@@ -142,6 +228,8 @@ const DeliveryTable = ({
         caption={pt('emailMonitoring.deliveries')}
         labels={tableLabels(pt)}
         data={data.deliveries}
+        isLoading={loading}
+        keepToolbarWhileLoading
         columns={emailMonitoringDeliveryColumns(pt)}
         getRowId={(row) => row.id}
         emptyState={<p>{pt('emailMonitoring.emptyDeliveries')}</p>}
@@ -154,33 +242,7 @@ const DeliveryTable = ({
           />
         }
       />
-      <details className="text-sm text-muted-foreground">
-        <summary className="cursor-pointer font-medium">
-          {pt('emailMonitoring.technicalDetails')}
-        </summary>
-        <p className="mt-2 max-w-3xl">{pt('emailMonitoring.timingNotice')}</p>
-        <p className="mt-2">{pt('emailMonitoring.subscriptionId')}</p>
-        <code className="break-all">{selected.id}</code>
-      </details>
+      <EmailMonitoringTechnicalDetails subscriptionId={subscriptionId} pt={pt} />
     </section>
-  );
-};
-export const EmailMonitoringTables = (props: TableProps) => {
-  const subscriptionHeading = useRef<HTMLHeadingElement>(null);
-  const onSelect = (row: WasteEmailSubscriptionSummary | null) => {
-    props.onSelect(row);
-    if (!row) subscriptionHeading.current?.focus();
-  };
-  return (
-    <>
-      <h2 ref={subscriptionHeading} tabIndex={-1} className="text-lg font-semibold">
-        {props.pt('emailMonitoring.subscriptions')}
-      </h2>
-      <SubscriptionTable {...props} onSelect={onSelect} />
-      <p className="max-w-3xl text-sm text-muted-foreground">
-        {props.pt('emailMonitoring.deliverySummaryNotice')}
-      </p>
-      {props.selected && <DeliveryTable {...props} selected={props.selected} onSelect={onSelect} />}
-    </>
   );
 };

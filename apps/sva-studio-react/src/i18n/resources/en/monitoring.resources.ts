@@ -84,6 +84,7 @@ export const monitoringENResources = {
       subtitle:
         'Technical history, runtime diagnostics, and result data for a single plugin operation job.',
       back: 'Back to jobs',
+      backToWaste: 'Back to the waste calendar',
       summaryTitle: 'Summary',
       runtimeTitle: 'Runtime',
       resultTitle: 'Result',

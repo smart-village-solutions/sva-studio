@@ -84,6 +84,7 @@ export const monitoringDEResources = {
       subtitle:
         'Technischer Verlauf, Runtime-Diagnostik und Ergebnisdaten für einen einzelnen Plugin-Operations-Job.',
       back: 'Zur Jobliste',
+      backToWaste: 'Zurück zum Abfallkalender',
       summaryTitle: 'Zusammenfassung',
       runtimeTitle: 'Runtime',
       resultTitle: 'Ergebnis',

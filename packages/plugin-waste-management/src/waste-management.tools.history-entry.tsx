@@ -1,19 +1,30 @@
 import type { WasteManagementHistoryOverview } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Badge, Button } from '@sva/studio-ui-react';
+import { Link } from '@tanstack/react-router';
 
 import { formatUpdatedAt } from './waste-management.page.support.js';
 
 type TechnicalHistoryItem = WasteManagementHistoryOverview['technical']['items'][number];
 
+const WasteTechnicalJobLink = ({ jobId, label }: { jobId: string; label: string }) => (
+  <Button asChild variant="secondary">
+    <Link to="/monitoring/jobs/$jobId" params={{ jobId }} search={{ from: 'waste-tools' }}>
+      {label}
+    </Link>
+  </Button>
+);
+
 export const WasteToolsHistoryEntry = ({
   canDelete,
+  canOpenJobDetails,
   isOpen,
   item,
   onDelete,
   onToggle,
 }: {
   readonly canDelete: boolean;
+  readonly canOpenJobDetails: boolean;
   readonly isOpen: boolean;
   readonly item: TechnicalHistoryItem;
   readonly onDelete?: (jobId: string) => void;
@@ -67,6 +78,9 @@ export const WasteToolsHistoryEntry = ({
           className="mt-3 space-y-1 border-t border-border-subtle pt-3 text-sm text-muted-foreground"
         >
           {jobId ? <p>{pt('overview.meta.jobId', { value: jobId })}</p> : null}
+          {jobId && canOpenJobDetails ? (
+            <WasteTechnicalJobLink jobId={jobId} label={pt('tools.actions.openJobDetails')} />
+          ) : null}
           {item.jobTypeId ? (
             <p>{pt('overview.meta.jobTypeId', { value: item.jobTypeId })}</p>
           ) : null}

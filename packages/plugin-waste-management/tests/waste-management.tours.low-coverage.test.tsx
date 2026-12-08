@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WasteToursDialogs } from '../src/waste-management.tours-dialogs-panel.js';
 import { TourAssignmentsPage } from '../src/waste-management.tours-assignments-page.js';
 import { TourAssignmentsTable } from '../src/waste-management.tours-assignments-table.js';
+import { mapTourToDuplicateForm } from '../src/waste-management.tours.shared.js';
 import { WasteToursFormView } from '../src/waste-management.tours-form-view.js';
 import { WasteToursTableHeader } from '../src/waste-management.tours.table.parts.js';
 import { WasteToursTourFields } from '../src/waste-management.tours-tour-fields.js';
@@ -245,6 +246,19 @@ describe('waste-management tours low coverage views', () => {
       fractionsSortDirection: 'asc' as const,
       duplicateFromTourId: 'tour-1',
     };
+
+    const source = {
+      id: 'tour-1',
+      name: 'Schadstoffmobil',
+      status: 'draft' as const,
+      wasteFractionIds: [],
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+    Object.assign(controller, {
+      tourForm: mapTourToDuplicateForm(source),
+      overview: { tours: [source] },
+    });
 
     render(<WasteToursFormView controller={controller} search={search} />);
 

@@ -97,14 +97,15 @@ export const useWasteToursOverview = (state: WasteToursState, pt: Translate) => 
   ]);
 
   const loadOverview = useCallback(
-    async (propagateError = false) => {
+    async (propagateError = false, waitForScheduling = false) => {
       await invalidate(['waste'], false);
       const outcomes = await Promise.all([tours.refresh(true), fractions.refresh(true)]);
       if (propagateError && outcomes.includes(undefined)) {
         throw new Error('waste_tours_refresh_failed');
       }
       void locations.refresh(true);
-      void scheduling.refresh(true);
+      const schedulingRefresh = scheduling.refresh(true);
+      if (waitForScheduling) await schedulingRefresh;
     },
     [fractions.refresh, invalidate, locations.refresh, scheduling.refresh, tours.refresh]
   );

@@ -48,13 +48,19 @@ Chatbot-Rechte MUST nur `settings.chatbotType` in `globalSettings` und die Schl�
 
 ### Requirement: Jede ID an ihren Dateinamen gebunden
 
-Der Server MUST vor jedem Lesen und Schreiben prüfen, dass die übermittelte ID für `globalSettings` zu einer Datei mit genau diesem Namen und die ID für die Verbindungsdatei zu genau `viind-chatbotSettings` desselben Mandanten gehört. Sonst MUST er ablehnen und nichts schreiben.
+Der Server MUST vor jedem Lesen und Schreiben prüfen, dass die übermittelte ID zu einer Datei mit genau dem Namen `globalSettings` desselben Mandanten gehört; sonst MUST er ablehnen und nichts schreiben. Die Variante von `viind-chatbotSettings` MUST der Server selbst bestimmen. Antworten MUST nur die Chatbot-Felder enthalten, keine Felder anderer Module.
 
 #### Scenario: ID einer fremden Datei
 
-- **GIVEN** ein Request nennt für die Verbindungsdatei die ID von `voucherHome`
+- **GIVEN** ein Request nennt als `globalSettings` die ID von `voucherHome`
 - **WHEN** der Server ihn verarbeitet
 - **THEN** lehnt er ab und schreibt nichts
+
+#### Scenario: Antwort ohne fremde Felder
+
+- **GIVEN** ein Nutzer hat nur Chatbot-Rechte
+- **WHEN** er speichert und einen Konflikt erhält
+- **THEN** enthält die Antwort nur `chatbotType` und Felder von `viind-chatbotSettings`
 
 ### Requirement: Nur freigegebene Chatbot-Pfade ändern, Rest erhalten
 
@@ -74,14 +80,14 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur d
 
 ### Requirement: Fehlende Verbindungsdatei nur mit Hinweis
 
-Das Studio MUST NOT `viind-chatbotSettings` anlegen oder kopieren. Fehlt eine passende Variante, MUST die Seite schreibgeschützt sein und darauf hinweisen, dass das SVS-Team die Datei im Mainserver anlegt.
+Das Studio MUST NOT `viind-chatbotSettings` anlegen oder kopieren. Fehlt die Datei, MUST die Seite schreibgeschützt sein und darauf hinweisen, dass das SVS-Team sie im Mainserver anlegt.
 
 #### Scenario: Datei fehlt
 
 - **GIVEN** es gibt keine Variante von `viind-chatbotSettings`
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt sie „Die Chatbot-Einstellungen passen nicht zu dieser App-Version (…). Das SVS-Team gleicht sie im Mainserver an.“
-- **AND** sind alle Felder und der Schalter schreibgeschützt
+- **THEN** zeigt sie „Für diese App gibt es noch keine Chatbot-Einstellungen. Das SVS-Team legt sie im Mainserver an.“
+- **AND** sind alle Felder schreibgeschützt und Einschalten ist nicht möglich
 
 ### Requirement: Speichern über zwei Dateien in fester Reihenfolge
 
@@ -245,7 +251,7 @@ Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection`
 
 ### Requirement: Nur mit passender Chatbot-Datei bearbeitbar
 
-Die Seite MUST nur bearbeitbar sein, auch der Schalter, wenn `viind-chatbotSettings` eine Variante mit genau dem Bereich der gewählten `globalSettings`-Variante hat. Der Server MUST diese Variante selbst aus der Variantenliste bestimmen, bei jeder Änderung außer dem Ausschalten, und eine abweichende ID ablehnen. Fehlt sie, weichen die Grenzen ab oder sind die Nummern ungültig oder doppelt, MUST die Seite schreibgeschützt sein.
+Die Seite MUST nur bearbeitbar sein, wenn `viind-chatbotSettings` eine Variante mit genau dem Bereich der gewählten `globalSettings`-Variante hat, einschließlich oberer Grenze bei unversionierten Varianten. Der Server MUST diese Variante bei jeder Änderung außer dem Ausschalten selbst bestimmen. Sonst MUST die Seite schreibgeschützt sein; nur Ausschalten MUST möglich bleiben.
 
 #### Scenario: Gleiche Grenzen
 
@@ -257,11 +263,17 @@ Die Seite MUST nur bearbeitbar sein, auch der Schalter, wenn `viind-chatbotSetti
 
 - **GIVEN** `globalSettings` hat eine Variante ab 5.0.0, `viind-chatbotSettings` nur eine ab 4.3.0
 - **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt
-- **THEN** ist die ganze Seite schreibgeschützt
+- **THEN** ist die Seite schreibgeschützt
 - **AND** nennt ein Hinweis beide Bereiche und dass das SVS-Team die Dateien im Mainserver angleicht
 
-#### Scenario: Direkter Request mit fremder Variante
+#### Scenario: Unversionierte Varianten mit verschiedener Grenze
 
-- **GIVEN** die Bereiche sind gleich
-- **WHEN** ein Request für die Verbindungsdatei die ID einer anderen Variante derselben Datei nennt
-- **THEN** lehnt der Server ab und schreibt nichts
+- **GIVEN** `globalSettings` hat {ohne Version, 5.0.0}, `viind-chatbotSettings` hat {ohne Version, 4.3.0}
+- **WHEN** der Redakteur „Ältere Apps (ohne Version)“ wählt
+- **THEN** ist die Seite schreibgeschützt
+
+#### Scenario: Ausschalten ohne passende Datei
+
+- **GIVEN** `settings.chatbotType` ist `viind` und es gibt keine passende Chatbot-Variante
+- **WHEN** der Redakteur „Chatbot nutzen“ ausschaltet und speichert
+- **THEN** entfernt der Abgleich `settings.chatbotType`

@@ -20,7 +20,7 @@ Quellenprüfung vom 03.12.2026, nachgeprüft am 08.12.2026, ohne Laufzeitabnahme
 Die Verbindung ist fest für viind gebaut: Ereignisse `session_request` (`Chatbot.ts` Z. 145–149), `user_uttered` mit `customData.customer_id` (Z. 105–113), `session_confirm`, `bot_uttered`.
 
 Studio heute (`origin/main`):
-- `packages/sva-mainserver/src/app-configuration.ts` Z. 25–52: Felder nur `alternativeLocation` und `tileTitleLines`; `appConfigurationSaveSchema` mit genau einer `id` und einer `baselineRevision`; `AppConfigurationSyncResult` kennt `saved | review | unsupported | unconfirmed | missing`.
+- `packages/sva-mainserver/src/app-configuration.ts` Z. 25–52: Felder nur `alternativeLocation` und `tileTitleLines`; `appConfigurationSaveSchema` mit genau einer `id` und einer `baselineRevision`. Z. 96–110: `AppConfigurationDocument` mit der Projektion aller registrierten `globalSettings`-Felder; `AppConfigurationSyncResult` kennt `saved | review | unsupported | unconfirmed | missing`.
 - `service-app-configuration.ts`: Projektion nur für `globalSettings`.
 - `apps/sva-studio-react/src/lib/app-configuration-sync.server.ts` Z. 45–63: jede Operation prüft Plugin `application-workspace` und `application-workspace.settings.*`.
 - `app-configuration-access.ts` Z. 19: Anlegen und Löschen von Varianten verlangt zusätzlich `integration.manage`.
@@ -43,7 +43,7 @@ Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter�
 
 ## Entscheidungen
 
-1. **Muster wie Wetter.** Eigenes Plugin (neu anzulegen, mit Registrierung im Plugin-Katalog, Aktivierung je Mandant und Rollenverwaltung) mit `chatbot.appConfiguration.read` / `.update`; Schreiben nur über den gemeinsamen Abgleich (`add-app-weather-configuration`, Entscheidungen 1/2). Versionswähler mit grünem/gelbem Hinweis (ebd. 4), einheitliche Feldzeile (ebd. 14), nur nutzbare Aktionen mit der Ausnahme des gesperrten Versionswechsels (ebd. 15), Formular auf Weiß (ebd. 17). Kein Write ohne Änderung.
+1. **Muster wie Wetter.** Eigenes Plugin (neu anzulegen, mit Registrierung im Plugin-Katalog, Aktivierung je Mandant und Rollenverwaltung) mit `chatbot.appConfiguration.read` / `.update`; Schreiben nur über den gemeinsamen Abgleich (`add-app-weather-configuration`, Entscheidungen 1/2). Versionswähler mit grünem/gelbem Hinweis (ebd. 4), einheitliche Feldzeile (ebd. 14), nur nutzbare Aktionen (ebd. 15), Formular auf Weiß (ebd. 17). Kein Write ohne Änderung.
 2. **Rechte (wie Wetter, erweitert um die zweite Datei).** Der gemeinsame Serverpfad prüft vor jeder Chatbot-Projektion, Variantenliste, Konfliktantwort und Änderung: Chatbot-Plugin für den Mandanten aktiv, `chatbot.appConfiguration.read` (Lesen, Liste) bzw. zusätzlich `.update` (Ändern, Konfliktentscheidung). Chatbot-Rechte öffnen nur `settings.chatbotType` in `globalSettings` und die freigegebenen Schlüssel in `viind-chatbotSettings`; Variantenliste und Lesen nach ID nur für diese beiden Dateinamen. `application-workspace.settings.*` und Inhaltsrechte allein genügen nicht. Ein Request mit einem unerlaubten Feld oder einer unerlaubten Konfliktentscheidung wird vollständig abgelehnt. Die Modul-Übersicht nimmt `chatbot.appConfiguration.read` in `requiredAnyPermissions` auf.
 3. **Schalter „Chatbot nutzen“ statt Anbieter-Auswahl.** Die App unterstützt nur viind (siehe Bestand). Eine Auswahl mit einer Option würde eine Wahl andeuten, die es nicht gibt. An setzt `settings.chatbotType` auf `viind`, Aus entfernt den Schlüssel; `viind-chatbotSettings` bleibt erhalten, damit ein späteres Einschalten die alten Werte wieder nutzt. Aus entspricht dem Verhalten der App ohne Angabe, deshalb kein Badge „Nicht festgelegt“ und kein „Festlegung entfernen“. Kein Hilfetext unter dem Schalter (Entscheidung Carsten, 07.12.2026); dass die App nur viind kann, sagt der Hinweis „Benötigte Schnittstelle“. Bestandswerte:
    - fehlend, `null` oder leer (`""`): Schalter aus (wie die App, `skip: !chatbotType`)
@@ -51,12 +51,13 @@ Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter�
    - anderer Text: Schalter schreibgeschützt mit „Eigener Wert ({{Wert}})“, das Studio ändert ihn nicht, übrige Felder ausgeblendet
    - kein Text (Zahl, Objekt): `unsupported`, Schalter schreibgeschützt, Hinweis „Wert nicht lesbar“
 4. **Erst einschalten, dann Verbindung (Frame 03).** Ist der Schalter aus, zeigt der Reiter „Verbindung“ nur den Schalter und die Info „Der Chatbot ist aus. Schalten Sie ihn ein, um die Verbindung einzutragen.“; der Reiter „Darstellung“ zeigt denselben Hinweis. Einschalten ist zunächst nur eine ungespeicherte Änderung im Formular: Die Felder erscheinen sofort mit ihren Bestandswerten und können ausgefüllt werden; geprüft wird beim Speichern (Entscheidung 9). Ausschalten verwirft ungespeicherte Änderungen an Feldern von `viind-chatbotSettings`; gespeichert wird dann nur `globalSettings`. Ein Request, der beim Ausschalten zugleich Felder der Verbindungsdatei ändert, wird vom Server abgelehnt.
-5. **Fehlende Datei: nur Hinweis (Entscheidung Carsten, 08.12.2026).** Das Studio legt `viind-chatbotSettings` nicht an, wie bei Gutschein (`add-app-vouchers-configuration`, Entscheidung 2). Auch „App-Konfiguration“ kann die Datei heute nicht anlegen oder kopieren: Kopien setzen kein `preserveName`, und der Name mit großem „S“ besteht `canCopyAppConfigurationName` nicht (`app-configuration.ts` Z. 54–55). Anlegen und Angleichen übernimmt deshalb das SVS-Team im Mainserver (wie bei Gutschein, offene Frage 5 dort). Fehlt die passende Variante, gilt Entscheidung 7.
+5. **Fehlende Datei: nur Hinweis (Entscheidung Carsten, 08.12.2026).** Das Studio legt `viind-chatbotSettings` nicht an, wie bei Gutschein (`add-app-vouchers-configuration`, Entscheidung 2). Auch „App-Konfiguration“ kann die Datei heute nicht anlegen oder kopieren: Kopien setzen kein `preserveName`, und der Name mit großem „S“ besteht `canCopyAppConfigurationName` nicht (`app-configuration.ts` Z. 54–55). Anlegen und Angleichen übernimmt deshalb das SVS-Team im Mainserver. Fehlt die passende Variante, gilt Entscheidung 7.
 6. **Zwei Dateien, ein Speichern: Vertrag.** Siehe Abschnitt „Speichern über zwei Dateien“. Kurz: beide Dateien vor dem ersten Write prüfen; zuerst `viind-chatbotSettings`, dann `globalSettings`; ohne bestätigtes erstes Write kein zweites; Teilerfolg als eigenes Ergebnis mit neuer Revision.
-7. **Nur bei passender Chatbot-Datei bearbeitbar (Annahme, offene Frage 9).** Der Wähler listet wie auf allen Modulseiten die Varianten von `globalSettings` (gemeinsamer `AppVersionProvider`, `add-app-version-selection`, Entscheidung 3). Die zugehörige Variante von `viind-chatbotSettings` ist die, deren Bereich nach `resolveAppVersionRanges` genau gleich ist (gleiche Art und gleiche Grenzen; bei „Ältere Apps (ohne Version)“ die unversionierte Variante). Nur dann ist die Seite bearbeitbar, Schalter eingeschlossen. In allen anderen Fällen ist die ganze Seite schreibgeschützt und ein `Alert` (Warning) erklärt den Grund:
-   - keine Variante mit genau diesem Bereich (fehlt oder andere Grenzen): „Die Chatbot-Einstellungen passen nicht zu dieser App-Version ({{Bereiche}}). Das SVS-Team gleicht sie im Mainserver an.“
+7. **Nur bei passender Chatbot-Datei bearbeitbar (Annahme, offene Frage 9).** Der Wähler listet wie auf allen Modulseiten die Varianten von `globalSettings` (gemeinsamer `AppVersionProvider`, `add-app-version-selection`, Entscheidung 3). Die zugehörige Variante von `viind-chatbotSettings` ist die, deren Bereich nach `resolveAppVersionRanges` genau gleich ist (gleiche Art, gleiche untere und gleiche obere Grenze). Für „Ältere Apps (ohne Version)“ ist die obere Grenze die kleinste versionierte Nummer der jeweiligen Datei; beide unversionierten Varianten passen also nur zusammen, wenn diese Nummer in beiden Dateien gleich ist (oder beide keine versionierte Variante haben). Nur dann ist die Seite bearbeitbar. In allen anderen Fällen ist die Seite schreibgeschützt und ein `Alert` (Warning) erklärt den Grund:
+   - Datei fehlt ganz: „Für diese App gibt es noch keine Chatbot-Einstellungen. Das SVS-Team legt sie im Mainserver an.“
+   - keine Variante mit genau diesem Bereich: „Die Chatbot-Einstellungen gelten für {{Bereich Chatbot}}, die gewählte Version für {{Bereich}}. Das SVS-Team gleicht sie im Mainserver an.“
    - Versionsnummern der Chatbot-Datei nicht lesbar oder doppelt (`status: 'invalid'` bzw. `duplicate`): „Die Versionsnummern der Chatbot-Einstellungen sind nicht eindeutig. Das SVS-Team korrigiert sie im Mainserver.“
-   So zeigt jede App-Version, für die gespeichert wird, auf genau die geprüfte Chatbot-Datei, und eine Änderung für „5.0.0 und neuer“ trifft nie App 4.3. Das gilt auch für den Schalter: Einschalten ist nur möglich, wenn die passende Datei für genau diesen Bereich existiert und gültig ist.
+   So zeigt jede App-Version, für die gespeichert wird, auf genau die geprüfte Chatbot-Datei, und eine Änderung für „5.0.0 und neuer“ trifft nie App 4.3. Einschalten ist nur mit passender Datei möglich. **Einzige Ausnahme: Ausschalten.** Steht der Schalter auf an, bleibt er auch ohne passende Datei bedienbar, damit ein Chatbot mit fehlender oder kaputter Datei abgeschaltet werden kann; Ausschalten schreibt nur `globalSettings`.
 8. **Version ohne Chatbot.** Nur wenn der gewählte Bereich vollständig vor App 4.3.0 endet (`to` ≤ 4.3.0), zeigt die Seite „Kein Chatbot in dieser Version“ ohne Felder. Für Bereiche, die 4.3.0 einschließen, und für die unversionierte Variante gilt Entscheidung 7.
 9. **Validierung (Client und Save-Schema, serverseitig gegen den zusammengeführten Stand):**
    - Adresse: Pflicht, beginnt mit `https://`, max. 2048 Zeichen, ohne Benutzername und Passwort, ohne Query und Fragment (per URL-Parser; die Datei ist öffentlich). Ob auch `wss://` zulässig sein muss, klärt offene Frage 8 (**Annahme: nur `https://`**).
@@ -110,7 +111,7 @@ Speichern:
 
 ```ts
 const documentChangeSchema = z.object({
-  id: appConfigurationIdSchema,
+  id: appConfigurationIdSchema,  // nur bei globalSettings; die Chatbot-Variante bestimmt der Server selbst
   baselineRevision: revisionSchema,
   baseline: …,            // Felder der jeweiligen Datei
   changes: …,             // nur Felder der jeweiligen Datei, .strict()
@@ -120,7 +121,7 @@ const documentChangeSchema = z.object({
 
 export const chatbotConfigurationSaveSchema = z.object({
   globalSettings: documentChangeSchema,               // Pflicht: gewählte Variante; changes nur chatbotType, darf leer sein
-  chatbotSettings: documentChangeSchema.optional(),  // nur viind-chatbotSettings-Felder
+  chatbotSettings: documentChangeSchema.omit({ id: true }).optional(),  // nur viind-chatbotSettings-Felder, ohne ID
 }).strict();
 ```
 
@@ -128,9 +129,10 @@ Ergebnis:
 
 ```ts
 type ChatbotSyncResult =
-  | { status: 'saved'; documents: { globalSettings?: AppConfigurationDocument; chatbotSettings?: AppConfigurationDocument } }
+  // Alle Dokumente in Antworten nur als Chatbot-Projektion { id, revision, fields } – keine Felder anderer Module
+  | { status: 'saved'; documents: { globalSettings?: ChatbotProjection; chatbotSettings?: ChatbotProjection } }
   | { status: 'review'; conflicts: { globalSettings: (keyof …)[]; chatbotSettings: (keyof …)[] }; documents: … }
-  | { status: 'partial'; saved: { chatbotSettings: AppConfigurationDocument }; failed: 'globalSettings'; reason: 'unconfirmed' | 'error' } // 'unconfirmed' = Ausgang ungeklärt
+  | { status: 'partial'; saved: { chatbotSettings: ChatbotProjection }; failed: 'globalSettings'; reason: 'unconfirmed' | 'error' } // 'unconfirmed' = Ausgang ungeklärt
   | { status: 'unsupported' | 'unconfirmed' | 'missing' | 'rangeMismatch' };
 ```
 
@@ -139,8 +141,8 @@ type ChatbotSyncResult =
 Reihenfolge auf dem Server, jeder Schritt bricht bei Fehler ohne weiteren Write ab:
 
 1. **Autorisieren** (Entscheidung 2), bevor irgendetwas gelesen oder geantwortet wird.
-2. **IDs binden:** Die ID unter `globalSettings` MUST zu einer Datei mit genau dem Namen `globalSettings`, die unter `chatbotSettings` zu genau `viind-chatbotSettings` desselben Mandanten gehören (exakter Vergleich, nicht über die Groß-/Kleinschreibung des Mainservers). Sonst Ablehnung.
-3. **Zugehörige Datei bestimmen:** Der Server ermittelt aus der Variantenliste selbst (nicht aus Angaben des Clients) zur übermittelten `globalSettings`-Variante die `viind-chatbotSettings`-Variante mit genau gleichem Bereich (Entscheidung 7). Gibt es keine, sind die Nummern ungültig oder doppelt, oder weicht die übermittelte ID davon ab → `rangeMismatch`, kein Write. Das gilt für jede Änderung, auch für Einschalten allein; nur Ausschalten (Entfernen von `chatbotType`) braucht keine Chatbot-Datei. Beim Einschalten prüft der Server zusätzlich Adresse und Kundenkennung im zusammengeführten Stand dieser Datei.
+2. **ID binden:** Die übermittelte ID MUST zu einer Datei mit genau dem Namen `globalSettings` desselben Mandanten gehören (exakter Vergleich, nicht über die Groß-/Kleinschreibung des Mainservers). Sonst Ablehnung. Für die Chatbot-Datei sendet der Client keine ID.
+3. **Zugehörige Datei bestimmen:** Der Server ermittelt aus der Variantenliste selbst (nicht aus Angaben des Clients) zur übermittelten `globalSettings`-Variante die `viind-chatbotSettings`-Variante mit genau gleichem Bereich (Entscheidung 7). Gibt es keine oder sind die Nummern ungültig oder doppelt → `rangeMismatch`, kein Write. Das gilt für jede Änderung, auch für Einschalten allein; nur Ausschalten (Entfernen von `chatbotType`) braucht keine Chatbot-Datei. Beim Einschalten prüft der Server zusätzlich Adresse und Kundenkennung im zusammengeführten Stand dieser Datei.
 4. **Validieren** gegen den zusammengeführten Stand (Entscheidung 9).
 5. **Konflikte für beide Dateien prüfen**, bevor geschrieben wird. Konflikt in einer Datei → `review` mit Konfliktfeldern je Datei, nichts geschrieben.
 6. **Write `viind-chatbotSettings`** (Update nach ID mit `expectedRevision`), Readback. `REVISION_CONFLICT` → Abgleich wie heute (`review`), kein zweiter Write. Nicht bestätigt → `unconfirmed` (Ausgang ungeklärt), kein zweiter Write.
@@ -175,7 +177,7 @@ Folgen den Mustern von Wetter und Orte:
 - **Konflikt beim Speichern:** Abweichende Felder je Datei mit „Meine Änderung“ / „Stand im Mainserver“, „Abgleich bestätigen“ (wie Wetter 04).
 - **Teilerfolg:** `Alert` (Error) „Verbindung und Darstellung gespeichert, Schalter „Chatbot nutzen“ nicht gespeichert. Bitte erneut speichern.“; bei ungeklärtem Ausgang „Verbindung und Darstellung gespeichert. Ob der Schalter gespeichert ist, ist unklar. Die Seite prüft das beim nächsten Speichern.“ Der Schalter bleibt als ungespeicherte Änderung stehen.
 - **Version ohne Chatbot** (Entscheidung 8): Info „Kein Chatbot in dieser Version. Den Chatbot gibt es in der App erst ab Version 4.3.0.“, keine Felder, Leiste „Keine Änderungen“ (wie „App · Beteiligungsprojekte“ 05).
-- **Keine passende Chatbot-Datei** (fehlt, andere Grenzen, Nummern ungültig; Entscheidung 7): Warnung, ganze Seite schreibgeschützt, vorhandene Werte sichtbar.
+- **Keine passende Chatbot-Datei** (fehlt, andere Grenzen, Nummern ungültig; Entscheidung 7): Warnung, Seite schreibgeschützt, vorhandene Werte sichtbar; steht der Schalter auf an, kann er ausgeschaltet werden.
 - **Ungültige Adresse im Bestand bei eingeschaltetem Chatbot:** Feld zeigt den Wert ohne Fehler; erst nach einer Änderung prüft die Seite.
 - **Unbekannter oder nicht lesbarer Wert:** siehe Entscheidung 3.
 - **Datei nicht lesbar** (Wurzel kein Objekt, doppelter Schlüssel): Fehlerhinweis, keine Felder der Datei, kein Speichern dieser Datei (`unsupported`).
@@ -190,6 +192,7 @@ Folgen den Mustern von Wetter und Orte:
 ## Risiken / Trade-offs
 
 - Die Zieladresse ist frei wählbar (nur `https://`). Wer das Schreibrecht hat, kann Chat-Nachrichten der Nutzer an einen beliebigen Server leiten. Gegenmittel: eigenes Recht `chatbot.appConfiguration.update`, gezielt vergeben; Änderungen sind über die Revisionen des Mainservers nachvollziehbar.
+- Die passende Chatbot-Variante wird vor dem ersten Write bestimmt; `expectedRevision` sichert nur den Inhalt, nicht die Variantenliste. Legt das SVS-Team genau in diesem Moment eine neue Variante an, kann sich der Bereich verschieben. Das Fenster ist kurz und betrifft nur Pflege im Mainserver; ein erneutes Lesen der Liste vor dem zweiten Write ist ein möglicher späterer Schritt.
 - Die Seite ist nur bearbeitbar, wenn beide Dateien dieselben Versionsgrenzen haben. Das kann Bearbeiten verhindern, bis das SVS-Team die Dateien angleicht; dafür kann keine Änderung unbemerkt andere App-Versionen treffen.
 - Ohne Verbindungstest kann eine falsche Adresse gespeichert werden; die App zeigt dann den Fehlerzustand. Der Test ist ein späterer Schritt.
 - Zwei Dateien in einem Speichern können halb gelingen. Prüfen vor dem ersten Write, die Schreibreihenfolge und `partial` halten die App lauffähig und den Stand nachvollziehbar.

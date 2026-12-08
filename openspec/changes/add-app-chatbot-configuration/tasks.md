@@ -21,11 +21,13 @@
   - `subtitle`, `devtoolsListenAddress`, unbekannte Schlüssel und Nachbarn in `globalSettings` bleiben byte-gleich
   - Wurzel kein Objekt, doppelter Schlüssel → `unsupported`, kein Write
   - keine Chatbot-Variante mit gleichem Bereich (fehlt, andere Grenzen, unversioniert gegen versioniert) → `rangeMismatch` für jede Änderung inkl. Einschalten; Ausschalten bleibt möglich
-  - Versionsnummern der Chatbot-Datei ungültig oder doppelt → `invalid`, kein Write
+  - Versionsnummern der Chatbot-Datei ungültig oder doppelt → `rangeMismatch`, kein Write
   - Bereiche gleich → beide IDs geschrieben; nur Felder der Verbindungsdatei geändert → Bereichsprüfung greift ebenso
-  - ID einer anderen Variante derselben Datei → abgelehnt
+  - unversioniert gegen unversioniert mit verschiedener nächster Version → `rangeMismatch`
+  - Request mit ID für die Chatbot-Datei → vom Schema abgelehnt (der Server bestimmt die Variante)
+  - Antworten (`saved`, `review`, `partial`) enthalten nur Chatbot-Felder, keine anderen `globalSettings`-Felder
   - Einschalten: zusammengeführter Stand von Adresse und Kundenkennung geprüft
-  - ID einer anderen Datei (auch abweichende Groß-/Kleinschreibung) → abgelehnt, kein Write
+  - `globalSettings`-ID einer anderen Datei (auch abweichende Groß-/Kleinschreibung) → abgelehnt, kein Write
   - Konflikt in einer der beiden Dateien → `review`, keine Datei geschrieben
   - Write 1 `REVISION_CONFLICT` → `review`; nicht bestätigt → `unconfirmed`, kein Write 2
   - Write 2 scheitert → `partial` (`error`); unbestätigt → `partial` (`unconfirmed`); beide mit neuer Revision
@@ -38,7 +40,7 @@
 - [ ] 2.1 `appModuleChatbot: '/app-configuration/modules/chatbot'`; Bindings wie `appModuleWeather`, Guard mit `chatbot.appConfiguration.read`.
 - [ ] 2.2 Breadcrumbs „Anwendungen / App / Module“; Seitenleiste bleibt auf „Module“.
 - [ ] 2.3 `appModules`: `chatbot.appConfiguration.read` in `requiredAnyPermissions` aufnehmen; Kachel „Chatbot“ (Icon `message-chatbot`) nur mit diesem Recht zeigen und verlinken.
-- [ ] 2.4 Tests: `breadcrumbs.test.ts`, `app-route-bindings.test.tsx`, `packages/routing/src/app.routes.test.tsx`; Rolle nur mit Chatbot-Leserecht erreicht die Übersicht und sieht nur die Chatbot-Kachel; ohne Recht kein Zugriff auf die Detailseite.
+- [ ] 2.4 Tests: `breadcrumbs.test.ts`, `app-route-bindings.test.tsx`, `packages/routing/src/app.routes.test.tsx`; Rolle nur mit Chatbot-Leserecht erreicht die Übersicht und sieht nur die Chatbot-Kachel; ohne Recht oder bei inaktivem Chatbot-Plugin kein Zugriff auf die Detailseite.
 
 ## 3. Oberfläche
 
@@ -57,7 +59,7 @@
   - Schreibschutz ohne `.update` („Chatbot ansehen“)
   - Hinweis „Benötigte Schnittstelle“ ohne Link
   - Versionswähler: ältere Version schreibgeschützt mit Aktionen im Hinweis; „Kein Chatbot“ nur bei Bereichen vor 4.3.0; Bereich mit 4.3.0 und unversionierte Variante zeigen Felder
-  - keine passende Chatbot-Datei (fehlt, andere Grenzen, ungültige Nummern): Warnung, ganze Seite schreibgeschützt, Schalter eingeschlossen
+  - Datei fehlt: eigener Hinweis, Einschalten nicht möglich; keine passende Variante (andere Grenzen, ungültige Nummern): Hinweis mit beiden Bereichen, Seite schreibgeschützt; in beiden Fällen bei eingeschaltetem Chatbot nur Ausschalten möglich
   - Neu einrichten: Einschalten zeigt die Felder sofort; Speichern erst mit gültiger Adresse und Kundenkennung
   - Teilerfolg mit ungeklärtem Ausgang zeigt „Ausgang ungeklärt“
   - grüner Hinweis „Aktuelle Version“ bei der neuesten Variante

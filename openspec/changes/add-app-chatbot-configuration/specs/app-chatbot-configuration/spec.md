@@ -48,7 +48,7 @@ Chatbot-Rechte MUST nur `settings.chatbotType` in `globalSettings` und die Schl�
 
 ### Requirement: Jede ID an ihren Dateinamen gebunden
 
-Der Server MUST vor jedem Lesen und Schreiben prüfen, dass die übermittelte ID zu einer Datei mit genau dem Namen `globalSettings` desselben Mandanten gehört; sonst MUST er ablehnen und nichts schreiben. Die Variante von `viind-chatbotSettings` MUST der Server selbst bestimmen. Antworten MUST nur die Chatbot-Felder enthalten, keine Felder anderer Module.
+Beim Speichern MUST die übermittelte ID zu einer Datei mit genau dem Namen `globalSettings` desselben Mandanten gehören; beim Lesen nach ID MUST sie zu `globalSettings` oder `viind-chatbotSettings` gehören. Sonst MUST der Server ablehnen und nichts schreiben. Die Variante von `viind-chatbotSettings` MUST der Server selbst bestimmen. Antworten MUST nur die Chatbot-Felder enthalten, keine Felder anderer Module.
 
 #### Scenario: ID einer fremden Datei
 
@@ -80,14 +80,20 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur d
 
 ### Requirement: Fehlende Verbindungsdatei nur mit Hinweis
 
-Das Studio MUST NOT `viind-chatbotSettings` anlegen oder kopieren. Fehlt die Datei, MUST die Seite schreibgeschützt sein und darauf hinweisen, dass das SVS-Team sie im Mainserver anlegt.
+Das Studio MUST NOT `viind-chatbotSettings` anlegen oder kopieren. Fehlt die Datei, MUST die Seite darauf hinweisen, dass das SVS-Team sie im Mainserver anlegt, und MUST bis auf das Ausschalten schreibgeschützt sein.
 
 #### Scenario: Datei fehlt
 
-- **GIVEN** es gibt keine Variante von `viind-chatbotSettings`
+- **GIVEN** es gibt keine Variante von `viind-chatbotSettings` und `chatbotType` fehlt
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** zeigt sie „Für diese App gibt es noch keine Chatbot-Einstellungen. Das SVS-Team legt sie im Mainserver an.“
-- **AND** sind alle Felder schreibgeschützt und Einschalten ist nicht möglich
+- **AND** ist Einschalten nicht möglich
+
+#### Scenario: Datei fehlt, Chatbot an
+
+- **GIVEN** es gibt keine Variante von `viind-chatbotSettings` und `chatbotType` ist `viind`
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** kann er nur „Chatbot nutzen“ ausschalten
 
 ### Requirement: Speichern über zwei Dateien in fester Reihenfolge
 
@@ -101,7 +107,7 @@ Der Server MUST beide Dateien vor dem ersten Write autorisieren, binden, validie
 
 #### Scenario: Konflikt in einer Datei
 
-- **GIVEN** `globalSettings` wurde nach dem Laden an anderer Stelle geändert
+- **GIVEN** `settings.chatbotType` wurde nach dem Laden von jemand anderem geändert
 - **WHEN** der Redakteur speichert
 - **THEN** wird keine der beiden Dateien geschrieben und die Seite zeigt die abweichenden Felder
 
@@ -136,7 +142,7 @@ Liegt in einer der beiden Dateien ein Konflikt vor, MUST die Aktion „Abgleich 
 
 ### Requirement: Schalter „Chatbot nutzen“
 
-Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder ausblenden; Einschalten im Formular MUST sie sofort zeigen. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
+Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder ausblenden; Einschalten im Formular MUST sie sofort zeigen. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen; der Server MUST NOT ihn ändern.
 
 #### Scenario: Chatbot aus
 
@@ -163,7 +169,7 @@ Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den 
 - **GIVEN** `settings.chatbotType` ist `other`
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** ist der Schalter schreibgeschützt mit dem Hinweis „Eigener Wert (other)“
-- **AND** bleibt der Wert beim Speichern unverändert
+- **AND** lehnt der Server auch einen direkten Request ab, der den Wert ändert
 
 ### Requirement: Verbindung und Darstellung mit App-Verhalten ohne Angabe
 

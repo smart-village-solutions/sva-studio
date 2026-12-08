@@ -9,7 +9,7 @@
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`, `apps/sva-studio-react/src/lib`)
 
 - [ ] 1.1 Dokumenttyp `viind-chatbotSettings` lesen und nach ID schreiben; kein Anlegen, kein Kopieren. Namensvergleich exakt für `globalSettings` und `viind-chatbotSettings`.
-- [ ] 1.2 Felder, Lese-, Speicher- und Ergebnisvertrag aus `design.md` („Vertragsänderungen“): `chatbotConfigurationSaveSchema` mit je einem Teil pro Datei, `globalSettings`-Teil immer Pflicht (gewählte Variante), Ergebnis `partial` (mit `reason`) und `rangeMismatch`; Lesezustände `present`, `mismatch`, `invalid`, `unsupported`.
+- [ ] 1.2 Felder, Lese-, Speicher- und Ergebnisvertrag aus `design.md` („Vertragsänderungen“): `chatbotConfigurationSaveSchema` mit je einem Teil pro Datei, `globalSettings`-Teil immer Pflicht (gewählte Variante), Ergebnis `partial` (mit `reason`) und `rangeMismatch`; Lesezustände `present`, `missing`, `mismatch`, `invalid`, `unsupported`.
 - [ ] 1.3 Ablauf „Speichern über zwei Dateien“ aus `design.md`: autorisieren, IDs binden, zugehörige Chatbot-Variante selbst bestimmen, validieren, Konflikte beider Dateien prüfen, dann Write 1 mit `expectedRevision` und Readback, dann Write 2 mit `expectedRevision` und Readback.
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default; `showAvatar: null` → wie fehlend, kein Write ohne Änderung
@@ -31,9 +31,12 @@
   - Konflikt in einer der beiden Dateien → `review`, keine Datei geschrieben
   - Write 1 `REVISION_CONFLICT` → `review`; nicht bestätigt → `unconfirmed`, kein Write 2
   - Write 2 scheitert → `partial` (`error`); unbestätigt → `partial` (`unconfirmed`); beide mit neuer Revision
-  - erneutes Speichern nach `partial` liest `globalSettings` frisch; Schalter schon gesetzt → kein Write
   - fremder `chatbotType` im Konflikt → Wahl „Meine Änderung“ abgelehnt
-- [ ] 1.5 Im gemeinsamen Serverpfad `app-configuration-sync.server.ts` und `app-configuration-access.ts` die Chatbot-Rechte vor Variantenliste, Lesen nach ID, Projektion, Konfliktantwort und Write prüfen. Tests: Plugin nicht aktiv → abgelehnt; allgemeine Actions allein gewähren keinen Zugriff; nur das Chatbot-Leserecht lässt Liste und Projektion der beiden Dateien zu, keiner anderen Datei; nur Lese- und Schreibrecht können ausschließlich Chatbot-Felder ändern; gemischte Requests mit unerlaubtem Feld oder unerlaubter Konfliktentscheidung werden vollständig abgelehnt.
+  - `other` oder Zahl als `chatbotType` im Bestand plus Änderung per API → abgelehnt, kein Write
+  - zwei unversionierte Varianten der Chatbot-Datei → `invalid`, kein Write; Grenzen `5.0` und `5.0.0` gelten als gleich
+  - Einschalten ohne Feldänderung mit veralteter `baselineRevision` der Chatbot-Datei → `review`
+  - Variantenbefehle (Anlegen, Kopieren) für `viind-chatbotSettings` → abgelehnt
+- [ ] 1.5 Im gemeinsamen Serverpfad `app-configuration-sync.server.ts` und `app-configuration-access.ts` die Chatbot-Rechte vor Variantenliste, Lesen nach ID, Projektion, Konfliktantwort und Write prüfen. Tests: Plugin nicht aktiv → abgelehnt; allgemeine Actions allein gewähren keinen Zugriff; nur das Chatbot-Leserecht lässt Liste und Projektion der beiden Dateien zu, keiner anderen Datei; nur Lese- und Schreibrecht können ausschließlich Chatbot-Felder ändern; gemischte Requests mit unerlaubtem Feld oder unerlaubter Konfliktentscheidung werden vollständig abgelehnt; Lese-Projektion und Variantenliste enthalten mit reinen Chatbot-Rechten keine Felder oder Dateien anderer Module.
 
 ## 2. Route und Navigation
 
@@ -61,7 +64,7 @@
   - Versionswähler: ältere Version schreibgeschützt mit Aktionen im Hinweis; „Kein Chatbot“ nur bei Bereichen vor 4.3.0; Bereich mit 4.3.0 und unversionierte Variante zeigen Felder
   - Datei fehlt: eigener Hinweis, Einschalten nicht möglich; keine passende Variante (andere Grenzen, ungültige Nummern): Hinweis mit beiden Bereichen, Seite schreibgeschützt; in beiden Fällen bei eingeschaltetem Chatbot nur Ausschalten möglich
   - Neu einrichten: Einschalten zeigt die Felder sofort; Speichern erst mit gültiger Adresse und Kundenkennung
-  - Teilerfolg mit ungeklärtem Ausgang zeigt „Ausgang ungeklärt“
+  - Teilerfolg mit ungeklärtem Ausgang zeigt „Ausgang ungeklärt“; erneutes Speichern liest `globalSettings` frisch, Schalter schon gesetzt → kein Write
   - grüner Hinweis „Aktuelle Version“ bei der neuesten Variante
   - Abweichungshinweis je Datei (Schalter gegen `globalSettings`, übrige Felder gegen `viind-chatbotSettings`)
   - „Abgleich bestätigen“ erst nach Entscheidung für jedes Feld aktiv

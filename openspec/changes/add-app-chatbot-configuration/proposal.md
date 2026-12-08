@@ -14,7 +14,7 @@ Ergebnis: Seit App 4.3.0 gibt es einen Chatbot-Screen, der Vertrag ist in 4.3.0 
 - Alle Felder außer dem Schalter liegen in der eigenen Datei **`viind-chatbotSettings`**. `subtitle` und `devtoolsListenAddress` bleiben erhalten, werden nicht angezeigt.
 - Hinweis „Benötigte Schnittstelle: Chatbot-Dienst (viind)“, weil die App den Dienst direkt anspricht.
 - Ein gemeinsames „Einstellungen speichern“ über beide Reiter und beide Dateien; Konflikte über den bestehenden Abgleich.
-- Fehlt `viind-chatbotSettings`, zeigt die Seite nur einen Hinweis; angelegt wird die Datei unter „App-Konfiguration“.
+- Fehlt `viind-chatbotSettings`, zeigt die Seite nur einen Hinweis; angelegt und angeglichen wird sie vom SVS-Team im Mainserver.
 - Rechte über ein eigenes Plugin (Planungskennung `app-chatbot`, technische ID vor Umsetzung festlegen; im Folgenden `chatbot`): `chatbot.appConfiguration.read` / `.update`.
 - Versionswähler „App-Version“ aus `add-app-version-selection` mit grünem bzw. gelbem Hinweis.
 - Kachel „Chatbot“ (Icon `message-chatbot`) in der Modul-Übersicht führt auf die Detailseite.
@@ -42,7 +42,7 @@ Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `strin
 6. **Technik:** Ist `customerId` aus Sicht von viind unbedenklich öffentlich? **Annahme: ja, öffentliche Kennung, Hilfetext warnt vor Passwörtern.**
 7. **Technik:** Zwei Dateien in einem Speichern mit Teilerfolgsmeldung oder getrennt? **Annahme: ein Speichern; beide vorher prüfen, zuerst `viind-chatbotSettings`, dann `globalSettings`, Teilerfolg als `partial`** (`design.md`, „Speichern über zwei Dateien“). Fehlende Datei anlegen? **Entschieden (Carsten, 08.12.2026): nein, nur Hinweis.**
 8. **Technik (Frage an Daniel):** Die App verbindet sich per WebSocket (`src/hooks/Chatbot.ts` Z. 129–133). Muss die Adresse auch `wss://` erlauben, oder nutzt viind immer `https://`? **Annahme: nur `https://`, ohne Query und Fragment; ein abweichender Bestandswert wird bei eingeschaltetem Chatbot erst bei Änderung geprüft.** Dazu: Liest socket.io-client einen Pfad in der Adresse als Namespace, sodass der Pfad nur ins Feld „Pfad“ gehört? **Annahme: Adresse ohne Pfad empfehlen (Hilfetext), nicht erzwingen.**
-9. **Technik:** Was gilt, wenn `globalSettings` und `viind-chatbotSettings` unterschiedliche Versionsgrenzen haben? **Annahme: Seite schreibgeschützt mit Hinweis auf beide Bereiche; Angleichen unter „App-Konfiguration“** (`design.md`, Entscheidung 7). Der Schalter schreibt nur `globalSettings` und bleibt bedienbar.
+9. **Technik:** Was gilt, wenn `globalSettings` und `viind-chatbotSettings` unterschiedliche Versionsgrenzen haben? **Annahme: ganze Seite schreibgeschützt mit Hinweis; das SVS-Team gleicht die Dateien im Mainserver an** (`design.md`, Entscheidung 7).
 10. **Produkt:** Darf die Startnachricht ein Befehl wie `/get_started` sein? **Annahme: ja, Freitext bis 500 Zeichen; der Dienst wertet ihn aus, die App führt nichts aus.**
 
 ## Impact

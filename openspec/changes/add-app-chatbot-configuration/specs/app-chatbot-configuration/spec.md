@@ -74,18 +74,18 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur d
 
 ### Requirement: Fehlende Verbindungsdatei nur mit Hinweis
 
-Das Studio MUST NOT `viind-chatbotSettings` anlegen. Fehlt für die gewählte Version eine Variante, MUST die Seite einen Hinweis auf „App-Konfiguration“ zeigen, keine Felder der Datei anbieten und Einschalten MUST NOT möglich sein; Ausschalten MUST möglich bleiben.
+Das Studio MUST NOT `viind-chatbotSettings` anlegen oder kopieren. Fehlt eine passende Variante, MUST die Seite schreibgeschützt sein und darauf hinweisen, dass das SVS-Team die Datei im Mainserver anlegt.
 
 #### Scenario: Datei fehlt
 
-- **GIVEN** `settings.chatbotType` fehlt und es gibt keine Variante von `viind-chatbotSettings`
+- **GIVEN** es gibt keine Variante von `viind-chatbotSettings`
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt sie „Für diese App-Version fehlt die Datei `viind-chatbotSettings`. Sie wird unter „App-Konfiguration“ angelegt.“
-- **AND** ist „Chatbot nutzen“ schreibgeschützt aus
+- **THEN** zeigt sie „Die Chatbot-Einstellungen passen nicht zu dieser App-Version (…). Das SVS-Team gleicht sie im Mainserver an.“
+- **AND** sind alle Felder und der Schalter schreibgeschützt
 
 ### Requirement: Speichern über zwei Dateien in fester Reihenfolge
 
-Der Server MUST beide Dateien vor dem ersten Write autorisieren, binden, validieren und auf Konflikte prüfen. Danach MUST er zuerst `viind-chatbotSettings` schreiben und bestätigen, dann `globalSettings`. Ohne bestätigtes erstes Write MUST NOT das zweite erfolgen. Scheitert nur das zweite, MUST das Ergebnis `partial` mit neuer Revision der gespeicherten Datei sein.
+Der Server MUST beide Dateien vor dem ersten Write autorisieren, binden, validieren und auf Konflikte prüfen. Danach MUST er zuerst `viind-chatbotSettings` schreiben und bestätigen, dann `globalSettings`, jeweils mit erwarteter Revision. Ohne bestätigtes erstes Write MUST NOT das zweite erfolgen. Scheitert nur das zweite oder bleibt es unbestätigt, MUST das Ergebnis `partial` mit neuer Revision der gespeicherten Datei sein.
 
 #### Scenario: Einschalten mit Verbindung
 
@@ -102,7 +102,8 @@ Der Server MUST beide Dateien vor dem ersten Write autorisieren, binden, validie
 #### Scenario: Erstes Write nicht bestätigt
 
 - **WHEN** der Readback von `viind-chatbotSettings` nicht bestätigt wird
-- **THEN** schreibt der Abgleich `globalSettings` nicht und meldet, dass nichts sicher gespeichert ist
+- **THEN** schreibt der Abgleich `globalSettings` nicht
+- **AND** meldet die Seite den Ausgang als ungeklärt, nicht als gescheitert
 
 #### Scenario: Nur eine Datei gespeichert
 
@@ -110,25 +111,39 @@ Der Server MUST beide Dateien vor dem ersten Write autorisieren, binden, validie
 - **THEN** meldet die Seite, welche Angaben gespeichert sind und welche nicht
 - **AND** übernimmt sie die neue Revision und lässt nur den Schalter als ungespeicherte Änderung stehen
 
+#### Scenario: Erneut speichern nach ungeklärtem Ausgang
+
+- **GIVEN** das Schreiben von `globalSettings` blieb unbestätigt
+- **WHEN** der Redakteur erneut speichert
+- **THEN** liest die Seite `globalSettings` zuerst frisch und schreibt nur, wenn der Schalter dort noch nicht gesetzt ist
+
 ### Requirement: Konflikte über beide Dateien gemeinsam bestätigen
 
-Liegt in einer der beiden Dateien ein Konflikt vor, MUST die Aktion „Abgleich bestätigen“ heißen und die abweichenden Felder je Datei zeigen. Sie MUST erst nach einer Entscheidung für jedes Feld ausführbar sein. Einen fremden Wert von `chatbotType` MUST die Seite nicht mit „Meine Änderung“ überschreiben lassen.
+Liegt in einer der beiden Dateien ein Konflikt vor, MUST die Aktion „Abgleich bestätigen“ heißen und die abweichenden Felder je Datei zeigen. Sie MUST erst nach einer Entscheidung für jedes Feld ausführbar sein. Gegen einen fremden Wert von `chatbotType` MUST NOT der Server die Entscheidung „Meine Änderung“ annehmen.
 
 #### Scenario: Fremder Wert im Konflikt
 
 - **GIVEN** jemand hat `chatbotType` nach dem Laden auf `other` gesetzt
 - **WHEN** der Redakteur den Konflikt auflöst
 - **THEN** ist für den Schalter nur „Stand im Mainserver“ wählbar
+- **AND** lehnt der Server einen Request mit „Meine Änderung“ für diesen Schalter ab
 
 ### Requirement: Schalter „Chatbot nutzen“
 
-Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder der Verbindungsdatei ausblenden. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
+Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder ausblenden; Einschalten im Formular MUST sie sofort zeigen. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
 
 #### Scenario: Chatbot aus
 
 - **GIVEN** `settings.chatbotType` fehlt
 - **WHEN** der Redakteur den Reiter „Verbindung“ öffnet
 - **THEN** ist „Chatbot nutzen“ aus und Adresse, Pfad und Kundenkennung sind nicht sichtbar
+
+#### Scenario: Chatbot neu einrichten
+
+- **GIVEN** `settings.chatbotType` fehlt und `viind-chatbotSettings` ist leer
+- **WHEN** der Redakteur „Chatbot nutzen“ einschaltet
+- **THEN** erscheinen die Felder sofort, noch ungespeichert
+- **AND** kann er Adresse und Kundenkennung eintragen und dann speichern
 
 #### Scenario: Chatbot ausschalten
 
@@ -163,7 +178,7 @@ Die Seite MUST Adresse und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhal
 
 ### Requirement: Adresse und Pflichtfelder prüfen
 
-Die Adresse MUST mit `https://` beginnen und MUST NOT Benutzername, Passwort, Query oder Fragment enthalten. Client und Server MUST gleich prüfen. Beim Einschalten MUST der zusammengeführte Stand von Adresse und Kundenkennung gültig sein, auch Bestandswerte. Ist der Chatbot schon an, MUST nur ein geändertes Feld geprüft werden.
+Die Adresse MUST mit `https://` beginnen und MUST NOT Benutzername, Passwort, Query oder Fragment enthalten. Client und Server MUST gleich prüfen. Wird mit eingeschaltetem Schalter gespeichert, der vorher aus war, MUST der zusammengeführte Stand von Adresse und Kundenkennung gültig sein, auch Bestandswerte. Ist der Chatbot schon an, MUST nur ein geändertes Feld geprüft werden.
 
 #### Scenario: Adresse ohne https
 
@@ -185,7 +200,7 @@ Die Adresse MUST mit `https://` beginnen und MUST NOT Benutzername, Passwort, Qu
 #### Scenario: Einschalten mit fehlender Kundenkennung
 
 - **GIVEN** der Chatbot ist aus und `customerId` fehlt im Bestand
-- **WHEN** der Redakteur einschaltet
+- **WHEN** der Redakteur einschaltet und nur die Adresse einträgt
 - **THEN** zeigt die Kundenkennung einen Pflichtfehler und „Einstellungen speichern“ erscheint nicht
 
 ### Requirement: Speichern nur bei Änderung
@@ -225,12 +240,12 @@ Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection`
 
 #### Scenario: Bereich schließt 4.3.0 ein
 
-- **WHEN** der Redakteur „App 4.0.0 bis vor 5.0.0“ oder „Ältere Apps (ohne Version)“ wählt
-- **THEN** zeigt die Seite die Felder wie bei jeder älteren Version
+- **WHEN** der Redakteur „App 4.0.0 bis vor 5.0.0“ wählt
+- **THEN** zeigt die Seite die Felder, bearbeitbar nur bei passender Chatbot-Datei
 
-### Requirement: Verbindungsdatei nur bei gleichen Versionsgrenzen ändern
+### Requirement: Nur mit passender Chatbot-Datei bearbeitbar
 
-Zur gewählten Variante von `globalSettings` MUST die Seite die Variante von `viind-chatbotSettings` lesen, die für deren erste App-Version gilt. Felder dieser Datei MUST nur bearbeitbar sein, wenn beide Varianten genau denselben Bereich haben; der Server MUST das aus der Variantenliste selbst berechnen. Sonst MUST die Seite beide Bereiche nennen und die Felder schreibgeschützt zeigen; der Schalter MUST bedienbar bleiben.
+Die Seite MUST nur bearbeitbar sein, auch der Schalter, wenn `viind-chatbotSettings` eine Variante mit genau dem Bereich der gewählten `globalSettings`-Variante hat. Der Server MUST diese Variante selbst aus der Variantenliste bestimmen, bei jeder Änderung außer dem Ausschalten, und eine abweichende ID ablehnen. Fehlt sie, weichen die Grenzen ab oder sind die Nummern ungültig oder doppelt, MUST die Seite schreibgeschützt sein.
 
 #### Scenario: Gleiche Grenzen
 
@@ -242,5 +257,11 @@ Zur gewählten Variante von `globalSettings` MUST die Seite die Variante von `vi
 
 - **GIVEN** `globalSettings` hat eine Variante ab 5.0.0, `viind-chatbotSettings` nur eine ab 4.3.0
 - **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt
-- **THEN** sind die Felder der Verbindungsdatei schreibgeschützt
-- **AND** nennt ein Hinweis „Die Chatbot-Einstellungen gelten für App 4.3.0 und neuer, die allgemeinen Einstellungen für App 5.0.0 und neuer. Gleichen Sie die Versionen unter „App-Konfiguration“ an.“
+- **THEN** ist die ganze Seite schreibgeschützt
+- **AND** nennt ein Hinweis beide Bereiche und dass das SVS-Team die Dateien im Mainserver angleicht
+
+#### Scenario: Direkter Request mit fremder Variante
+
+- **GIVEN** die Bereiche sind gleich
+- **WHEN** ein Request für die Verbindungsdatei die ID einer anderen Variante derselben Datei nennt
+- **THEN** lehnt der Server ab und schreibt nichts

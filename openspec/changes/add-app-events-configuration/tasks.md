@@ -4,12 +4,13 @@
 
 - [ ] 0.1 Prüfen, ob `add-app-configuration-module-contract`, `add-app-weather-configuration` und der Tab-Aufbau aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
+- [ ] 0.3 Figma Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.3 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version auf der Seite „Events““; wie Wetter Aufgabe 0.6; `design.md`, offene Frage 5) (Korrektur Review, Carsten, 08.12.2026).
 - [ ] 0.9 Plugin `events`: Actions `events.appConfiguration.read` / `.update` ergänzen; Felder aus dem Feldregister (`design.md`) mit Plugin, Actions und Mindest-App-Version ins gemeinsame Register eintragen.
 
 ## 1. Verträge und Abgleich (Studio-Paket `packages/sva-mainserver`)
 
 - [ ] 1.1 Felder aus dem Feldregister in Fields-, Save- und Choices-Schema; neue Feldarten `htmlTextField` / `htmlTextChange` und `readonlyListField`; `eventsCalendarSources` nicht in Save und Choices.
-- [ ] 1.2 Pfade in `paths`, Projektion in `readAppConfigurationFields` (inkl. `null`-Verhalten je Feld laut `design.md`), Entfernen eines leeren `eventListIntro`.
+- [ ] 1.2 Pfade in `paths`, Projektion in `readAppConfigurationFields` (inkl. `null`-Verhalten je Feld laut `design.md`; Zustand `null` aus Vertrag Aufgabe 1.6), Entfernen eines leeren `eventListIntro`.
 - [ ] 1.3 Abgleich: Gruppenentscheidung `eventListIntro` (Entscheidung 9), danach Kombinationsregel gegen das zusammengeführte Ergebnis (Entscheidung 4) → `invalid`; `formIntroText` erst danach erzeugen (Escaping, `<p>` je Zeile).
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default; `null` bei Zahlen und beim Textfeld `appointmentsShowMoreButton` → Zustand `null` (nicht `missing`), Entfernen nur mit `{ remove: true }`; `null` bei den Schaltern → `missing`; `null` als Änderung wird vom Schema abgelehnt

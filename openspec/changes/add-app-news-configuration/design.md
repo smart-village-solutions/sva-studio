@@ -36,8 +36,9 @@ Nach `add-app-configuration-module-contract` (Entscheidung 1). Dokument `globalS
 | `newsDetailDateFormat` | `globalSettings` | `settings.news.detailDateFormat` | Auswahl (Text) | `news` | 5.0.0 (`v5.0.0`, nicht in `v4.3.0`) |
 | `newsLimit` | `globalSettings` | `sections.limitNews` | Zahl | `news` | 3.2.6 (`v3.2.6`, nicht in `v3.2.5`) |
 | `newsSections` | `globalSettings` | `sections.categoriesNews` | Liste | `news` | 1.3.5 (`v1.3.5`, inkl. `categoryTitle`, `categoryTitleDetail`, `categoryButton`, `categoryId`) |
-| `newsHomeOverride` | `globalSettings` | aus `homeScreenConfig` abgeleitet | nur lesend (Ja/Nein) | `news` | – |
 | `newsSections[].indexCategoryIds` | `globalSettings` | `sections.categoriesNews[].indexCategoryIds` | Unterschlüssel der Liste (IDs) | `news` | 3.0.0 (`v3.0.0`, nicht in `v2.6.1`) |
+
+Abgeleitetes Lesefeld (Korrektur Review, Carsten, 08.12.2026): `newsHomeOverride` (Entscheidung 14) steht nicht im Register. Es folgt der Ausnahme „Abgeleitete Lesefelder“ in `add-app-configuration-module-contract` (Entscheidung 1): einfacher Wert (Ja/Nein) aus `homeScreenConfig`, nur mit `news.appConfiguration.read` in der Projektion, nie änderbar.
 
 Unterschlüssel der Liste: `indexCategoryIds` hat einen eigenen Registereintrag für einen Unterschlüssel nach Vertrag Entscheidung 1 und 7 (Korrektur Review, Carsten, 08.12.2026). Er ist kein eigenes Feld in `changes`; Änderungen kommen über `newsSections`. In Varianten, deren Bereich vor 3.0.0 endet, ist „Weitere Kategorien für die Übersicht“ schreibgeschützt mit „Wirkt erst ab App 3.0.0.“; ändert `newsSections` dort diesen Unterschlüssel in einem Eintrag, lehnt der Server ab (`rejected`, Grund `belowMinAppVersion`) (Korrektur Review, Carsten, 08.12.2026).
 
@@ -77,7 +78,7 @@ Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (0
 11. **Reiter mit Icon** (Korrektur Review, Carsten, 08.12.2026; wie `add-app-weather-configuration`, Entscheidung 13): `SVA Studio/Tab mit Icon (Vorschlag)`, Tabler-Icons `eye` für „Anzeige“ und `category` für „Nachrichtenbereiche“. Auf dem Smartphone ersetzt das Auswahlfeld „Nachrichten-Bereiche“ die Reiter.
 12. **Kategorien mit dem Recht des Moduls laden** (Korrektur Review, Carsten, 08.12.2026). Die Kategorien-Route bekommt eine Lookup-Sonderregel wie `jobLookup`: `GET /api/v1/mainserver/categories?dataType=news_item` ohne `view` ist mit `news.appConfiguration.read` erlaubt (Plugin `news` aktiv) und liefert dann nur `id` und `name` je Kategorie. Ohne dieses Recht und ohne `categories.read` bleibt die Antwort 403.
 13. **Pflichttexte nur, wo die App keinen Ersatz hat** (Korrektur Review, Carsten, 08.12.2026; ersetzt „Überschrift, Titel und Button-Text sind Pflicht“). Beim Anlegen oder Ändern eines Bereichs sind „Überschrift“ (`categoryTitle`) und „Titel in der Nachricht“ (`categoryTitleDetail`) Pflicht, weil ohne sie die Merkliste und die Listeneinstellungen leere Titel zeigen. „Button-Text“ (`categoryButton`) ist optional: leer heißt „kein Button“ (`DataListSection.tsx` Z. 184), der Schlüssel wird dann entfernt. Fehlende Titel in unveränderten Bestandseinträgen werden toleriert.
-14. **Hinweis auf Startseiten-Blöcke** (Korrektur Review, Carsten, 08.12.2026). Die Projektion enthält das nur lesende Feld `newsHomeOverride: boolean`: `true`, wenn `homeScreenConfig` ein Array ist und mindestens ein Eintrag mit `query: "newsItems"` einen Schlüssel `categoriesNews` oder `limitNews` hat. Es steht nicht in `changes` und `choices`. Bei `true` zeigt die Seite über den Reitern den Hinweis „Auf der Startseite der App gelten für einen Nachrichtenblock eigene Bereiche oder eine eigene Anzahl. Sie werden unter Startseite gepflegt.“
+14. **Hinweis auf Startseiten-Blöcke** (Korrektur Review, Carsten, 08.12.2026). Die Projektion enthält das nur lesende Feld `newsHomeOverride: boolean`: `true`, wenn `homeScreenConfig` ein Array ist und mindestens ein Eintrag mit `query: "newsItems"` einen Schlüssel `categoriesNews` oder `limitNews` hat. Es steht nicht in `changes` und `choices`; es ist ein abgeleitetes Lesefeld nach `add-app-configuration-module-contract` (Entscheidung 1) (Korrektur Review, Carsten, 08.12.2026). Bei `true` zeigt die Seite über den Reitern den Hinweis „Auf der Startseite der App gelten für einen Nachrichtenblock eigene Bereiche oder eine eigene Anzahl. Sie werden unter Startseite gepflegt.“
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
@@ -116,7 +117,7 @@ newsListDateFormat: stringField,
 newsDetailDateFormat: stringField,
 newsLimit: numberField,
 newsSections: newsSectionsField,
-newsHomeOverride: z.boolean(), // nur lesend
+newsHomeOverride: z.boolean(), // abgeleitetes Lesefeld nach Vertrag Entscheidung 1, kein Registerfeld
 
 // changes (Save): je Feld optional; Änderungsart { set } oder { remove: true }, nie null (Vertrag Entscheidung 6)
 const setOrRemove = <T extends z.ZodTypeAny>(value: T) =>
@@ -136,10 +137,10 @@ Unveränderte Einträge (gleicher `origin`, wertgleich zum Bestand) prüft der S
   - `newsDetailDateFormat: ['settings', 'news', 'detailDateFormat']`
   - `newsLimit: ['sections', 'limitNews']`
   - `newsSections: ['sections', 'categoriesNews']`
-- Vergleich, Konflikt, `origin` und Erhalt unbekannter Schlüssel nach `add-app-configuration-module-contract` (Listenfelder). Der heutige Vergleich mit `!==` (Z. 71/82/92) reicht für die Liste nicht und wird durch den tiefen Vergleich des Vertrags ersetzt. Ohne Unterschied wird nicht geschrieben. Unveränderte Bereiche bleiben wertgleich, nicht byte-gleich (Korrektur Review, Carsten, 08.12.2026).
+- Vergleich, Konflikt, `origin` und Erhalt unbekannter Schlüssel nach `add-app-configuration-module-contract` (Listenfelder). Der heutige Vergleich mit `!==` (Z. 71 geänderte Felder, Z. 82 Konflikt) und `===` (Z. 92 Schreiben überspringen), jeweils auf den Werten aus `valueOf` (Z. 60–61), reicht für die Liste nicht und wird durch den tiefen Vergleich des Vertrags ersetzt (Zeilen auf Commit `9bf9428bd`; Korrektur Review, Carsten, 08.12.2026). Ohne Unterschied wird nicht geschrieben. Unveränderte Bereiche bleiben wertgleich, nicht byte-gleich (Korrektur Review, Carsten, 08.12.2026).
 - `newsSections` ist `unsupported`, wenn der vorhandene Wert nicht zum Leseschema passt: kein Array, `[]`, ein Eintrag ist kein Objekt, ein bearbeiteter Schlüssel hat den falschen Typ oder ein Eintrag enthält einen doppelten Schlüssel. Unbekannte Schlüssel, fehlende Titel, mehr als 20 Einträge oder zu lange Texte machen den Bestand nicht `unsupported`. Die Seite zeigt den Zustand an und sperrt die Bearbeitung der Liste; andere Felder bleiben speicherbar und die Liste unverändert.
 - Schreiben der Liste: `modify` ersetzt das Array als Ganzes; jeder Eintrag entsteht aus dem Eintrag `origin` im aktuellen Rohtext plus den bearbeiteten Schlüsseln. Bestehende Schlüsselreihenfolge je Eintrag bleibt, neue Schlüssel kommen ans Ende. Ohne Kategorie wird `categoryId` entfernt, ohne Button-Text `categoryButton`, ohne weitere Kategorien `indexCategoryIds`.
-- Modulspezifische Gründe für `rejected` gibt es nicht; es gelten die Gründe des Vertrags (`forbiddenField`, `foreignDocument`, `pluginInactive`, `belowMinAppVersion`, `listConflict`, ungültiger `origin`).
+- Modulspezifische Gründe für `rejected` gibt es nicht; es gelten die Gründe des Vertrags (`forbiddenField`, `foreignDocument`, `pluginInactive`, `belowMinAppVersion`, `listConflict`, `invalidOrigin`). Eindeutig sein muss nur ein `origin` ungleich `null`; mehrere neue Bereiche mit `origin: null` sind erlaubt (Vertrag Entscheidung 8) (Korrektur Review, Carsten, 08.12.2026).
 - Fehlt `globalSettings` für die App, gilt der Vertrag (Fehlende Datei): nur Hinweis, keine Felder, kein Anlegen.
 
 ## Oberfläche

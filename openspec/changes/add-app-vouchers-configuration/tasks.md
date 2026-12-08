@@ -5,25 +5,25 @@
 - [ ] 0.1 Prüfen, ob `add-app-configuration-module-contract` (Feldregister mit `document`, Rechte je Feld, `rejected`/`invalid`, Listenfelder) und ADR-073 umgesetzt sind; sonst zuerst umsetzen.
 - [ ] 0.2 Prüfen, ob `add-app-weather-configuration` und das Listenfeld aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
 - [ ] 0.3 Offene Fragen aus `design.md` bestätigen lassen, insbesondere `categoryIds`, Grenze 50 für `limit` und Konfliktentscheidungen je Kachel und Schlüssel mit Daniel.
-- [ ] 0.4 Figma-Frame „Ältere Version“ auf ein Beispiel ab App 4.0.0 umstellen lassen.
+- [ ] 0.4 Figma-Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.0 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version ab 4.0.0“; wie Wetter Aufgabe 0.6) (Korrektur Review, Carsten, 08.12.2026).
 
 ## 1. Vertrag und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Neuer Dokumenttyp `voucherHome` mit Liste als Wurzel: Name exakt `voucherHome`, Projektion neben `globalSettings` (heute nur `/^globalsettings$/i` in `service-app-configuration.ts`); kein Anlegen der Datei.
 - [ ] 1.2 Registereinträge `voucherTiles` und Kachelfelder nach `design.md` → „Feldregister“ (Plugin `vouchers`, Mindest-App-Version 4.0.0).
 - [ ] 1.3 Lese-, Save- und Konfliktschema für `voucherTiles` aus dem Register: `origin`, `editable`, `target`, `categoryId`, `categoryCount`; Leseschema ohne Grenzen; Feldzustände je Kachelfeld nach `design.md`; Bild-URL-Regeln (https, keine Zugangsdaten, max. 2048) und Grenzen nur für geänderte Felder.
-- [ ] 1.4 Abgleich für Listenwurzel: Struktur vergleichen (Anzahl, Reihenfolge, Kennung je Index: `routeName`, `params.query`, `queryVariables.categoryId`, `queryVariables.categoryIds`); gleich und Kennungen eindeutig → nur geänderte Schlüssel je Index schreiben, Konflikt je Schlüssel; ungleich oder Kennung doppelt → Listenkonflikt nur `mainserver`; `queryVariables` bei Bedarf anlegen; Schlüssel entfernen statt `null` schreiben.
+- [ ] 1.4 Abgleich für Listenwurzel: Struktur vergleichen (Anzahl, Reihenfolge, Kennung je Index: `routeName`, `params.query`, `queryVariables.categoryId`, `queryVariables.categoryIds`); gleich und Kennungen eindeutig → nur geänderte Schlüssel je Index schreiben, Konflikt je Schlüssel; ungleich oder Kennung doppelt → normale Listenregel: Konflikt nur, wenn sich die Liste seit dem Laden im Mainserver geändert hat, dann nur `mainserver` (Korrektur Review, Carsten, 08.12.2026); `queryVariables` bei Bedarf anlegen; Schlüssel entfernen statt `null` schreiben.
 - [ ] 1.5 Tests Dokument und Abgleich:
   - fehlende Datei → `missing`; ein Abgleich mit Änderungen schreibt nicht und legt keine Datei an
   - `[]` → leere Liste, kein Write; Wurzel Objekt, `null` oder doppelter Schlüssel → nicht lesbar, kein Write
   - Bearbeiten einer Kachel lässt andere Kacheln und nicht bearbeitete Schlüssel (`categoryId`, `categoryIds`, `skipResourceFilters`, unbekannte) wertgleich
-  - zwei Kacheln mit gleicher Kennung (z. B. beide ohne Kategorie) → Listenregel: fremde Änderung → `review` nur mit `mainserver`, `studio` → `rejected` (`listConflict`)
+  - zwei Kacheln mit gleicher Kennung (z. B. beide ohne Kategorie) → Listenregel: fremde Änderung → `review` nur mit `mainserver`, `studio` → `rejected` (`listConflict`); ohne fremde Änderung → `saved` (Korrektur Review, Carsten, 08.12.2026)
   - fremde Änderung von `categoryId` einer Kachel → Struktur geändert, Listenkonflikt
   - fremde Änderung an anderem Schlüssel oder anderer Kachel bei gleicher Struktur → `saved`, fremder Wert bleibt
   - fremde Änderung am selben Schlüssel → `review` nur für diesen Schlüssel, `studio` und `mainserver` erlaubt
   - geänderte Anzahl, Reihenfolge oder Ziel → `review` für die Liste; `choices: studio` → `rejected` (`listConflict`)
   - Kachel mit anderem Ziel geändert → `rejected` (`tileNotEditable`)
-  - Feldzustände: `showFilter: null` → wie fehlend (an); `limit: "20"`, `params`/`queryVariables` kein Objekt, doppelter Schlüssel, `order: "random"` → `unsupported`, unverändert; `order: null` → `unsupported`
+  - Feldzustände: `showFilter: null` → wie fehlend (an); `limit: "20"`, `params`/`queryVariables` kein Objekt, doppelter Schlüssel, `order: "random"` → `unsupported`, unverändert; `order: null` → Zustand `null` (Vertrag), nicht `unsupported`; bleibt ohne Änderung erhalten (Korrektur Review, Carsten, 08.12.2026)
   - `limit: 500` im Bestand bleibt bei Änderung eines anderen Felds; geändertes `limit` 1–50, leer entfernt den Schlüssel
   - Screenreader-Text Pflicht nur bei geänderter Kachel, 1–200 Zeichen; Bestandskachel ohne Label sperrt nicht
   - Leeren von `title` entfernt den Schlüssel; gesetztes `tile` leeren → `invalid`; `headerImage` und `order` entfernen

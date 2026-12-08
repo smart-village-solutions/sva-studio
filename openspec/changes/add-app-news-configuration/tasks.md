@@ -51,7 +51,7 @@
 - [ ] 3.4 Kategorien über `listNewsCategories` aus dem Plugin `news` (oder gemeinsamen Client) laden, mit Lookup aus 1.4; unbekannte IDs anzeigen und erhalten; Lade- und Fehlerzustand.
 - [ ] 3.5 Hinweis, wenn `newsHomeOverride` `true` ist (Projektionsfeld aus 1.2). (Korrektur Review, Carsten, 08.12.2026)
 - [ ] 3.6 Texte unter `interfaces.appConfiguration.news.*` in DE und EN.
-- [ ] 3.7 Komponententests: fehlende Werte, eigenes Format, Validierung Pflichttexte und Zahl, Umsortieren, Hinzufügen/Löschen, Speichern ohne Änderung schreibt nicht, Konflikt (nur „Stand im Mainserver übernehmen“ für die Bereiche), Schreibschutz ohne `.update`, „Ältere Version“ schreibgeschützt ohne Aktionen, „Wirkt erst ab App 5.0.0.“ bei den Datumsformaten, „Unbekannte Kategorie“ bleibt erhalten, optionaler Button-Text, Reihenfolge-Buttons am Rand ausgegraut, Hinweis bei `newsHomeOverride`. (Korrektur Review, Carsten, 08.12.2026)
+- [ ] 3.7 Komponententests: fehlende Werte, eigenes Format, Validierung Pflichttexte und Zahl, Umsortieren, Hinzufügen/Löschen, Speichern ohne Änderung schreibt nicht, Konflikt (nur „Stand im Mainserver übernehmen“ für die Bereiche), Schreibschutz ohne `.update`, „Ältere Version“ schreibgeschützt ohne Aktionen, „Wirkt erst ab App 5.0.0.“ bei den Datumsformaten, „Unbekannte Kategorie“ bleibt erhalten, optionaler Button-Text, Reihenfolge-Buttons am Rand ausgegraut, Hinweis bei `newsHomeOverride`. (Korrektur Review, Carsten, 08.12.2026) Variante „App 2.1.0 bis vor 3.0.0“ nach „Diese Version bearbeiten“: „Weitere Kategorien für die Übersicht“ in jedem Bereich schreibgeschützt mit „Wirkt erst ab App 3.0.0.“, Request mit geändertem `indexCategoryIds` → Meldung zu `rejected` (Korrektur Review, Carsten, 08.12.2026).
 
 ## 4. Dokumentation
 

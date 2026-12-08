@@ -79,7 +79,20 @@ Abweichung Frame 04 (Korrektur Review, Carsten, 08.12.2026): Eine Variante „Ap
 
 ## Vertragsänderungen in `packages/sva-mainserver/src/app-configuration.ts`
 
-Registereinträge nach der Tabelle „Feldregister“; Lese-, Save- und Choices-Schema entstehen daraus nach dem Vertrag (alle Felder optional). Feldart Schalter: `changes` erlaubt `true` / `false` sowie das Entfernen des Schlüssels; `null` schreibt die Seite nicht.
+Registereinträge nach der Tabelle „Feldregister“; Lese-, Save- und Choices-Schema entstehen daraus nach dem Vertrag (alle Felder optional). Feldart Schalter: `changes` erlaubt nur `{ set: boolean }`, kein `{ remove: true }` und nie `null` (Vertrag Entscheidung 6, Schalter ohne Zurücksetzen; wie Wetter `setOnly(z.boolean())`) (Korrektur Review, Carsten, 08.12.2026).
+
+Leseschema (Korrektur Review, Carsten, 08.12.2026): Beide Felder brauchen den Zustand `null` (Tabelle „Feldzustände“). Das heutige `unavailableField` in `app-configuration.ts` Z. 3–6 kennt nur `missing` und `unsupported`. Die gemeinsamen Projektionstypen werden deshalb um `null` erweitert (`add-app-configuration-module-contract`, Aufgabe 1.6); `booleanField` erhält diesen Zustand von dort.
+
+```ts
+// Lesen: nach Erweiterung des Vertrags (missing | null | unsupported | value)
+placesOpenStatus: booleanField,
+placesGroupOpeningTimes: booleanField,
+
+// Speichern: nur { set }, kein remove (Schalter ohne Zurücksetzen)
+const setOnly = <T extends z.ZodTypeAny>(value: T) => z.object({ set: value }).strict();
+placesOpenStatus: setOnly(z.boolean()),
+placesGroupOpeningTimes: setOnly(z.boolean()),
+```
 
 ## Abgleich in `app-configuration-reconciliation.ts`
 
@@ -88,7 +101,7 @@ Registereinträge nach der Tabelle „Feldregister“; Lese-, Save- und Choices-
   - `placesGroupOpeningTimes: ['settings', 'openingTimes', 'groupByWeekday']`
 - `readAppConfigurationFields`: beide nach den Feldzuständen oben (`null` eigener Zustand, anderer Typ `unsupported`).
 - `settings.openingTimes`, das kein Objekt ist, ergibt `unsupported`; keine Konvertierung.
-- `modify` legt `settings.openingTimes` bei Bedarf an; das Entfernen des Schlüssels entfernt nur das Blatt.
+- `modify` legt `settings.openingTimes` bei Bedarf an und setzt nur das Blatt. Ein Entfernen gibt es für Schalter nicht (Korrektur Review, Carsten, 08.12.2026).
 - Keine Sonderregeln; Konflikte wie bei den bestehenden Boolean-Feldern.
 
 ## Oberfläche

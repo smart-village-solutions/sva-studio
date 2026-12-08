@@ -9,6 +9,16 @@ Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Do
 - **WHEN** ein Request ein Feld nennt, das nicht im Register steht
 - **THEN** lehnt der Server den Request ab und schreibt nichts
 
+### Requirement: Abgeleitete Lesefelder
+
+Eine Modul-Spec MAY ein Feld festlegen, das der Server aus dem Rohtext ableitet und nur anzeigt. Ein solches Feld MUST NOT im Feldregister stehen, MUST als einfacher Wert ohne Feldzustand projiziert werden und MUST nur mit dem Leserecht eines Felds desselben Plugins in der Antwort stehen. Nennt ein Request es in Ausgangsstand, Änderungen oder Entscheidungen, MUST der Server es wie ein unbekanntes Feld ablehnen.
+
+#### Scenario: Abgeleitetes Feld ändern
+
+- **GIVEN** eine Modul-Spec legt ein abgeleitetes Lesefeld fest
+- **WHEN** ein Request es in `changes` nennt
+- **THEN** lehnt der Server den Request ab und schreibt nichts
+
 ### Requirement: Unterschlüssel von Listeneinträgen mit eigener Mindest-App-Version
 
 Ein Registereintrag MAY einen Unterschlüssel der Einträge eines Listenfelds mit eigener Mindest-App-Version beschreiben. Er MUST demselben Plugin wie die Liste gehören und MUST NOT ein eigenes Feld in `changes` sein. Ändert das Listenfeld diesen Unterschlüssel in einer Variante unterhalb seiner Mindest-App-Version, MUST der Server mit `rejected`, Grund `belowMinAppVersion`, ohne Write ablehnen.
@@ -120,7 +130,7 @@ Endet der Bereich der gewählten Variante unterhalb der Mindest-App-Version eine
 
 ### Requirement: Listenfelder ohne falsche Zuordnung
 
-Listen MUST tief und reihenfolgesensitiv verglichen werden; ohne Unterschied MUST nichts geschrieben werden. Hat sich eine Liste seit dem Laden geändert, MUST der Konflikt nur „Stand im Mainserver übernehmen“ erlauben, und der Server MUST `studio` ablehnen. Ausgenommen ist eine Liste mit fester Struktur, für die eine Modul-Spec den Abgleich je Eintrag festlegt, solange Struktur und eindeutige Kennungen gleich sind. Ein doppelter `origin` oder einer mit anderer Kennung MUST abgelehnt werden.
+Listen MUST tief und reihenfolgesensitiv verglichen werden; ohne Unterschied MUST nichts geschrieben werden. Hat sich eine Liste seit dem Laden geändert, MUST der Konflikt nur „Stand im Mainserver übernehmen“ erlauben, und der Server MUST `studio` ablehnen. Ausgenommen ist eine Liste mit fester Struktur, für die eine Modul-Spec den Abgleich je Eintrag festlegt, solange Struktur und eindeutige Kennungen gleich sind.
 
 #### Scenario: Liste mit fester Struktur
 
@@ -139,6 +149,21 @@ Listen MUST tief und reihenfolgesensitiv verglichen werden; ohne Unterschied MUS
 - **GIVEN** jemand fügt im Mainserver vor dem ersten Eintrag einen neuen ein
 - **WHEN** ein Redakteur seine geladene Liste mit `choices: studio` speichern will
 - **THEN** lehnt der Server ab und die Seite bietet nur „Stand im Mainserver übernehmen“
+
+### Requirement: Herkunft von Listeneinträgen
+
+Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ein neuer Eintrag `origin: null`. Ein `origin`, der außerhalb der Liste liegt, auf einen Eintrag mit anderer Kennung zeigt oder doppelt vorkommt, MUST der Server ohne Write mit `rejected`, Grund `invalidOrigin`, ablehnen. Eindeutig sein MUST nur ein `origin` ungleich `null`; mehrere neue Einträge MUST erlaubt sein.
+
+#### Scenario: Mehrere neue Einträge
+
+- **GIVEN** die Liste ist seit dem Laden unverändert
+- **WHEN** ein Request zwei neue Einträge mit `origin: null` sendet
+- **THEN** wird gespeichert und beide Einträge stehen in der Liste
+
+#### Scenario: Doppelter origin
+
+- **WHEN** zwei Einträge eines Requests denselben `origin` 0 tragen
+- **THEN** antwortet der Server mit `rejected`, Grund `invalidOrigin`, und schreibt nichts
 
 ### Requirement: Feldgruppen gemeinsam entscheiden
 

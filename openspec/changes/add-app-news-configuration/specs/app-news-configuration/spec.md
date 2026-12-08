@@ -122,6 +122,17 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 - **THEN** zeigt die Seite „Nicht festgelegt“ und erklärt, dass die App einen Bereich „Nachrichten“ mit allen Nachrichten zeigt
 - **AND** führt Speichern ohne Änderung zu keinem Write
 
+### Requirement: Weitere Kategorien erst ab App 3.0.0
+
+„Weitere Kategorien für die Übersicht“ (`indexCategoryIds`) MUST als Unterschlüssel von `newsSections` mit Mindest-App-Version 3.0.0 gelten. Endet der Bereich der Variante bei oder vor 3.0.0 (`to` ≤ 3.0.0), MUST die Seite das Feld in jedem Bereich schreibgeschützt mit „Wirkt erst ab App 3.0.0.“ zeigen. Ändert ein Request es dort, MUST der Server ohne Write mit `rejected`, Grund `belowMinAppVersion`, antworten.
+
+#### Scenario: Weitere Kategorien in älterer Variante
+
+- **GIVEN** die Variante „App 2.1.0 bis vor 3.0.0“ ist zum Bearbeiten freigeschaltet
+- **WHEN** der Redakteur einen Bereich öffnet
+- **THEN** ist „Weitere Kategorien für die Übersicht“ schreibgeschützt mit „Wirkt erst ab App 3.0.0.“
+- **AND** antwortet der Server auf einen Request, der `indexCategoryIds` in einem Bereich ändert, mit `rejected`, Grund `belowMinAppVersion`
+
 ### Requirement: Kennung eines Nachrichtenbereichs
 
 Die Kennung eines Bereichs für `origin` nach `add-app-configuration-module-contract` MUST `categoryId` zusammen mit `categoryTitle` im geladenen Stand sein. Zeigt `origin` auf einen Eintrag mit anderer Kennung, MUST der Server ohne Write mit `rejected` antworten.
@@ -130,7 +141,7 @@ Die Kennung eines Bereichs für `origin` nach `add-app-configuration-module-cont
 
 - **GIVEN** der Eintrag am Index `origin` hat im aktuellen Rohtext eine andere `categoryId` oder `categoryTitle` als im geladenen Stand
 - **WHEN** ein Request die Liste speichern will
-- **THEN** antwortet der Server mit `rejected` und schreibt nichts
+- **THEN** antwortet der Server mit `rejected`, Grund `invalidOrigin`, und schreibt nichts
 
 ### Requirement: Reihenfolge-Buttons als Ausnahme sichtbar
 

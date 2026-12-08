@@ -266,12 +266,12 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 
 ### Requirement: Zugangsschlüssel Pflicht bei gesetzter Adresse
 
-Ändert ein Request Adresse oder Schlüssel, MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid` und Feldfehler an `waterTemperatureSecret` antworten: `secretRequired`, wenn eine Adresse bleibt und kein Schlüssel vorliegt; `addressNeedsNewSecret`, wenn die Adresse ohne neu eingegebenen Schlüssel geändert wird. Reine Warnungsänderungen MUST NOT daran scheitern und MUST NOT einen Prüfabruf auslösen.
+Ändert ein Request Adresse oder Schlüssel, MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid` und Feldfehler an `waterTemperatureSecret` antworten: `secretRequired`, wenn eine Adresse bleibt und kein Schlüssel vorliegt; `addressNeedsNewSecret`, wenn die Adresse ohne neu eingegebenen Schlüssel geändert wird und ein alter Schlüssel hinterlegt ist. Reine Warnungsänderungen MUST NOT daran scheitern und MUST NOT einen Prüfabruf auslösen.
 
 #### Scenario: Schlüssel fehlt
 
-- **GIVEN** eine Adresse ist eingetragen, ein Schlüssel ist nicht hinterlegt
-- **WHEN** der Redakteur speichern will
+- **GIVEN** weder Adresse noch Schlüssel sind hinterlegt
+- **WHEN** der Redakteur eine Adresse einträgt, keinen Schlüssel eingibt und speichert
 - **THEN** antwortet der Server mit `invalid`, Feldfehler `secretRequired` an `waterTemperatureSecret`
 - **AND** zeigt das Feld „Zugangsschlüssel“ den Fehler
 

@@ -13,14 +13,14 @@
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Registereinträge `placesOpenStatus` und `placesGroupOpeningTimes` nach `design.md` → „Feldregister“ (Dokument `globalSettings`, Plugin `poi`, Mindest-App-Version 4.0.1 bzw. 5.0.0).
-- [ ] 1.2 In `src/server/app-configuration-reconciliation.ts` die Pfade `['settings','showOpeningTimes']` und `['settings','openingTimes','groupByWeekday']` in `paths` eintragen und nach `design.md` → „Feldzustände“ projizieren.
+- [ ] 1.2 In `src/server/app-configuration-reconciliation.ts` die Pfade `['settings','showOpeningTimes']` und `['settings','openingTimes','groupByWeekday']` in `paths` eintragen und nach `design.md` → „Feldzustände“ projizieren. Der Zustand `null` setzt die Erweiterung der gemeinsamen Projektionstypen voraus (`add-app-configuration-module-contract`, Aufgabe 1.6).
 - [ ] 1.3 Tests in `src/server/app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default
   - `showOpeningTimes: null` → Zustand `null`; `groupByWeekday: null` → Zustand `null`
   - `groupByWeekday: "false"`, `showOpeningTimes: 1` → `unsupported`, kein Write
   - `showOpeningTimes: false` setzen → nur dieser Schlüssel ändert sich, alle anderen Bytes bleiben gleich
   - fehlendes `settings.openingTimes` → `groupByWeekday: false` legt Container und Schlüssel an
-  - Entfernen des Schlüssels entfernt nur das Blatt, `settings.openingTimes` bleibt stehen
+  - `{ set }` ist die einzige Änderungsart; `{ remove: true }` und `null` lehnt das Save-Schema ab (Schalter ohne Zurücksetzen)
   - `settings.openingTimes` als String oder `null` → `unsupported`, kein Write
   - unbekannte Nachbarn in `settings` und `settings.openingTimes` bleiben erhalten
   - Konflikt bei fremder Änderung desselben Felds → `review`

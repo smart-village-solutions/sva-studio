@@ -213,7 +213,7 @@ Ohne `vouchers.appConfiguration.update` MUST die Seite alle Kacheln und Felder s
 
 ### Requirement: Ein gemeinsames Speichern mit Abgleich je Kachel
 
-Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. Die Kennung einer Kachel MUST aus `routeName`, `params.query`, `queryVariables.categoryId` und `queryVariables.categoryIds` bestehen. Bei gleicher Struktur (Anzahl, Reihenfolge, Kennung je Index) und eindeutigen Kennungen MUST der Abgleich nur bearbeitete Schlüssel je Index prüfen und schreiben. Sonst MUST der Konflikt nach `add-app-configuration-module-contract` nur „Stand im Mainserver übernehmen“ anbieten.
+Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. Kennung einer Kachel MUST `routeName`, `params.query`, `queryVariables.categoryId` und `queryVariables.categoryIds` sein. Bei gleicher Struktur und eindeutigen Kennungen MUST der Abgleich nur bearbeitete Schlüssel je Index prüfen und schreiben. Sonst MUST die Listenregel des Vertrags gelten: Konflikt nur, wenn sich die Liste seit dem Laden im Mainserver geändert hat, dann nur „Stand im Mainserver übernehmen“.
 
 #### Scenario: Fremde Änderung an anderer Kachel
 
@@ -233,6 +233,12 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. D
 - **GIVEN** zwei Kacheln führen ohne Kategorie zur Gutscheinliste und nach dem Laden hat jemand eine davon geändert
 - **WHEN** der Redakteur eine Kachel ändert und speichert
 - **THEN** bietet die Seite nur „Stand im Mainserver übernehmen“ für die ganze Liste
+
+#### Scenario: Gleiche Kennung ohne fremde Änderung
+
+- **GIVEN** zwei Kacheln führen ohne Kategorie zur Gutscheinliste und die Liste ist seit dem Laden unverändert
+- **WHEN** der Redakteur eine Kachel ändert und speichert
+- **THEN** wird ohne Konflikt gespeichert
 
 #### Scenario: Struktur geändert
 

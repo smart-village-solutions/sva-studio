@@ -121,7 +121,7 @@ const htmlTextChange = z.union([
 
 // Neue Feldart nur zum Lesen
 const readonlyListField = z.union([
-  unavailableField, // missing, null, unsupported (kein Array oder Eintrag ohne String-genericType)
+  unavailableField, // nach Erweiterung des Vertrags: missing, null, unsupported (kein Array oder Eintrag ohne String-genericType)
   z.object({ state: z.literal('value'), value: z.array(z.string()) }).strict(), // genericType je Quelle
 ]);
 
@@ -139,6 +139,8 @@ eventsSuggestionUrl: stringField,         // Save: httpsUrl (https, ohne Zugangs
 eventsSuggestionFormIntro: htmlTextField, // Save: htmlTextChange
 eventsCalendarSources: readonlyListField, // nur Projektion, nie in changes/choices
 ```
+
+Zustand `null` (Korrektur Review, Carsten, 08.12.2026): Das heutige `unavailableField` in `app-configuration.ts` Z. 3–6 kennt nur `missing` und `unsupported`. Die Felder mit eigenem `null`-Verhalten (Spalte „`null` in der Datei“, Entscheidung 3) brauchen den Zustand `null` im Leseschema. Er kommt über die Erweiterung der gemeinsamen Projektionstypen (`add-app-configuration-module-contract`, Aufgabe 1.6); `booleanField`, `numberField`, `stringField`, `htmlTextField` und `readonlyListField` erhalten ihn von dort.
 
 `eventsCalendarSources` steht nicht im Save- und Choices-Schema; nennt ein Request es, gilt es als unbekanntes Feld (Vertrag, Feldregister). Die Kombinationsregel aus Entscheidung 4 prüft der Abgleich nach den Konfliktentscheidungen, nicht das Save-Schema allein.
 

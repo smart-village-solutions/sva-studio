@@ -2,7 +2,7 @@
 
 ### Requirement: Chatbot-Seite unter App › Module mit eigenen Plugin-Rechten
 
-Das Studio MUST die Detailseite `/app-configuration/modules/chatbot` hinter der Modul-Übersicht für Mandantennutzer mit Modul `app` und dem Recht `chatbot.appConfiguration.read` des zuständigen Plugins bereitstellen. Speichern MUST zusätzlich `chatbot.appConfiguration.update` erfordern. Der Host MUST diese Rechte serverseitig prüfen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT genügen.
+Das Studio MUST die Detailseite `/app-configuration/modules/chatbot` für Mandantennutzer mit Modul `app`, aktivem Chatbot-Plugin und `chatbot.appConfiguration.read` bereitstellen. Die Modul-Übersicht MUST mit diesem Recht erreichbar sein. Speichern und Konfliktentscheidungen MUST zusätzlich `chatbot.appConfiguration.update` erfordern. Der Host MUST das serverseitig prüfen, auch bei direkten Aufrufen; Inhaltsrechte und `application-workspace.settings.*` allein MUST NOT genügen.
 
 #### Scenario: Von der Übersicht zum Chatbot
 
@@ -22,6 +22,7 @@ Das Studio MUST die Detailseite `/app-configuration/modules/chatbot` hinter der 
 - **GIVEN** eine Rolle hat `chatbot.appConfiguration.read`, aber kein Leserecht eines anderen Moduls
 - **WHEN** der Nutzer „App“ › „Module“ öffnet
 - **THEN** erreicht er die Übersicht und sieht nur die Kachel „Chatbot“
+- **AND** listet der Versionswähler die Varianten von `globalSettings`
 
 #### Scenario: Direkter Aufruf ohne Chatbot-Recht
 
@@ -29,9 +30,35 @@ Das Studio MUST die Detailseite `/app-configuration/modules/chatbot` hinter der 
 - **WHEN** er die Chatbot-Felder über die API liest oder ändert
 - **THEN** lehnt der Server die Anfrage vollständig ab und schreibt nichts
 
-### Requirement: Nur freigegebene Chatbot-Pfade in zwei Dateien ändern
+#### Scenario: Plugin nicht aktiv
 
-Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur `settings.chatbotType` in `globalSettings` sowie die in `design.md` als editierbar markierten Schlüssel in `viind-chatbotSettings` der gewählten App-Version ändern. `subtitle`, `devtoolsListenAddress` und unbekannte Schlüssel MUST byte-gleich erhalten bleiben.
+- **GIVEN** das Chatbot-Plugin ist für den Mandanten nicht aktiv
+- **WHEN** ein Nutzer mit Chatbot-Rechten die Seite oder die API aufruft
+- **THEN** verweigert der Host den Zugriff
+
+### Requirement: Chatbot-Rechte öffnen nur die Chatbot-Felder
+
+Chatbot-Rechte MUST nur `settings.chatbotType` in `globalSettings` und die Schlüssel `socketUrl`, `socketPath`, `customerId`, `title`, `showAvatar`, `inputHint` und `initPayload` in `viind-chatbotSettings` öffnen; Variantenliste und Lesen nach ID MUST auf diese beiden Dateinamen beschränkt sein. Ein Request mit einem unerlaubten Feld oder einer unerlaubten Konfliktentscheidung MUST vollständig abgelehnt werden.
+
+#### Scenario: Gemischter Request
+
+- **GIVEN** ein Nutzer hat nur Chatbot-Rechte
+- **WHEN** ein Request `chatbotType` und `tileTitleLines` gemeinsam ändern will
+- **THEN** lehnt der Server den ganzen Request ab und schreibt nichts
+
+### Requirement: Jede ID an ihren Dateinamen gebunden
+
+Der Server MUST vor jedem Lesen und Schreiben prüfen, dass die übermittelte ID für `globalSettings` zu einer Datei mit genau diesem Namen und die ID für die Verbindungsdatei zu genau `viind-chatbotSettings` desselben Mandanten gehört. Sonst MUST er ablehnen und nichts schreiben.
+
+#### Scenario: ID einer fremden Datei
+
+- **GIVEN** ein Request nennt für die Verbindungsdatei die ID von `voucherHome`
+- **WHEN** der Server ihn verarbeitet
+- **THEN** lehnt er ab und schreibt nichts
+
+### Requirement: Nur freigegebene Chatbot-Pfade ändern, Rest erhalten
+
+Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur die freigegebenen Pfade der gewählten App-Version ändern. `subtitle`, `devtoolsListenAddress`, unbekannte Schlüssel und alle übrigen Pfade in `globalSettings` MUST byte-gleich erhalten bleiben. Eine Datei mit Wurzel ohne Objekt oder doppeltem Schlüssel MUST als nicht lesbar gelten und MUST NOT geschrieben werden.
 
 #### Scenario: Ungenutzte Schlüssel bleiben erhalten
 
@@ -39,21 +66,63 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur `
 - **WHEN** der Redakteur den Platzhalter ändert und speichert
 - **THEN** bleiben `subtitle` und `devtoolsListenAddress` unverändert
 
-#### Scenario: Speichern über zwei Dateien
+#### Scenario: Doppelter Schlüssel
 
-- **GIVEN** `chatbotType` fehlt und es gibt keine Datei `viind-chatbotSettings`
-- **WHEN** der Redakteur „Chatbot nutzen“ einschaltet, Adresse und Kundenkennung angibt und speichert
-- **THEN** legt der Abgleich zuerst `viind-chatbotSettings` an und setzt danach `settings.chatbotType` auf `viind`
+- **GIVEN** `viind-chatbotSettings` enthält `socketUrl` zweimal
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** zeigt sie „Datei nicht lesbar“ ohne Felder der Datei und schreibt sie nicht
+
+### Requirement: Fehlende Verbindungsdatei nur mit Hinweis
+
+Das Studio MUST NOT `viind-chatbotSettings` anlegen. Fehlt für die gewählte Version eine Variante, MUST die Seite einen Hinweis auf „App-Konfiguration“ zeigen, keine Felder der Datei anbieten und Einschalten MUST NOT möglich sein; Ausschalten MUST möglich bleiben.
+
+#### Scenario: Datei fehlt
+
+- **GIVEN** `settings.chatbotType` fehlt und es gibt keine Variante von `viind-chatbotSettings`
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** zeigt sie „Für diese App-Version fehlt die Datei `viind-chatbotSettings`. Sie wird unter „App-Konfiguration“ angelegt.“
+- **AND** ist „Chatbot nutzen“ schreibgeschützt aus
+
+### Requirement: Speichern über zwei Dateien in fester Reihenfolge
+
+Der Server MUST beide Dateien vor dem ersten Write autorisieren, binden, validieren und auf Konflikte prüfen. Danach MUST er zuerst `viind-chatbotSettings` schreiben und bestätigen, dann `globalSettings`. Ohne bestätigtes erstes Write MUST NOT das zweite erfolgen. Scheitert nur das zweite, MUST das Ergebnis `partial` mit neuer Revision der gespeicherten Datei sein.
+
+#### Scenario: Einschalten mit Verbindung
+
+- **GIVEN** `viind-chatbotSettings` ist vorhanden und `chatbotType` fehlt
+- **WHEN** der Redakteur einschaltet, die Adresse ändert und speichert
+- **THEN** schreibt der Abgleich zuerst `viind-chatbotSettings` und danach `settings.chatbotType` = `viind`
+
+#### Scenario: Konflikt in einer Datei
+
+- **GIVEN** `globalSettings` wurde nach dem Laden an anderer Stelle geändert
+- **WHEN** der Redakteur speichert
+- **THEN** wird keine der beiden Dateien geschrieben und die Seite zeigt die abweichenden Felder
+
+#### Scenario: Erstes Write nicht bestätigt
+
+- **WHEN** der Readback von `viind-chatbotSettings` nicht bestätigt wird
+- **THEN** schreibt der Abgleich `globalSettings` nicht und meldet, dass nichts sicher gespeichert ist
 
 #### Scenario: Nur eine Datei gespeichert
 
-- **WHEN** `viind-chatbotSettings` gespeichert wird, das Schreiben von `globalSettings` aber scheitert
+- **WHEN** `viind-chatbotSettings` gespeichert ist, das Schreiben von `globalSettings` aber scheitert
 - **THEN** meldet die Seite, welche Angaben gespeichert sind und welche nicht
-- **AND** bleiben die nicht gespeicherten Felder als ungespeicherte Änderung stehen
+- **AND** übernimmt sie die neue Revision und lässt nur den Schalter als ungespeicherte Änderung stehen
+
+### Requirement: Konflikte über beide Dateien gemeinsam bestätigen
+
+Liegt in einer der beiden Dateien ein Konflikt vor, MUST die Aktion „Abgleich bestätigen“ heißen und die abweichenden Felder je Datei zeigen. Sie MUST erst nach einer Entscheidung für jedes Feld ausführbar sein. Einen fremden Wert von `chatbotType` MUST die Seite nicht mit „Meine Änderung“ überschreiben lassen.
+
+#### Scenario: Fremder Wert im Konflikt
+
+- **GIVEN** jemand hat `chatbotType` nach dem Laden auf `other` gesetzt
+- **WHEN** der Redakteur den Konflikt auflöst
+- **THEN** ist für den Schalter nur „Stand im Mainserver“ wählbar
 
 ### Requirement: Schalter „Chatbot nutzen“
 
-Die App unterstützt nur viind. Die Seite MUST deshalb statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen; `viind-chatbotSettings` MUST dabei erhalten bleiben. Ist der Schalter aus, MUST die Seite die Felder der Verbindungsdatei ausblenden. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
+Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder der Verbindungsdatei ausblenden. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen und MUST NOT ihn ändern.
 
 #### Scenario: Chatbot aus
 
@@ -63,10 +132,10 @@ Die App unterstützt nur viind. Die Seite MUST deshalb statt einer Anbieter-Ausw
 
 #### Scenario: Chatbot ausschalten
 
-- **GIVEN** `settings.chatbotType` ist `viind`
-- **WHEN** der Redakteur „Chatbot nutzen“ ausschaltet und speichert
+- **GIVEN** `settings.chatbotType` ist `viind` und der Redakteur hat den Platzhalter geändert
+- **WHEN** er „Chatbot nutzen“ ausschaltet und speichert
 - **THEN** entfernt der Abgleich `settings.chatbotType`
-- **AND** bleibt `viind-chatbotSettings` unverändert
+- **AND** verwirft die Platzhalter-Änderung und lässt `viind-chatbotSettings` unverändert
 
 #### Scenario: Unbekannter Wert im Bestand
 
@@ -77,7 +146,7 @@ Die App unterstützt nur viind. Die Seite MUST deshalb statt einer Anbieter-Ausw
 
 ### Requirement: Verbindung und Darstellung mit App-Verhalten ohne Angabe
 
-Die Seite MUST Adresse (nur `https://`, ohne Zugangsdaten) und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhalter und Startnachricht als optionale Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST sie „Nicht festgelegt“ mit dem App-Verhalten zeigen und MUST NOT ihn automatisch schreiben. „Festlegung entfernen“ MUST genau bei gesetzten Feldern mit App-Standard erscheinen. Eine ungültige Bestandsadresse MUST erst bei Änderung geprüft werden.
+Die Seite MUST Adresse und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhalter und Startnachricht als optionale Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST sie „Nicht festgelegt“ mit dem App-Verhalten zeigen und MUST NOT ihn automatisch schreiben. „Festlegung entfernen“ MUST genau bei gesetzten optionalen Texten erscheinen.
 
 #### Scenario: Avatar nicht festgelegt
 
@@ -92,6 +161,10 @@ Die Seite MUST Adresse (nur `https://`, ohne Zugangsdaten) und Kundenkennung als
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
 - **THEN** entfernt der Abgleich `inputHint` und die App zeigt „Nachricht eingeben...“
 
+### Requirement: Adresse und Pflichtfelder prüfen
+
+Die Adresse MUST mit `https://` beginnen und MUST NOT Benutzername, Passwort, Query oder Fragment enthalten. Client und Server MUST gleich prüfen. Beim Einschalten MUST der zusammengeführte Stand von Adresse und Kundenkennung gültig sein, auch Bestandswerte. Ist der Chatbot schon an, MUST nur ein geändertes Feld geprüft werden.
+
 #### Scenario: Adresse ohne https
 
 - **WHEN** der Redakteur als Adresse `chat.musterstadt.de` einträgt
@@ -103,12 +176,17 @@ Die Seite MUST Adresse (nur `https://`, ohne Zugangsdaten) und Kundenkennung als
 - **THEN** zeigt das Feld „Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.“
 - **AND** lehnt auch der Server die Adresse ab und schreibt nichts
 
-#### Scenario: Ungültige Adresse im Bestand
+#### Scenario: Ungültige Adresse im Bestand bei eingeschaltetem Chatbot
 
-- **GIVEN** `socketUrl` ist im Bestand `wss://chat.musterstadt.de`
+- **GIVEN** der Chatbot ist an und `socketUrl` ist im Bestand `wss://chat.musterstadt.de`
 - **WHEN** der Redakteur nur den Platzhalter ändert und speichert
-- **THEN** zeigt die Adresse keinen Feldfehler und das Speichern ist möglich
-- **AND** bleibt `socketUrl` unverändert
+- **THEN** zeigt die Adresse keinen Feldfehler und `socketUrl` bleibt unverändert
+
+#### Scenario: Einschalten mit fehlender Kundenkennung
+
+- **GIVEN** der Chatbot ist aus und `customerId` fehlt im Bestand
+- **WHEN** der Redakteur einschaltet
+- **THEN** zeigt die Kundenkennung einen Pflichtfehler und „Einstellungen speichern“ erscheint nicht
 
 ### Requirement: Speichern nur bei Änderung
 
@@ -128,11 +206,11 @@ Hat ein Feld einen Fehler, MUST die Speicherleiste „Ungespeicherte Änderungen
 - **GIVEN** die Adresse lautet `chat.musterstadt.de`
 - **WHEN** der Redakteur auf die Speicherleiste schaut
 - **THEN** steht dort „Ungespeicherte Änderungen · Speichern erst nach Korrektur der Adresse möglich“
-- **AND** ist „Einstellungen speichern“ nicht vorhanden und es wird nichts geschrieben
+- **AND** ist „Einstellungen speichern“ nicht vorhanden und der Reiter „Verbindung“ ist markiert
 
 ### Requirement: Versionswähler mit Hinweis zur gewählten Version
 
-Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` zeigen und die Dateien der gewählten Variante bearbeiten, mit grünem Hinweis „Aktuelle Version“ bei der neuesten und gelbem Hinweis „Ältere Version“ samt Aktionen im Hinweiskasten bei älteren Varianten (wie `add-app-weather-configuration`, Entscheidung 4). Aktionen MUST nur erscheinen, wenn sie gerade nutzbar sind (ebd., Entscheidung 15).
+Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection` mit den Varianten von `globalSettings` zeigen, mit grünem Hinweis „Aktuelle Version“ bei der neuesten und gelbem Hinweis „Ältere Version“ samt Aktionen im Hinweiskasten bei älteren Varianten. Aktionen MUST nur erscheinen, wenn sie nutzbar sind. „Kein Chatbot“ MUST nur bei Bereichen erscheinen, die vor App 4.3.0 enden.
 
 #### Scenario: Ältere Version auf der Seite „Chatbot“
 
@@ -142,23 +220,27 @@ Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection`
 
 #### Scenario: Version ohne Chatbot
 
-- **WHEN** der Redakteur eine Variante vor App 4.3.0 wählt
-- **THEN** zeigt die Seite den Hinweis, dass es den Chatbot erst ab App 4.3.0 gibt, und keine Felder
+- **WHEN** der Redakteur „App 3.0.0 bis vor 4.0.0“ wählt
+- **THEN** zeigt die Seite „Kein Chatbot in dieser Version“ und keine Felder
 
-### Requirement: Beide Dateien nur mit gleichen Versionsgrenzen ändern
+#### Scenario: Bereich schließt 4.3.0 ein
 
-Der Versionswähler MUST die Varianten von `globalSettings` listen. Zur gewählten Variante MUST die Seite die Variante von `viind-chatbotSettings` lesen, die für denselben Bereich gilt. Schreiben MUST nur möglich sein, wenn beide Varianten genau denselben Bereich haben; der Server MUST das vor dem Write erneut prüfen. Sonst MUST die Seite schreibgeschützt sein und beide Bereiche nennen. Eine fehlende Datei MUST nur angelegt werden, wenn sie danach genau diesen Bereich hätte.
+- **WHEN** der Redakteur „App 4.0.0 bis vor 5.0.0“ oder „Ältere Apps (ohne Version)“ wählt
+- **THEN** zeigt die Seite die Felder wie bei jeder älteren Version
+
+### Requirement: Verbindungsdatei nur bei gleichen Versionsgrenzen ändern
+
+Zur gewählten Variante von `globalSettings` MUST die Seite die Variante von `viind-chatbotSettings` lesen, die für deren erste App-Version gilt. Felder dieser Datei MUST nur bearbeitbar sein, wenn beide Varianten genau denselben Bereich haben; der Server MUST das aus der Variantenliste selbst berechnen. Sonst MUST die Seite beide Bereiche nennen und die Felder schreibgeschützt zeigen; der Schalter MUST bedienbar bleiben.
 
 #### Scenario: Gleiche Grenzen
 
 - **GIVEN** beide Dateien haben Varianten ab 5.0.0
-- **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt und speichert
+- **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt und die Adresse ändert
 - **THEN** schreibt der Abgleich genau diese beiden Varianten
 
 #### Scenario: Abweichende Grenzen
 
 - **GIVEN** `globalSettings` hat eine Variante ab 5.0.0, `viind-chatbotSettings` nur eine ab 4.3.0
 - **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt
-- **THEN** sind alle Felder schreibgeschützt und kein „Einstellungen speichern“ erscheint
+- **THEN** sind die Felder der Verbindungsdatei schreibgeschützt
 - **AND** nennt ein Hinweis „Die Chatbot-Einstellungen gelten für App 4.3.0 und neuer, die allgemeinen Einstellungen für App 5.0.0 und neuer. Gleichen Sie die Versionen unter „App-Konfiguration“ an.“
-

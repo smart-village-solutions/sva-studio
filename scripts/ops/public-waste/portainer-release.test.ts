@@ -276,7 +276,13 @@ describe('public waste portainer release', () => {
     expect(fetch.mock.calls.some((call) => call[1]?.method === 'PUT')).toBe(false);
   });
 
-  it('updates the remote stack payload without changing unrelated env values', async () => {
+  it.each([
+    ['successful deployment', ''],
+    ['registry pull failure', 'GHCR-Pull'],
+    ['Swarm rollback', 'rollback_completed'],
+  ])('handles %s without changing unrelated env values', async (scenario, errorMessage) => {
+    let updated = false;
+    let pulled = false;
     const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
       const url = new URL(String(input));
       if (url.pathname === '/api/endpoints/7/docker/info') {
@@ -291,12 +297,67 @@ describe('public waste portainer release', () => {
         }
         return Response.json([{ Id: 42, Name: 'web-waste-calendar', EndpointId: 7 }]);
       }
-      if (init?.method === 'PUT') return Response.json({});
+      if (init?.method === 'PUT') {
+        updated = true;
+        return Response.json({});
+      }
       if (url.pathname === '/api/stacks/42/file') {
         return Response.json({
           StackFileContent:
-            "version: '3.8'\nservices:\n  app:\n    image: ghcr.io/example/public-waste:v1.2.2\n",
+            'services:\n  app:\n    image: ghcr.io/smart-village-solutions/public-waste-calendar-web:${PUBLIC_WASTE_IMAGE_TAG}\n    deploy:\n      placement:\n        constraints:\n          - node.hostname == node-test\n',
         });
+      }
+      if (url.pathname === '/api/endpoints/7/docker/services/web-waste-calendar_app') {
+        const rolledBack = updated && scenario === 'Swarm rollback';
+        return Response.json({
+          ID: 'calendar-service',
+          Spec: {
+            Labels: { 'com.docker.stack.namespace': 'web-waste-calendar' },
+            Mode: { Replicated: { Replicas: 1 } },
+            TaskTemplate: {
+              Placement: { Constraints: ['node.hostname==node-test'] },
+              ContainerSpec: {
+                Image: `ghcr.io/smart-village-solutions/public-waste-calendar-web:${updated && !rolledBack ? 'v1.2.3' : 'v1.2.2'}`,
+              },
+            },
+          },
+          UpdateStatus: {
+            State: rolledBack ? 'rollback_completed' : 'completed',
+            StartedAt: updated ? 'new' : 'old',
+          },
+        });
+      }
+      if (url.pathname === '/api/endpoints/7/registries') {
+        return Response.json([
+          { Id: 101, URL: 'ghcr.io', Authentication: true },
+          { Id: 86, URL: 'ghcr.io', Authentication: true },
+        ]);
+      }
+      if (url.pathname === '/api/endpoints/7/docker/images/create') {
+        pulled = true;
+        return scenario === 'registry pull failure'
+          ? new Response('{"error":"unauthorized"}\n')
+          : new Response('{"status":"Download complete"}\n');
+      }
+      if (url.pathname === '/api/endpoints/7/docker/tasks') {
+        expect(JSON.parse(url.searchParams.get('filters') ?? '{}')).toEqual({
+          service: ['calendar-service'],
+          'desired-state': ['running'],
+        });
+        return Response.json([{
+          DesiredState: 'running',
+          Status: { State: 'running' },
+          Spec: { ContainerSpec: { Image: 'ghcr.io/smart-village-solutions/public-waste-calendar-web:v1.2.3' } },
+        }]);
+      }
+      if (url.pathname.endsWith('/public-waste-calendar-web:v1.2.3/json')) {
+        return pulled
+          ? Response.json({
+              Architecture: 'amd64',
+              RepoDigests: [`ghcr.io/smart-village-solutions/public-waste-calendar-web@sha256:${'a'.repeat(64)}`],
+              RepoTags: ['ghcr.io/smart-village-solutions/public-waste-calendar-web:v1.2.3'],
+            })
+          : new Response(null, { status: 404 });
       }
       if (url.pathname === '/api/stacks/42') {
         return Response.json({
@@ -315,10 +376,12 @@ describe('public waste portainer release', () => {
       throw new Error('Unexpected request');
     });
 
-    const result = await releasePublicWasteStack(
+    const release = releasePublicWasteStack(
       {
         GITHUB_REF: 'refs/tags/waste-web-v1.2.3',
         PUBLIC_WASTE_STACK_NAME: 'web-waste-calendar',
+        PUBLIC_WASTE_GHCR_REGISTRY_ID: '86',
+        PUBLIC_WASTE_IMAGE_DIGEST: `sha256:${'a'.repeat(64)}`,
         QUANTUM_API_KEY: 'secret',
         QUANTUM_ENDPOINT_ID: '7',
         QUANTUM_HOST: 'https://portainer.example.invalid',
@@ -330,7 +393,15 @@ describe('public waste portainer release', () => {
       }
     );
 
-    expect(result).toMatchObject({
+    if (errorMessage) {
+      await expect(release).rejects.toThrow(errorMessage);
+      expect(fetch.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(
+        scenario === 'Swarm rollback'
+      );
+      return;
+    }
+
+    await expect(release).resolves.toMatchObject({
       gitTag: 'waste-web-v1.2.3',
       imageTag: 'v1.2.3',
       previousImageTag: 'v1.2.2',
@@ -338,7 +409,14 @@ describe('public waste portainer release', () => {
       stackName: 'web-waste-calendar',
     });
 
-    expect(fetch).toHaveBeenCalledTimes(5);
+    const pullIndex = fetch.mock.calls.findIndex((call) => call[1]?.method === 'POST');
+    const updateIndex = fetch.mock.calls.findIndex((call) => call[1]?.method === 'PUT');
+    expect(pullIndex).toBeGreaterThan(-1);
+    expect(pullIndex).toBeLessThan(updateIndex);
+    expect(fetch.mock.calls[pullIndex]?.[1]?.headers).toMatchObject({
+      'X-PortainerAgent-Target': 'node-test',
+      'X-Registry-Auth': Buffer.from(JSON.stringify({ registryId: 86 })).toString('base64'),
+    });
 
     const updateCall = fetch.mock.calls.find((call) => call[1]?.method === 'PUT');
     expect(updateCall?.[0]).toBe('https://portainer.example.invalid/api/stacks/42?endpointId=7');
@@ -356,7 +434,7 @@ describe('public waste portainer release', () => {
       ],
       Prune: false,
       StackFileContent:
-        "version: '3.8'\nservices:\n  app:\n    image: ghcr.io/example/public-waste:v1.2.2\n",
+        'services:\n  app:\n    image: ghcr.io/smart-village-solutions/public-waste-calendar-web:${PUBLIC_WASTE_IMAGE_TAG}\n    deploy:\n      placement:\n        constraints:\n          - node.hostname == node-test\n',
     });
   });
 
@@ -369,6 +447,8 @@ describe('public waste portainer release', () => {
           {
             GITHUB_REF: 'refs/tags/waste-web-v1.2.3',
             PUBLIC_WASTE_STACK_NAME: 'web-waste-calendar',
+            PUBLIC_WASTE_GHCR_REGISTRY_ID: '86',
+            PUBLIC_WASTE_IMAGE_DIGEST: `sha256:${'a'.repeat(64)}`,
             QUANTUM_API_KEY: 'test-key',
             QUANTUM_ENDPOINT_ID: '7',
             QUANTUM_HOST: 'https://portainer.example.invalid',

@@ -16,6 +16,9 @@ describe('public Waste Web release workflow', () => {
     );
     expect(workflow).toContain('needs: build-public-waste-image');
     expect(workflow).toContain('PUBLIC_WASTE_IMAGE_TAG: ${{ needs.build-public-waste-image.outputs.image_tag }}');
+    expect(workflow).toContain('PUBLIC_WASTE_IMAGE_DIGEST: ${{ needs.build-public-waste-image.outputs.image_digest }}');
+    expect(workflow).toContain('containerimage.digest');
+    expect(workflow).toContain('PUBLIC_WASTE_GHCR_REGISTRY_ID:');
     expect(workflow.match(/docker buildx build/g)).toHaveLength(1);
     expect(workflow).toContain('fail-fast: false');
   });
@@ -49,7 +52,10 @@ describe('public Waste Web release workflow', () => {
   it('keeps target-local stack updates and the existing public runtime smokes', () => {
     expect(workflow).toContain('Verify target deployment contract');
     expect(workflow.indexOf('Verify target deployment contract')).toBeLessThan(
-      workflow.indexOf('Update Portainer stack image tag')
+      workflow.indexOf('Deploy and verify Portainer stack image')
+    );
+    expect(workflow.indexOf('Deploy and verify Portainer stack image')).toBeLessThan(
+      workflow.indexOf('Wait for deployed runtime')
     );
     expect(workflow).toContain('PUBLIC_WASTE_BASE_URL passt nicht zum Ziel');
     expect(workflow).toContain('PUBLIC_WASTE_STACK_NAME passt nicht zum Ziel');

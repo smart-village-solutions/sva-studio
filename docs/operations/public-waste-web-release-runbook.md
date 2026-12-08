@@ -94,9 +94,9 @@ Empfohlener Wert für `PUBLIC_WASTE_STACK_NAME`:
 3. SemVer-Tag erzeugen, zum Beispiel `waste-web-v1.2.3`.
 4. Tag pushen.
 5. GitHub baut und publiziert das Image `ghcr.io/smart-village-solutions/public-waste-calendar-web:v1.2.3` genau einmal.
-6. Getrennte, an `web-waste-calendar` beziehungsweise `web-waste-calendar-frankfurt-oder` gebundene Deploy-Jobs aktualisieren in Portainer jeweils nur `PUBLIC_WASTE_IMAGE_TAG=v1.2.3` ihres Zielstacks.
-7. Die Stacks `web-waste-calendar` und `web-waste-calendar-frankfurt-oder` werden unabhängig neu ausgerollt.
-8. Jeder Zieljob prüft seine eigene Basis-URL mit `/health/live`, `/` und `/api/public-waste/selection`.
+6. Jeder Deploy-Job gleicht den Swarm-Zielknoten des eigenen Stacks mit dessen Compose-Datei ab. Auf diesem Knoten lädt er das Image bei Bedarf über die im Workflow ausgewählte authentifizierte GHCR-Registry des Endpoints vor und verifiziert den veröffentlichten Build-Digest.
+7. Die Jobs aktualisieren in Portainer jeweils `PUBLIC_WASTE_IMAGE_TAG=v1.2.3` ihres Zielstacks und warten auf laufende Swarm-Replikate mit dem erwarteten Image. Ein Rollback oder eine ausbleibende Übernahme macht den Zieljob rot.
+8. Anschließend prüft jeder Zieljob seine eigene Basis-URL mit `/health/live`, `/` und `/api/public-waste/selection`.
 9. Pro Zielstack an der jeweiligen öffentlichen Basis-URL bei aktivem Erinnerungsdienst mit einem dafür vorgesehenen Test-Abo den Abmeldelink öffnen. Die Bestätigungsseite muss beim ersten und beim wiederholten Aufruf erscheinen. Das Abo muss anschließend den Status `unsubscribed` haben, und `email` sowie `email_hash` müssen beide `NULL` sein. Den fachlichen Nachweis getrennt von den HTTP-Smokes dokumentieren. Wenn der Erinnerungsdienst deaktiviert ist, den fachlichen Smoke vor seiner nächsten Freigabe durchführen.
 
 Der Releasehelfer liest vor der Stack-Auswahl die Swarm-ID über den konfigurierten Docker-Endpoint und fragt ausschließlich dessen Swarm-Stacks ab. Ohne lesbare Swarm-ID bricht er vor jedem Update ab. Zielstack und Endpoint-Zuordnung werden weiterhin getrennt geprüft; der Release ändert ausschließlich den Image-Tag des gewählten Stacks.

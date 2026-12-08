@@ -807,6 +807,12 @@ Das System SHALL bestehende ortsbezogene Tourtermine idempotent in das Einsatzmo
 - **THEN** erzeugt das System pro importiertem Einzeltermin einen Einsatz mit genau einem Abholort
 - **AND** es schreibt keinen neuen Termin ausschließlich in das Legacy-Modell
 
+#### Scenario: CSV-Abholdaten in deutschem und ISO-Format
+
+- **WHEN** der CSV-Import „Tourzuordnungen nach Fraktionen“ ein `Abholdatum` als `TT.MM.JJJJ` oder `JJJJ-MM-TT` erhält
+- **THEN** verwendet das System in Vorschau und Import den kalendarisch geprüften Wert als `JJJJ-MM-TT`
+- **AND** meldet ungültige Datumsangaben mit der betroffenen CSV-Zeile
+
 ### Requirement: Abholort-Zuordnungen verwenden ausschließlich die Tour-Gültigkeit
 
 Das System SHALL für alle einer Tour zugeordneten Abholorte ausschließlich den an der Tour gepflegten Gültigkeitszeitraum verwenden und SHALL keine abweichenden Start- oder Enddaten an der Zuordnung speichern oder auswerten.

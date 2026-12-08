@@ -221,7 +221,7 @@ export const wasteManagementImportCatalog = [
       'Rows with the same Einsatz-ID are grouped into one assignment and must use the same tour, date and note.',
       'Place optional Einsatz-ID and Region before Ort in that order.',
       'After Ort, place optional Straße, Hausnummern, Abholdatum and Hinweis in that order, before the fraction columns.',
-      'Provide Abholdatum in YYYY-MM-DD format whenever Einsatz-ID is set.',
+      'Abholdatum accepts DD.MM.YYYY and YYYY-MM-DD and is required whenever Einsatz-ID is set.',
       'Each remaining column header becomes a waste fraction name.',
       'Each filled fraction cell must contain the name of the assigned waste tour.',
     ],

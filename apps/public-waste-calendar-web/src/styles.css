@@ -302,6 +302,18 @@ body {
   font-weight: 600;
 }
 
+.calendar-reminder-slot {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.calendar-reminder-slot > legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+
 .calendar-reminder-fields {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

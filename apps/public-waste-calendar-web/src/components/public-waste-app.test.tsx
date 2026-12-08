@@ -241,7 +241,10 @@ describe('PublicWasteApp', () => {
           {
             id: 'bio',
             label: 'Bioabfall',
-            slots: [{ id: 'bio:calendar:first', maxLeadDays: 2, defaultLeadDays: 1 }],
+            slots: [
+              { id: 'bio:calendar:first', maxLeadDays: 2, defaultLeadDays: 1 },
+              { id: 'bio:calendar:second', maxLeadDays: 5, defaultLeadDays: 3 },
+            ],
           },
           {
             id: 'paper',
@@ -263,7 +266,11 @@ describe('PublicWasteApp', () => {
     );
     expect(screen.queryByRole('checkbox', { name: 'Mit Erinnerungen exportieren' })).toBeNull();
 
-    const bio = within(screen.getByRole('group', { name: 'Bioabfall' }));
+    const bioGroup = within(screen.getByRole('group', { name: 'Bioabfall' }));
+    const bio = within(bioGroup.getByRole('group', { name: '1. Erinnerung' }));
+    const secondBio = within(bioGroup.getByRole('group', { name: '2. Erinnerung' }));
+    expect((secondBio.getByLabelText('Vorlauf') as HTMLSelectElement).value).toBe('3');
+    fireEvent.change(secondBio.getByLabelText('Uhrzeit'), { target: { value: '17:45' } });
     const paper = within(screen.getByRole('group', { name: 'Papier' }));
     expect((bio.getByLabelText('Uhrzeit') as HTMLInputElement).value).toBe('09:00');
     expect(bio.getByRole('option', { name: 'Am Tag der Abholung' })).toBeTruthy();
@@ -274,12 +281,16 @@ describe('PublicWasteApp', () => {
 
     const readTimings = () => new URL(exportLink.getAttribute('href')!, 'https://example.invalid')
       .searchParams.getAll('reminderTiming');
-    expect(readTimings()).toEqual(['bio|0|08:15', 'paper|2|09:00']);
+    expect(readTimings()).toEqual([
+      'bio|bio:calendar:first|0|08:15',
+      'bio|bio:calendar:second|3|17:45',
+      'paper|paper:calendar:first|2|09:00',
+    ]);
     fireEvent.change(bio.getByLabelText('Uhrzeit'), { target: { value: '' } });
     expect(exportLink.hasAttribute('href')).toBe(false);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Bioabfall' }));
     expect(screen.queryByRole('group', { name: 'Bioabfall' })).toBeNull();
-    expect(readTimings()).toEqual(['paper|2|09:00']);
+    expect(readTimings()).toEqual(['paper|paper:calendar:first|2|09:00']);
   });
 
   it('exports without reminders when active fractions only have partial calendar support', () => {
@@ -475,7 +486,11 @@ describe('PublicWasteApp', () => {
       .find(
         (element) => element.getAttribute('id') === 'public-waste-action-panel-email'
       ) as HTMLElement;
-    const bio = within(within(emailPanel).getByRole('group', { name: 'Bioabfall' }));
+    const bioGroup = within(within(emailPanel).getByRole('group', { name: 'Bioabfall' }));
+    const bio = within(bioGroup.getByRole('group', { name: '1. Erinnerung' }));
+    const secondBio = within(bioGroup.getByRole('group', { name: '2. Erinnerung' }));
+    expect((secondBio.getByLabelText('Vorlauf') as HTMLSelectElement).value).toBe('3');
+    fireEvent.change(secondBio.getByLabelText('Uhrzeit'), { target: { value: '17:45' } });
     const paper = within(within(emailPanel).getByRole('group', { name: 'Papier' }));
     expect((bio.getByLabelText('Vorlauf') as HTMLSelectElement).value).toBe('1');
     expect((paper.getByLabelText('Vorlauf') as HTMLSelectElement).value).toBe('2');
@@ -509,6 +524,7 @@ describe('PublicWasteApp', () => {
             email: 'person@example.invalid',
             items: [
               { fractionId: 'bio', slotId: 'bio:first', timing: { leadDays: 0, time: '08:15' } },
+              { fractionId: 'bio', slotId: 'bio:second', timing: { leadDays: 3, time: '17:45' } },
               { fractionId: 'paper', slotId: 'paper:first', timing: { leadDays: 2, time: '09:00' } },
             ],
             consentAccepted: true,

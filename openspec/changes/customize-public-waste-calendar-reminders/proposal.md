@@ -1,6 +1,6 @@
 # Erinnerungen beim Kalenderexport und E-Mail-Abo einstellen
 
-Wer den Abfallkalender herunterlädt, kann pro ausgewählter Abfallart Vorlauf und Uhrzeit der Kalendererinnerung einstellen. Die Website zeigt die Vorgaben als konkrete Werte. Die Uhrzeit startet bei 09:00 Uhr. Für den Vorlauf stehen der Abholtag und die vom Kalender-Slot erlaubten Tage zur Wahl.
+Wer den Abfallkalender herunterlädt, kann pro ausgewählter Abfallart Vorlauf und Uhrzeit für jeden im Studio verfügbaren Kalender-Slot einstellen. Die Website zeigt die Vorgaben als konkrete Werte. Die Uhrzeit startet bei 09:00 Uhr. Für den Vorlauf stehen der Abholtag und die vom Kalender-Slot erlaubten Tage zur Wahl.
 
 Dieselben Felder erscheinen bei der E-Mail-Anmeldung und gelten für die zuvor ausgewählten Abfallarten. Der Server prüft den maximalen Vorlauf des jeweiligen E-Mail-Slots, speichert beide Angaben gemeinsam im Abo und berechnet aus dem wirksamen Abholtermin den geplanten Versand in deutscher Ortszeit.
 

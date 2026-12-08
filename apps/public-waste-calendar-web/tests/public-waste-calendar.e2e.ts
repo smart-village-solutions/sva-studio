@@ -103,7 +103,10 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
           fractions: [{
             id: 'bio',
             label: 'Bioabfall',
-            slots: [{ id: 'bio:calendar:first', maxLeadDays: 2, defaultLeadDays: 1 }],
+            slots: [
+              { id: 'bio:calendar:first', maxLeadDays: 3, defaultLeadDays: 3 },
+              { id: 'bio:calendar:second', maxLeadDays: 2, defaultLeadDays: 1 },
+            ],
           }],
         },
         reminderSignup: {
@@ -113,7 +116,10 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
           fractions: [{
             id: 'bio',
             label: 'Bioabfall',
-            slots: [{ id: 'bio:email:first', maxLeadDays: 2, defaultLeadDays: 1 }],
+            slots: [
+              { id: 'bio:email:first', maxLeadDays: 3, defaultLeadDays: 3 },
+              { id: 'bio:email:second', maxLeadDays: 2, defaultLeadDays: 1 },
+            ],
           }],
         },
       },
@@ -156,16 +162,26 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
   await expect(calendarExportAction).toHaveCSS('background-color', 'rgb(232, 232, 232)');
   await expect(calendarExportAction).toHaveCSS('box-shadow', 'none');
   const reminders = page.getByRole('group', { name: 'Bioabfall' });
-  await expect(reminders.getByLabel('Uhrzeit')).toHaveValue('09:00');
-  await reminders.getByLabel('Vorlauf').selectOption({ label: 'Am Tag der Abholung' });
+  const firstReminder = reminders.getByRole('group', { name: '1. Erinnerung' });
+  const secondReminder = reminders.getByRole('group', { name: '2. Erinnerung' });
+  await expect(firstReminder.getByLabel('Vorlauf')).toHaveValue('3');
+  await expect(secondReminder.getByLabel('Vorlauf')).toHaveValue('1');
+  await expect(firstReminder.getByLabel('Uhrzeit')).toHaveValue('09:00');
+  await firstReminder.getByLabel('Vorlauf').selectOption({ label: 'Am Tag der Abholung' });
   await expect(page.getByRole('link', { name: 'ICS-Datei herunterladen' })).toHaveAttribute(
     'href',
-    /reminderTiming=bio%7C0%7C09%3A00/u
+    /reminderTiming=bio%7Cbio%3Acalendar%3Afirst%7C0%7C09%3A00/u
+  );
+  await expect(page.getByRole('link', { name: 'ICS-Datei herunterladen' })).toHaveAttribute(
+    'href',
+    /reminderTiming=bio%7Cbio%3Acalendar%3Asecond%7C1%7C09%3A00/u
   );
   await expectNoAccessibilityViolations(page);
 
   await page.getByRole('button', { name: 'E-Mail-Erinnerung', exact: true }).click();
-  const emailReminder = page.getByRole('group', { name: 'Bioabfall' });
+  const emailReminders = page.getByRole('group', { name: 'Bioabfall' });
+  const emailReminder = emailReminders.getByRole('group', { name: '1. Erinnerung' });
+  await expect(emailReminders.getByRole('group', { name: '2. Erinnerung' }).getByLabel('Vorlauf')).toHaveValue('1');
   await expect(emailReminder.getByLabel('Uhrzeit')).toHaveValue('09:00');
   await emailReminder.getByLabel('Vorlauf').selectOption({ label: 'Am Tag der Abholung' });
   await expect(emailReminder.getByLabel('Vorlauf')).toHaveValue('0');
@@ -211,7 +227,10 @@ test('resolves a location, restores it from cookie, and exposes accessible expor
     embeddedCalendar.getByRole('button', { name: 'Kalender exportieren' })
   ).toBeVisible();
   await embeddedCalendar.getByRole('button', { name: 'Kalender exportieren' }).click();
-  await expect(embeddedCalendar.getByRole('group', { name: 'Bioabfall' }).getByLabel('Uhrzeit')).toBeVisible();
+  const embeddedReminders = embeddedCalendar.getByRole('group', { name: 'Bioabfall' });
+  for (const name of ['1. Erinnerung', '2. Erinnerung']) {
+    await expect(embeddedReminders.getByRole('group', { name }).getByLabel('Uhrzeit')).toBeVisible();
+  }
   await embeddedCalendar.getByRole('button', { name: 'Informationen zu Abfallfraktionen' }).click();
   await expect(
     embeddedCalendar.getByText(

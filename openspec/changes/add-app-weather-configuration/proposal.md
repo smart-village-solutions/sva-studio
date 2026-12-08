@@ -14,7 +14,7 @@ Redakteure können die Wetter-Einstellungen der Smart Village App bisher nur im 
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich mit Entscheidung je Feld.
 - Eigenes Wetter-Plugin, das nur die Rechte `weather.appConfiguration.read` / `.update` mitbringt. Seite, Route und Feldregister liegen im Host und nutzen den gemeinsamen Abgleich (Korrektur Review, Carsten, 08.12.2026).
 - Versionswähler „App-Version“ im Seitenkopf aus `add-app-version-selection`: grüner Hinweis bei der aktuellen Version, gelber Hinweis mit „Diese Version bearbeiten“ bei älteren.
-- Zugangsschlüssel ist Pflicht, sobald eine Adresse eingetragen ist, und wird vor dem Speichern geprüft (Call 03.12.2026; bewusste Abweichung von #2196, siehe `design.md` Entscheidung 16).
+- Zugangsschlüssel ist optional, wie in #2196. Ändern sich Adresse oder Schlüssel, prüft das Studio beide vor dem Speichern beim Messdienst. Ein alter Schlüssel geht nie an eine neue Adresse (siehe `design.md` Entscheidung 16, Entscheidung Carsten, 08.12.2026).
 - Navigation in zwei Ebenen: „App“ › „Module“; Modul-Kacheln als `Card` (Density=Compact) mit Tabler-Icon wie die Kacheln der Studio-Startseite, vier je Zeile.
 
 ## Nicht-Ziele

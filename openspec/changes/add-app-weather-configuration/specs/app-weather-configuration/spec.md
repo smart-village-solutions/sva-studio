@@ -148,7 +148,7 @@ Der gemeinsame Vertrag MUST eine Feldart Geheimnis bereitstellen, deren Projekti
 
 ### Requirement: Zugangsschlüssel ersetzen und entfernen
 
-Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen MUST nur nach Bestätigung und bei leerer Adresse möglich sein. Hat sich die Dokumentrevision seit dem Laden geändert, MUST eine Änderung des Schlüssels als Konflikt zur Entscheidung vorgelegt werden.
+Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen MUST nach Bestätigung möglich sein, auch bei gesetzter Adresse. Der Hilfetext MUST sagen, dass der Schlüssel nur nötig ist, wenn der Messdienst ihn verlangt. Hat sich die Dokumentrevision seit dem Laden geändert, MUST eine Änderung des Schlüssels als Konflikt zur Entscheidung vorgelegt werden.
 
 #### Scenario: Schlüssel ersetzen bei fremder Änderung
 
@@ -157,17 +157,24 @@ Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen M
 - **THEN** erhält er eine Konfliktentscheidung für den Schlüssel ohne Anzeige alter oder neuer Werte
 - **AND** wird erst nach seiner Entscheidung geschrieben
 
-#### Scenario: Schlüssel entfernen
+#### Scenario: Schlüssel entfernen ohne Adresse
 
 - **GIVEN** es ist keine Adresse gesetzt
 - **WHEN** der Redakteur „Entfernen“ bestätigt und speichert
 - **THEN** entfernt der Abgleich nur `authSecret`
+- **AND** findet kein Prüfabruf statt
 
-#### Scenario: Adresse bleibt gesetzt
+#### Scenario: Schlüssel entfernen bei gesetzter Adresse
 
 - **GIVEN** es sind eine Adresse und ein Zugangsschlüssel gesetzt
-- **WHEN** ein Request den Schlüssel allein entfernen will
-- **THEN** antwortet der Server vor Prüfabruf und Write mit `invalid`, Feldfehler `secretWithAddress` an `waterTemperatureSecret`
+- **WHEN** der Redakteur „Entfernen“ bestätigt und speichert
+- **THEN** führt der Server den Prüfabruf ohne Header `Authorization` aus
+- **AND** entfernt der Abgleich bei Status 200 nur `authSecret`
+
+#### Scenario: Hilfetext zum Schlüssel
+
+- **WHEN** der Redakteur den Reiter „Wassertemperatur“ öffnet
+- **THEN** zeigt das Feld „Zugangsschlüssel (optional)“ den Hilfetext „Nur nötig, wenn der Messdienst einen Schlüssel verlangt. Vor dem Speichern prüft das Studio Adresse und Schlüssel beim Messdienst. Der Schlüssel wird nie angezeigt.“
 
 ### Requirement: Adresse des Wassertemperatur-Dienstes validieren
 
@@ -264,16 +271,16 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 - **WHEN** er speichern will
 - **THEN** zeigt das Feld den Fehler und „Einstellungen speichern“ ist nicht vorhanden
 
-### Requirement: Zugangsschlüssel Pflicht bei gesetzter Adresse
+### Requirement: Zugangsschlüssel optional, alter Schlüssel nie an neue Adresse
 
-Ändert ein Request Adresse oder Schlüssel, MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid` und Feldfehler an `waterTemperatureSecret` antworten: `secretRequired`, wenn eine Adresse bleibt und kein Schlüssel vorliegt; `addressNeedsNewSecret`, wenn die Adresse ohne neu eingegebenen Schlüssel geändert wird und ein alter Schlüssel hinterlegt ist. Reine Warnungsänderungen MUST NOT daran scheitern und MUST NOT einen Prüfabruf auslösen.
+Eine Adresse ohne Zugangsschlüssel MUST speicherbar sein. Ändert ein Request die Adresse, während ein alter Schlüssel hinterlegt ist, MUST er im selben Speichern einen neuen Schlüssel setzen oder den Schlüssel entfernen. Sonst MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid`, Feldfehler `addressNeedsNewSecret` an `waterTemperatureSecret`, antworten. Reine Warnungsänderungen MUST NOT daran scheitern.
 
-#### Scenario: Schlüssel fehlt
+#### Scenario: Adresse ohne Schlüssel
 
 - **GIVEN** weder Adresse noch Schlüssel sind hinterlegt
 - **WHEN** der Redakteur eine Adresse einträgt, keinen Schlüssel eingibt und speichert
-- **THEN** antwortet der Server mit `invalid`, Feldfehler `secretRequired` an `waterTemperatureSecret`
-- **AND** zeigt das Feld „Zugangsschlüssel“ den Fehler
+- **THEN** führt der Server den Prüfabruf ohne Header `Authorization` aus
+- **AND** schreibt er bei Status 200 nur `serverUrl`
 
 #### Scenario: Neue Adresse mit altem Schlüssel
 
@@ -281,15 +288,22 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 - **WHEN** ein Request nur die Adresse ändert
 - **THEN** antwortet der Server mit `invalid`, Feldfehler `addressNeedsNewSecret` an `waterTemperatureSecret`, ohne Prüfabruf
 
+#### Scenario: Neue Adresse und Schlüssel entfernt
+
+- **GIVEN** Adresse und Schlüssel sind gesetzt
+- **WHEN** der Redakteur die Adresse ändert, den Schlüssel entfernt und speichert
+- **THEN** führt der Server den Prüfabruf an die neue Adresse ohne Header `Authorization` aus
+- **AND** ändert er bei Status 200 `serverUrl` und entfernt `authSecret`
+
 #### Scenario: Warnungen ändern bei unverändertem Altbestand
 
-- **GIVEN** die bestehende Adresse ist ungültig oder der bestehende Schlüssel fehlt
+- **GIVEN** die bestehende Adresse ist ungültig
 - **WHEN** der Redakteur ausschließlich die Unwetterwarnungen ändert
 - **THEN** speichert der Host nur die Warnungseinstellung und führt keinen Prüfabruf aus
 
 ### Requirement: Prüfabruf vor dem Speichern
 
-Vor dem Write einer geänderten Adresse oder eines geänderten Schlüssels MUST der Server nach Autorisierung und Konfliktentscheidung die Adresse per `GET` über `fetchPublicHttps` abrufen: ohne Weiterleitungen, mit festem Zeitlimit, Header `Authorization` mit dem Schlüssel als Rohwert, Antwortkörper verworfen. Nur Status 200 MUST als Erfolg gelten. Sonst MUST der Server ohne Write mit `rejected`, Grund `checkFailed`, antworten.
+Ändert ein Request Adresse oder Schlüssel und bleibt eine Adresse gesetzt, MUST der Server vor dem Write nach Autorisierung und Konfliktentscheidung die Adresse per `GET` über `fetchPublicHttps` abrufen: ohne Weiterleitungen, mit festem Zeitlimit, Antwortkörper verworfen. Den Header `Authorization` mit dem Schlüssel als Rohwert MUST er nur bei gesetztem Schlüssel senden. Nur Status 200 MUST als Erfolg gelten. Sonst MUST er ohne Write mit `rejected`, Grund `checkFailed`, antworten.
 
 #### Scenario: Schlüssel falsch
 

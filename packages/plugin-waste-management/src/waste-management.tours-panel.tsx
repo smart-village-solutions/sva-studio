@@ -86,11 +86,13 @@ export const WasteToursPanel = ({
   search,
   assignmentContextKey = null,
   canDuplicateTour = false,
+  canManageTours = false,
   canManageScheduling = false,
 }: {
   readonly search: WasteManagementSearchParams;
   readonly assignmentContextKey?: string | null;
   readonly canDuplicateTour?: boolean;
+  readonly canManageTours?: boolean;
   readonly canManageScheduling?: boolean;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
@@ -135,6 +137,7 @@ export const WasteToursPanel = ({
           controller={controller}
           search={search}
           canManageAssignments={assignmentContextKey !== null}
+          canManageTours={canManageTours}
           canManageScheduling={canManageScheduling}
         />
         {dialogs}

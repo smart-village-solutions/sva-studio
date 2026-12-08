@@ -53,6 +53,7 @@ export const createWasteManagementTabContentMap = (
         search={search}
         assignmentContextKey={assignmentContextKey}
         canDuplicateTour={access.canDuplicateTour}
+        canManageTours={access.canManageTours}
         canManageScheduling={access.canManageScheduling}
       />
     </Activity>

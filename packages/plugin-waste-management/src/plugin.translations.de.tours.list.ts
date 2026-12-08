@@ -25,6 +25,9 @@ export const wasteManagementPluginTranslationsDEToursList = {
     create: 'Tour speichern',
     save: 'Änderungen speichern',
     saving: 'Speichert…',
+    markReviewed: 'Tour als geprüft markieren',
+    reviewedOn: 'Geprüft am {{value}}',
+    saveBeforeReview: 'Änderungen zuerst speichern.',
   },
   fields: {
     name: 'Name',

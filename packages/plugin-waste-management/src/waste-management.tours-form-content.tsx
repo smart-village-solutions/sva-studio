@@ -1,11 +1,11 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 import type {
   WasteCustomRecurrencePresetRecord,
   WasteFractionRecord,
   WasteTourRecord,
 } from '@sva/waste-management-contracts';
-import { usePluginTranslation } from '@sva/plugin-sdk';
+import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { isWasteTourValidityApplicable } from '@sva/waste-management-contracts';
 import { Button, StudioPageHeader, buttonVariants } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
@@ -16,6 +16,7 @@ import { WastePendingSaveButton } from './waste-management.pending-save-button.j
 import type { WasteManagementSearchParams } from './search-params.js';
 import { WasteTourShiftCreateLink } from './waste-management.tour-shift-create-link.js';
 import { toWasteTourSchedulingSearch } from './waste-management.cross-link.navigation.js';
+import { StatusNotice, type StatusMessage } from './waste-management.page.support.js';
 
 type WasteToursFormContentProps = {
   readonly mode: 'create' | 'edit';
@@ -26,6 +27,9 @@ type WasteToursFormContentProps = {
   readonly showDuplicationHint?: boolean;
   readonly duplicateFromTourName?: string;
   readonly saving: boolean;
+  readonly message?: StatusMessage | null;
+  readonly reviewDisabled?: boolean;
+  readonly onMarkReviewed?: () => void;
   readonly search?: WasteManagementSearchParams;
   readonly canManageScheduling?: boolean;
   readonly persistedTour?: WasteTourRecord;
@@ -82,14 +86,17 @@ const TourFormTopActions = ({
   label,
   onCancel,
   pt,
+  reviewAction,
   saving,
 }: Readonly<{
   label: string;
   onCancel: () => void;
   pt: ReturnType<typeof usePluginTranslation>;
+  reviewAction: ReactNode;
   saving: boolean;
 }>) => (
   <div className="flex flex-wrap items-center justify-end gap-2">
+    {reviewAction}
     <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
       {pt('tours.actions.cancel')}
     </Button>
@@ -165,6 +172,27 @@ const TourWorkspaceActions = (props: WasteToursFormContentProps) => {
 export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const saveLabel = resolveSaveLabel(pt, props.mode, props.saving);
+  const reviewedOn = props.mode === 'edit' ? props.persistedTour?.reviewedOn : undefined;
+  const reviewDisabledHint = props.reviewDisabled
+    ? pt('tours.actions.saveBeforeReview')
+    : undefined;
+  const reviewAction = reviewedOn ? (
+    <time dateTime={reviewedOn} className="text-sm text-muted-foreground">
+      {pt('tours.actions.reviewedOn', { value: formatCalendarDate(reviewedOn) ?? reviewedOn })}
+    </time>
+  ) : props.onMarkReviewed ? (
+    <Button
+      type="button"
+      variant="secondary"
+      disabled={props.saving}
+      aria-disabled={props.reviewDisabled || undefined}
+      title={reviewDisabledHint}
+      aria-description={reviewDisabledHint}
+      onClick={props.reviewDisabled ? undefined : props.onMarkReviewed}
+    >
+      {pt('tours.actions.markReviewed')}
+    </Button>
+  ) : null;
   return (
     <div className="space-y-6">
       <StudioPageHeader
@@ -181,10 +209,13 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
             label={saveLabel}
             onCancel={props.onCancel}
             pt={pt}
+            reviewAction={reviewAction}
             saving={props.saving}
           />
         }
       />
+
+      {props.message?.kind === 'error' ? <StatusNotice message={props.message} /> : null}
 
       <form
         id="waste-tour-form"
@@ -212,6 +243,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-5 py-4 shadow-shell">
+          {reviewAction}
           <WastePendingSaveButton type="submit" saving={props.saving} label={saveLabel} />
           <Button
             type="button"

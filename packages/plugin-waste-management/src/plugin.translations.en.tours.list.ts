@@ -25,6 +25,9 @@ export const wasteManagementPluginTranslationsENToursList = {
     create: 'Save tour',
     save: 'Save changes',
     saving: 'Saving…',
+    markReviewed: 'Mark tour as reviewed',
+    reviewedOn: 'Reviewed on {{value}}',
+    saveBeforeReview: 'Save your changes first.',
   },
   fields: {
     name: 'Name',

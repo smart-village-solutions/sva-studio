@@ -479,7 +479,11 @@ describe('email monitoring page', () => {
 
     try {
       allow([wasteEmailMonitoringPermission]);
-      render(<WasteEmailMonitoringPage />);
+      render(
+        <React.StrictMode>
+          <WasteEmailMonitoringPage />
+        </React.StrictMode>
+      );
       await screen.findAllByText(subscription.maskedEmail);
       const visibleSubscriptionLink = () =>
         screen.getAllByRole('link', { name: 'emailMonitoring.select' }).find(
@@ -514,7 +518,11 @@ describe('email monitoring page', () => {
     'refreshes the selected subscription %s from the response',
     async (field, value, status, expected) => {
       allow([wasteEmailMonitoringPermission]);
-      render(<WasteEmailMonitoringPage />);
+      render(
+        <React.StrictMode>
+          <WasteEmailMonitoringPage />
+        </React.StrictMode>
+      );
       await screen.findAllByText(subscription.maskedEmail);
       const [select] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
       if (!select) throw new Error('missing subscription action');

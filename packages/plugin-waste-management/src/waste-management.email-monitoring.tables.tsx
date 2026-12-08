@@ -77,15 +77,15 @@ export const EmailMonitoringSubscriptionTable = ({
   const focusedReturn = useRef(false);
   useLayoutEffect(() => {
     const root = section.current;
-    if (!root || !returnToSubscription || loading || focusedReturn.current) return;
-    focusedReturn.current = true;
+    if (!root || !returnToSubscription || loading) return;
     const findVisibleLink = () =>
       Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-subscription-id]')).find(
         (element) =>
           element.dataset.subscriptionId === returnToSubscription && !element.closest('.hidden')
       );
     const link = findVisibleLink();
-    (link ?? heading.current)?.focus();
+    if (!focusedReturn.current) (link ?? heading.current)?.focus();
+    focusedReturn.current = true;
     const table = root.querySelector('[data-layout]');
     if (!link || !table) return;
     // The first width measurement may hide the initially focused table row.

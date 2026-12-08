@@ -713,7 +713,20 @@ describe('public waste endpoints', () => {
     ['&reminderTiming=bio|4|09:00', '', 400],
     ['&reminderTiming=bio|0|24:00', '', 400],
     ['&reminderTiming=paper|0|09:00', '', 400],
-  ])('validates reminder timing (%s)', async (timing, trigger, status) => {
+    ['&reminderTiming=bio|bio:calendar:second|0|09:00', '', 400],
+    ['&reminderItem=bio|bio:calendar:first', '', 400],
+    [
+      '&reminderItem=bio|bio:calendar:second&reminderTiming=bio|bio:calendar:second|3|09:00',
+      '',
+      400,
+    ],
+    [
+      '&reminderItem=bio|bio:calendar:second&reminderTiming=bio|bio:calendar:first|0|09:00&reminderTiming=bio|bio:calendar:second|1|17:45',
+      'TRIGGER;VALUE=DATE-TIME:20260519T070000Z',
+      200,
+      'TRIGGER;VALUE=DATE-TIME:20260518T154500Z',
+    ],
+  ])('validates reminder timing (%s)', async (timing, trigger, status, secondTrigger?: string) => {
     const response = await handlePublicWasteIcalRequest({
       repository: {
         loadCalendarEntries: vi.fn().mockResolvedValue([
@@ -730,7 +743,10 @@ describe('public waste endpoints', () => {
           {
             id: 'bio',
             label: 'Bioabfall',
-            slots: [{ id: 'bio:calendar:first', maxLeadDays: 3, defaultLeadDays: 2 }],
+            slots: [
+              { id: 'bio:calendar:first', maxLeadDays: 3, defaultLeadDays: 2 },
+              { id: 'bio:calendar:second', maxLeadDays: 2, defaultLeadDays: 1 },
+            ],
           },
         ]),
       },
@@ -742,7 +758,8 @@ describe('public waste endpoints', () => {
     expect(response.status).toBe(status);
     if (trigger) {
       const body = await response.text();
-      expect(body).toContain('BEGIN:VALARM');
+      expect(body.match(/BEGIN:VALARM/gu)).toHaveLength(secondTrigger ? 2 : 1);
+      if (secondTrigger) expect(body).toContain(secondTrigger + '\r\n');
       expect(body).toContain(trigger + '\r\n');
       expect(body).toContain('DESCRIPTION:Erinnerung: Bioabfall');
     }

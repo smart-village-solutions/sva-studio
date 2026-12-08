@@ -462,6 +462,55 @@ describe('email monitoring page', () => {
       })
     );
   });
+
+  it.each([false, true])('handles responsive focus handoff (focus moved: %s)', async (focusMoved) => {
+    const observers = new Map<Element, ResizeObserverCallback>();
+    vi.stubGlobal('ResizeObserver', class {
+      private target?: Element;
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.target = target;
+        observers.set(target, this.callback);
+      }
+      disconnect() {
+        if (this.target) observers.delete(this.target);
+      }
+    });
+
+    try {
+      allow([wasteEmailMonitoringPermission]);
+      render(
+        <React.StrictMode>
+          <WasteEmailMonitoringPage />
+        </React.StrictMode>
+      );
+      await screen.findAllByText(subscription.maskedEmail);
+      const visibleSubscriptionLink = () =>
+        screen.getAllByRole('link', { name: 'emailMonitoring.select' }).find(
+          (link) => !link.closest('.hidden')
+        )!;
+      fireEvent.click(visibleSubscriptionLink());
+      await screen.findByText('emailMonitoring.deliveryNotice');
+      fireEvent.click(screen.getByRole('link', { name: 'emailMonitoring.backToSubscriptions' }));
+
+      const wideLink = visibleSubscriptionLink();
+      expect(document.activeElement).toBe(wideLink);
+      const search = screen.getByRole('textbox', { name: 'emailMonitoring.emailSearch.label' });
+      if (focusMoved) search.focus();
+      const table = wideLink.closest('[data-layout]');
+      const resize = table && observers.get(table);
+      if (!resize) throw new Error('Missing responsive table observer');
+      await act(async () =>
+        resize([{ contentRect: { width: 390 } }] as ResizeObserverEntry[], {} as ResizeObserver)
+      );
+
+      const compactLink = visibleSubscriptionLink();
+      expect(compactLink).not.toBe(wideLink);
+      expect(document.activeElement).toBe(focusMoved ? search : compactLink);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it.each([
     ['activatedAt', '2026-11-11T10:00:00Z', 'active', '11.11.2026, 11:00'],
     ['unsubscribedAt', '2026-11-12T10:00:00Z', 'unsubscribed', '12.11.2026, 11:00'],
@@ -469,7 +518,11 @@ describe('email monitoring page', () => {
     'refreshes the selected subscription %s from the response',
     async (field, value, status, expected) => {
       allow([wasteEmailMonitoringPermission]);
-      render(<WasteEmailMonitoringPage />);
+      render(
+        <React.StrictMode>
+          <WasteEmailMonitoringPage />
+        </React.StrictMode>
+      );
       await screen.findAllByText(subscription.maskedEmail);
       const [select] = screen.getAllByRole('link', { name: 'emailMonitoring.select' });
       if (!select) throw new Error('missing subscription action');

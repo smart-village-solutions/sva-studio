@@ -76,16 +76,26 @@ export const EmailMonitoringSubscriptionTable = ({
   const section = useRef<HTMLElement>(null);
   const focusedReturn = useRef(false);
   useLayoutEffect(() => {
-    if (returnToSubscription && !loading && !focusedReturn.current) {
-      focusedReturn.current = true;
-      const link = Array.from(
-        section.current?.querySelectorAll<HTMLAnchorElement>('a[data-subscription-id]') ?? []
-      ).find(
+    const root = section.current;
+    if (!root || !returnToSubscription || loading) return;
+    const findVisibleLink = () =>
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-subscription-id]')).find(
         (element) =>
           element.dataset.subscriptionId === returnToSubscription && !element.closest('.hidden')
       );
-      (link ?? heading.current)?.focus();
-    }
+    const link = findVisibleLink();
+    if (!focusedReturn.current) (link ?? heading.current)?.focus();
+    focusedReturn.current = true;
+    const table = root.querySelector('[data-layout]');
+    if (!link || !table) return;
+    // The first width measurement may hide the initially focused table row.
+    const observer = new MutationObserver(() => {
+      const active = document.activeElement;
+      if (active === link || active === document.body) findVisibleLink()?.focus();
+      observer.disconnect();
+    });
+    observer.observe(table, { attributes: true, attributeFilter: ['data-layout'] });
+    return () => observer.disconnect();
   }, [returnToSubscription, loading]);
   return (
     <section ref={section} className="space-y-3">

@@ -134,7 +134,6 @@ export const WasteManagementPage = () => {
     uiAccess.hasError
   );
   useWasteManagementVisibleTabRedirect(navigate, search, uiAccess);
-
   return (
     <div ref={pageRef} style={pageStyle}>
       <StudioOverviewPageTemplate

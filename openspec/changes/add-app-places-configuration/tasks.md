@@ -4,9 +4,8 @@
 
 - [ ] 0.1 Prüfen, ob `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, `rejected` / `invalid`, Navigation mit `requiredAnyPermissions`) und `add-app-weather-configuration` (Modul-Übersicht, Route `/app-configuration/modules`, Sidebar-Eintrag „Module“) umgesetzt sind. Falls Wetter nicht: dessen Aufgaben 2.1–2.6 und 3.1 hier mit erledigen. Der Vertrag ist Voraussetzung.
 - [ ] 0.2 Offene Fragen aus `design.md` bestätigen lassen; Annahmen gelten bis dahin.
-- [ ] 0.3 Plugin `poi` registrieren (`design.md`, Entscheidung 10):
-  - `packages/plugin-sdk/src/standard-content-plugin.ts`: `createStandardContentPluginContribution` um zusätzliche Permissions erweitern; sie landen in `permissions`, `moduleIam.permissionIds` und den Systemrollen. Test im SDK: Standard-Plugins ohne Option unverändert, mit Option zusätzliche IDs.
-  - `packages/plugin-poi/src/plugin.tsx`: `poi.appConfiguration.read` und `poi.appConfiguration.update` ergänzen; Systemrolle nach Annahme (nur `system_admin`).
+- [ ] 0.3 Plugin `poi` registrieren (`design.md`, Entscheidung 10), ohne Änderung am Plugin-SDK (Korrektur Review, Carsten, 08.12.2026):
+  - `packages/plugin-poi/src/plugin.tsx`: `poi.appConfiguration.read` und `poi.appConfiguration.update` nach dem Muster von `plugin-news` und `plugin-vouchers` ergänzen (`permissions` und `moduleIam` überschreiben); Systemrolle nach Annahme (nur `system_admin`). Test: Standardrechte `poi.read/create/update/delete` unverändert, neue IDs in `permissions` und `moduleIam.permissionIds`.
   - Titel-Keys `poi.permissions.appConfigurationRead` / `.appConfigurationUpdate` in `plugin.translations` (DE/EN).
   - Seed bzw. additiver Permission-Abgleich (ADR-049) und Rollenverwaltung: die neuen Rechte sind vergebbar; Test, dass bestehende Rollen unverändert bleiben.
 - [ ] 0.4 Versionswähler aus `add-app-version-selection` für `globalSettings` einbinden.
@@ -72,6 +71,6 @@
 
 ## 6. Nachweise
 
-- [ ] 6.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm nx run plugin-sdk:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-places-configuration --strict`.
+- [ ] 6.1 Gates: `pnpm nx run sva-mainserver:test:unit`, `pnpm nx run sva-studio-react:test:unit`, `pnpm nx run plugin-poi:test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-places-configuration --strict`.
 - [ ] 6.2 Tastatur-, Fokus- und Screenreader-Prüfung (Schalter, Badges) und Smartphone-Ansicht.
 - [ ] 6.3 Abnahme auf Dev, getrennt dokumentiert: (a) Speicherung im Mainserver-JSON per Readback, (b) App-Wirkung in einer Test-App ab 5.0.0 (Status „Geöffnet“ ein/aus; Öffnungszeiten zusammengefasst/einzeln), (c) Prüfaufgabe aus #2180 „Öffnungszeiten bei Orten anzeigen“ mit einer App-verantwortlichen Person ohne Anleitung.

@@ -15,7 +15,7 @@
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`)
 
-- [ ] 1.1 `src/app-configuration.ts`: `newsListDateFormat`, `newsDetailDateFormat` (`stringField`), `newsLimit` (`numberField`, Save max 50), `newsSections` (neue Listen-Feldart) in Fields-, Save- und Choices-Schema; `newsHomeOverride` nur in der Projektion. Leseschema ohne `.trim()` und ohne Grenzen; Save-Schema: Datumsformate als enum der drei Formate, nullable; `newsLimit` 1–50, nullable; `newsSections` `.min(1)`, nullable; Kategorie-IDs Zahl oder Ziffern-Text; `categoryButton` optional. (Korrektur Review, Carsten, 08.12.2026)
+- [ ] 1.1 `src/app-configuration.ts`: `newsListDateFormat`, `newsDetailDateFormat` (`stringField`), `newsLimit` (`numberField`, Save max 50), `newsSections` (neue Listen-Feldart) in Fields-, Save- und Choices-Schema; `newsHomeOverride` nur in der Projektion. Leseschema ohne `.trim()` und ohne Grenzen; Save-Schema: Änderungen als `{ set }` oder `{ remove: true }`, nie `null` (Korrektur Review, Carsten, 08.12.2026); Datumsformate als enum der drei Formate; `newsLimit` 1–50; `newsSections` `.min(1).max(20)` (Obergrenze nur, wenn die Liste länger wird); Kategorie-IDs Zahl oder Ziffern-Text; `categoryButton` optional. (Korrektur Review, Carsten, 08.12.2026)
 - [ ] 1.2 `src/server/app-configuration-reconciliation.ts`: vier Pfade in `paths`, Projektion in `readAppConfigurationFields`, Schreiben der Liste über `origin` nach Vertrag (Listenfelder), tiefer Vergleich statt `!==`; `newsHomeOverride` aus `homeScreenConfig` ableiten. (Korrektur Review, Carsten, 08.12.2026)
 - [ ] 1.3 Tests in `app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default
@@ -26,11 +26,12 @@
   - `categoryId` und IDs in `indexCategoryIds` als String bleiben String, wenn unverändert; String-IDs sperren die Liste nicht
   - `categoriesNews` fehlt → `missing`; Nicht-Array, `[]`, Nicht-Objekt, falscher Typ eines bearbeiteten Schlüssels oder doppelter Schlüssel im Eintrag → `unsupported`, erfolgreiche Leseantwort ohne Rohwert. Änderung der Liste wird abgelehnt; Speichern eines anderen Feldes lässt die Liste unverändert.
   - fehlende Titel, mehr als 20 Einträge oder Texte über 80 Zeichen im Bestand → `value`, Speichern anderer Bereiche möglich; Pflichttexte und Längen nur für neue und geänderte Einträge
-  - `newsSections: []` → Feldfehler, kein Write; `null` für `newsSections` entfernt nur `categoriesNews`
-  - ungültiges oder doppeltes `origin` → `rejected`, kein Write
+  - `newsSections: []` → `invalid`, kein Write; `{ remove: true }` für `newsSections` entfernt nur `categoriesNews`; `null` als Änderung wird vom Schema abgelehnt
+  - 21 Bereiche bei 20 im Bestand → `invalid`; Bestand mit 25 Bereichen bleibt bearbeitbar, solange die Liste nicht länger wird
+  - ungültiges oder doppeltes `origin` oder `origin` mit anderer Kennung (`categoryId` + `categoryTitle`) → `rejected`, kein Write
   - Konflikt bei fremder Änderung der Liste → `review` nur mit `mainserver`; fremdes Einfügen an Index 0, dann `choices: studio` → `rejected` (`listConflict`), kein Write
   - wertgleiche Liste mit anderer Formatierung im Rohtext → kein Write
-  - `newsListDateFormat: "YYYY"` und `newsLimit: 51` → Feldfehler, kein Write; `limitNews: 80` im Bestand blockiert das Speichern eines Datumsformats nicht
+  - `newsListDateFormat: "YYYY"` und `newsLimit: 51` → `invalid` mit Feldfehler, kein Write; `limitNews: 80` im Bestand blockiert das Speichern eines Datumsformats nicht
   - `newsHomeOverride`: `true` bei Nachrichtenblock mit `categoriesNews` oder `limitNews` in `homeScreenConfig`, sonst `false`
   - `globalSettings` fehlt → Hinweis nach Vertrag, kein Anlegen (Korrektur Review, Carsten, 08.12.2026)
 - [ ] 1.4 `src/server/categories-route.ts`: Lookup-Sonderregel `newsLookup` wie `jobLookup` für `dataType=news_item` ohne `view` mit `news.appConfiguration.read` (Plugin aktiv), Antwort nur `id` und `name`; Tests: nur Modulrecht → 200 mit `id`/`name`, ohne beide Rechte → 403, mit `view` weiter `categories.read`. (Korrektur Review, Carsten, 08.12.2026)

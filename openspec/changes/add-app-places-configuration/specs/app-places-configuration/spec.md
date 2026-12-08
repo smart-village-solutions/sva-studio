@@ -133,14 +133,21 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. L
 
 ### Requirement: Mindest-App-Version der Orte-Felder
 
-Die Seite MUST für `placesOpenStatus` die Mindest-App-Version 4.0.1 und für `placesGroupOpeningTimes` 5.0.0 nach `add-app-configuration-module-contract` anwenden. Hilfetexte zum Verhalten ohne Angabe MUST nur bei Feldern erscheinen, die in der gewählten Variante wirken. (Korrektur Review, Carsten, 08.12.2026)
+Die Seite MUST für `placesOpenStatus` die Mindest-App-Version 4.0.1 und für `placesGroupOpeningTimes` 5.0.0 nach `add-app-configuration-module-contract` anwenden. Hilfetexte zum Verhalten ohne Angabe MUST nur bei Feldern erscheinen, die in der gewählten Variante wirken. Wirkt ein Feld nur in einem Teil der Variante, MUST es bearbeitbar bleiben und „Wirkt erst ab App {{Version}}.“ zeigen; sein Hilfetext MUST NOT einen Standard nennen, den ältere Apps im Bereich nicht haben.
 
 #### Scenario: Variante vor App 5.0.0
 
 - **GIVEN** die Variante gilt „ab 4.0.0 und vor 5.0.0“
 - **WHEN** der Redakteur „Diese Version bearbeiten“ wählt
-- **THEN** ist der Status-Schalter bearbeitbar
+- **THEN** ist der Status-Schalter bearbeitbar und zeigt „Wirkt erst ab App 4.0.1.“
 - **AND** bleibt „Gleiche Öffnungszeiten zusammenfassen“ schreibgeschützt mit „Wirkt erst ab App 5.0.0.“ und ohne Hilfetext zum App-Standard
+
+#### Scenario: Variante über App 5.0.0 hinweg
+
+- **GIVEN** die Variante gilt „ab 4.0.0“ ohne Obergrenze
+- **WHEN** der Redakteur „Gleiche Öffnungszeiten zusammenfassen“ ansieht
+- **THEN** ist der Schalter bearbeitbar und zeigt „Wirkt erst ab App 5.0.0.“
+- **AND** nennt der Hilfetext nicht das Zusammenfassen als App-Standard
 
 #### Scenario: Variante vor beiden Mindest-Versionen
 

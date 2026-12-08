@@ -94,7 +94,7 @@ Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten und einen feh
 
 ### Requirement: Wetter-Felder erst ab ihrer App-Version
 
-Die Seite MUST die Mindest-App-Versionen des Feldregisters nach `add-app-configuration-module-contract` anwenden. Bei einer Variante, die bei oder unter App 4.0.2 endet, MUST NOT die Seite „keine Warnungen“ als App-Standard nennen, weil ältere Apps Warnungen immer zeigen.
+Die Seite MUST die Mindest-App-Versionen des Feldregisters nach `add-app-configuration-module-contract` anwenden. Beginnt eine Variante vor App 4.0.2, MUST NOT die Seite „keine Warnungen“ als App-Standard nennen, weil ältere Apps Warnungen immer zeigen. Endet sie nach 4.0.2, MUST der Schalter bearbeitbar bleiben und „Wirkt erst ab App 4.0.2.“ zeigen.
 
 #### Scenario: Variante vor App 4.0.2
 
@@ -102,6 +102,13 @@ Die Seite MUST die Mindest-App-Versionen des Feldregisters nach `add-app-configu
 - **WHEN** der Redakteur die Seite ansieht
 - **THEN** ist der Schalter schreibgeschützt mit „Wirkt erst ab App 4.0.2.“
 - **AND** sind Adresse und Zugangsschlüssel bearbeitbar
+
+#### Scenario: Variante über App 4.0.2 hinweg
+
+- **GIVEN** die gewählte Variante gilt „ab App 4.0.0“
+- **WHEN** der Redakteur die Seite ansieht
+- **THEN** ist der Schalter bearbeitbar und zeigt „Wirkt erst ab App 4.0.2.“
+- **AND** nennt der Hilfetext nicht „keine Warnungen“ als App-Standard
 
 #### Scenario: Variante vor App 3.0.0
 
@@ -160,7 +167,7 @@ Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen M
 
 - **GIVEN** es sind eine Adresse und ein Zugangsschlüssel gesetzt
 - **WHEN** ein Request den Schlüssel allein entfernen will
-- **THEN** antwortet der Server vor Prüfabruf und Write mit `rejected`, Grund `secretWithAddress`
+- **THEN** antwortet der Server vor Prüfabruf und Write mit `invalid`, Feldfehler `secretWithAddress` an `waterTemperatureSecret`
 
 ### Requirement: Adresse des Wassertemperatur-Dienstes validieren
 
@@ -259,20 +266,20 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 
 ### Requirement: Zugangsschlüssel Pflicht bei gesetzter Adresse
 
-Ändert ein Request Adresse oder Schlüssel, MUST der Server nach den Konfliktentscheidungen ohne Write mit `rejected` ablehnen: `secretRequired`, wenn eine Adresse bleibt und kein Schlüssel vorliegt; `addressNeedsNewSecret`, wenn die Adresse ohne neu eingegebenen Schlüssel geändert wird. Reine Warnungsänderungen MUST NOT daran scheitern und MUST NOT einen Prüfabruf auslösen.
+Ändert ein Request Adresse oder Schlüssel, MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid` und Feldfehler an `waterTemperatureSecret` antworten: `secretRequired`, wenn eine Adresse bleibt und kein Schlüssel vorliegt; `addressNeedsNewSecret`, wenn die Adresse ohne neu eingegebenen Schlüssel geändert wird. Reine Warnungsänderungen MUST NOT daran scheitern und MUST NOT einen Prüfabruf auslösen.
 
 #### Scenario: Schlüssel fehlt
 
 - **GIVEN** eine Adresse ist eingetragen, ein Schlüssel ist nicht hinterlegt
 - **WHEN** der Redakteur speichern will
-- **THEN** antwortet der Server mit `rejected`, Grund `secretRequired`
-- **AND** nennt das Feld „Zugangsschlüssel“ den Grund
+- **THEN** antwortet der Server mit `invalid`, Feldfehler `secretRequired` an `waterTemperatureSecret`
+- **AND** zeigt das Feld „Zugangsschlüssel“ den Fehler
 
 #### Scenario: Neue Adresse mit altem Schlüssel
 
 - **GIVEN** Adresse und Schlüssel sind gesetzt
 - **WHEN** ein Request nur die Adresse ändert
-- **THEN** antwortet der Server mit `rejected`, Grund `addressNeedsNewSecret`, ohne Prüfabruf
+- **THEN** antwortet der Server mit `invalid`, Feldfehler `addressNeedsNewSecret` an `waterTemperatureSecret`, ohne Prüfabruf
 
 #### Scenario: Warnungen ändern bei unverändertem Altbestand
 

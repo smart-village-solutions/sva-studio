@@ -64,7 +64,7 @@ Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl v
 #### Scenario: Freies Format per API
 
 - **WHEN** ein Request `newsListDateFormat: "YYYY"` speichern will
-- **THEN** lehnt der Server mit Feldfehler ab und schreibt nichts
+- **THEN** antwortet der Server mit `invalid` für `newsListDateFormat` und schreibt nichts
 
 #### Scenario: Datumsformat in älterer App-Version
 
@@ -84,7 +84,7 @@ Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten; der Se
 #### Scenario: Ungültige Zahl per API
 
 - **WHEN** ein Request `newsLimit: 51` speichern will
-- **THEN** lehnt der Server mit Feldfehler ab und schreibt nichts
+- **THEN** antwortet der Server mit `invalid` für `newsLimit` und schreibt nichts
 
 #### Scenario: Bestandswert über 50
 
@@ -121,6 +121,16 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** zeigt die Seite „Nicht festgelegt“ und erklärt, dass die App einen Bereich „Nachrichten“ mit allen Nachrichten zeigt
 - **AND** führt Speichern ohne Änderung zu keinem Write
+
+### Requirement: Kennung eines Nachrichtenbereichs
+
+Die Kennung eines Bereichs für `origin` nach `add-app-configuration-module-contract` MUST `categoryId` zusammen mit `categoryTitle` im geladenen Stand sein. Zeigt `origin` auf einen Eintrag mit anderer Kennung, MUST der Server ohne Write mit `rejected` antworten.
+
+#### Scenario: origin mit anderer Kennung
+
+- **GIVEN** der Eintrag am Index `origin` hat im aktuellen Rohtext eine andere `categoryId` oder `categoryTitle` als im geladenen Stand
+- **WHEN** ein Request die Liste speichern will
+- **THEN** antwortet der Server mit `rejected` und schreibt nichts
 
 ### Requirement: Reihenfolge-Buttons als Ausnahme sichtbar
 
@@ -171,7 +181,17 @@ Die Seite und der Server MUST NOT `[]` für `sections.categoriesNews` schreiben.
 #### Scenario: Leere Liste per API
 
 - **WHEN** ein Request `newsSections: []` speichern will
-- **THEN** lehnt der Server mit Feldfehler ab und schreibt nichts
+- **THEN** antwortet der Server mit `invalid` für `newsSections` und schreibt nichts
+
+### Requirement: Höchstens 20 Nachrichtenbereiche
+
+Das Save-Schema MUST `newsSections` auf 20 Einträge begrenzen, wenn die Liste dadurch länger wird; ein Verstoß MUST ohne Write `invalid` für `newsSections` ergeben. Ein Bestand mit mehr als 20 Einträgen MUST bearbeitbar bleiben, solange die Liste nicht länger wird.
+
+#### Scenario: Einundzwanzigster Bereich
+
+- **GIVEN** `categoriesNews` enthält 20 Bereiche
+- **WHEN** ein Request einen weiteren Bereich anhängt
+- **THEN** antwortet der Server mit `invalid` für `newsSections` und schreibt nichts
 
 ### Requirement: Kategorie-IDs mit ihrem Typ
 

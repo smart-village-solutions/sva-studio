@@ -95,13 +95,19 @@ Die Seite MUST bei `limitEvents` im Hilfetext sagen, dass der Wert nur für die 
 
 ### Requirement: Text des Buttons für weitere Termine
 
-Die Seite MUST `appointmentsShowMoreButton` als Text mit 1–40 Zeichen anbieten. Fehlt der Wert, MUST sie „Nicht festgelegt“ mit dem Hilfetext „Die App zeigt dann ‚Mehr anzeigen‘.“ zeigen; bei gesetztem Wert MUST „Festlegung entfernen“ den Schlüssel entfernen.
+Die Seite MUST `appointmentsShowMoreButton` als Text mit 1–40 Zeichen anbieten. Fehlt der Wert, MUST sie „Nicht festgelegt“ mit dem Hilfetext „Die App zeigt dann ‚Mehr anzeigen‘.“ zeigen. Ist der Wert `null`, MUST sie „Leer in der Datei“ mit dem Hilfetext „Die App zeigt den Button dann ohne Text.“ zeigen. Bei gesetztem Wert oder `null` MUST „Festlegung entfernen“ den Schlüssel entfernen.
 
 #### Scenario: Festlegung entfernen beim Text
 
 - **GIVEN** `appointmentsShowMoreButton` ist „Alle Termine“
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
 - **THEN** fehlt der Schlüssel und die Seite zeigt „Nicht festgelegt“
+
+#### Scenario: Text leer in der Datei
+
+- **GIVEN** `appointmentsShowMoreButton` ist `null`
+- **WHEN** der Redakteur den Tab „Detailansicht“ öffnet
+- **THEN** zeigt das Feld „Leer in der Datei“ mit „Die App zeigt den Button dann ohne Text.“ und „Festlegung entfernen“
 
 ### Requirement: Veranstaltung melden als geführte Auswahl
 
@@ -137,12 +143,13 @@ Die Seite MUST den Button über „Kein Button“, „Über der Liste“ und „
 
 ### Requirement: Hinweis zum Button in älteren Apps
 
-Beginnt die gewählte Variante vor App 4.0.3 oder hat sie keine Untergrenze, MUST die Gruppe „Veranstaltung melden“ den Hinweis „In Apps vor 4.0.3 erscheint der Button immer über der Liste und nur mit Link.“ zeigen. Endet die Variante vor 4.0.3, MUST die Button-Gruppe nach dem Vertrag schreibgeschützt sein; der Hinweistext MUST bearbeitbar bleiben.
+Beginnt die gewählte Variante vor App 4.0.3 oder hat sie keine Untergrenze, MUST die Gruppe „Veranstaltung melden“ den Hinweis „In Apps vor 4.0.3 erscheint der Button immer über der Liste und nur mit Link.“ zeigen. Endet die Variante vor 4.0.3, MUST die Button-Gruppe nach dem Vertrag schreibgeschützt sein; der Hinweistext MUST bearbeitbar bleiben. Endet sie danach, MUST die Button-Gruppe bearbeitbar bleiben und „Wirkt erst ab App 4.0.3.“ zeigen.
 
 #### Scenario: Variante ab 4.0.0
 
 - **WHEN** der Redakteur eine Variante „ab 4.0.0“ ohne Obergrenze wählt
 - **THEN** zeigt die Gruppe den Hinweis zu Apps vor 4.0.3
+- **AND** bleibt die Button-Gruppe bearbeitbar mit „Wirkt erst ab App 4.0.3.“
 
 #### Scenario: Variante vor 4.0.3
 
@@ -169,7 +176,7 @@ Schreibt das Ergebnis nach den Konfliktentscheidungen `buttonType`, `buttonTitle
 
 ### Requirement: Konflikte in Veranstaltung melden gemeinsam entscheiden
 
-Hat ein Feld von `sections.eventListIntro` einen Konflikt, MUST die Seite eine Entscheidung für die ganze Gruppe anbieten, die für alle geänderten Felder der Gruppe gilt. Unterschiedliche `choices` innerhalb der Gruppe MUST der Server ohne Write mit `rejected` (Grund `groupChoiceMismatch`) ablehnen.
+Hat ein Feld von `sections.eventListIntro` einen Konflikt, MUST die Seite eine Entscheidung für die ganze Gruppe anbieten, die für alle geänderten Felder der Gruppe gilt. Die Gruppe ist eine Feldgruppe nach `add-app-configuration-module-contract`. Unterschiedliche `choices` innerhalb der Gruppe MUST der Server ohne Write mit `rejected` (Grund `groupChoiceMismatch`) ablehnen.
 
 #### Scenario: Geteilte Entscheidung
 
@@ -199,11 +206,11 @@ Ein geänderter Link MUST absolut mit `https://` beginnen, MUST NOT Zugangsdaten
 #### Scenario: Link mit Zugangsdaten
 
 - **WHEN** ein Request `url` `https://nutzer:pw@beispiel.de` sendet
-- **THEN** lehnt das Save-Schema die Änderung ab und es wird nichts geschrieben
+- **THEN** antwortet der Server mit `invalid` für `eventsSuggestionUrl` und schreibt nichts
 
 ### Requirement: Einleitung des Formulars als sicherer Text
 
-Der Server MUST `formIntroText` aus reinem Text (höchstens 1000 Zeichen) erzeugen: HTML-Sonderzeichen ersetzen, jede nicht leere Zeile als `<p>`. Bestand, der nicht nur Absätze laut `design.md` enthält, MUST mit `html: true` projiziert werden; eine Änderung daran ohne `replaceHtml: true` MUST der Server mit `rejected` ablehnen.
+Der Server MUST `formIntroText` aus reinem Text (höchstens 1000 Zeichen) erzeugen: HTML-Sonderzeichen ersetzen, jede nicht leere Zeile als `<p>`. Bestand, der nicht nur Absätze laut `design.md` enthält, MUST mit `html: true` projiziert werden. Überschreiben oder Entfernen dieses Bestands ohne `replaceHtml: true` MUST der Server ohne Write mit `invalid` (Feldfehler `htmlReplaceRequired`) beantworten.
 
 #### Scenario: Sonderzeichen im Text
 
@@ -221,7 +228,14 @@ Der Server MUST `formIntroText` aus reinem Text (höchstens 1000 Zeichen) erzeug
 
 - **GIVEN** `formIntroText` ist HTML-Bestand
 - **WHEN** ein Request ihn ohne `replaceHtml` ändert
-- **THEN** antwortet der Server mit `rejected` und schreibt nichts
+- **THEN** antwortet der Server mit `invalid`, Feldfehler `htmlReplaceRequired`, und schreibt nichts
+
+#### Scenario: Kein Button bei HTML-Bestand
+
+- **GIVEN** `formIntroText` ist HTML-Bestand
+- **WHEN** der Redakteur „Kein Button“ wählt und speichert
+- **THEN** fragt die Seite vorher „Einleitung des Formulars wird entfernt“
+- **AND** antwortet der Server ohne diese Bestätigung mit `invalid` und schreibt nichts
 
 ### Requirement: Ein gemeinsames Speichern über alle Tabs
 

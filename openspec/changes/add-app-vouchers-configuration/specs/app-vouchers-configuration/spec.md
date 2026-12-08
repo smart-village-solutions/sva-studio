@@ -79,14 +79,14 @@ Fehlt `voucherHome`, MUST die Seite den Hinweis nach `add-app-configuration-modu
 
 ### Requirement: Kacheln bearbeiten und Bestand erhalten
 
-Die Seite MUST je Kachel einen Reiter in der Reihenfolge der Datei zeigen und MUST NOT Kacheln anlegen, entfernen oder umsortieren. Sie MUST je Kachel zur Gutscheinliste Kachelbild, Screenreader-Text, Titel der Gutscheinliste, Bild der Gutschein-Startseite, Kategorie-Auswahl, Höchstzahl angezeigter Gutscheine und Sortierung bearbeitbar machen. Nicht bearbeitete Kacheln und Schlüssel MUST byte-gleich bleiben.
+Die Seite MUST je Kachel einen Reiter in der Reihenfolge der Datei zeigen und MUST NOT Kacheln anlegen, entfernen oder umsortieren. Sie MUST je Kachel zur Gutscheinliste Kachelbild, Screenreader-Text, Titel der Gutscheinliste, Bild der Gutschein-Startseite, Kategorie-Auswahl, Höchstzahl angezeigter Gutscheine und Sortierung bearbeitbar machen. Nicht bearbeitete Kacheln und Schlüssel MUST wertgleich bleiben.
 
 #### Scenario: Bearbeiten erhält Kategorien
 
 - **GIVEN** die zweite Kachel enthält `params.queryVariables.categoryIds` und `categoryId`
 - **WHEN** der Redakteur ihren Titel ändert und speichert
 - **THEN** ändert sich nur `params.title`
-- **AND** bleiben alle anderen Kacheln und Schlüssel byte-gleich
+- **AND** bleiben alle anderen Kacheln und Schlüssel wertgleich
 
 #### Scenario: Anzahl der Kacheln bleibt
 
@@ -213,7 +213,7 @@ Ohne `vouchers.appConfiguration.update` MUST die Seite alle Kacheln und Felder s
 
 ### Requirement: Ein gemeinsames Speichern mit Abgleich je Kachel
 
-Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. Bei gleicher Struktur (Anzahl, Reihenfolge, Ziel je Index) MUST der Abgleich nur bearbeitete Schlüssel je Index prüfen und schreiben. Bei geänderter Struktur MUST der Konflikt nach `add-app-configuration-module-contract` nur „Stand im Mainserver übernehmen“ anbieten.
+Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. Die Kennung einer Kachel MUST aus `routeName`, `params.query`, `queryVariables.categoryId` und `queryVariables.categoryIds` bestehen. Bei gleicher Struktur (Anzahl, Reihenfolge, Kennung je Index) und eindeutigen Kennungen MUST der Abgleich nur bearbeitete Schlüssel je Index prüfen und schreiben. Sonst MUST der Konflikt nach `add-app-configuration-module-contract` nur „Stand im Mainserver übernehmen“ anbieten.
 
 #### Scenario: Fremde Änderung an anderer Kachel
 
@@ -227,6 +227,12 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. B
 - **WHEN** der Redakteur denselben Titel ändert und speichert
 - **THEN** zeigt die Seite für diesen Titel „Meine Änderung“ oder „Stand im Mainserver“
 - **AND** wird erst nach „Abgleich bestätigen“ geschrieben
+
+#### Scenario: Zwei Kacheln mit gleicher Kennung
+
+- **GIVEN** zwei Kacheln führen ohne Kategorie zur Gutscheinliste und nach dem Laden hat jemand eine davon geändert
+- **WHEN** der Redakteur eine Kachel ändert und speichert
+- **THEN** bietet die Seite nur „Stand im Mainserver übernehmen“ für die ganze Liste
 
 #### Scenario: Struktur geändert
 

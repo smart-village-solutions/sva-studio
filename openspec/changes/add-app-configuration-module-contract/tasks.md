@@ -1,16 +1,16 @@
 ## 1. Vertrag und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Feldregister mit `field`, `document`, `path`, `kind`, `plugin`, `readAction`, `updateAction`, `minAppVersion` anlegen; `alternativeLocation` und `tileTitleLines` als Einträge von `application-workspace` übernehmen.
-- [ ] 1.2 Lese-, Save- und Choices-Schema aus dem Register erzeugen: alle Felder optional, unbekannte Namen abgelehnt; Feldzustände `missing` / `null` / `unsupported` / `value`; Leseschema ohne Grenzen.
+- [ ] 1.2 Lese-, Save- und Choices-Schema aus dem Register erzeugen: alle Felder optional, unbekannte Namen abgelehnt; Feldzustände `missing` / `null` / `unsupported` / `value`, für Geheimnisse `set` ohne Wert; Leseschema ohne Grenzen; Änderungen als `{ set }` oder `{ remove: true }`, nie `null`; Registereinträge für Unterschlüssel von Listeneinträgen (Korrektur Review, Carsten, 08.12.2026).
 - [ ] 1.3 Ergebnistyp um `rejected` (`reason`) und `invalid` (`errors`) erweitern.
-- [ ] 1.4 Abgleich: Prüfung des zusammengeführten Ergebnisses nach den Konfliktentscheidungen (→ `invalid`); Listenvergleich tief und reihenfolgesensitiv; Listenkonflikt nur `mainserver`; `origin` eindeutig und mit gleicher Kennung.
-- [ ] 1.5 Tests: je Feldzustand; Grenze nur bei Änderung; unveränderter Wert außerhalb der Grenzen sperrt nicht; `invalid` nach Konfliktentscheidung; Liste ohne Unterschied schreibt nicht; fremdes Einfügen + `studio` → `rejected`; doppelter oder falscher `origin` → `rejected`.
+- [ ] 1.4 Abgleich: Prüfung des zusammengeführten Ergebnisses nach den Konfliktentscheidungen (→ `invalid`); Listenvergleich tief und reihenfolgesensitiv; Listenkonflikt nur `mainserver`; `origin` eindeutig und mit gleicher Kennung; Ausnahme je Eintrag nur bei eindeutiger Kennung im geladenen Stand und im Rohtext; Feldgruppen mit `groupChoiceMismatch`; Verstöße gegen das Save-Schema → `invalid` (Korrektur Review, Carsten, 08.12.2026).
+- [ ] 1.5 Tests: je Feldzustand; Grenze nur bei Änderung; unveränderter Wert außerhalb der Grenzen sperrt nicht; `invalid` nach Konfliktentscheidung; Liste ohne Unterschied schreibt nicht; fremdes Einfügen + `studio` → `rejected`; doppelter oder falscher `origin` → `rejected`; Ausnahme je Eintrag mit doppelter Kennung → Listenregel; geänderter Wert außerhalb der Grenzen → `invalid`; `null` als Änderung abgelehnt; geteilte `choices` in einer Feldgruppe → `rejected`.
 
 ## 2. Autorisierung (`apps/sva-studio-react`)
 
 - [ ] 2.1 `run()` in `app-configuration-sync.server.ts` auf Rechte je Feld umstellen: erlaubte Felder aus Register, Plugin-Aktivierung und Actions; Projektion, Konflikt und Ergebnis filtern; fremde Felder → `rejected`.
 - [ ] 2.2 Variantenliste und Lesen nach ID an den Dokumentnamen binden; ID einer fremden Datei → `rejected`.
-- [ ] 2.3 Änderungen an Feldern unterhalb `minAppVersion` der gewählten Variante → `rejected`.
+- [ ] 2.3 Änderungen an Feldern unterhalb `minAppVersion` der gewählten Variante → `rejected`; ebenso Änderungen eines Unterschlüssels mit eigener `minAppVersion` innerhalb eines Listenfelds.
 - [ ] 2.4 Tests je Plugin: Rolle nur mit Modul-Leserecht (Antwort nur Modulfelder), mit Schreibrecht, mit fremdem Modulrecht, nur mit `application-workspace.settings.*`, Plugin inaktiv, gemischter Request, fremde Datei-ID, Direktaufruf ohne Seite.
 
 ## 3. Navigation
@@ -21,7 +21,7 @@
 
 ## 4. Oberfläche (gemeinsame Bausteine)
 
-- [ ] 4.1 Feldzeile: Zustand „Wirkt erst ab App {{Version}}.“ schreibgeschützt; `unsupported` schreibgeschützt mit Hinweis.
+- [ ] 4.1 Feldzeile: Zustand „Wirkt erst ab App {{Version}}.“ schreibgeschützt, bei teilweise wirksamer Variante bearbeitbar mit demselben Hinweis und ohne falschen Hilfetext zum App-Standard; `unsupported` schreibgeschützt mit Hinweis.
 - [ ] 4.2 Ergebnis `rejected` als Fehlermeldung, `invalid` als Feldfehler mit Reitermarkierung; Listenkonflikt nur mit „Stand im Mainserver übernehmen“.
 - [ ] 4.3 Fehlende oder nicht lesbare Datei: Hinweis ohne Felder, Speicherleiste „Keine Änderungen“.
 - [ ] 4.4 Texte unter `interfaces.appConfiguration.common.*` in DE und EN; Komponententests für 4.1–4.3.

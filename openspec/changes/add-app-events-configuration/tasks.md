@@ -12,7 +12,7 @@
 - [ ] 1.2 Pfade in `paths`, Projektion in `readAppConfigurationFields` (inkl. `null`-Verhalten je Feld laut `design.md`), Entfernen eines leeren `eventListIntro`.
 - [ ] 1.3 Abgleich: Gruppenentscheidung `eventListIntro` (Entscheidung 9), danach Kombinationsregel gegen das zusammengeführte Ergebnis (Entscheidung 4) → `invalid`; `formIntroText` erst danach erzeugen (Escaping, `<p>` je Zeile).
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
-  - fehlende Werte → `missing`, kein Default; `null` bei Zahlen und `appointmentsShowMoreButton` → `null`
+  - fehlende Werte → `missing`, kein Default; `null` bei Zahlen und beim Textfeld `appointmentsShowMoreButton` → Zustand `null` (nicht `missing`), Entfernen nur mit `{ remove: true }`; `null` bei den Schaltern → `missing`; `null` als Änderung wird vom Schema abgelehnt
   - `subList: true` legt `settings.eventCalendar` an, Nachbarn bleiben byte-gleich
   - `sections.showEvents`, `headlineEvents`, `buttonEvents`, `eventDetailTitle` bleiben bei jeder Änderung byte-gleich
   - `genericItemEventSources` bleibt bei jeder Änderung byte-gleich; Projektion als Liste der `genericType`; kein Array oder Eintrag ohne String-`genericType` → `unsupported`; `eventsCalendarSources` in `changes` oder `choices` → Ablehnung ohne Write
@@ -22,9 +22,9 @@
   - ungültiger Bestand (`top` ohne `url`, `http://`-Link, Titel > 40) sperrt Änderung an `dotCount` bzw. `introText` nicht
   - unterschiedliche `choices` innerhalb `eventListIntro` → `rejected` (`groupChoiceMismatch`); `mainserver` für die Gruppe verwirft alle Gruppenänderungen
   - alle Teilwerte entfernt → `eventListIntro` entfernt; mit unbekanntem Nachbarschlüssel bleibt es
-  - `formIntroText`: „Nur Absätze“-Erkennung (reiner Text ohne `<p>`, `<p>`-Folge, Entities) → `html: false`, sonst `true`; Escaping von `& < > " '`; je Zeile ein `<p>`; über 1000 Zeichen → Fehler; HTML-Bestand ohne `replaceHtml` → `rejected` (`htmlReplaceRequired`), mit `replaceHtml` → geschrieben
-  - URL: nur `https://`, keine Zugangsdaten, höchstens 2048 Zeichen → sonst Fehler
-  - Zahlen außerhalb der Grenzen → Fehler
+  - `formIntroText`: „Nur Absätze“-Erkennung (reiner Text ohne `<p>`, `<p>`-Folge, Entities) → `html: false`, sonst `true`; Escaping von `& < > " '`; je Zeile ein `<p>`; über 1000 Zeichen → `invalid`; HTML-Bestand ohne `replaceHtml` → `invalid` (`htmlReplaceRequired`), mit `replaceHtml` → geschrieben; dasselbe beim Entfernen durch „Kein Button“, „Link“ oder „Festlegung entfernen“
+  - URL: nur `https://`, keine Zugangsdaten, höchstens 2048 Zeichen → sonst `invalid` für `eventsSuggestionUrl`
+  - Zahlen außerhalb der Grenzen → `invalid` mit Feldfehler
   - Konflikt bei fremder Änderung → `review`
 - [ ] 1.5 Im gemeinsamen Serverpfad `app-configuration-sync.server.ts` die Events-Felder vor Projektion, Konfliktantwort und Write autorisieren (Vertrag). Tests: Inhaltsrechte des Plugins `events` und `application-workspace.settings.*` allein gewähren keinen Zugriff; nur `events.appConfiguration.read` liefert nur Events-Felder; nur Events-Lese- und -Schreibrecht können ausschließlich Events-Felder ändern; gemischter Request mit fremdem Feld oder fremder Konfliktentscheidung → `rejected`; Plugin `events` inaktiv → `rejected`; Änderung an Feldern unter Mindest-App-Version der Variante (z. B. `buttonType` in Variante vor 4.0.3) → `rejected`.
 
@@ -46,11 +46,11 @@
 - [ ] 3.6 Hilfetext `limitEvents` mit eingeschränkter Wirkung; zusätzlicher Hinweis bei `sections.showEvents: false`.
 - [ ] 3.7 Texte unter `interfaces.appConfiguration.events.*` in DE und EN.
 - [ ] 3.8 Komponententests:
-  - „Nicht festgelegt“ bei Schaltern, Zahlen und `appointmentsShowMoreButton` (Hilfetext „Mehr anzeigen“); „Festlegung entfernen“ bei Zahlen und Texten; kein Zurücksetzen bei Schaltern; „Leer in der Datei“ bei `null`
+  - „Nicht festgelegt“ bei Schaltern, Zahlen und `appointmentsShowMoreButton` (Hilfetext „Mehr anzeigen“); „Festlegung entfernen“ bei Zahlen und Texten; kein Zurücksetzen bei Schaltern; „Leer in der Datei“ bei `null` in Zahlen und `appointmentsShowMoreButton` („Die App zeigt den Button dann ohne Text.“); Bestätigung vor dem Entfernen eines HTML-Bestands
   - Zahlgrenzen; URL-Regel; Kombinationen und Schlüssel je Auswahl „Veranstaltung melden“
   - Fehlermarkierung am Tab bei Client-Fehler und bei `invalid` vom Server
   - Tabwechsel ohne Verlust; Speichern ohne Änderung schreibt nicht; Konflikt einzeln und als Gruppe
-  - Versionswähler: „Aktuelle Version“, „Ältere Version“ mit Aktionen, Felder schreibgeschützt; Variante vor 4.0.3 → Button-Gruppe „Wirkt erst ab App 4.0.3.“, Hinweistext bearbeitbar; Variante vor 5.0.0 → Hinweis weitere Inhalte mit „Wirkt erst ab App 5.0.0.“
+  - Versionswähler: „Aktuelle Version“, „Ältere Version“ mit Aktionen, Felder schreibgeschützt; Variante vor 4.0.3 → Button-Gruppe „Wirkt erst ab App 4.0.3.“, Hinweistext bearbeitbar; Variante „ab 4.0.0“ → Button-Gruppe bearbeitbar mit „Wirkt erst ab App 4.0.3.“ und Hinweis zu älteren Apps; Variante vor 5.0.0 → Hinweis weitere Inhalte mit „Wirkt erst ab App 5.0.0.“
   - Info-Hinweis mit Inhaltstypen; `unsupported`-Quelle
   - Hilfetext `limitEvents`; Hinweis „wirkt derzeit nicht“ bei `sections.showEvents: false`
   - HTML-Bestand schreibgeschützt mit „Ersetzen“; `buttonType: ""` schreibgeschützt mit Hinweis

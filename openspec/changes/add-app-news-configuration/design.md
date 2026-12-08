@@ -37,8 +37,9 @@ Nach `add-app-configuration-module-contract` (Entscheidung 1). Dokument `globalS
 | `newsLimit` | `globalSettings` | `sections.limitNews` | Zahl | `news` | 3.2.6 (`v3.2.6`, nicht in `v3.2.5`) |
 | `newsSections` | `globalSettings` | `sections.categoriesNews` | Liste | `news` | 1.3.5 (`v1.3.5`, inkl. `categoryTitle`, `categoryTitleDetail`, `categoryButton`, `categoryId`) |
 | `newsHomeOverride` | `globalSettings` | aus `homeScreenConfig` abgeleitet | nur lesend (Ja/Nein) | `news` | – |
+| `newsSections[].indexCategoryIds` | `globalSettings` | `sections.categoriesNews[].indexCategoryIds` | Unterschlüssel der Liste (IDs) | `news` | 3.0.0 (`v3.0.0`, nicht in `v2.6.1`) |
 
-Unterschlüssel der Liste: `indexCategoryIds` wirkt ab 3.0.0 (`v3.0.0`, nicht in `v2.6.1`). In Varianten, deren Bereich vor 3.0.0 endet, ist „Weitere Kategorien für die Übersicht“ schreibgeschützt mit „Wirkt erst ab App 3.0.0.“; der Server lehnt eine Änderung dieses Unterschlüssels dort ab (`rejected`, Grund `belowMinAppVersion`) (Korrektur Review, Carsten, 08.12.2026).
+Unterschlüssel der Liste: `indexCategoryIds` hat einen eigenen Registereintrag für einen Unterschlüssel nach Vertrag Entscheidung 1 und 7 (Korrektur Review, Carsten, 08.12.2026). Er ist kein eigenes Feld in `changes`; Änderungen kommen über `newsSections`. In Varianten, deren Bereich vor 3.0.0 endet, ist „Weitere Kategorien für die Übersicht“ schreibgeschützt mit „Wirkt erst ab App 3.0.0.“; ändert `newsSections` dort diesen Unterschlüssel in einem Eintrag, lehnt der Server ab (`rejected`, Grund `belowMinAppVersion`) (Korrektur Review, Carsten, 08.12.2026).
 
 ## Gestaltungsvorlage (verbindlich)
 
@@ -62,10 +63,11 @@ Ohne Schreibrecht und Konflikt folgen den Frames der Seiten „App · Orte“ (0
    - „12.03.2026“ = `DD.MM.YYYY` (so zeigt die App das Datum ohne Angabe)
    - „12.03.2026, 14:30 Uhr“ = `DD.MM.YYYY, HH:mm [Uhr]`
    - „Do., 12. März 2026“ = `dd., D. MMMM YYYY`
-   Ein anderer Bestandswert erscheint als „Eigenes Format: …“ mit Beispiel und bleibt unverändert, bis eine Option gewählt wird. „Nicht festgelegt“ zeigt die Standard-Option; erst eine Auswahl schreibt. Das Save-Schema erlaubt nur diese drei Werte oder `null` (Schlüssel entfernen); der Server prüft das, nicht nur der Client (Korrektur Review, Carsten, 08.12.2026).
+   Ein anderer Bestandswert erscheint als „Eigenes Format: …“ mit Beispiel und bleibt unverändert, bis eine Option gewählt wird. „Nicht festgelegt“ zeigt die Standard-Option; erst eine Auswahl schreibt. Das Save-Schema erlaubt nur `{ set }` mit einem dieser drei Werte oder `{ remove: true }` (Schlüssel entfernen), nie `null`; der Server prüft das, nicht nur der Client (Korrektur Review, Carsten, 08.12.2026). Ein anderer Wert ergibt `invalid` mit Feldfehler (Vertrag Entscheidung 5; Korrektur Review, Carsten, 08.12.2026).
 3. **Anzahl als Zahl 1–50.** Leer heißt „Nicht festgelegt“; die App lädt dann 15. Die Grenze gilt nur bei Änderung: Ein Bestandswert über 50 wird angezeigt und sperrt das Speichern anderer Felder nicht (Vertrag, Feldzustände).
 4. **Nachrichtenbereiche als ein Listenfeld.** Der Abgleich behandelt `sections.categoriesNews` als ein Feld (Konflikt für die ganze Liste, nicht je Eintrag). Reihenfolge = Reihenfolge im Array.
 5. **Unbekannte Schlüssel je Bereich bleiben erhalten.** Zuordnung über `origin` nach `add-app-configuration-module-contract` (Listenfelder): Jeder Eintrag trägt den Index im geladenen Stand (neu: `null`). Der Server übernimmt Form und nicht bearbeitete Schlüssel aus diesem Eintrag, solange die Liste seit dem Laden unverändert ist. So bleiben `rootRouteName`, `parentCategoryId` und alles Unbekannte stehen, auch beim Umsortieren. Hat sich die Liste geändert, gilt nur „Stand im Mainserver übernehmen“ (Korrektur Review, Carsten, 08.12.2026; ersetzt die frühere Zuordnung über `source`, die nach einem Konflikt falsche Einträge treffen konnte).
+   **Kennung eines Bereichs** (Korrektur Review, Carsten, 08.12.2026). Der Vertrag verlangt, dass `origin` auf einen Eintrag mit gleicher Kennung zeigt. Die Kennung eines Bereichs ist das Paar aus `categoryId` und `categoryTitle` im geladenen Stand (`baseline`), jeweils wertgleich, fehlend zählt als eigener Wert. Beide sind die Schlüssel, über die die App einen Bereich anspricht (Tabelle oben: Kategorie, Überschrift in Merkliste und Listeneinstellungen). Der Server prüft, dass der Eintrag am Index `origin` im aktuellen Rohtext dieselbe Kennung hat; sonst `rejected`. Eindeutig muss die Kennung nicht sein, weil für News keine Ausnahme je Eintrag gilt; die Zuordnung leistet der eindeutige `origin`.
 6. **Kategorie per Auswahl.** `categoryId` über `SearchableSelect` (leer = „Alle Nachrichten“), `indexCategoryIds` über `SearchableMultiSelect`, beide aus den Nachrichtenkategorien. Eine ID ohne passende Kategorie erscheint als „Unbekannte Kategorie (ID …)“ und bleibt erhalten.
 7. **Typ der Kategorie-ID bleibt.** Steht `categoryId` oder eine ID in `indexCategoryIds` als String im Bestand, schreibt der Abgleich bei unveränderter Auswahl den String zurück (die App vergleicht mit `==` bzw. übergibt `[ID]`). String-IDs in `indexCategoryIds` sind gültig und sperren die Liste nicht (Korrektur Review, Carsten, 08.12.2026).
 8. **Keine leere Liste** (Korrektur Review, Carsten, 08.12.2026; ersetzt „Leere Liste ist erlaubt“). `[]` ist im Lese- und im Save-Schema ungültig (`.min(1)`); `[]` im Bestand ist `unsupported`. Entfernen des letzten Bereichs fragt nach: „Ohne eigenen Bereich zeigt die App wieder ihren Standardbereich ‚Nachrichten‘ mit allen Nachrichten.“ Bestätigt der Redakteur, entfernt die Seite den Schlüssel `categoriesNews` (wie „Festlegung entfernen“), schreibt nie `[]`. Grund: siehe „Leere Liste `[]`“ oben.
@@ -116,14 +118,16 @@ newsLimit: numberField,
 newsSections: newsSectionsField,
 newsHomeOverride: z.boolean(), // nur lesend
 
-// changes (Save): je Feld optional
-newsListDateFormat: newsDateFormat.nullable(),
-newsDetailDateFormat: newsDateFormat.nullable(),
-newsLimit: z.number().int().min(1).max(50).nullable(),
-newsSections: z.array(newsSectionSaveSchema).min(1).nullable(), // null = Schlüssel entfernen
+// changes (Save): je Feld optional; Änderungsart { set } oder { remove: true }, nie null (Vertrag Entscheidung 6)
+const setOrRemove = <T extends z.ZodTypeAny>(value: T) =>
+  z.union([z.object({ set: value }).strict(), z.object({ remove: z.literal(true) }).strict()]);
+newsListDateFormat: setOrRemove(newsDateFormat),
+newsDetailDateFormat: setOrRemove(newsDateFormat),
+newsLimit: setOrRemove(z.number().int().min(1).max(50)),
+newsSections: setOrRemove(z.array(newsSectionSaveSchema).min(1).max(20)), // max(20) nur, wenn die Liste länger wird; remove = Schlüssel entfernen
 ```
 
-Unveränderte Einträge (gleicher `origin`, wertgleich zum Bestand) prüft der Server nur auf Typ, nicht auf Pflichttexte und Längen. Die Obergrenze von 20 Bereichen gilt nur, wenn die Liste dadurch länger wird; ein Bestand mit mehr Einträgen bleibt bearbeitbar.
+Unveränderte Einträge (gleicher `origin`, wertgleich zum Bestand) prüft der Server nur auf Typ, nicht auf Pflichttexte und Längen. Die Obergrenze von 20 Bereichen steht im Save-Schema (`.max(20)`, Korrektur Review, Carsten, 08.12.2026). Sie gilt nur, wenn die Liste dadurch länger wird: Hat der Bestand schon mehr als 20 Einträge, prüft der Server statt `.max(20)`, dass die Liste nicht länger wird; so bleibt ein solcher Bestand bearbeitbar. Ein Verstoß ergibt `invalid` mit Feldfehler an `newsSections`.
 
 ## Abgleich in `app-configuration-reconciliation.ts`
 

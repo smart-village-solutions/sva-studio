@@ -40,6 +40,24 @@ Neue implementierungsnahe Dokumentation wird hier abgelegt. Betriebsanleitungen 
 
 ## Studio-UI und Interaktionsverträge
 
+### Studio-Patterns
+
+Die Patterns beschreiben wiederkehrende Aufgaben und den Ablauf über mehrere Ansichten oder Zustände hinweg. Sie dienen als Gestaltungsleitlinien für Studio und seine Plugins.
+
+| Aufgabe | Pattern |
+| --- | --- |
+| Einen Datensatz prüfen oder bearbeiten und zur Liste zurückkehren | [Vom Datensatz in der Liste zur Detailseite und zurück](./studio-uebersichts-und-detailseiten-standard.md#vom-datensatz-in-der-liste-zur-detailseite-und-zurück) |
+| Eine Bearbeitung abschließen oder den gespeicherten Stand wiederherstellen | [Änderungen speichern oder verwerfen](./studio-uebersichts-und-detailseiten-standard.md#änderungen-speichern-oder-verwerfen) |
+| Einen Inhalt prüfen und für die Ausgabe bereitstellen | [Vorschauen, freigeben und veröffentlichen](./studio-uebersichts-und-detailseiten-standard.md#vorschauen-freigeben-und-veröffentlichen) |
+| Eine Liste eingrenzen und durch die Ergebnisse blättern | [Filtern und suchen](./studio-list-page-standard.md#filter-und-suche) · [Blättern](./studio-list-page-standard.md#pagination) |
+| Mehrere Datensätze auswählen und gemeinsam bearbeiten | [Mehrere Datensätze bearbeiten](./studio-list-page-standard.md#mehrere-datensätze-bearbeiten) |
+| Einen gestarteten Vorgang später wiederfinden und mit dem Ergebnis weiterarbeiten | [Einen Vorgang verfolgen und wieder aufnehmen](./action-feedback.md#einen-vorgang-verfolgen-und-wieder-aufnehmen) |
+| Auf Ergebnisse warten oder nach einem Fehler weiterarbeiten | [Laden, leere Trefferlisten und Fehler](./studio-list-page-standard.md#laden-leere-trefferlisten-und-fehler) · [Speicherfeedback](./studio-save-feedback.md) |
+
+Ein Beispiel für einen aufgabenbezogenen Pattern-Katalog sind die [Carbon Design System Patterns](https://www.carbondesignsystem.com/building-blocks/core/patterns/overview).
+
+### Standards und weitere Referenzen
+
 - [Briefing zur Vervollständigung des Figma-Designsystems](./designsystem-figma-briefing.md)
 - [Entwicklungsbriefing: Statushinweise im Abfallkalender (L19)](./abfallkalender-status-entwicklungsbriefing.md)
 - [SSF-Administration: Navigation, Seiten und Speicherung](./ssf-v2-inhaltsverwaltung-ui.md)

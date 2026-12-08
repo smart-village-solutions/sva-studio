@@ -41,10 +41,12 @@ Baut auf `add-app-weather-configuration` (Modul-Übersicht, Seitenaufbau, `strin
 6. **Technik:** Ist `customerId` aus Sicht von viind unbedenklich öffentlich? **Annahme: ja, öffentliche Kennung, Hilfetext warnt vor Passwörtern.**
 7. **Technik:** Zwei Dateien in einem Speichern mit Teilerfolgsmeldung oder getrennt? **Annahme: ein Speichern, zuerst `viind-chatbotSettings`, dann `globalSettings`, Teilerfolg wird gemeldet.**
 8. **Technik (Frage an Daniel):** Die App verbindet sich per WebSocket (`src/hooks/Chatbot.ts` Z. 129–133). Muss die Adresse auch `wss://` erlauben, oder nutzt viind immer `https://`? **Annahme: nur `https://`; ein abweichender Bestandswert wird erst bei Änderung geprüft.**
+9. **Technik:** Was gilt, wenn `globalSettings` und `viind-chatbotSettings` unterschiedliche Versionsgrenzen haben? **Annahme: Seite schreibgeschützt mit Hinweis auf beide Bereiche; Angleichen unter „App-Konfiguration“** (`design.md`, Entscheidung 11).
 
 ## Impact
 
 - Affected specs: neue Capability `app-chatbot-configuration`
 - Affected code: `packages/sva-mainserver` (Dokumenttyp `viind-chatbotSettings`, Verträge, Abgleich), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n), Plugin-Vertrag (Actions)
+- Affected arc42 sections: `docs/architecture/05-building-block-view.md` (neues Chatbot-Plugin, zweiter Dokumenttyp im Abgleich), `docs/architecture/08-cross-cutting-concepts.md` (Plugin-Rechte, gemeinsames Schreiben zweier Dateien mit gleichen Versionsgrenzen)
 - Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Chatbot“
 - Referenzen: App `smart-village-app-app` (`src/screens/ChatbotScreen.tsx`, `src/hooks/Chatbot.ts`, `src/types/Chatbot.ts`, `src/components/Chat.js`, `src/config/texts.js`)

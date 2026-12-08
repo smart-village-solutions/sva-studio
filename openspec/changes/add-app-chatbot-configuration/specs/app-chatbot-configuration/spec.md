@@ -17,6 +17,18 @@ Das Studio MUST die Detailseite `/app-configuration/modules/chatbot` hinter der 
 - **WHEN** er die Seite öffnet
 - **THEN** heißt die Seite „Chatbot ansehen“ und alle Felder sind schreibgeschützt
 
+#### Scenario: Nur Chatbot-Rechte
+
+- **GIVEN** eine Rolle hat `chatbot.appConfiguration.read`, aber kein Leserecht eines anderen Moduls
+- **WHEN** der Nutzer „App“ › „Module“ öffnet
+- **THEN** erreicht er die Übersicht und sieht nur die Kachel „Chatbot“
+
+#### Scenario: Direkter Aufruf ohne Chatbot-Recht
+
+- **GIVEN** ein Nutzer hat nur `application-workspace.settings.*`
+- **WHEN** er die Chatbot-Felder über die API liest oder ändert
+- **THEN** lehnt der Server die Anfrage vollständig ab und schreibt nichts
+
 ### Requirement: Nur freigegebene Chatbot-Pfade in zwei Dateien ändern
 
 Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur `settings.chatbotType` in `globalSettings` sowie die in `design.md` als editierbar markierten Schlüssel in `viind-chatbotSettings` der gewählten App-Version ändern. `subtitle`, `devtoolsListenAddress` und unbekannte Schlüssel MUST byte-gleich erhalten bleiben.
@@ -65,7 +77,7 @@ Die App unterstützt nur viind. Die Seite MUST deshalb statt einer Anbieter-Ausw
 
 ### Requirement: Verbindung und Darstellung mit App-Verhalten ohne Angabe
 
-Die Seite MUST Adresse (nur `https://`) und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhalter und Startnachricht als optionale Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST sie „Nicht festgelegt“ mit dem App-Verhalten zeigen und MUST NOT ihn automatisch schreiben. „Festlegung entfernen“ MUST genau bei gesetzten Feldern mit App-Standard erscheinen. Eine ungültige Bestandsadresse MUST erst bei Änderung geprüft werden.
+Die Seite MUST Adresse (nur `https://`, ohne Zugangsdaten) und Kundenkennung als Pflichtfelder, Pfad, Name, Platzhalter und Startnachricht als optionale Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST sie „Nicht festgelegt“ mit dem App-Verhalten zeigen und MUST NOT ihn automatisch schreiben. „Festlegung entfernen“ MUST genau bei gesetzten Feldern mit App-Standard erscheinen. Eine ungültige Bestandsadresse MUST erst bei Änderung geprüft werden.
 
 #### Scenario: Avatar nicht festgelegt
 
@@ -84,6 +96,12 @@ Die Seite MUST Adresse (nur `https://`) und Kundenkennung als Pflichtfelder, Pfa
 
 - **WHEN** der Redakteur als Adresse `chat.musterstadt.de` einträgt
 - **THEN** zeigt das Feld „Bitte eine vollständige Adresse mit https:// angeben.“
+
+#### Scenario: Zugangsdaten in der Adresse
+
+- **WHEN** der Redakteur `https://nutzer:geheim@chat.musterstadt.de` einträgt
+- **THEN** zeigt das Feld „Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.“
+- **AND** lehnt auch der Server die Adresse ab und schreibt nichts
 
 #### Scenario: Ungültige Adresse im Bestand
 
@@ -126,3 +144,21 @@ Die Seite MUST im Seitenkopf den Versionswähler aus `add-app-version-selection`
 
 - **WHEN** der Redakteur eine Variante vor App 4.3.0 wählt
 - **THEN** zeigt die Seite den Hinweis, dass es den Chatbot erst ab App 4.3.0 gibt, und keine Felder
+
+### Requirement: Beide Dateien nur mit gleichen Versionsgrenzen ändern
+
+Der Versionswähler MUST die Varianten von `globalSettings` listen. Zur gewählten Variante MUST die Seite die Variante von `viind-chatbotSettings` lesen, die für denselben Bereich gilt. Schreiben MUST nur möglich sein, wenn beide Varianten genau denselben Bereich haben; der Server MUST das vor dem Write erneut prüfen. Sonst MUST die Seite schreibgeschützt sein und beide Bereiche nennen. Eine fehlende Datei MUST nur angelegt werden, wenn sie danach genau diesen Bereich hätte.
+
+#### Scenario: Gleiche Grenzen
+
+- **GIVEN** beide Dateien haben Varianten ab 5.0.0
+- **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt und speichert
+- **THEN** schreibt der Abgleich genau diese beiden Varianten
+
+#### Scenario: Abweichende Grenzen
+
+- **GIVEN** `globalSettings` hat eine Variante ab 5.0.0, `viind-chatbotSettings` nur eine ab 4.3.0
+- **WHEN** der Redakteur „App 5.0.0 und neuer“ wählt
+- **THEN** sind alle Felder schreibgeschützt und kein „Einstellungen speichern“ erscheint
+- **AND** nennt ein Hinweis „Die Chatbot-Einstellungen gelten für App 4.3.0 und neuer, die allgemeinen Einstellungen für App 5.0.0 und neuer. Gleichen Sie die Versionen unter „App-Konfiguration“ an.“
+

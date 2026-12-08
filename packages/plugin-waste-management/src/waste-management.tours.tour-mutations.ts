@@ -11,7 +11,7 @@ import { createWasteToursDeleteMutationHandlers } from './waste-management.tours
 import {
   createTourDateLocationAssignmentKey,
   isCustomDatesRecurrence,
-  mapTourToForm,
+  mapTourWithPickupDatesToForm,
   normalizeTourDateLocationAssignments,
   toCreateTourInput,
   toUpdateTourInput,
@@ -49,32 +49,19 @@ const reconcileTourDateLocationAssignments = async ({
     normalizedAssignments.map((entry) => [createTourDateLocationAssignmentKey(entry), entry])
   );
 
-  const createOperations = normalizedAssignments
-    .filter((entry) => !existingByKey.has(createTourDateLocationAssignmentKey(entry)))
-    .map((entry) =>
-      createWasteManagementLocationTourPickupDate({
-        id: entry.id,
-        locationId: entry.locationId,
-        tourId,
-        pickupDate: entry.pickupDate,
-        note: entry.note,
-      })
-    );
-
-  const updateOperations = normalizedAssignments.flatMap((entry) => {
+  const upsertOperations = normalizedAssignments.map((entry) => {
     const existing = existingByKey.get(createTourDateLocationAssignmentKey(entry));
-    if (!existing || (existing.note ?? '') === entry.note) {
-      return [];
+    const input = {
+      locationId: entry.locationId,
+      tourId,
+      pickupDate: entry.pickupDate,
+      note: entry.note,
+    };
+    if (!existing) {
+      return createWasteManagementLocationTourPickupDate({ id: entry.id, ...input });
     }
-
-    return [
-      updateWasteManagementLocationTourPickupDate(existing.id, {
-        locationId: entry.locationId,
-        tourId,
-        pickupDate: entry.pickupDate,
-        note: entry.note,
-      }),
-    ];
+    if ((existing.note ?? '') === entry.note) return existing;
+    return updateWasteManagementLocationTourPickupDate(existing.id, input);
   });
 
   const deleteOperations = existingAssignments.flatMap((entry) =>
@@ -83,8 +70,11 @@ const reconcileTourDateLocationAssignments = async ({
       : [deleteWasteManagementLocationTourPickupDate(entry.id)]
   );
 
-  await Promise.all([...createOperations, ...updateOperations, ...deleteOperations]);
-  return normalizedAssignments;
+  const [persistedAssignments] = await Promise.all([
+    Promise.all(upsertOperations),
+    Promise.all(deleteOperations),
+  ]);
+  return persistedAssignments;
 };
 
 const createSubmitTourHandler =
@@ -106,16 +96,16 @@ const createSubmitTourHandler =
         mode === 'create'
           ? await createWasteManagementTour(toCreateTourInput(state.tourForm, duplicateFromTourId))
           : await updateWasteManagementTour(state.tourForm.id, toUpdateTourInput(state.tourForm));
-      const dateLocationAssignments = await reconcileTourDateLocationAssignments({
+      const persistedAssignments = await reconcileTourDateLocationAssignments({
         state,
         tourId: savedTour.id,
       });
-      await loadOverview(true);
+      await loadOverview(true, true);
       startTransition(() => {
         state.setSelectedTour(savedTour);
         state.setTourForm((current) =>
           current === state.tourForm
-            ? { ...mapTourToForm(savedTour), dateLocationAssignments }
+            ? mapTourWithPickupDatesToForm(savedTour, persistedAssignments)
             : current
         );
         state.setDialogOpen(false);

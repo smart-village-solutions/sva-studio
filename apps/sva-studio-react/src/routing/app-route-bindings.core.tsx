@@ -90,10 +90,10 @@ const MonitoringJobDetailRoutePage = bindLazyRouteParams(
     'MonitoringJobDetailPage'
   ),
   () => {
-    const from = useSearch({ strict: false }).from;
+    const { from, wasteReturn } = useSearch({ strict: false });
     return {
       jobId: readStringParam(useParams({ strict: false }).jobId),
-      ...(from === 'waste-tools' || from === 'waste-sync' ? { wasteOrigin: from } : {}),
+      ...(from === 'waste-tools' || from === 'waste-sync' ? { wasteOrigin: from, wasteReturn } : {}),
     };
   }
 );

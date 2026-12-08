@@ -8,6 +8,10 @@ export const wasteManagementPluginTranslationsDEToursList = {
     tourAssignments: 'Tour-Einsätze',
   },
   actions: {
+    tourDescription: 'Ungespeicherte Änderungen an der Tour gehen verloren.',
+    discardChanges: 'Änderungen verwerfen',
+    backToTour: 'Zurück zur Tour',
+
     openCreate: 'Neue Tour',
     openCalendar: 'Jahreskalender anzeigen',
     createShift: 'Ausweichtermin anlegen',

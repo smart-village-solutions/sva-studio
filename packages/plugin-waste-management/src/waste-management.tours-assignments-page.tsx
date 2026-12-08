@@ -136,7 +136,7 @@ const TourAssignmentsPageHeader = ({
         {period ? <p className="text-sm text-muted-foreground">{period}</p> : null}
       </div>
       <Button ref={firstFocus} type="button" variant="secondary" onClick={onBack} disabled={saving}>
-        {pt('tours.assignments.actions.backToTour')}
+        {pt('tours.actions.backToTour')}
       </Button>
     </header>
   );
@@ -144,6 +144,7 @@ const TourAssignmentsPageHeader = ({
 
 export const WasteTourDiscardDialog = ({
   tourId,
+  duplicateFromTourId,
   view,
   hasChanges,
   saving,
@@ -151,8 +152,9 @@ export const WasteTourDiscardDialog = ({
   onKeepEditing,
   onDiscard,
 }: {
-  readonly tourId: string;
-  readonly view: 'assignments' | 'edit';
+  readonly tourId?: string;
+  readonly duplicateFromTourId?: string;
+  readonly view: 'assignments' | 'edit' | 'create';
   readonly discardRequested?: boolean;
   readonly onKeepEditing?: () => void;
   readonly onDiscard?: () => void;
@@ -164,14 +166,13 @@ export const WasteTourDiscardDialog = ({
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (!hasChanges) return false;
-      const nextSearch = normalizeWasteManagementSearchParams(
-        next.search as Record<string, unknown>
-      );
+      const nextSearch = normalizeWasteManagementSearchParams(next.search as Record<string, unknown>);
       return (
         current.pathname !== next.pathname ||
         nextSearch.tab !== 'tours' ||
         nextSearch.toursView !== view ||
-        nextSearch.tourId !== tourId
+        nextSearch.tourId !== tourId ||
+        nextSearch.duplicateFromTourId !== duplicateFromTourId
       );
     },
     enableBeforeUnload: hasChanges,
@@ -201,7 +202,7 @@ export const WasteTourDiscardDialog = ({
             {pt(
               view === 'assignments'
                 ? 'tours.assignments.discard.description'
-                : 'tours.assignments.discard.tourDescription'
+                : 'tours.actions.tourDescription'
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -212,7 +213,7 @@ export const WasteTourDiscardDialog = ({
           <AlertDialogAction disabled={saving} onClick={discard}>
             {pt(
               discardRequested
-                ? 'tours.assignments.discard.discardChanges'
+                ? 'tours.actions.discardChanges'
                 : 'tours.assignments.discard.discardAndReturn'
             )}
           </AlertDialogAction>

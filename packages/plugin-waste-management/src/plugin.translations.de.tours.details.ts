@@ -171,13 +171,10 @@ export const wasteManagementPluginTranslationsDEToursDetails = {
       description:
         'Wenn Sie die Zuordnung verlassen, gehen Ihre ungespeicherten Änderungen verloren.',
       keepEditing: 'Weiter bearbeiten',
-      tourDescription: 'Ungespeicherte Änderungen an der Tour gehen verloren.',
-      discardChanges: 'Änderungen verwerfen',
       discardAndReturn: 'Verwerfen und zurück',
     },
     actions: {
       backToList: 'Zurück zur Tourenliste',
-      backToTour: 'Zurück zur Tour',
       resetFilters: 'Filter zurücksetzen',
       cancel: 'Abbrechen',
       save: 'Änderungen speichern',
@@ -209,10 +206,7 @@ export const wasteManagementPluginTranslationsDEToursDetails = {
       chooseOccurrence: 'Abfuhr am {{date}} auswählen',
       editCancellation: 'Ausfall am {{date}} der Tour {{name}} bearbeiten',
       changeOccurrence: 'Termin {{date}} der Tour {{name}} ändern',
-      open: 'Jahreskalender',
-      previousYear: 'Vorjahr',
-      nextYear: 'Folgejahr',
-    },
+ open: 'Jahreskalender', previousYear: 'Vorjahr', nextYear: 'Folgejahr' },
     meta: {
       originalOccurrence: 'Ursprünglicher Termin: {{date}}',
       chooseOrigin: 'Wählen Sie die Abholung anhand ihres ursprünglichen Termins.',

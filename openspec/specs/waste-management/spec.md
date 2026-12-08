@@ -848,13 +848,13 @@ Das System SHALL Abholorte auf der Detailseite zur Tour-Zuordnung tabellarisch m
 
 - **WHEN** der Benutzer die Abholortanzahl in der Tourenliste oder die Zuordnungsaktion in den Tourdetails öffnet
 - **THEN** öffnet sich die vollbreite Zuordnungsseite für die Tour-ID und erhält die Filter der Tourenliste
-- **AND** nach erfolgreichem Speichern oder Abbrechen kehrt die Ansicht zur gefilterten Tourenliste zurück
+- **AND** nach erfolgreichem Speichern oder Abbrechen kehrt die Ansicht zur Detailseite derselben Tour zurück
 
 #### Scenario: Rücksprung schützt ungespeicherte Zuordnungen
 
 - **WHEN** der Benutzer bei geänderter Auswahl zurückgehen möchte
 - **THEN** bestätigt der Benutzer das Verwerfen oder behält beim Weiterbearbeiten den Entwurf bei
-- **AND** bei unveränderter Auswahl führt der Rücksprung direkt zur gefilterten Tourenliste
+- **AND** bei unveränderter Auswahl führt der Rücksprung direkt zur Detailseite derselben Tour
 
 #### Scenario: Benutzer sortiert die gefilterten Abholorte über eine Spaltenüberschrift
 

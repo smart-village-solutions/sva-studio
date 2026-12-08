@@ -2,6 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { normalizeWasteManagementSearchParams } from '../src/search-params.js';
 import { WasteManagementMainserverSyncStatus } from '../src/waste-management-sync-status.js';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -14,9 +15,9 @@ vi.mock('@tanstack/react-router', () => ({
     children: React.ReactNode;
     to: string;
     params: { jobId: string };
-    search: { from: string };
+    search: { from: string; wasteReturn: Record<string, unknown> };
   }) => (
-    <a href={`${to.replace('$jobId', params.jobId)}?from=${search.from}`}>
+    <a data-return-search={JSON.stringify(search.wasteReturn)} href={`${to.replace('$jobId', params.jobId)}?from=${search.from}`}>
       {children as React.ReactNode}
     </a>
   ),
@@ -32,6 +33,7 @@ const baseProps = {
   loading: false,
   onStartSync: vi.fn(async () => undefined),
   pt,
+  returnSearch: normalizeWasteManagementSearchParams({ tab: 'tours', q: 'Bio', page: 2 }),
   starting: false,
 } as const;
 
@@ -51,6 +53,31 @@ describe('WasteManagementMainserverSyncStatus', () => {
 
     expect(screen.getByText('page.syncStatus.cleanTitle')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('includes the active Waste search in job links', () => {
+    render(
+      <WasteManagementMainserverSyncStatus
+        {...baseProps}
+        status={{
+          sourceState: 'clean',
+          expectedYearWindow: [2026, 2027],
+          lastSuccessfulSync: {
+            id: 'job-1',
+            status: 'succeeded',
+            finishedAt: '2026-01-02T10:00:00Z',
+            sourceRevision: '1',
+            yearWindow: [2026, 2027],
+          },
+        }}
+      />
+    );
+    const link = screen.getByRole('link', { name: 'page.syncStatus.openLastSuccess' });
+    expect(JSON.parse(link.getAttribute('data-return-search') ?? '{}')).toMatchObject({
+      tab: 'tours',
+      q: 'Bio',
+      page: 2,
+    });
   });
 
   it('exposes loading without an assertive alert and errors as an alert', () => {

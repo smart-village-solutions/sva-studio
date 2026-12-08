@@ -13,10 +13,8 @@ import {
 import { wasteManagementPluginTranslations } from './plugin.translations.js';
 import { wasteManagementAuditEventDefinitions } from './plugin.audit-events.js';
 import { wasteManagementTenantLifecycle } from './plugin.tenant-lifecycle.js';
-import {
-  normalizeWasteEmailMonitoringSearch,
-  normalizeWasteManagementSearchParams,
-} from './search-params.js';
+import { normalizeWasteManagementSearchParams } from './search-params.js';
+import { normalizeWasteEmailMonitoringSearch } from './search-params.email-monitoring.js';
 import { wasteManagementServerRoutes } from './server-routes.js';
 import { wasteManagementModuleIam } from './waste-management.module-iam.js';
 

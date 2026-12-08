@@ -13,7 +13,7 @@ import {
 import { captureWasteTourAssignmentWriteAccess } from './waste-management.ui-access.js';
 import { WasteToursDialogs } from './waste-management.tours-dialogs-panel.js';
 import {
-  useWasteToursDuplicateRouteHydration,
+  useWasteToursCreateRouteHydration,
   useWasteToursEditRouteHydration,
   useWasteToursSuccessRedirect,
 } from './waste-management.tours-panel.effects.js';
@@ -54,7 +54,7 @@ const WasteToursAssignmentRoute = ({
         <Button type="button" variant="secondary" onClick={() => goBack()}>
           {pt(
             assignmentTour
-              ? 'tours.assignments.actions.backToTour'
+              ? 'tours.actions.backToTour'
               : 'tours.assignments.actions.backToList'
           )}
         </Button>
@@ -110,9 +110,13 @@ export const WasteToursPanel = ({
 
   useWasteToursSuccessRedirect({ controller, navigate, search });
   useWasteToursEditRouteHydration({ controller, navigate, search });
-  useWasteToursDuplicateRouteHydration({ controller, search });
-
-  if (controller.loading) {
+  useWasteToursCreateRouteHydration({ controller, search });
+  if (
+    controller.loading ||
+    (search.toursView === 'edit' &&
+      controller.schedulingLoadState === 'loading' &&
+      controller.tourForm.id !== search.tourId)
+  ) {
     return <StudioLoadingState>{pt('tours.messages.loading')}</StudioLoadingState>;
   }
 
@@ -138,7 +142,6 @@ export const WasteToursPanel = ({
       canManageScheduling={canManageScheduling}
     />
   );
-
   if (search.toursView !== 'list') {
     return (
       <>

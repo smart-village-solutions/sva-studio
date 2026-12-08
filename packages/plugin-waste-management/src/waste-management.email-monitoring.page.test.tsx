@@ -300,6 +300,31 @@ describe('email monitoring page', () => {
     }
   );
 
+  it('opens the subscription by ID after a different address search', async () => {
+    allow([wasteEmailMonitoringPermission]);
+    vi.mocked(searchWasteEmailMonitoring).mockResolvedValue({ ...data, subscriptions: [] });
+    render(<WasteEmailMonitoringPage />);
+    await screen.findAllByText(subscription.maskedEmail);
+    fireEvent.change(screen.getByRole('textbox', { name: 'emailMonitoring.emailSearch.label' }), {
+      target: { value: 'other@example.invalid' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'emailMonitoring.emailSearch.submit' }));
+    await waitFor(() => expect(searchWasteEmailMonitoring).toHaveBeenCalledOnce());
+
+    act(() => setTestRoute({ subscriptionId: subscription.id, deliveryPage: 2 }));
+
+    await waitFor(() =>
+      expect(getWasteEmailMonitoring).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 100,
+        deliveryPage: 2,
+        subscriptionId: subscription.id,
+        view: 'detail',
+      })
+    );
+    expect(searchWasteEmailMonitoring).toHaveBeenCalledOnce();
+  });
+
   it('reports server-side address validation without exposing the submitted address in the message', async () => {
     vi.mocked(searchWasteEmailMonitoring).mockRejectedValue(
       new WasteManagementApiError('invalid_request')

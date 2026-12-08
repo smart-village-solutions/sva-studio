@@ -116,9 +116,21 @@ export const additionalUiRouteDefinitions: readonly UiRouteDefinition[] = [
     binding: 'monitoringJobDetail',
     path: uiRoutePaths.monitoringJobDetail,
     guard: 'monitoringJobDetail',
-    validateSearch: (search) => ({
-      from: search.from === 'waste-tools' || search.from === 'waste-sync' ? search.from : undefined,
-    }),
+    validateSearch: (search) => {
+      const from =
+        search.from === 'waste-tools' || search.from === 'waste-sync' ? search.from : undefined;
+      const wasteReturn = search.wasteReturn;
+      return {
+        from,
+        wasteReturn:
+          from === 'waste-sync' &&
+          wasteReturn &&
+          typeof wasteReturn === 'object' &&
+          !Array.isArray(wasteReturn)
+            ? (wasteReturn as Record<string, unknown>)
+            : undefined,
+      };
+    },
     documentation: page('monitoring.job-detail', 'detail'),
   },
   {

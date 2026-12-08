@@ -7,6 +7,14 @@ import { formatUpdatedAt } from './waste-management.page.support.js';
 
 type TechnicalHistoryItem = WasteManagementHistoryOverview['technical']['items'][number];
 
+const WasteTechnicalJobLink = ({ jobId, label }: { jobId: string; label: string }) => (
+  <Button asChild variant="secondary">
+    <Link to="/monitoring/jobs/$jobId" params={{ jobId }} search={{ from: 'waste-tools' }}>
+      {label}
+    </Link>
+  </Button>
+);
+
 export const WasteToolsHistoryEntry = ({
   canDelete,
   canOpenJobDetails,
@@ -71,15 +79,7 @@ export const WasteToolsHistoryEntry = ({
         >
           {jobId ? <p>{pt('overview.meta.jobId', { value: jobId })}</p> : null}
           {jobId && canOpenJobDetails ? (
-            <Button asChild variant="secondary">
-              <Link
-                to="/monitoring/jobs/$jobId"
-                params={{ jobId }}
-                search={{ from: 'waste-tools' }}
-              >
-                {pt('tools.actions.openJobDetails')}
-              </Link>
-            </Button>
+            <WasteTechnicalJobLink jobId={jobId} label={pt('tools.actions.openJobDetails')} />
           ) : null}
           {item.jobTypeId ? (
             <p>{pt('overview.meta.jobTypeId', { value: item.jobTypeId })}</p>

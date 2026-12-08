@@ -29,7 +29,7 @@ import {
   MonitoringControls,
   type EmailMonitoringSelection,
 } from './waste-management.email-monitoring.controls.js';
-import { normalizeWasteEmailMonitoringSearch } from './search-params.js';
+import { normalizeWasteEmailMonitoringSearch } from './search-params.email-monitoring.js';
 import { resolveApiErrorCode } from './waste-management.page.support.js';
 
 const emptyData: WasteEmailMonitoringOverview = {
@@ -54,15 +54,14 @@ const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitori
         view: 'detail' as const,
       }
     : { page: selection.page, pageSize: emailMonitoringPageSize, deliveryPage: 1 };
+  const searchEmail = route.subscriptionId ? '' : selection.searchEmail;
+  const status = route.subscriptionId ? '' : selection.status;
   const table = useStudioTableQuery(
-    ['waste-email-monitoring', query, selection.status, selection.searchEmail],
+    ['waste-email-monitoring', query, status, searchEmail],
     (signal) =>
-      selection.searchEmail
-        ? searchWasteEmailMonitoring({ ...query, email: selection.searchEmail }, { signal })
-        : getWasteEmailMonitoring({
-            ...query,
-            ...(!route.subscriptionId && selection.status ? { status: selection.status } : {}),
-          })
+      searchEmail
+        ? searchWasteEmailMonitoring({ ...query, email: searchEmail }, { signal })
+        : getWasteEmailMonitoring({ ...query, ...(status ? { status } : {}) })
   );
   const refreshVersion = useRef(selection.refresh);
   useEffect(() => {
@@ -71,7 +70,7 @@ const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitori
     void table.refetch();
   }, [table.refetch, selection.refresh]);
   const error = table.error
-    ? selection.searchEmail && resolveApiErrorCode(table.error) === 'invalid_request'
+    ? searchEmail && resolveApiErrorCode(table.error) === 'invalid_request'
       ? 'emailMonitoring.emailSearch.invalid'
       : 'emailMonitoring.error'
     : null;

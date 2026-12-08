@@ -11,10 +11,9 @@ import type {
   WasteEmailSubscriptionStatus,
 } from '@sva/waste-management-contracts';
 import {
-  EmailMonitoringSubscriptionItems,
+  EmailMonitoringSubscriptionSummary,
   emailMonitoringSubscriptionColumns,
   emailMonitoringDeliveryColumns,
-  formatEmailMonitoringTimestamp,
   type EmailMonitoringTranslate,
 } from './waste-management.email-monitoring.columns.js';
 import { defaultWastePageSize } from './pagination-search-params.js';
@@ -126,6 +125,63 @@ export const EmailMonitoringSubscriptionTable = ({
   );
 };
 
+const EmailMonitoringTechnicalDetails = ({
+  subscriptionId,
+  pt,
+}: { subscriptionId: string; pt: EmailMonitoringTranslate }) => (
+  <details className="text-sm text-muted-foreground">
+    <summary className="cursor-pointer font-medium">
+      {pt('emailMonitoring.technicalDetails')}
+    </summary>
+    <p className="mt-2 max-w-3xl">{pt('emailMonitoring.timingNotice')}</p>
+    <p className="mt-2">{pt('emailMonitoring.subscriptionId')}</p>
+    <code className="break-all">{subscriptionId}</code>
+  </details>
+);
+
+const EmailMonitoringDetailHeader = ({
+  listSearch,
+  maskedEmail,
+  onRetry,
+  pt,
+  subscriptionId,
+}: Pick<TableProps, 'listSearch' | 'pt'> & {
+  maskedEmail?: string;
+  onRetry: () => void;
+  subscriptionId: string;
+}) => {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    heading.current?.focus();
+  }, [subscriptionId]);
+  return (
+    <>
+      <nav aria-label={pt('emailMonitoring.subscriptions')}>
+        <Link
+          className="text-sm font-medium text-primary hover:underline"
+          to="/plugins/waste-management/email-monitoring"
+          search={listSearch}
+        >
+          {pt('emailMonitoring.backToSubscriptions')}
+        </Link>
+      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]"
+        >
+          {pt('emailMonitoring.deliveries')}
+          {maskedEmail ? ` · ${maskedEmail}` : ''}
+        </h2>
+        <Button type="button" variant="secondary" onClick={onRetry}>
+          {pt('emailMonitoring.refresh')}
+        </Button>
+      </div>
+    </>
+  );
+};
+
 export const EmailMonitoringDeliveryTable = ({
   pt,
   data,
@@ -143,69 +199,22 @@ export const EmailMonitoringDeliveryTable = ({
   error: string | null;
   onRetry: () => void;
 }) => {
-  const heading = useRef<HTMLHeadingElement>(null);
   const currentSubscription = data.subscriptions.find((row) => row.id === subscriptionId);
-  useLayoutEffect(() => {
-    heading.current?.focus();
-  }, [subscriptionId]);
   return (
     <section className="space-y-3" aria-label={pt('emailMonitoring.deliveries')}>
-      <nav aria-label={pt('emailMonitoring.subscriptions')}>
-        <Link
-          className="text-sm font-medium text-primary hover:underline"
-          to="/plugins/waste-management/email-monitoring"
-          search={listSearch}
-        >
-          {pt('emailMonitoring.backToSubscriptions')}
-        </Link>
-      </nav>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2
-          ref={heading}
-          tabIndex={-1}
-          className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]"
-        >
-          {pt('emailMonitoring.deliveries')}
-          {currentSubscription ? ` · ${currentSubscription.maskedEmail}` : ''}
-        </h2>
-        <Button type="button" variant="secondary" onClick={onRetry}>
-          {pt('emailMonitoring.refresh')}
-        </Button>
-      </div>
+      <EmailMonitoringDetailHeader
+        listSearch={listSearch}
+        maskedEmail={currentSubscription?.maskedEmail}
+        onRetry={onRetry}
+        pt={pt}
+        subscriptionId={subscriptionId}
+      />
       {error && <StudioErrorState onRetry={onRetry}>{pt(error)}</StudioErrorState>}
       {loading && !currentSubscription && (
         <StudioLoadingState>{pt('emailMonitoring.loading')}</StudioLoadingState>
       )}
       {currentSubscription ? (
-        <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">{pt('emailMonitoring.status')}</dt>
-            <dd>{pt(`emailMonitoring.states.${currentSubscription.status}`)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{pt('emailMonitoring.city')}</dt>
-            <dd>{currentSubscription.city ?? pt('emailMonitoring.unavailable')}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{pt('emailMonitoring.items')}</dt>
-            <dd>
-              <EmailMonitoringSubscriptionItems items={currentSubscription.items} pt={pt} />
-            </dd>
-          </div>
-          {(['createdAt', 'activatedAt', 'unsubscribedAt'] as const).map((key, i) => (
-            <div key={key}>
-              <dt className="text-muted-foreground">
-                {pt(`emailMonitoring.${['created', 'activated', 'unsubscribed'][i]}`)}
-              </dt>
-              <dd className="mt-1 font-medium">
-                {formatEmailMonitoringTimestamp(
-                  currentSubscription[key],
-                  pt('emailMonitoring.unavailable')
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <EmailMonitoringSubscriptionSummary subscription={currentSubscription} pt={pt} />
       ) : !loading && !error ? (
         <p className="text-sm text-muted-foreground">
           {pt('emailMonitoring.subscriptionUnavailable')}
@@ -233,14 +242,7 @@ export const EmailMonitoringDeliveryTable = ({
           />
         }
       />
-      <details className="text-sm text-muted-foreground">
-        <summary className="cursor-pointer font-medium">
-          {pt('emailMonitoring.technicalDetails')}
-        </summary>
-        <p className="mt-2 max-w-3xl">{pt('emailMonitoring.timingNotice')}</p>
-        <p className="mt-2">{pt('emailMonitoring.subscriptionId')}</p>
-        <code className="break-all">{subscriptionId}</code>
-      </details>
+      <EmailMonitoringTechnicalDetails subscriptionId={subscriptionId} pt={pt} />
     </section>
   );
 };

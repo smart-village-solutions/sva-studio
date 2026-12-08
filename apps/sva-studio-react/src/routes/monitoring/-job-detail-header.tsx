@@ -13,6 +13,7 @@ import { t } from '../../i18n';
 type MonitoringJobDetailHeaderProps = Readonly<{
   jobId: string;
   wasteOrigin?: 'waste-tools' | 'waste-sync';
+  wasteReturn?: Record<string, unknown>;
   statusLabel: string;
   statusTone: 'error' | 'success' | 'warning';
   announcement: string;
@@ -27,6 +28,7 @@ type MonitoringJobDetailHeaderProps = Readonly<{
 const MonitoringJobSummary = ({
   jobId,
   wasteOrigin,
+  wasteReturn,
   statusLabel,
   statusTone,
   announcement,
@@ -37,6 +39,7 @@ const MonitoringJobSummary = ({
   MonitoringJobDetailHeaderProps,
   | 'jobId'
   | 'wasteOrigin'
+  | 'wasteReturn'
   | 'statusLabel'
   | 'statusTone'
   | 'announcement'
@@ -67,7 +70,7 @@ const MonitoringJobSummary = ({
             {wasteOrigin ? (
               <Link
                 to="/plugins/waste-management"
-                search={wasteOrigin === 'waste-tools' ? { tab: 'tools' } : {}}
+                search={wasteOrigin === 'waste-tools' ? { tab: 'tools' } : (wasteReturn ?? {})}
               >
                 {t('monitoring.jobs.detail.backToWaste')}
               </Link>
@@ -89,6 +92,7 @@ const MonitoringJobSummary = ({
 export const MonitoringJobDetailHeader = ({
   jobId,
   wasteOrigin,
+  wasteReturn,
   statusLabel,
   statusTone,
   announcement,
@@ -118,6 +122,7 @@ export const MonitoringJobDetailHeader = ({
       <MonitoringJobSummary
         jobId={jobId}
         wasteOrigin={wasteOrigin}
+        wasteReturn={wasteReturn}
         statusLabel={statusLabel}
         statusTone={statusTone}
         announcement={announcement}

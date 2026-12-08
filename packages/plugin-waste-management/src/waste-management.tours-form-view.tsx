@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { Button } from '@sva/studio-ui-react';
@@ -11,7 +11,11 @@ import {
   toToursListSearch,
 } from './waste-management.tours-list-view.navigation.js';
 import type { WasteManagementSearchParams } from './search-params.js';
-import { mapTourWithPickupDatesToForm } from './waste-management.tours.shared.js';
+import {
+  createDefaultTourForm,
+  mapTourToDuplicateForm,
+  mapTourWithPickupDatesToForm,
+} from './waste-management.tours.shared.js';
 
 type WasteViewModel = ReturnType<typeof useWasteToursViewModel>;
 
@@ -64,6 +68,67 @@ const renderTourReviewAction = (
   );
 };
 
+const useTourFormBaseline = (controller: WasteViewModel, search: WasteManagementSearchParams) => {
+  const { selectedTour, schedulingOverview, tourForm } = controller;
+  const duplicateSource = controller.overview?.tours.find(
+    (tour) => tour.id === search.duplicateFromTourId
+  );
+  const createBaseline = useMemo(
+    () => (duplicateSource ? mapTourToDuplicateForm(duplicateSource) : createDefaultTourForm()),
+    [duplicateSource]
+  );
+
+  if (search.toursView === 'edit') {
+    return selectedTour && selectedTour.id === search.tourId
+      ? mapTourWithPickupDatesToForm(selectedTour, schedulingOverview?.locationTourPickupDates ?? [])
+      : undefined;
+  }
+  if (controller.lastOutcome === 'create-success') return undefined;
+  return { ...createBaseline, id: tourForm.id };
+};
+
+const useTourFormDiscard = (
+  controller: WasteViewModel,
+  search: WasteManagementSearchParams,
+  navigate: ReturnType<typeof useNavigate>
+) => {
+  const [discardRequested, setDiscardRequested] = useState(false);
+  const baseline = useTourFormBaseline(controller, search);
+  const hasUnsavedChanges = Boolean(
+    baseline && JSON.stringify(controller.tourForm) !== JSON.stringify(baseline)
+  );
+  const leaveForList = (discardConfirmed = false) => {
+    controller.setDialogOpen(false);
+    controller.resetTourForm();
+    controller.setSelectedTour(null);
+    controller.setMessage(null);
+    void navigate({
+      to: '/plugins/waste-management',
+      search: toToursListSearch(search),
+      ...(discardConfirmed ? { ignoreBlocker: true } : {}),
+    });
+  };
+
+  return {
+    hasUnsavedChanges,
+    discardRequested,
+    onKeepEditing: () => setDiscardRequested(false),
+    onCancel: () => {
+      if (hasUnsavedChanges) setDiscardRequested(true);
+      else leaveForList();
+    },
+    onDiscard: () => {
+      setDiscardRequested(false);
+      if (search.toursView === 'edit' && baseline) {
+        controller.setTourForm(baseline);
+        controller.setMessage(null);
+      } else {
+        leaveForList(true);
+      }
+    },
+  };
+};
+
 export const WasteToursFormView = ({
   controller,
   search,
@@ -79,41 +144,31 @@ export const WasteToursFormView = ({
 }) => {
   const navigate = useNavigate();
   const pt = usePluginTranslation('wasteManagement');
-  const assignmentTourId = search.toursView === 'edit' ? search.tourId : undefined;
-  const [discardRequested, setDiscardRequested] = useState(false);
-  const savedForm =
-    assignmentTourId && controller.selectedTour?.id === assignmentTourId
-      ? mapTourWithPickupDatesToForm(
-          controller.selectedTour,
-          controller.schedulingOverview?.locationTourPickupDates ?? []
-        )
-      : undefined;
-  const hasUnsavedChanges = Boolean(
-    savedForm && JSON.stringify(controller.tourForm) !== JSON.stringify(savedForm)
+  const mode = search.toursView === 'edit' ? 'edit' : 'create';
+  const assignmentTourId = mode === 'edit' ? search.tourId : undefined;
+  const discard = useTourFormDiscard(controller, search, navigate);
+  const duplicateSourceTour = controller.overview?.tours.find(
+    (tour) => tour.id === search.duplicateFromTourId
   );
-  const duplicateSourceTour =
-    search.duplicateFromTourId && search.toursView !== 'edit'
-      ? controller.overview?.tours.find((tour) => tour.id === search.duplicateFromTourId)
-      : undefined;
 
   return (
     <>
       <WasteToursFormContent
-        mode={search.toursView === 'edit' ? 'edit' : 'create'}
+        mode={mode}
         form={controller.tourForm}
         fractions={controller.availableFractions}
         locations={controller.locationOptions}
         customRecurrencePresets={controller.customRecurrencePresets}
-        showDuplicationHint={search.toursView !== 'edit' && Boolean(search.duplicateFromTourId)}
+        showDuplicationHint={mode === 'create' && Boolean(search.duplicateFromTourId)}
         duplicateFromTourName={duplicateSourceTour?.name}
         saving={controller.saving}
-        hasUnsavedChanges={hasUnsavedChanges}
+        hasUnsavedChanges={discard.hasUnsavedChanges}
         message={controller.message}
         reviewAction={renderTourReviewAction(
           controller,
           assignmentTourId,
           canManageTours,
-          hasUnsavedChanges,
+          discard.hasUnsavedChanges,
           pt
         )}
         persistedTour={controller.selectedTour ?? undefined}
@@ -133,43 +188,19 @@ export const WasteToursFormView = ({
         search={search}
         canManageScheduling={canManageScheduling}
         onChange={(patch) => controller.setTourForm((current) => ({ ...current, ...patch }))}
-        onCancel={() => {
-          if (hasUnsavedChanges) {
-            setDiscardRequested(true);
-            return;
-          }
-          controller.setDialogOpen(false);
-          controller.resetTourForm();
-          controller.setSelectedTour(null);
-          controller.setMessage(null);
-          void navigate({
-            to: '/plugins/waste-management',
-            search: toToursListSearch(search),
-          });
-        }}
-        onSubmit={(event) =>
-          controller.onSubmitTour(
-            event,
-            search.toursView === 'edit' ? 'edit' : 'create',
-            search.toursView === 'edit' ? undefined : search.duplicateFromTourId
-          )
-        }
+        onCancel={discard.onCancel}
+        onSubmit={(event) => controller.onSubmitTour(event, mode, search.duplicateFromTourId)}
       />
-      {assignmentTourId && savedForm ? (
-        <WasteTourDiscardDialog
-          tourId={assignmentTourId}
-          view="edit"
-          hasChanges={hasUnsavedChanges}
-          saving={controller.saving}
-          discardRequested={discardRequested}
-          onKeepEditing={() => setDiscardRequested(false)}
-          onDiscard={() => {
-            controller.setTourForm(savedForm);
-            controller.setMessage(null);
-            setDiscardRequested(false);
-          }}
-        />
-      ) : null}
+      <WasteTourDiscardDialog
+        tourId={assignmentTourId}
+        duplicateFromTourId={search.duplicateFromTourId}
+        view={mode}
+        hasChanges={discard.hasUnsavedChanges}
+        saving={controller.saving}
+        discardRequested={discard.discardRequested}
+        onKeepEditing={discard.onKeepEditing}
+        onDiscard={discard.onDiscard}
+      />
     </>
   );
 };

@@ -159,6 +159,7 @@ export const WasteManagementPage = () => {
               loading={syncStatus.loading}
               onStartSync={() => startSync(syncStatus.refresh)}
               pt={pt}
+              returnSearch={search}
               starting={syncRunning}
               status={syncStatus.status}
             />

@@ -14,6 +14,7 @@ type WasteViewModel = {
   readonly lastOutcome: 'create-success' | 'update-success' | null;
   readonly overview: { readonly tours: readonly WasteTourRecord[] } | null;
   readonly schedulingOverview: WasteManagementSchedulingOverview | null;
+  readonly schedulingLoadState: 'loading' | 'ready' | 'error';
   readonly tourForm: { readonly id: string };
   readonly selectedTour: WasteTourRecord | null;
   readonly setDialogOpen: (open: boolean) => void;
@@ -97,7 +98,7 @@ export const useWasteToursEditRouteHydration = ({
       return;
     }
 
-    if (!controller.overview) {
+    if (!controller.overview || controller.schedulingLoadState === 'loading') {
       return;
     }
 
@@ -126,6 +127,7 @@ export const useWasteToursEditRouteHydration = ({
     controller.setLastOutcome(null);
   }, [
     controller.overview,
+    controller.schedulingLoadState,
     controller.schedulingOverview,
     controller.setLastOutcome,
     latestControllerRef,
@@ -136,7 +138,7 @@ export const useWasteToursEditRouteHydration = ({
   ]);
 };
 
-export const useWasteToursDuplicateRouteHydration = ({
+export const useWasteToursCreateRouteHydration = ({
   controller,
   search,
 }: {
@@ -144,11 +146,16 @@ export const useWasteToursDuplicateRouteHydration = ({
   readonly search: WasteManagementSearchParams;
 }) => {
   const hydratedSourceIdRef = useRef<string | null>(null);
-  const latestControllerRef = useLatestRef({
-    setDialogMode: controller.setDialogMode,
-    setTourForm: controller.setTourForm,
-    setSelectedTour: controller.setSelectedTour,
-  });
+  const latestControllerRef = useLatestRef(controller);
+
+  useEffect(() => {
+    if (search.toursView !== 'create' || search.duplicateFromTourId) return;
+    const latestController = latestControllerRef.current;
+    if (latestController.lastOutcome === 'create-success') return;
+    latestController.setDialogMode('create');
+    latestController.setSelectedTour(null);
+    latestController.resetTourForm();
+  }, [latestControllerRef, search.duplicateFromTourId, search.toursView]);
 
   useEffect(() => {
     if (search.toursView !== 'create' || !search.duplicateFromTourId) {

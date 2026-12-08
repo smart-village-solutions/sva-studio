@@ -599,7 +599,7 @@ test.describe('waste management plugin', () => {
     const locationsTab = page.getByRole('tab', { name: 'Abholpunkte', exact: true });
     const toursTab = page.getByRole('tab', { name: 'Touren', exact: true });
     const assignmentHeading = page.getByRole('heading', { name: 'Tour-Zuordnung', exact: true });
-    const returnToList = page.getByRole('button', { name: 'Zurück zur Tourenliste', exact: true });
+    const returnToTour = page.getByRole('button', { name: 'Zurück zur Tour', exact: true });
     const confirmDiscard = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
     const locationCheckbox = page.getByRole('checkbox', {
       name: /Abholpunkt .*Pferdeschwemme.* auswählen/,
@@ -623,12 +623,12 @@ test.describe('waste management plugin', () => {
     await expect(page).toHaveURL(/q=Restm/);
     await assignmentCount(2027).click();
     await expect(assignmentHeading).toBeVisible();
-    await expect(returnToList).toBeFocused();
+    await expect(returnToTour).toBeFocused();
     await expect(page).toHaveURL(/toursView=assignments/);
     await page.getByRole('textbox', { name: 'Suche' }).fill('Pferdeschwemme');
     await expect(page.getByText('1 außerhalb des Filters ausgewählt')).toBeVisible();
     await locationCheckbox.check();
-    await returnToList.click();
+    await returnToTour.click();
     await expect(confirmDiscard).toBeVisible();
     await confirmDiscard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
     await expect(confirmDiscard).toBeHidden();
@@ -636,6 +636,7 @@ test.describe('waste management plugin', () => {
     await expect(page.getByRole('textbox', { name: 'Suche' })).toHaveValue('Pferdeschwemme');
     await page.getByRole('button', { name: 'Änderungen speichern' }).click();
     await expect(assignmentHeading).toBeHidden();
+    await expect(page).toHaveURL(/toursView=edit/);
     await expect(page).toHaveURL(/q=Restm/);
     await expect.poll(storedPairs).toEqual([...initialPairs, `${pferdeschwemme}/tour-2027`]);
 
@@ -686,7 +687,7 @@ test.describe('waste management plugin', () => {
     await expect(page.getByRole('textbox', { name: 'Suche' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Änderungen speichern' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 780 });
-    await returnToList.focus();
+    await returnToTour.focus();
     await page.keyboard.press('Tab');
     const search = page.getByRole('textbox', { name: 'Suche' });
     await expect(search).toBeFocused();
@@ -699,6 +700,7 @@ test.describe('waste management plugin', () => {
     await expect(confirmDiscard).toBeVisible();
     await confirmDiscard.getByRole('button', { name: 'Verwerfen und zurück' }).click();
     await expect(assignmentHeading).toBeHidden();
+    await expect(page).toHaveURL(/toursView=edit/);
     await expect(page).toHaveURL(/q=Restm/);
     await expect.poll(storedPairs).toEqual(initialPairs);
   });
@@ -1577,6 +1579,9 @@ test.describe('waste management plugin', () => {
       .locator('#waste-tour-form')
       .getByRole('button', { name: 'Abbrechen', exact: true })
       .click();
+    const discardTour = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await discardTour.getByRole('button', { name: 'Änderungen verwerfen', exact: true }).click();
+    await expect(page.locator('#waste-tour-form')).toBeHidden();
     await expect.poll(() => harness.requests.createdTours.length).toBe(0);
     await page.getByRole('button', { name: 'Neue Tour' }).click();
     await page.locator('#waste-tour-name').fill('Ferienroute');
@@ -1602,6 +1607,12 @@ test.describe('waste management plugin', () => {
     });
     expect(harness.requests.createdTours[0]).not.toHaveProperty('recurrence');
 
+    await expect(page).toHaveURL(/toursView=edit/);
+    await expect(page.locator('#waste-tour-name')).toHaveValue('Ferienroute');
+    await page
+      .locator('#waste-tour-form')
+      .getByRole('button', { name: 'Zurück zur Tourenliste', exact: true })
+      .click();
     await expect(
       page.getByRole('row', { name: /Ferienroute.*Ferien 10 Tage \(alle 10 Tage\)/ })
     ).toBeVisible();

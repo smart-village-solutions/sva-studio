@@ -5,7 +5,7 @@ import type {
   WasteFractionRecord,
   WasteTourRecord,
 } from '@sva/waste-management-contracts';
-import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
+import { usePluginTranslation } from '@sva/plugin-sdk';
 import { isWasteTourValidityApplicable } from '@sva/waste-management-contracts';
 import { Button, StudioPageHeader, buttonVariants } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
@@ -28,8 +28,7 @@ type WasteToursFormContentProps = {
   readonly duplicateFromTourName?: string;
   readonly saving: boolean;
   readonly message?: StatusMessage | null;
-  readonly reviewDisabled?: boolean;
-  readonly onMarkReviewed?: () => void;
+  readonly reviewAction?: ReactNode;
   readonly search?: WasteManagementSearchParams;
   readonly canManageScheduling?: boolean;
   readonly persistedTour?: WasteTourRecord;
@@ -172,27 +171,6 @@ const TourWorkspaceActions = (props: WasteToursFormContentProps) => {
 export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const saveLabel = resolveSaveLabel(pt, props.mode, props.saving);
-  const reviewedOn = props.mode === 'edit' ? props.persistedTour?.reviewedOn : undefined;
-  const reviewDisabledHint = props.reviewDisabled
-    ? pt('tours.actions.saveBeforeReview')
-    : undefined;
-  const reviewAction = reviewedOn ? (
-    <time dateTime={reviewedOn} className="text-sm text-muted-foreground">
-      {pt('tours.actions.reviewedOn', { value: formatCalendarDate(reviewedOn) ?? reviewedOn })}
-    </time>
-  ) : props.onMarkReviewed ? (
-    <Button
-      type="button"
-      variant="secondary"
-      disabled={props.saving}
-      aria-disabled={props.reviewDisabled || undefined}
-      title={reviewDisabledHint}
-      aria-description={reviewDisabledHint}
-      onClick={props.reviewDisabled ? undefined : props.onMarkReviewed}
-    >
-      {pt('tours.actions.markReviewed')}
-    </Button>
-  ) : null;
   return (
     <div className="space-y-6">
       <StudioPageHeader
@@ -209,7 +187,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
             label={saveLabel}
             onCancel={props.onCancel}
             pt={pt}
-            reviewAction={reviewAction}
+            reviewAction={props.reviewAction}
             saving={props.saving}
           />
         }
@@ -243,7 +221,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-5 py-4 shadow-shell">
-          {reviewAction}
+          {props.reviewAction}
           <WastePendingSaveButton type="submit" saving={props.saving} label={saveLabel} />
           <Button
             type="button"

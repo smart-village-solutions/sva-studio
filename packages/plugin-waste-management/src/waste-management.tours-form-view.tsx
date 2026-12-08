@@ -1,7 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
-import { usePluginTranslation } from '@sva/plugin-sdk';
+import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
+import { Button } from '@sva/studio-ui-react';
 
-import { useWasteToursViewModel } from './use-waste-tours-view-model.js';
+import type { useWasteToursViewModel } from './use-waste-tours-view-model.js';
 import { WasteToursFormContent } from './waste-management.tours-form-content.js';
 import {
   toTourAssignmentsSearch,
@@ -11,6 +12,59 @@ import type { WasteManagementSearchParams } from './search-params.js';
 import { mapTourWithPickupDatesToForm } from './waste-management.tours.shared.js';
 
 type WasteViewModel = ReturnType<typeof useWasteToursViewModel>;
+
+const renderTourReviewAction = (
+  controller: WasteViewModel,
+  tourId: string | undefined,
+  canManageTours: boolean,
+  pt: ReturnType<typeof usePluginTranslation>
+) => {
+  const tour = controller.selectedTour;
+  if (!tour || tour.id !== tourId) return null;
+
+  const reviewedOn = tour.reviewedOn;
+  if (reviewedOn) {
+    return (
+      <time dateTime={reviewedOn} className="text-sm text-muted-foreground">
+        {pt('tours.actions.reviewedOn', { value: formatCalendarDate(reviewedOn) ?? reviewedOn })}
+      </time>
+    );
+  }
+  if (!canManageTours) return null;
+
+  const savedForm = mapTourWithPickupDatesToForm(
+    tour,
+    controller.schedulingOverview?.locationTourPickupDates ?? []
+  );
+  const hasUnsavedChanges = JSON.stringify(controller.tourForm) !== JSON.stringify(savedForm);
+  const reviewDisabledHint = hasUnsavedChanges ? pt('tours.actions.saveBeforeReview') : undefined;
+
+  const markReviewed = async () => {
+    const result = await controller.onUpdateTourStatusBulk({ tourIds: [tour.id], review: 'today' });
+    if (!result.ok) {
+      const errorKeys = {
+        forbidden: 'tours.messages.saveForbidden',
+        refresh: 'tours.bulkStatusDialog.reviewRefreshError',
+        write: 'tours.bulkStatusDialog.reviewError',
+      } as const;
+      controller.setMessage({ kind: 'error', text: pt(errorKeys[result.reason]) });
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      disabled={controller.saving}
+      aria-disabled={hasUnsavedChanges || undefined}
+      title={reviewDisabledHint}
+      aria-description={reviewDisabledHint}
+      onClick={hasUnsavedChanges ? undefined : () => void markReviewed()}
+    >
+      {pt('tours.actions.markReviewed')}
+    </Button>
+  );
+};
 
 export const WasteToursFormView = ({
   controller,
@@ -28,32 +82,6 @@ export const WasteToursFormView = ({
   const navigate = useNavigate();
   const pt = usePluginTranslation('wasteManagement');
   const assignmentTourId = search.toursView === 'edit' ? search.tourId : undefined;
-  const reviewTour =
-    canManageTours && controller.selectedTour?.id === assignmentTourId
-      ? controller.selectedTour
-      : null;
-  const hasUnsavedChanges =
-    reviewTour !== null &&
-    JSON.stringify(controller.tourForm) !==
-      JSON.stringify(
-        mapTourWithPickupDatesToForm(
-          reviewTour,
-          controller.schedulingOverview?.locationTourPickupDates ?? []
-        )
-      );
-
-  const markReviewed = async (tourId: string) => {
-    if (hasUnsavedChanges || controller.saving) return;
-    const result = await controller.onUpdateTourStatusBulk({ tourIds: [tourId], review: 'today' });
-    if (!result.ok) {
-      const errorKeys = {
-        forbidden: 'tours.messages.saveForbidden',
-        refresh: 'tours.bulkStatusDialog.reviewRefreshError',
-        write: 'tours.bulkStatusDialog.reviewError',
-      } as const;
-      controller.setMessage({ kind: 'error', text: pt(errorKeys[result.reason]) });
-    }
-  };
   const duplicateSourceTour =
     search.duplicateFromTourId && search.toursView !== 'edit'
       ? controller.overview?.tours.find((tour) => tour.id === search.duplicateFromTourId)
@@ -70,8 +98,7 @@ export const WasteToursFormView = ({
       duplicateFromTourName={duplicateSourceTour?.name}
       saving={controller.saving}
       message={controller.message}
-      reviewDisabled={hasUnsavedChanges}
-      onMarkReviewed={reviewTour ? () => void markReviewed(reviewTour.id) : undefined}
+      reviewAction={renderTourReviewAction(controller, assignmentTourId, canManageTours, pt)}
       persistedTour={controller.selectedTour ?? undefined}
       assignmentContextLoading={controller.assignmentContextLoading}
       onOpenAssignments={

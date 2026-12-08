@@ -3,9 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WasteToursFormContent } from '../src/waste-management.tours-form-content.js';
+import { WasteToursFormView } from '../src/waste-management.tours-form-view.js';
+import { mapTourToForm } from '../src/waste-management.tours.shared.js';
+import type { useWasteToursViewModel } from '../src/use-waste-tours-view-model.js';
+import type { WasteManagementSearchParams } from '../src/search-params.js';
 
 vi.mock('@sva/plugin-sdk', () => ({
-  usePluginTranslation: () => (key: string) => key,
+  usePluginTranslation: () => (key: string, variables?: { value?: string }) =>
+    variables?.value ? `${key} ${variables.value}` : key,
+  formatCalendarDate: () => '08.12.2026',
 }));
 
 vi.mock('@sva/waste-management-contracts', async (importOriginal) => ({
@@ -36,6 +42,7 @@ vi.mock('@sva/studio-ui-react', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   Link: ({
     children,
     search,
@@ -87,6 +94,70 @@ vi.mock('../src/waste-management.tour-shift-create-link.js', () => ({
 describe('WasteToursFormContent', () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it('marks only the open tour from either action bar and reflects its persisted review date', () => {
+    const tour = {
+      id: 'tour-1',
+      name: 'Bio Nord',
+      wasteFractionIds: [],
+      status: 'draft' as const,
+      createdAt: '2026-12-01',
+      updatedAt: '2026-12-01',
+    };
+    const form = mapTourToForm(tour);
+    const onUpdateTourStatusBulk = vi.fn().mockResolvedValue({ ok: true });
+    const onSubmitTour = vi.fn();
+    const controller = {
+      selectedTour: tour,
+      tourForm: form,
+      availableFractions: [],
+      locationOptions: [],
+      customRecurrencePresets: [],
+      onUpdateTourStatusBulk,
+      onSubmitTour,
+      saving: false,
+    } as unknown as ReturnType<typeof useWasteToursViewModel>;
+    const search = { toursView: 'edit', tourId: tour.id } as WasteManagementSearchParams;
+    const reviewButtons = () =>
+      screen.getAllByRole('button', { name: 'tours.actions.markReviewed' });
+    const { rerender } = render(<WasteToursFormView controller={controller} search={search} />);
+    expect(screen.queryByRole('button', { name: 'tours.actions.markReviewed' })).toBeNull();
+
+    rerender(<WasteToursFormView controller={controller} search={search} canManageTours />);
+    const [top, bottom] = reviewButtons();
+    expect(top.closest('form')).toBeNull();
+    expect(bottom.closest('form')?.id).toBe('waste-tour-form');
+    fireEvent.click(top);
+    fireEvent.click(bottom);
+    expect(onUpdateTourStatusBulk.mock.calls).toEqual([
+      [{ tourIds: [tour.id], review: 'today' }],
+      [{ tourIds: [tour.id], review: 'today' }],
+    ]);
+    expect(onSubmitTour).not.toHaveBeenCalled();
+
+    rerender(
+      <WasteToursFormView
+        controller={{ ...controller, tourForm: { ...form, name: 'Edited' } }}
+        search={search}
+        canManageTours
+      />
+    );
+    for (const button of reviewButtons()) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(button);
+    }
+    expect(onUpdateTourStatusBulk).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <WasteToursFormView
+        controller={{ ...controller, selectedTour: { ...tour, reviewedOn: '2026-12-08' } }}
+        search={search}
+        canManageTours
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'tours.actions.markReviewed' })).toBeNull();
+    expect(screen.getAllByText('tours.actions.reviewedOn 08.12.2026')).toHaveLength(2);
   });
 
   it('renders duplication hint only when duplicateFromTourId is set', () => {

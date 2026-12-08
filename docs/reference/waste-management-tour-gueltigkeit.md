@@ -24,6 +24,8 @@ In der Tourenliste zeigt **Geprüft am** das gespeicherte Prüfdatum. Bei ungepr
 
 Änderungen an der Tour, ihren Abholpunkten, Einsätzen oder tourbezogenen Ausweichterminen löschen das Prüfdatum. Globale Terminverschiebungen und Änderungen am Intervall einer Turnusvorlage löschen es für die betroffenen Touren. Das Anlegen, Entfernen oder terminwirksame Ändern einer konfigurierten Feiertagsregel setzt die Prüfdaten aller Touren der Instanz zurück. Die Aktion **Status ändern** behält das Prüfdatum bei. Neue, duplizierte und ins Folgejahr übernommene Touren beginnen ungeprüft.
 
+In **Tour bearbeiten** steht **Tour als geprüft markieren** neben den Formularaktionen oben und unten. Die Aktion setzt das heutige Prüfdatum für die gespeicherte Tour und lässt die Detailansicht geöffnet. Speichern Sie ausstehende Änderungen zuerst. Bei einer geprüften Tour erscheint das Datum an beiden Stellen.
+
 ## Mehrere Touren bearbeiten
 
 1. Wählen Sie in der Tourentabelle die gewünschten Touren aus.

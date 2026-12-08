@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 import type {
   WasteCustomRecurrencePresetRecord,
@@ -16,6 +16,7 @@ import { WastePendingSaveButton } from './waste-management.pending-save-button.j
 import type { WasteManagementSearchParams } from './search-params.js';
 import { WasteTourShiftCreateLink } from './waste-management.tour-shift-create-link.js';
 import { toWasteTourSchedulingSearch } from './waste-management.cross-link.navigation.js';
+import { StatusNotice, type StatusMessage } from './waste-management.page.support.js';
 
 type WasteToursFormContentProps = {
   readonly mode: 'create' | 'edit';
@@ -26,6 +27,8 @@ type WasteToursFormContentProps = {
   readonly showDuplicationHint?: boolean;
   readonly duplicateFromTourName?: string;
   readonly saving: boolean;
+  readonly message?: StatusMessage | null;
+  readonly reviewAction?: ReactNode;
   readonly search?: WasteManagementSearchParams;
   readonly canManageScheduling?: boolean;
   readonly persistedTour?: WasteTourRecord;
@@ -82,14 +85,17 @@ const TourFormTopActions = ({
   label,
   onCancel,
   pt,
+  reviewAction,
   saving,
 }: Readonly<{
   label: string;
   onCancel: () => void;
   pt: ReturnType<typeof usePluginTranslation>;
+  reviewAction: ReactNode;
   saving: boolean;
 }>) => (
   <div className="flex flex-wrap items-center justify-end gap-2">
+    {reviewAction}
     <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
       {pt('tours.actions.cancel')}
     </Button>
@@ -181,10 +187,13 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
             label={saveLabel}
             onCancel={props.onCancel}
             pt={pt}
+            reviewAction={props.reviewAction}
             saving={props.saving}
           />
         }
       />
+
+      {props.message?.kind === 'error' ? <StatusNotice message={props.message} /> : null}
 
       <form
         id="waste-tour-form"
@@ -212,6 +221,7 @@ export const WasteToursFormContent = (props: WasteToursFormContentProps) => {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-5 py-4 shadow-shell">
+          {props.reviewAction}
           <WastePendingSaveButton type="submit" saving={props.saving} label={saveLabel} />
           <Button
             type="button"

@@ -1,0 +1,10 @@
+{
+  "prNumber": 2497,
+  "body": "Im Abfallkalender können Sie eine Tour direkt in der Detailansicht als geprüft markieren. Das gespeicherte Prüfdatum erscheint oben und unten im Formular.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.2",
+      "body": "Im Abfallkalender können Sie eine Tour direkt in der Detailansicht als geprüft markieren. Das gespeicherte Prüfdatum erscheint oben und unten im Formular."
+    }
+  }
+}

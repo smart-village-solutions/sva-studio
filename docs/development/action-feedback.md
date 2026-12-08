@@ -49,6 +49,16 @@ Der jeweilige Host- oder Plugin-Flow bleibt Owner von Berechtigung, Mutation, Zi
 
 Der Host liefert `availableActions`. Die UI leitet Cancel oder Retry nicht aus einem Statusstring ab. Cancel ist nur bei `iam.monitoring.write`, einem aktiven Status und fehlender früherer Abbruchanforderung verfügbar. Der konditionale Repository-Write verhindert doppelte oder verspätete Abbruchanforderungen. Ein manueller Retry wird mangels Hostvertrag nicht angeboten; automatische Runner-Retries bleiben als Status `retrying` im selben Job sichtbar.
 
+## Einen Vorgang verfolgen und wieder aufnehmen
+
+Dieses Pattern passt zu Vorgängen, die nach dem Auslösen im Hintergrund weiterlaufen. Ein Beispiel ist ein Export aus den Datentools des Abfallkalenders.
+
+1. **Start erkennen.** Der auslösende Fachbereich zeigt nach Annahme des Vorgangs dessen Namen, Job-ID, Status und einen Link zum dauerhaften Jobdetail. So ist erkennbar, dass der Auftrag eingegangen ist und wo es weitergeht.
+2. **Status wiederfinden.** Nach Navigation oder Neuladen ist derselbe Vorgang über den Fachbereich oder die Monitoring-Historie anhand seiner Job-ID erreichbar. Fachbereich und Jobdetail zeigen denselben Status. Wo Fortschrittsdaten vorliegen, zeigt Studio die aktuelle Phase oder einen nachvollziehbaren Fortschritt.
+3. **Mit dem Ergebnis weiterarbeiten.** Das Jobdetail hält Abschluss, Fehler oder Abbruch sichtbar. Verfügbare Ergebnisse, etwa eine Exportdatei, sind dort erreichbar. Bei Fehlern nennt Studio den nächsten sicheren Schritt und bietet Abbruch, erneute Ausführung oder Download nur an, wenn Hostvertrag, Berechtigung und Jobzustand dies erlauben.
+
+Beim Wiederöffnen verfolgt man den bestehenden Auftrag weiter. Eine erneute Ausführung ist eine eigene Aktion und bleibt im Verlauf nachvollziehbar. [Jobfeedback und Folgeaktionen](../../openspec/specs/action-feedback-platform/spec.md#requirement-jobfolgeaktionen-sind-host-capabilities)
+
 ## Darstellung und Accessibility
 
 `StudioJobSummaryCard` stellt Status, Metadaten und Folgeaktionen gemeinsam dar. Der auslösende Waste-Bereich zeigt Job-ID, initialen Status und den Link zum Jobdetail. Monitoring ergänzt vollständigen Verlauf, Runtime, Ergebnis und Fehler.

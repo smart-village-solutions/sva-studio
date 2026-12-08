@@ -108,6 +108,18 @@ Regeln:
 - Sie sind deaktiviert oder verborgen, solange keine Auswahl existiert.
 - Destruktive Bulk-Aktionen werden eindeutig benannt, zum Beispiel `Markierte löschen`.
 - Bulk-Aktionen dürfen keine globalen Seitenaktionen verdrängen.
+- Vor der Ausführung ist erkennbar, wie viele Datensätze betroffen sind und ob die Auswahl über mehrere Seiten reicht. Im Abfallmodul umfasst `Alle auswählen` bereits alle Treffer des aktiven Filters über alle Seiten.
+- Wenn eine Tabelle sowohl die aktuelle Seite als auch alle gefilterten Treffer auswählen kann, benennt sie beide Umfänge eindeutig. Bei einem Teilerfolg ist erkennbar, welche Datensätze verarbeitet wurden und welche noch Aufmerksamkeit brauchen. Bei einem Sammelimport sind das zum Beispiel die übernommenen und die fehlerhaften Einträge.
+
+#### Mehrere Datensätze bearbeiten
+
+Dieses Pattern passt, wenn dieselbe Aktion für mehrere ausgewählte Datensätze ausgeführt werden soll. Ein Beispiel ist die Auswahl mehrerer gefilterter Einträge im Abfallmodul.
+
+1. Die Nutzerin oder der Nutzer grenzt die Liste ein und wählt einzelne Zeilen, die aktuelle Seite oder alle gefilterten Treffer aus, soweit die Liste diese Umfänge anbietet. Im Abfallmodul umfasst `Alle auswählen` die Treffer über alle Seiten und erhält bereits markierte Einträge außerhalb des aktiven Filters.
+2. Die Aktionsleiste zeigt die Gesamtzahl der ausgewählten Datensätze und den Umfang der Auswahl, auch wenn markierte Einträge gerade ausgefiltert oder auf einer anderen Seite sind. Vor einer destruktiven Aktion nennt die Bestätigung die Anzahl und die konkrete Folge.
+3. Nach der Ausführung zeigt Studio das Ergebnis. Bei einem Teilerfolg ist erkennbar, welche Einträge verarbeitet wurden und welche noch Aufmerksamkeit brauchen. Eine Wiederholung bezieht sich auf die offenen Einträge, sofern die Aktion das sicher unterstützt.
+
+Wird die Bestätigung abgebrochen, bleibt die Auswahl zur weiteren Bearbeitung erhalten.
 
 ### Filter und Suche
 
@@ -116,6 +128,8 @@ Filter, Suche und ähnliche Workspace-Steuerungen gehören in die mittlere Zone 
 Regeln:
 
 - Filterzustände werden über typisierte Search-Params modelliert, wenn sie teilbar oder testrelevant sind.
+- Suche, Filter, Sortierung und Seite werden pro Bereich und Reiter gehalten und bei der Rückkehr zur Tabelle wiederhergestellt. Aktive Filter sind sichtbar und lassen sich im aktuellen Reiter zurücksetzen. Sensible Suchwerte wie die exakte Abo-E-Mail-Adresse bleiben außerhalb der URL und des persistenten Browserzustands. [Datenschutzvorgabe für die Abo-Suche](../../openspec/changes/protect-waste-email-subscription-addresses/specs/waste-management/spec.md#scenario-suchanfrage-und-antwort-schützen-die-adresse)
+- Ist die zuvor geöffnete Zeile bei der Rückkehr noch sichtbar, kehrt der Tastaturfokus zum Datensatzlink zurück.
 - Suchfelder, Statusfilter, Ansichtsumschalter und Facetten gehören nicht in den Seitenkopf.
 - Wenn ein Workspace aktuell keine Filter anbietet, bleibt die mittlere Zone dennoch als vorgesehener Slot Teil des Standards.
 
@@ -144,6 +158,7 @@ Regeln:
 - Die erste fachliche Hauptspalte trägt den wichtigsten Identitätswert.
 - Status wird konsistent über Badge, Switch oder vergleichbare Standardmuster dargestellt.
 - Zeilenaktionen bleiben sekundär gegenüber der Hauptnavigation und der Primäraktion des Workspaces.
+- Häufig benötigte Zeilenaktionen bleiben direkt erreichbar. Seltenere Aktionen können im Aktionsmenü stehen. Untermenüs, Dialoge und Detailseiten bieten einen klaren Rückweg in den bisherigen Tabellenkontext. Beim Schließen eines Menüs oder Dialogs kehrt der Fokus zum Auslöser zurück, sofern er noch verfügbar ist.
 
 ### Tabellenbeschreibung und Caption
 
@@ -167,6 +182,11 @@ Regeln:
 - Pagination gehört immer unter die Tabelle und nie in den Seitenkopf.
 - Page-Size, Seite und Sortierung sind bei Reload wiederherstellbar.
 - Die Ergebnisanzeige ist Teil des Musters und darf nicht entfallen, nur weil aktuell wenige Einträge vorhanden sind.
+
+### Laden, leere Trefferlisten und Fehler
+
+- Suche, Filter und Seitennavigation behalten beim Nachladen ihren Platz. Der Tastaturfokus bleibt am ausgelösten Bedienelement, solange es verfügbar ist.
+- `Noch keine Einträge`, `Keine Treffer für diese Filter` und `Laden fehlgeschlagen` erhalten jeweils eine eigene Rückmeldung. Wo sinnvoll folgt eine passende Aktion wie `Anlegen`, `Filter zurücksetzen` oder `Erneut versuchen`.
 
 ## Muster für andere Plugin-Seiten
 

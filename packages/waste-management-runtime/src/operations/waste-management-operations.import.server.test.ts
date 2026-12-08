@@ -341,7 +341,7 @@ describe('waste-management-operations.import', () => {
     const parsed = await parseLocationTourPickupDateImport(
       {
         readBinarySource: vi.fn(async () =>
-          new TextEncoder().encode('Ort;Papier\nPerleberg;PPK.7.2\n')
+          new TextEncoder().encode('Ort;Abholdatum;Papier\nPerleberg;10.06.2026;PPK.7.2\n')
         ),
       },
       {
@@ -356,6 +356,7 @@ describe('waste-management-operations.import', () => {
       validRowCount: 1,
       invalidRowCount: 0,
       fractionNames: ['Papier'],
+      rows: [{ pickupDate: '2026-06-10' }],
     });
   });
 
@@ -378,7 +379,7 @@ describe('waste-management-operations.import', () => {
       {
         rowNumber: 2,
         column: 'Abholdatum',
-        message: 'Abholdatum muss als ISO-Datum im Format YYYY-MM-DD angegeben werden.',
+        message: 'Abholdatum muss ein gültiges Datum im Format TT.MM.JJJJ oder JJJJ-MM-TT sein.',
         value: '2026-02-30',
       },
     ]);

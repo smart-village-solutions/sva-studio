@@ -52,7 +52,8 @@ export const wasteManagementPluginTranslationsDETools = createWasteManagementToo
     previewDelimiter: 'Erkanntes Trennzeichen: {{detected}}. Verwendetes Trennzeichen: {{active}}.',
     previewHintStreet: 'Leere Straße wird als "Alle Straßen" verarbeitet.',
     previewHintHouseNumbers: 'Leere Hausnummern werden als "Alle Hausnummern" verarbeitet.',
-    previewHintDates: 'Jede Fraktionsspalte enthält die Bezeichnung der zugeordneten Tour.',
+    previewHintDates:
+      'Abholdaten sind als TT.MM.JJJJ oder JJJJ-MM-TT möglich. Jede Fraktionsspalte enthält den Namen der zugeordneten Tour.',
     wizard: {
       navigationLabel: 'Importschritte',
       preferredBadge: 'Empfohlen',

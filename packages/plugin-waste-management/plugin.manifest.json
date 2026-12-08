@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "extensionTier": "feature",
   "tenantActivationPolicy": "optional",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "status": "active",
   "sdkVersion": "0.0.1",
   "hostCompatibility": {

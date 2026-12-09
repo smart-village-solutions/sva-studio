@@ -58,7 +58,13 @@ Die Seite MUST einen Schalter „Standortfunktionen der App“ für `settings.lo
 
 ### Requirement: Alternative Standortwahl und Ersatzstandort
 
-Bei eingeschalteten Standortfunktionen MUST die Seite den Schalter „Alternative Standortwahl anbieten“ und den Ersatzstandort als Breitengrad (−90 bis 90) und Längengrad (−180 bis 180) anbieten. Beide Werte MUST ungleich 0 sein und MUST nur gemeinsam gespeichert oder entfernt werden. `sortByDistance`, `tours` und unbekannte Schlüssel MUST erhalten bleiben, außer beim Ausschalten.
+Bei eingeschalteten Standortfunktionen MUST die Seite den Schalter „Alternative Standortwahl anbieten“ und den Ersatzstandort als Breitengrad (−90 bis 90) und Längengrad (−180 bis 180) anbieten. Beide Werte MUST ungleich 0 sein und MUST nur gemeinsam gespeichert oder entfernt werden. `sortByDistance`, `tours` und unbekannte Schlüssel MUST erhalten bleiben.
+
+#### Scenario: Ersatzstandort entfernen
+
+- **GIVEN** `defaultAlternativePosition` ist gesetzt
+- **WHEN** der Redakteur den Ersatzstandort entfernt und speichert
+- **THEN** fehlt der Schlüssel `defaultAlternativePosition` in der Datei, ohne leeres Objekt
 
 #### Scenario: Ersatzstandort unvollständig
 

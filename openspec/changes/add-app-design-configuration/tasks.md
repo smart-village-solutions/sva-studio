@@ -27,7 +27,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 - [ ] 2.1 Route `/app-configuration/design` mit Plugin aktiv und Leserecht des Plugins.
 - [ ] 2.2 Seitenleisten-Eintrag „Design“ unter „App“, sichtbar mit dem Leserecht des Plugins (nicht nur mit `application-workspace.settings.read`); Breadcrumbs „Anwendungen / App“ › „Design“.
-- [ ] 2.3 „Zeilen für Kacheltitel“ aus `-form.tsx` entfernen.
+- [ ] 2.3 „Zeilen für Kacheltitel“ aus `-form.tsx` entfernen. Ist auch „Alternative Standortwahl“ schon umgezogen, das Formular ganz entfernen; Datei- und Versionswahl mit Kopieren und Löschen bleibt.
 - [ ] 2.4 Tests für Route, Seitenleiste (nur Design-Leserecht sieht den Eintrag) und Breadcrumbs.
 
 ## 3. Oberfläche

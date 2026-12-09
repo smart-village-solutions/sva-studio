@@ -23,7 +23,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 2.4 Zwei Dateien in einem Speichern nach Vertrag Entscheidung 11.
 - [ ] 2.5 Tests:
   - Ausschalten schreibt `false`; mit `sortByDistance` oder unbekanntem Schlüssel im Objekt → `invalid` (`switchOffUnknownContent`)
-  - Ersatzstandort nur als Paar, Grenzen −90..90 / −180..180, 0 → `invalid`
+  - Ersatzstandort nur als Paar, Grenzen −90..90 / −180..180, 0 → `invalid`; Entfernen löscht `defaultAlternativePosition` ganz
   - `sortByDistance`, `tours` und unbekannte Schlüssel bleiben erhalten
   - Folie ohne Titel, Text oder Bild → `invalid`; Bild mit `http` oder Zugangsdaten → `invalid`
   - unbekanntes `onLeaveSlide` im Bestand bleibt erhalten
@@ -31,6 +31,8 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - `termsAndConditions` unter 4.1.0, `contentName` unter 4.1.2 → `rejected` (`belowMinAppVersion`)
   - nur `globalSettings` geändert → `appIntroSlides` wird nicht geschrieben
   - fehlende `appIntroSlides` → wird nicht angelegt
+  - Namensliste der HTML-Seiten nur mit Allgemein-Leserecht, ohne Inhalte
+  - unveränderte ungültige Folie sperrt das Speichern anderer Folien nicht
   - Rechte: Rolle nur mit `application-workspace.settings.*` → `rejected` (`forbiddenField`); Rolle mit Rechten eines anderen Moduls → `rejected`; Request mit Feldern aus Allgemein und Design ohne Design-Recht → ganzer Request `rejected`; Plugin inaktiv → abgewiesen
 
 ## 3. Route und Navigation
@@ -38,7 +40,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 3.1 Route `/app-configuration/general` mit Plugin aktiv und Leserecht des Plugins.
 - [ ] 3.2 Seitenleisten-Eintrag „Allgemein“ unter „App“, sichtbar mit dem Leserecht des Plugins (nicht nur mit `application-workspace.settings.read`); Breadcrumbs „Anwendungen / App“ › „Allgemein“.
 - [ ] 3.3 Tests für Route, Seitenleiste (nur Allgemein-Leserecht sieht den Eintrag) und Breadcrumbs.
-- [ ] 3.4 „Alternative Standortwahl“ aus `-form.tsx` entfernen.
+- [ ] 3.4 „Alternative Standortwahl“ aus `-form.tsx` entfernen. Ist auch „Zeilen für Kacheltitel“ schon umgezogen, das Formular ganz entfernen; Datei- und Versionswahl mit Kopieren und Löschen bleibt.
 
 ## 4. Oberfläche
 

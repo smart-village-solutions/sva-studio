@@ -11,11 +11,11 @@ Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Do
 
 ### Requirement: Bestandsfelder ziehen in die Modul-Plugins
 
-`alternativeLocation` MUST dem Plugin der Seite Allgemein und `tileTitleLines` dem Plugin der Seite Design gehören. `application-workspace.settings.*` MUST NOT eines der beiden Felder öffnen.
+Mit `add-app-general-configuration` MUST `alternativeLocation` dem Plugin der Seite Allgemein gehören, mit `add-app-design-configuration` `tileTitleLines` dem Plugin der Seite Design. Bis dahin MUST das jeweilige Feld bei `application-workspace` bleiben. Nach dem Umzug MUST `application-workspace.settings.*` das Feld NOT öffnen.
 
 #### Scenario: Nur das alte Recht
 
-- **GIVEN** eine Rolle hat nur `application-workspace.settings.update`
+- **GIVEN** `alternativeLocation` ist zum Allgemein-Plugin umgezogen und eine Rolle hat nur `application-workspace.settings.update`
 - **WHEN** ein Request `alternativeLocation` ändert
 - **THEN** antwortet der Server mit `rejected`, Grund `forbiddenField`, und schreibt nichts
 
@@ -199,7 +199,7 @@ Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemei
 
 ### Requirement: Fehlende Datei nur mit Hinweis
 
-Fehlt die Datei eines Dokumenttyps für die App, MUST die Seite den Hinweis „Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.“ ohne Felder zeigen. Das Studio MUST NOT die Datei anlegen.
+Fehlt die Datei eines Dokumenttyps für die App, MUST die Seite (bei mehreren Dokumenten: der Bereich dieses Dokuments) den Hinweis „Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.“ ohne Felder zeigen. Das Studio MUST NOT die Datei anlegen.
 
 #### Scenario: Datei fehlt
 

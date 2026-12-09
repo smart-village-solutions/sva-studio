@@ -26,12 +26,12 @@ Punkte und Pfeile stehen in #2182 mit [PRÜFEN] („ohne bestätigten Verbrauche
 1. **Eigenes Plugin** (#2182 Z. 14; #2180 Z. 132 „namespaced Actions“). Planungskennung `app-design`, technische ID vor Umsetzung festlegen. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht. Seite „Design“ unter „Anwendungen → App“ (#2180 Z. 32), Reiter Kacheln, Überschriften, Bilder (Carsten, 09.12.2026).
 2. **„Zeilen für Kacheltitel“ zieht um** aus dem Formular „App-Konfiguration“ in dieses Plugin (#2180 Z. 119). Die Variantenverwaltung auf „App-Konfiguration“ bleibt.
 3. **Versionswähler** aus `add-app-version-selection` für `globalSettings` (Philipp, Call 03.12.2026, `add-app-weather-configuration` Entscheidung 4).
-4. **Ohne Angabe** zeigt jedes Feld den App-Standard aus der Tabelle. Beim Laden schreibt das Studio nichts. Ein Badge „Nicht festgelegt“ gibt es nicht; fehlend und gesetzt unterscheidet nur die Programmierung (#2182 Z. 162; Carsten, 09.12.2026).
+4. **Ohne Angabe** zeigt jedes Feld den App-Standard aus der Tabelle. Zahl- und Auswahlfelder mit gesetztem Wert haben den Button „Festlegung entfernen“, der den Schlüssel löscht; Schalter nicht (`add-app-weather-configuration` Entscheidung 14, ohne Badge). Beim Laden schreibt das Studio nichts. Ein Badge „Nicht festgelegt“ gibt es nicht; fehlend und gesetzt unterscheidet nur die Programmierung (#2182 Z. 162; Carsten, 09.12.2026).
 5. **Eingaben:**
    - Zeilen für Kacheltitel: ganze Zahl 1 bis 5 (Carsten, 09.12.2026, wie Figma).
    - Größe der Bildkacheln: Dezimalzahl größer 0, bis Philipp entscheidet (offene Frage 1). Hinweis „Wirkt nur auf Kacheln mit Bild.“ (`ServiceTile.tsx`; #2180 Z. 8).
    - Bildformat: zwei ganze Zahlen Breite und Höhe ab 1, gespeichert als „Breite:Höhe“ (`imageHelper.js`: sonst nimmt die App 2:1). Hinweis „Wirkt nach dem Neustart der App.“ (`index.js` Z. 215; #2180 Z. 136).
-   - Bilderwechsel: ganze Sekunden ab 0, gespeichert in Millisekunden (× 1000), keine Obergrenze.
+   - Bilderwechsel: ganze Sekunden ab 0, gespeichert in Millisekunden (× 1000), keine Obergrenze. Ein Bestandswert ohne ganze Sekunden (z. B. 2500) wird als „2,5“ angezeigt und bleibt erhalten, bis jemand ihn ändert (Vertrag Entscheidung 6).
    - Pause-Schalter: Schalter, Größe als ganze Zahl ab 1, Position waagerecht „links“ / „rechts“, senkrecht „oben“ / „unten“.
 6. **Andere Schlüssel bleiben erhalten**, auch Farben, Schriften und Dark-Mode-Werte unter `appDesignSystem` und `settings` (#2180 Z. 118, #2182 Z. 162).
 7. **Wirkung je App-Version** nach dem Vertrag mit den Mindestversionen aus der Tabelle: „Wirkt erst ab App {{Version}}.“ (#2180 Z. 136).

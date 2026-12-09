@@ -38,7 +38,13 @@ Das Feld „Zeilen für Kacheltitel“ (`appDesignSystem.serviceTiles.numberOfLi
 
 ### Requirement: Werte ohne Angabe
 
-Fehlt ein Wert in der Datei, MUST das Feld den App-Standard zeigen (Kacheltitel 3 Zeilen, Kachelgröße 1, flache Überschriften an, Großbuchstaben aus, Bildformat 2:1, Punkte aus, Pfeile aus, Bilderwechsel 4 Sekunden, Pause-Schalter aus, Größe 25, rechts, unten). Das Studio MUST NOT beim Laden schreiben und MUST NOT einen Wert schreiben, den niemand geändert hat. Fehlend und gesetzt MUST technisch unterscheidbar bleiben.
+Fehlt ein Wert in der Datei, MUST das Feld den App-Standard zeigen (Kacheltitel 3 Zeilen, Kachelgröße 1, flache Überschriften an, Großbuchstaben aus, Bildformat 2:1, Punkte aus, Pfeile aus, Bilderwechsel 4 Sekunden, Pause-Schalter aus, Größe 25, rechts, unten). Das Studio MUST NOT beim Laden schreiben und MUST NOT einen Wert schreiben, den niemand geändert hat. Fehlend und gesetzt MUST technisch unterscheidbar bleiben. Zahl- und Auswahlfelder mit gesetztem Wert MUST den Button „Festlegung entfernen“ anbieten, der den Schlüssel entfernt; Schalter MUST NOT ihn haben.
+
+#### Scenario: Festlegung entfernen
+
+- **GIVEN** `imageAspectRatio` ist gesetzt
+- **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
+- **THEN** fehlt `imageAspectRatio` in der Datei und das Feld zeigt 2:1
 
 #### Scenario: Speichern ohne Änderung
 

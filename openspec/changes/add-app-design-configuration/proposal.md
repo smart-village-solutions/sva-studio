@@ -19,7 +19,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Feldzustände, Mind
 
 ## Nicht-Ziele
 
-- Farben, Schriften, Abstände, Dark-Mode-Werte und freie Style-Objekte unter `appDesignSystem.*`; Icons; `settings.listsWithoutArrows`; `sliderSettings.refreshInterval`. Sie bleiben erhalten.
+- Farben, Schriften, Abstände, Dark-Mode-Werte und freie Style-Objekte unter `appDesignSystem.*`; Icons; `settings.listsWithoutArrows`; `appDesignSystem.staticContentList.*` (z. B. `contentSequence`, `imageBorderRadius`, gelesen in `CardListItem.js`); `sliderSettings.refreshInterval`. Sie bleiben erhalten.
 - Pfade ohne Leser in der App (`appDesignSystem.homeScreen.*`, `.homeSections.*`, `.listItems.*`, `.widgets.layout.*`, `settings.appUi.*`, `settings.icons.strokeWidth`). Sie bleiben erhalten.
 - Kein Verschieben von Bestand unter `settings.serviceTiles` (#2180: keine automatische Altlastenbereinigung).
 - Kein Anlegen einer fehlenden `globalSettings`. Keine Änderung an App oder Mainserver.

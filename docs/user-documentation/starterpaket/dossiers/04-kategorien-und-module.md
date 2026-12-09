@@ -65,6 +65,21 @@ Vor einem Sammelauftrag werden die tatsächlich fehlenden oder veralteten Standa
 - **Varianten verwalten:** Die gewählte Variante dient als Vorlage für eine vollständige Kopie. Eine leere Zielversion erzeugt eine unversionierte Variante. Studio prüft, ob die Zielversion bereits vorhanden ist. Dateien, deren Name sich beim Anlegen im Mainserver ändern würde, lassen sich derzeit nicht kopieren. Beim Löschen nennt der Dialog Datei, Version und ID. Die App kann danach eine andere Variante verwenden.
 - **Rechte für App-Konfiguration:** `application-workspace.settings.read` zum Lesen, zusätzlich `application-workspace.settings.update` zum Speichern und zusätzlich `integration.manage` zum Anlegen oder Löschen von Varianten.
 
+## `mobile-app.modules` – App-Module
+
+- **Route / Typ:** `/app-configuration/modules`, Übersicht. Das Modul `app` muss der Instanz zugewiesen sein.
+- **Bedienung (Deutsch):** In der Seitenleiste **Anwendungen → App → Module** öffnen. Die Kacheln sind nach Themen gruppiert; sichtbar sind nur Module, die für die Kommune aktiv sind und für die ein Leserecht besteht. Oben wählt „App-Version“ die Variante von `globalSettings`, die auf den Modulseiten bearbeitet wird; ohne Auswahl gilt die neueste Version. Die Auswahl wird nicht gespeichert.
+- **Instructions (English):** Open Applications → App → Modules. Tiles are grouped by topic and appear only for active modules you may read. The app version selector chooses which `globalSettings` variant the module pages edit; the newest is the default.
+- **Berechtigung:** Leserecht eines App-Moduls, zum Beispiel `weather.appConfiguration.read`. Der Versionswähler erscheint nur mit Leserecht für eine Einstellung aus `globalSettings`.
+
+## `mobile-app.modules.weather` – Wetter
+
+- **Route / Typ / Owner:** `/app-configuration/modules/weather`, Detail, Plugin `weather`. Die Module `app` und `weather` müssen zugewiesen sein.
+- **Bedienung (Deutsch):** Im Reiter „Unwetterwarnungen“ schaltet „Unwetterwarnungen anzeigen“ die amtlichen Warnungen in der App ein oder aus; „Nicht festgelegt“ bedeutet App-Standard. Im Reiter „Wassertemperatur“ werden die HTTPS-Adresse des Messdienstes und ein optionaler Zugangsschlüssel gepflegt. Der Schlüssel wird nie angezeigt: „Schlüssel ersetzen“ öffnet ein Passwortfeld, „Schlüssel entfernen“ fragt nach. Eine neue Adresse verlangt einen neuen Schlüssel, wenn einer hinterlegt ist. Leeren der Adresse entfernt Adresse und Schlüssel. Vor dem Speichern einer neuen Adresse oder eines neuen Schlüssels ruft Studio den Messdienst einmal ab; schlägt das fehl, wird nichts gespeichert.
+- **Ältere App-Versionen:** Eine ältere Variante ist zunächst nur lesbar. „Diese Version bearbeiten“ schaltet sie frei; das Speichern fragt nach. Einstellungen, die erst ab einer neueren App wirken, sind in Varianten davor gesperrt und tragen einen Hinweis.
+- **Instructions (English):** Use the weather alerts switch and the water temperature address and key. The key is never shown; replace or remove it explicitly. Saving a new address or key is checked against the service first.
+- **Berechtigung:** `weather.appConfiguration.read` zum Ansehen, zusätzlich `weather.appConfiguration.update` zum Speichern. Ohne Schreibrecht heißt die Seite „Wetter ansehen“.
+
 ## `application-workspace.overview` – Anwendungen
 
 - **Route / Typ / Owner:** `/plugins/application-workspace`, Übersicht, Plugin `application-workspace`.

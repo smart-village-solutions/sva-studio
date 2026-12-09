@@ -14,6 +14,10 @@
     "./server": {
       "types": "./dist/index.server.d.ts",
       "default": "./dist/index.server.js"
+    },
+    "./app-configuration": {
+      "types": "./dist/app-configuration-contract.d.ts",
+      "default": "./dist/app-configuration-contract.js"
     }
   },
   "dependencies": {

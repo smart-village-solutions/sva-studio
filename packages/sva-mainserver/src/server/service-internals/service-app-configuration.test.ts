@@ -1,4 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const fetchPublicHttps = vi.hoisted(() => vi.fn());
+const logCalls = vi.hoisted(() => [] as unknown[][]);
+vi.mock('@sva/server-runtime', () => ({
+  fetchPublicHttps,
+  createSdkLogger: () => {
+    const record = (...args: unknown[]) => logCalls.push(args);
+    return { debug: record, info: record, warn: record, error: record };
+  },
+}));
+
 import { createAppConfigurationService } from './service-app-configuration.js';
 
 const raw = '{"appDesignSystem":{"serviceTiles":{"numberOfLines":2}},"foreign":9007199254740993}';
@@ -18,9 +29,10 @@ const command = {
     alternativeLocation: { state: 'missing' },
     tileTitleLines: { state: 'value', value: 2 },
   } as const,
-  changes: { tileTitleLines: 4 },
+  changes: { tileTitleLines: { set: 4 } },
 };
 const connection = { instanceId: 'sandbox', keycloakSubject: 'user' };
+const access = { documents: ['globalSettings'] };
 
 const setup = () => {
   const execute = vi.fn();
@@ -38,7 +50,7 @@ describe('App configuration Mainserver transport', () => {
       .mockResolvedValueOnce({ staticContent: record })
       .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
       .mockResolvedValueOnce({ staticContent: { ...record, revision: 'r2', content: updated } });
-    const result = await service.saveAppConfiguration(connection, command);
+    const result = await service.saveAppConfiguration(connection, command, access);
     expect(result).toMatchObject({
       status: 'saved',
       document: { revision: 'r2', name: 'globalSettings' },
@@ -64,7 +76,7 @@ describe('App configuration Mainserver transport', () => {
       .mockResolvedValueOnce({ staticContent: record })
       .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
       .mockResolvedValueOnce({ staticContent: record });
-    expect(await service.saveAppConfiguration(connection, command)).toEqual({
+    expect(await service.saveAppConfiguration(connection, command, access)).toEqual({
       status: 'unconfirmed',
     });
     expect(execute).toHaveBeenCalledTimes(3);
@@ -79,7 +91,7 @@ describe('App configuration Mainserver transport', () => {
         revision: 'r2',
       },
     });
-    expect(await service.saveAppConfiguration(connection, command)).toMatchObject({
+    expect(await service.saveAppConfiguration(connection, command, access)).toMatchObject({
       status: 'review',
       conflicts: ['tileTitleLines'],
     });
@@ -100,7 +112,7 @@ describe('App configuration Mainserver transport', () => {
           revision: 'r2',
         },
       });
-    expect(await service.saveAppConfiguration(connection, command)).toMatchObject({
+    expect(await service.saveAppConfiguration(connection, command, access)).toMatchObject({
       status: 'review',
       conflicts: ['tileTitleLines'],
       document: { revision: 'r2' },
@@ -113,9 +125,88 @@ describe('App configuration Mainserver transport', () => {
     execute
       .mockResolvedValueOnce({ staticContent: record })
       .mockRejectedValueOnce(new Error('timeout'));
-    expect(await service.saveAppConfiguration(connection, command)).toEqual({
+    expect(await service.saveAppConfiguration(connection, command, access)).toEqual({
       status: 'unconfirmed',
     });
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('App configuration secrets', () => {
+  const secret = 'water-secret-value';
+  const withSecret = {
+    ...record,
+    content: `{"settings":{"waterTemperature":{"serverUrl":"https://water.example","authSecret":"${secret}"}}}`,
+  };
+  const replace = {
+    id: record.id,
+    baselineRevision: 'r1',
+    baseline: {
+      waterTemperatureUrl: { state: 'value', value: 'https://water.example' },
+      waterTemperatureSecret: { state: 'set' },
+    } as const,
+    changes: { waterTemperatureSecret: { set: 'replacement-secret' } },
+  };
+
+  it('never returns the secret value when reading', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: withSecret });
+    const document = await service.getAppConfiguration(connection, record.id, access);
+    expect(document?.fields?.waterTemperatureSecret).toEqual({ state: 'set' });
+    expect(JSON.stringify(document)).not.toContain(secret);
+  });
+
+  it('never returns the secret value after saving or on conflicts', async () => {
+    const { execute, service } = setup();
+    const after = withSecret.content.replace(secret, 'replacement-secret');
+    fetchPublicHttps.mockResolvedValueOnce({ ok: true, status: 200, body: null });
+    execute
+      .mockResolvedValueOnce({ staticContent: withSecret })
+      .mockResolvedValueOnce({ staticContents: [withSecret] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
+      .mockResolvedValueOnce({ staticContent: { ...withSecret, revision: 'r2', content: after } });
+    const saved = await service.saveAppConfiguration(connection, replace, access);
+    expect(saved.status).toBe('saved');
+    expect(JSON.stringify(saved)).not.toContain('replacement-secret');
+
+    execute
+      .mockResolvedValueOnce({ staticContent: { ...withSecret, revision: 'r3' } })
+      .mockResolvedValueOnce({ staticContents: [withSecret] });
+    const review = await service.saveAppConfiguration(connection, replace, access);
+    expect(review).toMatchObject({ status: 'review', conflicts: ['waterTemperatureSecret'] });
+    expect(JSON.stringify(review)).not.toContain(secret);
+  });
+
+  it('keeps the secret out of results and logs when the check throws or the write fails', async () => {
+    const { execute, service } = setup();
+    fetchPublicHttps.mockRejectedValueOnce(new Error(`connect failed replacement-secret`));
+    execute
+      .mockResolvedValueOnce({ staticContent: withSecret })
+      .mockResolvedValueOnce({ staticContents: [withSecret] });
+    const checked = await service.saveAppConfiguration(connection, replace, access);
+    expect(checked).toEqual({ status: 'rejected', reason: 'checkFailed' });
+
+    fetchPublicHttps.mockResolvedValueOnce({ ok: true, status: 200, body: null });
+    execute
+      .mockResolvedValueOnce({ staticContent: withSecret })
+      .mockResolvedValueOnce({ staticContents: [withSecret] })
+      .mockRejectedValueOnce(new Error('write failed'))
+      .mockRejectedValueOnce(new Error('read failed'));
+    const written = await service.saveAppConfiguration(connection, replace, access);
+    expect(written).toEqual({ status: 'unconfirmed' });
+    for (const output of [checked, written, ...logCalls])
+      expect(JSON.stringify(output)).not.toMatch(/replacement-secret|water-secret-value/u);
+  });
+
+  it('does not write when the water temperature service check fails', async () => {
+    const { execute, service } = setup();
+    fetchPublicHttps.mockResolvedValueOnce({ ok: false, status: 401, body: null });
+    execute
+      .mockResolvedValueOnce({ staticContent: withSecret })
+      .mockResolvedValueOnce({ staticContents: [withSecret] });
+    const result = await service.saveAppConfiguration(connection, replace, access);
+    expect(result).toEqual({ status: 'rejected', reason: 'checkFailed' });
+    expect(JSON.stringify(result)).not.toContain('replacement-secret');
     expect(execute).toHaveBeenCalledTimes(2);
   });
 });
@@ -138,7 +229,7 @@ describe('App configuration variant transport', () => {
       .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: '3' } })
       .mockResolvedValueOnce({ staticContent: { ...source, id: '3', version: '2.1.0' } });
 
-    const result = await service.changeAppConfigurationVariant(connection, create);
+    const result = await service.changeAppConfigurationVariant(connection, create, access);
     expect(result).toMatchObject({ status: 'created', document: { id: '3', version: '2.1.0' } });
     expect(result.status === 'created' && result.document).not.toHaveProperty('content');
     expect(execute.mock.calls[2]?.[0]).toMatchObject({
@@ -163,10 +254,10 @@ describe('App configuration variant transport', () => {
       .mockResolvedValueOnce({
         staticContents: [source, { ...source, id: '3', version: create.version }],
       });
-    expect(await service.changeAppConfigurationVariant(connection, create)).toEqual({
+    expect(await service.changeAppConfigurationVariant(connection, create, access)).toEqual({
       status: 'unconfirmed',
     });
-    expect(await service.changeAppConfigurationVariant(connection, create)).toEqual({
+    expect(await service.changeAppConfigurationVariant(connection, create, access)).toEqual({
       status: 'exists',
     });
     expect(execute.mock.calls.filter(([request]) => request.allowRetry === false)).toHaveLength(1);
@@ -175,7 +266,7 @@ describe('App configuration variant transport', () => {
   it('does not write if the Mainserver would change the file name', async () => {
     const { execute, service } = setup();
     execute.mockResolvedValueOnce({ staticContent: record });
-    expect(await service.changeAppConfigurationVariant(connection, create)).toEqual({
+    expect(await service.changeAppConfigurationVariant(connection, create, access)).toEqual({
       status: 'unsupported',
     });
     expect(execute).toHaveBeenCalledTimes(1);
@@ -192,7 +283,7 @@ describe('App configuration variant transport', () => {
         staticContents: [{ ...source, id: '3', name: 'globalSettings', version: existing }],
       });
     expect(
-      await service.changeAppConfigurationVariant(connection, { ...create, version: requested })
+      await service.changeAppConfigurationVariant(connection, { ...create, version: requested }, access)
     ).toEqual({ status: 'exists' });
     expect(execute).toHaveBeenCalledTimes(2);
   });
@@ -202,7 +293,7 @@ describe('App configuration variant transport', () => {
     async (command) => {
       const { execute, service } = setup();
       execute.mockResolvedValueOnce({ staticContent: { ...source, revision: 'r2' } });
-      expect(await service.changeAppConfigurationVariant(connection, command)).toEqual({
+      expect(await service.changeAppConfigurationVariant(connection, command, access)).toEqual({
         status: 'stale',
       });
       expect(execute).toHaveBeenCalledTimes(1);
@@ -218,7 +309,7 @@ describe('App configuration variant transport', () => {
       .mockResolvedValueOnce({ staticContent: source })
       .mockResolvedValueOnce({ destroyRecord: { id: Number(source.id), statusCode: 200 } })
       .mockResolvedValueOnce({ staticContent: after });
-    expect(await service.changeAppConfigurationVariant(connection, remove)).toEqual({ status });
+    expect(await service.changeAppConfigurationVariant(connection, remove, access)).toEqual({ status });
     expect(execute.mock.calls[1]?.[0]).toMatchObject({
       allowRetry: false,
       operationName: 'SvaMainserverDeleteStaticJson',
@@ -228,6 +319,106 @@ describe('App configuration variant transport', () => {
     expect(execute.mock.calls[2]?.[0]).toMatchObject({
       operationName: 'SvaMainserverStaticJsonById',
       variables: { id: source.id },
+    });
+  });
+});
+
+describe('App configuration module contract', () => {
+  const voucher = { ...record, id: '9', name: 'voucherHome' };
+  const weather = {
+    ...record,
+    content: '{"settings":{"weather":{"showAlerts":false}}}',
+  };
+  const alerts = {
+    id: record.id,
+    baselineRevision: 'r1',
+    baseline: { weatherAlerts: { state: 'value', value: false } } as const,
+    changes: { weatherAlerts: { set: true } },
+  };
+
+  it('lists only files of readable document types, ignoring the case of their names', async () => {
+    const { execute, service } = setup();
+    const lower = { ...record, id: '4', name: 'globalsettings' };
+    execute.mockResolvedValueOnce({ staticContents: [record, lower, voucher] });
+    expect(
+      (await service.listAppConfiguration(connection, access)).map(({ id }) => id)
+    ).toEqual(['2', '4']);
+  });
+
+  it('rejects reading, saving or copying a file of another document type', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValue({ staticContent: voucher });
+    const foreign = { status: 'rejected', reason: 'foreignDocument' };
+    expect(await service.getAppConfiguration(connection, voucher.id, access)).toEqual(foreign);
+    expect(
+      await service.saveAppConfiguration(connection, { ...command, id: voucher.id }, access)
+    ).toEqual(foreign);
+    expect(
+      await service.changeAppConfigurationVariant(
+        connection,
+        { operation: 'delete', id: voucher.id, revision: 'r1' },
+        access
+      )
+    ).toEqual(foreign);
+    expect(execute.mock.calls.every(([request]) => request.allowRetry !== false)).toBe(true);
+  });
+
+  it('rejects a file the caller may not read at all', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: record });
+    expect(await service.getAppConfiguration(connection, record.id, { documents: [] })).toEqual({
+      status: 'rejected',
+      reason: 'foreignDocument',
+    });
+  });
+
+  it('answers an invalid changed value without reading or writing', async () => {
+    const { execute, service } = setup();
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        { ...command, changes: { tileTitleLines: { set: 0 } } },
+        access
+      )
+    ).toEqual({ status: 'invalid', errors: [{ field: 'tileTitleLines', code: 'invalidValue' }] });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects a change below the minimum app version of the selected variant', async () => {
+    const { execute, service } = setup();
+    const older = { ...weather, version: '3.0.0' };
+    execute
+      .mockResolvedValueOnce({ staticContent: older })
+      .mockResolvedValueOnce({ staticContents: [older, { ...older, id: '5', version: '4.0.0' }] });
+    expect(await service.saveAppConfiguration(connection, alerts, access)).toEqual({
+      status: 'rejected',
+      reason: 'belowMinAppVersion',
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes a field that takes effect only partly in the selected variant', async () => {
+    const { execute, service } = setup();
+    const newest = { ...weather, version: '4.0.0' };
+    const after = newest.content.replace('false', 'true');
+    execute
+      .mockResolvedValueOnce({ staticContent: newest })
+      .mockResolvedValueOnce({ staticContents: [newest] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
+      .mockResolvedValueOnce({ staticContent: { ...newest, revision: 'r2', content: after } });
+    expect(await service.saveAppConfiguration(connection, alerts, access)).toMatchObject({
+      status: 'saved',
+    });
+  });
+
+  it('rejects changes when the version numbers of the file are unreadable', async () => {
+    const { execute, service } = setup();
+    execute
+      .mockResolvedValueOnce({ staticContent: weather })
+      .mockResolvedValueOnce({ staticContents: [weather, { ...weather, id: '5', version: 'v3' }] });
+    expect(await service.saveAppConfiguration(connection, alerts, access)).toEqual({
+      status: 'rejected',
+      reason: 'belowMinAppVersion',
     });
   });
 });

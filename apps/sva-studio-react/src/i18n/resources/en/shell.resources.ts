@@ -219,7 +219,7 @@ export const shellENResources = {
     account: 'My Account',
     interfaces: 'Interfaces',
     wasteManagement: 'Waste management',
-    modules: 'Modules',
+    modules: 'Packages',
     monitoring: 'Monitoring',
     community: 'User community',
     help: 'Help',

@@ -87,9 +87,62 @@ describe('Application workspace JSON settings', () => {
         data: expect.objectContaining({
           id: '10',
           reviewedRevision: 'new',
-          changes: { tileTitleLines: 4 },
+          changes: { tileTitleLines: { set: 4 } },
           choices: { tileTitleLines: 'studio' },
         }),
+      })
+    );
+  });
+
+  it('marks the line count when the server rejects it', async () => {
+    state.read
+      .mockResolvedValueOnce({ ok: true, data: [row] })
+      .mockResolvedValueOnce({ ok: true, data: documentFor('old', 2) });
+    state.save.mockResolvedValueOnce({
+      ok: true,
+      data: { status: 'invalid', errors: [{ field: 'tileTitleLines', code: 'invalidValue' }] },
+    });
+    render(<AppConfigurationEditor />);
+    await screen.findByRole('option', { name: 'globalSettings' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'JSON-Datei' }), {
+      target: { value: row.name },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: row.id },
+    });
+    fireEvent.change(await screen.findByRole('spinbutton', { name: /Kacheltitel/ }), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Im Mainserver speichern' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('spinbutton', { name: /Kacheltitel/ }).getAttribute('aria-invalid')
+      ).toBe('true')
+    );
+  });
+
+  it('saves another field while a stored line count is outside the bounds', async () => {
+    state.read
+      .mockResolvedValueOnce({ ok: true, data: [row] })
+      .mockResolvedValueOnce({ ok: true, data: documentFor('old', 0) });
+    state.save.mockResolvedValueOnce({
+      ok: true,
+      data: { status: 'saved', document: documentFor('saved', 0) },
+    });
+    render(<AppConfigurationEditor />);
+    await screen.findByRole('option', { name: 'globalSettings' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'JSON-Datei' }), {
+      target: { value: row.name },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: row.id },
+    });
+    const location = await screen.findByRole('combobox', { name: /Alternative Standortwahl/ });
+    fireEvent.change(location, { target: { value: 'true' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Im Mainserver speichern' }));
+    await waitFor(() =>
+      expect(state.save).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({ changes: { alternativeLocation: { set: true } } }),
       })
     );
   });

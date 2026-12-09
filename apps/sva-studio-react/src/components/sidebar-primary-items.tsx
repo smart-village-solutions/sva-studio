@@ -1,5 +1,6 @@
 import {
   IconAppWindow,
+  IconApps,
   IconFileText as IconArticle,
   IconTags as IconCategory,
   IconDeviceMobile,
@@ -12,7 +13,11 @@ import {
   IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
-import { appConfigurationReadAccess } from '../lib/app-configuration-access';
+import {
+  appConfigurationReadAccess,
+  appModuleAccess,
+  appModuleIds,
+} from '../lib/app-configuration-access';
 import { t } from '../i18n';
 import {
   resolveContentRoutePrefix,
@@ -129,21 +134,33 @@ const groupPluginApplications = (
 };
 
 const buildAppConfigurationItems = ({ user, decideAccess }: SidebarAccess): SidebarLeafItem[] => {
-  if (
-    !user?.instanceId ||
-    !isModuleAssignedToUser('app', user) ||
-    decideAccess(appConfigurationReadAccess).status !== 'allowed'
-  ) {
-    return [];
-  }
+  if (!user?.instanceId || !isModuleAssignedToUser('app', user)) return [];
+  const allowed = (requirement: Parameters<SidebarAccess['decideAccess']>[0]) =>
+    decideAccess(requirement).status === 'allowed';
   return [
-    {
-      kind: 'link',
-      id: 'app-configuration',
-      to: '/app-configuration',
-      label: t('interfaces.appConfiguration.title'),
-      icon: IconSettings,
-    },
+    ...(allowed(appConfigurationReadAccess)
+      ? [
+          {
+            kind: 'link' as const,
+            id: 'app-configuration',
+            to: '/app-configuration',
+            label: t('interfaces.appConfiguration.title'),
+            icon: IconSettings,
+          },
+        ]
+      : []),
+    // Reachable with the read right of any app module (module contract, decision 4).
+    ...(appModuleIds.some((moduleId) => allowed(appModuleAccess(moduleId).read))
+      ? [
+          {
+            kind: 'link' as const,
+            id: 'app-modules',
+            to: '/app-configuration/modules',
+            label: t('interfaces.appConfiguration.modules.navigation'),
+            icon: IconApps,
+          },
+        ]
+      : []),
   ];
 };
 

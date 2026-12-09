@@ -224,6 +224,8 @@ const bindingKeys = [
   'categories',
   'appTexts',
   'appConfiguration',
+  'appModules',
+  'appModuleWeather',
   'adminAppTranslations',
   'interfaces',
   'help',
@@ -1336,7 +1338,8 @@ describe('app.routes', () => {
     const checkAccess = (
       path: string,
       assignedModules: string[],
-      withConfigurationAccess = false
+      withConfigurationAccess = false,
+      extraPermissions: string[] = []
     ) => {
       const route = routes.find((route) => route.path === path)!;
       return route.beforeLoad?.({
@@ -1349,6 +1352,7 @@ describe('app.routes', () => {
                 'app-texts.catalog.read',
                 'app-translations.catalog.read',
                 ...(withConfigurationAccess ? ['application-workspace.settings.read'] : []),
+                ...extraPermissions,
               ],
               assignedModules,
             }),
@@ -1374,6 +1378,21 @@ describe('app.routes', () => {
     await expect(
       checkAccess('/app-configuration', ['app', 'application-workspace'], true)
     ).resolves.toBeUndefined();
+    const weatherRead = ['weather.appConfiguration.read'];
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, weatherRead)
+    ).resolves.toBeUndefined();
+    await expect(checkAccess('/app-configuration/modules', ['app'], true)).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app', 'weather'], false, weatherRead)
+    ).resolves.toBeUndefined();
+    // Direct call without the read right or with the weather plugin inactive.
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app', 'weather'], true)
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app'], false, weatherRead)
+    ).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])
     ).rejects.toMatchObject({

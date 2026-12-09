@@ -1,0 +1,77 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppModulesArea } from './-app-versions';
+import { AppModulesPage } from './-modules-page';
+
+const state = vi.hoisted(() => ({ read: vi.fn(), allowed: new Set<string>() }));
+vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock('@tanstack/react-router', () => ({
+  useRouterState: ({ select }: { select: (s: unknown) => string }) =>
+    select({ location: { pathname: '/app-configuration/modules' } }),
+  Link: ({ children, to, className }: { children: React.ReactNode; to: string; className?: string }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('../../lib/app-configuration-sync-api', () => ({ readAppConfiguration: state.read }));
+vi.mock('../../providers/auth-provider', () => ({
+  useAuth: () => ({ user: { id: 'user', instanceId: 'sandbox' } }),
+}));
+vi.mock('../../hooks/use-organization-context', () => ({
+  useOrganizationContext: () => ({ context: { activeOrganizationId: 'org' } }),
+}));
+vi.mock('../../providers/effective-access-provider', () => ({
+  useEffectiveAccess: () => ({
+    decide: (requirement: { actions: { values: string[] } }) => ({
+      status: requirement.actions.values.every((action) => state.allowed.has(action))
+        ? 'allowed'
+        : 'denied',
+    }),
+  }),
+}));
+
+const renderPage = () =>
+  render(
+    <AppModulesArea>
+      <AppModulesPage />
+    </AppModulesArea>
+  );
+
+beforeEach(() => {
+  state.read.mockResolvedValue({
+    ok: true,
+    data: [{ id: '4', name: 'globalSettings', version: '4.1.0', updatedAt: '2026-12-01T00:00:00Z' }],
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  state.allowed.clear();
+});
+
+describe('App modules overview', () => {
+  it('shows the weather tile in its group with the version selector for weather readers', async () => {
+    state.allowed.add('weather.appConfiguration.read');
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Module' })).toBeTruthy();
+    const group = screen.getByRole('heading', { level: 2, name: 'Alltag und Service (1)' });
+    expect(group).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^Inhalte/ })).toBeNull();
+    const tile = screen.getByRole('link', { name: /Wetter/ });
+    expect(tile.getAttribute('href')).toBe('/app-configuration/modules/weather');
+    expect(tile.textContent).toContain('Unwetterwarnungen und Wassertemperatur');
+    expect(await screen.findByRole('combobox', { name: 'App-Version' })).toBeTruthy();
+    expect(screen.getByText('Aktuelle Version')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Diese Version bearbeiten' })).toBeNull();
+  });
+
+  it('hides tiles and the selector without a module or globalSettings read right', () => {
+    state.allowed.add('news.appConfiguration.read');
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'App-Version' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Kein App-Modul verfügbar');
+  });
+});

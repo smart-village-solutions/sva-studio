@@ -60,8 +60,9 @@ const command: AppConfigurationSave = {
   id: '42',
   baselineRevision: 'r1',
   baseline: { alternativeLocation: { state: 'missing' }, tileTitleLines: { state: 'missing' } },
-  changes: { tileTitleLines: 4 },
+  changes: { tileTitleLines: { set: 4 } },
 };
+const access = { documents: ['globalSettings'] };
 const request = new Request('https://studio.example/_server/unit', {
   method: 'POST',
   headers: { origin: 'https://studio.example', 'x-tsr-serverfn': 'true' },
@@ -84,15 +85,13 @@ beforeEach(() => {
   state.save.mockResolvedValue({ status: 'unsupported' });
 });
 describe('App configuration host write authorization', () => {
-  it.each(['session', 'module', 'read', 'update', 'CSRF'] as const)(
+  it.each(['session', 'module', 'read', 'CSRF'] as const)(
     'rejects writes without %s',
     async (missing) => {
       if (missing === 'session') state.authenticated = false;
       if (missing === 'module') state.plugin.mockResolvedValue({ allowed: false });
       if (missing === 'read')
         state.permissions.mockResolvedValue({ ok: true, permissions: [permission('update')] });
-      if (missing === 'update')
-        state.permissions.mockResolvedValue({ ok: true, permissions: [permission('read')] });
 
       const input =
         missing === 'CSRF'
@@ -105,6 +104,15 @@ describe('App configuration host write authorization', () => {
       expect(state.save).not.toHaveBeenCalled();
     }
   );
+
+  it('rejects a change without the update right of its field', async () => {
+    state.permissions.mockResolvedValue({ ok: true, permissions: [permission('read')] });
+    expect(await saveAppConfiguration(request, command)).toEqual({
+      ok: true,
+      data: { status: 'rejected', reason: 'forbiddenField' },
+    });
+    expect(state.save).not.toHaveBeenCalled();
+  });
 
   it('binds the write to the authenticated actor, workspace and organization', async () => {
     expect(await saveAction({ data: command })).toEqual({
@@ -122,7 +130,8 @@ describe('App configuration host write authorization', () => {
         keycloakSubject: 'editor',
         activeOrganizationId: 'org',
       },
-      command
+      command,
+      access
     );
   });
 });
@@ -162,7 +171,8 @@ describe('App configuration variant authorization', () => {
     );
     expect(state.changeVariant).toHaveBeenCalledWith(
       { instanceId: 'sandbox', keycloakSubject: 'editor', activeOrganizationId: 'org' },
-      deletion
+      deletion,
+      access
     );
   });
 });
@@ -179,7 +189,7 @@ describe('App configuration read endpoints', () => {
     state.permissions.mockResolvedValue({ ok: true, permissions: [permission('read')] });
 
     expect(await readAction({ data: {} })).toEqual({ ok: true, data: [] });
-    expect(state.list).toHaveBeenCalledWith(session);
+    expect(state.list).toHaveBeenCalledWith(session, access);
     expect(state.setResponseHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
     expect(state.lock).not.toHaveBeenCalled();
   });
@@ -190,7 +200,7 @@ describe('App configuration read endpoints', () => {
     await expect(readAction({ data: { id: 'invalid' } })).rejects.toThrow();
     expect(state.read).not.toHaveBeenCalled();
     expect(await readAction({ data: { id: '42' } })).toEqual({ ok: true, data: null });
-    expect(state.read).toHaveBeenCalledWith(session, '42');
+    expect(state.read).toHaveBeenCalledWith(session, '42', access);
   });
 
   it('reports an unavailable permission check without calling the Mainserver', async () => {
@@ -198,5 +208,129 @@ describe('App configuration read endpoints', () => {
 
     expect(await readAction({ data: {} })).toEqual({ ok: false, error: 'failed' });
     expect(state.list).not.toHaveBeenCalled();
+  });
+});
+
+describe('App configuration field scopes', () => {
+  const weather = (operation: 'read' | 'update') => ({
+    action: 'weather.appConfiguration.' + operation,
+    resourceType: 'weather.appConfiguration',
+    accessScope: 'all',
+  });
+  const grant = (...permissions: ReturnType<typeof weather>[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const document = {
+    id: '42',
+    name: 'globalSettings',
+    version: null,
+    updatedAt: '2026-12-01',
+    revision: 'r1',
+    canCopy: false,
+    fields: {
+      alternativeLocation: { state: 'missing' },
+      tileTitleLines: { state: 'value', value: 2 },
+      weatherAlerts: { state: 'value', value: true },
+      waterTemperatureUrl: { state: 'missing' },
+      waterTemperatureSecret: { state: 'set' },
+    },
+  } as const;
+  const weatherCommand: AppConfigurationSave = {
+    id: '42',
+    baselineRevision: 'r1',
+    baseline: { weatherAlerts: { state: 'missing' } },
+    changes: { weatherAlerts: { set: true } },
+  };
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+
+  it('hides weather fields from general settings rights', async () => {
+    state.read.mockResolvedValue(document);
+    expect(await readAction({ data: { id: '42' } })).toEqual({
+      ok: true,
+      data: {
+        ...document,
+        fields: {
+          alternativeLocation: { state: 'missing' },
+          tileTitleLines: document.fields.tileTitleLines,
+        },
+      },
+    });
+    expect(await saveAppConfiguration(request, weatherCommand)).toEqual(
+      rejected('forbiddenField')
+    );
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('shows only weather fields with the weather read right and refuses saving', async () => {
+    grant(weather('read'));
+    state.read.mockResolvedValue(document);
+    const result = await readAction({ data: { id: '42' } });
+    expect(
+      result.ok && result.data && !Array.isArray(result.data) && 'fields' in result.data
+        ? result.data.fields
+        : undefined
+    ).toEqual({
+      weatherAlerts: document.fields.weatherAlerts,
+      waterTemperatureUrl: document.fields.waterTemperatureUrl,
+      waterTemperatureSecret: document.fields.waterTemperatureSecret,
+    });
+    expect(await saveAppConfiguration(request, weatherCommand)).toEqual(
+      rejected('forbiddenField')
+    );
+  });
+
+  it('lets weather rights change only weather fields and strips other fields from results', async () => {
+    grant(weather('read'), weather('update'));
+    state.save.mockResolvedValue({ status: 'review', document, conflicts: ['weatherAlerts'] });
+    const result = await saveAppConfiguration(request, weatherCommand);
+    expect(
+      result.ok && result.data.status === 'review' && Object.keys(result.data.document.fields!)
+    ).toEqual(['weatherAlerts', 'waterTemperatureUrl', 'waterTemperatureSecret']);
+  });
+
+  it.each([
+    [
+      'a field outside the scope',
+      { ...weatherCommand, changes: { weatherAlerts: { set: true }, tileTitleLines: { set: 3 } } },
+    ],
+    [
+      'a conflict decision outside the scope',
+      { ...weatherCommand, choices: { tileTitleLines: 'studio' } } as AppConfigurationSave,
+    ],
+    [
+      'a baseline field outside the scope',
+      {
+        ...weatherCommand,
+        baseline: { ...weatherCommand.baseline, tileTitleLines: { state: 'missing' } },
+      } as AppConfigurationSave,
+    ],
+  ])('rejects a mixed request with %s completely', async (_case, mixed) => {
+    grant(weather('read'), weather('update'));
+    expect(await saveAppConfiguration(request, mixed)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('lists and opens only files of document types with a readable field', async () => {
+    grant(weather('read'));
+    state.list.mockResolvedValue([]);
+    await readAction({ data: {} });
+    expect(state.list).toHaveBeenCalledWith(expect.anything(), access);
+    state.plugin.mockResolvedValue({ allowed: false });
+    await expect(readAction({ data: {} })).resolves.toEqual({ ok: false, error: 'denied' });
+  });
+
+  it('checks weather rights only when the weather module is active for the tenant', async () => {
+    grant(weather('read'), weather('update'));
+    state.plugin.mockImplementation(async (_instance: string, pluginId: string) => ({
+      allowed: pluginId !== 'weather',
+    }));
+    state.permissions.mockResolvedValue({
+      ok: true,
+      permissions: [permission('read'), weather('read'), weather('update')],
+    });
+    expect(await saveAppConfiguration(request, weatherCommand)).toEqual(
+      rejected('pluginInactive')
+    );
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.plugin).toHaveBeenCalledWith('sandbox', 'weather');
   });
 });

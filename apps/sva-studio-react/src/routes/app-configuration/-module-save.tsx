@@ -1,0 +1,123 @@
+import React from 'react';
+import { Card, CardTitle, Select, StudioField, StudioNotice } from '@sva/studio-ui-react';
+import type { AppConfigurationFields, AppConfigurationSave, AppConfigurationSyncResult } from '@sva/sva-mainserver';
+import { text } from './-module-page';
+
+type FieldName = keyof AppConfigurationFields;
+
+/** One differing field of a conflict: what was loaded, what I changed, what the Mainserver has. */
+export type ConflictRow = {
+  field: FieldName;
+  label: string;
+  loaded: string;
+  mine: string;
+  mainserver: string;
+  help?: string;
+};
+
+/** Frame 04: error notice and the card „Abweichende Felder“ with one choice per field. */
+export function ConflictCard({
+  rows,
+  choices,
+  choose,
+  title,
+}: {
+  rows: ConflictRow[];
+  choices: AppConfigurationSave['choices'];
+  choose: (field: FieldName, value: 'studio' | 'mainserver' | undefined) => void;
+  title: string;
+}) {
+  // The revision changed, but nothing contradicts the editor's changes: only confirm.
+  if (rows.length === 0)
+    return (
+      <StudioNotice tone="warning" role="alert" title={text('common.conflict.revisionTitle')}>
+        {text('common.conflict.revisionText')}
+      </StudioNotice>
+    );
+  return (
+    <>
+      <StudioNotice tone="error" role="alert" title={title}>
+        {text('common.conflict.description')}
+      </StudioNotice>
+      <Card className="space-y-4 p-6">
+        <div className="space-y-1">
+          <CardTitle className="text-xl">{text('common.conflict.fieldsTitle')}</CardTitle>
+          {rows.map((row) => (
+            <p key={row.field} className="text-muted-foreground">
+              {text('common.conflict.summary', {
+                field: row.label,
+                loaded: row.loaded,
+                mine: row.mine,
+                mainserver: row.mainserver,
+              })}
+            </p>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-6">
+          {rows.map((row) => (
+            <StudioField
+              key={row.field}
+              id={`conflict-${row.field}`}
+              label={text('common.conflict.question', { field: row.label })}
+              description={
+                row.help ??
+                text('common.conflict.choiceHelp', { mine: row.mine, mainserver: row.mainserver })
+              }
+              className="w-full max-w-[240px]"
+            >
+              <Select
+                id={`conflict-${row.field}`}
+                value={choices?.[row.field] ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  choose(row.field, value === 'studio' || value === 'mainserver' ? value : undefined);
+                }}
+              >
+                <option value="">{text('common.conflict.choose')}</option>
+                <option value="studio">{text('common.conflict.keepMine')}</option>
+                <option value="mainserver">{text('common.conflict.keepMainserver')}</option>
+              </Select>
+            </StudioField>
+          ))}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+/** Save bar: status line, optional result notice and the primary action when usable. */
+export function SaveBar({
+  status,
+  notice,
+  action,
+}: {
+  status: string;
+  notice?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-2 rounded-xl border border-border bg-card p-6">
+      {notice}
+      <p role="status" className="text-base text-muted-foreground">
+        {status}
+      </p>
+      {action ? <div className="flex flex-wrap justify-end gap-2">{action}</div> : null}
+    </section>
+  );
+}
+
+/** Feedback text for a result that did not save. */
+export const failureText = (
+  result: Exclude<AppConfigurationSyncResult, { status: 'saved' | 'review' }>
+) => {
+  switch (result.status) {
+    case 'rejected':
+      return text(`common.rejected.${result.reason}`);
+    case 'invalid':
+      return text('common.invalid');
+    case 'missing':
+      return text('variantMissing');
+    default:
+      return text(result.status);
+  }
+};

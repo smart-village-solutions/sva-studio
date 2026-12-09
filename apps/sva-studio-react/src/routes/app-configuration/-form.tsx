@@ -8,6 +8,7 @@ import type {
 } from '@sva/sva-mainserver';
 import { saveAppConfiguration } from '../../lib/app-configuration-sync-api';
 import { t } from '../../i18n';
+import { failureText } from './-module-save';
 
 const text = (key: string) => t(`interfaces.appConfiguration.${key}`);
 type Field = keyof AppConfigurationFields;
@@ -22,8 +23,8 @@ const display = (field: AppConfigurationFields[Field] | undefined) =>
     : text(field?.state ?? 'missing');
 
 const initialValues = (f: AppConfigurationFields | null) => ({
-  location: f?.alternativeLocation.state === 'value' ? String(f.alternativeLocation.value) : '',
-  lines: f?.tileTitleLines.state === 'value' ? String(f.tileTitleLines.value) : '',
+  location: f?.alternativeLocation?.state === 'value' ? String(f.alternativeLocation.value) : '',
+  lines: f?.tileTitleLines?.state === 'value' ? String(f.tileTitleLines.value) : '',
 });
 
 const changedValues = (
@@ -31,12 +32,25 @@ const changedValues = (
   initial: ReturnType<typeof initialValues>
 ): AppConfigurationSave['changes'] => ({
   ...(draft.location !== initial.location
-    ? { alternativeLocation: draft.location === '' ? null : draft.location === 'true' }
+    ? {
+        alternativeLocation:
+          draft.location === '' ? { remove: true } : { set: draft.location === 'true' },
+      }
     : {}),
   ...(draft.lines !== initial.lines
-    ? { tileTitleLines: draft.lines === '' ? null : Number(draft.lines) }
+    ? { tileTitleLines: draft.lines === '' ? { remove: true } : { set: Number(draft.lines) } }
     : {}),
 });
+
+/**
+ * Only a changed value is checked: a stored value outside the bounds never blocks other fields
+ * (module contract: "unveränderter Wert außerhalb der Grenzen sperrt nicht").
+ */
+type Values = ReturnType<typeof initialValues>;
+const linesInvalid = (draft: Values, initial: Values) =>
+  draft.lines !== initial.lines &&
+  draft.lines !== '' &&
+  (!Number.isSafeInteger(Number(draft.lines)) || Number(draft.lines) <= 0);
 
 export function ConfigurationForm({
   entry,
@@ -56,6 +70,8 @@ export function ConfigurationForm({
   const [choices, setChoices] = React.useState<AppConfigurationSave['choices']>();
   const [busy, setBusy] = React.useState(false);
   const [feedback, setFeedback] = React.useState('');
+  // The server's save rule marked the line count; cleared by the next edit.
+  const [linesRejected, setLinesRejected] = React.useState(false);
   const initial = initialValues(baseline.fields);
   const dirty = draft.location !== initial.location || draft.lines !== initial.lines;
   React.useLayoutEffect(() => reportDirty(dirty), [dirty, reportDirty]);
@@ -64,10 +80,10 @@ export function ConfigurationForm({
     setReview(undefined);
     setChoices(undefined);
     setFeedback('');
+    setLinesRejected(false);
   };
   useStudioEditorLeaveGuard({ enabled: true, hasUnsavedChanges: dirty, onDiscard: discard });
-  const invalid =
-    draft.lines !== '' && (!Number.isSafeInteger(Number(draft.lines)) || Number(draft.lines) <= 0);
+  const invalid = linesRejected || linesInvalid(draft, initial);
   const changes = changedValues(draft, initial);
   const submit = async () => {
     if (!baseline.fields || !dirty || busy || invalid || !canWrite) return;
@@ -92,21 +108,25 @@ export function ConfigurationForm({
         onSaved(result.document);
         setReview(undefined);
         setChoices(undefined);
-        setFeedback('saved');
+        setFeedback(text('saved'));
       } else if (result.status === 'review') {
         setReview(result);
         setChoices(undefined);
       } else {
-        setFeedback(result.status === 'missing' ? 'variantMissing' : result.status);
+        if (result.status === 'invalid')
+          setLinesRejected(result.errors.some((error) => error.field === 'tileTitleLines'));
+        setFeedback(failureText(result));
       }
     } catch {
-      setFeedback('unconfirmed');
+      setFeedback(text('unconfirmed'));
     } finally {
       setBusy(false);
     }
   };
   return (
+    // Own checks only: the browser's `min` check would also block an unchanged stored value.
     <form
+      noValidate
       className="space-y-4 border-t pt-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -120,6 +140,7 @@ export function ConfigurationForm({
         disabled={!canWrite || busy}
         change={(next) => {
           setDraft(next);
+          setLinesRejected(false);
           setReview(undefined);
           setChoices(undefined);
         }}
@@ -150,7 +171,7 @@ export function ConfigurationForm({
           {text('discard')}
         </Button>
       </div>
-      {feedback && <p role={feedback === 'saved' ? 'status' : 'alert'}>{text(feedback)}</p>}
+      {feedback && <p role={feedback === text('saved') ? 'status' : 'alert'}>{feedback}</p>}
     </form>
   );
 }
@@ -176,12 +197,12 @@ function ConfigurationFieldInputs({
         </span>
         <Select
           value={draft.location}
-          disabled={baseline.fields?.alternativeLocation.state === 'unsupported'}
+          disabled={baseline.fields?.alternativeLocation?.state === 'unsupported'}
           onChange={(event) => change({ ...draft, location: event.target.value })}
         >
           <option value="">
             {display(
-              baseline.fields?.alternativeLocation.state === 'unsupported'
+              baseline.fields?.alternativeLocation?.state === 'unsupported'
                 ? baseline.fields.alternativeLocation
                 : undefined
             )}
@@ -200,11 +221,11 @@ function ConfigurationFieldInputs({
           step={1}
           aria-invalid={invalid}
           value={draft.lines}
-          disabled={baseline.fields?.tileTitleLines.state === 'unsupported'}
+          disabled={baseline.fields?.tileTitleLines?.state === 'unsupported'}
           onChange={(event) => change({ ...draft, lines: event.target.value })}
         />
         {invalid && <span role="alert">{text('linesError')}</span>}
-        {baseline.fields?.tileTitleLines.state === 'unsupported' && (
+        {baseline.fields?.tileTitleLines?.state === 'unsupported' && (
           <span>{text('unsupported')}</span>
         )}
       </label>
@@ -252,7 +273,9 @@ function ConflictTable({
                   <td className="p-2">
                     {edited === undefined
                       ? display(baseline.fields?.[field])
-                      : display(edited === null ? undefined : { state: 'value', value: edited })}
+                      : display(
+                          'remove' in edited ? undefined : { state: 'value', value: edited.set }
+                        )}
                   </td>
                   <td className="p-2">{display(review.document.fields?.[field])}</td>
                   <td className="p-2">

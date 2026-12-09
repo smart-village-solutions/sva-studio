@@ -57,6 +57,9 @@ vi.mock('@tanstack/react-start', () => ({
   createServerOnlyFn: (fn: () => Promise<unknown>) => fn,
 }));
 
+vi.mock('./app-configuration/-app-versions', () => ({
+  AppModulesArea: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('../components/AppShell', () => ({
   default: ({
     children,

@@ -155,6 +155,18 @@ App-Konfiguration erhält eigene Rechte je zuständigem Plugin, getrennt von den
 
 Die getrennten Fachformulare für weitere Feldgruppen und Plugins gehören zum Gesamtentwurf. Der erste Editor nutzt die vorhandenen Rechte des App-Arbeitsbereichs.
 
+### Modulseiten und Versionen im Studio
+
+Seit Dezember 2026 bearbeiten Modulseiten unter **Anwendungen → App → Module** einzelne Einstellungen mit eigenen Rechten je Plugin ([ADR-073](../adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md)). Das erste Modul ist Wetter (Plugin `weather`) mit diesen Pfaden in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Unwetterwarnungen anzeigen | `settings.weather.showAlerts` | wirkt ab App 4.0.2 |
+| Adresse des Messdienstes | `settings.waterTemperature.serverUrl` | wirkt ab App 3.0.0; HTTPS, ohne Benutzername und Passwort, höchstens 2048 Zeichen |
+| Zugangsschlüssel | `settings.waterTemperature.authSecret` | wirkt ab App 3.0.0; wird nie angezeigt; Leeren der Adresse entfernt ihn mit |
+
+Die Modulseiten wählen die Variante über den Gültigkeitsbereich der App-Versionen: Eine Variante mit Version `v` gilt für Apps ab `v` bis vor der nächsthöheren Version, die unversionierte Variante für Apps vor der niedrigsten Version und für Apps ohne Versionsangabe. Versionsnummern werden wie `Gem::Version` verglichen; doppelte Nummern sind schreibgeschützt. Ohne Auswahl gilt die neueste Variante, ältere Varianten müssen ausdrücklich freigeschaltet werden. Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
+
 ## Code-Einstiegspunkte
 
 Die Pfade sind relativ zum jeweils oben genannten Repository beziehungsweise SaaS-Worktree angegeben.

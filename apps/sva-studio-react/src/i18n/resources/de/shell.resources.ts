@@ -224,7 +224,7 @@ export const shellDEResources = {
     account: 'Mein Konto',
     interfaces: 'Schnittstellen',
     wasteManagement: 'Abfallmanagement',
-    modules: 'Module',
+    modules: 'Packages',
     monitoring: 'Monitoring',
     community: 'Anwendergemeinschaft',
     help: 'Hilfe',

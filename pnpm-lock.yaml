@@ -411,6 +411,9 @@ importers:
       '@sva/plugin-vouchers':
         specifier: workspace:*
         version: link:../../packages/plugin-vouchers
+      '@sva/plugin-weather':
+        specifier: workspace:*
+        version: link:../../packages/plugin-weather
       '@sva/routing':
         specifier: workspace:*
         version: link:../../packages/routing
@@ -1770,6 +1773,12 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@25.9.1)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(jsdom@29.1.1)(msw@2.14.6(@types/node@25.9.1)(typescript@7.0.2))(vite@8.3.5(@types/node@25.9.1)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/plugin-weather:
+    dependencies:
+      '@sva/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
 
   packages/routing:
     dependencies:

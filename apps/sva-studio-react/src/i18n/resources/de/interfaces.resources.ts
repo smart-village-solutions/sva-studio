@@ -1,77 +1,8 @@
+import { appConfigurationDEResources } from './app-configuration.resources';
 import { ssfInterfaceResources, ssfInterfaceTypeResources } from './interfaces-ssf.resources';
 
 export const interfacesDEResources = {
-  appConfiguration: {
-    createVariant: 'Neue Variante anlegen',
-    deleteVariant: 'Variante löschen',
-    confirmCreateVariant: 'Kopie anlegen',
-    confirmDeleteVariant: 'Endgültig löschen',
-    cancelVariant: 'Abbrechen',
-    targetVersion: 'Version der neuen Variante',
-    targetVersionHelp:
-      'Positive Versionsnummer, z. B. 2.1.0. Für eine unversionierte Kopie leer lassen.',
-    variantVersionError:
-      'Gib eine positive Versionsnummer mit Punkten ein oder lass das Feld leer.',
-    variantNameUnsupported:
-      'Der Mainserver würde den Dateinamen beim Anlegen verändern. Diese Datei kann im Studio derzeit nicht kopiert werden.',
-    copyDescription:
-      'Vorlage: {{name}} · {{version}} (ID {{id}}). Die neue Variante übernimmt das vollständige JSON der Vorlage.',
-    deleteDescription:
-      '{{name}} · {{version}} (ID {{id}}) wird vollständig gelöscht. Die App kann danach eine andere Variante verwenden.',
-    variantDenied: 'Für diese Aktion fehlt das zusätzliche Recht zur Integrationsverwaltung.',
-    variant: {
-      created: 'Die Kopie wurde im Mainserver bestätigt.',
-      deleted: 'Die Variante wurde im Mainserver gelöscht.',
-      exists: 'Diese Zielversion ist bereits vorhanden.',
-      stale:
-        'Die ausgewählte Variante hat sich geändert. Lade die Dateiliste neu und prüfe die aktuelle Variante.',
-      missing: 'Die ausgewählte Variante ist nicht mehr vorhanden. Aktualisiere die Dateiliste.',
-      unsupported: 'Der Mainserver kann diese Datei nicht unverändert kopieren.',
-      unconfirmed:
-        'Das Ergebnis im Mainserver konnte nicht bestätigt werden. Aktualisiere die Dateiliste vor einem neuen Versuch.',
-    },
-    save: 'Im Mainserver speichern',
-    saved: 'Stand im Mainserver geprüft.',
-    variantMissing: 'Die gewählte Variante ist nicht mehr vorhanden.',
-    file: 'JSON-Datei',
-    selectFile: 'Datei auswählen',
-    selectVersion: 'Version auswählen',
-    refresh: 'Dateiliste aktualisieren',
-    noEditor: 'Für diese Datei gibt es noch kein Studio-Formular oder das Dokument ist ungültig.',
-    confirmSync: 'Auswahl bestätigen und speichern',
-    unconfirmed:
-      'Der gespeicherte Stand konnte nicht bestätigt werden. Prüfe die aktuelle Fassung vor einem erneuten Speichern.',
-    reviewTitle: 'Mainserver-Stand hat sich geändert',
-    reviewHelp:
-      'Prüfe die Werte der bearbeitbaren Felder. Bei widersprüchlichen Änderungen wählst du für jedes Feld den Wert, der erhalten bleiben soll. Andere Änderungen des Mainservers bleiben erhalten.',
-    mainserverValue: 'Aktuell im Mainserver',
-    choice: 'Wert beibehalten',
-    chooseValue: 'Wert auswählen',
-    keepStudio: 'Meine Änderung',
-    keepMainserver: 'Mainserver-Wert',
-    title: 'App-Konfiguration',
-    version: 'App-Version',
-    loading: 'Konfiguration wird geladen …',
-    discard: 'Änderungen verwerfen',
-    loadError:
-      'Die Konfiguration konnte nicht geladen werden. Prüfe Berechtigung und Mainserver-Anbindung. Vorhandene Formularänderungen bleiben erhalten.',
-    unversioned: 'Unversioniert',
-    general: 'Allgemein',
-    design: 'Design',
-    alternativeLocation: 'Alternative Standortwahl anzeigen',
-    lines: 'Zeilen für Service-Kacheltitel',
-    linesHelp: 'Positive ganze Zahl. Leer bedeutet „nicht gesetzt“.',
-    linesError: 'Gib eine positive ganze Zahl innerhalb des sicheren Zahlenbereichs ein.',
-    missing: 'Nicht gesetzt',
-    unsupported: 'Vorhandener Wert nicht unterstützt',
-    yes: 'Ja',
-    no: 'Nein',
-    field: 'Einstellung',
-    before: 'Geladen',
-    after: 'Lokal geändert',
-    unsupportedHelp:
-      'Ein vorhandener Wert oder sein übergeordnetes Objekt hat einen anderen Typ. Die Vorschau verändert diesen Bestand nicht.',
-  },
+  appConfiguration: appConfigurationDEResources,
   meilisearch: {
     origin: 'HTTPS-Adresse des Suchdienstes',
     environment: 'Indexumgebung',

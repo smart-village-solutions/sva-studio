@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog.js';
+import { buttonVariants } from './button.js';
 
 export type StudioConfirmDialogProps = Readonly<{
   open: boolean;
@@ -22,6 +23,8 @@ export type StudioConfirmDialogProps = Readonly<{
   children?: React.ReactNode;
   confirmDisabled?: boolean;
   cancelDisabled?: boolean;
+  /** Primary for confirmations that change nothing irreversibly. Default destructive. */
+  confirmVariant?: 'destructive' | 'primary';
 }>;
 
 export function StudioConfirmDialog({
@@ -35,6 +38,7 @@ export function StudioConfirmDialog({
   children,
   confirmDisabled = false,
   cancelDisabled = false,
+  confirmVariant = 'destructive',
 }: StudioConfirmDialogProps) {
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !cancelDisabled) {
@@ -66,6 +70,9 @@ export function StudioConfirmDialog({
               onConfirm();
             }}
             disabled={confirmDisabled}
+            className={
+              confirmVariant === 'primary' ? buttonVariants({ variant: 'primary' }) : undefined
+            }
           >
             {confirmLabel}
           </AlertDialogAction>

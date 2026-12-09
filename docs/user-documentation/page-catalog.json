@@ -500,6 +500,22 @@
       }
     },
     {
+      "id": "mobile-app.modules",
+      "path": "/app-configuration/modules",
+      "pageType": "overview",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
+      "id": "mobile-app.modules.weather",
+      "path": "/app-configuration/modules/weather",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.texts",
       "path": "/app-texts",
       "pageType": "overview",

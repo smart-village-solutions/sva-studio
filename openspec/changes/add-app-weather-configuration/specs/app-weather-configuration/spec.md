@@ -273,7 +273,7 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 
 ### Requirement: Zugangsschlüssel optional, alter Schlüssel nie an neue Adresse
 
-Eine Adresse ohne Zugangsschlüssel MUST speicherbar sein. Ändert ein Request die Adresse, während ein alter Schlüssel hinterlegt ist, MUST er im selben Speichern einen neuen Schlüssel setzen oder den Schlüssel entfernen. Sonst MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid`, Feldfehler `addressNeedsNewSecret` an `waterTemperatureSecret`, antworten. Reine Warnungsänderungen MUST NOT daran scheitern.
+Eine Adresse ohne Zugangsschlüssel MUST speicherbar sein. Ändert ein Request die Adresse, während ein alter Schlüssel hinterlegt ist, MUST er im selben Speichern einen neuen Schlüssel setzen oder den Schlüssel entfernen. Sonst MUST der Server nach den Konfliktentscheidungen ohne Prüfabruf und Write mit `invalid`, Feldfehler `addressNeedsNewSecret` an `waterTemperatureSecret`, antworten. Hat ein anderer Schreiber die Adresse seit dem Laden geändert und setzt der Request einen neuen Schlüssel ohne eigene Adresse, MUST der Server ebenso mit `invalid`, Feldfehler `addressChanged`, antworten. Reine Warnungsänderungen MUST NOT daran scheitern.
 
 #### Scenario: Adresse ohne Schlüssel
 
@@ -287,6 +287,14 @@ Eine Adresse ohne Zugangsschlüssel MUST speicherbar sein. Ändert ein Request d
 - **GIVEN** Adresse und Schlüssel sind gesetzt
 - **WHEN** ein Request nur die Adresse ändert
 - **THEN** antwortet der Server mit `invalid`, Feldfehler `addressNeedsNewSecret` an `waterTemperatureSecret`, ohne Prüfabruf
+
+#### Scenario: Neuer Schlüssel bei fremd geänderter Adresse
+
+- **GIVEN** der Redakteur hat die Adresse U0 geladen und gibt einen neuen Schlüssel ein
+- **AND** ein anderer Schreiber hat die Adresse inzwischen auf U1 geändert
+- **WHEN** der Redakteur im Abgleich „Meine Änderung“ für den Schlüssel wählt und bestätigt
+- **THEN** antwortet der Server mit `invalid`, Feldfehler `addressChanged` an `waterTemperatureSecret`, ohne Prüfabruf und Write
+- **AND** zeigt die Seite am Schlüssel „Die Adresse wurde inzwischen an anderer Stelle geändert. Laden Sie die Seite neu und geben Sie den Schlüssel für die aktuelle Adresse ein.“
 
 #### Scenario: Neue Adresse und Schlüssel entfernt
 
@@ -326,10 +334,16 @@ Eine Adresse ohne Zugangsschlüssel MUST speicherbar sein. Ändert ein Request d
 
 ### Requirement: Format des Zugangsschlüssels
 
-Ein neu eingegebener Schlüssel MUST 1 bis 1024 Zeichen haben und MUST NOT Steuerzeichen (U+0000 bis U+001F, U+007F) enthalten; die Regel MUST im Client und im Save-Schema gelten. Ein Verstoß MUST ohne Prüfabruf und Write mit `invalid` für `waterTemperatureSecret` enden.
+Ein neu eingegebener Schlüssel MUST 1 bis 1024 Zeichen haben und MUST nur aus sichtbaren ASCII-Zeichen (U+0021 bis U+007E) bestehen; Leerzeichen MUST nur innerhalb stehen. Die Regel MUST im Client und im Save-Schema gelten, weil die App den Schlüssel als HTTP-Header sendet (entschieden durch @dev11heidi, 09.12.2026). Ein Verstoß MUST ohne Prüfabruf und Write mit `invalid` für `waterTemperatureSecret` enden.
 
 #### Scenario: Zeilenumbruch im Schlüssel
 
 - **WHEN** ein Request einen Schlüssel mit CR oder LF enthält
 - **THEN** antwortet der Server mit `invalid` für `waterTemperatureSecret`
 - **AND** findet kein Prüfabruf statt
+
+#### Scenario: Umlaut im Schlüssel
+
+- **WHEN** ein Request einen Schlüssel mit einem Zeichen außerhalb von ASCII enthält, z. B. „ü“ oder „€“, oder mit Leerzeichen am Anfang oder Ende
+- **THEN** antwortet der Server mit `invalid` für `waterTemperatureSecret`
+- **AND** zeigt die Seite schon vor dem Absenden „Der Schlüssel darf nur Buchstaben ohne Umlaute, Ziffern und Satzzeichen enthalten; Leerzeichen nur innerhalb.“

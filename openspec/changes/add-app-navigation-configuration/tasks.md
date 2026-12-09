@@ -16,7 +16,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.3 `globalSettings` als Leitdokument: Bereiche und abgeleitetes Lesefeld `navigationMode` ohne IDs und Inhalt (Vertrag Entscheidung 11, Aufgabe 1.9a dort).
 - [ ] 1.4 Tests:
   - Beschriftung und Text für Screenreader eines eigenen Tabs ändern; andere Schlüssel bleiben
-  - Standard-Tab (Zeichenkette), Reihenfolge oder Anzahl von `tabConfigs` ändern → `invalid`, kein Write; unbekannter Standard-Name bleibt erhalten
+  - Anzahl, Reihenfolge oder Standard-Tab in `tabConfigs` geändert → abgelehnt, kein Write; unbekannter Standard-Name bleibt erhalten
   - Menü umsortieren erhält `routeName`, `params` und unbekannte Schlüssel
   - Titel leer → `invalid`; geänderter Titel doppelt → `invalid`; doppelte Bestandstitel sperren nicht
   - Text für Screenreader im Menü unter 5.0.0 → `rejected` (`belowMinAppVersion`); alle Felder unter 4.1.0 → `rejected`
@@ -24,7 +24,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - Navigationsrolle erhält Bereiche und `navigationMode`, aber keine ID und keinen Inhalt von `globalSettings`; ID von `globalSettings` im Request → `rejected` (`foreignDocument`)
   - fehlende Dateien werden nicht angelegt; `about` leer → Hinweis, kein Write
   - Liste im Mainserver geändert → Konflikt für die ganze Liste
-  - `navigationMode`: fehlender oder anderer Wert als `drawer` → `tab`; `navigationMode` in `changes` → abgelehnt; bei `drawer` Änderung an `tabNavigation` → `invalid`, kein Write
+  - `navigationMode`: fehlender oder anderer Wert als `drawer` → `tab`; `navigationMode` in `changes` → abgelehnt
   - Rechte: Rolle ohne Navigationsrecht oder nur mit `application-workspace.settings.*` → `rejected` (`forbiddenField`); nur Leserecht und Save → `rejected`; gemischter Request mit Feldern eines anderen Plugins → `rejected`; Plugin inaktiv → abgewiesen
 
 ## 2. Route und Navigation
@@ -38,7 +38,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 3.1 Formular nach Figma „App · Navigation“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Anzeige der Navigationsart; beim Seitenmenü Reiter Tableiste nur mit Hinweis, Reiter Menü mit Hinweis und bearbeitbar.
 - [ ] 3.3 Reiter Tableiste: Tabs in Dateireihenfolge, Standard-Tabs mit App-Beschriftung und Hinweis, eigene Tabs mit Beschriftung und Text für Screenreader, Hinweis bei unbekanntem Standard-Tab, Vorschau bei fehlender Datei.
-- [ ] 3.4 Reiter Menü: „Nach oben“/„Nach unten“ (am Rand ausgegraut wie `add-app-news-configuration` Entscheidung 9; ohne Schreibrecht keine Buttons), Titel, Text für Screenreader, Feldfehler bei doppeltem Titel, Hinweis „App-Einstellungen“.
+- [ ] 3.4 Reiter Menü: „Nach oben“/„Nach unten“ (ohne Schreibrecht keine Buttons), Titel, Text für Screenreader, Feldfehler bei doppeltem Titel, Hinweis „App-Einstellungen“.
 - [ ] 3.5 Speicherleiste wie Wetter: „Einstellungen speichern“ nur, wenn es etwas zu speichern gibt.
 - [ ] 3.6 Texte in DE und EN.
 - [ ] 3.7 Komponententests für 3.2 bis 3.4 und den Schreibschutz ohne `.update`.

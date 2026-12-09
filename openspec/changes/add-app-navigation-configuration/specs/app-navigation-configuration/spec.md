@@ -40,7 +40,7 @@ Die Seite MUST den Versionswähler aus `add-app-version-selection` mit den Versi
 
 ### Requirement: Navigationsart nur anzeigen
 
-Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefeld aus `globalSettings.navigation` zeigen („Die App nutzt die Tableiste.“ oder „Die App nutzt das Seitenmenü.“). Sie MUST NOT änderbar sein. Nutzt die Version das Seitenmenü, MUST der Reiter „Tableiste“ nur den Hinweis „Die App nutzt das Seitenmenü“ mit „Die Tableiste wird deshalb in der App nicht angezeigt. Das SVS-Team kann das im Mainserver umstellen.“ zeigen, ohne Felder, auch wenn `tabNavigation` fehlt; ein Save mit Änderungen an `tabNavigation` MUST mit `invalid` ohne Write enden. Der Reiter „Menü“ MUST bearbeitbar bleiben und den Hinweis „Die App nutzt das Seitenmenü“ mit „Diese Einträge erscheinen nur, wenn ein Eintrag im Seitenmenü auf diese Liste führt.“ zeigen.
+Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefeld aus `globalSettings.navigation` zeigen („Die App nutzt die Tableiste.“ oder „Die App nutzt das Seitenmenü.“). Sie MUST NOT änderbar sein. Nutzt die Version das Seitenmenü, MUST der Reiter „Tableiste“ nur den Hinweis „Die App nutzt das Seitenmenü“ mit „Die Tableiste wird deshalb in der App nicht angezeigt. Das SVS-Team kann das im Mainserver umstellen.“ zeigen, ohne Felder, auch wenn `tabNavigation` fehlt. Der Reiter „Menü“ MUST bearbeitbar bleiben und den Hinweis „Die App nutzt das Seitenmenü“ mit „Diese Einträge erscheinen nur, wenn ein Eintrag im Seitenmenü auf diese Liste führt.“ zeigen.
 
 #### Scenario: Seitenmenü aktiv, Tableiste
 
@@ -56,7 +56,7 @@ Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefe
 
 ### Requirement: Tabs der Tableiste
 
-Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; ein Save, der Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert, MUST mit `invalid` ohne Write enden. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben.
+Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; der Server MUST einen Request ablehnen, der Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert, ohne Write. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben.
 
 #### Scenario: Beschriftung ändern
 

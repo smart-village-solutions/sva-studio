@@ -1,0 +1,61 @@
+[Tracking in GitHub Issue #2181](https://github.com/smart-village-solutions/sva-studio/issues/2181)
+
+Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-selection`.
+
+## 0. Vorbereitung
+
+- [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
+- [ ] 0.2 Offene Fragen aus `design.md` mit Daniel klären (Rechte beim Umzug, technische ID).
+- [ ] 0.3 Nebenbefund `coords.lat` (`design.md`, Befund 4) an das App-Team melden.
+- [ ] 0.4 Figma „App · Allgemein“: „Nach Entfernung sortieren“ entfernen.
+- [ ] 0.5 Plugin anlegen (Planungskennung `app-general`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
+
+## 1. Fehlerbehebung im Abgleich (vorziehen)
+
+- [ ] 1.1 Test zuerst in `app-configuration-reconciliation.test.ts`: `alternativeLocation: { set: false }` auf einer Datei ohne `settings.locationService` → `invalid` mit `requiresEnabled`, kein Write.
+- [ ] 1.2 Regel aus `design.md`, Entscheidung 4: Pfade unter `settings.locationService` nur schreiben, wenn `locationService` danach ein Objekt ist.
+
+## 2. Feldregister und Abgleich (`packages/sva-mainserver`)
+
+- [ ] 2.1 Registereinträge nach `design.md` → „Feldregister Allgemein“, Plugin Allgemein; `alternativeLocation` von `application-workspace` umhängen.
+- [ ] 2.2 Hauptschalter als Objekt-Schalter nach Vertrag Entscheidung 12; aus = `false`.
+- [ ] 2.3 Dokumenttyp `appIntroSlides` (Liste als Wurzel) wie `voucherHome`; unbekannte Schlüssel bleiben erhalten.
+- [ ] 2.4 Zwei Dateien in einem Speichern nach Vertrag Entscheidung 11.
+- [ ] 2.5 Tests:
+  - Ausschalten schreibt `false`; mit `sortByDistance` oder unbekanntem Schlüssel im Objekt → `invalid` (`switchOffUnknownContent`)
+  - Ersatzstandort nur als Paar, Grenzen −90..90 / −180..180, 0 → `invalid`
+  - `sortByDistance`, `tours` und unbekannte Schlüssel bleiben erhalten
+  - Folie ohne Titel, Text oder Bild → `invalid`; Bild mit `http` oder Zugangsdaten → `invalid`
+  - unbekanntes `onLeaveSlide` im Bestand bleibt erhalten
+  - Umsortieren erhält unbekannte Schlüssel der Folie
+  - `termsAndConditions` unter 4.1.0, `contentName` unter 4.1.2 → `rejected` (`belowMinAppVersion`)
+  - nur `globalSettings` geändert → `appIntroSlides` wird nicht geschrieben
+  - fehlende `appIntroSlides` → wird nicht angelegt
+  - Rechte: Rolle nur mit `application-workspace.settings.*` → `rejected` (`forbiddenField`); Rolle mit Rechten eines anderen Moduls → `rejected`; Request mit Feldern aus Allgemein und Design ohne Design-Recht → ganzer Request `rejected`; Plugin inaktiv → abgewiesen
+
+## 3. Route und Navigation
+
+- [ ] 3.1 Route `/app-configuration/general` mit Plugin aktiv und Leserecht des Plugins.
+- [ ] 3.2 Seitenleisten-Eintrag „Allgemein“ unter „App“, sichtbar mit dem Leserecht des Plugins (nicht nur mit `application-workspace.settings.read`); Breadcrumbs „Anwendungen / App“ › „Allgemein“.
+- [ ] 3.3 Tests für Route, Seitenleiste (nur Allgemein-Leserecht sieht den Eintrag) und Breadcrumbs.
+- [ ] 3.4 „Alternative Standortwahl“ aus `-form.tsx` entfernen.
+
+## 4. Oberfläche
+
+- [ ] 4.1 Formular nach Figma „App · Allgemein“; Komponenten aus `@sva/studio-ui-react`.
+- [ ] 4.2 Reiter Standort: Hauptschalter mit Dialog beim Ausschalten, gesperrt bei unbekannten Angaben, Unterfelder nur bei „an“, Ersatzstandort als Paar.
+- [ ] 4.3 Reiter Intro: Schalter, Folienliste, „Beim Weiterblättern“, Datenschutz-Datei als Auswahl der HTML-Seiten nur bei Datenschutz, Hinweis letzte Folie, Badge „Wird in der App nicht angezeigt“.
+- [ ] 4.4 Speicherleiste wie Wetter: „Einstellungen speichern“ nur, wenn es etwas zu speichern gibt.
+- [ ] 4.5 Texte in DE und EN.
+- [ ] 4.6 Komponententests für die Regeln aus 4.2 und 4.3 und den Schreibschutz ohne `.update`.
+
+## 5. Dokumentation
+
+- [ ] 5.1 `docs/reference/static-jsons-mainserver-app.md`: bearbeitbare Pfade kennzeichnen, `locationService: false` vs. fehlend.
+- [ ] 5.2 arc42 `docs/architecture/08-cross-cutting-concepts.md`: Fehlerbehebung `locationService`, zwei Dateien in einem Speichern.
+
+## 6. Nachweise
+
+- [ ] 6.1 Gates: `pnpm test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-general-configuration --strict`.
+- [ ] 6.2 Tastatur- und Screenreader-Prüfung, Smartphone-Ansicht.
+- [ ] 6.3 Abnahme auf Dev: Readback beider Dateien und Wirkung in einer Test-App.

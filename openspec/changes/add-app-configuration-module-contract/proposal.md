@@ -24,6 +24,8 @@ Jede Modul-Spec hat diese Lücken einzeln übernommen. Dieser Change legt die Re
 - Felder unterhalb ihrer Mindest-App-Version: schreibgeschützt mit Hinweis.
 - Listenfelder: tiefer, reihenfolgesensitiver Vergleich; bei geänderter Struktur im Konflikt nur „Stand im Mainserver übernehmen“.
 - Fehlende Datei: nur Hinweis, das Studio legt keine Datei an (Entscheidung Carsten, 08.12.2026).
+- Für Allgemein und Design (Carsten, 09.12.2026): `alternativeLocation` und `tileTitleLines` ziehen in deren Plugins; Mindest-App-Version je Wert einer Auswahl; mehrere Dokumente mit einem Speichern; Feldart „Objekt-Schalter“, die sich nicht ausschalten lässt, wenn unbekannte Angaben verloren gingen.
+- Klarstellung: Die Bindung der Variantenliste an den Dokumenttyp gilt nur für Modulseiten; „App-Konfiguration“ zeigt mit `integration.manage` weiter alle JSON-Dateien.
 - ADR für das Rechtemuster `<plugin>.appConfiguration.read` / `.update`.
 
 ## Nicht-Ziele
@@ -34,7 +36,7 @@ Jede Modul-Spec hat diese Lücken einzeln übernommen. Dieser Change legt die Re
 
 ## Impact
 
-- Affected specs: neue Capability `app-configuration-module-contract`; die Modul-Changes `add-app-weather-configuration`, `add-app-places-configuration`, `add-app-news-configuration`, `add-app-events-configuration`, `add-app-vouchers-configuration` verweisen darauf.
+- Affected specs: neue Capability `app-configuration-module-contract`; die Modul-Changes `add-app-weather-configuration`, `add-app-places-configuration`, `add-app-news-configuration`, `add-app-events-configuration`, `add-app-vouchers-configuration` sowie `add-app-general-configuration` und `add-app-design-configuration` verweisen darauf.
 - Affected code: `packages/sva-mainserver/src/app-configuration.ts`, `packages/sva-mainserver/src/server/app-configuration-reconciliation.ts`, `packages/sva-mainserver/src/server/service-internals/service-app-configuration.ts`, `apps/sva-studio-react/src/lib/app-configuration-sync.server.ts`, `apps/sva-studio-react/src/lib/app-configuration-access.ts`, `apps/sva-studio-react/src/components/sidebar-primary-items.tsx`, `packages/routing/src/app-admin-route-definitions.ts`
 - Affected arc42 sections: `docs/architecture/05-building-block-view.md` (Feldregister, Dokumenttypen), `docs/architecture/08-cross-cutting-concepts.md` (Rechte je Feld, Feldzustände, Listenfelder)
 - ADR: `docs/adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md`

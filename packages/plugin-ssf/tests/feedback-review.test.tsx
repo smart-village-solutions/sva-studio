@@ -109,6 +109,41 @@ it.each(['ar', 'de-x-private', 'en-u-ca-gregory'])(
   }
 );
 
+it('shows weighted averages separately for each configured scale and uses the saved scale for each response', async () => {
+  window.history.replaceState(null, '', '/plugins/ssf/feedback-results');
+  const rating = {
+    question_id: 'translationQuality',
+    kind: 'rating',
+    minimum: 1,
+    question_label: null,
+  };
+  fetchRequest.mockResolvedValue(
+    Response.json({
+      items: [
+        {
+          ...item,
+          translation_quality: null,
+          numeric_answers: { translationQuality: 9 },
+          form_snapshot: [{ id: 'translationQuality', type: 'rating', min: 1, max: 10 }],
+        },
+      ],
+      total: 6,
+      language_options: [{ locale: 'ar', count: 6 }],
+      languages: [{ locale: 'ar', count: 6 }],
+      ratings: [
+        { ...rating, maximum: 5, score: 2, count: 1 },
+        { ...rating, maximum: 5, score: 4, count: 1 },
+        { ...rating, maximum: 10, score: 5, count: 1 },
+        { ...rating, maximum: 10, score: 9, count: 3 },
+      ],
+    })
+  );
+  render(<SsfFeedbackReviewPage />);
+  expect(await screen.findByText('3 / 5')).toBeTruthy();
+  expect(screen.getByText('8 / 10')).toBeTruthy();
+  expect(screen.getByRole('cell', { name: '9 / 10' })).toBeTruthy();
+});
+
 it('refuses to contact the feedback API after permission is removed', () => {
   publishSessionAccessSnapshot({ ...access, permissionActions: [] });
   render(<SsfFeedbackReviewPage />);

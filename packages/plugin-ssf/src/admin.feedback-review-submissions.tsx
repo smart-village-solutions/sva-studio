@@ -4,10 +4,18 @@ import { Button, StudioDataTable, StudioSection } from '@sva/studio-ui-react';
 import {
   feedbackPanelClass as panel,
   formatFeedbackDate as date,
+  formatFeedbackNumber as number,
   languageName,
   useFeedbackReviewText,
 } from './admin.feedback-review-format.js';
 import { FEEDBACK_PAGE_SIZE, type FeedbackReport } from './feedback-review-contract.js';
+
+function translationQualityScore(row: FeedbackReport['items'][number]) {
+  const score = row.numeric_answers.translationQuality ?? row.translation_quality;
+  if (score === null) return '—';
+  const question = row.form_snapshot.find(({ id }) => id === 'translationQuality');
+  return question?.max === undefined ? number(score) : number(score) + ' / ' + number(question.max);
+}
 
 export function FeedbackSubmissions({
   report,
@@ -55,8 +63,7 @@ export function FeedbackSubmissions({
           {
             id: 'score',
             header: reviewText('question.translationQuality'),
-            cell: (row) =>
-              row.translation_quality === null ? '—' : row.translation_quality + ' / 5',
+            cell: translationQualityScore,
           },
           {
             id: 'text',

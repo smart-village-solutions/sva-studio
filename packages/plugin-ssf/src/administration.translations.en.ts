@@ -26,6 +26,8 @@ export const administrationTranslationsEn = {
     days: 'Last {{count}} days',
     resetLanguage: 'Clear language filter',
     submissions: 'Submissions',
+    ratingRange: 'Rating {{min}}–{{max}}',
+    scaleRange: 'Scale {{min}}–{{max}}',
     ratingsCount: '{{count}} ratings',
     distribution: 'Rating distribution',
     ratingQuestion: 'Rating question',

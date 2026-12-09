@@ -44,6 +44,38 @@ function Bar({ label, count, max }: { label: string; count: number; max: number 
   );
 }
 
+function RatingMetric({ ratings }: { ratings: FeedbackRating[] }) {
+  const pt = usePluginTranslation('ssf');
+  const scale = ratings[0];
+  const count = countAnswers(ratings);
+  const average = count
+    ? number(ratings.reduce((sum, row) => sum + row.score * row.count, 0) / count)
+    : '—';
+  return (
+    <dd className="mt-1">
+      <span className="text-2xl font-semibold tabular-nums">
+        {scale ? average + ' / ' + number(scale.maximum) : average}
+      </span>
+      <span className="block text-sm text-muted-foreground">
+        {scale && (
+          <>
+            {pt(
+              'administration.feedbackReview.' +
+                (scale.kind === 'scale' ? 'scaleRange' : 'ratingRange'),
+              {
+                min: number(scale.minimum),
+                max: number(scale.maximum),
+              }
+            )}
+            {' · '}
+          </>
+        )}
+        {pt('administration.feedbackReview.ratingsCount', { count })}
+      </span>
+    </dd>
+  );
+}
+
 function FeedbackMetrics({
   total,
   groups,
@@ -51,34 +83,27 @@ function FeedbackMetrics({
   total: number;
   groups: Map<string, FeedbackRating[]>;
 }) {
-  const pt = usePluginTranslation('ssf');
   const reviewText = useFeedbackReviewText();
-  const cards = canonicalRatingIds.map((id) => {
-    const ratings = groups.get(JSON.stringify([id, 'rating', 1, 5])) ?? [];
-    const count = countAnswers(ratings);
-    return {
-      id,
-      count,
-      average: count
-        ? number(ratings.reduce((sum, row) => sum + row.score * row.count, 0) / count) + ' / 5'
-        : '—',
-    };
-  });
+  const scales = Array.from(groups);
   return (
     <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <div className={panel}>
         <dt className="text-sm text-muted-foreground">{reviewText('submissions')}</dt>
         <dd className="mt-1 text-2xl font-semibold tabular-nums">{number(total)}</dd>
       </div>
-      {cards.map(({ id, count, average }) => (
-        <div key={id} className={panel}>
-          <dt className="text-sm text-muted-foreground">{reviewText('question.' + id)}</dt>
-          <dd className="mt-1 text-2xl font-semibold tabular-nums">{average}</dd>
-          <dd className="text-sm text-muted-foreground">
-            {pt('administration.feedbackReview.ratingsCount', { count })}
-          </dd>
-        </div>
-      ))}
+      {canonicalRatingIds.map((id) => {
+        const matchingScales = scales.filter(([, rows]) => rows[0]?.question_id === id);
+        return (
+          <div key={id} className={panel}>
+            <dt className="text-sm text-muted-foreground">{reviewText('question.' + id)}</dt>
+            {matchingScales.length ? (
+              matchingScales.map(([key, rows]) => <RatingMetric key={key} ratings={rows} />)
+            ) : (
+              <RatingMetric ratings={[]} />
+            )}
+          </div>
+        );
+      })}
     </dl>
   );
 }

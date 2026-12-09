@@ -40,14 +40,19 @@ Die Seite MUST den Versionswähler aus `add-app-version-selection` mit den Versi
 
 ### Requirement: Navigationsart nur anzeigen
 
-Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefeld aus `globalSettings.navigation` zeigen („Die App nutzt die Tableiste.“ oder „Die App nutzt das Seitenmenü.“). Sie MUST NOT änderbar sein. Nutzt die Version das Seitenmenü, MUST jeder Reiter den Hinweis „Diese Einstellungen wirken erst, wenn die App die Tableiste nutzt.“ zeigen; die Felder MUST bearbeitbar bleiben.
+Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefeld aus `globalSettings.navigation` zeigen („Die App nutzt die Tableiste.“ oder „Die App nutzt das Seitenmenü.“). Sie MUST NOT änderbar sein. Nutzt die Version das Seitenmenü, MUST der Reiter „Tableiste“ nur den Hinweis „Die App nutzt das Seitenmenü“ mit „Die Tableiste wird deshalb in der App nicht angezeigt. Das SVS-Team kann das im Mainserver umstellen.“ zeigen, ohne Felder, auch wenn `tabNavigation` fehlt; ein Save mit Änderungen an `tabNavigation` MUST mit `invalid` ohne Write enden. Der Reiter „Menü“ MUST bearbeitbar bleiben und den Hinweis „Die App nutzt das Seitenmenü“ mit „Diese Einträge erscheinen nur, wenn ein Eintrag im Seitenmenü auf diese Liste führt.“ zeigen.
 
-#### Scenario: Seitenmenü aktiv
+#### Scenario: Seitenmenü aktiv, Tableiste
 
 - **GIVEN** `globalSettings.navigation` ist `"drawer"`
 - **WHEN** der Redakteur den Reiter „Tableiste“ öffnet
-- **THEN** zeigt die Seite „Die App nutzt das Seitenmenü.“ und den Hinweis, dass die Einstellungen erst mit der Tableiste wirken
-- **AND** lassen sich die Beschriftungen trotzdem ändern und speichern
+- **THEN** sieht er nur den Hinweis, dass die App das Seitenmenü nutzt und die Tableiste nicht zeigt, und keine Felder
+
+#### Scenario: Seitenmenü aktiv, Menü
+
+- **GIVEN** `globalSettings.navigation` ist `"drawer"`
+- **WHEN** der Redakteur im Reiter „Menü“ einen Eintrag umsortiert und speichert
+- **THEN** wird `about` geschrieben und der Reiter zeigt den Hinweis, dass die Einträge nur über das Seitenmenü erscheinen
 
 ### Requirement: Tabs der Tableiste
 

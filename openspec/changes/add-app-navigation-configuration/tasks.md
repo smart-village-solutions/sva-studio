@@ -24,7 +24,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - Navigationsrolle erhält Bereiche und `navigationMode`, aber keine ID und keinen Inhalt von `globalSettings`; ID von `globalSettings` im Request → `rejected` (`foreignDocument`)
   - fehlende Dateien werden nicht angelegt; `about` leer → Hinweis, kein Write
   - Liste im Mainserver geändert → Konflikt für die ganze Liste
-  - `navigationMode`: fehlender oder anderer Wert als `drawer` → `tab`; `navigationMode` in `changes` → abgelehnt
+  - `navigationMode`: fehlender oder anderer Wert als `drawer` → `tab`; `navigationMode` in `changes` → abgelehnt; bei `drawer` Änderung an `tabNavigation` → `invalid`, kein Write
   - Rechte: Rolle ohne Navigationsrecht oder nur mit `application-workspace.settings.*` → `rejected` (`forbiddenField`); nur Leserecht und Save → `rejected`; gemischter Request mit Feldern eines anderen Plugins → `rejected`; Plugin inaktiv → abgewiesen
 
 ## 2. Route und Navigation
@@ -36,7 +36,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 3. Oberfläche
 
 - [ ] 3.1 Formular nach Figma „App · Navigation“; Komponenten aus `@sva/studio-ui-react`.
-- [ ] 3.2 Anzeige der Navigationsart; Hinweis beim Seitenmenü in beiden Reitern.
+- [ ] 3.2 Anzeige der Navigationsart; beim Seitenmenü Reiter Tableiste nur mit Hinweis, Reiter Menü mit Hinweis und bearbeitbar.
 - [ ] 3.3 Reiter Tableiste: Tabs in Dateireihenfolge, Standard-Tabs mit App-Beschriftung und Hinweis, eigene Tabs mit Beschriftung und Text für Screenreader, Hinweis bei unbekanntem Standard-Tab, Vorschau bei fehlender Datei.
 - [ ] 3.4 Reiter Menü: „Nach oben“/„Nach unten“ (am Rand ausgegraut wie `add-app-news-configuration` Entscheidung 9; ohne Schreibrecht keine Buttons), Titel, Text für Screenreader, Feldfehler bei doppeltem Titel, Hinweis „App-Einstellungen“.
 - [ ] 3.5 Speicherleiste wie Wetter: „Einstellungen speichern“ nur, wenn es etwas zu speichern gibt.

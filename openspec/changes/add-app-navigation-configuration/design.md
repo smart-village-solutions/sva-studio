@@ -4,7 +4,7 @@ Gekürzt nach der Funktionsliste Navigation (Carsten, 09.12.2026). Jede Regel ha
 
 ## Belegter Bestand
 
-Quellenprüfung: App `smart-village-app-app` `master` (`4adebd72`); Mindestversionen über die Tags.
+Quellenprüfung: App `smart-village-app-app` `master` (`4adebd72`); Mindestversionen über die Tags. Bestand laut Strukturkatalog vom 15.11.2026 (`docs/reports/2026-11-15-static-json-strukturkatalog.md` Z. 69–74; 45 Kommunen): `tabNavigation` bei 35 Kommunen, `about` bei 25, `homeAbout` bei 23. Alle Pfade aus #2183 für `tabNavigation` und `about` sind unten eingeordnet; Pfade mit PRÜFEN bleiben erhalten.
 
 Grundbefund: `globalSettings.navigation` entscheidet, welche Navigation die App baut (`src/index.js` Z. 66 → `Navigator.tsx` Z. 62). `"drawer"` → Seitenmenü aus der Datei `navigation`; jeder andere Wert oder fehlend (`'tab'`, `SettingsProvider.js` Z. 8) → Tableiste aus der Datei `tabNavigation`. Im Tab-Modus ist das Menü der Standard-Tab „Menü“ mit der Liste aus der Datei `about`. Vor App 4.1.0 sind die Tabs fest in der App, und der Tab „Menü“ liest die Datei `homeAbout` (Tag `v4.0.0`).
 
@@ -27,7 +27,8 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 
 | Pfad | Verbraucher | Wirkung | Ohne Angabe | Einstufung |
 | --- | --- | --- | --- | --- |
-| Datei fehlt oder Liste leer | `About.js` Z. 50 | der Tab „Menü“ zeigt nur die Versionsnummer, auch ohne „App-Einstellungen“ | – | Hinweis (Vertrag Entscheidung 9) |
+| Datei fehlt | SaaS-Mainserver (`docs/reference/static-jsons-mainserver-app.md` Z. 32) | der Mainserver liefert ersatzweise `homeAbout` | – | Hinweis (Vertrag Entscheidung 9) |
+| Liste leer, oder `about` und `homeAbout` fehlen | `About.js` Z. 50 | der Tab „Menü“ zeigt nur die Versionsnummer, auch ohne „App-Einstellungen“ | – | Hinweis |
 | `$[*]` (Reihenfolge) | `About.js` Z. 66–90 | Einträge im Tab „Menü“ | – | editierbar (Reihenfolge) |
 | `$[*].title` | `TextListItem.tsx` Z. 130–140; Schlüssel der Liste `About.js` Z. 89 | Zeilentext | – | editierbar (Pflicht) |
 | `$[*].accessibilityLabel` | `TextListItem.tsx` Z. 206–207 | Vorlesetext | Titel mit dem Zusatz „(Taste)“ (Z. 151, `consts.js`) | editierbar |
@@ -64,7 +65,9 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 1. **Eigenes Plugin** (#2183: „Eigenes Plugin gemäß Bedienzuschnitt. app-navigation ist nur eine Planungskennung; die technische ID bleibt vor Umsetzung festzulegen.“; #2180 Z. 131: Plugin-Aktivierung und Actions serverseitig prüfen). Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht. Eigene Seite „Navigation“ unter „App“ (#2183 Menüfolge).
 2. **Versionswähler mit `globalSettings` als Leitdokument** (Philipp, 03.12.2026: Versionswähler auf jeder Modulseite). Navigation hat kein Feld in `globalSettings`; `tabNavigation` und `about` sind Folgedokumente (Vertrag Entscheidung 11). Der Server liefert die Versionsbereiche von `globalSettings` ohne IDs und Inhalt (Vertrag Entscheidung 11, „Leitdokument ohne lesbares Feld“, Carsten, 09.12.2026).
 3. **Navigationsart nur anzeigen** (Carsten, 09.12.2026). Die Seite nennt sie: „Die App nutzt die Tableiste.“ bzw. „Die App nutzt das Seitenmenü.“ Umschalten gibt es nicht.
-4. **Hinweis beim Seitenmenü** (Carsten, 09.12.2026). Nutzt die gewählte Version das Seitenmenü, zeigen beide Reiter den Hinweis „Die App nutzt das Seitenmenü“ mit dem Text „Diese Einstellungen wirken erst, wenn die App die Tableiste nutzt.“ Die Felder bleiben bearbeitbar.
+4. **Seitenmenü aktiv** (Carsten, 09.12.2026). Nutzt die gewählte Version das Seitenmenü, baut die App keine Tableiste (`Navigator.tsx` Z. 62) und zeigt auf der Startseite `homeAbout` statt `about` (`HomeScreen.js` Z. 100–107). `about` erscheint nur über die Seite „About“ (`defaultStackConfig.tsx` Z. 140), wenn das Seitenmenü auf sie führt.
+   - Reiter „Tableiste“: nur der Hinweis (Vorrang vor Entscheidung 6) „Die App nutzt das Seitenmenü“ mit „Die Tableiste wird deshalb in der App nicht angezeigt. Das SVS-Team kann das im Mainserver umstellen.“, keine Felder. Ein Save mit Änderungen an `tabNavigation` endet mit `invalid` ohne Write.
+   - Reiter „Menü“: bleibt bearbeitbar, mit dem Hinweis „Die App nutzt das Seitenmenü“ und „Diese Einträge erscheinen nur, wenn ein Eintrag im Seitenmenü auf diese Liste führt.“
 5. **Tableiste** (Carsten, 09.12.2026; #2183: „Zuerst Standard-Tabs … gestalten“):
    - Die Tabs stehen in der Reihenfolge der Datei. Umsortieren, Hinzufügen und Entfernen gibt es nicht.
    - Standard-Tabs zeigen die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ (`texts.js` Z. 1859–1867). Sie sind nicht änderbar.
@@ -78,7 +81,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
    - Titel (Pflicht) und Text für Screenreader (Hilfetext „Ohne Angabe: der Titel mit dem Zusatz (Taste).“).
    - Ein geänderter Titel muss in der Liste eindeutig sein (Befund 4), sonst Feldfehler „Diesen Titel gibt es im Menü schon.“ und Speicherleiste „Ungespeicherte Änderungen · Bitte einen anderen Titel wählen, dann speichern.“; doppelte Bestandstitel sperren das Speichern nicht.
    - Unter der Liste steht der Hinweis, dass die App „App-Einstellungen“ selbst ans Ende hängt, solange kein Eintrag `routeName: 'Settings'` hat (`About.js` Z. 57–64).
-   - Fehlt `about` oder ist die Liste leer, zeigt der Reiter den Hinweis zur fehlenden Datei (Vertrag Entscheidung 9). Fehlt `globalSettings`, gilt die Regel des Vertrags für ein fehlendes Leitdokument.
+   - Fehlt `about` oder ist die Liste leer, zeigt der Reiter den Hinweis zur fehlenden Datei (Vertrag Entscheidung 9). Fehlt `about`, zeigt die App über den Rückfall des Mainservers die Einträge aus `homeAbout`; diese bearbeitet das Studio nicht. Fehlt `globalSettings`, gilt die Regel des Vertrags für ein fehlendes Leitdokument.
    - Ziele werden weder angezeigt noch geändert (Carsten, 09.12.2026). Alle anderen Schlüssel eines Eintrags bleiben erhalten.
 8. **Listen** nach Vertrag Entscheidung 8 (`origin` ist der Index im geladenen Stand). Ändert sich eine Liste im Mainserver, gilt der Konflikt für die ganze Liste.
 9. **Ein Speichern für beide Dateien** nach Vertrag Entscheidung 11. `globalSettings` wird nie geschrieben.
@@ -96,7 +99,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Navigation“**: ht
 | 03 · Ältere Version | Version 4.1.0 bis vor 5.0.0, erst nach „Diese Version bearbeiten“ bearbeitbar (`add-app-version-selection`) |
 | 04 · Smartphone | Tableiste in schmaler Ansicht |
 | 05 · Feldfehler | Beschriftung leer |
-| 06 · Seitenmenü aktiv | Hinweis aus Entscheidung 4 |
+| 06 · Seitenmenü aktiv | Reiter Tableiste nur mit Hinweis aus Entscheidung 4 |
 | 07 · Unbekannter Standard-Tab | Hinweis „Wird in der App nicht angezeigt“ |
 | 08 · Tableiste fehlt | Hinweis zur fehlenden Datei, Vorschau der fünf Standard-Tabs |
 | 09 · Doppelter Titel | Feldfehler im Menü |

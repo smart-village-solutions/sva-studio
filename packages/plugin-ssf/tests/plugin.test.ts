@@ -124,11 +124,11 @@ describe('SSF plugin metadata', () => {
       en: { ssf: { navigation: { tenant: 'Smart Speech Flow' } } },
     });
   });
-  it('registers ten guarded pages including the two key workflows', () => {
+  it('registers guarded configuration, key and feedback review routes', () => {
     expect(() =>
       createPluginRegistry([ssfPlugin], { extensionTiers: new Map([['ssf', 'admin']]) })
     ).not.toThrow();
-    expect(ssfPlugin.routes).toHaveLength(10);
+    expect(ssfPlugin.routes).toHaveLength(11);
     expect(
       ssfPlugin.serverHandlers?.some((handler) =>
         /\/(system|tenant)-configuration$/u.test(handler.path)
@@ -139,10 +139,26 @@ describe('SSF plugin metadata', () => {
       ssfPlugin.routes
         .filter(
           (route) =>
-            !['ssf-tenant-organisation-keys', 'ssf-tenant-access-transfers'].includes(route.id)
+            ![
+              'ssf-tenant-organisation-keys',
+              'ssf-tenant-access-transfers',
+              'ssf-tenant-feedback-results',
+            ].includes(route.id)
         )
         .every((route) => route.serverHandlerId?.includes('content-v2.read'))
     ).toBe(true);
+    expect(ssfPlugin.navigation?.filter((item) => item.id.includes('feedback'))).toMatchObject([
+      {
+        to: '/plugins/ssf/feedback-results',
+        actionId: 'ssf.feedback.review',
+        group: { id: 'ssf.application' },
+      },
+      {
+        to: '/plugins/ssf/feedback',
+        actionId: 'ssf.configuration.tenant.read',
+        group: { id: 'ssf.application' },
+      },
+    ]);
     expect(
       ssfPlugin.navigation?.every((item) => item.section === 'applications' && item.group)
     ).toBe(true);
@@ -155,7 +171,7 @@ describe('SSF plugin metadata', () => {
       };
       expect(ssf.v2?.['installation']).toEqual(expect.any(String));
       expect(ssf.v2?.['template']).toEqual(expect.any(String));
-      expect(Object.keys(ssf.administration?.pages ?? {})).toHaveLength(10);
+      expect(ssf.administration?.pages?.['feedback-results']).toEqual(expect.any(String));
     }
   });
 });

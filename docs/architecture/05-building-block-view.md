@@ -1349,6 +1349,17 @@ mount the existing editor boundary for marked routes. No new package or service
 is introduced. Field ownership and compatibility remainders are documented in
 [SSF administration](../development/ssf-v2-inhaltsverwaltung-ui.md).
 
+### SSF-Feedbackauswertung
+
+Im Anwendungsmenü von Smart Speech Flow gibt es getrennte Einträge für die Feedbackauswertung und
+die Konfiguration des Fragebogens. Die Seite mit den Ergebnissen und ihr Server-Handler setzen
+die Mandantenberechtigung `ssf.feedback.review` voraus. Studio leitet den Lesezugriff über den
+bestehenden Token-Austausch mit dem SSF-Gateway weiter. Das Gateway prüft die Berechtigung der
+anfragenden Person und ermittelt den Mandanten aus dem verifizierten Token-Aussteller. Für die
+Fragebogenkonfiguration gelten weiterhin die bestehende Route und ihre Aktionen. Das Gateway
+aggregiert die Ergebnisse, protokolliert Zugriffe und übersetzt Freitext bei Bedarf ins Deutsche.
+Der Browser erhält Freitext nur beim berechtigten Abruf einer Einzelantwort.
+
 ### Studio-Release-Changelog
 
 Die App-Seite `/changelog` ist über den Sidebar-Footer für alle angemeldeten Nutzer erreichbar.

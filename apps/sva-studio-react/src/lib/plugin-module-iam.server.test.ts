@@ -28,6 +28,7 @@ it('requires an explicit transfer grant through descriptor and host composition'
     {
       roleName: 'system_admin',
       permissionIds: [
+        'ssf.feedback.review',
         'ssf.recording.request', 'ssf.recording.review', 'ssf.recording.review.sworn',
         'ssf.recording.supervise', 'ssf.recording.recovery.custodian',
         'ssf.configuration.tenant.read', 'ssf.configuration.tenant.manage',
@@ -35,6 +36,7 @@ it('requires an explicit transfer grant through descriptor and host composition'
     },
   ]);
   expect(host[0]?.permissionIds).toEqual([
+    'ssf.feedback.review',
     'ssf.recording.request', 'ssf.recording.review', 'ssf.recording.review.sworn',
     'ssf.recording.access.transfer', 'ssf.recording.supervise', 'ssf.recording.recovery.custodian',
     'ssf.configuration.tenant.read', 'ssf.configuration.tenant.manage',

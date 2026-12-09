@@ -12,6 +12,11 @@ import { SSF_TRANSFER_PERMISSION } from './recording-permissions.js';
 import { operationSchemas, pluginRecordingBase } from './organisation-key-contracts.js';
 import type { PluginDescriptor } from '@sva/plugin-sdk';
 
+import {
+  feedbackNavigation,
+  feedbackReviewHandler,
+  feedbackReviewRoute,
+} from './feedback-review-descriptor.js';
 import { SSF_ADMIN_ACTIONS } from './admin-contracts.js';
 import {
   SSF_SYSTEM_CONTENT_V2_ADMIN_PATH,
@@ -85,6 +90,7 @@ export const ssfPlugin = {
   },
   translations: ssfPluginTranslations,
   routes: [
+    feedbackReviewRoute,
     ...keyPages.map(({ page, actionId, accessRequirement }) => ({
       id: `ssf-tenant-${page}` as const,
       path: `/plugins/ssf/${page}`,
@@ -125,7 +131,7 @@ export const ssfPlugin = {
     })),
   ],
   navigation: [
-    ...(['overview', 'appearance', 'languages', 'recordings', 'feedback'] as const).map((page) => ({
+    ...(['overview', 'appearance', 'languages', 'recordings'] as const).map((page) => ({
       id: `ssf.tenant-navigation-${page}`,
       to: `/plugins/ssf/${page}`,
       titleKey: `ssf.administration.pages.${page}`,
@@ -134,6 +140,7 @@ export const ssfPlugin = {
       actionId: SSF_ADMIN_ACTIONS.tenantRead,
       accessRequirement: tenantReadAccess,
     })),
+    ...feedbackNavigation,
     ...keyPages.map(({ page, actionId, accessRequirement }) => ({
       id: `ssf.tenant-navigation-${page}`,
       to: `/plugins/ssf/${page}`,
@@ -154,6 +161,7 @@ export const ssfPlugin = {
     })),
   ],
   serverHandlers: [
+    feedbackReviewHandler,
     ...Object.values(operationSchemas).map((operation) => ({
       id: operation.id,
       path: pluginRecordingBase + operation.path,

@@ -57,6 +57,7 @@ export const rolePermissionDescriptionsDE = {
   newsPushNotification: 'Beim Speichern einer Nachricht eine Push-Benachrichtigung versenden.',
   surveysModerate: 'Freitextantworten einer Umfrage prüfen und freigeben.',
   surveysExport: 'Ergebnisse einer Umfrage herunterladen.',
+  ssfFeedbackReview: 'Feedbackauswertung und Einzelantworten des Mandanten ansehen.',
   ssfTenantRead: 'Einstellungen von KasselDIALOG ansehen.',
   ssfTenantManage: 'Einstellungen von KasselDIALOG ändern.',
   wasteRead: 'Abfallkalender und weitere Daten der Abfallverwaltung ansehen.',

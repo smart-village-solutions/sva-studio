@@ -663,6 +663,15 @@
       }
     },
     {
+      "id": "ssf.tenant-feedback-results",
+      "path": "/plugins/ssf/feedback-results",
+      "pageType": "overview",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "ssf"
+      }
+    },
+    {
       "id": "ssf.tenant-languages",
       "path": "/plugins/ssf/languages",
       "pageType": "setup",

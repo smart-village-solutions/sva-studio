@@ -84,11 +84,11 @@ Bei eingeschalteten Standortfunktionen MUST die Seite den Schalter „Alternativ
 
 ### Requirement: Intro-Schalter und Folien
 
-Die Seite MUST den Schalter „Intro beim ersten Start zeigen“ (`settings.onboarding`) und die Folien aus `appIntroSlides` als Liste anbieten. Je neuer oder geänderter Folie MUST Titel, Text und ein `https`-Bild ohne Zugangsdaten gesetzt sein. „Beim Weiterblättern“ MUST nur „Nichts weiter“ und die vier Aktionen der App anbieten. Die Datenschutz-Datei MUST nur bei „Datenschutz zustimmen lassen“ erscheinen und MUST eine Auswahl aus den HTML-Seiten des Mainservers sein; ein Bestandswert ohne passende Seite MUST erhalten bleiben.
+Die Seite MUST den Schalter „Intro beim ersten Start zeigen“ (`settings.onboarding`) und die Folien aus `appIntroSlides` als Liste anbieten. Je geänderter Folie MUST Titel, Text und ein `https`-Bild ohne Zugangsdaten gesetzt sein. „Beim Weiterblättern“ MUST nur „Nichts weiter“ und die vier Aktionen der App anbieten. Die Datenschutz-Datei MUST nur bei „Datenschutz zustimmen lassen“ erscheinen und MUST eine Auswahl aus den HTML-Seiten des Mainservers sein; ein Bestandswert ohne passende Seite MUST erhalten bleiben.
 
 #### Scenario: Folie ohne Bild
 
-- **WHEN** der Redakteur eine Folie hinzufügt und nur Titel und Text angibt
+- **WHEN** der Redakteur bei einer Folie das Bild leert
 - **THEN** zeigt das Feld Bild einen Fehler und Speichern ist nicht möglich
 
 #### Scenario: Bild mit Zugangsdaten

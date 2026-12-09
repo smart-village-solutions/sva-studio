@@ -1,6 +1,7 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { publishSessionAccessSnapshot, registerPluginTranslationResolver } from '@sva/plugin-sdk';
 import { JobsCreatePage, JobsEditPage } from '../src/jobs.pages.js';
 import { JobsListPage } from '../src/jobs.list.js';
@@ -394,5 +395,128 @@ describe('Job principal navigation', () => {
       <JobsEditPage principalControl={{ kind: 'fixed', value: 'user', label: 'Persönlich' }} />
     );
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('42', 'user'));
+  });
+});
+
+describe('Job list category filter', () => {
+  const deferred = <T,>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  const filterHint = () => {
+    const select = screen.getByLabelText('Anstellungsart');
+    const id = select.getAttribute('aria-describedby');
+    return id ? document.getElementById(id)?.textContent : undefined;
+  };
+  const optionNames = () =>
+    Array.from((screen.getByLabelText('Anstellungsart') as HTMLSelectElement).options).map(
+      (option) => option.textContent
+    );
+  const failure = 'Die Anstellungsarten konnten nicht geladen werden.';
+
+  it('reports a failed lookup at the filter while records and the other filters stay usable', async () => {
+    api.categories.mockRejectedValue(new Error('lookup unavailable'));
+    api.search = { employmentType: 'Vollzeit' };
+    api.navigate.mockResolvedValue(undefined);
+    render(<JobsListPage />);
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    const select = screen.getByLabelText('Anstellungsart') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('Vollzeit');
+    expect(screen.getByText(failure).closest('[role="status"]')).not.toBeNull();
+    fireEvent.change(screen.getByLabelText('Sichtbar'), { target: { value: 'true' } });
+    fireEvent.change(select, { target: { value: '' } });
+    expect(api.navigate).toHaveBeenCalledTimes(2);
+    expect(
+      api.navigate.mock.calls[1]?.[0].search({ employmentType: 'Vollzeit' }).employmentType
+    ).toBeUndefined();
+    expect(screen.queryByText('Die Stellenanzeigen konnten nicht geladen werden.')).toBeNull();
+  });
+
+  it('keeps a successful empty lookup distinguishable from a failure', async () => {
+    api.categories.mockResolvedValue([]);
+    render(<JobsListPage />);
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(api.categories).toHaveBeenCalled());
+    await waitFor(() => expect(optionNames()).toEqual(['Alle Anstellungsarten']));
+    expect(filterHint()).toBeUndefined();
+    expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  it('reports a failed refetch even while an earlier empty lookup is still cached', async () => {
+    api.categories.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('lookup unavailable'));
+    const view = render(
+      <StudioTableQueryProvider scope={1}>
+        <JobsListPage />
+      </StudioTableQueryProvider>
+    );
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(1));
+    expect(filterHint()).toBeUndefined();
+    view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
+    view.rerender(
+      <StudioTableQueryProvider scope={1}>
+        <JobsListPage />
+      </StudioTableQueryProvider>
+    );
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    expect(optionNames()).toEqual(['Alle Anstellungsarten']);
+  });
+
+  it('resets the failure per access context and ignores a late answer from the previous one', async () => {
+    const organization = deferred<{ id: string; name: string }[]>();
+    const user = deferred<{ id: string; name: string }[]>();
+    const userRetry = deferred<{ id: string; name: string }[]>();
+    const lookups = {
+      organization: [organization.promise],
+      user: [user.promise, userRetry.promise],
+    };
+    api.categories.mockImplementation(
+      (principal: 'organization' | 'user') =>
+        lookups[principal].shift() ?? Promise.resolve([{ id: '3', name: 'Minijob' }])
+    );
+    api.search = { principal: 'organization' };
+    api.navigate.mockImplementation(
+      ({ search }: { search: (current: Record<string, unknown>) => Record<string, unknown> }) => {
+        api.search = search(api.search);
+        return Promise.resolve();
+      }
+    );
+    const view = render(<JobsListPage principalControl={selectableControl} />);
+    await waitFor(() =>
+      expect(api.categories).toHaveBeenLastCalledWith('organization', expect.any(AbortSignal))
+    );
+    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    view.rerender(<JobsListPage principalControl={selectableControl} />);
+    await waitFor(() =>
+      expect(api.categories).toHaveBeenLastCalledWith('user', expect.any(AbortSignal))
+    );
+    await act(async () => user.reject(new Error('lookup unavailable')));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+
+    await act(async () => organization.resolve([{ id: '2', name: 'Teilzeit' }]));
+    expect(filterHint()).toBe(failure);
+    expect(optionNames()).not.toContain('Teilzeit');
+
+    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'organization' } });
+    view.rerender(<JobsListPage principalControl={selectableControl} />);
+    await waitFor(() => expect(optionNames()).toContain('Minijob'));
+    expect(filterHint()).toBeUndefined();
+    expect(screen.queryByText(failure)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    view.rerender(<JobsListPage principalControl={selectableControl} />);
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(4));
+    expect(filterHint()).toBeUndefined();
+    await act(async () => userRetry.resolve([{ id: '4', name: 'Ausbildung' }]));
+    await waitFor(() => expect(optionNames()).toContain('Ausbildung'));
+    expect(filterHint()).toBeUndefined();
   });
 });

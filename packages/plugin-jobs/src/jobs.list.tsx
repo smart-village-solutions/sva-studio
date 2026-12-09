@@ -124,7 +124,7 @@ function useListData(
     state: list.state,
     error: list.error,
     refetch: list.refetch,
-    categories: categories.data ?? [],
+    categories: { options: categories.data ?? [], unavailable: categories.error != null },
   };
 }
 function listPagination(

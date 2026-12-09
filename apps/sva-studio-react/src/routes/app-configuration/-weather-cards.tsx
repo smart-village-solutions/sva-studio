@@ -7,6 +7,7 @@ import {
   StudioConfirmDialog,
   StudioField,
   StudioNotice,
+  StudioStatusBadge,
   StudioSwitch,
 } from '@sva/studio-ui-react';
 import { appConfigurationRegister } from '@sva/sva-mainserver/app-configuration';
@@ -73,17 +74,21 @@ export function AlertsCard({
     <FormCard title={text('weather.alerts.tab')} description={text('weather.alerts.description')}>
       <div className="flex items-start gap-4">
         <StudioSwitch
+          id={`${id}-switch`}
           checked={value ?? false}
           disabled={!editable}
-          aria-labelledby={`${id}-label`}
           aria-describedby={`${id}-help`}
           onCheckedChange={onChange}
         />
         <div className="min-w-0 flex-1 space-y-1 pt-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span id={`${id}-label`} className="text-base font-semibold text-foreground">
+            {/* A label, so a click on the title toggles the switch too. */}
+            <label
+              htmlFor={`${id}-switch`}
+              className={`text-base font-semibold text-foreground${editable ? ' cursor-pointer' : ''}`}
+            >
               {text('weather.alerts.label')}
-            </span>
+            </label>
             {value === undefined && (
               <Badge variant="secondary">
                 {unsupported ? text('unsupported') : text('common.notSet')}
@@ -157,7 +162,7 @@ export function WaterCard({
         draft={draft.secret}
         state={fields.waterTemperatureSecret?.state}
         editable={secretEditable}
-        removedWithAddress={urlCleared && fields.waterTemperatureSecret?.state === 'set'}
+        urlCleared={urlCleared}
         error={errors.waterTemperatureSecret}
         onChange={(secret) => onChange({ secret })}
       />
@@ -177,14 +182,7 @@ function SecretBadge({ state, mode }: { state: string | undefined; mode: SecretM
   if (state !== 'set') return <Badge variant="secondary">{text('weather.water.secretMissing')}</Badge>;
   if (mode === 'replace')
     return <Badge variant="secondary">{text('weather.water.secretReplacing')}</Badge>;
-  return (
-    <Badge
-      variant="outline"
-      className="border-status-success-foreground bg-status-success text-status-success-foreground"
-    >
-      {text('weather.water.secretSet')}
-    </Badge>
-  );
+  return <StudioStatusBadge tone="success">{text('weather.water.secretSet')}</StudioStatusBadge>;
 }
 
 function SecretActions({
@@ -263,26 +261,27 @@ function SecretField({
   draft,
   state,
   editable,
-  removedWithAddress,
+  urlCleared,
   error,
   onChange,
 }: {
   draft: SecretDraft;
   state: string | undefined;
   editable: boolean;
-  removedWithAddress: boolean;
+  /** The address is cleared: a stored key goes with it, and no new key can be entered. */
+  urlCleared: boolean;
   error: string | undefined;
   onChange: (secret: SecretDraft) => void;
 }) {
   const id = React.useId();
   const [confirmRemove, setConfirmRemove] = React.useState(false);
-  const mode = removedWithAddress ? 'remove' : draft.mode;
+  const mode = urlCleared ? (state === 'set' ? 'remove' : 'keep') : draft.mode;
   return (
     <div
       role="group"
       aria-labelledby={`${id}-label`}
       aria-describedby={
-        error && draft.mode !== 'replace' ? `${id}-help ${id}-error` : `${id}-help`
+        error && mode !== 'replace' ? `${id}-help ${id}-error` : `${id}-help`
       }
       className="space-y-2"
     >
@@ -291,7 +290,7 @@ function SecretField({
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <SecretBadge state={state} mode={mode} />
-        {editable && !removedWithAddress && (
+        {editable && !urlCleared && (
           <SecretActions
             mode={mode}
             set={state === 'set'}
@@ -312,7 +311,7 @@ function SecretField({
       <p id={`${id}-help`} className="text-xs text-muted-foreground">
         {state === 'unsupported' ? text('unsupportedHelp') : text('weather.water.secretHelp')}
       </p>
-      {error && draft.mode !== 'replace' && (
+      {error && mode !== 'replace' && (
         <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
           {error}
         </p>

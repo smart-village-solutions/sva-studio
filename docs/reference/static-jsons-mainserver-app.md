@@ -162,8 +162,8 @@ Seit Dezember 2026 bearbeiten Modulseiten unter **Anwendungen → App → Module
 | Feld im Studio | JSON-Pfad | Hinweis |
 | --- | --- | --- |
 | Unwetterwarnungen anzeigen | `settings.weather.showAlerts` | wirkt ab App 4.0.2 |
-| Adresse des Messdienstes | `settings.waterTemperature.serverUrl` | wirkt ab App 3.0.0; HTTPS, ohne Benutzername und Passwort, höchstens 2048 Zeichen |
-| Zugangsschlüssel | `settings.waterTemperature.authSecret` | wirkt ab App 3.0.0; wird nie angezeigt; Leeren der Adresse entfernt ihn mit |
+| Adresse des Messdienstes | `settings.waterTemperature.serverUrl` | wirkt ab App 3.0.0; beginnt mit `https://`, ohne Benutzername und Passwort, ohne Leerzeichen, Steuerzeichen und `\`, höchstens 2048 Zeichen |
+| Zugangsschlüssel | `settings.waterTemperature.authSecret` | wirkt ab App 3.0.0; wird nie angezeigt; Leeren der Adresse entfernt ihn mit; ist er nicht lesbar (z. B. eine Zahl), lässt sich die Adresse erst nach seiner Korrektur im Mainserver ändern |
 
 Die Modulseiten wählen die Variante über den Gültigkeitsbereich der App-Versionen: Eine Variante mit Version `v` gilt für Apps ab `v` bis vor der nächsthöheren Version, die unversionierte Variante für Apps vor der niedrigsten Version und für Apps ohne Versionsangabe. Versionsnummern werden wie `Gem::Version` verglichen; doppelte Nummern sind schreibgeschützt. Ohne Auswahl gilt die neueste Variante, ältere Varianten müssen ausdrücklich freigeschaltet werden. Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
 

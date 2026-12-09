@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   read: vi.fn(),
   save: vi.fn(),
   canWrite: true,
+  snapshot: 'ready',
   records: [] as { id: string; name: string; version: string | null; updatedAt: string }[],
   documents: {} as Record<string, unknown>,
 }));
@@ -28,6 +29,7 @@ vi.mock('../../hooks/use-organization-context', () => ({
 }));
 vi.mock('../../providers/effective-access-provider', () => ({
   useEffectiveAccess: () => ({
+    snapshot: { status: state.snapshot },
     decide: (requirement: { actions: { values: string[] } }) => ({
       status:
         state.canWrite || !requirement.actions.values.some((action) => action.endsWith('.update'))
@@ -74,6 +76,7 @@ const clickSave = () =>
 
 beforeEach(() => {
   state.canWrite = true;
+  state.snapshot = 'ready';
   // Newest 4.1.0, a partial 4.0.0, a 3.0.0 before the switch exists, legacy before every field.
   state.records = [record('1', null), record('2', '3.0.0'), record('3', '4.0.0'), record('4', '4.1.0')];
   state.documents = {};
@@ -226,18 +229,13 @@ describe('Weather page', () => {
     );
   });
 
-  it('shows the combination rule at the key and the failed check as message', async () => {
-    state.save
-      .mockResolvedValueOnce({
-        ok: true,
-        data: { status: 'invalid', errors: [{ field: 'waterTemperatureSecret', code: 'addressNeedsNewSecret' }] },
-      })
-      .mockResolvedValueOnce({ ok: true, data: { status: 'rejected', reason: 'checkFailed' } });
+  it('shows the combination rule at the key before saving and the failed check as message', async () => {
+    state.save.mockResolvedValueOnce({ ok: true, data: { status: 'rejected', reason: 'checkFailed' } });
     renderPage();
     await alertsSwitch();
     fireEvent.change(address(), { target: { value: 'https://neu.example.org' } });
-    clickSave();
-    await screen.findByText(/Der bisherige Schlüssel wird nicht an eine andere Adresse gesendet\./);
+    // No save button for a change the server always refuses (weather, decision 15).
+    expect(screen.getByText(/Der bisherige Schlüssel wird nicht an eine andere Adresse gesendet\./)).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Wassertemperatur.*Fehler/ })).toBeTruthy();
     expect(screen.getByRole('group', { name: /^Zugangsschlüssel/ }).getAttribute('aria-describedby')).toMatch(
       /-error$/
@@ -314,7 +312,30 @@ describe('Weather page', () => {
     );
   });
 
-  it('keeps the reconciliation usable after an invalid combination', async () => {
+  it('drops a pending review once every change is undone', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'value', value: false } });
+    state.save.mockResolvedValueOnce({
+      ok: true,
+      data: { status: 'review', document: documentFor('4', 'r2'), conflicts: [] },
+    });
+    renderPage();
+    const toggle = await alertsSwitch();
+    fireEvent.click(toggle);
+    clickSave();
+    await screen.findByRole('button', { name: 'Abgleich bestätigen' });
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
+    expect(screen.queryByText('Der Stand im Mainserver hat sich inzwischen geändert')).toBeNull();
+    expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
+  });
+
+  it('keeps the reconciliation and its choices usable after an invalid combination', async () => {
+    // Loaded without a key; meanwhile the Mainserver got another address and a key.
+    state.documents['4'] = documentFor('4', 'r1', { waterTemperatureSecret: { state: 'missing' } });
+    const invalid = {
+      ok: true,
+      data: { status: 'invalid', errors: [{ field: 'waterTemperatureSecret', code: 'addressNeedsNewSecret' }] },
+    };
     state.save
       .mockResolvedValueOnce({
         ok: true,
@@ -326,10 +347,8 @@ describe('Weather page', () => {
           conflicts: ['waterTemperatureUrl'],
         },
       })
-      .mockResolvedValueOnce({
-        ok: true,
-        data: { status: 'invalid', errors: [{ field: 'waterTemperatureSecret', code: 'addressNeedsNewSecret' }] },
-      });
+      .mockResolvedValueOnce(invalid)
+      .mockResolvedValueOnce(invalid);
     renderPage();
     await alertsSwitch();
     fireEvent.change(address(), { target: { value: 'https://neu.example.org' } });
@@ -345,6 +364,82 @@ describe('Weather page', () => {
     ).toBeTruthy();
     fireEvent.change(choice, { target: { value: 'mainserver' } });
     expect(confirm).toHaveProperty('disabled', false);
+    fireEvent.change(choice, { target: { value: 'studio' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', true));
+    // Typing a key keeps the conflict choice.
+    fireEvent.click(screen.getByRole('button', { name: 'Schlüssel hinterlegen' }));
+    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), { target: { value: 'neuer-key' } });
+    expect(choice).toHaveProperty('value', 'studio');
+    expect(confirm).toHaveProperty('disabled', false);
+  });
+
+  it('drops a typed key when the address is cleared and offers no key without address', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { waterTemperatureSecret: { state: 'missing' } });
+    state.save.mockResolvedValue({ ok: true, data: { status: 'unconfirmed' } });
+    renderPage();
+    await alertsSwitch();
+    fireEvent.click(screen.getByRole('button', { name: 'Schlüssel hinterlegen' }));
+    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), { target: { value: 'neuer-key' } });
+    fireEvent.change(address(), { target: { value: '' } });
+    expect(screen.queryByLabelText('Neuer Zugangsschlüssel')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Schlüssel hinterlegen' })).toBeNull();
+    expect(screen.getByText('Nicht hinterlegt')).toBeTruthy();
+    // Typing the address again does not bring the dropped key back.
+    fireEvent.change(address(), { target: { value: 'https://wasser.example.org/temperatur' } });
+    expect(screen.queryByLabelText('Neuer Zugangsschlüssel')).toBeNull();
+    fireEvent.change(address(), { target: { value: '' } });
+    clickSave();
+    await waitFor(() => expect(lastChanges()).toEqual({ waterTemperatureUrl: { remove: true } }));
+  });
+
+  it('refuses to change the address while the stored key is unreadable', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { waterTemperatureSecret: { state: 'unsupported' } });
+    renderPage();
+    await alertsSwitch();
+    fireEvent.change(address(), { target: { value: '' } });
+    expect(screen.getByText(/Der hinterlegte Schlüssel ist nicht lesbar/)).toBeTruthy();
+    expect(saveButton()).toBeNull();
+    fireEvent.change(address(), { target: { value: 'https://neu.example.org' } });
+    expect(screen.getByText(/Der hinterlegte Schlüssel ist nicht lesbar/)).toBeTruthy();
+    expect(saveButton()).toBeNull();
+  });
+
+  it('refuses addresses that would be stored differently from what is checked', async () => {
+    renderPage();
+    await alertsSwitch();
+    for (const value of ['https://wasser.example.org/a b', 'https://wasser.example.org\\a']) {
+      fireEvent.change(address(), { target: { value } });
+      expect(screen.getByText(/keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche/)).toBeTruthy();
+    }
+    fireEvent.change(address(), { target: { value: 'https:wasser.example.org' } });
+    expect(screen.getByText(/Die Adresse muss mit https:\/\/ beginnen/)).toBeTruthy();
+    expect(saveButton()).toBeNull();
+  });
+
+  it('locks the inputs while saving and keeps the save button focusable', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    state.save.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderPage();
+    const toggle = await alertsSwitch();
+    fireEvent.click(toggle);
+    const button = screen.getByRole('button', { name: 'Einstellungen speichern' });
+    fireEvent.click(button);
+    await screen.findByText('Wird gespeichert …');
+    // A disabled fieldset disables its controls in the browser; jsdom does not apply it.
+    expect(toggle.closest('fieldset')?.disabled).toBe(true);
+    expect(address().closest('fieldset')?.disabled).toBe(true);
+    expect(button.closest('fieldset')).toBeNull();
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    answer({ ok: true, data: { status: 'unconfirmed' } });
+    await waitFor(() => expect(toggle.closest('fieldset')?.disabled).toBe(false));
+  });
+
+  it('toggles the switch with a click on its title', async () => {
+    renderPage();
+    const toggle = await alertsSwitch();
+    fireEvent.click(screen.getByText('Unwetterwarnungen anzeigen', { selector: 'label' }));
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
   it('says that nothing was saved when the save is refused', async () => {
@@ -359,6 +454,15 @@ describe('Weather page', () => {
     state.read.mockImplementation(() => new Promise(() => undefined));
     renderPage();
     expect((await screen.findByRole('status')).textContent).toBe('Einstellungen werden geladen …');
+  });
+
+  it('shows only the loading state until the rights are known, never the read-only page', () => {
+    state.snapshot = 'loading';
+    state.canWrite = false;
+    renderPage();
+    expect(screen.getByRole('status').textContent).toBe('Einstellungen werden geladen …');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByText('Nur lesen')).toBeNull();
   });
 
   it('accepts only visible ASCII keys and names a changed address at the key', async () => {
@@ -454,6 +558,8 @@ describe('Weather page', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), { target: { value: '1' } });
     await screen.findByText('In dieser App-Version gibt es diese Einstellungen noch nicht.');
     expect(screen.queryByRole('switch')).toBeNull();
+    // Nothing to edit there, so nothing to unlock (weather, decision 15).
+    expect(screen.queryByRole('button', { name: 'Diese Version bearbeiten' })).toBeNull();
   });
 
   it('names differing values of other variants on request', async () => {

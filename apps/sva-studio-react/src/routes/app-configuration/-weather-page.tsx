@@ -4,8 +4,9 @@ import { ContentEditorLeaveBoundary } from '../../routing/content-editor-leave-b
 import { useEffectiveAccess } from '../../providers/effective-access-provider';
 import { appModuleAccess } from '../../lib/app-configuration-access';
 import { useAppVersion } from './-app-versions';
-import { AppVersionHeader, text, useSelectedDocument } from './-module-page';
+import { AppVersionHeader, text, useAccessSettled, useSelectedDocument } from './-module-page';
 import { SaveBar } from './-module-save';
+import type { AppVersionRange } from '@sva/sva-mainserver';
 import { WeatherForm, weatherFieldEffect } from './-weather-form';
 
 export const AppModuleWeatherPage = () => (
@@ -15,9 +16,19 @@ export const AppModuleWeatherPage = () => (
 );
 
 function WeatherPage() {
+  return useAccessSettled() ? <WeatherContent /> : <p role="status">{text('common.loading')}</p>;
+}
+
+/** Whether the variant has a weather field at all; without one there is nothing to unlock. */
+const inVersion = (range: AppVersionRange) =>
+  weatherFieldEffect(range, 'weatherAlerts') !== 'none' ||
+  weatherFieldEffect(range, 'waterTemperatureUrl') !== 'none';
+
+function WeatherContent() {
   const access = useEffectiveAccess();
   const canWrite = access.decide(appModuleAccess('weather').update).status === 'allowed';
   const version = useAppVersion('globalSettings');
+  const selected = version.status === 'ready' ? version.selected : undefined;
   const { loaded, others, replace } = useSelectedDocument(version);
   const [dirty, setDirty] = React.useState(false);
   return (
@@ -28,7 +39,12 @@ function WeatherPage() {
           title={text(canWrite ? 'weather.title' : 'weather.titleReadOnly')}
           description={text('weather.description')}
         />
-        <AppVersionHeader name="globalSettings" version={version} locked={dirty} canWrite={canWrite} />
+        <AppVersionHeader
+          name="globalSettings"
+          version={version}
+          locked={dirty}
+          canWrite={canWrite && (!selected || inVersion(selected))}
+        />
       </div>
       {!canWrite && (
         <StudioNotice tone="info" title={text('common.readOnlyTitle')}>
@@ -60,18 +76,15 @@ function WeatherPage() {
             />
           );
         if (loaded.status !== 'ready') return null;
-        const selected = version.selected;
-        if (
-          weatherFieldEffect(selected, 'weatherAlerts') === 'none' &&
-          weatherFieldEffect(selected, 'waterTemperatureUrl') === 'none'
-        )
+        const range = version.selected;
+        if (!inVersion(range))
           return <MissingSettings message={text('common.notInVersion')} canWrite={canWrite} />;
         const { document } = loaded;
         return (
           <WeatherForm
             key={`${document.id}:${String(version.editable)}`}
             document={{ ...document, fields: document.fields ?? {} }}
-            version={{ ...version, selected }}
+            version={{ ...version, selected: range }}
             canWrite={canWrite}
             others={others}
             reportDirty={setDirty}

@@ -101,7 +101,7 @@ export type AppConfigurationRejectReason =
 export type AppConfigurationFieldError = {
   field: AppConfigurationField;
   /** `invalidValue` for a changed value outside the field's rules, else a combination rule. */
-  code: 'invalidValue' | 'addressNeedsNewSecret' | 'addressChanged';
+  code: 'invalidValue' | 'addressNeedsNewSecret' | 'addressChanged' | 'secretUnreadable';
 };
 export type AppConfigurationSyncResult =
   | { status: 'saved'; document: AppConfigurationDocument }

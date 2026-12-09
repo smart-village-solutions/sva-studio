@@ -63,10 +63,12 @@ export function ConflictCard({
                 row.help ??
                 text('common.conflict.choiceHelp', { mine: row.mine, mainserver: row.mainserver })
               }
-              className="w-full max-w-[240px]"
+              // Question on one line from the tablet width on, like frame 04; select and help 240 px.
+              className="w-full sm:w-auto sm:[&>label]:whitespace-nowrap [&>p]:max-w-[240px]"
             >
               <Select
                 id={`conflict-${row.field}`}
+                className="w-full sm:w-[240px]"
                 value={choices?.[row.field] ?? ''}
                 onChange={(event) => {
                   const value = event.target.value;
@@ -90,15 +92,18 @@ export function SaveBar({
   status,
   notice,
   action,
+  statusRef,
 }: {
   status: string;
   notice?: React.ReactNode;
   action?: React.ReactNode;
+  /** Receives focus when the action that had it disappears. */
+  statusRef?: React.Ref<HTMLParagraphElement>;
 }) {
   return (
     <section className="space-y-2 rounded-xl border border-border bg-card p-6">
       {notice}
-      <p role="status" className="text-base text-muted-foreground">
+      <p ref={statusRef} tabIndex={-1} role="status" className="text-base text-muted-foreground outline-none">
         {status}
       </p>
       {action ? <div className="flex flex-wrap justify-end gap-2">{action}</div> : null}

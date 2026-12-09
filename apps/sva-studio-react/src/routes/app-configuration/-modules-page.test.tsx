@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModulesArea } from './-app-versions';
 import { AppModulesPage } from './-modules-page';
 
-const state = vi.hoisted(() => ({ read: vi.fn(), allowed: new Set<string>() }));
+const state = vi.hoisted(() => ({ read: vi.fn(), allowed: new Set<string>(), snapshot: 'ready' }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: ({ select }: { select: (s: unknown) => string }) =>
@@ -23,6 +23,7 @@ vi.mock('../../hooks/use-organization-context', () => ({
 }));
 vi.mock('../../providers/effective-access-provider', () => ({
   useEffectiveAccess: () => ({
+    snapshot: { status: state.snapshot },
     decide: (requirement: { actions: { values: string[] } }) => ({
       status: requirement.actions.values.every((action) => state.allowed.has(action))
         ? 'allowed'
@@ -39,6 +40,7 @@ const renderPage = () =>
   );
 
 beforeEach(() => {
+  state.snapshot = 'ready';
   state.read.mockResolvedValue({
     ok: true,
     data: [{ id: '4', name: 'globalSettings', version: '4.1.0', updatedAt: '2026-12-01T00:00:00Z' }],
@@ -64,6 +66,15 @@ describe('App modules overview', () => {
     expect(await screen.findByRole('combobox', { name: 'App-Version' })).toBeTruthy();
     expect(screen.getByText('Aktuelle Version')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Diese Version bearbeiten' })).toBeNull();
+  });
+
+  it('shows only the loading state until the rights are known', () => {
+    state.snapshot = 'loading';
+    state.allowed.add('weather.appConfiguration.read');
+    renderPage();
+    expect(screen.getByRole('status').textContent).toBe('Einstellungen werden geladen …');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
   });
 
   it('hides tiles and the selector without a module or globalSettings read right', () => {

@@ -223,8 +223,20 @@ const addressChanged: Rule = (effective, current, input) => {
   return [{ field: 'waterTemperatureSecret', code: 'addressChanged' }];
 };
 
+/**
+ * An unreadable stored key is never written, also not removed with its address; so the address
+ * stays as it is until the key is fixed in the Mainserver (weather, decision 31).
+ */
+const secretUnreadable: Rule = (effective, current) => {
+  const url = effective.waterTemperatureUrl;
+  if (!url || same(current.waterTemperatureUrl, target('waterTemperatureUrl', url))) return [];
+  return current.waterTemperatureSecret?.state === 'unsupported'
+    ? [{ field: 'waterTemperatureSecret', code: 'secretUnreadable' }]
+    : [];
+};
+
 /** Combination rules checked on the result after the conflict decisions. */
-const rules: Rule[] = [addressNeedsNewSecret, addressChanged];
+const rules: Rule[] = [secretUnreadable, addressNeedsNewSecret, addressChanged];
 
 export const reconcileAppConfiguration = (
   raw: string,

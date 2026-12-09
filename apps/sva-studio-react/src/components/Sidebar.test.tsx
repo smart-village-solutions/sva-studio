@@ -966,6 +966,23 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'App-Konfiguration' })).toBeNull();
   });
 
+  it('selects Module, not App-Konfiguration, on a module page for a user with both rights', () => {
+    decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace', 'weather'],
+        permissionActions: ['application-workspace.settings.read', 'weather.appConfiguration.read'],
+      }),
+      route: '/app-configuration/modules/weather',
+    });
+
+    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      screen.getByRole('link', { name: 'App-Konfiguration' }).getAttribute('aria-current')
+    ).toBeNull();
+  });
+
   it('hides App › Module without any module read right', () => {
     decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
       requirement.moduleId === 'weather'

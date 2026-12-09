@@ -103,7 +103,6 @@ export const appConfigurationENResources = {
       checkFailed: 'The measuring service could not be checked.',
     },
     conflict: {
-      title: 'The settings were changed elsewhere in the meantime',
       description:
         'Please decide for each field which state applies. Only then will it be saved. Your input is kept.',
       fieldsTitle: 'Differing fields',
@@ -153,7 +152,7 @@ export const appConfigurationENResources = {
     label: 'App version',
     file: 'File “{{name}}”',
     newest: 'App {{from}} and later (newest)',
-    range: 'App {{from}} up to {{to}}',
+    range: 'App {{from}} to below {{to}}',
     legacy: 'Older apps (without version)',
     all: 'All app versions',
     duplicate: '{{label}} · duplicate',
@@ -166,7 +165,7 @@ export const appConfigurationENResources = {
     olderTitle: 'Older version',
     editingOlderTitle: 'You are editing an older version',
     olderText: 'These settings only apply to {{scope}}. The current app is not affected.',
-    scopeRange: 'app versions from {{from}} up to {{to}}',
+    scopeRange: 'app versions from {{from}} and below {{to}}',
     scopeFrom: 'app versions from {{from}}',
     scopeLegacy: 'app versions below {{to}} and apps without a version',
     editThis: 'Edit this version',
@@ -221,6 +220,7 @@ export const appConfigurationENResources = {
       urlHelp: 'Must start with https://. Leaving it empty removes the address and the access key.',
       urlScheme: 'The address must start with https://, for example https://messdienst.example.org/wasser.',
       urlCredentials: 'The address must not contain a user name or password.',
+      urlCharacters: 'The address must not contain spaces, control characters or backslashes (\\).',
       urlLength: 'The address must not be longer than 2048 characters.',
       secret: 'Access key (optional)',
       secretName: 'Access key',
@@ -247,6 +247,8 @@ export const appConfigurationENResources = {
         'The key may only contain letters without accents, digits and punctuation; spaces only inside.',
       addressChanged:
         'The address was changed elsewhere in the meantime. Reload the page and enter the key for the current address.',
+      secretUnreadable:
+        'The stored key cannot be read. The address can only be changed or cleared once the key is fixed in the Mainserver.',
       addressNeedsNewSecret:
         'The address was changed. Enter a new key or remove the key. The previous key is never sent to a different address.',
       notSecretTitle: 'The key is not secret',

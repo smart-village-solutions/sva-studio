@@ -43,12 +43,15 @@ export const weatherFieldEffect = (range: AppVersionRange, field: Field) =>
 export const isUrlCleared = (draft: Draft, initial: Draft) =>
   draft.url.trim() === '' && initial.url !== '';
 
+/** True when the address differs from the loaded one; surrounding spaces do not count. */
+const isUrlChanged = (draft: Draft, initial: Draft) => draft.url.trim() !== initial.url;
+
 export const changesOf = (draft: Draft, initial: Draft, fields: AppConfigurationFields) => {
   const changes: AppConfigurationSave['changes'] = {};
   if (draft.alerts !== undefined && draft.alerts !== initial.alerts)
     changes.weatherAlerts = { set: draft.alerts };
   const url = draft.url.trim();
-  if (draft.url !== initial.url)
+  if (isUrlChanged(draft, initial))
     changes.waterTemperatureUrl = url === '' ? { remove: true } : { set: url };
   // Clearing the address removes the key with it (weather, decision 16).
   if (isUrlCleared(draft, initial)) {
@@ -63,6 +66,9 @@ export const changesOf = (draft: Draft, initial: Draft, fields: AppConfiguration
 
 const urlError = (value: string) => {
   if (value.length > 2048) return 'urlLength';
+  // The URL parser would drop or encode these; the stored text must be the one that is checked.
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\u0000-\u001f\u007f\\]/u.test(value)) return 'urlCharacters';
   let url: URL;
   try {
     url = new URL(value);
@@ -88,20 +94,33 @@ const secretError = (value: string) => {
     : 'secretCharacters';
 };
 
+/**
+ * The key's part of the server's combination rules, checked before saving so that the save
+ * button only shows for a change the server can accept (weather, decisions 15, 16 and 31).
+ */
+const secretCodeOf = (draft: Draft, initial: Draft, stored: string | undefined) => {
+  if (!isUrlChanged(draft, initial))
+    return draft.secret.mode === 'replace' ? secretError(draft.secret.value) : undefined;
+  // An unreadable key is never written, so its address stays as it is.
+  if (stored === 'unsupported') return 'secretUnreadable';
+  if (isUrlCleared(draft, initial)) return undefined;
+  if (draft.secret.mode === 'replace') return secretError(draft.secret.value);
+  // The stored key never goes to another address.
+  return stored === 'set' && draft.secret.mode === 'keep' ? 'addressNeedsNewSecret' : undefined;
+};
+
 /** Client checks of the draft plus the field errors of the last save (weather, decisions 21/22). */
 export const draftErrors = (
   draft: Draft,
   initial: Draft,
+  fields: AppConfigurationFields,
   serverErrors: readonly AppConfigurationFieldError[]
 ): Errors => {
   const errors: Errors = {};
   const url = draft.url.trim();
-  const urlCode = draft.url !== initial.url && url !== '' ? urlError(url) : undefined;
+  const urlCode = isUrlChanged(draft, initial) && url !== '' ? urlError(url) : undefined;
   if (urlCode) errors.waterTemperatureUrl = text(`weather.water.${urlCode}`);
-  const secretCode =
-    draft.secret.mode === 'replace' && !isUrlCleared(draft, initial)
-      ? secretError(draft.secret.value)
-      : undefined;
+  const secretCode = secretCodeOf(draft, initial, fields.waterTemperatureSecret?.state);
   if (secretCode) errors.waterTemperatureSecret = text(`weather.water.${secretCode}`);
   for (const error of serverErrors) {
     errors[error.field as Field] ??=
@@ -121,7 +140,7 @@ const alertsText = (value: AppConfigurationFields['weatherAlerts']) =>
     : stateText(value, text('common.notSetInline'));
 const urlText = (value: AppConfigurationFields['waterTemperatureUrl']) =>
   value?.state === 'value' ? String(value.value) : stateText(value, text('common.notSetInline'));
-export const secretText = (value: AppConfigurationFields['waterTemperatureSecret']) =>
+const secretText = (value: AppConfigurationFields['waterTemperatureSecret']) =>
   value?.state === 'set'
     ? text('weather.water.secretSetInline')
     : stateText(value, text('weather.water.secretMissingInline'));

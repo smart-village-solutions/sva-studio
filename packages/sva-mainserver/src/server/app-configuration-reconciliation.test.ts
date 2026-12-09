@@ -138,6 +138,22 @@ describe('Validation of changed values', () => {
     expect(url('https://user:pass@water.example')).toBe('invalid');
     expect(url(`https://water.example/${'a'.repeat(2048)}`)).toBe('invalid');
     expect(url('https://water.example/api')).toBe('valid');
+    expect(url(' HTTPS://water.example/api ')).toBe('valid');
+  });
+
+  it('refuses addresses the URL parser would store differently from what it checks', () => {
+    const empty = read('{}');
+    const url = (value: string) => validate({ waterTemperatureUrl: { set: value } }, empty).status;
+    for (const value of [
+      'https:water.example',
+      'https:/water.example',
+      'https://water\t.example',
+      'https://water.example/a b',
+      'https://water.example/a\nb',
+      'https://water.example\\api',
+      'https://water.example/\u007f',
+    ])
+      expect(url(value), value).toBe('invalid');
   });
 
   it('accepts keys of 1 to 1024 visible ASCII characters with spaces only inside', () => {
@@ -296,6 +312,23 @@ describe('Weather fields', () => {
     expect(
       content(save(weather, { waterTemperatureUrl: { remove: true } })).settings.waterTemperature
     ).toEqual({ extra: 1 });
+  });
+
+  it('never writes an unreadable stored key, so its address stays as it is', () => {
+    const unreadable = '{"settings":{"waterTemperature":{"serverUrl":"https://water.example/api","authSecret":42}}}';
+    const invalid = {
+      status: 'invalid',
+      errors: [{ field: 'waterTemperatureSecret', code: 'secretUnreadable' }],
+    };
+    expect(read(unreadable).waterTemperatureSecret).toEqual({ state: 'unsupported' });
+    expect(save(unreadable, { waterTemperatureUrl: { remove: true } })).toEqual(invalid);
+    expect(save(unreadable, { waterTemperatureUrl: { set: 'https://other.example' } })).toEqual(
+      invalid
+    );
+    expect(content(save(unreadable, { weatherAlerts: { set: true } })).settings.waterTemperature).toEqual({
+      serverUrl: 'https://water.example/api',
+      authSecret: 42,
+    });
   });
 
   it('saves an address without a key', () => {

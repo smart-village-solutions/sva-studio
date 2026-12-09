@@ -144,6 +144,8 @@ const buildAppConfigurationItems = ({ user, decideAccess }: SidebarAccess): Side
             kind: 'link' as const,
             id: 'app-configuration',
             to: '/app-configuration',
+            // „Module“ stays selected on its pages below /app-configuration (weather, decision 3).
+            exact: true,
             label: t('interfaces.appConfiguration.title'),
             icon: IconSettings,
           },

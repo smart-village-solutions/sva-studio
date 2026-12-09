@@ -79,7 +79,7 @@ const isBelowMinAppVersion = async (
   data: AppConfigurationSave
 ) => {
   const minimums = changedAppConfigurationFields(data).flatMap((field) => {
-    const { minAppVersion } = appConfigurationRegister[field] as { minAppVersion?: string };
+    const { minAppVersion } = appConfigurationRegister[field];
     return minAppVersion ? [minAppVersion] : [];
   });
   if (!minimums.length) return false;

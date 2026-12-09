@@ -19,10 +19,16 @@ const valueField = <T extends z.ZodType>(value: T) =>
 /** A secret is projected without its value: the browser only learns whether it is set. */
 const secretField = z.union([missing, unsupported, z.object({ state: z.literal('set') }).strict()]);
 
+// The text is stored as typed, but checked through the URL parser, which drops tabs and line
+// breaks, encodes spaces, turns backslashes into slashes and accepts `https:host`. Such input is
+// refused, so the stored address is the one that was checked (weather, decision 30).
 const httpsUrl = z
   .string()
   .trim()
   .max(2048)
+  .regex(/^https:\/\//i)
+  // eslint-disable-next-line no-control-regex
+  .refine((value) => !/[\s\u0000-\u001f\u007f\\]/u.test(value))
   .refine((value) => {
     try {
       const url = new URL(value);

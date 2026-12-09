@@ -69,7 +69,7 @@ export function ConfigurationForm({
   const [review, setReview] = React.useState<Review>();
   const [choices, setChoices] = React.useState<AppConfigurationSave['choices']>();
   const [busy, setBusy] = React.useState(false);
-  const [feedback, setFeedback] = React.useState('');
+  const [feedback, setFeedback] = React.useState<{ role: 'status' | 'alert'; message: string }>();
   // The server's save rule marked the line count; cleared by the next edit.
   const [linesRejected, setLinesRejected] = React.useState(false);
   const initial = initialValues(baseline.fields);
@@ -79,7 +79,7 @@ export function ConfigurationForm({
     setDraft(initial);
     setReview(undefined);
     setChoices(undefined);
-    setFeedback('');
+    setFeedback(undefined);
     setLinesRejected(false);
   };
   useStudioEditorLeaveGuard({ enabled: true, hasUnsavedChanges: dirty, onDiscard: discard });
@@ -88,7 +88,7 @@ export function ConfigurationForm({
   const submit = async () => {
     if (!baseline.fields || !dirty || busy || invalid || !canWrite) return;
     setBusy(true);
-    setFeedback('');
+    setFeedback(undefined);
     try {
       const response = await save({
         data: {
@@ -108,17 +108,17 @@ export function ConfigurationForm({
         onSaved(result.document);
         setReview(undefined);
         setChoices(undefined);
-        setFeedback(text('saved'));
+        setFeedback({ role: 'status', message: text('saved') });
       } else if (result.status === 'review') {
         setReview(result);
         setChoices(undefined);
       } else {
         if (result.status === 'invalid')
           setLinesRejected(result.errors.some((error) => error.field === 'tileTitleLines'));
-        setFeedback(failureText(result));
+        setFeedback({ role: 'alert', message: failureText(result) });
       }
     } catch {
-      setFeedback(text('unconfirmed'));
+      setFeedback({ role: 'alert', message: text('unconfirmed') });
     } finally {
       setBusy(false);
     }
@@ -171,7 +171,7 @@ export function ConfigurationForm({
           {text('discard')}
         </Button>
       </div>
-      {feedback && <p role={feedback === text('saved') ? 'status' : 'alert'}>{feedback}</p>}
+      {feedback && <p role={feedback.role}>{feedback.message}</p>}
     </form>
   );
 }

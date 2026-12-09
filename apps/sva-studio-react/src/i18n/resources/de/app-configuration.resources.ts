@@ -105,7 +105,6 @@ export const appConfigurationDEResources = {
       checkFailed: 'Messdienst konnte nicht geprüft werden.',
     },
     conflict: {
-      title: 'Die Einstellungen wurden inzwischen an anderer Stelle geändert',
       description:
         'Bitte je Feld entscheiden, welcher Stand gilt. Erst danach wird gespeichert. Ihre Eingaben bleiben erhalten.',
       fieldsTitle: 'Abweichende Felder',
@@ -227,6 +226,8 @@ export const appConfigurationDEResources = {
       urlScheme:
         'Die Adresse muss mit https:// beginnen, zum Beispiel https://messdienst.example.org/wasser.',
       urlCredentials: 'Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.',
+      urlCharacters:
+        'Die Adresse darf keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche (\\) enthalten.',
       urlLength: 'Die Adresse darf höchstens 2048 Zeichen lang sein.',
       secret: 'Zugangsschlüssel (optional)',
       secretName: 'Zugangsschlüssel',
@@ -253,6 +254,8 @@ export const appConfigurationDEResources = {
         'Der Schlüssel darf nur Buchstaben ohne Umlaute, Ziffern und Satzzeichen enthalten; Leerzeichen nur innerhalb.',
       addressChanged:
         'Die Adresse wurde inzwischen an anderer Stelle geändert. Laden Sie die Seite neu und geben Sie den Schlüssel für die aktuelle Adresse ein.',
+      secretUnreadable:
+        'Der hinterlegte Schlüssel ist nicht lesbar. Die Adresse lässt sich erst ändern oder leeren, wenn der Schlüssel im Mainserver korrigiert ist.',
       addressNeedsNewSecret:
         'Die Adresse wurde geändert. Geben Sie einen neuen Schlüssel ein oder entfernen Sie den Schlüssel. Der bisherige Schlüssel wird nicht an eine andere Adresse gesendet.',
       notSecretTitle: 'Der Schlüssel ist nicht geheim',

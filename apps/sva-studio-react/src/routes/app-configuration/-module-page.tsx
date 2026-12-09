@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from '@tanstack/react-router';
+import { IconHelpCircle } from '@tabler/icons-react';
 import { useServerFn } from '@tanstack/react-start';
 import { Button, Select, StudioField, StudioNotice } from '@sva/studio-ui-react';
 import type {
@@ -8,6 +9,9 @@ import type {
   AppVersionRange,
 } from '@sva/sva-mainserver';
 import { readAppConfiguration } from '../../lib/app-configuration-sync-api';
+import { useOrganizationContext } from '../../hooks/use-organization-context';
+import { useAuth } from '../../providers/auth-provider';
+import { useEffectiveAccess } from '../../providers/effective-access-provider';
 import { t } from '../../i18n';
 import type { AppVersionSelection } from './-app-versions';
 
@@ -38,6 +42,29 @@ export type ReadySelection = Extract<AppVersionSelection, { status: 'ready' }>;
 /** Whether the selected variant is the single newest one, which saves without confirmation. */
 export const isNewest = (version: ReadySelection) =>
   !!version.selected && version.selected === version.newest;
+
+/**
+ * True once session, organization and rights are known, and never before the first client render.
+ * The server renders without rights, so the pages show only the loading state until then: no
+ * hydration mismatch and no read-only page flashing before the editable one (like `-editor.tsx`).
+ */
+export function useAccessSettled() {
+  const auth = useAuth();
+  const organization = useOrganizationContext();
+  const access = useEffectiveAccess();
+  const known =
+    !!auth.user &&
+    !auth.isLoading &&
+    !organization.isLoading &&
+    !organization.isUpdating &&
+    access.snapshot.status === 'ready';
+  const [settled, setSettled] = React.useState(false);
+  // Latched: a later revalidation never unmounts a form with unsaved changes.
+  React.useEffect(() => {
+    if (known) setSettled(true);
+  }, [known]);
+  return settled;
+}
 
 const lockedHelpId = 'app-version-help';
 
@@ -278,6 +305,8 @@ export function VariantDifference({
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
       >
+        {/* `Help` Layout=Labeled: icon and label (version selection, design 7). */}
+        <IconHelpCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
         {differing.length === 1
           ? text('versions.differsOne')
           : text('versions.differsMany', { count: differing.length })}

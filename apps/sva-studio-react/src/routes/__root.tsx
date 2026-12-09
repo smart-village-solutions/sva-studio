@@ -51,7 +51,7 @@ import {
 } from '../lib/studio-branding';
 
 import appCssHref from '../styles.css?url';
-import { AppModulesArea } from './app-configuration/-app-versions';
+import { AppModulesArea } from './app-configuration/-app-modules-area';
 
 const tanstackDevtoolsEnabled =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_TANSTACK_DEVTOOLS === 'true';

@@ -1,6 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import { IconCloud } from '@tabler/icons-react';
-import { StudioNotice, StudioPageHeader } from '@sva/studio-ui-react';
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  StudioNotice,
+  StudioPageHeader,
+} from '@sva/studio-ui-react';
 import {
   appConfigurationFields,
   appConfigurationRegister,
@@ -11,13 +18,13 @@ import {
   appModuleAccess,
 } from '../../lib/app-configuration-access';
 import { useAppVersion } from './-app-versions';
-import { AppVersionHeader, text } from './-module-page';
+import { AppVersionHeader, text, useAccessSettled } from './-module-page';
 
 /** Groups of the overview in their fixed order (weather, decision 3). Empty groups are hidden. */
 const groups = ['content', 'service', 'participation', 'information'] as const;
 
 /** App modules with a detail page. Modules without one get no tile. */
-export const appModuleTiles = [
+const appModuleTiles = [
   { moduleId: 'weather', group: 'service', icon: IconCloud, to: '/app-configuration/modules/weather' },
 ] as const satisfies readonly {
   moduleId: string;
@@ -31,6 +38,10 @@ const globalSettingsFields = appConfigurationFields.filter(
 );
 
 export function AppModulesPage() {
+  return useAccessSettled() ? <ModulesOverview /> : <p role="status">{text('common.loading')}</p>;
+}
+
+function ModulesOverview() {
   const access = useEffectiveAccess();
   const allowed = (requirement: Parameters<typeof access.decide>[0]) =>
     access.decide(requirement).status === 'allowed';
@@ -77,22 +88,23 @@ export function AppModulesPage() {
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {members.map(({ moduleId, icon: Icon, to }) => (
                   <li key={moduleId}>
-                    <Link
-                      to={to}
-                      className="flex h-full min-h-[170px] flex-col gap-4 rounded-lg border border-border-subtle bg-card p-4 text-card-foreground transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    >
-                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-status-info text-status-info-foreground">
-                        <Icon aria-hidden="true" className="h-6 w-6" />
-                      </span>
-                      <span className="space-y-2">
-                        <span className="block text-base font-semibold leading-6 text-foreground">
-                          {text(`modules.${moduleId}.title`)}
-                        </span>
-                        <span className="block text-sm text-muted-foreground">
-                          {text(`modules.${moduleId}.description`)}
-                        </span>
-                      </span>
-                    </Link>
+                    {/* Card Density=Compact like the Studio start page (weather, decision 3). */}
+                    <Card className="h-full transition-colors hover:border-primary/40">
+                      <Link
+                        to={to}
+                        className="block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      >
+                        <CardHeader className="h-full min-h-[170px] gap-4 space-y-0 p-4 sm:p-4">
+                          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-status-info text-status-info-foreground">
+                            <Icon aria-hidden="true" className="h-6 w-6" />
+                          </span>
+                          <div className="space-y-2">
+                            <CardTitle>{text(`modules.${moduleId}.title`)}</CardTitle>
+                            <CardDescription>{text(`modules.${moduleId}.description`)}</CardDescription>
+                          </div>
+                        </CardHeader>
+                      </Link>
+                    </Card>
                   </li>
                 ))}
               </ul>

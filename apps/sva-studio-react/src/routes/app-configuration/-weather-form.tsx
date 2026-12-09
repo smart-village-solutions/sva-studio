@@ -148,9 +148,16 @@ function useWeatherSave({
       setChoices((previous) => ({ ...previous, [field]: value }));
       setServerErrors([]);
     },
+    // A change keeps the conflict review and its choices: the next save answers with the conflicts
+    // that are still open.
     change: (next: Partial<Draft>) => {
-      setDraft((previous) => ({ ...previous, ...next }));
-      clear();
+      setDraft((previous) => {
+        const merged = { ...previous, ...next };
+        // A cleared address takes the key with it; a typed new key is dropped (weather, decision 16).
+        return isUrlCleared(merged, initial) ? { ...merged, secret: { mode: 'keep' } } : merged;
+      });
+      setServerErrors([]);
+      setFeedback(undefined);
     },
     reset: () => {
       setDraft(initial);
@@ -195,15 +202,21 @@ const saveAction = ({
   busy: boolean;
 }) => {
   if (!editable) return undefined;
+  // While saving, the button stays focusable (aria-disabled), so keyboard focus is not lost.
   if (review)
     return (
-      <Button type="submit" className="w-full sm:w-[220px]" disabled={busy || pending || invalid}>
+      <Button
+        type="submit"
+        className="w-full sm:w-[220px]"
+        disabled={pending || invalid}
+        aria-disabled={busy || undefined}
+      >
         {text('common.confirmSync')}
       </Button>
     );
   if (!ready) return undefined;
   return (
-    <Button type="submit" className="w-full sm:w-[220px]">
+    <Button type="submit" className="w-full sm:w-[220px]" aria-disabled={busy || undefined}>
       {text('common.saveSettings')}
     </Button>
   );
@@ -230,7 +243,7 @@ export function WeatherForm({
   const [tab, setTab] = React.useState<Tab>('alerts');
   const [confirmOlder, setConfirmOlder] = React.useState(false);
   const state = useWeatherSave({ document, version, onSaved, onTab: setTab });
-  const { fields, initial, draft, changes, review, choices } = state;
+  const { fields, initial, draft, changes, choices } = state;
 
   const { selected } = version;
   const editable = canWrite && version.editable;
@@ -238,13 +251,22 @@ export function WeatherForm({
   const waterEffect = weatherFieldEffect(selected, 'waterTemperatureUrl');
 
   const dirty = Object.keys(changes).length > 0 || draft.secret.mode !== 'keep';
+  // With every change undone, a pending review has nothing left to confirm.
+  const review = dirty ? state.review : undefined;
   React.useLayoutEffect(() => reportDirty(dirty), [dirty, reportDirty]);
   React.useEffect(() => () => reportDirty(false), [reportDirty]);
   useStudioEditorLeaveGuard({ enabled: true, hasUnsavedChanges: dirty, onDiscard: state.reset });
 
-  const errors = draftErrors(draft, initial, state.serverErrors);
+  const errors = draftErrors(draft, initial, fields, state.serverErrors);
   const invalid = Object.keys(errors).length > 0;
   const pending = !!review?.conflicts.some((field) => !choices?.[field]);
+
+  // After saving, the save button is gone; focus that fell back to the page goes to the result.
+  const statusRef = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    if (state.feedback?.kind === 'saved' && globalThis.document.activeElement === globalThis.document.body)
+      statusRef.current?.focus();
+  }, [state.feedback]);
 
   const requestSave = () => {
     if (state.busy || !dirty || invalid || !editable || pending) return;
@@ -263,6 +285,12 @@ export function WeatherForm({
   );
   const waterChanged = 'waterTemperatureUrl' in changes || draft.secret.mode !== 'keep';
   const waterError = !!(errors.waterTemperatureUrl || errors.waterTemperatureSecret);
+  // Inputs are locked while saving: the answer replaces the form (weather, decision 32).
+  const lock = (content: React.ReactNode) => (
+    <fieldset disabled={state.busy} className="m-0 min-w-0 border-0 p-0">
+      {content}
+    </fieldset>
+  );
 
   return (
     <form
@@ -287,7 +315,7 @@ export function WeatherForm({
             title: null,
             hasChanges: 'weatherAlerts' in changes,
             changeLabel: text('common.tabChanged'),
-            panel: (
+            panel: lock(
               <AlertsCard
                 value={draft.alerts}
                 field={fields.weatherAlerts}
@@ -305,7 +333,7 @@ export function WeatherForm({
             title: null,
             hasChanges: waterChanged || waterError,
             changeLabel: text(waterError ? 'common.tabError' : 'common.tabChanged'),
-            panel: (
+            panel: lock(
               <WaterCard
                 draft={draft}
                 fields={fields}
@@ -322,14 +350,15 @@ export function WeatherForm({
           },
         ]}
       />
-      {review && (
-        <ConflictCard
-          title={text('weather.conflictTitle')}
-          rows={conflictRowsOf(review, fields, changes)}
-          choices={choices}
-          choose={state.choose}
-        />
-      )}
+      {review &&
+        lock(
+          <ConflictCard
+            title={text('weather.conflictTitle')}
+            rows={conflictRowsOf(review, fields, changes)}
+            choices={choices}
+            choose={state.choose}
+          />
+        )}
       {canWrite && (
         <SaveBar
           status={saveStatus({
@@ -345,10 +374,11 @@ export function WeatherForm({
             review: !!review,
             pending,
             invalid,
-            ready: dirty && !invalid && !state.busy,
+            ready: dirty && !invalid,
             busy: state.busy,
           })}
           notice={<SaveFeedback feedback={state.feedback} />}
+          statusRef={statusRef}
         />
       )}
       <StudioConfirmDialog

@@ -178,7 +178,7 @@ Die Seite MUST das Ersetzen des Zugangsschlüssels anbieten. Einzeln entfernen M
 
 ### Requirement: Adresse des Wassertemperatur-Dienstes validieren
 
-Eine geänderte `serverUrl` MUST eine absolute URL mit Schema `https` ohne Benutzername und Passwort und mit höchstens 2048 Zeichen sein; die Regel MUST im Client und im Save-Schema gelten. Leeren MUST `serverUrl` und `authSecret` im selben Abgleich entfernen. `""` und `null` im Bestand MUST als fehlend gelten. Ein ungültiger Bestandswert MUST angezeigt werden und MUST NOT automatisch verändert werden.
+Eine geänderte `serverUrl` MUST eine absolute URL sein, die mit `https://` beginnt, ohne Benutzername und Passwort, ohne Leerraum, Steuerzeichen und umgekehrten Schrägstrich und mit höchstens 2048 Zeichen; die Regel MUST im Client und im Save-Schema gelten. So MUST der gespeicherte Text derselbe sein, den der Prüfabruf verwendet. Leeren MUST `serverUrl` und `authSecret` im selben Abgleich entfernen. `""` und `null` im Bestand MUST als fehlend gelten. Ein ungültiger Bestandswert MUST angezeigt werden und MUST NOT automatisch verändert werden.
 
 #### Scenario: Ungültige Adresse
 
@@ -186,12 +186,32 @@ Eine geänderte `serverUrl` MUST eine absolute URL mit Schema `https` ohne Benut
 - **THEN** antwortet der Server mit `invalid` für `waterTemperatureUrl` und schreibt nichts
 - **AND** zeigt die Seite denselben Fehler schon vor dem Absenden am Feld
 
+#### Scenario: Adresse, die der URL-Parser verändert
+
+- **WHEN** ein Request `serverUrl` als `https:host`, mit Leerzeichen oder Tabulator oder mit `\` enthält
+- **THEN** antwortet der Server mit `invalid` für `waterTemperatureUrl` und schreibt nichts
+- **AND** nennt die Seite schon vor dem Absenden die nicht erlaubten Zeichen bzw. den Anfang `https://`
+
 #### Scenario: Adresse leeren
 
 - **GIVEN** Adresse und Zugangsschlüssel sind gesetzt
 - **WHEN** der Redakteur die Adresse leert und speichert
 - **THEN** entfernt der Abgleich `serverUrl` und `authSecret`
 - **AND** findet kein Prüfabruf statt
+
+#### Scenario: Adresse leeren nach Eingabe eines neuen Schlüssels
+
+- **GIVEN** eine Adresse ist gesetzt und der Redakteur hat einen neuen Schlüssel eingegeben
+- **WHEN** er die Adresse leert
+- **THEN** blendet die Seite das Eingabefeld und die Schlüssel-Aktionen aus und verwirft den eingegebenen Schlüssel
+- **AND** sendet das Speichern keinen neuen Schlüssel
+
+#### Scenario: Unlesbarer Schlüssel im Bestand
+
+- **GIVEN** `authSecret` ist im Bestand weder Text noch `""` oder `null` (Zustand `unsupported`)
+- **WHEN** ein Request die Adresse ändert oder leert
+- **THEN** antwortet der Server nach den Konfliktentscheidungen mit `invalid`, Feldfehler `secretUnreadable` an `waterTemperatureSecret`, ohne Prüfabruf und Write
+- **AND** zeigt die Seite den Hinweis schon vor dem Absenden am Schlüssel, ohne „Einstellungen speichern“
 
 ### Requirement: Navigation in höchstens zwei Ebenen
 
@@ -270,6 +290,19 @@ Die Seite MUST Aktionen nur zeigen, wenn sie gerade nutzbar sind. Ohne Schreibre
 - **GIVEN** der Redakteur ändert die Adresse auf einen Wert mit `http://`
 - **WHEN** er speichern will
 - **THEN** zeigt das Feld den Fehler und „Einstellungen speichern“ ist nicht vorhanden
+
+#### Scenario: Neue Adresse bei hinterlegtem Schlüssel
+
+- **GIVEN** Adresse und Schlüssel sind gesetzt
+- **WHEN** der Redakteur nur die Adresse ändert
+- **THEN** zeigt die Seite am Schlüssel den Hinweis zu `addressNeedsNewSecret`, bevor er speichert
+- **AND** ist „Einstellungen speichern“ nicht vorhanden, bis er einen neuen Schlüssel eingibt oder den Schlüssel entfernt
+
+#### Scenario: Während des Speicherns
+
+- **WHEN** der Redakteur speichert
+- **THEN** sind die Felder und die Konfliktauswahl bis zur Antwort gesperrt
+- **AND** bleibt der Fokus auf der Speicheraktion
 
 ### Requirement: Zugangsschlüssel optional, alter Schlüssel nie an neue Adresse
 

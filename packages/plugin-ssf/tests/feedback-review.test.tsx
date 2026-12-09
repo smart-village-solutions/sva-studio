@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { publishSessionAccessSnapshot } from '@sva/plugin-sdk';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { SsfFeedbackReviewPage } from '../src/admin.feedback-review-page.js';
+import { readSsfFeedback } from '../src/server/feedback-review.js';
+
+const id = '11111111-2222-4333-8444-555555555555';
+const item = {
+  feedback_id: id,
+  created_at: '2026-12-09T09:42:00Z',
+  audience: 'guest',
+  locale: 'ar',
+  form_version: 'v2',
+  configuration_revision: null,
+  form_snapshot: [
+    { id: 'improvementIdeas', type: 'longText', question: 'Was können wir verbessern?' },
+  ],
+  translation_quality: 5,
+  numeric_answers: {},
+  has_improvements: true,
+};
+const access = {
+  isResolved: true,
+  subjectId: 'actor',
+  instanceId: 'kassel',
+  permissionActions: ['ssf.feedback.review'],
+  assignedModules: ['ssf'],
+  roles: [],
+};
+const fetchRequest = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchRequest);
+  publishSessionAccessSnapshot(access);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+it('opens an audited individual answer and links back to the same period, language and page', async () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/plugins/ssf/feedback-results?days=90&language=ar&offset=25&feedbackId=' + id
+  );
+  fetchRequest.mockResolvedValue(
+    Response.json({
+      ...item,
+      text_answers: { improvementIdeas: 'كانت الترجمة واضحة.' },
+      translations: {
+        improvementIdeas: {
+          status: 'translated',
+          source_language: 'ar',
+          text: 'Die Übersetzung war verständlich.',
+        },
+      },
+    })
+  );
+  render(<SsfFeedbackReviewPage />);
+  const original = await screen.findByText('كانت الترجمة واضحة.');
+  const translated = screen.getByText('Die Übersetzung war verständlich.');
+  expect(original.getAttribute('dir')).toBe('auto');
+  expect(translated.getAttribute('lang')).toBe('de');
+  expect(
+    original.compareDocumentPosition(translated) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
+  expect(screen.getByRole('link', { name: /\.back$/u }).getAttribute('href')).toBe(
+    '/plugins/ssf/feedback-results?days=90&language=ar&offset=25'
+  );
+  expect(fetchRequest.mock.calls[0]?.[0]).toBe(
+    '/api/v1/plugins/ssf/feedback-review?feedbackId=' + id
+  );
+});
+
+it('shows all questionnaire-language options and detail links with active filters', async () => {
+  window.history.replaceState(null, '', '/plugins/ssf/feedback-results?days=7&language=ar');
+  fetchRequest.mockResolvedValue(
+    Response.json({
+      items: [item],
+      total: 32,
+      language_options: [
+        { locale: 'ar', count: 32 },
+        { locale: null, count: 7 },
+      ],
+      languages: [{ locale: 'ar', count: 32 }],
+      ratings: [],
+    })
+  );
+  render(<SsfFeedbackReviewPage />);
+  const filter = await screen.findByRole('combobox', { name: /\.language$/u });
+  expect(within(filter).getByRole('option', { name: /\.noLanguage$/u })).toBeTruthy();
+  expect((filter as HTMLSelectElement).value).toBe('ar');
+  for (const link of screen.getAllByRole('link', { name: /openDated/u })) {
+    expect(link.getAttribute('href')).toContain('days=7&language=ar&feedbackId=');
+  }
+});
+
+it('refuses to contact the feedback API after permission is removed', () => {
+  publishSessionAccessSnapshot({ ...access, permissionActions: [] });
+  render(<SsfFeedbackReviewPage />);
+  expect(screen.getByRole('alert').textContent).toContain('forbidden');
+  expect(fetchRequest).not.toHaveBeenCalled();
+});
+
+it('passes only the validated feedback query through the authenticated Studio bridge', async () => {
+  const forward = vi.fn().mockResolvedValue(Response.json({ items: [], total: 0 }));
+  const response = await readSsfFeedback({
+    request: new Request(
+      'https://studio.test/api/v1/plugins/ssf/feedback-review?language=ar&days=7&tenant=other'
+    ),
+    pluginId: 'ssf',
+    handlerId: 'ssf.feedback.review',
+    sessionId: 'some-session',
+    scope: 'tenant',
+    pathParams: {},
+    actor: { id: 'actor', instanceId: 'kassel', roles: [] },
+    forwardSsfRecordingRequest: forward,
+  });
+  expect(response.status).toBe(200);
+  const target = new URL(forward.mock.calls[0]?.[0].path, 'https://test');
+  expect(target.pathname).toBe('/report');
+  expect(target.searchParams.get('language')).toBe('ar');
+  expect(target.searchParams.has('tenant')).toBe(false);
+});

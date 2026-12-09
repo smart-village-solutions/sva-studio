@@ -1,5 +1,6 @@
 import {
   platformAccess,
+  feedbackReviewAccess,
   tenantReadAccess,
   tenantManageAccess,
   transferAccess,
@@ -12,6 +13,7 @@ import { SSF_TRANSFER_PERMISSION } from './recording-permissions.js';
 import { operationSchemas, pluginRecordingBase } from './organisation-key-contracts.js';
 import type { PluginDescriptor } from '@sva/plugin-sdk';
 
+import { FEEDBACK_REVIEW_API, FEEDBACK_REVIEW_PAGE } from './feedback-review-contract.js';
 import { SSF_ADMIN_ACTIONS } from './admin-contracts.js';
 import {
   SSF_SYSTEM_CONTENT_V2_ADMIN_PATH,
@@ -85,6 +87,14 @@ export const ssfPlugin = {
   },
   translations: ssfPluginTranslations,
   routes: [
+    {
+      id: 'ssf-tenant-feedback-results',
+      path: FEEDBACK_REVIEW_PAGE,
+      actionId: SSF_ADMIN_ACTIONS.feedbackReview,
+      accessRequirement: feedbackReviewAccess,
+      serverHandlerId: 'ssf.feedback.review',
+      documentation: { kind: 'page', id: 'ssf.tenant-feedback-results', pageType: 'overview' },
+    },
     ...keyPages.map(({ page, actionId, accessRequirement }) => ({
       id: `ssf-tenant-${page}` as const,
       path: `/plugins/ssf/${page}`,
@@ -125,7 +135,7 @@ export const ssfPlugin = {
     })),
   ],
   navigation: [
-    ...(['overview', 'appearance', 'languages', 'recordings', 'feedback'] as const).map((page) => ({
+    ...(['overview', 'appearance', 'languages', 'recordings'] as const).map((page) => ({
       id: `ssf.tenant-navigation-${page}`,
       to: `/plugins/ssf/${page}`,
       titleKey: `ssf.administration.pages.${page}`,
@@ -134,6 +144,24 @@ export const ssfPlugin = {
       actionId: SSF_ADMIN_ACTIONS.tenantRead,
       accessRequirement: tenantReadAccess,
     })),
+    {
+      id: 'ssf.tenant-navigation-feedback-results',
+      to: FEEDBACK_REVIEW_PAGE,
+      titleKey: 'ssf.administration.pages.feedback-results',
+      section: 'applications',
+      group: { id: 'ssf.application', titleKey: 'ssf.navigation.tenant' },
+      actionId: SSF_ADMIN_ACTIONS.feedbackReview,
+      accessRequirement: feedbackReviewAccess,
+    },
+    {
+      id: 'ssf.tenant-navigation-feedback',
+      to: '/plugins/ssf/feedback',
+      titleKey: 'ssf.administration.pages.feedback',
+      section: 'applications',
+      group: { id: 'ssf.application', titleKey: 'ssf.navigation.tenant' },
+      actionId: SSF_ADMIN_ACTIONS.tenantRead,
+      accessRequirement: tenantReadAccess,
+    },
     ...keyPages.map(({ page, actionId, accessRequirement }) => ({
       id: `ssf.tenant-navigation-${page}`,
       to: `/plugins/ssf/${page}`,
@@ -154,6 +182,13 @@ export const ssfPlugin = {
     })),
   ],
   serverHandlers: [
+    {
+      id: 'ssf.feedback.review',
+      path: FEEDBACK_REVIEW_API,
+      method: 'GET',
+      actionId: SSF_ADMIN_ACTIONS.feedbackReview,
+      accessRequirement: feedbackReviewAccess,
+    },
     ...Object.values(operationSchemas).map((operation) => ({
       id: operation.id,
       path: pluginRecordingBase + operation.path,

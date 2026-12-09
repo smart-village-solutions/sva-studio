@@ -15,6 +15,11 @@ export const tenantReadAccess = {
   moduleId: 'ssf',
   actions: { mode: 'allOf', values: [SSF_ADMIN_ACTIONS.tenantRead] },
 } as const;
+export const feedbackReviewAccess = {
+  kind: 'tenant',
+  moduleId: 'ssf',
+  actions: { mode: 'allOf', values: [SSF_ADMIN_ACTIONS.feedbackReview] },
+} as const;
 export const tenantManageAccess = {
   kind: 'tenant',
   moduleId: 'ssf',
@@ -33,6 +38,11 @@ export const keyReadAccess = {
   actions: { mode: 'anyOf', values: [SSF_ADMIN_ACTIONS.tenantManage, SSF_TRANSFER_PERMISSION] },
 } as const;
 export const actions = definePluginActions('ssf', [
+  {
+    id: SSF_ADMIN_ACTIONS.feedbackReview,
+    titleKey: 'ssf.administration.pages.feedback-results',
+    accessRequirement: feedbackReviewAccess,
+  },
   {
     id: 'ssf.organisation-keys.inspect',
     titleKey: 'ssf.administration.pages.organisation-keys',
@@ -66,6 +76,7 @@ export const actions = definePluginActions('ssf', [
 ]);
 
 export const permissions = definePluginPermissions('ssf', [
+  { id: SSF_ADMIN_ACTIONS.feedbackReview, titleKey: 'ssf.administration.pages.feedback-results' },
   ...SSF_RECORDING_PERMISSION_IDS.map((id) => ({
     id,
     titleKey: `ssf.permissions.${id.replace('ssf.recording.', 'recording_').replace(/\./gu, '_')}`,

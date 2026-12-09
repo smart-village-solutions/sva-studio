@@ -32,6 +32,7 @@ export const SSF_TOKEN_CLAIMS = {
 export const SSF_TENANT_PERMISSION_IDS = [
   'ssf.configuration.tenant.manage',
   'ssf.configuration.tenant.read',
+  'ssf.feedback.review',
   ...SSF_RECORDING_PERMISSION_IDS,
 ] as const;
 

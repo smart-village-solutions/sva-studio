@@ -1349,6 +1349,10 @@ mount the existing editor boundary for marked routes. No new package or service
 is introduced. Field ownership and compatibility remainders are documented in
 [SSF administration](../development/ssf-v2-inhaltsverwaltung-ui.md).
 
+### SSF feedback review
+
+The Smart Speech Flow application menu exposes feedback results and questionnaire editing separately. The results route and its server handler require the tenant permission `ssf.feedback.review`. Studio forwards the read through the existing SSF gateway token exchange. The gateway checks the exchanged user's permission and derives the tenant from the verified issuer. Questionnaire configuration continues to use its existing route and actions. The gateway owns aggregation, access audits and transient German translation, so the browser receives free text only in an authorized single-response view.
+
 ### Studio-Release-Changelog
 
 Die App-Seite `/changelog` ist über den Sidebar-Footer für alle angemeldeten Nutzer erreichbar.

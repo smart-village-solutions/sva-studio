@@ -57,6 +57,7 @@ export const rolePermissionDescriptionsEN = {
   newsPushNotification: 'Send a push notification when saving a news entry.',
   surveysModerate: 'Review and approve free-text survey responses.',
   surveysExport: 'Download survey results.',
+  ssfFeedbackReview: 'View feedback results and individual responses for the tenant.',
   ssfTenantRead: 'View KasselDIALOG settings.',
   ssfTenantManage: 'Change KasselDIALOG settings.',
   wasteRead: 'View waste calendars and other waste management data.',

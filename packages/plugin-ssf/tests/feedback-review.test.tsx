@@ -76,28 +76,38 @@ it('opens an audited individual answer and links back to the same period, langua
   );
 });
 
-it('shows all questionnaire-language options and detail links with active filters', async () => {
-  window.history.replaceState(null, '', '/plugins/ssf/feedback-results?days=7&language=ar');
-  fetchRequest.mockResolvedValue(
-    Response.json({
-      items: [item],
-      total: 32,
-      language_options: [
-        { locale: 'ar', count: 32 },
-        { locale: null, count: 7 },
-      ],
-      languages: [{ locale: 'ar', count: 32 }],
-      ratings: [],
-    })
-  );
-  render(<SsfFeedbackReviewPage />);
-  const filter = await screen.findByRole('combobox', { name: /\.language$/u });
-  expect(within(filter).getByRole('option', { name: /\.noLanguage$/u })).toBeTruthy();
-  expect((filter as HTMLSelectElement).value).toBe('ar');
-  for (const link of screen.getAllByRole('link', { name: /openDated/u })) {
-    expect(link.getAttribute('href')).toContain('days=7&language=ar&feedbackId=');
+it.each(['ar', 'de-x-private', 'en-u-ca-gregory'])(
+  'shows language options and preserves the %s filter',
+  async (locale) => {
+    window.history.replaceState(
+      null,
+      '',
+      '/plugins/ssf/feedback-results?days=7&language=' + locale
+    );
+    fetchRequest.mockResolvedValue(
+      Response.json({
+        items: [{ ...item, locale }],
+        total: 32,
+        language_options: [
+          { locale, count: 32 },
+          { locale: null, count: 7 },
+        ],
+        languages: [{ locale, count: 32 }],
+        ratings: [],
+      })
+    );
+    render(<SsfFeedbackReviewPage />);
+    const filter = await screen.findByRole('combobox', { name: /\.language$/u });
+    expect(within(filter).getByRole('option', { name: /\.noLanguage$/u })).toBeTruthy();
+    expect((filter as HTMLSelectElement).value).toBe(locale);
+    expect(fetchRequest.mock.calls[0]?.[0]).toBe(
+      '/api/v1/plugins/ssf/feedback-review?days=7&language=' + locale
+    );
+    for (const link of screen.getAllByRole('link', { name: /openDated/u })) {
+      expect(link.getAttribute('href')).toContain('days=7&language=' + locale + '&feedbackId=');
+    }
   }
-});
+);
 
 it('refuses to contact the feedback API after permission is removed', () => {
   publishSessionAccessSnapshot({ ...access, permissionActions: [] });
@@ -106,23 +116,27 @@ it('refuses to contact the feedback API after permission is removed', () => {
   expect(fetchRequest).not.toHaveBeenCalled();
 });
 
-it('passes only the validated feedback query through the authenticated Studio bridge', async () => {
-  const forward = vi.fn().mockResolvedValue(Response.json({ items: [], total: 0 }));
-  const response = await readSsfFeedback({
-    request: new Request(
-      'https://studio.test/api/v1/plugins/ssf/feedback-review?language=ar&days=7&tenant=other'
-    ),
-    pluginId: 'ssf',
-    handlerId: 'ssf.feedback.review',
-    sessionId: 'some-session',
-    scope: 'tenant',
-    pathParams: {},
-    actor: { id: 'actor', instanceId: 'kassel', roles: [] },
-    forwardSsfRecordingRequest: forward,
-  });
-  expect(response.status).toBe(200);
-  const target = new URL(forward.mock.calls[0]?.[0].path, 'https://test');
-  expect(target.pathname).toBe('/report');
-  expect(target.searchParams.get('language')).toBe('ar');
-  expect(target.searchParams.has('tenant')).toBe(false);
-});
+it.each(['ar', 'de-x-private', 'en-u-ca-gregory'])(
+  'forwards the valid %s filter and rejects unrelated query parameters',
+  async (locale) => {
+    const forward = vi.fn().mockResolvedValue(Response.json({ items: [], total: 0 }));
+    const response = await readSsfFeedback({
+      request: new Request(
+        'https://studio.test/api/v1/plugins/ssf/feedback-review?days=7&tenant=other&language=' +
+          locale
+      ),
+      pluginId: 'ssf',
+      handlerId: 'ssf.feedback.review',
+      sessionId: 'some-session',
+      scope: 'tenant',
+      pathParams: {},
+      actor: { id: 'actor', instanceId: 'kassel', roles: [] },
+      forwardSsfRecordingRequest: forward,
+    });
+    expect(response.status).toBe(200);
+    const target = new URL(forward.mock.calls[0]?.[0].path, 'https://test');
+    expect(target.pathname).toBe('/report');
+    expect(target.searchParams.get('language')).toBe(locale);
+    expect(target.searchParams.has('tenant')).toBe(false);
+  }
+);

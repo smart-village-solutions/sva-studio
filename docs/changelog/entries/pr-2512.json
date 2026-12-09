@@ -1,0 +1,10 @@
+{
+  "prNumber": 2512,
+  "body": "Im Studio können Sie die Rückmeldungen zu Smart Speech Flow nach Sprache und Zeitraum auswerten. Einzelantworten zeigen Freitext im Original und bei fremdsprachigen Antworten darunter die deutsche Übersetzung, sobald sie verfügbar ist.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.5",
+      "body": "Im Studio können Sie die Rückmeldungen zu Smart Speech Flow nach Sprache und Zeitraum auswerten. Einzelantworten zeigen Freitext im Original und bei fremdsprachigen Antworten darunter die deutsche Übersetzung, sobald sie verfügbar ist."
+    }
+  }
+}

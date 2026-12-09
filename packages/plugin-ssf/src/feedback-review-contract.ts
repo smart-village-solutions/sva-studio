@@ -6,7 +6,7 @@ export const FEEDBACK_PAGE_SIZE = 25;
 export const FEEDBACK_NO_LANGUAGE = 'none';
 const language = z
   .string()
-  .regex(/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/u)
+  .regex(/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{1,8})*$/u)
   .max(35);
 export const feedbackLanguage = z.union([language, z.literal(FEEDBACK_NO_LANGUAGE)]);
 export const feedbackId = z.uuid();
@@ -60,5 +60,4 @@ export const feedbackDetail = feedbackSummary.extend({
   translations: z.record(z.string(), feedbackTranslation),
 });
 export type FeedbackReport = z.infer<typeof feedbackReport>;
-export type FeedbackRating = z.infer<typeof ratingCount>;
 export type FeedbackDetail = z.infer<typeof feedbackDetail>;

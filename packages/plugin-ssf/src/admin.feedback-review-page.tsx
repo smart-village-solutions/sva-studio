@@ -6,22 +6,18 @@ import {
 } from '@sva/plugin-sdk';
 import {
   Button,
-  Select,
   StudioLoadingState,
   StudioPageHeader,
   StudioStateBlock,
 } from '@sva/studio-ui-react';
 
 import { SSF_ADMIN_ACTIONS } from './admin-contracts.js';
+import { FeedbackFilters, feedbackReviewPath } from './admin.feedback-review-filters.js';
+import { FeedbackDetailView } from './admin.feedback-review-detail.js';
+import { FeedbackReportView } from './admin.feedback-review-report.js';
+import { useFeedbackReviewText } from './admin.feedback-review-format.js';
 import {
-  FeedbackDetailView,
-  FeedbackReportView,
-  languageName,
-} from './admin.feedback-review-views.js';
-import {
-  FEEDBACK_NO_LANGUAGE,
   FEEDBACK_REVIEW_API,
-  FEEDBACK_REVIEW_PAGE,
   feedbackDays,
   feedbackDetail,
   feedbackId,
@@ -43,11 +39,6 @@ const serverSnapshot = () => '';
 const subscribe = (listener: () => void) => {
   window.addEventListener('popstate', listener);
   return () => window.removeEventListener('popstate', listener);
-};
-
-const path = (params: URLSearchParams) => {
-  const query = params.toString();
-  return query ? FEEDBACK_REVIEW_PAGE + '?' + query : FEEDBACK_REVIEW_PAGE;
 };
 
 const useReviewRequest = (query: string, individual: boolean, identity: string, retry: number) => {
@@ -79,16 +70,7 @@ const useReviewRequest = (query: string, individual: boolean, identity: string, 
   return result?.key === key ? result.state : ({ kind: 'loading' } as const);
 };
 
-export function SsfFeedbackReviewPage() {
-  const pt = usePluginTranslation('ssf');
-  const t = (key: string) => pt('administration.feedbackReview.' + key);
-  const search = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
-  const access = useSyncExternalStore(
-    subscribeSessionAccessSnapshot,
-    readSessionAccessSnapshot,
-    readSessionAccessSnapshot
-  );
-  const [retry, setRetry] = useState(0);
+function readFeedbackLocation(search: string) {
   const supplied = new URLSearchParams(search);
   const rawId = supplied.get('feedbackId');
   const individual = rawId !== null;
@@ -106,116 +88,110 @@ export function SsfFeedbackReviewPage() {
     individual && id.success
       ? new URLSearchParams({ feedbackId: id.data }).toString()
       : filters.toString();
-  const allowed =
-    !!access.subjectId &&
-    !!access.instanceId &&
-    access.permissionActions.includes(SSF_ADMIN_ACTIONS.feedbackReview);
-  const identity =
-    access.isResolved && allowed && (!individual || id.success)
-      ? JSON.stringify([access.instanceId, access.subjectId])
-      : '';
-  const state = useReviewRequest(query, individual, identity, retry);
-  const go = (key: 'days' | 'language', value: string) => {
-    const next = new URLSearchParams(filters);
-    next.delete('offset');
-    if (value) next.set(key, value);
-    else next.delete(key);
-    window.location.assign(path(next));
-  };
+  return { individual, id, days, language, offset, filters, query };
+}
+
+function FeedbackReviewContent({
+  state,
+  filters,
+  offset,
+  onRetry,
+}: {
+  state: ReviewState;
+  filters: URLSearchParams;
+  offset: number;
+  onRetry: () => void;
+}) {
+  const reviewText = useFeedbackReviewText();
+  if (state.kind === 'loading') {
+    return <StudioLoadingState>{reviewText('loading')}</StudioLoadingState>;
+  }
+  if (state.kind === 'error') {
+    return (
+      <StudioStateBlock
+        role="alert"
+        title={reviewText(
+          state.status === 401 || state.status === 403
+            ? 'forbidden'
+            : state.status === 404
+              ? 'notFound'
+              : 'error'
+        )}
+      >
+        {state.status >= 500 && (
+          <Button variant="secondary" onClick={onRetry}>
+            {reviewText('retry')}
+          </Button>
+        )}
+      </StudioStateBlock>
+    );
+  }
+  if (state.kind === 'detail') {
+    return <FeedbackDetailView detail={state.data} onRetry={onRetry} />;
+  }
   const pageLink = (pageOffset: number) => {
     const next = new URLSearchParams(filters);
     next.set('offset', String(pageOffset));
-    return path(next);
+    return feedbackReviewPath(next);
   };
   const detailLink = (feedbackId: string) => {
     const next = new URLSearchParams(filters);
     next.set('feedbackId', feedbackId);
-    return path(next);
+    return feedbackReviewPath(next);
   };
-
-  const report = state.kind === 'report' ? state.data : undefined;
-  const options = new Set(
-    report?.language_options.map((option) => option.locale ?? FEEDBACK_NO_LANGUAGE)
+  return (
+    <FeedbackReportView
+      report={state.data}
+      offset={offset}
+      pageLink={pageLink}
+      detailLink={detailLink}
+    />
   );
-  if (language) options.add(language);
-  const selectedLanguage = language ?? '';
+}
+
+export function SsfFeedbackReviewPage() {
+  const pt = usePluginTranslation('ssf');
+  const reviewText = useFeedbackReviewText();
+  const search = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  const access = useSyncExternalStore(
+    subscribeSessionAccessSnapshot,
+    readSessionAccessSnapshot,
+    readSessionAccessSnapshot
+  );
+  const [retry, setRetry] = useState(0);
+  const { individual, id, days, language, offset, filters, query } = readFeedbackLocation(search);
+  const allowed =
+    !!access.subjectId &&
+    !!access.instanceId &&
+    access.permissionActions.includes(SSF_ADMIN_ACTIONS.feedbackReview);
+  const invalidDetail = individual && !id.success;
+  const identity =
+    access.isResolved && allowed && !invalidDetail
+      ? JSON.stringify([access.instanceId, access.subjectId])
+      : '';
+  const state = useReviewRequest(query, individual, identity, retry);
+  const report = state.kind === 'report' ? state.data : undefined;
   const onRetry = () => setRetry((previous) => previous + 1);
 
   return (
     <div className="space-y-5">
       {individual && (
         <Button asChild variant="tertiary">
-          <a href={path(filters)}>{t('back')}</a>
+          <a href={feedbackReviewPath(filters)}>{reviewText('back')}</a>
         </Button>
       )}
       <StudioPageHeader
-        title={individual ? t('individual') : pt('administration.pages.feedback-results')}
+        title={individual ? reviewText('individual') : pt('administration.pages.feedback-results')}
       />
       {!individual && allowed && (
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-40 space-y-1 text-sm font-medium">
-            <span>{t('language')}</span>
-            <Select
-              value={selectedLanguage}
-              onChange={(event) => go('language', event.target.value)}
-            >
-              <option value="">{t('allLanguages')}</option>
-              {Array.from(options, (value) => (
-                <option key={value} value={value}>
-                  {languageName(value === FEEDBACK_NO_LANGUAGE ? null : value, t('noLanguage'))}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="min-w-40 space-y-1 text-sm font-medium">
-            <span>{t('period')}</span>
-            <Select value={days} onChange={(event) => go('days', event.target.value)}>
-              {feedbackDays.options.map((value) => (
-                <option key={value} value={value}>
-                  {pt('administration.feedbackReview.days', { count: Number(value) })}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {language && (
-            <Button variant="tertiary" onClick={() => go('language', '')}>
-              {t('resetLanguage')}
-            </Button>
-          )}
-        </div>
+        <FeedbackFilters report={report} filters={filters} days={days} language={language} />
       )}
       {access.isResolved && !allowed ? (
-        <StudioStateBlock role="alert" title={t('forbidden')} />
-      ) : individual && !id.success ? (
-        <StudioStateBlock title={t('notFound')} />
-      ) : state.kind === 'loading' ? (
-        <StudioLoadingState>{t('loading')}</StudioLoadingState>
-      ) : state.kind === 'error' ? (
-        <StudioStateBlock
-          role="alert"
-          title={t(
-            state.status === 401 || state.status === 403
-              ? 'forbidden'
-              : state.status === 404
-                ? 'notFound'
-                : 'error'
-          )}
-        >
-          {state.status >= 500 && (
-            <Button variant="secondary" onClick={onRetry}>
-              {t('retry')}
-            </Button>
-          )}
-        </StudioStateBlock>
-      ) : state.kind === 'detail' ? (
-        <FeedbackDetailView detail={state.data} onRetry={onRetry} />
+        <StudioStateBlock role="alert" title={reviewText('forbidden')} />
+      ) : invalidDetail ? (
+        <StudioStateBlock title={reviewText('notFound')} />
       ) : (
-        <FeedbackReportView
-          report={state.data}
-          offset={offset}
-          pageLink={pageLink}
-          detailLink={detailLink}
-        />
+        <FeedbackReviewContent state={state} filters={filters} offset={offset} onRetry={onRetry} />
       )}
     </div>
   );

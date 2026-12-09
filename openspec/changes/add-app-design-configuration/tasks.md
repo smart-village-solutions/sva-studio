@@ -6,8 +6,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
 - [ ] 0.2 Offene Fragen aus `design.md` klären (Philipp: 1; Daniel: 2, 3).
-- [ ] 0.3 Figma „App · Design“ nach `design.md` → „Abweichungen“ anpassen.
-- [ ] 0.4 Plugin anlegen (Planungskennung `app-design`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
+- [ ] 0.3 Plugin anlegen (Planungskennung `app-design`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
@@ -32,7 +31,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 ## 3. Oberfläche
 
-- [ ] 3.1 Formular nach Figma „App · Design“ (nach 0.3); Komponenten aus `@sva/studio-ui-react`.
+- [ ] 3.1 Formular nach Figma „App · Design“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Reiter Kacheln, Überschriften, Bilder; Hinweise an Kachelgröße und Bildformat.
 - [ ] 3.3 Speicherleiste wie Wetter: „Einstellungen speichern“ nur, wenn es etwas zu speichern gibt.
 - [ ] 3.4 Texte in DE und EN.

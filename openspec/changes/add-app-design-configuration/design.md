@@ -42,11 +42,14 @@ Punkte und Pfeile stehen in #2182 mit [PRÜFEN] („ohne bestätigten Verbrauche
 
 Figma-Datei „Designsystem SVA Studio“, Seite **„App · Design“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=522-1563
 
-**Abweichungen, Figma anpassen:**
-- Badge „Nicht festgelegt“ entfällt (Entscheidung 4).
-- Bildformat: zwei Zahlenfelder statt Auswahl (Entscheidung 5).
-- Hinweis „In App-Versionen vor 5.0.0 ändert die Größe nur die Höhe“ entfällt.
-- Pause-Schalter im Reiter „Bilder“ fehlt noch.
+| Frame | Inhalt |
+| --- | --- |
+| 01 · Kacheln | Zeilen für Kacheltitel, Größe der Bildkacheln |
+| 02 · Überschriften | Schalter für flache Überschriften und Großbuchstaben |
+| 03 · Bilder | Bildformat als Breite und Höhe, Galerie-Schalter, Bilderwechsel, Pause-Schalter |
+| 04 · Ältere Version | ältere Variante gewählt |
+| 05 · Smartphone | Auswahlfeld statt Reitern |
+| 06 · Feldfehler | Feldfehler bei einer Zahl |
 
 ## Befund
 

@@ -7,8 +7,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
 - [ ] 0.2 Offene Fragen aus `design.md` mit Daniel klären (Rechte beim Umzug, technische ID).
 - [ ] 0.3 Nebenbefund `coords.lat` (`design.md`, Befund 4) an das App-Team melden.
-- [ ] 0.4 Figma „App · Allgemein“: „Nach Entfernung sortieren“ entfernen.
-- [ ] 0.5 Plugin anlegen (Planungskennung `app-general`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
+- [ ] 0.4 Plugin anlegen (Planungskennung `app-general`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
 
 ## 1. Fehlerbehebung im Abgleich (vorziehen)
 

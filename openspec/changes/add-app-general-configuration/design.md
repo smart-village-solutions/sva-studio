@@ -85,8 +85,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Allgemein“**: htt
 | 04 · Smartphone | Auswahlfeld statt Reitern |
 | 05 · Feldfehler und Dialog | Feldfehler beim Breitengrad, Dialog „Standortfunktionen ausschalten?“ |
 | 06 · Standortfunktionen aus | Hauptschalter aus |
-
-**Abweichung:** Figma zeigt noch „Nach Entfernung sortieren“. Das Feld entfällt (Carsten, 09.12.2026); Figma anpassen.
+| 07 · Ausschalten gesperrt | Hauptschalter gesperrt, weil das Objekt unbekannte Angaben enthält |
 
 ## Offene Fragen
 

@@ -4189,7 +4189,7 @@ describe('instance registry service facade', () => {
     );
   });
 
-  it('catalogs the SSF transfer permission while excluding it from automatic administrator grants', async () => {
+  it('includes the SSF transfer permission when reconciling an existing tenant administrator role', async () => {
     const repository = createRepository({
       getInstanceById: vi.fn(async () => ({ ...baseInstance, assignedModules: ['ssf'] })),
       listAssignedModules: vi.fn(async () => ['ssf']),
@@ -4208,10 +4208,6 @@ describe('instance registry service facade', () => {
           'ssf.recording.access.transfer', 'ssf.recording.supervise', 'ssf.recording.recovery.custodian',
           'ssf.configuration.tenant.read', 'ssf.configuration.tenant.manage',
         ],
-        systemAdminPermissionExclusions: ['ssf.recording.access.transfer'],
-        systemRoles: [{ roleName: 'system_admin', permissionIds: [
-          'ssf.configuration.tenant.read', 'ssf.configuration.tenant.manage',
-        ] }],
       }]]),
       readModuleActivationPolicySnapshot: () => ({
         revision: 'ssf-optional-1',
@@ -4263,7 +4259,7 @@ describe('instance registry service facade', () => {
                 roleName: 'system_admin',
                 permissionIds: [
                   'ssf.recording.request', 'ssf.recording.review', 'ssf.recording.review.sworn',
-                  'ssf.recording.supervise', 'ssf.recording.recovery.custodian',
+                  'ssf.recording.access.transfer', 'ssf.recording.supervise', 'ssf.recording.recovery.custodian',
                   'ssf.configuration.tenant.read', 'ssf.configuration.tenant.manage',
                 ],
               },

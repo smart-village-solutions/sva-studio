@@ -32,8 +32,9 @@ verbindlichen Schlüsselversionen, Aufzeichnungen und Zugangsrechte verwaltet.
   Aufzeichnungen. Private Schlüssel werden niemals an einen Server übertragen.
 - Ausgewählte Aufzeichnungen für eine ausdrücklich bestätigte Zielperson lokal
   umschlüsseln, ohne Gesprächsinhalte zu laden oder anzuzeigen.
-- Die explizite Berechtigung `ssf.recording.access.transfer` einführen; reine
-  Organisationsadministration gewährt sie nicht automatisch.
+- Die mandantengebundene Berechtigung `ssf.recording.access.transfer` über den
+  Standardabgleich an `system_admin` und über die Rollenverwaltung an weitere
+  berechtigte Rollen vergeben.
 - Einen serverseitigen Gateway-Client mit einem per Token Exchange erhaltenen
   Benutzer-Token integrieren. Das Gateway prüft die gültige Sitzung und die aktuelle Berechtigung.
   Die MFA-Richtlinie gilt beim Mandantenlogin.

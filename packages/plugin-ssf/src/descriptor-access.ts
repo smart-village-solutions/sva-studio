@@ -92,8 +92,7 @@ export const moduleIam = definePluginModuleIamContract('ssf', {
   systemRoles: [
     {
       roleName: 'system_admin',
-      permissionIds: tenantPermissionIds.filter((id) => id !== SSF_TRANSFER_PERMISSION),
+      permissionIds: tenantPermissionIds,
     },
   ],
-  systemAdminPermissionExclusions: [SSF_TRANSFER_PERMISSION],
 });

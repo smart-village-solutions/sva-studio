@@ -38,6 +38,7 @@ describe('SSF plugin metadata', () => {
             'ssf.recording.request',
             'ssf.recording.review',
             'ssf.recording.review.sworn',
+            'ssf.recording.access.transfer',
             'ssf.recording.supervise',
             'ssf.recording.recovery.custodian',
           ]),
@@ -45,8 +46,7 @@ describe('SSF plugin metadata', () => {
       ],
     });
     expect(contract?.permissionIds).toContain('ssf.recording.access.transfer');
-    expect(contract?.systemRoles[0]?.permissionIds).not.toContain('ssf.recording.access.transfer');
-    expect(contract?.systemAdminPermissionExclusions).toContain('ssf.recording.access.transfer');
+    expect(contract?.systemAdminPermissionExclusions).toBeUndefined();
     expect(contract?.permissionIds).not.toContain('ssf.configuration.system.manage');
     expect(contract?.permissionIds).not.toContain('ssf.configuration.system.read');
   });

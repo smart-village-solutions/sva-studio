@@ -416,4 +416,4 @@ Die redaktionelle Standardrolle erweitert die bestehenden IAM- und Mandantenpfad
 
 ## Benutzergebundene SSF-Delegation
 
-Die Aufzeichnungsverwaltung verwendet den vorhandenen Tenant-Login, die IAM-Aktionsprojektion und den Plugin-Dispatcher. Die explizite Vergabe von `ssf.recording.access.transfer` gehört zur Rollenverwaltung. Der technische Abgleich und die fachliche Benutzeraktion besitzen getrennte Berechtigungen.
+Die Aufzeichnungsverwaltung verwendet den vorhandenen Tenant-Login, die IAM-Aktionsprojektion und den Plugin-Dispatcher. Der Mandantenabgleich gewährt `ssf.recording.access.transfer` der Rolle `system_admin` bei aktivem SSF-Modul. Weitere Rollen können das Recht über die Rollenverwaltung erhalten. Der technische Abgleich und die fachliche Benutzeraktion besitzen getrennte Berechtigungen.

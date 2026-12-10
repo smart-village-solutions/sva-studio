@@ -5,7 +5,7 @@
 
 ## 2. Autorisierung und Gateway-Client
 
-- [x] 2.1 `ssf.recording.access.transfer` in Plugin-Actions/Permissions und Autorisierungsprojektion aufnehmen; aus automatischer `system_admin`-Vergabe ausschließen und explizite Vergabe testen.
+- [x] 2.1 `ssf.recording.access.transfer` in Plugin-Actions/Permissions und Autorisierungsprojektion aufnehmen; der automatischen `system_admin`-Vergabe zuordnen und den Mandantenabgleich testen.
 - [x] 2.2 Schmale serverseitige Session-Token-Capability für die festen SSF-Endpunkte ergänzen; Mandant aus authentisiertem Kontext ableiten, bestehende CSRF-/Request-Grenzen verwenden.
 - [x] 2.3 RFC-8693-Token-Exchange mit serverseitigem Benutzer-Token und konfigurierter Gateway-Audience implementieren; vertraulichen Client, Standard-Exchange-Schalter und vorhandene Ziel-Audience-/Client-Scopes im selben SSF-Mandanten-Realm provisionieren. Bei fremdem Studio-Realm tenantlokalen Client/Login ausliefern; Cross-Realm-Exchange ablehnen. Ursprüngliches `sub`/Tenant/`acr`/`auth_time` erhalten.
 - [x] 2.4 Typisierten Gateway-Client und Plugin-Serverhandler für die Vertragsoperationen ergänzen; Timeout/Abbruch, Fehlerzuordnung und Geheimnisredaktion vorsehen. Keine Service-Token- oder Actor-Header-Ausweichlösung.

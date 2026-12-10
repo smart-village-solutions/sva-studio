@@ -2,13 +2,13 @@
 
 ### Requirement: Seite „Design“ in einem eigenen Plugin
 
-Das Studio MUST die Seite `/app-configuration/design` mit dem Seitenleisten-Eintrag „Design“ unter „App“ und den Reitern „Kacheln“, „Überschriften“ und „Bilder“ bereitstellen. Die Seite MUST zu einem eigenen Plugin gehören. Lesen MUST das Leserecht dieses Plugins und ein aktives Plugin erfordern, Speichern zusätzlich sein Schreibrecht. Der Server MUST das auch bei direkten API-Aufrufen prüfen.
+Das Studio MUST die Seite `/app-configuration/design` mit dem Seitenleisten-Eintrag „Design“ unter „App“ und den Reitern „Kacheln“, „Überschriften“, „Bilder“ und „Icons“ bereitstellen. Die Seite MUST zu einem eigenen Plugin gehören. Lesen MUST das Leserecht dieses Plugins und ein aktives Plugin erfordern, Speichern zusätzlich sein Schreibrecht. Der Server MUST das auch bei direkten API-Aufrufen prüfen.
 
 #### Scenario: Aus der Seitenleiste zu Design
 
 - **GIVEN** ein Nutzer mit dem Leserecht des Design-Plugins
 - **WHEN** er unter „App“ den Eintrag „Design“ wählt
-- **THEN** öffnet sich die Seite „Design“ mit den Reitern „Kacheln“, „Überschriften“ und „Bilder“
+- **THEN** öffnet sich die Seite „Design“ mit den Reitern „Kacheln“, „Überschriften“, „Bilder“ und „Icons“
 
 #### Scenario: Plugin nicht aktiv
 
@@ -80,6 +80,22 @@ Beim Speichern MUST das Studio nur die Pfade dieser Seite ändern. Alle anderen 
 - **GIVEN** `appDesignSystem.serviceTiles.fontStyle` enthält eine Farbe
 - **WHEN** der Redakteur „Zeilen für Kacheltitel“ ändert und speichert
 - **THEN** steht die Farbe unverändert in der Datei
+
+### Requirement: Icon-Set der App
+
+Der Reiter „Icons“ MUST das Feld „Icon-Set der App“ (`settings.iconFamilies`) mit den Werten „Tabler“ (`tabler`) und „Font Awesome 6“ (`fontawesome6`) anbieten und die Wahl als Zeichenkette speichern; andere neue Werte MUST der Server mit `invalid` ablehnen. Ohne Angabe MUST das Feld den App-Standard „Tabler, ersatzweise Ionicons“ zeigen. Ein anderer Wert oder eine Liste im Bestand MUST als Text angezeigt werden und beim Speichern anderer Änderungen erhalten bleiben.
+
+#### Scenario: Font Awesome 6 wählen
+
+- **GIVEN** `settings.iconFamilies` fehlt
+- **WHEN** der Redakteur „Font Awesome 6“ wählt und speichert
+- **THEN** steht `settings.iconFamilies: "fontawesome6"` in der Datei
+
+#### Scenario: Liste im Bestand
+
+- **GIVEN** `settings.iconFamilies` ist `["tabler", "ionicons"]`
+- **WHEN** der Redakteur im Reiter „Bilder“ etwas ändert und speichert
+- **THEN** bleibt `settings.iconFamilies` unverändert
 
 ### Requirement: Wirkung je App-Version
 

@@ -57,7 +57,7 @@ describe('HomePage', () => {
     ).toBeNull();
   });
 
-  it('uses the server-selected app name after login', () => {
+  it('shows the KasselDIALOG welcome after login', () => {
     render(
       <StudioBrandingProvider branding="kassel-dialog">
         <HomePage />
@@ -66,6 +66,12 @@ describe('HomePage', () => {
 
     expect(screen.getByRole('heading', { name: 'KasselDIALOG' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'SVA Studio' })).toBeNull();
+    expect(
+      screen.getByText('Hier verwalten Sie den virtuellen Dolmetscher der Stadt Kassel.')
+    ).toBeTruthy();
+    expect(screen.queryByText(t('home.hero.eyebrow'))).toBeNull();
+    expect(screen.queryByText(t('home.hero.subtitle'))).toBeNull();
+    expect(screen.queryByText(t('home.hero.body'))).toBeNull();
   });
 
   it.each([false, true])(
@@ -92,6 +98,8 @@ describe('HomePage', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<HomePage />);
     expect(screen.getByText('Studio Workspace')).toBeTruthy();
+    expect(screen.getByText(t('home.hero.subtitle'))).toBeTruthy();
+    expect(screen.getByText(t('home.hero.body'))).toBeTruthy();
     expect(screen.queryByText('Letzte Änderungen')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });

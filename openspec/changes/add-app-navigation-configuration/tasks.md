@@ -17,10 +17,10 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.4 Tests:
   - Beschriftung und Text für Screenreader eines eigenen Tabs ändern; andere Schlüssel bleiben
   - `iconName` und `activeIconName` setzen; neuer Name außerhalb des Icon-Sets der App → `invalid`; `activeIconName` entfernen; `iconName` entfernen → `invalid`; unbekannter Name im Bestand, `iconSet` und Bild-Icons bleiben erhalten; Icons unter 5.0.0 → `rejected` (`belowMinAppVersion`)
-  - Anzahl, Reihenfolge oder Standard-Tab in `tabConfigs` geändert → abgelehnt, kein Write; unbekannter Standard-Name bleibt erhalten
+  - Anzahl, Reihenfolge oder Standard-Tab in `tabConfigs` geändert → `rejected` (`fixedTabs`), kein Write; neuer oder fehlender Menüeintrag → `rejected` (`fixedMenuEntries`), kein Write; Liste im Mainserver geändert → Listenkonflikt statt `fixedTabs`/`fixedMenuEntries`; `origin` außerhalb der Liste oder doppelt → `rejected` (`invalidOrigin`); unbekannter Standard-Name bleibt erhalten
   - Menü umsortieren erhält `routeName`, `params` und unbekannte Schlüssel
   - Titel leer → `invalid`; geänderter Titel doppelt → `invalid`; doppelte Bestandstitel sperren nicht
-  - Text für Screenreader im Menü unter 5.0.0 → `rejected` (`belowMinAppVersion`); alle Felder unter 4.1.0 → `rejected`
+  - Text für Screenreader im Menü unter 5.0.0 → `rejected` (`belowMinAppVersion`); alle Felder unter 4.1.0 → `rejected` (`belowMinAppVersion`)
   - nur `about` geändert → `tabNavigation` wird nicht geschrieben; `globalSettings` nie
   - Navigationsrolle erhält Bereiche und `navigationMode`, aber keine ID und keinen Inhalt von `globalSettings`; ID von `globalSettings` im Request → `rejected` (`foreignDocument`)
   - fehlende Dateien werden nicht angelegt; `about` leer → Hinweis, kein Write

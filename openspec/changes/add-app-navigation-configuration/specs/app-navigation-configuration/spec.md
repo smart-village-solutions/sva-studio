@@ -56,7 +56,7 @@ Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefe
 
 ### Requirement: Tabs der Tableiste
 
-Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; der Server MUST einen Request ablehnen, der Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert, ohne Write. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben, soweit die Anforderung „Icons der eigenen Tabs“ nichts anderes regelt.
+Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; der Server MUST einen Request, der gegenüber dem geladenen Stand Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert oder einen neuen Eintrag (`origin: null`) enthält, ohne Write mit `rejected`, Grund `fixedTabs`, ablehnen. Hat sich die Liste seit dem Laden im Mainserver geändert, MUST zuerst der Listenkonflikt nach dem Vertrag gelten. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben, soweit die Anforderung „Icons der eigenen Tabs“ nichts anderes regelt.
 
 #### Scenario: Beschriftung ändern
 
@@ -118,7 +118,7 @@ Fehlt `tabNavigation`, MUST der Reiter „Tableiste“ den Hinweis zur fehlenden
 
 ### Requirement: Einträge des Menüs
 
-Der Reiter „Menü“ MUST die Einträge aus `about` als Liste anbieten, mit „Nach oben“ und „Nach unten“, Titel (Pflicht) und Text für Screenreader. Ein geänderter Titel MUST in der Liste eindeutig sein; doppelte Bestandstitel MUST das Speichern nicht sperren. Ziele MUST NOT angezeigt oder geändert werden; alle anderen Schlüssel eines Eintrags MUST erhalten bleiben. Hat kein Eintrag `routeName: 'Settings'`, MUST unter der Liste ein Hinweis stehen, dass die App „App-Einstellungen“ selbst ans Ende hängt. Fehlt `about` oder ist die Liste leer, MUST der Reiter den Hinweis zur fehlenden Datei zeigen.
+Der Reiter „Menü“ MUST die Einträge aus `about` als Liste anbieten, mit „Nach oben“ und „Nach unten“, Titel (Pflicht) und Text für Screenreader. Ein geänderter Titel MUST in der Liste eindeutig sein; doppelte Bestandstitel MUST das Speichern nicht sperren. Hinzufügen und Entfernen MUST NOT möglich sein; einen Request, der einen neuen Eintrag (`origin: null`) enthält oder einen Eintrag des geladenen Stands weglässt, MUST der Server ohne Write mit `rejected`, Grund `fixedMenuEntries`, ablehnen. Hat sich die Liste seit dem Laden im Mainserver geändert, MUST zuerst der Listenkonflikt nach dem Vertrag gelten. Ziele MUST NOT angezeigt oder geändert werden; alle anderen Schlüssel eines Eintrags MUST erhalten bleiben. Hat kein Eintrag `routeName: 'Settings'`, MUST unter der Liste ein Hinweis stehen, dass die App „App-Einstellungen“ selbst ans Ende hängt. Fehlt `about` oder ist die Liste leer, MUST der Reiter den Hinweis zur fehlenden Datei zeigen.
 
 #### Scenario: Menüpunkt umsortieren
 
@@ -138,6 +138,24 @@ Der Reiter „Menü“ MUST die Einträge aus `about` als Liste anbieten, mit �
 - **WHEN** der Redakteur einen anderen Eintrag umbenennt und speichert
 - **THEN** wird gespeichert und beide „Kontakt“ bleiben unverändert
 
+#### Scenario: Menüeintrag über die API anlegen
+
+- **GIVEN** das Menü enthält drei Einträge
+- **WHEN** ein Request die Liste mit einem vierten Eintrag (`origin: null`) sendet
+- **THEN** antwortet der Server mit `rejected`, Grund `fixedMenuEntries`, und schreibt nichts
+
+#### Scenario: Menüeintrag ersetzen
+
+- **GIVEN** das Menü enthält drei Einträge
+- **WHEN** ein Request zwei geladene Einträge und einen neuen Eintrag (`origin: null`) sendet
+- **THEN** antwortet der Server mit `rejected`, Grund `fixedMenuEntries`, und schreibt nichts
+
+#### Scenario: Menü im Mainserver geändert
+
+- **GIVEN** seit dem Laden kam im Mainserver ein Menüeintrag hinzu
+- **WHEN** der Redakteur seine umsortierte Liste speichert
+- **THEN** meldet der Server den Konflikt für die ganze Liste und bietet nur „Stand im Mainserver übernehmen“
+
 ### Requirement: Ein Speichern für beide Dateien
 
 Die Seite MUST Änderungen aus beiden Reitern mit einem „Einstellungen speichern“ übernehmen, nach den Regeln für mehrere Dateien aus `add-app-configuration-module-contract`. Eine unveränderte Datei MUST NOT geschrieben werden.
@@ -154,7 +172,7 @@ Felder MUST die Mindest-App-Version aus dem Feldregister nach `add-app-configura
 
 #### Scenario: Version vor 4.1.0
 
-- **GIVEN** die gewählte Version gilt nur für Apps vor 4.1.0
+- **GIVEN** die Varianten von `tabNavigation` und `about` gelten nur für Apps vor 4.1.0
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** sind alle Felder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“
 

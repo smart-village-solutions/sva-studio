@@ -50,7 +50,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 | `navigationTabs[].accessibilityLabel` | `tabNavigation` | `tabConfigs[*].accessibilityLabel` | Text | 4.1.0 |
 | `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 |
 | `navigationTabs[].activeIconName` | `tabNavigation` | `tabConfigs[*].activeIconName` | Auswahl (Icon) | 5.0.0 |
-| `navigationMenu` | `about` | `$` (Liste) | Liste | 4.1.0 |
+| `navigationMenu` | `about` | `$` (Liste) | Liste; Einträge anlegen und entfernen nicht möglich (Entscheidung 7) | 4.1.0 |
 | `navigationMenu[].title` | `about` | `[*].title` | Text | 4.1.0 |
 | `navigationMenu[].accessibilityLabel` | `about` | `[*].accessibilityLabel` | Text | 5.0.0 |
 
@@ -76,7 +76,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
    - Standard-Tabs: Beschriftung aus der App (`texts.js` Z. 1859–1867) und „Standard-Tab der App. Beschriftung und Icon legt die App fest.“
    - Eigene Tabs: Beschriftung (Pflicht) und Text für Screenreader, Hilfetext „Ohne Angabe: die Beschriftung.“ Dazu „Icon“ und „Icon bei aktivem Tab“ nach Entscheidung 12.
    - Unbekannter Standard-Name (Befund 1): Warnhinweis „Wird in der App nicht angezeigt“ mit „Die App kennt keinen Standard-Tab „home“. Der Eintrag bleibt beim Speichern unverändert.“
-   - Alle anderen Schlüssel eines Tabs bleiben erhalten. Der Server lehnt Änderungen an Anzahl, Reihenfolge oder Standard-Tabs ab (#2183: „serverseitige Validierung auch bei direkten API-Aufrufen“, „Nur die eigenen freigegebenen Pfade ändern“).
+   - Alle anderen Schlüssel eines Tabs bleiben erhalten. Der Server lehnt Änderungen an Anzahl, Reihenfolge oder Standard-Tabs mit `rejected`, Grund `fixedTabs`, ab; ebenso einen neuen Eintrag (`origin: null`). Verglichen wird mit dem geladenen Stand; hat sich die Liste im Mainserver geändert, gilt zuerst der Listenkonflikt (Vertrag Entscheidung 8; Vertrag Entscheidung 5: modulspezifischer Grund; #2183: „serverseitige Validierung auch bei direkten API-Aufrufen“, „Nur die eigenen freigegebenen Pfade ändern“).
 6. **Fehlt `tabNavigation`**: Hinweis „Keine Tableiste angelegt“ mit dem Text zur fehlenden Datei (Vertrag Entscheidung 9), darunter „Bis dahin zeigt die App diese Standard-Tabs:“ und die fünf Standard-Tabs (`MainTabNavigator.tsx` Z. 37). Bei Seitenmenü gilt Entscheidung 4.
 7. **Menü** (#2183: „Hauptmenü“; #2180 Z. 5 und 9: „einen Menüpunkt umsortieren“):
    - Reihenfolge mit „Nach oben“ und „Nach unten“ (Carsten, 09.12.2026).
@@ -85,7 +85,8 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
    - Hinweis „App-Einstellungen“ unter der Liste, wenn kein Eintrag `routeName: 'Settings'` hat (`About.js` Z. 57–64).
    - Fehlt `about` oder ist die Liste leer: Hinweis zur fehlenden Datei (Vertrag Entscheidung 9).
    - Ziele werden nicht angezeigt (Carsten, 09.12.2026). Alle anderen Schlüssel bleiben erhalten.
-8. **Listen** nach Vertrag Entscheidung 8.
+   - Einträge anlegen oder entfernen geht nicht. Enthält ein Request einen neuen Eintrag (`origin: null`) oder fehlt ein Eintrag des geladenen Stands, lehnt der Server mit `rejected`, Grund `fixedMenuEntries`, ab; der Listenkonflikt geht vor (wie Entscheidung 5; Carsten, 10.12.2026).
+8. **Listen** nach Vertrag Entscheidung 8. Tabs und Menüeinträge haben keine Kennung; `origin` ist nur der Index.
 9. **Ein Speichern für beide Dateien** nach Vertrag Entscheidung 11. `globalSettings` wird nicht geschrieben.
 10. **Wirkung je App-Version** nach Vertrag Entscheidung 7: alle Felder ab App 4.1.0, Icons der Tabs und Text für Screenreader im Menü ab 5.0.0.
 11. **Keine Zeichengrenzen** (Carsten, 09.12.2026).

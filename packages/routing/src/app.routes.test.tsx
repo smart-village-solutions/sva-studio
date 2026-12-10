@@ -520,6 +520,34 @@ describe('app.routes', () => {
     });
   });
 
+  it('keeps job detail return context only for supported waste navigation', () => {
+    const rootRoute = { id: 'root' };
+    const route = getClientRouteFactories({ bindings })
+      .map((factory) => factory(rootRoute as never))
+      .find((candidate) => readRouteOptions(candidate).path === '/monitoring/jobs/$jobId');
+    const validateSearch = expectDefined(readRouteOptions(expectDefined(route)).validateSearch);
+    const wasteReturn = { tab: 'sync' };
+
+    expect(validateSearch({ from: 'waste-sync', wasteReturn })).toEqual({
+      from: 'waste-sync',
+      wasteReturn,
+    });
+    expect(validateSearch({ from: 'waste-tools', wasteReturn })).toEqual({
+      from: 'waste-tools',
+      wasteReturn: undefined,
+    });
+    expect(validateSearch({ from: 'monitoring', wasteReturn })).toEqual({
+      from: undefined,
+      wasteReturn: undefined,
+    });
+    for (const invalidReturn of [undefined, 'sync', [wasteReturn]]) {
+      expect(validateSearch({ from: 'waste-sync', wasteReturn: invalidReturn })).toEqual({
+        from: 'waste-sync',
+        wasteReturn: undefined,
+      });
+    }
+  });
+
   it('keeps unguarded UI routes and unguarded plugin routes callable without account guard execution', async () => {
     const routeFactories = getClientRouteFactories({
       bindings,

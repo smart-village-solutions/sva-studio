@@ -10,6 +10,29 @@ const revision = `sha256:${'0'.repeat(64)}`;
 describe('SSF administration API', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('sends the JSON, CSRF, and revision headers for both content writes', async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () => new Response(null, { status: 503 })
+    );
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      writeSsfSystemContentV2({ installation: null, runtimeTemplate: null }, revision)
+    ).rejects.toThrow('ssf_configuration_http_503');
+    await expect(writeSsfTenantContentV2({}, revision)).rejects.toThrow(
+      'ssf_configuration_http_503'
+    );
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [url, init] of fetch.mock.calls) {
+      const request = new Request(new URL(url, 'https://studio.example'), init);
+      expect(request.method).toBe('PUT');
+      expect(request.headers.get('Content-Type')).toBe('application/json');
+      expect(request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+      expect(request.headers.get('X-SSF-Expected-Content-Revision')).toBe(revision);
+    }
+  });
+
   it('rejects unsuccessful responses and responses without a saved-state token', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 503 })));
     await expect(readSsfSystemContentV2()).rejects.toThrow('ssf_configuration_http_503');

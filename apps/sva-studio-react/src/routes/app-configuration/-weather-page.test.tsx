@@ -462,6 +462,26 @@ describe('Weather page', () => {
     await waitFor(() => expect(toggle.closest('fieldset')?.disabled).toBe(false));
   });
 
+  it('treats a null switch like a missing one (weather, decision 4)', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'null' } });
+    renderPage();
+    const toggle = await alertsSwitch();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
+    expect(screen.getByText(/Ohne Angabe gilt: keine Warnungen\./)).toBeTruthy();
+  });
+
+  it('shows an unsupported switch value as such and keeps it read only', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'unsupported' } });
+    renderPage();
+    const toggle = await alertsSwitch();
+    expect(toggle.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Vorhandener Wert nicht unterstützt')).toBeTruthy();
+    expect(screen.getByText(/Ein vorhandener Wert oder sein übergeordnetes Objekt/)).toBeTruthy();
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
+  });
+
   it('toggles the switch with a click on its title', async () => {
     renderPage();
     const toggle = await alertsSwitch();

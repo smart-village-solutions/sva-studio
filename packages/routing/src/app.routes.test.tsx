@@ -227,6 +227,7 @@ const bindingKeys = [
   'appModules',
   'appModuleWeather',
   'appModulePlaces',
+  'appModuleEvents',
   'adminAppTranslations',
   'interfaces',
   'help',
@@ -708,7 +709,8 @@ describe('app.routes', () => {
 
   it('materializes a plugin contributed view from the plugin list without adding a host binding field', () => {
     const contributedView = () => null;
-    const { categories: _categories, ...hostBindings } = bindings;
+    const hostBindings: Partial<typeof bindings> = { ...bindings };
+    delete hostBindings.categories;
     const routeFactories = getClientRouteFactories({
       bindings: hostBindings,
       plugins: [
@@ -764,7 +766,8 @@ describe('app.routes', () => {
   });
 
   it('does not materialize a plugin view route when its plugin is absent', () => {
-    const { categories: _categories, ...hostBindings } = bindings;
+    const hostBindings: Partial<typeof bindings> = { ...bindings };
+    delete hostBindings.categories;
     const routeFactories = getClientRouteFactories({ bindings: hostBindings });
     const routes = routeFactories.map((factory) => factory({ id: 'root' } as never));
 
@@ -1370,7 +1373,8 @@ describe('app.routes', () => {
       withConfigurationAccess = false,
       extraPermissions: string[] = []
     ) => {
-      const route = routes.find((route) => route.path === path)!;
+      const route = routes.find((candidate) => candidate.path === path);
+      if (!route) throw new Error(`route ${path} missing`);
       return route.beforeLoad?.({
         context: {
           auth: {
@@ -1445,6 +1449,24 @@ describe('app.routes', () => {
     ).rejects.toBeDefined();
     await expect(
       checkAccess('/app-configuration/modules/places', ['app'], false, placesRead)
+    ).rejects.toBeDefined();
+    // Events (#2189): only the events read right opens the overview and the page; content and
+    // settings rights do not, and the events module must be active.
+    const eventsRead = ['events.appConfiguration.read'];
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, eventsRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/events', ['app', 'events'], false, eventsRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/events', ['app', 'events'], true, ['events.read'])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/events', ['app'], false, eventsRead)
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app', 'weather'], false, eventsRead)
     ).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])

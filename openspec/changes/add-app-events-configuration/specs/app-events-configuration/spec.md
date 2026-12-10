@@ -63,13 +63,13 @@ Die Seite MUST `settings.eventCalendar.genericItemEventSources` als Liste der `g
 
 ### Requirement: Schalter und Zahlen, auch ohne gespeicherten Wert
 
-Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1–10), `limitEvents` (1–50) und `numToRender` (1–50) als Zahlen anbieten. Fehlt ein Wert, MUST die Seite das App-Verhalten aus `design.md` zeigen, ohne Badge oder Hinweis „nicht festgelegt“, und MUST NOT ihn automatisch schreiben. Schalter MUST NOT einen Zurücksetzen-Button haben.
+Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1–10), `limitEvents` (1–50) und `numToRender` (1–50) als Zahlen anbieten. Fehlt ein Wert, MUST die Seite „Nicht festgelegt“ mit dem App-Verhalten aus `design.md` zeigen und MUST NOT ihn automatisch schreiben. Schalter MUST NOT einen Zurücksetzen-Button haben.
 
-#### Scenario: Schalter ohne Angabe
+#### Scenario: Schalter nicht festgelegt
 
 - **GIVEN** `settings.calendarToggle` fehlt
 - **WHEN** der Redakteur den Tab „Liste und Kalender“ öffnet
-- **THEN** ist der Schalter aus, ohne Badge und ohne Zurücksetzen-Button
+- **THEN** ist der Schalter aus und das Badge „Nicht festgelegt“ sichtbar, ohne Zurücksetzen-Button
 - **AND** führt Speichern ohne Änderung zu keinem Write
 
 #### Scenario: Zahl außerhalb der Grenzen
@@ -85,23 +85,23 @@ Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1�
 
 ### Requirement: Seitengröße der Liste mit eingeschränkter Wirkung
 
-Die Seite MUST bei `limitEvents` im Hilfetext sagen, dass der Wert nur für die über den Startseitenbereich „Veranstaltungen“ geöffnete Liste gilt. Ist `sections.showEvents` `false`, MUST die Seite zusätzlich den Hinweis zeigen, dass der Wert derzeit nicht wirkt.
+Die Seite MUST `limitEvents` mit der Beschriftung „Veranstaltungen pro Ladevorgang“ und dem Hilfetext „So viele lädt die Übersicht auf einmal, weitere beim Scrollen. Ohne Angabe: 15.“ zeigen (Figma, entschieden durch @dev11heidi am 10.12.2026; ersetzt den Hilfetext zum Startseitenbereich). Ist `sections.showEvents` `false`, MUST die Seite zusätzlich den Hinweis zeigen, dass der Wert derzeit nicht wirkt.
 
 #### Scenario: Startseitenbereich ausgeblendet
 
 - **GIVEN** `sections.showEvents` ist `false`
 - **WHEN** der Redakteur den Tab „Liste und Kalender“ öffnet
-- **THEN** steht bei „Veranstaltungen pro Seite“ der Hinweis, dass der Wert derzeit nicht wirkt
+- **THEN** steht bei „Veranstaltungen pro Ladevorgang“ der Hinweis „Wirkt derzeit nicht“
 
 ### Requirement: Text des Buttons für weitere Termine
 
-Die Seite MUST `appointmentsShowMoreButton` als Text mit 1–40 Zeichen anbieten. Fehlt der Wert, MUST sie ein leeres Feld mit dem Hilfetext „Die App zeigt dann ‚Mehr anzeigen‘.“ zeigen. Ist der Wert `null`, MUST sie „Leer in der Datei“ mit dem Hilfetext „Die App zeigt den Button dann ohne Text.“ zeigen. Bei gesetztem Wert oder `null` MUST „Festlegung entfernen“ den Schlüssel entfernen.
+Die Seite MUST `appointmentsShowMoreButton` als Text mit 1–40 Zeichen anbieten. Fehlt der Wert, MUST sie „Nicht festgelegt“ mit dem Hilfetext „Ohne Angabe: „Mehr anzeigen“.“ zeigen (Figma, entschieden durch @dev11heidi am 10.12.2026). Ist der Wert `null`, MUST sie „Leer in der Datei“ mit dem Hilfetext „Die App zeigt den Button dann ohne Text.“ zeigen. Bei gesetztem Wert oder `null` MUST „Festlegung entfernen“ den Schlüssel entfernen.
 
 #### Scenario: Festlegung entfernen beim Text
 
 - **GIVEN** `appointmentsShowMoreButton` ist „Alle Termine“
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
-- **THEN** fehlt der Schlüssel und das Feld ist leer
+- **THEN** fehlt der Schlüssel und die Seite zeigt „Nicht festgelegt“
 
 #### Scenario: Text leer in der Datei
 
@@ -185,13 +185,20 @@ Hat ein Feld von `sections.eventListIntro` einen Konflikt, MUST die Seite eine E
 
 ### Requirement: Unbekannter oder ungültiger Bestand in Veranstaltung melden
 
-Ist `buttonType` `unsupported`, MUST die Seite Button, Ziel, Beschriftung, Link und Einleitung schreibgeschützt mit Hinweis zeigen; der Hinweistext MUST bearbeitbar bleiben. Ungültige Werte in `url` oder `buttonTitle` MUST die Seite mit Warnung zeigen und erst bei Änderung prüfen.
+Ist `buttonType` oder ein anderer Wert der Gruppe (`buttonTitle`, `url`, `formIntroText`) `unsupported`, MUST die Seite Button, Ziel, Beschriftung, Link und Einleitung schreibgeschützt mit Hinweis zeigen; der Hinweistext MUST bearbeitbar bleiben. Ein unbekannter `buttonType` MUST als „Unbekannte Einstellung“ erscheinen, nicht als „Kein Button“. Auch „Kein Button“ MUST NOT einen `unsupported`-Wert entfernen; der Server MUST dann `unsupported` antworten und nichts schreiben. Ungültige Werte in `url` oder `buttonTitle` MUST die Seite mit Warnung zeigen und erst bei Änderung prüfen.
 
 #### Scenario: Leerer Button-Typ
 
 - **GIVEN** `buttonType` ist `""`
 - **WHEN** der Redakteur den Tab öffnet
 - **THEN** sind Auswahl und Teilfelder schreibgeschützt mit „Unbekannte Einstellung in der Datei.“
+
+#### Scenario: Unlesbarer Link
+
+- **GIVEN** `buttonType` ist `top` und `url` ist `42`
+- **WHEN** der Redakteur den Tab öffnet
+- **THEN** sind Auswahl und Teilfelder schreibgeschützt mit „Unbekannte Einstellung in der Datei.“
+- **AND** antwortet der Server auf „Kein Button“ mit `unsupported` und schreibt nichts
 
 #### Scenario: Alter http-Link
 

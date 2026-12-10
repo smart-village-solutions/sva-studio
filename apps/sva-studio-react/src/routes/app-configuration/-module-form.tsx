@@ -8,7 +8,7 @@ import {
 } from '@sva/studio-ui-react';
 import type {
   AppConfigurationDocument,
-  AppConfigurationField,
+  AppConfigurationWritableField,
   AppConfigurationFieldError,
   AppConfigurationFields,
   AppConfigurationSave,
@@ -35,19 +35,19 @@ type Changes = AppConfigurationSave['changes'];
 type Choice = 'studio' | 'mainserver' | undefined;
 
 /** What a module page contributes to the shared save flow. */
-export type DraftModule<D, F extends AppConfigurationField, T extends string = never> = {
+export type DraftModule<D, F extends AppConfigurationWritableField, T extends string = never> = {
   initialDraft: (fields: AppConfigurationFields) => D;
   changesOf: (draft: D, initial: D, fields: AppConfigurationFields) => Changes;
   /** Adjusts a merged draft after an edit (weather: a cleared address drops a typed key). */
   normalize?: (draft: D, initial: D) => D;
-  /** Unsaved state that `changes` cannot show (weather: a key being typed). */
+  /** Unsaved state that `changes` cannot show (weather: a key being typed; events: invalid numbers). */
   isDirty?: (draft: D, initial: D) => boolean;
   /** Tab of each field, so a refused save opens the tab of the first error; absent without tabs. */
   tabOf?: Record<F, T>;
 };
 
 /** Save, conflict and feedback state of a module form. */
-export function useModuleSave<D, F extends AppConfigurationField, T extends string = never>({
+export function useModuleSave<D, F extends AppConfigurationWritableField, T extends string = never>({
   document,
   version,
   module,
@@ -155,12 +155,18 @@ export function useModuleSave<D, F extends AppConfigurationField, T extends stri
     review: dirty ? review : undefined,
     choices,
     serverErrors,
+    /** Whether a conflict review was answered; server errors after it may stem from it. */
+    reviewed: !!review,
     feedback,
     busy,
     submit,
+    // One decision per row: a field group gets the same choice on every field (events, decision 8).
     // A different choice can make the combination valid again, so the server's verdict no longer holds.
-    choose: (field: AppConfigurationField, value: Choice) => {
-      setChoices((previous) => ({ ...previous, [field]: value }));
+    choose: (chosen: readonly AppConfigurationWritableField[], value: Choice) => {
+      setChoices((previous) => ({
+        ...previous,
+        ...Object.fromEntries(chosen.map((field) => [field, value])),
+      }));
       setServerErrors([]);
     },
     // A change keeps the conflict review and its choices: the next save answers with the conflicts
@@ -180,7 +186,7 @@ export function useModuleSave<D, F extends AppConfigurationField, T extends stri
   };
 }
 
-export type ModuleSaveState = ReturnType<typeof useModuleSave<unknown, AppConfigurationField>>;
+export type ModuleSaveState = ReturnType<typeof useModuleSave<unknown, AppConfigurationWritableField>>;
 
 /** Tab badge: changed or erroneous fields of the tab (weather, decision 40). */
 export const tabState = (

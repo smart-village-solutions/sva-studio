@@ -1,6 +1,7 @@
 import {
   IconAlertTriangle as AlertTriangle,
   IconTemperature as Temperature,
+  IconCalendarMonth as Calendar,
   IconCalendarClock as CalendarClock,
   IconDatabase as Database,
   IconMapPin as MapPin,
@@ -12,6 +13,7 @@ import {
   IconPhoto as Images,
   IconShieldCheck as ShieldCheck,
   IconAdjustmentsHorizontal as SlidersHorizontal,
+  IconSpeakerphone as Speakerphone,
 } from '@tabler/icons-react';
 
 import { cn } from './utils.js';
@@ -25,20 +27,24 @@ export type StudioDetailTabIconName =
   | 'moderation'
   | 'results'
   | 'history'
+  | 'calendar'
   | 'calendarClock'
   | 'database'
   | 'mapPin'
   | 'recycle'
-  | 'route';
+  | 'route'
+  | 'speakerphone';
 
 const studioDetailTabIcons = {
   alert: AlertTriangle,
   temperature: Temperature,
+  calendar: Calendar,
   calendarClock: CalendarClock,
   database: Database,
   mapPin: MapPin,
   recycle: Recycle,
   route: Route,
+  speakerphone: Speakerphone,
   basis: FileText,
   content: Images,
   settings: SlidersHorizontal,

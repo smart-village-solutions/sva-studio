@@ -1,13 +1,24 @@
 import React from 'react';
 import { Card, CardTitle, Select, StudioField, StudioNotice } from '@sva/studio-ui-react';
-import type { AppConfigurationFields, AppConfigurationSave, AppConfigurationSyncResult } from '@sva/sva-mainserver';
+import { appConfigurationGroupOf } from '@sva/sva-mainserver/app-configuration';
+import type {
+  AppConfigurationFields,
+  AppConfigurationSave,
+  AppConfigurationSyncResult,
+  AppConfigurationWritableField,
+} from '@sva/sva-mainserver';
 import { text } from './-module-page';
+import { displayValue } from './-module-fields';
 
-type FieldName = keyof AppConfigurationFields;
+type FieldName = AppConfigurationWritableField;
+type Choice = 'studio' | 'mainserver' | undefined;
 
-/** One differing field of a conflict: what was loaded, what I changed, what the Mainserver has. */
+/**
+ * One decision of a conflict: what was loaded, what I changed, what the Mainserver has. A field
+ * group has one row for all its fields (module contract, decision 10).
+ */
 export type ConflictRow = {
-  field: FieldName;
+  fields: readonly FieldName[];
   label: string;
   loaded: string;
   mine: string;
@@ -24,7 +35,7 @@ export function ConflictCard({
 }: {
   rows: ConflictRow[];
   choices: AppConfigurationSave['choices'];
-  choose: (field: FieldName, value: 'studio' | 'mainserver' | undefined) => void;
+  choose: (fields: readonly FieldName[], value: Choice) => void;
   title: string;
 }) {
   // The revision changed, but nothing contradicts the editor's changes: only confirm.
@@ -43,7 +54,7 @@ export function ConflictCard({
         <div className="space-y-1">
           <CardTitle className="text-xl">{text('common.conflict.fieldsTitle')}</CardTitle>
           {rows.map((row) => (
-            <p key={row.field} className="text-muted-foreground">
+            <p key={row.fields.join()} className="text-muted-foreground">
               {text('common.conflict.summary', {
                 field: row.label,
                 loaded: row.loaded,
@@ -56,8 +67,8 @@ export function ConflictCard({
         <div className="flex flex-wrap gap-6">
           {rows.map((row) => (
             <StudioField
-              key={row.field}
-              id={`conflict-${row.field}`}
+              key={row.fields.join()}
+              id={`conflict-${row.fields.join('-')}`}
               label={text('common.conflict.question', { field: row.label })}
               description={
                 row.help ??
@@ -67,12 +78,12 @@ export function ConflictCard({
               className="w-full sm:w-auto sm:[&>label]:whitespace-nowrap [&>p]:max-w-[240px]"
             >
               <Select
-                id={`conflict-${row.field}`}
+                id={`conflict-${row.fields.join('-')}`}
                 className="w-full sm:w-[240px]"
-                value={choices?.[row.field] ?? ''}
+                value={choices?.[row.fields[0] as FieldName] ?? ''}
                 onChange={(event) => {
                   const value = event.target.value;
-                  choose(row.field, value === 'studio' || value === 'mainserver' ? value : undefined);
+                  choose(row.fields, value === 'studio' || value === 'mainserver' ? value : undefined);
                 }}
               >
                 <option value="">{text('common.conflict.choose')}</option>
@@ -125,4 +136,80 @@ export const failureText = (
     default:
       return text(result.status);
   }
+};
+
+type Projected = AppConfigurationFields[keyof AppConfigurationFields];
+
+/**
+ * Rows of the conflict card: one per field, one per field group with the changed fields of the
+ * group. Values come from the field kinds unless the module formats them (`display`).
+ */
+export const conflictRowsFor = <F extends FieldName>({
+  conflicts,
+  loaded,
+  current,
+  changes,
+  label,
+  display = (field, value) => displayValue(field, value),
+  groups = {},
+}: {
+  conflicts: readonly F[];
+  loaded: AppConfigurationFields;
+  current: AppConfigurationFields | null | undefined;
+  changes: AppConfigurationSave['changes'];
+  label: (field: F) => string;
+  display?: (field: F, value: Projected | undefined) => string;
+  /** Label of each field group the module shows as one decision. */
+  groups?: Partial<Record<string, string>>;
+}): ConflictRow[] => {
+  const mine = (field: F) => {
+    const edited = changes[field];
+    if (!edited) return display(field, loaded[field]);
+    if ('remove' in edited) return text('common.notSetInline');
+    return display(field, { state: 'value', value: edited.set } as Projected);
+  };
+  const rows = new Map<string, { label: string; fields: F[]; group: boolean }>();
+  for (const field of conflicts) {
+    const group = appConfigurationGroupOf(field);
+    const groupLabel = group === undefined ? undefined : groups[group];
+    const key = groupLabel === undefined ? field : `group:${group}`;
+    const row = rows.get(key) ?? {
+      label: groupLabel ?? label(field),
+      fields: [],
+      group: groupLabel !== undefined,
+    };
+    row.fields.push(field);
+    rows.set(key, row);
+  }
+  // A group row names each field, so the decision for the whole group is clear (review finding).
+  const valuesOf = (row: { fields: F[]; group: boolean }, of: (field: F) => string) =>
+    row.group
+      ? row.fields
+          .map((field) => text('common.conflictPart', { field: label(field), value: of(field) }))
+          .join('; ')
+      : row.fields.map(of).join(', ');
+  return [...rows.values()].map((row) => ({
+    fields: row.fields,
+    label: row.label,
+    loaded: valuesOf(row, (field) => display(field, loaded[field])),
+    mine: valuesOf(row, mine),
+    mainserver: valuesOf(row, (field) => display(field, current?.[field])),
+  }));
+};
+
+/** Status line of the save bar (weather, decision 15). */
+export const saveStatus = (state: {
+  busy: boolean;
+  review: boolean;
+  conflicts: number;
+  editable: boolean;
+  dirty: boolean;
+  invalid: boolean;
+}) => {
+  if (state.busy) return text('common.saving');
+  if (state.review && state.invalid) return text('common.unsavedInvalid');
+  if (state.review) return text(state.conflicts ? 'common.conflictPending' : 'common.reviewPending');
+  if (!state.editable) return text('common.noChanges');
+  if (!state.dirty) return text('common.allSaved');
+  return text(state.invalid ? 'common.unsavedInvalid' : 'common.unsaved');
 };

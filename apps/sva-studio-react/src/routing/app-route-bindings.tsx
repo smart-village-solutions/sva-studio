@@ -59,12 +59,17 @@ const AppModuleWeatherRoutePage = lazyRouteComponent(
   () => import('../routes/app-configuration/-weather-page'),
   'AppModuleWeatherPage'
 );
+const AppModuleEventsRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-events-page'),
+  'AppModuleEventsPage'
+);
 
 const hostAppRouteBindings = {
   ...coreAppRouteBindings,
   appConfiguration: AppConfigurationRoutePage,
   appModules: AppModulesRoutePage,
   appModuleWeather: AppModuleWeatherRoutePage,
+  appModuleEvents: AppModuleEventsRoutePage,
   content: ContentListRoutePage,
   contentCreate: ContentTypePickerPage,
   contentDetail: ContentDetailRoutePage,

@@ -422,3 +422,113 @@ describe('App configuration module contract', () => {
     });
   });
 });
+
+describe('App configuration events', () => {
+  const content = JSON.stringify({
+    sections: {
+      showEvents: false,
+      eventListIntro: {
+        buttonType: 'bottom-floating',
+        buttonTitle: 'Melden',
+        formIntroText: '<p><a href="https://a.de">Link</a></p>',
+      },
+    },
+  });
+  const events = { ...record, content, version: '3.2.0' };
+  const newer = { ...events, id: '5', version: '4.0.0' };
+  const loaded = {
+    eventsIntroText: { state: 'missing' },
+    eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+    eventsSuggestionFormIntro: {
+      state: 'value',
+      value: '<p><a href="https://a.de">Link</a></p>',
+      html: true,
+    },
+  } as const;
+  const save = (changes: object, choices?: object) => ({
+    id: events.id,
+    baselineRevision: 'r1',
+    baseline: loaded,
+    changes,
+    ...(choices ? { choices } : {}),
+  });
+
+  it('replaces HTML stock with replaceHtml through the whole save path', async () => {
+    const { execute, service } = setup();
+    const latest = { ...events, version: null };
+    execute
+      .mockResolvedValueOnce({ staticContent: latest })
+      .mockResolvedValueOnce({ staticContents: [latest] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...latest, revision: 'r2', content: execute.mock.calls[2]?.[0].variables.content },
+      }));
+    const result = await service.saveAppConfiguration(
+      connection,
+      save({ eventsSuggestionFormIntro: { set: 'Neu', replaceHtml: true } }),
+      access
+    );
+    expect(result).toMatchObject({
+      status: 'saved',
+      document: { fields: { eventsSuggestionFormIntro: { state: 'value', value: 'Neu', html: false } } },
+    });
+    expect(execute.mock.calls[2]?.[0].variables.content).toContain('"formIntroText":"<p>Neu</p>"');
+  });
+
+  it('saves the hint text but refuses the button in a variant before 4.0.3', async () => {
+    const { execute, service } = setup();
+    const after = content.replace('"eventListIntro":{', '"eventListIntro":{"introText":"Hinweis",');
+    execute
+      .mockResolvedValueOnce({ staticContent: events })
+      .mockResolvedValueOnce({ staticContents: [events, newer] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...events, revision: 'r2', content: execute.mock.calls[2]?.[0].variables.content },
+      }));
+    expect(
+      await service.saveAppConfiguration(connection, save({ eventsIntroText: { set: 'Hinweis' } }), access)
+    ).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(execute.mock.calls[2]?.[0].variables.content)).toEqual(JSON.parse(after));
+
+    const refused = setup();
+    refused.execute
+      .mockResolvedValueOnce({ staticContent: events })
+      .mockResolvedValueOnce({ staticContents: [events, newer] });
+    expect(
+      await refused.service.saveAppConfiguration(
+        connection,
+        save({ eventsSuggestionButton: { remove: true } }),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+  });
+
+  it('rejects split choices inside the group without writing', async () => {
+    const { execute, service } = setup();
+    const latest = { ...events, version: null };
+    execute
+      .mockResolvedValueOnce({ staticContent: latest })
+      .mockResolvedValueOnce({ staticContents: [latest] });
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        save(
+          { eventsIntroText: { set: 'Hinweis' } },
+          { eventsIntroText: 'studio', eventsSuggestionButton: 'mainserver' }
+        ),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'groupChoiceMismatch' });
+    expect(execute.mock.calls.map(([request]) => request.operationName)).not.toContain(
+      'SvaMainserverUpdateStaticJson'
+    );
+  });
+
+  it('reports the derived home-section state with the document', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: events });
+    expect(await service.getAppConfiguration(connection, events.id, access)).toMatchObject({
+      derived: { eventsHomeSectionHidden: true },
+    });
+  });
+});

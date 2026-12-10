@@ -42,9 +42,9 @@ const routerMocks = vi.hoisted(() => {
   }));
   const routeFactorySpy = vi.fn(() => ({ id: 'materialized-route' }));
   const getClientRouteFactoriesSpy = vi.fn(() => [routeFactorySpy]);
-  const getServerRouteFactoriesSpy = vi.fn((_options: Record<string, unknown>) => [
-    routeFactorySpy,
-  ]);
+  const getServerRouteFactoriesSpy = vi.fn<(options: Record<string, unknown>) => unknown[]>(
+    () => [routeFactorySpy]
+  );
   const parseRuntimeProfile = vi.fn((value: unknown) => (typeof value === 'string' ? value : null));
   const isMockAuthRuntimeProfile = vi.fn((value: unknown) => value === 'mock-profile');
   const resolveAuthConfigForRequest = vi.fn(
@@ -323,6 +323,8 @@ describe('router runtime helpers', () => {
         'application-workspace.settings.update',
         'weather.appConfiguration.read',
         'weather.appConfiguration.update',
+        'events.appConfiguration.read',
+        'events.appConfiguration.update',
         'events.read',
         'poi.read',
         'waste-management.read',

@@ -68,6 +68,24 @@ describe('App modules overview', () => {
     expect(screen.queryByRole('button', { name: 'Diese Version bearbeiten' })).toBeNull();
   });
 
+  it('shows the events tile in the content group for events readers only (#2189)', () => {
+    state.allowed.add('events.appConfiguration.read');
+    renderPage();
+    expect(screen.getByRole('heading', { level: 2, name: 'Inhalte (1)' })).toBeTruthy();
+    const tile = screen.getByRole('link', { name: /Events/ });
+    expect(tile.getAttribute('href')).toBe('/app-configuration/modules/events');
+    expect(tile.textContent).toContain('Kalender- und Detailoptionen für Veranstaltungen');
+    expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^Alltag und Service/ })).toBeNull();
+  });
+
+  it('does not show the events tile for content rights alone', () => {
+    state.allowed.add('events.read');
+    state.allowed.add('events.update');
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Events/ })).toBeNull();
+  });
+
   it('shows only the loading state until the rights are known', () => {
     state.snapshot = 'loading';
     state.allowed.add('weather.appConfiguration.read');

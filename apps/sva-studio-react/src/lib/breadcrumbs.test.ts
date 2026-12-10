@@ -62,6 +62,12 @@ describe('resolveBreadcrumbItems', () => {
       { href: '/app-configuration/modules', label: 'Module' },
       { label: 'Wetter' },
     ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules/events')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { href: '/app-configuration/modules', label: 'Module' },
+      { label: 'Events' },
+    ]);
     expect(resolveBreadcrumbItems('/plugins/app-translations')).toEqual([
       { href: '/', label: 'Übersicht' },
       { label: 'App' },

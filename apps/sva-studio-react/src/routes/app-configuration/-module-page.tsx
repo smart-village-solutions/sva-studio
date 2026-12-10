@@ -301,6 +301,7 @@ export function VariantDifference({
         type="button"
         variant="tertiary"
         size="sm"
+        className="h-auto max-w-full whitespace-normal text-left"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}

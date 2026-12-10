@@ -283,7 +283,7 @@ describe('App configuration field scopes', () => {
     state.save.mockResolvedValue({ status: 'review', document, conflicts: ['weatherAlerts'] });
     const result = await saveAppConfiguration(request, weatherCommand);
     expect(
-      result.ok && result.data.status === 'review' && Object.keys(result.data.document.fields!)
+      result.ok && result.data.status === 'review' && Object.keys(result.data.document.fields ?? {})
     ).toEqual(['weatherAlerts', 'waterTemperatureUrl', 'waterTemperatureSecret']);
   });
 
@@ -332,5 +332,126 @@ describe('App configuration field scopes', () => {
     );
     expect(state.save).not.toHaveBeenCalled();
     expect(state.plugin).toHaveBeenCalledWith('sandbox', 'weather');
+  });
+});
+
+describe('Events field scopes (events, tasks 1.5)', () => {
+  const events = (operation: 'read' | 'update') => ({
+    action: 'events.appConfiguration.' + operation,
+    resourceType: 'events.appConfiguration',
+    accessScope: 'all',
+  });
+  const content = (operation: 'read' | 'update') => ({
+    action: 'events.' + operation,
+    resourceType: 'events',
+    accessScope: 'all',
+  });
+  const grant = (...permissions: ReturnType<typeof events>[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const document = {
+    id: '42',
+    name: 'globalSettings',
+    version: null,
+    updatedAt: '2026-12-01',
+    revision: 'r1',
+    canCopy: false,
+    fields: {
+      tileTitleLines: { state: 'value', value: 2 },
+      weatherAlerts: { state: 'missing' },
+      eventsLimit: { state: 'value', value: 15 },
+    },
+    derived: { eventsHomeSectionHidden: true },
+  } as const;
+  const eventsCommand: AppConfigurationSave = {
+    id: '42',
+    baselineRevision: 'r1',
+    baseline: { eventsLimit: { state: 'value', value: 15 } },
+    changes: { eventsLimit: { set: 20 } },
+  };
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+  const derivedOf = (result: Awaited<ReturnType<typeof readAction>>) =>
+    result.ok && result.data && !Array.isArray(result.data) && 'fields' in result.data
+      ? result.data.derived
+      : 'none';
+
+  it('denies events fields to content rights and general settings rights', async () => {
+    grant(content('read'), content('update'), permission('read'), permission('update'));
+    expect(await saveAppConfiguration(request, eventsCommand)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('returns only events fields and their derived value with the events read right', async () => {
+    grant(events('read'));
+    state.read.mockResolvedValue(document);
+    expect(await readAction({ data: { id: '42' } })).toEqual({
+      ok: true,
+      data: { ...document, fields: { eventsLimit: document.fields.eventsLimit } },
+    });
+    expect(await saveAppConfiguration(request, eventsCommand)).toEqual(rejected('forbiddenField'));
+  });
+
+  it('hides the derived value without an events read right', async () => {
+    grant(permission('read'));
+    state.read.mockResolvedValue(document);
+    expect(derivedOf(await readAction({ data: { id: '42' } }))).toEqual({});
+  });
+
+  it('drops an unknown derived name instead of failing', async () => {
+    grant(events('read'));
+    state.read.mockResolvedValue({ ...document, derived: { somethingElse: true } });
+    expect(derivedOf(await readAction({ data: { id: '42' } }))).toEqual({});
+  });
+
+  it('filters the derived value in conflict results too', async () => {
+    grant(permission('read'), permission('update'));
+    state.save.mockResolvedValue({ status: 'review', document, conflicts: ['tileTitleLines'] });
+    const result = await saveAppConfiguration(request, command);
+    expect(result.ok && result.data.status === 'review' && result.data.document.derived).toEqual({});
+  });
+
+  it('lets events rights change only events fields', async () => {
+    grant(events('read'), events('update'));
+    state.save.mockResolvedValue({ status: 'saved', document });
+    const result = await saveAppConfiguration(request, eventsCommand);
+    expect(result.ok && result.data.status === 'saved' && result.data.document).toEqual({
+      ...document,
+      fields: { eventsLimit: document.fields.eventsLimit },
+    });
+    expect(state.save).toHaveBeenCalledWith(expect.anything(), eventsCommand, access);
+  });
+
+  it('rejects a mixed request with a foreign field or a foreign choice', async () => {
+    grant(events('read'), events('update'));
+    expect(
+      await saveAppConfiguration(request, {
+        ...eventsCommand,
+        changes: { ...eventsCommand.changes, tileTitleLines: { set: 3 } },
+      })
+    ).toEqual(rejected('forbiddenField'));
+    expect(
+      await saveAppConfiguration(request, { ...eventsCommand, choices: { weatherAlerts: 'studio' } })
+    ).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects events changes when the events plugin is inactive', async () => {
+    // The workspace right keeps the request readable, so the inactive plugin is the reason.
+    state.permissions.mockResolvedValue({
+      ok: true,
+      permissions: [permission('read'), events('read'), events('update')],
+    });
+    state.plugin.mockImplementation(async (_instance: string, plugin: string) => ({
+      allowed: plugin !== 'events',
+    }));
+    expect(await saveAppConfiguration(request, eventsCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps the shared settings page working when the file also holds events fields', async () => {
+    state.save.mockResolvedValue({ status: 'saved', document });
+    const result = await saveAppConfiguration(request, command);
+    expect(result.ok && result.data.status === 'saved' && result.data.document.fields).toEqual({
+      tileTitleLines: document.fields.tileTitleLines,
+    });
   });
 });

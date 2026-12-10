@@ -11,6 +11,7 @@ import {
   withExternalContentMutationLock,
 } from '@sva/auth-runtime/server';
 import {
+  appConfigurationDerivedFields,
   appConfigurationFields,
   appConfigurationRegister,
 } from '@sva/sva-mainserver/app-configuration';
@@ -95,9 +96,28 @@ const pick = (fields: AppConfigurationFields, readable: Grants['read']): AppConf
     Object.entries(fields).filter(([field]) => readable.has(field as AppConfigurationField))
   );
 
+/**
+ * A derived read field is shown with the right to read any field of its plugin; unknown names are
+ * dropped (module contract, decision 1).
+ */
+const pickDerived = (
+  derived: NonNullable<AppConfigurationDocument['derived']>,
+  readable: Grants['read']
+) => {
+  const plugins = new Set([...readable].map((field) => appConfigurationRegister[field].plugin));
+  const owners: Partial<Record<string, { plugin: string }>> = appConfigurationDerivedFields;
+  return Object.fromEntries(
+    Object.entries(derived).filter(([name]) => {
+      const owner = owners[name];
+      return owner !== undefined && plugins.has(owner.plugin);
+    })
+  );
+};
+
 const visible = (document: AppConfigurationDocument, readable: Grants['read']) => ({
   ...document,
   fields: document.fields && pick(document.fields, readable),
+  derived: document.derived && pickDerived(document.derived, readable),
 });
 
 const presentResult = <T extends AppConfigurationSyncResult | AppConfigurationVariantResult>(

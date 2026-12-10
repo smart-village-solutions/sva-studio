@@ -1,3 +1,5 @@
+import { appConfigurationEventsENResources } from './app-configuration-events.resources';
+
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationENResources = {
   createVariant: 'Create variant',
@@ -70,12 +72,25 @@ export const appConfigurationENResources = {
     'An existing value or its parent object has a different type. The preview does not change the stored configuration.',
   null: 'Empty (null)',
   common: {
+    conflictPart: '{{field}}: {{value}}',
     notSet: 'Not set',
     notSetInline: 'not set',
+    emptyInFile: 'Empty in the file',
+    emptyInFileInline: 'empty in the file',
+    removeSetting: 'Remove setting',
+    on: 'On',
+    off: 'Off',
     missingFile:
       'These settings do not exist for this app yet. The SVS team creates them in the Mainserver.',
     notInVersion: 'These settings do not exist in this app version yet.',
     fromAppVersion: 'Takes effect from app {{version}}.',
+    url: {
+      scheme: 'The address must start with https://, for example https://www.example.org/page.',
+      credentials: 'The address must not contain a user name or password.',
+      host: 'The domain of the address is not valid, for example because of @, %, invisible characters or a shortened IP address.',
+      characters: 'The address must not contain spaces, control characters or backslashes (\\).',
+      length: 'The address must not be longer than 2048 characters.',
+    },
     readOnlyTitle: 'Read only',
     noChanges: 'No changes',
     allSaved: 'All changes saved · last checked in the Mainserver',
@@ -94,6 +109,8 @@ export const appConfigurationENResources = {
     invalid: 'Please correct the marked fields.',
     fieldError: {
       invalidValue: 'This value is invalid.',
+      numberRange: 'Please enter a whole number from {{min}} to {{max}}.',
+      textLength: 'At most {{max}} characters.',
     },
     rejected: {
       forbiddenField: 'You lack the right for at least one change.',
@@ -101,6 +118,8 @@ export const appConfigurationENResources = {
       pluginInactive: 'The module is not active for this instance.',
       belowMinAppVersion: 'At least one setting has no effect in the selected app version yet.',
       checkFailed: 'The measuring service could not be checked.',
+      groupChoiceMismatch:
+        'One decision applies to fields that belong together. Please choose the same state for each.',
     },
     conflict: {
       description:
@@ -147,6 +166,10 @@ export const appConfigurationENResources = {
       title: 'Weather',
       description: 'Severe weather warnings and water temperature',
     },
+    events: {
+      title: 'Events',
+      description: 'Calendar and detail options for events',
+    },
   },
   versions: {
     label: 'App version',
@@ -191,6 +214,7 @@ export const appConfigurationENResources = {
     thisVersion: '{{range}} (this version)',
     close: 'Close',
   },
+  events: appConfigurationEventsENResources,
   weather: {
     title: 'Weather',
     titleReadOnly: 'View weather',
@@ -218,10 +242,6 @@ export const appConfigurationENResources = {
         'Set where the “Water temperature” widget gets its values. Whether and where the widget appears is set in the start page management of the app.',
       url: 'Address of the measuring service',
       urlHelp: 'Must start with https://. Leaving it empty removes the address and the access key.',
-      urlScheme: 'The address must start with https://, for example https://messdienst.example.org/wasser.',
-      urlCredentials: 'The address must not contain a user name or password.',
-      urlCharacters: 'The address must not contain spaces, control characters or backslashes (\\).',
-      urlLength: 'The address must not be longer than 2048 characters.',
       secret: 'Access key (optional)',
       secretName: 'Access key',
       secretHelp:
@@ -263,7 +283,5 @@ export const appConfigurationENResources = {
       conflictSecretMainserver: '{{state}}, possibly changed (the value is never shown)',
       conflictSecretHelp: 'Save my new key or keep the one in the Mainserver',
     },
-    on: 'On',
-    off: 'Off',
   },
 } as const;

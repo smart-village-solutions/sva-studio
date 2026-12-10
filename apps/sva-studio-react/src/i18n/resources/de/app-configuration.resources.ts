@@ -1,3 +1,5 @@
+import { appConfigurationEventsDEResources } from './app-configuration-events.resources';
+
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationDEResources = {
   createVariant: 'Neue Variante anlegen',
@@ -71,12 +73,25 @@ export const appConfigurationDEResources = {
     'Ein vorhandener Wert oder sein übergeordnetes Objekt hat einen anderen Typ. Die Vorschau verändert diesen Bestand nicht.',
   null: 'Leer (null)',
   common: {
+    conflictPart: '{{field}}: {{value}}',
     notSet: 'Nicht festgelegt',
     notSetInline: 'nicht festgelegt',
+    emptyInFile: 'Leer in der Datei',
+    emptyInFileInline: 'leer in der Datei',
+    removeSetting: 'Festlegung entfernen',
+    on: 'An',
+    off: 'Aus',
     missingFile:
       'Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.',
     notInVersion: 'In dieser App-Version gibt es diese Einstellungen noch nicht.',
     fromAppVersion: 'Wirkt erst ab App {{version}}.',
+    url: {
+      scheme: 'Die Adresse muss mit https:// beginnen, zum Beispiel https://www.example.org/seite.',
+      credentials: 'Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.',
+      host: 'Die Domain der Adresse ist ungültig, zum Beispiel wegen @, %, unsichtbarer Zeichen oder einer verkürzten IP-Adresse.',
+      characters: 'Die Adresse darf keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche (\\) enthalten.',
+      length: 'Die Adresse darf höchstens 2048 Zeichen lang sein.',
+    },
     readOnlyTitle: 'Nur lesen',
     noChanges: 'Keine Änderungen',
     allSaved: 'Alle Änderungen gespeichert · zuletzt geprüft im Mainserver',
@@ -96,6 +111,8 @@ export const appConfigurationDEResources = {
     invalid: 'Bitte korrigieren Sie die markierten Felder.',
     fieldError: {
       invalidValue: 'Dieser Wert ist ungültig.',
+      numberRange: 'Bitte eine ganze Zahl von {{min}} bis {{max}} eingeben.',
+      textLength: 'Höchstens {{max}} Zeichen.',
     },
     rejected: {
       forbiddenField: 'Für mindestens eine Änderung fehlt Ihnen das Recht.',
@@ -103,6 +120,8 @@ export const appConfigurationDEResources = {
       pluginInactive: 'Das Modul ist für diese Instanz nicht aktiv.',
       belowMinAppVersion: 'Mindestens eine Einstellung wirkt in der gewählten App-Version noch nicht.',
       checkFailed: 'Messdienst konnte nicht geprüft werden.',
+      groupChoiceMismatch:
+        'Für zusammengehörige Felder gilt eine Entscheidung. Bitte wählen Sie überall denselben Stand.',
     },
     conflict: {
       description:
@@ -148,6 +167,10 @@ export const appConfigurationDEResources = {
     weather: {
       title: 'Wetter',
       description: 'Unwetterwarnungen und Wassertemperatur',
+    },
+    events: {
+      title: 'Events',
+      description: 'Kalender- und Detailoptionen für Veranstaltungen',
     },
   },
   versions: {
@@ -196,6 +219,7 @@ export const appConfigurationDEResources = {
     thisVersion: '{{range}} (diese Version)',
     close: 'Schließen',
   },
+  events: appConfigurationEventsDEResources,
   weather: {
     title: 'Wetter',
     titleReadOnly: 'Wetter ansehen',
@@ -223,12 +247,6 @@ export const appConfigurationDEResources = {
         'Legen Sie fest, woher das Widget „Wassertemperatur“ seine Werte bezieht. Ob und wo das Widget erscheint, wird in der Startseiten-Verwaltung der App festgelegt.',
       url: 'Adresse des Messdienstes',
       urlHelp: 'Muss mit https:// beginnen. Leer lassen entfernt Adresse und Zugangsschlüssel.',
-      urlScheme:
-        'Die Adresse muss mit https:// beginnen, zum Beispiel https://messdienst.example.org/wasser.',
-      urlCredentials: 'Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.',
-      urlCharacters:
-        'Die Adresse darf keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche (\\) enthalten.',
-      urlLength: 'Die Adresse darf höchstens 2048 Zeichen lang sein.',
       secret: 'Zugangsschlüssel (optional)',
       secretName: 'Zugangsschlüssel',
       secretHelp:
@@ -270,7 +288,5 @@ export const appConfigurationDEResources = {
       conflictSecretMainserver: '{{state}}, möglicherweise geändert (der Wert wird nie angezeigt)',
       conflictSecretHelp: 'Meinen neuen Schlüssel speichern oder den im Mainserver behalten',
     },
-    on: 'An',
-    off: 'Aus',
   },
 } as const;

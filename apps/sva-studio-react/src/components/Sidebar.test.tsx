@@ -112,7 +112,8 @@ vi.mock('@tanstack/react-router', () => ({
     search?: (current: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   }) =>
     (() => {
-      const { activeOptions: _activeOptions, ...anchorProps } = props;
+      const anchorProps: Record<string, unknown> = { ...props };
+      delete anchorProps.activeOptions;
       const location = readRouterLocationMock();
       const nextSearch = search ? search(location.search) : {};
       return (
@@ -983,11 +984,29 @@ describe('Sidebar', () => {
     ).toBeNull();
   });
 
+  it('keeps Module selected on the events page for a user with both rights (#2189)', () => {
+    decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace', 'events'],
+        permissionActions: ['application-workspace.settings.read', 'events.appConfiguration.read'],
+      }),
+      route: '/app-configuration/modules/events',
+    });
+
+    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      screen.getByRole('link', { name: 'App-Konfiguration' }).getAttribute('aria-current')
+    ).toBeNull();
+  });
+
   it('hides App › Module without any module read right', () => {
+    // Only the shared settings are allowed; every app module (weather, events, …) is denied.
     decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
-      requirement.moduleId === 'weather'
-        ? { status: 'denied', reason: 'tenant_permission_missing' }
-        : { status: 'allowed', reason: 'allowed_by_permission' }
+      requirement.moduleId === 'application-workspace'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
     );
     renderSidebar({
       user: createSidebarUser({
@@ -1221,7 +1240,7 @@ describe('Sidebar', () => {
 
     const usersToggle = screen.getByRole('button', { name: 'Benutzer' });
     const usersItem = usersToggle.closest('li');
-    expect(usersItem).toBeTruthy();
+    if (!usersItem) throw new Error('users item missing');
 
     fireEvent.focus(usersToggle);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
@@ -1229,16 +1248,16 @@ describe('Sidebar', () => {
     fireEvent.blur(usersToggle, { relatedTarget: document.body });
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
 
-    fireEvent.mouseEnter(usersItem!);
+    fireEvent.mouseEnter(usersItem);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'Accounts' }));
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
 
-    fireEvent.mouseEnter(usersItem!);
+    fireEvent.mouseEnter(usersItem);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
 
-    fireEvent.mouseLeave(usersItem!);
+    fireEvent.mouseLeave(usersItem);
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
   });
 

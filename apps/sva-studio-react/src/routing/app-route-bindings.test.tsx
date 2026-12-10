@@ -103,6 +103,10 @@ vi.mock('../routes/app-configuration/-editor', () => ({
   AppConfigurationEditor: () => <h1>App-Konfiguration</h1>,
 }));
 
+vi.mock('../routes/app-configuration/-events-page', () => ({
+  AppModuleEventsPage: () => <div data-testid="app-module-events-page">events</div>,
+}));
+
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   lazyRouteComponent: (await importOriginal<typeof import('@tanstack/react-router')>()).lazyRouteComponent,
   useBlocker: () => ({ status: 'idle', proceed: undefined, reset: undefined }),
@@ -1046,6 +1050,18 @@ describe('appRouteBindings', () => {
       );
       cleanup();
     }
+  });
+
+  it('binds the events module page lazily (#2189)', async () => {
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const EventsPage = appRouteBindings.appModuleEvents;
+    if (!EventsPage) throw new Error('missing events binding');
+    expect(EventsPage.preload).toBeTypeOf('function');
+    await EventsPage.preload?.();
+
+    render(<EventsPage />);
+
+    expect((await screen.findByTestId('app-module-events-page')).textContent).toBe('events');
   });
 
   it('renders the concrete modules binding instead of the system placeholder', async () => {

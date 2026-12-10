@@ -22,6 +22,10 @@ export const eventsDELabels = {
     },
   },
   navigation: { title: 'Veranstaltungen' },
+  permissions: {
+    appConfigurationRead: 'Event-Einstellungen der App ansehen',
+    appConfigurationUpdate: 'Event-Einstellungen der App bearbeiten',
+  },
   list: { title: 'Veranstaltungen', description: 'Veranstaltungen aus dem Mainserver bearbeiten.' },
   detail: {
     createTitle: 'Veranstaltung anlegen',

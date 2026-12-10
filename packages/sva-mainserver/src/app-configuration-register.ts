@@ -1,138 +1,22 @@
-import { z } from 'zod';
+import type { z } from 'zod';
+
+import { kinds } from './app-configuration-kinds.js';
+import { eventsDerivedFields, eventsFields } from './app-configuration-register-events.js';
+import { weatherFields } from './app-configuration-register-weather.js';
+import { workspaceFields } from './app-configuration-register-workspace.js';
+
+export type { AppConfigurationFieldKind } from './app-configuration-kinds.js';
 
 /**
  * Field register of the shared app configuration (OpenSpec `add-app-configuration-module-contract`,
  * ADR-073). Every editable field has exactly one entry naming its document, JSON path, kind,
- * owning plugin with read and update action, and the first app version that evaluates it.
+ * owning plugin with read and update action, and the first app version that evaluates it. Each
+ * module keeps its entries in its own file; a new module adds its file here.
  */
-
-const missing = z.object({ state: z.literal('missing') }).strict();
-const unsupported = z.object({ state: z.literal('unsupported') }).strict();
-const unavailableField = z.discriminatedUnion('state', [
-  missing,
-  z.object({ state: z.literal('null') }).strict(),
-  unsupported,
-]);
-const valueField = <T extends z.ZodType>(value: T) =>
-  z.union([unavailableField, z.object({ state: z.literal('value'), value }).strict()]);
-
-/** A secret is projected without its value: the browser only learns whether it is set. */
-const secretField = z.union([missing, unsupported, z.object({ state: z.literal('set') }).strict()]);
-
-// The text is stored as typed, but checked through the URL parser, which drops tabs and line
-// breaks, encodes spaces, turns backslashes into slashes and accepts `https:host`. Such input is
-// refused, so the stored address is the one that was checked (weather, decision 30).
-const httpsUrl = z
-  .string()
-  .trim()
-  .max(2048)
-  .regex(/^https:\/\//i)
-  // eslint-disable-next-line no-control-regex
-  .refine((value) => !/[\s\u0000-\u001f\u007f\\]/u.test(value))
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === 'https:' && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  });
-// The app sends the key as raw Authorization header: visible ASCII only, spaces only inside
-// (weather, decision 28).
-const secretValue = z
-  .string()
-  .min(1)
-  .max(1024)
-  .regex(/^[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?$/);
-
-/**
- * How a field is projected and written:
- * - `boolean`, `number`, `text`: plain values; `null` in the file is its own state.
- * - `url`: text where `""` and `null` count as missing.
- * - `secret`: only `missing`, `unsupported` or `set`, never the value.
- */
-const kinds = {
-  boolean: { read: valueField(z.boolean()), value: z.boolean() },
-  number: { read: valueField(z.number()), value: z.number() },
-  text: { read: valueField(z.string()), value: z.string() },
-  url: { read: valueField(z.string()), value: z.string() },
-  secret: { read: secretField, value: z.string() },
-} as const;
-export type AppConfigurationFieldKind = keyof typeof kinds;
-
-const owners = {
-  workspace: {
-    plugin: 'application-workspace',
-    readAction: 'application-workspace.settings.read',
-    updateAction: 'application-workspace.settings.update',
-  },
-  weather: {
-    plugin: 'weather',
-    readAction: 'weather.appConfiguration.read',
-    updateAction: 'weather.appConfiguration.update',
-  },
-} as const;
-
-type Entry<K extends AppConfigurationFieldKind> = {
-  document: string;
-  path: readonly string[];
-  kind: K;
-  plugin: string;
-  readAction: string;
-  updateAction: string;
-  /** First app version that evaluates the field; absent = all versions. */
-  minAppVersion?: string;
-  /** Rules for a changed value beyond its type (bounds, formats). */
-  save: z.ZodType<z.infer<(typeof kinds)[K]['value']>>;
-  /** Whether `{ remove: true }` may delete the key. Switches cannot be reset. */
-  removable: boolean;
-};
-const entry = <K extends AppConfigurationFieldKind>(value: Entry<K>) => value;
-
 export const appConfigurationRegister = {
-  alternativeLocation: entry({
-    document: 'globalSettings',
-    path: ['settings', 'locationService', 'showAlternativeLocationButton'],
-    kind: 'boolean',
-    ...owners.workspace,
-    save: z.boolean(),
-    removable: true,
-  }),
-  tileTitleLines: entry({
-    document: 'globalSettings',
-    path: ['appDesignSystem', 'serviceTiles', 'numberOfLines'],
-    kind: 'number',
-    ...owners.workspace,
-    save: z.number().int().positive(),
-    removable: true,
-  }),
-  weatherAlerts: entry({
-    document: 'globalSettings',
-    path: ['settings', 'weather', 'showAlerts'],
-    kind: 'boolean',
-    ...owners.weather,
-    minAppVersion: '4.0.2',
-    save: z.boolean(),
-    removable: false,
-  }),
-  waterTemperatureUrl: entry({
-    document: 'globalSettings',
-    path: ['settings', 'waterTemperature', 'serverUrl'],
-    kind: 'url',
-    ...owners.weather,
-    minAppVersion: '3.0.0',
-    save: httpsUrl,
-    removable: true,
-  }),
-  waterTemperatureSecret: entry({
-    document: 'globalSettings',
-    path: ['settings', 'waterTemperature', 'authSecret'],
-    kind: 'secret',
-    ...owners.weather,
-    minAppVersion: '3.0.0',
-    save: secretValue,
-    removable: true,
-  }),
+  ...workspaceFields,
+  ...weatherFields,
+  ...eventsFields,
 } as const;
 
 export type AppConfigurationField = keyof typeof appConfigurationRegister;
@@ -141,30 +25,76 @@ export const appConfigurationFields = Object.keys(
 ) as AppConfigurationField[];
 
 type KindOf<F extends AppConfigurationField> = (typeof appConfigurationRegister)[F]['kind'];
+type ChangeOf<F extends AppConfigurationField> = (typeof kinds)[KindOf<F>]['change'];
 export type AppConfigurationFieldValue<F extends AppConfigurationField> = z.infer<
   (typeof kinds)[KindOf<F>]['value']
 >;
 
-const mapFields = <T>(map: (field: AppConfigurationField) => T) =>
-  Object.fromEntries(appConfigurationFields.map((field) => [field, map(field)])) as {
-    [F in AppConfigurationField]: T;
-  };
+/** Fields that a request may change or decide in a conflict; the others are only projected. */
+export type AppConfigurationWritableField = {
+  [F in AppConfigurationField]: ChangeOf<F> extends undefined ? never : F;
+}[AppConfigurationField];
+export const appConfigurationWritableFields = appConfigurationFields.filter(
+  (field) => kinds[appConfigurationRegister[field].kind].change !== undefined
+) as AppConfigurationWritableField[];
+
+const mapFields = <F extends AppConfigurationField, T>(
+  fields: readonly F[],
+  map: (field: F) => T
+) => Object.fromEntries(fields.map((field) => [field, map(field)]));
 
 export const appConfigurationReadShape = mapFields(
+  appConfigurationFields,
   (field) => kinds[appConfigurationRegister[field].kind].read
 ) as { [F in AppConfigurationField]: (typeof kinds)[KindOf<F>]['read'] };
 
-type ChangeSchema<T extends z.ZodType> = z.ZodUnion<
-  [z.ZodObject<{ set: T }, z.core.$strict>, z.ZodObject<{ remove: z.ZodLiteral<true> }, z.core.$strict>]
->;
-const changeOf = <T extends z.ZodType>(value: T): ChangeSchema<T> =>
-  z.union([z.object({ set: value }).strict(), z.object({ remove: z.literal(true) }).strict()]);
-/** A change sets a value of the field's type or removes the key; `null` is never a change. */
-export const appConfigurationChangeShape = mapFields((field) =>
-  changeOf(kinds[appConfigurationRegister[field].kind].value).optional()
-) as {
-  [F in AppConfigurationField]: z.ZodOptional<ChangeSchema<(typeof kinds)[KindOf<F>]['value']>>;
+export const appConfigurationChangeShape = mapFields(appConfigurationWritableFields, (field) =>
+  kinds[appConfigurationRegister[field].kind].change?.optional()
+) as { [F in AppConfigurationWritableField]: z.ZodOptional<NonNullable<ChangeOf<F>>> };
+
+/** Group of a field whose conflicts are decided together (contract, decision 10). */
+export const appConfigurationGroupOf = (field: AppConfigurationField): string | undefined =>
+  (appConfigurationRegister[field] as { group?: string }).group;
+export const appConfigurationGroupMembers = (group: string) =>
+  appConfigurationFields.filter((field) => appConfigurationGroupOf(field) === group);
+
+/**
+ * Derived read fields (contract, decision 1): computed from the raw text, shown with the right to
+ * read any field of the same plugin, never part of a request.
+ */
+export const appConfigurationDerivedFields = { ...eventsDerivedFields } as const;
+export type AppConfigurationDerivedField = keyof typeof appConfigurationDerivedFields;
+
+type Projection = { state: string; value?: unknown; html?: boolean };
+type Change = { set: unknown } | { remove: true };
+
+/** The projection a change leads to, in the form that is written (HTML text as paragraphs). */
+export const appConfigurationTarget = (field: AppConfigurationField, change: Change): Projection => {
+  if ('remove' in change) return { state: 'missing' };
+  const { kind } = appConfigurationRegister[field];
+  if (kind === 'secret') return { state: 'set' };
+  const strategy = kinds[kind] as { written?: (value: string) => object };
+  return strategy.written
+    ? { state: 'value', ...strategy.written(String(change.set)) }
+    : { state: 'value', value: change.set };
 };
+
+const equal = (left: unknown, right: unknown): boolean => {
+  if (left === right) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || !left || !right) return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        key in right &&
+        equal((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key])
+    )
+  );
+};
+/** Deep equality of two projections, like `isDeepStrictEqual` but usable in the browser. */
+export const sameProjection = (left: unknown, right: unknown) => equal(left, right);
 
 /** Document types that have at least one registered field. */
 export const appConfigurationDocuments = [

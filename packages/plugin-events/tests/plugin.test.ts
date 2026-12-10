@@ -55,3 +55,31 @@ describe('pluginEvents contract', () => {
     ]);
   });
 });
+
+describe('pluginEvents app settings rights (#2189, ADR-073)', () => {
+  const appConfiguration = ['events.appConfiguration.read', 'events.appConfiguration.update'];
+
+  it('declares the rights for the events settings of the app', () => {
+    expect(pluginEvents.permissions?.map((permission) => permission.id)).toEqual(
+      expect.arrayContaining(['events.read', ...appConfiguration])
+    );
+    expect(pluginEventsTranslations.de.events.permissions).toEqual({
+      appConfigurationRead: 'Event-Einstellungen der App ansehen',
+      appConfigurationUpdate: 'Event-Einstellungen der App bearbeiten',
+    });
+    expect(pluginEventsTranslations.en.events.permissions).toEqual({
+      appConfigurationRead: 'View the app’s event settings',
+      appConfigurationUpdate: 'Edit the app’s event settings',
+    });
+  });
+
+  it('seeds the rights into the module IAM baseline and the system admin role', () => {
+    expect(pluginEvents.moduleIam?.permissionIds).toEqual(
+      expect.arrayContaining(['events.read', ...appConfiguration])
+    );
+    expect(pluginEvents.moduleIam?.systemRoles[0]).toMatchObject({ roleName: 'system_admin' });
+    expect(pluginEvents.moduleIam?.systemRoles[0]?.permissionIds).toEqual(
+      expect.arrayContaining(['events.delete', ...appConfiguration])
+    );
+  });
+});

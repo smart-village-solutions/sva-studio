@@ -165,6 +165,25 @@ Seit Dezember 2026 bearbeiten Modulseiten unter **Anwendungen → App → Module
 | Adresse des Messdienstes | `settings.waterTemperature.serverUrl` | wirkt ab App 3.0.0; beginnt mit `https://`, ohne Benutzername und Passwort, ohne Leerzeichen, Steuerzeichen und `\`, höchstens 2048 Zeichen |
 | Zugangsschlüssel | `settings.waterTemperature.authSecret` | wirkt ab App 3.0.0; wird nie angezeigt; Leeren der Adresse entfernt ihn mit; ist er nicht lesbar (z. B. eine Zahl), lässt sich die Adresse erst nach seiner Korrektur im Mainserver ändern |
 
+Das Modul Events (Plugin `events`, Rechte `events.appConfiguration.read` und `.update`) bearbeitet diese Pfade in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Umschalter „Liste / Kalender“ anbieten | `settings.calendarToggle` | wirkt ab App 3.1.1; `null` gilt wie nicht festgelegt |
+| Termine des Tages unter dem Kalender zeigen | `settings.eventCalendar.subList` | wirkt ab App 3.2.3; `null` gilt wie nicht festgelegt |
+| Punkte pro Tag im Kalender | `settings.eventCalendar.dotCount` | wirkt ab App 3.2.3; ganze Zahl 1–10; `null` zeigt keine Punkte |
+| Veranstaltungen pro Ladevorgang | `sections.limitEvents` | wirkt ab App 3.2.6; ganze Zahl 1–50; wirkt nur für die über den Startseitenblock geöffnete Liste; bei `null` greift der Standard 15 nicht |
+| Termine zuerst anzeigen | `settings.eventDetail.numToRender` | wirkt ab App 4.0.1; ganze Zahl 1–50; `null` zeigt keine Termine |
+| Text des Buttons für weitere Termine | `settings.eventDetail.appointmentsShowMoreButton` | wirkt ab App 4.0.1; 1–40 Zeichen; `null` zeigt den Button ohne Text |
+| Hinweis über der Liste | `sections.eventListIntro.introText` | wirkt ab App 3.1.3; höchstens 500 Zeichen; nur Leerzeichen gilt als leer und entfernt den Hinweis |
+| Button „Veranstaltung melden“ | `sections.eventListIntro.buttonType` | wirkt ab App 4.0.3; `top` oder `bottom-floating`; „Kein Button“ entfernt auch `buttonTitle`, `url` und `formIntroText` |
+| Beschriftung des Buttons | `sections.eventListIntro.buttonTitle` | wirkt ab App 4.0.3; Pflicht mit Button; 1–40 Zeichen |
+| Link | `sections.eventListIntro.url` | wirkt ab App 4.0.3; Pflicht bei „Über der Liste“ und „Link öffnen“; Regeln wie die Messdienst-Adresse (nur `https://`, Domain so, wie sie der Browser liest) |
+| Einleitung im Formular | `sections.eventListIntro.formIntroText` | wirkt ab App 4.0.3; nur mit „Unten, schwebend“ und „Formular in der App“; Text bis 1000 Zeichen, gespeichert als `<p>` je Zeile; anderes HTML bleibt erhalten, bis es ersetzt wird |
+| Weitere Inhalte im Kalender | `settings.eventCalendar.genericItemEventSources` | wirkt ab App 5.0.0; nur angezeigt, nie geändert |
+
+Ein leeres `sections.eventListIntro` entfernt der Abgleich. `sections.showEvents`, `headlineEvents`, `buttonEvents` und `eventDetailTitle` bleiben unverändert.
+
 Die Modulseiten wählen die Variante über den Gültigkeitsbereich der App-Versionen: Eine Variante mit Version `v` gilt für Apps ab `v` bis vor der nächsthöheren Version, die unversionierte Variante für Apps vor der niedrigsten Version und für Apps ohne Versionsangabe. Versionsnummern werden wie `Gem::Version` verglichen; doppelte Nummern sind schreibgeschützt. Ohne Auswahl gilt die neueste Variante, ältere Varianten müssen ausdrücklich freigeschaltet werden. Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
 
 ## Code-Einstiegspunkte

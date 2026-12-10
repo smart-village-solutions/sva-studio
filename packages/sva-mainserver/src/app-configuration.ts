@@ -2,9 +2,11 @@ import { z } from 'zod';
 
 import {
   appConfigurationChangeShape,
-  appConfigurationFields,
   appConfigurationReadShape,
+  appConfigurationWritableFields,
+  type AppConfigurationDerivedField,
   type AppConfigurationField,
+  type AppConfigurationWritableField,
 } from './app-configuration-register.js';
 
 export const appConfigurationIdSchema = z
@@ -21,7 +23,9 @@ export const appConfigurationRecordSchema = z.object({
 /** Projection of the fields the caller may read; every field is optional, unknown names fail. */
 export const appConfigurationFieldsSchema = z.object(appConfigurationReadShape).partial().strict();
 const choice = z.enum(['studio', 'mainserver']);
-const fieldName = z.enum(appConfigurationFields as [AppConfigurationField, ...AppConfigurationField[]]);
+const fieldName = z.enum(
+  appConfigurationWritableFields as [AppConfigurationWritableField, ...AppConfigurationWritableField[]]
+);
 const revisionSchema = z.string().min(1).max(256);
 /**
  * Shape of a save request. Values are only type-checked here; bounds and formats of changed
@@ -83,12 +87,16 @@ export type AppConfigurationVariantResult =
 export type AppConfigurationRecord = z.infer<typeof appConfigurationRecordSchema>;
 export type AppConfigurationFields = z.infer<typeof appConfigurationFieldsSchema>;
 export type AppConfigurationSave = z.infer<typeof appConfigurationSaveSchema>;
-export type AppConfigurationChange = NonNullable<AppConfigurationSave['changes'][AppConfigurationField]>;
+export type AppConfigurationChange = NonNullable<
+  AppConfigurationSave['changes'][AppConfigurationWritableField]
+>;
 export type AppConfigurationDocument = AppConfigurationRecord & {
   revision: string;
   canCopy: boolean;
   /** `null` when the file is not readable as configuration (wrong root, duplicate root key). */
   fields: AppConfigurationFields | null;
+  /** Derived read fields (contract, decision 1); only those of plugins the caller may read. */
+  derived?: Partial<Record<AppConfigurationDerivedField, boolean>>;
 };
 
 /** Reasons for `rejected`: errors that do not concern a value the editor entered. */
@@ -97,18 +105,26 @@ export type AppConfigurationRejectReason =
   | 'foreignDocument'
   | 'pluginInactive'
   | 'belowMinAppVersion'
-  | 'checkFailed';
+  | 'checkFailed'
+  | 'groupChoiceMismatch';
 export type AppConfigurationFieldError = {
   field: AppConfigurationField;
   /** `invalidValue` for a changed value outside the field's rules, else a combination rule. */
-  code: 'invalidValue' | 'addressNeedsNewSecret' | 'addressChanged' | 'secretUnreadable';
+  code:
+    | 'invalidValue'
+    | 'addressNeedsNewSecret'
+    | 'addressChanged'
+    | 'secretUnreadable'
+    | 'missingRequired'
+    | 'buttonNeedsUrl'
+    | 'htmlReplaceRequired';
 };
 export type AppConfigurationSyncResult =
   | { status: 'saved'; document: AppConfigurationDocument }
   | {
       status: 'review';
       document: AppConfigurationDocument;
-      conflicts: AppConfigurationField[];
+      conflicts: AppConfigurationWritableField[];
     }
   | { status: 'rejected'; reason: AppConfigurationRejectReason }
   | { status: 'invalid'; errors: AppConfigurationFieldError[] }

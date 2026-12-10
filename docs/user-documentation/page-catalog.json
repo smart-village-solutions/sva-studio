@@ -508,6 +508,14 @@
       }
     },
     {
+      "id": "mobile-app.modules.events",
+      "path": "/app-configuration/modules/events",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules.weather",
       "path": "/app-configuration/modules/weather",
       "pageType": "detail",

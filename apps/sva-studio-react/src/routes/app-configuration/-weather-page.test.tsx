@@ -3,52 +3,42 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModulesArea } from './-app-versions';
 import { AppModuleWeatherPage } from './-weather-page';
 
-const state = vi.hoisted(() => ({
-  read: vi.fn(),
-  save: vi.fn(),
-  canWrite: true,
-  snapshot: 'ready',
-  records: [] as { id: string; name: string; version: string | null; updatedAt: string }[],
-  documents: {} as Record<string, unknown>,
-}));
-vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock('@tanstack/react-router', () => ({
-  useRouterState: ({ select }: { select: (s: unknown) => string }) =>
-    select({ location: { pathname: '/app-configuration/modules/weather' } }),
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
-}));
-vi.mock('../../lib/app-configuration-sync-api', () => ({
-  readAppConfiguration: state.read,
-  saveAppConfiguration: state.save,
-}));
-vi.mock('../../providers/auth-provider', () => ({
-  useAuth: () => ({ user: { id: 'user', instanceId: 'sandbox' } }),
-}));
-vi.mock('../../hooks/use-organization-context', () => ({
-  useOrganizationContext: () => ({ context: { activeOrganizationId: 'org' } }),
-}));
-vi.mock('../../providers/effective-access-provider', () => ({
-  useEffectiveAccess: () => ({
-    snapshot: { status: state.snapshot },
-    decide: (requirement: { actions: { values: string[] } }) => ({
-      status:
-        state.canWrite || !requirement.actions.values.some((action) => action.endsWith('.update'))
-          ? 'allowed'
-          : 'denied',
-    }),
-  }),
-}));
-vi.mock('../../routing/content-editor-leave-boundary', () => ({
-  ContentEditorLeaveBoundary: ({ children }: { children: React.ReactNode }) => children,
-}));
+import {
+  pageState as state,
+  resetPageState,
+  versionRecord as record,
+} from '../../test/app-configuration-page-harness';
+
+vi.mock(
+  '@tanstack/react-start',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.reactStart
+);
+vi.mock(
+  '@tanstack/react-router',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.reactRouter
+);
+vi.mock(
+  '../../lib/app-configuration-sync-api',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.syncApi
+);
+vi.mock(
+  '../../providers/auth-provider',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.auth
+);
+vi.mock(
+  '../../hooks/use-organization-context',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.organization
+);
+vi.mock(
+  '../../providers/effective-access-provider',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.access
+);
+vi.mock(
+  '../../routing/content-editor-leave-boundary',
+  async () => (await import('../../test/app-configuration-page-harness')).pageMocks.leaveBoundary
+);
 
 const SECRET = 'geheimer-wert';
-const record = (id: string, version: string | null) => ({
-  id,
-  name: 'globalSettings',
-  version,
-  updatedAt: '2026-12-01T00:00:00Z',
-});
 const fields = {
   weatherAlerts: { state: 'missing' },
   waterTemperatureUrl: { state: 'value', value: 'https://wasser.example.org/temperatur' },
@@ -75,16 +65,12 @@ const clickSave = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Einstellungen speichern' }));
 
 beforeEach(() => {
-  state.canWrite = true;
-  state.snapshot = 'ready';
   // Newest 4.1.0, a partial 4.0.0, a 3.0.0 before the switch exists, legacy before every field.
-  state.records = [record('1', null), record('2', '3.0.0'), record('3', '4.0.0'), record('4', '4.1.0')];
-  state.documents = {};
-  state.read.mockImplementation(async ({ data }: { data: { id?: string } }) =>
-    data.id === undefined
-      ? { ok: true, data: state.records }
-      : { ok: true, data: state.documents[data.id] ?? documentFor(data.id) }
-  );
+  resetPageState({
+    pathname: '/app-configuration/modules/weather',
+    records: [record('1', null), record('2', '3.0.0'), record('3', '4.0.0'), record('4', '4.1.0')],
+    documentFor: (id) => documentFor(id),
+  });
 });
 afterEach(() => {
   cleanup();
@@ -105,13 +91,17 @@ describe('Weather page', () => {
     expect(
       screen.getByText('Änderungen gelten für die App ab 4.1.0 und alle künftigen Versionen.')
     ).toBeTruthy();
-    const interfaceHint = screen.getByText('Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)');
+    const interfaceHint = screen.getByText(
+      'Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)'
+    );
     expect(interfaceHint.closest('div.rounded-lg')?.querySelector('a')).toBeNull();
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
     expect(screen.getByText(/Ohne Angabe gilt: keine Warnungen\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /zurücksetzen/i })).toBeNull();
-    expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
+    expect(
+      screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')
+    ).toBeTruthy();
     expect(saveButton()).toBeNull();
   });
 
@@ -209,7 +199,9 @@ describe('Weather page', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Schlüssel entfernen' }));
     expect(screen.getByText('Wird beim Speichern entfernt')).toBeTruthy();
     clickSave();
-    await waitFor(() => expect(lastChanges()).toEqual({ waterTemperatureSecret: { remove: true } }));
+    await waitFor(() =>
+      expect(lastChanges()).toEqual({ waterTemperatureSecret: { remove: true } })
+    );
   });
 
   it('saves an address without a key', async () => {
@@ -230,20 +222,27 @@ describe('Weather page', () => {
   });
 
   it('shows the combination rule at the key before saving and the failed check as message', async () => {
-    state.save.mockResolvedValueOnce({ ok: true, data: { status: 'rejected', reason: 'checkFailed' } });
+    state.save.mockResolvedValueOnce({
+      ok: true,
+      data: { status: 'rejected', reason: 'checkFailed' },
+    });
     renderPage();
     await alertsSwitch();
     fireEvent.change(address(), { target: { value: 'https://neu.example.org' } });
     // No save button for a change the server always refuses (weather, decision 15).
-    expect(screen.getByText(/Der bisherige Schlüssel wird nicht an eine andere Adresse gesendet\./)).toBeTruthy();
+    expect(
+      screen.getByText(/Der bisherige Schlüssel wird nicht an eine andere Adresse gesendet\./)
+    ).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Wassertemperatur.*Fehler/ })).toBeTruthy();
-    expect(screen.getByRole('group', { name: /^Zugangsschlüssel/ }).getAttribute('aria-describedby')).toMatch(
-      /-error$/
-    );
+    expect(
+      screen.getByRole('group', { name: /^Zugangsschlüssel/ }).getAttribute('aria-describedby')
+    ).toMatch(/-error$/);
     expect(saveButton()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Schlüssel entfernen' }));
     fireEvent.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Schlüssel entfernen' })
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Schlüssel entfernen',
+      })
     );
     clickSave();
     await screen.findByText('Messdienst konnte nicht geprüft werden.');
@@ -261,7 +260,9 @@ describe('Weather page', () => {
     renderPage();
     fireEvent.click(await alertsSwitch());
     fireEvent.click(screen.getByRole('button', { name: 'Schlüssel ersetzen' }));
-    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), { target: { value: SECRET } });
+    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), {
+      target: { value: SECRET },
+    });
     clickSave();
     await screen.findByText('Abweichende Felder');
     expect(
@@ -269,16 +270,26 @@ describe('Weather page', () => {
         'Unwetterwarnungen anzeigen · beim Laden: nicht festgelegt · Ihre Änderung: An · jetzt im Mainserver: Aus'
       )
     ).toBeTruthy();
-    expect(screen.getByText(/Zugangsschlüssel · beim Laden: hinterlegt · Ihre Änderung: wird ersetzt/)).toBeTruthy();
-    expect(screen.getByText('Nicht gespeichert · Konflikt muss zuerst aufgelöst werden')).toBeTruthy();
+    expect(
+      screen.getByText(/Zugangsschlüssel · beim Laden: hinterlegt · Ihre Änderung: wird ersetzt/)
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Nicht gespeichert · Konflikt muss zuerst aufgelöst werden')
+    ).toBeTruthy();
     const confirm = screen.getByRole('button', { name: 'Abgleich bestätigen' });
     expect(confirm).toHaveProperty('disabled', true);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Unwetterwarnungen anzeigen: welcher Stand gilt?' }), {
-      target: { value: 'studio' },
-    });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Zugangsschlüssel: welcher Stand gilt?' }), {
-      target: { value: 'mainserver' },
-    });
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Unwetterwarnungen anzeigen: welcher Stand gilt?' }),
+      {
+        target: { value: 'studio' },
+      }
+    );
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Zugangsschlüssel: welcher Stand gilt?' }),
+      {
+        target: { value: 'mainserver' },
+      }
+    );
     expect(confirm).toHaveProperty('disabled', false);
     fireEvent.click(confirm);
     await waitFor(() =>
@@ -305,7 +316,9 @@ describe('Weather page', () => {
     clickSave();
     await screen.findByText('Der Stand im Mainserver hat sich inzwischen geändert');
     expect(screen.queryByText('Abweichende Felder')).toBeNull();
-    expect(screen.getByText('Nicht gespeichert · Abgleich muss zuerst bestätigt werden')).toBeTruthy();
+    expect(
+      screen.getByText('Nicht gespeichert · Abgleich muss zuerst bestätigt werden')
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Abgleich bestätigen' }));
     await waitFor(() =>
       expect(state.save.mock.lastCall?.[0].data).toMatchObject({ reviewedRevision: 'r2' })
@@ -313,7 +326,9 @@ describe('Weather page', () => {
   });
 
   it('drops a pending review once every change is undone', async () => {
-    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'value', value: false } });
+    state.documents['4'] = documentFor('4', 'r1', {
+      weatherAlerts: { state: 'value', value: false },
+    });
     state.save.mockResolvedValueOnce({
       ok: true,
       data: { status: 'review', document: documentFor('4', 'r2'), conflicts: [] },
@@ -326,7 +341,9 @@ describe('Weather page', () => {
     fireEvent.click(toggle);
     expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
     expect(screen.queryByText('Der Stand im Mainserver hat sich inzwischen geändert')).toBeNull();
-    expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
+    expect(
+      screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')
+    ).toBeTruthy();
   });
 
   it('keeps the reconciliation and its choices usable after an invalid combination', async () => {
@@ -334,7 +351,10 @@ describe('Weather page', () => {
     state.documents['4'] = documentFor('4', 'r1', { waterTemperatureSecret: { state: 'missing' } });
     const invalid = {
       ok: true,
-      data: { status: 'invalid', errors: [{ field: 'waterTemperatureSecret', code: 'addressNeedsNewSecret' }] },
+      data: {
+        status: 'invalid',
+        errors: [{ field: 'waterTemperatureSecret', code: 'addressNeedsNewSecret' }],
+      },
     };
     state.save
       .mockResolvedValueOnce({
@@ -353,14 +373,18 @@ describe('Weather page', () => {
     await alertsSwitch();
     fireEvent.change(address(), { target: { value: 'https://neu.example.org' } });
     clickSave();
-    const choice = await screen.findByRole('combobox', { name: 'Adresse des Messdienstes: welcher Stand gilt?' });
+    const choice = await screen.findByRole('combobox', {
+      name: 'Adresse des Messdienstes: welcher Stand gilt?',
+    });
     fireEvent.change(choice, { target: { value: 'studio' } });
     const confirm = screen.getByRole('button', { name: 'Abgleich bestätigen' });
     fireEvent.click(confirm);
     await screen.findByText(/Geben Sie einen neuen Schlüssel ein oder entfernen Sie den Schlüssel/);
     expect(confirm).toHaveProperty('disabled', true);
     expect(
-      screen.getByText('Ungespeicherte Änderungen · Speichern erst nach Korrektur der markierten Felder möglich')
+      screen.getByText(
+        'Ungespeicherte Änderungen · Speichern erst nach Korrektur der markierten Felder möglich'
+      )
     ).toBeTruthy();
     fireEvent.change(choice, { target: { value: 'mainserver' } });
     expect(confirm).toHaveProperty('disabled', false);
@@ -369,7 +393,9 @@ describe('Weather page', () => {
     await waitFor(() => expect(confirm).toHaveProperty('disabled', true));
     // Typing a key keeps the conflict choice.
     fireEvent.click(screen.getByRole('button', { name: 'Schlüssel hinterlegen' }));
-    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), { target: { value: 'neuer-key' } });
+    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), {
+      target: { value: 'neuer-key' },
+    });
     expect(choice).toHaveProperty('value', 'studio');
     expect(confirm).toHaveProperty('disabled', false);
   });
@@ -380,7 +406,9 @@ describe('Weather page', () => {
     renderPage();
     await alertsSwitch();
     fireEvent.click(screen.getByRole('button', { name: 'Schlüssel hinterlegen' }));
-    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), { target: { value: 'neuer-key' } });
+    fireEvent.change(screen.getByLabelText('Neuer Zugangsschlüssel'), {
+      target: { value: 'neuer-key' },
+    });
     fireEvent.change(address(), { target: { value: '' } });
     expect(screen.queryByLabelText('Neuer Zugangsschlüssel')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Schlüssel hinterlegen' })).toBeNull();
@@ -394,7 +422,9 @@ describe('Weather page', () => {
   });
 
   it('refuses to change the address while the stored key is unreadable', async () => {
-    state.documents['4'] = documentFor('4', 'r1', { waterTemperatureSecret: { state: 'unsupported' } });
+    state.documents['4'] = documentFor('4', 'r1', {
+      waterTemperatureSecret: { state: 'unsupported' },
+    });
     renderPage();
     await alertsSwitch();
     fireEvent.change(address(), { target: { value: '' } });
@@ -410,7 +440,9 @@ describe('Weather page', () => {
     await alertsSwitch();
     for (const value of ['https://wasser.example.org/a b', 'https://wasser.example.org\\a']) {
       fireEvent.change(address(), { target: { value } });
-      expect(screen.getByText(/keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche/)).toBeTruthy();
+      expect(
+        screen.getByText(/keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche/)
+      ).toBeTruthy();
     }
     fireEvent.change(address(), { target: { value: 'https:wasser.example.org' } });
     expect(screen.getByText(/Die Adresse muss mit https:\/\/ beginnen/)).toBeTruthy();
@@ -433,6 +465,26 @@ describe('Weather page', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     answer({ ok: true, data: { status: 'unconfirmed' } });
     await waitFor(() => expect(toggle.closest('fieldset')?.disabled).toBe(false));
+  });
+
+  it('treats a null switch like a missing one (weather, decision 4)', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'null' } });
+    renderPage();
+    const toggle = await alertsSwitch();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
+    expect(screen.getByText(/Ohne Angabe gilt: keine Warnungen\./)).toBeTruthy();
+  });
+
+  it('shows an unsupported switch value as such and keeps it read only', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'unsupported' } });
+    renderPage();
+    const toggle = await alertsSwitch();
+    expect(toggle.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Vorhandener Wert nicht unterstützt')).toBeTruthy();
+    expect(screen.getByText(/Ein vorhandener Wert oder sein übergeordnetes Objekt/)).toBeTruthy();
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
   });
 
   it('toggles the switch with a click on its title', async () => {
@@ -468,7 +520,10 @@ describe('Weather page', () => {
   it('accepts only visible ASCII keys and names a changed address at the key', async () => {
     state.save.mockResolvedValueOnce({
       ok: true,
-      data: { status: 'invalid', errors: [{ field: 'waterTemperatureSecret', code: 'addressChanged' }] },
+      data: {
+        status: 'invalid',
+        errors: [{ field: 'waterTemperatureSecret', code: 'addressChanged' }],
+      },
     });
     renderPage();
     await alertsSwitch();
@@ -492,7 +547,9 @@ describe('Weather page', () => {
     expect(toggle).toHaveProperty('disabled', true);
     expect(address()).toHaveProperty('disabled', true);
     expect(screen.queryByRole('button', { name: 'Schlüssel ersetzen' })).toBeNull();
-    expect(screen.queryByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeNull();
+    expect(
+      screen.queryByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')
+    ).toBeNull();
   });
 
   it('shows only a hint when globalSettings is missing', async () => {
@@ -512,7 +569,9 @@ describe('Weather page', () => {
     });
     renderPage();
     await alertsSwitch();
-    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), { target: { value: '3' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: '3' },
+    });
     await screen.findByText('Ältere Version');
     expect(
       screen.getByText(
@@ -529,21 +588,28 @@ describe('Weather page', () => {
     expect(screen.getByText(/Wirkt erst ab App 4\.0\.2\./)).toBeTruthy();
     expect(screen.queryByText(/keine Warnungen/)).toBeNull();
     fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: 'Zur neuesten Version wechseln' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Zur neuesten Version wechseln' })).toHaveProperty(
+      'disabled',
+      true
+    );
     clickSave();
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Änderungen für eine ältere Version speichern?')).toBeTruthy();
     expect(state.save).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Für ältere Version speichern' }));
     await screen.findByText('Gespeichert für App 4.0.0 bis vor 4.1.0');
-    expect(screen.getByText('Die Einstellungen der neuesten Version bleiben unverändert.')).toBeTruthy();
+    expect(
+      screen.getByText('Die Einstellungen der neuesten Version bleiben unverändert.')
+    ).toBeTruthy();
     expect(state.save.mock.lastCall?.[0].data.id).toBe('3');
   });
 
   it('keeps the switch read only in a variant that ends before 4.0.2', async () => {
     renderPage();
     await alertsSwitch();
-    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), { target: { value: '2' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: '2' },
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Diese Version bearbeiten' }));
     await screen.findByText('Sie bearbeiten eine ältere Version');
     expect((await alertsSwitch()).hasAttribute('disabled')).toBe(true);
@@ -555,7 +621,9 @@ describe('Weather page', () => {
   it('shows that the settings do not exist before app 3.0.0', async () => {
     renderPage();
     await alertsSwitch();
-    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), { target: { value: '1' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: '1' },
+    });
     await screen.findByText('In dieser App-Version gibt es diese Einstellungen noch nicht.');
     expect(screen.queryByRole('switch')).toBeNull();
     // Nothing to edit there, so nothing to unlock (weather, decision 15).
@@ -563,12 +631,16 @@ describe('Weather page', () => {
   });
 
   it('names differing values of other variants on request', async () => {
-    state.documents['3'] = documentFor('3', 'r1', { weatherAlerts: { state: 'value', value: true } });
+    state.documents['3'] = documentFor('3', 'r1', {
+      weatherAlerts: { state: 'value', value: true },
+    });
     renderPage();
     await alertsSwitch();
     fireEvent.click(await screen.findByRole('button', { name: 'In 1 anderen Version abweichend' }));
     expect(screen.getByText('App 4.0.0 bis vor 4.1.0: An')).toBeTruthy();
-    expect(screen.getByText('App ab 4.1.0 (neueste) (diese Version): nicht festgelegt')).toBeTruthy();
+    expect(
+      screen.getByText('App ab 4.1.0 (neueste) (diese Version): nicht festgelegt')
+    ).toBeTruthy();
   });
 
   it('blocks the page for an unreadable version number', async () => {

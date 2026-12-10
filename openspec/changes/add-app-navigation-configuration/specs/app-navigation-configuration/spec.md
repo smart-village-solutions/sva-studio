@@ -56,7 +56,7 @@ Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefe
 
 ### Requirement: Tabs der Tableiste
 
-Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; der Server MUST einen Request ablehnen, der Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert, ohne Write. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben.
+Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; der Server MUST einen Request ablehnen, der Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert, ohne Write. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben, soweit die Anforderung „Icons der eigenen Tabs“ nichts anderes regelt.
 
 #### Scenario: Beschriftung ändern
 
@@ -76,6 +76,34 @@ Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der R
 - **WHEN** der Redakteur den Reiter „Tableiste“ öffnet
 - **THEN** zeigt der Eintrag den Hinweis „Wird in der App nicht angezeigt“
 - **AND** bleibt der Wert beim Speichern anderer Änderungen erhalten
+
+### Requirement: Icons der eigenen Tabs
+
+Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) über eine Auswahl mit Suche änderbar sein. Zur Auswahl MUST die Namen des Icon-Sets der App (`settings.iconFamilies`; ohne Angabe Tabler) stehen, die die App 5.0.0 kennt; die Vorschau MUST das Icon zeigen, das die App für den Namen zeigt. Gespeichert MUST der Name werden; einen neu gewählten Namen außerhalb des Icon-Sets der App MUST der Server mit `invalid` ablehnen. „Icon bei aktivem Tab“ MUST sich entfernen lassen, „Icon“ MUST NOT. Ein Name im Bestand außerhalb der Auswahl MUST mit Vorschau wie in der App angezeigt werden und beim Speichern anderer Änderungen erhalten bleiben. `iconSet` MUST erhalten bleiben. Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) MUST keine Icon-Felder zeigen.
+
+#### Scenario: Icon wählen
+
+- **GIVEN** das Icon-Set der App ist Tabler und ein eigener Tab hat `iconName: "Location"`
+- **WHEN** der Redakteur das Icon `map-pin` wählt und speichert
+- **THEN** steht `iconName: "map-pin"` in der Datei und alle anderen Schlüssel des Tabs bleiben unverändert
+
+#### Scenario: Name im Bestand außerhalb der Auswahl
+
+- **GIVEN** ein eigener Tab mit `iconName: "Location"`
+- **WHEN** der Redakteur nur die Beschriftung ändert und speichert
+- **THEN** zeigt „Icon“ den Namen `Location` und `iconName` bleibt unverändert
+
+#### Scenario: Tab mit Bild-Icon
+
+- **GIVEN** ein eigener Tab mit `icon` und ohne `iconName`
+- **WHEN** der Redakteur den Tab öffnet
+- **THEN** sieht er keine Icon-Felder, sondern den Hinweis, dass der Tab ein Bild als Icon nutzt, und `icon` bleibt beim Speichern unverändert
+
+#### Scenario: Icon bei aktivem Tab entfernen
+
+- **GIVEN** das Icon-Set der App ist Tabler und ein eigener Tab hat `iconName: "map-pin"` und `activeIconName: "map-pin-filled"`, ohne `activeIcon` und `activeSvg`
+- **WHEN** der Redakteur das Icon bei aktivem Tab entfernt und speichert
+- **THEN** fehlt `activeIconName` in der Datei und die App zeigt auch beim aktiven Tab das Icon aus `iconName`
 
 ### Requirement: Fehlende Tableiste
 
@@ -122,7 +150,7 @@ Die Seite MUST Änderungen aus beiden Reitern mit einem „Einstellungen speiche
 
 ### Requirement: Wirkung je App-Version
 
-Felder MUST die Mindest-App-Version aus dem Feldregister nach `add-app-configuration-module-contract` einhalten und darunter „Wirkt erst ab App {{Version}}.“ zeigen: alle Felder ab 4.1.0, der Text für Screenreader im Menü ab 5.0.0.
+Felder MUST die Mindest-App-Version aus dem Feldregister nach `add-app-configuration-module-contract` einhalten und darunter „Wirkt erst ab App {{Version}}.“ zeigen: alle Felder ab 4.1.0, die Icons der Tabs und der Text für Screenreader im Menü ab 5.0.0.
 
 #### Scenario: Version vor 4.1.0
 

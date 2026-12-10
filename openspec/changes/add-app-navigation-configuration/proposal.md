@@ -7,7 +7,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse die Beschriftungen der Tabs und 
 ## What Changes
 
 - Neue Seite **Anwendungen → App → Navigation** (`/app-configuration/navigation`) nach der Figma-Seite **„App · Navigation“**, mit zwei Reitern:
-  - **Tableiste** (Datei `tabNavigation`, ab App 4.1.0): Tabs in der Reihenfolge der Datei. Bei eigenen Tabs Beschriftung und Text für Screenreader; Standard-Tabs nur angezeigt.
+  - **Tableiste** (Datei `tabNavigation`, ab App 4.1.0): Tabs in der Reihenfolge der Datei. Bei eigenen Tabs Beschriftung, Text für Screenreader und Icons aus dem Icon-Set der App (ab App 5.0.0); Standard-Tabs nur angezeigt.
   - **Menü** (Datei `about`, ab App 4.1.0): Reihenfolge, Titel und Text für Screenreader (ab App 5.0.0).
 - Die Navigationsart (`globalSettings.navigation`) wird nur angezeigt. Nutzt die App das Seitenmenü, zeigt der Reiter „Tableiste“ nur einen Hinweis, weil die App dann keine Tableiste baut; das Menü bleibt bearbeitbar.
 - Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2183: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-navigation`, technische ID vor Umsetzung festlegen.
@@ -25,7 +25,8 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Feldzustände, Mind
 - Navigationsart umschalten.
 - Tabs umsortieren, Tabs oder Menüeinträge hinzufügen oder entfernen (Carsten, 09.12.2026).
 - Ziele anzeigen oder bearbeiten, frei benannte Ziele, Sonder-Queries, verschachtelte Menüs (`children`, `tiles`, `widgets`).
-- Icons, hervorgehobener Tab, Füllung der Icons, Farben und Feinlayout der Tableiste: bleiben erhalten.
+- Icon-Set je Tab (`iconSet`), Bild-Icons, hervorgehobener Tab, Füllung der Icons, Farben und Feinlayout der Tableiste: bleiben erhalten. Das Icon-Set der App stellt `add-app-design-configuration` ein.
+- Icons im Menü: Die App zeigt sie dort nicht (`About.js`, `TextListItem.tsx`, `CardListItem.js`).
 - Kachel-Settings in `globalSettings` (`appDesignSystem.serviceTiles.*`, `personalizedTiles`, `citySelection` u. a.).
 - Kein Anlegen fehlender Dateien. Keine Änderung an der App und am Mainserver selbst; das Studio-Paket `packages/sva-mainserver` wird erweitert.
 

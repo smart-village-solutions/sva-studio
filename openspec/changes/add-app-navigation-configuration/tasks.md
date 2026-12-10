@@ -5,7 +5,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [ ] 0.2 Offene Frage aus `design.md` klären (Philipp: Farben).
+- [ ] 0.2 Offene Fragen aus `design.md` klären (Philipp: 1; Carsten: 2).
 - [ ] 0.3 Nebenbefunde `Screen` und Deep-Links (`design.md`, Befunde 2 und 3) an das App-Team melden.
 - [ ] 0.4 Plugin anlegen (Planungskennung `app-navigation`, technische ID bei der Umsetzung festlegen, #2183) mit Lese- und Schreibrecht, Aktivierung je Mandant; Registrierung im Plugin-Katalog und in der Rollenverwaltung wie `weather`.
 
@@ -16,6 +16,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.3 `globalSettings` als Leitdokument: Bereiche und abgeleitetes Lesefeld `navigationMode` ohne IDs und Inhalt (Vertrag Entscheidung 11, Aufgabe 1.9a dort).
 - [ ] 1.4 Tests:
   - Beschriftung und Text für Screenreader eines eigenen Tabs ändern; andere Schlüssel bleiben
+  - `iconName` und `activeIconName` setzen; neuer Name außerhalb des Icon-Sets der App → `invalid`; `activeIconName` entfernen; `iconName` entfernen → `invalid`; unbekannter Name im Bestand, `iconSet` und Bild-Icons bleiben erhalten; Icons unter 5.0.0 → `rejected` (`belowMinAppVersion`)
   - Anzahl, Reihenfolge oder Standard-Tab in `tabConfigs` geändert → abgelehnt, kein Write; unbekannter Standard-Name bleibt erhalten
   - Menü umsortieren erhält `routeName`, `params` und unbekannte Schlüssel
   - Titel leer → `invalid`; geänderter Titel doppelt → `invalid`; doppelte Bestandstitel sperren nicht
@@ -37,7 +38,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 - [ ] 3.1 Formular nach Figma „App · Navigation“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Anzeige der Navigationsart; beim Seitenmenü Reiter Tableiste nur mit Hinweis, Reiter Menü mit Hinweis und bearbeitbar.
-- [ ] 3.3 Reiter Tableiste: Tabs in Dateireihenfolge, Standard-Tabs mit App-Beschriftung und Hinweis, eigene Tabs mit Beschriftung und Text für Screenreader, Hinweis bei unbekanntem Standard-Tab, Vorschau bei fehlender Datei.
+- [ ] 3.3 Reiter Tableiste: Tabs in Dateireihenfolge, Standard-Tabs mit App-Beschriftung und Hinweis, eigene Tabs mit Beschriftung, Text für Screenreader und Icon-Auswahl (`IconPicker` aus `@sva/studio-ui-react`, erweitert um Font Awesome 6, Auswahl nach Icon-Set der App, Vorschau wie in der App (eigene SVGs und Namenszuordnung der App) und Entfernen; Tabler mit `-filled`-Varianten; Namenslisten passend zu `tabler-icons-react-native` ^3.1.0 und `@expo/vector-icons` 15.1.1), Hinweis bei unbekanntem Standard-Tab, Vorschau bei fehlender Datei.
 - [ ] 3.4 Reiter Menü: „Nach oben“/„Nach unten“ (ohne Schreibrecht keine Buttons), Titel, Text für Screenreader, Feldfehler bei doppeltem Titel, Hinweis „App-Einstellungen“.
 - [ ] 3.5 Speicherleiste wie Wetter: „Einstellungen speichern“ nur, wenn es etwas zu speichern gibt.
 - [ ] 3.6 Texte in DE und EN.

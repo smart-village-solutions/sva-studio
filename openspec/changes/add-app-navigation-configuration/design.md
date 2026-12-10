@@ -17,7 +17,10 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 | `tabConfigs[*]` als Zeichenkette | `MainTabNavigator.tsx` Z. 47–55, 73 | Standard-Tab `Home`/`Service`/`Index`/`Events`/`About`, Beschriftung und Icon aus der App (`texts.js` Z. 1859–1867); unbekannte Namen fallen still weg | – | nur anzeigen |
 | `tabConfigs[*].label` | `tabConfig.tsx` Z. 204 | Beschriftung unter dem Icon | – | editierbar (Pflicht) |
 | `tabConfigs[*].accessibilityLabel` | `tabConfig.tsx` Z. 203 | Vorlesetext, immer mit dem Zusatz „(Tab i von n)“ | die Beschriftung | editierbar |
-| `tabConfigs[*].iconName`, `activeIconName`, `isHighlightedTab` | `tabConfig.tsx` Z. 209–219 | Icons, hervorgehobener Tab | – | erhalten (Carsten, 09.12.2026) |
+| `tabConfigs[*].iconName` | `tabConfig.tsx` Z. 215; `TabBarIcon.tsx` Z. 23–29 | Icon des Tabs; Name aus dem Objekt `Icon` der App (`Icon.tsx` ab Z. 312), sonst Name aus dem Icon-Set der App (`Icon.tsx` Z. 198–229; vor 5.0.0 nur Tabler) | ohne `iconName`, `icon` und `svg`: Fragezeichen-Icon (`TabBarIcon.tsx` Z. 172) | editierbar (Philipp, 10.12.2026) |
+| `tabConfigs[*].activeIconName` | `tabConfig.tsx` Z. 209; `tabIconHelper.ts` Z. 45–53 | Icon des gewählten Tabs, ab App 4.1.1 | `iconName` | editierbar (Philipp, 10.12.2026) |
+| `tabConfigs[*].iconSet` | `tabConfig.tsx` Z. 216; `TabBarIcon.tsx` Z. 192 | Icon-Set nur für diesen Tab, statt des Icon-Sets der App (#2183: PRÜFEN) | Icon-Set der App | erhalten |
+| `tabConfigs[*].isHighlightedTab` | `tabConfig.tsx` Z. 219 | hervorgehobener Tab | – | erhalten |
 | `tabConfigs[*].screen`, `params.*`, `tilesScreenParams.*` | `tabConfig.tsx` Z. 196–198 | Ziel des Tabs | – | erhalten, nicht angezeigt |
 | Farben (`activeTintColor` …, `themeColors.dark.*`), `tabBarIconFillOnFocus`, Feinlayout, Bild-Icons | `tabNavigationHelper.ts` Z. 21–30, `MainTabNavigator.tsx` Z. 39, `tabConfig.tsx` Z. 174–223 | Darstellung der Tableiste | – | erhalten |
 
@@ -31,7 +34,7 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 | `$[*].title` | `TextListItem.tsx` Z. 130–140; Schlüssel der Liste `About.js` Z. 89 | Zeilentext | – | editierbar (Pflicht) |
 | `$[*].accessibilityLabel` | `TextListItem.tsx` Z. 206–207 | Vorlesetext | Titel mit dem Zusatz „(Taste)“ (Z. 151, `consts.js`) | editierbar |
 | `$[*].routeName`, `$[*].params.*` | `TextListItem.tsx` | Ziel beim Antippen | – | erhalten, nicht angezeigt |
-| `$[*].iconName`, `$[*].icon` | kein Verbraucher | – | – | erhalten |
+| `$[*].iconName`, `$[*].icon` | kein Verbraucher (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder) | – | – | erhalten |
 | fester Eintrag „App-Einstellungen“ | `About.js` Z. 57–64 | wird angehängt, wenn die Liste nicht leer ist und kein Eintrag `routeName: 'Settings'` hat | – | Hinweis |
 
 Die Datei `navigation` (Seitenmenü) bearbeitet dieser Change nicht (Carsten, 09.12.2026: später). Ebenso nicht: Kachel-Settings in `globalSettings`, frei benannte Inhalte (`children`, `tiles`, `widgets`) und alle Pfade mit Status PRÜFEN. Sie bleiben erhalten.
@@ -45,6 +48,8 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 | `navigationTabs` | `tabNavigation` | `tabConfigs` | Liste, nur lesbar | 4.1.0 |
 | `navigationTabs[].label` | `tabNavigation` | `tabConfigs[*].label` | Text | 4.1.0 |
 | `navigationTabs[].accessibilityLabel` | `tabNavigation` | `tabConfigs[*].accessibilityLabel` | Text | 4.1.0 |
+| `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 |
+| `navigationTabs[].activeIconName` | `tabNavigation` | `tabConfigs[*].activeIconName` | Auswahl (Icon) | 5.0.0 |
 | `navigationMenu` | `about` | `$` (Liste) | Liste | 4.1.0 |
 | `navigationMenu[].title` | `about` | `[*].title` | Text | 4.1.0 |
 | `navigationMenu[].accessibilityLabel` | `about` | `[*].accessibilityLabel` | Text | 5.0.0 |
@@ -69,7 +74,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 5. **Tableiste** (Carsten, 09.12.2026; #2183: „Zuerst Standard-Tabs … gestalten“):
    - Tabs in der Reihenfolge der Datei, ohne Umsortieren, Hinzufügen oder Entfernen.
    - Standard-Tabs: Beschriftung aus der App (`texts.js` Z. 1859–1867) und „Standard-Tab der App. Beschriftung und Icon legt die App fest.“
-   - Eigene Tabs: Beschriftung (Pflicht) und Text für Screenreader, Hilfetext „Ohne Angabe: die Beschriftung.“
+   - Eigene Tabs: Beschriftung (Pflicht) und Text für Screenreader, Hilfetext „Ohne Angabe: die Beschriftung.“ Dazu „Icon“ und „Icon bei aktivem Tab“ nach Entscheidung 12.
    - Unbekannter Standard-Name (Befund 1): Warnhinweis „Wird in der App nicht angezeigt“ mit „Die App kennt keinen Standard-Tab „home“. Der Eintrag bleibt beim Speichern unverändert.“
    - Alle anderen Schlüssel eines Tabs bleiben erhalten. Der Server lehnt Änderungen an Anzahl, Reihenfolge oder Standard-Tabs ab (#2183: „serverseitige Validierung auch bei direkten API-Aufrufen“, „Nur die eigenen freigegebenen Pfade ändern“).
 6. **Fehlt `tabNavigation`**: Hinweis „Keine Tableiste angelegt“ mit dem Text zur fehlenden Datei (Vertrag Entscheidung 9), darunter „Bis dahin zeigt die App diese Standard-Tabs:“ und die fünf Standard-Tabs (`MainTabNavigator.tsx` Z. 37). Bei Seitenmenü gilt Entscheidung 4.
@@ -82,8 +87,16 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
    - Ziele werden nicht angezeigt (Carsten, 09.12.2026). Alle anderen Schlüssel bleiben erhalten.
 8. **Listen** nach Vertrag Entscheidung 8.
 9. **Ein Speichern für beide Dateien** nach Vertrag Entscheidung 11. `globalSettings` wird nicht geschrieben.
-10. **Wirkung je App-Version** nach Vertrag Entscheidung 7: alle Felder ab App 4.1.0, Text für Screenreader im Menü ab 5.0.0.
+10. **Wirkung je App-Version** nach Vertrag Entscheidung 7: alle Felder ab App 4.1.0, Icons der Tabs und Text für Screenreader im Menü ab 5.0.0.
 11. **Keine Zeichengrenzen** (Carsten, 09.12.2026).
+12. **Icons der eigenen Tabs** (Philipp, 10.12.2026: „Bei den Settings für die Navigation sollte es auch möglich sein, die passenden Icons aus einer Icon-Bibliothek auszuwählen. An anderer Stelle sollte es zudem auch möglich, aus mehreren Icon Sets eines generell für die App zu wählen.“; #2183: `iconName`, `activeIconName` BESTAND):
+   - Felder „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) mit `IconPicker` aus `@sva/studio-ui-react` (Figma „SVA Studio/IconPicker“). Zur Auswahl stehen die Namen des Icon-Sets der App aus `add-app-design-configuration` (`settings.iconFamilies`; ohne Angabe Tabler, das Haupt-Set der App vor Ionicons, `IconProvider.tsx` Z. 22), so wie die App 5.0.0 sie kennt, auch die `-filled`-Varianten (`tabler-icons-react-native` ^3.1.0, `@expo/vector-icons` 15.1.1 `FontAwesome6`). Gespeichert wird der Name. Einen neu gewählten Namen, den es im Icon-Set der App nicht gibt, lehnt der Server mit `invalid` ab. Für Tabs mit eigenem `iconSet` gilt offene Frage 2.
+   - Die App nimmt für manche Namen ein eigenes SVG (`Icon.tsx` Z. 252–269, `mappings/customSvg.tsx`, z. B. `info`) oder einen anderen Namen des Sets (`Icon.tsx` Z. 206, `mappings/tabler.tsx`, `mappings/fontawesome6.tsx`, z. B. `home` → `home-2`). Die Vorschau im Picker zeigt, was die App zeigt.
+   - Hilfetext bei „Icon bei aktivem Tab“: „Ohne Angabe: das Icon oben.“ Ein gesetztes Icon kann man dort wieder entfernen. „Icon“ lässt sich nur ersetzen, weil die App ohne `iconName`, `icon` und `svg` ein Fragezeichen zeigt (`TabBarIcon.tsx` Z. 172).
+   - Wirkt ab App 5.0.0, weil das Icon-Set der App erst dort wirkt (`IconProvider.tsx` Z. 22–51).
+   - Ein Name im Bestand außerhalb der Auswahl (z. B. `Location`, ein Schlüssel des Objekts `Icon`, `Icon.tsx` ab Z. 312) wird mit Vorschau wie in der App angezeigt und bleibt beim Speichern anderer Änderungen erhalten.
+   - Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) bekommen keine Icon-Felder, sondern den Hinweis „Dieser Tab nutzt ein Bild als Icon. Es bleibt unverändert.“ Ein gesetzter `iconName` würde das Bild verdrängen (`tabIconHelper.ts` Z. 24).
+   - Keine Icons im Menü: Die App zeigt `iconName` dort nicht (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder).
 
 ## Gestaltungsvorlage
 
@@ -91,7 +104,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Navigation“**: ht
 
 | Frame | Inhalt |
 | --- | --- |
-| 01 · Tableiste | eigener Tab mit Beschriftung und Text für Screenreader; Standard-Tab mit Hinweis |
+| 01 · Tableiste | eigener Tab mit Beschriftung, Text für Screenreader und Icons; Standard-Tab mit Hinweis |
 | 02 · Menü | Titel, Text für Screenreader, „Nach oben“/„Nach unten“, Hinweis „App-Einstellungen“ |
 | 03 · Ältere Version | Version 4.1.0 bis vor 5.0.0, erst nach „Diese Version bearbeiten“ bearbeitbar (`add-app-version-selection`) |
 | 04 · Smartphone | Tableiste in schmaler Ansicht |
@@ -100,7 +113,9 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Navigation“**: ht
 | 07 · Unbekannter Standard-Tab | Hinweis „Wird in der App nicht angezeigt“ |
 | 08 · Tableiste fehlt | Hinweis zur fehlenden Datei, Vorschau der fünf Standard-Tabs |
 | 09 · Doppelter Titel | Feldfehler im Menü |
+| 10 · Icon wählen | Auswahl mit Suche für „Icon“ eines eigenen Tabs, Icon-Set der App Tabler |
 
 ## Offene Fragen
 
 1. **Philipp:** Gehören die Farben der Tableiste zu Navigation oder zu Design?
+2. **Carsten:** Tabs mit eigenem `iconSet` im Bestand: Die App sucht deren Icons in diesem Set, nicht im Icon-Set der App. Icon-Felder dort anbieten, und wenn ja, mit welcher Auswahl?

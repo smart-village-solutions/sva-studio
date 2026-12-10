@@ -9,6 +9,7 @@
 - [ ] 1.7 Abgeleitete Lesefelder (z. B. News `newsHomeOverride`): nicht im Register, als einfacher Wert in der Projektion, nur mit Leserecht eines Felds desselben Plugins; im Save- und Choices-Schema unbekannt. Tests: Feld in `changes` → abgelehnt; ohne Leserecht nicht in der Antwort (Korrektur Review, Carsten, 08.12.2026).
 - [ ] 1.8 `origin` prüfen: ungültig (außerhalb der Liste, doppelt, andere Kennung) → `rejected` (`invalidOrigin`); Eindeutigkeit nur für `origin` ≠ `null`, mehrere neue Einträge mit `origin: null` erlaubt. Tests dazu (Korrektur Review, Carsten, 08.12.2026).
 - [ ] 1.9 Mehrere Dokumente (Entscheidung 11): Variante je Folgedokument serverseitig bestimmen, sonst `rejected` (`documentRangeMismatch`); Konfliktprüfung aller Dokumente vor dem ersten Write; feste Reihenfolge; `expectedRevision` und Readback je Write; Ergebnis je Dokument; Leitdokument fehlt → Hinweis für die ganze Seite. Tests je Fall.
+- [ ] 1.9a Leitdokument ohne lesbares Feld (Entscheidung 11): nur Versionsbereiche ohne IDs und Inhalt, wenn der Nutzer ein Feld der Seite lesen darf; Server bestimmt alle IDs; abgeleitete Werte aus dem Leitdokument ohne Rohinhalt. Tests: Rolle nur mit Navigationsrechten erhält Bereiche und Navigationsart, aber keine ID; Request mit `globalSettings`-ID → `rejected` (`foreignDocument`); Rolle ohne Feld der Seite → keine Bereiche.
 - [ ] 1.10 Objekt-Schalter (Entscheidung 12): Lesen `false` / `null` / fehlend / Objekt / `true` / `unsupported`; Einschalten schreibt Objekt oder `{}`; `true` plus Unterfeld → Objekt; Ausschalten schreibt `false`, mit Schlüsseln außerhalb des Registers → `invalid` (`switchOffUnknownContent`); Aus und Unterfelder zugleich → `invalid` (`switchOffWithValues`); Unterfelder bei aus → `invalid` (`requiresEnabled`), kein `modify` am Objekt; Gruppenkonflikt bei fremder Änderung am Objekt. Tests je Fall.
 
 ## 2. Autorisierung (`apps/sva-studio-react`)
@@ -36,6 +37,6 @@
 
 ## 5. Dokumentation
 
-- [ ] 5.1 ADR `docs/adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md` übernehmen (liegt diesem Change bei).
-- [ ] 5.2 arc42: `05-building-block-view.md` (Feldregister, Dokumenttypen) und `08-cross-cutting-concepts.md` (Rechte je Feld, Feldzustände, Listenfelder) ergänzen.
+- [ ] 5.1 ADR `docs/adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md` übernehmen (liegt diesem Change bei) und um die Regel „Leitdokument ohne lesbares Feld“ ergänzen.
+- [ ] 5.2 arc42: `05-building-block-view.md` (Feldregister, Dokumenttypen) und `08-cross-cutting-concepts.md` (Rechte je Feld, Feldzustände, Listenfelder, Leitdokument ohne lesbares Feld) ergänzen.
 - [ ] 5.3 `pnpm test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement` grün.

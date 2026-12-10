@@ -1,0 +1,10 @@
+{
+  "prNumber": 2513,
+  "body": "Mandanten-Systemadministratoren können in Smart Speech Flow den Zugriff auf Aufzeichnungen übertragen.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.6",
+      "body": "Mandanten-Systemadministratoren können in Smart Speech Flow den Zugriff auf Aufzeichnungen übertragen."
+    }
+  }
+}

@@ -45,7 +45,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 
 | Feld | Dokument | Pfad | Feldart | Mindest-App-Version |
 | --- | --- | --- | --- | --- |
-| `navigationTabs` | `tabNavigation` | `tabConfigs` | Liste, nur lesbar | 4.1.0 |
+| `navigationTabs` | `tabNavigation` | `tabConfigs` | Liste; Anzahl, Reihenfolge und Standard-Tabs unveränderlich (Entscheidung 5) | 4.1.0 |
 | `navigationTabs[].label` | `tabNavigation` | `tabConfigs[*].label` | Text | 4.1.0 |
 | `navigationTabs[].accessibilityLabel` | `tabNavigation` | `tabConfigs[*].accessibilityLabel` | Text | 4.1.0 |
 | `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 |

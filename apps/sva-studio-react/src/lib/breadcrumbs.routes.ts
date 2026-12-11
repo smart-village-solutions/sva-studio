@@ -222,6 +222,21 @@ export const breadcrumbRoutes: ReadonlyArray<
     build: () => mobileAppBreadcrumbs(t('interfaces.appConfiguration.title')),
   },
   {
+    pattern: /^\/app-configuration\/modules$/,
+    build: () => mobileAppBreadcrumbs(t('interfaces.appConfiguration.modules.navigation')),
+  },
+  {
+    pattern: /^\/app-configuration\/modules\/weather$/,
+    build: () => [
+      ...mobileAppBreadcrumbs(t('interfaces.appConfiguration.modules.navigation')).slice(0, -1),
+      {
+        href: '/app-configuration/modules',
+        label: t('interfaces.appConfiguration.modules.navigation'),
+      },
+      { label: t('interfaces.appConfiguration.weather.title') },
+    ],
+  },
+  {
     pattern: /^\/admin\/languages$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.languages') }],
   },

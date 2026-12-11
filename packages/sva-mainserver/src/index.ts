@@ -20,3 +20,6 @@ export {
   type AppConfigurationDocument,
   type AppConfigurationSyncResult,
 } from './app-configuration.js';
+export type * from './app-configuration.js';
+export type * from './app-configuration-register.js';
+export type * from './app-version-ranges.js';

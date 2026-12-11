@@ -58,6 +58,12 @@ function ContextEditor() {
   );
 }
 
+/** A read that returned one document, not a list, nothing or a rejection. */
+const isDocument = <T,>(
+  result: { ok: true; data: T } | { ok: false }
+): result is { ok: true; data: Extract<T, AppConfigurationDocument> } =>
+  result.ok && !!result.data && !Array.isArray(result.data) && !('status' in (result.data as object));
+
 function ConfigurationPicker({
   ready,
   reportDirty,
@@ -119,7 +125,7 @@ function ConfigurationPicker({
     setBusy(true);
     try {
       const result = await read({ data: { id: selected } });
-      if (!result.ok || Array.isArray(result.data) || !result.data) throw new Error();
+      if (!isDocument(result)) throw new Error();
       cache.current.set(selected, { at: Date.now(), entry: result.data });
       setEntry(result.data);
     } catch {

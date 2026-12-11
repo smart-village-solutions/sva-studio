@@ -1,7 +1,7 @@
 import {
+  appConfigurationFieldAccess,
   appConfigurationReadAccess,
   appConfigurationVariantAccess,
-  appConfigurationWriteAccess,
 } from './app-configuration-access';
 import {
   resolveEffectivePermissions,
@@ -11,9 +11,16 @@ import {
   withAuthenticatedUser,
   withExternalContentMutationLock,
 } from '@sva/auth-runtime/server';
+import {
+  appConfigurationFields,
+  appConfigurationRegister,
+} from '@sva/sva-mainserver/app-configuration';
 import type {
   AppConfigurationDocument,
+  AppConfigurationField,
+  AppConfigurationFields,
   AppConfigurationRecord,
+  AppConfigurationRejectReason,
   AppConfigurationSave,
   AppConfigurationSyncResult,
   AppConfigurationVariantCommand,
@@ -22,69 +29,133 @@ import type {
 
 type ReadCommand = { id?: string };
 type Result<T> = { ok: true; data: T } | { ok: false; error: 'denied' | 'failed' };
-
-const accessByOperation = {
-  read: appConfigurationReadAccess,
-  update: appConfigurationWriteAccess,
-  variants: appConfigurationVariantAccess,
+type Connection = Parameters<
+  typeof import('@sva/sva-mainserver/server').listSvaMainserverAppConfiguration
+>[0];
+type Requirement = Parameters<typeof evaluateTenantPluginAccess>[0]['requirement'];
+/** What the caller may do, field by field (module contract, decision 2). */
+type Grants = {
+  read: ReadonlySet<AppConfigurationField>;
+  update: ReadonlySet<AppConfigurationField>;
+  /** Fields whose plugin is not active for the tenant. */
+  inactive: ReadonlySet<AppConfigurationField>;
+  /** Document types with at least one readable field. */
+  documents: string[];
+  /** The App-Konfiguration right: every JSON file of the tenant may be listed and opened. */
+  allFiles: boolean;
+  variants: boolean;
+};
+type Operation<T> = {
+  writing: boolean;
+  allowed: (grants: Grants) => boolean;
+  /** An answer that ends the request before the Mainserver is contacted. */
+  refuse?: (grants: Grants) => T | undefined;
+  execute: (input: Connection, grants: Grants) => Promise<T>;
+  // Removes every field the caller may not read, including from conflict documents.
+  present: (data: T, readable: Grants['read']) => T;
 };
 
-const run = async <T>(
-  request: Request,
-  operation: keyof typeof accessByOperation,
-  execute: (
-    input: Parameters<
-      typeof import('@sva/sva-mainserver/server').listSvaMainserverAppConfiguration
-    >[0]
-  ) => Promise<T>
-): Promise<Result<T>> => {
+const plugins = [
+  ...new Set(appConfigurationFields.map((field) => appConfigurationRegister[field].plugin)),
+];
+
+const resolveGrants = async (
+  instanceId: string,
+  organizationId: string | undefined,
+  permissions: Parameters<typeof evaluateTenantPluginAccess>[0]['permissions']
+): Promise<Grants> => {
+  const decide = (pluginId: string, requirement: Requirement) =>
+    evaluateTenantPluginAccess({ requirement, instanceId, organizationId, pluginId, permissions })
+      .status === 'allowed';
+  const active = new Set<string>();
+  for (const plugin of plugins)
+    if ((await readConfiguredPluginTenantAccess(instanceId, plugin)).allowed) active.add(plugin);
+  const read = new Set<AppConfigurationField>();
+  const update = new Set<AppConfigurationField>();
+  const inactive = new Set<AppConfigurationField>();
+  for (const field of appConfigurationFields) {
+    const access = appConfigurationFieldAccess(field);
+    if (!active.has(access.pluginId)) {
+      inactive.add(field);
+      continue;
+    }
+    if (decide(access.pluginId, access.read)) read.add(field);
+    if (decide(access.pluginId, access.update)) update.add(field);
+  }
+  return {
+    read,
+    update,
+    inactive,
+    documents: [...new Set([...read].map((field) => appConfigurationRegister[field].document))],
+    allFiles:
+      active.has('application-workspace') &&
+      decide('application-workspace', appConfigurationReadAccess),
+    variants:
+      active.has('application-workspace') &&
+      decide('application-workspace', appConfigurationVariantAccess),
+  };
+};
+
+const pick = (fields: AppConfigurationFields, readable: Grants['read']): AppConfigurationFields =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([field]) => readable.has(field as AppConfigurationField))
+  );
+
+const visible = (document: AppConfigurationDocument, readable: Grants['read']) => ({
+  ...document,
+  fields: document.fields && pick(document.fields, readable),
+});
+
+const presentResult = <T extends AppConfigurationSyncResult | AppConfigurationVariantResult>(
+  result: T,
+  readable: Grants['read']
+): T =>
+  'document' in result ? { ...result, document: visible(result.document, readable) } : result;
+
+const json = (data: unknown) =>
+  Response.json({ ok: true, data }, { headers: { 'Cache-Control': 'no-store' } });
+
+const run = async <T>(request: Request, operation: Operation<T>): Promise<Result<T>> => {
   const response = await withAuthenticatedUser(request, async (ctx) => {
     const instanceId = ctx.user.instanceId;
     if (!instanceId) return new Response(null, { status: 403 });
-    const writing = operation !== 'read';
-    const tenantAccess = await readConfiguredPluginTenantAccess(
-      instanceId,
-      'application-workspace'
-    );
-    if (!tenantAccess.allowed) return new Response(null, { status: 403 });
     const resolved = await resolveEffectivePermissions({
       instanceId,
       keycloakSubject: ctx.user.id,
       organizationId: ctx.activeOrganizationId,
     });
     if (!resolved.ok) return new Response(null, { status: 503 });
-    const decision = evaluateTenantPluginAccess({
-      requirement: accessByOperation[operation],
-      instanceId,
-      organizationId: ctx.activeOrganizationId,
-      pluginId: 'application-workspace',
-      permissions: resolved.permissions,
-    });
-    if (decision.status !== 'allowed') return new Response(null, { status: 403 });
-    if (writing) {
+    const grants = await resolveGrants(instanceId, ctx.activeOrganizationId, resolved.permissions);
+    if (!operation.allowed(grants)) return new Response(null, { status: 403 });
+    if (operation.writing) {
       const csrf = validateCsrf(request, undefined, { allowServerFnHeader: true });
       if (csrf) return csrf;
     }
+    const refused = operation.refuse?.(grants);
+    if (refused !== undefined) return json(refused);
     try {
       const executeInContext = () =>
-        execute({
-          instanceId,
-          keycloakSubject: ctx.user.id,
-          activeOrganizationId: ctx.activeOrganizationId,
-        });
-      const data = writing
+        operation.execute(
+          {
+            instanceId,
+            keycloakSubject: ctx.user.id,
+            activeOrganizationId: ctx.activeOrganizationId,
+          },
+          grants
+        );
+      const data = operation.writing
         ? await withExternalContentMutationLock({
             instanceId,
             referenceId: 'app-configuration',
             execute: executeInContext,
           })
         : await executeInContext();
-      return Response.json({ ok: true, data }, { headers: { 'Cache-Control': 'no-store' } });
+      return json(operation.present(data, grants.read));
     } catch {
       const { createSdkLogger } = await import('@sva/server-runtime');
       createSdkLogger({ component: 'app-configuration' }).warn(
         'App configuration operation failed',
-        { operation }
+        { writing: operation.writing }
       );
       return new Response(null, { status: 502 });
     }
@@ -94,31 +165,71 @@ const run = async <T>(
     : { ok: false, error: response.status < 500 ? 'denied' : 'failed' };
 };
 
+const access = (grants: Grants) => ({ allFiles: grants.allFiles, documents: grants.documents });
+
 export const readAppConfiguration = (request: Request, command: ReadCommand) =>
-  run<AppConfigurationDocument | AppConfigurationRecord[] | null>(
-    request,
-    'read',
-    async (input) => {
+  run<
+    | AppConfigurationDocument
+    | AppConfigurationRecord[]
+    | { status: 'rejected'; reason: 'foreignDocument' }
+    | null
+  >(request, {
+    writing: false,
+    allowed: (grants) => grants.read.size > 0,
+    execute: async (input, grants) => {
       const { getSvaMainserverAppConfiguration, listSvaMainserverAppConfiguration } =
         await import('@sva/sva-mainserver/server');
       return command.id
-        ? getSvaMainserverAppConfiguration(input, command.id)
-        : listSvaMainserverAppConfiguration(input);
-    }
-  );
+        ? getSvaMainserverAppConfiguration(input, command.id, access(grants))
+        : listSvaMainserverAppConfiguration(input, access(grants));
+    },
+    present: (data, readable) =>
+      data && !Array.isArray(data) && 'fields' in data ? visible(data, readable) : data,
+  });
+
+/**
+ * Baseline fields must be readable, changed fields and conflict decisions updatable. A single
+ * other field rejects the whole request (module contract, decision 2).
+ */
+const refusal = (
+  command: AppConfigurationSave,
+  grants: Grants
+): AppConfigurationRejectReason | undefined => {
+  const named = (keys: object) => Object.keys(keys) as AppConfigurationField[];
+  const read = named(command.baseline);
+  const update = [...named(command.changes), ...named(command.choices ?? {})];
+  if ([...read, ...update].some((field) => grants.inactive.has(field))) return 'pluginInactive';
+  if (read.some((field) => !grants.read.has(field))) return 'forbiddenField';
+  if (update.some((field) => !grants.update.has(field))) return 'forbiddenField';
+  return undefined;
+};
 
 export const saveAppConfiguration = (request: Request, command: AppConfigurationSave) =>
-  run<AppConfigurationSyncResult>(request, 'update', async (input) => {
-    const { saveSvaMainserverAppConfiguration } = await import('@sva/sva-mainserver/server');
-    return saveSvaMainserverAppConfiguration(input, command);
+  run<AppConfigurationSyncResult>(request, {
+    writing: true,
+    allowed: (grants) => grants.read.size > 0,
+    refuse: (grants) => {
+      const reason = refusal(command, grants);
+      return reason && { status: 'rejected', reason };
+    },
+    execute: async (input, grants) => {
+      const { saveSvaMainserverAppConfiguration } = await import('@sva/sva-mainserver/server');
+      return saveSvaMainserverAppConfiguration(input, command, access(grants));
+    },
+    present: presentResult,
   });
 
 export const changeAppConfigurationVariant = (
   request: Request,
   command: AppConfigurationVariantCommand
 ) =>
-  run<AppConfigurationVariantResult>(request, 'variants', async (input) => {
-    const { changeSvaMainserverAppConfigurationVariant } =
-      await import('@sva/sva-mainserver/server');
-    return changeSvaMainserverAppConfigurationVariant(input, command);
+  run<AppConfigurationVariantResult>(request, {
+    writing: true,
+    allowed: (grants) => grants.variants,
+    execute: async (input, grants) => {
+      const { changeSvaMainserverAppConfigurationVariant } =
+        await import('@sva/sva-mainserver/server');
+      return changeSvaMainserverAppConfigurationVariant(input, command, access(grants));
+    },
+    present: presentResult,
   });

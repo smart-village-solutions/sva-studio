@@ -127,6 +127,9 @@ export const sharedVitestConfig = defineConfig({
       '@sva/sva-mainserver/server': fileURLToPath(
         new URL('../../packages/sva-mainserver/src/index.server.ts', import.meta.url)
       ),
+      '@sva/sva-mainserver/app-configuration': fileURLToPath(
+        new URL('../../packages/sva-mainserver/src/app-configuration-contract.ts', import.meta.url)
+      ),
       '@sva/sva-mainserver': fileURLToPath(
         new URL('../../packages/sva-mainserver/src/index.ts', import.meta.url)
       ),

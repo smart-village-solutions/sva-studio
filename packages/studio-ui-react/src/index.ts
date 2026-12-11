@@ -1,4 +1,5 @@
 export { Alert, AlertDescription, AlertTitle } from './alert.js';
+export { StudioNotice, type StudioNoticeProps, type StudioNoticeTone } from './studio-notice.js';
 export {
   StudioTableQueryProvider,
   useStudioTableInvalidation,

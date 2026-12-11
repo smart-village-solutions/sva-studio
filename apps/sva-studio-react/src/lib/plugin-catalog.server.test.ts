@@ -107,6 +107,11 @@ describe('server plugin catalog', () => {
       '/api/v1/plugins/search/query'
     );
     expect(registry.pluginTenantLifecycleRegistry.has('app-translations')).toBe(true);
+    // Rights-only plugin: its descriptor must load so the module and its IAM contract exist.
+    expect(registry.pluginRegistry.get('weather')?.routes).toEqual([]);
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'weather')?.permissionIds
+    ).toEqual(['weather.appConfiguration.read', 'weather.appConfiguration.update']);
     expect(registry.pluginRegistry.get('app-translations')?.routes[0]?.path).toBe(
       '/plugins/app-translations'
     );

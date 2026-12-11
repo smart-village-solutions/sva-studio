@@ -174,6 +174,13 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('keeps a caller aria-disabled so a busy button stays focusable', () => {
+    render(<Button aria-disabled>Speichern</Button>);
+    const button = screen.getByRole('button', { name: 'Speichern' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button).toHaveProperty('disabled', false);
+  });
+
   it('removes disabled asChild links from activation and keyboard order', () => {
     const onClick = vi.fn();
     render(

@@ -31,6 +31,8 @@ export const uiRoutePaths = {
   adminTemplates: '/admin/templates',
   appTexts: '/app-texts',
   appConfiguration: '/app-configuration',
+  appModules: '/app-configuration/modules',
+  appModuleWeather: '/app-configuration/modules/weather',
   adminAppTranslations: '/admin/app-translations',
   adminRoles: '/admin/roles',
   adminRoleCreate: '/admin/roles/new',

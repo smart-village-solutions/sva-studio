@@ -1,23 +1,20 @@
-import {
-  appConfigurationRegister,
-  minAppVersionEffect,
-} from '@sva/sva-mainserver/app-configuration';
+import { appConfigurationRegister } from '@sva/sva-mainserver/app-configuration';
 import type {
-  AppConfigurationDocument,
   AppConfigurationFieldError,
   AppConfigurationFields,
   AppConfigurationSave,
-  AppVersionRange,
 } from '@sva/sva-mainserver';
 import { text } from './-module-page';
-import type { ConflictRow } from './-module-save';
+import { conflictRowsFor, type ConflictRow } from './-module-save';
+import { displayValue } from './-module-fields';
+import type { DraftModule, Review as ModuleReview } from './-module-form';
 
 export type Field = 'weatherAlerts' | 'waterTemperatureUrl' | 'waterTemperatureSecret';
 export type Tab = 'alerts' | 'water';
 export type SecretDraft = { mode: 'keep' } | { mode: 'replace'; value: string } | { mode: 'remove' };
 export type Draft = { alerts: boolean | undefined; url: string; secret: SecretDraft };
 export type Errors = Partial<Record<Field, string>>;
-export type Review = { document: AppConfigurationDocument; conflicts: Field[] };
+export type Review = ModuleReview<Field>;
 
 export const tabOf: Record<Field, Tab> = {
   weatherAlerts: 'alerts',
@@ -34,10 +31,6 @@ export const initialDraft = (fields: AppConfigurationFields): Draft => {
     secret: { mode: 'keep' },
   };
 };
-
-/** Effect of a field in the selected variant (module contract, decision 7). */
-export const weatherFieldEffect = (range: AppVersionRange, field: Field) =>
-  minAppVersionEffect(range, appConfigurationRegister[field].minAppVersion);
 
 /** True when the editor emptied a stored address. */
 export const isUrlCleared = (draft: Draft, initial: Draft) =>
@@ -131,25 +124,19 @@ export const draftErrors = (
   return errors;
 };
 
-const stateText = (value: { state: string } | undefined, fallback: string) =>
-  value?.state === 'unsupported' ? text('unsupported') : fallback;
-
-const alertsText = (value: AppConfigurationFields['weatherAlerts']) =>
-  value?.state === 'value'
-    ? text(value.value ? 'weather.on' : 'weather.off')
-    : stateText(value, text('common.notSetInline'));
-const urlText = (value: AppConfigurationFields['waterTemperatureUrl']) =>
-  value?.state === 'value' ? String(value.value) : stateText(value, text('common.notSetInline'));
-const secretText = (value: AppConfigurationFields['waterTemperatureSecret']) =>
-  value?.state === 'set'
-    ? text('weather.water.secretSetInline')
-    : stateText(value, text('weather.water.secretMissingInline'));
-
-export const displayOf: Record<Field, (value: never) => string> = {
-  weatherAlerts: alertsText,
-  waterTemperatureUrl: urlText,
-  waterTemperatureSecret: secretText,
+const secretText = (value: AppConfigurationFields['waterTemperatureSecret']) => {
+  if (value?.state === 'set') return text('weather.water.secretSetInline');
+  return value?.state === 'unsupported' ? text('unsupported') : text('weather.water.secretMissingInline');
 };
+
+/** A value as words; the key only by its state (weather, decision 19). */
+export const weatherDisplay = (
+  field: Field,
+  value: AppConfigurationFields[keyof AppConfigurationFields] | undefined
+) =>
+  field === 'waterTemperatureSecret'
+    ? secretText(value as AppConfigurationFields['waterTemperatureSecret'])
+    : displayValue(field, value);
 
 const secretConflict = (
   review: Review,
@@ -175,36 +162,28 @@ export const conflictRowsOf = (
   review: Review | undefined,
   fields: AppConfigurationFields,
   changes: AppConfigurationSave['changes']
-): ConflictRow[] =>
-  (review?.conflicts ?? []).map((field) => {
-    if (field === 'waterTemperatureSecret') return secretConflict(review as Review, fields, changes);
-    const show = displayOf[field] as (value: AppConfigurationFields[Field]) => string;
-    const edited = changes[field];
-    let mine = show(fields[field]);
-    if (edited && 'remove' in edited) mine = text('common.notSetInline');
-    else if (edited) mine = show({ state: 'value', value: edited.set } as AppConfigurationFields[Field]);
-    return {
-      field,
-      label: text(field === 'weatherAlerts' ? 'weather.alerts.label' : 'weather.water.url'),
-      loaded: show(fields[field]),
-      mine,
-      mainserver: show(review?.document.fields?.[field]),
-    };
+): ConflictRow[] => {
+  if (!review) return [];
+  const rows = conflictRowsFor({
+    conflicts: review.conflicts.filter((field) => field !== 'waterTemperatureSecret'),
+    loaded: fields,
+    current: review.document.fields,
+    changes,
+    label: (field) => text(field === 'weatherAlerts' ? 'weather.alerts.label' : 'weather.water.url'),
+    display: weatherDisplay,
   });
+  const secret = review.conflicts.indexOf('waterTemperatureSecret');
+  if (secret >= 0) rows.splice(secret, 0, secretConflict(review, fields, changes));
+  return rows;
+};
 
-/** Status line of the save bar (weather, decision 15). */
-export const saveStatus = (state: {
-  busy: boolean;
-  review: boolean;
-  conflicts: number;
-  editable: boolean;
-  dirty: boolean;
-  invalid: boolean;
-}) => {
-  if (state.busy) return text('common.saving');
-  if (state.review && state.invalid) return text('common.unsavedInvalid');
-  if (state.review) return text(state.conflicts ? 'common.conflictPending' : 'common.reviewPending');
-  if (!state.editable) return text('common.noChanges');
-  if (!state.dirty) return text('common.allSaved');
-  return text(state.invalid ? 'common.unsavedInvalid' : 'common.unsaved');
+/** The weather draft in the shared save flow. */
+export const weatherModule: DraftModule<Draft, Field, Tab> = {
+  initialDraft,
+  changesOf,
+  // A cleared address takes the key with it; a typed new key is dropped (weather, decision 16).
+  normalize: (draft, initial) =>
+    isUrlCleared(draft, initial) ? { ...draft, secret: { mode: 'keep' } } : draft,
+  isDirty: (draft) => draft.secret.mode !== 'keep',
+  tabOf,
 };

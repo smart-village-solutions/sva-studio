@@ -4,7 +4,7 @@ import { appModuleAccess, appModuleIds } from './app-configuration-access';
 
 describe('App module access', () => {
   it('derives each module page access from the field register', () => {
-    expect(appModuleIds).toEqual(['weather']);
+    expect(appModuleIds).toEqual(['weather', 'poi']);
     expect(appModuleAccess('weather').read.actions.values).toEqual([
       'weather.appConfiguration.read',
     ]);
@@ -12,6 +12,14 @@ describe('App module access', () => {
       'weather.appConfiguration.read',
       'weather.appConfiguration.update',
     ]);
+    expect(appModuleAccess('poi')).toMatchObject({
+      pluginId: 'poi',
+      read: { moduleId: 'poi', actions: { values: ['poi.appConfiguration.read'] } },
+      update: {
+        moduleId: 'poi',
+        actions: { values: ['poi.appConfiguration.read', 'poi.appConfiguration.update'] },
+      },
+    });
   });
 
   it('lists the read rights that open App › Module', () => {
@@ -19,6 +27,6 @@ describe('App module access', () => {
     // a new module in the register fails here until both lists name it.
     expect(
       appModuleIds.map((moduleId) => appModuleAccess(moduleId).read.actions.values[0]).sort()
-    ).toEqual(['weather.appConfiguration.read']);
+    ).toEqual(['poi.appConfiguration.read', 'weather.appConfiguration.read']);
   });
 });

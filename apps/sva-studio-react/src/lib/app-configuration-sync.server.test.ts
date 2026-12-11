@@ -336,3 +336,98 @@ describe('App configuration field scopes', () => {
     expect(state.plugin).toHaveBeenCalledWith('sandbox', 'weather');
   });
 });
+
+describe('App configuration places scope (#2190)', () => {
+  const poi = (operation: string) => ({
+    action: 'poi.' + operation,
+    resourceType: 'poi.' + operation.split('.')[0],
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const document = {
+    id: '42',
+    name: 'globalSettings',
+    version: null,
+    updatedAt: '2026-12-01',
+    revision: 'r1',
+    canCopy: false,
+    fields: {
+      alternativeLocation: { state: 'missing' },
+      tileTitleLines: { state: 'value', value: 2 },
+      weatherAlerts: { state: 'value', value: true },
+      placesOpenStatus: { state: 'missing' },
+      placesGroupOpeningTimes: { state: 'null' },
+    },
+  } as const;
+  const placesCommand: AppConfigurationSave = {
+    id: '42',
+    baselineRevision: 'r1',
+    baseline: { placesOpenStatus: { state: 'missing' } },
+    changes: { placesOpenStatus: { set: false } },
+  };
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+  const fieldsOf = (result: Awaited<ReturnType<typeof readAction>>) =>
+    result.ok && result.data && !Array.isArray(result.data) && 'fields' in result.data
+      ? result.data.fields
+      : undefined;
+
+  it('shows only the places fields with the places read right and refuses saving', async () => {
+    grant(poi('appConfiguration.read'));
+    state.read.mockResolvedValue(document);
+    expect(fieldsOf(await readAction({ data: { id: '42' } }))).toEqual({
+      placesOpenStatus: document.fields.placesOpenStatus,
+      placesGroupOpeningTimes: document.fields.placesGroupOpeningTimes,
+    });
+    expect(await saveAppConfiguration(request, placesCommand)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('saves the places fields with read and update and strips other fields from results and conflicts', async () => {
+    grant(poi('appConfiguration.read'), poi('appConfiguration.update'));
+    state.save.mockResolvedValue({ status: 'saved', document });
+    const result = await saveAppConfiguration(request, placesCommand);
+    expect(result.ok && result.data.status === 'saved' && result.data.document.fields).toEqual({
+      placesOpenStatus: document.fields.placesOpenStatus,
+      placesGroupOpeningTimes: document.fields.placesGroupOpeningTimes,
+    });
+    expect(state.save).toHaveBeenCalledOnce();
+    state.save.mockResolvedValue({ status: 'review', document, conflicts: ['placesOpenStatus'] });
+    const review = await saveAppConfiguration(request, placesCommand);
+    expect(
+      review.ok && review.data.status === 'review' && Object.keys(review.data.document.fields!)
+    ).toEqual(['placesOpenStatus', 'placesGroupOpeningTimes']);
+  });
+
+  it('opens the places fields neither to App-Konfiguration nor to content rights', async () => {
+    expect(await saveAppConfiguration(request, placesCommand)).toEqual(rejected('forbiddenField'));
+    // Content rights alone open no field of the app configuration at all.
+    grant(poi('read'), poi('update'));
+    state.read.mockResolvedValue(document);
+    const denied = { ok: false, error: 'denied' };
+    await expect(readAction({ data: { id: '42' } })).resolves.toEqual(denied);
+    expect(await saveAppConfiguration(request, placesCommand)).toEqual(denied);
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects a mixed request with a general setting completely', async () => {
+    grant(poi('appConfiguration.read'), poi('appConfiguration.update'));
+    const mixed = {
+      ...placesCommand,
+      baseline: { ...placesCommand.baseline, tileTitleLines: { state: 'missing' } },
+      changes: { placesOpenStatus: { set: false }, tileTitleLines: { set: 3 } },
+    } as AppConfigurationSave;
+    expect(await saveAppConfiguration(request, mixed)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses the places fields while the poi plugin is inactive for the tenant', async () => {
+    state.plugin.mockImplementation(async (_instance: string, pluginId: string) => ({
+      allowed: pluginId !== 'poi',
+    }));
+    grant(permission('read'), poi('appConfiguration.read'), poi('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, placesCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.plugin).toHaveBeenCalledWith('sandbox', 'poi');
+  });
+});

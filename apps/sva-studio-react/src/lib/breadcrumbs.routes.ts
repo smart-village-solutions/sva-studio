@@ -12,6 +12,8 @@ const mobileAppBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
   { label },
 ];
 
+const modulesLabel = () => t('interfaces.appConfiguration.modules.navigation');
+
 const contentEditorBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
   overviewBreadcrumb(),
   { href: '/admin/content', label: t('content.page.title') },
@@ -223,19 +225,17 @@ export const breadcrumbRoutes: ReadonlyArray<
   },
   {
     pattern: /^\/app-configuration\/modules$/,
-    build: () => mobileAppBreadcrumbs(t('interfaces.appConfiguration.modules.navigation')),
+    build: () => mobileAppBreadcrumbs(modulesLabel()),
   },
-  {
-    pattern: /^\/app-configuration\/modules\/weather$/,
+  // Pages under App › Module, each titled by `interfaces.appConfiguration.<id>.title`.
+  ...(['weather', 'places'] as const).map((moduleId) => ({
+    pattern: new RegExp(`^/app-configuration/modules/${moduleId}$`),
     build: () => [
-      ...mobileAppBreadcrumbs(t('interfaces.appConfiguration.modules.navigation')).slice(0, -1),
-      {
-        href: '/app-configuration/modules',
-        label: t('interfaces.appConfiguration.modules.navigation'),
-      },
-      { label: t('interfaces.appConfiguration.weather.title') },
+      ...mobileAppBreadcrumbs(modulesLabel()).slice(0, -1),
+      { href: '/app-configuration/modules', label: modulesLabel() },
+      { label: t(`interfaces.appConfiguration.${moduleId}.title`) },
     ],
-  },
+  })),
   {
     pattern: /^\/admin\/languages$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.languages') }],

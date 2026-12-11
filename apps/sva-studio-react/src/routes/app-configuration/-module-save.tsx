@@ -2,8 +2,10 @@ import React from 'react';
 import { Card, CardTitle, Select, StudioField, StudioNotice } from '@sva/studio-ui-react';
 import type { AppConfigurationFields, AppConfigurationSave, AppConfigurationSyncResult } from '@sva/sva-mainserver';
 import { text } from './-module-page';
+import { displayValue } from './-module-fields';
 
 type FieldName = keyof AppConfigurationFields;
+type Projected = AppConfigurationFields[FieldName];
 
 /** One differing field of a conflict: what was loaded, what I changed, what the Mainserver has. */
 export type ConflictRow = {
@@ -125,4 +127,54 @@ export const failureText = (
     default:
       return text(result.status);
   }
+};
+
+/**
+ * Rows of the conflict card, one per field: loaded value, my change and the Mainserver's value.
+ * Values come from the field kinds unless the module formats them (`display`).
+ */
+export const conflictRowsFor = <F extends FieldName>({
+  conflicts,
+  loaded,
+  current,
+  changes,
+  label,
+  display = displayValue,
+}: {
+  conflicts: readonly F[];
+  loaded: AppConfigurationFields;
+  current: AppConfigurationFields | null | undefined;
+  changes: AppConfigurationSave['changes'];
+  label: (field: F) => string;
+  display?: (field: F, value: Projected | undefined) => string;
+}): ConflictRow[] =>
+  conflicts.map((field) => {
+    const edited = changes[field];
+    let mine = display(field, loaded[field]);
+    if (edited && 'remove' in edited) mine = text('common.notSetInline');
+    else if (edited) mine = display(field, { state: 'value', value: edited.set } as Projected);
+    return {
+      field,
+      label: label(field),
+      loaded: display(field, loaded[field]),
+      mine,
+      mainserver: display(field, current?.[field]),
+    };
+  });
+
+/** Status line of the save bar (weather, decision 15). */
+export const saveStatus = (state: {
+  busy: boolean;
+  review: boolean;
+  conflicts: number;
+  editable: boolean;
+  dirty: boolean;
+  invalid: boolean;
+}) => {
+  if (state.busy) return text('common.saving');
+  if (state.review && state.invalid) return text('common.unsavedInvalid');
+  if (state.review) return text(state.conflicts ? 'common.conflictPending' : 'common.reviewPending');
+  if (!state.editable) return text('common.noChanges');
+  if (!state.dirty) return text('common.allSaved');
+  return text(state.invalid ? 'common.unsavedInvalid' : 'common.unsaved');
 };

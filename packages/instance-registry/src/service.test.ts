@@ -3631,7 +3631,7 @@ describe('instance registry service facade', () => {
     );
   });
 
-  it('bootstraps the editable admin structure and assigns selected modules first', async () => {
+  it('bootstraps the editable admin structure and assigns selected modules', async () => {
     const repository = createRepository({
       assignModule: vi.fn(async () => true),
       listAssignedModules: vi
@@ -3711,7 +3711,75 @@ describe('instance registry service facade', () => {
     );
   });
 
-  it('keeps successfully assigned modules when admin bootstrap role sync fails', async () => {
+  it('bootstrap creates the protected system_admin role before module grants for a tenant without role row', async () => {
+    const reconcile = (grantsInserted: number) => ({
+      permissionsInserted: 0,
+      permissionsUpdated: 0,
+      permissionsUnchanged: 0,
+      grantsInserted,
+      grantsUnchanged: 0,
+    });
+    let systemAdminRoleExists = false;
+    const systemAdminModuleGrants: string[] = [];
+    const repository = createRepository({
+      assignModule: vi.fn(async () => true),
+      listAssignedModules: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue(['categories', 'news']),
+      syncProtectedSystemRolePermissions: vi.fn(async () => {
+        systemAdminRoleExists = true;
+        return reconcile(1);
+      }),
+      // Mirrors `INSERT INTO iam.role_permissions ... SELECT FROM iam.roles`: no role row, no grant.
+      syncAssignedModuleIam: vi.fn(async ({ contracts }) => {
+        if (!systemAdminRoleExists) return reconcile(0);
+        const grants = contracts.flatMap((contract) =>
+          (contract.systemRoles ?? [])
+            .filter((role) => role.roleName === 'system_admin')
+            .flatMap((role) => role.permissionIds)
+        );
+        systemAdminModuleGrants.push(...grants);
+        return reconcile(grants.length);
+      }),
+      getInstanceById: vi.fn(async () => ({ ...baseInstance, assignedModules: [] })),
+    });
+    const deps = createDeps(repository);
+
+    await expect(
+      createInstanceRegistryService(deps).bootstrapAdminStructure({
+        instanceId: 'demo',
+        moduleIds: ['news'],
+        idempotencyKey: 'idem-bootstrap-missing-role',
+        actorId: 'actor-1',
+        requestId: 'req-bootstrap-missing-role',
+      })
+    ).resolves.toEqual(expect.objectContaining({ ok: true }));
+
+    expect(repository.syncProtectedSystemRolePermissions).toHaveBeenCalledBefore(
+      repository.assignModule as ReturnType<typeof vi.fn>
+    );
+    expect(systemAdminModuleGrants).toEqual(
+      expect.arrayContaining(['categories.read', 'news.read', 'news.delete'])
+    );
+    expect(deps.invalidatePermissionSnapshots).toHaveBeenCalledTimes(1);
+    expect(deps.invalidatePermissionSnapshots).toHaveBeenCalledWith({
+      instanceId: 'demo',
+      trigger: 'instance_admin_bootstrapped',
+    });
+    expect(repository.appendAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'instance_admin_bootstrapped',
+        details: expect.objectContaining({
+          permissionReconcile: expect.objectContaining({
+            grantsInserted: 1 + systemAdminModuleGrants.length,
+          }),
+        }),
+      })
+    );
+  });
+
+  it('assigns no modules and writes no audit event when admin bootstrap role sync fails', async () => {
     const repository = createRepository({
       assignModule: vi.fn(async () => true),
       listAssignedModules: vi.fn(async () => ['news']),
@@ -3733,19 +3801,12 @@ describe('instance registry service facade', () => {
       })
     ).rejects.toThrow('admin_bootstrap_failed');
 
-    expect(repository.assignModule).toHaveBeenCalledTimes(1);
-    expect(repository.assignModule).toHaveBeenCalledWith('demo', 'categories');
+    expect(repository.assignModule).not.toHaveBeenCalled();
+    expect(repository.syncAssignedModuleIam).not.toHaveBeenCalled();
+    expect(repository.restoreModuleActivation).not.toHaveBeenCalled();
     expect(repository.revokeModule).not.toHaveBeenCalled();
-    expect(repository.syncAssignedModuleIam).toHaveBeenCalled();
-    expect(deps.invalidatePermissionSnapshots).toHaveBeenCalledWith({
-      instanceId: 'demo',
-      trigger: 'instance_module_assigned',
-    });
-    expect(repository.appendAuditEvent).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        eventType: 'instance_admin_bootstrapped',
-      })
-    );
+    expect(deps.invalidatePermissionSnapshots).not.toHaveBeenCalled();
+    expect(repository.appendAuditEvent).not.toHaveBeenCalled();
   });
 
   it('continues bootstrapping when a requested module was assigned concurrently', async () => {
@@ -3839,7 +3900,9 @@ describe('instance registry service facade', () => {
     expect(repository.assignModule).toHaveBeenCalledWith('demo', 'events');
     expect(repository.restoreModuleActivation).toHaveBeenCalledWith('demo', 'events', null);
     expect(repository.revokeModule).not.toHaveBeenCalled();
-    expect(repository.syncProtectedSystemRolePermissions).not.toHaveBeenCalled();
+    expect(repository.syncProtectedSystemRolePermissions).toHaveBeenCalledBefore(
+      repository.assignModule as ReturnType<typeof vi.fn>
+    );
     expect(repository.appendAuditEvent).not.toHaveBeenCalled();
     expect(deps.invalidatePermissionSnapshots).not.toHaveBeenCalled();
   });

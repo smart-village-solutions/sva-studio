@@ -12,15 +12,17 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, wie die Smart
   - `settings.news.detailDateFormat`: Datum in der Nachricht (Auswahl)
   - `sections.limitNews`: Nachrichten pro Ladevorgang in der Übersicht (Zahl)
 - Abschnitt **Nachrichtenbereiche** (`sections.categoriesNews`): Liste mit Reihenfolge; je Bereich Überschrift, Titel in der Nachricht, Button-Text, Kategorie und optional weitere Kategorien für die Übersicht. Kategorien kommen aus den Nachrichtenkategorien des Mainservers.
-- Unbekannte Schlüssel in einem Bereich (z. B. `rootRouteName`, `parentCategoryId`) bleiben beim Speichern erhalten.
+- Unbekannte Schlüssel in einem Bereich (z. B. `rootRouteName`, `parentCategoryId`) bleiben beim Speichern erhalten (Listenregeln aus `add-app-configuration-module-contract`). Das Studio schreibt nie eine leere Liste; Button-Text ist optional.
+- Kategorien-Lookup für `news_item` mit `news.appConfiguration.read` (nur `id` und `name`).
+- Hinweis, wenn Nachrichtenblöcke der Startseite (`homeScreenConfig`) eigene Bereiche oder eine eigene Anzahl haben.
 - Ein gemeinsames „Einstellungen speichern“; Konflikte über den bestehenden Abgleich.
-- Rechte über das Plugin `news` (`news.appConfiguration.read` / `.update`).
+- Rechte über das Plugin `news` (`news.appConfiguration.read` / `.update`) nach `add-app-configuration-module-contract` (ADR-073): Rechte je Feld, Plugin aktiv, Mindest-App-Version je Feld.
 - Versionswähler „App-Version“ aus `add-app-version-selection` mit grünem Hinweis bei der aktuellen und gelbem Hinweis samt „Diese Version bearbeiten“ bei älteren Versionen.
 - Kachel „Nachrichten“ in der Modul-Übersicht führt auf die Detailseite.
 
 ## Abhängigkeit
 
-Baut auf `add-app-weather-configuration` auf (Modul-Übersicht, Seitenaufbau, Speicherleiste, Konfliktdarstellung, Feldart `stringField`).
+Baut auf `add-app-weather-configuration` auf (Modul-Übersicht, Seitenaufbau, Speicherleiste, Konfliktdarstellung, Feldart `stringField`) und auf `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Feldzustände, Listenfelder, fehlende Datei; ADR-073).
 
 ## Nicht-Ziele
 
@@ -34,6 +36,7 @@ Baut auf `add-app-weather-configuration` auf (Modul-Übersicht, Seitenaufbau, Sp
 ## Impact
 
 - Affected specs: neue Capability `app-news-configuration`
-- Affected code: `packages/sva-mainserver` (Verträge, Abgleich, neue Feldart Liste), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n)
+- Affected code: `packages/sva-mainserver` (Verträge, Abgleich, neue Feldart Liste, Kategorien-Lookup in `src/server/categories-route.ts`), `packages/routing` (Route, Guard und Rechte in `src/app-admin-route-definitions.ts`), Plugin `news` (Actions), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n)
+- Affected arc42 sections: 05 (Bausteinsicht: Feldregister und Plugin `news` im Abgleich), 08 (Querschnittliche Konzepte: Rechte je Feld, Kategorien-Lookup mit Modulrecht); Bezug ADR-073
 - Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Nachrichten“; Konflikt wie Seite „App · Wetter“ (Frame 04)
-- Referenzen: App `smart-village-app-app` (`src/screens/HomeScreen.js`, `src/components/screens/NewsItem.js`, `src/components/screens/Overviews.js`, `src/helpers/parser/listItemParser.js`, `src/screens/BookmarkScreen.js`, `src/screens/DetailScreen.js`)
+- Referenzen: App `smart-village-app-app` (`src/screens/HomeScreen.js`, `src/components/screens/NewsItem.js`, `src/components/screens/Overviews.js`, `src/helpers/parser/listItemParser.js`, `src/screens/BookmarkScreen.js`, `src/screens/DetailScreen.js`, `src/screens/SearchScreen.tsx`, `src/components/DataListSection.tsx`, `src/components/CrossData.tsx`, `src/components/settings/ListSettings.js`)

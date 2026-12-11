@@ -52,10 +52,16 @@ type Read = (input: Connection, config: Config, id: string) => Promise<Stored | 
 type SaveStep = { input: Connection; config: Config; read: Read; data: AppConfigurationSave };
 type Planned = { entry: Stored; content: string } | { result: AppConfigurationSyncResult };
 
-/** Document types the caller may read; files of any other name are neither listed nor opened. */
-export type AppConfigurationAccess = { documents: readonly string[] };
+/**
+ * Files the caller may list and open. `allFiles` (the App-Konfiguration right) covers every JSON file
+ * of the tenant; otherwise only document types with a readable field, so module rights never reach
+ * other files (module contract, decision 3 and implementation decision 12). Saving binds the changed fields to
+ * their document type in either case.
+ */
+export type AppConfigurationAccess = { allFiles: boolean; documents: readonly string[] };
 const foreignDocument = { status: 'rejected', reason: 'foreignDocument' } as const;
 const isAllowed = (access: AppConfigurationAccess, name: string) => {
+  if (access.allFiles) return true;
   const document = appConfigurationDocumentOf(name);
   return document !== undefined && access.documents.includes(document);
 };

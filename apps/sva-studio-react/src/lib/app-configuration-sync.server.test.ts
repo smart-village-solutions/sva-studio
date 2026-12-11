@@ -62,7 +62,7 @@ const command: AppConfigurationSave = {
   baseline: { alternativeLocation: { state: 'missing' }, tileTitleLines: { state: 'missing' } },
   changes: { tileTitleLines: { set: 4 } },
 };
-const access = { documents: ['globalSettings'] };
+const access = { allFiles: true, documents: ['globalSettings'] };
 const request = new Request('https://studio.example/_server/unit', {
   method: 'POST',
   headers: { origin: 'https://studio.example', 'x-tsr-serverfn': 'true' },
@@ -313,7 +313,9 @@ describe('App configuration field scopes', () => {
     grant(weather('read'));
     state.list.mockResolvedValue([]);
     await readAction({ data: {} });
-    expect(state.list).toHaveBeenCalledWith(expect.anything(), access);
+    expect(state.list).toHaveBeenCalledWith(expect.anything(), { ...access, allFiles: false });
+    await readAction({ data: { id: '42' } });
+    expect(state.read).toHaveBeenCalledWith(expect.anything(), '42', { ...access, allFiles: false });
     state.plugin.mockResolvedValue({ allowed: false });
     await expect(readAction({ data: {} })).resolves.toEqual({ ok: false, error: 'denied' });
   });

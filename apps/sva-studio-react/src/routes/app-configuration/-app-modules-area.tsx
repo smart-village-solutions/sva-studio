@@ -67,18 +67,31 @@ function AppVersionProvider({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * The user, instance and organization the version state belongs to. While the session recovers
+ * (no user yet, or the organization not known again), the last confirmed one stays, so a module
+ * page with unsaved edits is not remounted and its leave boundary can keep them. Only a confirmed
+ * other user, instance or organization starts again; leaving a dirty page for another
+ * organization goes through the leave boundary first.
+ */
+function useConfirmedIdentity() {
+  const { user } = useAuth();
+  const { context, error } = useOrganizationContext();
+  const known = !!user && (!user.instanceId || (!!context && !error));
+  const current = known
+    ? JSON.stringify([user.id, user.instanceId, context?.activeOrganizationId])
+    : undefined;
+  const [confirmed, setConfirmed] = React.useState(current);
+  if (current !== undefined && current !== confirmed) setConfirmed(current);
+  return current ?? confirmed;
+}
+
+/**
  * Provides the version state to App › Module and its detail pages. Leaving the area, reloading or
  * switching user, instance or organization starts again at the newest variant.
  */
 export function AppModulesArea({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const auth = useAuth();
-  const organization = useOrganizationContext();
+  const identity = useConfirmedIdentity();
   if (pathname !== appModulesPath && !pathname.startsWith(`${appModulesPath}/`)) return children;
-  const identity = JSON.stringify([
-    auth.user?.id,
-    auth.user?.instanceId,
-    organization.context?.activeOrganizationId,
-  ]);
-  return <AppVersionProvider key={identity}>{children}</AppVersionProvider>;
+  return <AppVersionProvider key={identity ?? 'unknown'}>{children}</AppVersionProvider>;
 }

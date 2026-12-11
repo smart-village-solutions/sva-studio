@@ -12,7 +12,7 @@
 ## 2. Autorisierung (`apps/sva-studio-react`)
 
 - [x] 2.1 `run()` in `app-configuration-sync.server.ts` auf Rechte je Feld umstellen: erlaubte Felder aus Register, Plugin-Aktivierung und Actions; Projektion, Konflikt und Ergebnis filtern; fremde Felder → `rejected`.
-- [x] 2.2 Variantenliste und Lesen nach ID an den Dokumentnamen binden; ID einer fremden Datei → `rejected`.
+- [x] 2.2 Variantenliste und Lesen nach ID an den Dokumentnamen binden; ID einer fremden Datei → `rejected`. Mit `application-workspace.settings.read` alle Dateien (Umsetzungsentscheidung 12).
 - [ ] 2.3 Änderungen an Feldern unterhalb `minAppVersion` der gewählten Variante → `rejected`; ebenso Änderungen eines Unterschlüssels mit eigener `minAppVersion` innerhalb eines Listenfelds. — *Teilweise (09.12.2026): Wetter-Teil umgesetzt; Listenfelder, `origin` und Feldgruppen folgen mit News #2188 (Umsetzungsentscheidung 11).*
 - [ ] 2.4 Tests je Plugin: Rolle nur mit Modul-Leserecht (Antwort nur Modulfelder), mit Schreibrecht, mit fremdem Modulrecht, nur mit `application-workspace.settings.*`, Plugin inaktiv, gemischter Request, fremde Datei-ID, Direktaufruf ohne Seite.
 

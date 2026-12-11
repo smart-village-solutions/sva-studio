@@ -1,5 +1,6 @@
 import {
   appConfigurationFieldAccess,
+  appConfigurationReadAccess,
   appConfigurationVariantAccess,
 } from './app-configuration-access';
 import {
@@ -40,6 +41,8 @@ type Grants = {
   inactive: ReadonlySet<AppConfigurationField>;
   /** Document types with at least one readable field. */
   documents: string[];
+  /** The App-Konfiguration right: every JSON file of the tenant may be listed and opened. */
+  allFiles: boolean;
   variants: boolean;
 };
 type Operation<T> = {
@@ -84,6 +87,9 @@ const resolveGrants = async (
     update,
     inactive,
     documents: [...new Set([...read].map((field) => appConfigurationRegister[field].document))],
+    allFiles:
+      active.has('application-workspace') &&
+      decide('application-workspace', appConfigurationReadAccess),
     variants:
       active.has('application-workspace') &&
       decide('application-workspace', appConfigurationVariantAccess),
@@ -159,7 +165,7 @@ const run = async <T>(request: Request, operation: Operation<T>): Promise<Result
     : { ok: false, error: response.status < 500 ? 'denied' : 'failed' };
 };
 
-const access = (grants: Grants) => ({ documents: grants.documents });
+const access = (grants: Grants) => ({ allFiles: grants.allFiles, documents: grants.documents });
 
 export const readAppConfiguration = (request: Request, command: ReadCommand) =>
   run<

@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   canWrite: true,
   snapshot: 'ready',
+  user: { id: 'user', instanceId: 'sandbox' } as { id: string; instanceId: string } | null,
+  organization: { activeOrganizationId: 'org' } as { activeOrganizationId: string } | undefined,
   records: [] as { id: string; name: string; version: string | null; updatedAt: string }[],
   documents: {} as Record<string, unknown>,
 }));
@@ -22,10 +24,10 @@ vi.mock('../../lib/app-configuration-sync-api', () => ({
   saveAppConfiguration: state.save,
 }));
 vi.mock('../../providers/auth-provider', () => ({
-  useAuth: () => ({ user: { id: 'user', instanceId: 'sandbox' } }),
+  useAuth: () => ({ user: state.user }),
 }));
 vi.mock('../../hooks/use-organization-context', () => ({
-  useOrganizationContext: () => ({ context: { activeOrganizationId: 'org' } }),
+  useOrganizationContext: () => ({ context: state.organization }),
 }));
 vi.mock('../../providers/effective-access-provider', () => ({
   useEffectiveAccess: () => ({
@@ -61,12 +63,12 @@ const documentFor = (id: string, revision = 'r1', overrides: Record<string, unkn
   fields: { ...fields, ...overrides },
 });
 
-const renderPage = () =>
-  render(
-    <AppModulesArea>
-      <AppModuleWeatherPage />
-    </AppModulesArea>
-  );
+const page = () => (
+  <AppModulesArea>
+    <AppModuleWeatherPage />
+  </AppModulesArea>
+);
+const renderPage = () => render(page());
 const alertsSwitch = () => screen.findByRole('switch', { name: 'Unwetterwarnungen anzeigen' });
 const address = () => screen.getByRole('textbox', { name: 'Adresse des Messdienstes' });
 const lastChanges = () => state.save.mock.lastCall?.[0].data.changes;
@@ -77,6 +79,8 @@ const clickSave = () =>
 beforeEach(() => {
   state.canWrite = true;
   state.snapshot = 'ready';
+  state.user = { id: 'user', instanceId: 'sandbox' };
+  state.organization = { activeOrganizationId: 'org' };
   // Newest 4.1.0, a partial 4.0.0, a 3.0.0 before the switch exists, legacy before every field.
   state.records = [record('1', null), record('2', '3.0.0'), record('3', '4.0.0'), record('4', '4.1.0')];
   state.documents = {};
@@ -310,6 +314,33 @@ describe('Weather page', () => {
     await waitFor(() =>
       expect(state.save.mock.lastCall?.[0].data).toMatchObject({ reviewedRevision: 'r2' })
     );
+  });
+
+  it('keeps unsaved edits while the session recovers and the same user returns', async () => {
+    const view = renderPage();
+    fireEvent.click(await alertsSwitch());
+    // Foreground 401: the user is cleared, then silent recovery restores the same user.
+    state.user = null;
+    state.organization = undefined;
+    view.rerender(page());
+    state.user = { id: 'user', instanceId: 'sandbox' };
+    view.rerender(page());
+    state.organization = { activeOrganizationId: 'org' };
+    view.rerender(page());
+    expect((await alertsSwitch()).getAttribute('aria-checked')).toBe('true');
+    expect(saveButton()).toBeTruthy();
+    expect(state.read.mock.calls.filter(([call]) => call.data.id === undefined)).toHaveLength(1);
+  });
+
+  it('starts again for a confirmed other organization', async () => {
+    const view = renderPage();
+    fireEvent.click(await alertsSwitch());
+    state.organization = { activeOrganizationId: 'other' };
+    view.rerender(page());
+    await waitFor(() =>
+      expect(state.read.mock.calls.filter(([call]) => call.data.id === undefined)).toHaveLength(2)
+    );
+    expect((await alertsSwitch()).getAttribute('aria-checked')).toBe('false');
   });
 
   it('drops a pending review once every change is undone', async () => {

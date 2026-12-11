@@ -32,7 +32,7 @@ const command = {
   changes: { tileTitleLines: { set: 4 } },
 };
 const connection = { instanceId: 'sandbox', keycloakSubject: 'user' };
-const access = { documents: ['globalSettings'] };
+const access = { allFiles: false, documents: ['globalSettings'] };
 
 const setup = () => {
   const execute = vi.fn();
@@ -345,6 +345,24 @@ describe('App configuration module contract', () => {
     ).toEqual(['2', '4']);
   });
 
+  it('lists and opens every file with the App-Konfiguration right, but saves fields only to their own file', async () => {
+    const { execute, service } = setup();
+    const all = { ...access, allFiles: true };
+    execute.mockResolvedValueOnce({ staticContents: [record, voucher] });
+    expect((await service.listAppConfiguration(connection, all)).map(({ id }) => id)).toEqual([
+      record.id,
+      voucher.id,
+    ]);
+    execute.mockResolvedValue({ staticContent: voucher });
+    expect(await service.getAppConfiguration(connection, voucher.id, all)).toMatchObject({
+      id: voucher.id,
+      name: voucher.name,
+    });
+    expect(
+      await service.saveAppConfiguration(connection, { ...alerts, id: voucher.id }, all)
+    ).toEqual({ status: 'rejected', reason: 'foreignDocument' });
+  });
+
   it('rejects reading, saving or copying a file of another document type', async () => {
     const { execute, service } = setup();
     execute.mockResolvedValue({ staticContent: voucher });
@@ -366,7 +384,7 @@ describe('App configuration module contract', () => {
   it('rejects a file the caller may not read at all', async () => {
     const { execute, service } = setup();
     execute.mockResolvedValueOnce({ staticContent: record });
-    expect(await service.getAppConfiguration(connection, record.id, { documents: [] })).toEqual({
+    expect(await service.getAppConfiguration(connection, record.id, { allFiles: false, documents: [] })).toEqual({
       status: 'rejected',
       reason: 'foreignDocument',
     });

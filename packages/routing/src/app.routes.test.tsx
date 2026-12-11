@@ -226,6 +226,7 @@ const bindingKeys = [
   'appConfiguration',
   'appModules',
   'appModuleWeather',
+  'appModulePlaces',
   'adminAppTranslations',
   'interfaces',
   'help',
@@ -1392,6 +1393,30 @@ describe('app.routes', () => {
     ).rejects.toBeDefined();
     await expect(
       checkAccess('/app-configuration/modules/weather', ['app'], false, weatherRead)
+    ).rejects.toBeDefined();
+    // Places (#2190): the poi read right opens Module and the page; content and App-Konfiguration
+    // rights do not, and an inactive poi plugin denies the direct call.
+    const placesRead = ['poi.appConfiguration.read'];
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, placesRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/places', ['app', 'poi'], false, placesRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/places', ['app', 'poi'], false, [
+        'poi.read',
+        'application-workspace.settings.read',
+      ])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, [
+        'poi.read',
+        'application-workspace.settings.read',
+      ])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/places', ['app'], false, placesRead)
     ).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])

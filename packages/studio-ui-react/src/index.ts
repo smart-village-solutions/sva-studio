@@ -182,11 +182,13 @@ export * from './studio-state-blocks.js';
 export {
   StudioActionMenu,
   StudioEditSurface,
+  StudioInsetPanel,
   StudioResourceHeader,
   StudioSection,
   type StudioActionMenuItem,
   type StudioActionMenuProps,
   type StudioEditSurfaceProps,
+  type StudioInsetPanelProps,
   type StudioResourceHeaderMetaItem,
   type StudioResourceHeaderProps,
   type StudioSectionProps,

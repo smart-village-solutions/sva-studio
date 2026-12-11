@@ -6,6 +6,10 @@ import { poiMessagesEn } from './plugin.translations.en.messages.js';
 export const poiTranslationsEn = createPoiLocaleTranslations({
   create: poiCreateTranslations.en,
   navigation: { title: 'POI' },
+  permissions: {
+    appConfigurationRead: 'View app place settings',
+    appConfigurationUpdate: 'Edit app place settings',
+  },
   list: { title: 'POI', description: 'Edit Mainserver points of interest.' },
   detail: {
     createTitle: 'Create POI',

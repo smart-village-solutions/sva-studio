@@ -2,55 +2,28 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModulesArea } from './-app-versions';
 import { AppModuleWeatherPage } from './-weather-page';
+import {
+  pageState as state,
+  resetPageState,
+  versionRecord as record,
+} from '../../test/app-configuration-page-harness';
 
-const state = vi.hoisted(() => ({
-  read: vi.fn(),
-  save: vi.fn(),
-  canWrite: true,
-  snapshot: 'ready',
-  user: { id: 'user', instanceId: 'sandbox' } as { id: string; instanceId: string } | null,
-  organization: { activeOrganizationId: 'org' } as { activeOrganizationId: string } | undefined,
-  records: [] as { id: string; name: string; version: string | null; updatedAt: string }[],
-  documents: {} as Record<string, unknown>,
-}));
-vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock('@tanstack/react-router', () => ({
-  useRouterState: ({ select }: { select: (s: unknown) => string }) =>
-    select({ location: { pathname: '/app-configuration/modules/weather' } }),
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
-}));
-vi.mock('../../lib/app-configuration-sync-api', () => ({
-  readAppConfiguration: state.read,
-  saveAppConfiguration: state.save,
-}));
-vi.mock('../../providers/auth-provider', () => ({
-  useAuth: () => ({ user: state.user }),
-}));
-vi.mock('../../hooks/use-organization-context', () => ({
-  useOrganizationContext: () => ({ context: state.organization }),
-}));
-vi.mock('../../providers/effective-access-provider', () => ({
-  useEffectiveAccess: () => ({
-    snapshot: { status: state.snapshot },
-    decide: (requirement: { actions: { values: string[] } }) => ({
-      status:
-        state.canWrite || !requirement.actions.values.some((action) => action.endsWith('.update'))
-          ? 'allowed'
-          : 'denied',
-    }),
-  }),
-}));
-vi.mock('../../routing/content-editor-leave-boundary', () => ({
-  ContentEditorLeaveBoundary: ({ children }: { children: React.ReactNode }) => children,
-}));
+vi.mock('@tanstack/react-start', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.reactStart);
+vi.mock('@tanstack/react-router', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.reactRouter);
+vi.mock('../../lib/app-configuration-sync-api', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.syncApi);
+vi.mock('../../providers/auth-provider', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.auth);
+vi.mock('../../hooks/use-organization-context', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.organization);
+vi.mock('../../providers/effective-access-provider', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.access);
+vi.mock('../../routing/content-editor-leave-boundary', async () =>
+  (await import('../../test/app-configuration-page-harness')).pageMocks.leaveBoundary);
 
 const SECRET = 'geheimer-wert';
-const record = (id: string, version: string | null) => ({
-  id,
-  name: 'globalSettings',
-  version,
-  updatedAt: '2026-12-01T00:00:00Z',
-});
 const fields = {
   weatherAlerts: { state: 'missing' },
   waterTemperatureUrl: { state: 'value', value: 'https://wasser.example.org/temperatur' },
@@ -77,18 +50,12 @@ const clickSave = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Einstellungen speichern' }));
 
 beforeEach(() => {
-  state.canWrite = true;
-  state.snapshot = 'ready';
-  state.user = { id: 'user', instanceId: 'sandbox' };
-  state.organization = { activeOrganizationId: 'org' };
   // Newest 4.1.0, a partial 4.0.0, a 3.0.0 before the switch exists, legacy before every field.
-  state.records = [record('1', null), record('2', '3.0.0'), record('3', '4.0.0'), record('4', '4.1.0')];
-  state.documents = {};
-  state.read.mockImplementation(async ({ data }: { data: { id?: string } }) =>
-    data.id === undefined
-      ? { ok: true, data: state.records }
-      : { ok: true, data: state.documents[data.id] ?? documentFor(data.id) }
-  );
+  resetPageState({
+    pathname: '/app-configuration/modules/weather',
+    records: [record('1', null), record('2', '3.0.0'), record('3', '4.0.0'), record('4', '4.1.0')],
+    documentFor: (id) => documentFor(id),
+  });
 });
 afterEach(() => {
   cleanup();
@@ -358,6 +325,19 @@ describe('Weather page', () => {
     expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
     expect(screen.queryByText('Der Stand im Mainserver hat sich inzwischen geändert')).toBeNull();
     expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
+    // The page now shows the Mainserver state of the review (alerts not set any more) …
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
+    // … and a new edit starts a fresh reconciliation: the dropped review does not come back.
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
+    clickSave();
+    await waitFor(() => expect(state.save).toHaveBeenCalledTimes(2));
+    expect(state.save.mock.lastCall?.[0].data).toMatchObject({
+      baselineRevision: 'r2',
+      reviewedRevision: undefined,
+      choices: undefined,
+    });
   });
 
   it('keeps the reconciliation and its choices usable after an invalid combination', async () => {

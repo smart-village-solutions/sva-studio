@@ -1,0 +1,10 @@
+{
+  "prNumber": 2519,
+  "body": "App › Modules gets a Places page.",
+  "plugins": {
+    "poi": {
+      "version": "0.0.2",
+      "body": "Choose how the app shows opening times in the place view: whether it shows the “Open / Closed” status and whether it groups weekdays with identical times. The new rights “View app place settings” and “Edit app place settings” open the page; content rights for places do not."
+    }
+  }
+}

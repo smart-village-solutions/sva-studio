@@ -983,11 +983,29 @@ describe('Sidebar', () => {
     ).toBeNull();
   });
 
+  it('keeps Module selected on the places page for a user with both rights (#2190)', () => {
+    decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace', 'poi'],
+        permissionActions: ['application-workspace.settings.read', 'poi.appConfiguration.read'],
+      }),
+      route: '/app-configuration/modules/places',
+    });
+
+    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      screen.getByRole('link', { name: 'App-Konfiguration' }).getAttribute('aria-current')
+    ).toBeNull();
+  });
+
   it('hides App › Module without any module read right', () => {
+    // Only the shared settings are allowed; every app module (weather, places, …) is denied.
     decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
-      requirement.moduleId === 'weather'
-        ? { status: 'denied', reason: 'tenant_permission_missing' }
-        : { status: 'allowed', reason: 'allowed_by_permission' }
+      requirement.moduleId === 'application-workspace'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
     );
     renderSidebar({
       user: createSidebarUser({

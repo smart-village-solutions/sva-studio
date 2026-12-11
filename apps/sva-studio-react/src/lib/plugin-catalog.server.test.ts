@@ -112,6 +112,18 @@ describe('server plugin catalog', () => {
     expect(
       registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'weather')?.permissionIds
     ).toEqual(['weather.appConfiguration.read', 'weather.appConfiguration.update']);
+    // Places (#2190): the poi IAM contract carries its content rights and the app settings rights,
+    // so the additive permission sync (ADR-049) seeds both without touching existing roles.
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'poi')?.permissionIds
+    ).toEqual(
+      expect.arrayContaining([
+        'poi.read',
+        'poi.update',
+        'poi.appConfiguration.read',
+        'poi.appConfiguration.update',
+      ])
+    );
     expect(registry.pluginRegistry.get('app-translations')?.routes[0]?.path).toBe(
       '/plugins/app-translations'
     );

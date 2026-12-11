@@ -415,6 +415,45 @@ describe('App configuration module contract', () => {
     expect(execute).toHaveBeenCalledTimes(2);
   });
 
+  it('applies the places minimum versions in a variant from 4.0.0 to before 5.0.0 (#2190)', async () => {
+    const { execute, service } = setup();
+    const older = { ...record, version: '4.0.0', content: '{"settings":{}}' };
+    const variants = { staticContents: [older, { ...older, id: '5', version: '5.0.0' }] };
+    const places = (changes: object) => ({
+      id: record.id,
+      baselineRevision: 'r1',
+      baseline: {
+        placesOpenStatus: { state: 'missing' },
+        placesGroupOpeningTimes: { state: 'missing' },
+      } as const,
+      changes,
+    });
+    execute.mockResolvedValueOnce({ staticContent: older }).mockResolvedValueOnce(variants);
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        places({ placesGroupOpeningTimes: { set: false } }),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+    // The status takes effect from 4.0.1, so only partly: it is written.
+    let written = '';
+    execute
+      .mockResolvedValueOnce({ staticContent: older })
+      .mockResolvedValueOnce(variants)
+      .mockImplementationOnce(async ({ variables }: { variables: { content: string } }) => {
+        written = variables.content;
+        return { createOrUpdateStaticContent: { id: record.id } };
+      })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...older, revision: 'r2', content: written },
+      }));
+    expect(
+      await service.saveAppConfiguration(connection, places({ placesOpenStatus: { set: false } }), access)
+    ).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(written)).toEqual({ settings: { showOpeningTimes: false } });
+  });
+
   it('writes a field that takes effect only partly in the selected variant', async () => {
     const { execute, service } = setup();
     const newest = { ...weather, version: '4.0.0' };

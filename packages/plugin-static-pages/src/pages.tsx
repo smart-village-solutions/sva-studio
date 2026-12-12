@@ -1,4 +1,5 @@
 import { base, ReconciliationNotice } from './editor-controls.js';
+import { staticPagesPagination } from './descriptor.js';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   usePluginTranslation,
@@ -21,7 +22,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { VariantTable, type ListSearch } from './variant-table.js';
 import { list, type Variant, type Translator, type VersionFilter } from './static-pages-api.js';
 
-const pageSizes = [10, 25, 50] as const;
+const { pageSizeOptions: pageSizes, defaultPageSize } = staticPagesPagination;
 
 function readListSearch(search: Record<string, unknown>): ListSearch {
   const { q, version } = search;
@@ -193,7 +194,7 @@ export const StaticPagesList = () => {
   const rawSearch = useLocation({ select: (location): Record<string, unknown> => location.search });
   const navigate = useNavigate();
   const search = readListSearch(rawSearch);
-  const { q = '', version = 'all', pageSize = 25 } = search;
+  const { q = '', version = 'all', pageSize = defaultPageSize } = search;
   const updateSearch = (changes: ListSearch) =>
     void navigate({ to: base, search: { ...search, ...changes }, replace: true });
   const query = useStudioTableQuery(['static-pages'], list);

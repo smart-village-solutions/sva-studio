@@ -66,14 +66,17 @@ const isAllowed = (access: AppConfigurationAccess, name: string) => {
   return document !== undefined && access.documents.includes(document);
 };
 
-const project = ({ content, ...record }: Stored): AppConfigurationDocument => ({
-  ...record,
-  canCopy: canCopyAppConfigurationName(record.name),
-  fields:
-    content === null
-      ? null
-      : readAppConfigurationFields(content, appConfigurationDocumentOf(record.name) ?? record.name),
-});
+const project = ({ content, ...record }: Stored): AppConfigurationDocument => {
+  const document = appConfigurationDocumentOf(record.name);
+  return {
+    ...record,
+    canCopy: canCopyAppConfigurationName(record.name),
+    fields:
+      content === null || document === undefined
+        ? null
+        : readAppConfigurationFields(content, document),
+  };
+};
 
 /**
  * A change to a field that the selected variant's apps do not evaluate yet is rejected (module
@@ -138,7 +141,9 @@ const planSave = async (
 ): Promise<Planned> => {
   const entry = await read(input, config, data.id);
   if (!entry) return { result: { status: 'missing' } };
-  if (!isAllowed(access, entry.name)) return { result: foreignDocument };
+  if (!isAllowed(access, entry.name) || appConfigurationDocumentOf(entry.name) === undefined) {
+    return { result: foreignDocument };
+  }
   const document = project(entry);
   if (!document.fields || entry.content === null) return { result: { status: 'unsupported' } };
   const fields = document.fields;

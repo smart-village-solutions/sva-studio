@@ -357,6 +357,7 @@ describe('App configuration module contract', () => {
     expect(await service.getAppConfiguration(connection, voucher.id, all)).toMatchObject({
       id: voucher.id,
       name: voucher.name,
+      fields: null,
     });
     expect(
       await service.saveAppConfiguration(connection, { ...alerts, id: voucher.id }, all)

@@ -155,14 +155,14 @@ describe('RichTextHtmlEditor integration', () => {
     expect(normalizedHtml).not.toContain('data-unsupported');
   });
 
-  it('displays existing markup that the editor cannot preserve as read-only source', () => {
+  it('displays existing markup that the editor cannot preserve as editable source', () => {
     const initialValue = '<h1>Bestehende Überschrift</h1>';
     const onChange = vi.fn();
     render(<ControlledEditor preserveMarkup initialValue={initialValue} onChange={onChange} />);
 
     const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'HTML' });
     expect(source.value).toBe(initialValue);
-    expect(source.readOnly).toBe(true);
+    expect(source.readOnly).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
   });
 

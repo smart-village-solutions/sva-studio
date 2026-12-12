@@ -20,4 +20,6 @@ Der Mainserver bleibt führend für HTML, IDs und Varianten. Studio autorisiert 
 
 Bestätigte Ablehnungen lassen den Entwurf zur Korrektur offen. Studio zeigt an, wenn Mainserver die Änderung bestätigt hat, aber Studio die Zuordnung oder den Eintrag in der Historie nicht speichern konnte. In der Historie kann dadurch eine Lücke bleiben. Berechtigte Personen können eine neu angelegte, noch unzugeordnete Seite im Tab **Verwaltung** zuordnen.
 
-Wenn Studio vorhandenes HTML zur Bearbeitung gesperrt hat, kannst du den gespeicherten HTML-Quelltext einsehen. Eine Kopie lädt den aktuellen Mainserver-Stand als Vorlage. Mindest-App-Versionen müssen größer als null sein.
+Mit Bearbeitungsrecht kannst du den HTML-Quelltext direkt bearbeiten. Wenn der visuelle Editor den Code verändern würde, öffnet Studio die HTML-Ansicht und erklärt den Grund. Die visuelle Ansicht lässt sich wieder öffnen, sobald der Code kompatibel ist. Falls Studio beim Veröffentlichen Inhalte aus dem HTML entfernen müsste, meldet es den Fehler und erhält deinen Entwurf. Eine Kopie lädt den aktuellen Mainserver-Stand als Vorlage. Mindest-App-Versionen müssen größer als null sein.
+
+Geschützte Leerzeichen und Zeilenumbrüche aus dem alten CMS lassen sich im Editor weiterbearbeiten. Beim Speichern vereinheitlicht Studio deren HTML-Schreibweise und kann Text in Listeneinträgen in ein Absatz-Element einschließen.

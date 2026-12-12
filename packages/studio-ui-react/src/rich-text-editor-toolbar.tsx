@@ -62,6 +62,7 @@ type RichTextEditorToolbarProps = Readonly<{
   editor: Editor | null;
   mode: 'visual' | 'html';
   disabled: boolean;
+  visualModeDisabled: boolean;
   blockTypeOptions: readonly RichTextBlockTypeOption[];
   toolbarLabels: RichTextHtmlEditorToolbarLabels;
   activeFormat: RichTextBlockTypeValue;
@@ -185,6 +186,7 @@ export function RichTextEditorToolbar({
   editor,
   mode,
   disabled,
+  visualModeDisabled,
   blockTypeOptions,
   toolbarLabels,
   activeFormat,
@@ -246,6 +248,7 @@ export function RichTextEditorToolbar({
         <ToolbarButton
           label={String(toolbarLabels.htmlMode)}
           active={mode === 'html'}
+          disabled={mode === 'html' && visualModeDisabled}
           onClick={mode === 'html' ? showVisualMode : showHtmlMode}
         >
           <CodeXml className="h-4 w-4" />

@@ -12,6 +12,7 @@ export type RichTextHtmlEditorToolbarLabels = Readonly<{
   mode: string;
   visualMode: React.ReactNode;
   htmlMode: React.ReactNode;
+  visualModeUnavailable?: string;
   blockType: string;
   bulletList: React.ReactNode;
   orderedList: React.ReactNode;

@@ -99,8 +99,8 @@ async function read(
   return json({
     ...entry,
     variants,
-    canUpdate: update.ok && entry.canEditHtml,
-    canCopy: create.ok && update.ok && familyCanUpdate && entry.canEditHtml,
+    canUpdate: update.ok,
+    canCopy: create.ok && update.ok && familyCanUpdate && entry.canCopySource,
     canTransfer: transfer.ok,
     owner: familyOwnership?.owner ?? null,
     ownerDisplayName: familyOwnership?.ownerDisplayName ?? null,

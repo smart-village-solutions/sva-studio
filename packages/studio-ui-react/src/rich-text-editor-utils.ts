@@ -3,18 +3,24 @@ const createEmptyHtml = () => '<p></p>';
 export const normalizeEditorHtml = (value: string) =>
   value.trim().length > 0 ? value : createEmptyHtml();
 
-export const hasSameEditorMarkup = (
-  left: string,
-  right: string,
-  compareStructure = true
-): boolean => {
+export const hasSameEditorMarkup = (left: string, right: string): boolean => {
   if (left === right) return true;
-  if (!compareStructure) return false;
   // Compare parsed nodes in inert templates so serializer differences do not count as edits.
   const source = document.createElement('template');
   const rendered = document.createElement('template');
   source.innerHTML = left;
   rendered.innerHTML = right;
+  if (source.content.isEqualNode(rendered.content)) return true;
+
+  // The editor wraps bare list text in a paragraph. Preserve comparisons for
+  // list items with multiple blocks or meaningful paragraph attributes.
+  for (const content of [source.content, rendered.content]) {
+    for (const paragraph of content.querySelectorAll('li > p:only-child')) {
+      if (paragraph.attributes.length === 0 && paragraph.parentNode?.childNodes.length === 1) {
+        paragraph.replaceWith(...paragraph.childNodes);
+      }
+    }
+  }
   return source.content.isEqualNode(rendered.content);
 };
 

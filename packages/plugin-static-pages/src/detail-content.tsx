@@ -104,33 +104,24 @@ export function DetailContent({ page, variants, actions, pt }: Props) {
           />
         ) : null}
       </StudioDetailCard>
-      <PageText page={page} actions={actions} pt={pt} />
+      <PageText actions={actions} pt={pt} />
     </div>
   );
 }
 
-function PageText({ page, actions, pt }: Omit<Props, 'variants'>) {
+function PageText({ actions, pt }: Pick<Props, 'actions' | 'pt'>) {
   const { allowed, value, markDirty, setValue, freshContent } = actions;
   return (
     <StudioDetailCard title={pt('sections.editor')}>
-      {page.canEditHtml ? (
-        <Editor
-          value={value}
-          setValue={(next) => {
-            markDirty();
-            setValue(next);
-          }}
-          disabled={!allowed}
-          pt={pt}
-        />
-      ) : (
-        <>
-          <p role="status">{pt('outcome.unsupported')}</p>
-          <StudioField id="static-page-stored-source" label={pt('fields.htmlSource')}>
-            <Textarea id="static-page-stored-source" value={value} readOnly rows={8} />
-          </StudioField>
-        </>
-      )}
+      <Editor
+        value={value}
+        setValue={(next) => {
+          markDirty();
+          setValue(next);
+        }}
+        disabled={!allowed}
+        pt={pt}
+      />
       {freshContent !== undefined && freshContent !== value ? (
         <details className="space-y-3">
           <summary className="cursor-pointer text-sm">{pt('outcome.current')}</summary>

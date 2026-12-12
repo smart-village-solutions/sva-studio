@@ -48,7 +48,7 @@ type Html = z.output<typeof htmlSchema>;
 type Detail = Metadata & {
   content: string;
   fingerprint: string;
-  canEditHtml: boolean;
+  canCopySource: boolean;
 };
 type Outcome =
   | { status: 'saved'; page: Detail }
@@ -93,14 +93,22 @@ const fingerprint = (page: Html) =>
     .update(JSON.stringify([page.id, page.name, page.version, page.updatedAt, page.content]))
     .digest('hex');
 
+const preservesHtml = (source: string, safe: string) => {
+  // The legacy CMS stores these equivalent HTML spellings.
+  const normalized = source.replace(/&nbsp;/gu, '\u00a0').replace(/<(br|hr)\s*\/?>/gu, '<$1 />');
+  return safe === source || safe === normalized;
+};
+
 const present = (page: Html): Detail => {
   const { content, ...metadata } = page;
-  const safe = sanitizeRichTextHtml(content ?? '');
+  const source = content ?? '';
   return {
     ...metadata,
-    content: safe,
+    content: source,
     fingerprint: fingerprint(page),
-    canEditHtml: safe === (content ?? '') && nameSchema.safeParse(page.name).success,
+    canCopySource:
+      nameSchema.safeParse(page.name).success &&
+      preservesHtml(source, sanitizeRichTextHtml(source)),
   };
 };
 
@@ -157,9 +165,6 @@ export const createStaticPageService = (context: Context) => {
       if (!current) return { status: 'missing' };
       if (fingerprint(current) !== parsed.baseline) return { status: 'conflict' };
       if (parsed.action === 'delete') return remove(context, listAll, input, config, current.id);
-      if (!present(current).canEditHtml) {
-        return { status: 'unsupported' };
-      }
       return write(
         context,
         readAll,
@@ -181,6 +186,7 @@ async function write(
   id: string | undefined
 ): Promise<Outcome> {
   const content = sanitizeRichTextHtml(target.content);
+  if (!preservesHtml(target.content, content)) return { status: 'unsupported' };
   let responseId = id;
   let acknowledged = false;
   try {

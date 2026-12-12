@@ -10,7 +10,6 @@ const fixture = vi.hoisted(() => {
     version: '5.10',
     content: '<p>Teilnehmen</p>',
     fingerprint: 'fingerprint',
-    canEditHtml: true,
     canUpdate: true,
     canCopy: true,
     canTransfer: true,
@@ -180,7 +179,6 @@ afterEach(() => {
   fixture.locationState = {};
   fixture.canCreate = false;
   fixture.canRead = false;
-  fixture.detail.canEditHtml = true;
   fixture.detail.variants[1].canDelete = true;
   fixture.detail.canCopy = true;
   fixture.detail.historyId = 'core-ref';
@@ -360,6 +358,21 @@ it('offers a persistent readback action when an update has an unconfirmed outcom
   );
 });
 
+it('preserves the source draft when publishing unsupported HTML is rejected', async () => {
+  const fetchPage = vi.fn().mockResolvedValue(Response.json({ data: { status: 'unsupported' } }));
+  vi.stubGlobal('fetch', fetchPage);
+  render(<StaticPagesDetail />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'editor' });
+  const draft = '<p>Entwurf</p><table><tr><td>Text</td></tr></table>';
+  fireEvent.change(editor, { target: { value: draft } });
+  fireEvent.click(getButton('static-pages.actions.update'));
+
+  expect(await screen.findByText('static-pages.outcome.unsupported')).toBeTruthy();
+  expect(editor.value).toBe(draft);
+  expect(getButton('static-pages.actions.update')).toHaveProperty('disabled', false);
+  expect(fetchPage).toHaveBeenCalledTimes(1);
+});
+
 const getButton = (key: string) => screen.getAllByRole('button', { name: key })[0];
 const submit = () => fireEvent.click(getButton('static-pages.actions.publish'));
 const setName = (value: string) =>
@@ -445,16 +458,14 @@ it('normalizes and validates a new key and verifies an uncertain creation withou
   expect(fetchPage.mock.calls.map((call) => call[1].method)).toEqual(['POST', undefined]);
 });
 
-it('shows unsupported content as read-only HTML and displays empty history', () => {
-  fixture.detail.canEditHtml = false;
+it('keeps the editor available for a variant that cannot be copied and displays empty history', () => {
   fixture.detail.canCopy = false;
   fixture.detail.historyId = null;
   render(<StaticPagesDetail />);
-  expect(screen.queryByRole('textbox', { name: 'editor' })).toBeNull();
-  expect(screen.getByText('static-pages.outcome.unsupported')).toBeTruthy();
-  const storedSource = screen.getByRole('textbox', { name: 'static-pages.fields.htmlSource' });
-  expect(storedSource).toHaveProperty('readOnly', true);
-  expect(storedSource).toHaveProperty('value', fixture.detail.content);
+  expect(screen.getByRole('textbox', { name: 'editor' })).toHaveProperty(
+    'value',
+    fixture.detail.content
+  );
   fireEvent.click(getButton('static-pages.tab.history'));
   expect(screen.getByText('static-pages.emptyHistory')).toBeTruthy();
 });

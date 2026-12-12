@@ -43,6 +43,7 @@ export function Editor({
           mode: rt('editor.mode'),
           visualMode: rt('editor.visual'),
           htmlMode: rt('editor.html'),
+          visualModeUnavailable: rt('editor.visualUnavailable'),
           blockType: rt('editor.block'),
           bulletList: rt('editor.bullets'),
           orderedList: rt('editor.numbers'),

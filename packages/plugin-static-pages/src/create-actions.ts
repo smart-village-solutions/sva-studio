@@ -126,6 +126,7 @@ export function useCreateActions(source: Detail | undefined, pt: Translator) {
         void navigate({
           to: detailPath,
           params: { id: result.page.id },
+          search: true,
           state: (previous) =>
             addStudioCreatedSaveFeedback(
               { ...previous, staticPageReconciliation: result.reconciliationRequired },
@@ -150,6 +151,7 @@ export function useCreateActions(source: Detail | undefined, pt: Translator) {
       void navigate({
         to: detailPath,
         params: { id: match.id },
+        search: true,
         state: (previous) => ({ ...previous, staticPageReconciliation: true }),
       });
     } catch {

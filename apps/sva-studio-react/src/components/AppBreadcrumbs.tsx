@@ -19,12 +19,12 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
 
           return (
             <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-2">
-              {index > 0 ? (
-                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : null}
+              {index > 0 ? <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
               {item.href && !isLast ? (
                 <Link
                   to={item.href}
+                  search={item.href === '/admin/static-pages' ? true : undefined}
+                  state={item.href === '/admin/static-pages' ? (previous) => previous : undefined}
                   className="animate-breadcrumb-slide min-w-0 break-words transition-colors duration-200 hover:text-foreground"
                 >
                   {item.label}

@@ -25,13 +25,25 @@ Listen- und Tabellen-Seiten folgen einer festen Hierarchie. Das Ziel ist, dass N
 4. optionale Primäraktion auf Seitenkopfebene
 5. optionale primäre Tab-Navigation für gleichrangige Fachbereiche
 6. aktives Tabpanel oder direkter Listenbereich
-7. Bereichsüberschrift als `H2` im aktiven Arbeitsbereich
-8. kurze Bereichsbeschreibung
-9. Toolbar oder Action-Bar des Listenbereichs
+7. Bereichsüberschrift als `H2` im aktiven Tabpanel oder eigenständig benannten Arbeitsbereich
+8. kurze Bereichsbeschreibung zur `H2`
+9. Toolbar oder Action-Bar, wenn der Listenbereich Aktionen oder Steuerung anbietet
 10. Tabelle oder Liste
 11. Pagination mit Ergebniskontext und Page-Size-Auswahl
 
-Wenn eine Seite keine Tabs benötigt, entfällt nur der Schritt zwischen Seitenkopf und Arbeitsbereich. Die restliche Struktur bleibt gleich.
+Bei einer Seite mit genau einer Liste entfallen Tabs. Der Seitenkopf kann auch den direkten Listenbereich einordnen, wenn Seitentitel und Beschreibung bereits dieselben Informationen vermitteln.
+
+## Flächen der Listenarbeitsfläche
+
+| Fläche | Wann sie vorgesehen ist | Aufgabe |
+| --- | --- | --- |
+| Arbeitsbereichskopf | Für jedes Listen-Tabpanel und für eigenständig benannte Arbeitsbereiche | Die aktuelle Liste mit Überschrift und Beschreibung einordnen. Auf einer Seite mit genau einer Liste kann der Seitenkopf diese Einordnung übernehmen. |
+| Aktionsleiste | Oberhalb der Datensätze, sobald der Bereich eine Listenaktion oder Steuerung anbietet | Links auf die Auswahl wirken, in der Mitte Suche und Filter bedienen, rechts Datensätze anlegen oder hinzufügen. |
+| Ergebnisfläche | Für jede Liste | Datensätze und den Einstieg in deren Detailansichten zeigen. Dieselbe Fläche trägt den Ladezustand, die leere Liste, den Zustand ohne Filtertreffer oder den Ladefehler. |
+| Ergebnisabschluss | Unterhalb der Ergebnisfläche | Umfang der Ergebnisse sichtbar machen und über Seitengröße und Seitennavigation durch die Ergebnisse führen. |
+| Zeilenaktionen | Wenn Aktionen für einen einzelnen Datensatz verfügbar sind | Wiederkehrende datensatzbezogene Aktionen am jeweiligen Eintrag anbieten. Die fachliche Hauptspalte führt zur Detailseite. |
+
+Der [Flächenstandard für Übersichts- und Detailseiten](./studio-uebersichts-und-detailseiten-standard.md#flächen-und-ihre-aufgaben) beschreibt den gemeinsamen Rahmen für Shell, Seitenkopf und Navigation.
 
 ## Referenzmuster für Plugin-Workspaces
 
@@ -90,7 +102,7 @@ Die Bereichsbeschreibung ist knapp zu halten. Sie ersetzt keine Inline-Hilfen un
 
 ### Action-Bar oberhalb der Tabelle
 
-Oberhalb jeder Tabelle liegt eine einheitliche Action-Bar. Für andere Plugins ist folgendes Drei-Zonen-Muster verbindlich:
+Wenn eine Tabelle Aktionen oder Listensteuerung anbietet, liegt ihre Action-Bar oberhalb der Tabelle. Für die Action-Bar gilt das gemeinsame Drei-Zonen-Muster:
 
 1. links: Bulk-Aktionen
 2. Mitte: Filter, Suche und sekundäre Workspace-Steuerung
@@ -197,7 +209,7 @@ Wenn andere Plugin-Seiten auf dieses Muster gebracht werden, ist die Zielstruktu
 3. ein globaler Beschreibungssatz
 4. primäre Bereichs-Tabs, falls mehrere gleichrangige Workspaces existieren
 5. pro aktivem Tabpanel eine `H2` plus Bereichsbeschreibung
-6. pro Tabpanel genau ein konsistenter Listen- oder Arbeitsflächenkopf
+6. pro Listenbereich mit Aktionen oder Steuerung genau eine konsistente Aktionsleiste
 7. tab-spezifische Primäraktion im Workspace
 8. Tabelle oder Liste
 9. Pagination und Ergebniskontext

@@ -26,9 +26,9 @@ export function Editor({
   const rt = usePluginTranslation('static-pages');
   return (
     <section className="space-y-2" aria-labelledby="static-page-content-label">
-      <h2 id="static-page-content-label" className="text-sm font-medium">
+      <p id="static-page-content-label" className="text-sm font-medium">
         {pt('fields.body')}
-      </h2>
+      </p>
       <RichTextHtmlEditor
         id="static-page-content"
         labelId="static-page-content-label"
@@ -102,9 +102,11 @@ export function Preview({ html, pt }: { html: string; pt: Translator }) {
   );
 }
 
-export const Back = ({ pt }: { pt: Translator }) => (
+export const Back = ({ pt, cancel = false }: { pt: Translator; cancel?: boolean }) => (
   <Button asChild variant="secondary">
-    <Link to={base}>{pt('actions.back')}</Link>
+    <Link to={base} search={true} state={(previous) => previous}>
+      {pt(cancel ? 'actions.cancel' : 'actions.back')}
+    </Link>
   </Button>
 );
 

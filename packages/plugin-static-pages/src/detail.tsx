@@ -1,7 +1,10 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { fetchIamContentHistory, usePluginTranslation } from '@sva/plugin-sdk';
 import {
+  Button,
+  StudioConfirmDialog,
   StudioContentHistory,
+  StudioDetailCard,
   StudioDetailPageTemplate,
   StudioDetailTabs,
   StudioEmptyState,
@@ -59,6 +62,7 @@ function usePageDeletion(
     else
       void navigate({
         to: base,
+        search: true,
         ignoreBlocker: true,
         state: (previous) => ({ ...previous, staticPageReconciliation: reconciliationRequired }),
       });
@@ -69,6 +73,7 @@ function usePageDeletion(
 function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }) {
   const pt = usePluginTranslation('static-pages');
   const [tab, setTab] = useState<Tab>('content');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const actions = useDetailActions(page, onReload);
   const { allowed, dirty, pending, saveStatus, status, checkCurrent, publish } = actions;
   const variants = [...page.variants].sort(byNewestVersion);
@@ -77,7 +82,20 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
     <StudioDetailPageTemplate
       title={page.name}
       description={versionLabel(page.version, pt)}
-      actions={<Back pt={pt} />}
+      actions={
+        dirty ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => setConfirmDiscard(true)}
+          >
+            {pt('actions.cancel')}
+          </Button>
+        ) : (
+          <Back pt={pt} />
+        )
+      }
       primaryAction={
         page.canUpdate && tab === 'content' ? (
           <StudioSaveButton
@@ -90,6 +108,18 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
         ) : undefined
       }
     >
+      <StudioConfirmDialog
+        open={confirmDiscard}
+        title={pt('discard.title')}
+        description={pt('discard.description')}
+        confirmLabel={pt('discard.confirm')}
+        cancelLabel={pt('discard.continue')}
+        onConfirm={() => {
+          actions.discard();
+          setConfirmDiscard(false);
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
       <ReconciliationNotice pt={pt} />
       {deletePendingMetadata ? (
         <PublishResult status="reconciliation" pending={false} pt={pt} />
@@ -113,6 +143,7 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
             icon: 'content',
             label: pt('tab.content'),
             title: pt('tab.content'),
+            description: pt('tab.contentDescription'),
             panel: <DetailContent page={page} variants={variants} actions={actions} pt={pt} />,
           },
           {
@@ -120,6 +151,7 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
             icon: 'settings',
             label: pt('tab.management'),
             title: pt('tab.management'),
+            description: pt('tab.managementDescription'),
             panel: (
               <StaticPagesManagement
                 page={page}
@@ -135,7 +167,12 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
             icon: 'history',
             label: pt('tab.history'),
             title: pt('tab.history'),
-            panel: <DetailHistory id={page.historyId} label={pt('emptyHistory')} />,
+            description: pt('tab.historyDescription'),
+            panel: (
+              <StudioDetailCard title={pt('sections.history')}>
+                <DetailHistory id={page.historyId} label={pt('emptyHistory')} />
+              </StudioDetailCard>
+            ),
           },
         ]}
       />

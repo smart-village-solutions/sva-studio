@@ -44,6 +44,8 @@ Neue implementierungsnahe Dokumentation wird hier abgelegt. Betriebsanleitungen 
 
 Die Patterns beschreiben wiederkehrende Aufgaben und den Ablauf über mehrere Ansichten oder Zustände hinweg. Sie dienen als Gestaltungsleitlinien für Studio und seine Plugins.
 
+Der [Flächenstandard](./studio-uebersichts-und-detailseiten-standard.md#flächen-und-ihre-aufgaben) beschreibt, welche Bereiche Übersichts-, Anlage- und Detailseiten brauchen und welche Aufgaben diese Bereiche übernehmen.
+
 | Aufgabe | Pattern |
 | --- | --- |
 | Einen Datensatz prüfen oder bearbeiten und zur Liste zurückkehren | [Vom Datensatz in der Liste zur Detailseite und zurück](./studio-uebersichts-und-detailseiten-standard.md#vom-datensatz-in-der-liste-zur-detailseite-und-zurück) |

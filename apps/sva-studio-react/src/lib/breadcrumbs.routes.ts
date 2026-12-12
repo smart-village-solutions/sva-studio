@@ -82,6 +82,26 @@ export const breadcrumbRoutes: ReadonlyArray<
     build: () => [overviewBreadcrumb(), { label: t('content.page.title') }],
   },
   {
+    pattern: /^\/admin\/static-pages$/,
+    build: () => [overviewBreadcrumb(), { label: t('static-pages.navigation.title') }],
+  },
+  {
+    pattern: /^\/admin\/static-pages\/new$/,
+    build: () => [
+      overviewBreadcrumb(),
+      { href: '/admin/static-pages', label: t('static-pages.navigation.title') },
+      { label: t('static-pages.actions.create') },
+    ],
+  },
+  {
+    pattern: /^\/admin\/static-pages\/[^/]+$/,
+    build: () => [
+      overviewBreadcrumb(),
+      { href: '/admin/static-pages', label: t('static-pages.navigation.title') },
+      { label: t('static-pages.actions.edit') },
+    ],
+  },
+  {
     pattern: /^\/admin\/news\/new$/,
     build: () => contentEditorBreadcrumbs(t('news.editor.createTitle')),
   },

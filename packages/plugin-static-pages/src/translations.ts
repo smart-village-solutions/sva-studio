@@ -8,6 +8,31 @@ export const translations = {
         content: 'Inhalt',
         management: 'Verwaltung',
         history: 'Historie',
+        contentDescription: 'Hier bearbeitest und veröffentlichst du die ausgewählte Variante.',
+        managementDescription: 'Inhaberschaft und verfügbare Varianten der gesamten Seite.',
+        historyDescription:
+          'Veröffentlichungen, Löschungen und Inhaberwechsel für die gesamte Seite.',
+      },
+      sections: {
+        variant: 'Seitenvariante',
+        editor: 'Text und Vorschau',
+        variants: 'Verfügbare Varianten',
+        history: 'Vorgänge der Seite',
+      },
+      discard: {
+        title: 'Änderungen verwerfen?',
+        description: 'Der zuletzt veröffentlichte Stand wird im Editor wieder angezeigt.',
+        confirm: 'Änderungen verwerfen',
+        continue: 'Weiter bearbeiten',
+      },
+      list: {
+        description: 'Verwalte die öffentlichen Inhaltsseiten und ihre Varianten.',
+        noMatches: 'Keine Varianten entsprechen der Suche oder dem Filter.',
+        pageSize: 'Einträge pro Seite',
+        pagination: 'Seitennavigation',
+        results: '{{from}} bis {{to}} von {{total}} Ergebnissen',
+        previous: 'Vorherige Seite',
+        next: 'Nächste Seite',
       },
       emptyHistory: 'Für diese Seite sind noch keine Studio-Vorgänge verzeichnet.',
       create: {
@@ -98,6 +123,7 @@ export const translations = {
         delete: 'Statische Seiten löschen',
       },
       actions: {
+        cancel: 'Abbrechen',
         publishing: 'Wird veröffentlicht …',
         published: 'Veröffentlicht',
         back: 'Zurück zur Übersicht',
@@ -129,6 +155,30 @@ export const translations = {
         content: 'Content',
         management: 'Management',
         history: 'History',
+        contentDescription: 'Edit and publish the selected variant here.',
+        managementDescription: 'Ownership and available variants for the entire page.',
+        historyDescription: 'Publications, deletions, and ownership changes for the entire page.',
+      },
+      sections: {
+        variant: 'Page variant',
+        editor: 'Text and preview',
+        variants: 'Available variants',
+        history: 'Page activity',
+      },
+      discard: {
+        title: 'Discard changes?',
+        description: 'The editor will show the last published version.',
+        confirm: 'Discard changes',
+        continue: 'Keep editing',
+      },
+      list: {
+        description: 'Manage public content pages and their variants.',
+        noMatches: 'No variants match the search or filter.',
+        pageSize: 'Items per page',
+        pagination: 'Pagination',
+        results: '{{from}} to {{to}} of {{total}} results',
+        previous: 'Previous page',
+        next: 'Next page',
       },
       emptyHistory: 'No Studio actions have been recorded for this page yet.',
       create: {
@@ -219,6 +269,7 @@ export const translations = {
         delete: 'Delete static pages',
       },
       actions: {
+        cancel: 'Cancel',
         publishing: 'Publishing…',
         published: 'Published',
         back: 'Back to list',

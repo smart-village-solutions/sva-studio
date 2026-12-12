@@ -20,6 +20,7 @@ function useDetailSaveFeedback(id: string) {
     void navigate({
       to: detailPath,
       params: { id },
+      search: true,
       replace: true,
       state: (previous) => removeStudioSaveFeedback(previous),
     });
@@ -33,6 +34,7 @@ function useVariantNavigation() {
     void navigate({
       to: detailPath,
       params: { id },
+      search: true,
       ignoreBlocker: true,
       state: (previous) => ({ ...previous, staticPageReconciliation: reconciliationRequired }),
     });
@@ -46,6 +48,7 @@ export function useDetailActions(page: Detail, onReload: () => void) {
     markSaved,
     markFailed,
     markDirty,
+    reset,
   } = useDetailSaveFeedback(page.id);
   const [value, setValue] = useState(page.content);
   const [baseline, setBaseline] = useState(page.fingerprint);
@@ -53,10 +56,18 @@ export function useDetailActions(page: Detail, onReload: () => void) {
   const [savedValue, setSavedValue] = useState(page.content);
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<string>();
+  const [variantTarget, setVariantTarget] = useState<string | null>(null);
   const dirty = savedValue !== value;
   const allowed = page.canUpdate && status !== 'unconfirmed' && !pending;
   const go = useVariantNavigation();
-  useStudioEditorLeaveGuard({ enabled: true, hasUnsavedChanges: dirty });
+  const discard = () => {
+    setVariantTarget(null);
+    setValue(savedValue);
+    setFreshContent(undefined);
+    reset();
+    if (status !== 'unconfirmed') setStatus(undefined);
+  };
+  useStudioEditorLeaveGuard({ enabled: true, hasUnsavedChanges: dirty, onDiscard: discard });
   const publish = async (after?: string) => {
     if (!allowed || !dirty) return;
     const operationId = beginSaving();
@@ -69,6 +80,7 @@ export function useDetailActions(page: Detail, onReload: () => void) {
       setStatus(result.status);
       if (result.status === 'saved') {
         markSaved(operationId);
+        setVariantTarget(null);
         setSavedValue(result.page.content);
         setValue(result.page.content);
         setBaseline(result.page.fingerprint);
@@ -107,6 +119,9 @@ export function useDetailActions(page: Detail, onReload: () => void) {
     pending,
     status,
     dirty,
+    discard,
+    variantTarget,
+    setVariantTarget,
     allowed,
     saveStatus,
     markDirty,

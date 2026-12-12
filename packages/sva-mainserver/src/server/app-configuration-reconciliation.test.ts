@@ -220,7 +220,7 @@ describe('Weather fields', () => {
     const duplicate = weather.replace('"showAlerts":false', '"showAlerts":false,"showAlerts":true');
     expect(save(duplicate, { weatherAlerts: { set: true } })).toEqual({ status: 'unsupported' });
     // A duplicate key elsewhere leaves the other fields readable and writable.
-    const unrelated = weather.replace('{', '{"foo":1,"foo":2,');
+    const unrelated = `{"foo":1,"foo":2,${weather.slice(1)}`;
     expect(read(unrelated).weatherAlerts).toEqual(read(weather).weatherAlerts);
     expect(
       content(save(unrelated, { weatherAlerts: { set: true } })).settings.weather.showAlerts

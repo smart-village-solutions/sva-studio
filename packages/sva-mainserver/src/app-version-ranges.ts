@@ -2,7 +2,7 @@ import type { AppConfigurationRecord } from './app-configuration.js';
 
 // Mirrors RubyGems `Gem::Version`, which the Mainserver uses to pick the variant for an app.
 const gemVersionPattern =
-  /^\s*(?:[0-9]+(?:\.[0-9a-zA-Z]+)*(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?\s*$/;
+  /^[0-9]+(?:\.[0-9a-zA-Z]+)*(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 type Segment = number | string;
 
@@ -33,7 +33,10 @@ const compareSegments = (left: Segment, right: Segment) => {
   return left < right ? -1 : 1;
 };
 
-export const isGemVersion = (version: string): boolean => gemVersionPattern.test(version);
+export const isGemVersion = (version: string): boolean => {
+  const trimmedVersion = version.trim();
+  return trimmedVersion === '' || gemVersionPattern.test(trimmedVersion);
+};
 
 export const compareGemVersions = (left: string, right: string): -1 | 0 | 1 => {
   const lhs = canonicalSegments(left);

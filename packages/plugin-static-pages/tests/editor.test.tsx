@@ -29,6 +29,7 @@ const fixture = vi.hoisted(() => {
         { ...page, canDelete: true },
       ],
     },
+    listRows: undefined as (typeof page)[] | undefined,
     navigate: vi.fn(),
     refetch: vi.fn(),
     queryState: 'ready',
@@ -162,7 +163,7 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
   useStudioTableQuery: (key: string[]) => ({
     state: fixture.queryState,
     error: fixture.queryError,
-    data: key.length === 1 ? fixture.detail.variants : fixture.detail,
+    data: key.length === 1 ? (fixture.listRows ?? fixture.detail.variants) : fixture.detail,
     refetch: fixture.refetch,
   }),
 }));
@@ -184,6 +185,8 @@ afterEach(() => {
   fixture.detail.canCopy = true;
   fixture.detail.historyId = 'core-ref';
   fixture.search = {};
+  fixture.listRows = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -490,6 +493,50 @@ it('keeps filters in the list URL and passes the current context to detail links
   fixture.search = secondSearch;
   view.rerender(<StaticPagesList />);
   expect(screen.getByText('static-pages.list.noMatches')).toBeTruthy();
+});
+
+it('clamps a stale page, resets the page size and opens the next page through the URL', () => {
+  fixture.listRows = Array.from({ length: 11 }, (_, index) => ({
+    ...fixture.detail,
+    id: String(index + 1),
+    name: `Seite ${index + 1}`,
+  }));
+  fixture.search = { page: 99, pageSize: 10 };
+  const view = render(<StaticPagesList />);
+  expect(screen.getAllByRole('row')).toHaveLength(2);
+  expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
+  expect(getButton('static-pages.list.next')).toHaveProperty('disabled', true);
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'static-pages.list.pageSize' }), {
+    target: { value: '25' },
+  });
+  expect(fixture.navigate.mock.lastCall?.[0].search).toMatchObject({
+    pageSize: 25,
+    page: undefined,
+  });
+
+  fixture.search = { page: -1, pageSize: 10 };
+  view.rerender(<StaticPagesList />);
+  expect(within(screen.getByRole('table')).queryByRole('link', { name: 'Seite 11' })).toBeNull();
+  fireEvent.click(getButton('static-pages.list.next'));
+  expect(fixture.navigate.mock.lastCall?.[0].search).toMatchObject({ pageSize: 10, page: 2 });
+  fixture.search = fixture.navigate.mock.lastCall?.[0].search;
+  view.rerender(<StaticPagesList />);
+  expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
+});
+
+it('returns focus to the visible matching variant link when returning to the list', async () => {
+  fixture.locationState = { staticPagesReturnFocus: '11' };
+  const rect = new DOMRect();
+  vi.spyOn(HTMLAnchorElement.prototype, 'getClientRects').mockReturnValue(
+    Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) })
+  );
+  render(<StaticPagesList />);
+  const link = screen
+    .getAllByRole('link', { name: 'mitmachen' })
+    .find((row) => row.getAttribute('href') === '/admin/static-pages/11');
+  expect(link).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(link));
 });
 
 it('shows the fallback before deleting the active variant', async () => {

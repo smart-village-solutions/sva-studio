@@ -32,6 +32,7 @@ import {
 export { enqueueProjectionWork } from './iam-content-list-projection-sync-worker.server.js';
 
 const DURABLE_CREDENTIAL_ERROR_COOLDOWN_MS = 15 * 60 * 1000;
+const RECONCILIATION_RETRY_COOLDOWN_MS = 60_000;
 const projectionRegistrations = new WeakMap<Promise<Response | null>, Promise<boolean>>();
 const durableCredentialErrorCodes = new Set([
   'mainserver_credentials_missing',
@@ -200,10 +201,16 @@ export const isProjectionRefreshDue = (input: {
   const { trigger } = input.options;
   const elapsedSinceFailure = (input.nowMs ?? Date.now()) - Date.parse(lastFailedAt ?? '');
   if (
-    (trigger === 'reconciliation' || trigger === 'scheduler') &&
-    isIncompleteProjectionReason(lastErrorCode) &&
-    elapsedSinceFailure < MAINSERVER_PROJECTION_FRESHNESS_MS
-  ) return false;
+    lastErrorCode &&
+    (trigger === 'reconciliation' || trigger === 'scheduler')
+  ) {
+    const retryDelay = isIncompleteProjectionReason(lastErrorCode)
+      ? MAINSERVER_PROJECTION_FRESHNESS_MS
+      : trigger === 'reconciliation'
+        ? RECONCILIATION_RETRY_COOLDOWN_MS
+        : undefined;
+    if (retryDelay !== undefined && elapsedSinceFailure < retryDelay) return false;
+  }
   if (
     trigger !== 'manual' &&
     isDurableCredentialErrorCode(lastErrorCode) &&

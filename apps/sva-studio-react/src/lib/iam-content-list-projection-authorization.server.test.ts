@@ -712,6 +712,7 @@ describe('content projection authorization and blocking', () => {
     });
     const response = await listProjectedContents(ctx, query);
 
+    expect(state.listSvaMainserverNews).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: {

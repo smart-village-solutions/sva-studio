@@ -58,7 +58,7 @@ test.describe('events and POI plugins', () => {
 
     const row = page.getByRole('link', { name: /Standort 26/ });
     for (const back of [
-      page.getByRole('link', { name: /^(Zurück|Back)$/ }),
+      page.getByRole('link', { name: /^(Zurück zur Liste|Back to list)$/ }),
       page
         .getByRole('navigation', { name: /Brotkrumen-Navigation|Breadcrumb navigation/ })
         .getByRole('link', { name: /^(Inhalte|Content)$/ }),

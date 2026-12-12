@@ -1,3 +1,4 @@
+import type { SvaMainserverPoiItem } from '@sva/sva-mainserver';
 import { describe, expect, it, vi } from 'vitest';
 
 import { mapPoiItem } from './iam-content-list-mainserver.js';
@@ -464,7 +465,7 @@ describe('targeted content projection mutations', () => {
       dataProvider: { id: 'provider-target', name: 'Zielaccount' },
       createdAt: '2026-06-20T10:00:00.000Z',
       updatedAt: '2026-06-21T10:00:00.000Z',
-    } satisfies Parameters<typeof mapPoiItem>[0];
+    } satisfies SvaMainserverPoiItem;
     state.getSvaMainserverPoi.mockResolvedValue(poi);
     state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
       dataProviderId: 'provider-target',

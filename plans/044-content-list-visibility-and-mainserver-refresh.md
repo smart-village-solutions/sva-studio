@@ -71,9 +71,9 @@ Der vorhandene Transferpfad kann die Projektion des ausführenden Kontos wiederh
 - [x] Zu hohe Seitennummern erst bei endgültiger Trefferzahl korrigieren, den Standort-Rückweg zur Ursprungsliste führen und einen ausstehenden Standortabruf im Abfallmodul als Ladezustand anzeigen.
 - [x] Zurückgestellte Transfers über den bestehenden lokalen Nachlauf ausführen und die Listenstände zusammen mit der Projektionsbereinigung invalidieren.
 - [ ] Die Sichtbarkeitsabnahme über Suche, Detail und ungefilterte Liste mit drei Konten sowie einen zurückgestellten Transfer mit konkurrierendem Abgleich durchgängig prüfen.
-- [ ] Den Rückweg aus dem Standortdetail im Browser einschließlich Tastaturfokus abnehmen.
+- [x] Den Rückweg aus dem Standortdetail über Detail-Link und Breadcrumb im lokalen Chromium-Test einschließlich Filter, Sortierung, Seite und Tastaturfokus geprüft.
 
-Die lokale Implementierung ist mit gezielten Tests und dem Server-Runtime-Gate geprüft. Der Browserfall für den Rückweg ist im vorhandenen Playwright-Szenario ergänzt. Der lokale Testserver antwortete beim Anmeldestart mit HTTP 500, bevor der Browserfall ausgeführt werden konnte. Die Sichtbarkeits- und Rollout-Abnahmen bleiben offen.
+Die lokale Implementierung ist mit gezielten Tests und dem Server-Runtime-Gate geprüft. Der Browserfall für den Rückweg besteht mit der lokalen Mock-Anmeldung im vorhandenen Playwright-Szenario. Die Sichtbarkeits- und Rollout-Abnahmen mit realen Zugängen bleiben offen.
 
 Der gezielte Server-Test lässt eine ältere Mainserver-Seite erst nach dem Inhaberwechsel antworten. Die ursprüngliche Kontoliste bleibt leer und das unabhängig berechtigte dritte Konto sieht den Standort nach seinem eigenen Abgleich wieder. Ein separater Test prüft den zurückgestellten Journal-Nachlauf mit Quell- und Zielzugang. Beide Nachweise verwenden Testdoubles für Mainserver und Persistenz. Die durchgängige Sichtbarkeitsabnahme mit realen Zugängen steht weiterhin aus.
 

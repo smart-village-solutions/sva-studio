@@ -164,6 +164,7 @@ vi.mock('@sva/plugin-categories', async (importOriginal) => ({
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useLocation: () => ({ state: locationState }),
+  useRouterState: () => true,
   useSearch: () => searchState,
   Link: ({
     children,

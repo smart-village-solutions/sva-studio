@@ -8,7 +8,7 @@ import {
   StudioPersistentActionResult,
   readStudioContentListReturn,
 } from '@sva/studio-ui-react';
-import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import React from 'react';
 
 import { Alert, AlertDescription } from '../../components/ui/alert';
@@ -67,8 +67,14 @@ export const ContentListPage = ({
   principalControl,
 }: ContentListPageProps) => {
   const navigate = useNavigate();
-  const returnOrigin = readStudioContentListReturn(useLocation().state);
-  const lastFocusedOrigin = React.useRef<typeof returnOrigin>(undefined);
+  const { state: locationState } = useLocation();
+  const returnOrigin = readStudioContentListReturn(locationState);
+  const returnEntry = locationState.__TSR_key;
+  const lastFocusedEntry = React.useRef<string | undefined>(undefined);
+  const routeSettled = useRouterState({
+    select: ({ status, location, resolvedLocation }) =>
+      status === 'idle' && location.href === resolvedLocation?.href,
+  });
   const search = useSearch({ strict: false }) as RouteSearchState;
   const auth = useAuth();
   const contentAccessApi = useContentAccess();
@@ -201,14 +207,20 @@ export const ContentListPage = ({
     [navigate]
   );
   React.useEffect(() => {
-    if (!returnOrigin || returnOrigin === lastFocusedOrigin.current) return;
-    const rowLink = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-content-list-row]')
-    ).find((element) => element.dataset.contentListRow === returnOrigin.rowId);
-    if (!rowLink) return;
-    lastFocusedOrigin.current = returnOrigin;
-    rowLink.focus();
-  }, [registeredContents, returnOrigin]);
+    if (!routeSettled || !returnOrigin || !returnEntry || returnEntry === lastFocusedEntry.current) {
+      return;
+    }
+    // The shell focuses the main landmark when the new route commits.
+    const frame = globalThis.requestAnimationFrame(() => {
+      const rowLink = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-content-list-row]')
+      ).find((element) => element.dataset.contentListRow === returnOrigin.rowId);
+      if (!rowLink) return;
+      rowLink.focus();
+      if (document.activeElement === rowLink) lastFocusedEntry.current = returnEntry;
+    });
+    return () => globalThis.cancelAnimationFrame(frame);
+  }, [registeredContents, returnEntry, returnOrigin, routeSettled]);
   const { pagination } = contentsApi;
   const finalPageCount = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
   React.useEffect(() => {

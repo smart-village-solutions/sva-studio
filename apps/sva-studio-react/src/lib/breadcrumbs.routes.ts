@@ -63,19 +63,11 @@ export const breadcrumbRoutes: ReadonlyArray<
   },
   {
     pattern: /^\/admin\/content\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('content.typePicker.title') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('content.typePicker.title')),
   },
   {
     pattern: /^\/admin\/content\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('content.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('content.editor.editTitle')),
   },
   {
     pattern: /^\/admin\/content$/,

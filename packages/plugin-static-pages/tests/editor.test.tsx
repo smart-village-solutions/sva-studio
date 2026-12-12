@@ -204,16 +204,24 @@ describe('static page detail editor', () => {
     expect(screen.getByText('history-host')).toBeTruthy();
   });
 
-  it('discards the draft in place only after confirmation', () => {
+  it('discards the draft in place only after confirmation and restores focus', async () => {
     render(<StaticPagesDetail />);
     const editor = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'editor' });
     fireEvent.change(editor(), { target: { value: 'Entwurf' } });
     fireEvent.click(getButton('static-pages.actions.cancel'));
     fireEvent.click(getButton('static-pages.discard.continue'));
     expect(editor().value).toBe('Entwurf');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(getButton('static-pages.actions.cancel'))
+    );
     fireEvent.click(getButton('static-pages.actions.cancel'));
     fireEvent.click(getButton('static-pages.discard.confirm'));
     expect(editor().value).toBe(fixture.detail.content);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('link', { name: 'static-pages.actions.back' })
+      )
+    );
     expect(fixture.navigate).not.toHaveBeenCalled();
   });
 
@@ -298,6 +306,29 @@ describe('static page overview and creation', () => {
     );
     expect(register.mock.lastCall?.[0]()).toBe(false);
   });
+});
+
+it('retains conflict recovery on discard and loads the current content without a new draft', async () => {
+  const latest = { ...fixture.detail, content: '<p>Aktueller Stand</p>', fingerprint: 'latest' };
+  const fetchPage = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: { status: 'conflict' } }))
+    .mockResolvedValueOnce(Response.json({ data: latest }));
+  vi.stubGlobal('fetch', fetchPage);
+  render(<StaticPagesDetail />);
+  const editor = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'editor' });
+  fireEvent.change(editor(), { target: { value: 'Entwurf' } });
+  fireEvent.click(getButton('static-pages.actions.update'));
+  expect(await screen.findByText('static-pages.outcome.conflict')).toBeTruthy();
+
+  fireEvent.click(getButton('static-pages.actions.cancel'));
+  fireEvent.click(getButton('static-pages.discard.confirm'));
+  expect(editor().value).toBe(fixture.detail.content);
+  expect(screen.getByText('static-pages.outcome.conflict')).toBeTruthy();
+  fireEvent.click(getButton('static-pages.actions.refresh'));
+  await waitFor(() => expect(editor().value).toBe(latest.content));
+  expect(screen.queryByRole('button', { name: 'static-pages.actions.cancel' })).toBeNull();
+  expect(fetchPage).toHaveBeenCalledTimes(2);
 });
 
 it('offers a persistent readback action when an update has an unconfirmed outcome', async () => {

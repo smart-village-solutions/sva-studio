@@ -2,7 +2,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { fetchIamContentHistory, usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
-  StudioConfirmDialog,
+  StudioDestructiveActionDialog,
   StudioContentHistory,
   StudioDetailCard,
   StudioDetailPageTemplate,
@@ -13,7 +13,7 @@ import {
   StudioSaveButton,
   useStudioTableQuery,
 } from '@sva/studio-ui-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StaticPagesManagement } from './management.js';
 import {
   Back,
@@ -73,7 +73,6 @@ function usePageDeletion(
 function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }) {
   const pt = usePluginTranslation('static-pages');
   const [tab, setTab] = useState<Tab>('content');
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const actions = useDetailActions(page, onReload);
   const { allowed, dirty, pending, saveStatus, status, checkCurrent, publish } = actions;
   const variants = [...page.variants].sort(byNewestVersion);
@@ -82,20 +81,7 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
     <StudioDetailPageTemplate
       title={page.name}
       description={versionLabel(page.version, pt)}
-      actions={
-        dirty ? (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={pending}
-            onClick={() => setConfirmDiscard(true)}
-          >
-            {pt('actions.cancel')}
-          </Button>
-        ) : (
-          <Back pt={pt} />
-        )
-      }
+      actions={<DetailNavigation actions={actions} pt={pt} />}
       primaryAction={
         page.canUpdate && tab === 'content' ? (
           <StudioSaveButton
@@ -108,18 +94,6 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
         ) : undefined
       }
     >
-      <StudioConfirmDialog
-        open={confirmDiscard}
-        title={pt('discard.title')}
-        description={pt('discard.description')}
-        confirmLabel={pt('discard.confirm')}
-        cancelLabel={pt('discard.continue')}
-        onConfirm={() => {
-          actions.discard();
-          setConfirmDiscard(false);
-        }}
-        onCancel={() => setConfirmDiscard(false)}
-      />
       <ReconciliationNotice pt={pt} />
       {deletePendingMetadata ? (
         <PublishResult status="reconciliation" pending={false} pt={pt} />
@@ -132,51 +106,128 @@ function LoadedEditor({ page, onReload }: { page: Detail; onReload: () => void }
           status === 'conflict' || status === 'unconfirmed' ? () => void checkCurrent() : undefined
         }
       />
-      <StudioDetailTabs<Tab>
-        ariaLabel={pt('tab.label')}
-        mobileSelectLabel={pt('tab.label')}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          {
-            id: 'content',
-            icon: 'content',
-            label: pt('tab.content'),
-            title: pt('tab.content'),
-            description: pt('tab.contentDescription'),
-            panel: <DetailContent page={page} variants={variants} actions={actions} pt={pt} />,
-          },
-          {
-            id: 'management',
-            icon: 'settings',
-            label: pt('tab.management'),
-            title: pt('tab.management'),
-            description: pt('tab.managementDescription'),
-            panel: (
-              <StaticPagesManagement
-                page={page}
-                variants={variants}
-                onReload={onReload}
-                pt={pt}
-                onDeleted={onDeleted}
-              />
-            ),
-          },
-          {
-            id: 'history',
-            icon: 'history',
-            label: pt('tab.history'),
-            title: pt('tab.history'),
-            description: pt('tab.historyDescription'),
-            panel: (
-              <StudioDetailCard title={pt('sections.history')}>
-                <DetailHistory id={page.historyId} label={pt('emptyHistory')} />
-              </StudioDetailCard>
-            ),
-          },
-        ]}
+      <DetailTabs
+        tab={tab}
+        setTab={setTab}
+        page={page}
+        variants={variants}
+        actions={actions}
+        pt={pt}
+        onReload={onReload}
+        onDeleted={onDeleted}
       />
     </StudioDetailPageTemplate>
+  );
+}
+
+function DetailNavigation({
+  actions,
+  pt,
+}: {
+  actions: ReturnType<typeof useDetailActions>;
+  pt: ReturnType<typeof usePluginTranslation>;
+}) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const backRef = useRef<HTMLAnchorElement>(null);
+  return (
+    <>
+      {actions.dirty ? (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={actions.pending}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setConfirmDiscard(true);
+          }}
+        >
+          {pt('actions.cancel')}
+        </Button>
+      ) : (
+        <Back pt={pt} focusRef={backRef} />
+      )}
+      <StudioDestructiveActionDialog
+        open={confirmDiscard}
+        title={pt('discard.title')}
+        description={pt('discard.description')}
+        confirmLabel={pt('discard.confirm')}
+        pendingLabel={pt('discard.confirm')}
+        cancelLabel={pt('discard.continue')}
+        fallbackFocusRef={backRef}
+        onConfirm={() => {
+          actions.discard();
+          setConfirmDiscard(false);
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
+    </>
+  );
+}
+
+function DetailTabs({
+  tab,
+  setTab,
+  page,
+  variants,
+  actions,
+  pt,
+  onReload,
+  onDeleted,
+}: {
+  tab: Tab;
+  setTab: (tab: Tab) => void;
+  page: Detail;
+  variants: Detail['variants'];
+  actions: ReturnType<typeof useDetailActions>;
+  pt: ReturnType<typeof usePluginTranslation>;
+  onReload: () => void;
+  onDeleted: (id: string, reconciliationRequired?: boolean) => void;
+}) {
+  return (
+    <StudioDetailTabs<Tab>
+      ariaLabel={pt('tab.label')}
+      mobileSelectLabel={pt('tab.label')}
+      value={tab}
+      onValueChange={setTab}
+      tabs={[
+        {
+          id: 'content',
+          icon: 'content',
+          label: pt('tab.content'),
+          title: pt('tab.content'),
+          description: pt('tab.contentDescription'),
+          panel: <DetailContent page={page} variants={variants} actions={actions} pt={pt} />,
+        },
+        {
+          id: 'management',
+          icon: 'settings',
+          label: pt('tab.management'),
+          title: pt('tab.management'),
+          description: pt('tab.managementDescription'),
+          panel: (
+            <StaticPagesManagement
+              page={page}
+              variants={variants}
+              onReload={onReload}
+              pt={pt}
+              onDeleted={onDeleted}
+            />
+          ),
+        },
+        {
+          id: 'history',
+          icon: 'history',
+          label: pt('tab.history'),
+          title: pt('tab.history'),
+          description: pt('tab.historyDescription'),
+          panel: (
+            <StudioDetailCard title={pt('sections.history')}>
+              <DetailHistory id={page.historyId} label={pt('emptyHistory')} />
+            </StudioDetailCard>
+          ),
+        },
+      ]}
+    />
   );
 }
 

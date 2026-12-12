@@ -50,13 +50,9 @@ export function DetailContent({ page, variants, actions, pt }: Props) {
   const {
     allowed,
     dirty,
-    freshContent,
     go,
-    markDirty,
     pending,
     publish,
-    setValue,
-    value,
     variantTarget: openId,
     setVariantTarget: setOpenId,
   } = actions;
@@ -108,28 +104,35 @@ export function DetailContent({ page, variants, actions, pt }: Props) {
           />
         ) : null}
       </StudioDetailCard>
-      <StudioDetailCard title={pt('sections.editor')}>
-        {page.canEditHtml ? (
-          <Editor
-            value={value}
-            setValue={(next) => {
-              markDirty();
-              setValue(next);
-            }}
-            disabled={!allowed}
-            pt={pt}
-          />
-        ) : (
-          <p role="status">{pt('outcome.unsupported')}</p>
-        )}
-        <Preview html={value} pt={pt} />
-        {freshContent !== undefined && freshContent !== value ? (
-          <details>
-            <summary className="cursor-pointer text-sm">{pt('outcome.current')}</summary>
-            <Preview html={freshContent} pt={pt} />
-          </details>
-        ) : null}
-      </StudioDetailCard>
+      <PageText page={page} actions={actions} pt={pt} />
     </div>
+  );
+}
+
+function PageText({ page, actions, pt }: Omit<Props, 'variants'>) {
+  const { allowed, value, markDirty, setValue, freshContent } = actions;
+  return (
+    <StudioDetailCard title={pt('sections.editor')}>
+      {page.canEditHtml ? (
+        <Editor
+          value={value}
+          setValue={(next) => {
+            markDirty();
+            setValue(next);
+          }}
+          disabled={!allowed}
+          pt={pt}
+        />
+      ) : (
+        <p role="status">{pt('outcome.unsupported')}</p>
+      )}
+      <Preview html={value} pt={pt} />
+      {freshContent !== undefined && freshContent !== value ? (
+        <details>
+          <summary className="cursor-pointer text-sm">{pt('outcome.current')}</summary>
+          <Preview html={freshContent} pt={pt} />
+        </details>
+      ) : null}
+    </StudioDetailCard>
   );
 }

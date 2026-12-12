@@ -6,7 +6,7 @@ import {
   StudioErrorState,
   StudioPersistentActionResult,
 } from '@sva/studio-ui-react';
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { request, type Translator } from './static-pages-api.js';
 
 export const base = '/admin/static-pages' as const;
@@ -102,9 +102,17 @@ export function Preview({ html, pt }: { html: string; pt: Translator }) {
   );
 }
 
-export const Back = ({ pt, cancel = false }: { pt: Translator; cancel?: boolean }) => (
+export const Back = ({
+  pt,
+  cancel = false,
+  focusRef,
+}: {
+  pt: Translator;
+  cancel?: boolean;
+  focusRef?: Ref<HTMLAnchorElement>;
+}) => (
   <Button asChild variant="secondary">
-    <Link to={base} search={true} state={(previous) => previous}>
+    <Link ref={focusRef} to={base} search={true} state={(previous) => previous}>
       {pt(cancel ? 'actions.cancel' : 'actions.back')}
     </Link>
   </Button>

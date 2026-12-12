@@ -34,6 +34,13 @@ export type Result =
 export type Translator = ReturnType<typeof usePluginTranslation>;
 export type VersionFilter = 'all' | 'standard' | 'versioned';
 
+export type ListSearch = {
+  q?: string;
+  version?: VersionFilter;
+  page?: number;
+  pageSize?: number;
+};
+
 class StaticPageHttpError extends Error {
   constructor(readonly status: number) {
     super('static_pages_request_failed');

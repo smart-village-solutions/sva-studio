@@ -999,22 +999,34 @@ it.each(['language', 'credential', 'generation', 'binding'])(
   }
 );
 
-it.each(['disconnect', 'deadline'])(
-  'discards provider results after %s and propagates the abort signal',
-  async (reason) => {
-    vi.useFakeTimers();
+it.each([
+  ['disconnect', 'resolve', 'translation_request_aborted'],
+  ['disconnect', 'reject', 'translation_request_aborted'],
+  ['deadline', 'resolve', 'translation_timeout'],
+  ['deadline', 'reject', 'translation_timeout'],
+])(
+  'classifies a %s when the provider promise settles with %s',
+  async (reason, outcome, expectedReason) => {
     const controller = new AbortController();
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
     state.translate.mockImplementation(async (_provider, _target, _values, signal: AbortSignal) => {
-      if (reason === 'disconnect') controller.abort();
-      else await vi.advanceTimersByTimeAsync(35000);
+      (reason === 'disconnect' ? controller : deadline).abort();
       expect(signal.aborted).toBe(true);
+      if (outcome === 'reject') throw new Error('deepl_unavailable');
       return ['News', '<p>Hello</p>'];
     });
     const response = await appTranslationServiceHandler(
       new Request(request(), { signal: controller.signal })
     );
+    expect(timeout).toHaveBeenCalledWith(35000);
+    timeout.mockRestore();
     expect(response.status).toBe(503);
-    expect(await response.json()).not.toHaveProperty('entries');
+    expect(await response.json()).toMatchObject({ error: 'service_unavailable', retryable: true });
+    expect(state.warn).toHaveBeenCalledWith(
+      'app_translation.service_unavailable',
+      expect.objectContaining({ reason_code: expectedReason })
+    );
   }
 );
 

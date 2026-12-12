@@ -133,6 +133,34 @@ const readAccess = async (
 
 type TranslationServiceAccess = NonNullable<Awaited<ReturnType<typeof readAccess>>>;
 
+const translateForService = async (
+  input: TranslationServiceInput,
+  access: TranslationServiceAccess,
+  requestSignal: AbortSignal,
+  correlation: Record<string, unknown>
+) => {
+  const deadline = AbortSignal.timeout(35000);
+  const signal = AbortSignal.any([requestSignal, deadline]);
+  const replyAborted = () =>
+    replyUnavailable(
+      correlation,
+      signal.reason === deadline.reason ? 'translation_timeout' : 'translation_request_aborted'
+    );
+  try {
+    const translated =
+      input.profileId === 'static-html-v1'
+        ? await translateStaticHtml(access.translate, input.entries[0].text, signal)
+        : await access.translate(
+            input.entries.map((entry) => entry.text),
+            signal
+          );
+    return signal.aborted ? replyAborted() : translated;
+  } catch (error) {
+    if (signal.aborted && !translationFailureIsTerminal(error)) return replyAborted();
+    throw error;
+  }
+};
+
 const accessUnchanged = (
   current: TranslationServiceAccess | null,
   access: TranslationServiceAccess
@@ -222,19 +250,8 @@ export const appTranslationServiceHandler = async (request: Request): Promise<Re
     if (!(await dispatch.claim(access.pin)))
       return replyUnavailable(correlation, 'translation_dispatch_claim_conflict');
     failureReason = 'translation_provider_failed';
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(35000)]);
-    const translated =
-      input.profileId === 'static-html-v1'
-        ? await translateStaticHtml(access.translate, input.entries[0].text, signal)
-        : await access.translate(
-            input.entries.map((entry) => entry.text),
-            signal
-          );
-    if (signal.aborted)
-      return replyUnavailable(
-        correlation,
-        request.signal.aborted ? 'translation_request_aborted' : 'translation_timeout'
-      );
+    const translated = await translateForService(input, access, request.signal, correlation);
+    if (translated instanceof Response) return translated;
     if (typeof identity.exp === 'number' && identity.exp * 1000 <= Date.now())
       return reply(401, {
         ...correlation,

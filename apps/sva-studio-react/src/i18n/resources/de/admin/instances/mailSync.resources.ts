@@ -4,6 +4,8 @@ export const mailSyncInstancesAdminDEResources = {
   title: 'Vorlagenabgleich mit Keycloak',
   blocked:
     'Studio gleicht die Einladungsvorlage beim nächsten Versand automatisch mit Keycloak ab.',
+  sendFailed:
+    'Die Einladung wurde nicht gesendet, weil der Abgleich der Vorlage mit Keycloak fehlgeschlagen ist.',
   compare: 'Studio und Keycloak vergleichen',
   studio: 'Gespeicherter Studio-Stand',
   keycloak: 'Aktueller Keycloak-Stand',

@@ -1604,7 +1604,10 @@ describe('UserEditPage', () => {
   });
 
   it.each([
-    ['invitation_template_not_synchronized', 'Studio gleicht die Einladungsvorlage beim nächsten Versand automatisch mit Keycloak ab.'],
+    [
+      'invitation_template_not_synchronized',
+      'Die Einladung wurde nicht gesendet, weil der Abgleich der Vorlage mit Keycloak fehlgeschlagen ist.',
+    ],
     ['invalid_request', 'Die Nutzeraktion konnte nicht abgeschlossen werden.'],
     ['forbidden', 'Unzureichende Berechtigungen für diese Nutzeraktion.'],
     [

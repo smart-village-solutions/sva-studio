@@ -4,6 +4,8 @@ export const mailSyncInstancesAdminENResources = {
   title: 'Keycloak template synchronization',
   blocked:
     'Studio automatically synchronizes the invitation template with Keycloak on the next send.',
+  sendFailed:
+    'The invitation was not sent because the template could not be synchronized with Keycloak.',
   compare: 'Compare Studio and Keycloak',
   studio: 'Saved Studio version',
   keycloak: 'Current Keycloak version',

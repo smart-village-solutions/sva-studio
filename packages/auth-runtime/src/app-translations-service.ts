@@ -60,6 +60,22 @@ const replyUnavailable = (
   return reply(503, { ...correlation, error: 'service_unavailable', retryable: true });
 };
 
+const replyToTranslationFailure = (
+  correlation: Record<string, unknown>,
+  reason: string,
+  error: unknown
+) => {
+  if (translationFailureIsTerminal(error))
+    return reply(502, { ...correlation, error: 'translation_failed', retryable: false });
+  const providerErrorCode =
+    reason === 'translation_provider_failed' &&
+    error instanceof Error &&
+    safeProviderErrorCodes.has(error.message)
+      ? error.message
+      : undefined;
+  return replyUnavailable(correlation, reason, providerErrorCode);
+};
+
 const readAccess = async (
   instanceId: string,
   targetLocale: TranslationServiceInput['targetLocale'],
@@ -154,7 +170,7 @@ const authenticateTranslation = async (
   return { binding: binding.data, identity };
 };
 
-export const appTranslationServiceHandler = async (request: Request): Promise<Response> => {
+const readTranslationRequest = async (request: Request) => {
   if (request.method !== 'POST')
     return reply(405, { error: 'method_not_allowed', retryable: false });
   const token = readBearerToken(request);
@@ -167,7 +183,13 @@ export const appTranslationServiceHandler = async (request: Request): Promise<Re
   const parsed = translationServiceRequestSchema.safeParse(body.data);
   if (!parsed.success)
     return reply(400, { error: 'invalid_translation_request', retryable: false });
-  const input = parsed.data;
+  return { input: parsed.data, token };
+};
+
+export const appTranslationServiceHandler = async (request: Request): Promise<Response> => {
+  const parsed = await readTranslationRequest(request);
+  if (parsed instanceof Response) return parsed;
+  const { input, token } = parsed;
   const correlation = {
     schemaVersion: 1,
     requestId: input.requestId,
@@ -234,14 +256,6 @@ export const appTranslationServiceHandler = async (request: Request): Promise<Re
       throw new Error('deepl_invalid_response');
     return reply(200, result);
   } catch (error) {
-    if (translationFailureIsTerminal(error))
-      return reply(502, { ...correlation, error: 'translation_failed', retryable: false });
-    const providerErrorCode =
-      failureReason === 'translation_provider_failed' &&
-      error instanceof Error &&
-      safeProviderErrorCodes.has(error.message)
-        ? error.message
-        : undefined;
-    return replyUnavailable(correlation, failureReason, providerErrorCode);
+    return replyToTranslationFailure(correlation, failureReason, error);
   }
 };

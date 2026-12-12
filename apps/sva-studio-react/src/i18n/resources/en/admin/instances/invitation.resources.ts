@@ -6,6 +6,8 @@ export const invitationInstancesAdminENResources = {
     'Keycloak continues to create the secure password link and send the email. Only the instance-specific copy is edited here.',
   serverDescription:
     'This template applies to every instance without custom copy. Keycloak still creates the secure password link and sends the email.',
+  keycloakDraftHint:
+    'Invitations use the Keycloak default. The fields and preview show a Studio draft. Saving makes this draft your custom template.',
   source: 'Template in use: {{source}}',
   sources: {
     instance: 'Instance template',

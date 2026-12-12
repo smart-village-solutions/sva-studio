@@ -6,6 +6,8 @@ export const invitationInstancesAdminDEResources = {
     'Keycloak erzeugt weiterhin den sicheren Passwortlink und versendet die E-Mail. Hier pflegen Sie nur den instanzbezogenen Text.',
   serverDescription:
     'Diese Vorlage gilt für alle Instanzen ohne eigenen Text. Keycloak erzeugt weiterhin den sicheren Passwortlink und versendet die E-Mail.',
+  keycloakDraftHint:
+    'Für den Versand gilt der Keycloak-Standard. Die Felder und die Vorschau zeigen einen Studio-Entwurf. Speichern aktiviert diesen Entwurf als eigene Vorlage.',
   source: 'Verwendete Vorlage: {{source}}',
   sources: {
     instance: 'Instanzvorlage',

@@ -160,6 +160,22 @@ describe('Weather page', () => {
     ).toBeTruthy();
   });
 
+  it.each([' https://wasser.example.org ', '   '])(
+    'saves alerts without changing an untouched stored address %j or its key',
+    async (url) => {
+      state.documents['4'] = documentFor('4', 'r1', {
+        waterTemperatureUrl: { state: 'value', value: url },
+      });
+      state.save.mockResolvedValue({ ok: true, data: { status: 'unconfirmed' } });
+      renderPage();
+      const toggle = await alertsSwitch();
+      expect(saveButton()).toBeNull();
+      fireEvent.click(toggle);
+      clickSave();
+      await waitFor(() => expect(lastChanges()).toEqual({ weatherAlerts: { set: true } }));
+    }
+  );
+
   it('removes address and key together when the address is cleared', async () => {
     state.save.mockResolvedValue({ ok: true, data: { status: 'unconfirmed' } });
     renderPage();

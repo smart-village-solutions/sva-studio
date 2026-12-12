@@ -1,3 +1,5 @@
+import { appConfigurationPlacesDEResources } from './app-configuration-places.resources';
+
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationDEResources = {
   createVariant: 'Neue Variante anlegen',
@@ -71,7 +73,10 @@ export const appConfigurationDEResources = {
     'Ein vorhandener Wert oder sein übergeordnetes Objekt hat einen anderen Typ. Die Vorschau verändert diesen Bestand nicht.',
   null: 'Leer (null)',
   common: {
+    on: 'An',
+    off: 'Aus',
     notSet: 'Nicht festgelegt',
+    notSetYet: 'Noch nicht festgelegt.',
     notSetInline: 'nicht festgelegt',
     missingFile:
       'Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.',
@@ -149,6 +154,10 @@ export const appConfigurationDEResources = {
       title: 'Wetter',
       description: 'Unwetterwarnungen und Wassertemperatur',
     },
+    poi: {
+      title: 'Orte',
+      description: 'Einstellungen für Orte und Karte',
+    },
   },
   versions: {
     label: 'App-Version',
@@ -213,7 +222,6 @@ export const appConfigurationDEResources = {
       label: 'Unwetterwarnungen anzeigen',
       help: 'Zeigt amtliche Warnungen von OpenWeatherMap oben auf der Wetter-Seite.',
       helpOff: 'Ausgeschaltet zeigt die App keine Warnungen.',
-      notSet: 'Noch nicht festgelegt.',
       notSetDefault: 'Ohne Angabe gilt: keine Warnungen.',
       notSetAction: 'Erst das Einschalten oder Ausschalten legt den Wert fest.',
     },
@@ -270,7 +278,6 @@ export const appConfigurationDEResources = {
       conflictSecretMainserver: '{{state}}, möglicherweise geändert (der Wert wird nie angezeigt)',
       conflictSecretHelp: 'Meinen neuen Schlüssel speichern oder den im Mainserver behalten',
     },
-    on: 'An',
-    off: 'Aus',
   },
+  places: appConfigurationPlacesDEResources,
 } as const;

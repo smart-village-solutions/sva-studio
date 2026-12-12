@@ -165,6 +165,15 @@ Seit Dezember 2026 bearbeiten Modulseiten unter **Anwendungen → App → Module
 | Adresse des Messdienstes | `settings.waterTemperature.serverUrl` | wirkt ab App 3.0.0; beginnt mit `https://`, ohne Benutzername und Passwort, ohne Leerzeichen, Steuerzeichen und `\`, höchstens 2048 Zeichen |
 | Zugangsschlüssel | `settings.waterTemperature.authSecret` | wirkt ab App 3.0.0; wird nie angezeigt; Leeren der Adresse entfernt ihn mit; ist er nicht lesbar (z. B. eine Zahl), lässt sich die Adresse erst nach seiner Korrektur im Mainserver ändern |
 
+Das Modul Orte (Plugin `poi`, Rechte `poi.appConfiguration.read` und `poi.appConfiguration.update`) bearbeitet die Darstellung der Öffnungszeiten in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Status „Geöffnet / Geschlossen“ anzeigen | `settings.showOpeningTimes` | wirkt ab App 4.0.1; ohne Wert zeigt die App den Status, bei `null` blendet sie ihn aus |
+| Gleiche Öffnungszeiten zusammenfassen | `settings.openingTimes.groupByWeekday` | wirkt ab App 5.0.0; ohne Wert und bei `null` fasst die App zusammen; fehlt `settings.openingTimes`, legt Studio das Objekt beim ersten Speichern an |
+
+Die Orte-Seite schreibt nur `true` oder `false`, nie `null`, und entfernt keinen der beiden Schlüssel. Andere Werte (z. B. `1` oder `"false"`) und ein `settings.openingTimes`, das kein Objekt ist, zeigt sie schreibgeschützt als nicht unterstützt an.
+
 Die Modulseiten wählen die Variante über den Gültigkeitsbereich der App-Versionen: Eine Variante mit Version `v` gilt für Apps ab `v` bis vor der nächsthöheren Version, die unversionierte Variante für Apps vor der niedrigsten Version und für Apps ohne Versionsangabe. Versionsnummern werden wie `Gem::Version` verglichen; doppelte Nummern sind schreibgeschützt. Ohne Auswahl gilt die neueste Variante, ältere Varianten müssen ausdrücklich freigeschaltet werden. Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
 
 ## Code-Einstiegspunkte

@@ -198,7 +198,7 @@ function VersionNotice({
 }
 
 type Loaded =
-  | { status: 'idle' | 'loading' | 'error' | 'missing' }
+  | { status: 'idle' | 'loading' | 'error' | 'missing' | 'unreadable' }
   | { status: 'rejected'; reason: string }
   | { status: 'ready'; document: AppConfigurationDocument };
 
@@ -229,7 +229,8 @@ export function useSelectedDocument(version: AppVersionSelection) {
         if (data === undefined || Array.isArray(data)) return setLoaded({ status: 'error' });
         if (data === null) return setLoaded({ status: 'missing' });
         if ('status' in data) return setLoaded({ status: 'rejected', reason: data.reason });
-        setLoaded(data.fields ? { status: 'ready', document: data } : { status: 'missing' });
+        // A file that is no readable JSON object has no fields (module contract, decision 9).
+        setLoaded(data.fields ? { status: 'ready', document: data } : { status: 'unreadable' });
       })
       .catch(() => active && setLoaded({ status: 'error' }));
     return () => {
@@ -291,16 +292,30 @@ export function VariantDifference({
 }) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  // Closing removes the focused close button: focus goes back to the trigger.
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
   const differing = others.filter(
     (other) => comparable(other.fields[field]) !== comparable(current[field])
   );
   if (differing.length === 0) return null;
   return (
-    <div className="space-y-2">
+    <div
+      className="space-y-2"
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') close();
+      }}
+    >
       <Button
+        ref={trigger}
         type="button"
         variant="tertiary"
         size="sm"
+        // Wraps on narrow screens instead of running past the card (390 px).
+        className="max-w-full justify-start whitespace-normal text-left"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
@@ -324,7 +339,7 @@ export function VariantDifference({
               </li>
             ))}
           </ul>
-          <Button type="button" variant="tertiary" size="sm" onClick={() => setOpen(false)}>
+          <Button type="button" variant="tertiary" size="sm" onClick={close}>
             {text('versions.close')}
           </Button>
         </div>

@@ -95,3 +95,17 @@ export function StudioEditSurface({ children, footer, className }: StudioEditSur
     </div>
   );
 }
+
+export type StudioInsetPanelProps = Readonly<{
+  children: React.ReactNode;
+  className?: string;
+}>;
+
+/** Grey inset surface of a detail area; also the panel of `StudioDetailTabs`. */
+export function StudioInsetPanel({ children, className }: StudioInsetPanelProps) {
+  return (
+    <div className={cn('space-y-4 rounded-lg border border-border-subtle bg-surface-inset p-4 sm:p-6', className)}>
+      {children}
+    </div>
+  );
+}

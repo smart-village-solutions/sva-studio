@@ -68,6 +68,25 @@ describe('App modules overview', () => {
     expect(screen.queryByRole('button', { name: 'Diese Version bearbeiten' })).toBeNull();
   });
 
+  it('shows the places tile in the content group for places readers only (#2190)', () => {
+    state.allowed.add('poi.appConfiguration.read');
+    renderPage();
+    expect(screen.getByRole('heading', { level: 2, name: 'Inhalte (1)' })).toBeTruthy();
+    const tile = screen.getByRole('link', { name: /Orte/ });
+    expect(tile.getAttribute('href')).toBe('/app-configuration/modules/places');
+    expect(tile.textContent).toContain('Einstellungen für Orte und Karte');
+    expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^Alltag und Service/ })).toBeNull();
+  });
+
+  it('does not show the places tile for content or App-Konfiguration rights alone', () => {
+    for (const action of ['poi.read', 'poi.update', 'application-workspace.settings.read'])
+      state.allowed.add(action);
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Orte/ })).toBeNull();
+    expect(screen.getByText('Kein App-Modul verfügbar')).toBeTruthy();
+  });
+
   it('shows only the loading state until the rights are known', () => {
     state.snapshot = 'loading';
     state.allowed.add('weather.appConfiguration.read');

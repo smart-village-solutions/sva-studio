@@ -11,7 +11,10 @@ import { page, type UiRouteDefinition } from './app-route-definitions.js';
  * them (module contract, decision 4). The app test `app-configuration-access.test.ts` names the
  * same list from the field register; change both together.
  */
-const appModuleReadPermissions = ['weather.appConfiguration.read'] as const;
+const appModuleReadPermissions = [
+  'weather.appConfiguration.read',
+  'poi.appConfiguration.read',
+] as const;
 
 export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
   {
@@ -44,6 +47,14 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     requiredModuleIds: ['app', 'weather'],
     requiredPermissions: ['weather.appConfiguration.read'],
     documentation: page('mobile-app.modules.weather', 'detail'),
+  },
+  {
+    binding: 'appModulePlaces',
+    path: uiRoutePaths.appModulePlaces,
+    guard: 'account',
+    requiredModuleIds: ['app', 'poi'],
+    requiredPermissions: ['poi.appConfiguration.read'],
+    documentation: page('mobile-app.modules.places', 'detail'),
   },
   {
     binding: 'adminAppTranslations',

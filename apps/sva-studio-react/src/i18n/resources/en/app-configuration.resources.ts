@@ -1,3 +1,5 @@
+import { appConfigurationPlacesENResources } from './app-configuration-places.resources';
+
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationENResources = {
   createVariant: 'Create variant',
@@ -70,7 +72,10 @@ export const appConfigurationENResources = {
     'An existing value or its parent object has a different type. The preview does not change the stored configuration.',
   null: 'Empty (null)',
   common: {
+    on: 'On',
+    off: 'Off',
     notSet: 'Not set',
+    notSetYet: 'Not set yet.',
     notSetInline: 'not set',
     missingFile:
       'These settings do not exist for this app yet. The SVS team creates them in the Mainserver.',
@@ -147,6 +152,10 @@ export const appConfigurationENResources = {
       title: 'Weather',
       description: 'Severe weather warnings and water temperature',
     },
+    poi: {
+      title: 'Places',
+      description: 'Settings for places and the map',
+    },
   },
   versions: {
     label: 'App version',
@@ -208,7 +217,6 @@ export const appConfigurationENResources = {
       label: 'Show severe weather warnings',
       help: 'Shows official warnings from OpenWeatherMap at the top of the weather page.',
       helpOff: 'When switched off, the app shows no warnings.',
-      notSet: 'Not set yet.',
       notSetDefault: 'Without a value: no warnings.',
       notSetAction: 'Only switching it on or off sets the value.',
     },
@@ -263,7 +271,6 @@ export const appConfigurationENResources = {
       conflictSecretMainserver: '{{state}}, possibly changed (the value is never shown)',
       conflictSecretHelp: 'Save my new key or keep the one in the Mainserver',
     },
-    on: 'On',
-    off: 'Off',
   },
+  places: appConfigurationPlacesENResources,
 } as const;

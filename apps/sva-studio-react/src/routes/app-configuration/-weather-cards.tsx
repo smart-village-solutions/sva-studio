@@ -2,56 +2,31 @@ import React from 'react';
 import {
   Badge,
   Button,
-  Card,
   Input,
   StudioConfirmDialog,
   StudioField,
   StudioNotice,
   StudioStatusBadge,
-  StudioSwitch,
 } from '@sva/studio-ui-react';
 import { appConfigurationRegister } from '@sva/sva-mainserver/app-configuration';
 import type { AppConfigurationFields } from '@sva/sva-mainserver';
 import { text } from './-module-page';
+import { effectHelp, FormCard, SwitchRow, type Effect } from './-module-fields';
 import type { Draft, Errors, SecretDraft } from './-weather-draft';
 
-type Effect = 'none' | 'partial' | 'full';
-
-function FormCard({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className="space-y-4 p-4 sm:p-6">
-      <h2 className="text-base font-semibold leading-6 text-foreground">{title}</h2>
-      <p className="text-sm text-muted-foreground">{description}</p>
-      {children}
-    </Card>
-  );
-}
-
-const alertsDescription = (value: boolean | undefined, effect: Effect, unsupported: boolean) => {
-  if (unsupported) return text('unsupportedHelp');
-  const full = effect === 'full';
-  const fromVersion = full
-    ? []
-    : [text('common.fromAppVersion', { version: appConfigurationRegister.weatherAlerts.minAppVersion ?? '' })];
-  const lines =
+/** Apps before 4.0.2 always show warnings; only full effect has the "no warnings" default. */
+const alertsHelp = (value: boolean | undefined, effect: Effect) =>
+  effectHelp(
+    effect,
+    appConfigurationRegister.weatherAlerts.minAppVersion,
     value === undefined
       ? [
-          text('weather.alerts.notSet'),
-          // Apps before 4.0.2 always show warnings; only full effect has the "no warnings" default.
-          ...(full ? [text('weather.alerts.notSetDefault')] : []),
+          text('common.notSetYet'),
+          { appDefault: text('weather.alerts.notSetDefault') },
           text('weather.alerts.notSetAction'),
         ]
-      : [text('weather.alerts.help'), ...(full ? [text('weather.alerts.helpOff')] : [])];
-  return [...lines, ...fromVersion].join(' ');
-};
+      : [text('weather.alerts.help'), { appDefault: text('weather.alerts.helpOff') }]
+  );
 
 export function AlertsCard({
   value,
@@ -68,39 +43,17 @@ export function AlertsCard({
   difference: React.ReactNode;
   onChange: (value: boolean) => void;
 }) {
-  const id = React.useId();
-  const unsupported = field?.state === 'unsupported';
   return (
     <FormCard title={text('weather.alerts.tab')} description={text('weather.alerts.description')}>
-      <div className="flex items-start gap-4">
-        <StudioSwitch
-          id={`${id}-switch`}
-          checked={value ?? false}
-          disabled={!editable}
-          aria-describedby={`${id}-help`}
-          onCheckedChange={onChange}
-        />
-        <div className="min-w-0 flex-1 space-y-1 pt-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* A label, so a click on the title toggles the switch too. */}
-            <label
-              htmlFor={`${id}-switch`}
-              className={`text-base font-semibold text-foreground${editable ? ' cursor-pointer' : ''}`}
-            >
-              {text('weather.alerts.label')}
-            </label>
-            {value === undefined && (
-              <Badge variant="secondary">
-                {unsupported ? text('unsupported') : text('common.notSet')}
-              </Badge>
-            )}
-          </div>
-          <p id={`${id}-help`} className="text-sm text-muted-foreground">
-            {alertsDescription(value, effect, unsupported)}
-          </p>
-          {difference}
-        </div>
-      </div>
+      <SwitchRow
+        label={text('weather.alerts.label')}
+        help={alertsHelp(value, effect)}
+        value={value}
+        stored={field}
+        editable={editable}
+        difference={difference}
+        onChange={onChange}
+      />
     </FormCard>
   );
 }
@@ -129,10 +82,6 @@ export function WaterCard({
   onChange: (next: Partial<Draft>) => void;
 }) {
   const id = React.useId();
-  const fromVersion =
-    effect === 'full'
-      ? ''
-      : ` ${text('common.fromAppVersion', { version: appConfigurationRegister.waterTemperatureUrl.minAppVersion ?? '' })}`;
   const urlError = errors.waterTemperatureUrl;
   return (
     <FormCard title={text('weather.water.tab')} description={text('weather.water.description')}>
@@ -142,7 +91,9 @@ export function WaterCard({
         description={
           fields.waterTemperatureUrl?.state === 'unsupported'
             ? text('unsupportedHelp')
-            : `${text('weather.water.urlHelp')}${fromVersion}`
+            : effectHelp(effect, appConfigurationRegister.waterTemperatureUrl.minAppVersion, [
+                text('weather.water.urlHelp'),
+              ])
         }
         error={urlError}
       >

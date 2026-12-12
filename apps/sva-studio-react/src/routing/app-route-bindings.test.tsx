@@ -103,6 +103,10 @@ vi.mock('../routes/app-configuration/-editor', () => ({
   AppConfigurationEditor: () => <h1>App-Konfiguration</h1>,
 }));
 
+vi.mock('../routes/app-configuration/-places-page', () => ({
+  AppModulePlacesPage: () => <div data-testid="app-module-places-page">places</div>,
+}));
+
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   lazyRouteComponent: (await importOriginal<typeof import('@tanstack/react-router')>()).lazyRouteComponent,
   useBlocker: () => ({ status: 'idle', proceed: undefined, reset: undefined }),
@@ -1046,6 +1050,18 @@ describe('appRouteBindings', () => {
       );
       cleanup();
     }
+  });
+
+  it('binds the places module page lazily (#2190)', async () => {
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const PlacesPage = appRouteBindings.appModulePlaces;
+    if (!PlacesPage) throw new Error('missing places binding');
+    expect(PlacesPage.preload).toBeTypeOf('function');
+    await PlacesPage.preload?.();
+
+    render(<PlacesPage />);
+
+    expect((await screen.findByTestId('app-module-places-page')).textContent).toBe('places');
   });
 
   it('renders the concrete modules binding instead of the system placeholder', async () => {

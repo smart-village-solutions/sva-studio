@@ -4,6 +4,7 @@ import { TabsContent, TabsList, TabsTrigger } from './tabs.js';
 import { cn } from './utils.js';
 import type { StudioDetailTab, StudioDetailTabsProps } from './studio-detail-tabs.js';
 import { Select } from './select.js';
+import { StudioInsetPanel } from './studio-surfaces-layout.js';
 
 export function StudioDetailTabsMobileSelect<TTabId extends string>({
   mobileSelectLabel,
@@ -120,7 +121,7 @@ export function StudioDetailTabsPanel<TTabId extends string>({
       className="mt-0 data-[state=inactive]:hidden"
       {...(shouldForceMount ? { forceMount: true } : {})}
     >
-      <div className="space-y-4 rounded-lg border border-border-subtle bg-surface-inset p-4 sm:p-6">
+      <StudioInsetPanel>
         {shouldRenderHeader ? (
           <section
             aria-label={typeof tab.label === 'string' ? tab.label : undefined}
@@ -140,7 +141,7 @@ export function StudioDetailTabsPanel<TTabId extends string>({
           </section>
         ) : null}
         <div>{children}</div>
-      </div>
+      </StudioInsetPanel>
     </TabsContent>
   );
 }

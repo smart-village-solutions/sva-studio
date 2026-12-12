@@ -30,6 +30,32 @@ Nicht im Geltungsbereich:
 - **Primäraktion**: Wichtigste Handlung der Seite, zum Beispiel `Neu erstellen`, `Speichern` oder `Einladen`.
 - **Sekundäraktion**: Unterstützende Handlung, zum Beispiel `Exportieren`, `Synchronisieren`, `Deaktivieren` oder `Verlauf anzeigen`.
 
+## Flächen und ihre Aufgaben
+
+Eine Fläche ist ein erkennbarer Bereich mit einer Aufgabe. Überschrift, Abstand, Gruppierung und bei Bedarf ein gemeinsamer Hintergrund machen diese Aufgabe sichtbar. Eine Fläche kann mehrere Abschnitte enthalten. Die Shell stellt den Rahmen für Host-Seiten und Plugins bereit.
+
+| Fläche | Wann sie vorgesehen ist | Aufgabe |
+| --- | --- | --- |
+| Globale Kopfleiste | Im angemeldeten Studio | Globale Bedienung und Kontokontext, etwa Sprache, Darstellungsmodus und Konto. |
+| Seitenleiste | Auf Studio-Seiten mit Modulnavigation | Wechsel zwischen Modulen und Bereichen. Auf schmalen Ansichten übernimmt das aufklappbare Menü dieselbe Aufgabe. |
+| Breadcrumbs | Auf hierarchisch eingeordneten Studio-Seiten | Aktuellen Navigationspfad zeigen. Auf Detailseiten führt der Link zur zugehörigen Übersicht und stellt den Listenkontext wieder her. |
+| Seitenkopf | Auf jeder fachlichen Übersichts-, Anlage- und Detailseite | Die Aufgabe mit einer eindeutigen `H1` und einer kurzen Beschreibung einordnen. Eine Aktion im Kopf betrifft die ganze Seite. |
+| Ressourcenkontext | Auf Detailseiten mit bestehendem Datensatz | Identität und relevante Metadaten wie Status oder Variante sichtbar halten. Bei wenigen Angaben genügt der Seitenkopf. Eine eigene Fläche ist sinnvoll, wenn mehrere Angaben dauerhaft für die Orientierung gebraucht werden. |
+| Bereichsnavigation | Bei mehreren gleichrangigen Bereichen derselben Seite oder Ressource | Zwischen fachlichen Arbeitsbereichen wechseln. Jeder Detailreiter bildet mit genau einem Tabpanel eine visuelle und semantische Einheit. |
+| Arbeitsfläche | Auf jeder fachlichen Seite | Die eigentliche Aufgabe ausführen. Listen zeigen Datensätze, Anlageseiten gruppieren ihre Felder, Detailseiten zeigen den aktiven Fachbereich. |
+| Fachliche Aktionsfläche | Mindestens eine pro Detail-Tabpanel | Zusammengehörige Eingaben, Hilfetexte und Aktionen für eine konkrete Aufgabe sichtbar gruppieren. |
+| Abschlusszone | Bei Formularen und redaktionellen Bearbeitungsflächen mit abschließender Aktion | Speichern, anlegen oder veröffentlichen. Die zustandsabhängige Sekundäraktion steht davor. Bei einer fixierten Abschlussleiste bleibt der fachliche Abschluss dort erreichbar. |
+| Rückmeldung | Bei Zuständen, die die Arbeit betreffen | Lade-, Leer- und Fehlerzustände stehen in der betroffenen Arbeitsfläche. Feldfehler stehen am Feld, Ergebnisse bei der auslösenden Aktion oder, wenn sie die gesamte Seite betreffen, oberhalb der Arbeitsfläche. |
+| Vorschau, Dialog oder Auswahlfläche | Wenn die Fachaufgabe eine Prüfung, Bestätigung oder kurze Auswahl erfordert | Die Zusatzaufgabe abschließen und zur laufenden Arbeit zurückkehren. Die Vorschau zeigt den geprüften Stand und gegebenenfalls Zielkanal oder Variante. |
+
+**Anlage:** Breadcrumbs, Seitenkopf, zusammenhängende Formularfläche und Abschlusszone. Die Create-Onepager der Inhaltsplugins nutzen die gemeinsame Vorlage mit fixierter Abschlussleiste.
+
+**Detail und Bearbeitung:** Breadcrumbs, Seitenkopf mit Ressourcenkontext und fachliche Arbeitsfläche. Bei mehreren gleichrangigen Bereichen kommt die Bereichsnavigation hinzu. Jedes Tabpanel enthält eine oder mehrere fachliche Aktionsflächen. Bearbeitbare Bereiche ergänzen die Abschlusszone. Bei einer langen Arbeitsfläche ohne fixierte Abschlussleiste ist dieselbe Primäraktion zusätzlich im Kopf erreichbar.
+
+**Liste:** Breadcrumbs, Seitenkopf und Listenarbeitsfläche mit Aktionsleiste, Datensätzen und Ergebniskontext. Gleichrangige Listenbereiche erhalten eigene Reiter. [Flächen der Listenarbeitsfläche](./studio-list-page-standard.md#flächen-der-listenarbeitsfläche)
+
+In der Implementierung liegen Shell, Breadcrumbs und Seitenkopf auf dem Seitenhintergrund. Tabellen und Formular-Cards verwenden `bg-card`, die gemeinsamen Detail-Tabpanels `bg-surface-inset`. Tabellen- und Card-Rahmen sowie Abstände markieren fachliche Gruppen. Eine eigene Hintergrundfläche ist dort sinnvoll, wo sie die aktive Arbeit oder deren Abschluss erkennbar macht.
+
 ## Gestaltungsprinzipien
 
 - Seiten folgen einer stabilen Informationshierarchie: Kontext, Identität, Zustand, Handlung, Inhalt.
@@ -197,7 +223,7 @@ Detailseiten verwenden dieselbe Grundstruktur:
 
 ### Primäraktion auf langen Bearbeitungsflächen
 
-Wenn eine Erstellungs- oder Bearbeitungsseite mehrere Viewport-Höhen, Tabs, umfangreiche Sektionen, Rich Text, Tabellen oder Listen umfasst, wird ihre globale Primäraktion an zwei Stellen angeboten:
+Bei Create-Onepagern der Inhaltsplugins hält die fixierte Abschlussleiste die Primäraktion beim Scrollen erreichbar. Auf langen Erstellungs- oder Bearbeitungsseiten mit einer Abschlussleiste im Seitenfluss steht die globale Primäraktion an zwei Stellen:
 
 1. im Seitenkopf vor Beginn der Arbeitsfläche
 2. nach der Arbeitsfläche als Abschluss der Seite
@@ -354,9 +380,19 @@ Geeignete Tab-Bereiche sind zum Beispiel:
 
 Tabs müssen typisiert über Search-Params abgebildet werden, wenn ihr Zustand teilbar, wiederherstellbar oder testrelevant ist. Der aktive Tab muss visuell eindeutig und per Tastatur erreichbar sein.
 
+### Detailreiter, Tabpanels und fachliche Aktionsflächen
+
+Jeder Detailreiter steuert genau ein zugeordnetes Tabpanel. Der aktive Reiter und sein Panel bilden eine visuelle und semantische Einheit. Die Reiterleiste steht unmittelbar vor dem Panel. Beide verwenden dieselbe Tab-ID für Auswahl und Zuordnung. Auf schmalen Ansichten kann eine Bereichsauswahl die Reiterleiste ersetzen und zeigt weiterhin dasselbe zugeordnete Panel an.
+
+Das Panel bildet den Rahmen für einen Fachbereich. Darin liegt mindestens eine fachliche Aktionsfläche. Mehrere eigenständige Aufgaben erhalten jeweils eine eigene Fläche. Jede Fläche hat eine erkennbare Aufgabe und hebt sich über eine Überschrift, Abstände und bei Bedarf semantischen Hintergrund oder Kontur vom Panelrahmen ab. Eine zusammenhängende Aufgabe bleibt innerhalb ihrer Aktionsfläche möglichst flach aufgebaut. Zwischenüberschriften, Abstände und bei Bedarf semantische Fieldsets gliedern die Felder auf derselben sichtbaren Ebene. Zusätzliche Cards, gerahmte Unterflächen oder aufklappbare Gruppen sind Ausnahmen für einen konkreten fachlichen Bedarf. Eine eigenständige Aufgabe erhält bei Bedarf eine gleichrangige Fläche direkt im Tabpanel.
+
+Jedes Eingabefeld liegt innerhalb der zuständigen Aktionsfläche. Das gilt auch für Auswahllisten, Schalter und Rich-Text-Editoren. Labels, Hilfetexte, Feldfehler und zugehörige lokale Aktionen stehen bei denselben Eingaben. Der Panelkopf dient der Orientierung und kann bereichsweite Aktionen aufnehmen. Auf rein lesenden Reitern enthält die fachliche Fläche beispielsweise eine Historie oder eine Zusammenfassung.
+
+Im Plugin **Statische Seiten** sind im Reiter **Inhalt** etwa die Variantenauswahl mit der Aktion zum Kopieren und die redaktionelle Bearbeitung mit Editor und zugehöriger Vorschau zwei fachliche Aufgaben. Im Reiter **Verwaltung** gehören Inhaberschaft und Variantenverwaltung jeweils in eine eigene Fläche.
+
 ### Arbeitsbereich
 
-Der aktive Detailbereich ist die zentrale Arbeitsfläche der Seite. Er darf visuell gegenüber Header und Navigation abgesetzt sein, soll aber ruhig und gut scannbar bleiben.
+Der aktive Detailbereich ist die zentrale Arbeitsfläche der Seite. Seine fachlichen Flächen sollen sich ruhig und gut scannbar in den Panelrahmen einfügen.
 
 - Formularbasierte Bearbeitung kann eine getönte Arbeitsfläche nutzen, wenn sie Eingabefelder und Auswahlfelder besser hervortreten lässt.
 - Die Tönung bleibt zurückhaltend und darf nicht mit Statusfarben konkurrieren.
@@ -507,7 +543,7 @@ Zusammenfassungen folgen einer redaktionellen Aufgabe und erhalten die Feldreihe
 
 - Fieldsets gruppieren eng zusammengehörige Felder.
 - Akkordeons sind für selten bearbeitete oder optionale Bereiche erlaubt, aber nicht für Pflichtinformationen, die vor dem Speichern geprüft werden müssen.
-- Verschachtelte Bereiche sind sparsam einzusetzen und brauchen klare Überschriften.
+- Innerhalb fachlicher Aktionsflächen gilt die [flache Gliederung des Detailseiten-Musters](#detailreiter-tabpanels-und-fachliche-aktionsflächen). Fachlich begründete Unterbereiche brauchen eine klare Überschrift.
 - Große Formulare müssen in scanbare Abschnitte mit Zwischenüberschriften, Abstand und optionaler Sektionsbeschreibung gegliedert werden.
 - Zusammenklappbare Bereiche behalten ihren Fehlerzustand sichtbar, auch wenn sie geschlossen sind.
 
@@ -716,8 +752,8 @@ Draft-Persistenz einführt.
 Events, POI und Waste verwenden wie die übrigen Inhaltseditoren
 `StudioDetailTabs`. Technische Vorladung und Panelerhalt gehören in diesen
 Baustein; Fachzustand und URL bleiben im Plugin. `title: null` ist für einen
-Panelkopf mit eigenem fachlichem Aktions-Context vorgesehen, ohne eine zweite
-Überschrift oder eine zusätzliche Panel-Fläche zu erzeugen.
+Panelkopf mit eigener fachlicher Überschrift vorgesehen. Die fachlichen
+Aktionsflächen mit ihren Eingaben bleiben Teil desselben Panels.
 
 Tatsächliche An/Aus-Einstellungen verwenden `StudioSwitch` mit stabilem
 zugänglichem Namen, `checked` und `onCheckedChange`. Datensatzauswahl bleibt

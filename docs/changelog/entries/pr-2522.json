@@ -1,0 +1,10 @@
+{
+  "prNumber": 2522,
+  "body": "Statische Seiten lassen sich in klar gegliederten Bereichen bearbeiten. Die Übersicht behält beim Zurückkehren Suche, Variantenfilter und Seite bei.",
+  "plugins": {
+    "static-pages": {
+      "version": "0.0.2",
+      "body": "Varianten, Text und Vorschau sind klar gegliedert. Unveröffentlichte Änderungen lassen sich direkt im Editor verwerfen. Beim Anlegen bleibt die Veröffentlichungsaktion beim Scrollen erreichbar."
+    }
+  }
+}

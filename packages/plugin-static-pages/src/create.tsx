@@ -3,8 +3,8 @@ import { useId } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Input,
-  StudioDetailCard,
   StudioDetailPageTemplate,
+  StudioEditSurface,
   StudioErrorState,
   StudioField,
   StudioLoadingState,
@@ -37,7 +37,8 @@ function CreateFields({
   } = actions;
   return (
     <>
-      <StudioDetailCard title={pt('create.contentSection')}>
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold">{pt('create.contentSection')}</h2>
         <StudioField
           {...keyField}
           label={pt('fields.name')}
@@ -72,7 +73,7 @@ function CreateFields({
           pt={pt}
         />
         <Preview html={content} pt={pt} />
-      </StudioDetailCard>
+      </section>
       <CreateVersionField actions={actions} source={source} pt={pt} />
     </>
   );
@@ -89,7 +90,8 @@ function CreateVersionField({
 }) {
   const { version, setVersion, versionField, versionInput, locked, leaveGuard } = actions;
   return (
-    <StudioDetailCard title={pt('create.versionSection')}>
+    <section className="space-y-4">
+      <h2 className="text-base font-semibold">{pt('create.versionSection')}</h2>
       <StudioField
         {...versionField}
         label={pt('fields.version')}
@@ -110,7 +112,7 @@ function CreateVersionField({
           }}
         />
       </StudioField>
-    </StudioDetailCard>
+    </section>
   );
 }
 
@@ -119,17 +121,20 @@ function CreateForm({ source, pt }: { source?: Detail; pt: Translator }) {
   const { status, pending, locked, saveFeedback, publish, checkCreated } = actions;
   return (
     <StudioDetailPageTemplate
-      title={pt('actions.create')}
-      actions={<Back pt={pt} />}
+      stickyActions
+      title={pt(source ? 'actions.copy' : 'actions.create')}
       description={pt('create.effect')}
       primaryAction={
-        <StudioSaveButton
-          type="submit"
-          form="static-page-create"
-          disabled={locked}
-          status={saveFeedback.status}
-          labels={publishLabels(pt, 'publish')}
-        />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Back pt={pt} cancel />
+          <StudioSaveButton
+            type="submit"
+            form="static-page-create"
+            disabled={locked}
+            status={saveFeedback.status}
+            labels={publishLabels(pt, 'publish')}
+          />
+        </div>
       }
     >
       <form
@@ -147,7 +152,9 @@ function CreateForm({ source, pt }: { source?: Detail; pt: Translator }) {
           pt={pt}
           onCheck={status === 'unconfirmed' ? () => void checkCreated() : undefined}
         />
-        <CreateFields actions={actions} source={source} pt={pt} />
+        <StudioEditSurface>
+          <CreateFields actions={actions} source={source} pt={pt} />
+        </StudioEditSurface>
       </form>
     </StudioDetailPageTemplate>
   );

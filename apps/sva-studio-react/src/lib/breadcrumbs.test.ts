@@ -96,6 +96,24 @@ describe('resolveBreadcrumbItems', () => {
     ]);
   });
 
+  it('links static-page detail and creation routes to the dedicated overview', () => {
+    const overview = { href: '/admin/static-pages', label: 'Statische Seiten' };
+    expect(resolveBreadcrumbItems('/admin/static-pages')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'Statische Seiten' },
+    ]);
+    expect(resolveBreadcrumbItems('/admin/static-pages/12')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      overview,
+      { label: 'Statische Seite öffnen' },
+    ]);
+    expect(resolveBreadcrumbItems('/admin/static-pages/new')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      overview,
+      { label: 'Statische Seite erstellen' },
+    ]);
+  });
+
   it('returns create breadcrumbs for the news plugin', () => {
     expect(resolveBreadcrumbItems('/admin/news/new')).toEqual([
       { href: '/', label: 'Übersicht' },

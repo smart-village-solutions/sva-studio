@@ -2050,7 +2050,7 @@ paths:
                 template:
                   type: object
                   nullable: true
-                  description: Bei save erforderlich. null entfernt den Instanz-Override und verwendet wieder die aktuelle allgemeine Vorlage (beziehungsweise deren eingebauten Fallback). Einladung enthält zusätzlich revision und beide Linkbeschriftungen.
+                  description: Bei save erforderlich. null entfernt den Instanz-Override. Fehlt auch die allgemeine Vorlage, gelten bei Einladungen die Texte des aktiven Keycloak-Themes und bei Bestätigungen der eingebaute SVA-Standard. Einladung enthält zusätzlich revision und beide Linkbeschriftungen.
                   required: [subject, body]
                   properties:
                     subject: { type: string, maxLength: 200 }
@@ -2113,6 +2113,7 @@ paths:
       responses: { default: { description: 'Antwort des Endpunkts.' } }
     patch:
       summary: Zentrale Kontoeinladungsvorlage ändern
+      description: Ein Reset entfernt die zentrale Vorlage. Instanzen mit eigener Vorlage verwenden diese weiter. Instanzen ohne eigene Vorlage erhalten wieder die Einladungstexte des aktiven Keycloak-Themes.
       responses: { default: { description: 'Antwort des Endpunkts.' } }
   /api/v1/iam/contents/{contentId}/transfer-ownership:
     parameters: [{ name: contentId, in: path, required: true, schema: { type: string } }]

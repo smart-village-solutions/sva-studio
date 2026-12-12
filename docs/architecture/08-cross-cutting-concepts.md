@@ -1298,15 +1298,15 @@ Tokens, Secrets oder E-Mail-Adressen.
   und zwei kontrollierten Links.
 - Logs und Audit enthalten nur Instanz, Revision, Ergebnis und sichere
   Fehlercodes, niemals Nachrichtentext, Empfänger, Action-Token oder Link.
-- Die wirksame Vorlage wird deterministisch als Instanzvorlage,
-  Servervorlage oder SVA-Standard aufgelöst; Vererbungswerte werden nicht in
-  Instanzdatensätze kopiert.
+- Bei Einladungen gilt die Instanzvorlage vor der allgemeinen Studio-Vorlage und
+  anschließend der Text des aktiven Keycloak-Themes. Vererbungswerte müssen
+  dafür nicht in den Instanzdatensatz kopiert werden.
 - Speichern und Reset committen zunächst den revisionsgebundenen Studio-Stand.
-  Der anschließende Abgleich schreibt genau drei verwaltete deutsche Realmtexte
-  und bestätigt sie durch Readback. Fremde Texte und Theme-Auswahl bleiben unberührt.
-- Ein fehlgeschlagener Abgleich behält die Studio-Quelle und einen nicht
-  synchronisierten Status. Vor jedem Versand wird nur lesend verglichen; eine
-  Abweichung blockiert den Versand mit Verweis auf die Vorlagenverwaltung.
+  Der Abgleich überträgt die drei deutschen Einladungsschlüssel oder entfernt
+  ihre Realm-Overrides für den Rückfall auf das aktive Theme.
+- Bei Erstversand und erneutem Versand läuft derselbe Abgleich automatisch.
+  Ein fehlgeschlagener Abgleich behält die Studio-Quelle. Erst ein bestätigter
+  Zielstand gibt die konkrete E-Mail frei.
 - Die systemweite Zielvorgabe ist vom Vorlagentext getrennt; `NULL` und
   Bestandskonten ohne gespeicherten Zweck bedeuten `studio`. Ein berechtigter
   Ersteller kann für ein neues Konto `studio` oder `ssf` auswählen. Rollen,

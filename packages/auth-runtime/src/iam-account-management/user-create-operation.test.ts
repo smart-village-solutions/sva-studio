@@ -2,7 +2,7 @@ import { DEFAULT_ACCOUNT_INVITATION_TEMPLATE } from '@sva/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  readMailTemplate: vi.fn(),
+  synchronizeMailTemplate: vi.fn(),
   persistCreatedUser: vi.fn(),
   prepareCreatedUserAssignments: vi.fn(),
   ensureManagedRealmRolesExist: vi.fn(),
@@ -32,7 +32,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../iam-instance-registry/mail-template-sync.js', () => ({
-  readMailTemplate: state.readMailTemplate,
+  synchronizeMailTemplate: state.synchronizeMailTemplate,
 }));
 vi.mock('./user-create-persistence.js', () => ({
   persistCreatedUser: state.persistCreatedUser,
@@ -80,7 +80,7 @@ vi.mock('./mainserver-user-provisioning.js', () => ({
 
 describe('executeCreateUser', () => {
   beforeEach(() => {
-    state.readMailTemplate.mockResolvedValue({ status: 'synced' });
+    state.synchronizeMailTemplate.mockResolvedValue({ status: 'synced' });
     vi.clearAllMocks();
     state.persistCreatedUser.mockResolvedValue({
       responseData: {
@@ -877,8 +877,8 @@ describe('executeCreateUser', () => {
     expect(result.invitation.status).toBe('sent');
   });
 
-  it('keeps user creation successful and blocks a drifted custom invitation', async () => {
-    state.readMailTemplate.mockResolvedValue({ status: 'drift' });
+  it('keeps user creation successful and blocks an invitation when automatic synchronization fails', async () => {
+    state.synchronizeMailTemplate.mockResolvedValue({ status: 'failed' });
     state.resolveAuthConfigForInstance.mockResolvedValue({
       clientId: 'sva-studio',
       redirectUri: 'https://tenant.example.test/auth/callback',

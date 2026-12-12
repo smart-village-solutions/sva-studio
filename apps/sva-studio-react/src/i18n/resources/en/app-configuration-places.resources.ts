@@ -11,6 +11,7 @@ export const appConfigurationPlacesENResources = {
     description: 'Set how the app shows opening times in the view of a place.',
   },
   notSetAction: 'Only switching it sets the value.',
+  notEvaluatedByAppVersion: 'This app version does not use this setting.',
   null: 'The file holds no value (null).',
   nullInline: 'no value (null)',
   openStatus: {

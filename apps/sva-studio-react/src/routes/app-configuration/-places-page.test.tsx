@@ -282,22 +282,21 @@ describe('Places page', () => {
     selectVersion('3');
     await screen.findByText('Ältere Version');
     expect((await statusSwitch()).hasAttribute('disabled')).toBe(true);
-    expect((await groupSwitch()).hasAttribute('disabled')).toBe(true);
+    await screen.findByText('Wird von dieser App-Version nicht ausgewertet. Wirkt erst ab App 5.0.0.');
+    expect(screen.queryByRole('switch', { name: GROUP })).toBeNull();
     expect(saveButton()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Diese Version bearbeiten' }));
     await screen.findByText('Sie bearbeiten eine ältere Version');
     const status = await statusSwitch();
-    const group = await groupSwitch();
     // Status from 4.0.1: partly effective, editable, its default holds for older apps too.
     expect(status.hasAttribute('disabled')).toBe(false);
     expect(helpOf(status)).toBe(
       'Noch nicht festgelegt. Ohne Angabe gilt: Status wird angezeigt. Erst das Umschalten legt den Wert fest. Wirkt erst ab App 4.0.1.'
     );
-    // Grouping from 5.0.0: no effect in 4.0.0 to before 5.0.0, read only, no app default.
-    expect(group.hasAttribute('disabled')).toBe(true);
-    expect(helpOf(group)).toBe(
-      'Noch nicht festgelegt. Erst das Umschalten legt den Wert fest. Wirkt erst ab App 5.0.0.'
-    );
+    expect(screen.queryByRole('switch', { name: GROUP })).toBeNull();
+    expect(
+      screen.getByText('Wird von dieser App-Version nicht ausgewertet. Wirkt erst ab App 5.0.0.')
+    ).toBeTruthy();
   });
 
   it('names no default an older app lacks when a variant starts before 5.0.0', async () => {

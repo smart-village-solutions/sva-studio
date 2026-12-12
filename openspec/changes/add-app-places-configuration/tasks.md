@@ -58,7 +58,7 @@
   - aus- und wieder einschalten (Ausgangszustand fehlend) → keine Änderung im Request, kein Write; ebenso aus `null`
   - `showOpeningTimes: null` → Schalter aus mit Hinweis; `groupByWeekday: "false"` → schreibgeschützt „nicht unterstützt“
   - Konfliktdarstellung, Schreibschutz ohne `.update` („Orte ansehen“)
-  - ältere Variante: alle Felder schreibgeschützt bis „Diese Version bearbeiten“; danach in Variante „ab 4.0.0 und vor 5.0.0“ Status bearbeitbar, Zusammenfassen schreibgeschützt mit „Wirkt erst ab App 5.0.0.“ und ohne Hilfetext zum App-Standard
+  - ältere Variante: alle Felder schreibgeschützt bis „Diese Version bearbeiten“; danach in Variante „ab 4.0.0 und vor 5.0.0“ Status bearbeitbar, Zusammenfassen ohne Schalter mit „Wird von dieser App-Version nicht ausgewertet.“ und „Wirkt erst ab App 5.0.0.“
   - Variante „App 2.1.0 bis vor 3.0.0“ → nur „In dieser App-Version gibt es diese Einstellungen noch nicht.“
   - fehlende `globalSettings` → Hinweis „Das SVS-Team legt sie im Mainserver an.“, keine Felder, „Keine Änderungen“, kein Anlegen
   - `rejected` als Fehlermeldung ohne Daten

@@ -120,18 +120,25 @@ export function PlacesForm({
               <div className="space-y-5">
                 {fields.map((field) => {
                   const effect = moduleFieldEffect(selected, field);
+                  const label = text(`places.${textKey[field]}.label`);
+                  const minAppVersion = appConfigurationRegister[field].minAppVersion;
+                  if (effect === 'none') {
+                    return (
+                      <div key={field} className="space-y-1">
+                        <p className="text-base font-semibold text-foreground">{label}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {effectHelp(effect, minAppVersion, [text('places.notEvaluatedByAppVersion')])}
+                        </p>
+                      </div>
+                    );
+                  }
                   const position = loadedPosition(field, stored[field]);
                   const touched = draft[field] !== undefined;
-                  const label = text(`places.${textKey[field]}.label`);
                   return (
                     <SwitchRow
                       key={field}
                       label={label}
-                      help={effectHelp(
-                        effect,
-                        appConfigurationRegister[field].minAppVersion,
-                        helpLines(field, stored[field], touched)
-                      )}
+                      help={effectHelp(effect, minAppVersion, helpLines(field, stored[field], touched))}
                       value={
                         draft[field] ?? (stored[field]?.state === 'value' ? position : undefined)
                       }

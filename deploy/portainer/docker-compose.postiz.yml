@@ -3,6 +3,8 @@
 # Traefik overlay network, and POSTIZ_PUBLIC_HOST to the HTTPS hostname.
 # Supply the required credentials in the deployment environment.
 # POSTIZ_DATABASE_URL must point to postiz-db:5432 and match POSTIZ_DB_PASSWORD.
+# For a fresh database, restrict access until the intended first account exists.
+# DISABLE_REGISTRATION still permits the initial signup.
 version: '3.8'
 
 x-placement: &placement
@@ -63,9 +65,6 @@ services:
         traefik.http.routers.postiz-sm.entrypoints: websecure
         traefik.http.routers.postiz-sm.tls: 'true'
         traefik.http.routers.postiz-sm.tls.certresolver: default
-        traefik.http.routers.postiz-sm.middlewares: postiz-sm-bootstrap
-        traefik.http.middlewares.postiz-sm-bootstrap.basicauth.users: '${POSTIZ_BOOTSTRAP_USERS:?required}'
-        traefik.http.middlewares.postiz-sm-bootstrap.basicauth.removeheader: 'true'
         traefik.http.services.postiz-sm.loadbalancer.server.port: '5000'
 
   postiz-db:

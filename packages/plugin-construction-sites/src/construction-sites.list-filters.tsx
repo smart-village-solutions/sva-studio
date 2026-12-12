@@ -2,13 +2,18 @@ import { isCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { DateInput, Input, Select, StudioField } from '@sva/studio-ui-react';
 import { useNavigate } from '@tanstack/react-router';
 
+type CategoryLookup = Readonly<{
+  options: readonly { id: string; name: string }[];
+  unavailable: boolean;
+}>;
+
 export function ListFilters({
   filters,
   categories,
   filter,
 }: Readonly<{
   filters: Record<string, string>;
-  categories: readonly { id: string; name: string }[];
+  categories: CategoryLookup;
   filter: (key: string, value: string) => void;
 }>) {
   const pt = usePluginTranslation('construction-sites');
@@ -22,14 +27,28 @@ export function ListFilters({
           onChange={(event) => filter('search', event.currentTarget.value)}
         />
       </StudioField>
-      <StudioField id="cs-category" label={pt('fields.categories')}>
+      <StudioField
+        id="cs-category"
+        label={pt('fields.categories')}
+        errorId="cs-category-error"
+        error={
+          categories.unavailable ? (
+            <span role="status">{pt('fields.categoryLoadError')}</span>
+          ) : undefined
+        }
+      >
         <Select
           id="cs-category"
+          aria-describedby={categories.unavailable ? 'cs-category-error' : undefined}
           value={filters.category}
           onChange={(event) => filter('category', event.currentTarget.value)}
         >
           <option value="">{pt('fields.allCategories')}</option>
-          {categories.map((category) => (
+          {filters.category &&
+          !categories.options.some((item) => item.name === filters.category) ? (
+            <option value={filters.category}>{filters.category}</option>
+          ) : null}
+          {categories.options.map((category) => (
             <option key={category.id} value={category.name}>
               {category.name}
             </option>

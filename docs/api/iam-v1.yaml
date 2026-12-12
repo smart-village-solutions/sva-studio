@@ -1738,6 +1738,10 @@ paths:
           description: >
             Inhaltsliste inklusive optionaler Projektions-Metadaten für Mainserver-Typen,
             zum Beispiel Freshness-, Fehler- und Laufstatus des Hintergrund-Syncs.
+            Beim laufenden Erstabgleich meldet auch ein typgefilterter Abruf einen
+            vorläufig leeren Stand mit availableCount 0 und isTotalFinal false.
+            Bei einem unvollständig beendeten Lauf enthalten die Typzustände den
+            Abschlussgrund, und totalCount fehlt.
             Bei selection=all liefert data je Treffer ausschließlich id, contentType, title,
             historyRef und gegebenenfalls credentialSource.
         '409':
@@ -1747,8 +1751,8 @@ paths:
             Limit für einen angefragten Inhaltstyp erreicht ist.
         '503':
           description: >
-            Kein verwertbarer Snapshot für mindestens einen angefragten Mainserver-Typ
-            vorhanden oder harter Listenfehler im Host.
+            Der angefragte Mainserver-Typ ist fehlgeschlagen und hat keinen lesbaren
+            Snapshot, oder die Listenabfrage ist im Host fehlgeschlagen.
     post:
       summary: Inhalt anlegen
       parameters:
@@ -1801,8 +1805,10 @@ paths:
       responses:
         '200':
           description: >
-            Refresh-Vertrag mit stabilem Statuswert `accepted`, `already_running`,
-            `completed` oder `failed`.
+            Der Standardaufruf bestätigt die lokal registrierte Arbeit mit `accepted`
+            oder `already_running`, ohne auf Mainserver-Seiten zu warten.
+            `completed` kann einen bereits aktuellen Stand bestätigen. `failed`
+            meldet einen Fehler. Im Rollback-Modus wartet der Aufruf das Laufende ab.
   /api/v1/iam/contents/{contentId}:
     get:
       summary: Inhaltsdetail

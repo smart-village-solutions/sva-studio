@@ -18,6 +18,7 @@ export type WasteEmailMonitoringQuery = Readonly<{
   pageSize: number;
   status?: WasteEmailSubscriptionStatus;
   subscriptionId?: string;
+  view?: 'detail';
   deliveryPage: number;
 }>;
 export type WasteEmailMonitoringSearchQuery = Omit<WasteEmailMonitoringQuery, 'status'> &

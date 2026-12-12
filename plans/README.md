@@ -6,7 +6,10 @@ vergeben.
 
 ## Ausführungsreihenfolge und Status
 
-Derzeit gibt es keine aktiven nummerierten Implementierungspläne.
+| Plan | Status |
+| --- | --- |
+| [044 – Sichtbarkeit von Inhalten und Mainserver-Abgleich](./044-content-list-visibility-and-mainserver-refresh.md) | In Umsetzung |
+
 Die [Shadow-Abnahme](./archive/035-shadow-consolidated-ci-gates.md) und der
 [CI-Cutover](./archive/036-cut-over-and-delete-legacy-ci-orchestration.md)
 sind im Archiv dokumentiert.

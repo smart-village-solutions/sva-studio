@@ -159,8 +159,10 @@ export const useContentColumns = ({
   enabledMainserverMutationActions,
   principalControl,
   permissionActions,
+  returnSearch,
 }: Readonly<{
   permissionActions: readonly string[];
+  returnSearch: Readonly<Record<string, unknown>>;
   contentsApi: Pick<ReturnType<typeof useContents>, 'error' | 'refetch'>;
   enabledMainserverMutationActions: readonly string[];
   principalControl: MainserverPrincipalControlModel | undefined;
@@ -180,6 +182,11 @@ export const useContentColumns = ({
             <StudioTableValueAction asChild emphasis="primary">
               <Link
                 to={item.editPath}
+                state={(state) => ({
+                  ...state,
+                  contentListReturn: { search: returnSearch, rowId: item.id },
+                })}
+                data-content-list-row={item.id}
                 aria-label={
                   item.contentType === 'static-pages.page'
                     ? undefined
@@ -279,6 +286,7 @@ export const useContentColumns = ({
       enabledMainserverMutationActions,
       principalControl,
       permissionActions,
+      returnSearch,
     ]
   );
 };

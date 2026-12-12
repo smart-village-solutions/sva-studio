@@ -304,11 +304,14 @@ const insertMappedProjectionRows = (text: string, rows: TestProjectionRow[]): vo
     fixture.projectionRows.push({ ...rows[0], id: 'concurrent-row' });
     fixture.simulateConcurrentProjectionConflict = false;
   }
+  const indexByScopeKey = new Map(
+    fixture.projectionRows.map((row, index) => [buildScopeKey(row), index])
+  );
   for (const row of rows) {
-    const existingIndex = fixture.projectionRows.findIndex(
-      (candidate) => buildScopeKey(candidate) === buildScopeKey(row)
-    );
-    if (existingIndex < 0) {
+    const key = buildScopeKey(row);
+    const existingIndex = indexByScopeKey.get(key);
+    if (existingIndex === undefined) {
+      indexByScopeKey.set(key, fixture.projectionRows.length);
       fixture.projectionRows.push(row);
     } else if (text.includes('ON CONFLICT ON CONSTRAINT content_list_projection_scope_key')) {
       fixture.projectionRows[existingIndex] = row;

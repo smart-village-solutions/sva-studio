@@ -1,0 +1,10 @@
+{
+  "prNumber": 2502,
+  "body": "Im Abfallkalender können Sie frühere Vorgänge und den Versandverlauf einzelner E-Mail-Abos direkt öffnen. Beim Veröffentlichen von Touren sehen Sie, wann Änderungen im Webkalender und in der App erscheinen. Nach dem Speichern bleibt die Tour geöffnet.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.3",
+      "body": "Im Abfallkalender können Sie frühere Vorgänge und den Versandverlauf einzelner E-Mail-Abos direkt öffnen. Beim Veröffentlichen von Touren sehen Sie, wann Änderungen im Webkalender und in der App erscheinen. Nach dem Speichern bleibt die Tour geöffnet."
+    }
+  }
+}

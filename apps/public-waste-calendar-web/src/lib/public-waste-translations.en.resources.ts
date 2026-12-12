@@ -14,6 +14,7 @@ export const publicWasteEN = {
   calendarExport: {
     action: 'Export calendar',
     reminders: 'Calendar reminders',
+    reminderNumber: 'Reminder {{number}}',
     leadDays: 'Lead time',
     time: 'Time',
     collectionDay: 'On collection day',

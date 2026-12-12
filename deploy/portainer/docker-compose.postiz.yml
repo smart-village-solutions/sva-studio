@@ -1,0 +1,194 @@
+# Central Postiz pilot on Docker Swarm. The volumes are local to the selected node.
+# Set POSTIZ_SWARM_NODE to the volume host, POSTIZ_EDGE_NETWORK to the existing
+# Traefik overlay network, and POSTIZ_PUBLIC_HOST to the HTTPS hostname.
+# Supply the required credentials in the deployment environment.
+# POSTIZ_DATABASE_URL must point to postiz-db:5432 and match POSTIZ_DB_PASSWORD.
+version: '3.8'
+
+x-placement: &placement
+  constraints:
+    - 'node.hostname == ${POSTIZ_SWARM_NODE:?required}'
+
+x-restart: &restart
+  condition: any
+  delay: 10s
+
+services:
+  app:
+    image: ghcr.io/gitroomhq/postiz-app:v2.26.2
+    environment:
+      MAIN_URL: 'https://${POSTIZ_PUBLIC_HOST:?required}'
+      FRONTEND_URL: 'https://${POSTIZ_PUBLIC_HOST:?required}'
+      NEXT_PUBLIC_BACKEND_URL: 'https://${POSTIZ_PUBLIC_HOST:?required}/api'
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      JWT_SECRET: '${POSTIZ_JWT_SECRET:?required}'
+      DATABASE_URL: '${POSTIZ_DATABASE_URL:?required}'
+      REDIS_URL: redis://postiz-redis:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      IS_GENERAL: 'true'
+      DISABLE_REGISTRATION: 'true'
+      RUN_CRON: 'true'
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+      ENCRYPTION_PROVIDER: local
+      ENCRYPTION_KEY: '${POSTIZ_CHANNEL_ENCRYPTION_KEY:?required}'
+    volumes:
+      - config:/config
+      - uploads:/uploads
+    networks:
+      - edge
+      - postiz
+      - temporal
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:5000/', {redirect:'manual',signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      placement: *placement
+      restart_policy: *restart
+      resources:
+        reservations:
+          cpus: '2.0'
+          memory: 3G
+        limits:
+          cpus: '4.0'
+          memory: 4G
+      labels:
+        traefik.enable: 'true'
+        traefik.swarm.network: '${POSTIZ_EDGE_NETWORK:?required}'
+        traefik.http.routers.postiz-sm.rule: 'Host(`${POSTIZ_PUBLIC_HOST:?required}`)'
+        traefik.http.routers.postiz-sm.entrypoints: websecure
+        traefik.http.routers.postiz-sm.tls: 'true'
+        traefik.http.routers.postiz-sm.tls.certresolver: default
+        traefik.http.routers.postiz-sm.middlewares: postiz-sm-bootstrap
+        traefik.http.middlewares.postiz-sm-bootstrap.basicauth.users: '${POSTIZ_BOOTSTRAP_USERS:?required}'
+        traefik.http.middlewares.postiz-sm-bootstrap.basicauth.removeheader: 'true'
+        traefik.http.services.postiz-sm.loadbalancer.server.port: '5000'
+
+  postiz-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postiz
+      POSTGRES_DB: postiz
+      POSTGRES_PASSWORD: '${POSTIZ_DB_PASSWORD:?required}'
+    volumes:
+      - postiz-db:/var/lib/postgresql/data
+    networks:
+      - postiz
+    deploy:
+      placement: *placement
+      restart_policy: *restart
+      resources:
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+        limits:
+          memory: 2G
+
+  postiz-redis:
+    image: redis:7.2
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis:/data
+    networks:
+      - postiz
+    deploy:
+      placement: *placement
+      restart_policy: *restart
+      resources:
+        reservations:
+          cpus: '0.125'
+          memory: 256M
+        limits:
+          memory: 512M
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    environment:
+      DB: postgres12
+      DB_PORT: '5432'
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: '${POSTIZ_TEMPORAL_DB_PASSWORD:?required}'
+      POSTGRES_SEEDS: temporal-db
+      ENABLE_ES: 'true'
+      ES_SEEDS: temporal-elasticsearch
+      ES_VERSION: v7
+      TEMPORAL_NAMESPACE: default
+    networks:
+      - temporal
+    healthcheck:
+      test: ['CMD-SHELL', 'temporal operator cluster health --address "$$(hostname):7233"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    deploy:
+      placement: *placement
+      restart_policy: *restart
+      resources:
+        reservations:
+          cpus: '0.75'
+          memory: 1G
+        limits:
+          memory: 2G
+
+  temporal-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: '${POSTIZ_TEMPORAL_DB_PASSWORD:?required}'
+    volumes:
+      - temporal-db:/var/lib/postgresql/data
+    networks:
+      - temporal
+    deploy:
+      placement: *placement
+      restart_policy: *restart
+      resources:
+        reservations:
+          cpus: '0.25'
+          memory: 768M
+        limits:
+          memory: 1G
+
+  temporal-elasticsearch:
+    image: elasticsearch:7.17.27
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: '-Xms256m -Xmx256m'
+      xpack.security.enabled: 'false'
+    volumes:
+      - temporal-elasticsearch:/usr/share/elasticsearch/data
+    networks:
+      - temporal
+    deploy:
+      placement: *placement
+      restart_policy: *restart
+      resources:
+        reservations:
+          cpus: '0.375'
+          memory: 2G
+        limits:
+          memory: 2G
+
+networks:
+  edge:
+    external: true
+    name: '${POSTIZ_EDGE_NETWORK:?required}'
+  postiz:
+    driver: overlay
+    internal: true
+  temporal:
+    driver: overlay
+    internal: true
+
+volumes:
+  config:
+  uploads:
+  postiz-db:
+  redis:
+  temporal-db:
+  temporal-elasticsearch:

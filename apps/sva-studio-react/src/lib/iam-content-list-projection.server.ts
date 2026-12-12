@@ -94,6 +94,7 @@ export const refreshProjectedContents = async (
   if (actorAccountResult instanceof Response) return actorAccountResult;
 
   const targets = buildProjectionTargets(ctx, mainserverTypes, actorAccountResult);
+  const waitForCompletion = process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED === 'false';
   const refreshResult = input.recoverCredentials
     ? await recoverProjectionCredentials(
         targets,
@@ -103,9 +104,17 @@ export const refreshProjectedContents = async (
       )
     : await triggerMainserverProjectionRefreshBatch(targets, {
         force: input.force === true,
-        awaitCompletion: true,
+        awaitCompletion: waitForCompletion,
         trigger: 'manual',
       });
+  if (!input.recoverCredentials && !waitForCompletion && refreshResult.status === 'failed') {
+    return createListErrorResponse(
+      503,
+      'database_unavailable',
+      'Der Mainserver-Abgleich konnte nicht angenommen werden.',
+      getWorkspaceContext().requestId
+    );
+  }
   return new Response(
     JSON.stringify({
       data: refreshResult,

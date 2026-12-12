@@ -14,6 +14,7 @@ import { wasteManagementPluginTranslations } from './plugin.translations.js';
 import { wasteManagementAuditEventDefinitions } from './plugin.audit-events.js';
 import { wasteManagementTenantLifecycle } from './plugin.tenant-lifecycle.js';
 import { normalizeWasteManagementSearchParams } from './search-params.js';
+import { normalizeWasteEmailMonitoringSearch } from './search-params.email-monitoring.js';
 import { wasteManagementServerRoutes } from './server-routes.js';
 import { wasteManagementModuleIam } from './waste-management.module-iam.js';
 
@@ -103,6 +104,7 @@ export const pluginWasteManagement: PluginDescriptor = {
       id: 'waste-management.email-monitoring',
       path: '/plugins/waste-management/email-monitoring',
       documentation: { kind: 'page', id: 'waste-management.email-monitoring', pageType: 'list' },
+      validateSearch: normalizeWasteEmailMonitoringSearch,
       guard: wasteEmailMonitoringPermission,
       accessRequirement: {
         kind: 'tenant',

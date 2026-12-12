@@ -3,9 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WasteToursFormContent } from '../src/waste-management.tours-form-content.js';
+import { WasteToursFormView } from '../src/waste-management.tours-form-view.js';
+import { createDefaultTourForm, mapTourToDuplicateForm, mapTourToForm } from '../src/waste-management.tours.shared.js';
+import type { useWasteToursViewModel } from '../src/use-waste-tours-view-model.js';
+import type { WasteManagementSearchParams } from '../src/search-params.js';
 
 vi.mock('@sva/plugin-sdk', () => ({
-  usePluginTranslation: () => (key: string) => key,
+  usePluginTranslation: () => (key: string, variables?: { value?: string }) =>
+    variables?.value ? `${key} ${variables.value}` : key,
+  formatCalendarDate: () => '08.12.2026',
 }));
 
 vi.mock('@sva/waste-management-contracts', async (importOriginal) => ({
@@ -15,7 +21,8 @@ vi.mock('@sva/waste-management-contracts', async (importOriginal) => ({
     ['weekly', 'biweekly', 'fourweekly', 'yearly'].includes(tour.recurrence ?? ''),
 }));
 
-vi.mock('@sva/studio-ui-react', () => ({
+vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/studio-ui-react')>()),
   Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
   buttonVariants: () => 'button',
   StudioPageHeader: ({
@@ -35,7 +42,14 @@ vi.mock('@sva/studio-ui-react', () => ({
   ),
 }));
 
+const { useBlockerMock, navigateMock } = vi.hoisted(() => ({
+  useBlockerMock: vi.fn(() => ({ status: 'idle' })),
+  navigateMock: vi.fn(),
+}));
+
 vi.mock('@tanstack/react-router', () => ({
+  useBlocker: useBlockerMock,
+  useNavigate: () => navigateMock,
   Link: ({
     children,
     search,
@@ -87,6 +101,118 @@ vi.mock('../src/waste-management.tour-shift-create-link.js', () => ({
 describe('WasteToursFormContent', () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it('marks only the open tour from either action bar and reflects its persisted review date', () => {
+    const tour = {
+      id: 'tour-1',
+      name: 'Bio Nord',
+      wasteFractionIds: [],
+      status: 'draft' as const,
+      createdAt: '2026-12-01',
+      updatedAt: '2026-12-01',
+    };
+    const form = mapTourToForm(tour);
+    const onUpdateTourStatusBulk = vi.fn().mockResolvedValue({ ok: true });
+    const onSubmitTour = vi.fn();
+    const controller = {
+      selectedTour: tour,
+      tourForm: form,
+      availableFractions: [],
+      locationOptions: [],
+      customRecurrencePresets: [],
+      onUpdateTourStatusBulk,
+      onSubmitTour,
+      saving: false,
+    } as unknown as ReturnType<typeof useWasteToursViewModel>;
+    const search = { toursView: 'edit', tourId: tour.id } as WasteManagementSearchParams;
+    const reviewButtons = () =>
+      screen.getAllByRole('button', { name: 'tours.actions.markReviewed' });
+    const { rerender } = render(<WasteToursFormView controller={controller} search={search} />);
+    expect(screen.queryByRole('button', { name: 'tours.actions.markReviewed' })).toBeNull();
+
+    rerender(<WasteToursFormView controller={controller} search={search} canManageTours />);
+    const [top, bottom] = reviewButtons();
+    expect(top.closest('form')).toBeNull();
+    expect(bottom.closest('form')?.id).toBe('waste-tour-form');
+    fireEvent.click(top);
+    fireEvent.click(bottom);
+    expect(onUpdateTourStatusBulk.mock.calls).toEqual([
+      [{ tourIds: [tour.id], review: 'today' }],
+      [{ tourIds: [tour.id], review: 'today' }],
+    ]);
+    expect(onSubmitTour).not.toHaveBeenCalled();
+
+    rerender(
+      <WasteToursFormView
+        controller={{ ...controller, tourForm: { ...form, name: 'Edited' } }}
+        search={search}
+        canManageTours
+      />
+    );
+    for (const button of reviewButtons()) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(button);
+    }
+    expect(onUpdateTourStatusBulk).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <WasteToursFormView
+        controller={{ ...controller, selectedTour: { ...tour, reviewedOn: '2026-12-08' } }}
+        search={search}
+        canManageTours
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'tours.actions.markReviewed' })).toBeNull();
+    expect(screen.getAllByText('tours.actions.reviewedOn 08.12.2026')).toHaveLength(2);
+  });
+
+  it.each([false, true])('guards an edited new tour (duplicate: %s)', (duplicate) => {
+    const source = {
+      id: 'tour-1',
+      name: 'Bio Nord',
+      wasteFractionIds: [],
+      status: 'draft' as const,
+      createdAt: '2026-12-01',
+      updatedAt: '2026-12-01',
+    };
+    const baseline = duplicate ? mapTourToDuplicateForm(source) : createDefaultTourForm();
+    const search = {
+      tab: 'tours',
+      toursView: 'create',
+      duplicateFromTourId: duplicate ? source.id : undefined,
+    } as WasteManagementSearchParams;
+    const controller = {
+      tourForm: baseline,
+      overview: { tours: [source] },
+      availableFractions: [],
+      locationOptions: [],
+      customRecurrencePresets: [],
+      setDialogOpen: vi.fn(),
+      resetTourForm: vi.fn(),
+      setSelectedTour: vi.fn(),
+      setMessage: vi.fn(),
+      saving: false,
+    } as unknown as ReturnType<typeof useWasteToursViewModel>;
+
+    const { rerender } = render(<WasteToursFormView controller={controller} search={search} />);
+    expect(useBlockerMock).toHaveBeenLastCalledWith(expect.objectContaining({ enableBeforeUnload: false }));
+
+    rerender(
+      <WasteToursFormView
+        controller={{ ...controller, tourForm: { ...baseline, name: 'Geänderte Tour' } }}
+        search={search}
+      />
+    );
+    expect(useBlockerMock).toHaveBeenLastCalledWith(expect.objectContaining({ enableBeforeUnload: true }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'tours.actions.cancel' })[0]!);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(controller.resetTourForm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'tours.actions.discardChanges' }));
+    expect(controller.resetTourForm).toHaveBeenCalledOnce();
+    expect(navigateMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      search: expect.objectContaining({ toursView: 'list' }),
+    }));
   });
 
   it('renders duplication hint only when duplicateFromTourId is set', () => {

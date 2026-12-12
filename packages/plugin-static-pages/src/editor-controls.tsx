@@ -1,13 +1,8 @@
 import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import {
-  Button,
-  RichTextHtmlEditor,
-  StudioErrorState,
-  StudioPersistentActionResult,
-} from '@sva/studio-ui-react';
-import { useState } from 'react';
-import { request, type Translator } from './static-pages-api.js';
+import { Button, RichTextHtmlEditor, StudioPersistentActionResult } from '@sva/studio-ui-react';
+import type { Ref } from 'react';
+import type { Translator } from './static-pages-api.js';
 
 export const base = '/admin/static-pages' as const;
 export const detailPath = '/admin/static-pages/$id' as const;
@@ -26,9 +21,9 @@ export function Editor({
   const rt = usePluginTranslation('static-pages');
   return (
     <section className="space-y-2" aria-labelledby="static-page-content-label">
-      <h2 id="static-page-content-label" className="text-sm font-medium">
+      <p id="static-page-content-label" className="text-sm font-medium">
         {pt('fields.body')}
-      </h2>
+      </p>
       <RichTextHtmlEditor
         id="static-page-content"
         labelId="static-page-content-label"
@@ -65,46 +60,19 @@ export function Editor({
   );
 }
 
-export function Preview({ html, pt }: { html: string; pt: Translator }) {
-  const [preview, setPreview] = useState<{ source: string; content: string }>();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const load = async () => {
-    setPending(true);
-    setFailed(false);
-    try {
-      const result = await request<{ content: string }>('/preview', {
-        method: 'POST',
-        body: { content: html },
-      });
-      setPreview({ source: html, content: result.content });
-    } catch {
-      setFailed(true);
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <section className="space-y-3" aria-label={pt('preview')}>
-      <Button type="button" variant="tertiary" disabled={pending} onClick={() => void load()}>
-        {pt('preview')}
-      </Button>
-      {failed ? <StudioErrorState>{pt('error')}</StudioErrorState> : null}
-      {preview?.source === html ? (
-        <iframe
-          title={pt('preview')}
-          sandbox=""
-          className="min-h-72 w-full rounded-md border bg-white"
-          srcDoc={preview.content}
-        />
-      ) : null}
-    </section>
-  );
-}
-
-export const Back = ({ pt }: { pt: Translator }) => (
+export const Back = ({
+  pt,
+  cancel = false,
+  focusRef,
+}: {
+  pt: Translator;
+  cancel?: boolean;
+  focusRef?: Ref<HTMLAnchorElement>;
+}) => (
   <Button asChild variant="secondary">
-    <Link to={base}>{pt('actions.back')}</Link>
+    <Link ref={focusRef} to={base} search={true} state={(previous) => previous}>
+      {pt(cancel ? 'actions.cancel' : 'actions.back')}
+    </Link>
   </Button>
 );
 

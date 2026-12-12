@@ -7,11 +7,12 @@ vi.unmock('./auth.js');
 
 const ctx = { sessionId: 'session', user: { id: 'reader', instanceId: 'tenant-a', roles: [] } };
 const data = { subscriptions: [], total: 0, deliveries: [], deliveryTotal: 0 };
-const searchRequest = (body: unknown) => new Request('https://studio.test/email-monitoring/search?instanceId=tenant-b', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-  body: JSON.stringify(body),
-});
+const searchRequest = (body: unknown) =>
+  new Request('https://studio.test/email-monitoring/search?instanceId=tenant-b', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    body: JSON.stringify(body),
+  });
 describe('email monitoring authorization', () => {
   it('requires the separate permission even for normal monitoring or waste readers', async () => {
     const loadWasteEmailMonitoring = vi.fn();
@@ -47,6 +48,8 @@ describe('email monitoring authorization', () => {
   });
   it.each([
     'subscriptionId=invalid',
+    'view=detail',
+    'view=unknown',
     'page=0',
     'page=-1',
     'pageSize=101',
@@ -95,11 +98,18 @@ describe('email monitoring authorization', () => {
       ctx,
       { authorizeAction, loadWasteEmailMonitoring }
     );
-    expect(authorizeAction).toHaveBeenCalledWith(expect.objectContaining({
-      action: wasteEmailMonitoringPermission, instanceId: 'tenant-a',
-    }));
+    expect(authorizeAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: wasteEmailMonitoringPermission,
+        instanceId: 'tenant-a',
+      })
+    );
     expect(loadWasteEmailMonitoring).toHaveBeenCalledWith('tenant-a', {
-      status: 'active', emailHash: digest, page: 2, pageSize: 50, deliveryPage: 3,
+      status: 'active',
+      emailHash: digest,
+      page: 2,
+      pageSize: 50,
+      deliveryPage: 3,
     });
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -108,14 +118,21 @@ describe('email monitoring authorization', () => {
 
   it('finds complete internationalized addresses accepted by the public signup', async () => {
     const loadWasteEmailMonitoring = vi.fn(async () => data);
-    const response = await getWasteEmailMonitoringInternal(searchRequest({ email: ' Übergabe@Beispiel.Invalid ' }), ctx, {
-      authorizeAction: async () => null,
-      loadWasteEmailMonitoring,
-    });
+    const response = await getWasteEmailMonitoringInternal(
+      searchRequest({ email: ' Übergabe@Beispiel.Invalid ' }),
+      ctx,
+      {
+        authorizeAction: async () => null,
+        loadWasteEmailMonitoring,
+      }
+    );
     expect(response.status).toBe(200);
-    expect(loadWasteEmailMonitoring).toHaveBeenCalledWith('tenant-a', expect.objectContaining({
-      emailHash: `sha256:${createHash('sha256').update('übergabe@beispiel.invalid').digest('hex')}`,
-    }));
+    expect(loadWasteEmailMonitoring).toHaveBeenCalledWith(
+      'tenant-a',
+      expect.objectContaining({
+        emailHash: `sha256:${createHash('sha256').update('übergabe@beispiel.invalid').digest('hex')}`,
+      })
+    );
   });
 
   it.each([
@@ -130,9 +147,10 @@ describe('email monitoring authorization', () => {
     { email: 'fixture@example.invalid', instanceId: 'tenant-b' },
   ])('rejects incomplete addresses and additional parameters before reading', async (query) => {
     const loadWasteEmailMonitoring = vi.fn();
-    const response = await getWasteEmailMonitoringInternal(
-      searchRequest(query), ctx, { authorizeAction: async () => null, loadWasteEmailMonitoring }
-    );
+    const response = await getWasteEmailMonitoringInternal(searchRequest(query), ctx, {
+      authorizeAction: async () => null,
+      loadWasteEmailMonitoring,
+    });
     expect(response.status).toBe(400);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.text()).not.toMatch(/fixture|example\.invalid|tenant-b/);

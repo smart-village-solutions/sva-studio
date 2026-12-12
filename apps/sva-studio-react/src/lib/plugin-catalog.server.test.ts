@@ -69,7 +69,12 @@ describe('server plugin catalog', () => {
     expect(plugin?.adminResources).toEqual([
       expect.objectContaining({
         basePath: 'static-pages',
-        capabilities: { list: { dedicatedRoute: true } },
+        capabilities: {
+          list: {
+            dedicatedRoute: true,
+            pagination: { defaultPageSize: 25, pageSizeOptions: [10, 25, 50] },
+          },
+        },
         accessRequirements: expect.objectContaining({
           create: {
             kind: 'tenant',

@@ -31,6 +31,7 @@ export type ReconciledMainserverProjectionRow = Readonly<{
   organizationId?: string;
   ownerUserId?: string;
   ownerOrganizationId?: string;
+  sourceDataProviderId?: string;
   title: string;
   payload: ContentJsonValue;
   status: IamContentStatus;
@@ -175,6 +176,14 @@ export const reconcileDeferredMainserverMutationProjections = async (input: {
   readonly activeOrganizationId?: string;
   readonly credentialFingerprint: string;
   readonly rows: readonly ReconciledMainserverProjectionRow[];
+  readonly completeTransferProjection?: (input: {
+    readonly instanceId: string;
+    readonly contentType: string;
+    readonly contentId: string;
+    readonly providerEntityId: string;
+    readonly operationExternalId: string;
+    readonly currentDataProviderId: string;
+  }) => Promise<boolean>;
 }): Promise<number> => {
   if (input.rows.length === 0) return 0;
   const rowsByKey = new Map(
@@ -199,6 +208,17 @@ export const reconcileDeferredMainserverMutationProjections = async (input: {
       input.actingPrincipalId
     );
     if (!row || !actorDisplayName || replayMode === 'skip') continue;
+    if (replayMode === 'owner-only' && input.completeTransferProjection) {
+      if (row.sourceDataProviderId && await input.completeTransferProjection({
+        instanceId: input.instanceId,
+        contentType: entry.content_type,
+        contentId: entry.content_id,
+        providerEntityId: row.sourceEntityId,
+        operationExternalId: entry.operation_external_id,
+        currentDataProviderId: row.sourceDataProviderId,
+      })) reconciled += 1;
+      continue;
+    }
     const contentId = await recordReconciledMutation(
       buildMainserverContentMutation({
         instanceId: input.instanceId,

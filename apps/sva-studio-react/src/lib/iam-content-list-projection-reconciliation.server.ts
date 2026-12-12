@@ -48,6 +48,11 @@ export const reconcilePersistedMainserverProjectionRows = async (
         actingPrincipalId: group.actingPrincipalId,
         ...(target.organizationId ? { activeOrganizationId: target.organizationId } : {}),
         credentialFingerprint: group.credentialFingerprint,
+        completeTransferProjection: async (transfer) => {
+          const { completeDeferredOwnershipProjection } =
+            await import('./mainserver-content-ownership-api.server.js');
+          return completeDeferredOwnershipProjection(transfer);
+        },
         rows: group.rows.map((row) =>
           registeredGenericItemContentTypes.has(row.sourceEntityType)
             ? { ...row, journalContentType: GENERIC_ITEMS_CONTENT_TYPE }

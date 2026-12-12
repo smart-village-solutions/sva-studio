@@ -3,6 +3,9 @@ import { Button } from '@sva/studio-ui-react';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Textarea } from '../../components/ui/textarea';
 import { t } from '../../i18n';
+import { formatEditorDateTime } from '../../lib/editor-date-time';
+import { studioContentTypes } from '../../lib/plugins';
+import { resolveStudioContentTypeLabel } from '../../lib/studio-content-types';
 import type {
   ContentCredentialRecovery,
   IamContentListMetadata,
@@ -179,3 +182,64 @@ export const ContentSyncSupport = ({
     </Alert>
   );
 };
+
+const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
+
+const renderTypeSyncMessage = (
+  state: IamContentListMetadata['mainserverSyncStates'][number]
+): string | null => {
+  const { lastSucceededAt, lastErrorCode, isSyncRunning, isStale, refreshPhase } = state;
+  if (isSyncRunning) {
+    if (refreshPhase === 'reconciliation') return t('content.sync.firstPagesSaved');
+    return lastSucceededAt
+      ? t('content.sync.runningWithSnapshot', { value: formatDateTime(lastSucceededAt) })
+      : t('content.sync.running');
+  }
+
+  const invalidRows = state.skippedInvalidCount
+    ? t('content.sync.invalidRows', { count: state.skippedInvalidCount })
+    : null;
+  if (lastErrorCode === 'projection_limit_reached') {
+    return [t('content.sync.limitReached'), invalidRows].filter(Boolean).join(' ');
+  }
+  if (lastErrorCode === 'projection_invalid_rows') return invalidRows;
+  if (lastErrorCode && !lastSucceededAt) return t('content.messages.loadError');
+  if (!isStale || !lastSucceededAt) return null;
+
+  const value = formatDateTime(lastSucceededAt);
+  return lastErrorCode
+    ? t('content.sync.staleWithError', { value, errorCode: lastErrorCode })
+    : t('content.sync.stale', { value });
+};
+
+const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string | null => {
+  const messages = metadata.mainserverSyncStates.flatMap((state) => {
+    const message = renderTypeSyncMessage(state);
+    if (!message) return [];
+    const definition = studioContentTypes.find(
+      ({ contentType }) => contentType === state.contentType
+    );
+    if (!definition || metadata.mainserverSyncStates.length === 1) return [message];
+    return [`${resolveStudioContentTypeLabel(definition)} · ${message}`];
+  });
+  return messages.length ? messages.join(' ') : null;
+};
+
+export const ContentProjectionStatus = ({ metadata }: { metadata: IamContentListMetadata | null }) => {
+  const message = metadata ? renderProjectionSyncMessage(metadata) : null;
+  return message ? (
+    <Alert className="border-secondary/40 bg-secondary/5 text-secondary">
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  ) : null;
+};
+
+export const ContentProjectionEmptyState = ({ isTotalFinal }: { isTotalFinal: boolean }) =>
+  isTotalFinal ? (
+    <div className="space-y-2">
+      <h3 className="text-lg font-semibold text-foreground">{t('content.empty.title')}</h3>
+      <p className="text-sm text-muted-foreground">{t('content.empty.body')}</p>
+    </div>
+  ) : (
+    <p className="text-sm text-muted-foreground">{t('content.sync.noAvailableResults')}</p>
+  );

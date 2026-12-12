@@ -13,6 +13,7 @@ import {
 import {
   createStudioMediaPickerLabels,
   hasStudioCreatedSaveFeedback,
+  readStudioContentListReturn,
   removeStudioSaveFeedback,
   StudioLoadingState,
   type MainserverPrincipalControlModel,
@@ -211,9 +212,7 @@ export function PoiDetailPage({
     remove,
   } = usePoiDetailDelete({ contentId, actingPrincipalType, navigate, pt });
 
-  if (loading) {
-    return <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>;
-  }
+  if (loading) return <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>;
 
   const view: PoiDetailPageViewModel = {
     mode,
@@ -221,6 +220,7 @@ export function PoiDetailPage({
     instanceId,
     principalControl,
     pt,
+    contentListReturn: readStudioContentListReturn(location.state),
     navigate,
     formId,
     methods,

@@ -142,7 +142,38 @@ describe('legacy HTML variants', () => {
     });
   });
 
-  it('rejects source that would lose content before writing to Mainserver', async () => {
+  it.each([
+    '<a target="_blank" rel="noopener noreferrer" href="https://example.com">Link</a>',
+    '<a target="_blank" href="https://example.com">Link</a>',
+  ])(
+    'publishes a link regardless of attribute order or implicit tab protection',
+    async (content) => {
+      const saved =
+        '<a href="https://example.com" target="_blank" rel="noopener noreferrer">Link</a>';
+      const service = setup(
+        list(page),
+        list(page),
+        { createOrUpdateStaticContent: { id: page.id } },
+        list({ ...page, content: saved })
+      );
+      const before = await service.getStaticPage(actor, page.id);
+      expect(
+        await service.mutateStaticPage(actor, {
+          action: 'update',
+          id: page.id,
+          baseline: before?.fingerprint ?? '',
+          content,
+        })
+      ).toMatchObject({ status: 'saved', page: { content: saved } });
+    }
+  );
+
+  it.each([
+    '<p>Neu</p><script>removed</script>',
+    '<a href="javascript:invalid">Link</a>',
+    '<a target="_blank" rel="nofollow" href="https://example.com">Link</a>',
+    '<p>Neu</p><!-- Redaktioneller Hinweis -->',
+  ])('rejects source that would lose content before writing to Mainserver', async (content) => {
     const service = setup(list(page), list(page));
     const before = await service.getStaticPage(actor, page.id);
     expect(
@@ -150,7 +181,7 @@ describe('legacy HTML variants', () => {
         action: 'update',
         id: page.id,
         baseline: before?.fingerprint ?? '',
-        content: '<p>Neu</p><script>removed</script>',
+        content,
       })
     ).toEqual({ status: 'unsupported' });
     expect(service.graphql).toHaveBeenCalledTimes(2);

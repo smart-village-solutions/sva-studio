@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
+import { Parser } from 'htmlparser2';
 import { z } from 'zod';
 import type { SvaMainserverConnectionInput, SvaMainserverInstanceConfig } from '../../types.js';
 import type { createServiceContext } from './service-context.js';
@@ -93,11 +94,49 @@ const fingerprint = (page: Html) =>
     .update(JSON.stringify([page.id, page.name, page.version, page.updatedAt, page.content]))
     .digest('hex');
 
-const preservesHtml = (source: string, safe: string) => {
-  // The legacy CMS stores these equivalent HTML spellings.
-  const normalized = source.replace(/&nbsp;/gu, '\u00a0').replace(/<(br|hr)\s*\/?>/gu, '<$1 />');
-  return safe === source || safe === normalized;
+const comparableHtml = (source: string) => {
+  const tokens: string[][] = [];
+  let text = '';
+  const flushText = () => {
+    if (!text) return;
+    tokens.push(['text', text]);
+    text = '';
+  };
+  const record = (...token: string[]) => {
+    flushText();
+    tokens.push(token);
+  };
+  new Parser({
+    onopentag(name, attributes) {
+      const comparable = { ...attributes };
+      if (name === 'a' && comparable.target === '_blank') {
+        const rel = (comparable.rel ?? '').trim().toLowerCase().split(/\s+/u);
+        // The sanitizer supplies both protections for links that open a tab.
+        if (rel.every((value) => ['', 'noopener', 'noreferrer'].includes(value))) {
+          comparable.rel = 'noopener noreferrer';
+        }
+      }
+      record('open', name, ...Object.entries(comparable).sort().flat());
+    },
+    ontext(value) {
+      text += value;
+    },
+    onclosetag(name) {
+      record('close', name);
+    },
+    oncomment(value) {
+      record('comment', value);
+    },
+    onprocessinginstruction(name, value) {
+      record('instruction', name, value);
+    },
+  }).end(source);
+  flushText();
+  return JSON.stringify(tokens);
 };
+
+const preservesHtml = (source: string, safe: string) =>
+  safe === source || comparableHtml(source) === comparableHtml(safe);
 
 const present = (page: Html): Detail => {
   const { content, ...metadata } = page;

@@ -349,6 +349,10 @@ it('offers a persistent readback action when an update has an unconfirmed outcom
   expect(within(result).getByText('static-pages.outcome.unconfirmed')).toBeTruthy();
   fireEvent.click(within(result).getByRole('button', { name: 'static-pages.actions.refresh' }));
   expect(await screen.findByText('static-pages.outcome.reloaded')).toBeTruthy();
+  fireEvent.click(screen.getByText('static-pages.outcome.current'));
+  const publishedSource = screen.getByRole('textbox', { name: 'static-pages.fields.htmlSource' });
+  expect(publishedSource).toHaveProperty('readOnly', true);
+  expect(publishedSource).toHaveProperty('value', fixture.detail.content);
   expect(fetchPage).toHaveBeenCalledTimes(2);
   expect(fetchPage.mock.calls[1]?.[1].method).toBeUndefined();
   expect((screen.getByRole('textbox', { name: 'editor' }) as HTMLTextAreaElement).value).toBe(
@@ -441,32 +445,16 @@ it('normalizes and validates a new key and verifies an uncertain creation withou
   expect(fetchPage.mock.calls.map((call) => call[1].method)).toEqual(['POST', undefined]);
 });
 
-it('removes stale preview content after the editor changes and reports a failed preview', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ data: { content: '<p>Vorschau</p>' } }))
-      .mockRejectedValueOnce(new Error('timeout'))
-  );
-  render(<StaticPagesDetail />);
-  fireEvent.click(getButton('static-pages.preview'));
-  await waitFor(() =>
-    expect(screen.getByTitle('static-pages.preview').getAttribute('srcdoc')).toBe('<p>Vorschau</p>')
-  );
-  fireEvent.change(screen.getByRole('textbox', { name: 'editor' }), { target: { value: 'Neu' } });
-  expect(screen.queryByTitle('static-pages.preview')).toBeNull();
-  fireEvent.click(getButton('static-pages.preview'));
-  expect(await screen.findByText('static-pages.error')).toBeTruthy();
-});
-
-it('shows unsupported content without an editable control and displays empty history', () => {
+it('shows unsupported content as read-only HTML and displays empty history', () => {
   fixture.detail.canEditHtml = false;
   fixture.detail.canCopy = false;
   fixture.detail.historyId = null;
   render(<StaticPagesDetail />);
   expect(screen.queryByRole('textbox', { name: 'editor' })).toBeNull();
   expect(screen.getByText('static-pages.outcome.unsupported')).toBeTruthy();
+  const storedSource = screen.getByRole('textbox', { name: 'static-pages.fields.htmlSource' });
+  expect(storedSource).toHaveProperty('readOnly', true);
+  expect(storedSource).toHaveProperty('value', fixture.detail.content);
   fireEvent.click(getButton('static-pages.tab.history'));
   expect(screen.getByText('static-pages.emptyHistory')).toBeTruthy();
 });

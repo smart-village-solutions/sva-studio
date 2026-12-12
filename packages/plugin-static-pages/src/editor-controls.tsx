@@ -1,13 +1,8 @@
 import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import {
-  Button,
-  RichTextHtmlEditor,
-  StudioErrorState,
-  StudioPersistentActionResult,
-} from '@sva/studio-ui-react';
-import { useState, type Ref } from 'react';
-import { request, type Translator } from './static-pages-api.js';
+import { Button, RichTextHtmlEditor, StudioPersistentActionResult } from '@sva/studio-ui-react';
+import type { Ref } from 'react';
+import type { Translator } from './static-pages-api.js';
 
 export const base = '/admin/static-pages' as const;
 export const detailPath = '/admin/static-pages/$id' as const;
@@ -61,43 +56,6 @@ export function Editor({
           linkPrompt: rt('editor.linkPrompt'),
         }}
       />
-    </section>
-  );
-}
-
-export function Preview({ html, pt }: { html: string; pt: Translator }) {
-  const [preview, setPreview] = useState<{ source: string; content: string }>();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const load = async () => {
-    setPending(true);
-    setFailed(false);
-    try {
-      const result = await request<{ content: string }>('/preview', {
-        method: 'POST',
-        body: { content: html },
-      });
-      setPreview({ source: html, content: result.content });
-    } catch {
-      setFailed(true);
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <section className="space-y-3" aria-label={pt('preview')}>
-      <Button type="button" variant="tertiary" disabled={pending} onClick={() => void load()}>
-        {pt('preview')}
-      </Button>
-      {failed ? <StudioErrorState>{pt('error')}</StudioErrorState> : null}
-      {preview?.source === html ? (
-        <iframe
-          title={pt('preview')}
-          sandbox=""
-          className="min-h-72 w-full rounded-md border bg-white"
-          srcDoc={preview.content}
-        />
-      ) : null}
     </section>
   );
 }

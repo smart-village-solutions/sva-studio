@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppConfigurationRecord } from './app-configuration.js';
 import {
   compareGemVersions,
+  isGemVersion,
   minAppVersionEffect,
   resolveAppVersionRanges,
 } from './app-version-ranges.js';
@@ -87,6 +88,9 @@ describe('resolveAppVersionRanges', () => {
 
   it('accepts surrounding whitespace like Gem::Version', () => {
     expect(ok([record('1', ' 2.0.0 ')])[0]).toMatchObject({ kind: 'newest', from: '2.0.0' });
+    expect(isGemVersion('\t 2.0.0-beta.1 \n')).toBe(true);
+    expect(isGemVersion('\t \n')).toBe(true);
+    expect(isGemVersion('2.\t0.0')).toBe(false);
   });
 
   it('only considers entries of the given file', () => {

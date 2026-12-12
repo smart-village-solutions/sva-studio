@@ -1,0 +1,10 @@
+{
+  "prNumber": 2508,
+  "body": "Under App you find the new area Modules with a page per app module. The System entry Module is now called Packages.",
+  "plugins": {
+    "weather": {
+      "version": "0.0.1",
+      "body": "Choose whether the app shows severe weather alerts and where the water temperature widget gets its values: the address of the measuring service and an optional access key. The service is checked before saving, and the key is never shown again."
+    }
+  }
+}

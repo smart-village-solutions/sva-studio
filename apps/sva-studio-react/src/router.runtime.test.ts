@@ -321,6 +321,8 @@ describe('router runtime helpers', () => {
         'search.read',
         'application-workspace.settings.read',
         'application-workspace.settings.update',
+        'weather.appConfiguration.read',
+        'weather.appConfiguration.update',
         'events.read',
         'poi.read',
         'waste-management.read',

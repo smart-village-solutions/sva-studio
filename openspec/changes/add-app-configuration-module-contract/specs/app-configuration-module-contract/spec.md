@@ -53,13 +53,19 @@ Der Server MUST je Request die erlaubten Felder bestimmen: Plugin für den Manda
 
 ### Requirement: Zugriff nur auf Dateien des eigenen Dokumenttyps
 
-Variantenliste und Lesen nach ID MUST nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen.
+Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
 
 #### Scenario: ID einer fremden Datei
 
 - **GIVEN** eine Rolle hat nur Gutschein-Rechte
 - **WHEN** ein Request die ID einer `globalSettings`-Variante nennt
 - **THEN** antwortet der Server mit `rejected` und liefert keine Daten
+
+#### Scenario: App-Konfiguration zeigt alle Dateien
+
+- **GIVEN** ein Nutzer hat `application-workspace.settings.read`
+- **WHEN** er die Seite „App-Konfiguration“ öffnet
+- **THEN** listet sie alle JSON-Dateien des Mandanten, auch solche ohne registrierten Dokumenttyp
 
 ### Requirement: Module mit dem Leserecht eines Moduls erreichbar
 

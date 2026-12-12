@@ -14,6 +14,7 @@ export type UiRouteDefinition = {
   readonly validateSearch?: (search: Record<string, unknown>) => unknown;
   readonly requiredModuleIds?: readonly string[];
   readonly requiredPermissions?: readonly string[];
+  readonly requiredAnyPermissions?: readonly string[];
 };
 
 export const page = (

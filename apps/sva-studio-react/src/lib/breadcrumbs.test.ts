@@ -51,6 +51,17 @@ describe('resolveBreadcrumbItems', () => {
       { label: 'App' },
       { label: 'App-Konfiguration' },
     ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { label: 'Module' },
+    ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules/weather')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { href: '/app-configuration/modules', label: 'Module' },
+      { label: 'Wetter' },
+    ]);
     expect(resolveBreadcrumbItems('/plugins/app-translations')).toEqual([
       { href: '/', label: 'Übersicht' },
       { label: 'App' },

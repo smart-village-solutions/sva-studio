@@ -1,4 +1,6 @@
 import {
+  IconAlertTriangle as AlertTriangle,
+  IconTemperature as Temperature,
   IconCalendarClock as CalendarClock,
   IconDatabase as Database,
   IconMapPin as MapPin,
@@ -15,6 +17,8 @@ import {
 import { cn } from './utils.js';
 
 export type StudioDetailTabIconName =
+  | 'alert'
+  | 'temperature'
   | 'basis'
   | 'content'
   | 'settings'
@@ -28,6 +32,8 @@ export type StudioDetailTabIconName =
   | 'route';
 
 const studioDetailTabIcons = {
+  alert: AlertTriangle,
+  temperature: Temperature,
   calendarClock: CalendarClock,
   database: Database,
   mapPin: MapPin,

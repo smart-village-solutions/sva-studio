@@ -56,7 +56,7 @@ export function StudioDetailTabsTriggerList<TTabId extends string>({
   return (
     <TabsList
       aria-label={ariaLabel}
-      className="hidden w-full min-w-0 max-w-full gap-0 overflow-x-auto md:flex"
+      className="hidden w-full min-w-0 max-w-full gap-0 overflow-x-auto overflow-y-hidden pb-px md:flex"
     >
       {visibleTabs.map((tab) => (
         <TabsTrigger

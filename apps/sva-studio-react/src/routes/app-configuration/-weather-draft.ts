@@ -32,12 +32,12 @@ export const initialDraft = (fields: AppConfigurationFields): Draft => {
   };
 };
 
-/** True when the editor emptied a stored address. */
-export const isUrlCleared = (draft: Draft, initial: Draft) =>
-  draft.url.trim() === '' && initial.url !== '';
+// Keep stored addresses verbatim until the editor changes the field.
+const isUrlChanged = (draft: Draft, initial: Draft) =>
+  draft.url !== initial.url && draft.url.trim() !== initial.url;
 
-/** True when the address differs from the loaded one; surrounding spaces do not count. */
-const isUrlChanged = (draft: Draft, initial: Draft) => draft.url.trim() !== initial.url;
+export const isUrlCleared = (draft: Draft, initial: Draft) =>
+  isUrlChanged(draft, initial) && draft.url.trim() === '';
 
 export const changesOf = (draft: Draft, initial: Draft, fields: AppConfigurationFields) => {
   const changes: AppConfigurationSave['changes'] = {};

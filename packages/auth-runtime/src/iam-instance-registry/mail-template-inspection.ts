@@ -31,6 +31,23 @@ const synchronizationStatus = (
             : 'pending';
 };
 
+const invitationThemeStatus = (
+  keycloakTexts: MailTemplateView['keycloakTexts'],
+  overrides: readonly string[] | null
+): MailTemplateView['status'] => {
+  if (!keycloakTexts || !overrides) return 'failed';
+  return overrides.length === 0 ? 'synced' : 'pending';
+};
+
+const selectKeycloakTexts = (
+  kind: MailTemplateKind,
+  messages: Readonly<Record<string, string>> | null | undefined
+): MailTemplateView['keycloakTexts'] => {
+  const keys = mailTemplateKeys(kind);
+  if (!messages || !keys.every((key) => typeof messages[key] === 'string')) return null;
+  return Object.fromEntries(keys.map((key) => [key, messages[key] as string]));
+};
+
 export const inspectMailTemplate = async (
   instanceId: string,
   kind: MailTemplateKind,
@@ -78,10 +95,7 @@ export const inspectMailTemplate = async (
           );
         }
       }
-      if (messages && mailTemplateKeys(kind).every((key) => typeof messages[key] === 'string'))
-        keycloakTexts = Object.fromEntries(
-          mailTemplateKeys(kind).map((key) => [key, messages[key] as string])
-        );
+      keycloakTexts = selectKeycloakTexts(kind, messages);
     }
   } catch {
     /* Studio source remains available when Keycloak is unavailable. */
@@ -91,11 +105,7 @@ export const inspectMailTemplate = async (
     stored.confirmedRealm === instance.authRealm &&
     sameMailTemplateTexts(kind, stored.confirmedTexts, keycloakTexts);
   const status = usesKeycloakDefault
-    ? !keycloakTexts || !invitationOverrides
-      ? 'failed'
-      : invitationOverrides.length === 0
-        ? 'synced'
-        : 'pending'
+    ? invitationThemeStatus(keycloakTexts, invitationOverrides)
     : kind === 'invitation' && equal
       ? 'synced'
       : synchronizationStatus(stored, keycloakTexts, equal, confirmed);

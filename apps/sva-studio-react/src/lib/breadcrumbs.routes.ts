@@ -129,35 +129,19 @@ export const breadcrumbRoutes: ReadonlyArray<
   },
   {
     pattern: /^\/admin\/generic-items\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('genericItems.editor.createTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('genericItems.editor.createTitle')),
   },
   {
     pattern: /^\/admin\/generic-items\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('genericItems.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('genericItems.editor.editTitle')),
   },
   {
     pattern: /^\/admin\/vouchers\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('vouchers.editor.create') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('vouchers.editor.create')),
   },
   {
     pattern: /^\/admin\/vouchers\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('vouchers.editor.edit') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('vouchers.editor.edit')),
   },
   {
     pattern: /^\/admin\/faq\/new$/,

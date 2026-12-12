@@ -31,6 +31,7 @@ import {
   normalizeStatusFilter,
   normalizeTypeFilter,
   resolveContentSortField,
+  serializeRouteState,
   type ContentListRouteState,
 } from './-content-list-route-state';
 import {
@@ -174,13 +175,11 @@ const ContentListFooter = ({
   pagination,
   isTotalFinal,
   currentCount,
-  projectionSyncMessage,
   navigateSearch,
 }: Readonly<{
   pagination: ReturnType<typeof useContents>['pagination'];
   isTotalFinal: boolean;
   currentCount: number;
-  projectionSyncMessage: string | null;
   navigateSearch: (next: Partial<ContentListRouteState>) => void;
 }>) => {
   const safePage = Math.max(1, pagination.page);
@@ -204,7 +203,7 @@ const ContentListFooter = ({
       <div className="flex flex-col gap-2">
         {!isTotalFinal ? (
           <p className="text-sm text-muted-foreground" role="status">
-            {projectionSyncMessage ?? t('content.sync.running')} {t('content.sync.partial')}
+            {t('content.sync.partial')}
           </p>
         ) : null}
         <ContentPaginationNav
@@ -235,7 +234,6 @@ export const ContentListTable = ({
   effectivePermissionActions,
   enabledMainserverMutationActions,
   principalControl,
-  projectionSyncMessage,
   createDisabled,
   tableCreateLabel,
   tableCreatePath,
@@ -255,7 +253,6 @@ export const ContentListTable = ({
   effectivePermissionActions: readonly string[];
   enabledMainserverMutationActions: readonly string[];
   principalControl: MainserverPrincipalControlModel | undefined;
-  projectionSyncMessage: string | null;
   createDisabled: boolean;
   tableCreateLabel: string;
   tableCreatePath: string;
@@ -279,6 +276,7 @@ export const ContentListTable = ({
     contentsApi,
     enabledMainserverMutationActions,
     principalControl,
+    returnSearch: serializeRouteState(routeState),
   });
   const routeSortField = routeState.sort?.field;
   const routeSortDirection = routeState.sort?.direction;
@@ -310,7 +308,9 @@ export const ContentListTable = ({
         data={transfer.tableRows}
         columns={contentColumns}
         getRowId={(item) =>
-          transfer.active || item.contentType === 'static-pages.page' ? transferRowId(item) : item.id
+          transfer.active || item.contentType === 'static-pages.page'
+            ? transferRowId(item)
+            : item.id
         }
         selectionMode={transfer.active || bulkActionButtons.length > 0 ? 'multiple' : 'none'}
         canSelectRow={transfer.active ? transfer.canSelectRow : canSelectContent}
@@ -318,16 +318,25 @@ export const ContentListTable = ({
         selection={transfer.active ? transfer.selection : undefined}
         isLoading={
           contentsApi.isLoading ||
+          Boolean(
+            registeredContents.length === 0 &&
+            contentsApi.metadata?.hasBlockingSyncGap &&
+            contentsApi.metadata.hasRunningMainserverSync
+          ) ||
           contentAccessApi.isLoading ||
           authSessionPending ||
           contentAccessPending
         }
         loadingState={t('content.messages.loading')}
         emptyState={
-          <div className="space-y-2">
-            <h3 className="text-lg font-semibold text-foreground">{t('content.empty.title')}</h3>
-            <p className="text-sm text-muted-foreground">{t('content.empty.body')}</p>
-          </div>
+          contentsApi.metadata?.isTotalFinal === false ? (
+            <p className="text-sm text-muted-foreground">{t('content.sync.noAvailableResults')}</p>
+          ) : (
+            <div className="space-y-2">
+              <h3 className="text-lg font-semibold text-foreground">{t('content.empty.title')}</h3>
+              <p className="text-sm text-muted-foreground">{t('content.empty.body')}</p>
+            </div>
+          )
         }
         toolbarStart={
           <ContentListTransferActions
@@ -376,7 +385,6 @@ export const ContentListTable = ({
             pagination={contentsApi.pagination}
             isTotalFinal={contentsApi.metadata?.isTotalFinal !== false}
             currentCount={registeredContents.length}
-            projectionSyncMessage={projectionSyncMessage}
             navigateSearch={navigateSearch}
           />
         }

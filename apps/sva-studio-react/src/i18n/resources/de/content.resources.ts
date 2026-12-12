@@ -354,6 +354,10 @@ export const contentDEResources = {
       'Kopieren war nicht möglich. Sie können den Text im Feld markieren und manuell kopieren.',
   },
   sync: {
+    limitReached: 'Liste unvollständig · Abgleichgrenze erreicht',
+    invalidRows: 'Übersprungene ungültige Datensätze: {{count}}.',
+    firstPagesSaved: 'Die neuesten Inhalte wurden geladen. Weitere Inhalte werden abgeglichen.',
+    noAvailableResults: 'Im verfügbaren Teilstand gibt es derzeit keine Treffer.',
     refresh: 'Aktualisieren',
     refreshing: 'Synchronisiert ...',
     running: 'Die Mainserver-Inhalte werden gerade im Hintergrund synchronisiert.',

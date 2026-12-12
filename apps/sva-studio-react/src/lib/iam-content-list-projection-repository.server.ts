@@ -20,6 +20,7 @@ import {
 import {
   countProjectedRowsForScopeWithClient,
   hasNewerMainserverProjectionSuccess,
+  invalidateMainserverProjectionSnapshots,
   loadProjectionRefreshLeader,
   lockMainserverProjectionType,
   markMainserverGlobalMutationSucceeded,
@@ -28,6 +29,7 @@ import {
 import { deleteTransferredProjectionRowsFromOtherScopes } from './iam-content-list-projection-repository-transfer.server.js';
 import {
   buildMainserverProjectionPayloadJson,
+  reconcileProjectionOwnerCopiesSql,
   legacyMainserverProjectionUpsertSql,
   scopedMainserverProjectionUpsertSql,
 } from './iam-content-list-projection-repository-sql.server.js';
@@ -123,7 +125,14 @@ export const upsertSingleMainserverProjectionRow = async (
     await lockMainserverProjectionType(client, target);
     const schemaMode = await loadProjectionSyncStateSchemaMode(client, target.instanceId);
     const leader = await loadProjectionRefreshLeader(client, target, schemaMode);
-    if (leader?.refresh_run_id !== refreshRunId) return;
+    if (leader?.refresh_run_id !== refreshRunId) {
+      if (target.ownershipPrincipal) {
+        throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
+          code: 'projection_refresh_superseded',
+        });
+      }
+      return;
+    }
     if (
       (await hasNewerMainserverProjectionSuccess(
         client,
@@ -167,7 +176,14 @@ export const upsertSingleMainserverProjectionRow = async (
     }
     const projectedCount = await countProjectedRowsForScopeWithClient(client, target);
     await markMainserverProjectionSyncSucceeded(client, target, projectedCount);
-    if (target.ownershipPrincipal) await markMainserverGlobalMutationSucceeded(client, target);
+    if (target.ownershipPrincipal) {
+      await markMainserverGlobalMutationSucceeded(client, target);
+      await invalidateMainserverProjectionSnapshots(
+        client,
+        target,
+        buildMainserverSyncScopeKey(target)
+      );
+    }
   });
 };
 
@@ -326,6 +342,21 @@ const finalizeProgressiveProjectionRefresh = async (
   rows: readonly MainserverProjectionRowInput[]
 ): Promise<void> => {
   if (!input.finalize || input.skippedInvalidCount !== 0) return;
+  if (
+    rows.length > 0 &&
+    input.refreshCredentialSource &&
+    (await loadProjectionTableSchemaMode(client, input.target.instanceId)) === 'scoped'
+  ) {
+    const scopeKey = buildProjectionTargetKey(input.target);
+    await client.query(reconcileProjectionOwnerCopiesSql, [
+      input.target.instanceId,
+      input.target.contentType,
+      buildRefreshDeletionScopeKeys(input.target, input.refreshCredentialSource).filter(
+        (key) => key !== scopeKey
+      ),
+      buildMainserverProjectionPayloadJson(rows, input.actorAccountId, scopeKey),
+    ]);
+  }
   await deleteMainserverProjectionRows(
     client,
     input.target,

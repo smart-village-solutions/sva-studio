@@ -23,6 +23,9 @@ export class InvalidContentListQueryError extends Error {
 export const DEFAULT_MAINSERVER_VISIBLE_TYPES = mainserverContentTypes;
 export const MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE = 100;
 export const MAINSERVER_PROJECTION_ITEM_LIMIT = 5_000;
+export const MAINSERVER_PROJECTION_FRESHNESS_MS = 5 * 60_000;
+export const isIncompleteProjectionReason = (code: string | undefined): boolean =>
+  code === 'projection_limit_reached' || code === 'projection_invalid_rows';
 export const EMPTY_VISIBLE_TYPE_SENTINEL = '__no_readable_content__';
 export { isMainserverContentType, type MainserverContentType };
 

@@ -1,4 +1,8 @@
-import { readCredentialRecoveryMessage } from './iam-content-list-api.shared.js';
+import {
+  isIncompleteProjectionReason,
+  MAINSERVER_PROJECTION_FRESHNESS_MS,
+  readCredentialRecoveryMessage,
+} from './iam-content-list-api.shared.js';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 
 import type {
@@ -27,8 +31,8 @@ import {
 
 export { enqueueProjectionWork } from './iam-content-list-projection-sync-worker.server.js';
 
-const MAIN_SERVER_SYNC_STALE_MS = 5 * 60 * 1000;
 const DURABLE_CREDENTIAL_ERROR_COOLDOWN_MS = 15 * 60 * 1000;
+const projectionRegistrations = new WeakMap<Promise<Response | null>, Promise<boolean>>();
 const durableCredentialErrorCodes = new Set([
   'mainserver_credentials_missing',
   'mainserver_credentials_partial',
@@ -107,9 +111,11 @@ const deriveProjectionSyncState = (input: {
     ...optionalTimestamps,
     isStale:
       input.row.snapshot_invalidated ||
+      input.snapshotState === 'partial_running' ||
+      input.snapshotState === 'complete_refreshing' ||
       !input.hasSnapshot ||
       !Number.isFinite(input.lastSucceededAtMs) ||
-      Date.now() - input.lastSucceededAtMs >= MAIN_SERVER_SYNC_STALE_MS,
+      Date.now() - input.lastSucceededAtMs >= MAINSERVER_PROJECTION_FRESHNESS_MS,
     isSyncRunning: runningProjectionSyncs.has(buildProjectionTargetKey(input.target)),
     hasSnapshot: input.hasSnapshot,
     snapshotState: input.snapshotState,
@@ -191,6 +197,17 @@ export const isProjectionRefreshDue = (input: {
   if (!input.state) return true;
 
   if (
+    (input.options.trigger === 'reconciliation' || input.options.trigger === 'scheduler') &&
+    input.state.lastErrorCode
+  ) {
+    const lastFailure = Date.parse(input.state.lastFailedAt ?? '');
+    const retryDelay = isIncompleteProjectionReason(input.state.lastErrorCode)
+      ? MAINSERVER_PROJECTION_FRESHNESS_MS
+      : 60_000;
+    if ((input.nowMs ?? Date.now()) - lastFailure < retryDelay) return false;
+  }
+
+  if (
     input.options.trigger !== 'manual' &&
     input.state.lastErrorCode &&
     isDurableCredentialErrorCode(input.state.lastErrorCode) &&
@@ -249,6 +266,7 @@ const registerProjectionBatch = (
         }
       });
     runningProjectionSyncs.set(targetKey, targetPromise);
+    projectionRegistrations.set(targetPromise, batchRun.registration);
     pendingSyncs.set(targetKey, targetPromise);
     hotSyncs.set(
       targetKey,
@@ -305,8 +323,14 @@ export const triggerMainserverProjectionRefreshBatch = async (
   const hotSyncs = registerProjectionBatch(idleTargets, options.trigger, pendingSyncs);
 
   if (!options.awaitCompletion) {
+    const registrations = await Promise.all(
+      Array.from(pendingSyncs.values(), (pendingSync) => projectionRegistrations.get(pendingSync))
+    );
+    if (registrations.includes(false)) {
+      return { status: 'failed', syncStates: await computeProjectionSyncStates(targets) };
+    }
     return {
-      status: pendingSyncs.size > idleTargets.length ? 'already_running' : 'accepted',
+      status: idleTargets.length === 0 ? 'already_running' : 'accepted',
       syncStates: markStatesRunning(targets, targetsToRefresh, currentStates),
     };
   }
@@ -365,7 +389,10 @@ export const maybeStartBackgroundProjectionRefresh = async (
   await triggerMainserverProjectionRefreshBatch(staleTargets, {
     force: staleTargets.some((target) => {
       const index = targets.indexOf(target);
-      return syncStates[index]?.hasSnapshot === false;
+      return (
+        syncStates[index]?.hasSnapshot === false &&
+        !isIncompleteProjectionReason(syncStates[index]?.lastErrorCode)
+      );
     }),
     awaitCompletion: false,
     trigger: 'reconciliation',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   registerProjectionFixture,
@@ -53,13 +53,15 @@ describe('content projection authorization and blocking', () => {
   });
 
   it('uses the tenant-bound actor lookup without provisioning accounts', async () => {
-    await expect(resolveProjectionActorAccountId({
-      ctx,
-      instanceId: 'de-musterhausen',
-      mainserverTypes: ['news.article'],
-      visibilityRules: [],
-      permissions: [],
-    })).resolves.toBe('account-1');
+    await expect(
+      resolveProjectionActorAccountId({
+        ctx,
+        instanceId: 'de-musterhausen',
+        mainserverTypes: ['news.article'],
+        visibilityRules: [],
+        permissions: [],
+      })
+    ).resolves.toBe('account-1');
     expect(state.resolveActorAccountIdWithProvision).toHaveBeenCalledWith({
       instanceId: 'de-musterhausen',
       keycloakSubject: ctx.user.id,
@@ -688,18 +690,27 @@ describe('content projection authorization and blocking', () => {
     });
   });
 
-  it('returns a blocking 503 when an explicitly requested mainserver type has no snapshot yet', async () => {
+  it('reports the source failure when an explicitly requested type has no snapshot', async () => {
     state.listSvaMainserverNews.mockRejectedValueOnce(
       Object.assign(new Error('upstream down'), { code: 'database_unavailable' })
     );
 
-    const response = await listProjectedContents(ctx, {
+    const query = {
       page: 1,
       pageSize: 25,
       type: 'news.article',
       sortBy: 'updatedAt',
       sortDirection: 'desc',
+    } as const;
+    await listProjectedContents(ctx, query);
+    await vi.waitFor(() => {
+      expect([...fixture.syncStates.values()]).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ last_error_code: 'database_unavailable' }),
+        ])
+      );
     });
+    const response = await listProjectedContents(ctx, query);
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
@@ -734,7 +745,7 @@ describe('content projection authorization and blocking', () => {
     expect(state.authorizeContentPrimitiveForUser).not.toHaveBeenCalled();
   });
 
-  it('preserves unfiltered list semantics when neither type nor visibleTypes are supplied', async () => {
+  it('distinguishes an unfiltered request from an explicitly empty type scope with existing rows', async () => {
     fixture.projectionRows = [
       {
         id: 'content-1',
@@ -763,12 +774,13 @@ describe('content projection authorization and blocking', () => {
       },
     ];
 
-    const response = await listProjectedContents(ctx, {
+    const query = {
       page: 1,
       pageSize: 25,
       sortBy: 'updatedAt',
       sortDirection: 'desc',
-    });
+    } as const;
+    const response = await listProjectedContents(ctx, query);
 
     await expect(response.json()).resolves.toMatchObject({
       data: [expect.objectContaining({ id: 'content-1' })],
@@ -776,6 +788,19 @@ describe('content projection authorization and blocking', () => {
         total: 1,
       },
     });
+
+    for (const type of [undefined, 'generic']) {
+      const emptyResponse = await listProjectedContents(ctx, {
+        ...query,
+        ...(type ? { type } : {}),
+        visibleTypes: ['__no_readable_content__'],
+      });
+      expect(emptyResponse.status).toBe(200);
+      await expect(emptyResponse.json()).resolves.toMatchObject({
+        data: [],
+        pagination: { total: 0 },
+      });
+    }
   });
   it('reuses current permission resolution and its revision for an unchanged authenticated context', async () => {
     state.resolveEffectivePermissions.mockResolvedValue({

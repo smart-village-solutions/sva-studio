@@ -3,6 +3,7 @@ import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 
 import {
   createListErrorResponse,
+  isIncompleteProjectionReason,
   isMainserverContentType,
   MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
   MAINSERVER_PROJECTION_ITEM_LIMIT,
@@ -99,10 +100,8 @@ export const listProjectedContents = async (
   }
 
   const requestedTypes = resolveEffectiveTypes(query);
-  const effectiveTypes =
-    requestedTypes.length > 0 ? requestedTypes : await loadProjectedContentTypes(instanceId);
-  if (query.type && effectiveTypes.length === 0)
-    return createEmptyProjectionListResponse(query, requestId);
+  if (requestedTypes?.length === 0) return createEmptyProjectionListResponse(query, requestId);
+  const effectiveTypes = requestedTypes ?? (await loadProjectedContentTypes(instanceId));
 
   const typeAuthorization = await authorizeRequestedTypes(ctx, effectiveTypes);
   if (typeAuthorization instanceof Response) return typeAuthorization;
@@ -141,7 +140,12 @@ export const listProjectedContents = async (
   const blockingSyncGap = shouldBlockOnMissingSnapshot
     ? responseSyncStates.find((syncState) => !syncState.hasSnapshot)
     : undefined;
-  if (blockingSyncGap && query.type) {
+  if (
+    blockingSyncGap &&
+    query.type &&
+    !blockingSyncGap.isSyncRunning &&
+    !isIncompleteProjectionReason(blockingSyncGap.lastErrorCode)
+  ) {
     return createListErrorResponse(
       503,
       blockingSyncGap.lastErrorCode

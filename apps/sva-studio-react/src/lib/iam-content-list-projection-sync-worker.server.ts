@@ -99,6 +99,7 @@ export const refreshMainserverProjectionBatch = (
   targets: readonly ContentProjectionSyncTarget[],
   trigger: ProjectionRefreshTrigger
 ): Readonly<{
+  registration: Promise<boolean>;
   hotCompletion: Promise<Map<string, Response | null>>;
   completion: Promise<Map<string, Response | null>>;
 }> => {
@@ -106,6 +107,7 @@ export const refreshMainserverProjectionBatch = (
   const accumulatedRows = new Map<string, MainserverProjectionRowInput[]>();
   const refreshRunIds = new Map<string, string>();
   const skippedInvalidCounts = new Map<string, number>();
+  const truncatedTargets = new Set<string>();
   const refreshCredentialSources = new Map<string, 'user' | 'organization'>();
   const genericItemScanOffsets = new Map<string, number>();
   let resolveHotCompletion: ((responses: Map<string, Response | null>) => void) | undefined;
@@ -113,7 +115,7 @@ export const refreshMainserverProjectionBatch = (
     resolveHotCompletion = resolve;
   });
 
-  const completion = (async () => {
+  const registered = (async () => {
     for (const target of targets) {
       const targetKey = buildProjectionTargetKey(target);
       const refreshRunId = randomUUID();
@@ -122,7 +124,10 @@ export const refreshMainserverProjectionBatch = (
       refreshRunIds.set(targetKey, refreshRunId);
       skippedInvalidCounts.set(targetKey, 0);
     }
+  })();
 
+  const completion = (async () => {
+    await registered;
     await runMainserverProjectionRoundRobin(
       targets,
       MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
@@ -151,9 +156,21 @@ export const refreshMainserverProjectionBatch = (
           targetKey,
           (skippedInvalidCounts.get(targetKey) ?? 0) + result.skippedInvalidCount
         );
+        const remainingRows =
+          MAINSERVER_PROJECTION_ITEM_LIMIT - (accumulatedRows.get(targetKey)?.length ?? 0);
+        const stoppedAtPageLimit =
+          result.hasNextPage &&
+          pageQuery.page * pageQuery.pageSize >= MAINSERVER_PROJECTION_ITEM_LIMIT;
+        if (
+          stoppedAtPageLimit ||
+          result.rows.length > remainingRows ||
+          (result.hasNextPage && result.rows.length === remainingRows)
+        ) {
+          truncatedTargets.add(targetKey);
+        }
         return {
-          data: result.rows,
-          hasNextPage: result.hasNextPage,
+          data: result.rows.slice(0, remainingRows),
+          hasNextPage: result.hasNextPage && !truncatedTargets.has(targetKey),
           nextPage: result.nextPage,
         };
       },
@@ -214,6 +231,28 @@ export const refreshMainserverProjectionBatch = (
       }
 
       try {
+        const skippedInvalidCount = skippedInvalidCounts.get(targetKey) ?? 0;
+        const incompleteReason = truncatedTargets.has(targetKey)
+          ? 'projection_limit_reached'
+          : skippedInvalidCount > 0
+            ? 'projection_invalid_rows'
+            : null;
+        if (incompleteReason) {
+          await markProjectionSyncFailed(
+            target,
+            refreshRunIds.get(targetKey) as string,
+            incompleteReason,
+            incompleteReason
+          );
+        contentProjectionLogger.info('mainserver_projection_incomplete', {
+          ...buildProjectionLogContext(target, trigger),
+          completion_reason: incompleteReason,
+          loaded_row_count: accumulatedRows.get(targetKey)?.length ?? 0,
+          skipped_invalid_count: skippedInvalidCount,
+        });
+          responses.set(targetKey, null);
+          continue;
+        }
         await persistMainserverProjectionRowsProgressively({
           target,
           keycloakSubject: target.keycloakSubject,
@@ -224,7 +263,8 @@ export const refreshMainserverProjectionBatch = (
           page: Math.max(
             1,
             Math.ceil(
-              (accumulatedRows.get(targetKey)?.length ?? 0) / MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE
+              (accumulatedRows.get(targetKey)?.length ?? 0) /
+                MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE
             )
           ),
           refreshRunId: refreshRunIds.get(targetKey) as string,
@@ -251,7 +291,14 @@ export const refreshMainserverProjectionBatch = (
     throw error;
   });
 
-  return { hotCompletion, completion };
+  return {
+    registration: registered.then(
+      () => true,
+      () => false
+    ),
+    hotCompletion,
+    completion,
+  };
 };
 
 export const registerProjectionTarget = (target: ContentProjectionSyncTarget): void => {

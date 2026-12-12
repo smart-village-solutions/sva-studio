@@ -1,12 +1,14 @@
 import { ContentSyncSupport } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
+  Button,
   type MainserverPrincipalControlModel,
   StudioDestructiveActionDialog,
   StudioListPageTemplate,
   StudioPersistentActionResult,
+  readStudioContentListReturn,
 } from '@sva/studio-ui-react';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import React from 'react';
 
 import { Alert, AlertDescription } from '../../components/ui/alert';
@@ -59,43 +61,44 @@ const contentErrorMessage = (error: IamHttpError | null): string => {
 
 const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
 
+const renderTypeSyncMessage = (
+  state: IamContentListMetadata['mainserverSyncStates'][number]
+): string | null => {
+  const { lastSucceededAt, lastErrorCode, isSyncRunning, isStale, refreshPhase } = state;
+  if (isSyncRunning) {
+    if (refreshPhase === 'reconciliation') return t('content.sync.firstPagesSaved');
+    return lastSucceededAt
+      ? t('content.sync.runningWithSnapshot', { value: formatDateTime(lastSucceededAt) })
+      : t('content.sync.running');
+  }
+
+  const invalidRows = state.skippedInvalidCount
+    ? t('content.sync.invalidRows', { count: state.skippedInvalidCount })
+    : null;
+  if (lastErrorCode === 'projection_limit_reached') {
+    return [t('content.sync.limitReached'), invalidRows].filter(Boolean).join(' ');
+  }
+  if (lastErrorCode === 'projection_invalid_rows') return invalidRows;
+  if (lastErrorCode && !lastSucceededAt) return t('content.messages.loadError');
+  if (!isStale || !lastSucceededAt) return null;
+
+  const value = formatDateTime(lastSucceededAt);
+  return lastErrorCode
+    ? t('content.sync.staleWithError', { value, errorCode: lastErrorCode })
+    : t('content.sync.stale', { value });
+};
+
 const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string | null => {
-  if (metadata.mainserverSyncStates.length === 0) {
-    return null;
-  }
-
-  const latestSucceededAt = metadata.mainserverSyncStates
-    .map((entry) => entry.lastSucceededAt)
-    .filter((value): value is string => typeof value === 'string')
-    .sort((left, right) => right.localeCompare(left))[0];
-  const latestErrorCode = metadata.mainserverSyncStates
-    .map((entry) => entry.lastErrorCode)
-    .find((value): value is string => typeof value === 'string' && value.length > 0);
-
-  if (metadata.hasRunningMainserverSync && latestSucceededAt) {
-    return t('content.sync.runningWithSnapshot', {
-      value: formatDateTime(latestSucceededAt),
-    });
-  }
-
-  if (metadata.hasRunningMainserverSync) {
-    return t('content.sync.running');
-  }
-
-  if (metadata.hasStaleMainserverContent && latestSucceededAt && latestErrorCode) {
-    return t('content.sync.staleWithError', {
-      value: formatDateTime(latestSucceededAt),
-      errorCode: latestErrorCode,
-    });
-  }
-
-  if (metadata.hasStaleMainserverContent && latestSucceededAt) {
-    return t('content.sync.stale', {
-      value: formatDateTime(latestSucceededAt),
-    });
-  }
-
-  return null;
+  const messages = metadata.mainserverSyncStates.flatMap((state) => {
+    const message = renderTypeSyncMessage(state);
+    if (!message) return [];
+    const definition = studioContentTypes.find(
+      ({ contentType }) => contentType === state.contentType
+    );
+    if (!definition || metadata.mainserverSyncStates.length === 1) return [message];
+    return [`${resolveStudioContentTypeLabel(definition)} · ${message}`];
+  });
+  return messages.length ? messages.join(' ') : null;
 };
 
 export type ContentListPageProps = Readonly<{
@@ -108,6 +111,8 @@ export const ContentListPage = ({
   principalControl,
 }: ContentListPageProps) => {
   const navigate = useNavigate();
+  const returnOrigin = readStudioContentListReturn(useLocation().state);
+  const lastFocusedOrigin = React.useRef<typeof returnOrigin>(undefined);
   const search = useSearch({ strict: false }) as RouteSearchState;
   const auth = useAuth();
   const contentAccessApi = useContentAccess();
@@ -125,9 +130,10 @@ export const ContentListPage = ({
     (contentAccessApi.permissionActions.length === 0 &&
       contentAccessApi.access === null &&
       contentAccessApi.error === null);
-  const contentListEnabled = !authSessionPending && Boolean(auth.user) && !contentAccessPending;
+  const contentListEnabled =
+    !authSessionPending && Boolean(auth.user) && !contentAccessPending && !contentAccessApi.error;
   const effectivePermissionActions =
-    authSessionPending || contentAccessPending
+    authSessionPending || contentAccessPending || contentAccessApi.error
       ? EMPTY_PERMISSION_ACTIONS
       : contentAccessApi.permissionActions;
   const unscopedPermissionActions =
@@ -242,6 +248,45 @@ export const ContentListPage = ({
     },
     [navigate]
   );
+  React.useEffect(() => {
+    if (!returnOrigin || returnOrigin === lastFocusedOrigin.current) return;
+    const rowLink = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-content-list-row]')
+    ).find((element) => element.dataset.contentListRow === returnOrigin.rowId);
+    if (!rowLink) return;
+    lastFocusedOrigin.current = returnOrigin;
+    rowLink.focus();
+  }, [registeredContents, returnOrigin]);
+  const { pagination } = contentsApi;
+  const finalPageCount = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
+  React.useEffect(() => {
+    if (
+      contentListEnabled &&
+      !contentsApi.isLoading &&
+      !contentsApi.error &&
+      (!contentsApi.metadata || contentsApi.metadata.isTotalFinal === true) &&
+      pagination.page === routeState.page &&
+      pagination.pageSize === routeState.pageSize &&
+      routeState.page > finalPageCount
+    ) {
+      void navigate({
+        to: '/admin/content',
+        replace: true,
+        search: (current: RouteSearchState) => updateRouteState(current, { page: finalPageCount }),
+      });
+    }
+  }, [
+    contentListEnabled,
+    contentsApi.isLoading,
+    contentsApi.error,
+    contentsApi.metadata,
+    finalPageCount,
+    navigate,
+    pagination.page,
+    pagination.pageSize,
+    routeState.page,
+    routeState.pageSize,
+  ]);
 
   const {
     destructiveResult,
@@ -317,6 +362,11 @@ export const ContentListPage = ({
       {contentAccessApi.error && !contentsApi.error ? (
         <Alert className="border-secondary/40 bg-secondary/5 text-secondary">
           <AlertDescription>{t('content.messages.accessLoadError')}</AlertDescription>
+          {contentAccessApi.retry && contentAccessApi.error.status !== 403 ? (
+            <Button type="button" variant="secondary" onClick={contentAccessApi.retry}>
+              {t('content.diagnostics.retry')}
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
 
@@ -340,7 +390,6 @@ export const ContentListPage = ({
         effectivePermissionActions={effectivePermissionActions}
         enabledMainserverMutationActions={enabledMainserverMutationActions}
         principalControl={principalControl}
-        projectionSyncMessage={projectionSyncMessage}
         createDisabled={createDisabled}
         tableCreateLabel={tableCreateLabel}
         tableCreatePath={tableCreatePath}

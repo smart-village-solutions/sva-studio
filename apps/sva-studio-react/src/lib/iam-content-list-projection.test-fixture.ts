@@ -105,6 +105,8 @@ import {
 } from './iam-content-list-projection.server';
 import { computeProjectionSyncStates } from './iam-content-list-projection-sync.server.js';
 
+export const resetProjectionRuntimeForTest = resetContentProjectionRuntimeStateForTests;
+
 export const computeProjectionSyncStatesForTest = (
   ...args: Parameters<typeof computeProjectionSyncStates>
 ): ReturnType<typeof computeProjectionSyncStates> => computeProjectionSyncStates(...args);

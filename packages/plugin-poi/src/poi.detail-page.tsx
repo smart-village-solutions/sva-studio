@@ -13,6 +13,7 @@ import {
 import {
   createStudioMediaPickerLabels,
   hasStudioCreatedSaveFeedback,
+  readStudioContentListReturn,
   removeStudioSaveFeedback,
   StudioLoadingState,
   type MainserverPrincipalControlModel,
@@ -221,6 +222,7 @@ export function PoiDetailPage({
     instanceId,
     principalControl,
     pt,
+    contentListReturn: readStudioContentListReturn(location.state),
     navigate,
     formId,
     methods,

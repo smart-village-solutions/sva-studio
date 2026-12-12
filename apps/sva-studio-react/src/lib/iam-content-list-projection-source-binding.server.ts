@@ -14,11 +14,9 @@ import type {
   MainserverProjectionRowInput,
 } from './iam-content-list-projection-model.server.js';
 import {
-  GENERIC_ITEMS_CONTENT_TYPE,
   hasNextProjectionPage,
   loadStaticPageProjection,
   mainserverProjectionPageLoaders,
-  registeredGenericItemContentTypes,
   toProjectionPrincipalContext,
   type MainserverProjectionLoadedPage,
 } from './iam-content-list-projection-source-loaders.server.js';
@@ -303,12 +301,7 @@ export const loadMainserverProjectionPage = async (
       rows: result.data.map((item: SvaMainserverProjectionListItem) =>
         mapSlimProjectionRow(target, credentialSource, item)
       ),
-      hasNextPage: hasNextProjectionPage(
-        result,
-        pageQuery,
-        target.contentType === GENERIC_ITEMS_CONTENT_TYPE ||
-          registeredGenericItemContentTypes.has(target.contentType)
-      ),
+      hasNextPage: hasNextProjectionPage(result, pageQuery),
       nextPage: (result.pagination.page ?? pageQuery.page) + 1,
       ...(result.pagination.nextGenericItemScanOffset !== undefined
         ? { nextGenericItemScanOffset: result.pagination.nextGenericItemScanOffset }

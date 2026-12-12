@@ -341,6 +341,10 @@ export const contentENResources = {
     copyFailure: 'Copying was unavailable. Select the text in the field and copy it manually.',
   },
   sync: {
+    limitReached: 'List incomplete · Sync limit reached',
+    invalidRows: 'Invalid records skipped: {{count}}.',
+    firstPagesSaved: 'The latest content is available. Older content is still syncing.',
+    noAvailableResults: 'The available part of the list currently has no matches.',
     refresh: 'Refresh',
     refreshing: 'Refreshing ...',
     running: 'Mainserver content is currently synchronizing in the background.',

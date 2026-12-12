@@ -466,16 +466,24 @@ describe('targeted content projection mutations', () => {
       dataProviderId: 'provider-target',
     });
 
-    await refreshProjectedContentsForMainserverMutation({
+    const existingProjection = {
       actingPrincipalType: 'user',
       authorizationMode: 'credential_visible_compatibility',
       contentType: 'poi.point-of-interest',
       credentialFingerprint: 'a'.repeat(64),
       instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-source',
-      actorAccountId: 'account-source',
       operation: 'update',
       entityId: 'poi-transfer-1',
+    } as const;
+    await refreshProjectedContentsForMainserverMutation({
+      ...existingProjection,
+      keycloakSubject: 'kc-source',
+      actorAccountId: 'account-source',
+    });
+    await refreshProjectedContentsForMainserverMutation({
+      ...existingProjection,
+      keycloakSubject: 'kc-third',
+      actorAccountId: 'account-third',
     });
     await refreshProjectedContentsForMainserverMutation({
       actingPrincipalType: 'user',
@@ -501,6 +509,9 @@ describe('targeted content projection mutations', () => {
         source_entity_id: 'poi-transfer-1',
       }),
     ]);
+    expect(
+      [...fixture.syncStates.entries()].find(([key]) => key.includes('::account-third::'))?.[1]
+    ).toMatchObject({ snapshot_invalidated: true });
     expect(state.recordSuccessfulExternalContentMutation).toHaveBeenLastCalledWith(
       expect.objectContaining({
         actorAccountId: 'account-source',

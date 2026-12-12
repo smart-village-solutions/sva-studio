@@ -28,6 +28,49 @@ it('preserves a stored H1 when the real editor changes the following paragraph',
   expect(update).toHaveBeenLastCalledWith('<h1>Titel</h1><p>Absatz!</p>');
 });
 
+it('keeps the visual editor open after publishing a line break and a link', async () => {
+  const update = vi.fn();
+  const view = render(
+    <Editor value="<p>Text</p>" setValue={update} disabled={false} pt={(key) => key} />
+  );
+  const element = await screen.findByRole('textbox', { name: 'fields.body' });
+  await waitFor(() => expect(element.getAttribute('contenteditable')).toBe('true'));
+  const tiptap = (
+    element as HTMLElement & {
+      editor: { commands: { setContent: (value: string) => boolean } };
+    }
+  ).editor;
+  act(() => {
+    tiptap.commands.setContent(
+      '<p>Text<br><a href="https://example.com" target="_blank" rel="noopener noreferrer">Link</a></p>'
+    );
+  });
+  const emitted = update.mock.lastCall?.[0];
+  expect(emitted).toContain('<br>');
+  // The write sanitizer serializes void tags with a slash and orders link attributes.
+  const published =
+    '<p>Text<br /><a href="https://example.com" target="_blank" rel="noopener noreferrer">Link</a></p>';
+  view.rerender(<Editor value={published} setValue={update} disabled={false} pt={(key) => key} />);
+  expect(screen.getByRole('textbox', { name: 'fields.body' }).getAttribute('contenteditable')).toBe(
+    'true'
+  );
+  expect(update).toHaveBeenCalledTimes(1);
+  const switchMode = screen.getByRole('button', { name: 'static-pages.editor.html' });
+  fireEvent.click(switchMode);
+  expect(
+    screen.getByRole('textbox', { name: 'fields.body static-pages.editor.html' })
+  ).toBeTruthy();
+  fireEvent.click(switchMode);
+  expect(screen.getByRole('textbox', { name: 'fields.body' }).getAttribute('contenteditable')).toBe(
+    'true'
+  );
+  expect(update).toHaveBeenCalledTimes(1);
+
+  act(() => tiptap.commands.setContent(published.replace('>Link<', '>Geänderter Link<')));
+  expect(update).toHaveBeenLastCalledWith(expect.stringContaining('>Geänderter Link<'));
+  expect(update).toHaveBeenCalledTimes(2);
+});
+
 it('keeps content that the visual schema would flatten in read-only source mode', async () => {
   const update = vi.fn();
   const source = '<div><p>Bestand</p></div>';

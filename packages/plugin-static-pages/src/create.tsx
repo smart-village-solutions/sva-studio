@@ -11,7 +11,7 @@ import {
   StudioSaveButton,
   useStudioTableQuery,
 } from '@sva/studio-ui-react';
-import { Back, Editor, Preview, PublishResult, publishLabels } from './editor-controls.js';
+import { Back, Editor, PublishResult, publishLabels } from './editor-controls.js';
 import { byId, type Detail, type Translator } from './static-pages-api.js';
 import { useCreateActions } from './create-actions.js';
 
@@ -72,7 +72,6 @@ function CreateFields({
           disabled={locked}
           pt={pt}
         />
-        <Preview html={content} pt={pt} />
       </section>
       <CreateVersionField actions={actions} source={source} pt={pt} />
     </>

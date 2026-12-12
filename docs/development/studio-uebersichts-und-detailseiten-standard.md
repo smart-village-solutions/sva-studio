@@ -388,7 +388,7 @@ Das Panel bildet den Rahmen für einen Fachbereich. Darin liegt mindestens eine 
 
 Jedes Eingabefeld liegt innerhalb der zuständigen Aktionsfläche. Das gilt auch für Auswahllisten, Schalter und Rich-Text-Editoren. Labels, Hilfetexte, Feldfehler und zugehörige lokale Aktionen stehen bei denselben Eingaben. Der Panelkopf dient der Orientierung und kann bereichsweite Aktionen aufnehmen. Auf rein lesenden Reitern enthält die fachliche Fläche beispielsweise eine Historie oder eine Zusammenfassung.
 
-Im Plugin **Statische Seiten** sind im Reiter **Inhalt** etwa die Variantenauswahl mit der Aktion zum Kopieren und die redaktionelle Bearbeitung mit Editor und zugehöriger Vorschau zwei fachliche Aufgaben. Im Reiter **Verwaltung** gehören Inhaberschaft und Variantenverwaltung jeweils in eine eigene Fläche.
+Im Plugin **Statische Seiten** sind im Reiter **Inhalt** etwa die Variantenauswahl mit der Aktion zum Kopieren und die redaktionelle Bearbeitung im Editor zwei fachliche Aufgaben. Im Reiter **Verwaltung** gehören Inhaberschaft und Variantenverwaltung jeweils in eine eigene Fläche.
 
 ### Arbeitsbereich
 

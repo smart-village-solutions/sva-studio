@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { Button, Select, StudioDetailCard, StudioField } from '@sva/studio-ui-react';
-import { Editor, Preview } from './editor-controls.js';
+import { Button, Select, StudioDetailCard, StudioField, Textarea } from '@sva/studio-ui-react';
+import { Editor } from './editor-controls.js';
 import type { useDetailActions } from './detail-actions.js';
 import { type Detail, type Variant, type Translator, versionLabel } from './static-pages-api.js';
 
@@ -124,13 +124,19 @@ function PageText({ page, actions, pt }: Omit<Props, 'variants'>) {
           pt={pt}
         />
       ) : (
-        <p role="status">{pt('outcome.unsupported')}</p>
+        <>
+          <p role="status">{pt('outcome.unsupported')}</p>
+          <StudioField id="static-page-stored-source" label={pt('fields.htmlSource')}>
+            <Textarea id="static-page-stored-source" value={value} readOnly rows={8} />
+          </StudioField>
+        </>
       )}
-      <Preview html={value} pt={pt} />
       {freshContent !== undefined && freshContent !== value ? (
-        <details>
+        <details className="space-y-3">
           <summary className="cursor-pointer text-sm">{pt('outcome.current')}</summary>
-          <Preview html={freshContent} pt={pt} />
+          <StudioField id="static-page-current-source" label={pt('fields.htmlSource')}>
+            <Textarea id="static-page-current-source" value={freshContent} readOnly rows={8} />
+          </StudioField>
         </details>
       ) : null}
     </StudioDetailCard>

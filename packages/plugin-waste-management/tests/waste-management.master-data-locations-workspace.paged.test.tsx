@@ -1,11 +1,11 @@
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { WasteMasterDataPagedLocationsTable } from '../src/waste-management.master-data-locations-workspace.paged.js';
 
 vi.mock('../src/waste-management.master-data-locations-workspace.parts.js', () => ({
-  WasteMasterDataLocationsTableSection: () => null,
+  WasteMasterDataLocationsTableSection: () => <div data-testid="location-table" />,
 }));
 
 const createProps = (
@@ -61,6 +61,8 @@ describe('WasteMasterDataPagedLocationsTable', () => {
     );
 
     expect(onSyncPageChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.queryByTestId('location-table')).toBeNull();
 
     rerender(
       <WasteMasterDataPagedLocationsTable
@@ -74,5 +76,6 @@ describe('WasteMasterDataPagedLocationsTable', () => {
     await waitFor(() => {
       expect(onSyncPageChange).toHaveBeenCalledWith(2);
     });
+    expect(screen.getByTestId('location-table')).toBeTruthy();
   });
 });

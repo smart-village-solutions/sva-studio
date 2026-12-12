@@ -50,7 +50,8 @@ export const wasteManagementPluginTranslationsENTools = createWasteManagementToo
     previewDelimiter: 'Detected delimiter: {{detected}}. Active delimiter: {{active}}.',
     previewHintStreet: 'An empty street is processed as "Alle Straßen".',
     previewHintHouseNumbers: 'Empty house numbers are processed as "Alle Hausnummern".',
-    previewHintDates: 'Each fraction column contains the name of the assigned waste tour.',
+    previewHintDates:
+      'Pickup dates accept DD.MM.YYYY or YYYY-MM-DD. Each fraction column contains the name of the assigned waste tour.',
     wizard: {
       navigationLabel: 'Import steps',
       preferredBadge: 'Recommended',

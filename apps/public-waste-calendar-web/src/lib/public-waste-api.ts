@@ -119,8 +119,8 @@ export const buildPublicWasteIcalUrl = (
   params.set('calendarName', input.calendarName);
   appendFractionIds(params, input.fractionIds);
   appendReminderItems(params, input.reminderItems ?? []);
-  for (const { fractionId, timing } of input.reminderItems ?? []) {
-    if (timing) params.append('reminderTiming', [fractionId, timing.leadDays, timing.time].join('|'));
+  for (const { fractionId, slotId, timing } of input.reminderItems ?? []) {
+    if (timing) params.append('reminderTiming', [fractionId, slotId, timing.leadDays, timing.time].join('|'));
   }
   return resolvePublicWasteApiUrl(`/api/public-waste/ical?${params.toString()}`, apiOrigin);
 };

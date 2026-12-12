@@ -144,7 +144,7 @@ export const readNormalizedRouteState = (search: RouteSearchState): ContentListR
   };
 };
 
-const serializeRouteState = (state: ContentListRouteState): RouteSearchState => ({
+export const serializeRouteState = (state: ContentListRouteState): RouteSearchState => ({
   ...(state.type !== 'all' ? { type: state.type } : {}),
   ...readMainserverPayloadFilters(state.type, (param) => state[param]),
   ...(state.categoryId ? { categoryId: state.categoryId } : {}),

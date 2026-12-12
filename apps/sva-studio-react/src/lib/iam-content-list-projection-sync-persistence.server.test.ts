@@ -78,6 +78,7 @@ describe('content list projection sync and persistence', () => {
       actingPrincipalId: 'org-1',
       activeOrganizationId: 'org-1',
       credentialFingerprint: 'b'.repeat(64),
+      completeTransferProjection: expect.any(Function),
       rows: [expect.objectContaining({ sourceEntityId: 'event-refresh-1' })],
     });
   });

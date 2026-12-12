@@ -121,7 +121,9 @@ export {
 export {
   addStudioDestructiveNavigationFeedback,
   readStudioDestructiveNavigationFeedback,
+  readStudioContentListReturn,
   removeStudioActionNavigationFeedback,
+  type StudioContentListReturn,
 } from './studio-action-navigation-feedback.js';
 export {
   SearchableMultiSelect,

@@ -1,0 +1,10 @@
+{
+  "prNumber": 2523,
+  "body": "Statische Seiten bleiben nach dem Veröffentlichen im visuellen Editor bearbeitbar. Die separate HTML-Vorschau entfällt.",
+  "plugins": {
+    "static-pages": {
+      "version": "0.0.3",
+      "body": "Nach dem Veröffentlichen lassen sich statische Seiten im visuellen Editor direkt weiterbearbeiten. Beim Anlegen und Bearbeiten entfällt die separate HTML-Vorschau."
+    }
+  }
+}

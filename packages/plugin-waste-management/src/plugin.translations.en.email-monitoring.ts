@@ -25,7 +25,7 @@ export const wasteEmailMonitoringTranslationsEN = {
     activeSubscriptions: 'Active email subscriptions {{count}}',
     deliveries: 'Messages for this subscription',
     select: 'View delivery',
-    close: 'Close delivery',
+    backToSubscriptions: 'Back to email subscriptions',
     previous: 'Previous page',
     next: 'Next page',
     page: 'Page {{page}} of {{pages}} · Total: {{total}}',

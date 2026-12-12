@@ -12,14 +12,16 @@ const earliestFourDigitUtcDate = new Date(Date.UTC(1000, 0, 1));
 const latestFourDigitUtcDate = new Date(Date.UTC(9999, 11, 31, 23, 59, 59, 999));
 
 describe('waste location tour assignment import parser', () => {
-  it('keeps canonical pickup dates stable for arbitrary UTC calendar dates', () => {
+  it('normalizes ISO and German pickup dates for arbitrary UTC calendar dates', () => {
     fc.assert(
       fc.property(
-        fc.date({ min: earliestFourDigitUtcDate, max: latestFourDigitUtcDate }),
+        fc.date({ min: earliestFourDigitUtcDate, max: latestFourDigitUtcDate, noInvalidDate: true }),
         (value) => {
           const canonicalDate = formatUtcDate(value);
+          const germanDate = canonicalDate.split('-').reverse().join('.');
 
           expect(normalizeWasteImportPickupDate(canonicalDate)).toBe(canonicalDate);
+          expect(normalizeWasteImportPickupDate(germanDate)).toBe(canonicalDate);
         }
       )
     );
@@ -335,11 +337,12 @@ describe('waste location tour assignment import parser', () => {
     ]);
   });
 
-  it('parses a stable assignment id before the address columns', () => {
+  it('normalizes German and ISO dates in the same CSV with explicit assignment IDs', () => {
     const result = parseWasteLocationTourPickupDateCsv({
       text: [
         'Einsatz-ID;Ort;Straße;Abholdatum;Hinweis;Schadstoffmobil',
-        '73d06a46-9a54-4db3-8a41-b67c3ec9d88d;Perleberg;;2026-06-10;;SM.1',
+        '73d06a46-9a54-4db3-8a41-b67c3ec9d88d;Perleberg;;10.06.2026;;SM.1',
+        '73d06a46-9a54-4db3-8a41-b67c3ec9d88e;Perleberg;;2026-06-11;;SM.1',
       ].join('\n'),
     });
 
@@ -350,6 +353,7 @@ describe('waste location tour assignment import parser', () => {
       pickupDate: '2026-06-10',
       note: undefined,
     });
+    expect(result.rows.map((row) => row.pickupDate)).toEqual(['2026-06-10', '2026-06-11']);
   });
 
   it('requires a pickup date for assignment rows while keeping legacy rows compatible', () => {
@@ -368,9 +372,9 @@ describe('waste location tour assignment import parser', () => {
     });
   });
 
-  it('rejects invalid pickup-date values instead of dropping them silently', () => {
+  it.each(['2026-02-30', '29.02.2026', '06/10/2026'])('rejects invalid pickup date %s', (date) => {
     const result = parseWasteLocationTourPickupDateCsv({
-      text: ['Ort;Abholdatum;Papier', 'Perleberg;2026-02-30;PPK.7.2'].join('\n'),
+      text: ['Ort;Abholdatum;Papier', `Perleberg;${date};PPK.7.2`].join('\n'),
     });
 
     expect(result.validRowCount).toBe(0);
@@ -379,8 +383,8 @@ describe('waste location tour assignment import parser', () => {
       {
         rowNumber: 2,
         column: 'Abholdatum',
-        message: 'Abholdatum muss als ISO-Datum im Format YYYY-MM-DD angegeben werden.',
-        value: '2026-02-30',
+        message: 'Abholdatum muss ein gültiges Datum im Format TT.MM.JJJJ oder JJJJ-MM-TT sein.',
+        value: date,
       },
     ]);
   });
@@ -389,11 +393,11 @@ describe('waste location tour assignment import parser', () => {
     expect(detectWasteImportCsvDelimiter('"Papier ""Blau""";Ort;Tour')).toBe(';');
   });
 
-  it('normalizes strict iso pickup dates and rejects invalid values', () => {
+  it('trims pickup dates and validates month lengths and leap days', () => {
     expect(normalizeWasteImportPickupDate(' 2026-05-18 ')).toBe('2026-05-18');
+    expect(normalizeWasteImportPickupDate(' 29.02.2028 ')).toBe('2028-02-29');
     expect(normalizeWasteImportPickupDate('2026-00-01')).toBeNull();
     expect(normalizeWasteImportPickupDate('2026-02-30')).toBeNull();
-    expect(normalizeWasteImportPickupDate('18.05.2026')).toBeNull();
     expect(normalizeWasteImportPickupDate('')).toBeNull();
   });
 });

@@ -85,6 +85,7 @@ export const jobTranslationsEn = {
     actions: 'Actions',
     search: 'Search titles',
     allEmploymentTypes: 'All employment types',
+    employmentTypeLoadError: 'Employment types could not be loaded.',
     period: 'Period',
     state: 'Temporal state',
     contentBlocks: 'Additional information',

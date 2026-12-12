@@ -444,7 +444,7 @@ Report-Datei:
 
 ## Inhaltsprojektion betreiben
 
-Die Inhaltsübersicht verwendet standardmäßig schlanke Mainserver-Listenadapter, partielle Reads und eine frühe Antwort nach der Hot-Phase:
+Die Inhaltsübersicht verwendet standardmäßig schlanke Mainserver-Listenadapter, partielle Reads und die Antwort auf den manuellen Refresh nach der lokalen Annahme. Der Listenabruf zeigt die gespeicherten ersten Seiten und den Abschluss des Abgleichs.
 
 - `SVA_CONTENT_PROJECTION_ADAPTER_MODE=slim|legacy` (Standard: `slim`)
 - `SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED=true|false` (Standard: `true`)

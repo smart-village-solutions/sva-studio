@@ -1,3 +1,4 @@
+import { SsfFeedbackReviewPage } from './admin.feedback-review-page.js';
 import { SsfOrganisationKeysPage } from './admin.organisation-keys.page.js';
 import { SsfAccessTransfersPage } from './admin.access-transfers.page.js';
 import type { PluginDefinition } from '@sva/plugin-sdk';
@@ -17,6 +18,7 @@ import { ssfPlugin as descriptor } from './descriptor.js';
 export { SSF_AUTHORIZATION_RECONCILE_JOB_TYPE_ID } from './descriptor.js';
 
 const routeComponents = {
+  'ssf-tenant-feedback-results': SsfFeedbackReviewPage,
   'ssf-tenant-organisation-keys': SsfOrganisationKeysPage,
   'ssf-tenant-access-transfers': SsfAccessTransfersPage,
   'ssf-system-overview': SsfSystemConfigurationPage,

@@ -1,4 +1,5 @@
 import { contentDEErrors } from './content.errors.partial.resources.js';
+import { contentDESync } from './content.sync.partial.resources.js';
 export const contentDEResources = {
   leaveGuard: {
     save: 'Speichern und fortfahren',
@@ -353,19 +354,7 @@ export const contentDEResources = {
     copyFailure:
       'Kopieren war nicht möglich. Sie können den Text im Feld markieren und manuell kopieren.',
   },
-  sync: {
-    refresh: 'Aktualisieren',
-    refreshing: 'Synchronisiert ...',
-    running: 'Die Mainserver-Inhalte werden gerade im Hintergrund synchronisiert.',
-    partial:
-      'Die Liste ist unvollständig. Sortierung, Filter und Anzahl beziehen sich nur auf die bereits lokal verfügbaren Inhalte.',
-    runningWithSnapshot:
-      'Die Mainserver-Inhalte werden gerade im Hintergrund synchronisiert. Angezeigt wird der letzte erfolgreiche Stand von {{value}}.',
-    stale:
-      'Die angezeigten Mainserver-Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. Ein Hintergrundabgleich wurde angestoßen.',
-    staleWithError:
-      'Die angezeigten Mainserver-Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. Der letzte Hintergrundabgleich meldete {{errorCode}}.',
-  },
+  sync: contentDESync,
   diagnostics: {
     title: 'Mainserver-Autorendiagnose',
     description:

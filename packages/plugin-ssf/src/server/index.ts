@@ -1,3 +1,4 @@
+import { readSsfFeedback } from './feedback-review.js';
 import { createRecordingKeyHandlers } from './organisation-keys.js';
 import { SSF_RECORDING_DIRECTORY_SERVER_HANDLER_ID } from '../descriptor.js';
 import type {
@@ -111,6 +112,7 @@ export const createPluginServerHandlers = (
   const rootPool = resolveSsfRootDatabasePool();
   return {
     ...runtimeHandlers,
+    'ssf.feedback.review': readSsfFeedback,
     ...createSsfAdminV2Handlers(createDefaultSsfAdminV2Dependencies(pool, rootPool)),
   };
 };

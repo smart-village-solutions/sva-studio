@@ -278,6 +278,59 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
     );
   });
 
+  it('leaves a confirmed transfer open until the host has reconciled the affected projections', async () => {
+    const principalId = '33333333-3333-4333-8333-333333333333';
+    state.query.mockResolvedValue({
+      rows: [{
+        operation_external_id: 'transfer-replay',
+        action_id: 'content.transferOwnership',
+        content_type: 'poi.point-of-interest',
+        content_id: 'poi-core',
+        provider_content_id: 'poi-source',
+        actor_account_id: '22222222-2222-4222-8222-222222222222',
+        keycloak_subject: 'subject-1',
+        display_name_ciphertext: 'encrypted-name',
+        deferred_at: '2026-09-13T12:02:00.000Z',
+        last_error_code: 'mainserver_projection_credential_cooldown',
+      }],
+    });
+    const completeTransferProjection = vi.fn<(input: unknown) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const { reconcileDeferredMainserverMutationProjections } =
+      await import('./mainserver-mutation-projection-reconciliation.js');
+    const input = {
+      instanceId: 'de-musterhausen',
+      actingPrincipalType: 'organization',
+      actingPrincipalId: principalId,
+      credentialFingerprint: 'b'.repeat(64),
+      completeTransferProjection,
+      rows: [{
+        sourceEntityType: 'poi.point-of-interest',
+        sourceEntityId: 'poi-source',
+        contentType: 'poi.point-of-interest',
+        ownerOrganizationId: principalId,
+        sourceDataProviderId: 'provider-target',
+        title: 'Standort',
+        payload: {},
+        status: 'published',
+        authorDisplayMode: 'organization',
+        author: 'Musterhausen',
+      }],
+    } as const;
+    await expect(reconcileDeferredMainserverMutationProjections(input)).resolves.toBe(0);
+    await expect(reconcileDeferredMainserverMutationProjections(input)).resolves.toBe(1);
+    expect(completeTransferProjection).toHaveBeenLastCalledWith({
+      instanceId: 'de-musterhausen',
+      contentType: 'poi.point-of-interest',
+      contentId: 'poi-core',
+      providerEntityId: 'poi-source',
+      operationExternalId: 'transfer-replay',
+      currentDataProviderId: 'provider-target',
+    });
+    expect(state.finalizeMainserverMutationJournal).not.toHaveBeenCalled();
+  });
+
   it('matches a deferred project transfer by provider ID while retaining its project journal type', async () => {
     state.query.mockResolvedValue({
       rows: [{

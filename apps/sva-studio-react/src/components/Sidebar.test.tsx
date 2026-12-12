@@ -778,7 +778,7 @@ describe('Sidebar', () => {
     );
   });
 
-  it('markiert den Typfilter eindeutig und erhält kanonische Listenparameter beim Wechsel', () => {
+  it('markiert den Typfilter eindeutig und startet Inhaltsbereiche mit Standardfiltern', () => {
     enableRegisteredContentTypes();
     renderSidebar({
       route: '/admin/content',
@@ -803,7 +803,10 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Alle' }).getAttribute('aria-current')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Orte' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Veranstaltungen' }).getAttribute('href')).toBe(
-      '/admin/content?status=published&pageSize=50&sortBy=title&sortDirection=asc&type=events.event-record&page=1'
+      '/admin/content?pageSize=50&type=events.event-record&page=1'
+    );
+    expect(screen.getByRole('link', { name: 'Alle' }).getAttribute('href')).toBe(
+      '/admin/content?pageSize=50&page=1'
     );
   });
 

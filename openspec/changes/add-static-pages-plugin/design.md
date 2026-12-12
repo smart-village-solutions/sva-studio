@@ -2,7 +2,7 @@
 
 ## Redaktion
 
-Der Onepager zeigt Schlüssel, Rich Text, Vorschau und optionale Mindest-App-Version. Der Detailtab **Inhalt** zeigt zuerst die Variantenauswahl und die Aktion zum Kopieren der ausgewählten gespeicherten Variante in den Onepager, darunter Editor, Vorschau und Veröffentlichung. Standard ist die höchste numerische Version, ersatzweise die unversionierte Variante. Ein direkter Variantenlink öffnet seine konkrete ID. Vor einem Wechsel mit offenen Änderungen bietet der Editor Veröffentlichen, Verwerfen oder Bleiben an.
+Der Onepager zeigt Schlüssel, Rich Text und optionale Mindest-App-Version. Der Detailtab **Inhalt** zeigt zuerst die Variantenauswahl und die Aktion zum Kopieren der ausgewählten gespeicherten Variante in den Onepager, darunter Editor und Veröffentlichung. Visuell bearbeitbare Inhalte bleiben nach bestätigter Veröffentlichung im visuellen Editor bearbeitbar. Bei schreibgeschütztem Bestand und nach einem Konflikt ist der veröffentlichte HTML-Quelltext einsehbar. Standard ist die höchste numerische Version, ersatzweise die unversionierte Variante. Ein direkter Variantenlink öffnet seine konkrete ID. Vor einem Wechsel mit offenen Änderungen bietet der Editor Veröffentlichen, Verwerfen oder Bleiben an.
 
 **Verwaltung** zeigt den Inhaber der ganzen Seite, die Übertragungsaktion und die löschbaren Varianten. Der Löschdialog erklärt den App-Fallback. Nach Löschung der ausgewählten Variante wird die höchste verbleibende angeboten. Bei leerem Bestand führt Studio zur Tabelle. **Historie** zeigt beobachtete Studio-Mutationen und Inhaberwechsel. Eine Mindest-App-Version ist keine Historienrevision.
 

@@ -7,6 +7,7 @@ import { RichTextEditorHtml } from './rich-text-editor-html.js';
 import { RichTextEditorToolbar } from './rich-text-editor-toolbar.js';
 import {
   getHeadingLevel,
+  hasSameEditorMarkup,
   normalizeEditorHtml,
   normalizeLinkHref,
 } from './rich-text-editor-utils.js';
@@ -118,7 +119,9 @@ export const RichTextHtmlEditor = ({
       const fromSourceDraft = (lastHtmlDraftEmission.current ?? sourceDraftValue.current) === value;
       sourceDraftValue.current = fromSourceDraft ? value : null;
       const safe =
-        fromSourceDraft || value === '' || sanitizeAndNormalizeHtml(editor.getHTML()) === value;
+        fromSourceDraft ||
+        value === '' ||
+        hasSameEditorMarkup(sanitizeAndNormalizeHtml(editor.getHTML()), value);
       editor.setEditable(!disabled && safe, false);
       setRoundTrip({ content: value, safe });
     }
@@ -183,20 +186,13 @@ export const RichTextHtmlEditor = ({
   }, [editor, toolbarLabels.linkPrompt]);
 
   const showVisualMode = React.useCallback(() => {
-    if (!editor || protectedSource) {
-      return;
-    }
+    if (!editor || protectedSource) return;
 
     const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
-    editor.commands.setContent(sanitizedDraft, {
-      emitUpdate: false,
-    });
+    editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
     const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
-    if (preserveMarkup && normalizedHtml !== sanitizedDraft) return;
-    setHtmlDraft(normalizedHtml);
-    if (normalizedHtml !== value) {
-      onChange(normalizedHtml);
-    }
+    if (preserveMarkup && !hasSameEditorMarkup(normalizedHtml, sanitizedDraft)) return;
+    if (!hasSameEditorMarkup(normalizedHtml, value, preserveMarkup)) onChange(normalizedHtml);
     setMode('visual');
   }, [
     editor,

@@ -1,4 +1,4 @@
-import { ContentSyncSupport } from './-content-sync-support';
+import { ContentProjectionStatus, ContentSyncSupport } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -15,10 +15,8 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { useContents } from '../../hooks/use-contents';
 import { useContentAccess } from '../../hooks/use-content-access';
 import { t } from '../../i18n';
-import { formatEditorDateTime } from '../../lib/editor-date-time';
 import type { IamHttpError } from '../../lib/iam-api';
 import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
-import type { IamContentListMetadata } from '../../lib/iam-api';
 import { EMPTY_VISIBLE_TYPE_SENTINEL } from '../../lib/iam-content-list-api.shared';
 import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
@@ -57,48 +55,6 @@ const contentErrorMessage = (error: IamHttpError | null): string => {
     default:
       return t('content.messages.loadError');
   }
-};
-
-const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
-
-const renderTypeSyncMessage = (
-  state: IamContentListMetadata['mainserverSyncStates'][number]
-): string | null => {
-  const { lastSucceededAt, lastErrorCode, isSyncRunning, isStale, refreshPhase } = state;
-  if (isSyncRunning) {
-    if (refreshPhase === 'reconciliation') return t('content.sync.firstPagesSaved');
-    return lastSucceededAt
-      ? t('content.sync.runningWithSnapshot', { value: formatDateTime(lastSucceededAt) })
-      : t('content.sync.running');
-  }
-
-  const invalidRows = state.skippedInvalidCount
-    ? t('content.sync.invalidRows', { count: state.skippedInvalidCount })
-    : null;
-  if (lastErrorCode === 'projection_limit_reached') {
-    return [t('content.sync.limitReached'), invalidRows].filter(Boolean).join(' ');
-  }
-  if (lastErrorCode === 'projection_invalid_rows') return invalidRows;
-  if (lastErrorCode && !lastSucceededAt) return t('content.messages.loadError');
-  if (!isStale || !lastSucceededAt) return null;
-
-  const value = formatDateTime(lastSucceededAt);
-  return lastErrorCode
-    ? t('content.sync.staleWithError', { value, errorCode: lastErrorCode })
-    : t('content.sync.stale', { value });
-};
-
-const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string | null => {
-  const messages = metadata.mainserverSyncStates.flatMap((state) => {
-    const message = renderTypeSyncMessage(state);
-    if (!message) return [];
-    const definition = studioContentTypes.find(
-      ({ contentType }) => contentType === state.contentType
-    );
-    if (!definition || metadata.mainserverSyncStates.length === 1) return [message];
-    return [`${resolveStudioContentTypeLabel(definition)} · ${message}`];
-  });
-  return messages.length ? messages.join(' ') : null;
 };
 
 export type ContentListPageProps = Readonly<{
@@ -186,10 +142,6 @@ export const ContentListPage = ({
     ]
   );
   const contentsApi = useContents(contentListQuery, { enabled: contentListEnabled });
-  const projectionSyncMessage = React.useMemo(
-    () => (contentsApi.metadata ? renderProjectionSyncMessage(contentsApi.metadata) : null),
-    [contentsApi.metadata]
-  );
   const creatableContentTypes = React.useMemo(
     () => filterCreatableStudioContentTypes(availableContentTypes, effectivePermissionActions),
     [availableContentTypes, effectivePermissionActions]
@@ -370,11 +322,7 @@ export const ContentListPage = ({
         </Alert>
       ) : null}
 
-      {projectionSyncMessage && !contentsApi.error ? (
-        <Alert className="border-secondary/40 bg-secondary/5 text-secondary">
-          <AlertDescription>{projectionSyncMessage}</AlertDescription>
-        </Alert>
-      ) : null}
+      {!contentsApi.error && <ContentProjectionStatus metadata={contentsApi.metadata} />}
 
       <ContentListTable
         query={contentListQuery}

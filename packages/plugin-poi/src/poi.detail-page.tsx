@@ -212,9 +212,7 @@ export function PoiDetailPage({
     remove,
   } = usePoiDetailDelete({ contentId, actingPrincipalType, navigate, pt });
 
-  if (loading) {
-    return <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>;
-  }
+  if (loading) return <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>;
 
   const view: PoiDetailPageViewModel = {
     mode,

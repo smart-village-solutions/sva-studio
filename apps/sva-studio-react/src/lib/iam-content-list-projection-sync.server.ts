@@ -196,31 +196,19 @@ export const isProjectionRefreshDue = (input: {
 }): boolean => {
   if (!input.state) return true;
 
+  const { lastErrorCode, lastFailedAt } = input.state;
+  const { trigger } = input.options;
+  const elapsedSinceFailure = (input.nowMs ?? Date.now()) - Date.parse(lastFailedAt ?? '');
   if (
-    (input.options.trigger === 'reconciliation' || input.options.trigger === 'scheduler') &&
-    input.state.lastErrorCode
-  ) {
-    const lastFailure = Date.parse(input.state.lastFailedAt ?? '');
-    const retryDelay = isIncompleteProjectionReason(input.state.lastErrorCode)
-      ? MAINSERVER_PROJECTION_FRESHNESS_MS
-      : 60_000;
-    if ((input.nowMs ?? Date.now()) - lastFailure < retryDelay) return false;
-  }
-
+    (trigger === 'reconciliation' || trigger === 'scheduler') &&
+    isIncompleteProjectionReason(lastErrorCode) &&
+    elapsedSinceFailure < MAINSERVER_PROJECTION_FRESHNESS_MS
+  ) return false;
   if (
-    input.options.trigger !== 'manual' &&
-    input.state.lastErrorCode &&
-    isDurableCredentialErrorCode(input.state.lastErrorCode) &&
-    input.state.lastFailedAt
-  ) {
-    const lastFailedAtMs = Date.parse(input.state.lastFailedAt);
-    if (
-      Number.isFinite(lastFailedAtMs) &&
-      (input.nowMs ?? Date.now()) - lastFailedAtMs < DURABLE_CREDENTIAL_ERROR_COOLDOWN_MS
-    ) {
-      return false;
-    }
-  }
+    trigger !== 'manual' &&
+    isDurableCredentialErrorCode(lastErrorCode) &&
+    elapsedSinceFailure < DURABLE_CREDENTIAL_ERROR_COOLDOWN_MS
+  ) return false;
 
   if (input.options.force) return true;
 

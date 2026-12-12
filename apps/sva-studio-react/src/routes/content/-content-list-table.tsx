@@ -1,3 +1,4 @@
+import { ContentProjectionEmptyState } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -328,16 +329,7 @@ export const ContentListTable = ({
           contentAccessPending
         }
         loadingState={t('content.messages.loading')}
-        emptyState={
-          contentsApi.metadata?.isTotalFinal === false ? (
-            <p className="text-sm text-muted-foreground">{t('content.sync.noAvailableResults')}</p>
-          ) : (
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold text-foreground">{t('content.empty.title')}</h3>
-              <p className="text-sm text-muted-foreground">{t('content.empty.body')}</p>
-            </div>
-          )
-        }
+        emptyState={<ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />}
         toolbarStart={
           <ContentListTransferActions
             transfer={transfer}

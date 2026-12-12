@@ -65,8 +65,6 @@ WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2;`;
 
 const toNullableProjectionValue = <T>(value: T | null | undefined): T | null => value ?? null;
 
-const toRequiredProjectionReference = (value: string | null | undefined): string => value ?? '';
-
 const mapMainserverProjectionPayloadRow = (
   row: MainserverProjectionRowInput,
   _actorAccountId: string | undefined,
@@ -98,8 +96,8 @@ const mapMainserverProjectionPayloadRow = (
   status: row.status,
   validation_state: row.validationState,
   history_ref: row.historyRef,
-  current_revision_ref: toRequiredProjectionReference(row.currentRevisionRef),
-  last_audit_event_ref: toRequiredProjectionReference(row.lastAuditEventRef),
+  current_revision_ref: row.currentRevisionRef ?? '',
+  last_audit_event_ref: row.lastAuditEventRef ?? '',
   source_entity_type: row.sourceEntityType,
   source_entity_id: row.sourceEntityId,
 });
@@ -367,34 +365,6 @@ DO UPDATE SET
   last_audit_event_ref = EXCLUDED.last_audit_event_ref,
   projection_updated_at = NOW();
 `;
-
-export const reconcileProjectionOwnerCopiesSql = `
-UPDATE iam.content_list_projection AS projection
-SET owner_user_id = item.owner_user_id,
-    owner_organization_id = item.owner_organization_id,
-    source_data_provider_id = item.source_data_provider_id,
-    source_data_provider_name = item.source_data_provider_name,
-    authorization_mode = item.authorization_mode
-FROM jsonb_to_recordset($4::jsonb) AS item(
-  source_entity_type text, source_entity_id text, owner_user_id uuid, owner_organization_id uuid,
-  source_data_provider_id text, source_data_provider_name text, authorization_mode text,
-  credential_source text, credential_fingerprint text
-)
-WHERE projection.instance_id = $1 AND projection.content_type = $2
-  AND projection.source_system = 'mainserver'
-  AND projection.projection_scope_key = ANY($3::text[])
-  AND projection.source_entity_type = item.source_entity_type
-  AND projection.source_entity_id = item.source_entity_id
-  AND projection.credential_source = item.credential_source
-  AND projection.credential_fingerprint = item.credential_fingerprint
-  AND item.authorization_mode = 'exact'
-  AND (projection.owner_user_id, projection.owner_organization_id,
-       projection.source_data_provider_id, projection.source_data_provider_name,
-       projection.authorization_mode)
-      IS DISTINCT FROM
-      (item.owner_user_id, item.owner_organization_id,
-       item.source_data_provider_id, item.source_data_provider_name,
-       item.authorization_mode);`;
 
 const projectionSyncFailedSql = (errorParameter: number, messageParameter: number): string => `
 UPDATE iam.content_list_projection_sync_state

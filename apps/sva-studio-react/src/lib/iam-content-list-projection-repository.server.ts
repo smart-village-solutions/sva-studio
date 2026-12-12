@@ -11,7 +11,6 @@ import { reconcilePersistedMainserverProjectionRows } from './iam-content-list-p
 import {
   buildMainserverSyncScopeKey,
   buildProjectionTargetKey,
-  buildRefreshDeletionScopeKeys,
   loadProjectionSyncStateSchemaMode,
   loadProjectionTableSchemaMode,
   type ProjectionSyncStateSchemaMode,
@@ -26,69 +25,19 @@ import {
   markMainserverGlobalMutationSucceeded,
   markProjectionSyncFailed,
 } from './iam-content-list-projection-repository-sync-state.server.js';
-import { deleteTransferredProjectionRowsFromOtherScopes } from './iam-content-list-projection-repository-transfer.server.js';
+import {
+  deleteMainserverProjectionRows,
+  deleteTransferredProjectionRowsFromOtherScopes,
+  reconcileProjectionOwnerCopies,
+} from './iam-content-list-projection-repository-transfer.server.js';
 import {
   buildMainserverProjectionPayloadJson,
-  reconcileProjectionOwnerCopiesSql,
   legacyMainserverProjectionUpsertSql,
   scopedMainserverProjectionUpsertSql,
 } from './iam-content-list-projection-repository-sql.server.js';
 
 export * from './iam-content-list-projection-repository-schema.server.js';
 export * from './iam-content-list-projection-repository-sync-state.server.js';
-
-type ProjectionDeleteSelector =
-  | Readonly<{ kind: 'all' }>
-  | Readonly<{ kind: 'except'; retainedEntityIds: readonly string[] }>
-  | Readonly<{ kind: 'entity'; sourceEntityId: string }>;
-
-const deleteMainserverProjectionRows = async (
-  client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget,
-  selector: ProjectionDeleteSelector,
-  refreshCredentialSource?: 'user' | 'organization'
-): Promise<number> => {
-  return withProjectionSchemaModeRetry(target, 'table', async () => {
-    const schemaMode = await loadProjectionTableSchemaMode(client, target.instanceId);
-    const values: unknown[] = [target.instanceId, target.contentType];
-    const predicates = [
-      'projection.instance_id = $1',
-      "projection.source_system = 'mainserver'",
-      'projection.content_type = $2',
-    ];
-    if (schemaMode === 'scoped' && selector.kind !== 'entity') {
-      values.push(buildRefreshDeletionScopeKeys(target, refreshCredentialSource));
-      predicates.push(`projection.projection_scope_key = ANY($${values.length}::text[])`);
-      if (refreshCredentialSource) {
-        values.push(buildProjectionTargetKey({ ...target, actingPrincipalType: undefined }));
-        const unscopedKeyParameter = values.length;
-        values.push(refreshCredentialSource);
-        predicates.push(
-          `(projection.projection_scope_key <> $${unscopedKeyParameter} OR projection.credential_source = $${values.length})`
-        );
-      }
-    }
-    if (selector.kind !== 'all') {
-      values.push(target.contentType);
-      predicates.push(`projection.source_entity_type = $${values.length}`);
-      if (selector.kind === 'entity') {
-        values.push(selector.sourceEntityId);
-        predicates.push(`projection.source_entity_id = $${values.length}`);
-      } else {
-        values.push(selector.retainedEntityIds);
-        predicates.push(`NOT (projection.source_entity_id = ANY($${values.length}::text[]))`);
-      }
-    }
-    const result = await client.query(
-      `
-DELETE FROM iam.content_list_projection AS projection
-WHERE ${predicates.join('\n  AND ')};
-    `,
-      values
-    );
-    return result.rowCount ?? 0;
-  });
-};
 
 export const deleteMainserverProjectionRowByEntity = async (
   client: ProjectionDbClient,
@@ -342,21 +291,9 @@ const finalizeProgressiveProjectionRefresh = async (
   rows: readonly MainserverProjectionRowInput[]
 ): Promise<void> => {
   if (!input.finalize || input.skippedInvalidCount !== 0) return;
-  if (
-    rows.length > 0 &&
-    input.refreshCredentialSource &&
-    (await loadProjectionTableSchemaMode(client, input.target.instanceId)) === 'scoped'
-  ) {
-    const scopeKey = buildProjectionTargetKey(input.target);
-    await client.query(reconcileProjectionOwnerCopiesSql, [
-      input.target.instanceId,
-      input.target.contentType,
-      buildRefreshDeletionScopeKeys(input.target, input.refreshCredentialSource).filter(
-        (key) => key !== scopeKey
-      ),
-      buildMainserverProjectionPayloadJson(rows, input.actorAccountId, scopeKey),
-    ]);
-  }
+  await reconcileProjectionOwnerCopies(
+    client, input.target, rows, input.refreshCredentialSource, input.actorAccountId
+  );
   await deleteMainserverProjectionRows(
     client,
     input.target,

@@ -124,11 +124,6 @@ export const RichTextHtmlEditor = ({
 
   const protectedSource = preserveMarkup && (roundTrip?.content !== value || !roundTrip.safe);
   const visibleMode = protectedSource ? 'html' : mode;
-  const visualUnavailable =
-    roundTrip?.content === value && !roundTrip.safe
-      ? toolbarLabels.visualModeUnavailable
-      : undefined;
-  const visualUnavailableId = `${id}-visual-mode-unavailable`;
 
   React.useEffect(() => {
     if (mode !== 'html') {
@@ -187,15 +182,12 @@ export const RichTextHtmlEditor = ({
 
   const showVisualMode = React.useCallback(() => {
     if (!editor || protectedSource) return;
-    if (preserveMarkup) {
-      setMode('visual');
-      return;
+    if (!preserveMarkup) {
+      const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
+      editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
+      const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
+      if (normalizedHtml !== value) onChange(normalizedHtml);
     }
-
-    const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
-    editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
-    const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
-    if (normalizedHtml !== value) onChange(normalizedHtml);
     setMode('visual');
   }, [
     editor,
@@ -238,24 +230,12 @@ export const RichTextHtmlEditor = ({
       <div hidden={visibleMode === 'html'}>
         <EditorContent editor={editor} />
       </div>
-      {visualUnavailable ? (
-        <p
-          id={visualUnavailableId}
-          role="status"
-          className="px-4 py-2 text-sm text-muted-foreground"
-        >
-          {visualUnavailable}
-        </p>
-      ) : null}
       {visibleMode === 'html' ? (
         <RichTextEditorHtml
           id={id}
           labelId={labelId}
-          describedBy={
-            visualUnavailable
-              ? [describedBy, visualUnavailableId].filter(Boolean).join(' ')
-              : describedBy
-          }
+          describedBy={describedBy}
+          visualUnavailable={protectedSource && roundTrip?.content === value}
           ariaInvalid={ariaInvalid}
           disabled={disabled}
           preserveSource={preserveMarkup}

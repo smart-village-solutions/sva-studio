@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   rate: vi.fn(),
   loadById: vi.fn(),
   saveCheck: vi.fn(),
+  warn: vi.fn(),
   dispatch: new Map<string, string>(),
 }));
 vi.mock('@sva/data-repositories/server', async (importOriginal) => ({
@@ -18,10 +19,20 @@ vi.mock('@sva/data-repositories/server', async (importOriginal) => ({
   loadExternalInterfaceRecordById: state.loadById,
   saveTranslationInterfaceCheck: state.saveCheck,
 }));
-vi.mock('@sva/server-runtime', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@sva/server-runtime')>()),
-  fetchPublicHttps: (input: string, init: RequestInit) => fetch(input, init),
-}));
+vi.mock('@sva/server-runtime', async (importOriginal) => {
+  const runtime = await importOriginal<typeof import('@sva/server-runtime')>();
+  const createSdkLogger: typeof runtime.createSdkLogger = (...args) => {
+    const logger = runtime.createSdkLogger(...args);
+    return args[0]?.component === 'app-translation-service'
+      ? { ...logger, warn: state.warn }
+      : logger;
+  };
+  return {
+    ...runtime,
+    createSdkLogger,
+    fetchPublicHttps: (input: string, init: RequestInit) => fetch(input, init),
+  };
+});
 vi.mock('./iam-account-management/encryption.js', () => ({
   revealField: (ciphertext: string | undefined) =>
     ciphertext === 'ssf-cipher' ? JSON.stringify({ apiKey: 'b'.repeat(64) }) : undefined,
@@ -749,10 +760,48 @@ it('rejects provider failures and rate limits with safe errors and no partial en
   let response = await appTranslationServiceHandler(request());
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ error: 'service_unavailable', retryable: true });
+  expect(state.warn).toHaveBeenCalledWith(
+    'app_translation.service_unavailable',
+    expect.objectContaining({
+      http_status: 503,
+      route_template: '/api/v1/app-translations/translate',
+      reason_code: 'translation_provider_failed',
+      provider_error_code: 'deepl_unavailable',
+    })
+  );
   state.rate.mockReturnValue(new Response('', { status: 429 }));
   response = await appTranslationServiceHandler(request());
   expect(response.status).toBe(429);
   expect(state.translate).toHaveBeenCalledTimes(1);
+  expect(state.warn).toHaveBeenCalledTimes(1);
+});
+
+it('logs a dispatch claim conflict separately from a provider failure', async () => {
+  state.rate.mockImplementationOnce(() => {
+    const input = payload();
+    const key = `app-translations:dispatch:${input.instanceId}:${input.requestId}`;
+    state.dispatch.set(key, 'other claim');
+    return null;
+  });
+  const response = await appTranslationServiceHandler(request());
+  expect(response.status).toBe(503);
+  expect(state.warn).toHaveBeenCalledWith(
+    'app_translation.service_unavailable',
+    expect.objectContaining({ reason_code: 'translation_dispatch_claim_conflict' })
+  );
+  expect(state.translate).not.toHaveBeenCalled();
+});
+
+it('keeps unrecognized provider errors out of the 503 diagnostics', async () => {
+  state.translate.mockRejectedValue(new Error('sensitive upstream message'));
+  const response = await appTranslationServiceHandler(request());
+  expect(response.status).toBe(503);
+  expect(state.warn).toHaveBeenCalledWith('app_translation.service_unavailable', {
+    event: 'app_translation.service_unavailable',
+    http_status: 503,
+    route_template: '/api/v1/app-translations/translate',
+    reason_code: 'translation_provider_failed',
+  });
 });
 it('enforces the full-group source and entry limits before calling the provider', async () => {
   const input = payload();
@@ -906,6 +955,10 @@ it('reports an unavailable identity provider without attempting translation', as
   const response = await appTranslationServiceHandler(request());
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ error: 'service_unavailable', retryable: true });
+  expect(state.warn).toHaveBeenCalledWith(
+    'app_translation.service_unavailable',
+    expect.objectContaining({ reason_code: 'service_identity_provider_unavailable' })
+  );
   expect(state.translate).not.toHaveBeenCalled();
 });
 

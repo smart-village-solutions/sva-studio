@@ -18,14 +18,8 @@ import {
   useStudioTableQuery,
 } from '@sva/studio-ui-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { VariantTable } from './variant-table.js';
-import {
-  list,
-  type Variant,
-  type Translator,
-  type VersionFilter,
-  type ListSearch,
-} from './static-pages-api.js';
+import { VariantTable, type ListSearch } from './variant-table.js';
+import { list, type Variant, type Translator, type VersionFilter } from './static-pages-api.js';
 
 const pageSizes = [10, 25, 50] as const;
 

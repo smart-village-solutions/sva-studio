@@ -6,10 +6,17 @@ import { detailPath } from './editor-controls.js';
 import {
   byNewestVersion,
   versionLabel,
-  type ListSearch,
+  type VersionFilter,
   type Translator,
   type Variant,
 } from './static-pages-api.js';
+
+export type ListSearch = {
+  q?: string;
+  version?: VersionFilter;
+  page?: number;
+  pageSize?: number;
+};
 
 function variantColumns({
   search,

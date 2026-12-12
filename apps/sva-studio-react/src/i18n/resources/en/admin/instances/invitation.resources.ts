@@ -11,6 +11,7 @@ export const invitationInstancesAdminENResources = {
     instance: 'Instance template',
     server: 'Server template',
     sva_default: 'SVA default',
+    keycloak: 'Keycloak default',
   },
   tokens:
     'Allowed placeholders: {{tenantName}}, {{passwordSetupLink}}, {{tenantHomepageLink}}, {{linkExpiresIn}}. The password link must occur exactly once in the message.',
@@ -22,9 +23,10 @@ export const invitationInstancesAdminENResources = {
   previewExpiry: '30 minutes',
   save: 'Save template',
   resetInstance: 'Use server template',
-  resetInstanceConfirm: 'Remove the instance template and use the server template from now on?',
-  resetServer: 'Use SVA default',
-  resetServerConfirm: 'Remove the server template and use the SVA default from now on?',
+  resetInstanceConfirm:
+    'Remove the instance template and use the server template or the Keycloak default from now on?',
+  resetServer: 'Use Keycloak default',
+  resetServerConfirm: 'Remove the server template and use the Keycloak default from now on?',
   saved: 'Saved in Studio. The Keycloak comparison shows the synchronization status.',
   saveConflict:
     'The template changed in the meantime. The current version was loaded; review it and save again.',

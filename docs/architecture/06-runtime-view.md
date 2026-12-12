@@ -1524,12 +1524,12 @@ Ein angegebener Fremd-Instanzparameter wird abgewiesen.
    zuletzt gelesenen Revision. Ein Reset entfernt nur den jeweiligen Override.
 2. Der Server validiert Platzhalter und Freitext und committet zuerst den
    Studio-Sollzustand; danach läuft der gemeinsame Keycloak-Abgleich.
-3. Die Auth-Runtime löst Instanzvorlage, Servervorlage oder SVA-Standard auf und
-   kompiliert Kommunennamen sowie die HTTPS-Startseite aus `primaryHostname` in
-   drei deutsche Keycloak-Texte. Globale Änderungen erreichen erbende Instanzen.
-4. Unmittelbar vor Create-Einladung und Resend erfolgt ausschließlich der aktuelle
-   lesende Vergleich. Abweichung oder ein nicht bestätigter Abgleich blockieren
-   den Versand; weder Theme noch Texte werden dabei überschrieben.
+3. Die Auth-Runtime verwendet die Instanzvorlage, danach die allgemeine Studio-Vorlage
+   und schließlich die Texte des aktiven Keycloak-Themes. Für eine Studio-Vorlage
+   kompiliert sie Kommunennamen und HTTPS-Startseite in drei deutsche Keycloak-Texte.
+4. Vor Erstversand und erneutem Versand gleicht sie die drei Schlüssel automatisch
+   unter der Instanzsperre ab. Beim Rückfall auf Keycloak entfernt sie vorhandene
+   Realm-Overrides für diese Schlüssel und bestätigt den Rückfall durch Rücklesen.
 5. Die Auth-Runtime wählt aus dem am Account gespeicherten
    Einladungszweck das Client-/Redirect-Paar. Für `studio` bleibt der
    Instanz-Callback erhalten. Für `ssf` muss der `ssf-frontend`-Client im
@@ -1650,9 +1650,10 @@ Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funkt
 1. Die autorisierte API speichert Quelle und erhöhte Revision in einer eigenen
    Transaktion. Auch ein Reset erhöht die Revision.
 2. Danach liest der instanzgebundene Abgleich unter dem vorhandenen Advisory-Lock
-   aktuellen Studio-Kontext und effektive Keycloak-Texte. Nur identische Texte
-   oder ein unveränderter zuletzt bestätigter Zielstand erlauben den automatischen
-   Abgleich. Ohne sichere Ausgangsbasis erfolgt keine Überschreibung.
+   aktuellen Studio-Kontext und effektive Keycloak-Texte. Bei E-Mail-Bestätigungen
+   erlaubt ein unveränderter zuletzt bestätigter Zielstand die automatische
+   Übertragung. Bei Einladungen gilt die in Studio hinterlegte Vorlage auch dann,
+   wenn der aktuelle Text in Keycloak abweicht.
 3. Ein Transfer schreibt genau drei deutsche Schlüssel und bestätigt durch
    Rücklesen. Fehler behalten die Studio-Quelle; der Status bleibt nicht synchronisiert.
 4. GET vergleicht beide Stände ohne Schreibzugriff. Übernehmen und Übertragen
@@ -1661,11 +1662,11 @@ Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funkt
 5. Instanzänderungen aktualisieren beide Projektionen; Änderungen einer allgemeinen Vorlage
    aktualisieren ausschließlich die beim Erwerb der Instanzsperre noch erbenden
    Instanzen des jeweiligen Anlasses. Reset eines Overrides verwendet die aktuelle
-   allgemeine Vorlage. Ein allgemeiner Reset verwendet den eingebauten Standard. Es gibt keinen Abgleich beim Versand.
-6. Create-Einladung und Resend prüfen den aktuellen Abgleich lesend. Bei Abweichung,
-   Ausfall oder nicht bestätigtem Fehler blockiert der Versand mit Behebungslink.
-   Ein bislang ungeprüfter Bestand, der beim aktuellen Lesen exakt dem Studio-Soll
-   entspricht, kann ohne externes Schreiben weiter verwendet werden.
+   allgemeine Vorlage. Nach einem allgemeinen Reset gelten für Einladungen die
+   Texte des aktiven Keycloak-Themes und für Bestätigungen der SVA-Standard.
+6. Erstversand und erneuter Versand starten den Abgleich bei Bedarf automatisch.
+   Bei einem fehlgeschlagenen Schreibzugriff oder Readback kann der Versand erneut
+   angefordert werden. Die Auth-Runtime prüft den dann aktuellen Stand.
 
 Der Main-Server verwendet für bestehende Registrierung und Adressänderung
 `send-verify-email`; Einladung, Passwort-Reset und Absender bleiben in ihren

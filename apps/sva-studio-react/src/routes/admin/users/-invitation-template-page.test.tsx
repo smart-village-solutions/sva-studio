@@ -106,7 +106,7 @@ describe('InvitationTemplatePage', () => {
 
   it('loads the inherited template and saves only the session tenant override', async () => {
     render(<InvitationTemplatePage />);
-    expect(await screen.findByText('Verwendete Vorlage: SVA-Standard')).toBeTruthy();
+    expect(await screen.findByText('Verwendete Vorlage: Keycloak-Standard')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
     await vi.waitFor(() =>
@@ -130,7 +130,7 @@ describe('InvitationTemplatePage', () => {
     );
     api.getTenantAccountInvitationTemplate.mockResolvedValueOnce({ data: defaultView });
     render(<InvitationTemplatePage />);
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Servervorlage verwenden' }));
     await vi.waitFor(() =>
@@ -154,7 +154,7 @@ describe('InvitationTemplatePage', () => {
       .mockResolvedValueOnce({ data: defaultView })
       .mockResolvedValueOnce({ data: { ...defaultView, revision: 2, source: 'instance' } });
     render(<InvitationTemplatePage />);
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
     await vi.waitFor(() => expect(api.getTenantAccountInvitationTemplate).toHaveBeenCalledTimes(2));

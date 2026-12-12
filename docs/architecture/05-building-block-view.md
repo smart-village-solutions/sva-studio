@@ -1123,8 +1123,9 @@ Details offen.
   kontrollierte Platzhalter in Keycloaks Betreff-, Plaintext- und HTML-Schlüssel.
 - `@sva/instance-registry` hält revisionsgebundene Sollzustände für die
   Studio-Installation und optional für einzelne Instanzen. Die wirksame
-  Vorlage wird ohne Kopie als Instanzvorlage, Servervorlage oder eingebauter
-  SVA-Standard aufgelöst. Speichern und Reset persistieren zuerst die Quelle und stoßen danach den Keycloak-Abgleich an.
+  Vorlage wird als Instanzvorlage oder allgemeine Studio-Vorlage aufgelöst.
+  Fehlen beide, gelten die Texte des aktiven Keycloak-Themes. Speichern und Reset
+  persistieren zuerst die Quelle und stoßen danach den Keycloak-Abgleich an.
 - Die React-App bietet die Servervorlage unter `/admin/templates` im Menü
   `System -> Templates` und die optionale Abweichung weiterhin an der
   Instanz an. Beide Ansichten verwenden denselben Editor und zeigen die
@@ -1135,10 +1136,9 @@ Details offen.
 - Auf dem Tenant-Host zeigt `Benutzer -> E-Mail-Vorlagen` beide bestehenden Editoren für Account-Einladung und E-Mail-Bestätigung
   mit einer auf die Session-Instanz begrenzten API. `@sva/auth-runtime` prüft
   `iam.invitationTemplate.manage`; die Registry-Persistenz bleibt gemeinsam.
-- `@sva/auth-runtime` vergleicht unmittelbar vor Create-Einladung und Resend
-  die effektiven deutschen Realmwerte nur lesend. Abweichungen blockieren den
-  Versand mit Verweis auf den Vorlagenabgleich. Theme und Texte werden beim
-  Versand nicht mehr überschrieben.
+- `@sva/auth-runtime` gleicht die deutschen Einladungstexte unmittelbar vor
+  Erstversand und erneutem Versand im zugeordneten Realm automatisch ab.
+  Der Versand setzt einen bestätigten Zielstand voraus.
 - Dieselbe Auth-Runtime wählt anhand dieses Zwecks den Studio-Client mit
   Instanz-Callback oder den bereitgestellten `ssf-frontend`-Client mit der
   installationsseitigen HTTPS-URI `/login`. Ein fehlender SSF-Client stoppt
@@ -1247,8 +1247,9 @@ monotoner Quellrevision, Synchronisierungsstatus und zuletzt bestätigtem
 Realm-/Textsnapshot. Migration `0111` übernimmt die bisherigen Instanzvorlagen
 und entfernt deren alte JSONB-Spalte. Allgemeine Vorlagen für beide Anlässe liegen im vorhandenen serverweiten Bestand
 `iam.server_account_invitation_templates` unter getrennten Schlüsseln. Die bestehende
-Einladungsvorgabe bleibt erhalten. Je Anlass gilt Instanz-Override vor allgemeiner
-Vorlage vor eingebautem Standard; Override entfernen stellt die Vererbung wieder her.
+Einladungsvorgabe bleibt erhalten. Je Anlass gilt der Instanz-Override vor der allgemeinen
+Studio-Vorlage. Danach greifen bei der Einladung das aktive Keycloak-Theme und bei
+Bestätigungen der eingebaute SVA-Standard.
 Die Templates-Seite bearbeitet beide allgemeinen Standards. `@sva/core` kompiliert sichere deutsche
 Betreff-, Plaintext- und HTML-Texte; `@sva/auth-runtime` besitzt den gemeinsamen
 Abgleich über den Registry-gebundenen Tenant-Admin-Client. Die bestehenden

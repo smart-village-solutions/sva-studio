@@ -1604,7 +1604,7 @@ describe('UserEditPage', () => {
   });
 
   it.each([
-    ['invitation_template_not_synchronized', 'Einladungsversand ist gesperrt, bis die Einladungsvorlage abgeglichen ist.'],
+    ['invitation_template_not_synchronized', 'Studio gleicht die Einladungsvorlage beim nächsten Versand automatisch mit Keycloak ab.'],
     ['invalid_request', 'Die Nutzeraktion konnte nicht abgeschlossen werden.'],
     ['forbidden', 'Unzureichende Berechtigungen für diese Nutzeraktion.'],
     [

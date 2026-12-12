@@ -172,7 +172,7 @@ export const AccountInvitationTemplateEditorCard = ({
           </h2>
           <p className="text-xs text-muted-foreground">
             {t('admin.instances.invitation.source', {
-              source: t(`admin.instances.invitation.sources.${source}`),
+              source: t(`admin.instances.invitation.sources.${source === 'sva_default' ? 'keycloak' : source}`),
             })}
           </p>
         </div>

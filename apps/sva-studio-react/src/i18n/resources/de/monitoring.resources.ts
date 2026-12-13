@@ -128,6 +128,12 @@ export const monitoringDEResources = {
       ariaLabel: 'Job-Ansichten',
       active: 'Aktiv',
       history: 'Historie',
+      activeTitle: 'Aktive Jobs',
+      activeDescription:
+        'Wartende, laufende und für einen neuen Versuch eingeplante Plugin-Jobs prüfen.',
+      historyTitle: 'Abgeschlossene Jobs',
+      historyDescription:
+        'Ergebnisse abgeschlossener Plugin-Jobs prüfen und einzelne Läufe öffnen.',
     },
     filters: {
       searchLabel: 'Suche',

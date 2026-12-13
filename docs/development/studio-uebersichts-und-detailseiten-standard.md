@@ -70,6 +70,8 @@ In der Implementierung liegen Shell, Breadcrumbs und Seitenkopf auf dem Seitenhi
 
 ### Button-Hierarchie und Zustände
 
+Der Ort einer Aktion folgt ihrer Reichweite. Globale Aktionen betreffen die ganze Seite. Eine Erstellungsaktion für den aktiven Listenbereich steht rechts in dessen Aktionsleiste. Lokale fachliche Aktionen stehen bei der Aufgabe, deren Daten sie verändern.
+
 Alle Host- und Plugin-Oberflächen importieren `Button` aus `@sva/studio-ui-react`. Die Varianten beschreiben die fachliche Gewichtung und nicht nur die Darstellung:
 
 - `primary`: genau die wichtigste Abschluss- oder Fortschrittsaktion eines Bereichs, zum Beispiel Speichern oder Erstellen; ohne explizite Variante ist dies der Standard.
@@ -223,10 +225,13 @@ Detailseiten verwenden dieselbe Grundstruktur:
 
 ### Primäraktion auf langen Bearbeitungsflächen
 
-Bei Create-Onepagern der Inhaltsplugins hält die fixierte Abschlussleiste die Primäraktion beim Scrollen erreichbar. Auf langen Erstellungs- oder Bearbeitungsseiten mit einer Abschlussleiste im Seitenfluss steht die globale Primäraktion an zwei Stellen:
+Die sichtbare Speicherposition richtet sich nach dem Scrollweg und der Erreichbarkeit der Abschlussleiste.
 
-1. im Seitenkopf vor Beginn der Arbeitsfläche
-2. nach der Arbeitsfläche als Abschluss der Seite
+| Bearbeitungsfläche                                                             | Position der Primäraktion                                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Kurzes Formular oder kurzer Dialog                                             | Einmal in der Abschlusszone.                                        |
+| Lange Bearbeitungsfläche mit fixierter, dauerhaft erreichbarer Abschlussleiste | Einmal in dieser Leiste. Die Create-Onepager nutzen diese Variante. |
+| Lange Bearbeitungsfläche mit Abschlusszone im Seitenfluss                      | Im Seitenkopf und nach der Arbeitsfläche.                           |
 
 Beide Positionen repräsentieren dieselbe Aktion. Sie verwenden dieselbe Beschriftung, denselben Submit- oder Mutationspfad und dieselben Berechtigungs-, Lade- und Disabled-Zustände. Insbesondere darf der Button im Seitenkopf nicht nur den aktiven Tab speichern: Eine globale Primäraktion speichert die gesamte Bearbeitungsfläche unabhängig vom aktuellen Tab.
 
@@ -383,6 +388,8 @@ Tabs müssen typisiert über Search-Params abgebildet werden, wenn ihr Zustand t
 ### Detailreiter, Tabpanels und fachliche Aktionsflächen
 
 Jeder Detailreiter steuert genau ein zugeordnetes Tabpanel. Der aktive Reiter und sein Panel bilden eine visuelle und semantische Einheit. Die Reiterleiste steht unmittelbar vor dem Panel. Beide verwenden dieselbe Tab-ID für Auswahl und Zuordnung. Auf schmalen Ansichten kann eine Bereichsauswahl die Reiterleiste ersetzen und zeigt weiterhin dasselbe zugeordnete Panel an.
+
+Tab, Panelkopf und Aktionsflächen übernehmen unterschiedliche Aufgaben. Der Tab dient der Navigation, der Panelkopf der Orientierung und die Karte einer konkreten fachlichen Aufgabe. Wiederholt eine Kartenüberschrift nur die Panelüberschrift, genügt eine gemeinsame Bezeichnung für den Bereich.
 
 Das Panel bildet den Rahmen für einen Fachbereich. Darin liegt mindestens eine fachliche Aktionsfläche. Mehrere eigenständige Aufgaben erhalten jeweils eine eigene Fläche. Jede Fläche hat eine erkennbare Aufgabe und hebt sich über eine Überschrift, Abstände und bei Bedarf semantischen Hintergrund oder Kontur vom Panelrahmen ab. Eine zusammenhängende Aufgabe bleibt innerhalb ihrer Aktionsfläche möglichst flach aufgebaut. Zwischenüberschriften, Abstände und bei Bedarf semantische Fieldsets gliedern die Felder auf derselben sichtbaren Ebene. Zusätzliche Cards, gerahmte Unterflächen oder aufklappbare Gruppen sind Ausnahmen für einen konkreten fachlichen Bedarf. Eine eigenständige Aufgabe erhält bei Bedarf eine gleichrangige Fläche direkt im Tabpanel.
 

@@ -353,6 +353,12 @@ describe('waste-management output pdf', () => {
             '<p>Mehr unter <a href="https://example.org">Hinweise</a>.</p>' +
             '<script>alert("xss")</script>',
         },
+        {
+          id: 'pickup-bio',
+          date: '2026-01-14',
+          label: '14.01.2026 Bio',
+          description: 'Bitte am Straßenrand bereitstellen.',
+        },
       ],
     });
     expect(document.pages[0]?.hints[0]).toMatchObject({
@@ -363,6 +369,9 @@ describe('waste-management output pdf', () => {
     const pdfText = renderWasteCalendarPdf(document).toString('latin1');
     expect(pdfText).toContain('1 0 0 1 68.00 109.78 Tm (Biogut) Tj ET');
     expect(pdfText).toContain('1 0 0 1 229.47 109.78 Tm (Tour: Bio - Mehr unter Hinweise.) Tj ET');
+    expect(pdfText).toContain(
+      '1 0 0 1 229.47 85.78 Tm (14.01.2026 Bio - Bitte am Straßenrand bereitstellen.) Tj ET'
+    );
     expect(pdfText).not.toContain('Beschreibung der Abfallart');
   });
 

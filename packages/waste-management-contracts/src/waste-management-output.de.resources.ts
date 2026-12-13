@@ -49,7 +49,7 @@ export const wasteCalendarPdfGerman = {
     legend: { shiftedPickup: 'Ausweichtermin' },
     brandingPlaceholder: 'Kommunales Waste-Management',
     configuredBrandingPlaceholder: 'Branding-Grafik',
-    tourHintLabel: 'Tour: {{tourName}}',
+    tourHintLabel: '{{tourName}}',
     months,
     weekdays,
     holidays,

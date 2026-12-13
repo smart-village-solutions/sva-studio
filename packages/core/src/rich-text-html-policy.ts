@@ -62,6 +62,19 @@ const normalizeImageSource = (value: string): string | null => {
   return /^(?:https?:\/\/[^/]|\/(?!\/))/iu.test(value) ? value : null;
 };
 
+const textAlignments = new Set(['left', 'right', 'center', 'justify', 'start', 'end']);
+
+const normalizeTextAlignment = (value: string): string | null => {
+  const separator = value.indexOf(':');
+  if (separator === -1 || value.slice(0, separator).trim().toLowerCase() !== 'text-align')
+    return null;
+  const declaration = value.slice(separator + 1).trim();
+  const alignment = (declaration.endsWith(';') ? declaration.slice(0, -1) : declaration)
+    .trim()
+    .toLowerCase();
+  return textAlignments.has(alignment) ? `text-align:${alignment}` : null;
+};
+
 export const normalizeStaticPageHtmlAttribute = (
   attribute: string,
   value: string
@@ -82,11 +95,8 @@ export const normalizeStaticPageHtmlAttribute = (
       )
         ? value
         : null;
-    case 'style': {
-      const alignment =
-        /^\s*text-align\s*:\s*(left|right|center|justify|start|end)\s*;?\s*$/iu.exec(value);
-      return alignment ? `text-align:${alignment[1].toLowerCase()}` : null;
-    }
+    case 'style':
+      return normalizeTextAlignment(value);
     default:
       return value;
   }

@@ -325,6 +325,33 @@ describe('RichTextHtmlEditor integration', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it.each(['td', 'th'])(
+    'keeps table structure when deleting backward at the start of %s',
+    (cell) => {
+      const initialValue = `<table><tbody><tr><${cell}><p>Alpha</p></${cell}><td><p>Beta</p></td></tr></tbody></table>`;
+      const onChange = vi.fn();
+      render(
+        <ControlledEditor
+          preserveMarkup
+          htmlProfile="static-page"
+          initialValue={initialValue}
+          onChange={onChange}
+        />
+      );
+      const element = screen.getByRole('textbox');
+      const { editor } = element as HTMLElement & { editor: import('@tiptap/react').Editor };
+      act(() => {
+        editor.commands.setTextSelection(5);
+        expect(editor.state.selection.$from.parent.textContent).toBe('Alpha');
+        expect(editor.state.selection.$from.parentOffset).toBe(0);
+        editor.commands.joinBackward();
+      });
+      expect(element.querySelector('table tr')?.children).toHaveLength(2);
+      expect(element.querySelector(`table ${cell}`)?.textContent).toBe('Alpha');
+      expect(onChange).not.toHaveBeenCalled();
+    }
+  );
+
   it('keeps legacy list text editable without adding paragraphs on open', () => {
     const onChange = vi.fn();
     render(

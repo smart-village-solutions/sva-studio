@@ -5,7 +5,13 @@ import { STATIC_PAGE_HTML_ATTRIBUTES } from '@sva/core/rich-text-html-policy';
 const staticPageNode = (
   name: string,
   tag: string,
-  config: { content?: string; group?: string; inline?: boolean; atom?: boolean }
+  config: {
+    content?: string;
+    group?: string;
+    inline?: boolean;
+    atom?: boolean;
+    isolating?: boolean;
+  }
 ) =>
   Node.create({
     name,
@@ -58,6 +64,14 @@ export const staticPageEditorExtensions = [
     })
   ),
   staticPageNode('staticPageTableRow', 'tr', { content: 'staticPageTableCell+' }),
-  staticPageNode('staticPageTd', 'td', { group: 'staticPageTableCell', content: 'block+' }),
-  staticPageNode('staticPageTh', 'th', { group: 'staticPageTableCell', content: 'block+' }),
+  staticPageNode('staticPageTd', 'td', {
+    group: 'staticPageTableCell',
+    content: 'block+',
+    isolating: true,
+  }),
+  staticPageNode('staticPageTh', 'th', {
+    group: 'staticPageTableCell',
+    content: 'block+',
+    isolating: true,
+  }),
 ];

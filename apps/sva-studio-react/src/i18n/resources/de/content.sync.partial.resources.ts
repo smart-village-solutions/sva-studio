@@ -22,6 +22,9 @@ export const contentDESync = {
     'Ein neuerer Abgleich hat diesen Lauf abgelöst. Aktualisiere die Liste, um den aktuellen Stand abzurufen.',
   refreshFailed:
     'Der Mainserver-Abgleich konnte nicht abgeschlossen werden. Versuche es über „Aktualisieren“ erneut.',
+  credentialsRequired: 'Für den Abgleich fehlt ein gültiger Mainserver-Zugang.',
+  configurationRequired:
+    'Der Mainserver-Abgleich benötigt eine gültige Schnittstellenkonfiguration. Wende dich an die Administration.',
   runReference: 'Abgleichreferenz für den Support {{reference}}',
   requestReference: 'Anfragereferenz für den Support {{reference}}',
 };

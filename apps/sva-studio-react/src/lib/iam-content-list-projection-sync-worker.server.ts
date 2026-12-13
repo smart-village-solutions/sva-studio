@@ -161,6 +161,36 @@ const finalizeProjectionTarget = async ({
   });
 };
 
+const registerProjectionRun = async (
+  target: ContentProjectionSyncTarget,
+  trigger: ProjectionRefreshTrigger,
+  elapsedMs: () => number
+): Promise<string> => {
+  const refreshRunId = randomUUID();
+  const context = { ...buildProjectionLogContext(target, trigger), refresh_run_id: refreshRunId };
+  try {
+    await markProjectionSyncStarted(target, refreshRunId, 'hot');
+  } catch (error) {
+    contentProjectionLogger.error('mainserver_projection_registration_failed', {
+      ...context,
+      elapsed_ms: elapsedMs(),
+      error_code: readProjectionFailureCode(error),
+    });
+    throw error;
+  }
+  contentProjectionLogger.info('mainserver_projection_started', context);
+  return refreshRunId;
+};
+
+const logProjectionPage = (
+  progress: Record<string, unknown>,
+  firstPagePersisted: boolean
+): void => {
+  contentProjectionLogger.debug('mainserver_projection_page_loaded', progress);
+  if (firstPagePersisted)
+    contentProjectionLogger.info('mainserver_projection_first_page_saved', progress);
+};
+
 export const refreshMainserverProjectionBatch = (
   targets: readonly ContentProjectionSyncTarget[],
   trigger: ProjectionRefreshTrigger
@@ -186,22 +216,7 @@ export const refreshMainserverProjectionBatch = (
   const registered = (async () => {
     for (const target of targets) {
       const targetKey = buildProjectionTargetKey(target);
-      const refreshRunId = randomUUID();
-      try {
-        await markProjectionSyncStarted(target, refreshRunId, 'hot');
-      } catch (error) {
-        contentProjectionLogger.error('mainserver_projection_registration_failed', {
-          ...buildProjectionLogContext(target, trigger),
-          refresh_run_id: refreshRunId,
-          elapsed_ms: elapsedMs(),
-          error_code: readProjectionFailureCode(error),
-        });
-        throw error;
-      }
-      contentProjectionLogger.info('mainserver_projection_started', {
-        ...buildProjectionLogContext(target, trigger),
-        refresh_run_id: refreshRunId,
-      });
+      const refreshRunId = await registerProjectionRun(target, trigger, elapsedMs);
       accumulatedRows.set(targetKey, []);
       refreshRunIds.set(targetKey, refreshRunId);
       skippedInvalidCounts.set(targetKey, 0);
@@ -282,10 +297,7 @@ export const refreshMainserverProjectionBatch = (
           page_size: MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
           projected_row_count: rows.length,
         };
-        contentProjectionLogger.debug('mainserver_projection_page_loaded', progress);
-        if (persisted && pages.length === 1) {
-          contentProjectionLogger.info('mainserver_projection_first_page_saved', progress);
-        }
+        logProjectionPage(progress, persisted && pages.length === 1);
       },
       async (target, _pages, error) => {
         await recordProjectionTargetFailure({

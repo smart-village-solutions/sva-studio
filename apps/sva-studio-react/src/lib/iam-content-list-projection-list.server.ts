@@ -165,7 +165,7 @@ export const listProjectedContents = async (
       'Für mindestens einen angefragten Mainserver-Inhaltstyp liegt noch kein synchronisierter Snapshot vor.',
       requestId,
       {
-        sync_error_code: syncErrorCode,
+        ...(blockingSyncGap.lastErrorCode ? { sync_error_code: syncErrorCode } : {}),
         ...(blockingSyncGap.refreshRunId ? { run_id: blockingSyncGap.refreshRunId } : {}),
       }
     );

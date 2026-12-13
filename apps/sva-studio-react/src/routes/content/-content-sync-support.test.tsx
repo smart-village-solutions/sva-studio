@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ContentProjectionStatus, ContentSyncSupport } from './-content-sync-support';
+import {
+  ContentProjectionStatus,
+  ContentSyncSupport,
+  projectionFailureMessage,
+} from './-content-sync-support';
 import { IamHttpError } from '../../lib/iam-http-client';
 import type { IamContentListMetadata } from '../../lib/iam-api-content-types';
 
@@ -27,6 +31,15 @@ afterEach(() => {
 });
 
 describe('content sync support', () => {
+  it.each([
+    ['mainserver_credentials_missing', 'Für den Abgleich fehlt ein gültiger Mainserver-Zugang.'],
+    ['integration_disabled', 'Wende dich an die Administration.'],
+  ])('does not suggest refreshing for %s', (code, expected) => {
+    const message = projectionFailureMessage(code);
+    expect(message).toContain(expected);
+    expect(message).not.toContain('Aktualisieren');
+  });
+
   it.each([
     ['projection_limit_reached', 'Liste unvollständig · Abgleichgrenze erreicht'],
     ['projection_invalid_rows', 'Übersprungene ungültige Datensätze: 2.'],

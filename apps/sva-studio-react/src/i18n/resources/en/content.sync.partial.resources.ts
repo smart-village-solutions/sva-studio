@@ -20,6 +20,9 @@ export const contentENSync = {
     'Mainserver did not return a usable response during the sync. Select Refresh to try again.',
   superseded: 'A newer sync replaced this run. Refresh the list to see the current state.',
   refreshFailed: 'The Mainserver sync could not finish. Select Refresh to try again.',
+  credentialsRequired: 'The sync requires valid Mainserver credentials.',
+  configurationRequired:
+    'The Mainserver sync requires a valid integration configuration. Contact your administrator.',
   runReference: 'Sync reference for support {{reference}}',
   requestReference: 'Request reference for support {{reference}}',
 };

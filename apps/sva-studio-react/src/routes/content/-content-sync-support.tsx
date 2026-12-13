@@ -192,7 +192,14 @@ export const ContentSyncSupport = ({
 const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
 
 export const projectionFailureMessage = (code: string): string => {
+  if (isCredentialRecoveryError(code)) return t('content.sync.credentialsRequired');
   switch (code) {
+    case 'config_not_found':
+    case 'integration_disabled':
+    case 'invalid_config':
+    case 'token_request_failed':
+    case 'acting_principal_not_allowed':
+      return t('content.sync.configurationRequired');
     case 'network_error':
       return t('content.sync.sourceUnreachable');
     case 'graphql_error':

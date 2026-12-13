@@ -32,6 +32,14 @@ Für einen datierten Halt die CSV-Vorlage „Tourzuordnungen nach Fraktionen“ 
 
 Systemexporte schreiben alle enthaltenen Felder deterministisch aus. Technische Zeitstempel werden im Ziel neu verwaltet. Stabile fachliche IDs bleiben erhalten, damit Referenzen zwischen Profilen auflösbar sind.
 
+## Schadstoffmobil-Jahresliste
+
+Unter **Abfallkalender → Datentools → Importe → Schadstoffmobil-Termine** die vollständige Jahresliste als CSV hochladen und einen Tourentwurf für Einzel-Einsätze wählen. Das Originalformat mit `Ortsteil`, `Datum`, `Wochentag`, `Zeit` und `Standort` kann direkt verwendet werden. `Region` und `PLZ` helfen bei der Zuordnung, falls sie in der Datei vorhanden sind. UTF-8 und Windows-1252 werden unterstützt.
+
+Die Vorschau ordnet eindeutige Treffer aktiven ortsweiten Abholorten zu. Abweichende Schreibweisen und Mehrdeutigkeiten lassen sich über die Abholort-Auswahl klären. Mehrere Halte mit verschiedenen Uhrzeiten oder Standortangaben bleiben einzeln erhalten. Technische IDs werden im Studio ermittelt.
+
+Die bestätigte Vorschau gleicht die Einzel-Einsätze des Jahres in diesem Entwurf ab. Ein geänderter Halt erscheint als entfallender und neuer Eintrag. Andere Jahre, bestehende Stammdaten und die Veröffentlichung sind vom Import ausgenommen. Sind noch alte Abholtermine im früheren Datenmodell vorhanden, kann für den Import ein leerer Tourentwurf verwendet werden.
+
 ## Ablauf im Studio
 
 1. Unter „Datentools“ mit `waste-management.export.execute` ein Profil für JSON oder mehrere Profile für ZIP auswählen.

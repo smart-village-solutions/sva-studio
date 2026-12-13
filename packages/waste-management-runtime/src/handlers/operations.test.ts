@@ -116,6 +116,29 @@ describe('waste-management operation handlers', () => {
     expect(storeWasteImportSource).not.toHaveBeenCalled();
   });
 
+  it('queues a Schadstoffmobil import only with confirmed CSV mappings', async () => {
+    const startPluginOperationJob = vi.fn(async () => new Response('{}', { status: 202 }));
+    const deps = { ...createDeps(), startPluginOperationJob };
+    const source = {
+      importProfileId: 'waste-management.schadstoffmobil-termine',
+      sourceFormat: 'text/csv',
+      blobRef: 'plugin-operation-input:00000000-0000-4000-8000-000000000001',
+    };
+    const hazardous = {
+      tourId: '00000000-0000-4000-8000-000000000002',
+      locations: { '3': '00000000-0000-4000-8000-000000000003' },
+      fingerprint: 'a'.repeat(64),
+    };
+    const handler = wasteManagementOperationHandlers.startWasteManagementImportInternal;
+    expect((await handler(createImportRequest(source), actor, deps)).status).toBe(400);
+    expect(startPluginOperationJob).not.toHaveBeenCalled();
+    expect((await handler(createImportRequest({ ...source, hazardous }), actor, deps)).status).toBe(202);
+    expect(startPluginOperationJob).toHaveBeenCalledWith(expect.objectContaining({
+      instanceId: 'tenant-a',
+      data: expect.objectContaining({ input: expect.objectContaining({ ...source, hazardous }) }),
+    }));
+  });
+
   it('rejects inline file contents in job payloads', async () => {
     const startPluginOperationJob = vi.fn();
     const response = await wasteManagementOperationHandlers.startWasteManagementImportInternal(

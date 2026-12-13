@@ -1,3 +1,4 @@
+import { wasteHazardousImportTranslationsDE } from './plugin.translations.hazardous-import.js';
 import { createWasteManagementToolsTranslations } from './plugin.translations.shared.sections.js';
 import {
   wasteManagementJobPhasesDE,
@@ -28,6 +29,7 @@ export const wasteManagementPluginTranslationsDETools = createWasteManagementToo
       'E-Mail-Abonnements, Empfängeradressen, Einwilligungen, Tokens und Outbox-Daten werden niemals exportiert.',
   },
   imports: {
+    hazardous: wasteHazardousImportTranslationsDE,
     title: 'Importe',
     description:
       'Importieren Sie Abfalldaten Schritt für Schritt und prüfen Sie das Ergebnis vor dem Start.',

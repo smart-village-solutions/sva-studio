@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { parseWasteHazardousImport } from './waste-management-hazardous-import.js';
 
 import {
   detectWasteImportCsvDelimiter,
@@ -399,5 +400,33 @@ describe('waste location tour assignment import parser', () => {
     expect(normalizeWasteImportPickupDate('2026-00-01')).toBeNull();
     expect(normalizeWasteImportPickupDate('2026-02-30')).toBeNull();
     expect(normalizeWasteImportPickupDate('')).toBeNull();
+  });
+});
+
+describe('Schadstoffmobil annual CSV', () => {
+  it('reads the original Windows-1252 columns and preserves separate time ranges', () => {
+    const source = Buffer.from(
+      'Ortsteil;Datum;Wochentag;Zeit;Standort\r\n' +
+      'Bälow;15.09.2027;Mittwoch;9:30 \x96 9:50;"Markt; Nord"\r\n' +
+      'Bälow;15.09.2027;Mittwoch;10:30 - 10:50;Feuerwehr',
+      'latin1'
+    );
+    const parsed = parseWasteHazardousImport(source);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.year).toBe('2027');
+    expect(parsed.rows.map(({ city, date, note }) => [city, date, note])).toEqual([
+      ['Bälow', '2027-09-15', '09:30 – 09:50 Uhr: Markt; Nord'],
+      ['Bälow', '2027-09-15', '10:30 – 10:50 Uhr: Feuerwehr'],
+    ]);
+  });
+
+  it('rejects invalid rows and reports the CSV line for a second year', () => {
+    const parsed = parseWasteHazardousImport(new TextEncoder().encode(
+      'Ortsteil;Datum;Wochentag;Zeit;Standort\n' +
+      'Dorf;2027-09-15;;10:00;Markt\n' +
+      'Dorf;31.02.2027;;25:00;Markt\n' +
+      'Dorf;2028-09-15;;10:00;Markt'
+    ));
+    expect(parsed.errors).toEqual([{ line: 3, code: 'row' }, { line: 4, code: 'year' }]);
   });
 });

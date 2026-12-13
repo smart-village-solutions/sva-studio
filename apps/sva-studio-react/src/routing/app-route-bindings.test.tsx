@@ -41,6 +41,7 @@ const routeState = vi.hoisted(() => ({
   switchOrganization: vi.fn(),
   refetchOrganizationContext: vi.fn(),
   enabledMainserverMutationActions: [] as string[],
+  contentPermissionActions: [] as string[],
   mutationCapabilitiesError: null as null | { code: string },
   mutationCapabilitiesIsLoading: false,
   reloadMutationCapabilities: vi.fn(),
@@ -265,8 +266,11 @@ vi.mock('../lib/plugins', async () => {
     [
       'jobs',
       'jobs.job',
-      { JobsEditPage: () => <div data-testid="jobs-edit-page" /> },
-      [['jobsDetail', 'JobsEditPage']],
+      {
+        JobsEditPage: () => <div data-testid="jobs-edit-page" />,
+        JobsListPage: () => <div data-testid="jobs-list" />,
+      },
+      [['jobsDetail', 'JobsEditPage'], ['jobsList', 'JobsListPage']],
     ],
   ] as const;
   const studioPlugins = entries.map(([id, contentType, pages, views]) => ({
@@ -278,6 +282,7 @@ vi.mock('../lib/plugins', async () => {
         resourceId: `${id}.content`,
         contentUi: {
           contentType,
+          ...(id === 'jobs' ? { hostContentList: { usePluginListView: true } } : {}),
           bindings: Object.fromEntries(
             views.map(([bindingKey]) => [
               bindingKey.endsWith('List') ||
@@ -388,6 +393,10 @@ vi.mock('../hooks/use-organization-context', () => ({
     switchOrganization: routeState.switchOrganization,
     refetch: routeState.refetchOrganizationContext,
   }),
+}));
+
+vi.mock('../hooks/use-content-access', () => ({
+  useContentAccess: () => ({ permissionActions: routeState.contentPermissionActions }),
 }));
 
 vi.mock('../hooks/use-mainserver-mutation-capabilities', () => ({
@@ -816,6 +825,7 @@ describe('appRouteBindings', () => {
     routeState.switchOrganization.mockReset();
     routeState.refetchOrganizationContext.mockReset();
     routeState.enabledMainserverMutationActions = [];
+    routeState.contentPermissionActions = [];
     routeState.mutationCapabilitiesError = null;
     routeState.mutationCapabilitiesIsLoading = false;
     routeState.reloadMutationCapabilities.mockReset();
@@ -1826,6 +1836,30 @@ describe('appRouteBindings', () => {
     page.rerender(<appRouteBindings.content />);
     expect(screen.queryByTestId('construction-list-principal')).toBeNull();
     expect(screen.getByText('Author context loading')).toBeTruthy();
+  });
+
+  it.each([
+    ['construction-sites.construction-site', 'construction-list-principal'],
+    ['jobs.job', 'jobs-list'],
+  ])('opens the shared transfer list from %s with effective transfer access', async (type, testId) => {
+    routeState.search = { type };
+    routeState.enabledMainserverMutationActions = ['content.transferOwnership'];
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const page = render(<appRouteBindings.content />);
+    expect(screen.getByTestId(testId)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'content.batch.title' })).toBeNull();
+
+    routeState.contentPermissionActions = ['content.transferOwnership'];
+    page.rerender(<appRouteBindings.content />);
+    fireEvent.click(screen.getByRole('button', { name: 'content.batch.title' }));
+    expect(screen.queryByTestId(testId)).toBeNull();
+    expect(screen.getByTestId('content-list-page').getAttribute('data-mutation-actions')).toBe(
+      'content.transferOwnership'
+    );
+    expect(routeState.search.type).toBe(type);
+
+    fireEvent.click(screen.getByRole('button', { name: 'content.actions.back' }));
+    expect(screen.getByTestId(testId)).toBeTruthy();
   });
 
   it('offers organization or personal principal choice when contentAuthorPolicy is org_or_personal', async () => {

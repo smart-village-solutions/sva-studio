@@ -11,6 +11,7 @@ import { errorJson, isResponse, json, withMutationNotApplied } from './content-r
 import { withMainserverContextBinding } from './content-route-context.js';
 import { readTransferOperation } from './content-ownership-transfer-reconciliation.js';
 import {
+  canReadOwnershipRecord,
   loadOwnershipItem,
   matchContentOwnershipRoute,
   readTransferOperationId,
@@ -109,6 +110,8 @@ const handleAuthorizedTargets = async (
   if (!matchesOwnershipContentType(route, current)) {
     return errorJson(404, 'not_found', 'Inhalt wurde nicht gefunden.');
   }
+  if (!(await canReadOwnershipRecord(route, actor, current)))
+    return errorJson(403, 'forbidden', 'forbidden');
   const dataProviderId = current.dataProvider?.id?.trim();
   if (!dataProviderId)
     return errorJson(

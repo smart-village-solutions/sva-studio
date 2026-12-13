@@ -157,7 +157,11 @@ describe('Mainserver content ownership route', () => {
       dataProviderId: 'provider-source',
       dataProviderName: 'Quelle',
     });
-    state.resolveResourceAccess.mockResolvedValue({ 'content.transferOwnership': true });
+    state.resolveResourceAccess.mockResolvedValue({
+      'content.transferOwnership': true,
+      'construction-sites.read': true,
+      'jobs.read': true,
+    });
     state.authorizePreflight.mockResolvedValue(null);
     state.authorize.mockResolvedValue({ authorizationMode: 'exact' });
     state.getNews.mockResolvedValue({
@@ -1206,6 +1210,56 @@ describe('Mainserver content ownership route', () => {
       expect.objectContaining({ genericItemId: 'project-source-1' })
     );
   });
+
+  it.each([
+    ['construction-sites.construction-site', 'construction-sites.read', 'ConstructionSite'],
+    ['jobs.job', 'jobs.read', 'Job'],
+  ] as const)(
+    'checks the exact read permission before showing %s ownership',
+    async (contentType, action, genericType) => {
+      state.getGenericItem.mockResolvedValue({
+        id: '42',
+        genericType,
+        dataProvider: { id: 'provider-source' },
+      });
+      const url = `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/42`;
+      state.resolveResourceAccess.mockResolvedValue({
+        [action]: false,
+        'content.transferOwnership': true,
+      });
+
+      for (const operation of ['authorization', 'targets']) {
+        const denied = await dispatchSvaMainserverContentOwnershipRequest(
+          new Request(`${url}/${operation}`)
+        );
+        expect(denied?.status).toBe(403);
+        await expect(denied?.json()).resolves.not.toHaveProperty('currentOwner');
+      }
+      expect(state.resolveSource).not.toHaveBeenCalled();
+      expect(state.listTargets).not.toHaveBeenCalled();
+      expect(state.resolveResourceAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contentType,
+          contentId: '42',
+          actions: [action],
+          forceExactScopeActions: [action],
+        })
+      );
+
+      state.resolveResourceAccess.mockResolvedValue({
+        [action]: true,
+        'content.transferOwnership': false,
+      });
+      const allowed = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(`${url}/authorization`)
+      );
+      expect(allowed?.status).toBe(200);
+      await expect(allowed?.json()).resolves.toMatchObject({
+        data: { canTransfer: false },
+        currentOwner: { displayName: 'Quelle' },
+      });
+    }
+  );
 
   it.each([
     ['construction-sites.construction-site', 'construction-sites', 'ConstructionSite'],

@@ -13,6 +13,7 @@ import { JOBS_TYPE } from './jobs-contract.js';
 
 import {
   resolveMainserverMutationActor,
+  resolveMainserverResourceAccess,
   type MainserverMutationActor,
 } from './mutation-principal.js';
 import type {
@@ -97,6 +98,11 @@ export type OwnershipTransferAudit = Readonly<{
   targetBindingVersion: string;
 }>;
 
+const ownershipModule = (contentType: ContentOwnershipRouteMatch['contentType']) => {
+  if (contentType === JOBS_TYPE) return 'jobs';
+  if (contentType === CONSTRUCTION_SITES_TYPE) return 'construction-sites';
+};
+
 export const resolveOwnershipRouteActor = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
@@ -104,8 +110,8 @@ export const resolveOwnershipRouteActor = async (
 ): Promise<MainserverMutationActor | Response> => {
   const resolution = await resolveActorInfo(request, ctx, { requireActorMembership: true });
   if ('error' in resolution) return resolution.error;
-  if (contentType === JOBS_TYPE || contentType === CONSTRUCTION_SITES_TYPE) {
-    const moduleId = contentType === JOBS_TYPE ? 'jobs' : 'construction-sites';
+  const moduleId = ownershipModule(contentType);
+  if (moduleId) {
     const access = await readConfiguredPluginTenantAccess(resolution.actor.instanceId, moduleId);
     if (!access.allowed) return errorJson(403, 'forbidden', 'forbidden');
   }
@@ -154,6 +160,25 @@ export const loadOwnershipItem = async (
     case 'generic-item':
       return getSvaMainserverGenericItem({ ...connection, genericItemId: content.id });
   }
+};
+
+export const canReadOwnershipRecord = async (
+  route: SupportedContentOwnershipRouteMatch,
+  actor: MainserverMutationActor,
+  item: NonNullable<Awaited<ReturnType<typeof loadOwnershipItem>>>
+): Promise<boolean> => {
+  const moduleId = ownershipModule(route.contentType);
+  if (!moduleId) return true;
+  const action = `${moduleId}.read`;
+  const access = await resolveMainserverResourceAccess({
+    actor,
+    actions: [action],
+    contentType: route.contentType,
+    contentId: route.contentId,
+    item,
+    forceExactScopeActions: [action],
+  });
+  return access[action] === true;
 };
 
 /** Match the registered editorial type while keeping dedicated content off the generic fallback. */

@@ -211,7 +211,6 @@ function EditorPanels({
           message: pt('validation.invalid'),
         }))}
       />
-
       {s.id ? (
         <StudioDetailTabs
           ariaLabel={pt('tabs.label')}
@@ -230,7 +229,6 @@ function EditorPanels({
     </>
   );
 }
-
 function EditorSaveButton({
   s,
   disabled,
@@ -241,7 +239,6 @@ function EditorSaveButton({
   principalControl?: MainserverPrincipalControlModel;
 }>) {
   const pt = usePluginTranslation('construction-sites');
-  const { id } = s;
   return (
     <StudioSaveButton
       type="submit"
@@ -250,10 +247,10 @@ function EditorSaveButton({
       disabled={
         disabled ||
         s.geometryDrawing ||
-        (!id && !isMainserverPrincipalReady(principalControl, s.principal))
+        (!s.id && !isMainserverPrincipalReady(principalControl, s.principal))
       }
       labels={{
-        idle: pt(id ? 'actions.update' : 'actions.create'),
+        idle: pt(s.id ? 'actions.update' : 'actions.create'),
         saving: pt('actions.saving'),
         saved: pt('actions.saved'),
       }}

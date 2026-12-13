@@ -76,7 +76,7 @@
     "text": { "type": "string", "minLength": 1, "maxLength": 500 },
     "html": { "type": "string", "minLength": 1, "maxLength": 65536, "description": "Sanitised HTML; no executable content." },
     "locale": { "type": "string", "maxLength": 35, "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$" },
-    "url": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+    "url": { "type": "string", "format": "uri", "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?$", "maxLength": 2048 },
     "media": {
       "type": "object",
       "additionalProperties": false,

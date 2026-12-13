@@ -100,7 +100,7 @@
         "timestampAuthorityUrl": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?$",
           "maxLength": 2048
         },
         "auditRetentionHours": {
@@ -388,7 +388,7 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?$",
           "maxLength": 2048,
           "description": "Absolute HTTPS URL on a host agreed with SSF, so SSF's content security policy can allow it."
         },
@@ -458,7 +458,7 @@
     },
     "ratingQuestion": {
       "type": "object",
-      "description": "Star rating from min to max; min must be less than max.",
+      "description": "Star rating from min to max. The minimum starts at 1 and must be less than max.",
       "additionalProperties": false,
       "required": ["id", "question", "type", "min", "max"],
       "properties": {
@@ -467,7 +467,7 @@
         "question": { "$ref": "#/$defs/text" },
         "type": { "const": "rating" },
         "required": { "type": "boolean", "default": false },
-        "min": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "min": { "type": "integer", "minimum": 1, "maximum": 9 },
         "max": { "type": "integer", "minimum": 1, "maximum": 10 }
       }
     },

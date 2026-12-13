@@ -22,6 +22,14 @@
       "version": "0.0.5",
       "body": "„Stellenanzeige anlegen“ steht neben den Listenfiltern. Die Stellenbezeichnung ist einheitlich als Tabellenlink zur Detailseite gestaltet. Beim Rückweg aus einer geöffneten Stellenanzeige bleiben Filter und Seite erhalten."
     },
+    "projects": {
+      "version": "0.0.2",
+      "body": "Die Projekteinstellungen zeigen den Veröffentlichungszeitpunkt im Format der Studio-Sprache an."
+    },
+    "surveys": {
+      "version": "0.0.2",
+      "body": "Die Umfrageergebnisse zeigen den Eingangszeitpunkt von Freitextantworten im Format der Studio-Sprache an."
+    },
     "waste-management": {
       "version": "0.0.8",
       "body": "Listenreiter im Abfallkalender haben eine Überschrift und eine kurze Beschreibung. Die E-Mail-Abos und der Versand verwenden die Studio-Seitennavigation. Für die Aboliste können Sie die Einträge pro Seite wählen."

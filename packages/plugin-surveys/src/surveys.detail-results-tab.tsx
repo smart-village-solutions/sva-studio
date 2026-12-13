@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
 import { Button, StudioDetailCard } from '@sva/studio-ui-react';
 
 type SurveyResultVisibilityExportFormat = 'csv' | 'json' | 'excel' | 'xml';
@@ -104,7 +105,7 @@ function SurveyQuestionFreeTexts({ question, pt }: Readonly<{
                         </div>
                         <div className="space-y-1">
                           <dt>{pt('fields.freeTextCreatedAt')}</dt>
-                          <dd>{response.createdAt}</dd>
+                          <dd>{formatDateTimeInEditorTimeZone(response.createdAt)}</dd>
                         </div>
                       </dl>
                     </div>

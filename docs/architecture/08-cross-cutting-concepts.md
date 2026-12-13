@@ -1648,6 +1648,8 @@ The existing SSF v2 recording policy includes `passphraseFileEnabled`: a strict 
 Mapstick bleibt eine externe Schnittstelle ohne Einbettung seiner App-Oberfläche.
 Die automatische Einrichtung ist ein Betreiber-Opt-in über
 `SVA_MANAGED_MAPSTICK_URL`, keine technische Zugriffssperre am öffentlichen Dienst.
+Bei einer vorhandenen Mapstick-Schnittstelle genügt eine Leseabfrage. Nur die
+Ersteinrichtung sperrt den Mandantendatensatz und prüft den Bestand unter der Sperre erneut.
 Die eigenen Remote-Profile `config/runtime/remote/{dev,staging,prod}.vars` setzen
 den Wert über den bestehenden autoritativen Konfigurationsvertrag. Der reguläre
 Promote-Pfad reicht ihn in `compose.yaml` an App und Provisioner weiter. Ohne

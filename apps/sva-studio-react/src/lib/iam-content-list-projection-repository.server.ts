@@ -308,7 +308,7 @@ const finalizeProgressiveProjectionRefresh = async (
 
 export const persistMainserverProjectionRowsProgressively = async (
   input: ProgressiveProjectionPersistenceInput
-): Promise<void> => {
+): Promise<boolean> => {
   const dedupedRows = dedupeProjectionRows(input.rows, input.keycloakSubject);
   const projectionPayloadJson =
     dedupedRows.length > 0
@@ -320,6 +320,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       : null;
 
   let rowsPersisted = false;
+  let progressPersisted = false;
   let superseded = false;
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
@@ -347,6 +348,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       const availableCount = await countProjectedRowsForScopeWithClient(client, input.target);
       await updateProjectionRefreshProgress(client, input, schemaMode, availableCount);
       await finalizeProgressiveProjectionRefresh(client, input, dedupedRows);
+      progressPersisted = true;
     });
   });
   if (superseded) {
@@ -363,4 +365,5 @@ export const persistMainserverProjectionRowsProgressively = async (
   if (rowsPersisted) {
     await reconcilePersistedMainserverProjectionRows(input.target, dedupedRows);
   }
+  return progressPersisted;
 };

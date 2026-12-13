@@ -1,4 +1,4 @@
-import { ContentProjectionStatus, ContentSyncSupport } from './-content-sync-support';
+import { ContentProjectionStatus, ContentSyncSupport, projectionFailureMessage } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -45,6 +45,9 @@ const contentErrorMessage = (error: IamHttpError | null): string => {
   if (permissionMessage) return permissionMessage;
   if (!error) {
     return t('content.messages.loadError');
+  }
+  if (error.safeDetails?.sync_error_code) {
+    return projectionFailureMessage(error.safeDetails.sync_error_code);
   }
 
   switch (error.code) {
@@ -319,7 +322,14 @@ export const ContentListPage = ({
       />
       {contentsApi.error ? (
         <Alert className="border-destructive/40 bg-destructive/5 text-destructive">
-          <AlertDescription>{contentErrorMessage(contentsApi.error)}</AlertDescription>
+          <AlertDescription>
+            <p>{contentErrorMessage(contentsApi.error)}</p>
+            {contentsApi.error.safeDetails?.run_id ? (
+              <p>{t('content.sync.runReference', { reference: contentsApi.error.safeDetails.run_id })}</p>
+            ) : contentsApi.error.requestId ? (
+              <p>{t('content.sync.requestReference', { reference: contentsApi.error.requestId })}</p>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 

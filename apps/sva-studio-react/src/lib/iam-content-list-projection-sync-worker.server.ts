@@ -7,6 +7,7 @@ import {
   MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
   MAINSERVER_PROJECTION_ITEM_LIMIT,
   normalizeApiErrorCode,
+  readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
 import type {
   ContentProjectionSyncTarget,
@@ -64,18 +65,12 @@ const recordProjectionTargetFailure = async (input: {
   pageCount: number;
   error: unknown;
   phase: 'page' | 'final';
+  elapsedMs: number;
   responses: Map<string, Response | null>;
 }): Promise<void> => {
   const { target, refreshRunId, trigger, pageCount, error, phase, responses } = input;
-  const errorCode = normalizeApiErrorCode(
-    error && typeof error === 'object' && 'code' in error
-      ? (error as { code?: unknown }).code
-      : undefined
-  );
-  const errorMessage =
-    error instanceof Error
-      ? error.message
-      : 'Mainserver-Inhalte konnten nicht synchronisiert werden.';
+  const errorCode = readProjectionFailureCode(error);
+  const errorMessage = 'Mainserver-Inhalte konnten nicht synchronisiert werden.';
   contentProjectionLogger.warn(
     phase === 'page'
       ? 'mainserver_projection_page_failed'
@@ -83,7 +78,9 @@ const recordProjectionTargetFailure = async (input: {
     {
       ...buildProjectionLogContext(target, trigger),
       error_code: errorCode,
-      error_message: errorMessage,
+      refresh_run_id: refreshRunId,
+      elapsed_ms: input.elapsedMs,
+      phase,
       page: pageCount,
       page_size: MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
     }
@@ -91,7 +88,12 @@ const recordProjectionTargetFailure = async (input: {
   await markProjectionSyncFailed(target, refreshRunId, errorCode, errorMessage);
   responses.set(
     buildProjectionTargetKey(target),
-    createListErrorResponse(503, errorCode, errorMessage, getWorkspaceContext().requestId)
+    createListErrorResponse(
+      503,
+      normalizeApiErrorCode(errorCode),
+      errorMessage,
+      getWorkspaceContext().requestId
+    )
   );
 };
 
@@ -103,6 +105,7 @@ const finalizeProjectionTarget = async ({
   refreshCredentialSource,
   truncated,
   skippedInvalidCount,
+  elapsedMs,
 }: Readonly<{
   target: ContentProjectionSyncTarget;
   trigger: ProjectionRefreshTrigger;
@@ -111,6 +114,7 @@ const finalizeProjectionTarget = async ({
   refreshCredentialSource: 'user' | 'organization' | undefined;
   truncated: boolean;
   skippedInvalidCount: number;
+  elapsedMs: number;
 }>): Promise<void> => {
   const incompleteReason = truncated
     ? 'projection_limit_reached'
@@ -122,12 +126,14 @@ const finalizeProjectionTarget = async ({
     contentProjectionLogger.info('mainserver_projection_incomplete', {
       ...buildProjectionLogContext(target, trigger),
       completion_reason: incompleteReason,
+      refresh_run_id: refreshRunId,
+      elapsed_ms: elapsedMs,
       loaded_row_count: rows.length,
       skipped_invalid_count: skippedInvalidCount,
     });
     return;
   }
-  await persistMainserverProjectionRowsProgressively({
+  const persisted = await persistMainserverProjectionRowsProgressively({
     target,
     keycloakSubject: target.keycloakSubject,
     actorAccountId: target.actorAccountId,
@@ -137,6 +143,21 @@ const finalizeProjectionTarget = async ({
     page: Math.max(1, Math.ceil(rows.length / MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE)),
     refreshRunId,
     skippedInvalidCount,
+  });
+  if (!persisted) {
+    contentProjectionLogger.info('mainserver_projection_superseded', {
+      ...buildProjectionLogContext(target, trigger),
+      refresh_run_id: refreshRunId,
+      elapsed_ms: elapsedMs,
+    });
+    return;
+  }
+  contentProjectionLogger.info('mainserver_projection_completed', {
+    ...buildProjectionLogContext(target, trigger),
+    completion_reason: 'complete',
+    refresh_run_id: refreshRunId,
+    elapsed_ms: elapsedMs,
+    loaded_row_count: rows.length,
   });
 };
 
@@ -149,6 +170,8 @@ export const refreshMainserverProjectionBatch = (
   completion: Promise<Map<string, Response | null>>;
 }> => {
   const responses = new Map<string, Response | null>();
+  const startedAt = performance.now();
+  const elapsedMs = () => Math.round(performance.now() - startedAt);
   const accumulatedRows = new Map<string, MainserverProjectionRowInput[]>();
   const refreshRunIds = new Map<string, string>();
   const skippedInvalidCounts = new Map<string, number>();
@@ -164,7 +187,21 @@ export const refreshMainserverProjectionBatch = (
     for (const target of targets) {
       const targetKey = buildProjectionTargetKey(target);
       const refreshRunId = randomUUID();
-      await markProjectionSyncStarted(target, refreshRunId, 'hot');
+      try {
+        await markProjectionSyncStarted(target, refreshRunId, 'hot');
+      } catch (error) {
+        contentProjectionLogger.error('mainserver_projection_registration_failed', {
+          ...buildProjectionLogContext(target, trigger),
+          refresh_run_id: refreshRunId,
+          elapsed_ms: elapsedMs(),
+          error_code: readProjectionFailureCode(error),
+        });
+        throw error;
+      }
+      contentProjectionLogger.info('mainserver_projection_started', {
+        ...buildProjectionLogContext(target, trigger),
+        refresh_run_id: refreshRunId,
+      });
       accumulatedRows.set(targetKey, []);
       refreshRunIds.set(targetKey, refreshRunId);
       skippedInvalidCounts.set(targetKey, 0);
@@ -224,14 +261,8 @@ export const refreshMainserverProjectionBatch = (
         const rows = pages.flat().slice(0, MAINSERVER_PROJECTION_ITEM_LIMIT);
         accumulatedRows.set(targetKey, rows);
         const latestPage = pages.at(-1) ?? [];
-        contentProjectionLogger.debug('mainserver_projection_page_loaded', {
-          ...buildProjectionLogContext(target, trigger),
-          loaded_row_count: latestPage.length,
-          page: pages.length,
-          page_size: MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
-          projected_row_count: rows.length,
-        });
-        await persistMainserverProjectionRowsProgressively({
+        const refreshRunId = refreshRunIds.get(targetKey) as string;
+        const persisted = await persistMainserverProjectionRowsProgressively({
           target,
           keycloakSubject: target.keycloakSubject,
           actorAccountId: target.actorAccountId,
@@ -239,9 +270,22 @@ export const refreshMainserverProjectionBatch = (
           refreshCredentialSource: refreshCredentialSources.get(targetKey),
           finalize: false,
           page: pages.length,
-          refreshRunId: refreshRunIds.get(targetKey) as string,
+          refreshRunId,
           skippedInvalidCount: skippedInvalidCounts.get(targetKey) ?? 0,
         });
+        const progress = {
+          ...buildProjectionLogContext(target, trigger),
+          refresh_run_id: refreshRunId,
+          elapsed_ms: elapsedMs(),
+          loaded_row_count: latestPage.length,
+          page: pages.length,
+          page_size: MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
+          projected_row_count: rows.length,
+        };
+        contentProjectionLogger.debug('mainserver_projection_page_loaded', progress);
+        if (persisted && pages.length === 1) {
+          contentProjectionLogger.info('mainserver_projection_first_page_saved', progress);
+        }
       },
       async (target, _pages, error) => {
         await recordProjectionTargetFailure({
@@ -251,6 +295,7 @@ export const refreshMainserverProjectionBatch = (
           pageCount: _pages.length + 1,
           error,
           phase: 'page',
+          elapsedMs: elapsedMs(),
           responses,
         });
       },
@@ -284,6 +329,7 @@ export const refreshMainserverProjectionBatch = (
           refreshCredentialSource: refreshCredentialSources.get(targetKey),
           truncated: truncatedTargets.has(targetKey),
           skippedInvalidCount: skippedInvalidCounts.get(targetKey) ?? 0,
+          elapsedMs: elapsedMs(),
         });
         responses.set(targetKey, null);
       } catch (error) {
@@ -294,6 +340,7 @@ export const refreshMainserverProjectionBatch = (
           pageCount: 0,
           error,
           phase: 'final',
+          elapsedMs: elapsedMs(),
           responses,
         });
       }

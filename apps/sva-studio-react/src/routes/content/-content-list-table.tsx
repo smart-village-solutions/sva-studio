@@ -329,7 +329,11 @@ export const ContentListTable = ({
           contentAccessPending
         }
         loadingState={t('content.messages.loading')}
-        emptyState={<ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />}
+        emptyState={
+          contentsApi.error || contentAccessApi.error ? null : (
+            <ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />
+          )
+        }
         toolbarStart={
           <ContentListTransferActions
             transfer={transfer}

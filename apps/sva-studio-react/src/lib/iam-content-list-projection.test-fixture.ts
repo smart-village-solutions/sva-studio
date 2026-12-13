@@ -47,6 +47,8 @@ const state = vi.hoisted(() => ({
 export const getProjectionTestState = () => state;
 
 vi.mock('@sva/auth-runtime/server', async () => ({
+  ensureFeature: () => null,
+  getFeatureFlags: () => ({ iamAdminEnabled: true }),
   buildMainserverContentMutation: (
     await vi.importActual<
       Pick<typeof import('@sva/auth-runtime/server'), 'buildMainserverContentMutation'>

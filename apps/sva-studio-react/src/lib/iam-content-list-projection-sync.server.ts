@@ -2,6 +2,7 @@ import {
   isIncompleteProjectionReason,
   MAINSERVER_PROJECTION_FRESHNESS_MS,
   readCredentialRecoveryMessage,
+  readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 
@@ -95,12 +96,18 @@ const deriveProjectionSyncState = (input: {
       lastSucceededAt: input.row.last_succeeded_at,
       lastFailedAt: input.row.last_failed_at,
       lastErrorCode: input.row.last_error_code,
+      refreshRunId: input.row.refresh_run_id,
       refreshPhase: input.row.refresh_phase,
     }).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
   ) as Partial<
     Pick<
       ContentProjectionSyncState,
-      'lastStartedAt' | 'lastSucceededAt' | 'lastFailedAt' | 'lastErrorCode' | 'refreshPhase'
+      | 'lastStartedAt'
+      | 'lastSucceededAt'
+      | 'lastFailedAt'
+      | 'lastErrorCode'
+      | 'refreshPhase'
+      | 'refreshRunId'
     >
   >;
 
@@ -250,8 +257,7 @@ const registerProjectionBatch = (
       .catch((error: unknown) => {
         contentProjectionLogger.warn('mainserver_projection_reconciliation_failed', {
           ...buildProjectionLogContext(target, trigger),
-          error_message:
-            error instanceof Error ? error.message : 'Mainserver-Reconciliation fehlgeschlagen.',
+          error_code: readProjectionFailureCode(error),
         });
         return new Response(null, { status: 500 });
       })

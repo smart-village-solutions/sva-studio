@@ -1742,6 +1742,8 @@ paths:
             vorläufig leeren Stand mit availableCount 0 und isTotalFinal false.
             Bei einem unvollständig beendeten Lauf enthalten die Typzustände den
             Abschlussgrund, und totalCount fehlt.
+            Sofern eine Lauf-ID gespeichert ist, enthält der jeweilige Typzustand
+            refreshRunId zur Korrelation mit der Betriebsdiagnose.
             Bei selection=all liefert data je Treffer ausschließlich id, contentType, title,
             historyRef und gegebenenfalls credentialSource.
         '409':

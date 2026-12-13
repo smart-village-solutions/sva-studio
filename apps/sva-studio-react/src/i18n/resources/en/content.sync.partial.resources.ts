@@ -13,5 +13,13 @@ export const contentENSync = {
   stale:
     'The displayed Mainserver content comes from the last successful sync at {{value}}. A background refresh was started.',
   staleWithError:
-    'The displayed Mainserver content comes from the last successful sync at {{value}}. The last background refresh reported {{errorCode}}.',
+    'The displayed content comes from the last successful sync at {{value}}. {{reason}}',
+  sourceUnreachable:
+    'Mainserver could not be reached during the sync. Select Refresh to try again.',
+  sourceResponseFailed:
+    'Mainserver did not return a usable response during the sync. Select Refresh to try again.',
+  superseded: 'A newer sync replaced this run. Refresh the list to see the current state.',
+  refreshFailed: 'The Mainserver sync could not finish. Select Refresh to try again.',
+  runReference: 'Sync reference for support {{reference}}',
+  requestReference: 'Request reference for support {{reference}}',
 };

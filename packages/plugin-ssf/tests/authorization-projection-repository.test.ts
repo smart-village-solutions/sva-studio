@@ -83,7 +83,7 @@ describe('SSF authorization projection repository', () => {
       query: vi
         .fn()
         .mockResolvedValueOnce({ rowCount: 1, rows: [{ acquired: true }] })
-        .mockResolvedValueOnce({ rowCount: 1, rows: [] }),
+        .mockResolvedValueOnce({ rowCount: 1, rows: [{ pg_advisory_unlock: true }] }),
       release: vi.fn(),
     };
     const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
@@ -102,7 +102,7 @@ describe('SSF authorization projection repository', () => {
       'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
       ['tenant-a']
     );
-    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith();
   });
 
   it('returns a bounded conflict when the tenant advisory lock is already held', async () => {
@@ -119,7 +119,7 @@ describe('SSF authorization projection repository', () => {
     );
     expect(operation).not.toHaveBeenCalled();
     expect(client.query).toHaveBeenCalledOnce();
-    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith();
   });
 
   it('releases the tenant advisory lock when reconcile work fails', async () => {
@@ -127,7 +127,7 @@ describe('SSF authorization projection repository', () => {
       query: vi
         .fn()
         .mockResolvedValueOnce({ rowCount: 1, rows: [{ acquired: true }] })
-        .mockResolvedValueOnce({ rowCount: 1, rows: [] }),
+        .mockResolvedValueOnce({ rowCount: 1, rows: [{ pg_advisory_unlock: true }] }),
       release: vi.fn(),
     };
     const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
@@ -143,7 +143,7 @@ describe('SSF authorization projection repository', () => {
       'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
       ['tenant-a']
     );
-    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith();
   });
 
   it('does not attempt to unlock when lock acquisition fails', async () => {
@@ -158,7 +158,7 @@ describe('SSF authorization projection repository', () => {
     await expect(store.withTenantLock('tenant-a', vi.fn())).rejects.toBe(acquisitionError);
 
     expect(client.query).toHaveBeenCalledOnce();
-    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith(true);
   });
 
   it('preserves the reconcile failure when unlocking also fails', async () => {
@@ -180,8 +180,28 @@ describe('SSF authorization projection repository', () => {
     ).rejects.toBe(reconcileError);
 
     expect(client.query).toHaveBeenCalledTimes(2);
-    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith(true);
   });
+
+  it.each([false, null])(
+    'discards the connection when unlock confirmation is %s',
+    async (value) => {
+      const client = {
+        query: vi
+          .fn()
+          .mockResolvedValueOnce({ rows: [{ acquired: true }] })
+          .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: value }] }),
+        release: vi.fn(),
+      };
+      const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
+      const store = createPostgresSsfAuthorizationProjectionStore(pool);
+
+      await expect(store.withTenantLock('tenant-a', async () => 'completed')).rejects.toThrow(
+        'ssf_authorization_projection_unlock_unconfirmed'
+      );
+      expect(client.release).toHaveBeenCalledWith(true);
+    }
+  );
 
   it('blocks a mismatching Keycloak read-back without confirming it', async () => {
     const query = vi.fn().mockResolvedValue({ rowCount: 1, rows: [] });

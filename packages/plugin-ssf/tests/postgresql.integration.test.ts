@@ -799,4 +799,42 @@ describe.skipIf(!hasDatabase)('SSF PostgreSQL tenant isolation', () => {
     });
     expect(secondTenantAEntered).toBe(true);
   });
+
+  it('lets the next reconciliation acquire the lock after a failed unlock', async () => {
+    const unlockError = new Error('test unlock failure');
+    const failingPool = {
+      async connect() {
+        const client = await rootPool.connect();
+        return {
+          query: (sql: string, values: string[]) =>
+            sql.startsWith('SELECT pg_advisory_unlock')
+              ? Promise.reject(unlockError)
+              : client.query(sql, values),
+          release: (destroy?: boolean) => client.release(destroy),
+        };
+      },
+    } as unknown as Pool;
+    const failingStore = createPostgresSsfAuthorizationProjectionStore(failingPool);
+    const store = createPostgresSsfAuthorizationProjectionStore(rootPool);
+
+    await expect(failingStore.withTenantLock('tenant-a', async () => null)).rejects.toBe(
+      unlockError
+    );
+
+    await expect
+      .poll(async () => {
+        try {
+          return await store.withTenantLock('tenant-a', async () => true);
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            error.message === 'ssf_authorization_projection_lock_unavailable'
+          ) {
+            return false;
+          }
+          throw error;
+        }
+      })
+      .toBe(true);
+  });
 });

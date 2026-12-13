@@ -13,10 +13,13 @@ import {
 import { svaMainserverDestroyRecordDocument } from '../../generated/events-poi.js';
 import type { SvaMainserverConnectionInput } from '../../types.js';
 import { assertJobWritable, buildJobWrite, jobFingerprint, jobRead } from '../jobs-snapshot.js';
-import { raw, records, voucherWriteMatches, withGraphqlDateInputs } from '../vouchers-snapshot.js';
+import { raw, records, withGraphqlDateInputs } from '../vouchers-snapshot.js';
 import type { RawRecord } from '../vouchers-snapshot.js';
 import type { ServiceContext } from './service-context.js';
+import { JobWriteError, verifyJobReadback } from './jobs-readback.js';
 import { assertUpstreamScanLimit, withUpdatedPayload } from './shared.js';
+
+export { JobWriteError } from './jobs-readback.js';
 
 type Context = Pick<
   ServiceContext,
@@ -33,15 +36,6 @@ export type JobPreparedWrite = Readonly<{
 }>;
 /** A definitive rejection before the mutation; the operation can safely be corrected. */
 export class JobPrewriteError extends Error {}
-/** Once a mutation starts, uncertain outcomes require read-only reconciliation. */
-export class JobWriteError extends Error {
-  constructor(
-    message: string,
-    readonly providerId?: string
-  ) {
-    super(message);
-  }
-}
 const execute = async <T>(
   context: Context,
   input: SvaMainserverConnectionInput,
@@ -140,23 +134,10 @@ const categoriesGuard = async (
     throw new JobPrewriteError('job_inactive_categories');
   return categories;
 };
-const verifyJobWrite = async (
+const verifyJobWrite = (
   context: Context,
   input: SvaMainserverConnectionInput & { prepared: JobPreparedWrite; jobId: string }
-) => {
-  const result = await getJob(context, input).catch(() => {
-    throw new JobWriteError('job_readback_mismatch', input.jobId);
-  });
-  const { categories, ...expected } = input.prepared.expected;
-  const categoryNames = records(result.item.categories).map((category) => category.name);
-  if (
-    !voucherWriteMatches(result.item, expected) ||
-    !records(categories ?? []).every((category) => categoryNames.includes(category.name)) ||
-    input.prepared.providerId !== result.data.dataProvider?.id
-  )
-    throw new JobWriteError('job_readback_mismatch', input.jobId);
-  return result.data;
-};
+) => verifyJobReadback(getJob(context, input), input, input.jobId, input.prepared.providerId);
 const recoverJob = async (
   context: Context,
   input: SvaMainserverConnectionInput & { prepared: JobPreparedWrite }

@@ -24,6 +24,7 @@ function setup() {
   ];
   let lostResponse = false;
   let tamper = false;
+  let publicationDateReadback: string | undefined;
   let deletion = false;
   let filteredDelete = false;
   let currentCanManage = true;
@@ -73,6 +74,7 @@ function setup() {
               : {}),
           }));
           if (tamper) stored.contacts = [];
+          if (publicationDateReadback !== undefined) stored.publicationDate = publicationDateReadback;
           if (lostResponse) throw new Error('network_error');
           return { createGenericItem: { id: stored.id } };
         }
@@ -124,6 +126,9 @@ function setup() {
     },
     lost: () => {
       lostResponse = true;
+    },
+    setPublicationDateReadback: (value: string) => {
+      publicationDateReadback = value;
     },
     tamper: () => {
       tamper = true;
@@ -182,6 +187,45 @@ describe('Job provider writes and independent readback', () => {
     expect(test.writes()).toHaveLength(1);
     expect(test.writes()[0]?.[0].variables.dates).toMatchObject([{ useOnlyTimeDescription: false }]);
   });
+  it.each([
+    '2026-11-07 00:00:00 +0100',
+    '2026-11-07 00:00:00 UTC',
+    '2026-11-07T00:00:00.000Z',
+  ])(
+    'accepts a calendar date serialized by Mainserver as %s on create and recovery',
+    async (readback) => {
+      const test = setup();
+      test.setPublicationDateReadback(readback);
+      const prepared = test.service.prepareJob(
+        { ...createJobDefaults('2026-11-07'), title: 'Stelle', employmentType: 'Vollzeit' },
+        'op-1'
+      );
+
+      await expect(test.service.writeJob({ ...connection, prepared })).resolves.toMatchObject({
+        id: '43',
+        input: { publicationDate: '2026-11-07' },
+      });
+      await expect(test.service.recoverJob({ ...connection, prepared })).resolves.toMatchObject({
+        id: '43',
+      });
+      expect(test.writes()).toHaveLength(1);
+    }
+  );
+
+  it('still rejects a different publication day in the Mainserver readback', async () => {
+    const test = setup();
+    test.setPublicationDateReadback('2026-11-08 00:00:00 UTC');
+    const prepared = test.service.prepareJob(
+      { ...createJobDefaults('2026-11-07'), title: 'Stelle', employmentType: 'Vollzeit' },
+      'op-1'
+    );
+
+    await expect(test.service.writeJob({ ...connection, prepared })).rejects.toMatchObject({
+      message: 'job_readback_mismatch',
+      providerId: '43',
+    });
+  });
+
   it('blocks provider-wide collisions with a different GenericItem type before create', async () => {
     const test = setup();
     test.collision([{ id: '99', genericType: 'ConstructionSite', dataProvider: { id: '7' } }]);

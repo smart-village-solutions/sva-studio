@@ -1456,6 +1456,92 @@ describe('appRouteBindings', () => {
     }
   );
 
+  it.each([404, 403])('uses the live Jobs reader only after a missing projection (%s)', async (status) => {
+    routeState.params = { id: '909' };
+    const { IamHttpError } = await import('../lib/iam-http-client');
+    routeState.getContent.mockRejectedValue(
+      new IamHttpError({ status, code: status === 404 ? 'not_found' : 'forbidden', message: 'Test' })
+    );
+    routeState.requestMainserverJson.mockResolvedValue({
+      data: { dataProvider: { id: 'provider-1' } },
+    });
+    const { MainserverResourcePrincipalBoundary } =
+      await import('./mainserver-resource-principal-boundary');
+    render(
+      <MainserverResourcePrincipalBoundary contentType="jobs.job">
+        {(control) => <div data-testid="job-principal">{control.value}</div>}
+      </MainserverResourcePrincipalBoundary>
+    );
+
+    if (status === 404) {
+      expect((await screen.findByTestId('job-principal')).textContent).toBe('user');
+      expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+        url: '/api/v1/mainserver/jobs/909',
+        init: { headers: createMainserverReadHeaders('user') },
+      });
+    } else {
+      expect((await screen.findByRole('alert')).textContent).toContain('Resource principal unavailable');
+      expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps the Jobs editor closed when the live reader denies a draft without a projection', async () => {
+    routeState.params = { id: '909' };
+    const { IamHttpError } = await import('../lib/iam-http-client');
+    routeState.getContent.mockRejectedValue(
+      new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
+    );
+    routeState.requestMainserverJson.mockRejectedValue(new Error('Forbidden'));
+    const { MainserverResourcePrincipalBoundary } =
+      await import('./mainserver-resource-principal-boundary');
+    render(
+      <MainserverResourcePrincipalBoundary contentType="jobs.job">
+        {() => <div data-testid="job-editor" />}
+      </MainserverResourcePrincipalBoundary>
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Resource principal unavailable');
+    expect(routeState.requestMainserverJson).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('job-editor')).toBeNull();
+  });
+
+  it('uses the personal Jobs list link while the active organization is the editor default', async () => {
+    routeState.params = { id: '909' };
+    routeState.search = { principal: 'user' };
+    routeState.organizationContext = {
+      activeOrganizationId: 'org-1',
+      organizations: [{
+        organizationId: 'org-1',
+        organizationKey: 'org-1',
+        displayName: 'Town',
+        organizationType: 'municipality',
+        contentAuthorPolicy: 'org_or_personal',
+        isActive: true,
+        isDefaultContext: true,
+      }],
+    };
+    const { IamHttpError } = await import('../lib/iam-http-client');
+    routeState.getContent.mockRejectedValue(
+      new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
+    );
+    routeState.requestMainserverJson.mockResolvedValue({
+      data: { dataProvider: { id: 'provider-1' } },
+    });
+    const { MainserverResourcePrincipalBoundary } =
+      await import('./mainserver-resource-principal-boundary');
+    render(
+      <MainserverResourcePrincipalBoundary contentType="jobs.job">
+        {(control) => <div data-testid="job-principal">{control.value}</div>}
+      </MainserverResourcePrincipalBoundary>
+    );
+
+    expect((await screen.findByTestId('job-principal')).textContent).toBe('user');
+    expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+      url: '/api/v1/mainserver/jobs/909',
+      init: { headers: createMainserverReadHeaders('user') },
+    });
+  });
+
   it('retains the mounted detail editor but disables it while its principal context is rechecked', async () => {
     routeState.params = { id: 'content-1' };
     routeState.authUser = { id: 'user-1', instanceId: 'de-musterhausen' };

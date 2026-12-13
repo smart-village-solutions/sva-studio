@@ -128,6 +128,10 @@ export const monitoringENResources = {
       ariaLabel: 'Job views',
       active: 'Active',
       history: 'History',
+      activeTitle: 'Active jobs',
+      activeDescription: 'Review queued, running, and retrying plugin jobs.',
+      historyTitle: 'Completed jobs',
+      historyDescription: 'Review the results of completed plugin jobs and open individual runs.',
     },
     filters: {
       searchLabel: 'Search',

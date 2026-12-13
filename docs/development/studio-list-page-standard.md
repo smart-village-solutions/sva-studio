@@ -86,7 +86,7 @@ Jedes Tabpanel ist ein vollständiger Arbeitsbereich mit eigener interner Inform
 4. Tabelle oder Liste
 5. tab-spezifische Pagination
 
-Das Tabpanel darf nicht direkt mit einer Tabelle beginnen. Nutzerinnen und Nutzer müssen vor der ersten Interaktion erkennen können, in welchem Teilbereich sie sich befinden und was dort gepflegt wird.
+Der Tab benennt den Bereich in der Navigation. Die `H2` benennt den aktiven Arbeitsbereich im zugeordneten Panel und steht mit seiner Beschreibung vor der Aktionsleiste. Lokale Listenaktionen wie `Aktualisieren` stehen bei den Filtern im Panel, wenn sie den aktiven Bereich betreffen. Das gilt auch für Listen ohne Erstellungsaktion, etwa die Job-Übersicht im Monitoring.
 
 ### Tab-Headline und Tab-Beschreibung
 
@@ -108,7 +108,7 @@ Wenn eine Tabelle Aktionen oder Listensteuerung anbietet, liegt ihre Action-Bar 
 2. Mitte: Filter, Suche und sekundäre Workspace-Steuerung
 3. rechts: Primäraktion
 
-Dieses Muster gilt auch dann, wenn einzelne Zonen im ersten Schritt noch leer bleiben. Leerzustände werden layoutstabil behandelt; Zonen dürfen nicht je nach Seite die Position wechseln.
+Die Zuordnung der Aktionen zu den drei Zonen bleibt über Filter- und Auswahlzustände hinweg stabil. Auf schmalen Flächen dürfen Zonen oder Gruppen umbrechen. Die visuelle Reihenfolge folgt der Lesereihenfolge. Leere Zonen benötigen weder Platzhalter noch Bedienelemente.
 
 ### Bulk-Aktionen
 
@@ -193,7 +193,7 @@ Regeln:
 
 - Pagination gehört immer unter die Tabelle und nie in den Seitenkopf.
 - Page-Size, Seite und Sortierung sind bei Reload wiederherstellbar.
-- Die Ergebnisanzeige ist Teil des Musters und darf nicht entfallen, nur weil aktuell wenige Einträge vorhanden sind.
+- Die Ergebnisanzeige ist Teil des Musters. Auch bei einer einzelnen Seite bleiben Seitengröße und Ergebniskontext an derselben Stelle erreichbar. Vor und Zurück zeigen ihre jeweilige Verfügbarkeit.
 
 ### Laden, leere Trefferlisten und Fehler
 

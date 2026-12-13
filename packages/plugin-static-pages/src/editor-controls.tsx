@@ -30,6 +30,7 @@ export function Editor({
         value={value}
         disabled={disabled}
         preserveMarkup
+        htmlProfile="static-page"
         onChange={setValue}
         blockTypeOptions={[
           { value: 'paragraph', label: rt('editor.paragraph') },

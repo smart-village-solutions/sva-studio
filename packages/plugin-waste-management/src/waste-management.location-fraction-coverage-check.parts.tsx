@@ -8,13 +8,13 @@ import { Button, cn } from '@sva/studio-ui-react';
 import { IconRoute } from '@tabler/icons-react';
 
 import type { WasteLocationFractionCoverageIssue } from './waste-management.location-fraction-coverage.js';
-import type { WasteManagementSearchParams } from './search-params.js';
 import {
   CoverageIssueItem,
   CoverageLocalities,
 } from './waste-management.location-fraction-coverage-check.items.js';
 
 export type CoverageResult = Readonly<{
+  fractionId: string;
   issues: readonly WasteLocationFractionCoverageIssue[];
   checkedLocationCount: number;
   includeDrafts: boolean;
@@ -25,7 +25,6 @@ const CoverageIssueSection = ({
   title,
   issues,
   locationsById,
-  search,
   onEdit,
   getLocationLabel,
 }: Readonly<{
@@ -33,8 +32,10 @@ const CoverageIssueSection = ({
   title: string;
   issues: readonly WasteLocationFractionCoverageIssue[];
   locationsById: ReadonlyMap<string, WasteCollectionLocationRecord>;
-  search?: WasteManagementSearchParams;
-  onEdit: (location: WasteCollectionLocationRecord) => void;
+  onEdit: (
+    location: WasteCollectionLocationRecord,
+    issue: WasteLocationFractionCoverageIssue
+  ) => void;
   getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 }>) =>
   issues.length > 0 ? (
@@ -50,7 +51,6 @@ const CoverageIssueSection = ({
               key={issue.locationId}
               issue={issue}
               location={location}
-              search={search}
               onEdit={onEdit}
               getLocationLabel={getLocationLabel}
             />
@@ -69,7 +69,7 @@ const CoverageSummary = ({
   result: CoverageResult;
   missingCount: number;
   incompleteCount: number;
-  onAssign: () => void;
+  onAssign: (issues: readonly WasteLocationFractionCoverageIssue[]) => void;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
   const hasCheckedLocations = result.checkedLocationCount > 0;
@@ -96,12 +96,14 @@ const CoverageSummary = ({
           incomplete: incompleteCount,
         })}
       </p>
-      <Button type="button" variant="secondary" onClick={onAssign}>
-        <IconRoute aria-hidden="true" className="h-4 w-4" />
-        {pt('masterData.locationsWorkspace.coverage.selectAndAssign', {
-          value: result.issues.length,
-        })}
-      </Button>
+      {result.issues.length > 1 ? (
+        <Button type="button" variant="secondary" onClick={() => onAssign(result.issues)}>
+          <IconRoute aria-hidden="true" className="h-4 w-4" />
+          {pt('masterData.locationsWorkspace.coverage.selectAndAssign', {
+            value: result.issues.length,
+          })}
+        </Button>
+      ) : null}
     </div>
   );
 };
@@ -111,7 +113,6 @@ export const CoverageResults = ({
   locationsById,
   cities = [],
   regions = [],
-  search,
   onAssign,
   onEdit,
   getLocationLabel,
@@ -120,9 +121,11 @@ export const CoverageResults = ({
   locationsById: ReadonlyMap<string, WasteCollectionLocationRecord>;
   cities?: readonly WasteCityRecord[];
   regions?: readonly WasteRegionRecord[];
-  search?: WasteManagementSearchParams;
-  onAssign: () => void;
-  onEdit: (location: WasteCollectionLocationRecord) => void;
+  onAssign: (issues: readonly WasteLocationFractionCoverageIssue[]) => void;
+  onEdit: (
+    location: WasteCollectionLocationRecord,
+    issue: WasteLocationFractionCoverageIssue
+  ) => void;
   getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 }>) => {
   const pt = usePluginTranslation('wasteManagement');
@@ -147,7 +150,6 @@ export const CoverageResults = ({
           regions={regions}
           locationsById={locationsById}
           missing={missing}
-          search={search}
           onEdit={onEdit}
           getLocationLabel={getLocationLabel}
         />
@@ -157,7 +159,6 @@ export const CoverageResults = ({
         title={pt('masterData.locationsWorkspace.coverage.missing')}
         issues={ungroupedMissing}
         locationsById={locationsById}
-        search={search}
         onEdit={onEdit}
         getLocationLabel={getLocationLabel}
       />
@@ -166,7 +167,6 @@ export const CoverageResults = ({
         title={pt('masterData.locationsWorkspace.coverage.incomplete')}
         issues={incomplete}
         locationsById={locationsById}
-        search={search}
         onEdit={onEdit}
         getLocationLabel={getLocationLabel}
       />

@@ -77,6 +77,20 @@ body {
   letter-spacing: -0.03em;
 }
 
+.pickup-past-group {
+  border-block-start: 1px solid var(--public-waste-line);
+  padding-block-start: 0.75rem;
+}
+
+.pickup-past-summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pickup-past-group > .pickup-month-group {
+  margin-block-start: 1.25rem;
+}
+
 .selection-path {
   display: flex;
   flex-wrap: wrap;

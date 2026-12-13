@@ -32,7 +32,6 @@ const createProps = (
     onPageSizeChange: vi.fn(),
     onToggleSelectAll: vi.fn(),
     onToggleLocation: vi.fn(),
-    onReplaceLocationSelection: vi.fn(),
     onOpenCreateRegion: vi.fn(),
     onOpenCreateCity: vi.fn(),
     onOpenCreateStreet: vi.fn(),

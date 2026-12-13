@@ -41,7 +41,7 @@ const locationCounts = new Map<string, number>();
 const createFractionNameMap = (fractions: readonly WasteFractionRecord[]) =>
   new Map(fractions.map((fraction) => [fraction.id, fraction.name] as const));
 
-type LocationAssignmentsProps = {
+export type LocationAssignmentsProps = {
   readonly locationId: string;
   readonly tours: readonly WasteTourRecord[];
   readonly fractions: readonly WasteFractionRecord[];
@@ -95,7 +95,7 @@ const LocationAssignmentsEditor = ({
         locationCountByTourId: locationCounts,
         pt,
       }),
-    [normalizedQuery, period, pt, referenceYear, sort, tours]
+    [tours, normalizedQuery, period, pt, referenceYear, sort]
   );
   const fractionNamesById = useMemo(() => createFractionNameMap(fractions), [fractions]);
   const pendingChanges = getUnconfirmedChanges(draft, linkedTourIds);

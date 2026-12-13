@@ -272,7 +272,7 @@ describe('SSF authorization projection repository', () => {
     const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
 
     await expect(readReadySsfAuthorizationRevision(pool, 'tenant-a')).resolves.toBe(revision);
-    expect(client.query).toHaveBeenNthCalledWith(2, 'SELECT set_config($1, $2, true)', [
+    expect(client.query).toHaveBeenNthCalledWith(2, 'SELECT set_config($1, $2, true);', [
       'app.instance_id',
       'tenant-a',
     ]);
@@ -282,6 +282,16 @@ describe('SSF authorization projection repository', () => {
       ['tenant-a']
     );
     expect(client.release).toHaveBeenCalledOnce();
+  });
+
+  it('declines invalid tenant identifiers before opening a read-only transaction', async () => {
+    const connect = vi.fn();
+    const pool = { connect } as unknown as Pool;
+
+    await expect(readReadySsfAuthorizationRevision(pool, 'invalid tenant')).rejects.toThrow(
+      'ssf_tenant_instance_id_invalid'
+    );
+    expect(connect).not.toHaveBeenCalled();
   });
 
   it('reads subject availability only from an exactly converged projection', async () => {

@@ -9,6 +9,7 @@ const formatTourRecurrenceMock = vi.hoisted(() => vi.fn(() => 'weekly'));
 
 import { WasteManagementApiError } from '../src/waste-management.api.js';
 import { LocationAssignmentsSection } from '../src/waste-management.master-data-location-assignments.js';
+import { LocationFormAssignments } from '../src/waste-management.master-data-location-form.parts.js';
 
 vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/plugin-sdk')>()),
@@ -127,7 +128,7 @@ describe('LocationAssignmentsSection', () => {
     ] as readonly WasteTourRecord[];
     const readback = vi.fn(async () => linkRecords([existing, added]));
     render(
-      <LocationAssignmentsSection
+      <LocationFormAssignments
         locationId={existing.locationId}
         tours={candidates}
         fractions={[]}
@@ -216,9 +217,10 @@ describe('LocationAssignmentsSection', () => {
       />
     );
     const rowNames = () =>
-      within(screen.getByRole('table')).getAllByRole('row').slice(1).map(
-        (row) => row.querySelector('input')?.getAttribute('aria-label')
-      );
+      within(screen.getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.querySelector('input')?.getAttribute('aria-label'));
     const names = (...labels: string[]) => labels.map((name) => `tours.table.selectRow:${name}`);
     const year = screen.getByRole('combobox', { name: 'tours.filters.validityPeriodLabel' });
     expect(rowNames()).toEqual(names('Z-Tour', 'A-Tour', 'B-Tour'));
@@ -270,7 +272,9 @@ describe('LocationAssignmentsSection', () => {
     expect(tour('21')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'meta.pagination.next' }));
     expect(tour('11')).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: 'tours.table.selectRow:Restmüll 21' })).toBeNull();
+    expect(
+      screen.queryByRole('checkbox', { name: 'tours.table.selectRow:Restmüll 21' })
+    ).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: `${prefix}.actions.selectAllFiltered` }));
     expect(tour('11').checked).toBe(true);
     fireEvent.click(save());

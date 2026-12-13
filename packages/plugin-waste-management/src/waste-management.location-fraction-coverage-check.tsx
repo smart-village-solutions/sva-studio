@@ -75,21 +75,25 @@ const CoverageResultNotices = ({ includeDrafts }: { includeDrafts: boolean }) =>
   );
 };
 
-export const WasteLocationFractionCoverageCheck = (props: CoverageCheckProps) => {
-  const pt = usePluginTranslation('wasteManagement');
+const useCoverageFractions = (fractions: CoverageCheckProps['fractions']) => {
   const { instanceId } = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
     readSessionAccessSnapshot
   );
   // Prignitz uses this exact name for the occasional mobile hazardous-waste collection.
-  const fractions = useMemo(
+  return useMemo(
     () =>
       instanceId === 'bb-prignitz'
-        ? props.fractions.filter((fraction) => fraction.name.trim() !== 'Schadstoffmobil')
-        : props.fractions,
-    [instanceId, props.fractions]
+        ? fractions.filter((fraction) => fraction.name.trim() !== 'Schadstoffmobil')
+        : fractions,
+    [instanceId, fractions]
   );
+};
+
+export const WasteLocationFractionCoverageCheck = (props: CoverageCheckProps) => {
+  const pt = usePluginTranslation('wasteManagement');
+  const fractions = useCoverageFractions(props.fractions);
   const form = useCoverageCheckForm({ ...props, fractions });
   const fractionsStatus = props.fractionsStatus ?? 'ready';
   const toursStatus = props.toursStatus ?? 'ready';

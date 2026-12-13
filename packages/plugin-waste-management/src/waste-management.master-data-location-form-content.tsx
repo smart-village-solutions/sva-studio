@@ -15,9 +15,9 @@ import { Button, Input, StudioField, StudioPageHeader } from '@sva/studio-ui-rea
 
 import type { CollectionLocationFormState } from './waste-management.master-data.forms.js';
 import { useResetOnFormContextChange } from './waste-management.master-data-entity-dialogs.shared.js';
-import { LocationAssignmentsSection } from './waste-management.master-data-location-assignments.js';
 import {
   LocationFormActions,
+  LocationFormAssignments,
   LocationSelectSection,
   LocationStatusSection,
 } from './waste-management.master-data-location-form.parts.js';
@@ -38,6 +38,7 @@ type WasteMasterDataLocationFormContentProps = {
   readonly saving: boolean;
   readonly assignmentOverviewRefreshing?: boolean;
   readonly coverageAssignment?: CoverageAssignment;
+  readonly cancelTranslationKey?: string;
   readonly onChange: (patch: Partial<CollectionLocationFormState>) => void;
   readonly onCancel: () => void;
   readonly onSubmit: (
@@ -91,6 +92,7 @@ export const WasteMasterDataLocationFormContent = ({
   saving,
   assignmentOverviewRefreshing = false,
   coverageAssignment,
+  cancelTranslationKey = 'masterData.collectionLocations.actions.cancel',
   onChange,
   onCancel,
   onSubmit,
@@ -169,12 +171,7 @@ export const WasteMasterDataLocationFormContent = ({
     : mode === 'create'
       ? pt('masterData.collectionLocations.actions.create')
       : pt('masterData.collectionLocations.actions.save');
-  const cancelLabel = pt(
-    coverageAssignment
-      ? 'masterData.locationsWorkspace.coverage.backToCoverage'
-      : 'masterData.collectionLocations.actions.cancel'
-  );
-
+  const cancelLabel = pt(cancelTranslationKey);
   const topActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
@@ -231,7 +228,7 @@ export const WasteMasterDataLocationFormContent = ({
         />
         <LocationStatusSection active={formValues.active} onChange={handleFormChange} />
         {mode === 'edit' ? (
-          <LocationAssignmentsSection
+          <LocationFormAssignments
             locationId={formValues.id}
             tours={availableTours}
             fractions={fractions}

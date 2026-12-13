@@ -242,12 +242,9 @@ export const wasteMasterDataInputMappers = {
     active: form.active,
   }),
   toCreateLocationTourLinksBulkInput: (
-    form: LocationTourLinkBulkFormState,
+    { tourId }: LocationTourLinkBulkFormState,
     locationIds: readonly string[]
-  ): CreateWasteManagementLocationTourLinksBulkInput => ({
-    locationIds,
-    tourId: form.tourId,
-  }),
+  ): CreateWasteManagementLocationTourLinksBulkInput => ({ locationIds, tourId }),
   resolveSingleSelectValue: (form: HTMLFormElement, fieldName: string): string => {
     const field = form.elements.namedItem(fieldName);
     const values =

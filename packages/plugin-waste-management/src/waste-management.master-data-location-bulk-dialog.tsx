@@ -55,6 +55,82 @@ const SelectedLocationsSummary = ({
   );
 };
 
+const BulkAssignmentHeader = ({
+  saving,
+  selectedLocationCount,
+}: Pick<BulkDialogProps, 'saving' | 'selectedLocationCount'>) => {
+  const pt = usePluginTranslation('wasteManagement');
+  return (
+    <>
+      <DialogClose asChild>
+        <Button
+          type="button"
+          variant="tertiary"
+          size="icon"
+          className="absolute right-4 top-4"
+          aria-label={pt('masterData.locationsWorkspace.coverage.close')}
+          disabled={saving}
+        >
+          <IconX aria-hidden="true" className="h-4 w-4" />
+        </Button>
+      </DialogClose>
+      <DialogHeader className="pr-10">
+        <DialogTitle>{pt('masterData.collectionLocations.bulk.dialog.title')}</DialogTitle>
+        <DialogDescription>
+          {pt('masterData.collectionLocations.bulk.dialog.description', {
+            value: selectedLocationCount,
+          })}
+        </DialogDescription>
+      </DialogHeader>
+    </>
+  );
+};
+
+const BulkAssignmentFields = ({
+  form,
+  tours,
+  selectedLocations,
+  message,
+  onChange,
+}: Pick<BulkDialogProps, 'form' | 'tours' | 'selectedLocations' | 'message' | 'onChange'>) => {
+  const pt = usePluginTranslation('wasteManagement');
+  return (
+    <div
+      role="region"
+      aria-label={pt('masterData.collectionLocations.bulk.selectedTitle')}
+      tabIndex={0}
+      className="min-h-0 flex-1 space-y-4 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <StatusNotice message={message} />
+      <StudioFieldGroup>
+        <StudioField
+          id="waste-bulk-tour-link-tour-id"
+          label={pt('masterData.collectionLocations.bulk.fields.tourId')}
+        >
+          <Select
+            id="waste-bulk-tour-link-tour-id"
+            value={form.tourId}
+            onChange={(event) => onChange({ tourId: event.target.value })}
+          >
+            <option value="">{pt('masterData.collectionLocations.bulk.fields.tourUnset')}</option>
+            {tours.map((tour) => (
+              <option key={tour.id} value={tour.id}>
+                {formatTourSelectionLabel(pt, tour)}
+              </option>
+            ))}
+          </Select>
+        </StudioField>
+      </StudioFieldGroup>
+      <SelectedLocationsSummary locations={selectedLocations} />
+      {form.coverageAssignment && tours.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {pt('masterData.locationsWorkspace.coverage.noMatchingTours')}
+        </p>
+      ) : null}
+    </div>
+  );
+};
+
 export const BulkLocationAssignmentsDialog = ({
   open,
   form,
@@ -93,62 +169,15 @@ export const BulkLocationAssignmentsDialog = ({
           }
         }}
       >
-        <DialogClose asChild>
-          <Button
-            type="button"
-            variant="tertiary"
-            size="icon"
-            className="absolute right-4 top-4"
-            aria-label={pt('masterData.locationsWorkspace.coverage.close')}
-            disabled={saving}
-          >
-            <IconX aria-hidden="true" className="h-4 w-4" />
-          </Button>
-        </DialogClose>
-        <DialogHeader className="pr-10">
-          <DialogTitle>{pt('masterData.collectionLocations.bulk.dialog.title')}</DialogTitle>
-          <DialogDescription>
-            {pt('masterData.collectionLocations.bulk.dialog.description', {
-              value: selectedLocationCount,
-            })}
-          </DialogDescription>
-        </DialogHeader>
+        <BulkAssignmentHeader saving={saving} selectedLocationCount={selectedLocationCount} />
         <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={onSubmit}>
-          <div
-            role="region"
-            aria-label={pt('masterData.collectionLocations.bulk.selectedTitle')}
-            tabIndex={0}
-            className="min-h-0 flex-1 space-y-4 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <StatusNotice message={message} />
-            <StudioFieldGroup>
-              <StudioField
-                id="waste-bulk-tour-link-tour-id"
-                label={pt('masterData.collectionLocations.bulk.fields.tourId')}
-              >
-                <Select
-                  id="waste-bulk-tour-link-tour-id"
-                  value={form.tourId}
-                  onChange={(event) => onChange({ tourId: event.target.value })}
-                >
-                  <option value="">
-                    {pt('masterData.collectionLocations.bulk.fields.tourUnset')}
-                  </option>
-                  {tours.map((tour) => (
-                    <option key={tour.id} value={tour.id}>
-                      {formatTourSelectionLabel(pt, tour)}
-                    </option>
-                  ))}
-                </Select>
-              </StudioField>
-            </StudioFieldGroup>
-            <SelectedLocationsSummary locations={selectedLocations} />
-            {form.coverageAssignment && tours.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {pt('masterData.locationsWorkspace.coverage.noMatchingTours')}
-              </p>
-            ) : null}
-          </div>
+          <BulkAssignmentFields
+            form={form}
+            tours={tours}
+            selectedLocations={selectedLocations}
+            message={message}
+            onChange={onChange}
+          />
           <DialogFooter>
             <Button
               type="button"

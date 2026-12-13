@@ -12,7 +12,7 @@ import { CategoryDeleteDialog } from './categories.delete-dialog.js';
 import { CategoryEditor } from './categories.editor.js';
 import { useCategoryPageState } from './categories.page-state.js';
 import { useTranslator, type Translator } from './categories.page-support.js';
-import { CategoriesTableView } from './categories.table.js';
+import { CategoriesTableView, ReadOnlyCategoriesView } from './categories.table.js';
 import type { CategoryDataTypeOption, CategoryManagementItem } from './categories.types.js';
 
 export type { CategoryDataTypeOption } from './categories.types.js';
@@ -109,22 +109,42 @@ const useCategoryMutationAccess = (enabledMutationActions?: readonly string[]) =
     (enabledMutationActions === undefined || enabledMutationActions.includes(action));
 };
 
-export function CategoriesPage({
-  dataTypeOptions = [],
-  enabledMutationActions,
-  mutationActionsError = false,
-  mutationActionsLoading = false,
-  onReloadMutationActions,
-}: Readonly<{
+type CategoriesPageProps = Readonly<{
   dataTypeOptions?: readonly CategoryDataTypeOption[];
   enabledMutationActions?: readonly string[];
   mutationActionsError?: boolean;
   mutationActionsLoading?: boolean;
   onReloadMutationActions?: () => void;
-}>) {
+}>;
+
+export function CategoriesPage(props: CategoriesPageProps) {
   const pt = useTranslator();
-  const can = useCategoryMutationAccess(enabledMutationActions);
   const state = useCategoryPageState(pt);
+  if (state.readOnly)
+    return (
+      <StudioOverviewPageTemplate title={pt('list.title')}>
+        <ReadOnlyCategoriesView
+          categories={state.readOnly.categories}
+          error={state.error}
+          pt={pt}
+          onReload={() => void state.reload()}
+        />
+      </StudioOverviewPageTemplate>
+    );
+  return <CategoryManagementPage {...props} state={state} pt={pt} />;
+}
+
+function CategoryManagementPage({
+  dataTypeOptions = [],
+  enabledMutationActions,
+  mutationActionsError = false,
+  mutationActionsLoading = false,
+  onReloadMutationActions,
+  state,
+  pt,
+}: CategoriesPageProps &
+  Readonly<{ state: ReturnType<typeof useCategoryPageState>; pt: Translator }>) {
+  const can = useCategoryMutationAccess(enabledMutationActions);
   const selection = usePageSelection();
   const { notice, setNotice, reloadAfterSave } = useSaveNotice(state.reload, pt);
   return (
@@ -134,7 +154,7 @@ export function CategoriesPage({
       toolbar={
         <Toolbar
           count={state.rows.length}
-          canCreate={can('categories.create')}
+          canCreate={!state.loading && !state.error && can('categories.create')}
           pt={pt}
           onCreate={selection.createRoot}
         />

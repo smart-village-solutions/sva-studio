@@ -40,10 +40,25 @@ vi.mock('../src/waste-management.master-data-locations-workspace.paged.js', () =
   ),
 }));
 vi.mock('../src/waste-management.master-data-location-form-content.js', () => ({
-  WasteMasterDataLocationFormContent: ({ onCancel }: { onCancel: () => void }) => (
-    <button type="button" onClick={onCancel}>
-      cancel-edit
-    </button>
+  WasteMasterDataLocationFormContent: ({
+    onCancel,
+    coverageAssignment,
+  }: {
+    onCancel: () => void;
+    coverageAssignment?: {
+      fractionId: string;
+      issues: readonly { gaps: readonly { startDate: string; endDate: string }[] }[];
+    };
+  }) => (
+    <>
+      <output>
+        {coverageAssignment?.fractionId} {coverageAssignment?.issues[0]?.gaps[0]?.startDate}{' '}
+        {coverageAssignment?.issues[0]?.gaps[0]?.endDate}
+      </output>
+      <button type="button" onClick={onCancel}>
+        cancel-edit
+      </button>
+    </>
   ),
 }));
 
@@ -79,6 +94,8 @@ const controller = {
   filteredCollectionLocations: [location],
   getLocationLabel: () => 'Test location',
   setLocationDialogOpen: vi.fn(),
+  setLocationDialogMode: vi.fn(),
+  setLocationForm: vi.fn(),
   resetLocationForm: vi.fn(),
   setMessage: vi.fn(),
   setLastOutcome: vi.fn(),
@@ -112,10 +129,11 @@ describe('location coverage edit navigation', () => {
       screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
     );
     fireEvent.click(
-      screen.getByRole('link', { name: 'masterData.locationsWorkspace.coverage.edit' })
+      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.edit' })
     );
     search = navigate.mock.lastCall?.[0].search;
     rerender(<WasteMasterDataLocationsTabView controller={controller} search={search} />);
+    expect(screen.getByText('paper 2027-01-01 2027-12-31')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
     ).toBeNull();
@@ -145,7 +163,7 @@ describe('location coverage edit navigation', () => {
       screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
     );
     expect(
-      screen.getByRole('link', { name: 'masterData.locationsWorkspace.coverage.edit' })
+      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.edit' })
     ).toBeTruthy();
     expect(search).toMatchObject({
       q: 'Test',

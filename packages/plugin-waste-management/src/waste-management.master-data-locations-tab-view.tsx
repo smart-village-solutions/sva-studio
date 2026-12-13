@@ -1,9 +1,10 @@
-import { Activity } from 'react';
+import { Activity, useEffect, useState } from 'react';
 import { useWasteMasterDataViewModel } from './use-waste-master-data-view-model.js';
 import { WasteMasterDataLocationFormContent } from './waste-management.master-data-location-form-content.js';
 import { useWasteLocationsTabNavigation } from './waste-management.master-data-locations-tab-view.helpers.js';
 import { WasteMasterDataLocationsWorkspace } from './waste-management.master-data-locations-workspace.js';
 import type { WasteManagementSearchParams } from './search-params.js';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 type WasteViewModel = ReturnType<typeof useWasteMasterDataViewModel>;
 type WasteMasterDataLocationsTabViewProps = {
@@ -17,7 +18,11 @@ const WasteMasterDataLocationFormView = ({
   search,
   formResetRevision,
   onCancel,
-}: WasteMasterDataLocationsTabViewProps & { readonly onCancel: () => void }) => (
+  coverageAssignment,
+}: WasteMasterDataLocationsTabViewProps & {
+  readonly onCancel: () => void;
+  readonly coverageAssignment?: CoverageAssignment;
+}) => (
   <WasteMasterDataLocationFormContent
     mode={search.locationsView === 'edit' ? 'edit' : 'create'}
     form={controller.locationForm}
@@ -31,6 +36,7 @@ const WasteMasterDataLocationFormView = ({
     locationTourLinks={controller.overview?.locationTourLinks ?? []}
     saving={controller.saving}
     assignmentOverviewRefreshing={controller.overviewRefreshing}
+    coverageAssignment={coverageAssignment}
     onChange={(patch) => controller.setLocationForm((current) => ({ ...current, ...patch }))}
     onCancel={onCancel}
     onSubmit={(values, cityPostalCodeUpdate) =>
@@ -50,6 +56,15 @@ export const WasteMasterDataLocationsTabView = ({
   formResetRevision,
 }: WasteMasterDataLocationsTabViewProps) => {
   const navigation = useWasteLocationsTabNavigation(controller, search);
+  const [coverageAssignment, setCoverageAssignment] = useState<CoverageAssignment>();
+  useEffect(() => {
+    setCoverageAssignment((assignment) =>
+      search.locationsView === 'edit' &&
+      assignment?.issues[0]?.locationId === search.collectionLocationId
+        ? assignment
+        : undefined
+    );
+  }, [search.collectionLocationId, search.locationsView]);
 
   return (
     <>
@@ -59,6 +74,11 @@ export const WasteMasterDataLocationsTabView = ({
           search={search}
           formResetRevision={formResetRevision}
           onCancel={navigation.toList}
+          coverageAssignment={
+            coverageAssignment?.issues[0]?.locationId === search.collectionLocationId
+              ? coverageAssignment
+              : undefined
+          }
         />
       ) : null}
       <Activity mode={search.locationsView === 'list' ? 'visible' : 'hidden'}>
@@ -99,7 +119,6 @@ export const WasteMasterDataLocationsTabView = ({
           onPageSizeChange={navigation.setPageSize}
           onToggleSelectAll={controller.toggleSelectAllFilteredLocations}
           onToggleLocation={controller.toggleLocationSelection}
-          onReplaceLocationSelection={controller.replaceLocationSelection}
           onOpenCreateRegion={controller.openCreateRegionDialog}
           onOpenCreateCity={controller.openCreateCityDialog}
           onOpenCreateStreet={controller.openCreateStreetDialog}
@@ -113,7 +132,10 @@ export const WasteMasterDataLocationsTabView = ({
           onCopyLocation={navigation.toCopy}
           onDeleteLocation={controller.onDeleteLocation}
           onDeleteLocations={controller.onDeleteLocations}
-          onOpenEditLocation={navigation.toEdit}
+          onOpenEditLocation={(location, assignment) => {
+            setCoverageAssignment(assignment);
+            navigation.toEdit(location);
+          }}
           onOpenEditTour={navigation.toEditTour}
           getLocationLabel={controller.getLocationLabel}
         />

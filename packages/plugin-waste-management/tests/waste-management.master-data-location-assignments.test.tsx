@@ -118,6 +118,53 @@ describe('LocationAssignmentsSection', () => {
     vi.useRealTimers();
   });
 
+  it('uses the existing editor and readback for tours matching the coverage finding', async () => {
+    const candidates = [
+      { ...tours[0], status: 'published', wasteFractionIds: ['rest'], endDate: '2026-12-31' },
+      { ...tours[1], status: 'published', wasteFractionIds: ['rest'], firstDate: '2027-01-01' },
+      { id: 'draft', name: 'Entwurf', status: 'draft', wasteFractionIds: ['rest'] },
+      { id: 'other', name: 'Papier', status: 'published', wasteFractionIds: ['paper'] },
+    ] as readonly WasteTourRecord[];
+    const readback = vi.fn(async () => linkRecords([existing, added]));
+    render(
+      <LocationAssignmentsSection
+        locationId={existing.locationId}
+        tours={candidates}
+        fractions={[]}
+        links={linkRecords([existing])}
+        onReload={readback}
+        coverageAssignment={{
+          fractionId: 'rest',
+          includeDrafts: false,
+          issues: [
+            {
+              kind: 'incomplete',
+              locationId: existing.locationId,
+              gaps: [{ startDate: '2027-01-01', endDate: '2027-12-31' }],
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(
+      screen.getByText('masterData.locationsWorkspace.coverage.assignmentContext')
+    ).toBeTruthy();
+    expect(screen.queryByText('Restmüll 2026')).toBeNull();
+    expect(screen.queryByText('Entwurf')).toBeNull();
+    expect(screen.queryByText('Papier')).toBeNull();
+    fireEvent.click(tour('2027'));
+    fireEvent.click(save());
+
+    await waitFor(() => expect(readback).toHaveBeenCalledExactlyOnceWith(existing.locationId));
+    expect(createWasteManagementLocationTourLinkMock).toHaveBeenCalledExactlyOnceWith({
+      id: added.id,
+      locationId: existing.locationId,
+      tourId: added.tourId,
+    });
+    expect(deleteWasteManagementLocationTourLinkMock).not.toHaveBeenCalled();
+  });
+
   it('describes the validity on same-name tour selections without changing their IDs', () => {
     const sameNameTours = [
       { id: existing.tourId, name: 'Restmüll', firstDate: '2026-02-01', endDate: '2026-12-31' },

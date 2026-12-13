@@ -6,11 +6,8 @@ import type {
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button } from '@sva/studio-ui-react';
 import { IconEdit } from '@tabler/icons-react';
-import { Link } from '@tanstack/react-router';
 
 import type { WasteLocationFractionCoverageIssue } from './waste-management.location-fraction-coverage.js';
-import type { WasteManagementSearchParams } from './search-params.js';
-import { toWasteCollectionLocationEditSearch } from './waste-management.cross-link.navigation.js';
 import { createCityOptionLabels } from './waste-management.address-option-labels.js';
 
 const formatDate = (date: string): string => {
@@ -21,14 +18,15 @@ const formatDate = (date: string): string => {
 export const CoverageIssueItem = ({
   issue,
   location,
-  search,
   onEdit,
   getLocationLabel,
 }: Readonly<{
   issue: WasteLocationFractionCoverageIssue;
   location: WasteCollectionLocationRecord;
-  search?: WasteManagementSearchParams;
-  onEdit: (location: WasteCollectionLocationRecord) => void;
+  onEdit: (
+    location: WasteCollectionLocationRecord,
+    issue: WasteLocationFractionCoverageIssue
+  ) => void;
   getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 }>) => {
   const pt = usePluginTranslation('wasteManagement');
@@ -49,26 +47,9 @@ export const CoverageIssueItem = ({
           </ul>
         ) : null}
       </div>
-      <Button
-        asChild={Boolean(search)}
-        variant="secondary"
-        size="sm"
-        {...(!search ? { onClick: () => onEdit(location) } : {})}
-      >
-        {search ? (
-          <Link
-            to="/plugins/waste-management"
-            search={toWasteCollectionLocationEditSearch(search, location.id)}
-          >
-            <IconEdit aria-hidden="true" className="h-4 w-4" />
-            {pt('masterData.locationsWorkspace.coverage.edit')}
-          </Link>
-        ) : (
-          <>
-            <IconEdit aria-hidden="true" className="h-4 w-4" />
-            {pt('masterData.locationsWorkspace.coverage.edit')}
-          </>
-        )}
+      <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(location, issue)}>
+        <IconEdit aria-hidden="true" className="h-4 w-4" />
+        {pt('masterData.locationsWorkspace.coverage.edit')}
       </Button>
     </li>
   );
@@ -108,7 +89,6 @@ export const CoverageLocalities = ({
   regions,
   locationsById,
   missing,
-  search,
   onEdit,
   getLocationLabel,
 }: Readonly<{
@@ -116,8 +96,10 @@ export const CoverageLocalities = ({
   regions: readonly WasteRegionRecord[];
   locationsById: ReadonlyMap<string, WasteCollectionLocationRecord>;
   missing: readonly WasteLocationFractionCoverageIssue[];
-  search?: WasteManagementSearchParams;
-  onEdit: (location: WasteCollectionLocationRecord) => void;
+  onEdit: (
+    location: WasteCollectionLocationRecord,
+    issue: WasteLocationFractionCoverageIssue
+  ) => void;
   getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 }>) => {
   const pt = usePluginTranslation('wasteManagement');
@@ -164,7 +146,6 @@ export const CoverageLocalities = ({
                         key={location.id}
                         issue={issue}
                         location={location}
-                        search={search}
                         onEdit={onEdit}
                         getLocationLabel={getLocationLabel}
                       />

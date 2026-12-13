@@ -6,6 +6,10 @@ import {
 } from './waste-management.master-data.forms.js';
 import type { WasteMasterDataState } from './use-waste-master-data-state.js';
 import type { WasteManagementSearchParams } from './search-params.js';
+import {
+  filterCoverageAssignmentTours,
+  type CoverageAssignment,
+} from './waste-management.location-fraction-coverage.js';
 
 const resolveKnownFilteredLocationIds = (state: WasteMasterDataState): readonly string[] => {
   if (state.filteredLocationIds.length > 0) return state.filteredLocationIds;
@@ -36,10 +40,18 @@ export const createWasteMasterDataLocationActions = (
     state.setMessage(null);
     state.setLocationDialogOpen(true);
   },
-  openBulkAssignmentsDialog: () => {
+  openBulkAssignmentsDialog: (coverageAssignment?: CoverageAssignment) => {
+    const tours = coverageAssignment
+      ? filterCoverageAssignmentTours(
+          state.availableTours,
+          state.overview?.locationTourLinks ?? [],
+          coverageAssignment
+        )
+      : state.availableTours;
     state.setBulkAssignmentsForm({
       ...wasteMasterDataFormDefaults.createBulkAssignments(),
-      tourId: state.availableTours.length === 1 ? (state.availableTours[0]?.id ?? '') : '',
+      tourId: tours.length === 1 ? (tours[0]?.id ?? '') : '',
+      ...(coverageAssignment ? { coverageAssignment } : {}),
     });
     state.setMessage(null);
     state.setBulkAssignmentsDialogOpen(true);
@@ -52,8 +64,6 @@ export const createWasteMasterDataLocationActions = (
           : [...current, locationId]
         : current.filter((id) => id !== locationId)
     ),
-  replaceLocationSelection: (locationIds: readonly string[]) =>
-    state.setSelectedLocationIds(Array.from(new Set(locationIds))),
   toggleSelectAllFilteredLocations: async (checked: boolean) => {
     const filteredLocationIds = checked
       ? await loadFilteredLocationIds()

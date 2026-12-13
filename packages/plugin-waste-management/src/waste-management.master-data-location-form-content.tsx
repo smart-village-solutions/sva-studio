@@ -22,6 +22,7 @@ import {
   LocationStatusSection,
 } from './waste-management.master-data-location-form.parts.js';
 import { WastePendingSaveButton } from './waste-management.pending-save-button.js';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 type WasteMasterDataLocationFormContentProps = {
   readonly mode: 'create' | 'edit';
@@ -36,6 +37,7 @@ type WasteMasterDataLocationFormContentProps = {
   readonly locationTourLinks: readonly WasteLocationTourLinkRecord[];
   readonly saving: boolean;
   readonly assignmentOverviewRefreshing?: boolean;
+  readonly coverageAssignment?: CoverageAssignment;
   readonly onChange: (patch: Partial<CollectionLocationFormState>) => void;
   readonly onCancel: () => void;
   readonly onSubmit: (
@@ -88,6 +90,7 @@ export const WasteMasterDataLocationFormContent = ({
   locationTourLinks,
   saving,
   assignmentOverviewRefreshing = false,
+  coverageAssignment,
   onChange,
   onCancel,
   onSubmit,
@@ -166,7 +169,11 @@ export const WasteMasterDataLocationFormContent = ({
     : mode === 'create'
       ? pt('masterData.collectionLocations.actions.create')
       : pt('masterData.collectionLocations.actions.save');
-  const cancelLabel = pt('masterData.collectionLocations.actions.cancel');
+  const cancelLabel = pt(
+    coverageAssignment
+      ? 'masterData.locationsWorkspace.coverage.backToCoverage'
+      : 'masterData.collectionLocations.actions.cancel'
+  );
 
   const topActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -230,6 +237,7 @@ export const WasteMasterDataLocationFormContent = ({
             fractions={fractions}
             links={currentLocationTourLinks}
             disabled={saving || assignmentOverviewRefreshing}
+            coverageAssignment={coverageAssignment}
             onReload={onReloadAssignments}
           />
         ) : null}

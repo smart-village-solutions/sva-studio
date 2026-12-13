@@ -12,6 +12,7 @@ import { wasteMasterDataInputMappers } from './waste-management.master-data.form
 import { applySuccess, type WasteMasterDataState } from './use-waste-master-data-state.js';
 import { resolveApiErrorCode } from './waste-management.page.support.js';
 import type { WasteManagementSearchParams } from './search-params.js';
+import { filterCoverageAssignmentTours } from './waste-management.location-fraction-coverage.js';
 
 type Translate = (key: string, variables?: Readonly<Record<string, string | number>>) => string;
 
@@ -218,20 +219,37 @@ export const createLocationsBulkDeleteHandler =
 export const createLocationBulkAssignmentsHandler =
   (context: LocationMutationContext) => async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = context.state.bulkAssignmentsForm;
+    const coverage = form.coverageAssignment;
+    if (
+      coverage &&
+      !filterCoverageAssignmentTours(
+        context.state.availableTours,
+        context.state.overview?.locationTourLinks ?? [],
+        coverage
+      ).some(({ id }) => id === form.tourId)
+    ) {
+      context.state.setMessage({
+        kind: 'error',
+        text: context.pt('masterData.locationsWorkspace.coverage.noMatchingTours'),
+      });
+      return;
+    }
     context.state.setSaving(true);
     context.state.setMessage(null);
     context.state.setLastOutcome(null);
     try {
       await submitWasteLocationTourLinksBulkInChunks(
         wasteMasterDataInputMappers.toCreateLocationTourLinksBulkInput(
-          context.state.bulkAssignmentsForm,
-          context.selectedCollectionLocationIds
+          form,
+          coverage?.issues.map(({ locationId }) => locationId) ??
+            context.selectedCollectionLocationIds
         ),
         createWasteManagementLocationTourLinksBulk
       );
       await reloadLocationData(context);
       context.state.setBulkAssignmentsDialogOpen(false);
-      context.state.setSelectedLocationIds([]);
+      if (!coverage) context.state.setSelectedLocationIds([]);
       context.state.setMessage({
         kind: 'success',
         text: context.pt('masterData.collectionLocations.bulk.messages.assignSuccess'),

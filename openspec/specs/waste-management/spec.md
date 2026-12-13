@@ -928,6 +928,14 @@ Das System SHALL für eine gewählte Abfallfraktion und einen einschließlich be
 - **AND** unterscheidet das System gleich benannte Ortschaften anhand ihrer Region
 - **AND** nennt das System im aufklappbaren Bereich die Abholpunkte ohne Zuordnung und listet zeitliche Lücken separat
 
+#### Scenario: Benutzer ordnet eine Tour direkt aus einem Prüfergebnis zu
+
+- **WHEN** ein Benutzer bei einem Befund der Fraktionsprüfung „Zuordnungen bearbeiten“ wählt
+- **THEN** öffnet Studio den bestehenden Editor für den betroffenen Abholpunkt und zeigt die geprüfte Fraktion und die offenen Zeiträume am Zuordnungsabschnitt
+- **AND** bietet Touren der geprüften Fraktion an, deren Status zur Prüfung passt und deren Gültigkeit sich mit mindestens einer offenen Lücke überschneidet
+- **AND** bleiben beim Zurückkehren die Prüfkriterien, Listenfilter und bestehende Tabellenauswahl erhalten
+- **AND** der Benutzer kann mit denselben Prüfkriterien erneut prüfen, ob die gespeicherten Zuordnungen die Lücken schließen
+
 #### Scenario: Zuordnungsprüfung für laufende Abholungen in Prignitz
 
 - **WHEN** ein Benutzer die Zuordnungsprüfung im Mandanten `bb-prignitz` öffnet

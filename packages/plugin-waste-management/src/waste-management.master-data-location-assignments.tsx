@@ -4,7 +4,7 @@ import type {
   WasteLocationTourLinkRecord,
   WasteTourRecord,
 } from '@sva/waste-management-contracts';
-import { toDatetimeLocalValue, usePluginTranslation } from '@sva/plugin-sdk';
+import { formatCalendarDate, toDatetimeLocalValue, usePluginTranslation } from '@sva/plugin-sdk';
 import { Button } from '@sva/studio-ui-react';
 
 import { StatusNotice, type StatusMessage } from './waste-management.page.support.js';
@@ -36,6 +36,10 @@ import {
   matchesWasteTourValidityPeriod,
   resolveWasteTourValidityYear,
 } from './waste-management.tours.validity-filter.js';
+import {
+  filterCoverageAssignmentTours,
+  type CoverageAssignment,
+} from './waste-management.location-fraction-coverage.js';
 
 const locationCounts = new Map<string, number>();
 const createFractionNameMap = (fractions: readonly WasteFractionRecord[]) =>
@@ -47,6 +51,7 @@ type LocationAssignmentsProps = {
   readonly fractions: readonly WasteFractionRecord[];
   readonly links: readonly WasteLocationTourLinkRecord[];
   readonly disabled?: boolean;
+  readonly coverageAssignment?: CoverageAssignment;
   readonly onReload: (locationId: string) => Promise<readonly WasteLocationTourLinkRecord[] | null>;
 };
 
@@ -60,6 +65,7 @@ const LocationAssignmentsEditor = ({
   fractions,
   links,
   disabled = false,
+  coverageAssignment,
   onReload,
 }: LocationAssignmentsProps) => {
   const pt = usePluginTranslation('wasteManagement');
@@ -74,7 +80,19 @@ const LocationAssignmentsEditor = ({
   const [pageSize, setPageSize] = useState<number>(defaultWastePageSize);
   const pendingRequest = useRef(false);
   const creationIds = useRef(new Map<string, string>());
+  const sectionRef = useRef<HTMLElement>(null);
   const linkedTourIds = useMemo(() => getLinkedTourIds(links), [links]);
+  const coverageGap = coverageAssignment?.issues.find((issue) => issue.locationId === locationId);
+  const coverage = coverageGap ? coverageAssignment : undefined;
+  // Keep matching linked tours visible so the editor can show the confirmed selection after saving.
+  const candidateTours = useMemo(
+    () => (coverage ? filterCoverageAssignmentTours(tours, [], coverage) : tours),
+    [coverage, tours]
+  );
+
+  useEffect(() => {
+    if (coverage) sectionRef.current?.focus();
+  }, [coverage]);
 
   useEffect(() => {
     setDraft((current) => getUnconfirmedChanges(current, linkedTourIds));
@@ -85,7 +103,7 @@ const LocationAssignmentsEditor = ({
   const sortedTours = useMemo(
     () =>
       sortWasteTours({
-        tours: tours.filter(
+        tours: candidateTours.filter(
           (tour) =>
             tour.name.toLocaleLowerCase().includes(normalizedQuery) &&
             matchesWasteTourValidityPeriod(tour, period, referenceYear)
@@ -95,7 +113,7 @@ const LocationAssignmentsEditor = ({
         locationCountByTourId: locationCounts,
         pt,
       }),
-    [normalizedQuery, period, pt, referenceYear, sort, tours]
+    [candidateTours, normalizedQuery, period, pt, referenceYear, sort]
   );
   const fractionNamesById = useMemo(() => createFractionNameMap(fractions), [fractions]);
   const pendingChanges = getUnconfirmedChanges(draft, linkedTourIds);
@@ -169,7 +187,12 @@ const LocationAssignmentsEditor = ({
   const reloadLabel = saving ? 'reloading' : 'reload';
 
   return (
-    <section className="space-y-4 rounded-lg border border-border-subtle bg-card p-4 sm:p-6">
+    <section
+      ref={sectionRef}
+      tabIndex={coverage ? -1 : undefined}
+      aria-label={coverage ? pt(`${assignmentKey}.title`) : undefined}
+      className="space-y-4 rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
+    >
       <div className="space-y-1">
         <p className="text-sm font-semibold text-foreground">
           {pt('masterData.collectionLocations.assignmentEditor.title')}
@@ -183,6 +206,27 @@ const LocationAssignmentsEditor = ({
           })}
         </p>
       </div>
+
+      {coverage && coverageGap ? (
+        <div className="space-y-1 rounded-md border border-border-subtle bg-surface-inset p-3 text-sm">
+          <p className="font-medium">
+            {pt('masterData.locationsWorkspace.coverage.assignmentContext', {
+              fraction: fractionNamesById.get(coverage.fractionId) ?? coverage.fractionId,
+            })}
+          </p>
+          <ul className="space-y-1 text-muted-foreground">
+            {coverageGap.gaps.map(({ startDate, endDate }) => (
+              <li key={`${startDate}:${endDate}`}>
+                {pt('masterData.locationsWorkspace.coverage.gap', {
+                  startDate: formatCalendarDate(startDate) ?? startDate,
+                  endDate: formatCalendarDate(endDate) ?? endDate,
+                })}
+              </li>
+            ))}
+          </ul>
+          <p>{pt('masterData.locationsWorkspace.coverage.recheckAfterAssignment')}</p>
+        </div>
+      ) : null}
 
       <StatusNotice message={message} />
 
@@ -209,7 +253,7 @@ const LocationAssignmentsEditor = ({
           </>
         }
       >
-        {tours.length > 0 ? (
+        {candidateTours.length > 0 ? (
           <LocationAssignmentFilters
             query={query}
             period={period}
@@ -222,7 +266,7 @@ const LocationAssignmentsEditor = ({
       </WastePanelTableTopBar>
       {sortedTours.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {pt(`${assignmentKey}.${tours.length === 0 ? 'empty' : 'noMatches'}`)}
+          {pt(`${assignmentKey}.${candidateTours.length === 0 ? 'empty' : 'noMatches'}`)}
         </p>
       ) : (
         <LocationAssignmentTable

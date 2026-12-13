@@ -21,11 +21,10 @@ import {
 } from './waste-management.location-fraction-coverage-check.form.js';
 import { CoverageResults } from './waste-management.location-fraction-coverage-check.parts.js';
 import { useCoverageCheckForm } from './use-waste-location-coverage-check.js';
-import type { WasteManagementSearchParams } from './search-params.js';
 import type { WasteLocationCoverageDataStatus } from './use-waste-master-data-state.js';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 export type CoverageCheckProps = Readonly<{
-  search?: WasteManagementSearchParams;
   locations: readonly WasteCollectionLocationRecord[];
   cities?: readonly WasteCityRecord[];
   regions?: readonly WasteRegionRecord[];
@@ -34,9 +33,11 @@ export type CoverageCheckProps = Readonly<{
   toursStatus?: WasteLocationCoverageDataStatus;
   tours: readonly WasteTourRecord[];
   links: readonly WasteLocationTourLinkRecord[];
-  onReplaceLocationSelection: (locationIds: readonly string[]) => void;
-  onOpenBulkAssignments: () => void;
-  onOpenEditLocation: (location: WasteCollectionLocationRecord) => void;
+  onOpenBulkAssignments: (assignment: CoverageAssignment) => void;
+  onOpenEditLocation: (
+    location: WasteCollectionLocationRecord,
+    coverage: CoverageAssignment
+  ) => void;
   getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 }>;
 
@@ -98,10 +99,6 @@ export const WasteLocationFractionCoverageCheck = (props: CoverageCheckProps) =>
     () => new Map(props.locations.map((location) => [location.id, location] as const)),
     [props.locations]
   );
-  const assignIssues = () => {
-    props.onReplaceLocationSelection((form.result?.issues ?? []).map((issue) => issue.locationId));
-    props.onOpenBulkAssignments();
-  };
   return (
     <section
       className="border-b border-border/70 bg-surface-inset px-4 py-4"
@@ -136,12 +133,25 @@ export const WasteLocationFractionCoverageCheck = (props: CoverageCheckProps) =>
           <CoverageResultNotices includeDrafts={form.result.includeDrafts} />
           <CoverageResults
             result={form.result}
-            search={props.search}
             locationsById={locationsById}
             cities={props.cities}
             regions={props.regions}
-            onAssign={assignIssues}
-            onEdit={props.onOpenEditLocation}
+            onAssign={(issues) => {
+              if (!form.result) return;
+              props.onOpenBulkAssignments({
+                issues,
+                fractionId: form.result.fractionId,
+                includeDrafts: form.result.includeDrafts,
+              });
+            }}
+            onEdit={(location, issue) => {
+              if (!form.result) return;
+              props.onOpenEditLocation(location, {
+                issues: [issue],
+                fractionId: form.result.fractionId,
+                includeDrafts: form.result.includeDrafts,
+              });
+            }}
             getLocationLabel={props.getLocationLabel}
           />
         </>

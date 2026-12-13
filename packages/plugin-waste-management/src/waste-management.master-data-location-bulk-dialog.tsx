@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -13,7 +14,8 @@ import {
   StudioField,
   StudioFieldGroup,
 } from '@sva/studio-ui-react';
-import type React from 'react';
+import { IconX } from '@tabler/icons-react';
+import { useRef, type FormEvent } from 'react';
 
 import type { LocationTourLinkBulkFormState } from './waste-management.master-data.forms.js';
 import { StatusNotice, type StatusMessage } from './waste-management.page.support.js';
@@ -30,7 +32,7 @@ type BulkDialogProps = {
   readonly message: StatusMessage | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onChange: (patch: Partial<LocationTourLinkBulkFormState>) => void;
-  readonly onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
 const SelectedLocationsSummary = ({
@@ -66,14 +68,44 @@ export const BulkLocationAssignmentsDialog = ({
   onSubmit,
 }: BulkDialogProps) => {
   const pt = usePluginTranslation('wasteManagement');
+  const returnFocus = useRef<HTMLElement | null>(null);
   const submitLabel = saving
     ? pt('masterData.collectionLocations.bulk.actions.saving')
     : pt('masterData.collectionLocations.bulk.actions.assign');
+  const missingCoverageTour =
+    Boolean(form.coverageAssignment) && !tours.some(({ id }) => id === form.tourId);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden">
-        <DialogHeader>
+    <Dialog open={open} onOpenChange={(nextOpen) => !saving && onOpenChange(nextOpen)}>
+      <DialogContent
+        className="flex max-h-[90dvh] flex-col overflow-hidden"
+        onOpenAutoFocus={() => {
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus.current?.isConnected
+            ? returnFocus.current
+            : document.getElementById('waste-location-coverage-fraction');
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
+        <DialogClose asChild>
+          <Button
+            type="button"
+            variant="tertiary"
+            size="icon"
+            className="absolute right-4 top-4"
+            aria-label={pt('masterData.locationsWorkspace.coverage.close')}
+            disabled={saving}
+          >
+            <IconX aria-hidden="true" className="h-4 w-4" />
+          </Button>
+        </DialogClose>
+        <DialogHeader className="pr-10">
           <DialogTitle>{pt('masterData.collectionLocations.bulk.dialog.title')}</DialogTitle>
           <DialogDescription>
             {pt('masterData.collectionLocations.bulk.dialog.description', {
@@ -111,15 +143,25 @@ export const BulkLocationAssignmentsDialog = ({
               </StudioField>
             </StudioFieldGroup>
             <SelectedLocationsSummary locations={selectedLocations} />
+            {form.coverageAssignment && tours.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {pt('masterData.locationsWorkspace.coverage.noMatchingTours')}
+              </p>
+            ) : null}
           </div>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={saving}
+              onClick={() => onOpenChange(false)}
+            >
               {pt('masterData.collectionLocations.bulk.actions.cancel')}
             </Button>
             <WastePendingSaveButton
               type="submit"
               saving={saving}
-              disabled={selectedLocationCount === 0}
+              disabled={selectedLocationCount === 0 || missingCoverageTour}
               label={submitLabel}
             />
           </DialogFooter>

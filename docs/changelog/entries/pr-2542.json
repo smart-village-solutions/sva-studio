@@ -1,0 +1,10 @@
+{
+  "prNumber": 2542,
+  "body": "Statische Seiten aus dem alten CMS lassen sich häufiger visuell weiterbearbeiten. Studio erhält bestehende Linkziele, Bilder mit Alternativtext, Bildunterschriften und Tabellen beim Veröffentlichen.",
+  "plugins": {
+    "static-pages": {
+      "version": "0.0.5",
+      "body": "Der visuelle Editor übernimmt übliche HTML-Schreibweisen des alten CMS und unterstützt Bilder, Bildunterschriften, Tabellen und Textausrichtung. Der HTML-Entwurf bleibt verfügbar, wenn Studio ihn beim Speichern verändern müsste."
+    }
+  }
+}

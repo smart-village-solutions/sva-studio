@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
+import { sanitizeStaticPageHtml } from '@sva/core/rich-text-html';
+import { normalizeStaticPageHtmlAttribute } from '@sva/core/rich-text-html-policy';
 import { Parser } from 'htmlparser2';
 import { z } from 'zod';
 import type { SvaMainserverConnectionInput, SvaMainserverInstanceConfig } from '../../types.js';
@@ -109,6 +110,10 @@ const comparableHtml = (source: string) => {
   new Parser({
     onopentag(name, attributes) {
       const comparable = { ...attributes };
+      if (comparable.style) {
+        comparable.style =
+          normalizeStaticPageHtmlAttribute('style', comparable.style) ?? comparable.style;
+      }
       if (name === 'a' && comparable.target === '_blank') {
         const rel = (comparable.rel ?? '').trim().toLowerCase().split(/\s+/u);
         // The sanitizer supplies both protections for links that open a tab.
@@ -147,7 +152,7 @@ const present = (page: Html): Detail => {
     fingerprint: fingerprint(page),
     canCopySource:
       nameSchema.safeParse(page.name).success &&
-      preservesHtml(source, sanitizeRichTextHtml(source)),
+      preservesHtml(source, sanitizeStaticPageHtml(source)),
   };
 };
 
@@ -224,7 +229,7 @@ async function write(
   target: Pick<Html, 'name' | 'version'> & { content: string },
   id: string | undefined
 ): Promise<Outcome> {
-  const content = sanitizeRichTextHtml(target.content);
+  const content = sanitizeStaticPageHtml(target.content);
   if (!preservesHtml(target.content, content)) return { status: 'unsupported' };
   let responseId = id;
   let acknowledged = false;

@@ -22,4 +22,6 @@ Bestätigte Ablehnungen lassen den Entwurf zur Korrektur offen. Studio zeigt an,
 
 Mit Bearbeitungsrecht kannst du den HTML-Quelltext direkt bearbeiten. Wenn der visuelle Editor den Code verändern würde, öffnet Studio die HTML-Ansicht und erklärt den Grund. Die visuelle Ansicht lässt sich wieder öffnen, sobald der Code kompatibel ist. Falls Studio beim Veröffentlichen Inhalte aus dem HTML entfernen müsste, meldet es den Fehler und erhält deinen Entwurf. Eine Kopie lädt den aktuellen Mainserver-Stand als Vorlage. Mindest-App-Versionen müssen größer als null sein.
 
-Geschützte Leerzeichen und Zeilenumbrüche aus dem alten CMS lassen sich im Editor weiterbearbeiten. Beim Speichern vereinheitlicht Studio deren HTML-Schreibweise und kann Text in Listeneinträgen in ein Absatz-Element einschließen.
+Die visuelle Bearbeitung erhält geschützte Leerzeichen, explizite Zeilenumbrüche und das Öffnungsverhalten bestehender Links. Unterschiede in der HTML-Schreibweise wie `b` und `strong` oder Quelltext-Einrückungen sind mit der visuellen Ansicht vereinbar. Beim Speichern kann Studio vorhandenen Text in Listen oder Tabellenzellen in Absätze einschließen.
+
+Statische Seiten können Bilder mit HTTP(S)-URL oder einem absoluten Pfad auf demselben Ursprung, Alternativtexte, Bildunterschriften, Tabellen und Textausrichtung enthalten. Bei HTML, das Studio nicht sicher oder vollständig übernehmen kann, bleibt die HTML-Ansicht verfügbar und der Veröffentlichungsversuch erhält den Entwurf.

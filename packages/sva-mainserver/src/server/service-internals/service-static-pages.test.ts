@@ -117,6 +117,32 @@ describe('legacy HTML variants', () => {
     });
   });
 
+  it('keeps image, alternative text, links and table cells when publishing a static page', async () => {
+    const body =
+      '<figure class="image"><img src="https://example.test/a.jpg" alt="Wappen"><figcaption>Wappen</figcaption></figure>' +
+      '<p style="text-align: center;"><a href="/vereine">Vereine</a></p>' +
+      '<table><tbody><tr><th scope="col">Verein</th><td>Lyra</td></tr></tbody></table>';
+    const published = body
+      .replace('alt="Wappen">', 'alt="Wappen" />')
+      .replace('text-align: center;', 'text-align:center');
+    const newPage = { ...fallback, content: published };
+    const service = setup(
+      list(page),
+      { createOrUpdateStaticContent: { id: '11' } },
+      list(page, newPage)
+    );
+
+    await expect(
+      service.mutateStaticPage(actor, {
+        action: 'create',
+        name: fallback.name,
+        version: null,
+        content: body,
+      })
+    ).resolves.toMatchObject({ status: 'saved', page: { content: published } });
+    expect(service.graphql.mock.calls[1]?.[0]).toMatchObject({ variables: { content: published } });
+  });
+
   it.each([
     { ...page, name: 'legacyMixedCase' },
     { ...page, content: '<table><tr><td>Altbestand</td></tr></table>' },

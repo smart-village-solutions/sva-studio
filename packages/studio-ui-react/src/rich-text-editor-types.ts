@@ -37,6 +37,7 @@ export type RichTextHtmlEditorProps = Readonly<{
   ariaInvalid?: boolean;
   disabled?: boolean;
   preserveMarkup?: boolean;
+  htmlProfile?: 'static-page';
   normalizeHtml?: (value: string) => string;
   className?: string;
 }>;

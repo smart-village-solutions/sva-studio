@@ -785,6 +785,7 @@ it('requires a new Schadstoffmobil preview after resolving the pickup location',
   previewHazardous
     .mockResolvedValueOnce({ ...base, locations: [] })
     .mockResolvedValueOnce(base)
+    .mockResolvedValueOnce(base)
     .mockResolvedValueOnce({
       ...base, rows: [{ ...rows[0], locationId: 'location', added: true }], added: 1, fingerprint: 'fresh',
     });
@@ -796,6 +797,12 @@ it('requires a new Schadstoffmobil preview after resolving the pickup location',
   const select = await screen.findByRole('button', { name: /^tools.imports.hazardous.location:/ });
   expect(screen.queryByRole('button', { name: 'tools.imports.hazardous.apply' })).toBeNull();
   fireEvent.click(select);
+  fireEvent.click(await screen.findByRole('option', { name: 'Musterort · Alle Straßen' }));
+  fireEvent.click(select);
+  fireEvent.click(await screen.findByRole('button', { name: 'tours.customDates.actions.clearLocation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'tools.imports.hazardous.refresh' }));
+  expect(previewHazardous).toHaveBeenLastCalledWith(blobRef, { tourId: 'target', locations: {} });
+  fireEvent.click(await screen.findByRole('button', { name: /^tools.imports.hazardous.location:/ }));
   fireEvent.click(await screen.findByRole('option', { name: 'Musterort · Alle Straßen' }));
   expect(onApply).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'tools.imports.hazardous.refresh' }));

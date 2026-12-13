@@ -64,7 +64,12 @@ const useHazardousPreview = (blobRef: string) => {
     setDirty(true);
   };
   const selectLocation = (line: number, value: string) => {
-    setLocations((previous) => ({ ...previous, [line]: value }));
+    setLocations((previous) => {
+      const next = { ...previous };
+      if (value) next[line] = value;
+      else delete next[line];
+      return next;
+    });
     setDirty(true);
   };
   return {

@@ -28,6 +28,7 @@ import {
   writeSsfTenantContentV2 as writeTenant,
   createSsfAdminContentRevision,
   SsfContentRevisionConflict,
+  type SsfTenantContentV2,
 } from '../src/content-v2-repository.js';
 import { ssfRuntimeContentV2FieldsSchema } from '../src/content-v2-contracts.js';
 import { normalizeSsfLocale } from '../src/contracts.js';
@@ -229,6 +230,55 @@ describe.skipIf(!hasDatabase)('SSF PostgreSQL tenant isolation', () => {
         overrides: a.overrides,
       })
     ).toMatchObject({ branding: { icon }, staff: { dashboard: { headline: 'Tenant A' } } });
+  });
+
+  it('lets tenant B save while tenant A holds the template guard and waits for its row', async () => {
+    const baselineA = await readSsfTenantContentV2(tenantPool, 'tenant-a');
+    const baselineB = await readSsfTenantContentV2(tenantPool, 'tenant-b');
+    const writerPool = new Pool({ connectionString: tenantDatabaseUrl, statement_timeout: 2000 });
+    const rowGuard = await rootPool.connect();
+    let pendingA: Promise<SsfTenantContentV2> | undefined;
+    try {
+      await rowGuard.query('BEGIN');
+      await rowGuard.query(
+        "SELECT 1 FROM ssf.tenant_settings WHERE instance_id = 'tenant-a' FOR UPDATE"
+      );
+      const tenantAReachedValidation = Promise.withResolvers<void>();
+      pendingA = writeTenant(writerPool, 'tenant-a', baselineA.overrides ?? {}, {
+        expectedRevision: createSsfAdminContentRevision('tenant-a', baselineA),
+        validate: () => tenantAReachedValidation.resolve(),
+      });
+      // If A fails before validation, surface that error instead of waiting for the signal.
+      await Promise.race([tenantAReachedValidation.promise, pendingA]);
+      const result = await rowGuard.query<{ acquired: boolean }>(
+        "SELECT pg_try_advisory_xact_lock(hashtextextended('ssf.content.v2', 0)) AS acquired"
+      );
+      expect(result.rows[0]?.acquired).toBe(false);
+      await expect(
+        writeTenant(
+          writerPool,
+          'tenant-b',
+          { staff: { dashboard: { headline: 'Independent' } } },
+          {
+            expectedRevision: createSsfAdminContentRevision('tenant-b', baselineB),
+          }
+        )
+      ).resolves.toMatchObject({
+        overrides: { staff: { dashboard: { headline: 'Independent' } } },
+      });
+    } finally {
+      try {
+        await rowGuard.query('ROLLBACK');
+        await pendingA;
+        await rootPool.query(
+          'UPDATE ssf.tenant_settings SET runtime_content_v2 = $1 WHERE instance_id = $2',
+          [baselineB.overrides, 'tenant-b']
+        );
+      } finally {
+        rowGuard.release();
+        await writerPool.end();
+      }
+    }
   });
 
   it('serializes two independent database clients and rejects stale tenant/template revisions', async () => {

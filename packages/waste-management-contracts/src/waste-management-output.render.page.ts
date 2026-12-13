@@ -144,7 +144,7 @@ const buildDetailColumns = (page: CalendarPage): readonly DetailRow[][] => {
     );
     // Undated tour descriptions and dated pickup notes share the same column.
     if (date && index > 0 && !page.hints[index - 1]?.date) {
-      rows.unshift(() => {});
+      rows.unshift(() => undefined);
     }
     return rows;
   });

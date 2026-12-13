@@ -18,7 +18,7 @@ Im Bearbeitungsmodus steht der Bereich **Inhaber** am Anfang des ersten fachlich
 
 Ohne Suchtext lädt die Auswahl weiterhin eine lokale erste Account-Seite. Ein Keycloak-Ausfall verhindert deshalb nicht das Öffnen der Auswahl. Schlägt eine eingegebene Account-Suche fehl, wird der technische Fehler kenntlich gemacht und nicht als abschließend leere Treffermenge dargestellt. Erreicht eine sehr breite Suche die feste Scan-Grenze, bleiben bereits bestätigte Treffer sichtbar und die Auswahl fordert dazu auf, den Suchbegriff weiter einzugrenzen.
 
-Die Ermittlung und Anzeige des aktuellen Inhabers ist von der Transferberechtigung getrennt. Der Autorisierungs-Endpunkt liefert deshalb auch ohne wirksames `content.transferOwnership` den frisch gelesenen Inhaberstatus mit `canTransfer: false`. Das gilt ebenso für im Editor sichtbare Typen wie Surveys, deren Transfervertrag noch nicht unterstützt wird; nur Zielsuche und Transfer bleiben dort deaktiviert.
+Die Ermittlung und Anzeige des aktuellen Inhabers ist von der Transferberechtigung getrennt. Der Autorisierungs-Endpunkt liefert deshalb auch ohne wirksames `content.transferOwnership` den frisch gelesenen Inhaberstatus mit `canTransfer: false`. Bei Baustellen und Stellenanzeigen prüft Studio davor das jeweilige Fachleserecht am konkreten Datensatz. Die Inhaberanzeige steht auch für im Editor sichtbare Typen zur Verfügung, etwa für Surveys, deren Transfervertrag noch nicht unterstützt wird; nur Zielsuche und Transfer bleiben dort deaktiviert.
 
 Die Zielauswahl enthält nur aktive Principals derselben Instanz. Für Mainserver-Inhalte werden verwendbare Credentials verlangt. Ist deren aktuelle DataProvider-Bindung bereits eindeutig und konfliktfrei, ist das Ziel direkt bereit. Fehlt nur die gespeicherte Bindung, bleibt das Ziel auswählbar und wird mit dem Hinweis gekennzeichnet, dass die DataProvider-Zuordnung beim bestätigten Transfer sicher geprüft wird. DataProvider-IDs oder Credentials können nicht frei eingegeben werden.
 
@@ -38,19 +38,22 @@ Im Plugin **Statische Seiten** steht der Inhaberbereich im Tab **Verwaltung**. S
 
 In der Studio-Inhaltsübersicht lässt sich die Liste nach einer direkt zugeordneten Mainserver-Kategorie filtern. Die Kategorieauswahl setzt die Leseberechtigung für Kategorien voraus. Unterkategorien sind separat auswählbar. Studio übernimmt die IDs tatsächlicher Kategoriezuordnungen aus der Mainserver-Liste und prüft sie vor der Seiteneinteilung. Bei älteren Listenständen stehen die IDs nach der nächsten Inhaltssynchronisierung zur Verfügung. Kategorienamen und freie Zusatzfelder ändern die Treffermenge nicht.
 
+In den Fachlisten für Baustellen und Stellenanzeigen öffnet **Inhalte übertragen** die Sammelauswahl mit dem jeweiligen Inhaltstyp. **Zur Übersicht** führt zurück in die Fachliste.
+
 Wer über die Transferberechtigung verfügt, kann **Inhalte zur Übertragung auswählen** öffnen. Die Auswahl bleibt beim Blättern erhalten. **Treffer auf allen Seiten auswählen** erfasst die gefilterte Liste über alle Seiten für unterstützte Inhaltstypen mit einem passenden Mainserver-Zugang. Studio prüft beim Transfer die Berechtigung für jeden Inhalt. Bei einem unvollständigen Listenstand oder wenn das Listenlimit von 5.000 Einträgen pro Inhaltstyp erreicht ist, bleibt die Auswahl auf einzelne sichtbare Inhalte beschränkt. Studio zeigt den Grund an. Einzelne Treffer lassen sich abwählen. Eine Änderung der Filter setzt die Auswahl zurück. Bei **Auswahl übertragen** werden die ausgewählten Inhalte festgeschrieben. Nach der Zielauswahl bestätigt der Benutzer die Übertragung.
 
 Studio zeigt das Ergebnis je Inhalt an. **Im Abgleich** umfasst unbestätigte Transfers und bestätigte Mainserver-Transfers mit offenem Studio-Nachlauf. **Status aktualisieren** liest das Transferjournal. **Ergebnis schließen** blendet einen offenen Auftrag aus. Mit **Offenen Auftrag anzeigen** lässt er sich wieder öffnen. Nach einem Neuladen im selben Browser-Tab kann **Auftrag fortsetzen** die noch nicht begonnenen Übertragungen ausführen. Bereits angestoßene Übertragungen werden anhand des Journals geprüft. Findet Studio dort keinen Eintrag, kann der Benutzer den Einzeltransfer mit derselben Vorgangs-ID fortsetzen. Der Server prüft die ID unter derselben Inhaltssperre, bevor er einen Transfer ausführt. Die auftragsbezogene Auswahl ist an das Browser-Tab, den Account, die Instanz und den Organisationskontext gebunden.
 
 ## Unterstützte Typen
 
-| Typ                                             | Anzeige im Studio | Transfer im Studio |
-| ----------------------------------------------- | ----------------- | ------------------ |
-| News, Veranstaltungen, POIs                     | Ja                | Ja                 |
-| Root-GenericItems, FAQ, Cockpit Cards, Projekte | Ja                | Ja                 |
-| Touren                                          | Kein Editor       | Nein               |
-| Surveys                                         | Ja                | Nein               |
-| Legacy SurveyPolls und Batch-Importe            | Nein              | Nein               |
+| Inhaltstyp | Inhaberübertragung im Studio |
+| --- | --- |
+| Nachrichten, Veranstaltungen, Orte | Über den gemeinsamen Mainserver-Transfer |
+| Eigenständige GenericItems, FAQ, Cockpit-Karten, Projekte, Baustellen, Stellenanzeigen | Über den gemeinsamen Mainserver-Transfer unter dem registrierten Fachtyp |
+| Gutscheine | Gemeinsam mit dem übertragbaren Einlöseort. Gemischte Inhaber blockieren den gemeinsamen Transfer. |
+| Touren und Umfragen | Sobald die dedizierte Mainserver-Mutation den jeweiligen Ressourcentyp unterstützt |
+| Statische Seiten | Über die Studio-Zuordnung für die gesamte Variantenfamilie |
+| Legacy SurveyPolls und Batch-Importe | Kein redaktioneller Studio-Transfer |
 
 Die Konflikt-Changes `add-mainserver-user-conflict-reconciliation` und `auto-reconcile-deleted-user-data-provider-conflicts` pflegen Principal- und DataProvider-Bindungen. Sie übernehmen keine Content-Transfersemantik. Der Transfer konsumiert ausschließlich deren eindeutiges, aktuelles Binding-Ergebnis; eine noch fehlende Zielbindung darf er vor dem Write über denselben authentifizierten Beobachtungsvertrag erzeugen.
 

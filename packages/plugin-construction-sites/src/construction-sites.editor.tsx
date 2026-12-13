@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
   StudioFormSummaryErrors,
@@ -180,9 +181,12 @@ function EditorPanels({
     </fieldset>
   );
   const basis = (
-    <fieldset disabled={disabled} className="min-w-0 space-y-6">
-      <ConstructionSiteBasisFields {...fields} />
-    </fieldset>
+    <div className="space-y-6">
+      {s.id && s.record ? <ContentOwnershipPanelSlot /> : null}
+      <fieldset disabled={disabled} className="min-w-0 space-y-6">
+        <ConstructionSiteBasisFields {...fields} />
+      </fieldset>
+    </div>
   );
   const tabs = [
     { id: 'basis' as const, label: pt('tabs.basis'), icon: 'basis' as const, panel: basis },
@@ -207,7 +211,6 @@ function EditorPanels({
           message: pt('validation.invalid'),
         }))}
       />
-
       {s.id ? (
         <StudioDetailTabs
           ariaLabel={pt('tabs.label')}
@@ -226,7 +229,6 @@ function EditorPanels({
     </>
   );
 }
-
 function EditorSaveButton({
   s,
   disabled,
@@ -237,7 +239,6 @@ function EditorSaveButton({
   principalControl?: MainserverPrincipalControlModel;
 }>) {
   const pt = usePluginTranslation('construction-sites');
-  const { id } = s;
   return (
     <StudioSaveButton
       type="submit"
@@ -246,10 +247,10 @@ function EditorSaveButton({
       disabled={
         disabled ||
         s.geometryDrawing ||
-        (!id && !isMainserverPrincipalReady(principalControl, s.principal))
+        (!s.id && !isMainserverPrincipalReady(principalControl, s.principal))
       }
       labels={{
-        idle: pt(id ? 'actions.update' : 'actions.create'),
+        idle: pt(s.id ? 'actions.update' : 'actions.create'),
         saving: pt('actions.saving'),
         saved: pt('actions.saved'),
       }}

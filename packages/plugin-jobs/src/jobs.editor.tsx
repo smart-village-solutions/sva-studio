@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePluginTranslation, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
 import {
+  ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
   StudioFormSummaryErrors,
@@ -142,9 +143,12 @@ function EditorPanels({
     </fieldset>
   );
   const basis = (
-    <fieldset disabled={disabled} className="min-w-0 space-y-6">
-      <JobBasisFields {...fields} />
-    </fieldset>
+    <div className="space-y-6">
+      {id && s.record ? <ContentOwnershipPanelSlot /> : null}
+      <fieldset disabled={disabled} className="min-w-0 space-y-6">
+        <JobBasisFields {...fields} />
+      </fieldset>
+    </div>
   );
   const tabs = [
     { id: 'basis' as const, label: pt('tabs.basis'), icon: 'basis' as const, panel: basis },

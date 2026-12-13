@@ -2,7 +2,7 @@ import { publishSessionAccessSnapshot } from '@sva/plugin-sdk';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StudioTableQueryProvider } from '@sva/studio-ui-react';
+import { ContentOwnershipSlotsProvider, StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { constructionSiteRequestHash } from '../src/construction-sites.api.js';
 import { ConstructionSitesListPage } from '../src/construction-sites.list.js';
 import {
@@ -127,6 +127,20 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+it('renders the shared host ownership panel in the existing content basis tab', async () => {
+  render(
+    <ContentOwnershipSlotsProvider value={{ panel: <p>Host-Inhaber</p> }}>
+      <ConstructionSitesEditPage />
+    </ContentOwnershipSlotsProvider>
+  );
+
+  const panel = await screen.findByText('Host-Inhaber');
+  expect(within(screen.getByRole('tabpanel', { name: 'Basis' })).getByText('Host-Inhaber')).toBe(
+    panel
+  );
+  expect(panel.closest('fieldset[disabled]')).toBeNull();
+});
+
 describe('construction site editorial UI', () => {
   it('locks the initial create form before asynchronous request hashing starts', async () => {
     let finishHash: ((value: ArrayBuffer) => void) | undefined;

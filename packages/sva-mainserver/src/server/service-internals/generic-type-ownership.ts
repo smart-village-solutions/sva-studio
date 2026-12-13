@@ -7,8 +7,8 @@ import { toSvaMainserverError } from './shared.js';
 
 /**
  * Generic types that only their dedicated routes may create or edit, with the error the generic
- * items path returns for them. The ownership routes never match these types on the generic
- * routes either, so both checks read this one table.
+ * items path returns for them. Ownership also uses this table to exclude these types from
+ * its generic fallback.
  */
 export const dedicatedRouteGenericTypeErrors = {
   [JOBS_GENERIC_TYPE]: 'job_dedicated_editor_required',

@@ -183,40 +183,41 @@ Beim Create SHALL `contentAuthorPolicy` die zulässige Wahl begrenzen. Bei beste
 
 ### Requirement: Mainserver-Inhabertransfer verwendet eine bestätigte Typmatrix
 
-Das System SHALL einen Mainserver-Inhabertransfer nur für Content-Typen anbieten und ausführen, deren Mutation die explizite DataProvider-Auswahl, abhängige Datensätze, ExternalReference-Konsistenz, Transaktionsgrenze und Fehlersemantik vertraglich bestätigt. Die serverseitige Capability-Matrix SHALL die einzige Quelle für API und UI sein.
+Studio SHALL die Inhaberübertragung für jeden redaktionellen Mainserver-Inhaltstyp anbieten, dessen Ressource den bestätigten verlustfreien Transfer unterstützt. Die serverseitige Capability-Matrix SHALL den registrierten Studio-Fachtyp, den tatsächlich gelesenen Mainserver-Datensatz und den unterstützten Ressourcentyp konsistent auswerten. API, Detailansicht und Sammelauswahl SHALL denselben Vertrag verwenden. Die Autorisierung erfolgt über `content.transferOwnership` am Quellinhalt sowie die bestehenden Modul-, Kontext- und Zielprüfungen.
 
-#### Scenario: V1-Typ unterstützt Transfer
+#### Scenario: Ein eigenständiges GenericItem verwendet den gemeinsamen Transfer
 
-- **WHEN** NewsItem, EventRecord, PointOfInterest, Tour oder ein Root-GenericItem vertraglich geprüft wird
-- **AND** der erwartete Mainserver-Vertrag für den ausgelieferten Release bestätigt ist
-- **THEN** führt die serverseitige Capability-Matrix den Transfer dauerhaft als Code-Capability
-- **AND** benötigt die Freigabe keine Umgebungsvariable oder sonstige betriebliche Konfiguration
-- **AND** verwendet die Mutation den typisierten `dataProviderId`-Vertrag
-- **AND** behauptet diese Backend-Capability allein keine bereits vorhandene Studio-Detailansicht für den Typ
-- **AND** aktiviert das Studio die Aktion nur für einen tatsächlich registrierten redaktionellen Adapter
-- **AND** bleibt Tour trotz bestätigtem Upstream-Vertrag ohne Aktion, solange kein redaktioneller Studio-Editor existiert
+- **GIVEN** ein eigenständiges GenericItem gehört zu einem aktivierten redaktionellen Fachtyp, dessen Mainserver-Transfervertrag bestätigt ist
+- **WHEN** eine berechtigte Person den Inhaber überträgt
+- **THEN** verwendet Studio die dedizierte Mutation `transferContentOwnership` mit der erwarteten Quell- und der geprüften Ziel-DataProvider-ID
+- **AND** nutzen Baustellen und Stellenanzeigen diesen Ablauf unter ihrem exakt registrierten Fachtyp
+- **AND** lehnt der Host denselben Datensatz unter einem unzutreffenden GenericItem- oder Fachtyp ab
+- **AND** bleiben Fachfelder, Medien, Relationen und IDs erhalten
+- **AND** folgen verifizierte Eigentümerzuordnung, Listenprojektion und Historie dem bestätigten Ziel
 
 #### Scenario: Abhängige Datensätze werden atomar mitgeführt
 
-- **GIVEN** ein unterstützter Root-Datensatz besitzt TourStops, POI-Voucher, GenericItem-Kinder oder ExternalReferences
+- **GIVEN** ein unterstützter Hauptdatensatz besitzt vertraglich zugehörige Datensätze oder ExternalReferences
 - **WHEN** der Mainserver den DataProvider-Transfer bestätigt
-- **THEN** besitzen alle vertraglich abhängigen Datensätze und ExternalReferences denselben Ziel-DataProvider
+- **THEN** besitzen die vertraglich zugehörigen Datensätze und ExternalReferences denselben Ziel-DataProvider
 - **AND** führt ein Fehler beim Mitführen zu einem vollständigen Upstream-Rollback
 
-#### Scenario: Survey ist in V1 nicht unterstützt
+#### Scenario: Gutschein wird mit seinem Einlöseort übertragen
 
-- **WHEN** ein Benutzer den Inhaber eines Survey, Legacy SurveyPoll oder eines anderen nicht bestätigten Typs übertragen will
-- **THEN** liefert die Capability-Matrix `unsupported`
-- **AND** zeigt die UI keine aktive Transferaktion
-- **AND** zeigt ein vorhandener Survey-Editor weiterhin den aktuellen Inhaber im ersten fachlichen Tab
-- **AND** sendet Studio keine optimistische oder generische GraphQL-Mutation
+- **GIVEN** ein übertragbarer Ort besitzt zugehörige Gutscheine
+- **WHEN** eine berechtigte Person den Ort überträgt
+- **THEN** erwartet Studio vom Mainserver die gemeinsame atomare Übertragung auf denselben Ziel-DataProvider
+- **AND** bleiben Gutscheinidentität, Konditionen, Kontingent und Einlösehistorie erhalten
+- **AND** steht für Gutscheine keine eigenständige Einzel- oder Sammelübertragung bereit
+- **AND** führt ein widersprüchlicher Ausgangsinhaber innerhalb der Ort-Gutschein-Gruppe zu einer Ablehnung ohne Teiltransfer
 
-#### Scenario: Mainserver-Schema besitzt den Transfervertrag nicht
+#### Scenario: Der Mainserver unterstützt den eigenständigen Ressourcentransfer noch nicht
 
-- **GIVEN** das verifizierte Ziel-Schema enthält für einen erwarteten V1-Typ kein `dataProviderId`
-- **WHEN** Studio Capability oder Transferadapter initialisiert
-- **THEN** bleibt der Transfer für diesen Typ deaktiviert
-- **AND** ersetzt Studio den fehlenden Upstream-Vertrag nicht durch lokale Ownership-Umschreibung
+- **GIVEN** der Ziel-Mainserver bestätigt für die betreffende Ressource keinen verlustfreien Transfer
+- **WHEN** eine Person die Inhaberaktion für den Studio-Inhalt öffnet oder direkt aufruft
+- **THEN** lehnt der Host den Transfer bereits vor einer Schreiboperation ab
+- **AND** zeigt Studio vorhandene Inhaberinformationen gemäß dem Leserecht
+- **AND** wird die Transferfunktion für Touren und Umfragen mit einem entsprechenden Mainserver-Vertrag in denselben Studio-Ablauf aufgenommen
 
 ### Requirement: Mainserver-Transfer klärt unklare Provider-Ergebnisse fail-closed
 

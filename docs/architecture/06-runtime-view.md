@@ -1228,6 +1228,12 @@ Vor Schritt 1 ruft `Promote` mit derselben GitHub-OIDC-Grenze `GET /_ops/backup/
 4. Vor einem POI- oder Event-Update liest der Server den aktuellen Datensatz erneut und ergänzt nur deklarierte, im Request ausgelassene und fehlerfrei gelesene Passthrough-Felder. Explizite Leerwerte bleiben explizite Änderungen; bewusst korrigierte degradierte Felder benötigen eine Bestätigung im Editor.
 5. Die Mutation sendet ausschließlich Felder des typisierten GraphQL-Inputs; unbekannte Rohfelder werden nicht durchgereicht.
 
+## Redaktionelle Mainserver-Inhalte übertragen
+
+Im gemeinsamen Inhaberbereich autorisiert der Host `content.transferOwnership` auf der Quellressource und löst den ausgewählten Ziel-Principal zur bestätigten DataProvider-Bindung auf. Baustellen und Stellenanzeigen verwenden den gemeinsamen Mainserver-Transfer als GenericItem. Der Host prüft vorher das aktive Fachmodul und den exakten registrierten Fachtyp. Nach bestätigter Übertragung werden Projektion und Historie über dieselbe Vorgangs-ID nachgezogen.
+
+Ein eigenständiger Gutscheintransfer bleibt gesperrt. Die Mainserver-Mutation führt Gutscheine beim verlustfreien Transfer ihres Einlöseorts mit. Sie bricht ab, wenn der Datenanbieter eines zugehörigen Datensatzes vom erwarteten Quell-DataProvider abweicht.
+
 ## Redaktionelle Touren verwalten
 
 1. Das Tourenmodul öffnet Liste und Detail unter `/admin/tours`. Frühere Tourenlinks unter `/plugins/tours` werden weitergeleitet. Beide Ansichten und ihre Host-Fassade verlangen `tours.read` und ein aktives Modul.

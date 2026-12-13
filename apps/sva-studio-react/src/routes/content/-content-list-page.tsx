@@ -1,4 +1,4 @@
-import { ContentProjectionStatus, ContentSyncSupport } from './-content-sync-support';
+import { ContentProjectionStatus, ContentSyncSupport, contentErrorMessage } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -15,8 +15,6 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { useContents } from '../../hooks/use-contents';
 import { useContentAccess } from '../../hooks/use-content-access';
 import { t } from '../../i18n';
-import type { IamHttpError } from '../../lib/iam-api';
-import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
 import { EMPTY_VISIBLE_TYPE_SENTINEL } from '../../lib/iam-content-list-api.shared';
 import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
@@ -39,23 +37,6 @@ import { ContentListTable } from './-content-list-table';
 import { MainserverAuthoringDiagnosticsPanel } from './-mainserver-authoring-diagnostics';
 
 const EMPTY_PERMISSION_ACTIONS: readonly string[] = [];
-
-const contentErrorMessage = (error: IamHttpError | null): string => {
-  const permissionMessage = getStudioPermissionDenialMessage(error);
-  if (permissionMessage) return permissionMessage;
-  if (!error) {
-    return t('content.messages.loadError');
-  }
-
-  switch (error.code) {
-    case 'forbidden':
-      return t('content.errors.forbidden');
-    case 'database_unavailable':
-      return t('content.errors.databaseUnavailable');
-    default:
-      return t('content.messages.loadError');
-  }
-};
 
 export type ContentListPageProps = Readonly<{
   enabledMainserverMutationActions?: readonly string[];
@@ -319,7 +300,14 @@ export const ContentListPage = ({
       />
       {contentsApi.error ? (
         <Alert className="border-destructive/40 bg-destructive/5 text-destructive">
-          <AlertDescription>{contentErrorMessage(contentsApi.error)}</AlertDescription>
+          <AlertDescription>
+            <p>{contentErrorMessage(contentsApi.error)}</p>
+            {contentsApi.error.safeDetails?.run_id ? (
+              <p>{t('content.sync.runReference', { reference: contentsApi.error.safeDetails.run_id })}</p>
+            ) : contentsApi.error.requestId ? (
+              <p>{t('content.sync.requestReference', { reference: contentsApi.error.requestId })}</p>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 

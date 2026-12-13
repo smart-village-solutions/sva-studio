@@ -1030,6 +1030,10 @@ describe('ContentListPage', () => {
         'Die Inhaltsdaten konnten wegen eines Datenbankproblems nicht verarbeitet werden.'
       )
     ).toBeTruthy();
+    expect(screen.queryByText('Noch keine Inhalte vorhanden')).toBeNull();
+
+    useContentsMock.mockReturnValue(createContentsApiResult());
+    rerender(<ContentListPage />);
     expect(screen.getByText('Noch keine Inhalte vorhanden')).toBeTruthy();
 
     useContentsMock.mockReturnValue(
@@ -1040,6 +1044,22 @@ describe('ContentListPage', () => {
 
     rerender(<ContentListPage />);
     expect(screen.getByText('Inhalte werden geladen ...')).toBeTruthy();
+  });
+
+  it('explains an upstream failure with a support reference instead of an empty list message', () => {
+    useContentsMock.mockReturnValue(createContentsApiResult({
+      error: {
+        code: 'internal_error',
+        status: 503,
+        safeDetails: { sync_error_code: 'network_error', run_id: 'sync-1' },
+      },
+    }));
+
+    render(<ContentListPage />);
+
+    expect(screen.getByText(/Der Mainserver war beim Abgleich nicht erreichbar/)).toBeTruthy();
+    expect(screen.getByText('Abgleichreferenz für den Support sync-1')).toBeTruthy();
+    expect(screen.queryByText('Noch keine Inhalte vorhanden')).toBeNull();
   });
 
   it('shows the projection sync status and triggers a manual refresh', async () => {

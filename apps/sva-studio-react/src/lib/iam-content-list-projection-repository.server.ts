@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { readProjectionFailureCode } from './iam-content-list-api.shared.js';
 import { withInstanceScopedDb } from '@sva/auth-runtime/server';
 
 import {
@@ -5,11 +7,14 @@ import {
   type ContentProjectionSyncTarget,
   type MainserverProjectionRowInput,
   type ProjectionDbClient,
+  type ProjectionRefreshTrigger,
   type TransferActorProjection,
 } from './iam-content-list-projection-model.server.js';
 import { reconcilePersistedMainserverProjectionRows } from './iam-content-list-projection-reconciliation.server.js';
 import {
   buildMainserverSyncScopeKey,
+  buildProjectionLogContext,
+  contentProjectionLogger,
   buildProjectionTargetKey,
   loadProjectionSyncStateSchemaMode,
   loadProjectionTableSchemaMode,
@@ -24,6 +29,7 @@ import {
   lockMainserverProjectionType,
   markMainserverGlobalMutationSucceeded,
   markProjectionSyncFailed,
+  markProjectionSyncStarted,
 } from './iam-content-list-projection-repository-sync-state.server.js';
 import {
   deleteMainserverProjectionRows,
@@ -308,7 +314,7 @@ const finalizeProgressiveProjectionRefresh = async (
 
 export const persistMainserverProjectionRowsProgressively = async (
   input: ProgressiveProjectionPersistenceInput
-): Promise<void> => {
+): Promise<boolean> => {
   const dedupedRows = dedupeProjectionRows(input.rows, input.keycloakSubject);
   const projectionPayloadJson =
     dedupedRows.length > 0
@@ -320,6 +326,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       : null;
 
   let rowsPersisted = false;
+  let progressPersisted = false;
   let superseded = false;
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
@@ -347,6 +354,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       const availableCount = await countProjectedRowsForScopeWithClient(client, input.target);
       await updateProjectionRefreshProgress(client, input, schemaMode, availableCount);
       await finalizeProgressiveProjectionRefresh(client, input, dedupedRows);
+      progressPersisted = true;
     });
   });
   if (superseded) {
@@ -363,4 +371,26 @@ export const persistMainserverProjectionRowsProgressively = async (
   if (rowsPersisted) {
     await reconcilePersistedMainserverProjectionRows(input.target, dedupedRows);
   }
+  return progressPersisted;
+};
+
+export const registerProjectionRun = async (
+  target: ContentProjectionSyncTarget,
+  trigger: ProjectionRefreshTrigger,
+  elapsedMs: () => number
+): Promise<string> => {
+  const refreshRunId = randomUUID();
+  const context = { ...buildProjectionLogContext(target, trigger), refresh_run_id: refreshRunId };
+  try {
+    await markProjectionSyncStarted(target, refreshRunId, 'hot');
+  } catch (error) {
+    contentProjectionLogger.error('mainserver_projection_registration_failed', {
+      ...context,
+      elapsed_ms: elapsedMs(),
+      error_code: readProjectionFailureCode(error),
+    });
+    throw error;
+  }
+  contentProjectionLogger.info('mainserver_projection_started', context);
+  return refreshRunId;
 };

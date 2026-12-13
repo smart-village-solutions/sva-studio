@@ -1,9 +1,11 @@
+import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
 import React from 'react';
 import { Button } from '@sva/studio-ui-react';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Textarea } from '../../components/ui/textarea';
 import { t } from '../../i18n';
 import { formatEditorDateTime } from '../../lib/editor-date-time';
+import { credentialRecoveryErrorCodes } from '../../lib/iam-content-list-api.shared';
 import { studioContentTypes } from '../../lib/plugins';
 import { resolveStudioContentTypeLabel } from '../../lib/studio-content-types';
 import type {
@@ -37,13 +39,16 @@ const reasonKeys: Readonly<Record<string, string>> = {
 };
 
 type SyncStates = IamContentListMetadata['mainserverSyncStates'];
+const isCredentialRecoveryError = (code: string | undefined): boolean =>
+  code !== undefined && credentialRecoveryErrorCodes.has(code);
+
 const getSupportEntries = (
   effectiveDiagnostics: readonly ContentCredentialRecovery[],
   states: SyncStates,
   fallback: ContentCredentialRecovery,
   detectedAt: string
 ): readonly ContentCredentialRecovery[] => {
-  const failedStates = states.filter((state) => state.lastErrorCode);
+  const failedStates = states.filter((state) => isCredentialRecoveryError(state.lastErrorCode));
   return effectiveDiagnostics.length > 0
     ? effectiveDiagnostics
     : failedStates.length > 0
@@ -104,16 +109,18 @@ export const ContentSyncSupport = ({
     state.credentialRecovery ? [state.credentialRecovery] : []
   );
   const effectiveDiagnostics = diagnostics.length > 0 ? diagnostics : persisted;
+  const hasCredentialError =
+    isCredentialRecoveryError(error?.code) ||
+    states.some((state) => isCredentialRecoveryError(state.lastErrorCode));
   const hasError =
-    Boolean(error && error.status >= 500) ||
-    states.some((state) => state.lastErrorCode) ||
+    hasCredentialError ||
     effectiveDiagnostics.some(
       (entry) =>
         entry.outcome === 'failed' ||
         entry.outcome === 'not_possible' ||
         entry.outcome === 'checking'
     );
-  if (pending)
+  if (pending && hasError)
     return (
       <p role="status" aria-live="polite">
         {t('content.recovery.checking')}
@@ -185,6 +192,49 @@ export const ContentSyncSupport = ({
 
 const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
 
+export const projectionFailureMessage = (code: string): string => {
+  if (isCredentialRecoveryError(code)) return t('content.sync.credentialsRequired');
+  switch (code) {
+    case 'config_not_found':
+    case 'integration_disabled':
+    case 'invalid_config':
+    case 'token_request_failed':
+    case 'acting_principal_not_allowed':
+      return t('content.sync.configurationRequired');
+    case 'network_error':
+      return t('content.sync.sourceUnreachable');
+    case 'graphql_error':
+    case 'invalid_response':
+      return t('content.sync.sourceResponseFailed');
+    case 'projection_refresh_superseded':
+      return t('content.sync.superseded');
+    case 'database_unavailable':
+      return t('content.errors.databaseUnavailable');
+    default:
+      return t('content.sync.refreshFailed');
+  }
+};
+
+export const contentErrorMessage = (error: IamHttpError | null): string => {
+  const permissionMessage = getStudioPermissionDenialMessage(error);
+  if (permissionMessage) return permissionMessage;
+  if (!error) {
+    return t('content.messages.loadError');
+  }
+  if (error.safeDetails?.sync_error_code) {
+    return projectionFailureMessage(error.safeDetails.sync_error_code);
+  }
+
+  switch (error.code) {
+    case 'forbidden':
+      return t('content.errors.forbidden');
+    case 'database_unavailable':
+      return t('content.errors.databaseUnavailable');
+    default:
+      return t('content.messages.loadError');
+  }
+};
+
 const renderTypeSyncMessage = (
   state: IamContentListMetadata['mainserverSyncStates'][number]
 ): string | null => {
@@ -203,13 +253,18 @@ const renderTypeSyncMessage = (
     return [t('content.sync.limitReached'), invalidRows].filter(Boolean).join(' ');
   }
   if (lastErrorCode === 'projection_invalid_rows') return invalidRows;
-  if (lastErrorCode && !lastSucceededAt) return t('content.messages.loadError');
+  if (lastErrorCode) {
+    const message = projectionFailureMessage(lastErrorCode);
+    return lastSucceededAt
+      ? t('content.sync.staleWithError', {
+          value: formatDateTime(lastSucceededAt),
+          reason: message,
+        })
+      : message;
+  }
   if (!isStale || !lastSucceededAt) return null;
 
-  const value = formatDateTime(lastSucceededAt);
-  return lastErrorCode
-    ? t('content.sync.staleWithError', { value, errorCode: lastErrorCode })
-    : t('content.sync.stale', { value });
+  return t('content.sync.stale', { value: formatDateTime(lastSucceededAt) });
 };
 
 const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string | null => {
@@ -219,13 +274,22 @@ const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string |
     const definition = studioContentTypes.find(
       ({ contentType }) => contentType === state.contentType
     );
-    if (!definition || metadata.mainserverSyncStates.length === 1) return [message];
-    return [`${resolveStudioContentTypeLabel(definition)} · ${message}`];
+    const reference =
+      state.lastErrorCode && !state.isSyncRunning && state.refreshRunId
+        ? t('content.sync.runReference', { reference: state.refreshRunId })
+        : null;
+    const status = reference ? `${message} ${reference}` : message;
+    if (!definition || metadata.mainserverSyncStates.length === 1) return [status];
+    return [`${resolveStudioContentTypeLabel(definition)} · ${status}`];
   });
   return messages.length ? messages.join(' ') : null;
 };
 
-export const ContentProjectionStatus = ({ metadata }: { metadata: IamContentListMetadata | null }) => {
+export const ContentProjectionStatus = ({
+  metadata,
+}: {
+  metadata: IamContentListMetadata | null;
+}) => {
   const message = metadata ? renderProjectionSyncMessage(metadata) : null;
   return message ? (
     <Alert className="border-secondary/40 bg-secondary/5 text-secondary">

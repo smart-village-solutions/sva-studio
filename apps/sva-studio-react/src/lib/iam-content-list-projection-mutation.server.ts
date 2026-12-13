@@ -10,7 +10,7 @@ import {
 } from '@sva/auth-runtime/server';
 import { createSdkLogger } from '@sva/server-runtime';
 
-import { isMainserverContentType, normalizeApiErrorCode } from './iam-content-list-api.shared.js';
+import { isMainserverContentType, readProjectionFailureCode } from './iam-content-list-api.shared.js';
 import { loadTransferActorProjection } from './iam-content-list-projection-authorization.server.js';
 import type {
   ContentProjectionSyncTarget,
@@ -167,20 +167,13 @@ const finalizeFailedMutation = async (
   refreshRunId: string,
   error: unknown
 ): Promise<void> => {
-  const errorCode = normalizeApiErrorCode(
-    error && typeof error === 'object' && 'code' in error
-      ? (error as { code?: unknown }).code
-      : undefined
-  );
-  const errorMessage =
-    error instanceof Error
-      ? error.message
-      : 'Mainserver-Mutationsprojektion konnte nicht nachgeladen werden.';
+  const errorCode = readProjectionFailureCode(error);
+  const errorMessage = 'Mainserver-Mutationsprojektion konnte nicht nachgeladen werden.';
   contentProjectionLogger.warn('mainserver_projection_mutation_refresh_failed', {
     ...buildProjectionLogContext(input.target, 'mutation_follow_up'),
     entity_id: input.entityId,
     error_code: errorCode,
-    error_message: errorMessage,
+    refresh_run_id: refreshRunId,
     operation: input.operation,
   });
   await markProjectionSyncFailed(input.target, refreshRunId, errorCode, errorMessage);

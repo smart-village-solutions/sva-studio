@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ContentSyncSupport } from './-content-sync-support';
+import {
+  ContentProjectionStatus,
+  ContentSyncSupport,
+  projectionFailureMessage,
+} from './-content-sync-support';
 import { IamHttpError } from '../../lib/iam-http-client';
+import type { IamContentListMetadata } from '../../lib/iam-api-content-types';
 
 const diagnostic = {
   instanceId: 'bb-prignitz',
@@ -26,6 +31,78 @@ afterEach(() => {
 });
 
 describe('content sync support', () => {
+  it.each([
+    ['mainserver_credentials_missing', 'Für den Abgleich fehlt ein gültiger Mainserver-Zugang.'],
+    ['integration_disabled', 'Wende dich an die Administration.'],
+  ])('does not suggest refreshing for %s', (code, expected) => {
+    const message = projectionFailureMessage(code);
+    expect(message).toContain(expected);
+    expect(message).not.toContain('Aktualisieren');
+  });
+
+  it.each([
+    ['projection_limit_reached', 'Liste unvollständig · Abgleichgrenze erreicht'],
+    ['projection_invalid_rows', 'Übersprungene ungültige Datensätze: 2.'],
+  ])('shows the projection status without credential support for %s', (lastErrorCode, message) => {
+    const metadata: IamContentListMetadata = {
+      mainserverSyncStates: [
+        {
+          contentType: 'news.article',
+          lastErrorCode,
+          isStale: true,
+          isSyncRunning: false,
+          hasSnapshot: true,
+          skippedInvalidCount: 2,
+        },
+      ],
+      hasStaleMainserverContent: true,
+      hasBlockingSyncGap: false,
+      hasRunningMainserverSync: false,
+      isTotalFinal: false,
+    };
+    render(
+      <>
+        <ContentProjectionStatus metadata={metadata} />
+        <ContentSyncSupport metadata={metadata} error={null} />
+      </>
+    );
+    expect(screen.getByText((text) => text.includes(message))).toBeTruthy();
+    expect(screen.queryByText(/automatische Zugangsprüfung/)).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('does not present a regular refresh as a credential check', () => {
+    render(<ContentSyncSupport metadata={null} error={null} pending />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('explains a source failure next to the retained snapshot and its support reference', () => {
+    render(
+      <ContentProjectionStatus
+        metadata={{
+          mainserverSyncStates: [
+            {
+              contentType: 'poi.point-of-interest',
+              lastErrorCode: 'network_error',
+              refreshRunId: '4a77a014-49cc-4192-a430-ef07b700d593',
+              lastSucceededAt: '2026-12-10T09:00:00Z',
+              isStale: true,
+              isSyncRunning: false,
+              hasSnapshot: true,
+            },
+          ],
+          hasStaleMainserverContent: true,
+          hasBlockingSyncGap: false,
+          hasRunningMainserverSync: false,
+        }}
+      />
+    );
+    const message = screen.getByText(/Der Mainserver war beim Abgleich nicht erreichbar/);
+    expect(message.textContent).toContain('letzten erfolgreichen Abgleich');
+    expect(message.textContent).toContain('4a77a014-49cc-4192-a430-ef07b700d593');
+    expect(message.textContent).not.toContain('network_error');
+  });
+
   it('explains the exact safe cause and offers a selectable diagnostic block without raw details', () => {
     render(<ContentSyncSupport diagnostics={[diagnostic]} metadata={null} error={error} />);
     expect(screen.getByText(/support@smart-village.solutions/)).toBeTruthy();

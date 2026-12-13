@@ -41,7 +41,6 @@ import {
   useContentColumns,
   type RegisteredContentRow,
 } from './-content-list-row-actions';
-
 const ContentPaginationNav = ({
   page,
   pageCount,
@@ -329,7 +328,10 @@ export const ContentListTable = ({
           contentAccessPending
         }
         loadingState={t('content.messages.loading')}
-        emptyState={<ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />}
+        emptyState={
+          !contentsApi.error && !contentAccessApi.error &&
+          <ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />
+        }
         toolbarStart={
           <ContentListTransferActions
             transfer={transfer}

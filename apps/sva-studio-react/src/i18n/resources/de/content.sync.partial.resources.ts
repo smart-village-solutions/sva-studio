@@ -13,5 +13,18 @@ export const contentDESync = {
   stale:
     'Die angezeigten Mainserver-Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. Ein Hintergrundabgleich wurde angestoßen.',
   staleWithError:
-    'Die angezeigten Mainserver-Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. Der letzte Hintergrundabgleich meldete {{errorCode}}.',
+    'Die angezeigten Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. {{reason}}',
+  sourceUnreachable:
+    'Der Mainserver war beim Abgleich nicht erreichbar. Versuche es über „Aktualisieren“ erneut.',
+  sourceResponseFailed:
+    'Der Mainserver hat beim Abgleich keine verwendbare Antwort geliefert. Versuche es über „Aktualisieren“ erneut.',
+  superseded:
+    'Ein neuerer Abgleich hat diesen Lauf abgelöst. Aktualisiere die Liste, um den aktuellen Stand abzurufen.',
+  refreshFailed:
+    'Der Mainserver-Abgleich konnte nicht abgeschlossen werden. Versuche es über „Aktualisieren“ erneut.',
+  credentialsRequired: 'Für den Abgleich fehlt ein gültiger Mainserver-Zugang.',
+  configurationRequired:
+    'Der Mainserver-Abgleich benötigt eine gültige Schnittstellenkonfiguration. Wende dich an die Administration.',
+  runReference: 'Abgleichreferenz für den Support {{reference}}',
+  requestReference: 'Anfragereferenz für den Support {{reference}}',
 };

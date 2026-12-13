@@ -11,6 +11,7 @@ import {
   resetProjectionRuntimeForTest,
   getProjectionTestState,
 } from './iam-content-list-projection.test-fixture.js';
+import { dispatchAggregatedContentListRequest } from './iam-content-list-api.server.js';
 
 const state = getProjectionTestState();
 
@@ -317,9 +318,24 @@ describe('content projection reconciliation paging', () => {
     expect(fixture.projectionRows).toHaveLength(582);
   });
 
-  it('accepts before the hot page and makes it visible before reconciliation completes', async () => {
+  it('accepts through HTTP before the hot pages and returns partial rows before reconciliation completes', async () => {
     process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'true';
     process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'true';
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    const requestRefresh = () =>
+      dispatchAggregatedContentListRequest(
+        new Request('https://studio.test/api/v1/iam/contents/refresh', {
+          method: 'POST',
+          body: JSON.stringify({
+            visibleTypes: ['news.article', 'poi.point-of-interest'],
+            force: true,
+          }),
+        })
+      );
+    const requestNews = () =>
+      dispatchAggregatedContentListRequest(
+        new Request('https://studio.test/api/v1/iam/contents?type=news.article')
+      );
     let releaseFirstPage: (() => void) | undefined;
     const firstPageGate = new Promise<void>((resolve) => {
       releaseFirstPage = resolve;
@@ -327,10 +343,11 @@ describe('content projection reconciliation paging', () => {
     let resolvePageTwo:
       | ((value: {
           data: [];
+          skippedInvalidCount: number;
           pagination: { page: number; pageSize: number; hasNextPage: false };
         }) => void)
       | undefined;
-    state.listSvaMainserverNews
+    state.listSvaMainserverProjection
       .mockImplementationOnce(async () => {
         await firstPageGate;
         return {
@@ -339,16 +356,27 @@ describe('content projection reconciliation paging', () => {
               id: 'news-hot-1',
               title: 'Hot Page',
               contentType: 'news.article',
-              payload: {},
-              status: 'published',
               author: 'Redaktion',
               createdAt: '2026-06-20T10:00:00.000Z',
               updatedAt: '2026-06-21T10:00:00.000Z',
-              contentBlocks: [],
             },
           ],
+          skippedInvalidCount: 0,
           pagination: { page: 1, pageSize: 100, hasNextPage: true },
         };
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 'poi-hot-1',
+            title: 'Test location',
+            contentType: 'poi.point-of-interest',
+            createdAt: '2026-06-20T10:00:00.000Z',
+            updatedAt: '2026-06-21T10:00:00.000Z',
+          },
+        ],
+        skippedInvalidCount: 0,
+        pagination: { page: 1, pageSize: 100, hasNextPage: false },
       })
       .mockImplementationOnce(
         () =>
@@ -357,54 +385,55 @@ describe('content projection reconciliation paging', () => {
           })
       );
 
-    const response = await refreshProjectedContents(ctx, {
-      visibleTypes: ['news.article'],
-      force: true,
-    });
-    const payload = (await response.json()) as { data: { status: string } };
-
-    expect(payload.data.status).toBe('accepted');
+    const response = await requestRefresh();
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toMatchObject({ data: { status: 'accepted' } });
     expect(fixture.projectionRows).toEqual([]);
-    const query = {
-      page: 1,
-      pageSize: 25,
-      type: 'news.article',
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
-    } as const;
-    const coldResponse = await listProjectedContents(ctx, query);
-    expect(coldResponse.status).toBe(200);
-    await expect(coldResponse.json()).resolves.toMatchObject({
+    const coldResponse = await requestNews();
+    expect(coldResponse?.status).toBe(200);
+    await expect(coldResponse?.json()).resolves.toMatchObject({
       data: [],
       metadata: { isTotalFinal: false, availableCount: 0, hasRunningMainserverSync: true },
     });
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date(Date.now() + 5 * 60_000));
-      const repeatedResponse = await refreshProjectedContents(ctx, {
-        visibleTypes: ['news.article'],
-        force: true,
-      });
-      await expect(repeatedResponse.json()).resolves.toMatchObject({
+      const repeatedResponse = await requestRefresh();
+      await expect(repeatedResponse?.json()).resolves.toMatchObject({
         data: { status: 'already_running' },
       });
-      expect(state.listSvaMainserverNews).toHaveBeenCalledTimes(1);
+      expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
     releaseFirstPage?.();
     await vi.waitFor(() => expect(resolvePageTwo).toBeTypeOf('function'));
-    expect(fixture.projectionRows).toEqual([
-      expect.objectContaining({ source_entity_id: 'news-hot-1' }),
+    expect(fixture.projectionRows.map((entry) => entry.source_entity_id)).toEqual([
+      'news-hot-1',
+      'poi-hot-1',
     ]);
-    resolvePageTwo?.({ data: [], pagination: { page: 2, pageSize: 100, hasNextPage: false } });
-    await vi.waitFor(() => expect(state.listSvaMainserverNews).toHaveBeenCalledTimes(2));
+    await expect((await requestNews())?.json()).resolves.toMatchObject({
+      data: [{ id: 'news-hot-1' }],
+      metadata: {
+        isTotalFinal: false,
+        mainserverSyncStates: [{ refreshPhase: 'reconciliation' }],
+      },
+    });
+    resolvePageTwo?.({
+      data: [],
+      skippedInvalidCount: 0,
+      pagination: { page: 2, pageSize: 100, hasNextPage: false },
+    });
     await vi.waitFor(() =>
       expect(
         fixture.syncStates.get('news.article::de-musterhausen::account-1::org-1::news.article')
           ?.last_succeeded_at
       ).toEqual(expect.any(String))
     );
+    await expect((await requestNews())?.json()).resolves.toMatchObject({
+      data: [{ id: 'news-hot-1' }],
+      metadata: { isTotalFinal: true, totalCount: 1 },
+    });
   });
 
   it('restarts an accepted, interrupted refresh and discards a late page from the previous run', async () => {
@@ -925,7 +954,7 @@ describe('content projection reconciliation paging', () => {
         ],
         pagination: { page: 1, pageSize: 25, hasNextPage: true },
       })
-      .mockRejectedValueOnce(Object.assign(new Error('page 2 failed'), { code: 'upstream_down' }));
+      .mockRejectedValueOnce(Object.assign(new Error('private upstream response'), { code: 'network_error' }));
 
     const response = await listProjectedContents(ctx, {
       page: 1,
@@ -969,9 +998,33 @@ describe('content projection reconciliation paging', () => {
         expect.objectContaining({
           last_succeeded_at: null,
           last_failed_at: expect.any(String),
-          last_error_code: 'internal_error',
+          last_error_code: 'network_error',
         })
       );
+    });
+    const started = state.loggerInfo.mock.calls.find(([event]) => event === 'mainserver_projection_started');
+    expect(started?.[1]).toMatchObject({ refresh_run_id: expect.any(String) });
+    expect(state.loggerWarn).toHaveBeenCalledWith(
+      'mainserver_projection_page_failed',
+      expect.objectContaining({
+        refresh_run_id: started?.[1].refresh_run_id,
+        error_code: 'network_error',
+        phase: 'page',
+        page: 2,
+      })
+    );
+    expect(JSON.stringify(state.loggerWarn.mock.calls)).not.toContain('private upstream response');
+    const coldResponse = await dispatchAggregatedContentListRequest(
+      new Request('https://studio.test/api/v1/iam/contents?type=news.article')
+    );
+    expect(coldResponse?.status).toBe(503);
+    await expect(coldResponse?.json()).resolves.toMatchObject({
+      error: {
+        safeDetails: {
+          sync_error_code: 'network_error',
+          run_id: started?.[1].refresh_run_id,
+        },
+      },
     });
   });
 

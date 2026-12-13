@@ -462,6 +462,10 @@ Der Wert wird in den getrackten Remote-Profilen für Dev, Staging und Production
 
 Ein nicht finaler Listenstand meldet `availableCount` und `isTotalFinal=false`; `totalCount` fehlt dann bewusst. Pro Typ liefern die Refresh-Metadaten Snapshot-Zustand, Phase, abgeschlossene Page, verfügbare Anzahl, Invalid-Zähler und den letzten Fehler.
 
+Für eine Meldung aus der Inhaltsliste in Loki beim Component `iam-content-list-projection` nach `refresh_run_id` suchen. Die Oberfläche zeigt diese Referenz bei einem unvollständigen oder fehlgeschlagenen Lauf mit Metadaten an. Wenn der Listenabruf mit einem Fehler antwortet, führt die Anfragereferenz zum Ereignis `mainserver_projection_snapshot_unavailable` und von dort zur Lauf-ID, sofern ein Lauf vorlag.
+
+`mainserver_projection_started`, `mainserver_projection_first_page_saved` und `mainserver_projection_completed` unterscheiden Registrierung, erste sichtbare Daten und vollständigen Abschluss. `elapsed_ms` misst ab Beginn des Abgleichsauftrags. `mainserver_projection_incomplete` enthält den Abschlussgrund, die Anzahl geladener und die Anzahl übersprungener Zeilen. Bei einem Fehler helfen `phase`, `page` und `error_code` bei der Eingrenzung. Unbekannte Fehler werden als `internal_error` erfasst. Auf dem normalen Abgleichspfad stehen weder Zugangsdaten noch rohe Mainserver-Antworten in den Diagnoseereignissen.
+
 Rollback-Reihenfolge:
 
 1. `SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED=false` setzen, damit neue Requests vollständige Läufe abwarten.

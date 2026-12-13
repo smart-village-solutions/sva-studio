@@ -51,7 +51,7 @@ export const ContentListPage = ({
   const { state: locationState } = useLocation();
   const returnOrigin = readStudioContentListReturn(locationState);
   const returnEntry = locationState.__TSR_key;
-  const lastFocusedEntry = React.useRef<string | undefined>(undefined);
+  const lastFocusedRow = React.useRef<{ entry: string; link: HTMLElement } | undefined>(undefined);
   const routeSettled = useRouterState({
     select: ({ status, location, resolvedLocation }) =>
       status === 'idle' && location.href === resolvedLocation?.href,
@@ -188,17 +188,28 @@ export const ContentListPage = ({
     [navigate]
   );
   React.useEffect(() => {
-    if (!routeSettled || !returnOrigin || !returnEntry || returnEntry === lastFocusedEntry.current) {
-      return;
-    }
+    if (!routeSettled || !returnOrigin || !returnEntry) return;
+    const previous = lastFocusedRow.current;
+    // Access revalidation can briefly remove the focused row from the DOM.
+    if (previous?.entry === returnEntry && previous.link.isConnected) return;
+
     // The shell focuses the main landmark when the new route commits.
     const frame = globalThis.requestAnimationFrame(() => {
+      const main = document.getElementById('main-content');
+      const active = document.activeElement;
+      if (!main || (active !== document.body && active !== main)) return;
+
       const rowLink = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-content-list-row]')
-      ).find((element) => element.dataset.contentListRow === returnOrigin.rowId);
+        main.querySelectorAll<HTMLElement>('[data-content-list-row]')
+      ).find(
+        (element) =>
+          element.dataset.contentListRow === returnOrigin.rowId && element.getClientRects().length > 0
+      );
       if (!rowLink) return;
       rowLink.focus();
-      if (document.activeElement === rowLink) lastFocusedEntry.current = returnEntry;
+      if (document.activeElement === rowLink) {
+        lastFocusedRow.current = { entry: returnEntry, link: rowLink };
+      }
     });
     return () => globalThis.cancelAnimationFrame(frame);
   }, [registeredContents, returnEntry, returnOrigin, routeSettled]);

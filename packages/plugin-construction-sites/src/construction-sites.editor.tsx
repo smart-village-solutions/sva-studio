@@ -1,21 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  readStudioContentListReturn,
   ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
   StudioFormSummaryErrors,
   StudioLoadingState,
   StudioSaveButton,
-  StudioPersistentFormError,
-  StudioFormSummary,
   MainserverPrincipalControl,
   resolveMainserverPrincipalOptions,
   isMainserverPrincipalReady,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
+import { EditorFeedback } from './construction-sites.editor-feedback.js';
 import type { useConstructionSiteEditor } from './construction-sites.editor-state.js';
 import {
   ConstructionSiteBasisFields,
@@ -29,6 +29,7 @@ type Props = Readonly<{
 }>;
 export function ConstructionSiteEditor({ state: s, principalControl, history }: Props) {
   const pt = usePluginTranslation('construction-sites');
+  const listOrigin = readStudioContentListReturn(useLocation().state);
   const created = !s.id && Boolean(s.record);
   const canSave =
     (s.id ? Boolean(s.record) && s.access.canUpdate : s.access.canCreate) &&
@@ -44,7 +45,8 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
         <Button asChild variant="secondary">
           <Link
             to="/admin/content"
-            search={{ type: 'construction-sites.construction-site', page: 1 }}
+            search={listOrigin?.search ?? { type: 'construction-sites.construction-site', page: 1 }}
+            state={(previous) => ({ ...previous, contentListReturn: listOrigin })}
           >
             {pt('actions.back')}
           </Link>
@@ -77,36 +79,6 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
   );
 }
 
-function EditorFeedback({ s, created }: Readonly<{ s: Props['state']; created: boolean }>) {
-  const pt = usePluginTranslation('construction-sites');
-  return (
-    <>
-      {s.failure ? <StudioPersistentFormError message={pt(s.failure)} /> : null}
-      {s.message === 'messages.saved' ? (
-        <StudioFormSummary kind="success">{pt(s.message)}</StudioFormSummary>
-      ) : s.message ? (
-        <p role="status">{pt(s.message)}</p>
-      ) : null}
-      {s.record?.writeBlockedReason ? <p role="alert">{pt('messages.blocked')}</p> : null}
-      {s.categoryError ? <p role="status">{pt('messages.categoryError')}</p> : null}
-      {s.pending ? (
-        <StudioPersistentFormError
-          message={pt('messages.unknown')}
-          retryLabel={pt('actions.recover')}
-          retryDisabled={s.busy}
-          onRetry={() => void s.recover()}
-        />
-      ) : null}
-      {created && s.record && !s.pending ? (
-        <Button asChild>
-          <Link to="/admin/construction-sites/$id" params={{ id: s.record.id }}>
-            {pt('actions.openSaved')}
-          </Link>
-        </Button>
-      ) : null}
-    </>
-  );
-}
 function EditorPrincipal({
   s,
   created,

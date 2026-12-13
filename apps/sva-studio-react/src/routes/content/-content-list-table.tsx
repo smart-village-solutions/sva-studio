@@ -3,6 +3,7 @@ import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
   StudioDataTable,
+  StudioPagination,
   type MainserverPrincipalControlModel,
   type StudioBulkAction,
 } from '@sva/studio-ui-react';
@@ -62,46 +63,35 @@ const ContentPaginationNav = ({
   const resultEnd = total === 0 ? 0 : resultStart + Math.max(0, currentCount - 1);
 
   return (
-    <nav
-      aria-label={t('content.pagination.ariaLabel')}
-      className="flex flex-col gap-3 text-sm text-muted-foreground lg:flex-row lg:items-center lg:justify-between"
-    >
-      <div className="space-y-1">
-        <p aria-live="polite">
-          {t(
-            isTotalFinal
-              ? 'content.pagination.resultsLabel'
-              : 'content.pagination.partialResultsLabel',
-            { start: resultStart, end: resultEnd, total }
-          )}
-        </p>
-        <p aria-live="polite">
-          {isTotalFinal
-            ? t('content.pagination.pageLabel', { page, total: pageCount })
-            : t('content.pagination.partialPageLabel', { page })}
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={page <= 1}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          {t('content.pagination.previous')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={page >= pageCount}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          {t('content.pagination.next')}
-        </Button>
-      </div>
-    </nav>
+    <StudioPagination
+      page={page}
+      hasNextPage={page < pageCount}
+      ariaLabel={t('content.pagination.ariaLabel')}
+      pageLabel={
+        <>
+          <span className="block">
+            {t(
+              isTotalFinal
+                ? 'content.pagination.resultsLabel'
+                : 'content.pagination.partialResultsLabel',
+              {
+                start: resultStart,
+                end: resultEnd,
+                total,
+              }
+            )}
+          </span>
+          <span className="block">
+            {isTotalFinal
+              ? t('content.pagination.pageLabel', { page, total: pageCount })
+              : t('content.pagination.partialPageLabel', { page })}
+          </span>
+        </>
+      }
+      previousLabel={t('content.pagination.previous')}
+      nextLabel={t('content.pagination.next')}
+      onPageChange={onPageChange}
+    />
   );
 };
 
@@ -140,7 +130,7 @@ const ContentListFilters = ({
         </Label>
         <Input
           id="content-faq-language-filter"
-          className="w-full sm:w-64"
+          className="w-28 max-w-full"
           value={routeState.languageCode ?? ''}
           onChange={(event) =>
             navigateSearch({
@@ -278,8 +268,6 @@ export const ContentListTable = ({
     principalControl,
     returnSearch: serializeRouteState(routeState),
   });
-  const routeSortField = routeState.sort?.field;
-  const routeSortDirection = routeState.sort?.direction;
   return (
     <section className="space-y-3">
       <ContentListTransferResult transfer={transfer} enabled={transferEnabled} />
@@ -290,8 +278,8 @@ export const ContentListTable = ({
           labels: studioDataTableSortingLabels,
           state: [
             {
-              id: resolveContentSortField(routeSortField),
-              desc: (routeSortDirection ?? 'desc') === 'desc',
+              id: resolveContentSortField(routeState.sort?.field),
+              desc: (routeState.sort?.direction ?? 'desc') === 'desc',
             },
           ],
           onChange: ([nextSort]) => {
@@ -329,8 +317,12 @@ export const ContentListTable = ({
         }
         loadingState={t('content.messages.loading')}
         emptyState={
-          !contentsApi.error && !contentAccessApi.error &&
-          <ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />
+          !contentsApi.error &&
+          !contentAccessApi.error && (
+            <ContentProjectionEmptyState
+              isTotalFinal={contentsApi.metadata?.isTotalFinal !== false}
+            />
+          )
         }
         toolbarStart={
           <ContentListTransferActions
@@ -345,14 +337,12 @@ export const ContentListTable = ({
           />
         }
         toolbarCenter={
-          <ContentListFilters
-            routeState={routeState}
-            readableContentTypes={readableContentTypes}
-            navigateSearch={navigateSearch}
-          />
-        }
-        toolbarEnd={
-          <div className="flex items-center gap-2">
+          <>
+            <ContentListFilters
+              routeState={routeState}
+              readableContentTypes={readableContentTypes}
+              navigateSearch={navigateSearch}
+            />
             <Button
               type="button"
               variant="secondary"
@@ -363,16 +353,18 @@ export const ContentListTable = ({
                 ? t('content.sync.refreshing')
                 : t('content.sync.refresh')}
             </Button>
-            {createDisabled ? (
-              <Button type="button" disabled>
-                {tableCreateLabel}
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link to={tableCreatePath}>{tableCreateLabel}</Link>
-              </Button>
-            )}
-          </div>
+          </>
+        }
+        toolbarEnd={
+          createDisabled ? (
+            <Button type="button" disabled>
+              {tableCreateLabel}
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to={tableCreatePath}>{tableCreateLabel}</Link>
+            </Button>
+          )
         }
         footer={
           <ContentListFooter

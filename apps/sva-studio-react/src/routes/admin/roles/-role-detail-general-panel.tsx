@@ -1,3 +1,4 @@
+import { formatEditorDateTime } from '../../../lib/editor-date-time';
 import { Button, StudioSaveButton } from '@sva/studio-ui-react';
 
 import {
@@ -151,7 +152,9 @@ export const RoleGeneralPanel = ({
             />
             <DetailMetaItem
               label={t('admin.roles.detail.sync.lastSyncedAt')}
-              value={role.lastSyncedAt ?? t('admin.roles.detail.sync.notAvailable')}
+              value={
+                formatEditorDateTime(role.lastSyncedAt) ?? t('admin.roles.detail.sync.notAvailable')
+              }
             />
           </dl>
         </CardContent>

@@ -229,44 +229,50 @@ describe('LegalTextDetailPage', () => {
     });
   });
 
-  it('preserves the later DST fallback instant when the published timestamp stays unchanged', async () => {
-    const updateLegalText = vi.fn().mockResolvedValue(true);
-    useLegalTextsMock.mockReturnValue(
-      createState({
-        updateLegalText,
-        legalTexts: [
-          {
-            ...legalTextFixture,
-            status: 'valid',
-            publishedAt: '2026-10-25T01:30:00.000Z',
-          },
-        ],
-      })
-    );
-
-    render(<LegalTextDetailPage legalTextVersionId="legal-1" />);
-
-    await waitFor(() => {
-      expect(
-        (
-          screen.getByLabelText('Veröffentlicht am', {
-            selector: '#legal-text-edit-published',
-          }) as HTMLInputElement
-        ).value
-      ).toBe('25.10.2026');
-    });
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'Änderungen speichern' })[1]!);
-
-    await waitFor(() => {
-      expect(updateLegalText).toHaveBeenCalledWith(
-        'legal-1',
-        expect.objectContaining({
-          publishedAt: '2026-10-25T01:30:00.000Z',
+  it.each([
+    ['2026-10-25T01:30:00.000Z', '2026-10-25T01:30:00.000Z'],
+    ['2026-10-25 01:30:00.123456+00', '2026-10-25T01:30:00.123456+00:00'],
+  ])(
+    'preserves the later DST fallback instant from %s on an unchanged save',
+    async (stored, expected) => {
+      const updateLegalText = vi.fn().mockResolvedValue(true);
+      useLegalTextsMock.mockReturnValue(
+        createState({
+          updateLegalText,
+          legalTexts: [
+            {
+              ...legalTextFixture,
+              status: 'valid',
+              publishedAt: stored,
+            },
+          ],
         })
       );
-    });
-  });
+
+      render(<LegalTextDetailPage legalTextVersionId="legal-1" />);
+
+      await waitFor(() => {
+        expect(
+          (
+            screen.getByLabelText('Veröffentlicht am', {
+              selector: '#legal-text-edit-published',
+            }) as HTMLInputElement
+          ).value
+        ).toBe('25.10.2026');
+      });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Änderungen speichern' })[1]!);
+
+      await waitFor(() => {
+        expect(updateLegalText).toHaveBeenCalledWith(
+          'legal-1',
+          expect.objectContaining({
+            publishedAt: expected,
+          })
+        );
+      });
+    }
+  );
 
   it('renders not-found and mutation error states', async () => {
     useLegalTextsMock.mockReturnValue(

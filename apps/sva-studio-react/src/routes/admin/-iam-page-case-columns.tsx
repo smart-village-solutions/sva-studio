@@ -1,14 +1,10 @@
 import type { IamDsrCaseListItem, IamGovernanceCaseListItem } from '@sva/core';
 
-import { type StudioColumnDef } from '@sva/studio-ui-react';
+import { StudioTableValueAction, type StudioColumnDef } from '@sva/studio-ui-react';
 
 import { t } from '../../i18n';
 
-import {
-  StatusBadge,
-  formatDsrPeople,
-  formatGovernanceActors,
-} from './-iam-page-display';
+import { StatusBadge, formatDsrPeople, formatGovernanceActors } from './-iam-page-display';
 import { formatDateTime } from './-iam-page-shared';
 import {
   formatDsrTitle,
@@ -23,12 +19,9 @@ export const buildGovernanceColumns = (): readonly StudioColumnDef<IamGovernance
     header: t('admin.iam.governance.columns.case'),
     cell: (item) => (
       <div className="space-y-1">
-        <a
-          className="font-semibold text-foreground underline-offset-4 hover:underline"
-          href={`/admin/iam/governance/${item.id}`}
-        >
-          {formatGovernanceTitle(item)}
-        </a>
+        <StudioTableValueAction asChild emphasis="primary">
+          <a href={`/admin/iam/governance/${item.id}`}>{formatGovernanceTitle(item)}</a>
+        </StudioTableValueAction>
         <p className="text-xs text-muted-foreground">{item.summary}</p>
       </div>
     ),
@@ -75,12 +68,9 @@ export const buildDsrColumns = (): readonly StudioColumnDef<IamDsrCaseListItem>[
     header: t('admin.iam.dsr.columns.case'),
     cell: (item) => (
       <div className="space-y-1">
-        <a
-          className="font-semibold text-foreground underline-offset-4 hover:underline"
-          href={`/admin/iam/dsr/${item.id}`}
-        >
-          {formatDsrTitle(item)}
-        </a>
+        <StudioTableValueAction asChild emphasis="primary">
+          <a href={`/admin/iam/dsr/${item.id}`}>{formatDsrTitle(item)}</a>
+        </StudioTableValueAction>
         <p className="text-xs text-muted-foreground">{item.summary}</p>
       </div>
     ),

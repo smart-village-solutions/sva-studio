@@ -45,7 +45,7 @@ const DetailPageActions = ({
     {mode === 'edit' && canDelete ? (
       <Button
         type="button"
-        variant="secondary"
+        variant="destructive"
         disabled={disableActions || deleting}
         onClick={onDelete}
       >

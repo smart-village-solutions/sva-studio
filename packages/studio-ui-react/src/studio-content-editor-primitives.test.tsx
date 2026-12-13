@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StudioDetailCard, StudioPagination } from './studio-content-editor-primitives.js';
+
+afterEach(cleanup);
 
 describe('studio content editor primitives', () => {
   it('renders a semantic detail card with optional actions', () => {
@@ -17,6 +19,28 @@ describe('studio content editor primitives', () => {
     expect(screen.getByRole('heading', { name: 'Bilder' })).toBeTruthy();
     expect(screen.getByText('Medien der Kachel')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeTruthy();
+  });
+
+  it('keeps the live region mounted when the page changes', () => {
+    const pagination = (page: number) => (
+      <StudioPagination
+        page={page}
+        hasNextPage
+        ariaLabel="Seitennavigation"
+        pageLabel={`Seite ${page}`}
+        previousLabel="Zurück"
+        nextLabel="Weiter"
+        onPageChange={vi.fn()}
+      />
+    );
+
+    const { rerender } = render(pagination(1));
+    const liveRegion = screen.getByText('Seite 1').closest('[aria-live="polite"]');
+
+    rerender(pagination(2));
+
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion?.textContent).toBe('Seite 2');
   });
 
   it('navigates within valid pagination bounds', () => {

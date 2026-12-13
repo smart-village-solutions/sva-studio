@@ -3,7 +3,6 @@ import {
   StudioDataTable,
   StudioEmptyState,
   StudioErrorState,
-  StudioLoadingState,
   type StudioColumnDef,
   type StudioDataTableLabels,
 } from '@sva/studio-ui-react';
@@ -150,47 +149,10 @@ const CategoryActions = ({
   </div>
 );
 
-const CategoryTable = (
-  props: Readonly<{
-    rows: readonly CategoryTableRow[];
-    categories: readonly CategoryManagementItem[];
-    can: (action: string) => boolean;
-    pt: Translator;
-    dataTypeLabel: DataTypeCatalog['label'];
-    onEdit: (item: CategoryManagementItem) => void;
-    onCreateChild: (item: CategoryManagementItem) => void;
-    onDelete: (item: CategoryManagementItem) => void;
-  }>
-) => {
-  const categoryById = new Map(props.categories.map((category) => [category.id, category]));
-  return (
-    <StudioDataTable
-      sorting={{ mode: 'disabled' }}
-      ariaLabel={props.pt('table.ariaLabel')}
-      caption={props.pt('table.caption')}
-      labels={labels(props.pt)}
-      data={props.rows}
-      columns={columns(props.pt, props.dataTypeLabel, categoryById)}
-      rowActions={(row) => (
-        <CategoryActions
-          item={categoryById.get(row.id)}
-          can={props.can}
-          pt={props.pt}
-          onEdit={props.onEdit}
-          onCreateChild={props.onCreateChild}
-          onDelete={props.onDelete}
-        />
-      )}
-      emptyState={null}
-      getRowId={(row) => row.id}
-      selectionMode="none"
-    />
-  );
-};
-
 export function CategoriesTableView(
   props: Readonly<{
     loading: boolean;
+    createAction?: React.ReactNode;
     error: string | null;
     rows: readonly CategoryTableRow[];
     categories: readonly CategoryManagementItem[];
@@ -203,22 +165,52 @@ export function CategoriesTableView(
     onDelete: (item: CategoryManagementItem) => void;
   }>
 ) {
-  if (props.loading) return <StudioLoadingState>{props.pt('messages.loading')}</StudioLoadingState>;
-  if (props.error)
-    return (
-      <div className="space-y-3">
-        <StudioErrorState>{props.error}</StudioErrorState>
-        <Button type="button" variant="secondary" onClick={props.onReload}>
-          {props.pt('actions.reload')}
-        </Button>
-      </div>
-    );
-  if (!props.rows.length)
-    return (
-      <StudioEmptyState>
-        <h2 className="text-lg font-medium">{props.pt('empty.title')}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{props.pt('empty.description')}</p>
-      </StudioEmptyState>
-    );
-  return <CategoryTable {...props} />;
+  const categoryById = new Map(props.categories.map((category) => [category.id, category]));
+  const emptyState = props.error ? (
+    <div className="space-y-3">
+      <StudioErrorState>{props.error}</StudioErrorState>
+      <Button type="button" variant="secondary" onClick={props.onReload}>
+        {props.pt('actions.reload')}
+      </Button>
+    </div>
+  ) : (
+    <StudioEmptyState>
+      <h2 className="text-lg font-medium">{props.pt('empty.title')}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{props.pt('empty.description')}</p>
+    </StudioEmptyState>
+  );
+  return (
+    <StudioDataTable
+      sorting={{ mode: 'disabled' }}
+      ariaLabel={props.pt('table.ariaLabel')}
+      caption={props.pt('table.caption')}
+      labels={labels(props.pt)}
+      data={props.error ? [] : props.rows}
+      columns={columns(props.pt, props.dataTypeLabel, categoryById)}
+      rowActions={(row) => (
+        <CategoryActions
+          item={categoryById.get(row.id)}
+          can={props.can}
+          pt={props.pt}
+          onEdit={props.onEdit}
+          onCreateChild={props.onCreateChild}
+          onDelete={props.onDelete}
+        />
+      )}
+      isLoading={props.loading}
+      loadingState={props.pt('messages.loading')}
+      keepToolbarWhileLoading
+      toolbarEnd={props.createAction}
+      emptyState={emptyState}
+      footer={
+        props.loading || props.error ? undefined : (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {props.pt('table.countLabel', { count: props.rows.length })}
+          </p>
+        )
+      }
+      getRowId={(row) => row.id}
+      selectionMode="none"
+    />
+  );
 }

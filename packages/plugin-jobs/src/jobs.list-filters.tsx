@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { usePluginTranslation, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
 import {
@@ -16,6 +17,7 @@ type ListFilterProps = Readonly<{
   filters: Record<string, string>;
   categories: CategoryLookup;
   filter: (key: string, value: string) => void;
+  createAction?: ReactNode;
 }>;
 type CategoryLookup = Readonly<{
   options: readonly { id: string; name: string }[];
@@ -77,6 +79,7 @@ export function ListFilters({
   principalControl,
   principal,
   onPrincipalChange,
+  createAction,
 }: ListFilterProps) {
   const pt = usePluginTranslation('jobs');
   return (
@@ -92,45 +95,48 @@ export function ListFilters({
         readinessByPrincipal={principalControl?.readinessByPrincipal}
         readinessMessage={principalControl?.readinessMessage}
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StudioField id="job-search" label={pt('fields.search')}>
-          <Input
-            id="job-search"
-            type="search"
-            value={filters.search}
-            onChange={(event) => filter('search', event.currentTarget.value)}
+      <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end">
+        <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StudioField id="job-search" label={pt('fields.search')}>
+            <Input
+              id="job-search"
+              type="search"
+              value={filters.search}
+              onChange={(event) => filter('search', event.currentTarget.value)}
+            />
+          </StudioField>
+          <EmploymentTypeFilter
+            value={filters.employmentType}
+            categories={categories}
+            filter={filter}
           />
-        </StudioField>
-        <EmploymentTypeFilter
-          value={filters.employmentType}
-          categories={categories}
-          filter={filter}
-        />
-        <StudioField id="job-visible-filter" label={pt('fields.visible')}>
-          <Select
-            id="job-visible-filter"
-            value={filters.visible}
-            onChange={(event) => filter('visible', event.currentTarget.value)}
-          >
-            <option value="">{pt('fields.allVisibility')}</option>
-            <option value="true">{pt('fields.visibleYes')}</option>
-            <option value="false">{pt('fields.visibleNo')}</option>
-          </Select>
-        </StudioField>
-        <StudioField id="job-temporal-filter" label={pt('fields.state')}>
-          <Select
-            id="job-temporal-filter"
-            value={filters.temporal}
-            onChange={(event) => filter('temporal', event.currentTarget.value)}
-          >
-            <option value="">{pt('fields.allTemporal')}</option>
-            {(['planned', 'ongoing', 'ended', 'incomplete'] as const).map((state) => (
-              <option key={state} value={state}>
-                {pt(`temporal.${state}`)}
-              </option>
-            ))}
-          </Select>
-        </StudioField>
+          <StudioField id="job-visible-filter" label={pt('fields.visible')}>
+            <Select
+              id="job-visible-filter"
+              value={filters.visible}
+              onChange={(event) => filter('visible', event.currentTarget.value)}
+            >
+              <option value="">{pt('fields.allVisibility')}</option>
+              <option value="true">{pt('fields.visibleYes')}</option>
+              <option value="false">{pt('fields.visibleNo')}</option>
+            </Select>
+          </StudioField>
+          <StudioField id="job-temporal-filter" label={pt('fields.state')}>
+            <Select
+              id="job-temporal-filter"
+              value={filters.temporal}
+              onChange={(event) => filter('temporal', event.currentTarget.value)}
+            >
+              <option value="">{pt('fields.allTemporal')}</option>
+              {(['planned', 'ongoing', 'ended', 'incomplete'] as const).map((state) => (
+                <option key={state} value={state}>
+                  {pt(`temporal.${state}`)}
+                </option>
+              ))}
+            </Select>
+          </StudioField>
+        </div>
+        {createAction ? <div className="self-end">{createAction}</div> : null}
       </div>
     </>
   );

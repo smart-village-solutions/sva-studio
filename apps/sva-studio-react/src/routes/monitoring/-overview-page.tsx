@@ -1,9 +1,5 @@
 import type { AuthorizePerformanceRunResult } from '@sva/iam-core';
-import {
-  Button,
-  StudioListPageTemplate,
-  useStudioTableQuery,
-} from '@sva/studio-ui-react';
+import { Button, StudioListPageTemplate, useStudioTableQuery } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import React from 'react';
 
@@ -251,14 +247,6 @@ export const MonitoringOverviewPage = () => {
     <StudioListPageTemplate
       title={t('monitoring.page.title')}
       description={t('monitoring.page.subtitle')}
-      primaryAction={{
-        label: t('monitoring.page.jobsAction'),
-        render: (
-          <Button asChild variant="secondary">
-            <Link to="/monitoring/jobs">{t('monitoring.page.jobsAction')}</Link>
-          </Button>
-        ),
-      }}
     >
       <div className="space-y-6">
         {error ? (

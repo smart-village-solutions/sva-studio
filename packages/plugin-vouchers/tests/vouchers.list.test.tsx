@@ -48,6 +48,7 @@ describe('voucher overview', () => {
   it('filters real API reads, paginates and refreshes usage without a write', async () => {
     render(<VouchersListPage />);
     await screen.findAllByText('Eintritt');
+    expect(screen.getAllByText('01.01.2026').length).toBeGreaterThan(0);
     expect(state.list).toHaveBeenLastCalledWith(
       1,
       '',

@@ -1,3 +1,4 @@
+import { formatEditorDateTime } from '../../../lib/editor-date-time';
 import { Button } from '@sva/studio-ui-react';
 
 import { Alert, AlertDescription } from '../../../components/ui/alert';
@@ -53,7 +54,9 @@ export const RoleSyncPanel = ({
             />
             <DetailMetaItem
               label={t('admin.roles.detail.sync.lastSyncedAt')}
-              value={role.lastSyncedAt ?? t('admin.roles.detail.sync.notAvailable')}
+              value={
+                formatEditorDateTime(role.lastSyncedAt) ?? t('admin.roles.detail.sync.notAvailable')
+              }
             />
             <DetailMetaItem label={t('admin.roles.detail.sync.source')} value={role.managedBy} />
             {role.syncError?.code ? (

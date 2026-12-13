@@ -16,11 +16,10 @@ import {
   emailMonitoringDeliveryColumns,
   type EmailMonitoringTranslate,
 } from './waste-management.email-monitoring.columns.js';
-import { defaultWastePageSize } from './pagination-search-params.js';
-
-export const emailMonitoringPageSize = defaultWastePageSize;
+import { EmailMonitoringPagination } from './waste-management.email-monitoring.controls.js';
 type MonitoringListSearch = {
   page: number;
+  pageSize?: number;
   status?: WasteEmailSubscriptionStatus;
 };
 type TableProps = {
@@ -36,42 +35,7 @@ const tableLabels = (pt: EmailMonitoringTranslate) => ({
   selectAllRows: () => pt('emailMonitoring.select'),
   selectRow: () => pt('emailMonitoring.select'),
 });
-const Pagination = ({
-  page,
-  total,
-  onPage,
-  pt,
-}: {
-  page: number;
-  total: number;
-  onPage: (page: number) => void;
-  pt: EmailMonitoringTranslate;
-}) => {
-  const pages = Math.max(1, Math.ceil(total / emailMonitoringPageSize));
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {pt('emailMonitoring.page', { page, pages, total })}
-      </p>
-      <div className="flex gap-2">
-        <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          {pt('emailMonitoring.previous')}
-        </Button>
-        <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          {pt('emailMonitoring.next')}
-        </Button>
-      </div>
-    </div>
-  );
-};
-export const EmailMonitoringSubscriptionTable = ({
-  pt,
-  data,
-  loading,
-  listSearch,
-  onPage,
-  returnToSubscription,
-}: TableProps & { onPage: (page: number) => void; returnToSubscription?: string }) => {
+const useSubscriptionListFocus = (returnToSubscription: string | undefined, loading: boolean) => {
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const focusedReturn = useRef(false);
@@ -97,6 +61,23 @@ export const EmailMonitoringSubscriptionTable = ({
     observer.observe(table, { attributes: true, attributeFilter: ['data-layout'] });
     return () => observer.disconnect();
   }, [returnToSubscription, loading]);
+  return { heading, section };
+};
+
+export const EmailMonitoringSubscriptionTable = ({
+  pt,
+  data,
+  loading,
+  listSearch,
+  onPage,
+  onPageSize,
+  returnToSubscription,
+}: TableProps & {
+  onPage: (page: number) => void;
+  onPageSize: (pageSize: number) => void;
+  returnToSubscription?: string;
+}) => {
+  const { heading, section } = useSubscriptionListFocus(returnToSubscription, loading);
   return (
     <section ref={section} className="space-y-3">
       <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
@@ -126,7 +107,16 @@ export const EmailMonitoringSubscriptionTable = ({
             </Link>
           </Button>
         )}
-        footer={<Pagination page={listSearch.page} total={data.total} onPage={onPage} pt={pt} />}
+        footer={
+          <EmailMonitoringPagination
+            page={listSearch.page}
+            pageSize={listSearch.pageSize}
+            total={data.total}
+            onPage={onPage}
+            onPageSize={onPageSize}
+            pt={pt}
+          />
+        }
       />
       <p className="max-w-3xl text-sm text-muted-foreground">
         {pt('emailMonitoring.deliverySummaryNotice')}
@@ -138,7 +128,10 @@ export const EmailMonitoringSubscriptionTable = ({
 const EmailMonitoringTechnicalDetails = ({
   subscriptionId,
   pt,
-}: { subscriptionId: string; pt: EmailMonitoringTranslate }) => (
+}: {
+  subscriptionId: string;
+  pt: EmailMonitoringTranslate;
+}) => (
   <details className="text-sm text-muted-foreground">
     <summary className="cursor-pointer font-medium">
       {pt('emailMonitoring.technicalDetails')}
@@ -244,7 +237,7 @@ export const EmailMonitoringDeliveryTable = ({
         getRowId={(row) => row.id}
         emptyState={<p>{pt('emailMonitoring.emptyDeliveries')}</p>}
         footer={
-          <Pagination
+          <EmailMonitoringPagination
             page={deliveryPage}
             total={data.deliveryTotal}
             onPage={onDeliveryPage}

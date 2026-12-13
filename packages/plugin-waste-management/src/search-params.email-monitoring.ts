@@ -1,4 +1,5 @@
 import type { WasteEmailSubscriptionStatus } from '@sva/waste-management-contracts';
+import { normalizePageSize } from './pagination-search-params.js';
 
 export const normalizeWasteEmailMonitoringSearch = (search: Record<string, unknown>) => {
   const { subscriptionId, status } = search;
@@ -18,6 +19,7 @@ export const normalizeWasteEmailMonitoringSearch = (search: Record<string, unkno
         : undefined,
     status: validStatus,
     page: page(search.page),
+    pageSize: search.pageSize === undefined ? undefined : normalizePageSize(search.pageSize),
     deliveryPage: page(search.deliveryPage),
   };
 };

@@ -1,5 +1,17 @@
-import { isCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
-import { DateInput, Input, Select, StudioField } from '@sva/studio-ui-react';
+import {
+  isCalendarDate,
+  usePluginTranslation,
+  type MainserverActingPrincipalType,
+} from '@sva/plugin-sdk';
+import {
+  DateInput,
+  Input,
+  Select,
+  StudioField,
+  MainserverPrincipalControl,
+  resolveMainserverPrincipalOptions,
+  type MainserverPrincipalControlModel,
+} from '@sva/studio-ui-react';
 import { useNavigate } from '@tanstack/react-router';
 
 type CategoryLookup = Readonly<{
@@ -95,4 +107,28 @@ export function listFilters(
       replace: true,
     });
   return { filters, filter };
+}
+
+export function listPrincipal(
+  principalControl: MainserverPrincipalControlModel | undefined,
+  principal: MainserverActingPrincipalType,
+  setPrincipal: (principal: MainserverActingPrincipalType) => void,
+  pt: ReturnType<typeof usePluginTranslation>
+) {
+  return (
+    <MainserverPrincipalControl
+      id="cs-list-principal"
+      label={pt('principal.actAs')}
+      value={principal}
+      onChange={setPrincipal}
+      options={resolveMainserverPrincipalOptions(principalControl, {
+        value: principal,
+        label: pt(`principal.${principal}`),
+      })}
+      contextOptions={principalControl?.contextOptions}
+      onContextChange={principalControl?.onContextChange}
+      readinessByPrincipal={principalControl?.readinessByPrincipal}
+      readinessMessage={principalControl?.readinessMessage}
+    />
+  );
 }

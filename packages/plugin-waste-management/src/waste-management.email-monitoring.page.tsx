@@ -22,10 +22,10 @@ import {
 import {
   EmailMonitoringDeliveryTable,
   EmailMonitoringSubscriptionTable,
-  emailMonitoringPageSize,
 } from './waste-management.email-monitoring.tables.js';
 import type { EmailMonitoringTranslate } from './waste-management.email-monitoring.columns.js';
 import {
+  emailMonitoringPageSize,
   MonitoringControls,
   type EmailMonitoringSelection,
 } from './waste-management.email-monitoring.controls.js';
@@ -41,6 +41,7 @@ const emptyData: WasteEmailMonitoringOverview = {
 const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitoringSearch>) => {
   const [selection, setSelection] = useState<EmailMonitoringSelection>(() => ({
     page: route.page ?? 1,
+    pageSize: route.pageSize ?? emailMonitoringPageSize,
     status: route.status ?? '',
     searchEmail: '',
     refresh: 0,
@@ -53,7 +54,7 @@ const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitori
         subscriptionId: route.subscriptionId,
         view: 'detail' as const,
       }
-    : { page: selection.page, pageSize: emailMonitoringPageSize, deliveryPage: 1 };
+    : { page: selection.page, pageSize: selection.pageSize, deliveryPage: 1 };
   const searchEmail = route.subscriptionId ? '' : selection.searchEmail;
   const status = route.subscriptionId ? '' : selection.status;
   const table = useStudioTableQuery(
@@ -93,7 +94,11 @@ const WasteEmailMonitoringContent = ({
 }) => {
   const navigate = useNavigate();
   const { selection, setSelection, data, error, loading, refetch } = useEmailMonitoring(route);
-  const listSearch = { page: selection.page, status: selection.status || undefined };
+  const listSearch = {
+    page: selection.page,
+    status: selection.status || undefined,
+    ...(selection.pageSize !== emailMonitoringPageSize ? { pageSize: selection.pageSize } : {}),
+  };
   const [lastOpened, setLastOpened] = useState(route.subscriptionId);
   useEffect(() => {
     if (route.subscriptionId) setLastOpened(route.subscriptionId);
@@ -137,6 +142,7 @@ const WasteEmailMonitoringContent = ({
         listSearch={listSearch}
         returnToSubscription={lastOpened}
         onPage={(page) => setSelection({ ...selection, page })}
+        onPageSize={(pageSize) => setSelection({ ...selection, page: 1, pageSize })}
       />
     </div>
   );

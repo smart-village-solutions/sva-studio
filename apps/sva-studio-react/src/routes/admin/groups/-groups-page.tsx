@@ -9,7 +9,7 @@ import { IamRuntimeDiagnosticDetails } from '../../../components/iam-runtime-dia
 import { StudioTableSurface } from '../../../components/StudioTableSurface';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
-import { Button, StudioPageTitle } from '@sva/studio-ui-react';
+import { Button, StudioPageTitle, StudioTableValueAction } from '@sva/studio-ui-react';
 import { Card } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
@@ -247,7 +247,11 @@ export const GroupsPage = () => {
                 >
                   <th scope="row" className="px-3 py-3 text-left font-medium">
                     <div className="space-y-1">
-                      <div>{group.displayName}</div>
+                      <StudioTableValueAction asChild emphasis="primary">
+                        <Link to="/admin/groups/$groupId" params={{ groupId: group.id }}>
+                          {group.displayName}
+                        </Link>
+                      </StudioTableValueAction>
                       <div className="text-xs text-muted-foreground">{group.groupKey}</div>
                       <div className="text-xs text-muted-foreground">
                         {group.description?.trim() || t('admin.groups.labels.noDescription')}
@@ -280,11 +284,6 @@ export const GroupsPage = () => {
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex justify-end gap-2">
-                      <Button asChild type="button" size="sm" variant="secondary">
-                        <Link to="/admin/groups/$groupId" params={{ groupId: group.id }}>
-                          {t('admin.groups.actions.edit')}
-                        </Link>
-                      </Button>
                       {canDeleteGroups ? (
                         <Button
                           type="button"

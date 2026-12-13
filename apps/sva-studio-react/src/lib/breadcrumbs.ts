@@ -5,6 +5,7 @@ import { studioPlugins } from './plugins';
 export type BreadcrumbItem = Readonly<{
   href?: string;
   label: string;
+  search?: { type: 'jobs.job' | 'construction-sites.construction-site'; page: 1 };
 }>;
 
 const normalizePathname = (pathname: string): string => {
@@ -43,5 +44,6 @@ export const resolveBreadcrumbItems = (pathname: string): ReadonlyArray<Breadcru
   return items.map((item, index) => ({
     href: index === items.length - 1 ? undefined : item.href,
     label: item.label,
+    ...(item.search ? { search: item.search } : {}),
   }));
 };

@@ -27,7 +27,7 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
               {item.href && !isLast ? (
                 <Link
                   to={item.href}
-                  search={returnsToStaticPages ? true : contentListReturn?.search}
+                  search={returnsToStaticPages ? true : (contentListReturn?.search ?? item.search)}
                   state={
                     returnsToStaticPages
                       ? (previous) => previous

@@ -31,7 +31,11 @@ const WasteMasterDataLocationFormView = ({
     cities={controller.overview?.cities ?? []}
     streets={controller.overview?.streets ?? []}
     houseNumbers={controller.overview?.houseNumbers ?? []}
-    fractions={controller.locationCoverageFractions}
+    fractions={
+      coverageAssignment
+        ? controller.locationCoverageFractions
+        : (controller.overview?.fractions ?? [])
+    }
     availableTours={controller.availableTours}
     locationTourLinks={controller.overview?.locationTourLinks ?? []}
     saving={controller.saving}

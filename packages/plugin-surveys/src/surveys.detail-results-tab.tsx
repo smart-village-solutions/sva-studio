@@ -46,7 +46,6 @@ const formatPercentage = (value?: number): string =>
   typeof value === 'number' ? `${value.toFixed(1)} %` : '--';
 
 const progressWidth = (value?: number): string => `${Math.max(0, Math.min(100, value ?? 0))}%`;
-
 function SurveyResultsSummaryCard({
   resultData,
   pt,

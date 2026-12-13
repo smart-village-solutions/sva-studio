@@ -114,6 +114,12 @@ Die Kategorien-Fassade ist kein News-spezifischer Spezialfall mehr. Der Host hä
 | `PUT /api/v1/mainserver/categories/$categoryId`     | `categories.update` | `saveCategory`                | Übernimmt die ID nur aus dem Pfad und speichert das vollständige Modell.                                                                                                                                      |
 | `DELETE /api/v1/mainserver/categories/$categoryId`  | `categories.delete` | `deleteCategory`              | Löscht nur ungenutzte Kategorien und liefert andernfalls strukturierte Usage-Zahlen.                                                                                                                          |
 
+Für die vollständige Kategorienverwaltung braucht das tatsächlich verwendete Mainserver-Konto die Rolle **Studio** (`studio`) oder **Admin** (`admin`) im selben Mainserver-Mandanten. Die Mainserver-Rolle **Editor** (`editor`) genügt für `categories(includeInactive: true)` nicht. Die lokalen Studio-Berechtigungen `categories.read`, `categories.create`, `categories.update` und `categories.delete` gelten zusätzlich für die jeweilige Aktion.
+
+Bei `category_management_access_denied` in `/categories` den Request in den Studio- und Mainserver-Logs korrelieren. Ältere Studio-Versionen können eine Mainserver-Ablehnung als `502 graphql_error` mit `Access not permitted!` melden. Beim wirksamen persönlichen oder organisatorischen Mainserver-Konto Rolle und Mandantenzuordnung prüfen. Beim Wechsel bisheriger **Editor**-Konten gilt **Studio** als Zielrolle für die Konten, die tatsächlich die Kategorienverwaltung im Studio benötigen. Danach `/categories` mit dem betroffenen Konto erneut laden und prüfen, ob aktive und inaktive Kategorien angezeigt werden. [Beispielfall MeinQuartier](https://github.com/smart-village-solutions/sva-studio/issues/2516)
+
+Bei diesem Berechtigungsfehler lädt die Kategorienseite separat die bereits erlaubte Liste aktiver Kategorien im selben Kontext und zeigt sie schreibgeschützt an. Die Liste kann auch globale Kategorien enthalten. Allgemeine Lade- und Vertragsfehler bleiben sichtbar. „Erneut laden“ prüft den vollständigen Management-Zugriff erneut.
+
 Die Content-Editoren für Veranstaltungen, News, POIs und generische Inhalte verwenden diese Liste als
 abschließenden Auswahlkatalog. Redakteurinnen und Redakteure können eine oder mehrere vorhandene Kategorien
 durchsuchen, auswählen und wieder entfernen, aber keine Freitext-Kategorie anlegen. Bereits gespeicherte

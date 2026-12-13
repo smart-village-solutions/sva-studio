@@ -11,7 +11,11 @@ import {
 import type { DataTypeCatalog } from './categories.data-types.js';
 import { CategoryDetailsDialog } from './categories.details-dialog.js';
 import type { Translator } from './categories.page-support.js';
-import type { CategoryManagementItem, CategoryTableRow } from './categories.types.js';
+import type {
+  CategoryListItem,
+  CategoryManagementItem,
+  CategoryTableRow,
+} from './categories.types.js';
 
 const labels = (pt: Translator): StudioDataTableLabels => ({
   selectionColumn: pt('fields.actions'),
@@ -21,6 +25,53 @@ const labels = (pt: Translator): StudioDataTableLabels => ({
   selectRow: ({ label }) => label,
   selectMobileRow: ({ label }) => label,
 });
+
+export function ReadOnlyCategoriesView({
+  categories,
+  error,
+  pt,
+  onReload,
+}: Readonly<{
+  categories: readonly CategoryListItem[];
+  error: string | null;
+  pt: Translator;
+  onReload: () => void;
+}>) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <h2 className="text-lg font-medium">{pt('readOnly.title')}</h2>
+        <p className="text-sm text-muted-foreground" role="status">
+          {pt('readOnly.description')}
+        </p>
+        <Button type="button" variant="secondary" onClick={onReload}>
+          {pt('actions.reload')}
+        </Button>
+      </div>
+      {error ? (
+        <StudioErrorState>{error}</StudioErrorState>
+      ) : (
+        <StudioDataTable
+          sorting={{ mode: 'disabled' }}
+          ariaLabel={pt('readOnly.title')}
+          labels={labels(pt)}
+          data={categories}
+          columns={[
+            { id: 'name', header: pt('fields.name'), cell: (category) => category.name },
+            {
+              id: 'parent',
+              header: pt('fields.parent'),
+              cell: (category) => category.parent?.name ?? pt('values.notAvailable'),
+            },
+          ]}
+          emptyState={<StudioEmptyState>{pt('readOnly.empty')}</StudioEmptyState>}
+          getRowId={(category) => category.id}
+          selectionMode="none"
+        />
+      )}
+    </div>
+  );
+}
 
 const columns = (
   pt: Translator,

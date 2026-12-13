@@ -29,6 +29,12 @@ export const categoriesTranslationsDe = {
     createdAt: 'Erstellt am',
     updatedAt: 'Aktualisiert am',
   },
+  readOnly: {
+    title: 'Aktive Kategorien · nur Lesen',
+    description:
+      'Das verbundene Mainserver-Konto ist für die vollständige Kategorienverwaltung nicht berechtigt. Deshalb fehlen inaktive Kategorien und Bearbeitungsaktionen. Lassen Sie die Rolle und die Mandantenzuordnung des Mainserver-Kontos prüfen.',
+    empty: 'Für dieses Konto sind keine aktiven Kategorien verfügbar.',
+  },
   actions: {
     edit: 'Bearbeiten',
     createChild: 'Neue Unterkategorie',

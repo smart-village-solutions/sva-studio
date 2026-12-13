@@ -69,6 +69,19 @@ export const createCategoryService = ({
         ...input,
         document: svaMainserverCategoriesManagementDocument,
         operationName: 'SvaMainserverCategoriesManagement',
+        mapErrorCode: (code, error) => {
+          const legacyDenial =
+            !code &&
+            error?.path?.length === 1 &&
+            error.path[0] === 'categories' &&
+            error.message === 'Access not permitted!';
+          if (code !== 'CATEGORY_MANAGEMENT_ACCESS_DENIED' && !legacyDenial) return undefined;
+          return toSvaMainserverError({
+            code: 'forbidden',
+            message: 'Der Mainserver hat den Zugriff auf die Kategorienverwaltung verweigert.',
+            statusCode: 403,
+          });
+        },
       },
       config
     );

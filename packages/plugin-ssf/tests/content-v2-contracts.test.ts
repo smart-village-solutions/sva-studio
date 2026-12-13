@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import ajvFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,12 +9,22 @@ import {
   ssfInstallationContentV2Schema,
   ssfRuntimeConfigurationV2Schema,
 } from '../src/content-v2-contracts.js';
+import { resolveSsfInstallationContentV2, resolveSsfRuntimeContentV2 } from '../src/content-v2.js';
 import { ssfRecordingSettingsSchema } from '../src/content-v2-recording.js';
 
 const example = (name: string): unknown =>
   JSON.parse(
     readFileSync(new URL(`../../../docs/api/${name}`, import.meta.url), 'utf8')
   ) as unknown;
+
+const schemaValidator = new Ajv2020({ allErrors: true });
+ajvFormats.default(schemaValidator);
+const validateRuntime = schemaValidator.compile(
+  example('ssf-runtime-configuration-v2.schema.json') as object
+);
+const validateInstallation = schemaValidator.compile(
+  example('ssf-installation-content-v2.schema.json') as object
+);
 
 describe('SSF V2 response contracts', () => {
   it('accepts both agreed response examples', () => {
@@ -25,6 +37,34 @@ describe('SSF V2 response contracts', () => {
         example('ssf-runtime-configuration-v2.example.json')
       ).success
     ).toBe(true);
+  });
+
+  it('validates installation and tenant resolver output against the published schemas', () => {
+    const installation = example('ssf-installation-content-v2.example.json') as Record<
+      string,
+      unknown
+    >;
+    delete installation['contractVersion'];
+    delete installation['configurationRevision'];
+    const resolvedInstallation = resolveSsfInstallationContentV2(installation);
+    expect(
+      validateInstallation(resolvedInstallation),
+      JSON.stringify(validateInstallation.errors)
+    ).toBe(true);
+
+    const template = example('ssf-runtime-configuration-v2.example.json') as Record<
+      string,
+      unknown
+    >;
+    delete template['contractVersion'];
+    delete template['configurationRevision'];
+    delete template['tenant'];
+    const resolvedRuntime = resolveSsfRuntimeContentV2({
+      tenant: { id: 'tenant-a', displayName: 'Tenant A', timeZone: 'Europe/Berlin' },
+      template,
+      overrides: { staff: { dashboard: { headline: 'Tenant A dashboard' } } },
+    });
+    expect(validateRuntime(resolvedRuntime), JSON.stringify(validateRuntime.errors)).toBe(true);
   });
 
   it('rejects unsafe links and inconsistent storage policy', () => {
@@ -61,10 +101,7 @@ describe('SSF v2 publisher and wire validation', () => {
     };
     installation.legal.privacyPolicyUrl = url;
 
-    const runtime = example('ssf-runtime-configuration-v2.schema.json') as {
-      $defs: { media: { properties: { url: { pattern: string } } } };
-    };
-    expect(new RegExp(runtime.$defs.media.properties.url.pattern, 'u').test(url)).toBe(accepted);
+    expect(validateInstallation(installation)).toBe(accepted);
     expect(ssfInstallationContentV2Schema.safeParse(installation).success).toBe(accepted);
     expect(ssfRecordingSettingsSchema.safeParse({ timestampAuthorityUrl: url }).success).toBe(
       accepted

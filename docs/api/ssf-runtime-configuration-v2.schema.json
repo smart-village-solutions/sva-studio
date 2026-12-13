@@ -100,7 +100,8 @@
         "timestampAuthorityUrl": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?(?![\\s\\S])",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?$",
+          "not": { "pattern": "\\s" },
           "maxLength": 2048
         },
         "auditRetentionHours": {
@@ -388,7 +389,8 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?(?![\\s\\S])",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#@\\s\\\\]+(?:[/?#][^\\s\\\\]*)?$",
+          "not": { "pattern": "\\s" },
           "maxLength": 2048,
           "description": "Absolute HTTPS URL on a host agreed with SSF, so SSF's content security policy can allow it."
         },

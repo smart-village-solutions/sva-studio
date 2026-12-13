@@ -93,7 +93,13 @@ export const planWasteHazardousImport = async (
 ) => {
   const parsed = parseWasteHazardousImport(source);
   const tours = (await repository.listWasteTours())
-    .filter((tour) => tour.status === 'draft' && !tour.recurrence && !tour.customDates?.length)
+    .filter(
+      (tour) =>
+        tour.status === 'draft' &&
+        (tour.recurrence == null || tour.recurrence === 'custom') &&
+        !tour.customRecurrenceId &&
+        !tour.customDates?.length
+    )
     .map(({ id, name }) => ({ id, name }));
   const preview: WasteHazardousImportPreview = {
     profileId: wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,

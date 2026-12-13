@@ -700,14 +700,21 @@ describe('Schadstoffmobil draft import preview', () => {
     'Dorf alte Schreibweise;22.04.2027;Donnerstag;09:00;Schule',
   );
   const timestamps = { createdAt: '', updatedAt: '' };
-  const draft = { id: 'target', name: 'Schadstoffmobil 2027', status: 'draft' as const, recurrence: null,
+  const draft = { id: 'target', name: 'Schadstoffmobil 2027', status: 'draft' as const, recurrence: 'custom' as const,
     wasteFractionIds: [], ...timestamps };
   const existing = { id: 'keep', tourId: 'target', pickupDate: '2027-04-21',
     note: '14:00 – 14:30 Uhr: Kirche', locationIds: ['location'], ...timestamps };
   const obsolete = { ...existing, id: 'remove', note: 'Alter Halt' };
   const otherYear = { ...existing, id: 'other-year', pickupDate: '2026-04-21' };
   const buildRepository = (assignments = [existing, obsolete, otherYear]) => ({
-    listWasteTours: vi.fn(async () => [draft, { ...draft, id: 'published', status: 'published' as const }]),
+    listWasteTours: vi.fn(async () => [
+      draft,
+      { ...draft, id: 'unscheduled', name: 'Importierter Entwurf', recurrence: null },
+      { ...draft, id: 'published', status: 'published' as const },
+      { ...draft, id: 'weekly', recurrence: 'weekly' as const },
+      { ...draft, id: 'recurring-preset', recurrence: null, customRecurrenceId: 'preset' },
+      { ...draft, id: 'scheduled', customDates: [{ date: '2027-04-21' }] },
+    ]),
     listWasteCities: vi.fn(async () => [{ id: 'city', name: 'Dorf', ...timestamps }]),
     listWasteRegions: vi.fn(async () => []),
     listWasteStreets: vi.fn(async () => [{ id: 'street', cityId: 'city', name: 'Hauptstraße', ...timestamps }]),
@@ -725,7 +732,10 @@ describe('Schadstoffmobil draft import preview', () => {
   it('resolves town-wide locations, asks for unmatched places and rejects an inactive selection', async () => {
     const repository = buildRepository();
     const result = await planWasteHazardousImport(repository, csv, { tourId: 'target', locations: { '4': 'inactive' } });
-    expect(result.preview.tours).toEqual([{ id: 'target', name: 'Schadstoffmobil 2027' }]);
+    expect(result.preview.tours).toEqual([
+      { id: 'target', name: 'Schadstoffmobil 2027' },
+      { id: 'unscheduled', name: 'Importierter Entwurf' },
+    ]);
     expect(result.preview.rows.map((row) => row.locationId)).toEqual(['location', 'location', undefined]);
     expect(result.preview.fingerprint).toBeUndefined();
     const published = await planWasteHazardousImport(repository, csv, { tourId: 'published' });

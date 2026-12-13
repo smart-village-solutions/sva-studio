@@ -43,8 +43,10 @@ vi.mock('../src/waste-management.master-data-location-form-content.js', () => ({
   WasteMasterDataLocationFormContent: ({
     onCancel,
     coverageAssignment,
+    fractions,
   }: {
     onCancel: () => void;
+    fractions: readonly { id: string; name: string }[];
     coverageAssignment?: {
       fractionId: string;
       issues: readonly { gaps: readonly { startDate: string; endDate: string }[] }[];
@@ -52,7 +54,8 @@ vi.mock('../src/waste-management.master-data-location-form-content.js', () => ({
   }) => (
     <>
       <output>
-        {coverageAssignment?.fractionId} {coverageAssignment?.issues[0]?.gaps[0]?.startDate}{' '}
+        {fractions.find(({ id }) => id === coverageAssignment?.fractionId)?.name}{' '}
+        {coverageAssignment?.issues[0]?.gaps[0]?.startDate}{' '}
         {coverageAssignment?.issues[0]?.gaps[0]?.endDate}
       </output>
       <button type="button" onClick={onCancel}>
@@ -76,7 +79,7 @@ const location = {
   updatedAt: timestamp,
 };
 const controller = {
-  overview: { collectionLocations: [location], locationTourLinks: [] },
+  overview: { collectionLocations: [location], locationTourLinks: [], fractions: [] },
   locationCoverageFractions: [
     {
       id: 'paper',
@@ -133,7 +136,7 @@ describe('location coverage edit navigation', () => {
     );
     search = navigate.mock.lastCall?.[0].search;
     rerender(<WasteMasterDataLocationsTabView controller={controller} search={search} />);
-    expect(screen.getByText('paper 2027-01-01 2027-12-31')).toBeTruthy();
+    expect(screen.getByText('Paper 2027-01-01 2027-12-31')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
     ).toBeNull();

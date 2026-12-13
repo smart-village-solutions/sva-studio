@@ -13,7 +13,6 @@ type Principal = { type: 'account' | 'organization'; id: string };
 export type Detail = Variant & {
   content: string;
   fingerprint: string;
-  canEditHtml: boolean;
   canUpdate: boolean;
   canCopy: boolean;
   canTransfer: boolean;

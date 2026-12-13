@@ -10,6 +10,7 @@ const labels = {
   mode: 'Editoransicht',
   visualMode: 'WYSIWYG',
   htmlMode: 'HTML',
+  visualModeUnavailable: 'Die visuelle Ansicht würde den HTML-Code verändern.',
   blockType: 'Textformat',
   bulletList: 'Aufzählung',
   orderedList: 'Nummerierung',
@@ -39,6 +40,7 @@ function ControlledEditor({
   return (
     <RichTextHtmlEditor
       id="integration-editor"
+      describedBy="editor-help"
       value={value}
       preserveMarkup={preserveMarkup}
       disabled={disabled}
@@ -155,15 +157,23 @@ describe('RichTextHtmlEditor integration', () => {
     expect(normalizedHtml).not.toContain('data-unsupported');
   });
 
-  it('displays existing markup that the editor cannot preserve as read-only source', () => {
+  it('displays existing markup that the editor cannot preserve as editable source', () => {
     const initialValue = '<h1>Bestehende Überschrift</h1>';
     const onChange = vi.fn();
     render(<ControlledEditor preserveMarkup initialValue={initialValue} onChange={onChange} />);
 
     const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'HTML' });
     expect(source.value).toBe(initialValue);
-    expect(source.readOnly).toBe(true);
+    expect(source.readOnly).toBe(false);
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toBe(labels.visualModeUnavailable);
+    expect(source.getAttribute('aria-describedby')).toBe(`editor-help ${notice.id}`);
     expect(onChange).not.toHaveBeenCalled();
+    const raw = '<h1>Bearbeitet&nbsp;</h1>';
+    fireEvent.change(source, { target: { value: raw } });
+    fireEvent.blur(source);
+    expect(source.value).toBe(raw);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(raw);
   });
 
   it('keeps the HTML draft when switching to WYSIWYG would discard markup', async () => {
@@ -181,6 +191,7 @@ describe('RichTextHtmlEditor integration', () => {
     expect(screen.getByRole('textbox', { name: 'HTML' })).toBe(source);
     expect(source.value).toBe(draft);
     expect(source.readOnly).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'HTML' }).disabled).toBe(true);
     expect(onChange).toHaveBeenLastCalledWith(draft);
 
     const supportedDraft = '<p>Neuer Absatz</p>';
@@ -188,6 +199,7 @@ describe('RichTextHtmlEditor integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
 
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'HTML' })).toBeNull());
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByRole('textbox').querySelector('p')?.textContent).toBe('Neuer Absatz');
     expect(onChange).toHaveBeenLastCalledWith(supportedDraft);
   });
@@ -198,5 +210,21 @@ describe('RichTextHtmlEditor integration', () => {
     const editor = screen.getByRole('textbox');
     expect(editor.textContent).toBe('Alpha Beta');
     expect(editor.getAttribute('contenteditable')).toBe('false');
+  });
+
+  it('keeps legacy list text editable without adding paragraphs on open', () => {
+    const onChange = vi.fn();
+    render(
+      <ControlledEditor
+        preserveMarkup
+        initialValue="<ul><li>Eintrag<br />Weiterer Text</li></ul><p>Ende</p>"
+        onChange={onChange}
+      />
+    );
+
+    const editor = screen.getByRole('textbox');
+    expect(editor.getAttribute('contenteditable')).toBe('true');
+    expect(editor.querySelector('li > p')?.textContent).toBe('EintragWeiterer Text');
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

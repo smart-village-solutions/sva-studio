@@ -65,6 +65,8 @@ export const englishStaticPagesTranslations = {
       redo: 'Redo',
       link: 'Link',
       linkPrompt: 'Enter the link address',
+      visualUnavailable:
+        'The visual editor would change parts of this HTML. Studio shows the source instead. The visual editor becomes available again once the code is compatible.',
     },
     switch: {
       title: 'This variant has unpublished changes.',
@@ -92,7 +94,8 @@ export const englishStaticPagesTranslations = {
       reconciliation:
         'Confirmed in Mainserver. Studio could not save the ownership assignment or history entry.',
       conflict: 'Mainserver data changed or this variant already exists.',
-      unsupported: 'The existing page contains a key or HTML that the editor would alter on save.',
+      unsupported:
+        'The page was not published. Studio would have to remove or rewrite parts of the HTML. Check the elements and attributes in the source editor and try again.',
       missing: 'This variant is no longer available in Mainserver.',
       unconfirmed: 'The outcome is unconfirmed. Verify Mainserver before attempting another write.',
     },

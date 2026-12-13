@@ -71,12 +71,35 @@ it('keeps the visual editor open after publishing a line break and a link', asyn
   expect(update).toHaveBeenCalledTimes(2);
 });
 
-it('keeps content that the visual schema would flatten in read-only source mode', async () => {
+it('shows editable source and explains why visual editing is unavailable', async () => {
   const update = vi.fn();
   const source = '<div><p>Bestand</p></div>';
   render(<Editor value={source} setValue={update} disabled={false} pt={(key) => key} />);
-  await waitFor(() => expect(screen.getByDisplayValue(source)).toHaveProperty('readOnly', true));
+  await waitFor(() => expect(screen.getByDisplayValue(source)).toHaveProperty('readOnly', false));
+  expect(screen.getByRole('status').textContent).toBe('static-pages.editor.visualUnavailable');
   expect(update).not.toHaveBeenCalled();
+  const edited = '<div><p>Bearbeitet&nbsp;</p></div>';
+  const input = screen.getByDisplayValue(source);
+  fireEvent.change(input, { target: { value: edited } });
+  fireEvent.blur(input);
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(update).toHaveBeenLastCalledWith(edited);
+});
+
+it('allows editing legacy lists with bare text and line breaks in visual mode', async () => {
+  const update = vi.fn();
+  const source =
+    '<h2>Hinweis\u00a0</h2><ul><li>Eintrag\u00a0<br />\u00a0</li><li>Weiterer Eintrag</li></ul><p><br />Abschluss</p>';
+  render(<Editor value={source} setValue={update} disabled={false} pt={(key) => key} />);
+  const element = await screen.findByRole('textbox', { name: 'fields.body' });
+  await waitFor(() => expect(element.getAttribute('contenteditable')).toBe('true'));
+  expect(update).not.toHaveBeenCalled();
+
+  const tiptap = (
+    element as HTMLElement & { editor: { commands: { setContent: (value: string) => boolean } } }
+  ).editor;
+  act(() => tiptap.commands.setContent(source.replace('Weiterer Eintrag', 'Neuer Eintrag')));
+  expect(update).toHaveBeenLastCalledWith(expect.stringContaining('<li><p>Neuer Eintrag</p></li>'));
 });
 
 it('continues editing an HTML draft when the visual schema cannot represent it', async () => {

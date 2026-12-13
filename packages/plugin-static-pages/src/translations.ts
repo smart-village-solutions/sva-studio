@@ -70,6 +70,8 @@ export const translations = {
         redo: 'Wiederholen',
         link: 'Link',
         linkPrompt: 'Linkadresse eingeben',
+        visualUnavailable:
+          'Die visuelle Ansicht würde Teile dieses HTML-Codes verändern. Studio zeigt deshalb den Quelltext. Sobald der Code kompatibel ist, lässt sich die visuelle Ansicht wieder öffnen.',
       },
       switch: {
         title: 'Für diese Variante gibt es unveröffentlichte Änderungen.',
@@ -98,7 +100,7 @@ export const translations = {
           'Im Mainserver bestätigt. Studio konnte die Zuordnung oder den Eintrag in der Historie nicht speichern.',
         conflict: 'Der Mainserver-Bestand hat sich geändert oder diese Variante besteht bereits.',
         unsupported:
-          'Die vorhandene Seite enthält einen Schlüssel oder HTML, den der Editor beim Speichern verändern würde.',
+          'Die Seite wurde nicht veröffentlicht. Studio müsste Teile des HTML-Codes entfernen oder umschreiben. Prüfe im HTML-Editor die Elemente und Attribute und versuche es erneut.',
         missing: 'Diese Variante ist im Mainserver nicht mehr vorhanden.',
         unconfirmed:
           'Der Ausgang ist ungeklärt. Prüfe den Mainserver-Stand vor einem weiteren Schreibversuch.',

@@ -58,7 +58,6 @@ export const RichTextHtmlEditor = ({
   const [roundTrip, setRoundTrip] = React.useState<{ content: string; safe: boolean }>();
   const [htmlDraft, setHtmlDraft] = React.useState(normalizedValue);
   const lastHtmlDraftEmission = React.useRef<string | null>(null);
-  const sourceDraftValue = React.useRef<string | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled && (!preserveMarkup || (roundTrip?.content === value && roundTrip.safe)),
@@ -116,12 +115,8 @@ export const RichTextHtmlEditor = ({
       editor.commands.setContent(normalizedValue, { emitUpdate: false });
     }
     if (preserveMarkup) {
-      const fromSourceDraft = (lastHtmlDraftEmission.current ?? sourceDraftValue.current) === value;
-      sourceDraftValue.current = fromSourceDraft ? value : null;
       const safe =
-        fromSourceDraft ||
-        value === '' ||
-        hasSameEditorMarkup(sanitizeAndNormalizeHtml(editor.getHTML()), value);
+        value === '' || hasSameEditorMarkup(sanitizeAndNormalizeHtml(editor.getHTML()), value);
       editor.setEditable(!disabled && safe, false);
       setRoundTrip({ content: value, safe });
     }
@@ -187,12 +182,12 @@ export const RichTextHtmlEditor = ({
 
   const showVisualMode = React.useCallback(() => {
     if (!editor || protectedSource) return;
-
-    const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
-    editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
-    const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
-    if (preserveMarkup && !hasSameEditorMarkup(normalizedHtml, sanitizedDraft)) return;
-    if (!hasSameEditorMarkup(normalizedHtml, value, preserveMarkup)) onChange(normalizedHtml);
+    if (!preserveMarkup) {
+      const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
+      editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
+      const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
+      if (normalizedHtml !== value) onChange(normalizedHtml);
+    }
     setMode('visual');
   }, [
     editor,
@@ -224,6 +219,7 @@ export const RichTextHtmlEditor = ({
         editor={editor}
         mode={visibleMode}
         disabled={disabled || protectedSource}
+        visualModeDisabled={protectedSource}
         blockTypeOptions={blockTypeOptions}
         toolbarLabels={toolbarLabels}
         activeFormat={activeFormat}
@@ -239,13 +235,18 @@ export const RichTextHtmlEditor = ({
           id={id}
           labelId={labelId}
           describedBy={describedBy}
+          visualUnavailable={protectedSource && roundTrip?.content === value}
           ariaInvalid={ariaInvalid}
-          disabled={disabled || protectedSource}
+          disabled={disabled}
+          preserveSource={preserveMarkup}
           value={value}
-          htmlDraft={protectedSource ? value : htmlDraft}
+          htmlDraft={preserveMarkup ? value : htmlDraft}
           setHtmlDraft={setHtmlDraft}
           lastHtmlDraftEmission={lastHtmlDraftEmission}
-          onChange={onChange}
+          onChange={(next) => {
+            if (preserveMarkup) setMode('html');
+            onChange(next);
+          }}
           sanitizeAndNormalizeHtml={sanitizeAndNormalizeHtml}
           toolbarLabels={toolbarLabels}
         />

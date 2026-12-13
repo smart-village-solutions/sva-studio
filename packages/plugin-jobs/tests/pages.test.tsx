@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StudioTableQueryProvider } from '@sva/studio-ui-react';
+import { ContentOwnershipSlotsProvider, StudioTableQueryProvider } from '@sva/studio-ui-react';
 import { publishSessionAccessSnapshot, registerPluginTranslationResolver } from '@sva/plugin-sdk';
 import { JobsCreatePage, JobsEditPage } from '../src/jobs.pages.js';
 import { JobsListPage } from '../src/jobs.list.js';
@@ -113,6 +113,20 @@ beforeEach(() => {
     data: [record],
     pagination: { page: 1, pageSize: 25, total: 1, hasNextPage: false },
   });
+});
+
+it('renders the shared host ownership panel in the existing content basis tab', async () => {
+  render(
+    <ContentOwnershipSlotsProvider value={{ panel: <p>Host-Inhaber</p> }}>
+      <JobsEditPage />
+    </ContentOwnershipSlotsProvider>
+  );
+
+  const panel = await screen.findByText('Host-Inhaber');
+  expect(within(screen.getByRole('tabpanel', { name: 'Basis' })).getByText('Host-Inhaber')).toBe(
+    panel
+  );
+  expect(panel.closest('fieldset[disabled]')).toBeNull();
 });
 
 describe('Job list and history journeys', () => {

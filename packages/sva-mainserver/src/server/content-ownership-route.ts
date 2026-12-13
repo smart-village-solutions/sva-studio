@@ -222,7 +222,7 @@ const dispatchAuthenticated = async (
       'Dieser Inhaltstyp unterstützt noch keinen Transfer.'
     );
   }
-  const actor = await resolveOwnershipRouteActor(request, ctx);
+  const actor = await resolveOwnershipRouteActor(request, ctx, contentType);
   if (isResponse(actor)) {
     return route.operation === 'transfer' ? withMutationNotApplied(actor) : actor;
   }

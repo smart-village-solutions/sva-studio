@@ -1,4 +1,15 @@
-import { resolveActorInfo, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import {
+  readConfiguredPluginTenantAccess,
+  resolveActorInfo,
+  type AuthenticatedRequestContext,
+} from '@sva/auth-runtime/server';
+
+import {
+  CONSTRUCTION_SITES_TYPE,
+  CONSTRUCTION_SITES_GENERIC_TYPE,
+} from './construction-sites-contract.js';
+import { errorJson } from './content-route-core.js';
+import { JOBS_TYPE } from './jobs-contract.js';
 
 import {
   resolveMainserverMutationActor,
@@ -88,10 +99,16 @@ export type OwnershipTransferAudit = Readonly<{
 
 export const resolveOwnershipRouteActor = async (
   request: Request,
-  ctx: AuthenticatedRequestContext
+  ctx: AuthenticatedRequestContext,
+  contentType: ContentOwnershipRouteMatch['contentType']
 ): Promise<MainserverMutationActor | Response> => {
   const resolution = await resolveActorInfo(request, ctx, { requireActorMembership: true });
   if ('error' in resolution) return resolution.error;
+  if (contentType === JOBS_TYPE || contentType === CONSTRUCTION_SITES_TYPE) {
+    const moduleId = contentType === JOBS_TYPE ? 'jobs' : 'construction-sites';
+    const access = await readConfiguredPluginTenantAccess(resolution.actor.instanceId, moduleId);
+    if (!access.allowed) return errorJson(403, 'forbidden', 'forbidden');
+  }
   return resolveMainserverMutationActor({
     request,
     ctx,
@@ -139,18 +156,21 @@ export const loadOwnershipItem = async (
   }
 };
 
-/**
- * A GenericItem matches only the content type its generic type is registered to. Items on
- * dedicated routes (jobs, vouchers) never match: those types do not support transfer.
- */
+/** Match the registered editorial type while keeping dedicated content off the generic fallback. */
 export const matchesOwnershipContentType = (
   route: Pick<SupportedContentOwnershipRouteMatch, 'contentType' | 'genericTypeOwnership'>,
   item: Awaited<ReturnType<typeof loadOwnershipItem>>
 ): boolean => {
   if (item === undefined) return false;
   if (!isSvaMainserverGenericItemProjectionContentType(route.contentType)) return true;
-  if (!('genericType' in item)) return true;
-  if (isDedicatedRouteGenericType(item.genericType)) return false;
+  if (!('genericType' in item)) return false;
+  if (
+    route.contentType === 'generic-items.generic-item' &&
+    (isDedicatedRouteGenericType(item.genericType) ||
+      item.genericType === CONSTRUCTION_SITES_GENERIC_TYPE)
+  ) {
+    return false;
+  }
   return (
     resolveGenericItemContentType(item.genericType, route.genericTypeOwnership) ===
     route.contentType

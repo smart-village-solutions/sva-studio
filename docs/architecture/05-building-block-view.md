@@ -983,7 +983,7 @@ Details stehen unter [Kontextbezogene Anwenderdokumentation](./contextual-user-d
 
 - `@sva/core` besitzt Action, Capability und typisierte Principal-/Zielverträge.
 - `@sva/auth-runtime` besitzt lokalen atomaren Transfer, Zielkatalog, die tenantgebundene Keycloak-Suche nach persönlichen Zielaccounts, Mainserver-Zielauflösung, Lock und Journalanreicherung. Keycloak-Suchergebnisse werden dort mit aktiven, nicht technischen lokalen Account-Projektionen derselben Instanz geschnitten.
-- `@sva/sva-mainserver` besitzt typspezifische Pre-Reads, Provider-Write, Ergebnisvalidierung und Reconciliation.
+- `@sva/sva-mainserver` besitzt typspezifische Pre-Reads, Provider-Write, Ergebnisvalidierung und Reconciliation. Baustellen und Stellenanzeigen verwenden unter ihrem registrierten Fachtyp denselben Mainserver-Transfer für eigenständige GenericItems.
 - `@sva/studio-ui-react` besitzt das gemeinsame Inhaberpanel sowie Editor- und Save-Slots; Plugins enthalten keine eigene Zielauflösung.
 
 ### Ergänzung 2026-08: gemeinsame Editor-Primitiven

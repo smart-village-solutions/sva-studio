@@ -262,6 +262,12 @@ vi.mock('../lib/plugins', async () => {
         ['surveysEditor', 'SurveyCreatePage'],
       ],
     ],
+    [
+      'jobs',
+      'jobs.job',
+      { JobsEditPage: () => <div data-testid="jobs-edit-page" /> },
+      [['jobsDetail', 'JobsEditPage']],
+    ],
   ] as const;
   const studioPlugins = entries.map(([id, contentType, pages, views]) => ({
     id,
@@ -326,7 +332,10 @@ vi.mock('../lib/plugins', async () => {
         },
         contentUi: {
           contentType: 'construction-sites.construction-site',
-          bindings: { list: { bindingKey: 'constructionSitesList' } },
+          bindings: {
+            list: { bindingKey: 'constructionSitesList' },
+            detail: { bindingKey: 'constructionSitesDetail' },
+          },
           hostContentList: { usePluginListView: true },
         },
       },
@@ -339,6 +348,10 @@ vi.mock('../lib/plugins', async () => {
         }: {
           principalControl?: MainserverPrincipalControlModel;
         }) => <div data-testid="construction-list-principal">{principalControl?.value}</div>,
+      },
+      {
+        bindingKey: 'constructionSitesDetail',
+        component: () => <div data-testid="construction-sites-edit-page" />,
       },
     ],
   } as never);
@@ -1507,41 +1520,49 @@ describe('appRouteBindings', () => {
     expect(screen.getByText('Resource principal loading').classList.contains('sr-only')).toBe(true);
   });
 
-  it('enables the ownership panel only after server-side transfer authorization', async () => {
-    routeState.authUser = { id: 'user-1', instanceId: 'de-musterhausen' };
-    routeState.params = { id: 'content-1' };
-    routeState.enabledMainserverMutationActions = ['content.transferOwnership'];
-    routeState.requestMainserverJson
-      .mockResolvedValueOnce({
-        data: { dataProvider: { id: 'provider-1', name: 'Frischer DataProvider' } },
-      })
-      .mockResolvedValueOnce({
-        data: { canTransfer: true },
-        currentOwner: {
-          principal: { type: 'account', id: 'account-1' },
-          principalResolution: 'resolved',
-          displayName: 'Aktueller Account',
-        },
+  it.each([
+    ['newsDetail', 'news.article'],
+    ['jobsDetail', 'jobs.job'],
+    ['constructionSitesDetail', 'construction-sites.construction-site'],
+  ] as const)(
+    'enables the %s ownership panel only after server-side transfer authorization',
+    async (binding, contentType) => {
+      routeState.authUser = { id: 'user-1', instanceId: 'de-musterhausen' };
+      routeState.params = { id: 'content-1' };
+      routeState.enabledMainserverMutationActions = ['content.transferOwnership'];
+      routeState.requestMainserverJson
+        .mockResolvedValueOnce({
+          data: { dataProvider: { id: 'provider-1', name: 'Frischer DataProvider' } },
+        })
+        .mockResolvedValueOnce({
+          data: { canTransfer: true },
+          currentOwner: {
+            principal: { type: 'account', id: 'account-1' },
+            principalResolution: 'resolved',
+            displayName: 'Aktueller Account',
+          },
+        });
+
+      const { appRouteBindings } = await import('./app-route-bindings');
+      const Page = appRouteBindings[binding];
+      render(<Page />);
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('content-ownership-panel').getAttribute('data-can-transfer')
+        ).toBe('true');
       });
-
-    const { appRouteBindings } = await import('./app-route-bindings');
-    render(<appRouteBindings.newsDetail />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('content-ownership-panel').getAttribute('data-can-transfer')).toBe(
-        'true'
+      expect(screen.getByTestId('content-ownership-panel').textContent).toBe('Aktueller Account');
+      expect(
+        screen.getByTestId('content-ownership-panel').getAttribute('data-principal-resolution')
+      ).toBe('resolved');
+      expect(routeState.requestMainserverJson).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: `/api/v1/mainserver/content-ownership/${contentType}/content-1/authorization`,
+        })
       );
-    });
-    expect(screen.getByTestId('content-ownership-panel').textContent).toBe('Aktueller Account');
-    expect(
-      screen.getByTestId('content-ownership-panel').getAttribute('data-principal-resolution')
-    ).toBe('resolved');
-    expect(routeState.requestMainserverJson).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: '/api/v1/mainserver/content-ownership/news.article/content-1/authorization',
-      })
-    );
-  });
+    }
+  );
 
   it('keeps server transfer authorization independent from delayed capability loading', async () => {
     routeState.authUser = { id: 'user-1', instanceId: 'de-musterhausen' };

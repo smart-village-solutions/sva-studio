@@ -44,13 +44,14 @@ Studio zeigt das Ergebnis je Inhalt an. **Im Abgleich** umfasst unbestätigte Tr
 
 ## Unterstützte Typen
 
-| Typ                                             | Anzeige im Studio | Transfer im Studio |
-| ----------------------------------------------- | ----------------- | ------------------ |
-| News, Veranstaltungen, POIs                     | Ja                | Ja                 |
-| Root-GenericItems, FAQ, Cockpit Cards, Projekte | Ja                | Ja                 |
-| Touren                                          | Kein Editor       | Nein               |
-| Surveys                                         | Ja                | Nein               |
-| Legacy SurveyPolls und Batch-Importe            | Nein              | Nein               |
+| Inhaltstyp | Inhaberübertragung im Studio |
+| --- | --- |
+| Nachrichten, Veranstaltungen, Orte | Über den gemeinsamen Mainserver-Transfer |
+| Eigenständige GenericItems, FAQ, Cockpit-Karten, Projekte, Baustellen, Stellenanzeigen | Über den gemeinsamen Mainserver-Transfer unter dem registrierten Fachtyp |
+| Gutscheine | Gemeinsam mit dem übertragbaren Einlöseort. Gemischte Inhaber blockieren den gemeinsamen Transfer. |
+| Touren und Umfragen | Sobald die dedizierte Mainserver-Mutation den jeweiligen Ressourcentyp unterstützt |
+| Statische Seiten | Über die Studio-Zuordnung für die gesamte Variantenfamilie |
+| Legacy SurveyPolls und Batch-Importe | Kein redaktioneller Studio-Transfer |
 
 Die Konflikt-Changes `add-mainserver-user-conflict-reconciliation` und `auto-reconcile-deleted-user-data-provider-conflicts` pflegen Principal- und DataProvider-Bindungen. Sie übernehmen keine Content-Transfersemantik. Der Transfer konsumiert ausschließlich deren eindeutiges, aktuelles Binding-Ergebnis; eine noch fehlende Zielbindung darf er vor dem Write über denselben authentifizierten Beobachtungsvertrag erzeugen.
 

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
   StudioFormSummaryErrors,
@@ -180,9 +181,12 @@ function EditorPanels({
     </fieldset>
   );
   const basis = (
-    <fieldset disabled={disabled} className="min-w-0 space-y-6">
-      <ConstructionSiteBasisFields {...fields} />
-    </fieldset>
+    <div className="space-y-6">
+      {s.id && s.record ? <ContentOwnershipPanelSlot /> : null}
+      <fieldset disabled={disabled} className="min-w-0 space-y-6">
+        <ConstructionSiteBasisFields {...fields} />
+      </fieldset>
+    </div>
   );
   const tabs = [
     { id: 'basis' as const, label: pt('tabs.basis'), icon: 'basis' as const, panel: basis },

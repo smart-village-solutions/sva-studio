@@ -29,6 +29,7 @@ export const wasteEmailMonitoringTranslationsDE = {
     backToSubscriptions: 'Zurück zu den E-Mail-Abos',
     previous: 'Vorherige Seite',
     next: 'Nächste Seite',
+    pageSizeLabel: 'Einträge pro Seite',
     pageSize: '{{count}} Einträge pro Seite',
     pagination: 'Seitennavigation',
     page: 'Seite {{page}} von {{pages}} · Gesamt: {{total}}',

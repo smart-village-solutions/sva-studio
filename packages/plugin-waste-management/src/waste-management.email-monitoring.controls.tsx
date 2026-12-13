@@ -10,6 +10,7 @@ import { WastePanelTableTopBar } from './waste-management.table-frame.js';
 
 export type EmailMonitoringSelection = {
   page: number;
+  pageSize: number;
   status: WasteEmailSubscriptionStatus | '';
   searchEmail: string;
   refresh: number;

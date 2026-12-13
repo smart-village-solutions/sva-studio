@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import {
   Button,
+  Select,
   StudioDataTable,
   StudioErrorState,
+  StudioField,
   StudioLoadingState,
   StudioPagination,
 } from '@sva/studio-ui-react';
@@ -22,6 +24,7 @@ import { defaultWastePageSize } from './pagination-search-params.js';
 export const emailMonitoringPageSize = defaultWastePageSize;
 type MonitoringListSearch = {
   page: number;
+  pageSize?: number;
   status?: WasteEmailSubscriptionStatus;
 };
 type TableProps = {
@@ -41,19 +44,40 @@ const Pagination = ({
   page,
   total,
   onPage,
+  pageSize = emailMonitoringPageSize,
+  onPageSize,
   pt,
 }: {
   page: number;
   total: number;
   onPage: (page: number) => void;
+  pageSize?: number;
+  onPageSize?: (pageSize: number) => void;
   pt: EmailMonitoringTranslate;
 }) => {
-  const pages = Math.max(1, Math.ceil(total / emailMonitoringPageSize));
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pageSizeId = useId();
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <p className="text-sm text-muted-foreground">
-        {pt('emailMonitoring.pageSize', { count: emailMonitoringPageSize })}
-      </p>
+      {onPageSize ? (
+        <StudioField id={pageSizeId} label={pt('emailMonitoring.pageSizeLabel')}>
+          <Select
+            id={pageSizeId}
+            value={String(pageSize)}
+            onChange={(event) => onPageSize(Number(event.currentTarget.value))}
+          >
+            {[10, 25, 50, 100].map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </Select>
+        </StudioField>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {pt('emailMonitoring.pageSize', { count: pageSize })}
+        </p>
+      )}
       <StudioPagination
         page={page}
         hasNextPage={page < pages}
@@ -72,8 +96,13 @@ export const EmailMonitoringSubscriptionTable = ({
   loading,
   listSearch,
   onPage,
+  onPageSize,
   returnToSubscription,
-}: TableProps & { onPage: (page: number) => void; returnToSubscription?: string }) => {
+}: TableProps & {
+  onPage: (page: number) => void;
+  onPageSize: (pageSize: number) => void;
+  returnToSubscription?: string;
+}) => {
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const focusedReturn = useRef(false);
@@ -128,7 +157,16 @@ export const EmailMonitoringSubscriptionTable = ({
             </Link>
           </Button>
         )}
-        footer={<Pagination page={listSearch.page} total={data.total} onPage={onPage} pt={pt} />}
+        footer={
+          <Pagination
+            page={listSearch.page}
+            pageSize={listSearch.pageSize}
+            total={data.total}
+            onPage={onPage}
+            onPageSize={onPageSize}
+            pt={pt}
+          />
+        }
       />
       <p className="max-w-3xl text-sm text-muted-foreground">
         {pt('emailMonitoring.deliverySummaryNotice')}

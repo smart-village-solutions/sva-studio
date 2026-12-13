@@ -214,6 +214,22 @@ describe('email monitoring page', () => {
     expect(screen.getByRole('heading', { name: 'emailMonitoring.subscriptions' })).toBe(heading);
     expect(screen.queryByText('emailMonitoring.loading')).toBeNull();
   });
+  it('refetches subscriptions with the selected page size from the first page', async () => {
+    allow([wasteEmailMonitoringPermission]);
+    render(<WasteEmailMonitoringPage />);
+    await screen.findAllByText(subscription.maskedEmail);
+    fireEvent.change(screen.getByRole('combobox', { name: 'emailMonitoring.pageSizeLabel' }), {
+      target: { value: '25' },
+    });
+    await waitFor(() =>
+      expect(getWasteEmailMonitoring).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 25,
+        deliveryPage: 1,
+      })
+    );
+  });
+
   it('submits the full address in search mode and restores the regular list when cleared', async () => {
     const address = 'Rédaktion@example.invalid';
     const matched = { ...subscription, maskedEmail: 'r******n@e********d' };

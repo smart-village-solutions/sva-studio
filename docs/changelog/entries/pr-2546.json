@@ -24,7 +24,7 @@
     },
     "waste-management": {
       "version": "0.0.8",
-      "body": "Listenreiter im Abfallkalender haben eine Überschrift und eine kurze Beschreibung. Die E-Mail-Abos und der Versand verwenden die Studio-Seitennavigation."
+      "body": "Listenreiter im Abfallkalender haben eine Überschrift und eine kurze Beschreibung. Die E-Mail-Abos und der Versand verwenden die Studio-Seitennavigation. Für die Aboliste können Sie die Einträge pro Seite wählen."
     }
   }
 }

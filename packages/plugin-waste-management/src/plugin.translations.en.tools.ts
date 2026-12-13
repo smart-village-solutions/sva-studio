@@ -1,3 +1,4 @@
+import { wasteHazardousImportTranslationsEN } from './plugin.translations.hazardous-import.js';
 import { createWasteManagementToolsTranslations } from './plugin.translations.shared.sections.js';
 import {
   wasteManagementJobPhasesEN,
@@ -27,6 +28,7 @@ export const wasteManagementPluginTranslationsENTools = createWasteManagementToo
       'Email subscriptions, recipient addresses, consent, tokens, and outbox data are never exported.',
   },
   imports: {
+    hazardous: wasteHazardousImportTranslationsEN,
     title: 'Imports',
     description: 'Import waste data step by step and review the result before starting the job.',
     profileLabel: 'Import profile',

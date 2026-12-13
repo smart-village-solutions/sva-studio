@@ -81,6 +81,15 @@ export const wasteManagementJobHandlers = {
           return;
         }
 
+        if (value.importProfileId === wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates &&
+          (!value.hazardous?.fingerprint || !value.hazardous.tourId || value.dryRun)) {
+          refinementCtx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Für den Schadstoffmobil-Import ist eine bestätigte Vorschau erforderlich.',
+            path: ['hazardous'],
+          });
+        }
+
         const catalogEntry = getWasteManagementImportCatalogEntry(value.importProfileId);
         if (catalogEntry && !catalogEntry.sourceFormats.includes(value.sourceFormat)) {
           refinementCtx.addIssue({
@@ -100,6 +109,7 @@ export const wasteManagementJobHandlers = {
         blobRef: data.blobRef,
         delimiterOverride:
           typeof data.delimiterOverride === 'string' ? data.delimiterOverride : undefined,
+        ...(data.hazardous ? { hazardous: data.hazardous } : {}),
       }),
     }),
   startWasteManagementExportInternal: async (

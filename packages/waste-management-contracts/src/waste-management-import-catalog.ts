@@ -151,6 +151,18 @@ export const wasteManagementImportCatalog = [
   }),
   ...remainingCanonicalJsonEntries,
   importTemplate({
+    profileId: wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,
+    displayName: 'Schadstoffmobil-Termine',
+    description: 'Jahresliste einem Tourentwurf zuordnen und Änderungen vor der Übernahme prüfen.',
+    sourceFormats: ['text/csv'],
+    requiredColumns: ['Ortsteil', 'Datum', 'Zeit', 'Standort'].map((key) => ({ key, required: true })),
+    optionalColumns: ['Wochentag', 'PLZ', 'Region'].map((key) => ({ key, required: false })),
+    validationRules: [],
+    templateDelimiter: ';',
+    templateHeaders: ['Ortsteil', 'Datum', 'Wochentag', 'Zeit', 'Standort'],
+    templateSampleRows: [['Musterort', '15.09.2027', 'Mittwoch', '13:30 – 13:50', 'Am Markt']],
+  }),
+  importTemplate({
     profileId: wasteManagementOperationsContract.importProfileIds.tours,
     displayName: 'Touren',
     description:

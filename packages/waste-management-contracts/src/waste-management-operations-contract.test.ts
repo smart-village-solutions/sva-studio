@@ -44,6 +44,7 @@ describe('waste-management-operations-contract', () => {
       portableSettings: 'waste-management.portable-einstellungen',
       dataPackage: 'waste-management.datenpaket',
       locationTourPickupDates: 'waste-management.ortsbezogene-tourtermine',
+      hazardousCollectionDates: 'waste-management.schadstoffmobil-termine',
     });
     expect(
       wasteManagementOperationsContract.isImportProfileId('waste-management.geografie-abholorte')

@@ -1,3 +1,4 @@
+import { wasteManagementOperationsContract } from '@sva/waste-management-contracts';
 import type { ChangeEvent } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import type {
@@ -113,7 +114,7 @@ const WasteToolsUploadFields = ({
       >
         <Input id={fileInputId} type="file" accept={fileAccept} onChange={onImportFileChange} />
       </StudioField>
-      <StudioField id="waste-tools-import-dry-run" label={pt('tools.imports.dryRunLabel')}>
+      {selectedImportProfile.profileId !== wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates ? <StudioField id="waste-tools-import-dry-run" label={pt('tools.imports.dryRunLabel')}>
         <label className="flex items-center gap-3 text-sm text-foreground">
           <Checkbox
             aria-label={pt('tools.imports.dryRunLabel')}
@@ -123,6 +124,7 @@ const WasteToolsUploadFields = ({
           <span>{pt('tools.imports.dryRunLabel')}</span>
         </label>
       </StudioField>
+      : null}
       {isPreviewRequiredImportProfile(selectedImportProfile) &&
       importSourceFormat === 'text/csv' ? (
         <WasteToolsDelimiterField value={delimiterOverride} onChange={onDelimiterOverrideChange} />
@@ -212,6 +214,7 @@ export const WasteToolsValidationStep = ({
   readonly onContinue: () => void;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
+  const isHazardous = profile.profileId === wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates;
   const action = previewRequired ? (
     <Button
       type="button"
@@ -223,15 +226,15 @@ export const WasteToolsValidationStep = ({
     </Button>
   ) : (
     <Button type="button" disabled={!canContinue} onClick={onContinue}>
-      {pt('tools.imports.wizard.actions.continueToConfirmation')}
+      {pt(isHazardous ? 'tools.actions.previewImport' : 'tools.imports.wizard.actions.continueToConfirmation')}
     </Button>
   );
   return (
     <div className="space-y-5">
       {previewRequired ? <WasteToolsImportRuleBox /> : null}
       <div className="rounded-lg border border-border/70 bg-surface-inset p-4">
-        <p className="text-sm font-medium text-foreground">{profile.displayName}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{profile.description}</p>
+        <p className="text-sm font-medium text-foreground">{isHazardous ? pt('tools.imports.hazardous.title') : profile.displayName}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{isHazardous ? pt('tools.imports.hazardous.description') : profile.description}</p>
       </div>
       <WasteToolsWizardFooter onBack={onBack} primaryAction={action} />
     </div>

@@ -1,0 +1,10 @@
+{
+  "prNumber": 2540,
+  "body": "Im Studio können Sie die Jahresliste für das Schadstoffmobil als CSV direkt importieren. Die Vorschau ordnet vorhandene Abholorte zu und zeigt Änderungen am Tourentwurf vor der Übernahme.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.7",
+      "body": "Die Schadstoffmobil-Jahresliste kann im Originalformat importiert werden. Unklare Abholorte können Sie in der Vorschau per Name auswählen."
+    }
+  }
+}

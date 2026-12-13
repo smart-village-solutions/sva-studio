@@ -487,7 +487,9 @@ test.describe('waste management plugin', () => {
     const panel = page.getByRole('tabpanel', { name: 'Abfallarten' });
     const trigger = panel.getByRole('button', { name: 'Filter', exact: true });
     const filter = page.getByRole('dialog');
-    await expect(panel.getByRole('heading', { name: 'Abfallarten', exact: true })).toHaveCount(0);
+    await expect(
+      panel.getByRole('heading', { level: 2, name: 'Abfallarten', exact: true })
+    ).toBeVisible();
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       if (width === 1280) {
@@ -1153,7 +1155,12 @@ test.describe('waste management plugin', () => {
         }
         const panel = page.getByRole('tabpanel', { name, exact: true });
         await expect(panel).toBeVisible();
-        await expect(panel.getByRole('heading', { name, exact: true })).toHaveCount(0);
+        const heading = panel.getByRole('heading', { level: 2, name, exact: true });
+        if (index < 6) {
+          await expect(heading).toBeVisible();
+        } else {
+          await expect(heading).toHaveCount(0);
+        }
         if (id === 'addresses') {
           await expect(panel.getByRole('combobox', { name: 'Datentyp' })).toBeVisible();
         } else if (index < 6) {

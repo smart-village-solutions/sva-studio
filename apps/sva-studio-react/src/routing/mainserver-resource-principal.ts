@@ -115,6 +115,32 @@ export const ownershipPanelLabels = (): ContentOwnershipPanelLabels => ({
   transferError: t('content.ownership.error'),
 });
 
+const loadProjectedPrincipal = async (contentId: string, contentType: string) => {
+  try {
+    return (await getContent(contentId, { contentType })).data;
+  } catch (error) {
+    if (
+      contentType === 'jobs.job' &&
+      error instanceof IamHttpError &&
+      error.status === 404 &&
+      error.code === 'not_found'
+    ) {
+      // The Jobs detail endpoint authorizes the live record independently of the projection.
+      return undefined;
+    }
+    throw error;
+  }
+};
+
+const resolveJobsReadOption = (
+  contentType: string,
+  control: MainserverPrincipalControlModel | undefined,
+  requestedPrincipal: unknown
+) =>
+  contentType === 'jobs.job' && control?.kind === 'selectable'
+    ? control.options.find((option) => option.value === requestedPrincipal)
+    : undefined;
+
 export const useMainserverResourcePrincipalControl = (
   contentType: string
 ): MainserverResourcePrincipalResolution => {
@@ -122,24 +148,14 @@ export const useMainserverResourcePrincipalControl = (
   const contentId = readStringParam(params.contentId, readStringParam(params.id)) || undefined;
   const editorPrincipalResolution = useMainserverPrincipalControl();
   const { principal: requestedPrincipal } = useSearch({ strict: false }) as { principal?: unknown };
-  const editorPrincipal =
-    editorPrincipalResolution.kind === 'ready'
-      ? editorPrincipalResolution.control.value
-      : undefined;
+  const editorControl =
+    editorPrincipalResolution.kind === 'ready' ? editorPrincipalResolution.control : undefined;
+  const editorPrincipal = editorControl?.value;
   const editorPrincipalLabel =
-    editorPrincipalResolution.kind === 'ready'
-      ? editorPrincipalResolution.control.kind === 'fixed'
-        ? editorPrincipalResolution.control.label
-        : editorPrincipalResolution.control.options.find(
-            (option) => option.value === editorPrincipalResolution.control.value
-          )?.label
-      : undefined;
-  const requestedJobsOption =
-    contentType === 'jobs.job' &&
-    editorPrincipalResolution.kind === 'ready' &&
-    editorPrincipalResolution.control.kind === 'selectable'
-      ? editorPrincipalResolution.control.options.find((option) => option.value === requestedPrincipal)
-      : undefined;
+    editorControl?.kind === 'fixed'
+      ? editorControl.label
+      : editorControl?.options.find((option) => option.value === editorPrincipal)?.label;
+  const requestedJobsOption = resolveJobsReadOption(contentType, editorControl, requestedPrincipal);
   const jobsPrincipal =
     contentType === 'jobs.job' ? requestedJobsOption?.value ?? editorPrincipal : undefined;
   const jobsPrincipalLabel =
@@ -167,23 +183,7 @@ export const useMainserverResourcePrincipalControl = (
     let active = true;
     setResolution({ kind: 'loading' });
 
-    const loadProjectedPrincipal = async () => {
-      try {
-        return (await getContent(contentId, { contentType })).data;
-      } catch (error) {
-        if (
-          contentType === 'jobs.job' &&
-          error instanceof IamHttpError &&
-          error.status === 404 &&
-          error.code === 'not_found'
-        ) {
-          // The Jobs detail endpoint authorizes the live record independently of the projection.
-          return undefined;
-        }
-        throw error;
-      }
-    };
-    void loadProjectedPrincipal()
+    void loadProjectedPrincipal(contentId, contentType)
       .then(async (data) => {
         if (!active) {
           return;

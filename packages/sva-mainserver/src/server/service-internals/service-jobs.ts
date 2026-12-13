@@ -13,11 +13,13 @@ import {
 import { svaMainserverDestroyRecordDocument } from '../../generated/events-poi.js';
 import type { SvaMainserverConnectionInput } from '../../types.js';
 import { assertJobWritable, buildJobWrite, jobFingerprint, jobRead } from '../jobs-snapshot.js';
-import { raw, records, voucherWriteMatches, withGraphqlDateInputs } from '../vouchers-snapshot.js';
+import { raw, records, withGraphqlDateInputs } from '../vouchers-snapshot.js';
 import type { RawRecord } from '../vouchers-snapshot.js';
 import type { ServiceContext } from './service-context.js';
-import { buildLogContext, logger } from './observability.js';
+import { JobWriteError, verifyJobReadback } from './jobs-readback.js';
 import { assertUpstreamScanLimit, withUpdatedPayload } from './shared.js';
+
+export { JobWriteError } from './jobs-readback.js';
 
 type Context = Pick<
   ServiceContext,
@@ -34,15 +36,6 @@ export type JobPreparedWrite = Readonly<{
 }>;
 /** A definitive rejection before the mutation; the operation can safely be corrected. */
 export class JobPrewriteError extends Error {}
-/** Once a mutation starts, uncertain outcomes require read-only reconciliation. */
-export class JobWriteError extends Error {
-  constructor(
-    message: string,
-    readonly providerId?: string
-  ) {
-    super(message);
-  }
-}
 const execute = async <T>(
   context: Context,
   input: SvaMainserverConnectionInput,
@@ -141,57 +134,10 @@ const categoriesGuard = async (
     throw new JobPrewriteError('job_inactive_categories');
   return categories;
 };
-const verifyJobWrite = async (
+const verifyJobWrite = (
   context: Context,
   input: SvaMainserverConnectionInput & { prepared: JobPreparedWrite; jobId: string }
-) => {
-  const result = await getJob(context, input).catch(() => {
-    logger.warn('Jobs readback failed', buildLogContext(input, {
-      operation: 'job_readback',
-      entity_id: input.jobId,
-      reason: 'detail_unavailable',
-    }));
-    throw new JobWriteError('job_readback_mismatch', input.jobId);
-  });
-  const { categories, ...expected } = input.prepared.expected;
-  const categoryNames = records(result.item.categories).map((category) => category.name);
-  const observed = { ...result.item };
-  const expectedDate = expected.publicationDate;
-  const observedDate = observed.publicationDate;
-  // Mainserver stores publication_date as datetime. Treat midnight of the submitted
-  // calendar date as the same value. Preserve strict comparison for full timestamps.
-  if (
-    typeof expectedDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(expectedDate) &&
-    typeof observedDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0+)?(?:Z| UTC| ?[+-]\d{2}:?\d{2})?$/.test(observedDate)
-  ) {
-    observed.publicationDate = observedDate.slice(0, 10);
-  }
-  const mismatchedFields = Object.keys(expected).filter(
-    (field) => !voucherWriteMatches(
-      { [field]: observed[field] },
-      { [field]: expected[field] },
-      jobWriteFields
-    )
-  );
-  if (!records(categories ?? []).every((category) => categoryNames.includes(category.name))) {
-    mismatchedFields.push('categories');
-  }
-  if (input.prepared.providerId !== result.data.dataProvider?.id) {
-    mismatchedFields.push('dataProvider');
-  }
-  if (mismatchedFields.length > 0) {
-    logger.warn('Jobs readback failed', buildLogContext(input, {
-      operation: 'job_readback',
-      entity_id: input.jobId,
-      reason: 'field_mismatch',
-      mismatched_fields: mismatchedFields.join(','),
-    }));
-    throw new JobWriteError('job_readback_mismatch', input.jobId);
-  }
-  return result.data;
-};
+) => verifyJobReadback(getJob(context, input), input, input.jobId, input.prepared.providerId);
 const recoverJob = async (
   context: Context,
   input: SvaMainserverConnectionInput & { prepared: JobPreparedWrite }

@@ -4,11 +4,7 @@ import type {
   IamKeycloakObjectEditability,
 } from '@sva/core';
 import { Button, type StudioColumnDef } from '@sva/studio-ui-react';
-import {
-  IconAlertTriangle,
-  IconEdit,
-  IconTrash,
-} from '@tabler/icons-react';
+import { IconAlertTriangle, IconEdit, IconTrash } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
 import { Badge } from '../../../components/ui/badge';
@@ -17,6 +13,7 @@ import { Label } from '../../../components/ui/label';
 import { Select } from '../../../components/ui/select';
 import { Switch } from '../../../components/ui/switch';
 import { t } from '../../../i18n';
+import { formatEditorDateTime } from '../../../lib/editor-date-time';
 import { UserKeycloakRolesDialog } from './-user-keycloak-roles';
 import { type SyncStatusState, type UsersApiState } from './user-list-model';
 
@@ -90,10 +87,7 @@ const UserDisplayNameCell = ({ user }: { user: UserListUser }) => {
           title={warningLabel}
           className="inline-flex text-amber-600"
         >
-          <IconAlertTriangle
-            aria-hidden="true"
-            className="h-4 w-4 stroke-current"
-          />
+          <IconAlertTriangle aria-hidden="true" className="h-4 w-4 stroke-current" />
         </span>
       ) : null}
     </span>
@@ -204,7 +198,7 @@ export const buildUserColumns = (
   {
     id: 'lastLoginAt',
     header: t('admin.users.table.headerLastLogin'),
-    cell: (user) => user.lastLoginAt ?? '-',
+    cell: (user) => formatEditorDateTime(user.lastLoginAt) ?? '-',
   },
 ];
 

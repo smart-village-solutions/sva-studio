@@ -1,6 +1,6 @@
 {
   "prNumber": 2546,
-  "body": "Listenaktionen, Detailnavigation und Formularflächen sind in mehreren Studio-Bereichen einheitlicher. Die App-Konfiguration hat einen eigenen Seitenkopf. Medien ohne Titel zeigen ihren Dateinamen.",
+  "body": "Listenaktionen, Detailnavigation und Formularflächen sind in mehreren Studio-Bereichen einheitlicher. Die App-Konfiguration hat einen eigenen Seitenkopf. Medien ohne Titel zeigen ihren Dateinamen. In den korrigierten Listen erscheinen Zeitstempel im Format der Studio-Sprache und in der Zeitzone Europe/Berlin.",
   "plugins": {
     "categories": {
       "version": "0.0.3",
@@ -16,11 +16,11 @@
     },
     "generic-items": {
       "version": "0.0.2",
-      "body": "Die Löschaktion im Editor ist als destruktive Aktion gekennzeichnet."
+      "body": "Der Titel in der Übersicht führt zur Detailseite. Änderungszeitpunkte werden lokalisiert angezeigt. Die Löschaktion im Editor ist als destruktive Aktion gekennzeichnet."
     },
     "jobs": {
       "version": "0.0.5",
-      "body": "„Stellenanzeige anlegen“ steht neben den Listenfiltern. Beim Rückweg aus einer geöffneten Stellenanzeige bleiben Filter und Seite erhalten."
+      "body": "„Stellenanzeige anlegen“ steht neben den Listenfiltern. Die Stellenbezeichnung ist einheitlich als Tabellenlink zur Detailseite gestaltet. Beim Rückweg aus einer geöffneten Stellenanzeige bleiben Filter und Seite erhalten."
     },
     "waste-management": {
       "version": "0.0.8",

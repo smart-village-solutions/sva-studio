@@ -17,6 +17,7 @@ import {
   StudioLoadingState,
   StudioOverviewPageTemplate,
   StudioPagination,
+  StudioTableValueAction,
   type MainserverPrincipalControlModel,
   type StudioColumnDef,
 } from '@sva/studio-ui-react';
@@ -37,18 +38,19 @@ function listColumns(
       id: 'title',
       header: pt('fields.title'),
       cell: (item) => (
-        <Link
-          className="underline underline-offset-4"
-          to="/admin/jobs/$id"
-          params={{ id: item.id }}
-          search={{ principal }}
-          state={(previous) => ({
-            ...previous,
-            contentListReturn: { search: returnSearch, rowId: item.id },
-          })}
-        >
-          {item.title}
-        </Link>
+        <StudioTableValueAction asChild emphasis="primary">
+          <Link
+            to="/admin/jobs/$id"
+            params={{ id: item.id }}
+            search={{ principal }}
+            state={(previous) => ({
+              ...previous,
+              contentListReturn: { search: returnSearch, rowId: item.id },
+            })}
+          >
+            {item.title}
+          </Link>
+        </StudioTableValueAction>
       ),
     },
     {

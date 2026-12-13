@@ -143,6 +143,7 @@ describe('UserListPage', () => {
     render(<UserListPage />);
 
     expect(screen.getByRole('heading', { name: 'Benutzerverwaltung' })).toBeTruthy();
+    expect(screen.getAllByText('04.03.2026, 11:00').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Nutzer anlegen' }).getAttribute('href')).toBe(
       '/admin/users/new'
     );

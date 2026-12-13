@@ -22,10 +22,10 @@ import {
 import {
   EmailMonitoringDeliveryTable,
   EmailMonitoringSubscriptionTable,
-  emailMonitoringPageSize,
 } from './waste-management.email-monitoring.tables.js';
 import type { EmailMonitoringTranslate } from './waste-management.email-monitoring.columns.js';
 import {
+  emailMonitoringPageSize,
   MonitoringControls,
   type EmailMonitoringSelection,
 } from './waste-management.email-monitoring.controls.js';

@@ -176,70 +176,23 @@ export const breadcrumbRoutes: ReadonlyArray<
     pattern: /^\/admin\/vouchers\/[^/]+$/,
     build: () => contentEditorBreadcrumbs(t('vouchers.editor.edit')),
   },
-  {
-    pattern: /^\/admin\/faq\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('faq.editor.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/faq\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('faq.editor.editTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/cockpit-cards\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('cockpit-cards.editor.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/cockpit-cards\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('cockpit-cards.editor.editTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/projects\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('projects.editor.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/projects\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('projects.editor.editTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/surveys\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('surveys.pages.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/surveys\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('surveys.pages.editTitle') },
-    ],
-  },
+  ...(
+    [
+      ['faq', 'faq.editor.createTitle', 'faq.editor.editTitle'],
+      ['cockpit-cards', 'cockpit-cards.editor.createTitle', 'cockpit-cards.editor.editTitle'],
+      ['projects', 'projects.editor.createTitle', 'projects.editor.editTitle'],
+      ['surveys', 'surveys.pages.createTitle', 'surveys.pages.editTitle'],
+    ] as const
+  ).flatMap(([path, createKey, editKey]) => [
+    {
+      pattern: new RegExp(`^/admin/${path}/new$`),
+      build: () => contentEditorBreadcrumbs(t(createKey)),
+    },
+    {
+      pattern: new RegExp(`^/admin/${path}/[^/]+$`),
+      build: () => contentEditorBreadcrumbs(t(editKey)),
+    },
+  ]),
   {
     pattern: /^\/admin\/app-translations$/,
     build: () => mobileAppBreadcrumbs(t('appTranslations.ui.standardsTitle')),

@@ -39,6 +39,16 @@ const parseDate = (value?: string): Date | null => {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
+// Database timestamps can use a space and a short offset. Normalize only for display.
+const parseDisplayDateTime = (value?: string): Date | null => {
+  const normalized = value?.replace(
+    /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?)([+-]\d{2})(?::?(\d{2}))?$/,
+    (_match, day: string, time: string, hours: string, minutes?: string) =>
+      `${day}T${time}${hours}:${minutes ?? '00'}`
+  );
+  return parseDate(normalized);
+};
+
 const formatEditorDateTimeParts = (date: Date) => {
   const parts = editorDateTimePartsFormatter.formatToParts(date);
   const readPart = (type: Intl.DateTimeFormatPartTypes) =>
@@ -144,7 +154,7 @@ export const formatDateTimeInEditorTimeZone = (
   value?: string,
   locale?: string
 ): string | undefined => {
-  const date = parseDate(value);
+  const date = parseDisplayDateTime(value);
   return date
     ? createDateTimeFormatter(resolveEditorLocale(locale), {
         year: 'numeric',
@@ -161,7 +171,7 @@ export const formatTechnicalDateTimeInEditorTimeZone = (
   value?: string,
   locale?: string
 ): string | undefined => {
-  const date = parseDate(value);
+  const date = parseDisplayDateTime(value);
   return date
     ? createDateTimeFormatter(resolveEditorLocale(locale), {
         year: 'numeric',

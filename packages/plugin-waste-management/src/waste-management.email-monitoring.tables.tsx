@@ -1,12 +1,9 @@
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import {
   Button,
-  Select,
   StudioDataTable,
   StudioErrorState,
-  StudioField,
   StudioLoadingState,
-  StudioPagination,
 } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import type {
@@ -19,9 +16,7 @@ import {
   emailMonitoringDeliveryColumns,
   type EmailMonitoringTranslate,
 } from './waste-management.email-monitoring.columns.js';
-import { defaultWastePageSize } from './pagination-search-params.js';
-
-export const emailMonitoringPageSize = defaultWastePageSize;
+import { EmailMonitoringPagination } from './waste-management.email-monitoring.controls.js';
 type MonitoringListSearch = {
   page: number;
   pageSize?: number;
@@ -40,69 +35,7 @@ const tableLabels = (pt: EmailMonitoringTranslate) => ({
   selectAllRows: () => pt('emailMonitoring.select'),
   selectRow: () => pt('emailMonitoring.select'),
 });
-const Pagination = ({
-  page,
-  total,
-  onPage,
-  pageSize = emailMonitoringPageSize,
-  onPageSize,
-  pt,
-}: {
-  page: number;
-  total: number;
-  onPage: (page: number) => void;
-  pageSize?: number;
-  onPageSize?: (pageSize: number) => void;
-  pt: EmailMonitoringTranslate;
-}) => {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  const pageSizeId = useId();
-  return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      {onPageSize ? (
-        <StudioField id={pageSizeId} label={pt('emailMonitoring.pageSizeLabel')}>
-          <Select
-            id={pageSizeId}
-            value={String(pageSize)}
-            onChange={(event) => onPageSize(Number(event.currentTarget.value))}
-          >
-            {[10, 25, 50, 100].map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </Select>
-        </StudioField>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {pt('emailMonitoring.pageSize', { count: pageSize })}
-        </p>
-      )}
-      <StudioPagination
-        page={page}
-        hasNextPage={page < pages}
-        ariaLabel={pt('emailMonitoring.pagination')}
-        pageLabel={pt('emailMonitoring.page', { page, pages, total })}
-        previousLabel={pt('emailMonitoring.previous')}
-        nextLabel={pt('emailMonitoring.next')}
-        onPageChange={onPage}
-      />
-    </div>
-  );
-};
-export const EmailMonitoringSubscriptionTable = ({
-  pt,
-  data,
-  loading,
-  listSearch,
-  onPage,
-  onPageSize,
-  returnToSubscription,
-}: TableProps & {
-  onPage: (page: number) => void;
-  onPageSize: (pageSize: number) => void;
-  returnToSubscription?: string;
-}) => {
+const useSubscriptionListFocus = (returnToSubscription: string | undefined, loading: boolean) => {
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const focusedReturn = useRef(false);
@@ -128,6 +61,23 @@ export const EmailMonitoringSubscriptionTable = ({
     observer.observe(table, { attributes: true, attributeFilter: ['data-layout'] });
     return () => observer.disconnect();
   }, [returnToSubscription, loading]);
+  return { heading, section };
+};
+
+export const EmailMonitoringSubscriptionTable = ({
+  pt,
+  data,
+  loading,
+  listSearch,
+  onPage,
+  onPageSize,
+  returnToSubscription,
+}: TableProps & {
+  onPage: (page: number) => void;
+  onPageSize: (pageSize: number) => void;
+  returnToSubscription?: string;
+}) => {
+  const { heading, section } = useSubscriptionListFocus(returnToSubscription, loading);
   return (
     <section ref={section} className="space-y-3">
       <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
@@ -158,7 +108,7 @@ export const EmailMonitoringSubscriptionTable = ({
           </Button>
         )}
         footer={
-          <Pagination
+          <EmailMonitoringPagination
             page={listSearch.page}
             pageSize={listSearch.pageSize}
             total={data.total}
@@ -287,7 +237,7 @@ export const EmailMonitoringDeliveryTable = ({
         getRowId={(row) => row.id}
         emptyState={<p>{pt('emailMonitoring.emptyDeliveries')}</p>}
         footer={
-          <Pagination
+          <EmailMonitoringPagination
             page={deliveryPage}
             total={data.deliveryTotal}
             onPage={onDeliveryPage}

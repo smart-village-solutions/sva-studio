@@ -28,6 +28,15 @@ import {
 } from './temporal.js';
 
 describe('content-ui-utils', () => {
+  it('localizes database timestamps with offsets while keeping strict editor input parsing', () => {
+    const databaseTimestamp = '2026-10-26 10:20:13.777775+00';
+    expect(formatDateTimeInEditorTimeZone(databaseTimestamp, 'de-DE')).toBe('26.10.2026, 11:20');
+    expect(formatDateTimeInEditorTimeZone(databaseTimestamp, 'en-GB')).toBe('26/10/2026, 11:20');
+    expect(formatTechnicalDateTimeInEditorTimeZone('2026-12-03 10:20:13-05:30', 'de-DE')).toContain('03.12.2026, 16:50:13');
+    expect(formatDateTimeInEditorTimeZone('2026-10-26 10:20:13')).toBe('2026-10-26 10:20:13');
+    expect(toDatetimeLocalValue(databaseTimestamp)).toBe('');
+  });
+
   it('compacts optional strings and converts editor timestamps in Europe/Berlin safely', () => {
     expect(compactOptionalString('  Titel  ')).toBe('Titel');
     expect(compactOptionalString('   ')).toBeUndefined();

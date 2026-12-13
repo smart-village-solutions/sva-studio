@@ -312,9 +312,7 @@ export const MediaDetailWorkspaceHeader = ({
   <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-3">
-        <StudioPageTitle>
-          {asset.metadata.title?.trim() || getHostMediaAssetFileName(asset)}
-        </StudioPageTitle>
+        <StudioPageTitle>{asset.metadata.title?.trim() || getHostMediaAssetFileName(asset)}</StudioPageTitle>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Badge variant="outline">{t(`media.visibility.${asset.visibility}`)}</Badge>
           <span>{usageCountLabel(usageCount)}</span>

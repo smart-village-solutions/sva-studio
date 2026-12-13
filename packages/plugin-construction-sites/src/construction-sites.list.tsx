@@ -9,8 +9,6 @@ import {
 } from '@sva/plugin-sdk';
 import {
   Button,
-  MainserverPrincipalControl,
-  resolveMainserverPrincipalOptions,
   Select,
   StudioDataTable,
   useStudioTableQuery,
@@ -28,7 +26,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useConstructionSiteAccess } from './construction-sites.access.js';
 import { listConstructionSiteCategories, listConstructionSites } from './construction-sites.api.js';
-import { ListFilters, listFilters } from './construction-sites.list-filters.js';
+import { ListFilters, listFilters, listPrincipal } from './construction-sites.list-filters.js';
 import { constructionSiteTemporalState, type ConstructionSiteList } from './contract.js';
 
 function useListData(
@@ -144,29 +142,6 @@ function listFooter(
         />
       </div>
     </div>
-  );
-}
-function listPrincipal(
-  principalControl: MainserverPrincipalControlModel | undefined,
-  principal: MainserverActingPrincipalType,
-  setPrincipal: (principal: MainserverActingPrincipalType) => void,
-  pt: Translator
-) {
-  return (
-    <MainserverPrincipalControl
-      id="cs-list-principal"
-      label={pt('principal.actAs')}
-      value={principal}
-      onChange={setPrincipal}
-      options={resolveMainserverPrincipalOptions(principalControl, {
-        value: principal,
-        label: pt(`principal.${principal}`),
-      })}
-      contextOptions={principalControl?.contextOptions}
-      onContextChange={principalControl?.onContextChange}
-      readinessByPrincipal={principalControl?.readinessByPrincipal}
-      readinessMessage={principalControl?.readinessMessage}
-    />
   );
 }
 function listEmptyState(

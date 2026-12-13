@@ -1,6 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
-import { Badge, Button, StudioDataTable, type StudioColumnDef } from '@sva/studio-ui-react';
+import {
+  Badge,
+  Button,
+  StudioDataTable,
+  StudioTableValueAction,
+  type StudioColumnDef,
+} from '@sva/studio-ui-react';
 import type { ReactNode } from 'react';
 import { detailPath } from './editor-controls.js';
 import {
@@ -32,16 +38,17 @@ function variantColumns({
       id: 'key',
       header: pt('fields.name'),
       cell: (item) => (
-        <Link
-          className="font-medium underline underline-offset-2"
-          to={detailPath}
-          params={{ id: item.id }}
-          search={search}
-          state={(previous) => ({ ...previous, staticPagesReturnFocus: item.id })}
-          data-static-pages-row={item.id}
-        >
-          {item.name}
-        </Link>
+        <StudioTableValueAction asChild emphasis="primary">
+          <Link
+            to={detailPath}
+            params={{ id: item.id }}
+            search={search}
+            state={(previous) => ({ ...previous, staticPagesReturnFocus: item.id })}
+            data-static-pages-row={item.id}
+          >
+            {item.name}
+          </Link>
+        </StudioTableValueAction>
       ),
     },
     {

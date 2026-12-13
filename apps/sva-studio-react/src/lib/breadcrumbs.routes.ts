@@ -1,6 +1,5 @@
 import { t } from '../i18n';
 import type { BreadcrumbItem } from './breadcrumbs';
-
 const overviewBreadcrumb = (): BreadcrumbItem => ({
   href: '/',
   label: t('shell.sidebar.overview'),
@@ -267,10 +266,6 @@ export const breadcrumbRoutes: ReadonlyArray<
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.userManagement') }],
   },
   {
-    pattern: /^\/admin\/organizations$/,
-    build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.organizationManagement') }],
-  },
-  {
     pattern: /^\/admin\/roles\/[^/]+$/,
     build: () => [
       overviewBreadcrumb(),
@@ -282,14 +277,29 @@ export const breadcrumbRoutes: ReadonlyArray<
     pattern: /^\/admin\/roles$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.roleManagement') }],
   },
-  {
-    pattern: /^\/admin\/groups$/,
-    build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.groupManagement') }],
-  },
-  {
-    pattern: /^\/admin\/legal-texts$/,
-    build: () => [overviewBreadcrumb(), { label: t('admin.legalTexts.page.title') }],
-  },
+  ...(
+    [
+      [
+        'organizations',
+        'shell.sidebar.organizationManagement',
+        'admin.organizations.editDialog.title',
+      ],
+      ['groups', 'shell.sidebar.groupManagement', 'admin.groups.dialogs.editTitle'],
+      ['legal-texts', 'admin.legalTexts.page.title', 'admin.legalTexts.dialogs.editTitle'],
+    ] as const
+  ).flatMap(([resource, listKey, detailKey]) => {
+    const href = `/admin/${resource}`;
+    return [
+      {
+        pattern: new RegExp(`^${href}$`),
+        build: () => [overviewBreadcrumb(), { label: t(listKey) }],
+      },
+      {
+        pattern: new RegExp(`^${href}/(?!new$)[^/]+$`),
+        build: () => [overviewBreadcrumb(), { href, label: t(listKey) }, { label: t(detailKey) }],
+      },
+    ];
+  }),
   {
     pattern: /^\/admin\/iam$/,
     build: () => [overviewBreadcrumb(), { label: t('admin.iam.page.title') }],

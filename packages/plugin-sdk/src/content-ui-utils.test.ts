@@ -28,13 +28,18 @@ import {
 } from './temporal.js';
 
 describe('content-ui-utils', () => {
-  it('localizes database timestamps with offsets while keeping strict editor input parsing', () => {
+  it('localizes stored timestamps without relaxing the instant contract', () => {
     const databaseTimestamp = '2026-10-26 10:20:13.777775+00';
     expect(formatDateTimeInEditorTimeZone(databaseTimestamp, 'de-DE')).toBe('26.10.2026, 11:20');
     expect(formatDateTimeInEditorTimeZone(databaseTimestamp, 'en-GB')).toBe('26/10/2026, 11:20');
     expect(formatTechnicalDateTimeInEditorTimeZone('2026-12-03 10:20:13-05:30', 'de-DE')).toContain('03.12.2026, 16:50:13');
     expect(formatDateTimeInEditorTimeZone('2026-10-26 10:20:13')).toBe('2026-10-26 10:20:13');
-    expect(toDatetimeLocalValue(databaseTimestamp)).toBe('');
+    expect(isInstant(databaseTimestamp)).toBe(false);
+    expect(toDatetimeLocalValue('2026-10-26 10:20:13')).toBe('');
+    expect(toDatetimeLocalValue(databaseTimestamp)).toBe('2026-10-26T11:20:13.777');
+    expect(fromDatetimeLocalValue('2026-10-26T11:20:13.777', databaseTimestamp)).toBe(
+      '2026-10-26T10:20:13.777775+00:00'
+    );
   });
 
   it('compacts optional strings and converts editor timestamps in Europe/Berlin safely', () => {

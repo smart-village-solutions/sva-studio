@@ -90,9 +90,9 @@ describe('LegalTextsPage', () => {
     expect(screen.getByRole('link', { name: 'Rechtstext anlegen' }).getAttribute('href')).toBe(
       '/admin/legal-texts/new'
     );
-    expect(screen.getAllByRole('link', { name: 'Bearbeiten' })[0]!.getAttribute('href')).toBe(
-      '/admin/legal-texts/$legalTextVersionId'
-    );
+    expect(
+      screen.getAllByRole('link', { name: 'Datenschutzhinweise' })[0]!.getAttribute('href')
+    ).toBe('/admin/legal-texts/$legalTextVersionId');
   });
 
   it('filters legal texts by search and status', () => {

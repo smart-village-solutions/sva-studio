@@ -1,6 +1,6 @@
 {
   "prNumber": 2546,
-  "body": "Listenaktionen, Detailnavigation und Formularflächen sind in mehreren Studio-Bereichen einheitlicher. Die App-Konfiguration hat einen eigenen Seitenkopf. Medien ohne Titel zeigen ihren Dateinamen. In den korrigierten Listen erscheinen Zeitstempel im Format der Studio-Sprache und in der Zeitzone Europe/Berlin.",
+  "body": "Listenaktionen, Detailnavigation und Formularflächen sind in mehreren Studio-Bereichen einheitlicher. Die App-Konfiguration hat einen eigenen Seitenkopf. Medien ohne Titel zeigen ihren Dateinamen. In den korrigierten Listen erscheinen Zeitstempel im Format der Studio-Sprache und in der Zeitzone Europe/Berlin. Tabellen in der Verwaltung verlinken über den Namen zur Detailseite. Rechtstexte zeigen ihren gespeicherten Veröffentlichungszeitpunkt auch beim Bearbeiten.",
   "plugins": {
     "categories": {
       "version": "0.0.3",
@@ -26,13 +26,21 @@
       "version": "0.0.2",
       "body": "Die Projekteinstellungen zeigen den Veröffentlichungszeitpunkt im Format der Studio-Sprache an."
     },
+    "static-pages": {
+      "version": "0.0.6",
+      "body": "Variantennamen sind einheitlich als Links zur Detailseite gekennzeichnet."
+    },
     "surveys": {
       "version": "0.0.2",
       "body": "Die Umfrageergebnisse zeigen den Eingangszeitpunkt von Freitextantworten im Format der Studio-Sprache an."
     },
+    "vouchers": {
+      "version": "0.0.3",
+      "body": "Links zu Orten und Gültigkeitsdaten werden in der Gutscheinliste einheitlich dargestellt."
+    },
     "waste-management": {
       "version": "0.0.8",
-      "body": "Listenreiter im Abfallkalender haben eine Überschrift und eine kurze Beschreibung. Die E-Mail-Abos und der Versand verwenden die Studio-Seitennavigation. Für die Aboliste können Sie die Einträge pro Seite wählen."
+      "body": "Listenreiter im Abfallkalender haben eine Überschrift und eine kurze Beschreibung. Die E-Mail-Abos und der Versand verwenden die Studio-Seitennavigation. Für die Aboliste können Sie die Einträge pro Seite wählen. Links zu Touren und Abholpunkten nutzen das Tabellenmuster. Der Bereitstellungsstatus erscheint in der Studio-Sprache."
     }
   }
 }

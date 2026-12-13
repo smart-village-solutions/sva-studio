@@ -147,7 +147,7 @@ describe('UserListPage', () => {
     expect(screen.getByRole('link', { name: 'Nutzer anlegen' }).getAttribute('href')).toBe(
       '/admin/users/new'
     );
-    expect(screen.getAllByRole('link', { name: 'Bearbeiten' })[0]!.getAttribute('href')).toBe(
+    expect(screen.getAllByRole('link', { name: 'Alice' })[0]!.getAttribute('href')).toBe(
       '/admin/users/$userId'
     );
     expect(screen.getAllByRole('button', { name: 'Löschen' }).length).toBeGreaterThan(0);
@@ -218,10 +218,7 @@ describe('UserListPage', () => {
     expect(screen.getAllByText('Manuell prüfen').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Blockiert').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Diagnose: missing_instance_attribute').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('link', { name: 'Bearbeiten' })).toBeNull();
-    screen
-      .getAllByRole('button', { name: 'Bearbeiten' })
-      .forEach((button) => expect(button.hasAttribute('disabled')).toBe(true));
+    expect(screen.queryByRole('link', { name: 'Unmapped User' })).toBeNull();
     screen
       .getAllByRole('switch', { name: 'Aktivstatus für Unmapped User' })
       .forEach((button) => expect(button.hasAttribute('disabled')).toBe(true));
@@ -524,7 +521,9 @@ describe('UserListPage', () => {
     const deleteButton = screen.getAllByRole('button', { name: 'Löschen' })[0]!;
     expect(deleteButton.className).toContain('bg-action-destructive');
     fireEvent.click(deleteButton);
-    expect(screen.getByText(/dauerhaft aus Studio und dem Anmeldedienst Keycloak entfernt/i)).toBeTruthy();
+    expect(
+      screen.getByText(/dauerhaft aus Studio und dem Anmeldedienst Keycloak entfernt/i)
+    ).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' })

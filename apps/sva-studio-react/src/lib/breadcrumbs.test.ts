@@ -50,6 +50,15 @@ describe('resolveBreadcrumbItems', () => {
     ]);
   });
 
+  it.each(['organizations', 'groups', 'legal-texts'] as const)(
+    'links the %s detail breadcrumb to its resource list',
+    (resource) => {
+      expect(resolveBreadcrumbItems(`/admin/${resource}/42`).at(-2)?.href).toBe(
+        `/admin/${resource}`
+      );
+    }
+  );
+
   it('uses the authentication policy label on its breadcrumb', () => {
     expect(resolveBreadcrumbItems('/admin/users/authentication-policy').at(-1)?.label).toBe(
       'Anmelderichtlinie'

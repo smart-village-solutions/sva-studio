@@ -2,6 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { wasteManagementPluginTranslationsDESettings } from '../src/plugin.translations.de.settings.js';
 import { WasteSettingsStatusPanel } from '../src/waste-management.settings-status-panel.js';
 
 vi.mock('@sva/plugin-sdk', async (importOriginal) => {
@@ -53,6 +54,8 @@ describe('WasteSettingsStatusPanel', () => {
         onRetry={onRetry}
       />
     );
+    expect(screen.getByText('settings.meta.provisioningStatus_ready')).toBeTruthy();
+    expect(wasteManagementPluginTranslationsDESettings.settings.meta.provisioningStatus_ready).toBe('Bereit');
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

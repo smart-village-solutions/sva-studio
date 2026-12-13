@@ -14,11 +14,23 @@ const mobileAppBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
 
 const modulesLabel = () => t('interfaces.appConfiguration.modules.navigation');
 
-const contentEditorBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
+const contentEditorBreadcrumbs = (
+  label: string,
+  list?: Pick<BreadcrumbItem, 'label' | 'search'>
+): readonly BreadcrumbItem[] => [
   overviewBreadcrumb(),
-  { href: '/admin/content', label: t('content.page.title') },
+  { href: '/admin/content', ...(list ?? { label: t('content.page.title') }) },
   { label },
 ];
+
+const jobsBreadcrumb = () => ({
+  label: t('jobs.list.title'),
+  search: { type: 'jobs.job', page: 1 } as const,
+});
+const constructionSitesBreadcrumb = () => ({
+  label: t('construction-sites.list.title'),
+  search: { type: 'construction-sites.construction-site', page: 1 } as const,
+});
 
 export const breadcrumbRoutes: ReadonlyArray<
   Readonly<{
@@ -126,6 +138,27 @@ export const breadcrumbRoutes: ReadonlyArray<
   {
     pattern: /^\/admin\/tours\/[^/]+$/,
     build: () => contentEditorBreadcrumbs(t('tours.edit')),
+  },
+  {
+    pattern: /^\/admin\/jobs\/new$/,
+    build: () => contentEditorBreadcrumbs(t('jobs.editor.create'), jobsBreadcrumb()),
+  },
+  {
+    pattern: /^\/admin\/jobs\/[^/]+$/,
+    build: () => contentEditorBreadcrumbs(t('jobs.editor.edit'), jobsBreadcrumb()),
+  },
+  {
+    pattern: /^\/admin\/construction-sites\/new$/,
+    build: () =>
+      contentEditorBreadcrumbs(
+        t('construction-sites.editor.create'),
+        constructionSitesBreadcrumb()
+      ),
+  },
+  {
+    pattern: /^\/admin\/construction-sites\/[^/]+$/,
+    build: () =>
+      contentEditorBreadcrumbs(t('construction-sites.editor.edit'), constructionSitesBreadcrumb()),
   },
   {
     pattern: /^\/admin\/generic-items\/new$/,
@@ -258,6 +291,14 @@ export const breadcrumbRoutes: ReadonlyArray<
       overviewBreadcrumb(),
       { href: '/admin/users', label: t('shell.sidebar.userManagement') },
       { label: t('admin.instances.invitation.tenantPageTitle') },
+    ],
+  },
+  {
+    pattern: /^\/admin\/users\/authentication-policy$/,
+    build: () => [
+      overviewBreadcrumb(),
+      { href: '/admin/users', label: t('shell.sidebar.userManagement') },
+      { label: t('shell.sidebar.loginMfa') },
     ],
   },
   {

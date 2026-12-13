@@ -140,7 +140,7 @@ const ContentListFilters = ({
         </Label>
         <Input
           id="content-faq-language-filter"
-          className="w-full sm:w-64"
+          className="w-28 max-w-full"
           value={routeState.languageCode ?? ''}
           onChange={(event) =>
             navigateSearch({
@@ -329,8 +329,12 @@ export const ContentListTable = ({
         }
         loadingState={t('content.messages.loading')}
         emptyState={
-          !contentsApi.error && !contentAccessApi.error &&
-          <ContentProjectionEmptyState isTotalFinal={contentsApi.metadata?.isTotalFinal !== false} />
+          !contentsApi.error &&
+          !contentAccessApi.error && (
+            <ContentProjectionEmptyState
+              isTotalFinal={contentsApi.metadata?.isTotalFinal !== false}
+            />
+          )
         }
         toolbarStart={
           <ContentListTransferActions
@@ -345,14 +349,12 @@ export const ContentListTable = ({
           />
         }
         toolbarCenter={
-          <ContentListFilters
-            routeState={routeState}
-            readableContentTypes={readableContentTypes}
-            navigateSearch={navigateSearch}
-          />
-        }
-        toolbarEnd={
-          <div className="flex items-center gap-2">
+          <>
+            <ContentListFilters
+              routeState={routeState}
+              readableContentTypes={readableContentTypes}
+              navigateSearch={navigateSearch}
+            />
             <Button
               type="button"
               variant="secondary"
@@ -363,16 +365,18 @@ export const ContentListTable = ({
                 ? t('content.sync.refreshing')
                 : t('content.sync.refresh')}
             </Button>
-            {createDisabled ? (
-              <Button type="button" disabled>
-                {tableCreateLabel}
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link to={tableCreatePath}>{tableCreateLabel}</Link>
-              </Button>
-            )}
-          </div>
+          </>
+        }
+        toolbarEnd={
+          createDisabled ? (
+            <Button type="button" disabled>
+              {tableCreateLabel}
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to={tableCreatePath}>{tableCreateLabel}</Link>
+            </Button>
+          )
         }
         footer={
           <ContentListFooter

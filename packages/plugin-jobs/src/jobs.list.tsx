@@ -29,7 +29,8 @@ import { ListFilters, listFilters } from './jobs.list-filters.js';
 function listColumns(
   pt: ReturnType<typeof usePluginTranslation>,
   today: string,
-  principal: MainserverActingPrincipalType
+  principal: MainserverActingPrincipalType,
+  returnSearch: Readonly<Record<string, unknown>>
 ): readonly StudioColumnDef<JobList['data'][number]>[] {
   return [
     {
@@ -41,6 +42,10 @@ function listColumns(
           to="/admin/jobs/$id"
           params={{ id: item.id }}
           search={{ principal }}
+          state={(previous) => ({
+            ...previous,
+            contentListReturn: { search: returnSearch, rowId: item.id },
+          })}
         >
           {item.title}
         </Link>
@@ -87,7 +92,13 @@ function ListTable({
   result,
   today,
   principal,
-}: Readonly<{ result: JobList; today: string; principal: MainserverActingPrincipalType }>) {
+  returnSearch,
+}: Readonly<{
+  result: JobList;
+  today: string;
+  principal: MainserverActingPrincipalType;
+  returnSearch: Readonly<Record<string, unknown>>;
+}>) {
   const pt = usePluginTranslation('jobs');
   return (
     <StudioDataTable
@@ -97,7 +108,7 @@ function ListTable({
       getRowId={(item) => item.id}
       selectionMode="none"
       emptyState={null}
-      columns={listColumns(pt, today, principal)}
+      columns={listColumns(pt, today, principal, returnSearch)}
       labels={{
         selectionColumn: pt('fields.actions'),
         actionsColumn: pt('fields.actions'),
@@ -201,19 +212,7 @@ export function JobsListPage({
   const { result, state, error, refetch, categories } = useListData(query, scope, principal);
   const today = toDatetimeLocalValue(new Date().toISOString()).slice(0, 10);
   return (
-    <StudioOverviewPageTemplate
-      title={pt('list.title')}
-      description={pt('list.description')}
-      primaryAction={
-        access.canCreate ? (
-          <Button asChild>
-            <Link to="/admin/jobs/new" search={{ principal }}>
-              {pt('actions.create')}
-            </Link>
-          </Button>
-        ) : undefined
-      }
-    >
+    <StudioOverviewPageTemplate title={pt('list.title')} description={pt('list.description')}>
       <ListFilters
         filters={filters}
         categories={categories}
@@ -221,6 +220,15 @@ export function JobsListPage({
         principalControl={principalControl}
         principal={principal}
         onPrincipalChange={setPrincipal}
+        createAction={
+          access.canCreate ? (
+            <Button asChild>
+              <Link to="/admin/jobs/new" search={{ principal }}>
+                {pt('actions.create')}
+              </Link>
+            </Button>
+          ) : undefined
+        }
       />
       {state === 'ready' && error ? (
         <StudioErrorState onRetry={() => void refetch()}>
@@ -238,7 +246,7 @@ export function JobsListPage({
           {!result.data.length ? (
             <StudioEmptyState>{pt('list.empty')}</StudioEmptyState>
           ) : (
-            <ListTable result={result} today={today} principal={principal} />
+            <ListTable result={result} today={today} principal={principal} returnSearch={search} />
           )}
           {listPagination(result, page, pageSize, navigate, pt)}
         </div>

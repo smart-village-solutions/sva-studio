@@ -54,7 +54,8 @@ function useListData(
 type Translator = ReturnType<typeof usePluginTranslation>;
 function listColumns(
   pt: Translator,
-  today: string
+  today: string,
+  returnSearch: Readonly<Record<string, unknown>>
 ): StudioColumnDef<ConstructionSiteList['data'][number]>[] {
   return [
     {
@@ -62,7 +63,14 @@ function listColumns(
       header: pt('fields.title'),
       cell: (item) => (
         <StudioTableValueAction asChild emphasis="primary">
-          <Link to="/admin/construction-sites/$id" params={{ id: item.id }}>
+          <Link
+            to="/admin/construction-sites/$id"
+            params={{ id: item.id }}
+            state={(previous) => ({
+              ...previous,
+              contentListReturn: { search: returnSearch, rowId: item.id },
+            })}
+          >
             {item.title}
           </Link>
         </StudioTableValueAction>
@@ -226,7 +234,7 @@ export function ConstructionSitesListPage({
           getRowId={(item) => item.id}
           selectionMode="none"
           emptyState={listEmptyState(state, refetch, pt)}
-          columns={listColumns(pt, today)}
+          columns={listColumns(pt, today, search)}
           toolbarCenter={<ListFilters filters={filters} categories={categories} filter={filter} />}
           toolbarEnd={
             access.canCreate ? (

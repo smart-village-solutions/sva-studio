@@ -4,6 +4,7 @@ import {
   StudioDataTable,
   StudioErrorState,
   StudioLoadingState,
+  StudioPagination,
 } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import type {
@@ -49,18 +50,19 @@ const Pagination = ({
 }) => {
   const pages = Math.max(1, Math.ceil(total / emailMonitoringPageSize));
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {pt('emailMonitoring.page', { page, pages, total })}
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <p className="text-sm text-muted-foreground">
+        {pt('emailMonitoring.pageSize', { count: emailMonitoringPageSize })}
       </p>
-      <div className="flex gap-2">
-        <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          {pt('emailMonitoring.previous')}
-        </Button>
-        <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          {pt('emailMonitoring.next')}
-        </Button>
-      </div>
+      <StudioPagination
+        page={page}
+        hasNextPage={page < pages}
+        ariaLabel={pt('emailMonitoring.pagination')}
+        pageLabel={pt('emailMonitoring.page', { page, pages, total })}
+        previousLabel={pt('emailMonitoring.previous')}
+        nextLabel={pt('emailMonitoring.next')}
+        onPageChange={onPage}
+      />
     </div>
   );
 };
@@ -138,7 +140,10 @@ export const EmailMonitoringSubscriptionTable = ({
 const EmailMonitoringTechnicalDetails = ({
   subscriptionId,
   pt,
-}: { subscriptionId: string; pt: EmailMonitoringTranslate }) => (
+}: {
+  subscriptionId: string;
+  pt: EmailMonitoringTranslate;
+}) => (
   <details className="text-sm text-muted-foreground">
     <summary className="cursor-pointer font-medium">
       {pt('emailMonitoring.technicalDetails')}

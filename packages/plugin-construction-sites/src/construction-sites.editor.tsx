@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  readStudioContentListReturn,
   ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
@@ -29,6 +30,7 @@ type Props = Readonly<{
 }>;
 export function ConstructionSiteEditor({ state: s, principalControl, history }: Props) {
   const pt = usePluginTranslation('construction-sites');
+  const listOrigin = readStudioContentListReturn(useLocation().state);
   const created = !s.id && Boolean(s.record);
   const canSave =
     (s.id ? Boolean(s.record) && s.access.canUpdate : s.access.canCreate) &&
@@ -44,7 +46,8 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
         <Button asChild variant="secondary">
           <Link
             to="/admin/content"
-            search={{ type: 'construction-sites.construction-site', page: 1 }}
+            search={listOrigin?.search ?? { type: 'construction-sites.construction-site', page: 1 }}
+            state={(previous) => ({ ...previous, contentListReturn: listOrigin })}
           >
             {pt('actions.back')}
           </Link>

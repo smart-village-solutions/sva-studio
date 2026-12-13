@@ -49,6 +49,7 @@ export const appConfigurationENResources = {
   keepStudio: 'My change',
   keepMainserver: 'Mainserver value',
   title: 'App configuration',
+  description: 'Manage configuration files and their settings for each app version.',
   version: 'App version',
   loading: 'Loading configuration …',
   discard: 'Discard changes',

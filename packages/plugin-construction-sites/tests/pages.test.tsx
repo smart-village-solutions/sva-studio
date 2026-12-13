@@ -38,6 +38,7 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
+  useLocation: () => ({ state: {} }),
   useParams: () => ({ id: state.id }),
   useSearch: () => state.search,
   useNavigate: () => state.navigate,

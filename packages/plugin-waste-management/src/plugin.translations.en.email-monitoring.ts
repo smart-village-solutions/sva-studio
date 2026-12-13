@@ -28,6 +28,8 @@ export const wasteEmailMonitoringTranslationsEN = {
     backToSubscriptions: 'Back to email subscriptions',
     previous: 'Previous page',
     next: 'Next page',
+    pageSize: '{{count}} entries per page',
+    pagination: 'Pagination',
     page: 'Page {{page}} of {{pages}} · Total: {{total}}',
     unavailable: 'Not available',
     email: 'Recipient and subscription',

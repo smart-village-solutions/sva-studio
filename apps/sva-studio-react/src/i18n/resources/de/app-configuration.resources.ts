@@ -50,6 +50,7 @@ export const appConfigurationDEResources = {
   keepStudio: 'Meine Änderung',
   keepMainserver: 'Mainserver-Wert',
   title: 'App-Konfiguration',
+  description: 'Konfigurationsdateien und ihre Einstellungen pro App-Version verwalten.',
   version: 'App-Version',
   loading: 'Konfiguration wird geladen …',
   discard: 'Änderungen verwerfen',

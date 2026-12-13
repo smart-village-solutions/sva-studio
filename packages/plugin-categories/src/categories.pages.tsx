@@ -17,27 +17,6 @@ import type { CategoryDataTypeOption, CategoryManagementItem } from './categorie
 
 export type { CategoryDataTypeOption } from './categories.types.js';
 
-const Toolbar = ({
-  count,
-  canCreate,
-  pt,
-  onCreate,
-}: Readonly<{
-  count: number;
-  canCreate: boolean;
-  pt: Translator;
-  onCreate: () => void;
-}>) => (
-  <div className="flex items-center gap-3">
-    <span className="text-xs text-muted-foreground">{pt('table.countLabel', { count })}</span>
-    {canCreate ? (
-      <Button type="button" onClick={onCreate}>
-        {pt('actions.create')}
-      </Button>
-    ) : null}
-  </div>
-);
-
 const MutationActionsStatus = ({
   error,
   loading,
@@ -148,18 +127,7 @@ function CategoryManagementPage({
   const selection = usePageSelection();
   const { notice, setNotice, reloadAfterSave } = useSaveNotice(state.reload, pt);
   return (
-    <StudioOverviewPageTemplate
-      title={pt('list.title')}
-      description={pt('list.description')}
-      toolbar={
-        <Toolbar
-          count={state.rows.length}
-          canCreate={!state.loading && !state.error && can('categories.create')}
-          pt={pt}
-          onCreate={selection.createRoot}
-        />
-      }
-    >
+    <StudioOverviewPageTemplate title={pt('list.title')} description={pt('list.description')}>
       {notice ? <StudioFormSummary kind="success">{notice}</StudioFormSummary> : null}
       <MutationActionsStatus
         error={mutationActionsError}
@@ -169,6 +137,13 @@ function CategoryManagementPage({
       />
       <CategoriesTableView
         {...state}
+        createAction={
+          can('categories.create') ? (
+            <Button type="button" onClick={selection.createRoot}>
+              {pt('actions.create')}
+            </Button>
+          ) : undefined
+        }
         can={can}
         pt={pt}
         dataTypeLabel={createDataTypeCatalog(dataTypeOptions, pt).label}

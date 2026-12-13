@@ -35,6 +35,27 @@ vi.mock('./plugins', async (importOriginal) => {
 });
 
 describe('resolveBreadcrumbItems', () => {
+  it.each([
+    ['/admin/jobs/42', 'jobs.job', 'Stellenanzeigen', 'Stellenanzeige bearbeiten'],
+    [
+      '/admin/construction-sites/42',
+      'construction-sites.construction-site',
+      'Baustellen',
+      'Baustelle bearbeiten',
+    ],
+  ] as const)('links %s back to its filtered list', (path, type, listLabel, detailLabel) => {
+    expect(resolveBreadcrumbItems(path).slice(1)).toEqual([
+      { href: '/admin/content', label: listLabel, search: { type, page: 1 } },
+      { href: undefined, label: detailLabel },
+    ]);
+  });
+
+  it('uses the authentication policy label on its breadcrumb', () => {
+    expect(resolveBreadcrumbItems('/admin/users/authentication-policy').at(-1)?.label).toBe(
+      'Anmelderichtlinie'
+    );
+  });
+
   it('shows the app hierarchy without a link to a nonexistent group page', () => {
     expect(resolveBreadcrumbItems('/admin/app-translations')).toEqual([
       { href: '/', label: 'Übersicht' },

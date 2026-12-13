@@ -1,3 +1,4 @@
+import { createSdkLogger } from '@sva/server-runtime';
 import {
   isMainserverContentType,
   type MainserverContentType,
@@ -8,6 +9,11 @@ import {
   type ProjectionRefreshTrigger,
 } from './iam-content-list-projection-model.server.js';
 import { buildMainserverProjectionScopeKey } from './mainserver-projection-scope.server.js';
+
+export const contentProjectionLogger = createSdkLogger({
+  component: 'iam-content-list-projection',
+  level: 'info',
+});
 
 export type ProjectionSyncStateSchemaMode = 'legacy' | 'scoped';
 export type ProjectionTableSchemaMode = 'legacy' | 'scoped';

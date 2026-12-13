@@ -84,6 +84,34 @@ const createProjectionListResponse = (input: {
   );
 };
 
+const createUnavailableSnapshotResponse = (
+  blockingSyncGap: ContentProjectionSyncState,
+  instanceId: string,
+  requestId?: string
+): Response => {
+  const syncErrorCode = readProjectionFailureCode({ code: blockingSyncGap.lastErrorCode });
+  contentProjectionLogger.warn('mainserver_projection_snapshot_unavailable', {
+    request_id: requestId,
+    refresh_run_id: blockingSyncGap.refreshRunId,
+    instance_id: instanceId,
+    content_type: blockingSyncGap.contentType,
+    error_code: syncErrorCode,
+    snapshot_state: blockingSyncGap.snapshotState,
+  });
+  return createListErrorResponse(
+    503,
+    blockingSyncGap.lastErrorCode
+      ? normalizeApiErrorCode(blockingSyncGap.lastErrorCode)
+      : 'database_unavailable',
+    'Für mindestens einen angefragten Mainserver-Inhaltstyp liegt noch kein synchronisierter Snapshot vor.',
+    requestId,
+    {
+      ...(blockingSyncGap.lastErrorCode ? { sync_error_code: syncErrorCode } : {}),
+      ...(blockingSyncGap.refreshRunId ? { run_id: blockingSyncGap.refreshRunId } : {}),
+    }
+  );
+};
+
 export const listProjectedContents = async (
   ctx: AuthenticatedRequestContext,
   query: IamContentListQuery,
@@ -148,27 +176,7 @@ export const listProjectedContents = async (
     !blockingSyncGap.isSyncRunning &&
     !isIncompleteProjectionReason(blockingSyncGap.lastErrorCode)
   ) {
-    const syncErrorCode = readProjectionFailureCode({ code: blockingSyncGap.lastErrorCode });
-    contentProjectionLogger.warn('mainserver_projection_snapshot_unavailable', {
-      request_id: requestId,
-      refresh_run_id: blockingSyncGap.refreshRunId,
-      instance_id: instanceId,
-      content_type: blockingSyncGap.contentType,
-      error_code: syncErrorCode,
-      snapshot_state: blockingSyncGap.snapshotState,
-    });
-    return createListErrorResponse(
-      503,
-      blockingSyncGap.lastErrorCode
-        ? normalizeApiErrorCode(blockingSyncGap.lastErrorCode)
-        : 'database_unavailable',
-      'Für mindestens einen angefragten Mainserver-Inhaltstyp liegt noch kein synchronisierter Snapshot vor.',
-      requestId,
-      {
-        ...(blockingSyncGap.lastErrorCode ? { sync_error_code: syncErrorCode } : {}),
-        ...(blockingSyncGap.refreshRunId ? { run_id: blockingSyncGap.refreshRunId } : {}),
-      }
-    );
+    return createUnavailableSnapshotResponse(blockingSyncGap, instanceId, requestId);
   }
 
   const unavailableMainserverTypes = new Set<MainserverContentType>(

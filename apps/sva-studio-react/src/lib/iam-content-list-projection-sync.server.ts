@@ -5,7 +5,6 @@ import {
   readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
-
 import type {
   ContentProjectionSyncState,
   ContentProjectionSyncTarget,
@@ -96,7 +95,6 @@ const deriveProjectionSyncState = (input: {
       lastSucceededAt: input.row.last_succeeded_at,
       lastFailedAt: input.row.last_failed_at,
       lastErrorCode: input.row.last_error_code,
-      refreshRunId: input.row.refresh_run_id,
       refreshPhase: input.row.refresh_phase,
     }).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
   ) as Partial<
@@ -107,7 +105,6 @@ const deriveProjectionSyncState = (input: {
       | 'lastFailedAt'
       | 'lastErrorCode'
       | 'refreshPhase'
-      | 'refreshRunId'
     >
   >;
 
@@ -117,6 +114,7 @@ const deriveProjectionSyncState = (input: {
       ? { credentialRecovery: readCredentialRecoveryMessage(input.row.last_error_message) }
       : {}),
     ...optionalTimestamps,
+    ...(input.row.refresh_run_id ? { refreshRunId: input.row.refresh_run_id } : {}),
     isStale:
       input.row.snapshot_invalidated ||
       input.snapshotState === 'partial_running' ||

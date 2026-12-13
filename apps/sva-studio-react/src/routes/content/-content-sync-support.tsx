@@ -1,3 +1,4 @@
+import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
 import React from 'react';
 import { Button } from '@sva/studio-ui-react';
 import { Alert, AlertDescription } from '../../components/ui/alert';
@@ -211,6 +212,26 @@ export const projectionFailureMessage = (code: string): string => {
       return t('content.errors.databaseUnavailable');
     default:
       return t('content.sync.refreshFailed');
+  }
+};
+
+export const contentErrorMessage = (error: IamHttpError | null): string => {
+  const permissionMessage = getStudioPermissionDenialMessage(error);
+  if (permissionMessage) return permissionMessage;
+  if (!error) {
+    return t('content.messages.loadError');
+  }
+  if (error.safeDetails?.sync_error_code) {
+    return projectionFailureMessage(error.safeDetails.sync_error_code);
+  }
+
+  switch (error.code) {
+    case 'forbidden':
+      return t('content.errors.forbidden');
+    case 'database_unavailable':
+      return t('content.errors.databaseUnavailable');
+    default:
+      return t('content.messages.loadError');
   }
 };
 

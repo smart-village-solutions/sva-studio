@@ -338,6 +338,13 @@ ohne die Zugangsdaten auszugeben. In der Kasseler Installation liegt sie als
 `sva_studio_ssf` am Studio-Postgres; die Backend-Datenbank `ssf` ist hierfür nicht
 das Migrationsziel.
 
+For both SSF database pools, the optional environment variables
+`SVA_STUDIO_SSF_DB_CONNECT_TIMEOUT_MS` (5,000),
+`SVA_STUDIO_SSF_DB_IDLE_TIMEOUT_MS` (10,000),
+`SVA_STUDIO_SSF_DB_STATEMENT_TIMEOUT_MS` (30,000), and
+`SVA_STUDIO_SSF_DB_LOCK_TIMEOUT_MS` (5,000) set the corresponding limits in
+milliseconds. Missing or invalid values use the defaults in parentheses.
+
 Ein Imagewechsel ersetzt den separaten Migrationsschritt nicht. `deploy/standalone/up.sh`
 startet deshalb vor App und Provisioner den Dienst `migrate`. Dieser verwendet den
 Goose-Ledger `public.goose_db_version`, das Verzeichnis

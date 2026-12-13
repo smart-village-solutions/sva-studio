@@ -46,7 +46,7 @@ const normalizePdfLocationLabel = (selectionSummary: string): string => {
 };
 
 const formatPdfLegendDate = (value: string): string =>
-  `${value.slice(8, 10)}.${value.slice(5, 7)}.`;
+  `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
 
 const buildPdfLegendHints = (
   entries: readonly PublicWasteCalendarEntry[],

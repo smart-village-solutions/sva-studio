@@ -138,11 +138,16 @@ const buildDetailColumns = (page: CalendarPage): readonly DetailRow[][] => {
   const quarterWidth = (PAGE_WIDTH - 2 * MARGIN) / 4;
   const hintsX = MARGIN + quarterWidth;
   const hintsWidth = page.contactBlock ? 2 * quarterWidth - COLUMN_GAP : 3 * quarterWidth;
-  const hintRows = page.hints.flatMap(({ label, description }) =>
-    wrapHelveticaText(`${label} - ${description}`, FONT_SIZE, hintsWidth).map((line) =>
+  const hintRows = page.hints.flatMap(({ date, label, description }, index) => {
+    const rows = wrapHelveticaText(`${label} - ${description}`, FONT_SIZE, hintsWidth).map((line) =>
       textRow(hintsX, line)
-    )
-  );
+    );
+    // Undated tour descriptions and dated pickup notes share the same column.
+    if (date && index > 0 && !page.hints[index - 1]?.date) {
+      rows.unshift(() => {});
+    }
+    return rows;
+  });
   const columns = [buildLegendRows(page, quarterWidth - COLUMN_GAP), hintRows];
   if (page.contactBlock) {
     const contactX = MARGIN + 3 * quarterWidth;

@@ -138,7 +138,7 @@ function CategoryManagementPage({
       <CategoriesTableView
         {...state}
         createAction={
-          can('categories.create') ? (
+          !state.loading && !state.error && can('categories.create') ? (
             <Button type="button" onClick={selection.createRoot}>
               {pt('actions.create')}
             </Button>

@@ -1,0 +1,30 @@
+{
+  "prNumber": 2546,
+  "body": "Listenaktionen, Detailnavigation und Formularflächen sind in mehreren Studio-Bereichen einheitlicher. Die App-Konfiguration hat einen eigenen Seitenkopf. Medien ohne Titel zeigen ihren Dateinamen.",
+  "plugins": {
+    "categories": {
+      "version": "0.0.3",
+      "body": "„Kategorie anlegen“ steht in der Aktionsleiste der Kategorienliste. Die Anzahl der Kategorien steht unterhalb der Tabelle."
+    },
+    "construction-sites": {
+      "version": "0.0.5",
+      "body": "Der Breadcrumb führt zur Baustellenliste zurück. Beim Öffnen aus der Liste bleiben Filter und Seite für den Rückweg erhalten. Die Stammdaten sind klarer gegliedert."
+    },
+    "faq": {
+      "version": "0.0.3",
+      "body": "Frage, Antwort und Einstellungen sind in den jeweiligen Reitern in eigenen Formularflächen gruppiert."
+    },
+    "generic-items": {
+      "version": "0.0.2",
+      "body": "Die Löschaktion im Editor ist als destruktive Aktion gekennzeichnet."
+    },
+    "jobs": {
+      "version": "0.0.5",
+      "body": "„Stellenanzeige anlegen“ steht neben den Listenfiltern. Beim Rückweg aus einer geöffneten Stellenanzeige bleiben Filter und Seite erhalten."
+    },
+    "waste-management": {
+      "version": "0.0.8",
+      "body": "Listenreiter im Abfallkalender haben eine Überschrift und eine kurze Beschreibung. Die E-Mail-Abos und der Versand verwenden die Studio-Seitennavigation."
+    }
+  }
+}

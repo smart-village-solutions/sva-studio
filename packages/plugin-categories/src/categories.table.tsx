@@ -167,7 +167,12 @@ export function CategoriesTableView(
 ) {
   const categoryById = new Map(props.categories.map((category) => [category.id, category]));
   const emptyState = props.error ? (
-    <StudioErrorState onRetry={props.onReload}>{props.error}</StudioErrorState>
+    <div className="space-y-3">
+      <StudioErrorState>{props.error}</StudioErrorState>
+      <Button type="button" variant="secondary" onClick={props.onReload}>
+        {props.pt('actions.reload')}
+      </Button>
+    </div>
   ) : (
     <StudioEmptyState>
       <h2 className="text-lg font-medium">{props.pt('empty.title')}</h2>

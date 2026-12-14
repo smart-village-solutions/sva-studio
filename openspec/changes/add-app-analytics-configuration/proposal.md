@@ -6,11 +6,11 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, ob die Smart 
 
 ## What Changes
 
-- Neue Seite **Anwendungen → App → Analytics** (`/app-configuration/analytics`, #2180 Z. 33) in einem eigenen Plugin (#2186 Z. 15), eine Karte „Nutzungsstatistik“ in der Datei `globalSettings` (Carsten, 14.12.2026):
+- Neue Seite **Anwendungen → App → Analytics** (`/app-configuration/analytics`, #2180 Z. 31) in einem eigenen Plugin (#2186 Z. 13), eine Karte „Nutzungsstatistik“ in der Datei `globalSettings` (Carsten, 14.12.2026):
   - Nutzungsstatistik an/aus (`settings.matomo`, Objekt-Schalter nach Vertrag Entscheidung 12)
   - Matomo-Adresse (`settings.matomo.urlBase`) und Website-ID (`settings.matomo.siteId`)
   - Bezeichnung in den App-Einstellungen (`settings.settingsScreenListItemTitles.matomo`)
-- Die Aktivierung des Plugins schreibt nichts (#2186 Z. 19).
+- Die Aktivierung des Plugins schreibt nichts (#2186 Z. 17).
 - Versionswähler „App-Version“ aus `add-app-version-selection`.
 
 ## Abhängigkeit
@@ -19,7 +19,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Fel
 
 ## Nicht-Ziele
 
-- `settings.matomo.__siteId` / `.__urlBase`: kein Leser in der App; sie bleiben erhalten (#2186 Z. 28–29 [PRÜFEN]).
+- `settings.matomo.__siteId` / `.__urlBase`: kein Leser in der App; sie bleiben erhalten (#2186 Z. 26–27 [PRÜFEN]).
 - Einwilligungsdialog und seine Texte (App-Texte), Datenschutztext, Intro-Folie mit `matomoTracking` (`add-app-general-configuration`).
 - Kein Anlegen einer fehlenden `globalSettings`. Keine Änderung an App oder Mainserver.
 

@@ -20,8 +20,6 @@ export const appConfigurationEventsDEResources = {
     subListHelp:
       'Tippt man im Kalender auf einen Tag, stehen dessen Veranstaltungen direkt darunter.',
     subListOff: 'Ausgeschaltet öffnet sich dafür eine eigene Liste.',
-    notSet: 'Noch nicht festgelegt.',
-    notSetAction: 'Erst das Umschalten legt den Wert fest.',
     dotCount: 'Punkte pro Tag im Kalender',
     dotCountUnit: 'Punkte',
     dotCountHelp: 'Ein Punkt je Veranstaltung, höchstens so viele.',

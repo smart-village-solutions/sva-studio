@@ -178,8 +178,8 @@ Das Modul Events (Plugin `events`, Rechte `events.appConfiguration.read` und `.u
 
 | Feld im Studio | JSON-Pfad | Hinweis |
 | --- | --- | --- |
-| Umschalter „Liste / Kalender“ anbieten | `settings.calendarToggle` | wirkt ab App 3.1.1; `null` gilt wie nicht festgelegt |
-| Termine des Tages unter dem Kalender zeigen | `settings.eventCalendar.subList` | wirkt ab App 3.2.3; `null` gilt wie nicht festgelegt |
+| Umschalter „Liste / Kalender“ anbieten | `settings.calendarToggle` | wirkt ab App 3.1.1; `null` gilt wie ohne Angabe |
+| Termine des Tages unter dem Kalender zeigen | `settings.eventCalendar.subList` | wirkt ab App 3.2.3; `null` gilt wie ohne Angabe |
 | Punkte pro Tag im Kalender | `settings.eventCalendar.dotCount` | wirkt ab App 3.2.3; ganze Zahl 1–10; `null` zeigt keine Punkte |
 | Veranstaltungen pro Ladevorgang | `sections.limitEvents` | wirkt ab App 3.2.6; ganze Zahl 1–50; wirkt nur für die über den Startseitenblock geöffnete Liste; bei `null` greift der Standard 15 nicht |
 | Termine zuerst anzeigen | `settings.eventDetail.numToRender` | wirkt ab App 4.0.1; ganze Zahl 1–50; `null` zeigt keine Termine |

@@ -20,11 +20,7 @@ const alertsHelp = (value: boolean | undefined, effect: Effect) =>
     effect,
     appConfigurationRegister.weatherAlerts.minAppVersion,
     value === undefined
-      ? [
-          text('common.notSetYet'),
-          { appDefault: text('weather.alerts.notSetDefault') },
-          text('weather.alerts.notSetAction'),
-        ]
+      ? [{ appDefault: text('weather.alerts.notSetDefault') }]
       : [text('weather.alerts.help'), { appDefault: text('weather.alerts.helpOff') }]
   );
 

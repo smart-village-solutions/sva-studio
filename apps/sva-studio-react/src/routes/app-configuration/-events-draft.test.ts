@@ -301,6 +301,18 @@ describe('Events draft', () => {
     );
   });
 
+  it('counts a changed target as unsaved while its link is still missing (browser check)', () => {
+    const stored = fields({
+      eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+      eventsSuggestionFormIntro: { state: 'value', value: 'Bitte melden', html: false },
+    });
+    const { initial, draft, changes } = run(stored, () => ({ target: 'link' }));
+    expect(changes).toEqual({});
+    expect(eventsModule.isDirty?.(draft, initial)).toBe(true);
+    expect(eventsModule.isDirty?.({ ...draft, target: 'form' }, initial)).toBe(false);
+  });
+
   it('shows the button group as one conflict row', () => {
     const { changes } = run(topButton, () => ({ title: 'Neu melden' }));
     const rows = conflictRows(

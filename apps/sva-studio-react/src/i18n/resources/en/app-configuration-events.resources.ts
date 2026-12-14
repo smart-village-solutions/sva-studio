@@ -15,8 +15,6 @@ export const appConfigurationEventsENResources = {
     subList: 'Show the day’s events below the calendar',
     subListHelp: 'Tapping a day in the calendar shows its events directly below.',
     subListOff: 'When off, a separate list opens instead.',
-    notSet: 'Not set yet.',
-    notSetAction: 'Switching sets the value.',
     dotCount: 'Dots per day in the calendar',
     dotCountUnit: 'dots',
     dotCountHelp: 'One dot per event, at most this many.',

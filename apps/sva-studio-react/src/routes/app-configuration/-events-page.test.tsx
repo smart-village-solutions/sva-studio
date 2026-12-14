@@ -142,13 +142,10 @@ describe('Events page (#2189)', () => {
     for (const name of [/Liste und Kalender/, /Detailansicht/, /Veranstaltung melden/])
       expect(screen.getByRole('tab', { name })).toBeTruthy();
     expect(listToggle.getAttribute('aria-checked')).toBe('false');
-    // The switch and the number per load have no key.
-    expect(panel().getAllByText('Nicht festgelegt')).toHaveLength(2);
-    expect(
-      screen.getByText(
-        'Noch nicht festgelegt. Ohne Angabe gilt: nur die Liste, kein Umschalter. Erst das Umschalten legt den Wert fest.'
-      )
-    ).toBeTruthy();
+    // The switch and the number per load have no key: no badge, the controls and help say what
+    // the app does (Carsten, 14.12.2026; Figma frame 01).
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
+    expect(screen.getByText('Ohne Angabe gilt: nur die Liste, kein Umschalter.')).toBeTruthy();
     expect(input('Veranstaltungen pro Ladevorgang').getAttribute('placeholder')).toBe('15');
     expect(
       screen.getByText(
@@ -786,8 +783,15 @@ describe('Events page (#2189)', () => {
     await toggle();
     openTab(/Veranstaltung melden/);
     fireEvent.click(screen.getByRole('radio', { name: 'Link öffnen' }));
+    // Before a link is typed the choice is already unsaved and the intro is marked (browser check).
+    expect(screen.getByText('Wird beim Speichern entfernt')).toBeTruthy();
+    expect(
+      screen.queryByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')
+    ).toBeNull();
+    expect(saveButton()).toBeNull();
     fireEvent.change(input('Link'), { target: { value: 'https://a.example.org' } });
     expect(screen.getByText('Wird beim Speichern entfernt')).toBeTruthy();
+    expect(saveButton()).toBeTruthy();
   });
 
   it('keeps keyboard focus in the field after inline actions (WCAG 2.4.3)', async () => {

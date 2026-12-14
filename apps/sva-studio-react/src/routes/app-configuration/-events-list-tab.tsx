@@ -36,7 +36,7 @@ export function EventsListTab({ tab }: { tab: EventsTabProps }) {
     <FormCard title={text('events.list.tab')} description={text('events.list.description')}>
       <SwitchRow
         label={text('events.list.toggle')}
-        help={switchHelp(toggleEffect, 'eventsCalendarToggle', draft.calendarToggle, [
+        help={switchHelp(toggleEffect, 'eventsCalendarToggle', [
           { appDefault: text('events.list.toggleDefault') },
         ])}
         value={draft.calendarToggle}
@@ -47,7 +47,7 @@ export function EventsListTab({ tab }: { tab: EventsTabProps }) {
       />
       <SwitchRow
         label={text('events.list.subList')}
-        help={switchHelp(subListEffect, 'eventsCalendarSubList', draft.subList, [
+        help={switchHelp(subListEffect, 'eventsCalendarSubList', [
           text('events.list.subListHelp'),
           text('events.list.subListOff'),
         ])}

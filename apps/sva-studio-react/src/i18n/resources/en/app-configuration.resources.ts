@@ -77,9 +77,7 @@ export const appConfigurationENResources = {
     on: 'On',
     off: 'Off',
     conflictPart: '{{field}}: {{value}}',
-    notSet: 'Not set',
-    notSetYet: 'Not set yet.',
-    notSetInline: 'not set',
+    noValueInline: 'not specified',
     emptyInFile: 'Empty in the file',
     emptyInFileInline: 'empty in the file',
     removeSetting: 'Remove setting',
@@ -240,7 +238,6 @@ export const appConfigurationENResources = {
       help: 'Shows official warnings from OpenWeatherMap at the top of the weather page.',
       helpOff: 'When switched off, the app shows no warnings.',
       notSetDefault: 'Without a value: no warnings.',
-      notSetAction: 'Only switching it on or off sets the value.',
     },
     water: {
       tab: 'Water temperature',

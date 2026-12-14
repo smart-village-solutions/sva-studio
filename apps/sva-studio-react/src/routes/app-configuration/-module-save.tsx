@@ -165,7 +165,7 @@ export const conflictRowsFor = <F extends FieldName>({
   const mine = (field: F) => {
     const edited = changes[field];
     if (!edited) return display(field, loaded[field]);
-    if ('remove' in edited) return text('common.notSetInline');
+    if ('remove' in edited) return text('common.noValueInline');
     return display(field, { state: 'value', value: edited.set } as Projected);
   };
   const rows = new Map<string, { label: string; fields: F[]; group: boolean }>();

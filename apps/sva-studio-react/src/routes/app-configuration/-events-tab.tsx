@@ -1,7 +1,6 @@
 import type React from 'react';
 import { appConfigurationRegister } from '@sva/sva-mainserver/app-configuration';
 import type { AppConfigurationDocument, AppConfigurationFields } from '@sva/sva-mainserver';
-import { text } from './-module-page';
 import { effectHelp, ValueRow, type Effect } from './-module-fields';
 import type { Draft, Errors, Field } from './-events-draft';
 
@@ -77,17 +76,9 @@ export function EventsValueRow({
   );
 }
 
-/** Help lines of a switch: „Noch nicht festgelegt …“ while no key is set (frame 05). */
+/** Help lines of a switch; the app default stands in them, set or not (frames 01 and 06, #2554). */
 export const switchHelp = (
   effect: Effect,
   field: Field,
-  value: boolean | undefined,
   lines: readonly (string | { appDefault: string })[]
-) =>
-  effectHelp(
-    effect,
-    minAppVersionOf(field),
-    value === undefined
-      ? [text('events.list.notSet'), ...lines, text('events.list.notSetAction')]
-      : lines
-  );
+) => effectHelp(effect, minAppVersionOf(field), lines);

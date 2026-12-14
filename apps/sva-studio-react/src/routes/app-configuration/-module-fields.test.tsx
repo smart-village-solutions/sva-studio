@@ -11,8 +11,8 @@ describe('Shared field rows', () => {
       <ValueRow
         label="Punkte"
         help="Hilfe"
-        stored={{ state: 'missing' }}
-        value={undefined}
+        stored={{ state: 'null' }}
+        value={null}
         input="number"
         unit="Stück"
         editable
@@ -24,7 +24,7 @@ describe('Shared field rows', () => {
     const described = (field.getAttribute('aria-describedby') ?? '')
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent);
-    expect(described).toEqual(['Nicht festgelegt', 'Stück', 'Hilfe']);
+    expect(described).toEqual(['Leer in der Datei', 'Stück', 'Hilfe']);
   });
 
   it('moves focus to the input when „Festlegung entfernen“ removes itself', () => {
@@ -49,7 +49,7 @@ describe('Shared field rows', () => {
     expect(createTranslator('en')(key, { type: 'Markets' })).toBe('“Markets”');
   });
 
-  it('shows "Nicht festgelegt" on a switch without value, offers no reset, and its title toggles', () => {
+  it('shows a switch without value without badge, offers no reset, and its title toggles (#2554)', () => {
     const onChange = vi.fn();
     render(
       <SwitchRow
@@ -61,7 +61,7 @@ describe('Shared field rows', () => {
         onChange={onChange}
       />
     );
-    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
     expect(screen.getByRole('switch', { name: 'Umschalter' }).getAttribute('aria-checked')).toBe(
       'false'
     );
@@ -139,7 +139,8 @@ describe('Shared field rows', () => {
         onChange={onChange}
       />
     );
-    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
+    // No badge: the empty field with the app default as placeholder says it (#2554).
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
     expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe('15');
     expect(screen.queryByRole('button', { name: 'Festlegung entfernen' })).toBeNull();
   });
@@ -219,10 +220,10 @@ describe('Shared field rows', () => {
 
   it('displays projected values by kind for conflicts and other variants', () => {
     expect(displayValue('eventsCalendarToggle', { state: 'value', value: true })).toBe('An');
-    expect(displayValue('eventsCalendarToggle', { state: 'null' })).toBe('nicht festgelegt');
+    expect(displayValue('eventsCalendarToggle', { state: 'null' })).toBe('ohne Angabe');
     expect(displayValue('eventsLimit', { state: 'value', value: 20 })).toBe('20');
     expect(displayValue('eventsLimit', { state: 'null' })).toBe('leer in der Datei');
-    expect(displayValue('eventsLimit', undefined)).toBe('nicht festgelegt');
+    expect(displayValue('eventsLimit', undefined)).toBe('ohne Angabe');
     expect(displayValue('eventsLimit', { state: 'unsupported' })).toBe(
       'Vorhandener Wert nicht unterstützt'
     );

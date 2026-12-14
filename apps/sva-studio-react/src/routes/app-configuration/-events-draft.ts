@@ -227,9 +227,13 @@ export const changesOf = (draft: Draft, initial: Draft) => {
   return changes;
 };
 
-/** A typed number outside its bounds or an open "Ersetzen" sends nothing, but is still unsaved. */
+/**
+ * A typed number outside its bounds, an open "Ersetzen" or a changed target whose link is still
+ * missing sends nothing, but is still unsaved (the target is no key of its own).
+ */
 const hasUnsentInput = (draft: Draft, initial: Draft) =>
   draft.formIntro.mode === 'replace' ||
+  (draft.button !== 'none' && draft.target !== initial.target) ||
   numbers.some(([key, field]) => {
     const value = draft[key];
     return (

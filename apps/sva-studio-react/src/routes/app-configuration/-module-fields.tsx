@@ -6,8 +6,10 @@ import type { AppConfigurationField, AppConfigurationFields } from '@sva/sva-mai
 import { text } from './-module-page';
 
 /**
- * Field rows shared by the module pages (events, decision 2; places, decision 6): label with state
- * badge, control, help text and, where usable, „Festlegung entfernen“.
+ * Field rows shared by the module pages (events, decision 2; places, decision 6): label, control,
+ * help text and, where usable, „Festlegung entfernen“. A missing value has no badge: the control
+ * shows what the app does and the help text says it (Carsten, 14.12.2026, #2554); only
+ * „nicht unterstützt“ and „Leer in der Datei“ get one.
  */
 
 export type Effect = 'none' | 'partial' | 'full';
@@ -58,8 +60,7 @@ export const fieldEditable = (editable: boolean, effect: Effect, stored: Stored)
   editable && effect !== 'none' && stored?.state !== 'unsupported';
 
 /**
- * Switch with clickable title and „Nicht festgelegt“; a switch has no reset (places, decision 2;
- * events, decision 2).
+ * Switch with clickable title; a switch has no reset (places, decision 2; events, decision 2).
  * `value` is the draft: `undefined` while no value is set or chosen, shown as `fallback`.
  */
 export function SwitchRow({
@@ -67,7 +68,6 @@ export function SwitchRow({
   help,
   value,
   fallback = false,
-  nullState = false,
   stored,
   editable,
   difference,
@@ -78,8 +78,6 @@ export function SwitchRow({
   value: boolean | undefined;
   /** Position while `value` is `undefined`: what the app does without a value. */
   fallback?: boolean;
-  /** `null` in the file is its own state with its own help, not „Nicht festgelegt“. */
-  nullState?: boolean;
   stored: Stored;
   editable: boolean;
   difference?: React.ReactNode;
@@ -87,7 +85,6 @@ export function SwitchRow({
 }) {
   const id = React.useId();
   const unsupported = stored?.state === 'unsupported';
-  const notSet = value === undefined && !(nullState && stored?.state === 'null');
   return (
     <div className="flex items-start gap-4">
       <StudioSwitch
@@ -106,11 +103,7 @@ export function SwitchRow({
           >
             {label}
           </label>
-          {(unsupported || notSet) && (
-            <Badge variant="secondary">
-              {unsupported ? text('unsupported') : text('common.notSet')}
-            </Badge>
-          )}
+          {unsupported && <Badge variant="secondary">{text('unsupported')}</Badge>}
         </div>
         <p id={`${id}-help`} className="text-sm text-muted-foreground">
           {unsupported ? text('unsupportedHelp') : help}
@@ -123,13 +116,12 @@ export function SwitchRow({
 
 const rowBadge = (stored: Stored, value: string | null | undefined) => {
   if (stored?.state === 'unsupported') return text('unsupported');
-  if (value === null) return text('common.emptyInFile');
-  return value === undefined ? text('common.notSet') : undefined;
+  return value === null ? text('common.emptyInFile') : undefined;
 };
 
 /**
  * Number, text or address row. `value` is the draft: a string, `null` for an untouched `null` in
- * the file („Leer in der Datei“), or `undefined` for no key („Nicht festgelegt“). An emptied input
+ * the file („Leer in der Datei“), or `undefined` for no key (an empty control, its placeholder shows the app default). An emptied input
  * and „Festlegung entfernen“ both give `undefined` (events, decisions 2 and 3).
  */
 export function ValueRow({
@@ -325,5 +317,5 @@ export const displayValue = (
   }
   // A switch reads `null` like a missing value (events, decision 3; weather, decision 4).
   if (stored?.state === 'null' && kind !== 'boolean') return text('common.emptyInFileInline');
-  return text('common.notSetInline');
+  return text('common.noValueInline');
 };

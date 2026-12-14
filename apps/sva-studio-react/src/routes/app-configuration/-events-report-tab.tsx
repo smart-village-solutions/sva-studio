@@ -45,11 +45,15 @@ export const reportView = ({ draft, initial, fields }: EventsTabProps) => {
   const unknown = groupFields.some((field) => fields[field]?.state === 'unsupported');
   const shown = draft.button !== 'none' || unknown;
   const formTarget = draft.button === 'bottom-floating' && draft.target === 'form';
-  // A stored plain intro that the link choice drops is shown as „Wird beim Speichern entfernt“.
+  // A stored plain intro that the choice drops is shown as „Wird beim Speichern entfernt“, also
+  // while the new choice is still incomplete (a link not typed yet).
+  const choiceChanged = draft.button !== initial.button || draft.target !== initial.target;
+  const plainStored = initial.formIntro.mode === 'text' && initial.formIntro.value !== undefined;
   const plainRemoved =
     draft.formIntro.mode === 'text' &&
     !formTarget &&
-    changesOf(draft, initial).eventsSuggestionFormIntro !== undefined;
+    (changesOf(draft, initial).eventsSuggestionFormIntro !== undefined ||
+      (plainStored && choiceChanged));
   const introStored = (fields.eventsSuggestionFormIntro?.state ?? 'missing') !== 'missing';
   return {
     unknown,

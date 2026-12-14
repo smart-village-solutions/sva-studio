@@ -92,7 +92,7 @@ Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der R
 
 ### Requirement: Icons der eigenen Tabs
 
-Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) über eine Auswahl mit Suche änderbar sein. Zur Auswahl MUST die Namen des Icon-Sets der App (`settings.iconFamilies`; ohne Angabe Tabler) stehen, die die App 5.0.0 kennt; die Vorschau MUST das Icon zeigen, das die App für den Namen zeigt. Gespeichert MUST der Name werden; einen neu gewählten Namen außerhalb des Icon-Sets der App MUST der Server mit `invalid` ablehnen. „Icon bei aktivem Tab“ MUST sich entfernen lassen, „Icon“ MUST NOT. Ein Name im Bestand außerhalb der Auswahl MUST mit Vorschau wie in der App angezeigt werden und beim Speichern anderer Änderungen erhalten bleiben. `iconSet` MUST erhalten bleiben. Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) MUST keine Icon-Felder zeigen.
+Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) über eine Auswahl mit Suche änderbar sein. Zur Auswahl MUST die Namen des Icon-Sets der App (`settings.iconFamilies`; ohne Angabe Tabler) stehen, die die App 5.0.0 kennt; die Vorschau MUST das Icon zeigen, das die App für den Namen zeigt. Gespeichert MUST der Name werden; einen neu gewählten Namen außerhalb des Icon-Sets der App MUST der Server mit `invalid` ablehnen. „Icon bei aktivem Tab“ MUST sich entfernen lassen, „Icon“ MUST NOT. Ein Name im Bestand außerhalb der Auswahl MUST mit Vorschau wie in der App angezeigt werden und beim Speichern anderer Änderungen erhalten bleiben. `iconSet` MUST erhalten bleiben. Bei Tabs mit eigenem `iconSet` MUST „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt sein und `iconName` und `activeIconName` MUST unverändert erhalten bleiben. Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) MUST keine Icon-Felder zeigen.
 
 #### Scenario: Icon wählen
 
@@ -105,6 +105,13 @@ Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei akt
 - **GIVEN** ein eigener Tab mit `iconName: "Location"`
 - **WHEN** der Redakteur nur die Beschriftung ändert und speichert
 - **THEN** zeigt „Icon“ den Namen `Location` und `iconName` bleibt unverändert
+
+#### Scenario: Tab mit eigenem Icon-Set
+
+- **GIVEN** ein eigener Tab mit `iconSet` und `iconName`
+- **WHEN** der Redakteur den Tab öffnet und nur die Beschriftung ändert und speichert
+- **THEN** sind „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt
+- **AND** bleiben `iconSet`, `iconName` und `activeIconName` unverändert
 
 #### Scenario: Tab mit Bild-Icon
 
@@ -120,7 +127,7 @@ Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei akt
 
 ### Requirement: Fehlende Tableiste
 
-Fehlt `tabNavigation`, MUST der Reiter „Tableiste“ den Hinweis zur fehlenden Datei aus `add-app-configuration-module-contract` zeigen und darunter die fünf Standard-Tabs, die die App dann zeigt. Das Studio MUST NOT die Datei anlegen.
+Fehlt `tabNavigation` und nutzt die App die Tableiste, MUST der Reiter „Tableiste“ den Hinweis zur fehlenden Datei aus `add-app-configuration-module-contract` zeigen und darunter die fünf Standard-Tabs, die die App dann zeigt. Das Studio MUST NOT die Datei anlegen.
 
 #### Scenario: Keine Datei tabNavigation
 

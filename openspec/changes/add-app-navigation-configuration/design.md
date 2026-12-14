@@ -99,6 +99,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
    - Wirkt ab App 5.0.0, weil das Icon-Set der App erst dort wirkt (`IconProvider.tsx` Z. 22–51).
    - Ein Name im Bestand außerhalb der Auswahl (z. B. `Location`, ein Schlüssel des Objekts `Icon`, `Icon.tsx` ab Z. 312) wird mit Vorschau wie in der App angezeigt und bleibt beim Speichern anderer Änderungen erhalten.
    - Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) bekommen keine Icon-Felder, sondern den Hinweis „Dieser Tab nutzt ein Bild als Icon. Es bleibt unverändert.“ Ein gesetzter `iconName` würde das Bild verdrängen (`tabIconHelper.ts` Z. 24).
+   - Tabs mit eigenem `iconSet` (`tabConfig.tsx` Z. 216; `TabBarIcon.tsx` Z. 192): „Icon“ und „Icon bei aktivem Tab“ bleiben nur erhalten, schreibgeschützt.
    - Keine Icons im Menü: Die App zeigt `iconName` dort nicht (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder).
 
 ## Gestaltungsvorlage

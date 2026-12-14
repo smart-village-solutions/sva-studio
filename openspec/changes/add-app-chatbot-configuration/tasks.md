@@ -3,37 +3,32 @@
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob `add-app-weather-configuration`, der Reiter-Aufbau aus `add-app-news-configuration` und der generische Dokumenttyp `appConfigurationDocumentSchema` aus `add-app-vouchers-configuration` umgesetzt sind; sonst Grundlagen mitliefern.
-- [ ] 0.2 Offene Fragen aus `proposal.md` bestätigen lassen; Annahmen gelten bis dahin.
-- [ ] 0.3 Chatbot-Plugin anlegen (technische ID festlegen) mit den Actions `chatbot.appConfiguration.read` / `.update`; Registrierung im Plugin-Katalog, Aktivierung je Mandant und Rollenverwaltung; Host prüft die Actions serverseitig.
+- [ ] 0.2 Chatbot-Plugin anlegen (technische ID festlegen) mit den Actions `chatbot.appConfiguration.read` / `.update`; Registrierung im Plugin-Katalog, Aktivierung je Mandant und Rollenverwaltung; Host prüft die Actions serverseitig.
 
 ## 1. Verträge und Abgleich (`packages/sva-mainserver`, `apps/sva-studio-react/src/lib`)
 
-- [ ] 1.1 Dokumenttyp `viind-chatbotSettings` lesen und nach ID schreiben; kein Anlegen, kein Kopieren. Namensvergleich exakt für `globalSettings` und `viind-chatbotSettings`.
-- [ ] 1.2 Felder, Lese-, Speicher- und Ergebnisvertrag aus `design.md` („Vertragsänderungen“): `chatbotConfigurationSaveSchema` mit je einem Teil pro Datei, `globalSettings`-Teil immer Pflicht (gewählte Variante), Ergebnis `partial` (mit `reason`) und `rangeMismatch`; Lesezustände `present`, `missing`, `mismatch`, `invalid`, `unsupported`.
-- [ ] 1.3 Ablauf „Speichern über zwei Dateien“ aus `design.md`: autorisieren, IDs binden, zugehörige Chatbot-Variante selbst bestimmen, validieren, Konflikte beider Dateien prüfen, dann Write 1 mit `expectedRevision` und Readback, dann Write 2 mit `expectedRevision` und Readback.
+- [ ] 1.1 Dokumenttyp `viind-chatbotSettings` lesen und nach ID schreiben; kein Anlegen, kein Kopieren. Namensvergleich für `globalSettings` und `viind-chatbotSettings` ohne Groß-/Kleinschreibung (`add-app-configuration-module-contract`, Umsetzungsentscheidung 3).
+- [ ] 1.2 Felder, Lese-, Speicher- und Ergebnisvertrag aus `design.md` („Vertragsänderungen“): `chatbotConfigurationSaveSchema` mit je einem Teil pro Datei, `globalSettings`-Teil immer Pflicht (gewählte Variante), Ergebnis je Dokument und `documentRangeMismatch` nach `add-app-configuration-module-contract`, Entscheidung 11; Lesezustände `present`, `missing`, `mismatch`, `unsupported`.
+- [ ] 1.3 Ablauf „Speichern über zwei Dateien“ aus `design.md`: autorisieren, ID binden, Chatbot-Variante selbst bestimmen; Konflikte, Schreiben (zuerst `viind-chatbotSettings`, dann `globalSettings`), Teilerfolg und „Ausgang ungeklärt“ nach Vertrag Entscheidung 11 (Leitdokument `globalSettings`, Folgedokument `viind-chatbotSettings`).
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default; `showAvatar: null` → wie fehlend, kein Write ohne Änderung
   - `chatbotType` fehlend, `null`, `""` → aus; anderer Text → nur lesend, bleibt unverändert; kein Text → `unsupported`
   - Schalter aus → nur `settings.chatbotType` entfernt, `viind-chatbotSettings` unverändert; Request mit zugleich geänderten Feldern der Verbindungsdatei → abgelehnt
-  - Adresse ohne `https://`, mit Benutzername/Passwort, mit Query oder Fragment, über 2048 Zeichen → Fehler, kein Write
-  - Pfad ohne `/`, Kundenkennung leer oder über 200, Name über 60, Platzhalter über 100, Startnachricht über 500 → Fehler, kein Write
-  - Einschalten mit ungültiger oder fehlender Adresse/Kundenkennung im Bestand → Fehler; bei eingeschaltetem Chatbot sperrt ein unveränderter ungültiger Bestandswert nicht
+  - geleerter Text (auch Adresse oder Kundenkennung) → Schlüssel entfernt; keine Pflicht-, Format- oder Längenprüfung bei allen Feldern
+  - Einschalten mit fehlender Adresse oder Kundenkennung im Bestand → gespeichert, kein Feldfehler
   - `subtitle`, `devtoolsListenAddress`, unbekannte Schlüssel und Nachbarn in `globalSettings` bleiben byte-gleich
   - Wurzel kein Objekt, doppelter Schlüssel → `unsupported`, kein Write
-  - keine Chatbot-Variante mit gleichem Bereich (fehlt, andere Grenzen, unversioniert gegen versioniert) → `rangeMismatch` für jede Änderung inkl. Einschalten; Ausschalten bleibt möglich
-  - Versionsnummern der Chatbot-Datei ungültig oder doppelt → `rangeMismatch`, kein Write
-  - Bereiche gleich → beide IDs geschrieben; nur Felder der Verbindungsdatei geändert → Bereichsprüfung greift ebenso
-  - unversioniert gegen unversioniert mit verschiedener nächster Version → `rangeMismatch`
+  - keine passende Chatbot-Variante (Vertrag Entscheidung 11) → `documentRangeMismatch` für jede Änderung inkl. Einschalten; Ausschalten bleibt möglich
+  - Bereiche gleich → beide IDs geschrieben, zuerst `viind-chatbotSettings`, dann `globalSettings`; nur Felder der Verbindungsdatei geändert → Bereichsprüfung greift ebenso
+  - unversionierte Einzelvariante der Chatbot-Datei: nur von der neuesten Variante von `globalSettings` aus änderbar, sonst `documentRangeMismatch`
   - Request mit ID für die Chatbot-Datei → vom Schema abgelehnt (der Server bestimmt die Variante)
-  - Antworten (`saved`, `review`, `partial`) enthalten nur Chatbot-Felder, keine anderen `globalSettings`-Felder
-  - Einschalten: zusammengeführter Stand von Adresse und Kundenkennung geprüft
-  - `globalSettings`-ID einer anderen Datei (auch abweichende Groß-/Kleinschreibung) → abgelehnt, kein Write
+  - Antworten (gespeichert, `review`, Teilerfolg) enthalten nur Chatbot-Felder, keine anderen `globalSettings`-Felder
+  - `globalSettings`-ID einer anderen Datei → abgelehnt, kein Write; `GlobalSettings` gilt als `globalSettings`
   - Konflikt in einer der beiden Dateien → `review`, keine Datei geschrieben
-  - Write 1 `REVISION_CONFLICT` → `review`; nicht bestätigt → `unconfirmed`, kein Write 2
-  - Write 2 scheitert → `partial` (`error`); unbestätigt → `partial` (`unconfirmed`); beide mit neuer Revision
+  - Teilerfolg und unbestätigter Write nach Vertrag Entscheidung 11
   - fremder `chatbotType` im Konflikt → Wahl „Meine Änderung“ abgelehnt
   - `other` oder Zahl als `chatbotType` im Bestand plus Änderung per API → abgelehnt, kein Write
-  - zwei unversionierte Varianten der Chatbot-Datei → `invalid`, kein Write; Grenzen `5.0` und `5.0.0` gelten als gleich
+  - Grenzen `5.0` und `5.0.0` gelten als gleich
   - Einschalten ohne Feldänderung mit veralteter `baselineRevision` der Chatbot-Datei → `review`
   - Variantenbefehle (Anlegen, Kopieren) für `viind-chatbotSettings` → abgelehnt
 - [ ] 1.5 Im gemeinsamen Serverpfad `app-configuration-sync.server.ts` und `app-configuration-access.ts` die Chatbot-Rechte vor Variantenliste, Lesen nach ID, Projektion, Konfliktantwort und Write prüfen. Tests: Plugin nicht aktiv → abgelehnt; allgemeine Actions allein gewähren keinen Zugriff; nur das Chatbot-Leserecht lässt Liste und Projektion der beiden Dateien zu, keiner anderen Datei; nur Lese- und Schreibrecht können ausschließlich Chatbot-Felder ändern; gemischte Requests mit unerlaubtem Feld oder unerlaubter Konfliktentscheidung werden vollständig abgelehnt; Lese-Projektion und Variantenliste enthalten mit reinen Chatbot-Rechten keine Felder oder Dateien anderer Module.
@@ -47,24 +42,24 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 `-chatbot-form.tsx` nach Figma-Seite „App · Chatbot“ (Frames 01–06); Komponenten nur aus `@sva/studio-ui-react`.
-- [ ] 3.2 Reiter mit erhaltenem Zustand und Fehlermarkierung; Smartphone-Auswahl „Chatbot-Bereiche“.
+- [ ] 3.1 `-chatbot-form.tsx` nach Figma-Seite „App · Chatbot“ (Frames 01–05); Komponenten nur aus `@sva/studio-ui-react`.
+- [ ] 3.2 Reiter mit erhaltenem Zustand; Smartphone-Auswahl „Chatbot-Bereiche“.
 - [ ] 3.3 Zustand „Chatbot aus“ (Frame 03) und nicht gestaltete Zustände aus `design.md`: keine passende Chatbot-Datei, Version ohne Chatbot, Teilerfolg, Datei nicht lesbar, eigener Wert.
-- [ ] 3.4 Speicherleiste: ohne Änderung „Alle Änderungen gespeichert“ ohne Button; bei Feldfehler Hinweis und kein „Einstellungen speichern“ (`add-app-weather-configuration`, Entscheidung 15).
+- [ ] 3.4 Speicherleiste: ohne Änderung „Alle Änderungen gespeichert“ ohne Button (`add-app-weather-configuration`, Entscheidung 15).
 - [ ] 3.5 Texte unter `interfaces.appConfiguration.chatbot.*` in DE und EN.
 - [ ] 3.6 Komponententests:
-  - Nicht festgelegt; „Festlegung entfernen“ nur bei gesetzten optionalen Texten; kein Zurücksetzen beim Schalter
+  - fehlender Wert: Feld zeigt das App-Verhalten, Hilfetext „Ohne Angabe gilt: …“; „Festlegung entfernen“ nur bei gesetzten optionalen Texten; kein Zurücksetzen beim Schalter
   - Schalter aus blendet die Felder der Verbindungsdatei aus und verwirft deren ungespeicherte Änderungen
   - eigener Wert (`other`) schreibgeschützt mit Hinweis
-  - Validierung und Pflichtprüfung beim Einschalten; Reiter mit Fehler markiert
+  - keine Pflicht-, Format- oder Längenprüfung, auch beim Einschalten
   - Speichern ohne Änderung schreibt nicht
-  - Teilerfolg übernimmt neue Revision; Konflikt je Datei mit „Abgleich bestätigen“
+  - Teilerfolg nach Vertrag Entscheidung 11; Konflikt je Datei mit „Abgleich bestätigen“
   - Schreibschutz ohne `.update` („Chatbot ansehen“)
   - Hinweis „Benötigte Schnittstelle“ ohne Link
   - Versionswähler: ältere Version schreibgeschützt mit Aktionen im Hinweis; „Kein Chatbot“ nur bei Bereichen vor 4.3.0; Bereich mit 4.3.0 und unversionierte Variante zeigen Felder
-  - Datei fehlt: eigener Hinweis, Einschalten nicht möglich; keine passende Variante (andere Grenzen, ungültige Nummern): Hinweis mit beiden Bereichen, Seite schreibgeschützt; in beiden Fällen bei eingeschaltetem Chatbot nur Ausschalten möglich
-  - Neu einrichten: Einschalten zeigt die Felder sofort; Speichern erst mit gültiger Adresse und Kundenkennung
-  - Teilerfolg mit ungeklärtem Ausgang zeigt „Ausgang ungeklärt“; erneutes Speichern liest `globalSettings` frisch, Schalter schon gesetzt → kein Write
+  - Datei fehlt: Hinweis nach Vertrag Entscheidung 9; keine passende Variante: Felder der Chatbot-Datei schreibgeschützt mit dem Hinweis aus Vertrag Entscheidung 11; in beiden Fällen Einschalten nicht möglich, Ausschalten möglich
+  - Neu einrichten: Einschalten zeigt die Felder sofort
+  - „Ausgang ungeklärt“: vor erneutem Speichern beide Dateien frisch gelesen
   - grüner Hinweis „Aktuelle Version“ bei der neuesten Variante
   - Abweichungshinweis je Datei (Schalter gegen `globalSettings`, übrige Felder gegen `viind-chatbotSettings`)
   - „Abgleich bestätigen“ erst nach Entscheidung für jedes Feld aktiv
@@ -73,7 +68,7 @@
 
 - [ ] 4.1 `docs/reference/static-jsons-mainserver-app.md`: `settings.chatbotType` und `viind-chatbotSettings` als im Studio bearbeitbar kennzeichnen.
 - [ ] 4.2 Benutzerdoku `docs/user-documentation/starterpaket/dossiers/04-kategorien-und-module.md`: Abschnitt Chatbot, mit Hinweis auf die Wirkung spätestens am Folgetag.
-- [ ] 4.3 arc42: `05-building-block-view.md` (Chatbot-Plugin, Dokumenttyp `viind-chatbotSettings`) und `08-cross-cutting-concepts.md` (Plugin-Rechte, Speichern über zwei Dateien mit gleichen Versionsgrenzen) ergänzen.
+- [ ] 4.3 arc42: `05-building-block-view.md` (Chatbot-Plugin, Dokumenttyp `viind-chatbotSettings`) und `08-cross-cutting-concepts.md` (Plugin-Rechte, Speichern über zwei Dateien nach Vertrag Entscheidung 11) ergänzen.
 
 ## 5. Nachweise
 

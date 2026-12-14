@@ -9,7 +9,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, was die Profi
 - Neue Seite **Anwendungen → App → Profile** (`/app-configuration/profile`) nach der Figma-Seite **„App · Profile“**, mit zwei Reitern (Umfang: Carsten, 14.12.2026):
   - **Profilseite** (Datei `profile`): Kopfbild (`picture.uri`), Dachzeile (`headline`), Titel (`title`), Beschreibung (`description`), je Button Beschriftung (`subQuery.buttons[*].buttonTitle`) und „Hervorgehoben“ (`subQuery.buttons[*].invert`).
   - **Funktionen** (`globalSettings`): `settings.pushNotifications`, `settings.settingsScreenListItemTitles.pushNotifications`, `settings.conversations`.
-- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2185: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-profiles`, technische ID vor Umsetzung festlegen. Die Push-Felder gehören zum vorhandenen Plugin `notifications` (#2185 Z. 19).
+- Eigenes Plugin mit eigenem Lese- und Schreibrecht, Planungskennung `app-profiles` (#2185 Z. 13). Die Push-Felder gehören zum vorhandenen Plugin `notifications` (#2185 Z. 17).
 - Ein „Einstellungen speichern“ für beide Dateien nach `add-app-configuration-module-contract`, Entscheidung 11.
 - Versionswähler „App-Version“ aus `add-app-version-selection` für `globalSettings`.
 

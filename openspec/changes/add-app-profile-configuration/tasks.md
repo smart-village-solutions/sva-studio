@@ -5,9 +5,8 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration`, `add-app-version-selection` und der zweite Dokumenttyp aus `add-app-vouchers-configuration` umgesetzt sind.
-- [ ] 0.2 Offene Fragen aus `design.md` klären.
-- [ ] 0.3 Plugin anlegen (Planungskennung `app-profiles`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
-- [ ] 0.4 Plugin `notifications` um ein Lese- und Schreibrecht für die Push-Felder ergänzen.
+- [ ] 0.2 Plugin anlegen (Planungskennung `app-profiles`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
+- [ ] 0.3 Plugin `notifications` um ein Lese- und Schreibrecht für die Push-Felder ergänzen.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 

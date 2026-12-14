@@ -35,7 +35,7 @@ Quellenprüfung: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`
 
 ## Feldregister Profile
 
-Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Die Push-Felder (`pushNotifications`, `pushNotificationsLabel`) gehören dem vorhandenen Plugin `notifications` (`packages/plugin-notifications`; #2185 Z. 19, Carsten, 14.12.2026), alle anderen dem Profil-Plugin. Mindest-App-Version per `git grep <schlüssel> <tag> -- src`, erster Tag mit Treffer.
+Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Die Push-Felder (`pushNotifications`, `pushNotificationsLabel`) gehören dem vorhandenen Plugin `notifications` (`packages/plugin-notifications`; #2185 Z. 17, Carsten, 14.12.2026), alle anderen dem Profil-Plugin. Mindest-App-Version per `git grep <schlüssel> <tag> -- src`, erster Tag mit Treffer.
 
 | Feld | Dokument | Pfad | Feldart | Mindest-App-Version | Beleg |
 | --- | --- | --- | --- | --- | --- |
@@ -52,13 +52,13 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Die Push
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2185 Z. 15; #2180 Z. 133: „namespaced Actions“). Planungskennung `app-profiles`. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; Rechte je Feld nach Vertrag Entscheidung 2. Die Push-Felder liegen beim Plugin `notifications`, das dafür ein eigenes Lese- und Schreibrecht bekommt (#2185 Z. 19, Carsten, 14.12.2026). Eigene Seite „Profile“ unter „App“ (#2185 Z. 13, Menüfolge Z. 21).
+1. **Eigenes Plugin**, Planungskennung `app-profiles` (#2185 Z. 13; #2180 Z. 131: „namespaced Actions“). Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; Rechte je Feld nach Vertrag Entscheidung 2. Die Push-Felder liegen beim Plugin `notifications`, das dafür ein eigenes Lese- und Schreibrecht bekommt (#2185 Z. 17, Carsten, 14.12.2026). Eigene Seite „Profile“ unter „App“ (#2185 Z. 11, Menüfolge Z. 19).
 2. **Zwei Dateien** nach Vertrag Entscheidung 11: Leitdokument `globalSettings`, Folgedokument `profile` (Name exakt `profile`, Wurzel Objekt). Reihenfolge beim Schreiben: `profile`, dann `globalSettings` (Carsten, 09.12.2026). Fehlende Datei nach Vertrag Entscheidung 9; das Studio legt `profile` nicht an (Carsten, 08.12.2026).
 3. **Texte und Kopfbild.** Leeren entfernt den Schlüssel (App: `!!wert`). „Bild entfernen“ entfernt `picture` ganz, denn die App rendert jedes vorhandene `picture` als Bild (`ProfileHomeScreen.tsx` Z. 123). Bild-Adressen nur `https`, ohne Benutzername und Passwort (Carsten, 09.12.2026).
 4. **„Hervorgehoben“ ist umgekehrt `invert`.** Fehlt `invert` oder ist es `null`/`false`, steht der Schalter auf „an“ (App: gefüllt). Ausschalten schreibt `invert: true`, Einschalten `invert: false` (Carsten, 09.12.2026). Nur `{ set }`.
 5. **Buttons als Liste mit fester Struktur** nach Vertrag Entscheidung 8. Kennung je Button: `routeName`, `webUrl`, `pdfUrl`, `isExternal`, `paramsForButton` (Carsten, 09.12.2026). Abgleich je Button und Schlüssel (`buttonTitle`, `invert`).
-6. **Funktionen.** Schalter ohne Angabe „aus“; der Hilfetext nennt, was die App dann macht (Tabelle oben). Beginnt der Bereich vor App 5.0.0, nennt der Hilfetext zu Push, dass die App bis 4.3.0 die Zeile trotzdem zeigt (`SettingsScreen.js` in `v4.3.0` Z. 213 `!== false`, in `v5.0.0` nur bei gesetztem Wert). Der Push-Hilfetext nennt den Neustart (#2180 Z. 137).
-7. **Anmeldedienst.** `settings.profile` wird nicht projiziert; kein Wert daraus erscheint in Antwort, Konflikt, Fehler oder Log (#2180 Z. 135).
+6. **Funktionen.** Schalter ohne Angabe „aus“; der Hilfetext nennt, was die App dann macht (Tabelle oben). Beginnt der Bereich vor App 5.0.0, nennt der Hilfetext zu Push, dass die App bis 4.3.0 die Zeile trotzdem zeigt (`SettingsScreen.js` in `v4.3.0` Z. 213 `!== false`, in `v5.0.0` nur bei gesetztem Wert). Der Push-Hilfetext nennt den Neustart (#2180 Z. 135).
+7. **Anmeldedienst.** `settings.profile` wird nicht projiziert; kein Wert daraus erscheint in Antwort, Konflikt, Fehler oder Log (#2180 Z. 133).
 
 ## Befunde
 
@@ -78,7 +78,3 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Profile“**: https
 | 03 · Ältere Version | ältere Variante gewählt, Felder schreibgeschützt |
 | 04 · Smartphone | Auswahlfeld statt Reitern |
 | 05 · Feldfehler | Feldfehler, Reiter markiert |
-
-## Offene Fragen
-
-1. Frage an Daniel: technische ID des Profil-Plugins (Planungskennung `app-profiles`) und Namen der neuen Rechte von `notifications`.

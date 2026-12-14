@@ -1,15 +1,15 @@
 # Technischer Entwurf: Suchen & Filtern
 
-Umfang laut Carsten (14.12.2026): eine Karte „Suche in der App“ in `globalSettings`. Jede Regel ist belegt im App-Code (`smart-village-app-app` `4adebd72`, Mindestversion per `git grep` über alle Tags) oder in Philipps Issues #2184 und #2180; sonst ist sie als Entscheidung von Carsten oder als offene Frage markiert.
+Umfang laut Carsten (14.12.2026): eine Karte „Suche in der App“ in `globalSettings`. Jede Regel ist belegt im App-Code (`smart-village-app-app` `4adebd72`, Mindestversion per `git grep` über alle Tags) oder in Philipps Issues #2184 und #2180; sonst ist sie als Entscheidung von Carsten markiert.
 
 ## Felder
 
-Die App liest die Suche nur aus `settings.search` (`SearchScreen.tsx` Z. 45–51). Alle Pfade stehen in #2184 Z. 54–63 mit [BESTAND].
+Die App liest die Suche nur aus `settings.search` (`SearchScreen.tsx` Z. 45–51). Alle Pfade stehen in #2184 Z. 52–61 mit [BESTAND].
 
 | Feld | Pfad | Wirkung in der App | Ohne Angabe | Mindest-App-Version | Beleg |
 | --- | --- | --- | --- | --- | --- |
 | Suche anbieten | `settings.search` | Lupe im Kopf der Bildschirme; jeder wahre Wert (auch `{}`) ist „an“, jeder unwahre (`false`, `null`, fehlend) „aus“ | keine Suche | 4.1.2 | `SearchHeader.tsx` Z. 27–29 (`if (!search) return null`); `v4.1.1` ohne Treffer |
-| Mindestlänge des Suchbegriffs | `settings.search.minSearchLength` | ab wie vielen Zeichen gesucht wird | 3 | 4.1.2 | `SearchScreen.tsx` Z. 47, 95; #2184 Z. 55 `integer` |
+| Mindestlänge des Suchbegriffs | `settings.search.minSearchLength` | ab wie vielen Zeichen gesucht wird | 3 | 4.1.2 | `SearchScreen.tsx` Z. 47, 95; #2184 Z. 53 `integer` |
 | Durchsuchte Inhalte | `settings.search.filter` | Inhaltsarten, die an die Mainserver-Suche gehen | ab 5.0.0: Nachrichten, Veranstaltungen, Orte, Touren, Weitere Inhalte; 4.1.2 bis 4.3.0: ohne Weitere Inhalte | 4.1.2; Wert `generic_item` ab 5.0.0 | `SearchScreen.tsx` Z. 48; `searchHelper.js` Z. 5–11; `v4.1.2` `SearchScreen.tsx` Z. 23 |
 | Text im Suchfeld | `settings.search.texts.placeholder` | Platzhalter im Suchfeld | je App-Version verschieden | 4.1.2 | `SearchScreen.tsx` Z. 219; `texts.js` Z. 1506 (`v4.1.2` Z. 1048, `v5.0.0` Z. 1506) |
 | Hinweis vor der Suche | `settings.search.texts.pleaseSearch` | Hinweis, solange zu wenig eingegeben ist | „Bitte geben Sie einen Suchbegriff ein.“ | 4.1.2 | `SearchScreen.tsx` Z. 242; `texts.js` Z. 1507 |
@@ -25,17 +25,17 @@ Nicht im Register und erhalten: `texts.abort`, `texts.recordsTypes`, `categories
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2184 Z. 15; #2180 Z. 133 „namespaced Actions“). Planungskennung `app-search-filters`, technische ID vor Umsetzung festlegen. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; Rechte je Feld nach dem Vertrag. Seite „Suchen & Filtern“ unter „Anwendungen → App“ (#2180 Z. 33). Rechte des Studio-Plugins `search` öffnen die Felder nicht (#2184 Z. 19).
+1. **Eigenes Plugin**, Planungskennung `app-search-filters` (#2184 Z. 13; #2180 Z. 131 „namespaced Actions“). Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; Rechte je Feld nach dem Vertrag. Seite „Suchen & Filtern“ unter „Anwendungen → App“ (#2180 Z. 31). Rechte des Studio-Plugins `search` öffnen die Felder nicht (#2184 Z. 17).
 2. **Versionswähler** aus `add-app-version-selection` für `globalSettings` (Philipp, Call 03.12.2026, `add-app-weather-configuration` Entscheidung 4).
 3. **„Suche anbieten“** ist ein Objekt-Schalter nach Vertrag Entscheidung 12. Ausschalten schreibt `false`; die App wertet das als „aus“ (`SearchHeader.tsx` Z. 29). Einen eigenen Pfad für „aus“ gibt es nicht; `settings.searchDisabled` hat keinen Leser in der App.
 4. **Ohne Angabe** zeigt jedes Feld, was die App dann macht; der Hilfetext nennt es („Ohne Angabe gilt: …“). Hilfetexte nennen nur Standards, die für die gewählte Variante stimmen; der Text im Suchfeld nennt keinen festen Standardtext (Carsten, 09.12.2026). Beim Laden schreibt das Studio nichts.
-5. **Mindestlänge** als ganze Zahl (#2184 Z. 55).
+5. **Mindestlänge** als ganze Zahl (#2184 Z. 53).
 6. **Durchsuchte Inhalte** als Mehrfachauswahl aus `news_item`, `event_record`, `point_of_interest`, `tour`, `generic_item` (`searchHelper.js` Z. 5–11):
    - Mindestens eine Auswahl (Befund 2; Carsten, 09.12.2026).
-   - Verglichen wird als Menge; reines Umsortieren ist keine Änderung (Carsten, 09.12.2026). Bestehende Einträge behalten ihre Reihenfolge (#2184 Z. 74).
-   - Unbekannte Werte im Bestand (z. B. `external_data`) bleiben erhalten (#2184 Z. 74).
+   - Verglichen wird als Menge; reines Umsortieren ist keine Änderung (Carsten, 09.12.2026). Bestehende Einträge behalten ihre Reihenfolge (#2184 Z. 72).
+   - Unbekannte Werte im Bestand (z. B. `external_data`) bleiben erhalten (#2184 Z. 72).
 7. **Überschriften der Ergebnisse** werden immer zusammen geschrieben (Befund 1): Ändert sich eine, schreibt das Studio alle; fehlende füllt es mit dem App-Standard. Entfernen gibt es nur für `recordTypes` als Ganzes. Unbekannte Schlüssel in `recordTypes` bleiben. In Varianten, die vor 5.0.0 enden, schreibt das Studio ein fehlendes `genericItem` nicht, auch keinen App-Standard (Carsten, 09.12.2026).
-8. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindestversionen aus der Tabelle (#2180 Z. 137).
+8. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindestversionen aus der Tabelle (#2180 Z. 135).
 9. **Fehlende Datei** nach Vertrag Entscheidung 9: Das Studio legt `globalSettings` nicht an.
 
 ## Gestaltungsvorlage
@@ -51,7 +51,3 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Suchen & Filtern“
 | 05 · Feldfehler | Feldfehler bei der Mindestlänge |
 
 Ohne Schreibrecht und Konflikt wie „App · Wetter“.
-
-## Offene Fragen
-
-1. **Daniel:** Technische ID des Plugins (Planungskennung `app-search-filters`).

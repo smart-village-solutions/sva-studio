@@ -6,7 +6,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, ob die Smart 
 
 ## What Changes
 
-- Neue Seite **Anwendungen → App → Suchen & Filtern** (`/app-configuration/search`, #2180) in einem eigenen Plugin (#2184: „Eigenes Plugin gemäß Bedienzuschnitt.“), mit einer Karte „Suche in der App“ in der Datei `globalSettings` (Carsten, 14.12.2026):
+- Neue Seite **Anwendungen → App → Suchen & Filtern** (`/app-configuration/search`, #2180) in einem eigenen Plugin, Planungskennung `app-search-filters` (#2184 Z. 13), mit einer Karte „Suche in der App“ in der Datei `globalSettings` (Carsten, 14.12.2026):
   - **Suche anbieten** (`settings.search`, Objekt-Schalter)
   - **Mindestlänge des Suchbegriffs** (`settings.search.minSearchLength`)
   - **Durchsuchte Inhalte** (`settings.search.filter`)
@@ -20,10 +20,10 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Fel
 
 ## Nicht-Ziele
 
-- Modulfilter `filter.news` (`Overviews.js` Z. 217) und `filter.eventLocations` (`EventRecords.js` Z. 75) sowie die Mainserver-`resourceFilters`: bei den Fachtickets (#2184 Z. 9, 19).
+- Modulfilter `filter.news` (`Overviews.js` Z. 217) und `filter.eventLocations` (`EventRecords.js` Z. 75) sowie die Mainserver-`resourceFilters`: bei den Fachtickets (#2184 Z. 7, 17).
 - Pfade ohne Leser in der App: `search.*` an der Wurzel, `settings.search.texts.recordsTypes`, `settings.search.categories`, `filter.events`, `sections.listTypes.*`, `settings.showResourceFilters`, `settings.showFilterByOpeningTimes`, `settings.index.showCategoryFilter`. Sie bleiben erhalten.
 - `settings.search.texts.abort` (in der App gelesen, nicht im Ticket): bleibt erhalten.
-- Das Studio-Plugin `search` (Inhaltssuche) bleibt unberührt (#2184 Z. 19). Kein Anlegen einer fehlenden `globalSettings`. Keine Änderung an App oder Mainserver.
+- Das Studio-Plugin `search` (Inhaltssuche) bleibt unberührt (#2184 Z. 17). Kein Anlegen einer fehlenden `globalSettings`. Keine Änderung an App oder Mainserver.
 
 ## Impact
 

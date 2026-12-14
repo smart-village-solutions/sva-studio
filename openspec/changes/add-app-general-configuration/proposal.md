@@ -12,7 +12,7 @@ Dabei fällt ein Fehler im bestehenden Studio auf: Das vorhandene Feld „Altern
   - **Standort** (`globalSettings`): Schalter „Standortfunktionen der App“ (`settings.locationService`), „Alternative Standortwahl anbieten“ und Ersatzstandort (Breiten- und Längengrad).
   - **Intro**: Schalter „Intro beim ersten Start zeigen“ (`settings.onboarding`) und die Folien aus der Datei `appIntroSlides` (Titel, Text, Bild, Aktion beim Weiterblättern, bei Datenschutz die Datenschutz-Datei).
 - **Fehlerbehebung im Abgleich:** Der Abgleich legt `settings.locationService` nie mehr nebenbei an. Unterwerte werden nur geschrieben, wenn die Standortfunktionen an sind.
-- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2181: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180: „namespaced Actions“). Planungskennung `app-general`, technische ID vor Umsetzung festlegen.
+- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2181 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180: „namespaced Actions“). Planungskennung `app-general`, technische ID vor Umsetzung festlegen.
 - „Alternative Standortwahl“ zieht aus dem Formular „App-Konfiguration“ in dieses Plugin (#2180: „Keine doppelte Persistenz desselben Felds in zwei Plugins“).
 - Ein „Einstellungen speichern“ für beide Reiter und beide Dateien (Figma).
 - Versionswähler „App-Version“ aus `add-app-version-selection`.

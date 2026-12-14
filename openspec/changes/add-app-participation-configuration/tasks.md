@@ -5,8 +5,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag (inkl. Listenfelder), `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [ ] 0.2 Offene Frage aus `design.md` mit Daniel klären.
-- [ ] 0.3 Plugin anlegen (Planungskennung `participation`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
+- [ ] 0.2 Plugin anlegen (Planungskennung `participation`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 

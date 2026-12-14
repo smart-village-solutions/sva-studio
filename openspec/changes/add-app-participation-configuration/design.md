@@ -42,7 +42,7 @@ Keine Grenzen und keine Prüfregeln für Zahl und Texte (Carsten, 14.12.2026).
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2203 Z. 11; Z. 56: „Plugin-eigene namespaced Actions“). Planungskennung `participation`; die technische ID ist offen (Offene Fragen). Rechte, Navigation und Zugriff je Dokument nach `add-app-configuration-module-contract`, Entscheidungen 2–4.
+1. **Eigenes Plugin** (#2203 Z. 11; Z. 56: „Plugin-eigene namespaced Actions“). Planungskennung `participation`; technische ID vor Umsetzung festlegen (#2203 Z. 11). Rechte, Navigation und Zugriff je Dokument nach `add-app-configuration-module-contract`, Entscheidungen 2–4.
 2. **Versionswähler** mit den Varianten von `participationProjectHome` (`add-app-version-selection`, Entscheidung 1). Varianten, die vor 5.0.0 enden, zeigen die Felder nach Vertrag Entscheidung 7 schreibgeschützt.
 3. **Fehlende Datei** nach Vertrag Entscheidung 9; das Studio legt `participationProjectHome` nicht an (Carsten, 08.12.2026).
 4. **Ohne Angabe** zeigt jedes Feld den App-Standard aus der Tabelle; der Hilfetext nennt ihn („Ohne Angabe gilt: …“). Fehlend und gesetzt unterscheidet nur die Programmierung (Carsten, 14.12.2026).
@@ -53,7 +53,3 @@ Keine Grenzen und keine Prüfregeln für Zahl und Texte (Carsten, 14.12.2026).
 ## Gestaltungsvorlage
 
 Figma-Datei „Designsystem SVA Studio“, Seite **„App · Beteiligungsprojekte“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=554-5587 (Frames „Übersicht“ und „Kategorien“).
-
-## Offene Fragen
-
-1. **Daniel:** Technische ID des Plugins (Planungskennung `participation`).

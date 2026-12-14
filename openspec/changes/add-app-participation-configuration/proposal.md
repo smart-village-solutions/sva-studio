@@ -23,7 +23,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Fel
 - Reihenfolge und Ausblenden von Kategorien folgen mit einer Kategorienauswahl (Carsten, 14.12.2026).
 - Einleitungstext selbst (HTML-Datei aus `introHtmlName`); hier nur der Schalter `showIntro`.
 - Keine Pflege von Beteiligungsprojekten (Mainserver-`GenericItems` vom Typ `ParticipationProject`); kein Anschluss an Projects, FAQ, Cockpit Cards oder Umfragen (#2203 Z. 15).
-- Kein Anlegen fehlender Dateien (Carsten, 08.12.2026). Keine Änderung an App oder Mainserver.
+- Kein Anlegen fehlender Dateien (Carsten, 08.12.2026). Keine Änderung an der App oder am Mainserver selbst; das Studio-Paket `packages/sva-mainserver` bekommt nur die Registereinträge.
 
 ## Impact
 

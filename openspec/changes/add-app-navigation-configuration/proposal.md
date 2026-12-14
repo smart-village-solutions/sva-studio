@@ -10,7 +10,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse die Beschriftungen der Tabs und 
   - **Tableiste** (Datei `tabNavigation`, ab App 4.1.0): Tabs in der Reihenfolge der Datei. Bei eigenen Tabs Beschriftung, Text für Screenreader und Icons aus dem Icon-Set der App (ab App 5.0.0); Standard-Tabs nur angezeigt.
   - **Menü** (Datei `about`, ab App 4.1.0): Reihenfolge, Titel und Text für Screenreader (ab App 5.0.0).
 - Die Navigationsart (`globalSettings.navigation`) wird nur angezeigt. Nutzt die App das Seitenmenü, zeigt der Reiter „Tableiste“ nur einen Hinweis, weil die App dann keine Tableiste baut; das Menü bleibt bearbeitbar.
-- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2183: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-navigation`, technische ID vor Umsetzung festlegen.
+- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2183 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-navigation`, technische ID vor Umsetzung festlegen.
 - Ein „Einstellungen speichern“ für beide Reiter und beide Dateien.
 - Versionswähler „App-Version“ aus `add-app-version-selection` mit `globalSettings` als Leitdokument, ohne dass der Client diese Datei erhält.
 - Ergänzung am Vertrag `add-app-configuration-module-contract`, Entscheidung 11: „Leitdokument ohne lesbares Feld“ und „Abgeleitete Werte aus dem Leitdokument“.

@@ -5,9 +5,8 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [ ] 0.2 Offene Fragen aus `design.md` klären (Philipp: 1; Carsten: 2).
-- [ ] 0.3 Nebenbefunde `Screen` und Deep-Links (`design.md`, Befunde 2 und 3) an das App-Team melden.
-- [ ] 0.4 Plugin anlegen (Planungskennung `app-navigation`, technische ID bei der Umsetzung festlegen, #2183) mit Lese- und Schreibrecht, Aktivierung je Mandant; Registrierung im Plugin-Katalog und in der Rollenverwaltung wie `weather`.
+- [ ] 0.2 Nebenbefunde `Screen` und Deep-Links (`design.md`, Befunde 2 und 3) an das App-Team melden.
+- [ ] 0.3 Plugin anlegen (Planungskennung `app-navigation`, technische ID bei der Umsetzung festlegen, #2183 Z. 13) mit Lese- und Schreibrecht, Aktivierung je Mandant; Registrierung im Plugin-Katalog und in der Rollenverwaltung wie `weather`.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 

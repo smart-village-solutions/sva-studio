@@ -67,7 +67,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2183: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 131). Lesen mit dem Leserecht des Plugins, Speichern mit dem Schreibrecht. Seite „Navigation“ unter „App“ (#2183 Menüfolge).
+1. **Eigenes Plugin** (#2183 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 131). Lesen mit dem Leserecht des Plugins, Speichern mit dem Schreibrecht. Seite „Navigation“ unter „App“ (#2183 Menüfolge).
 2. **Versionswähler** (Philipp, 03.12.2026) mit `globalSettings` als Leitdokument und `tabNavigation` und `about` als Folgedokumenten. Der Server liefert die Versionsbereiche von `globalSettings` ohne IDs und Inhalt (Vertrag Entscheidung 11).
 3. **Navigationsart nur anzeigen** (Carsten, 09.12.2026): „Die App nutzt die Tableiste.“ bzw. „Die App nutzt das Seitenmenü.“
 4. **Seitenmenü** (Carsten, 09.12.2026). Die App baut dann keine Tableiste (`Navigator.tsx` Z. 62); auf der Startseite steht `homeAbout` (`HomeScreen.js` Z. 100–107); `about` erscheint nur über die Seite „About“ (`defaultStackConfig.tsx` Z. 140).
@@ -93,7 +93,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 10. **Wirkung je App-Version** nach Vertrag Entscheidung 7: alle Felder ab App 4.1.0, Icons der Tabs und Text für Screenreader im Menü ab 5.0.0.
 11. **Keine Zeichengrenzen** (Carsten, 09.12.2026).
 12. **Icons der eigenen Tabs** (Philipp, 10.12.2026: „Bei den Settings für die Navigation sollte es auch möglich sein, die passenden Icons aus einer Icon-Bibliothek auszuwählen. An anderer Stelle sollte es zudem auch möglich, aus mehreren Icon Sets eines generell für die App zu wählen.“; #2183: `iconName`, `activeIconName` BESTAND):
-   - Felder „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) mit `IconPicker` aus `@sva/studio-ui-react` (Figma „SVA Studio/IconPicker“). Zur Auswahl stehen die Namen des Icon-Sets der App aus `add-app-design-configuration` (`settings.iconFamilies`; ohne Angabe Tabler, das Haupt-Set der App vor Ionicons, `IconProvider.tsx` Z. 22), so wie die App 5.0.0 sie kennt, auch die `-filled`-Varianten (`tabler-icons-react-native` ^3.1.0, `@expo/vector-icons` 15.1.1 `FontAwesome6`). Gespeichert wird der Name. Einen neu gewählten Namen, den es im Icon-Set der App nicht gibt, lehnt der Server mit `invalid` ab. Für Tabs mit eigenem `iconSet` gilt offene Frage 2.
+   - Felder „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) mit `IconPicker` aus `@sva/studio-ui-react` (Figma „SVA Studio/IconPicker“). Zur Auswahl stehen die Namen des Icon-Sets der App aus `add-app-design-configuration` (`settings.iconFamilies`; ohne Angabe Tabler, das Haupt-Set der App vor Ionicons, `IconProvider.tsx` Z. 22), so wie die App 5.0.0 sie kennt, auch die `-filled`-Varianten (`tabler-icons-react-native` ^3.1.0, `@expo/vector-icons` 15.1.1 `FontAwesome6`). Gespeichert wird der Name. Einen neu gewählten Namen, den es im Icon-Set der App nicht gibt, lehnt der Server mit `invalid` ab.
    - Die App nimmt für manche Namen ein eigenes SVG (`Icon.tsx` Z. 252–269, `mappings/customSvg.tsx`, z. B. `info`) oder einen anderen Namen des Sets (`Icon.tsx` Z. 206, `mappings/tabler.tsx`, `mappings/fontawesome6.tsx`, z. B. `home` → `home-2`). Die Vorschau im Picker zeigt, was die App zeigt.
    - Hilfetext bei „Icon bei aktivem Tab“: „Ohne Angabe: das Icon oben.“ Ein gesetztes Icon kann man dort wieder entfernen. „Icon“ lässt sich nur ersetzen, weil die App ohne `iconName`, `icon` und `svg` ein Fragezeichen zeigt (`TabBarIcon.tsx` Z. 172).
    - Wirkt ab App 5.0.0, weil das Icon-Set der App erst dort wirkt (`IconProvider.tsx` Z. 22–51).
@@ -117,8 +117,3 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Navigation“**: ht
 | 08 · Tableiste fehlt | Hinweis zur fehlenden Datei, Vorschau der fünf Standard-Tabs |
 | 09 · Doppelter Titel | Feldfehler im Menü |
 | 10 · Icon wählen | Auswahl mit Suche für „Icon“ eines eigenen Tabs, Icon-Set der App Tabler |
-
-## Offene Fragen
-
-1. **Philipp:** Gehören die Farben der Tableiste zu Navigation oder zu Design?
-2. **Carsten:** Tabs mit eigenem `iconSet` im Bestand: Die App sucht deren Icons in diesem Set, nicht im Icon-Set der App. Icon-Felder dort anbieten, und wenn ja, mit welcher Auswahl?

@@ -5,7 +5,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [ ] 0.2 Plugin anlegen (Planungskennung `app-design`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
+- [ ] 0.2 Plugin anlegen (Planungskennung `app-design`) mit Lese- und Schreibrecht, Aktivierung je Mandant; Rechte additiv nach ADR-049, bestehende Rollen unverändert.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 

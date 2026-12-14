@@ -1,14 +1,16 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WasteToursPanel } from '../src/waste-management.tours-panel.js';
+import { normalizeWasteManagementSearchParams } from '../src/search-params.js';
 
 const navigateMock = vi.fn();
 const controllerMock = vi.hoisted(() => ({
   loading: false,
   error: null,
-  lastOutcome: 'create-success' as const,
+  lastOutcome: 'create-success' as 'create-success' | 'update-success' | null,
+  selectedTour: null as { id: string } | null,
   overview: null as null | {
     tours: readonly {
       id: string;
@@ -57,6 +59,14 @@ vi.mock('../src/waste-management.tours-dialogs-panel.js', () => ({
   WasteToursDialogs: () => <div>dialogs</div>,
 }));
 
+vi.mock('../src/waste-management.tours-assignments-page.js', () => ({
+  TourAssignmentsPage: ({ onBack }: { onBack: () => void }) => (
+    <button type="button" onClick={onBack}>
+      Return to tour
+    </button>
+  ),
+}));
+
 vi.mock('../src/waste-management.tours-panel.views.js', () => ({
   WasteToursFormView: () => <div>form</div>,
   WasteToursListView: () => <div>list</div>,
@@ -74,23 +84,25 @@ describe('WasteToursPanel', () => {
     controllerMock.loading = false;
     controllerMock.error = null;
     controllerMock.lastOutcome = 'create-success';
+    controllerMock.selectedTour = null;
     controllerMock.overview = null;
     controllerMock.schedulingOverview = null;
     controllerMock.tourForm = { id: 'tour-form-1' };
   });
 
-  it('clears the stale outcome after redirecting a successful form view back to the list', () => {
+  it('opens the newly created tour in detail without losing the list filters', () => {
+    controllerMock.selectedTour = { id: 'new-tour' };
     render(
       <WasteToursPanel
         search={{
           tab: 'tours',
           masterDataTab: 'fractions',
           fractionsView: 'list',
-          toursView: 'edit',
+          toursView: 'create',
           locationsView: 'list',
           schedulingView: 'list',
-          q: '',
-          page: 1,
+          q: 'Bio',
+          page: 2,
           pageSize: 25,
           status: 'all',
           shiftContext: 'all',
@@ -100,14 +112,76 @@ describe('WasteToursPanel', () => {
       />
     );
 
-    expect(controllerMock.setDialogOpen).toHaveBeenCalledWith(false);
-    expect(controllerMock.resetTourForm).toHaveBeenCalled();
-    expect(controllerMock.setSelectedTour).toHaveBeenCalledWith(null);
-    expect(controllerMock.setLastOutcome).toHaveBeenCalledWith(null);
     expect(navigateMock).toHaveBeenCalledWith({
       to: '/plugins/waste-management',
-      search: expect.objectContaining({ toursView: 'list', tourId: undefined }),
+      search: expect.objectContaining({ toursView: 'edit', tourId: 'new-tour', page: 2, q: 'Bio' }),
       replace: true,
+    });
+  });
+
+  it('keeps the edit view open after saving an existing tour', () => {
+    controllerMock.lastOutcome = 'update-success';
+    controllerMock.overview = {
+      tours: [
+        {
+          id: 'existing-tour',
+          name: 'Bio',
+          wasteFractionIds: [],
+          status: 'draft',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    render(
+      <WasteToursPanel
+        search={normalizeWasteManagementSearchParams({
+          tab: 'tours',
+          toursView: 'edit',
+          tourId: 'existing-tour',
+        })}
+      />
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('returns from assignments to the same tour and preserves list filters', () => {
+    controllerMock.lastOutcome = null;
+    controllerMock.overview = {
+      tours: [
+        {
+          id: 'existing-tour',
+          name: 'Bio',
+          wasteFractionIds: [],
+          status: 'draft',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    render(
+      <WasteToursPanel
+        assignmentContextKey="authorized"
+        search={normalizeWasteManagementSearchParams({
+          tab: 'tours',
+          toursView: 'assignments',
+          tourId: 'existing-tour',
+          q: 'Bio',
+          page: 2,
+        })}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Return to tour' }));
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: '/plugins/waste-management',
+      search: expect.objectContaining({
+        toursView: 'edit',
+        tourId: 'existing-tour',
+        q: 'Bio',
+        page: 2,
+      }),
+      replace: true,
+      ignoreBlocker: false,
     });
   });
 

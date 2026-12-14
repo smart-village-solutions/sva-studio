@@ -76,7 +76,7 @@ const CalendarAction = ({
       <>
         <h3 className="section-title">{t('calendarExport.reminders')}</h3>
         <ReminderTimingFields
-          items={state.calendarItems}
+          fractions={state.calendarFractions}
           updateTiming={state.updateCalendarTiming}
           t={t}
         />
@@ -138,7 +138,7 @@ const PdfAction = ({ props }: { props: Props }) => (
 const ReminderFields = ({ props, state }: { props: Props; state: State }) => (
   <>
     <p className="action-panel-copy">{t('reminder.description')}</p>
-    <ReminderTimingFields items={state.emailItems} updateTiming={state.updateEmailTiming} t={t} />
+    <ReminderTimingFields fractions={state.emailFractions} updateTiming={state.updateEmailTiming} t={t} />
     <p className="action-panel-copy">{t('reminder.sendTime')}</p>
     <label className="action-field">
       <span>{t('reminder.email')}</span>

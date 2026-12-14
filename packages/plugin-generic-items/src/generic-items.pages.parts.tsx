@@ -1,7 +1,12 @@
 import React from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, StudioDataTable, type StudioDataTableLabels } from '@sva/studio-ui-react';
-import { usePluginTranslation } from '@sva/plugin-sdk';
+import {
+  Button,
+  StudioDataTable,
+  StudioTableValueAction,
+  type StudioDataTableLabels,
+} from '@sva/studio-ui-react';
+import { formatDateTimeInEditorTimeZone, usePluginTranslation } from '@sva/plugin-sdk';
 
 import type { GenericItemContentItem, GenericItemListResult } from './generic-items.api-types.js';
 
@@ -28,17 +33,28 @@ export const GenericItemsDataTable = ({
     labels={createGenericItemsDataTableLabels(pt)}
     data={data}
     columns={[
-      { id: 'title', header: pt('fields.title'), cell: (item: GenericItemContentItem) => item.title },
-      { id: 'genericType', header: pt('fields.genericType'), cell: (item: GenericItemContentItem) => item.genericType },
-      { id: 'updatedAt', header: pt('fields.updatedAt'), cell: (item: GenericItemContentItem) => item.updatedAt },
+      {
+        id: 'title',
+        header: pt('fields.title'),
+        cell: (item: GenericItemContentItem) => (
+          <StudioTableValueAction asChild emphasis="primary">
+            <Link to="/admin/generic-items/$id" params={{ id: item.id }}>
+              {item.title}
+            </Link>
+          </StudioTableValueAction>
+        ),
+      },
+      {
+        id: 'genericType',
+        header: pt('fields.genericType'),
+        cell: (item: GenericItemContentItem) => item.genericType,
+      },
+      {
+        id: 'updatedAt',
+        header: pt('fields.updatedAt'),
+        cell: (item: GenericItemContentItem) => formatDateTimeInEditorTimeZone(item.updatedAt),
+      },
     ]}
-    rowActions={(item: GenericItemContentItem) => (
-      <Button asChild variant="secondary" size="sm">
-        <Link to="/admin/generic-items/$id" params={{ id: item.id }}>
-          {pt('actions.edit')}
-        </Link>
-      </Button>
-    )}
     emptyState={null}
     getRowId={(item: GenericItemContentItem) => item.id}
     selectionMode="none"
@@ -55,7 +71,10 @@ export const GenericItemsPagination = ({
   const navigate = useNavigate();
 
   return (
-    <nav aria-label={pt('pagination.ariaLabel')} className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+    <nav
+      aria-label={pt('pagination.ariaLabel')}
+      className="flex items-center justify-between gap-3 text-sm text-muted-foreground"
+    >
       <p key={pagination.page}>{pt('pagination.pageLabel', { page: pagination.page })}</p>
       <div className="flex gap-2">
         <Button

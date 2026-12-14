@@ -41,7 +41,9 @@ describe('batch ownership transfer', () => {
     ['faq.faq', true],
     ['projects.project', true],
     ['surveys.survey', false],
-    ['jobs.job', false],
+    ['jobs.job', true],
+    ['construction-sites.construction-site', true],
+    ['vouchers.voucher', false],
     ['tours.tour', false],
   ])('offers %s rows for transfer: %s', (contentType, transferable) => {
     const row = { id: '1', contentType, title: 'Row', historyRef: 'ref-1' };

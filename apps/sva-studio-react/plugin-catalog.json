@@ -147,5 +147,11 @@
     "sourceType": "workspace",
     "enabled": true,
     "sourceRef": "packages/plugin-ivcampus"
+  },
+  {
+    "pluginId": "weather",
+    "sourceType": "workspace",
+    "enabled": true,
+    "sourceRef": "packages/plugin-weather"
   }
 ]

@@ -20,9 +20,18 @@ Ressourcenprincipal ab.
   Importierte und im Studio angelegte Inhalte werden gleich einsortiert. Archivieren und Löschen
   wirken in der aktuellen Oberfläche ausschließlich auf die explizit ausgewählten Inhalte;
   Aktionen für die gesamte aktuelle Seite oder alle Filtertreffer werden nicht angeboten.
+  Beim Wechsel in einen anderen Inhaltsbereich über die Seitenleiste startet die Liste auf
+  Seite 1 mit den Standardfiltern. Die gewählte Seitengröße bleibt erhalten.
+  Nach dem Öffnen eines Standorts führen der Zurück-Link und der Breadcrumb zur Ursprungsliste
+  mit derselben Seite, Sortierung und denselben Filtern. Ist der Standort noch sichtbar, erhält
+  sein Link den Tastaturfokus.
 - **Kontextabhängig:** Einträge können bearbeitbar, nur lesbar, gesperrt oder serverseitig
   verweigert sein. Während Mainserver-Synchronisation kann die Liste einen letzten Stand oder eine
   nur lokal vollständige Teilmenge zeigen.
+  „Aktualisieren“ stößt den Abgleich an. Verfügbare Inhalte bleiben bedienbar und erste Ergebnisse
+  erscheinen, sobald Studio sie gespeichert hat. Die Trefferzahl wird nach vollständigem Abgleich
+  endgültig. Bei einem abgeschnittenen Bestand oder ungültigen Datensätzen zeigt Studio den Grund
+  und kennzeichnet den Stand als unvollständig.
 - **Redaktionelle Leitfragen:** Worauf beziehen sich Filter, Sortierung und Trefferzahl? Warum ist
   ein Eintrag nur lesbar? Welche Wirkung haben Bulk-Archivierung und Löschen?
 - **Stichwörter / Querverweise:** Inhaltsliste, Suche, Filter, Status, Sortierung, Pagination,

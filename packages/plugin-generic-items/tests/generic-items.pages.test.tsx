@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -52,7 +52,15 @@ const navigateMock = vi.fn();
 const paramsMock = vi.fn(() => ({ id: 'generic-1' }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Link: ({
+    children,
+    to,
+    params,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    params?: { id: string };
+  }) => <a href={params ? to.replace('$id', params.id) : to}>{children}</a>,
   useNavigate: () => navigateMock,
   useParams: () => paramsMock(),
   useSearch: () => ({ page: 1, pageSize: 25 }),
@@ -291,6 +299,32 @@ describe('generic items pages', () => {
     await waitFor(() => {
       expect(screen.getByText('Noch keine Generic Items vorhanden')).toBeTruthy();
     });
+  });
+
+  it('links the table title to the detail page and displays a localized timestamp', async () => {
+    vi.mocked(listGenericItems).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'generic-1',
+          title: 'Bestehender Eintrag',
+          genericType: 'faq',
+          payload: {},
+          visible: true,
+          contentType: 'generic-items.generic-item',
+          status: 'published',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-02 00:00:00.000000+00',
+        },
+      ],
+      pagination: { page: 1, pageSize: 25, hasNextPage: false },
+    });
+
+    render(<GenericItemsListPage />);
+
+    const table = within(await screen.findByRole('table'));
+    const title = await table.findByRole('link', { name: 'Bestehender Eintrag' });
+    expect(title.getAttribute('href')).toBe('/admin/generic-items/generic-1');
+    expect(table.getByText('02.01.2026, 01:00')).toBeTruthy();
   });
 
   it('renders create and edit pages', async () => {

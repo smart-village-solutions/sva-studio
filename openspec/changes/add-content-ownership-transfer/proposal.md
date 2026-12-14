@@ -18,7 +18,7 @@ Referenz: GitHub Issue `#1102` (`feat: Inhalte an einen anderen Inhaber übertra
 - Die Bearbeitungsansicht zeigt den aktuellen Inhaber einheitlich im ersten Tab des jeweiligen Inhaltstyps. Bei Mainserver-Inhalten stammt diese Anzeige ausschließlich aus dem aktuellen DataProvider des frisch gelesenen Datensatzes, nicht aus Actor, Credential-Kontext oder Audit-Historie.
 - Normales Speichern weist darauf hin, dass der Inhaber unverändert bleibt. Wer übertragen darf, erhält dort zusätzlich den Verweis auf die getrennte Transferaktion; wer nur bearbeiten darf, sieht ausdrücklich, dass ihm das Übertragungsrecht fehlt.
 - Die Zielauswahl unterscheidet verständlich zwischen „Persönlicher Account“ und „Organisation“ und findet beide Zieltypen über Namen. Die Account-Suche verwendet die tenantgebundene Keycloak-Suche und übernimmt ausschließlich lokal zugeordnete, aktive und zulässige Principals derselben Instanz; E-Mail-Adressen dürfen Suchschlüssel sein, werden aber nicht als Trefferinhalt angezeigt.
-- Der bestätigte V1-Mainserver-Vertrag umfasst News, Events, POI, Touren und Root-GenericItems einschließlich der atomar mitgeführten abhängigen Datensätze. Das Studio aktiviert Transfers für die vorhandenen redaktionellen Adapter News, Events, POI und Root-GenericItems. Touren besitzen derzeit keinen redaktionellen Studio-Editor und erhalten deshalb keine tote Sonderintegration. Surveys, Batch-Importe und andere nicht bestätigte Typen bleiben capability-gated.
+- Die Inhaberübertragung ist ein gemeinsames Studio-Feature für alle redaktionellen Inhaltstypen, deren Mainserver-Ressource den verlustfreien Transfer unterstützt. Baustellen und Stellenanzeigen verwenden als eigenständige `GenericItem`-Fachtypen den vorhandenen Transfer. Gutscheine wechseln den Inhaber ausschließlich mit dem zugehörigen Ort. Bei Touren und Umfragen wird die Deckung durch die dedizierte Mainserver-Mutation geprüft, bevor Studio die Aktion bereitstellt.
 - Der Ablauf verwendet Fresh Pre-Read mit den Actor-Credentials, bestehende Mutation-Journale, DataProvider-Locks, Audit und Reconciliation. Ein unklarer Upstream-Ausgang wird durch Actor-/Target-Re-Reads geklärt oder als `reconciliation_required` markiert.
 - Die Content-Oberflächen erhalten eine gemeinsame Inhaberanzeige sowie eine zugängliche, bestätigungspflichtige Aktion „Inhalt übertragen“ mit validierter Zielauswahl und verständlichem Ergebnisfeedback. Nicht unterstützte Inhaltstypen zeigen weiterhin den aktuellen Inhaber, aber keine aktive Transferaktion.
 - Das Audit dokumentiert Studio-beobachtete Transfers, ist aber ausdrücklich keine vollständige Inhaberhistorie: Änderungen außerhalb des Studios können fehlen. Maßgeblich bleibt immer der aktuelle Zustand des Datensatzes.
@@ -31,12 +31,12 @@ Referenz: GitHub Issue `#1102` (`feat: Inhalte an einen anderen Inhaber übertra
 - Keine automatische Übergabe bei Organisationswechsel, Membership-Änderung, Account-Sperre oder Account-Löschung.
 - Kein Account-Merge, keine Identitätskonflikt-Reconciliation und keine Credential-Übertragung.
 - Keine Bulk-Übergabe in V1.
-- Keine Unterstützung für Surveys, Batch-Importe oder Mainserver-Typen ohne bestätigten Transfervertrag.
+- Batch-Importe und Mainserver-Typen ohne unterstützten verlustfreien Transfer bleiben von der Aktion ausgeschlossen. Für Gutscheine gibt es keinen vom Ort getrennten Transfer.
 - Keine direkte Datenbankänderung im Mainserver und keine lokale Umschreibung, die einen fehlgeschlagenen Provider-Transfer verdeckt.
 
 ## Dependencies
 
-- Der Ziel-Mainserver muss den optionalen `dataProviderId`-Vertrag für die fünf V1-Mutationen ausliefern und die abhängigen Datensätze sowie `ExternalReference` atomar mitführen. Die derzeitige Source-Baseline ist Mainserver-Commit `ee619d0e`.
+- Der Ziel-Mainserver stellt die dedizierte Mutation `transferContentOwnership` bereit. Sie muss die erwartete Quell-ID des DataProviders prüfen, vertraglich abhängige Datensätze und `ExternalReference` atomar mitführen und den Ziel-DataProvider bestätigen. Der geprüfte lokale Release-Ref `origin/saas-releases` bei `17deaa4f` umfasst `NEWS_ITEM`, `EVENT_RECORD`, `POINT_OF_INTEREST` und `GENERIC_ITEM`.
 - Der ausführende persönliche oder organisatorische Mainserver-Principal benötigt die Rolle `studio` oder eine gleichwertige Management-Rolle. Bestehende Credentials ohne diese Rolle müssen vor der Abnahme kontrolliert reprovisioniert werden.
 - Der eingecheckte Mainserver-Schema-Snapshot im Studio muss gegen ein verifiziertes Ziel-Schema aktualisiert werden, bevor die typisierten Transfermutationen aktiviert werden.
 

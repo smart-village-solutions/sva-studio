@@ -124,6 +124,8 @@ const tiptapState = vi.hoisted(() => {
 
 const useEditorMock = vi.hoisted(() => vi.fn());
 
+vi.mock('./rich-text-editor-static-page.js', () => ({ staticPageEditorExtensions: [] }));
+
 vi.mock('@tiptap/react', () => ({
   EditorContent: ({ editor }: { editor: typeof tiptapState.editor | null }) => (
     <div

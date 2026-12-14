@@ -1,4 +1,5 @@
 import type { PluginTranslations } from '@sva/plugin-sdk';
+import { englishStaticPagesTranslations } from './translations.en.js';
 
 export const translations = {
   de: {
@@ -8,6 +9,31 @@ export const translations = {
         content: 'Inhalt',
         management: 'Verwaltung',
         history: 'Historie',
+        contentDescription: 'Hier bearbeitest und veröffentlichst du die ausgewählte Variante.',
+        managementDescription: 'Inhaberschaft und verfügbare Varianten der gesamten Seite.',
+        historyDescription:
+          'Veröffentlichungen, Löschungen und Inhaberwechsel für die gesamte Seite.',
+      },
+      sections: {
+        variant: 'Seitenvariante',
+        editor: 'Text',
+        variants: 'Verfügbare Varianten',
+        history: 'Vorgänge der Seite',
+      },
+      discard: {
+        title: 'Änderungen verwerfen?',
+        description: 'Der zuletzt geladene veröffentlichte Stand wird im Editor wieder angezeigt.',
+        confirm: 'Änderungen verwerfen',
+        continue: 'Weiter bearbeiten',
+      },
+      list: {
+        description: 'Verwalte die öffentlichen Inhaltsseiten und ihre Varianten.',
+        noMatches: 'Keine Varianten entsprechen der Suche oder dem Filter.',
+        pageSize: 'Einträge pro Seite',
+        pagination: 'Seitennavigation',
+        results: '{{from}} bis {{to}} von {{total}} Ergebnissen',
+        previous: 'Vorherige Seite',
+        next: 'Nächste Seite',
       },
       emptyHistory: 'Für diese Seite sind noch keine Studio-Vorgänge verzeichnet.',
       create: {
@@ -44,6 +70,8 @@ export const translations = {
         redo: 'Wiederholen',
         link: 'Link',
         linkPrompt: 'Linkadresse eingeben',
+        visualUnavailable:
+          'Die visuelle Ansicht würde Teile dieses HTML-Codes verändern. Studio zeigt deshalb den Quelltext. Sobald der Code kompatibel ist, lässt sich die visuelle Ansicht wieder öffnen.',
       },
       switch: {
         title: 'Für diese Variante gibt es unveröffentlichte Änderungen.',
@@ -65,14 +93,14 @@ export const translations = {
         invalid: 'Die Anfrage wurde abgelehnt. Prüfe die Eingaben.',
         denied: 'Du hast keine Berechtigung für diese Aktion.',
         saved: 'Änderungen wurden veröffentlicht und geprüft.',
-        reloaded: 'Der Mainserver-Stand wurde geprüft. Dein Text bleibt im Editor.',
+        reloaded: 'Der aktuelle Mainserver-Stand wurde geprüft.',
         current: 'Aktueller Mainserver-Inhalt',
         checkedMissing: 'Im aktuellen Bestand ist diese Variante nicht vorhanden.',
         reconciliation:
           'Im Mainserver bestätigt. Studio konnte die Zuordnung oder den Eintrag in der Historie nicht speichern.',
         conflict: 'Der Mainserver-Bestand hat sich geändert oder diese Variante besteht bereits.',
         unsupported:
-          'Die vorhandene Seite enthält einen Schlüssel oder HTML, den der Editor beim Speichern verändern würde.',
+          'Die Seite wurde nicht veröffentlicht. Studio müsste Teile des HTML-Codes entfernen oder umschreiben. Prüfe im HTML-Editor die Elemente und Attribute und versuche es erneut.',
         missing: 'Diese Variante ist im Mainserver nicht mehr vorhanden.',
         unconfirmed:
           'Der Ausgang ist ungeklärt. Prüfe den Mainserver-Stand vor einem weiteren Schreibversuch.',
@@ -86,6 +114,7 @@ export const translations = {
         mainserverId: 'Mainserver-ID',
         technical: 'Technische Details',
         body: 'Seiteninhalt',
+        htmlSource: 'HTML-Quelltext',
         selection: 'Variante auswählen',
         actions: 'Aktionen',
         search: 'Seitenschlüssel suchen',
@@ -98,6 +127,7 @@ export const translations = {
         delete: 'Statische Seiten löschen',
       },
       actions: {
+        cancel: 'Abbrechen',
         publishing: 'Wird veröffentlicht …',
         published: 'Veröffentlicht',
         back: 'Zurück zur Übersicht',
@@ -116,131 +146,10 @@ export const translations = {
         standard: 'Standardvariante',
         versioned: 'Versionierte Varianten',
       },
-      preview: 'Vorschau',
       loading: 'Statische Seiten werden geladen.',
       error: 'Statische Seiten konnten nicht geladen werden.',
       empty: 'Keine statischen Seiten gefunden.',
     },
   },
-  en: {
-    'static-pages': {
-      tab: {
-        label: 'Page sections',
-        content: 'Content',
-        management: 'Management',
-        history: 'History',
-      },
-      emptyHistory: 'No Studio actions have been recorded for this page yet.',
-      create: {
-        contentSection: 'Page content',
-        versionSection: 'App version',
-        copyVersionHelp: 'Choose the minimum app version for the new variant, such as 5.2.0.',
-        effect:
-          'Publishing makes this page publicly retrievable from Mainserver. Link it through app navigation or the feature that uses it.',
-        keyHelp: 'The key connects the page to the app, for example get-involved.',
-        versionHelp:
-          'Leave blank for the default variant. Enter a value such as 5.2.0 for a minimum app version.',
-      },
-      validation: {
-        keyRequired: 'Enter a valid page key.',
-        keyLength: 'The page key must be at most 255 characters long.',
-        versionRequired: 'Enter a minimum app version for the new variant.',
-        versionFormat: 'Enter up to three numbers separated by dots, such as 5.2.0.',
-      },
-      editor: {
-        paragraph: 'Paragraph',
-        heading: 'Heading {{level}}',
-        quote: 'Quote',
-        mode: 'Editor mode',
-        visual: 'Visual',
-        html: 'HTML',
-        block: 'Text style',
-        bullets: 'Bullet list',
-        numbers: 'Numbered list',
-        bold: 'Bold',
-        italic: 'Italic',
-        underline: 'Underline',
-        clear: 'Clear formatting',
-        undo: 'Undo',
-        redo: 'Redo',
-        link: 'Link',
-        linkPrompt: 'Enter the link address',
-      },
-      switch: {
-        title: 'This variant has unpublished changes.',
-        publish: 'Publish and switch',
-        discard: 'Discard and switch',
-        stay: 'Stay here',
-      },
-      delete: {
-        title: 'Delete variant “{{version}}”?',
-        pending: 'Deleting …',
-        fallback: 'Affected app versions can fall back to “{{version}}”.',
-        missing: 'Affected app versions may no longer be able to display this page.',
-      },
-      transfer: {
-        effect:
-          'This transfers every variant of the page and changes its edit and delete permissions in Studio.',
-      },
-      outcome: {
-        invalid: 'The request was rejected. Check your input.',
-        denied: 'You do not have permission for this action.',
-        saved: 'Changes were published and verified.',
-        reloaded: 'The current Mainserver state was checked. Your text remains in the editor.',
-        current: 'Current Mainserver content',
-        checkedMissing: 'This variant is absent from the current Mainserver list.',
-        reconciliation:
-          'Confirmed in Mainserver. Studio could not save the ownership assignment or history entry.',
-        conflict: 'Mainserver data changed or this variant already exists.',
-        unsupported:
-          'The existing page contains a key or HTML that the editor would alter on save.',
-        missing: 'This variant is no longer available in Mainserver.',
-        unconfirmed:
-          'The outcome is unconfirmed. Verify Mainserver before attempting another write.',
-      },
-      navigation: { title: 'Static pages' },
-      fields: {
-        name: 'Page key',
-        version: 'Minimum app version',
-        updatedAt: 'Modified',
-        createdAt: 'Created',
-        mainserverId: 'Mainserver ID',
-        technical: 'Technical details',
-        body: 'Page content',
-        selection: 'Select variant',
-        actions: 'Actions',
-        search: 'Find page key',
-        filter: 'Filter variants',
-      },
-      permissions: {
-        read: 'Read static pages',
-        create: 'Create static pages',
-        update: 'Edit static pages',
-        delete: 'Delete static pages',
-      },
-      actions: {
-        publishing: 'Publishing…',
-        published: 'Published',
-        back: 'Back to list',
-        open: 'Open',
-        create: 'Create static page',
-        edit: 'Open static page',
-        update: 'Publish changes',
-        delete: 'Delete variant',
-        publish: 'Publish page',
-        refresh: 'Load Mainserver version',
-        copy: 'Create a variant from this one',
-      },
-      variants: {
-        latest: 'Latest variant',
-        all: 'All variants',
-        standard: 'Default variant',
-        versioned: 'Versioned variants',
-      },
-      preview: 'Preview',
-      loading: 'Loading static pages.',
-      error: 'Could not load static pages.',
-      empty: 'No static pages found.',
-    },
-  },
+  en: englishStaticPagesTranslations,
 } satisfies PluginTranslations;

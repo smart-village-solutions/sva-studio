@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 
 import { useWasteMasterDataViewModel } from './use-waste-master-data-view-model.js';
 import {
@@ -8,6 +9,7 @@ import {
 import { toWasteTourEditSearch } from './waste-management.cross-link.navigation.js';
 import type { WasteManagementSearchParams } from './search-params.js';
 import { matchesLocationTourFilters } from './waste-management.master-data-locations-table.helpers.js';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 type WasteViewModel = ReturnType<typeof useWasteMasterDataViewModel>;
 type WasteNavigate = ReturnType<typeof useNavigate>;
@@ -143,8 +145,24 @@ export const useWasteLocationsTabNavigation = (
   search: WasteManagementSearchParams
 ) => {
   const navigate = useNavigate();
+  const formNavigation = createLocationFormNavigation(controller, search, navigate);
+  const [coverage, setCoverage] = useState<CoverageAssignment>();
+  const { collectionLocationId, locationsView } = search;
+  useEffect(() => {
+    setCoverage((current) =>
+      locationsView === 'edit' && current?.issues[0]?.locationId === collectionLocationId
+        ? current
+        : undefined
+    );
+  }, [collectionLocationId, locationsView]);
   return {
-    ...createLocationFormNavigation(controller, search, navigate),
+    ...formNavigation,
     ...createLocationListNavigation(search, navigate, controller.availableTours),
+    coverageAssignment:
+      coverage?.issues[0]?.locationId === collectionLocationId ? coverage : undefined,
+    toEdit: (location: WasteLocation, assignment?: CoverageAssignment) => {
+      setCoverage(assignment);
+      formNavigation.toEdit(location);
+    },
   };
 };

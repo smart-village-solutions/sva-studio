@@ -22,7 +22,7 @@ Das Profil `waste-management.ausweichtermine` exportiert Terminänderungen in Ve
 
 Die bisherigen CSV-/XLSX-Importe bleiben als kompatible, einseitige Eingangsadapter bestehen. Sie sind kein vollständiger Roundtrip-Vertrag. Der CSV-Spezialimport „Tourzuordnungen nach Fraktionen“ bleibt separat und erzeugt fehlende Fachdaten weiterhin mit seinen dokumentierten Defaults.
 
-Für einen datierten Halt die CSV-Vorlage „Tourzuordnungen nach Fraktionen“ verwenden. Eine gültige Kopfzeile ist `Einsatz-ID;Ort;Abholdatum;Hinweis;Schadstoffmobil`, wobei `Schadstoffmobil` für die konkrete Fraktion steht. In der Fraktionsspalte steht der zugehörige Tourname. Für jeden eigenständigen Halt eine eigene Einsatz-ID vergeben und das Abholdatum als `YYYY-MM-DD` schreiben. Uhrzeit und Standort gehören gemeinsam in `Hinweis`. Zusatzspalten wie `Straße` und `Hausnummern` stehen bei Bedarf vor `Abholdatum` und `Hinweis`.
+Für einen datierten Halt die CSV-Vorlage „Tourzuordnungen nach Fraktionen“ verwenden. Eine gültige Kopfzeile ist `Einsatz-ID;Ort;Abholdatum;Hinweis;Schadstoffmobil`, wobei `Schadstoffmobil` für die konkrete Fraktion steht. In der Fraktionsspalte steht der zugehörige Tourname. Bei der Importaufbereitung für jeden eigenständigen Halt eine eigene Einsatz-ID vergeben. Das Abholdatum akzeptiert `TT.MM.JJJJ` und `JJJJ-MM-TT`, auch gemischt in einer Datei. Studio prüft das Kalenderdatum und normalisiert es für Vorschau und Import auf `JJJJ-MM-TT`. Uhrzeit und Standort gehören gemeinsam in `Hinweis`. Zusatzspalten wie `Straße` und `Hausnummern` stehen bei Bedarf vor `Abholdatum` und `Hinweis`.
 
 ## Feldsemantik
 
@@ -31,6 +31,14 @@ Für einen datierten Halt die CSV-Vorlage „Tourzuordnungen nach Fraktionen“ 
 - `defaultable`: Beim Anlegen wird bei fehlendem Wert der dokumentierte Default verwendet. Beim Aktualisieren bleibt ein ausgelassener Wert unverändert.
 
 Systemexporte schreiben alle enthaltenen Felder deterministisch aus. Technische Zeitstempel werden im Ziel neu verwaltet. Stabile fachliche IDs bleiben erhalten, damit Referenzen zwischen Profilen auflösbar sind.
+
+## Schadstoffmobil-Jahresliste
+
+Unter **Abfallkalender → Datentools → Importe → Schadstoffmobil-Termine** die vollständige Jahresliste als CSV hochladen und einen Tourentwurf für Einzel-Einsätze wählen. Das Originalformat mit `Ortsteil`, `Datum`, `Wochentag`, `Zeit` und `Standort` kann direkt verwendet werden. `Region` und `PLZ` helfen bei der Zuordnung, falls sie in der Datei vorhanden sind. UTF-8 und Windows-1252 werden unterstützt.
+
+Die Vorschau ordnet eindeutige Treffer aktiven ortsweiten Abholorten zu. Abweichende Schreibweisen und Mehrdeutigkeiten lassen sich über die Abholort-Auswahl klären. Mehrere Halte mit verschiedenen Uhrzeiten oder Standortangaben bleiben einzeln erhalten. Technische IDs werden im Studio ermittelt.
+
+Die bestätigte Vorschau gleicht die Einzel-Einsätze des Jahres in diesem Entwurf ab. Ein geänderter Halt erscheint als entfallender und neuer Eintrag. Andere Jahre, bestehende Stammdaten und die Veröffentlichung sind vom Import ausgenommen. Sind noch alte Abholtermine im früheren Datenmodell vorhanden, kann für den Import ein leerer Tourentwurf verwendet werden.
 
 ## Ablauf im Studio
 

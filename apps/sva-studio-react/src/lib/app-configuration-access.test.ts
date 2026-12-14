@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+
+import { appModuleAccess, appModuleIds } from './app-configuration-access';
+
+describe('App module access', () => {
+  it('derives each module page access from the field register', () => {
+    expect(appModuleIds).toEqual(['weather', 'poi']);
+    expect(appModuleAccess('weather').read.actions.values).toEqual([
+      'weather.appConfiguration.read',
+    ]);
+    expect(appModuleAccess('weather').update.actions.values).toEqual([
+      'weather.appConfiguration.read',
+      'weather.appConfiguration.update',
+    ]);
+    expect(appModuleAccess('poi')).toMatchObject({
+      pluginId: 'poi',
+      read: { moduleId: 'poi', actions: { values: ['poi.appConfiguration.read'] } },
+      update: {
+        moduleId: 'poi',
+        actions: { values: ['poi.appConfiguration.read', 'poi.appConfiguration.update'] },
+      },
+    });
+  });
+
+  it('lists the read rights that open App › Module', () => {
+    // Same list as `appModuleReadPermissions` in packages/routing/src/app-admin-route-definitions.ts;
+    // a new module in the register fails here until both lists name it.
+    expect(
+      appModuleIds.map((moduleId) => appModuleAccess(moduleId).read.actions.values[0]).sort()
+    ).toEqual(['poi.appConfiguration.read', 'weather.appConfiguration.read']);
+  });
+});

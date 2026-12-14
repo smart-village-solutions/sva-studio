@@ -38,6 +38,16 @@ Der serverseitige JSON-Abgleich gehört in das bestehende Package `@sva/sva-main
 | `@sva/sva-mainserver`     | Exaktes Lesen des Datensatzes und der Versionsvariante, verlustfreies Anwenden zulässiger Änderungen, Konfliktbehandlung, Schreiben, Ergebnisabgleich bei unklarem Ausgang und unabhängiger Readback |
 | Mainserver                | Speicherung über die bestehende GraphQL-API; Inhaltsupdates prüfen die erwartete Revision atomar, Löschungen verwenden die gewählte ID                                            |
 
+### Rechte je Feld und Modulseiten
+
+Seit [ADR-073](../adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md) gilt ein Feldregister in `@sva/sva-mainserver`. Der Host leitet daraus je Feld Lese- und Änderungsrecht und die Plugin-Aktivierung ab. Antworten enthalten nur lesbare Felder, auch in Konflikt- und Ergebnisdokumenten. Eine Änderung, Konfliktentscheidung oder Baseline mit einem fremden Feld lehnt der Host vollständig ab (`rejected` mit `forbiddenField` oder `pluginInactive`). Lesen nach ID, Speichern und Variantenaktionen sind an lesbare Dokumenttypen gebunden (`foreignDocument`); Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
+
+Feldzustände sind `missing`, `null`, `unsupported` und `value`, bei Geheimnissen `set` ohne Wert. Änderungen lauten `{ set }` oder `{ remove: true }`. Die Save-Regel prüft nur geänderte Felder; Verstöße und Kombinationsregeln ergeben `invalid` mit Feldfehlern. Felder mit Mindest-App-Version sind in Varianten, die davor enden, schreibgeschützt; der Server lehnt Änderungen daran mit `belowMinAppVersion` ab. Ein Feld mit `removable: false` lässt sich nicht entfernen; `{ remove: true }` ergibt `invalid` mit `invalidValue` (Beispiele: Unwetterwarnungen und beide Orte-Schalter). `null` ist ein eigener Zustand: Wo die App `null` anders behandelt als einen fehlenden Wert (Orte), zeigt die Modulseite ihn mit eigenem Hinweis statt als „Nicht festgelegt“.
+
+Geheimnisse (erstes Beispiel: Zugangsschlüssel der Wassertemperatur) erscheinen nie in Antwort, Konfliktanzeige, Fehlermeldung oder Log. Vor dem Speichern einer geänderten Messdienst-Adresse oder eines geänderten Schlüssels führt der Service einen Prüfabruf über `fetchPublicHttps` aus (GET, ohne Weiterleitungen, 5 Sekunden, Erfolg nur bei Status 200); ein Fehlschlag ergibt `rejected` mit `checkFailed` und keinen Write.
+
+Die Modulseiten unter **Anwendungen → App → Module** wählen die Variante je Datei über den Gültigkeitsbereich der App-Versionen. Die Auswahl gilt im Bereich `/app-configuration/modules`, wird nicht gespeichert und setzt sich beim Verlassen des Bereichs oder einem Wechsel von Benutzer, Instanz oder Organisation auf die neueste Variante zurück. Ältere Varianten sind bis zur Freischaltung schreibgeschützt; Speichern darin verlangt eine Bestätigung.
+
 Plugins nutzen ausschließlich den gemeinsamen Host-Vertrag. Sie erhalten weder einen generischen GraphQL-Executor noch Credentials und implementieren keine eigenen Retry-, Merge- oder Readback-Verfahren. Gemeinsame clientfähige Typen und Aufrufe werden über die bestehenden öffentlichen SDK-Verträge bereitgestellt; Fachvalidierungen bleiben beim zuständigen Plugin und werden auch serverseitig ausgeführt.
 
 Bestätigte Berechtigungstrennung: App-Konfiguration erhält eigene Lese- und Änderungsrechte je zuständigem Plugin, getrennt von dessen Inhaltsredaktion. Inhaltsrechte allein gewähren keinen Zugriff auf die App-Konfiguration. Konfigurationsrechte werden über die bestehende Rollenverwaltung zugewiesen, als namespaced Actions im eigenen Plugin-Namespace modelliert und zentral serverseitig geprüft. Für das Bearbeiten einzelner Feldgruppen gelten die Konfigurationsrechte des zuständigen Plugins. Das Anlegen und Löschen ganzer Dokumentvarianten erfordert zusätzlich ein übergreifendes Konfigurationsrecht, da eine Variante wie `globalSettings` Einstellungen mehrerer Plugins enthält. Ein Plugin-Feldrecht allein erlaubt diese dokumentweiten Vorgänge nicht. Die freie Versionswahl bleibt beim entsprechend berechtigten Redakteur. Die konkreten namespaced Action-Namen, die zuständige Ownership des übergreifenden Rechts und Standard-Rollenzuweisungen bleiben im bestehenden IAM-Vertrag festzulegen.
@@ -959,7 +969,7 @@ Der zentrale Migrationsprincipal darf nur das Registry-Inventar lesen; in der Fa
 
 - Permission-Keys bleiben vollständig qualifiziert und global eindeutig.
 - Root-, Tenant- und Modul-Availability werden vor Deployment validiert; Modul-Keys müssen im Namespace ihres Moduls liegen.
-- `system_admin` erhält die aktiven Tenant-Grundrechte und die Standardrechte aktivierter, zugewiesener Module. Der Modulabgleich berücksichtigt `systemAdminPermissionExclusions`. So bleibt etwa `ssf.recording.access.transfer` im Berechtigungskatalog und erfordert eine ausdrückliche Vergabe. Der Abgleich entfernt frühere automatische Modul-Grants für ausgeschlossene Rechte und erhält manuelle Zuweisungen. Root-Permissions bleiben ausgeschlossen.
+- `system_admin` erhält die aktiven Tenant-Grundrechte und die Standardrechte aktivierter, zugewiesener Module. Der Modulabgleich berücksichtigt `systemAdminPermissionExclusions`. Bei aktivem SSF-Modul umfasst der Standardgrant auch `ssf.recording.access.transfer`. Der Abgleich entfernt frühere automatische Modul-Grants für ausgeschlossene Rechte und erhält manuelle Zuweisungen. Root-Permissions bleiben ausgeschlossen.
 - Deprecation ist rein deklarativ und niemals ein Löschsignal. Destruktive Datenpflege benötigt eine eigene Migration und Freigabe.
 - Auditdaten enthalten nur IDs, Request-Korrelation und Zählwerte, keine freien Permission- oder Account-Payloads.
 
@@ -1109,6 +1119,8 @@ Der News-Editor hält historische Mainserver-Felder in einem internen Legacy-Sna
 - Der Rolloutvertrag bleibt pfadstabil und ausschließlich unter `docs/guides/studio-rollout-process.md` normativ.
 
 ### Inhaberschaft, Autorisierung und Audit
+
+Die gemeinsame Aktion `content.transferOwnership` gilt für aktivierte redaktionelle Typen mit bestätigtem Mainserver-Transfervertrag. Bei Baustellen und Stellenanzeigen bleiben Modulaktivierung und exakte Typzuordnung vor dem Provider-Write verbindlich. Gutscheine und ihr Einlöseort behalten beim Transfer denselben Datenanbieter.
 
 - `content.transferOwnership` ist von normaler Metadatenbearbeitung getrennt und wird gegen den aktuellen Source-Scope geprüft.
 - Scope `all` autorisiert den frisch gelesenen Quell-DataProvider ohne Lifecycle- oder Credential-Abhängigkeit vom bisherigen Principal; `own` und `organization` verlangen Bindungsevidenz nur zum Nachweis ihres engeren Source-Scopes.
@@ -1288,15 +1300,15 @@ Tokens, Secrets oder E-Mail-Adressen.
   und zwei kontrollierten Links.
 - Logs und Audit enthalten nur Instanz, Revision, Ergebnis und sichere
   Fehlercodes, niemals Nachrichtentext, Empfänger, Action-Token oder Link.
-- Die wirksame Vorlage wird deterministisch als Instanzvorlage,
-  Servervorlage oder SVA-Standard aufgelöst; Vererbungswerte werden nicht in
-  Instanzdatensätze kopiert.
+- Bei Einladungen gilt die Instanzvorlage vor der allgemeinen Studio-Vorlage und
+  anschließend der Text des aktiven Keycloak-Themes. Vererbungswerte müssen
+  dafür nicht in den Instanzdatensatz kopiert werden.
 - Speichern und Reset committen zunächst den revisionsgebundenen Studio-Stand.
-  Der anschließende Abgleich schreibt genau drei verwaltete deutsche Realmtexte
-  und bestätigt sie durch Readback. Fremde Texte und Theme-Auswahl bleiben unberührt.
-- Ein fehlgeschlagener Abgleich behält die Studio-Quelle und einen nicht
-  synchronisierten Status. Vor jedem Versand wird nur lesend verglichen; eine
-  Abweichung blockiert den Versand mit Verweis auf die Vorlagenverwaltung.
+  Der Abgleich überträgt die drei deutschen Einladungsschlüssel oder entfernt
+  ihre Realm-Overrides für den Rückfall auf das aktive Theme.
+- Bei Erstversand und erneutem Versand läuft derselbe Abgleich automatisch.
+  Ein fehlgeschlagener Abgleich behält die Studio-Quelle. Erst ein bestätigter
+  Zielstand gibt die konkrete E-Mail frei.
 - Die systemweite Zielvorgabe ist vom Vorlagentext getrennt; `NULL` und
   Bestandskonten ohne gespeicherten Zweck bedeuten `studio`. Ein berechtigter
   Ersteller kann für ein neues Konto `studio` oder `ssf` auswählen. Rollen,
@@ -1638,6 +1650,8 @@ The existing SSF v2 recording policy includes `passphraseFileEnabled`: a strict 
 Mapstick bleibt eine externe Schnittstelle ohne Einbettung seiner App-Oberfläche.
 Die automatische Einrichtung ist ein Betreiber-Opt-in über
 `SVA_MANAGED_MAPSTICK_URL`, keine technische Zugriffssperre am öffentlichen Dienst.
+Bei einer vorhandenen Mapstick-Schnittstelle genügt eine Leseabfrage. Nur die
+Ersteinrichtung sperrt den Mandantendatensatz und prüft den Bestand unter der Sperre erneut.
 Die eigenen Remote-Profile `config/runtime/remote/{dev,staging,prod}.vars` setzen
 den Wert über den bestehenden autoritativen Konfigurationsvertrag. Der reguläre
 Promote-Pfad reicht ihn in `compose.yaml` an App und Provisioner weiter. Ohne

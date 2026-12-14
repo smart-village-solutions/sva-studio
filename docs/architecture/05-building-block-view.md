@@ -131,6 +131,8 @@ Modulen der jeweiligen Bausteine.
 - trennt die interne Featured-Project-Erstellung in Create-Orchestrierung, Idempotenz-/Replay-Handling, reine Payload-/Response-Abbildung sowie gemeinsame Autorisierungs- und Transportbausteine; `projects-route.ts` bleibt die HTTP-Fassade und exportiert keine neuen Create-Interna
 - kapselt zusätzlich den getypten Schreibpfad für Mainserver-Static-Content wie `wasteTypes` über `createOrUpdateStaticContent`, ohne Browser- oder Plugin-Code direkt an GraphQL zu koppeln
 - Erster schreibender Host-Verbraucher für #2180 unter **Anwendungen → App → App-Konfiguration**: Der bestehende Static-Content-Pfad wird zum gemeinsamen, hostgeführten JSON-Abgleich für alle App-Konfigurationsplugins erweitert. Fachplugins liefern fachlich validierte Änderungen ihrer zugeordneten Felder; Host und Mainserver-Package übernehmen Rechte-/Pfadprüfung sowie den gemeinsamen Lese-, Konflikt-, Schreib- und Readback-Ablauf. Zuständigkeiten und Grenzen stehen unter [Gemeinsamer Abgleich der App-Konfiguration](08-cross-cutting-concepts.md#gemeinsamer-abgleich-der-app-konfiguration).
+- Feldregister der App-Konfiguration (`src/app-configuration-register.ts`, [ADR-073](../adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md)): je Feld Dokumenttyp, JSON-Pfad, Feldart, zuständiges Plugin, Lese- und Änderungsrecht und Mindest-App-Version. Die Einträge liegen je Modul in eigenen Dateien (`src/app-configuration-register-*.ts`), gemeinsame Feldarten und Rechte-Ableitung in `src/app-configuration-kinds.ts`. Modul-Einträge: Plugin `weather` mit `weatherAlerts`, `waterTemperatureUrl` und `waterTemperatureSecret`, Plugin `poi` mit `placesOpenStatus` und `placesGroupOpeningTimes`, jeweils in `globalSettings`. Register, Schemas und Versionsbereiche (`src/app-version-ranges.ts`) sind über den reinen Einstieg `@sva/sva-mainserver/app-configuration` auch im Browser nutzbar.
+- Plugin `weather` (`packages/plugin-weather`) liefert nur die Actions `weather.appConfiguration.read` und `.update`, Plugin `poi` zusätzlich zu seinen Inhaltsrechten `poi.appConfiguration.read` und `.update`; Seiten unter **Anwendungen → App → Module** (`/app-configuration/modules`, `/app-configuration/modules/weather`, `/app-configuration/modules/places`) liegen im Host. Gemeinsame Bausteine der Modulseiten: `-module-page-shell.tsx` (Rechte, Versionen, Datei), `-module-form.tsx` (Entwurf, Speichern, Konflikt) und `-module-fields.tsx` (Karten, Schalter, Hilfetexte); eine Modulseite liefert nur Entwurf und Darstellung, ihre Felder ergeben sich aus dem Register (`moduleFields`).
 - liest seine instanzbezogene Endpunktkonfiguration nicht mehr aus einer Mainserver-Spezialtabelle, sondern aus der zentralen External-Interface-Registry
 - bietet Root-Administratoren Bestand, Detail und gezieltes Speichern der Mainserver-Schnittstelle über `root-interface-contract.ts` an; der bestehende `settings.ts`-Persistenzpfad bleibt führend. `auth-runtime` prüft Root-Host, Registry-Rolle, Service-Action und Browser-CSRF vor dem instanzgebundenen Zugriff.
 - hält `src/server/service.ts` bewusst als schlanke Fassade; Credentials, Token, GraphQL-Transport, Sichtbarkeits-Pagination, Mapper und ressourcenspezifische Operationen liegen in getrennten internen Modulen unter `src/server/service-internals/`
@@ -981,7 +983,7 @@ Details stehen unter [Kontextbezogene Anwenderdokumentation](./contextual-user-d
 
 - `@sva/core` besitzt Action, Capability und typisierte Principal-/Zielverträge.
 - `@sva/auth-runtime` besitzt lokalen atomaren Transfer, Zielkatalog, die tenantgebundene Keycloak-Suche nach persönlichen Zielaccounts, Mainserver-Zielauflösung, Lock und Journalanreicherung. Keycloak-Suchergebnisse werden dort mit aktiven, nicht technischen lokalen Account-Projektionen derselben Instanz geschnitten.
-- `@sva/sva-mainserver` besitzt typspezifische Pre-Reads, Provider-Write, Ergebnisvalidierung und Reconciliation.
+- `@sva/sva-mainserver` besitzt typspezifische Pre-Reads, Provider-Write, Ergebnisvalidierung und Reconciliation. Baustellen und Stellenanzeigen verwenden unter ihrem registrierten Fachtyp denselben Mainserver-Transfer für eigenständige GenericItems.
 - `@sva/studio-ui-react` besitzt das gemeinsame Inhaberpanel sowie Editor- und Save-Slots; Plugins enthalten keine eigene Zielauflösung.
 
 ### Ergänzung 2026-08: gemeinsame Editor-Primitiven
@@ -1123,8 +1125,9 @@ Details offen.
   kontrollierte Platzhalter in Keycloaks Betreff-, Plaintext- und HTML-Schlüssel.
 - `@sva/instance-registry` hält revisionsgebundene Sollzustände für die
   Studio-Installation und optional für einzelne Instanzen. Die wirksame
-  Vorlage wird ohne Kopie als Instanzvorlage, Servervorlage oder eingebauter
-  SVA-Standard aufgelöst. Speichern und Reset persistieren zuerst die Quelle und stoßen danach den Keycloak-Abgleich an.
+  Vorlage wird als Instanzvorlage oder allgemeine Studio-Vorlage aufgelöst.
+  Fehlen beide, gelten die Texte des aktiven Keycloak-Themes. Speichern und Reset
+  persistieren zuerst die Quelle und stoßen danach den Keycloak-Abgleich an.
 - Die React-App bietet die Servervorlage unter `/admin/templates` im Menü
   `System -> Templates` und die optionale Abweichung weiterhin an der
   Instanz an. Beide Ansichten verwenden denselben Editor und zeigen die
@@ -1135,10 +1138,9 @@ Details offen.
 - Auf dem Tenant-Host zeigt `Benutzer -> E-Mail-Vorlagen` beide bestehenden Editoren für Account-Einladung und E-Mail-Bestätigung
   mit einer auf die Session-Instanz begrenzten API. `@sva/auth-runtime` prüft
   `iam.invitationTemplate.manage`; die Registry-Persistenz bleibt gemeinsam.
-- `@sva/auth-runtime` vergleicht unmittelbar vor Create-Einladung und Resend
-  die effektiven deutschen Realmwerte nur lesend. Abweichungen blockieren den
-  Versand mit Verweis auf den Vorlagenabgleich. Theme und Texte werden beim
-  Versand nicht mehr überschrieben.
+- `@sva/auth-runtime` gleicht die deutschen Einladungstexte unmittelbar vor
+  Erstversand und erneutem Versand im zugeordneten Realm automatisch ab.
+  Der Versand setzt einen bestätigten Zielstand voraus.
 - Dieselbe Auth-Runtime wählt anhand dieses Zwecks den Studio-Client mit
   Instanz-Callback oder den bereitgestellten `ssf-frontend`-Client mit der
   installationsseitigen HTTPS-URI `/login`. Ein fehlender SSF-Client stoppt
@@ -1247,8 +1249,9 @@ monotoner Quellrevision, Synchronisierungsstatus und zuletzt bestätigtem
 Realm-/Textsnapshot. Migration `0111` übernimmt die bisherigen Instanzvorlagen
 und entfernt deren alte JSONB-Spalte. Allgemeine Vorlagen für beide Anlässe liegen im vorhandenen serverweiten Bestand
 `iam.server_account_invitation_templates` unter getrennten Schlüsseln. Die bestehende
-Einladungsvorgabe bleibt erhalten. Je Anlass gilt Instanz-Override vor allgemeiner
-Vorlage vor eingebautem Standard; Override entfernen stellt die Vererbung wieder her.
+Einladungsvorgabe bleibt erhalten. Je Anlass gilt der Instanz-Override vor der allgemeinen
+Studio-Vorlage. Danach greifen bei der Einladung das aktive Keycloak-Theme und bei
+Bestätigungen der eingebaute SVA-Standard.
 Die Templates-Seite bearbeitet beide allgemeinen Standards. `@sva/core` kompiliert sichere deutsche
 Betreff-, Plaintext- und HTML-Texte; `@sva/auth-runtime` besitzt den gemeinsamen
 Abgleich über den Registry-gebundenen Tenant-Admin-Client. Die bestehenden
@@ -1348,6 +1351,17 @@ editor-leave route marker; flat plugins remain unchanged. Both host distribution
 mount the existing editor boundary for marked routes. No new package or service
 is introduced. Field ownership and compatibility remainders are documented in
 [SSF administration](../development/ssf-v2-inhaltsverwaltung-ui.md).
+
+### SSF-Feedbackauswertung
+
+Im Anwendungsmenü von Smart Speech Flow gibt es getrennte Einträge für die Feedbackauswertung und
+die Konfiguration des Fragebogens. Die Seite mit den Ergebnissen und ihr Server-Handler setzen
+die Mandantenberechtigung `ssf.feedback.review` voraus. Studio leitet den Lesezugriff über den
+bestehenden Token-Austausch mit dem SSF-Gateway weiter. Das Gateway prüft die Berechtigung der
+anfragenden Person und ermittelt den Mandanten aus dem verifizierten Token-Aussteller. Für die
+Fragebogenkonfiguration gelten weiterhin die bestehende Route und ihre Aktionen. Das Gateway
+aggregiert die Ergebnisse, protokolliert Zugriffe und übersetzt Freitext bei Bedarf ins Deutsche.
+Der Browser erhält Freitext nur beim berechtigten Abruf einer Einzelantwort.
 
 ### Studio-Release-Changelog
 

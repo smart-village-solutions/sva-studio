@@ -19,6 +19,7 @@ import { useAuth } from '../providers/auth-provider';
 import type { ContentCredentialRecovery } from '../lib/iam-api-content-types';
 import { contentsLogger } from './use-contents.shared.js';
 import { useContentCredentialRecovery } from './use-content-credential-recovery';
+import { MAINSERVER_PROJECTION_FRESHNESS_MS } from '../lib/iam-content-list-api.shared';
 
 type UseContentsResult = {
   readonly contents: readonly IamContentListItem[];
@@ -75,8 +76,7 @@ const shouldRevalidateContentProjection = (
   enabled &&
   metadata !== null &&
   (metadata.hasRunningMainserverSync ||
-    metadata.hasStaleMainserverContent ||
-    metadata.mainserverSyncStates.some((state) => state.snapshotState?.startsWith('partial_')));
+    metadata.mainserverSyncStates.some((state) => state.isStale && !state.lastErrorCode));
 
 const useContentProjectionRevalidation = (
   shouldRevalidate: boolean,
@@ -238,6 +238,20 @@ export const useContents = (
       (enabled && adminList.error?.status === 503 && credentialRecovery.length === 0),
     adminList.refetch
   );
+  React.useEffect(() => {
+    if (!enabled) return;
+    const refreshVisibleList = () => {
+      if (document.visibilityState === 'visible') void refetch();
+    };
+    document.addEventListener('visibilitychange', refreshVisibleList);
+    window.addEventListener('focus', refreshVisibleList);
+    const timer = window.setInterval(refreshVisibleList, MAINSERVER_PROJECTION_FRESHNESS_MS);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshVisibleList);
+      window.removeEventListener('focus', refreshVisibleList);
+    };
+  }, [enabled, refetch]);
 
   const runBulkMutation = React.useCallback(
     async (

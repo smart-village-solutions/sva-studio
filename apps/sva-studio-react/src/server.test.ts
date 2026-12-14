@@ -300,6 +300,8 @@ describe('server transport', () => {
     { path: '/auth/login', status: 401 },
     { path: '/api/v1/iam/contents', status: 403 },
     { path: '/api/v1/mainserver/news', status: 500 },
+    { path: '/api/v1/app-translations/translate', status: 429 },
+    { path: '/api/v1/app-translations/translate', status: 503 },
     { path: '/api/v1/monitoring/client-errors', status: 400 },
   ])('keeps the native error body readable for $path ($status)', async ({ path, status }) => {
     const { finalizeProtectedApiResponse } = await import(
@@ -324,7 +326,11 @@ describe('server transport', () => {
     } else {
       expect(status >= 500 ? logger.error : logger.warn).toHaveBeenCalledWith(
         'Studio API request failed',
-        expect.objectContaining({ error_code: 'request_failed', http_status: status })
+        expect.objectContaining({
+          error_code: 'request_failed',
+          http_status: status,
+          route_template: path,
+        })
       );
     }
   });

@@ -2,7 +2,7 @@
 
 ### Requirement: Individuelle Kalendererinnerungen pro Abfallart
 
-Die öffentliche Website SHALL im Kalenderexport für eine vollständig erinnerungsfähige Fraktionsauswahl je ausgewählter Abfallart einen Vorlauf und eine Uhrzeit anbieten.
+Die öffentliche Website SHALL im Kalenderexport für eine vollständig erinnerungsfähige Fraktionsauswahl für jeden verfügbaren Kalender-Slot einer ausgewählten Abfallart einen eigenen Vorlauf und eine eigene Uhrzeit anbieten.
 
 #### Scenario: Erinnerung am Abholtag
 
@@ -22,16 +22,29 @@ Die öffentliche Website SHALL im Kalenderexport für eine vollständig erinneru
 - **WHEN** ein früher erstellter Exportlink nur die Kalender-Slots ohne individuelle Zeiteinstellungen übergibt
 - **THEN** verwendet der Export weiterhin die Standardvorläufe der angegebenen Kalender-Slots
 
+#### Scenario: Zwei konfigurierte Erinnerungen je Abfallart
+
+- **WHEN** für eine ausgewählte Abfallart im Studio zwei Kalender-Slots konfiguriert sind
+- **THEN** zeigt der Webkalender pro Abfallart beide Erinnerungen mit ihrem jeweiligen Standardvorlauf und 09:00 Uhr als Startwert
+- **AND** Vorlauf und Uhrzeit sind für jede Erinnerung getrennt einstellbar
+- **AND** der ICS-Export enthält beide Kalenderalarme je Abfuhrtermin
+
 ### Requirement: Individuelle Zeiten für das öffentliche E-Mail-Abo
 
-Die öffentliche E-Mail-Anmeldung SHALL bei vollständig erinnerungsfähiger Auswahl je ausgewählter Abfallart einen Vorlauf vom Abholtag bis zum erlaubten Maximum des E-Mail-Slots sowie eine minutengenaue Uhrzeit vorgeben und veränderbar machen.
+Die öffentliche E-Mail-Anmeldung SHALL bei vollständig erinnerungsfähiger Auswahl für jeden verfügbaren E-Mail-Slot einer ausgewählten Abfallart einen Vorlauf vom Abholtag bis zum erlaubten Maximum dieses Slots sowie eine minutengenaue Uhrzeit vorgeben und veränderbar machen.
 
 #### Scenario: Anmelden mit persönlichen Zeiten
 
 - **WHEN** jemand die Anmeldung mit gültigen Einstellungen absendet
-- **THEN** speichert das System beide Angaben je Abfallart im noch unbestätigten Abo
+- **THEN** speichert das System beide Angaben pro E-Mail-Slot je Abfallart im noch unbestätigten Abo
 - **AND** plant das System erst nach Bestätigung aus dem wirksamen Abholdatum und den gespeicherten Werten den Versand in deutscher Ortszeit
 - **AND** bündelt das System weiterhin nur Erinnerungen desselben Abos mit gleichem Abholtag und geplantem Versandzeitpunkt
+
+#### Scenario: Zwei konfigurierte E-Mail-Erinnerungen je Abfallart
+
+- **WHEN** für eine ausgewählte Abfallart zwei E-Mail-Slots konfiguriert sind
+- **THEN** zeigt das Formular beide Erinnerungen mit ihrem jeweiligen Standardvorlauf und 09:00 Uhr als Startwert
+- **AND** für beide Slots werden Vorlauf und Uhrzeit unabhängig voneinander eingestellt und gespeichert
 
 #### Scenario: Abo ohne persönliche Zeiten
 

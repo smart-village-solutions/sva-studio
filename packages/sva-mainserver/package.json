@@ -14,6 +14,10 @@
     "./server": {
       "types": "./dist/index.server.d.ts",
       "default": "./dist/index.server.js"
+    },
+    "./app-configuration": {
+      "types": "./dist/app-configuration-contract.d.ts",
+      "default": "./dist/app-configuration-contract.js"
     }
   },
   "dependencies": {
@@ -23,6 +27,7 @@
     "@sva/data-repositories": "workspace:*",
     "@sva/server-runtime": "workspace:*",
     "@sva/waste-management-contracts": "workspace:*",
+    "htmlparser2": "12.0.0",
     "jsonc-parser": "3.3.1",
     "terra-draw": "1.39.0",
     "zod": "^4.6.7"

@@ -34,6 +34,48 @@ test.describe('events and POI plugins', () => {
     await mockSharedShellRequests(page);
   });
 
+  test('restores the filtered location list and row focus from detail', async ({ page }) => {
+    const pois: PoiRecord[] = Array.from({ length: 26 }, (_, index) => ({
+      id: `poi-${index + 1}`,
+      name: `Standort ${index + 1}`,
+      contentType: 'poi.point-of-interest',
+      status: 'published',
+      createdAt: '2026-04-13T12:10:00.000Z',
+      updatedAt: '2026-04-13T12:10:00.000Z',
+      active: true,
+    }));
+    await page.route('**/api/v1/mainserver/poi**', (route) => routePoi(route, pois));
+    await routeUnifiedContentOverview(
+      page,
+      () => [],
+      () => pois
+    );
+    await gotoHomeAsAuthenticatedUser(page);
+    await navigateClientSide(
+      page,
+      '/admin/content?type=poi.point-of-interest&status=published&page=2&pageSize=25&sortBy=updatedAt&sortDirection=asc'
+    );
+
+    const row = page.getByRole('link', { name: /Standort 26/ });
+    for (const back of [
+      page.getByRole('link', { name: /^(Zurück zur Liste|Back to list)$/ }),
+      page
+        .getByRole('navigation', { name: /Brotkrumen-Navigation|Breadcrumb navigation/ })
+        .getByRole('link', { name: /^(Inhalte|Content)$/ }),
+    ]) {
+      await row.click();
+      await expect(page).toHaveURL(/\/admin\/poi\/poi-26/);
+      await back.click();
+      await expect(row).toBeFocused();
+      const { searchParams } = new URL(page.url());
+      expect(searchParams.get('type')).toBe('poi.point-of-interest');
+      expect(searchParams.get('status')).toBe('published');
+      expect(searchParams.get('page')).toBe('2');
+      expect(searchParams.get('sortBy')).toBe('updatedAt');
+      expect(searchParams.get('sortDirection')).toBe('asc');
+    }
+  });
+
   test('supports POI CRUD including delete', async ({ page }) => {
     const pois: PoiRecord[] = [];
     const events: EventRecord[] = [];
@@ -71,10 +113,7 @@ test.describe('events and POI plugins', () => {
     await page.locator('#poi-create-openingHours').click();
     await page.locator('#poi-opening-weekday-0').selectOption('MO');
     await page.locator('#poi-opening-time-from-0').fill('09:00');
-    await page
-      .getByRole('button', { name: 'Verborgen speichern' })
-      .last()
-      .click();
+    await page.getByRole('button', { name: 'Verborgen speichern' }).last().click();
     await page.getByRole('tab', { name: /Basis|poi\.detailTabs\.basis\.title/ }).click();
     await page.locator('#poi-name').fill('Rathaus aktualisiert');
     await page
@@ -134,19 +173,13 @@ test.describe('events and POI plugins', () => {
     await page.keyboard.press('Enter');
     await page.locator('#event-url').fill('invalid-url');
     await page.locator('#event-create-links').click();
-    await page
-      .getByRole('button', { name: 'Verborgen speichern' })
-      .last()
-      .click();
+    await page.getByRole('button', { name: 'Verborgen speichern' }).last().click();
     await expect(page.locator('#event-url')).toBeVisible();
     await expect(page.locator('#event-url')).toBeFocused();
     await expect(page.locator('#event-title')).toHaveValue('Stadtfest');
     expect(events).toHaveLength(0);
     await page.locator('#event-url').fill('https://example.com/event');
-    await page
-      .getByRole('button', { name: 'Verborgen speichern' })
-      .last()
-      .click();
+    await page.getByRole('button', { name: 'Verborgen speichern' }).last().click();
     await expect(page.getByRole('combobox', { name: 'Bereich auswählen' })).toBeVisible();
     await page.locator('#event-title').fill('Stadtfest aktualisiert');
     await page

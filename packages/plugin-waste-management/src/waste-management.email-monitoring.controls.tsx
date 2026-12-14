@@ -2,20 +2,18 @@ import { useId, useState } from 'react';
 import {
   isWasteReminderEmailAddress,
   type WasteEmailSubscriptionStatus,
-  type WasteEmailSubscriptionSummary,
 } from '@sva/waste-management-contracts';
-import { Button, Input, Select, StudioField } from '@sva/studio-ui-react';
+import { Button, Input, Select, StudioField, StudioPagination } from '@sva/studio-ui-react';
 
 import type { EmailMonitoringTranslate } from './waste-management.email-monitoring.columns.js';
+import { defaultWastePageSize } from './pagination-search-params.js';
 import { WastePanelTableTopBar } from './waste-management.table-frame.js';
 
 export type EmailMonitoringSelection = {
   page: number;
+  pageSize: number;
   status: WasteEmailSubscriptionStatus | '';
   searchEmail: string;
-  searchVersion: number;
-  selected: WasteEmailSubscriptionSummary | null;
-  deliveryPage: number;
   refresh: number;
 };
 
@@ -92,11 +90,8 @@ const updateEmailSearch = (
 ): EmailMonitoringSelection => ({
   ...selection,
   searchEmail,
-  searchVersion: selection.searchVersion + 1,
   status: '',
   page: 1,
-  selected: null,
-  deliveryPage: 1,
 });
 
 export const MonitoringControls = ({
@@ -108,11 +103,11 @@ export const MonitoringControls = ({
   selection: EmailMonitoringSelection;
   onChange: (selection: EmailMonitoringSelection) => void;
 }) => {
-  const [draftEmail, setDraftEmail] = useState('');
+  const [draftEmail, setDraftEmail] = useState(selection.searchEmail);
   const [invalidDraft, setInvalidDraft] = useState(false);
   const status = selection.searchEmail ? 'active' : selection.status;
   const changeStatus = (status: EmailMonitoringSelection['status']) =>
-    onChange({ ...selection, status, page: 1, selected: null, deliveryPage: 1 });
+    onChange({ ...selection, status, page: 1 });
   const changeSearch = (email: string) => onChange(updateEmailSearch(selection, email));
   return (
     <WastePanelTableTopBar
@@ -173,5 +168,58 @@ export const MonitoringControls = ({
         {pt('filters.reset')}
       </Button>
     </WastePanelTableTopBar>
+  );
+};
+
+export const emailMonitoringPageSize = defaultWastePageSize;
+
+export const EmailMonitoringPagination = ({
+  page,
+  total,
+  onPage,
+  pageSize = emailMonitoringPageSize,
+  onPageSize,
+  pt,
+}: {
+  page: number;
+  total: number;
+  onPage: (page: number) => void;
+  pageSize?: number;
+  onPageSize?: (pageSize: number) => void;
+  pt: EmailMonitoringTranslate;
+}) => {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pageSizeId = useId();
+  return (
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {onPageSize ? (
+        <StudioField id={pageSizeId} label={pt('emailMonitoring.pageSizeLabel')}>
+          <Select
+            id={pageSizeId}
+            value={String(pageSize)}
+            onChange={(event) => onPageSize(Number(event.currentTarget.value))}
+          >
+            {[10, 25, 50, 100].map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </Select>
+        </StudioField>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {pt('emailMonitoring.pageSize', { count: pageSize })}
+        </p>
+      )}
+      <StudioPagination
+        page={page}
+        hasNextPage={page < pages}
+        ariaLabel={pt('emailMonitoring.pagination')}
+        pageLabel={pt('emailMonitoring.page', { page, pages, total })}
+        previousLabel={pt('emailMonitoring.previous')}
+        nextLabel={pt('emailMonitoring.next')}
+        onPageChange={onPage}
+      />
+    </div>
   );
 };

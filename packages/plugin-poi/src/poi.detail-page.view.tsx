@@ -12,6 +12,7 @@ import {
   isMainserverPrincipalReady,
   type MainserverPrincipalControlModel,
   type MainserverPrincipalType,
+  type StudioContentListReturn,
   useStudioSaveFeedback,
 } from '@sva/studio-ui-react';
 import type { PoiDetailFormValues } from './poi.detail-form.js';
@@ -29,6 +30,7 @@ export type PoiDetailPageViewModel = Readonly<{
   instanceId?: string;
   principalControl?: MainserverPrincipalControlModel;
   pt: ReturnType<typeof usePluginTranslation>;
+  contentListReturn?: StudioContentListReturn;
   navigate: NavigateFn;
   formId: string;
   methods: UseFormReturn<PoiDetailFormValues>;
@@ -76,7 +78,16 @@ function PoiDetailActions({ view }: Readonly<{ view: PoiDetailPageViewModel }>) 
   return (
     <div className="flex flex-wrap gap-2">
       <Button asChild variant="secondary">
-        <Link to="/admin/content">{pt('actions.back')}</Link>
+        <Link
+          to="/admin/content"
+          search={view.contentListReturn?.search}
+          state={(state) => ({
+            ...state,
+            contentListReturn: view.contentListReturn,
+          })}
+        >
+          {pt('actions.back')}
+        </Link>
       </Button>
       {mode === 'edit' && accessCapabilities.canDelete ? (
         <Button

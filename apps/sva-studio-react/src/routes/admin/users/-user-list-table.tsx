@@ -3,12 +3,8 @@ import type {
   IamKeycloakObjectDiagnostic,
   IamKeycloakObjectEditability,
 } from '@sva/core';
-import { Button, type StudioColumnDef } from '@sva/studio-ui-react';
-import {
-  IconAlertTriangle,
-  IconEdit,
-  IconTrash,
-} from '@tabler/icons-react';
+import { Button, StudioTableValueAction, type StudioColumnDef } from '@sva/studio-ui-react';
+import { IconAlertTriangle, IconTrash } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
 import { Badge } from '../../../components/ui/badge';
@@ -17,6 +13,7 @@ import { Label } from '../../../components/ui/label';
 import { Select } from '../../../components/ui/select';
 import { Switch } from '../../../components/ui/switch';
 import { t } from '../../../i18n';
+import { formatEditorDateTime } from '../../../lib/editor-date-time';
 import { UserKeycloakRolesDialog } from './-user-keycloak-roles';
 import { type SyncStatusState, type UsersApiState } from './user-list-model';
 
@@ -67,7 +64,13 @@ const mainserverCredentialWarningTranslationKey = {
   missing_both: 'admin.users.messages.mainserverCredentialsMissing',
 } as const;
 
-const UserDisplayNameCell = ({ user }: { user: UserListUser }) => {
+const UserDisplayNameCell = ({
+  user,
+  canOpenDetails,
+}: {
+  user: UserListUser;
+  canOpenDetails: boolean;
+}) => {
   const status = user.mainserverCredentialStatus ?? 'unknown';
   const warningTranslationKey =
     status === 'missing_application_id' ||
@@ -79,7 +82,15 @@ const UserDisplayNameCell = ({ user }: { user: UserListUser }) => {
   const warningLabel = warningTranslationKey ? t(warningTranslationKey) : undefined;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <span>{user.displayName}</span>
+      {!canOpenDetails || user.editability === 'blocked' ? (
+        <span>{user.displayName}</span>
+      ) : (
+        <StudioTableValueAction asChild emphasis="primary">
+          <Link to="/admin/users/$userId" params={{ userId: user.id }}>
+            {user.displayName}
+          </Link>
+        </StudioTableValueAction>
+      )}
       {user.isTechnicalAccount ? (
         <Badge variant="outline">{t('admin.users.messages.technicalAccountBadge')}</Badge>
       ) : null}
@@ -90,10 +101,7 @@ const UserDisplayNameCell = ({ user }: { user: UserListUser }) => {
           title={warningLabel}
           className="inline-flex text-amber-600"
         >
-          <IconAlertTriangle
-            aria-hidden="true"
-            className="h-4 w-4 stroke-current"
-          />
+          <IconAlertTriangle aria-hidden="true" className="h-4 w-4 stroke-current" />
         </span>
       ) : null}
     </span>
@@ -171,7 +179,9 @@ export const buildUserColumns = (
   {
     id: 'displayName',
     header: t('admin.users.table.headerName'),
-    cell: (user) => <UserDisplayNameCell user={user} />,
+    cell: (user) => (
+      <UserDisplayNameCell user={user} canOpenDetails={!isPlatformScope && !isAuthLoading} />
+    ),
   },
   {
     id: 'email',
@@ -204,7 +214,7 @@ export const buildUserColumns = (
   {
     id: 'lastLoginAt',
     header: t('admin.users.table.headerLastLogin'),
-    cell: (user) => user.lastLoginAt ?? '-',
+    cell: (user) => formatEditorDateTime(user.lastLoginAt) ?? '-',
   },
 ];
 
@@ -251,35 +261,24 @@ export const UserListToolbarStart = ({ usersApi }: { usersApi: UsersApiState }) 
 export const UserListToolbarEnd = ({
   canUpdateUsers,
   syncStatus,
-  isLoading,
-  total,
   onSyncUsers,
 }: {
   canUpdateUsers: boolean;
   syncStatus: SyncStatusState;
-  isLoading: boolean;
-  total: number;
   onSyncUsers: () => Promise<void>;
-}) => (
-  <>
-    {/* Stays mounted but empty while loading, so no outdated count is shown or announced. */}
-    <p role="status" className="text-xs text-muted-foreground">
-      {isLoading ? null : t('admin.users.messages.resultCount', { count: total })}
-    </p>
-    {canUpdateUsers ? (
-      <Button
-        type="button"
-        variant="secondary"
-        disabled={syncStatus === 'pending'}
-        onClick={() => void onSyncUsers()}
-      >
-        {syncStatus === 'pending'
-          ? t('admin.users.actions.syncing')
-          : t('admin.users.actions.syncKeycloak')}
-      </Button>
-    ) : null}
-  </>
-);
+}) =>
+  canUpdateUsers ? (
+    <Button
+      type="button"
+      variant="secondary"
+      disabled={syncStatus === 'pending'}
+      onClick={() => void onSyncUsers()}
+    >
+      {syncStatus === 'pending'
+        ? t('admin.users.actions.syncing')
+        : t('admin.users.actions.syncKeycloak')}
+    </Button>
+  ) : null;
 
 const hasSystemAdminTargetRole = (user: UserListUser): boolean =>
   user.roles.some((role) => role.roleKey === 'system_admin');
@@ -309,29 +308,6 @@ export const UserListRowActions = ({
         userName={user.displayName}
         userRef={user.id}
       />
-      {editBlocked ? (
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          disabled
-          aria-label={t('admin.users.actions.edit')}
-          title={t('admin.users.actions.edit')}
-        >
-          <IconEdit aria-hidden="true" className="h-4 w-4" />
-        </Button>
-      ) : (
-        <Button asChild type="button" size="icon" variant="secondary">
-          <Link
-            to="/admin/users/$userId"
-            params={{ userId: user.id }}
-            aria-label={t('admin.users.actions.edit')}
-            title={t('admin.users.actions.edit')}
-          >
-            <IconEdit aria-hidden="true" className="h-4 w-4" />
-          </Link>
-        </Button>
-      )}
       {canDeleteUsers ? (
         <Button
           type="button"

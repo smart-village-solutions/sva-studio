@@ -641,7 +641,7 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Schnittstellen' }).getAttribute('href')).toBe(
       '/interfaces'
     );
-    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('href')).toBe('/modules');
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/modules');
     expect(screen.getByRole('link', { name: 'Monitoring' }).getAttribute('href')).toBe(
       '/monitoring'
     );
@@ -778,7 +778,7 @@ describe('Sidebar', () => {
     );
   });
 
-  it('markiert den Typfilter eindeutig und erhält kanonische Listenparameter beim Wechsel', () => {
+  it('markiert den Typfilter eindeutig und startet Inhaltsbereiche mit Standardfiltern', () => {
     enableRegisteredContentTypes();
     renderSidebar({
       route: '/admin/content',
@@ -803,7 +803,10 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Alle' }).getAttribute('aria-current')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Orte' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Veranstaltungen' }).getAttribute('href')).toBe(
-      '/admin/content?status=published&pageSize=50&sortBy=title&sortDirection=asc&type=events.event-record&page=1'
+      '/admin/content?pageSize=50&type=events.event-record&page=1'
+    );
+    expect(screen.getByRole('link', { name: 'Alle' }).getAttribute('href')).toBe(
+      '/admin/content?pageSize=50&page=1'
     );
   });
 
@@ -869,7 +872,7 @@ describe('Sidebar', () => {
       '/admin/templates'
     );
     expect(screen.queryByRole('link', { name: 'E-Mail-Vorlagen' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('href')).toBe('/modules');
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/modules');
   });
 
   it('groups shared app texts under App and expands the active root path', () => {
@@ -945,6 +948,81 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'App-Konfiguration' })).toBeNull();
   });
 
+  it('shows App › Module with only a module read right and keeps it selected on a module page', () => {
+    decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
+      requirement.moduleId === 'weather'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
+    );
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'weather'],
+        permissionActions: ['weather.appConfiguration.read'],
+      }),
+      route: '/app-configuration/modules/weather',
+    });
+
+    const modules = screen.getByRole('link', { name: 'Module' });
+    expect(modules.getAttribute('href')).toBe('/app-configuration/modules');
+    expect(modules.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'App-Konfiguration' })).toBeNull();
+  });
+
+  it('selects Module, not App-Konfiguration, on a module page for a user with both rights', () => {
+    decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace', 'weather'],
+        permissionActions: ['application-workspace.settings.read', 'weather.appConfiguration.read'],
+      }),
+      route: '/app-configuration/modules/weather',
+    });
+
+    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      screen.getByRole('link', { name: 'App-Konfiguration' }).getAttribute('aria-current')
+    ).toBeNull();
+  });
+
+  it('keeps Module selected on the places page for a user with both rights (#2190)', () => {
+    decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace', 'poi'],
+        permissionActions: ['application-workspace.settings.read', 'poi.appConfiguration.read'],
+      }),
+      route: '/app-configuration/modules/places',
+    });
+
+    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      screen.getByRole('link', { name: 'App-Konfiguration' }).getAttribute('aria-current')
+    ).toBeNull();
+  });
+
+  it('hides App › Module without any module read right', () => {
+    // Only the shared settings are allowed; every app module (weather, places, …) is denied.
+    decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
+      requirement.moduleId === 'application-workspace'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
+    );
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace'],
+        permissionActions: ['application-workspace.settings.read'],
+      }),
+      route: '/app-configuration',
+    });
+
+    expect(screen.getByRole('link', { name: 'App-Konfiguration' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Module' })).toBeNull();
+  });
+
   it('hides App-Konfiguration when the editor access check denies it', () => {
     decideAccessMock.mockReturnValue({ status: 'denied', reason: 'tenant_permission_missing' });
     renderSidebar({
@@ -1012,7 +1090,7 @@ describe('Sidebar', () => {
     );
     expect(screen.getByRole('link', { name: 'Lizenz' }).getAttribute('href')).toBe(LICENSE_URL);
     expect(screen.queryByRole('button', { name: 'Benutzer' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Module' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Packages' })).toBeNull();
   });
 
   it('zeigt den Modullink fuer Tenant-Nutzer mit modules.read', () => {
@@ -1028,7 +1106,7 @@ describe('Sidebar', () => {
       }),
     });
 
-    expect(screen.getByRole('link', { name: 'Module' }).getAttribute('href')).toBe('/modules');
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/modules');
     expect(screen.queryByRole('link', { name: 'Monitoring' })).toBeNull();
   });
 
@@ -1045,7 +1123,7 @@ describe('Sidebar', () => {
       }),
     });
 
-    expect(screen.queryByRole('link', { name: 'Module' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Packages' })).toBeNull();
   });
 
   it('rendert die Anwendergemeinschaft vor Hilfe innerhalb der Bereichsnavigation', () => {
@@ -1435,7 +1513,7 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Cockpit' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Inhalte' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Schnittstellen' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Module' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Packages' })).toBeNull();
   });
 
   it.each([

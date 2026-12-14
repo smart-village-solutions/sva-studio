@@ -151,6 +151,18 @@ export const wasteManagementImportCatalog = [
   }),
   ...remainingCanonicalJsonEntries,
   importTemplate({
+    profileId: wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,
+    displayName: 'Schadstoffmobil-Termine',
+    description: 'Jahresliste einem Tourentwurf zuordnen und Änderungen vor der Übernahme prüfen.',
+    sourceFormats: ['text/csv'],
+    requiredColumns: ['Ortsteil', 'Datum', 'Zeit', 'Standort'].map((key) => ({ key, required: true })),
+    optionalColumns: ['Wochentag', 'PLZ', 'Region'].map((key) => ({ key, required: false })),
+    validationRules: [],
+    templateDelimiter: ';',
+    templateHeaders: ['Ortsteil', 'Datum', 'Wochentag', 'Zeit', 'Standort'],
+    templateSampleRows: [['Musterort', '15.09.2027', 'Mittwoch', '13:30 – 13:50', 'Am Markt']],
+  }),
+  importTemplate({
     profileId: wasteManagementOperationsContract.importProfileIds.tours,
     displayName: 'Touren',
     description:
@@ -221,7 +233,7 @@ export const wasteManagementImportCatalog = [
       'Rows with the same Einsatz-ID are grouped into one assignment and must use the same tour, date and note.',
       'Place optional Einsatz-ID and Region before Ort in that order.',
       'After Ort, place optional Straße, Hausnummern, Abholdatum and Hinweis in that order, before the fraction columns.',
-      'Provide Abholdatum in YYYY-MM-DD format whenever Einsatz-ID is set.',
+      'Abholdatum accepts DD.MM.YYYY and YYYY-MM-DD and is required whenever Einsatz-ID is set.',
       'Each remaining column header becomes a waste fraction name.',
       'Each filled fraction cell must contain the name of the assigned waste tour.',
     ],

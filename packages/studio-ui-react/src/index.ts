@@ -1,4 +1,5 @@
 export { Alert, AlertDescription, AlertTitle } from './alert.js';
+export { StudioNotice, type StudioNoticeProps, type StudioNoticeTone } from './studio-notice.js';
 export {
   StudioTableQueryProvider,
   useStudioTableInvalidation,
@@ -120,7 +121,9 @@ export {
 export {
   addStudioDestructiveNavigationFeedback,
   readStudioDestructiveNavigationFeedback,
+  readStudioContentListReturn,
   removeStudioActionNavigationFeedback,
+  type StudioContentListReturn,
 } from './studio-action-navigation-feedback.js';
 export {
   SearchableMultiSelect,
@@ -181,11 +184,13 @@ export * from './studio-state-blocks.js';
 export {
   StudioActionMenu,
   StudioEditSurface,
+  StudioInsetPanel,
   StudioResourceHeader,
   StudioSection,
   type StudioActionMenuItem,
   type StudioActionMenuProps,
   type StudioEditSurfaceProps,
+  type StudioInsetPanelProps,
   type StudioResourceHeaderMetaItem,
   type StudioResourceHeaderProps,
   type StudioSectionProps,

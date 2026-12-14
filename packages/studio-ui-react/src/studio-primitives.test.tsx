@@ -1586,6 +1586,35 @@ describe('studio-ui-react primitives', () => {
     expect(screen.getByText('Bestätigen')).toBeTruthy();
   });
 
+  it('returns focus to the element that opened a shared confirm dialog', async () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Speichern
+          </button>
+          <StudioConfirmDialog
+            open={open}
+            title="Ältere Version"
+            description="Wirklich speichern?"
+            confirmLabel="Ja"
+            cancelLabel="Nein"
+            onConfirm={() => setOpen(false)}
+            onCancel={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Speichern' });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(await screen.findByRole('button', { name: 'Nein' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
   it('renders shared confirm dialogs with embedded custom content', () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

@@ -164,7 +164,12 @@ describe('PublicWasteCalendarPanels', () => {
     expect(container.querySelector('.pickup-description script')).toBeNull();
     expect(container.textContent).not.toContain('window.alert');
     expect(onActivateEntry).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Vergangene Termine' })).toBeTruthy();
+    const pastSummary = screen.getByText('Vergangene Termine');
+    const pastEntries = pastSummary.closest('details');
+    expect(pastEntries?.open).toBe(false);
+    expect(pastEntries?.textContent).toContain('Restmüll');
+    fireEvent.click(pastSummary);
+    expect(pastEntries?.open).toBe(true);
   });
 
   it('allows month navigation back to the earliest available month in the previous year', () => {

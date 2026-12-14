@@ -132,8 +132,8 @@ export const sendPasswordSetupInvitation = async (input: {
     purpose: input.invitationPurpose ?? 'studio',
     authConfig,
   });
-  await ensureAccountInvitationRealmValues({ instanceId: input.actor.instanceId });
   await waitForKeycloakUserReadiness(input);
+  await ensureAccountInvitationRealmValues(input.actor);
   await executeActionsEmailWithRetry({
     destination,
     executeActionsEmail,
@@ -157,7 +157,7 @@ export const buildInvitationFailure = (error: unknown): InvitationResult => {
             error.code === 'account_invitation_template_unavailable')
         ? {
             code: 'invitation_template_not_synchronized',
-            message: 'Versand blockiert: Die Einladungsvorlage ist nicht synchronisiert. Unter Benutzerverwaltung > Einladungsvorlage den Keycloak-Abgleich öffnen und beheben.',
+            message: error.message,
             retryable: false,
           }
         : error instanceof KeycloakAdminRequestError && error.code === 'user_not_ready'

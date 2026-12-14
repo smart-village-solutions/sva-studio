@@ -99,6 +99,7 @@
       "@sva/server-runtime": ["../../packages/server-runtime/src/index.ts"],
       "@sva/sva-mainserver": ["../../packages/sva-mainserver/src/index.ts"],
       "@sva/sva-mainserver/server": ["../../packages/sva-mainserver/src/index.server.ts"],
+      "@sva/sva-mainserver/app-configuration": ["../../packages/sva-mainserver/src/app-configuration-contract.ts"],
       "@sva/plugin-news": ["../../packages/plugin-news/src/index.ts"],
       "@sva/plugin-poi": ["../../packages/plugin-poi/src/index.ts"],
       "@sva/media": ["../../packages/media/src/index.ts"],

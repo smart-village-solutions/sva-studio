@@ -63,7 +63,7 @@ describe('TemplatesPage', () => {
   it('loads the effective source and saves a revision-bound server template', async () => {
     render(<TemplatesPage />);
 
-    expect(await screen.findByText('Verwendete Vorlage: SVA-Standard')).toBeTruthy();
+    expect(await screen.findByText('Verwendete Vorlage: Keycloak-Standard')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
 
@@ -83,7 +83,7 @@ describe('TemplatesPage', () => {
       data: { ...defaultView, revision: 1, unsynchronizedInstances: ['demo'] },
     });
     render(<TemplatesPage />);
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
     expect(await screen.findByText('Im Studio gespeichert, aber nicht synchronisiert. Bitte den Keycloak-Abgleich prüfen.')).toBeTruthy();
@@ -111,9 +111,9 @@ describe('TemplatesPage', () => {
     vi.stubGlobal('confirm', confirm);
     render(<TemplatesPage />);
 
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'SVA-Standard verwenden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keycloak-Standard verwenden' }));
 
     await vi.waitFor(() =>
       expect(api.updateServerAccountInvitationTemplate).toHaveBeenCalledWith({
@@ -148,7 +148,7 @@ describe('TemplatesPage', () => {
       });
     render(<TemplatesPage />);
 
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
 

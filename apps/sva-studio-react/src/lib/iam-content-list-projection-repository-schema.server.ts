@@ -1,3 +1,4 @@
+import { createSdkLogger } from '@sva/server-runtime';
 import {
   isMainserverContentType,
   type MainserverContentType,
@@ -8,6 +9,11 @@ import {
   type ProjectionRefreshTrigger,
 } from './iam-content-list-projection-model.server.js';
 import { buildMainserverProjectionScopeKey } from './mainserver-projection-scope.server.js';
+
+export const contentProjectionLogger = createSdkLogger({
+  component: 'iam-content-list-projection',
+  level: 'info',
+});
 
 export type ProjectionSyncStateSchemaMode = 'legacy' | 'scoped';
 export type ProjectionTableSchemaMode = 'legacy' | 'scoped';
@@ -209,9 +215,8 @@ export const buildProjectionLogContext = (
   actor_account_id: target.actorAccountId ?? null,
   content_type: target.contentType,
   instance_id: target.instanceId,
-  keycloak_subject: target.keycloakSubject,
   organization_id: target.organizationId ?? null,
-  projection_scope_key: buildProjectionTargetKey(target),
+  acting_principal_type: target.actingPrincipalType ?? null,
   refresh_trigger: trigger,
 });
 

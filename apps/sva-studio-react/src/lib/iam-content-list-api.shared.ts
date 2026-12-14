@@ -1,4 +1,4 @@
-import type { ApiErrorCode, ApiErrorResponse, IamContentListQuery } from '@sva/core';
+import type { ApiErrorCode, ApiErrorResponse, IamContentListQuery, IamRuntimeSafeDetails } from '@sva/core';
 import {
   iamContentListSortDirections,
   iamContentListSortFields,
@@ -23,6 +23,9 @@ export class InvalidContentListQueryError extends Error {
 export const DEFAULT_MAINSERVER_VISIBLE_TYPES = mainserverContentTypes;
 export const MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE = 100;
 export const MAINSERVER_PROJECTION_ITEM_LIMIT = 5_000;
+export const MAINSERVER_PROJECTION_FRESHNESS_MS = 5 * 60_000;
+export const isIncompleteProjectionReason = (code: string | undefined): boolean =>
+  code === 'projection_limit_reached' || code === 'projection_invalid_rows';
 export const EMPTY_VISIBLE_TYPE_SENTINEL = '__no_readable_content__';
 export { isMainserverContentType, type MainserverContentType };
 
@@ -65,6 +68,26 @@ export const normalizeApiErrorCode = (value: unknown): ApiErrorCode =>
   typeof value === 'string' && API_ERROR_CODES.has(value as ApiErrorCode)
     ? (value as ApiErrorCode)
     : 'internal_error';
+
+const projectionFailureCodes = new Set([
+  'config_not_found',
+  'integration_disabled',
+  'invalid_config',
+  'network_error',
+  'graphql_error',
+  'invalid_response',
+  'token_request_failed',
+  'acting_principal_not_allowed',
+  'projection_credential_changed_during_refresh',
+  'projection_refresh_superseded',
+]);
+
+export const readProjectionFailureCode = (error: unknown): string => {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  return typeof code === 'string' && projectionFailureCodes.has(code)
+    ? code
+    : normalizeApiErrorCode(code);
+};
 
 const readCategoryId = (url: URL): string | undefined => {
   const categoryId = url.searchParams.get('categoryId') ?? undefined;
@@ -131,13 +154,15 @@ export const createListErrorResponse = (
   status: number,
   code: ApiErrorCode,
   message: string,
-  requestId?: string
+  requestId?: string,
+  safeDetails?: IamRuntimeSafeDetails
 ): Response =>
   new Response(
     JSON.stringify({
       error: {
         code,
         message,
+        ...(safeDetails ? { safeDetails } : {}),
       },
       ...(requestId ? { requestId } : {}),
     } satisfies ApiErrorResponse),

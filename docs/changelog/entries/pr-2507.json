@@ -1,0 +1,10 @@
+{
+  "prNumber": 2507,
+  "body": "Im E-Mail-Monitoring kehrt der Tastaturfokus auch auf schmalen Bildschirmen zum zuvor geöffneten Abo zurück.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.5",
+      "body": "Beim Rücksprung zur Liste bleibt der Fokus auf dem zuvor geöffneten Abo, auch wenn die Tabelle in die Kartenansicht wechselt."
+    }
+  }
+}

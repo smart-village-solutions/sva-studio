@@ -1,6 +1,23 @@
-import { isCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
-import { DateInput, Input, Select, StudioField } from '@sva/studio-ui-react';
+import {
+  isCalendarDate,
+  usePluginTranslation,
+  type MainserverActingPrincipalType,
+} from '@sva/plugin-sdk';
+import {
+  DateInput,
+  Input,
+  Select,
+  StudioField,
+  MainserverPrincipalControl,
+  resolveMainserverPrincipalOptions,
+  type MainserverPrincipalControlModel,
+} from '@sva/studio-ui-react';
 import { useNavigate } from '@tanstack/react-router';
+
+type CategoryLookup = Readonly<{
+  options: readonly { id: string; name: string }[];
+  unavailable: boolean;
+}>;
 
 export function ListFilters({
   filters,
@@ -8,7 +25,7 @@ export function ListFilters({
   filter,
 }: Readonly<{
   filters: Record<string, string>;
-  categories: readonly { id: string; name: string }[];
+  categories: CategoryLookup;
   filter: (key: string, value: string) => void;
 }>) {
   const pt = usePluginTranslation('construction-sites');
@@ -22,14 +39,28 @@ export function ListFilters({
           onChange={(event) => filter('search', event.currentTarget.value)}
         />
       </StudioField>
-      <StudioField id="cs-category" label={pt('fields.categories')}>
+      <StudioField
+        id="cs-category"
+        label={pt('fields.categories')}
+        errorId="cs-category-error"
+        error={
+          categories.unavailable ? (
+            <span role="status">{pt('fields.categoryLoadError')}</span>
+          ) : undefined
+        }
+      >
         <Select
           id="cs-category"
+          aria-describedby={categories.unavailable ? 'cs-category-error' : undefined}
           value={filters.category}
           onChange={(event) => filter('category', event.currentTarget.value)}
         >
           <option value="">{pt('fields.allCategories')}</option>
-          {categories.map((category) => (
+          {filters.category &&
+          !categories.options.some((item) => item.name === filters.category) ? (
+            <option value={filters.category}>{filters.category}</option>
+          ) : null}
+          {categories.options.map((category) => (
             <option key={category.id} value={category.name}>
               {category.name}
             </option>
@@ -76,4 +107,28 @@ export function listFilters(
       replace: true,
     });
   return { filters, filter };
+}
+
+export function listPrincipal(
+  principalControl: MainserverPrincipalControlModel | undefined,
+  principal: MainserverActingPrincipalType,
+  setPrincipal: (principal: MainserverActingPrincipalType) => void,
+  pt: ReturnType<typeof usePluginTranslation>
+) {
+  return (
+    <MainserverPrincipalControl
+      id="cs-list-principal"
+      label={pt('principal.actAs')}
+      value={principal}
+      onChange={setPrincipal}
+      options={resolveMainserverPrincipalOptions(principalControl, {
+        value: principal,
+        label: pt(`principal.${principal}`),
+      })}
+      contextOptions={principalControl?.contextOptions}
+      onContextChange={principalControl?.onContextChange}
+      readinessByPrincipal={principalControl?.readinessByPrincipal}
+      readinessMessage={principalControl?.readinessMessage}
+    />
+  );
 }

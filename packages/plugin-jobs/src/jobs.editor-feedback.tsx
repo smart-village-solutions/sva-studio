@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
 import {
   Button,
+  readStudioContentListReturn,
   AlertDialog,
   AlertDialogContent,
   AlertDialogHeader,
@@ -115,11 +116,16 @@ export function EditorSaveButton({
 }
 export function EditorActions({ s }: Readonly<{ s: JobEditorState }>) {
   const pt = usePluginTranslation('jobs');
+  const listOrigin = readStudioContentListReturn(useLocation().state);
   const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <div className="flex flex-wrap gap-2">
       <Button asChild variant="secondary">
-        <Link to="/admin/content" search={{ type: 'jobs.job', page: 1, principal: s.principal }}>
+        <Link
+          to="/admin/content"
+          search={listOrigin?.search ?? { type: 'jobs.job', page: 1, principal: s.principal }}
+          state={(previous) => ({ ...previous, contentListReturn: listOrigin })}
+        >
           {pt('actions.back')}
         </Link>
       </Button>

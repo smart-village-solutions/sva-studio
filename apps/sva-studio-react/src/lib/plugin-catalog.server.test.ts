@@ -69,7 +69,12 @@ describe('server plugin catalog', () => {
     expect(plugin?.adminResources).toEqual([
       expect.objectContaining({
         basePath: 'static-pages',
-        capabilities: { list: { dedicatedRoute: true } },
+        capabilities: {
+          list: {
+            dedicatedRoute: true,
+            pagination: { defaultPageSize: 25, pageSizeOptions: [10, 25, 50] },
+          },
+        },
         accessRequirements: expect.objectContaining({
           create: {
             kind: 'tenant',
@@ -107,6 +112,23 @@ describe('server plugin catalog', () => {
       '/api/v1/plugins/search/query'
     );
     expect(registry.pluginTenantLifecycleRegistry.has('app-translations')).toBe(true);
+    // Rights-only plugin: its descriptor must load so the module and its IAM contract exist.
+    expect(registry.pluginRegistry.get('weather')?.routes).toEqual([]);
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'weather')?.permissionIds
+    ).toEqual(['weather.appConfiguration.read', 'weather.appConfiguration.update']);
+    // Places (#2190): the poi IAM contract carries its content rights and the app settings rights,
+    // so the additive permission sync (ADR-049) seeds both without touching existing roles.
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'poi')?.permissionIds
+    ).toEqual(
+      expect.arrayContaining([
+        'poi.read',
+        'poi.update',
+        'poi.appConfiguration.read',
+        'poi.appConfiguration.update',
+      ])
+    );
     expect(registry.pluginRegistry.get('app-translations')?.routes[0]?.path).toBe(
       '/plugins/app-translations'
     );

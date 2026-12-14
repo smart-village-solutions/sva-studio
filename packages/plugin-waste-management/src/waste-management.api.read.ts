@@ -178,6 +178,7 @@ export const getWasteEmailMonitoring = (
   });
   if (query.status) params.set('status', query.status);
   if (query.subscriptionId) params.set('subscriptionId', query.subscriptionId);
+  if (query.view) params.set('view', query.view);
   return requestWasteManagementItem<WasteEmailMonitoringOverview>({
     url: `/api/v1/waste-management/email-monitoring?${params}`,
   });

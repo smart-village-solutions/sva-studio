@@ -52,6 +52,7 @@
     "@sva/plugin-surveys": "workspace:*",
     "@sva/plugin-tours": "workspace:*",
     "@sva/plugin-vouchers": "workspace:*",
+    "@sva/plugin-weather": "workspace:*",
     "@sva/routing": "workspace:*",
     "@sva/server-runtime": "workspace:*",
     "@sva/studio-module-iam": "workspace:*",

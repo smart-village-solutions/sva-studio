@@ -90,7 +90,13 @@ export const wasteManagementPluginTranslationsENMasterDataLocationsWorkspace =
       localityMissing: 'Unassigned ({{assigned}} of {{total}} collection locations)',
       gap: 'Not covered: {{startDate}} to {{endDate}}',
       edit: 'Edit assignments',
-      selectAndAssign: 'Select {{value}} collection locations and assign a tour',
+      assignmentContext: 'Coverage check for {{fraction}}',
+      backToCoverage: 'Back to coverage check',
+      recheckAfterAssignment: 'After saving, return to the coverage check and run it again.',
+      selectAndAssign: 'Assign a tour to {{value}} collection locations',
+      close: 'Close',
+      noMatchingTours:
+        'No matching tour is available for the checked waste fraction and uncovered dates.',
     },
     table: {
       caption: 'Collection locations with status and direct editing',

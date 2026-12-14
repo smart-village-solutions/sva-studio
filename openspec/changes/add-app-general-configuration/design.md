@@ -54,7 +54,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2181: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 132: „Plugin-Aktivierung, namespaced Actions … serverseitig prüfen.“; Carsten, 09.12.2026). Planungskennung `app-general`, technische ID vor Umsetzung festlegen. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht. Eigene Seite „Allgemein“ unter „App“ (#2180 Z. 32).
+1. **Eigenes Plugin** (#2181 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 131: „Plugin-Aktivierung, namespaced Actions … serverseitig prüfen.“; Carsten, 09.12.2026). Planungskennung `app-general`, technische ID vor Umsetzung festlegen. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht. Eigene Seite „Allgemein“ unter „App“ (#2180 Z. 31).
 2. **Seitenkopf mit Versionswähler** aus `add-app-version-selection` für die Varianten von `globalSettings` (Philipp, 03.12.2026). Welche Variante von `appIntroSlides` dazugehört, bestimmt der Server nach Vertrag Entscheidung 11.
 3. **Hauptschalter „Standortfunktionen der App“** als Objekt-Schalter nach Vertrag Entscheidung 12. Ausschalten schreibt `false` (Befund 3). Ist der Schalter aus, sind die Unterfelder ausgeblendet. Gehen beim Ausschalten bekannte Unterwerte verloren, fragt der Dialog „Standortfunktionen ausschalten?“ (Figma Frame 05) und nennt sie (Vertrag Entscheidung 12). Der Hilfetext am Schalter nennt die Wirkung von „aus“: kein Menüpunkt „Ortungsdienste“, keine Standortabfrage, und im Mängelmelder kein „Mein Standort“ (`SueReportLocation.tsx` Z. 125; #2180: Clientwirkung ausweisen). Stehen im Objekt Angaben, die nicht im Feldregister stehen (z. B. `sortByDistance`), ist der Schalter gesperrt (Vertrag Entscheidung 12; #2181: „Keine unbekannten Nachbarn … verlieren“; Carsten, 09.12.2026).
 4. **Fehlerbehebung: `locationService` nie nebenbei anlegen** (Befund 1). Pfade unter `settings.locationService` schreibt der Abgleich nur, wenn `locationService` danach ein Objekt ist. Sonst endet der Save mit `invalid`, Feldfehler `requiresEnabled` (Vertrag Entscheidung 12), ohne Write. Das gilt für alle Aufrufer.
@@ -70,7 +70,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 8. **Ein Speichern für beide Dateien** (Figma). Mehrere Dateien in einem Speichern nach Vertrag Entscheidung 11. Die Schreibreihenfolge legt die Umsetzung fest.
 9. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindest-Versionen aus dem Feldregister: „Wirkt erst ab App {{Version}}.“ Für `termsAndConditions` (ab 4.1.0) und `contentName` (ab 4.1.2) zählt der Bereich der Intro-Variante.
 10. **Fehlende Datei** nach Vertrag Entscheidung 9: Das Studio legt `appIntroSlides` nicht an (Carsten, 08.12.2026).
-11. **„Alternative Standortwahl“ zieht um.** Das Feld verschwindet aus dem Formular „App-Konfiguration“ und gehört dem Allgemein-Plugin (#2180 Z. 119: „Keine doppelte Persistenz desselben Felds in zwei Plugins“). Die Variantenverwaltung auf „App-Konfiguration“ bleibt (`add-app-version-selection`).
+11. **„Alternative Standortwahl“ zieht um.** Das Feld verschwindet aus dem Formular „App-Konfiguration“ und gehört dem Allgemein-Plugin (#2180 Z. 118: „Keine doppelte Persistenz desselben Felds in zwei Plugins“). Die Variantenverwaltung auf „App-Konfiguration“ bleibt (`add-app-version-selection`).
 12. **Datenschutz-Datei als Auswahl** aus den HTML-Seiten, die das Studio schon aus dem Mainserver liest (`packages/sva-mainserver/src/server/service-internals/service-static-pages.ts` Z. 59, `publicHtmlFiles { name }`). Diese Seiten sind sonst über die Rechte des Inhaltstyps `static-pages` geschützt (`studio-content-types.ts`). Für Allgemein liefert der Server nur die Namensliste, und nur mit dem Leserecht des Allgemein-Plugins (Review, 09.12.2026). Die App lädt die Datei über diesen Namen (`AppIntroScreen.tsx` Z. 171). Ein Bestandswert ohne passende Seite wird angezeigt und bleibt erhalten.
 
 ## Gestaltungsvorlage
@@ -86,8 +86,3 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Allgemein“**: htt
 | 05 · Feldfehler und Dialog | Feldfehler beim Breitengrad, Dialog „Standortfunktionen ausschalten?“ |
 | 06 · Standortfunktionen aus | Hauptschalter aus |
 | 07 · Ausschalten gesperrt | Hauptschalter gesperrt, weil das Objekt unbekannte Angaben enthält |
-
-## Offene Fragen
-
-1. **Daniel:** Bekommen Rollen mit `application-workspace.settings.*` beim Umzug von „Alternative Standortwahl“ die Rechte des Allgemein-Plugins? Weder App noch Issues regeln das.
-2. **Daniel:** Technische ID des Plugins (Planungskennung `app-general`).

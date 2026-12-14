@@ -22,7 +22,7 @@ Der gemeinsame Abgleich in `@sva/sva-mainserver` kennt heute ein festes Feldobje
 ## Folgen
 
 - Vertrag und Schemas werden aus dem Register erzeugt statt fest geschrieben. Jedes neue Modul ergänzt nur Registereinträge und sein Plugin.
-- Die bisherigen Felder ziehen in ihre Modul-Plugins um: `alternativeLocation` zur Seite Allgemein, `tileTitleLines` zur Seite Design. Ob bestehende Rollen mit `application-workspace.settings.*` die neuen Rechte automatisch erhalten, ist offen (Vertrag, Frage 2).
+- Die bisherigen Felder ziehen in ihre Modul-Plugins um: `alternativeLocation` zur Seite Allgemein, `tileTitleLines` zur Seite Design.
 - Tests müssen je Plugin die Fälle „nur dieses Recht“, „fremdes Modulrecht“ und „Plugin inaktiv“ abdecken.
 - Die Seitenleiste zeigt „Module“ mit dem Leserecht irgendeines Moduls.
 

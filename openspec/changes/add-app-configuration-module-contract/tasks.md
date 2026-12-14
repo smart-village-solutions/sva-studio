@@ -33,7 +33,7 @@
 - [x] 4.3 Fehlende oder nicht lesbare Datei: Hinweis ohne Felder, Speicherleiste „Keine Änderungen“.
 - [ ] 4.3a Folgedokumente: Hinweise „Gilt für alle App-Versionen.“ und bei fehlender passender Variante; Teilerfolg je Dokument; „Ausgang ungeklärt“.
 - [ ] 4.3b Objekt-Schalter: Unterfelder bei „aus“ ausgeblendet; gesperrter Schalter mit Hinweis bei unbekannten Angaben; Dialog nennt verlorene bekannte Unterwerte.
-- [x] 4.4 Texte unter `interfaces.appConfiguration.common.*` in DE und EN; Komponententests für 4.1–4.3.
+- [x] 4.4 Texte unter `interfaces.appConfiguration.common.*` in DE und EN; Komponententests für 4.1–4.3 (ohne 4.3a/4.3b).
 
 ## 5. Dokumentation
 

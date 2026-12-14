@@ -1,0 +1,95 @@
+## ADDED Requirements
+
+### Requirement: Seite ÖPNV und Mobilität in einem eigenen Plugin
+
+Das Studio MUST die Seite `/app-configuration/modules/mobility` unter „App“ › „Module“ bereitstellen. Die Seite MUST zu einem eigenen Plugin gehören. Lesen MUST das Leserecht dieses Plugins und ein aktives Plugin erfordern, Speichern zusätzlich sein Schreibrecht. Rechte je Feld, Feldzustände und Versionswähler gelten nach `add-app-configuration-module-contract`.
+
+#### Scenario: Von der Übersicht zu ÖPNV und Mobilität
+
+- **GIVEN** ein Nutzer mit dem Leserecht des Plugins öffnet „App“ › „Module“
+- **WHEN** er die Kachel „ÖPNV und Mobilität“ wählt
+- **THEN** öffnet sich die Seite „ÖPNV und Mobilität“
+
+#### Scenario: Lesen ohne Schreibrecht
+
+- **GIVEN** ein Nutzer hat das Leserecht, aber nicht das Schreibrecht des Plugins
+- **WHEN** er die Seite öffnet
+- **THEN** sind alle Felder schreibgeschützt und es gibt kein Speichern
+
+### Requirement: Nur freigegebene Pfade ändern
+
+Die Seite MUST nur `settings.bbnavi`, `settings.bus.uri`, `.apiKey`, `.areaId` und `.initialFilter` in `globalSettings` ändern. `settings.bus.federalState`, `settings.busBb`, die Datei `bb-bus-top10` und alle übrigen Pfade MUST erhalten bleiben.
+
+#### Scenario: Alter BUS-Anschluss bleibt erhalten
+
+- **GIVEN** `settings.busBb` enthält `uri`, `isMultiCity` und `v2.karlsruheAreaId`
+- **WHEN** der Redakteur die Adresse des Routenplaners ändert und speichert
+- **THEN** sind `settings.busBb` und `settings.bus.federalState` nach dem Speichern unverändert
+
+### Requirement: Adressen und Gebiet
+
+Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `settings.bus.areaId` als Zahlenfeld anbieten. Ein geleertes Textfeld und „Festlegung entfernen“ MUST den Schlüssel entfernen; dann gilt der App-Standard, den der Hilfetext nennt.
+
+#### Scenario: Routenplaner entfernen
+
+- **GIVEN** `settings.bbnavi` ist gesetzt
+- **WHEN** der Redakteur das Feld leert und speichert
+- **THEN** entfernt der Abgleich nur den Schlüssel `settings.bbnavi`
+- **AND** zeigt die App keinen Link zum Routenplaner
+
+#### Scenario: Gebiet fehlt
+
+- **GIVEN** `settings.bus.areaId` fehlt
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** nennt der Hilfetext, dass die App dann kein Gebiet vorauswählt
+
+### Requirement: Zugangsschlüssel als Geheimnis
+
+`settings.bus.apiKey` MUST die Feldart Geheimnis nach `add-app-weather-configuration` Entscheidung 8 und `add-app-configuration-module-contract` Entscheidung 6 nutzen. Der Wert MUST NOT an den Browser, in Konflikte, Fehlermeldungen oder Logs gelangen. Die Längen- und Kombinationsregeln von Wetter (Entscheidungen 16, 22) gelten nicht.
+
+#### Scenario: Schlüssel ist hinterlegt
+
+- **GIVEN** `settings.bus.apiKey` ist gesetzt
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** zeigt das Feld nur, dass ein Schlüssel hinterlegt ist
+- **AND** enthält keine Serverantwort den Wert
+
+### Requirement: Startansicht der BUS-Startseite
+
+Die Seite MUST `settings.bus.initialFilter` als geordnete Mehrfachauswahl aus `lifeSituations`, `search`, `aToZ` und `top10` anbieten. Die Seite MUST den Zustand `null` anzeigen (`add-app-configuration-module-contract` Entscheidung 6). „Festlegung entfernen“ und das Abwählen aller Ansichten MUST den Schlüssel löschen; dann gilt der App-Standard. Das Studio MUST NOT `null` oder `[]` schreiben.
+
+#### Scenario: Reihenfolge der Startansicht
+
+- **WHEN** der Redakteur „Suche“ und „Lebenslagen“ wählt, „Lebenslagen“ nach oben schiebt und speichert
+- **THEN** enthält `settings.bus.initialFilter` `["lifeSituations", "search"]`
+
+#### Scenario: Startansicht entfernen
+
+- **GIVEN** `settings.bus.initialFilter` ist gesetzt
+- **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
+- **THEN** fehlt der Schlüssel `initialFilter` in `settings.bus`
+- **AND** zeigt die App Lebenslagen, Suche und A–Z
+
+#### Scenario: Startansicht ist `null`
+
+- **GIVEN** `settings.bus.initialFilter` ist `null`
+- **WHEN** der Redakteur die Seite öffnet, beim Zustand `null` „Festlegung entfernen“ wählt und speichert
+- **THEN** fehlt der Schlüssel `initialFilter` in `settings.bus`
+- **AND** zeigt die App Lebenslagen, Suche und A–Z
+
+#### Scenario: Alle Ansichten abgewählt
+
+- **GIVEN** `settings.bus.initialFilter` ist `["top10"]`
+- **WHEN** der Redakteur „Top 10“ abwählt und speichert
+- **THEN** fehlt der Schlüssel `initialFilter` in `settings.bus`
+- **AND** enthält `settings.bus` weder `null` noch `[]` unter `initialFilter`
+
+### Requirement: Wirkung erst ab App 5.0.0
+
+Die Felder unter `settings.bus` MUST die Mindest-App-Version 5.0.0 tragen, `settings.bbnavi` 2.1.3, und nach `add-app-configuration-module-contract` Entscheidung 7 behandelt werden.
+
+#### Scenario: Variante für App 4.3.0
+
+- **GIVEN** der Redakteur hat eine Variante gewählt, die nur App-Versionen vor 5.0.0 betrifft
+- **WHEN** er die Seite öffnet
+- **THEN** sind die BUS-Felder schreibgeschützt mit dem Hinweis „Wirkt erst ab App 5.0.0.“

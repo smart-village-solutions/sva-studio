@@ -490,6 +490,17 @@ describe('Weather page', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('treats the switch back in its loaded position as no change (PR review, like Places)', async () => {
+    renderPage();
+    const toggle = await alertsSwitch();
+    fireEvent.click(toggle);
+    expect(saveButton()).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(saveButton()).toBeNull();
+    expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
+  });
+
   it('says that nothing was saved when the save is refused', async () => {
     state.save.mockResolvedValueOnce({ ok: false, error: 'denied' });
     renderPage();

@@ -94,6 +94,7 @@ export const appConfigurationEventsDEResources = {
     titleRequired: 'Bitte eine Beschriftung angeben.',
     urlRequired: 'Bitte einen Link angeben.',
     htmlReplaceRequired: 'Die Einleitung enthält HTML. Bitte zuerst „Ersetzen“ wählen.',
+    htmlRemoveRequired: 'Die Einleitung enthält HTML. Bitte zuerst „Festlegung entfernen“ wählen.',
     replaceEmpty: 'Bitte einen Text eingeben oder „Ersetzen abbrechen“ wählen.',
     reloadAfterChange:
       'Der Stand im Mainserver hat sich geändert. Bitte laden Sie die Seite neu und prüfen Sie „Veranstaltung melden“.',

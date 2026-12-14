@@ -794,6 +794,21 @@ describe('Events page (#2189)', () => {
     expect(saveButton()).toBeTruthy();
   });
 
+  it('links the HTML stock error to the read-only intro (PR review, WCAG 1.3.1)', async () => {
+    newest({ eventsSuggestionFormIntro: { state: 'value', value: HTML, html: true } });
+    renderPage();
+    await toggle();
+    openTab(/Veranstaltung melden/);
+    fireEvent.change(input('Beschriftung des Buttons'), { target: { value: 'Neu' } });
+    const message = 'Die Einleitung enthält HTML. Bitte zuerst „Festlegung entfernen“ wählen.';
+    const described = (
+      input('Einleitung im Formular (optional)').getAttribute('aria-describedby') ?? ''
+    )
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(described).toContain(message);
+  });
+
   it('keeps keyboard focus in the field after inline actions (WCAG 2.4.3)', async () => {
     newest(htmlStock);
     renderPage();

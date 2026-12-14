@@ -182,6 +182,10 @@ describe('Field register', () => {
       'https://example.org:99999/',
       'https://example.org:44a/',
       'https://evil.org@example.org:443/',
+      // Look-alike or non-hostname characters (PR review): full-width m, quote, underscore.
+      'https://\uff4dünchen.de',
+      'https://a"b.example.org',
+      'https://a_b.example.org',
     ]) {
       expect(accepts('eventsSuggestionUrl', url), url).toBe(false);
       expect(accepts('waterTemperatureUrl', url), url).toBe(false);
@@ -195,6 +199,8 @@ describe('Field register', () => {
       'https://example.org:443/',
       'https://example.org:08443/x',
       'https://[::1]:8443/x',
+      'https://xn--mnchen-3ya.de/',
+      'https://MÜNCHEN.de/',
     ]) {
       expect(accepts('eventsSuggestionUrl', url), url).toBe(true);
       expect(accepts('waterTemperatureUrl', url), url).toBe(true);

@@ -110,7 +110,18 @@ export function ReportNotices({
 }
 
 /** HTML stock, read only but focusable to read it, never rendered as HTML (decision 5). */
-function StoredHtml({ id, value, label }: { id: string; value: string; label: string }) {
+function StoredHtml({
+  id,
+  value,
+  label,
+  errorId,
+}: {
+  id: string;
+  value: string;
+  label: string;
+  /** The error below, read out with the field (WCAG 1.3.1). */
+  errorId?: string;
+}) {
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="text-sm font-medium">
@@ -121,7 +132,7 @@ function StoredHtml({ id, value, label }: { id: string; value: string; label: st
         value={value}
         readOnly
         className="bg-surface-inset text-muted-foreground"
-        aria-describedby={`${id}-help`}
+        aria-describedby={[`${id}-help`, errorId].filter(Boolean).join(' ')}
       />
       <p id={`${id}-help`} className="text-xs text-muted-foreground">
         {text('events.report.formIntroHtml')}
@@ -222,9 +233,14 @@ function FormIntroBody({ tab, editable, formTarget, removing, onRequestRemove }:
   if (intro.mode === 'keep')
     return (
       <div className="space-y-2">
-        <StoredHtml id={`${id}-stored`} value={html} label={text('events.report.formIntro')} />
+        <StoredHtml
+          id={`${id}-stored`}
+          value={html}
+          label={text('events.report.formIntro')}
+          errorId={error ? `${id}-stored-error` : undefined}
+        />
         {error && (
-          <p role="alert" className="text-xs text-destructive">
+          <p id={`${id}-stored-error`} role="alert" className="text-xs text-destructive">
             {error}
           </p>
         )}

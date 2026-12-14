@@ -39,6 +39,15 @@ const eventListIntroKeys = new Set([
 ]);
 
 export const eventsRules: ModuleRules = {
+  // The hint text above the list stays editable; the button keys are locked together.
+  lockedTogether: [
+    [
+      'eventsSuggestionButton',
+      'eventsSuggestionTitle',
+      'eventsSuggestionUrl',
+      'eventsSuggestionFormIntro',
+    ],
+  ],
   expand: noButton,
   rules: [htmlStock, (effective, { current }) => eventsSuggestionCheck(effective, current)],
   // An eventListIntro left with known keys the app treats as absent shows an empty divider in

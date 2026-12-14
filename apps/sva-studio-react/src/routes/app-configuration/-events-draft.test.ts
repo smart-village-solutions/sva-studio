@@ -216,8 +216,9 @@ describe('Events draft', () => {
   it('refuses removing HTML stock without the confirmation before saving', () => {
     const { changes, errors } = run(htmlStock, () => ({ button: 'none' }));
     expect(changes.eventsSuggestionFormIntro).toEqual({ remove: true });
+    // Without the form as target the intro row offers „Festlegung entfernen“, not „Ersetzen“.
     expect(errors.eventsSuggestionFormIntro).toBe(
-      'Die Einleitung enthält HTML. Bitte zuerst „Ersetzen“ wählen.'
+      'Die Einleitung enthält HTML. Bitte zuerst „Festlegung entfernen“ wählen.'
     );
     expect(
       run(htmlStock, () => ({ button: 'none', formIntro: { mode: 'remove' } })).errors
@@ -225,7 +226,7 @@ describe('Events draft', () => {
   });
 
   it('names a refused HTML replacement and, after a conflict, asks to reload', () => {
-    const stored = fields();
+    const stored = htmlStock;
     const initial = initialDraft(stored);
     const error = [{ field: 'eventsSuggestionFormIntro', code: 'htmlReplaceRequired' }] as const;
     expect(draftErrors(initial, initial, stored, error, false).eventsSuggestionFormIntro).toBe(
@@ -339,6 +340,59 @@ describe('Events draft', () => {
       eventsSuggestionFormIntro: { state: 'value', value: '<p><a href="x">L</a></p>', html: true },
     });
     expect(run(withHtml, () => ({})).changes).toEqual({});
+  });
+
+  it('does not block other fields with an untouched form intro over 1000 characters (PR review)', () => {
+    const long = fields({
+      eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+      eventsSuggestionFormIntro: { state: 'value', value: 'x'.repeat(1200), html: false },
+    });
+    const untouched = run(long, () => ({ dotCount: '4' }));
+    expect(untouched.errors).toEqual({});
+    expect(untouched.changes).toEqual({ eventsCalendarDotCount: { set: 4 } });
+    // An edit of the intro itself is checked again.
+    const edited = run(long, () => ({ formIntro: { mode: 'text', value: 'y'.repeat(1001) } }));
+    expect(edited.errors.eventsSuggestionFormIntro).toBe('Höchstens 1000 Zeichen.');
+  });
+
+  it('treats a switch back in its loaded position as no change (PR review, like Places)', () => {
+    // calendarToggle is missing, subList stored as null: both load as off.
+    const stored = fields({ eventsCalendarSubList: { state: 'null' } });
+    const back = run(stored, () => ({ calendarToggle: false, subList: false }));
+    expect(back.changes).toEqual({});
+    expect(eventsModule.isDirty?.(back.draft, back.initial)).toBe(false);
+    expect(run(stored, () => ({ calendarToggle: true })).changes).toEqual({
+      eventsCalendarToggle: { set: true },
+    });
+    // A stored value switched to the other position is still a change.
+    const on = fields({ eventsCalendarToggle: { state: 'value', value: true } });
+    expect(run(on, () => ({ calendarToggle: false })).changes).toEqual({
+      eventsCalendarToggle: { set: false },
+    });
+  });
+
+  it('names the action that is shown when HTML stock blocks a link button (PR review)', () => {
+    const linkWithHtml = fields({
+      eventsSuggestionButton: { state: 'value', value: 'top' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+      eventsSuggestionUrl: { state: 'value', value: 'https://a.example.org' },
+      eventsSuggestionFormIntro: { state: 'value', value: '<p><a href="x">L</a></p>', html: true },
+    });
+    expect(run(linkWithHtml, () => ({ title: 'Neu' })).errors.eventsSuggestionFormIntro).toBe(
+      'Die Einleitung enthält HTML. Bitte zuerst „Festlegung entfernen“ wählen.'
+    );
+    // With the form as target, „Ersetzen“ is shown and named.
+    const stored = fields({
+      eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+      eventsSuggestionFormIntro: { state: 'value', value: '<p><a href="x">L</a></p>', html: true },
+    });
+    const initial = initialDraft(stored);
+    const error = [{ field: 'eventsSuggestionFormIntro', code: 'htmlReplaceRequired' }] as const;
+    expect(draftErrors(initial, initial, stored, error, false).eventsSuggestionFormIntro).toBe(
+      'Die Einleitung enthält HTML. Bitte zuerst „Ersetzen“ wählen.'
+    );
   });
 
   it('shows the button group as one conflict row', () => {

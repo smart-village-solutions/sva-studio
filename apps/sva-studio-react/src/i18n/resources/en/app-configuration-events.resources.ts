@@ -87,6 +87,7 @@ export const appConfigurationEventsENResources = {
     titleRequired: 'Please enter a label.',
     urlRequired: 'Please enter a link.',
     htmlReplaceRequired: 'The introduction contains HTML. Please choose “Replace” first.',
+    htmlRemoveRequired: 'The introduction contains HTML. Please choose “Remove setting” first.',
     replaceEmpty: 'Please enter a text or choose “Cancel replacing”.',
     reloadAfterChange:
       'The Mainserver state has changed. Please reload the page and check “Report an event”.',

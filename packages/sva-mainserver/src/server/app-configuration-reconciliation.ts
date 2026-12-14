@@ -95,6 +95,20 @@ const isUnsupported = (
       input.baseline[field]?.state === 'unsupported'
   );
 
+/** A change to fields a module locks together while one of them is unreadable (decision 21). */
+const lockedByUnreadable = (
+  modules: readonly ModuleRules[],
+  effective: Effective,
+  current: AppConfigurationFields
+) =>
+  modules.some((module) =>
+    (module.lockedTogether ?? []).some(
+      (fields) =>
+        fields.some((field) => field in effective) &&
+        fields.some((field) => current[field]?.state === 'unsupported')
+    )
+  );
+
 /** Different decisions inside one field group are refused (contract, decision 10). */
 const groupChoiceMismatch = (input: AppConfigurationSave) => {
   const byGroup = new Map<string, Set<string>>();
@@ -181,6 +195,7 @@ export const reconcileAppConfiguration = (
         .map((field) => [field, changeOf(input.changes, field) as Change])
     )
   );
+  if (lockedByUnreadable(modules, effective, current)) return { status: 'unsupported' as const };
   const errors = modules.flatMap((module) =>
     (module.rules ?? []).flatMap((rule) => rule(effective, context))
   );

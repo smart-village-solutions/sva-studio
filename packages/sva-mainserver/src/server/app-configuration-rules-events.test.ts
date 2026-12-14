@@ -222,6 +222,39 @@ describe('Events: keys per choice (decision 4)', () => {
     }
   });
 
+  it('refuses any change to the button group while one of its values is unreadable (PR review)', () => {
+    const cases: [object, AppConfigurationSave['changes']][] = [
+      [
+        { buttonType: 'bottom-floating', buttonTitle: 'M', formIntroText: 42 },
+        { eventsSuggestionUrl: { set: 'https://a.de' } },
+      ],
+      [
+        { buttonType: 'bottom-floating', buttonTitle: 'M', formIntroText: 42 },
+        { eventsSuggestionTitle: { set: 'Neu' } },
+      ],
+      [
+        { buttonType: 'top', buttonTitle: 5, url: 'https://a.de' },
+        { eventsSuggestionUrl: { set: 'https://b.de' } },
+      ],
+      [
+        { buttonType: 'top', buttonTitle: 'M', url: 42 },
+        { eventsSuggestionButton: { set: 'bottom-floating' } },
+      ],
+    ];
+    for (const [stock, changes] of cases)
+      expect(run(intro(stock), changes), JSON.stringify([stock, changes])).toEqual({
+        status: 'unsupported',
+      });
+    // Fields outside the group still save.
+    const raw = intro({ introText: 'H', buttonType: 'top', buttonTitle: 'M', url: 42 });
+    expect(written(run(raw, { eventsIntroText: { set: 'Neu' } })).sections.eventListIntro).toEqual({
+      introText: 'Neu',
+      buttonType: 'top',
+      buttonTitle: 'M',
+      url: 42,
+    });
+  });
+
   it('keeps eventListIntro with an unknown button type "" when the hint text goes (decision 10)', () => {
     const raw = intro({ introText: 'H', buttonType: '' });
     expect(

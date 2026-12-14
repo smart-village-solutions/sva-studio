@@ -13,6 +13,7 @@ import { displayValue } from './-module-fields';
 import type { DraftModule, Review } from './-module-form';
 import { conflictRowsFor, type ConflictRow } from './-module-save';
 import { integerDraft, textTooLong, urlErrorCode } from './-module-validation';
+import { blankAsEmpty, sameText, switchChange, textChange, type Text } from './-events-draft-text';
 
 /**
  * Draft of the events page (OpenSpec `add-app-events-configuration`). Texts are `undefined` when no
@@ -40,7 +41,6 @@ export type FormIntro =
   | { mode: 'text'; value: string | undefined }
   | { mode: 'replace'; value: string }
   | { mode: 'remove' };
-type Text = string | null | undefined;
 export type Draft = {
   calendarToggle: boolean | undefined;
   subList: boolean | undefined;
@@ -120,33 +120,6 @@ export const initialDraft = (fields: AppConfigurationFields): Draft => {
   };
 };
 
-/** Text without visible characters counts as emptied. */
-const blankAsEmpty = (value: string | undefined) => (value?.trim() === '' ? undefined : value);
-
-/** Stored text and draft are the same text; with `trim`, surrounding spaces do not count. */
-const sameText = (draft: Text, initial: Text, trim: boolean) =>
-  draft === initial ||
-  (trim &&
-    typeof draft === 'string' &&
-    typeof initial === 'string' &&
-    draft.trim() === initial.trim());
-
-/**
- * A text change: emptied = removal, unchanged = nothing; `trim` where the save rule trims. Stock
- * with surrounding spaces stays as stored until the text itself changes (review finding).
- */
-const textChange = (
-  draft: Text,
-  initial: Text,
-  trim: boolean
-): AppConfigurationChange | undefined => {
-  if (sameText(draft, initial, trim)) return undefined;
-  const next = typeof draft === 'string' && trim ? draft.trim() : draft;
-  if (next === undefined || next === '')
-    return initial === undefined ? undefined : { remove: true };
-  return next === null ? undefined : { set: next };
-};
-
 const numberChange = (draft: Text, initial: Text, field: NumberField) => {
   if (typeof draft !== 'string' || draft === initial) return textChange(draft, initial, false);
   const parsed = integerDraft(draft, appConfigurationRegister[field].save);
@@ -158,10 +131,8 @@ const put = (changes: Changes, field: Field, change: AppConfigurationChange | un
 };
 
 const listAndDetail = (draft: Draft, initial: Draft, changes: Changes) => {
-  if (draft.calendarToggle !== undefined && draft.calendarToggle !== initial.calendarToggle)
-    changes.eventsCalendarToggle = { set: draft.calendarToggle };
-  if (draft.subList !== undefined && draft.subList !== initial.subList)
-    changes.eventsCalendarSubList = { set: draft.subList };
+  put(changes, 'eventsCalendarToggle', switchChange(draft.calendarToggle, initial.calendarToggle));
+  put(changes, 'eventsCalendarSubList', switchChange(draft.subList, initial.subList));
   for (const [key, field] of numbers)
     put(changes, field, numberChange(draft[key], initial[key], field));
   put(
@@ -282,8 +253,12 @@ const fieldErrors = (draft: Draft, initial: Draft, errors: Errors) => {
     ['eventsIntroText', draft.introText, initial.introText],
   ];
   if (shown.title) texts.push(['eventsSuggestionTitle', draft.title, initial.title]);
-  if (shown.formIntro && (draft.formIntro.mode === 'text' || draft.formIntro.mode === 'replace'))
-    texts.push(['eventsSuggestionFormIntro', draft.formIntro.value, undefined]);
+  // A stored plain intro counts only once changed (decision 10); HTML stock has no `stored`,
+  // so its replacement is always checked.
+  const stored = initial.formIntro.mode === 'text' ? initial.formIntro.value : undefined;
+  const intro = draft.formIntro;
+  if (shown.formIntro && (intro.mode === 'text' || intro.mode === 'replace'))
+    texts.push(['eventsSuggestionFormIntro', intro.value, stored]);
   for (const [field, value, before] of texts) {
     const max =
       typeof value === 'string' && value !== before
@@ -305,6 +280,13 @@ const codeText: Partial<Record<string, string>> = {
   htmlReplaceRequired: 'events.errors.htmlReplaceRequired',
 };
 const messageOf = (code: string) => text(codeText[code] ?? 'common.fieldError.invalidValue');
+/** HTML stock offers „Ersetzen“ only with the form as target, else „Festlegung entfernen“. */
+const htmlMessage = (draft: Draft) =>
+  draft.button === 'bottom-floating' && draft.target === 'form'
+    ? messageOf('htmlReplaceRequired')
+    : text('events.errors.htmlRemoveRequired');
+const ruleMessage = (draft: Draft, code: string) =>
+  code === 'htmlReplaceRequired' ? htmlMessage(draft) : messageOf(code);
 
 /**
  * Client checks plus the field errors of the last save. The key table is checked by the same
@@ -324,11 +306,11 @@ export const draftErrors = (
     errors.eventsSuggestionUrl ??= text('events.errors.urlRequired');
   const changes = changesOf(draft, initial);
   for (const error of eventsSuggestionCheck(changes, fields))
-    errors[error.field as Field] ??= messageOf(error.code);
+    errors[error.field as Field] ??= ruleMessage(draft, error.code);
   // HTML stock goes only with "Ersetzen" or the removal confirmation, as on the server (decision 5).
   const intro = changes.eventsSuggestionFormIntro;
   if (intro && !intro.replaceHtml && initial.formIntro.mode === 'keep')
-    errors.eventsSuggestionFormIntro ??= messageOf('htmlReplaceRequired');
+    errors.eventsSuggestionFormIntro ??= htmlMessage(draft);
   if (draft.formIntro.mode === 'replace' && draft.formIntro.value.trim() === '')
     errors.eventsSuggestionFormIntro ??= text('events.errors.replaceEmpty');
   // After a conflict the server checks the merged Mainserver state, which the page does not show:
@@ -336,7 +318,7 @@ export const draftErrors = (
   for (const error of serverErrors)
     errors[error.field as Field] ??= reviewed
       ? text('events.errors.reloadAfterChange')
-      : messageOf(error.code);
+      : ruleMessage(draft, error.code);
   return errors;
 };
 

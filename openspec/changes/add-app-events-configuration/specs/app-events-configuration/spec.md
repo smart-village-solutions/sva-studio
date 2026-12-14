@@ -72,6 +72,12 @@ Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1�
 - **THEN** ist der Schalter aus, ohne Badge und ohne Zurücksetzen-Button
 - **AND** führt Speichern ohne Änderung zu keinem Write
 
+#### Scenario: Schalter zurück in die Ausgangsstellung
+
+- **GIVEN** `settings.calendarToggle` fehlt
+- **WHEN** der Redakteur den Schalter ein- und wieder ausschaltet
+- **THEN** gibt es keine ungespeicherte Änderung und Speichern schreibt nichts
+
 #### Scenario: Zahl außerhalb der Grenzen
 
 - **WHEN** der Redakteur bei „Punkte pro Tag im Kalender“ 11 einträgt

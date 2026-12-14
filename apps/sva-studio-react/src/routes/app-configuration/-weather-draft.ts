@@ -43,7 +43,8 @@ export const isUrlCleared = (draft: Draft, initial: Draft) =>
 
 export const changesOf = (draft: Draft, initial: Draft, fields: AppConfigurationFields) => {
   const changes: AppConfigurationSave['changes'] = {};
-  if (draft.alerts !== undefined && draft.alerts !== initial.alerts)
+  // Back in its loaded position („aus“ without a value) is no change (events, decision 40).
+  if (draft.alerts !== undefined && draft.alerts !== (initial.alerts ?? false))
     changes.weatherAlerts = { set: draft.alerts };
   const url = draft.url.trim();
   if (isUrlChanged(draft, initial))

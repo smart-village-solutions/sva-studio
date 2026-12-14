@@ -3,6 +3,7 @@ import type {
   AppConfigurationFields,
   AppConfigurationSave,
 } from '../app-configuration.js';
+import type { AppConfigurationWritableField } from '../app-configuration-register.js';
 import type { AppConfigurationDerive } from './app-configuration-projection.js';
 
 /** Changes that remain after the conflict decisions, typed per field. */
@@ -21,6 +22,11 @@ export type Rule = (effective: Effective, context: RuleContext) => AppConfigurat
  * modules whose fields a request changes take part.
  */
 export type ModuleRules = {
+  /**
+   * Fields that are read-only together: while one of them is unreadable, a change to any of them
+   * answers `unsupported` (events, decision 21).
+   */
+  lockedTogether?: readonly (readonly AppConfigurationWritableField[])[];
   /** Changes that follow from others, applied after the conflict decisions. */
   expand?: (effective: Effective, context: RuleContext) => Effective;
   /** Combination rules on the merged result; an error answers `invalid` without a write. */

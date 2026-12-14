@@ -313,6 +313,34 @@ describe('Events draft', () => {
     expect(eventsModule.isDirty?.({ ...draft, target: 'form' }, initial)).toBe(false);
   });
 
+  it('keeps untouched stock with surrounding spaces verbatim (review finding)', () => {
+    const spaced = fields({
+      eventsDetailShowMoreLabel: { state: 'value', value: ' Mehr ' },
+      eventsSuggestionButton: { state: 'value', value: 'top' },
+      eventsSuggestionTitle: { state: 'value', value: 'Veranstaltung melden ' },
+      eventsSuggestionUrl: { state: 'value', value: ' http://alt.example.org ' },
+    });
+    const untouched = run(spaced, () => ({}));
+    expect(untouched.changes).toEqual({});
+    expect(untouched.errors).toEqual({});
+    // Typed spaces around the stored text are no change either; a real edit is trimmed.
+    expect(run(spaced, () => ({ title: ' Veranstaltung melden ' })).changes).toEqual({});
+    expect(run(spaced, () => ({ title: 'Neu ' })).changes).toEqual({
+      eventsSuggestionTitle: { set: 'Neu' },
+    });
+    expect(run(spaced, () => ({ url: ' https://neu.example.org ' })).changes).toEqual({
+      eventsSuggestionUrl: { set: 'https://neu.example.org' },
+    });
+    // HTML stock next to a spaced title is not asked to be replaced on load.
+    const withHtml = fields({
+      eventsSuggestionButton: { state: 'value', value: 'top' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden ' },
+      eventsSuggestionUrl: { state: 'value', value: 'https://a.example.org' },
+      eventsSuggestionFormIntro: { state: 'value', value: '<p><a href="x">L</a></p>', html: true },
+    });
+    expect(run(withHtml, () => ({})).changes).toEqual({});
+  });
+
   it('shows the button group as one conflict row', () => {
     const { changes } = run(topButton, () => ({ title: 'Neu melden' }));
     const rows = conflictRows(

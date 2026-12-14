@@ -68,23 +68,27 @@ export type AppConfigurationFieldKind = keyof typeof kinds;
 const asciiLabel = /^[\x21-\x7e]*$/u;
 
 /**
- * The host as typed is the host the URL parser reads (weather, decision 30). The parser silently
- * drops extra slashes, empty credentials (`https://@host`), invisible characters (soft hyphen,
- * zero-width space), folds full-width letters, decodes `%` and reads `0x7f.1` as `127.0.0.1`.
- * ASCII labels must match exactly; a label with umlauts must become an `xn--` label, so
- * `münchen.de` stays allowed.
+ * The host as typed is the host the URL parser reads (weather, decision 30; events, decision 27).
+ * The parser silently drops extra slashes, empty credentials (`https://@host`), invisible
+ * characters (soft hyphen, zero-width space), folds full-width letters, decodes `%` and reads
+ * `0x7f.1` as `127.0.0.1`. ASCII labels must match exactly; a label with umlauts must become an
+ * `xn--` label, so `münchen.de` stays allowed. Only the host counts: a port, also a redundant
+ * `:443`, is harmless and stays as typed (events, decision 37).
  */
 export const hasExactHost = (value: string) => {
   const authority = value.slice('https://'.length).split(/[/?#]/u, 1)[0] ?? '';
   if (!authority || /[@%]/u.test(authority) || /\p{Cf}/u.test(authority)) return false;
-  let host: string;
+  let hostname: string;
   try {
-    host = new URL(value).host;
+    hostname = new URL(value).hostname;
   } catch {
     return false;
   }
-  const typed = authority.toLowerCase().split('.');
-  const parsed = host.split('.');
+  const typed = authority
+    .replace(/:[^:\]]*$/u, '')
+    .toLowerCase()
+    .split('.');
+  const parsed = hostname.split('.');
   return (
     typed.length === parsed.length &&
     typed.every((label, index) =>

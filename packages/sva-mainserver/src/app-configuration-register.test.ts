@@ -178,8 +178,10 @@ describe('Field register', () => {
       'https://%65xample.org',
       'https://0x7f.1',
       'https://127.1',
-      'https://example.org:443/',
       'https://example\u3002org',
+      'https://example.org:99999/',
+      'https://example.org:44a/',
+      'https://evil.org@example.org:443/',
     ]) {
       expect(accepts('eventsSuggestionUrl', url), url).toBe(false);
       expect(accepts('waterTemperatureUrl', url), url).toBe(false);
@@ -189,8 +191,14 @@ describe('Field register', () => {
       'https://münchen.de/veranstaltungen',
       'https://127.0.0.1:8443/x',
       'https://example.org.',
-    ])
+      // Only the host must read as typed; a port, also a redundant one, is harmless (review finding).
+      'https://example.org:443/',
+      'https://example.org:08443/x',
+      'https://[::1]:8443/x',
+    ]) {
       expect(accepts('eventsSuggestionUrl', url), url).toBe(true);
+      expect(accepts('waterTemperatureUrl', url), url).toBe(true);
+    }
   });
 
   it('normalises the target to what is written', () => {

@@ -123,14 +123,25 @@ export const initialDraft = (fields: AppConfigurationFields): Draft => {
 /** Text without visible characters counts as emptied. */
 const blankAsEmpty = (value: string | undefined) => (value?.trim() === '' ? undefined : value);
 
-/** A text change: emptied = removal, unchanged = nothing; `trim` where the save rule trims. */
+/** Stored text and draft are the same text; with `trim`, surrounding spaces do not count. */
+const sameText = (draft: Text, initial: Text, trim: boolean) =>
+  draft === initial ||
+  (trim &&
+    typeof draft === 'string' &&
+    typeof initial === 'string' &&
+    draft.trim() === initial.trim());
+
+/**
+ * A text change: emptied = removal, unchanged = nothing; `trim` where the save rule trims. Stock
+ * with surrounding spaces stays as stored until the text itself changes (review finding).
+ */
 const textChange = (
   draft: Text,
   initial: Text,
   trim: boolean
 ): AppConfigurationChange | undefined => {
+  if (sameText(draft, initial, trim)) return undefined;
   const next = typeof draft === 'string' && trim ? draft.trim() : draft;
-  if (next === initial) return undefined;
   if (next === undefined || next === '')
     return initial === undefined ? undefined : { remove: true };
   return next === null ? undefined : { set: next };
@@ -282,7 +293,7 @@ const fieldErrors = (draft: Draft, initial: Draft, errors: Errors) => {
   }
   const url = draft.url?.trim();
   const code =
-    url && url !== initial.url
+    url && !sameText(draft.url, initial.url, true)
       ? urlErrorCode(url, appConfigurationRegister.eventsSuggestionUrl.save)
       : undefined;
   if (code && shown.url) errors.eventsSuggestionUrl = text(`common.url.${code}`);

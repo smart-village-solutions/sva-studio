@@ -17,6 +17,8 @@ describe('Shared field validation', () => {
     ['https://a.exa\u00admple.org', 'host'],
     ['https://0x7f.1', 'host'],
     ['https://münchen.de', undefined],
+    ['https://a.example.org:443/pfad', undefined],
+    ['https://a.example.org:99999', 'scheme'],
     ['https://a.example.org/a b', 'characters'],
     ['https://a.example.org\\a', 'characters'],
     [`https://a.example.org/${'a'.repeat(2048)}`, 'length'],

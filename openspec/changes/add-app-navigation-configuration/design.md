@@ -48,13 +48,15 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 | `navigationTabs` | `tabNavigation` | `tabConfigs` | Liste; Anzahl, Reihenfolge und Standard-Tabs unveränderlich (Entscheidung 5) | 4.1.0 |
 | `navigationTabs[].label` | `tabNavigation` | `tabConfigs[*].label` | Text | 4.1.0 |
 | `navigationTabs[].accessibilityLabel` | `tabNavigation` | `tabConfigs[*].accessibilityLabel` | Text | 4.1.0 |
-| `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 |
-| `navigationTabs[].activeIconName` | `tabNavigation` | `tabConfigs[*].activeIconName` | Auswahl (Icon) | 5.0.0 |
+| `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 (Entscheidung 12) |
+| `navigationTabs[].activeIconName` | `tabNavigation` | `tabConfigs[*].activeIconName` | Auswahl (Icon) | 5.0.0 (Entscheidung 12) |
 | `navigationMenu` | `about` | `$` (Liste) | Liste; Einträge anlegen und entfernen nicht möglich (Entscheidung 7) | 4.1.0 |
 | `navigationMenu[].title` | `about` | `[*].title` | Text | 4.1.0 |
 | `navigationMenu[].accessibilityLabel` | `about` | `[*].accessibilityLabel` | Text | 5.0.0 |
 
-**Abgeleitetes Lesefeld** `navigationMode` (`tab` | `drawer`) aus `globalSettings.navigation` (Vertrag Entscheidungen 1 und 11, „Abgeleitete Werte aus dem Leitdokument“).
+**Abgeleitete Lesefelder** (Vertrag Entscheidungen 1 und 11, „Abgeleitete Werte aus dem Leitdokument“):
+- `navigationMode` (`tab` | `drawer`) aus `globalSettings.navigation`.
+- `iconFamily` aus `settings.iconFamilies` der gewählten `globalSettings`-Variante: die Zeichenkette oder der erste Eintrag der Liste, bei fehlendem Wert, leerer Liste oder `""` `tabler` (`IconProvider.tsx` Z. 22–55; Carsten, 14.12.2026). Die Icon-Auswahl zeigt die Namen dieses Sets (Entscheidung 12). Ist es weder `tabler` noch `fontawesome6`, sind die Icon-Felder schreibgeschützt (`rejected`, Grund `unsupportedIconSet`). Unter App 5.0.0 hat der Wert keine Wirkung, Icons sind dort schreibgeschützt.
 
 ## Befunde
 

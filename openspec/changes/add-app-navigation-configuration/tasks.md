@@ -13,7 +13,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 - [ ] 1.1 Dokumenttypen `tabNavigation` (Objekt mit Liste `tabConfigs`) und `about` (Liste als Wurzel) wie `voucherHome`; unbekannte Schlüssel bleiben erhalten.
 - [ ] 1.2 Registereinträge nach `design.md` → „Feldregister Navigation“.
-- [ ] 1.3 `globalSettings` als Leitdokument: Bereiche und abgeleitetes Lesefeld `navigationMode` ohne IDs und Inhalt (Vertrag Entscheidung 11, Aufgabe 1.9a dort).
+- [ ] 1.3 `globalSettings` als Leitdokument: Bereiche und abgeleitete Lesefelder `navigationMode` und `iconFamily` ohne IDs und Inhalt (Vertrag Entscheidung 11, Aufgabe 1.9a dort).
 - [ ] 1.4 Tests:
   - Beschriftung und Text für Screenreader eines eigenen Tabs ändern; andere Schlüssel bleiben
   - `iconName` und `activeIconName` setzen; neuer Name außerhalb des Icon-Sets der App → `invalid`; `activeIconName` entfernen; `iconName` entfernen → `invalid`; unbekannter Name im Bestand, `iconSet` und Bild-Icons bleiben erhalten; Icons unter 5.0.0 → `rejected` (`belowMinAppVersion`)
@@ -22,10 +22,12 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - Titel leer → `invalid`; geänderter Titel doppelt → `invalid`; doppelte Bestandstitel sperren nicht
   - Text für Screenreader im Menü unter 5.0.0 → `rejected` (`belowMinAppVersion`); alle Felder unter 4.1.0 → `rejected` (`belowMinAppVersion`)
   - nur `about` geändert → `tabNavigation` wird nicht geschrieben; `globalSettings` nie
-  - Navigationsrolle erhält Bereiche und `navigationMode`, aber keine ID und keinen Inhalt von `globalSettings`; ID von `globalSettings` im Request → `rejected` (`foreignDocument`)
+  - Navigationsrolle erhält Bereiche, `navigationMode` und `iconFamily`, aber keine ID und keinen Inhalt von `globalSettings`; ID von `globalSettings` im Request → `rejected` (`foreignDocument`)
   - fehlende Dateien werden nicht angelegt; `about` leer → Hinweis, kein Write
   - Liste im Mainserver geändert → Konflikt für die ganze Liste
   - `navigationMode`: fehlender oder anderer Wert als `drawer` → `tab`; `navigationMode` in `changes` → abgelehnt
+  - `iconFamily` aus der gewählten Variante: Zeichenkette → dieser Wert; Liste → erster Eintrag; fehlend, leere Liste oder `""` → `tabler`; `iconFamily` in `changes` → abgelehnt
+  - Icon-Set weder `tabler` noch `fontawesome6` → Icon-Felder schreibgeschützt, Änderung → `rejected` (`unsupportedIconSet`)
   - Rechte: Rolle ohne Navigationsrecht oder nur mit `application-workspace.settings.*` → `rejected` (`forbiddenField`); nur Leserecht und Save → `rejected`; gemischter Request mit Feldern eines anderen Plugins → `rejected`; Plugin inaktiv → abgewiesen
 
 ## 2. Route und Navigation

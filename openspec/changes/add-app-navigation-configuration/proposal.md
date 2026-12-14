@@ -33,7 +33,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Feldzustände, Mind
 ## Impact
 
 - Affected specs: neue Capability `app-navigation-configuration`; Ergänzung `app-configuration-module-contract`
-- Affected code: neues Plugin-Paket (Planungskennung `app-navigation`), `packages/sva-mainserver` (Dokumenttypen `tabNavigation` und `about`, Registereinträge, Bereiche ohne IDs, abgeleitetes Lesefeld `navigationMode`), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Seitenleiste, Breadcrumbs, i18n)
+- Affected code: neues Plugin-Paket (Planungskennung `app-navigation`), `packages/sva-mainserver` (Dokumenttypen `tabNavigation` und `about`, Registereinträge, Bereiche ohne IDs, abgeleitete Lesefelder `navigationMode` und `iconFamily`), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Seitenleiste, Breadcrumbs, i18n)
 - Affected arc42 sections: `docs/architecture/05-building-block-view.md` (Plugin Navigation)
 - Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Navigation“
 - Referenzen: App `smart-village-app-app` @`4adebd72`

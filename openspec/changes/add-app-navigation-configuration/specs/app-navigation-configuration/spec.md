@@ -24,13 +24,26 @@ Das Studio MUST die Seite `/app-configuration/navigation` mit dem Seitenleisten-
 
 ### Requirement: Versionswähler ohne Zugriff auf globalSettings
 
-Die Seite MUST den Versionswähler aus `add-app-version-selection` mit den Versionsbereichen von `globalSettings` zeigen. `tabNavigation` und `about` MUST Folgedokumente sein. Navigation hat kein Feld in `globalSettings`. Der Server MUST deshalb nach den Regeln „Leitdokument ohne lesbares Feld“ und „Abgeleitete Werte aus dem Leitdokument“ aus `add-app-configuration-module-contract` die Versionsbereiche von `globalSettings` und den Wert `navigationMode` liefern, wenn der Nutzer das Leserecht des Navigation-Plugins hat. IDs und Inhalt von `globalSettings` MUST NOT an den Client gehen. `globalSettings` MUST NOT geschrieben werden.
+Die Seite MUST den Versionswähler aus `add-app-version-selection` mit den Versionsbereichen von `globalSettings` zeigen. `tabNavigation` und `about` MUST Folgedokumente sein. Navigation hat kein Feld in `globalSettings`. Der Server MUST deshalb nach den Regeln „Leitdokument ohne lesbares Feld“ und „Abgeleitete Werte aus dem Leitdokument“ aus `add-app-configuration-module-contract` die Versionsbereiche von `globalSettings` und die Werte `navigationMode` und `iconFamily` der gewählten Variante liefern, wenn der Nutzer das Leserecht des Navigation-Plugins hat. IDs und Inhalt von `globalSettings` MUST NOT an den Client gehen. `globalSettings` MUST NOT geschrieben werden.
 
 #### Scenario: Bereiche ohne Inhalt
 
 - **GIVEN** eine Rolle hat nur die Rechte des Navigation-Plugins
 - **WHEN** der Nutzer die Seite öffnet
-- **THEN** enthält die Antwort die Bereiche von `globalSettings` und `navigationMode`, aber keine ID und keinen Inhalt dieser Datei
+- **THEN** enthält die Antwort die Bereiche von `globalSettings`, `navigationMode` und `iconFamily`, aber keine ID und keinen Inhalt dieser Datei
+
+#### Scenario: Icon-Set für die Auswahl
+
+- **GIVEN** `globalSettings.settings.iconFamilies` ist `"fontawesome6"` und eine Rolle hat nur die Rechte des Navigation-Plugins
+- **WHEN** der Nutzer die Icon-Auswahl eines eigenen Tabs öffnet
+- **THEN** zeigt sie die Namen von Font Awesome 6
+
+#### Scenario: Unbekanntes Icon-Set
+
+- **GIVEN** `globalSettings.settings.iconFamilies` ist `["ionicons", "tabler"]`
+- **WHEN** der Redakteur einen eigenen Tab öffnet
+- **THEN** sind „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt
+- **AND** lehnt der Server eine Änderung daran mit `rejected`, Grund `unsupportedIconSet`, ab
 
 #### Scenario: ID von globalSettings ohne Leserecht
 

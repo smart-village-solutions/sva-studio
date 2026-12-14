@@ -7,7 +7,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse Texte und Symbole der Wallet-Sta
 ## What Changes
 
 - Neue Detailseite **Anwendungen → App → Module → Wallet** (`/app-configuration/modules/wallet`) nach der Figma-Seite **„App · Wallet“**, ein Bereich ohne Reiter, Datei `globalSettings`: `settings.wallet.title`, `.description`, `.buttonText`, `.infoText` (HTML), `.homeIcon`, `.iconColor`, `.homeIconBackgroundColor`, `.infoIcon`.
-- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2194 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-wallet`; technische ID ist offene Frage an Daniel.
+- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2194 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-wallet`.
 - Kachel „Wallet“ in der Modul-Übersicht führt auf die Seite.
 - Versionswähler „App-Version“ aus `add-app-version-selection`.
 

@@ -1,6 +1,8 @@
 # Technischer Entwurf: Wallet (Startseite)
 
-Jede Regel ist belegt im App-Code (`smart-village-app-app` `4adebd72`, Mindestversion per `git grep` über alle Tags), in #2194 oder #2180, im Vertrag `add-app-configuration-module-contract` oder als Entscheidung von Carsten; sonst steht sie unter „Offene Fragen“.
+Jede Regel ist belegt im App-Code (`smart-village-app-app` `4adebd72`, Mindestversion per `git grep` über alle Tags), in #2194 oder #2180, im Vertrag `add-app-configuration-module-contract` oder als Entscheidung von Carsten.
+
+Grundlage ist der App-Stand `master` @4adebd72 (App 5.0.0) (#2194 Z. 17).
 
 ## Felder
 
@@ -36,7 +38,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Dokument
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2194 Z. 13; #2180 Z. 131: „Plugin-Aktivierung, namespaced Actions … serverseitig prüfen“). Planungskennung `app-wallet`, technische ID siehe „Offene Fragen“. Rechte, Navigation und Modul-Übersicht nach dem Vertrag (Entscheidungen 2 und 4) und `add-app-weather-configuration` (Entscheidung 3).
+1. **Eigenes Plugin** (#2194 Z. 13; #2180 Z. 131: „Plugin-Aktivierung, namespaced Actions … serverseitig prüfen“). Planungskennung `app-wallet`. Rechte, Navigation und Modul-Übersicht nach dem Vertrag (Entscheidungen 2 und 4) und `add-app-weather-configuration` (Entscheidung 3).
 2. **Ein Bereich ohne Reiter** (Carsten, 14.12.2026).
 3. **Ohne Angabe** zeigt jedes Feld den App-Standard aus der Tabelle, der Hilfetext nennt ihn („Ohne Angabe gilt: …“). Mit gesetztem Wert gibt es „Festlegung entfernen“, das den Schlüssel löscht (`add-app-weather-configuration` Entscheidung 14). Ein geleertes Textfeld entfernt den Schlüssel; dann gilt der App-Standard (Carsten, 14.12.2026). Beim Laden schreibt das Studio nichts.
 4. **Hinweistext** ist ein Textfeld, in dem HTML steht; die App zeigt es als HTML und liest es vor (`WalletHomeScreen.tsx` Z. 59, 146).
@@ -54,8 +56,3 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Wallet“**: https:
 | --- | --- |
 | 01 · Startseite | Felder der Startseite |
 | 06 · Ältere Version | ältere Variante gewählt, Felder schreibgeschützt |
-
-## Offene Fragen
-
-1. **Philipp:** Gibt es App-Branches mit anderem Wallet-Code als `4adebd72` (#2194 Z. 17: „Unterstützte App-Version/Branch vor Schreibfreigabe bestätigen.“)?
-2. **Daniel:** Technische ID des Plugins (Planungskennung `app-wallet`).

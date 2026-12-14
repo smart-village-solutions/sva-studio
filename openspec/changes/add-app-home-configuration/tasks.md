@@ -5,9 +5,8 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [ ] 0.2 Offene Frage aus `design.md` mit Daniel klären.
-- [x] 0.3 Figma-Seite „App · Startseite“ auf den Reiter „Aufbau“ beschränken.
-- [ ] 0.4 Plugin anlegen (Planungskennung `app-home`) mit Lese- und Schreibrecht, Aktivierung je Mandant, Rollenverwaltung.
+- [x] 0.2 Figma-Seite „App · Startseite“ auf den Reiter „Aufbau“ beschränken.
+- [ ] 0.3 Plugin anlegen (Planungskennung `app-home`) mit Lese- und Schreibrecht, Aktivierung je Mandant, Rollenverwaltung.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 

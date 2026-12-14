@@ -16,7 +16,7 @@ Quellenprüfung: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`
 
 | Pfad | Verbraucher | Wirkung | Ohne Angabe | Einstufung |
 | --- | --- | --- | --- | --- |
-| `homeScreenConfig[*]` | Z. 349–424 | Aufbau und Reihenfolge | Standardaufbau | Reihenfolge editierbar (#2187 Z. 510: „Keine … Reihenfolgen verlieren“) |
+| `homeScreenConfig[*]` | Z. 349–424 | Aufbau und Reihenfolge | Standardaufbau | Reihenfolge editierbar (#2187 Z. 508: „Keine … Reihenfolgen verlieren“) |
 | `…type` / `…query` | Z. 76–112, 364–421 | Art des Abschnitts; unbekannte Werte und `type: "pointsOfInterestAndTours"` / `"events"` zeigen nichts (Z. 109–110, 419–420) | – | anzeigen, erhalten |
 | `…show` | Z. 356, 379, 397, 414 | Abschnitt ein/aus | an; `null` = an | editierbar |
 | `…queryVariables.limit` | Z. 373, 390, 409; `HomeSection.tsx` Z. 150 | Anzahl im Listenblock | Nachrichten 3, Orte und Touren 10, Veranstaltungen 3 (Z. 374, 391, 410) | editierbar |
@@ -56,10 +56,10 @@ Dokument ist jeweils `globalSettings`.
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2187 Z. 15; #2180 Z. 133: „namespaced Actions“). Planungskennung `app-home`, technische ID vor Umsetzung festlegen. Rechte, Navigation, Versionswähler, Feldzustände und Listenkonflikte nach `add-app-configuration-module-contract`.
+1. **Eigenes Plugin**, Planungskennung `app-home` (#2187 Z. 13; #2180 Z. 131: „namespaced Actions“). Rechte, Navigation, Versionswähler, Feldzustände und Listenkonflikte nach `add-app-configuration-module-contract`.
 2. **Kein `homeScreenConfig`:** Der Reiter zeigt den Standardaufbau der App (Bestand oben). „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen schreibt `sections.show*` (App-Code Z. 241–243). Überschrift und Button schreiben in `sections` (Entscheidung 5); Reihenfolge und Anzahl sind schreibgeschützt. Das Studio legt kein `homeScreenConfig` an und entfernt kein vorhandenes (Carsten, 14.12.2026).
 3. **`homeScreenConfig` vorhanden:** Reihenfolge, „Abschnitt anzeigen“ (`show`) und Anzahl (`queryVariables.limit`) je Eintrag sind editierbar. Erhalt je Eintrag über `origin` (Vertrag Entscheidung 8); übrige `queryVariables` und unbekannte Schlüssel bleiben. Neue Einträge (`origin: null`) ergeben `invalid` (Nicht-Ziel: Abschnitte hinzufügen). `sections.show*` bleiben erhalten (Carsten, 14.12.2026).
-4. **Unbekannte Einträge** und Einträge ohne Wirkung bleiben an ihrer Stelle; nur die Reihenfolge ist änderbar (#2187 Z. 510).
+4. **Unbekannte Einträge** und Einträge ohne Wirkung bleiben an ihrer Stelle; nur die Reihenfolge ist änderbar (#2187 Z. 508).
 5. **Überschrift und Button** bei Orte und Touren und Veranstaltungen (Carsten, 09.12.2026: feste Pfade): Hat der Eintrag in `homeScreenConfig` ein eigenes `title` / `buttonTitle`, ändert die Seite diesen Unterschlüssel; sonst die Felder in `sections`. Ohne Angabe gilt der Wert aus `sections`, sonst der App-Text.
 6. **Anzahl:** ganze Zahl größer 0 (`0` wirkt in der App wie ohne Angabe, `HomeSection.tsx` Z. 150). Ohne Angabe gilt: Nachrichten 3, Orte und Touren 10, Veranstaltungen 3.
 7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindest-Versionen aus dem Feldregister. In Varianten nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher) sind die Schalter `sections.show*` editierbar, auch wenn `homeScreenConfig` existiert (die App liest es dort nicht).
@@ -67,7 +67,3 @@ Dokument ist jeweils `globalSettings`.
 ## Gestaltungsvorlage
 
 Figma-Datei „Designsystem SVA Studio“, Seite **„App · Startseite“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=525-1563. Maßgeblich sind die Frames zum Reiter „Aufbau“.
-
-## Offene Fragen
-
-1. **Daniel:** Technische ID des Plugins (Planungskennung `app-home`).

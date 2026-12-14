@@ -97,7 +97,7 @@ Das System SHALL für einen vollständig aufgelösten Standort drei komplementä
 - **THEN** beginnt die Terminliste mit dem nächsten verfügbaren Termin
 - **AND** zeigt danach weitere künftige Termine in zeitlich aufsteigender Reihenfolge
 - **AND** sie kann je nach Datenlage auch vergangene Termine bis zum Anfang des Vorjahres enthalten
-- **AND** vergangene Termine erscheinen mit einer eigenen Überschrift erst nach dem Block der künftigen Termine
+- **AND** vergangene Termine stehen nach den künftigen Terminen in einem standardmäßig eingeklappten Abschnitt
 
 #### Scenario: Terminliste bleibt ohne Detailaktion
 

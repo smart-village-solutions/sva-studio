@@ -44,12 +44,13 @@ const appendPayloadFilterConditions = (
   }
 };
 
-export const resolveEffectiveTypes = (query: IamContentListQuery): readonly string[] => {
-  const visibleTypes =
-    query.visibleTypes?.filter(
-      (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
-    ) ?? [];
-  if (query.type && visibleTypes.length > 0) {
+export const resolveEffectiveTypes = (
+  query: IamContentListQuery
+): readonly string[] | undefined => {
+  const visibleTypes = query.visibleTypes?.filter(
+    (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
+  );
+  if (query.type && visibleTypes !== undefined) {
     return visibleTypes.includes(query.type) ? [query.type] : [];
   }
   return query.type ? [query.type] : visibleTypes;

@@ -31,6 +31,7 @@ export const createPostgresSsfAuthorizationProjectionStore = (
   ) {
     const client = await pool.connect();
     let lockAcquired = false;
+    let discardClient = true;
     let operationFailed = false;
     let primaryError: unknown;
     let unlockFailed = false;
@@ -42,6 +43,7 @@ export const createPostgresSsfAuthorizationProjectionStore = (
         [instanceId]
       );
       if (lock.rows[0]?.acquired !== true) {
+        discardClient = lock.rows[0]?.acquired !== false;
         throw new Error('ssf_authorization_projection_lock_unavailable');
       }
       lockAcquired = true;
@@ -53,14 +55,26 @@ export const createPostgresSsfAuthorizationProjectionStore = (
       try {
         if (lockAcquired) {
           try {
-            await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [instanceId]);
+            const unlock = await client.query<{ pg_advisory_unlock: boolean }>(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [instanceId]
+            );
+            discardClient = unlock.rows[0]?.pg_advisory_unlock !== true;
+            if (discardClient) {
+              unlockFailed = true;
+              unlockError = new Error('ssf_authorization_projection_unlock_unconfirmed');
+            }
           } catch (error) {
             unlockFailed = true;
             unlockError = error;
           }
         }
       } finally {
-        client.release();
+        if (discardClient) {
+          client.release(true);
+        } else {
+          client.release();
+        }
       }
     }
 

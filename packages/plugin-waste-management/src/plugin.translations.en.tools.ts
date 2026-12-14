@@ -1,3 +1,4 @@
+import { wasteHazardousImportTranslationsEN } from './plugin.translations.hazardous-import.js';
 import { createWasteManagementToolsTranslations } from './plugin.translations.shared.sections.js';
 import {
   wasteManagementJobPhasesEN,
@@ -27,6 +28,7 @@ export const wasteManagementPluginTranslationsENTools = createWasteManagementToo
       'Email subscriptions, recipient addresses, consent, tokens, and outbox data are never exported.',
   },
   imports: {
+    hazardous: wasteHazardousImportTranslationsEN,
     title: 'Imports',
     description: 'Import waste data step by step and review the result before starting the job.',
     profileLabel: 'Import profile',
@@ -50,7 +52,8 @@ export const wasteManagementPluginTranslationsENTools = createWasteManagementToo
     previewDelimiter: 'Detected delimiter: {{detected}}. Active delimiter: {{active}}.',
     previewHintStreet: 'An empty street is processed as "Alle Straßen".',
     previewHintHouseNumbers: 'Empty house numbers are processed as "Alle Hausnummern".',
-    previewHintDates: 'Each fraction column contains the name of the assigned waste tour.',
+    previewHintDates:
+      'Pickup dates accept DD.MM.YYYY or YYYY-MM-DD. Each fraction column contains the name of the assigned waste tour.',
     wizard: {
       navigationLabel: 'Import steps',
       preferredBadge: 'Recommended',

@@ -52,17 +52,17 @@ describe('Waste navigation actions', () => {
     expect(screen.getByRole('button', { name: 'scheduling.actions.delete' })).toBeTruthy();
   });
 
-  it('renders coverage issue editing as a link while bulk assignment remains a button', () => {
+  it('offers the location editor without a bulk action for a single coverage issue', () => {
     const location = { id: 'location-1' } as never;
     render(
       <CoverageResults
         result={{
+          fractionId: 'paper',
           checkedLocationCount: 1,
-          issues: [{ kind: 'missing', locationId: 'location-1' }],
+          issues: [{ kind: 'missing', locationId: 'location-1', gaps: [] }],
           includeDrafts: false,
         }}
         locationsById={new Map([['location-1', location]])}
-        search={{ tab: 'locations' } as never}
         onAssign={vi.fn()}
         onEdit={vi.fn()}
         getLocationLabel={() => 'Ort Nord'}
@@ -70,12 +70,12 @@ describe('Waste navigation actions', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'masterData.locationsWorkspace.coverage.edit' })
+      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.edit' })
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', {
+      screen.queryByRole('button', {
         name: 'masterData.locationsWorkspace.coverage.selectAndAssign',
       })
-    ).toBeTruthy();
+    ).toBeNull();
   });
 });

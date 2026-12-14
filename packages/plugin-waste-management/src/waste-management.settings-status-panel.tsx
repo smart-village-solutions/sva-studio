@@ -34,7 +34,9 @@ export const WasteSettingsStatusPanel = ({
     <StudioTechnicalStatusPanel
       title={pt('settings.technical.title')}
       description={pt('settings.technical.description')}
-      statusLabel={settings?.provisioningStatus ?? 'not_configured'}
+      statusLabel={pt(
+        `settings.meta.provisioningStatus_${settings?.provisioningStatus ?? 'not_configured'}`
+      )}
       statusTone={provisioningTone(settings?.provisioningStatus)}
       actions={
         settings?.provisioningStatus === 'failed' && onRetry ? (

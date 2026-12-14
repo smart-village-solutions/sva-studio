@@ -1,6 +1,6 @@
 import type { WasteTourAssignmentRecord } from '@sva/waste-management-contracts';
 import type { usePluginTranslation } from '@sva/plugin-sdk';
-import { Button } from '@sva/studio-ui-react';
+import { Button, StudioTableValueAction } from '@sva/studio-ui-react';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import type { WasteManagementSearchParams } from './search-params.js';
@@ -74,13 +74,11 @@ export const AssignmentRow = ({
     </td>
     <td className="px-3 py-3">
       {search ? (
-        <Link
-          to="/plugins/waste-management"
-          search={toWasteTourEditSearch(search, entry.tourId)}
-          className="font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          {tourLabels.get(entry.tourId) ?? entry.tourId}
-        </Link>
+        <StudioTableValueAction asChild>
+          <Link to="/plugins/waste-management" search={toWasteTourEditSearch(search, entry.tourId)}>
+            {tourLabels.get(entry.tourId) ?? entry.tourId}
+          </Link>
+        </StudioTableValueAction>
       ) : (
         (tourLabels.get(entry.tourId) ?? entry.tourId)
       )}
@@ -90,13 +88,14 @@ export const AssignmentRow = ({
         {entry.locationIds.map((id) => (
           <li key={id}>
             {search ? (
-              <Link
-                to="/plugins/waste-management"
-                search={toWasteCollectionLocationEditSearch(search, id)}
-                className="text-left underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                {locationLabels.get(id) ?? id}
-              </Link>
+              <StudioTableValueAction asChild>
+                <Link
+                  to="/plugins/waste-management"
+                  search={toWasteCollectionLocationEditSearch(search, id)}
+                >
+                  {locationLabels.get(id) ?? id}
+                </Link>
+              </StudioTableValueAction>
             ) : (
               (locationLabels.get(id) ?? id)
             )}

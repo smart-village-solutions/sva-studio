@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { ssfHttpsUrlSchema as httpsUrl } from './content-v2-https.js';
 import { ssfRecordingPolicySchema, ssfRecordingSettingsSchema } from './content-v2-recording.js';
 
 import { normalizeSsfLocale, ssfRevisionSchema } from './contracts.js';
@@ -17,14 +18,13 @@ const locale = z
       return false;
     }
   });
-const httpsUrl = z.string().url().max(2048).refine((value) => value.startsWith('https://'));
 
 const media = z.object({ url: httpsUrl, alternativeText: z.string().max(500) }).strict();
 const branding = z.object({ logo: media.nullable(), icon: media.nullable() }).strict();
 const questionId = z.string().max(64).regex(/^[A-Za-z][A-Za-z0-9]*$/u);
 const questionBase = { id: questionId, headline: text.optional(), question: text, required: z.boolean().optional() };
 const rating = z
-  .object({ ...questionBase, type: z.literal('rating'), min: z.number().int().min(0).max(9), max: z.number().int().min(1).max(10) })
+  .object({ ...questionBase, type: z.literal('rating'), min: z.number().int().min(1).max(9), max: z.number().int().min(1).max(10) })
   .strict()
   .refine((value) => value.min < value.max);
 const scale = z

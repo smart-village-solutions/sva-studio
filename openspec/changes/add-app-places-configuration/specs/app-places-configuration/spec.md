@@ -140,7 +140,7 @@ Die Seite MUST für `placesOpenStatus` die Mindest-App-Version 4.0.1 und für `p
 - **GIVEN** die Variante gilt „ab 4.0.0 und vor 5.0.0“
 - **WHEN** der Redakteur „Diese Version bearbeiten“ wählt
 - **THEN** ist der Status-Schalter bearbeitbar und zeigt „Wirkt erst ab App 4.0.1.“
-- **AND** bleibt „Gleiche Öffnungszeiten zusammenfassen“ schreibgeschützt mit „Wirkt erst ab App 5.0.0.“ und ohne Hilfetext zum App-Standard
+- **AND** erscheint „Gleiche Öffnungszeiten zusammenfassen“ ohne Schalter mit „Wird von dieser App-Version nicht ausgewertet.“ und „Wirkt erst ab App 5.0.0.“
 
 #### Scenario: Variante über App 5.0.0 hinweg
 

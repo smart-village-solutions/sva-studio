@@ -1,7 +1,11 @@
 import React from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const host = vi.hoisted(() => ({ config: vi.fn(), options: null as unknown }));
+const host = vi.hoisted(() => ({
+  config: vi.fn(),
+  setWorkerUrl: vi.fn(),
+  options: null as unknown,
+}));
 vi.mock('@sva/plugin-sdk', async (original) => ({
   ...(await original<typeof import('@sva/plugin-sdk')>()),
   getHostMapGeocodingConfig: host.config,
@@ -14,7 +18,10 @@ vi.mock('@sva/studio-ui-react', async (original) => ({
     return { containerRef: { current: null } };
   },
 }));
-vi.mock('maplibre-gl', () => ({ Map: vi.fn(), Marker: vi.fn() }));
+vi.mock('maplibre-gl', () => ({ Map: vi.fn(), Marker: vi.fn(), setWorkerUrl: host.setWorkerUrl }));
+vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({
+  default: '/assets/maplibre-worker-test.js',
+}));
 import { JobMap } from '../src/jobs.map.js';
 type MapOptions = {
   styleUrl: string;
@@ -28,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('Job configured map', () => {
-  it('uses the host style and preserves zero coordinates, including readonly behavior', async () => {
+  it('registers the bundled worker, uses the host style and preserves zero coordinates', async () => {
     host.config.mockResolvedValue({
       styleUrl: 'https://maps.test/style.json',
       killSwitchEnabled: false,
@@ -38,6 +45,7 @@ describe('Job configured map', () => {
     await waitFor(() =>
       expect((host.options as MapOptions).styleUrl).toBe('https://maps.test/style.json')
     );
+    expect(host.setWorkerUrl).toHaveBeenCalledExactlyOnceWith('/assets/maplibre-worker-test.js');
     expect(host.options).toMatchObject({ latitude: '0', longitude: '0' });
     act(() => (host.options as MapOptions).onCoordinatesChange({ latitude: '1', longitude: '2' }));
     expect(change).toHaveBeenCalledWith(1, 2);

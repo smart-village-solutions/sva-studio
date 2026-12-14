@@ -1,8 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import {
-  publishSessionAccessSnapshot,
-  resetSessionAccessSnapshot,
-} from '@sva/plugin-sdk';
+import { publishSessionAccessSnapshot, resetSessionAccessSnapshot } from '@sva/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WasteLocationFractionCoverageCheck } from '../src/waste-management.location-fraction-coverage-check.js';
@@ -108,7 +105,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         fractions={availableFractions}
         tours={tours as never}
         links={links}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(point) => point.id}
@@ -150,7 +146,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         fractions={fractions}
         tours={[draftTour]}
         links={[{ ...links[1], tourId: draftTour.id }]}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(location) => location.id}
@@ -214,7 +209,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         fractions={fractions}
         tours={[{ ...tours[0], recurrence: 'biweekly' }] as never}
         links={links}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(location) => location.id}
@@ -226,10 +220,20 @@ describe('WasteLocationFractionCoverageCheck', () => {
     fireEvent.change(screen.getByLabelText('masterData.locationsWorkspace.coverage.year'), {
       target: { value: '2027' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' }));
-    expect(await screen.findByText('masterData.locationsWorkspace.coverage.schedulingLoadError')).toBeTruthy();
-    expect(screen.queryByText('masterData.locationsWorkspace.coverage.assignmentNotice')).toBeNull();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'masterData.locationsWorkspace.coverage.check' }).disabled).toBe(false);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
+    );
+    expect(
+      await screen.findByText('masterData.locationsWorkspace.coverage.schedulingLoadError')
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('masterData.locationsWorkspace.coverage.assignmentNotice')
+    ).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'masterData.locationsWorkspace.coverage.check',
+      }).disabled
+    ).toBe(false);
   });
 
   it('groups by locality ID and lists only missing assignments in expandable locality rows', () => {
@@ -260,7 +264,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
           { ...links[0]!, locationId: 'Bahnhofstraße' },
           { ...links[1]!, locationId: 'Dorfmitte' },
         ]}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(point) => point.id}
@@ -293,7 +296,7 @@ describe('WasteLocationFractionCoverageCheck', () => {
   it('reports an empty scope without claiming full coverage', () => {
     render(
       <CoverageResults
-        result={{ issues: [], checkedLocationCount: 0, includeDrafts: true }}
+        result={{ fractionId: 'paper', issues: [], checkedLocationCount: 0, includeDrafts: true }}
         locationsById={new Map()}
         onAssign={vi.fn()}
         onEdit={vi.fn()}
@@ -316,7 +319,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
           fractionsStatus={fractionsStatus}
           tours={tours}
           links={links}
-          onReplaceLocationSelection={vi.fn()}
           onOpenBulkAssignments={vi.fn()}
           onOpenEditLocation={vi.fn()}
           getLocationLabel={(location) => location.id}
@@ -353,7 +355,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         toursStatus={toursStatus}
         tours={[]}
         links={links}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(location) => location.id}
@@ -371,8 +372,8 @@ describe('WasteLocationFractionCoverageCheck', () => {
   });
 
   it('shows missing and incomplete assignments separately and opens bulk assignment for all issues', () => {
-    const onReplaceLocationSelection = vi.fn();
     const onOpenBulkAssignments = vi.fn();
+    const onOpenEditLocation = vi.fn();
 
     render(
       <WasteLocationFractionCoverageCheck
@@ -380,9 +381,8 @@ describe('WasteLocationFractionCoverageCheck', () => {
         fractions={fractions}
         tours={tours}
         links={links}
-        onReplaceLocationSelection={onReplaceLocationSelection}
         onOpenBulkAssignments={onOpenBulkAssignments}
-        onOpenEditLocation={vi.fn()}
+        onOpenEditLocation={onOpenEditLocation}
         getLocationLabel={(location) => `Ort ${location.id}`}
       />
     );
@@ -418,8 +418,38 @@ describe('WasteLocationFractionCoverageCheck', () => {
       })
     );
 
-    expect(onReplaceLocationSelection).toHaveBeenCalledWith(['missing', 'partial']);
-    expect(onReplaceLocationSelection).toHaveBeenCalledTimes(1);
+    expect(onOpenBulkAssignments).toHaveBeenCalledTimes(1);
+    expect(onOpenBulkAssignments).toHaveBeenLastCalledWith({
+      fractionId: 'paper',
+      includeDrafts: true,
+      issues: [
+        expect.objectContaining({ locationId: 'missing' }),
+        expect.objectContaining({ locationId: 'partial' }),
+      ],
+    });
+
+    const incomplete = screen.getByRole('region', {
+      name: 'masterData.locationsWorkspace.coverage.incomplete',
+    });
+    fireEvent.click(
+      within(incomplete).getByRole('button', {
+        name: 'masterData.locationsWorkspace.coverage.edit',
+      })
+    );
+    expect(onOpenEditLocation).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'partial' }),
+      {
+        fractionId: 'paper',
+        includeDrafts: true,
+        issues: [
+          {
+            kind: 'incomplete',
+            locationId: 'partial',
+            gaps: [{ startDate: '2027-07-01', endDate: '2027-12-31' }],
+          },
+        ],
+      }
+    );
     expect(onOpenBulkAssignments).toHaveBeenCalledTimes(1);
   });
 
@@ -432,7 +462,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         toursStatus="ready"
         tours={tours}
         links={links}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(location) => `Ort ${location.id}`}
@@ -462,7 +491,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         toursStatus="loading"
         tours={[]}
         links={[]}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(location) => `Ort ${location.id}`}
@@ -484,7 +512,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
         fractions={fractions}
         tours={tours}
         links={links}
-        onReplaceLocationSelection={vi.fn()}
         onOpenBulkAssignments={vi.fn()}
         onOpenEditLocation={vi.fn()}
         getLocationLabel={(location) => location.id}

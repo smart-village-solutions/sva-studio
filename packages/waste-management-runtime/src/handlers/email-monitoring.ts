@@ -23,6 +23,7 @@ const filters = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   status: z.enum(['pending', 'active', 'unsubscribed', 'expired']).optional(),
   subscriptionId: z.string().uuid().optional(),
+  view: z.literal('detail').optional(),
   deliveryPage: z.coerce.number().int().min(1).max(100000).default(1),
 });
 
@@ -40,6 +41,7 @@ const readFilters = async (request: Request): Promise<WasteEmailMonitoringLookup
     const result = await parseRequestBody(request, searchFilters);
     if (!result.ok) return null;
     const { email, ...pagination } = result.data;
+    if (pagination.view === 'detail' && !pagination.subscriptionId) return null;
     return { ...pagination, status: 'active', emailHash: hashWasteReminderEmail(email) };
   }
   const params = new URL(request.url).searchParams;
@@ -48,9 +50,12 @@ const readFilters = async (request: Request): Promise<WasteEmailMonitoringLookup
     page: params.get('page') ?? undefined,
     pageSize: params.get('pageSize') ?? undefined,
     subscriptionId: params.get('subscriptionId') ?? undefined,
+    view: params.get('view') ?? undefined,
     deliveryPage: params.get('deliveryPage') ?? undefined,
   });
-  return result.success ? result.data : null;
+  if (!result.success || (result.data.view === 'detail' && !result.data.subscriptionId))
+    return null;
+  return result.data;
 };
 
 export const getWasteEmailMonitoringInternal = async (
@@ -79,6 +84,8 @@ export const getWasteEmailMonitoringInternal = async (
     return noStore(createJsonApiItemResponse(data, requestId));
   } catch {
     // Do not log database/provider errors which may contain recipient data.
-    return noStore(createApiError(503, 'database_unavailable', 'Email monitoring unavailable', requestId));
+    return noStore(
+      createApiError(503, 'database_unavailable', 'Email monitoring unavailable', requestId)
+    );
   }
 };

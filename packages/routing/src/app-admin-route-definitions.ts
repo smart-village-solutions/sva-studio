@@ -6,6 +6,16 @@ import {
 import { uiRoutePaths } from './route-paths.js';
 import { page, type UiRouteDefinition } from './app-route-definitions.js';
 
+/**
+ * Read rights of the app modules with a page under App › Module. The overview opens with any of
+ * them (module contract, decision 4). The app test `app-configuration-access.test.ts` names the
+ * same list from the field register; change both together.
+ */
+const appModuleReadPermissions = [
+  'weather.appConfiguration.read',
+  'poi.appConfiguration.read',
+] as const;
+
 export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
   {
     binding: 'appTexts',
@@ -21,6 +31,30 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     requiredModuleIds: ['app', 'application-workspace'],
     requiredPermissions: ['application-workspace.settings.read'],
     documentation: page('mobile-app.configuration', 'overview'),
+  },
+  {
+    binding: 'appModules',
+    path: uiRoutePaths.appModules,
+    guard: 'account',
+    requiredModuleIds: ['app'],
+    requiredAnyPermissions: appModuleReadPermissions,
+    documentation: page('mobile-app.modules', 'overview'),
+  },
+  {
+    binding: 'appModuleWeather',
+    path: uiRoutePaths.appModuleWeather,
+    guard: 'account',
+    requiredModuleIds: ['app', 'weather'],
+    requiredPermissions: ['weather.appConfiguration.read'],
+    documentation: page('mobile-app.modules.weather', 'detail'),
+  },
+  {
+    binding: 'appModulePlaces',
+    path: uiRoutePaths.appModulePlaces,
+    guard: 'account',
+    requiredModuleIds: ['app', 'poi'],
+    requiredPermissions: ['poi.appConfiguration.read'],
+    documentation: page('mobile-app.modules.places', 'detail'),
   },
   {
     binding: 'adminAppTranslations',

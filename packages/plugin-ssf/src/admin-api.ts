@@ -63,10 +63,9 @@ const requestContent = async <T>(
 };
 const contentWrite = (input: unknown, revision: string): RequestInit => ({
   method: 'PUT',
-  headers: {
-    ...createMainserverJsonRequestHeaders(),
+  headers: createMainserverJsonRequestHeaders({
     [SSF_EXPECTED_CONTENT_REVISION_HEADER]: ssfAdminContentRevisionSchema.parse(revision),
-  },
+  }),
   body: JSON.stringify(input),
 });
 

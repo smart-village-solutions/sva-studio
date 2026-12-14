@@ -22,6 +22,7 @@ const wasteManagementImportProfileIds = {
   ...wasteManagementDataProfileIds,
   dataPackage: 'waste-management.datenpaket',
   locationTourPickupDates: 'waste-management.ortsbezogene-tourtermine',
+  hazardousCollectionDates: 'waste-management.schadstoffmobil-termine',
 } as const;
 
 const wasteManagementImportSourceFormats = [

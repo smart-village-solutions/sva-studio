@@ -8,6 +8,10 @@ export const wasteManagementPluginTranslationsDEToursList = {
     tourAssignments: 'Tour-Einsätze',
   },
   actions: {
+    tourDescription: 'Ungespeicherte Änderungen an der Tour gehen verloren.',
+    discardChanges: 'Änderungen verwerfen',
+    backToTour: 'Zurück zur Tour',
+
     openCreate: 'Neue Tour',
     openCalendar: 'Jahreskalender anzeigen',
     createShift: 'Ausweichtermin anlegen',
@@ -25,6 +29,9 @@ export const wasteManagementPluginTranslationsDEToursList = {
     create: 'Tour speichern',
     save: 'Änderungen speichern',
     saving: 'Speichert…',
+    markReviewed: 'Tour als geprüft markieren',
+    reviewedOn: 'Geprüft am {{value}}',
+    saveBeforeReview: 'Änderungen zuerst speichern.',
   },
   fields: {
     name: 'Name',
@@ -160,6 +167,10 @@ export const wasteManagementPluginTranslationsDEToursList = {
     clear: 'Auswahl aufheben',
   },
   bulkStatusDialog: {
+    publicCalendarEffect:
+      'Öffentlicher Abfallkalender: Gültige Termine veröffentlichter Touren werden für die zugeordneten Abholpunkte berücksichtigt.',
+    appCalendarEffect:
+      'Smart Village App: Führen Sie anschließend den Mainserver-Abgleich aus, damit die Termine in der App verfügbar werden.',
     reviewOpen: 'Prüfung ändern',
     reviewTitle: 'Prüfung der Touren ändern',
     reviewDescriptionOne: 'Die Änderung gilt für die ausgewählte Tour.',

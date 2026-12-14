@@ -5,7 +5,7 @@ import type {
 } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { IconCopy, IconEdit, IconTrash } from '@tabler/icons-react';
-import { Button, Checkbox } from '@sva/studio-ui-react';
+import { Button, Checkbox, StudioTableValueAction } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import type { WasteMasterDataLocationsTableMaps } from './waste-management.master-data-locations-table.types.js';
 import type { WasteManagementSearchParams } from './search-params.js';
@@ -82,13 +82,11 @@ const WasteLocationsRowTours = ({
           );
         }
         return (
-          <Button
+          <StudioTableValueAction
             key={tour.id}
             asChild={Boolean(search)}
             type={search ? undefined : 'button'}
-            variant="tertiary"
-            size="sm"
-            className="block h-auto p-0 text-left text-sm font-medium underline-offset-4 hover:underline"
+            className="block text-sm"
             onClick={search ? undefined : () => onOpenEditTour?.(tour.id)}
           >
             {search ? (
@@ -98,7 +96,7 @@ const WasteLocationsRowTours = ({
             ) : (
               label
             )}
-          </Button>
+          </StudioTableValueAction>
         );
       })}
     </div>

@@ -6,13 +6,15 @@ Entwurf für die einheitliche Gestaltung von fachlichen Übersichtsseiten und De
 
 Für tabbasierte Plugin-Custom-Views mit Listen- oder Tabellenarbeitsflächen gilt der Listen-/Tabellen-Standard ausdrücklich ebenfalls. Das umfasst insbesondere die feste Reihenfolge aus Seitenkopf, primärer Tab-Navigation, `H2` plus Bereichsbeschreibung im aktiven Tabpanel, tab-spezifischer Action-Bar und Pagination.
 
+Die Leitlinien für Navigation, Bearbeitung und Tabellenzustände beschreiben das gemeinsame Zielbild für neue und überarbeitete Studio-Oberflächen. Für diese Leitlinien sind derzeit keine zusätzlichen automatisierten Tests vorgesehen.
+
 ## Ziel
 
 Übersichtsseiten und Detailseiten sollen im Studio konsistent aufgebaut sein, damit Nutzerinnen und Nutzer wiederkehrende Verwaltungsaufgaben ohne neue Orientierungskosten erledigen können. Die Gestaltung soll fachliche Unterschiede zulassen, aber Navigation, Seitengerüst, Aktionen, Zustände und Bearbeitungsflüsse vereinheitlichen.
 
 ## Geltungsbereich
 
-Der Standard gilt für Studio-Seiten mit fachlichen Ressourcen wie Benutzer, Rollen, Gruppen, Organisationen, Instanzen, Inhalte und Rechtstexte.
+Der Standard gilt für Studio-Seiten mit fachlichen Ressourcen wie Benutzer, Rollen, Gruppen, Organisationen, Instanzen, Inhalte und Rechtstexte. Er umfasst auch tabellarische Monitoring-Ansichten mit Detailseiten, etwa für Jobs und E-Mail-Abos.
 
 Nicht im Geltungsbereich:
 
@@ -28,6 +30,32 @@ Nicht im Geltungsbereich:
 - **Primäraktion**: Wichtigste Handlung der Seite, zum Beispiel `Neu erstellen`, `Speichern` oder `Einladen`.
 - **Sekundäraktion**: Unterstützende Handlung, zum Beispiel `Exportieren`, `Synchronisieren`, `Deaktivieren` oder `Verlauf anzeigen`.
 
+## Flächen und ihre Aufgaben
+
+Eine Fläche ist ein erkennbarer Bereich mit einer Aufgabe. Überschrift, Abstand, Gruppierung und bei Bedarf ein gemeinsamer Hintergrund machen diese Aufgabe sichtbar. Eine Fläche kann mehrere Abschnitte enthalten. Die Shell stellt den Rahmen für Host-Seiten und Plugins bereit.
+
+| Fläche | Wann sie vorgesehen ist | Aufgabe |
+| --- | --- | --- |
+| Globale Kopfleiste | Im angemeldeten Studio | Globale Bedienung und Kontokontext, etwa Sprache, Darstellungsmodus und Konto. |
+| Seitenleiste | Auf Studio-Seiten mit Modulnavigation | Wechsel zwischen Modulen und Bereichen. Auf schmalen Ansichten übernimmt das aufklappbare Menü dieselbe Aufgabe. |
+| Breadcrumbs | Auf hierarchisch eingeordneten Studio-Seiten | Aktuellen Navigationspfad zeigen. Auf Detailseiten führt der Link zur zugehörigen Übersicht und stellt den Listenkontext wieder her. |
+| Seitenkopf | Auf jeder fachlichen Übersichts-, Anlage- und Detailseite | Die Aufgabe mit einer eindeutigen `H1` und einer kurzen Beschreibung einordnen. Eine Aktion im Kopf betrifft die ganze Seite. |
+| Ressourcenkontext | Auf Detailseiten mit bestehendem Datensatz | Identität und relevante Metadaten wie Status oder Variante sichtbar halten. Bei wenigen Angaben genügt der Seitenkopf. Eine eigene Fläche ist sinnvoll, wenn mehrere Angaben dauerhaft für die Orientierung gebraucht werden. |
+| Bereichsnavigation | Bei mehreren gleichrangigen Bereichen derselben Seite oder Ressource | Zwischen fachlichen Arbeitsbereichen wechseln. Jeder Detailreiter bildet mit genau einem Tabpanel eine visuelle und semantische Einheit. |
+| Arbeitsfläche | Auf jeder fachlichen Seite | Die eigentliche Aufgabe ausführen. Listen zeigen Datensätze, Anlageseiten gruppieren ihre Felder, Detailseiten zeigen den aktiven Fachbereich. |
+| Fachliche Aktionsfläche | Mindestens eine pro Detail-Tabpanel | Zusammengehörige Eingaben, Hilfetexte und Aktionen für eine konkrete Aufgabe sichtbar gruppieren. |
+| Abschlusszone | Bei Formularen und redaktionellen Bearbeitungsflächen mit abschließender Aktion | Speichern, anlegen oder veröffentlichen. Die zustandsabhängige Sekundäraktion steht davor. Bei einer fixierten Abschlussleiste bleibt der fachliche Abschluss dort erreichbar. |
+| Rückmeldung | Bei Zuständen, die die Arbeit betreffen | Lade-, Leer- und Fehlerzustände stehen in der betroffenen Arbeitsfläche. Feldfehler stehen am Feld, Ergebnisse bei der auslösenden Aktion oder, wenn sie die gesamte Seite betreffen, oberhalb der Arbeitsfläche. |
+| Vorschau, Dialog oder Auswahlfläche | Wenn die Fachaufgabe eine Prüfung, Bestätigung oder kurze Auswahl erfordert | Die Zusatzaufgabe abschließen und zur laufenden Arbeit zurückkehren. Die Vorschau zeigt den geprüften Stand und gegebenenfalls Zielkanal oder Variante. |
+
+**Anlage:** Breadcrumbs, Seitenkopf, zusammenhängende Formularfläche und Abschlusszone. Die Create-Onepager der Inhaltsplugins nutzen die gemeinsame Vorlage mit fixierter Abschlussleiste.
+
+**Detail und Bearbeitung:** Breadcrumbs, Seitenkopf mit Ressourcenkontext und fachliche Arbeitsfläche. Bei mehreren gleichrangigen Bereichen kommt die Bereichsnavigation hinzu. Jedes Tabpanel enthält eine oder mehrere fachliche Aktionsflächen. Bearbeitbare Bereiche ergänzen die Abschlusszone. Bei einer langen Arbeitsfläche ohne fixierte Abschlussleiste ist dieselbe Primäraktion zusätzlich im Kopf erreichbar.
+
+**Liste:** Breadcrumbs, Seitenkopf und Listenarbeitsfläche mit Aktionsleiste, Datensätzen und Ergebniskontext. Gleichrangige Listenbereiche erhalten eigene Reiter. [Flächen der Listenarbeitsfläche](./studio-list-page-standard.md#flächen-der-listenarbeitsfläche)
+
+In der Implementierung liegen Shell, Breadcrumbs und Seitenkopf auf dem Seitenhintergrund. Tabellen und Formular-Cards verwenden `bg-card`, die gemeinsamen Detail-Tabpanels `bg-surface-inset`. Tabellen- und Card-Rahmen sowie Abstände markieren fachliche Gruppen. Eine eigene Hintergrundfläche ist dort sinnvoll, wo sie die aktive Arbeit oder deren Abschluss erkennbar macht.
+
 ## Gestaltungsprinzipien
 
 - Seiten folgen einer stabilen Informationshierarchie: Kontext, Identität, Zustand, Handlung, Inhalt.
@@ -41,6 +69,8 @@ Nicht im Geltungsbereich:
 - Lade-, Leer-, Fehler- und Berechtigungszustände sind Bestandteil des Seitenvertrags, nicht nachträgliche Sonderfälle.
 
 ### Button-Hierarchie und Zustände
+
+Der Ort einer Aktion folgt ihrer Reichweite. Globale Aktionen betreffen die ganze Seite. Eine Erstellungsaktion für den aktiven Listenbereich steht rechts in dessen Aktionsleiste. Lokale fachliche Aktionen stehen bei der Aufgabe, deren Daten sie verändern.
 
 Alle Host- und Plugin-Oberflächen importieren `Button` aus `@sva/studio-ui-react`. Die Varianten beschreiben die fachliche Gewichtung und nicht nur die Darstellung:
 
@@ -119,7 +149,7 @@ Wenn eine Übersichtsseite als tabbasierter Plugin-Workspace aufgebaut ist, blei
 
 ### Navigation
 
-- Die erste sichtbare Interaktion mit einer Zeile oder Karte führt zur Detailseite.
+- Die Datensatzbezeichnung in der Zeile oder Karte ist der primäre Link zur Detailseite. Die Detailseite hat eine eigene URL und lässt sich direkt öffnen und neu laden.
 - Zeilenaktionen bleiben sekundär und dürfen die Detailnavigation nicht verdrängen.
 - `Neu erstellen` führt auf eine eigene Create-Route, wenn der Erstellungsfluss mehr als eine einfache Bestätigung benötigt.
 - Tabs werden nur für gleichrangige Bereiche innerhalb derselben Übersichtsseite verwendet.
@@ -184,7 +214,7 @@ Für neue Seiten ist zunächst genau ein Standardmuster maßgeblich: die fokussi
 
 Detailseiten verwenden dieselbe Grundstruktur:
 
-- Rücknavigation oder Breadcrumbs mit Rückbezug auf die Übersichtsseite
+- Breadcrumbs als primärer Weg zur zugehörigen Übersicht, auch beim direkten Einstieg auf die Detailseite
 - Seitentitel mit Bearbeitungs- oder Ansichtskontext, zum Beispiel `Account bearbeiten`
 - kurze Beschreibung des fachlichen Zwecks der Seite
 - Primäraktion auf Titelhöhe rechts, wenn die Seite eine eindeutige Hauptaktion hat
@@ -195,10 +225,13 @@ Detailseiten verwenden dieselbe Grundstruktur:
 
 ### Primäraktion auf langen Bearbeitungsflächen
 
-Wenn eine Erstellungs- oder Bearbeitungsseite mehrere Viewport-Höhen, Tabs, umfangreiche Sektionen, Rich Text, Tabellen oder Listen umfasst, wird ihre globale Primäraktion an zwei Stellen angeboten:
+Die sichtbare Speicherposition richtet sich nach dem Scrollweg und der Erreichbarkeit der Abschlussleiste.
 
-1. im Seitenkopf vor Beginn der Arbeitsfläche
-2. nach der Arbeitsfläche als Abschluss der Seite
+| Bearbeitungsfläche                                                             | Position der Primäraktion                                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Kurzes Formular oder kurzer Dialog                                             | Einmal in der Abschlusszone.                                        |
+| Lange Bearbeitungsfläche mit fixierter, dauerhaft erreichbarer Abschlussleiste | Einmal in dieser Leiste. Die Create-Onepager nutzen diese Variante. |
+| Lange Bearbeitungsfläche mit Abschlusszone im Seitenfluss                      | Im Seitenkopf und nach der Arbeitsfläche.                           |
 
 Beide Positionen repräsentieren dieselbe Aktion. Sie verwenden dieselbe Beschriftung, denselben Submit- oder Mutationspfad und dieselben Berechtigungs-, Lade- und Disabled-Zustände. Insbesondere darf der Button im Seitenkopf nicht nur den aktiven Tab speichern: Eine globale Primäraktion speichert die gesamte Bearbeitungsfläche unabhängig vom aktuellen Tab.
 
@@ -216,7 +249,7 @@ Damit ist das Muster eine Eigenschaft langer Bearbeitungsflächen und keine Sond
 
 ## Kanonisches Standardmuster: Fokussierte Erstellungs-/Bearbeitungsseite
 
-Das primäre Zielbild für neue Detailseiten ist eine ruhige, fokussierte Arbeitsseite mit genau einem dominanten Arbeitsauftrag. Visuell ist nicht entscheidend, ob die technische Umsetzung später als Route, Dialog, Drawer oder Template-Komposition erfolgt. Maßgeblich ist der finale wahrnehmbare Aufbau.
+Das primäre Zielbild für neue Detailseiten ist eine routbare, fokussierte Arbeitsseite mit genau einem dominanten Arbeitsauftrag.
 
 Als Referenz für dieses Muster dienen im Waste-Management-Modul vor allem:
 
@@ -227,13 +260,13 @@ Diese Referenzen sind deshalb geeignet, weil sie ohne zusätzliche Verwaltungsum
 
 ### Verbindliche Reihenfolge
 
-1. Rücknavigation oder Breadcrumbs
+1. Breadcrumbs
 2. `H1` mit Modusbezug
 3. kurze Beschreibung in einem Satz
 4. zentrale Arbeitsfläche
 5. logisch gruppierte Felder oder Sektionen
 6. optionale Inline-Hinweise oder Fehlerzusammenfassung
-7. eindeutige Abschlusszone mit `Abbrechen` und Primäraktion; bei langen Bearbeitungsflächen zusätzlich dieselbe Primäraktion im Seitenkopf
+7. eindeutige Abschlusszone mit zustandsabhängiger Sekundäraktion und Primäraktion. Bei langen Bearbeitungsflächen steht dieselbe Primäraktion zusätzlich im Seitenkopf.
 
 ### Zielbild
 
@@ -276,7 +309,7 @@ Am Ende der Arbeitsfläche liegt die Abschlusszone mit den entscheidenden Handlu
 
 Regeln:
 
-- `Abbrechen` steht vor der Primäraktion.
+- Die Sekundäraktion steht vor der Primäraktion. Auf Detailseiten heißt sie bei unverändertem Stand `Zurück` und bei ungesicherten Änderungen `Abbrechen`.
 - Die Primäraktion benennt den Abschluss konkret, zum Beispiel `Anlegen`, `Speichern` oder `Änderungen übernehmen`.
 - Zusätzliche destruktive oder diagnostische Aktionen gehören nicht in dieselbe Abschlusszone, solange sie nicht Teil des Hauptflows sind.
 
@@ -327,6 +360,18 @@ Der Ressourcen-Header ist kein Formularersatz. Bearbeitbare Felder werden im Arb
 
 ### Detailnavigation
 
+Der Breadcrumb zur Übersicht stellt den vorherigen Listen- und Reiterkontext wieder her. Beim direkten Aufruf ohne vorherigen Listenkontext öffnet er die Standardübersicht. [Leitlinien zum Listenkontext](./studio-list-page-standard.md#filter-und-suche)
+
+#### Vom Datensatz in der Liste zur Detailseite und zurück
+
+Dieses Pattern passt, wenn jemand einen einzelnen Datensatz prüfen oder bearbeiten will und dafür eine eigene Arbeitsfläche braucht. Ein Beispiel ist die Versandhistorie eines E-Mail-Abos.
+
+1. In der Liste führt der Link am Datensatz zur Detailseite. Ein direkter Aufruf oder Neuladen öffnet dieselbe Detailseite.
+2. Beim Bearbeiten bleibt der Datensatz erkennbar. Erfolgreiches Speichern bestätigt die Änderung auf derselben Detailseite und im selben Reiter. Bei einem Fehler bleiben die Eingaben erhalten.
+3. Der Breadcrumb führt zur zugehörigen Liste. Beim Rückweg bleiben Filter, Sortierung und Seite erhalten. Ist der ursprüngliche Eintrag noch sichtbar, erhält sein Link den Tastaturfokus.
+
+Bei ungesicherten Änderungen steht `Abbrechen` anstelle von `Zurück`. Soll die Seite mit ungesicherten Änderungen verlassen werden, schützt eine Rückfrage die Eingaben. Wer direkt auf der Detailseite einsteigt, gelangt über den Breadcrumb zur Standardübersicht. [Bearbeitung](#bearbeitung) · [Listenkontext](./studio-list-page-standard.md#filter-und-suche)
+
 Tabs sind auf Detailseiten erlaubt, wenn sie gleichrangige fachliche Bereiche derselben Ressource trennen. Sie dürfen nicht genutzt werden, um einen langen ungeordneten Inhalt künstlich aufzuteilen.
 
 Geeignete Tab-Bereiche sind zum Beispiel:
@@ -340,9 +385,21 @@ Geeignete Tab-Bereiche sind zum Beispiel:
 
 Tabs müssen typisiert über Search-Params abgebildet werden, wenn ihr Zustand teilbar, wiederherstellbar oder testrelevant ist. Der aktive Tab muss visuell eindeutig und per Tastatur erreichbar sein.
 
+### Detailreiter, Tabpanels und fachliche Aktionsflächen
+
+Jeder Detailreiter steuert genau ein zugeordnetes Tabpanel. Der aktive Reiter und sein Panel bilden eine visuelle und semantische Einheit. Die Reiterleiste steht unmittelbar vor dem Panel. Beide verwenden dieselbe Tab-ID für Auswahl und Zuordnung. Auf schmalen Ansichten kann eine Bereichsauswahl die Reiterleiste ersetzen und zeigt weiterhin dasselbe zugeordnete Panel an.
+
+Tab, Panelkopf und Aktionsflächen übernehmen unterschiedliche Aufgaben. Der Tab dient der Navigation, der Panelkopf der Orientierung und die Karte einer konkreten fachlichen Aufgabe. Wiederholt eine Kartenüberschrift nur die Panelüberschrift, genügt eine gemeinsame Bezeichnung für den Bereich.
+
+Das Panel bildet den Rahmen für einen Fachbereich. Darin liegt mindestens eine fachliche Aktionsfläche. Mehrere eigenständige Aufgaben erhalten jeweils eine eigene Fläche. Jede Fläche hat eine erkennbare Aufgabe und hebt sich über eine Überschrift, Abstände und bei Bedarf semantischen Hintergrund oder Kontur vom Panelrahmen ab. Eine zusammenhängende Aufgabe bleibt innerhalb ihrer Aktionsfläche möglichst flach aufgebaut. Zwischenüberschriften, Abstände und bei Bedarf semantische Fieldsets gliedern die Felder auf derselben sichtbaren Ebene. Zusätzliche Cards, gerahmte Unterflächen oder aufklappbare Gruppen sind Ausnahmen für einen konkreten fachlichen Bedarf. Eine eigenständige Aufgabe erhält bei Bedarf eine gleichrangige Fläche direkt im Tabpanel.
+
+Jedes Eingabefeld liegt innerhalb der zuständigen Aktionsfläche. Das gilt auch für Auswahllisten, Schalter und Rich-Text-Editoren. Labels, Hilfetexte, Feldfehler und zugehörige lokale Aktionen stehen bei denselben Eingaben. Der Panelkopf dient der Orientierung und kann bereichsweite Aktionen aufnehmen. Auf rein lesenden Reitern enthält die fachliche Fläche beispielsweise eine Historie oder eine Zusammenfassung.
+
+Im Plugin **Statische Seiten** sind im Reiter **Inhalt** etwa die Variantenauswahl mit der Aktion zum Kopieren und die redaktionelle Bearbeitung im Editor zwei fachliche Aufgaben. Im Reiter **Verwaltung** gehören Inhaberschaft und Variantenverwaltung jeweils in eine eigene Fläche.
+
 ### Arbeitsbereich
 
-Der aktive Detailbereich ist die zentrale Arbeitsfläche der Seite. Er darf visuell gegenüber Header und Navigation abgesetzt sein, soll aber ruhig und gut scannbar bleiben.
+Der aktive Detailbereich ist die zentrale Arbeitsfläche der Seite. Seine fachlichen Flächen sollen sich ruhig und gut scannbar in den Panelrahmen einfügen.
 
 - Formularbasierte Bearbeitung kann eine getönte Arbeitsfläche nutzen, wenn sie Eingabefelder und Auswahlfelder besser hervortreten lässt.
 - Die Tönung bleibt zurückhaltend und darf nicht mit Statusfarben konkurrieren.
@@ -356,12 +413,35 @@ Der aktive Detailbereich ist die zentrale Arbeitsfläche der Seite. Er darf visu
 - Inline-Bearbeitung ist nur für kurze, risikoarme Felder vorgesehen.
 - Umfangreiche Bearbeitung nutzt Formularsektionen oder eigene Bearbeitungsrouten.
 - Destruktive Aktionen benötigen eine Bestätigung und eine klare Beschreibung der Auswirkung.
-- Nach Mutationen bleibt die Nutzerin oder der Nutzer auf der Detailseite, sofern die Ressource weiter existiert.
+- Nach erfolgreichem Speichern bleiben Detailseite und aktiver Reiter geöffnet. Der Erfolg wird sichtbar bestätigt. Nach dem Anlegen öffnet sich die Detailseite des neuen Datensatzes. [Speicherfeedback](./studio-save-feedback.md)
 - Pflichtfelder werden visuell und semantisch erkennbar markiert.
 - Validierungsfehler stehen am Feld und zusätzlich in einer zusammenfassenden Meldung, wenn mehrere Fehler auftreten.
-- Ungespeicherte Änderungen müssen erkennbar sein, wenn Nutzerinnen oder Nutzer die Seite verlassen oder den Tab wechseln.
+- `Abbrechen` bietet `Weiter bearbeiten` und `Änderungen verwerfen` an. Nach bestätigtem Verwerfen bleibt bei einem bestehenden Datensatz die Detailseite mit dem zuletzt gespeicherten Stand geöffnet.
+- Breadcrumbs und Seitenleiste bleiben bei ungesicherten Änderungen bedienbar. Beim Verlassen schützt derselbe Navigationsschutz die Eingaben, auch bei Browser-Zurück. Beim Neuladen oder Schließen des Browser-Tabs greift der native Browserhinweis.
 - Speichern darf erst erfolgreich wirken, wenn serverseitige Validierung und Persistenz abgeschlossen sind.
+- Bei einem Speicherfehler bleiben die Eingaben erhalten. Die Fehlermeldung erklärt den nächsten möglichen Schritt.
 - Nach erfolgreichem Speichern wird der Ressourcen-Header aktualisiert, wenn sich dort angezeigte Werte geändert haben.
+- Wenn Speichern, Veröffentlichen und Archivieren unterschiedliche Wirkungen haben, erhalten sie eigene, eindeutige Beschriftungen. Vor dem Auslösen ist erkennbar, ob etwa ein Beitrag als Entwurf gespeichert, sofort veröffentlicht, für später geplant oder archiviert wird.
+
+#### Änderungen speichern oder verwerfen
+
+Dieses Pattern passt zu einer Detailseite, auf der Änderungen zunächst im Formular bleiben und bewusst gespeichert werden. Ein Beispiel ist das Bearbeiten des Titels einer bestehenden Nachricht.
+
+1. Beim ersten Bearbeiten sind die ungesicherten Änderungen erkennbar. Die Aktion `Zurück` wechselt zu `Abbrechen`.
+2. `Speichern` zeigt den laufenden Vorgang an und verhindert eine Doppelauslösung. Nach bestätigtem Erfolg bleibt derselbe Datensatz im selben Reiter geöffnet. Der angezeigte Stand und die Bestätigung entsprechen dem gespeicherten Ergebnis.
+3. `Abbrechen` bietet `Weiter bearbeiten` und `Änderungen verwerfen` an. Beim Weiterbearbeiten bleiben die Eingaben erhalten. Nach dem Verwerfen zeigt die Detailseite wieder den gespeicherten Stand. Der Breadcrumb führt zur Liste und löst beim Verlassen mit ungesicherten Änderungen dieselbe Rückfrage aus.
+
+Bei einem Fehler bleiben die Eingaben sichtbar und Studio erklärt den nächsten möglichen Schritt. Ist das Ergebnis unklar oder ein Folgeschritt fehlgeschlagen, zeigt Studio den tatsächlichen Stand und bietet nur eine fachlich sichere Wiederholung an. [Speicherfeedback und sichere Wiederholung](./studio-save-feedback.md#sichere-retries-und-partielle-ergebnisse)
+
+#### Vorschauen, freigeben und veröffentlichen
+
+Dieses Pattern passt zu Inhalten, die redaktionell geprüft und anschließend in einer App, auf einer Website oder auf einem anderen Kanal sichtbar werden. Welche Schritte zur Verfügung stehen, richtet sich nach Inhaltstyp, Berechtigung und tatsächlichem Veröffentlichungsweg.
+
+1. **Vorschau öffnen.** Die Vorschau zeigt, welchen Stand und welchen Zielkanal sie darstellt. Stehen mehrere Kanäle oder Varianten zur Verfügung, ist die gewählte Variante sichtbar. Die Rückkehr führt zur selben Bearbeitung und erhält die Eingaben.
+2. **Zur Freigabe übergeben.** Bietet der Inhaltstyp eine Freigabe an, zeigt Studio den eingereichten Stand, den Freigabestatus und den nächsten Schritt. Bei einer Rückgabe bleiben Inhalt und Rückmeldung zusammen auffindbar. Wird der Inhalt nach der Freigabe geändert, ist erkennbar, auf welchen Stand sich die Freigabe bezieht.
+3. **Veröffentlichen.** Vor dem Abschluss benennt Studio die Wirkung der Aktion und, bei einer Terminierung, Zeitpunkt und Zeitzone. Danach bleibt auf der Detailseite erkennbar, ob der Inhalt als Entwurf gespeichert, zur Veröffentlichung eingeplant oder veröffentlicht ist. Bei einem Fehler bleiben der bearbeitete Stand und der bisher bestätigte Veröffentlichungszustand sichtbar.
+
+News liefert das Beispiel für Entwurf, sofortige Veröffentlichung und Terminierung. Revisionsgebundene Vorschau, weitere Freigaberollen und Zurücknahme sind gesondert zu klärende Produktfunktionen. [Dokumentierter Umfang für News](../../openspec/changes/align-studio-ui-design-system/design.md#geplante-konflikt--und-veröffentlichungsabschnitte)
 
 ### Sektionen
 
@@ -470,7 +550,7 @@ Zusammenfassungen folgen einer redaktionellen Aufgabe und erhalten die Feldreihe
 
 - Fieldsets gruppieren eng zusammengehörige Felder.
 - Akkordeons sind für selten bearbeitete oder optionale Bereiche erlaubt, aber nicht für Pflichtinformationen, die vor dem Speichern geprüft werden müssen.
-- Verschachtelte Bereiche sind sparsam einzusetzen und brauchen klare Überschriften.
+- Innerhalb fachlicher Aktionsflächen gilt die [flache Gliederung des Detailseiten-Musters](#detailreiter-tabpanels-und-fachliche-aktionsflächen). Fachlich begründete Unterbereiche brauchen eine klare Überschrift.
 - Große Formulare müssen in scanbare Abschnitte mit Zwischenüberschriften, Abstand und optionaler Sektionsbeschreibung gegliedert werden.
 - Zusammenklappbare Bereiche behalten ihren Fehlerzustand sichtbar, auch wenn sie geschlossen sind.
 
@@ -483,6 +563,10 @@ Detailseiten unterscheiden drei Aktionsebenen:
 - **Destruktive Aktionen**: risikobehaftete Handlungen, zum Beispiel `Deaktivieren`, `Löschen` oder `Zugriff entziehen`.
 
 Sekundäraktionen stehen in einer kompakten Button-Gruppe oder in einem Aktionsmenü. Destruktive Aktionen stehen nicht direkt neben der Primäraktion, außer eine fachliche Prüfung zeigt, dass sie häufig und sicher erforderlich sind. Jede destruktive Aktion benötigt eine Bestätigung mit konkreter Auswirkung.
+
+Die wichtigste Aktion bleibt direkt sichtbar. Dialoge eignen sich für kurze, klar begrenzte Aufgaben oder Bestätigungen. `Schließen` beendet die Anzeige, `Abbrechen` die laufende Bearbeitung. `Änderungen verwerfen` benennt den Verlust von Eingaben ausdrücklich.
+
+Eine Löschbestätigung benennt den betroffenen Datensatz und die konkrete Folge. Nach dem Löschen des geöffneten Datensatzes führt Studio in die zugehörige Liste zurück und stellt den bisherigen Listenkontext wieder her. Wo eine Wiederherstellung möglich ist, bietet Studio sie direkt an.
 
 ### Zustände
 
@@ -497,6 +581,8 @@ Detailseiten müssen folgende Zustände abdecken:
 - schreibgeschützter Zustand bei fehlender Berechtigung oder gesperrter Ressource
 
 Fehlerzustände zeigen, soweit verfügbar, sichere Diagnoseinformationen wie `requestId`, aber keine PII oder internen Provider-Details.
+
+Bei länger laufenden Vorgängen zeigt Studio, ob sie gestartet wurden, noch laufen oder mit einem Ergebnis beendet sind. Das Ergebnis unterscheidet Erfolg, Teilerfolg und Fehler, soweit der Vorgang diese Zustände kennt. Wer zum Beispiel einen laufenden Import verlässt, kann ihn später über die zugehörige Vorgangshistorie oder das Monitoring wiederfinden.
 
 ## Gemeinsame Komponenten
 
@@ -552,8 +638,20 @@ Studio-Komponenten sind Wrapper auf Design-System- und shadcn/ui-Basis. Sie dür
 - Dialoge, Menüs und Bestätigungen sind per Tastatur vollständig bedienbar.
 - Fehler- und Ladezustände werden für Assistive Technologies verständlich angekündigt.
 
+## Ergänzende Web-Interaktionsleitlinien
+
+- **Fokus und Bedienung:** Fixierte Kopf- und Aktionsleisten lassen das fokussierte Element sichtbar. Beim Schließen eines Dialogs kehrt der Fokus zum Auslöser zurück, sofern er noch verfügbar ist. Für Gesten und Ziehen gibt es eine bedienbare Alternative per Tastatur und einfachem Klick oder Tippen.
+- **Formulare:** Eingaben haben sichtbare, zugeordnete Beschriftungen sowie passende Eingabetypen und Autofill-Angaben. Einfügen bleibt möglich. Nach einem ungültigen Speicherversuch führt der Fokus zum ersten fehlerhaften Feld. Während der Anfrage bleibt der Speichervorgang erkennbar und eine erneute Auslösung ist gesperrt.
+- **Rückmeldung:** Meldungen benennen das konkrete Ergebnis und bei Fehlern den nächsten möglichen Schritt. Asynchrone Statusmeldungen sind auch für Screenreader wahrnehmbar und verschieben den Fokus nicht. Aktionsbeschriftungen benennen, was ausgelöst wird, etwa `Tour speichern`.
+- **Inhalt und Layout:** Browser-Zoom bleibt verfügbar. Lange Werte und Übersetzungen bleiben auch bei schmaler Ansicht zugänglich. Bilder reservieren ihre Fläche vor dem Laden und erhalten je nach Zweck einen aussagekräftigen oder leeren Alternativtext.
+- **Sprache und Bewegung:** Datums-, Zeit- und Zahlenformate folgen der aktiven Sprache und dem fachlichen Zeitzonenkontext. Animationen respektieren die Einstellung für reduzierte Bewegung und lassen die Oberfläche währenddessen bedienbar.
+
+Quelle für diese Ergänzungen sind die [Web Interface Guidelines von Vercel](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md).
+
 ## Berechtigungen und Sicherheit
 
+- Bei Aktionen mit Folgen für eine App, Organisation oder einen Mandanten bleibt der betroffene Kontext sichtbar, auch in Bestätigungsdialogen.
+- Bei vorhandenem Leserecht bleibt die Detailseite auch ohne Bearbeitungsrecht zugänglich. Ein schreibgeschützter Zustand erläutert den Grund, etwa fehlende Bearbeitungsrechte oder eine fachliche Sperre.
 - Autorisierbare Aktionen verwenden fully-qualified Action-IDs im Format `<namespace>.<actionName>`.
 - Nicht erlaubte Aktionen werden bevorzugt ausgeblendet; wenn Sichtbarkeit fachlich notwendig ist, werden sie deaktiviert und begründet.
 - Fehlerdetails bleiben allowlist-basiert und dürfen keine PII oder internen Provider-Details offenlegen.
@@ -594,7 +692,7 @@ Beispiel für Benutzer:
 ### Detailseite
 
 ```text
-Zurück oder Breadcrumb
+Breadcrumb
 
 Seitentitel
 Beschreibung
@@ -606,7 +704,7 @@ Zentrale Arbeitsfläche
   optionale Fehlerzusammenfassung oder Hinweistexte
 
 Abschlusszone
-  Abbrechen | Primäraktion
+  Zurück oder Abbrechen | Primäraktion
 ```
 
 Beispiel für eine fokussierte Bearbeitungsseite:
@@ -661,8 +759,8 @@ Draft-Persistenz einführt.
 Events, POI und Waste verwenden wie die übrigen Inhaltseditoren
 `StudioDetailTabs`. Technische Vorladung und Panelerhalt gehören in diesen
 Baustein; Fachzustand und URL bleiben im Plugin. `title: null` ist für einen
-Panelkopf mit eigenem fachlichem Aktions-Context vorgesehen, ohne eine zweite
-Überschrift oder eine zusätzliche Panel-Fläche zu erzeugen.
+Panelkopf mit eigener fachlicher Überschrift vorgesehen. Die fachlichen
+Aktionsflächen mit ihren Eingaben bleiben Teil desselben Panels.
 
 Tatsächliche An/Aus-Einstellungen verwenden `StudioSwitch` mit stabilem
 zugänglichem Namen, `checked` und `onCheckedChange`. Datensatzauswahl bleibt

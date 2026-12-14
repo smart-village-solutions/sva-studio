@@ -18,6 +18,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - Bildformat 16 und 9 → `"16:9"`; keine ganze Zahl → `invalid`
   - Bilderwechsel 6 → 6000
   - Pause-Position nur `left` / `right` und `top` / `bottom`
+  - Icon-Set nur `tabler` oder `fontawesome6`, als Zeichenkette; anderer neuer Wert → `invalid`; Liste oder anderer Wert im Bestand bleibt; unter 5.0.0 → `rejected` (`belowMinAppVersion`)
   - andere Schlüssel unter `appDesignSystem` und `settings` bleiben erhalten
   - Mindest-App-Version → `rejected` (`belowMinAppVersion`)
   - Rechte: Rolle nur mit `application-workspace.settings.*` → `rejected` (`forbiddenField`); Rolle mit Rechten eines anderen Moduls → `rejected`; Request mit Feldern aus Design und Allgemein ohne Allgemein-Recht → ganzer Request `rejected`; Plugin inaktiv → abgewiesen
@@ -32,7 +33,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 3. Oberfläche
 
 - [ ] 3.1 Formular nach Figma „App · Design“; Komponenten aus `@sva/studio-ui-react`.
-- [ ] 3.2 Reiter Kacheln, Überschriften, Bilder; Hinweise an Kachelgröße und Bildformat.
+- [ ] 3.2 Reiter Kacheln, Überschriften, Bilder, Icons; Hinweise an Kachelgröße und Bildformat.
 - [ ] 3.3 Speicherleiste wie Wetter: „Einstellungen speichern“ nur, wenn es etwas zu speichern gibt.
 - [ ] 3.4 Texte in DE und EN.
 - [ ] 3.5 Komponententests für Eingaben, Hinweise und Schreibschutz ohne Schreibrecht.

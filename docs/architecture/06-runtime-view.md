@@ -1174,8 +1174,8 @@ Fehlerpfad:
 
 1. Login-Warm-up, Scheduler oder manueller Refresh registrieren einen Lauf mit neuer `refresh_run_id` und Phase `hot`.
 2. Paginierbare Inhaltstypen laden Page 1 mit 100 Einträgen; Surveys laden mangels Upstream-Pagination einmal vollständig. Jede valide Page wird in derselben Transaktion nur bei weiterhin führender Run-ID geschrieben.
-3. Nach der Hot-Phase kann die API antworten. Weitere Pages werden typübergreifend im Round-Robin-Verfahren geladen; der Sync-State wechselt auf `reconciliation`.
-4. Erst die erfolgreiche letzte Page erlaubt Löschabgleich, finale Gesamtzahl und `complete_fresh`. Ein später Fehler erhält alle vorhandenen Zeilen und setzt `partial_failed` oder `complete_failed`.
+3. Der Standard-POST bestätigt die registrierte Arbeit sofort. Der Listenabruf liefert den Typzustand auch während einer ausstehenden ersten Seite. Nach den gespeicherten ersten Seiten wechseln die Typen auf `reconciliation` und weitere Seiten folgen im Round-Robin-Verfahren.
+4. Ein nachgewiesen vollständiger Quellabruf erlaubt Löschabgleich, finale Gesamtzahl und `complete_fresh`. Ein später Fehler, übersprungene Datensätze oder eine nachgewiesene Kürzung erhalten vorhandene Zeilen und lassen die Gesamtzahl vorläufig.
 5. Ein gezieltes Mutation-Upsert oder -Delete setzt vor der lokalen Änderung eine neue Generation. Bestätigte Entity-Löschungen entfernen die ID mandantenweit auch dann, wenn ein anderer Lauf inzwischen die Leader-ID des eigenen Scopes besitzt. Nur der Abschluss dieses Sync-States bleibt an die Leader-ID gebunden.
 6. Full-Refresh und gezielte Mutation teilen sich pro Projektions-Scope dieselbe In-Process-Queue. Zusätzlich serialisiert ein transaktionaler PostgreSQL-Advisory-Lock alle Projektionsschreibvorgänge je Mandant und Inhaltstyp über Replikas hinweg. Nach der Sperre prüft der Writer die führende `refresh_run_id` und neuere Erfolge in den von der tatsächlichen Credential-Quelle betroffenen Scopes.
 7. Mandantenweite Löschungen und scopeübergreifende Transfers setzen den reservierten Sync-State-Schlüssel `__mainserver_global_mutation__`. Er zählt persistierte Generationen über Replikas und Prozessneustarts; nur `completed_generation` bestätigt einen neueren Erfolg. Ältere Pages werden unabhängig von der DB-Uhr verworfen und durch einen neuen Abgleich ersetzt. Eine andere Konto-Sicht überholt den Lauf allein nicht. Die bloße Bereinigung eines GenericItem-Geschwisters bestätigt keinen vollständigen Snapshot.
@@ -1227,6 +1227,12 @@ Vor Schritt 1 ruft `Promote` mit derselben GitHub-OIDC-Grenze `GET /_ops/backup/
 3. Optionale Anreicherungen wie Medienreferenzen starten unabhängig. Ihr Ausfall lässt den Hauptdatensatz editierbar und erzeugt eine eigene Wiederholungsaktion.
 4. Vor einem POI- oder Event-Update liest der Server den aktuellen Datensatz erneut und ergänzt nur deklarierte, im Request ausgelassene und fehlerfrei gelesene Passthrough-Felder. Explizite Leerwerte bleiben explizite Änderungen; bewusst korrigierte degradierte Felder benötigen eine Bestätigung im Editor.
 5. Die Mutation sendet ausschließlich Felder des typisierten GraphQL-Inputs; unbekannte Rohfelder werden nicht durchgereicht.
+
+## Redaktionelle Mainserver-Inhalte übertragen
+
+Im gemeinsamen Inhaberbereich autorisiert der Host `content.transferOwnership` auf der Quellressource und löst den ausgewählten Ziel-Principal zur bestätigten DataProvider-Bindung auf. Baustellen und Stellenanzeigen verwenden den gemeinsamen Mainserver-Transfer als GenericItem. Der Host prüft vorher das aktive Fachmodul und den exakten registrierten Fachtyp. Nach bestätigter Übertragung werden Projektion und Historie über dieselbe Vorgangs-ID nachgezogen.
+
+Ein eigenständiger Gutscheintransfer bleibt gesperrt. Die Mainserver-Mutation führt Gutscheine beim verlustfreien Transfer ihres Einlöseorts mit. Sie bricht ab, wenn der Datenanbieter eines zugehörigen Datensatzes vom erwarteten Quell-DataProvider abweicht.
 
 ## Redaktionelle Touren verwalten
 
@@ -1524,12 +1530,12 @@ Ein angegebener Fremd-Instanzparameter wird abgewiesen.
    zuletzt gelesenen Revision. Ein Reset entfernt nur den jeweiligen Override.
 2. Der Server validiert Platzhalter und Freitext und committet zuerst den
    Studio-Sollzustand; danach läuft der gemeinsame Keycloak-Abgleich.
-3. Die Auth-Runtime löst Instanzvorlage, Servervorlage oder SVA-Standard auf und
-   kompiliert Kommunennamen sowie die HTTPS-Startseite aus `primaryHostname` in
-   drei deutsche Keycloak-Texte. Globale Änderungen erreichen erbende Instanzen.
-4. Unmittelbar vor Create-Einladung und Resend erfolgt ausschließlich der aktuelle
-   lesende Vergleich. Abweichung oder ein nicht bestätigter Abgleich blockieren
-   den Versand; weder Theme noch Texte werden dabei überschrieben.
+3. Die Auth-Runtime verwendet die Instanzvorlage, danach die allgemeine Studio-Vorlage
+   und schließlich die Texte des aktiven Keycloak-Themes. Für eine Studio-Vorlage
+   kompiliert sie Kommunennamen und HTTPS-Startseite in drei deutsche Keycloak-Texte.
+4. Vor Erstversand und erneutem Versand gleicht sie die drei Schlüssel automatisch
+   unter der Instanzsperre ab. Beim Rückfall auf Keycloak entfernt sie vorhandene
+   Realm-Overrides für diese Schlüssel und bestätigt den Rückfall durch Rücklesen.
 5. Die Auth-Runtime wählt aus dem am Account gespeicherten
    Einladungszweck das Client-/Redirect-Paar. Für `studio` bleibt der
    Instanz-Callback erhalten. Für `ssf` muss der `ssf-frontend`-Client im
@@ -1618,7 +1624,7 @@ Vorbereitung liest Ort und sämtliche Gutscheine, prüft den gesamten Berechtigu
 
 Bei Identitäts-, Tenant- oder Organisationswechsel invalidiert Studio die effektive Rechtegeneration und lädt den aktuellen Scope erneut. Client-Route-Guards verwenden danach denselben aufgelösten Snapshot wie Aktionen. Ein gewöhnlicher Ressourcen-`403` bleibt lokal; ein expliziter Snapshot-Stale-Code löst eine zusammengeführte Effective-Access-Invalidierung aus.
 
-Die planmäßige Sitzungserneuerung und die Wiederaufnahme eines Tabs laufen über dieselbe Hintergrundprüfung. Ein fälliger Timer wartet auf eine laufende Prüfung. Bei einer stillen OIDC-Wiederherstellung im selben Kontext bleiben Formular und Reiter des Toureneditors erhalten. Seine Schreibaktionen bleiben bis zur Bestätigung gesperrt. Auch nach Ablauf des vorher gemeldeten Zeitpunkts entscheidet das Ergebnis der aktuellen Sitzung und Berechtigungsprüfung über die Kontinuität.
+Die planmäßige Sitzungserneuerung und die Wiederaufnahme eines Tabs prüfen zuerst `/auth/me`. Dort kann Studio das vorhandene Token serverseitig erneuern. Antwortet die Sitzungsprüfung mit `401`, kann die bestehende stille OIDC-Wiederherstellung folgen. Ein fälliger Timer wartet auf eine laufende Prüfung. Im selben bestätigten Zugriffskontext bleiben Formular und Reiter des Toureneditors erhalten. Schreibaktionen bleiben bis zur Bestätigung gesperrt. Auch nach Ablauf des vorher gemeldeten Zeitpunkts entscheidet das Ergebnis der aktuellen Sitzung und Berechtigungsprüfung über die Kontinuität.
 
 Wenn ein bestätigter Tab wieder sichtbar wird, markiert Studio den Zugriff sofort als ungeprüft und prüft die Sitzung im Hintergrund. Darauf folgt dieselbe Berechtigungsprüfung wie bei der planmäßigen Sitzungserneuerung vor Ablauf. Solange derselbe Zugriffskontext bestätigt war und keine gegenteilige Meldung eintrifft, bleibt die bereits sichtbare Seite stehen. Der veröffentlichte Snapshot hält Tabs, Editoren und Karten stabil. Neue Client-Routenprüfungen beziehen ihre Rechte währenddessen vom Server, und neue Tabellen- und Detailabfragen warten auf das Prüfergebnis. Bereits laufende Abrufe und Antworten auf Nutzeraktionen werden im selben Zugriffskontext weiter verarbeitet. Eine Änderung macht früher gestartete Abrufe für die betroffenen Daten ungültig. Eine Löschung verwirft auch den sichtbaren Datenstand. Verliert der Editor während der Prüfung seinen Zugriffskontext, übernimmt er die alte Speicherantwort weder ins Formular noch in die Erfolgsmeldung. Bestätigt `/iam/me/permissions` denselben Zugriffskontext, dieselbe Berechtigungsrevision und dieselben effektiven Rechte einschließlich ihrer Geltungsbereiche, bleibt der sichtbare Snapshot stabil und aktive Tabellen aktualisieren sich im Hintergrund. Für die Plattformansicht bestätigt die erneuerte Sitzung dieselbe Identität und dieselben Plattformrollen. Bei abweichenden Rechten, einer fehlgeschlagenen Prüfung oder einer expliziten Invalidierung verwirft Studio den bisherigen Snapshot und die zugehörigen Tabellenzeilen. Laufende Antworten aus dem alten Kontext werden ignoriert.
 
@@ -1650,9 +1656,10 @@ Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funkt
 1. Die autorisierte API speichert Quelle und erhöhte Revision in einer eigenen
    Transaktion. Auch ein Reset erhöht die Revision.
 2. Danach liest der instanzgebundene Abgleich unter dem vorhandenen Advisory-Lock
-   aktuellen Studio-Kontext und effektive Keycloak-Texte. Nur identische Texte
-   oder ein unveränderter zuletzt bestätigter Zielstand erlauben den automatischen
-   Abgleich. Ohne sichere Ausgangsbasis erfolgt keine Überschreibung.
+   aktuellen Studio-Kontext und effektive Keycloak-Texte. Bei E-Mail-Bestätigungen
+   erlaubt ein unveränderter zuletzt bestätigter Zielstand die automatische
+   Übertragung. Bei Einladungen gilt die in Studio hinterlegte Vorlage auch dann,
+   wenn der aktuelle Text in Keycloak abweicht.
 3. Ein Transfer schreibt genau drei deutsche Schlüssel und bestätigt durch
    Rücklesen. Fehler behalten die Studio-Quelle; der Status bleibt nicht synchronisiert.
 4. GET vergleicht beide Stände ohne Schreibzugriff. Übernehmen und Übertragen
@@ -1661,11 +1668,11 @@ Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funkt
 5. Instanzänderungen aktualisieren beide Projektionen; Änderungen einer allgemeinen Vorlage
    aktualisieren ausschließlich die beim Erwerb der Instanzsperre noch erbenden
    Instanzen des jeweiligen Anlasses. Reset eines Overrides verwendet die aktuelle
-   allgemeine Vorlage. Ein allgemeiner Reset verwendet den eingebauten Standard. Es gibt keinen Abgleich beim Versand.
-6. Create-Einladung und Resend prüfen den aktuellen Abgleich lesend. Bei Abweichung,
-   Ausfall oder nicht bestätigtem Fehler blockiert der Versand mit Behebungslink.
-   Ein bislang ungeprüfter Bestand, der beim aktuellen Lesen exakt dem Studio-Soll
-   entspricht, kann ohne externes Schreiben weiter verwendet werden.
+   allgemeine Vorlage. Nach einem allgemeinen Reset gelten für Einladungen die
+   Texte des aktiven Keycloak-Themes und für Bestätigungen der SVA-Standard.
+6. Erstversand und erneuter Versand starten den Abgleich bei Bedarf automatisch.
+   Bei einem fehlgeschlagenen Schreibzugriff oder Readback kann der Versand erneut
+   angefordert werden. Die Auth-Runtime prüft den dann aktuellen Stand.
 
 Der Main-Server verwendet für bestehende Registrierung und Adressänderung
 `send-verify-email`; Einladung, Passwort-Reset und Absender bleiben in ihren

@@ -224,6 +224,9 @@ const bindingKeys = [
   'categories',
   'appTexts',
   'appConfiguration',
+  'appModules',
+  'appModuleWeather',
+  'appModulePlaces',
   'adminAppTranslations',
   'interfaces',
   'help',
@@ -518,6 +521,34 @@ describe('app.routes', () => {
     ).toEqual({
       tab: 'settings',
     });
+  });
+
+  it('keeps job detail return context only for supported waste navigation', () => {
+    const rootRoute = { id: 'root' };
+    const route = getClientRouteFactories({ bindings })
+      .map((factory) => factory(rootRoute as never))
+      .find((candidate) => readRouteOptions(candidate).path === '/monitoring/jobs/$jobId');
+    const validateSearch = expectDefined(readRouteOptions(expectDefined(route)).validateSearch);
+    const wasteReturn = { tab: 'sync' };
+
+    expect(validateSearch({ from: 'waste-sync', wasteReturn })).toEqual({
+      from: 'waste-sync',
+      wasteReturn,
+    });
+    expect(validateSearch({ from: 'waste-tools', wasteReturn })).toEqual({
+      from: 'waste-tools',
+      wasteReturn: undefined,
+    });
+    expect(validateSearch({ from: 'monitoring', wasteReturn })).toEqual({
+      from: undefined,
+      wasteReturn: undefined,
+    });
+    for (const invalidReturn of [undefined, 'sync', [wasteReturn]]) {
+      expect(validateSearch({ from: 'waste-sync', wasteReturn: invalidReturn })).toEqual({
+        from: 'waste-sync',
+        wasteReturn: undefined,
+      });
+    }
   });
 
   it('keeps unguarded UI routes and unguarded plugin routes callable without account guard execution', async () => {
@@ -1336,7 +1367,8 @@ describe('app.routes', () => {
     const checkAccess = (
       path: string,
       assignedModules: string[],
-      withConfigurationAccess = false
+      withConfigurationAccess = false,
+      extraPermissions: string[] = []
     ) => {
       const route = routes.find((route) => route.path === path)!;
       return route.beforeLoad?.({
@@ -1349,6 +1381,7 @@ describe('app.routes', () => {
                 'app-texts.catalog.read',
                 'app-translations.catalog.read',
                 ...(withConfigurationAccess ? ['application-workspace.settings.read'] : []),
+                ...extraPermissions,
               ],
               assignedModules,
             }),
@@ -1374,6 +1407,45 @@ describe('app.routes', () => {
     await expect(
       checkAccess('/app-configuration', ['app', 'application-workspace'], true)
     ).resolves.toBeUndefined();
+    const weatherRead = ['weather.appConfiguration.read'];
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, weatherRead)
+    ).resolves.toBeUndefined();
+    await expect(checkAccess('/app-configuration/modules', ['app'], true)).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app', 'weather'], false, weatherRead)
+    ).resolves.toBeUndefined();
+    // Direct call without the read right or with the weather plugin inactive.
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app', 'weather'], true)
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/weather', ['app'], false, weatherRead)
+    ).rejects.toBeDefined();
+    // Places (#2190): the poi read right opens Module and the page; content and App-Konfiguration
+    // rights do not, and an inactive poi plugin denies the direct call.
+    const placesRead = ['poi.appConfiguration.read'];
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, placesRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/places', ['app', 'poi'], false, placesRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/places', ['app', 'poi'], false, [
+        'poi.read',
+        'application-workspace.settings.read',
+      ])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, [
+        'poi.read',
+        'application-workspace.settings.read',
+      ])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/places', ['app'], false, placesRead)
+    ).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])
     ).rejects.toMatchObject({

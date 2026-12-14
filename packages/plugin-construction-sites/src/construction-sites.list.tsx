@@ -9,8 +9,6 @@ import {
 } from '@sva/plugin-sdk';
 import {
   Button,
-  MainserverPrincipalControl,
-  resolveMainserverPrincipalOptions,
   Select,
   StudioDataTable,
   useStudioTableQuery,
@@ -28,7 +26,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useConstructionSiteAccess } from './construction-sites.access.js';
 import { listConstructionSiteCategories, listConstructionSites } from './construction-sites.api.js';
-import { ListFilters, listFilters } from './construction-sites.list-filters.js';
+import { ListFilters, listFilters, listPrincipal } from './construction-sites.list-filters.js';
 import { constructionSiteTemporalState, type ConstructionSiteList } from './contract.js';
 
 function useListData(
@@ -48,13 +46,14 @@ function useListData(
     state: list.state,
     error: list.error,
     refetch: list.refetch,
-    categories: categories.data ?? [],
+    categories: { options: categories.data ?? [], unavailable: categories.error != null },
   };
 }
 type Translator = ReturnType<typeof usePluginTranslation>;
 function listColumns(
   pt: Translator,
-  today: string
+  today: string,
+  returnSearch: Readonly<Record<string, unknown>>
 ): StudioColumnDef<ConstructionSiteList['data'][number]>[] {
   return [
     {
@@ -62,7 +61,14 @@ function listColumns(
       header: pt('fields.title'),
       cell: (item) => (
         <StudioTableValueAction asChild emphasis="primary">
-          <Link to="/admin/construction-sites/$id" params={{ id: item.id }}>
+          <Link
+            to="/admin/construction-sites/$id"
+            params={{ id: item.id }}
+            state={(previous) => ({
+              ...previous,
+              contentListReturn: { search: returnSearch, rowId: item.id },
+            })}
+          >
             {item.title}
           </Link>
         </StudioTableValueAction>
@@ -138,29 +144,6 @@ function listFooter(
     </div>
   );
 }
-function listPrincipal(
-  principalControl: MainserverPrincipalControlModel | undefined,
-  principal: MainserverActingPrincipalType,
-  setPrincipal: (principal: MainserverActingPrincipalType) => void,
-  pt: Translator
-) {
-  return (
-    <MainserverPrincipalControl
-      id="cs-list-principal"
-      label={pt('principal.actAs')}
-      value={principal}
-      onChange={setPrincipal}
-      options={resolveMainserverPrincipalOptions(principalControl, {
-        value: principal,
-        label: pt(`principal.${principal}`),
-      })}
-      contextOptions={principalControl?.contextOptions}
-      onContextChange={principalControl?.onContextChange}
-      readinessByPrincipal={principalControl?.readinessByPrincipal}
-      readinessMessage={principalControl?.readinessMessage}
-    />
-  );
-}
 function listEmptyState(
   state: ReturnType<typeof useListData>['state'],
   refetch: () => Promise<boolean>,
@@ -226,7 +209,7 @@ export function ConstructionSitesListPage({
           getRowId={(item) => item.id}
           selectionMode="none"
           emptyState={listEmptyState(state, refetch, pt)}
-          columns={listColumns(pt, today)}
+          columns={listColumns(pt, today, search)}
           toolbarCenter={<ListFilters filters={filters} categories={categories} filter={filter} />}
           toolbarEnd={
             access.canCreate ? (

@@ -296,6 +296,41 @@ describe('createWasteMasterDataLocationMutations', () => {
     });
   });
 
+  it('assigns the location from the coverage result without changing the table selection', async () => {
+    const state = Object.assign(createState(), {
+      availableTours: [{ id: 'tour-1', status: 'published', wasteFractionIds: ['paper'] }],
+      bulkAssignmentsForm: {
+        tourId: 'tour-1',
+        coverageAssignment: {
+          fractionId: 'paper',
+          includeDrafts: false,
+          issues: [{
+            locationId: 'coverage-location',
+            kind: 'missing',
+            gaps: [{ startDate: '2027-07-01', endDate: '2027-12-31' }],
+          }],
+        },
+      },
+    });
+    const handlers = createWasteMasterDataLocationMutations({
+      state,
+      pt: (key) => key,
+      search: createSearch(),
+      loadOverview: vi.fn(async () => undefined),
+      loadCollectionLocationList: vi.fn(async () => undefined),
+      selectedCollectionLocationIds: ['unrelated-selected-location'],
+    });
+    createWasteManagementLocationTourLinksBulkMock.mockClear();
+
+    await handlers.onSubmitBulkAssignments({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>);
+
+    expect(createWasteManagementLocationTourLinksBulkMock).toHaveBeenCalledExactlyOnceWith({
+      tourId: 'tour-1',
+      locationIds: ['coverage-location'],
+    });
+    expect(state.setSelectedLocationIds).not.toHaveBeenCalled();
+  });
+
   it('chunks master-data bulk assignments into multiple API requests when more than 100 locations are selected', async () => {
     const state = createState();
     const loadOverview = vi.fn(async () => undefined);

@@ -11,7 +11,13 @@ import { getRemoteServiceJwks } from './service-token.js';
 const manage = 'ssf.configuration.tenant.manage';
 const transfer = 'ssf.recording.access.transfer';
 const accessTokenType = 'urn:ietf:params:oauth:token-type:access_token';
-const routes: Record<string, readonly [string, RegExp, readonly string[]]> = {
+const routes: Record<string, readonly [string, RegExp, readonly string[], string?]> = {
+  'ssf.feedback.review': [
+    'GET',
+    /^\/(?:report|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/,
+    ['ssf.feedback.review'],
+    '/api/admin/feedback/review',
+  ],
   'ssf.organisation-keys.read': ['GET', /^\/organisation-keys$/, [manage, transfer]],
   'ssf.organisation-keys.prepare': ['POST', /^\/organisation-keys\/preparations$/, [manage]],
   'ssf.organisation-keys.activate': [
@@ -232,7 +238,7 @@ export const forwardSsfRecordingRequest = async (
       ctx.request.signal
     );
     if (bearer instanceof Response) return bearer;
-    return await fetch(origin + '/api/admin/recording/v2' + operation.path, {
+    return await fetch(origin + (route[3] ?? '/api/admin/recording/v2') + operation.path, {
       method: operation.method,
       redirect: 'error',
       cache: 'no-store',

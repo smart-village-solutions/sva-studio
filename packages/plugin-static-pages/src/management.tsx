@@ -3,6 +3,7 @@ import {
   Button,
   ContentOwnershipPanel,
   StudioDestructiveActionDialog,
+  StudioDetailCard,
   type ContentOwnershipPanelProps,
 } from '@sva/studio-ui-react';
 import { useState } from 'react';
@@ -109,10 +110,10 @@ function VariantList({
   pt: Translator;
 }) {
   return (
-    <section className="space-y-2" aria-label={pt('fields.selection')}>
-      <ul className="divide-y rounded-md border">
+    <StudioDetailCard title={pt('sections.variants')}>
+      <ul className="divide-y divide-border-subtle">
         {variants.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
               <p className="font-medium">{versionLabel(item.version, pt)}</p>
               <details className="text-sm text-muted-foreground">
@@ -148,7 +149,7 @@ function VariantList({
           </li>
         ))}
       </ul>
-    </section>
+    </StudioDetailCard>
   );
 }
 

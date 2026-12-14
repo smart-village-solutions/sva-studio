@@ -100,24 +100,21 @@ export const readPublicWasteReminderItems = (
       };
     });
 
-export const readPublicWasteReminderTimings = (
-  url: URL
-): ReadonlyMap<string, WasteReminderTiming> => {
-  const timings = new Map<string, WasteReminderTiming>();
+export const readPublicWasteReminderTimings = (url: URL) => {
+  const timings = new Map<string, Map<string, WasteReminderTiming>>();
   for (const value of url.searchParams.getAll('reminderTiming')) {
-    const [fractionId, days, time, extra] = value.split('|');
-    if (
-      !fractionId ||
-      !days ||
-      !/^\d{1,2}$/u.test(days) ||
-      !time ||
-      !isWasteReminderTime(time) ||
-      extra !== undefined ||
-      timings.has(fractionId)
-    ) {
+    const match = /^(?<fractionId>[^|]+)\|(?:(?<slotId>[^|]+)\|)?(?<days>\d{1,2})\|(?<time>\d{2}:\d{2})$/u.exec(value);
+    const { fractionId, slotId = '', days, time } = match?.groups ?? {};
+    if (!fractionId || !days || !time || !isWasteReminderTime(time)) {
       throw new Error('invalid_query_param:reminderTiming');
     }
-    timings.set(fractionId, { leadDays: Number(days), time });
+
+    const fractionTimings = timings.get(fractionId) ?? new Map<string, WasteReminderTiming>();
+    if (fractionTimings.has(slotId) || fractionTimings.has('') || (!slotId && fractionTimings.size)) {
+      throw new Error('invalid_query_param:reminderTiming');
+    }
+    fractionTimings.set(slotId, { leadDays: Number(days), time });
+    timings.set(fractionId, fractionTimings);
   }
   return timings;
 };

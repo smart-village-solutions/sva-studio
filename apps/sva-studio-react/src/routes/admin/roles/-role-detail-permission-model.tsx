@@ -89,6 +89,7 @@ export const ROLE_PERMISSION_DESCRIPTION_LABELS: Readonly<Record<string, Transla
   'news.pushNotification': 'admin.roles.permissionDescriptions.newsPushNotification',
   'surveys.moderate': 'admin.roles.permissionDescriptions.surveysModerate',
   'surveys.export': 'admin.roles.permissionDescriptions.surveysExport',
+  'ssf.feedback.review': 'admin.roles.permissionDescriptions.ssfFeedbackReview',
   'ssf.configuration.tenant.read': 'admin.roles.permissionDescriptions.ssfTenantRead',
   'ssf.configuration.tenant.manage': 'admin.roles.permissionDescriptions.ssfTenantManage',
   'waste-management.read': 'admin.roles.permissionDescriptions.wasteRead',

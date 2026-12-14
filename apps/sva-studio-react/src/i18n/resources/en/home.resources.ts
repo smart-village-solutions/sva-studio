@@ -4,6 +4,7 @@ export const homeENResources = {
       title: 'KasselDIALOG',
       subtitle: 'The control interface for the virtual interpreter.',
       body: 'Sign in to manage your settings and users.',
+      welcome: 'Here you can manage the City of Kassel’s virtual interpreter.',
     },
   },
   devAuth: {

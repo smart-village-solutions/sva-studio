@@ -17,9 +17,15 @@ vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
-  ),
+  Link: ({
+    children,
+    to,
+    search,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    search?: Record<string, string>;
+  }) => <a href={search ? `${to}?${new URLSearchParams(search)}` : to}>{children}</a>,
 }));
 
 vi.mock('../../hooks/use-plugin-operation-jobs', () => ({
@@ -165,6 +171,36 @@ describe('MonitoringJobDetailPage', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('links back to Waste data tools when opened from its job history', () => {
+    usePluginOperationJobDetailMock.mockReturnValue({
+      detail: detailRecord,
+      error: null,
+      isLoading: false,
+    });
+    render(<MonitoringJobDetailPage jobId="job-1" wasteOrigin="waste-tools" />);
+    expect(
+      screen.getByRole('link', { name: 'Zurück zum Abfallkalender' }).getAttribute('href')
+    ).toBe('/plugins/waste-management?tab=tools');
+  });
+
+  it('restores the Waste tab and filters from the sync job link', () => {
+    usePluginOperationJobDetailMock.mockReturnValue({
+      detail: detailRecord,
+      error: null,
+      isLoading: false,
+    });
+    render(
+      <MonitoringJobDetailPage
+        jobId="job-1"
+        wasteOrigin="waste-sync"
+        wasteReturn={{ tab: 'tours', q: 'Bio', page: 2 }}
+      />
+    );
+    expect(
+      screen.getByRole('link', { name: 'Zurück zum Abfallkalender' }).getAttribute('href')
+    ).toBe('/plugins/waste-management?tab=tours&q=Bio&page=2');
   });
 
   it('renders the job summary, runtime details, result, error, and history', async () => {

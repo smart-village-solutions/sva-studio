@@ -135,7 +135,7 @@ describe('GroupsPage', () => {
     expect(screen.getByRole('link', { name: 'Gruppe anlegen' }).getAttribute('href')).toBe(
       '/admin/groups/new'
     );
-    expect(screen.getByRole('link', { name: 'Gruppe bearbeiten' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Admins' }).getAttribute('href')).toBe(
       '/admin/groups/$groupId'
     );
     await waitFor(() => expect(loadGroupDetail).toHaveBeenCalledWith('group-1'));

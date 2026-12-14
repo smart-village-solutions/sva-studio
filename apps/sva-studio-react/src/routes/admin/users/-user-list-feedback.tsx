@@ -204,16 +204,25 @@ export const UserListBulkReprovisionFeedback = ({
 export const UserListPaginationFooter = ({
   page,
   pageCount,
+  total,
+  isLoading,
   setPage,
 }: {
   page: number;
   pageCount: number;
+  total: number;
+  isLoading: boolean;
   setPage: (page: number) => void;
 }) => (
   <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-    <p key={page} className="animate-pagination-active" aria-live="polite">
-      {t('admin.users.pagination.pageLabel', { page, totalPages: pageCount })}
-    </p>
+    <div className="space-y-1">
+      <p role="status">
+        {isLoading ? null : t('admin.users.messages.resultCount', { count: total })}
+      </p>
+      <p key={page} className="animate-pagination-active" aria-live="polite">
+        {t('admin.users.pagination.pageLabel', { page, totalPages: pageCount })}
+      </p>
+    </div>
     <div className="flex items-center gap-2">
       <Button
         type="button"

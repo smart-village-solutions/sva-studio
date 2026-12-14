@@ -1,17 +1,12 @@
 import { z } from 'zod';
 
-const unavailableField = z.discriminatedUnion('state', [
-  z.object({ state: z.literal('missing') }).strict(),
-  z.object({ state: z.literal('unsupported') }).strict(),
-]);
-const booleanField = z.union([
-  unavailableField,
-  z.object({ state: z.literal('value'), value: z.boolean() }).strict(),
-]);
-const numberField = z.union([
-  unavailableField,
-  z.object({ state: z.literal('value'), value: z.number().int().positive() }).strict(),
-]);
+import {
+  appConfigurationChangeShape,
+  appConfigurationFields,
+  appConfigurationReadShape,
+  type AppConfigurationField,
+} from './app-configuration-register.js';
+
 export const appConfigurationIdSchema = z
   .string()
   .regex(/^[1-9][0-9]*$/)
@@ -22,32 +17,24 @@ export const appConfigurationRecordSchema = z.object({
   version: z.string().nullable(),
   updatedAt: z.string().min(1),
 });
-export const appConfigurationFieldsSchema = z
-  .object({
-    alternativeLocation: booleanField,
-    tileTitleLines: numberField,
-  })
-  .strict();
+
+/** Projection of the fields the caller may read; every field is optional, unknown names fail. */
+export const appConfigurationFieldsSchema = z.object(appConfigurationReadShape).partial().strict();
+const choice = z.enum(['studio', 'mainserver']);
+const fieldName = z.enum(appConfigurationFields as [AppConfigurationField, ...AppConfigurationField[]]);
 const revisionSchema = z.string().min(1).max(256);
+/**
+ * Shape of a save request. Values are only type-checked here; bounds and formats of changed
+ * fields are checked by the register's save rules and answered with `invalid`.
+ */
 export const appConfigurationSaveSchema = z
   .object({
     id: appConfigurationIdSchema,
     baselineRevision: revisionSchema,
     baseline: appConfigurationFieldsSchema,
-    changes: z
-      .object({
-        alternativeLocation: z.boolean().nullable().optional(),
-        tileTitleLines: z.number().int().positive().nullable().optional(),
-      })
-      .strict(),
+    changes: z.object(appConfigurationChangeShape).strict(),
     reviewedRevision: revisionSchema.optional(),
-    choices: z
-      .object({
-        alternativeLocation: z.enum(['studio', 'mainserver']).optional(),
-        tileTitleLines: z.enum(['studio', 'mainserver']).optional(),
-      })
-      .strict()
-      .optional(),
+    choices: z.partialRecord(fieldName, choice).optional(),
   })
   .strict();
 
@@ -90,21 +77,39 @@ export const appConfigurationVariantCommandSchema = z.discriminatedUnion('operat
 export type AppConfigurationVariantCommand = z.infer<typeof appConfigurationVariantCommandSchema>;
 export type AppConfigurationVariantResult =
   | { status: 'created'; document: AppConfigurationDocument }
+  | { status: 'rejected'; reason: 'foreignDocument' }
   | { status: 'deleted' | 'exists' | 'stale' | 'missing' | 'unsupported' | 'unconfirmed' };
 
 export type AppConfigurationRecord = z.infer<typeof appConfigurationRecordSchema>;
 export type AppConfigurationFields = z.infer<typeof appConfigurationFieldsSchema>;
 export type AppConfigurationSave = z.infer<typeof appConfigurationSaveSchema>;
+export type AppConfigurationChange = NonNullable<AppConfigurationSave['changes'][AppConfigurationField]>;
 export type AppConfigurationDocument = AppConfigurationRecord & {
   revision: string;
   canCopy: boolean;
+  /** `null` when the file is not readable as configuration (wrong root, duplicate root key). */
   fields: AppConfigurationFields | null;
+};
+
+/** Reasons for `rejected`: errors that do not concern a value the editor entered. */
+export type AppConfigurationRejectReason =
+  | 'forbiddenField'
+  | 'foreignDocument'
+  | 'pluginInactive'
+  | 'belowMinAppVersion'
+  | 'checkFailed';
+export type AppConfigurationFieldError = {
+  field: AppConfigurationField;
+  /** `invalidValue` for a changed value outside the field's rules, else a combination rule. */
+  code: 'invalidValue' | 'addressNeedsNewSecret' | 'addressChanged' | 'secretUnreadable';
 };
 export type AppConfigurationSyncResult =
   | { status: 'saved'; document: AppConfigurationDocument }
   | {
       status: 'review';
       document: AppConfigurationDocument;
-      conflicts: (keyof AppConfigurationFields)[];
+      conflicts: AppConfigurationField[];
     }
+  | { status: 'rejected'; reason: AppConfigurationRejectReason }
+  | { status: 'invalid'; errors: AppConfigurationFieldError[] }
   | { status: 'unsupported' | 'unconfirmed' | 'missing' };

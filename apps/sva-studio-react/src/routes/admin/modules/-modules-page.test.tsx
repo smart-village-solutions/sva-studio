@@ -292,10 +292,15 @@ describe('ModulesPage', () => {
       expect(within(card!).getByText('Frag den Assistenten')).toBeTruthy();
       expect(within(card!).getAllByText('In Entwicklung')).toHaveLength(2);
       expect(within(card!).getAllByText('Aktiv').length).toBeGreaterThan(0);
-      fireEvent.click(within(card!).getByRole('button', { name: /Changelog für Häufige Fragen/i }));
+      const versionButton = within(card!).getByRole('button', { name: /Changelog für Häufige Fragen/i });
+      expect(versionButton.textContent).toMatch(/^\d+\.\d+\.\d+$/);
+      fireEvent.click(versionButton);
       const dialog = await screen.findByRole('dialog');
       expect((await within(dialog).findByText('FAQ', { selector: 'strong' })).textContent).toBe('FAQ');
-      expect(fetch).toHaveBeenCalledWith('/api/studio/plugin-changelog?pluginId=faq&version=0.0.2', expect.anything());
+      expect(fetch).toHaveBeenCalledWith(
+        `/api/studio/plugin-changelog?pluginId=faq&version=${versionButton.textContent}`,
+        expect.anything()
+      );
     } finally {
       vi.unstubAllGlobals();
     }

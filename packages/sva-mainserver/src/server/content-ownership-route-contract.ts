@@ -1,7 +1,19 @@
-import { resolveActorInfo, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import {
+  readConfiguredPluginTenantAccess,
+  resolveActorInfo,
+  type AuthenticatedRequestContext,
+} from '@sva/auth-runtime/server';
+
+import {
+  CONSTRUCTION_SITES_TYPE,
+  CONSTRUCTION_SITES_GENERIC_TYPE,
+} from './construction-sites-contract.js';
+import { errorJson } from './content-route-core.js';
+import { JOBS_TYPE } from './jobs-contract.js';
 
 import {
   resolveMainserverMutationActor,
+  resolveMainserverResourceAccess,
   type MainserverMutationActor,
 } from './mutation-principal.js';
 import type {
@@ -86,12 +98,23 @@ export type OwnershipTransferAudit = Readonly<{
   targetBindingVersion: string;
 }>;
 
+const ownershipModule = (contentType: ContentOwnershipRouteMatch['contentType']) => {
+  if (contentType === JOBS_TYPE) return 'jobs';
+  if (contentType === CONSTRUCTION_SITES_TYPE) return 'construction-sites';
+};
+
 export const resolveOwnershipRouteActor = async (
   request: Request,
-  ctx: AuthenticatedRequestContext
+  ctx: AuthenticatedRequestContext,
+  contentType: ContentOwnershipRouteMatch['contentType']
 ): Promise<MainserverMutationActor | Response> => {
   const resolution = await resolveActorInfo(request, ctx, { requireActorMembership: true });
   if ('error' in resolution) return resolution.error;
+  const moduleId = ownershipModule(contentType);
+  if (moduleId) {
+    const access = await readConfiguredPluginTenantAccess(resolution.actor.instanceId, moduleId);
+    if (!access.allowed) return errorJson(403, 'forbidden', 'forbidden');
+  }
   return resolveMainserverMutationActor({
     request,
     ctx,
@@ -139,18 +162,40 @@ export const loadOwnershipItem = async (
   }
 };
 
-/**
- * A GenericItem matches only the content type its generic type is registered to. Items on
- * dedicated routes (jobs, vouchers) never match: those types do not support transfer.
- */
+export const canReadOwnershipRecord = async (
+  route: SupportedContentOwnershipRouteMatch,
+  actor: MainserverMutationActor,
+  item: NonNullable<Awaited<ReturnType<typeof loadOwnershipItem>>>
+): Promise<boolean> => {
+  const moduleId = ownershipModule(route.contentType);
+  if (!moduleId) return true;
+  const action = `${moduleId}.read`;
+  const access = await resolveMainserverResourceAccess({
+    actor,
+    actions: [action],
+    contentType: route.contentType,
+    contentId: route.contentId,
+    item,
+    forceExactScopeActions: [action],
+  });
+  return access[action] === true;
+};
+
+/** Match the registered editorial type while keeping dedicated content off the generic fallback. */
 export const matchesOwnershipContentType = (
   route: Pick<SupportedContentOwnershipRouteMatch, 'contentType' | 'genericTypeOwnership'>,
   item: Awaited<ReturnType<typeof loadOwnershipItem>>
 ): boolean => {
   if (item === undefined) return false;
   if (!isSvaMainserverGenericItemProjectionContentType(route.contentType)) return true;
-  if (!('genericType' in item)) return true;
-  if (isDedicatedRouteGenericType(item.genericType)) return false;
+  if (!('genericType' in item)) return false;
+  if (
+    route.contentType === 'generic-items.generic-item' &&
+    (isDedicatedRouteGenericType(item.genericType) ||
+      item.genericType === CONSTRUCTION_SITES_GENERIC_TYPE)
+  ) {
+    return false;
+  }
   return (
     resolveGenericItemContentType(item.genericType, route.genericTypeOwnership) ===
     route.contentType

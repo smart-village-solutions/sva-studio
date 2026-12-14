@@ -6,11 +6,14 @@ export const invitationInstancesAdminDEResources = {
     'Keycloak erzeugt weiterhin den sicheren Passwortlink und versendet die E-Mail. Hier pflegen Sie nur den instanzbezogenen Text.',
   serverDescription:
     'Diese Vorlage gilt für alle Instanzen ohne eigenen Text. Keycloak erzeugt weiterhin den sicheren Passwortlink und versendet die E-Mail.',
+  keycloakDraftHint:
+    'Für den Versand gilt der Keycloak-Standard. Die Felder und die Vorschau zeigen einen Studio-Entwurf. Speichern aktiviert diesen Entwurf als eigene Vorlage.',
   source: 'Verwendete Vorlage: {{source}}',
   sources: {
     instance: 'Instanzvorlage',
     server: 'Servervorlage',
     sva_default: 'SVA-Standard',
+    keycloak: 'Keycloak-Standard',
   },
   tokens:
     'Erlaubte Platzhalter: {{tenantName}}, {{passwordSetupLink}}, {{tenantHomepageLink}}, {{linkExpiresIn}}. Der Passwortlink muss genau einmal im Nachrichtentext stehen.',
@@ -22,9 +25,10 @@ export const invitationInstancesAdminDEResources = {
   previewExpiry: '30 Minuten',
   save: 'Vorlage speichern',
   resetInstance: 'Servervorlage verwenden',
-  resetInstanceConfirm: 'Die Instanzvorlage entfernen und künftig die Servervorlage verwenden?',
-  resetServer: 'SVA-Standard verwenden',
-  resetServerConfirm: 'Die Servervorlage entfernen und künftig den SVA-Standard verwenden?',
+  resetInstanceConfirm:
+    'Die Instanzvorlage entfernen und künftig die Servervorlage oder den Keycloak-Standard verwenden?',
+  resetServer: 'Keycloak-Standard verwenden',
+  resetServerConfirm: 'Die Servervorlage entfernen und künftig den Keycloak-Standard verwenden?',
   saved: 'Im Studio gespeichert. Den Synchronisierungsstand zeigt der Keycloak-Abgleich.',
   saveConflict:
     'Die Vorlage wurde zwischenzeitlich geändert. Der aktuelle Stand wurde geladen; bitte prüfen Sie ihn und speichern Sie erneut.',

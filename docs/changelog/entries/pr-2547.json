@@ -1,0 +1,10 @@
+{
+  "prNumber": 2547,
+  "body": "Nach einer Fraktionsprüfung können Sie die Tourzuordnungen eines Abholpunkts direkt im bestehenden Editor bearbeiten. Dort sehen Sie die geprüfte Fraktion und die offenen Zeiträume. Im öffentlichen Abfallkalender sind vergangene Termine standardmäßig eingeklappt.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.8",
+      "body": "Öffnen Sie die Tourzuordnungen direkt aus einem Befund der Fraktionsprüfung. Der Editor zeigt die geprüfte Fraktion und die offenen Zeiträume. Bei der Rückkehr zur Prüfung bleiben die gewählten Kriterien erhalten."
+    }
+  }
+}

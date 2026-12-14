@@ -10,6 +10,7 @@ import type {
   WasteCollectionLocationSortDirection,
   WasteCollectionLocationSortMode,
 } from '@sva/waste-management-contracts';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 import type { WasteManagementSearchParams } from './search-params.js';
 import type { WasteLocationCoverageDataStatus } from './use-waste-master-data-state.js';
 
@@ -52,7 +53,6 @@ export type WasteMasterDataLocationsWorkspaceProps = {
   readonly onPageSizeChange: (pageSize: number) => void;
   readonly onToggleSelectAll: (checked: boolean) => void;
   readonly onToggleLocation: (locationId: string, checked: boolean) => void;
-  readonly onReplaceLocationSelection: (locationIds: readonly string[]) => void;
   readonly onOpenCreateRegion: () => void;
   readonly onOpenCreateCity: () => void;
   readonly onOpenCreateStreet: () => void;
@@ -65,8 +65,11 @@ export type WasteMasterDataLocationsWorkspaceProps = {
   readonly onCopyLocation: (location: WasteCollectionLocationRecord) => void;
   readonly onDeleteLocation: (location: WasteCollectionLocationRecord) => Promise<void>;
   readonly onDeleteLocations: (locationIds: readonly string[]) => Promise<void>;
-  readonly onOpenEditLocation: (location: WasteCollectionLocationRecord) => void;
+  readonly onOpenEditLocation: (
+    location: WasteCollectionLocationRecord,
+    coverage?: CoverageAssignment
+  ) => void;
   readonly onOpenEditTour?: (tourId: string) => void;
-  readonly onOpenBulkAssignments: () => void;
+  readonly onOpenBulkAssignments: (coverageAssignment?: CoverageAssignment) => void;
   readonly getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 };

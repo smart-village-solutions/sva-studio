@@ -63,7 +63,7 @@ Der Server MUST je Request die erlaubten Felder bestimmen: Plugin für den Manda
 
 ### Requirement: Zugriff nur auf Dateien des eigenen Dokumenttyps
 
-Variantenliste und Lesen nach ID MUST nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Von einem Leitdokument ohne lesbares Feld MUST er nur Versionsbereiche und abgeleitete Werte liefern. Diese Einschränkung MUST nur für Modulseiten gelten: Die Seite „App-Konfiguration“ MUST Nutzern mit `integration.manage` weiter alle JSON-Dateien des Mandanten mit ihren Varianten zeigen.
+Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Von einem Leitdokument ohne lesbares Feld MUST er nur Versionsbereiche und abgeleitete Werte liefern. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
 
 #### Scenario: ID einer fremden Datei
 
@@ -77,11 +77,11 @@ Variantenliste und Lesen nach ID MUST nur Dateien mit exakt dem Namen eines Doku
 - **WHEN** ein Request für das Folgedokument die ID einer anderen Variante nennt
 - **THEN** lehnt der Server den Request ab und schreibt nichts
 
-#### Scenario: Variantenverwaltung zeigt alle Dateien
+#### Scenario: App-Konfiguration zeigt alle Dateien
 
-- **GIVEN** ein Nutzer hat `integration.manage`
+- **GIVEN** ein Nutzer hat `application-workspace.settings.read`
 - **WHEN** er die Seite „App-Konfiguration“ öffnet
-- **THEN** sieht er alle JSON-Dateien des Mandanten mit ihren Varianten, nicht nur `globalSettings`
+- **THEN** listet sie alle JSON-Dateien des Mandanten, auch solche ohne registrierten Dokumenttyp
 
 ### Requirement: Module mit dem Leserecht eines Moduls erreichbar
 

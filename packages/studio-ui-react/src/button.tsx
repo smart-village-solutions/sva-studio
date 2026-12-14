@@ -199,7 +199,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         {...props}
         aria-busy={loading || undefined}
-        aria-disabled={disabledAsChild ? true : undefined}
+        // A caller may keep a busy button focusable with aria-disabled instead of disabled.
+        aria-disabled={disabledAsChild ? true : props['aria-disabled']}
         className={cn(buttonVariants({ variant, size, className }))}
         data-loading={loading || undefined}
         disabled={asChild ? undefined : isDisabled}

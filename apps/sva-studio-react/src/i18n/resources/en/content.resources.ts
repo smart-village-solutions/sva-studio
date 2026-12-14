@@ -1,5 +1,6 @@
 import { contentENErrors } from './content.errors.partial.resources.js';
 
+import { contentENSync } from './content.sync.partial.resources.js';
 export const contentENResources = {
   leaveGuard: {
     save: 'Save and continue',
@@ -340,19 +341,7 @@ export const contentENResources = {
       'Instance: {{instance}}\nFunction/content type: {{contentType}}\nRecorded (UTC): {{time}}\nSource: {{source}}\nError code: {{code}}\nRecovery reason: {{reason}}\nOutcome: {{outcome}}\nOriginal request ID: {{requestId}}\nRecovery request ID: {{recoveryRequestId}}',
     copyFailure: 'Copying was unavailable. Select the text in the field and copy it manually.',
   },
-  sync: {
-    refresh: 'Refresh',
-    refreshing: 'Refreshing ...',
-    running: 'Mainserver content is currently synchronizing in the background.',
-    partial:
-      'This list is incomplete. Sorting, filters, and counts apply only to content already available locally.',
-    runningWithSnapshot:
-      'Mainserver content is currently synchronizing in the background. The last successful snapshot from {{value}} is still shown.',
-    stale:
-      'The displayed Mainserver content comes from the last successful sync at {{value}}. A background refresh was started.',
-    staleWithError:
-      'The displayed Mainserver content comes from the last successful sync at {{value}}. The last background refresh reported {{errorCode}}.',
-  },
+  sync: contentENSync,
   diagnostics: {
     title: 'Mainserver authoring diagnostics',
     description:

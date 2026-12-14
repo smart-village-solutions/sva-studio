@@ -316,7 +316,7 @@ describe('content projection mutation recovery and audit', () => {
       expect.objectContaining({
         last_succeeded_at: staleSucceededAt,
         last_failed_at: expect.any(String),
-        last_error_message: 'detail failed',
+        last_error_message: 'Mainserver-Mutationsprojektion konnte nicht nachgeladen werden.',
       })
     );
 
@@ -382,7 +382,7 @@ describe('content projection mutation recovery and audit', () => {
         page: 1,
         page_size: 100,
         refresh_trigger: 'reconciliation',
-        projection_scope_key: 'de-musterhausen::account-1::org-1::events.event-record',
+        refresh_run_id: expect.any(String),
       })
     );
     expect(state.loggerWarn).toHaveBeenCalledWith(
@@ -392,8 +392,8 @@ describe('content projection mutation recovery and audit', () => {
         entity_id: 'poi-log-1',
         operation: 'update',
         refresh_trigger: 'mutation_follow_up',
-        projection_scope_key:
-          'de-musterhausen::account-1::org-1::organization::poi.point-of-interest',
+        acting_principal_type: 'organization',
+        refresh_run_id: expect.any(String),
       })
     );
   });

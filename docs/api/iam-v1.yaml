@@ -1738,6 +1738,12 @@ paths:
           description: >
             Inhaltsliste inklusive optionaler Projektions-Metadaten für Mainserver-Typen,
             zum Beispiel Freshness-, Fehler- und Laufstatus des Hintergrund-Syncs.
+            Beim laufenden Erstabgleich meldet auch ein typgefilterter Abruf einen
+            vorläufig leeren Stand mit availableCount 0 und isTotalFinal false.
+            Bei einem unvollständig beendeten Lauf enthalten die Typzustände den
+            Abschlussgrund, und totalCount fehlt.
+            Sofern eine Lauf-ID gespeichert ist, enthält der jeweilige Typzustand
+            refreshRunId zur Korrelation mit der Betriebsdiagnose.
             Bei selection=all liefert data je Treffer ausschließlich id, contentType, title,
             historyRef und gegebenenfalls credentialSource.
         '409':
@@ -1747,8 +1753,8 @@ paths:
             Limit für einen angefragten Inhaltstyp erreicht ist.
         '503':
           description: >
-            Kein verwertbarer Snapshot für mindestens einen angefragten Mainserver-Typ
-            vorhanden oder harter Listenfehler im Host.
+            Der angefragte Mainserver-Typ ist fehlgeschlagen und hat keinen lesbaren
+            Snapshot, oder die Listenabfrage ist im Host fehlgeschlagen.
     post:
       summary: Inhalt anlegen
       parameters:
@@ -1801,8 +1807,10 @@ paths:
       responses:
         '200':
           description: >
-            Refresh-Vertrag mit stabilem Statuswert `accepted`, `already_running`,
-            `completed` oder `failed`.
+            Der Standardaufruf bestätigt die lokal registrierte Arbeit mit `accepted`
+            oder `already_running`, ohne auf Mainserver-Seiten zu warten.
+            `completed` kann einen bereits aktuellen Stand bestätigen. `failed`
+            meldet einen Fehler. Im Rollback-Modus wartet der Aufruf das Laufende ab.
   /api/v1/iam/contents/{contentId}:
     get:
       summary: Inhaltsdetail
@@ -2044,7 +2052,7 @@ paths:
                 template:
                   type: object
                   nullable: true
-                  description: Bei save erforderlich. null entfernt den Instanz-Override und verwendet wieder die aktuelle allgemeine Vorlage (beziehungsweise deren eingebauten Fallback). Einladung enthält zusätzlich revision und beide Linkbeschriftungen.
+                  description: Bei save erforderlich. null entfernt den Instanz-Override. Fehlt auch die allgemeine Vorlage, gelten bei Einladungen die Texte des aktiven Keycloak-Themes und bei Bestätigungen der eingebaute SVA-Standard. Einladung enthält zusätzlich revision und beide Linkbeschriftungen.
                   required: [subject, body]
                   properties:
                     subject: { type: string, maxLength: 200 }
@@ -2107,6 +2115,7 @@ paths:
       responses: { default: { description: 'Antwort des Endpunkts.' } }
     patch:
       summary: Zentrale Kontoeinladungsvorlage ändern
+      description: Ein Reset entfernt die zentrale Vorlage. Instanzen mit eigener Vorlage verwenden diese weiter. Instanzen ohne eigene Vorlage erhalten wieder die Einladungstexte des aktiven Keycloak-Themes.
       responses: { default: { description: 'Antwort des Endpunkts.' } }
   /api/v1/iam/contents/{contentId}/transfer-ownership:
     parameters: [{ name: contentId, in: path, required: true, schema: { type: string } }]

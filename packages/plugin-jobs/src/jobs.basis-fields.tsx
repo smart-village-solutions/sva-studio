@@ -77,7 +77,7 @@ function identityFields(
   const obsolete =
     draft.employmentType && !categories.some((item) => item.name === draft.employmentType);
   return (
-    <StudioDetailCard title={pt('tabs.basis')}>
+    <StudioDetailCard title={pt('fields.title')}>
       <TextField
         path="title"
         label={pt('fields.title')}

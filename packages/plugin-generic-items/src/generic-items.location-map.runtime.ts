@@ -8,6 +8,7 @@ export type GenericItemsLocationMapRuntimeLoaderDependencies = {
   readonly hasWindow: () => boolean;
   readonly loadCss: () => Promise<unknown>;
   readonly loadRuntime: () => Promise<GenericItemsMapLibreModule>;
+  readonly loadWorkerUrl: () => Promise<string>;
 };
 
 const retryableImport = <T>(load: () => Promise<T>, clear: () => void): Promise<T> =>
@@ -17,7 +18,7 @@ const retryableImport = <T>(load: () => Promise<T>, clear: () => void): Promise<
   });
 
 export const createGenericItemsLocationMapRuntimeLoader = (
-  dependencies: GenericItemsLocationMapRuntimeLoaderDependencies,
+  dependencies: GenericItemsLocationMapRuntimeLoaderDependencies
 ): (() => Promise<GenericItemsMapLibreModule>) => {
   let runtimePromise: Promise<GenericItemsMapLibreModule> | null = null;
   let cssPromise: Promise<unknown> | null = null;
@@ -27,14 +28,22 @@ export const createGenericItemsLocationMapRuntimeLoader = (
       throw new Error('map_runtime_unavailable');
     }
 
-    const currentCssPromise =
-      cssPromise ??= retryableImport(dependencies.loadCss, () => {
-        cssPromise = null;
-      });
-    const currentRuntimePromise =
-      runtimePromise ??= retryableImport(dependencies.loadRuntime, () => {
+    const currentCssPromise = (cssPromise ??= retryableImport(dependencies.loadCss, () => {
+      cssPromise = null;
+    }));
+    const currentRuntimePromise = (runtimePromise ??= retryableImport(
+      async () => {
+        const [runtime, workerUrl] = await Promise.all([
+          dependencies.loadRuntime(),
+          dependencies.loadWorkerUrl(),
+        ]);
+        runtime.setWorkerUrl(workerUrl);
+        return runtime;
+      },
+      () => {
         runtimePromise = null;
-      });
+      }
+    ));
 
     const [, runtime] = await Promise.all([currentCssPromise, currentRuntimePromise]);
     return runtime;
@@ -45,4 +54,6 @@ export const loadGenericItemsLocationMapRuntime = createGenericItemsLocationMapR
   hasWindow: () => typeof window !== 'undefined',
   loadCss: () => import('maplibre-gl/dist/maplibre-gl.css'),
   loadRuntime: () => import('maplibre-gl'),
+  loadWorkerUrl: () =>
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url').then((module) => module.default),
 });

@@ -29,6 +29,11 @@ export const wasteManagementPluginTranslationsENSettings =
       disruptionAllLocationsEnabled: 'Enable notices for all streets',
     },
     meta: {
+      provisioningStatus_not_configured: 'Not configured',
+      provisioningStatus_provisioning: 'Provisioning',
+      provisioningStatus_ready: 'Ready',
+      provisioningStatus_failed: 'Failed',
+      provisioningStatus_disabled: 'Disabled',
       visibleStatus: 'Status: {{value}}',
       databaseUrlConfigured: 'Database URL configured: {{value}}',
       serviceRoleKeyConfigured: 'Service key configured: {{value}}',

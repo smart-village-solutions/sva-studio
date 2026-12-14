@@ -63,6 +63,9 @@
   --color-status-warning-foreground: rgb(var(--status-warning-foreground));
   --color-status-error: rgb(var(--status-error));
   --color-status-error-foreground: rgb(var(--status-error-foreground));
+  /* Info notices and selected surfaces share the selection colours of each theme. */
+  --color-status-info: rgb(var(--sidebar-accent));
+  --color-status-info-foreground: rgb(var(--sidebar-accent-foreground));
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;

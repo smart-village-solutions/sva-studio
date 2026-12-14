@@ -26,7 +26,7 @@ Jede Modul-Spec hat diese Lücken einzeln übernommen. Dieser Change legt die Re
 - Fehlende Datei: nur Hinweis, das Studio legt keine Datei an (Entscheidung Carsten, 08.12.2026).
 - Für Allgemein und Design (Carsten, 09.12.2026): `alternativeLocation` und `tileTitleLines` ziehen in deren Plugins; Mindest-App-Version je Wert einer Auswahl; mehrere Dokumente mit einem Speichern; Feldart „Objekt-Schalter“, die sich nicht ausschalten lässt, wenn unbekannte Angaben verloren gingen.
 - Für Navigation (Carsten, 09.12.2026): Leitdokument ohne lesbares Feld liefert nur Versionsbereiche; abgeleitete Werte aus dem Leitdokument ohne dessen Rohinhalt.
-- Klarstellung: Die Bindung der Variantenliste an den Dokumenttyp gilt nur für Modulseiten; „App-Konfiguration“ zeigt mit `integration.manage` weiter alle JSON-Dateien.
+- Klarstellung: Die Bindung der Variantenliste an den Dokumenttyp gilt nur für Modulseiten; „App-Konfiguration“ zeigt mit `application-workspace.settings.read` weiter alle JSON-Dateien; Kopieren und Löschen bleiben bei `integration.manage`.
 - ADR für das Rechtemuster `<plugin>.appConfiguration.read` / `.update`.
 
 ## Nicht-Ziele

@@ -1,5 +1,6 @@
 import { IconChevronRight as ChevronRight } from '@tabler/icons-react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
+import { readStudioContentListReturn } from '@sva/studio-ui-react';
 
 import { t } from '../i18n';
 import { resolveBreadcrumbItems } from '../lib/breadcrumbs';
@@ -10,21 +11,28 @@ type AppBreadcrumbsProps = Readonly<{
 
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   const items = resolveBreadcrumbItems(pathname);
+  const origin = readStudioContentListReturn(useLocation().state);
 
   return (
     <nav aria-label={t('shell.breadcrumbs.ariaLabel')}>
       <ol className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
+          const returnsToStaticPages = item.href === '/admin/static-pages';
+          const contentListReturn = item.href === '/admin/content' ? origin : undefined;
 
           return (
             <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-2">
-              {index > 0 ? (
-                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : null}
+              {index > 0 ? <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
               {item.href && !isLast ? (
                 <Link
                   to={item.href}
+                  search={returnsToStaticPages ? true : (contentListReturn?.search ?? item.search)}
+                  state={
+                    returnsToStaticPages
+                      ? (previous) => previous
+                      : (previous) => ({ ...previous, contentListReturn })
+                  }
                   className="animate-breadcrumb-slide min-w-0 break-words transition-colors duration-200 hover:text-foreground"
                 >
                   {item.label}

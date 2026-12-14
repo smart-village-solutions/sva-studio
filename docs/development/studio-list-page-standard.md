@@ -25,13 +25,25 @@ Listen- und Tabellen-Seiten folgen einer festen Hierarchie. Das Ziel ist, dass N
 4. optionale Primäraktion auf Seitenkopfebene
 5. optionale primäre Tab-Navigation für gleichrangige Fachbereiche
 6. aktives Tabpanel oder direkter Listenbereich
-7. Bereichsüberschrift als `H2` im aktiven Arbeitsbereich
-8. kurze Bereichsbeschreibung
-9. Toolbar oder Action-Bar des Listenbereichs
+7. Bereichsüberschrift als `H2` im aktiven Tabpanel oder eigenständig benannten Arbeitsbereich
+8. kurze Bereichsbeschreibung zur `H2`
+9. Toolbar oder Action-Bar, wenn der Listenbereich Aktionen oder Steuerung anbietet
 10. Tabelle oder Liste
 11. Pagination mit Ergebniskontext und Page-Size-Auswahl
 
-Wenn eine Seite keine Tabs benötigt, entfällt nur der Schritt zwischen Seitenkopf und Arbeitsbereich. Die restliche Struktur bleibt gleich.
+Bei einer Seite mit genau einer Liste entfallen Tabs. Der Seitenkopf kann auch den direkten Listenbereich einordnen, wenn Seitentitel und Beschreibung bereits dieselben Informationen vermitteln.
+
+## Flächen der Listenarbeitsfläche
+
+| Fläche | Wann sie vorgesehen ist | Aufgabe |
+| --- | --- | --- |
+| Arbeitsbereichskopf | Für jedes Listen-Tabpanel und für eigenständig benannte Arbeitsbereiche | Die aktuelle Liste mit Überschrift und Beschreibung einordnen. Auf einer Seite mit genau einer Liste kann der Seitenkopf diese Einordnung übernehmen. |
+| Aktionsleiste | Oberhalb der Datensätze, sobald der Bereich eine Listenaktion oder Steuerung anbietet | Links auf die Auswahl wirken, in der Mitte Suche und Filter bedienen, rechts Datensätze anlegen oder hinzufügen. |
+| Ergebnisfläche | Für jede Liste | Datensätze und den Einstieg in deren Detailansichten zeigen. Dieselbe Fläche trägt den Ladezustand, die leere Liste, den Zustand ohne Filtertreffer oder den Ladefehler. |
+| Ergebnisabschluss | Unterhalb der Ergebnisfläche | Umfang der Ergebnisse sichtbar machen und über Seitengröße und Seitennavigation durch die Ergebnisse führen. |
+| Zeilenaktionen | Wenn Aktionen für einen einzelnen Datensatz verfügbar sind | Wiederkehrende datensatzbezogene Aktionen am jeweiligen Eintrag anbieten. Die fachliche Hauptspalte führt zur Detailseite. |
+
+Der [Flächenstandard für Übersichts- und Detailseiten](./studio-uebersichts-und-detailseiten-standard.md#flächen-und-ihre-aufgaben) beschreibt den gemeinsamen Rahmen für Shell, Seitenkopf und Navigation.
 
 ## Referenzmuster für Plugin-Workspaces
 
@@ -74,7 +86,7 @@ Jedes Tabpanel ist ein vollständiger Arbeitsbereich mit eigener interner Inform
 4. Tabelle oder Liste
 5. tab-spezifische Pagination
 
-Das Tabpanel darf nicht direkt mit einer Tabelle beginnen. Nutzerinnen und Nutzer müssen vor der ersten Interaktion erkennen können, in welchem Teilbereich sie sich befinden und was dort gepflegt wird.
+Der Tab benennt den Bereich in der Navigation. Die `H2` benennt den aktiven Arbeitsbereich im zugeordneten Panel und steht mit seiner Beschreibung vor der Aktionsleiste. Lokale Listenaktionen wie `Aktualisieren` stehen bei den Filtern im Panel, wenn sie den aktiven Bereich betreffen. Das gilt auch für Listen ohne Erstellungsaktion, etwa die Job-Übersicht im Monitoring.
 
 ### Tab-Headline und Tab-Beschreibung
 
@@ -90,13 +102,13 @@ Die Bereichsbeschreibung ist knapp zu halten. Sie ersetzt keine Inline-Hilfen un
 
 ### Action-Bar oberhalb der Tabelle
 
-Oberhalb jeder Tabelle liegt eine einheitliche Action-Bar. Für andere Plugins ist folgendes Drei-Zonen-Muster verbindlich:
+Wenn eine Tabelle Aktionen oder Listensteuerung anbietet, liegt ihre Action-Bar oberhalb der Tabelle. Für die Action-Bar gilt das gemeinsame Drei-Zonen-Muster:
 
 1. links: Bulk-Aktionen
 2. Mitte: Filter, Suche und sekundäre Workspace-Steuerung
 3. rechts: Primäraktion
 
-Dieses Muster gilt auch dann, wenn einzelne Zonen im ersten Schritt noch leer bleiben. Leerzustände werden layoutstabil behandelt; Zonen dürfen nicht je nach Seite die Position wechseln.
+Die Zuordnung der Aktionen zu den drei Zonen bleibt über Filter- und Auswahlzustände hinweg stabil. Auf schmalen Flächen dürfen Zonen oder Gruppen umbrechen. Die visuelle Reihenfolge folgt der Lesereihenfolge. Leere Zonen benötigen weder Platzhalter noch Bedienelemente.
 
 ### Bulk-Aktionen
 
@@ -108,6 +120,18 @@ Regeln:
 - Sie sind deaktiviert oder verborgen, solange keine Auswahl existiert.
 - Destruktive Bulk-Aktionen werden eindeutig benannt, zum Beispiel `Markierte löschen`.
 - Bulk-Aktionen dürfen keine globalen Seitenaktionen verdrängen.
+- Vor der Ausführung ist erkennbar, wie viele Datensätze betroffen sind und ob die Auswahl über mehrere Seiten reicht. Im Abfallmodul umfasst `Alle auswählen` bereits alle Treffer des aktiven Filters über alle Seiten.
+- Wenn eine Tabelle sowohl die aktuelle Seite als auch alle gefilterten Treffer auswählen kann, benennt sie beide Umfänge eindeutig. Bei einem Teilerfolg ist erkennbar, welche Datensätze verarbeitet wurden und welche noch Aufmerksamkeit brauchen. Bei einem Sammelimport sind das zum Beispiel die übernommenen und die fehlerhaften Einträge.
+
+#### Mehrere Datensätze bearbeiten
+
+Dieses Pattern passt, wenn dieselbe Aktion für mehrere ausgewählte Datensätze ausgeführt werden soll. Ein Beispiel ist die Auswahl mehrerer gefilterter Einträge im Abfallmodul.
+
+1. Die Nutzerin oder der Nutzer grenzt die Liste ein und wählt einzelne Zeilen, die aktuelle Seite oder alle gefilterten Treffer aus, soweit die Liste diese Umfänge anbietet. Im Abfallmodul umfasst `Alle auswählen` die Treffer über alle Seiten und erhält bereits markierte Einträge außerhalb des aktiven Filters.
+2. Die Aktionsleiste zeigt die Gesamtzahl der ausgewählten Datensätze und den Umfang der Auswahl, auch wenn markierte Einträge gerade ausgefiltert oder auf einer anderen Seite sind. Vor einer destruktiven Aktion nennt die Bestätigung die Anzahl und die konkrete Folge.
+3. Nach der Ausführung zeigt Studio das Ergebnis. Bei einem Teilerfolg ist erkennbar, welche Einträge verarbeitet wurden und welche noch Aufmerksamkeit brauchen. Eine Wiederholung bezieht sich auf die offenen Einträge, sofern die Aktion das sicher unterstützt.
+
+Wird die Bestätigung abgebrochen, bleibt die Auswahl zur weiteren Bearbeitung erhalten.
 
 ### Filter und Suche
 
@@ -116,6 +140,8 @@ Filter, Suche und ähnliche Workspace-Steuerungen gehören in die mittlere Zone 
 Regeln:
 
 - Filterzustände werden über typisierte Search-Params modelliert, wenn sie teilbar oder testrelevant sind.
+- Suche, Filter, Sortierung und Seite werden pro Bereich und Reiter gehalten und bei der Rückkehr zur Tabelle wiederhergestellt. Aktive Filter sind sichtbar und lassen sich im aktuellen Reiter zurücksetzen. Sensible Suchwerte wie die exakte Abo-E-Mail-Adresse bleiben außerhalb der URL und des persistenten Browserzustands. [Datenschutzvorgabe für die Abo-Suche](../../openspec/changes/protect-waste-email-subscription-addresses/specs/waste-management/spec.md#scenario-suchanfrage-und-antwort-schützen-die-adresse)
+- Ist die zuvor geöffnete Zeile bei der Rückkehr noch sichtbar, kehrt der Tastaturfokus zum Datensatzlink zurück.
 - Suchfelder, Statusfilter, Ansichtsumschalter und Facetten gehören nicht in den Seitenkopf.
 - Wenn ein Workspace aktuell keine Filter anbietet, bleibt die mittlere Zone dennoch als vorgesehener Slot Teil des Standards.
 
@@ -144,6 +170,7 @@ Regeln:
 - Die erste fachliche Hauptspalte trägt den wichtigsten Identitätswert.
 - Status wird konsistent über Badge, Switch oder vergleichbare Standardmuster dargestellt.
 - Zeilenaktionen bleiben sekundär gegenüber der Hauptnavigation und der Primäraktion des Workspaces.
+- Häufig benötigte Zeilenaktionen bleiben direkt erreichbar. Seltenere Aktionen können im Aktionsmenü stehen. Untermenüs, Dialoge und Detailseiten bieten einen klaren Rückweg in den bisherigen Tabellenkontext. Beim Schließen eines Menüs oder Dialogs kehrt der Fokus zum Auslöser zurück, sofern er noch verfügbar ist.
 
 ### Tabellenbeschreibung und Caption
 
@@ -166,7 +193,12 @@ Regeln:
 
 - Pagination gehört immer unter die Tabelle und nie in den Seitenkopf.
 - Page-Size, Seite und Sortierung sind bei Reload wiederherstellbar.
-- Die Ergebnisanzeige ist Teil des Musters und darf nicht entfallen, nur weil aktuell wenige Einträge vorhanden sind.
+- Die Ergebnisanzeige ist Teil des Musters. Auch bei einer einzelnen Seite bleiben Seitengröße und Ergebniskontext an derselben Stelle erreichbar. Vor und Zurück zeigen ihre jeweilige Verfügbarkeit.
+
+### Laden, leere Trefferlisten und Fehler
+
+- Suche, Filter und Seitennavigation behalten beim Nachladen ihren Platz. Der Tastaturfokus bleibt am ausgelösten Bedienelement, solange es verfügbar ist.
+- `Noch keine Einträge`, `Keine Treffer für diese Filter` und `Laden fehlgeschlagen` erhalten jeweils eine eigene Rückmeldung. Wo sinnvoll folgt eine passende Aktion wie `Anlegen`, `Filter zurücksetzen` oder `Erneut versuchen`.
 
 ## Muster für andere Plugin-Seiten
 
@@ -177,7 +209,7 @@ Wenn andere Plugin-Seiten auf dieses Muster gebracht werden, ist die Zielstruktu
 3. ein globaler Beschreibungssatz
 4. primäre Bereichs-Tabs, falls mehrere gleichrangige Workspaces existieren
 5. pro aktivem Tabpanel eine `H2` plus Bereichsbeschreibung
-6. pro Tabpanel genau ein konsistenter Listen- oder Arbeitsflächenkopf
+6. pro Listenbereich mit Aktionen oder Steuerung genau eine konsistente Aktionsleiste
 7. tab-spezifische Primäraktion im Workspace
 8. Tabelle oder Liste
 9. Pagination und Ergebniskontext

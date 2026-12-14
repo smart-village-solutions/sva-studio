@@ -1,6 +1,5 @@
 import { t } from '../i18n';
 import type { BreadcrumbItem } from './breadcrumbs';
-
 const overviewBreadcrumb = (): BreadcrumbItem => ({
   href: '/',
   label: t('shell.sidebar.overview'),
@@ -12,11 +11,25 @@ const mobileAppBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
   { label },
 ];
 
-const contentEditorBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
+const modulesLabel = () => t('interfaces.appConfiguration.modules.navigation');
+
+const contentEditorBreadcrumbs = (
+  label: string,
+  list?: Pick<BreadcrumbItem, 'label' | 'search'>
+): readonly BreadcrumbItem[] => [
   overviewBreadcrumb(),
-  { href: '/admin/content', label: t('content.page.title') },
+  { href: '/admin/content', ...(list ?? { label: t('content.page.title') }) },
   { label },
 ];
+
+const jobsBreadcrumb = () => ({
+  label: t('jobs.list.title'),
+  search: { type: 'jobs.job', page: 1 } as const,
+});
+const constructionSitesBreadcrumb = () => ({
+  label: t('construction-sites.list.title'),
+  search: { type: 'construction-sites.construction-site', page: 1 } as const,
+});
 
 export const breadcrumbRoutes: ReadonlyArray<
   Readonly<{
@@ -63,23 +76,35 @@ export const breadcrumbRoutes: ReadonlyArray<
   },
   {
     pattern: /^\/admin\/content\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('content.typePicker.title') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('content.typePicker.title')),
   },
   {
     pattern: /^\/admin\/content\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('content.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('content.editor.editTitle')),
   },
   {
     pattern: /^\/admin\/content$/,
     build: () => [overviewBreadcrumb(), { label: t('content.page.title') }],
+  },
+  {
+    pattern: /^\/admin\/static-pages$/,
+    build: () => [overviewBreadcrumb(), { label: t('static-pages.navigation.title') }],
+  },
+  {
+    pattern: /^\/admin\/static-pages\/new$/,
+    build: () => [
+      overviewBreadcrumb(),
+      { href: '/admin/static-pages', label: t('static-pages.navigation.title') },
+      { label: t('static-pages.actions.create') },
+    ],
+  },
+  {
+    pattern: /^\/admin\/static-pages\/[^/]+$/,
+    build: () => [
+      overviewBreadcrumb(),
+      { href: '/admin/static-pages', label: t('static-pages.navigation.title') },
+      { label: t('static-pages.actions.edit') },
+    ],
   },
   {
     pattern: /^\/admin\/news\/new$/,
@@ -114,101 +139,59 @@ export const breadcrumbRoutes: ReadonlyArray<
     build: () => contentEditorBreadcrumbs(t('tours.edit')),
   },
   {
+    pattern: /^\/admin\/jobs\/new$/,
+    build: () => contentEditorBreadcrumbs(t('jobs.editor.create'), jobsBreadcrumb()),
+  },
+  {
+    pattern: /^\/admin\/jobs\/[^/]+$/,
+    build: () => contentEditorBreadcrumbs(t('jobs.editor.edit'), jobsBreadcrumb()),
+  },
+  {
+    pattern: /^\/admin\/construction-sites\/new$/,
+    build: () =>
+      contentEditorBreadcrumbs(
+        t('construction-sites.editor.create'),
+        constructionSitesBreadcrumb()
+      ),
+  },
+  {
+    pattern: /^\/admin\/construction-sites\/[^/]+$/,
+    build: () =>
+      contentEditorBreadcrumbs(t('construction-sites.editor.edit'), constructionSitesBreadcrumb()),
+  },
+  {
     pattern: /^\/admin\/generic-items\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('genericItems.editor.createTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('genericItems.editor.createTitle')),
   },
   {
     pattern: /^\/admin\/generic-items\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('genericItems.editor.editTitle') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('genericItems.editor.editTitle')),
   },
   {
     pattern: /^\/admin\/vouchers\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('vouchers.editor.create') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('vouchers.editor.create')),
   },
   {
     pattern: /^\/admin\/vouchers\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('vouchers.editor.edit') },
-    ],
+    build: () => contentEditorBreadcrumbs(t('vouchers.editor.edit')),
   },
-  {
-    pattern: /^\/admin\/faq\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('faq.editor.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/faq\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('faq.editor.editTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/cockpit-cards\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('cockpit-cards.editor.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/cockpit-cards\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('cockpit-cards.editor.editTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/projects\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('projects.editor.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/projects\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('projects.editor.editTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/surveys\/new$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('surveys.pages.createTitle') },
-    ],
-  },
-  {
-    pattern: /^\/admin\/surveys\/[^/]+$/,
-    build: () => [
-      overviewBreadcrumb(),
-      { href: '/admin/content', label: t('content.page.title') },
-      { label: t('surveys.pages.editTitle') },
-    ],
-  },
+  ...(
+    [
+      ['faq', 'faq.editor.createTitle', 'faq.editor.editTitle'],
+      ['cockpit-cards', 'cockpit-cards.editor.createTitle', 'cockpit-cards.editor.editTitle'],
+      ['projects', 'projects.editor.createTitle', 'projects.editor.editTitle'],
+      ['surveys', 'surveys.pages.createTitle', 'surveys.pages.editTitle'],
+    ] as const
+  ).flatMap(([path, createKey, editKey]) => [
+    {
+      pattern: new RegExp(`^/admin/${path}/new$`),
+      build: () => contentEditorBreadcrumbs(t(createKey)),
+    },
+    {
+      pattern: new RegExp(`^/admin/${path}/[^/]+$`),
+      build: () => contentEditorBreadcrumbs(t(editKey)),
+    },
+  ]),
   {
     pattern: /^\/admin\/app-translations$/,
     build: () => mobileAppBreadcrumbs(t('appTranslations.ui.standardsTitle')),
@@ -221,6 +204,19 @@ export const breadcrumbRoutes: ReadonlyArray<
     pattern: /^\/app-configuration$/,
     build: () => mobileAppBreadcrumbs(t('interfaces.appConfiguration.title')),
   },
+  {
+    pattern: /^\/app-configuration\/modules$/,
+    build: () => mobileAppBreadcrumbs(modulesLabel()),
+  },
+  // Pages under App › Module, each titled by `interfaces.appConfiguration.<id>.title`.
+  ...(['weather', 'places'] as const).map((moduleId) => ({
+    pattern: new RegExp(`^/app-configuration/modules/${moduleId}$`),
+    build: () => [
+      ...mobileAppBreadcrumbs(modulesLabel()).slice(0, -1),
+      { href: '/app-configuration/modules', label: modulesLabel() },
+      { label: t(`interfaces.appConfiguration.${moduleId}.title`) },
+    ],
+  })),
   {
     pattern: /^\/admin\/languages$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.languages') }],
@@ -250,6 +246,14 @@ export const breadcrumbRoutes: ReadonlyArray<
     ],
   },
   {
+    pattern: /^\/admin\/users\/authentication-policy$/,
+    build: () => [
+      overviewBreadcrumb(),
+      { href: '/admin/users', label: t('shell.sidebar.userManagement') },
+      { label: t('shell.sidebar.loginMfa') },
+    ],
+  },
+  {
     pattern: /^\/admin\/users\/[^/]+$/,
     build: () => [
       overviewBreadcrumb(),
@@ -260,10 +264,6 @@ export const breadcrumbRoutes: ReadonlyArray<
   {
     pattern: /^\/admin\/users$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.userManagement') }],
-  },
-  {
-    pattern: /^\/admin\/organizations$/,
-    build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.organizationManagement') }],
   },
   {
     pattern: /^\/admin\/roles\/[^/]+$/,
@@ -277,14 +277,29 @@ export const breadcrumbRoutes: ReadonlyArray<
     pattern: /^\/admin\/roles$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.roleManagement') }],
   },
-  {
-    pattern: /^\/admin\/groups$/,
-    build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.groupManagement') }],
-  },
-  {
-    pattern: /^\/admin\/legal-texts$/,
-    build: () => [overviewBreadcrumb(), { label: t('admin.legalTexts.page.title') }],
-  },
+  ...(
+    [
+      [
+        'organizations',
+        'shell.sidebar.organizationManagement',
+        'admin.organizations.editDialog.title',
+      ],
+      ['groups', 'shell.sidebar.groupManagement', 'admin.groups.dialogs.editTitle'],
+      ['legal-texts', 'admin.legalTexts.page.title', 'admin.legalTexts.dialogs.editTitle'],
+    ] as const
+  ).flatMap(([resource, listKey, detailKey]) => {
+    const href = `/admin/${resource}`;
+    return [
+      {
+        pattern: new RegExp(`^${href}$`),
+        build: () => [overviewBreadcrumb(), { label: t(listKey) }],
+      },
+      {
+        pattern: new RegExp(`^${href}/(?!new$)[^/]+$`),
+        build: () => [overviewBreadcrumb(), { href, label: t(listKey) }, { label: t(detailKey) }],
+      },
+    ];
+  }),
   {
     pattern: /^\/admin\/iam$/,
     build: () => [overviewBreadcrumb(), { label: t('admin.iam.page.title') }],

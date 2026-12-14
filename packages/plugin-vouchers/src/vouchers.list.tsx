@@ -1,9 +1,10 @@
-import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
+import { formatCalendarDate, formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
 import {
   Button,
   Input,
   Select,
   StudioDataTable,
+  StudioTableValueAction,
   StudioErrorState,
   StudioField,
   StudioLoadingState,
@@ -88,11 +89,7 @@ function VoucherFilters({
           <option value="false">{s.t('values.hidden')}</option>
         </Select>
       </StudioField>
-      <Button
-        variant="secondary"
-        onClick={() => void s.refetch()}
-        disabled={s.state === 'loading'}
-      >
+      <Button variant="secondary" onClick={() => void s.refetch()} disabled={s.state === 'loading'}>
         {s.t('actions.refresh')}
       </Button>
     </>
@@ -120,13 +117,11 @@ function VoucherTable({
           header: s.t('fields.location'),
           cell: (item) =>
             item.pointOfInterest ? (
-              <Link
-                className="underline"
-                to="/admin/poi/$id"
-                params={{ id: item.pointOfInterest.id }}
-              >
-                {item.pointOfInterest.name}
-              </Link>
+              <StudioTableValueAction asChild>
+                <Link to="/admin/poi/$id" params={{ id: item.pointOfInterest.id }}>
+                  {item.pointOfInterest.name}
+                </Link>
+              </StudioTableValueAction>
             ) : (
               ''
             ),
@@ -140,7 +135,10 @@ function VoucherTable({
           id: 'validity',
           header: s.t('sections.dates'),
           cell: (item) =>
-            [item.dates[0]?.dateStart, item.dates[0]?.dateEnd].filter(Boolean).join(' – '),
+            [item.dates[0]?.dateStart, item.dates[0]?.dateEnd]
+              .map((date) => formatCalendarDate(date ?? undefined))
+              .filter(Boolean)
+              .join(' – '),
         },
         {
           id: 'visibility',

@@ -1,9 +1,10 @@
-import { IconEdit, IconTrash, IconUsersGroup } from '@tabler/icons-react';
+import { IconTrash, IconUsersGroup } from '@tabler/icons-react';
 import {
   Button,
   type StudioColumnDef,
   StudioDataTable,
   StudioListPageTemplate,
+  StudioTableValueAction,
 } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import React from 'react';
@@ -81,7 +82,15 @@ export const OrganizationsPage = () => {
         header: t('admin.organizations.table.headerName'),
         cell: (organization) => (
           <div className="space-y-1">
-            <span className="block font-semibold">{organization.displayName}</span>
+            <StudioTableValueAction asChild emphasis="primary">
+              <Link
+                to="/admin/organizations/$organizationId"
+                params={{ organizationId: organization.id }}
+                search={{ tab: 'organization' }}
+              >
+                {organization.displayName}
+              </Link>
+            </StudioTableValueAction>
             <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
               <span>{organization.organizationKey}</span>
               <span>{t('admin.organizations.messages.depth', { value: organization.depth })}</span>
@@ -304,17 +313,6 @@ export const OrganizationsPage = () => {
           }
           rowActions={(organization) => (
             <>
-              <Button asChild type="button" size="icon" variant="secondary">
-                <Link
-                  to="/admin/organizations/$organizationId"
-                  params={{ organizationId: organization.id }}
-                  search={{ tab: 'organization' }}
-                  aria-label={t('admin.organizations.actions.edit')}
-                  title={t('admin.organizations.actions.edit')}
-                >
-                  <IconEdit aria-hidden="true" className="h-4 w-4" />
-                </Link>
-              </Button>
               <Button asChild type="button" size="icon" variant="secondary">
                 <Link
                   to="/admin/organizations/$organizationId"

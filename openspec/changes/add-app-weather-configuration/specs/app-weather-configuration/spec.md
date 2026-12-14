@@ -70,7 +70,7 @@ Die Seite MUST ausschließlich den bestehenden gemeinsamen Abgleich der App-Konf
 
 ### Requirement: Unwetterwarnungen als Schalter
 
-Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten. Ein fehlender Wert MUST NOT als „nicht festgelegt“ gekennzeichnet werden. Fehlt der Wert, zeigt die App ab 4.0.2 keine Warnungen; die Seite MUST den Schalter dann ausgeschaltet zeigen und das sagen. Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn.
+Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten. Ein fehlender Wert MUST NOT als „nicht festgelegt“ gekennzeichnet werden. Fehlt der Wert, zeigt die App ab 4.0.2 keine Warnungen; die Seite MUST den Schalter dann ausgeschaltet zeigen und das sagen. Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn. Ein- und wieder Ausschalten MUST keine Änderung sein.
 
 #### Scenario: Wert ist nicht gesetzt
 
@@ -84,6 +84,12 @@ Die Seite MUST `settings.weather.showAlerts` als Schalter anbieten. Ein fehlende
 - **GIVEN** `settings.weather` fehlt im Bestand
 - **WHEN** der Redakteur den Schalter einschaltet und „Einstellungen speichern“ wählt
 - **THEN** enthält `globalSettings` danach `settings.weather.showAlerts: true`
+
+#### Scenario: Schalter zurück in die Ausgangsstellung
+
+- **GIVEN** `settings.weather.showAlerts` fehlt im Bestand
+- **WHEN** der Redakteur den Schalter ein- und wieder ausschaltet
+- **THEN** meldet die Seite keine ungespeicherte Änderung und Speichern führt zu keinem Write
 
 #### Scenario: Inkompatibler Bestand
 

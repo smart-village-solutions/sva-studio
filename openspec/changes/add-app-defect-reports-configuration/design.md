@@ -1,6 +1,6 @@
 # Technischer Entwurf: Mängelmelder / SUE
 
-Umfang nach Carsten (14.12.2026): Reiter „Meldeablauf“ und „Abschluss“. Jede Regel ist belegt im App-Code (`smart-village-app-app` `4adebd72`, Mindestversion per `git grep` über alle Tags) oder in Philipps Issues #2193 und #2180; sonst ist sie als Entscheidung von Carsten oder als offene Frage markiert.
+Umfang nach Carsten (14.12.2026): Reiter „Meldeablauf“ und „Abschluss“. Jede Regel ist belegt im App-Code (`smart-village-app-app` `4adebd72`, Mindestversion per `git grep` über alle Tags) oder in Philipps Issues #2193 und #2180; sonst ist sie als Entscheidung von Carsten markiert.
 
 ## Wie die App die Werte liest
 
@@ -36,7 +36,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1; Plugin M
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2193 Z. 13; #2180 Z. 131 „namespaced Actions“). Planungskennung `app-sue`, technische ID vor Umsetzung festlegen. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; alles Weitere nach `add-app-configuration-module-contract`. Seite unter „Anwendungen → App → Module“ (#2180 Z. 31), Kachel „Mängelmelder“ in der Modul-Übersicht (`add-app-weather-configuration`, Umsetzungsentscheidung 14).
+1. **Eigenes Plugin**, Planungskennung `app-sue` (#2193 Z. 13; #2180 Z. 131 „namespaced Actions“). Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; alles Weitere nach `add-app-configuration-module-contract`. Seite unter „Anwendungen → App → Module“ (#2180 Z. 31), Kachel „Mängelmelder“ in der Modul-Übersicht (`add-app-weather-configuration`, Umsetzungsentscheidung 14).
 2. **Zwei Reiter, ein Speichern** (Carsten, 14.12.2026). Leitdokument `globalSettings`, Folgedokument `sueReportProgress` nach Vertrag Entscheidung 11.
 3. **Versionswähler** aus `add-app-version-selection` (Philipp, Call 03.12.2026).
 4. **Schritte** als Liste mit fester Struktur nach Vertrag Entscheidung 8, Kennung je Eintrag `content` (`category`, `description`, `location`, `user`; `SueReportScreen.tsx` Z. 140, 180), ohne Hinzufügen, Entfernen und Umsortieren: Die App prüft die Eingaben nach der Position des Schritts, nicht nach `content` (`SueReportScreen.tsx` Z. 393–468). Geändert werden nur `title` und `subtitle`; alle anderen Schlüssel eines Schritts bleiben erhalten (#2193 Z. 222).
@@ -64,7 +64,3 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Mängelmelder / SUE
 
 1. **Die Prüfung der Schritte hängt an der Position** (`SueReportScreen.tsx` Z. 393–468): Umsortieren oder Entfernen bricht die Prüfung.
 2. **Feedback-Texte ersetzen den App-Standard als Ganzes** (`SueReportSend.tsx` Z. 43): Ist nur ein Text gesetzt, fehlen die anderen drei.
-
-## Offene Fragen
-
-1. **Daniel:** Technische ID des Plugins (Planungskennung `app-sue`).

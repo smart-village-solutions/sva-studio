@@ -6,7 +6,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Texte 
 
 ## What Changes
 
-- Neue Detailseite **Anwendungen → App → Module → Mängelmelder / SUE** (`/app-configuration/modules/defect-reports`) in einem eigenen Plugin (#2193: „Eigenes Plugin gemäß Bedienzuschnitt.“), mit zwei Reitern (Carsten, 14.12.2026):
+- Neue Detailseite **Anwendungen → App → Module → Mängelmelder / SUE** (`/app-configuration/modules/defect-reports`) in einem eigenen Plugin, Planungskennung `app-sue` (#2193 Z. 13), mit zwei Reitern (Carsten, 14.12.2026):
   - **Meldeablauf**: Titel und Untertitel der Schritte der Fortschrittsanzeige (Datei `sueReportProgress`); Ortsname und Fehlermeldung der Gebietsprüfung (`settings.sue.limitOfArea.city`, `.errorMessage`).
   - **Abschluss**: Texte beim und nach dem Absenden (`settings.sue.sueReportScreen.reportSendLoading.*`, `.reportSendDone.*`), Status „Unbearbeitet“ (`settings.sue.showInternalPendingStatus`), Feedback (`sueReportScreen.showFeedbackSection`, `.defaultRating`, `.feedbackFormTexts.*`).
 - Ein „Einstellungen speichern“ für beide Reiter und beide Dateien.

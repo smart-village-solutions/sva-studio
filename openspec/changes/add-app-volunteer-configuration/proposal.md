@@ -9,7 +9,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse die Kacheln im Ehrenamtsbereich 
 - Neue Detailseite **Anwendungen → App → Module → Ehrenamt** (`/app-configuration/modules/volunteer`) nach der Figma-Seite **„App · Ehrenamt“**.
 - Kacheln vor der Anmeldung (`volunteerHomeTiles`), nach der Anmeldung (`volunteerHomeTiles-loggedIn`) und im persönlichen Bereich (`volunteerPersonalTiles`): nur Beschriftung und Reihenfolge; ein geleertes Textfeld entfernt den Schlüssel. Ziele, `params.title` und alle übrigen Schlüssel bleiben erhalten (Carsten, 14.12.2026).
 - Schalter „Ehrenamts-Termine zeigen“ (`globalSettings` `hdvt.events`).
-- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2197 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-volunteer`; technische ID offen (Frage an Daniel in `design.md`).
+- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2197 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-volunteer`.
 - Ein Speichern für alle Dateien nach `add-app-configuration-module-contract`, Entscheidung 11; Versionswähler aus `add-app-version-selection`.
 
 ## Abhängigkeit

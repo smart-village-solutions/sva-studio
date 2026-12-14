@@ -29,7 +29,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 
 ## Entscheidungen
 
-1. **Eigenes Plugin** (#2197 Z. 13). Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; Rechte und Feldzustände nach dem Vertrag.
+1. **Eigenes Plugin**, Planungskennung `app-volunteer` (#2197 Z. 13). Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht; Rechte und Feldzustände nach dem Vertrag.
 2. **Leitdokument `globalSettings`**, Folgedokumente die drei Kachel-Dateien (Vertrag Entscheidung 11).
 3. **Kacheln als Listen mit fester Struktur** (Vertrag Entscheidung 8). Kennung einer Kachel: `routeName` + `params.query` (Ziel, `ServiceTile.tsx` Z. 117). Kein Hinzufügen, kein Entfernen, Ziele unverändert (Carsten, 14.12.2026). Umsortieren ändert nur die Reihenfolge; jeder Eintrag behält alle nicht bearbeiteten Schlüssel.
 4. **Schalter `hdvt.events`.** Beschriftung „Ehrenamts-Termine zeigen“. Fehlend und `null` ergeben aus (`EventWidget.tsx` Z. 23); Hilfetext nennt die Wirkung (Widget und Startseite ab 3.0.0, Veranstaltungsliste ab 3.3.0, `EventRecords.js` Z. 76) und „Ohne Angabe gilt: aus.“ (Carsten, 14.12.2026). Fehlt `hdvt`, legt der Abgleich ihn beim Einschalten an; Nachbarn in `hdvt` (z. B. `reporting`) bleiben.
@@ -44,7 +44,3 @@ Ist `settings.personalizedTiles` aktiv, sortiert die App nach der gespeicherten 
 ## Gestaltungsvorlage
 
 Figma-Datei „Designsystem SVA Studio“, Seite **„App · Ehrenamt“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=555-1563
-
-## Offene Fragen
-
-1. **Daniel:** Technische ID des Plugins (Planungskennung `app-volunteer`).

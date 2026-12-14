@@ -297,7 +297,7 @@ Hat das Leitdokument einer Seite kein Feld, das der Nutzer lesen darf, MUST der 
 
 #### Scenario: ID des Leitdokuments ohne Leserecht
 
-- **GIVEN** eine Rolle darf kein Feld von `globalSettings` lesen
+- **GIVEN** eine Rolle ohne `application-workspace.settings.read` darf kein Feld von `globalSettings` lesen
 - **WHEN** ein Request die ID einer `globalSettings`-Variante nennt
 - **THEN** antwortet der Server mit `rejected` (`foreignDocument`) und liefert keine Daten
 

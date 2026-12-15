@@ -10,7 +10,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Registereinträge nach `design.md` → „Felder“; `settings.search` als Objekt-Schalter nach Vertrag Entscheidung 12.
-- [ ] 1.2 Überschriften immer zusammen schreiben; Mehrfachauswahl als Menge vergleichen.
+- [ ] 1.2 Bearbeitbare Überschriften zusammen schreiben und Mehrfachauswahl als Menge vergleichen. Reset der Überschriftengruppe mit unbekannten oder versionsbedingt gesperrten Schlüsseln client- und serverseitig ablehnen. Tests für die erfolgreiche Rücksetzung und den Erhalt gesperrter Bestandswerte.
 - [ ] 1.3 Tests:
   - fehlende Werte werden nicht geschrieben
   - Ausschalten schreibt `settings.search: false`; Einschalten ohne Objekt schreibt `{}`

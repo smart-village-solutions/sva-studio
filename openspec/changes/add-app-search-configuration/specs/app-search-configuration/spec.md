@@ -68,7 +68,7 @@ Die Seite MUST `minSearchLength` als ganze Zahl und `filter` als Mehrfachauswahl
 
 ### Requirement: Texte und Überschriften der Ergebnisse
 
-Die Seite MUST `placeholder`, `pleaseSearch` und `noResults` als Texte anbieten. Die Überschriften unter `texts.recordTypes` MUST immer zusammen geschrieben werden; fehlende MUST das Studio mit dem App-Standard füllen, außer ein fehlendes `genericItem` in Varianten, die vor App 5.0.0 enden. Entfernen MUST nur für `recordTypes` als Ganzes möglich sein.
+Die Seite MUST `placeholder`, `pleaseSearch` und `noResults` als Texte anbieten. Die Überschriften unter `texts.recordTypes` MUST immer zusammen geschrieben werden; fehlende MUST das Studio mit dem App-Standard füllen, außer ein fehlendes `genericItem` in Varianten, die vor App 5.0.0 enden. Entfernen MUST nur für `recordTypes` als Ganzes möglich sein, sofern alle enthaltenen Schlüssel in der Variante bearbeitbar sind. Enthält das Objekt andere Schlüssel, MUST die Seite den Reset sperren und den Grund nennen. Der Server MUST einen solchen Request nach dem Abgleich mit `invalid` ohne Write ablehnen. Andere Änderungen MUST diese Schlüssel erhalten.
 
 #### Scenario: Eine Überschrift ändern
 
@@ -81,6 +81,13 @@ Die Seite MUST `placeholder`, `pleaseSearch` und `noResults` als Texte anbieten.
 - **GIVEN** die Variante endet vor 5.0.0 und `texts.recordTypes` fehlt
 - **WHEN** der Redakteur die Überschrift für Orte ändert und speichert
 - **THEN** enthält `texts.recordTypes` die vier übrigen Schlüssel und kein `genericItem`
+
+#### Scenario: Ergebnisüberschriften mit weiteren Bestandswerten
+
+- **GIVEN** `recordTypes` enthält in einer Variante ausschließlich vor App 5.0.0 einen gespeicherten `genericItem` oder einen unbekannten Schlüssel
+- **WHEN** ein Request die Gruppe zurücksetzen will
+- **THEN** antwortet der Server mit `invalid` und erhält die Gruppe
+- **AND** lässt eine Änderung einer bearbeitbaren Überschrift diese Schlüssel unverändert
 
 ### Requirement: Wirkung je App-Version
 

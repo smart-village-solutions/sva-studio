@@ -43,7 +43,7 @@ Die Seite MUST Titel und Untertitel jedes Schritts aus `sueReportProgress` bearb
 
 ### Requirement: Werte ohne Angabe
 
-Fehlt ein Wert, MUST die Seite das Verhalten der App aus `design.md` zeigen und im Hilfetext nennen; beim Laden MUST NOT geschrieben werden. „Status ‚Unbearbeitet‘ anzeigen“ MUST bei `null` als „an“ erscheinen. „Vorbelegte Sterne“ MUST bei `null` die Wirkung der App zeigen: Start ohne Wert, „Absenden“ aktiv (`null !== 0`, `SueReportSend.tsx` Z. 42, 52, 184). Ein geleertes Textfeld außer den Feedback-Texten MUST den Schlüssel entfernen; dann gilt der App-Standard.
+Fehlt ein Wert, MUST die Seite das Verhalten der App aus `design.md` zeigen und im Hilfetext nennen; beim Laden MUST NOT geschrieben werden. „Status ‚Unbearbeitet‘ anzeigen“ MUST bei `null` als „an“ erscheinen. „Vorbelegte Sterne“ MUST bei `null` die Wirkung der App zeigen: Start ohne Wert, „Absenden“ aktiv (`null !== 0`, `SueReportSend.tsx` Z. 42, 52, 184). Geänderte vorbelegte Sterne MUST in Client und Server als ganze Zahl von 0 bis 5 validiert werden. Unveränderte Bestandswerte MUST bei anderen Änderungen erhalten bleiben. Ein geleertes Textfeld außer den Feedback-Texten MUST den Schlüssel entfernen, sodass der App-Standard gilt.
 
 #### Scenario: Fehlermeldung ohne Angabe
 
@@ -63,6 +63,11 @@ Fehlt ein Wert, MUST die Seite das Verhalten der App aus `design.md` zeigen und 
 - **WHEN** der Redakteur den Reiter „Abschluss“ öffnet
 - **THEN** nennt der Hilfetext, dass die Bewertung ohne Wert startet und „Absenden“ aktiv ist
 
+#### Scenario: Zu viele vorbelegte Sterne
+
+- **WHEN** ein direkter Request `defaultRating: 6` setzt
+- **THEN** antwortet der Server mit `invalid` und schreibt nichts
+
 #### Scenario: Textfeld geleert
 
 - **WHEN** der Redakteur die Fehlermeldung leert und speichert
@@ -80,7 +85,7 @@ Fehlt `settings.sue` in der gewählten Variante oder ist es leer, MUST die Seite
 
 ### Requirement: Feedback-Texte nur gemeinsam
 
-Die vier Texte unter `feedbackFormTexts` MUST nur gemeinsam gespeichert oder entfernt werden, weil die App das Objekt nur als Ganzes nutzt (`SueReportSend.tsx` Z. 43, 50). Ein einzeln geleerter Text MUST `invalid` ergeben; „Festlegung entfernen“ MUST `feedbackFormTexts` ganz entfernen. Der Server MUST das auch bei direkten API-Aufrufen prüfen.
+Die vier Texte unter `feedbackFormTexts` MUST nur gemeinsam gespeichert oder entfernt werden, weil die App das Objekt nur als Ganzes nutzt (`SueReportSend.tsx` Z. 43, 50). Ein einzeln geleerter Text MUST `invalid` ergeben; „Festlegung entfernen“ MUST `feedbackFormTexts` ganz entfernen, sofern es keine weiteren Schlüssel enthält. Sonst MUST die Seite den Reset sperren und der Server MUST ihn nach dem Abgleich mit `invalid` ohne Write ablehnen. Das gilt auch bei direkten API-Aufrufen.
 
 #### Scenario: Nur ein Feedback-Text
 
@@ -95,5 +100,12 @@ Die vier Texte unter `feedbackFormTexts` MUST nur gemeinsam gespeichert oder ent
 
 #### Scenario: Feedback-Festlegung entfernen
 
+- **GIVEN** `feedbackFormTexts` enthält nur registrierte Schlüssel
 - **WHEN** der Redakteur bei den Feedback-Texten „Festlegung entfernen“ wählt und speichert
 - **THEN** entfernt der Server `settings.sue.sueReportScreen.feedbackFormTexts` ganz
+
+#### Scenario: Feedback-Festlegung mit weiteren Bestandswerten
+
+- **GIVEN** `feedbackFormTexts` enthält einen unbekannten Schlüssel
+- **WHEN** ein direkter Request die Festlegung entfernen will
+- **THEN** antwortet der Server mit `invalid` und erhält das Objekt

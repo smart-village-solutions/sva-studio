@@ -16,7 +16,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - Schritte: nur `title`/`subtitle` ändern; `content`, `inputs`, `requiredInputs`, `subtitleAlt` bleiben; Anlegen, Entfernen, Umsortieren → `invalid`
   - nur `globalSettings` geändert → `sueReportProgress` wird nicht geschrieben
   - fehlende `sueReportProgress` → wird nicht angelegt
-  - Feedback-Texte: nur einer gesetzt oder einer einzeln geleert → `invalid`; Entfernen löscht `feedbackFormTexts` ganz
+  - Feedback-Texte: nur einer gesetzt oder einer einzeln geleert → `invalid`; Entfernen löscht `feedbackFormTexts` nur ohne weitere Schlüssel. Ein Reset mit unbekanntem Schlüssel ergibt `invalid`. Vorbelegte Sterne außerhalb 0–5 oder mit Nachkommastellen ergeben `invalid`
   - geleertes Textfeld → Schlüssel wird entfernt
   - `settings.sue` fehlt oder ist leer → `rejected` (`sueNotConfigured`), nichts geschrieben
   - `settings.sue.apiConfig` bleibt bei jeder Änderung erhalten und steht in keiner Antwort

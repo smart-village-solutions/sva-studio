@@ -1,0 +1,10 @@
+{
+  "prNumber": 2576,
+  "body": "Die Studio-Suche erscheint in der Kopfzeile, sobald die Suchanbindung für den aktuellen Zugriffskontext erfolgreich geprüft wurde.",
+  "plugins": {
+    "search": {
+      "version": "0.0.2",
+      "body": "Studio prüft den Mainserver-Zugriffskontext und die Meilisearch-Suchindizes vor der Anzeige des Suchfelds. Änderungen an der Suchanbindung lösen eine erneute Prüfung aus."
+    }
+  }
+}

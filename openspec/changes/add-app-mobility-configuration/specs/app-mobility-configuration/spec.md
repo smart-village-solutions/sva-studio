@@ -52,7 +52,7 @@ Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `sett
 - **GIVEN** `settings.bus.apiKey` ist gesetzt
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** zeigt das Feld nur, dass ein Schlüssel hinterlegt ist
-- **AND** enthält keine Serverantwort den Wert
+- **AND** enthält keine Antwort der Studio-API den Wert
 
 #### Scenario: BUS-Ziel mit bestehendem Schlüssel ändern
 

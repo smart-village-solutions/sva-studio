@@ -7,7 +7,7 @@ Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selecti
 - [ ] 1.1 Plugin anlegen (Planungskennung `app-transport`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
 - [ ] 1.2 Registereinträge nach `design.md` → „Feldregister ÖPNV und Mobilität“ in `packages/sva-mainserver`.
 - [ ] 1.3 Tests in `app-configuration-reconciliation.test.ts`:
-  - geleerte Adresse und „Festlegung entfernen“ löschen nur den Schlüssel
+  - Routenplaner-Adresse leeren entfernt nur `settings.bbnavi`. Bei Entfernen einer BUS-Adresse muss ein vorhandener Schlüssel im selben Save ausdrücklich entfernt werden. Ohne diese Entfernung ergibt der Request `invalid`.
   - `initialFilter`: „Festlegung entfernen“ bei `null` und alle Ansichten abwählen entfernen den Schlüssel; nie `null`, nie `[]`
   - `apiKey` erscheint in keiner Studio-Antwort, keinem Konflikt, keiner Fehlermeldung und keinem Log. Eingabe bestätigt Eignung des Schlüssels für die App-Auslieferung und die konkrete Origin.
   - Geänderte Ziele gegen `httpsUrl` prüfen. Origin-Wechsel mit altem Schlüssel und Konflikt mit abweichender Ziel-Origin abweisen. Wechsel mit bestätigtem Ersatzschlüssel oder explizitem Entfernen speichern. Beim Entfernen des Ziels auch vorhandenen Schlüssel entfernen.

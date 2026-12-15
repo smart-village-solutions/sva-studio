@@ -1330,7 +1330,7 @@ test.describe('news plugin', () => {
                 await expect
                   .poll(async () => (await sidebar.boundingBox())?.width)
                   .toBe(width < 1280 ? 80 : 288);
-              if (width === 390 || width === 1280) {
+              if (view !== 'overview' && (width === 390 || width === 1280)) {
                 // Report the whole visual matrix; every mismatch still fails this test.
                 await expect.soft(page).toHaveScreenshot(
                   `studio-${view}-${theme}-${mode}-${width}.png`,

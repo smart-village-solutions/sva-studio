@@ -14,7 +14,7 @@ Voraussetzung: `add-app-configuration-module-contract` (Listenfelder) und `add-a
   - erste Region auf Datei ohne `mowas` → `mowas.regionalKeys` mit `rs` als String, führende 0 erhalten
   - ohne Änderung kein Write
   - Umsortieren und Umbenennen erhalten unbekannte Schlüssel je Eintrag und in `mowas`
-  - geleertes Feld entfernt den Schlüssel im Eintrag
+  - Geleerter Name oder Regionalschlüssel in einem geänderten Eintrag ergibt `invalid` ohne Write. Die bisherigen Werte bleiben erhalten.
   - letzte Region entfernt → leere Liste
   - `origin` mit anderem `rs` → `rejected` (`invalidOrigin`)
   - neuer oder geänderter Eintrag ohne Name, ohne gültigen `rs` oder mit doppelter numerischer Regions-ID → `invalid`. Führende Nullen bleiben erhalten. Unberührte Altzeilen bleiben beim Sortieren und bei Änderungen anderer Regionen erhalten

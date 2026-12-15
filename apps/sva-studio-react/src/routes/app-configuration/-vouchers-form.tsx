@@ -7,11 +7,12 @@ import {
 import {
   ContentMediaPickerOverlay,
   StudioDetailTabs,
-  StudioNotice,
+  StudioInsetPanel,
   useContentMediaPicker,
 } from '@sva/studio-ui-react';
 import type { AppConfigurationFields } from '@sva/sva-mainserver';
 import { VariantDifference, text } from './-module-page';
+import { FormCard } from './-module-fields';
 import { ModuleFormFrame, useModuleSave } from './-module-form';
 import { SaveBar } from './-module-save';
 import { moduleFieldEffect, type ModuleFormProps } from './-module-page-shell';
@@ -29,14 +30,20 @@ import {
 } from './-vouchers-draft';
 import { VoucherTilePanel } from './-vouchers-tile';
 
-/** Form of the voucher page: a list without tiles, or one tab per tile (decisions 1 and 2). */
+/** Form of the voucher page: a list without tiles (frame 03), or one tab per tile (decisions 1 and 2). */
 export function VouchersForm(props: ModuleFormProps) {
   if (tilesOf(props.document.fields).length > 0) return <TileTabs {...props} />;
   return (
-    <>
-      <StudioNotice tone="info" role="status" title={text('vouchers.empty')} />
-      {props.canWrite && <SaveBar status={text('common.noChanges')} />}
-    </>
+    <div className="space-y-6">
+      <StudioInsetPanel>
+        <FormCard title={text('vouchers.empty.title')} description={text('vouchers.empty.description')}>
+          <p role="status" className="text-base text-muted-foreground">
+            {text('vouchers.empty.text')}
+          </p>
+        </FormCard>
+      </StudioInsetPanel>
+      {props.canWrite && <SaveBar status={text('common.allSaved')} />}
+    </div>
   );
 }
 
@@ -115,6 +122,7 @@ function TileTabs({ document, version, canWrite, others, reportDirty, onSaved }:
       panel: (
         <VoucherTilePanel
           tile={tile}
+          total={loaded.length}
           draft={draft}
           errors={errors}
           effect={effect}

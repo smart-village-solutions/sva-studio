@@ -20,6 +20,8 @@ const { orders: genericItemOrders, orderChoices: voucherOrderChoices } = service
 /** What a tile panel gets from the form. */
 export type TilePanelProps = {
   tile: Tile;
+  /** Number of tiles in the file, for „Kachel n von m“. */
+  total: number;
   draft: Draft;
   errors: Errors;
   effect: Effect;
@@ -33,16 +35,27 @@ export type TilePanelProps = {
 
 const minAppVersion = '4.0.0';
 
-/** The card of one tile (Figma frames 01 and 02): all keys, or only the hint for another target. */
+/** Names of app screens a tile may open instead of the voucher list; others show as stored. */
+const routeLabels: Partial<Record<string, string>> = { Map: 'vouchers.otherTarget.routes.Map' };
+const targetName = (routeName: string | null) => {
+  const key = routeName ? routeLabels[routeName] : undefined;
+  return key ? text(key) : (routeName ?? '');
+};
+
+/** The card of one tile (frames 01 and 02): all keys, or only the hint for another target. */
 export function VoucherTilePanel(props: TilePanelProps) {
-  const { tile } = props;
+  const { tile, total } = props;
+  const position = text('vouchers.position', { n: tile.origin + 1, total });
   return (
-    <FormCard title={tileLabel(tile)} description={text('vouchers.cardDescription')}>
+    <FormCard
+      title={tileLabel(tile)}
+      description={tile.editable ? `${position} ${text('vouchers.opensList')}` : position}
+    >
       {tile.editable ? (
         <TileFields {...props} />
       ) : (
         <StudioNotice tone="info" title={text('vouchers.otherTarget.title')}>
-          {text('vouchers.otherTarget.text')}
+          {text('vouchers.otherTarget.text', { target: targetName(tile.target.routeName) })}
         </StudioNotice>
       )}
     </FormCard>
@@ -60,7 +73,7 @@ function TileFields({ tile, draft, errors, effect, editable, differ, edit, rever
     <div className="space-y-5">
       <ImageRow
         label={keyLabel('tile')}
-        help={help([text('vouchers.fields.tile.help')])}
+        help={help([])}
         warning={tile.hasIcon ? text('vouchers.fields.tile.icon') : undefined}
         stored={tile.tile}
         value={value('tile') as string | undefined}
@@ -86,22 +99,20 @@ function TileFields({ tile, draft, errors, effect, editable, differ, edit, rever
       />
       <ValueRow
         label={keyLabel('title')}
-        help={help([
-          text('vouchers.fields.title.help'),
-          ...(value('title') === undefined ? [text('vouchers.fields.title.missing')] : []),
-        ])}
+        help={help([text('vouchers.fields.title.help')])}
         input="text"
         stored={tile.title}
         value={value('title') as string | undefined}
         editable={keyEditable('title')}
-        removable
+        // Emptying the field removes the title; there is no separate reset (frame 01).
+        removable={false}
         error={error('title')}
         difference={differ('title')}
         onChange={(next) => edit('title', next)}
       />
       <ImageRow
         label={keyLabel('headerImage')}
-        help={help([text('vouchers.fields.headerImage.help')])}
+        help={help([])}
         stored={tile.headerImage}
         value={value('headerImage') as string | undefined}
         editable={keyEditable('headerImage')}
@@ -114,8 +125,12 @@ function TileFields({ tile, draft, errors, effect, editable, differ, edit, rever
       <SwitchRow
         label={keyLabel('showFilter')}
         help={help([
-          text('vouchers.fields.showFilter.help'),
-          ...(tile.showFilter.state === 'value' ? [] : [text('vouchers.fields.showFilter.missing')]),
+          // Without a value only what the app does (frame 01), like the places switches.
+          text(
+            tile.showFilter.state !== 'value' && typeof showFilter !== 'boolean'
+              ? 'vouchers.fields.showFilter.missing'
+              : 'vouchers.fields.showFilter.help'
+          ),
           ...(tile.categoryId === null ? [] : [text('vouchers.fields.showFilter.fixedCategory')]),
         ])}
         value={typeof showFilter === 'boolean' ? showFilter : undefined}
@@ -128,11 +143,8 @@ function TileFields({ tile, draft, errors, effect, editable, differ, edit, rever
       />
       <ValueRow
         label={keyLabel('limit')}
-        help={help([
-          text('vouchers.fields.limit.help'),
-          ...(value('limit') === undefined ? [text('vouchers.fields.limit.missing')] : []),
-        ])}
-        placeholder={text('vouchers.fields.limit.placeholder')}
+        help={help([text('vouchers.fields.limit.help')])}
+        unit={text('vouchers.fields.limit.unit')}
         input="number"
         stored={tile.limit}
         value={value('limit') as string | undefined}
@@ -213,7 +225,7 @@ function ImageRow({
         </p>
         {unsupported && <Badge variant="secondary">{text('unsupported')}</Badge>}
       </div>
-      <p id={`${id}-file`} className="break-all text-sm text-foreground" title={value}>
+      <p id={`${id}-file`} className="break-all text-sm text-muted-foreground" title={value}>
         {value ? fileName(value) : text('vouchers.image.none')}
       </p>
       {notes.help && (
@@ -236,6 +248,7 @@ function ImageRow({
           <Button
             type="button"
             variant="secondary"
+            className="w-[176px]"
             aria-describedby={described}
             aria-invalid={error ? true : undefined}
             onClick={onChoose}
@@ -283,7 +296,10 @@ function OrderRow({
     !(voucherOrderChoices as readonly string[]).includes(value);
   const note = unsupported
     ? text('unsupportedHelp')
-    : help(value === null ? [text('vouchers.fields.order.null')] : value === undefined ? [text('vouchers.fields.order.missing')] : []);
+    : help([
+        ...(value === null ? [text('vouchers.fields.order.null')] : []),
+        text('vouchers.fields.order.missing'),
+      ]);
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
@@ -349,7 +365,7 @@ function MoreDetails({ tile }: { tile: Tile }) {
   return (
     <div className="space-y-1">
       <p className="text-sm font-medium">{text('vouchers.more.label')}</p>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {`${parts.join(' · ')}. ${text('vouchers.more.kept')}`}
       </p>
     </div>

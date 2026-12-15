@@ -56,7 +56,7 @@ Das Studio MUST `voucherHome` als neuen Dokumenttyp mit Liste als Wurzel über d
 
 ### Requirement: Fehlende Datei, leere Liste und nicht lesbare Datei
 
-Fehlt `voucherHome`, MUST die Seite den Hinweis nach `add-app-configuration-module-contract` zeigen und MUST NOT die Datei anlegen. Ist die Liste leer (`[]`), MUST die Seite „Die Gutschein-Startseite zeigt keine Kacheln. Kacheln legt das SVS-Team im Mainserver an.“ ohne Reiter zeigen. Ist die Wurzel keine Liste, MUST die Seite einen Fehlerhinweis zeigen. In allen Fällen MUST kein Write stattfinden.
+Fehlt `voucherHome`, MUST die Seite den Hinweis nach `add-app-configuration-module-contract` zeigen und MUST NOT die Datei anlegen. Ist die Liste leer (`[]`), MUST die Seite ohne Reiter die Karte „Kacheln auf der Gutschein-Startseite“ mit „Für diese App-Version gibt es noch keine Kacheln. Die Gutschein-Startseite zeigt dann nur den Text und die Anmeldung. Kacheln richtet das SVS-Team ein.“ zeigen. Ist die Wurzel keine Liste, MUST die Seite einen Fehlerhinweis zeigen. In allen Fällen MUST kein Write stattfinden.
 
 #### Scenario: Datei fehlt
 
@@ -69,7 +69,7 @@ Fehlt `voucherHome`, MUST die Seite den Hinweis nach `add-app-configuration-modu
 
 - **GIVEN** `voucherHome` ist `[]`
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** sieht er den Hinweis zur leeren Liste, keine Reiter und die Speicherleiste „Keine Änderungen“
+- **THEN** sieht er den Hinweis zur leeren Liste, keine Reiter und die Speicherleiste „Alle Änderungen gespeichert · zuletzt geprüft im Mainserver“
 
 #### Scenario: Wurzel ist keine Liste
 

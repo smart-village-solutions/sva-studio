@@ -97,7 +97,14 @@ describe('Voucher page', () => {
     expect(screen.getByText('Datei „voucherHome“')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /hinzufügen|entfernen.*Kachel|verschieben/i })).toBeNull();
     const first = await panel('Alle Gutscheine');
+    expect(within(first).getByText('Kachel 1 von 3 in der App. Öffnet eine Gutscheinliste.')).toBeTruthy();
     expect(within(first).getByText('kachel-0.jpg')).toBeTruthy();
+    expect(within(first).getByText('Kein Bild ausgewählt')).toBeTruthy();
+    expect(within(first).getByRole('button', { name: 'Bild auswählen' })).toBeTruthy();
+    // Emptying the title removes it; the row has no reset of its own (frame 01).
+    expect(within(first).getAllByRole('button', { name: 'Festlegung entfernen' })).toHaveLength(2);
+    expect(within(first).getByText('Gutscheine')).toBeTruthy();
+    expect(within(first).getAllByText('Ohne Angabe: Neueste zuerst.')).toHaveLength(1);
     expect(within(first).getByRole('textbox', { name: 'Titel der Gutscheinliste' })).toHaveProperty(
       'value',
       'Alle Gutscheine'
@@ -179,7 +186,7 @@ describe('Voucher page', () => {
     expect(within(first).getByText('Bitte eine ganze Zahl von 1 bis 50 eingeben.')).toBeTruthy();
     expect(saveButton()).toBeNull();
     fireEvent.change(limit, { target: { value: '' } });
-    expect(within(first).getByText(/Die Liste zeigt alle Gutscheine\./)).toBeTruthy();
+    expect(within(first).queryByText('Bitte eine ganze Zahl von 1 bis 50 eingeben.')).toBeNull();
     fireEvent.change(within(first).getByRole('textbox', { name: 'Titel der Gutscheinliste' }), {
       target: { value: 'x'.repeat(101) },
     });
@@ -218,17 +225,23 @@ describe('Voucher page', () => {
     expect(within(first).getAllByText('Vorhandener Wert nicht unterstützt').length).toBe(2);
     const map = await panel('Stadtplan der Einlösestellen');
     expect(within(map).getByText('Diese Kachel öffnet keine Gutscheinliste')).toBeTruthy();
+    expect(within(map).getByText('Kachel 2 von 2 in der App.')).toBeTruthy();
+    expect(
+      within(map).getByText(
+        'Sie führt in der App zu „Karte“. Solche Kacheln zeigt das Studio nur an. Beim Speichern bleiben sie unverändert.'
+      )
+    ).toBeTruthy();
     expect(within(map).queryByRole('textbox')).toBeNull();
   });
 
-  it('shows the hints for an empty list, a missing file and an unreadable file without saving', async () => {
+  it('shows the hints for an empty list (frame 03), a missing file and an unreadable file without saving', async () => {
     state.documents['3'] = documentFor('3', []);
     renderPage();
-    expect(
-      await screen.findByText('Die Gutschein-Startseite zeigt keine Kacheln. Kacheln legt das SVS-Team im Mainserver an.')
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Kacheln auf der Gutschein-Startseite' })).toBeTruthy();
+    expect(screen.getByText('Jede Kachel öffnet eine Gutscheinliste. Die Reihenfolge ist die in der App.')).toBeTruthy();
+    expect(screen.getByText(/Für diese App-Version gibt es noch keine Kacheln\./)).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.getByText('Keine Änderungen')).toBeTruthy();
+    expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
     cleanup();
 
     state.documents['3'] = documentFor('3', null);

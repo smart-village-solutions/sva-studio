@@ -54,7 +54,7 @@
 
 ## 4. Oberfläche
 
-- [ ] 4.1 `-vouchers-form.tsx` nach Figma-Seite „App · Gutschein“ (Ansichten aus „Gestaltungsvorlage“, einschließlich „Smartphone“ und „Ältere Version“); Komponenten nur aus `@sva/studio-ui-react`. (15.12.2026: gebaut nach Struktur und Texten der Frames; Abgleich mit Bildern der Frames offen, Umsetzungsentscheidung 9.)
+- [x] 4.1 `-vouchers-form.tsx` nach Figma-Seite „App · Gutschein“ (Ansichten aus „Gestaltungsvorlage“, einschließlich „Smartphone“ und „Ältere Version“); Komponenten nur aus `@sva/studio-ui-react`. (15.12.2026: mit den Bildern der Frames 01–05 abgeglichen, Umsetzungsentscheidung 19.)
 - [x] 4.2 Ein Reiter je Kachel ohne Icon in der Reihenfolge der Datei, Beschriftung nach `design.md` Entscheidung 1, Fehlermarkierung am Reiter, einheitliche Feldzeile; kein Hinzufügen, Entfernen oder Umsortieren.
 - [x] 4.3 Bildauswahl über die Medienauswahl oder Adresse mit Prüfung nach `design.md` Entscheidung 6.
 - [x] 4.4 Beschriftungen und Hinweise: „Höchstzahl angezeigter Gutscheine“, „Bild der Gutschein-Startseite“, feste Kategorie, Symbol statt Kachelbild, Personalisierung (`design.md` Entscheidungen 8, 10, 11).

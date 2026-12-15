@@ -6,44 +6,47 @@
 export const appConfigurationVouchersDEResources = {
   title: 'Gutscheine',
   titleReadOnly: 'Gutscheine ansehen',
-  description: 'Legt fest, wie die Kacheln der Gutschein-Startseite aussehen und welche Gutscheine ihre Liste zeigt.',
+  description: 'Legt fest, welche Kacheln die Gutschein-Startseite der App zeigt und was sie öffnen.',
   readOnly:
     'Sie können diese Einstellungen ansehen, aber nicht ändern. Dafür fehlt das Recht „Gutschein-Startseite bearbeiten“.',
   unreadable:
     'Die Datei „voucherHome“ enthält keine Liste von Kacheln und wird nicht unterstützt. Das SVS-Team prüft sie im Mainserver.',
-  empty: 'Die Gutschein-Startseite zeigt keine Kacheln. Kacheln legt das SVS-Team im Mainserver an.',
+  empty: {
+    title: 'Kacheln auf der Gutschein-Startseite',
+    description: 'Jede Kachel öffnet eine Gutscheinliste. Die Reihenfolge ist die in der App.',
+    text: 'Für diese App-Version gibt es noch keine Kacheln. Die Gutschein-Startseite zeigt dann nur den Text und die Anmeldung. Kacheln richtet das SVS-Team ein.',
+  },
   conflictTitle: 'Die Gutschein-Kacheln wurden inzwischen an anderer Stelle geändert',
   tiles: 'Gutschein-Kacheln',
   tileFallback: 'Kachel {{n}}',
-  cardDescription: 'Kachel auf der Gutschein-Startseite und die Gutscheinliste, die sie öffnet.',
+  position: 'Kachel {{n}} von {{total}} in der App.',
+  opensList: 'Öffnet eine Gutscheinliste.',
   otherTarget: {
     title: 'Diese Kachel öffnet keine Gutscheinliste',
-    text: 'Sie lässt sich hier nur ansehen. Ihre Angaben pflegt das SVS-Team im Mainserver.',
+    text: 'Sie führt in der App zu „{{target}}“. Solche Kacheln zeigt das Studio nur an. Beim Speichern bleiben sie unverändert.',
+    routes: { Map: 'Karte' },
   },
   image: {
     change: 'Bild ändern',
-    choose: 'Bild wählen',
-    none: 'Kein Bild',
+    choose: 'Bild auswählen',
+    none: 'Kein Bild ausgewählt',
   },
   fields: {
     tile: {
       label: 'Kachelbild',
-      help: 'Wird nur gezeigt, wenn die Kachel kein Symbol hat.',
       icon: 'Diese Kachel zeigt ein Symbol, das Bild wird nicht genutzt.',
     },
     accessibilityLabel: {
       label: 'Text für Screenreader',
-      help: 'Liest der Screenreader für die Kachel vor. Pflicht, sobald Sie etwas an dieser Kachel ändern.',
+      help: 'Beschreibt die Kachel für Menschen, die das Bild nicht sehen. Pflicht.',
       personalization: 'Eine Änderung setzt die persönliche Anordnung dieser Kachel in der App zurück.',
     },
     title: {
       label: 'Titel der Gutscheinliste',
-      help: 'Steht in der Kopfzeile der Liste, die die Kachel öffnet.',
-      missing: 'Ohne Angabe bleibt die Kopfzeile leer.',
+      help: 'Steht oben in der Liste, die die Kachel öffnet.',
     },
     headerImage: {
       label: 'Bild der Gutschein-Startseite (optional)',
-      help: 'Erscheint oben auf der Gutschein-Startseite, nachdem sich jemand über „Anmelden“ in der Liste dieser Kachel angemeldet hat. In der Liste selbst ist es nicht zu sehen.',
     },
     showFilter: {
       label: 'Kategorie-Auswahl über der Liste zeigen',
@@ -55,12 +58,11 @@ export const appConfigurationVouchersDEResources = {
     limit: {
       label: 'Höchstzahl angezeigter Gutscheine',
       help: 'Die Liste zeigt höchstens so viele Gutscheine. Weitere erscheinen nicht.',
-      missing: 'Die Liste zeigt alle Gutscheine.',
-      placeholder: 'alle',
+      unit: 'Gutscheine',
     },
     order: {
       label: 'Sortierung',
-      missing: 'Ohne Angabe gilt: Neueste zuerst.',
+      missing: 'Ohne Angabe: Neueste zuerst.',
       null: 'In der Datei steht kein Wert (null).',
       nullInline: 'kein Wert (null)',
       choose: 'Bitte wählen',

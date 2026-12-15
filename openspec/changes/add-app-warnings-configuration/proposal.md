@@ -7,7 +7,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Region
 ## What Changes
 
 - Neue Detailseite **Anwendungen → App → Module → Warnmeldungen** (`/app-configuration/modules/warnings`) nach der Figma-Seite **„App · Warnmeldungen“**.
-- Liste `globalSettings.mowas.regionalKeys` mit „Name in der App“ (`name`) und „Regionalschlüssel“ (`rs`): Region hinzufügen, entfernen, sortieren (Carsten, 14.12.2026). Liste nach Vertrag Entscheidung 8, Kennung `rs`.
+- Liste `globalSettings.mowas.regionalKeys` mit „Name in der App“ (`name`) und „Regionalschlüssel“ (`rs`): Region hinzufügen, entfernen, sortieren (Carsten, 14.12.2026). Liste nach Vertrag Entscheidung 8, Kennung `rs`. Neue und beschriftungs- oder schlüsselseitig geänderte Regionen benötigen einen nicht leeren Namen und einen eindeutigen, gültigen MoWaS-Regionalschlüssel.
 - Hilfetext zur Wirkung in der App, auch für Nutzer, die eine entfernte Region abgewählt hatten.
 - Eigenes Plugin, Planungskennung `app-warnings` (#2199 Z. 13).
 - Versionswähler, Rechte, Feldzustände, Konflikte und Mindest-App-Version nach `add-app-configuration-module-contract`.
@@ -19,7 +19,6 @@ Setzt `add-app-configuration-module-contract` (Listenfelder) und `add-app-versio
 ## Nicht-Ziele
 
 - Keine neuen kommunalen Warnungsprozesse und keine neue Publikationsarchitektur (#2199 Z. 17, #2084).
-- Keine Prüfregeln für Namen und Regionalschlüssel (Carsten, 14.12.2026).
 - Keine Bereinigung gespeicherter Nutzerauswahlen; sie sind Nutzerpräferenz (#2199 Z. 35). Keine Änderung an App oder Mainserver.
 
 ## Impact

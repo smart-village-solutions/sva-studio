@@ -17,7 +17,7 @@ Voraussetzung: `add-app-configuration-module-contract` (Listenfelder) und `add-a
   - geleertes Feld entfernt den Schlüssel im Eintrag
   - letzte Region entfernt → leere Liste
   - `origin` mit anderem `rs` → `rejected` (`invalidOrigin`)
-  - neuer Eintrag ohne `rs` mit `origin: null` → gespeichert; Bestandseintrag mit geleertem `rs` → geprüft gegen `rs` im geladenen Stand
+  - neuer oder geänderter Eintrag ohne Name, ohne gültigen `rs` oder mit doppelter numerischer Regions-ID → `invalid`. Führende Nullen bleiben erhalten. Unberührte Altzeilen bleiben beim Sortieren und bei Änderungen anderer Regionen erhalten
   - `null` in `mowas.regionalKeys`, `name` oder `rs` wird wie fehlend gezeigt
   - fremde Änderung der Liste → Konflikt nur mit „Stand im Mainserver übernehmen“
   - Variante unter 3.3.3 → `rejected` (`belowMinAppVersion`)

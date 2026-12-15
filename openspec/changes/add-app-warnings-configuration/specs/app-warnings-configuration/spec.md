@@ -31,16 +31,20 @@ Die Seite MUST `mowas.regionalKeys` als Liste nach `add-app-configuration-module
 - **WHEN** ein Save diese Liste ändert
 - **THEN** antwortet der Server mit `rejected` und schreibt nichts
 
-### Requirement: Geleertes Feld und `null`
+### Requirement: Gültiger Regionalschlüssel und beschrifteter Warnschalter
 
-Ein geleertes Feld `name` oder `rs` MUST den Schlüssel im Eintrag entfernen. `null` in `mowas.regionalKeys`, `name` oder `rs` MUST die Seite wie fehlend zeigen.
+Client und Server MUST bei neuen Einträgen und Änderungen von `name` oder `rs` einen nicht leeren Namen und einen dezimalen Schlüssel im bestätigten MoWaS-Format verlangen. `rs` MUST als Zeichenfolge einschließlich führender Nullen erhalten bleiben. Der numerische Wert MUST für Push-Filter verlustfrei darstellbar und in der Ergebnisliste eindeutig sein. Der Server MUST nach dem Abgleich prüfen und bei Verletzung mit `invalid` ohne Write antworten. Unveränderte Altzeilen MUST bei Umsortierung und Änderungen anderer Regionen erhalten bleiben. Die Seite MUST `null` in `mowas.regionalKeys`, `name` oder `rs` wie fehlend zeigen.
 
-#### Scenario: Name geleert
+#### Scenario: Region ohne beschrifteten Warnschalter
 
-- **GIVEN** ein Eintrag in `mowas.regionalKeys` hat `name` und `rs`
-- **WHEN** der Redakteur das Feld „Name in der App“ leert und speichert
-- **THEN** fehlt `name` in diesem Eintrag
-- **AND** bleibt `rs` unverändert
+- **GIVEN** ein Eintrag hat einen gültigen Schlüssel
+- **WHEN** sein Name beim Speichern geleert wird
+- **THEN** antwortet der Server mit `invalid`, ohne die bisherige Beschriftung zu löschen
+
+#### Scenario: Regionalschlüssel fehlt, ist ungültig oder kollidiert
+
+- **WHEN** ein Request eine Region ohne Schlüssel, mit einem nicht numerisch darstellbaren Schlüssel oder mit einer bereits vergebenen numerischen Regions-ID speichert
+- **THEN** antwortet der Server mit `invalid` und schreibt nichts
 
 ### Requirement: Mindest-App-Version 3.3.3
 

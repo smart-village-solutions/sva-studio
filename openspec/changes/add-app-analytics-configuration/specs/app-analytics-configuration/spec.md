@@ -28,7 +28,7 @@ Das Aktivieren des Analytics-Plugins MUST NOT in `globalSettings` schreiben.
 
 ### Requirement: Schalter Nutzungsstatistik
 
-Der Schalter „Nutzungsstatistik anbieten“ MUST `settings.matomo` als Objekt-Schalter nach `add-app-configuration-module-contract` bearbeiten, mit `urlBase` und `siteId` als Unterfeldern. Ohne Angabe MUST der Hilfetext nennen, dass die App dann nicht nach einer Einwilligung fragt und keinen Eintrag zeigt.
+Der Schalter „Nutzungsstatistik anbieten“ MUST `settings.matomo` als Objekt-Schalter nach `add-app-configuration-module-contract` bearbeiten, mit `urlBase` und `siteId` als Unterfeldern. Ohne Angabe MUST der Hilfetext nennen, dass die App nach dem Onboarding dann nicht automatisch nach einer Einwilligung fragt und keinen Eintrag zeigt. Der Hilfetext MUST eine unabhängig konfigurierte Intro-Folie mit `matomoTracking` als weiteren Auslöser nennen.
 
 #### Scenario: Ohne Angabe
 
@@ -42,9 +42,15 @@ Der Schalter „Nutzungsstatistik anbieten“ MUST `settings.matomo` als Objekt-
 - **WHEN** ein Request den Schalter ausschaltet
 - **THEN** antwortet der Server mit `invalid`, Code `switchOffUnknownContent`, und schreibt nichts
 
+#### Scenario: Deaktivierte Nutzungsstatistik mit eigener Intro-Aktion
+
+- **GIVEN** `settings.matomo` fehlt und eine Intro-Folie hat die Aktion `matomoTracking`
+- **WHEN** der Redakteur den Hilfetext zur Nutzungsstatistik liest
+- **THEN** unterscheidet der Hilfetext den automatischen Dialog und den Einstellungsmenüeintrag von der separat konfigurierten Intro-Aktion
+
 ### Requirement: Adresse und Website-ID
 
-Schaltet ein Request den Schalter ein oder ändert `urlBase` oder `siteId`, und schließt die Variante App 3.0.0 oder später ein, MUST der Server beide verlangen, sonst `invalid` mit `required` ohne Write. Die Adresse MUST `httpsUrl` aus `add-app-weather-configuration` erfüllen, die Website-ID MUST eine ganze Zahl sein. Beide MUST NOT entfernt werden können.
+Schaltet ein Request den Schalter ein oder ändert `urlBase` oder `siteId`, und schließt die Variante App 3.0.0 oder später ein, MUST der Server beide verlangen, sonst `invalid` mit `required` ohne Write. Die Adresse MUST `httpsUrl` aus `add-app-weather-configuration` erfüllen, die Website-ID MUST eine positive ganze Zahl sein. Client und Server MUST bei einem einschlägigen Speichervorgang `0` und andere nicht positive Werte als Feldfehler ablehnen. Beide MUST NOT entfernt werden können.
 
 #### Scenario: Einschalten ohne Website-ID
 
@@ -56,6 +62,11 @@ Schaltet ein Request den Schalter ein oder ändert `urlBase` oder `siteId`, und 
 - **GIVEN** `settings.matomo` ist `false`
 - **WHEN** der Redakteur einschaltet, `https://matomo.example.org/` und Website-ID 7 einträgt und speichert
 - **THEN** ist `settings.matomo` ein Objekt mit `urlBase` und `siteId: 7`
+
+#### Scenario: Einschalten mit Website-ID 0
+
+- **WHEN** ein Request Analytics mit gültiger Adresse und `siteId: 0` einschaltet
+- **THEN** antwortet der Server mit `invalid` für die Website-ID und schreibt nichts
 
 #### Scenario: Adresse ohne https
 

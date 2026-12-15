@@ -14,7 +14,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.3 Tests:
   - Plugin aktivieren schreibt nicht in `globalSettings`
   - Einschalten ohne Adresse oder Website-ID → `invalid` (`required`); Variante bis vor 3.0.0 → `{}`
-  - Adresse ohne `https` oder mit Zugangsdaten → `invalid`; Website-ID keine ganze Zahl → `invalid`
+  - Adresse ohne `https` oder mit Zugangsdaten → `invalid`; Website-ID keine positive ganze Zahl einschließlich `0` → `invalid`. Hilfetext bei ausgeschaltetem Analytics mit eigener Intro-Aktion prüfen
   - Ausschalten mit `__siteId` im Objekt → `invalid` (`switchOffUnknownContent`)
   - Bezeichnung bei ausgeschaltetem Schalter setzen und entfernen; Nachbarn in `settingsScreenListItemTitles` bleiben
   - Adresse ändern erhält `__siteId` / `__urlBase`

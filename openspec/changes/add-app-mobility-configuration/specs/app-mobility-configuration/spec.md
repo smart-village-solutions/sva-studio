@@ -30,6 +30,15 @@ Die Seite MUST nur `settings.bbnavi`, `settings.bus.uri`, `.apiKey`, `.areaId` u
 
 Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `settings.bus.areaId` als Zahlenfeld anbieten. Client und Server MUST geänderte Adressen mit der vorhandenen `httpsUrl`-Regel aus Wetter prüfen. Der Hilfetext für `bbnavi` MUST nennen, dass die App Adresskoordinaten an das gewählte Ziel übergibt. Ein geleertes Textfeld und „Festlegung entfernen“ MUST den Schlüssel entfernen. Der Hilfetext MUST den dann geltenden App-Standard nennen.
 
+Fehlt ein von der App unterstütztes `settings.bus.federalState`, MUST die Seite die Einrichtung von BUS sperren und auf die Mainserver-Pflege des Bundeslands hinweisen. Der Server MUST die Voraussetzung nach dem Abgleich bei Änderungen zur Einrichtung von BUS prüfen. Das Entfernen der BUS-Adresse zusammen mit einem vorhandenen Schlüssel MUST weiterhin möglich sein. Die Routenplaner-Felder MUST von dieser Prüfung unabhängig bleiben.
+
+#### Scenario: BUS ohne gültiges Bundesland
+
+- **GIVEN** in der gewählten Variante fehlt `settings.bus.federalState` oder die App unterstützt dessen Wert nicht
+- **WHEN** ein direkter Save eine BUS-Verbindung einrichten will
+- **THEN** antwortet der Server mit `invalid` und schreibt nichts
+- **AND** nennt die Seite die notwendige Pflege des Bundeslands im Mainserver
+
 #### Scenario: Routenplaner entfernen
 
 - **GIVEN** `settings.bbnavi` ist gesetzt

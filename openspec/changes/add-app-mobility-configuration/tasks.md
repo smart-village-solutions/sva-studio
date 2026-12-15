@@ -12,6 +12,7 @@ Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selecti
   - `apiKey` erscheint in keiner Studio-Antwort, keinem Konflikt, keiner Fehlermeldung und keinem Log. Eingabe bestätigt Eignung des Schlüssels für die App-Auslieferung und die konkrete Origin.
   - Geänderte Ziele gegen `httpsUrl` prüfen. Origin-Wechsel mit altem Schlüssel und Konflikt mit abweichender Ziel-Origin abweisen. Wechsel mit bestätigtem Ersatzschlüssel oder explizitem Entfernen speichern. Beim Entfernen des Ziels auch vorhandenen Schlüssel entfernen.
   - `bus.federalState`, `bus.lifeSituationsRootSearchWord`, `busBb` und unbekannte Nachbarn bleiben erhalten
+  - Einrichtung von BUS ohne von der App unterstütztes Bundesland ergibt `invalid`. Routenplaner und Entfernen von BUS-Adresse und Schlüssel bleiben unabhängig möglich.
   - `bus`-Felder unter 5.0.0 → `rejected` (`belowMinAppVersion`)
   - Rechte: Rolle ohne Plugin-Recht → `rejected`; Plugin inaktiv → abgewiesen
 

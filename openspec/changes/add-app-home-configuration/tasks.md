@@ -32,7 +32,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 3.1 Formular nach Figma „App · Startseite“ (Reiter „Aufbau“); Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Abschnitte, Reihenfolge, „Abschnitt anzeigen“, Anzahl, Überschrift und Button nach `design.md`, Entscheidungen 2–7; Hilfetexte „Ohne Angabe gilt: …“.
 - [ ] 3.3 Texte in DE und EN.
-- [ ] 3.4 Komponententests: mit und ohne `homeScreenConfig`, Variante vor 4.3.0, Schreibschutz ohne Schreibrecht.
+- [ ] 3.4 Komponententests: Hinweis ab 4.3.0 und unveränderte `sections.show*` beim Ausblenden eines Abschnitts in einer gemischten Variante, mit und ohne `homeScreenConfig`, Variante vor 4.3.0, Schreibschutz ohne Schreibrecht.
 
 ## 4. Dokumentation
 

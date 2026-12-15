@@ -86,7 +86,14 @@ Bei Orte und Touren und Veranstaltungen MUST die Seite Überschrift und Button-T
 
 ### Requirement: Wirkung je App-Version
 
-Die Seite MUST die Mindest-App-Versionen aus dem Feldregister nach `add-app-configuration-module-contract` anwenden (Abschnitte ab App 4.3.0). Gilt die Variante nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher), MUST „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen `sections.show*` schreiben und Überschrift und Button-Text die Felder in `sections`, auch wenn `homeScreenConfig` gesetzt ist.
+Die Seite MUST die Mindest-App-Versionen aus dem Feldregister nach `add-app-configuration-module-contract` anwenden (Abschnitte ab App 4.3.0). Gilt die Variante nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher), MUST „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen `sections.show*` schreiben und Überschrift und Button-Text die Felder in `sections`, auch wenn `homeScreenConfig` gesetzt ist. Deckt die Variante beide Seiten der Versionsgrenze ab, MUST die Seite bei Änderungen in `homeScreenConfig` anzeigen, dass diese erst ab App 4.3.0 gelten. Der Server MUST die zugehörigen `sections`-Felder dabei erhalten. Für Änderungen, die ausschließlich den Standardaufbau älterer Apps betreffen, MUST der Hinweis auf die dafür vorgesehene Versionsvariante verweisen. Wenn ein Text in beiden App-Zweigen aus `sections` gelesen wird, MUST die Seite ihn weiterhin über das jeweilige Feld in `sections` ändern.
+
+#### Scenario: Gemischte Variante mit eigenem Aufbau
+
+- **GIVEN** die gewählte Variante schließt App-Versionen vor und ab 4.3.0 ein und `homeScreenConfig` enthält den Abschnitt Veranstaltungen
+- **WHEN** der Redakteur den Abschnitt für diese Variante ausblendet und speichert
+- **THEN** ändert das Studio nur den Schalter in `homeScreenConfig`
+- **AND** nennt die Seite die Wirkung ab 4.3.0 und erhält `sections.showEvents` für ältere Apps
 
 #### Scenario: Variante vor App 4.3.0
 

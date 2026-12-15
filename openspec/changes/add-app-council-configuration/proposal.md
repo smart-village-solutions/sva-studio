@@ -6,7 +6,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, von welchem D
 
 ## What Changes
 
-- Neue Seite **Anwendungen → App → Module → Ratsinformation / OParl** nach der Figma-Seite **„App · Ratsinformation“** mit einem Feld: Adresse des Ratsinformations-Dienstes (`settings.oParl.uri`).
+- Neue Seite **Anwendungen → App → Module → Ratsinformation / OParl** nach der Figma-Seite **„App · Ratsinformation“** mit einem Feld: GraphQL-Endpunkt des Ratsinformations-Dienstes (`settings.oParl.uri`).
 - `settings.oParl.KarlsruheUri`, `.MannheimUri`, `.StuttgartUri` bleiben erhalten.
 - Eigenes Plugin mit eigenem Lese- und Schreibrecht; technische ID vor Umsetzung festlegen (#2201 Z. 11).
 - Versionswähler „App-Version“ aus `add-app-version-selection`.

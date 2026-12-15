@@ -9,7 +9,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
-- [ ] 1.1 Registereintrag für `settings.oParl.uri` (Text, Mindest-App-Version 3.0.0, Plugin dieser Seite).
+- [ ] 1.1 Registereintrag für `settings.oParl.uri` (`httpsUrl`, Mindest-App-Version 3.0.0, Plugin dieser Seite). Geänderte Adressen client- und serverseitig prüfen. Tests für ungültige Formate und Zugangsdaten, unveränderten Bestand und das Entfernen des Felds ergänzen.
 - [ ] 1.2 Tests:
   - fehlender Wert und `null` werden gelesen, ohne Änderung kein Write
   - Adresse setzen legt `settings.oParl` bei Bedarf an

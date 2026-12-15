@@ -8,7 +8,7 @@ Das Studio MUST die Seite „Ratsinformation“ unter App › Module mit einer K
 
 - **GIVEN** ein Nutzer mit dem Leserecht des Plugins öffnet „App“ › „Module“
 - **WHEN** er die Kachel „Ratsinformation“ wählt
-- **THEN** öffnet sich die Seite mit dem Feld „Adresse des Ratsinformations-Dienstes“
+- **THEN** öffnet sich die Seite mit dem Feld „GraphQL-Endpunkt des Ratsinformations-Dienstes“
 
 #### Scenario: Lesen ohne Schreibrecht
 
@@ -18,7 +18,7 @@ Das Studio MUST die Seite „Ratsinformation“ unter App › Module mit einer K
 
 ### Requirement: Adresse des Ratsinformations-Dienstes
 
-Die Seite MUST `settings.oParl.uri` als Textfeld ohne Pflicht und ohne Formatregel anbieten. Fehlt der Wert oder ist er `null`, MUST der Hilfetext nennen, dass die Ratsinformation der App dann nur einen Fehlertext zeigt. Leeren des Felds und „Festlegung entfernen“ MUST den Schlüssel entfernen. Die Seite MUST NOT `null` schreiben.
+Die Seite MUST `settings.oParl.uri` als optionales Feld für den GraphQL-Endpunkt anbieten. Client und Server MUST geänderte Werte nach der vorhandenen `httpsUrl`-Regel aus Wetter prüfen. Ungültige Änderungen MUST `invalid` ohne Write ergeben. Unveränderter Bestand MUST erhalten bleiben. Fehlt der Wert oder ist er `null`, MUST der Hilfetext nennen, dass die Ratsinformation der App dann nur einen Fehlertext zeigt. Leeren des Felds und „Festlegung entfernen“ MUST den Schlüssel entfernen. Die Seite MUST NOT `null` schreiben.
 
 #### Scenario: Ohne Angabe
 
@@ -32,6 +32,11 @@ Die Seite MUST `settings.oParl.uri` als Textfeld ohne Pflicht und ohne Formatreg
 - **GIVEN** `settings.oParl.uri` ist gesetzt
 - **WHEN** der Redakteur das Feld leert und speichert
 - **THEN** fehlt der Schlüssel `uri` in `settings.oParl`
+
+#### Scenario: Ungültige GraphQL-Adresse
+
+- **WHEN** ein direkter Request eine GraphQL-Adresse ohne HTTPS oder mit Zugangsdaten speichert
+- **THEN** antwortet der Server mit `invalid` und behält die bisherige Adresse
 
 ### Requirement: Andere Schlüssel bleiben erhalten
 

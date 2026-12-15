@@ -18,7 +18,7 @@ Das Studio MUST die Seite `/app-configuration/modules/volunteer` hinter der Modu
 
 ### Requirement: Kacheln nur beschriften und ordnen
 
-Für `volunteerHomeTiles`, `volunteerHomeTiles-loggedIn` und `volunteerPersonalTiles` MUST die Seite nur die Reihenfolge und `accessibilityLabel` ändern, in `volunteerPersonalTiles` zusätzlich `title`. Ein geleertes `title` oder `accessibilityLabel` MUST den Schlüssel entfernen (Carsten, 14.12.2026). Alle übrigen Schlüssel, auch `params.title`, MUST erhalten bleiben.
+Für `volunteerHomeTiles`, `volunteerHomeTiles-loggedIn` und `volunteerPersonalTiles` MUST die Seite nur die Reihenfolge und `accessibilityLabel` ändern, in `volunteerPersonalTiles` zusätzlich `title`. Ein geleertes `title` oder `accessibilityLabel` MUST den Schlüssel nur entfernen, wenn die Kachel mit dem jeweils anderen Wert einen nicht leeren zugänglichen Namen behält. Client und Server MUST Änderungen ohne verbleibenden Namen als Feldfehler ablehnen. Der Server MUST die endgültige Beschriftung nach dem Abgleich prüfen. Bloßes Umsortieren und Änderungen anderer Kacheln MUST namenlosen Altbestand erhalten. Alle übrigen Schlüssel, auch `params.title`, MUST erhalten bleiben.
 
 #### Scenario: Umsortieren erhält Schlüssel
 
@@ -31,6 +31,12 @@ Für `volunteerHomeTiles`, `volunteerHomeTiles-loggedIn` und `volunteerPersonalT
 - **GIVEN** eine Kachel in `volunteerPersonalTiles` hat `title` und `accessibilityLabel`
 - **WHEN** der Redakteur `title` leert und speichert
 - **THEN** fehlt `title` in der Kachel, `accessibilityLabel` und `params.title` bleiben
+
+#### Scenario: Letzte Beschreibung einer Bildkachel geleert
+
+- **GIVEN** eine Bildkachel hat nur `accessibilityLabel` als Namen
+- **WHEN** ein Request den Wert entfernt
+- **THEN** antwortet der Server mit `invalid` und schreibt die Datei nicht
 
 ### Requirement: Kacheln nicht hinzufügen, entfernen oder umleiten
 

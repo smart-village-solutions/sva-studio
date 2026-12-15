@@ -14,7 +14,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.3 Mehrere Dateien in einem Speichern nach Vertrag Entscheidung 11.
 - [ ] 1.4 Tests:
   - Umsortieren und Beschriftung ändern erhalten Ziel, `params.title`, `tile` und unbekannte Schlüssel
-  - geleertes `title` oder `accessibilityLabel` → Schlüssel entfernt
+  - geleertes `title` oder `accessibilityLabel` → Schlüssel nur bei verbleibendem zugänglichen Namen entfernt. Letztes Label löschen → `invalid`. Umsortieren erhält namenlosen Altbestand
   - Hinzufügen oder Entfernen im Request → `rejected` (`tileStructureChanged`), Zieländerung → `rejected` (`invalidOrigin`), kein Write
   - Variante endet bei oder unter der Mindest-App-Version (Schalter 3.0.0, Kacheln 3.0.5; je Bereich der eigenen Variante) → `rejected` (`belowMinAppVersion`), kein Write
   - `hdvt.events` fehlend oder `null` → aus, kein Write ohne Änderung; Einschalten ohne `hdvt` legt ihn an, `hdvt.reporting` bleibt

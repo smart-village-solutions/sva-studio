@@ -111,6 +111,11 @@ describe('server plugin catalog', () => {
     expect(registry.pluginServerHandlerRegistry.get('search.query')?.path).toBe(
       '/api/v1/plugins/search/query'
     );
+    expect(registry.pluginServerHandlerRegistry.get('search.availability')).toMatchObject({
+      path: '/api/v1/plugins/search/availability',
+      actionId: 'search.read',
+      accessRequirement: { kind: 'tenant', moduleId: 'search' },
+    });
     expect(registry.pluginTenantLifecycleRegistry.has('app-translations')).toBe(true);
     // Rights-only plugin: its descriptor must load so the module and its IAM contract exist.
     expect(registry.pluginRegistry.get('weather')?.routes).toEqual([]);

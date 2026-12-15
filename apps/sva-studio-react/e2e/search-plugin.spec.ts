@@ -39,6 +39,9 @@ test('search header, results, filters and mobile entry use the existing plugin',
       },
     })
   );
+  await page.route('**/api/v1/plugins/search/availability', (route) =>
+    route.fulfill({ json: { available: true } })
+  );
   await page.route('**/api/v1/plugins/search/query**', (route) =>
     route.fulfill({
       json: {

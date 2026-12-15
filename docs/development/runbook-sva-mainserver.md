@@ -569,6 +569,8 @@ Für den Credential-Commit werden die vorhandenen Instanz- und Benutzerrevisions
 
 Bei aktivem Suchmodul können Benutzer mit `integration.manage` unter **Schnittstellen** den Typ **Meilisearch** hinzufügen. Die Schnittstelle enthält einen HTTPS-Origin, die Indexumgebung, die kommagetrennten Gemeinde-IDs und einen eingeschränkten Suchzugang. Studio bindet sie beim Speichern an die aktive Mainserver-Verbindung, prüft den Zugriff auf alle vier Modellindizes und speichert den Suchzugang verschlüsselt. Die Suche übernimmt die Einstellung ohne Deployment. Bei einem Wechsel der Mainserver-Verbindung muss die Suchschnittstelle erneut bestätigt werden.
 
+Für Benutzer mit `search.read` erscheint das Suchfeld nach erfolgreicher Prüfung der aktuellen Mainserver-Zugangsdaten und der Meilisearch-Indizes. Studio prüft beim Öffnen, nach Änderungen an den betroffenen Tenant-Schnittstellen und beim Zurückkehren zum Browserfenster erneut. Bei einer fehlenden oder fehlerhaften Anbindung bleibt das Suchfeld ausgeblendet.
+
 - **Gemeinsamer SaaS-Suchdienst:** `https://search.common.smart-village.app` mit einem vorab auf den Tenant und seine freigegebenen globalen Quellen begrenzten Meilisearch-Tenant-Token. Für Prignitz gelten die IDs `45,40`. Die globale ID `40` darf im Token nur für Veranstaltungen und Orte des Anbieters `176` im Landkreis Prignitz zugelassen sein.
 - **Release-Stack:** den bestätigten dedizierten Such-Origin, die lokale Gemeinde-ID und einen auf die Suchindizes beschränkten API-Schlüssel verwenden. Bad Belzig nutzt `https://search.bad-belzig.smart-village.app` und die lokale Gemeinde-ID `1`.
 

@@ -1722,6 +1722,8 @@ Suggest, Geocode, Reverse und Postleitzahl-Batch tragen dieselbe serverseitig ge
 
 ## Mainserver-Inhalte suchen
 
+Vor der Anzeige des Suchfelds ruft die Kopfzeile den Tenant-Handler `GET /api/v1/plugins/search/availability` auf. Dieser verwendet dieselbe freigegebene Anbindung und denselben Mainserver-Zugriffskontext wie die Suchabfrage, prüft den Zugriff auf die vier Meilisearch-Indizes ohne Treffer abzurufen und liefert ausschließlich die Verfügbarkeit zurück.
+
 Der angemeldete Benutzer sendet den Suchbegriff ausschließlich über die Kopfzeile; `/plugins/search` stellt die Ergebnisse mit der vorhandenen `StudioDataTable` dar. Filter und Sortierung bleiben im URL-Zustand. Der Leseprincipal wird automatisch mit der vorhandenen Credential-Policy bestimmt und an die autorisierenden Detailzugriffe gebunden, ohne manuellen Kontowechsel oder Wechsel des Zugangs nach einer Ablehnung. Der hostgeschützte Suchhandler bestimmt die konfigurierte Instanzquelle, erfasst Meilisearch-Kandidaten und prüft diese über bestehende Ressourcen-Reads. Nur zugängliche aktuelle Angaben und Filteroptionen werden ausgegeben. Sitzung, aktive Organisation, effektive Permissions und Mainserver-Verbindung werden vor der Antwort nochmals geprüft; alte UI-Anfragen werden bei Kontextwechsel verworfen. Vollständige Prüfungen liefern getrennte Zahlen für erlaubte und berechtigungsbedingt ausgeschlossene Treffer, begrenzte Läufe einen ausdrücklich unvollständigen Stand.
 
 ## Kommunaler Anwendungsarbeitsplatz

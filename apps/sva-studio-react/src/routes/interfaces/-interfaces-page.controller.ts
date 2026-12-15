@@ -2,7 +2,11 @@ import { useTranslationInterfaceCheck } from './-interfaces-page.translation-che
 import { meilisearchInterfaceDraftSchema } from '../../lib/instance-interface-meilisearch';
 import { useServerFn } from '@tanstack/react-start';
 import React from 'react';
-import { useStudioSaveFeedback, useStudioTableQuery } from '@sva/studio-ui-react';
+import {
+  useStudioSaveFeedback,
+  useStudioTableInvalidation,
+  useStudioTableQuery,
+} from '@sva/studio-ui-react';
 
 import { t } from '../../i18n';
 import { readErrorMessage } from '../../lib/error-message-utils';
@@ -245,6 +249,7 @@ export const useInterfacesPageController = () => {
   const [pickerType, setPickerType] = React.useState<InstanceInterfaceType>('s3');
   const [editState, setEditState] = React.useState<EditState>({ mode: 'closed' });
   const list = useStudioTableQuery(['interfaces'], () => readInterfaces(listInterfacesRef.current));
+  const invalidate = useStudioTableInvalidation();
   const instanceId = list.data?.instanceId ?? '';
   const interfaces = list.data?.entries ?? EMPTY_INTERFACES;
   const availableTypes = list.data?.availableTypes.length
@@ -321,6 +326,9 @@ export const useInterfacesPageController = () => {
         savedEntry = await upsertInterfaceRef.current({
           data: buildUpsertPayload(instanceId, editState),
         });
+      }
+      if (draft.type === 'mainserver' || draft.type === 'meilisearch') {
+        void invalidate(['interfaces', 'search-availability']);
       }
       const refreshed = await refresh(false);
       if (!refreshed) {

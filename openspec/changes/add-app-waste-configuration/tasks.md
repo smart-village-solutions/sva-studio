@@ -17,7 +17,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - `wasteHasCalendar` in einer Variante unter 4.1.0 → `rejected` (`belowMinAppVersion`)
   - Rolle ohne `waste-management.appConfiguration.update` → `rejected` (`forbiddenField`), auch mit `waste-management.settings.manage`
   - geleerter Text entfernt den Schlüssel
-  - Mindestlänge 0 ist zulässig. Trefferzahl 0 oder Aktivierung einer vorhandenen unwirksamen Trefferzahl ergibt `invalid`. Andere Änderungen erhalten Altbestand. In einer Variante ausschließlich vor App 4.1.0 darf eine vorhandene Ortsanzahl von 0 den Wechsel zur zweistufigen Suche nicht blockieren.
+  - Mindestlänge 0 ist zulässig. Geänderte Trefferzahl 0 ergibt `invalid`. Aktivierung von `twoStep` oder `isInputAutoFocus` speichert und erhält eine vorhandene Trefferzahl 0 oder `null`.
   - `wasteTypes` wird nie geschrieben
 
 ## 2. Route und Navigation

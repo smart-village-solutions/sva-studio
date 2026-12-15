@@ -337,6 +337,9 @@ describe('projects pages', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'tabs.settings' }));
     expect(screen.getByText('fields.yes')).toBeTruthy();
+    expect(screen.getByText('fields.publishedAt').nextElementSibling?.textContent).toBe(
+      '03.08.2026, 12:00'
+    );
     fireEvent.click(
       screen.getAllByRole('button', { name: 'actions.update' }).at(-1) as HTMLElement
     );

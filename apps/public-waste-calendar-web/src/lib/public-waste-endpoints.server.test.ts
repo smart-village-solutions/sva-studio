@@ -291,9 +291,9 @@ describe('public waste endpoints', () => {
     const pdfText = Buffer.from(await response.arrayBuffer()).toString('latin1');
     expect(pdfText).toContain('Abfallkalender 2026');
     expect(pdfText).not.toContain('Küchen- & Gartenabfälle ohne Kunststoffbeutel.');
-    expect(pdfText).toContain('Tour: Tour Nord');
-    expect(pdfText).toContain('Behälter am Straßenrand bereitstellen.');
-    expect(pdfText).toContain('19.05. Tour: Tour Nord');
+    expect(pdfText).toContain('Tour Nord - Behälter am Straßenrand bereitstellen.');
+    expect(pdfText).toContain('19.05.2026 Tour Nord');
+    expect(pdfText).not.toContain('Tour: Tour Nord');
     expect(pdfText).toContain('Bitte Tonne ab 6 Uhr bereitstellen.');
     expect(pdfText).not.toContain('<p>');
     expect(pdfText).not.toContain('&amp;');
@@ -309,49 +309,57 @@ describe('public waste endpoints', () => {
     expect(pdfText).not.toContain('Alle wirksamen Fraktionen und Verschiebungen sind enthalten.');
   });
 
-  it('includes every distinct stop in the PDF for all six fractions', async () => {
-    const fractionIds = ['sm', 'bio', 'paper', 'glass', 'residual', 'packaging'];
-    const collection = {
-      date: '2026-09-08',
-      fractionId: 'sm',
-      fractionLabel: 'Schadstoffmobil',
-      fractionShortLabel: 'SM',
-      tourName: 'Schadstoffmobil',
-    };
-    const firstStop = { ...collection, id: 'sm-1', note: '09:00 Uhr, Rathausplatz.' };
-    const response = await handlePublicWastePdfRequest({
-      repository: {
-        loadCalendarEntries: vi.fn().mockResolvedValue([
-          ...fractionIds.slice(1).map((fractionId, index) => ({
-            id: `pickup-${index}`,
-            date: `2026-09-0${index + 1}`,
-            fractionId,
-            fractionLabel: fractionId,
-            isShifted: index === 0,
-            note: null,
-          })),
-          firstStop,
-          { ...firstStop, id: 'sm-1-projected' },
-          { ...collection, id: 'sm-2', note: '10:00 Uhr, Feuerwehr.' },
-          { ...collection, id: 'sm-3', note: '11:00 Uhr, Betriebshof.' },
-          { ...collection, id: 'sm-prev', date: '2025-09-08', note: 'Termin im Vorjahr.' },
-        ]),
-        loadSelectionSummary: vi.fn().mockResolvedValue('Musterstadt, Alle Straßen'),
-      },
-      request: new Request(
-        'https://example.invalid/public-waste/pdf?cityId=22222222-2222-4222-8222-222222222222&streetId=all&year=2026' +
-          fractionIds.map((fractionId) => `&fractionId=${fractionId}`).join('')
-      ),
-      loadPdfStaticConfig: vi.fn().mockResolvedValue({}),
-    });
+  it.each([
+    { streetId: 'all', location: 'Alle Straßen' },
+    { streetId: '33333333-3333-4333-8333-333333333333', location: 'Bergstraße' },
+  ])(
+    'includes every distinct stop in the PDF for all six fractions ($location)',
+    async ({ streetId, location }) => {
+      const fractionIds = ['sm', 'bio', 'paper', 'glass', 'residual', 'packaging'];
+      const collection = {
+        date: '2026-09-08',
+        fractionId: 'sm',
+        fractionLabel: 'Schadstoffmobil',
+        fractionShortLabel: 'SM',
+        tourName: 'Schadstoffmobil',
+      };
+      const firstStop = { ...collection, id: 'sm-1', note: '09:00 Uhr, Rathausplatz.' };
+      const response = await handlePublicWastePdfRequest({
+        repository: {
+          loadCalendarEntries: vi.fn().mockResolvedValue([
+            ...fractionIds.slice(1).map((fractionId, index) => ({
+              id: `pickup-${index}`,
+              date: `2026-09-0${index + 1}`,
+              fractionId,
+              fractionLabel: fractionId,
+              isShifted: index === 0,
+              note: null,
+            })),
+            firstStop,
+            { ...firstStop, id: 'sm-1-projected' },
+            { ...collection, id: 'sm-2', note: '10:00 Uhr, Feuerwehr.' },
+            { ...collection, id: 'sm-3', note: '11:00 Uhr, Betriebshof.' },
+            { ...collection, id: 'sm-prev', date: '2025-09-08', note: 'Termin im Vorjahr.' },
+          ]),
+          loadSelectionSummary: vi.fn().mockResolvedValue(`Musterstadt, ${location}`),
+        },
+        request: new Request(
+          `https://example.invalid/public-waste/pdf?cityId=22222222-2222-4222-8222-222222222222&streetId=${streetId}&year=2026` +
+            fractionIds.map((fractionId) => `&fractionId=${fractionId}`).join('')
+        ),
+        loadPdfStaticConfig: vi.fn().mockResolvedValue({}),
+      });
 
-    expect(response.status).toBe(200);
-    const pdfText = Buffer.from(await response.arrayBuffer()).toString('latin1');
-    expect(pdfText.match(/09:00 Uhr, Rathausplatz\./g)).toHaveLength(1);
-    expect(pdfText).toContain('10:00 Uhr, Feuerwehr.');
-    expect(pdfText).toContain('11:00 Uhr, Betriebshof.');
-    expect(pdfText).not.toContain('Termin im Vorjahr.');
-  });
+      expect(response.status).toBe(200);
+      const pdfText = Buffer.from(await response.arrayBuffer()).toString('latin1');
+      expect(
+        pdfText.match(/08\.09\.2026 Schadstoffmobil - 09:00 Uhr, Rathausplatz\./g)
+      ).toHaveLength(1);
+      expect(pdfText).toContain('08.09.2026 Schadstoffmobil - 10:00 Uhr, Feuerwehr.');
+      expect(pdfText).toContain('08.09.2026 Schadstoffmobil - 11:00 Uhr, Betriebshof.');
+      expect(pdfText).not.toContain('Termin im Vorjahr.');
+    }
+  );
 
   it('uses the same resolved calendar entries for web and PDF before export filters', async () => {
     const entries = [
@@ -713,7 +721,20 @@ describe('public waste endpoints', () => {
     ['&reminderTiming=bio|4|09:00', '', 400],
     ['&reminderTiming=bio|0|24:00', '', 400],
     ['&reminderTiming=paper|0|09:00', '', 400],
-  ])('validates reminder timing (%s)', async (timing, trigger, status) => {
+    ['&reminderTiming=bio|bio:calendar:second|0|09:00', '', 400],
+    ['&reminderItem=bio|bio:calendar:first', '', 400],
+    [
+      '&reminderItem=bio|bio:calendar:second&reminderTiming=bio|bio:calendar:second|3|09:00',
+      '',
+      400,
+    ],
+    [
+      '&reminderItem=bio|bio:calendar:second&reminderTiming=bio|bio:calendar:first|0|09:00&reminderTiming=bio|bio:calendar:second|1|17:45',
+      'TRIGGER;VALUE=DATE-TIME:20260519T070000Z',
+      200,
+      'TRIGGER;VALUE=DATE-TIME:20260518T154500Z',
+    ],
+  ])('validates reminder timing (%s)', async (timing, trigger, status, secondTrigger?: string) => {
     const response = await handlePublicWasteIcalRequest({
       repository: {
         loadCalendarEntries: vi.fn().mockResolvedValue([
@@ -730,7 +751,10 @@ describe('public waste endpoints', () => {
           {
             id: 'bio',
             label: 'Bioabfall',
-            slots: [{ id: 'bio:calendar:first', maxLeadDays: 3, defaultLeadDays: 2 }],
+            slots: [
+              { id: 'bio:calendar:first', maxLeadDays: 3, defaultLeadDays: 2 },
+              { id: 'bio:calendar:second', maxLeadDays: 2, defaultLeadDays: 1 },
+            ],
           },
         ]),
       },
@@ -742,7 +766,8 @@ describe('public waste endpoints', () => {
     expect(response.status).toBe(status);
     if (trigger) {
       const body = await response.text();
-      expect(body).toContain('BEGIN:VALARM');
+      expect(body.match(/BEGIN:VALARM/gu)).toHaveLength(secondTrigger ? 2 : 1);
+      if (secondTrigger) expect(body).toContain(secondTrigger + '\r\n');
       expect(body).toContain(trigger + '\r\n');
       expect(body).toContain('DESCRIPTION:Erinnerung: Bioabfall');
     }

@@ -33,6 +33,7 @@ import {
   createId,
   normalizeLocalizedTextRecord,
 } from './waste-management.master-data.form-helpers.js';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 export type FractionFormState = {
   readonly id: string;
@@ -73,7 +74,10 @@ export type CollectionLocationFormState = {
   readonly active: boolean;
 };
 
-export type LocationTourLinkBulkFormState = { readonly tourId: string };
+export type LocationTourLinkBulkFormState = {
+  readonly tourId: string;
+  readonly coverageAssignment?: CoverageAssignment;
+};
 const normalizeFractionShortLabel = (value: string): string => value.trim().toUpperCase();
 
 export const wasteMasterDataFormDefaults = {
@@ -238,12 +242,9 @@ export const wasteMasterDataInputMappers = {
     active: form.active,
   }),
   toCreateLocationTourLinksBulkInput: (
-    form: LocationTourLinkBulkFormState,
+    { tourId }: LocationTourLinkBulkFormState,
     locationIds: readonly string[]
-  ): CreateWasteManagementLocationTourLinksBulkInput => ({
-    locationIds,
-    tourId: form.tourId,
-  }),
+  ): CreateWasteManagementLocationTourLinksBulkInput => ({ locationIds, tourId }),
   resolveSingleSelectValue: (form: HTMLFormElement, fieldName: string): string => {
     const field = form.elements.namedItem(fieldName);
     const values =

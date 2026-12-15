@@ -2,7 +2,10 @@ export const mailSyncInstancesAdminDEResources = {
   serverSaved: 'Allgemeine Vorlage gespeichert. Erbende Instanzen wurden abgeglichen.',
   remedy: 'Einladungsvorlage und Keycloak-Abgleich öffnen',
   title: 'Vorlagenabgleich mit Keycloak',
-  blocked: 'Einladungsversand ist gesperrt, bis die Einladungsvorlage abgeglichen ist.',
+  blocked:
+    'Studio gleicht die Einladungsvorlage beim nächsten Versand automatisch mit Keycloak ab.',
+  sendFailed:
+    'Die Einladung wurde nicht gesendet, weil der Abgleich der Vorlage mit Keycloak fehlgeschlagen ist.',
   compare: 'Studio und Keycloak vergleichen',
   studio: 'Gespeicherter Studio-Stand',
   keycloak: 'Aktueller Keycloak-Stand',
@@ -12,6 +15,9 @@ export const mailSyncInstancesAdminDEResources = {
   adopt: 'Keycloak-Stand übernehmen',
   transfer: 'Studio-Stand übertragen',
   adoptConfirm: 'Den gespeicherten Studio-Stand durch den angezeigten Keycloak-Stand ersetzen?',
+  restoreDefault: 'Keycloak-Standard wiederherstellen',
+  restoreDefaultConfirm:
+    'Die deutschen Einladungstexte im Realm entfernen und den Standard des aktiven Keycloak-Themes verwenden?',
   transferConfirm: 'Die angezeigten Keycloak-Texte durch den Studio-Stand ersetzen?',
   open: 'Keycloak-Abgleich öffnen / aktualisieren',
   loadFailed: 'Der Abgleich konnte nicht geladen werden. Bitte erneut versuchen.',

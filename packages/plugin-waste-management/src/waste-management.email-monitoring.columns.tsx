@@ -45,6 +45,34 @@ const DoiStatus = ({
   );
 };
 
+export const EmailMonitoringSubscriptionItems = ({
+  items,
+  pt,
+}: {
+  items: WasteEmailSubscriptionSummary['items'];
+  pt: EmailMonitoringTranslate;
+}) => (
+  <ul className="max-w-sm space-y-2 break-words">
+    {[...new Set(items.map((item) => item.fraction))].map((fraction) => (
+      <li key={fraction}>
+        <p>{fraction}</p>
+        <p className="text-xs text-muted-foreground">
+          {items
+            .filter((item) => item.fraction === fraction)
+            .map((item) =>
+              item.slotId.endsWith(':second')
+                ? pt('emailMonitoring.second')
+                : item.slotId.endsWith(':first')
+                  ? pt('emailMonitoring.first')
+                  : pt('emailMonitoring.reminder')
+            )
+            .join(' · ')}
+        </p>
+      </li>
+    ))}
+  </ul>
+);
+
 export const emailMonitoringSubscriptionColumns = (
   pt: EmailMonitoringTranslate
 ): readonly StudioColumnDef<WasteEmailSubscriptionSummary>[] => [
@@ -65,27 +93,7 @@ export const emailMonitoringSubscriptionColumns = (
   {
     id: 'items',
     header: pt('emailMonitoring.items'),
-    cell: (row) => (
-      <ul className="max-w-sm space-y-2 break-words">
-        {[...new Set(row.items.map((item) => item.fraction))].map((fraction) => (
-          <li key={fraction}>
-            <p>{fraction}</p>
-            <p className="text-xs text-muted-foreground">
-              {row.items
-                .filter((item) => item.fraction === fraction)
-                .map((item) =>
-                  item.slotId.endsWith(':second')
-                    ? pt('emailMonitoring.second')
-                    : item.slotId.endsWith(':first')
-                      ? pt('emailMonitoring.first')
-                      : pt('emailMonitoring.reminder')
-                )
-                .join(' · ')}
-            </p>
-          </li>
-        ))}
-      </ul>
-    ),
+    cell: (row) => <EmailMonitoringSubscriptionItems items={row.items} pt={pt} />,
   },
   {
     id: 'delivery',
@@ -174,3 +182,41 @@ export const emailMonitoringDeliveryColumns = (
     ),
   },
 ];
+
+export const EmailMonitoringSubscriptionSummary = ({
+  subscription,
+  pt,
+}: {
+  subscription: WasteEmailSubscriptionSummary;
+  pt: EmailMonitoringTranslate;
+}) => (
+  <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-3">
+    <div>
+      <dt className="text-muted-foreground">{pt('emailMonitoring.status')}</dt>
+      <dd>{pt(`emailMonitoring.states.${subscription.status}`)}</dd>
+    </div>
+    <div>
+      <dt className="text-muted-foreground">{pt('emailMonitoring.city')}</dt>
+      <dd>{subscription.city ?? pt('emailMonitoring.unavailable')}</dd>
+    </div>
+    <div>
+      <dt className="text-muted-foreground">{pt('emailMonitoring.items')}</dt>
+      <dd>
+        <EmailMonitoringSubscriptionItems items={subscription.items} pt={pt} />
+      </dd>
+    </div>
+    {(['createdAt', 'activatedAt', 'unsubscribedAt'] as const).map((key, i) => (
+      <div key={key}>
+        <dt className="text-muted-foreground">
+          {pt(`emailMonitoring.${['created', 'activated', 'unsubscribed'][i]}`)}
+        </dt>
+        <dd className="mt-1 font-medium">
+          {formatEmailMonitoringTimestamp(
+            subscription[key],
+            pt('emailMonitoring.unavailable')
+          )}
+        </dd>
+      </div>
+    ))}
+  </dl>
+);

@@ -301,9 +301,10 @@ describe('content list api dispatch', () => {
       expect.objectContaining({
         request_id: 'req-1',
         instance_id: 'de-musterhausen',
-        error_message: 'projection failed',
+        error_code: 'internal_error',
       })
     );
+    expect(JSON.stringify(state.logger.error.mock.calls)).not.toContain('projection failed');
   });
 
   it('returns the iam admin feature gate response before dispatching the projected handlers', async () => {

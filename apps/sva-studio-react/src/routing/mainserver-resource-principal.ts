@@ -12,10 +12,11 @@ import type {
   ContentOwnershipPanelLabels,
   MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
-import { useParams } from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
 import React from 'react';
 import { t } from '../i18n';
 import { getContent } from '../lib/iam-api';
+import { IamHttpError } from '../lib/iam-http-client';
 import { getMainserverContentBinding } from '../lib/mainserver-content-bindings';
 import { useMainserverPrincipalControl } from './mainserver-principal-control';
 
@@ -114,24 +115,51 @@ export const ownershipPanelLabels = (): ContentOwnershipPanelLabels => ({
   transferError: t('content.ownership.error'),
 });
 
+const loadProjectedPrincipal = async (contentId: string, contentType: string) => {
+  try {
+    return (await getContent(contentId, { contentType })).data;
+  } catch (error) {
+    if (
+      contentType === 'jobs.job' &&
+      error instanceof IamHttpError &&
+      error.status === 404 &&
+      error.code === 'not_found'
+    ) {
+      // The Jobs detail endpoint authorizes the live record independently of the projection.
+      return undefined;
+    }
+    throw error;
+  }
+};
+
+const resolveJobsReadOption = (
+  contentType: string,
+  control: MainserverPrincipalControlModel | undefined,
+  requestedPrincipal: unknown
+) =>
+  contentType === 'jobs.job' && control?.kind === 'selectable'
+    ? control.options.find((option) => option.value === requestedPrincipal)
+    : undefined;
+
 export const useMainserverResourcePrincipalControl = (
   contentType: string
 ): MainserverResourcePrincipalResolution => {
   const params = useParams({ strict: false });
   const contentId = readStringParam(params.contentId, readStringParam(params.id)) || undefined;
   const editorPrincipalResolution = useMainserverPrincipalControl();
-  const editorPrincipal =
-    editorPrincipalResolution.kind === 'ready'
-      ? editorPrincipalResolution.control.value
-      : undefined;
+  const { principal: requestedPrincipal } = useSearch({ strict: false }) as { principal?: unknown };
+  const editorControl =
+    editorPrincipalResolution.kind === 'ready' ? editorPrincipalResolution.control : undefined;
+  const editorPrincipal = editorControl?.value;
   const editorPrincipalLabel =
-    editorPrincipalResolution.kind === 'ready'
-      ? editorPrincipalResolution.control.kind === 'fixed'
-        ? editorPrincipalResolution.control.label
-        : editorPrincipalResolution.control.options.find(
-            (option) => option.value === editorPrincipalResolution.control.value
-          )?.label
-      : undefined;
+    editorControl?.kind === 'fixed'
+      ? editorControl.label
+      : editorControl?.options.find((option) => option.value === editorPrincipal)?.label;
+  const requestedJobsOption = resolveJobsReadOption(contentType, editorControl, requestedPrincipal);
+  const jobsPrincipal =
+    contentType === 'jobs.job' ? requestedJobsOption?.value ?? editorPrincipal : undefined;
+  const jobsPrincipalLabel =
+    contentType === 'jobs.job' ? requestedJobsOption?.label ?? editorPrincipalLabel : undefined;
   const editorPrincipalFallback = React.useRef({
     principal: editorPrincipal,
     label: editorPrincipalLabel,
@@ -155,16 +183,17 @@ export const useMainserverResourcePrincipalControl = (
     let active = true;
     setResolution({ kind: 'loading' });
 
-    void getContent(contentId, { contentType })
-      .then(async ({ data }) => {
+    void loadProjectedPrincipal(contentId, contentType)
+      .then(async (data) => {
         if (!active) {
           return;
         }
 
-        const principal =
-          data.credentialSource === 'organization' || data.credentialSource === 'user'
+        const principal = data
+          ? data.credentialSource === 'organization' || data.credentialSource === 'user'
             ? data.credentialSource
-            : editorPrincipalFallback.current.principal;
+            : editorPrincipalFallback.current.principal
+          : jobsPrincipal;
         if (principal !== 'organization' && principal !== 'user') {
           setResolution({ kind: 'error' });
           return;
@@ -192,8 +221,8 @@ export const useMainserverResourcePrincipalControl = (
             kind: 'fixed',
             value: principal,
             label:
-              data.sourceDataProviderName?.trim() ||
-              editorPrincipalFallback.current.label ||
+              data?.sourceDataProviderName?.trim() ||
+              (data ? editorPrincipalFallback.current.label : jobsPrincipalLabel) ||
               t(
                 principal === 'organization'
                   ? 'content.principal.organization'
@@ -214,7 +243,7 @@ export const useMainserverResourcePrincipalControl = (
     return () => {
       active = false;
     };
-  }, [contentId, contentType, editorPrincipal]);
+  }, [contentId, contentType, editorPrincipal, jobsPrincipal, jobsPrincipalLabel]);
 
   return resolution;
 };

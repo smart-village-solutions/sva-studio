@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { readProjectionFailureCode } from './iam-content-list-api.shared.js';
 import { withInstanceScopedDb } from '@sva/auth-runtime/server';
 
 import {
@@ -5,13 +7,15 @@ import {
   type ContentProjectionSyncTarget,
   type MainserverProjectionRowInput,
   type ProjectionDbClient,
+  type ProjectionRefreshTrigger,
   type TransferActorProjection,
 } from './iam-content-list-projection-model.server.js';
 import { reconcilePersistedMainserverProjectionRows } from './iam-content-list-projection-reconciliation.server.js';
 import {
   buildMainserverSyncScopeKey,
+  buildProjectionLogContext,
+  contentProjectionLogger,
   buildProjectionTargetKey,
-  buildRefreshDeletionScopeKeys,
   loadProjectionSyncStateSchemaMode,
   loadProjectionTableSchemaMode,
   type ProjectionSyncStateSchemaMode,
@@ -20,12 +24,18 @@ import {
 import {
   countProjectedRowsForScopeWithClient,
   hasNewerMainserverProjectionSuccess,
+  invalidateMainserverProjectionSnapshots,
   loadProjectionRefreshLeader,
   lockMainserverProjectionType,
   markMainserverGlobalMutationSucceeded,
   markProjectionSyncFailed,
+  markProjectionSyncStarted,
 } from './iam-content-list-projection-repository-sync-state.server.js';
-import { deleteTransferredProjectionRowsFromOtherScopes } from './iam-content-list-projection-repository-transfer.server.js';
+import {
+  deleteMainserverProjectionRows,
+  deleteTransferredProjectionRowsFromOtherScopes,
+  reconcileProjectionOwnerCopies,
+} from './iam-content-list-projection-repository-transfer.server.js';
 import {
   buildMainserverProjectionPayloadJson,
   legacyMainserverProjectionUpsertSql,
@@ -34,59 +44,6 @@ import {
 
 export * from './iam-content-list-projection-repository-schema.server.js';
 export * from './iam-content-list-projection-repository-sync-state.server.js';
-
-type ProjectionDeleteSelector =
-  | Readonly<{ kind: 'all' }>
-  | Readonly<{ kind: 'except'; retainedEntityIds: readonly string[] }>
-  | Readonly<{ kind: 'entity'; sourceEntityId: string }>;
-
-const deleteMainserverProjectionRows = async (
-  client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget,
-  selector: ProjectionDeleteSelector,
-  refreshCredentialSource?: 'user' | 'organization'
-): Promise<number> => {
-  return withProjectionSchemaModeRetry(target, 'table', async () => {
-    const schemaMode = await loadProjectionTableSchemaMode(client, target.instanceId);
-    const values: unknown[] = [target.instanceId, target.contentType];
-    const predicates = [
-      'projection.instance_id = $1',
-      "projection.source_system = 'mainserver'",
-      'projection.content_type = $2',
-    ];
-    if (schemaMode === 'scoped' && selector.kind !== 'entity') {
-      values.push(buildRefreshDeletionScopeKeys(target, refreshCredentialSource));
-      predicates.push(`projection.projection_scope_key = ANY($${values.length}::text[])`);
-      if (refreshCredentialSource) {
-        values.push(buildProjectionTargetKey({ ...target, actingPrincipalType: undefined }));
-        const unscopedKeyParameter = values.length;
-        values.push(refreshCredentialSource);
-        predicates.push(
-          `(projection.projection_scope_key <> $${unscopedKeyParameter} OR projection.credential_source = $${values.length})`
-        );
-      }
-    }
-    if (selector.kind !== 'all') {
-      values.push(target.contentType);
-      predicates.push(`projection.source_entity_type = $${values.length}`);
-      if (selector.kind === 'entity') {
-        values.push(selector.sourceEntityId);
-        predicates.push(`projection.source_entity_id = $${values.length}`);
-      } else {
-        values.push(selector.retainedEntityIds);
-        predicates.push(`NOT (projection.source_entity_id = ANY($${values.length}::text[]))`);
-      }
-    }
-    const result = await client.query(
-      `
-DELETE FROM iam.content_list_projection AS projection
-WHERE ${predicates.join('\n  AND ')};
-    `,
-      values
-    );
-    return result.rowCount ?? 0;
-  });
-};
 
 export const deleteMainserverProjectionRowByEntity = async (
   client: ProjectionDbClient,
@@ -123,7 +80,14 @@ export const upsertSingleMainserverProjectionRow = async (
     await lockMainserverProjectionType(client, target);
     const schemaMode = await loadProjectionSyncStateSchemaMode(client, target.instanceId);
     const leader = await loadProjectionRefreshLeader(client, target, schemaMode);
-    if (leader?.refresh_run_id !== refreshRunId) return;
+    if (leader?.refresh_run_id !== refreshRunId) {
+      if (target.ownershipPrincipal) {
+        throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
+          code: 'projection_refresh_superseded',
+        });
+      }
+      return;
+    }
     if (
       (await hasNewerMainserverProjectionSuccess(
         client,
@@ -167,7 +131,14 @@ export const upsertSingleMainserverProjectionRow = async (
     }
     const projectedCount = await countProjectedRowsForScopeWithClient(client, target);
     await markMainserverProjectionSyncSucceeded(client, target, projectedCount);
-    if (target.ownershipPrincipal) await markMainserverGlobalMutationSucceeded(client, target);
+    if (target.ownershipPrincipal) {
+      await markMainserverGlobalMutationSucceeded(client, target);
+      await invalidateMainserverProjectionSnapshots(
+        client,
+        target,
+        buildMainserverSyncScopeKey(target)
+      );
+    }
   });
 };
 
@@ -326,6 +297,9 @@ const finalizeProgressiveProjectionRefresh = async (
   rows: readonly MainserverProjectionRowInput[]
 ): Promise<void> => {
   if (!input.finalize || input.skippedInvalidCount !== 0) return;
+  await reconcileProjectionOwnerCopies(
+    client, input.target, rows, input.refreshCredentialSource, input.actorAccountId
+  );
   await deleteMainserverProjectionRows(
     client,
     input.target,
@@ -340,7 +314,7 @@ const finalizeProgressiveProjectionRefresh = async (
 
 export const persistMainserverProjectionRowsProgressively = async (
   input: ProgressiveProjectionPersistenceInput
-): Promise<void> => {
+): Promise<boolean> => {
   const dedupedRows = dedupeProjectionRows(input.rows, input.keycloakSubject);
   const projectionPayloadJson =
     dedupedRows.length > 0
@@ -352,6 +326,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       : null;
 
   let rowsPersisted = false;
+  let progressPersisted = false;
   let superseded = false;
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
@@ -379,6 +354,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       const availableCount = await countProjectedRowsForScopeWithClient(client, input.target);
       await updateProjectionRefreshProgress(client, input, schemaMode, availableCount);
       await finalizeProgressiveProjectionRefresh(client, input, dedupedRows);
+      progressPersisted = true;
     });
   });
   if (superseded) {
@@ -395,4 +371,26 @@ export const persistMainserverProjectionRowsProgressively = async (
   if (rowsPersisted) {
     await reconcilePersistedMainserverProjectionRows(input.target, dedupedRows);
   }
+  return progressPersisted;
+};
+
+export const registerProjectionRun = async (
+  target: ContentProjectionSyncTarget,
+  trigger: ProjectionRefreshTrigger,
+  elapsedMs: () => number
+): Promise<string> => {
+  const refreshRunId = randomUUID();
+  const context = { ...buildProjectionLogContext(target, trigger), refresh_run_id: refreshRunId };
+  try {
+    await markProjectionSyncStarted(target, refreshRunId, 'hot');
+  } catch (error) {
+    contentProjectionLogger.error('mainserver_projection_registration_failed', {
+      ...context,
+      elapsed_ms: elapsedMs(),
+      error_code: readProjectionFailureCode(error),
+    });
+    throw error;
+  }
+  contentProjectionLogger.info('mainserver_projection_started', context);
+  return refreshRunId;
 };

@@ -28,10 +28,12 @@ export type {
 export type { CategoryManagementItem, CategoryManagementResponse } from './categories.types.js';
 
 export const listCategories = async (
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<readonly CategoryListItem[]> => {
   const response = await requestMainserverJson<CategoriesListResponse, CategoriesApiError>({
     url: '/api/v1/mainserver/categories',
+    ...(signal ? { init: { signal } } : {}),
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
     errorFactory: (code, message) => new CategoriesApiError(code, message),
   });
@@ -39,10 +41,12 @@ export const listCategories = async (
 };
 
 export const listCategoryManagement = async (
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<readonly CategoryManagementItem[]> => {
   const response = await requestMainserverJson<CategoryManagementResponse, CategoriesApiError>({
     url: '/api/v1/mainserver/categories?view=management',
+    ...(signal ? { init: { signal } } : {}),
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
     errorFactory: (code, message) => new CategoriesApiError(code, message),
   });

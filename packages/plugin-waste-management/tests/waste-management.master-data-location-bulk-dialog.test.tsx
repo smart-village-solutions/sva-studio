@@ -14,6 +14,7 @@ vi.mock('@sva/studio-ui-react', () => ({
   Badge: ({ children }: { readonly children: React.ReactNode }) => <span>{children}</span>,
   Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
   Dialog: ({ children }: { readonly children: React.ReactNode }) => <div>{children}</div>,
+  DialogClose: ({ children }: { readonly children: React.ReactNode }) => children,
   DialogContent: ({ children }: { readonly children: React.ReactNode }) => <div>{children}</div>,
   DialogDescription: ({ children }: { readonly children: React.ReactNode }) => <p>{children}</p>,
   DialogFooter: ({ children }: { readonly children: React.ReactNode }) => <div>{children}</div>,
@@ -65,6 +66,7 @@ describe('BulkLocationAssignmentsDialog', () => {
     expect(
       screen.getByText('masterData.collectionLocations.bulk.dialog.description:1')
     ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.close' })).toBeTruthy();
     expect(
       screen
         .getByRole('button', {

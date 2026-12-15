@@ -14,8 +14,15 @@ import {
 
 let runtime: Promise<typeof import('maplibre-gl')> | undefined;
 const load = () =>
-  (runtime ??= Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
-    .then(([module]) => module)
+  (runtime ??= Promise.all([
+    import('maplibre-gl'),
+    import('maplibre-gl/dist/maplibre-gl.css'),
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
+  ])
+    .then(([module, , worker]) => {
+      module.setWorkerUrl(worker.default);
+      return module;
+    })
     .catch((error: unknown) => {
       runtime = undefined;
       throw error;

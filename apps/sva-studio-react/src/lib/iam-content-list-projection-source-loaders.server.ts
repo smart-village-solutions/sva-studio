@@ -18,10 +18,7 @@ import {
   mapSurveyItem,
   mapTourItem,
 } from './iam-content-list-mainserver.js';
-import {
-  MAINSERVER_PROJECTION_ITEM_LIMIT,
-  type MainserverContentType,
-} from './iam-content-list-api.shared.js';
+import { type MainserverContentType } from './iam-content-list-api.shared.js';
 import {
   UNKNOWN_PROJECTION_TIMESTAMP,
   type ContentProjectionSyncTarget,
@@ -73,11 +70,13 @@ export const hasNextProjectionPage = (
   continueAfterEmptyPage = true
 ): boolean => {
   const nextPage = result.pagination.page ?? pageQuery.page;
+  if (result.pagination.hasNextPage && nextPage < pageQuery.page) {
+    throw new Error('Mainserver lieferte eine ungültige Fortsetzung der Inhaltsliste.');
+  }
   return (
     (continueAfterEmptyPage || result.data.length > 0) &&
     nextPage >= pageQuery.page &&
-    result.pagination.hasNextPage &&
-    pageQuery.page * pageQuery.pageSize < MAINSERVER_PROJECTION_ITEM_LIMIT
+    result.pagination.hasNextPage
   );
 };
 

@@ -15,6 +15,7 @@ const mockSharedShellRequests = async (
   input: {
     readonly instanceId: string;
     readonly permissionActions: readonly string[];
+    readonly session?: { expiresAt: number; userRevision: number };
   }
 ) => {
   await page.route('**/auth/me', async (route) => {
@@ -22,6 +23,7 @@ const mockSharedShellRequests = async (
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        expiresAt: input.session?.expiresAt,
         user: {
           id: `kc-${input.instanceId}`,
           name: 'Waste Operator',
@@ -52,6 +54,10 @@ const mockSharedShellRequests = async (
           isImpersonating: false,
         },
         evaluatedAt: '2026-05-10T12:00:00.000Z',
+        permissionRevision: input.session && {
+          instanceRevision: 1,
+          userRevision: input.session.userRevision,
+        },
       }),
     });
   });
@@ -67,6 +73,89 @@ const openWastePlugin = async (page: Page) => {
 };
 
 test.describe('waste management plugin', () => {
+  test('keeps an edited tour visit open on renewal and removes write access on revocation', async ({
+    page,
+  }) => {
+    const now = new Date();
+    await page.clock.install({ time: now });
+    const instanceId = 'de-musterhausen';
+    const permissionActions = ['waste-management.read', 'waste-management.scheduling.manage'];
+    const session = { expiresAt: now.getTime() + 120_000, userRevision: 1 };
+    await mockSharedShellRequests(page, { instanceId, permissionActions, session });
+    const timestamp = '2026-05-10T11:00:00.000Z';
+    const tour = {
+      id: 'tour-1',
+      name: 'Restmüll Nord',
+      wasteFractionIds: [],
+      status: 'published',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    } satisfies WasteTourState;
+    await mockWasteFacade(page, {
+      instanceId,
+      settings: {
+        provider: 'postgresql',
+        schemaName: 'waste_calendar',
+        enabled: true,
+        databaseUrlConfigured: true,
+        visibleStatus: 'ok',
+      },
+      fractions: [],
+      tours: [tour],
+    });
+    await page.route('**/api/v1/waste-management/scheduling', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            globalDateShifts: [],
+            tourDateShifts: [],
+            locationTourPickupDates: [],
+            tourAssignments: [
+              {
+                id: 'assignment-1',
+                tourId: tour.id,
+                pickupDate: '2026-05-12',
+                note: 'Bisheriger Hinweis',
+                locationIds: ['11111111-1111-4111-8111-111111111111'],
+                createdAt: timestamp,
+                updatedAt: timestamp,
+              },
+            ],
+          },
+        },
+      })
+    );
+    await page.goto('/health/live');
+    await establishServerReadableAuthSession(page.context(), page);
+    await openWastePlugin(page);
+    await page.getByRole('tab', { name: 'Tour-Einsätze' }).click();
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tour-Einsatz bearbeiten' });
+    const note = dialog.getByRole('textbox', { name: 'Hinweis (optional)' });
+    const save = dialog.getByRole('button', { name: 'Änderungen speichern', exact: true });
+    await note.fill('Ungespeicherter Hinweis');
+    await expect(save).toBeEnabled();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+
+    const renewed = page.waitForResponse('**/iam/me/permissions?**');
+    session.expiresAt += 120_000;
+    await page.clock.fastForward(60_000);
+    await renewed;
+    await expect(note).toHaveValue('Ungespeicherter Hinweis');
+    await expect(save).toBeEnabled();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+
+    permissionActions.pop();
+    session.userRevision += 1;
+    session.expiresAt += 120_000;
+    const revoked = page.waitForResponse('**/iam/me/permissions?**');
+    await page.clock.fastForward(120_000);
+    await revoked;
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Bearbeiten', exact: true })).toHaveCount(0);
+    await expect(page.getByText('Bisheriger Hinweis')).toBeVisible();
+  });
+
   test('preserves scroll and settings focus through an access recheck', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 420 });
     const instanceId = 'de-musterhausen';
@@ -218,7 +307,9 @@ test.describe('waste management plugin', () => {
         path: testInfo.outputPath(`monitoring-list-${width}.png`),
         fullPage: true,
       });
-      await page.getByRole('button', { name: 'Versand ansehen' }).filter({ visible: true }).click();
+      await page.getByRole('link', { name: 'Versand ansehen' }).filter({ visible: true }).click();
+      await expect(page).toHaveURL(new RegExp(`subscriptionId=${subscription.id}`));
+      await expect(page.getByRole('table', { name: 'Abonnements' })).toHaveCount(0);
       await expect(
         page
           .getByText(
@@ -234,8 +325,10 @@ test.describe('waste management plugin', () => {
       });
       await page.getByText('Weitere Angaben für Rückfragen', { exact: true }).click();
       await expect(page.getByText(subscription.id, { exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Versand schließen' }).click();
-      await expect(page.getByRole('heading', { name: 'Abonnements', exact: true })).toBeFocused();
+      await page.getByRole('link', { name: 'Zurück zu den E-Mail-Abos' }).click();
+      await expect(
+        page.getByRole('link', { name: 'Versand ansehen' }).filter({ visible: true })
+      ).toBeFocused();
 
       const urlBeforeSearch = page.url();
       const searchRequest = page.waitForRequest(
@@ -394,7 +487,9 @@ test.describe('waste management plugin', () => {
     const panel = page.getByRole('tabpanel', { name: 'Abfallarten' });
     const trigger = panel.getByRole('button', { name: 'Filter', exact: true });
     const filter = page.getByRole('dialog');
-    await expect(panel.getByRole('heading', { name: 'Abfallarten', exact: true })).toHaveCount(0);
+    await expect(
+      panel.getByRole('heading', { level: 2, name: 'Abfallarten', exact: true })
+    ).toBeVisible();
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       if (width === 1280) {
@@ -506,7 +601,7 @@ test.describe('waste management plugin', () => {
     const locationsTab = page.getByRole('tab', { name: 'Abholpunkte', exact: true });
     const toursTab = page.getByRole('tab', { name: 'Touren', exact: true });
     const assignmentHeading = page.getByRole('heading', { name: 'Tour-Zuordnung', exact: true });
-    const returnToList = page.getByRole('button', { name: 'Zurück zur Tourenliste', exact: true });
+    const returnToTour = page.getByRole('button', { name: 'Zurück zur Tour', exact: true });
     const confirmDiscard = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
     const locationCheckbox = page.getByRole('checkbox', {
       name: /Abholpunkt .*Pferdeschwemme.* auswählen/,
@@ -530,12 +625,12 @@ test.describe('waste management plugin', () => {
     await expect(page).toHaveURL(/q=Restm/);
     await assignmentCount(2027).click();
     await expect(assignmentHeading).toBeVisible();
-    await expect(returnToList).toBeFocused();
+    await expect(returnToTour).toBeFocused();
     await expect(page).toHaveURL(/toursView=assignments/);
     await page.getByRole('textbox', { name: 'Suche' }).fill('Pferdeschwemme');
     await expect(page.getByText('1 außerhalb des Filters ausgewählt')).toBeVisible();
     await locationCheckbox.check();
-    await returnToList.click();
+    await returnToTour.click();
     await expect(confirmDiscard).toBeVisible();
     await confirmDiscard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
     await expect(confirmDiscard).toBeHidden();
@@ -543,6 +638,7 @@ test.describe('waste management plugin', () => {
     await expect(page.getByRole('textbox', { name: 'Suche' })).toHaveValue('Pferdeschwemme');
     await page.getByRole('button', { name: 'Änderungen speichern' }).click();
     await expect(assignmentHeading).toBeHidden();
+    await expect(page).toHaveURL(/toursView=edit/);
     await expect(page).toHaveURL(/q=Restm/);
     await expect.poll(storedPairs).toEqual([...initialPairs, `${pferdeschwemme}/tour-2027`]);
 
@@ -593,7 +689,7 @@ test.describe('waste management plugin', () => {
     await expect(page.getByRole('textbox', { name: 'Suche' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Änderungen speichern' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 780 });
-    await returnToList.focus();
+    await returnToTour.focus();
     await page.keyboard.press('Tab');
     const search = page.getByRole('textbox', { name: 'Suche' });
     await expect(search).toBeFocused();
@@ -606,6 +702,7 @@ test.describe('waste management plugin', () => {
     await expect(confirmDiscard).toBeVisible();
     await confirmDiscard.getByRole('button', { name: 'Verwerfen und zurück' }).click();
     await expect(assignmentHeading).toBeHidden();
+    await expect(page).toHaveURL(/toursView=edit/);
     await expect(page).toHaveURL(/q=Restm/);
     await expect.poll(storedPairs).toEqual(initialPairs);
   });
@@ -1058,7 +1155,12 @@ test.describe('waste management plugin', () => {
         }
         const panel = page.getByRole('tabpanel', { name, exact: true });
         await expect(panel).toBeVisible();
-        await expect(panel.getByRole('heading', { name, exact: true })).toHaveCount(0);
+        const heading = panel.getByRole('heading', { level: 2, name, exact: true });
+        if (index < 6) {
+          await expect(heading).toBeVisible();
+        } else {
+          await expect(heading).toHaveCount(0);
+        }
         if (id === 'addresses') {
           await expect(panel.getByRole('combobox', { name: 'Datentyp' })).toBeVisible();
         } else if (index < 6) {
@@ -1484,6 +1586,9 @@ test.describe('waste management plugin', () => {
       .locator('#waste-tour-form')
       .getByRole('button', { name: 'Abbrechen', exact: true })
       .click();
+    const discardTour = page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await discardTour.getByRole('button', { name: 'Änderungen verwerfen', exact: true }).click();
+    await expect(page.locator('#waste-tour-form')).toBeHidden();
     await expect.poll(() => harness.requests.createdTours.length).toBe(0);
     await page.getByRole('button', { name: 'Neue Tour' }).click();
     await page.locator('#waste-tour-name').fill('Ferienroute');
@@ -1509,6 +1614,12 @@ test.describe('waste management plugin', () => {
     });
     expect(harness.requests.createdTours[0]).not.toHaveProperty('recurrence');
 
+    await expect(page).toHaveURL(/toursView=edit/);
+    await expect(page.locator('#waste-tour-name')).toHaveValue('Ferienroute');
+    await page
+      .locator('#waste-tour-form')
+      .getByRole('button', { name: 'Zurück zur Tourenliste', exact: true })
+      .click();
     await expect(
       page.getByRole('row', { name: /Ferienroute.*Ferien 10 Tage \(alle 10 Tage\)/ })
     ).toBeVisible();

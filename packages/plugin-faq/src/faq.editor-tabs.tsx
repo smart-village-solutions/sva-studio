@@ -200,7 +200,9 @@ export const FaqEditorTabs = ({
       panel: (
         <div className="space-y-4">
           {mode === 'edit' ? <ContentOwnershipPanelSlot /> : null}
-          <FaqBasisTab form={form} pt={pt} />
+          <StudioDetailCard title={pt('fields.question')}>
+            <FaqBasisTab form={form} pt={pt} />
+          </StudioDetailCard>
         </div>
       ),
     },
@@ -210,7 +212,11 @@ export const FaqEditorTabs = ({
       title: pt('tabs.content.title'),
       description: pt('tabs.content.description'),
       icon: 'content',
-      panel: <FaqContentTab form={form} pt={pt} />,
+      panel: (
+        <StudioDetailCard title={pt('create.contentTitle')}>
+          <FaqContentTab form={form} pt={pt} />
+        </StudioDetailCard>
+      ),
     },
     {
       id: 'settings',
@@ -218,7 +224,11 @@ export const FaqEditorTabs = ({
       title: pt('tabs.settings.title'),
       description: pt('tabs.settings.description'),
       icon: 'settings',
-      panel: <FaqSettingsTab form={form} pt={pt} />,
+      panel: (
+        <StudioDetailCard title={pt('create.settingsTitle')}>
+          <FaqSettingsTab form={form} pt={pt} />
+        </StudioDetailCard>
+      ),
     },
     {
       id: 'history',

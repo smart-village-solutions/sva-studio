@@ -86,7 +86,11 @@ export const WasteToolsHistory = ({
         actions={
           displayedLastJob && canOpenJobDetails ? (
             <Button asChild variant="secondary">
-              <Link to="/monitoring/jobs/$jobId" params={{ jobId: displayedLastJob.id }}>
+              <Link
+                to="/monitoring/jobs/$jobId"
+                params={{ jobId: displayedLastJob.id }}
+                search={{ from: 'waste-tools' }}
+              >
                 {pt('tools.actions.openJobDetails')}
               </Link>
             </Button>
@@ -114,6 +118,7 @@ export const WasteToolsHistory = ({
                     item={item}
                     isOpen={isOpen}
                     canDelete={canDeleteHistoryEntries && Boolean(onDeleteEntry)}
+                    canOpenJobDetails={canOpenJobDetails}
                     onToggle={() => setOpenEntryId(isOpen ? null : item.id)}
                     onDelete={setPendingDeleteJobId}
                   />

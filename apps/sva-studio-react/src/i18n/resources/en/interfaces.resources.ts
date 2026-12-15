@@ -1,76 +1,8 @@
+import { appConfigurationENResources } from './app-configuration.resources';
 import { ssfInterfaceResources, ssfInterfaceTypeResources } from './interfaces-ssf.resources';
 
 export const interfacesENResources = {
-  appConfiguration: {
-    createVariant: 'Create variant',
-    deleteVariant: 'Delete variant',
-    confirmCreateVariant: 'Create copy',
-    confirmDeleteVariant: 'Delete permanently',
-    cancelVariant: 'Cancel',
-    targetVersion: 'New variant version',
-    targetVersionHelp:
-      'Enter a positive version number, e.g. 2.1.0. Leave blank for an unversioned copy.',
-    variantVersionError: 'Enter a positive dotted version number or leave the field blank.',
-    variantNameUnsupported:
-      'The Mainserver would change the file name during creation. This file cannot currently be copied in Studio.',
-    copyDescription:
-      'Template: {{name}} · {{version}} (ID {{id}}). The new variant copies the full JSON from this template.',
-    deleteDescription:
-      '{{name}} · {{version}} (ID {{id}}) will be deleted in full. The app may fall back to another variant.',
-    variantDenied: 'This action requires the additional permission to manage integrations.',
-    variant: {
-      created: 'The copy was verified on the Mainserver.',
-      deleted: 'The variant was deleted on the Mainserver.',
-      exists: 'The target version already exists.',
-      stale:
-        'The selected variant has changed. Refresh the file list and check the current variant.',
-      missing: 'The selected variant no longer exists. Refresh the file list.',
-      unsupported: 'The Mainserver cannot copy this file unchanged.',
-      unconfirmed:
-        'The Mainserver result could not be confirmed. Refresh the file list before trying again.',
-    },
-    save: 'Save to Mainserver',
-    saved: 'Mainserver state verified.',
-    variantMissing: 'The selected variant no longer exists.',
-    file: 'JSON file',
-    selectFile: 'Select a file',
-    selectVersion: 'Select a version',
-    refresh: 'Refresh file list',
-    noEditor: 'This file has no Studio form yet or the document is invalid.',
-    confirmSync: 'Confirm choices and save',
-    unconfirmed:
-      'The saved state could not be confirmed. Check the current version before saving again.',
-    reviewTitle: 'Mainserver data has changed',
-    reviewHelp:
-      'Review the editable fields. For each conflict, choose the value to keep. Other Mainserver changes are preserved.',
-    mainserverValue: 'Current Mainserver value',
-    choice: 'Value to keep',
-    chooseValue: 'Select a value',
-    keepStudio: 'My change',
-    keepMainserver: 'Mainserver value',
-    title: 'App configuration',
-    version: 'App version',
-    loading: 'Loading configuration …',
-    discard: 'Discard changes',
-    loadError:
-      'The configuration could not be loaded. Check permissions and the Mainserver connection. Existing form changes are preserved.',
-    unversioned: 'Unversioned',
-    general: 'General',
-    design: 'Design',
-    alternativeLocation: 'Show alternative location selection',
-    lines: 'Lines for service tile titles',
-    linesHelp: 'Positive whole number. Empty means “not set”.',
-    linesError: 'Enter a positive whole number within the safe numeric range.',
-    missing: 'Not set',
-    unsupported: 'Existing value is not supported',
-    yes: 'Yes',
-    no: 'No',
-    field: 'Setting',
-    before: 'Loaded',
-    after: 'Local change',
-    unsupportedHelp:
-      'An existing value or its parent object has a different type. The preview does not change the stored configuration.',
-  },
+  appConfiguration: appConfigurationENResources,
   meilisearch: {
     origin: 'Search service HTTPS address',
     environment: 'Index environment',

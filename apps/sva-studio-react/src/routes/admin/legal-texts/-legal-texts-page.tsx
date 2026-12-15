@@ -7,7 +7,7 @@ import { StudioSummaryCard } from '../../../components/StudioSummaryCard';
 import { StudioTableSurface } from '../../../components/StudioTableSurface';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
-import { Button, StudioPageTitle } from '@sva/studio-ui-react';
+import { Button, StudioPageTitle, StudioTableValueAction } from '@sva/studio-ui-react';
 import { Card } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
@@ -145,16 +145,22 @@ const LegalTextsTable = ({
           <th scope="col" className="px-3 py-3">
             {t('admin.legalTexts.table.headerLastAccepted')}
           </th>
-          <th scope="col" className="px-3 py-3 text-right">
-            {t('admin.legalTexts.table.headerActions')}
-          </th>
         </tr>
       </thead>
       <tbody>
         {legalTexts.map((item) => (
           <tr key={item.id} className="border-t border-border align-top">
             <td className="px-3 py-3 text-xs text-muted-foreground">{item.id}</td>
-            <td className="px-3 py-3 text-sm font-medium text-foreground">{item.name}</td>
+            <td className="px-3 py-3 text-sm">
+              <StudioTableValueAction asChild emphasis="primary">
+                <Link
+                  to="/admin/legal-texts/$legalTextVersionId"
+                  params={{ legalTextVersionId: item.id }}
+                >
+                  {item.name}
+                </Link>
+              </StudioTableValueAction>
+            </td>
             <td className="px-3 py-3 text-sm text-foreground">{item.legalTextVersion}</td>
             <td className="px-3 py-3 text-sm text-foreground">{item.locale}</td>
             <td className="px-3 py-3">
@@ -183,16 +189,6 @@ const LegalTextsTable = ({
             </td>
             <td className="px-3 py-3 text-sm text-foreground">
               {formatLegalTextDateTime(item.lastAcceptedAt)}
-            </td>
-            <td className="px-3 py-3 text-right">
-              <Button asChild type="button" variant="secondary" size="sm">
-                <Link
-                  to="/admin/legal-texts/$legalTextVersionId"
-                  params={{ legalTextVersionId: item.id }}
-                >
-                  {t('admin.legalTexts.actions.edit')}
-                </Link>
-              </Button>
             </td>
           </tr>
         ))}

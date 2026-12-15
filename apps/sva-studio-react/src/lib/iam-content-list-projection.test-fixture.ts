@@ -47,6 +47,8 @@ const state = vi.hoisted(() => ({
 export const getProjectionTestState = () => state;
 
 vi.mock('@sva/auth-runtime/server', async () => ({
+  ensureFeature: () => null,
+  getFeatureFlags: () => ({ iamAdminEnabled: true }),
   buildMainserverContentMutation: (
     await vi.importActual<
       Pick<typeof import('@sva/auth-runtime/server'), 'buildMainserverContentMutation'>
@@ -104,6 +106,8 @@ import {
   resetContentProjectionRuntimeStateForTests,
 } from './iam-content-list-projection.server';
 import { computeProjectionSyncStates } from './iam-content-list-projection-sync.server.js';
+
+export const resetProjectionRuntimeForTest = resetContentProjectionRuntimeStateForTests;
 
 export const computeProjectionSyncStatesForTest = (
   ...args: Parameters<typeof computeProjectionSyncStates>

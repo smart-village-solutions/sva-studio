@@ -732,6 +732,49 @@ describe('createSvaMainserverService', () => {
     });
   });
 
+  it.each([
+    [
+      { message: 'Access not permitted!', path: ['categories'] },
+      'category_management_access_denied',
+      403,
+    ],
+    [
+      { extensions: { code: 'CATEGORY_MANAGEMENT_ACCESS_DENIED' } },
+      'category_management_access_denied',
+      403,
+    ],
+    [
+      { message: 'Access not permitted!', path: ['categories', 0, 'contact'] },
+      'graphql_error',
+      502,
+    ],
+    [{ message: 'Resolver failed', path: ['categories'] }, 'graphql_error', 502],
+  ])(
+    'classifies a GraphQL error from the categories management read (%j)',
+    async (error, code, statusCode) => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(
+          createJsonResponse(200, { access_token: 'token-1', expires_in: 120 })
+        )
+        .mockResolvedValueOnce(
+          createJsonResponse(200, { errors: [error], data: { categories: null } })
+        );
+      const service = createSvaMainserverService({
+        loadInstanceConfig: async () => baseConfig,
+        readCredentials: async () => ({ apiKey: 'key-1', apiSecret: 'secret-1' }),
+        fetchImpl,
+      });
+
+      await expect(
+        service.listCategoryManagement({
+          instanceId: baseConfig.instanceId,
+          keycloakSubject: 'subject-1',
+        })
+      ).rejects.toMatchObject({ code, statusCode });
+    }
+  );
+
   it.each(['invalid value', 'a'.repeat(129)])(
     'rejects invalid data type identifier %s in management responses',
     async (dataType) => {

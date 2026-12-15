@@ -120,7 +120,7 @@ describe('MonitoringOverviewPage', () => {
     expect(screen.getByText('Instanz: tenant-a')).toBeTruthy();
     expect(screen.getByText('Subject: kc-user-1')).toBeTruthy();
     expect(screen.getByText('Cache-Hit')).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: 'Zu den Monitoring Jobs' })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Zu den Monitoring Jobs' })).toHaveLength(1);
     expect(
       screen
         .getAllByRole('link', { name: 'Zu den Monitoring Jobs' })

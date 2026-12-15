@@ -4,6 +4,7 @@ import { WasteMasterDataLocationFormContent } from './waste-management.master-da
 import { useWasteLocationsTabNavigation } from './waste-management.master-data-locations-tab-view.helpers.js';
 import { WasteMasterDataLocationsWorkspace } from './waste-management.master-data-locations-workspace.js';
 import type { WasteManagementSearchParams } from './search-params.js';
+import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 type WasteViewModel = ReturnType<typeof useWasteMasterDataViewModel>;
 type WasteMasterDataLocationsTabViewProps = {
@@ -17,7 +18,11 @@ const WasteMasterDataLocationFormView = ({
   search,
   formResetRevision,
   onCancel,
-}: WasteMasterDataLocationsTabViewProps & { readonly onCancel: () => void }) => (
+  coverageAssignment,
+}: WasteMasterDataLocationsTabViewProps & {
+  readonly onCancel: () => void;
+  readonly coverageAssignment?: CoverageAssignment;
+}) => (
   <WasteMasterDataLocationFormContent
     mode={search.locationsView === 'edit' ? 'edit' : 'create'}
     form={controller.locationForm}
@@ -26,11 +31,19 @@ const WasteMasterDataLocationFormView = ({
     cities={controller.overview?.cities ?? []}
     streets={controller.overview?.streets ?? []}
     houseNumbers={controller.overview?.houseNumbers ?? []}
-    fractions={controller.overview?.fractions ?? []}
+    fractions={
+      coverageAssignment
+        ? controller.locationCoverageFractions
+        : (controller.overview?.fractions ?? [])
+    }
     availableTours={controller.availableTours}
     locationTourLinks={controller.overview?.locationTourLinks ?? []}
     saving={controller.saving}
     assignmentOverviewRefreshing={controller.overviewRefreshing}
+    coverageAssignment={coverageAssignment}
+    cancelTranslationKey={
+      coverageAssignment ? 'masterData.locationsWorkspace.coverage.backToCoverage' : undefined
+    }
     onChange={(patch) => controller.setLocationForm((current) => ({ ...current, ...patch }))}
     onCancel={onCancel}
     onSubmit={(values, cityPostalCodeUpdate) =>
@@ -59,6 +72,7 @@ export const WasteMasterDataLocationsTabView = ({
           search={search}
           formResetRevision={formResetRevision}
           onCancel={navigation.toList}
+          coverageAssignment={navigation.coverageAssignment}
         />
       ) : null}
       <Activity mode={search.locationsView === 'list' ? 'visible' : 'hidden'}>
@@ -99,7 +113,6 @@ export const WasteMasterDataLocationsTabView = ({
           onPageSizeChange={navigation.setPageSize}
           onToggleSelectAll={controller.toggleSelectAllFilteredLocations}
           onToggleLocation={controller.toggleLocationSelection}
-          onReplaceLocationSelection={controller.replaceLocationSelection}
           onOpenCreateRegion={controller.openCreateRegionDialog}
           onOpenCreateCity={controller.openCreateCityDialog}
           onOpenCreateStreet={controller.openCreateStreetDialog}

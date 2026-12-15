@@ -29,6 +29,8 @@ describe('AccountInvitationTemplateCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
 
+    expect(screen.getByText(/Für den Versand gilt der Keycloak-Standard/)).toBeTruthy();
+    expect(screen.getByText(/Die Felder und die Vorschau zeigen einen Studio-Entwurf/)).toBeTruthy();
     expect(screen.getByText(/https:\/\/demo\.example\.org\//)).toBeTruthy();
     expect(screen.getByText(/Stadt Demo/)).toBeTruthy();
     expect(screen.queryByText(/eyJ/)).toBeNull();

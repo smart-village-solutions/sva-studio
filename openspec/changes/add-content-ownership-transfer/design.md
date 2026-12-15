@@ -41,17 +41,21 @@ Lokale Inhalte ändern `ownerUserId` beziehungsweise `ownerOrganizationId` atoma
 
 Mainserver-Inhalte werden nicht durch eine lokale Owner-Umschreibung übertragen. Der typisierte Adapter sendet die serverseitig aufgelöste Ziel-DataProvider-ID an die bestehende Resource-Mutation. Erst der bestätigte Mainserver-Response oder ein eindeutiger Target-Re-Read begründet den neuen Inhaber. Anschließend werden Binding-basierte Owner-Projektion, Credential-Quelle, Liste und History nachgezogen.
 
-### V1 verwendet eine explizite Typmatrix
+### Der gemeinsame Transfer folgt dem Mainserver-Ressourcenvertrag
 
-V1 aktiviert den Transfer nur für:
+Der vorhandene Host-Pfad setzt `content.transferOwnership` für unterstützte fachliche Ressourcen um. Die registrierte Typzuordnung bleibt maßgeblich. Eine Baustelle muss als `construction-sites.construction-site` und eine Stellenanzeige als `jobs.job` autorisiert werden. Die Zuordnung zu `GENERIC_ITEM` gilt erst für die dedizierte Mainserver-Mutation. Die Prüfung, ob eine technische GenericItem-Route gewöhnliche Job-Schreiboperationen ausführen darf, ist eine andere Ausführungsgrenze. Der gemeinsame Transfer kann `jobs.job` gezielt unterstützen und behält dabei Modulprüfung, Fachtyp und die obligatorische Transfer-Permission bei.
 
-- NewsItem,
-- EventRecord,
-- PointOfInterest,
-- Tour im bestätigten Upstream-Vertrag; ohne vorhandenen redaktionellen Studio-Editor keine V1-Aktivierung,
-- Root-GenericItem einschließlich der vom Mainserver mitgeführten abhängigen GenericItems, TourStops und POI-Voucher.
+Der geprüfte Mainserver-Release-Ref `17deaa4f` bestimmt die Eignung von GenericItems anhand der konkreten Ressource. Er prüft unter anderem die erwartete Quellzuordnung, dieselbe Kommune, anhängende Datensätze, Providerkonflikte und externe Importreferenzen. Er schreibt die DataProvider-ID unter Datensatzsperren, erhält Fachfelder und Beziehungen und aktualisiert Leseindizes. Das Mainserver-Modell verwendet `GenericItem` sowohl für `ConstructionSite` als auch für `Job`. Für beide Fachtypen bleiben gezielte Übertragungsnachweise mit ihren eigenen Feldern und Anhängen erforderlich.
 
-Fachplugins auf Basis eines Root-GenericItems verwenden denselben Host-Vertrag. Touren werden erst bei Einführung eines redaktionellen Studio-Editors an den bereits bestätigten Vertrag angebunden; dafür wird jetzt kein ungenutzter Adapter gepflegt. Surveys, Legacy SurveyPolls, Batch-Importe und alle weiteren Typen bleiben deaktiviert, bis ihr vollständiger Transfer- und Abhängigkeitsvertrag separat bestätigt ist. `content.transferOwnership` gehört für die bestätigten Studio-Typen dauerhaft zu den Code-Capabilities und besitzt keinen betrieblichen Konfigurationsschalter. Die UI leitet Verfügbarkeit aus dieser serverseitigen Capability-Matrix ab und führt keine eigene Typenliste.
+Gutscheine gehören zum Einlöseort. Der Mainserver-Service belegt den gemeinsamen Transfer von Ort und Gutschein mit unveränderten Konditionen, Kontingent und Einlösungen. Studio hält die Einzel- und Sammelübertragung eines Gutscheins geschlossen. Für den regulären Ortstransfer ist der gemeinsame Zustand einschließlich nachgelagerter Studio-Sicht nachzuweisen. Ein abweichender Quell-DataProvider innerhalb dieser Gruppe verhindert die Mutation.
+
+Der geprüfte dedizierte Mainserver-Transfer bietet Touren und Umfragen noch nicht als Ressourcentypen an. Die frühere Möglichkeit einer DataProvider-Auswahl bei gewöhnlichen Upserts erfüllt die Anforderungen des dedizierten Transfers allein nicht. Der Toureneditor existiert inzwischen und ist damit keine offene Voraussetzung. Ein geeigneter Upstream-Vertrag kann für beide Typen denselben Studio-Dialog, dieselbe Permission, dasselbe Journal und denselben Nachlauf nutzen. Statische Seiten behalten ihren gemeinsamen Zuordnungsvorgang für alle Varianten einer Seitenfamilie.
+
+### Nachweise für zusätzliche Fachtypen
+
+- Ein bestätigter Transfer ändert nur den Inhaber und seine nachgelagerten Zuordnungen. Nachher sind bei Baustellen Geometrie, Kategorien, Medien und fachliche Daten unverändert. Bei Stellenanzeigen bleiben Arbeitgeber, Kontakte, Laufzeit, Sichtbarkeit, Kategorien, Medien und Beziehungen erhalten. Die Quell-ID und die fachliche Identität bleiben in beiden Fällen stabil. Testdaten verwenden eine isolierte Umgebung mit zwei Ziel- und Quell-Principals sowie kontrollierter Sicht.
+- Jede erlaubte Aktion führt durch den fachlichen Host-Einstieg. Tests sperren deaktivierte Module, fehlende Transferrechte, falsche Typen sowie unzulässige Zielkontexte vor dem Provider-Aufruf. Die generischen Job-Schreibwege bleiben gesperrt. Die bestehenden Routen- und Sammelauswahltests prüfen dieselbe Typfreigabe.
+- Das bestehende Journal und die Reconciliation schützen Bestätigung und Wiederaufnahme. Tests decken bestätigten Write mit verzögertem Nachlauf, widersprüchlichen Ziel-Read und Wiederaufnahme mit derselben Vorgangs-ID ab. Mainserver- und Studio-Leseergebnis werden nach dem Transfer mit den dafür vorgesehenen Konten einschließlich eines Kontos mit entfallenem Zugriff verglichen.
 
 ### Der autorisierte Actor führt aus, der Target-Principal übernimmt
 

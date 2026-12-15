@@ -296,7 +296,7 @@ describe('AuthProvider', () => {
     );
   });
 
-  it.each([false, true])('renews the session silently (delayed timer: %s)', async (delayed) => {
+  it.each([false, true])('renews via /auth/me without an SSO iframe (delayed timer: %s)', async (delayed) => {
     const now = new Date('2026-05-06T12:00:00.000Z');
     const dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
     let scheduledCallback: (() => void) | null = null;
@@ -315,6 +315,10 @@ describe('AuthProvider', () => {
       return originalSetTimeout(handler, timeout, ...args);
     }) as typeof window.setTimeout);
 
+    let finishRenewal!: (response: Response) => void;
+    const renewal = new Promise<Response>((resolve) => {
+      finishRenewal = resolve;
+    });
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -327,16 +331,7 @@ describe('AuthProvider', () => {
           },
         })
       )
-      .mockResolvedValueOnce(
-        createJsonResponse(200, {
-          expiresAt: now.getTime() + 240_000,
-          user: {
-            id: 'user-1',
-            roles: ['editor'],
-            instanceId: 'instance-1',
-          },
-        })
-      );
+      .mockReturnValueOnce(renewal);
 
     vi.stubGlobal('fetch', fetchMock);
 
@@ -359,29 +354,25 @@ describe('AuthProvider', () => {
     });
 
     if (delayed) dateNowSpy.mockReturnValue(now.getTime() + 121_000);
-    requireScheduledCallback(scheduledCallback)();
+    await act(async () => requireScheduledCallback(scheduledCallback)());
 
-    await waitFor(() => {
-      expect(document.querySelector('iframe[title="silent-auth-recovery"]')).not.toBeNull();
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const wasPendingDuringRenewal = isEffectiveAccessSessionCheckPending();
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        data: { type: 'sva-auth:silent-sso', status: 'success' },
-      })
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith('/auth/me', expect.anything());
+    expect(document.querySelector('iframe[title="silent-auth-recovery"]')).toBeNull();
+    expect(isEffectiveAccessSessionCheckPending()).toBe(true);
+    await act(async () =>
+      finishRenewal(createJsonResponse(200, {
+        expiresAt: now.getTime() + 240_000,
+        user: { id: 'user-1', roles: ['editor'], instanceId: 'instance-1' },
+      }))
     );
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(isEffectiveAccessSessionCheckPending()).toBe(false);
-    });
-    expect(wasPendingDuringRenewal).toBe(true);
-    await waitFor(() => {
       expect(getEffectiveAccessRevalidationGeneration()).toBe(revalidationBeforeRenewal + 1);
       expect(getEffectiveAccessInvalidationGeneration()).toBe(accessGenerationBeforeRenewal);
     });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     expect(readAuthDiagnosticTrail()).toEqual(
       expect.arrayContaining([
@@ -455,8 +446,8 @@ describe('AuthProvider', () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(activeSession(120));
     if (focusFailed) fetchMock.mockReturnValueOnce(failedFocusCheck);
     fetchMock
-      .mockResolvedValueOnce(activeSession(120))
-      .mockResolvedValueOnce(activeSession(120))
+      .mockResolvedValueOnce(createJsonResponse(503, {}))
+      .mockResolvedValueOnce(createJsonResponse(503, {}))
       .mockReturnValueOnce(finalCheck);
 
     vi.stubGlobal('fetch', fetchMock);
@@ -483,42 +474,22 @@ describe('AuthProvider', () => {
     }
     await act(async () => scheduledCallbacks[0]?.());
     if (focusFailed) {
-      expect(document.querySelector('iframe[title="silent-auth-recovery"]')).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
       await act(async () => finishFocusCheck(createJsonResponse(503, {})));
     }
 
     await waitFor(() => {
-      expect(document.querySelector('iframe[title="silent-auth-recovery"]')).not.toBeNull();
-    });
-
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        data: { type: 'sva-auth:silent-sso', status: 'failure' },
-      })
-    );
-
-    await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(focusFailed ? 3 : 2);
     });
+    expect(document.querySelector('iframe[title="silent-auth-recovery"]')).toBeNull();
 
     await waitFor(() => {
       expect(scheduledAuthTimeouts).toEqual([60_000, 59_000]);
       expect(scheduledCallbacks).toHaveLength(2);
     });
 
-    currentTimeMs += 59_000;
-    await act(async () => {
-      scheduledCallbacks[1]?.();
-      await Promise.resolve();
-    });
-    currentTimeMs += 1;
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        data: { type: 'sva-auth:silent-sso', status: 'failure' },
-      })
-    );
+    currentTimeMs += 59_001;
+    await act(async () => scheduledCallbacks[1]?.());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(focusFailed ? 4 : 3));
     expect(scheduledAuthTimeouts).toEqual([60_000, 59_000]);
     expect(

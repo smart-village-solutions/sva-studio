@@ -752,7 +752,7 @@ describe('RoleDetailPage', () => {
           roleLevel: 20,
           memberCount: 3,
           syncState: 'failed',
-          lastSyncedAt: '2026-03-31T10:15:00.000Z',
+          lastSyncedAt: '2026-03-31 10:15:00.000000+00',
           syncError: { code: 'IDP_UNAVAILABLE' },
           permissions: [
             { id: 'perm-2', permissionKey: 'content.updatePayload', description: null },
@@ -783,6 +783,7 @@ describe('RoleDetailPage', () => {
       )
     ).toBeTruthy();
     expect(screen.getByText('Status des Abgleichs')).toBeTruthy();
+    expect(screen.getAllByText('31.03.2026, 12:15')).toHaveLength(2);
     expect(screen.getByText('IDP_UNAVAILABLE')).toBeTruthy();
     expect(screen.getByText('Berechtigungen der Rolle')).toBeTruthy();
     expect(screen.getByText('Benutzerzuweisungen zur Rolle')).toBeTruthy();

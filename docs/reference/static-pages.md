@@ -1,13 +1,13 @@
 # Statische Seiten im Studio
 
-Unter **Inhalte → Statische Seiten** stehen die öffentlichen HTML-Seiten der ausgewählten Kommune. Die Varianten sind auch in **Alle Inhalte** sichtbar. Jede Zeile öffnet die konkrete Variante. Mit einer Mindest-App-Version steht diese beim Seitenschlüssel. Die Variantenübersicht aus der Detailansicht kennzeichnet zusätzlich die aktuellste Variante.
+Unter **Inhalte → Statische Seiten** stehen die öffentlichen HTML-Seiten der ausgewählten Kommune. Die Varianten sind auch in **Alle Inhalte** sichtbar. Der Seitenschlüssel in jeder Zeile öffnet die konkrete Variante. Suche, Variantenfilter und Seitengröße bleiben beim Zurückkehren über den Breadcrumb erhalten. Mit einer Mindest-App-Version steht diese beim Seitenschlüssel. Die Variantenübersicht aus der Detailansicht kennzeichnet zusätzlich die aktuellste Variante.
 
-**Inhalt erstellen → Statische Seiten** öffnet einen Onepager mit Seitenschlüssel, Rich-Text-Inhalt, Vorschau und optionaler Mindest-App-Version. Eine leere Mindest-App-Version erzeugt die Standardvariante. Durch die Veröffentlichung wird die Seite im Mainserver öffentlich abrufbar. Die App-Navigation oder Fachfunktion verlinkt weiterhin über den Seitenschlüssel.
+**Inhalt erstellen → Statische Seiten** öffnet einen Onepager mit Seitenschlüssel, Rich-Text-Inhalt und optionaler Mindest-App-Version. Die Abschlussleiste mit **Seite veröffentlichen** bleibt beim Scrollen erreichbar. Eine leere Mindest-App-Version erzeugt die Standardvariante. Durch die Veröffentlichung wird die Seite im Mainserver öffentlich abrufbar. Die App-Navigation oder Fachfunktion verlinkt weiterhin über den Seitenschlüssel.
 
 ## Detailansicht
 
-- **Inhalt** enthält Variantenauswahl, **Neue Variante aus dieser erstellen**, Rich-Text-Editor, Vorschau und **Änderungen veröffentlichen**. Der Variantenwechsel berücksichtigt unveröffentlichte Änderungen. Vorhandene Schlüssel und Mindest-App-Versionen sind schreibgeschützt.
-- **Verwaltung** zeigt den Inhaber der Seite. Berechtigte Personen können sämtliche Varianten gemeinsam übertragen oder einzelne Varianten nach Anzeige der Fallback-Wirkung löschen.
+- **Inhalt** gruppiert die Variantenauswahl und **Neue Variante aus dieser erstellen** in einer Fläche. In der Fläche **Text** bearbeitest du den Inhalt visuell oder als HTML. **Änderungen veröffentlichen** betrifft die geöffnete Variante. Mit **Abbrechen** kannst du unveröffentlichte Änderungen verwerfen und auf derselben Variante zum veröffentlichten Stand zurückkehren. Der Variantenwechsel berücksichtigt unveröffentlichte Änderungen. Vorhandene Schlüssel und Mindest-App-Versionen sind schreibgeschützt.
+- **Verwaltung** zeigt die Inhaberschaft und die verfügbaren Varianten als eigene Flächen. Berechtigte Personen können sämtliche Varianten gemeinsam übertragen oder einzelne Varianten nach Anzeige der Fallback-Wirkung löschen.
 - **Historie** zeigt die vom Studio beobachteten Veröffentlichungen, Löschungen und Inhaberwechsel. Die Mindest-App-Version ist unabhängig von der Historie.
 
 Die App wählt die höchste gespeicherte Mindestversion, die ihre eigene Version unterstützt. Sofern vorhanden, greift die Standardvariante, falls keine versionierte Variante passt.
@@ -20,4 +20,8 @@ Der Mainserver bleibt führend für HTML, IDs und Varianten. Studio autorisiert 
 
 Bestätigte Ablehnungen lassen den Entwurf zur Korrektur offen. Studio zeigt an, wenn Mainserver die Änderung bestätigt hat, aber Studio die Zuordnung oder den Eintrag in der Historie nicht speichern konnte. In der Historie kann dadurch eine Lücke bleiben. Berechtigte Personen können eine neu angelegte, noch unzugeordnete Seite im Tab **Verwaltung** zuordnen.
 
-Bestands-HTML, das der visuelle Editor verändern würde, öffnet Studio schreibgeschützt in der HTML-Ansicht. Eine Kopie lädt den aktuellen Mainserver-Stand als Vorlage. Mindest-App-Versionen müssen größer als null sein.
+Mit Bearbeitungsrecht kannst du den HTML-Quelltext direkt bearbeiten. Wenn der visuelle Editor den Code verändern würde, öffnet Studio die HTML-Ansicht und erklärt den Grund. Die visuelle Ansicht lässt sich wieder öffnen, sobald der Code kompatibel ist. Falls Studio beim Veröffentlichen Inhalte aus dem HTML entfernen müsste, meldet es den Fehler und erhält deinen Entwurf. Eine Kopie lädt den aktuellen Mainserver-Stand als Vorlage. Mindest-App-Versionen müssen größer als null sein.
+
+Die visuelle Bearbeitung erhält geschützte Leerzeichen, explizite Zeilenumbrüche und das Öffnungsverhalten bestehender Links. Unterschiede in der HTML-Schreibweise wie `b` und `strong` oder Quelltext-Einrückungen sind mit der visuellen Ansicht vereinbar. Beim Speichern kann Studio vorhandenen Text in Listen oder Tabellenzellen in Absätze einschließen.
+
+Statische Seiten können Bilder mit HTTP(S)-URL oder einem absoluten Pfad auf demselben Ursprung, Alternativtexte, Bildunterschriften, Tabellen und Textausrichtung enthalten. Bei HTML, das Studio nicht sicher oder vollständig übernehmen kann, bleibt die HTML-Ansicht verfügbar und der Veröffentlichungsversuch erhält den Entwurf.

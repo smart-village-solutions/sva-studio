@@ -18,6 +18,11 @@ export type WasteLocationFractionCoverageIssue = Readonly<{
   kind: 'missing' | 'incomplete';
   gaps: readonly WasteLocationFractionCoverageGap[];
 }>;
+export type CoverageAssignment = Readonly<{
+  issues: readonly WasteLocationFractionCoverageIssue[];
+  fractionId: string;
+  includeDrafts: boolean;
+}>;
 
 type CoverageCheckInput = Readonly<{
   locations: readonly WasteCollectionLocationRecord[];
@@ -39,6 +44,25 @@ const matchesCoverageTour = (
 ): boolean =>
   (tour.status === 'published' || (includeDrafts && tour.status === 'draft')) &&
   tour.wasteFractionIds.includes(fractionId);
+
+export const filterCoverageAssignmentTours = (
+  tours: readonly WasteTourRecord[],
+  links: readonly WasteLocationTourLinkRecord[],
+  assignment: CoverageAssignment
+): readonly WasteTourRecord[] => {
+  const linkedPairs = new Set(links.map((link) => `${link.locationId}:${link.tourId}`));
+  return tours.filter((tour) => {
+    if (!matchesCoverageTour(tour, assignment.fractionId, assignment.includeDrafts)) return false;
+    return assignment.issues.every(
+      (issue) =>
+        !linkedPairs.has(`${issue.locationId}:${tour.id}`) &&
+        issue.gaps.some(
+          ({ startDate, endDate }) =>
+            (tour.firstDate ?? startDate) <= endDate && (tour.endDate ?? endDate) >= startDate
+        )
+    );
+  });
+};
 
 export const needsCoverageScheduling = (
   input: Pick<CoverageCheckInput, 'startDate' | 'tours' | 'links' | 'fractionId' | 'includeDrafts'>

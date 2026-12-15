@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CollectionLocationFormState } from '../src/waste-management.master-data.forms.js';
 import {
-  createLocationBulkAssignmentsHandler,
   createLocationDeleteHandler,
   createLocationSubmitHandler,
   createLocationsBulkDeleteHandler,
 } from '../src/waste-management.master-data.location-mutation.helpers.js';
+import { createLocationBulkAssignmentsHandler } from '../src/waste-management.master-data.location-mutations.js';
 import { createToursAssignmentSubmitHandler } from '../src/waste-management.tours.assignment-mutation.helpers.js';
 
 const createWasteManagementCollectionLocationMock = vi.hoisted(() => vi.fn(async () => undefined));

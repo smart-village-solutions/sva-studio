@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { WasteToursState } from '../src/use-waste-tours-state.js';
 import { createWasteToursTourMutationHandlers } from '../src/waste-management.tours.tour-mutations.js';
 
 const apiMocks = vi.hoisted(() => ({
@@ -79,6 +80,8 @@ const createState = () =>
     setSaving: vi.fn(),
     setMessage: vi.fn(),
     setLastOutcome: vi.fn(),
+    setSelectedTour: vi.fn(),
+    setTourForm: vi.fn(),
     setDialogOpen: vi.fn(),
   }) as never;
 
@@ -90,9 +93,9 @@ describe('createWasteToursTourMutationHandlers', () => {
   it('reconciles pickup-date assignments after updating a tour', async () => {
     const state = createState();
     const loadOverview = vi.fn().mockResolvedValue(undefined);
-    apiMocks.updateWasteManagementTour.mockResolvedValue({});
-    apiMocks.createWasteManagementLocationTourPickupDate.mockResolvedValue({});
-    apiMocks.updateWasteManagementLocationTourPickupDate.mockResolvedValue({});
+    apiMocks.updateWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
+    apiMocks.createWasteManagementLocationTourPickupDate.mockImplementation(async (input) => input);
+    apiMocks.updateWasteManagementLocationTourPickupDate.mockImplementation(async (id, input) => ({ id, ...input }));
     apiMocks.deleteWasteManagementLocationTourPickupDate.mockResolvedValue({});
 
     const mutations = createWasteToursTourMutationHandlers({ state, pt, loadOverview });
@@ -128,7 +131,28 @@ describe('createWasteToursTourMutationHandlers', () => {
     expect(apiMocks.deleteWasteManagementLocationTourPickupDate).toHaveBeenCalledWith(
       'pickup-deleted'
     );
-    expect(loadOverview).toHaveBeenCalledWith(true);
+    expect(loadOverview).toHaveBeenCalledWith(true, true);
+  });
+
+  it('restores the persisted ID after removing and re-adding the same assignment', async () => {
+    const state = createState();
+    state.tourForm.dateLocationAssignments[0].id = 'replacement-id';
+    state.tourForm.dateLocationAssignments[0].note = 'alt';
+    apiMocks.updateWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
+    const loadOverview = vi.fn().mockResolvedValue(undefined);
+
+    await createWasteToursTourMutationHandlers({ state, pt, loadOverview }).onSubmitTour(
+      { preventDefault: vi.fn() } as never,
+      'edit'
+    );
+
+    expect(apiMocks.updateWasteManagementLocationTourPickupDate).not.toHaveBeenCalled();
+    const [setForm] = vi.mocked((state as WasteToursState).setTourForm).mock.lastCall ?? [];
+    if (typeof setForm !== 'function') throw new Error('Expected a tour form updater');
+    expect(setForm(state.tourForm).dateLocationAssignments[0]).toMatchObject({
+      id: 'pickup-existing',
+      note: 'alt',
+    });
   });
 
   it('drops stale custom-date assignments when a tour is switched to a recurring schedule', async () => {
@@ -139,9 +163,9 @@ describe('createWasteToursTourMutationHandlers', () => {
       customDates: [],
     };
     const loadOverview = vi.fn().mockResolvedValue(undefined);
-    apiMocks.updateWasteManagementTour.mockResolvedValue({});
-    apiMocks.createWasteManagementLocationTourPickupDate.mockResolvedValue({});
-    apiMocks.updateWasteManagementLocationTourPickupDate.mockResolvedValue({});
+    apiMocks.updateWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
+    apiMocks.createWasteManagementLocationTourPickupDate.mockImplementation(async (input) => input);
+    apiMocks.updateWasteManagementLocationTourPickupDate.mockImplementation(async (id, input) => ({ id, ...input }));
     apiMocks.deleteWasteManagementLocationTourPickupDate.mockResolvedValue({});
 
     const mutations = createWasteToursTourMutationHandlers({ state, pt, loadOverview });
@@ -199,7 +223,7 @@ describe('createWasteToursTourMutationHandlers', () => {
     const state = createState();
     state.dialogMode = 'create';
     const loadOverview = vi.fn().mockResolvedValue(undefined);
-    apiMocks.createWasteManagementTour.mockResolvedValue({});
+    apiMocks.createWasteManagementTour.mockResolvedValue({ id: 'tour-1' });
 
     const mutations = createWasteToursTourMutationHandlers({ state, pt, loadOverview });
 

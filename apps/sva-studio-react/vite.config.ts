@@ -464,6 +464,9 @@ const config = defineConfig({
       '@sva/sva-mainserver/server': resolveAppPath(
         '../../packages/sva-mainserver/src/index.server.ts'
       ),
+      '@sva/sva-mainserver/app-configuration': resolveAppPath(
+        '../../packages/sva-mainserver/src/app-configuration-contract.ts'
+      ),
       '@sva/sva-mainserver': resolveAppPath('../../packages/sva-mainserver/src/index.ts'),
       '@sva/plugin-waste-management/waste-management.job-definitions': resolveAppPath(
         '../../packages/plugin-waste-management/src/waste-management.job-definitions.ts'

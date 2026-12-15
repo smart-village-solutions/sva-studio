@@ -91,7 +91,14 @@ export const wasteManagementPluginTranslationsDEMasterDataLocationsWorkspace =
       localityMissing: 'Ohne Zuordnung ({{assigned}} von {{total}} Abholpunkten)',
       gap: 'Nicht abgedeckt: {{startDate}} bis {{endDate}}',
       edit: 'Zuordnungen bearbeiten',
-      selectAndAssign: '{{value}} Abholpunkte auswählen und Tour zuordnen',
+      assignmentContext: 'Fraktionsprüfung für {{fraction}}',
+      backToCoverage: 'Zur Fraktionsprüfung',
+      recheckAfterAssignment:
+        'Nach dem Speichern zur Fraktionsprüfung zurückkehren und erneut prüfen.',
+      selectAndAssign: 'Tour für {{value}} Abholpunkte zuordnen',
+      close: 'Schließen',
+      noMatchingTours:
+        'Für die geprüfte Fraktion und die offenen Zeiträume ist keine passende Tour verfügbar.',
     },
     table: {
       caption: 'Abholpunkte mit Status und direkter Bearbeitung',

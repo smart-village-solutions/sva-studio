@@ -65,6 +65,29 @@ Vor einem Sammelauftrag werden die tatsächlich fehlenden oder veralteten Standa
 - **Varianten verwalten:** Die gewählte Variante dient als Vorlage für eine vollständige Kopie. Eine leere Zielversion erzeugt eine unversionierte Variante. Studio prüft, ob die Zielversion bereits vorhanden ist. Dateien, deren Name sich beim Anlegen im Mainserver ändern würde, lassen sich derzeit nicht kopieren. Beim Löschen nennt der Dialog Datei, Version und ID. Die App kann danach eine andere Variante verwenden.
 - **Rechte für App-Konfiguration:** `application-workspace.settings.read` zum Lesen, zusätzlich `application-workspace.settings.update` zum Speichern und zusätzlich `integration.manage` zum Anlegen oder Löschen von Varianten.
 
+## `mobile-app.modules` – App-Module
+
+- **Route / Typ:** `/app-configuration/modules`, Übersicht. Das Modul `app` muss der Instanz zugewiesen sein.
+- **Bedienung (Deutsch):** In der Seitenleiste **Anwendungen → App → Module** öffnen. Die Kacheln sind nach Themen gruppiert; sichtbar sind nur Module, die für die Kommune aktiv sind und für die ein Leserecht besteht. Oben wählt „App-Version“ die Variante von `globalSettings`, die auf den Modulseiten bearbeitet wird; ohne Auswahl gilt die neueste Version. Die Auswahl wird nicht gespeichert.
+- **Instructions (English):** Open Applications → App → Modules. Tiles are grouped by topic and appear only for active modules you may read. The app version selector chooses which `globalSettings` variant the module pages edit; the newest is the default.
+- **Berechtigung:** Leserecht eines App-Moduls, zum Beispiel `weather.appConfiguration.read` oder `poi.appConfiguration.read`. Der Versionswähler erscheint nur mit Leserecht für eine Einstellung aus `globalSettings`.
+
+## `mobile-app.modules.places` – Orte
+
+- **Route / Typ / Owner:** `/app-configuration/modules/places`, Detail, Plugin `poi`. Die Module `app` und `poi` müssen zugewiesen sein.
+- **Bedienung (Deutsch):** Die Karte „Öffnungszeiten“ legt fest, wie die App Öffnungszeiten in der Ortsansicht darstellt. „Status „Geöffnet / Geschlossen“ anzeigen“ blendet den Hinweis ein, ob ein Ort gerade geöffnet ist; die Öffnungszeiten selbst bleiben immer sichtbar. „Gleiche Öffnungszeiten zusammenfassen“ fasst Wochentage mit gleichen Zeiten zu einer Zeile zusammen, ausgeschaltet steht jeder Tag einzeln. „Nicht festgelegt“ bedeutet: Die App zeigt den Status und fasst zusammen; erst das Umschalten legt einen Wert fest. Steht in der Datei kein Wert (`null`), sagt die Seite das und nennt, was die App dann tut. Wer einen Schalter zurück in die Ausgangsstellung bringt, hat nichts geändert.
+- **Ältere App-Versionen:** Der Status wirkt ab App 4.0.1, das Zusammenfassen ab App 5.0.0. In Varianten davor ist der jeweilige Schalter gesperrt und trägt einen Hinweis; sonst gilt dasselbe wie bei Wetter.
+- **Instructions (English):** Use the two switches in the opening times card. “Not set” means the app default: the status is shown and identical times are grouped. Switching back to the loaded position is no change.
+- **Berechtigung:** `poi.appConfiguration.read` zum Ansehen, zusätzlich `poi.appConfiguration.update` zum Speichern. Inhaltsrechte für Orte (`poi.read`, `poi.update`) öffnen die Seite nicht. Ohne Schreibrecht heißt die Seite „Orte ansehen“.
+
+## `mobile-app.modules.weather` – Wetter
+
+- **Route / Typ / Owner:** `/app-configuration/modules/weather`, Detail, Plugin `weather`. Die Module `app` und `weather` müssen zugewiesen sein.
+- **Bedienung (Deutsch):** Im Reiter „Unwetterwarnungen“ schaltet „Unwetterwarnungen anzeigen“ die amtlichen Warnungen in der App ein oder aus; „Nicht festgelegt“ bedeutet App-Standard. Im Reiter „Wassertemperatur“ werden die HTTPS-Adresse des Messdienstes und ein optionaler Zugangsschlüssel gepflegt. Der Schlüssel wird nie angezeigt: „Schlüssel ersetzen“ öffnet ein Passwortfeld, „Schlüssel entfernen“ fragt nach. Eine neue Adresse verlangt einen neuen Schlüssel, wenn einer hinterlegt ist; die Seite sagt das schon vor dem Speichern. Leeren der Adresse entfernt Adresse und Schlüssel. Ist der hinterlegte Schlüssel nicht lesbar, lässt sich die Adresse erst ändern, wenn er im Mainserver korrigiert ist. Vor dem Speichern einer neuen Adresse oder eines neuen Schlüssels ruft Studio den Messdienst einmal ab; schlägt das fehl, wird nichts gespeichert.
+- **Ältere App-Versionen:** Eine ältere Variante ist zunächst nur lesbar. „Diese Version bearbeiten“ schaltet sie frei; das Speichern fragt nach. Einstellungen, die erst ab einer neueren App wirken, sind in Varianten davor gesperrt und tragen einen Hinweis.
+- **Instructions (English):** Use the weather alerts switch and the water temperature address and key. The key is never shown; replace or remove it explicitly. Saving a new address or key is checked against the service first.
+- **Berechtigung:** `weather.appConfiguration.read` zum Ansehen, zusätzlich `weather.appConfiguration.update` zum Speichern. Ohne Schreibrecht heißt die Seite „Wetter ansehen“.
+
 ## `application-workspace.overview` – Anwendungen
 
 - **Route / Typ / Owner:** `/plugins/application-workspace`, Übersicht, Plugin `application-workspace`.

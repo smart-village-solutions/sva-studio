@@ -1,0 +1,4 @@
+{
+  "prNumber": 2552,
+  "body": "Beim Speichern einer Stellenanzeige erkennt Studio das Veröffentlichungsdatum auch dann korrekt, wenn der Mainserver es mit Uhrzeit zurückgibt. Berechtigte Redakteurinnen und Redakteure können eine Stellenanzeige außerdem schon öffnen, während der Hintergrundabgleich sie noch in die Inhaltsliste übernimmt."
+}

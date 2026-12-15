@@ -396,6 +396,7 @@ describe('pluginWasteManagement contract', () => {
       'waste-management.ausweichtermine',
       'waste-management.feiertagsregeln',
       'waste-management.portable-einstellungen',
+      'waste-management.schadstoffmobil-termine',
       'waste-management.datenpaket',
       'waste-management.ortsbezogene-tourtermine',
     ]);

@@ -5,7 +5,10 @@ import type {
 } from '@sva/waste-management-contracts';
 import { describe, expect, it } from 'vitest';
 
-import { checkLocationFractionCoverage } from '../src/waste-management.location-fraction-coverage.js';
+import {
+  checkLocationFractionCoverage,
+  filterCoverageAssignmentTours,
+} from '../src/waste-management.location-fraction-coverage.js';
 import type { WasteManagementSchedulingOverview } from '../src/waste-management.api.js';
 
 const timestamp = '2026-08-09T10:00:00.000Z';
@@ -68,6 +71,34 @@ const check = (
   });
 
 describe('checkLocationFractionCoverage', () => {
+  it('offers only new assignments that can cover a gap for every selected location', () => {
+    const choices = [
+      tour('matching', ['paper'], '2027-07-01'),
+      tour('wrong-fraction', ['bio']),
+      tour('expired', ['paper'], undefined, '2027-06-30'),
+      tour('archived', ['paper'], undefined, undefined, 'archived'),
+      tour('draft', ['paper'], undefined, undefined, 'draft'),
+      tour('already-linked', ['paper']),
+    ];
+    const assignment = {
+      fractionId: 'paper',
+      includeDrafts: false,
+      issues: ['missing', 'partial'].map((locationId) => ({
+        locationId,
+        kind: 'incomplete' as const,
+        gaps: [{ startDate: '2027-07-01', endDate: '2027-12-31' }],
+      })),
+    };
+    const links = [link('existing', 'partial', 'already-linked')];
+
+    expect(filterCoverageAssignmentTours(choices, links, assignment).map(({ id }) => id)).toEqual([
+      'matching',
+    ]);
+    expect(filterCoverageAssignmentTours(choices, links, { ...assignment, includeDrafts: true }).map(({ id }) => id)).toEqual([
+      'matching',
+      'draft',
+    ]);
+  });
   it('accepts the first 14-day and 28-day pickup within the inclusive January window', () => {
     expect(
       check(

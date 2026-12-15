@@ -6,6 +6,7 @@ import type {
   WasteHolidayRuleStrategy,
   WasteManagementEmailReminderConfig,
   WasteHolidayStateCode,
+  WasteHazardousImportOptions,
   WasteLocationTourPickupDateImportPreview,
   WasteManagementCsvDelimiter,
   WasteManagementDataProfileId,
@@ -172,6 +173,7 @@ export type StartWasteManagementImportInput = Readonly<{
   sourceFormat: WasteManagementImportSourceFormat;
   blobRef: string;
   dryRun?: boolean;
+  hazardous?: WasteHazardousImportOptions;
   delimiterOverride?: WasteManagementCsvDelimiter;
 }>;
 

@@ -94,6 +94,7 @@ type WasteManagementToolsCopy = Readonly<{
     previewHintStreet: string;
     previewHintHouseNumbers: string;
     previewHintDates: string;
+    hazardous: Readonly<Record<string, string>>;
     wizard: Readonly<{
       navigationLabel: string;
       preferredBadge: string;

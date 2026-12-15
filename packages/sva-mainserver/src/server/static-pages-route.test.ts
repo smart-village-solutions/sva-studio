@@ -68,7 +68,7 @@ const page = {
   version: '5.2',
   content: '<p>Teilnehmen</p>',
   fingerprint: 'a'.repeat(64),
-  canEditHtml: true,
+  canCopySource: true,
 };
 const sibling = { ...page, id: '9', version: null };
 const account = { type: 'account', id: 'account-a' };
@@ -247,6 +247,13 @@ describe('static page authorization', () => {
     expect(await result?.json()).toMatchObject({ data: { canUpdate: true, canCopy: false } });
   });
 
+  it('offers HTML editing when the existing source is ineligible for a copy', async () => {
+    const content = '<table><tr><td>Altbestand</td></tr></table>';
+    mocks.get.mockResolvedValue({ ...page, content, canCopySource: false });
+    const result = await dispatch(request('/8', 'GET'));
+    expect(await result?.json()).toMatchObject({ data: { content, canUpdate: true, canCopy: false } });
+  });
+
   it.each([
     { owner: { type: 'account', id: 'other-account' }, status: 403 },
     { owner: account, status: 200 },
@@ -308,7 +315,7 @@ describe('Studio metadata after a static page write', () => {
     );
 
   it('records history after Mainserver confirms the update', async () => {
-    const invalidateProjection = vi.fn(async () => {});
+    const invalidateProjection = vi.fn(async () => undefined);
     expect(await (await update(invalidateProjection))?.json()).toMatchObject({
       data: { status: 'saved' },
     });
@@ -380,7 +387,7 @@ describe('Studio metadata after a static page write', () => {
   });
 
   it('does not record a history event or repeat the write when Mainserver times out', async () => {
-    const invalidateProjection = vi.fn(async () => {});
+    const invalidateProjection = vi.fn(async () => undefined);
     mocks.provider.mockRejectedValueOnce(new Error('timeout'));
     expect(await (await update(invalidateProjection))?.json()).toEqual({
       data: { status: 'unconfirmed' },

@@ -38,7 +38,7 @@ Die Registry-Aktivierung allein veröffentlicht keinen Tenant. Bis zu einer sepa
 2. Die Änderung läuft mit dem regulären `Build`-/`Promote`-Pfad aus; der Tenant-Erstellungsprozess verändert Traefik nicht direkt.
 3. Ein gezielter Tenant-Abnahmesmoke nach der Traefik-Änderung weist HTTPS mit einem für den konkreten Host gültigen Einzelzertifikat sowie einen Login-Redirect mit demselben Rückkehr-Host nach. Dieser Nachweis gehört zur Tenant-Freigabe, nicht zum App-Promote.
 
-Dev veröffentlicht zusätzlich `de-teststadt-dev.studio-dev.smart-village.app`, `dev-mcp-smoke.studio-dev.smart-village.app` und `readiness-smoke-20260927.studio-dev.smart-village.app`, Staging zusätzlich `de-studio-sandbox.studio-staging.smart-village.app`, `readiness-smoke-20260927.studio-staging.smart-village.app`, `demo.studio-staging.smart-village.app` und `st-magdeburg.studio-staging.smart-village.app`. Die Production-Liste ist versioniert in `deploy/compose.prod.yaml`. Ergänzungen und Entfernungen an dieser Liste sind normale Konfigurationsänderungen und dürfen erst nach erfolgreichem Promote und Smoke in der Registry als extern betriebsbereit behandelt werden. Wildcard-DNS ist kein Freigabenachweis.
+Dev veröffentlicht zusätzlich `de-teststadt-dev.studio-dev.smart-village.app`, `dev-mcp-smoke.studio-dev.smart-village.app`, `readiness-smoke-20260927.studio-dev.smart-village.app` und `demo.studio-dev.smart-village.app`, Staging zusätzlich `de-studio-sandbox.studio-staging.smart-village.app`, `readiness-smoke-20260927.studio-staging.smart-village.app`, `demo.studio-staging.smart-village.app` und `st-magdeburg.studio-staging.smart-village.app`. Die Production-Liste ist versioniert in `deploy/compose.prod.yaml`. Ergänzungen und Entfernungen an dieser Liste sind normale Konfigurationsänderungen und dürfen erst nach erfolgreichem Promote und Smoke in der Registry als extern betriebsbereit behandelt werden. Wildcard-DNS ist kein Freigabenachweis.
 
 Die Backup-Endpunkte und Buckets sind fest an die Zielumgebung gebunden:
 
@@ -70,6 +70,24 @@ Ein Push nach `main` startet [Build](../../.github/workflows/build.yml):
 7. Nur nach erfolgreichen Gates den Stack `studio-dev` aktualisieren.
 
 Dev ist die schnelle Integrationsstufe. Der fehlende Datenbank-Backup-Schritt ist bewusst auf Dev begrenzt und darf nicht auf Staging oder Production übertragen werden.
+
+### Grype-Bericht prüfen
+
+Der Job `Scan Studio image with Grype` scannt das veröffentlichte Studio-Standardimage für `linux/amd64` über den SHA-256-Digest aus demselben Build. Er läuft parallel zur Image-Verifikation. Schwachstellentreffer erscheinen als Warnung und der automatische Dev-Promote folgt weiterhin der Image-Verifikation. Technische Scanfehler erscheinen als Jobfehler.
+
+1. Im GitHub-Actions-Lauf **Build** unter **Artifacts** das Artefakt `studio-grype-<Run-ID>-<Versuch>` herunterladen. Es enthält den vollständigen Bericht `grype-studio.json` und bleibt 30 Tage verfügbar.
+2. Unter `source.target.userInput` den gescannten Digest prüfen und mit dem Build-Digest abgleichen. Für die erste Sichtung lassen sich kritische und hohe Treffer mit Paket, installierter Version und verfügbaren Fix-Versionen ausgeben.
+
+   ```bash
+   jq -r '.matches[]
+     | select(.vulnerability.severity == "Critical" or .vulnerability.severity == "High")
+     | [.vulnerability.severity, .vulnerability.id, .artifact.name,
+        .artifact.version, ((.vulnerability.fix.versions // []) | join(", "))]
+     | @tsv' grype-studio.json
+   ```
+
+3. Für relevante Treffer das Paket und den betroffenen Versionsbereich mit dem Original-Advisory abgleichen. Bestätigte Befunde nach der [Sicherheitsrichtlinie](../governance/security-policy.md#bekannte-befunde-und-akzeptierte-ausnahmen) bearbeiten. Fehlzuordnungen bleiben im Rohbericht sichtbar.
+4. Bei einem technischen Fehler das Log des Scan-Jobs prüfen. Fehlt der Bericht, gilt der Scan für diesen Versuch als fehlgeschlagen. Den fehlgeschlagenen Job nach Behebung der Ursache im selben Build erneut ausführen und den neuen Bericht anhand von Digest und Versuch prüfen.
 
 ### Versioniertes Release und Prod-basierter Hotfix
 

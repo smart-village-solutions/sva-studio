@@ -46,18 +46,8 @@ export const resolveContentRoutePrefix = (path: string): string => {
 export const updateContentTypeSearch = (
   current: Readonly<Record<string, unknown>>,
   contentType: string | null
-): Record<string, unknown> => {
-  const legacyFilters =
-    current.filters && typeof current.filters === 'object'
-      ? (current.filters as Readonly<Record<string, unknown>>)
-      : undefined;
-  const { filters: _filters, type: _type, page: _page, ...remaining } = current;
-  const status = current.status ?? legacyFilters?.status;
-
-  return {
-    ...remaining,
-    ...(status !== undefined ? { status } : {}),
-    ...(contentType ? { type: contentType } : {}),
-    page: 1,
-  };
-};
+): Record<string, unknown> => ({
+  ...(typeof current.pageSize === 'number' ? { pageSize: current.pageSize } : {}),
+  ...(contentType ? { type: contentType } : {}),
+  page: 1,
+});

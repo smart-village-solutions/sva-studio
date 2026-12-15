@@ -25,6 +25,7 @@ const effectiveAccessMock = {
  * Mockt den TanStack-Link für DOM-basierte Komponententests.
  */
 vi.mock('@tanstack/react-router', () => ({
+  useLocation: () => ({ state: {} }),
   useNavigate: () => vi.fn(),
   useRouterState: (options?: {
     select?: (state: { location: { pathname: string } }) => unknown;

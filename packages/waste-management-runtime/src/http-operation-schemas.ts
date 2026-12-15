@@ -27,12 +27,19 @@ const pluginOperationInputRefSchema = z
     /^plugin-operation-input:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   );
 
+const hazardousImportSchema = z.object({
+  tourId: z.string().uuid().optional(),
+  locations: z.record(z.string().regex(/^[1-9]\d*$/), z.string().uuid()).optional(),
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+});
+
 const startImportSchema = z.object({
   importProfileId: z.string().trim().min(1),
   sourceFormat: z.string().trim().min(1),
   blobRef: pluginOperationInputRefSchema,
   dryRun: z.boolean().optional(),
   delimiterOverride: z.enum(wasteManagementOperationsContract.csvDelimiters).optional(),
+  hazardous: hazardousImportSchema.optional(),
 });
 
 const startExportSchema = z.object({
@@ -41,12 +48,14 @@ const startExportSchema = z.object({
 });
 
 const previewLocationTourPickupDateImportSchema = z.object({
-  importProfileId: z.literal(
-    wasteManagementOperationsContract.importProfileIds.locationTourPickupDates
-  ),
+  importProfileId: z.enum([
+    wasteManagementOperationsContract.importProfileIds.locationTourPickupDates,
+    wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,
+  ]),
   sourceFormat: z.literal('text/csv'),
   blobRef: pluginOperationInputRefSchema,
   delimiterOverride: z.enum(wasteManagementOperationsContract.csvDelimiters).optional(),
+  hazardous: hazardousImportSchema.optional(),
 });
 
 const startSeedSchema = z.object({

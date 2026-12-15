@@ -1,0 +1,10 @@
+{
+  "prNumber": 2549,
+  "body": "Improved validation when publishing Smart Speech Flow content.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.9",
+      "body": "Studio checks the minimum star rating and rejects unsupported HTTPS links before they reach the gateway."
+    }
+  }
+}

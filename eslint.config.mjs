@@ -15,8 +15,11 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
-          // Pure metadata secondary entry: no runtime route factories or server imports.
-          checkDynamicDependenciesExceptions: ['@sva/routing/documentation'],
+          // Pure secondary entries: no runtime route factories or server imports.
+          checkDynamicDependenciesExceptions: [
+            '@sva/routing/documentation',
+            '@sva/sva-mainserver/app-configuration',
+          ],
           allow: [
             '../../../scripts/ci/check-file-placement.ts',
             '../../../scripts/ci/check-plugin-ui-boundary.ts',

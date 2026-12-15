@@ -27,7 +27,6 @@ export const WasteMasterDataLocationsWorkspace = (
       toolContent={
         <div id="waste-location-coverage" hidden={!coverageOpen}>
           <WasteLocationFractionCoverageCheck
-            search={props.search}
             locations={props.auditCollectionLocations ?? props.collectionLocations}
             cities={props.auditCities ?? props.cities}
             regions={props.auditRegions ?? props.regions}
@@ -36,7 +35,6 @@ export const WasteMasterDataLocationsWorkspace = (
             toursStatus={props.toursStatus}
             tours={props.availableTours}
             links={props.locationTourLinks}
-            onReplaceLocationSelection={props.onReplaceLocationSelection}
             onOpenBulkAssignments={props.onOpenBulkAssignments}
             onOpenEditLocation={props.onOpenEditLocation}
             getLocationLabel={props.getLocationLabel}

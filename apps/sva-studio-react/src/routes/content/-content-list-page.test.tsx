@@ -164,6 +164,7 @@ vi.mock('@sva/plugin-categories', async (importOriginal) => ({
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useLocation: () => ({ state: locationState }),
+  useRouterState: () => true,
   useSearch: () => searchState,
   Link: ({
     children,
@@ -1029,6 +1030,10 @@ describe('ContentListPage', () => {
         'Die Inhaltsdaten konnten wegen eines Datenbankproblems nicht verarbeitet werden.'
       )
     ).toBeTruthy();
+    expect(screen.queryByText('Noch keine Inhalte vorhanden')).toBeNull();
+
+    useContentsMock.mockReturnValue(createContentsApiResult());
+    rerender(<ContentListPage />);
     expect(screen.getByText('Noch keine Inhalte vorhanden')).toBeTruthy();
 
     useContentsMock.mockReturnValue(
@@ -1039,6 +1044,22 @@ describe('ContentListPage', () => {
 
     rerender(<ContentListPage />);
     expect(screen.getByText('Inhalte werden geladen ...')).toBeTruthy();
+  });
+
+  it('explains an upstream failure with a support reference instead of an empty list message', () => {
+    useContentsMock.mockReturnValue(createContentsApiResult({
+      error: {
+        code: 'internal_error',
+        status: 503,
+        safeDetails: { sync_error_code: 'network_error', run_id: 'sync-1' },
+      },
+    }));
+
+    render(<ContentListPage />);
+
+    expect(screen.getByText(/Der Mainserver war beim Abgleich nicht erreichbar/)).toBeTruthy();
+    expect(screen.getByText('Abgleichreferenz für den Support sync-1')).toBeTruthy();
+    expect(screen.queryByText('Noch keine Inhalte vorhanden')).toBeNull();
   });
 
   it('shows the projection sync status and triggers a manual refresh', async () => {
@@ -1100,6 +1121,38 @@ describe('ContentListPage', () => {
     render(<ContentListPage />);
 
     expect(screen.queryByText(/letzter erfolgreicher Mainserver-Abgleich/i)).toBeNull();
+  });
+
+  it('only clamps the URL page after the requested result has a final total', () => {
+    searchState = { type: 'news.article', status: 'published', page: 4, pageSize: 25 };
+    const pagination = { page: 4, pageSize: 25, total: 40 };
+    const metadata = {
+      mainserverSyncStates: [],
+      hasStaleMainserverContent: false,
+      hasBlockingSyncGap: false,
+      hasRunningMainserverSync: true,
+      isTotalFinal: false,
+    };
+    useContentsMock.mockReturnValue(createContentsApiResult({ pagination, metadata }));
+    const view = render(<ContentListPage />);
+    expect(navigateMock).not.toHaveBeenCalled();
+
+    useContentsMock.mockReturnValue(
+      createContentsApiResult({
+        pagination,
+        metadata: { ...metadata, hasRunningMainserverSync: false, isTotalFinal: true },
+      })
+    );
+    view.rerender(<ContentListPage />);
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '/admin/content', replace: true })
+    );
+    expect(navigateMock.mock.lastCall?.[0]?.search(searchState)).toMatchObject({
+      type: 'news.article',
+      status: 'published',
+      page: 2,
+      pageSize: 25,
+    });
   });
 
   it('navigates materialized local pages without presenting a final page count', () => {
@@ -1192,7 +1245,7 @@ describe('ContentListPage', () => {
     });
   });
 
-  it('renders forbidden errors and falls back for empty payload summaries', () => {
+  it('renders forbidden errors and hides cached rows without current content access', () => {
     useContentAccessMock.mockReturnValue({
       access: {
         state: 'server_denied',
@@ -1243,7 +1296,7 @@ describe('ContentListPage', () => {
       (screen.getByRole('button', { name: 'Neuer Inhalt' }) as HTMLButtonElement).disabled
     ).toBe(true);
     expect(screen.queryByRole('link', { name: 'Bedingungen' })).toBeNull();
-    expect(screen.getAllByText('Bedingungen').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Bedingungen')).toBeNull();
   });
 
   it('keeps Mainserver row mutations disabled without a resolved author context', () => {

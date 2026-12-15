@@ -6,6 +6,12 @@ import {
   resolveQuantumOperatorEnv,
   resolveRemoteDockerEndpointId,
 } from '../runtime/remote-portainer.ts';
+import {
+  preloadCalendarImage,
+  readCalendarService,
+  resolveCalendarNode,
+  waitForCalendarImage,
+} from './portainer-release.swarm.ts';
 
 type StackEnvEntry = {
   readonly name: string;
@@ -254,6 +260,12 @@ export const releasePublicWasteStack = async (
   deps: ReleaseDeps = defaultDeps
 ): Promise<ReleaseResult> => {
   const release = parseWasteWebReleaseTag(requireEnvValue(env.GITHUB_REF, 'GITHUB_REF'));
+  const digest = requireEnvValue(env.PUBLIC_WASTE_IMAGE_DIGEST, 'PUBLIC_WASTE_IMAGE_DIGEST');
+  if (!/^sha256:[a-f0-9]{64}$/u.test(digest)) throw new Error('Ungültiger Kalender-Image-Digest.');
+  const registryId = Number(
+    requireEnvValue(env.PUBLIC_WASTE_GHCR_REGISTRY_ID, 'PUBLIC_WASTE_GHCR_REGISTRY_ID')
+  );
+  if (!Number.isSafeInteger(registryId) || registryId <= 0) throw new Error('Ungültige GHCR-Registry-ID.');
   const operatorEnv = resolveQuantumOperatorEnv(env);
   const host = trimTrailingSlash(
     operatorEnv.QUANTUM_HOST?.trim() || 'https://console.planetary-quantum.com'
@@ -313,6 +325,18 @@ export const releasePublicWasteStack = async (
   });
   const stackFileContent = parseStackFileContent(await stackFileResponse.text());
 
+  const connection = {
+    request: (path: string, init?: RequestInit) => portainerRequest({ deps, host, apiKey, path, init }),
+    fetch: (path: string, init?: RequestInit) => deps.fetch(`${host}${path}`, {
+      ...init,
+      headers: { 'X-API-Key': apiKey, ...init?.headers },
+    }),
+  };
+  const service = () => readCalendarService(connection, endpointId, stackName);
+  const currentService = await service();
+  const node = resolveCalendarNode(currentService, stackName, stackFileContent);
+  await preloadCalendarImage(connection, endpointId, node, registryId, release.imageTag, digest);
+
   const currentEnv = normalizeStackEnv(stackDetails.Env ?? stack.Env);
   const previousImageTag =
     currentEnv.find((entry) => entry.name === 'PUBLIC_WASTE_IMAGE_TAG')?.value ?? null;
@@ -335,6 +359,10 @@ export const releasePublicWasteStack = async (
       }),
     },
   });
+
+  await waitForCalendarImage(
+    connection, endpointId, service, currentService.UpdateStatus?.StartedAt, release.imageTag, digest
+  );
 
   return {
     ...release,

@@ -2,12 +2,10 @@ import type { CollectionLocationFormState } from './waste-management.master-data
 import {
   createWasteManagementCollectionLocation,
   deleteWasteManagementCollectionLocation,
-  createWasteManagementLocationTourLinksBulk,
   updateWasteManagementCollectionLocation,
   updateWasteManagementCity,
   WasteManagementApiError,
 } from './waste-management.api.js';
-import { submitWasteLocationTourLinksBulkInChunks } from './waste-management.location-tour-links-bulk-client.js';
 import { wasteMasterDataInputMappers } from './waste-management.master-data.forms.js';
 import { applySuccess, type WasteMasterDataState } from './use-waste-master-data-state.js';
 import { resolveApiErrorCode } from './waste-management.page.support.js';
@@ -15,7 +13,7 @@ import type { WasteManagementSearchParams } from './search-params.js';
 
 type Translate = (key: string, variables?: Readonly<Record<string, string | number>>) => string;
 
-type LocationMutationContext = {
+export type LocationMutationContext = {
   readonly state: WasteMasterDataState;
   readonly pt: Translate;
   readonly search: WasteManagementSearchParams;
@@ -24,7 +22,7 @@ type LocationMutationContext = {
   readonly selectedCollectionLocationIds: readonly string[];
 };
 
-const reloadLocationData = async (context: LocationMutationContext): Promise<void> => {
+export const reloadLocationData = async (context: LocationMutationContext): Promise<void> => {
   await Promise.all([context.loadOverview(true), context.loadCollectionLocationList()]);
 };
 
@@ -210,41 +208,6 @@ export const createLocationsBulkDeleteHandler =
           text: context.pt('masterData.collectionLocations.bulk.messages.refreshAfterDeleteError'),
         });
       }
-    } finally {
-      context.state.setSaving(false);
-    }
-  };
-
-export const createLocationBulkAssignmentsHandler =
-  (context: LocationMutationContext) => async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    context.state.setSaving(true);
-    context.state.setMessage(null);
-    context.state.setLastOutcome(null);
-    try {
-      await submitWasteLocationTourLinksBulkInChunks(
-        wasteMasterDataInputMappers.toCreateLocationTourLinksBulkInput(
-          context.state.bulkAssignmentsForm,
-          context.selectedCollectionLocationIds
-        ),
-        createWasteManagementLocationTourLinksBulk
-      );
-      await reloadLocationData(context);
-      context.state.setBulkAssignmentsDialogOpen(false);
-      context.state.setSelectedLocationIds([]);
-      context.state.setMessage({
-        kind: 'success',
-        text: context.pt('masterData.collectionLocations.bulk.messages.assignSuccess'),
-      });
-    } catch (saveError) {
-      const code = resolveApiErrorCode(saveError);
-      context.state.setMessage({
-        kind: 'error',
-        text:
-          code === 'forbidden'
-            ? context.pt('masterData.collectionLocations.bulk.messages.assignForbidden')
-            : context.pt('masterData.collectionLocations.bulk.messages.assignError'),
-      });
     } finally {
       context.state.setSaving(false);
     }

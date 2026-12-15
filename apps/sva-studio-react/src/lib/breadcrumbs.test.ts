@@ -35,6 +35,36 @@ vi.mock('./plugins', async (importOriginal) => {
 });
 
 describe('resolveBreadcrumbItems', () => {
+  it.each([
+    ['/admin/jobs/42', 'jobs.job', 'Stellenanzeigen', 'Stellenanzeige bearbeiten'],
+    [
+      '/admin/construction-sites/42',
+      'construction-sites.construction-site',
+      'Baustellen',
+      'Baustelle bearbeiten',
+    ],
+  ] as const)('links %s back to its filtered list', (path, type, listLabel, detailLabel) => {
+    expect(resolveBreadcrumbItems(path).slice(1)).toEqual([
+      { href: '/admin/content', label: listLabel, search: { type, page: 1 } },
+      { href: undefined, label: detailLabel },
+    ]);
+  });
+
+  it.each(['organizations', 'groups', 'legal-texts'] as const)(
+    'links the %s detail breadcrumb to its resource list',
+    (resource) => {
+      expect(resolveBreadcrumbItems(`/admin/${resource}/42`).at(-2)?.href).toBe(
+        `/admin/${resource}`
+      );
+    }
+  );
+
+  it('uses the authentication policy label on its breadcrumb', () => {
+    expect(resolveBreadcrumbItems('/admin/users/authentication-policy').at(-1)?.label).toBe(
+      'Anmelderichtlinie'
+    );
+  });
+
   it('shows the app hierarchy without a link to a nonexistent group page', () => {
     expect(resolveBreadcrumbItems('/admin/app-translations')).toEqual([
       { href: '/', label: 'Übersicht' },
@@ -50,6 +80,23 @@ describe('resolveBreadcrumbItems', () => {
       { href: '/', label: 'Übersicht' },
       { label: 'App' },
       { label: 'App-Konfiguration' },
+    ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { label: 'Module' },
+    ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules/weather')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { href: '/app-configuration/modules', label: 'Module' },
+      { label: 'Wetter' },
+    ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules/places')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { href: '/app-configuration/modules', label: 'Module' },
+      { label: 'Orte' },
     ]);
     expect(resolveBreadcrumbItems('/plugins/app-translations')).toEqual([
       { href: '/', label: 'Übersicht' },
@@ -93,6 +140,24 @@ describe('resolveBreadcrumbItems', () => {
       { href: '/', label: 'Übersicht' },
       { href: '/admin/roles', label: 'Rollenverwaltung' },
       { label: 'Rolle bearbeiten' },
+    ]);
+  });
+
+  it('links static-page detail and creation routes to the dedicated overview', () => {
+    const overview = { href: '/admin/static-pages', label: 'Statische Seiten' };
+    expect(resolveBreadcrumbItems('/admin/static-pages')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'Statische Seiten' },
+    ]);
+    expect(resolveBreadcrumbItems('/admin/static-pages/12')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      overview,
+      { label: 'Statische Seite öffnen' },
+    ]);
+    expect(resolveBreadcrumbItems('/admin/static-pages/new')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      overview,
+      { label: 'Statische Seite erstellen' },
     ]);
   });
 

@@ -4,11 +4,13 @@ import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/react';
 
 import { RichTextEditorHtml } from './rich-text-editor-html.js';
+import { staticPageEditorExtensions } from './rich-text-editor-static-page.js';
 import { RichTextEditorToolbar } from './rich-text-editor-toolbar.js';
 import {
   getHeadingLevel,
+  hasSameEditorMarkup,
   normalizeEditorHtml,
-  normalizeLinkHref,
+  promptForEditorLink,
 } from './rich-text-editor-utils.js';
 import type { RichTextHtmlEditorProps } from './rich-text-editor-types.js';
 import { sanitizeRichTextEditorHtml } from './rich-text-html-sanitizer.js';
@@ -32,6 +34,7 @@ export const RichTextHtmlEditor = ({
   ariaInvalid = false,
   disabled = false,
   preserveMarkup = false,
+  htmlProfile,
   normalizeHtml,
   className,
 }: RichTextHtmlEditorProps) => {
@@ -39,9 +42,12 @@ export const RichTextHtmlEditor = ({
   const sanitizeAndNormalizeHtml = React.useCallback(
     (nextValue: string) =>
       normalizeEditorHtml(
-        sanitizeRichTextEditorHtml(normalizeHtml ? normalizeHtml(nextValue) : nextValue)
+        sanitizeRichTextEditorHtml(
+          normalizeHtml ? normalizeHtml(nextValue) : nextValue,
+          htmlProfile
+        )
       ),
-    [normalizeHtml]
+    [normalizeHtml, htmlProfile]
   );
   const headingLevels = React.useMemo(
     () =>
@@ -57,7 +63,6 @@ export const RichTextHtmlEditor = ({
   const [roundTrip, setRoundTrip] = React.useState<{ content: string; safe: boolean }>();
   const [htmlDraft, setHtmlDraft] = React.useState(normalizedValue);
   const lastHtmlDraftEmission = React.useRef<string | null>(null);
-  const sourceDraftValue = React.useRef<string | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled && (!preserveMarkup || (roundTrip?.content === value && roundTrip.safe)),
@@ -67,14 +72,19 @@ export const RichTextHtmlEditor = ({
           levels: headingLevels,
         },
         link: false,
+        ...(htmlProfile === 'static-page' && { trailingNode: false }),
       }),
-      Link.configure({
-        openOnClick: false,
-        HTMLAttributes: {
-          rel: 'noopener noreferrer',
-          target: '_blank',
-        },
-      }),
+      ...(htmlProfile === 'static-page'
+        ? staticPageEditorExtensions
+        : [
+            Link.configure({
+              openOnClick: false,
+              HTMLAttributes: {
+                rel: 'noopener noreferrer',
+                target: '_blank',
+              },
+            }),
+          ]),
     ],
     content: normalizedValue,
     editorProps: {
@@ -115,10 +125,9 @@ export const RichTextHtmlEditor = ({
       editor.commands.setContent(normalizedValue, { emitUpdate: false });
     }
     if (preserveMarkup) {
-      const fromSourceDraft = (lastHtmlDraftEmission.current ?? sourceDraftValue.current) === value;
-      sourceDraftValue.current = fromSourceDraft ? value : null;
       const safe =
-        fromSourceDraft || value === '' || sanitizeAndNormalizeHtml(editor.getHTML()) === value;
+        value === '' ||
+        hasSameEditorMarkup(sanitizeAndNormalizeHtml(editor.getHTML()), value, htmlProfile);
       editor.setEditable(!disabled && safe, false);
       setRoundTrip({ content: value, safe });
     }
@@ -162,40 +171,16 @@ export const RichTextHtmlEditor = ({
   }, [editor, blockTypeOptions]);
 
   const applyLink = React.useCallback(() => {
-    if (!editor) {
-      return;
-    }
-
-    const currentHref = editor.getAttributes('link').href ?? '';
-    const nextHref = globalThis.window?.prompt(toolbarLabels.linkPrompt, currentHref);
-
-    if (nextHref === null) {
-      return;
-    }
-
-    const href = normalizeLinkHref(nextHref);
-    if (href.length === 0) {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      return;
-    }
-
-    editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-  }, [editor, toolbarLabels.linkPrompt]);
+    if (editor) promptForEditorLink(editor, toolbarLabels.linkPrompt, htmlProfile);
+  }, [editor, htmlProfile, toolbarLabels.linkPrompt]);
 
   const showVisualMode = React.useCallback(() => {
-    if (!editor || protectedSource) {
-      return;
-    }
-
-    const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
-    editor.commands.setContent(sanitizedDraft, {
-      emitUpdate: false,
-    });
-    const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
-    if (preserveMarkup && normalizedHtml !== sanitizedDraft) return;
-    setHtmlDraft(normalizedHtml);
-    if (normalizedHtml !== value) {
-      onChange(normalizedHtml);
+    if (!editor || protectedSource) return;
+    if (!preserveMarkup) {
+      const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
+      editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
+      const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
+      if (normalizedHtml !== value) onChange(normalizedHtml);
     }
     setMode('visual');
   }, [
@@ -228,6 +213,7 @@ export const RichTextHtmlEditor = ({
         editor={editor}
         mode={visibleMode}
         disabled={disabled || protectedSource}
+        visualModeDisabled={protectedSource}
         blockTypeOptions={blockTypeOptions}
         toolbarLabels={toolbarLabels}
         activeFormat={activeFormat}
@@ -243,13 +229,18 @@ export const RichTextHtmlEditor = ({
           id={id}
           labelId={labelId}
           describedBy={describedBy}
+          visualUnavailable={protectedSource && roundTrip?.content === value}
           ariaInvalid={ariaInvalid}
-          disabled={disabled || protectedSource}
+          disabled={disabled}
+          preserveSource={preserveMarkup}
           value={value}
-          htmlDraft={protectedSource ? value : htmlDraft}
+          htmlDraft={preserveMarkup ? value : htmlDraft}
           setHtmlDraft={setHtmlDraft}
           lastHtmlDraftEmission={lastHtmlDraftEmission}
-          onChange={onChange}
+          onChange={(next) => {
+            if (preserveMarkup) setMode('html');
+            onChange(next);
+          }}
           sanitizeAndNormalizeHtml={sanitizeAndNormalizeHtml}
           toolbarLabels={toolbarLabels}
         />

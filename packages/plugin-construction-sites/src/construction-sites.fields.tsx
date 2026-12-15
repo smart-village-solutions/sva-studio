@@ -29,7 +29,7 @@ export function ConstructionSiteBasisFields({
   const pt = usePluginTranslation('construction-sites');
   return (
     <div className="space-y-6">
-      <StudioDetailCard title={pt('tabs.basis')}>
+      <StudioDetailCard title={pt('fields.title')}>
         <StudioField
           id="cs-title"
           label={pt('fields.title')}

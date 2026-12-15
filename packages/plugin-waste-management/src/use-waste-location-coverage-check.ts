@@ -170,6 +170,7 @@ export const useCoverageCheckForm = (props: CoverageCheckProps) => {
       : { scheduling: undefined };
     if (!schedule || requestId !== requestIdRef.current) return;
     setResult({
+      fractionId,
       issues: checkLocationFractionCoverage({ ...input, scheduling: schedule.scheduling }),
       checkedLocationCount: props.locations.filter((location) => location.active).length,
       includeDrafts,

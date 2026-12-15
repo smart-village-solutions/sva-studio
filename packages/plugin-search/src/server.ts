@@ -100,6 +100,16 @@ export const readSearchConnection = (
     municipalityIds: config.municipalityIds as number[],
   };
 };
+
+const loadSearchSource = async (host: SearchHost, instanceId: string) => {
+  const graphqlUrl = await host.loadGraphqlUrl(instanceId);
+  if (!graphqlUrl) throw new Error('search_not_configured');
+  const configured = await host.loadInterfaceConnection?.(instanceId, graphqlUrl);
+  if (configured === null) throw new Error('search_not_configured');
+  const connection = configured ?? readSearchConnection(instanceId, graphqlUrl, process.env);
+  return { graphqlUrl, configured, connection };
+};
+
 const json = (body: unknown, status = 200): Response =>
   Response.json(body, {
     status,
@@ -112,6 +122,18 @@ const json = (body: unknown, status = 200): Response =>
 export const createPluginServerHandlers = (
   host: SearchHost
 ): Readonly<Record<string, PluginServerExecutionHandler>> => ({
+  'search.availability': async (context) => {
+    if (context.scope !== 'tenant' || !context.actor.instanceId)
+      return json({ error: 'forbidden' }, 403);
+    try {
+      const { connection } = await loadSearchSource(host, context.actor.instanceId);
+      if (!(await host.contextStamp(context))) return json({ available: false });
+      await checkSearchConnection(connection, host.fetchSearch ?? fetch);
+      return json({ available: true });
+    } catch {
+      return json({ available: false });
+    }
+  },
   'search.query': async (context) => {
     if (context.scope !== 'tenant' || !context.actor.instanceId)
       return json({ error: 'forbidden' }, 403);
@@ -123,11 +145,7 @@ export const createPluginServerHandlers = (
       return json({ error: 'invalid_search' }, 400);
     }
     try {
-      const graphqlUrl = await host.loadGraphqlUrl(context.actor.instanceId);
-      if (!graphqlUrl) return json({ error: 'search_not_configured' }, 503);
-      const configured = await host.loadInterfaceConnection?.(instanceId, graphqlUrl);
-      if (configured === null) return json({ error: 'search_not_configured' }, 503);
-      const connection = configured ?? readSearchConnection(instanceId, graphqlUrl, process.env);
+      const { graphqlUrl, configured, connection } = await loadSearchSource(host, instanceId);
       const stamp = await host.contextStamp(context);
       if (!stamp) return json({ error: 'search_context_changed' }, 409);
       const locale = context.request.headers.get('Accept-Language')?.toLowerCase().startsWith('en')

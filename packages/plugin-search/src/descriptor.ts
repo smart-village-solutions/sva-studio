@@ -38,6 +38,13 @@ export const pluginSearch: PluginDescriptor = {
   }),
   serverHandlers: [
     {
+      id: 'search.availability',
+      path: '/api/v1/plugins/search/availability',
+      method: 'GET',
+      actionId: 'search.read',
+      accessRequirement: searchAccessRequirement,
+    },
+    {
       id: 'search.query',
       path: '/api/v1/plugins/search/query',
       method: 'GET',

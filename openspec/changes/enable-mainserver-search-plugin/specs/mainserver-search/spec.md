@@ -6,9 +6,15 @@ Das System SHALL die Suche im bestehenden Plugin `search` bereitstellen. Header-
 
 #### Scenario: Suchplugin ist verfügbar und berechtigt
 
-- **WHEN** das Plugin für die aktive Instanz aktiviert ist und der Benutzer `search.read` besitzt
+- **WHEN** das Plugin für die aktive Instanz aktiviert ist, der Benutzer `search.read` besitzt und der Server die Suchanbindung im aktuellen Zugriffskontext erfolgreich prüft
 - **THEN** ist der Sucheinstieg in der Kopfzeile nutzbar
 - **AND** wird die Ergebnisseite vom Host unter `/plugins/search` materialisiert
+
+#### Scenario: Die Suchanbindung ist noch nicht nutzbar
+
+- **WHEN** für den aktuellen Zugriffskontext noch keine erfolgreiche Verfügbarkeitsprüfung vorliegt oder die erneute Prüfung fehlschlägt
+- **THEN** bleibt das Suchfeld in der Kopfzeile ausgeblendet
+- **AND** verwendet die Verfügbarkeitsprüfung dieselbe Instanzanbindung wie die Suchabfrage und gibt nur den Verfügbarkeitsstatus aus
 
 #### Scenario: Plugin oder Suchrecht fehlt
 
@@ -96,7 +102,7 @@ Das System SHALL erlaubte und eindeutig wegen Berechtigung ausgeschlossene Treff
 
 ### Requirement: Ergebnisseite mit kombinierbaren Filtern
 
-Das Suchplugin SHALL genau ein dauerhaftes Suchfeld im Header auf Desktop und Mobil sowie eine Ergebnisseite mit zugänglichen Treffern in der vorhandenen StudioDataTable, Zählstatus, Inhaltstyp- und Kategorie-Mehrfachauswahl sowie einem Datenanbieterfilter anbieten. Die Ergebnisseite MUST ohne zusätzliche Sucheingabe auskommen. Titel, Inhaltstyp und Datenanbieter MUST über die üblichen Tabellenfunktionen sortierbar sein. Die Sortierung der Inhaltstypen MUST ihre Anzeigenamen in der aktiven Studio-Sprache verwenden. Filteroptionen und Optionszahlen MUST aus dem berechtigt lesbaren Bestand stammen. Suchbegriff, fachliche Filter, Sortierung und sichtbares Paging MUST hostvalidiert und typisiert in der URL abgebildet werden.
+Das Suchplugin SHALL bei verfügbarer Suche genau ein Suchfeld im Header auf Desktop und Mobil sowie eine Ergebnisseite mit zugänglichen Treffern in der vorhandenen StudioDataTable, Zählstatus, Inhaltstyp- und Kategorie-Mehrfachauswahl sowie einem Datenanbieterfilter anbieten. Die Ergebnisseite MUST ohne zusätzliche Sucheingabe auskommen. Titel, Inhaltstyp und Datenanbieter MUST über die üblichen Tabellenfunktionen sortierbar sein. Die Sortierung der Inhaltstypen MUST ihre Anzeigenamen in der aktiven Studio-Sprache verwenden. Filteroptionen und Optionszahlen MUST aus dem berechtigt lesbaren Bestand stammen. Suchbegriff, fachliche Filter, Sortierung und sichtbares Paging MUST hostvalidiert und typisiert in der URL abgebildet werden.
 
 #### Scenario: Benutzer kombiniert Filter
 

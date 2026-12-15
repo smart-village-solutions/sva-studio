@@ -29,7 +29,7 @@ Die App schickt einen Hinweis direkt vom Gerät an GlobaLeaks: Token, Proof of W
    - HTML-Bestand zeigt die Seite schreibgeschützt mit „Ersetzen“; er bleibt erhalten, bis jemand ersetzt.
    - Überschreiben (`set`) oder Entfernen (`remove`) von HTML-Bestand ohne `replaceHtml: true` beantwortet der Server ohne Write mit `invalid`, Feldfehler `htmlReplaceRequired`. „Ersetzen“ und die Bestätigung vor dem Entfernen setzen dieses Kennzeichen.
 6. **Andere Schlüssel bleiben erhalten**, auch `form` und seine Unterwerte (#2198 Z. 40).
-7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit Mindestversion 4.1.0 für beide Felder: Endet die Variante bei oder unter 4.1.0, sind die Felder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“; bei teilweise wirksamer Variante bleibt der Hinweistext bearbeitbar und die Adresse schreibgeschützt. Beide zeigen denselben Versionshinweis.
+7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit Mindestversion 4.1.0 für den Hinweistext. Die schreibgeschützte Adresse erhält dieselbe Versionsinformation in der Oberfläche: Endet die Variante bei oder unter 4.1.0, sind die Felder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“; bei teilweise wirksamer Variante bleibt der Hinweistext bearbeitbar und die Adresse schreibgeschützt. Beide zeigen denselben Versionshinweis.
 8. **Fehlende Datei** nach Vertrag Entscheidung 9.
 
 ## Gestaltungsvorlage

@@ -92,13 +92,13 @@ Die Seite MUST NOT Meldungen, Identitäten oder Berichte anzeigen oder abrufen u
 
 ### Requirement: Mindest-App-Version 4.1.0
 
-Beide Felder MUST die Mindest-App-Version 4.1.0 tragen; die Wirkung je App-Version MUST nach `add-app-configuration-module-contract` Entscheidung 7 gelten.
+Der bearbeitbare Hinweistext MUST die Mindest-App-Version 4.1.0 nach `add-app-configuration-module-contract` Entscheidung 7 tragen. Die Seite MUST die App-Version als Hinweis auch an der schreibgeschützten Adresse nennen. Der abgeleitete Lesewert MUST unabhängig von der App-Version bei Änderungen abgewiesen werden.
 
 #### Scenario: Variante vor 4.1.0
 
 - **WHEN** der Redakteur eine Variante wählt, deren Bereich bei oder unter 4.1.0 endet
 - **THEN** sind beide Felder schreibgeschützt mit dem Hinweis „Wirkt erst ab App 4.1.0.“
-- **AND** lehnt der Server Änderungen mit `belowMinAppVersion` ab
+- **AND** lehnt der Server Änderungen am Hinweistext mit `belowMinAppVersion` und einen Schreibwunsch für die Adresse unabhängig von der Version als unbekanntes Feld ab
 
 #### Scenario: Teilweise wirksame Variante
 

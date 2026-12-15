@@ -45,6 +45,10 @@ export type ModuleFormProps = {
  */
 export function ModulePageShell(props: {
   moduleId: string;
+  /** The configuration file the page edits; its variants fill the version selector. */
+  document?: string;
+  /** Message for a file that is not readable (default: the missing-file hint as an error). */
+  unreadableKey?: string;
   titleKey: string;
   readOnlyTitleKey: string;
   descriptionKey: string;
@@ -62,6 +66,8 @@ export function ModulePageShell(props: {
 
 function ModuleContent({
   moduleId,
+  document: documentName = 'globalSettings',
+  unreadableKey = 'common.missingFile',
   titleKey,
   readOnlyTitleKey,
   descriptionKey,
@@ -71,7 +77,7 @@ function ModuleContent({
 }: Parameters<typeof ModulePageShell>[0]) {
   const access = useEffectiveAccess();
   const canWrite = access.decide(appModuleAccess(moduleId).update).status === 'allowed';
-  const version = useAppVersion('globalSettings');
+  const version = useAppVersion(documentName);
   const selected = version.status === 'ready' ? version.selected : undefined;
   const { loaded, others, replace } = useSelectedDocument(version);
   const [dirty, setDirty] = React.useState(false);
@@ -79,7 +85,7 @@ function ModuleContent({
     if (version.status === 'missing' || loaded.status === 'missing')
       return <MissingSettings message={text('common.missingFile')} canWrite={canWrite} />;
     if (loaded.status === 'unreadable')
-      return <MissingSettings message={text('common.missingFile')} canWrite={canWrite} error />;
+      return <MissingSettings message={text(unreadableKey)} canWrite={canWrite} error />;
     if (version.status !== 'ready' || !version.selected)
       return version.status === 'loading' ? <p role="status">{text('common.loading')}</p> : null;
     if (
@@ -121,7 +127,7 @@ function ModuleContent({
           description={text(descriptionKey)}
         />
         <AppVersionHeader
-          name="globalSettings"
+          name={documentName}
           version={version}
           locked={dirty}
           canWrite={canWrite && (!selected || moduleInVersion(selected, moduleId))}

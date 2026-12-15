@@ -193,6 +193,20 @@ Das Modul Events (Plugin `events`, Rechte `events.appConfiguration.read` und `.u
 
 Ein leeres `sections.eventListIntro` entfernt der Abgleich. `sections.showEvents`, `headlineEvents`, `buttonEvents` und `eventDetailTitle` bleiben unverändert.
 
+Das Modul Gutscheine (Plugin `vouchers`, Rechte `vouchers.appConfiguration.read` und `.update`) bearbeitet die eigene Datei `voucherHome`. Ihre Wurzel ist eine Liste von Service-Kacheln; jede Kachel erscheint als Reiter. Die Datei wirkt ab App 4.0.0; das Studio legt sie nicht an.
+
+| Feld im Studio | JSON-Pfad je Kachel | Hinweis |
+| --- | --- | --- |
+| Kachelbild | `[*].tile` | `https://`, ohne Zugangsdaten, höchstens 2048 Zeichen; ein gesetztes Bild lässt sich nicht leeren; ungenutzt, wenn die Kachel `iconName`, `svg` oder `icon` hat |
+| Text für Screenreader | `[*].accessibilityLabel` | 1–200 Zeichen; Pflicht, sobald eine Kachel geändert wird |
+| Titel der Gutscheinliste | `[*].params.title` | höchstens 100 Zeichen; Leeren entfernt den Schlüssel |
+| Bild der Gutschein-Startseite | `[*].params.headerImage` | Regeln wie Kachelbild; „Festlegung entfernen“ entfernt den Schlüssel |
+| Kategorie-Auswahl über der Liste zeigen | `[*].params.showFilter` | `null` gilt wie ohne Angabe (an) |
+| Höchstzahl angezeigter Gutscheine | `[*].params.queryVariables.limit` | ganze Zahl 1–50 bei Änderung; Bestand darüber bleibt; leer entfernt den Schlüssel |
+| Sortierung | `[*].params.queryVariables.order` | fünf Werte zur Auswahl; andere Werte aus `GenericItemOrder` bleiben als „Eigene Sortierung“ erhalten |
+
+`routeName`, `params.query`, `params.queryVariables.categoryId`, `categoryIds`, `skipResourceFilters` und unbekannte Schlüssel bleiben unverändert. Kacheln mit einem anderen Ziel als `VoucherIndex` / `vouchers` sind schreibgeschützt. Abgleich je Kachel und Schlüssel: Kennung einer Kachel sind `routeName`, `params.query`, `categoryId` und `categoryIds`; sind Anzahl, Reihenfolge und Kennungen gleich und eindeutig, entsteht ein Konflikt nur am selben Schlüssel, sonst gilt die Listenregel (nur „Stand im Mainserver übernehmen“).
+
 Die Modulseiten wählen die Variante über den Gültigkeitsbereich der App-Versionen: Eine Variante mit Version `v` gilt für Apps ab `v` bis vor der nächsthöheren Version, die unversionierte Variante für Apps vor der niedrigsten Version und für Apps ohne Versionsangabe. Versionsnummern werden wie `Gem::Version` verglichen; doppelte Nummern sind schreibgeschützt. Ohne Auswahl gilt die neueste Variante, ältere Varianten müssen ausdrücklich freigeschaltet werden. Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
 
 ## Code-Einstiegspunkte

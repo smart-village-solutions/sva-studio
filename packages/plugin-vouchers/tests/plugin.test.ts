@@ -51,6 +51,8 @@ describe('voucher plugin registration', () => {
       'vouchers.update',
       'vouchers.delete',
       'vouchers.publish',
+      'vouchers.appConfiguration.read',
+      'vouchers.appConfiguration.update',
     ]);
     expect(pluginVouchers.actions?.some((item) => item.id === 'vouchers.delete')).toBe(true);
     expect(pluginVouchers.moduleIam?.systemRoles).toEqual([
@@ -83,5 +85,27 @@ describe('voucher plugin registration', () => {
     );
     expect(pluginVouchersTranslations.de.vouchers.fields.title).toBe('Überschrift');
     expect(pluginVouchersTranslations.de.vouchers.fields.teaser).toBe('Einleitung (optional)');
+  });
+});
+
+describe('voucher start page rights (#2191, ADR-073)', () => {
+  const appConfiguration = ['vouchers.appConfiguration.read', 'vouchers.appConfiguration.update'];
+
+  it('names the rights in the role management in both languages', () => {
+    expect(pluginVouchersTranslations.de.vouchers.permissions).toMatchObject({
+      appConfigurationRead: 'Gutschein-Startseite ansehen',
+      appConfigurationUpdate: 'Gutschein-Startseite bearbeiten',
+    });
+    expect(pluginVouchersTranslations.en.vouchers.permissions).toMatchObject({
+      appConfigurationRead: 'View voucher start page',
+      appConfigurationUpdate: 'Edit voucher start page',
+    });
+  });
+
+  it('seeds the rights into the module IAM baseline and only the system admin role', () => {
+    expect(pluginVouchers.moduleIam?.permissionIds).toEqual(expect.arrayContaining(appConfiguration));
+    expect(pluginVouchers.moduleIam?.systemRoles).toEqual([
+      { roleName: 'system_admin', permissionIds: expect.arrayContaining(appConfiguration) },
+    ]);
   });
 });

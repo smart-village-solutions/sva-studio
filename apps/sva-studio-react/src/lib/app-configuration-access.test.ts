@@ -4,7 +4,7 @@ import { appModuleAccess, appModuleIds } from './app-configuration-access';
 
 describe('App module access', () => {
   it('derives each module page access from the field register', () => {
-    expect(appModuleIds).toEqual(['weather', 'poi', 'events']);
+    expect(appModuleIds).toEqual(['weather', 'poi', 'events', 'vouchers']);
     expect(appModuleAccess('weather').read.actions.values).toEqual([
       'weather.appConfiguration.read',
     ]);
@@ -24,6 +24,10 @@ describe('App module access', () => {
       'events.appConfiguration.read',
       'events.appConfiguration.update',
     ]);
+    expect(appModuleAccess('vouchers').update.actions.values).toEqual([
+      'vouchers.appConfiguration.read',
+      'vouchers.appConfiguration.update',
+    ]);
   });
 
   it('lists the read rights that open App › Module', () => {
@@ -34,6 +38,7 @@ describe('App module access', () => {
     ).toEqual([
       'events.appConfiguration.read',
       'poi.appConfiguration.read',
+      'vouchers.appConfiguration.read',
       'weather.appConfiguration.read',
     ]);
   });

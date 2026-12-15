@@ -40,13 +40,13 @@ Das Plugin `vouchers` MUST die Actions `vouchers.appConfiguration.read` und `vou
 
 ### Requirement: Neuer Dokumenttyp voucherHome mit Liste als Wurzel
 
-Das Studio MUST `voucherHome` als neuen Dokumenttyp mit Liste als Wurzel über das Feldregister nach `add-app-configuration-module-contract` lesen und schreiben, mit eigenen Lese-, Save- und Konfliktschemas. Variantenliste und Lesen nach ID MUST nur Dateien mit exakt dem Namen `voucherHome` liefern (Groß-/Kleinschreibung beachtet).
+Das Studio MUST `voucherHome` als neuen Dokumenttyp mit Liste als Wurzel über das Feldregister nach `add-app-configuration-module-contract` lesen und schreiben, mit eigenen Lese-, Save- und Konfliktschemas. Variantenliste und Lesen nach ID MUST nur Dateien mit dem Namen `voucherHome` liefern; wie im Mainserver gilt dabei keine Unterscheidung von Groß- und Kleinschreibung (Vertrag, Umsetzungsentscheidung 3).
 
 #### Scenario: Name mit anderer Schreibweise
 
 - **GIVEN** im Mainserver gibt es eine Datei `voucherhome`
 - **WHEN** ein Redakteur mit Gutschein-Rechten deren ID lesen will
-- **THEN** antwortet der Server mit `rejected` und liefert keine Daten
+- **THEN** liefert der Server sie wie `voucherHome`, weil der Mainserver Namen ohne Groß- und Kleinschreibung vergleicht
 
 #### Scenario: ID von globalSettings
 
@@ -173,7 +173,7 @@ Das Feld `limit` MUST als „Höchstzahl angezeigter Gutscheine“ mit dem Hilfe
 
 ### Requirement: Feste Kategorie anzeigen
 
-Eine gesetzte `params.queryVariables.categoryId` MUST angezeigt und beim Speichern erhalten werden. Ist sie gesetzt, MUST der Schalter „Kategorie-Auswahl anzeigen“ den Hinweis „Die Liste ist auf eine Kategorie festgelegt. Ab App 4.3.0 blendet die App die Auswahl dann aus.“ zeigen.
+Eine gesetzte `params.queryVariables.categoryId` MUST angezeigt und beim Speichern erhalten werden. Ist sie gesetzt, MUST der Schalter „Kategorie-Auswahl über der Liste zeigen“ den Hinweis „Die Liste ist auf eine Kategorie festgelegt. Ab App 4.3.0 blendet die App die Auswahl dann aus.“ zeigen.
 
 #### Scenario: Kachel mit fester Kategorie
 
@@ -219,7 +219,8 @@ Die Seite MUST alle Änderungen mit „Einstellungen speichern“ übernehmen. K
 
 - **GIVEN** nach dem Laden hat jemand den Titel der dritten Kachel geändert
 - **WHEN** der Redakteur die Sortierung der ersten Kachel ändert und speichert
-- **THEN** wird ohne Konflikt gespeichert und der fremde Titel bleibt erhalten
+- **THEN** zeigt die Seite keinen Konflikt, sondern nur „Abgleich bestätigen“ wie auf allen Modulseiten
+- **AND** wird danach gespeichert und der fremde Titel bleibt erhalten
 
 #### Scenario: Konflikt am selben Schlüssel
 

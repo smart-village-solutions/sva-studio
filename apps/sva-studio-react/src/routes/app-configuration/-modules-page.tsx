@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { IconCalendarMonth, IconCloud, IconMapPin } from '@tabler/icons-react';
+import { IconCalendarMonth, IconCloud, IconMapPin, IconTicket } from '@tabler/icons-react';
 import {
   Card,
   CardDescription,
@@ -27,6 +27,7 @@ const groups = ['content', 'service', 'participation', 'information'] as const;
 const appModuleTiles = [
   { moduleId: 'poi', group: 'content', icon: IconMapPin, to: '/app-configuration/modules/places' },
   { moduleId: 'events', group: 'content', icon: IconCalendarMonth, to: '/app-configuration/modules/events' },
+  { moduleId: 'vouchers', group: 'content', icon: IconTicket, to: '/app-configuration/modules/vouchers' },
   { moduleId: 'weather', group: 'service', icon: IconCloud, to: '/app-configuration/modules/weather' },
 ] as const satisfies readonly {
   moduleId: string;

@@ -37,6 +37,48 @@ const htmlTextChange = z.union([
 ]);
 
 /**
+ * One service tile of a tile list (vouchers, design „Verträge und Abgleich“): its index in the
+ * loaded file (`origin`), its identity (vouchers, decision 3), the read-only details and one state
+ * per editable key. The keys and their rules live in `app-configuration-service-tiles.ts`.
+ */
+const serviceTile = z
+  .object({
+    origin: z.number().int().min(0),
+    identity: z.string(),
+    editable: z.boolean(),
+    target: z.object({ routeName: z.string().nullable(), query: z.string().nullable() }).strict(),
+    categoryId: z.union([z.string(), z.number()]).nullable(),
+    categoryCount: z.number().int().min(0),
+    hasIcon: z.boolean(),
+    hasTopTitle: z.boolean(),
+    tile: valueField(z.string()),
+    accessibilityLabel: valueField(z.string()),
+    title: valueField(z.string()),
+    headerImage: valueField(z.string()),
+    showFilter: valueField(z.boolean()),
+    limit: valueField(z.number()),
+    order: valueField(z.string()),
+  })
+  .strict();
+/** Changed keys of one tile, addressed by its `origin`; only edited keys are sent. */
+const serviceTileEdit = z
+  .object({
+    origin: z.number().int().min(0).max(9999),
+    changes: z
+      .object({
+        tile: plainChange(z.string()).optional(),
+        accessibilityLabel: plainChange(z.string()).optional(),
+        title: plainChange(z.string()).optional(),
+        headerImage: plainChange(z.string()).optional(),
+        showFilter: plainChange(z.boolean()).optional(),
+        limit: plainChange(z.number()).optional(),
+        order: plainChange(z.string()).optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+/**
  * Field kinds as strategies: read schema, value type, change schema (`undefined` = projection
  * only) and, where it differs from the typed value, the projection of what is written.
  * - `boolean`, `number`, `text`: plain values; `null` in the file is its own state unless the entry
@@ -46,6 +88,8 @@ const htmlTextChange = z.union([
  * - `choice`: one of the entry's `options`; any other stored value is `unsupported`.
  * - `htmlText`: plain text written as escaped paragraphs (events, decision 5).
  * - `readonlyList`: shown, never changed (events, decision 6).
+ * - `serviceTiles`: a list of service tiles with a fixed structure, reconciled per tile and key
+ *   (vouchers, decision 3; contract, decision 8); see `server/app-configuration-service-tiles.ts`.
  * A projector per kind lives in `server/app-configuration-projection.ts`.
  */
 export const kinds = {
@@ -62,7 +106,14 @@ export const kinds = {
     written: (value: string) => htmlTextProjection(paragraphsOf(value)),
   },
   readonlyList: { read: valueField(z.array(z.string())), value: z.never(), change: undefined },
+  serviceTiles: {
+    read: valueField(z.array(serviceTile)),
+    value: z.never(),
+    change: z.object({ tiles: z.array(serviceTileEdit).min(1).max(200) }).strict(),
+  },
 } as const;
+export type ServiceTileProjection = z.infer<typeof serviceTile>;
+export type ServiceTileEdit = z.infer<typeof serviceTileEdit>;
 export type AppConfigurationFieldKind = keyof typeof kinds;
 
 const asciiLabel = /^[\x21-\x7e]*$/u;

@@ -96,6 +96,14 @@ Vor einem Sammelauftrag werden die tatsächlich fehlenden oder veralteten Standa
 - **Instructions (English):** Set the list and calendar options, the dates shown on an event, and the “Report an event” note and button. “No button” removes the label, link and introduction. Formatted introductions stay read only until replaced.
 - **Berechtigung:** `events.appConfiguration.read` zum Ansehen, zusätzlich `events.appConfiguration.update` zum Speichern. Ohne Schreibrecht heißt die Seite „Events ansehen“. Die Inhaltsrechte des Plugins `events` reichen nicht.
 
+## `mobile-app.modules.vouchers` – Gutscheine
+
+- **Route / Typ / Owner:** `/app-configuration/modules/vouchers`, Detail, Plugin `vouchers`. Die Module `app` und `vouchers` müssen zugewiesen sein.
+- **Bedienung (Deutsch):** Jede Kachel der Gutschein-Startseite hat einen eigenen Reiter, auf dem Smartphone wählt man sie über „Gutschein-Kacheln“. Je Kachel lassen sich Kachelbild, Text für Screenreader, Titel der Gutscheinliste, Bild der Gutschein-Startseite, die Kategorie-Auswahl über der Liste, die Höchstzahl angezeigter Gutscheine und die Sortierung festlegen. „Bild ändern“ öffnet die Medienauswahl; ein Bild lässt sich aus der Medienbibliothek oder per Link übernehmen, Hochladen ist hier nicht vorgesehen. Sobald eine Kachel geändert wird, braucht sie einen Text für Screenreader. Hat eine Kachel ein Symbol, wird ihr Bild nicht genutzt; ohne eigenen Titel kann eine Änderung des Screenreader-Texts die persönliche Anordnung in der App zurücksetzen. Kategorien und Ziel einer Kachel stehen unter „Weitere Angaben aus der Datei“ und bleiben unverändert. Kacheln, die keine Gutscheinliste öffnen, sind nur sichtbar. Kacheln anlegen, entfernen oder umsortieren übernimmt das SVS-Team im Mainserver.
+- **Ältere App-Versionen:** Die Gutschein-Startseite gibt es ab App 4.0.0; Varianten davor zeigen nur einen Hinweis. Sonst gilt wie bei Wetter: ältere Varianten erst nach „Diese Version bearbeiten“, Speichern mit Rückfrage.
+- **Instructions (English):** Each tile of the voucher start page has a tab (a select on phones). Set the tile image, screen reader text, list title, start page image, category selection, maximum number of vouchers and sort order. Tiles are added, removed and reordered by the SVS team.
+- **Berechtigung:** `vouchers.appConfiguration.read` zum Ansehen, zusätzlich `vouchers.appConfiguration.update` zum Speichern. Ohne Schreibrecht heißt die Seite „Gutscheine ansehen“. Die Inhaltsrechte des Plugins `vouchers` reichen nicht.
+
 ## `application-workspace.overview` – Anwendungen
 
 - **Route / Typ / Owner:** `/plugins/application-workspace`, Übersicht, Plugin `application-workspace`.

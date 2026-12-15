@@ -1,5 +1,6 @@
 import { appConfigurationPlacesENResources } from './app-configuration-places.resources';
 import { appConfigurationEventsENResources } from './app-configuration-events.resources';
+import { appConfigurationVouchersENResources } from './app-configuration-vouchers.resources';
 
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationENResources = {
@@ -121,6 +122,9 @@ export const appConfigurationENResources = {
       checkFailed: 'The measuring service could not be checked.',
       groupChoiceMismatch:
         'One decision applies to fields that belong together. Please choose the same state for each.',
+      listConflict: 'The tiles were changed in the Mainserver. Take the Mainserver state.',
+      invalidOrigin: 'The tiles no longer match the Mainserver state. Reload the page.',
+      tileNotEditable: 'This tile cannot be edited here.',
     },
     conflict: {
       description:
@@ -134,6 +138,7 @@ export const appConfigurationENResources = {
       choose: 'Please choose',
       keepMine: 'My change',
       keepMainserver: 'State in the Mainserver',
+      takeMainserver: 'Take the Mainserver state',
       choiceHelp: 'My change ({{mine}}) or state in the Mainserver ({{mainserver}})',
     },
   },
@@ -170,6 +175,10 @@ export const appConfigurationENResources = {
     poi: {
       title: 'Places',
       description: 'Settings for places and the map',
+    },
+    vouchers: {
+      title: 'Vouchers',
+      description: 'Tiles of the voucher start page',
     },
     events: {
       title: 'Events',
@@ -220,6 +229,7 @@ export const appConfigurationENResources = {
     close: 'Close',
   },
   events: appConfigurationEventsENResources,
+  vouchers: appConfigurationVouchersENResources,
   weather: {
     title: 'Weather',
     titleReadOnly: 'View weather',

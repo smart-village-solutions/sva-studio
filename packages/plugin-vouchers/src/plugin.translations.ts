@@ -87,17 +87,30 @@ const mediaMessages = {
     mediaPickerMetadataSaveError: 'The metadata could not be saved.',
   },
 } as const;
+/** Rights of the voucher start page under App › Module (#2191). */
+const appConfigurationPermissions = {
+  de: {
+    appConfigurationRead: 'Gutschein-Startseite ansehen',
+    appConfigurationUpdate: 'Gutschein-Startseite bearbeiten',
+  },
+  en: {
+    appConfigurationRead: 'View voucher start page',
+    appConfigurationUpdate: 'Edit voucher start page',
+  },
+} as const;
 export const pluginVouchersTranslations = {
   de: {
     vouchers: {
       ...voucherTranslationsDe,
       messages: { ...voucherTranslationsDe.messages, ...mediaMessages.de },
+      permissions: { ...voucherTranslationsDe.permissions, ...appConfigurationPermissions.de },
     },
   },
   en: {
     vouchers: {
       ...voucherTranslationsEn,
       messages: { ...voucherTranslationsEn.messages, ...mediaMessages.en },
+      permissions: { ...voucherTranslationsEn.permissions, ...appConfigurationPermissions.en },
     },
   },
 } as const satisfies PluginTranslations;

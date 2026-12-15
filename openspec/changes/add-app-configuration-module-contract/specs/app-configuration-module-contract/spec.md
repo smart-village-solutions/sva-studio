@@ -307,7 +307,7 @@ Fehlt das Leitdokument oder ist es nicht lesbar, MUST die ganze Seite nur den Hi
 
 ### Requirement: Leitdokument ohne lesbares Feld
 
-Hat das Leitdokument einer Seite kein Feld, das der Nutzer lesen darf, MUST der Server nur die Versionsbereiche seiner Varianten liefern, ohne IDs und Inhalt, und nur, wenn der Nutzer ein Feld der Seite lesen darf. Die IDs MUST der Server selbst bestimmen.
+Hat das Leitdokument einer Seite kein Feld, das der Nutzer lesen darf, MUST der Server ausschließlich die Versionsbereiche seiner Varianten und die für diese Seite spezifizierten abgeleiteten Werte liefern. Das gilt nur, wenn der Nutzer mindestens ein Feld der Seite lesen darf. Rohinhalt und IDs MUST NOT an den Client gehen. Die IDs MUST der Server selbst bestimmen.
 
 #### Scenario: Nur Rechte für Folgedokumente
 

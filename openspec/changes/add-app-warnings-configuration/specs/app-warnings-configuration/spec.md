@@ -43,7 +43,7 @@ Client und Server MUST bei neuen Einträgen und Änderungen von `name` oder `rs`
 
 #### Scenario: Regionalschlüssel fehlt, ist ungültig oder kollidiert
 
-- **WHEN** ein Request eine Region ohne Schlüssel, mit einem nicht numerisch darstellbaren Schlüssel oder mit einer bereits vergebenen numerischen Regions-ID speichert
+- **WHEN** ein Request einen Eintrag anlegt oder Name oder Schlüssel ändert, und der Eintrag keinen, einen nicht numerisch darstellbaren oder einen bereits vergebenen numerischen Regionalschlüssel hat
 - **THEN** antwortet der Server mit `invalid` und schreibt nichts
 
 ### Requirement: Mindest-App-Version 3.3.3

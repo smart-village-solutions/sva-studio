@@ -62,7 +62,7 @@ Dokument ist jeweils `globalSettings`.
 4. **Unbekannte Einträge** und Einträge ohne Wirkung bleiben an ihrer Stelle; nur die Reihenfolge ist änderbar (#2187 Z. 508).
 5. **Überschrift und Button** bei Orte und Touren und Veranstaltungen (Carsten, 09.12.2026: feste Pfade): Hat der Eintrag in `homeScreenConfig` ein eigenes `title` / `buttonTitle`, ändert die Seite diesen Unterschlüssel; sonst die Felder in `sections`. Ohne Angabe gilt der Wert aus `sections`, sonst der App-Text.
 6. **Anzahl:** ganze Zahl größer 0 (`0` wirkt in der App wie ohne Angabe, `HomeSection.tsx` Z. 150). Ohne Angabe gilt: Nachrichten 3, Orte und Touren 10, Veranstaltungen 3.
-7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindest-Versionen aus dem Feldregister. In Varianten nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher) sind die Schalter `sections.show*` editierbar, auch wenn `homeScreenConfig` existiert (die App liest es dort nicht).
+7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindest-Versionen aus dem Feldregister. In Varianten nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher) sind die Schalter `sections.show*` sowie Überschrift und Button-Text in `sections` editierbar, auch wenn `homeScreenConfig` existiert (die App liest es dort nicht).
 
 ## Gestaltungsvorlage
 

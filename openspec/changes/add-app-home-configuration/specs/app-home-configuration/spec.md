@@ -86,13 +86,19 @@ Bei Orte und Touren und Veranstaltungen MUST die Seite Überschrift und Button-T
 
 ### Requirement: Wirkung je App-Version
 
-Die Seite MUST die Mindest-App-Versionen aus dem Feldregister nach `add-app-configuration-module-contract` anwenden (Abschnitte ab App 4.3.0). Gilt die Variante nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher), MUST „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen `sections.show*` schreiben, auch wenn `homeScreenConfig` gesetzt ist.
+Die Seite MUST die Mindest-App-Versionen aus dem Feldregister nach `add-app-configuration-module-contract` anwenden (Abschnitte ab App 4.3.0). Gilt die Variante nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher), MUST „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen `sections.show*` schreiben und Überschrift und Button-Text die Felder in `sections`, auch wenn `homeScreenConfig` gesetzt ist.
 
 #### Scenario: Variante vor App 4.3.0
 
 - **GIVEN** die Variante gilt „App 4.0.0 bis vor 4.3.0“ und `homeScreenConfig` ist gesetzt
 - **WHEN** ein Request die Reihenfolge von `homeSections` ändert
 - **THEN** antwortet der Server mit `rejected`, Grund `belowMinAppVersion`
+
+#### Scenario: Überschrift vor App 4.3.0
+
+- **GIVEN** die Variante gilt „App 4.0.0 bis vor 4.3.0“ und der Eintrag für Veranstaltungen in `homeScreenConfig` hat ein eigenes `title`
+- **WHEN** die Redaktion die Überschrift der Veranstaltungen ändert und speichert
+- **THEN** schreibt das Studio `sections.headlineEvents` und lässt `homeScreenConfig` unverändert
 
 #### Scenario: Schalter vor App 4.3.0
 

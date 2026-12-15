@@ -48,12 +48,25 @@ Der Reiter „Adresssuche“ MUST Schalter für `twoStep` und `isInputAutoFocus`
 
 ### Requirement: Zahlenfelder der Adresssuche
 
-Die Zahlenfelder MUST jede ganze Zahl ab 0 annehmen, ohne Obergrenze; `0` MUST NOT als Fehler gelten. Ist ein Zahlenwert `null`, MUST das Feld `0` zeigen, wie die App. Ein gesetzter Zahlenwert MUST über „Festlegung entfernen“ entfernt werden können.
+Der Client und der Server MUST bei Änderungen ganzzahlige Mindestlängen ab 0 und ganzzahlige Trefferzahlen ab 1 zulassen. Aktiviert eine Änderung von `twoStep` oder `isInputAutoFocus` eine bislang unwirksame Trefferzahl von `0` oder `null`, MUST der Server den Request nach dem Abgleich mit `invalid` für das betreffende Feld ablehnen. Andere Änderungen MUST solche Bestandswerte erhalten. Ist ein Zahlenwert `null`, MUST das Feld `0` zeigen, wie die App. Ein gesetzter Zahlenwert MUST über „Festlegung entfernen“ entfernt werden können.
 
 #### Scenario: Null als Zahl
 
 - **WHEN** der Redakteur `minSearchLength` auf 0 setzt
 - **THEN** zeigt das Feld keinen Fehler und „Einstellungen speichern“ erscheint
+
+#### Scenario: Straßenauswahl ohne Vorschläge
+
+- **GIVEN** die Straßenauswahl nutzt `streetCount` ohne Autofokus
+- **WHEN** ein Request `streetCount: 0` setzt
+- **THEN** antwortet der Server mit `invalid` für die Straßenvorschläge und schreibt nichts
+
+#### Scenario: Zweistufige Suche mit blockierter Ortsauswahl
+
+- **GIVEN** `cityCount` ist im Bestand 0 und der Autofokus ist aus
+- **WHEN** der Redakteur die zweistufige Suche aktiviert
+- **THEN** verlangt die Seite eine positive Trefferzahl oder das Entfernen der Festlegung
+- **AND** lehnt der Server einen Save ohne eine dieser Korrekturen ab
 
 #### Scenario: Zahl mit null
 

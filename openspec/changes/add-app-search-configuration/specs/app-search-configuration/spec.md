@@ -68,7 +68,7 @@ Die Seite MUST `minSearchLength` als ganze Zahl und `filter` als Mehrfachauswahl
 
 ### Requirement: Texte und Überschriften der Ergebnisse
 
-Die Seite MUST `placeholder`, `pleaseSearch` und `noResults` als Texte anbieten. Die Überschriften unter `texts.recordTypes` MUST immer zusammen geschrieben werden; fehlende MUST das Studio mit dem App-Standard füllen, außer ein fehlendes `genericItem` in Varianten, die vor App 5.0.0 enden. Entfernen MUST nur für `recordTypes` als Ganzes möglich sein, sofern alle enthaltenen Schlüssel in der Variante bearbeitbar sind. Enthält das Objekt andere Schlüssel, MUST die Seite den Reset sperren und den Grund nennen. Der Server MUST einen solchen Request nach dem Abgleich mit `invalid` ohne Write ablehnen. Andere Änderungen MUST diese Schlüssel erhalten.
+Die Seite MUST `placeholder`, `pleaseSearch` und `noResults` als Texte anbieten. Die in der gewählten Variante bearbeitbaren Überschriften unter `texts.recordTypes` MUST zusammen geschrieben werden. Fehlende bearbeitbare Überschriften MUST das Studio mit dem App-Standard füllen. Andere Bestandswerte und ein fehlendes `genericItem` in Varianten ausschließlich vor App 5.0.0 MUST unverändert bleiben. Entfernen MUST nur für `recordTypes` als Ganzes möglich sein, sofern alle enthaltenen Schlüssel in der Variante bearbeitbar sind. Enthält das Objekt andere Schlüssel, MUST die Seite den Reset sperren und den Grund nennen. Der Server MUST einen solchen Request nach dem Abgleich mit `invalid` ohne Write ablehnen. Andere Änderungen MUST diese Schlüssel erhalten.
 
 #### Scenario: Eine Überschrift ändern
 

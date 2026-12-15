@@ -49,11 +49,11 @@
 ## 4. Oberfläche
 
 - [x] 4.1 `-places-form.tsx` nach Figma-Seite „App · Orte“ (Frames 01–04) und `design.md` → „Oberfläche“; Komponenten ausschließlich aus `@sva/studio-ui-react`. Das allgemeine Formular `-form.tsx` zeigt die Orte-Felder nicht.
-- [x] 4.2 Zustand „Nicht festgelegt“: Schalter eingeschaltet, Badge, Hinweis, dass die App ohne Angabe beides anzeigt; Zustand `null` und `unsupported` nach `design.md` → „Feldzustände“.
+- [x] 4.2 Zustand ohne Angabe: Schalter eingeschaltet, Hinweis, dass die App ohne Angabe beides anzeigt; Zustand `null` und `unsupported` nach `design.md` → „Feldzustände“.
 - [x] 4.3 Rückkehr in die Ausgangsstellung entfernt die Änderung aus `changes`.
 - [x] 4.4 (in `app-configuration-places.resources.ts`, Umsetzungsentscheidung 12) Texte unter `interfaces.appConfiguration.places.*` in `apps/sva-studio-react/src/i18n/resources/de/interfaces.resources.ts` und `en/…`.
 - [x] 4.5 Komponententests nach Muster `-editor.test.tsx`:
-  - Laden mit fehlenden Werten (Badge, Schalter an), Ausschalten setzt `false`, kein Zurücksetzen-Button, Speichern ohne Änderung schreibt nicht
+  - Laden mit fehlenden Werten (Schalter an, ohne Badge), Ausschalten setzt `false`, kein Zurücksetzen-Button, Speichern ohne Änderung schreibt nicht
   - Beschriftung nach Wirkung: Titel „Status „Geöffnet / Geschlossen“ anzeigen“, Beschreibung nennt, dass die Öffnungszeiten immer sichtbar bleiben
   - aus- und wieder einschalten (Ausgangszustand fehlend) → keine Änderung im Request, kein Write; ebenso aus `null`
   - `showOpeningTimes: null` → Schalter aus mit Hinweis; `groupByWeekday: "false"` → schreibgeschützt „nicht unterstützt“
@@ -62,6 +62,7 @@
   - Variante „App 2.1.0 bis vor 3.0.0“ → nur „In dieser App-Version gibt es diese Einstellungen noch nicht.“
   - fehlende `globalSettings` → Hinweis „Das SVS-Team legt sie im Mainserver an.“, keine Felder, „Keine Änderungen“, kein Anlegen
   - `rejected` als Fehlermeldung ohne Daten
+- [ ] 4.6 Hilfetexte ohne „Noch nicht festgelegt.“ und „Erst das Umschalten legt den Wert fest.“ (auch bei `null`), Tests anpassen (Umsetzungsentscheidung 5, Carsten, 14.12.2026). Badge und Konfliktanzeige: Wetter Aufgabe 3.9.
 
 ## 5. Dokumentation
 

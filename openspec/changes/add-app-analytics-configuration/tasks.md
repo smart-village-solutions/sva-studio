@@ -10,7 +10,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Registereinträge nach `design.md` → „Felder“; `settings.matomo` als Objekt-Schalter mit Adresse und Website-ID als Unterfeldern.
-- [ ] 1.2 Pflicht von Adresse und Website-ID bei eingeschaltetem Schalter ab Variante mit App 3.0.0.
+- [ ] 1.2 Adresse und positive Website-ID gemeinsam prüfen, wenn der Request den Schalter einschaltet oder eines der beiden Felder ändert und die Variante App 3.0.0 oder neuer umfasst. Bei anderen Änderungen bleibt unvollständiger Altbestand erhalten. Beide Fälle testen.
 - [ ] 1.3 Tests:
   - Plugin aktivieren schreibt nicht in `globalSettings`
   - Einschalten ohne Adresse oder Website-ID → `invalid` (`required`); Variante bis vor 3.0.0 → `{}`

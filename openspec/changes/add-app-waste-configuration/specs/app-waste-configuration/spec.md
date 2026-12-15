@@ -48,7 +48,7 @@ Der Reiter „Adresssuche“ MUST Schalter für `twoStep` und `isInputAutoFocus`
 
 ### Requirement: Zahlenfelder der Adresssuche
 
-Der Client und der Server MUST bei Änderungen ganzzahlige Mindestlängen ab 0 und ganzzahlige Trefferzahlen ab 1 zulassen. Aktiviert eine Änderung von `twoStep` oder `isInputAutoFocus` eine bislang unwirksame Trefferzahl von `0` oder `null`, MUST der Server den Request nach dem Abgleich mit `invalid` für das betreffende Feld ablehnen. Andere Änderungen MUST solche Bestandswerte erhalten. Ist ein Zahlenwert `null`, MUST das Feld `0` zeigen, wie die App. Ein gesetzter Zahlenwert MUST über „Festlegung entfernen“ entfernt werden können.
+Der Client und der Server MUST bei Änderungen ganzzahlige Mindestlängen ab 0 und ganzzahlige Trefferzahlen ab 1 zulassen. Aktiviert eine Änderung von `twoStep` oder `isInputAutoFocus` eine bislang unwirksame Trefferzahl von `0` oder `null`, MUST der Server den Request nach dem Abgleich mit `invalid` für das betreffende Feld ablehnen, sofern die gewählte Variante die Mindest-App-Version dieser Trefferzahl einschließt. Ein Feld, dessen Mindestversion außerhalb des Bereichs liegt, MUST diese Änderung nicht blockieren. Andere Änderungen MUST solche Bestandswerte erhalten. Ist ein Zahlenwert `null`, MUST das Feld `0` zeigen, wie die App. Ein gesetzter Zahlenwert MUST über „Festlegung entfernen“ entfernt werden können.
 
 #### Scenario: Null als Zahl
 
@@ -63,10 +63,16 @@ Der Client und der Server MUST bei Änderungen ganzzahlige Mindestlängen ab 0 u
 
 #### Scenario: Zweistufige Suche mit blockierter Ortsauswahl
 
-- **GIVEN** `cityCount` ist im Bestand 0 und der Autofokus ist aus
+- **GIVEN** `cityCount` ist im Bestand 0, der Autofokus ist aus und die Variante schließt App 4.1.0 oder neuer ein
 - **WHEN** der Redakteur die zweistufige Suche aktiviert
 - **THEN** verlangt die Seite eine positive Trefferzahl oder das Entfernen der Festlegung
 - **AND** lehnt der Server einen Save ohne eine dieser Korrekturen ab
+
+#### Scenario: Alte App wertet die blockierte Ortsanzahl noch nicht aus
+
+- **GIVEN** die Variante endet vor App 4.1.0 und `cityCount` ist im Bestand 0
+- **WHEN** der Redakteur die zweistufige Suche aktiviert
+- **THEN** speichert der Server die Änderung und lässt `cityCount` unverändert
 
 #### Scenario: Zahl mit null
 

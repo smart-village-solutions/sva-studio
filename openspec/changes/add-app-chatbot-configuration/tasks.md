@@ -14,7 +14,7 @@
   - fehlende Werte → `missing`, kein Default; `showAvatar: null` → wie fehlend, kein Write ohne Änderung
   - `chatbotType` fehlend, `null`, `""` → aus; anderer Text → nur lesend, bleibt unverändert; kein Text → `unsupported`
   - Schalter aus → nur `settings.chatbotType` entfernt, `viind-chatbotSettings` unverändert; Request mit zugleich geänderten Feldern der Verbindungsdatei → abgelehnt
-  - geleerter Text (auch Adresse oder Kundenkennung) → Schlüssel entfernt; keine Pflicht-, Format- oder Längenprüfung bei allen Feldern
+  - geleerter Text (auch Adresse oder Kundenkennung) → Schlüssel entfernt; Adresse mit unzulässigem Protokoll, Zugangsdaten, Query oder Fragment führt zu `invalid` ohne Write
   - Einschalten mit fehlender Adresse oder Kundenkennung im Bestand → gespeichert, kein Feldfehler
   - `subtitle`, `devtoolsListenAddress`, unbekannte Schlüssel und Nachbarn in `globalSettings` bleiben byte-gleich
   - Wurzel kein Objekt, doppelter Schlüssel → `unsupported`, kein Write
@@ -25,7 +25,7 @@
   - Antworten (gespeichert, `review`, Teilerfolg) enthalten nur Chatbot-Felder, keine anderen `globalSettings`-Felder
   - `globalSettings`-ID einer anderen Datei → abgelehnt, kein Write; `GlobalSettings` gilt als `globalSettings`
   - Konflikt in einer der beiden Dateien → `review`, keine Datei geschrieben
-  - Teilerfolg und unbestätigter Write nach Vertrag Entscheidung 11
+  - Teilerfolg und unbestätigter Write nach Vertrag Entscheidung 11. Fehlgeschlagener oder unbestätigter Verbindungs-Write lässt `settings.chatbotType` unverändert
   - fremder `chatbotType` im Konflikt → Wahl „Meine Änderung“ abgelehnt
   - `other` oder Zahl als `chatbotType` im Bestand plus Änderung per API → abgelehnt, kein Write
   - Grenzen `5.0` und `5.0.0` gelten als gleich

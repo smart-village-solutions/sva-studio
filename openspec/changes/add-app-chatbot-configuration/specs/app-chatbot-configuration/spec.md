@@ -97,7 +97,7 @@ Das Studio MUST NOT `viind-chatbotSettings` anlegen oder kopieren. Fehlt die Dat
 
 ### Requirement: Speichern über zwei Dateien nach dem Modulvertrag
 
-Die Seite MUST beide Dateien mit einem Speichern nach `add-app-configuration-module-contract`, Entscheidung 11, schreiben: Leitdokument `globalSettings`, Folgedokument `viind-chatbotSettings`. Der Server MUST vor dem ersten Write autorisieren, die ID binden, die Chatbot-Variante bestimmen und beide Dateien auf Konflikte prüfen. Er MUST zuerst `viind-chatbotSettings`, dann `globalSettings` schreiben. Eine unveränderte Datei MUST NOT geschrieben werden.
+Die Seite MUST beide Dateien mit einem Speichern nach `add-app-configuration-module-contract`, Entscheidung 11, schreiben: Leitdokument `globalSettings`, Folgedokument `viind-chatbotSettings`. Der Server MUST vor dem ersten Write autorisieren, die ID binden, die Chatbot-Variante bestimmen und beide Dateien auf Konflikte prüfen. Er MUST zuerst `viind-chatbotSettings`, dann `globalSettings` schreiben. Eine unveränderte Datei MUST NOT geschrieben werden. Schlägt das Schreiben von `viind-chatbotSettings` fehl oder bleibt es unbestätigt, MUST die Aktivierung in `globalSettings` ausbleiben. Vor einem neuen Speicherauftrag MUST die Seite beide Dokumente frisch lesen.
 
 #### Scenario: Einschalten mit Verbindung
 
@@ -111,6 +111,13 @@ Die Seite MUST beide Dateien mit einem Speichern nach `add-app-configuration-mod
 - **GIVEN** `settings.chatbotType` wurde nach dem Laden von jemand anderem geändert
 - **WHEN** der Redakteur speichert
 - **THEN** wird keine der beiden Dateien geschrieben und die Seite zeigt die abweichenden Felder
+
+#### Scenario: Verbindung nicht bestätigt
+
+- **GIVEN** der Redakteur ändert beim Einschalten die Adresse
+- **WHEN** der Verbindungs-Write fehlschlägt oder sein Readback ihn nicht bestätigt
+- **THEN** bleibt `settings.chatbotType` unverändert
+- **AND** nennt das Ergebnis die Verbindung als fehlgeschlagen oder unbestätigt und die Aktivierung als unbearbeitet
 
 #### Scenario: Nur eine Datei gespeichert
 
@@ -182,14 +189,14 @@ Die Seite MUST Adresse, Pfad, Kundenkennung, Name, Platzhalter und Startnachrich
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
 - **THEN** entfernt der Abgleich `inputHint` und die App zeigt „Nachricht eingeben...“
 
-### Requirement: Keine Prüfregeln
+### Requirement: Sichere Adresse in der öffentlichen Chatbot-Datei
 
-Für die Chatbot-Felder MUST NOT Pflicht-, Format- oder Längenregeln gelten, weder im Client noch auf dem Server (Carsten, 14.12.2026). Texte MUST getrimmt werden; ein leerer Text MUST den Schlüssel entfernen.
+Client und Server MUST ein geändertes, nicht leeres `socketUrl` als absolute HTTPS- oder WSS-Adresse ohne Zugangsdaten, Query oder Fragment validieren. Eine unzulässige Adresse MUST der Server mit `invalid` ohne Write ablehnen. Andere Texte MUST optional bleiben. Texte MUST getrimmt werden. Ein leerer Text MUST den Schlüssel entfernen. Unveränderte Adressen MUST bei Änderungen anderer Felder erhalten bleiben.
 
-#### Scenario: Adresse ohne Formatprüfung
+#### Scenario: Unsichere Adresse
 
-- **WHEN** der Redakteur als Adresse `chat.musterstadt.de` einträgt
-- **THEN** zeigt das Feld keinen Fehler
+- **WHEN** ein Request eine nicht absolute Adresse, ein anderes Protokoll, Zugangsdaten, eine Query oder ein Fragment in `socketUrl` setzt
+- **THEN** antwortet der Server mit `invalid` und schreibt keines der Dokumente
 
 #### Scenario: Einschalten ohne Kundenkennung
 

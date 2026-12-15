@@ -13,7 +13,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.2 Registereinträge nach `design.md` → „Feldregister Beteiligungsprojekte“ in eigener Datei `app-configuration-register-participation.ts`, Mindest-App-Version 5.0.0.
 - [ ] 1.3 Tests:
   - fehlende Werte werden nicht geschrieben; `null` je Feld nach `design.md`, Entscheidung 5
-  - geleertes Textfeld entfernt den Schlüssel; „Festlegung entfernen“ entfernt `featuredLimit`
+  - geleertes Textfeld entfernt den Schlüssel; „Festlegung entfernen“ entfernt `featuredLimit` oder `featuredOrder` und zeigt den jeweiligen App-Standard
   - fehlende `participationProjectHome` wird nicht angelegt
   - `featuredOrder`: nur Werte nach `design.md`, Entscheidung 7; unbekannter Bestandswert bleibt
   - nicht angezeigte Schlüssel (auch `categoryOrder`, `hiddenCategoryIds`) und `participationProjectHomeCarousel` bleiben unverändert
@@ -31,7 +31,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 3.1 Formular nach Figma „App · Beteiligungsprojekte“ mit den Reitern „Übersicht“ und „Kategorien“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Hilfetexte mit dem App-Standard („Ohne Angabe gilt: …“).
 - [ ] 3.3 Texte in DE und EN.
-- [ ] 3.4 Komponententests für Werte ohne Angabe, `null`, Auswahl `featuredOrder`, „Festlegung entfernen“ an `featuredLimit`, fehlende `participationProjectHome` (Hinweis ohne Felder, kein Anlegen) und Schreibschutz ohne Schreibrecht.
+- [ ] 3.4 Komponententests für Werte ohne Angabe, `null`, Auswahl `featuredOrder`, „Festlegung entfernen“ an `featuredLimit` und `featuredOrder`, fehlende `participationProjectHome` (Hinweis ohne Felder, kein Anlegen) und Schreibschutz ohne Schreibrecht.
 
 ## 4. Dokumentation
 

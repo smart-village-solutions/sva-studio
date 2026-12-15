@@ -61,7 +61,7 @@ Fehlt ein Wert, MUST das Feld den App-Standard zeigen und MUST NOT ihn schreiben
 
 ### Requirement: Sortierung im Bereich „Besonders interessant“
 
-`featuredOrder` MUST eine Auswahl aus `itemIndex`, `publicationDate`, `createdAt` und `updatedAt` sein, jeweils ohne Zusatz (aufsteigend) oder mit `_DESC`. Ein anderer Bestandswert MUST erhalten bleiben, bis ein Wert gewählt wird.
+`featuredOrder` MUST eine Auswahl aus `itemIndex`, `publicationDate`, `createdAt` und `updatedAt` sein, jeweils ohne Zusatz (aufsteigend) oder mit `_DESC`. Ein anderer Bestandswert MUST erhalten bleiben, bis der Redakteur ihn ausdrücklich ersetzt oder entfernt. Bei gesetztem `featuredOrder` MUST „Festlegung entfernen“ den Schlüssel entfernen. Ohne Angabe MUST die Seite die Standard-Sortierung `itemIndex` aufsteigend anzeigen.
 
 #### Scenario: Unbekannter Bestandswert bleibt
 
@@ -74,6 +74,12 @@ Fehlt ein Wert, MUST das Feld den App-Standard zeigen und MUST NOT ihn schreiben
 - **GIVEN** `featuredOrder` fehlt
 - **WHEN** der Redakteur „`publicationDate_DESC`“ wählt und speichert
 - **THEN** ist `featuredOrder` `"publicationDate_DESC"`
+
+#### Scenario: Sortierung auf App-Standard zurücksetzen
+
+- **GIVEN** `featuredOrder` hat einen gesetzten Wert, auch wenn dieser dem Studio unbekannt ist
+- **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
+- **THEN** entfernt der Server nur `featuredOrder` und die Seite zeigt die Standard-Sortierung `itemIndex` aufsteigend
 
 ### Requirement: Felder wirken erst ab App 5.0.0
 

@@ -40,7 +40,7 @@ Der Schalter „Suche anbieten“ MUST `settings.search` als Objekt-Schalter nac
 
 ### Requirement: Mindestlänge und durchsuchte Inhalte
 
-Die Seite MUST `minSearchLength` als ganze Zahl und `filter` als Mehrfachauswahl aus `news_item`, `event_record`, `point_of_interest`, `tour` und `generic_item` anbieten. Eine leere Auswahl MUST `invalid` ergeben. Die Auswahl MUST als Menge verglichen werden. Unbekannte Werte im Bestand MUST erhalten bleiben.
+Die Seite MUST `minSearchLength` als ganze Zahl und `filter` als Mehrfachauswahl aus `news_item`, `event_record`, `point_of_interest`, `tour` und `generic_item` anbieten. Eine leere Auswahl MUST `invalid` ergeben. Die Auswahl MUST als Menge verglichen werden. Unbekannte Werte im Bestand MUST erhalten bleiben. Fehlt `filter`, MUST die Seite die Standardauswahl der gewählten App-Version anzeigen. Ändert der Redakteur diese Auswahl, MUST nur die für diese Variante geltende Auswahl gespeichert werden. In Varianten ausschließlich vor 5.0.0 MUST ein fehlendes `generic_item` dabei fehlen bleiben.
 
 #### Scenario: Ohne Angabe
 
@@ -53,6 +53,12 @@ Die Seite MUST `minSearchLength` als ganze Zahl und `filter` als Mehrfachauswahl
 
 - **WHEN** ein Save `filter` als leere Liste setzt
 - **THEN** antwortet der Server mit `invalid` und schreibt nichts
+
+#### Scenario: Standard-Inhaltsarten in einer älteren Variante anpassen
+
+- **GIVEN** `filter` fehlt und die Variante gilt ausschließlich vor App 5.0.0
+- **WHEN** der Redakteur „Touren“ abwählt und speichert
+- **THEN** enthält `filter` nur Nachrichten, Veranstaltungen und Orte
 
 #### Scenario: Nur umsortiert
 

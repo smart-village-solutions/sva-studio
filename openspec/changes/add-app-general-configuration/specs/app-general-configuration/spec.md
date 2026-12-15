@@ -56,6 +56,13 @@ Die Seite MUST einen Schalter „Standortfunktionen der App“ für `settings.lo
 - **WHEN** der Redakteur den Reiter „Standort“ öffnet
 - **THEN** sind „Alternative Standortwahl anbieten“ und der Ersatzstandort ausgeblendet
 
+#### Scenario: Bestehender Standortwert fehlt oder ist null
+
+- **GIVEN** `settings.locationService` fehlt oder ist `null`
+- **WHEN** der Redakteur den Reiter „Standort“ öffnet
+- **THEN** steht der Schalter auf „aus“ und der Hilfetext nennt die weiterhin sichtbare Schaltfläche „Mein Standort“ im Mängelmelder
+- **AND** löst das Laden keinen Write aus
+
 ### Requirement: Alternative Standortwahl und Ersatzstandort
 
 Bei eingeschalteten Standortfunktionen MUST die Seite den Schalter „Alternative Standortwahl anbieten“ und den Ersatzstandort als Breitengrad (−90 bis 90) und Längengrad (−180 bis 180) anbieten. Beide Werte MUST ungleich 0 sein und MUST nur gemeinsam gespeichert oder entfernt werden. `sortByDistance`, `tours` und unbekannte Schlüssel MUST erhalten bleiben.

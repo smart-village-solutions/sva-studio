@@ -6,7 +6,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
 - [ ] 0.2 Nebenbefund `coords.lat` (`design.md`, Befund 4) an das App-Team melden.
-- [ ] 0.3 Plugin anlegen (Planungskennung `app-general`) mit Lese- und Schreibrecht, Aktivierung je Mandant; Rechte additiv nach ADR-049, bestehende Rollen unverändert.
+- [ ] 0.3 Plugin anlegen (Planungskennung `app-general`) mit Lese- und Schreibrecht, Aktivierung je Mandant; Katalog und verwaltete Grants nach ADR-049 ergänzen. Feldumzug erst nach der bestätigten Rollenklärung aus Vertrag Entscheidung 1.
 
 ## 1. Fehlerbehebung im Abgleich (vorziehen)
 
@@ -20,6 +20,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 2.3 Dokumenttyp `appIntroSlides` (Liste als Wurzel) wie `voucherHome`; unbekannte Schlüssel bleiben erhalten.
 - [ ] 2.4 Zwei Dateien in einem Speichern nach Vertrag Entscheidung 11.
 - [ ] 2.5 Tests:
+  - Bei fehlendem Schlüssel oder `null` bleibt „Mein Standort“ im Hilfetext sichtbar, bei `false` wird es als ausgeblendet beschrieben.
   - Ausschalten schreibt `false`; mit `sortByDistance` oder unbekanntem Schlüssel im Objekt → `invalid` (`switchOffUnknownContent`)
   - Ersatzstandort nur als Paar, Grenzen −90..90 / −180..180, 0 → `invalid`; Entfernen löscht `defaultAlternativePosition` ganz
   - `sortByDistance`, `tours` und unbekannte Schlüssel bleiben erhalten

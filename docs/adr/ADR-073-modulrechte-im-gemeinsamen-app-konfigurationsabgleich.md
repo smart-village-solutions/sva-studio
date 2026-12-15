@@ -23,7 +23,7 @@ Der gemeinsame Abgleich in `@sva/sva-mainserver` kennt heute ein festes Feldobje
 
 - Vertrag und Schemas werden aus dem Register erzeugt statt fest geschrieben. Jedes neue Modul ergänzt nur Registereinträge und sein Plugin.
 - Die bisherigen Felder ziehen in ihre Modul-Plugins um: `alternativeLocation` zur Seite Allgemein, `tileTitleLines` zur Seite Design.
-- Der Abgleich nach ADR-049 übernimmt die neuen Modulrechte aus dem IAM-Vertrag des Plugins additiv; bestehende Rollen ändern sich nicht, `application-workspace.settings.*` öffnet die umgezogenen Felder nicht mehr.
+- Der Abgleich nach ADR-049 ergänzt den Berechtigungskatalog und die verwalteten Grants. Vor dem Umzug eines Felds werden betroffene Bestandsrollen je Mandant ermittelt und die gewünschten Lese- und Schreibrechte einzeln bestätigt, in der bestehenden Rollenverwaltung zugewiesen und geprüft. Bis zur Klärung bleibt das Feld beim bisherigen Plugin. Aus `application-workspace.settings.*` werden keine neuen Modulrechte abgeleitet. Nach dem Umzug gelten die Rechte des Zielplugins.
 - Tests müssen je Plugin die Fälle „nur dieses Recht“, „fremdes Modulrecht“ und „Plugin inaktiv“ abdecken.
 - Die Seitenleiste zeigt „Module“ mit dem Leserecht irgendeines Moduls.
 

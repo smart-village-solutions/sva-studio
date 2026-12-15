@@ -122,6 +122,7 @@ vi.mock('@sva/auth-runtime/server', () => ({
 
 vi.mock('@sva/server-runtime', () => ({
   createSdkLogger: routerMocks.createSdkLoggerSpy,
+  getWorkspaceContext: () => ({ requestId: 'req-route-scope' }),
 }));
 
 vi.mock('@sva/core', async (importOriginal) => ({
@@ -857,10 +858,20 @@ describe('router runtime helpers', () => {
     );
   });
 
-  it('uses platform routes for invalid hosts and a compact response for missing tenants', async () => {
+  it('uses the appropriate route scope for known tenant and invalid hosts', async () => {
     const { getRouter } = await import('./router');
 
     routerMocks.executionMode.current = 'server';
+    const knownTenant = new Request('https://known.studio.example.org/');
+    routerMocks.getRequestSpy.mockReturnValueOnce(knownTenant);
+    routerMocks.resolveAuthConfigForRequest.mockResolvedValueOnce({ kind: 'instance' });
+
+    await expect(getRouter()).resolves.toEqual(expect.objectContaining({ __router: true }));
+    expect(routerMocks.resolveAuthConfigForRequest).toHaveBeenLastCalledWith(knownTenant);
+    expect(routerMocks.getServerRouteFactoriesSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pluginScope: 'tenant' })
+    );
+
     routerMocks.resolveAuthConfigForRequest.mockRejectedValueOnce(
       Object.assign(new Error('invalid host'), {
         name: 'TenantAuthResolutionError',
@@ -872,39 +883,51 @@ describe('router runtime helpers', () => {
     expect(routerMocks.getServerRouteFactoriesSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ pluginScope: 'platform' })
     );
+  });
 
+  it('returns a non-cacheable 404 when the registry has no tenant for the host', async () => {
+    const { getRouter } = await import('./router');
+    routerMocks.executionMode.current = 'server';
+    routerMocks.getRequestSpy.mockReturnValueOnce(new Request('https://missing.studio.example.org/'));
     routerMocks.resolveAuthConfigForRequest.mockRejectedValueOnce(
       Object.assign(new Error('tenant not found'), {
         name: 'TenantAuthResolutionError',
         reason: 'tenant_not_found',
-        host: 'missing.example.org',
-        publicMessage: 'Anmeldung ist momentan nicht verfügbar.',
+        host: 'missing.studio.example.org',
       })
     );
 
     const missingTenantResponse = await getRouter().catch((error: unknown) => error);
     expect(missingTenantResponse).toBeInstanceOf(Response);
-    expect((missingTenantResponse as Response).status).toBe(503);
-    expect(await (missingTenantResponse as Response).text()).toBe(
-      'Anmeldung ist momentan nicht verfügbar.'
-    );
+    const response = missingTenantResponse as Response;
+    expect(response.status).toBe(404);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-request-id')).toBe('req-route-scope');
+    expect(routerMocks.getServerRouteFactoriesSpy).not.toHaveBeenCalled();
     expect(routerMocks.warnSpy).toHaveBeenCalledExactlyOnceWith(
-      'Tenant plugin route scope unavailable',
+      'Tenant plugin route scope not found',
       {
         operation: 'resolve_server_plugin_route_scope',
         reason_code: 'tenant_not_found',
-        tenant_host: 'missing.example.org',
+        tenant_host: 'missing.studio.example.org',
+        http_status: 404,
       }
     );
+  });
 
-    routerMocks.resolveAuthConfigForRequest.mockRejectedValueOnce(
-      Object.assign(new Error('tenant database unavailable'), {
-        name: 'TenantAuthResolutionError',
-        reason: 'tenant_lookup_failed',
-      })
-    );
+  it('preserves the registry connection failure for server-error handling', async () => {
+    const { getRouter } = await import('./router');
+    routerMocks.executionMode.current = 'server';
+    const registryUnavailable = Object.assign(new Error('tenant database unavailable'), {
+      name: 'TenantAuthResolutionError',
+      reason: 'tenant_lookup_failed',
+      statusCode: 503,
+    });
+    routerMocks.resolveAuthConfigForRequest.mockRejectedValueOnce(registryUnavailable);
 
-    await expect(getRouter()).rejects.toThrow('tenant database unavailable');
+    await expect(getRouter()).rejects.toBe(registryUnavailable);
+    expect(routerMocks.getServerRouteFactoriesSpy).not.toHaveBeenCalled();
+    expect(routerMocks.warnSpy).not.toHaveBeenCalled();
   });
 
   it('materializes only tenant plugin routes for a tenant session', async () => {

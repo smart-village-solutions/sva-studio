@@ -194,12 +194,16 @@ export const finalizeProtectedApiResponse = async (
 ): Promise<Response> => {
   response = applyResponseSecurityHeaders(request, response);
   const routeTemplate = resolveProtectedApiRouteTemplate(request);
-  if (!routeTemplate || response.status < 400) return response;
+  const isServiceUnavailable = response.status === 503;
+  if ((!routeTemplate && !isServiceUnavailable) || response.status < 400) return response;
 
+  const url = new URL(request.url);
   const errorDiagnostics =
-    new URL(request.url).pathname === '/api/v1/monitoring/client-errors'
+    url.pathname === '/api/v1/monitoring/client-errors'
       ? null
-      : await readResponseErrorDiagnostics(response);
+      : routeTemplate
+        ? await readResponseErrorDiagnostics(response)
+        : {};
   const headers = new Headers(response.headers);
   if (requestId) headers.set('X-Request-Id', requestId);
   const finalizedResponse = new Response(response.body, {
@@ -218,12 +222,14 @@ export const finalizeProtectedApiResponse = async (
     http_status: response.status,
     ...(errorDiagnostics.errorCode ? { error_code: errorDiagnostics.errorCode } : {}),
     ...(errorDiagnostics.reasonCode ? { reason_code: errorDiagnostics.reasonCode } : {}),
-    route_template: routeTemplate,
+    ...(routeTemplate ? { route_template: routeTemplate } : {}),
+    ...(isServiceUnavailable ? { host: url.hostname } : {}),
     method: request.method,
     phase,
   };
   const logger = await getLogger();
-  if (response.status >= 500) logger.error('Studio API request failed', metadata);
-  else logger.warn('Studio API request failed', metadata);
+  if (response.status >= 500) {
+    logger.error(routeTemplate ? 'Studio API request failed' : 'Studio request failed', metadata);
+  } else logger.warn('Studio API request failed', metadata);
   return finalizedResponse;
 };

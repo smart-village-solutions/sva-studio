@@ -16,7 +16,7 @@ Der gemeinsame Abgleich in `@sva/sva-mainserver` kennt heute ein festes Feldobje
 1. Jedes Modul bekommt ein eigenes Studio-Plugin mit den Actions `<plugin>.appConfiguration.read` und `<plugin>.appConfiguration.update`. Sie werden über die bestehende Rollenverwaltung vergeben und sind von Inhaltsrechten (`<plugin>.read` usw.) getrennt.
 2. Ein Feldregister im Host ordnet jedes bearbeitbare Feld genau einem Plugin, Dokumenttyp und Pfad zu. Container werden nicht pauschal einem Plugin zugeordnet.
 3. Der Host bestimmt je Request die erlaubten Felder (Plugin aktiv, Action vorhanden) und filtert Projektion, Konfliktantwort und Ergebnis darauf. Ein nicht erlaubtes Feld im Request lehnt den ganzen Request ab.
-4. Variantenliste und Lesen nach ID der Modulseiten sind an den Namen des Dokumenttyps gebunden. Bearbeitet eine Seite mehrere Dokumente, bestimmt der Host die Variante jedes Folgedokuments selbst. Die Seite „App-Konfiguration“ zeigt mit `integration.manage` weiter alle JSON-Dateien des Mandanten.
+4. Variantenliste und Lesen nach ID der Modulseiten sind an den Namen des Dokumenttyps gebunden. Bearbeitet eine Seite mehrere Dokumente, bestimmt der Host die Variante jedes Folgedokuments selbst. Die Seite „App-Konfiguration“ zeigt mit `application-workspace.settings.read` weiter alle JSON-Dateien des Mandanten.
 5. Anlegen und Löschen ganzer Varianten bleibt bei `integration.manage`. Das Studio legt fehlende Dateien nicht an.
 
 ## Folgen

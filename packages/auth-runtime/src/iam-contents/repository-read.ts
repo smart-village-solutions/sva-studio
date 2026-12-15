@@ -236,15 +236,20 @@ const resolveContentOwnerName = (row: ContentOwnerNameRow): string | undefined =
 export const loadContentOwnerNames = async (
   client: QueryClient,
   instanceId: string,
-  contentIds: readonly string[],
+  contentOwners: readonly {
+    readonly id: string;
+    readonly ownerUserId: string | null;
+    readonly ownerOrganizationId: string | null;
+  }[],
   staticPageVariants: readonly { readonly id: string; readonly sourceId: string }[]
 ): Promise<ReadonlyMap<string, string>> => {
-  if (contentIds.length === 0 && staticPageVariants.length === 0) return new Map();
+  if (contentOwners.length === 0 && staticPageVariants.length === 0) return new Map();
   const result = await client.query<ContentOwnerNameRow>(
     `WITH visible_contents AS (
-       SELECT content.id::text AS item_id, content.owner_organization_id, content.owner_user_id
-       FROM iam.contents AS content
-       WHERE content.instance_id = $1 AND content.id = ANY($2::uuid[])
+       SELECT visible.id AS item_id,
+              visible."ownerOrganizationId" AS owner_organization_id,
+              visible."ownerUserId" AS owner_user_id
+       FROM jsonb_to_recordset($2::jsonb) AS visible(id text, "ownerOrganizationId" uuid, "ownerUserId" uuid)
        UNION ALL
        SELECT variant.id, content.owner_organization_id, content.owner_user_id
        FROM jsonb_to_recordset($3::jsonb) AS variant(id text, "sourceId" text)
@@ -269,7 +274,7 @@ export const loadContentOwnerNames = async (
      LEFT JOIN iam.accounts AS account
        ON account.instance_id = $1 AND account.id = content.owner_user_id
       AND content.owner_organization_id IS NULL;`,
-    [instanceId, contentIds, JSON.stringify(staticPageVariants)]
+    [instanceId, JSON.stringify(contentOwners), JSON.stringify(staticPageVariants)]
   );
   const names = new Map<string, string>();
   for (const row of result.rows) {

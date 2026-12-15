@@ -113,11 +113,15 @@ const mapProjectionPageWithOwners = async (
   instanceId: string,
   rows: readonly ProjectionRow[]
 ): Promise<readonly IamContentListItem[]> => {
-  const localContentIds: string[] = [];
+  const contentOwners: Parameters<typeof loadContentOwnerNames>[2][number][] = [];
   const staticPageVariants: { id: string; sourceId: string }[] = [];
   for (const row of rows) {
     if (row.source_system === 'iam') {
-      localContentIds.push(row.id);
+      contentOwners.push({
+        id: row.id,
+        ownerUserId: row.owner_user_id,
+        ownerOrganizationId: row.owner_organization_id,
+      });
     } else if (row.content_type === 'static-pages.page' && row.source_entity_id) {
       const payload = row.payload_json;
       if (
@@ -133,7 +137,7 @@ const mapProjectionPageWithOwners = async (
   const names = await loadContentOwnerNames(
     client,
     instanceId,
-    localContentIds,
+    contentOwners,
     staticPageVariants
   );
   return rows.map((row) => {

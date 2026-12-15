@@ -522,9 +522,13 @@ describe('iam content repository', () => {
     await expect(loadContentOwnerNames(client, 'instance-1', [], [])).resolves.toEqual(new Map());
     expect(state.queryMock).not.toHaveBeenCalled();
 
+    const visibleOwners = [
+      { id: 'content-1', ownerUserId: 'account-1', ownerOrganizationId: null },
+      { id: 'content-2', ownerUserId: 'account-2', ownerOrganizationId: null },
+    ];
     const variants = [{ id: '15', sourceId: 'bound-source-key' }];
     await expect(
-      loadContentOwnerNames(client, 'instance-1', ['content-1', 'content-2'], variants)
+      loadContentOwnerNames(client, 'instance-1', visibleOwners, variants)
     ).resolves.toEqual(
       new Map([
         ['content-1', 'Redaktion'],
@@ -533,7 +537,7 @@ describe('iam content repository', () => {
     );
     expect(state.queryMock).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining("(content.payload_json -> 'variantIds') ? variant.id"),
-      ['instance-1', ['content-1', 'content-2'], JSON.stringify(variants)]
+      ['instance-1', JSON.stringify(visibleOwners), JSON.stringify(variants)]
     );
   });
 

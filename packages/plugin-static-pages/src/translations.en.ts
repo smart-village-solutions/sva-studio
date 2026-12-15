@@ -101,6 +101,8 @@ export const englishStaticPagesTranslations = {
     },
     navigation: { title: 'Static pages' },
     fields: {
+      owner: 'Owner',
+      ownerUnavailable: 'Unknown',
       name: 'Page key',
       version: 'Minimum app version',
       updatedAt: 'Modified',

@@ -23,3 +23,5 @@ export {
 } from './server/service-internals/waste-operations.js';
 
 export * from './server/content-route-exports.js';
+export { loadSvaMainserverConnection } from './server/config-store.js';
+export { staticPageSourceId } from './server/static-pages-state.js';

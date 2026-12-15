@@ -110,6 +110,8 @@ export const contentENResources = {
     ariaLabel: 'Content',
     headerTitle: 'Title',
     headerType: 'Type',
+    headerOwner: 'Owner',
+    ownerUnavailable: 'Unknown',
     headerPublished: 'Published at',
     headerCreated: 'Created at',
     headerUpdated: 'Updated at',

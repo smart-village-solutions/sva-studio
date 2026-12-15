@@ -1,5 +1,11 @@
 import type { IamContentDetail, IamContentHistoryEntry, IamContentListItem } from '@sva/core';
-import { loadOrganizationById, resolveUserDetail } from '@sva/iam-admin';
+import {
+  loadOrganizationById,
+  resolveUserDetail,
+  resolveUserDisplayName,
+  revealField,
+} from '@sva/iam-admin';
+import type { QueryClient } from '../db.js';
 import { withInstanceScopedDb } from '../iam-account-management/shared.js';
 import { resolveContentItemOwnerPrincipal } from './repository-ownership.js';
 import { loadCurrentContentRow } from './repository-shared.js';
@@ -194,6 +200,84 @@ ORDER BY history.created_at DESC, history.id DESC;
     );
     return result.rows.map(mapContentHistoryItem);
   });
+
+type ContentOwnerNameRow = {
+  item_id: string;
+  organization_name: string | null;
+  keycloak_subject: string | null;
+  display_name_ciphertext: string | null;
+  first_name_ciphertext: string | null;
+  last_name_ciphertext: string | null;
+};
+
+const resolveContentOwnerName = (row: ContentOwnerNameRow): string | undefined => {
+  if (row.organization_name) return row.organization_name.trim() || undefined;
+  if (!row.keycloak_subject) return undefined;
+  return (
+    resolveUserDisplayName({
+      decryptedDisplayName: revealField(
+        row.display_name_ciphertext,
+        `iam.accounts.display_name:${row.keycloak_subject}`
+      ),
+      firstName: revealField(
+        row.first_name_ciphertext,
+        `iam.accounts.first_name:${row.keycloak_subject}`
+      ),
+      lastName: revealField(
+        row.last_name_ciphertext,
+        `iam.accounts.last_name:${row.keycloak_subject}`
+      ),
+      keycloakSubject: '',
+    }).trim() || undefined
+  );
+};
+
+/** Resolves names only for rows already selected by the authorized content list. */
+export const loadContentOwnerNames = async (
+  client: QueryClient,
+  instanceId: string,
+  contentIds: readonly string[],
+  staticPageVariants: readonly { readonly id: string; readonly sourceId: string }[]
+): Promise<ReadonlyMap<string, string>> => {
+  if (contentIds.length === 0 && staticPageVariants.length === 0) return new Map();
+  const result = await client.query<ContentOwnerNameRow>(
+    `WITH visible_contents AS (
+       SELECT content.id::text AS item_id, content.owner_organization_id, content.owner_user_id
+       FROM iam.contents AS content
+       WHERE content.instance_id = $1 AND content.id = ANY($2::uuid[])
+       UNION ALL
+       SELECT variant.id, content.owner_organization_id, content.owner_user_id
+       FROM jsonb_to_recordset($3::jsonb) AS variant(id text, "sourceId" text)
+       JOIN iam.external_content_references AS reference
+         ON reference.instance_id = $1
+        AND reference.source_system = 'mainserver'
+        AND reference.source_entity_type = 'StaticContentPage'
+        AND reference.source_entity_id = variant."sourceId"
+        AND reference.reconciliation_status = 'bound'
+       JOIN iam.contents AS content
+         ON content.instance_id = reference.instance_id
+        AND content.id = reference.content_id
+        AND content.content_type = 'static-pages.page'
+        AND (content.payload_json -> 'variantIds') ? variant.id
+     )
+     SELECT content.item_id, organization.display_name AS organization_name,
+            account.keycloak_subject, account.display_name_ciphertext,
+            account.first_name_ciphertext, account.last_name_ciphertext
+     FROM visible_contents AS content
+     LEFT JOIN iam.organizations AS organization
+       ON organization.instance_id = $1 AND organization.id = content.owner_organization_id
+     LEFT JOIN iam.accounts AS account
+       ON account.instance_id = $1 AND account.id = content.owner_user_id
+      AND content.owner_organization_id IS NULL;`,
+    [instanceId, contentIds, JSON.stringify(staticPageVariants)]
+  );
+  const names = new Map<string, string>();
+  for (const row of result.rows) {
+    const name = resolveContentOwnerName(row);
+    if (name) names.set(row.item_id, name);
+  }
+  return names;
+};
 
 export const loadContentDetail = async (
   instanceId: string,

@@ -39,6 +39,8 @@ export const constructionSiteTranslationsEn = {
   },
   fields: {
     title: 'Title',
+    owner: 'Owner',
+    ownerUnavailable: 'Unknown',
     description: 'Further information',
     dateStart: 'Start',
     dateEnd: 'End',

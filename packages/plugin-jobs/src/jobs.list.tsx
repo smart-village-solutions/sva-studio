@@ -59,6 +59,11 @@ function listColumns(
       cell: (item) => item.input.companies[0]?.name ?? '',
     },
     {
+      id: 'owner',
+      header: pt('fields.owner'),
+      cell: (item) => item.dataProvider?.name?.trim() || pt('fields.ownerUnavailable'),
+    },
+    {
       id: 'employmentType',
       header: pt('fields.employmentType'),
       cell: (item) => item.input.employmentType,

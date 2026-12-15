@@ -80,6 +80,11 @@ function listColumns(
       cell: (item) => item.input.locations[0]?.name ?? '',
     },
     {
+      id: 'owner',
+      header: pt('fields.owner'),
+      cell: (item) => item.dataProvider?.name?.trim() || pt('fields.ownerUnavailable'),
+    },
+    {
       id: 'start',
       header: pt('fields.dateStart'),
       cell: (item) => formatCalendarDate(item.input.dates[0]?.dateStart) ?? '',

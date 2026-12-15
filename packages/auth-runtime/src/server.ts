@@ -162,6 +162,7 @@ export {
 } from './iam-contents/server-authorization.js';
 export { configureContentTypeAuthorization } from './iam-contents/content-type-authorization.js';
 export { ContentOwnershipAccountSearchError } from './iam-contents/ownership-account-targets.js';
+export { loadContentOwnerNames } from './iam-contents/repository-read.js';
 export {
   bindExternalContentReference,
   createExternalContentReference,

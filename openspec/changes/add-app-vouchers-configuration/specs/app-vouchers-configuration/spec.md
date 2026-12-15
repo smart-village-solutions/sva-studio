@@ -115,7 +115,7 @@ Die Kachelfelder MUST die Zustände nach `add-app-configuration-module-contract`
 
 - **GIVEN** eine Kachel hat `showFilter: null`
 - **WHEN** der Redakteur ihren Reiter wählt
-- **THEN** steht der Schalter auf „an“ mit Badge „Nicht festgelegt“
+- **THEN** steht der Schalter auf „an“, ohne Badge
 
 #### Scenario: Unbekannte Sortierung aus dem Mainserver
 

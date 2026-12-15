@@ -258,7 +258,7 @@ Bearbeitet eine Seite mehrere Dokumente, MUST der Server zur gewählten Variante
 
 ### Requirement: Mindest-App-Version in Folgedokumenten
 
-Für Felder eines Folgedokuments MUST der Bereich der Variante dieses Dokuments zählen, nicht der des Leitdokuments. Ein unversioniertes Folgedokument MUST als „alle App-Versionen“ gelten; ein Feld mit Mindest-App-Version MUST dort bearbeitbar bleiben und „Wirkt erst ab App {{Version}}.“ zeigen.
+Für Felder eines Folgedokuments MUST der Bereich der Variante dieses Dokuments zählen, nicht der des Leitdokuments. Ein der neuesten Leitvariante zugeordnetes unversioniertes Folgedokument MUST für diese Prüfung als „alle App-Versionen“ ohne Bereichsgrenzen gelten. Ein Feld mit Mindest-App-Version MUST dort bearbeitbar bleiben und „Wirkt erst ab App {{Version}}.“ anzeigen.
 
 #### Scenario: Feld ab 4.1.2 im unversionierten Folgedokument
 
@@ -307,7 +307,7 @@ Fehlt das Leitdokument oder ist es nicht lesbar, MUST die ganze Seite nur den Hi
 
 ### Requirement: Objekt-Schalter lesen und schreiben
 
-Ein Objekt-Schalter MUST `false`, `null` und einen fehlenden Schlüssel als aus, ein Objekt als an mit einzeln projizierten Unterfeldern und `true` als an mit Unterfeldern im Zustand `missing` lesen; andere Typen MUST `unsupported` sein. Änderungen MUST nur `{ set: boolean }` sein. Ausschalten MUST `false` schreiben; gehen bekannte Unterwerte verloren, MUST die Seite vorher fragen und sie nennen.
+Ein Objekt-Schalter MUST `false`, `null` und einen fehlenden Schlüssel als aus, ein Objekt als an mit einzeln projizierten Unterfeldern und `true` als an mit Unterfeldern im Zustand `missing` lesen; andere Typen MUST `unsupported` sein. Die Projektion MUST `false`, `null` und fehlende Werte getrennt erhalten, damit die Seite zustandsabhängige Hilfetexte aus der Modul-Spec zeigen kann. Änderungen MUST nur `{ set: boolean }` sein. Ausschalten MUST `false` schreiben; gehen bekannte Unterwerte verloren, MUST die Seite vorher fragen und sie nennen.
 
 #### Scenario: Ja-Wert im Bestand
 

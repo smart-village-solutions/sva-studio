@@ -45,7 +45,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Dokument
 5. **Versionswähler** aus `add-app-version-selection` für `globalSettings` (Philipp, 03.12.2026, `add-app-weather-configuration` Entscheidung 4). Wirkung je App-Version nach Vertrag Entscheidung 7 mit 4.3.0 aus dem Feldregister.
 6. **Fehlende Datei** nach Vertrag Entscheidung 9: Das Studio legt `globalSettings` nicht an.
 7. **`null`** zeigt jedes Feld so, wie die App es darstellt: Den Standard setzt die App nur bei fehlendem Schlüssel (`WalletHomeScreen.tsx` Z. 77–86), bei `null` bleibt das Feld leer. Nur beim Symbolhintergrund ersetzt die App `null` durch die helle Primärfarbe (`WalletHeader.tsx` Z. 28); das Feld zeigt dann diesen Standard.
-8. **Keine Prüfregeln** für Farben, Symbolnamen und das HTML im Hinweistext (Carsten, 14.12.2026).
+8. **Sicheres Markup im Hinweistext.** Die Seite zeigt eine sichere Vorschau. Der Server bereinigt neue und geänderte Werte nach dem Konfliktabgleich mit `sanitizeRichTextHtml` aus `@sva/core/rich-text-html`. Eingebettete Webinhalte wie Iframes gehören nicht zum erlaubten Format. Die Seite zeigt das bereinigte Ergebnis. Bleibt nach der Bereinigung eines nicht leeren Werts kein darstellbarer Inhalt, meldet der Server einen Feldfehler ohne Write. Unverändertes Bestands-HTML bleibt bei Änderungen anderer Felder bytegleich.
 9. **Andere Schlüssel bleiben erhalten**, auch `settings.wallet.bonus` (#2194 Z. 72: „Keine unbekannten Nachbarn … verlieren“).
 
 ## Gestaltungsvorlage

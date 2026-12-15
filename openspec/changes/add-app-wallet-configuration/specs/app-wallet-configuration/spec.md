@@ -50,6 +50,20 @@ Die Seite MUST `settings.wallet.title`, `.description`, `.buttonText`, `.infoTex
 - **WHEN** der Redakteur nur `buttonText` ändert und speichert
 - **THEN** fehlt `settings.wallet.infoText` weiterhin in der Datei
 
+### Requirement: Hinweistext vor dem Speichern bereinigen
+
+Der Client MUST für geänderten Hinweistext eine sichere Vorschau verwenden. Der Server MUST einen geänderten, nicht leeren `infoText` nach dem Konfliktabgleich mit der bestehenden Regel `sanitizeRichTextHtml` aus `@sva/core/rich-text-html` bereinigen und nur das bereinigte Ergebnis speichern. Die Seite MUST das Ergebnis nach dem Speichern anzeigen. Ergibt eine nicht leere Eingabe keinen darstellbaren Inhalt, MUST der Server mit `invalid` ohne Write antworten. Unverändertes Bestands-HTML MUST bei Änderungen anderer Felder bytegleich bleiben.
+
+#### Scenario: Hinweistext enthält eingebettete Webinhalte
+
+- **WHEN** der Redakteur einen Absatz mit zulässigem Text und einem Iframe speichert
+- **THEN** enthält das gespeicherte und angezeigte Ergebnis den Absatz ohne den Iframe
+
+#### Scenario: Bereinigung entfernt den gesamten eingegebenen Inhalt
+
+- **WHEN** der Redakteur ausschließlich nicht erlaubtes Markup ohne darstellbaren Inhalt speichert
+- **THEN** zeigt die Seite einen Feldfehler und der Server schreibt nichts
+
 ### Requirement: Geleerte Felder und `null`
 
 Ein geleertes Textfeld MUST den Schlüssel entfernen; dann gilt der App-Standard (Carsten, 14.12.2026). Bei `null` MUST das Feld leer bleiben, beim Symbolhintergrund die helle Primärfarbe der App zeigen (`WalletHeader.tsx` Z. 28). Ein unverändertes Feld mit `null` MUST NOT geschrieben werden; `null` bleibt erhalten, bis der Redakteur das Feld ändert oder leert (`add-app-configuration-module-contract`, Entscheidung 6).

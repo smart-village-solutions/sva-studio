@@ -13,6 +13,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.2 Tests:
   - fehlende Werte werden nicht geschrieben
   - „Festlegung entfernen“ und ein geleertes Textfeld löschen den Schlüssel
+  - Änderungen an `infoText` mit dem vorhandenen Sanitizer prüfen. Sichere Vorschau, Bereinigung eingebetteter Inhalte, leeres Bereinigungsergebnis ohne Write und bytegleicher Erhalt bei Änderungen anderer Felder abdecken.
   - `settings.wallet.bonus` und unbekannte Schlüssel bleiben erhalten
   - Variante vor 4.3.0 → `rejected` (`belowMinAppVersion`)
   - Rechte: Rolle ohne Wallet-Rechte → `rejected` (`forbiddenField`); Plugin inaktiv → abgewiesen

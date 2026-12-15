@@ -45,7 +45,7 @@ Die Seite MUST `globalSettings` als Leitdokument und `profile` (Name exakt, Wurz
 
 ### Requirement: Profilseite bearbeiten
 
-Der Reiter „Profilseite“ MUST Kopfbild (`picture.uri`), Dachzeile (`headline`), Titel (`title`) und Beschreibung (`description`) anbieten. Leeren MUST den Schlüssel entfernen. „Bild entfernen“ MUST `picture` ganz entfernen. Eine geänderte Bild-Adresse MUST `https` nutzen und darf keine Zugangsdaten enthalten, sonst `invalid`. Alle anderen Schlüssel von `profile` MUST erhalten bleiben.
+Der Reiter „Profilseite“ MUST Kopfbild (`picture.uri`), Dachzeile (`headline`), Titel (`title`) und Beschreibung (`description`) anbieten. Leeren eines Textfelds MUST den jeweiligen Textschlüssel entfernen. Für die Bild-URL MUST die Seite die Aktion „Bild entfernen“ verwenden. Eine geänderte Bild-URL MUST ausschließlich `picture.uri` ändern. Nur „Bild entfernen“ MUST das ganze `picture` entfernen, nach Bestätigung einschließlich des Hinweises auf vorhandenes `aspectRatio`. Enthält es weitere Schlüssel, MUST die Aktion gesperrt und der Request mit `invalid` ohne Write abgelehnt werden. Hat sich `picture` seit dem Laden verändert, MUST der Server vor dem Entfernen einen Konflikt melden. Das bestehende Schreibrecht für das registrierte Bildfeld MUST auch für diese Aktion gelten. Eine geänderte Bild-Adresse MUST `https` nutzen und darf keine Zugangsdaten enthalten, sonst `invalid`. Alle anderen Schlüssel von `profile` MUST erhalten bleiben.
 
 #### Scenario: Titel ändern
 
@@ -62,13 +62,25 @@ Der Reiter „Profilseite“ MUST Kopfbild (`picture.uri`), Dachzeile (`headline
 #### Scenario: Bild entfernen
 
 - **GIVEN** `picture` enthält `uri` und `aspectRatio`
-- **WHEN** der Redakteur „Bild entfernen“ wählt und speichert
+- **WHEN** der Redakteur „Bild entfernen“ wählt, das Entfernen der Bildmetadaten bestätigt und speichert
 - **THEN** enthält `profile` keinen Schlüssel `picture`
 
 #### Scenario: Bild-Adresse mit Zugangsdaten
 
 - **WHEN** ein Request als Kopfbild eine Adresse mit Benutzername und Passwort setzt
 - **THEN** antwortet der Server mit `invalid` und schreibt nichts
+
+#### Scenario: Kopfbild mit unbekannten Metadaten
+
+- **GIVEN** `picture` enthält zusätzlich einen unbekannten Schlüssel
+- **WHEN** ein direkter Request das Bild zu entfernen versucht
+- **THEN** antwortet der Server mit `invalid` und erhält das ganze Objekt
+
+#### Scenario: Kopfmetadaten nach dem Laden geändert
+
+- **GIVEN** `picture.aspectRatio` wurde seit dem Laden geändert
+- **WHEN** der Redakteur die zuvor geladene Bildkonfiguration zu entfernen versucht
+- **THEN** meldet der Server einen Konflikt und schreibt nichts
 
 ### Requirement: Buttons der Profilseite
 

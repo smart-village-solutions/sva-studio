@@ -14,10 +14,10 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.2 Dokumenttyp `profile` (Name exakt, Wurzel Objekt) wie `voucherHome`; Folgedokument zu `globalSettings`, Schreibreihenfolge `profile` vor `globalSettings`.
 - [ ] 1.3 `profileButtons` als Liste mit fester Struktur, Kennung nach `design.md` Entscheidung 5.
 - [ ] 1.4 Tests:
-  - Text leeren → Schlüssel entfernt; „Bild entfernen“ → `picture` entfällt; Bild mit `http` oder Zugangsdaten → `invalid`
+  - Text leeren → Schlüssel entfernt; „Bild entfernen“ nach Bestätigung → `picture` entfällt nur bei bekannten Schlüsseln. Unbekannter Schlüssel ergibt `invalid`, zwischenzeitlich geändertes Objekt einen Konflikt; Bild mit `http` oder Zugangsdaten → `invalid`
   - „Hervorgehoben“: `invert` fehlend/`null` → an; aus → `invert: true`; an → `invert: false`
   - Beschriftung ändern schreibt nur `buttonTitle`; Ziel, Symbol, Anzahl und Reihenfolge bleiben
-  - `webUrl`, `rootRouteName`, `picture.aspectRatio`, `settings.profile` bleiben unverändert; `settings.profile` in keiner Antwort
+  - `webUrl`, `rootRouteName`, `settings.profile` bleiben unverändert. `picture.aspectRatio` bleibt beim URL-Wechsel und bei allen anderen Saves außer der bestätigten Bildentfernung erhalten; `settings.profile` in keiner Antwort
   - nur `globalSettings` geändert → `profile` nicht geschrieben; fehlende `profile` → nicht angelegt
   - Mindest-App-Versionen je Feld → `rejected` (`belowMinAppVersion`)
   - Rechte: Rolle ohne Profil-Rechte → `rejected` (`forbiddenField`); Plugin inaktiv → abgewiesen

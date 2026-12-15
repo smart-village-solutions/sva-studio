@@ -20,7 +20,7 @@ Setzt `add-app-configuration-module-contract` und `add-app-version-selection` vo
 ## Nicht-Ziele
 
 - Übrige Pfade aus #2185 (spätere Schritte oder ohne Leser): `settings.profile.*`, `settings.bookmarkIcon.*`, `settings.personalizedPush.*`, `profileService`, `profileCreateContentServiceTop` / `…Bottom`, `profileLoginIntro`. Sie bleiben erhalten.
-- In `profile`: `webUrl`, `rootRouteName`, `picture.aspectRatio`, `subQuery` außerhalb von `buttons` sowie Ziel und Symbol der Buttons. Sie bleiben erhalten; Buttons werden nicht hinzugefügt, entfernt oder umsortiert.
+- In `profile`: `webUrl`, `rootRouteName`, `picture.aspectRatio`, `subQuery` außerhalb von `buttons` sowie Ziel und Symbol der Buttons. Sie bleiben bei Änderungen erhalten. Nur die bestätigte Aktion „Bild entfernen“ darf die bekannte Bildmetadaten-Eigenschaft `picture.aspectRatio` mit dem Bild entfernen. Buttons bleiben in ihrer vorhandenen Struktur und Reihenfolge.
 - Kein Anlegen der Datei `profile` (Carsten, 08.12.2026). Keine Änderung an App oder Mainserver.
 
 ## Impact

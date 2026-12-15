@@ -22,14 +22,14 @@ Die App schickt einen Hinweis direkt vom Gerät an GlobaLeaks: Token, Proof of W
 1. **Eigenes Plugin** (#2198 Z. 13; #2180 Z. 131 „namespaced Actions“). Planungskennung `app-whistleblow`, technische ID vor Umsetzung festlegen. Lesen mit dem Leserecht des Plugins, Speichern zusätzlich mit dem Schreibrecht.
 2. **Seite unter „Module“** mit Kachel „Hinweisgebersystem“ (Icon `shield-lock`) wie `add-app-weather-configuration` Entscheidung 3.
 3. **Versionswähler** aus `add-app-version-selection` (`add-app-weather-configuration` Entscheidung 4).
-4. **Felder** nach dem Vertrag: Adresse in der Feldart Text, Hinweis beim Abruf in der Feldart HTML-Text (`htmlTextField`, Feldregister von `add-app-events-configuration`). `null` zeigt die Seite wie einen fehlenden Wert. Der Hilfetext nennt, was ohne Angabe gilt. Ein geleertes Feld entfernt den Schlüssel; bei gesetztem Wert entfernt „Festlegung entfernen“ den Schlüssel (`add-app-weather-configuration` Entscheidung 14). Keine Prüfregeln für die Adresse (Carsten, 14.12.2026).
+4. **Felder** nach dem Vertrag: Adresse als abgeleiteter, schreibgeschützter Lesewert und Hinweis beim Abruf in der Feldart HTML-Text (`htmlTextField`, Feldregister von `add-app-events-configuration`). Die reguläre Studio-Rolle darf das Ziel der Hinweisübermittlung nicht ändern. Die bestehende administrative Mainserver-Pflege prüft bei Einrichtung oder Zielwechsel die vollständige HTTPS-Basisadresse für den Mandanten einschließlich Basispfad sowie die Kompatibilität der Formular- und Empfängerzuordnung. `null` zeigt die Seite wie einen fehlenden Wert. Nur beim Hinweistext sind Leeren und „Festlegung entfernen“ möglich.
 5. **Hinweis beim Abruf** nach der HTML-Regel von Events `formIntroText` (`add-app-events-configuration` Entscheidung 5):
    - Eingabe als einfacher Text; der Server ersetzt `&`, `<`, `>`, `"`, `'` durch Entities und macht aus jeder nicht leeren Zeile ein `<p>`.
    - **Nur Absätze** heißt: Text ohne `<` und ohne `&`, oder nur eine Folge von `<p>…</p>` ohne Attribute, getrennt durch Leerraum, deren Inhalt kein `<` enthält und `&` nur als `&amp;`, `&lt;`, `&gt;`, `&quot;` oder `&#39;`. Alles andere ist HTML-Bestand (`html: true`).
    - HTML-Bestand zeigt die Seite schreibgeschützt mit „Ersetzen“; er bleibt erhalten, bis jemand ersetzt.
    - Überschreiben (`set`) oder Entfernen (`remove`) von HTML-Bestand ohne `replaceHtml: true` beantwortet der Server ohne Write mit `invalid`, Feldfehler `htmlReplaceRequired`. „Ersetzen“ und die Bestätigung vor dem Entfernen setzen dieses Kennzeichen.
 6. **Andere Schlüssel bleiben erhalten**, auch `form` und seine Unterwerte (#2198 Z. 40).
-7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit Mindestversion 4.1.0 für beide Felder: Endet die Variante bei oder unter 4.1.0, sind die Felder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“; bei teilweise wirksamer Variante bleiben sie bearbeitbar mit demselben Hinweis.
+7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit Mindestversion 4.1.0 für beide Felder: Endet die Variante bei oder unter 4.1.0, sind die Felder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“; bei teilweise wirksamer Variante bleibt der Hinweistext bearbeitbar und die Adresse schreibgeschützt. Beide zeigen denselben Versionshinweis.
 8. **Fehlende Datei** nach Vertrag Entscheidung 9.
 
 ## Gestaltungsvorlage

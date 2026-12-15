@@ -22,26 +22,25 @@ Das Studio MUST die Seite `/app-configuration/modules/whistleblower` hinter der 
 - **WHEN** er die Seite öffnet
 - **THEN** sind beide Felder ausgegraut und es gibt kein Speichern
 
-### Requirement: Nur Adresse und Hinweis beim Abruf ändern
+### Requirement: Administrativ gepflegte GlobaLeaks-Adresse anzeigen
 
-Die Seite MUST nur `whistleblow.globaleaks.endpoint` und `whistleblow.globaleaks.editInfo` in `globalSettings` ändern, nach `add-app-configuration-module-contract`. `whistleblow.globaleaks.form` mit allen Unterwerten und alle anderen Schlüssel MUST erhalten bleiben.
+Die Seite MUST die vorhandene `whistleblow.globaleaks.endpoint` schreibgeschützt als abgeleiteten Lesewert anzeigen. Die Seite MUST nur `whistleblow.globaleaks.editInfo` über den gemeinsamen Abgleich ändern. Der Server MUST Schreibwünsche für `endpoint` ablehnen. `whistleblow.globaleaks.form` mit allen Unterwerten und alle anderen Schlüssel MUST erhalten bleiben. Bei administrativer Einrichtung oder Zieländerung im Mainserver MUST die vollständige HTTPS-Basisadresse mandantenbezogen freigegeben und die dazugehörige Formular- und Empfängerzuordnung geprüft werden.
 
 #### Scenario: Formularzuordnung bleibt erhalten
 
 - **GIVEN** `whistleblow.globaleaks.form` enthält `contextId`, `receivers` und `answers`
-- **WHEN** der Redakteur die Adresse ändert und speichert
-- **THEN** ist `whistleblow.globaleaks.form` unverändert
+- **WHEN** der Redakteur den Hinweis beim Abruf ändert und speichert
+- **THEN** bleiben Zieladresse und `whistleblow.globaleaks.form` unverändert
 
-#### Scenario: Erste Einrichtung
+#### Scenario: Zieländerung über die Studio-API
 
-- **GIVEN** `globalSettings` enthält kein `whistleblow`
-- **WHEN** der Redakteur eine Adresse einträgt und speichert
-- **THEN** steht sie unter `whistleblow.globaleaks.endpoint`
-- **AND** bleiben alle anderen Schlüssel von `globalSettings` erhalten
+- **GIVEN** eine Rolle besitzt das Schreibrecht des Hinweisgeber-Plugins
+- **WHEN** sie über die Studio-API die Adresse setzt, ersetzt oder entfernt
+- **THEN** lehnt der Server den Request ab, ohne `globalSettings` zu ändern
 
 ### Requirement: Werte ohne Angabe
 
-Fehlt ein Wert oder ist er `null`, MUST das Feld leer sein und der Hilfetext MUST nennen, was die App dann macht: ohne Adresse keine Hinweise senden oder abrufen, ohne Hinweis beim Abruf kein Text. Ein geleertes Feld und „Festlegung entfernen“ MUST den Schlüssel entfernen. Das Studio MUST NOT beim Laden schreiben.
+Fehlt ein Wert oder ist er `null`, MUST das Feld leer sein und der Hilfetext MUST nennen, was die App dann macht: ohne Adresse keine Hinweise senden oder abrufen, ohne Hinweis beim Abruf kein Text. Ein geleerter Hinweis und „Festlegung entfernen“ MUST den Schlüssel `editInfo` entfernen, vorbehaltlich der Regel für HTML-Bestand. Das Studio MUST NOT beim Laden schreiben.
 
 #### Scenario: Hinweis beim Abruf entfernen
 
@@ -49,11 +48,11 @@ Fehlt ein Wert oder ist er `null`, MUST das Feld leer sein und der Hilfetext MUS
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
 - **THEN** fehlt `whistleblow.globaleaks.editInfo` in der Datei
 
-#### Scenario: Adresse geleert
+#### Scenario: Adresse fehlt
 
-- **GIVEN** `endpoint` ist gesetzt
-- **WHEN** der Redakteur das Feld leert und speichert
-- **THEN** fehlt `whistleblow.globaleaks.endpoint` in der Datei
+- **GIVEN** `endpoint` fehlt
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** erklärt die Seite, dass die Adresse im Mainserver eingerichtet wird
 
 ### Requirement: Hinweis beim Abruf als sicherer Text
 
@@ -104,4 +103,4 @@ Beide Felder MUST die Mindest-App-Version 4.1.0 tragen; die Wirkung je App-Versi
 #### Scenario: Teilweise wirksame Variante
 
 - **WHEN** der Redakteur eine Variante wählt, deren Bereich unter 4.1.0 beginnt und darüber endet oder offen ist
-- **THEN** sind beide Felder bearbeitbar und zeigen den Hinweis „Wirkt erst ab App 4.1.0.“
+- **THEN** sind der Hinweistext bearbeitbar und die Adresse schreibgeschützt. Beide zeigen den Hinweis „Wirkt erst ab App 4.1.0.“

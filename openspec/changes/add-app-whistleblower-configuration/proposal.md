@@ -1,4 +1,4 @@
-# Change: GlobaLeaks-Adresse und Hinweis beim Abruf im Studio einstellen
+# Change: GlobaLeaks-Adresse anzeigen und Hinweis beim Abruf im Studio einstellen
 
 ## Why
 
@@ -7,7 +7,7 @@ Das Hinweisgebersystem der Smart Village App schickt Hinweise direkt vom Gerät 
 ## What Changes
 
 - Neue Detailseite **Anwendungen → App → Module → Hinweisgebersystem** (`/app-configuration/modules/whistleblower`, #2198 Z. 11) mit zwei Feldern in `globalSettings`:
-  - Adresse der GlobaLeaks-Instanz (`whistleblow.globaleaks.endpoint`)
+  - Schreibgeschützte Anzeige der GlobaLeaks-Adresse (`whistleblow.globaleaks.endpoint`). Einrichtung und Zielwechsel bleiben in der bestehenden administrativen Mainserver-Pflege. Vor einer Änderung werden die vollständige HTTPS-Basisadresse und die für diese Instanz freigegebene Formular- und Empfängerzuordnung geprüft.
   - Hinweis beim Abruf (`whistleblow.globaleaks.editInfo`)
 - `whistleblow.globaleaks.form` mit allen Unterwerten bleibt erhalten und wird nicht bearbeitet (Carsten, 14.12.2026).
 - Eigenes Plugin, Planungskennung `app-whistleblow` (#2198 Z. 13), mit eigenem Lese- und Schreibrecht.

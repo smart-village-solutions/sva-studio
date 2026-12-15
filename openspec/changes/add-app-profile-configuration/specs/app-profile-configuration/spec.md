@@ -106,7 +106,7 @@ Je Eintrag in `subQuery.buttons` MUST die Seite die Beschriftung (`buttonTitle`)
 
 ### Requirement: Profilfunktionen
 
-Der Reiter „Funktionen“ MUST die Schalter `settings.pushNotifications` und `settings.conversations` sowie den Text `settings.settingsScreenListItemTitles.pushNotifications` anbieten. Fehlt ein Schalter oder ist er `null`, MUST er „aus“ zeigen, und der Hilfetext MUST die Wirkung ohne Angabe nennen. Beginnt der Bereich vor App 5.0.0, MUST der Push-Hilfetext nennen, dass die App bis 4.3.0 die Zeile in den Einstellungen trotzdem zeigt.
+Der Reiter „Funktionen“ MUST die Schalter `settings.pushNotifications` und `settings.conversations` sowie den Text `settings.settingsScreenListItemTitles.pushNotifications` anbieten. Fehlt ein Schalter oder ist er `null`, MUST er „aus“ zeigen, und der Hilfetext MUST die Wirkung ohne Angabe nennen. Beginnt der Bereich vor App 5.0.0, MUST der Push-Hilfetext nennen, dass die App bis 4.3.0 die Zeile in den Einstellungen trotzdem zeigt. Der Hilfetext MUST außerdem erklären, dass eine Änderung der Push-Anmeldung erst nach einem Neustart der App wirkt.
 
 #### Scenario: Push ohne Angabe
 

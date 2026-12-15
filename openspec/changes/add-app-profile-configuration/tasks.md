@@ -33,6 +33,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 3.1 Formular nach Figma „App · Profile“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Reiter „Profilseite“: Kopfbild, Dachzeile, Titel, Beschreibung, Buttons mit Beschriftung und „Hervorgehoben“.
 - [ ] 3.3 Reiter „Funktionen“: drei Felder mit Hilfetext zur Wirkung ohne Angabe, Push-Hinweis je Bereich.
+- [ ] 3.3a Im Hilfetext der Push-Funktion und im Komponententest den erforderlichen App-Neustart nach einer Änderung der Push-Anmeldung abdecken.
 - [ ] 3.4 Texte in DE und EN.
 - [ ] 3.5 Komponententests für die Regeln aus 3.2 und 3.3 und den Schreibschutz ohne Schreibrecht.
 

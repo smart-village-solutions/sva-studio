@@ -15,7 +15,7 @@ Das Hinweisgebersystem der Smart Village App schickt Hinweise direkt vom Gerät 
 
 ## Abhängigkeit
 
-Setzt `add-app-configuration-module-contract` und `add-app-version-selection` voraus. Seitenaufbau und Modul-Übersicht wie `add-app-weather-configuration`.
+Setzt `add-app-configuration-module-contract`, `add-app-version-selection` und die Feldart HTML-Text aus `add-app-events-configuration` voraus. Seitenaufbau und Modul-Übersicht wie `add-app-weather-configuration`.
 
 ## Nicht-Ziele
 

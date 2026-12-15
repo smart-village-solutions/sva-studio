@@ -1,10 +1,10 @@
 [Tracking in GitHub Issue #2198](https://github.com/smart-village-solutions/sva-studio/issues/2198)
 
-Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-selection`.
+Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selection` und `add-app-events-configuration` für `htmlTextField`.
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
+- [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration`, `add-app-version-selection` und die Feldart aus `add-app-events-configuration` umgesetzt sind.
 - [ ] 0.2 Plugin anlegen (Planungskennung `app-whistleblow`) mit Lese- und Schreibrecht, Aktivierung je Mandant.
 
 ## 1. Feldregister (`packages/sva-mainserver`)

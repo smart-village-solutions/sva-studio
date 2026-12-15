@@ -43,8 +43,8 @@
 - [x] 3.2 Tabs mit erhaltenem Zustand und Fehlermarkierung am Tab (Client-Prüfung und `invalid`).
 - [x] 3.3 Geführte Auswahl „Veranstaltung melden“ (Entscheidung 4) mit Validierung, Schlüsseln je Auswahl, Hinweis für Apps vor 4.0.3, Gruppenentscheidung im Konflikt (Entscheidung 9) und Darstellung ungültigen oder unbekannten Bestands (Entscheidung 10).
 - [x] 3.4 `formIntroText`: Text mit Zeilen; HTML-Bestand schreibgeschützt mit „Ersetzen“; Bestätigung, bevor ein HTML-Bestand durch „Kein Button“ oder „Link“ entfernt wird.
-- [x] 3.5 Info-Hinweis zu weiteren Inhalten (Inhaltstypen, Wirkung auch auf Startseitenblock und Widget). — *10.12.2026: umgesetzt mit dem Figma-Text; er nennt Startseitenblock und Widget nicht (Umsetzungsentscheidung 4, offene Frage).*
-- [x] 3.6 Hilfetext `limitEvents` mit eingeschränkter Wirkung; zusätzlicher Hinweis bei `sections.showEvents: false`. — *10.12.2026: Hilfetext nach Figma statt Startseiten-Hinweis (Umsetzungsentscheidung 4); Hinweis „Wirkt derzeit nicht“ umgesetzt.*
+- [x] 3.5 Info-Hinweis zu weiteren Inhalten (Inhaltstypen, Wirkung auch auf Startseitenblock und Widget). — *10.12.2026: umgesetzt mit dem Figma-Text; er nennt Startseitenblock und Widget nicht (Umsetzungsentscheidung 4, offene Frage). 15.12.2026: Hinweis nennt Liste, Startseitenbereich und Widget (Umsetzungsentscheidung 45).*
+- [x] 3.6 Hilfetext `limitEvents` mit eingeschränkter Wirkung; zusätzlicher Hinweis bei `sections.showEvents: false`. — *10.12.2026: Hilfetext nach Figma statt Startseiten-Hinweis (Umsetzungsentscheidung 4); Hinweis „Wirkt derzeit nicht“ umgesetzt. 15.12.2026: Hilfetext nennt wieder den Startseitenbereich (Umsetzungsentscheidung 46).*
 - [x] 3.7 Texte unter `interfaces.appConfiguration.events.*` in DE und EN.
 - [x] 3.8 Komponententests:
   - fehlender Wert bei Schaltern, Zahlen und `appointmentsShowMoreButton` ohne Badge, mit App-Verhalten (Hilfetext „Mehr anzeigen“); „Festlegung entfernen“ bei Zahlen und Texten; kein Zurücksetzen bei Schaltern; „Leer in der Datei“ bei `null` in Zahlen und `appointmentsShowMoreButton` („Die App zeigt den Button dann ohne Text.“); Bestätigung vor dem Entfernen eines HTML-Bestands

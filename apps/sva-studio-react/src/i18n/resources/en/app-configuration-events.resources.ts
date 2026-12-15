@@ -22,7 +22,8 @@ export const appConfigurationEventsENResources = {
     dotCountNull: 'The app then shows no dots.',
     limit: 'Events per load',
     limitUnit: 'events',
-    limitHelp: 'The overview loads this many at once, more when scrolling.',
+    limitHelp:
+      'The overview loads this many at once, more when scrolling. Applies only to the list opened from the “Events” section on the home screen.',
     limitDefault: 'Without a value: 15.',
     limitNull: 'The default of 15 then does not apply.',
     homeHiddenTitle: 'Currently has no effect',
@@ -30,7 +31,7 @@ export const appConfigurationEventsENResources = {
     sourcesTitle: 'More content in the calendar',
     sourceItem: '“{{type}}”',
     sourcesText:
-      'The calendar also shows entries from {{types}}. This is stored in the file and cannot be changed here.',
+      'The list and calendar, the “Events” section on the home screen and the events widget also show entries from {{types}}. This is stored in the file and cannot be changed here.',
     sourcesUnreadable: 'The entry in the file cannot be read and stays unchanged.',
   },
   detail: {

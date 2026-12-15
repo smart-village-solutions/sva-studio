@@ -47,7 +47,7 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur d
 
 ### Requirement: Weitere Inhalte im Kalender nur anzeigen
 
-Die Seite MUST `settings.eventCalendar.genericItemEventSources` als Liste der `genericType`-Werte anzeigen und MUST NOT sie ändern. Das Feld MUST nur in der Projektion vorkommen; nennt ein Request es in `changes` oder `choices`, MUST der Server ablehnen. Ist der Wert kein Array oder fehlt einem Eintrag ein String-`genericType`, MUST das Feld als `unsupported` gelten.
+Die Seite MUST `settings.eventCalendar.genericItemEventSources` als Liste der `genericType`-Werte anzeigen und MUST NOT sie ändern. Das Feld MUST nur in der Projektion vorkommen; nennt ein Request es in `changes` oder `choices`, MUST der Server ablehnen. Ist der Wert kein Array oder fehlt einem Eintrag ein String-`genericType`, MUST das Feld als `unsupported` gelten. Der Hinweis MUST nennen, dass diese Einträge auch in der Liste, im Startseitenbereich „Veranstaltungen“ und im Widget erscheinen (Entscheidung 6; Carsten im PR #2559 am 14.12.2026).
 
 #### Scenario: Weitere Inhalte im Kalender bleiben erhalten
 
@@ -91,7 +91,7 @@ Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1�
 
 ### Requirement: Seitengröße der Liste mit eingeschränkter Wirkung
 
-Die Seite MUST `limitEvents` mit der Beschriftung „Veranstaltungen pro Ladevorgang“ und dem Hilfetext „So viele lädt die Übersicht auf einmal, weitere beim Scrollen. Ohne Angabe: 15.“ zeigen (Figma, entschieden durch @dev11heidi am 10.12.2026; ersetzt den Hilfetext zum Startseitenbereich). Ist `sections.showEvents` `false`, MUST die Seite zusätzlich den Hinweis zeigen, dass der Wert derzeit nicht wirkt.
+Die Seite MUST `limitEvents` mit der Beschriftung „Veranstaltungen pro Ladevorgang“ und dem Hilfetext „So viele lädt die Übersicht auf einmal, weitere beim Scrollen. Gilt nur für die Liste, die über den Bereich „Veranstaltungen“ auf der Startseite geöffnet wird. Ohne Angabe: 15.“ zeigen (Figma-Text, ergänzt um den Startseitenbereich nach der Korrektur vom 08.12.2026; Carsten im PR #2559 am 14.12.2026). Ist `sections.showEvents` `false`, MUST die Seite zusätzlich den Hinweis zeigen, dass der Wert derzeit nicht wirkt.
 
 #### Scenario: Startseitenbereich ausgeblendet
 

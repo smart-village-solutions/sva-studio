@@ -289,6 +289,18 @@ const ruleMessage = (draft: Draft, code: string) =>
   code === 'htmlReplaceRequired' ? htmlMessage(draft) : messageOf(code);
 
 /**
+ * Every link choice needs a link: „Über der Liste“ appears in the app only with one, and below the
+ * list the app would otherwise open the form. Untouched stock (e.g. a blank stored link) is checked
+ * only once button, target or link change (decision 10), so it never blocks saving other fields.
+ */
+const linkMissing = (draft: Draft, initial: Draft) =>
+  (draft.button !== initial.button ||
+    draft.target !== initial.target ||
+    draft.url !== initial.url) &&
+  shownFields(draft).url &&
+  !draft.url?.trim();
+
+/**
  * Client checks plus the field errors of the last save. The key table is checked by the same
  * function as on the server, so no save button shows for a change it always refuses (decision 4).
  */
@@ -301,9 +313,7 @@ export const draftErrors = (
 ): Errors => {
   const errors: Errors = {};
   fieldErrors(draft, initial, errors);
-  // "Link öffnen" needs a link also below the list, where the app would otherwise open the form.
-  if (draft.button === 'bottom-floating' && draft.target === 'link' && !draft.url?.trim())
-    errors.eventsSuggestionUrl ??= text('events.errors.urlRequired');
+  if (linkMissing(draft, initial)) errors.eventsSuggestionUrl ??= text('events.errors.urlRequired');
   const changes = changesOf(draft, initial);
   for (const error of eventsSuggestionCheck(changes, fields))
     errors[error.field as Field] ??= ruleMessage(draft, error.code);

@@ -356,6 +356,40 @@ describe('Events draft', () => {
     expect(edited.errors.eventsSuggestionFormIntro).toBe('Höchstens 1000 Zeichen.');
   });
 
+  it('does not block other fields with an untouched blank link below the list (PR review)', () => {
+    const blankLink = fields({
+      eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+      eventsSuggestionUrl: { state: 'value', value: '   ' },
+    });
+    const untouched = run(blankLink, () => ({ dotCount: '4' }));
+    expect(untouched.draft.target).toBe('link');
+    expect(untouched.errors).toEqual({});
+    expect(untouched.changes).toEqual({ eventsCalendarDotCount: { set: 4 } });
+    // An edit of the link (typed and cleared: the field sends no value), the button or the target
+    // asks for a link again.
+    const required = 'Bitte einen Link angeben.';
+    expect(run(blankLink, () => ({ url: undefined })).errors.eventsSuggestionUrl).toBe(required);
+    const fromForm = fields({
+      eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+    });
+    expect(run(fromForm, () => ({ target: 'link' })).errors.eventsSuggestionUrl).toBe(required);
+    const fromTop = fields({
+      eventsSuggestionButton: { state: 'value', value: 'top' },
+      eventsSuggestionTitle: { state: 'value', value: 'Melden' },
+      eventsSuggestionUrl: { state: 'value', value: '   ' },
+    });
+    expect(run(fromTop, () => ({ button: 'bottom-floating' })).errors.eventsSuggestionUrl).toBe(
+      required
+    );
+    // Switching the other way, to „Über der Liste“, asks for a link too (review finding).
+    expect(run(blankLink, () => ({ button: 'top' })).errors.eventsSuggestionUrl).toBe(required);
+    // Only the title changed: the blank link stays untouched and does not block (decision 49).
+    expect(run(blankLink, () => ({ title: 'Neu' })).errors).toEqual({});
+    expect(run(fromTop, () => ({ title: 'Neu' })).errors).toEqual({});
+  });
+
   it('treats a switch back in its loaded position as no change (PR review, like Places)', () => {
     // calendarToggle is missing, subList stored as null: both load as off.
     const stored = fields({ eventsCalendarSubList: { state: 'null' } });

@@ -27,7 +27,8 @@ export const appConfigurationEventsDEResources = {
     dotCountNull: 'Die App zeigt dann keine Punkte.',
     limit: 'Veranstaltungen pro Ladevorgang',
     limitUnit: 'Veranstaltungen',
-    limitHelp: 'So viele lädt die Übersicht auf einmal, weitere beim Scrollen.',
+    limitHelp:
+      'So viele lädt die Übersicht auf einmal, weitere beim Scrollen. Gilt nur für die Liste, die über den Bereich „Veranstaltungen“ auf der Startseite geöffnet wird.',
     limitDefault: 'Ohne Angabe: 15.',
     limitNull: 'Der Standard von 15 greift dann nicht.',
     homeHiddenTitle: 'Wirkt derzeit nicht',
@@ -35,7 +36,7 @@ export const appConfigurationEventsDEResources = {
     sourcesTitle: 'Weitere Inhalte im Kalender',
     sourceItem: '„{{type}}“',
     sourcesText:
-      'Im Kalender erscheinen außerdem Einträge aus {{types}}. Das ist in der Datei hinterlegt und lässt sich hier nicht ändern.',
+      'In Liste und Kalender, im Bereich „Veranstaltungen“ auf der Startseite und im Veranstaltungs-Widget erscheinen außerdem Einträge aus {{types}}. Das ist in der Datei hinterlegt und lässt sich hier nicht ändern.',
     sourcesUnreadable: 'Die Angabe in der Datei ist nicht lesbar und bleibt unverändert.',
   },
   detail: {

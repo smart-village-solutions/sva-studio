@@ -149,7 +149,7 @@ describe('Events page (#2189)', () => {
     expect(input('Veranstaltungen pro Ladevorgang').getAttribute('placeholder')).toBe('15');
     expect(
       screen.getByText(
-        'So viele lädt die Übersicht auf einmal, weitere beim Scrollen. Ohne Angabe: 15.'
+        'So viele lädt die Übersicht auf einmal, weitere beim Scrollen. Gilt nur für die Liste, die über den Bereich „Veranstaltungen“ auf der Startseite geöffnet wird. Ohne Angabe: 15.'
       )
     ).toBeTruthy();
     expect(input('Punkte pro Tag im Kalender')).toHaveProperty('value', '3');
@@ -463,14 +463,14 @@ describe('Events page (#2189)', () => {
     renderPage();
     await toggle();
     const sources =
-      'Im Kalender erscheinen außerdem Einträge aus „Baustellen“. Das ist in der Datei hinterlegt und lässt sich hier nicht ändern.';
+      'In Liste und Kalender, im Bereich „Veranstaltungen“ auf der Startseite und im Veranstaltungs-Widget erscheinen außerdem Einträge aus „Baustellen“. Das ist in der Datei hinterlegt und lässt sich hier nicht ändern.';
     expect(screen.getByText(sources)).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
       target: { value: '4' },
     });
     expect(
       await screen.findByText(
-        'Im Kalender erscheinen außerdem Einträge aus „Baustellen“, „Märkte“. Das ist in der Datei hinterlegt und lässt sich hier nicht ändern. Wirkt erst ab App 5.0.0.'
+        'In Liste und Kalender, im Bereich „Veranstaltungen“ auf der Startseite und im Veranstaltungs-Widget erscheinen außerdem Einträge aus „Baustellen“, „Märkte“. Das ist in der Datei hinterlegt und lässt sich hier nicht ändern. Wirkt erst ab App 5.0.0.'
       )
     ).toBeTruthy();
   });

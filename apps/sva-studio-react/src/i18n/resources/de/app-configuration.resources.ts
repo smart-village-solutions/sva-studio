@@ -12,7 +12,7 @@ export const appConfigurationDEResources = {
   targetVersionHelp:
     'Positive Versionsnummer, z. B. 2.1.0. Für eine unversionierte Kopie leer lassen.',
   variantVersionError:
-    'Gib eine positive Versionsnummer mit Punkten ein oder lass das Feld leer.',
+    'Geben Sie eine positive Versionsnummer mit Punkten ein oder lassen Sie das Feld leer.',
   variantNameUnsupported:
     'Der Mainserver würde den Dateinamen beim Anlegen verändern. Diese Datei kann im Studio derzeit nicht kopiert werden.',
   copyDescription:
@@ -25,11 +25,11 @@ export const appConfigurationDEResources = {
     deleted: 'Die Variante wurde im Mainserver gelöscht.',
     exists: 'Diese Zielversion ist bereits vorhanden.',
     stale:
-      'Die ausgewählte Variante hat sich geändert. Lade die Dateiliste neu und prüfe die aktuelle Variante.',
-    missing: 'Die ausgewählte Variante ist nicht mehr vorhanden. Aktualisiere die Dateiliste.',
+      'Die ausgewählte Variante hat sich geändert. Laden Sie die Dateiliste neu und prüfen Sie die aktuelle Variante.',
+    missing: 'Die ausgewählte Variante ist nicht mehr vorhanden. Aktualisieren Sie die Dateiliste.',
     unsupported: 'Der Mainserver kann diese Datei nicht unverändert kopieren.',
     unconfirmed:
-      'Das Ergebnis im Mainserver konnte nicht bestätigt werden. Aktualisiere die Dateiliste vor einem neuen Versuch.',
+      'Das Ergebnis im Mainserver konnte nicht bestätigt werden. Aktualisieren Sie die Dateiliste vor einem neuen Versuch.',
   },
   save: 'Im Mainserver speichern',
   saved: 'Stand im Mainserver geprüft.',
@@ -41,10 +41,10 @@ export const appConfigurationDEResources = {
   noEditor: 'Für diese Datei gibt es noch kein Studio-Formular oder das Dokument ist ungültig.',
   confirmSync: 'Auswahl bestätigen und speichern',
   unconfirmed:
-    'Der gespeicherte Stand konnte nicht bestätigt werden. Prüfe die aktuelle Fassung vor einem erneuten Speichern.',
+    'Der gespeicherte Stand konnte nicht bestätigt werden. Prüfen Sie die aktuelle Fassung vor einem erneuten Speichern.',
   reviewTitle: 'Mainserver-Stand hat sich geändert',
   reviewHelp:
-    'Prüfe die Werte der bearbeitbaren Felder. Bei widersprüchlichen Änderungen wählst du für jedes Feld den Wert, der erhalten bleiben soll. Andere Änderungen des Mainservers bleiben erhalten.',
+    'Prüfen Sie die Werte der bearbeitbaren Felder. Bei widersprüchlichen Änderungen wählen Sie für jedes Feld den Wert, der erhalten bleiben soll. Andere Änderungen des Mainservers bleiben erhalten.',
   mainserverValue: 'Aktuell im Mainserver',
   choice: 'Wert beibehalten',
   chooseValue: 'Wert auswählen',
@@ -56,14 +56,14 @@ export const appConfigurationDEResources = {
   loading: 'Konfiguration wird geladen …',
   discard: 'Änderungen verwerfen',
   loadError:
-    'Die Konfiguration konnte nicht geladen werden. Prüfe Berechtigung und Mainserver-Anbindung. Vorhandene Formularänderungen bleiben erhalten.',
+    'Die Konfiguration konnte nicht geladen werden. Prüfen Sie Berechtigung und Mainserver-Anbindung. Vorhandene Formularänderungen bleiben erhalten.',
   unversioned: 'Unversioniert',
   general: 'Allgemein',
   design: 'Design',
   alternativeLocation: 'Alternative Standortwahl anzeigen',
   lines: 'Zeilen für Service-Kacheltitel',
   linesHelp: 'Positive ganze Zahl. Leer bedeutet „nicht gesetzt“.',
-  linesError: 'Gib eine positive ganze Zahl innerhalb des sicheren Zahlenbereichs ein.',
+  linesError: 'Geben Sie eine positive ganze Zahl innerhalb des sicheren Zahlenbereichs ein.',
   missing: 'Nicht gesetzt',
   unsupported: 'Vorhandener Wert nicht unterstützt',
   yes: 'Ja',

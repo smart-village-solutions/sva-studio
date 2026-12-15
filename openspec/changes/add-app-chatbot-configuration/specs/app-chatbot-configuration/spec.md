@@ -174,7 +174,7 @@ Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den 
 
 ### Requirement: Verbindung und Darstellung mit App-Verhalten ohne Angabe
 
-Die Seite MUST Adresse, Pfad, Kundenkennung, Name, Platzhalter und Startnachricht als Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST das Feld zeigen, was die App macht, und der Hilfetext MUST es sagen („Ohne Angabe gilt: …“); die Seite MUST NOT den Wert automatisch schreiben (Carsten, 14.12.2026). Ein Badge „Nicht festgelegt“ MUST NOT erscheinen. „Festlegung entfernen“ MUST genau bei gesetzten optionalen Texten erscheinen.
+Die Seite MUST Adresse, Pfad, Kundenkennung, Name, Platzhalter und Startnachricht als Texte und „Avatar anzeigen“ als Schalter anbieten. Fehlt ein Wert, MUST das Feld zeigen, was die App macht, und der Hilfetext MUST es sagen („Ohne Angabe gilt: …“); die Seite MUST NOT den Wert automatisch schreiben (Carsten, 14.12.2026). Ein Badge „Nicht festgelegt“ MUST NOT erscheinen. „Festlegung entfernen“ MUST genau bei gesetztem Pfad, Namen, Platzhalter und gesetzter Startnachricht erscheinen.
 
 #### Scenario: Avatar ohne Angabe
 

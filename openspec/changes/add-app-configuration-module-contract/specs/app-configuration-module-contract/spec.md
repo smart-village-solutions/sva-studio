@@ -75,7 +75,7 @@ Der Server MUST je Request die erlaubten Felder bestimmen: Plugin für den Manda
 
 ### Requirement: Zugriff nur auf Dateien des eigenen Dokumenttyps
 
-Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
+Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Von einem Leitdokument ohne lesbares Feld MUST er nur Versionsbereiche und abgeleitete Werte liefern. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
 
 #### Scenario: ID einer fremden Datei
 
@@ -304,6 +304,32 @@ Fehlt das Leitdokument oder ist es nicht lesbar, MUST die ganze Seite nur den Hi
 - **GIVEN** `globalSettings` ist Leitdokument und fehlt für die App
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** sieht er nur den Hinweis zur fehlenden Datei und die Speicherleiste „Keine Änderungen“
+
+### Requirement: Leitdokument ohne lesbares Feld
+
+Hat das Leitdokument einer Seite kein Feld, das der Nutzer lesen darf, MUST der Server ausschließlich die Versionsbereiche seiner Varianten und die für diese Seite spezifizierten abgeleiteten Werte liefern. Das gilt nur, wenn der Nutzer mindestens ein Feld der Seite lesen darf. Rohinhalt und IDs MUST NOT an den Client gehen. Die IDs MUST der Server selbst bestimmen.
+
+#### Scenario: Nur Rechte für Folgedokumente
+
+- **GIVEN** eine Rolle darf nur Felder in Folgedokumenten lesen
+- **WHEN** der Nutzer die Seite öffnet
+- **THEN** enthält die Antwort die Bereiche des Leitdokuments ohne IDs und ohne Inhalt
+
+#### Scenario: ID des Leitdokuments ohne Leserecht
+
+- **GIVEN** eine Rolle ohne `application-workspace.settings.read` darf kein Feld von `globalSettings` lesen
+- **WHEN** ein Request die ID einer `globalSettings`-Variante nennt
+- **THEN** antwortet der Server mit `rejected` (`foreignDocument`) und liefert keine Daten
+
+### Requirement: Abgeleitete Werte aus dem Leitdokument
+
+Der Server MAY aus dem Leitdokument Werte ableiten, die eine Modul-Spec festlegt, und sie als abgeleitete Lesefelder liefern, auch wenn der Nutzer kein Feld des Leitdokuments lesen darf. Rohinhalt und IDs des Leitdokuments MUST NOT an den Client gehen.
+
+#### Scenario: Abgeleiteter Wert ohne Leserecht am Leitdokument
+
+- **GIVEN** eine Rolle darf nur Felder in Folgedokumenten lesen
+- **WHEN** die Modul-Spec einen Wert aus dem Leitdokument ableitet
+- **THEN** enthält die Antwort diesen Wert, aber weder ID noch Inhalt des Leitdokuments
 
 ### Requirement: Objekt-Schalter lesen und schreiben
 

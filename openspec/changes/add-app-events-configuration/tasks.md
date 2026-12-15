@@ -47,7 +47,7 @@
 - [ ] 3.6 Hilfetext `limitEvents` mit eingeschränkter Wirkung; zusätzlicher Hinweis bei `sections.showEvents: false`.
 - [ ] 3.7 Texte unter `interfaces.appConfiguration.events.*` in DE und EN.
 - [ ] 3.8 Komponententests:
-  - „Nicht festgelegt“ bei Schaltern, Zahlen und `appointmentsShowMoreButton` (Hilfetext „Mehr anzeigen“); „Festlegung entfernen“ bei Zahlen und Texten; kein Zurücksetzen bei Schaltern; „Leer in der Datei“ bei `null` in Zahlen und `appointmentsShowMoreButton` („Die App zeigt den Button dann ohne Text.“); Bestätigung vor dem Entfernen eines HTML-Bestands
+  - fehlender Wert bei Schaltern, Zahlen und `appointmentsShowMoreButton` ohne Badge, mit App-Verhalten (Hilfetext „Mehr anzeigen“); „Festlegung entfernen“ bei Zahlen und Texten; kein Zurücksetzen bei Schaltern; „Leer in der Datei“ bei `null` in Zahlen und `appointmentsShowMoreButton` („Die App zeigt den Button dann ohne Text.“); Bestätigung vor dem Entfernen eines HTML-Bestands
   - Zahlgrenzen; URL-Regel; Kombinationen und Schlüssel je Auswahl „Veranstaltung melden“
   - Fehlermarkierung am Tab bei Client-Fehler und bei `invalid` vom Server
   - Tabwechsel ohne Verlust; Speichern ohne Änderung schreibt nicht; Konflikt einzeln und als Gruppe

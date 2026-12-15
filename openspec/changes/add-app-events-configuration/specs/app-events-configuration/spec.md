@@ -63,13 +63,13 @@ Die Seite MUST `settings.eventCalendar.genericItemEventSources` als Liste der `g
 
 ### Requirement: Schalter und Zahlen, auch ohne gespeicherten Wert
 
-Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1–10), `limitEvents` (1–50) und `numToRender` (1–50) als Zahlen anbieten. Fehlt ein Wert, MUST die Seite „Nicht festgelegt“ mit dem App-Verhalten aus `design.md` zeigen und MUST NOT ihn automatisch schreiben. Schalter MUST NOT einen Zurücksetzen-Button haben.
+Die Seite MUST `calendarToggle` und `subList` als Schalter sowie `dotCount` (1–10), `limitEvents` (1–50) und `numToRender` (1–50) als Zahlen anbieten. Fehlt ein Wert, MUST die Seite das App-Verhalten aus `design.md` zeigen, ohne Badge oder Hinweis „nicht festgelegt“, und MUST NOT ihn automatisch schreiben. Schalter MUST NOT einen Zurücksetzen-Button haben.
 
-#### Scenario: Schalter nicht festgelegt
+#### Scenario: Schalter ohne Angabe
 
 - **GIVEN** `settings.calendarToggle` fehlt
 - **WHEN** der Redakteur den Tab „Liste und Kalender“ öffnet
-- **THEN** ist der Schalter aus und das Badge „Nicht festgelegt“ sichtbar, ohne Zurücksetzen-Button
+- **THEN** ist der Schalter aus, ohne Badge und ohne Zurücksetzen-Button
 - **AND** führt Speichern ohne Änderung zu keinem Write
 
 #### Scenario: Zahl außerhalb der Grenzen
@@ -95,13 +95,13 @@ Die Seite MUST bei `limitEvents` im Hilfetext sagen, dass der Wert nur für die 
 
 ### Requirement: Text des Buttons für weitere Termine
 
-Die Seite MUST `appointmentsShowMoreButton` als Text mit 1–40 Zeichen anbieten. Fehlt der Wert, MUST sie „Nicht festgelegt“ mit dem Hilfetext „Die App zeigt dann ‚Mehr anzeigen‘.“ zeigen. Ist der Wert `null`, MUST sie „Leer in der Datei“ mit dem Hilfetext „Die App zeigt den Button dann ohne Text.“ zeigen. Bei gesetztem Wert oder `null` MUST „Festlegung entfernen“ den Schlüssel entfernen.
+Die Seite MUST `appointmentsShowMoreButton` als Text mit 1–40 Zeichen anbieten. Fehlt der Wert, MUST sie ein leeres Feld mit dem Hilfetext „Die App zeigt dann ‚Mehr anzeigen‘.“ zeigen. Ist der Wert `null`, MUST sie „Leer in der Datei“ mit dem Hilfetext „Die App zeigt den Button dann ohne Text.“ zeigen. Bei gesetztem Wert oder `null` MUST „Festlegung entfernen“ den Schlüssel entfernen.
 
 #### Scenario: Festlegung entfernen beim Text
 
 - **GIVEN** `appointmentsShowMoreButton` ist „Alle Termine“
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
-- **THEN** fehlt der Schlüssel und die Seite zeigt „Nicht festgelegt“
+- **THEN** fehlt der Schlüssel und das Feld ist leer
 
 #### Scenario: Text leer in der Datei
 

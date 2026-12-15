@@ -74,7 +74,7 @@ Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl v
 
 ### Requirement: Anzahl pro Ladevorgang
 
-Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten; der Server MUST diese Grenze für geänderte Werte prüfen. Ein fehlender Wert MUST als „Nicht festgelegt“ mit dem Hinweis erscheinen, dass die App dann 15 lädt, und MUST NOT automatisch geschrieben werden. Ein unveränderter Bestandswert über 50 MUST angezeigt werden und MUST NOT das Speichern anderer Felder sperren.
+Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten; der Server MUST diese Grenze für geänderte Werte prüfen. Ein fehlender Wert MUST als leeres Feld mit dem Hinweis erscheinen, dass die App dann 15 lädt, und MUST NOT automatisch geschrieben werden. Ein unveränderter Bestandswert über 50 MUST angezeigt werden und MUST NOT das Speichern anderer Felder sperren.
 
 #### Scenario: Ungültige Zahl
 
@@ -119,7 +119,7 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 
 - **GIVEN** `sections.categoriesNews` fehlt
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt die Seite „Nicht festgelegt“ und erklärt, dass die App einen Bereich „Nachrichten“ mit allen Nachrichten zeigt
+- **THEN** erklärt die Seite, dass die App einen Bereich „Nachrichten“ mit allen Nachrichten zeigt
 - **AND** führt Speichern ohne Änderung zu keinem Write
 
 ### Requirement: Weitere Kategorien erst ab App 3.0.0

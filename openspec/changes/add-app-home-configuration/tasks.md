@@ -17,7 +17,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
   - ohne `homeScreenConfig`: `showEvents` geschrieben, kein `homeScreenConfig`; Änderung an `homeSections` → abgewiesen
   - Umsortieren erhält `publicJsonFile`, `categoriesNews`, `skipLastDivider`, unbekannte Schlüssel und Einträge
   - Anzahl ändert nur `queryVariables.limit`; 0 → `invalid`
-  - Überschrift mit eigenem `title` → Eintrag; ohne → `sections.headlineEvents`
+  - Überschrift mit eigenem `title` → Eintrag. Ohne eigenen Titel → `sections.headlineEvents`. Bei Varianten ausschließlich vor 4.3.0 bearbeiten Überschrift und Button-Text immer die Felder in `sections`, auch bei einem vorhandenen Eintrag mit beiden eigenen Texten
   - Variante bis vor 4.3.0: `homeSections` → `rejected` (`belowMinAppVersion`); `homeShow*` speicherbar
   - Rechte: nur `application-workspace.settings.*` → `rejected`; Plugin inaktiv → abgewiesen
 

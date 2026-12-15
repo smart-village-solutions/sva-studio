@@ -69,7 +69,7 @@ Ist `homeScreenConfig` gesetzt, MUST die Seite je Eintrag die Reihenfolge, bei b
 
 ### Requirement: Überschrift und Button der Listenblöcke
 
-Bei Orte und Touren und Veranstaltungen MUST die Seite Überschrift und Button-Text anbieten. Hat der Eintrag in `homeScreenConfig` ein eigenes `title` bzw. `buttonTitle`, MUST die Seite diesen Unterschlüssel ändern, sonst das Feld in `sections`. Ohne Angabe MUST die Seite den Wert nennen, der in der App gilt. Ein geleertes Feld MUST den Schlüssel entfernen; dann gilt der Wert aus `sections`, sonst der App-Standard (`HomeScreen.js` Z. 399, 417; Carsten, 14.12.2026).
+Bei Orte und Touren und Veranstaltungen MUST die Seite Überschrift und Button-Text anbieten. Bei einer Variante ausschließlich vor App 4.3.0 MUST die Seite die Überschrift und den Button-Text stets in `sections` lesen und ändern. Für andere Varianten gilt: Hat der Eintrag in `homeScreenConfig` ein eigenes `title` bzw. `buttonTitle`, MUST die Seite diesen Unterschlüssel ändern, sonst das Feld in `sections`. Ohne Angabe MUST die Seite den Wert nennen, der in der App gilt. Ein geleertes Feld MUST den Schlüssel entfernen; dann gilt der Wert aus `sections`, sonst der App-Standard (`HomeScreen.js` Z. 399, 417; Carsten, 14.12.2026).
 
 #### Scenario: Überschrift ohne eigenen Eintragswert
 

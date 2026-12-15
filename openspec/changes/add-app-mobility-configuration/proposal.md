@@ -9,7 +9,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welchen Route
 - Neue Seite **Anwendungen → App → Module → ÖPNV und Mobilität** (#2195 Z. 11, `/app-configuration/modules/mobility`) nach der Figma-Seite **„App · ÖPNV und Mobilität“**.
 - Bearbeitbar in `globalSettings` (Carsten, 14.12.2026):
   - Routenplaner-Adresse `settings.bbnavi`
-  - BUS-Anbindung `settings.bus.uri`, `.areaId`, `.initialFilter` und `.apiKey` (Feldart Geheimnis nach `add-app-weather-configuration` Entscheidung 8, ohne deren Längen- und Kombinationsregeln)
+  - BUS-Anbindung `settings.bus.uri`, `.areaId`, `.initialFilter` und `.apiKey` (im Studio maskierter und für die App-Auslieferung freigegebener Client-Schlüssel). Wechsel der BUS-Origin und Umgang mit dem vorhandenen Schlüssel werden gemeinsam geprüft
 - Eigenes Plugin, Planungskennung `app-transport` (#2195 Z. 13), mit eigenem Lese- und Schreibrecht.
 - Versionswähler „App-Version“ aus `add-app-version-selection`.
 

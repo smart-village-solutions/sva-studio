@@ -28,7 +28,7 @@ Die Seite MUST nur `settings.bbnavi`, `settings.bus.uri`, `.apiKey`, `.areaId` u
 
 ### Requirement: Adressen und Gebiet
 
-Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `settings.bus.areaId` als Zahlenfeld anbieten. Ein geleertes Textfeld und „Festlegung entfernen“ MUST den Schlüssel entfernen; dann gilt der App-Standard, den der Hilfetext nennt.
+Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `settings.bus.areaId` als Zahlenfeld anbieten. Client und Server MUST geänderte Adressen mit der vorhandenen `httpsUrl`-Regel aus Wetter prüfen. Der Hilfetext für `bbnavi` MUST nennen, dass die App Adresskoordinaten an das gewählte Ziel übergibt. Ein geleertes Textfeld und „Festlegung entfernen“ MUST den Schlüssel entfernen. Der Hilfetext MUST den dann geltenden App-Standard nennen.
 
 #### Scenario: Routenplaner entfernen
 
@@ -45,7 +45,7 @@ Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `sett
 
 ### Requirement: Zugangsschlüssel als Geheimnis
 
-`settings.bus.apiKey` MUST die Feldart Geheimnis nach `add-app-weather-configuration` Entscheidung 8 und `add-app-configuration-module-contract` Entscheidung 6 nutzen. Der Wert MUST NOT an den Browser, in Konflikte, Fehlermeldungen oder Logs gelangen. Die Längen- und Kombinationsregeln von Wetter (Entscheidungen 16, 22) gelten nicht.
+`settings.bus.apiKey` MUST die Feldart Geheimnis nach `add-app-weather-configuration` Entscheidung 8 und `add-app-configuration-module-contract` Entscheidung 6 nutzen. Der Wert MUST NOT an den Browser, in Konflikte, Fehlermeldungen oder Logs gelangen. Die App erhält `globalSettings` einschließlich eines gesetzten BUS-Schlüssels. Die Seite MUST bei der Eingabe darauf hinweisen und eine Bestätigung verlangen, dass der Schlüssel für die App-Auslieferung und die angezeigte BUS-Origin freigegeben ist. Wechselt die normalisierte Origin, MUST ein vorhandener Schlüssel im selben Save ausdrücklich entfernt oder durch einen für das neue Ziel bestätigten Schlüssel ersetzt werden. Wird die BUS-Adresse entfernt, MUST ein vorhandener Schlüssel mit entfernt werden. Der Server MUST diese Regeln nach den Konfliktentscheidungen prüfen und MUST einen Schlüssel nur für die bestätigte Origin speichern.
 
 #### Scenario: Schlüssel ist hinterlegt
 
@@ -53,6 +53,18 @@ Die Seite MUST `settings.bbnavi` und `settings.bus.uri` als Textfelder und `sett
 - **WHEN** der Redakteur die Seite öffnet
 - **THEN** zeigt das Feld nur, dass ein Schlüssel hinterlegt ist
 - **AND** enthält keine Serverantwort den Wert
+
+#### Scenario: BUS-Ziel mit bestehendem Schlüssel ändern
+
+- **GIVEN** ein BUS-Ziel und ein Schlüssel sind gesetzt
+- **WHEN** ein Request die BUS-Origin ändert und den Schlüssel unverändert lässt
+- **THEN** antwortet der Server mit `invalid` und schreibt weder Adresse noch Schlüssel
+
+#### Scenario: BUS-Adresse hat sich seit der Schlüsseleingabe geändert
+
+- **GIVEN** der Redakteur hat einen Schlüssel für die geladene Origin bestätigt
+- **WHEN** der abgeglichene Stand eine andere Origin enthält
+- **THEN** verwirft der Server den Save ohne Write und verlangt eine Bestätigung für das tatsächliche Ziel
 
 ### Requirement: Startansicht der BUS-Startseite
 

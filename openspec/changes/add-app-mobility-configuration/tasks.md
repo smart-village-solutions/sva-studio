@@ -9,7 +9,8 @@ Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selecti
 - [ ] 1.3 Tests in `app-configuration-reconciliation.test.ts`:
   - geleerte Adresse und „Festlegung entfernen“ löschen nur den Schlüssel
   - `initialFilter`: „Festlegung entfernen“ bei `null` und alle Ansichten abwählen entfernen den Schlüssel; nie `null`, nie `[]`
-  - `apiKey` erscheint in keiner Antwort, keinem Konflikt, keiner Fehlermeldung und keinem Log
+  - `apiKey` erscheint in keiner Studio-Antwort, keinem Konflikt, keiner Fehlermeldung und keinem Log. Eingabe bestätigt Eignung des Schlüssels für die App-Auslieferung und die konkrete Origin.
+  - Geänderte Ziele gegen `httpsUrl` prüfen. Origin-Wechsel mit altem Schlüssel und Konflikt mit abweichender Ziel-Origin abweisen. Wechsel mit bestätigtem Ersatzschlüssel oder explizitem Entfernen speichern. Beim Entfernen des Ziels auch vorhandenen Schlüssel entfernen.
   - `bus.federalState`, `bus.lifeSituationsRootSearchWord`, `busBb` und unbekannte Nachbarn bleiben erhalten
   - `bus`-Felder unter 5.0.0 → `rejected` (`belowMinAppVersion`)
   - Rechte: Rolle ohne Plugin-Recht → `rejected`; Plugin inaktiv → abgewiesen

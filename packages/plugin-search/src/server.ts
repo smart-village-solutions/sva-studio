@@ -119,21 +119,27 @@ const json = (body: unknown, status = 200): Response =>
       'Referrer-Policy': 'no-referrer',
     },
   });
+
+const handleSearchAvailability = async (
+  host: SearchHost,
+  context: PluginServerHandlerExecutionContext
+): Promise<Response> => {
+  if (context.scope !== 'tenant' || !context.actor.instanceId)
+    return json({ error: 'forbidden' }, 403);
+  try {
+    const { connection } = await loadSearchSource(host, context.actor.instanceId);
+    if (!(await host.contextStamp(context))) return json({ available: false });
+    await checkSearchConnection(connection, host.fetchSearch ?? fetch);
+    return json({ available: true });
+  } catch {
+    return json({ available: false });
+  }
+};
+
 export const createPluginServerHandlers = (
   host: SearchHost
 ): Readonly<Record<string, PluginServerExecutionHandler>> => ({
-  'search.availability': async (context) => {
-    if (context.scope !== 'tenant' || !context.actor.instanceId)
-      return json({ error: 'forbidden' }, 403);
-    try {
-      const { connection } = await loadSearchSource(host, context.actor.instanceId);
-      if (!(await host.contextStamp(context))) return json({ available: false });
-      await checkSearchConnection(connection, host.fetchSearch ?? fetch);
-      return json({ available: true });
-    } catch {
-      return json({ available: false });
-    }
-  },
+  'search.availability': (context) => handleSearchAvailability(host, context),
   'search.query': async (context) => {
     if (context.scope !== 'tenant' || !context.actor.instanceId)
       return json({ error: 'forbidden' }, 403);

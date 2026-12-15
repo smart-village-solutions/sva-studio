@@ -74,7 +74,7 @@ Felder:
 
 ```ts
 chatbotType: z.union([unavailableField,
-  z.object({ state: z.literal('value'), value: z.string() }).strict()]), // Save: z.enum(['viind']).nullable() – an = 'viind', aus = null (Schlüssel entfernen)
+  z.object({ state: z.literal('value'), value: z.string() }).strict()]), // Save aus dem Feldregister: { set: 'viind' } oder { remove: true }
 chatbotSocketUrl: stringField,    // Save: sichere HTTPS-/WSS-Adresse oder entfernen
 chatbotSocketPath: stringField,   // Save: trim
 chatbotCustomerId: stringField,   // Save: trim

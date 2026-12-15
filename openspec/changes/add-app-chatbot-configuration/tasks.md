@@ -13,7 +13,7 @@
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
   - fehlende Werte → `missing`, kein Default; `showAvatar: null` → wie fehlend, kein Write ohne Änderung
   - `chatbotType` fehlend, `null`, `""` → aus; anderer Text → nur lesend, bleibt unverändert; kein Text → `unsupported`
-  - Schalter aus → nur `settings.chatbotType` entfernt, `viind-chatbotSettings` unverändert; Request mit zugleich geänderten Feldern der Verbindungsdatei → abgelehnt
+  - Einschalten sendet `{ set: 'viind' }`. Ausschalten sendet `{ remove: true }`, entfernt nur `settings.chatbotType` und erhält `viind-chatbotSettings`. Beim Ausschalten parallel geänderte Felder der Verbindungsdatei sowie ein nackter String oder `null` als Save-Befehl abweisen.
   - geleerter Text (auch Adresse oder Kundenkennung) → Schlüssel entfernt; Adresse mit unzulässigem Protokoll, Zugangsdaten, Query oder Fragment führt zu `invalid` ohne Write
   - Einschalten mit fehlender Adresse oder Kundenkennung im Bestand → gespeichert, kein Feldfehler
   - `subtitle`, `devtoolsListenAddress`, unbekannte Schlüssel und Nachbarn in `globalSettings` bleiben byte-gleich

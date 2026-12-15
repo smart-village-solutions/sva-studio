@@ -143,7 +143,7 @@ Liegt in einer der beiden Dateien ein Konflikt vor, MUST die Aktion „Abgleich 
 
 ### Requirement: Schalter „Chatbot nutzen“
 
-Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST `settings.chatbotType` auf `viind` setzen, Ausschalten MUST den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder ausblenden; Einschalten im Formular MUST sie sofort zeigen. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen; der Server MUST NOT ihn ändern.
+Die App unterstützt nur viind. Die Seite MUST statt einer Anbieter-Auswahl den Schalter „Chatbot nutzen“ zeigen. Einschalten MUST über das Feld `chatbotType` den Save-Befehl `{ set: 'viind' }` senden und `settings.chatbotType` auf `viind` setzen. Ausschalten MUST `{ remove: true }` senden, den Schlüssel entfernen und `viind-chatbotSettings` unverändert lassen. Ein nackter String oder `null` als Save-Befehl MUST mit `invalid` ohne Write abgelehnt werden. Fehlend, `null` und leer MUST als aus gelten. Bei aus MUST die Seite die Felder ausblenden; Einschalten im Formular MUST sie sofort zeigen. Einen anderen Bestandswert MUST sie schreibgeschützt zeigen; der Server MUST NOT ihn ändern.
 
 #### Scenario: Chatbot aus
 

@@ -11,13 +11,25 @@ Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Do
 
 ### Requirement: Bestandsfelder ziehen in die Modul-Plugins
 
-Mit `add-app-general-configuration` MUST `alternativeLocation` dem Plugin der Seite Allgemein gehören, mit `add-app-design-configuration` `tileTitleLines` dem Plugin der Seite Design. Bis dahin MUST das jeweilige Feld bei `application-workspace` bleiben. Nach dem Umzug MUST `application-workspace.settings.*` das Feld NOT öffnen.
+Mit `add-app-general-configuration` MUST `alternativeLocation` dem Plugin der Seite Allgemein gehören, mit `add-app-design-configuration` `tileTitleLines` dem Plugin der Seite Design. Bis dahin MUST das jeweilige Feld bei `application-workspace` bleiben. Nach dem Umzug MUST `application-workspace.settings.*` das Feld NOT öffnen. Vor jedem Feldumzug MUST die Rollenverantwortung je Mandant für betroffene Bestandsrollen bestätigen, welche Lese- und Schreibrechte am Zielplugin erforderlich sind oder bewusst entfallen. Bestätigte Rechte MUST in der bestehenden Rollenverwaltung zugewiesen und vor der Umstellung geprüft werden. Ungeklärte Zuordnungen MUST den Feldumzug zurückhalten. Aus den bisherigen Rechten MUST NOT automatisch eine neue Modulberechtigung entstehen.
 
 #### Scenario: Nur das alte Recht
 
 - **GIVEN** `alternativeLocation` ist zum Allgemein-Plugin umgezogen und eine Rolle hat nur `application-workspace.settings.update`
 - **WHEN** ein Request `alternativeLocation` ändert
 - **THEN** antwortet der Server mit `rejected`, Grund `forbiddenField`, und schreibt nichts
+
+#### Scenario: Betroffene Bestandsrolle behält bestätigten Zugriff
+
+- **GIVEN** die Rollenverantwortung hat für eine bisherige Leserolle des Felds Lesezugriff im Zielplugin bestätigt und geprüft
+- **WHEN** das Feld umzieht
+- **THEN** bleibt es für die Rolle lesbar und die Rolle erwirbt kein Schreibrecht
+
+#### Scenario: Rollenübergang ungeklärt
+
+- **GIVEN** für eine betroffene Rolle fehlt die Entscheidung zum künftigen Zugriff
+- **WHEN** die Feldumstellung vorbereitet wird
+- **THEN** bleibt der Registereintrag beim bisherigen Plugin
 
 ### Requirement: Abgeleitete Lesefelder
 
@@ -246,7 +258,7 @@ Bearbeitet eine Seite mehrere Dokumente, MUST der Server zur gewählten Variante
 
 ### Requirement: Mindest-App-Version in Folgedokumenten
 
-Für Felder eines Folgedokuments MUST der Bereich der Variante dieses Dokuments zählen, nicht der des Leitdokuments. Ein unversioniertes Folgedokument MUST als „alle App-Versionen“ gelten; ein Feld mit Mindest-App-Version MUST dort bearbeitbar bleiben und „Wirkt erst ab App {{Version}}.“ zeigen.
+Für Felder eines Folgedokuments MUST der Bereich der Variante dieses Dokuments zählen, nicht der des Leitdokuments. Ein der neuesten Leitvariante zugeordnetes unversioniertes Folgedokument MUST für diese Prüfung als „alle App-Versionen“ ohne Bereichsgrenzen gelten. Ein Feld mit Mindest-App-Version MUST dort bearbeitbar bleiben und „Wirkt erst ab App {{Version}}.“ anzeigen.
 
 #### Scenario: Feld ab 4.1.2 im unversionierten Folgedokument
 
@@ -256,7 +268,7 @@ Für Felder eines Folgedokuments MUST der Bereich der Variante dieses Dokuments 
 
 ### Requirement: Speichern über mehrere Dokumente
 
-Der Server MUST alle betroffenen Dokumente vor dem ersten Write auf Konflikte prüfen und bei einem Konflikt keines schreiben. Er MUST nur geänderte Dokumente in fester Reihenfolge schreiben, jedes mit `expectedRevision`. Scheitert ein späterer Write, MUST das Ergebnis den Status je Dokument nennen. Ist ein Write unbestätigt, MUST die Seite „Ausgang ungeklärt“ zeigen und vor einer Wiederholung frisch lesen.
+Der Server MUST alle betroffenen Dokumente vor dem ersten Write auf Konflikte prüfen und bei einem Konflikt keines schreiben. Er MUST nur geänderte Dokumente in fester Reihenfolge schreiben, jedes mit `expectedRevision`. Jeder Write MUST durch Readback bestätigt werden, bevor der Server das nächste Dokument schreibt. Bei einem fehlgeschlagenen oder unbestätigten Write MUST die Schreibfolge enden. Bestätigte Writes MUST erhalten bleiben. Das Ergebnis MUST jedes betroffene Dokument als bestätigt, fehlgeschlagen, unbestätigt oder unbearbeitet ausweisen. Bei einem unbestätigten Write MUST die Seite „Ausgang ungeklärt“ anzeigen. Vor einem erneuten Speichern MUST sie alle betroffenen Dokumente frisch lesen und nur verbleibende Änderungen auf dem neuen Stand abgleichen. Der Server MUST NOT Writes automatisch wiederholen.
 
 #### Scenario: Konflikt in einem Dokument
 
@@ -270,10 +282,18 @@ Der Server MUST alle betroffenen Dokumente vor dem ersten Write auf Konflikte pr
 - **WHEN** der zweite Write fehlschlägt
 - **THEN** nennt das Ergebnis das erste Dokument als gespeichert und das zweite als nicht gespeichert
 
-#### Scenario: Write unbestätigt
+#### Scenario: Erster Write scheitert
 
-- **WHEN** ein Write unbestätigt bleibt
-- **THEN** zeigt die Seite „Ausgang ungeklärt“ und liest vor einer Wiederholung alle Dokumente frisch
+- **GIVEN** zwei Dokumente haben Änderungen
+- **WHEN** der erste Write fehlschlägt
+- **THEN** bleibt der zweite Write aus und das Ergebnis unterscheidet „fehlgeschlagen“ von „unbearbeitet“
+
+#### Scenario: Erster Write unbestätigt
+
+- **GIVEN** zwei Dokumente haben Änderungen
+- **WHEN** der Readback den ersten Write nicht bestätigt
+- **THEN** bleibt der zweite Write aus und die Seite zeigt „Ausgang ungeklärt“
+- **AND** liest alle Dokumente vor einem neuen Speicherauftrag frisch und gleicht nur die verbleibenden Änderungen ab
 
 ### Requirement: Leitdokument fehlt
 
@@ -287,7 +307,7 @@ Fehlt das Leitdokument oder ist es nicht lesbar, MUST die ganze Seite nur den Hi
 
 ### Requirement: Objekt-Schalter lesen und schreiben
 
-Ein Objekt-Schalter MUST `false`, `null` und einen fehlenden Schlüssel als aus, ein Objekt als an mit einzeln projizierten Unterfeldern und `true` als an mit Unterfeldern im Zustand `missing` lesen; andere Typen MUST `unsupported` sein. Änderungen MUST nur `{ set: boolean }` sein. Ausschalten MUST `false` schreiben; gehen bekannte Unterwerte verloren, MUST die Seite vorher fragen und sie nennen.
+Ein Objekt-Schalter MUST `false`, `null` und einen fehlenden Schlüssel als aus, ein Objekt als an mit einzeln projizierten Unterfeldern und `true` als an mit Unterfeldern im Zustand `missing` lesen; andere Typen MUST `unsupported` sein. Die Projektion MUST `false`, `null` und fehlende Werte getrennt erhalten, damit die Seite zustandsabhängige Hilfetexte aus der Modul-Spec zeigen kann. Änderungen MUST nur `{ set: boolean }` sein. Ausschalten MUST `false` schreiben; gehen bekannte Unterwerte verloren, MUST die Seite vorher fragen und sie nennen.
 
 #### Scenario: Ja-Wert im Bestand
 

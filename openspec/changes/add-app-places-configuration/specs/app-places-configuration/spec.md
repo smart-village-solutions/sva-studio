@@ -64,13 +64,13 @@ Die Seite MUST ausschließlich den bestehenden gemeinsamen Abgleich verwenden un
 
 ### Requirement: Schalter, auch ohne gespeicherten Wert
 
-Die Seite MUST beide Werte als Schalter anbieten. Fehlt ein Wert, MUST die Seite den Schalter eingeschaltet und das Badge „Nicht festgelegt“ zeigen, weil die App dann beides anzeigt (siehe `design.md`). Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn. Kehrt ein Schalter in die Ausgangsstellung zurück, MUST die Änderung verworfen werden (Korrektur Review, Carsten, 08.12.2026).
+Die Seite MUST beide Werte als Schalter anbieten. Fehlt ein Wert, MUST die Seite den Schalter eingeschaltet zeigen, ohne Badge, weil die App dann beides anzeigt (siehe `design.md`). Ein fehlender Wert MUST NOT beim Laden oder Speichern ergänzt werden; erst das Umschalten schreibt ihn. Kehrt ein Schalter in die Ausgangsstellung zurück, MUST die Änderung verworfen werden (Korrektur Review, Carsten, 08.12.2026).
 
 #### Scenario: Wert ist nicht gesetzt
 
 - **GIVEN** `settings.showOpeningTimes` fehlt im Bestand
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** ist der Schalter „Status „Geöffnet / Geschlossen“ anzeigen“ eingeschaltet und das Badge „Nicht festgelegt“ sichtbar
+- **THEN** ist der Schalter „Status „Geöffnet / Geschlossen“ anzeigen“ eingeschaltet, ohne Badge
 - **AND** führt Speichern ohne Änderung zu keinem Write
 
 #### Scenario: Zusammenfassen ausschalten

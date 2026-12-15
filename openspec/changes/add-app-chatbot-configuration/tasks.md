@@ -51,7 +51,7 @@
   - fehlender Wert: Feld zeigt das App-Verhalten, Hilfetext „Ohne Angabe gilt: …“; „Festlegung entfernen“ nur bei gesetzten optionalen Texten; kein Zurücksetzen beim Schalter
   - Schalter aus blendet die Felder der Verbindungsdatei aus und verwirft deren ungespeicherte Änderungen
   - eigener Wert (`other`) schreibgeschützt mit Hinweis
-  - keine Pflicht-, Format- oder Längenprüfung, auch beim Einschalten
+  - sonstige Felder bleiben auch beim Einschalten optional. Eine ungültige geänderte Adresse zeigt einen Feldfehler und ist nicht speicherbar
   - Speichern ohne Änderung schreibt nicht
   - Teilerfolg nach Vertrag Entscheidung 11; Konflikt je Datei mit „Abgleich bestätigen“
   - Schreibschutz ohne `.update` („Chatbot ansehen“)

@@ -37,7 +37,7 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Chatbot“**: https
 | 03 · Chatbot aus | Schalter „Chatbot nutzen“ aus, Info „Der Chatbot ist aus. Schalten Sie ihn ein, um die Verbindung einzutragen.“, übrige Felder ausgeblendet |
 | 04 · Ältere Version (App 4.3.0 bis vor 5.0.0) | gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 | 05 · Smartphone | Auswahlfeld „Chatbot-Bereiche“ statt Reitern |
-| 06 · Feldfehler | gilt nicht für den Chatbot: keine Prüfregeln (Entscheidung 9) |
+| 06 · Feldfehler | Geänderte Chatbot-Adresse ist ungültig. Die Seite erklärt die zulässigen Adressen und speichert erst nach Korrektur. |
 
 Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter“ (04).
 

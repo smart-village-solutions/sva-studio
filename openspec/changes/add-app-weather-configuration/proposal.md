@@ -7,7 +7,7 @@ Redakteure können die Wetter-Einstellungen der Smart Village App bisher nur im 
 ## What Changes
 
 - Neue Übersicht **Anwendungen → App → Module** (`/app-configuration/modules`, Kacheln je App-Modul, nach Themen gruppiert) und Wetter-Detailseite dahinter (`/app-configuration/modules/weather`), gestaltet nach der Figma-Seite **„App · Wetter“** in „Designsystem SVA Studio“ und nach dem Live-Muster der Moduleinstellungen im Abfallkalender.
-- Unwetterwarnungen: `globalSettings.settings.weather.showAlerts` als Schalter mit Zustand „nicht festgelegt“; wirkt erst ab App 4.0.2.
+- Unwetterwarnungen: `globalSettings.settings.weather.showAlerts` als Schalter; wirkt erst ab App 4.0.2.
 - Wassertemperatur: `settings.waterTemperature.serverUrl` (nur `https://`, ohne Zugangsdaten in der URL) und `settings.waterTemperature.authSecret`; wirken ab App 3.0.0.
 - Neue Feldart **Geheimnis** im gemeinsamen Vertrag: Der Wert wird nie an den Browser ausgeliefert; das Studio zeigt nur „Hinterlegt“ oder „Nicht hinterlegt“ und bietet Ersetzen und Entfernen an.
 - Info-Hinweis „Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)“ mit dem Satz, dass sie im Mainserver gepflegt wird; kein Link.

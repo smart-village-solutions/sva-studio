@@ -25,6 +25,8 @@ vi.mock('@sva/auth-runtime/server', () => ({
   listActiveInstanceIdsForWorker: listActiveInstanceIdsForWorkerMock,
   readAppTranslationsLocalReadiness: vi.fn(),
   reconcileAppTranslationServiceBinding: vi.fn(),
+  canSynchronizeAppTranslationNews: vi.fn(() => false),
+  synchronizeAppTranslationNews: vi.fn(async () => true),
   runCatalogTranslation: vi.fn(),
   resolveInstanceKeycloakProjectionTenant: vi.fn(),
 }));
@@ -265,6 +267,13 @@ describe('plugin operation runtime registration', () => {
       provision,
       expect.any(Function)
     );
+    expect(auth.synchronizeAppTranslationNews).not.toHaveBeenCalled();
+    vi.mocked(auth.canSynchronizeAppTranslationNews).mockImplementation(
+      (instanceId) => instanceId === 'demo'
+    );
+    const demoProvision = { ...provision, job: { ...provision.job, instanceId: 'demo' } };
+    await handlers[jobTypeId]!.handler(demoProvision);
+    expect(auth.synchronizeAppTranslationNews).toHaveBeenCalledExactlyOnceWith(demoProvision);
     expect(handlers[jobTypeId]?.executionLane).toBe('default');
     await handlers[catalogJobType.jobTypeId]!.handler(ctx);
     expect(auth.runCatalogTranslation).toHaveBeenCalledWith(ctx);

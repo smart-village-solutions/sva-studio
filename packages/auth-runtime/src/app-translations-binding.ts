@@ -21,7 +21,11 @@ import {
   resolveTranslationProviders,
 } from './app-translations-providers.js';
 import { readSsfTranslationConfig, verifySsfTranslationLocales } from './app-translations-ssf.js';
-import { readBoundedJson } from './app-translations-binding-response.js';
+import {
+  fetchBindingResponse,
+  MainserverIdentityUnavailableError,
+  readBoundedJson,
+} from './app-translations-binding-response.js';
 import {
   appTranslationLanguageNames,
   languageNamesMatch,
@@ -113,14 +117,14 @@ const requestServiceSetup = async (
   context: StudioJobExecutionHandlerContext,
   url: string,
   studioUrl: string,
+  expectedHostname: string,
   newsPolicy?: {
     readonly newsEnabled: boolean;
     readonly locales: readonly string[];
     readonly languageNames: Readonly<Record<string, string>>;
     readonly generation: number;
     readonly serviceSubject: string;
-  },
-  expectedHostname = new URL(studioUrl).host
+  }
 ): Promise<Response> => {
   const tokenUrl = await readOAuthTokenUrl(connection.publicConfig.oauthTokenUrl);
   const signal = context.abortSignal
@@ -131,7 +135,7 @@ const requestServiceSetup = async (
     signal.throwIfAborted();
     const { credentials, organizationId, stillAllowed } =
       await selectAppTranslationSetupCredentials(connection.instanceId, context, attempted);
-    const tokenResponse = await fetch(tokenUrl, {
+    const tokenResponse = await fetchBindingResponse(tokenUrl, {
       method: 'POST',
       redirect: 'error',
       signal,
@@ -158,7 +162,7 @@ const requestServiceSetup = async (
     if (!(await stillAllowed())) {
       throw setupPermissionChanged(organizationId);
     }
-    const response = await fetch(url, {
+    const response = await fetchBindingResponse(url, {
       method: 'POST',
       redirect: 'error',
       signal,
@@ -171,7 +175,7 @@ const requestServiceSetup = async (
     });
     // Only a definitive permission denial permits trying another existing identity.
     if (response.status !== 403 || !organizationId) return response;
-    await response.body?.cancel();
+    await response.body?.cancel().catch(() => undefined);
     attempted.push(organizationId);
   }
 };
@@ -192,6 +196,15 @@ const readNewsLocales = async (instanceId: string): Promise<string[]> => {
   const pilotLocales = pilot ? await verifySsfTranslationLocales(pilot) : [];
   return [...new Set([...selection.setup.selectedLocales, ...pilotLocales])].sort();
 };
+
+const isStudioDevDemo = (instanceId: string | null | undefined): boolean =>
+  process.env.SVA_DEPLOYMENT_ENVIRONMENT === 'development' &&
+  process.env.SVA_PUBLIC_BASE_URL === 'https://studio-dev.smart-village.app' &&
+  instanceId === 'demo';
+
+export const canSynchronizeAppTranslationNews = (instanceId: string | null | undefined): boolean =>
+  ['staging', 'production'].includes(process.env.SVA_DEPLOYMENT_ENVIRONMENT ?? '') ||
+  isStudioDevDemo(instanceId);
 
 export const synchronizeAppTranslationNews = async (
   context: StudioJobExecutionHandlerContext
@@ -222,8 +235,8 @@ export const synchronizeAppTranslationNews = async (
     context,
     url,
     studioUrl,
-    { newsEnabled, locales, languageNames, generation, serviceSubject: binding.data.subject },
-    scope.primary_hostname
+    scope.primary_hostname,
+    { newsEnabled, locales, languageNames, generation, serviceSubject: binding.data.subject }
   );
   const result = newsSetupSchema.parse(await readBoundedJson(response, 20000));
   if (
@@ -260,15 +273,18 @@ export const reconcileAppTranslationServiceBinding = async (
   )
     return false;
   const reportResult = reportBindingResult(reportFailure);
+  let isDevDemoScope = false;
   try {
     const connection = await loadDefaultExternalInterfaceRecord(instanceId, 'sva_mainserver');
     if (!connection?.enabled || typeof connection.publicConfig.graphqlBaseUrl !== 'string')
       return false;
     const scope = await readActiveScope(connection, context);
     if (!scope) return reportResult('scope_changed');
+    isDevDemoScope =
+      isStudioDevDemo(instanceId) && scope.primary_hostname === 'demo.studio-dev.smart-village.app';
     const url = await resolveIdentityUrl(connection.publicConfig.graphqlBaseUrl);
     if (!url) return reportResult('identity_url_invalid');
-    let response = await fetch(url, {
+    let response = await fetchBindingResponse(url, {
       redirect: 'error',
       signal: AbortSignal.timeout(12000),
       headers: { Accept: 'application/json' },
@@ -277,19 +293,35 @@ export const reconcileAppTranslationServiceBinding = async (
       [404, 503].includes(response.status) &&
       connection.publicConfig.translationService === undefined
     ) {
-      await response.body?.cancel();
+      const demoDiscoveryUnavailable = response.status === 503 && isDevDemoScope;
+      await response.body?.cancel().catch(() => undefined);
       response = await requestServiceSetup(
         connection,
         context,
         url,
-        `https://${scope.primary_hostname}${translationPath}`
+        isDevDemoScope
+          ? `https://studio-dev.smart-village.app${translationPath}`
+          : `https://${scope.primary_hostname}${translationPath}`,
+        scope.primary_hostname
       );
+      // A regular setup cannot replace the existing Staging destination.
+      // Retry discovery so the managed handover can confirm the old identity first.
+      if (demoDiscoveryUnavailable && response.status === 409) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new MainserverIdentityUnavailableError();
+      }
     }
     const identity = identitySchema.parse(await readBoundedJson(response));
     const destinations = [`https://${scope.primary_hostname}${translationPath}`];
     const publicBase = httpsUrl.safeParse(process.env.SVA_PUBLIC_BASE_URL);
     if (publicBase.success) destinations.push(new URL(translationPath, publicBase.data).toString());
-    if (identity.instanceId !== instanceId || !destinations.includes(identity.studioUrl))
+    const transfersDemoFromStaging =
+      isDevDemoScope &&
+      identity.studioUrl === `https://studio-staging.smart-village.app${translationPath}`;
+    if (
+      identity.instanceId !== instanceId ||
+      (!destinations.includes(identity.studioUrl) && !transfersDemoFromStaging)
+    )
       return reportResult('identity_destination_mismatch');
     if (!(await normalizePublicUpstreamUrl(identity.binding.issuer)))
       return reportResult('issuer_invalid');
@@ -312,6 +344,12 @@ export const reconcileAppTranslationServiceBinding = async (
       })
     );
   } catch (error) {
+    if (
+      isDevDemoScope &&
+      !context.abortSignal?.aborted &&
+      error instanceof MainserverIdentityUnavailableError
+    )
+      return reportResult('mainserver_identity_unavailable');
     return reportResult(readBindingFailureReason(error));
   }
 };

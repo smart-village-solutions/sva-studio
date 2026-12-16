@@ -8,6 +8,7 @@ export type AppTranslationsLocalRuntime = {
     context: PluginJobHandlerContext,
     reportFailure: (reasonCode: string) => void
   ) => Promise<boolean>;
+  readonly canSynchronizeNews?: (instanceId: string) => boolean;
   readonly synchronizeNews?: (context: PluginJobHandlerContext) => Promise<boolean>;
   readonly readLocalReadiness: (instanceId: string) => Promise<{
     readonly schemaReady: boolean;
@@ -64,6 +65,8 @@ const confirmNewsPolicy = async (
 ): Promise<boolean> => {
   try {
     if (isSetupError(reasonCode)) throw new Error(reasonCode);
+    if (synchronize && reconciled === false && reasonCode === 'mainserver_identity_unavailable')
+      throw new Error(reasonCode);
     if (isPersonalSetup(context) && context.tenantLifecycle?.operation === 'reactivate') {
       return await confirmPersonalReactivationPolicy(synchronize, context, reconciled);
     }
@@ -123,7 +126,9 @@ export const createPluginJobExecutionHandlers = (
     await context.throwIfCancellationRequested();
     const status = await runtime.readLocalReadiness(context.job.instanceId);
     const serviceConfigured = await confirmNewsPolicy(
-      runtime.synchronizeNews,
+      runtime.canSynchronizeNews?.(context.job.instanceId) === false
+        ? undefined
+        : runtime.synchronizeNews,
       context,
       reconciled,
       status.serviceConfigured,

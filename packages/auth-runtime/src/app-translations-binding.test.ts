@@ -37,6 +37,7 @@ vi.mock('./upstream-url-validation.js', () => ({ normalizePublicUpstreamUrl: sta
 import { Client } from 'pg';
 import type { StudioJobExecutionHandlerContext } from './plugin-operations/types.js';
 import {
+  canSynchronizeAppTranslationNews,
   reconcileAppTranslationServiceBinding,
   readAppTranslationServiceBinding,
   synchronizeAppTranslationNews,
@@ -159,6 +160,213 @@ it.each([
     expect(reportFailure).toHaveBeenCalledExactlyOnceWith('binding_mismatch');
   expect(state.save).not.toHaveBeenCalled();
 });
+it('accepts the former Studio Staging identity only for the Demo transfer to Studio Dev', async () => {
+  vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', 'development');
+  vi.stubEnv('SVA_PUBLIC_BASE_URL', 'https://studio-dev.smart-village.app');
+  state.query.mockResolvedValue({
+    rows: [
+      {
+        primary_hostname: 'demo.studio-dev.smart-village.app',
+        generation: '1',
+        assignment_revision: '123',
+      },
+    ],
+  });
+  const demo = { ...context(), job: { ...context().job, instanceId: 'demo' } };
+  connection.instanceId = 'demo';
+  fetcher.mockImplementation(async () =>
+    Response.json({
+      ...metadata(),
+      instanceId: 'demo',
+      studioUrl: 'https://studio-staging.smart-village.app/api/v1/app-translations/translate',
+    })
+  );
+  expect(await reconcileAppTranslationServiceBinding(demo)).toBe(true);
+  vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', 'staging');
+  expect(await reconcileAppTranslationServiceBinding(demo)).toBe(false);
+});
+
+const interruptedResponseBody = () =>
+  new ReadableStream({
+    start(controller) {
+      controller.error(new TypeError('terminated'));
+    },
+  });
+
+const configureDemoBinding = () => {
+  const devGateway = 'https://studio-dev.smart-village.app/api/v1/app-translations/translate';
+  vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', 'development');
+  vi.stubEnv('SVA_PUBLIC_BASE_URL', 'https://studio-dev.smart-village.app');
+  const job = context();
+  Object.assign(job.job, { instanceId: 'demo' });
+  Object.assign(job.tenantLifecycle!, { operation: 'reconcile' });
+  connection.instanceId = 'demo';
+  const identity = { ...metadata(), instanceId: 'demo', studioUrl: devGateway };
+  state.query.mockImplementation(async (sql: string) => ({
+    rows: sql.includes('organization_mainserver_credentials')
+      ? [{ organization_id: 'technical-org' }]
+      : [
+          {
+            primary_hostname: 'demo.studio-dev.smart-village.app',
+            generation: '1',
+            assignment_revision: '123',
+          },
+        ],
+  }));
+  state.credentials.mockResolvedValue({
+    status: 'ok',
+    source: 'organization',
+    credentials: { apiKey: 'technical-client', apiSecret: 'technical-secret' },
+  });
+  state.save.mockImplementation(async () => {
+    connection.publicConfig.translationService = binding;
+    return true;
+  });
+  const stagingIdentity = {
+    ...identity,
+    studioUrl: 'https://studio-staging.smart-village.app/api/v1/app-translations/translate',
+  };
+  return { job, identity, stagingIdentity };
+};
+
+it.each([
+  { discoveryStatus: 200, setupStatus: null },
+  { discoveryStatus: 404, setupStatus: 200 },
+  { discoveryStatus: 503, setupStatus: 200 },
+  { discoveryStatus: 503, setupStatus: 409 },
+])(
+  'confirms the first Demo Dev policy with discovery $discoveryStatus and setup $setupStatus',
+  async ({ discoveryStatus, setupStatus }) => {
+    const { job, identity, stagingIdentity } = configureDemoBinding();
+    fetcher.mockResolvedValueOnce(
+      discoveryStatus === 200
+        ? Response.json(stagingIdentity)
+        : new Response(setupStatus === 409 ? interruptedResponseBody() : null, {
+            status: discoveryStatus,
+          })
+    );
+    if (setupStatus !== null) {
+      fetcher
+        .mockResolvedValueOnce(Response.json({ access_token: 'setup-token' }))
+        .mockResolvedValueOnce(
+          setupStatus === 200
+            ? Response.json(identity)
+            : Response.json(
+                { error: 'mainserver_translation_setup_conflict' },
+                { status: setupStatus }
+              )
+        );
+    }
+    if (setupStatus === 409) {
+      const reportFailure = vi.fn();
+      await expect(reconcileAppTranslationServiceBinding(job, reportFailure)).resolves.toBe(false);
+      expect(reportFailure).toHaveBeenCalledExactlyOnceWith('mainserver_identity_unavailable');
+      expect(state.save).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      fetcher.mockResolvedValueOnce(Response.json(stagingIdentity));
+    }
+    const firstPolicy = {
+      newsEnabled: false,
+      locales: [],
+      languageNames: { de: 'Deutsch' },
+      generation: 1,
+    };
+    fetcher
+      .mockResolvedValueOnce(Response.json({ access_token: 'policy-token' }))
+      .mockResolvedValueOnce(Response.json({ ...identity, ...firstPolicy }));
+
+    await expect(reconcileAppTranslationServiceBinding(job)).resolves.toBe(true);
+    await expect(synchronizeAppTranslationNews(job)).resolves.toBe(true);
+
+    const mainserverWrites = fetcher.mock.calls
+      .filter(([url, request]) => url.endsWith('/service_identity') && request.method === 'POST')
+      .map(([, request]) => JSON.parse(request.body));
+    const destination = { instanceId: 'demo', studioUrl: identity.studioUrl };
+    expect(mainserverWrites).toEqual([
+      ...(discoveryStatus === 200 ? [] : [destination]),
+      { ...destination, ...firstPolicy, serviceSubject: binding.subject },
+    ]);
+  }
+);
+
+it.each([
+  { step: 'discovery', failure: 502, retryable: true },
+  { step: 'discovery', failure: new TypeError('fetch failed'), retryable: true },
+  { step: 'oauth', failure: 500, retryable: true },
+  { step: 'oauth', failure: new DOMException('Timed out', 'TimeoutError'), retryable: true },
+  { step: 'setup', failure: 503, retryable: true },
+  { step: 'setup', failure: new TypeError('fetch failed'), retryable: true },
+  { step: 'oauth', failure: 401, retryable: false },
+])(
+  'classifies a $step failure ($failure) during the first Demo Dev reconcile',
+  async ({ step, failure, retryable }) => {
+    const { job, identity, stagingIdentity } = configureDemoBinding();
+    const reportFailure = vi.fn();
+    if (step !== 'discovery') fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    if (step === 'setup')
+      fetcher.mockResolvedValueOnce(Response.json({ access_token: 'setup-token' }));
+    if (typeof failure === 'number')
+      fetcher.mockResolvedValueOnce(new Response(null, { status: failure }));
+    else fetcher.mockRejectedValueOnce(failure);
+
+    await expect(reconcileAppTranslationServiceBinding(job, reportFailure)).resolves.toBe(false);
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith(
+      retryable ? 'mainserver_identity_unavailable' : 'identity_reconcile_failed'
+    );
+    expect(state.save).not.toHaveBeenCalled();
+    if (!retryable) return;
+
+    fetcher
+      .mockResolvedValueOnce(Response.json(stagingIdentity))
+      .mockResolvedValueOnce(Response.json({ access_token: 'policy-token' }))
+      .mockResolvedValueOnce(
+        Response.json({
+          ...identity,
+          newsEnabled: false,
+          locales: [],
+          languageNames: { de: 'Deutsch' },
+          generation: 1,
+        })
+      );
+    await expect(reconcileAppTranslationServiceBinding(job)).resolves.toBe(true);
+    await expect(synchronizeAppTranslationNews(job)).resolves.toBe(true);
+  }
+);
+
+it('retries Demo discovery when the identity response stream is interrupted', async () => {
+  const { job } = configureDemoBinding();
+  const reportFailure = vi.fn();
+  fetcher.mockResolvedValueOnce(new Response(interruptedResponseBody()));
+
+  await expect(reconcileAppTranslationServiceBinding(job, reportFailure)).resolves.toBe(false);
+  expect(reportFailure).toHaveBeenCalledExactlyOnceWith('mainserver_identity_unavailable');
+  expect(state.save).not.toHaveBeenCalled();
+});
+
+it('does not classify a cancelled Demo job as a temporary Mainserver failure', async () => {
+  const { job } = configureDemoBinding();
+  const controller = new AbortController();
+  const reportFailure = vi.fn();
+  fetcher.mockImplementationOnce(async () => {
+    controller.abort();
+    throw controller.signal.reason;
+  });
+
+  await expect(
+    reconcileAppTranslationServiceBinding({ ...job, abortSignal: controller.signal }, reportFailure)
+  ).resolves.toBe(false);
+  expect(reportFailure).toHaveBeenCalledExactlyOnceWith('identity_reconcile_failed');
+  expect(state.save).not.toHaveBeenCalled();
+});
+
+it('enables the language write in deployed Studio Dev only for Demo', () => {
+  vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', 'development');
+  expect(canSynchronizeAppTranslationNews('demo')).toBe(false);
+  vi.stubEnv('SVA_PUBLIC_BASE_URL', 'https://studio-dev.smart-village.app');
+  expect(canSynchronizeAppTranslationNews('demo')).toBe(true);
+  expect(canSynchronizeAppTranslationNews('de-town')).toBe(false);
+});
+
 it('does not fetch for disabled, absent or inactive assignments', async () => {
   connection.enabled = false;
   expect(await reconcileAppTranslationServiceBinding(context())).toBe(false);
@@ -573,6 +781,7 @@ it.each(['provision', 'reconcile', 'reactivate'])(
   async (operation) => {
     const denied = new Response('forbidden', { status: 403 });
     const cancel = vi.spyOn(denied.body!, 'cancel');
+    if (operation === 'reconcile') cancel.mockRejectedValueOnce(new TypeError('terminated'));
     prepareMultipleSetupCredentials([
       Response.json({ access_token: 'restricted-token' }),
       denied,

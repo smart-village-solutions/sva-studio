@@ -11,7 +11,7 @@ import {
   APP_TRANSLATIONS_LIFECYCLE_JOB,
   APP_TRANSLATIONS_CATALOG_JOB,
 } from './descriptor.js';
-import { createPluginJobExecutionHandlers } from './server.js';
+import { createPluginJobExecutionHandlers, type AppTranslationsLocalRuntime } from './server.js';
 import type { PluginJobHandlerContext, PluginManifest } from '@sva/plugin-sdk';
 
 const context = (operation: string, personal = false) =>
@@ -234,6 +234,34 @@ describe('local multilingual module', () => {
       cause: { retry: { kind: 'retryable' } },
     });
     expect(synchronizeNews).not.toHaveBeenCalled();
+  });
+
+  it('retries temporary identity failures before the first local binding is stored', async () => {
+    const synchronizeNews = vi.fn().mockResolvedValue(true);
+    const reconcileServiceBinding = vi
+      .fn<AppTranslationsLocalRuntime['reconcileServiceBinding']>()
+      .mockImplementationOnce(async (_, reportFailure) => {
+        reportFailure('mainserver_identity_unavailable');
+        return false;
+      })
+      .mockResolvedValueOnce(true);
+    const handler = createPluginJobExecutionHandlers({
+      reconcileServiceBinding,
+      synchronizeNews,
+      readLocalReadiness: vi.fn().mockResolvedValue({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: false,
+      }),
+    })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+    const reconcile = context('reconcile');
+    await expect(handler(reconcile)).rejects.toMatchObject({
+      cause: { reasonCode: 'mainserver_identity_unavailable', retry: { kind: 'retryable' } },
+    });
+    expect(synchronizeNews).not.toHaveBeenCalled();
+
+    await handler(reconcile);
+    expect(synchronizeNews).toHaveBeenCalledExactlyOnceWith(reconcile);
   });
 
   it('preserves the binding rejection reason in job error details', async () => {

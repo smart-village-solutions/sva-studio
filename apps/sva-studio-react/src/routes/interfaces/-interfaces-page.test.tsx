@@ -821,9 +821,14 @@ describe('InterfacesPage', () => {
   });
 
   it('deletes non-mainserver interfaces through the destructive confirm dialog', async () => {
+    let finishRefresh!: (value: ReturnType<typeof createListResponse>) => void;
     state.listInterfaces
       .mockResolvedValueOnce(createListResponse([mainserverEntry, s3Entry]))
-      .mockResolvedValueOnce(createListResponse([mainserverEntry]));
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishRefresh = resolve;
+        })
+      );
     state.deleteInterface.mockResolvedValue({ deleted: true });
 
     render(
@@ -841,6 +846,12 @@ describe('InterfacesPage', () => {
     expect(s3Row).toBeTruthy();
     fireEvent.click(within(s3Row!).getByRole('button', { name: 'Löschen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
+
+    await waitFor(() => expect(state.listInterfaces).toHaveBeenCalledTimes(2));
+    expect(interfacesTable.isConnected).toBe(true);
+    expect(s3Row?.isConnected).toBe(false);
+    expect(screen.queryByText('Schnittstellen werden geladen ...')).toBeNull();
+    finishRefresh(createListResponse([mainserverEntry]));
 
     await waitFor(() => {
       expect(state.deleteInterface).toHaveBeenCalledWith({
@@ -870,6 +881,8 @@ describe('InterfacesPage', () => {
 
     const interfacesTable = screen.getByRole('table', { name: 'Schnittstellen der Instanz' });
     const s3Row = within(interfacesTable).getByRole('cell', { name: 'Uploads' }).closest('tr');
+    fireEvent.click(within(s3Row!).getByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.getByText('Schnittstelle bearbeiten')).toBeTruthy();
     fireEvent.click(within(s3Row!).getByRole('button', { name: 'Löschen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
 
@@ -881,9 +894,14 @@ describe('InterfacesPage', () => {
           'Die Schnittstelle wurde gelöscht, die Liste konnte aber nicht aktualisiert werden. Bitte neu laden.'
         )
       ).toBeTruthy();
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Neu laden' }));
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Neue Schnittstelle' })
+      );
     });
     expect(screen.queryByRole('cell', { name: 'Uploads' })).toBeNull();
+    expect(screen.getByRole('table', { name: 'Schnittstellen der Instanz' })).toBe(interfacesTable);
+    expect(within(interfacesTable).getByRole('row', { name: /SVA Mainserver/ })).toBeTruthy();
+    expect(screen.queryByText('Schnittstelle bearbeiten')).toBeNull();
     expect(screen.queryByText('Die Schnittstelle konnte nicht gelöscht werden.')).toBeNull();
   });
 

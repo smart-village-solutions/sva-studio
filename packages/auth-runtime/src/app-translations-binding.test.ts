@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   providerStatus: vi.fn(),
   permissions: vi.fn(),
   authorize: vi.fn(),
+  roles: vi.fn(),
 }));
 vi.mock('@sva/iam-core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/iam-core')>()),
@@ -15,6 +16,9 @@ vi.mock('@sva/iam-core', async (importOriginal) => ({
 }));
 vi.mock('./iam-authorization/permission-store.queries.js', () => ({
   loadPermissionsWithClient: state.permissions,
+}));
+vi.mock('./effective-session-roles.js', () => ({
+  loadPersistedEffectiveRoleNames: state.roles,
 }));
 vi.mock('./mainserver-effective-credentials.js', () => ({
   readEffectiveSvaMainserverCredentialsWithStatus: state.credentials,
@@ -37,6 +41,7 @@ import {
   readAppTranslationServiceBinding,
   synchronizeAppTranslationNews,
 } from './app-translations-binding.js';
+import { assertPersonalAppTranslationReactivationAllowed } from './app-translations-setup-credentials.js';
 const context = () =>
   ({
     job: { id: '11111111-1111-4111-8111-111111111111', instanceId: 'de-town' },
@@ -395,7 +400,7 @@ const prepareSetup = () => {
     .mockResolvedValueOnce(Response.json(metadata()));
 };
 
-const preparePersonalSetup = () => {
+const preparePersonalSetup = (operation: 'reconcile' | 'reactivate' = 'reconcile') => {
   prepareSetup();
   state.credentials.mockResolvedValue({
     status: 'ok',
@@ -403,46 +408,50 @@ const preparePersonalSetup = () => {
     credentials: { apiKey: 'personal-client', apiSecret: 'personal-secret' },
   });
   state.authorize.mockReturnValue({ allowed: true });
+  state.roles.mockResolvedValue(['system_admin']);
   const job = context();
   Object.assign(job.job, {
     actorAccountId: 'tenant-admin',
     inputPayload: { usePersonalMainserverCredentials: true },
   });
-  Object.assign(job.tenantLifecycle!, { operation: 'reconcile' });
+  Object.assign(job.tenantLifecycle!, { operation });
   return job;
 };
 
-it('uses the initiating administrator for setup and policy sync without an organization', async () => {
-  const job = preparePersonalSetup();
-  expect(await reconcileAppTranslationServiceBinding(job)).toBe(true);
-  expect(fetcher.mock.calls[1][1].body.get('client_id')).toBe('personal-client');
-  expect(fetcher.mock.calls[2][1].headers.Authorization).toBe('Bearer setup-token');
+it.each(['reconcile', 'reactivate'] as const)(
+  'uses the initiating administrator for %s without an organization',
+  async (operation) => {
+    const job = preparePersonalSetup(operation);
+    expect(await reconcileAppTranslationServiceBinding(job)).toBe(true);
+    expect(fetcher.mock.calls[1][1].body.get('client_id')).toBe('personal-client');
+    expect(fetcher.mock.calls[2][1].headers.Authorization).toBe('Bearer setup-token');
 
-  connection.publicConfig.translationService = binding;
-  state.providerStatus.mockReturnValue({ ready: true, selectedLocales: ['en'] });
-  fetcher
-    .mockResolvedValueOnce(Response.json({ access_token: 'personal-policy-token' }))
-    .mockResolvedValueOnce(
-      Response.json({
-        ...metadata(),
-        studioUrl: 'https://studio.example/api/v1/app-translations/translate',
-        generation: 1,
-        newsEnabled: true,
-        locales: ['en'],
-        languageNames: { de: 'Deutsch', en: 'English' },
-      })
-    );
-  await expect(synchronizeAppTranslationNews(job)).resolves.toBe(true);
-  expect(fetcher.mock.calls[4][1].headers.Authorization).toBe('Bearer personal-policy-token');
-  expect(state.credentials.mock.calls).toEqual([
-    [{ instanceId: 'de-town', keycloakSubject: 'tenant-admin', actingPrincipalType: 'user' }],
-    [{ instanceId: 'de-town', keycloakSubject: 'tenant-admin', actingPrincipalType: 'user' }],
-  ]);
-  expect(state.permissions).toHaveBeenCalledTimes(4);
-  expect(
-    state.query.mock.calls.some(([sql]) => sql.includes('organization_mainserver_credentials'))
-  ).toBe(false);
-});
+    connection.publicConfig.translationService = binding;
+    state.providerStatus.mockReturnValue({ ready: true, selectedLocales: ['en'] });
+    fetcher
+      .mockResolvedValueOnce(Response.json({ access_token: 'personal-policy-token' }))
+      .mockResolvedValueOnce(
+        Response.json({
+          ...metadata(),
+          studioUrl: 'https://studio.example/api/v1/app-translations/translate',
+          generation: 1,
+          newsEnabled: true,
+          locales: ['en'],
+          languageNames: { de: 'Deutsch', en: 'English' },
+        })
+      );
+    await expect(synchronizeAppTranslationNews(job)).resolves.toBe(true);
+    expect(fetcher.mock.calls[4][1].headers.Authorization).toBe('Bearer personal-policy-token');
+    expect(state.credentials.mock.calls).toEqual([
+      [{ instanceId: 'de-town', keycloakSubject: 'tenant-admin', actingPrincipalType: 'user' }],
+      [{ instanceId: 'de-town', keycloakSubject: 'tenant-admin', actingPrincipalType: 'user' }],
+    ]);
+    expect(state.permissions).toHaveBeenCalledTimes(4);
+    expect(
+      state.query.mock.calls.some(([sql]) => sql.includes('organization_mainserver_credentials'))
+    ).toBe(false);
+  }
+);
 
 it('does not send a setup request when the personal actor loses access during OAuth', async () => {
   const job = preparePersonalSetup();
@@ -450,6 +459,61 @@ it('does not send a setup request when the personal actor loses access during OA
   expect(await reconcileAppTranslationServiceBinding(job)).toBe(false);
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(state.save).not.toHaveBeenCalled();
+});
+
+it('does not reactivate when the personal actor loses the admin role during OAuth', async () => {
+  const job = preparePersonalSetup('reactivate');
+  state.roles.mockResolvedValueOnce(['system_admin']).mockResolvedValueOnce(['editor']);
+  const reportFailure = vi.fn();
+  expect(await reconcileAppTranslationServiceBinding(job, reportFailure)).toBe(false);
+  expect(reportFailure).toHaveBeenCalledWith('mainserver_setup_actor_forbidden');
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(state.save).not.toHaveBeenCalled();
+});
+
+it('rejects a revoked reactivation actor even without a Mainserver connection', async () => {
+  const job = preparePersonalSetup('reactivate');
+  state.load.mockResolvedValue(null);
+  state.roles.mockResolvedValueOnce(['system_admin']).mockResolvedValueOnce(['editor']);
+
+  await expect(assertPersonalAppTranslationReactivationAllowed(job.job)).resolves.toBeUndefined();
+  const scopedClient = { query: vi.fn().mockResolvedValue({ rows: [{}] }) };
+  await expect(
+    assertPersonalAppTranslationReactivationAllowed(job.job, scopedClient)
+  ).rejects.toMatchObject({
+    cause: { category: 'permanent', code: 'mainserver_setup_actor_forbidden' },
+  });
+  expect(scopedClient.query).toHaveBeenCalledOnce();
+  expect(state.credentials).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it.each(['identity_provider_unavailable', 'database_unavailable'] as const)(
+  'reports %s separately from missing setup credentials',
+  async (status) => {
+    const job = preparePersonalSetup('reactivate');
+    if (status === 'database_unavailable') Object.assign(job.job, { inputPayload: {} });
+    state.credentials.mockResolvedValue({ status });
+    const reportFailure = vi.fn();
+
+    expect(await reconcileAppTranslationServiceBinding(job, reportFailure)).toBe(false);
+    expect(reportFailure).toHaveBeenCalledWith('mainserver_setup_credentials_unavailable');
+    expect(fetcher).toHaveBeenCalledOnce();
+  }
+);
+
+it('reports an unavailable organization lookup as retryable setup availability', async () => {
+  prepareSetup();
+  const defaultQuery = state.query.getMockImplementation()!;
+  state.query.mockImplementation((sql, values) => {
+    if (sql.includes('organization_mainserver_credentials')) throw new Error('unavailable');
+    return defaultQuery(sql, values);
+  });
+  const reportFailure = vi.fn();
+
+  expect(await reconcileAppTranslationServiceBinding(context(), reportFailure)).toBe(false);
+  expect(reportFailure).toHaveBeenCalledWith('mainserver_setup_credentials_unavailable');
+  expect(state.credentials).not.toHaveBeenCalled();
 });
 
 it('does not resolve personal credentials for an actor absent from the target instance', async () => {

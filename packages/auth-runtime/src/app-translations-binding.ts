@@ -12,7 +12,10 @@ import { z } from 'zod';
 import type { StudioJobExecutionHandlerContext } from './plugin-operations/types.js';
 import { withIamAppDb } from './db.js';
 import { normalizePublicUpstreamUrl } from './upstream-url-validation.js';
-import { selectAppTranslationSetupCredentials } from './app-translations-setup-credentials.js';
+import {
+  AppTranslationSetupError,
+  selectAppTranslationSetupCredentials,
+} from './app-translations-setup-credentials.js';
 import {
   loadTranslationProviderRecords,
   resolveTranslationProviders,
@@ -92,6 +95,19 @@ export const readAppTranslationServiceBinding = async (instanceId: string): Prom
   );
 };
 
+const setupPermissionChanged = (organizationId: string | undefined): Error =>
+  organizationId
+    ? new Error('mainserver_setup_scope_changed')
+    : new AppTranslationSetupError('mainserver_setup_actor_forbidden');
+
+const readOAuthTokenUrl = async (value: unknown): Promise<string> => {
+  if (typeof value !== 'string')
+    throw new AppTranslationSetupError('mainserver_setup_credentials_missing');
+  const url = await normalizePublicUpstreamUrl(value);
+  if (!url) throw new AppTranslationSetupError('mainserver_setup_credentials_unavailable');
+  return url;
+};
+
 const requestServiceSetup = async (
   connection: ExternalInterfaceRecord,
   context: StudioJobExecutionHandlerContext,
@@ -106,10 +122,7 @@ const requestServiceSetup = async (
   },
   expectedHostname = new URL(studioUrl).host
 ): Promise<Response> => {
-  if (typeof connection.publicConfig.oauthTokenUrl !== 'string')
-    throw new Error('mainserver_setup_credentials_missing');
-  const tokenUrl = await normalizePublicUpstreamUrl(connection.publicConfig.oauthTokenUrl);
-  if (!tokenUrl) throw new Error('mainserver_setup_credentials_missing');
+  const tokenUrl = await readOAuthTokenUrl(connection.publicConfig.oauthTokenUrl);
   const signal = context.abortSignal
     ? AbortSignal.any([context.abortSignal, AbortSignal.timeout(35000)])
     : AbortSignal.timeout(35000);
@@ -142,7 +155,9 @@ const requestServiceSetup = async (
     const currentScope = await readActiveScope(connection, context);
     if (!currentScope || currentScope.primary_hostname !== expectedHostname)
       throw new Error('mainserver_setup_scope_changed');
-    if (!(await stillAllowed())) throw new Error('mainserver_setup_scope_changed');
+    if (!(await stillAllowed())) {
+      throw setupPermissionChanged(organizationId);
+    }
     const response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
@@ -229,6 +244,8 @@ const reportBindingResult =
     if (!accepted) reportFailure?.(reasonCode);
     return accepted;
   };
+const readBindingFailureReason = (error: unknown): string =>
+  error instanceof AppTranslationSetupError ? error.message : 'identity_reconcile_failed';
 /** Only the root-managed upstream is trusted; incoming requests never enroll identities. */
 export const reconcileAppTranslationServiceBinding = async (
   context: StudioJobExecutionHandlerContext,
@@ -294,7 +311,7 @@ export const reconcileAppTranslationServiceBinding = async (
         hostname: scope.primary_hostname,
       })
     );
-  } catch {
-    return reportResult('identity_reconcile_failed');
+  } catch (error) {
+    return reportResult(readBindingFailureReason(error));
   }
 };

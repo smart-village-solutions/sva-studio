@@ -281,7 +281,29 @@ export const useInterfacesPageController = () => {
     );
   }, [availableTypes]);
 
-  const deletion = useInterfaceDeletion(instanceId, refresh, translateInterfacesErrorMessage);
+  const deletion = useInterfaceDeletion(
+    instanceId,
+    async (entry) => {
+      const updated = await list.updateDataIfCurrent((current) => ({
+        ...current,
+        entries: current.entries.filter(({ id }) => id !== entry.id),
+      }));
+      if (!updated) return null;
+      setEditState((current) =>
+        current.mode === 'edit' &&
+        current.entry.id === entry.id &&
+        current.entry.instanceId === entry.instanceId
+          ? { mode: 'closed' }
+          : current
+      );
+      if (entry.type === 'mainserver' || entry.type === 'meilisearch') {
+        void invalidate(['interfaces', 'search-availability']);
+      }
+      setReportRefreshError(true);
+      return (await list.refresh(true)) ?? null;
+    },
+    translateInterfacesErrorMessage
+  );
 
   const { onCheckDeepL, deepLChecking, deepLCheckFailed, setDeepLCheckFailed } =
     useTranslationInterfaceCheck({

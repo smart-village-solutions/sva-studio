@@ -200,7 +200,9 @@ export const startPluginTenantLifecycleInternal = async (
   }
   if (
     context.tenantSession &&
-    (parsed.data.pluginId !== 'app-translations' || parsed.data.operation !== 'reconcile')
+    (parsed.data.pluginId !== 'app-translations' ||
+      (parsed.data.operation !== 'reconcile' &&
+        !(parsed.data.operation === 'reactivate' && ctx.user.roles.includes('system_admin'))))
   )
     return tenantAccessDenied(request);
 

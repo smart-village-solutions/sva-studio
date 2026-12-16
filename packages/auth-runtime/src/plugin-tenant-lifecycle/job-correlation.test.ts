@@ -7,7 +7,13 @@ import type {
 } from '@sva/data-repositories';
 import type { PluginTenantLifecycleRegistryEntry } from '@sva/plugin-sdk';
 
-const loggerMock = vi.hoisted(() => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+const loggerMock = vi.hoisted(() => ({
+  warn: vi.fn(),
+  info: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+}));
+const assertPersonalReactivation = vi.hoisted(() => vi.fn());
 
 vi.mock('@sva/server-runtime', () => ({ createSdkLogger: () => loggerMock }));
 
@@ -79,6 +85,7 @@ const createDependencies = () => {
     repository,
     dependencies: {
       lifecycleRegistry: new Map([['speech', definition]]),
+      assertPersonalReactivationAllowed: assertPersonalReactivation,
       withRepository: async <T>(
         _instanceId: string,
         work: (value: PluginTenantLifecycleRepository) => Promise<T>
@@ -89,6 +96,46 @@ const createDependencies = () => {
 };
 
 describe('plugin tenant lifecycle job correlation', () => {
+  it('does not complete personal reactivation if the admin grant was revoked after execution', async () => {
+    const { dependencies, repository } = createDependencies();
+    const reactivationJob: StudioJobRecord = {
+      ...job,
+      pluginId: 'app-translations',
+      actorAccountId: 'tenant-admin',
+      inputPayload: {
+        usePersonalMainserverCredentials: true,
+        [pluginTenantLifecycleJobInputKey]: { operation: 'reactivate', generation: 3 },
+      },
+    };
+    dependencies.lifecycleRegistry.set('app-translations', {
+      pluginId: 'app-translations',
+      contractVersion: 1,
+      operations: [{ operation: 'reactivate', jobTypeId: job.jobTypeId }],
+      readinessChecks: [
+        {
+          checkId: 'app-translations.schema',
+          titleKey: 'appTranslations.readiness.schema',
+          required: true,
+        },
+      ],
+    });
+    assertPersonalReactivation.mockRejectedValueOnce(new Error('mainserver_setup_actor_forbidden'));
+
+    await expect(
+      createPluginTenantLifecycleJobCorrelation(dependencies).complete({
+        job: reactivationJob,
+        result: {
+          tenantLifecycle: {
+            revision: 'local-v2',
+            checks: [{ checkId: 'app-translations.schema', status: 'ready' }],
+          },
+        },
+      })
+    ).rejects.toThrow('mainserver_setup_actor_forbidden');
+    expect(assertPersonalReactivation).toHaveBeenCalledWith(reactivationJob);
+    expect(repository.completeLifecycle).not.toHaveBeenCalled();
+  });
+
   it('validates readiness evidence and completes the exact claimed generation', async () => {
     const { dependencies, repository } = createDependencies();
 

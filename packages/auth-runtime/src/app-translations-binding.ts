@@ -100,6 +100,14 @@ const setupPermissionChanged = (organizationId: string | undefined): Error =>
     ? new Error('mainserver_setup_scope_changed')
     : new AppTranslationSetupError('mainserver_setup_actor_forbidden');
 
+const readOAuthTokenUrl = async (value: unknown): Promise<string> => {
+  if (typeof value !== 'string')
+    throw new AppTranslationSetupError('mainserver_setup_credentials_missing');
+  const url = await normalizePublicUpstreamUrl(value);
+  if (!url) throw new AppTranslationSetupError('mainserver_setup_credentials_unavailable');
+  return url;
+};
+
 const requestServiceSetup = async (
   connection: ExternalInterfaceRecord,
   context: StudioJobExecutionHandlerContext,
@@ -114,10 +122,7 @@ const requestServiceSetup = async (
   },
   expectedHostname = new URL(studioUrl).host
 ): Promise<Response> => {
-  if (typeof connection.publicConfig.oauthTokenUrl !== 'string')
-    throw new AppTranslationSetupError('mainserver_setup_credentials_missing');
-  const tokenUrl = await normalizePublicUpstreamUrl(connection.publicConfig.oauthTokenUrl);
-  if (!tokenUrl) throw new AppTranslationSetupError('mainserver_setup_credentials_unavailable');
+  const tokenUrl = await readOAuthTokenUrl(connection.publicConfig.oauthTokenUrl);
   const signal = context.abortSignal
     ? AbortSignal.any([context.abortSignal, AbortSignal.timeout(35000)])
     : AbortSignal.timeout(35000);
@@ -239,6 +244,8 @@ const reportBindingResult =
     if (!accepted) reportFailure?.(reasonCode);
     return accepted;
   };
+const readBindingFailureReason = (error: unknown): string =>
+  error instanceof AppTranslationSetupError ? error.message : 'identity_reconcile_failed';
 /** Only the root-managed upstream is trusted; incoming requests never enroll identities. */
 export const reconcileAppTranslationServiceBinding = async (
   context: StudioJobExecutionHandlerContext,
@@ -305,8 +312,6 @@ export const reconcileAppTranslationServiceBinding = async (
       })
     );
   } catch (error) {
-    return reportResult(
-      error instanceof AppTranslationSetupError ? error.message : 'identity_reconcile_failed'
-    );
+    return reportResult(readBindingFailureReason(error));
   }
 };

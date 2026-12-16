@@ -8,20 +8,16 @@ import { readEffectiveSvaMainserverCredentialsWithStatus } from './mainserver-ef
 import type { StudioJobExecutionHandlerContext } from './plugin-operations/types.js';
 
 export class AppTranslationSetupError extends Error {
+  readonly cause?: { readonly category: 'permanent'; readonly code: string };
+
   constructor(
     code:
       | 'mainserver_setup_actor_forbidden'
       | 'mainserver_setup_credentials_missing'
       | 'mainserver_setup_credentials_unavailable'
   ) {
-    super(
-      code,
-      code === 'mainserver_setup_actor_forbidden'
-        ? {
-            cause: { category: 'permanent', code },
-          }
-        : undefined
-    );
+    super(code);
+    if (code === 'mainserver_setup_actor_forbidden') this.cause = { category: 'permanent', code };
   }
 }
 

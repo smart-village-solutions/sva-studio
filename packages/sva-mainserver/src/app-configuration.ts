@@ -1,15 +1,18 @@
 import { z } from 'zod';
 
+import type {
+  AppConfigurationTileListField,
+  AppConfigurationValueField,
+} from './app-configuration-list-fields.js';
 import {
   appConfigurationChangeShape,
   appConfigurationReadShape,
   appConfigurationWritableFields,
   type AppConfigurationDerivedField,
   type AppConfigurationField,
-  type AppConfigurationTileListField,
-  type AppConfigurationValueField,
   type AppConfigurationWritableField,
 } from './app-configuration-register.js';
+import type { NewsSectionKey } from './app-configuration-news.js';
 import {
   isAppConfigurationTileList,
   parseServiceTileChoiceKey,
@@ -147,8 +150,11 @@ export type AppConfigurationFieldError = {
     | 'missingRequired'
     | 'buttonNeedsUrl'
     | 'htmlReplaceRequired';
-  /** For a tile list: the tile (by `origin`) and its key the error concerns. */
-  item?: { origin: number; key: ServiceTileKey };
+  /**
+   * The entry and key of a list the error concerns: a service tile by its `origin`, a news section
+   * by its place in the request (a new one has no origin).
+   */
+  item?: { origin: number; key: ServiceTileKey } | { index: number; key: NewsSectionKey };
 };
 export type AppConfigurationSyncResult =
   | { status: 'saved'; document: AppConfigurationDocument }

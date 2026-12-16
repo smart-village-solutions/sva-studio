@@ -88,6 +88,14 @@ Vor einem Sammelauftrag werden die tatsächlich fehlenden oder veralteten Standa
 - **Instructions (English):** Use the weather alerts switch and the water temperature address and key. The key is never shown; replace or remove it explicitly. Saving a new address or key is checked against the service first.
 - **Berechtigung:** `weather.appConfiguration.read` zum Ansehen, zusätzlich `weather.appConfiguration.update` zum Speichern. Ohne Schreibrecht heißt die Seite „Wetter ansehen“.
 
+## `mobile-app.modules.news` – Nachrichten
+
+- **Route / Typ / Owner:** `/app-configuration/modules/news`, Detail, Plugin `news`. Die Module `app` und `news` müssen zugewiesen sein.
+- **Bedienung (Deutsch):** Unter „Anzeige“ legen Sie fest, wie das Datum in Nachrichtenlisten und in der geöffneten Nachricht aussieht und wie viele Nachrichten die Übersicht auf einmal lädt. Ein eigenes Datumsformat aus der Datei bleibt, bis Sie ein anderes wählen. Unter „Nachrichtenbereiche“ steht je Block der Startseite ein Bereich mit Überschrift, Titel in der Nachricht, Button-Text und Kategorie; weitere Kategorien gelten für die Übersicht. „Bereich hinzufügen“ legt einen neuen Bereich an, „Nach oben“ und „Nach unten“ ändern die Reihenfolge. Überschrift und Titel in der Nachricht sind Pflicht, ohne Button-Text erscheint kein Button. Entfernen Sie den letzten Bereich, fragt die Seite nach: Die App zeigt dann wieder einen Bereich „Nachrichten“ mit allen Nachrichten. Hat die Startseite der App eigene Nachrichtenblöcke, weist die Seite darauf hin; diese werden unter Startseite gepflegt. Wurden die Bereiche inzwischen im Mainserver geändert, übernehmen Sie dessen Stand und nehmen Ihre Änderungen danach neu vor.
+- **Ältere App-Versionen:** Datumsformate wirken ab App 5.0.0, die Anzahl ab App 3.2.6 und weitere Kategorien ab App 3.0.0; davor sind die Felder gesperrt. Sonst gilt wie bei Wetter: ältere Varianten erst nach „Diese Version bearbeiten“, Speichern mit Rückfrage.
+- **Instructions (English):** Set the date formats and the number of news items per load under “Display”. Under “News sections”, add, edit, reorder and remove the news blocks of the home screen, each with heading, title in the news item, optional button text and category. Removing the last section brings back the app's default section.
+- **Berechtigung:** `news.appConfiguration.read` zum Ansehen, zusätzlich `news.appConfiguration.update` zum Speichern. Ohne Schreibrecht heißt die Seite „Nachrichten ansehen“. Die Inhaltsrechte des Plugins `news` reichen nicht; für die Auswahl der Kategorien ist kein weiteres Recht nötig.
+
 ## `mobile-app.modules.events` – Events
 
 - **Route / Typ / Owner:** `/app-configuration/modules/events`, Detail, Plugin `events`. Die Module `app` und `events` müssen zugewiesen sein.

@@ -33,12 +33,18 @@ const standardNewsContribution = createStandardContentPluginContribution({
   },
 });
 
+/**
+ * The content plugin also owns the news settings of the app. Their page lives under App › Module in
+ * the host and writes through the shared app configuration reconciliation (#2188, ADR-073).
+ */
 export const pluginNewsPermissionDefinitions = definePluginPermissions('news', [
   ...standardNewsContribution.permissions,
   {
     id: pluginNewsPushNotificationActionId,
     titleKey: 'news.permissions.pushNotification',
   },
+  { id: 'news.appConfiguration.read', titleKey: 'news.permissions.appConfigurationRead' },
+  { id: 'news.appConfiguration.update', titleKey: 'news.permissions.appConfigurationUpdate' },
 ] as const);
 
 export const pluginNewsActionDefinitions = definePluginActions('news', [

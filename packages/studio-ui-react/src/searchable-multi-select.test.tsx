@@ -52,6 +52,18 @@ describe('SearchableMultiSelect', () => {
     expect(onValueChange).toHaveBeenCalledWith(['Kultur']);
   });
 
+  it('moves the focus to the trigger when a chosen value is removed, as its button goes away', () => {
+    const onValueChange = vi.fn();
+    render(
+      <SearchableMultiSelect {...defaultProps} value={['Kultur']} onValueChange={onValueChange} />
+    );
+    const remove = screen.getByRole('button', { name: 'Kategorie Kultur entfernen' });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(onValueChange).toHaveBeenCalledWith([]);
+    expect(document.activeElement?.id).toBe('categories');
+  });
+
   it('keeps the panel open for multiple selections and closes it with Escape', () => {
     const onValueChange = vi.fn();
     render(<SearchableMultiSelect {...defaultProps} onValueChange={onValueChange} />);

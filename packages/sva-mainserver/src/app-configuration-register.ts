@@ -2,6 +2,7 @@ import type { z } from 'zod';
 
 import { kinds } from './app-configuration-kinds.js';
 import { eventsDerivedFields, eventsFields } from './app-configuration-register-events.js';
+import { newsDerivedFields, newsFields } from './app-configuration-register-news.js';
 import { placesFields } from './app-configuration-register-places.js';
 import { vouchersFields } from './app-configuration-register-vouchers.js';
 import { weatherFields } from './app-configuration-register-weather.js';
@@ -21,6 +22,7 @@ export const appConfigurationRegister = {
   ...placesFields,
   ...eventsFields,
   ...vouchersFields,
+  ...newsFields,
 } as const;
 
 export type AppConfigurationField = keyof typeof appConfigurationRegister;
@@ -28,10 +30,10 @@ export const appConfigurationFields = Object.keys(
   appConfigurationRegister
 ) as AppConfigurationField[];
 
-type KindOf<F extends AppConfigurationField> = (typeof appConfigurationRegister)[F]['kind'];
-type ChangeOf<F extends AppConfigurationField> = (typeof kinds)[KindOf<F>]['change'];
+export type AppConfigurationKindOf<F extends AppConfigurationField> = (typeof appConfigurationRegister)[F]['kind'];
+type ChangeOf<F extends AppConfigurationField> = (typeof kinds)[AppConfigurationKindOf<F>]['change'];
 export type AppConfigurationFieldValue<F extends AppConfigurationField> = z.infer<
-  (typeof kinds)[KindOf<F>]['value']
+  (typeof kinds)[AppConfigurationKindOf<F>]['value']
 >;
 
 /** Fields that a request may change or decide in a conflict; the others are only projected. */
@@ -50,7 +52,7 @@ const mapFields = <F extends AppConfigurationField, T>(
 export const appConfigurationReadShape = mapFields(
   appConfigurationFields,
   (field) => kinds[appConfigurationRegister[field].kind].read
-) as { [F in AppConfigurationField]: (typeof kinds)[KindOf<F>]['read'] };
+) as { [F in AppConfigurationField]: (typeof kinds)[AppConfigurationKindOf<F>]['read'] };
 
 export const appConfigurationChangeShape = mapFields(appConfigurationWritableFields, (field) =>
   kinds[appConfigurationRegister[field].kind].change?.optional()
@@ -67,7 +69,10 @@ export const appConfigurationGroupMembers = (group: string) =>
  * Derived read fields (contract, decision 1): computed from the raw text, shown with the right to
  * read any field of the same plugin, never part of a request.
  */
-export const appConfigurationDerivedFields = { ...eventsDerivedFields } as const;
+export const appConfigurationDerivedFields = {
+  ...eventsDerivedFields,
+  ...newsDerivedFields,
+} as const;
 export type AppConfigurationDerivedField = keyof typeof appConfigurationDerivedFields;
 
 type Projection = { state: string; value?: unknown; html?: boolean };
@@ -100,16 +105,6 @@ const equal = (left: unknown, right: unknown): boolean => {
 };
 /** Deep equality of two projections, like `isDeepStrictEqual` but usable in the browser. */
 export const sameProjection = (left: unknown, right: unknown) => equal(left, right);
-
-/** Fields that hold a list of service tiles, changed tile by tile (vouchers, decision 3). */
-export type AppConfigurationTileListField = {
-  [F in AppConfigurationField]: KindOf<F> extends 'serviceTiles' ? F : never;
-}[AppConfigurationField];
-/** Writable fields with a single value: every writable field but the tile lists. */
-export type AppConfigurationValueField = Exclude<
-  AppConfigurationWritableField,
-  AppConfigurationTileListField
->;
 
 /** Document types that have at least one registered field. */
 export const appConfigurationDocuments = [

@@ -15,7 +15,6 @@ import { appConfigurationChoiceField } from '../../app-configuration-service-til
 import {
   appConfigurationDocumentOf,
   appConfigurationFieldsOf,
-  appConfigurationRegister,
 } from '../../app-configuration-register.js';
 import { minAppVersionEffect, resolveAppVersionRanges } from '../../app-version-ranges.js';
 import {
@@ -33,6 +32,7 @@ import {
 } from '../app-configuration-projection.js';
 import {
   changedAppConfigurationFields,
+  changedAppConfigurationMinimums,
   reconcileAppConfiguration,
   validateAppConfigurationChanges,
 } from '../app-configuration-reconciliation.js';
@@ -99,10 +99,7 @@ const isBelowMinAppVersion = async (
   entry: AppConfigurationRecord,
   data: AppConfigurationSave
 ) => {
-  const minimums = changedAppConfigurationFields(data).flatMap((field) => {
-    const { minAppVersion } = appConfigurationRegister[field];
-    return minAppVersion ? [minAppVersion] : [];
-  });
+  const minimums = changedAppConfigurationMinimums(data);
   if (!minimums.length) return false;
   const ranges = resolveAppVersionRanges(await records(), entry.name);
   const range = ranges.status === 'ok' && ranges.ranges.find(({ id }) => id === entry.id);

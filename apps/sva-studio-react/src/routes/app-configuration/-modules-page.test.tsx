@@ -104,6 +104,22 @@ describe('App modules overview', () => {
     expect(screen.queryByRole('heading', { name: /^Inhalte/ })).toBeNull();
   });
 
+  it('shows the news tile first in „Inhalte“ for news readers (#2188)', () => {
+    state.allowed.add('news.appConfiguration.read');
+    state.allowed.add('events.appConfiguration.read');
+    renderPage();
+    const tiles = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(tiles).toEqual(['/app-configuration/modules/news', '/app-configuration/modules/events']);
+    expect(screen.getByRole('link', { name: /Nachrichten/ })).toBeTruthy();
+  });
+
+  it('does not show the news tile for content rights alone', () => {
+    state.allowed.add('news.read');
+    state.allowed.add('news.update');
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Nachrichten/ })).toBeNull();
+  });
+
   it('does not show the vouchers tile for content rights alone', () => {
     state.allowed.add('vouchers.read');
     state.allowed.add('vouchers.update');
@@ -136,7 +152,8 @@ describe('App modules overview', () => {
   });
 
   it('hides tiles and the selector without a module or globalSettings read right', () => {
-    state.allowed.add('news.appConfiguration.read');
+    // A module without a page yet.
+    state.allowed.add('waste-management.appConfiguration.read');
     renderPage();
     expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();

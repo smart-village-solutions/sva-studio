@@ -95,6 +95,11 @@ export const readAppTranslationServiceBinding = async (instanceId: string): Prom
   );
 };
 
+const setupPermissionChanged = (organizationId: string | undefined): Error =>
+  organizationId
+    ? new Error('mainserver_setup_scope_changed')
+    : new AppTranslationSetupError('mainserver_setup_actor_forbidden');
+
 const requestServiceSetup = async (
   connection: ExternalInterfaceRecord,
   context: StudioJobExecutionHandlerContext,
@@ -146,8 +151,7 @@ const requestServiceSetup = async (
     if (!currentScope || currentScope.primary_hostname !== expectedHostname)
       throw new Error('mainserver_setup_scope_changed');
     if (!(await stillAllowed())) {
-      if (!organizationId) throw new AppTranslationSetupError('mainserver_setup_actor_forbidden');
-      throw new Error('mainserver_setup_scope_changed');
+      throw setupPermissionChanged(organizationId);
     }
     const response = await fetch(url, {
       method: 'POST',

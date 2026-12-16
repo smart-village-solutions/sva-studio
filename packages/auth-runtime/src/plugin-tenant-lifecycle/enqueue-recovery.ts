@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import type { PluginTenantLifecycleRecord } from '@sva/data-repositories';
+import type { StudioJobRecord } from '@sva/core';
+import type { PluginTenantLifecycleRecord, StudioJobRepository } from '@sva/data-repositories';
 import type { PluginTenantLifecycleRegistryEntry } from '@sva/plugin-sdk';
 
 import { withStudioJobLifecycleRepositories } from '../plugin-operations/repository.js';
@@ -18,6 +19,55 @@ const isFreshLease = (input: {
 }): boolean => {
   const timestamp = input.heartbeatAt ?? input.startedAt ?? input.updatedAt;
   return Date.now() - Date.parse(timestamp) < lifecycleLeaseStaleAfterMs;
+};
+
+const shouldWaitForJob = (job: StudioJobRecord, isPersonal: boolean): boolean =>
+  (job.status === 'running' && isFreshLease(job)) ||
+  (isPersonal && job.status === 'retrying' && isFreshLease({ updatedAt: job.updatedAt }));
+
+const persistExpiredLease = async (
+  studioJobs: StudioJobRepository,
+  job: StudioJobRecord,
+  workerId: string,
+  retryAfter: string,
+  errorCategory: 'permanent' | 'retryable'
+): Promise<void> => {
+  const transition = await studioJobs.transitionJobStateAndAppendEvent({
+    jobId: job.id,
+    instanceId: job.instanceId,
+    status: 'failed',
+    attempts: job.attempts,
+    startedAt: job.startedAt,
+    finishedAt: retryAfter,
+    progress: job.progress,
+    errorPayload: { code: 'studio_job_lease_expired', category: errorCategory },
+    workerId,
+    heartbeatAt: retryAfter,
+    expectedStatuses: ['running'],
+    expectedAttempts: job.attempts,
+    expectedWorkerId: workerId,
+    leasePredicate: { kind: 'expiredOwner' },
+    event: {
+      id: randomUUID(),
+      jobId: job.id,
+      instanceId: job.instanceId,
+      eventType: 'job.failed',
+      status: 'failed',
+      attempts: job.attempts,
+      progress: job.progress,
+      message: 'studio_job_lease_expired',
+      details: {
+        host: {
+          workerId,
+          errorCode: 'studio_job_lease_expired',
+          errorCategory,
+        },
+      },
+    },
+  });
+  if (transition.outcome === 'conflict') {
+    throw new Error('studio_job_lease_recovery_conflict');
+  }
 };
 
 export const reconcileClaimedLifecycleJob = async (input: {
@@ -83,11 +133,7 @@ export const reconcileClaimedLifecycleJob = async (input: {
         return;
       }
 
-      if (
-        needsPersonalRestart &&
-        job.status === 'retrying' &&
-        isFreshLease({ updatedAt: job.updatedAt })
-      ) {
+      if (shouldWaitForJob(job, needsPersonalRestart)) {
         await enqueuePluginTenantLifecycleRecovery({
           instanceId: input.instanceId,
           pluginId: input.definition.pluginId,
@@ -113,55 +159,11 @@ export const reconcileClaimedLifecycleJob = async (input: {
         return;
       }
 
-      if (job.status === 'running' && isFreshLease(job)) {
-        await enqueuePluginTenantLifecycleRecovery({
-          instanceId: input.instanceId,
-          pluginId: input.definition.pluginId,
-          runAt: new Date(Date.now() + lifecycleHeartbeatIntervalMs),
-        });
-        return;
-      }
-
       if (job.status === 'running' && job.workerId) {
         const retryAfter = new Date().toISOString();
         await failLifecycle('plugin_tenant_lifecycle_lease_expired', retryAfter);
         const errorCategory = needsPersonalRestart ? 'permanent' : 'retryable';
-        const transition = await studioJobs.transitionJobStateAndAppendEvent({
-          jobId: job.id,
-          instanceId: input.instanceId,
-          status: 'failed',
-          attempts: job.attempts,
-          startedAt: job.startedAt,
-          finishedAt: retryAfter,
-          progress: job.progress,
-          errorPayload: { code: 'studio_job_lease_expired', category: errorCategory },
-          workerId: job.workerId,
-          heartbeatAt: retryAfter,
-          expectedStatuses: ['running'],
-          expectedAttempts: job.attempts,
-          expectedWorkerId: job.workerId,
-          leasePredicate: { kind: 'expiredOwner' },
-          event: {
-            id: randomUUID(),
-            jobId: job.id,
-            instanceId: input.instanceId,
-            eventType: 'job.failed',
-            status: 'failed',
-            attempts: job.attempts,
-            progress: job.progress,
-            message: 'studio_job_lease_expired',
-            details: {
-              host: {
-                workerId: job.workerId,
-                errorCode: 'studio_job_lease_expired',
-                errorCategory,
-              },
-            },
-          },
-        });
-        if (transition.outcome === 'conflict') {
-          throw new Error('studio_job_lease_recovery_conflict');
-        }
+        await persistExpiredLease(studioJobs, job, job.workerId, retryAfter, errorCategory);
         await scheduleRetry(retryAfter);
         return;
       }

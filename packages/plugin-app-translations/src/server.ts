@@ -8,6 +8,7 @@ export type AppTranslationsLocalRuntime = {
     context: PluginJobHandlerContext,
     reportFailure: (reasonCode: string) => void
   ) => Promise<boolean>;
+  readonly canSynchronizeNews?: (instanceId: string) => boolean;
   readonly synchronizeNews?: (context: PluginJobHandlerContext) => Promise<boolean>;
   readonly readLocalReadiness: (instanceId: string) => Promise<{
     readonly schemaReady: boolean;
@@ -47,10 +48,12 @@ const confirmConfiguredNewsPolicy = async (
   synchronize: AppTranslationsLocalRuntime['synchronizeNews'],
   context: PluginJobHandlerContext,
   reconciled: boolean | undefined,
-  hasBinding: boolean
+  hasBinding: boolean,
+  reasonCode: string | undefined
 ): Promise<boolean> => {
   if (!synchronize) return reconciled ?? hasBinding;
-  if (reconciled === false && hasBinding) throw new Error('mainserver_identity_unavailable');
+  if (reconciled === false && (hasBinding || reasonCode === 'mainserver_identity_unavailable'))
+    throw new Error('mainserver_identity_unavailable');
   if (reconciled || context.tenantLifecycle?.operation === 'suspend') return synchronize(context);
   return reconciled ?? hasBinding;
 };
@@ -67,7 +70,13 @@ const confirmNewsPolicy = async (
     if (isPersonalSetup(context) && context.tenantLifecycle?.operation === 'reactivate') {
       return await confirmPersonalReactivationPolicy(synchronize, context, reconciled);
     }
-    return await confirmConfiguredNewsPolicy(synchronize, context, reconciled, hasBinding);
+    return await confirmConfiguredNewsPolicy(
+      synchronize,
+      context,
+      reconciled,
+      hasBinding,
+      reasonCode
+    );
   } catch (error) {
     const setupError = readTerminalSetupError(error);
     const operation = context.tenantLifecycle?.operation;
@@ -123,7 +132,9 @@ export const createPluginJobExecutionHandlers = (
     await context.throwIfCancellationRequested();
     const status = await runtime.readLocalReadiness(context.job.instanceId);
     const serviceConfigured = await confirmNewsPolicy(
-      runtime.synchronizeNews,
+      runtime.canSynchronizeNews?.(context.job.instanceId) === false
+        ? undefined
+        : runtime.synchronizeNews,
       context,
       reconciled,
       status.serviceConfigured,

@@ -14,6 +14,7 @@ export { runCatalogTranslation } from './app-translations-jobs.js';
 export { appTranslationServiceHandler } from './app-translations-service.js';
 
 export {
+  canSynchronizeAppTranslationNews,
   reconcileAppTranslationServiceBinding,
   synchronizeAppTranslationNews,
 } from './app-translations-binding.js';

@@ -36,6 +36,8 @@ Im Plugin **Statische Seiten** steht der Inhaberbereich im Tab **Verwaltung**. S
 
 ## Mehrere Inhalte übertragen
 
+Die Inhaltsübersicht und die Fachlisten für Stellenanzeigen, Baustellen und statische Seiten zeigen den Anzeigenamen in der Spalte **Inhaber**. Bei Mainserver-Inhalten gilt der DataProvider aus dem vorhandenen Listenstand. Für lokale Inhalte und zugeordnete statische Seiten lädt Studio die Namen gesammelt aus der Instanzdatenbank. Statische Seiten in der Inhaltsübersicht erhalten die notwendige Zuordnung mit dem nächsten Listenabgleich. Fehlt der Anzeigename, steht in der Spalte **Unbekannt**.
+
 In der Studio-Inhaltsübersicht lässt sich die Liste nach einer direkt zugeordneten Mainserver-Kategorie filtern. Die Kategorieauswahl setzt die Leseberechtigung für Kategorien voraus. Unterkategorien sind separat auswählbar. Studio übernimmt die IDs tatsächlicher Kategoriezuordnungen aus der Mainserver-Liste und prüft sie vor der Seiteneinteilung. Bei älteren Listenständen stehen die IDs nach der nächsten Inhaltssynchronisierung zur Verfügung. Kategorienamen und freie Zusatzfelder ändern die Treffermenge nicht.
 
 In den Fachlisten für Baustellen und Stellenanzeigen öffnet **Inhalte übertragen** die Sammelauswahl mit dem jeweiligen Inhaltstyp. **Zur Übersicht** führt zurück in die Fachliste.

@@ -109,6 +109,8 @@ export const contentDEResources = {
     ariaLabel: 'Inhalte',
     headerTitle: 'Überschrift',
     headerType: 'Typ',
+    headerOwner: 'Inhaber',
+    ownerUnavailable: 'Unbekannt',
     headerPublished: 'Veröffentlichungsdatum',
     headerCreated: 'Erstellungsdatum',
     headerUpdated: 'Änderungsdatum',

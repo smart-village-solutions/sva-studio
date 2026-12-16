@@ -49,6 +49,8 @@ export const jobTranslationsEn = {
   },
   fields: {
     title: 'Title',
+    owner: 'Owner',
+    ownerUnavailable: 'Unknown',
     externalId: 'External ID',
     employmentType: 'Employment type',
     employmentPlaceholder: 'Select employment type',

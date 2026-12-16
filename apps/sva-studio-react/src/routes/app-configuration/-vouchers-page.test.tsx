@@ -34,12 +34,12 @@ const tile = (origin: number, overrides: Partial<ServiceTileProjection> = {}): S
   ({
     origin,
     identity: `tile-${origin}`,
+    fingerprint: `fp-${origin}`,
     editable: true,
     target: { routeName: 'VoucherIndex', query: 'vouchers' },
     categoryId: null,
     categoryCount: 0,
     hasIcon: false,
-    hasTopTitle: false,
     tile: value(`https://bilder.example/kachel-${origin}.jpg`),
     accessibilityLabel: value(`Kachel ${origin}`),
     title: missing,
@@ -104,7 +104,9 @@ describe('Voucher page', () => {
     // Emptying the title removes it; the row has no reset of its own (frame 01).
     expect(within(first).getAllByRole('button', { name: 'Festlegung entfernen' })).toHaveLength(2);
     expect(within(first).getByText('Gutscheine')).toBeTruthy();
-    expect(within(first).getAllByText('Ohne Angabe: Neueste zuerst.')).toHaveLength(1);
+    expect(within(first).getAllByText('Ohne Angabe gilt: Neueste zuerst.')).toHaveLength(1);
+    expect(within(first).getByText(/Höchstens 50\./)).toBeTruthy();
+    expect(within(first).getByText(/Höchstens 200 Zeichen\./)).toBeTruthy();
     expect(within(first).getByRole('textbox', { name: 'Titel der Gutscheinliste' })).toHaveProperty(
       'value',
       'Alle Gutscheine'
@@ -125,7 +127,11 @@ describe('Voucher page', () => {
     expect(within(tab).getByText(/Öffnet: Gutscheinliste · Feste Kategorie: 12 · Kategorien: 2 hinterlegt\./)).toBeTruthy();
     expect(within(tab).getByText(/Ab App 4\.3\.0 blendet die App die Auswahl dann aus\./)).toBeTruthy();
     expect(within(tab).getByText('Diese Kachel zeigt ein Symbol, das Bild wird nicht genutzt.')).toBeTruthy();
-    expect(within(tab).getByText('Eine Änderung setzt die persönliche Anordnung dieser Kachel in der App zurück.')).toBeTruthy();
+    expect(
+      within(tab).getByText(
+        'Ist in der App die persönliche Anordnung aktiv, setzt eine Änderung die Anordnung dieser Kachel zurück.'
+      )
+    ).toBeTruthy();
   });
 
   it('sends only the changed key of the changed tile and shows the saved state', async () => {
@@ -154,6 +160,134 @@ describe('Voucher page', () => {
     expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
   });
 
+  it('treats a value typed back to the stock as no change and does not check it (PR #2580 review)', async () => {
+    state.documents['3'] = documentFor('3', [
+      tile(0, { title: value('Alt '), limit: value(500), accessibilityLabel: value('x'.repeat(250)) }),
+      tile(1, { title: value('Leer'), accessibilityLabel: value('') }),
+    ]);
+    state.save.mockResolvedValue({ ok: true, data: { status: 'saved', document: documentFor('3') } });
+    renderPage();
+    const first = await panel('Alt');
+    const limit = within(first).getByRole('textbox', { name: 'Höchstzahl angezeigter Gutscheine' });
+    fireEvent.change(limit, { target: { value: '5000' } });
+    fireEvent.change(limit, { target: { value: '500' } });
+    const title = within(first).getByRole('textbox', { name: 'Titel der Gutscheinliste' });
+    fireEvent.change(title, { target: { value: 'Alt' } });
+    fireEvent.change(title, { target: { value: 'Alt ' } });
+    const label = within(first).getByRole('textbox', { name: 'Text für Screenreader' });
+    fireEvent.change(label, { target: { value: 'kurz' } });
+    fireEvent.change(label, { target: { value: 'x'.repeat(250) } });
+    // Everything is back at the stock: nothing to save, no error.
+    expect(saveButton()).toBeNull();
+    expect(within(first).queryByText('Höchstens 200 Zeichen.')).toBeNull();
+    expect(within(first).queryByText('Bitte eine ganze Zahl von 1 bis 50 eingeben.')).toBeNull();
+    const second = await panel('Leer');
+    const empty = within(second).getByRole('textbox', { name: 'Text für Screenreader' });
+    fireEvent.change(empty, { target: { value: 'a' } });
+    fireEvent.change(empty, { target: { value: '' } });
+    expect(within(second).queryByText('Bitte einen Text für Screenreader angeben.')).toBeNull();
+    expect(saveButton()).toBeNull();
+    // Another field of the first tile still saves, the stock limit and text stay unchecked.
+    fireEvent.click(screen.getByRole('tab', { name: /^Alt/ }));
+    fireEvent.click(within(first).getByRole('switch', { name: 'Kategorie-Auswahl über der Liste zeigen' }));
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(state.save).toHaveBeenCalled());
+    expect(sent().changes.voucherTiles.tiles).toEqual([{ origin: 0, changes: { showFilter: { set: false } } }]);
+  });
+
+  it('takes an image address through the media picker and checks it (decision 6)', async () => {
+    state.save.mockResolvedValue({ ok: true, data: { status: 'saved', document: documentFor('3') } });
+    renderPage();
+    const first = await panel('Alle Gutscheine');
+    const byLink = async (url: string) => {
+      fireEvent.click(within(first).getByRole('button', { name: 'Bild ändern' }));
+      const dialog = await screen.findByRole('dialog');
+      // The picker texts come from the plugin; the test shows their keys.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'vouchers.messages.mediaPickerLinkAction' }));
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: url } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'media.picker.useMedia' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await byLink('http://bilder.example/alt.png');
+    expect(within(first).getByText('alt.png')).toBeTruthy();
+    expect(within(first).getByText(/Die Adresse muss mit https:\/\/ beginnen/)).toBeTruthy();
+    expect(saveButton()).toBeNull();
+    await byLink('https://bilder.example/neu/sommer.png');
+    expect(within(first).getByText('sommer.png')).toBeTruthy();
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(state.save).toHaveBeenCalled());
+    expect(sent().changes.voucherTiles.tiles).toEqual([
+      { origin: 0, changes: { tile: { set: 'https://bilder.example/neu/sommer.png' } } },
+    ]);
+  });
+
+  it('removes the start page image and keeps the focus in the row', async () => {
+    state.documents['3'] = documentFor('3', [
+      tile(0, { title: value('Kopf'), headerImage: value('https://bilder.example/kopf.png') }),
+    ]);
+    state.save.mockResolvedValue({ ok: true, data: { status: 'saved', document: documentFor('3') } });
+    renderPage();
+    const first = await panel('Kopf');
+    expect(within(first).getByText('kopf.png')).toBeTruthy();
+    const group = within(first).getByRole('group', { name: 'Bild der Gutschein-Startseite (optional)' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Festlegung entfernen' }));
+    const choose = within(group).getByRole('button', { name: 'Bild auswählen' });
+    expect(document.activeElement).toBe(choose);
+    expect(within(group).getByText('Kein Bild ausgewählt')).toBeTruthy();
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(state.save).toHaveBeenCalled());
+    expect(sent().changes.voucherTiles.tiles).toEqual([{ origin: 0, changes: { headerImage: { remove: true } } }]);
+  });
+
+  it('names an order stored as null and removes it', async () => {
+    state.documents['3'] = documentFor('3', [tile(0, { title: value('Null'), order: { state: 'null' } as never })]);
+    state.save.mockResolvedValue({ ok: true, data: { status: 'saved', document: documentFor('3') } });
+    renderPage();
+    const first = await panel('Null');
+    expect(within(first).getByText(/In der Datei steht kein Wert \(null\)\./)).toBeTruthy();
+    fireEvent.click(within(first).getByRole('button', { name: 'Festlegung entfernen' }));
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(state.save).toHaveBeenCalled());
+    expect(sent().changes.voucherTiles.tiles).toEqual([{ origin: 0, changes: { order: { remove: true } } }]);
+  });
+
+  it('keeps offering a custom stock order after another choice', async () => {
+    state.documents['3'] = documentFor('3', [tile(0, { title: value('Eigen'), order: value('publicationDate_DESC') })]);
+    renderPage();
+    const first = await panel('Eigen');
+    const order = within(first).getByRole('combobox', { name: 'Sortierung' });
+    fireEvent.change(order, { target: { value: 'title_ASC' } });
+    expect(saveButton()).toBeTruthy();
+    expect(within(order).getByRole('option', { name: 'Eigene Sortierung (publicationDate_DESC)' })).toBeTruthy();
+    fireEvent.change(order, { target: { value: 'publicationDate_DESC' } });
+    expect(saveButton()).toBeNull();
+  });
+
+  it('says why a tile with an unreadable screen reader text cannot be changed', async () => {
+    state.documents['3'] = documentFor('3', [
+      tile(0, { title: value('Kaputt'), accessibilityLabel: { state: 'unsupported' } as never }),
+    ]);
+    renderPage();
+    const first = await panel('Kaputt');
+    fireEvent.change(within(first).getByRole('textbox', { name: 'Titel der Gutscheinliste' }), {
+      target: { value: 'Neu' },
+    });
+    expect(within(first).getByText(/Der Text für Screenreader ist in der Datei nicht lesbar\./)).toBeTruthy();
+    expect(within(first).queryByText('Bitte einen Text für Screenreader angeben.')).toBeNull();
+    expect(saveButton()).toBeNull();
+  });
+
+  it('shows app defaults only where the tiles fully take effect (contract, decision 7)', async () => {
+    state.records = [record('4', '3.5.0'), record('3', '5.0.0')];
+    renderPage();
+    await panel('Alle Gutscheine');
+    expect(screen.getAllByText(/Ohne Angabe gilt/).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), { target: { value: '4' } });
+    const partial = await panel('Alle Gutscheine');
+    expect(within(partial).queryByText(/Ohne Angabe gilt/)).toBeNull();
+    expect(within(partial).getAllByText(/Wirkt erst ab App 4\.0\.0\./).length).toBeGreaterThan(0);
+  });
+
   it('requires the screen-reader text only on a changed tile and marks its tab', async () => {
     state.documents['3'] = documentFor('3', [
       tile(0, { accessibilityLabel: missing, title: value('Ohne Text') }),
@@ -178,7 +312,7 @@ describe('Voucher page', () => {
     ).toBeTruthy();
   });
 
-  it('checks limits, title length and image addresses before saving', async () => {
+  it('checks limits and title length before saving', async () => {
     renderPage();
     const first = await panel('Alle Gutscheine');
     const limit = within(first).getByRole('textbox', { name: 'Höchstzahl angezeigter Gutscheine' });
@@ -188,9 +322,9 @@ describe('Voucher page', () => {
     fireEvent.change(limit, { target: { value: '' } });
     expect(within(first).queryByText('Bitte eine ganze Zahl von 1 bis 50 eingeben.')).toBeNull();
     fireEvent.change(within(first).getByRole('textbox', { name: 'Titel der Gutscheinliste' }), {
-      target: { value: 'x'.repeat(101) },
+      target: { value: 'x'.repeat(201) },
     });
-    expect(within(first).getByText('Höchstens 100 Zeichen.')).toBeTruthy();
+    expect(within(first).getByText('Höchstens 200 Zeichen.')).toBeTruthy();
   });
 
   it('removes the order and keeps an unknown valid order as „Eigene Sortierung“', async () => {

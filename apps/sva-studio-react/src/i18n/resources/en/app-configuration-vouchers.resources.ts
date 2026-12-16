@@ -35,11 +35,12 @@ export const appConfigurationVouchersENResources = {
     accessibilityLabel: {
       label: 'Screen reader text',
       help: 'Describes the tile for people who cannot see the image. Required.',
-      personalization: 'A change resets the personal arrangement of this tile in the app.',
+      personalization:
+        'If the personal arrangement is active in the app, a change resets the arrangement of this tile.',
     },
     title: {
       label: 'Title of the voucher list',
-      help: 'Shown at the top of the list the tile opens.',
+      help: 'Shown at the top of the list the tile opens. At most 200 characters.',
     },
     headerImage: {
       label: 'Image of the voucher start page (optional)',
@@ -53,7 +54,7 @@ export const appConfigurationVouchersENResources = {
     },
     limit: {
       label: 'Maximum number of vouchers shown',
-      help: 'The list shows at most this many vouchers. Others do not appear.',
+      help: 'The list shows at most this many vouchers. Others do not appear. At most 50.',
       unit: 'vouchers',
     },
     order: {
@@ -91,6 +92,8 @@ export const appConfigurationVouchersENResources = {
   },
   errors: {
     labelRequired: 'Please enter a screen reader text.',
+    labelUnreadable:
+      'The screen reader text in the file is unreadable. This tile can only be changed once the SVS team corrects it in the Mainserver.',
     reloadAfterChange: 'This value no longer fits the Mainserver state. Please reload the page.',
   },
 };

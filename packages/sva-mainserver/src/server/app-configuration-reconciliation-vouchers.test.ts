@@ -110,8 +110,8 @@ describe('Voucher tiles: document', () => {
         { ...all, routeName: 'Map', params: { query: 'pointsOfInterest' } },
       ])
     );
-    expect(icon).toMatchObject({ hasIcon: true, hasTopTitle: true, editable: true });
-    expect(map).toMatchObject({ hasIcon: false, hasTopTitle: false, editable: false });
+    expect(icon).toMatchObject({ hasIcon: true, editable: true });
+    expect(map).toMatchObject({ hasIcon: false, editable: false });
   });
 
   it('projects the field states of the design table', () => {
@@ -282,7 +282,7 @@ describe('Voucher tiles: rules', () => {
       status: 'invalid',
       errors: [invalid(0, 'order')],
     });
-    expect(save(stock, [{ origin: 0, changes: { title: { set: 'x'.repeat(101) } } }])).toEqual({
+    expect(save(stock, [{ origin: 0, changes: { title: { set: 'x'.repeat(201) } } }])).toEqual({
       status: 'invalid',
       errors: [invalid(0, 'title')],
     });
@@ -458,6 +458,20 @@ describe('Voucher tiles: reconciliation', () => {
     expect(
       save(twins, edit, { current, revision: 'r2', reviewedRevision: 'r2', choices: { voucherTiles: 'studio' } })
     ).toEqual({ status: 'rejected', reason: 'listConflict' });
+  });
+
+  it('sees a swap of two tiles of equal identity that differ only in unknown keys (PR #2580 review)', () => {
+    const one = { ...all, unknown: 'eins' };
+    const two = { ...all, unknown: 'zwei' };
+    const loadedRaw = json([one, two]);
+    const swapped = json([two, one]);
+    const edit = [{ origin: 0, changes: { limit: { set: 5 } } }];
+    expect(save(loadedRaw, edit, { current: swapped, revision: 'r2', reviewedRevision: 'r2' })).toEqual({
+      status: 'review',
+      conflicts: ['voucherTiles'],
+    });
+    // Unchanged twins still save at their index.
+    expect(written(save(loadedRaw, edit))).toMatchObject([{ unknown: 'eins', params: { queryVariables: { limit: 5 } } }, two]);
   });
 
   it('refuses studio for the whole list even with the same structure', () => {

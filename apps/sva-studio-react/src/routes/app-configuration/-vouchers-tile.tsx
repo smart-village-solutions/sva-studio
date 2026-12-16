@@ -2,7 +2,7 @@ import React from 'react';
 import { Badge, Button, Select, StudioNotice } from '@sva/studio-ui-react';
 import { serviceTiles } from '@sva/sva-mainserver/app-configuration';
 import { text } from './-module-page';
-import { effectHelp, FormCard, SwitchRow, ValueRow, type Effect } from './-module-fields';
+import { effectHelp, FormCard, SwitchRow, ValueRow, type Effect, type HelpLine } from './-module-fields';
 import {
   draftValue,
   errorKey,
@@ -65,7 +65,8 @@ export function VoucherTilePanel(props: TilePanelProps) {
 function TileFields({ tile, draft, errors, effect, editable, differ, edit, revert, chooseImage }: TilePanelProps) {
   const value = (key: ServiceTileKey) => draftValue(draft, tile, key);
   const keyEditable = (key: ServiceTileKey) => editable && tile[key].state !== 'unsupported';
-  const help = (lines: string[]) => effectHelp(effect, minAppVersion, lines);
+  // App defaults are `appDefault` lines: shown only where the setting fully takes effect (contract 7).
+  const help = (lines: readonly HelpLine[]) => effectHelp(effect, minAppVersion, lines);
   const error = (key: ServiceTileKey) => errors[errorKey(tile.origin, key)];
   const showFilter = value('showFilter');
   const loadedFilter = tile.showFilter.state === 'value' ? tile.showFilter.value : true;
@@ -87,7 +88,8 @@ function TileFields({ tile, draft, errors, effect, editable, differ, edit, rever
       <ValueRow
         label={keyLabel('accessibilityLabel')}
         help={help([text('vouchers.fields.accessibilityLabel.help')])}
-        warning={tile.hasTopTitle ? undefined : text('vouchers.fields.accessibilityLabel.personalization')}
+        // Always shown, worded as a condition: `personalizedTiles` is in globalSettings (Carsten, #2580).
+        warning={text('vouchers.fields.accessibilityLabel.personalization')}
         input="text"
         stored={tile.accessibilityLabel}
         value={value('accessibilityLabel') as string | undefined}
@@ -121,16 +123,15 @@ function TileFields({ tile, draft, errors, effect, editable, differ, edit, rever
         difference={differ('headerImage')}
         onChoose={() => chooseImage('headerImage')}
         onRemove={() => edit('headerImage', undefined)}
+        onRemoved={(choose) => choose?.focus()}
       />
       <SwitchRow
         label={keyLabel('showFilter')}
         help={help([
           // Without a value only what the app does (frame 01), like the places switches.
-          text(
-            tile.showFilter.state !== 'value' && typeof showFilter !== 'boolean'
-              ? 'vouchers.fields.showFilter.missing'
-              : 'vouchers.fields.showFilter.help'
-          ),
+          tile.showFilter.state !== 'value' && typeof showFilter !== 'boolean'
+            ? { appDefault: text('vouchers.fields.showFilter.missing') }
+            : text('vouchers.fields.showFilter.help'),
           ...(tile.categoryId === null ? [] : [text('vouchers.fields.showFilter.fixedCategory')]),
         ])}
         value={typeof showFilter === 'boolean' ? showFilter : undefined}
@@ -194,6 +195,7 @@ function ImageRow({
   difference,
   onChoose,
   onRemove,
+  onRemoved,
 }: {
   label: string;
   help: string;
@@ -205,8 +207,11 @@ function ImageRow({
   error?: string;
   difference: React.ReactNode;
   onChoose: () => void;
+  /** After „Festlegung entfernen“ the button goes away; focus moves to the choose button (WCAG 2.4.3). */
+  onRemoved?: (choose: HTMLButtonElement | null) => void;
   onRemove: () => void;
 }) {
+  const chooseRef = React.useRef<HTMLButtonElement>(null);
   const id = React.useId();
   const unsupported = stored.state === 'unsupported';
   const notes = { help: unsupported ? text('unsupportedHelp') : help, warning, error };
@@ -246,6 +251,7 @@ function ImageRow({
       {editable && !unsupported && (
         <div className="flex flex-wrap gap-2 pt-1">
           <Button
+            ref={chooseRef}
             type="button"
             variant="secondary"
             className="w-[176px]"
@@ -256,7 +262,14 @@ function ImageRow({
             {text(value ? 'vouchers.image.change' : 'vouchers.image.choose')}
           </Button>
           {removable && value !== undefined && (
-            <Button type="button" variant="tertiary" onClick={onRemove}>
+            <Button
+              type="button"
+              variant="tertiary"
+              onClick={() => {
+                onRemove();
+                onRemoved?.(chooseRef.current);
+              }}
+            >
               {text('common.removeSetting')}
             </Button>
           )}
@@ -282,7 +295,7 @@ function OrderRow({
 }: {
   tile: Tile;
   value: string | null | undefined;
-  help: (lines: string[]) => string;
+  help: (lines: readonly HelpLine[]) => string;
   error?: string;
   editable: boolean;
   difference: React.ReactNode;
@@ -290,15 +303,18 @@ function OrderRow({
 }) {
   const id = React.useId();
   const unsupported = tile.order.state === 'unsupported';
-  const custom =
-    typeof value === 'string' &&
-    (genericItemOrders as readonly string[]).includes(value) &&
-    !(voucherOrderChoices as readonly string[]).includes(value);
+  // A custom stock order stays offered after another choice, so it can be picked again (review).
+  const isCustom = (order: unknown): order is string =>
+    typeof order === 'string' &&
+    (genericItemOrders as readonly string[]).includes(order) &&
+    !(voucherOrderChoices as readonly string[]).includes(order);
+  const stock = tile.order.state === 'value' ? tile.order.value : undefined;
+  const custom = isCustom(value) ? value : isCustom(stock) ? stock : undefined;
   const note = unsupported
     ? text('unsupportedHelp')
     : help([
         ...(value === null ? [text('vouchers.fields.order.null')] : []),
-        text('vouchers.fields.order.missing'),
+        { appDefault: text('vouchers.fields.order.missing') },
       ]);
   return (
     <div className="space-y-1">
@@ -317,7 +333,7 @@ function OrderRow({
         onChange={(event) => onChange(event.target.value || undefined)}
       >
         {typeof value !== 'string' && <option value="">{text('vouchers.fields.order.choose')}</option>}
-        {custom && <option value={value}>{orderLabel(value)}</option>}
+        {custom && <option value={custom}>{orderLabel(custom)}</option>}
         {voucherOrderChoices.map((order) => (
           <option key={order} value={order}>
             {orderLabel(order)}

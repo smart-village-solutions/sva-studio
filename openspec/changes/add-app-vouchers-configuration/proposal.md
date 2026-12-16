@@ -11,7 +11,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Kachel
 - Je Kachel ein Reiter; im Reiter die Felder der Kachel: Kachelbild (`tile`), Text für Screenreader (`accessibilityLabel`), Titel der Gutscheinliste (`params.title`), Bild der Gutschein-Startseite nach Anmeldung (`params.headerImage`), Kategorie-Auswahl anzeigen (`params.showFilter`), Höchstzahl angezeigter Gutscheine (`params.queryVariables.limit`), Sortierung (`params.queryVariables.order`). Kacheln anlegen, entfernen und umsortieren ist im Studio nicht vorgesehen.
 - `routeName`, `params.query`, `params.queryVariables.categoryId`, `params.queryVariables.categoryIds`, `params.skipResourceFilters` und unbekannte Schlüssel werden angezeigt bzw. erhalten, nicht bearbeitet.
 - Kacheln, die nicht auf die Gutscheinliste (`VoucherIndex`) führen, sind nur sichtbar.
-- Rechte, Feldzustände, Mindest-App-Version, Listenkonflikte und fehlende Datei nach `add-app-configuration-module-contract`; modulspezifisch: Plugin `vouchers` mit `vouchers.appConfiguration.read` / `.update`, Dokumenttyp exakt `voucherHome`.
+- Rechte, Feldzustände, Mindest-App-Version, Listenkonflikte und fehlende Datei nach `add-app-configuration-module-contract`; modulspezifisch: Plugin `vouchers` mit `vouchers.appConfiguration.read` / `.update`, Dokumenttyp `voucherHome` (Name ohne Unterscheidung von Groß- und Kleinschreibung, wie im Mainserver).
 - Versionswähler „App-Version“ aus `add-app-version-selection` für die Varianten von `voucherHome`, mit grünem Hinweis bei der aktuellen und gelbem Hinweis samt „Diese Version bearbeiten“ bei älteren Versionen.
 
 ## Abhängigkeit

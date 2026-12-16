@@ -45,12 +45,13 @@ const serviceTile = z
   .object({
     origin: z.number().int().min(0),
     identity: z.string(),
+    /** Hash of the whole stored tile, unknown keys included: tells tiles of equal identity apart. */
+    fingerprint: z.string(),
     editable: z.boolean(),
     target: z.object({ routeName: z.string().nullable(), query: z.string().nullable() }).strict(),
     categoryId: z.union([z.string(), z.number()]).nullable(),
     categoryCount: z.number().int().min(0),
     hasIcon: z.boolean(),
-    hasTopTitle: z.boolean(),
     tile: valueField(z.string()),
     accessibilityLabel: valueField(z.string()),
     title: valueField(z.string()),

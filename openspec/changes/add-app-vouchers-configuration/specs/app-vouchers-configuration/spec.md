@@ -183,7 +183,7 @@ Eine gesetzte `params.queryVariables.categoryId` MUST angezeigt und beim Speiche
 
 ### Requirement: Hinweise zur Wirkung von Kachelbild und Screenreader-Text
 
-Hat eine Kachel `iconName`, `svg` oder `icon`, MUST das Kachelbild den Hinweis „Diese Kachel zeigt ein Symbol, das Bild wird nicht genutzt.“ zeigen. Fehlt `title` auf oberster Ebene, MUST der Screenreader-Text darauf hinweisen, dass eine Änderung die persönliche Anordnung dieser Kachel in der App zurücksetzt.
+Hat eine Kachel `iconName`, `svg` oder `icon`, MUST das Kachelbild den Hinweis „Diese Kachel zeigt ein Symbol, das Bild wird nicht genutzt.“ zeigen. Der Screenreader-Text MUST immer den Hinweis „Ist in der App die persönliche Anordnung aktiv, setzt eine Änderung die Anordnung dieser Kachel zurück.“ zeigen.
 
 #### Scenario: Kachel mit Symbol
 

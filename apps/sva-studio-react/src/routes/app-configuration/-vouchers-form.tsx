@@ -20,6 +20,7 @@ import {
   conflictRows,
   draftErrors,
   keyDisplay,
+  sameAsLoaded,
   keyLabel,
   tabId,
   tileLabel,
@@ -84,12 +85,16 @@ function TileTabs({ document, version, canWrite, others, reportDirty, onSaved }:
   const effect = moduleFieldEffect(version.selected, 'voucherTiles');
   const errors = draftErrors(draft, fields, state.serverErrors, state.reviewed);
 
-  const edit = (origin: number, key: ServiceTileKey, value: string | boolean | undefined) =>
-    state.change({ [origin]: { ...draft[origin], [key]: value } });
   const revert = (origin: number, key: ServiceTileKey) => {
     const rest = { ...draft[origin] };
     delete rest[key];
     state.change({ [origin]: rest });
+  };
+  // A value typed back to the loaded one leaves the draft: no change, no check, not unsaved.
+  const edit = (origin: number, key: ServiceTileKey, value: string | boolean | undefined) => {
+    const tile = tilesOf(fields).find((candidate) => candidate.origin === origin);
+    if (tile && sameAsLoaded(tile, key, value)) revert(origin, key);
+    else state.change({ [origin]: { ...draft[origin], [key]: value } });
   };
 
   // One picker for the page; it fills the image row that opened it (library or address).

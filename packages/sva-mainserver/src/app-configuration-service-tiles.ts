@@ -68,7 +68,8 @@ export const serviceTileKeys = {
   title: {
     path: ['params', 'title'],
     kind: 'text',
-    save: trimmedText(100),
+    // 1–200 like the screen reader text (Carsten, #2580).
+    save: trimmedText(200),
     removable: true,
     nullAsMissing: true,
   },

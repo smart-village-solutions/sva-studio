@@ -199,7 +199,7 @@ Das Modul Gutscheine (Plugin `vouchers`, Rechte `vouchers.appConfiguration.read`
 | --- | --- | --- |
 | Kachelbild | `[*].tile` | `https://`, ohne Zugangsdaten, höchstens 2048 Zeichen; ein gesetztes Bild lässt sich nicht leeren; ungenutzt, wenn die Kachel `iconName`, `svg` oder `icon` hat |
 | Text für Screenreader | `[*].accessibilityLabel` | 1–200 Zeichen; Pflicht, sobald eine Kachel geändert wird |
-| Titel der Gutscheinliste | `[*].params.title` | höchstens 100 Zeichen; Leeren entfernt den Schlüssel |
+| Titel der Gutscheinliste | `[*].params.title` | 1–200 Zeichen; Leeren entfernt den Schlüssel |
 | Bild der Gutschein-Startseite | `[*].params.headerImage` | Regeln wie Kachelbild; „Festlegung entfernen“ entfernt den Schlüssel |
 | Kategorie-Auswahl über der Liste zeigen | `[*].params.showFilter` | `null` gilt wie ohne Angabe (an) |
 | Höchstzahl angezeigter Gutscheine | `[*].params.queryVariables.limit` | ganze Zahl 1–50 bei Änderung; Bestand darüber bleibt; leer entfernt den Schlüssel |

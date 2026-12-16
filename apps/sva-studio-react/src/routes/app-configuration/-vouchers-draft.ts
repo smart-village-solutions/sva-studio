@@ -22,12 +22,12 @@ export type ServiceTileKey = keyof typeof serviceTiles.keys;
 const { keys: serviceTileKeys, orderChoices: voucherOrderChoices, choiceKey: serviceTileChoiceKey } =
   serviceTiles;
 type Value = string | boolean | undefined;
-export type TileDraft = Partial<Record<ServiceTileKey, Value>>;
+type TileDraft = Partial<Record<ServiceTileKey, Value>>;
 export type Draft = Readonly<Record<number, TileDraft>>;
 /** Messages by `<origin>.<key>`. */
 export type Errors = Partial<Record<string, string>>;
 /** What a conflict can concern: the whole list or one key of one tile (decision 3). */
-export type Conflict = 'voucherTiles' | `voucherTiles[${number}].${ServiceTileKey}`;
+type Conflict = 'voucherTiles' | `voucherTiles[${number}].${ServiceTileKey}`;
 type Changes = AppConfigurationSave['changes'];
 
 export const field = 'voucherTiles';
@@ -40,7 +40,7 @@ export const tilesOf = (fields: AppConfigurationFields | null | undefined): Tile
 };
 
 /** A stored key as the control shows it: its value, `null` for `null` in the file, else `undefined`. */
-export const loadedOf = (tile: Tile, key: ServiceTileKey): Value | null => {
+const loadedOf = (tile: Tile, key: ServiceTileKey): Value | null => {
   const stored = tile[key];
   if (stored.state === 'null') return null;
   if (stored.state !== 'value') return undefined;
@@ -65,8 +65,19 @@ export const tileLabel = (tile: Tile) => {
 
 const limitRule = serviceTileKeys.limit.save;
 
+/**
+ * Whether an edited value is the loaded one again, exactly as stored (an emptied field equals a
+ * stored `""`). Such a key is no change and is never checked: stock outside the rules, such as a
+ * limit of 500 or a longer text, stays untouched (review of #2580; like events, decision 38).
+ */
+export const sameAsLoaded = (tile: Tile, key: ServiceTileKey, value: Value) => {
+  const loaded = loadedOf(tile, key);
+  return value === loaded || (value === undefined && loaded === '');
+};
+
 /** The change one edited key leads to; `undefined` when it is back at the loaded value or invalid. */
 const keyChange = (tile: Tile, key: ServiceTileKey, value: Value): AppConfigurationChange | undefined => {
+  if (sameAsLoaded(tile, key, value)) return undefined;
   const loaded = loadedOf(tile, key);
   if (typeof value === 'boolean') return value === loaded ? undefined : { set: value };
   const typed = value?.trim();
@@ -92,7 +103,7 @@ const editsOf = (draft: Draft, tiles: readonly Tile[]) =>
     return Object.keys(changes).length ? [{ origin: tile.origin, changes }] : [];
   });
 
-export const changesOf = (draft: Draft, _initial: Draft, fields: AppConfigurationFields): Changes => {
+const changesOf = (draft: Draft, _initial: Draft, fields: AppConfigurationFields): Changes => {
   const tiles = editsOf(draft, tilesOf(fields));
   return tiles.length ? { voucherTiles: { tiles } } : {};
 };
@@ -104,7 +115,10 @@ const invalidLimit = (value: Value) =>
 /** Tiles with a change, also an invalid one that sends nothing. */
 const touchedTiles = (draft: Draft, tiles: readonly Tile[]) => {
   const changed = new Set(editsOf(draft, tiles).map((edit) => edit.origin));
-  return tiles.filter((tile) => changed.has(tile.origin) || invalidLimit(draft[tile.origin]?.limit));
+  return tiles.filter((tile) => {
+    const limit = draft[tile.origin]?.limit;
+    return changed.has(tile.origin) || (invalidLimit(limit) && !sameAsLoaded(tile, 'limit', limit));
+  });
 };
 
 const keyMessage = (key: ServiceTileKey, value: Value): string | undefined => {
@@ -137,12 +151,16 @@ export const draftErrors = (
   for (const tile of touchedTiles(draft, tiles)) {
     const edits = draft[tile.origin] ?? {};
     for (const key of Object.keys(edits) as ServiceTileKey[]) {
+      if (sameAsLoaded(tile, key, edits[key])) continue;
       const message = keyMessage(key, edits[key]);
       if (message) errors[errorKey(tile.origin, key)] = message;
     }
     // Required on every changed tile; stock without a text does not block others (design table).
+    // An unreadable stock text locks the tile: say so instead of asking for a locked field (decision 6).
     const label = draftValue(draft, tile, 'accessibilityLabel');
-    if (typeof label !== 'string' || !label.trim())
+    if (tile.accessibilityLabel.state === 'unsupported')
+      errors[errorKey(tile.origin, 'accessibilityLabel')] ??= text('vouchers.errors.labelUnreadable');
+    else if (typeof label !== 'string' || !label.trim())
       errors[errorKey(tile.origin, 'accessibilityLabel')] ??= text('vouchers.errors.labelRequired');
   }
   for (const error of serverErrors) {

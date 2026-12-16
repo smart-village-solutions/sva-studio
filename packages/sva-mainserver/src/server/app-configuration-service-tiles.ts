@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { applyEdits, getNodeValue, modify, type Node } from 'jsonc-parser';
 
 import type { ServiceTileProjection } from '../app-configuration-kinds.js';
@@ -75,12 +76,14 @@ const projectTile = (node: Node, origin: number): Tile => {
           categoryIds,
         ])
       : canonical({ tile: getNodeValue(node) as unknown }),
+    // Two tiles of equal identity that differ only in other keys (unknown ones too) differ here,
+    // so a swap of them counts as a changed list (review of #2580).
+    fingerprint: createHash('sha256').update(canonical(getNodeValue(node))).digest('hex').slice(0, 32),
     editable: object && opensVoucherList(target),
     target,
     categoryId: typeof categoryId === 'string' || typeof categoryId === 'number' ? categoryId : null,
     categoryCount: Array.isArray(categoryIds) ? categoryIds.length : 0,
     hasIcon: ['iconName', 'svg', 'icon'].some((key) => isSet(at([key]))),
-    hasTopTitle: isSet(at(['title'])),
     ...(Object.fromEntries(
       serviceTileKeyNames.map((key) => [key, projectEntry(serviceTileKeys[key], at(serviceTileKeys[key].path))])
     ) as Pick<Tile, ServiceTileKey>),

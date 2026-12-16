@@ -9,7 +9,7 @@
 
 ## 1. Vertrag und Abgleich (`packages/sva-mainserver`)
 
-- [x] 1.1 Neuer Dokumenttyp `voucherHome` mit Liste als Wurzel: Name exakt `voucherHome`, Projektion neben `globalSettings` (heute nur `/^globalsettings$/i` in `service-app-configuration.ts`); kein Anlegen der Datei.
+- [x] 1.1 Neuer Dokumenttyp `voucherHome` mit Liste als Wurzel: Name `voucherHome` ohne Unterscheidung von Groß- und Kleinschreibung (Umsetzungsentscheidung 2), Projektion neben `globalSettings` (heute nur `/^globalsettings$/i` in `service-app-configuration.ts`); kein Anlegen der Datei.
 - [x] 1.2 Registereinträge `voucherTiles` und Kachelfelder nach `design.md` → „Feldregister“ (Plugin `vouchers`, Mindest-App-Version 4.0.0).
 - [x] 1.3 Lese-, Save- und Konfliktschema für `voucherTiles` aus dem Register: `origin`, `editable`, `target`, `categoryId`, `categoryCount`; Leseschema ohne Grenzen; Feldzustände je Kachelfeld nach `design.md`; Bild-URL-Regeln (https, keine Zugangsdaten, max. 2048) und Grenzen nur für geänderte Felder.
 - [x] 1.4 Abgleich für Listenwurzel: Struktur vergleichen (Anzahl, Reihenfolge, Kennung je Index: `routeName`, `params.query`, `queryVariables.categoryId`, `queryVariables.categoryIds`); gleich und Kennungen eindeutig → nur geänderte Schlüssel je Index schreiben, Konflikt je Schlüssel; ungleich oder Kennung doppelt → normale Listenregel: Konflikt nur, wenn sich die Liste seit dem Laden im Mainserver geändert hat, dann nur `mainserver` (Korrektur Review, Carsten, 08.12.2026); `queryVariables` bei Bedarf anlegen; Schlüssel entfernen statt `null` schreiben.
@@ -39,7 +39,7 @@
   - allgemeine Actions `application-workspace.settings.*` allein gewähren keinen Zugriff auf `voucherHome`
   - nur `vouchers.appConfiguration.read` lässt nur die Projektion zu; Änderungen → `rejected`
   - Lese- und Schreibrecht können nur Felder von `voucherHome` ändern
-  - ID einer fremden Datei (`globalSettings`, `voucherhome`) → `rejected` (`foreignDocument`)
+  - ID einer fremden Datei (`globalSettings`) → `rejected` (`foreignDocument`); `voucherhome` gilt als `voucherHome` (Umsetzungsentscheidung 2)
   - Wetterrecht gewährt keinen Zugriff auf `voucherHome`; Gutschein-Recht keinen auf `globalSettings`
   - Plugin `vouchers` inaktiv → Seite und Request abgewiesen (`pluginInactive`)
   - Rollenverwaltung zeigt die neuen Actions; nur `system_admin` hat sie standardmäßig

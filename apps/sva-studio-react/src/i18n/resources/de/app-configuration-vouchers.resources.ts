@@ -39,11 +39,12 @@ export const appConfigurationVouchersDEResources = {
     accessibilityLabel: {
       label: 'Text für Screenreader',
       help: 'Beschreibt die Kachel für Menschen, die das Bild nicht sehen. Pflicht.',
-      personalization: 'Eine Änderung setzt die persönliche Anordnung dieser Kachel in der App zurück.',
+      personalization:
+        'Ist in der App die persönliche Anordnung aktiv, setzt eine Änderung die Anordnung dieser Kachel zurück.',
     },
     title: {
       label: 'Titel der Gutscheinliste',
-      help: 'Steht oben in der Liste, die die Kachel öffnet.',
+      help: 'Steht oben in der Liste, die die Kachel öffnet. Höchstens 200 Zeichen.',
     },
     headerImage: {
       label: 'Bild der Gutschein-Startseite (optional)',
@@ -57,12 +58,12 @@ export const appConfigurationVouchersDEResources = {
     },
     limit: {
       label: 'Höchstzahl angezeigter Gutscheine',
-      help: 'Die Liste zeigt höchstens so viele Gutscheine. Weitere erscheinen nicht.',
+      help: 'Die Liste zeigt höchstens so viele Gutscheine. Weitere erscheinen nicht. Höchstens 50.',
       unit: 'Gutscheine',
     },
     order: {
       label: 'Sortierung',
-      missing: 'Ohne Angabe: Neueste zuerst.',
+      missing: 'Ohne Angabe gilt: Neueste zuerst.',
       null: 'In der Datei steht kein Wert (null).',
       nullInline: 'kein Wert (null)',
       choose: 'Bitte wählen',
@@ -95,6 +96,8 @@ export const appConfigurationVouchersDEResources = {
   },
   errors: {
     labelRequired: 'Bitte einen Text für Screenreader angeben.',
+    labelUnreadable:
+      'Der Text für Screenreader ist in der Datei nicht lesbar. Diese Kachel lässt sich erst ändern, wenn das SVS-Team ihn im Mainserver korrigiert.',
     reloadAfterChange: 'Diese Angabe passt nicht mehr zum Stand im Mainserver. Bitte laden Sie die Seite neu.',
   },
 };

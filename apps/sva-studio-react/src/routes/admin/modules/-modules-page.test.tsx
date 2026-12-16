@@ -528,23 +528,22 @@ describe('ModulesPage', () => {
 
   it('offers translation repair to tenant integration admins even while module access is blocked', () => {
     const user = { instanceId: 'demo', assignedModules: [] as string[] };
-    readinessState.items = [
-      {
-        pluginId: 'app-translations',
-        status: 'blocked',
-        activationPolicy: 'optional',
-        desiredGeneration: 1,
-        completedGeneration: 1,
-        checks: [
-          {
-            checkId: 'app-translations.service',
-            titleKey: 'appTranslations.readiness.service',
-            status: 'degraded',
-            repairOperation: 'reconcile',
-          },
-        ],
-      },
-    ];
+    const plugin = {
+      pluginId: 'app-translations',
+      status: 'blocked',
+      activationPolicy: 'optional',
+      desiredGeneration: 1,
+      completedGeneration: 1,
+      checks: [
+        {
+          checkId: 'app-translations.service',
+          titleKey: 'appTranslations.readiness.service',
+          status: 'degraded',
+          repairOperation: 'reconcile',
+        },
+      ],
+    };
+    readinessState.items = [plugin];
     useAuthMock.mockReturnValue({ user });
     const { rerender } = render(<ModulesPage />);
     expect(screen.queryByRole('region', { name: 'app-translations' })).toBeNull();
@@ -554,6 +553,17 @@ describe('ModulesPage', () => {
     const readiness = screen.getByRole('region', { name: 'app-translations' });
     fireEvent.click(within(readiness).getByRole('button'));
     expect(startRepair).toHaveBeenCalledWith('app-translations', 'reconcile');
+
+    readinessState.items = [{ ...plugin, accessState: 'suspended' }];
+    rerender(<ModulesPage />);
+    expect(within(readiness).queryByRole('button')).toBeNull();
+
+    useAuthMock.mockReturnValue({
+      user: { ...user, permissionActions: ['integration.manage'], roles: ['system_admin'] },
+    });
+    rerender(<ModulesPage />);
+    fireEvent.click(within(readiness).getByRole('button'));
+    expect(startRepair).toHaveBeenCalledWith('app-translations', 'reactivate');
   });
 
   it('keeps an assigned pending lifecycle separate from assignment and blocks duplicate actions', async () => {

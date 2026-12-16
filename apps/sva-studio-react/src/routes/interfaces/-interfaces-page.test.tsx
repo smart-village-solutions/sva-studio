@@ -849,6 +849,7 @@ describe('InterfacesPage', () => {
 
     await waitFor(() => expect(state.listInterfaces).toHaveBeenCalledTimes(2));
     expect(interfacesTable.isConnected).toBe(true);
+    expect(s3Row?.isConnected).toBe(false);
     expect(screen.queryByText('Schnittstellen werden geladen ...')).toBeNull();
     finishRefresh(createListResponse([mainserverEntry]));
 
@@ -880,6 +881,8 @@ describe('InterfacesPage', () => {
 
     const interfacesTable = screen.getByRole('table', { name: 'Schnittstellen der Instanz' });
     const s3Row = within(interfacesTable).getByRole('cell', { name: 'Uploads' }).closest('tr');
+    fireEvent.click(within(s3Row!).getByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.getByText('Schnittstelle bearbeiten')).toBeTruthy();
     fireEvent.click(within(s3Row!).getByRole('button', { name: 'Löschen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
 
@@ -895,7 +898,10 @@ describe('InterfacesPage', () => {
         screen.getByRole('button', { name: 'Neue Schnittstelle' })
       );
     });
-    expect(screen.getByRole('cell', { name: 'Uploads' })).toBeTruthy();
+    expect(screen.queryByRole('cell', { name: 'Uploads' })).toBeNull();
+    expect(screen.getByRole('table', { name: 'Schnittstellen der Instanz' })).toBe(interfacesTable);
+    expect(within(interfacesTable).getByRole('row', { name: /SVA Mainserver/ })).toBeTruthy();
+    expect(screen.queryByText('Schnittstelle bearbeiten')).toBeNull();
     expect(screen.queryByText('Die Schnittstelle konnte nicht gelöscht werden.')).toBeNull();
   });
 

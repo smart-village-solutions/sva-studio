@@ -24,6 +24,37 @@ const terminalSetupErrors = new Set([
 const readTerminalSetupError = (error: unknown): string | undefined =>
   error instanceof Error && terminalSetupErrors.has(error.message) ? error.message : undefined;
 
+const isPersonalSetup = (context: PluginJobHandlerContext): boolean =>
+  context.job.inputPayload?.usePersonalMainserverCredentials === true;
+
+const confirmPersonalReactivationPolicy = async (
+  synchronize: AppTranslationsLocalRuntime['synchronizeNews'],
+  context: PluginJobHandlerContext,
+  reconciled: boolean | undefined
+): Promise<true> => {
+  if (!synchronize || !reconciled || !(await synchronize(context))) {
+    throw new Error('mainserver_translation_policy_not_confirmed');
+  }
+  return true;
+};
+
+const isSetupError = (reasonCode: string | undefined): reasonCode is string =>
+  reasonCode !== undefined &&
+  (terminalSetupErrors.has(reasonCode) ||
+    reasonCode === 'mainserver_setup_credentials_unavailable');
+
+const confirmConfiguredNewsPolicy = async (
+  synchronize: AppTranslationsLocalRuntime['synchronizeNews'],
+  context: PluginJobHandlerContext,
+  reconciled: boolean | undefined,
+  hasBinding: boolean
+): Promise<boolean> => {
+  if (!synchronize) return reconciled ?? hasBinding;
+  if (reconciled === false && hasBinding) throw new Error('mainserver_identity_unavailable');
+  if (reconciled || context.tenantLifecycle?.operation === 'suspend') return synchronize(context);
+  return reconciled ?? hasBinding;
+};
+
 const confirmNewsPolicy = async (
   synchronize: AppTranslationsLocalRuntime['synchronizeNews'],
   context: PluginJobHandlerContext,
@@ -31,16 +62,17 @@ const confirmNewsPolicy = async (
   hasBinding: boolean,
   reasonCode: string | undefined
 ): Promise<boolean> => {
-  if (!synchronize) return reconciled ?? hasBinding;
   try {
-    if (reconciled === false && hasBinding) throw new Error('mainserver_identity_unavailable');
-    if (reconciled || context.tenantLifecycle?.operation === 'suspend')
-      return await synchronize(context);
-    return reconciled ?? hasBinding;
+    if (isSetupError(reasonCode)) throw new Error(reasonCode);
+    if (isPersonalSetup(context) && context.tenantLifecycle?.operation === 'reactivate') {
+      return await confirmPersonalReactivationPolicy(synchronize, context, reconciled);
+    }
+    return await confirmConfiguredNewsPolicy(synchronize, context, reconciled, hasBinding);
   } catch (error) {
     const setupError = readTerminalSetupError(error);
     if (
       context.tenantLifecycle?.operation === 'reconcile' &&
+      !isPersonalSetup(context) &&
       setupError === 'mainserver_setup_credentials_missing'
     )
       return false;

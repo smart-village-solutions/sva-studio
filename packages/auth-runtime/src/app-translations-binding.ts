@@ -12,7 +12,10 @@ import { z } from 'zod';
 import type { StudioJobExecutionHandlerContext } from './plugin-operations/types.js';
 import { withIamAppDb } from './db.js';
 import { normalizePublicUpstreamUrl } from './upstream-url-validation.js';
-import { selectAppTranslationSetupCredentials } from './app-translations-setup-credentials.js';
+import {
+  AppTranslationSetupError,
+  selectAppTranslationSetupCredentials,
+} from './app-translations-setup-credentials.js';
 import {
   loadTranslationProviderRecords,
   resolveTranslationProviders,
@@ -107,9 +110,9 @@ const requestServiceSetup = async (
   expectedHostname = new URL(studioUrl).host
 ): Promise<Response> => {
   if (typeof connection.publicConfig.oauthTokenUrl !== 'string')
-    throw new Error('mainserver_setup_credentials_missing');
+    throw new AppTranslationSetupError('mainserver_setup_credentials_missing');
   const tokenUrl = await normalizePublicUpstreamUrl(connection.publicConfig.oauthTokenUrl);
-  if (!tokenUrl) throw new Error('mainserver_setup_credentials_missing');
+  if (!tokenUrl) throw new AppTranslationSetupError('mainserver_setup_credentials_unavailable');
   const signal = context.abortSignal
     ? AbortSignal.any([context.abortSignal, AbortSignal.timeout(35000)])
     : AbortSignal.timeout(35000);
@@ -142,7 +145,10 @@ const requestServiceSetup = async (
     const currentScope = await readActiveScope(connection, context);
     if (!currentScope || currentScope.primary_hostname !== expectedHostname)
       throw new Error('mainserver_setup_scope_changed');
-    if (!(await stillAllowed())) throw new Error('mainserver_setup_scope_changed');
+    if (!(await stillAllowed())) {
+      if (!organizationId) throw new AppTranslationSetupError('mainserver_setup_actor_forbidden');
+      throw new Error('mainserver_setup_scope_changed');
+    }
     const response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
@@ -294,7 +300,9 @@ export const reconcileAppTranslationServiceBinding = async (
         hostname: scope.primary_hostname,
       })
     );
-  } catch {
-    return reportResult('identity_reconcile_failed');
+  } catch (error) {
+    return reportResult(
+      error instanceof AppTranslationSetupError ? error.message : 'identity_reconcile_failed'
+    );
   }
 };

@@ -1649,7 +1649,9 @@ Bei `stale_mainserver_context` verwirft das SDK das betroffene Context-Binding. 
 
 Beim Abgleich der Sprachfreigabe ermittelt Studio die Eigennamen mit `Intl.DisplayNames` und überträgt sie zusammen mit den freigegebenen Sprachcodes. Der Mainserver liefert der App über GraphQL nur Namen für aktuell freigegebene Sprachen sowie Deutsch. Die App liest beides beim Öffnen. Bei der Einführung muss der Mainserver das zusätzliche Feld `languageNames` vor Studio unterstützen. Ein regulärer Modulabgleich ergänzt die Namen für bestehende Instanzen.
 
-Fehlt der Mainserver-Zugang beim Aussetzen, endet der Auftrag mit einem terminalen Einrichtungsfehler. Der Zugriff bleibt bis zur erfolgreichen Reaktivierung ausgesetzt. Ein Systemadmin kann die Reaktivierung auf dem Instanzhost mit `integration.manage` und seinem persönlichen Mainserver-Zugang starten. Fehlt der Zugang beim Übertragen der Sprachfreigabe in einem normalen Abgleich, bleibt die lokale Schnittstelleneinrichtung mit eingeschränktem Dienststatus verfügbar.
+Fehlt der Mainserver-Zugang beim Aussetzen, endet der Auftrag mit einem terminalen Einrichtungsfehler. Der Zugriff bleibt bis zur erfolgreichen Reaktivierung ausgesetzt. Ein Systemadmin kann die Reaktivierung auf dem Instanzhost mit `integration.manage` und seinem persönlichen Mainserver-Zugang starten. Studio prüft die Berechtigung vor der Ausführung und vor dem lokalen Abschluss. Der Mainserver muss die Sprachfreigabe bestätigen. Wiederholungen desselben Auftrags behalten den persönlichen Akteur. Nach einem endgültigen Fehler oder einer abgelaufenen Arbeitsreservierung muss ein Admin die Reaktivierung erneut starten.
+
+Fehlt der technische Zugang beim Übertragen der Sprachfreigabe in einem automatischen Abgleich, bleibt die lokale Schnittstelleneinrichtung mit eingeschränktem Dienststatus verfügbar. Vorübergehende Keycloak- und Datenbankfehler bleiben wiederholbar. Ohne technischen Organisationszugang stößt ein Systemadmin nach dem Speichern der Übersetzungsschnittstelle einen persönlichen Abgleich an und prüft anschließend eine dynamische Übersetzung in der App.
 
 ## Atomare Änderung einer Waste-Tour mit Fraktionen
 

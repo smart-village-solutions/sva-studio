@@ -1,10 +1,29 @@
+import type { StudioJobRecord } from '@sva/core';
 import { evaluateAuthorizeDecision } from '@sva/iam-core';
 
-import { withIamAppDb } from './db.js';
+import { withIamAppDb, type QueryClient } from './db.js';
 import { loadPersistedEffectiveRoleNames } from './effective-session-roles.js';
 import { loadPermissionsWithClient } from './iam-authorization/permission-store.queries.js';
 import { readEffectiveSvaMainserverCredentialsWithStatus } from './mainserver-effective-credentials.js';
 import type { StudioJobExecutionHandlerContext } from './plugin-operations/types.js';
+
+export class AppTranslationSetupError extends Error {
+  constructor(
+    code:
+      | 'mainserver_setup_actor_forbidden'
+      | 'mainserver_setup_credentials_missing'
+      | 'mainserver_setup_credentials_unavailable'
+  ) {
+    super(
+      code,
+      code === 'mainserver_setup_actor_forbidden'
+        ? {
+            cause: { category: 'permanent', code },
+          }
+        : undefined
+    );
+  }
+}
 
 const readSetupOrganization = (instanceId: string, attempted: readonly string[]) =>
   withIamAppDb(async (client) => {
@@ -25,6 +44,35 @@ const readSetupOrganization = (instanceId: string, attempted: readonly string[])
     return result.rows[0]?.organization_id;
   });
 
+const hasPersonalSetupPermission = async (
+  client: QueryClient,
+  instanceId: string,
+  keycloakSubject: string,
+  requiresSystemAdmin: boolean
+): Promise<boolean> => {
+  const actor = await client.query(
+    `SELECT id FROM iam.accounts
+       WHERE instance_id=$1 AND keycloak_subject=$2 AND status='active'
+         AND NOT is_blocked AND NOT is_technical_account
+         AND soft_deleted_at IS NULL AND permanently_deleted_at IS NULL AND deactivated_at IS NULL`,
+    [instanceId, keycloakSubject]
+  );
+  if (actor.rows.length !== 1) return false;
+  if (requiresSystemAdmin) {
+    const roles = await loadPersistedEffectiveRoleNames(client, { instanceId, keycloakSubject });
+    if (!roles.includes('system_admin')) return false;
+  }
+  const permissions = await loadPermissionsWithClient(client, { instanceId, keycloakSubject });
+  return evaluateAuthorizeDecision(
+    {
+      instanceId,
+      action: 'integration.manage',
+      resource: { type: 'integration', id: instanceId },
+    },
+    permissions
+  ).allowed;
+};
+
 const canUsePersonalSetupCredentials = (
   instanceId: string,
   keycloakSubject: string,
@@ -32,28 +80,27 @@ const canUsePersonalSetupCredentials = (
 ) =>
   withIamAppDb(async (client) => {
     await client.query("SELECT set_config('app.instance_id', $1, true)", [instanceId]);
-    const actor = await client.query(
-      `SELECT id FROM iam.accounts
-       WHERE instance_id=$1 AND keycloak_subject=$2 AND status='active'
-         AND NOT is_blocked AND NOT is_technical_account
-         AND soft_deleted_at IS NULL AND permanently_deleted_at IS NULL AND deactivated_at IS NULL`,
-      [instanceId, keycloakSubject]
-    );
-    if (actor.rows.length !== 1) return false;
-    if (requiresSystemAdmin) {
-      const roles = await loadPersistedEffectiveRoleNames(client, { instanceId, keycloakSubject });
-      if (!roles.includes('system_admin')) return false;
-    }
-    const permissions = await loadPermissionsWithClient(client, { instanceId, keycloakSubject });
-    return evaluateAuthorizeDecision(
-      {
-        instanceId,
-        action: 'integration.manage',
-        resource: { type: 'integration', id: instanceId },
-      },
-      permissions
-    ).allowed;
+    return hasPersonalSetupPermission(client, instanceId, keycloakSubject, requiresSystemAdmin);
   });
+
+export async function assertPersonalAppTranslationReactivationAllowed(
+  job: Pick<StudioJobRecord, 'instanceId' | 'actorAccountId'>,
+  scopedClient?: QueryClient
+): Promise<void> {
+  const { instanceId, actorAccountId } = job;
+  if (!actorAccountId) throw new AppTranslationSetupError('mainserver_setup_actor_forbidden');
+  const allowed = scopedClient
+    ? await hasPersonalSetupPermission(scopedClient, instanceId, actorAccountId, true)
+    : await canUsePersonalSetupCredentials(instanceId, actorAccountId, true);
+  if (!allowed) throw new AppTranslationSetupError('mainserver_setup_actor_forbidden');
+}
+
+const setupCredentialError = (status: string): AppTranslationSetupError =>
+  new AppTranslationSetupError(
+    status === 'identity_provider_unavailable' || status === 'database_unavailable'
+      ? 'mainserver_setup_credentials_unavailable'
+      : 'mainserver_setup_credentials_missing'
+  );
 
 export const selectAppTranslationSetupCredentials = async (
   instanceId: string,
@@ -66,21 +113,22 @@ export const selectAppTranslationSetupCredentials = async (
       context.tenantLifecycle?.operation === 'reactivate')
   ) {
     const keycloakSubject = context.job.actorAccountId;
-    if (!keycloakSubject) throw new Error('mainserver_setup_actor_forbidden');
+    if (!keycloakSubject) throw new AppTranslationSetupError('mainserver_setup_actor_forbidden');
     const stillAllowed = () =>
       canUsePersonalSetupCredentials(
         instanceId,
         keycloakSubject,
         context.tenantLifecycle?.operation === 'reactivate'
       );
-    if (!(await stillAllowed())) throw new Error('mainserver_setup_actor_forbidden');
+    if (!(await stillAllowed()))
+      throw new AppTranslationSetupError('mainserver_setup_actor_forbidden');
     const result = await readEffectiveSvaMainserverCredentialsWithStatus({
       instanceId,
       keycloakSubject,
       actingPrincipalType: 'user',
     });
     if (result.status !== 'ok' || result.source !== 'user')
-      throw new Error('mainserver_setup_credentials_missing');
+      throw setupCredentialError(result.status);
     return {
       credentials: result.credentials,
       organizationId: undefined,
@@ -88,8 +136,10 @@ export const selectAppTranslationSetupCredentials = async (
     };
   }
 
-  const organizationId = await readSetupOrganization(instanceId, attempted);
-  if (!organizationId) throw new Error('mainserver_setup_credentials_missing');
+  const organizationId = await readSetupOrganization(instanceId, attempted).catch(() => {
+    throw new AppTranslationSetupError('mainserver_setup_credentials_unavailable');
+  });
+  if (!organizationId) throw new AppTranslationSetupError('mainserver_setup_credentials_missing');
   const result = await readEffectiveSvaMainserverCredentialsWithStatus({
     instanceId,
     keycloakSubject: '',
@@ -97,7 +147,7 @@ export const selectAppTranslationSetupCredentials = async (
     actingPrincipalType: 'organization',
   });
   if (result.status !== 'ok' || result.source !== 'organization')
-    throw new Error('mainserver_setup_credentials_missing');
+    throw setupCredentialError(result.status);
   return {
     credentials: result.credentials,
     organizationId,

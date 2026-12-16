@@ -14,9 +14,9 @@ import {
 import { createPluginJobExecutionHandlers } from './server.js';
 import type { PluginJobHandlerContext, PluginManifest } from '@sva/plugin-sdk';
 
-const context = (operation: string) =>
+const context = (operation: string, personal = false) =>
   ({
-    job: { instanceId: 'tenant-a' },
+    job: { instanceId: 'tenant-a', inputPayload: { usePersonalMainserverCredentials: personal } },
     tenantLifecycle: { operation },
     throwIfCancellationRequested: vi.fn(),
   }) as unknown as PluginJobHandlerContext;
@@ -307,6 +307,75 @@ describe('local multilingual module', () => {
           expect.objectContaining({ checkId: 'app-translations.service', status: 'degraded' }),
         ]),
       },
+    });
+  });
+
+  it.each([
+    { bindingConfirmed: false, policyConfirmed: true },
+    { bindingConfirmed: true, policyConfirmed: false },
+    { bindingConfirmed: true, policyConfirmed: undefined },
+  ])(
+    'requires confirmed binding and policy for personal reactivation (%j)',
+    async ({ bindingConfirmed, policyConfirmed }) => {
+      const handler = createPluginJobExecutionHandlers({
+        reconcileServiceBinding: vi.fn().mockResolvedValue(bindingConfirmed),
+        ...(policyConfirmed !== undefined
+          ? { synchronizeNews: vi.fn().mockResolvedValue(policyConfirmed) }
+          : {}),
+        readLocalReadiness: async () => ({
+          schemaReady: true,
+          providerConfigured: false,
+          serviceConfigured: false,
+        }),
+      })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+
+      await expect(handler(context('reactivate', true))).rejects.toMatchObject({
+        cause: { code: 'app-translations.mainserver-policy-not-confirmed' },
+      });
+    }
+  );
+
+  it('can reactivate after confirming the policy with no provider configured', async () => {
+    const handler = createPluginJobExecutionHandlers({
+      reconcileServiceBinding: vi.fn().mockResolvedValue(true),
+      synchronizeNews: vi.fn().mockResolvedValue(true),
+      readLocalReadiness: async () => ({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: true,
+      }),
+    })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+
+    await expect(handler(context('reactivate', true))).resolves.toMatchObject({
+      tenantLifecycle: {
+        checks: expect.arrayContaining([
+          { checkId: 'app-translations.provider', status: 'degraded' },
+          { checkId: 'app-translations.service', status: 'ready' },
+        ]),
+      },
+    });
+  });
+
+  it.each([
+    ['reactivate', 'mainserver_setup_actor_forbidden', 'terminal'],
+    ['reactivate', 'mainserver_setup_credentials_unavailable', 'retryable'],
+    ['reconcile', 'mainserver_setup_credentials_unavailable', 'retryable'],
+  ])('honors the reported setup failure for %s (%s)', async (operation, reasonCode, kind) => {
+    const handler = createPluginJobExecutionHandlers({
+      reconcileServiceBinding: async (_, reportFailure) => {
+        reportFailure(reasonCode);
+        return false;
+      },
+      synchronizeNews: vi.fn(),
+      readLocalReadiness: async () => ({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: false,
+      }),
+    })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+
+    await expect(handler(context(operation, operation === 'reactivate'))).rejects.toMatchObject({
+      cause: { reasonCode, retry: { kind } },
     });
   });
   it('rejects unsupported lifecycle operations', async () => {

@@ -106,7 +106,13 @@ describe('PluginReadinessCard', () => {
     const name = 'Reparatur Reaktivierung für Plugin app-translations starten';
     expect(screen.queryByRole('button', { name })).toBeNull();
 
-    rerender(<PluginReadinessCard {...props} plugins={[{ ...plugin, activeJobId: undefined }]} />);
+    const releasedPlugin = { ...plugin, activeJobId: undefined };
+    rerender(
+      <PluginReadinessCard {...props} plugins={[releasedPlugin]} allowReactivation={false} />
+    );
+    expect(screen.queryByRole('button', { name })).toBeNull();
+
+    rerender(<PluginReadinessCard {...props} plugins={[releasedPlugin]} allowReactivation />);
     fireEvent.click(screen.getByRole('button', { name }));
     expect(onRepair).toHaveBeenCalledWith('app-translations', 'reactivate');
   });

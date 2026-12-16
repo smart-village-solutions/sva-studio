@@ -24,7 +24,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister mit `document`, Rech
 - Kein Text oben auf der Gutschein-Startseite (`voucherHomeText`, HTML-Datei; gehört zu den App-Texten).
 - Kein Anlegen, Entfernen und Umsortieren von Kacheln (bleibt beim SVS-Team).
 - Kein Anlegen der Datei `voucherHome` (Entscheidung Carsten, 08.12.2026).
-- Keine Bearbeitung von `categoryId` und `categoryIds` (siehe offene Fragen).
+- Keine Bearbeitung von `categoryId` und `categoryIds` (`categoryIds` nur lesbar, bestätigt durch Daniel, 16.12.2026).
 - Keine Änderung an App oder Mainserver.
 
 ## Impact

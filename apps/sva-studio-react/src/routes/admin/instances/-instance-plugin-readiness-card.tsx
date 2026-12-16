@@ -33,10 +33,7 @@ const policyLabels = {
   required: 'admin.instances.pluginReadiness.policy.required',
 } as const;
 
-type PluginTenantLifecycleRepairOperation = Exclude<
-  PluginTenantLifecycleOperation,
-  'readiness'
->;
+type PluginTenantLifecycleRepairOperation = Exclude<PluginTenantLifecycleOperation, 'readiness'>;
 
 const operationLabels: Record<PluginTenantLifecycleRepairOperation, string> = {
   provision: 'admin.instances.pluginReadiness.operation.provision',
@@ -48,6 +45,9 @@ const operationLabels: Record<PluginTenantLifecycleRepairOperation, string> = {
 const uniqueRepairOperations = (
   plugin: PluginTenantReadinessReadModel
 ): readonly PluginTenantLifecycleRepairOperation[] => {
+  if (plugin.pluginId === 'app-translations' && plugin.accessState === 'suspended')
+    return plugin.activeJobId ? [] : ['reactivate'];
+
   const hasUnfinishedGeneration = plugin.completedGeneration < plugin.desiredGeneration;
   const terminalFailure = plugin.error?.retryKind === 'terminal';
   const repairableChecks =

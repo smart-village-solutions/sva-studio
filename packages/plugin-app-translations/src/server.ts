@@ -28,13 +28,25 @@ const confirmNewsPolicy = async (
     if (reconciled || context.tenantLifecycle?.operation === 'suspend')
       return await synchronize(context);
     return reconciled ?? hasBinding;
-  } catch {
+  } catch (error) {
+    const setupFailure =
+      error instanceof Error &&
+      ['mainserver_setup_credentials_missing', 'mainserver_setup_actor_forbidden'].includes(
+        error.message
+      )
+        ? error.message
+        : undefined;
+    if (
+      context.tenantLifecycle?.operation === 'reconcile' &&
+      setupFailure === 'mainserver_setup_credentials_missing'
+    )
+      return false;
     throw Object.assign(new Error('mainserver_translation_policy_not_confirmed'), {
       cause: {
         code: 'app-translations.mainserver-policy-not-confirmed',
         messageKey: 'appTranslations.readiness.serviceMissing',
-        reasonCode: reasonCode ?? 'policy_sync_failed',
-        retry: { kind: 'retryable' },
+        reasonCode: reasonCode ?? setupFailure ?? 'policy_sync_failed',
+        retry: { kind: setupFailure ? 'terminal' : 'retryable' },
       },
     });
   }

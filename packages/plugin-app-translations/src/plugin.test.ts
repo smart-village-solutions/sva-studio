@@ -206,13 +206,11 @@ describe('local multilingual module', () => {
   it('keeps the local catalog usable when news synchronization is disabled', async () => {
     const handler = createPluginJobExecutionHandlers({
       reconcileServiceBinding: vi.fn().mockResolvedValue(false),
-      readLocalReadiness: vi
-        .fn()
-        .mockResolvedValue({
-          schemaReady: true,
-          providerConfigured: false,
-          serviceConfigured: true,
-        }),
+      readLocalReadiness: vi.fn().mockResolvedValue({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: true,
+      }),
     })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
     const result = await handler(context('reconcile'));
     expect(result?.tenantLifecycle?.checks).toContainEqual({
@@ -262,18 +260,52 @@ describe('local multilingual module', () => {
       createPluginJobExecutionHandlers({
         reconcileServiceBinding: vi.fn().mockResolvedValue(true),
         synchronizeNews: vi.fn().mockRejectedValue(new Error('unreachable')),
-        readLocalReadiness: vi
-          .fn()
-          .mockResolvedValue({
-            schemaReady: true,
-            providerConfigured: false,
-            serviceConfigured: true,
-          }),
+        readLocalReadiness: vi.fn().mockResolvedValue({
+          schemaReady: true,
+          providerConfigured: false,
+          serviceConfigured: true,
+        }),
       })[APP_TRANSLATIONS_LIFECYCLE_JOB]!(context(operation))
     ).rejects.toMatchObject({
       cause: {
         code: 'app-translations.mainserver-policy-not-confirmed',
         retry: { kind: 'retryable' },
+      },
+    });
+  });
+
+  it('ends a suspension attempt when Studio has no Mainserver setup credentials', async () => {
+    const handler = createPluginJobExecutionHandlers({
+      reconcileServiceBinding: vi.fn(),
+      synchronizeNews: vi.fn().mockRejectedValue(new Error('mainserver_setup_credentials_missing')),
+      readLocalReadiness: async () => ({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: true,
+      }),
+    })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+
+    await expect(handler(context('suspend'))).rejects.toMatchObject({
+      cause: { reasonCode: 'mainserver_setup_credentials_missing', retry: { kind: 'terminal' } },
+    });
+  });
+
+  it('keeps interface setup available when a reconcile cannot submit the policy', async () => {
+    const handler = createPluginJobExecutionHandlers({
+      reconcileServiceBinding: vi.fn().mockResolvedValue(true),
+      synchronizeNews: vi.fn().mockRejectedValue(new Error('mainserver_setup_credentials_missing')),
+      readLocalReadiness: async () => ({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: true,
+      }),
+    })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+
+    await expect(handler(context('reconcile'))).resolves.toMatchObject({
+      tenantLifecycle: {
+        checks: expect.arrayContaining([
+          expect.objectContaining({ checkId: 'app-translations.service', status: 'degraded' }),
+        ]),
       },
     });
   });

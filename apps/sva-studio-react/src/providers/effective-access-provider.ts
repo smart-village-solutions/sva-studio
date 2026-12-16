@@ -142,8 +142,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
 
   const assignedModulesKey = (auth.user?.assignedModules ?? []).join('\u0000');
   const platformRolesKey = (auth.user?.roles ?? []).join('\u0000');
-  const canRevalidateInBackground =
-    auth.user?.permissionStatus !== 'degraded' && !auth.user?.moduleAccessPending;
+  const canRevalidateInBackground = auth.user?.permissionStatus !== 'degraded';
   const currentScopeKey = JSON.stringify([
     auth.user?.id,
     auth.user?.instanceId,

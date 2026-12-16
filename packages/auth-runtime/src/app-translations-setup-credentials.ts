@@ -1,6 +1,7 @@
 import { evaluateAuthorizeDecision } from '@sva/iam-core';
 
 import { withIamAppDb } from './db.js';
+import { loadPersistedEffectiveRoleNames } from './effective-session-roles.js';
 import { loadPermissionsWithClient } from './iam-authorization/permission-store.queries.js';
 import { readEffectiveSvaMainserverCredentialsWithStatus } from './mainserver-effective-credentials.js';
 import type { StudioJobExecutionHandlerContext } from './plugin-operations/types.js';
@@ -24,7 +25,11 @@ const readSetupOrganization = (instanceId: string, attempted: readonly string[])
     return result.rows[0]?.organization_id;
   });
 
-const canUsePersonalSetupCredentials = (instanceId: string, keycloakSubject: string) =>
+const canUsePersonalSetupCredentials = (
+  instanceId: string,
+  keycloakSubject: string,
+  requiresSystemAdmin: boolean
+) =>
   withIamAppDb(async (client) => {
     await client.query("SELECT set_config('app.instance_id', $1, true)", [instanceId]);
     const actor = await client.query(
@@ -35,6 +40,10 @@ const canUsePersonalSetupCredentials = (instanceId: string, keycloakSubject: str
       [instanceId, keycloakSubject]
     );
     if (actor.rows.length !== 1) return false;
+    if (requiresSystemAdmin) {
+      const roles = await loadPersistedEffectiveRoleNames(client, { instanceId, keycloakSubject });
+      if (!roles.includes('system_admin')) return false;
+    }
     const permissions = await loadPermissionsWithClient(client, { instanceId, keycloakSubject });
     return evaluateAuthorizeDecision(
       {
@@ -53,11 +62,18 @@ export const selectAppTranslationSetupCredentials = async (
 ) => {
   if (
     context.job.inputPayload?.usePersonalMainserverCredentials === true &&
-    context.tenantLifecycle?.operation === 'reconcile'
+    (context.tenantLifecycle?.operation === 'reconcile' ||
+      context.tenantLifecycle?.operation === 'reactivate')
   ) {
     const keycloakSubject = context.job.actorAccountId;
-    if (!keycloakSubject || !(await canUsePersonalSetupCredentials(instanceId, keycloakSubject)))
-      throw new Error('mainserver_setup_actor_forbidden');
+    if (!keycloakSubject) throw new Error('mainserver_setup_actor_forbidden');
+    const stillAllowed = () =>
+      canUsePersonalSetupCredentials(
+        instanceId,
+        keycloakSubject,
+        context.tenantLifecycle?.operation === 'reactivate'
+      );
+    if (!(await stillAllowed())) throw new Error('mainserver_setup_actor_forbidden');
     const result = await readEffectiveSvaMainserverCredentialsWithStatus({
       instanceId,
       keycloakSubject,
@@ -68,7 +84,7 @@ export const selectAppTranslationSetupCredentials = async (
     return {
       credentials: result.credentials,
       organizationId: undefined,
-      stillAllowed: () => canUsePersonalSetupCredentials(instanceId, keycloakSubject),
+      stillAllowed,
     };
   }
 

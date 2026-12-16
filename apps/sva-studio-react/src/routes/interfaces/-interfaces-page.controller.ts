@@ -281,7 +281,17 @@ export const useInterfacesPageController = () => {
     );
   }, [availableTypes]);
 
-  const deletion = useInterfaceDeletion(instanceId, refresh, translateInterfacesErrorMessage);
+  const deletion = useInterfaceDeletion(
+    instanceId,
+    async (entry) => {
+      if (entry.type === 'mainserver' || entry.type === 'meilisearch') {
+        void invalidate(['interfaces', 'search-availability']);
+      }
+      setReportRefreshError(true);
+      return (await list.refresh(true)) ?? null;
+    },
+    translateInterfacesErrorMessage
+  );
 
   const { onCheckDeepL, deepLChecking, deepLCheckFailed, setDeepLCheckFailed } =
     useTranslationInterfaceCheck({

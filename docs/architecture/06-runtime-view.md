@@ -1630,6 +1630,8 @@ Wenn ein bestätigter Tab wieder sichtbar wird, markiert Studio den Zugriff sofo
 
 Der Berechtigungsvergleich sortiert JSON-Objektfelder vor dem Vergleich. Er berücksichtigt weiterhin alle Feldwerte, die Reihenfolge verschachtelter Listen und die Berechtigungsrevision.
 
+Die wiederkehrende Prüfung ausstehender Modulfreigaben nutzt denselben Hintergrundpfad. Die Schnittstellentabelle bleibt bei unverändertem Zugriff sichtbar. Nach dem Löschen einer Schnittstelle aktualisiert Studio die Tabelle über ihren laufenden Datenpfad.
+
 Die CMS-Inhaltsliste zeigt während der Hintergrundabfrage derselben Liste weiter den vorhandenen Tabellenstand. Bei einem Filterwechsel lädt sie die neue Abfrage, und beim Verlassen der Ansicht endet das Polling. Die Zeilenauswahl übersteht eine vorübergehende Rechteprüfung und das Nachladen desselben Organisationskontexts. In einem geöffneten Mainserver-Editor meldet Studio die erneute Prüfung des Ressourcen-Principals für Screenreader, ohne das Formular zu verschieben.
 
 Das Abfallmodul reserviert während einer vollständigen Invalidierung den bisherigen Platz und blendet die Tabs samt Aktionen vorübergehend aus. Bei unverändertem Kontext und unveränderten Modulberechtigungen bleiben Suche, Einstellungen, Ausgabeentwurf und die Auswahl in den Dialogen für Tourstatus und Gültigkeit erhalten. Beim Nachladen übernehmen die Formulare den aktuellen Serverstand für unbearbeitete Felder. Eine erfolgreiche Speicherung in der Ausgabe hat Vorrang vor älteren Leseantworten. Der vorherige Fokus wird wiederhergestellt, wenn das Element noch vorhanden ist und der Fokus inzwischen auf keinem anderen Element liegt. Ein Kontext- oder Berechtigungswechsel verwirft den alten Tab-Zustand samt offenen Bestätigungen. Die Tourzuordnung fragt den ausgeblendeten Synchronisationsstatus nicht ab. Beim Wechsel zurück zur Liste zeigt Studio den Ladezustand bis zur ersten Antwort.
@@ -1646,6 +1648,8 @@ Bei `stale_mainserver_context` verwirft das SDK das betroffene Context-Binding. 
 5. Readiness und Suspend legen keine Freigabe an. Ändert ein Administrator die Mainserver-Zuordnung, entfällt ihre alte Freigabe. Der bestehende Modulabgleich kann anschließend die passende Bindung neu einrichten. Details: [ADR-070](../adr/ADR-070-mainserver-uebersetzungsdienst-an-bestehender-verbindung.md).
 
 Beim Abgleich der Sprachfreigabe ermittelt Studio die Eigennamen mit `Intl.DisplayNames` und überträgt sie zusammen mit den freigegebenen Sprachcodes. Der Mainserver liefert der App über GraphQL nur Namen für aktuell freigegebene Sprachen sowie Deutsch. Die App liest beides beim Öffnen. Bei der Einführung muss der Mainserver das zusätzliche Feld `languageNames` vor Studio unterstützen. Ein regulärer Modulabgleich ergänzt die Namen für bestehende Instanzen.
+
+Fehlt der Mainserver-Zugang beim Aussetzen, endet der Auftrag mit einem terminalen Einrichtungsfehler. Der Zugriff bleibt bis zur erfolgreichen Reaktivierung ausgesetzt. Ein Systemadmin kann die Reaktivierung auf dem Instanzhost mit `integration.manage` und seinem persönlichen Mainserver-Zugang starten. Fehlt der Zugang beim Übertragen der Sprachfreigabe in einem normalen Abgleich, bleibt die lokale Schnittstelleneinrichtung mit eingeschränktem Dienststatus verfügbar.
 
 ## Atomare Änderung einer Waste-Tour mit Fraktionen
 

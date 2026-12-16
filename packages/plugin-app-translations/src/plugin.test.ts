@@ -310,6 +310,33 @@ describe('local multilingual module', () => {
     });
   });
 
+  it('keeps initial setup available when automatic provisioning has no technical credentials', async () => {
+    const synchronizeNews = vi.fn();
+    const handler = createPluginJobExecutionHandlers({
+      reconcileServiceBinding: async (_, reportFailure) => {
+        reportFailure('mainserver_setup_credentials_missing');
+        return false;
+      },
+      synchronizeNews,
+      readLocalReadiness: async () => ({
+        schemaReady: true,
+        providerConfigured: false,
+        serviceConfigured: false,
+      }),
+    })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
+
+    await expect(handler(context('provision'))).resolves.toMatchObject({
+      tenantLifecycle: {
+        checks: [
+          { checkId: 'app-translations.schema', status: 'ready' },
+          { checkId: 'app-translations.provider', status: 'degraded' },
+          { checkId: 'app-translations.service', status: 'degraded' },
+        ],
+      },
+    });
+    expect(synchronizeNews).not.toHaveBeenCalled();
+  });
+
   it.each([
     { bindingConfirmed: false, policyConfirmed: true },
     { bindingConfirmed: true, policyConfirmed: false },
@@ -357,6 +384,8 @@ describe('local multilingual module', () => {
   });
 
   it.each([
+    ['provision', 'mainserver_setup_credentials_unavailable', 'retryable'],
+    ['reactivate', 'mainserver_setup_credentials_missing', 'terminal'],
     ['reactivate', 'mainserver_setup_actor_forbidden', 'terminal'],
     ['reactivate', 'mainserver_setup_credentials_unavailable', 'retryable'],
     ['reconcile', 'mainserver_setup_credentials_unavailable', 'retryable'],

@@ -70,8 +70,9 @@ const confirmNewsPolicy = async (
     return await confirmConfiguredNewsPolicy(synchronize, context, reconciled, hasBinding);
   } catch (error) {
     const setupError = readTerminalSetupError(error);
+    const operation = context.tenantLifecycle?.operation;
     if (
-      context.tenantLifecycle?.operation === 'reconcile' &&
+      (operation === 'reconcile' || (operation === 'provision' && !hasBinding)) &&
       !isPersonalSetup(context) &&
       setupError === 'mainserver_setup_credentials_missing'
     )

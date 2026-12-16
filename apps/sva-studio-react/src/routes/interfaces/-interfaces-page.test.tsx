@@ -848,7 +848,7 @@ describe('InterfacesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Endgültig löschen' }));
 
     await waitFor(() => expect(state.listInterfaces).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('table', { name: 'Schnittstellen der Instanz' })).toBe(interfacesTable);
+    expect(interfacesTable.isConnected).toBe(true);
     expect(screen.queryByText('Schnittstellen werden geladen ...')).toBeNull();
     finishRefresh(createListResponse([mainserverEntry]));
 

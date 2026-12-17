@@ -176,9 +176,8 @@ export const useCatalogSelection = ({
   );
   const section = useRef<HTMLElement>(null);
   const [selectedLocale, setLocale] = useState<AppTranslationLocale>();
-  const defaultLocale = (preferTranslation && locales.find((value) => value !== 'de')) || 'de';
-  const locale =
-    selectedLocale && locales.includes(selectedLocale) ? selectedLocale : defaultLocale;
+  const preferredLocale = preferTranslation ? locales.find((value) => value !== 'de') : undefined;
+  const locale = locales.find((value) => value === selectedLocale) ?? preferredLocale ?? 'de';
   const [selectedKey, setKey] = useState(Object.keys(data.draft.manifest.keys)[0] ?? '');
   const key = Object.prototype.hasOwnProperty.call(data.draft.manifest.keys, selectedKey)
     ? selectedKey

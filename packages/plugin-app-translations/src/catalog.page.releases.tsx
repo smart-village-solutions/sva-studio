@@ -1,7 +1,7 @@
 import { type CatalogOverview } from '@sva/plugin-sdk/app-translations';
 import { useState } from 'react';
 import { Button, StudioPagination } from '@sva/studio-ui-react';
-import { useCatalogLanguages } from './catalog.languages.js';
+import { haveSameCatalogLanguages, useCatalogLanguages } from './catalog.languages.js';
 import { publishCatalog } from './catalog.page.snapshots.js';
 import {
   type CatalogPageViewModel,
@@ -18,18 +18,13 @@ export const CatalogRelease = ({
 }) => {
   const {
     previews,
-
-    downloadingId,
     pt,
     languageNames,
-    sourceOnly,
     platform,
     canPublish,
     allowedLocales,
     busy,
     dirty,
-
-    downloadTexts,
     loadPreview,
   } = model;
   const [expanded, setExpanded] = useState(false);
@@ -41,9 +36,7 @@ export const CatalogRelease = ({
     expanded &&
     !platform &&
     canPublish &&
-    (!allowedLocales ||
-      (release.supportedLocales.length === allowedLocales.length &&
-        allowedLocales.every((locale) => release.supportedLocales.includes(locale))));
+    (!allowedLocales || haveSameCatalogLanguages(allowedLocales, release.supportedLocales));
   return (
     <details
       key={release.id}
@@ -60,20 +53,7 @@ export const CatalogRelease = ({
         </span>
       </summary>
       <div className="mt-4 space-y-3">
-        {!platform && (
-          <a
-            href={`/api/v1/iam/app-translations?operation=downloadTexts&releaseId=${encodeURIComponent(release.id)}&mode=${sourceOnly ? 'source' : 'translations'}`}
-            download="texts.js"
-            aria-disabled={downloadingId !== null}
-            className="inline-block rounded-sm text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-wait aria-disabled:opacity-50"
-            onClick={(event) => {
-              event.preventDefault();
-              if (downloadingId === null) void downloadTexts(release.id);
-            }}
-          >
-            {pt(downloadingId === release.id ? 'downloadingTexts' : 'downloadTexts')}
-          </a>
-        )}
+        {!platform && <CatalogReleaseDownload model={model} releaseId={release.id} />}
         {expanded && (
           <section
             aria-label={`${pt('preview')} / ${release.catalogSetRevision}`}
@@ -90,22 +70,46 @@ export const CatalogRelease = ({
           </section>
         )}
         {canRelease && (
-          <p>{pt('releaseLanguages', { languages: languageNames(release.supportedLocales) })}</p>
-        )}
-        {canRelease && !previewReady && <p>{pt('previewBeforeRelease')}</p>}
-        {canRelease && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy || dirty || !previewReady}
-            onClick={() => void publishCatalog(model, release.id)}
-          >
-            {pt('publishToApp')}
-          </Button>
+          <>
+            <p>{pt('releaseLanguages', { languages: languageNames(release.supportedLocales) })}</p>
+            {!previewReady && <p>{pt('previewBeforeRelease')}</p>}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy || dirty || !previewReady}
+              onClick={() => void publishCatalog(model, release.id)}
+            >
+              {pt('publishToApp')}
+            </Button>
+          </>
         )}
         <p className="text-sm text-muted-foreground">{pt('sealedSnapshot')}</p>
       </div>
     </details>
+  );
+};
+
+const CatalogReleaseDownload = ({
+  model,
+  releaseId,
+}: {
+  model: CatalogPageViewModel;
+  releaseId: string;
+}) => {
+  const { downloadingId, pt, sourceOnly, downloadTexts } = model;
+  return (
+    <a
+      href={`/api/v1/iam/app-translations?operation=downloadTexts&releaseId=${encodeURIComponent(releaseId)}&mode=${sourceOnly ? 'source' : 'translations'}`}
+      download="texts.js"
+      aria-disabled={downloadingId !== null}
+      className="inline-block rounded-sm text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-wait aria-disabled:opacity-50"
+      onClick={(event) => {
+        event.preventDefault();
+        if (downloadingId === null) void downloadTexts(releaseId);
+      }}
+    >
+      {pt(downloadingId === releaseId ? 'downloadingTexts' : 'downloadTexts')}
+    </a>
   );
 };
 

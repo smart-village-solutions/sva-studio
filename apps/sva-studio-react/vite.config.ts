@@ -326,6 +326,7 @@ const config = defineConfig({
       '@sva/routing/server': resolveAppPath('../../packages/routing/src/index.server.ts'),
       '@sva/routing/auth': resolveAppPath('../../packages/routing/src/auth.routes.ts'),
       '@sva/routing/route-search': resolveAppPath('../../packages/routing/src/route-search.ts'),
+      '@sva/routing/guards': resolveAppPath('../../packages/routing/src/guards.ts'),
       '@sva/routing': resolveAppPath('../../packages/routing/src/index.ts'),
       '@sva/auth-runtime/server': resolveAppPath('../../packages/auth-runtime/src/server.ts'),
       '@sva/auth-runtime/plugin-server-host': resolveAppPath(

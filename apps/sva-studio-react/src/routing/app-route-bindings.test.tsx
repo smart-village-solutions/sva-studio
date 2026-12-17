@@ -138,8 +138,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 vi.mock('@sva/routing', () => ({
-  appTextsReadAccess: { actions: { values: ['app-texts.catalog.read'] } },
-  appTranslationsReadAccess: { actions: { values: ['app-translations.catalog.read'] } },
   normalizeIamTab: routeState.normalizeIamTab,
   normalizeRoleDetailTab: routeState.normalizeRoleDetailTab,
 }));

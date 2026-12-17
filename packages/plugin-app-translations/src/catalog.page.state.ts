@@ -11,7 +11,7 @@ import {
   MainserverApiError,
 } from '@sva/plugin-sdk';
 import { requestCatalog } from './catalog.api.js';
-import { useCatalogLanguages } from './catalog.languages.js';
+import { haveSameCatalogLanguages, useCatalogLanguages } from './catalog.languages.js';
 export const useCatalogDocumentState = () => {
   const [overview, setOverview] = useState<CatalogOverview | null>(null);
   const [contractId, setContractId] = useState('');
@@ -101,6 +101,12 @@ const basisDetails = (
   return { selectedBase, existingDraft, currentBaseId, currentBase, availableBases };
 };
 
+const translationSetup = (data: CatalogEditorData | null, overview: CatalogOverview | null) => ({
+  setup: data?.setup ?? overview?.setup,
+  allowedLocales: data?.allowedLocales ?? overview?.allowedLocales,
+  canManageInterfaces: data?.canManageInterfaces ?? overview?.canManageInterfaces,
+});
+
 export const useCatalogPageModel = (
   platform: boolean,
   sourceOnlyRequested: boolean,
@@ -119,14 +125,10 @@ export const useCatalogPageModel = (
   const jobActive = Boolean(job && ['queued', 'running', 'retrying'].includes(job.status));
   const hasMissingTranslations = Object.values(translationCounts ?? {}).some((count) => count > 0);
   const showJobProgress = jobActive || job?.id === recentJobId || hasMissingTranslations;
-  const setup = data?.setup ?? overview?.setup;
-  const allowedLocales = data?.allowedLocales ?? overview?.allowedLocales;
-  const canManageInterfaces = data?.canManageInterfaces ?? overview?.canManageInterfaces;
+  const { setup, allowedLocales, canManageInterfaces } = translationSetup(data, overview);
   const ready = !sourceOnly && setup?.ready === true;
-  const canWriteSource =
-    canReadSource && (platform || access.permissionActions.includes('app-texts.catalog.write'));
-  const canSealSource =
-    canReadSource && (platform || access.permissionActions.includes('app-texts.catalog.publish'));
+  const canChangeSource = (action: 'write' | 'publish') =>
+    canReadSource && (platform || access.permissionActions.includes(`app-texts.catalog.${action}`));
   const canWrite = ready && access.permissionActions.includes('app-translations.catalog.write');
   const canPublish = ready && access.permissionActions.includes('app-translations.catalog.publish');
   const catalog = <T>(
@@ -143,8 +145,8 @@ export const useCatalogPageModel = (
     sourceFallback,
     setSourceFallback,
     canReadSource,
-    canWriteSource,
-    canSealSource,
+    canWriteSource: canChangeSource('write'),
+    canSealSource: canChangeSource('publish'),
     setup,
     allowedLocales,
     canManageInterfaces,
@@ -168,8 +170,7 @@ export const draftDetails = (model: CatalogPageModel, sourceOnly = model.sourceO
   const savedDraftRelease = releases.find(
     (release) =>
       release.draftRevision === data?.draft.draftRevision &&
-      release.supportedLocales.length === locales.length &&
-      locales.every((locale) => release.supportedLocales.includes(locale))
+      haveSameCatalogLanguages(locales, release.supportedLocales)
   );
   const translating = !sourceOnly && jobActive;
   const draftStatus = dirty

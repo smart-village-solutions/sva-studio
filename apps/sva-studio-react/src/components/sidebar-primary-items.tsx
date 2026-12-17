@@ -12,7 +12,7 @@ import {
   IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
-import { appTranslationsReadAccess } from '@sva/routing';
+import { appTranslationsReadAccess } from '@sva/routing/guards';
 import {
   appConfigurationReadAccess,
   appModuleAccess,

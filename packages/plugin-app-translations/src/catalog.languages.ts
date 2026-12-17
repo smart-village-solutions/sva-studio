@@ -23,3 +23,6 @@ export const useCatalogLanguages = () => {
       .join(', ');
   return { pt, languageName, languageNames };
 };
+
+export const haveSameCatalogLanguages = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && left.every((locale) => right.includes(locale));

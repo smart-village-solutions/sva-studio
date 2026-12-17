@@ -80,7 +80,7 @@ const createProjectionListResponse = (input: {
       ...metadata,
       ...(input.requestId ? { requestId: input.requestId } : {}),
     }),
-    { status: 200, headers: { 'Content-Type': 'application/json' } }
+    { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
   );
 };
 

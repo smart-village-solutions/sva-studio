@@ -64,6 +64,11 @@ function variantColumns({
       ),
     },
     {
+      id: 'owner',
+      header: pt('fields.owner'),
+      cell: (item) => item.ownerDisplayName || pt('fields.ownerUnavailable'),
+    },
+    {
       id: 'updatedAt',
       header: pt('fields.updatedAt'),
       cell: (item) =>

@@ -107,6 +107,8 @@ export const translations = {
       },
       navigation: { title: 'Statische Seiten' },
       fields: {
+        owner: 'Inhaber',
+        ownerUnavailable: 'Unbekannt',
         name: 'Seitenschlüssel',
         version: 'Mindest-App-Version',
         updatedAt: 'Geändert',

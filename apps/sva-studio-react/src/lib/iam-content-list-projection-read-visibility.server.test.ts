@@ -317,6 +317,7 @@ describe('content projection read visibility', () => {
       source_entity_id: id,
     }));
 
+    state.loadContentOwnerNames.mockResolvedValueOnce(new Map([['payload-match', 'Redaktion']]));
     const response = await listProjectedContents(ctx, {
       page: 2,
       pageSize: 1,
@@ -328,9 +329,15 @@ describe('content projection read visibility', () => {
     });
 
     await expect(response.json()).resolves.toMatchObject({
-      data: [expect.objectContaining({ id: 'payload-match' })],
+      data: [expect.objectContaining({ id: 'payload-match', ownerDisplayName: 'Redaktion' })],
       pagination: { page: 2, pageSize: 1, total: 2 },
     });
+    expect(state.loadContentOwnerNames).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ctx.user.instanceId,
+      [{ id: 'payload-match', ownerUserId: 'account-1', ownerOrganizationId: 'org-1' }],
+      []
+    );
   });
 
   it('filters the complete FAQ projection by language before total and pagination', async () => {

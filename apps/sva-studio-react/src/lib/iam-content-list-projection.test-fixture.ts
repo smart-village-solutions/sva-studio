@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   readMainserverScopeResolverMode: vi.fn(
     () => process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE ?? 'shadow'
   ),
+  loadContentOwnerNames: vi.fn(),
   loadCurrentMainserverDataProviderBinding: vi.fn(),
   deferMainserverMutationProjection: vi.fn(),
   loadMainserverMutationJournal: vi.fn(),
@@ -40,6 +41,7 @@ const state = vi.hoisted(() => ({
   listSvaMainserverPoi: vi.fn(),
   listSvaMainserverSurveys: vi.fn(),
   listSvaMainserverStaticPages: vi.fn(),
+  loadSvaMainserverConnection: vi.fn(),
   listSvaMainserverProjection: vi.fn(),
   getWorkspaceContext: vi.fn(),
 }));
@@ -55,6 +57,7 @@ vi.mock('@sva/auth-runtime/server', async () => ({
     >('../../../../packages/auth-runtime/src/iam-contents/mainserver-content-mutation-input.js')
   ).buildMainserverContentMutation,
   authorizeContentPrimitiveForUser: state.authorizeContentPrimitiveForUser,
+  loadContentOwnerNames: state.loadContentOwnerNames,
   readConfiguredPluginTenantAccess: state.readConfiguredPluginTenantAccess,
   deferMainserverMutationProjection: state.deferMainserverMutationProjection,
   loadMainserverMutationJournal: state.loadMainserverMutationJournal,
@@ -84,6 +87,8 @@ vi.mock('@sva/sva-mainserver/server', () => ({
   listSvaMainserverPoi: state.listSvaMainserverPoi,
   listSvaMainserverSurveys: state.listSvaMainserverSurveys,
   listSvaMainserverStaticPages: state.listSvaMainserverStaticPages,
+  loadSvaMainserverConnection: state.loadSvaMainserverConnection,
+  staticPageSourceId: (interfaceId: string, name: string) => `${interfaceId}:${name}`,
   listSvaMainserverProjection: state.listSvaMainserverProjection,
 }));
 
@@ -202,6 +207,11 @@ export const registerProjectionFixture = (): void => {
     state.listSvaMainserverPoi.mockReset();
     state.listSvaMainserverSurveys.mockReset();
     state.listSvaMainserverStaticPages.mockReset();
+    state.loadSvaMainserverConnection.mockReset().mockResolvedValue({
+      interfaceId: 'test-interface',
+      config: { instanceId: ctx.user.instanceId },
+    });
+    state.loadContentOwnerNames.mockReset().mockResolvedValue(new Map());
     state.listSvaMainserverProjection.mockReset();
     state.getWorkspaceContext.mockReset();
     state.loggerError.mockReset();

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   pluginAccess: vi.fn(),
   connection: vi.fn(),
   ownership: vi.fn(),
+  ownerNames: vi.fn(),
   provider: vi.fn(),
   list: vi.fn(),
   get: vi.fn(),
@@ -19,6 +20,7 @@ const context = {
 vi.mock('@sva/auth-runtime/server', () => ({
   authorizeContentPrimitiveForUser: mocks.authorize,
   listStaticPageOwnershipTargets: vi.fn(),
+  loadContentOwnerNames: mocks.ownerNames,
   loadStaticPageOwnership: mocks.ownership,
   readConfiguredPluginTenantAccess: mocks.pluginAccess,
   recordStaticPageMutation: mocks.record,
@@ -42,6 +44,8 @@ vi.mock('@sva/auth-runtime/server', () => ({
   ) => run(context),
   withExternalContentMutationLock: async (input: { execute: () => Promise<Response> }) =>
     input.execute(),
+  withInstanceScopedDb: async (_instanceId: string, run: (client: object) => Promise<unknown>) =>
+    run({}),
 }));
 
 vi.mock('./config-store.js', () => ({
@@ -113,6 +117,28 @@ beforeEach(() => {
 });
 
 describe('static page authorization', () => {
+  it('uses the single list read and a local batch to show known variant owners', async () => {
+    mocks.ownerNames.mockResolvedValueOnce(new Map([['8', 'Stadtverwaltung']]));
+    const response = await dispatch(request('', 'GET'));
+
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual({
+      data: [{ ...page, ownerDisplayName: 'Stadtverwaltung' }, sibling],
+    });
+    expect(mocks.list).toHaveBeenCalledOnce();
+    expect(mocks.get).not.toHaveBeenCalled();
+    const sourceId = mocks.ownerNames.mock.lastCall?.[3]?.[0]?.sourceId;
+    expect(sourceId).toBeTruthy();
+    expect(mocks.ownerNames).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      context.user.instanceId,
+      [],
+      [
+        { id: '8', sourceId },
+        { id: '9', sourceId },
+      ]
+    );
+  });
   it('reads the new endpoints while keeping the page binding and scope after a configuration edit', async () => {
     mocks.authorize.mockImplementation(authorizer('own'));
     mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8', '9'] });

@@ -39,6 +39,9 @@ venv/
 log/
 output/
 
+# Temporary project files
+/tmp/
+
 # Caches
 .cache/
 artifacts/
@@ -90,22 +93,6 @@ deploy/portainer/.env.example
 deploy/portainer/docker-compose.yml
 To-Do-PW.md
 output/pdf/arbeitspakete-bad-belzig.pdf
-tmp/pdfs/arbeitspakete-bad-belzig-01.png
-tmp/pdfs/arbeitspakete-bad-belzig-02.png
-tmp/pdfs/arbeitspakete-bad-belzig-03.png
-tmp/pdfs/arbeitspakete-bad-belzig-04.png
-tmp/pdfs/arbeitspakete-bad-belzig-05.png
-tmp/pdfs/arbeitspakete-bad-belzig-06.png
-tmp/pdfs/arbeitspakete-bad-belzig-07.png
-tmp/pdfs/arbeitspakete-bad-belzig-08.png
-tmp/pdfs/arbeitspakete-bad-belzig-09.png
-tmp/pdfs/arbeitspakete-bad-belzig-10.png
-tmp/pdfs/arbeitspakete-bad-belzig-11.png
-tmp/pdfs/arbeitspakete-bad-belzig-12.png
-tmp/pdfs/arbeitspakete-bad-belzig-13.png
-tmp/pdfs/arbeitspakete-bad-belzig-14.png
-tmp/pdfs/arbeitspakete-bad-belzig-15.png
-tmp/pdfs/arbeitspakete-bad-belzig-16.png
 dump.rdb
 apps/public-waste-calendar-web/public-waste-config.json
 apps/public-waste-calendar-web/public-waste-config.local.json
@@ -125,9 +112,6 @@ docs/operations/kundenkonto-zugang-freigabe-checkliste.md
 /docs/reports/*-osnabrueck-strategieabgleich.md
 /docs/reports/assets/goslar-jugendangebote/
 /docs/reports/assets/osnabrueck-app-*/
-/tmp/pdfs/goslar-*
-/tmp/pdfs/osnabrueck-*
-/tmp/osnabrueck-strategien/
 
 # Interner Sicherheitsbericht
 /docs/reports/2026-11-11-svs-automations-forensische-liveanalyse.md

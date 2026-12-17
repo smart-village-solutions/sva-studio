@@ -51,6 +51,8 @@ export const jobTranslationsDe = {
   },
   fields: {
     title: 'Titel',
+    owner: 'Inhaber',
+    ownerUnavailable: 'Unbekannt',
     externalId: 'Externe ID',
     employmentType: 'Anstellungsart',
     employmentPlaceholder: 'Anstellungsart auswählen',

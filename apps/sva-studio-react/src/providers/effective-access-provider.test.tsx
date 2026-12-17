@@ -34,6 +34,7 @@ type AuthMockUser = {
   instanceId?: string;
   assignedModules: string[];
   roles: string[];
+  moduleAccessPending?: boolean;
 };
 
 const authMockValue: {
@@ -206,7 +207,12 @@ describe('EffectiveAccessProvider', () => {
     });
   });
 
-  it.each([false, true])('keeps rows during checks (recovery: %s)', async (recovering) => {
+  it.each([
+    { recovering: false, pendingModules: false },
+    { recovering: true, pendingModules: false },
+    { recovering: false, pendingModules: true },
+  ])('keeps rows during checks ($recovering, $pendingModules)', async ({ recovering, pendingModules }) => {
+    authMockValue.user!.moduleAccessPending = pendingModules;
     let finishSession!: (value: boolean) => void;
     const session = new Promise<boolean>((resolve) => {
       finishSession = resolve;

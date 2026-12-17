@@ -227,6 +227,11 @@ export const useContentColumns = ({
         cell: (item) => item.typeLabel,
       },
       {
+        id: 'owner',
+        header: t('content.table.headerOwner'),
+        cell: (item) => item.ownerDisplayName || t('content.table.ownerUnavailable'),
+      },
+      {
         id: 'createdAt',
         header: t('content.table.headerCreated'),
         cell: (item) =>

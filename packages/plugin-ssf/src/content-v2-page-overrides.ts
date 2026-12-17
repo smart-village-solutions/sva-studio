@@ -1,6 +1,6 @@
 /** Applies editor page ownership to the existing sparse tenant override model. */
-import type { SsfTenantEditorPage } from './content-v2-editor-contracts.js';
-import { conversationEndTextFields, type SsfRuntimeContentV2Fields } from './content-v2-contracts.js';
+import { conversationEndTextFields, type SsfTenantEditorPage } from './content-v2-editor-contracts.js';
+import type { SsfRuntimeContentV2Fields } from './content-v2-contracts.js';
 import { isSsfContentRecord as isRecord } from './content-v2-overrides.js';
 import {
   equalSsfContent as equalContent,

@@ -1,10 +1,10 @@
 import { ZodError } from 'zod';
 import { resolveSsfRecordingPolicy } from './content-v2-recording.js';
 import {
-  conversationEndTextFields,
   ssfRuntimeContentV2FieldsSchema,
   type SsfRuntimeContentV2Fields,
 } from './content-v2-contracts.js';
+import { conversationEndTextFields } from './content-v2-editor-contracts.js';
 
 export const isSsfContentRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

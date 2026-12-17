@@ -70,8 +70,6 @@ export const ssfInstallationContentV2FieldsSchema = z
   })
   .strict();
 
-export const conversationEndTextFields = ['endConfirmation', 'endFeedbackInvitation'] as const;
-
 const conversationEndTexts = {
   endConfirmation: text.optional(),
   endFeedbackInvitation: text.optional(),

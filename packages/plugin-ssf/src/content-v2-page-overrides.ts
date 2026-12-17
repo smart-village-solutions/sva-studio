@@ -46,7 +46,7 @@ const apply = (target: Raw, base: unknown, before: unknown, after: unknown, path
   const previous = pathValue(before, path);
   const next = pathValue(after, path);
   if (equalContent(previous, next)) return;
-  if (next === undefined && conversationEndTextFields.some((key) => key === path.at(-1))) {
+  if (next === undefined && conversationEndTextFields.some((key) => key === path[path.length - 1])) {
     setSparsePath(target, path, undefined);
     return;
   }

@@ -4,7 +4,6 @@
 
 - [x] 0.1 Prüfen, ob `add-app-configuration-module-contract` (Feldregister mit `document`, Rechte je Feld, `rejected`/`invalid`, Listenfelder) und ADR-073 umgesetzt sind; sonst zuerst umsetzen.
 - [x] 0.2 Prüfen, ob `add-app-weather-configuration` und das Listenfeld aus `add-app-news-configuration` umgesetzt sind; sonst Grundlagen mitliefern. (15.12.2026: Wetter auf `main`; Listenfelder fehlten und kommen hier als Feldart `serviceTiles`, Umsetzungsentscheidung 3.)
-- [ ] 0.3 Offene Fragen aus `design.md` bestätigen lassen, insbesondere `categoryIds`, Grenze 50 für `limit` und Konfliktentscheidungen je Kachel und Schlüssel mit Daniel.
 - [x] 0.4 Figma-Frame „Ältere Version“ von „App 2.1.0 bis vor 3.0.0“ auf „App 4.0.0 bis vor 5.0.0“ umbeschriften, damit die Felder darin wirken (wie Spec-Szenario „Ältere Version ab 4.0.0“; wie Wetter Aufgabe 0.6) (Korrektur Review, Carsten, 08.12.2026).
 
 ## 1. Vertrag und Abgleich (`packages/sva-mainserver`)

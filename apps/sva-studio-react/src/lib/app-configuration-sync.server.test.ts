@@ -623,3 +623,79 @@ describe('Voucher field scopes (vouchers, task 2.3)', () => {
     expect(state.plugin).toHaveBeenCalledWith('sandbox', 'vouchers');
   });
 });
+
+describe('News field scopes (news, task 0.10)', () => {
+  const right = (plugin: string, operation: string) => ({
+    action: `${plugin}.appConfiguration.${operation}`,
+    resourceType: `${plugin}.appConfiguration`,
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const fields = {
+    newsLimit: { state: 'value', value: 15 },
+    newsSections: { state: 'missing' },
+    tileTitleLines: { state: 'value', value: 2 },
+    waterTemperatureUrl: { state: 'missing' },
+  };
+  const newsCommand = {
+    id: '2',
+    baselineRevision: 'r1',
+    baseline: { newsLimit: fields.newsLimit, newsSections: fields.newsSections },
+    changes: {
+      newsLimit: { set: 20 },
+      newsSections: { set: [{ origin: null, title: 'A', titleDetail: 'B' }] },
+    },
+  } as unknown as AppConfigurationSave;
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+
+  it('answers a reader with only the news fields and the home screen hint', async () => {
+    grant(right('news', 'read'));
+    const derived = { newsHomeOverride: true, eventsHomeSectionHidden: true };
+    state.read.mockResolvedValue({ id: '2', fields, derived });
+    expect(await readAction({ data: { id: '2' } })).toEqual({
+      ok: true,
+      data: {
+        id: '2',
+        fields: { newsLimit: fields.newsLimit, newsSections: fields.newsSections },
+        derived: { newsHomeOverride: true },
+      },
+    });
+  });
+
+  it('saves with both rights, but not with the read right alone', async () => {
+    grant(right('news', 'read'), right('news', 'update'));
+    state.save.mockResolvedValue({ status: 'saved', document: { id: '2', fields } });
+    expect(await saveAppConfiguration(request, newsCommand)).toMatchObject({
+      ok: true,
+      data: { status: 'saved' },
+    });
+    grant(right('news', 'read'));
+    state.save.mockClear();
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses a mixed request, other module rights and content rights', async () => {
+    grant(right('news', 'read'), right('news', 'update'));
+    const mixed = {
+      ...newsCommand,
+      changes: { newsLimit: { set: 20 }, tileTitleLines: { set: 4 } },
+    } as AppConfigurationSave;
+    expect(await saveAppConfiguration(request, mixed)).toEqual(rejected('forbiddenField'));
+    grant(right('weather', 'read'), right('weather', 'update'));
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('forbiddenField'));
+    grant({ action: 'news.read' }, { action: 'news.update' });
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual({ ok: false, error: 'denied' });
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses the news fields while the news plugin is inactive', async () => {
+    state.plugin.mockImplementation(async (_instance: string, pluginId: string) => ({
+      allowed: pluginId !== 'news',
+    }));
+    grant(right('weather', 'read'), right('news', 'read'), right('news', 'update'));
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+});

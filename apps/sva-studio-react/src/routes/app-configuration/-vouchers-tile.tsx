@@ -1,7 +1,8 @@
 import React from 'react';
-import { Badge, Button, Select, StudioNotice } from '@sva/studio-ui-react';
+import { Badge, Button, StudioNotice } from '@sva/studio-ui-react';
 import { serviceTiles } from '@sva/sva-mainserver/app-configuration';
 import { text } from './-module-page';
+import { ChoiceRow } from './-module-choice-row';
 import { effectHelp, FormCard, SwitchRow, ValueRow, type Effect, type HelpLine } from './-module-fields';
 import {
   draftValue,
@@ -288,10 +289,7 @@ function OrderRow({
   tile,
   value,
   help,
-  error,
-  editable,
-  difference,
-  onChange,
+  ...row
 }: {
   tile: Tile;
   value: string | null | undefined;
@@ -301,8 +299,6 @@ function OrderRow({
   difference: React.ReactNode;
   onChange: (value: string | undefined) => void;
 }) {
-  const id = React.useId();
-  const unsupported = tile.order.state === 'unsupported';
   // A custom stock order stays offered after another choice, so it can be picked again (review).
   const isCustom = (order: unknown): order is string =>
     typeof order === 'string' &&
@@ -310,60 +306,21 @@ function OrderRow({
     !(voucherOrderChoices as readonly string[]).includes(order);
   const stock = tile.order.state === 'value' ? tile.order.value : undefined;
   const custom = isCustom(value) ? value : isCustom(stock) ? stock : undefined;
-  const note = unsupported
-    ? text('unsupportedHelp')
-    : help([
+  return (
+    <ChoiceRow
+      {...row}
+      label={keyLabel('order')}
+      stored={tile.order}
+      value={value}
+      help={help([
         ...(value === null ? [text('vouchers.fields.order.null')] : []),
         { appDefault: text('vouchers.fields.order.missing') },
-      ]);
-  return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${id}-select`} className="text-sm font-medium">
-          {keyLabel('order')}
-        </label>
-        {unsupported && <Badge variant="secondary">{text('unsupported')}</Badge>}
-      </div>
-      <Select
-        id={`${id}-select`}
-        value={typeof value === 'string' ? value : ''}
-        disabled={!editable}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={[...(note ? [`${id}-help`] : []), ...(error ? [`${id}-error`] : [])].join(' ') || undefined}
-        onChange={(event) => onChange(event.target.value || undefined)}
-      >
-        {typeof value !== 'string' && <option value="">{text('vouchers.fields.order.choose')}</option>}
-        {custom && <option value={custom}>{orderLabel(custom)}</option>}
-        {voucherOrderChoices.map((order) => (
-          <option key={order} value={order}>
-            {orderLabel(order)}
-          </option>
-        ))}
-      </Select>
-      {note && (
-        <p id={`${id}-help`} className="text-xs text-muted-foreground">
-          {note}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-error`} className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-      {editable && value !== undefined && (
-        <Button
-          type="button"
-          variant="tertiary"
-          onClick={() => {
-            onChange(undefined);
-            document.getElementById(`${id}-select`)?.focus();
-          }}
-        >
-          {text('common.removeSetting')}
-        </Button>
-      )}
-      {difference}
-    </div>
+      ])}
+      options={[...(custom ? [custom] : []), ...voucherOrderChoices].map((order) => ({
+        value: order,
+        label: orderLabel(order),
+      }))}
+    />
   );
 }
 

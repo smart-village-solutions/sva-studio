@@ -7,10 +7,10 @@ import {
   type AppConfigurationFieldKind,
   type ServiceTileProjection,
 } from './app-configuration-kinds.js';
+import type { AppConfigurationTileListField } from './app-configuration-list-fields.js';
 import {
   appConfigurationRegister,
   type AppConfigurationField,
-  type AppConfigurationTileListField,
 } from './app-configuration-register.js';
 
 /**

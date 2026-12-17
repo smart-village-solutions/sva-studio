@@ -62,7 +62,6 @@ export const appConfigurationVouchersENResources = {
       missing: 'Without a value: newest first.',
       null: 'The file holds no value (null).',
       nullInline: 'no value (null)',
-      choose: 'Please choose',
       custom: 'Custom sort order ({{value}})',
       options: {
         createdAt_DESC: 'Newest first',

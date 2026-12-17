@@ -164,7 +164,7 @@ export const draftErrors = (
       errors[errorKey(tile.origin, 'accessibilityLabel')] ??= text('vouchers.errors.labelRequired');
   }
   for (const error of serverErrors) {
-    if (!error.item) continue;
+    if (!error.item || !('origin' in error.item)) continue;
     const key = errorKey(error.item.origin, error.item.key);
     if (reviewed) errors[key] ??= text('vouchers.errors.reloadAfterChange');
     else if (error.code === 'missingRequired') errors[key] ??= text('vouchers.errors.labelRequired');
@@ -240,5 +240,6 @@ export const vouchersModule: DraftModule<Draft, Conflict, string> = {
   initialDraft: () => ({}),
   changesOf,
   isDirty: (draft) => Object.values(draft).some((edits) => invalidLimit(edits.limit)),
-  tabOfError: (error) => (error.item ? tabId(error.item.origin) : undefined),
+  tabOfError: (error) =>
+    error.item && 'origin' in error.item ? tabId(error.item.origin) : undefined,
 };

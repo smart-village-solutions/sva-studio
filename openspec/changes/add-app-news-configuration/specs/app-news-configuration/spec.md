@@ -46,13 +46,13 @@ Die Seite MUST ausschließlich den gemeinsamen Abgleich verwenden und MUST nur `
 
 ### Requirement: Datumsformat als Auswahl
 
-Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl verständlicher Beispiele anbieten. Ein Bestandswert außerhalb der Auswahl MUST als „Eigenes Format“ angezeigt und unverändert erhalten werden, bis der Redakteur eine Option wählt. Der Server MUST beim Speichern nur die drei angebotenen Formate oder das Entfernen des Schlüssels annehmen.
+Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl verständlicher Beispiele anbieten. Ein Bestandswert außerhalb der Auswahl MUST als „Eigenes Format“ angezeigt und unverändert erhalten werden, bis der Redakteur eine Option wählt. Der Server MUST beim Speichern nur die drei angebotenen Formate oder das Entfernen des Schlüssels annehmen. Steht `null` in der Datei, MUST die Seite „Leer in der Datei“ zeigen, nennen, dass die App das Datum dann unformatiert zeigt, und „Festlegung entfernen“ anbieten; sie MUST NOT `null` schreiben.
 
 #### Scenario: Eigenes Format im Bestand
 
 - **GIVEN** `settings.news.listDateFormat` ist `DD.MM.YY`
 - **WHEN** der Redakteur die Seite öffnet und etwas anderes ändert und speichert
-- **THEN** zeigt die Auswahl „Eigenes Format“ mit Beispiel
+- **THEN** zeigt die Auswahl „Eigenes Format: TT.MM.JJ (z. B. 12.03.26)“
 - **AND** bleibt `listDateFormat` unverändert
 
 #### Scenario: Format wählen
@@ -60,6 +60,13 @@ Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl v
 - **GIVEN** `settings.news.detailDateFormat` fehlt
 - **WHEN** der Redakteur „12.03.2026, 14:30 Uhr“ wählt und speichert
 - **THEN** enthält `globalSettings` `settings.news.detailDateFormat: "DD.MM.YYYY, HH:mm [Uhr]"`
+
+#### Scenario: Datumsformat ist `null`
+
+- **GIVEN** `settings.news.listDateFormat` ist `null`
+- **WHEN** der Redakteur die Seite öffnet
+- **THEN** zeigt das Feld „Leer in der Datei“ und es gibt keine Änderung
+- **AND** entfernt „Festlegung entfernen“ den Schlüssel
 
 #### Scenario: Freies Format per API
 
@@ -74,7 +81,7 @@ Die Seite MUST das Datumsformat für Listen und für die Nachricht als Auswahl v
 
 ### Requirement: Anzahl pro Ladevorgang
 
-Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten; der Server MUST diese Grenze für geänderte Werte prüfen. Ein fehlender Wert MUST als leeres Feld mit dem Hinweis erscheinen, dass die App dann 15 lädt, und MUST NOT automatisch geschrieben werden. Ein unveränderter Bestandswert über 50 MUST angezeigt werden und MUST NOT das Speichern anderer Felder sperren.
+Die Seite MUST `sections.limitNews` als ganze Zahl von 1 bis 50 anbieten; der Server MUST diese Grenze für geänderte Werte prüfen. Ein fehlender Wert MUST als leeres Feld mit dem Hinweis erscheinen, dass die App dann 15 lädt, und MUST NOT automatisch geschrieben werden; `null` MUST als „Leer in der Datei“ erscheinen. Der Hilfetext MUST nennen, dass der Wert nur für die Liste gilt, die über einen Bereich auf der Startseite geöffnet wird, und dass höchstens 50 möglich sind. Ein unveränderter Bestandswert über 50 MUST angezeigt werden und MUST NOT das Speichern anderer Felder sperren.
 
 #### Scenario: Ungültige Zahl
 
@@ -108,11 +115,11 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 - **WHEN** der Redakteur „Bereich hinzufügen“ wählt, Überschrift, Titel in der Nachricht, Button-Text und eine Kategorie angibt und speichert
 - **THEN** steht am Ende von `categoriesNews` ein Eintrag mit `categoryTitle`, `categoryTitleDetail`, `categoryButton` und `categoryId`
 
-#### Scenario: Unbekannte Kategorie
+#### Scenario: Kategorie außerhalb der Nachrichtenkategorien
 
-- **GIVEN** ein Bereich verweist auf eine Kategorie-ID, die es im Mainserver nicht gibt
+- **GIVEN** ein Bereich verweist auf eine Kategorie-ID, die es im Mainserver nicht gibt oder die nur anderen Inhaltstypen zugeordnet ist
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt die Auswahl „Unbekannte Kategorie (ID …)“
+- **THEN** zeigt die Auswahl „Kategorie mit ID … (keine Nachrichtenkategorie)“
 - **AND** bleibt die ID beim Speichern erhalten, solange er sie nicht ändert
 
 #### Scenario: Keine Bereiche festgelegt
@@ -135,12 +142,17 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 
 ### Requirement: Kennung eines Nachrichtenbereichs
 
-Die Kennung eines Bereichs für `origin` nach `add-app-configuration-module-contract` MUST `categoryId` zusammen mit `categoryTitle` im geladenen Stand sein. Zeigt `origin` auf einen Eintrag mit anderer Kennung, MUST der Server ohne Write mit `rejected` antworten.
+Die Kennung eines Bereichs nach `add-app-configuration-module-contract` MUST `categoryId` zusammen mit `categoryTitle` im geladenen Stand sein. Hat im Mainserver ein Eintrag am Index `origin` inzwischen eine andere Kennung, hat sich die Liste seit dem Laden geändert: Der Server MUST das als Konflikt der ganzen Liste beantworten, nicht als Ablehnung. Einen `origin` außerhalb der geladenen Liste oder einen doppelten `origin` MUST er ohne Write mit `rejected`, Grund `invalidOrigin`, ablehnen.
 
-#### Scenario: origin mit anderer Kennung
+#### Scenario: Überschrift oder Kategorie inzwischen geändert
 
 - **GIVEN** der Eintrag am Index `origin` hat im aktuellen Rohtext eine andere `categoryId` oder `categoryTitle` als im geladenen Stand
-- **WHEN** ein Request die Liste speichern will
+- **WHEN** ein Redakteur die Liste speichern will
+- **THEN** zeigt die Seite den Konflikt für die ganze Liste mit „Stand im Mainserver übernehmen“ und schreibt nichts
+
+#### Scenario: Unbekannter oder doppelter origin
+
+- **WHEN** ein Request einen `origin` außerhalb der geladenen Liste oder denselben `origin` zweimal nennt
 - **THEN** antwortet der Server mit `rejected`, Grund `invalidOrigin`, und schreibt nichts
 
 ### Requirement: Reihenfolge-Buttons als Ausnahme sichtbar
@@ -196,7 +208,7 @@ Die Seite und der Server MUST NOT `[]` für `sections.categoriesNews` schreiben.
 
 ### Requirement: Höchstens 20 Nachrichtenbereiche
 
-Das Save-Schema MUST `newsSections` auf 20 Einträge begrenzen, wenn die Liste dadurch länger wird; ein Verstoß MUST ohne Write `invalid` für `newsSections` ergeben. Ein Bestand mit mehr als 20 Einträgen MUST bearbeitbar bleiben, solange die Liste nicht länger wird.
+Der Server MUST `newsSections` auf 20 Einträge begrenzen, wenn die Liste dadurch länger wird; ein Verstoß MUST ohne Write `invalid` für `newsSections` ergeben. Ein Bestand mit mehr als 20 Einträgen MUST bearbeitbar bleiben, solange die Liste nicht länger wird.
 
 #### Scenario: Einundzwanzigster Bereich
 
@@ -227,7 +239,7 @@ Kategorie-IDs in `categoryId` und `indexCategoryIds` MUST als Zahl oder als Text
 
 ### Requirement: Kategorien mit dem Recht des Moduls laden
 
-Die Kategorien-Route MUST `GET /api/v1/mainserver/categories?dataType=news_item` ohne `view` mit `news.appConfiguration.read` bei aktivem Plugin `news` erlauben und dann nur `id` und `name` je Kategorie liefern. Ohne dieses Recht und ohne `categories.read` MUST sie mit 403 antworten.
+Die Kategorien-Route MUST `GET /api/v1/mainserver/categories?dataType=news_item` ohne `view` mit `news.appConfiguration.read` bei aktivem Plugin `news` erlauben und dann nur `id` und `name` je Kategorie liefern. Mit `categories.read` MUST die Antwort unverändert bleiben. Ohne eines der beiden Rechte MUST sie mit 403 antworten.
 
 #### Scenario: Nur Modulrecht
 
@@ -243,7 +255,7 @@ Die Kategorien-Route MUST `GET /api/v1/mainserver/categories?dataType=news_item`
 
 ### Requirement: Hinweis auf eigene Nachrichtenblöcke der Startseite
 
-Die Projektion MUST das nur lesende Feld `newsHomeOverride` liefern: `true`, wenn ein Eintrag in `homeScreenConfig` mit `query: "newsItems"` eigene `categoriesNews` oder `limitNews` hat. Bei `true` MUST die Seite darauf hinweisen, dass diese Werte unter Startseite gepflegt werden.
+Die Projektion MUST das nur lesende Feld `newsHomeOverride` liefern: `true`, wenn ein Eintrag in `homeScreenConfig` mit `query: "newsItems"` eigene `categoriesNews` oder `limitNews` hat. Bei `true` MUST die Seite darauf hinweisen, dass diese Werte auf der Seite „Startseite“ gepflegt werden.
 
 #### Scenario: Startseitenblock mit eigenen Bereichen
 

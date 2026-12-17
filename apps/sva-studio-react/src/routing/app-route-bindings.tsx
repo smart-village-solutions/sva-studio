@@ -71,6 +71,10 @@ const AppModuleVouchersRoutePage = lazyRouteComponent(
   () => import('../routes/app-configuration/-vouchers-page'),
   'AppModuleVouchersPage'
 );
+const AppModuleNewsRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-news-page'),
+  'AppModuleNewsPage'
+);
 
 const hostAppRouteBindings = {
   ...coreAppRouteBindings,
@@ -80,6 +84,7 @@ const hostAppRouteBindings = {
   appModulePlaces: AppModulePlacesRoutePage,
   appModuleEvents: AppModuleEventsRoutePage,
   appModuleVouchers: AppModuleVouchersRoutePage,
+  appModuleNews: AppModuleNewsRoutePage,
   content: ContentListRoutePage,
   contentCreate: ContentTypePickerPage,
   contentDetail: ContentDetailRoutePage,

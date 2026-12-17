@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { IconCalendarMonth, IconCloud, IconMapPin, IconTicket } from '@tabler/icons-react';
+import { IconCalendarMonth, IconCloud, IconMapPin, IconNews, IconTicket } from '@tabler/icons-react';
 import {
   Card,
   CardDescription,
@@ -25,6 +25,7 @@ const groups = ['content', 'service', 'participation', 'information'] as const;
 
 /** App modules with a detail page. Modules without one get no tile. */
 const appModuleTiles = [
+  { moduleId: 'news', group: 'content', icon: IconNews, to: '/app-configuration/modules/news' },
   { moduleId: 'poi', group: 'content', icon: IconMapPin, to: '/app-configuration/modules/places' },
   { moduleId: 'events', group: 'content', icon: IconCalendarMonth, to: '/app-configuration/modules/events' },
   // „Alltag und Service“, after ÖPNV und Mobilität and before Wetter (Carsten, #2580).

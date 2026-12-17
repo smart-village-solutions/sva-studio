@@ -193,7 +193,11 @@ export function SearchableMultiSelect(props: SearchableMultiSelectProps) {
         removeLabel={props.removeLabel}
         unavailableText={props.unavailableText}
         value={selection.normalizedValue}
-        onRemoveValue={selection.removeValue}
+        onRemoveValue={(optionValue) => {
+          selection.removeValue(optionValue);
+          // The removed value takes its button along; the focus stays in the field (WCAG 2.4.3).
+          triggerRef.current?.focus();
+        }}
       />
     </div>
   );

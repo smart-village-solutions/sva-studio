@@ -5,12 +5,14 @@ import {
 import type { AppConfigurationDerive } from './app-configuration-projection.js';
 import type { ModuleRules } from './app-configuration-rules-types.js';
 import { eventsRules } from './app-configuration-rules-events.js';
+import { newsRules } from './app-configuration-rules-news.js';
 import { weatherRules } from './app-configuration-rules-weather.js';
 
 /** Module rules by plugin; a plugin without special behaviour has no entry. */
 const moduleRules: Partial<Record<string, ModuleRules>> = {
   weather: weatherRules,
   events: eventsRules,
+  news: newsRules,
 };
 
 /** Rules of the plugins whose fields are named; other modules never run. */

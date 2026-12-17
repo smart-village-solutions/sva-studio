@@ -1,5 +1,6 @@
 import { appConfigurationPlacesENResources } from './app-configuration-places.resources';
 import { appConfigurationEventsENResources } from './app-configuration-events.resources';
+import { appConfigurationNewsENResources } from './app-configuration-news.resources';
 import { appConfigurationVouchersENResources } from './app-configuration-vouchers.resources';
 
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
@@ -122,8 +123,8 @@ export const appConfigurationENResources = {
       checkFailed: 'The measuring service could not be checked.',
       groupChoiceMismatch:
         'One decision applies to fields that belong together. Please choose the same state for each.',
-      listConflict: 'The tiles were changed in the Mainserver. Take the Mainserver state.',
-      invalidOrigin: 'The tiles no longer match the Mainserver state. Reload the page.',
+      listConflict: 'The list was changed in the Mainserver. Take the Mainserver state.',
+      invalidOrigin: 'The list no longer matches the Mainserver state. Reload the page.',
       tileNotEditable: 'This tile cannot be edited here.',
     },
     conflict: {
@@ -171,6 +172,10 @@ export const appConfigurationENResources = {
     weather: {
       title: 'Weather',
       description: 'Severe weather warnings and water temperature',
+    },
+    news: {
+      title: 'News',
+      description: 'Dates, number and news sections',
     },
     poi: {
       title: 'Places',
@@ -229,6 +234,7 @@ export const appConfigurationENResources = {
     close: 'Close',
   },
   events: appConfigurationEventsENResources,
+  news: appConfigurationNewsENResources,
   vouchers: appConfigurationVouchersENResources,
   weather: {
     title: 'Weather',

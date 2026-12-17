@@ -186,7 +186,7 @@ Listen MUST tief und reihenfolgesensitiv verglichen werden; ohne Unterschied MUS
 
 ### Requirement: Herkunft von Listeneinträgen
 
-Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ein neuer Eintrag `origin: null`. Ein `origin`, der außerhalb der Liste liegt, auf einen Eintrag mit anderer Kennung zeigt oder doppelt vorkommt, MUST der Server ohne Write mit `rejected`, Grund `invalidOrigin`, ablehnen. Eindeutig sein MUST nur ein `origin` ungleich `null`; mehrere neue Einträge MUST erlaubt sein.
+Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ein neuer Eintrag `origin: null`. Ein `origin`, der außerhalb der geladenen Liste liegt oder doppelt vorkommt, MUST der Server ohne Write mit `rejected`, Grund `invalidOrigin`, ablehnen. Hat der Eintrag im Mainserver inzwischen eine andere Kennung, gilt die Liste als seit dem Laden geändert (Konflikt). Eindeutig sein MUST nur ein `origin` ungleich `null`; mehrere neue Einträge MUST erlaubt sein.
 
 #### Scenario: Mehrere neue Einträge
 

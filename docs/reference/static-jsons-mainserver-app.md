@@ -193,6 +193,23 @@ Das Modul Events (Plugin `events`, Rechte `events.appConfiguration.read` und `.u
 
 Ein leeres `sections.eventListIntro` entfernt der Abgleich. `sections.showEvents`, `headlineEvents`, `buttonEvents` und `eventDetailTitle` bleiben unverändert.
 
+Das Modul Nachrichten (Plugin `news`, Rechte `news.appConfiguration.read` und `.update`) bearbeitet diese Pfade in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Datum in Nachrichtenlisten | `settings.news.listDateFormat` | drei Formate zur Auswahl; ein anderes gespeichertes Format bleibt als „Eigenes Format“; ohne Angabe `DD.MM.YYYY`; ab App 5.0.0 |
+| Datum in der Nachricht | `settings.news.detailDateFormat` | wie oben |
+| Nachrichten pro Ladevorgang | `sections.limitNews` | ganze Zahl 1–50 bei Änderung; Bestand darüber bleibt; ohne Angabe 15; gilt nur für die Liste, die über einen Bereich der Startseite geöffnet wird; ab App 3.2.6 |
+| Nachrichtenbereiche | `sections.categoriesNews` | geordnete Liste; ohne Angabe ein Bereich „Nachrichten“ mit allen Nachrichten; höchstens 20, ein längerer Bestand darf nicht wachsen; ab App 1.3.5 |
+| Überschrift, Titel in der Nachricht | `[*].categoryTitle`, `[*].categoryTitleDetail` | Pflicht in neuen und geänderten Bereichen, höchstens 80 Zeichen |
+| Button-Text | `[*].categoryButton` | leer entfernt den Schlüssel (kein Button) |
+| Kategorie | `[*].categoryId` | Zahl oder Ziffern-Text; leer = alle Nachrichten |
+| Weitere Kategorien für die Übersicht | `[*].indexCategoryIds` | Liste von IDs; ab App 3.0.0 |
+
+Das Studio schreibt nie eine leere Liste, weil die App damit nicht umgehen kann: Mit dem letzten Bereich entfällt der Schlüssel. `[*].rootRouteName`, `[*].parentCategoryId`, unbekannte Schlüssel, `sections.showNews`, `sections.headlineNews` und `sections.buttonNews` bleiben unverändert. `null` bei den Datumsformaten zeigt die App als unformatiertes Datum. Jede fremde Änderung an der Liste ist ein Konflikt der ganzen Liste (nur „Stand im Mainserver übernehmen“). Nachrichtenblöcke in `homeScreenConfig` mit eigenen `categoriesNews` oder eigenem `limitNews` gehen vor; die Seite weist darauf hin (`newsHomeOverride`).
+
+Die Auswahl der Kategorien lädt `GET /api/v1/mainserver/categories?dataType=news_item`. Mit `news.appConfiguration.read` und aktivem Plugin `news` liefert die Route nur `id` und `name`; mit `categories.read` bleibt die Antwort vollständig.
+
 Das Modul Gutscheine (Plugin `vouchers`, Rechte `vouchers.appConfiguration.read` und `.update`) bearbeitet die eigene Datei `voucherHome`. Ihre Wurzel ist eine Liste von Service-Kacheln; jede Kachel erscheint als Reiter. Die Datei wirkt ab App 4.0.0; das Studio legt sie nicht an.
 
 | Feld im Studio | JSON-Pfad je Kachel | Hinweis |

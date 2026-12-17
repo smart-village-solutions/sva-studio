@@ -516,6 +516,14 @@
       }
     },
     {
+      "id": "mobile-app.modules.news",
+      "path": "/app-configuration/modules/news",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules.places",
       "path": "/app-configuration/modules/places",
       "pageType": "detail",

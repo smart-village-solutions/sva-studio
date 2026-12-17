@@ -5,6 +5,7 @@ import {
   pluginNewsActionDefinitions,
   pluginNewsPermissionDefinitions,
 } from '../src/plugin.js';
+import { pluginNewsTranslations } from '../src/plugin.translations.js';
 
 describe('pluginNews contract', () => {
   it('keeps the canonical standard content contract', () => {
@@ -38,6 +39,28 @@ describe('pluginNews contract', () => {
           },
         },
       }),
+    ]);
+  });
+});
+
+describe('news rights of the app configuration (#2188, ADR-073)', () => {
+  const appConfiguration = ['news.appConfiguration.read', 'news.appConfiguration.update'];
+
+  it('names the rights in the role management in both languages', () => {
+    expect(pluginNewsTranslations.de.news.permissions).toMatchObject({
+      appConfigurationRead: 'Nachrichten-Einstellungen der App ansehen',
+      appConfigurationUpdate: 'Nachrichten-Einstellungen der App bearbeiten',
+    });
+    expect(pluginNewsTranslations.en.news.permissions).toMatchObject({
+      appConfigurationRead: 'View the app’s news settings',
+      appConfigurationUpdate: 'Edit the app’s news settings',
+    });
+  });
+
+  it('seeds the rights into the module IAM baseline and only the system admin role', () => {
+    expect(pluginNews.moduleIam?.permissionIds).toEqual(expect.arrayContaining(appConfiguration));
+    expect(pluginNews.moduleIam?.systemRoles).toEqual([
+      { roleName: 'system_admin', permissionIds: expect.arrayContaining(appConfiguration) },
     ]);
   });
 });

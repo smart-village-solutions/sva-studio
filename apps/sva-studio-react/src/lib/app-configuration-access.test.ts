@@ -4,7 +4,7 @@ import { appModuleAccess, appModuleIds } from './app-configuration-access';
 
 describe('App module access', () => {
   it('derives each module page access from the field register', () => {
-    expect(appModuleIds).toEqual(['weather', 'poi', 'events', 'vouchers']);
+    expect(appModuleIds).toEqual(['weather', 'poi', 'events', 'vouchers', 'news']);
     expect(appModuleAccess('weather').read.actions.values).toEqual([
       'weather.appConfiguration.read',
     ]);
@@ -37,6 +37,7 @@ describe('App module access', () => {
       appModuleIds.map((moduleId) => appModuleAccess(moduleId).read.actions.values[0]).sort()
     ).toEqual([
       'events.appConfiguration.read',
+      'news.appConfiguration.read',
       'poi.appConfiguration.read',
       'vouchers.appConfiguration.read',
       'weather.appConfiguration.read',

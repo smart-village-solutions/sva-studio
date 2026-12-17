@@ -1,0 +1,10 @@
+{
+  "prNumber": 2587,
+  "body": "App › Modules gets a News page for the date formats, the number of news items per load and the news sections of the app's home screen.",
+  "plugins": {
+    "news": {
+      "version": "0.0.2",
+      "body": "Choose how the app shows news dates and how many news items it loads at once, and add, edit, reorder or remove the news sections of the home screen. The new rights “View the app’s news settings” and “Edit the app’s news settings” open the page; content rights for news do not."
+    }
+  }
+}

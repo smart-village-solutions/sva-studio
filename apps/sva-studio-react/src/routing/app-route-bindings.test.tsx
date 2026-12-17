@@ -22,6 +22,7 @@ const routeState = vi.hoisted(() => ({
     name?: string;
     instanceId?: string;
     roles?: string[];
+    assignedModules?: string[];
   },
   organizationContext: {
     activeOrganizationId: undefined as string | undefined,
@@ -48,13 +49,30 @@ const routeState = vi.hoisted(() => ({
   getContent: vi.fn(),
   requestMainserverJson: vi.fn(),
   faqLabel: 'FAQ',
+  appCatalogReadActions: [] as string[],
 }));
 
 vi.mock('../providers/locale-provider', () => ({ useLocale: () => ({ locale: 'de' }) }));
 
 vi.mock('../../../../packages/plugin-app-translations/src/catalog.page.js', () => ({
-  CatalogsPage: () => <div data-testid="translation-catalog-scope">instance</div>,
-  PlatformTranslationCatalogsPage: () => <div data-testid="translation-catalog-scope">platform</div>,
+  CatalogsPage: ({
+    sourceOnly,
+    canReadSource,
+  }: {
+    sourceOnly?: boolean;
+    canReadSource?: boolean;
+  }) => (
+    <div
+      data-testid="translation-catalog-scope"
+      data-source-only={sourceOnly}
+      data-can-read-source={canReadSource}
+    >
+      instance
+    </div>
+  ),
+  PlatformTranslationCatalogsPage: () => (
+    <div data-testid="translation-catalog-scope">platform</div>
+  ),
   TranslationCatalogsPage: () => null,
 }));
 
@@ -120,6 +138,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 vi.mock('@sva/routing', () => ({
+  appTextsReadAccess: { actions: { values: ['app-texts.catalog.read'] } },
+  appTranslationsReadAccess: { actions: { values: ['app-translations.catalog.read'] } },
   normalizeIamTab: routeState.normalizeIamTab,
   normalizeRoleDetailTab: routeState.normalizeRoleDetailTab,
 }));
@@ -166,7 +186,15 @@ vi.mock('../i18n', () => ({
 
 vi.mock('../providers/effective-access-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../providers/effective-access-provider')>()),
-  useEffectiveAccess: () => ({ snapshot: { status: 'ready', generation: 1 } }),
+  useEffectiveAccess: () => ({
+    isCurrent: true,
+    snapshot: { status: 'ready', scope: { kind: 'tenant', organizationId: 'org' }, generation: 1 },
+    decide: ({ actions }: { actions: { values: string[] } }) => ({
+      status: actions.values.every((action) => routeState.appCatalogReadActions.includes(action))
+        ? 'allowed'
+        : 'denied',
+    }),
+  }),
 }));
 
 vi.mock('../lib/plugins', async () => {
@@ -808,6 +836,7 @@ vi.mock('@sva/plugin-categories', () => ({
 
 describe('appRouteBindings', () => {
   beforeEach(() => {
+    routeState.appCatalogReadActions = [];
     routeState.params = {};
     routeState.search = {};
     routeState.useLoaderData.mockReset();
@@ -868,13 +897,33 @@ describe('appRouteBindings', () => {
     expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
   });
 
-  it('renders instance and platform translation catalogs in the regular Studio profile', async () => {
-    const { appRouteBindings } = await import('./app-route-bindings');
-    const view = render(<appRouteBindings.appTexts />);
-    expect(screen.getByTestId('translation-catalog-scope').textContent).toBe('instance');
-    view.rerender(<appRouteBindings.adminAppTranslations />);
-    expect(screen.getByTestId('translation-catalog-scope').textContent).toBe('platform');
-  });
+  it.each([
+    { permissions: ['app-texts.catalog.read'], sourceOnly: true, canReadSource: true },
+    { permissions: ['app-translations.catalog.read'], sourceOnly: false, canReadSource: false },
+    {
+      permissions: ['app-texts.catalog.read', 'app-translations.catalog.read'],
+      sourceOnly: false,
+      canReadSource: true,
+    },
+  ])(
+    'binds the shared catalog to the permitted language paths ($permissions)',
+    async ({ permissions, sourceOnly, canReadSource }) => {
+      routeState.appCatalogReadActions = permissions;
+      routeState.authUser = {
+        id: 'editor',
+        instanceId: 'tenant',
+        assignedModules: sourceOnly ? ['app'] : ['app', 'app-translations'],
+      };
+      const { appRouteBindings } = await import('./app-route-bindings');
+      const view = render(<appRouteBindings.appTexts />);
+      const catalog = screen.getByTestId('translation-catalog-scope');
+      expect(catalog.textContent).toBe('instance');
+      expect(catalog.getAttribute('data-source-only')).toBe(String(sourceOnly));
+      expect(catalog.getAttribute('data-can-read-source')).toBe(String(canReadSource));
+      view.rerender(<appRouteBindings.adminAppTranslations />);
+      expect(screen.getByTestId('translation-catalog-scope').textContent).toBe('platform');
+    }
+  );
 
   it('opens the App-Konfiguration editor directly on its own Studio route', async () => {
     const { appRouteBindings } = await import('./app-route-bindings');

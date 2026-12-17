@@ -905,26 +905,26 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Sprachen' })).toBeNull();
   });
 
-  it('nests multilingual navigation under App and keeps German texts in the same group', () => {
+  it.each([
+    ['app-translations.catalog.read'],
+    ['app-texts.catalog.read', 'app-translations.catalog.read'],
+  ])('offers one App-Texte link for translation access (%j)', (...permissionActions) => {
     studioPluginNavigationMock.items = [...(appTranslationsPlugin.navigation ?? [])];
     renderSidebar({
       user: createSidebarUser({
         instanceId: 'demo',
         roles: ['system_admin'],
         assignedModules: ['app', 'app-translations'],
-        permissionActions: ['app-texts.catalog.read', 'app-translations.catalog.read'],
+        permissionActions,
       }),
-      route: '/plugins/app-translations',
+      route: '/app-texts',
     });
     const group = screen.getByRole('button', { name: 'App' });
     expect(group.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getAllByRole('button', { name: 'App' })).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Mehrsprachigkeit' }).getAttribute('href')).toBe(
-      '/plugins/app-translations'
-    );
+    expect(screen.queryByRole('link', { name: 'Mehrsprachigkeit' })).toBeNull();
     expect(screen.getByRole('link', { name: 'App-Texte' }).getAttribute('href')).toBe('/app-texts');
     fireEvent.click(group);
-    expect(screen.queryByRole('link', { name: 'Mehrsprachigkeit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'App-Texte' })).toBeNull();
   });
 

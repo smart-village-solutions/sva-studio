@@ -1,5 +1,9 @@
 import { ContentEditorLeaveBoundary } from './content-editor-leave-boundary';
-import type { AppRouteBindings as BaseAppRouteBindings } from '@sva/routing';
+import {
+  appTextsReadAccess,
+  appTranslationsReadAccess,
+  type AppRouteBindings as BaseAppRouteBindings,
+} from '@sva/routing';
 import type { PluginDefinition, PluginViewBinding } from '@sva/plugin-sdk';
 import { lazyRouteComponent, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import React from 'react';
@@ -63,6 +67,36 @@ const AppModulePlacesRoutePage = lazyRouteComponent(
   () => import('../routes/app-configuration/-places-page'),
   'AppModulePlacesPage'
 );
+
+type AppTextsView = React.ComponentType<{ sourceOnly: boolean; canReadSource: boolean }>;
+
+const AppTextsRoutePage = ({ Page }: { Page: AppTextsView }) => {
+  const { user } = useAuth();
+  const access = useEffectiveAccess();
+  if (!access.isCurrent)
+    return <StudioLoadingState>{t('content.principal.contextLoading')}</StudioLoadingState>;
+
+  const canReadSource = access.decide(appTextsReadAccess).status === 'allowed';
+  const canReadTranslations = access.decide(appTranslationsReadAccess).status === 'allowed';
+  if (!user?.assignedModules?.includes('app') || (!canReadSource && !canReadTranslations))
+    return <p role="alert">{t('auth.insufficientRole')}</p>;
+
+  const scope = access.snapshot.scope;
+  const organizationId = scope.kind === 'tenant' ? scope.organizationId : null;
+  return (
+    <Page
+      key={JSON.stringify([
+        user.id,
+        user.instanceId,
+        organizationId,
+        canReadSource,
+        canReadTranslations,
+      ])}
+      sourceOnly={!canReadTranslations}
+      canReadSource={canReadSource}
+    />
+  );
+};
 
 const hostAppRouteBindings = {
   ...coreAppRouteBindings,
@@ -148,11 +182,14 @@ export const studioRoutePlugins: readonly PluginDefinition[] = studioPlugins.map
     }
     return contributed.map((binding: PluginViewBinding) => ({
       ...binding,
-      component: createHostOwnedPluginView(
-        plugin.id,
-        binding,
-        binding.component as React.ComponentType<never>
-      ) as unknown as PluginViewBinding['component'],
+      component:
+        plugin.id === 'app-translations' && binding.bindingKey === 'appTexts'
+          ? () => <AppTextsRoutePage Page={binding.component as AppTextsView} />
+          : (createHostOwnedPluginView(
+              plugin.id,
+              binding,
+              binding.component as React.ComponentType<never>
+            ) as unknown as PluginViewBinding['component']),
     }));
   })(),
 }));

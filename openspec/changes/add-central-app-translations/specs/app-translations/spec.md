@@ -496,7 +496,7 @@ Die Formularanzeige MUST auch mit fremdsprachigem `Accept-Language` rein lesend 
 
 ### Requirement: Deutsche Host-Texte ohne Mehrsprachigkeitsmodul
 
-Das System MUST gemeinsame und kommunale deutsche App-Texte unabhängig vom optionalen Mehrsprachigkeitsmodul bereitstellen. Rootimport MUST ausschließlich deutsche Ausgangstexte aus dem bestehenden JSON-Manifest übernehmen. Kommunale deutsche Pflege MUST eigene Hostrechte `app-texts.catalog.read`, `.write`, `.publish` und den aktiven Organisationsscope prüfen. Die deutsche Bearbeitungsprojektion MUST Fremdsprachenwerte ausblenden und Fremdsprachenmutationen verweigern. Übersicht und unveränderliche Vorschau gesicherter Textstände MUST in beiden Ansichten alle enthaltenen Sprachen und den gesicherten Bearbeitungsstand desselben autorisierten Scopes anzeigen, auch bei inzwischen deaktivierten Sprachen; dadurch MUST NOT ein fremdsprachiges Schreibrecht entstehen. Deutsche Versiegelung MUST unabhängig von unvollständigen Übersetzungen möglich sein. Der Pluginmodus MUST deutsche Mutationen verweigern. Beide Ansichten MUST denselben Datenbestand verwenden und erhaltene Sprachwerte nicht löschen.
+Das System MUST gemeinsame und kommunale deutsche App-Texte unabhängig vom optionalen Mehrsprachigkeitsmodul bereitstellen. Rootimport MUST ausschließlich deutsche Ausgangstexte aus dem bestehenden JSON-Manifest übernehmen. Kommunale deutsche Pflege MUST eigene Hostrechte `app-texts.catalog.read`, `.write`, `.publish` und den aktiven Organisationsscope prüfen. Die deutsche Bearbeitungsprojektion MUST Fremdsprachenwerte ausblenden und Fremdsprachenmutationen verweigern. Übersicht und unveränderliche, lesbare Vorschau gesicherter Textstände MUST alle enthaltenen Sprachen und den gesicherten Bearbeitungsstand desselben autorisierten Scopes anzeigen, auch bei inzwischen deaktivierten Sprachen; dadurch MUST NOT ein fremdsprachiges Schreibrecht entstehen. Deutsche Versiegelung MUST unabhängig von unvollständigen Übersetzungen möglich sein. Der Pluginmodus MUST deutsche Mutationen verweigern. Beide Bearbeitungspfade MUST denselben Datenbestand verwenden und erhaltene Sprachwerte nicht löschen.
 
 #### Scenario: Deutsch bei deaktivierter Mehrsprachigkeit
 
@@ -509,10 +509,19 @@ Das System MUST gemeinsame und kommunale deutsche App-Texte unabhängig vom opti
 
 Das System MUST „App“ als optionales Modul ohne automatische Bestandszuweisung oder Standardaktivierung für neue Instanzen führen. Die kommunale Sidebar, direkte Katalogseiten und Katalogoperationen einschließlich Download MUST eine aktive App-Zuweisung zusätzlich zu den vorhandenen Rechten prüfen. Die redaktionelle Mehrsprachigkeit MUST zusätzlich die aktive Zuweisung von „Mehrsprachigkeit“ prüfen. Der experimentelle Einstieg `/app` entfällt.
 
+#### Scenario: Gemeinsamer Einstieg für deutsche Texte und Übersetzungen
+
+- **GIVEN** die Kommune hat das Modul „App“ und die Redaktion hat mindestens eines der jeweils erforderlichen Leserechte
+- **WHEN** sie den kommunalen Katalog öffnet
+- **THEN** führt der gemeinsame Menüpunkt „App → App-Texte“ zum Editor
+- **AND** erscheinen zusätzliche Sprachen nur bei aktivem Mehrsprachigkeitsmodul, Übersetzungszugang und eingerichteten, in den Entwurf übernommenen Zielsprachen
+- **AND** bleiben Lese-, Schreib- und Freigaberechte pro Bearbeitungspfad wirksam
+- **AND** zeigt der gesicherte Textstand vor der Freigabe die enthaltenen Sprachen und eine lesbare Vorschau
+
 #### Scenario: App inaktiv oder deaktiviert
 
 - **WHEN** „App“ für die Instanz inaktiv ist
-- **THEN** fehlen beide kommunalen Katalogeinträge und direkte Seiten- sowie API-Aufrufe werden verweigert
+- **THEN** fehlt der kommunale Katalogeintrag und direkte Seiten- sowie API-Aufrufe werden verweigert
 - **AND** werden redaktionelle Übersetzungsaufträge vor weiteren DeepL-Aufrufen und vor der Ergebnisübernahme gestoppt
 - **AND** bleiben bereits gespeicherte Ergebnisse erhalten
 

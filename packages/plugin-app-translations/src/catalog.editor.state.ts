@@ -20,11 +20,12 @@ export const useCatalogEditor = (props: CatalogEditorProps) => {
 export type CatalogEditorModel = ReturnType<typeof useCatalogEditor>;
 
 export const editorValues = (
-  { data, canWrite, sourceOnly }: CatalogEditorProps,
+  { data, canWrite, sourceOnly, canWriteSource }: CatalogEditorProps,
   locale: string,
   key: string
 ) => {
-  const canEdit = canWrite && (sourceOnly || locale !== 'de');
+  const canEdit =
+    locale === 'de' ? (canWriteSource ?? (Boolean(sourceOnly) && canWrite)) : canWrite;
   const definition = data.draft.manifest.keys[key];
   const own = data.draft.valuesByLocale[locale]?.[key];
   const effective = data.values[locale]?.[key];
@@ -147,6 +148,9 @@ export type CatalogEditorProps = {
   data: CatalogEditorData;
   requestedSelection?: { locale: string; key: string };
   canWrite: boolean;
+  canWriteSource?: boolean;
+  preferTranslation?: boolean;
+  showLanguages?: boolean;
   sourceOnly?: boolean;
   busy: boolean;
   mutate: (operation: Record<string, unknown>) => Promise<boolean>;
@@ -155,9 +159,14 @@ export type CatalogEditorProps = {
   translate?: (options: Record<string, unknown>) => Promise<boolean>;
 };
 
-export const useCatalogSelection = ({ data, requestedSelection }: CatalogEditorProps) => {
+export const useCatalogSelection = ({
+  data,
+  requestedSelection,
+  preferTranslation,
+  showLanguages = true,
+}: CatalogEditorProps) => {
   const { pt, languageName } = useCatalogLanguages();
-  const locales = [...data.draft.supportedLocales].sort(
+  const locales = (showLanguages ? [...data.draft.supportedLocales] : ['de']).sort(
     (left, right) =>
       Number(right === 'de') - Number(left === 'de') ||
       languageName(left).localeCompare(
@@ -166,8 +175,10 @@ export const useCatalogSelection = ({ data, requestedSelection }: CatalogEditorP
       )
   );
   const section = useRef<HTMLElement>(null);
-  const [selectedLocale, setLocale] = useState<AppTranslationLocale>('de');
-  const locale = data.draft.supportedLocales.includes(selectedLocale) ? selectedLocale : 'de';
+  const [selectedLocale, setLocale] = useState<AppTranslationLocale>();
+  const defaultLocale = (preferTranslation && locales.find((value) => value !== 'de')) || 'de';
+  const locale =
+    selectedLocale && locales.includes(selectedLocale) ? selectedLocale : defaultLocale;
   const [selectedKey, setKey] = useState(Object.keys(data.draft.manifest.keys)[0] ?? '');
   const key = Object.prototype.hasOwnProperty.call(data.draft.manifest.keys, selectedKey)
     ? selectedKey

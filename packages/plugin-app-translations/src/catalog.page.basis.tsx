@@ -9,7 +9,7 @@ export const CatalogBasis = ({ model }: { model: CatalogPageViewModel }) => {
     busy,
     pt,
     languageNames,
-    canWrite,
+    canWriteSource,
 
     existingDraft,
     currentBaseId,
@@ -32,7 +32,7 @@ export const CatalogBasis = ({ model }: { model: CatalogPageViewModel }) => {
               ? `${currentBase.contractId} / ${currentBase.catalogSetRevision} / ${languageNames(currentBase.supportedLocales)}`
               : (currentBaseId ?? pt('none'))}
           </p>
-          {!choosingBase && availableBases.length > 0 && canWrite && (
+          {!choosingBase && availableBases.length > 0 && canWriteSource && (
             <Button
               type="button"
               variant="secondary"
@@ -63,7 +63,7 @@ export const CatalogBasisPicker = ({ model }: { model: CatalogPageViewModel }) =
     busy,
     pt,
     languageNames,
-    canWrite,
+    canWriteSource,
     selectedBase,
     existingDraft,
     availableBases,
@@ -75,7 +75,7 @@ export const CatalogBasisPicker = ({ model }: { model: CatalogPageViewModel }) =
         {pt('chooseBasis')}
         <Select
           value={baseId}
-          disabled={busy || dirty || !canWrite}
+          disabled={busy || dirty || !canWriteSource}
           onChange={(event) => setBaseId(event.target.value)}
         >
           <option value="">{pt('choose')}</option>
@@ -90,7 +90,9 @@ export const CatalogBasisPicker = ({ model }: { model: CatalogPageViewModel }) =
         <Button
           type="button"
           variant="secondary"
-          disabled={busy || dirty || !canWrite || !selectedBase || Boolean(existingDraft && !data)}
+          disabled={
+            busy || dirty || !canWriteSource || !selectedBase || Boolean(existingDraft && !data)
+          }
           onClick={() => void applyBase()}
         >
           {pt(existingDraft ? 'changeBasis' : 'create')}

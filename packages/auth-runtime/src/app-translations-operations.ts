@@ -25,7 +25,13 @@ export const operationSchema = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('translationStatus'), contractId }).strict(),
   z.object({ operation: z.literal('configureLocales'), contractId, expectedRevision }).strict(),
   z.object({ operation: z.literal('read'), contractId }).strict(),
-  z.object({ operation: z.literal('readRelease'), releaseId: z.uuid() }).strict(),
+  z
+    .object({
+      operation: z.literal('readRelease'),
+      releaseId: z.uuid(),
+      previewLocale: localeSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       operation: z.literal('downloadTexts'),
@@ -89,7 +95,14 @@ export const dispatch = (
     case 'read':
       return repo.readEffective(op.contractId);
     case 'readRelease':
-      return repo.loadRelease(op.releaseId);
+      return repo.loadRelease(op.releaseId).then((release) => {
+        if (!op.previewLocale) return release;
+        const artifact = release.supportedLocales.includes(op.previewLocale)
+          ? release.catalogs[op.previewLocale]
+          : undefined;
+        if (!artifact) throw new AppTranslationError('catalog_not_found');
+        return { ...release, catalogs: { [op.previewLocale]: artifact } };
+      });
     case 'import':
       return repo.importManifest(op.manifest, op.expectedRevision, op.locales);
     case 'createMunicipal':

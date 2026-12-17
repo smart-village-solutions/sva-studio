@@ -6,13 +6,13 @@ import {
   IconDeviceMobile,
   IconFileText,
   IconGauge,
-  IconLanguage,
   IconLayoutDashboard,
   IconPhoto,
   IconPlugConnected,
   IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
+import { appTranslationsReadAccess } from '@sva/routing';
 import {
   appConfigurationReadAccess,
   appModuleAccess,
@@ -85,12 +85,7 @@ const resolvePluginNavigationItems = (access: SidebarAccess) => {
       to: item.to,
       href: item.href,
       label: t(resolvedTitleKey),
-      icon:
-        item.id === 'app-translations.navigation'
-          ? IconLanguage
-          : item.id === 'cockpit.navigation'
-            ? IconGauge
-            : pluginIconBySection[item.section],
+      icon: item.id === 'cockpit.navigation' ? IconGauge : pluginIconBySection[item.section],
       section: item.section,
       moduleId: getStudioPluginNavigationModuleId(item),
       accessScope: resolvedAccessRequirement?.kind,
@@ -294,7 +289,10 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
   ];
 
   const appChildren: SidebarLeafItem[] = [
-    ...(canAccessAppTexts && !canAccessAdminInstances
+    ...((canAccessAppTexts && !canAccessAdminInstances) ||
+    (user?.instanceId &&
+      isModuleAssignedToUser('app', user) &&
+      access.decideAccess(appTranslationsReadAccess).status === 'allowed')
       ? [
           {
             kind: 'link' as const,
@@ -306,9 +304,6 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
         ]
       : []),
     ...buildAppConfigurationItems(access),
-    ...pluginApplicationItems.filter(
-      (item) => item.moduleId === 'app-translations' && isModuleAssignedToUser('app', user)
-    ),
   ];
   const applicationItems: SidebarItem[] = [
     ...(appChildren.length > 0
@@ -322,10 +317,7 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
           },
         ]
       : []),
-    ...groupPluginApplications(
-      pluginApplicationItems.filter((item) => item.moduleId !== 'app-translations'),
-      brandingProfile.ssfTenantNavigationTitleKey
-    ),
+    ...groupPluginApplications(pluginApplicationItems, brandingProfile.ssfTenantNavigationTitleKey),
   ];
 
   const overviewItem: SidebarLeafItem = {

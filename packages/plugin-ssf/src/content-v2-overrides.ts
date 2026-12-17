@@ -1,6 +1,7 @@
 import { ZodError } from 'zod';
 import { resolveSsfRecordingPolicy } from './content-v2-recording.js';
 import {
+  conversationEndTextFields,
   ssfRuntimeContentV2FieldsSchema,
   type SsfRuntimeContentV2Fields,
 } from './content-v2-contracts.js';
@@ -9,6 +10,7 @@ export const isSsfContentRecord = (value: unknown): value is Record<string, unkn
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const optionalFields = new Set([
+  ...conversationEndTextFields,
   'headline',
   'required',
   'minLabel',

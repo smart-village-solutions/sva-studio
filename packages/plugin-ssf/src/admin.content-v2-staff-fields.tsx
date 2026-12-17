@@ -1,5 +1,6 @@
 /** Staff locale selection and staff-owned texts. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
+import { conversationEndTextFields } from './content-v2-contracts.js';
 import { Select, StudioField, StudioSection } from '@sva/studio-ui-react';
 import { SsfV2Field as Field, updateSsfV2Field } from './admin.content-v2-field-control.js';
 import type { SsfRuntimeEditorProps as Props } from './admin.content-v2-runtime-fields.js';
@@ -121,6 +122,12 @@ export const StaffFields = (props: Props) => {
               labelKey="v2.newConversationDescription"
               kind="html"
             />
+          </fieldset>
+          <fieldset className="min-w-0 space-y-4">
+            <legend className="font-semibold">{pt('v2.conversationEnd')}</legend>
+            {conversationEndTextFields.map((key) => (
+              <Field key={key} {...props} path={['staff', key]} labelKey={`v2.${key}`} kind="textarea" />
+            ))}
           </fieldset>
         </>
       ) : null}

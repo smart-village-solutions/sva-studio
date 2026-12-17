@@ -67,7 +67,8 @@ export const EditorControl = ({
         id={id}
         value={typeof value === 'string' ? value : ''}
         disabled={disabled}
-        onChange={(event) => set(event.currentTarget.value)}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => set(parseInput(event.currentTarget.value, kind, nullable, optional))}
       />
     );
   return (

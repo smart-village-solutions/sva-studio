@@ -4,9 +4,10 @@ import { useId } from 'react';
 import { EditorControl, type FieldKind } from './admin.content-v2-input.js';
 import { SsfFieldHelp, type SsfHint } from './admin.field-help.js';
 import type { SsfSupportedLanguagesCatalog } from './content-v2-admin-contracts.js';
-import type {
-  SsfInstallationContentV2Fields,
-  SsfRuntimeContentV2Fields,
+import {
+  conversationEndTextFields,
+  type SsfInstallationContentV2Fields,
+  type SsfRuntimeContentV2Fields,
 } from './content-v2-contracts.js';
 type Path = readonly (string | number)[];
 type FormValue = SsfInstallationContentV2Fields | SsfRuntimeContentV2Fields;
@@ -112,7 +113,7 @@ const ContentField = <T extends FormValue>({
           value={value}
           disabled={disabled}
           nullable={nullable}
-          optional={['headline', 'minLabel', 'maxLabel', 'placeholder', 'maxLength'].includes(
+          optional={['headline', 'minLabel', 'maxLabel', 'placeholder', 'maxLength', ...conversationEndTextFields].includes(
             String(path[path.length - 1])
           )}
           set={set}

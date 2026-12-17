@@ -1171,6 +1171,8 @@ describe('AuthProvider', () => {
     );
 
     await waitFor(() => expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 10_000));
+    const invalidation = getEffectiveAccessInvalidationGeneration();
+    const revalidation = getEffectiveAccessRevalidationGeneration();
 
     await act(async () => {
       intervalCallback?.();
@@ -1179,6 +1181,8 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(clearIntervalSpy).toHaveBeenCalledWith(7_777));
+    expect(getEffectiveAccessInvalidationGeneration()).toBe(invalidation);
+    expect(getEffectiveAccessRevalidationGeneration()).toBe(revalidation + 1);
   });
 
   it('joins an in-flight session refresh and revalidates access once for repeated visibility events', async () => {

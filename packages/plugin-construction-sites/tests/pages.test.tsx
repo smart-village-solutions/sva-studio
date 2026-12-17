@@ -274,7 +274,15 @@ describe('construction site editorial UI', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent)
-    ).toEqual(['Titel', 'Standort', 'Beginn', 'Ende', 'Zeitraumstatus', 'Letzte Änderung']);
+    ).toEqual([
+      'Titel',
+      'Standort',
+      'Inhaber',
+      'Beginn',
+      'Ende',
+      'Zeitraumstatus',
+      'Letzte Änderung',
+    ]);
     expect(frame?.contains(screen.getByLabelText('Titel suchen'))).toBe(true);
     expect(frame?.contains(screen.getByRole('link', { name: 'Baustelle anlegen' }))).toBe(true);
     expect(frame?.contains(screen.getByRole('navigation', { name: 'Baustellenseiten' }))).toBe(

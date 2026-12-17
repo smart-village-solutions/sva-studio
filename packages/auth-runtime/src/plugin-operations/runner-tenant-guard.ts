@@ -1,8 +1,10 @@
 import type { StudioJobRecord } from '@sva/core';
 
+import { assertPersonalAppTranslationReactivationAllowed } from '../app-translations-setup-credentials.js';
 import { readInstanceRegistryPluginTenantLifecycleRegistry } from '../iam-instance-registry/plugin-activation-policy-snapshot.js';
 import {
   assertPluginTenantLifecycleJobContract,
+  isPersonalAppTranslationReactivation,
   readPluginTenantLifecycleJobMetadata,
 } from '../plugin-tenant-lifecycle/job-correlation.js';
 import {
@@ -62,6 +64,9 @@ export const guardPluginTenantExecution = (
             },
           }
         );
+      }
+      if (isPersonalAppTranslationReactivation(job, lifecycleMetadata.operation)) {
+        await assertPersonalAppTranslationReactivationAllowed(job);
       }
       return handler(context);
     }

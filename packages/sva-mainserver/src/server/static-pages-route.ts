@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   listStaticPageOwnershipTargets,
+  loadContentOwnerNames,
   loadStaticPageOwnership,
   readConfiguredPluginTenantAccess,
   recordStaticPageMutation,
@@ -9,6 +10,7 @@ import {
   validateCsrf,
   withAuthenticatedUser,
   withExternalContentMutationLock,
+  withInstanceScopedDb,
 } from '@sva/auth-runtime/server';
 import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
 import { createSdkLogger } from '@sva/server-runtime';
@@ -68,7 +70,17 @@ async function read(
   const access = await authorizeStaticPage(ctx, 'read', id);
   if (!access.ok) return new Response(null, { status: access.status });
   const pages = await listSvaMainserverStaticPages(connection);
-  if (!id) return json(pages);
+  if (!id) {
+    if (pages.length === 0) return json(pages);
+    const variants = pages.map((page) => ({
+      id: page.id,
+      sourceId: staticPageSourceId(connection.interfaceId, page.name),
+    }));
+    const names = await withInstanceScopedDb(connection.instanceId, (client) =>
+      loadContentOwnerNames(client, connection.instanceId, [], variants)
+    );
+    return json(pages.map((page) => ({ ...page, ownerDisplayName: names.get(page.id) })));
+  }
   const entry = await getSvaMainserverStaticPage(connection, id);
   if (!entry) return new Response(null, { status: 404 });
   const family = matchingFamily(pages, entry.name);

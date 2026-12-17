@@ -138,7 +138,7 @@ describe('content projection title order', () => {
     const page = await listProjectedContents(ctx, query);
     expect(page.status).toBe(200);
     expect(await page.json()).toMatchObject({
-      data: [{ id: 'main-category' }],
+      data: [{ id: 'main-category', ownerDisplayName: 'Studio' }],
       pagination: { total: 2, pageSize: 1 },
     });
 
@@ -147,6 +147,13 @@ describe('content projection title order', () => {
     const { data } = await selection.json();
     expect(data.map(({ id }: { id: string }) => id)).toEqual(['main-category', 'member']);
     expect(data[0]).not.toHaveProperty('payload');
+    expect(data[0]).not.toHaveProperty('ownerDisplayName');
+    expect(state.loadContentOwnerNames).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ctx.user.instanceId,
+      [],
+      []
+    );
 
     markProjected(contentType, 4, false);
     expect((await listProjectedContents(ctx, query)).status).toBe(200);

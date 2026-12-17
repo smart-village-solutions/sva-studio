@@ -59,6 +59,11 @@ function listColumns(
       cell: (item) => item.input.companies[0]?.name ?? '',
     },
     {
+      id: 'owner',
+      header: pt('fields.owner'),
+      cell: (item) => item.dataProvider?.name?.trim() || pt('fields.ownerUnavailable'),
+    },
+    {
       id: 'employmentType',
       header: pt('fields.employmentType'),
       cell: (item) => item.input.employmentType,
@@ -232,18 +237,14 @@ export function JobsListPage({
           ) : undefined
         }
       />
-      {state === 'ready' && error ? (
+      {state === 'error' || (state === 'ready' && error) ? (
         <StudioErrorState onRetry={() => void refetch()}>
           {pt('messages.loadError')}
         </StudioErrorState>
       ) : null}
       {state === 'loading' ? (
         <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>
-      ) : state === 'error' ? (
-        <StudioErrorState onRetry={() => void refetch()}>
-          {pt('messages.loadError')}
-        </StudioErrorState>
-      ) : result ? (
+      ) : state === 'ready' && result ? (
         <div className="space-y-4">
           {!result.data.length ? (
             <StudioEmptyState>{pt('list.empty')}</StudioEmptyState>

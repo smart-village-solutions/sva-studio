@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { StudioJobRecord } from '@sva/core';
 
+import { assertPersonalAppTranslationReactivationAllowed } from '../app-translations-setup-credentials.js';
 import { readInstanceRegistryPluginTenantLifecycleRegistry } from '../iam-instance-registry/plugin-activation-policy-snapshot.js';
 import { createPluginTenantLifecycleJobCorrelation } from '../plugin-tenant-lifecycle/job-correlation.js';
 import { scheduleConfiguredPluginTenantProvisioning } from '../iam-instance-registry/repository.js';
@@ -52,9 +53,11 @@ export const persistStudioJobTerminalState = async (
   let lifecycleRetryEnqueued = false;
   const updatedJob = await withStudioJobLifecycleRepositories(
     tenantInstanceId,
-    async ({ studioJobs, tenantLifecycle, enqueuePluginTenantLifecycleRetry }) => {
+    async ({ client, studioJobs, tenantLifecycle, enqueuePluginTenantLifecycleRetry }) => {
       const transactionCorrelation = createPluginTenantLifecycleJobCorrelation({
         lifecycleRegistry: readInstanceRegistryPluginTenantLifecycleRegistry(),
+        assertPersonalReactivationAllowed: (job) =>
+          assertPersonalAppTranslationReactivationAllowed(job, client),
         withRepository: async (_instanceId, work) => work(tenantLifecycle),
       });
       if (isLifecycleCompletion && input.status === 'succeeded') {

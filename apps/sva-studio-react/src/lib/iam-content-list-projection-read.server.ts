@@ -1,5 +1,9 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
-import { readMainserverScopeResolverMode, withInstanceScopedDb } from '@sva/auth-runtime/server';
+import {
+  loadContentOwnerNames,
+  readMainserverScopeResolverMode,
+  withInstanceScopedDb,
+} from '@sva/auth-runtime/server';
 
 import {
   EMPTY_VISIBLE_TYPE_SENTINEL,
@@ -102,6 +106,48 @@ const buildProjectionReadVisibilitySql = (
     return [`(projection.content_type = $${params.length} AND (${allowClauses.join(' OR ')}))`];
   });
   return perTypeClauses.length > 0 ? `(${perTypeClauses.join(' OR ')})` : 'FALSE';
+};
+
+const mapProjectionPageWithOwners = async (
+  client: Parameters<typeof loadContentOwnerNames>[0],
+  instanceId: string,
+  rows: readonly ProjectionRow[]
+): Promise<readonly IamContentListItem[]> => {
+  const contentOwners: Parameters<typeof loadContentOwnerNames>[2][number][] = [];
+  const staticPageVariants: { id: string; sourceId: string }[] = [];
+  for (const row of rows) {
+    if (row.source_system === 'iam') {
+      contentOwners.push({
+        id: row.id,
+        ownerUserId: row.owner_user_id,
+        ownerOrganizationId: row.owner_organization_id,
+      });
+    } else if (row.content_type === 'static-pages.page' && row.source_entity_id) {
+      const payload = row.payload_json;
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        'staticPageOwnershipSourceId' in payload &&
+        typeof payload.staticPageOwnershipSourceId === 'string'
+      ) {
+        staticPageVariants.push({ id: row.source_entity_id, sourceId: payload.staticPageOwnershipSourceId });
+      }
+    }
+  }
+  const names = await loadContentOwnerNames(
+    client,
+    instanceId,
+    contentOwners,
+    staticPageVariants
+  );
+  return rows.map((row) => {
+    const item = mapProjectionRow(row);
+    const ownerDisplayName =
+      row.source_system === 'iam' || row.content_type === 'static-pages.page'
+        ? names.get(row.id)
+        : row.source_data_provider_name?.trim();
+    return ownerDisplayName ? { ...item, ownerDisplayName } : item;
+  });
 };
 
 export const loadProjectionPage = async (
@@ -228,10 +274,14 @@ WHERE ${conditions.join('\n  AND ')};
       );
       const offset = Math.max(0, (query.page - 1) * query.pageSize);
       return {
-        items: (selection === 'all'
-          ? filteredRows
-          : filteredRows.slice(offset, offset + query.pageSize)
-        ).map(mapProjectionRow),
+        items:
+          selection === 'all'
+            ? filteredRows.map(mapProjectionRow)
+            : await mapProjectionPageWithOwners(
+                client,
+                instanceId,
+                filteredRows.slice(offset, offset + query.pageSize)
+              ),
         total: filteredRows.length,
       };
     });

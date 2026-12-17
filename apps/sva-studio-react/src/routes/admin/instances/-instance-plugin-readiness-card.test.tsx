@@ -93,6 +93,30 @@ const pluginFixture = (
 });
 
 describe('PluginReadinessCard', () => {
+  it('offers reactivation only after the suspended translation job releases its claim', () => {
+    const onRepair = vi.fn().mockResolvedValue(undefined);
+    const plugin = pluginFixture({
+      pluginId: 'app-translations',
+      accessState: 'suspended',
+      desiredOperation: 'suspend',
+      activeJobId: 'job-42',
+    });
+    const props = { isLoading: false, activeAction: null, error: null, onRepair };
+    const { rerender } = render(<PluginReadinessCard {...props} plugins={[plugin]} />);
+    const name = 'Reparatur Reaktivierung für Plugin app-translations starten';
+    expect(screen.queryByRole('button', { name })).toBeNull();
+
+    const releasedPlugin = { ...plugin, activeJobId: undefined };
+    rerender(
+      <PluginReadinessCard {...props} plugins={[releasedPlugin]} allowReactivation={false} />
+    );
+    expect(screen.queryByRole('button', { name })).toBeNull();
+
+    rerender(<PluginReadinessCard {...props} plugins={[releasedPlugin]} allowReactivation />);
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(onRepair).toHaveBeenCalledWith('app-translations', 'reactivate');
+  });
+
   it('renders generic plugin readiness and starts only the declared repair operation', () => {
     const onRepair = vi.fn().mockResolvedValue(undefined);
 

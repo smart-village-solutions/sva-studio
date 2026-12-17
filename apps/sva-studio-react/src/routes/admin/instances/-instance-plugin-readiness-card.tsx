@@ -33,10 +33,7 @@ const policyLabels = {
   required: 'admin.instances.pluginReadiness.policy.required',
 } as const;
 
-type PluginTenantLifecycleRepairOperation = Exclude<
-  PluginTenantLifecycleOperation,
-  'readiness'
->;
+type PluginTenantLifecycleRepairOperation = Exclude<PluginTenantLifecycleOperation, 'readiness'>;
 
 const operationLabels: Record<PluginTenantLifecycleRepairOperation, string> = {
   provision: 'admin.instances.pluginReadiness.operation.provision',
@@ -48,6 +45,9 @@ const operationLabels: Record<PluginTenantLifecycleRepairOperation, string> = {
 const uniqueRepairOperations = (
   plugin: PluginTenantReadinessReadModel
 ): readonly PluginTenantLifecycleRepairOperation[] => {
+  if (plugin.pluginId === 'app-translations' && plugin.accessState === 'suspended')
+    return plugin.activeJobId ? [] : ['reactivate'];
+
   const hasUnfinishedGeneration = plugin.completedGeneration < plugin.desiredGeneration;
   const terminalFailure = plugin.error?.retryKind === 'terminal';
   const repairableChecks =
@@ -105,6 +105,7 @@ type PluginReadinessCardProps = {
   readonly isLoading: boolean;
   readonly activeAction: string | null;
   readonly error: IamHttpError | null;
+  readonly allowReactivation?: boolean;
   readonly onRepair: (
     pluginId: string,
     operation: PluginTenantLifecycleOperation
@@ -116,6 +117,7 @@ export const PluginReadinessCard = ({
   isLoading,
   activeAction,
   error,
+  allowReactivation = true,
   onRepair,
 }: PluginReadinessCardProps) => (
   <Card className="space-y-4 p-4">
@@ -146,7 +148,9 @@ export const PluginReadinessCard = ({
 
     <div className="space-y-3">
       {plugins.map((plugin) => {
-        const repairOperations = uniqueRepairOperations(plugin);
+        const repairOperations = uniqueRepairOperations(plugin).filter(
+          (operation) => operation !== 'reactivate' || allowReactivation
+        );
         return (
           <section
             key={plugin.pluginId}

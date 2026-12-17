@@ -925,6 +925,57 @@ describe('configured plugin tenant lifecycle runtime', () => {
     );
   });
 
+  it.each(['running', 'retrying'] as const)(
+    'does not schedule a technical successor to a personal reactivation with a %s job',
+    async (status) => {
+      state.getJobById.mockResolvedValue({
+        ...job,
+        pluginId: 'app-translations',
+        jobTypeId: 'speech.reactivateTenant',
+        status,
+        attempts: 2,
+        workerId: 'worker-a',
+        heartbeatAt: '2026-08-30T12:00:00.000Z',
+        updatedAt: new Date().toISOString(),
+        inputPayload: { usePersonalMainserverCredentials: true },
+      });
+      const { reconcileClaimedLifecycleJob } = await import('./enqueue-recovery.js');
+      await reconcileClaimedLifecycleJob({
+        instanceId: 'tenant-a',
+        definition: {
+          pluginId: 'app-translations',
+          contractVersion: 1,
+          operations: [{ operation: 'reactivate', jobTypeId: 'speech.reactivateTenant' }],
+          readinessChecks: [],
+        },
+        lifecycle: {
+          ...lifecycleRecord,
+          pluginId: 'app-translations',
+          accessState: 'suspended',
+          desiredOperation: 'reactivate',
+          claimedGeneration: 3,
+          activeJobId: job.id,
+        },
+      });
+
+      expect(state.queuePluginOperationJob).not.toHaveBeenCalled();
+      expect(state.enqueuePluginTenantLifecycleRetry).not.toHaveBeenCalled();
+      if (status === 'retrying') {
+        expect(state.failLifecycle).not.toHaveBeenCalled();
+        expect(state.enqueuePluginTenantLifecycleRecovery).toHaveBeenCalledOnce();
+      } else {
+        expect(state.failLifecycle).toHaveBeenCalledWith(
+          expect.objectContaining({ retryKind: 'terminal' })
+        );
+        expect(state.transitionJobStateAndAppendEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            errorPayload: { code: 'studio_job_lease_expired', category: 'permanent' },
+          })
+        );
+      }
+    }
+  );
+
   it('persists job and lifecycle enqueue failure through one transaction', async () => {
     state.queuePluginOperationJob.mockRejectedValueOnce(new Error('queue unavailable'));
     const { startConfiguredPluginTenantLifecycle } = await import('./runtime.js');

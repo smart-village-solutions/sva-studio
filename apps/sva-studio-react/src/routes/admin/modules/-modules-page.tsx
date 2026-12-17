@@ -7,7 +7,7 @@ import { Card } from '../../../components/ui/card';
 import { usePluginTenantReadiness } from '../../../hooks/use-plugin-tenant-readiness';
 import { useInstances } from '../../../hooks/use-instances';
 import { t } from '../../../i18n';
-import { hasInterfacesAccess } from '../../../lib/iam-admin-access';
+import { hasInterfacesAccess, hasSystemAdminRole } from '../../../lib/iam-admin-access';
 import { studioModuleIamContracts, studioPlugins } from '../../../lib/plugins';
 import { useEffectiveAccess, useEffectiveAuth } from '../../../providers/effective-access-provider';
 import { PluginReadinessCard } from '../instances/-instance-plugin-readiness-card';
@@ -18,9 +18,11 @@ import { PluginCatalog } from './-plugin-catalog';
 const TenantModulesPage = ({
   assignedModules,
   translationReadinessInstanceId,
+  allowReactivation,
 }: {
   readonly assignedModules: readonly string[];
   readonly translationReadinessInstanceId: string;
+  readonly allowReactivation: boolean;
 }) => {
   const access = useEffectiveAccess();
   const pluginReadiness = usePluginTenantReadiness(translationReadinessInstanceId);
@@ -112,6 +114,7 @@ const TenantModulesPage = ({
           activeAction={pluginReadiness.activeAction}
           error={pluginReadiness.error}
           onRepair={pluginReadiness.startRepair}
+          allowReactivation={allowReactivation}
         />
       ) : null}
     </section>
@@ -208,6 +211,7 @@ export const ModulesPage = () => {
         <TenantModulesPage
           assignedModules={user.assignedModules ?? []}
           translationReadinessInstanceId={hasInterfacesAccess(user) ? user.instanceId : ''}
+          allowReactivation={hasSystemAdminRole(user)}
         />
       ) : (
         <AdminModulesPage />

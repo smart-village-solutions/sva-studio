@@ -1,0 +1,10 @@
+{
+  "prNumber": 2593,
+  "body": "Made the conversation-end confirmation and feedback invitation editable in Studio.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.11",
+      "body": "Administrators can edit and reset the end-of-conversation wording for staff and each guest language."
+    }
+  }
+}

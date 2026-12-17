@@ -70,6 +70,11 @@ export const ssfInstallationContentV2FieldsSchema = z
   })
   .strict();
 
+const conversationEndTexts = {
+  endConfirmation: text.optional(),
+  endFeedbackInvitation: text.optional(),
+};
+
 const guestLanguage = z
   .object({
     locale,
@@ -77,7 +82,7 @@ const guestLanguage = z
     staffName: text,
     icon: media.nullable().optional(),
     guest: z
-      .object({ explanationHtml: html, storageQuestionHtml: html.nullable() })
+      .object({ explanationHtml: html, storageQuestionHtml: html.nullable(), ...conversationEndTexts })
       .strict(),
     feedback: ssfFeedbackV2Schema,
   })
@@ -144,6 +149,7 @@ const runtimeContentFieldsObjectSchema = z
           })
           .strict(),
         newConversation: z.object({ headline: text, descriptionHtml: html }).strict(),
+        ...conversationEndTexts,
         feedback: ssfFeedbackV2Schema,
       })
       .strict(),

@@ -1,5 +1,6 @@
 /** Guest metadata, content and feedback editor projections. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
+import { ConversationEndFields } from './admin.content-v2-end-fields.js';
 import { Button, Input, StudioField, StudioSection } from '@sva/studio-ui-react';
 import { useRef } from 'react';
 import {
@@ -145,13 +146,16 @@ const LanguageTab = ({ props, language, index }: GuestEntryProps) => {
         </>
       ) : null}
       {props.part === 'texts' ? (
-        <Field
-          {...props}
-          path={['guestLanguages', index, 'guest', 'explanationHtml']}
-          labelKey="v2.guestExplanation"
-          hint="guestExplanation"
-          kind="html"
-        />
+        <>
+          <Field
+            {...props}
+            path={['guestLanguages', index, 'guest', 'explanationHtml']}
+            labelKey="v2.guestExplanation"
+            hint="guestExplanation"
+            kind="html"
+          />
+          <ConversationEndFields {...props} path={['guestLanguages', index, 'guest']} />
+        </>
       ) : null}
       {props.part === 'feedback' ? (
         <FeedbackFields {...props} path={['guestLanguages', index, 'feedback']} />

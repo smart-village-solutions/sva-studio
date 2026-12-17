@@ -4,11 +4,13 @@ import {
   ssfRuntimeContentV2FieldsSchema,
   type SsfRuntimeContentV2Fields,
 } from './content-v2-contracts.js';
+import { conversationEndTextFields } from './content-v2-editor-contracts.js';
 
 export const isSsfContentRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const optionalFields = new Set([
+  ...conversationEndTextFields,
   'headline',
   'required',
   'minLabel',

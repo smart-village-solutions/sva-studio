@@ -14,11 +14,11 @@ export type NewsCategories = {
   status: 'loading' | 'error' | 'ready';
   /** What the status line says: loading, or loaded after a retry. */
   notice: string;
-  /** Name of a category ID, also of one the Mainserver does not know. */
+  /** Name of a category ID; one outside the news categories may be deleted or bound to other content. */
   nameOf: (id: CategoryId) => string;
   /** The category in the header of a section: „Kategorie Amtsblatt“. */
   headerOf: (id: CategoryId) => string;
-  /** The known categories and `kept` IDs without a category, so they stay selectable. */
+  /** The news categories and `kept` IDs outside them, so they stay selectable. */
   optionsWith: (kept: readonly CategoryId[]) => { value: string; label: string }[];
   retry: () => void;
 };
@@ -60,7 +60,7 @@ export const useNewsCategories = (): NewsCategories => {
     const names = new Map(options.map((option) => [option.value, option.label]));
     const nameOf = (id: CategoryId) =>
       names.get(String(id)) ??
-      text(status === 'ready' ? 'news.categories.unknown' : 'news.categories.byId', { id });
+      text(status === 'ready' ? 'news.categories.notNews' : 'news.categories.byId', { id });
     return {
       status,
       notice: noticeOf(status, attempt),

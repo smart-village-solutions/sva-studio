@@ -9,11 +9,11 @@ export const appConfigurationNewsDEResources = {
   description: 'Legt fest, wie die App Nachrichten anzeigt und in welche Bereiche sie gegliedert sind.',
   readOnly:
     'Sie können diese Einstellungen ansehen, aber nicht ändern. Dafür fehlt das Recht „Nachrichten-Einstellungen der App bearbeiten“.',
-  areas: 'Nachrichten-Bereiche',
+  areas: 'Nachrichtenbereiche',
   conflictTitle: 'Die Nachrichten-Einstellungen wurden inzwischen an anderer Stelle geändert',
   homeOverrideTitle: 'Eigene Werte auf der Startseite',
   homeOverrideText:
-    'Auf der Startseite der App gelten für einen Nachrichtenblock eigene Bereiche oder eine eigene Anzahl. Sie werden unter Startseite gepflegt.',
+    'Auf der Startseite der App gelten für einen Nachrichtenblock eigene Bereiche oder eine eigene Anzahl. Diese pflegen Sie auf der Seite „Startseite“.',
   display: {
     tab: 'Anzeige',
     description: 'Datum und Anzahl in Nachrichtenlisten und in der Nachricht.',
@@ -75,7 +75,7 @@ export const appConfigurationNewsDEResources = {
   categories: {
     search: 'Kategorien suchen',
     empty: 'Keine Kategorie gefunden',
-    unknown: 'Unbekannte Kategorie (ID {{id}})',
+    notNews: 'Kategorie mit ID {{id}} (keine Nachrichtenkategorie)',
     byId: 'Kategorie mit ID {{id}}',
     remove: '{{name}} entfernen',
     loading: 'Kategorien werden geladen …',

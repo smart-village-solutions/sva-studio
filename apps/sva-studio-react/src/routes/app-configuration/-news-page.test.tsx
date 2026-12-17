@@ -230,7 +230,7 @@ describe('News page: sections', () => {
     const last = await open(/^3 · Aus den Ortsteilen/);
     expect(screen.getAllByRole('region', { name: /^\d · / })).toHaveLength(1);
     expect(last.getByRole('button', { name: 'Nach unten' })).toHaveProperty('disabled', true);
-    expect(last.getByText('Unbekannte Kategorie (ID 99)')).toBeTruthy();
+    expect(last.getByText('Kategorie mit ID 99 (keine Nachrichtenkategorie)')).toBeTruthy();
   });
 
   it('asks the shared route for the news categories', async () => {
@@ -485,9 +485,15 @@ describe('News page: states', () => {
     renderPage();
     expect(
       await screen.findByText(
-        'Auf der Startseite der App gelten für einen Nachrichtenblock eigene Bereiche oder eine eigene Anzahl. Sie werden unter Startseite gepflegt.'
+        'Auf der Startseite der App gelten für einen Nachrichtenblock eigene Bereiche oder eine eigene Anzahl. Diese pflegen Sie auf der Seite „Startseite“.'
       )
     ).toBeTruthy();
+  });
+
+  it('spells the area choice like its tab', async () => {
+    renderPage();
+    expect(await screen.findByRole('tablist', { name: 'Nachrichtenbereiche' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Nachrichtenbereiche' })).toBeTruthy();
   });
 
   it('shows no such hint without them', async () => {

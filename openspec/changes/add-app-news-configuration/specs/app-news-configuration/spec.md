@@ -115,11 +115,11 @@ Die Seite MUST `sections.categoriesNews` als geordnete Liste von Bereichen mit �
 - **WHEN** der Redakteur „Bereich hinzufügen“ wählt, Überschrift, Titel in der Nachricht, Button-Text und eine Kategorie angibt und speichert
 - **THEN** steht am Ende von `categoriesNews` ein Eintrag mit `categoryTitle`, `categoryTitleDetail`, `categoryButton` und `categoryId`
 
-#### Scenario: Unbekannte Kategorie
+#### Scenario: Kategorie außerhalb der Nachrichtenkategorien
 
-- **GIVEN** ein Bereich verweist auf eine Kategorie-ID, die es im Mainserver nicht gibt
+- **GIVEN** ein Bereich verweist auf eine Kategorie-ID, die es im Mainserver nicht gibt oder die nur anderen Inhaltstypen zugeordnet ist
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** zeigt die Auswahl „Unbekannte Kategorie (ID …)“
+- **THEN** zeigt die Auswahl „Kategorie mit ID … (keine Nachrichtenkategorie)“
 - **AND** bleibt die ID beim Speichern erhalten, solange er sie nicht ändert
 
 #### Scenario: Keine Bereiche festgelegt
@@ -255,7 +255,7 @@ Die Kategorien-Route MUST `GET /api/v1/mainserver/categories?dataType=news_item`
 
 ### Requirement: Hinweis auf eigene Nachrichtenblöcke der Startseite
 
-Die Projektion MUST das nur lesende Feld `newsHomeOverride` liefern: `true`, wenn ein Eintrag in `homeScreenConfig` mit `query: "newsItems"` eigene `categoriesNews` oder `limitNews` hat. Bei `true` MUST die Seite darauf hinweisen, dass diese Werte unter Startseite gepflegt werden.
+Die Projektion MUST das nur lesende Feld `newsHomeOverride` liefern: `true`, wenn ein Eintrag in `homeScreenConfig` mit `query: "newsItems"` eigene `categoriesNews` oder `limitNews` hat. Bei `true` MUST die Seite darauf hinweisen, dass diese Werte auf der Seite „Startseite“ gepflegt werden.
 
 #### Scenario: Startseitenblock mit eigenen Bereichen
 

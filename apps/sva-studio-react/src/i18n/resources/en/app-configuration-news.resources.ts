@@ -5,11 +5,11 @@ export const appConfigurationNewsENResources = {
   description: 'Sets how the app shows news and which sections it is divided into.',
   readOnly:
     'You can view these settings but not change them. You are missing the right “Edit the app’s news settings”.',
-  areas: 'News areas',
+  areas: 'News sections',
   conflictTitle: 'The news settings were changed elsewhere in the meantime',
   homeOverrideTitle: 'Separate values on the home screen',
   homeOverrideText:
-    'On the home screen of the app, a news block has its own sections or its own number. They are maintained under Home screen.',
+    'On the home screen of the app, a news block has its own sections or its own number. You manage these on the “Home screen” page.',
   display: {
     tab: 'Display',
     description: 'Date and number in news lists and in the news item.',
@@ -70,7 +70,7 @@ export const appConfigurationNewsENResources = {
   categories: {
     search: 'Search categories',
     empty: 'No category found',
-    unknown: 'Unknown category (ID {{id}})',
+    notNews: 'Category with ID {{id}} (not a news category)',
     byId: 'Category with ID {{id}}',
     remove: 'Remove {{name}}',
     loading: 'Loading categories …',

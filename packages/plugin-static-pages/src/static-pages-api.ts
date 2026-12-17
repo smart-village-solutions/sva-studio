@@ -7,6 +7,7 @@ export type Variant = {
   version: string | null;
   updatedAt: string | null;
   createdAt: string | null;
+  ownerDisplayName?: string | null;
   canDelete?: boolean;
 };
 type Principal = { type: 'account' | 'organization'; id: string };
@@ -75,13 +76,14 @@ export const request = async <T>(
   const { data } = (await response.json()) as { data: T };
   if (isConfirmedMutation(options?.method, data)) {
     notifyStudioTableDataChanged('contents', options?.method === 'DELETE');
+    notifyStudioTableDataChanged('static-pages', options?.method === 'DELETE');
   }
   return data;
 };
 
 function isConfirmedMutation(method: string | undefined, data: unknown): boolean {
   if (!method || !data || typeof data !== 'object' || !('status' in data)) return false;
-  return data.status === 'saved' || data.status === 'deleted';
+  return data.status === 'saved' || data.status === 'deleted' || data.status === 'transferred';
 }
 
 export const list = (signal?: AbortSignal) => request<Variant[]>('', { signal });

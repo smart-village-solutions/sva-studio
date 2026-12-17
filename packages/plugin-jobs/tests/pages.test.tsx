@@ -69,7 +69,7 @@ const record = {
   visible: false,
   updatedAt: '2026-11-01T12:00:00Z',
   contentFingerprint: 'a'.repeat(64),
-  dataProvider: { id: '7' },
+  dataProvider: { id: '7', name: 'Personalamt' },
   input: {
     ...createJobDefaults('2026-11-07'),
     title: 'Stadtentwicklung',
@@ -334,6 +334,8 @@ describe('Job page acceptance', () => {
   it('shows the employer in the overview and routes to the dedicated editor', async () => {
     render(<JobsListPage />);
     expect((await screen.findAllByText('Stadtverwaltung')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'Inhaber' })).toBeTruthy();
+    expect(screen.getAllByText('Personalamt').length).toBeGreaterThan(0);
     const link = screen.getAllByRole('link', { name: 'Stadtentwicklung' })[0];
     assert.exists(link);
     expect(link.getAttribute('href')).toBe('/admin/jobs/42?principal=user');

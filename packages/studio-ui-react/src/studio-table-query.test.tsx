@@ -237,6 +237,28 @@ it('reuses the exact table result on remount and drops it when access changes or
   expect(screen.queryByText('new scope rows')).toBeNull();
 });
 
+it('does not republish denied data when a mutation requests an update', async () => {
+  const denied = Object.assign(new Error('forbidden'), { httpStatus: 403 });
+  const read = vi
+    .fn<() => Promise<string[]>>()
+    .mockResolvedValueOnce(['deleted row', 'other row'])
+    .mockRejectedValueOnce(denied);
+  const { result } = renderHook(() => useStudioTableQuery(['table'], read));
+  await waitFor(() => expect(result.current.data).toEqual(['deleted row', 'other row']));
+  const updateDataIfCurrent = result.current.updateDataIfCurrent;
+
+  await act(async () => {
+    await result.current.refresh();
+  });
+  await waitFor(() => expect(result.current.error).toBe(denied));
+
+  const removeDeletedRow = vi.fn((rows: string[]) => rows.filter((row) => row !== 'deleted row'));
+  await act(async () => expect(await updateDataIfCurrent(removeDeletedRow)).toBe(false));
+  expect(removeDeletedRow).not.toHaveBeenCalled();
+  expect(result.current.data).toBeUndefined();
+  expect(result.current.error).toBe(denied);
+});
+
 it.each([
   ['cold', 'projects', 'projects'],
   ['warm failure', 'interfaces', 'interfaces'],

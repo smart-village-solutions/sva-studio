@@ -1,0 +1,10 @@
+{
+  "prNumber": 2583,
+  "body": "Studio hält die Schnittstellentabelle bei laufenden Zugriffsprüfungen und beim Aktualisieren nach einer Löschung sichtbar.",
+  "plugins": {
+    "app-translations": {
+      "version": "0.0.3",
+      "body": "Ein fehlender Mainserver-Zugang blockiert ausgesetzte Übersetzungsaufträge nicht mehr dauerhaft. Systemadmins können das Modul mit ihrem persönlichen Mainserver-Zugang reaktivieren."
+    }
+  }
+}

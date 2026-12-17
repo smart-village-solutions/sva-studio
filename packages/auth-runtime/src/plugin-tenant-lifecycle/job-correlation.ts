@@ -27,6 +27,14 @@ export type PluginTenantLifecycleJobMetadata = {
   readonly contractRevision?: string;
 };
 
+export const isPersonalAppTranslationReactivation = (
+  job: Pick<StudioJobRecord, 'pluginId' | 'inputPayload'>,
+  operation: PluginTenantLifecycleOperation
+): boolean =>
+  operation === 'reactivate' &&
+  job.pluginId === 'app-translations' &&
+  job.inputPayload.usePersonalMainserverCredentials === true;
+
 const permanentLifecycleError = (code: string, job: StudioJobRecord): Error => {
   const error = new Error(`${code}:${job.pluginId ?? 'unknown'}:${job.id}`);
   (error as Error & { cause: Readonly<Record<string, string>> }).cause = {
@@ -67,6 +75,7 @@ export const readPluginTenantLifecycleJobMetadata = (
 
 type CorrelationDependencies = {
   readonly lifecycleRegistry: ReadonlyMap<string, PluginTenantLifecycleRegistryEntry>;
+  readonly assertPersonalReactivationAllowed: (job: StudioJobRecord) => Promise<void>;
   readonly withRepository: <T>(
     instanceId: string,
     work: (repository: PluginTenantLifecycleRepository) => Promise<T>
@@ -240,6 +249,9 @@ export const createPluginTenantLifecycleJobCorrelation = (
       throw permanentLifecycleError('plugin_tenant_lifecycle_result_invalid', input.job);
     }
     return dependencies.withRepository(input.job.instanceId, async (repository) => {
+      if (isPersonalAppTranslationReactivation(input.job, context.metadata.operation)) {
+        await dependencies.assertPersonalReactivationAllowed(input.job);
+      }
       const completed = await repository.completeLifecycle({
         instanceId: input.job.instanceId,
         pluginId: context.pluginId,

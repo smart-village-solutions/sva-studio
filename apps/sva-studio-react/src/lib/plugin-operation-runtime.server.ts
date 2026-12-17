@@ -10,10 +10,11 @@ import {
   readPluginOperationInput,
   storePluginOperationArtifact,
   listActiveInstanceIdsForWorker,
+  canSynchronizeAppTranslationNews,
   readAppTranslationsLocalReadiness,
   reconcileAppTranslationServiceBinding,
-  synchronizeAppTranslationNews,
   runCatalogTranslation,
+  synchronizeAppTranslationNews,
 } from '@sva/auth-runtime/server';
 import {
   loadDefaultExternalInterfaceRecord,
@@ -193,9 +194,8 @@ const studioPluginJobRuntimeFactories: PluginJobRuntimeFactoryRegistry = {
   'app-translations.local': () => ({
     readLocalReadiness: readAppTranslationsLocalReadiness,
     reconcileServiceBinding: reconcileAppTranslationServiceBinding,
-    ...(['staging', 'production'].includes(process.env.SVA_DEPLOYMENT_ENVIRONMENT ?? '')
-      ? { synchronizeNews: synchronizeAppTranslationNews }
-      : {}),
+    canSynchronizeNews: canSynchronizeAppTranslationNews,
+    synchronizeNews: synchronizeAppTranslationNews,
     translateCatalog: runCatalogTranslation,
   }),
   'waste-management.operations': () =>

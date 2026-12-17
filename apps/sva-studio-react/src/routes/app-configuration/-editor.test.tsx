@@ -121,6 +121,28 @@ describe('Application workspace JSON settings', () => {
     );
   });
 
+  it('shows no settings form for a file of a module page such as voucherHome (#2191)', async () => {
+    const voucher = { id: '11', name: 'voucherHome', version: null, updatedAt: '2026-12-15T00:00:00Z' };
+    state.read
+      .mockResolvedValueOnce({ ok: true, data: [row, voucher] })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { ...voucher, canCopy: false, revision: 'r1', fields: {} },
+      });
+    render(<AppConfigurationEditor />);
+    await screen.findByRole('option', { name: 'voucherHome' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'JSON-Datei' }), {
+      target: { value: voucher.name },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: voucher.id },
+    });
+    expect(
+      await screen.findByText('Für diese Datei gibt es noch kein Studio-Formular oder das Dokument ist ungültig.')
+    ).toBeTruthy();
+    expect(screen.queryByRole('spinbutton', { name: /Kacheltitel/ })).toBeNull();
+  });
+
   it('saves another field while a stored line count is outside the bounds', async () => {
     state.read
       .mockResolvedValueOnce({ ok: true, data: [row] })

@@ -228,6 +228,7 @@ const bindingKeys = [
   'appModuleWeather',
   'appModulePlaces',
   'appModuleEvents',
+  'appModuleVouchers',
   'adminAppTranslations',
   'interfaces',
   'help',
@@ -1467,6 +1468,26 @@ describe('app.routes', () => {
     ).rejects.toBeDefined();
     await expect(
       checkAccess('/app-configuration/modules/weather', ['app', 'weather'], false, eventsRead)
+    ).rejects.toBeDefined();
+    // Vouchers (#2191): only the voucher read right opens the overview and the page; content,
+    // App-Konfiguration and weather rights do not, and the vouchers plugin must be active.
+    const vouchersRead = ['vouchers.appConfiguration.read'];
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, vouchersRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/vouchers', ['app', 'vouchers'], false, vouchersRead)
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-configuration/modules/vouchers', ['app', 'vouchers'], true, ['vouchers.read'])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/vouchers', ['app', 'vouchers'], false, [
+        'weather.appConfiguration.read',
+      ])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-configuration/modules/vouchers', ['app'], false, vouchersRead)
     ).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])

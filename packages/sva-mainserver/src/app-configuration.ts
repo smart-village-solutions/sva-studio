@@ -6,8 +6,15 @@ import {
   appConfigurationWritableFields,
   type AppConfigurationDerivedField,
   type AppConfigurationField,
+  type AppConfigurationTileListField,
+  type AppConfigurationValueField,
   type AppConfigurationWritableField,
 } from './app-configuration-register.js';
+import {
+  isAppConfigurationTileList,
+  parseServiceTileChoiceKey,
+  type ServiceTileKey,
+} from './app-configuration-service-tiles.js';
 
 export const appConfigurationIdSchema = z
   .string()
@@ -23,9 +30,19 @@ export const appConfigurationRecordSchema = z.object({
 /** Projection of the fields the caller may read; every field is optional, unknown names fail. */
 export const appConfigurationFieldsSchema = z.object(appConfigurationReadShape).partial().strict();
 const choice = z.enum(['studio', 'mainserver']);
-const fieldName = z.enum(
-  appConfigurationWritableFields as [AppConfigurationWritableField, ...AppConfigurationWritableField[]]
-);
+const writable = new Set<string>(appConfigurationWritableFields);
+/**
+ * Address of a conflict decision: a writable field, or one key of one tile of a tile list
+ * (`voucherTiles[2].title`, contract decision 8).
+ */
+const choiceKey = z
+  .string()
+  .max(64)
+  .refine((key) => {
+    if (writable.has(key)) return true;
+    const item = parseServiceTileChoiceKey(key);
+    return !!item && isAppConfigurationTileList(item.field);
+  });
 const revisionSchema = z.string().min(1).max(256);
 /**
  * Shape of a save request. Values are only type-checked here; bounds and formats of changed
@@ -38,7 +55,7 @@ export const appConfigurationSaveSchema = z
     baseline: appConfigurationFieldsSchema,
     changes: z.object(appConfigurationChangeShape).strict(),
     reviewedRevision: revisionSchema.optional(),
-    choices: z.partialRecord(fieldName, choice).optional(),
+    choices: z.partialRecord(choiceKey, choice).optional(),
   })
   .strict();
 
@@ -87,9 +104,18 @@ export type AppConfigurationVariantResult =
 export type AppConfigurationRecord = z.infer<typeof appConfigurationRecordSchema>;
 export type AppConfigurationFields = z.infer<typeof appConfigurationFieldsSchema>;
 export type AppConfigurationSave = z.infer<typeof appConfigurationSaveSchema>;
+/** Change of a field with a single value: set it or remove its key. */
 export type AppConfigurationChange = NonNullable<
-  AppConfigurationSave['changes'][AppConfigurationWritableField]
+  AppConfigurationSave['changes'][AppConfigurationValueField]
 >;
+/** Change of a tile list: the edited keys per tile. */
+export type AppConfigurationTileListChange = NonNullable<
+  AppConfigurationSave['changes'][AppConfigurationTileListField]
+>;
+/** A conflict to decide: a field, a tile list as a whole or one key of one tile. */
+export type AppConfigurationConflict =
+  | AppConfigurationWritableField
+  | `${AppConfigurationTileListField}[${number}].${ServiceTileKey}`;
 export type AppConfigurationDocument = AppConfigurationRecord & {
   revision: string;
   canCopy: boolean;
@@ -106,7 +132,10 @@ export type AppConfigurationRejectReason =
   | 'pluginInactive'
   | 'belowMinAppVersion'
   | 'checkFailed'
-  | 'groupChoiceMismatch';
+  | 'groupChoiceMismatch'
+  | 'listConflict'
+  | 'invalidOrigin'
+  | 'tileNotEditable';
 export type AppConfigurationFieldError = {
   field: AppConfigurationField;
   /** `invalidValue` for a changed value outside the field's rules, else a combination rule. */
@@ -118,13 +147,15 @@ export type AppConfigurationFieldError = {
     | 'missingRequired'
     | 'buttonNeedsUrl'
     | 'htmlReplaceRequired';
+  /** For a tile list: the tile (by `origin`) and its key the error concerns. */
+  item?: { origin: number; key: ServiceTileKey };
 };
 export type AppConfigurationSyncResult =
   | { status: 'saved'; document: AppConfigurationDocument }
   | {
       status: 'review';
       document: AppConfigurationDocument;
-      conflicts: AppConfigurationWritableField[];
+      conflicts: AppConfigurationConflict[];
     }
   | { status: 'rejected'; reason: AppConfigurationRejectReason }
   | { status: 'invalid'; errors: AppConfigurationFieldError[] }

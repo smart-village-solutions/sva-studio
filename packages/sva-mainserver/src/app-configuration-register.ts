@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { kinds } from './app-configuration-kinds.js';
 import { eventsDerivedFields, eventsFields } from './app-configuration-register-events.js';
 import { placesFields } from './app-configuration-register-places.js';
+import { vouchersFields } from './app-configuration-register-vouchers.js';
 import { weatherFields } from './app-configuration-register-weather.js';
 import { workspaceFields } from './app-configuration-register-workspace.js';
 
@@ -19,6 +20,7 @@ export const appConfigurationRegister = {
   ...weatherFields,
   ...placesFields,
   ...eventsFields,
+  ...vouchersFields,
 } as const;
 
 export type AppConfigurationField = keyof typeof appConfigurationRegister;
@@ -55,8 +57,9 @@ export const appConfigurationChangeShape = mapFields(appConfigurationWritableFie
 ) as { [F in AppConfigurationWritableField]: z.ZodOptional<NonNullable<ChangeOf<F>>> };
 
 /** Group of a field whose conflicts are decided together (contract, decision 10). */
-export const appConfigurationGroupOf = (field: AppConfigurationField): string | undefined =>
-  (appConfigurationRegister[field] as { group?: string }).group;
+export const appConfigurationGroupOf = (field: string): string | undefined =>
+  (appConfigurationRegister[field as AppConfigurationField] as { group?: string } | undefined)
+    ?.group;
 export const appConfigurationGroupMembers = (group: string) =>
   appConfigurationFields.filter((field) => appConfigurationGroupOf(field) === group);
 
@@ -97,6 +100,16 @@ const equal = (left: unknown, right: unknown): boolean => {
 };
 /** Deep equality of two projections, like `isDeepStrictEqual` but usable in the browser. */
 export const sameProjection = (left: unknown, right: unknown) => equal(left, right);
+
+/** Fields that hold a list of service tiles, changed tile by tile (vouchers, decision 3). */
+export type AppConfigurationTileListField = {
+  [F in AppConfigurationField]: KindOf<F> extends 'serviceTiles' ? F : never;
+}[AppConfigurationField];
+/** Writable fields with a single value: every writable field but the tile lists. */
+export type AppConfigurationValueField = Exclude<
+  AppConfigurationWritableField,
+  AppConfigurationTileListField
+>;
 
 /** Document types that have at least one registered field. */
 export const appConfigurationDocuments = [

@@ -328,6 +328,8 @@ describe('router runtime helpers', () => {
         'poi.appConfiguration.update',
         'events.appConfiguration.read',
         'events.appConfiguration.update',
+        'vouchers.appConfiguration.read',
+        'vouchers.appConfiguration.update',
         'events.read',
         'poi.read',
         'waste-management.read',

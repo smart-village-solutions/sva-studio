@@ -590,3 +590,122 @@ describe('App configuration events', () => {
     });
   });
 });
+
+describe('App configuration vouchers (#2191)', () => {
+  const tiles = [
+    {
+      tile: 'https://bilder.example/alle.png',
+      accessibilityLabel: 'Alle',
+      routeName: 'VoucherIndex',
+      params: { query: 'vouchers', title: 'Alle Gutscheine' },
+    },
+  ];
+  const content = JSON.stringify(tiles, null, 2);
+  const voucher = { ...record, id: '9', name: 'voucherHome', version: '4.0.0', content };
+  const newer = { ...voucher, id: '10', version: '5.0.0' };
+  const vouchers = { allFiles: false, documents: ['voucherHome'] };
+  const loaded = async (service: ReturnType<typeof setup>['service'], execute: ReturnType<typeof setup>['execute'], entry = voucher) => {
+    execute.mockResolvedValueOnce({ staticContent: entry });
+    const document = await service.getAppConfiguration(connection, entry.id, vouchers);
+    if (!document || 'status' in document || !document.fields) throw new Error('not readable');
+    return document.fields;
+  };
+  const request = (baseline: object, changes: object, choices?: object) => ({
+    id: voucher.id,
+    baselineRevision: 'r1',
+    baseline,
+    changes,
+    ...(choices ? { choices } : {}),
+  });
+  const retitle = { voucherTiles: { tiles: [{ origin: 0, changes: { title: { set: 'Neu' } } }] } };
+
+  it('reads and writes voucherHome with the voucher right only, and confirms the content', async () => {
+    const { execute, service } = setup();
+    const baseline = await loaded(service, execute);
+    const written = JSON.stringify(
+      [{ ...tiles[0], params: { query: 'vouchers', title: 'Neu' } }],
+      null,
+      2
+    );
+    execute
+      .mockResolvedValueOnce({ staticContent: voucher })
+      .mockResolvedValueOnce({ staticContents: [voucher, newer] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: voucher.id } })
+      .mockResolvedValueOnce({ staticContent: { ...voucher, revision: 'r2', content: written } });
+    expect(await service.saveAppConfiguration(connection, request(baseline, retitle), vouchers)).toMatchObject({
+      status: 'saved',
+      document: { revision: 'r2' },
+    });
+    expect(execute.mock.calls[3]?.[0].variables).toEqual({ id: '9', revision: 'r1', content: written });
+  });
+
+  it('refuses a globalSettings ID and a field of another document with voucher rights', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValue({ staticContent: record });
+    const foreign = { status: 'rejected', reason: 'foreignDocument' };
+    expect(await service.getAppConfiguration(connection, record.id, vouchers)).toEqual(foreign);
+    expect(
+      await service.saveAppConfiguration(connection, { ...request({}, retitle), id: record.id }, vouchers)
+    ).toEqual(foreign);
+    execute.mockResolvedValue({ staticContent: voucher });
+    expect(await service.saveAppConfiguration(connection, { ...command, id: voucher.id }, vouchers)).toEqual(foreign);
+  });
+
+  it('rejects a change in a variant before app 4.0.0', async () => {
+    const { execute, service } = setup();
+    const older = { ...voucher, id: '8', version: '3.0.0' };
+    const baseline = await loaded(service, execute, older);
+    execute
+      .mockResolvedValueOnce({ staticContent: older })
+      .mockResolvedValueOnce({ staticContents: [older, voucher] });
+    expect(
+      await service.saveAppConfiguration(connection, { ...request(baseline, retitle), id: older.id }, vouchers)
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+    expect(execute).toHaveBeenCalledTimes(3);
+  });
+
+  it('writes nothing for a missing file or an empty list', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: null });
+    expect(
+      await service.saveAppConfiguration(connection, request({ voucherTiles: { state: 'value', value: [] } }, retitle), vouchers)
+    ).toEqual({ status: 'missing' });
+    const empty = { ...voucher, content: '[]' };
+    const baseline = await loaded(service, execute, empty);
+    expect(baseline).toEqual({ voucherTiles: { state: 'value', value: [] } });
+    execute
+      .mockResolvedValueOnce({ staticContent: empty })
+      .mockResolvedValueOnce({ staticContents: [empty, newer] });
+    expect(await service.saveAppConfiguration(connection, request(baseline, retitle), vouchers)).toEqual({
+      status: 'rejected',
+      reason: 'invalidOrigin',
+    });
+    expect(execute.mock.calls.some(([call]) => call.operationName === 'SvaMainserverUpdateStaticJson')).toBe(false);
+  });
+
+  it('accepts a decision for one tile key and answers a conflict without writing', async () => {
+    const { execute, service } = setup();
+    const baseline = await loaded(service, execute);
+    const foreign = {
+      ...voucher,
+      revision: 'r2',
+      content: JSON.stringify([{ ...tiles[0], params: { query: 'vouchers', title: 'Fremd' } }]),
+    };
+    execute
+      .mockResolvedValueOnce({ staticContent: foreign })
+      .mockResolvedValueOnce({ staticContents: [voucher, newer] });
+    const result = await service.saveAppConfiguration(connection, request(baseline, retitle), vouchers);
+    expect(result).toMatchObject({ status: 'review', conflicts: ['voucherTiles[0].title'] });
+    execute
+      .mockResolvedValueOnce({ staticContent: foreign })
+      .mockResolvedValueOnce({ staticContents: [voucher, newer] });
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        { ...request(baseline, retitle, { 'voucherTiles[0].title': 'mainserver' }), reviewedRevision: 'r2' },
+        vouchers
+      )
+    ).toMatchObject({ status: 'saved' });
+    expect(execute.mock.calls.some(([call]) => call.operationName === 'SvaMainserverUpdateStaticJson')).toBe(false);
+  });
+});

@@ -7,7 +7,8 @@ import {
   appConfigurationTarget,
   appConfigurationWritableFields,
   sameProjection,
-  type AppConfigurationWritableField as Field,
+  type AppConfigurationValueField as Field,
+  type AppConfigurationWritableField,
 } from '../app-configuration-register.js';
 import type {
   AppConfigurationChange as Change,
@@ -18,6 +19,12 @@ import type {
 import { nodeAt, nodeExists, removeIfEmpty } from './app-configuration-json.js';
 import { rulesFor } from './app-configuration-rules.js';
 import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
+import { isAppConfigurationTileList } from '../app-configuration-service-tiles.js';
+import {
+  changedServiceTileEdits,
+  reconcileServiceTiles,
+  validateServiceTiles,
+} from './app-configuration-service-tiles.js';
 
 export { readAppConfigurationFields } from './app-configuration-projection.js';
 
@@ -30,13 +37,20 @@ const changeOf = (changes: Changes, field: Field) => changes[field] as Change | 
  * Fields whose change differs from the caller's baseline. A secret change always counts: a new key
  * is never comparable, and removing also clears a stored `""` or `null` that projects as missing.
  */
-export const changedAppConfigurationFields = (input: AppConfigurationSave): Field[] =>
+export const changedAppConfigurationFields = (
+  input: AppConfigurationSave
+): AppConfigurationWritableField[] =>
   appConfigurationWritableFields.filter((field) => {
+    if (isAppConfigurationTileList(field)) return changedServiceTileEdits(field, input).length > 0;
     const change = changeOf(input.changes, field);
     if (!change) return false;
     if (isSecret(field)) return true;
     return !sameProjection(input.baseline[field], appConfigurationTarget(field, change));
   });
+
+/** Fields with a single value among `fields`; tile lists take their own path. */
+const valueFields = (fields: readonly AppConfigurationWritableField[]) =>
+  fields.filter((field): field is Field => !isAppConfigurationTileList(field));
 
 /**
  * Checks changed values against the register's save rules. Unchanged values are never checked,
@@ -49,8 +63,14 @@ export const validateAppConfigurationChanges = (
   | { status: 'valid'; input: AppConfigurationSave }
   | { status: 'invalid'; errors: AppConfigurationFieldError[] } => {
   const errors: AppConfigurationFieldError[] = [];
-  const changes: Record<string, Change> = {};
+  const changes: Record<string, unknown> = {};
   for (const field of changedAppConfigurationFields(input)) {
+    if (isAppConfigurationTileList(field)) {
+      const tiles = validateServiceTiles(field, input);
+      errors.push(...tiles.errors);
+      if (tiles.change) changes[field] = tiles.change;
+      continue;
+    }
     const change = changeOf(input.changes, field) as Change;
     const entry = register[field];
     if ('remove' in change) {
@@ -172,7 +192,13 @@ export const reconcileAppConfiguration = (
   revision: string,
   input: AppConfigurationSave
 ) => {
-  const changed = changedAppConfigurationFields(input);
+  // A tile list is the whole file (`voucherHome`), so a request names nothing else (contract 3).
+  const tileList = appConfigurationWritableFields.find(
+    (field) => isAppConfigurationTileList(field) && input.changes[field]
+  );
+  if (tileList && isAppConfigurationTileList(tileList))
+    return reconcileServiceTiles(tileList, raw, current, revision, input);
+  const changed = valueFields(changedAppConfigurationFields(input));
   if (groupChoiceMismatch(input))
     return { status: 'rejected' as const, reason: 'groupChoiceMismatch' as const };
   if (isUnsupported(changed, current, input)) return { status: 'unsupported' as const };

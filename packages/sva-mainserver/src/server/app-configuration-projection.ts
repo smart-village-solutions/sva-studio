@@ -11,8 +11,16 @@ import {
 } from '../app-configuration-register.js';
 import type { AppConfigurationFields } from '../app-configuration.js';
 import { parseConfiguration, readNode } from './app-configuration-json.js';
+import { projectServiceTiles } from './app-configuration-service-tiles.js';
 
 type Projected = NonNullable<AppConfigurationFields[Field]>;
+/** What a projector needs to know about a field or a tile key. */
+type Projectable = {
+  kind: AppConfigurationFieldKind;
+  options?: readonly string[];
+  nullAsMissing?: true;
+  integer?: true;
+};
 
 const missing = { state: 'missing' } as const;
 const unsupported = { state: 'unsupported' } as const;
@@ -22,56 +30,64 @@ const isSourceList = (value: unknown): value is { genericType: string }[] =>
   value.every(
     (item) => typeof (item as { genericType?: unknown } | null)?.genericType === 'string'
   );
-const optionsOf = (field: Field) => (register[field] as { options?: readonly string[] }).options;
 
 /** One projector per kind: a stored value other than `null` → its projection. */
-const projectors: Record<AppConfigurationFieldKind, (stored: unknown, field: Field) => Projected> =
-  {
-    boolean: (stored) => (typeof stored === 'boolean' ? valueOf(stored) : unsupported),
-    number: (stored) => (typeof stored === 'number' ? valueOf(stored) : unsupported),
-    text: (stored) => (typeof stored === 'string' ? valueOf(stored) : unsupported),
-    url: (stored) =>
-      typeof stored !== 'string' ? unsupported : stored === '' ? missing : valueOf(stored),
-    // The secret value never leaves the server.
-    secret: (stored) =>
-      typeof stored !== 'string' ? unsupported : stored === '' ? missing : { state: 'set' },
-    choice: (stored, field) =>
-      typeof stored === 'string' && optionsOf(field)?.includes(stored)
-        ? valueOf(stored)
-        : unsupported,
-    htmlText: (stored) =>
-      typeof stored === 'string'
-        ? ({ state: 'value', ...htmlTextProjection(stored) } as Projected)
-        : unsupported,
-    readonlyList: (stored) =>
-      isSourceList(stored) ? valueOf(stored.map((item) => item.genericType)) : unsupported,
-  };
+const projectors: Record<
+  Exclude<AppConfigurationFieldKind, 'serviceTiles'>,
+  (stored: unknown, entry: Projectable) => Projected
+> = {
+  boolean: (stored) => (typeof stored === 'boolean' ? valueOf(stored) : unsupported),
+  number: (stored, entry) =>
+    typeof stored === 'number' && (!entry.integer || Number.isInteger(stored))
+      ? valueOf(stored)
+      : unsupported,
+  text: (stored) => (typeof stored === 'string' ? valueOf(stored) : unsupported),
+  url: (stored) =>
+    typeof stored !== 'string' ? unsupported : stored === '' ? missing : valueOf(stored),
+  // The secret value never leaves the server.
+  secret: (stored) =>
+    typeof stored !== 'string' ? unsupported : stored === '' ? missing : { state: 'set' },
+  choice: (stored, entry) =>
+    typeof stored === 'string' && entry.options?.includes(stored) ? valueOf(stored) : unsupported,
+  htmlText: (stored) =>
+    typeof stored === 'string'
+      ? ({ state: 'value', ...htmlTextProjection(stored) } as Projected)
+      : unsupported,
+  readonlyList: (stored) =>
+    isSourceList(stored) ? valueOf(stored.map((item) => item.genericType)) : unsupported,
+};
 
 /** `null` counts as missing for URLs, secrets and fields whose module spec says so. */
-const nullIsMissing = (field: Field) => {
-  const entry = register[field] as { kind: AppConfigurationFieldKind; nullAsMissing?: true };
-  return entry.kind === 'url' || entry.kind === 'secret' || entry.nullAsMissing === true;
-};
+const nullIsMissing = (entry: Projectable) =>
+  entry.kind === 'url' || entry.kind === 'secret' || entry.nullAsMissing === true;
 
-const projectField = (field: Field, node: Node | undefined | null): Projected => {
+/** Projection of a field or tile key from its node: absent, unreadable, `null` or a value. */
+export const projectEntry = (entry: Projectable, node: Node | undefined | null): Projected => {
   if (node === undefined) return missing;
   if (node === null) return unsupported;
+  if (entry.kind === 'serviceTiles') return projectServiceTiles(node) as Projected;
   const stored: unknown = getNodeValue(node);
-  if (stored === null) return nullIsMissing(field) ? missing : { state: 'null' };
-  return projectors[register[field].kind](stored, field);
+  if (stored === null) return nullIsMissing(entry) ? missing : { state: 'null' };
+  return projectors[entry.kind](stored, entry);
 };
+
+/** Root of a document: a list when its field is the root itself (`voucherHome`), else an object. */
+const rootOf = (document: string): 'array' | 'object' =>
+  appConfigurationFieldsOf(document).some((field) => register[field].path.length === 0)
+    ? 'array'
+    : 'object';
 
 /** Projects every registered field of `document`; `null` if the file is not readable. */
 export const readAppConfigurationFields = (
   raw: string,
   document: string
 ): AppConfigurationFields | null => {
-  const root = parseConfiguration(raw);
+  const root = parseConfiguration(raw, rootOf(document));
   if (!root) return null;
   return Object.fromEntries(
     appConfigurationFieldsOf(document).map((field) => [
       field,
-      projectField(field, readNode(root, register[field].path)),
+      projectEntry(register[field], readNode(root, register[field].path)),
     ])
   );
 };

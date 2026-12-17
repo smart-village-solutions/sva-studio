@@ -1,0 +1,10 @@
+{
+  "prNumber": 2580,
+  "body": "App › Modules gets a Vouchers page for the tiles of the voucher start page in the app. The general App-Konfiguration form now shows only for globalSettings.",
+  "plugins": {
+    "vouchers": {
+      "version": "0.0.4",
+      "body": "Choose how each tile of the voucher start page looks and what its voucher list shows: tile image, screen reader text, list title, start page image, category selection, maximum number of vouchers and sort order. The new rights “View voucher start page” and “Edit voucher start page” open the page; content rights for vouchers do not."
+    }
+  }
+}

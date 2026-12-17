@@ -7,8 +7,8 @@ import {
   useStudioEditorLeaveGuard,
 } from '@sva/studio-ui-react';
 import type {
+  AppConfigurationConflict,
   AppConfigurationDocument,
-  AppConfigurationWritableField,
   AppConfigurationFieldError,
   AppConfigurationFields,
   AppConfigurationSave,
@@ -34,8 +34,11 @@ type Feedback =
 type Changes = AppConfigurationSave['changes'];
 type Choice = 'studio' | 'mainserver' | undefined;
 
-/** What a module page contributes to the shared save flow. */
-export type DraftModule<D, F extends AppConfigurationWritableField, T extends string = never> = {
+/**
+ * What a module page contributes to the shared save flow. `F` names what a conflict can concern:
+ * the module's fields, or for a tile list the list and its tile keys (vouchers, decision 3).
+ */
+export type DraftModule<D, F extends AppConfigurationConflict, T extends string = never> = {
   initialDraft: (fields: AppConfigurationFields) => D;
   changesOf: (draft: D, initial: D, fields: AppConfigurationFields) => Changes;
   /** Adjusts a merged draft after an edit (weather: a cleared address drops a typed key). */
@@ -43,11 +46,13 @@ export type DraftModule<D, F extends AppConfigurationWritableField, T extends st
   /** Unsaved state that `changes` cannot show (weather: a key being typed; events: invalid numbers). */
   isDirty?: (draft: D, initial: D) => boolean;
   /** Tab of each field, so a refused save opens the tab of the first error; absent without tabs. */
-  tabOf?: Record<F, T>;
+  tabOf?: Partial<Record<F, T>>;
+  /** Tab of a field error where the field alone does not say it (vouchers: the tile of the error). */
+  tabOfError?: (error: AppConfigurationFieldError) => T | undefined;
 };
 
 /** Save, conflict and feedback state of a module form. */
-export function useModuleSave<D, F extends AppConfigurationWritableField, T extends string = never>({
+export function useModuleSave<D, F extends AppConfigurationConflict, T extends string = never>({
   document,
   version,
   module,
@@ -104,7 +109,8 @@ export function useModuleSave<D, F extends AppConfigurationWritableField, T exte
     }
     if (data.status === 'invalid') {
       setServerErrors(data.errors);
-      const tab = module.tabOf?.[data.errors[0]?.field as F];
+      const first = data.errors[0];
+      const tab = first && (module.tabOfError?.(first) ?? module.tabOf?.[first.field as F]);
       if (tab) onTab?.(tab);
     }
     setFeedback({ kind: 'error', message: failureText(data) });
@@ -162,7 +168,7 @@ export function useModuleSave<D, F extends AppConfigurationWritableField, T exte
     submit,
     // One decision per row: a field group gets the same choice on every field (events, decision 8).
     // A different choice can make the combination valid again, so the server's verdict no longer holds.
-    choose: (chosen: readonly AppConfigurationWritableField[], value: Choice) => {
+    choose: (chosen: readonly AppConfigurationConflict[], value: Choice) => {
       setChoices((previous) => ({
         ...previous,
         ...Object.fromEntries(chosen.map((field) => [field, value])),
@@ -186,7 +192,7 @@ export function useModuleSave<D, F extends AppConfigurationWritableField, T exte
   };
 }
 
-export type ModuleSaveState = ReturnType<typeof useModuleSave<unknown, AppConfigurationWritableField>>;
+export type ModuleSaveState = ReturnType<typeof useModuleSave<unknown, AppConfigurationConflict>>;
 
 /** Tab badge: changed or erroneous fields of the tab (weather, decision 40). */
 export const tabState = (

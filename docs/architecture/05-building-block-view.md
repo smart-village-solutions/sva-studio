@@ -1310,9 +1310,9 @@ The ownership decision and release boundary are recorded in
 
 ## Baustellengeometrie im Studio
 
-Die Baustellendetailabfrage prüft die importierte GeoJSON-Geometrie im GenericItem-Payload und liest Quellenangaben auch aus dessen Datums- und Linkrelationen. Die vorhandene MapLibre-Instanz stellt die Geometrie als Quellenebene dar. Terra Draw verwaltet die redaktionelle Geometrie im Formular.
+Die Baustellendetailabfrage prüft die importierte GeoJSON-Geometrie unter `payload.geometry`. Die Vorschau liest Zeitfenster und Quellenlinks auch aus den Relationen `dates` und `webUrls` desselben GenericItem. Die vorhandene MapLibre-Instanz stellt die importierte Geometrie als Quellenebene dar. Terra Draw verwaltet die im Studio gezeichneten Formen im Formular.
 
-Das bestehende Baustellenplugin ergänzt seinen MapLibre-Kartenpfad lokal um Terra Draw und eine Koordinatenansicht. Der Studio-Mainserver-Adapter besitzt eine unabhängige Geometrievalidierung. Die einzige Datenquelle bleibt das GenericItem-Payload; weder ein neues Workspace-Package noch eine zusätzliche Geodatenbank werden eingeführt. Nach Nutzerfestlegung wird das alte CMS nicht mehr für Baustellen verwendet. Die Erweiterung verwendet deshalb den unveränderten Mainserver und übernimmt Erhalt sowie Schlüsselentfernung im vollständigen Studio-Payload. Siehe [Baustellenreferenz](../reference/construction-sites.md).
+Das bestehende Baustellenplugin ergänzt seinen MapLibre-Kartenpfad lokal um Terra Draw und eine Koordinatenansicht. Der Studio-Mainserver-Adapter besitzt eine unabhängige Geometrievalidierung. Im Studio gezeichnete Strecken und Flächen speichert der Adapter unter `payload.constructionSiteGeometry` im selben GenericItem. Nach Nutzerfestlegung wird das alte CMS nicht mehr für Baustellen verwendet. Die Erweiterung verwendet deshalb den unveränderten Mainserver und übernimmt Erhalt sowie Schlüsselentfernung im vollständigen Studio-Payload. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
 ### Lokale Instanzlöschung
 

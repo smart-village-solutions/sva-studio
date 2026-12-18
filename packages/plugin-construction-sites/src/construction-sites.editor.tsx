@@ -137,6 +137,7 @@ function EditorPanels({
     : s.access.permissionActions.includes(lifecycle);
   const fields = {
     draft: s.draft,
+    sourcePreview: s.record?.sourcePreview,
     change: s.change,
     errors: s.errors,
     categories: s.categories,

@@ -63,12 +63,22 @@ export function MapTools({ props, controller, state }: Controls) {
 export function MapShapes({ props, controller, state }: Controls) {
   const pt = usePluginTranslation('construction-sites');
   const features = props.geometry?.features ?? [];
+  const hasImportedGeometry = Boolean(props.sourcePreview?.geometry);
   return (
-    <aside className="min-w-0 space-y-3" aria-label={pt('geometry.forms')}>
-      <h3 className="font-semibold">{pt('geometry.formCount', { count: features.length })}</h3>
+    <aside
+      className="min-w-0 space-y-3"
+      aria-label={pt(hasImportedGeometry ? 'source.ownForms' : 'geometry.forms')}
+    >
+      <h3 className="font-semibold">
+        {pt(hasImportedGeometry ? 'source.ownFormCount' : 'geometry.formCount', {
+          count: features.length,
+        })}
+      </h3>
       <p className="text-xs text-muted-foreground">{pt('geometry.independent')}</p>
       {!features.length ? (
-        <p className="text-sm text-muted-foreground">{pt('geometry.empty')}</p>
+        <p className="text-sm text-muted-foreground">
+          {pt(hasImportedGeometry ? 'source.ownEmpty' : 'geometry.empty')}
+        </p>
       ) : null}
       {features.map((feature, index) => (
         <Shape

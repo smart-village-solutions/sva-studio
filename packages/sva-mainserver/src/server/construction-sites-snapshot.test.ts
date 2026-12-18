@@ -190,11 +190,14 @@ describe('ConstructionSite Bestandserhalt', () => {
       links: [{ url: 'https://stadt.example/baustellen' }],
     });
   });
-  it('uses the stored date range and hours for imported geometry without a textual window', () => {
+  it.each([
+    ['08:00', '15:00'],
+    ['08:00:15', '15:00:45'],
+  ])('preserves the source clock values %s and %s', (timeStart, timeEnd) => {
     const stored = fixture();
     const site = constructionSiteRead({
       ...stored,
-      dates: [{ ...stored.dates[0], timeStart: '08:00', timeEnd: '15:00' }],
+      dates: [{ ...stored.dates[0], timeStart, timeEnd }],
       payload: {
         ...stored.payload,
         geometry: {
@@ -208,10 +211,48 @@ describe('ConstructionSite Bestandserhalt', () => {
     });
     expect(site.sourcePreview).toMatchObject({
       periods: [],
-      dateRanges: [
-        { dateStart: '2026-11-01', dateEnd: '2026-11-30', timeStart: '08:00', timeEnd: '15:00' },
-      ],
+      dateRanges: [{ dateStart: '2026-11-01', dateEnd: '2026-11-30', timeStart, timeEnd }],
     });
+  });
+  it.each([
+    { geometry: undefined, timeStart: '08:00', timeEnd: '15:00' },
+    { geometry: { type: 'LineString', coordinates: [] }, timeStart: undefined, timeEnd: undefined },
+  ])(
+    'shows structured source windows even with missing or invalid geometry',
+    ({ geometry, timeStart, timeEnd }) => {
+      const stored = fixture();
+      const site = constructionSiteRead({
+        ...stored,
+        dates: [{ ...stored.dates[0], timeStart, timeEnd }],
+        payload: { ...stored.payload, geometry },
+      });
+
+      expect(site.sourcePreview).toEqual({
+        periods: [],
+        restrictions: ['Einspurig'],
+        links: [],
+        dateRanges: [{ dateStart: '2026-11-01', dateEnd: '2026-11-30', timeStart, timeEnd }],
+      });
+    }
+  );
+  it.each([
+    { source: 'municipal-feed', restrictions: [{ description: 'Einspurig' }] },
+    { lbv: { Verkehrseinschränkung: 'Einspurig' } },
+    {
+      geometry: { type: 'LineString', coordinates: [] },
+      restrictions: [{ description: 'Einspurig' }],
+    },
+  ])('shows imported restrictions independently of other source details', (payload) => {
+    const site = constructionSiteRead({
+      ...fixture(),
+      dates: [],
+      payload,
+    });
+
+    expect(site.sourcePreview).toEqual({ periods: [], restrictions: ['Einspurig'], links: [] });
+  });
+  it('keeps editorial dates and restrictions out of the source preview', () => {
+    expect(constructionSiteRead(fixture()).sourcePreview).toBeUndefined();
   });
   it('keeps a structured window alongside another date entry with free text', () => {
     const stored = fixture();

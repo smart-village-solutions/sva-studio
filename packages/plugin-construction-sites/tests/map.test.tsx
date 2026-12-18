@@ -16,6 +16,7 @@ const host = vi.hoisted(() => ({
   fitBounds: vi.fn(),
   addSource: vi.fn(),
   addLayer: vi.fn(),
+  getSource: vi.fn(),
   styles: vi.fn(),
   update: vi.fn(),
   draw: undefined as unknown,
@@ -43,7 +44,7 @@ vi.mock('maplibre-gl', () => ({
     fitBounds = host.fitBounds;
     addSource = host.addSource;
     addLayer = host.addLayer;
-    getSource = vi.fn();
+    getSource = host.getSource;
     getLayer = vi.fn();
     zoomIn = vi.fn();
     zoomOut = vi.fn();
@@ -167,6 +168,7 @@ import { ConstructionSiteMap } from '../src/construction-sites.map.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  host.getSource.mockReset();
   host.options = undefined;
   host.events = {};
   host.drawEvents = {};
@@ -331,6 +333,44 @@ describe('construction site configured map', () => {
     await waitFor(() => expect(host.events.load).toBeDefined());
     act(() => host.events.load?.());
     expect(host.bounds.mock.calls).toEqual([[[13, 52]], [[9, 54]], [[9.1, 54.1]]]);
+    expect(host.fitBounds).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the viewport after the save response replaces the imported geometry object', async () => {
+    host.config.mockResolvedValue({ styleUrl: 'https://maps.test/style.json' });
+    const props = {
+      latitude: 52,
+      longitude: 13,
+      onChange: vi.fn(),
+      onGeometryChange: vi.fn(),
+      sourcePreview: {
+        geometry: {
+          bounds: [9, 54, 9.1, 54.1],
+          data: {
+            type: 'LineString',
+            coordinates: [
+              [9, 54],
+              [9.1, 54.1],
+            ],
+          },
+        },
+        periods: [],
+        restrictions: [],
+        links: [],
+      },
+    } satisfies React.ComponentProps<typeof ConstructionSiteMap>;
+    const { rerender } = render(<ConstructionSiteMap {...props} />);
+    await waitFor(() => expect(host.events.load).toBeDefined());
+    act(() => host.events.load?.());
+    expect(host.bounds.mock.calls).toEqual([[[13, 52]], [[9, 54]], [[9.1, 54.1]]]);
+    expect(host.fitBounds).toHaveBeenCalledTimes(1);
+
+    const setData = vi.fn();
+    host.getSource.mockReturnValueOnce({ setData });
+    rerender(
+      <ConstructionSiteMap {...props} sourcePreview={structuredClone(props.sourcePreview)} />
+    );
+
+    expect(setData).toHaveBeenCalledWith(props.sourcePreview.geometry.data);
     expect(host.fitBounds).toHaveBeenCalledTimes(1);
   });
 });

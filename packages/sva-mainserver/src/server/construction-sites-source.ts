@@ -69,7 +69,7 @@ function readGeometry(value: unknown) {
 }
 
 const sourceText = z.string().trim().min(1).max(10_000);
-const sourceTime = z.iso.time({ precision: -1 }).optional().catch(undefined);
+const sourceTime = z.iso.time().optional().catch(undefined);
 const dateRange = z
   .object({
     dateStart: z.iso.date(),
@@ -90,23 +90,39 @@ const texts = (values: unknown[]): string[] => [
   ...new Set(values.flatMap((value) => sourceText.safeParse(value).data ?? [])),
 ];
 
+function readDateRanges(dates: readonly RawRecord[], lbvPeriod: string | undefined) {
+  return dates.flatMap((date, index) =>
+    sourceText.safeParse(date.timeDescription).success || (index === 0 && lbvPeriod)
+      ? []
+      : (dateRange.safeParse(date).data ?? [])
+  );
+}
+
 export function readConstructionSiteSource(value: RawRecord, payload: RawRecord) {
   const importedGeometry = readGeometry(payload.geometry);
   const lbv = z.record(z.string(), z.unknown()).safeParse(payload.lbv).data ?? {};
   const dates = rows(value.dates);
   const lbvPeriod = sourceText.safeParse(lbv.Dauer_der_Bauphase ?? lbv.DAUER_DER_BAUPHASE).data;
+  const lbvRestriction = sourceText.safeParse(
+    lbv.Verkehrseinschränkung ?? lbv.VERKEHRSEINSCHRÄNKUNG
+  ).data;
   const periods = texts([...dates.map((date) => date.timeDescription), lbvPeriod]);
   const restrictions = texts([
     ...rows(payload.restrictions).map((restriction) => restriction.description),
-    lbv.Verkehrseinschränkung ?? lbv.VERKEHRSEINSCHRÄNKUNG,
+    lbvRestriction,
   ]);
   const links = rows(value.webUrls).flatMap((url) => link.safeParse(url).data ?? []);
-  if (!importedGeometry && !periods.length && !links.length) return undefined;
-  const dateRanges = dates.flatMap((date, index) =>
-    sourceText.safeParse(date.timeDescription).success || (index === 0 && lbvPeriod)
-      ? []
-      : (dateRange.safeParse(date).data ?? [])
-  );
+  const dateRanges = readDateRanges(dates, lbvPeriod);
+  const hasImportMetadata =
+    payload.geometry != null ||
+    sourceText.safeParse(payload.source).success ||
+    Boolean(lbvRestriction);
+  const hasStructuredSourceDetails =
+    dateRanges.some(({ timeStart, timeEnd }) => timeStart || timeEnd) ||
+    (hasImportMetadata && (dateRanges.length > 0 || restrictions.length > 0));
+  if (!importedGeometry && !periods.length && !links.length && !hasStructuredSourceDetails)
+    return undefined;
+
   return {
     ...(importedGeometry ? { geometry: importedGeometry } : {}),
     ...(dateRanges.length ? { dateRanges } : {}),

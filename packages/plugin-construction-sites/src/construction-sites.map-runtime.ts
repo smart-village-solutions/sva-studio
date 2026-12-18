@@ -149,7 +149,7 @@ export class ConstructionSiteMapRuntime {
   private startDrawing(module: MapModule, map: import('maplibre-gl').Map) {
     const positions = coordinates(this.drawing.props);
     const location = point(this.drawing.props);
-    this.updateSourceGeometry(false);
+    this.updateSourceGeometry();
     const sourceBounds = this.sourceGeometry?.bounds;
     if (positions.length || (sourceBounds && location)) {
       const bounds = new module.LngLatBounds();
@@ -172,7 +172,7 @@ export class ConstructionSiteMapRuntime {
       attributeFilter: ['class', 'style', 'data-theme', 'data-theme-mode'],
     });
   }
-  updateSourceGeometry(fit = true) {
+  updateSourceGeometry() {
     const map = this.map;
     const geometry = this.drawing.props.sourcePreview?.geometry;
     if (!map || this.sourceGeometry === geometry) return;
@@ -210,8 +210,6 @@ export class ConstructionSiteMapRuntime {
           paint: { 'circle-color': color, 'circle-radius': 6 },
         });
       }
-      if (geometry && fit)
-        map.fitBounds(geometry.bounds, { padding: 48, maxZoom: 16, duration: 0 });
       this.sourceGeometry = geometry;
     } catch {
       this.onError();

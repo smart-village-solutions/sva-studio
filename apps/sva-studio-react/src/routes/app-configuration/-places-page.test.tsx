@@ -65,7 +65,7 @@ afterEach(() => {
 });
 
 describe('Places page', () => {
-  it('shows both switches on with „Nicht festgelegt“ when no value is set (frame 02)', async () => {
+  it('shows both switches on without badge when no value is set (frame 02, #2554)', async () => {
     renderPage();
     const status = await statusSwitch();
     const group = await groupSwitch();
@@ -79,13 +79,9 @@ describe('Places page', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(status.getAttribute('aria-checked')).toBe('true');
     expect(group.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getAllByText('Nicht festgelegt')).toHaveLength(2);
-    expect(helpOf(status)).toBe(
-      'Noch nicht festgelegt. Ohne Angabe gilt: Status wird angezeigt. Erst das Umschalten legt den Wert fest.'
-    );
-    expect(helpOf(group)).toBe(
-      'Noch nicht festgelegt. Ohne Angabe gilt: zusammengefasst. Erst das Umschalten legt den Wert fest.'
-    );
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
+    expect(helpOf(status)).toBe('Ohne Angabe gilt: Status wird angezeigt.');
+    expect(helpOf(group)).toBe('Ohne Angabe gilt: zusammengefasst.');
     expect(screen.queryByRole('button', { name: /zurücksetzen|Festlegung entfernen/i })).toBeNull();
     expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
     expect(saveButton()).toBeNull();
@@ -129,7 +125,7 @@ describe('Places page', () => {
       changes: { placesGroupOpeningTimes: { set: false } },
     });
     expect((await groupSwitch()).getAttribute('aria-checked')).toBe('false');
-    expect(screen.getAllByText('Nicht festgelegt')).toHaveLength(1);
+    expect(helpOf(await statusSwitch())).toBe('Ohne Angabe gilt: Status wird angezeigt.');
   });
 
   it('drops a switch that is back in its loaded position, also from null', async () => {
@@ -157,10 +153,10 @@ describe('Places page', () => {
     expect(group.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText('Nicht festgelegt')).toBeNull();
     expect(helpOf(status)).toBe(
-      'In der Datei steht kein Wert (null). Die App blendet den Status dann aus. Erst das Umschalten legt den Wert fest.'
+      'In der Datei steht kein Wert (null). Die App blendet den Status dann aus.'
     );
     expect(helpOf(group)).toBe(
-      'In der Datei steht kein Wert (null). Die App fasst dann zusammen. Erst das Umschalten legt den Wert fest.'
+      'In der Datei steht kein Wert (null). Die App fasst dann zusammen.'
     );
     expect(status.hasAttribute('disabled')).toBe(false);
     fireEvent.click(status);
@@ -193,7 +189,7 @@ describe('Places page', () => {
     await screen.findByText('Die Orte-Einstellungen wurden inzwischen an anderer Stelle geändert');
     expect(
       screen.getByText(
-        `${STATUS} · beim Laden: nicht festgelegt · Ihre Änderung: Aus · jetzt im Mainserver: An`
+        `${STATUS} · beim Laden: ohne Angabe · Ihre Änderung: Aus · jetzt im Mainserver: An`
       )
     ).toBeTruthy();
     const confirm = screen.getByRole('button', { name: 'Abgleich bestätigen' });
@@ -255,7 +251,7 @@ describe('Places page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Einstellungen speichern' }));
     expect(
       await screen.findByText(
-        `${GROUP} · beim Laden: nicht festgelegt · Ihre Änderung: Aus · jetzt im Mainserver: kein Wert (null)`
+        `${GROUP} · beim Laden: ohne Angabe · Ihre Änderung: Aus · jetzt im Mainserver: kein Wert (null)`
       )
     ).toBeTruthy();
   });
@@ -291,7 +287,7 @@ describe('Places page', () => {
     // Status from 4.0.1: partly effective, editable, its default holds for older apps too.
     expect(status.hasAttribute('disabled')).toBe(false);
     expect(helpOf(status)).toBe(
-      'Noch nicht festgelegt. Ohne Angabe gilt: Status wird angezeigt. Erst das Umschalten legt den Wert fest. Wirkt erst ab App 4.0.1.'
+      'Ohne Angabe gilt: Status wird angezeigt. Wirkt erst ab App 4.0.1.'
     );
     expect(screen.queryByRole('switch', { name: GROUP })).toBeNull();
     expect(

@@ -26,12 +26,15 @@ import type {
   SvaMainserverInstanceConfig as Config,
 } from '../../types.js';
 import {
-  changedAppConfigurationFields,
+  readAppConfigurationDerived,
   readAppConfigurationFields,
+} from '../app-configuration-projection.js';
+import {
+  changedAppConfigurationFields,
   reconcileAppConfiguration,
   validateAppConfigurationChanges,
 } from '../app-configuration-reconciliation.js';
-import { verifyWaterTemperatureChange } from '../app-configuration-water-temperature.js';
+import { allDerive, rulesFor } from '../app-configuration-rules.js';
 import { SvaMainserverError } from '../errors.js';
 import { changeAppConfigurationVariant } from './app-configuration-variant-operations.js';
 import type { createServiceContext } from './service-context.js';
@@ -68,14 +71,21 @@ const isAllowed = (access: AppConfigurationAccess, name: string) => {
 
 const project = ({ content, ...record }: Stored): AppConfigurationDocument => {
   const document = appConfigurationDocumentOf(record.name);
+  // An unregistered file has no fields here, so the general settings form keeps showing it.
+  const readable = content !== null && document !== undefined;
   return {
     ...record,
     canCopy: canCopyAppConfigurationName(record.name),
-    fields:
-      content === null || document === undefined
-        ? null
-        : readAppConfigurationFields(content, document),
+    fields: readable ? readAppConfigurationFields(content, document) : null,
+    derived: readable ? readAppConfigurationDerived(content, document, allDerive()) : {},
   };
+};
+
+/** External checks of the changed modules right before the write (weather: water temperature). */
+const verified = async (data: AppConfigurationSave, before: string, after: string) => {
+  for (const module of rulesFor(changedAppConfigurationFields(data)))
+    if (module.verify && !(await module.verify(before, after))) return false;
+  return true;
 };
 
 /**
@@ -152,10 +162,11 @@ const planSave = async (
   if (await isBelowMinAppVersion(list, entry, data))
     return { result: { status: 'rejected', reason: 'belowMinAppVersion' } };
   const result = reconcileAppConfiguration(entry.content, fields, entry.revision, data);
-  if (result.status === 'unsupported' || result.status === 'invalid') return { result };
+  if (result.status === 'unsupported' || result.status === 'invalid' || result.status === 'rejected')
+    return { result };
   if (result.status === 'review') return { result: { ...result, document } };
   if (result.content === entry.content) return { result: { status: 'saved', document } };
-  if (!(await verifyWaterTemperatureChange(entry.content, result.content)))
+  if (!(await verified(data, entry.content, result.content)))
     return { result: { status: 'rejected', reason: 'checkFailed' } };
   return { entry, content: result.content };
 };

@@ -79,8 +79,9 @@ describe('Weather page', () => {
     const interfaceHint = screen.getByText('Benötigte Schnittstelle: Wetterdienst (OpenWeatherMap)');
     expect(interfaceHint.closest('div.rounded-lg')?.querySelector('a')).toBeNull();
     expect(toggle.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
-    expect(screen.getByText(/Ohne Angabe gilt: keine Warnungen\./)).toBeTruthy();
+    // No badge and no „Noch nicht festgelegt“: the switch and its help say it (#2554).
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
+    expect(screen.getByText('Ohne Angabe gilt: keine Warnungen.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /zurücksetzen/i })).toBeNull();
     expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
     expect(saveButton()).toBeNull();
@@ -253,7 +254,7 @@ describe('Weather page', () => {
     await screen.findByText('Abweichende Felder');
     expect(
       screen.getByText(
-        'Unwetterwarnungen anzeigen · beim Laden: nicht festgelegt · Ihre Änderung: An · jetzt im Mainserver: Aus'
+        'Unwetterwarnungen anzeigen · beim Laden: ohne Angabe · Ihre Änderung: An · jetzt im Mainserver: Aus'
       )
     ).toBeTruthy();
     expect(screen.getByText(/Zugangsschlüssel · beim Laden: hinterlegt · Ihre Änderung: wird ersetzt/)).toBeTruthy();
@@ -341,9 +342,9 @@ describe('Weather page', () => {
     expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
     expect(screen.queryByText('Der Stand im Mainserver hat sich inzwischen geändert')).toBeNull();
     expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
-    // The page now shows the Mainserver state of the review (alerts not set any more) …
+    // The page now shows the Mainserver state of the review (alerts without a value any more) …
     expect(toggle.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('Nicht festgelegt')).toBeTruthy();
+    expect(screen.getByText('Ohne Angabe gilt: keine Warnungen.')).toBeTruthy();
     // … and a new edit starts a fresh reconciliation: the dropped review does not come back.
     fireEvent.click(toggle);
     expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
@@ -462,11 +463,42 @@ describe('Weather page', () => {
     await waitFor(() => expect(toggle.closest('fieldset')?.disabled).toBe(false));
   });
 
+  it('treats a null switch like a missing one (weather, decision 4)', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'null' } });
+    renderPage();
+    const toggle = await alertsSwitch();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
+    expect(screen.getByText('Ohne Angabe gilt: keine Warnungen.')).toBeTruthy();
+  });
+
+  it('shows an unsupported switch value as such and keeps it read only', async () => {
+    state.documents['4'] = documentFor('4', 'r1', { weatherAlerts: { state: 'unsupported' } });
+    renderPage();
+    const toggle = await alertsSwitch();
+    expect(toggle.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Vorhandener Wert nicht unterstützt')).toBeTruthy();
+    expect(screen.getByText(/Ein vorhandener Wert oder sein übergeordnetes Objekt/)).toBeTruthy();
+    expect(screen.queryByText('Nicht festgelegt')).toBeNull();
+  });
+
   it('toggles the switch with a click on its title', async () => {
     renderPage();
     const toggle = await alertsSwitch();
     fireEvent.click(screen.getByText('Unwetterwarnungen anzeigen', { selector: 'label' }));
     expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('treats the switch back in its loaded position as no change (PR review, like Places)', async () => {
+    renderPage();
+    const toggle = await alertsSwitch();
+    fireEvent.click(toggle);
+    expect(saveButton()).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(saveButton()).toBeNull();
+    expect(screen.getByText('Alle Änderungen gespeichert · zuletzt geprüft im Mainserver')).toBeTruthy();
   });
 
   it('says that nothing was saved when the save is refused', async () => {
@@ -595,7 +627,7 @@ describe('Weather page', () => {
     await alertsSwitch();
     fireEvent.click(await screen.findByRole('button', { name: 'In 1 anderen Version abweichend' }));
     expect(screen.getByText('App 4.0.0 bis vor 4.1.0: An')).toBeTruthy();
-    expect(screen.getByText('App ab 4.1.0 (neueste) (diese Version): nicht festgelegt')).toBeTruthy();
+    expect(screen.getByText('App ab 4.1.0 (neueste) (diese Version): ohne Angabe')).toBeTruthy();
   });
 
   it('blocks the page for an unreadable version number', async () => {

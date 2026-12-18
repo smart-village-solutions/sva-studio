@@ -62,7 +62,7 @@
   - Variante „App 2.1.0 bis vor 3.0.0“ → nur „In dieser App-Version gibt es diese Einstellungen noch nicht.“
   - fehlende `globalSettings` → Hinweis „Das SVS-Team legt sie im Mainserver an.“, keine Felder, „Keine Änderungen“, kein Anlegen
   - `rejected` als Fehlermeldung ohne Daten
-- [ ] 4.6 Hilfetexte ohne „Noch nicht festgelegt.“ und „Erst das Umschalten legt den Wert fest.“ (auch bei `null`), Tests anpassen (Umsetzungsentscheidung 5, Carsten, 14.12.2026). Badge und Konfliktanzeige: Wetter Aufgabe 3.9.
+- [x] 4.6 Hilfetexte ohne „Noch nicht festgelegt.“ und „Erst das Umschalten legt den Wert fest.“ (auch bei `null`), Tests anpassen (Umsetzungsentscheidung 5, Carsten, 14.12.2026). Badge und Konfliktanzeige: Wetter Aufgabe 3.9. — *16.12.2026: umgesetzt mit `add-app-events-configuration` (#2559, Umsetzungsentscheidung 32).*
 
 ## 5. Dokumentation
 

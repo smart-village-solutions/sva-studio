@@ -5,14 +5,16 @@ import type {
   AppConfigurationDocument,
   AppConfigurationFields,
   AppConfigurationSave,
+  AppConfigurationWritableField,
 } from '@sva/sva-mainserver';
 import { saveAppConfiguration } from '../../lib/app-configuration-sync-api';
 import { t } from '../../i18n';
 import { failureText } from './-module-save';
 
 const text = (key: string) => t(`interfaces.appConfiguration.${key}`);
-type Field = keyof AppConfigurationFields;
-type Review = { document: AppConfigurationDocument; conflicts: Field[] };
+// The page edits the shared settings of `application-workspace` only.
+type Field = Extract<AppConfigurationWritableField, 'alternativeLocation' | 'tileTitleLines'>;
+type Review = { document: AppConfigurationDocument; conflicts: AppConfigurationWritableField[] };
 const fields: Field[] = ['alternativeLocation', 'tileTitleLines'];
 const label = (field: Field) => text(field === 'tileTitleLines' ? 'lines' : field);
 const display = (field: AppConfigurationFields[Field] | undefined) =>

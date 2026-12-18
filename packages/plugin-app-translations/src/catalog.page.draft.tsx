@@ -3,8 +3,12 @@ import { CatalogEditor } from './catalog.editor.js';
 import { type CatalogPageViewModel, draftDetails } from './catalog.page.state.js';
 import { CatalogConfigure, CatalogTranslation } from './catalog.page.translation.js';
 export const CatalogDraftStatus = ({ model }: { model: CatalogPageViewModel }) => {
-  const { pt, seal } = model;
-  const { savedDraftRelease, draftStatus, canSeal } = draftDetails(model);
+  const { pt, seal, sourceOnly, canSealSource, ready, data, languageNames } = model;
+  const multilingual = ready && (data?.draft.supportedLocales.length ?? 0) > 1;
+  const sealSource = sourceOnly || (!multilingual && canSealSource);
+  const { savedDraftRelease, draftStatus, canSeal } = draftDetails(model, sealSource);
+  const showGermanSeal = multilingual && canSealSource;
+  const germanDraft = draftDetails(model, true);
   return (
     <section
       className={`space-y-3 rounded-lg border p-4 ${
@@ -21,8 +25,17 @@ export const CatalogDraftStatus = ({ model }: { model: CatalogPageViewModel }) =
         {pt(draftStatus, { revision: savedDraftRelease?.catalogSetRevision ?? '' })}
       </p>
       <CatalogDraftMetadata model={model} />
-      <Button type="button" disabled={!canSeal} onClick={() => void seal()}>
-        {pt('seal')}
+      {showGermanSeal && (
+        <Button type="button" disabled={!germanDraft.canSeal} onClick={() => void seal(true)}>
+          {pt('sealGerman')}
+        </Button>
+      )}
+      <Button type="button" disabled={!canSeal} onClick={() => void seal(sealSource)}>
+        {multilingual
+          ? pt('sealMultilingual', {
+              languages: languageNames(data?.draft.supportedLocales ?? []),
+            })
+          : pt('seal')}
       </Button>
     </section>
   );
@@ -90,6 +103,9 @@ export const CatalogDraftContent = ({ model }: { model: CatalogPageViewModel }) 
     translationCounts,
     sourceOnly,
     canWrite,
+    canReadSource,
+    canWriteSource,
+    ready,
     jobActive,
     translate,
     mutate,
@@ -97,19 +113,24 @@ export const CatalogDraftContent = ({ model }: { model: CatalogPageViewModel }) 
   if (!data) return null;
   return (
     <>
-      {!sourceOnly && <CatalogConfigure model={model} />}
-      {!sourceOnly && <CatalogTranslation model={model} />}
+      {ready && <CatalogConfigure model={model} />}
+      {ready && <CatalogTranslation model={model} />}
       <CatalogEditor
         key={`${data.draft.id}:${editorVersion}`}
         data={data}
         requestedSelection={requestedSelection}
         busy={busy}
         canWrite={canWrite}
+        canWriteSource={canWriteSource}
+        preferTranslation={!canReadSource}
+        showLanguages={ready}
         sourceOnly={sourceOnly}
-        mutate={mutate}
+        mutate={(operation) =>
+          mutate(operation, operation.locale === 'de' ? 'source' : 'translations')
+        }
         onDirtyChange={setDirty}
         translationCounts={translationCounts}
-        translate={!sourceOnly && !jobActive ? translate : undefined}
+        translate={ready && !jobActive ? translate : undefined}
       />
       <CatalogDraftStatus model={model} />
       <CatalogSealIssues model={model} />

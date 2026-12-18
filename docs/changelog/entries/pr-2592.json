@@ -1,0 +1,10 @@
+{
+  "prNumber": 2592,
+  "body": "App-Texte und Übersetzungen lassen sich im selben Studio-Menü bearbeiten. Die Vorschau zeigt vor der Freigabe, welche Sprachen enthalten sind.",
+  "plugins": {
+    "app-translations": {
+      "version": "0.0.5",
+      "body": "Die Vorschau lädt jede Sprache beim Öffnen. Fällt der Übersetzungsabruf nach dem Speichern aus, bestätigt Studio die gespeicherte deutsche Änderung und öffnet die deutsche Textpflege."
+    }
+  }
+}

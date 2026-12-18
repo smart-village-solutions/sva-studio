@@ -29,6 +29,72 @@ beforeEach(() => {
   registerPluginTranslationResolver((key) => key);
 });
 describe('catalog overview', () => {
+  it.each([true, false])(
+    'keeps German editing on the source permission path with translation setup ready=%s',
+    async (ready) => {
+      publishSessionAccessSnapshot({
+        isResolved: true,
+        permissionActions: ['app-texts.catalog.write'],
+        roles: [],
+        assignedModules: ['app', 'app-translations'],
+      });
+      const scope = { kind: 'municipal' as const, instanceId: 'tenant', organizationId: 'org' };
+      const catalogManifest = validateCatalogManifest(manifest);
+      const contractId = catalogManifest.contractId;
+      const editor: CatalogEditorData = {
+        draft: {
+          id: 'draft',
+          scope,
+          manifestId: 'manifest',
+          manifest: catalogManifest,
+          draftRevision: '1',
+          baseReleaseId: null,
+          supportedLocales: ['de', 'en'],
+          valuesByLocale: {},
+        },
+        values: {},
+        baseCatalogs: {},
+      };
+      vi.mocked(requestCatalog).mockImplementation(async (op) => {
+        if (op.operation === 'overview')
+          return {
+            scope,
+            catalogs: [{ contractId }],
+            releases: [],
+            bases: [],
+            setup: { ready, reason: ready ? 'ready' : 'not_configured' },
+          };
+        if (op.operation === 'translationStatus') return null;
+        if (op.operation === 'edit') return editor.draft;
+        return editor;
+      });
+
+      render(<CatalogsPage sourceOnly={false} canReadSource />);
+      const input = await screen.findByLabelText('appTranslations.ui.value');
+      const language = screen.queryByLabelText('appTranslations.ui.language');
+      if (ready) {
+        expect(language).toHaveProperty('value', 'de');
+        fireEvent.change(language!, { target: { value: 'en' } });
+        expect(input).toHaveProperty('disabled', true);
+        fireEvent.change(language!, { target: { value: 'de' } });
+      } else {
+        expect(language).toBeNull();
+        expect(screen.getByText('appTranslations.ui.setupNeeded')).toBeTruthy();
+      }
+      expect(input).toHaveProperty('disabled', false);
+      fireEvent.change(input, { target: { value: 'Neuer Titel' } });
+      fireEvent.click(screen.getByRole('button', { name: 'appTranslations.ui.save' }));
+      await waitFor(() => {
+        expect(requestCatalog).toHaveBeenCalledWith(
+          expect.objectContaining({ operation: 'edit', locale: 'de' }),
+          scope,
+          undefined,
+          'source'
+        );
+      });
+    }
+  );
+
   it('shows the current central basis and offers a deliberate switch without creating another draft', async () => {
     publishSessionAccessSnapshot({
       isResolved: true,
@@ -300,13 +366,19 @@ describe('catalog overview', () => {
       fireEvent.click(screen.getByRole('button', { name: 'appTranslations.ui.save' }));
       await screen.findByText('appTranslations.ui.saved');
       expect(screen.getByText('appTranslations.ui.draftUnsealed')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'appTranslations.ui.seal' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+        })
+      );
       await screen.findByText('appTranslations.ui.sealed');
       expect(screen.getByText('appTranslations.ui.draftSealed 2')).toBeTruthy();
       expect(
         screen.getByRole('heading', { name: 'appTranslations.ui.currentStateTitle' })
       ).toBeTruthy();
-      const sealedButton = screen.getByRole('button', { name: 'appTranslations.ui.seal' });
+      const sealedButton = screen.getByRole('button', {
+        name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+      });
       expect(sealedButton).toHaveProperty('disabled', true);
       fireEvent.click(sealedButton);
       expect(requestCatalog.mock.calls.filter(([op]) => op.operation === 'seal')).toHaveLength(1);
@@ -316,10 +388,11 @@ describe('catalog overview', () => {
       expect(
         screen.getByRole('heading', { name: 'appTranslations.ui.currentStateTitle' })
       ).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'appTranslations.ui.seal' })).toHaveProperty(
-        'disabled',
-        true
-      );
+      expect(
+        screen.getByRole('button', {
+          name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+        })
+      ).toHaveProperty('disabled', true);
       if (!sourceOnly)
         fireEvent.change(screen.getByLabelText('appTranslations.ui.language'), {
           target: { value: 'en' },
@@ -333,17 +406,19 @@ describe('catalog overview', () => {
       await screen.findByText('appTranslations.ui.draftUnsaved');
       expect(screen.queryByText('appTranslations.ui.draftSealed 2')).toBeNull();
       expect(screen.getByRole('heading', { name: 'appTranslations.ui.draftTitle' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'appTranslations.ui.seal' })).toHaveProperty(
-        'disabled',
-        true
-      );
+      expect(
+        screen.getByRole('button', {
+          name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+        })
+      ).toHaveProperty('disabled', true);
       fireEvent.click(screen.getByRole('button', { name: 'appTranslations.ui.save' }));
       await screen.findByText('appTranslations.ui.saved');
       expect(screen.getByText('appTranslations.ui.draftUnsealed')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'appTranslations.ui.seal' })).toHaveProperty(
-        'disabled',
-        false
-      );
+      expect(
+        screen.getByRole('button', {
+          name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+        })
+      ).toHaveProperty('disabled', false);
     }
   );
   it.each([true, false])(
@@ -419,14 +494,17 @@ describe('catalog overview', () => {
       });
       render(<CatalogsPage sourceOnly={sourceOnly} />);
       await screen.findByText('appTranslations.ui.draftUnsealed');
-      const button = screen.getByRole('button', { name: 'appTranslations.ui.seal' });
+      const button = screen.getByRole('button', {
+        name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+      });
       expect(button).toHaveProperty('disabled', false);
       fireEvent.click(button);
       await screen.findByText('appTranslations.ui.draftSealed');
-      expect(screen.getByRole('button', { name: 'appTranslations.ui.seal' })).toHaveProperty(
-        'disabled',
-        true
-      );
+      expect(
+        screen.getByRole('button', {
+          name: sourceOnly ? 'appTranslations.ui.seal' : 'appTranslations.ui.sealMultilingual',
+        })
+      ).toHaveProperty('disabled', true);
       expect(
         requestCatalog.mock.calls.filter(([operation]) => operation.operation === 'seal')
       ).toHaveLength(1);
@@ -435,6 +513,12 @@ describe('catalog overview', () => {
   it.each([true, false])(
     'shows multilingual saved snapshots and their draft revision in both page modes (sourceOnly=%s)',
     async (sourceOnly) => {
+      publishSessionAccessSnapshot({
+        isResolved: true,
+        permissionActions: ['app-translations.catalog.publish'],
+        roles: [],
+        assignedModules: ['app', 'app-translations'],
+      });
       const scope = { kind: 'municipal' as const, instanceId: 'tenant', organizationId: 'org' };
       const release = {
         id: 'release',
@@ -443,8 +527,13 @@ describe('catalog overview', () => {
         draftRevision: '97',
         supportedLocales: ['de', 'en', 'fr', 'pt-PT'],
         state: 'sealed',
-        catalogs: {},
-      } as CatalogRelease;
+        catalogs: {
+          de: { values: { greeting: 'Guten Tag' } },
+          en: { values: { actions: ['Open', 'Close'] } },
+          fr: { values: { greeting: 'Bonjour' } },
+          'pt-PT': { values: { greeting: 'Olá' } },
+        },
+      } as unknown as CatalogRelease;
       const older = { ...release, id: 'older', catalogSetRevision: '1' };
       vi.mocked(requestCatalog).mockImplementation(async (operation) =>
         operation.operation === 'overview'
@@ -452,6 +541,7 @@ describe('catalog overview', () => {
               scope,
               catalogs: [],
               releases: [release, older],
+              allowedLocales: release.supportedLocales,
               bases: [],
               setup: { ready: true, reason: 'ready' },
             }
@@ -465,19 +555,31 @@ describe('catalog overview', () => {
       expect(button.parentElement?.textContent).toContain('Französisch');
       expect(button.parentElement?.textContent).toContain('appTranslations.ui.locales.pt-PT');
       const details = button.closest('details')!;
+      expect(
+        within(details).queryByRole('button', { name: 'appTranslations.ui.publishToApp' })
+      ).toBeNull();
       expect(details.open).toBe(false);
       fireEvent.click(button.closest('summary')!);
       await screen.findByLabelText('appTranslations.ui.preview / 2');
       expect(details.open).toBe(true);
+      const preview = within(screen.getByLabelText('appTranslations.ui.preview / 2'));
+      fireEvent.click(preview.getByText('appTranslations.ui.locales.de'));
+      await preview.findByText('Guten Tag');
       expect(requestCatalog).toHaveBeenCalledWith(
-        { operation: 'readRelease', releaseId: 'release' },
+        { operation: 'readRelease', releaseId: 'release', previewLocale: 'de' },
         scope,
         undefined,
         sourceOnly ? 'source' : 'translations'
       );
-      expect(screen.getByLabelText('appTranslations.ui.preview / 2').textContent).toContain(
-        '"draftRevision": "97"'
-      );
+      fireEvent.click(preview.getByText('appTranslations.ui.locales.en'));
+      await preview.findByText('Open');
+      expect(preview.getByText('Close')).toBeTruthy();
+      if (!sourceOnly) {
+        expect(within(details).getByText('appTranslations.ui.releaseLanguages')).toBeTruthy();
+        expect(
+          within(details).getByRole('button', { name: 'appTranslations.ui.publishToApp' })
+        ).toHaveProperty('disabled', false);
+      }
       const other = screen.getByText('appTranslations.ui.preview ui / 1').closest('details')!;
       expect(other.open).toBe(false);
       fireEvent.click(other.querySelector('summary')!);
@@ -577,7 +679,7 @@ describe('catalog overview', () => {
       return null;
     });
     render(<CatalogsPage sourceOnly={false} />);
-    const seal = await screen.findByRole('button', { name: 'appTranslations.ui.seal' });
+    const seal = await screen.findByRole('button', { name: 'appTranslations.ui.sealMultilingual' });
     fireEvent.click(seal);
     const issue = await screen.findByRole('button', {
       name: /appTranslations.ui.locales.en.*greeting/,
@@ -865,8 +967,7 @@ describe('catalog overview', () => {
     render(<CatalogsPage sourceOnly={false} />);
     const language = await screen.findByLabelText('appTranslations.ui.language');
     const selectedButton = { name: 'appTranslations.ui.translateMissingLanguage' };
-    expect(screen.queryByRole('button', selectedButton)).toBeNull();
-    fireEvent.change(language, { target: { value: 'en' } });
+    expect(language).toHaveProperty('value', 'en');
     const button = await screen.findByRole('button', selectedButton);
     expect(requestCatalog.mock.calls.some(([op]) => op.operation === 'translate')).toBe(false);
     await waitFor(() => expect(button).toHaveProperty('disabled', false));

@@ -25,7 +25,13 @@ export const operationSchema = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('translationStatus'), contractId }).strict(),
   z.object({ operation: z.literal('configureLocales'), contractId, expectedRevision }).strict(),
   z.object({ operation: z.literal('read'), contractId }).strict(),
-  z.object({ operation: z.literal('readRelease'), releaseId: z.uuid() }).strict(),
+  z
+    .object({
+      operation: z.literal('readRelease'),
+      releaseId: z.uuid(),
+      previewLocale: localeSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       operation: z.literal('downloadTexts'),
@@ -69,6 +75,20 @@ export const actionFor = (op: Operation): string =>
       : ['seal', 'publish'].includes(op.operation)
         ? 'app-translations.catalog.publish'
         : 'app-translations.catalog.write';
+const readRelease = async (
+  repo: AppTranslationRepository,
+  { releaseId, previewLocale }: Extract<Operation, { operation: 'readRelease' }>
+) => {
+  const release = await repo.loadRelease(releaseId);
+  if (!previewLocale) return release;
+
+  const artifact = release.supportedLocales.includes(previewLocale)
+    ? release.catalogs[previewLocale]
+    : undefined;
+  if (!artifact) throw new AppTranslationError('catalog_not_found');
+  return { ...release, catalogs: { [previewLocale]: artifact } };
+};
+
 export const dispatch = (
   repo: AppTranslationRepository,
   op: Operation,
@@ -89,7 +109,7 @@ export const dispatch = (
     case 'read':
       return repo.readEffective(op.contractId);
     case 'readRelease':
-      return repo.loadRelease(op.releaseId);
+      return readRelease(repo, op);
     case 'import':
       return repo.importManifest(op.manifest, op.expectedRevision, op.locales);
     case 'createMunicipal':

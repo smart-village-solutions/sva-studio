@@ -61,9 +61,8 @@ describe('local multilingual module', () => {
       'app-translations.manifestImport'
     );
     expect(appTranslationsPlugin.routes[0]?.path).toBe('/plugins/app-translations');
-    expect(appTranslationsPlugin.navigation[0]?.requiredAction).toBe(
-      'app-translations.catalog.read'
-    );
+    expect(appTranslationsPlugin.navigation).toEqual([]);
+    expect(appTranslationsPlugin.routes[0]?.actionId).toBe('app-translations.catalog.read');
     expect(appTranslationsPlugin.serverHandlers).toBeUndefined();
     expect(definePluginManifest(manifest as PluginManifest).tenantActivationPolicy).toBe(
       'optional'
@@ -224,11 +223,13 @@ describe('local multilingual module', () => {
     const handler = createPluginJobExecutionHandlers({
       reconcileServiceBinding: vi.fn().mockResolvedValue(false),
       synchronizeNews,
-      readLocalReadiness: vi.fn().mockResolvedValue({
-        schemaReady: true,
-        providerConfigured: false,
-        serviceConfigured: true,
-      }),
+      readLocalReadiness: vi
+        .fn()
+        .mockResolvedValue({
+          schemaReady: true,
+          providerConfigured: false,
+          serviceConfigured: true,
+        }),
     })[APP_TRANSLATIONS_LIFECYCLE_JOB]!;
     await expect(handler(context('reconcile'))).rejects.toMatchObject({
       cause: { retry: { kind: 'retryable' } },

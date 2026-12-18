@@ -13,6 +13,7 @@ export const CatalogMessages = ({ model }: { model: CatalogPageViewModel }) => {
             [
               'catalog_export_incompatible',
               'catalog_setup_required',
+              'savedRefreshFailed',
               'deepl_text_too_large',
               'catalog_conflict',
               'catalog_incomplete',
@@ -37,7 +38,7 @@ export const CatalogMessages = ({ model }: { model: CatalogPageViewModel }) => {
 };
 
 export const CatalogScope = ({ model }: { model: CatalogPageViewModel }) => {
-  const { overview, pt, sourceOnly, ready } = model;
+  const { overview, pt, sourceOnly, sourceFallback, setup, ready, canManageInterfaces } = model;
   if (!overview) return null;
   return (
     <>
@@ -47,14 +48,15 @@ export const CatalogScope = ({ model }: { model: CatalogPageViewModel }) => {
           ? pt('global')
           : [overview.scope.instanceId, overview.scope.organizationId].filter(Boolean).join(' / ')}
       </p>
-      {!sourceOnly && overview.setup && (
+      {sourceFallback && <p role="status">{pt('translationsUnavailable')}</p>}
+      {!sourceOnly && !ready && setup && (
         <section
           role="status"
           className="space-y-2 rounded-lg border border-border-subtle bg-card p-4 sm:p-6"
         >
-          <h2 className="font-semibold">{pt(ready ? 'setupReady' : 'setupTitle')}</h2>
-          <p>{pt(`setupReasons.${overview.setup.reason}`)}</p>
-          {overview.canManageInterfaces ? (
+          <h2 className="font-semibold">{pt('setupTitle')}</h2>
+          <p>{pt('setupNeeded')}</p>
+          {canManageInterfaces ? (
             <a className="underline" href="/interfaces">
               {pt('setupLink')}
             </a>
@@ -128,9 +130,7 @@ export const CatalogSelection = ({ model }: { model: CatalogPageViewModel }) => 
   );
 };
 
-export const catalogPageHeading = ({ pt, platform, sourceOnly }: CatalogPageViewModel) => ({
-  title: pt(platform ? 'standardsTitle' : sourceOnly ? 'sourceTitle' : 'title'),
-  description: pt(
-    platform ? 'standardsDescription' : sourceOnly ? 'sourceDescription' : 'description'
-  ),
+export const catalogPageHeading = ({ pt, platform }: CatalogPageViewModel) => ({
+  title: pt(platform ? 'standardsTitle' : 'sourceTitle'),
+  description: pt(platform ? 'standardsDescription' : 'description'),
 });

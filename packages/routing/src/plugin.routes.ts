@@ -1,5 +1,6 @@
 import type { PluginDefinition, RouteFactory } from '@sva/plugin-sdk';
 import { assertPluginRoutePathAllowed, createPluginGuardrailError } from '@sva/plugin-sdk';
+import { uiRoutePaths } from './route-paths.js';
 import { createRoute, redirect, type AnyRoute, type RootRoute } from '@tanstack/react-router';
 
 import type { AppRouteBindings } from './app-route-bindings.js';
@@ -103,6 +104,8 @@ export const getPluginRouteFactories = (
                   { requiredModuleIds: ['app'] },
                   { context: userContext.options.context as RouteGuardContext }
                 );
+                if (routeDefinition.path === '/plugins/app-translations')
+                  throw redirect({ href: uiRoutePaths.appTexts, replace: true });
               }
 
               if (!requiredModuleId || accessRequirementCoversModule || isPlatformRoute) {

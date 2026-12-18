@@ -64,6 +64,9 @@ export const sharedVitestConfig = defineConfig({
       '@sva/routing/route-search': fileURLToPath(
         new URL('../../packages/routing/src/route-search.ts', import.meta.url)
       ),
+      '@sva/routing/guards': fileURLToPath(
+        new URL('../../packages/routing/src/guards.ts', import.meta.url)
+      ),
       '@sva/routing': fileURLToPath(
         new URL('../../packages/routing/src/index.ts', import.meta.url)
       ),

@@ -37,7 +37,10 @@ const guardSpies = vi.hoisted(() => ({
 }));
 
 const createAccountUiRouteGuardMock = vi.hoisted(() =>
-  vi.fn((guardKey: keyof typeof guardSpies) => guardSpies[guardKey])
+  vi.fn(
+    (guardKey: keyof typeof guardSpies, _diagnostics?: unknown, _route?: string) =>
+      guardSpies[guardKey]
+  )
 );
 
 const createRouteMock = vi.hoisted(() =>
@@ -59,11 +62,17 @@ vi.mock('@tanstack/react-router', () => ({
   redirect: redirectMock,
 }));
 
-vi.mock('./account-ui.routes', () => ({
-  accountUiRouteGuards: guardSpies,
-  createAccountUiRouteGuards: vi.fn(() => guardSpies),
-  createAccountUiRouteGuard: createAccountUiRouteGuardMock,
-}));
+vi.mock('./account-ui.routes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./account-ui.routes')>();
+  return {
+    accountUiRouteGuards: guardSpies,
+    createAccountUiRouteGuards: vi.fn(() => guardSpies),
+    createAccountUiRouteGuard: (...args: Parameters<typeof actual.createAccountUiRouteGuard>) =>
+      args[0] === 'appTexts'
+        ? actual.createAccountUiRouteGuard(...args)
+        : createAccountUiRouteGuardMock(...args),
+  };
+});
 
 import {
   getClientRouteFactories,
@@ -1368,7 +1377,8 @@ describe('app.routes', () => {
       path: string,
       assignedModules: string[],
       withConfigurationAccess = false,
-      extraPermissions: string[] = []
+      extraPermissions: string[] = [],
+      catalogPermissions = ['app-texts.catalog.read', 'app-translations.catalog.read']
     ) => {
       const route = routes.find((route) => route.path === path)!;
       return route.beforeLoad?.({
@@ -1378,8 +1388,7 @@ describe('app.routes', () => {
               instanceId: 'tenant',
               roles: ['editor'],
               permissionActions: [
-                'app-texts.catalog.read',
-                'app-translations.catalog.read',
+                ...catalogPermissions,
                 ...(withConfigurationAccess ? ['application-workspace.settings.read'] : []),
                 ...extraPermissions,
               ],
@@ -1395,6 +1404,21 @@ describe('app.routes', () => {
       href: '/?error=auth.insufficientRole',
     });
     await expect(checkAccess('/app-texts', ['app'])).resolves.toBeUndefined();
+    await expect(
+      checkAccess(
+        '/app-texts',
+        ['app', 'app-translations'],
+        false,
+        [],
+        ['app-translations.catalog.read']
+      )
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-texts', ['app'], false, [], ['app-translations.catalog.read'])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-texts', ['app-translations'], false, [], ['app-translations.catalog.read'])
+    ).rejects.toBeDefined();
     await expect(
       checkAccess('/app-configuration', ['application-workspace'], true)
     ).rejects.toBeDefined();
@@ -1454,7 +1478,7 @@ describe('app.routes', () => {
     await expect(checkAccess('/plugins/app-translations', ['app'])).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app', 'app-translations'])
-    ).resolves.toBeUndefined();
+    ).rejects.toMatchObject({ href: '/app-texts' });
   });
 
   it('blocks static media usage routes when module assignment or media.read is missing', async () => {

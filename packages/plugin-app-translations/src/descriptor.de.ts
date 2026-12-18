@@ -39,13 +39,19 @@ export const germanTranslations = {
       deepl_text_too_large:
         'Ein Text überschreitet die zulässige Anfragegröße und muss geprüft werden.',
       title: 'Mehrsprachigkeit',
+      originalLanguage: '{{language}} (Original)',
+      setupNeeded: 'Weitere App-Sprachen müssen erst eingerichtet werden.',
+      translationsUnavailable: 'Weitere App-Sprachen konnten gerade nicht geladen werden.',
+      previewBeforeRelease: 'Öffne eine Sprache in der Vorschau, bevor du den Textstand freigibst.',
+      releaseLanguages: 'Dieser Textstand enthält {{languages}}.',
+      sealGerman: 'Deutschen Stand sichern',
+      sealMultilingual: 'Stand für {{languages}} sichern',
       languageTag: 'de',
       sourceTitle: 'App-Texte',
-      setupTitle: 'Übersetzungsschnittstelle einrichten',
+      setupTitle: 'Weitere App-Sprachen einrichten',
       setupReady: 'Übersetzungsschnittstelle bereit',
-      setupLink: 'Schnittstellen öffnen',
-      setupAdmin:
-        'Bitte einen Instanzadministrator mit dem Recht zur Schnittstellenverwaltung um Einrichtung bitten.',
+      setupLink: 'Übersetzung einrichten',
+      setupAdmin: 'Bitte deine Studio-Administration um Hilfe.',
       setupReasons: {
         not_configured:
           'Für diese Instanz muss zuerst eine SSF- oder DeepL-Schnittstelle eingerichtet werden.',
@@ -59,12 +65,12 @@ export const germanTranslations = {
       },
       catalog_setup_required:
         'Bitte zuerst eine Übersetzungsschnittstelle vollständig einrichten und prüfen. Vorhandene Texte bleiben erhalten.',
-      sourceRequired: 'Lege zuerst unter App → App-Texte einen deutschen Ausgangsbestand an.',
+      sourceRequired: 'Bitte die zuständige Person, zuerst einen deutschen Textentwurf anzulegen.',
       sourceDescription:
         'Deutsche App-Texte für deine Kommune anpassen. Dafür wird das Modul Mehrsprachigkeit nicht benötigt.',
       configureLanguages: 'Aktuelle Sprachauswahl übernehmen',
       configureLanguagesHelp:
-        'Übernimmt die zentral für diese Instanz aktivierten Sprachen in den Entwurf. Vorhandene Übersetzungen bleiben erhalten. Deutsche Texte werden unter App → App-Texte bearbeitet.',
+        'Übernimmt die für deine Kommune eingerichteten Sprachen in den Entwurf. Vorhandene Übersetzungen bleiben erhalten.',
       standardsTitle: 'Gemeinsame App-Texte',
       description: 'Feste Beschriftungen und Hinweise der App für deine Kommune anpassen.',
       standardsDescription:
@@ -93,7 +99,7 @@ export const germanTranslations = {
         ro: 'Rumänisch',
       },
       editor: 'Texte bearbeiten',
-      language: 'Sprache',
+      language: 'Sprache der App-Texte',
       key: 'Textschlüssel',
       search: 'Schlüssel oder Text suchen',
       matches: '{{count}} von {{total}} Texten',
@@ -125,6 +131,8 @@ export const germanTranslations = {
       standard: 'Gepinnter Standard',
       reload: 'Neu laden',
       discard: 'Eingabe verwerfen',
+      savedRefreshFailed:
+        'Die Änderung ist gespeichert. Die aktuelle Ansicht konnte nicht geladen werden. Bitte lade sie neu.',
       saved: 'Entwurf in Studio gespeichert. Noch nicht an Apps ausgeliefert.',
       sealed:
         'Textstand gesichert. Der Entwurf bleibt weiter bearbeitbar. Noch nicht an Apps ausgeliefert.',

@@ -1,7 +1,11 @@
 import { createAdminRoute, createProtectedRoute } from './protected.routes.js';
+import { enforceRouteAccessRequirement } from './ui-route-access.js';
+import { evaluateRouteAccessRequirement } from './ui-route-access-decision.js';
 import type { RoutingDiagnosticsHook } from './diagnostics.js';
 import {
   accountUiRouteGuardDefinitions,
+  appTextsReadAccess,
+  appTranslationsReadAccess,
   type AccountUiRouteGuardKey,
 } from './account-ui.route-definitions.js';
 
@@ -21,7 +25,7 @@ export const createAccountUiRouteGuard = (
     });
   }
 
-  return createProtectedRoute({
+  const guard = createProtectedRoute({
     diagnostics,
     route,
     requiredPermissions: definition.requiredPermissions,
@@ -29,6 +33,14 @@ export const createAccountUiRouteGuard = (
     requiredAnyRoles: definition.requiredAnyRoles,
     requiredRoles: definition.requiredRoles,
   });
+  if (guardKey !== 'appTexts') return guard;
+
+  return async (options: Parameters<typeof guard>[0]) => {
+    await guard(options);
+    const user = await options.context.auth?.getUser();
+    if (user && evaluateRouteAccessRequirement(appTextsReadAccess, user).allowed) return;
+    await enforceRouteAccessRequirement(appTranslationsReadAccess, options);
+  };
 };
 
 export const createAccountUiRouteGuards = (diagnostics?: RoutingDiagnosticsHook) =>

@@ -32,8 +32,9 @@ import { CatalogReleases } from './catalog.page.releases.js';
 export const CatalogsPage = ({
   platform = false,
   sourceOnly = true,
-}: { platform?: boolean; sourceOnly?: boolean } = {}) => {
-  const state = useCatalogPageModel(platform, sourceOnly);
+  canReadSource = sourceOnly,
+}: { platform?: boolean; sourceOnly?: boolean; canReadSource?: boolean } = {}) => {
+  const state = useCatalogPageModel(platform, sourceOnly, canReadSource);
   useCatalogOverview(state);
   useCatalogDraft(state);
   useCatalogJob(state);
@@ -64,7 +65,7 @@ export const CatalogsPage = ({
   useEffect(() => {
     setDownloadingId(null);
     return () => downloadController.current?.abort();
-  }, [overview, sourceOnly]);
+  }, [overview, state.sourceOnly]);
   return (
     <StudioOverviewPageTemplate
       {...catalogPageHeading(model)}
@@ -80,8 +81,8 @@ export const CatalogsPage = ({
           <CatalogScope model={model} />
           {platform && <CatalogImport model={model} />}
           <CatalogSelection model={model} />
-          {!platform && sourceOnly && <CatalogBasis model={model} />}
-          {!sourceOnly && overview.catalogs.length === 0 && <p>{pt('sourceRequired')}</p>}
+          {!platform && canReadSource && <CatalogBasis model={model} />}
+          {!canReadSource && overview.catalogs.length === 0 && <p>{pt('sourceRequired')}</p>}
           {contractId && !data && !error && <p role="status">{pt('loading')}</p>}
           {data && <CatalogDraftContent model={model} />}
           <CatalogReleases model={model} />

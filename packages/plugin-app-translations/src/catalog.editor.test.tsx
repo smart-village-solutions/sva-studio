@@ -110,7 +110,7 @@ describe('catalog editor', () => {
         target: { value: 'old' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'appTranslations.ui.next' }));
-      fireEvent.click(screen.getByRole('button', { name: /^old25 / }));
+      fireEvent.click(screen.getByRole('button', { name: /^old 25 / }));
       await waitFor(() =>
         expect(screen.getByLabelText('appTranslations.ui.value')).toHaveProperty('value', 'old 25')
       );
@@ -130,7 +130,7 @@ describe('catalog editor', () => {
       );
       expect(screen.getByLabelText('appTranslations.ui.language')).toHaveProperty('value', 'en');
       expect(screen.getByLabelText('appTranslations.ui.search')).toHaveProperty('value', '');
-      expect(screen.getByRole('button', { name: /^new0 / }).getAttribute('aria-pressed')).toBe(
+      expect(screen.getByRole('button', { name: /^new 0 / }).getAttribute('aria-pressed')).toBe(
         'true'
       );
       expect(screen.queryByRole('button', { name: /^new25 / })).toBeNull();
@@ -407,7 +407,9 @@ describe('catalog editor', () => {
       'appTranslations.ui.locales.da': 'Dänisch',
       'appTranslations.ui.locales.zh-Hans': 'Chinesisch (vereinfacht)',
     };
-    registerPluginTranslationResolver((key) => labels[key] ?? key);
+    registerPluginTranslationResolver((key, variables) =>
+      key.endsWith('.originalLanguage') ? `${variables?.language} (Original)` : (labels[key] ?? key)
+    );
     try {
       const catalog = structuredClone(data);
       catalog.draft.supportedLocales = ['en', 'da', 'de', 'zh-Hans'];
@@ -421,7 +423,7 @@ describe('catalog editor', () => {
         />
       );
       expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-        'Deutsch',
+        'Deutsch (Original)',
         'Chinesisch (vereinfacht)',
         'Dänisch',
         'Englisch',
@@ -585,10 +587,7 @@ describe('catalog editor', () => {
     const german = structuredClone(data);
     german.draft.supportedLocales = ['de'];
     view.rerender(<CatalogEditor data={german} {...props} />);
-    expect(
-      (screen.getByRole('combobox', { name: 'appTranslations.ui.language' }) as HTMLSelectElement)
-        .value
-    ).toBe('de');
+    expect(screen.queryByRole('combobox', { name: 'appTranslations.ui.language' })).toBeNull();
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Hallo {{name}}');
   });
   it('bounds rendering and finds keys, German sources and translations in a 10000-key catalog', () => {
@@ -630,7 +629,7 @@ describe('catalog editor', () => {
     const search = screen.getByRole('searchbox', { name: 'appTranslations.ui.search' });
     fireEvent.change(search, { target: { value: 'ENTRY-09999' } });
     expect(list.children).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'entry-09999 Deutsch 9999' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deutsch 9999 entry-09999' }));
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Deutsch 9999');
     fireEvent.change(screen.getByRole('combobox', { name: 'appTranslations.ui.language' }), {
       target: { value: 'en' },

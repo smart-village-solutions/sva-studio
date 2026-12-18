@@ -1,5 +1,18 @@
 import type { ProtectedRouteOptions } from './protected.routes.js';
+import type { PluginRouteAccessRequirement } from './ui-route-access-decision.js';
 import { uiRoutePaths } from './route-paths.js';
+
+export const appTextsReadAccess = {
+  kind: 'tenant',
+  moduleId: 'app',
+  actions: { mode: 'allOf', values: ['app-texts.catalog.read'] },
+} as const satisfies PluginRouteAccessRequirement;
+
+export const appTranslationsReadAccess = {
+  kind: 'tenant',
+  moduleId: 'app-translations',
+  actions: { mode: 'allOf', values: ['app-translations.catalog.read'] },
+} as const satisfies PluginRouteAccessRequirement;
 
 export type AccountUiRouteGuardKey =
   | 'changelog'
@@ -59,7 +72,10 @@ export const accountUiRouteGuardDefinitions: Record<
   appTexts: {
     kind: 'protected',
     route: uiRoutePaths.appTexts,
-    requiredPermissions: ['app-texts.catalog.read'],
+    requiredAnyPermissions: [
+      ...appTextsReadAccess.actions.values,
+      ...appTranslationsReadAccess.actions.values,
+    ],
   },
   modules: {
     kind: 'protected',

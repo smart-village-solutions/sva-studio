@@ -20,7 +20,9 @@ export const CatalogLocale = ({ model }: { model: CatalogEditorViewModel }) => {
         >
           {locales.map((value) => (
             <option key={value} value={value}>
-              {languageName(value)}
+              {value === 'de'
+                ? pt('originalLanguage', { language: languageName(value) })
+                : languageName(value)}
             </option>
           ))}
         </Select>
@@ -120,8 +122,7 @@ export const CatalogKeyRow = ({
         onClick={() => setKey(candidate)}
         className="block w-full min-w-0 whitespace-normal rounded-none px-3 py-2 text-left aria-pressed:bg-accent"
       >
-        <span className="block break-all font-mono text-sm">{candidate}</span>
-        <span lang={locale} className="block truncate text-sm text-muted-foreground">
+        <span lang={locale} className="block truncate text-sm font-medium">
           {value === undefined
             ? pt('missing')
             : Array.isArray(value)
@@ -130,6 +131,7 @@ export const CatalogKeyRow = ({
                 ? pt('emptyValue')
                 : value}
         </span>
+        <span className="block break-all text-xs text-muted-foreground">{candidate}</span>
       </Button>
     </li>
   );

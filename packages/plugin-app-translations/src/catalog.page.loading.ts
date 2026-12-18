@@ -22,6 +22,8 @@ export const useCatalogOverview = (model: CatalogPageModel) => {
     setJob,
     setRecentJobId,
     sourceOnly,
+    canReadSource,
+    setSourceFallback,
     platform,
     catalog,
   } = model;
@@ -40,6 +42,7 @@ export const useCatalogOverview = (model: CatalogPageModel) => {
     setRequestedSelection(undefined);
     void catalog<CatalogOverview>({ operation: 'overview' }, undefined, controller.signal)
       .then((result) => {
+        if (controller.signal.aborted) return;
         if ((result.scope.kind === 'global') !== platform) {
           setError('catalog_forbidden');
           return;
@@ -52,10 +55,12 @@ export const useCatalogOverview = (model: CatalogPageModel) => {
         );
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorCode(reason));
+        if (controller.signal.aborted) return;
+        if (!sourceOnly && canReadSource) setSourceFallback(true);
+        else setError(errorCode(reason));
       });
     return () => controller.abort();
-  }, [platform, sourceOnly, reload]);
+  }, [platform, sourceOnly, canReadSource, reload]);
 };
 
 export const useCatalogDraft = (model: CatalogPageModel) => {
@@ -73,6 +78,9 @@ export const useCatalogDraft = (model: CatalogPageModel) => {
     reload,
     setJob,
     setRecentJobId,
+    sourceOnly,
+    canReadSource,
+    setSourceFallback,
     catalog,
   } = model;
   useEffect(() => {
@@ -97,11 +105,14 @@ export const useCatalogDraft = (model: CatalogPageModel) => {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorCode(reason));
+        if (controller.signal.aborted) return;
+        if (!sourceOnly && canReadSource) setSourceFallback(true);
+        else setError(errorCode(reason));
       });
     return () => controller.abort();
   }, [
     contractId,
+    sourceOnly,
     overview?.scope.kind,
     overview?.scope.kind === 'municipal' ? overview.scope.organizationId : '',
     reload,
@@ -118,11 +129,11 @@ export const useCatalogJob = (model: CatalogPageModel) => {
     setJob,
     setRecentJobId,
     jobVersion,
-    sourceOnly,
+    ready,
     catalog,
   } = model;
   useEffect(() => {
-    if (sourceOnly || !overview || !contractId) return;
+    if (!ready || !overview || !contractId) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
@@ -155,7 +166,7 @@ export const useCatalogJob = (model: CatalogPageModel) => {
       if (timer) clearTimeout(timer);
     };
   }, [
-    sourceOnly,
+    ready,
     contractId,
     overview?.scope.kind === 'municipal' ? overview.scope.organizationId : '',
     jobVersion,
@@ -164,11 +175,11 @@ export const useCatalogJob = (model: CatalogPageModel) => {
 };
 
 export const useCatalogCounts = (model: CatalogPageModel) => {
-  const { data, setTranslationCounts, sourceOnly } = model;
+  const { data, setTranslationCounts, ready } = model;
   useEffect(() => {
     let active = true;
     setTranslationCounts(null);
-    if (data && !sourceOnly)
+    if (data && ready)
       void Promise.all(
         data.draft.supportedLocales
           .filter((locale) => locale !== 'de')
@@ -197,5 +208,5 @@ export const useCatalogCounts = (model: CatalogPageModel) => {
     return () => {
       active = false;
     };
-  }, [data, sourceOnly]);
+  }, [data, ready]);
 };

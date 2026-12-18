@@ -29,6 +29,7 @@ export { evaluateUiAccess };
 export type EffectiveAccessContextValue = Readonly<{
   snapshot: EffectiveAccessSnapshot;
   isCurrent: boolean;
+  keepPageDuringRevalidation: boolean;
   permissionActions: readonly string[];
   unscopedPermissionActions: readonly string[];
   decide: (requirement: UiAccessRequirement) => UiAccessDecision;
@@ -224,6 +225,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
     () => ({
       snapshot,
       isCurrent: isCurrent && !revalidating,
+      keepPageDuringRevalidation,
       permissionActions,
       unscopedPermissionActions,
       decide: (requirement) =>
@@ -239,6 +241,7 @@ export const EffectiveAccessProvider = ({ children }: Readonly<{ children: React
       auth.isAuthenticated,
       invalidate,
       isCurrent,
+      keepPageDuringRevalidation,
       permissionActions,
       revalidating,
       retry,

@@ -70,7 +70,7 @@ type AppTextsView = React.ComponentType<{ sourceOnly: boolean; canReadSource: bo
 const AppTextsRoutePage = ({ Page }: { Page: AppTextsView }) => {
   const { user } = useAuth();
   const access = useEffectiveAccess();
-  if (!access.isCurrent)
+  if (!access.isCurrent && !access.keepPageDuringRevalidation)
     return <StudioLoadingState>{t('content.principal.contextLoading')}</StudioLoadingState>;
 
   const canReadSource = access.decide(appTextsReadAccess).status === 'allowed';

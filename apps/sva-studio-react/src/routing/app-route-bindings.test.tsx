@@ -50,6 +50,8 @@ const routeState = vi.hoisted(() => ({
   requestMainserverJson: vi.fn(),
   faqLabel: 'FAQ',
   appCatalogReadActions: [] as string[],
+  appCatalogAccessCurrent: true,
+  keepPageDuringRevalidation: false,
 }));
 
 vi.mock('../providers/locale-provider', () => ({ useLocale: () => ({ locale: 'de' }) }));
@@ -68,6 +70,7 @@ vi.mock('../../../../packages/plugin-app-translations/src/catalog.page.js', () =
       data-can-read-source={canReadSource}
     >
       instance
+      <input aria-label="App text" />
     </div>
   ),
   PlatformTranslationCatalogsPage: () => (
@@ -185,7 +188,8 @@ vi.mock('../i18n', () => ({
 vi.mock('../providers/effective-access-provider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../providers/effective-access-provider')>()),
   useEffectiveAccess: () => ({
-    isCurrent: true,
+    isCurrent: routeState.appCatalogAccessCurrent,
+    keepPageDuringRevalidation: routeState.keepPageDuringRevalidation,
     snapshot: { status: 'ready', scope: { kind: 'tenant', organizationId: 'org' }, generation: 1 },
     decide: ({ actions }: { actions: { values: string[] } }) => ({
       status: actions.values.every((action) => routeState.appCatalogReadActions.includes(action))
@@ -835,6 +839,8 @@ vi.mock('@sva/plugin-categories', () => ({
 describe('appRouteBindings', () => {
   beforeEach(() => {
     routeState.appCatalogReadActions = [];
+    routeState.appCatalogAccessCurrent = true;
+    routeState.keepPageDuringRevalidation = false;
     routeState.params = {};
     routeState.search = {};
     routeState.useLoaderData.mockReset();
@@ -922,6 +928,24 @@ describe('appRouteBindings', () => {
       expect(screen.getByTestId('translation-catalog-scope').textContent).toBe('platform');
     }
   );
+
+  it('keeps unsaved App-Texte edits during same-context access revalidation', async () => {
+    routeState.appCatalogReadActions = ['app-texts.catalog.read'];
+    routeState.authUser = { id: 'editor', instanceId: 'tenant', assignedModules: ['app'] };
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const view = render(<appRouteBindings.appTexts />);
+    const input = screen.getByRole('textbox', { name: 'App text' });
+    fireEvent.change(input, { target: { value: 'Unsaved text' } });
+
+    routeState.appCatalogAccessCurrent = false;
+    routeState.keepPageDuringRevalidation = true;
+    view.rerender(<appRouteBindings.appTexts />);
+    expect(screen.getByDisplayValue('Unsaved text')).toBe(input);
+
+    routeState.keepPageDuringRevalidation = false;
+    view.rerender(<appRouteBindings.appTexts />);
+    expect(screen.queryByRole('textbox', { name: 'App text' })).toBeNull();
+  });
 
   it('opens the App-Konfiguration editor directly on its own Studio route', async () => {
     const { appRouteBindings } = await import('./app-route-bindings');

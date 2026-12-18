@@ -1,3 +1,4 @@
+import type { GeoJSONSourceSpecification } from 'maplibre-gl';
 import { z } from 'zod';
 import { constructionSiteGeometrySchema } from './construction-sites.geometry.js';
 
@@ -100,6 +101,22 @@ export const constructionSiteInputSchema = z
   });
 
 export type ConstructionSiteInput = z.infer<typeof constructionSiteInputSchema>;
+export type ConstructionSiteSourcePreview = Readonly<{
+  geometry?: Readonly<{
+    data: Exclude<GeoJSONSourceSpecification['data'], string>;
+    bounds: [number, number, number, number];
+  }>;
+  periods: readonly string[];
+  dateRanges?: readonly {
+    dateStart: string;
+    dateEnd: string;
+    timeStart?: string;
+    timeEnd?: string;
+  }[];
+  restrictions: readonly string[];
+  links: readonly { url: string; description?: string }[];
+  attribution?: string;
+}>;
 export type ConstructionSiteRecord = Readonly<{
   id: string;
   genericType: 'ConstructionSite';
@@ -108,6 +125,7 @@ export type ConstructionSiteRecord = Readonly<{
   updatedAt: string;
   input: ConstructionSiteInput;
   contentFingerprint: string;
+  sourcePreview?: ConstructionSiteSourcePreview;
   writeBlockedReason?: string;
   reconciliationRequired?: boolean;
   dataProvider?: Readonly<{ id: string; name?: string }>;

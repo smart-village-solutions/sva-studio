@@ -103,6 +103,138 @@ describe('ConstructionSite Bestandserhalt', () => {
     expect(write.categories).toEqual([{ name: 'Verkehr' }]);
     expect(write.payload).toEqual(stored.payload);
   });
+  it('projects LBV geometry and source fields without adding them to the edit draft', () => {
+    const stored = fixture();
+    const coordinates = [
+      [
+        [9.1, 54.2],
+        [9.3, 54.4],
+        [9.2, 54.45],
+      ],
+    ];
+    const item = {
+      ...stored,
+      payload: {
+        ...stored.payload,
+        source: 'lbv-sh',
+        geometry: { type: 'MultiLineString', coordinates },
+        lbv: { Dauer_der_Bauphase: '18.12. 8:00–15:00', Verkehrseinschränkung: 'Einspurig' },
+      },
+      webUrls: [{ url: 'https://example.test/roadwork', description: 'Verkehrsmeldung' }],
+    };
+    const remained = constructionSiteRead(item);
+    expect(remained.sourcePreview).toEqual({
+      periods: ['18.12. 8:00–15:00'],
+      restrictions: ['Einspurig'],
+      links: item.webUrls,
+      attribution: '© Geokompetenz/LVermGeo SH/CC BY 4.0',
+      geometry: {
+        bounds: [9.1, 54.2, 9.3, 54.45],
+        data: {
+          type: 'FeatureCollection',
+          features: [
+            { type: 'Feature', geometry: { type: 'MultiLineString', coordinates }, properties: {} },
+          ],
+        },
+      },
+    });
+    expect(remained.input.geometry).toBeUndefined();
+    expect(
+      buildConstructionSiteWrite({ ...remained.input, title: 'Neuer Titel' }, item).payload
+    ).toEqual(item.payload);
+  });
+  it('reads source details across providers and keeps unsafe links and invalid coordinates out', () => {
+    const stored = fixture();
+    const item = {
+      ...stored,
+      dates: [{ ...stored.dates[0], timeDescription: 'Nächtliche Sperrung' }],
+      webUrls: [{ url: 'javascript:alert(1)' }, { url: 'https://stadt.example/baustellen' }],
+    };
+    const shape = {
+      type: 'LineString',
+      coordinates: [
+        [11, 51],
+        [12, 52],
+      ],
+    };
+    expect(
+      constructionSiteRead({
+        ...item,
+        payload: {
+          ...item.payload,
+          geometry: { type: 'Feature', geometry: shape, properties: { ignored: 'metadata' } },
+        },
+      }).sourcePreview
+    ).toMatchObject({
+      geometry: { bounds: [11, 51, 12, 52] },
+      periods: ['Nächtliche Sperrung'],
+      links: [{ url: 'https://stadt.example/baustellen' }],
+    });
+    expect(
+      constructionSiteRead({
+        ...item,
+        payload: {
+          ...item.payload,
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [190, 51],
+              [12, 52],
+            ],
+          },
+        },
+      }).sourcePreview
+    ).toEqual({
+      periods: ['Nächtliche Sperrung'],
+      restrictions: ['Einspurig'],
+      links: [{ url: 'https://stadt.example/baustellen' }],
+    });
+  });
+  it('uses the stored date range and hours for imported geometry without a textual window', () => {
+    const stored = fixture();
+    const site = constructionSiteRead({
+      ...stored,
+      dates: [{ ...stored.dates[0], timeStart: '08:00', timeEnd: '15:00' }],
+      payload: {
+        ...stored.payload,
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [11, 51],
+            [12, 52],
+          ],
+        },
+      },
+    });
+    expect(site.sourcePreview).toMatchObject({
+      periods: [],
+      dateRanges: [
+        { dateStart: '2026-11-01', dateEnd: '2026-11-30', timeStart: '08:00', timeEnd: '15:00' },
+      ],
+    });
+  });
+  it('keeps a structured window alongside another date entry with free text', () => {
+    const stored = fixture();
+    const site = constructionSiteRead({
+      ...stored,
+      dates: [
+        { ...stored.dates[0], timeDescription: 'Sperrung am Vormittag' },
+        {
+          ...stored.dates[0],
+          dateStart: '2026-12-20',
+          dateEnd: '2026-12-20',
+          timeStart: '12:00',
+          timeEnd: '13:00',
+        },
+      ],
+    });
+    expect(site.sourcePreview).toMatchObject({
+      periods: ['Sperrung am Vormittag'],
+      dateRanges: [
+        { dateStart: '2026-12-20', dateEnd: '2026-12-20', timeStart: '12:00', timeEnd: '13:00' },
+      ],
+    });
+  });
   it('blocks incomplete reads and non-restorable dependents before writing', () => {
     const incomplete: Record<string, unknown> = fixture();
     delete incomplete.companies;

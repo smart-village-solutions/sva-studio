@@ -1,0 +1,10 @@
+{
+  "prNumber": 2594,
+  "body": "Die Baustellenkarte zeigt importierte Strecken und die verfügbaren Angaben aus der Quelle.",
+  "plugins": {
+    "construction-sites": {
+      "version": "0.0.7",
+      "body": "Im Baustelleneditor zeigt die Karte importierte Straßenabschnitte als gestrichelte Linien und im Studio gezeichnete Strecken als durchgezogene Linien. Daneben stehen verfügbare Zeitfenster, Verkehrseinschränkungen und Quellenlinks."
+    }
+  }
+}

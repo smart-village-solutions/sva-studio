@@ -11,6 +11,209 @@ test.use({
   launchOptions: { args: ['--enable-unsafe-swiftshader'] },
 });
 
+test('shows imported source geometry and its details in the existing map', async ({ page }) => {
+  await mockSharedShellRequests(page);
+  const instanceId = 'de-musterhausen';
+  const actions = ['construction-sites.read', 'construction-sites.update'];
+  await page.route('**/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        user: {
+          id: 'editor-1',
+          name: 'Redaktion',
+          email: 'redaktion@example.test',
+          instanceId,
+          assignedModules: ['construction-sites'],
+          roles: ['editor'],
+          permissionActions: actions,
+        },
+      },
+    })
+  );
+  await page.route('**/iam/me/permissions?**', (route) =>
+    route.fulfill({
+      json: {
+        instanceId,
+        permissions: actions.map((action) => ({
+          action,
+          resourceType: 'construction-sites',
+        })),
+      },
+    })
+  );
+  await page.route('**/api/v1/mainserver/categories?**', (route) =>
+    route.fulfill({ json: { data: [] } })
+  );
+  await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
+    route.fulfill({ json: { enabledActions: [] } })
+  );
+  await page.route('**/api/v1/iam/map-geocoding/config', (route) =>
+    route.fulfill({
+      json: {
+        provider: 'mapstick',
+        styleUrl: '/api/v1/iam/map-geocoding/mapstick/styles/osm-bright/style.json',
+        autocompleteEnabled: false,
+        geocodeEnabled: false,
+        reverseGeocodeEnabled: false,
+        killSwitchEnabled: false,
+      },
+    })
+  );
+  const section = [
+    [13.4015, 52.5197],
+    [13.4038, 52.5208],
+    [13.4061, 52.5201],
+    [13.409, 52.5214],
+  ];
+  const testRoads = [
+    [
+      [13.399, 52.522],
+      [13.404, 52.5222],
+      [13.411, 52.523],
+    ],
+    [
+      [13.399, 52.518],
+      [13.404, 52.5187],
+      [13.411, 52.519],
+    ],
+    [
+      [13.403, 52.517],
+      [13.404, 52.5208],
+      [13.405, 52.524],
+    ],
+    [
+      [13.406, 52.517],
+      [13.407, 52.5208],
+      [13.408, 52.524],
+    ],
+  ];
+  await page.route('**/api/v1/iam/map-geocoding/mapstick/styles/*/style.json', (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {
+          roads: {
+            type: 'geojson',
+            data: {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'MultiLineString', coordinates: testRoads },
+            },
+          },
+        },
+        layers: [
+          { id: 'background', type: 'background', paint: { 'background-color': '#e5ece4' } },
+          {
+            id: 'road-outline',
+            type: 'line',
+            source: 'roads',
+            paint: { 'line-color': '#b3bfb9', 'line-width': 9 },
+          },
+          {
+            id: 'roads',
+            type: 'line',
+            source: 'roads',
+            paint: { 'line-color': '#f8faf8', 'line-width': 7 },
+          },
+        ],
+      },
+    })
+  );
+  const data = {
+    id: '42',
+    genericType: 'ConstructionSite',
+    title: 'K12 – Fahrbahneinengung',
+    visible: true,
+    updatedAt: '2026-12-18T15:00:00Z',
+    contentFingerprint: 'a'.repeat(64),
+    dataProvider: { id: '18', name: 'Verkehrsredaktion' },
+    input: {
+      title: 'K12 – Fahrbahneinengung',
+      visible: true,
+      direction: 'Richtung Ortsmitte',
+      cause: 'Unterhaltungsarbeiten',
+      restrictions: [{ description: 'Verkehr einspurig' }],
+      contentBlocks: [],
+      dates: [{ dateStart: '2026-12-18', dateEnd: '2026-12-18' }],
+      locations: [],
+      categories: [],
+      mediaContents: [],
+      geometry: {
+        version: 1,
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: '857949dc-2a7f-4fdb-8f07-5527333f7043',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [13.4023, 52.5214],
+                [13.4044, 52.5216],
+                [13.406, 52.5213],
+              ],
+            },
+          },
+        ],
+      },
+    },
+    sourcePreview: {
+      geometry: {
+        bounds: [13.4015, 52.5197, 13.409, 52.5214],
+        data: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'MultiLineString', coordinates: [section] },
+            },
+          ],
+        },
+      },
+      periods: ['18.12.2026 · 08:00–15:00'],
+      restrictions: ['Verkehr einspurig'],
+      links: [
+        { url: 'https://example.test/baustellen/k12', description: 'Verkehrsmeldung der Kommune' },
+      ],
+    },
+  } satisfies ConstructionSiteRecord;
+  await page.route('**/api/v1/mainserver/construction-sites/42', (route) =>
+    route.fulfill({
+      json: {
+        data,
+        meta: {
+          access: {
+            'construction-sites.read': true,
+            'construction-sites.update': true,
+          },
+        },
+      },
+    })
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await gotoHomeAsAuthenticatedUser(page, 'Redaktion');
+  await navigateClientSide(page, '/admin/construction-sites/42');
+  await expect(page.getByLabel('Titel', { exact: true })).toHaveValue(data.title);
+  await page.getByRole('tab', { name: 'Inhalt', exact: true }).click();
+  const map = page.getByRole('region', { name: 'Baustellenkarte' });
+  await expect(map).toHaveAttribute('aria-busy', 'false');
+  await expect(map.locator('canvas')).toBeVisible();
+  await expect(map.getByText('Importierte Geometrie · nur Ansicht')).toBeVisible();
+  await expect(map.getByText('Im Studio gezeichnet', { exact: true })).toBeVisible();
+  await expect(page.getByText('18.12.2026 · 08:00–15:00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Verkehr einspurig', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Verkehrsmeldung der Kommune' })).toHaveAttribute(
+    'href',
+    'https://example.test/baustellen/k12'
+  );
+  await expect(page.getByText('Eigene Formen · 1 von 10', { exact: true })).toBeVisible();
+  await map
+    .locator('..')
+    .screenshot({ path: test.info().outputPath('baustellen-kartenlegende.png') });
+});
+
 for (const { resource, contentType, navigation, menuLabel } of [
   { resource: 'construction-sites', contentType: 'construction-sites.construction-site', navigation: 'browser back', menuLabel: 'Baustellen' },
   { resource: 'construction-sites', contentType: 'construction-sites.construction-site', navigation: 'sidebar', menuLabel: 'Baustellen' },

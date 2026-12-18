@@ -14,7 +14,7 @@
   - fehlende Werte → `missing`, kein Default; `showAvatar: null` → wie fehlend, kein Write ohne Änderung
   - `chatbotType` fehlend, `null`, `""` → aus; anderer Text → nur lesend, bleibt unverändert; kein Text → `unsupported`
   - Einschalten sendet `{ set: 'viind' }`. Ausschalten sendet `{ remove: true }`, entfernt nur `settings.chatbotType` und erhält `viind-chatbotSettings`. Beim Ausschalten parallel geänderte Felder der Verbindungsdatei sowie ein nackter String oder `null` als Save-Befehl abweisen.
-  - geleerter Text (auch Adresse oder Kundenkennung) → Schlüssel entfernt; Adresse mit unzulässigem Protokoll, Zugangsdaten, Query oder Fragment führt zu `invalid` ohne Write
+  - geleerter Text (auch Adresse oder Kundenkennung) → Schlüssel entfernt; beliebiger Text in `socketUrl` → gespeichert, kein Feldfehler
   - Einschalten mit fehlender Adresse oder Kundenkennung im Bestand → gespeichert, kein Feldfehler
   - `subtitle`, `devtoolsListenAddress`, unbekannte Schlüssel und Nachbarn in `globalSettings` bleiben byte-gleich
   - Wurzel kein Objekt, doppelter Schlüssel → `unsupported`, kein Write
@@ -51,7 +51,7 @@
   - fehlender Wert: Feld zeigt das App-Verhalten, Hilfetext „Ohne Angabe gilt: …“; „Festlegung entfernen“ nur bei gesetzten optionalen Texten; kein Zurücksetzen beim Schalter
   - Schalter aus blendet die Felder der Verbindungsdatei aus und verwirft deren ungespeicherte Änderungen
   - eigener Wert (`other`) schreibgeschützt mit Hinweis
-  - sonstige Felder bleiben auch beim Einschalten optional. Eine ungültige geänderte Adresse zeigt einen Feldfehler und ist nicht speicherbar
+  - keine Pflicht-, Format- oder Längenprüfung, auch beim Einschalten
   - Speichern ohne Änderung schreibt nicht
   - Teilerfolg nach Vertrag Entscheidung 11; Konflikt je Datei mit „Abgleich bestätigen“
   - Schreibschutz ohne `.update` („Chatbot ansehen“)

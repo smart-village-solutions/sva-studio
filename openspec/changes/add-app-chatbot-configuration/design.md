@@ -37,7 +37,6 @@ Figma-Datei „Designsystem SVA Studio“, Seite **„App · Chatbot“**: https
 | 03 · Chatbot aus | Schalter „Chatbot nutzen“ aus, Info „Der Chatbot ist aus. Schalten Sie ihn ein, um die Verbindung einzutragen.“, übrige Felder ausgeblendet |
 | 04 · Ältere Version (App 4.3.0 bis vor 5.0.0) | gelber Hinweis mit „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ im Kasten, Felder schreibgeschützt, keine Aktionen und kein Speichern |
 | 05 · Smartphone | Auswahlfeld „Chatbot-Bereiche“ statt Reitern |
-| 06 · Feldfehler | Geänderte Chatbot-Adresse ist ungültig. Die Seite erklärt die zulässigen Adressen und speichert erst nach Korrektur. |
 
 Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter“ (04).
 
@@ -57,7 +56,7 @@ Ohne Schreibrecht und Konflikt wie „App · Orte“ (03) und „App · Wetter�
 7. **Passende Chatbot-Datei** nach Vertrag Entscheidung 11 („Variante je Dokument“). Der Wähler listet die Varianten von `globalSettings` (`add-app-version-selection`, Entscheidung 3). Die Variante von `viind-chatbotSettings` bestimmt der Server selbst: passend ist eine versionierte Variante mit genau demselben Bereich; eine unversionierte Einzelvariante ist nur von der neuesten Variante aus bearbeitbar („Gilt für alle App-Versionen.“). Sonst sind die Felder der Chatbot-Datei schreibgeschützt mit „Diese Einstellungen gelten für andere App-Versionen als die gewählte.“, und der Server lehnt Änderungen ab (`rejected`, Grund `documentRangeMismatch`). Fehlt die Datei ganz, gilt Entscheidung 5 mit dem Hinweis aus Vertrag Entscheidung 9; Vertrag Entscheidung 9 gilt hier nur für die Felder der Folgedatei, der Schalter in `globalSettings` bleibt zum Ausschalten bedienbar.
    Einschalten ist nur mit passender Datei möglich, weil die App ohne Datei „Chatbot-Konfiguration nicht verfügbar“ zeigt (`ChatbotScreen.tsx` Z. 94–96). Ausschalten bleibt immer möglich; es schreibt nur `globalSettings`.
 8. **Version ohne Chatbot.** Nur wenn der gewählte Bereich vollständig vor App 4.3.0 endet (`to` ≤ 4.3.0), zeigt die Seite „Kein Chatbot in dieser Version“ ohne Felder. Das gilt auch für die unversionierte Variante, wenn ihre obere Grenze ≤ 4.3.0 ist. Alle anderen Bereiche folgen Entscheidung 7.
-9. **Eingabeprüfung für die öffentliche Chatbot-Adresse.** Geändertes `socketUrl` muss im Client und Save-Schema eine absolute HTTPS- oder WSS-Adresse ohne Zugangsdaten, Query oder Fragment sein. Die übrigen Texte bleiben optional. Texte werden getrimmt, Leeren entfernt den Schlüssel. Unveränderte Bestandswerte werden durch diesen Save weder geprüft noch umgeschrieben.
+9. **Keine Prüfregeln** (Carsten, 14.12.2026): keine Pflicht-, Format- oder Längenprüfung, auch beim Einschalten. Texte werden getrimmt, Leeren entfernt den Schlüssel. Unveränderte Bestandswerte werden durch diesen Save weder geprüft noch umgeschrieben.
 10. **„Festlegung entfernen“** genau bei den Feldern mit App-Standard: Pfad, Name des Chatbots, Platzhalter und Startnachricht; jeweils nur, wenn ein Wert gesetzt ist. Nicht bei Adresse und Kundenkennung (kein App-Standard), nicht bei den Schaltern.
 11. **Fehlend, `null`, leer, `false`.** `showAvatar`: `false` = aus, fehlend oder `null` = an (`?? true`); `null` wird wie fehlend gezeigt und erst bei einer Änderung geschrieben. Texte: fehlend, `null` und leer wirken in der App gleich (Belege im Bestand) und werden gleich gezeigt; die Seite schreibt keinen dieser Zustände um, solange das Feld nicht geändert wird. Fehlt ein Wert, zeigt das Feld, was die App macht, und der Hilfetext sagt es („Ohne Angabe gilt: …“) (Carsten, 14.12.2026).
 12. **Hilfetexte nennen die Wirkung:** Startnachricht erscheint im Chat als Nachricht des Nutzers; der Name erscheint nur als Anfangsbuchstaben im Avatar; die Kundenkennung ist öffentlich lesbar. Wortlaut nach Figma.
@@ -75,7 +74,7 @@ Felder:
 ```ts
 chatbotType: z.union([unavailableField,
   z.object({ state: z.literal('value'), value: z.string() }).strict()]), // Save aus dem Feldregister: { set: 'viind' } oder { remove: true }
-chatbotSocketUrl: stringField,    // Save: sichere HTTPS-/WSS-Adresse oder entfernen
+chatbotSocketUrl: stringField,    // Save: trim
 chatbotSocketPath: stringField,   // Save: trim
 chatbotCustomerId: stringField,   // Save: trim
 chatbotTitle: stringField,        // Save: trim

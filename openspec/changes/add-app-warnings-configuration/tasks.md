@@ -16,7 +16,7 @@ Voraussetzung: `add-app-configuration-module-contract` (Listenfelder) und `add-a
   - Umsortieren und Umbenennen erhalten unbekannte Schlüssel je Eintrag und in `mowas`
   - Geleerter Name oder Regionalschlüssel in einem geänderten Eintrag ergibt `invalid` ohne Write. Die bisherigen Werte bleiben erhalten.
   - letzte Region entfernt → leere Liste
-  - `origin` mit anderem `rs` → `rejected` (`invalidOrigin`)
+  - `origin` mit anderem `rs` → Konflikt der ganzen Liste (`listConflict`)
   - neuer oder geänderter Eintrag ohne Name, ohne gültigen `rs` oder mit doppelter numerischer Regions-ID → `invalid`. Führende Nullen bleiben erhalten. Unberührte Altzeilen bleiben beim Sortieren und bei Änderungen anderer Regionen erhalten
   - `null` in `mowas.regionalKeys`, `name` oder `rs` wird wie fehlend gezeigt
   - fremde Änderung der Liste → Konflikt nur mit „Stand im Mainserver übernehmen“

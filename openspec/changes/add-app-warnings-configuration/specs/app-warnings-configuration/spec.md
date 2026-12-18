@@ -25,11 +25,12 @@ Die Seite MUST `mowas.regionalKeys` als Liste nach `add-app-configuration-module
 - **WHEN** der Redakteur ihn mit „Nach unten“ verschiebt und speichert
 - **THEN** steht der zusätzliche Schlüssel unverändert im verschobenen Eintrag
 
-#### Scenario: origin mit anderer Kennung
+#### Scenario: Eintrag mit anderem rs im Mainserver
 
 - **GIVEN** am Index `origin` steht im aktuellen Rohtext ein Eintrag mit anderem `rs` als im geladenen Stand
 - **WHEN** ein Save diese Liste ändert
-- **THEN** antwortet der Server mit `rejected` und schreibt nichts
+- **THEN** zeigt die Seite den Konflikt der ganzen Liste, nur „Stand im Mainserver übernehmen“ ist möglich
+- **AND** schreibt der Server nichts
 
 ### Requirement: Gültiger Regionalschlüssel und beschrifteter Warnschalter
 

@@ -189,14 +189,9 @@ Die Seite MUST Adresse, Pfad, Kundenkennung, Name, Platzhalter und Startnachrich
 - **WHEN** der Redakteur „Festlegung entfernen“ wählt und speichert
 - **THEN** entfernt der Abgleich `inputHint` und die App zeigt „Nachricht eingeben...“
 
-### Requirement: Sichere Adresse in der öffentlichen Chatbot-Datei
+### Requirement: Texte ohne Prüfregeln
 
-Client und Server MUST ein geändertes, nicht leeres `socketUrl` als absolute HTTPS- oder WSS-Adresse ohne Zugangsdaten, Query oder Fragment validieren. Eine unzulässige Adresse MUST der Server mit `invalid` ohne Write ablehnen. Andere Texte MUST optional bleiben. Texte MUST getrimmt werden. Ein leerer Text MUST den Schlüssel entfernen. Unveränderte Adressen MUST bei Änderungen anderer Felder erhalten bleiben.
-
-#### Scenario: Unsichere Adresse
-
-- **WHEN** ein Request eine nicht absolute Adresse, ein anderes Protokoll, Zugangsdaten, eine Query oder ein Fragment in `socketUrl` setzt
-- **THEN** antwortet der Server mit `invalid` und schreibt keines der Dokumente
+Die Texte MUST NOT Pflicht-, Format- oder Längenprüfungen haben, auch nicht beim Einschalten (Carsten, 14.12.2026). Texte MUST getrimmt werden. Ein leerer Text MUST den Schlüssel entfernen. Unveränderte Werte MUST bei Änderungen anderer Felder erhalten bleiben.
 
 #### Scenario: Einschalten ohne Kundenkennung
 

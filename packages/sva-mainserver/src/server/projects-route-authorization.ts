@@ -8,7 +8,7 @@ import {
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { getWorkspaceContext } from '@sva/server-runtime';
-import type { SvaMainserverGenericItem } from '../types.js';
+import type { SvaMainserverConnectionInput, SvaMainserverGenericItem } from '../types.js';
 
 import { errorJson } from './content-route-core.js';
 import { PROJECTS_CONTENT_TYPE, PROJECTS_GENERIC_TYPE } from './projects-contract.js';
@@ -30,13 +30,14 @@ export const authorizeProjectOrResponse = async (
     readonly organizationId?: string;
     readonly ownerUserId?: string;
     readonly ownerOrganizationId?: string;
-  }
+  },
+  credentialVisibleRead = false
 ): Promise<ProjectActor | Response> => {
   const result = await authorizeContentPrimitiveForUser({
     ctx,
     action,
     resource: { contentType: PROJECTS_CONTENT_TYPE, ...resource },
-    credentialVisibleCompatibility: action !== 'projects.read',
+    credentialVisibleCompatibility: action !== 'projects.read' || credentialVisibleRead,
   });
   if (!result.ok) {
     const response = errorJson(
@@ -132,23 +133,16 @@ export const projectAuthorizationResource = (
 };
 
 export const loadProjectContext = async (
-  instanceId: string,
-  keycloakSubject: string,
+  connection: SvaMainserverConnectionInput,
   contentId: string,
-  activeOrganizationId?: string,
   localContext?: Awaited<ReturnType<typeof loadProjectLocalContext>>
 ) => {
   const { core, reference } =
-    localContext ?? (await loadProjectLocalContext(instanceId, contentId));
+    localContext ?? (await loadProjectLocalContext(connection.instanceId, contentId));
   const genericItemId = reference?.sourceEntityId ?? contentId;
   let item: SvaMainserverGenericItem | undefined;
   try {
-    item = await getSvaMainserverGenericItem({
-      instanceId,
-      keycloakSubject,
-      ...(activeOrganizationId ? { activeOrganizationId } : {}),
-      genericItemId,
-    });
+    item = await getSvaMainserverGenericItem({ ...connection, genericItemId });
   } catch (error) {
     if (!(error instanceof SvaMainserverError) || error.code !== 'not_found') throw error;
   }

@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
-import { createMainserverReadHeaders } from '@sva/plugin-sdk';
+import { createMainserverReadHeaders, MainserverApiError } from '@sva/plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MainserverPrincipalControl,
@@ -1556,25 +1556,129 @@ describe('appRouteBindings', () => {
     }
   });
 
-  it('keeps the Jobs editor closed when the live reader denies a draft without a projection', async () => {
-    routeState.params = { id: '909' };
-    const { IamHttpError } = await import('../lib/iam-http-client');
-    routeState.getContent.mockRejectedValue(
-      new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
-    );
-    routeState.requestMainserverJson.mockRejectedValue(new Error('Forbidden'));
-    const { MainserverResourcePrincipalBoundary } =
-      await import('./mainserver-resource-principal-boundary');
-    render(
-      <MainserverResourcePrincipalBoundary contentType="jobs.job">
-        {() => <div data-testid="job-editor" />}
-      </MainserverResourcePrincipalBoundary>
-    );
+  it.each([
+    ['poiDetail', 'poi-edit-page', 'poi.point-of-interest', 'poi'],
+    ['newsDetail', 'news-edit-page', 'news.article', 'news'],
+  ] as const)(
+    'opens %s with the active organization when the projection is missing',
+    async (binding, testId, contentType, collection) => {
+      routeState.params = { id: '4711' };
+      routeState.organizationContext = {
+        activeOrganizationId: 'org-1',
+        organizations: [
+          {
+            organizationId: 'org-1',
+            organizationKey: 'org-1',
+            displayName: 'Abfallwirtschaft',
+            organizationType: 'municipality',
+            contentAuthorPolicy: 'org_only',
+            isActive: true,
+            isDefaultContext: true,
+          },
+        ],
+      };
+      const { IamHttpError } = await import('../lib/iam-http-client');
+      routeState.getContent.mockRejectedValue(
+        new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
+      );
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Resource principal unavailable');
-    expect(routeState.requestMainserverJson).toHaveBeenCalledOnce();
-    expect(screen.queryByTestId('job-editor')).toBeNull();
-  });
+      const { appRouteBindings } = await import('./app-route-bindings');
+      const Binding = appRouteBindings[binding];
+      render(<Binding />);
+
+      expect((await screen.findByTestId(testId)).getAttribute('data-principal-value')).toBe(
+        'organization'
+      );
+      expect(routeState.getContent).toHaveBeenCalledWith('4711', { contentType });
+      expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+        url: `/api/v1/mainserver/${collection}/4711`,
+        init: { headers: createMainserverReadHeaders('organization') },
+      });
+    }
+  );
+
+  it.each(['jobs.job', 'poi.point-of-interest'])(
+    'keeps the %s editor closed when the live reader denies access without a projection',
+    async (contentType) => {
+      routeState.params = { id: '909' };
+      const { IamHttpError } = await import('../lib/iam-http-client');
+      routeState.getContent.mockRejectedValue(
+        new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
+      );
+      routeState.requestMainserverJson.mockRejectedValue(new Error('Forbidden'));
+      const { MainserverResourcePrincipalBoundary } =
+        await import('./mainserver-resource-principal-boundary');
+      render(
+        <MainserverResourcePrincipalBoundary contentType={contentType}>
+          {() => <div data-testid="content-editor" />}
+        </MainserverResourcePrincipalBoundary>
+      );
+
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Resource principal unavailable'
+      );
+      expect(routeState.requestMainserverJson).toHaveBeenCalledOnce();
+      expect(screen.queryByTestId('content-editor')).toBeNull();
+    }
+  );
+
+  it.each([
+    ['not_found', 200, true],
+    ['not_found', 404, true],
+    ['organization_mainserver_credentials_missing', 404, true],
+    ['forbidden', 404, true],
+    ['database_unavailable', 404, false],
+    ['forbidden', 403, false],
+  ] as const)(
+    'tries personal credentials only for principal-specific detail failures (%s, IAM %s)',
+    async (code, iamStatus, retries) => {
+      routeState.params = { id: '4711' };
+      routeState.organizationContext = {
+        activeOrganizationId: 'org-1',
+        organizations: [
+          {
+            organizationId: 'org-1',
+            organizationKey: 'org-1',
+            displayName: 'Gemeinde',
+            organizationType: 'municipality',
+            contentAuthorPolicy: 'org_or_personal',
+            isActive: true,
+            isDefaultContext: true,
+          },
+        ],
+      };
+      const { IamHttpError } = await import('../lib/iam-http-client');
+      if (iamStatus === 200) {
+        routeState.getContent.mockResolvedValue({ data: { id: '4711' } });
+      } else {
+        routeState.getContent.mockRejectedValue(
+          new IamHttpError({
+            status: iamStatus,
+            code: iamStatus === 404 ? 'not_found' : 'forbidden',
+            message: 'Test',
+          })
+        );
+      }
+      routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError(code));
+      const { appRouteBindings } = await import('./app-route-bindings');
+      render(<appRouteBindings.poiDetail />);
+
+      if (retries) {
+        expect((await screen.findByTestId('poi-edit-page')).getAttribute('data-principal-value')).toBe(
+          'user'
+        );
+        expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(2, {
+          url: '/api/v1/mainserver/poi/4711',
+          init: { headers: createMainserverReadHeaders('user') },
+        });
+      } else {
+        expect((await screen.findByRole('alert')).textContent).toContain(
+          'Resource principal unavailable'
+        );
+        expect(routeState.requestMainserverJson).toHaveBeenCalledTimes(iamStatus === 404 ? 1 : 0);
+      }
+    }
+  );
 
   it('uses the personal Jobs list link while the active organization is the editor default', async () => {
     routeState.params = { id: '909' };

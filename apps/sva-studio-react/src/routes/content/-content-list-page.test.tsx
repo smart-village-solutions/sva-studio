@@ -394,6 +394,7 @@ describe('ContentListPage', () => {
     pagination: { page: 1, pageSize: 25, total: 0 },
     metadata: null,
     isLoading: false,
+    isRefreshing: false,
     error: null,
     mutationError: null,
     refetch: vi.fn(),
@@ -1048,6 +1049,32 @@ describe('ContentListPage', () => {
 
     rerender(<ContentListPage />);
     expect(screen.getByText('Inhalte werden geladen ...')).toBeTruthy();
+  });
+
+  it('announces a list refresh while keeping the current rows and filters visible', () => {
+    const contents = [
+      {
+        id: 'news-1',
+        contentType: 'news.article',
+        title: 'Gemeindefest',
+        createdAt: '2026-03-20T10:00:00.000Z',
+        updatedAt: '2026-03-21T11:00:00.000Z',
+        author: 'Editor',
+        payload: {},
+        status: 'published',
+      },
+    ];
+    useContentsMock.mockReturnValue(createContentsApiResult({ contents, isRefreshing: true }));
+    const { rerender } = render(<ContentListPage />);
+
+    expect(screen.getByText('Inhalte werden aktualisiert …').closest('[role="status"]')).toBeTruthy();
+    expect(screen.getAllByText('Gemeindefest').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Aktualisieren' })).toBeTruthy();
+    expect(screen.queryByText('Inhalte werden geladen ...')).toBeNull();
+
+    useContentsMock.mockReturnValue(createContentsApiResult({ contents }));
+    rerender(<ContentListPage />);
+    expect(screen.queryByText('Inhalte werden aktualisiert …')).toBeNull();
   });
 
   it('explains an upstream failure with a support reference instead of an empty list message', () => {

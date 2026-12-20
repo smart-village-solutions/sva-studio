@@ -1,8 +1,9 @@
 import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
 import React from 'react';
-import { Button } from '@sva/studio-ui-react';
+import { Button, StudioNotice } from '@sva/studio-ui-react';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Textarea } from '../../components/ui/textarea';
+import type { useContents } from '../../hooks/use-contents';
 import { t } from '../../i18n';
 import { formatEditorDateTime } from '../../lib/editor-date-time';
 import { credentialRecoveryErrorCodes } from '../../lib/iam-content-list-api.shared';
@@ -285,17 +286,47 @@ const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string |
   return messages.length ? messages.join(' ') : null;
 };
 
+export const ContentListRefreshControls = ({
+  contentsApi,
+}: Readonly<{
+  contentsApi: Pick<
+    ReturnType<typeof useContents>,
+    'error' | 'isRefreshing' | 'metadata' | 'refreshProjection' | 'refreshProjectionPending'
+  >;
+}>) => {
+  const { error, isRefreshing, metadata, refreshProjection, refreshProjectionPending } = contentsApi;
+  const showListRefreshStatus =
+    isRefreshing &&
+    !refreshProjectionPending &&
+    (error !== null || !metadata?.hasRunningMainserverSync);
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={refreshProjectionPending}
+        onClick={() => void refreshProjection({ force: true })}
+      >
+        {refreshProjectionPending ? t('content.sync.refreshing') : t('content.sync.refresh')}
+      </Button>
+      <span
+        className={showListRefreshStatus ? 'text-sm text-muted-foreground' : 'sr-only'}
+        role="status"
+      >
+        {showListRefreshStatus ? t('content.messages.refreshing') : null}
+      </span>
+    </>
+  );
+};
+
 export const ContentProjectionStatus = ({
   metadata,
 }: {
   metadata: IamContentListMetadata | null;
 }) => {
   const message = metadata ? renderProjectionSyncMessage(metadata) : null;
-  return message ? (
-    <Alert className="border-secondary/40 bg-secondary/5 text-secondary">
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  ) : null;
+  return message ? <StudioNotice tone="info" role="status" title={message} /> : null;
 };
 
 export const ContentProjectionEmptyState = ({ isTotalFinal }: { isTotalFinal: boolean }) =>

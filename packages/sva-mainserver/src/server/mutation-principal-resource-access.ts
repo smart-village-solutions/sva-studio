@@ -5,6 +5,7 @@ import {
   resolveEffectivePermissions,
 } from '@sva/auth-runtime/server';
 
+import { SvaMainserverError } from './errors.js';
 import type {
   DataProviderBearingItem,
   MainserverMutationActor,
@@ -80,12 +81,27 @@ const buildActionContext = (
 const readDataProviderId = (item: AccessCheckedItem | undefined): string =>
   item?.dataProvider?.id?.trim() ?? '';
 
+const unavailableResourceAccess = (code: 'database_unavailable' | 'identity_provider_unavailable') =>
+  new SvaMainserverError({
+    code,
+    statusCode: 503,
+    message: 'Der Inhaltszugriff konnte vorübergehend nicht geprüft werden.',
+  });
+
 export const resolveMainserverResourceAccess = async (
   input: ResourceAccessScope &
-    Readonly<{ contentId?: string; item: DataProviderBearingItem | undefined }>
+    Readonly<{
+      contentId?: string;
+      item: DataProviderBearingItem | undefined;
+      /** Preserve a temporary failure for the action required to return this response. */
+      requiredAction?: string;
+    }>
 ): Promise<MainserverResourceAccess> => {
   const permissions = await loadActorPermissions(input.actor);
-  if (!permissions) return denyAll(input.actions);
+  if (!permissions) {
+    if (input.requiredAction) throw unavailableResourceAccess('database_unavailable');
+    return denyAll(input.actions);
+  }
 
   const decisions = await Promise.all(
     input.actions.map(async (action) => {
@@ -96,6 +112,13 @@ export const resolveMainserverResourceAccess = async (
         contentId: input.contentId ?? input.item?.id,
         dataProviderId: readDataProviderId(input.item),
       });
+      if (
+        action === input.requiredAction &&
+        (decision.reason === 'database_unavailable' ||
+          decision.reason === 'identity_provider_unavailable')
+      ) {
+        throw unavailableResourceAccess(decision.reason);
+      }
       return [action, decision.allowed] as const;
     })
   );

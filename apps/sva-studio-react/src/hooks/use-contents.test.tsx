@@ -434,8 +434,12 @@ describe('useContents', () => {
     }
   );
 
-  it('keeps the last successful items when a later refetch times out', async () => {
+  it('signals a pending refetch and keeps the last successful items when it times out', async () => {
     const timeoutError = { status: 0, code: 'timeout', message: 'request_timeout' };
+    let rejectRefetch!: (error: Error) => void;
+    const pendingRefetch = new Promise<never>((_, reject) => {
+      rejectRefetch = reject;
+    });
     asIamErrorMock.mockImplementation((cause: unknown) => cause);
     listContentsMock
       .mockResolvedValueOnce({
@@ -453,9 +457,11 @@ describe('useContents', () => {
         ],
         pagination: { page: 1, pageSize: 1, total: 1 },
       })
-      .mockRejectedValueOnce(new Error('timed-out-refetch'));
+      .mockReturnValueOnce(pendingRefetch);
 
     const { result } = renderHook(() => useContents(contentListQuery));
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.isRefreshing).toBe(false);
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -463,12 +469,23 @@ describe('useContents', () => {
     });
 
     asIamErrorMock.mockReturnValue(timeoutError);
+    let refetch: Promise<void>;
+    act(() => {
+      refetch = result.current.refetch();
+    });
+    await waitFor(() => {
+      expect(result.current.isRefreshing).toBe(true);
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.contents[0]?.id).toBe('content-1');
+    });
 
     await act(async () => {
-      await result.current.refetch();
+      rejectRefetch(new Error('timed-out-refetch'));
+      await refetch;
     });
 
     await waitFor(() => {
+      expect(result.current.isRefreshing).toBe(false);
       expect(result.current.error).toBe(timeoutError);
       expect(result.current.contents).toHaveLength(1);
       expect(result.current.contents[0]?.id).toBe('content-1');

@@ -251,15 +251,22 @@ const resolveMainserverActor = async (input: {
   return actor;
 };
 
-export const resolveMainserverResourceActor = async (input: {
+export const resolveMainserverResourceActorOrResponse = async (input: {
   readonly request: Request;
   readonly ctx: AuthenticatedRequestContext;
   readonly authorizedActor: SvaMainserverConnectionInput;
-}): Promise<MainserverMutationActor | undefined> => {
+}): Promise<MainserverMutationActor | Response | undefined> => {
   if (!input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)) return undefined;
   const actingPrincipalType = readActingPrincipalType(input.request);
-  if (isResponse(actingPrincipalType)) return undefined;
+  if (isResponse(actingPrincipalType)) return actingPrincipalType;
   const actor = await resolveMainserverActor({ ...input, actingPrincipalType });
-  if (isResponse(actor)) return undefined;
-  return (await ensureStableDataProviderIdentity(actor)) ? undefined : actor;
+  if (isResponse(actor)) return actor;
+  return (await ensureStableDataProviderIdentity(actor)) ?? actor;
+};
+
+export const resolveMainserverResourceActor = async (
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0]
+): Promise<MainserverMutationActor | undefined> => {
+  const resolved = await resolveMainserverResourceActorOrResponse(input);
+  return isResponse(resolved) ? undefined : resolved;
 };

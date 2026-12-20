@@ -1,4 +1,4 @@
-import { ContentProjectionEmptyState } from './-content-sync-support';
+import { ContentListRefreshControls, ContentProjectionEmptyState } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -343,16 +343,7 @@ export const ContentListTable = ({
               readableContentTypes={readableContentTypes}
               navigateSearch={navigateSearch}
             />
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={contentsApi.refreshProjectionPending}
-              onClick={() => void contentsApi.refreshProjection({ force: true })}
-            >
-              {contentsApi.refreshProjectionPending
-                ? t('content.sync.refreshing')
-                : t('content.sync.refresh')}
-            </Button>
+            <ContentListRefreshControls contentsApi={contentsApi} />
           </>
         }
         toolbarEnd={

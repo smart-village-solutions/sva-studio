@@ -275,6 +275,7 @@ export const contentDEResources = {
     deleteRefreshError:
       'Die Löschung war erfolgreich, aber die Inhaltsliste konnte nicht aktualisiert werden.',
     loading: 'Inhalte werden geladen ...',
+    refreshing: 'Inhalte werden aktualisiert …',
     loadError: 'Inhalte konnten nicht geladen werden.',
     saveError: 'Inhalt konnte nicht gespeichert werden.',
     actionsDisabled:

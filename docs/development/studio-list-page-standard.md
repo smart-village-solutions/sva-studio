@@ -198,6 +198,7 @@ Regeln:
 ### Laden, leere Trefferlisten und Fehler
 
 - Suche, Filter und Seitennavigation behalten beim Nachladen ihren Platz. Der Tastaturfokus bleibt am ausgelösten Bedienelement, solange es verfügbar ist.
+- Beim erneuten Abruf derselben Inhaltsübersicht bleiben die geladenen Zeilen sichtbar. Die Aktionsleiste zeigt „Inhalte werden aktualisiert …“. Läuft ein Mainserver-Abgleich, zeigt der Info-Hinweis oberhalb der Tabelle dessen Status.
 - `Noch keine Einträge`, `Keine Treffer für diese Filter` und `Laden fehlgeschlagen` erhalten jeweils eine eigene Rückmeldung. Wo sinnvoll folgt eine passende Aktion wie `Anlegen`, `Filter zurücksetzen` oder `Erneut versuchen`.
 
 ## Muster für andere Plugin-Seiten

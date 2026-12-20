@@ -271,6 +271,7 @@ export const contentENResources = {
       '{{failedCount}} content items could not be deleted. The failed selection is retained.',
     deleteRefreshError: 'Deletion succeeded, but the content list could not be refreshed.',
     loading: 'Loading content ...',
+    refreshing: 'Refreshing content …',
     loadError: 'Content could not be loaded.',
     saveError: 'Content could not be saved.',
     actionsDisabled:

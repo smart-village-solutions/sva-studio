@@ -8,10 +8,8 @@ import { errorJson, isResponse, json } from './content-route-core.js';
 import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
 import { SvaMainserverError } from './errors.js';
 import { parseMainserverListQuery } from './list-pagination.js';
-import {
-  resolveMainserverResourceAccess,
-  resolveMainserverResourceActor,
-} from './mutation-principal.js';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
+import { resolveMainserverResourceAccess } from './mutation-principal.js';
 import { PROJECTS_CONTENT_TYPE } from './projects-contract.js';
 import { mapProjectRead } from './projects-create-mapping.js';
 import { listAllActiveProjectItems } from './projects-listing.js';
@@ -112,12 +110,12 @@ export const detailProject = async (
   }
   const actor = await authorizeProjectOrResponse(ctx, 'projects.read', resource, explicitPrincipal);
   if (isResponse(actor)) return actor;
-  const resourceActor = await resolveMainserverResourceActor({
+  const resourceActor = await resolveMainserverResourceActorOrResponse({
     request,
     ctx,
     authorizedActor: actor,
   });
-  if (explicitPrincipal && !resourceActor) return errorJson(403, 'forbidden', 'forbidden');
+  if (isResponse(resourceActor)) return resourceActor;
   const context = await loadProjectContext(resourceActor ?? actor, contentId, localContext);
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   const access = resourceActor
@@ -136,6 +134,7 @@ export const detailProject = async (
         contentType: PROJECTS_CONTENT_TYPE,
         item: context.item,
         forceExactScopeActions: ['projects.read'],
+        requiredAction: 'projects.read',
       })
     : {};
   if (resourceActor && !access['projects.read']) return errorJson(403, 'forbidden', 'forbidden');

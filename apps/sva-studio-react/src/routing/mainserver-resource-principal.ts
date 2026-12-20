@@ -3,6 +3,7 @@ import {
   createMainserverReadHeaders,
   MainserverApiError,
   requestMainserverJson,
+  type MainserverActingPrincipalType,
 } from '@sva/plugin-sdk';
 import {
   isSvaMainserverOwnershipContentType,
@@ -127,14 +128,65 @@ const loadProjectedPrincipal = async (contentId: string, contentType: string) =>
   }
 };
 
-const resolveJobsReadOption = (
+const resolveUnprojectedReadOptions = (
   contentType: string,
   control: MainserverPrincipalControlModel | undefined,
   requestedPrincipal: unknown
-) =>
-  contentType === 'jobs.job' && control?.kind === 'selectable'
-    ? control.options.find((option) => option.value === requestedPrincipal)
-    : undefined;
+) => {
+  if (control?.kind !== 'selectable') return [undefined, undefined] as const;
+  const jobsOption =
+    contentType === 'jobs.job'
+      ? control.options.find((option) => option.value === requestedPrincipal)
+      : undefined;
+  if (jobsOption) return [jobsOption, undefined] as const;
+
+  const preferred = control.options.find((option) => option.value === control.value);
+  const alternate = control.options.find((option) => option.value !== control.value);
+  const alternateReady = alternate && control.readinessByPrincipal?.[alternate.value] === 'ready';
+  return alternateReady && control.readinessByPrincipal?.[control.value] !== 'ready'
+    ? ([alternate, preferred] as const)
+    : ([preferred, alternate] as const);
+};
+
+const retryablePrincipalReadCodes = new Set([
+  'forbidden',
+  'not_found',
+  'http_403',
+  'http_404',
+  'job_not_found',
+  'construction_site_not_found',
+  'organization_mainserver_credentials_missing',
+  'missing_credentials',
+  'partial_credentials',
+  'acting_principal_not_allowed',
+]);
+
+const loadResourceDetail = async (
+  url: string,
+  principal: MainserverActingPrincipalType,
+  alternate: MainserverActingPrincipalType | undefined,
+  isActive: () => boolean
+) => {
+  const read = (principal: MainserverActingPrincipalType) =>
+    requestMainserverJson<{
+      readonly data: Readonly<{
+        dataProvider?: Readonly<{ id?: string; name?: string }> | null;
+      }>;
+    }>({ url, init: { headers: createMainserverReadHeaders(principal) } });
+  try {
+    return { ...(await read(principal)), principal };
+  } catch (error) {
+    if (
+      !alternate ||
+      !isActive() ||
+      !(error instanceof MainserverApiError) ||
+      !retryablePrincipalReadCodes.has(error.code)
+    ) {
+      throw error;
+    }
+    return { ...(await read(alternate)), principal: alternate };
+  }
+};
 
 export const useMainserverResourcePrincipalControl = (
   contentType: string
@@ -150,17 +202,27 @@ export const useMainserverResourcePrincipalControl = (
     editorControl?.kind === 'fixed'
       ? editorControl.label
       : editorControl?.options.find((option) => option.value === editorPrincipal)?.label;
-  const requestedJobsOption = resolveJobsReadOption(contentType, editorControl, requestedPrincipal);
-  const requestedJobsPrincipal = requestedJobsOption?.value;
-  const requestedJobsPrincipalLabel = requestedJobsOption?.label;
+  const [preferredOption, alternateOption] = resolveUnprojectedReadOptions(
+    contentType,
+    editorControl,
+    requestedPrincipal
+  );
+  const readPrincipal = preferredOption?.value ?? editorPrincipal;
+  const readLabel = preferredOption?.label ?? editorPrincipalLabel;
+  const alternatePrincipal = alternateOption?.value;
+  const alternateLabel = alternateOption?.label;
   const editorPrincipalFallback = React.useRef({
     principal: editorPrincipal,
     label: editorPrincipalLabel,
+    readLabel,
+    alternateLabel,
   });
   if (editorPrincipal) {
     editorPrincipalFallback.current = {
       principal: editorPrincipal,
       label: editorPrincipalLabel,
+      readLabel,
+      alternateLabel,
     };
   }
   const [resolution, setResolution] = React.useState<MainserverResourcePrincipalResolution>({
@@ -182,31 +244,32 @@ export const useMainserverResourcePrincipalControl = (
           return;
         }
 
-        const principal = data
-          ? data.credentialSource === 'organization' || data.credentialSource === 'user'
-            ? data.credentialSource
-            : editorPrincipalFallback.current.principal
-          : (requestedJobsPrincipal ?? editorPrincipal);
-        if (principal !== 'organization' && principal !== 'user') {
+        const projectedPrincipal = data?.credentialSource;
+        const preferred =
+          projectedPrincipal ?? readPrincipal ?? (data && editorPrincipalFallback.current.principal);
+        if (preferred !== 'organization' && preferred !== 'user') {
           setResolution({ kind: 'error' });
           return;
         }
 
-        const detail = await requestMainserverJson<{
-          readonly data: Readonly<{
-            dataProvider?: Readonly<{ id?: string; name?: string }> | null;
-          }>;
-        }>({
-          url: resolveMainserverDetailUrl(contentType, contentId),
-          init: { headers: createMainserverReadHeaders(principal) },
-        });
+        const detail = await loadResourceDetail(
+          resolveMainserverDetailUrl(contentType, contentId),
+          preferred,
+          projectedPrincipal ? undefined : alternatePrincipal,
+          () => active
+        );
         if (!active) return;
+        const principal = detail.principal;
         const currentDataProviderName =
           detail.data.dataProvider?.name?.trim() || detail.data.dataProvider?.id?.trim();
         if (!currentDataProviderName) {
           setResolution({ kind: 'error' });
           return;
         }
+        const principalLabel =
+          principal === alternatePrincipal
+            ? editorPrincipalFallback.current.alternateLabel
+            : editorPrincipalFallback.current.readLabel;
 
         setResolution({
           kind: 'ready',
@@ -214,8 +277,8 @@ export const useMainserverResourcePrincipalControl = (
             kind: 'fixed',
             value: principal,
             label:
-              data?.sourceDataProviderName?.trim() ||
-              (!data && requestedJobsPrincipalLabel) ||
+              (projectedPrincipal && data?.sourceDataProviderName?.trim()) ||
+              principalLabel ||
               editorPrincipalFallback.current.label ||
               t(
                 principal === 'organization'
@@ -241,8 +304,8 @@ export const useMainserverResourcePrincipalControl = (
     contentId,
     contentType,
     editorPrincipal,
-    requestedJobsPrincipal,
-    requestedJobsPrincipalLabel,
+    readPrincipal,
+    alternatePrincipal,
   ]);
 
   return resolution;

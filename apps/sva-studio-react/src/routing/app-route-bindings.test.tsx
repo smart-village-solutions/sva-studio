@@ -1622,6 +1622,65 @@ describe('appRouteBindings', () => {
     }
   );
 
+  it.each([
+    ['not_found', 200, true],
+    ['not_found', 404, true],
+    ['organization_mainserver_credentials_missing', 404, true],
+    ['forbidden', 404, true],
+    ['database_unavailable', 404, false],
+    ['forbidden', 403, false],
+  ] as const)(
+    'tries personal credentials only for principal-specific detail failures (%s, IAM %s)',
+    async (code, iamStatus, retries) => {
+      routeState.params = { id: '4711' };
+      routeState.organizationContext = {
+        activeOrganizationId: 'org-1',
+        organizations: [
+          {
+            organizationId: 'org-1',
+            organizationKey: 'org-1',
+            displayName: 'Gemeinde',
+            organizationType: 'municipality',
+            contentAuthorPolicy: 'org_or_personal',
+            isActive: true,
+            isDefaultContext: true,
+          },
+        ],
+      };
+      const { IamHttpError } = await import('../lib/iam-http-client');
+      const { MainserverApiError } = await import('@sva/plugin-sdk');
+      if (iamStatus === 200) {
+        routeState.getContent.mockResolvedValue({ data: { id: '4711' } });
+      } else {
+        routeState.getContent.mockRejectedValue(
+          new IamHttpError({
+            status: iamStatus,
+            code: iamStatus === 404 ? 'not_found' : 'forbidden',
+            message: 'Test',
+          })
+        );
+      }
+      routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError(code));
+      const { appRouteBindings } = await import('./app-route-bindings');
+      render(<appRouteBindings.poiDetail />);
+
+      if (retries) {
+        expect((await screen.findByTestId('poi-edit-page')).getAttribute('data-principal-value')).toBe(
+          'user'
+        );
+        expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(2, {
+          url: '/api/v1/mainserver/poi/4711',
+          init: { headers: createMainserverReadHeaders('user') },
+        });
+      } else {
+        expect((await screen.findByRole('alert')).textContent).toContain(
+          'Resource principal unavailable'
+        );
+        expect(routeState.requestMainserverJson).toHaveBeenCalledTimes(iamStatus === 404 ? 1 : 0);
+      }
+    }
+  );
+
   it('uses the personal Jobs list link while the active organization is the editor default', async () => {
     routeState.params = { id: '909' };
     routeState.search = { principal: 'user' };

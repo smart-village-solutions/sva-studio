@@ -77,15 +77,9 @@ const updateProject = async (
   if (isResponse(authorizedActor)) return authorizedActor;
   const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
   if (isResponse(actor)) return actor;
-  const context = await loadProjectContext(
-    {
-      instanceId,
-      keycloakSubject: actor.keycloakSubject,
-      ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
-    },
-    contentId,
-    localContext
-  );
+  const { keycloakSubject, activeOrganizationId } = actor;
+  const connection = { instanceId, keycloakSubject, activeOrganizationId };
+  const context = await loadProjectContext(connection, contentId, localContext);
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   const project = await parseProjectInput(request);
   if (isResponse(project)) return project;
@@ -217,15 +211,9 @@ const deleteProject = async (
   if (isResponse(authorizedActor)) return authorizedActor;
   const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
   if (isResponse(actor)) return actor;
-  const context = await loadProjectContext(
-    {
-      instanceId,
-      keycloakSubject: actor.keycloakSubject,
-      ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
-    },
-    contentId,
-    localContext
-  );
+  const { keycloakSubject, activeOrganizationId } = actor;
+  const connection = { instanceId, keycloakSubject, activeOrganizationId };
+  const context = await loadProjectContext(connection, contentId, localContext);
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   try {
     return await withExternalContentMutationLock({

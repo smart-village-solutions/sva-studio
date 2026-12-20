@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
-import { createMainserverReadHeaders } from '@sva/plugin-sdk';
+import { createMainserverReadHeaders, MainserverApiError } from '@sva/plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MainserverPrincipalControl,
@@ -1648,7 +1648,6 @@ describe('appRouteBindings', () => {
         ],
       };
       const { IamHttpError } = await import('../lib/iam-http-client');
-      const { MainserverApiError } = await import('@sva/plugin-sdk');
       if (iamStatus === 200) {
         routeState.getContent.mockResolvedValue({ data: { id: '4711' } });
       } else {

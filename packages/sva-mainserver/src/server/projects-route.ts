@@ -78,10 +78,12 @@ const updateProject = async (
   const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
   if (isResponse(actor)) return actor;
   const context = await loadProjectContext(
-    instanceId,
-    actor.keycloakSubject,
+    {
+      instanceId,
+      keycloakSubject: actor.keycloakSubject,
+      ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
+    },
     contentId,
-    actor.activeOrganizationId,
     localContext
   );
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
@@ -216,10 +218,12 @@ const deleteProject = async (
   const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
   if (isResponse(actor)) return actor;
   const context = await loadProjectContext(
-    instanceId,
-    actor.keycloakSubject,
+    {
+      instanceId,
+      keycloakSubject: actor.keycloakSubject,
+      ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
+    },
     contentId,
-    actor.activeOrganizationId,
     localContext
   );
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');

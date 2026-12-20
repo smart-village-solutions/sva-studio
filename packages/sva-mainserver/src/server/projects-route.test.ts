@@ -362,7 +362,7 @@ describe('projects route', () => {
     );
 
     expect(response?.status).toBe(200);
-    expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledTimes(6);
+    expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledTimes(7);
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
       expect.objectContaining({ contentId })
     );
@@ -372,6 +372,7 @@ describe('projects route', () => {
     await expect(response?.json()).resolves.toMatchObject({
       meta: {
         access: {
+          'projects.read': true,
           'projects.update': true,
           'projects.delete': true,
           'content.publish': true,
@@ -956,6 +957,48 @@ describe('projects route', () => {
     );
     expect(forbidden?.status).toBe(403);
   });
+
+  it.each([true, false])(
+    'checks projects.read against the current DataProvider without a local core (%s)',
+    async (allowed) => {
+      prepareDefaults();
+      state.getGenericItem.mockResolvedValue({
+        ...genericItem,
+        dataProvider: { id: 'dp-current', name: 'Current provider' },
+      });
+      state.authorizeMainserverDataProviderAccess.mockImplementation(async ({ action }) => ({
+        allowed: action === 'projects.read' ? allowed : true,
+        authorizationMode: 'exact',
+      }));
+
+      const response = await dispatchSvaMainserverProjectsRequest(
+        request('/api/v1/mainserver/projects/external-1', {
+          headers: { 'X-SVA-Acting-Principal-Type': 'organization' },
+        })
+      );
+
+      expect(state.getGenericItem).toHaveBeenCalledWith(
+        expect.objectContaining({ actingPrincipalType: 'organization', genericItemId: 'external-1' })
+      );
+      expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'projects.read',
+          dataProviderId: 'dp-current',
+          forceExactScopeAuthorization: true,
+        })
+      );
+      expect(response?.status).toBe(allowed ? 200 : 403);
+      const body = await response?.json();
+      if (allowed) {
+        expect(body).toMatchObject({
+          data: { id: 'external-1' },
+          meta: { access: { 'projects.read': true } },
+        });
+      } else {
+        expect(body).not.toHaveProperty('data');
+      }
+    }
+  );
 
   it('rejects non-project provider records but reads incomplete existing projects', async () => {
     prepareDefaults();

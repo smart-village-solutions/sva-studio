@@ -5,6 +5,7 @@ import {
 import { createSdkLogger } from '@sva/server-runtime';
 
 import { errorJson, isResponse, json } from './content-route-core.js';
+import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
 import { SvaMainserverError } from './errors.js';
 import { parseMainserverListQuery } from './list-pagination.js';
 import {
@@ -99,34 +100,31 @@ export const detailProject = async (
   const instanceId = ctx.user.instanceId;
   if (!instanceId) return errorJson(400, 'missing_instance', 'Instanzkontext fehlt.');
   const localContext = await loadProjectLocalContext(instanceId, contentId);
-  const actorInfo = await projectActorInfoOrResponse(request, ctx);
-  if (isResponse(actorInfo)) return actorInfo;
-  const actor = await authorizeProjectOrResponse(
-    ctx,
-    'projects.read',
-    projectAuthorizationResource(contentId, localContext.core, {
+  const explicitPrincipal = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+  let resource: ReturnType<typeof projectAuthorizationResource> = { contentId };
+  if (!explicitPrincipal) {
+    const actorInfo = await projectActorInfoOrResponse(request, ctx);
+    if (isResponse(actorInfo)) return actorInfo;
+    resource = projectAuthorizationResource(contentId, localContext.core, {
       ...(ctx.activeOrganizationId ? { activeOrganizationId: ctx.activeOrganizationId } : {}),
       actorAccountId: actorInfo.actorAccountId,
-    })
-  );
+    });
+  }
+  const actor = await authorizeProjectOrResponse(ctx, 'projects.read', resource, explicitPrincipal);
   if (isResponse(actor)) return actor;
-  const context = await loadProjectContext(
-    instanceId,
-    ctx.user.id,
-    contentId,
-    actor.activeOrganizationId,
-    localContext
-  );
-  if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   const resourceActor = await resolveMainserverResourceActor({
     request,
     ctx,
     authorizedActor: actor,
   });
+  if (explicitPrincipal && !resourceActor) return errorJson(403, 'forbidden', 'forbidden');
+  const context = await loadProjectContext(resourceActor ?? actor, contentId, localContext);
+  if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   const access = resourceActor
     ? await resolveMainserverResourceAccess({
         actor: resourceActor,
         actions: [
+          'projects.read',
           'projects.update',
           'projects.delete',
           'content.publish',
@@ -137,8 +135,10 @@ export const detailProject = async (
         contentId,
         contentType: PROJECTS_CONTENT_TYPE,
         item: context.item,
+        forceExactScopeActions: ['projects.read'],
       })
     : {};
+  if (resourceActor && !access['projects.read']) return errorJson(403, 'forbidden', 'forbidden');
   const project = mapProjectRead(context.item);
   const data = { ...project, id: context.reference?.contentId ?? project.id };
   return json(resourceActor ? { data, meta: { access } } : { data });

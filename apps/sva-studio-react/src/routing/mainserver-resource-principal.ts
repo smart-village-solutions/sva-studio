@@ -119,13 +119,8 @@ const loadProjectedPrincipal = async (contentId: string, contentType: string) =>
   try {
     return (await getContent(contentId, { contentType })).data;
   } catch (error) {
-    if (
-      contentType === 'jobs.job' &&
-      error instanceof IamHttpError &&
-      error.status === 404 &&
-      error.code === 'not_found'
-    ) {
-      // The Jobs detail endpoint authorizes the live record independently of the projection.
+    if (error instanceof IamHttpError && error.status === 404 && error.code === 'not_found') {
+      // The typed detail endpoint authorizes the current resource independently of the projection.
       return undefined;
     }
     throw error;
@@ -156,10 +151,8 @@ export const useMainserverResourcePrincipalControl = (
       ? editorControl.label
       : editorControl?.options.find((option) => option.value === editorPrincipal)?.label;
   const requestedJobsOption = resolveJobsReadOption(contentType, editorControl, requestedPrincipal);
-  const jobsPrincipal =
-    contentType === 'jobs.job' ? requestedJobsOption?.value ?? editorPrincipal : undefined;
-  const jobsPrincipalLabel =
-    contentType === 'jobs.job' ? requestedJobsOption?.label ?? editorPrincipalLabel : undefined;
+  const requestedJobsPrincipal = requestedJobsOption?.value;
+  const requestedJobsPrincipalLabel = requestedJobsOption?.label;
   const editorPrincipalFallback = React.useRef({
     principal: editorPrincipal,
     label: editorPrincipalLabel,
@@ -193,7 +186,7 @@ export const useMainserverResourcePrincipalControl = (
           ? data.credentialSource === 'organization' || data.credentialSource === 'user'
             ? data.credentialSource
             : editorPrincipalFallback.current.principal
-          : jobsPrincipal;
+          : (requestedJobsPrincipal ?? editorPrincipal);
         if (principal !== 'organization' && principal !== 'user') {
           setResolution({ kind: 'error' });
           return;
@@ -222,7 +215,8 @@ export const useMainserverResourcePrincipalControl = (
             value: principal,
             label:
               data?.sourceDataProviderName?.trim() ||
-              (data ? editorPrincipalFallback.current.label : jobsPrincipalLabel) ||
+              (!data && requestedJobsPrincipalLabel) ||
+              editorPrincipalFallback.current.label ||
               t(
                 principal === 'organization'
                   ? 'content.principal.organization'
@@ -243,7 +237,13 @@ export const useMainserverResourcePrincipalControl = (
     return () => {
       active = false;
     };
-  }, [contentId, contentType, editorPrincipal, jobsPrincipal, jobsPrincipalLabel]);
+  }, [
+    contentId,
+    contentType,
+    editorPrincipal,
+    requestedJobsPrincipal,
+    requestedJobsPrincipalLabel,
+  ]);
 
   return resolution;
 };

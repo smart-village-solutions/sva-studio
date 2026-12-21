@@ -122,11 +122,6 @@ const BulkAssignmentFields = ({
         </StudioField>
       </StudioFieldGroup>
       <SelectedLocationsSummary locations={selectedLocations} />
-      {form.coverageAssignment && tours.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {pt('masterData.locationsWorkspace.coverage.noMatchingTours')}
-        </p>
-      ) : null}
     </div>
   );
 };
@@ -148,8 +143,6 @@ export const BulkLocationAssignmentsDialog = ({
   const submitLabel = saving
     ? pt('masterData.collectionLocations.bulk.actions.saving')
     : pt('masterData.collectionLocations.bulk.actions.assign');
-  const missingCoverageTour =
-    Boolean(form.coverageAssignment) && !tours.some(({ id }) => id === form.tourId);
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !saving && onOpenChange(nextOpen)}>
@@ -190,7 +183,7 @@ export const BulkLocationAssignmentsDialog = ({
             <WastePendingSaveButton
               type="submit"
               saving={saving}
-              disabled={selectedLocationCount === 0 || missingCoverageTour}
+              disabled={selectedLocationCount === 0}
               label={submitLabel}
             />
           </DialogFooter>

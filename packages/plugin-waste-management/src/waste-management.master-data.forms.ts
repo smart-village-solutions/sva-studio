@@ -33,7 +33,6 @@ import {
   createId,
   normalizeLocalizedTextRecord,
 } from './waste-management.master-data.form-helpers.js';
-import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
 
 export type FractionFormState = {
   readonly id: string;
@@ -76,7 +75,6 @@ export type CollectionLocationFormState = {
 
 export type LocationTourLinkBulkFormState = {
   readonly tourId: string;
-  readonly coverageAssignment?: CoverageAssignment;
 };
 const normalizeFractionShortLabel = (value: string): string => value.trim().toUpperCase();
 

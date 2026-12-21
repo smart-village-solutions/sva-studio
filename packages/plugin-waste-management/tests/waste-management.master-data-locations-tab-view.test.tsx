@@ -28,14 +28,15 @@ vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
 vi.mock('../src/waste-management.master-data-locations-workspace.paged.js', () => ({
   WasteMasterDataPagedLocationsTable: ({
     tools,
-    toolContent,
+    coverageView,
   }: {
     tools: React.ReactNode;
-    toolContent: React.ReactNode;
+    coverageView?: { rows: React.ReactNode; toolbar: React.ReactNode };
   }) => (
     <div>
       {tools}
-      {toolContent}location-table
+      {coverageView?.toolbar}
+      <table>{coverageView?.rows}</table>
     </div>
   ),
 }));
@@ -79,7 +80,12 @@ const location = {
   updatedAt: timestamp,
 };
 const controller = {
-  overview: { collectionLocations: [location], locationTourLinks: [], fractions: [] },
+  overview: {
+    collectionLocations: [location],
+    locationTourLinks: [],
+    fractions: [],
+    cities: [{ id: 'city-1', name: 'Test city' }],
+  },
   locationCoverageFractions: [
     {
       id: 'paper',
@@ -131,9 +137,7 @@ describe('location coverage edit navigation', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.edit' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Test city' }));
     search = navigate.mock.lastCall?.[0].search;
     rerender(<WasteMasterDataLocationsTabView controller={controller} search={search} />);
     expect(screen.getByText('Paper 2027-01-01 2027-12-31')).toBeTruthy();
@@ -161,13 +165,7 @@ describe('location coverage edit navigation', () => {
     expect(
       screen.getByLabelText('masterData.locationsWorkspace.coverage.includeDrafts')
     ).toHaveProperty('checked', false);
-    // Results are invalidated when the suspended effects resume; the saved criteria can be reused.
-    fireEvent.click(
-      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.check' })
-    );
-    expect(
-      screen.getByRole('button', { name: 'masterData.locationsWorkspace.coverage.edit' })
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Test city' })).toBeTruthy();
     expect(search).toMatchObject({
       q: 'Test',
       regionId: 'region-1',

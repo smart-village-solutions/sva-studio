@@ -7,7 +7,6 @@ import {
   BulkLocationAssignmentsDialog,
   CollectionLocationDialog,
 } from './waste-management.master-data-location-dialogs.js';
-import { filterCoverageAssignmentTours } from './waste-management.location-fraction-coverage.js';
 
 type Controller = ReturnType<typeof useWasteMasterDataViewModel>;
 
@@ -16,24 +15,6 @@ export const WasteMasterDataLocationDialogs = ({
 }: {
   readonly controller: Controller;
 }) => {
-  const coverage = controller.bulkAssignmentsForm.coverageAssignment;
-  const tours = coverage
-    ? filterCoverageAssignmentTours(
-        controller.availableTours,
-        controller.overview?.locationTourLinks ?? [],
-        coverage
-      )
-    : controller.availableTours;
-  const locationsById = new Map(
-    controller.overview?.collectionLocations.map((location) => [location.id, location])
-  );
-  const selectedLocations = coverage
-    ? coverage.issues.flatMap(({ locationId }) => {
-        const location = locationsById.get(locationId);
-        return location ? [{ id: locationId, label: controller.getLocationLabel(location) }] : [];
-      })
-    : controller.selectedLocations;
-
   return (
     <>
       <CollectionLocationDialog
@@ -61,9 +42,9 @@ export const WasteMasterDataLocationDialogs = ({
       <BulkLocationAssignmentsDialog
         open={controller.bulkAssignmentsDialogOpen}
         form={controller.bulkAssignmentsForm}
-        selectedLocationCount={coverage?.issues.length ?? controller.selectedLocationIds.length}
-        selectedLocations={selectedLocations}
-        tours={tours}
+        selectedLocationCount={controller.selectedLocationIds.length}
+        selectedLocations={controller.selectedLocations}
+        tours={controller.availableTours}
         saving={controller.saving}
         message={controller.bulkAssignmentsDialogOpen ? controller.message : null}
         onOpenChange={(open) => {

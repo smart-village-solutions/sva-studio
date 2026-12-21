@@ -1,4 +1,9 @@
-import { isValidWasteIsoDateOnly } from '@sva/waste-management-contracts';
+import {
+  applyWasteHolidayRuleToDate,
+  isValidWasteIsoDateOnly,
+  isWasteDateAffectedByHolidayRule,
+  type WasteHolidayShiftRule,
+} from '@sva/waste-management-contracts';
 import type { TourCalendarIssue } from './waste-management.tours.presentation.calendar.js';
 
 import type { WasteManagementSchedulingOverview } from './waste-management.api.js';
@@ -29,90 +34,6 @@ export const normalizeDateOnly = (value: string): string => {
   return Number.isNaN(parsed.getTime()) ? value : (formatDateOnlyParts(parsed) ?? value);
 };
 
-type HolidayRuleDirection = 'advance' | 'postpone';
-type HolidayRuleCoverage = 'single_pickup' | 'rest_of_week';
-
-const addDays = (value: string, days: number): string | undefined => {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) {
-    return undefined;
-  }
-  parsed.setUTCDate(parsed.getUTCDate() + days);
-  return parsed.toISOString().slice(0, 10);
-};
-
-const addDaysWithWeekendClampForAdvance = (value: string, days: number): string | undefined => {
-  const shifted = addDays(value, days);
-  if (!shifted || days >= 0) {
-    return shifted;
-  }
-
-  const parsed = new Date(`${shifted}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) {
-    return shifted;
-  }
-
-  return parsed.getUTCDay() === 0 ? addDays(shifted, -1) : shifted;
-};
-
-const getWeekStartIso = (value: string): string | undefined => {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) {
-    return undefined;
-  }
-  const weekday = parsed.getUTCDay();
-  const mondayShift = weekday === 0 ? -6 : 1 - weekday;
-  parsed.setUTCDate(parsed.getUTCDate() + mondayShift);
-  return parsed.toISOString().slice(0, 10);
-};
-
-export const isDateAffectedByHolidayRule = (
-  date: string,
-  rule: Readonly<{
-    readonly triggerDate: string;
-    readonly direction: HolidayRuleDirection;
-    readonly coverage: HolidayRuleCoverage;
-  }>
-): boolean => {
-  if (rule.coverage === 'single_pickup') {
-    return date === rule.triggerDate;
-  }
-
-  if (getWeekStartIso(date) !== getWeekStartIso(rule.triggerDate)) {
-    return false;
-  }
-
-  const parsedDate = new Date(`${date}T00:00:00Z`);
-  const parsedTrigger = new Date(`${rule.triggerDate}T00:00:00Z`);
-  if (Number.isNaN(parsedDate.getTime()) || Number.isNaN(parsedTrigger.getTime())) {
-    return false;
-  }
-
-  const dateWeekday = parsedDate.getUTCDay();
-  const triggerWeekday = parsedTrigger.getUTCDay();
-
-  return rule.direction === 'postpone'
-    ? dateWeekday >= triggerWeekday
-    : dateWeekday <= triggerWeekday;
-};
-
-export const applyHolidayRule = (
-  date: string,
-  rule: Readonly<{
-    readonly triggerDate: string;
-    readonly direction: HolidayRuleDirection;
-    readonly coverage: HolidayRuleCoverage;
-  }>
-): string => {
-  if (!isDateAffectedByHolidayRule(date, rule)) {
-    return date;
-  }
-
-  return rule.direction === 'advance'
-    ? (addDaysWithWeekendClampForAdvance(date, -1) ?? date)
-    : (addDays(date, 1) ?? date);
-};
-
 export const resolveHolidayRulesForYear = (
   scheduling: WasteManagementSchedulingOverview,
   year: number
@@ -128,14 +49,8 @@ export const resolveHolidayRulesForYear = (
       coverage: rule.scope === 'full-week' ? 'rest_of_week' : 'single_pickup',
     }))
     .filter(
-      (
-        rule
-      ): rule is {
-        readonly triggerDate: string;
-        readonly holidayName: string;
-        readonly direction: HolidayRuleDirection;
-        readonly coverage: HolidayRuleCoverage;
-      } => rule.direction !== null
+      (rule): rule is WasteHolidayShiftRule & { readonly holidayName: string } =>
+        rule.direction !== null
     );
 
 // Only warn when an actually calculated date proves that incomplete configuration matters.
@@ -153,7 +68,7 @@ const recordIncompleteHolidayRules = (
     const directions = rule.strategy ? [rule.strategy] : (['advance', 'postpone'] as const);
     if (
       directions.some((direction) =>
-        isDateAffectedByHolidayRule(date, { triggerDate, coverage, direction })
+        isWasteDateAffectedByHolidayRule(date, { triggerDate, coverage, direction })
       )
     ) {
       issues.add('incompleteHolidayRule');
@@ -171,7 +86,7 @@ export const applyTourHolidayRules = (
   recordIncompleteHolidayRules(initialDate, scheduling, issues);
   const date = rules.reduce((currentDate, rule) => {
     recordIncompleteHolidayRules(currentDate, scheduling, issues);
-    const nextDate = applyHolidayRule(currentDate, rule);
+    const nextDate = applyWasteHolidayRuleToDate(currentDate, rule);
     if (nextDate !== currentDate) holidayNames.push(rule.holidayName);
     return nextDate;
   }, initialDate);

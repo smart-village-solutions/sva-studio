@@ -5,9 +5,8 @@ import {
   type WasteHolidayRuleRecord,
 } from '@sva/waste-management-contracts';
 import {
-  applyHolidayRule,
-  type HolidayRuleDirection,
-  type HolidayRuleCoverage,
+  applyResolvedPublicWasteHolidayRules,
+  resolvePublicWasteHolidayRules,
 } from './public-waste-calendar-holiday-rules.js';
 export { applyPublicWasteHolidayRulesToDate } from './public-waste-calendar-holiday-rules.js';
 
@@ -167,27 +166,7 @@ export const calculatePublicWasteCalendarEntries = (
   const windowStart = startOfPreviousYearUtc(normalizedReferenceDate);
   const windowEnd = addYearsUtc(normalizedReferenceDate, 1);
   const entries = new Map<string, PublicWasteCalendarEntry>();
-  const holidayRules = (input.holidayRules ?? [])
-    .map((rule) => ({
-      triggerDate: normalizeDateOnly(rule.holidayDate),
-      direction:
-        rule.strategy === 'advance' ? 'advance' : rule.strategy === 'postpone' ? 'postpone' : null,
-      coverage:
-        rule.scope === 'full-week'
-          ? 'rest_of_week'
-          : rule.scope === 'holiday-only'
-            ? 'single_pickup'
-            : null,
-    }))
-    .filter(
-      (
-        rule
-      ): rule is {
-        readonly triggerDate: string;
-        readonly direction: HolidayRuleDirection;
-        readonly coverage: HolidayRuleCoverage;
-      } => Boolean(rule.triggerDate) && rule.direction !== null && rule.coverage !== null
-    );
+  const holidayRules = resolvePublicWasteHolidayRules(input.holidayRules ?? []);
 
   const cancellations = indexWasteTourPickupCancellations(input.tourDateShifts);
   for (const linkedTour of input.linkedTours) {
@@ -215,10 +194,9 @@ export const calculatePublicWasteCalendarEntries = (
       const globalShift = globalShiftMap.get(occurrence.date);
       const manuallyShiftedDate =
         tourShift?.actualDate ?? globalShift?.actualDate ?? occurrence.date;
-      const shiftedDate = (applyGlobalRules ? holidayRules : []).reduce(
-        (currentDate, rule) => applyHolidayRule(currentDate, rule),
-        manuallyShiftedDate
-      );
+      const shiftedDate = applyGlobalRules
+        ? applyResolvedPublicWasteHolidayRules(manuallyShiftedDate, holidayRules)
+        : manuallyShiftedDate;
       const note = tourShift?.description ?? globalShift?.description ?? occurrence.note;
 
       if (!isDateWithinRange(shiftedDate, windowStart, windowEnd)) {

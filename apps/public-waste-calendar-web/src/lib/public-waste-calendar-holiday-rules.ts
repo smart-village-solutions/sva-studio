@@ -1,100 +1,14 @@
-import type { WasteHolidayRuleRecord } from '@sva/waste-management-contracts';
 import {
-  formatDateOnlyUtc,
-  normalizeDateOnly,
-  parseDateOnlyUtc,
-} from './public-waste-date-utils.js';
+  applyWasteHolidayRuleToDate,
+  type WasteHolidayRuleRecord,
+  type WasteHolidayShiftRule,
+} from '@sva/waste-management-contracts';
+import { normalizeDateOnly } from './public-waste-date-utils.js';
 
-export type HolidayRuleDirection = 'advance' | 'postpone';
-export type HolidayRuleCoverage = 'single_pickup' | 'rest_of_week';
-
-const addDays = (value: string, days: number): string | undefined => {
-  const parsed = parseDateOnlyUtc(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return undefined;
-  }
-
-  parsed.setUTCDate(parsed.getUTCDate() + days);
-  return formatDateOnlyUtc(parsed);
-};
-
-const addDaysWithWeekendClampForAdvance = (value: string, days: number): string | undefined => {
-  const shifted = addDays(value, days);
-  if (!shifted || days >= 0) {
-    return shifted;
-  }
-
-  const parsed = parseDateOnlyUtc(shifted);
-  if (Number.isNaN(parsed.getTime())) {
-    return shifted;
-  }
-
-  return parsed.getUTCDay() === 0 ? addDays(shifted, -1) : shifted;
-};
-
-const getWeekStartIso = (value: string): string | undefined => {
-  const parsed = parseDateOnlyUtc(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return undefined;
-  }
-
-  const weekday = parsed.getUTCDay();
-  const mondayShift = weekday === 0 ? -6 : 1 - weekday;
-  parsed.setUTCDate(parsed.getUTCDate() + mondayShift);
-  return formatDateOnlyUtc(parsed);
-};
-
-const isDateAffectedByHolidayRule = (
-  date: string,
-  rule: Readonly<{
-    readonly triggerDate: string;
-    readonly direction: HolidayRuleDirection;
-    readonly coverage: HolidayRuleCoverage;
-  }>
-): boolean => {
-  if (rule.coverage === 'single_pickup') {
-    return date === rule.triggerDate;
-  }
-
-  if (getWeekStartIso(date) !== getWeekStartIso(rule.triggerDate)) {
-    return false;
-  }
-
-  const parsedDate = parseDateOnlyUtc(date);
-  const parsedTrigger = parseDateOnlyUtc(rule.triggerDate);
-  if (Number.isNaN(parsedDate.getTime()) || Number.isNaN(parsedTrigger.getTime())) {
-    return false;
-  }
-
-  const dateWeekday = parsedDate.getUTCDay();
-  const triggerWeekday = parsedTrigger.getUTCDay();
-
-  return rule.direction === 'postpone'
-    ? dateWeekday >= triggerWeekday
-    : dateWeekday <= triggerWeekday;
-};
-
-export const applyHolidayRule = (
-  date: string,
-  rule: Readonly<{
-    readonly triggerDate: string;
-    readonly direction: HolidayRuleDirection;
-    readonly coverage: HolidayRuleCoverage;
-  }>
-): string => {
-  if (!isDateAffectedByHolidayRule(date, rule)) {
-    return date;
-  }
-
-  return rule.direction === 'advance'
-    ? (addDaysWithWeekendClampForAdvance(date, -1) ?? date)
-    : (addDays(date, 1) ?? date);
-};
-
-export const applyPublicWasteHolidayRulesToDate = (
-  date: string,
+/** Keeps only fully configured rules, in their stored order. */
+export const resolvePublicWasteHolidayRules = (
   holidayRules: readonly WasteHolidayRuleRecord[]
-): string =>
+): readonly WasteHolidayShiftRule[] =>
   holidayRules
     .map((rule) => ({
       triggerDate: normalizeDateOnly(rule.holidayDate),
@@ -107,13 +21,18 @@ export const applyPublicWasteHolidayRulesToDate = (
             ? 'single_pickup'
             : null,
     }))
-    .filter(
-      (
-        rule
-      ): rule is {
-        readonly triggerDate: string;
-        readonly direction: HolidayRuleDirection;
-        readonly coverage: HolidayRuleCoverage;
-      } => Boolean(rule.triggerDate && rule.direction && rule.coverage)
-    )
-    .reduce((currentDate, rule) => applyHolidayRule(currentDate, rule), date);
+    .filter((rule): rule is WasteHolidayShiftRule =>
+      Boolean(rule.triggerDate && rule.direction && rule.coverage)
+    );
+
+export const applyResolvedPublicWasteHolidayRules = (
+  date: string,
+  holidayRules: readonly WasteHolidayShiftRule[]
+): string =>
+  holidayRules.reduce((currentDate, rule) => applyWasteHolidayRuleToDate(currentDate, rule), date);
+
+export const applyPublicWasteHolidayRulesToDate = (
+  date: string,
+  holidayRules: readonly WasteHolidayRuleRecord[]
+): string =>
+  applyResolvedPublicWasteHolidayRules(date, resolvePublicWasteHolidayRules(holidayRules));

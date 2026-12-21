@@ -1,0 +1,10 @@
+{
+  "prNumber": 2597,
+  "body": "Die Tourvorschau im Studio und der öffentliche Abfallkalender berechnen Feiertagsverschiebungen mit derselben Logik. Die angezeigten Termine bleiben unverändert.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.9",
+      "body": "Die Feiertagsverschiebung in der Tourvorschau nutzt dieselbe Berechnung wie der öffentliche Abfallkalender. Die angezeigten Termine bleiben unverändert."
+    }
+  }
+}

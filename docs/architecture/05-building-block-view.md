@@ -191,7 +191,7 @@ Modulen der jeweiligen Bausteine.
 
 12. Plugin Waste Management (`packages/plugin-waste-management`)
 
-- `@sva/waste-management-contracts` besitzt die browserfähigen Waste-Verträge und reinen Fachfunktionen einschließlich `wasteTypes`-Static-Content, Importprofilen, Jahreswechselregeln und Kalenderausgabe; der Node-basierte PDF-Renderer liegt im Server-Subpath `./pdf`. Core und Plugin-SDK reichen die Fachverträge nicht weiter
+- `@sva/waste-management-contracts` besitzt die browserfähigen Waste-Verträge und reinen Fachfunktionen einschließlich `wasteTypes`-Static-Content, Importprofilen, Jahreswechselregeln, der Feiertagsverschiebung eines normalisierten Abholdatums (gemeinsam für Studio-Vorschau und öffentlichen Kalender; die Mainserver-Materialisierung mit variablen Verschiebungslängen rechnet noch eigenständig) und Kalenderausgabe; der Node-basierte PDF-Renderer liegt im Server-Subpath `./pdf`. Core und Plugin-SDK reichen die Fachverträge nicht weiter
 - `@sva/waste-management-runtime` besitzt Waste-HTTP-Handler, Jobs, Fachoperationen, Persistenzadapter und Auditprojektionen; `./repositories` hält die Waste-SQL- und Transaktionsgrenze
 - der Plugin-Server-Entry erhält am bestehenden Studio-Snapshot-Ladepunkt nur die benötigten Hostfähigkeiten. Der generische Dispatcher liefert den bereits authentifizierten Actor-, Session- und Organisationskontext; das Plugin importiert keine Auth-Fassade und authentifiziert Anfragen nicht erneut
 - die App bleibt Owner von Authentifizierung, Tenant-/Permission-Entscheidung, CSRF, Audit-Infrastruktur und tenantgebundenem `withInstanceDb`; die Runtime behält fachliche Lifecycle- und Zusatzrechteprüfungen

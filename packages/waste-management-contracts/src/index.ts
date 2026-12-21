@@ -195,6 +195,7 @@ export {
 } from './waste-management-master-data.js';
 export type { EffectiveWasteTourDateShift } from './waste-management-master-data.js';
 export { wasteManagementMasterDataContract } from './waste-management-master-data.js';
+export * from './waste-management/holiday-date-shift.js';
 export { buildWasteCalendarPdfDocument } from './waste-management-output.document.js';
 export type {
   WasteCalendarPdfBrandingImage,

@@ -301,6 +301,33 @@ describe('waste-management.tours.presentation', () => {
     ).toEqual(['2026-01-02', '2026-01-03']);
   });
 
+  it('advances only the holiday pickup for a holiday-only advance rule', () => {
+    expect(
+      calculateTourOccurrencesForYear(
+        {
+          id: 'tour-holiday-advance',
+          recurrence: 'weekly',
+          firstDate: '2026-05-12',
+          endDate: '2026-05-12',
+          customDates: [{ date: '2026-05-14' }],
+        } as never,
+        2026,
+        {
+          tourDateShifts: [],
+          globalDateShifts: [],
+          holidayRules: [
+            {
+              holidayDate: '2026-05-14',
+              holidayName: 'Christi Himmelfahrt',
+              scope: 'holiday-only',
+              strategy: 'advance',
+            },
+          ],
+        } as never
+      )
+    ).toEqual(['2026-05-12', '2026-05-13']);
+  });
+
   it('marks shifted tour occurrences explicitly for calendar rendering', () => {
     expect(
       calculateTourOccurrenceEntriesForYear(

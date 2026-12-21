@@ -23,7 +23,10 @@ import {
   withProjectionSchemaModeRetry,
 } from './iam-content-list-projection-repository.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
-import { getMainserverContentBinding } from './mainserver-content-bindings.js';
+import {
+  getMainserverContentBinding,
+  isMainserverContentType,
+} from './mainserver-content-bindings.js';
 
 /** Translates the payload filters the queried content type declares into SQL conditions. */
 const appendPayloadFilterConditions = (
@@ -84,8 +87,13 @@ const buildProjectionReadVisibilitySql = (
   const enforceExactScopes = readMainserverScopeResolverMode() === 'automatic';
   const perTypeClauses = rules.flatMap((rule) => {
     const allowClauses: string[] = [];
+    const ownerClauses: string[] = [];
     if (rule.allowGlobal) allowClauses.push('TRUE');
-    if (rule.allowCredentialCompatibility) {
+    // Static pages have a separate, credential-scoped collection authorization contract.
+    if (
+      rule.allowCredentialCompatibility &&
+      (!enforceExactScopes || rule.contentType === 'static-pages.page')
+    ) {
       allowClauses.push(
         enforceExactScopes
           ? `(projection.source_system = 'mainserver' AND projection.authorization_mode = 'credential_visible_compatibility')`
@@ -94,11 +102,19 @@ const buildProjectionReadVisibilitySql = (
     }
     if (rule.allowOrganizationIds.length > 0) {
       params.push([...rule.allowOrganizationIds]);
-      allowClauses.push(`projection.owner_organization_id::text = ANY($${params.length}::text[])`);
+      ownerClauses.push(`projection.owner_organization_id::text = ANY($${params.length}::text[])`);
     }
     if (rule.allowOwn && actorAccountId) {
       params.push(actorAccountId);
-      allowClauses.push(`projection.owner_user_id::text = $${params.length}`);
+      ownerClauses.push(`projection.owner_user_id::text = $${params.length}`);
+    }
+    if (ownerClauses.length > 0) {
+      const ownerCondition = ownerClauses.join(' OR ');
+      allowClauses.push(
+        enforceExactScopes && isMainserverContentType(rule.contentType)
+          ? `(projection.authorization_mode = 'exact' AND (${ownerCondition}))`
+          : `(${ownerCondition})`
+      );
     }
     if (allowClauses.length === 0) return [];
 
@@ -130,16 +146,14 @@ const mapProjectionPageWithOwners = async (
         'staticPageOwnershipSourceId' in payload &&
         typeof payload.staticPageOwnershipSourceId === 'string'
       ) {
-        staticPageVariants.push({ id: row.source_entity_id, sourceId: payload.staticPageOwnershipSourceId });
+        staticPageVariants.push({
+          id: row.source_entity_id,
+          sourceId: payload.staticPageOwnershipSourceId,
+        });
       }
     }
   }
-  const names = await loadContentOwnerNames(
-    client,
-    instanceId,
-    contentOwners,
-    staticPageVariants
-  );
+  const names = await loadContentOwnerNames(client, instanceId, contentOwners, staticPageVariants);
   return rows.map((row) => {
     const item = mapProjectionRow(row);
     const ownerDisplayName =

@@ -305,6 +305,7 @@ describe('content projection authorization and blocking', () => {
         owner_subject_id: null,
         owner_user_id: null,
         owner_organization_id: 'org-1',
+        authorization_mode: 'exact',
         content_type: 'news.article',
         title: 'Rathaus',
         published_at: '2026-06-21T09:00:00.000Z',

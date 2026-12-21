@@ -110,7 +110,7 @@ const hasAllowedOrganizationOwner = (
   row: TestProjectionRow,
   allowedOrganizationIds: readonly string[]
 ): boolean => {
-  const effectiveOwnerOrganizationId = row.owner_organization_id ?? row.organization_id;
+  const effectiveOwnerOrganizationId = row.owner_organization_id;
   return (
     effectiveOwnerOrganizationId != null &&
     allowedOrganizationIds.includes(effectiveOwnerOrganizationId)
@@ -129,6 +129,7 @@ const isProjectionRowVisible = (
     visibilityOwnerUserIds: readonly string[];
     allowsCredentialCompatibility: boolean;
     allowsAllMainserverRows: boolean;
+    requiresVerifiedMainserverOwner: boolean;
   }>
 ): boolean => {
   return (
@@ -137,8 +138,11 @@ const isProjectionRowVisible = (
       input.allowsAllMainserverRows,
       input.allowsCredentialCompatibility
     ) ||
-    hasAllowedOrganizationOwner(row, input.allowedOrganizationIds) ||
-    hasAllowedUserOwner(row, input.visibilityOwnerUserIds)
+    ((!input.requiresVerifiedMainserverOwner ||
+      row.source_system !== 'mainserver' ||
+      row.authorization_mode === 'exact') &&
+      (hasAllowedOrganizationOwner(row, input.allowedOrganizationIds) ||
+        hasAllowedUserOwner(row, input.visibilityOwnerUserIds)))
   );
 };
 
@@ -198,6 +202,7 @@ const applyProjectionFilters = (
     "projection.authorization_mode = 'credential_visible_compatibility'"
   );
   const allowsAllMainserverRows = text.includes("(projection.source_system = 'mainserver')");
+  const requiresVerifiedMainserverOwner = text.includes("projection.authorization_mode = 'exact'");
 
   if (allowedOrganizationIds.length > 0 || visibilityOwnerUserIds.length > 0) {
     rows = rows.filter((row) =>
@@ -206,6 +211,7 @@ const applyProjectionFilters = (
         visibilityOwnerUserIds,
         allowsCredentialCompatibility,
         allowsAllMainserverRows,
+        requiresVerifiedMainserverOwner,
       })
     );
   }

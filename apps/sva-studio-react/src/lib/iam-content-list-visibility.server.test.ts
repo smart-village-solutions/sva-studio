@@ -145,6 +145,28 @@ describe('iam content list visibility', () => {
     ).toBe(false);
   });
 
+  it('uses the active organization and personal owner as independent exact read grants', () => {
+    const [rule] = buildProjectionReadVisibilityRules(
+      ['news.article'],
+      [
+        createPermission({
+          action: 'news.read',
+          resourceType: 'news',
+          accessScope: 'organization',
+        }),
+      ],
+      { instanceId: 'de-musterhausen', actorAccountId: 'account-a', activeOrganizationId: 'org-1' }
+    );
+
+    expect(rule).toEqual({
+      contentType: 'news.article',
+      allowGlobal: false,
+      allowOwn: true,
+      allowOrganizationIds: ['org-1'],
+      allowCredentialCompatibility: false,
+    });
+  });
+
   it('uses surveys.read for projected survey rows instead of the generic content.read fallback', () => {
     const [rule] = buildProjectionReadVisibilityRules(
       ['surveys.survey'],

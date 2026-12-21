@@ -1,6 +1,9 @@
-import type { EffectivePermission } from '@sva/iam-core';
+import { evaluateAuthorizeDecision, type EffectivePermission } from '@sva/iam-core';
 
-import { resolveContentReadAction } from './mainserver-content-bindings.js';
+import {
+  isMainserverContentType,
+  resolveContentReadAction,
+} from './mainserver-content-bindings.js';
 
 type ProjectionRowReadView = {
   readonly contentType: string;
@@ -29,9 +32,49 @@ const matchesReadPermission = (permission: EffectivePermission, action: string):
   permission.resourceType === buildReadResourceType(action) &&
   !permission.resourceId;
 
+type ProjectionReadContext = Readonly<{
+  instanceId: string;
+  actorAccountId: string | undefined;
+  activeOrganizationId: string | undefined;
+}>;
+
+const buildExactMainserverReadRule = (
+  contentType: string,
+  action: string,
+  permissions: readonly EffectivePermission[],
+  { instanceId, actorAccountId, activeOrganizationId }: ProjectionReadContext
+): ProjectionReadVisibilityRule => {
+  const canRead = (ownership: { ownerUserId?: string; ownerOrganizationId?: string } = {}) =>
+    evaluateAuthorizeDecision(
+      {
+        instanceId,
+        action,
+        resource: {
+          type: buildReadResourceType(action),
+          organizationId: activeOrganizationId,
+          attributes: { contentType, organizationId: activeOrganizationId, ...ownership },
+        },
+        context: { organizationId: activeOrganizationId, attributes: { actorAccountId } },
+      },
+      permissions
+    ).allowed;
+  const allowGlobal = canRead();
+  return {
+    contentType,
+    allowGlobal,
+    allowOwn: !allowGlobal && Boolean(actorAccountId && canRead({ ownerUserId: actorAccountId })),
+    allowOrganizationIds:
+      !allowGlobal && activeOrganizationId && canRead({ ownerOrganizationId: activeOrganizationId })
+        ? [activeOrganizationId]
+        : [],
+    allowCredentialCompatibility: false,
+  };
+};
+
 export const buildProjectionReadVisibilityRules = (
   contentTypes: readonly string[],
-  permissions: readonly EffectivePermission[]
+  permissions: readonly EffectivePermission[],
+  exactMainserverContext?: ProjectionReadContext
 ): readonly ProjectionReadVisibilityRule[] =>
   contentTypes.map((contentType) => {
     if (contentType === 'static-pages.page') {
@@ -49,6 +92,14 @@ export const buildProjectionReadVisibilityRules = (
     const matchingPermissions = permissions.filter((permission) =>
       matchesReadPermission(permission, action)
     );
+    if (exactMainserverContext && isMainserverContentType(contentType)) {
+      return buildExactMainserverReadRule(
+        contentType,
+        action,
+        matchingPermissions,
+        exactMainserverContext
+      );
+    }
     const hasOwnFallback = (permission: EffectivePermission): boolean =>
       permission.accessScope === 'own' || permission.accessScope === 'organization';
 

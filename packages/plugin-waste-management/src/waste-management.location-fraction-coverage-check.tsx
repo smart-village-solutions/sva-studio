@@ -25,10 +25,11 @@ import {
 } from './waste-management.location-fraction-coverage-check.items.js';
 import { useCoverageCheckForm, useCoverageTablePage } from './use-waste-location-coverage-check.js';
 import type { WasteLocationCoverageDataStatus } from './use-waste-master-data-state.js';
-import type {
-  CoverageAssignment,
-  CoverageSaveOutcome,
-  CoverageTourChoices,
+import {
+  filterPendingCoverageChoices,
+  type CoverageAssignment,
+  type CoverageSaveOutcome,
+  type CoverageTourChoices,
 } from './waste-management.location-fraction-coverage.js';
 import type {
   LocationCoverageTableView,
@@ -95,17 +96,19 @@ const useCoverageChoices = (
   const pt = usePluginTranslation('wasteManagement');
   const [choices, setChoices] = useState<CoverageTourChoices>(() => new Map());
   const [outcome, setOutcome] = useState<CoverageSaveOutcome | null>(null);
-  useEffect(() => {
+  const [choiceContext, setChoiceContext] = useState(props.contextKey);
+  if (choiceContext !== props.contextKey) {
+    setChoiceContext(props.contextKey);
     setChoices(new Map());
     setOutcome(null);
-  }, [props.contextKey]);
+  }
   const links = useMemo(
     () => new Set(props.links.map(({ locationId, tourId }) => `${locationId}:${tourId}`)),
     [props.links]
   );
   const pending = useMemo(
-    () => new Map([...choices].filter(([id, choice]) => !links.has(`${id}:${choice.tourId}`))),
-    [choices, links]
+    () => filterPendingCoverageChoices(choices, links, result?.issues),
+    [choices, links, result]
   );
   useEffect(() => {
     if (pending.size !== choices.size) setChoices(pending);
@@ -129,7 +132,6 @@ const useCoverageChoices = (
     if (!result || !props.contextKey || !props.onSave || props.saving || !pending.size)
       return false;
     const issues = result.issues.filter(({ locationId }) => pending.has(locationId));
-    if (issues.length !== pending.size) return false;
     setOutcome(null);
     const response = await props.onSave({ ...result, issues }, pending, props.contextKey);
     setOutcome(response);

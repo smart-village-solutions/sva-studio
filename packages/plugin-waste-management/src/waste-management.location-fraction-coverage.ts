@@ -31,6 +31,19 @@ export type CoverageTourChoices = ReadonlyMap<
 
 export type CoverageSaveOutcome = 'saved' | 'failed' | 'forbidden';
 
+export const filterPendingCoverageChoices = (
+  choices: CoverageTourChoices,
+  linkedPairs: ReadonlySet<string>,
+  issues?: CoverageAssignment['issues']
+): CoverageTourChoices => {
+  const openLocations = new Set(issues?.map(({ locationId }) => locationId) ?? choices.keys());
+  return new Map(
+    [...choices].filter(([id, choice]) =>
+      openLocations.has(id) && !linkedPairs.has(`${id}:${choice.tourId}`)
+    )
+  );
+};
+
 type CoverageCheckInput = Readonly<{
   locations: readonly WasteCollectionLocationRecord[];
   tours: readonly WasteTourRecord[];

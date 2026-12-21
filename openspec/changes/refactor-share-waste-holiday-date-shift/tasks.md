@@ -9,4 +9,4 @@
 - [x] 1.7 Im öffentlichen Kalender per Unit-Test absichern: manuelle Tour- und globale Verschiebung vor Feiertagsregel, gespeicherte Regelreihenfolge, unvollständige Regeln, Zuordnung von `holiday-only` und `advance`; in Studio die Zuordnung von `holiday-only` und `advance`
 - [x] 1.8 arc42-Bausteinsicht (`05-building-block-view.md`) ergänzen
 - [x] 1.9 Plugin-Version `waste-management` auf 0.0.9 anheben
-- [ ] 1.10 PR-Changelog `docs/changelog/entries/pr-<Nummer>.json` nach dem Öffnen des PR anlegen
+- [x] 1.10 PR-Changelog `docs/changelog/entries/pr-2597.json` anlegen

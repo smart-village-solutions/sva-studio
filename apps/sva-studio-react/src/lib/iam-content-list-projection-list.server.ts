@@ -1,5 +1,8 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
-import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import {
+  readMainserverScopeResolverMode,
+  type AuthenticatedRequestContext,
+} from '@sva/auth-runtime/server';
 
 import {
   createListErrorResponse,
@@ -190,7 +193,14 @@ export const listProjectedContents = async (
   );
   const visibilityRules = buildProjectionReadVisibilityRules(
     loadableAllowedTypes,
-    typeAuthorization.permissions
+    typeAuthorization.permissions,
+    readMainserverScopeResolverMode() === 'automatic'
+      ? {
+          instanceId,
+          actorAccountId: actorAccountResult,
+          activeOrganizationId: ctx.activeOrganizationId,
+        }
+      : undefined
   );
   if (selection && responseSyncStates.some(reachedSelectionLimit)) {
     return createListErrorResponse(

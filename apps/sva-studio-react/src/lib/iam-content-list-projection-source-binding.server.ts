@@ -60,109 +60,42 @@ export const assertProjectionCredentialsReady = async (
   throw Object.assign(new Error('Mainserver-Credentials sind nicht einsatzbereit.'), { code });
 };
 
-type ProjectionBindingState = Readonly<{
-  authorizationMode: 'credential_visible_compatibility' | 'exact';
-  userDataProviderId?: string;
-  organizationDataProviderId?: string;
-  userCredentialFingerprint?: string;
-  organizationCredentialFingerprint?: string;
-}>;
-
-const loadProjectionCredentials = async (target: ContentProjectionSyncTarget) =>
-  Promise.all([
-    readEffectiveSvaMainserverCredentialsWithStatus({
-      instanceId: target.instanceId,
-      keycloakSubject: target.keycloakSubject,
-      activeOrganizationId: target.organizationId,
-      actingPrincipalType: 'user',
-    }),
-    target.organizationId
-      ? readEffectiveSvaMainserverCredentialsWithStatus({
-          instanceId: target.instanceId,
-          keycloakSubject: target.keycloakSubject,
-          activeOrganizationId: target.organizationId,
-          actingPrincipalType: 'organization',
-        })
-      : Promise.resolve(undefined),
-  ]);
-
-type ProjectionCredentials = Awaited<ReturnType<typeof loadProjectionCredentials>>;
-
-const loadProjectionBinding = async (
+const loadProjectionPrincipal = async (
   target: ContentProjectionSyncTarget,
   principalType: 'user' | 'organization',
-  principalId: string | undefined,
-  credentials: ProjectionCredentials[number]
+  principalId: string | undefined
 ) => {
-  if (!principalId || credentials?.status !== 'ok') return undefined;
-  return loadCurrentMainserverDataProviderBinding({
-    instanceId: target.instanceId,
-    principalType,
-    principalId,
-    credentialFingerprint: credentials.credentialFingerprint,
-  });
-};
-
-const readBindingDataProviderId = (
-  binding: Awaited<ReturnType<typeof loadProjectionBinding>>
-): string | undefined => binding?.dataProviderId;
-
-const readCredentialFingerprint = (
-  credentials: ProjectionCredentials[number]
-): string | undefined =>
-  credentials?.status === 'ok' ? credentials.credentialFingerprint : undefined;
-
-const deriveProjectionBindingState = (
-  target: ContentProjectionSyncTarget,
-  credentials: ProjectionCredentials,
-  bindings: Awaited<ReturnType<typeof loadProjectionBinding>>[]
-): ProjectionBindingState => {
-  const [userCredentials, organizationCredentials] = credentials;
-  const [userBinding, organizationBinding] = bindings;
-  const hasRequiredBindings = target.organizationId
-    ? Boolean(userBinding && organizationBinding)
-    : Boolean(userBinding);
-  const authorizationMode =
-    readMainserverScopeResolverMode() === 'automatic' && hasRequiredBindings
-      ? 'exact'
-      : 'credential_visible_compatibility';
-  const bindingMetadata = Object.fromEntries(
-    Object.entries({
-      userDataProviderId: readBindingDataProviderId(userBinding),
-      organizationDataProviderId: readBindingDataProviderId(organizationBinding),
-      userCredentialFingerprint: readCredentialFingerprint(userCredentials),
-      organizationCredentialFingerprint: readCredentialFingerprint(organizationCredentials),
-    }).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-  ) as Omit<ProjectionBindingState, 'authorizationMode'>;
-
-  return {
-    authorizationMode,
-    ...bindingMetadata,
-  };
-};
-
-const resolveProjectionBindingState = async (
-  target: ContentProjectionSyncTarget
-): Promise<ProjectionBindingState> => {
-  if (!target.actorAccountId) {
-    return { authorizationMode: 'credential_visible_compatibility' };
-  }
+  if (!principalId) return undefined;
 
   try {
-    const credentials = await loadProjectionCredentials(target);
-    const bindings = await Promise.all([
-      loadProjectionBinding(target, 'user', target.actorAccountId, credentials[0]),
-      loadProjectionBinding(target, 'organization', target.organizationId, credentials[1]),
-    ]);
-    return deriveProjectionBindingState(target, credentials, bindings);
+    // Ownership evidence for the account is independent of the organization's write policy.
+    const credentials = await readEffectiveSvaMainserverCredentialsWithStatus({
+      instanceId: target.instanceId,
+      keycloakSubject: target.keycloakSubject,
+      actingPrincipalType: principalType,
+      ...(principalType === 'organization' ? { activeOrganizationId: principalId } : {}),
+    });
+    if (credentials.status !== 'ok') return undefined;
+
+    const binding = await loadCurrentMainserverDataProviderBinding({
+      instanceId: target.instanceId,
+      principalType,
+      principalId,
+      credentialFingerprint: credentials.credentialFingerprint,
+    });
+    return {
+      dataProviderId: binding?.dataProviderId,
+      credentialFingerprint: credentials.credentialFingerprint,
+    };
   } catch (error) {
     contentProjectionLogger.warn('mainserver_projection_binding_state_failed', {
       operation: 'mainserver_projection_binding_state',
       instance_id: target.instanceId,
       content_type: target.contentType,
+      principal_type: principalType,
       error_code: error instanceof Error ? error.name : 'unknown_error',
     });
-    return { authorizationMode: 'credential_visible_compatibility' };
+    return undefined;
   }
 };
 
@@ -170,25 +103,28 @@ const enrichProjectionRowsWithBindingState = async (
   target: ContentProjectionSyncTarget,
   page: MainserverProjectionLoadedPage
 ): Promise<MainserverProjectionLoadedPage> => {
-  const state = await resolveProjectionBindingState(target);
+  const [user, organization] = await Promise.all([
+    loadProjectionPrincipal(target, 'user', target.actorAccountId),
+    loadProjectionPrincipal(target, 'organization', target.organizationId),
+  ]);
+  const exact = readMainserverScopeResolverMode() === 'automatic';
   return {
     ...page,
     rows: page.rows.map((row) => {
-      const providerId = row.sourceDataProviderId;
-      const exact = state.authorizationMode === 'exact';
+      const providerId = exact ? row.sourceDataProviderId : undefined;
       return {
         ...row,
         ownerUserId:
-          exact && providerId === state.userDataProviderId ? target.actorAccountId : undefined,
+          providerId && providerId === user?.dataProviderId ? target.actorAccountId : undefined,
         ownerOrganizationId:
-          exact && providerId === state.organizationDataProviderId
+          providerId && providerId === organization?.dataProviderId
             ? target.organizationId
             : undefined,
         credentialFingerprint:
           row.credentialSource === 'organization'
-            ? state.organizationCredentialFingerprint
-            : state.userCredentialFingerprint,
-        authorizationMode: state.authorizationMode,
+            ? organization?.credentialFingerprint
+            : user?.credentialFingerprint,
+        authorizationMode: exact ? 'exact' : 'credential_visible_compatibility',
       };
     }),
   };

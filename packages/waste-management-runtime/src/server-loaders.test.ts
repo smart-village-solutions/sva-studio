@@ -1489,6 +1489,35 @@ describe('waste-management server loaders', () => {
     ]);
   });
 
+  it('loads the complete history in chronological order for the all page size', async () => {
+    instanceDbQueryMock.mockResolvedValueOnce({
+      rowCount: 1,
+      rows: [{
+        id: 'job-import',
+        job_type_id: 'waste-management.import-data',
+        status: 'succeeded',
+        finished_at: '2026-05-09T14:00:00.000Z',
+        total_count: 1,
+      }],
+    });
+    const query = { instanceId: 'tenant-a', page: 1, pageSize: 'all' } as const;
+    const result = await wasteManagementOverviewLoaders.loadWasteHistoryOverview(query);
+
+    expect(listWasteManagementTechnicalAuditRecordsMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      query
+    );
+    expect(instanceDbQueryMock).toHaveBeenCalledWith(
+      expect.stringContaining('LIMIT $3'),
+      ['tenant-a', expectedTechnicalHistoryJobTypeIds, null]
+    );
+    expect(result.technical.total).toBe(2);
+    expect(result.technical.items.map(({ id }) => id)).toEqual([
+      'job:job-import:succeeded',
+      'technical-audit-1',
+    ]);
+  });
+
   it('maps postal-code enrichment jobs into the technical history stream', async () => {
     instanceDbQueryMock.mockResolvedValueOnce({
       rowCount: 1,

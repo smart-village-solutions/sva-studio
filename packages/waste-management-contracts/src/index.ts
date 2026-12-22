@@ -1,4 +1,7 @@
-export { wasteCollectionLocationSortModes } from './waste-management/collection-location-list.js';
+export {
+  wasteCollectionLocationSortModes,
+  wastePageSizes,
+} from './waste-management/collection-location-list.js';
 export * from './export-profile-definitions.js';
 export * from './import-profile-definitions.js';
 export * from './job-definitions.js';

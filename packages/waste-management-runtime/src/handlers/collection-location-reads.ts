@@ -1,19 +1,17 @@
 import type {
-  WasteCollectionLocationPageSize,
   WasteCollectionLocationQuery,
   WasteCollectionLocationSelectionFilter,
 } from '@sva/waste-management-contracts';
 
 import type { AuthenticatedRequestContext } from './types.js';
 import { isUuid } from '@sva/core';
-import { wasteCollectionLocationSortModes } from '@sva/waste-management-contracts';
+import { wasteCollectionLocationSortModes, wastePageSizes } from '@sva/waste-management-contracts';
 import { createApiError } from '@sva/server-runtime';
 import { authorizeWasteManagementAction } from './auth.js';
 import { createJsonApiItemResponse, logWasteReadFailure } from './read-support.js';
 import type { WasteManagementHandlerDeps } from './types.js';
 import { getRequestId, requireActorInstanceId, requireDeps } from './utils.js';
 
-const listPageSizes = new Set<number>([10, 25, 50, 100]);
 const listStatuses = new Set(['all', 'active', 'inactive']);
 const listSortModes = new Set<string>(wasteCollectionLocationSortModes);
 const tourStatuses = new Set(['draft', 'published', 'archived']);
@@ -124,13 +122,15 @@ const parseWasteCollectionLocationQuery = (
   const sortMode = rawSortMode ?? 'address';
   const sortDirection = rawSortDirection ?? 'asc';
   const page = parsePositiveInteger(rawPage ?? undefined, 1);
-  const pageSize = parsePositiveInteger(rawPageSize ?? undefined, 25);
+  const requestedSize = rawPageSize === 'all'
+    ? 'all'
+    : parsePositiveInteger(rawPageSize ?? undefined, 25);
+  const pageSize = wastePageSizes.find((size) => size === requestedSize);
   if (
     !listSortModes.has(sortMode) ||
     !listSortDirections.has(sortDirection) ||
     page === null ||
-    pageSize === null ||
-    !listPageSizes.has(pageSize)
+    pageSize === undefined
   ) {
     return { ok: false };
   }
@@ -141,8 +141,8 @@ const parseWasteCollectionLocationQuery = (
       ...tourScope,
       sortMode: sortMode as WasteCollectionLocationQuery['sortMode'],
       sortDirection: sortDirection as WasteCollectionLocationQuery['sortDirection'],
-      page,
-      pageSize: pageSize as WasteCollectionLocationPageSize,
+      page: pageSize === 'all' ? 1 : page,
+      pageSize,
     },
   };
 };

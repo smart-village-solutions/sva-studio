@@ -6,12 +6,12 @@ import {
 import { Button, Input, Select, StudioField, StudioPagination } from '@sva/studio-ui-react';
 
 import type { EmailMonitoringTranslate } from './waste-management.email-monitoring.columns.js';
-import { defaultWastePageSize } from './pagination-search-params.js';
-import { WastePanelTableTopBar } from './waste-management.table-frame.js';
+import { defaultWastePageSize, getWastePageCount, type WastePageSize } from './pagination-search-params.js';
+import { WastePageSizeSelect, WastePanelTableTopBar } from './waste-management.table-frame.js';
 
 export type EmailMonitoringSelection = {
   page: number;
-  pageSize: number;
+  pageSize: WastePageSize;
   status: WasteEmailSubscriptionStatus | '';
   searchEmail: string;
   refresh: number;
@@ -184,33 +184,23 @@ export const EmailMonitoringPagination = ({
   page: number;
   total: number;
   onPage: (page: number) => void;
-  pageSize?: number;
-  onPageSize?: (pageSize: number) => void;
+  pageSize?: WastePageSize;
+  onPageSize: (pageSize: WastePageSize) => void;
   pt: EmailMonitoringTranslate;
 }) => {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pages = getWastePageCount(total, pageSize);
   const pageSizeId = useId();
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      {onPageSize ? (
-        <StudioField id={pageSizeId} label={pt('emailMonitoring.pageSizeLabel')}>
-          <Select
-            id={pageSizeId}
-            value={String(pageSize)}
-            onChange={(event) => onPageSize(Number(event.currentTarget.value))}
-          >
-            {[10, 25, 50, 100].map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </Select>
-        </StudioField>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {pt('emailMonitoring.pageSize', { count: pageSize })}
-        </p>
-      )}
+      <StudioField id={pageSizeId} label={pt('emailMonitoring.pageSizeLabel')}>
+        <WastePageSizeSelect
+          id={pageSizeId}
+          label={pt('emailMonitoring.pageSizeLabel')}
+          allLabel={pt('meta.pagination.all')}
+          pageSize={pageSize}
+          onChange={onPageSize}
+        />
+      </StudioField>
       <StudioPagination
         page={page}
         hasNextPage={page < pages}

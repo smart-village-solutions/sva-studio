@@ -7,6 +7,7 @@ import {
   type WasteCollectionLocationQuery,
   type WasteCollectionLocationSelectionFilter,
   type WasteManagementImportProfileCatalogEntry,
+  type WasteManagementAuditQuery,
   type WasteManagementHistoryOverview,
   type WasteMainserverSyncStatusRecord,
   type WasteManagementSettingsRecord,
@@ -58,7 +59,7 @@ export const getWasteMainserverSyncStatus = (
 export const getWasteManagementHistoryOverview = async (input: {
   readonly q?: string;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WasteManagementAuditQuery['pageSize'];
 }): Promise<WasteManagementHistoryOverview> => {
   const url = new URL('/api/v1/waste-management/history', 'https://studio.invalid');
   url.searchParams.set('page', String(input.page));

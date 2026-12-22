@@ -189,6 +189,8 @@ export const wasteManagementPluginTranslationsDEToursDetails = {
       tableLabel: 'Abholpunkte der Tour',
       tableCaption: 'Sortierbare Abholpunkte für die Tour-Zuordnung',
       searchPlaceholder: 'Ort oder Straße suchen',
+      includeMatchingOtherTours:
+        'Abholpunkte mit Zuordnung zu einer anderen Tour derselben Abfallart im selben Kalenderjahr einblenden',
       selectLocation: 'Abholpunkt {{value}} auswählen',
     },
     messages: {

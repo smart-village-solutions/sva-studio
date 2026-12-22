@@ -11,6 +11,10 @@ export const normalizeWasteEmailMonitoringSearch = (search: Record<string, unkno
     typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100000
       ? value
       : undefined;
+  const pageSize = search.pageSize === undefined ? undefined : normalizePageSize(search.pageSize);
+  const deliveryPageSize = search.deliveryPageSize === undefined
+    ? undefined
+    : normalizePageSize(search.deliveryPageSize);
   return {
     subscriptionId:
       typeof subscriptionId === 'string' &&
@@ -18,8 +22,9 @@ export const normalizeWasteEmailMonitoringSearch = (search: Record<string, unkno
         ? subscriptionId.toLowerCase()
         : undefined,
     status: validStatus,
-    page: page(search.page),
-    pageSize: search.pageSize === undefined ? undefined : normalizePageSize(search.pageSize),
-    deliveryPage: page(search.deliveryPage),
+    page: pageSize === 'all' ? 1 : page(search.page),
+    pageSize,
+    deliveryPage: deliveryPageSize === 'all' ? 1 : page(search.deliveryPage),
+    ...(deliveryPageSize === undefined ? {} : { deliveryPageSize }),
   };
 };

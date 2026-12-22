@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Badge } from '@sva/studio-ui-react';
 
-import { defaultWastePageSize } from './pagination-search-params.js';
+import { createPagedItems, defaultWastePageSize, type WastePageSize } from './pagination-search-params.js';
 import { TourAssignmentsTable } from './waste-management.tours-assignments-table.js';
 import type { TourAssignmentLocationOption } from './waste-management.tours.locations.js';
 import {
@@ -12,7 +12,7 @@ import {
   type TourAssignmentSortField,
   type TourAssignmentSortOptions,
 } from './waste-management.tours.view-model.js';
-import { createPagedItems, WastePanelTableBottomBar } from './waste-management.table-frame.js';
+import { WastePanelTableBottomBar } from './waste-management.table-frame.js';
 
 const TourAssignmentSelectionCounts = ({
   selectedCount,
@@ -57,10 +57,10 @@ type TourAssignmentsPageSelectionProps = {
   readonly hiddenSelectedCount: number;
   readonly locations: readonly TourAssignmentLocationOption[];
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly pageCount: number;
   readonly onPageChange: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly allVisibleSelected: boolean;
   readonly someVisibleSelected: boolean;
   readonly sortField: TourAssignmentSortField;
@@ -195,7 +195,7 @@ export const useTourAssignmentSelection = ({
     field: 'cityName',
     direction: 'asc',
   });
-  const [pageSize, setPageSize] = useState<number>(defaultWastePageSize);
+  const [pageSize, setPageSize] = useState<WastePageSize>(defaultWastePageSize);
 
   const orderedFilteredLocations = useMemo(
     () => orderTourAssignmentLocations(filteredLocations, [...assignedLocationIds], sort),

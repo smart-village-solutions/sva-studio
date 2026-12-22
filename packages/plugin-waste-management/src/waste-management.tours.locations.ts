@@ -9,6 +9,11 @@ import type {
   WasteTourRecord,
 } from '@sva/waste-management-contracts';
 
+import {
+  getTourValidityYearRanges,
+  sharesTourValidityYear,
+} from './waste-management.tours.validity-filter.js';
+
 const findRegionName = (
   regions: readonly WasteRegionRecord[],
   regionId?: string
@@ -59,6 +64,7 @@ export type TourAssignmentLocationOption = Readonly<{
   houseNumberId: string;
   houseNumberName: string;
   assignedLinkId?: string;
+  hasMatchingOtherTour?: boolean;
 }>;
 
 export const resolveTourLocationOptions = (
@@ -77,17 +83,39 @@ export const resolveTourLocationOptions = (
 export const resolveTourAssignmentLocationOptions = (
   pt: (key: string) => string,
   data: WasteManagementMasterDataOverview | null,
-  tourId?: string
+  tourId?: string,
+  tours: readonly WasteTourRecord[] = []
 ): readonly TourAssignmentLocationOption[] => {
   if (!data) {
     return [];
   }
 
+  const currentTour = tours.find((tour) => tour.id === tourId);
+  const matchingTourIds = new Set<string>();
+  if (currentTour) {
+    const years = getTourValidityYearRanges(currentTour);
+    const fractionIds = new Set(currentTour.wasteFractionIds);
+    for (const tour of tours) {
+      if (
+        tour.id !== tourId &&
+        tour.status !== 'archived' &&
+        tour.wasteFractionIds.some((id) => fractionIds.has(id)) &&
+        sharesTourValidityYear(years, tour)
+      ) {
+        matchingTourIds.add(tour.id);
+      }
+    }
+  }
+
   const assignedLinkIdByLocationId = new Map<string, string>();
+  const locationsWithMatchingTour = new Set<string>();
   if (tourId) {
     for (const link of data.locationTourLinks ?? []) {
       if (link.tourId === tourId) {
         assignedLinkIdByLocationId.set(link.locationId, link.id);
+      }
+      if (matchingTourIds.has(link.tourId)) {
+        locationsWithMatchingTour.add(link.locationId);
       }
     }
   }
@@ -104,6 +132,7 @@ export const resolveTourAssignmentLocationOptions = (
     houseNumberId: location.houseNumberId ?? '',
     houseNumberName: findHouseNumberValue(data.houseNumbers, location.houseNumberId) ?? '',
     assignedLinkId: assignedLinkIdByLocationId.get(location.id),
+    hasMatchingOtherTour: locationsWithMatchingTour.has(location.id),
   }));
 };
 

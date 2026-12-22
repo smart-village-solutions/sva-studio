@@ -2,6 +2,7 @@ import { isCalendarDate, readSessionAccessSnapshot } from '@sva/plugin-sdk';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import type { WasteCollectionLocationRecord } from '@sva/waste-management-contracts';
+import { createPagedItems, type WastePageSize } from './pagination-search-params.js';
 import type {
   CoverageRow,
   CoverageSort,
@@ -212,7 +213,7 @@ export const useCoverageTablePage = (
   const [showAll, setShowAll] = useState(false);
   const [sort, setSort] = useState<CoverageSort>({ field: 'city', direction: 'asc' });
   const [page, onPageChange] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState<WastePageSize>(25);
   const issuesById = new Map(issues.map((issue) => [issue.locationId, issue]));
   const rows = locations
     .filter(({ active, id }) => active && (showAll || issuesById.has(id)))
@@ -222,14 +223,13 @@ export const useCoverageTablePage = (
       (left, right) =>
         (sort.direction === 'asc' ? 1 : -1) * coverageCollator.compare(left.value, right.value)
     );
-  const pageCount = Math.ceil(rows.length / pageSize);
-  const safePage = Math.min(page, Math.max(1, pageCount));
+  const { pageCount, safePage, items } = createPagedItems({ items: rows, page, pageSize });
   return {
     locations,
     showAll,
     sort,
     pageCount,
-    rows: rows.slice((safePage - 1) * pageSize, safePage * pageSize).map(({ row }) => row),
+    rows: items.map(({ row }) => row),
     show: (all: boolean) => {
       setShowAll(all);
       onPageChange(1);
@@ -247,7 +247,7 @@ export const useCoverageTablePage = (
       pageCount,
       totalItems: rows.length,
       onPageChange,
-      onPageSizeChange: (size: number) => {
+      onPageSizeChange: (size: WastePageSize) => {
         setPageSize(size);
         onPageChange(1);
       },

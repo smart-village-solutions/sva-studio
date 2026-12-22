@@ -188,6 +188,8 @@ export const wasteManagementPluginTranslationsENToursDetails = {
       tableLabel: 'Collection locations for this tour',
       tableCaption: 'Sortable collection locations for the tour assignment',
       searchPlaceholder: 'Search by city or street',
+      includeMatchingOtherTours:
+        'Show collection locations assigned to another tour for the same waste type in the same calendar year',
       selectLocation: 'Select collection location {{value}}',
     },
     messages: {

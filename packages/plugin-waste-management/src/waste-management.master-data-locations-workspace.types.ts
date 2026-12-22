@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import type {
   WasteCityRecord,
   WasteCollectionLocationRecord,
@@ -54,7 +55,7 @@ export type WasteMasterDataLocationsWorkspaceProps = {
   readonly locationYear?: number;
   readonly locationTourStatus?: WasteManagementSearchParams['locationTourStatus'];
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly pageCount: number;
   readonly totalItems: number;
   readonly pageResponseReceived?: boolean;
@@ -62,7 +63,7 @@ export type WasteMasterDataLocationsWorkspaceProps = {
   readonly sortDirection: WasteCollectionLocationSortDirection;
   readonly onPageChange: (page: number) => void;
   readonly onSyncPageChange?: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly onToggleSelectAll: (checked: boolean) => void;
   readonly onToggleLocation: (locationId: string, checked: boolean) => void;
   readonly onOpenCreateRegion: () => void;

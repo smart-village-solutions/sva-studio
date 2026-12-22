@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import type {
   WasteTourRecord,
   WasteTourStatusBulkUpdateInput,
@@ -196,7 +197,7 @@ export type WasteToursCapabilitiesProps = {
 
 export type WasteToursQueryProps = {
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly query: string;
   readonly status: WasteToursFilterStatus;
   readonly tourValidityPeriod: WasteToursFilterValidityPeriod;
@@ -207,7 +208,7 @@ export type WasteToursQueryProps = {
   readonly endDateTo: WasteToursFilterDate;
   readonly onPageChange: (page: number) => void;
   readonly onSyncPageChange?: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly onQueryChange: (value: string) => void;
   readonly onStatusChange: (value: WasteToursFilterStatus) => void;
   readonly onFiltersChange?: (

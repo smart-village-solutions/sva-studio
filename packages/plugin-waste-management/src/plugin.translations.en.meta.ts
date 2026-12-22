@@ -6,6 +6,7 @@ export const wasteManagementPluginTranslationsENMeta = {
     "pagination": {
       "ariaLabel": "Table pagination",
       "pageSizeLabel": "Show",
+      "all": "All",
       "rangeLabel": "{{start}} to {{end}} of {{total}} results",
       "previous": "Previous",
       "next": "Next"

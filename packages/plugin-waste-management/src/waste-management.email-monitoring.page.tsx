@@ -49,7 +49,7 @@ const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitori
   const query = route.subscriptionId
     ? {
         page: 1,
-        pageSize: emailMonitoringPageSize,
+        pageSize: route.deliveryPageSize ?? emailMonitoringPageSize,
         deliveryPage: route.deliveryPage ?? 1,
         subscriptionId: route.subscriptionId,
         view: 'detail' as const,
@@ -115,10 +115,27 @@ const WasteEmailMonitoringContent = ({
         error={error}
         onRetry={() => void refetch()}
         deliveryPage={route.deliveryPage ?? 1}
+        deliveryPageSize={route.deliveryPageSize ?? emailMonitoringPageSize}
         onDeliveryPage={(deliveryPage) =>
           void navigate({
             to: '/plugins/waste-management/email-monitoring',
-            search: { ...listSearch, subscriptionId: route.subscriptionId, deliveryPage },
+            search: {
+              ...listSearch,
+              subscriptionId: route.subscriptionId,
+              deliveryPage,
+              deliveryPageSize: route.deliveryPageSize,
+            },
+          })
+        }
+        onDeliveryPageSize={(deliveryPageSize) =>
+          void navigate({
+            to: '/plugins/waste-management/email-monitoring',
+            search: {
+              ...listSearch,
+              subscriptionId: route.subscriptionId,
+              deliveryPage: 1,
+              deliveryPageSize,
+            },
           })
         }
       />

@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import type { WasteFractionRecord } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, StudioConfirmDialog, StudioDataTable } from '@sva/studio-ui-react';
@@ -24,7 +25,7 @@ type WasteMasterDataFractionsTableSectionProps = {
   readonly search?: WasteManagementSearchParams;
   readonly fractions: readonly WasteFractionRecord[];
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly pageCount: number;
   readonly totalItems: number;
   readonly sorting: { id: string; desc: boolean }[];
@@ -43,7 +44,7 @@ type WasteMasterDataFractionsTableSectionProps = {
   readonly onQueryChange: WasteFractionsContentProps['onQueryChange'];
   readonly onFractionsStatusChange: WasteFractionsContentProps['onFractionsStatusChange'];
   readonly onPageChange: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
 };
 
 const renderFractionRowActions = (

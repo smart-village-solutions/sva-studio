@@ -6,6 +6,7 @@ export const wasteManagementPluginTranslationsDEMeta = {
     "pagination": {
       "ariaLabel": "Tabellen-Paginierung",
       "pageSizeLabel": "Zeige",
+      "all": "Alle",
       "rangeLabel": "{{start}} bis {{end}} von {{total}} Ergebnissen",
       "previous": "Zurück",
       "next": "Weiter"

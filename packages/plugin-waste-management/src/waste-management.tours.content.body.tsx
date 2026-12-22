@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { WasteCompactListSort } from './waste-management.table-frame.js';
 import { tourSortFields } from './waste-management.tours.table.parts.js';
@@ -86,10 +87,10 @@ export type WasteToursTableViewModel = {
   readonly sortField: WasteToursSortField | null;
   readonly sortDirection: WasteToursSortDirection;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
   readonly onSyncPageChange?: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly onCompactSortChange: (
     field: WasteToursSortField,
     direction: WasteToursSortDirection

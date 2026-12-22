@@ -29,7 +29,6 @@ export const wasteEmailMonitoringTranslationsEN = {
     previous: 'Previous page',
     next: 'Next page',
     pageSizeLabel: 'Entries per page',
-    pageSize: '{{count}} entries per page',
     pagination: 'Pagination',
     page: 'Page {{page}} of {{pages}} · Total: {{total}}',
     unavailable: 'Not available',

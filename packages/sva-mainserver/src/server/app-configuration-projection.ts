@@ -11,7 +11,13 @@ import {
 } from '../app-configuration-register.js';
 import type { AppConfigurationFields } from '../app-configuration.js';
 import { parseConfiguration, readNode } from './app-configuration-json.js';
+import { projectIntroSlides } from './app-configuration-intro-slides.js';
 import { projectNewsSections } from './app-configuration-news-sections.js';
+import {
+  projectObjectSwitch,
+  switchHoldsNoObject,
+  withUnreadableSubfields,
+} from './app-configuration-object-switch.js';
 import { projectServiceTiles } from './app-configuration-service-tiles-projection.js';
 
 type Projected = NonNullable<AppConfigurationFields[Field]>;
@@ -34,7 +40,10 @@ const isSourceList = (value: unknown): value is { genericType: string }[] =>
 
 /** One projector per kind: a stored value other than `null` → its projection. */
 const projectors: Record<
-  Exclude<AppConfigurationFieldKind, 'serviceTiles' | 'newsSections'>,
+  Exclude<
+    AppConfigurationFieldKind,
+    'serviceTiles' | 'newsSections' | 'introSlides' | 'objectSwitch'
+  >,
   (stored: unknown, entry: Projectable) => Projected
 > = {
   boolean: (stored) => (typeof stored === 'boolean' ? valueOf(stored) : unsupported),
@@ -54,6 +63,15 @@ const projectors: Record<
     typeof stored === 'string'
       ? ({ state: 'value', ...htmlTextProjection(stored) } as Projected)
       : unsupported,
+  coordinates: (stored) =>
+    typeof stored === 'object' &&
+    stored !== null &&
+    !Array.isArray(stored) &&
+    Object.keys(stored).length === 2 &&
+    typeof (stored as { lat?: unknown }).lat === 'number' &&
+    typeof (stored as { lng?: unknown }).lng === 'number'
+      ? valueOf(stored)
+      : unsupported,
   readonlyList: (stored) =>
     isSourceList(stored) ? valueOf(stored.map((item) => item.genericType)) : unsupported,
 };
@@ -68,6 +86,9 @@ export const projectEntry = (entry: Projectable, node: Node | undefined | null):
   if (node === null) return unsupported;
   if (entry.kind === 'serviceTiles') return projectServiceTiles(node) as Projected;
   if (entry.kind === 'newsSections') return projectNewsSections(node) as Projected;
+  if (entry.kind === 'introSlides') return projectIntroSlides(node) as Projected;
+  // An object switch needs its path and subfields: `projectField` projects it.
+  if (entry.kind === 'objectSwitch') return unsupported;
   const stored: unknown = getNodeValue(node);
   if (stored === null) return nullIsMissing(entry) ? missing : { state: 'null' };
   return projectors[entry.kind](stored, entry);
@@ -86,12 +107,23 @@ export const readAppConfigurationFields = (
 ): AppConfigurationFields | null => {
   const root = parseConfiguration(raw, rootOf(document));
   if (!root) return null;
-  return Object.fromEntries(
-    appConfigurationFieldsOf(document).map((field) => [
-      field,
-      projectEntry(register[field], readNode(root, register[field].path)),
-    ])
+  return withUnreadableSubfields(
+    Object.fromEntries(
+      appConfigurationFieldsOf(document).map((field) => [field, projectField(root, field)])
+    )
   );
+};
+
+/** An object switch and its subfields follow contract decision 12; every other field its kind. */
+const projectField = (root: Node, field: Field): Projected => {
+  const entry = register[field] as (typeof register)[Field] & { switchPath?: readonly string[] };
+  const node = readNode(root, entry.path);
+  if (entry.kind === 'objectSwitch')
+    return node === undefined || node === null
+      ? projectEntry(entry, node)
+      : projectObjectSwitch(entry.path, node);
+  if (entry.switchPath && switchHoldsNoObject(readNode(root, entry.switchPath))) return missing;
+  return projectEntry(entry, node);
 };
 
 export type AppConfigurationDerive = Partial<

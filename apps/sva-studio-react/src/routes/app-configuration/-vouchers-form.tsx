@@ -1,9 +1,5 @@
 import React from 'react';
-import {
-  readSessionAccessSnapshot,
-  subscribeSessionAccessSnapshot,
-  usePluginTranslation,
-} from '@sva/plugin-sdk';
+import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   ContentMediaPickerOverlay,
   StudioDetailTabs,
@@ -13,6 +9,7 @@ import {
 import type { AppConfigurationFields } from '@sva/sva-mainserver';
 import { VariantDifference, text } from './-module-page';
 import { FormCard } from './-module-fields';
+import { useMediaPermissionActions } from './-module-image';
 import { ModuleFormFrame, useModuleSave } from './-module-form';
 import { SaveBar } from './-module-save';
 import { moduleFieldEffect, type ModuleFormProps } from './-module-page-shell';
@@ -51,23 +48,6 @@ export function VouchersForm(props: ModuleFormProps) {
 type ImageTarget = { origin: number; key: 'tile' | 'headerImage' };
 
 /**
- * Rights of the session for the media picker (library needs media rights, decision 6). Uploading
- * stays off: an upload is only a local draft without a public address until a content save
- * persists it, which this page does not do.
- */
-const usePermissionActions = () => {
-  const { permissionActions } = React.useSyncExternalStore(
-    subscribeSessionAccessSnapshot,
-    readSessionAccessSnapshot,
-    readSessionAccessSnapshot
-  );
-  return React.useMemo(
-    () => permissionActions.filter((action) => action !== 'media.create'),
-    [permissionActions]
-  );
-};
-
-/**
  * The same tile in another variant: the one tile with its identity (decision 3). With a doubled
  * identity there or here, no tile is matched, so no wrong value is compared.
  */
@@ -102,7 +82,7 @@ function TileTabs({ document, version, canWrite, others, reportDirty, onSaved }:
   const media = useContentMediaPicker({
     canEditContent: editable,
     imagesOnly: true,
-    permissionActions: usePermissionActions(),
+    permissionActions: useMediaPermissionActions(),
     onSelect: (asset) => {
       if (target.current && asset.persistentUrl)
         edit(target.current.origin, target.current.key, asset.persistentUrl);

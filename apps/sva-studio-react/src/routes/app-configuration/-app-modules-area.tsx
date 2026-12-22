@@ -11,7 +11,10 @@ import { useOrganizationContext } from '../../hooks/use-organization-context';
  * the field register; `-app-versions.tsx` with the version ranges loads with the module pages.
  */
 
-const appModulesPath = '/app-configuration/modules';
+/** Pages that share the version state: App › Module and the settings pages under App (#2181). */
+const appAreaPaths = ['/app-configuration/modules', '/app-configuration/general'];
+const inArea = (pathname: string) =>
+  appAreaPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 type Records =
   { status: 'loading' | 'error' } | { status: 'ready'; records: AppConfigurationRecord[] };
@@ -86,12 +89,12 @@ function useConfirmedIdentity() {
 }
 
 /**
- * Provides the version state to App › Module and its detail pages. Leaving the area, reloading or
+ * Provides the version state to App › Module, its detail pages and the settings pages under App. Leaving the area, reloading or
  * switching user, instance or organization starts again at the newest variant.
  */
 export function AppModulesArea({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const identity = useConfirmedIdentity();
-  if (pathname !== appModulesPath && !pathname.startsWith(`${appModulesPath}/`)) return children;
+  if (!inArea(pathname)) return children;
   return <AppVersionProvider key={identity ?? 'unknown'}>{children}</AppVersionProvider>;
 }

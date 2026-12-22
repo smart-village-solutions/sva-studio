@@ -3,20 +3,23 @@ import { applyEdits, getNodeValue, modify } from 'jsonc-parser';
 import { paragraphsOf } from '../app-configuration-html-text.js';
 import type { AppConfigurationValueField as Field } from '../app-configuration-list-fields.js';
 import {
+  appConfigurationReaches,
   appConfigurationRegister as register,
-  appConfigurationTarget,
-  sameProjection,
 } from '../app-configuration-register.js';
 import type {
   AppConfigurationChange as Change,
   AppConfigurationFields,
 } from '../app-configuration.js';
 import { nodeAt, nodeExists, removeIfEmpty } from './app-configuration-json.js';
+import { storedSwitchValue, withSwitchObject } from './app-configuration-object-switch.js';
 import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
 
 /** The JSON written for a set value: HTML text as escaped paragraphs, everything else as typed. */
-const storedValue = (field: Field, value: unknown) =>
-  register[field].kind === 'htmlText' ? paragraphsOf(String(value)) : value;
+const storedValue = (field: Field, value: unknown) => {
+  if (register[field].kind === 'htmlText') return paragraphsOf(String(value));
+  if (register[field].kind === 'objectSwitch') return storedSwitchValue(value === true);
+  return value;
+};
 
 /**
  * A key stored as `null` (or `""` for a URL) projects as missing; a removal of it must still
@@ -39,9 +42,11 @@ export const writeFields = (
   const removed: (readonly string[])[] = [];
   for (const [field, change] of Object.entries(effective) as [Field, Change][]) {
     const { path } = register[field];
-    const unchanged = sameProjection(current[field], appConfigurationTarget(field, change));
+    const unchanged = appConfigurationReaches(field, current[field], change);
     if (register[field].kind !== 'secret' && !isNullishStored(raw, field) && unchanged) continue;
     if ('remove' in change && !nodeExists(content, path)) continue;
+    // A subfield of a stored `true` needs the object first (contract, decision 12).
+    if ('set' in change) content = withSwitchObject(content, field);
     const value = 'remove' in change ? undefined : storedValue(field, change.set);
     content = applyEdits(content, modify(content, [...path], value, {}));
     if ('remove' in change) removed.push(path);

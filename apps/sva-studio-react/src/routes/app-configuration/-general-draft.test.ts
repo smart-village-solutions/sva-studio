@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import type { AppConfigurationFields } from '@sva/sva-mainserver';
+
+import {
+  conflictRows,
+  pageErrors,
+  settingsModule,
+  valuesLostBySwitchOff,
+  type SettingsDraft,
+} from './-general-draft';
+import { introModule, moveSlide, withAction, type Slide } from './-general-intro-draft';
+
+const on = (extra: object = {}) =>
+  ({
+    locationService: { state: 'value', value: true, unknownContent: false, fingerprint: 'f' },
+    alternativeLocation: { state: 'missing' },
+    locationDefaultPosition: { state: 'value', value: { lat: 52.1, lng: 13.2 } },
+    onboarding: { state: 'missing' },
+    ...extra,
+  }) as AppConfigurationFields;
+const settings = (fields: AppConfigurationFields, edit: Partial<SettingsDraft>) => {
+  const initial = settingsModule.initialDraft(fields);
+  return settingsModule.changesOf({ ...initial, ...edit }, initial, fields);
+};
+const errorsOf = (fields: AppConfigurationFields, edit: Partial<SettingsDraft>) => {
+  const initial = settingsModule.initialDraft(fields);
+  return pageErrors({ draft: { ...initial, ...edit }, initial }, undefined, []);
+};
+
+describe('Location settings draft (general, decisions 3 and 5)', () => {
+  it('shows missing, null and false as off and switches on with one change', () => {
+    for (const locationService of [
+      { state: 'missing' },
+      { state: 'null' },
+      { state: 'value', value: false },
+    ])
+      expect(settingsModule.initialDraft(on({ locationService })).location).toBe(false);
+    expect(settings(on({ locationService: { state: 'missing' } }), { location: true })).toEqual({
+      locationService: { set: true },
+    });
+  });
+
+  it('switches off without sending subfields, even edited ones', () => {
+    expect(settings(on(), { location: false, alternative: false, latitude: '50' })).toEqual({
+      locationService: { set: false },
+    });
+  });
+
+  it('treats the app default of the alternative location as no change', () => {
+    expect(settings(on(), { alternative: true })).toEqual({});
+    expect(settings(on(), { alternative: false })).toEqual({
+      alternativeLocation: { set: false },
+    });
+  });
+
+  it('saves the fallback location only as a valid pair, with decimal commas', () => {
+    expect(settings(on(), { latitude: '-33,5', longitude: '151.25' })).toEqual({
+      locationDefaultPosition: { set: { lat: -33.5, lng: 151.25 } },
+    });
+    expect(settings(on(), { latitude: '', longitude: '' })).toEqual({
+      locationDefaultPosition: { remove: true },
+    });
+    expect(settings(on(), { longitude: '' })).toEqual({});
+  });
+
+  it('marks each wrong coordinate (Figma frame 05)', () => {
+    expect(Object.keys(errorsOf(on(), { latitude: '95' }))).toEqual([
+      'locationDefaultPosition.lat',
+    ]);
+    expect(Object.keys(errorsOf(on(), { longitude: '' }))).toEqual(['locationDefaultPosition.lng']);
+    expect(Object.keys(errorsOf(on(), { latitude: '0' }))).toEqual(['locationDefaultPosition.lat']);
+    // An unchanged stored pair is never checked, and off hides the fields.
+    expect(errorsOf(on(), {})).toEqual({});
+    expect(errorsOf(on(), { location: false, latitude: '95' })).toEqual({});
+  });
+
+  it('names the known values that switching off drops', () => {
+    expect(valuesLostBySwitchOff(on())).toHaveLength(1);
+    expect(valuesLostBySwitchOff(on({ locationDefaultPosition: { state: 'missing' } }))).toEqual(
+      []
+    );
+  });
+
+  it('changes the intro switch only away from its app default off', () => {
+    expect(settings(on(), { onboarding: false })).toEqual({});
+    expect(settings(on(), { onboarding: true })).toEqual({ onboarding: { set: true } });
+  });
+});
+
+describe('Intro slides draft (general, decision 7)', () => {
+  const fields = {
+    introSlides: {
+      state: 'value',
+      value: [
+        { origin: 0, fingerprint: 'a', title: 'A', text: 'x', image: 'https://x.de/a.png' },
+        {
+          origin: 1,
+          fingerprint: 'b',
+          title: 'B',
+          text: 'y',
+          image: 'https://x.de/b.png',
+          onLeaveSlide: 'termsAndConditions',
+          contentName: 'datenschutz',
+        },
+      ],
+    },
+  } as AppConfigurationFields;
+  const initial = introModule.initialDraft(fields);
+  const [first, second] = initial.slides as [Slide, Slide];
+
+  it('sends nothing for the loaded slides and the whole list after a move', () => {
+    expect(introModule.changesOf(initial, initial, fields)).toEqual({});
+    const moved = { slides: moveSlide(initial.slides, second.uid, -1) };
+    expect(introModule.changesOf(moved, initial, fields)).toEqual({
+      introSlides: {
+        set: [expect.objectContaining({ origin: 1 }), expect.objectContaining({ origin: 0 })],
+      },
+    });
+  });
+
+  it('keeps a slide in place at the ends of the list', () => {
+    expect(moveSlide(initial.slides, first.uid, -1).map((slide) => slide.uid)).toEqual([
+      first.uid,
+      second.uid,
+    ]);
+  });
+
+  it('drops the privacy file with another action', () => {
+    expect(withAction(second, 'locationService')).toMatchObject({
+      onLeaveSlide: 'locationService',
+      contentName: undefined,
+    });
+    expect(withAction(second, 'termsAndConditions').contentName).toBe('datenschutz');
+  });
+
+  it('marks a changed slide without image at that slide', () => {
+    const draft = { slides: [{ ...first, image: '' }, second] };
+    expect(
+      Object.keys(
+        pageErrors(
+          { draft: settingsModule.initialDraft(on()), initial: settingsModule.initialDraft(on()) },
+          { draft, fields },
+          []
+        )
+      )
+    ).toEqual([`${first.uid}.image`]);
+  });
+});
+
+describe('Conflict row of the location group (browser check)', () => {
+  const loaded = on({ alternativeLocation: { state: 'value', value: true } });
+  const review = (current: AppConfigurationFields) =>
+    ({ document: { fields: current }, conflicts: ['locationDefaultPosition'] }) as never;
+  const changes = { locationDefaultPosition: { set: { lat: 50, lng: 13.2 } } };
+
+  it('names other location fields the Mainserver changed', () => {
+    const current = {
+      ...loaded,
+      alternativeLocation: { state: 'value', value: false },
+    } as AppConfigurationFields;
+    const [row] = conflictRows(
+      review(current),
+      { settings: loaded, intro: undefined },
+      changes,
+      []
+    );
+    expect(row?.mainserver).toContain('Alternative Standortwahl anbieten: Aus');
+    expect(row?.fields).toEqual(['alternativeLocation', 'locationDefaultPosition']);
+  });
+
+  it('says so when only keys the studio does not know changed', () => {
+    const current = {
+      ...loaded,
+      locationService: { state: 'value', value: true, unknownContent: true, fingerprint: 'other' },
+    } as AppConfigurationFields;
+    const [row] = conflictRows(
+      review(current),
+      { settings: loaded, intro: undefined },
+      changes,
+      []
+    );
+    expect(row?.help).toBe(
+      'Im Mainserver wurden weitere Standort-Angaben geändert, die das Studio nicht anzeigt.'
+    );
+  });
+});

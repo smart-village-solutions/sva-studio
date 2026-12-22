@@ -124,8 +124,8 @@ export const draftErrors = (
   for (const error of serverErrors) {
     const section = sectionOfError(error, draft.sections);
     if (section && error.item && 'index' in error.item)
-      errors[sectionErrorKey(section.uid, error.item.key)] ??= sectionMessage(
-        error.item.key,
+      errors[sectionErrorKey(section.uid, error.item.key as NewsSectionKey)] ??= sectionMessage(
+        error.item.key as NewsSectionKey,
         error.code
       );
     else errors[error.field] ??= text('common.fieldError.invalidValue');

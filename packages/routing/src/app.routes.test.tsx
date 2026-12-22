@@ -224,6 +224,7 @@ const bindingKeys = [
   'categories',
   'appTexts',
   'appConfiguration',
+  'appGeneral',
   'appModules',
   'appModuleWeather',
   'appModulePlaces',
@@ -1500,6 +1501,22 @@ describe('app.routes', () => {
     await expect(checkAccess(newsPage, ['app'], false, newsRead)).rejects.toBeDefined();
     for (const rights of [['news.read', 'news.update'], ['weather.appConfiguration.read']])
       await expect(checkAccess(newsPage, ['app', 'news'], true, rights)).rejects.toBeDefined();
+    // Allgemein (#2181): a page directly under App with its own plugin and read right.
+    const generalRead = ['app-general.appConfiguration.read'];
+    const generalPage = '/app-configuration/general';
+    await expect(
+      checkAccess(generalPage, ['app', 'app-general'], false, generalRead)
+    ).resolves.toBeUndefined();
+    await expect(checkAccess(generalPage, ['app'], false, generalRead)).rejects.toBeDefined();
+    for (const rights of [
+      ['application-workspace.settings.read'],
+      ['weather.appConfiguration.read'],
+    ])
+      await expect(checkAccess(generalPage, ['app', 'app-general'], true, rights)).rejects.toBeDefined();
+    // It never opens App › Module.
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, generalRead)
+    ).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])
     ).rejects.toMatchObject({

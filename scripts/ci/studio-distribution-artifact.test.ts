@@ -474,6 +474,7 @@ describe('studio-distribution-artifact', () => {
       schemaVersion: 1,
       distribution: 'studio',
       includedPluginIds: [
+        'app-general',
         'app-translations',
         'categories',
         'cockpit',

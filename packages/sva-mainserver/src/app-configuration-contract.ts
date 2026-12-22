@@ -22,9 +22,11 @@ export {
 } from './app-configuration-register.js';
 export { eventsSuggestionCheck } from './app-configuration-events.js';
 export { newsDateFormats, newsSections } from './app-configuration-news.js';
+export { introSlides } from './app-configuration-intro.js';
 export { serviceTiles } from './app-configuration-service-tiles.js';
 export { hasExactHost } from './app-configuration-kinds.js';
 export {
   minAppVersionEffect,
   resolveAppVersionRanges,
+  resolveFollowerVariant,
 } from './app-version-ranges.js';

@@ -86,7 +86,10 @@ export function ConflictCard({
                 value={choices?.[row.fields[0] ?? ''] ?? ''}
                 onChange={(event) => {
                   const value = event.target.value;
-                  choose(row.fields, value === 'studio' || value === 'mainserver' ? value : undefined);
+                  choose(
+                    row.fields,
+                    value === 'studio' || value === 'mainserver' ? value : undefined
+                  );
                 }}
               >
                 <option value="">{text('common.conflict.choose')}</option>
@@ -94,7 +97,11 @@ export function ConflictCard({
                   <option value="studio">{text('common.conflict.keepMine')}</option>
                 )}
                 <option value="mainserver">
-                  {text(row.mainserverOnly ? 'common.conflict.takeMainserver' : 'common.conflict.keepMainserver')}
+                  {text(
+                    row.mainserverOnly
+                      ? 'common.conflict.takeMainserver'
+                      : 'common.conflict.keepMainserver'
+                  )}
                 </option>
               </Select>
             </StudioField>
@@ -121,7 +128,12 @@ export function SaveBar({
   return (
     <section className="space-y-2 rounded-xl border border-border bg-card p-6">
       {notice}
-      <p ref={statusRef} tabIndex={-1} role="status" className="text-base text-muted-foreground outline-none">
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        role="status"
+        className="text-base text-muted-foreground outline-none"
+      >
         {status}
       </p>
       {action ? <div className="flex flex-wrap justify-end gap-2">{action}</div> : null}
@@ -212,11 +224,15 @@ export const saveStatus = (state: {
   editable: boolean;
   dirty: boolean;
   invalid: boolean;
+  /** Page-specific text for an invalid draft (general, Figma frame 05). */
+  invalidText?: string;
 }) => {
+  const invalidText = state.invalidText ?? text('common.unsavedInvalid');
   if (state.busy) return text('common.saving');
-  if (state.review && state.invalid) return text('common.unsavedInvalid');
-  if (state.review) return text(state.conflicts ? 'common.conflictPending' : 'common.reviewPending');
+  if (state.review && state.invalid) return invalidText;
+  if (state.review)
+    return text(state.conflicts ? 'common.conflictPending' : 'common.reviewPending');
   if (!state.editable) return text('common.noChanges');
   if (!state.dirty) return text('common.allSaved');
-  return text(state.invalid ? 'common.unsavedInvalid' : 'common.unsaved');
+  return state.invalid ? invalidText : text('common.unsaved');
 };

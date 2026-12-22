@@ -1,5 +1,6 @@
 import { appConfigurationPlacesDEResources } from './app-configuration-places.resources';
 import { appConfigurationEventsDEResources } from './app-configuration-events.resources';
+import { appConfigurationGeneralDEResources } from './app-configuration-general.resources';
 import { appConfigurationNewsDEResources } from './app-configuration-news.resources';
 import { appConfigurationVouchersDEResources } from './app-configuration-vouchers.resources';
 
@@ -60,9 +61,7 @@ export const appConfigurationDEResources = {
   loadError:
     'Die Konfiguration konnte nicht geladen werden. Prüfen Sie Berechtigung und Mainserver-Anbindung. Vorhandene Formularänderungen bleiben erhalten.',
   unversioned: 'Unversioniert',
-  general: 'Allgemein',
   design: 'Design',
-  alternativeLocation: 'Alternative Standortwahl anzeigen',
   lines: 'Zeilen für Service-Kacheltitel',
   linesHelp: 'Positive ganze Zahl. Leer bedeutet „nicht gesetzt“.',
   linesError: 'Geben Sie eine positive ganze Zahl innerhalb des sicheren Zahlenbereichs ein.',
@@ -77,6 +76,11 @@ export const appConfigurationDEResources = {
     'Ein vorhandener Wert oder sein übergeordnetes Objekt hat einen anderen Typ. Die Vorschau verändert diesen Bestand nicht.',
   null: 'Leer (null)',
   common: {
+    image: {
+      change: 'Bild ändern',
+      choose: 'Bild auswählen',
+      none: 'Kein Bild ausgewählt',
+    },
     on: 'An',
     off: 'Aus',
     conflictPart: '{{field}}: {{value}}',
@@ -117,6 +121,16 @@ export const appConfigurationDEResources = {
       numberRange: 'Bitte eine ganze Zahl von {{min}} bis {{max}} eingeben.',
       textLength: 'Höchstens {{max}} Zeichen.',
     },
+    page: {
+      saved: '{{document}}: gespeichert.',
+      unprocessed: '{{document}}: nicht gespeichert.',
+      unconfirmed: '{{document}}: Ausgang ungeklärt.',
+      retry: 'Erneutes Speichern gleicht mit dem aktuellen Stand ab.',
+      partialTitle: 'Nicht vollständig gespeichert',
+      failed: '{{document}}: nicht gespeichert. {{reason}}',
+      otherVersions: 'Diese Einstellungen gelten für andere App-Versionen als die gewählte.',
+      allVersions: 'Gilt für alle App-Versionen.',
+    },
     rejected: {
       forbiddenField: 'Für mindestens eine Änderung fehlt Ihnen das Recht.',
       foreignDocument: 'Diese Datei gehört nicht zu dieser Seite.',
@@ -127,6 +141,7 @@ export const appConfigurationDEResources = {
         'Für zusammengehörige Felder gilt eine Entscheidung. Bitte wählen Sie überall denselben Stand.',
       listConflict: 'Die Liste wurde im Mainserver geändert. Übernehmen Sie den Stand im Mainserver.',
       invalidOrigin: 'Die Liste passt nicht mehr zum Stand im Mainserver. Laden Sie die Seite neu.',
+      documentRangeMismatch: 'Diese Einstellungen gelten für andere App-Versionen als die gewählte.',
       tileNotEditable: 'Diese Kachel lässt sich hier nicht bearbeiten.',
     },
     conflict: {
@@ -239,6 +254,7 @@ export const appConfigurationDEResources = {
     close: 'Schließen',
   },
   events: appConfigurationEventsDEResources,
+  general: appConfigurationGeneralDEResources,
   news: appConfigurationNewsDEResources,
   vouchers: appConfigurationVouchersDEResources,
   weather: {

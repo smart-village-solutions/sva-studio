@@ -26,11 +26,6 @@ export const appConfigurationVouchersDEResources = {
     text: 'Sie führt in der App zu „{{target}}“. Solche Kacheln zeigt das Studio nur an. Beim Speichern bleiben sie unverändert.',
     routes: { Map: 'Karte' },
   },
-  image: {
-    change: 'Bild ändern',
-    choose: 'Bild auswählen',
-    none: 'Kein Bild ausgewählt',
-  },
   fields: {
     tile: {
       label: 'Kachelbild',

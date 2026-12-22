@@ -1,5 +1,6 @@
 import {
   IconAppWindow,
+  IconAdjustmentsHorizontal,
   IconApps,
   IconFileText as IconArticle,
   IconTags as IconCategory,
@@ -133,6 +134,11 @@ const groupPluginApplications = (
   return result;
 };
 
+/** Settings pages under App in the order of #2180 (Allgemein → Design → Navigation → Module). */
+const appSettingsPages = [
+  { moduleId: 'app-general', pageId: 'general', icon: IconAdjustmentsHorizontal },
+] as const;
+
 const buildAppConfigurationItems = ({ user, decideAccess }: SidebarAccess): SidebarLeafItem[] => {
   if (!user?.instanceId || !isModuleAssignedToUser('app', user)) return [];
   const allowed = (requirement: Parameters<SidebarAccess['decideAccess']>[0]) =>
@@ -151,6 +157,16 @@ const buildAppConfigurationItems = ({ user, decideAccess }: SidebarAccess): Side
           },
         ]
       : []),
+    // Settings pages directly under App, each with its own plugin right (#2180 Menüfolge).
+    ...appSettingsPages
+      .filter(({ moduleId }) => allowed(appModuleAccess(moduleId).read))
+      .map(({ pageId, icon }) => ({
+        kind: 'link' as const,
+        id: `app-${pageId}`,
+        to: `/app-configuration/${pageId}`,
+        label: t(`interfaces.appConfiguration.${pageId}.title`),
+        icon,
+      })),
     // Reachable with the read right of any app module (module contract, decision 4).
     ...(appModuleIds.some((moduleId) => allowed(appModuleAccess(moduleId).read))
       ? [

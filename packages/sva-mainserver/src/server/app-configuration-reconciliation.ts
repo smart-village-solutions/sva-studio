@@ -5,8 +5,8 @@ import {
 } from '../app-configuration-list-fields.js';
 import {
   appConfigurationGroupOf as groupOf,
+  appConfigurationReaches,
   appConfigurationRegister as register,
-  appConfigurationTarget,
   appConfigurationWritableFields,
   sameProjection,
   type AppConfigurationWritableField,
@@ -20,7 +20,9 @@ import type {
 import { rulesFor } from './app-configuration-rules.js';
 import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
 import type { ListOutcome, ListStrategy } from './app-configuration-lists.js';
+import { introSlidesStrategy } from './app-configuration-intro-slides.js';
 import { newsSectionsStrategy } from './app-configuration-news-sections.js';
+import { objectSwitchErrors, switchMoved } from './app-configuration-object-switch.js';
 import { serviceTilesStrategy } from './app-configuration-service-tiles.js';
 import { writeFields } from './app-configuration-write.js';
 
@@ -32,6 +34,7 @@ type Changes = AppConfigurationSave['changes'];
 const listStrategies: { [F in AppConfigurationListField]: ListStrategy<F> } = {
   voucherTiles: serviceTilesStrategy,
   newsSections: newsSectionsStrategy,
+  introSlides: introSlidesStrategy,
 };
 const listStrategy = <F extends AppConfigurationListField>(field: F) =>
   listStrategies[field] as unknown as ListStrategy<AppConfigurationListField>;
@@ -51,7 +54,7 @@ export const changedAppConfigurationFields = (
     const change = changeOf(input.changes, field);
     if (!change) return false;
     if (isSecret(field)) return true;
-    return !sameProjection(input.baseline[field], appConfigurationTarget(field, change));
+    return !appConfigurationReaches(field, input.baseline[field], change);
   });
 
 /** Minimum app versions of everything a request changes, also of keys inside list entries. */
@@ -108,9 +111,11 @@ const isConflict = (
   // Without a comparable value, any foreign revision may have replaced the secret.
   if (isSecret(field))
     return !sameProjection(stored, input.baseline[field]) || revision !== input.baselineRevision;
+  // A foreign change inside an object switch concerns all its subfields (contract, decision 12).
+  if (switchMoved(field, current, input.baseline)) return true;
   return (
     !sameProjection(stored, input.baseline[field]) &&
-    !sameProjection(stored, appConfigurationTarget(field, changeOf(input.changes, field) as Change))
+    !appConfigurationReaches(field, stored, changeOf(input.changes, field) as Change)
   );
 };
 
@@ -217,6 +222,7 @@ export const reconcileAppConfiguration = (
   );
   if (lockedByUnreadable(modules, effective, current)) return { status: 'unsupported' as const };
   const errors = [
+    ...objectSwitchErrors(raw, effective, current),
     ...modules.flatMap((module) =>
       (module.rules ?? []).flatMap((rule) => rule(effective, context))
     ),

@@ -10,7 +10,7 @@ import {
 import { publishSessionAccessSnapshot, resetSessionAccessSnapshot } from '@sva/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useState, type ReactElement } from 'react';
+import { Activity, useState, type ReactElement } from 'react';
 import { WasteMasterDataLocationsWorkspace } from '../src/waste-management.master-data-locations-workspace.js';
 import type { CoverageCheckProps } from '../src/waste-management.location-fraction-coverage-check.js';
 import type { WasteMasterDataLocationsWorkspaceProps } from '../src/waste-management.master-data-locations-workspace.types.js';
@@ -112,12 +112,19 @@ const check = () => {
   fireEvent.change(screen.getByLabelText(`${prefix}.year`), { target: { value: '2027' } });
   fireEvent.click(screen.getByRole('button', { name: `${prefix}.check` }));
 };
+const choose = (location: string, label: string) => {
+  fireEvent.click(
+    screen.getByRole('button', { name: `${prefix}.assignTourForLocation:{"value":"${location}"}` })
+  );
+  fireEvent.click(screen.getByRole('option', { name: new RegExp(label) }));
+};
 
 type CoverageHarnessProps = CoverageCheckProps & {
   getLocationLabel: WasteMasterDataLocationsWorkspaceProps['getLocationLabel'];
   onOpenBulkAssignments: WasteMasterDataLocationsWorkspaceProps['onOpenBulkAssignments'];
   onOpenEditLocation: WasteMasterDataLocationsWorkspaceProps['onOpenEditLocation'];
   onSaveCoverageAssignments?: WasteMasterDataLocationsWorkspaceProps['onSaveCoverageAssignments'];
+  contextKey?: string;
   streets?: WasteMasterDataLocationsWorkspaceProps['streets'];
 };
 const noop = () => undefined;
@@ -132,6 +139,7 @@ const WasteLocationFractionCoverageCheck = ({
   onOpenBulkAssignments,
   onOpenEditLocation,
   onSaveCoverageAssignments,
+  contextKey = 'context',
   fractionsStatus,
   toursStatus,
   getLocationLabel,
@@ -176,7 +184,7 @@ const WasteLocationFractionCoverageCheck = ({
     onOpenBulkAssignments={onOpenBulkAssignments}
     onOpenEditLocation={onOpenEditLocation}
     getLocationLabel={getLocationLabel}
-    coverageContextKey={onSaveCoverageAssignments ? 'context' : null}
+    coverageContextKey={onSaveCoverageAssignments ? contextKey : null}
     onSaveCoverageAssignments={onSaveCoverageAssignments}
   />
 );
@@ -578,14 +586,6 @@ describe('WasteLocationFractionCoverageCheck', () => {
     render(<Harness />);
     check();
 
-    const choose = (location: string, label: string) => {
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: `${prefix}.assignTourForLocation:{"value":"${location}"}`,
-        })
-      );
-      fireEvent.click(screen.getByRole('option', { name: new RegExp(label) }));
-    };
     choose('missing', 'Papiertour erstes Halbjahr');
     const missingRow = screen.getByRole('row', { name: /Ort missing/ });
     expect(within(missingRow).getByText('01.01.2027 – 30.06.2027')).toBeTruthy();
@@ -602,6 +602,79 @@ describe('WasteLocationFractionCoverageCheck', () => {
     expect(selected.get('partial').tourId).toBe('covered-paper-tour');
     expect(contextKey).toBe('context');
     expect(screen.getByLabelText<HTMLInputElement>(`${prefix}.year`).value).toBe('2027');
+  });
+
+  it('retains staged tours when the check becomes visible and clears them on a context change', () => {
+    const workspace = (mode: 'visible' | 'hidden', contextKey: string) => (
+      <Activity mode={mode}>
+        <WasteLocationFractionCoverageCheck
+          locations={locations}
+          fractions={fractions}
+          tours={tours}
+          links={links}
+          contextKey={contextKey}
+          onOpenBulkAssignments={noop}
+          onOpenEditLocation={noop}
+          getLocationLabel={(location) => location.id}
+          onSaveCoverageAssignments={async () => 'saved'}
+        />
+      </Activity>
+    );
+    const saveButton = () =>
+      screen.queryByRole('button', { name: new RegExp(`${prefix}.saveAssignment`) });
+    const { rerender } = render(workspace('visible', 'context'));
+    check();
+    choose('missing', 'Papiertour erstes Halbjahr');
+
+    rerender(workspace('hidden', 'context'));
+    rerender(workspace('visible', 'context'));
+
+    expect(saveButton()).toBeTruthy();
+    rerender(workspace('visible', 'other-context'));
+    expect(saveButton()).toBeNull();
+  });
+
+  it('keeps remaining staged tours saveable when an updated check resolves a different location', async () => {
+    const onSave = vi.fn<NonNullable<CoverageHarnessProps['onSaveCoverageAssignments']>>()
+      .mockResolvedValue('saved');
+    const workspace = (
+      nextLinks: CoverageCheckProps['links'],
+      toursStatus?: CoverageCheckProps['toursStatus']
+    ) => (
+      <WasteLocationFractionCoverageCheck
+        locations={locations}
+        fractions={fractions}
+        tours={tours}
+        toursStatus={toursStatus}
+        links={nextLinks}
+        onOpenBulkAssignments={noop}
+        onOpenEditLocation={noop}
+        getLocationLabel={(location) => location.id}
+        onSaveCoverageAssignments={onSave}
+      />
+    );
+    const { rerender } = render(workspace(links));
+    check();
+    choose('missing', 'Papiertour erstes Halbjahr');
+    choose('partial', 'Papiertour ganzjährig');
+
+    rerender(workspace(links, 'loading'));
+    rerender(workspace([...links, { ...links[1], id: 'concurrent-link', locationId: 'missing' }]));
+
+    expect(screen.queryByRole('row', { name: /Ort missing/ })).toBeNull();
+    const save = screen.getByRole<HTMLButtonElement>('button', {
+      name: new RegExp(`${prefix}.saveAssignment`),
+    });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ issues: [expect.objectContaining({ locationId: 'partial' })] }),
+      new Map([['partial', expect.objectContaining({ tourId: 'covered-paper-tour' })]]),
+      'context'
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: new RegExp(`${prefix}.saveAssignment`) })).toBeNull()
+    );
   });
 
   it('clears stale results when the coverage data reloads', () => {

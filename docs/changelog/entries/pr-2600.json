@@ -1,0 +1,10 @@
+{
+  "prNumber": 2600,
+  "body": "In der Fraktionsprüfung bleiben vorgemerkte Tourzuordnungen beim Zurückkehren in die Prüfansicht erhalten. Wenn ein Befund inzwischen erledigt ist, können Sie die übrigen Zuordnungen weiter speichern.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.10",
+      "body": "Die Fraktionsprüfung behält vorgemerkte Zuordnungen beim Ansichtswechsel und entfernt sie für inzwischen erledigte Befunde."
+    }
+  }
+}

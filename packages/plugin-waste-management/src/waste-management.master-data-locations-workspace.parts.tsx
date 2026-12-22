@@ -8,7 +8,7 @@ export const WasteMasterDataLocationsTableSection = ({
   onResetFilters,
   onApplyFilters,
   tools,
-  toolContent,
+  coverageView,
   cities,
   streets,
   houseNumbers,
@@ -52,7 +52,7 @@ export const WasteMasterDataLocationsTableSection = ({
   | 'onResetFilters'
   | 'onApplyFilters'
   | 'tools'
-  | 'toolContent'
+  | 'coverageView'
   | 'cities'
   | 'streets'
   | 'houseNumbers'
@@ -96,7 +96,7 @@ export const WasteMasterDataLocationsTableSection = ({
     onResetFilters={onResetFilters}
     onApplyFilters={onApplyFilters}
     tools={tools}
-    toolContent={toolContent}
+    coverageView={coverageView}
     regions={regions}
     cities={cities}
     streets={streets}

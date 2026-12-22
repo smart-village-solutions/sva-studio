@@ -10,7 +10,12 @@ import type {
   WasteCollectionLocationSortDirection,
   WasteCollectionLocationSortMode,
 } from '@sva/waste-management-contracts';
-import type { CoverageAssignment } from './waste-management.location-fraction-coverage.js';
+import type {
+  CoverageAssignment,
+  CoverageSaveOutcome,
+  CoverageTourChoices,
+} from './waste-management.location-fraction-coverage.js';
+import type { LocationCoverageTableView } from './waste-management.master-data-locations-table.types.js';
 import type { WasteManagementSearchParams } from './search-params.js';
 import type { WasteLocationCoverageDataStatus } from './use-waste-master-data-state.js';
 
@@ -20,7 +25,14 @@ export type WasteMasterDataLocationsWorkspaceProps = {
   readonly onResetFilters?: () => void;
   readonly onApplyFilters?: (patch: Partial<WasteManagementSearchParams>) => void;
   readonly tools?: import('react').ReactNode;
-  readonly toolContent?: import('react').ReactNode;
+  readonly coverageView?: LocationCoverageTableView;
+  readonly coverageContextKey?: string | null;
+  readonly savingCoverage?: boolean;
+  readonly onSaveCoverageAssignments?: (
+    coverage: CoverageAssignment,
+    choices: CoverageTourChoices,
+    contextKey: string
+  ) => Promise<CoverageSaveOutcome>;
   readonly fractions?: readonly WasteFractionRecord[];
   readonly fractionsStatus?: WasteLocationCoverageDataStatus;
   readonly toursStatus?: WasteLocationCoverageDataStatus;
@@ -70,6 +82,6 @@ export type WasteMasterDataLocationsWorkspaceProps = {
     coverage?: CoverageAssignment
   ) => void;
   readonly onOpenEditTour?: (tourId: string) => void;
-  readonly onOpenBulkAssignments: (coverageAssignment?: CoverageAssignment) => void;
+  readonly onOpenBulkAssignments: () => void;
   readonly getLocationLabel: (location: WasteCollectionLocationRecord) => string;
 };

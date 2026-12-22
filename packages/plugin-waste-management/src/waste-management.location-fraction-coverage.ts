@@ -24,6 +24,13 @@ export type CoverageAssignment = Readonly<{
   includeDrafts: boolean;
 }>;
 
+export type CoverageTourChoices = ReadonlyMap<
+  string,
+  { readonly id: string; readonly tourId: string }
+>;
+
+export type CoverageSaveOutcome = 'saved' | 'failed' | 'forbidden';
+
 type CoverageCheckInput = Readonly<{
   locations: readonly WasteCollectionLocationRecord[];
   tours: readonly WasteTourRecord[];

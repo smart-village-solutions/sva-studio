@@ -65,7 +65,11 @@ Beginnt die Prüfung am 1. Januar, berechnet Studio für regelmäßig verknüpft
 
 Die Filter **Tourenjahr** und **Tourstatus** begrenzen Tourauswahl und Tourangaben in der Abholpunktliste auf Touren mit Gültigkeit im gewählten Jahr und dem gewählten Status (Entwurf, veröffentlicht oder archiviert).
 
-Die Übersicht **Ortschaften** zeigt je Ort, wie viele seiner aktiven Abholpunkte der gewählten Fraktion zugeordnet sind. Bei einer teilweisen oder fehlenden Zuordnung öffnen Sie die Ortszeile, um die betroffenen Abholpunkte und die Aktion **Zuordnungen bearbeiten** zu sehen. Gleich benannte Orte erscheinen mit ihrer Region. Ortschaften ohne aktive Abholpunkte stehen mit **Ohne Zuordnung** in der Übersicht. Zeitliche Lücken stehen unter **Zeitraum unvollständig**.
+Nach **Prüfen** wechselt die Abholpunkt-Tabelle in die Prüfansicht. Sie zeigt zunächst **Offene Befunde** aus allen aktiven Abholpunkten. Über **Alle Abholpunkte** sehen Sie auch die vollständig abgedeckten Zeilen der Prüfung. Die Spalten lassen sich sortieren. **Prüfung beenden** führt zur vorherigen Liste mit ihren Filtern und ihrer Seite zurück.
+
+Die Spalte **Zugewiesene Touren** zeigt die bestehende Zuordnung mit Namen und Gültigkeit. **Prüfergebnis** und **Nicht abgedeckte Zeiträume** beziehen sich auf die ausgewählte Fraktion. In **Tour zuweisen** können berechtigte Nutzer pro Zeile eine andere passende Tour mit Namen und Gültigkeit auswählen. Die Zuordnungen werden erst mit **Zuordnungen speichern** übernommen. Anschließend prüft Studio mit denselben Kriterien erneut.
+
+Unter **Ortschaften** sehen Sie für jeden Ort die Anzahl vollständig zugeordneter aktiver Abholpunkte. Gleich benannte Orte erscheinen mit ihrer Region.
 
 In Prignitz blendet die Zuordnungsprüfung die Fraktion **Schadstoffmobil** aus. Die mobilen Sammlungen werden als einzelne Einsätze gepflegt und erscheinen weiterhin im öffentlichen Abfallkalender.
 

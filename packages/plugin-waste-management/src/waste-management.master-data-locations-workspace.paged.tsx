@@ -22,7 +22,7 @@ export const WasteMasterDataPagedLocationsTable = ({
   | 'onResetFilters'
   | 'onApplyFilters'
   | 'tools'
-  | 'toolContent'
+  | 'coverageView'
   | 'cities'
   | 'streets'
   | 'houseNumbers'
@@ -65,12 +65,12 @@ export const WasteMasterDataPagedLocationsTable = ({
   const safePage = pageResponseReceived ? (pageCount > 0 ? Math.min(page, pageCount) : 1) : page;
   usePagedRouteSync({
     page,
-    safePage,
+    safePage: props.coverageView ? page : safePage,
     onPageChange: props.onPageChange,
     onSyncPageChange,
   });
 
-  if (!pageResponseReceived) {
+  if (!pageResponseReceived && !props.coverageView) {
     return <StudioLoadingState>{pt('masterData.messages.loading')}</StudioLoadingState>;
   }
 

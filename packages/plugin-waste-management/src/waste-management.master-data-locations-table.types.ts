@@ -11,13 +11,19 @@ import type {
 } from '@sva/waste-management-contracts';
 import type { WasteManagementSearchParams } from './search-params.js';
 
+export type LocationCoverageTableView = {
+  readonly toolbar: import('react').ReactNode;
+  readonly rows: import('react').ReactNode;
+  readonly footer: import('react').ReactNode;
+};
+
 export type WasteMasterDataLocationsTableProps = {
+  readonly coverageView?: LocationCoverageTableView;
   readonly search?: WasteManagementSearchParams;
   readonly onQueryChange?: (query: string) => void;
   readonly onResetFilters?: () => void;
   readonly onApplyFilters?: (patch: Partial<WasteManagementSearchParams>) => void;
   readonly tools?: import('react').ReactNode;
-  readonly toolContent?: import('react').ReactNode;
   readonly regions: readonly WasteRegionRecord[];
   readonly cities: readonly WasteCityRecord[];
   readonly streets: readonly WasteStreetRecord[];

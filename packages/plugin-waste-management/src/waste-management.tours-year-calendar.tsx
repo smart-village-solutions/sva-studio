@@ -153,7 +153,7 @@ const TourYearCalendarHeader = ({
   tour: WasteTourRecord | null;
   pt: TourYearCalendarTranslate;
 }) => (
-  <div className="border-b border-border-subtle bg-background px-6 py-5">
+  <div className="border-b border-border-subtle bg-background px-6 py-5 pr-16">
     <DialogHeader className="space-y-2">
       <DialogTitle>{pt('tours.yearCalendar.title')}</DialogTitle>
       <DialogDescription>
@@ -193,7 +193,10 @@ export const TourYearCalendarDialog = (props: TourYearCalendarDialogProps) => {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[min(96vw,1500px)] max-w-none overflow-hidden p-0">
+      <DialogContent
+        closeLabel={pt('meta.closeDialog')}
+        className="max-h-[90vh] w-[min(96vw,1500px)] max-w-none overflow-hidden p-0"
+      >
         <div className="flex max-h-[90vh] flex-col">
           <TourYearCalendarHeader tour={props.tour} pt={pt} />
 

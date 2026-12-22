@@ -1,5 +1,6 @@
 export const wasteManagementPluginTranslationsDEMeta = {
   "meta": {
+    "closeDialog": "Dialog schließen",
     "page": "Seite {{page}}",
     "pageSize": "{{pageSize}} Einträge",
     "search": "Suche: {{value}}",

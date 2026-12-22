@@ -62,23 +62,6 @@ const toursSearch = {
   fractionsSortDirection: 'asc' as const,
 };
 
-vi.mock('@sva/studio-ui-react', () => ({
-  Badge: ({ children }: { readonly children: React.ReactNode }) => <span>{children}</span>,
-  Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
-  Dialog: ({ open, children }: { readonly open: boolean; readonly children: React.ReactNode }) =>
-    open ? <div data-testid="dialog-root">{children}</div> : null,
-  DialogContent: ({
-    children,
-    className,
-  }: {
-    readonly children: React.ReactNode;
-    readonly className?: string;
-  }) => <div className={className}>{children}</div>,
-  DialogDescription: ({ children }: { readonly children: React.ReactNode }) => <p>{children}</p>,
-  DialogHeader: ({ children }: { readonly children: React.ReactNode }) => <div>{children}</div>,
-  DialogTitle: ({ children }: { readonly children: React.ReactNode }) => <h2>{children}</h2>,
-}));
-
 describe('TourYearCalendarDialog', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -147,7 +130,7 @@ describe('TourYearCalendarDialog', () => {
         : [{ date: '2025-12-30', shifted: false, originalDate: null }]
     );
 
-    const { container } = render(
+    const { baseElement } = render(
       <TourYearCalendarDialog
         open
         tour={{ id: 'tour-1', name: 'Restmüll Nord', recurrence: 'weekly' } as never}
@@ -169,13 +152,13 @@ describe('TourYearCalendarDialog', () => {
       expect.anything()
     );
 
-    const highlightedDays = Array.from(container.querySelectorAll('.bg-primary')).map((element) =>
+    const highlightedDays = Array.from(baseElement.querySelectorAll('.bg-primary')).map((element) =>
       element.textContent?.trim()
     );
     expect(highlightedDays.some((value) => value.startsWith('15'))).toBe(true);
-    expect(container.querySelector('[data-shifted="false"]')?.textContent).toContain('15');
-    expect(container.querySelector('[data-shifted="true"]')?.textContent).toContain('2');
-    const shiftedDay = container.querySelector('[data-shifted="true"]');
+    expect(baseElement.querySelector('[data-shifted="false"]')?.textContent).toContain('15');
+    expect(baseElement.querySelector('[data-shifted="true"]')?.textContent).toContain('2');
+    const shiftedDay = baseElement.querySelector('[data-shifted="true"]');
     expect(shiftedDay?.getAttribute('style')).toBeNull();
     expect(shiftedDay?.className).toContain('border-input');
     expect(shiftedDay?.getAttribute('tabindex')).toBe('0');
@@ -192,10 +175,10 @@ describe('TourYearCalendarDialog', () => {
       name: /tours\.yearCalendar\.actions\.changeOccurrence/,
     });
     expect(shiftLinks).toHaveLength(4);
-    expect(container.querySelectorAll('[id]').length).toBe(
-      new Set(Array.from(container.querySelectorAll('[id]'), (element) => element.id)).size
+    expect(baseElement.querySelectorAll('[id]').length).toBe(
+      new Set(Array.from(baseElement.querySelectorAll('[id]'), (element) => element.id)).size
     );
-    expect(container.querySelector('[data-year-calendar-layout="list"]')?.textContent).toContain(
+    expect(baseElement.querySelector('[data-year-calendar-layout="list"]')?.textContent).toContain(
       '15.01.2026'
     );
     expect(shiftLinks[0]?.getAttribute('href')).toBe(
@@ -226,6 +209,9 @@ describe('TourYearCalendarDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'tours.yearCalendar.actions.nextYear' }));
     expect(screen.getByText('tours.yearCalendar.meta.year:2027')).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: 'meta.closeDialog' }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+
     rerender(
       <TourYearCalendarDialog
         open={false}
@@ -234,7 +220,7 @@ describe('TourYearCalendarDialog', () => {
         onOpenChange={onOpenChange}
       />
     );
-    expect(screen.queryByTestId('dialog-root')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     rerender(
       <TourYearCalendarDialog open tour={null} scheduling={null} onOpenChange={onOpenChange} />
@@ -249,7 +235,7 @@ describe('TourYearCalendarDialog', () => {
       { date: '2026-01-08', shifted: false, originalDate: null },
     ]);
 
-    const { container } = render(
+    const { baseElement } = render(
       <TourYearCalendarDialog
         open
         tour={{ id: 'tour-1', name: 'Restmüll Nord' } as never}
@@ -259,9 +245,9 @@ describe('TourYearCalendarDialog', () => {
     );
 
     expect(
-      container.querySelector('[data-shifted="true"]')?.querySelector('.sr-only')?.textContent
+      baseElement.querySelector('[data-shifted="true"]')?.querySelector('.sr-only')?.textContent
     ).toBe('tours.yearCalendar.meta.shiftedReplacementFor:01.01.2026');
-    expect(container.querySelector('[data-shifted="false"]')?.getAttribute('title')).toBeNull();
+    expect(baseElement.querySelector('[data-shifted="false"]')?.getAttribute('title')).toBeNull();
   });
 
   it('formats dates, month names, and weekday labels with the active document locale', () => {
@@ -270,7 +256,7 @@ describe('TourYearCalendarDialog', () => {
       { date: '2026-03-02', shifted: true, originalDate: '2026-03-01' },
     ]);
 
-    const { container } = render(
+    const { baseElement } = render(
       <TourYearCalendarDialog
         open
         tour={{ id: 'tour-1', name: 'Residual waste', recurrence: 'weekly' } as never}
@@ -282,7 +268,7 @@ describe('TourYearCalendarDialog', () => {
     expect(screen.getByRole('heading', { name: 'March' })).toBeTruthy();
     expect(screen.getAllByText('Mon').length).toBeGreaterThan(0);
     expect(
-      container.querySelector('[data-shifted="true"]')?.querySelector('.sr-only')?.textContent
+      baseElement.querySelector('[data-shifted="true"]')?.querySelector('.sr-only')?.textContent
     ).toBe('tours.yearCalendar.meta.shiftedReplacementFor:01/03/2026');
   });
 });
@@ -304,7 +290,7 @@ describe('annual calendar status with real calculation inputs', () => {
       typeof import('../src/waste-management.tours.presentation.js')
     >('../src/waste-management.tours.presentation.js');
     calculateTourOccurrenceEntriesForYearMock.mockImplementation(calculateTourCalendarForYear);
-    const { rerender, container } = render(
+    const { rerender, baseElement } = render(
       <TourYearCalendarDialog
         {...props}
         tour={tour as never}
@@ -333,7 +319,7 @@ describe('annual calendar status with real calculation inputs', () => {
     );
     expect(screen.getAllByText('tours.yearCalendar.meta.noDatesInMonth')).toHaveLength(12);
     expect(screen.getByText('tours.yearCalendar.meta.noDates')).toBeTruthy();
-    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(baseElement.querySelectorAll('[role="status"]')).toHaveLength(1);
   });
 
   it('keeps partial dates in both layouts and updates status together with the year and tour', async () => {
@@ -342,13 +328,13 @@ describe('annual calendar status with real calculation inputs', () => {
     >('../src/waste-management.tours.presentation.js');
     calculateTourOccurrenceEntriesForYearMock.mockImplementation(calculateTourCalendarForYear);
     const partialTour = { ...tour, firstDate: undefined, customDates: [{ date: '2026-03-02' }] };
-    const { container, rerender } = render(
+    const { baseElement, rerender } = render(
       <TourYearCalendarDialog {...props} tour={partialTour as never} />
     );
     expect(screen.getByRole('status').textContent).toContain('tours.yearCalendar.meta.partial');
     expect(screen.getByText('tours.yearCalendar.meta.missingStartDate')).toBeTruthy();
     expect(screen.getByText('2026-03-02')).toBeTruthy();
-    expect(container.querySelectorAll('[data-shifted="false"]')).toHaveLength(2);
+    expect(baseElement.querySelectorAll('[data-shifted="false"]')).toHaveLength(2);
     expect(screen.queryByText('tours.yearCalendar.meta.noDatesInMonth')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'tours.yearCalendar.actions.nextYear' }));
     expect(screen.queryByText('2026-03-02')).toBeNull();

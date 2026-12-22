@@ -113,8 +113,8 @@ const CalendarShiftLink = ({
           aria-label={pickerLabel}
         />
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent closeLabel={pt('meta.closeDialog')}>
+        <DialogHeader className="pr-10">
           <DialogTitle>{pickerLabel}</DialogTitle>
           <DialogDescription>{pt('tours.yearCalendar.meta.chooseOrigin')}</DialogDescription>
         </DialogHeader>

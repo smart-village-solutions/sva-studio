@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { normalizeWasteManagementSearchParams } from '../src/search-params.js';
+import { normalizeWasteEmailMonitoringSearch } from '../src/search-params.email-monitoring.js';
 
 describe('waste-management search params', () => {
   it('uses the tour visits list even with shift editor parameters in the URL', () => {
@@ -40,6 +41,24 @@ describe('waste-management search params', () => {
         pageSize
       );
     }
+  });
+
+  it('uses the first page with all rows and keeps reminder list and delivery sizes independent', () => {
+    expect(normalizeWasteManagementSearchParams({ page: 3, pageSize: 'all' })).toMatchObject({
+      page: 1,
+      pageSize: 'all',
+    });
+    expect(normalizeWasteEmailMonitoringSearch({
+      page: 4,
+      pageSize: 50,
+      deliveryPage: 3,
+      deliveryPageSize: 'all',
+    })).toMatchObject({
+      page: 4,
+      pageSize: 50,
+      deliveryPage: 1,
+      deliveryPageSize: 'all',
+    });
   });
 
   it('accepts only a valid Abholorte tour year', () => {
@@ -312,7 +331,7 @@ describe('waste-management search params', () => {
     expect(
       normalizeWasteManagementSearchParams({
         page: '3',
-        pageSize: 'all',
+        pageSize: '20',
       })
     ).toEqual({
       tab: 'fractions',

@@ -2,6 +2,7 @@ import type { WasteAddressEntityType, WasteCityRecord, WasteHouseNumberRecord, W
 import type { StudioDataTableSorting } from '@sva/studio-ui-react';
 import type { useWasteMasterDataViewModel } from './use-waste-master-data-view-model.js';
 import type { WasteManagementSearchParams } from './search-params.js';
+import { createPagedItems, type WastePageSize } from './pagination-search-params.js';
 
 export type EntityRecord = WasteRegionRecord | WasteCityRecord | WasteStreetRecord | WasteHouseNumberRecord;
 export type AddressRow = Readonly<{
@@ -118,10 +119,9 @@ export const sortAddressRows = (
   });
 };
 
-export const pageAddressRows = (rows: readonly AddressRow[], requestedPage: number, pageSize: number) => {
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  const page = Math.min(requestedPage, pageCount);
-  return { page, pageCount, pageItems: rows.slice((page - 1) * pageSize, page * pageSize) };
+export const pageAddressRows = (rows: readonly AddressRow[], requestedPage: number, pageSize: WastePageSize) => {
+  const { safePage, pageCount, items } = createPagedItems({ items: rows, page: requestedPage, pageSize });
+  return { page: safePage, pageCount, pageItems: items };
 };
 
 export const missingAddressParentType = (

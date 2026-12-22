@@ -35,8 +35,13 @@ const WasteToursAssignmentRoute = ({
   const assignmentTour = controller.overview?.tours.find((tour) => tour.id === search.tourId);
   const assignmentLocations = useMemo(
     () =>
-      resolveTourAssignmentLocationOptions(pt, controller.masterDataOverview, assignmentTour?.id),
-    [pt, controller.masterDataOverview, assignmentTour?.id]
+      resolveTourAssignmentLocationOptions(
+        pt,
+        controller.masterDataOverview,
+        assignmentTour?.id,
+        controller.overview?.tours
+      ),
+    [pt, controller.masterDataOverview, assignmentTour?.id, controller.overview?.tours]
   );
 
   const goBack = (saved = false) =>

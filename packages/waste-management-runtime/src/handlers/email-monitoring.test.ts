@@ -32,10 +32,10 @@ describe('email monitoring authorization', () => {
       expect.objectContaining({ action: wasteEmailMonitoringPermission, instanceId: 'tenant-a' })
     );
   });
-  it('loads only the authenticated tenant and prevents browser caching', async () => {
+  it.each([25, 'all'])('loads only the authenticated tenant and prevents browser caching for page size %s', async (pageSize) => {
     const loadWasteEmailMonitoring = vi.fn(async () => data);
     const response = await getWasteEmailMonitoringInternal(
-      new Request('https://studio.test/?instanceId=tenant-b&pageSize=25'),
+      new Request(`https://studio.test/?instanceId=tenant-b&pageSize=${pageSize}`),
       ctx,
       { authorizeAction: async () => null, loadWasteEmailMonitoring }
     );
@@ -43,7 +43,7 @@ describe('email monitoring authorization', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(loadWasteEmailMonitoring).toHaveBeenCalledWith(
       'tenant-a',
-      expect.objectContaining({ page: 1, pageSize: 25 })
+      expect.objectContaining({ page: 1, pageSize })
     );
   });
   it.each([

@@ -157,7 +157,8 @@ export const buildCollectionLocationPageStatement = (
   const where = buildCollectionLocationFilter(query, values);
   const tourCounts = buildTourCounts(query, values);
   const pageSource = query.sortMode === 'tourCount' ? 'ranked' : 'filtered';
-  values.push(query.pageSize, (query.page - 1) * query.pageSize);
+  const limit = query.pageSize === 'all' ? null : query.pageSize;
+  values.push(limit, limit === null ? 0 : (query.page - 1) * limit);
   const order = buildCollectionLocationOrder(query);
   const pageOrder = buildCollectionLocationOrder(query, 'page.');
 

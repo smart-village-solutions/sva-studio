@@ -1,3 +1,4 @@
+import { getWastePageCount, type WastePageSize } from './pagination-search-params.js';
 import { StudioEmptyState } from '@sva/studio-ui-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 
@@ -39,12 +40,12 @@ const TechnicalHistoryTable = ({
   readonly items: readonly TechnicalItem[];
   readonly total: number;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageCount = getWastePageCount(total, pageSize);
 
   return (
     <div className="overflow-hidden rounded-none border border-border-subtle bg-card">
@@ -108,12 +109,12 @@ const AuditHistoryTable = ({
   readonly items: readonly AuditItem[];
   readonly total: number;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageCount = getWastePageCount(total, pageSize);
 
   return (
     <div className="overflow-hidden rounded-none border border-border-subtle bg-card">
@@ -197,9 +198,9 @@ export const WasteOverviewContent = ({
 }: {
   readonly overview: WasteManagementHistoryOverview | null;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
   const auditItems = overview?.audit.items ?? [];

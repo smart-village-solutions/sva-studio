@@ -25,9 +25,8 @@ import {
   type AssignmentSortField,
 } from './waste-management.master-data-location-assignment-table.js';
 import type { WasteManagementTourValidityPeriod } from './search-params.js';
-import { defaultWastePageSize } from './pagination-search-params.js';
+import { createPagedItems, defaultWastePageSize, type WastePageSize } from './pagination-search-params.js';
 import {
-  createPagedItems,
   WastePanelTableBottomBar,
   WastePanelTableTopBar,
 } from './waste-management.table-frame.js';
@@ -71,7 +70,7 @@ const LocationAssignmentsEditor = ({
   const [period, setPeriod] = useState<WasteManagementTourValidityPeriod>('all');
   const [sort, setSort] = useState<AssignmentSort | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number>(defaultWastePageSize);
+  const [pageSize, setPageSize] = useState<WastePageSize>(defaultWastePageSize);
   const pendingRequest = useRef(false);
   const creationIds = useRef(new Map<string, string>());
   const linkedTourIds = useMemo(() => getLinkedTourIds(links), [links]);

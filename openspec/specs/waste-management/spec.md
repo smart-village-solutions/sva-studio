@@ -856,6 +856,14 @@ Das System SHALL Abholorte auf der Detailseite zur Tour-Zuordnung tabellarisch m
 - **THEN** öffnet sich die vollbreite Zuordnungsseite für die Tour-ID und erhält die Filter der Tourenliste
 - **AND** nach erfolgreichem Speichern oder Abbrechen kehrt die Ansicht zur Detailseite derselben Tour zurück
 
+#### Scenario: Benutzer blendet bestehende Zuordnungen zu anderen Touren ein
+
+- **WHEN** ein Benutzer die Zuordnungsseite einer Tour öffnet
+- **THEN** blendet das System Abholorte mit einer Zuordnung zu einer anderen veröffentlichten Tour oder einem Tourentwurf aus, wenn beide Touren mindestens eine Abfallart und ein Kalenderjahr gemeinsam haben
+- **AND** leitet das System den Jahresbezug aus der Tourgültigkeit und den individuellen Tourterminen ab
+- **AND** bleiben bereits der geöffneten Tour zugeordnete Abholorte für die Kontrolle sichtbar
+- **AND** kann der Benutzer die ausgeblendeten Abholorte über ein Kontrollkästchen wieder einblenden, wobei Such- und Adressfilter weiter gelten
+
 #### Scenario: Rücksprung schützt ungespeicherte Zuordnungen
 
 - **WHEN** der Benutzer bei geänderter Auswahl zurückgehen möchte
@@ -2014,6 +2022,12 @@ Das System MUST Sortiermodus, Sortierrichtung, Filter, Seite und Seitengröße a
 - **WHEN** ein Benutzer Suche, Status, Region, Ort, Tour oder Seitengröße ändert
 - **THEN** wird die Seite auf eins gesetzt
 - **AND** Gesamtzahl und Seiteninhalt beruhen auf demselben serverseitigen Filtervertrag
+
+#### Scenario: Benutzer zeigt alle Treffer einer paginierten Abfalltabelle
+
+- **WHEN** ein Benutzer in einer paginierten Tabelle des Abfallmoduls die Seitengröße `Alle` wählt
+- **THEN** zeigt das System alle Treffer der aktuellen Filter in der aktuellen Sortierung auf einer Seite
+- **AND** beginnt die Ansicht beim Wechsel zu einer numerischen Seitengröße wieder auf Seite eins
 
 #### Scenario: Desktop und schmale Ansicht teilen den Zustand
 

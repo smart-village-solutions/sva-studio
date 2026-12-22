@@ -77,6 +77,7 @@ export const wasteManagementReadHandlers = {
     }
 
     const { page, pageSize } = readPage(request);
+    const showAll = new URL(request.url).searchParams.get('pageSize') === 'all';
     const search = toOptionalTrimmedSearchParam(request, 'q');
 
     try {
@@ -86,8 +87,8 @@ export const wasteManagementReadHandlers = {
       )({
         instanceId,
         search,
-        page,
-        pageSize,
+        page: showAll ? 1 : page,
+        pageSize: showAll ? 'all' : pageSize,
       });
       return createJsonApiItemResponse(overview, requestId);
     } catch (error) {

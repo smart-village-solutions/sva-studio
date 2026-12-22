@@ -329,6 +329,58 @@ describe('waste-management tours low coverage views', () => {
     expect(within(table).getByText('Zielstraße')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'tours.assignments.actions.resetFilters' }));
     expect(within(table).getAllByRole('row')).toHaveLength(101);
+    const pageSize = screen.getByLabelText('meta.pagination.pageSizeLabel');
+    fireEvent.change(pageSize, { target: { value: 'all' } });
+    expect(within(table).getAllByRole('row')).toHaveLength(719);
+    expect(screen.getByRole('button', { name: 'meta.pagination.next' })).toHaveProperty('disabled', true);
+    fireEvent.change(pageSize, { target: { value: '100' } });
+    expect(within(table).getAllByRole('row')).toHaveLength(101);
+  });
+
+  it('reveals matching other assignments on demand and keeps current and pending choices', () => {
+    const location = (name: string) => ({
+      id: name,
+      label: name,
+      regionId: 'region',
+      regionName: 'Region',
+      cityId: name,
+      cityName: name,
+      streetId: '',
+      streetName: '',
+      houseNumberId: '',
+      houseNumberName: '',
+    });
+    const onSubmit = vi.fn();
+    render(
+      <TourAssignmentsPage
+        tour={{ id: 'tour', name: 'Testtour' } as never}
+        locations={[
+          location('Free'),
+          { ...location('Other tour'), hasMatchingOtherTour: true },
+          { ...location('Current'), assignedLinkId: 'link', hasMatchingOtherTour: true },
+        ]}
+        saving={false}
+        message={null}
+        onBack={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+    const includeOthers = screen.getByRole('checkbox', {
+      name: 'meta.includeMatchingOtherTours',
+    });
+    const table = within(screen.getByRole('table'));
+    expect(includeOthers).toHaveProperty('checked', false);
+    expect(table.getByText('Current')).toBeTruthy();
+    expect(table.getByText('Free')).toBeTruthy();
+    expect(table.queryByText('Other tour')).toBeNull();
+
+    fireEvent.click(includeOthers);
+    fireEvent.click(table.getByRole('checkbox', { name: /Other tour/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'tours.assignments.actions.resetFilters' }));
+    expect(includeOthers).toHaveProperty('checked', false);
+    expect(table.queryByText('Other tour')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'tours.assignments.actions.save' }));
+    expect(onSubmit).toHaveBeenCalledWith(new Map([['Other tour', true]]));
   });
 
   it('combines alphabetic address filters and keeps child selections while they still fit', () => {

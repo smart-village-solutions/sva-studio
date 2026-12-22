@@ -1,4 +1,6 @@
-const allowedPageSizes = new Set([10, 25, 50, 100]);
+import { wastePageSizes } from '@sva/waste-management-contracts';
+
+export type WastePageSize = (typeof wastePageSizes)[number];
 export const defaultWastePageSize = 100;
 
 export const normalizePositiveInteger = (value: unknown, fallback: number): number => {
@@ -10,7 +12,33 @@ export const normalizePositiveInteger = (value: unknown, fallback: number): numb
   return fallback;
 };
 
-export const normalizePageSize = (value: unknown): number => {
-  const pageSize = normalizePositiveInteger(value, defaultWastePageSize);
-  return allowedPageSizes.has(pageSize) ? pageSize : defaultWastePageSize;
+export const normalizePageSize = (value: unknown): WastePageSize => {
+  if (value === 'all') return value;
+  const requestedSize = normalizePositiveInteger(value, defaultWastePageSize);
+  return wastePageSizes.find((size) => size === requestedSize) ?? defaultWastePageSize;
+};
+
+export const getWastePageCount = (total: number, pageSize: number | 'all'): number =>
+  pageSize === 'all' ? 1 : Math.max(1, Math.ceil(total / pageSize));
+
+export const createPagedItems = <TItem>({
+  items,
+  page,
+  pageSize,
+}: {
+  readonly items: readonly TItem[];
+  readonly page: number;
+  readonly pageSize: number | 'all';
+}) => {
+  if (pageSize === 'all') return { items, pageCount: 1, safePage: 1, totalItems: items.length };
+  const pageCount = getWastePageCount(items.length, pageSize);
+  const safePage = Math.min(Math.max(page, 1), pageCount);
+  const startIndex = (safePage - 1) * pageSize;
+
+  return {
+    items: items.slice(startIndex, startIndex + pageSize),
+    pageCount,
+    safePage,
+    totalItems: items.length,
+  };
 };

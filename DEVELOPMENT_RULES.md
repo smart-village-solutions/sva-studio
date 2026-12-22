@@ -1071,7 +1071,7 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
 - Use branch prefixes that describe the change: `feature/`, `fix/`, `chore/`, `docs/`, `setup/`, `adr/`
 - Keep one topic per branch and keep branches/PRs small and focused
 - Rebase (or merge) main into your branch before opening a PR to resolve drift early
-- Require green CI and at least one review before merge; prefer squash merges to keep history clean
+- Require green CI before merge. Reviews are optional. Prefer squash merges to keep history clean.
 
 ### Base Branch Decision Tree
 

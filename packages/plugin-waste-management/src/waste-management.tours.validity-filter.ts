@@ -48,3 +48,30 @@ export const matchesWasteTourValidityPeriod = (
   const range = createWasteTourValidityYearRange(period, referenceYear);
   return overlapsValidityYear(tour, range) || hasExplicitDateInValidityYear(tour, range);
 };
+
+type TourValidity = Pick<WasteTourRecord, 'firstDate' | 'endDate' | 'customDates'>;
+type CalendarYearRange = Readonly<{ first: number; last: number }>;
+
+const calendarYear = (date: string) => Number(date.slice(0, 4));
+
+export const getTourValidityYearRanges = (tour: TourValidity): readonly CalendarYearRange[] => {
+  const ranges = (tour.customDates ?? []).map(({ date }) => {
+    const year = calendarYear(date);
+    return { first: year, last: year };
+  });
+  if (tour.firstDate || tour.endDate) {
+    ranges.push({
+      first: tour.firstDate ? calendarYear(tour.firstDate) : -Infinity,
+      last: tour.endDate ? calendarYear(tour.endDate) : Infinity,
+    });
+  }
+  return ranges;
+};
+
+export const sharesTourValidityYear = (
+  years: readonly CalendarYearRange[],
+  tour: TourValidity
+) =>
+  getTourValidityYearRanges(tour).some((other) =>
+    years.some((year) => year.first <= other.last && other.first <= year.last)
+  );

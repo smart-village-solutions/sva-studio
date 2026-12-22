@@ -110,6 +110,8 @@ Feste Wiederholungen und eigene Rhythmen mit einem aufgelösten positiven Tagesa
 
 Im Tab **Ausweichtermine** pflegen Sie Feiertagsregeln sowie globale und tourbezogene Verschiebungen. Im Tab **Tour-Einsätze** pflegen Sie einzelne Einsätze mit Abholpunkten, Datum und optionalem Hinweis. Die Detailseite einer gespeicherten Tour enthält für jeden Bereich einen eigenen Link mit vorausgewählter Tour. Beide Links öffnen den jeweiligen Bereich im aktuellen Browser-Tab. Speichern Sie Änderungen an der Tour, bevor Sie den Bereich wechseln. Der Jahreskalender verwendet den gespeicherten Planungsstand. Änderungen an der Terminlogik müssen zuerst gespeichert werden.
 
+Der Jahreskalender, die Auswahl eines Abfuhrtermins, der Kalender für individuelle Termine und die Übersicht der Verschiebungen lassen sich über das **X** oben rechts schließen.
+
 Die Spalte `Verschiebungen` der Tourentabelle zählt tourspezifische und globale Verschiebungen sowie tatsächlich berechnete Feiertagsverschiebungen. Ist mindestens eine Verschiebung vorhanden, öffnet der Zähler eine Detailansicht mit ursprünglichem und neuem Datum, Quelle und vorhandenem Grund. Zähler und Detailansicht basieren auf derselben chronologisch sortierten Datenmenge.
 
 Benutzer mit der Berechtigung `waste-management.scheduling.manage` können einen tourbezogenen Ausweichtermin direkt an drei Stellen anlegen:

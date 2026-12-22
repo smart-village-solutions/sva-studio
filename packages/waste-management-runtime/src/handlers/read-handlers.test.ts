@@ -130,6 +130,19 @@ describe('waste-management read handlers', () => {
       page: 2,
       pageSize: 10,
     });
+
+    const allHistory = await wasteManagementReadHandlers.getWasteManagementHistoryInternal(
+      new Request('https://studio.test/api/v1/waste-management/history?page=2&pageSize=all&q=fraction'),
+      actor,
+      { ...createDeps(), loadWasteHistoryOverview }
+    );
+    expect(allHistory.status).toBe(200);
+    expect(loadWasteHistoryOverview).toHaveBeenLastCalledWith({
+      instanceId: 'tenant-a',
+      search: 'fraction',
+      page: 1,
+      pageSize: 'all',
+    });
   });
 
   it('returns dependency errors for failing settings and history reads', async () => {

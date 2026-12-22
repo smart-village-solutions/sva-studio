@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import { WasteMasterDataLocationsTable } from './waste-management.master-data-locations-table.js';
 import type { WasteMasterDataLocationsWorkspaceProps } from './waste-management.master-data-locations-workspace.types.js';
 
@@ -86,7 +87,7 @@ export const WasteMasterDataLocationsTableSection = ({
   | 'getLocationLabel'
 > & {
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly pageCount: number;
   readonly totalItems: number;
 }) => (

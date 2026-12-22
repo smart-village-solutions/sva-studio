@@ -42,8 +42,10 @@ solange keine konkrete Tour oder ein anderes Kriterium ihn ausschließt. Änderu
 der Seitengröße springen auf Seite eins zurück. Ein reiner Seitenwechsel behält
 alle anderen Einstellungen bei.
 
-Paginierte Tabellen im Abfallmodul zeigen standardmäßig 100 Einträge pro Seite.
-Wo die Seitengröße auswählbar ist, gilt die gewählte Größe.
+Die meisten paginierten Tabellen im Abfallmodul zeigen standardmäßig 100
+Einträge pro Seite. Die Fraktionsprüfung beginnt mit 25 Einträgen pro Seite.
+Die Seitengröße **Alle** zeigt sämtliche Treffer der aktuellen Filter in der
+gewählten Sortierung auf einer Seite.
 
 Sortiermodus und Richtung liegen wie die übrigen Listenparameter in der URL.
 Ein geteilter oder neu geladener Link stellt deshalb dieselbe Ansicht wieder
@@ -120,6 +122,12 @@ Auf der Detailseite **Tour-Zuordnung** sucht die Freitextsuche nach Ort und
 Straße. Die Filter für Region, Ort und Straße wirken gemeinsam und bieten
 alphabetisch sortierte Optionen. Beim Wechsel eines übergeordneten Filters
 bleiben die weiterhin passenden Auswahlen erhalten.
+Abholpunkte mit einer Zuordnung zu einer anderen Tour derselben Abfallart im
+selben Kalenderjahr sind standardmäßig ausgeblendet. Für den Jahresvergleich
+zählen die Gültigkeitszeiträume und individuellen Tourtermine veröffentlichter
+Touren und Tourentwürfe. Abholpunkte, die der geöffneten Tour bereits zugeordnet
+sind, bleiben für den Gegencheck sichtbar. Das Kontrollkästchen im Filterbereich
+blendet die übrigen passenden Abholpunkte wieder ein.
 Die Spaltenüberschriften sortieren die vollständige Treffermenge vor dem
 Blättern. Innerhalb der ausgewählten und der freien Abholpunkte gilt dieselbe
 Reihenfolge, ausgewählte Abholpunkte stehen zuerst. **Alle gefilterten auswählen**

@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import type {
   WasteGlobalDateShiftRecord,
   WasteHolidayRuleRecord,
@@ -68,7 +69,7 @@ export const toSchedulingPageSearch = (
 
 export const toSchedulingPageSizeSearch = (
   search: WasteManagementSearchParams,
-  pageSize: number
+  pageSize: WastePageSize
 ): WasteManagementSearchParams => ({
   ...search,
   page: 1,
@@ -138,7 +139,7 @@ const createSchedulingListActions = (
       replace: true,
     });
   },
-  setPageSize: (pageSize: number) => {
+  setPageSize: (pageSize: WastePageSize) => {
     void navigateToSchedulingSearch(navigate, toSchedulingPageSizeSearch(search, pageSize));
   },
 });

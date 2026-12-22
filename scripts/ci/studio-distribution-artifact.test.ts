@@ -606,6 +606,7 @@ describe('studio-distribution-artifact', () => {
       includedPluginIds: ['ssf'],
       installedPlugins: [],
       excludedWorkspacePackages: [
+        'plugin-app-general',
         'plugin-app-translations',
         'plugin-categories',
         'plugin-cockpit',

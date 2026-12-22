@@ -80,16 +80,7 @@ export const resolveTourLocationOptions = (
     ),
   }));
 
-export const resolveTourAssignmentLocationOptions = (
-  pt: (key: string) => string,
-  data: WasteManagementMasterDataOverview | null,
-  tourId?: string,
-  tours: readonly WasteTourRecord[] = []
-): readonly TourAssignmentLocationOption[] => {
-  if (!data) {
-    return [];
-  }
-
+const resolveMatchingTourIds = (tourId: string | undefined, tours: readonly WasteTourRecord[]) => {
   const currentTour = tours.find((tour) => tour.id === tourId);
   const matchingTourIds = new Set<string>();
   if (currentTour) {
@@ -106,7 +97,17 @@ export const resolveTourAssignmentLocationOptions = (
       }
     }
   }
+  return matchingTourIds;
+};
 
+export const resolveTourAssignmentLocationOptions = (
+  pt: (key: string) => string,
+  data: WasteManagementMasterDataOverview | null,
+  tourId?: string,
+  tours: readonly WasteTourRecord[] = []
+): readonly TourAssignmentLocationOption[] => {
+  if (!data) return [];
+  const matchingTourIds = resolveMatchingTourIds(tourId, tours);
   const assignedLinkIdByLocationId = new Map<string, string>();
   const locationsWithMatchingTour = new Set<string>();
   if (tourId) {

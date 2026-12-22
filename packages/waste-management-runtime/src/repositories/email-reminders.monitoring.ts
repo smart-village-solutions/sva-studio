@@ -52,12 +52,14 @@ export type WasteEmailMonitoringLookup = WasteEmailMonitoringQuery & Readonly<{
 const subscriptionFilters = `($1::text IS NULL OR status = $1)
   AND ($2::text IS NULL OR (status = 'active' AND email_hash = $2))`;
 
+const pageBounds = (pageSize: WasteEmailMonitoringLookup['pageSize'], page: number) =>
+  pageSize === 'all' ? [null, 0] : [pageSize, (page - 1) * pageSize];
+
 const loadWasteEmailDeliveryHistory = async (
   executor: SqlExecutor,
   subscriptionId: string,
   { pageSize, deliveryPage }: WasteEmailMonitoringLookup
 ) => {
-  const limit = pageSize === 'all' ? null : pageSize;
   const deliveryCount = await executor.execute<{ total: number }>({
     text: 'SELECT COUNT(*)::int AS total FROM waste_email_reminder_outbox WHERE subscription_id = $1::uuid',
     values: [subscriptionId],
@@ -69,7 +71,7 @@ const loadWasteEmailDeliveryHistory = async (
       payload->'metadata'->>'pickupDate' AS "pickupDate", last_error AS "lastError"
       FROM waste_email_reminder_outbox WHERE subscription_id = $1::uuid
       ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
-    values: [subscriptionId, limit, limit === null ? 0 : (deliveryPage - 1) * limit],
+    values: [subscriptionId, ...pageBounds(pageSize, deliveryPage)],
   });
   return {
     deliveries: rows.rows.map(({ lastError, ...row }) => ({
@@ -86,7 +88,6 @@ export const loadWasteEmailMonitoring = async (
 ): Promise<WasteEmailMonitoringOverview> => {
   const filters = [query.status ?? null, query.emailHash ?? null];
   const detail = query.view === 'detail';
-  const limit = query.pageSize === 'all' ? null : query.pageSize;
   const count = detail
     ? null
     : await executor.execute<{ total: number; activeTotal: number }>({
@@ -132,7 +133,7 @@ export const loadWasteEmailMonitoring = async (
       ORDER BY s.created_at DESC, s.id DESC`,
     values: detail
       ? [...filters, 1, 0, query.subscriptionId ?? null]
-      : [...filters, limit, limit === null ? 0 : (query.page - 1) * limit],
+      : [...filters, ...pageBounds(query.pageSize, query.page)],
   });
   const deliveryHistory =
     query.subscriptionId &&

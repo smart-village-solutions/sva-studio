@@ -63,22 +63,14 @@ export const TourAssignmentsPageFilters = ({
   cityFilter,
   streetFilter,
   includeMatchingOtherTours,
-  regionOptions,
-  cityOptions,
-  streetOptions,
-  onSearchQueryChange,
-  onRegionFilterChange,
-  onCityFilterChange,
-  onStreetFilterChange,
-  onIncludeMatchingOtherToursChange,
-  onResetFilters,
+  ...controls
 }: FilterProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const activeFilters = [
     ['filters.searchLabel', searchQuery.trim()],
-    ['masterData.collectionLocations.fields.regionId', regionOptions.find(([id]) => id === regionFilter)?.[1]],
-    ['masterData.collectionLocations.fields.cityId', cityOptions.find(([id]) => id === cityFilter)?.[1]],
-    ['masterData.collectionLocations.fields.streetId', streetOptions.find(([id]) => id === streetFilter)?.[1]],
+    ['masterData.collectionLocations.fields.regionId', controls.regionOptions.find(([id]) => id === regionFilter)?.[1]],
+    ['masterData.collectionLocations.fields.cityId', controls.cityOptions.find(([id]) => id === cityFilter)?.[1]],
+    ['masterData.collectionLocations.fields.streetId', controls.streetOptions.find(([id]) => id === streetFilter)?.[1]],
   ] as const;
   return (
     <WastePanelTableTopBar
@@ -93,7 +85,7 @@ export const TourAssignmentsPageFilters = ({
               id="waste-tour-assignment-search"
               value={searchQuery}
               placeholder={pt('tours.assignments.workspace.searchPlaceholder')}
-              onChange={(event) => onSearchQueryChange(event.target.value)}
+              onChange={(event) => controls.onSearchQueryChange(event.target.value)}
             />
           </StudioField>
         </div>
@@ -102,24 +94,24 @@ export const TourAssignmentsPageFilters = ({
           label={pt('masterData.collectionLocations.fields.regionId')}
           unsetLabel={pt('masterData.collectionLocations.fields.regionUnset')}
           value={regionFilter}
-          options={regionOptions}
-          onChange={onRegionFilterChange}
+          options={controls.regionOptions}
+          onChange={controls.onRegionFilterChange}
         />
         <TourAssignmentLocationFilter
           id="waste-tour-assignment-city-filter"
           label={pt('masterData.collectionLocations.fields.cityId')}
           unsetLabel={pt('masterData.collectionLocations.fields.cityUnset')}
           value={cityFilter}
-          options={cityOptions}
-          onChange={onCityFilterChange}
+          options={controls.cityOptions}
+          onChange={controls.onCityFilterChange}
         />
         <TourAssignmentLocationFilter
           id="waste-tour-assignment-street-filter"
           label={pt('masterData.collectionLocations.fields.streetId')}
           unsetLabel={pt('masterData.collectionLocations.fields.streetUnset')}
           value={streetFilter}
-          options={streetOptions}
-          onChange={onStreetFilterChange}
+          options={controls.streetOptions}
+          onChange={controls.onStreetFilterChange}
         />
         <Button
           type="button"
@@ -127,7 +119,7 @@ export const TourAssignmentsPageFilters = ({
           disabled={
             !searchQuery && !regionFilter && !cityFilter && !streetFilter && !includeMatchingOtherTours
           }
-          onClick={onResetFilters}
+          onClick={controls.onResetFilters}
         >
           {pt('tours.assignments.actions.resetFilters')}
         </Button>
@@ -135,9 +127,9 @@ export const TourAssignmentsPageFilters = ({
       <label className="flex items-start gap-2 text-sm">
         <Checkbox
           checked={includeMatchingOtherTours}
-          onChange={(event) => onIncludeMatchingOtherToursChange(event.currentTarget.checked)}
+          onChange={(event) => controls.onIncludeMatchingOtherToursChange(event.currentTarget.checked)}
         />
-        {pt('tours.assignments.workspace.includeMatchingOtherTours')}
+        {pt('meta.includeMatchingOtherTours')}
       </label>
     </WastePanelTableTopBar>
   );
@@ -171,13 +163,8 @@ export const useTourAssignmentLocationFilters = (
     [locations, searchQuery, regionFilter, cityFilter, streetFilter, includeMatchingOtherTours]
   );
 
-  const changeSearchQuery = (query: string) => {
-    setSearchQuery(query);
-    resetPage();
-  };
-
-  const changeStreetFilter = (street: string) => {
-    setStreetFilter(street);
+  const changeFilter = <T,>(setValue: (value: T) => void, value: T) => {
+    setValue(value);
     resetPage();
   };
 
@@ -214,14 +201,11 @@ export const useTourAssignmentLocationFilters = (
       regionOptions,
       cityOptions,
       streetOptions,
-      onSearchQueryChange: changeSearchQuery,
+      onSearchQueryChange: (value) => changeFilter(setSearchQuery, value),
       onRegionFilterChange: (value: string) => changeScope(value, cityFilter),
       onCityFilterChange: (value: string) => changeScope(regionFilter, value),
-      onStreetFilterChange: changeStreetFilter,
-      onIncludeMatchingOtherToursChange: (value) => {
-        setIncludeMatchingOtherTours(value);
-        resetPage();
-      },
+      onStreetFilterChange: (value) => changeFilter(setStreetFilter, value),
+      onIncludeMatchingOtherToursChange: (value) => changeFilter(setIncludeMatchingOtherTours, value),
       onResetFilters: resetFilters,
     } satisfies FilterProps,
   };

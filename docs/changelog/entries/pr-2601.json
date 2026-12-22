@@ -1,0 +1,10 @@
+{
+  "prNumber": 2601,
+  "body": "Im Abfallmodul können Sie alle gefilterten Tabelleneinträge auf einer Seite anzeigen. Bei der Tourenzuordnung lassen sich Abholpunkte einblenden, die im selben Kalenderjahr bereits einer Tour derselben Abfallart zugeordnet sind. Die Touren-Kalenderdialoge lassen sich über das X oben rechts schließen.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.11",
+      "body": "Die Abfalltabellen bieten die Seitengröße Alle. Die Tourenzuordnung blendet Abholpunkte mit Zuordnungen zu anderen Touren derselben Abfallart im selben Kalenderjahr standardmäßig aus. Der Jahreskalender und die zugehörigen Dialoge haben ein X zum Schließen."
+    }
+  }
+}

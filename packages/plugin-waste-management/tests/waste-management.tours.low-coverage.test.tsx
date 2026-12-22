@@ -366,7 +366,7 @@ describe('waste-management tours low coverage views', () => {
       />
     );
     const includeOthers = screen.getByRole('checkbox', {
-      name: 'tours.assignments.workspace.includeMatchingOtherTours',
+      name: 'meta.includeMatchingOtherTours',
     });
     const table = within(screen.getByRole('table'));
     expect(includeOthers).toHaveProperty('checked', false);

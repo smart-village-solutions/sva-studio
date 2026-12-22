@@ -9,11 +9,7 @@ import {
   normalizeWasteCollectionLocationSortDirection,
   type WasteCollectionLocationSearchParams,
 } from './collection-location-search-params.js';
-import {
-  normalizePageSize,
-  normalizePositiveInteger,
-  type WastePageSize,
-} from './pagination-search-params.js';
+import { normalizePageSize, normalizePositiveInteger, type WastePageSize } from './pagination-search-params.js';
 import {
   normalizeTourStatus,
   type WasteManagementTourStatusFilter,

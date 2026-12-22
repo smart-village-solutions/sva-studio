@@ -1,12 +1,16 @@
 import type { WasteEmailSubscriptionStatus } from '@sva/waste-management-contracts';
 import { normalizePageSize } from './pagination-search-params.js';
 
+const subscriptionStatuses = [
+  'pending',
+  'active',
+  'unsubscribed',
+  'expired',
+] as const satisfies readonly WasteEmailSubscriptionStatus[];
+
 export const normalizeWasteEmailMonitoringSearch = (search: Record<string, unknown>) => {
   const { subscriptionId, status } = search;
-  const validStatus: WasteEmailSubscriptionStatus | undefined =
-    status === 'pending' || status === 'active' || status === 'unsubscribed' || status === 'expired'
-      ? status
-      : undefined;
+  const validStatus = subscriptionStatuses.find((candidate) => candidate === status);
   const page = (value: unknown) =>
     typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100000
       ? value

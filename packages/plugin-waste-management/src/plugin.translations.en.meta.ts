@@ -1,6 +1,7 @@
 export const wasteManagementPluginTranslationsENMeta = {
   "meta": {
     "closeDialog": "Close dialog",
+    "includeMatchingOtherTours": "Show collection locations assigned to another tour for the same waste type in the same calendar year",
     "page": "Page {{page}}",
     "pageSize": "{{pageSize}} entries",
     "search": "Search: {{value}}",

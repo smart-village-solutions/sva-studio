@@ -20,3 +20,41 @@ export const normalizeRoleDetailTab = (value: unknown): RoleDetailRouteTab => {
 
 export const normalizeOrganizationDetailTab = (value: unknown): OrganizationDetailRouteTab =>
   value === 'memberships' ? 'memberships' : 'organization';
+
+export const packageCategories = [
+  'content',
+  'app',
+  'services',
+  'mobility',
+  'participation',
+  'tools',
+] as const;
+export type PackageCategory = (typeof packageCategories)[number];
+export type PackageTab = 'overview' | 'settings' | 'versions';
+export type PackageSearch = Readonly<{
+  view?: 'table';
+  scope?: 'planned';
+  category?: PackageCategory;
+  activation?: 'assigned' | 'inactive';
+  q?: string;
+  instance?: string;
+}>;
+
+export const normalizePackageTab = (value: unknown): PackageTab =>
+  value === 'settings' || value === 'versions' ? value : 'overview';
+
+export const normalizePackageSearch = (search: Record<string, unknown>): PackageSearch => ({
+  view: search.view === 'table' ? 'table' : undefined,
+  scope: search.scope === 'planned' ? 'planned' : undefined,
+  category: packageCategories.find((category) => category === search.category),
+  activation:
+    search.scope !== 'planned' &&
+    (search.activation === 'assigned' || search.activation === 'inactive')
+      ? search.activation
+      : undefined,
+  q: typeof search.q === 'string' && search.q.length <= 120 ? search.q || undefined : undefined,
+  instance:
+    typeof search.instance === 'string' && search.instance.length <= 120
+      ? search.instance || undefined
+      : undefined,
+});

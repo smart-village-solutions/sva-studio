@@ -1332,6 +1332,10 @@ Plugin-Datenbanken gehören ausdrücklich nicht zu ihrer Mutationsgrenze.
 
 `packages/plugin-search` besitzt Descriptor, das einzige Suchfeld im Header, die Ergebnisseite mit vorhandener `StudioDataTable`, validierten Such-/Sortierzustand, Meilisearch-Kandidatenabfrage und Zählablauf. Die Sortierung erfolgt nach der Autorisierung und vor dem Paging. Das konkrete Host-Wiring in `search-mainserver.server.ts` verwendet bestehende Mainserver-Detaildispatcher, Typregistry und effektive Permissions. Der Host materialisiert Route und Serverhandler; es entsteht weder ein weiteres Suchpackage noch eine allgemeine Header- oder Autorisierungsplattform.
 
+Das Studio zeigt unter `/modules` den validierten Plugin-Katalog, Host-Module und die versionierte Planungsvorschau. `/modules/$packageId` führt zu Zweck, Verfügbarkeit, ausgelieferter Version und berechtigungsabhängigen Einstellungen. Die Instanzzuweisung verwendet den bestehenden IAM-Pfad.
+
+Suchverweise werden in den Sucheinstellungen bearbeitet. Der Host persistiert Änderung, Audit und Studio-Job in derselben mandantengebundenen Transaktion. Der Worker projiziert Suchbegriffe getrennt von den Mainserver-Indizes. Vor dem gemeinsamen Filter-, Sortier- und Paging-Ablauf bestätigt der Host Status, Mandant und Revision in PostgreSQL.
+
 ## Kommunaler Anwendungsarbeitsplatz
 
 Das optionale Plugin `application-workspace` ergänzt einen Einstieg „Anwendungen“ in der Kopfzeile. Alle angemeldeten Nutzer einer wirksam aktivierten Instanz erhalten denselben instanzweiten Katalog; einzelne Zielanwendungen prüfen ihre Rechte selbst. Die Übersicht `/plugins/application-workspace` verwendet die bestehende Shell ohne Seitenleiste, während die Einstellungsseite das normale Layout behält. Die Studio-Kachel ist fest an erster Stelle und führt nach `/`.

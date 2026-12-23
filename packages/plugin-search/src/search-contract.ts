@@ -1,3 +1,4 @@
+export const searchReferenceType = 'search.reference';
 export const searchModels = ['NewsItem', 'EventRecord', 'PointOfInterest', 'GenericItem'] as const;
 export type SearchModel = (typeof searchModels)[number];
 const searchSortFields = ['title', 'contentType', 'providerName'] as const;

@@ -159,6 +159,7 @@ const mapMeilisearchRecord = (
     enabled: record.enabled,
     config: config.data,
     apiKeyConfigured: Boolean(record.secretConfigCiphertext),
+    referenceApiKeyConfigured: record.publicConfig.referenceApiKeyConfigured === true && Boolean(record.secretConfigCiphertext),
     createdAt,
     updatedAt,
     visibleStatus: record.visibleStatus,

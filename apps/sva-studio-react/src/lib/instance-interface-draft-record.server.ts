@@ -181,11 +181,14 @@ const buildMeilisearchRecord = async (input: {
   previousSecrets: Record<string, string>;
 }): Promise<ExternalInterfaceRecord> => {
   const { instanceId, interfaceId, draft, existing, previousSecrets } = input;
-  const { origin: rawOrigin, environment, municipalityIds, apiKey } = draft.config;
+  const { origin: rawOrigin, environment, municipalityIds, apiKey, referenceApiKey } = draft.config;
   const origin = new URL(rawOrigin).origin;
   const key = apiKey || (existing?.baseUrl === origin ? previousSecrets.apiKey : undefined);
+  const sameReferenceIndex = existing?.baseUrl === origin && existing.publicConfig.environment === environment;
+  const referenceKey = referenceApiKey || (sameReferenceIndex ? previousSecrets.referenceApiKey : undefined);
   const mainserver = await loadSvaMainserverSettings(instanceId);
-  if (draft.enabled && (!key || !mainserver?.enabled)) throw new Error('meilisearch_incomplete');
+  if ((draft.enabled && (!key || !mainserver?.enabled)) || (referenceKey && !key))
+    throw new Error('meilisearch_incomplete');
   if (
     key &&
     origin === 'https://search.common.smart-village.app' &&
@@ -194,7 +197,10 @@ const buildMeilisearchRecord = async (input: {
     throw new Error('meilisearch_requires_tenant_token');
   const secretConfigCiphertext = buildSecretCiphertext({
     interfaceId,
-    secretConfig: key ? { apiKey: key } : {},
+    secretConfig: {
+      ...(key ? { apiKey: key } : {}),
+      ...(referenceKey ? { referenceApiKey: referenceKey } : {}),
+    },
   });
   if (key && !secretConfigCiphertext) throw new Error('meilisearch_incomplete');
   if (draft.enabled && key) {
@@ -231,6 +237,7 @@ const buildMeilisearchRecord = async (input: {
       environment,
       municipalityIds,
       graphqlBaseUrl: mainserver?.graphqlBaseUrl,
+      ...(referenceKey ? { referenceApiKeyConfigured: true } : {}),
     },
     secretConfigCiphertext,
     statusCheckKind: 'meilisearch',

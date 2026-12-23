@@ -632,3 +632,16 @@ Das Produktionssecret `MEILI_SEARCH_KEY` enthält für diese Aktivierung einen n
 | `PointOfInterest_production` | Gemeinde `27` oder Gemeinde `40`, Datenanbieter `176`, Ortszuordnung `Guben` oder `Schenkendöbern` |
 
 Die [native Tenant-Token-Funktion](https://www.meilisearch.com/docs/capabilities/security/advanced/tenant_token_payload) verwendet den bestehenden Authorization-Header; der Studio-Code benötigt dafür keine zusätzliche Filterkonfiguration. Positive und negative Abfragen wurden mit diesem Token gegen alle vier Produktionsindizes geprüft: Die Kandidatenmenge beträgt bei leerem Upstream-Suchbegriff insgesamt 1.731 statt über 100.000 landesweiten Einträgen. Fremde Gemeinden und globale Inhalte außerhalb der genannten Orte ergeben keine Kandidaten; Staging-Indizes werden abgewiesen. Das ist ein vorgelagerter Quellenfilter, kein Ersatz für die weiterhin obligatorische Mainserver-Detailautorisierung jedes Treffers. Der Token bleibt ausschließlich im geschützten Produktionssecret.
+
+
+### Studio-Suchverweise einrichten
+
+Ein funktionsfähiges Such-Package verwendet die für den Tenant gespeicherte Meilisearch-Schnittstelle. Auf dem dort hinterlegten Suchdienst erhält der Tenant den Index `studio_search_references_<indexumgebung>_<instanz-id>`, zum Beispiel `studio_search_references_staging_de-studio-sandbox`. Der eindeutige Name gilt auch, wenn mehrere Tenants denselben Dienst nutzen.
+
+- Den Index mit Primärschlüssel `id`, Suchattribut `keywords` und Filterattribut `tenant` anlegen. Er speichert `id`, `tenant`, `revision` und `keywords`. Titel, Kurzbeschreibung und Ziel bleiben im Studio. Der Worker bestätigt die Indexrevision nach erfolgreichem Abschluss der [Meilisearch-Aufgabe](https://www.meilisearch.com/docs/capabilities/indexing/tasks_and_batches/async_operations).
+- In der bestehenden Meilisearch-Schnittstelle des Tenants den optionalen Schlüssel für Suchverweise hinterlegen. Er wird verschlüsselt gespeichert und auf den genannten Index mit den Aktionen `search`, `documents.add`, `documents.delete` und `tasks.get` beschränkt.
+- Bei einem Wechsel des Suchdienstes oder der Indexumgebung einen passenden Schlüssel hinterlegen und die Projektionen auf den Zielindex übertragen. Alternativ die veröffentlichten Verweise erneut veröffentlichen.
+- Existierende Tenant-Systemrollen über den IAM-Basisabgleich für das Such-Package aktualisieren. `search.references.read` erlaubt Lesen, `search.references.manage` zusammen mit dem Leserecht erlaubt Bearbeitung und Veröffentlichung.
+- Im regulären Rollout einen Verweis mit eindeutigem Testbegriff als Entwurf speichern, veröffentlichen, seine reguläre Trefferposition prüfen und ihn zurücknehmen. Bei einer unterbrochenen Statusabfrage verwendet der Worker beim nächsten Versuch dieselbe Meilisearch-Aufgabe. Ein endgültig fehlgeschlagener Job ist in den Sucheinstellungen sichtbar. Erneutes Veröffentlichen beziehungsweise erneutes Zurücknehmen startet die Projektion erneut.
+
+Die DB-Migration kann gemeinsam mit dem Release ausgerollt werden. Bei fehlender Indexkonfiguration bleiben Entwürfe bearbeitbar. Bei einer Rücknahme unterbindet die Datenbank den Zugriff sofort. Bei einer Mandantenlöschung entfernt der Betrieb verbliebene Projektionen im separaten Index nach dem Filter `tenant`.

@@ -126,7 +126,7 @@ const readInterfaceId = (pathname: string): string | null => {
 const secretFieldsByType: Readonly<Record<string, readonly string[]>> = {
   deepl: ['apiKey'],
   ssf_translation: ['apiKey'],
-  meilisearch: ['apiKey'],
+  meilisearch: ['apiKey', 'referenceApiKey'],
   s3: ['secretAccessKey'],
   supabase: ['databaseUrl', 'serviceRoleKey'],
   postgresql: ['databaseUrl'],

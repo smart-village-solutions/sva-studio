@@ -16,6 +16,7 @@ import {
   isIamAdminEnabled,
   isIamUiEnabled,
 } from '../lib/iam-admin-access';
+import { getStudioPluginAction } from '../lib/plugins';
 import { useAuth } from '../providers/auth-provider';
 import type { MePermissionsResponse } from '../providers/effective-access-permissions';
 import { evaluateUiAccess, useEffectiveAccess } from '../providers/effective-access-provider';
@@ -240,12 +241,13 @@ const resolveSidebarAdminAccess = ({
 };
 
 const resolveSidebarSystemAccess = ({
+  decideAccess,
   user,
   accessUser,
   isAuthenticated,
   brandingProfile,
   contentAccessApi,
-}: SidebarAccessInputs) => {
+}: SidebarAccessInputs & { decideAccess: ReturnType<typeof useEffectiveAccess>['decide'] }) => {
   const canAccessInterfaces =
     brandingProfile.showInterfacesNavigation &&
     isAuthenticated &&
@@ -258,11 +260,13 @@ const resolveSidebarSystemAccess = ({
     isAuthenticated &&
     isIamUiEnabled() &&
     hasMonitoringAccess(accessUser);
+  const searchReferencesRead = getStudioPluginAction('search.references.read')?.accessRequirement;
   const canAccessModules =
     brandingProfile.showModulesNavigation &&
     isAuthenticated &&
     isIamUiEnabled() &&
     (hasPlatformInstanceAdminAccess(accessUser) ||
+      (searchReferencesRead && decideAccess(searchReferencesRead).status === 'allowed') ||
       (Boolean(user?.instanceId) &&
         hasPermissionAction(
           MODULES_READ_PERMISSION,
@@ -328,7 +332,7 @@ export const useSidebarAccess = (initialNavigation?: DocumentNavigation) => {
     );
   const inputs = { user, accessUser, isAuthenticated, brandingProfile, contentAccessApi };
   const adminAccess = resolveSidebarAdminAccess(inputs);
-  const systemAccess = resolveSidebarSystemAccess(inputs);
+  const systemAccess = resolveSidebarSystemAccess({ ...inputs, decideAccess });
   const { canAccessExperimentalFeatures } = systemAccess;
   const canAccessCockpitLink =
     canAccessWorkspace &&

@@ -1,4 +1,8 @@
-import { hasLegacyMeilisearchSource, meilisearchPublicConfigSchema } from './instance-interface-meilisearch.js';
+import { handleSearchReferences, readSearchReferences } from './search-references.server.js';
+import {
+  hasLegacyMeilisearchSource,
+  meilisearchPublicConfigSchema,
+} from './instance-interface-meilisearch.js';
 import {
   readEffectiveSvaMainserverCredentialsWithStatus,
   resolveEffectivePermissions,
@@ -274,6 +278,8 @@ export const searchMainserverHost: SearchHost = {
         }
       : null;
   },
+  readReferences: readSearchReferences,
+  handleReferences: handleSearchReferences,
   fetchSearch: fetchPublicHttps,
   resolve: resolveSearchCandidate,
   contextStamp,

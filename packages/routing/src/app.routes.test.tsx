@@ -265,6 +265,7 @@ const bindingKeys = [
   'adminIamGovernanceDetail',
   'adminIamDsrDetail',
   'modules',
+  'moduleDetail',
   'monitoring',
   'monitoringJobs',
   'monitoringJobDetail',
@@ -359,6 +360,10 @@ describe('app.routes', () => {
     expect(routeMap.has('/admin/iam/governance/$caseId')).toBe(true);
     expect(routeMap.has('/admin/iam/dsr/$caseId')).toBe(true);
     expect(routeMap.has('/modules')).toBe(true);
+    const packageDetail = readRouteOptions(routeMap.get('/modules/$packageId'));
+    expect(packageDetail.validateSearch?.({
+      tab: 'settings', scope: 'planned', view: 'table', q: 'Karte', activation: 'assigned',
+    })).toMatchObject({ tab: 'settings', scope: 'planned', view: 'table', q: 'Karte', activation: undefined });
     expect(routeMap.has('/monitoring')).toBe(true);
     expect(routeMap.has('/monitoring/jobs')).toBe(true);
     expect(routeMap.has('/monitoring/jobs/$jobId')).toBe(true);
@@ -1479,6 +1484,51 @@ describe('app.routes', () => {
     await expect(
       checkAccess('/plugins/app-translations', ['app', 'app-translations'])
     ).rejects.toMatchObject({ href: '/app-texts' });
+  });
+
+  it('validates package catalog filters and preserves them on valid detail tabs', () => {
+    const routes = createUiRouteFactories(bindings, { adminResources }).map((factory) =>
+      readRouteOptions(factory({ id: 'root' } as never))
+    );
+    const catalog = expectDefined(routes.find(({ path }) => path === '/modules')?.validateSearch);
+    const detail = expectDefined(
+      routes.find(({ path }) => path === '/modules/$packageId')?.validateSearch
+    );
+    const defaults = {
+      view: undefined,
+      scope: undefined,
+      category: undefined,
+      activation: undefined,
+      q: undefined,
+      instance: undefined,
+    };
+    const filters = {
+      view: 'table',
+      category: 'tools',
+      activation: 'assigned',
+      q: 'Suche',
+      instance: 'demo',
+    };
+    expect(catalog(filters)).toStrictEqual({ ...defaults, ...filters });
+    expect(detail({ ...filters, tab: 'settings' })).toStrictEqual({
+      ...defaults,
+      ...filters,
+      tab: 'settings',
+    });
+    expect(detail({ tab: 'versions' })).toStrictEqual({ ...defaults, tab: 'versions' });
+    expect(detail({ tab: 'unknown' })).toStrictEqual({ ...defaults, tab: 'overview' });
+    expect(catalog({ scope: 'planned', activation: 'inactive', category: 'unknown' })).toStrictEqual({
+      ...defaults,
+      scope: 'planned',
+    });
+    expect(catalog({ activation: 'inactive', q: '', instance: '' })).toStrictEqual({
+      ...defaults,
+      activation: 'inactive',
+    });
+    expect(
+      catalog({ activation: 'unknown', q: 'a'.repeat(121), instance: 'a'.repeat(121) })
+    ).toStrictEqual(defaults);
+    expect(catalog({ q: ['Suche'], instance: 1 })).toStrictEqual(defaults);
   });
 
   it('blocks static media usage routes when module assignment or media.read is missing', async () => {

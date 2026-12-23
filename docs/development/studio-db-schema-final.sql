@@ -5855,6 +5855,62 @@ CREATE POLICY application_workspace_settings_instance_scope ON iam.application_w
 
 
 --
+-- Name: studio_search_references; Type: TABLE; Schema: iam; Owner: -
+--
+
+CREATE TABLE iam.studio_search_references (
+    instance_id text NOT NULL,
+    id uuid NOT NULL,
+    title text NOT NULL,
+    keywords text[] NOT NULL,
+    description text NOT NULL,
+    url text NOT NULL,
+    status text NOT NULL,
+    revision integer NOT NULL,
+    indexed_revision integer,
+    index_job_id uuid,
+    CONSTRAINT studio_search_references_check CHECK (((indexed_revision >= 1) AND (indexed_revision <= revision))),
+    CONSTRAINT studio_search_references_description_check CHECK (((char_length(description) >= 1) AND (char_length(description) <= 500))),
+    CONSTRAINT studio_search_references_keywords_check CHECK (((cardinality(keywords) >= 1) AND (cardinality(keywords) <= 20))),
+    CONSTRAINT studio_search_references_revision_check CHECK ((revision > 0)),
+    CONSTRAINT studio_search_references_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'withdrawn'::text]))),
+    CONSTRAINT studio_search_references_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 160))),
+    CONSTRAINT studio_search_references_url_check CHECK (((char_length(url) >= 1) AND (char_length(url) <= 2048)))
+);
+
+ALTER TABLE ONLY iam.studio_search_references FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: studio_search_references studio_search_references_pkey; Type: CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.studio_search_references
+    ADD CONSTRAINT studio_search_references_pkey PRIMARY KEY (instance_id, id);
+
+
+--
+-- Name: studio_search_references studio_search_references_instance_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.studio_search_references
+    ADD CONSTRAINT studio_search_references_instance_id_fkey FOREIGN KEY (instance_id) REFERENCES iam.instances(id) ON DELETE CASCADE;
+
+
+--
+-- Name: studio_search_references; Type: ROW SECURITY; Schema: iam; Owner: -
+--
+
+ALTER TABLE iam.studio_search_references ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: studio_search_references studio_search_references_tenant; Type: POLICY; Schema: iam; Owner: -
+--
+
+CREATE POLICY studio_search_references_tenant ON iam.studio_search_references TO iam_app USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
+
+
+--
 -- PostgreSQL database dump complete
 --
 

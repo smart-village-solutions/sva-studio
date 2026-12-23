@@ -1126,6 +1126,19 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Packages' })).toBeNull();
   });
 
+  it('shows Packages to a delegated search-reference reader', () => {
+    studioPluginActionLookupMock.get.mockImplementation((id) =>
+      id === 'search.references.read'
+        ? { accessRequirement: { kind: 'tenant', moduleId: 'search', actions: { mode: 'allOf', values: [id] } } }
+        : undefined
+    );
+    renderSidebar({
+      user: createSidebarUser({ instanceId: 'de-musterhausen', assignedModules: ['search'] }),
+      contentAccess: createContentAccessState({ permissionActions: ['search.references.read'] }),
+    });
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/modules');
+  });
+
   it('rendert die Anwendergemeinschaft vor Hilfe innerhalb der Bereichsnavigation', () => {
     renderSidebar({
       user: createSidebarUser({

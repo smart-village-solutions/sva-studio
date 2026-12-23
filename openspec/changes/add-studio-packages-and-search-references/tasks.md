@@ -7,6 +7,7 @@
 
 ## Nachweise
 
+- Aktualisierte arc42-Abschnitte sind die [Kontextabgrenzung](../../../docs/architecture/03-context-and-scope.md), die [Bausteinsicht](../../../docs/architecture/05-building-block-view.md) und die [Verteilungssicht](../../../docs/architecture/07-deployment-view.md).
 - Alle 52 Vorschauen stimmen auf Deutsch in Name, Beschreibung und Gruppierung mit dem Figma-Entwurf überein.
 - 290 gezielte Tests prüfen Paketansichten, Einstellungen, Suchergebnisverarbeitung, Routing und Server-Verträge. Studio-Typprüfung und Server-Runtime-Prüfung sind erfolgreich.
 - 129 gezielte Regressionstests und die Studio-Typprüfung bestätigen die Anbindung über die bestehende Meilisearch-Schnittstelle des Tenants.

@@ -14,6 +14,12 @@ export const appTranslationsReadAccess = {
   actions: { mode: 'allOf', values: ['app-translations.catalog.read'] },
 } as const satisfies PluginRouteAccessRequirement;
 
+export const searchReferencesReadAccess = {
+  kind: 'tenant',
+  moduleId: 'search',
+  actions: { mode: 'allOf', values: ['search.references.read'] },
+} as const satisfies PluginRouteAccessRequirement;
+
 export type AccountUiRouteGuardKey =
   | 'changelog'
   | 'account'

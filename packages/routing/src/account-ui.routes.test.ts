@@ -7,18 +7,11 @@ import {
   createAccountUiRouteGuards,
 } from './account-ui.routes';
 import { buildInsufficientRoleHref } from './protected-route-redirects';
+import type { RouteGuardUser } from './protected.routes';
 
 type Guard = (typeof accountUiRouteGuards)[keyof typeof accountUiRouteGuards];
 
-const invoke = async (
-  guard: Guard,
-  user: {
-    roles: readonly string[];
-    permissionActions?: readonly string[];
-    permissionStatus?: 'ok' | 'degraded';
-  } | null,
-  href: string
-) => {
+const invoke = async (guard: Guard, user: RouteGuardUser | null, href: string) => {
   return guard({
     context: {
       auth: {
@@ -86,6 +79,26 @@ describe('accountUiRouteGuards', () => {
     await expect(
       invoke(accountUiRouteGuards.modules, { roles: ['viewer'], permissionActions: [] }, '/modules')
     ).rejects.toMatchObject(redirect({ href: '/?error=auth.insufficientRole' }));
+  });
+
+  it('allows assigned search-reference readers into Packages without other catalog permissions', async () => {
+    const user = {
+      roles: [],
+      instanceId: 'tenant',
+      assignedModules: ['search'],
+      permissionActions: ['search.references.read'],
+    };
+    await expect(invoke(accountUiRouteGuards.modules, user, '/modules')).resolves.toBeUndefined();
+    await expect(
+      invoke(accountUiRouteGuards.modules, { ...user, assignedModules: [] }, '/modules/search')
+    ).rejects.toMatchObject(redirect({ href: '/?error=auth.insufficientRole' }));
+    await expect(
+      invoke(
+        accountUiRouteGuards.modules,
+        { ...user, permissionStatus: 'degraded' },
+        '/modules/search'
+      )
+    ).rejects.toMatchObject({ status: 307 });
   });
 
   it('allows modules route for technical platform admins', async () => {

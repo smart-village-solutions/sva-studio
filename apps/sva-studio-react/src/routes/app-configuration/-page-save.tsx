@@ -156,8 +156,9 @@ function usePageReviews() {
       setReviews((previous) => ({ ...without(previous, gone), ...next }));
       setChoices((previous) => without(previous, gone));
     },
-    // A row belongs to the document whose review names one of its fields; a group row may add
-    // fields the Mainserver changed alongside (general, decision 21).
+    // A row belongs to the document whose review names one of its fields. A row never spans two
+    // documents: a field group lives in one document (contract, decision 10). A group row may add
+    // other fields of its group that the Mainserver changed alongside (general, decision 21).
     choose: (chosen: readonly AppConfigurationConflict[], value: Choice) => {
       const key = Object.keys(reviews).find((candidate) =>
         reviews[candidate]?.conflicts.some((field) => chosen.includes(field))

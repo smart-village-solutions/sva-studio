@@ -81,6 +81,15 @@ describe('accountUiRouteGuards', () => {
     ).rejects.toMatchObject(redirect({ href: '/?error=auth.insufficientRole' }));
   });
 
+  it('redirects unauthenticated package detail requests to login', async () => {
+    const href = '/modules/search?tab=settings';
+    const login = redirect({ href: '/?auth=login&returnTo=%2Fmodules%2Fsearch%3Ftab%3Dsettings' });
+    await expect(invoke(accountUiRouteGuards.modules, null, href)).rejects.toMatchObject(login);
+    await expect(
+      accountUiRouteGuards.modules({ context: {}, location: { href } })
+    ).rejects.toMatchObject(login);
+  });
+
   it('allows assigned search-reference readers into Packages without other catalog permissions', async () => {
     const user = {
       roles: [],

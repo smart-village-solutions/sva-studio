@@ -1486,6 +1486,51 @@ describe('app.routes', () => {
     ).rejects.toMatchObject({ href: '/app-texts' });
   });
 
+  it('validates package catalog filters and preserves them on valid detail tabs', () => {
+    const routes = createUiRouteFactories(bindings, { adminResources }).map((factory) =>
+      readRouteOptions(factory({ id: 'root' } as never))
+    );
+    const catalog = expectDefined(routes.find(({ path }) => path === '/modules')?.validateSearch);
+    const detail = expectDefined(
+      routes.find(({ path }) => path === '/modules/$packageId')?.validateSearch
+    );
+    const defaults = {
+      view: undefined,
+      scope: undefined,
+      category: undefined,
+      activation: undefined,
+      q: undefined,
+      instance: undefined,
+    };
+    const filters = {
+      view: 'table',
+      category: 'tools',
+      activation: 'assigned',
+      q: 'Suche',
+      instance: 'demo',
+    };
+    expect(catalog(filters)).toStrictEqual({ ...defaults, ...filters });
+    expect(detail({ ...filters, tab: 'settings' })).toStrictEqual({
+      ...defaults,
+      ...filters,
+      tab: 'settings',
+    });
+    expect(detail({ tab: 'versions' })).toStrictEqual({ ...defaults, tab: 'versions' });
+    expect(detail({ tab: 'unknown' })).toStrictEqual({ ...defaults, tab: 'overview' });
+    expect(catalog({ scope: 'planned', activation: 'inactive', category: 'unknown' })).toStrictEqual({
+      ...defaults,
+      scope: 'planned',
+    });
+    expect(catalog({ activation: 'inactive', q: '', instance: '' })).toStrictEqual({
+      ...defaults,
+      activation: 'inactive',
+    });
+    expect(
+      catalog({ activation: 'unknown', q: 'a'.repeat(121), instance: 'a'.repeat(121) })
+    ).toStrictEqual(defaults);
+    expect(catalog({ q: ['Suche'], instance: 1 })).toStrictEqual(defaults);
+  });
+
   it('blocks static media usage routes when module assignment or media.read is missing', async () => {
     const routeFactories = createUiRouteFactories(bindings, { adminResources });
     const rootRoute = { id: 'root' };

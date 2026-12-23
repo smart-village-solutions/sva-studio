@@ -58,7 +58,11 @@ export function GeneralLocationTab({
         value={draft[key]}
         editable={editableFor('locationDefaultPosition')}
         removable={false}
-        error={errors[`locationDefaultPosition.${errorKey}`]}
+        // A refusal of the server for the pair shows once, at the first coordinate (review #2602).
+        error={
+          errors[`locationDefaultPosition.${errorKey}`] ??
+          (errorKey === 'lat' ? errors.locationDefaultPosition : undefined)
+        }
         onChange={(value) => onChange({ [key]: value })}
       />
     </div>
@@ -78,6 +82,7 @@ export function GeneralLocationTab({
         stored={fields.locationService}
         editable={editableFor('locationService') && !locked}
         difference={differ('locationService')}
+        error={errors.locationService}
         onChange={(on) => {
           if (!on && lost.length > 0) setConfirmOff(true);
           else onChange({ location: on });
@@ -93,6 +98,7 @@ export function GeneralLocationTab({
             stored={fields.alternativeLocation}
             editable={editableFor('alternativeLocation')}
             difference={differ('alternativeLocation')}
+            error={errors.alternativeLocation}
             onChange={(alternative) => onChange({ alternative })}
           />
           {position('latitude', 'lat')}
@@ -103,9 +109,10 @@ export function GeneralLocationTab({
       <StudioConfirmDialog
         open={confirmOff}
         title={text('general.location.offTitle')}
-        description={text('general.location.offText', {
-          values: lost.join(text('general.location.and')),
-        })}
+        description={`${text('general.location.offText')} ${text(
+          lost.length === 1 ? 'general.location.offLostOne' : 'general.location.offLostMany',
+          { values: lost.join(text('general.location.and')) }
+        )}`}
         confirmLabel={text('general.location.offConfirm')}
         cancelLabel={text('general.location.offCancel')}
         onConfirm={() => {

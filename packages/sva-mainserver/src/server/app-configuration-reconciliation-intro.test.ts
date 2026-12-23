@@ -183,6 +183,15 @@ describe('Saving intro slides', () => {
     ).toEqual(['2.3.0']);
   });
 
+  it('applies no minimum to a removed key, so older apps can drop the privacy action (review #2602)', () => {
+    const [first, second] = edit(stored) as [Slide, Slide];
+    expect(
+      changedAppConfigurationMinimums(
+        request(stored, [first, { ...second, onLeaveSlide: undefined, contentName: undefined }])
+      )
+    ).toEqual(['2.3.0']);
+  });
+
   it('treats a foreign change to the list as a conflict of the whole list', () => {
     const current = JSON.stringify([welcome, { ...privacy, extra: true }]);
     const [first, second] = edit(stored) as [Slide, Slide];
@@ -206,7 +215,7 @@ describe('Slides the app drops (general, decision 7)', () => {
 });
 
 describe('Server limits of changed slides (review #2181)', () => {
-  it('refuses overlong texts and a privacy file name the Mainserver cannot have', () => {
+  it('refuses overlong texts and a privacy file name with control characters', () => {
     const [first, second] = edit(stored) as [Slide, Slide];
     expect(save(stored, [{ ...first, title: 'x'.repeat(201) }, second])).toMatchObject({
       status: 'invalid',
@@ -216,9 +225,17 @@ describe('Server limits of changed slides (review #2181)', () => {
       status: 'invalid',
       errors: [{ item: { index: 0, key: 'text' }, code: 'invalidValue' }],
     });
-    expect(save(stored, [first, { ...second, contentName: 'Daten Schutz!' }])).toMatchObject({
-      status: 'invalid',
-      errors: [{ item: { index: 1, key: 'contentName' }, code: 'invalidValue' }],
+    for (const contentName of ['daten\nschutz', 'x'.repeat(256)])
+      expect(save(stored, [first, { ...second, contentName }])).toMatchObject({
+        status: 'invalid',
+        errors: [{ item: { index: 1, key: 'contentName' }, code: 'invalidValue' }],
+      });
+  });
+
+  it('accepts every page name the Mainserver lists, also outside the studio name rule (review #2602)', () => {
+    const [first, second] = edit(stored) as [Slide, Slide];
+    expect(save(stored, [first, { ...second, contentName: 'Datenschutz 2024' }])).toMatchObject({
+      status: 'ready',
     });
   });
 });

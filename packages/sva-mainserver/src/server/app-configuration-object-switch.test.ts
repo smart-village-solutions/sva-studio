@@ -172,6 +172,112 @@ describe('Conflicts of the switch group', () => {
     ).toEqual({ status: 'review', conflicts: ['alternativeLocation'] });
   });
 
+  it('keeps the switch on when the editor keeps their change after a foreign switch-off (review #2602)', () => {
+    const loaded = withLocation({ defaultAlternativePosition: { lat: 52, lng: 13 } });
+    const current = withLocation(false);
+    const input = {
+      id: '3',
+      baselineRevision: 'old',
+      baseline: read(loaded),
+      changes: { locationDefaultPosition: { set: { lat: 53, lng: 13 } } },
+    };
+    expect(reconcileAppConfiguration(current, read(current), 'new', input)).toEqual({
+      status: 'review',
+      conflicts: ['locationDefaultPosition'],
+    });
+    const kept = reconcileAppConfiguration(current, read(current), 'new', {
+      ...input,
+      reviewedRevision: 'new',
+      choices: { locationService: 'studio', locationDefaultPosition: 'studio' },
+    });
+    expect(written(kept)).toEqual({ defaultAlternativePosition: { lat: 53, lng: 13 } });
+  });
+
+  it('leaves the switch off when the editor takes the Mainserver state', () => {
+    const loaded = withLocation({ defaultAlternativePosition: { lat: 52, lng: 13 } });
+    const current = withLocation(false);
+    const result = reconcileAppConfiguration(current, read(current), 'new', {
+      id: '3',
+      baselineRevision: 'old',
+      reviewedRevision: 'new',
+      baseline: read(loaded),
+      changes: { locationDefaultPosition: { set: { lat: 53, lng: 13 } } },
+      choices: { locationService: 'mainserver', locationDefaultPosition: 'mainserver' },
+    });
+    expect(written(result)).toBe(false);
+  });
+
+  describe('„Meine Änderung“ restores the group as loaded (general, decision 35)', () => {
+    const decide = (
+      loaded: string,
+      current: string,
+      changes: AppConfigurationSave['changes'],
+      choices: AppConfigurationSave['choices']
+    ) =>
+      reconcileAppConfiguration(current, read(current), 'new', {
+        id: '3',
+        baselineRevision: 'old',
+        reviewedRevision: 'new',
+        baseline: read(loaded),
+        changes,
+        choices,
+      });
+    const position = { locationDefaultPosition: { set: { lat: 53, lng: 13 } } };
+
+    it('brings back the switch and the fields the row named after a foreign switch-off', () => {
+      const loaded = withLocation({
+        showAlternativeLocationButton: false,
+        defaultAlternativePosition: { lat: 52, lng: 13 },
+      });
+      const result = decide(loaded, withLocation(false), position, {
+        locationService: 'studio',
+        alternativeLocation: 'studio',
+        locationDefaultPosition: 'studio',
+      });
+      expect(written(result)).toEqual({
+        showAlternativeLocationButton: false,
+        defaultAlternativePosition: { lat: 53, lng: 13 },
+      });
+    });
+
+    it('restores a foreign change of an unedited field, also back to no value', () => {
+      const loaded = withLocation({ defaultAlternativePosition: { lat: 52, lng: 13 } });
+      const current = withLocation({
+        showAlternativeLocationButton: false,
+        defaultAlternativePosition: { lat: 52, lng: 13 },
+      });
+      const choices = { alternativeLocation: 'studio', locationDefaultPosition: 'studio' } as const;
+      expect(written(decide(loaded, current, position, choices))).toEqual({
+        defaultAlternativePosition: { lat: 53, lng: 13 },
+      });
+    });
+
+    it('leaves fields without their own choice at the Mainserver value', () => {
+      const loaded = withLocation({ defaultAlternativePosition: { lat: 52, lng: 13 } });
+      const current = withLocation({
+        showAlternativeLocationButton: false,
+        defaultAlternativePosition: { lat: 52, lng: 13 },
+      });
+      const result = decide(loaded, current, position, { locationDefaultPosition: 'studio' });
+      expect(written(result)).toEqual({
+        showAlternativeLocationButton: false,
+        defaultAlternativePosition: { lat: 53, lng: 13 },
+      });
+    });
+
+    it('restores nothing below a switch the editor turns off', () => {
+      const loaded = withLocation({ defaultAlternativePosition: { lat: 52, lng: 13 } });
+      const current = withLocation({ defaultAlternativePosition: { lat: 50, lng: 10 } });
+      const result = decide(
+        loaded,
+        current,
+        { locationService: { set: false } },
+        { locationService: 'studio', locationDefaultPosition: 'studio' }
+      );
+      expect(written(result)).toBe(false);
+    });
+  });
+
   it('ignores foreign changes outside the object', () => {
     const loaded = withLocation({ showAlternativeLocationButton: false });
     const current = loaded.replace('"other":1', '"other":2');

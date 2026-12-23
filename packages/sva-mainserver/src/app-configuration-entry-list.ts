@@ -90,10 +90,14 @@ export const defineEntryList = <K extends string, E extends Edit & Partial<Recor
       );
     });
 
-  /** Minimum app versions of the changed keys and of their new values. */
+  /**
+   * Minimum app versions of the changed keys and of their new values. A removed key has none: an
+   * app that does not know it is not affected by its removal (review #2602).
+   */
   const minAppVersions = (entry: E, loaded: Values | undefined) =>
     changedKeys(entry, loaded).flatMap((key) => {
       const value = writtenValue(entry, key);
+      if (value === undefined) return [];
       const byValue =
         typeof value === 'string' ? keys[key].valueMinAppVersions?.[value] : undefined;
       return [keys[key].minAppVersion, byValue].filter((version) => version !== undefined);

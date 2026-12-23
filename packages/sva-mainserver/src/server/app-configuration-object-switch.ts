@@ -23,7 +23,7 @@ const switchPathOf = (field: AppConfigurationField) =>
   (register[field] as { switchPath?: readonly string[] }).switchPath;
 
 /** The object switch a subfield lives in. */
-const switchOf = (field: AppConfigurationField): AppConfigurationField | undefined => {
+export const objectSwitchOf = (field: AppConfigurationField): AppConfigurationField | undefined => {
   const path = switchPathOf(field);
   if (!path || register[field].kind === 'objectSwitch') return undefined;
   return appConfigurationFields.find(
@@ -69,7 +69,7 @@ export const withUnreadableSubfields = (fields: AppConfigurationFields): AppConf
         return [name, projected];
       const unreadable = Object.entries(fields).some(
         ([child, value]) =>
-          switchOf(child as AppConfigurationField) === field && value?.state === 'unsupported'
+          objectSwitchOf(child as AppConfigurationField) === field && value?.state === 'unsupported'
       );
       return [name, unreadable ? { ...projected, unknownContent: true } : projected];
     })
@@ -84,7 +84,7 @@ export const storedSwitchValue = (on: boolean) => (on ? {} : false);
 
 /** Replaces a stored `true` (or anything else but an object) by `{}` before a subfield is set. */
 export const withSwitchObject = (content: string, field: Field) => {
-  const path = switchOf(field) && switchPathOf(field);
+  const path = objectSwitchOf(field) && switchPathOf(field);
   if (!path || nodeAt(content, path)?.type === 'object') return content;
   return applyEdits(content, modify(content, [...path], {}, {}));
 };
@@ -95,7 +95,7 @@ export const switchMoved = (
   current: AppConfigurationFields,
   baseline: AppConfigurationFields
 ) => {
-  const owner = switchOf(field);
+  const owner = objectSwitchOf(field);
   return owner !== undefined && JSON.stringify(current[owner]) !== JSON.stringify(baseline[owner]);
 };
 
@@ -122,7 +122,7 @@ export const objectSwitchErrors = (
       if (stored?.unknownContent) errors.push({ field, code: 'switchOffUnknownContent' });
       continue;
     }
-    const owner = switchOf(field);
+    const owner = objectSwitchOf(field);
     if (!owner || !change || !('set' in change)) continue;
     const switched = changes[owner]?.set;
     if (switched === false) errors.push({ field, code: 'switchOffWithValues' });

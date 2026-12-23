@@ -28,8 +28,12 @@ const slideShape = {
 /** Guards for changed slides (review #2181): texts the app shows on one screen, page names. */
 const maxTitle = 200;
 const maxText = 2000;
-/** The name rule of Mainserver HTML pages (`service-static-pages.ts`, `nameSchema`). */
-const pageName = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+/**
+ * A privacy file names a Mainserver HTML page as it is listed: pages made outside the studio may
+ * have any name, so only control characters are refused (review #2602; general, decision 29).
+ */
+// eslint-disable-next-line no-control-regex
+const pageName = /^[^\u0000-\u001f\u007f]+$/;
 const tooLong = (value: string | undefined, max: number) => (value?.trim().length ?? 0) > max;
 const index = z.number().int().min(0).max(9999);
 
@@ -112,6 +116,8 @@ export const introSlides = {
   maxSlides,
   maxTitle,
   maxText,
+  /** The rule of a changed image; the client names the reason with it (review #2602). */
+  imageRule: httpsUrl,
   problems,
   actions: introActions,
   privacyAction: introPrivacyAction,

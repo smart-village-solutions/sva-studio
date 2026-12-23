@@ -249,6 +249,84 @@ describe('Allgemein: Standort', () => {
   });
 });
 
+describe('Allgemein: Standort after a refused save (review #2602)', () => {
+  it('shows a server refusal at its field and marks the tab', async () => {
+    state.savePage.mockResolvedValue({
+      ok: true,
+      data: {
+        documents: [
+          {
+            id: '3',
+            result: {
+              status: 'invalid',
+              errors: [{ field: 'locationDefaultPosition', code: 'requiresEnabled' }],
+            },
+          },
+        ],
+      },
+    });
+    renderPage();
+    const panel = await tab('Standort');
+    fireEvent.change(panel.getByRole('textbox', { name: 'Ersatzstandort, Breitengrad' }), {
+      target: { value: '53' },
+    });
+    await save();
+    expect(
+      await panel.findByText(
+        'Diese Einstellung lässt sich nur bei eingeschalteten Standortfunktionen speichern.'
+      )
+    ).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Standort/ }).textContent).toMatch(/Fehler/);
+    // The save bar does not ask to correct a coordinate that is right.
+    expect(screen.queryByText(/Bitte den Ersatzstandort korrigieren/)).toBeNull();
+  });
+
+  it('shows a refusal of the switch at the switch', async () => {
+    state.savePage.mockResolvedValue({
+      ok: true,
+      data: {
+        documents: [
+          {
+            id: '3',
+            result: {
+              status: 'invalid',
+              errors: [{ field: 'locationService', code: 'switchOffUnknownContent' }],
+            },
+          },
+        ],
+      },
+    });
+    renderPage();
+    const panel = await tab('Standort');
+    fireEvent.click(locationSwitch(panel));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ausschalten' }));
+    await save();
+    expect(
+      await panel.findByText(/Ausschalten ist hier nicht möglich, weil die Einstellungen Angaben/)
+    ).toBeTruthy();
+    expect(locationSwitch(panel).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('marks the tab while a coordinate is wrong', async () => {
+    renderPage();
+    const panel = await tab('Standort');
+    fireEvent.change(panel.getByRole('textbox', { name: 'Ersatzstandort, Breitengrad' }), {
+      target: { value: '95' },
+    });
+    expect(screen.getByRole('tab', { name: /^Standort/ }).textContent).toMatch(/Fehler/);
+  });
+
+  it('names a single lost value in the singular', async () => {
+    showSettings({ alternativeLocation: missing });
+    renderPage();
+    const panel = await tab('Standort');
+    fireEvent.click(locationSwitch(panel));
+    expect(
+      await screen.findByText(/Beim Speichern entfällt auch: der Ersatzstandort\./)
+    ).toBeTruthy();
+  });
+});
+
 describe('Allgemein: Intro', () => {
   it('lists the slides in file order and saves a move only in appIntroSlides', async () => {
     savedAll('7');
@@ -344,6 +422,68 @@ describe('Allgemein: Intro', () => {
       )
     ).toBeTruthy();
     expect(panel.getByRole('switch', { name: 'Intro beim ersten Start zeigen' })).toBeTruthy();
+  });
+
+  it('names an unreadable slide file as unreadable, not as missing (review #2602)', async () => {
+    state.documents['7'] = { ...documentOf('7', {}), fields: null };
+    renderPage();
+    const panel = await tab('Intro');
+    expect(await panel.findByText(/enthält keine Liste von Folien/)).toBeTruthy();
+    expect(panel.queryByText(/legt sie im Mainserver an/)).toBeNull();
+  });
+
+  it('keeps the focus in the list after removing the last slide (review #2602)', async () => {
+    showSlides([welcome]);
+    renderPage();
+    const slide = await openSlide(/1 · Willkommen/);
+    fireEvent.click(slide.getByRole('button', { name: 'Folie entfernen: 1 · Willkommen' }));
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe(
+        'Keine Folien. Die App überspringt das Intro.'
+      )
+    );
+  });
+
+  it('keeps the open slide open after saving a move (review #2602)', async () => {
+    state.savePage.mockResolvedValue({
+      ok: true,
+      data: {
+        documents: [
+          {
+            id: '7',
+            result: {
+              status: 'saved',
+              document: documentOf('7', {
+                introSlides: value([
+                  { ...privacy, origin: 0 },
+                  { ...welcome, origin: 1 },
+                ]),
+              }),
+            },
+          },
+        ],
+      },
+    });
+    renderPage();
+    const slide = await openSlide(/2 · Datenschutz/);
+    fireEvent.click(slide.getByRole('button', { name: 'Nach oben: 2 · Datenschutz' }));
+    await save();
+    await waitFor(() => expect(saveButton()).toBeNull());
+    expect(screen.getByRole('region', { name: /1 · Datenschutz/ })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /2 · Willkommen/ })).toBeNull();
+  });
+
+  it('says why an image address or a long text cannot be saved (review #2602)', async () => {
+    renderPage();
+    const slide = await openSlide(/1 · Willkommen/);
+    fireEvent.change(slide.getByRole('textbox', { name: 'Titel' }), {
+      target: { value: 'x'.repeat(201) },
+    });
+    expect(slide.getByText('Der Titel darf höchstens 200 Zeichen lang sein.')).toBeTruthy();
+    fireEvent.change(slide.getByRole('textbox', { name: 'Text' }), {
+      target: { value: 'x'.repeat(2001) },
+    });
+    expect(slide.getByText('Der Text darf höchstens 2000 Zeichen lang sein.')).toBeTruthy();
   });
 
   it('names each document when only one of them was saved (contract, decision 11)', async () => {

@@ -37,6 +37,25 @@ const useHtmlPages = (enabled: boolean) => {
   return pages;
 };
 
+/**
+ * The open slide. Slide ids follow the places in the file, so after a save (a new loaded state)
+ * the open slide is found again by its place in the list before (review #2602).
+ */
+const useOpenSlide = (intro: { draft: IntroDraft; fields: AppConfigurationFields } | undefined) => {
+  const [open, setOpen] = React.useState<string>();
+  const fields = intro?.fields;
+  const slides = intro?.draft.slides ?? [];
+  const shown = React.useRef({ fields, slides });
+  React.useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = { fields, slides };
+    if (before.fields === fields || open === undefined) return;
+    const place = before.slides.findIndex((slide) => slide.uid === open);
+    setOpen(place < 0 ? undefined : slides[place]?.uid);
+  });
+  return [open, setOpen] as const;
+};
+
 /** Part of a slide that takes the focus after the list changed. */
 type SlideFocus = 'header' | 'up' | 'down';
 
@@ -80,7 +99,7 @@ export function GeneralIntroTab({
   onSettings: (next: Partial<SettingsDraft>) => void;
   onIntro: (next: Partial<IntroDraft>) => void;
 }) {
-  const [open, setOpen] = React.useState<string>();
+  const [open, setOpen] = useOpenSlide(intro);
   const pages = useHtmlPages(follower.status === 'ready');
   return (
     <FormCard title={text('general.intro.title')} description={text('general.intro.description')}>
@@ -129,11 +148,20 @@ function FollowerSlides({
   onIntro: (next: Partial<IntroDraft>) => void;
 }) {
   const [focus, setFocus] = React.useState<{ uid: string; part: SlideFocus }>();
+  // Without slides the focus goes to the note that replaces them (WCAG 2.4.3, review #2602).
+  const emptyNote = React.useRef<HTMLParagraphElement>(null);
+  const [focusEmpty, setFocusEmpty] = React.useState(false);
+  React.useEffect(() => {
+    if (!focusEmpty) return;
+    emptyNote.current?.focus();
+    setFocusEmpty(false);
+  }, [focusEmpty]);
   if (follower.status === 'loading') return <p role="status">{text('common.loading')}</p>;
   if (follower.status === 'missing')
     return <StudioNotice tone="info" role="status" title={text('common.missingFile')} />;
+  // The file exists but holds no list: not „missing“ (review #2602).
   if (follower.status === 'unreadable')
-    return <StudioNotice tone="error" role="alert" title={text('common.missingFile')} />;
+    return <StudioNotice tone="error" role="alert" title={text('general.intro.unreadable')} />;
   if (follower.status === 'error')
     return <StudioNotice tone="error" role="alert" title={text('loadError')} />;
   if (follower.status === 'mismatch')
@@ -151,7 +179,9 @@ function FollowerSlides({
     <section className="space-y-3" aria-label={text('general.intro.slides')}>
       {follower.allVersions && <StudioNotice tone="info" title={text('common.page.allVersions')} />}
       {slides.length === 0 && (
-        <p className="text-sm text-muted-foreground">{text('general.intro.empty')}</p>
+        <p ref={emptyNote} tabIndex={-1} className="text-sm text-muted-foreground">
+          {text('general.intro.empty')}
+        </p>
       )}
       {slides.map((slide, place) => (
         <SlideRow
@@ -181,6 +211,7 @@ function FollowerSlides({
             const neighbour = slides[place + 1] ?? slides[place - 1];
             onIntro({ slides: slides.filter((entry) => entry.uid !== slide.uid) });
             setFocus(neighbour && { uid: neighbour.uid, part: 'header' });
+            setFocusEmpty(!neighbour);
           }}
         />
       ))}

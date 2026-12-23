@@ -74,6 +74,31 @@ describe('Location settings draft (general, decisions 3 and 5)', () => {
     expect(errorsOf(on(), { location: false, latitude: '95' })).toEqual({});
   });
 
+  it('accepts only plain decimal numbers as coordinates (review #2602)', () => {
+    for (const latitude of ['0x10', '1e1', '1_0', '+-5', '5.'])
+      expect(Object.keys(errorsOf(on(), { latitude }))).toEqual(['locationDefaultPosition.lat']);
+    for (const latitude of ['0x10', '1e1']) expect(settings(on(), { latitude })).toEqual({});
+    expect(settings(on(), { latitude: ' +52.5 ' })).toEqual({
+      locationDefaultPosition: { set: { lat: 52.5, lng: 13.2 } },
+    });
+  });
+
+  it('treats the stored value with a decimal comma as no change (review #2602)', () => {
+    const initial = settingsModule.initialDraft(on());
+    const draft = { ...initial, latitude: '52,1', longitude: '13.20' };
+    expect(settingsModule.changesOf(draft, initial, on())).toEqual({});
+    expect(settingsModule.isDirty?.(draft, initial)).toBe(false);
+  });
+
+  it('shows only the range error while the other coordinate is empty (Figma frame 05)', () => {
+    expect(Object.keys(errorsOf(on(), { latitude: '95', longitude: '' }))).toEqual([
+      'locationDefaultPosition.lat',
+    ]);
+    expect(Object.keys(errorsOf(on(), { latitude: '53', longitude: '' }))).toEqual([
+      'locationDefaultPosition.lng',
+    ]);
+  });
+
   it('names the known values that switching off drops', () => {
     expect(valuesLostBySwitchOff(on())).toHaveLength(1);
     expect(valuesLostBySwitchOff(on({ locationDefaultPosition: { state: 'missing' } }))).toEqual(
@@ -145,6 +170,23 @@ describe('Intro slides draft (general, decision 7)', () => {
       )
     ).toEqual([`${first.uid}.image`]);
   });
+
+  it('names why an image address is refused, like the other address fields (review #2602)', () => {
+    const initial = settingsModule.initialDraft(on());
+    const errorOf = (image: string) =>
+      pageErrors(
+        { draft: initial, initial },
+        { draft: { slides: [{ ...first, image }, second] }, fields },
+        []
+      )[`${first.uid}.image`];
+    expect(errorOf('https://x.de/a b.png')).toBe(
+      'Die Adresse darf keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche (\\) enthalten.'
+    );
+    expect(errorOf('https://nutzer:pw@x.de/a.png')).toBe(
+      'Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.'
+    );
+    expect(errorOf('http://x.de/a.png')).toMatch(/^Die Adresse muss mit https:\/\/ beginnen/);
+  });
 });
 
 describe('Conflict row of the location group (browser check)', () => {
@@ -166,6 +208,40 @@ describe('Conflict row of the location group (browser check)', () => {
     );
     expect(row?.mainserver).toContain('Alternative Standortwahl anbieten: Aus');
     expect(row?.fields).toEqual(['alternativeLocation', 'locationDefaultPosition']);
+    // „Meine Änderung“ restores the loaded value of the unedited field (decision 35).
+    expect(row?.mine).toContain('Alternative Standortwahl anbieten: An');
+  });
+
+  it('shows the Mainserver value for a loaded value the save cannot restore (decision 35)', () => {
+    const broken = on({ locationDefaultPosition: { state: 'value', value: { lat: 0, lng: 0 } } });
+    const current = {
+      ...broken,
+      locationDefaultPosition: { state: 'value', value: { lat: 48, lng: 11 } },
+    } as AppConfigurationFields;
+    const [row] = conflictRows(
+      { settings: { document: { fields: current }, conflicts: ['alternativeLocation'] } as never },
+      { settings: broken, intro: undefined },
+      { alternativeLocation: { set: false } },
+      []
+    );
+    expect(row?.mine).toContain('Breitengrad 48');
+    expect(row?.loaded).toContain('Breitengrad 0');
+  });
+
+  it('shows no values below a switch the editor turns off (decision 35)', () => {
+    const current = {
+      ...loaded,
+      locationDefaultPosition: { state: 'value', value: { lat: 48, lng: 11 } },
+    } as AppConfigurationFields;
+    const [row] = conflictRows(
+      { settings: { document: { fields: current }, conflicts: ['locationService'] } as never },
+      { settings: loaded, intro: undefined },
+      { locationService: { set: false } },
+      []
+    );
+    expect(row?.fields).toEqual(['locationDefaultPosition', 'locationService']);
+    expect(row?.mine).not.toContain('52.1');
+    expect(row?.mine).toContain('Aus');
   });
 
   it('says so when only keys the studio does not know changed', () => {

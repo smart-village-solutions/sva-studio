@@ -46,7 +46,10 @@ export const appConfigurationGeneralDEResources = {
       'Im Mainserver wurden weitere Standort-Angaben geändert, die das Studio nicht anzeigt.',
     offTitle: 'Standortfunktionen ausschalten?',
     offText:
-      'Die App fragt dann nicht mehr nach dem Standort, sortiert nicht nach Entfernung und zeigt in den App-Einstellungen keinen Eintrag „Standort“. Im Mängelmelder fehlt der Button „Mein Standort“. Beim Speichern entfallen auch: {{values}}.',
+      'Die App fragt dann nicht mehr nach dem Standort, sortiert nicht nach Entfernung und zeigt in den App-Einstellungen keinen Eintrag „Standort“. Im Mängelmelder fehlt der Button „Mein Standort“.',
+    // Figma frame 05 names two values; with one, the verb is singular (review #2602).
+    offLostOne: 'Beim Speichern entfällt auch: {{values}}.',
+    offLostMany: 'Beim Speichern entfallen auch: {{values}}.',
     lostAlternative: 'Alternative Standortwahl',
     lostFallback: 'der Ersatzstandort',
     and: ' und ',
@@ -73,6 +76,8 @@ export const appConfigurationGeneralDEResources = {
       'Zeigt neuen Nutzerinnen und Nutzern die Folien. Später lässt sich das Intro in den App-Einstellungen erneut ansehen. Ausgeschaltet gilt die Datenschutzerklärung als akzeptiert.',
     slides: 'Folien',
     empty: 'Keine Folien. Die App überspringt das Intro.',
+    unreadable:
+      'Die Datei „appIntroSlides“ enthält keine Liste von Folien und wird nicht unterstützt. Das SVS-Team prüft sie im Mainserver.',
     untitled: 'Ohne Titel',
     notShown: 'Wird in der App nicht angezeigt',
     lastSlide: 'Auf der letzten Folie führt die App keine Aktion aus.',
@@ -114,11 +119,11 @@ export const appConfigurationGeneralDEResources = {
       titleRequired: 'Bitte einen Titel eingeben.',
       textRequired: 'Bitte einen Text eingeben.',
       imageRequired: 'Bitte ein Bild wählen.',
-      imageInvalid: 'Bitte eine https-Adresse ohne Benutzername und Passwort verwenden.',
+      imageInvalid: 'Bitte eine gültige https-Adresse verwenden.',
       onLeaveSlideInvalid: 'Diese Aktion kennt die App nicht.',
       contentNameInvalid: 'Die Datenschutz-Datei gehört nur zu „Datenschutz zustimmen lassen“.',
-      titleInvalid: 'Dieser Titel lässt sich nicht speichern.',
-      textInvalid: 'Dieser Text lässt sich nicht speichern.',
+      titleInvalid: 'Der Titel darf höchstens {{max}} Zeichen lang sein.',
+      textInvalid: 'Der Text darf höchstens {{max}} Zeichen lang sein.',
     },
   },
 } as const;

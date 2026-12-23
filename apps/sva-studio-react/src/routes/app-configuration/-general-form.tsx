@@ -31,10 +31,13 @@ import { introModule, type IntroDraft } from './-general-intro-draft';
 import { GeneralLocationTab } from './-general-location-tab';
 import { GeneralIntroTab } from './-general-intro-tab';
 
-const locationFields: SettingsField[] = [
+/** Fields and error keys of the tab „Standort“; a coordinate error has its own key. */
+const locationKeys = [
   'locationService',
   'alternativeLocation',
   'locationDefaultPosition',
+  'locationDefaultPosition.lat',
+  'locationDefaultPosition.lng',
 ];
 
 /**
@@ -166,7 +169,8 @@ function GeneralEditor({
       )}
       invalid={Object.keys(errors).length > 0}
       invalidStatus={
-        Object.keys(errors).some((key) => key.startsWith('locationDefaultPosition'))
+        // Only a typed coordinate is for the editor to correct; a server refusal names its field.
+        Object.keys(errors).some((key) => key.startsWith('locationDefaultPosition.'))
           ? text('general.location.invalidStatus')
           : undefined
       }
@@ -186,7 +190,7 @@ function GeneralEditor({
                 label: text('general.location.tab'),
                 icon: 'mapPin',
                 title: null,
-                ...tabState(locationFields, state.changes, errors),
+                ...tabState(locationKeys, state.changes, errors),
                 panel: lock(
                   <GeneralLocationTab
                     draft={settings.draft}

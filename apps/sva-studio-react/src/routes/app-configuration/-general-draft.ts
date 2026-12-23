@@ -1,4 +1,8 @@
-import { appConfigurationRegister, introSlides } from '@sva/sva-mainserver/app-configuration';
+import {
+  appConfigurationRegister,
+  appConfigurationRestoring,
+  introSlides,
+} from '@sva/sva-mainserver/app-configuration';
 import type {
   AppConfigurationFieldError,
   AppConfigurationFields,
@@ -10,6 +14,7 @@ import { loadedText, type Text } from './-module-draft';
 import type { DraftModule, Review } from './-module-form';
 import { text } from './-module-page';
 import { conflictRowsFor, type ConflictRow } from './-module-save';
+import { urlErrorCode } from './-module-validation';
 import {
   loadedSlides,
   sent,
@@ -64,19 +69,28 @@ const initialSettings = (fields: AppConfigurationFields): SettingsDraft => {
   };
 };
 
-/** A typed coordinate as a number; a decimal comma is accepted. */
+/** A plain decimal number, with a decimal point or comma; no hex, exponent or separators. */
+const decimal = /^[+-]?\d+(?:[.,]\d+)?$/;
+/** A typed coordinate as a number; anything but a plain decimal number is `NaN` (review #2602). */
 const coordinate = (value: Text) => {
   if (typeof value !== 'string' || value.trim() === '') return undefined;
-  const parsed = Number(value.trim().replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
+  const typed = value.trim();
+  return decimal.test(typed) ? Number(typed.replace(',', '.')) : Number.NaN;
 };
 const positionRule = appConfigurationRegister.locationDefaultPosition.save;
 const coordinateBounds = { lat: 90, lng: 180 } as const;
 
+/** The same position as loaded, also typed differently („52,1“ for 52.1; review #2602). */
+const samePosition = (draft: SettingsDraft, initial: SettingsDraft) =>
+  (['latitude', 'longitude'] as const).every(
+    (key) =>
+      draft[key] === initial[key] ||
+      (coordinate(draft[key]) !== undefined && coordinate(draft[key]) === coordinate(initial[key]))
+  );
+
 /** The fallback location as a change: both values, removed as a whole, or nothing (decision 5). */
 const positionChange = (draft: SettingsDraft, initial: SettingsDraft) => {
-  if (draft.latitude === initial.latitude && draft.longitude === initial.longitude)
-    return undefined;
+  if (samePosition(draft, initial)) return undefined;
   const lat = coordinate(draft.latitude);
   const lng = coordinate(draft.longitude);
   if (lat === undefined && lng === undefined)
@@ -89,22 +103,27 @@ const positionChange = (draft: SettingsDraft, initial: SettingsDraft) => {
 
 /** Errors of a changed fallback location, per coordinate (Figma frame 05; decision 5). */
 const positionErrors = (draft: SettingsDraft, initial: SettingsDraft): Errors => {
-  if (!draft.location) return {};
-  if (draft.latitude === initial.latitude && draft.longitude === initial.longitude) return {};
+  if (!draft.location || samePosition(draft, initial)) return {};
   const values = { lat: coordinate(draft.latitude), lng: coordinate(draft.longitude) };
   if (values.lat === undefined && values.lng === undefined) return {};
-  const errors: Errors = {};
-  for (const key of ['lat', 'lng'] as const) {
+  const problem = (key: 'lat' | 'lng') => {
     const value = values[key];
     const bound = coordinateBounds[key];
+    if (value === undefined) return undefined;
+    if (Number.isNaN(value) || value < -bound || value > bound)
+      return text(`general.location.errors.${key}Range`);
+    return value === 0 ? text('general.location.errors.zero') : undefined;
+  };
+  const errors: Errors = {};
+  for (const key of ['lat', 'lng'] as const) {
+    const other = key === 'lat' ? 'lng' : 'lat';
+    // A missing half is named once the other half is right (Figma frame 05).
     const message =
-      value === undefined
-        ? text(`general.location.errors.${key}Missing`)
-        : Number.isNaN(value) || value < -bound || value > bound
-          ? text(`general.location.errors.${key}Range`)
-          : value === 0
-            ? text('general.location.errors.zero')
-            : undefined;
+      values[key] === undefined
+        ? problem(other) === undefined
+          ? text(`general.location.errors.${key}Missing`)
+          : undefined
+        : problem(key);
     if (message) errors[`locationDefaultPosition.${key}`] = message;
   }
   return errors;
@@ -147,10 +166,18 @@ export const settingsModule: DraftModule<SettingsDraft, SettingsField, Tab> = {
   },
 };
 
-const slideMessage = (key: IntroSlideKey, code: string) =>
-  code === 'missingRequired'
-    ? text(`general.intro.errors.${key}Required`)
-    : text(`general.intro.errors.${key}Invalid`);
+/** The message of a slide key; an image names the reason like the other address fields. */
+const slideMessage = (key: IntroSlideKey, code: string, slide: Slide | undefined) => {
+  if (code === 'missingRequired') return text(`general.intro.errors.${key}Required`);
+  const url =
+    key === 'image' && typeof slide?.image === 'string'
+      ? urlErrorCode(slide.image.trim(), introSlides.imageRule)
+      : undefined;
+  if (url) return text(`common.url.${url}`);
+  // Title and text fail only by their length (decision 16).
+  const max = key === 'title' ? introSlides.maxTitle : introSlides.maxText;
+  return text(`general.intro.errors.${key}Invalid`, { max });
+};
 
 /** Client checks with the rules of the server, and the errors of the last save. */
 export const pageErrors = (
@@ -166,14 +193,15 @@ export const pageErrors = (
       loadedSlides(intro.fields)
     )) {
       const slide = slides[index];
-      if (slide) errors[slideErrorKey(slide.uid, key)] = slideMessage(key, code);
+      if (slide) errors[slideErrorKey(slide.uid, key)] = slideMessage(key, code, slide);
     }
   for (const error of serverErrors) {
     const slide = error.item && 'index' in error.item ? slides[error.item.index] : undefined;
     if (slide && error.item && 'index' in error.item)
       errors[slideErrorKey(slide.uid, error.item.key as IntroSlideKey)] ??= slideMessage(
         error.item.key as IntroSlideKey,
-        error.code
+        error.code,
+        slide
       );
     else
       errors[error.field] ??=
@@ -243,11 +271,30 @@ export const conflictRows = (
             generalDisplay(field, current?.[field])
       )
     : [];
+  // „Meine Änderung“ shows what the save writes (decision 35): a named field comes back as loaded
+  // when the server can restore it (same rule), otherwise it keeps the Mainserver value. A switch
+  // turned off writes `false`, so its subfields then have no value.
+  const switchedOff = (changes.locationService as { set?: unknown } | undefined)?.set === false;
+  const shown = (field: SettingsField): Changes[SettingsField] | undefined => {
+    if (switchedOff && field !== 'locationService') return { remove: true };
+    if (appConfigurationRestoring(field, documents.settings[field])) return undefined;
+    const stored = current?.[field];
+    return stored?.state === 'value' ? ({ set: stored.value } as never) : { remove: true };
+  };
+  const mine: Changes = {
+    ...changes,
+    ...Object.fromEntries(
+      moved.flatMap((field) => {
+        const change = shown(field);
+        return change ? [[field, change]] : [];
+      })
+    ),
+  };
   const rows = conflictRowsFor({
     conflicts: [...moved, ...conflicts],
     loaded: documents.settings,
     current,
-    changes,
+    changes: mine,
     label: fieldLabel,
     display: (field, value) => generalDisplay(field, value),
     groups: { 'app-general.locationService': text('general.location.title') },

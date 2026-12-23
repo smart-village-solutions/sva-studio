@@ -1,0 +1,10 @@
+{
+  "prNumber": 2605,
+  "body": "Die neue Übersicht „Packages“ zeigt verfügbare und geplante Erweiterungen in einer Karten- oder Tabellenansicht. In den Einstellungen des Such-Packages lassen sich eigene Suchverweise für die Studiosuche pflegen.",
+  "plugins": {
+    "search": {
+      "version": "0.0.3",
+      "body": "Eigene Suchverweise können als Entwurf gespeichert, veröffentlicht und zurückgenommen werden. Passende veröffentlichte Verweise mit Kurzbeschreibung und Link erscheinen in der regulären Trefferliste der Studiosuche."
+    }
+  }
+}

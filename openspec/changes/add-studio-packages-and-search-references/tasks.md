@@ -16,4 +16,4 @@
 ## Inbetriebnahme
 
 - [ ] Den Verweisindex auf dem Suchdienst des Tenants bereitstellen, den Schlüssel in seiner bestehenden Schnittstelle hinterlegen und den veröffentlichten Treffer im Studio prüfen.
-- [ ] Den Release-Notes-Entwurf dem nummerierten PR-Eintrag nach dem Studio-Changelog-Workflow zuordnen.
+- [x] Release Notes im nummerierten Changelog für PR #2605 hinterlegen.

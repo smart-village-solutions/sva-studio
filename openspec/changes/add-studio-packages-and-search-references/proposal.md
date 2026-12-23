@@ -17,7 +17,6 @@ Studio-Betreiber benötigen einen Einstieg, der den Zweck und die Verfügbarkeit
 - Die Änderung und ihr Indexauftrag entstehen in derselben RLS-Transaktion. Der Worker verarbeitet aktuelle Revisionen pro Verweis in Reihenfolge, wartet die Meili-Aufgabe ab und kann wiederholen. Fehlgeschlagene Indexabfragen werden als unvollständig ausgewiesen. Reguläre Suchergebnisse bleiben sichtbar.
 - Nur ausgelieferte Plugins haben Versionshinweise aus dem vorhandenen Endpunkt und können im Rahmen ihrer IAM-Verträge zugewiesen werden. Katalogdaten, Berechtigungsprüfung, URL-Filter und gemeinsame Ergebnispaginierung werden gezielt geprüft.
 
-## Release-Notes-Entwurf
+## Release Notes
 
-- Studio: Unter „Packages“ stehen eine gruppierte Kartenansicht, eine kompakte Tabelle und Details zu verfügbaren und geplanten Packages bereit.
-- Suche 0.0.3: Eigene Suchverweise lassen sich im Package „Suche“ pflegen und bei passenden Anfragen in der Studiosuche finden.
+Der [Changelog zu PR #2605](../../../docs/changelog/entries/pr-2605.json) enthält die Studio-Release-Notes und die Versionshinweise für Suche `0.0.3`.

@@ -15,6 +15,7 @@ import type { PackageSearch } from '@sva/routing/route-search';
 import { ModulesPage as StudioModulesPage } from './-modules-page';
 import { PackageDetail } from './-package-detail';
 import { resolveModuleDescription, resolveModuleName } from './-module-description';
+import { SearchReferencesSettings } from './-search-references-settings';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -835,5 +836,111 @@ describe('ModulesPage', () => {
     expect(screen.getByText(/Galerien und Bildfolgen zusammenstellen/)).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Versionen' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Einstellungen' })).toBeNull();
+  });
+});
+
+describe('Search reference settings', () => {
+  const entry = {
+    id: '51281c4f-5509-41b6-ad2a-b91efadca5d7',
+    revision: 3,
+    title: 'Bürgerbüro',
+    keywords: ['Ausweis'],
+    description: 'Sprechstunde buchen',
+    url: 'https://town.example/termin',
+    status: 'published',
+    indexing: 'ready',
+  };
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('lets a reader retry loading and append the next page without offering updates', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ items: [entry], configured: true, next: entry.id }))
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [{ ...entry, id: '51281c4f-5509-41b6-ad2a-b91efadca5d8', title: 'Rathaus' }],
+          configured: true,
+        })
+      );
+    vi.stubGlobal('fetch', request);
+    render(<SearchReferencesSettings canManage={false} />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'konnten nicht geladen werden'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+    expect(await screen.findByRole('link', { name: entry.title })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Bearbeiten|Zurücknehmen|anlegen/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere Suchverweise laden' }));
+    expect(await screen.findByRole('link', { name: 'Rathaus' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: entry.title })).toBeTruthy();
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/v1/plugins/search/references?after=${entry.id}`,
+      expect.any(Object)
+    );
+  });
+
+  it('lets an operator cancel withdrawal and retry cleanup of a withdrawn reference', async () => {
+    const withdrawn = { ...entry, status: 'withdrawn', indexing: 'failed' };
+    const updated = { ...withdrawn, title: 'Neues Bürgerbüro', revision: 4 };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ items: [withdrawn], configured: false }))
+      .mockResolvedValueOnce(new Response(null, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({ items: [updated], configured: false }))
+      .mockResolvedValueOnce(Response.json({ id: entry.id, revision: 5 }))
+      .mockResolvedValueOnce(
+        Response.json({ items: [{ ...updated, revision: 5, indexing: 'none' }], configured: false })
+      );
+    vi.stubGlobal('fetch', request);
+    render(<SearchReferencesSettings canManage />);
+
+    const withdrawLabel = { name: `${entry.title} zurücknehmen` };
+    fireEvent.click(await screen.findByRole('button', withdrawLabel));
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(request).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', withdrawLabel));
+    fireEvent.click(screen.getByRole('button', { name: 'Zurücknehmen' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('inzwischen geändert');
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }));
+    const updatedWithdrawLabel = { name: `${updated.title} zurücknehmen` };
+    fireEvent.click(await screen.findByRole('button', updatedWithdrawLabel));
+    fireEvent.click(screen.getByRole('button', { name: 'Zurücknehmen' }));
+    await screen.findByText('Der Verweis wurde aus der Studiosuche zurückgenommen.');
+    await waitFor(() => expect(screen.queryByRole('button', updatedWithdrawLabel)).toBeNull());
+    expect(request).toHaveBeenCalledWith(
+      '/api/v1/plugins/search/references',
+      expect.objectContaining({
+        body: JSON.stringify({
+          action: 'withdrawn',
+          identity: { id: entry.id, revision: updated.revision },
+        }),
+      })
+    );
+  });
+
+  it('validates a changed URL before saving an existing published reference', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ items: [entry], configured: true }));
+    vi.stubGlobal('fetch', request);
+    render(<SearchReferencesSettings canManage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: `${entry.title} bearbeiten` }));
+    const link = screen.getByLabelText('HTTPS-Link');
+    fireEvent.change(link, { target: { value: 'http://town.example/termin' } });
+    expect(screen.queryByRole('button', { name: 'Entwurf speichern' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Änderungen veröffentlichen' }));
+    expect(link.getAttribute('aria-invalid')).toBe('true');
+    expect((await screen.findByRole('alert')).textContent).toContain('gültigen HTTPS-Link');
+    expect(request).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.queryByLabelText('HTTPS-Link')).toBeNull();
   });
 });

@@ -121,6 +121,44 @@ beforeEach(() => {
 });
 
 describe('Studio search reference boundary', () => {
+  it('paginates the current tenant list and rejects an invalid cursor before querying', async () => {
+    const list = (after?: string) => {
+      const url = new URL('https://studio.example/api/v1/plugins/search/references');
+      if (after) url.searchParams.set('after', after);
+      return handleSearchReferences({
+        ...context({}),
+        handlerId: 'search.references.list',
+        request: new Request(url),
+      });
+    };
+    expect((await list('not-a-cursor')).status).toBe(400);
+    expect(state.query).not.toHaveBeenCalled();
+    const items = Array.from({ length: 51 }, (_, index) => ({
+      ...fields,
+      id: `c0dffe23-59fd-4ad4-a5a2-f991c1fe5f${index.toString(16).padStart(2, '0')}`,
+      revision: 1,
+      status: 'draft',
+      indexing: 'none',
+    }));
+    state.query.mockResolvedValueOnce({ rows: items, rowCount: items.length });
+    const cursor = items[49]?.id;
+    await expect((await list()).json()).resolves.toEqual({
+      items: items.slice(0, 50),
+      next: cursor,
+      configured: true,
+    });
+    expect(state.query).toHaveBeenLastCalledWith(
+      expect.stringContaining('WHERE r.instance_id = $1'),
+      [tenant, null, 51]
+    );
+    state.query.mockResolvedValueOnce({ rows: items.slice(50), rowCount: 1 });
+    await expect((await list(cursor)).json()).resolves.toEqual({
+      items: items.slice(50),
+      configured: true,
+    });
+    expect(state.query).toHaveBeenLastCalledWith(expect.any(String), [tenant, cursor, 51]);
+  });
+
   it('rejects Root, CSRF failures, forged tenant input and non-HTTPS targets before persistence', async () => {
     expect(
       (await handleSearchReferences(context({ ...fields, action: 'draft' }, 'platform'))).status
@@ -254,6 +292,30 @@ describe('Studio search reference boundary', () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
+  it('keeps publication transitions valid and refuses an update when the index is unconfigured', async () => {
+    const identity = { id: currentId, revision: 2 };
+    state.query.mockResolvedValueOnce({
+      rows: [{ revision: 2, status: 'published' }],
+      rowCount: 1,
+    });
+    expect(
+      (await handleSearchReferences(context({ ...fields, identity, action: 'draft' }))).status
+    ).toBe(400);
+    state.query.mockResolvedValueOnce({ rows: [{ revision: 2, status: 'draft' }], rowCount: 1 });
+    expect((await handleSearchReferences(context({ identity, action: 'withdrawn' }))).status).toBe(
+      400
+    );
+    state.decrypt.mockReturnValue({ apiKey: 'existing-read-key' });
+    state.query.mockResolvedValueOnce({
+      rows: [{ revision: 2, status: 'published' }],
+      rowCount: 1,
+    });
+    expect(
+      (await handleSearchReferences(context({ ...fields, identity, action: 'published' }))).status
+    ).toBe(503);
+    expect(state.enqueue).not.toHaveBeenCalled();
+  });
+
   it('projects only the current revision and only acknowledges a successful index task', async () => {
     state.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
     state.query.mockResolvedValue({
@@ -322,6 +384,27 @@ describe('Studio search reference boundary', () => {
       2,
       jobId,
     ]);
+  });
+
+  it('does not acknowledge a completed task after the tenant switches its Meilisearch index', async () => {
+    state.query.mockResolvedValue({
+      rows: [{ id: currentId, keywords: fields.keywords, status: 'published', revision: 2 }],
+      rowCount: 1,
+    });
+    state.fetch
+      .mockResolvedValueOnce(Response.json({ taskUid: 5 }))
+      .mockResolvedValueOnce(Response.json({ status: 'succeeded' }));
+    state.interfaceRecord.mockResolvedValueOnce(source).mockResolvedValueOnce({
+      ...source,
+      publicConfig: { ...source.publicConfig, environment: 'staging' },
+    });
+    await expect(indexSearchReference(job(2))).rejects.toThrow(
+      'search_reference_projection_failed'
+    );
+    expect(state.updateJobProgress).toHaveBeenCalledTimes(1);
+    expect(state.query.mock.calls.some(([sql]) => sql.includes('SET indexed_revision'))).toBe(
+      false
+    );
   });
 
   it('cancels oversized successful responses without resolving references from them', async () => {

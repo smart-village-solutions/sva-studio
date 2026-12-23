@@ -284,6 +284,14 @@ describe('Allgemein: Intro', () => {
     expect(saveButton()).toBeNull();
   });
 
+  it('keeps the keyboard focus in the image row after „Festlegung entfernen“ (review #2602)', async () => {
+    renderPage();
+    const slide = await openSlide(/1 · Willkommen/);
+    const image = within(slide.getByRole('group', { name: 'Bild' }));
+    fireEvent.click(image.getByRole('button', { name: 'Festlegung entfernen' }));
+    expect(document.activeElement).toBe(image.getByRole('button', { name: 'Bild auswählen' }));
+  });
+
   it('marks a slide without title', async () => {
     renderPage();
     const slide = await openSlide(/1 · Willkommen/);
@@ -368,5 +376,162 @@ describe('Allgemein: Intro', () => {
     expect(
       screen.getByText(/Standort und Intro-Schalter \(globalSettings\): gespeichert/)
     ).toBeTruthy();
+  });
+});
+
+describe('Allgemein: conflicts in both documents (review #2602)', () => {
+  beforeEach(() => {
+    showSettings();
+    showSlides([welcome, privacy]);
+  });
+  const reviewOf = (id: string, revision: string, conflicts: string[], fields: object) => ({
+    id,
+    // Built before the records are set: id, name and version come with the document itself.
+    result: {
+      status: 'review',
+      conflicts,
+      document: {
+        ...documentOf(id, fields),
+        id,
+        name: id === '7' ? 'appIntroSlides' : 'globalSettings',
+        version: '5.0.0',
+        revision,
+      },
+    },
+  });
+  const settingsReview = reviewOf('3', 'g2', ['onboarding'], settings({ onboarding: missing }));
+  // In a projection, `origin` is the index in the stored list.
+  const slidesReview = reviewOf('7', 's2', ['introSlides'], {
+    introSlides: value([{ ...privacy, origin: 0 }]),
+  });
+  const unprocessed = (id: string) => ({ id, result: { status: 'unprocessed' } });
+  const answer = (...documents: object[]) => ({ ok: true, data: { documents } });
+  const editBoth = async () => {
+    const panel = await tab('Intro');
+    fireEvent.click(panel.getByRole('switch', { name: 'Intro beim ersten Start zeigen' }));
+    const slide = await openSlide(/1 · Willkommen/);
+    fireEvent.change(slide.getByRole('textbox', { name: 'Titel' }), { target: { value: 'Neu' } });
+  };
+  const decide = (field: RegExp, choice: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name: field }), {
+      target: { value: choice },
+    });
+  const confirm = async () => {
+    const calls = state.savePage.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Abgleich bestätigen' }));
+    await waitFor(() => expect(state.savePage.mock.calls.length).toBe(calls + 1));
+  };
+  const reviewed = () =>
+    sent().saves.map(({ id, reviewedRevision, choices }: Record<string, unknown>) => ({
+      id,
+      reviewedRevision,
+      choices,
+    }));
+
+  it('keeps the decision of one document while the other one is reviewed', async () => {
+    state.savePage
+      .mockResolvedValueOnce(answer(settingsReview, unprocessed('7')))
+      .mockResolvedValueOnce(answer(unprocessed('3'), slidesReview));
+    renderPage();
+    await editBoth();
+    await save();
+    decide(/^Intro beim ersten Start zeigen: welcher Stand gilt/, 'studio');
+    await confirm();
+    expect(reviewed()).toEqual([
+      { id: '3', reviewedRevision: 'g2', choices: { onboarding: 'studio' } },
+      { id: '7', reviewedRevision: undefined, choices: undefined },
+    ]);
+    // The earlier decision stays visible next to the new conflict.
+    expect(
+      (
+        screen.getByRole('combobox', {
+          name: /^Intro beim ersten Start zeigen: welcher Stand gilt/,
+        }) as HTMLSelectElement
+      ).value
+    ).toBe('studio');
+    decide(/^Folien: welcher Stand gilt/, 'mainserver');
+    savedAll('3', '7');
+    await confirm();
+    expect(reviewed()).toEqual([
+      { id: '3', reviewedRevision: 'g2', choices: { onboarding: 'studio' } },
+      { id: '7', reviewedRevision: 's2', choices: { introSlides: 'mainserver' } },
+    ]);
+    expect(await screen.findByText(/^Gespeichert für App ab 5.0.0/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Abgleich bestätigen' })).toBeNull();
+  });
+
+  it('shows the conflicts of both documents at once and sends each its own decision', async () => {
+    state.savePage.mockResolvedValueOnce(answer(settingsReview, slidesReview));
+    renderPage();
+    await editBoth();
+    await save();
+    decide(/^Intro beim ersten Start zeigen: welcher Stand gilt/, 'mainserver');
+    const confirmButton = screen.getByRole('button', { name: 'Abgleich bestätigen' });
+    // One conflict is still open: nothing is sent.
+    expect(confirmButton).toHaveProperty('disabled', true);
+    decide(/^Folien: welcher Stand gilt/, 'mainserver');
+    savedAll('3', '7');
+    await confirm();
+    expect(reviewed()).toEqual([
+      { id: '3', reviewedRevision: 'g2', choices: { onboarding: 'mainserver' } },
+      { id: '7', reviewedRevision: 's2', choices: { introSlides: 'mainserver' } },
+    ]);
+  });
+
+  it('drops only the review of a file whose changes are all undone', async () => {
+    state.savePage.mockResolvedValueOnce(answer(settingsReview, slidesReview));
+    renderPage();
+    await editBoth();
+    await save();
+    decide(/^Intro beim ersten Start zeigen: welcher Stand gilt/, 'studio');
+    const panel = within(screen.getByRole('tabpanel', { name: /^Intro/ }));
+    fireEvent.change(panel.getByRole('textbox', { name: 'Titel' }), {
+      target: { value: 'Willkommen' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: /^Folien: welcher Stand gilt/ })).toBeNull()
+    );
+    // The slides now show the Mainserver state; the other decision stays.
+    expect(await panel.findByRole('button', { name: /^1 · Datenschutz/ })).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('combobox', {
+          name: /^Intro beim ersten Start zeigen: welcher Stand gilt/,
+        }) as HTMLSelectElement
+      ).value
+    ).toBe('studio');
+    savedAll('3');
+    await confirm();
+    expect(reviewed()).toEqual([
+      { id: '3', reviewedRevision: 'g2', choices: { onboarding: 'studio' } },
+    ]);
+  });
+
+  it('sends the decision on the location group only with globalSettings', async () => {
+    const locationReview = reviewOf(
+      '3',
+      'g2',
+      ['alternativeLocation'],
+      settings({ locationDefaultPosition: value({ lat: 50, lng: 10 }) })
+    );
+    state.savePage.mockResolvedValueOnce(answer(locationReview, slidesReview));
+    renderPage();
+    const location = await tab('Standort');
+    fireEvent.click(location.getByRole('switch', { name: 'Alternative Standortwahl anbieten' }));
+    const slide = await openSlide(/1 · Willkommen/);
+    fireEvent.change(slide.getByRole('textbox', { name: 'Titel' }), { target: { value: 'Neu' } });
+    await save();
+    decide(/^Standort: welcher Stand gilt/, 'studio');
+    decide(/^Folien: welcher Stand gilt/, 'mainserver');
+    savedAll('3', '7');
+    await confirm();
+    expect(reviewed()).toEqual([
+      {
+        id: '3',
+        reviewedRevision: 'g2',
+        choices: { alternativeLocation: 'studio', locationDefaultPosition: 'studio' },
+      },
+      { id: '7', reviewedRevision: 's2', choices: { introSlides: 'mainserver' } },
+    ]);
   });
 });

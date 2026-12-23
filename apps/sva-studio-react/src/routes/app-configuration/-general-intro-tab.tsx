@@ -224,9 +224,12 @@ function SlideRow({
     // At the edge the used button is disabled; its neighbour keeps the focus in the slide.
     const usable = (first: typeof up, second: typeof up) =>
       first.current?.disabled ? second.current : first.current;
-    ({ header: () => header.current, up: () => usable(up, down), down: () => usable(down, up) })
-      [focus]()
-      ?.focus();
+    const targets = {
+      header: () => header.current,
+      up: () => usable(up, down),
+      down: () => usable(down, up),
+    };
+    targets[focus]()?.focus();
     onFocused();
   }, [focus, onFocused]);
   const error = (key: IntroSlideKey) => errors[slideErrorKey(slide.uid, key)];
@@ -293,6 +296,8 @@ function SlideRow({
           difference={null}
           onChoose={() => context.chooseImage(slide.uid)}
           onRemove={() => onChange({ image: undefined })}
+          // The removed button goes away: the focus moves to „Bild auswählen“ (WCAG 2.4.3).
+          onRemoved={(choose) => choose?.focus()}
         />
         <ActionField slide={slide} context={context} hint={lastHint} onChange={onChange} />
         {editable && (

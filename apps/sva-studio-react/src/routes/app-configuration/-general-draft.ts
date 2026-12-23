@@ -225,14 +225,14 @@ export const generalDisplay = (field: PageField, stored: Stored) => {
  * the slides only with the Mainserver state (contract, decision 8).
  */
 export const conflictRows = (
-  review: Review<PageField> | undefined,
+  reviews: { settings?: Review<PageField>; intro?: Review<PageField> },
   documents: { settings: AppConfigurationFields; intro: AppConfigurationFields | undefined },
   changes: Changes,
   slides: readonly Slide[]
 ): ConflictRow[] => {
-  if (!review) return [];
-  const current = review.document.fields;
-  const conflicts = review.conflicts.filter((field) => field !== 'introSlides') as SettingsField[];
+  // Each document has its own review; both may be pending at once (review #2602).
+  const current = reviews.settings?.document.fields;
+  const conflicts = (reviews.settings?.conflicts ?? []) as SettingsField[];
   // A conflict of the location group may come from another field of it: show that one too.
   const grouped = conflicts.some((field) => locationGroup.includes(field));
   const moved = grouped
@@ -261,7 +261,7 @@ export const conflictRows = (
       ? { ...row, help: text('general.location.conflictUnknown') }
       : row
   );
-  if (!review.conflicts.includes('introSlides')) return withHint;
+  if (!reviews.intro?.conflicts.includes('introSlides')) return withHint;
   return [
     ...withHint,
     {
@@ -269,7 +269,7 @@ export const conflictRows = (
       label: fieldLabel('introSlides'),
       loaded: generalDisplay('introSlides', documents.intro?.introSlides),
       mine: slides.map((slide, place) => slideTitle(slide, place)).join(', '),
-      mainserver: generalDisplay('introSlides', current?.introSlides),
+      mainserver: generalDisplay('introSlides', reviews.intro.document.fields?.introSlides),
       help: text('general.intro.conflictHelp'),
       mainserverOnly: true,
     },

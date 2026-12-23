@@ -67,31 +67,47 @@ type PartView = {
   fields: AppConfigurationFields;
   changes: Changes;
 };
-type PageReview = { key: string } & Review<AppConfigurationConflict>;
+type PageReview = Review<AppConfigurationConflict>;
+/** Per document: its pending review and the decisions on it (review #2602). */
+type Reviews = Readonly<Record<string, PageReview>>;
+type Choices = Readonly<Record<string, AppConfigurationSave['choices']>>;
 
-/** One save per changed document; the reviewed one carries its revision and choices. */
+const without = <V,>(record: Readonly<Record<string, V>>, keys: readonly string[]) =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)));
+
+/** One save per changed document; each reviewed one carries its own revision and choices. */
 const pageSaves = (
   view: readonly PartView[],
-  review: PageReview | undefined,
-  choices: AppConfigurationSave['choices']
+  reviews: Reviews,
+  choices: Choices
 ): AppConfigurationSave[] =>
   view
     .filter((entry) => Object.keys(entry.changes).length > 0)
     .map(({ part, state, fields, changes }) => {
-      const reviewed = review?.key === part.key ? review : undefined;
+      const reviewed = reviews[part.key];
       return {
         id: state.baseline.id,
         baselineRevision: state.baseline.revision,
         baseline: fields,
         changes,
         reviewedRevision: reviewed?.document.revision,
-        choices: reviewed ? choices : undefined,
+        choices: reviewed ? choices[part.key] : undefined,
       };
     });
 
+/** All pending conflicts as one review for the conflict card and the save bar. */
+const combined = (reviews: Reviews): PageReview | undefined => {
+  const all = Object.values(reviews);
+  const first = all[0];
+  return (
+    first && { document: first.document, conflicts: all.flatMap(({ conflicts }) => conflicts) }
+  );
+};
+
 /**
  * What the page does with the answer (contract, decision 11): saved documents always take their new
- * state; then all saved, one conflict to review, or the errors and a message per document.
+ * state; then all saved, the conflicts of every document to review, or the errors and a message
+ * per document.
  */
 const nextStep = (
   data: AppConfigurationPageResult,
@@ -107,17 +123,12 @@ const nextStep = (
   );
   if (outcomes.every(({ result }) => result.status === 'saved'))
     return { kind: 'saved' as const, saved };
-  const reviewed = outcomes.find(({ result }) => result.status === 'review');
-  if (reviewed?.result.status === 'review')
-    return {
-      kind: 'review' as const,
-      saved,
-      review: {
-        key: reviewed.key,
-        document: reviewed.result.document,
-        conflicts: reviewed.result.conflicts,
-      },
-    };
+  const reviews = outcomes.flatMap(({ key, result }) =>
+    result.status === 'review'
+      ? [{ key, review: { document: result.document, conflicts: result.conflicts } }]
+      : []
+  );
+  if (reviews.length) return { kind: 'review' as const, saved, reviews };
   const invalid = outcomes.find(({ result }) => result.status === 'invalid');
   const errors = invalid?.result.status === 'invalid' ? invalid.result.errors : [];
   const module = parts.find(({ key }) => key === invalid?.key)?.module;
@@ -125,6 +136,40 @@ const nextStep = (
   const tab = first && (module?.tabOfError?.(first) ?? module?.tabOf?.[first.field]);
   return { kind: 'error' as const, saved, errors, tab, message: partialText(outcomes) };
 };
+
+/**
+ * Pending reviews and decisions, one per document (contract, decision 11). A document leaves review
+ * only when saved, reviewed anew or with all its changes undone; the others stay (review #2602).
+ */
+function usePageReviews() {
+  const [reviews, setReviews] = React.useState<Reviews>({});
+  const [choices, setChoices] = React.useState<Choices>({});
+  return {
+    reviews,
+    choices,
+    clear: () => {
+      setReviews({});
+      setChoices({});
+    },
+    settle: (keys: readonly string[], next: Reviews = {}) => {
+      const gone = [...keys, ...Object.keys(next)];
+      setReviews((previous) => ({ ...without(previous, gone), ...next }));
+      setChoices((previous) => without(previous, gone));
+    },
+    // A row belongs to the document whose review names one of its fields; a group row may add
+    // fields the Mainserver changed alongside (general, decision 21).
+    choose: (chosen: readonly AppConfigurationConflict[], value: Choice) => {
+      const key = Object.keys(reviews).find((candidate) =>
+        reviews[candidate]?.conflicts.some((field) => chosen.includes(field))
+      );
+      if (!key) return;
+      setChoices((previous) => ({
+        ...previous,
+        [key]: { ...previous[key], ...Object.fromEntries(chosen.map((field) => [field, value])) },
+      }));
+    },
+  };
+}
 
 export function usePageSave<T extends string>({
   leadId,
@@ -148,8 +193,8 @@ export function usePageSave<T extends string>({
       ])
     )
   );
-  const [review, setReview] = React.useState<PageReview>();
-  const [choices, setChoices] = React.useState<AppConfigurationSave['choices']>();
+  const pending = usePageReviews();
+  const { reviews, choices } = pending;
   const [serverErrors, setServerErrors] = React.useState<AppConfigurationFieldError[]>([]);
   const [feedback, setFeedback] = React.useState<Feedback>();
   const [busy, setBusy] = React.useState(false);
@@ -166,8 +211,7 @@ export function usePageSave<T extends string>({
   const changes = Object.assign({}, ...view.map((entry) => entry.changes)) as Changes;
 
   const clear = () => {
-    setReview(undefined);
-    setChoices(undefined);
+    pending.clear();
     setServerErrors([]);
     setFeedback(undefined);
   };
@@ -195,11 +239,16 @@ export function usePageSave<T extends string>({
       setFeedback({ kind: 'saved', range: version.selected, older: !isNewest(version) });
       return;
     }
+    const saved = next.saved.map(({ key }) => key);
+    // A new review of one document replaces only its own; the other decisions stay (review #2602).
     if (next.kind === 'review') {
-      setReview(next.review);
-      setChoices(undefined);
+      pending.settle(
+        saved,
+        Object.fromEntries(next.reviews.map(({ key, review }) => [key, review]))
+      );
       return;
     }
+    pending.settle(saved);
     setServerErrors(next.errors);
     if (next.tab) onTab?.(next.tab as T);
     setFeedback({
@@ -214,7 +263,7 @@ export function usePageSave<T extends string>({
     setBusy(true);
     setFeedback(undefined);
     try {
-      apply(await save({ data: { leadId, saves: pageSaves(view, review, choices) } }));
+      apply(await save({ data: { leadId, saves: pageSaves(view, reviews, choices) } }));
     } catch {
       setFeedback({ kind: 'error', message: text('unconfirmed') });
     } finally {
@@ -222,16 +271,23 @@ export function usePageSave<T extends string>({
     }
   };
 
-  // Every change undone: a pending review has nothing left to confirm (weather, decision 35).
-  const reviewKey = review?.key;
-  const reviewDocument = review?.document;
+  // Every change of a document undone: its review has nothing left to confirm (weather, decision
+  // 35). The document shows the Mainserver state from then on; other reviews stay.
+  const undone = view
+    .filter((entry) => !entry.dirty && reviews[entry.part.key])
+    .map((entry) => entry.part.key)
+    .join(' ');
   React.useEffect(() => {
-    if (dirty || !reviewKey || !reviewDocument) return;
-    setReview(undefined);
-    setChoices(undefined);
-    replace(reviewKey, reviewDocument);
+    if (!undone) return;
+    const keys = undone.split(' ');
+    for (const key of keys) {
+      const review = reviews[key];
+      if (review) replace(key, review.document);
+    }
+    pending.settle(keys);
     // `replace` only uses the parts, which come with the documents.
-  }, [dirty, reviewKey, reviewDocument]);
+  }, [undone]);
+  const review = combined(reviews);
 
   const partOf = (key: string) => {
     const entry = view.find(({ part }) => part.key === key);
@@ -253,16 +309,15 @@ export function usePageSave<T extends string>({
     changes,
     dirty,
     review: dirty && review ? review : undefined,
-    choices,
+    /** Pending review per document, for conflict rows that show each document's current state. */
+    reviews,
+    choices: Object.assign({}, ...Object.values(choices)) as AppConfigurationSave['choices'],
     serverErrors,
     feedback,
     busy,
     submit,
     choose: (chosen: readonly AppConfigurationConflict[], value: Choice) => {
-      setChoices((previous) => ({
-        ...previous,
-        ...Object.fromEntries(chosen.map((field) => [field, value])),
-      }));
+      pending.choose(chosen, value);
       setServerErrors([]);
     },
     change: <D,>(key: string, next: Partial<D>) => {

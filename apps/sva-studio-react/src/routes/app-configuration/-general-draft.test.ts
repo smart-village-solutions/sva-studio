@@ -159,7 +159,7 @@ describe('Conflict row of the location group (browser check)', () => {
       alternativeLocation: { state: 'value', value: false },
     } as AppConfigurationFields;
     const [row] = conflictRows(
-      review(current),
+      { settings: review(current) },
       { settings: loaded, intro: undefined },
       changes,
       []
@@ -174,7 +174,7 @@ describe('Conflict row of the location group (browser check)', () => {
       locationService: { state: 'value', value: true, unknownContent: true, fingerprint: 'other' },
     } as AppConfigurationFields;
     const [row] = conflictRows(
-      review(current),
+      { settings: review(current) },
       { settings: loaded, intro: undefined },
       changes,
       []

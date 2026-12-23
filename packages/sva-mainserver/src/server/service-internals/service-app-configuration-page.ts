@@ -26,6 +26,7 @@ import type {
  * Several documents with one save (contract, decision 11): checks and plans every document before
  * the first write, then writes the lead first and the follow documents after it, each with its
  * revision and a readback. The first write that fails or stays unconfirmed ends the sequence.
+ * Conflicts of all documents come in one answer, so one review decides them all.
  */
 
 type PageResult = AppConfigurationPageResult['documents'][number]['result'];
@@ -101,15 +102,21 @@ const validateAll = (saves: readonly AppConfigurationSave[]) => {
   return { validated };
 };
 
-/** Plans every document; the first answer other than a write or „unchanged“ stops the page. */
+/**
+ * Plans every document. A conflict holds every write but does not end the check: the answer names
+ * the conflicts of all documents (contract, decision 11). Any other answer than a write or
+ * „unchanged“ ends the check right away and is the only one named: deciding conflicts would not
+ * resolve it (review #2602).
+ */
 const planAll = async (
   deps: PageDeps,
   step: { input: Connection; config: Config },
   records: readonly AppConfigurationRecord[],
   saves: readonly AppConfigurationSave[],
   access: AppConfigurationAccess
-) => {
+): Promise<{ planned: Planned[]; refusals?: undefined } | { refusals: Refusal[] }> => {
   const planned: Planned[] = [];
+  const reviews: Refusal[] = [];
   for (const [index, save] of saves.entries()) {
     const plan = await deps.plan(
       { ...step, read: deps.read, data: save },
@@ -117,11 +124,13 @@ const planAll = async (
       access,
       true
     );
-    if ('result' in plan && plan.result.status !== 'saved')
-      return { refusal: { index, result: plan.result } };
-    planned.push(plan);
+    if ('result' in plan && plan.result.status === 'review')
+      reviews.push({ index, result: plan.result });
+    else if ('result' in plan && plan.result.status !== 'saved')
+      return { refusals: [{ index, result: plan.result }] };
+    else planned.push(plan);
   }
-  return { planned };
+  return reviews.length ? { refusals: reviews } : { planned };
 };
 
 /** Writes in order; a failed or unconfirmed write ends the sequence, confirmed writes stay. */
@@ -161,9 +170,9 @@ export const saveAppConfigurationPage = async (
       result: results[index] ?? ({ status: 'unprocessed' } as const),
     })),
   });
-  const stopAt = ({ index, result }: Refusal) => {
+  const stopAt = (...refusals: Refusal[]) => {
     const results: PageResult[] = [];
-    results[index] = result;
+    for (const { index, result } of refusals) results[index] = result;
     return answer(results);
   };
   const { validated, refusal } = validateAll(ordered);
@@ -176,6 +185,6 @@ export const saveAppConfigurationPage = async (
   if (refused) return stopAt(refused);
   const step = { input, config };
   const plans = await planAll(deps, step, records, validated, access);
-  if (plans.refusal) return stopAt(plans.refusal);
+  if (plans.refusals) return stopAt(...plans.refusals);
   return answer(await writeAll(deps, step, plans.planned, validated));
 };

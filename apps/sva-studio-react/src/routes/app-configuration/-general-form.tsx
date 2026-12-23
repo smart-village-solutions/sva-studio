@@ -159,7 +159,7 @@ function GeneralEditor({
       canWrite={canWrite}
       conflictTitle={text('general.conflictTitle')}
       conflictRows={conflictRows(
-        state.review as never,
+        state.reviews as never,
         { settings: settings.fields, intro: intro?.fields },
         state.changes,
         intro?.draft.slides ?? []

@@ -151,6 +151,66 @@ describe('Saving a page with several documents', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('reports the conflicts of every document in one answer (review #2602)', async () => {
+    const { service, writes, store } = mainserver([lead, intro]);
+    const leadSave = saveOf(lead, { onboarding: { set: true } });
+    const introSave = saveOf(intro, introChange);
+    const foreign = {
+      '1': JSON.stringify({ settings: { other: 1 } }),
+      '2': JSON.stringify([{ title: 'Fremd', text: 'B', image: 'https://x.de/a.png' }]),
+    };
+    for (const [id, content] of Object.entries(foreign)) {
+      const current = store.get(id);
+      if (current) Object.assign(current, { content, revision: `${current.revision}x` });
+    }
+    const result = await service.saveAppConfigurationPage(
+      connection,
+      { leadId: '1', saves: [leadSave, introSave] },
+      access
+    );
+    expect(statuses(result)).toEqual([
+      ['1', 'review'],
+      ['2', 'review'],
+    ]);
+    expect(writes()).toEqual([]);
+    // Both decisions in the next save: each document carries its own revision and choices.
+    const reviewed = result.documents.map(({ result: answer }) =>
+      answer.status === 'review' ? answer.document.revision : undefined
+    );
+    const decided = await service.saveAppConfigurationPage(
+      connection,
+      {
+        leadId: '1',
+        saves: [
+          { ...leadSave, reviewedRevision: reviewed[0], choices: { onboarding: 'studio' } },
+          { ...introSave, reviewedRevision: reviewed[1], choices: { introSlides: 'mainserver' } },
+        ],
+      },
+      access
+    );
+    expect(statuses(decided)).toEqual([
+      ['1', 'saved'],
+      ['2', 'saved'],
+    ]);
+    expect(writes()).toEqual(['1']);
+  });
+
+  it('names only a refusal that saving again cannot resolve, not the conflicts before it', async () => {
+    const { service, writes, store } = mainserver([lead, intro]);
+    const saves = [saveOf(lead, { onboarding: { set: true } }), saveOf(intro, introChange)];
+    const current = store.get('1');
+    if (current)
+      Object.assign(current, { content: JSON.stringify({ settings: {} }), revision: 'g2' });
+    const slidesNow = store.get('2');
+    if (slidesNow) Object.assign(slidesNow, { content: '{ not json', revision: 'i2' });
+    const result = await service.saveAppConfigurationPage(connection, { leadId: '1', saves }, access);
+    expect(statuses(result)).toEqual([
+      ['1', 'unprocessed'],
+      ['2', 'unsupported'],
+    ]);
+    expect(writes()).toEqual([]);
+  });
+
   it('ends the sequence at a failed write and keeps the confirmed one', async () => {
     const { service, writes } = mainserver([lead, intro], { failWrite: '1' });
     const result = await service.saveAppConfigurationPage(

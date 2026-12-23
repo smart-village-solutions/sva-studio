@@ -74,7 +74,10 @@ export const packagesMessages = 'admin.instances.instanceModules.packages' as co
 
 export const studioPackages = (): readonly PackageEntry[] => {
   const locale = getActiveLocale() === 'en' ? 'en' : 'de';
-  const segmenter = new Intl.Segmenter(locale, { granularity: 'sentence' });
+  const segmenter =
+    typeof Intl.Segmenter === 'function'
+      ? new Intl.Segmenter(locale, { granularity: 'sentence' })
+      : undefined;
   const curatedOrder = new Map(Object.keys(categories).map((id, index) => [id, index]));
   const installed: PackageEntry[] = [
     ...studioPluginCatalog.map(({ pluginId, manifest }) => ({
@@ -101,7 +104,7 @@ export const studioPackages = (): readonly PackageEntry[] => {
       description:
         id === 'search'
           ? t(`${packagesMessages}.searchSummary`)
-          : localized?.longDescription?.startsWith(description)
+          : segmenter && localized?.longDescription?.startsWith(description)
             ? [...segmenter.segment(localized.longDescription)]
                 .slice(0, 2)
                 .map(({ segment }) => segment)

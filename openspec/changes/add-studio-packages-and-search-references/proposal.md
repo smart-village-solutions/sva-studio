@@ -14,7 +14,7 @@ Studio-Betreiber benötigen einen Einstieg, der den Zweck und die Verfügbarkeit
 ## Invarianten und Nachweise
 
 - Der aktive Tenant aus der Autorisierung begrenzt Speicherung, Indexabfrage und SQL-Auflösung. Der getrennte Meilisearch-Index enthält nur Schlüssel, Tenant, Revision und Suchbegriffe. Bei der Auflösung prüft PostgreSQL zusätzlich Veröffentlichungsstatus und Indexrevision. Tests decken Fremdtenant, Rücknahme und veraltete Treffer ab.
-- Die Änderung und ihr Indexauftrag entstehen in derselben RLS-Transaktion. Der Worker verarbeitet aktuelle Revisionen pro Verweis in Reihenfolge, wartet die Meili-Aufgabe ab und kann wiederholen. Fehlgeschlagene Indexabfragen werden als unvollständig ausgewiesen. Reguläre Suchergebnisse bleiben sichtbar.
+- Die Änderung und ihr Indexauftrag entstehen in derselben RLS-Transaktion. Bei der Anlage verwendet das Formular für Wiederholungen dieselbe Verweis-ID. Der Worker prüft die aktuelle Revision, speichert die Meilisearch-Aufgaben-ID im bestehenden Studio-Job und fragt sie bei einem Retry weiter ab. Die Datenbank bestätigt nur die weiterhin aktuelle Revision des zugehörigen Jobs. Fehlgeschlagene Indexabfragen werden als unvollständig ausgewiesen. Reguläre Suchergebnisse bleiben sichtbar.
 - Nur ausgelieferte Plugins haben Versionshinweise aus dem vorhandenen Endpunkt und können im Rahmen ihrer IAM-Verträge zugewiesen werden. Katalogdaten, Berechtigungsprüfung, URL-Filter und gemeinsame Ergebnispaginierung werden gezielt geprüft.
 
 ## Release Notes

@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   withTransaction: vi.fn(),
   csrf: vi.fn(),
   createJob: vi.fn(),
+  updateJobProgress: vi.fn(),
   enqueue: vi.fn(),
   audit: vi.fn(),
   fetch: vi.fn(),
@@ -19,6 +20,8 @@ vi.mock('@sva/auth-runtime/plugin-server-host', () => ({
     withInstanceDb: state.withDb,
     loadDefaultExternalInterfaceRecord: state.interfaceRecord,
     withStudioJobLifecycleRepositories: state.withTransaction,
+    withStudioJobRepository: (_tenant: string, work: (repo: unknown) => unknown) =>
+      work({ updateJobProgressWithLease: state.updateJobProgress }),
     validateCsrf: state.csrf,
     insertActivityLog: state.audit,
   },
@@ -50,6 +53,7 @@ const source = {
   secretConfigCiphertext: 'encrypted-test-config',
 };
 const currentId = 'c0dffe23-59fd-4ad4-a5a2-f991c1fe5f1c';
+const jobId = 'c0dffe23-59fd-4ad4-a5a2-f991c1fe5f10';
 const obsoleteId = 'c0dffe23-59fd-4ad4-a5a2-f991c1fe5f1d';
 const foreignId = 'c0dffe23-59fd-4ad4-a5a2-f991c1fe5f1e';
 const fields = {
@@ -61,10 +65,12 @@ const fields = {
 
 const context = (
   input: unknown,
-  scope: 'tenant' | 'platform' = 'tenant'
+  scope: 'tenant' | 'platform' = 'tenant',
+  createId: string | null = currentId
 ): PluginServerHandlerExecutionContext => ({
   request: new Request('https://studio.example/api/v1/plugins/search/references', {
     method: 'POST',
+    headers: createId ? { 'Idempotency-Key': createId } : {},
     body: JSON.stringify(input),
   }),
   sessionId: 'session',
@@ -75,9 +81,16 @@ const context = (
   actor: { id: 'editor', roles: [], instanceId: tenant },
 });
 
-const job = (revision: number) =>
+const job = (revision: number, progress?: unknown) =>
   ({
-    job: { instanceId: tenant, inputPayload: { id: currentId, revision } },
+    job: {
+      id: jobId,
+      instanceId: tenant,
+      workerId: 'worker',
+      attempts: 1,
+      progress,
+      inputPayload: { id: currentId, revision },
+    },
     abortSignal: new AbortController().signal,
   }) as unknown as PluginJobHandlerContext;
 
@@ -88,16 +101,23 @@ beforeEach(() => {
     apiKey: 'existing-read-key',
     referenceApiKey: 'restricted-test-key',
   });
-  state.query.mockResolvedValue({ rows: [], rowCount: 0 });
+  state.query.mockImplementation(async (sql: string, params: unknown[]) => ({
+    rows: [],
+    rowCount: sql.includes('INSERT INTO iam.studio_search_references') && params[9] ? 1 : 0,
+  }));
   state.withDb.mockImplementation((_tenant, work) => work({ query: state.query }));
   state.withTransaction.mockImplementation((_tenant, work) =>
     work({
       client: { query: state.query },
-      studioJobs: { createJob: state.createJob },
+      studioJobs: {
+        createJob: state.createJob,
+        updateJobProgressWithLease: state.updateJobProgress,
+      },
       enqueueStudioJob: state.enqueue,
     })
   );
   state.createJob.mockImplementation(async (input) => input);
+  state.updateJobProgress.mockResolvedValue(true);
 });
 
 describe('Studio search reference boundary', () => {
@@ -119,6 +139,9 @@ describe('Studio search reference boundary', () => {
         400
       );
     expect(state.withTransaction).not.toHaveBeenCalled();
+    expect(
+      (await handleSearchReferences(context({ ...fields, action: 'draft' }, 'tenant', null))).status
+    ).toBe(400);
   });
 
   it('keeps drafts available and refuses publication with only the existing read key', async () => {
@@ -158,6 +181,7 @@ describe('Studio search reference boundary', () => {
       fields.description,
       fields.url,
       'published',
+      true,
     ]);
     expect(state.createJob).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -176,6 +200,26 @@ describe('Studio search reference boundary', () => {
         pluginAction: expect.objectContaining({ resourceId: id, reasonCode: 'published' }),
       })
     );
+  });
+
+  it('replays a committed create with the same key without another job or audit event', async () => {
+    const body = { ...fields, action: 'published' };
+    await expect((await handleSearchReferences(context(body))).json()).resolves.toEqual({
+      id: currentId,
+      revision: 1,
+    });
+    state.query.mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValueOnce({ rowCount: 1 });
+    await expect((await handleSearchReferences(context(body))).json()).resolves.toEqual({
+      id: currentId,
+      revision: 1,
+    });
+    state.query.mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValueOnce({ rowCount: 0 });
+    expect((await handleSearchReferences(context({ ...body, title: 'Neuer Titel' }))).status).toBe(
+      409
+    );
+    expect(state.createJob).toHaveBeenCalledTimes(1);
+    expect(state.enqueue).toHaveBeenCalledTimes(1);
+    expect(state.audit).toHaveBeenCalledTimes(1);
   });
 
   it('requires the current revision and makes a withdrawal effective before touching Meilisearch', async () => {
@@ -211,6 +255,7 @@ describe('Studio search reference boundary', () => {
   });
 
   it('projects only the current revision and only acknowledges a successful index task', async () => {
+    state.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
     state.query.mockResolvedValue({
       rows: [
         {
@@ -247,7 +292,56 @@ describe('Studio search reference boundary', () => {
       tenant,
       currentId,
       2,
+      jobId,
     ]);
+  });
+
+  it('polls the same accepted Meilisearch task after a lost polling attempt', async () => {
+    state.query.mockResolvedValue({
+      rows: [{ id: currentId, keywords: fields.keywords, status: 'published', revision: 2 }],
+      rowCount: 1,
+    });
+    state.fetch
+      .mockResolvedValueOnce(Response.json({ taskUid: 5 }))
+      .mockRejectedValueOnce(new Error('timeout'));
+    await expect(indexSearchReference(job(2))).rejects.toThrow(
+      'search_reference_projection_failed'
+    );
+    const progress = state.updateJobProgress.mock.calls[0]?.[0].progress;
+    expect(progress.details).toEqual({ destination: expect.any(String), taskUid: 5 });
+    state.fetch.mockResolvedValueOnce(Response.json({ status: 'succeeded' }));
+    await indexSearchReference(job(2, progress));
+    expect(state.fetch.mock.calls.map(([url]) => url.pathname)).toEqual([
+      '/indexes/studio_search_references_test_tenant-a/documents',
+      '/tasks/5',
+      '/tasks/5',
+    ]);
+    expect(state.query).toHaveBeenLastCalledWith(expect.stringContaining('SET indexed_revision'), [
+      tenant,
+      currentId,
+      2,
+      jobId,
+    ]);
+  });
+
+  it('cancels oversized successful responses without resolving references from them', async () => {
+    state.query.mockResolvedValueOnce({ rows: [{}], rowCount: 1 });
+    const cancel = vi.fn();
+    state.fetch.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(1024 * 1024 + 1));
+          },
+          cancel,
+        })
+      )
+    );
+    await expect(readSearchReferences(tenant, parseSearchQuery({ q: 'Termin' }))).rejects.toThrow(
+      'invalid_reference_body'
+    );
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(state.query).toHaveBeenCalledTimes(1);
   });
 
   it('hydrates only current published hits for the active tenant', async () => {

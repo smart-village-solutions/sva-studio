@@ -24,10 +24,11 @@ const ReferenceForm = ({
   entry?: SearchReference;
   configured: boolean;
   saving: boolean;
-  onSave: (input: SaveReference) => void;
+  onSave: (input: SaveReference, createId?: string) => void;
   onCancel: () => void;
 }) => {
   const [errors, setErrors] = React.useState<string[]>([]);
+  const createId = React.useRef<string | undefined>(undefined);
   const identity = entry && { id: entry.id, revision: entry.revision };
   const id = React.useId();
   const validate = (event: React.FormEvent<HTMLFormElement>) => {
@@ -48,7 +49,8 @@ const ReferenceForm = ({
     });
     if (result.success) {
       setErrors([]);
-      onSave(result.data);
+      if (!entry) createId.current ??= crypto.randomUUID();
+      onSave(result.data, createId.current);
     } else {
       setErrors(result.error.issues.map((issue) => String(issue.path[0])));
     }
@@ -62,76 +64,78 @@ const ReferenceForm = ({
     ) : null;
 
   return (
-    <form className="space-y-3" onSubmit={validate}>
-      <h4 className="font-semibold">{t(`${messages}.${entry ? 'edit' : 'add'}`)}</h4>
-      <label className="grid gap-1 text-sm font-medium">
-        {t(`${messages}.title`)}
-        <Input
-          name="title"
-          defaultValue={entry?.title}
-          maxLength={160}
-          required
-          aria-describedby={fieldError('title')}
-          aria-invalid={Boolean(fieldError('title'))}
-        />
-        {error('title')}
-      </label>
-      <label className="grid gap-1 text-sm font-medium">
-        {t(`${messages}.keywords`)}
-        <Textarea
-          name="keywords"
-          rows={3}
-          defaultValue={entry?.keywords.join('\n')}
-          required
-          maxLength={1620}
-          aria-describedby={[`${id}-keywords-help`, fieldError('keywords')]
-            .filter(Boolean)
-            .join(' ')}
-          aria-invalid={Boolean(fieldError('keywords'))}
-        />
-        <span id={`${id}-keywords-help`} className="text-muted-foreground">
-          {t(`${messages}.keywordsHelp`)}
-        </span>
-        {error('keywords')}
-      </label>
-      <label className="grid gap-1 text-sm font-medium">
-        {t(`${messages}.description`)}
-        <Input
-          name="description"
-          defaultValue={entry?.description}
-          maxLength={500}
-          required
-          aria-describedby={fieldError('description')}
-          aria-invalid={Boolean(fieldError('description'))}
-        />
-        {error('description')}
-      </label>
-      <label className="grid gap-1 text-sm font-medium">
-        {t(`${messages}.link`)}
-        <Input
-          name="url"
-          type="url"
-          defaultValue={entry?.url}
-          maxLength={2048}
-          required
-          aria-describedby={fieldError('url')}
-          aria-invalid={Boolean(fieldError('url'))}
-        />
-        {error('url')}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        {entry?.status !== 'published' ? (
-          <Button type="submit" value="draft" variant="secondary" disabled={saving}>
-            {t(`${messages}.saveDraft`)}
+    <form onSubmit={validate}>
+      <fieldset disabled={saving} className="space-y-3">
+        <h4 className="font-semibold">{t(`${messages}.${entry ? 'edit' : 'add'}`)}</h4>
+        <label className="grid gap-1 text-sm font-medium">
+          {t(`${messages}.title`)}
+          <Input
+            name="title"
+            defaultValue={entry?.title}
+            maxLength={160}
+            required
+            aria-describedby={fieldError('title')}
+            aria-invalid={Boolean(fieldError('title'))}
+          />
+          {error('title')}
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t(`${messages}.keywords`)}
+          <Textarea
+            name="keywords"
+            rows={3}
+            defaultValue={entry?.keywords.join('\n')}
+            required
+            maxLength={1620}
+            aria-describedby={[`${id}-keywords-help`, fieldError('keywords')]
+              .filter(Boolean)
+              .join(' ')}
+            aria-invalid={Boolean(fieldError('keywords'))}
+          />
+          <span id={`${id}-keywords-help`} className="text-muted-foreground">
+            {t(`${messages}.keywordsHelp`)}
+          </span>
+          {error('keywords')}
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t(`${messages}.description`)}
+          <Input
+            name="description"
+            defaultValue={entry?.description}
+            maxLength={500}
+            required
+            aria-describedby={fieldError('description')}
+            aria-invalid={Boolean(fieldError('description'))}
+          />
+          {error('description')}
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          {t(`${messages}.link`)}
+          <Input
+            name="url"
+            type="url"
+            defaultValue={entry?.url}
+            maxLength={2048}
+            required
+            aria-describedby={fieldError('url')}
+            aria-invalid={Boolean(fieldError('url'))}
+          />
+          {error('url')}
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {entry?.status !== 'published' ? (
+            <Button type="submit" value="draft" variant="secondary" disabled={saving}>
+              {t(`${messages}.saveDraft`)}
+            </Button>
+          ) : null}
+          <Button type="submit" value="published" disabled={saving || !configured}>
+            {t(`${messages}.${entry?.status === 'published' ? 'savePublished' : 'publish'}`)}
           </Button>
-        ) : null}
-        <Button type="submit" value="published" disabled={saving || !configured}>
-          {t(`${messages}.${entry?.status === 'published' ? 'savePublished' : 'publish'}`)}
-        </Button>
-        <Button type="button" variant="tertiary" onClick={onCancel} disabled={saving}>
-          {t(`${messages}.cancel`)}
-        </Button>
-      </div>
+          <Button type="button" variant="tertiary" onClick={onCancel} disabled={saving}>
+            {t(`${messages}.cancel`)}
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 };
@@ -242,14 +246,18 @@ export const SearchReferencesSettings = ({ canManage }: { canManage: boolean }) 
   const [saving, setSaving] = React.useState(false);
   const { list, loading, refresh } = useReferenceList(setError);
 
-  const save = async (input: SaveReference) => {
+  const save = async (input: SaveReference, createId?: string) => {
     setSaving(true);
     setError('');
     setFeedback('');
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(createId ? { 'Idempotency-Key': createId } : {}),
+        },
         body: JSON.stringify(input),
       });
       if (response.status === 409) {
@@ -305,7 +313,7 @@ export const SearchReferencesSettings = ({ canManage }: { canManage: boolean }) 
           entry={editing === 'new' ? undefined : editing}
           configured={Boolean(list?.configured)}
           saving={saving}
-          onSave={(input) => void save(input)}
+          onSave={(input, createId) => void save(input, createId)}
           onCancel={() => setEditing(undefined)}
         />
       ) : null}

@@ -13,6 +13,29 @@ import { parseSecretConfig } from './instance-interface-record-mapping.server.js
 
 type ReferenceIndexConnection = Readonly<{ origin: string; index: string; key: string }>;
 
+export const readSearchReferenceJson = async (
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number
+): Promise<unknown> => {
+  const reader = body?.getReader();
+  if (!reader) throw new Error('invalid_reference_body');
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  let content = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return JSON.parse(content + decoder.decode());
+      size += value.byteLength;
+      if (size > maxBytes) throw new Error('invalid_reference_body');
+      content += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+};
+
 export const readReferenceIndexConnection = async (
   instanceId: string
 ): Promise<ReferenceIndexConnection | null> => {
@@ -57,7 +80,7 @@ const callIndex = async (
     await response.body?.cancel();
     throw new Error('search_references_index_unavailable');
   }
-  return response.json();
+  return readSearchReferenceJson(response.body, 1024 * 1024);
 };
 
 const resultPage = z.object({
@@ -97,7 +120,7 @@ export const findIndexedReferences = async (tenant: string, q: string) => {
   return { hits, complete: false };
 };
 
-export const projectReference = async (
+export const submitReferenceProjection = async (
   config: ReferenceIndexConnection,
   tenant: string,
   reference: {
@@ -132,12 +155,18 @@ export const projectReference = async (
       signal
     )
   );
+  return submitted.taskUid;
+};
+
+export const waitForReferenceProjection = async (
+  config: ReferenceIndexConnection,
+  taskUid: number,
+  signal: AbortSignal
+): Promise<boolean> => {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const state = taskState.parse(
-      await callIndex(config, `/tasks/${submitted.taskUid}`, {}, signal)
-    );
-    if (state.status === 'succeeded') return;
-    if (state.status === 'failed' || state.status === 'canceled') break;
+    const state = taskState.parse(await callIndex(config, `/tasks/${taskUid}`, {}, signal));
+    if (state.status === 'succeeded') return true;
+    if (state.status === 'failed' || state.status === 'canceled') return false;
     await setTimeout(250, undefined, { signal });
   }
   throw new Error('search_references_index_task_unconfirmed');

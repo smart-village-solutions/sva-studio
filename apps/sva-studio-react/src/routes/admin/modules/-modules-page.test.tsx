@@ -320,6 +320,19 @@ describe('ModulesPage', () => {
     expect(table.queryByRole('columnheader', { name: 'Beschreibung' })).toBeNull();
   });
 
+  it('renders the catalog when the browser has no Intl.Segmenter', () => {
+    vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
+    try {
+      useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
+      render(<ModulesPage />);
+      expect(screen.getByRole('link', { name: 'Suche' }).getAttribute('href')).toBe(
+        '/modules/search'
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('loads the delivered version in its detail tab and allows retry after an upstream failure', async () => {
     useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
     const fetchNotes = vi
@@ -747,9 +760,11 @@ describe('ModulesPage', () => {
       description: 'Sprechstunde buchen',
       url: 'https://town.example/termin',
     };
+    const firstSave = createDeferred<Response>();
     const request = vi
       .fn()
       .mockResolvedValueOnce(Response.json({ items: [], configured: true }))
+      .mockReturnValueOnce(firstSave.promise)
       .mockResolvedValueOnce(Response.json({ id: fields.id, revision: fields.revision }))
       .mockResolvedValueOnce(
         Response.json({
@@ -771,12 +786,26 @@ describe('ModulesPage', () => {
       });
       fireEvent.change(panel.getByLabelText('HTTPS-Link'), { target: { value: fields.url } });
       fireEvent.click(panel.getByRole('button', { name: 'Veröffentlichen' }));
+      expect(panel.getByLabelText('Titel').closest('fieldset')?.disabled).toBe(true);
+      firstSave.reject(new Error('connection lost'));
+      expect((await panel.findByRole('alert')).textContent).toContain(
+        'Die Änderung konnte nicht gespeichert werden.'
+      );
+      expect(panel.getByLabelText('Titel').closest('fieldset')?.disabled).toBe(false);
+      fireEvent.click(panel.getByRole('button', { name: 'Veröffentlichen' }));
       expect(await panel.findByRole('link', { name: fields.title })).toBeTruthy();
+      const createId = request.mock.calls[1]?.[1].headers['Idempotency-Key'];
+      expect(createId).toMatch(/^[a-f0-9-]{36}$/u);
+      expect(request.mock.calls[2]?.[1].headers['Idempotency-Key']).toBe(createId);
       expect(request).toHaveBeenCalledWith(
         '/api/v1/plugins/search/references',
         expect.objectContaining({
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Idempotency-Key': createId,
+          },
           body: JSON.stringify({
             title: fields.title,
             keywords: fields.keywords,

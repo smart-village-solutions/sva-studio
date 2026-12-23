@@ -1,12 +1,15 @@
 import { pluginServerHost } from '@sva/auth-runtime/plugin-server-host';
 import type { PluginJobExecutionHandler, PluginServerExecutionHandler } from '@sva/plugin-sdk';
 import { searchReferenceType, type SearchQuery } from '@sva/plugin-search/search-contract';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 import {
   findIndexedReferences,
   readReferenceIndexConnection,
-  projectReference,
+  readSearchReferenceJson,
+  submitReferenceProjection,
+  waitForReferenceProjection,
 } from './search-reference-index.server.js';
 import {
   referenceIdentity,
@@ -46,13 +49,17 @@ const listReferences = async (instanceId: string, cursor: string | null) => {
   });
 };
 
-const storeReference = async (instanceId: string, actorUserId: string, input: SaveReference) => {
-  if (input.action === 'published' && !(await readReferenceIndexConnection(instanceId)))
-    return json({ error: 'not_configured' }, 503);
+const storeReference = async (
+  instanceId: string,
+  actorUserId: string,
+  input: SaveReference,
+  id: string
+) => {
+  const configured =
+    input.action !== 'published' || Boolean(await readReferenceIndexConnection(instanceId));
   return pluginServerHost.withStudioJobLifecycleRepositories(
     instanceId,
     async ({ client, studioJobs, enqueueStudioJob }) => {
-      const id = input.identity?.id ?? crypto.randomUUID();
       const previous = input.identity
         ? (
             await client.query<
@@ -72,6 +79,7 @@ const storeReference = async (instanceId: string, actorUserId: string, input: Sa
         (input.action === 'withdrawn' && previous?.status === 'draft')
       )
         return json({ error: 'invalid_transition' }, 400);
+      if (input.identity && !configured) return json({ error: 'not_configured' }, 503);
 
       const revision = (previous?.revision ?? 0) + 1;
       const indexChange = input.action !== 'draft' || previous?.cleanup_pending;
@@ -83,13 +91,18 @@ const storeReference = async (instanceId: string, actorUserId: string, input: Sa
           [instanceId, id, revision, jobId]
         );
       } else {
-        await client.query(
+        const { rowCount } = await client.query(
           `INSERT INTO iam.studio_search_references
            (instance_id, id, revision, index_job_id, title, keywords, description, url, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (instance_id, id) DO UPDATE SET revision = EXCLUDED.revision,
+         SELECT $1::text, $2::uuid, $3::integer, $4::uuid, $5::text, $6::text[], $7::text, $8::text, $9::text
+         WHERE $10::boolean
+         ON CONFLICT (instance_id, id) ${
+           input.identity
+             ? `DO UPDATE SET revision = EXCLUDED.revision,
            index_job_id = EXCLUDED.index_job_id, title = EXCLUDED.title, keywords = EXCLUDED.keywords,
-           description = EXCLUDED.description, url = EXCLUDED.url, status = EXCLUDED.status`,
+           description = EXCLUDED.description, url = EXCLUDED.url, status = EXCLUDED.status`
+             : 'DO NOTHING'
+         }`,
           [
             instanceId,
             id,
@@ -100,8 +113,29 @@ const storeReference = async (instanceId: string, actorUserId: string, input: Sa
             input.description,
             input.url,
             input.action,
+            configured,
           ]
         );
+        if (!input.identity && rowCount === 0) {
+          const replay = await client.query(
+            `SELECT 1 FROM iam.studio_search_references
+             WHERE instance_id = $1 AND id = $2 AND revision = 1
+               AND title = $3 AND keywords = $4 AND description = $5 AND url = $6 AND status = $7`,
+            [
+              instanceId,
+              id,
+              input.title,
+              input.keywords,
+              input.description,
+              input.url,
+              input.action,
+            ]
+          );
+          if (replay.rowCount) return json({ id, revision: 1 });
+          return configured
+            ? json({ error: 'conflict' }, 409)
+            : json({ error: 'not_configured' }, 503);
+        }
       }
       if (jobId) {
         const job = await studioJobs.createJob({
@@ -140,28 +174,6 @@ const storeReference = async (instanceId: string, actorUserId: string, input: Sa
   );
 };
 
-const readSaveBody = async (request: Request): Promise<unknown> => {
-  const reader = request.body?.getReader();
-  if (!reader) throw new Error('invalid_reference_body');
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let size = 0;
-  let body = '';
-  try {
-    while (true) {
-      const chunk = await reader.read();
-      if (chunk.done) return JSON.parse(body + decoder.decode());
-      size += chunk.value.byteLength;
-      if (size > 16_384) {
-        await reader.cancel();
-        throw new Error('invalid_reference_body');
-      }
-      body += decoder.decode(chunk.value, { stream: true });
-    }
-  } finally {
-    reader.releaseLock();
-  }
-};
-
 export const handleSearchReferences: PluginServerExecutionHandler = async (context) => {
   if (context.scope !== 'tenant' || !context.actor.instanceId)
     return json({ error: 'forbidden' }, 403);
@@ -178,9 +190,15 @@ export const handleSearchReferences: PluginServerExecutionHandler = async (conte
       return json({ error: 'forbidden' }, 403);
     const csrfError = pluginServerHost.validateCsrf(request);
     if (csrfError) return csrfError;
-    const input = saveReference.safeParse(await readSaveBody(request).catch(() => undefined));
+    const input = saveReference.safeParse(
+      await readSearchReferenceJson(request.body, 16_384).catch(() => undefined)
+    );
     if (!input.success) return json({ error: 'invalid_reference' }, 400);
-    return await storeReference(instanceId, context.actor.id, input.data);
+    const id = z
+      .uuid()
+      .safeParse(input.data.identity?.id ?? request.headers.get('Idempotency-Key'));
+    if (!id.success) return json({ error: 'invalid_idempotency_key' }, 400);
+    return await storeReference(instanceId, context.actor.id, input.data, id.data);
   } catch {
     const { createSdkLogger } = await import('@sva/server-runtime');
     createSdkLogger({ component: 'search-references' }).error(
@@ -194,45 +212,91 @@ export const handleSearchReferences: PluginServerExecutionHandler = async (conte
 };
 
 export const indexSearchReference: PluginJobExecutionHandler = async ({ job, abortSignal }) => {
-  const { instanceId } = job;
+  const { instanceId, workerId } = job;
   const parsed = referenceIdentity.safeParse(job.inputPayload);
-  if (!instanceId || !parsed.success)
+  if (!instanceId || !workerId || !parsed.success)
     throw Object.assign(new Error('search_reference_job_invalid'), {
       cause: { retry: { kind: 'terminal' } },
     });
   const { id, revision } = parsed.data;
   const connection = await readReferenceIndexConnection(instanceId);
+  if (!connection) throw new Error('search_references_not_configured');
+  const destination = createHash('sha256')
+    .update(connection.origin)
+    .update('/')
+    .update(connection.index)
+    .digest('hex');
+  const checkpoint = z
+    .object({ destination: z.string(), taskUid: z.number().int().nonnegative() })
+    .safeParse(job.progress?.details);
+  const claim = { instanceId, jobId: job.id, attempts: job.attempts, workerId };
 
-  await pluginServerHost.withInstanceDb(instanceId, async (client) => {
-    const {
-      rows: [reference],
-    } = await client.query<
-      Pick<SearchReference, 'id' | 'revision' | 'status' | 'keywords'> & {
-        indexed_revision: number | null;
+  try {
+    const taskUid = await pluginServerHost.withStudioJobLifecycleRepositories(
+      instanceId,
+      async ({ client, studioJobs }) => {
+        const {
+          rows: [reference],
+        } = await client.query<Pick<SearchReference, 'id' | 'revision' | 'status' | 'keywords'>>(
+          `SELECT id, revision, status, keywords FROM iam.studio_search_references
+           WHERE instance_id = $1 AND id = $2 AND revision = $3 AND index_job_id = $4
+             AND indexed_revision IS DISTINCT FROM revision FOR UPDATE`,
+          [instanceId, id, revision, job.id]
+        );
+        if (!reference) return;
+        if (checkpoint.success && checkpoint.data.destination === destination)
+          return checkpoint.data.taskUid;
+        const submitted = await submitReferenceProjection(
+          connection,
+          instanceId,
+          reference,
+          abortSignal
+        );
+        const saved = await studioJobs.updateJobProgressWithLease({
+          ...claim,
+          lastProgressAt: new Date().toISOString(),
+          progress: {
+            completedSteps: 0,
+            totalSteps: 1,
+            details: { destination, taskUid: submitted },
+          },
+        });
+        if (!saved) throw new Error('search_reference_lease_lost');
+        return submitted;
       }
-    >(
-      `SELECT id, revision, status, keywords, indexed_revision
-       FROM iam.studio_search_references WHERE instance_id = $1 AND id = $2 FOR UPDATE`,
-      [instanceId, id]
     );
-    if (!reference || reference.revision !== revision || reference.indexed_revision === revision)
-      return;
-    if (!connection) throw new Error('search_references_not_configured');
-    try {
-      await projectReference(
-        connection,
-        instanceId,
-        reference,
-        AbortSignal.any([abortSignal, AbortSignal.timeout(10_000)])
+    if (taskUid === undefined) return;
+
+    const succeeded = await waitForReferenceProjection(
+      connection,
+      taskUid,
+      AbortSignal.any([abortSignal, AbortSignal.timeout(10_000)])
+    );
+    if (!succeeded) {
+      await pluginServerHost.withStudioJobRepository(instanceId, (repository) =>
+        repository.updateJobProgressWithLease({
+          ...claim,
+          lastProgressAt: new Date().toISOString(),
+          progress: { completedSteps: 0, totalSteps: 1 },
+        })
       );
-    } catch {
-      throw new Error('search_reference_projection_failed');
+      throw new Error('search_reference_index_task_failed');
     }
-    await client.query(
-      'UPDATE iam.studio_search_references SET indexed_revision = $3 WHERE instance_id = $1 AND id = $2',
-      [instanceId, id, revision]
+
+    const active = await readReferenceIndexConnection(instanceId);
+    if (active?.origin !== connection.origin || active.index !== connection.index)
+      throw new Error('search_reference_index_changed');
+    const { rowCount } = await pluginServerHost.withInstanceDb(instanceId, (client) =>
+      client.query(
+        `UPDATE iam.studio_search_references SET indexed_revision = $3
+         WHERE instance_id = $1 AND id = $2 AND revision = $3 AND index_job_id = $4`,
+        [instanceId, id, revision, job.id]
+      )
     );
-  });
+    if (rowCount) return { progress: { completedSteps: 1, totalSteps: 1 } };
+  } catch {
+    throw new Error('search_reference_projection_failed');
+  }
 };
 
 export const readSearchReferences = async (instanceId: string, query: SearchQuery) => {

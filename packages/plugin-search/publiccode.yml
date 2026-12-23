@@ -7,7 +7,7 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Öffentliche Mainserver-Inhalte im Studio suchen und nach Inhaltstyp, Kategorie und Datenanbieter filtern.
+    shortDescription: Mainserver-Inhalte im Studio suchen und eigene Suchverweise für häufige Anliegen hinterlegen.
     longDescription: >-
       Das optionale Suchmodul ergänzt die Kopfzeile des SVA Studios um einen gemeinsamen
       Sucheinstieg und eine eigene Ergebnisseite. Es verwendet vorhandene Meilisearch-Indizes
@@ -16,14 +16,16 @@ description:
       Suchbegriff und Filter bleiben über die URL wiederherstellbar. Die Anzeige unterscheidet
       zugängliche Ergebnisse, aggregierte Berechtigungsablehnungen und unvollständige Prüfungen.
       Titel, Vorschauen und Filteroptionen ausgeschlossener Inhalte werden nicht ausgegeben.
-      Unsichtbare Inhalte und Studio-eigene Daten gehören nicht zum ersten Umfang.
+      Studio-Betreiber können Suchbegriffe mit einer Kurzbeschreibung und einem Link verbinden.
+      Veröffentlichte Verweise erscheinen bei passenden Suchen in der regulären Trefferliste.
     features:
       - Sucheinstieg in der Kopfzeile und eigene Ergebnisseite
       - Kombinierbare Filter für Inhaltstyp, Kategorie und Datenanbieter
       - Serverseitige Ressourcenprüfung und vollständigkeitsabhängige Trefferzahlen
+      - Eigene Suchverweise für häufige Anliegen
   en:
     localisedName: Search
-    shortDescription: Search public Mainserver content in Studio and filter by content type, category and data provider.
+    shortDescription: Search Mainserver content in Studio and curate links for common topics.
     longDescription: >-
       The optional search module adds a shared search entry to the SVA Studio header and
       provides a dedicated results page. It uses existing Meilisearch indexes for visible
@@ -31,12 +33,13 @@ description:
       permissions for the user and the active organization. Search terms and filters can
       be restored from the URL. The interface distinguishes accessible results, aggregate
       permission denials and incomplete checks. Titles, previews and filter options from
-      excluded content are never returned. Invisible records and Studio-owned data remain
-      outside the initial scope. Deployment requires a separately configured restricted key.
+      excluded content are never returned. Studio operators can associate keywords with a
+      short description and a link. Published references appear in the regular result list.
     features:
       - Header entry and dedicated results page
       - Combined content type, category and data provider filters
       - Server-side resource checks and completeness-aware result counts
+      - Curated search references for common topics
 
 legal:
   license: EUPL-1.2

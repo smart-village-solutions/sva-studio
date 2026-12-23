@@ -532,6 +532,14 @@
       }
     },
     {
+      "id": "modules.detail",
+      "path": "/modules/$packageId",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "modules.overview",
       "path": "/modules",
       "pageType": "overview",

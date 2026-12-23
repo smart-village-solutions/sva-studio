@@ -145,7 +145,8 @@ vi.mock('@sva/routing', () => ({
   normalizeRoleDetailTab: routeState.normalizeRoleDetailTab,
 }));
 
-vi.mock('@sva/routing/route-search', () => ({
+vi.mock('@sva/routing/route-search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/routing/route-search')>()),
   normalizeIamTab: routeState.normalizeIamTab,
   normalizeRoleDetailTab: routeState.normalizeRoleDetailTab,
   normalizeOrganizationDetailTab: routeState.normalizeOrganizationDetailTab,

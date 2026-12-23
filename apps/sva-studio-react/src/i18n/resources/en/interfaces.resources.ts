@@ -13,6 +13,9 @@ export const interfacesENResources = {
     municipalityIds: 'Municipality IDs (comma-separated)',
     key: 'Search key or tenant token',
     keyStored: 'A search credential is stored',
+    referenceKey: 'Optional search references key',
+    referenceKeyStored: 'A search references key is stored',
+    referenceKeyHint: 'The key must be restricted to the search references index for this instance.',
     errors: {
       meilisearch_requires_search_module:
         'The search module must be active to configure this interface.',

@@ -63,12 +63,11 @@ type StudioPluginJobSource = {
 
 const compareAlphabetically = (left: string, right: string): number =>
   left.localeCompare(right, 'de');
-
 const hostOwnedRuntimeOwners = new Map([
   ['waste-management.operations', 'waste-management'],
   ['app-translations.local', 'app-translations'],
+  ['search.references', 'search'],
 ]);
-
 const emailReminderPollIntervalMs = 60 * 1000;
 const emailReminderMaterializationIntervalMs = 60 * 60 * 1000;
 const emailReminderLogger = createSdkLogger({ component: 'waste-email-reminder-worker' });
@@ -217,6 +216,10 @@ const studioPluginJobRuntimeFactories: PluginJobRuntimeFactoryRegistry = {
       deleteMainserverWastePickupTimes: deleteSvaMainserverWastePickupTimes,
       writeWasteStaticContent: createOrUpdateSvaMainserverStaticContent,
     }),
+  'search.references': () => ({
+    indexReferences: async (context: Parameters<PluginOperationExecutionHandler>[0]) =>
+      (await import('./search-references.server.js')).indexSearchReference(context),
+  }),
   ...selectedPluginJobRuntimeFactories,
 };
 
@@ -387,7 +390,7 @@ export const registerStudioPluginOperationHandlers = async (): Promise<
       dsrExportStudioJobRegistration,
       mediaContentSaveRecoveryStudioJobRegistration,
       mediaUploadProcessingStudioJobRegistration,
-  mediaInventoryScanStudioJobRegistration,
+      mediaInventoryScanStudioJobRegistration,
       mediaSupersededIntakeCleanupStudioJobRegistration,
     ]);
     registerPluginOperationExecutionHandlers(handlers);

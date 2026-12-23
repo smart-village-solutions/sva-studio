@@ -1,3 +1,4 @@
+import { searchTypeKey } from './plugin.translations.js';
 import { Button, SearchableMultiSelect, Select } from '@sva/studio-ui-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import type { SearchQuery, SearchResults } from './search-contract.js';
@@ -23,7 +24,7 @@ const MultiFilter = ({ field: key, ...props }: FilterProps & { field: 'types' | 
         disabled={loading}
         options={options[key].map((value) => ({
           value,
-          label: key === 'types' ? pt(`types.${value.split('.')[0]}`) : value,
+          label: key === 'types' ? pt(`types.${searchTypeKey(value)}`) : value,
         }))}
         onValueChange={(value) => onChange({ ...query, [key]: value, page: 1 })}
         placeholder={pt('choose')}

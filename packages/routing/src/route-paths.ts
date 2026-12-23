@@ -48,6 +48,7 @@ export const uiRoutePaths = {
   adminIamGovernanceDetail: '/admin/iam/governance/$caseId',
   adminIamDsrDetail: '/admin/iam/dsr/$caseId',
   modules: '/modules',
+  moduleDetail: '/modules/$packageId',
   monitoring: '/monitoring',
   monitoringJobs: '/monitoring/jobs',
   monitoringJobDetail: '/monitoring/jobs/$jobId',

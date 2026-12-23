@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { definePluginManifest } from '@sva/plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,8 +11,28 @@ import {
 } from '../../../lib/plugins';
 import { setActiveLocale } from '../../../i18n';
 import { createStudioPluginCatalogReport } from '../../../lib/plugin-catalog-loader';
-import { ModulesPage } from './-modules-page';
+import type { PackageSearch } from '@sva/routing/route-search';
+import { ModulesPage as StudioModulesPage } from './-modules-page';
+import { PackageDetail } from './-package-detail';
 import { resolveModuleDescription, resolveModuleName } from './-module-description';
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({
+    to,
+    params,
+    children,
+  }: {
+    to: string;
+    params?: { packageId: string };
+    children: React.ReactNode;
+  }) => <a href={to.replace('$packageId', params?.packageId ?? '')}>{children}</a>,
+}));
+
+const ModulesPage = () => {
+  const [search, setSearch] = useState<PackageSearch>({});
+  return <StudioModulesPage search={search} onSearch={setSearch} />;
+};
 
 const useInstancesMock = vi.fn();
 const useAuthMock = vi.fn();
@@ -279,47 +300,50 @@ describe('ModulesPage', () => {
     setActiveLocale('de');
   });
 
-  it('shows active and prepared plugins with clickable versions, including unassigned modules', async () => {
+  it('shows the 52 planned packages as grouped cards and switches to rows without descriptions', () => {
     useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-      Response.json({ status: 'published', body: 'Neue **FAQ**-Funktion', sourceUrl: 'https://github.com/org/studio' })
-    ));
-    try {
-      render(<ModulesPage />);
-      const card = screen.getByRole('region', { name: 'Plugin-Katalog' });
-      expect(card).toBeTruthy();
-      expect(within(card!).getByText('Meldungen')).toBeTruthy();
-      expect(within(card!).getByText('Frag den Assistenten')).toBeTruthy();
-      expect(within(card!).getAllByText('In Entwicklung')).toHaveLength(2);
-      expect(within(card!).getAllByText('Aktiv').length).toBeGreaterThan(0);
-      const versionButton = within(card!).getByRole('button', { name: /Changelog für Häufige Fragen/i });
-      expect(versionButton.textContent).toMatch(/^\d+\.\d+\.\d+$/);
-      fireEvent.click(versionButton);
-      const dialog = await screen.findByRole('dialog');
-      expect((await within(dialog).findByText('FAQ', { selector: 'strong' })).textContent).toBe('FAQ');
-      expect(fetch).toHaveBeenCalledWith(
-        `/api/studio/plugin-changelog?pluginId=faq&version=${versionButton.textContent}`,
-        expect.anything()
-      );
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    render(<ModulesPage />);
+    expect(screen.getByRole('heading', { name: 'Redaktion und Inhalte' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Suche' }).getAttribute('href')).toBe(
+      '/modules/search'
+    );
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'In Planung' }));
+    expect(screen.getByRole('status').textContent).toContain('52');
+    expect(screen.getAllByRole('link')).toHaveLength(52);
+    expect(screen.getByText(/Galerien und Bildfolgen zusammenstellen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tabelle' }));
+    const table = within(screen.getByRole('table'));
+    expect(table.getAllByRole('row')).toHaveLength(53);
+    expect(table.getByRole('link', { name: 'Bilderslider' })).toBeTruthy();
+    expect(table.queryByText(/Galerien und Bildfolgen zusammenstellen/)).toBeNull();
+    expect(table.queryByRole('columnheader', { name: 'Beschreibung' })).toBeNull();
   });
 
-  it('allows retrying plugin notes after an upstream failure', async () => {
+  it('loads the delivered version in its detail tab and allows retry after an upstream failure', async () => {
     useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
-    const fetchNotes = vi.fn()
+    const fetchNotes = vi
+      .fn()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(Response.json({ status: 'unpublished' }));
     vi.stubGlobal('fetch', fetchNotes);
     try {
-      render(<ModulesPage />);
-      fireEvent.click(screen.getByRole('button', { name: /Changelog für Frag den Assistenten/i }));
-      const dialog = within(await screen.findByRole('dialog'));
-      expect((await dialog.findByRole('alert')).textContent).toContain('Release Notes konnten nicht geladen');
-      fireEvent.click(dialog.getByRole('button', { name: 'Erneut versuchen' }));
-      expect(await dialog.findByText('Diese Plugin-Version wurde noch nicht veröffentlicht.')).toBeTruthy();
+      render(<PackageDetail packageId="assistant" search={{}} tab="versions" onTab={vi.fn()} />);
+      const panel = within(screen.getByRole('tabpanel'));
+      expect((await panel.findByRole('alert')).textContent).toContain(
+        'Release Notes konnten nicht geladen'
+      );
+      fireEvent.click(panel.getByRole('button', { name: 'Erneut versuchen' }));
+      expect(
+        await panel.findByText('Diese Plugin-Version wurde noch nicht veröffentlicht.')
+      ).toBeTruthy();
       expect(fetchNotes).toHaveBeenCalledTimes(2);
+      expect(fetchNotes).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^\/api\/studio\/plugin-changelog\?pluginId=assistant&version=\d+\.\d+\.\d+$/u
+        ),
+        expect.anything()
+      );
     } finally {
       vi.unstubAllGlobals();
     }
@@ -354,7 +378,9 @@ describe('ModulesPage', () => {
     expect(loadInstance).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Modul zuweisen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'IAM-Basis neu aufbauen' })).toBeNull();
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
 
     await waitFor(() => {
       expect(loadInstance).toHaveBeenCalledWith('demo');
@@ -363,11 +389,21 @@ describe('ModulesPage', () => {
     expect(studioModuleIamContracts.every((module) => module.descriptionKey.length > 0)).toBe(true);
 
     expect(screen.getByDisplayValue('Demo (demo)')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'news' })).getByText('Nachrichten')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'categories' })).getByText('Kategorien')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'events' })).getByText('Veranstaltungen')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'media' })).getByText('Mediathek')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'waste-management' })).getByText('Abfallwirtschaft')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'news' })).getByText('Nachrichten')
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'categories' })).getByText('Kategorien')
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'events' })).getByText('Veranstaltungen')
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'media' })).getByText('Mediathek')
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'waste-management' })).getByText('Abfallwirtschaft')
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'IAM-Basis neu aufbauen' }));
     await waitFor(() =>
@@ -411,10 +447,14 @@ describe('ModulesPage', () => {
     expect(bootstrapAdminStructure).toHaveBeenCalledWith('demo', ['news']);
     expect(revokeModule).toHaveBeenCalledWith('demo', 'news');
     expect(assignModule).toHaveBeenCalledWith('demo', 'events');
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: '' },
+    });
     expect(screen.queryByRole('button', { name: 'Modul zuweisen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modul entziehen' })).toBeNull();
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('');
+    expect(
+      (screen.getByRole('combobox', { name: 'Instanz auswählen' }) as HTMLSelectElement).value
+    ).toBe('');
   });
 
   it('does not reload the selected instance on rerender when loadInstance is stable', async () => {
@@ -426,7 +466,9 @@ describe('ModulesPage', () => {
     );
 
     const { rerender } = render(<ModulesPage />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
 
     await waitFor(() => {
       expect(loadInstance).toHaveBeenCalledTimes(1);
@@ -450,7 +492,9 @@ describe('ModulesPage', () => {
     );
 
     render(<ModulesPage />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
 
     await waitFor(() =>
       expect(
@@ -486,7 +530,7 @@ describe('ModulesPage', () => {
     ).toBeTruthy();
   });
 
-  it('renders a read-only tenant module table when the session has an instance context', () => {
+  it('shows package assignment and historical entries without offering tenant mutations', () => {
     useAuthMock.mockReturnValue({
       user: {
         id: 'tenant-user',
@@ -496,19 +540,10 @@ describe('ModulesPage', () => {
     });
 
     render(<ModulesPage />);
-
-    expect(screen.getByRole('heading', { name: 'IAM-Basis der Module' })).toBeTruthy();
-    const modules = within(screen.getByRole('table'));
-    expect(modules.getByText('Nachrichten')).toBeTruthy();
-    expect(modules.getByText('Veranstaltungen')).toBeTruthy();
-    expect(modules.getAllByText('Aktiv')).toHaveLength(2);
-    expect(modules.getAllByText('Deaktiviert').length).toBeGreaterThanOrEqual(1);
-    expect(modules.getByText('removed-plugin')).toBeTruthy();
-    expect(modules.getByText('Nicht verfügbar (historische Zuweisung)')).toBeTruthy();
-    expect(
-      modules.getByText(/Erstellt und veröffentlicht Nachrichten mit Text, Medien/)
-    ).toBeTruthy();
-    expect(modules.getByText(/Verwaltet Bilder und Dokumente zentral für Upload/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Packages' })).toBeTruthy();
+    expect(screen.getAllByText('Zugewiesen', { ignore: 'option' })).toHaveLength(2);
+    expect(screen.getByText('removed-plugin')).toBeTruthy();
+    expect(screen.getByText('Nicht verfügbar (historische Zuweisung)')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Modul zuweisen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'IAM-Basis neu aufbauen' })).toBeNull();
     expect(useInstancesMock).not.toHaveBeenCalled();
@@ -517,13 +552,10 @@ describe('ModulesPage', () => {
   it('uses localized public names and descriptions', () => {
     setActiveLocale('en');
     useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: ['news'] } });
-
     render(<ModulesPage />);
-
-    const modules = within(screen.getByRole('table'));
-    expect(modules.getByText('News')).toBeTruthy();
-    expect(modules.getByText(/Creates and publishes news with text, media/)).toBeTruthy();
-    expect(modules.getByText('Media Library')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'News' })).toBeTruthy();
+    expect(screen.getByText(/Creates and publishes news with text, media/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Media Library' })).toBeTruthy();
   });
 
   it('offers translation repair to tenant integration admins even while module access is blocked', () => {
@@ -589,7 +621,9 @@ describe('ModulesPage', () => {
       })
     );
     render(<ModulesPage />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
     expect(
       within(screen.getAllByRole('region', { name: contract.moduleId })[0]!).getByText(
         /Bereitschaft:/
@@ -620,7 +654,9 @@ describe('ModulesPage', () => {
       })
     );
     render(<ModulesPage />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
     const row = within(screen.getAllByRole('region', { name: contract.moduleId })[0]!);
     expect(row.getByText('Bereitschaft: Nicht verifiziert')).toBeTruthy();
     expect(
@@ -638,7 +674,9 @@ describe('ModulesPage', () => {
       })
     );
     render(<ModulesPage />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
     expect(screen.queryByRole('button', { name: 'Modul entziehen' })).toBeNull();
     const assign = within(screen.getByRole('region', { name: 'app' })).getByRole('button', {
       name: 'Modul zuweisen',
@@ -665,7 +703,9 @@ describe('ModulesPage', () => {
     );
 
     render(<ModulesPage />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instanz auswählen' }), {
+      target: { value: 'demo' },
+    });
 
     expect(screen.getByText('removed-plugin')).toBeTruthy();
     expect(screen.getByText('Nicht verfügbar (historische Zuweisung)')).toBeTruthy();
@@ -678,22 +718,93 @@ describe('ModulesPage', () => {
     );
     expect(bootstrapAdminStructure).toHaveBeenCalledWith('demo', ['news']);
   });
-  it('shows injected plugin settings only for an assigned module with read access', () => {
+  it('shows contributed settings only for an assigned package with read access', () => {
     settingsAccess.contribution = true;
-    useAuthMock.mockReturnValue({
-      user: { instanceId: 'demo', assignedModules: ['news'] },
-    });
+    useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: ['news'] } });
     settingsAccess.allowed = true;
-    const view = render(<ModulesPage />);
-    expect(screen.getByRole('link', { name: 'Plugin-Einstellungen' }).getAttribute('href')).toBe(
-      '/plugins/news/settings'
-    );
+    const detail = <PackageDetail packageId="news" search={{}} tab="settings" onTab={vi.fn()} />;
+    const view = render(detail);
+    expect(
+      screen.getByRole('link', { name: 'Package-Einstellungen öffnen' }).getAttribute('href')
+    ).toBe('/plugins/news/settings');
     settingsAccess.allowed = false;
-    view.rerender(<ModulesPage />);
-    expect(screen.queryByRole('link', { name: 'Plugin-Einstellungen' })).toBeNull();
+    view.rerender(<PackageDetail {...detail.props} />);
+    expect(screen.queryByRole('tab', { name: 'Einstellungen' })).toBeNull();
     settingsAccess.allowed = true;
     useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
-    view.rerender(<ModulesPage />);
-    expect(screen.queryByRole('link', { name: 'Plugin-Einstellungen' })).toBeNull();
+    view.rerender(<PackageDetail {...detail.props} />);
+    expect(screen.queryByRole('tab', { name: 'Einstellungen' })).toBeNull();
+  });
+
+  it('publishes a curated search reference from the Search settings tab', async () => {
+    settingsAccess.allowed = true;
+    useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: ['search'] } });
+    const fields = {
+      id: '51281c4f-5509-41b6-ad2a-b91efadca5d7',
+      revision: 1,
+      title: 'Bürgerbüro',
+      keywords: ['Ausweis', 'Termin vereinbaren'],
+      description: 'Sprechstunde buchen',
+      url: 'https://town.example/termin',
+    };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ items: [], configured: true }))
+      .mockResolvedValueOnce(Response.json({ id: fields.id, revision: fields.revision }))
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [{ ...fields, status: 'published', indexing: 'pending' }],
+          configured: true,
+        })
+      );
+    vi.stubGlobal('fetch', request);
+    try {
+      render(<PackageDetail packageId="search" search={{}} tab="settings" onTab={vi.fn()} />);
+      const panel = within(screen.getByRole('tabpanel'));
+      fireEvent.click(await panel.findByRole('button', { name: 'Suchverweis anlegen' }));
+      fireEvent.change(panel.getByLabelText('Titel'), { target: { value: fields.title } });
+      fireEvent.change(panel.getByLabelText(/Suchbegriffe/), {
+        target: { value: fields.keywords.join('\n') },
+      });
+      fireEvent.change(panel.getByLabelText('Kurzbeschreibung'), {
+        target: { value: fields.description },
+      });
+      fireEvent.change(panel.getByLabelText('HTTPS-Link'), { target: { value: fields.url } });
+      fireEvent.click(panel.getByRole('button', { name: 'Veröffentlichen' }));
+      expect(await panel.findByRole('link', { name: fields.title })).toBeTruthy();
+      expect(request).toHaveBeenCalledWith(
+        '/api/v1/plugins/search/references',
+        expect.objectContaining({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify({
+            title: fields.title,
+            keywords: fields.keywords,
+            description: fields.description,
+            url: fields.url,
+            action: 'published',
+          }),
+        })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the purpose first and omits settings and versions on a planned detail', () => {
+    useAuthMock.mockReturnValue({ user: { instanceId: 'demo', assignedModules: [] } });
+    render(
+      <PackageDetail
+        packageId="preview-4"
+        search={{ scope: 'planned' }}
+        tab="versions"
+        onTab={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('heading', { name: 'Bilderslider' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Übersicht', selected: true })).toBeTruthy();
+    expect(screen.getByText(/Galerien und Bildfolgen zusammenstellen/)).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Versionen' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Einstellungen' })).toBeNull();
   });
 });

@@ -1,8 +1,10 @@
+import { searchTypeKey } from './plugin.translations.js';
 import { Link } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, StudioDataTable, type StudioColumnDef } from '@sva/studio-ui-react';
 import {
   parseSearchQuery,
+  searchReferenceType,
   type SearchDocument,
   type SearchQuery,
   type SearchResults,
@@ -79,9 +81,19 @@ const resultColumns = (
     sortValue: (item) => item.title,
     cell: (item) => (
       <div className="space-y-1">
-        <Link to={item.href as never} className="text-primary underline-offset-4 hover:underline">
-          {item.title}
-        </Link>
+        {item.contentType === searchReferenceType ? (
+          <a
+            href={item.href}
+            rel="noreferrer"
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {item.title}
+          </a>
+        ) : (
+          <Link to={item.href as never} className="text-primary underline-offset-4 hover:underline">
+            {item.title}
+          </Link>
+        )}
         {item.excerpt ? (
           <p className="max-w-prose text-sm text-muted-foreground">{item.excerpt}</p>
         ) : null}
@@ -94,7 +106,7 @@ const resultColumns = (
     sortable: true,
     sortLabel: pt('type'),
     sortValue: (item) => item.contentType,
-    cell: (item) => pt(`types.${item.contentType.split('.')[0]}`),
+    cell: (item) => pt(`types.${searchTypeKey(item.contentType)}`),
   },
   {
     id: 'providerName',

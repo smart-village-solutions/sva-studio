@@ -37,12 +37,16 @@ declare module 'virtual:studio-module-publiccode' {
       string,
       Readonly<{
         name: string;
+        license?: string;
+        projectUrl?: string;
         description: Readonly<
           Record<
             string,
             Readonly<{
               localisedName?: string;
               shortDescription: string;
+              longDescription?: string;
+              features?: readonly string[];
             }>
           >
         >;

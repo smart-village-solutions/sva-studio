@@ -119,6 +119,7 @@ const bindings: AppRouteBindings = {
   adminLegalTextDetail: () => 'adminLegalTextDetail',
   adminIam: () => 'adminIam',
   modules: () => 'modules',
+  moduleDetail: () => 'moduleDetail',
   monitoring: () => 'monitoring',
   adminApiPhase1Test: () => 'adminApiPhase1Test',
 };

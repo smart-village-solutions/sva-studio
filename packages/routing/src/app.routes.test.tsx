@@ -265,6 +265,7 @@ const bindingKeys = [
   'adminIamGovernanceDetail',
   'adminIamDsrDetail',
   'modules',
+  'moduleDetail',
   'monitoring',
   'monitoringJobs',
   'monitoringJobDetail',
@@ -359,6 +360,10 @@ describe('app.routes', () => {
     expect(routeMap.has('/admin/iam/governance/$caseId')).toBe(true);
     expect(routeMap.has('/admin/iam/dsr/$caseId')).toBe(true);
     expect(routeMap.has('/modules')).toBe(true);
+    const packageDetail = readRouteOptions(routeMap.get('/modules/$packageId'));
+    expect(packageDetail.validateSearch?.({
+      tab: 'settings', scope: 'planned', view: 'table', q: 'Karte', activation: 'assigned',
+    })).toMatchObject({ tab: 'settings', scope: 'planned', view: 'table', q: 'Karte', activation: undefined });
     expect(routeMap.has('/monitoring')).toBe(true);
     expect(routeMap.has('/monitoring/jobs')).toBe(true);
     expect(routeMap.has('/monitoring/jobs/$jobId')).toBe(true);

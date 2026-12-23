@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { breadcrumbRoutes } from './breadcrumbs.routes';
 import { studioPlugins } from './plugins';
+import { studioPackages } from '../routes/admin/modules/-package-model';
 
 export type BreadcrumbItem = Readonly<{
   href?: string;
@@ -18,6 +19,15 @@ const normalizePathname = (pathname: string): string => {
 
 export const resolveBreadcrumbItems = (pathname: string): ReadonlyArray<BreadcrumbItem> => {
   const normalizedPathname = normalizePathname(pathname);
+  const packageId = /^\/modules\/([a-z0-9-]+)$/u.exec(normalizedPathname)?.[1];
+  if (packageId) {
+    const entry = studioPackages().find((item) => item.id === packageId);
+    return [
+      { label: t('shell.sidebar.overview'), href: '/' },
+      { label: t('shell.sidebar.modules'), href: '/modules' },
+      { label: entry?.name ?? t('shared.notFound.heading') },
+    ];
+  }
   const routeMatch = breadcrumbRoutes.find((candidate) =>
     candidate.pattern.test(normalizedPathname)
   );

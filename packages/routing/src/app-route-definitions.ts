@@ -1,3 +1,4 @@
+import { normalizePackageSearch, normalizePackageTab } from './route-search.js';
 import { defineRouteDocumentation } from '@sva/plugin-sdk/route-documentation';
 import type { RouteDocumentation } from '@sva/plugin-sdk/route-documentation';
 
@@ -100,6 +101,17 @@ export const additionalUiRouteDefinitions: readonly UiRouteDefinition[] = [
     path: uiRoutePaths.modules,
     guard: 'modules',
     documentation: page('modules.overview', 'overview'),
+    validateSearch: normalizePackageSearch,
+  },
+  {
+    binding: 'moduleDetail',
+    path: uiRoutePaths.moduleDetail,
+    guard: 'modules',
+    documentation: page('modules.detail', 'detail'),
+    validateSearch: (search) => ({
+      ...normalizePackageSearch(search),
+      tab: normalizePackageTab(search.tab),
+    }),
   },
   {
     binding: 'monitoring',

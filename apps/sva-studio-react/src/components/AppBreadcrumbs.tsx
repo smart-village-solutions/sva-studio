@@ -1,5 +1,6 @@
 import { IconChevronRight as ChevronRight } from '@tabler/icons-react';
 import { Link, useLocation } from '@tanstack/react-router';
+import { normalizePackageSearch } from '@sva/routing/route-search';
 import { readStudioContentListReturn } from '@sva/studio-ui-react';
 
 import { t } from '../i18n';
@@ -11,7 +12,8 @@ type AppBreadcrumbsProps = Readonly<{
 
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   const items = resolveBreadcrumbItems(pathname);
-  const origin = readStudioContentListReturn(useLocation().state);
+  const location = useLocation();
+  const origin = readStudioContentListReturn(location.state);
 
   return (
     <nav aria-label={t('shell.breadcrumbs.ariaLabel')}>
@@ -27,7 +29,13 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
               {item.href && !isLast ? (
                 <Link
                   to={item.href}
-                  search={returnsToStaticPages ? true : (contentListReturn?.search ?? item.search)}
+                  search={
+                    item.href === '/modules'
+                      ? normalizePackageSearch(location.search ?? {})
+                      : returnsToStaticPages
+                        ? true
+                        : (contentListReturn?.search ?? item.search)
+                  }
                   state={
                     returnsToStaticPages
                       ? (previous) => previous

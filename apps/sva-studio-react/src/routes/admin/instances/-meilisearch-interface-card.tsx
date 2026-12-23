@@ -90,6 +90,7 @@ export const MeilisearchInterfaceCard = ({ instanceId }: { instanceId: string })
         <InterfaceForm
           draft={draft}
           hasStoredMeilisearchKey={entry?.apiKeyConfigured}
+          hasStoredSearchReferenceKey={entry?.referenceApiKeyConfigured}
           saveStatus={feedback.status}
           saveErrorMessage={error}
           onChange={(next) => {

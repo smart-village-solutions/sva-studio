@@ -48,6 +48,7 @@ export type AppRouteBindings = {
   readonly adminIamGovernanceDetail: RouteComponent;
   readonly adminIamDsrDetail: RouteComponent;
   readonly modules: RouteComponent;
+  readonly moduleDetail: RouteComponent;
   readonly monitoring: RouteComponent;
   readonly monitoringJobs: RouteComponent;
   readonly monitoringJobDetail: RouteComponent;

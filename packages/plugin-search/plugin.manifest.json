@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "extensionTier": "feature",
   "tenantActivationPolicy": "optional",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "status": "active",
   "sdkVersion": "0.0.1",
   "hostCompatibility": {
@@ -12,6 +12,8 @@
   "entryPoints": {
     "descriptor": "./dist/descriptor.js",
     "browser": "./dist/index.js",
-    "server": "./dist/server.js"
-  }
+    "server": "./dist/server.js",
+    "jobs": "./dist/server.js"
+  },
+  "runtimeRequirements": { "jobs": "search.references" }
 }

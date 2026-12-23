@@ -81,6 +81,7 @@ export const createWasteAddressHandlers = (deps: WasteServerHandlerDeps) => {
     loadWasteCityById,
     loadWasteHouseNumberById,
     loadWasteStreetById,
+    mutateWasteAddressInTransaction,
     patchWasteCity,
     saveWasteCity,
     saveWasteHouseNumber,
@@ -107,6 +108,7 @@ export const createWasteAddressHandlers = (deps: WasteServerHandlerDeps) => {
       withAuthenticatedWasteManagementHandler(request, (nextRequest, ctx) =>
         updateWasteManagementCityInternal(nextRequest, ctx, {
           ...bindWasteAuditActor(ctx),
+          mutateWasteAddressInTransaction,
           patchWasteCity,
           loadWasteCityById,
         })
@@ -123,6 +125,7 @@ export const createWasteAddressHandlers = (deps: WasteServerHandlerDeps) => {
       withAuthenticatedWasteManagementHandler(request, (nextRequest, ctx) =>
         updateWasteManagementStreetInternal(nextRequest, ctx, {
           ...bindWasteAuditActor(ctx),
+          mutateWasteAddressInTransaction,
           saveWasteStreet,
           loadWasteStreetById,
         })
@@ -139,6 +142,7 @@ export const createWasteAddressHandlers = (deps: WasteServerHandlerDeps) => {
       withAuthenticatedWasteManagementHandler(request, (nextRequest, ctx) =>
         updateWasteManagementHouseNumberInternal(nextRequest, ctx, {
           ...bindWasteAuditActor(ctx),
+          mutateWasteAddressInTransaction,
           saveWasteHouseNumber,
           loadWasteHouseNumberById,
         })

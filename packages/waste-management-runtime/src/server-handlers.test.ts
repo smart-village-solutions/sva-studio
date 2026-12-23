@@ -584,6 +584,7 @@ describe('wasteManagementHandlers', () => {
         internal: coreHandlerMocks.updateWasteManagementCityInternal,
         deps: {
           ...sharedWasteManagementDepsMock,
+          mutateWasteAddressInTransaction: saverMocks.mutateWasteAddressInTransaction,
           patchWasteCity: saverMocks.patchWasteCity,
           loadWasteCityById: loaderMocks.loadWasteCityById,
         },
@@ -602,6 +603,7 @@ describe('wasteManagementHandlers', () => {
         internal: coreHandlerMocks.updateWasteManagementStreetInternal,
         deps: {
           ...sharedWasteManagementDepsMock,
+          mutateWasteAddressInTransaction: saverMocks.mutateWasteAddressInTransaction,
           saveWasteStreet: saverMocks.saveWasteStreet,
           loadWasteStreetById: loaderMocks.loadWasteStreetById,
         },
@@ -620,6 +622,7 @@ describe('wasteManagementHandlers', () => {
         internal: coreHandlerMocks.updateWasteManagementHouseNumberInternal,
         deps: {
           ...sharedWasteManagementDepsMock,
+          mutateWasteAddressInTransaction: saverMocks.mutateWasteAddressInTransaction,
           saveWasteHouseNumber: saverMocks.saveWasteHouseNumber,
           loadWasteHouseNumberById: loaderMocks.loadWasteHouseNumberById,
         },

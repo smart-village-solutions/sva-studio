@@ -21,9 +21,10 @@ const isSwitch = (field: string) => register[field as Field]?.kind === 'objectSw
  * row names with its own choice `studio`, unchanged by the editor and changed in the Mainserver
  * since loading, gets its loaded value back; the switch comes back on for its subfields (general,
  * decision 27). Only groups of object switches restore, so other modules keep their behaviour.
- * Restored fields count for the minimum app version like changes (`changedAppConfigurationMinimums`)
- * and need the update right (choices are checked like changes). Switches are written first, so
- * their subfields find the object; subfields of a switch the editor turns off stay off.
+ * The restored fields are returned as well: they count for the minimum app version like changes
+ * (only those actually restored), and need the update right (choices are checked like changes).
+ * Switches are written first, so their subfields find the object; subfields of a switch the editor
+ * turns off stay off.
  */
 export const withKeptGroupValues = (
   effective: Effective,
@@ -31,7 +32,7 @@ export const withKeptGroupValues = (
   conflicts: readonly Field[],
   current: AppConfigurationFields,
   input: AppConfigurationSave
-): Effective => {
+): { effective: Effective; restored: Field[] } => {
   const decided = new Set(
     conflicts
       .filter((field) => input.choices?.[field] === 'studio')
@@ -52,12 +53,15 @@ export const withKeptGroupValues = (
         !switchedOff(field)
     )
     .flatMap((field) => {
-      const change = appConfigurationRestoring(field, input.baseline[field]);
+      const change = appConfigurationRestoring(field, input.baseline[field], current[field]);
       return change ? [[field, change] as const] : [];
     });
-  if (!restored.length) return effective;
+  if (!restored.length) return { effective, restored: [] };
   const ordered = [...restored, ...Object.entries(effective)].sort(
     ([left], [right]) => Number(isSwitch(right)) - Number(isSwitch(left))
   );
-  return Object.fromEntries(ordered) as Effective;
+  return {
+    effective: Object.fromEntries(ordered) as Effective,
+    restored: restored.map(([field]) => field),
+  };
 };

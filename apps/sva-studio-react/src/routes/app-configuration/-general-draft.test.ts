@@ -228,6 +228,24 @@ describe('Conflict row of the location group (browser check)', () => {
     expect(row?.loaded).toContain('Breitengrad 0');
   });
 
+  it('shows a Mainserver value the studio cannot read as kept, like the save (code review)', () => {
+    const current = {
+      ...loaded,
+      locationDefaultPosition: { state: 'unsupported' },
+    } as AppConfigurationFields;
+    const [row] = conflictRows(
+      { settings: { document: { fields: current }, conflicts: ['alternativeLocation'] } as never },
+      { settings: loaded, intro: undefined },
+      { alternativeLocation: { set: false } },
+      []
+    );
+    expect(row?.fields).toEqual(['locationDefaultPosition', 'alternativeLocation']);
+    const part = (text: string | undefined) =>
+      text?.split('; ').find((value) => value.startsWith('Ersatzstandort'));
+    expect(part(row?.mine)).toBe(part(row?.mainserver));
+    expect(row?.mine).not.toContain('52.1');
+  });
+
   it('shows no values below a switch the editor turns off (decision 35)', () => {
     const current = {
       ...loaded,

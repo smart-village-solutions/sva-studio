@@ -17,7 +17,6 @@ import type {
   AppConfigurationFields,
   AppConfigurationSave,
 } from '../app-configuration.js';
-import { appConfigurationRestoreCandidates } from '../app-configuration-restore.js';
 import { rulesFor } from './app-configuration-rules.js';
 import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
 import type { ListOutcome, ListStrategy } from './app-configuration-lists.js';
@@ -59,19 +58,25 @@ export const changedAppConfigurationFields = (
     return !appConfigurationReaches(field, input.baseline[field], change);
   });
 
+/** Minimum app versions of the given fields, also of keys inside list entries (decision 7). */
+export const appConfigurationMinimumsOf = (
+  fields: readonly AppConfigurationWritableField[],
+  input: AppConfigurationSave
+): string[] =>
+  fields.flatMap((field) => [
+    ...(register[field].minAppVersion ? [register[field].minAppVersion] : []),
+    ...(isAppConfigurationList(field)
+      ? (listStrategy(field).minAppVersions?.(field, input) ?? [])
+      : []),
+  ]);
+
 /**
- * Minimum app versions of everything a request changes, also of keys inside list entries, and of
- * the fields it may restore as loaded (contract, decisions 7 and 24).
+ * Minimum app versions of everything a request changes. Fields restored as loaded count too, but
+ * only once the comparison knows them: `reconcileAppConfiguration` returns them (contract, decision
+ * 24), so a field that is not written never blocks the save.
  */
 export const changedAppConfigurationMinimums = (input: AppConfigurationSave): string[] =>
-  [...changedAppConfigurationFields(input), ...appConfigurationRestoreCandidates(input)].flatMap(
-    (field) => [
-      ...(register[field].minAppVersion ? [register[field].minAppVersion] : []),
-      ...(isAppConfigurationList(field)
-        ? (listStrategy(field).minAppVersions?.(field, input) ?? [])
-        : []),
-    ]
-  );
+  appConfigurationMinimumsOf(changedAppConfigurationFields(input), input);
 
 /**
  * Checks changed values against the register's save rules. Unchanged values are never checked,
@@ -219,19 +224,20 @@ export const reconcileAppConfiguration = (
     };
   const modules = rulesFor(changed);
   const context = { raw, current, input };
+  const kept = withKeptGroupValues(
+    Object.fromEntries(
+      changed
+        .filter((field) => input.choices?.[field] !== 'mainserver')
+        .map((field) => [field, changeOf(input.changes, field) as Change])
+    ),
+    changed,
+    conflicts,
+    current,
+    input
+  );
   const effective = modules.reduce<Effective>(
     (result, module) => module.expand?.(result, context) ?? result,
-    withKeptGroupValues(
-      Object.fromEntries(
-        changed
-          .filter((field) => input.choices?.[field] !== 'mainserver')
-          .map((field) => [field, changeOf(input.changes, field) as Change])
-      ),
-      changed,
-      conflicts,
-      current,
-      input
-    )
+    kept.effective
   );
   if (lockedByUnreadable(modules, effective, current)) return { status: 'unsupported' as const };
   const errors = [
@@ -254,5 +260,7 @@ export const reconcileAppConfiguration = (
       (content, list) => list.write(content),
       writeFields(raw, current, effective, modules)
     ),
+    // Fields restored as loaded, for their minimum app version (contract, decision 24).
+    ...(kept.restored.length ? { restored: kept.restored } : {}),
   };
 };

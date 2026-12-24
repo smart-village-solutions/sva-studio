@@ -171,6 +171,7 @@ export const conflictRowsFor = <F extends FieldName>({
   label,
   display = (field, value) => displayValue(field, value),
   groups = {},
+  kept,
 }: {
   conflicts: readonly F[];
   loaded: AppConfigurationFields;
@@ -180,8 +181,11 @@ export const conflictRowsFor = <F extends FieldName>({
   display?: (field: F, value: Projected | undefined) => string;
   /** Label of each field group the module shows as one decision. */
   groups?: Partial<Record<string, string>>;
+  /** Fields „Meine Änderung“ leaves as they are in the Mainserver (general, decision 35). */
+  kept?: readonly F[];
 }): ConflictRow[] => {
   const mine = (field: F) => {
+    if (kept?.includes(field)) return display(field, current?.[field]);
     const edited = changes[field];
     if (!edited) return display(field, loaded[field]);
     if ('remove' in edited) return text('common.noValueInline');

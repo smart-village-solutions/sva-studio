@@ -14,7 +14,6 @@ import {
 import { appConfigurationChoiceField } from '../../app-configuration-service-tiles.js';
 import { appConfigurationFollowers } from '../../app-configuration-documents.js';
 import { appConfigurationDocumentOf, appConfigurationFieldsOf } from '../../app-configuration-register.js';
-import { minAppVersionEffect, resolveAppVersionRanges } from '../../app-version-ranges.js';
 import {
   svaMainserverStaticJsonByIdDocument,
   svaMainserverStaticJsonOverviewDocument,
@@ -29,6 +28,7 @@ import {
   readAppConfigurationFields,
 } from '../app-configuration-projection.js';
 import {
+  appConfigurationMinimumsOf,
   changedAppConfigurationFields,
   changedAppConfigurationMinimums,
   reconcileAppConfiguration,
@@ -36,6 +36,7 @@ import {
 } from '../app-configuration-reconciliation.js';
 import { allDerive, rulesFor } from '../app-configuration-rules.js';
 import { SvaMainserverError } from '../errors.js';
+import { minAppVersionCheck } from './app-configuration-min-version.js';
 import { changeAppConfigurationVariant } from './app-configuration-variant-operations.js';
 import { saveAppConfigurationPage, type PageSaveArgs, type WriteArgs } from './service-app-configuration-page.js';
 import type { createServiceContext } from './service-context.js';
@@ -87,22 +88,6 @@ const verified = async (data: AppConfigurationSave, before: string, after: strin
   for (const module of rulesFor(changedAppConfigurationFields(data)))
     if (module.verify && !(await module.verify(before, after))) return false;
   return true;
-};
-
-/**
- * A change to a field that the selected variant's apps do not evaluate yet is rejected (module
- * contract, decision 7). Unreadable version numbers make every range unknown, so they reject too.
- */
-const isBelowMinAppVersion = async (
-  records: () => Promise<readonly AppConfigurationRecord[]>,
-  entry: AppConfigurationRecord,
-  data: AppConfigurationSave
-) => {
-  const minimums = changedAppConfigurationMinimums(data);
-  if (!minimums.length) return false;
-  const ranges = resolveAppVersionRanges(await records(), entry.name);
-  const range = ranges.status === 'ok' && ranges.ranges.find(({ id }) => id === entry.id);
-  return !range || minimums.some((minimum) => minAppVersionEffect(range, minimum) === 'none');
 };
 
 const compareAfterRevisionConflict = (
@@ -164,12 +149,15 @@ export const planSave = async (
   const document = project(entry);
   if (!document.fields || entry.content === null) return { result: { status: 'unsupported' } };
   const fields = document.fields;
-  if (await isBelowMinAppVersion(list, entry, data))
-    return { result: { status: 'rejected', reason: 'belowMinAppVersion' } };
+  // The changes first, fields restored as loaded once the comparison knows them (decision 24).
+  const below = minAppVersionCheck(list, entry);
+  const rejected = { result: { status: 'rejected', reason: 'belowMinAppVersion' } } as const;
+  if (await below(changedAppConfigurationMinimums(data))) return rejected;
   const result = reconcileAppConfiguration(entry.content, fields, entry.revision, data);
   if (result.status === 'unsupported' || result.status === 'invalid' || result.status === 'rejected')
     return { result };
   if (result.status === 'review') return { result: { ...result, document } };
+  if (await below(appConfigurationMinimumsOf(result.restored ?? [], data))) return rejected;
   if (result.content === entry.content) return { result: { status: 'saved', document } };
   if (!(await verified(data, entry.content, result.content)))
     return { result: { status: 'rejected', reason: 'checkFailed' } };

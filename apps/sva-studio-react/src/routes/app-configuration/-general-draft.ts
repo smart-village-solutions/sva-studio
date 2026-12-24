@@ -272,23 +272,20 @@ export const conflictRows = (
       )
     : [];
   // „Meine Änderung“ shows what the save writes (decision 35): a named field comes back as loaded
-  // when the server can restore it (same rule), otherwise it keeps the Mainserver value. A switch
-  // turned off writes `false`, so its subfields then have no value.
+  // when the server can restore it (same rule), otherwise it keeps the Mainserver value, also an
+  // unreadable one. A switch turned off writes `false`, so its subfields then have no value.
   const switchedOff = (changes.locationService as { set?: unknown } | undefined)?.set === false;
-  const shown = (field: SettingsField): Changes[SettingsField] | undefined => {
-    if (switchedOff && field !== 'locationService') return { remove: true };
-    if (appConfigurationRestoring(field, documents.settings[field])) return undefined;
-    const stored = current?.[field];
-    return stored?.state === 'value' ? ({ set: stored.value } as never) : { remove: true };
-  };
+  const cleared: SettingsField[] = switchedOff
+    ? moved.filter((field) => field !== 'locationService')
+    : [];
+  const kept = moved.filter(
+    (field) =>
+      !cleared.includes(field) &&
+      !appConfigurationRestoring(field, documents.settings[field], current?.[field])
+  );
   const mine: Changes = {
     ...changes,
-    ...Object.fromEntries(
-      moved.flatMap((field) => {
-        const change = shown(field);
-        return change ? [[field, change]] : [];
-      })
-    ),
+    ...Object.fromEntries(cleared.map((field) => [field, { remove: true }])),
   };
   const rows = conflictRowsFor({
     conflicts: [...moved, ...conflicts],
@@ -298,6 +295,7 @@ export const conflictRows = (
     label: fieldLabel,
     display: (field, value) => generalDisplay(field, value),
     groups: { 'app-general.locationService': text('general.location.title') },
+    kept,
   });
   // Nothing visible changed: the Mainserver changed keys the studio does not show (decision 3).
   const withHint = rows.map((row) =>

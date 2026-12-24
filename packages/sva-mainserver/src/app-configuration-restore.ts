@@ -31,13 +31,24 @@ export const appConfigurationRestoresGroup = (group: string | undefined): group 
 
 /**
  * The change that writes a field exactly as loaded; none when that is impossible: a value outside
- * the save rules, one that would be written in another form (HTML stock), or a switch that was off
- * (writing off would drop what the Mainserver added since loading).
+ * the save rules, one that would be written in another form (HTML stock), a switch that was off
+ * (writing off would drop what the Mainserver added since loading) or is on anyway, or a field the
+ * Mainserver now holds in a form the studio cannot read (it stays read-only; contract, decision 24).
  */
-export const appConfigurationRestoring = (field: Field, loaded: Stored): Change | undefined => {
+export const appConfigurationRestoring = (
+  field: Field,
+  loaded: Stored,
+  current: Stored
+): Change | undefined => {
+  if (current?.state === 'unsupported') return undefined;
   const entry = register[field];
+  // A switch comes back on only when it is off now; one that is on needs nothing.
   if (entry.kind === 'objectSwitch')
-    return loaded?.state === 'value' && loaded.value === true ? { set: true } : undefined;
+    return loaded?.state === 'value' &&
+      loaded.value === true &&
+      !(current?.state === 'value' && current.value === true)
+      ? { set: true }
+      : undefined;
   if (entry.kind === 'secret') return undefined;
   let change: Change | undefined;
   if (loaded?.state === 'missing') change = entry.removable ? { remove: true } : undefined;

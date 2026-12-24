@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { appConfigurationRestoring } from '../app-configuration-restore.js';
 import type { AppConfigurationSave } from '../app-configuration.js';
 import {
+  appConfigurationMinimumsOf,
   changedAppConfigurationMinimums,
   readAppConfigurationFields,
   reconcileAppConfiguration,
@@ -94,11 +95,11 @@ describe('Groups that restore', () => {
 
   it('never restores a value in another form than loaded (HTML stock)', () => {
     expect(
-      appConfigurationRestoring('eventsSuggestionFormIntro', {
-        state: 'value',
-        value: '<p><b>Fett</b></p>',
-        html: true,
-      } as never)
+      appConfigurationRestoring(
+        'eventsSuggestionFormIntro',
+        { state: 'value', value: '<p><b>Fett</b></p>', html: true } as never,
+        { state: 'value', value: '<p>Neu</p>' } as never
+      )
     ).toBeUndefined();
   });
 });
@@ -137,19 +138,65 @@ describe('Restoring the location group', () => {
     });
   });
 
-  it('counts restored fields for the minimum app version (contract, decision 7)', () => {
+  it('counts only changed fields before the comparison; it returns the restored ones (decision 24)', () => {
     const input = {
       id: '3',
       baselineRevision: 'old',
       baseline: {},
       changes: position,
+      choices: { locationDefaultPosition: 'studio', alternativeLocation: 'studio' },
     } as AppConfigurationSave;
     expect(changedAppConfigurationMinimums(input)).toEqual(['2.3.0']);
+    const result = decide(
+      withLocation({ showAlternativeLocationButton: false }),
+      withLocation(false),
+      position,
+      {
+        locationService: 'studio',
+        alternativeLocation: 'studio',
+        locationDefaultPosition: 'studio',
+      }
+    );
+    expect(result).toMatchObject({
+      status: 'ready',
+      restored: ['locationService', 'alternativeLocation'],
+    });
     expect(
-      changedAppConfigurationMinimums({
-        ...input,
-        choices: { locationDefaultPosition: 'studio', alternativeLocation: 'studio' },
-      }).sort()
-    ).toEqual(['2.1.3', '2.3.0', '4.1.0']);
+      appConfigurationMinimumsOf(['locationService', 'alternativeLocation'], input).sort()
+    ).toEqual(['2.1.3', '4.1.0']);
+  });
+
+  it('restores nothing below a switch the editor turns off, so nothing counts (code review)', () => {
+    const result = decide(
+      withLocation({ showAlternativeLocationButton: false }),
+      withLocation({ showAlternativeLocationButton: true }),
+      { locationService: { set: false } },
+      { locationService: 'studio', alternativeLocation: 'studio' }
+    );
+    expect(result).not.toHaveProperty('restored');
+    expect(content(result).settings.locationService).toBe(false);
+  });
+
+  it('keeps a Mainserver value the studio cannot read instead of refusing the save (code review)', () => {
+    const loaded = withLocation({
+      showAlternativeLocationButton: false,
+      defaultAlternativePosition: { lat: 52, lng: 13 },
+    });
+    const current = withLocation({
+      showAlternativeLocationButton: false,
+      defaultAlternativePosition: { lat: 52, lng: 13, zoom: 5 },
+    });
+    expect(read(current).locationDefaultPosition?.state).toBe('unsupported');
+    const result = decide(
+      loaded,
+      current,
+      { alternativeLocation: { set: true } },
+      { alternativeLocation: 'studio', locationDefaultPosition: 'studio' }
+    );
+    expect(result).not.toHaveProperty('restored');
+    expect(content(result).settings.locationService).toEqual({
+      showAlternativeLocationButton: true,
+      defaultAlternativePosition: { lat: 52, lng: 13, zoom: 5 },
+    });
   });
 });

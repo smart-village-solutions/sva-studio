@@ -221,6 +221,18 @@ Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemei
 - **WHEN** die Konfliktzeile beide Felder nennt und der Redakteur „Meine Änderung“ wählt und bestätigt
 - **THEN** schreibt der Server die Änderung des Redakteurs und gibt dem anderen Feld seinen Wert beim Laden zurück
 
+#### Scenario: Ein nicht lesbarer Wert bleibt stehen
+
+- **GIVEN** der Mainserver hält ein Feld der Gruppe seit dem Laden in einer Form, die das Studio nicht lesen kann
+- **WHEN** der Redakteur ein anderes Feld der Gruppe ändert und „Meine Änderung“ wählt
+- **THEN** zeigt die Konfliktzeile für dieses Feld den Stand im Mainserver, und der Server speichert die Änderung, ohne das Feld zurückzuschreiben
+
+#### Scenario: Mindestversion nur für zurückgeschriebene Felder
+
+- **GIVEN** eine Variante, in der ein Feld der Gruppe noch nicht wirkt
+- **WHEN** der Redakteur den Schalter der Gruppe ausschaltet und „Meine Änderung“ wählt
+- **THEN** speichert der Server das Ausschalten, weil er die Unterfelder nicht zurückschreibt und ihre Mindestversion deshalb nicht zählt
+
 #### Scenario: Andere Gruppen stellen nichts wieder her
 
 - **GIVEN** eine Gruppe ohne Objekt-Schalter, und ein Request trägt für ein nicht geändertes Feld der Gruppe „Meine Änderung“

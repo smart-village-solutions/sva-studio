@@ -380,10 +380,10 @@ export const matchesPattern = (pattern: Pattern, query: string, title: string) =
 
 export const patternsFigmaUrl =
   'https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio';
-const repository = 'https://github.com/smart-village-solutions/sva-studio';
-export const patternsDocumentationUrl = `${repository}/blob/main/docs/development/README.md#klickbare-studio-muster`;
+export const patternsRepositoryUrl = 'https://github.com/smart-village-solutions/sva-studio';
+export const patternsDocumentationUrl = `${patternsRepositoryUrl}/blob/main/docs/development/README.md#klickbare-studio-muster`;
 export const patternHostSource = (name: keyof typeof hostSources) =>
-  `${repository}/blob/main/apps/sva-studio-react/src/components/${hostSources[name]}`;
+  `${patternsRepositoryUrl}/blob/main/apps/sva-studio-react/src/components/${hostSources[name]}`;
 
 export const pluginReferenceUrl = (plugin: {
   sourceType: string;
@@ -391,61 +391,5 @@ export const pluginReferenceUrl = (plugin: {
   releaseRepository?: string;
 }) =>
   plugin.sourceType === 'workspace'
-    ? `${repository}/tree/main/${plugin.sourceRef}`
+    ? `${patternsRepositoryUrl}/tree/main/${plugin.sourceRef}`
     : `https://github.com/${plugin.releaseRepository}`;
-
-type PluginPatternSource = Readonly<{ plugin: string; file: string }>;
-
-export const pluginPatternCandidates: readonly Readonly<{
-  id: string;
-  sources: readonly PluginPatternSource[];
-  example?: string;
-}>[] = [
-  {
-    id: 'repeatableFields',
-    example: 'repeatable-fields',
-    sources: [
-      { plugin: 'events', file: 'events.detail-content-repeater-sections.tsx' },
-      { plugin: 'poi', file: 'poi.detail-links-tab.tsx' },
-      { plugin: 'generic-items', file: 'generic-items.content-links-media.tsx' },
-    ],
-  },
-  {
-    id: 'reorderRows',
-    example: 'repeatable-fields',
-    sources: [
-      { plugin: 'surveys', file: 'surveys.question-option-item.parts.tsx' },
-      { plugin: 'tours', file: 'tour-station-rows.tsx' },
-    ],
-  },
-  {
-    id: 'openingHours',
-    sources: [
-      { plugin: 'poi', file: 'poi.detail-opening-hours-tab.tsx' },
-      { plugin: 'generic-items', file: 'generic-items.content-schedule-openinghours.tsx' },
-    ],
-  },
-  {
-    id: 'location',
-    sources: [
-      { plugin: 'poi', file: 'poi.detail-location-section.tsx' },
-      { plugin: 'events', file: 'events.detail-content-location-sections.tsx' },
-      { plugin: 'generic-items', file: 'generic-items.geo-location-fields.tsx' },
-    ],
-  },
-  {
-    id: 'fileImport',
-    sources: [
-      { plugin: 'tours', file: 'tour-route-fields.tsx' },
-      { plugin: 'waste-management', file: 'waste-management.tools.import-section.tsx' },
-    ],
-  },
-];
-
-export const pluginDomainReferences = [
-  { plugin: 'search', file: 'search-results.tsx' },
-  { plugin: 'app-translations', file: 'catalog.page.releases.tsx' },
-] as const;
-
-export const pluginPatternSourceUrl = ({ plugin, file }: PluginPatternSource) =>
-  `${repository}/blob/main/packages/plugin-${plugin}/src/${file}`;

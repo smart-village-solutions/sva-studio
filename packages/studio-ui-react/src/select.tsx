@@ -49,13 +49,18 @@ const readLabel = (select: HTMLSelectElement) => {
   return referencedLabel || select.getAttribute('aria-label') || nativeLabel;
 };
 
+const isSingleRowSelect = ({
+  multiple,
+  size,
+}: Pick<React.ComponentPropsWithoutRef<'select'>, 'multiple' | 'size'>) =>
+  !multiple && (!size || size === 1);
+
 const getOptionsForSearch = (event: React.SyntheticEvent<HTMLSelectElement>, enabled: boolean) => {
   const select = event.currentTarget;
   if (
     !enabled ||
     event.defaultPrevented ||
-    select.multiple ||
-    select.size > 1 ||
+    !isSingleRowSelect(select) ||
     select.options.length <= visibleSelectOptionCount ||
     select.matches(':disabled')
   ) {
@@ -160,7 +165,7 @@ const Select = React.forwardRef<HTMLSelectElement, React.ComponentPropsWithoutRe
             className={cn(
               'animate-input-glow flex h-11 min-h-11 w-full rounded-md border border-input bg-surface-inset px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-action-disabled disabled:text-action-disabled-foreground disabled:opacity-100',
               className,
-              !props.multiple && (!props.size || props.size === 1) && 'studio-select-indicator pe-9'
+              isSingleRowSelect(props) && 'studio-select-indicator pe-9'
             )}
             aria-controls={open ? `${id}-listbox` : props['aria-controls']}
             aria-expanded={open ? true : props['aria-expanded']}

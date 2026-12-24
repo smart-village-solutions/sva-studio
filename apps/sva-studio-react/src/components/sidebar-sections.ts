@@ -1,4 +1,4 @@
-import type { UiPatternsSearch } from '@sva/routing/route-search';
+import type { UiPatternsSearch } from '@sva/routing';
 import { useRouterState } from '@tanstack/react-router';
 import {
   IconAdjustmentsHorizontal,

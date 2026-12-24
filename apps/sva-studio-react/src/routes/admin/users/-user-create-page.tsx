@@ -182,13 +182,47 @@ const useCreateUserSave = (
     [saveFeedback, usersApi]
   );
 
+type CreatedUser = NonNullable<Awaited<ReturnType<ReturnType<typeof useUsers>['createUser']>>>;
+
+const UserCreateResult = ({ created }: { created: CreatedUser }) => {
+  const invitationSearch =
+    created.invitation.status === 'failed'
+      ? {
+          invite: 'failed' as const,
+          ...(created.invitation.error?.code ? { inviteCode: created.invitation.error.code } : {}),
+          ...(created.invitation.error?.message
+            ? { inviteMessage: created.invitation.error.message }
+            : {}),
+        }
+      : undefined;
+
+  return (
+    <StudioNotice
+      tone={invitationSearch ? 'warning' : 'success'}
+      title={t(invitationSearch ? 'admin.users.edit.invitationWarning' : 'account.actions.saved')}
+      focusOnMount
+      role="status"
+      actions={
+        <Button asChild>
+          <Link
+            to="/admin/users/$userId"
+            params={{ userId: created.user.id }}
+            search={invitationSearch}
+          >
+            {t('account.actions.openDetails')}
+          </Link>
+        </Button>
+      }
+    />
+  );
+};
+
 export const UserCreatePage = () => {
   const usersApi = useUsers();
   const rolesApi = useRoles();
   const groupsApi = useGroups();
   const saveFeedback = useStudioSaveFeedback();
-  const [created, setCreated] =
-    React.useState<Awaited<ReturnType<ReturnType<typeof useUsers>['createUser']>>>();
+  const [created, setCreated] = React.useState<CreatedUser>();
   const selectableRoles = React.useMemo(
     () => selectAssignableRoles(rolesApi.roles),
     [rolesApi.roles]
@@ -267,20 +301,12 @@ export const UserCreatePage = () => {
 
   const onSubmit = handleSubmit(
     async (values) => {
-      if (!created) setCreated(await saveUser(values));
+      if (created) return;
+      const result = await saveUser(values);
+      if (result) setCreated(result);
     },
     () => saveFeedback.reset()
   );
-  const invitationSearch =
-    created?.invitation.status === 'failed'
-      ? {
-          invite: 'failed' as const,
-          ...(created.invitation.error?.code ? { inviteCode: created.invitation.error.code } : {}),
-          ...(created.invitation.error?.message
-            ? { inviteMessage: created.invitation.error.message }
-            : {}),
-        }
-      : undefined;
 
   return (
     <section className="space-y-5" aria-busy={saveFeedback.status === 'saving'}>
@@ -297,24 +323,7 @@ export const UserCreatePage = () => {
       </header>
 
       {created ? (
-        <StudioNotice
-          tone={invitationSearch ? 'warning' : 'success'}
-          title={t(
-            invitationSearch ? 'admin.users.edit.invitationWarning' : 'account.actions.saved'
-          )}
-          role="status"
-          actions={
-            <Button asChild>
-              <Link
-                to="/admin/users/$userId"
-                params={{ userId: created.user.id }}
-                search={invitationSearch}
-              >
-                {t('account.actions.openDetails')}
-              </Link>
-            </Button>
-          }
-        />
+        <UserCreateResult created={created} />
       ) : (
         <Card className="space-y-4 p-4">
           <form className="grid gap-4" onSubmit={onSubmit} noValidate>

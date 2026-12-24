@@ -64,3 +64,4 @@ export const routePaths = {
 } as const;
 
 export type UiRoutePathKey = keyof typeof uiRoutePaths;
+export type UiPatternsSearch = Readonly<{ example?: string; state?: string }>;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { useBlocker } from '@tanstack/react-router';
@@ -73,7 +73,9 @@ export const TourAssignmentsPage = ({
     }
   }, []);
   const submitDisabled = loading || unavailable || !hasChanges;
-  const saveSelection = async () => {
+  const saveSelection = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitDisabled || saving) return;
     if (await onSubmit(selectionChanges)) acknowledgeSelection(selectionChanges);
   };
   return (
@@ -84,13 +86,7 @@ export const TourAssignmentsPage = ({
         onBack={onBack}
         saving={saving}
       />
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!submitDisabled && !saving) void saveSelection();
-        }}
-      >
+      <form className="space-y-4" onSubmit={(event) => void saveSelection(event)}>
         <StatusNotice message={message} />
         {unavailable && !loading ? (
           <StudioErrorState>{pt('tours.messages.loadError')}</StudioErrorState>
@@ -146,6 +142,17 @@ const TourAssignmentsPageHeader = ({
   );
 };
 
+type WasteTourDiscardDialogProps = {
+  readonly tourId?: string;
+  readonly duplicateFromTourId?: string;
+  readonly view: 'assignments' | 'edit' | 'create';
+  readonly discardRequested?: boolean;
+  readonly onKeepEditing?: () => void;
+  readonly onDiscard?: () => void;
+  readonly hasChanges: boolean;
+  readonly saving: boolean;
+};
+
 export const WasteTourDiscardDialog = ({
   tourId,
   duplicateFromTourId,
@@ -155,16 +162,7 @@ export const WasteTourDiscardDialog = ({
   discardRequested = false,
   onKeepEditing,
   onDiscard,
-}: {
-  readonly tourId?: string;
-  readonly duplicateFromTourId?: string;
-  readonly view: 'assignments' | 'edit' | 'create';
-  readonly discardRequested?: boolean;
-  readonly onKeepEditing?: () => void;
-  readonly onDiscard?: () => void;
-  readonly hasChanges: boolean;
-  readonly saving: boolean;
-}) => {
+}: WasteTourDiscardDialogProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const focusBeforeDiscard = useRef<HTMLElement | null>(null);
   const blocker = useBlocker({

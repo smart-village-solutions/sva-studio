@@ -2,16 +2,6 @@ export type IamRouteTab = 'rights' | 'governance' | 'dsr' | 'deletion-rules';
 export type OrganizationDetailRouteTab = 'organization' | 'memberships';
 export type RoleDetailRouteTab = 'general' | 'permissions' | 'assignments' | 'sync';
 
-export type UiPatternsSearch = Readonly<{ example?: string; state?: string }>;
-
-const readPatternId = (value: unknown) =>
-  typeof value === 'string' && value.length <= 80 && /^[a-z0-9-]+$/.test(value) ? value : undefined;
-
-export const normalizeUiPatternsSearch = (search: Record<string, unknown>): UiPatternsSearch => ({
-  example: readPatternId(search.example),
-  state: readPatternId(search.state),
-});
-
 export const normalizeIamTab = (value: unknown): IamRouteTab => {
   if (value === 'governance' || value === 'dsr' || value === 'deletion-rules') {
     return value;

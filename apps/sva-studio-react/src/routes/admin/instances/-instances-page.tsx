@@ -64,6 +64,10 @@ export const InstancesPage = () => {
   const deleteTargetId = deleteTarget?.instanceId ?? '';
   const expectedDeleteConfirmation = `DELETE ${deleteTargetId}`;
   const deletionDisabled = deleting || deleteConfirmation !== expectedDeleteConfirmation;
+  const closeDeleteDialog = () => {
+    setDeleteTarget(null);
+    setDeleteConfirmation('');
+  };
   const submitDeletion = async () => {
     if (!deleteTarget || deletionDisabled) return;
     setDeleting(true);
@@ -73,10 +77,7 @@ export const InstancesPage = () => {
         deleteTarget.updatedAt,
         deleteConfirmation
       );
-      if (result) {
-        setDeleteTarget(null);
-        setDeleteConfirmation('');
-      }
+      if (result) closeDeleteDialog();
     } finally {
       setDeleting(false);
     }
@@ -296,10 +297,7 @@ export const InstancesPage = () => {
       <Dialog
         open={deleteTarget !== null}
         onOpenChange={() => {
-          if (!deleting) {
-            setDeleteTarget(null);
-            setDeleteConfirmation('');
-          }
+          if (!deleting) closeDeleteDialog();
         }}
       >
         <DialogContent>
@@ -334,15 +332,7 @@ export const InstancesPage = () => {
               </Alert>
             ) : null}
             <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={deleting}
-                onClick={() => {
-                  setDeleteTarget(null);
-                  setDeleteConfirmation('');
-                }}
-              >
+              <Button type="button" variant="secondary" disabled={deleting} onClick={closeDeleteDialog}>
                 {t('admin.instances.actions.cancelDelete')}
               </Button>
               <Button

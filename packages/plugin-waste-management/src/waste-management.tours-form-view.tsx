@@ -134,19 +134,56 @@ const useTourFormDiscard = (
   };
 };
 
+const WasteTourCreatedNotice = ({
+  search,
+  tourId,
+  onReturnToList,
+}: {
+  search: WasteManagementSearchParams;
+  tourId: string;
+  onReturnToList: () => void;
+}) => {
+  const pt = usePluginTranslation('wasteManagement');
+  return (
+    <StudioNotice
+      tone="success"
+      role="status"
+      focusOnMount
+      title={pt('tours.messages.createSuccess')}
+      actions={
+        <>
+          <Button asChild>
+            <Link
+              to="/plugins/waste-management"
+              search={toEditTourSearch(search, tourId)}
+            >
+              {pt('tours.actions.edit')}
+            </Link>
+          </Button>
+          <Button type="button" variant="secondary" onClick={onReturnToList}>
+            {pt('tours.assignments.actions.backToList')}
+          </Button>
+        </>
+      }
+    />
+  );
+};
+
+type WasteToursFormViewProps = {
+  readonly controller: WasteViewModel;
+  readonly search: WasteManagementSearchParams;
+  readonly canManageTours?: boolean;
+  readonly canManageScheduling?: boolean;
+  readonly canManageAssignments?: boolean;
+};
+
 export const WasteToursFormView = ({
   controller,
   search,
   canManageTours = false,
   canManageScheduling = false,
   canManageAssignments = false,
-}: {
-  readonly controller: WasteViewModel;
-  readonly search: WasteManagementSearchParams;
-  readonly canManageTours?: boolean;
-  readonly canManageScheduling?: boolean;
-  readonly canManageAssignments?: boolean;
-}) => {
+}: WasteToursFormViewProps) => {
   const navigate = useNavigate();
   const pt = usePluginTranslation('wasteManagement');
   const mode = search.toursView === 'edit' ? 'edit' : 'create';
@@ -158,25 +195,10 @@ export const WasteToursFormView = ({
 
   if (mode === 'create' && controller.lastOutcome === 'create-success' && controller.selectedTour) {
     return (
-      <StudioNotice
-        tone="success"
-        role="status"
-        title={pt('tours.messages.createSuccess')}
-        actions={
-          <>
-            <Button asChild>
-              <Link
-                to="/plugins/waste-management"
-                search={toEditTourSearch(search, controller.selectedTour.id)}
-              >
-                {pt('tours.actions.edit')}
-              </Link>
-            </Button>
-            <Button type="button" variant="secondary" onClick={discard.onCancel}>
-              {pt('tours.assignments.actions.backToList')}
-            </Button>
-          </>
-        }
+      <WasteTourCreatedNotice
+        search={search}
+        tourId={controller.selectedTour.id}
+        onReturnToList={discard.onCancel}
       />
     );
   }

@@ -107,6 +107,7 @@ export const RoleCreatePage = () => {
         <StudioNotice
           tone="success"
           title={t('account.actions.saved')}
+          focusOnMount
           role="status"
           actions={
             <Button asChild>

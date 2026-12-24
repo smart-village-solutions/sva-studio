@@ -25,22 +25,17 @@ import {
   toOrganizationMutationPayload,
 } from './-organization-shared';
 
-export const OrganizationCreatePage = () => {
-  const organizationsApi = useOrganizations();
-  const saveFeedback = useStudioSaveFeedback();
-  const [createdId, setCreatedId] = React.useState<string>();
-  const [formValues, setFormValues] = React.useState(createOrganizationFormValues);
-  const [organizationKeyMode, setOrganizationKeyMode] = React.useState<'auto' | 'manual'>('auto');
+const useOrganizationParentOptions = (organizations: readonly OrganizationParentOption[]) => {
   const [parentOrganizations, setParentOrganizations] = React.useState<
     readonly OrganizationParentOption[]
-  >(() => organizationsApi.organizations);
+  >(() => organizations);
 
   React.useEffect(() => {
     setParentOrganizations((current) => {
-      const next = mergeOrganizationParentOptions(current, organizationsApi.organizations);
+      const next = mergeOrganizationParentOptions(current, organizations);
       return areOrganizationParentOptionsEqual(current, next) ? current : next;
     });
-  }, [organizationsApi.organizations]);
+  }, [organizations]);
 
   React.useEffect(() => {
     let active = true;
@@ -68,6 +63,17 @@ export const OrganizationCreatePage = () => {
       active = false;
     };
   }, []);
+
+  return parentOrganizations;
+};
+
+export const OrganizationCreatePage = () => {
+  const organizationsApi = useOrganizations();
+  const saveFeedback = useStudioSaveFeedback();
+  const [createdId, setCreatedId] = React.useState<string>();
+  const [formValues, setFormValues] = React.useState(createOrganizationFormValues);
+  const [organizationKeyMode, setOrganizationKeyMode] = React.useState<'auto' | 'manual'>('auto');
+  const parentOrganizations = useOrganizationParentOptions(organizationsApi.organizations);
 
   const generatedOrganizationKey = React.useMemo(
     () => suggestOrganizationKey(formValues.displayName, parentOrganizations),
@@ -161,6 +167,7 @@ export const OrganizationCreatePage = () => {
           <StudioNotice
             tone="success"
             title={t('account.actions.saved')}
+            focusOnMount
             role="status"
             actions={
               <Button asChild>

@@ -106,6 +106,7 @@ describe('GroupCreatePage', () => {
     expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
       '/admin/groups/group-99'
     );
+    expect(document.activeElement).toBe(screen.getByRole('status'));
 
     expect(navigateMock).not.toHaveBeenCalled();
   });

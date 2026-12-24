@@ -139,6 +139,142 @@ const useLegalTextCreatePage = () => {
   };
 };
 
+const LegalTextCreateForm = ({
+  formValues,
+  onSubmit,
+  setFormValues,
+}: Pick<ReturnType<typeof useLegalTextCreatePage>, 'formValues' | 'onSubmit' | 'setFormValues'>) => (
+    <Card className="space-y-4 p-4">
+      <form
+        id="legal-text-create-form"
+        className="space-y-4"
+        onSubmit={(event) => void onSubmit(event)}
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="legal-text-create-name">{t('admin.legalTexts.fields.name')}</Label>
+            <Input
+              id="legal-text-create-name"
+              value={formValues.name}
+              onChange={(event) =>
+                setFormValues((current) => ({ ...current, name: event.target.value }))
+              }
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="legal-text-create-version">
+              {t('admin.legalTexts.fields.legalTextVersion')}
+            </Label>
+            <Input
+              id="legal-text-create-version"
+              value={formValues.legalTextVersion}
+              onChange={(event) =>
+                setFormValues((current) => ({
+                  ...current,
+                  legalTextVersion: event.target.value,
+                }))
+              }
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="legal-text-create-locale">
+              {t('admin.legalTexts.fields.locale')}
+            </Label>
+            <Input
+              id="legal-text-create-locale"
+              value={formValues.locale}
+              onChange={(event) =>
+                setFormValues((current) => ({ ...current, locale: event.target.value }))
+              }
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="legal-text-create-status">
+              {t('admin.legalTexts.fields.status')}
+            </Label>
+            <Select
+              id="legal-text-create-status"
+              value={formValues.status}
+              onChange={(event) =>
+                setFormValues((current) => ({
+                  ...current,
+                  status: event.target.value as LegalTextStatus,
+                }))
+              }
+            >
+              <option value="draft">{t('admin.legalTexts.status.draft')}</option>
+              <option value="valid">{t('admin.legalTexts.status.valid')}</option>
+              <option value="archived">{t('admin.legalTexts.status.archived')}</option>
+            </Select>
+          </div>
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="legal-text-create-published">
+              {t('admin.legalTexts.fields.publishedAt')}
+            </Label>
+            <LocalDateTimeInput
+              label={t('admin.legalTexts.fields.publishedAt')}
+              id="legal-text-create-published"
+              value={formValues.publishedAt}
+              required={formValues.status === 'valid'}
+              onValueChange={(value) =>
+                setFormValues((current) => ({ ...current, publishedAt: value }))
+              }
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="legal-text-create-role-targets">
+              {t('admin.legalTexts.fields.targetRoleIds')}
+            </Label>
+            <Input
+              id="legal-text-create-role-targets"
+              value={formValues.targetRoleIds}
+              onChange={(event) =>
+                setFormValues((current) => ({ ...current, targetRoleIds: event.target.value }))
+              }
+              placeholder={t('admin.legalTexts.fields.targetRoleIdsPlaceholder')}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="legal-text-create-group-targets">
+              {t('admin.legalTexts.fields.targetGroupIds')}
+            </Label>
+            <Input
+              id="legal-text-create-group-targets"
+              value={formValues.targetGroupIds}
+              onChange={(event) =>
+                setFormValues((current) => ({ ...current, targetGroupIds: event.target.value }))
+              }
+              placeholder={t('admin.legalTexts.fields.targetGroupIdsPlaceholder')}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label id="legal-text-create-content-label" htmlFor="legal-text-create-content">
+            {t('admin.legalTexts.fields.contentHtml')}
+          </Label>
+          <LegalTextRichTextEditor
+            id="legal-text-create-content"
+            labelId="legal-text-create-content-label"
+            value={formValues.contentHtml}
+            onChange={(contentHtml) =>
+              setFormValues((current) => ({ ...current, contentHtml }))
+            }
+          />
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <Button asChild type="button" variant="secondary">
+            <Link to="/admin/legal-texts">{t('account.actions.cancel')}</Link>
+          </Button>
+        </div>
+      </form>
+    </Card>
+);
+
 export const LegalTextCreatePage = () => {
   const {
     createdId,
@@ -179,6 +315,7 @@ export const LegalTextCreatePage = () => {
         <StudioNotice
           tone="success"
           title={t('account.actions.saved')}
+          focusOnMount
           role="status"
           actions={
             <Button asChild>
@@ -192,135 +329,7 @@ export const LegalTextCreatePage = () => {
           }
         />
       ) : (
-        <Card className="space-y-4 p-4">
-          <form
-            id="legal-text-create-form"
-            className="space-y-4"
-            onSubmit={(event) => void onSubmit(event)}
-          >
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="legal-text-create-name">{t('admin.legalTexts.fields.name')}</Label>
-                <Input
-                  id="legal-text-create-name"
-                  value={formValues.name}
-                  onChange={(event) =>
-                    setFormValues((current) => ({ ...current, name: event.target.value }))
-                  }
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="legal-text-create-version">
-                  {t('admin.legalTexts.fields.legalTextVersion')}
-                </Label>
-                <Input
-                  id="legal-text-create-version"
-                  value={formValues.legalTextVersion}
-                  onChange={(event) =>
-                    setFormValues((current) => ({
-                      ...current,
-                      legalTextVersion: event.target.value,
-                    }))
-                  }
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="legal-text-create-locale">
-                  {t('admin.legalTexts.fields.locale')}
-                </Label>
-                <Input
-                  id="legal-text-create-locale"
-                  value={formValues.locale}
-                  onChange={(event) =>
-                    setFormValues((current) => ({ ...current, locale: event.target.value }))
-                  }
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="legal-text-create-status">
-                  {t('admin.legalTexts.fields.status')}
-                </Label>
-                <Select
-                  id="legal-text-create-status"
-                  value={formValues.status}
-                  onChange={(event) =>
-                    setFormValues((current) => ({
-                      ...current,
-                      status: event.target.value as LegalTextStatus,
-                    }))
-                  }
-                >
-                  <option value="draft">{t('admin.legalTexts.status.draft')}</option>
-                  <option value="valid">{t('admin.legalTexts.status.valid')}</option>
-                  <option value="archived">{t('admin.legalTexts.status.archived')}</option>
-                </Select>
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="legal-text-create-published">
-                  {t('admin.legalTexts.fields.publishedAt')}
-                </Label>
-                <LocalDateTimeInput
-                  label={t('admin.legalTexts.fields.publishedAt')}
-                  id="legal-text-create-published"
-                  value={formValues.publishedAt}
-                  required={formValues.status === 'valid'}
-                  onValueChange={(value) =>
-                    setFormValues((current) => ({ ...current, publishedAt: value }))
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="legal-text-create-role-targets">
-                  {t('admin.legalTexts.fields.targetRoleIds')}
-                </Label>
-                <Input
-                  id="legal-text-create-role-targets"
-                  value={formValues.targetRoleIds}
-                  onChange={(event) =>
-                    setFormValues((current) => ({ ...current, targetRoleIds: event.target.value }))
-                  }
-                  placeholder={t('admin.legalTexts.fields.targetRoleIdsPlaceholder')}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="legal-text-create-group-targets">
-                  {t('admin.legalTexts.fields.targetGroupIds')}
-                </Label>
-                <Input
-                  id="legal-text-create-group-targets"
-                  value={formValues.targetGroupIds}
-                  onChange={(event) =>
-                    setFormValues((current) => ({ ...current, targetGroupIds: event.target.value }))
-                  }
-                  placeholder={t('admin.legalTexts.fields.targetGroupIdsPlaceholder')}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label id="legal-text-create-content-label" htmlFor="legal-text-create-content">
-                {t('admin.legalTexts.fields.contentHtml')}
-              </Label>
-              <LegalTextRichTextEditor
-                id="legal-text-create-content"
-                labelId="legal-text-create-content-label"
-                value={formValues.contentHtml}
-                onChange={(contentHtml) =>
-                  setFormValues((current) => ({ ...current, contentHtml }))
-                }
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button asChild type="button" variant="secondary">
-                <Link to="/admin/legal-texts">{t('account.actions.cancel')}</Link>
-              </Button>
-            </div>
-          </form>
-        </Card>
+        <LegalTextCreateForm formValues={formValues} onSubmit={onSubmit} setFormValues={setFormValues} />
       )}
 
       {validationError ? (

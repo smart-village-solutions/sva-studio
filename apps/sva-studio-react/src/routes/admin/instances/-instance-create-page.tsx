@@ -59,13 +59,9 @@ export const InstanceCreatePage = () => {
   const formValues = useWatch({ control: form.control }) as CreateFormValues;
   const [returnToReview, setReturnToReview] = React.useState(false);
   const [realmSearch, setRealmSearch] = React.useState('');
-  const [realmCatalog, setRealmCatalog] = React.useState<readonly IamInstanceRealmCatalogEntry[]>(
-    []
-  );
+  const [realmCatalog, setRealmCatalog] = React.useState<readonly IamInstanceRealmCatalogEntry[]>([]);
   const [realmCatalogError, setRealmCatalogError] = React.useState<IamHttpError | null>(null);
-  const [draftReadiness, setDraftReadiness] = React.useState<IamInstanceDraftReadiness | null>(
-    null
-  );
+  const [draftReadiness, setDraftReadiness] = React.useState<IamInstanceDraftReadiness | null>(null);
   const [draftReadinessError, setDraftReadinessError] = React.useState<IamHttpError | null>(null);
   const [readinessLoading, setReadinessLoading] = React.useState(false);
   const readinessRequestRef = React.useRef(0);
@@ -231,13 +227,11 @@ export const InstanceCreatePage = () => {
   };
 
   const errorFor = (fieldId: string) => stepErrors.find((issue) => issue.fieldId === fieldId);
-  const fieldErrorProps = (fieldId: string) =>
-    getStudioFormFieldProps({
-      id: fieldId,
-      error: errorFor(fieldId)
-        ? { type: 'validate', message: errorFor(fieldId)?.message }
-        : undefined,
-    }).controlProps;
+  const fieldErrorProps = (id: string) => {
+    const issue = errorFor(id);
+    const error = issue && { type: 'validate', message: issue.message };
+    return getStudioFormFieldProps({ id, error }).controlProps;
+  };
   const renderFieldError = (fieldId: string) => {
     const issue = errorFor(fieldId);
     return issue ? (
@@ -286,6 +280,7 @@ export const InstanceCreatePage = () => {
         <StudioNotice
           tone="success"
           title={t('account.actions.saved')}
+          focusOnMount
           role="status"
           actions={
             <Button asChild>
@@ -311,9 +306,7 @@ export const InstanceCreatePage = () => {
                   }`}
                   onClick={() => moveToStep(step.key)}
                 >
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {index + 1}
-                  </div>
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{index + 1}</div>
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
                     <span className="font-medium text-foreground">{step.title}</span>
                     <WorkflowStatusBadge status={status} />

@@ -31,20 +31,15 @@ const constructionSitesBreadcrumb = () => ({
   search: { type: 'construction-sites.construction-site', page: 1 } as const,
 });
 
-export const breadcrumbRoutes: ReadonlyArray<
-  Readonly<{
-    build: () => ReadonlyArray<BreadcrumbItem>;
-    pattern: RegExp;
-  }>
-> = [
+export const breadcrumbRoutes: readonly Readonly<{
+  build: () => readonly BreadcrumbItem[];
+  pattern: RegExp;
+}>[] = [
   {
     pattern: /^\/changelog$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.changelog') }],
   },
-  {
-    pattern: /^\/ui-patterns$/,
-    build: () => [overviewBreadcrumb(), { label: t('uiPatterns.title') }],
-  },
+  { pattern: /^\/ui-patterns$/, build: () => [overviewBreadcrumb(), { label: t('uiPatterns.title') }] },
   {
     pattern: /^\/$/,
     build: () => [{ label: t('shell.sidebar.overview') }],

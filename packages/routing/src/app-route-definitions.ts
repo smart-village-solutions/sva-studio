@@ -3,13 +3,13 @@ import type { RouteDocumentation } from '@sva/plugin-sdk/route-documentation';
 
 import type { AccountUiRouteGuardKey } from './account-ui.routes.js';
 import type { AppRouteBindings } from './app-route-bindings.js';
-import { uiRoutePaths, type UiPatternsSearch } from './route-paths.js';
+import { uiRoutePaths } from './route-paths.js';
 import { normalizePackageSearch, normalizePackageTab } from './route-search.js';
 
 const readPatternId = (value: unknown) =>
   typeof value === 'string' && value.length <= 80 && /^[a-z0-9-]+$/.test(value) ? value : undefined;
 
-const normalizeUiPatternsSearch = (search: Record<string, unknown>): UiPatternsSearch => ({
+const normalizeUiPatternsSearch = (search: Record<string, unknown>) => ({
   example: readPatternId(search.example),
   state: readPatternId(search.state),
 });

@@ -1,4 +1,3 @@
-import type { UiPatternsSearch } from '@sva/routing';
 import { useRouterState } from '@tanstack/react-router';
 import {
   IconAdjustmentsHorizontal,
@@ -58,7 +57,7 @@ export const useSidebarPatternsSection = (enabled: boolean): SidebarSection | nu
                 to: patternsPath,
                 label: t(`uiPatterns.examples.${id}.title`),
                 icon: patternGroupIcons[group],
-                search: () => ({ example: id } satisfies UiPatternsSearch),
+                search: () => ({ example: id }),
                 matchesSearch: (search: Readonly<Record<string, unknown>>) => search.example === id,
               })),
           }))

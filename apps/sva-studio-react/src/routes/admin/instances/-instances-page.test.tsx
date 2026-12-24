@@ -121,7 +121,7 @@ describe('InstancesPage', () => {
     render(<InstancesPage />);
 
     expect(screen.getByRole('heading', { name: 'Instanzverwaltung' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Instanzliste' })).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Instanzliste' });
     expect(screen.getAllByText('Demo').length).toBeGreaterThan(0);
     expect((await screen.findAllByText('Fehlt')).length).toBeGreaterThan(0);
     const hostnameLink = screen.getAllByRole('link', { name: 'demo.studio.example.org' })[0];
@@ -131,9 +131,9 @@ describe('InstancesPage', () => {
     expect(screen.getByRole('link', { name: 'Instanz anlegen' }).getAttribute('href')).toBe(
       '/admin/instances/new'
     );
-    expect(
-      screen.getAllByRole('link', { name: 'Demo', exact: true })[0]?.getAttribute('href')
-    ).toBe('/admin/instances/demo');
+    expect(within(table).getByRole('link', { name: 'Demo' }).getAttribute('href')).toBe(
+      '/admin/instances/demo'
+    );
     expect(screen.queryByRole('link', { name: 'Bearbeiten' })).toBeNull();
 
     fireEvent.change(screen.getByPlaceholderText('Nach Instanz-ID oder Anzeigename suchen'), {

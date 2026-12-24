@@ -44,6 +44,8 @@ test('opens Studio patterns from the sidebar, searches and navigates on a narrow
   const sidebar = page.getByRole('complementary', { name: 'Seitenleiste' }).getByRole('navigation');
   await sidebar.getByRole('link', { name: 'Studio-Muster', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Studio-Muster', exact: true })).toBeVisible();
+  const catalog = page.getByRole('region', { name: 'Komponenten und Muster' });
+  await expect(catalog.getByRole('searchbox')).toBeEnabled({ timeout: 20_000 });
 
   await page.getByRole('link', { name: 'Plugin-Inventur', exact: true }).click();
   await expect(page).toHaveURL(/#plugin-inventur$/);
@@ -74,7 +76,6 @@ test('opens Studio patterns from the sidebar, searches and navigates on a narrow
   await expect(movedAddress).toBeFocused();
   await sidebar.getByRole('link', { name: 'Studio-Muster', exact: true }).click();
 
-  const catalog = page.getByRole('region', { name: 'Komponenten und Muster' });
   await catalog.getByRole('searchbox').fill('Button');
   await catalog.getByRole('link', { name: 'Buttons und Icons', exact: true }).click();
   await page.getByRole('link', { name: 'Deaktiviert', exact: true }).press('Enter');

@@ -1,5 +1,5 @@
 import { Link, useSearch } from '@tanstack/react-router';
-import type { routePaths, UiPatternsSearch } from '@sva/routing';
+import type { routePaths } from '@sva/routing';
 import {
   Button,
   Input,
@@ -276,7 +276,7 @@ export function UiPatternsPage() {
   const t = createTranslator(locale);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  const search: UiPatternsSearch = useSearch({ strict: false });
+  const search: Readonly<{ example?: string; state?: string }> = useSearch({ strict: false });
   const selected = patterns.find(({ id }) => id === search.example);
   const states = selected ? statesFor(selected) : [];
   const state = states.find((value) => value === search.state) ?? 'default';

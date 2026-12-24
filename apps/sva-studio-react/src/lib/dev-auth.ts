@@ -109,6 +109,8 @@ export const createMockRouteGuardUser = (): RouteGuardUser => ({
     'search.read',
     'application-workspace.settings.read',
     'application-workspace.settings.update',
+    'app-general.appConfiguration.read',
+    'app-general.appConfiguration.update',
     'weather.appConfiguration.read',
     'weather.appConfiguration.update',
     'poi.appConfiguration.read',

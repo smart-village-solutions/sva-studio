@@ -10,6 +10,7 @@ vi.mock('@sva/server-runtime', () => ({
   },
 }));
 
+import { readAppConfigurationFields } from '../app-configuration-reconciliation.js';
 import { createAppConfigurationService } from './service-app-configuration.js';
 
 const raw = '{"appDesignSystem":{"serviceTiles":{"numberOfLines":2}},"foreign":9007199254740993}';
@@ -478,6 +479,75 @@ describe('App configuration module contract', () => {
       status: 'rejected',
       reason: 'belowMinAppVersion',
     });
+  });
+});
+
+describe('„Meine Änderung“ on the location group in an older variant (contract, decision 24)', () => {
+  const settings = (locationService: unknown) => JSON.stringify({ settings: { locationService } });
+  // From app 2.3.0 to before 4.1.0: „Alternative Standortwahl“ (4.1.0) does not work there yet.
+  const variant = (content: string) => ({ ...record, version: '2.3.0', revision: 'r2', content });
+  const variants = (current: ReturnType<typeof variant>) => ({
+    staticContents: [current, { ...current, id: '5', version: '4.1.0' }],
+  });
+  const keepMine = (loaded: string, changes: object, choices: object) => ({
+    id: record.id,
+    baselineRevision: 'r1',
+    reviewedRevision: 'r2',
+    baseline: readAppConfigurationFields(loaded, 'globalSettings') ?? {},
+    changes,
+    choices,
+  });
+
+  it('saves a switch-off: the subfields below it are not restored, so they do not count', async () => {
+    const { execute, service } = setup();
+    const current = variant(settings({ showAlternativeLocationButton: true }));
+    let written = '';
+    execute
+      .mockResolvedValueOnce({ staticContent: current })
+      .mockResolvedValueOnce(variants(current))
+      .mockImplementationOnce(async ({ variables }: { variables: { content: string } }) => {
+        written = variables.content;
+        return { createOrUpdateStaticContent: { id: record.id } };
+      })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...current, revision: 'r3', content: written },
+      }));
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        keepMine(
+          settings({ showAlternativeLocationButton: false }),
+          { locationService: { set: false } },
+          { locationService: 'studio', alternativeLocation: 'studio' }
+        ),
+        access
+      )
+    ).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(written)).toEqual({ settings: { locationService: false } });
+  });
+
+  it('refuses a field that is restored below its minimum, reading the variants only once', async () => {
+    const { execute, service } = setup();
+    const current = variant(settings(false));
+    execute
+      .mockResolvedValueOnce({ staticContent: current })
+      .mockResolvedValueOnce(variants(current));
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        keepMine(
+          settings({ showAlternativeLocationButton: false }),
+          { locationDefaultPosition: { set: { lat: 53, lng: 13 } } },
+          {
+            locationService: 'studio',
+            alternativeLocation: 'studio',
+            locationDefaultPosition: 'studio',
+          }
+        ),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+    expect(execute).toHaveBeenCalledTimes(2);
   });
 });
 

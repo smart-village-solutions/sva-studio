@@ -1,0 +1,10 @@
+{
+  "prNumber": 2602,
+  "body": "Under App you find the new page General for the app's location features and its intro. The option Alternative location choice moves there from App configuration.",
+  "plugins": {
+    "app-general": {
+      "version": "0.0.1",
+      "body": "Switch the app's location features on or off, offer the alternative location choice and set a fallback location. Edit, reorder or remove the intro slides and choose what the app does when a slide is left, including the privacy file. Both are saved together. The new rights “View general app settings” and “Edit general app settings” open the page."
+    }
+  }
+}

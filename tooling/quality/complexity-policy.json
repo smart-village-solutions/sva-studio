@@ -1268,6 +1268,12 @@
       "status": "open",
       "summary": "lange Funktionen oder Handler in kleinere Schritte aufteilen (packages/sva-mainserver/src/server/service.ts)"
     },
+    "sva-mainserver:packages/sva-mainserver/src/app-configuration-contract.ts:publicExports": {
+      "ticketId": "baseline-sva-mainserver-src-app-configuration-contract-ts",
+      "ticketSystem": "policy-baseline",
+      "status": "open",
+      "summary": "Clientfähiger Einstieg der App-Konfiguration bündelt Register, Schemas, Listenhelfer und Versionsbereiche; wie andere Vertrags- und Einstiegsdateien als Baseline geführt (#2181)."
+    },
     "sva-mainserver:packages/sva-mainserver/src/server/service.ts:publicExports": {
       "ticketId": "baseline-sva-mainserver-src-server-service-ts",
       "ticketSystem": "policy-baseline",

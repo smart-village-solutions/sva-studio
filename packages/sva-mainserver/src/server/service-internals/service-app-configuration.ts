@@ -12,11 +12,8 @@ import {
   type AppConfigurationSyncResult,
 } from '../../app-configuration.js';
 import { appConfigurationChoiceField } from '../../app-configuration-service-tiles.js';
-import {
-  appConfigurationDocumentOf,
-  appConfigurationFieldsOf,
-} from '../../app-configuration-register.js';
-import { minAppVersionEffect, resolveAppVersionRanges } from '../../app-version-ranges.js';
+import { appConfigurationFollowers } from '../../app-configuration-documents.js';
+import { appConfigurationDocumentOf, appConfigurationFieldsOf } from '../../app-configuration-register.js';
 import {
   svaMainserverStaticJsonByIdDocument,
   svaMainserverStaticJsonOverviewDocument,
@@ -31,6 +28,7 @@ import {
   readAppConfigurationFields,
 } from '../app-configuration-projection.js';
 import {
+  appConfigurationMinimumsOf,
   changedAppConfigurationFields,
   changedAppConfigurationMinimums,
   reconcileAppConfiguration,
@@ -38,7 +36,9 @@ import {
 } from '../app-configuration-reconciliation.js';
 import { allDerive, rulesFor } from '../app-configuration-rules.js';
 import { SvaMainserverError } from '../errors.js';
+import { minAppVersionCheck } from './app-configuration-min-version.js';
 import { changeAppConfigurationVariant } from './app-configuration-variant-operations.js';
+import { saveAppConfigurationPage, type PageSaveArgs, type WriteArgs } from './service-app-configuration-page.js';
 import type { createServiceContext } from './service-context.js';
 
 const storedDocument = appConfigurationRecordSchema.extend({
@@ -52,10 +52,10 @@ const updateResponse = z.object({
 });
 
 type Execute = ReturnType<typeof createServiceContext>['executeGraphqlWithConfig'];
-type Stored = z.infer<typeof storedDocument>;
-type Read = (input: Connection, config: Config, id: string) => Promise<Stored | null>;
-type SaveStep = { input: Connection; config: Config; read: Read; data: AppConfigurationSave };
-type Planned = { entry: Stored; content: string } | { result: AppConfigurationSyncResult };
+export type Stored = z.infer<typeof storedDocument>;
+export type Read = (input: Connection, config: Config, id: string) => Promise<Stored | null>;
+export type SaveStep = { input: Connection; config: Config; read: Read; data: AppConfigurationSave };
+export type Planned = { entry: Stored; content: string } | { result: AppConfigurationSyncResult };
 
 /**
  * Files the caller may list and open. `allFiles` (the App-Konfiguration right) covers every JSON file
@@ -88,22 +88,6 @@ const verified = async (data: AppConfigurationSave, before: string, after: strin
   for (const module of rulesFor(changedAppConfigurationFields(data)))
     if (module.verify && !(await module.verify(before, after))) return false;
   return true;
-};
-
-/**
- * A change to a field that the selected variant's apps do not evaluate yet is rejected (module
- * contract, decision 7). Unreadable version numbers make every range unknown, so they reject too.
- */
-const isBelowMinAppVersion = async (
-  records: () => Promise<readonly AppConfigurationRecord[]>,
-  entry: AppConfigurationRecord,
-  data: AppConfigurationSave
-) => {
-  const minimums = changedAppConfigurationMinimums(data);
-  if (!minimums.length) return false;
-  const ranges = resolveAppVersionRanges(await records(), entry.name);
-  const range = ranges.status === 'ok' && ranges.ranges.find(({ id }) => id === entry.id);
-  return !range || minimums.some((minimum) => minAppVersionEffect(range, minimum) === 'none');
 };
 
 const compareAfterRevisionConflict = (
@@ -143,15 +127,18 @@ const listConfigurations = async (
 };
 
 /** Checks binding, fields and minimum app version, then reconciles; no write yet. */
-const planSave = async (
+export const planSave = async (
   { input, config, read, data }: SaveStep,
   list: () => Promise<readonly AppConfigurationRecord[]>,
-  access: AppConfigurationAccess
+  access: AppConfigurationAccess,
+  /** Follow documents are only saved with their lead (contract, decision 11). */
+  asPage = false
 ): Promise<Planned> => {
   const entry = await read(input, config, data.id);
   if (!entry) return { result: { status: 'missing' } };
   const type = appConfigurationDocumentOf(entry.name);
   if (!isAllowed(access, entry.name) || type === undefined) return { result: foreignDocument };
+  if (!asPage && appConfigurationFollowers[type]) return { result: foreignDocument };
   // Fields of another document type are refused before the file is read (contract, decision 3).
   const own = new Set<string>(appConfigurationFieldsOf(type));
   const named = [
@@ -162,12 +149,15 @@ const planSave = async (
   const document = project(entry);
   if (!document.fields || entry.content === null) return { result: { status: 'unsupported' } };
   const fields = document.fields;
-  if (await isBelowMinAppVersion(list, entry, data))
-    return { result: { status: 'rejected', reason: 'belowMinAppVersion' } };
+  // The changes first, fields restored as loaded once the comparison knows them (decision 24).
+  const below = minAppVersionCheck(list, entry);
+  const rejected = { result: { status: 'rejected', reason: 'belowMinAppVersion' } } as const;
+  if (await below(changedAppConfigurationMinimums(data))) return rejected;
   const result = reconcileAppConfiguration(entry.content, fields, entry.revision, data);
   if (result.status === 'unsupported' || result.status === 'invalid' || result.status === 'rejected')
     return { result };
   if (result.status === 'review') return { result: { ...result, document } };
+  if (await below(appConfigurationMinimumsOf(result.restored ?? [], data))) return rejected;
   if (result.content === entry.content) return { result: { status: 'saved', document } };
   if (!(await verified(data, entry.content, result.content)))
     return { result: { status: 'rejected', reason: 'checkFailed' } };
@@ -191,7 +181,7 @@ const confirmWrite = async (
 };
 
 /** Writes with the read revision; a revision conflict turns into a fresh comparison. */
-const writeAndConfirm = async (
+export const writeAndConfirm = async (
   execute: Execute,
   step: SaveStep,
   entry: Stored,
@@ -233,6 +223,8 @@ export const createAppConfigurationService = (
     'executeGraphqlWithConfig' | 'loadValidatedInstanceConfig'
   >
 ) => {
+  const loadConfig = (input: Connection) =>
+    context.loadValidatedInstanceConfig(input, 'load_instance_config');
   const read: Read = async (input, config, id) => {
     const response = await context.executeGraphqlWithConfig<unknown>(
       {
@@ -255,7 +247,7 @@ export const createAppConfigurationService = (
   ): Promise<AppConfigurationSyncResult> => {
     const validation = validateAppConfigurationChanges(appConfigurationSaveSchema.parse(data));
     if (validation.status === 'invalid') return validation;
-    const config = await context.loadValidatedInstanceConfig(input, 'load_instance_config');
+    const config = await loadConfig(input);
     const step = { input, config, read, data: validation.input };
     const planned = await planSave(step, () => list(input, config), access);
     if ('result' in planned) return planned.result;
@@ -265,11 +257,19 @@ export const createAppConfigurationService = (
   function list(input: Connection, config: Config) {
     return listConfigurations(context.executeGraphqlWithConfig, input, config);
   }
+  const pageDeps = {
+    read,
+    list,
+    loadConfig,
+    allowed: isAllowed,
+    plan: planSave,
+    write: (...args: WriteArgs) => writeAndConfirm(context.executeGraphqlWithConfig, ...args),
+  };
 
   return {
     listAppConfiguration: async (input: Connection, access: AppConfigurationAccess) =>
-      (await list(input, await context.loadValidatedInstanceConfig(input, 'load_instance_config'))).filter(
-        (record) => isAllowed(access, record.name)
+      (await list(input, await loadConfig(input))).filter((record) =>
+        isAllowed(access, record.name)
       ),
     changeAppConfigurationVariant: async (
       input: Connection,
@@ -277,7 +277,7 @@ export const createAppConfigurationService = (
       access: AppConfigurationAccess
     ) => {
       const validated = appConfigurationVariantCommandSchema.parse(command);
-      const config = await context.loadValidatedInstanceConfig(input, 'load_instance_config');
+      const config = await loadConfig(input);
       return changeAppConfigurationVariant(
         {
           read: (id) => read(input, config, id),
@@ -294,11 +294,12 @@ export const createAppConfigurationService = (
       );
     },
     getAppConfiguration: async (input: Connection, id: string, access: AppConfigurationAccess) => {
-      const config = await context.loadValidatedInstanceConfig(input, 'load_instance_config');
+      const config = await loadConfig(input);
       const entry = await read(input, config, appConfigurationIdSchema.parse(id));
       if (!entry) return null;
       return isAllowed(access, entry.name) ? project(entry) : foreignDocument;
     },
     saveAppConfiguration: save,
+    saveAppConfigurationPage: (...args: PageSaveArgs) => saveAppConfigurationPage(pageDeps, ...args),
   };
 };

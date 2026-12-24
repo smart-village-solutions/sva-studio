@@ -43,13 +43,19 @@ Eine Modul-Spec MAY ein Feld festlegen, das der Server aus dem Rohtext ableitet 
 
 ### Requirement: Unterschlüssel von Listeneinträgen mit eigener Mindest-App-Version
 
-Ein Registereintrag MAY einen Unterschlüssel der Einträge eines Listenfelds mit eigener Mindest-App-Version beschreiben. Er MUST demselben Plugin wie die Liste gehören und MUST NOT ein eigenes Feld in `changes` sein. Ändert das Listenfeld diesen Unterschlüssel in einer Variante unterhalb seiner Mindest-App-Version, MUST der Server mit `rejected`, Grund `belowMinAppVersion`, ohne Write ablehnen.
+Ein Registereintrag MAY einen Unterschlüssel der Einträge eines Listenfelds mit eigener Mindest-App-Version beschreiben. Er MUST demselben Plugin wie die Liste gehören und MUST NOT ein eigenes Feld in `changes` sein. Ändert das Listenfeld diesen Unterschlüssel in einer Variante unterhalb seiner Mindest-App-Version, MUST der Server mit `rejected`, Grund `belowMinAppVersion`, ohne Write ablehnen. Das Entfernen des Unterschlüssels MUST NOT als solche Änderung zählen: Eine App, die ihn nicht kennt, ist davon nicht betroffen.
 
 #### Scenario: Unterschlüssel in älterer Variante
 
 - **GIVEN** ein Unterschlüssel einer Liste wirkt ab App 3.0.0 und die Variante gilt „bis vor 3.0.0“
 - **WHEN** ein Request ihn in einem Eintrag der Liste ändert
 - **THEN** antwortet der Server mit `rejected`, Grund `belowMinAppVersion`, und schreibt nichts
+
+#### Scenario: Unterschlüssel in älterer Variante entfernen
+
+- **GIVEN** ein Unterschlüssel einer Liste wirkt ab App 3.0.0, die Variante gilt „bis vor 3.0.0“, und ein Eintrag enthält ihn
+- **WHEN** ein Request ihn aus dem Eintrag entfernt
+- **THEN** gilt für die Änderung keine Mindest-App-Version dieses Unterschlüssels, und der Server speichert
 
 ### Requirement: Rechte je Feld
 
@@ -201,13 +207,37 @@ Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ei
 
 ### Requirement: Feldgruppen gemeinsam entscheiden
 
-Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemeinsam entschieden wird. Die Seite MUST dann eine Entscheidung für die ganze Gruppe anbieten. Unterschiedliche `choices` innerhalb einer Gruppe MUST der Server ohne Write mit `rejected` ablehnen.
+Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemeinsam entschieden wird. Die Seite MUST dann eine Entscheidung für die ganze Gruppe anbieten. Unterschiedliche `choices` innerhalb einer Gruppe MUST der Server ohne Write mit `rejected` ablehnen. Nennt die Konfliktzeile der Gruppe eines Objekt-Schalters auch Felder, die der Redakteur nicht geändert hat und die sich im Mainserver seit dem Laden geändert haben, und tragen diese Felder in `choices` „Meine Änderung“ (`studio`), MUST der Server ihnen den Wert beim Laden zurückgeben, damit gespeichert wird, was die Zeile zeigt. Felder ohne eigene Entscheidung und Felder anderer Gruppen MUST er unverändert lassen. Ein Feld, dessen Wert beim Laden fehlte, MUST der Server entfernen. Einen Wert, der die Speicherregel nicht erfüllt oder anders geschrieben würde, als er geladen wurde, MUST er nicht schreiben; die Zeile MUST dann den Wert im Mainserver zeigen. Wiederhergestellte Felder MUST wie Änderungen für die Mindest-App-Version zählen.
 
 #### Scenario: Geteilte Entscheidung in einer Gruppe
 
 - **GIVEN** zwei Felder bilden eine Gruppe und eines hat einen Konflikt
 - **WHEN** ein Request für das eine `studio` und für das andere `mainserver` wählt
 - **THEN** antwortet der Server mit `rejected` und schreibt nichts
+
+#### Scenario: „Meine Änderung“ stellt die gezeigte Gruppe wieder her
+
+- **GIVEN** der Redakteur ändert ein Feld der Gruppe eines Objekt-Schalters, und im Mainserver hat jemand seit dem Laden ein anderes Feld derselben Gruppe geändert
+- **WHEN** die Konfliktzeile beide Felder nennt und der Redakteur „Meine Änderung“ wählt und bestätigt
+- **THEN** schreibt der Server die Änderung des Redakteurs und gibt dem anderen Feld seinen Wert beim Laden zurück
+
+#### Scenario: Ein nicht lesbarer Wert bleibt stehen
+
+- **GIVEN** der Mainserver hält ein Feld der Gruppe seit dem Laden in einer Form, die das Studio nicht lesen kann
+- **WHEN** der Redakteur ein anderes Feld der Gruppe ändert und „Meine Änderung“ wählt
+- **THEN** zeigt die Konfliktzeile für dieses Feld den Stand im Mainserver, und der Server speichert die Änderung, ohne das Feld zurückzuschreiben
+
+#### Scenario: Mindestversion nur für zurückgeschriebene Felder
+
+- **GIVEN** eine Variante, in der ein Feld der Gruppe noch nicht wirkt
+- **WHEN** der Redakteur den Schalter der Gruppe ausschaltet und „Meine Änderung“ wählt
+- **THEN** speichert der Server das Ausschalten, weil er die Unterfelder nicht zurückschreibt und ihre Mindestversion deshalb nicht zählt
+
+#### Scenario: Andere Gruppen stellen nichts wieder her
+
+- **GIVEN** eine Gruppe ohne Objekt-Schalter, und ein Request trägt für ein nicht geändertes Feld der Gruppe „Meine Änderung“
+- **WHEN** der Mainserver dieses Feld seit dem Laden geändert hat
+- **THEN** behält das Feld den Wert im Mainserver
 
 ### Requirement: Fehlende Datei nur mit Hinweis
 
@@ -378,7 +408,7 @@ Ein Request, der einen Objekt-Schalter ausschaltet und zugleich Unterfelder änd
 
 ### Requirement: Unterfelder nur bei eingeschaltetem Objekt-Schalter
 
-Ändert ein Request Unterfelder, während der Schalter aus ist, und schaltet er ihn nicht im selben Request ein, MUST der Server mit `invalid`, Code `requiresEnabled`, an den Unterfeldern ohne Write antworten. Der Server MUST NOT das Objekt nebenbei anlegen. Einschalten und Unterfelder setzen im selben Request MUST erlaubt sein.
+Ändert ein Request Unterfelder, während der Schalter aus ist, und schaltet er ihn nicht im selben Request ein, MUST der Server mit `invalid`, Code `requiresEnabled`, an den Unterfeldern ohne Write antworten. Der Server MUST NOT das Objekt nebenbei anlegen. Einschalten und Unterfelder setzen im selben Request MUST erlaubt sein. Hat der Redakteur den Schalter beim Laden eingeschaltet gesehen, wurde er seitdem im Mainserver ausgeschaltet, und entscheidet der Redakteur den Gruppenkonflikt mit „Meine Änderung“, MUST der Server den Schalter wieder einschalten und die Unterfelder schreiben; die Konfliktzeile zeigt den Schalter dafür als „An“.
 
 #### Scenario: Unterfeld bei fehlendem Schalter
 
@@ -391,6 +421,13 @@ Ein Request, der einen Objekt-Schalter ausschaltet und zugleich Unterfelder änd
 - **GIVEN** der Wert des Objekt-Schalters ist `false`
 - **WHEN** ein Request ihn einschaltet und ein Unterfeld setzt
 - **THEN** steht am Pfad ein Objekt mit diesem Unterfeld
+
+#### Scenario: Eigene Änderung nach fremdem Ausschalten behalten
+
+- **GIVEN** der Schalter war beim Laden an, der Redakteur ändert ein Unterfeld, und inzwischen hat jemand den Schalter im Mainserver auf `false` gesetzt
+- **WHEN** der Redakteur im Abgleich „Meine Änderung“ wählt und bestätigt
+- **THEN** steht am Pfad ein Objekt mit dem geänderten Unterfeld
+- **AND** mit „Stand im Mainserver“ bleibt der Schalter `false`
 
 ### Requirement: Konflikt am ganzen Objekt
 

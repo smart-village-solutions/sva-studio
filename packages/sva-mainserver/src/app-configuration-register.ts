@@ -2,6 +2,7 @@ import type { z } from 'zod';
 
 import { kinds } from './app-configuration-kinds.js';
 import { eventsDerivedFields, eventsFields } from './app-configuration-register-events.js';
+import { generalFields } from './app-configuration-register-general.js';
 import { newsDerivedFields, newsFields } from './app-configuration-register-news.js';
 import { placesFields } from './app-configuration-register-places.js';
 import { vouchersFields } from './app-configuration-register-vouchers.js';
@@ -18,6 +19,7 @@ export type { AppConfigurationFieldKind } from './app-configuration-kinds.js';
  */
 export const appConfigurationRegister = {
   ...workspaceFields,
+  ...generalFields,
   ...weatherFields,
   ...placesFields,
   ...eventsFields,
@@ -87,6 +89,21 @@ export const appConfigurationTarget = (field: AppConfigurationField, change: Cha
   return strategy.written
     ? { state: 'value', ...strategy.written(String(change.set)) }
     : { state: 'value', value: change.set };
+};
+
+/**
+ * Whether a field already holds what a change leads to. An object switch compares only on or off:
+ * its projection also names unknown content and the stored object (contract, decision 12).
+ */
+export const appConfigurationReaches = (
+  field: AppConfigurationField,
+  projection: unknown,
+  change: Change
+): boolean => {
+  if (appConfigurationRegister[field].kind !== 'objectSwitch')
+    return sameProjection(projection, appConfigurationTarget(field, change));
+  const stored = projection as Projection | undefined;
+  return 'set' in change && stored?.state === 'value' && stored.value === change.set;
 };
 
 const equal = (left: unknown, right: unknown): boolean => {

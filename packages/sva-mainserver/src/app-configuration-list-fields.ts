@@ -13,12 +13,14 @@ export type AppConfigurationTileListField = {
 }[AppConfigurationField];
 /** Fields that hold a list with its own reconciliation (contract, decision 8). */
 export type AppConfigurationListField = {
-  [F in AppConfigurationField]: KindOf<F> extends 'serviceTiles' | 'newsSections' ? F : never;
+  [F in AppConfigurationField]: KindOf<F> extends 'serviceTiles' | 'newsSections' | 'introSlides'
+    ? F
+    : never;
 }[AppConfigurationField];
 export const isAppConfigurationList = (
   field: AppConfigurationField
 ): field is AppConfigurationListField =>
-  ['serviceTiles', 'newsSections'].includes(appConfigurationRegister[field].kind);
+  ['serviceTiles', 'newsSections', 'introSlides'].includes(appConfigurationRegister[field].kind);
 /** Writable fields with a single value: every writable field but the lists. */
 export type AppConfigurationValueField = Exclude<
   AppConfigurationWritableField,

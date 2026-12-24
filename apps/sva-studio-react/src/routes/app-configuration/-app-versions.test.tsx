@@ -105,6 +105,16 @@ describe('App version selection', () => {
     await screen.findByText('globalSettings:3');
   });
 
+  it('keeps the selection between Allgemein and the module pages (#2181)', async () => {
+    state.pathname = '/app-configuration/general';
+    const view = render(area('globalSettings'));
+    await screen.findByText('globalSettings:3');
+    act(() => ready('globalSettings').select('2'));
+    state.pathname = '/app-configuration/modules/weather';
+    view.rerender(area('globalSettings'));
+    expect(ready('globalSettings').selected?.id).toBe('2');
+  });
+
   it('does not preselect tied newest variants and never unlocks duplicates', async () => {
     state.read.mockResolvedValue({ ok: true, data: [record('1', '2.1'), record('2', '2.1.0')] });
     render(area('globalSettings'));

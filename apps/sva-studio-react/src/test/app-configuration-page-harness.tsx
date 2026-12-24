@@ -16,6 +16,8 @@ type Organization = { activeOrganizationId: string } | undefined;
 export const pageState = {
   read: vi.fn(),
   save: vi.fn(),
+  savePage: vi.fn(),
+  htmlPages: vi.fn(),
   canWrite: true,
   snapshot: 'ready',
   pathname: '/app-configuration/modules',
@@ -37,6 +39,8 @@ export const pageMocks = {
   syncApi: {
     readAppConfiguration: (...args: unknown[]) => pageState.read(...args),
     saveAppConfiguration: (...args: unknown[]) => pageState.save(...args),
+    saveAppConfigurationPage: (...args: unknown[]) => pageState.savePage(...args),
+    readAppConfigurationHtmlPages: (...args: unknown[]) => pageState.htmlPages(...args),
   },
   auth: { useAuth: () => ({ user: pageState.user }) },
   organization: {
@@ -59,10 +63,14 @@ export const pageMocks = {
   },
 };
 
-/** A `globalSettings` variant of the version list. */
-export const versionRecord = (id: string, version: string | null): VersionRecord => ({
+/** A variant of the version list, of `globalSettings` unless named. */
+export const versionRecord = (
+  id: string,
+  version: string | null,
+  name = 'globalSettings'
+): VersionRecord => ({
   id,
-  name: 'globalSettings',
+  name,
   version,
   updatedAt: '2026-12-01T00:00:00Z',
 });
@@ -87,6 +95,7 @@ export const resetPageState = ({
   pageState.organization = { activeOrganizationId: 'org' };
   pageState.records = records;
   pageState.documents = {};
+  pageState.htmlPages.mockResolvedValue({ ok: true, data: [] });
   pageState.read.mockImplementation(async ({ data }: { data: { id?: string } }) =>
     data.id === undefined
       ? { ok: true, data: pageState.records }

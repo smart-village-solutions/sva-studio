@@ -500,6 +500,14 @@
       }
     },
     {
+      "id": "mobile-app.general",
+      "path": "/app-configuration/general",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules",
       "path": "/app-configuration/modules",
       "pageType": "overview",

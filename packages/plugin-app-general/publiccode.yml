@@ -1,0 +1,49 @@
+publiccodeYmlVersion: "0"
+name: App · Allgemein
+url: https://github.com/smart-village-solutions/sva-studio
+platforms:
+  - web
+developmentStatus: development
+softwareType: addon
+description:
+  de:
+    shortDescription: Gibt die allgemeinen Einstellungen der Smart Village App unter App ›
+      Allgemein frei.
+    longDescription: Gibt die allgemeinen Einstellungen der Smart Village App unter App ›
+      Allgemein frei. Redaktionen legen damit fest, ob die App Standortfunktionen anbietet,
+      welchen Ersatzstandort sie nutzt und welche Folien das Intro beim ersten Start zeigt,
+      ohne die JSON-Dateien globalSettings und appIntroSlides im Mainserver von Hand zu
+      bearbeiten. Das Modul bringt eigene Lese- und Schreibrechte mit, die über die
+      Rollenverwaltung vergeben werden. Geschrieben wird ausschließlich über den gemeinsamen
+      Abgleich der App-Konfiguration; das Modul hat keinen eigenen Schreibweg. Das Modul ist
+      Teil der modularen SVA-Studio-Plattform für kommunale Redaktions- und
+      Verwaltungsprozesse.
+    features:
+      - Standortfunktionen und Intro der App im SVA Studio pflegen
+  en:
+    localisedName: App · General
+    shortDescription: Grants the general settings of the Smart Village App under App ›
+      General.
+    longDescription: Grants the general settings of the Smart Village App under App ›
+      General. Editors decide whether the app offers location features, which fallback
+      location it uses and which slides the intro shows on first start, without editing the
+      globalSettings and appIntroSlides JSON files in the Mainserver by hand. The module
+      brings its own read and write permissions, which are assigned through role management.
+      Changes are written only through the shared app configuration reconciliation; the
+      module has no writer of its own. The module is part of the modular SVA Studio platform
+      for municipal editorial and administrative processes.
+    features:
+      - Maintain the app location features and intro in SVA Studio
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Smart Village Solutions SVS GmbH
+maintenance:
+  type: community
+  contacts:
+    - name: Philipp Wilimzig
+      affiliation: Smart Village Solutions SVS GmbH
+      email: operations@smart-village.app
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - de

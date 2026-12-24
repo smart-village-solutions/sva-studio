@@ -1013,6 +1013,46 @@ describe('Sidebar', () => {
     ).toBeNull();
   });
 
+  it('shows App › Allgemein with only the Allgemein read right, not Module (#2181)', () => {
+    decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
+      requirement.moduleId === 'app-general'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
+    );
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'app-general'],
+        permissionActions: ['app-general.appConfiguration.read'],
+      }),
+      route: '/app-configuration/general',
+    });
+
+    const general = screen.getByRole('link', { name: 'Allgemein' });
+    expect(general.getAttribute('href')).toBe('/app-configuration/general');
+    expect(general.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'Module' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'App-Konfiguration' })).toBeNull();
+  });
+
+  it('hides App › Allgemein for the App-Konfiguration right alone (#2181)', () => {
+    decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
+      requirement.moduleId === 'application-workspace'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
+    );
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace'],
+        permissionActions: ['application-workspace.settings.read'],
+      }),
+      route: '/app-configuration',
+    });
+
+    expect(screen.queryByRole('link', { name: 'Allgemein' })).toBeNull();
+  });
+
   it('hides App › Module without any module read right', () => {
     // Only the shared settings are allowed; every app module (weather, places, events, …) is denied.
     decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>

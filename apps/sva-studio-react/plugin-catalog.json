@@ -153,5 +153,11 @@
     "sourceType": "workspace",
     "enabled": true,
     "sourceRef": "packages/plugin-weather"
+  },
+  {
+    "pluginId": "app-general",
+    "sourceType": "workspace",
+    "enabled": true,
+    "sourceRef": "packages/plugin-app-general"
   }
 ]

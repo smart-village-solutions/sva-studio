@@ -5,8 +5,8 @@ import {
 } from '../app-configuration-list-fields.js';
 import {
   appConfigurationGroupOf as groupOf,
+  appConfigurationReaches,
   appConfigurationRegister as register,
-  appConfigurationTarget,
   appConfigurationWritableFields,
   sameProjection,
   type AppConfigurationWritableField,
@@ -20,7 +20,10 @@ import type {
 import { rulesFor } from './app-configuration-rules.js';
 import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
 import type { ListOutcome, ListStrategy } from './app-configuration-lists.js';
+import { introSlidesStrategy } from './app-configuration-intro-slides.js';
 import { newsSectionsStrategy } from './app-configuration-news-sections.js';
+import { withKeptGroupValues } from './app-configuration-group-restore.js';
+import { objectSwitchErrors, switchMoved } from './app-configuration-object-switch.js';
 import { serviceTilesStrategy } from './app-configuration-service-tiles.js';
 import { writeFields } from './app-configuration-write.js';
 
@@ -32,6 +35,7 @@ type Changes = AppConfigurationSave['changes'];
 const listStrategies: { [F in AppConfigurationListField]: ListStrategy<F> } = {
   voucherTiles: serviceTilesStrategy,
   newsSections: newsSectionsStrategy,
+  introSlides: introSlidesStrategy,
 };
 const listStrategy = <F extends AppConfigurationListField>(field: F) =>
   listStrategies[field] as unknown as ListStrategy<AppConfigurationListField>;
@@ -51,17 +55,28 @@ export const changedAppConfigurationFields = (
     const change = changeOf(input.changes, field);
     if (!change) return false;
     if (isSecret(field)) return true;
-    return !sameProjection(input.baseline[field], appConfigurationTarget(field, change));
+    return !appConfigurationReaches(field, input.baseline[field], change);
   });
 
-/** Minimum app versions of everything a request changes, also of keys inside list entries. */
-export const changedAppConfigurationMinimums = (input: AppConfigurationSave): string[] =>
-  changedAppConfigurationFields(input).flatMap((field) => [
+/** Minimum app versions of the given fields, also of keys inside list entries (decision 7). */
+export const appConfigurationMinimumsOf = (
+  fields: readonly AppConfigurationWritableField[],
+  input: AppConfigurationSave
+): string[] =>
+  fields.flatMap((field) => [
     ...(register[field].minAppVersion ? [register[field].minAppVersion] : []),
     ...(isAppConfigurationList(field)
       ? (listStrategy(field).minAppVersions?.(field, input) ?? [])
       : []),
   ]);
+
+/**
+ * Minimum app versions of everything a request changes. Fields restored as loaded count too, but
+ * only once the comparison knows them: `reconcileAppConfiguration` returns them (contract, decision
+ * 24), so a field that is not written never blocks the save.
+ */
+export const changedAppConfigurationMinimums = (input: AppConfigurationSave): string[] =>
+  appConfigurationMinimumsOf(changedAppConfigurationFields(input), input);
 
 /**
  * Checks changed values against the register's save rules. Unchanged values are never checked,
@@ -108,9 +123,11 @@ const isConflict = (
   // Without a comparable value, any foreign revision may have replaced the secret.
   if (isSecret(field))
     return !sameProjection(stored, input.baseline[field]) || revision !== input.baselineRevision;
+  // A foreign change inside an object switch concerns all its subfields (contract, decision 12).
+  if (switchMoved(field, current, input.baseline)) return true;
   return (
     !sameProjection(stored, input.baseline[field]) &&
-    !sameProjection(stored, appConfigurationTarget(field, changeOf(input.changes, field) as Change))
+    !appConfigurationReaches(field, stored, changeOf(input.changes, field) as Change)
   );
 };
 
@@ -207,16 +224,24 @@ export const reconcileAppConfiguration = (
     };
   const modules = rulesFor(changed);
   const context = { raw, current, input };
-  const effective = modules.reduce<Effective>(
-    (result, module) => module.expand?.(result, context) ?? result,
+  const kept = withKeptGroupValues(
     Object.fromEntries(
       changed
         .filter((field) => input.choices?.[field] !== 'mainserver')
         .map((field) => [field, changeOf(input.changes, field) as Change])
-    )
+    ),
+    changed,
+    conflicts,
+    current,
+    input
+  );
+  const effective = modules.reduce<Effective>(
+    (result, module) => module.expand?.(result, context) ?? result,
+    kept.effective
   );
   if (lockedByUnreadable(modules, effective, current)) return { status: 'unsupported' as const };
   const errors = [
+    ...objectSwitchErrors(raw, effective, current),
     ...modules.flatMap((module) =>
       (module.rules ?? []).flatMap((rule) => rule(effective, context))
     ),
@@ -235,5 +260,7 @@ export const reconcileAppConfiguration = (
       (content, list) => list.write(content),
       writeFields(raw, current, effective, modules)
     ),
+    // Fields restored as loaded, for their minimum app version (contract, decision 24).
+    ...(kept.restored.length ? { restored: kept.restored } : {}),
   };
 };

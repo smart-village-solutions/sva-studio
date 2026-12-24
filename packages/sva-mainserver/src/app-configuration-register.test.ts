@@ -21,13 +21,10 @@ const accepts = (field: AppConfigurationField, value: unknown) =>
 
 describe('Field register', () => {
   it('keeps every existing field unchanged', () => {
-    expect(Object.keys(appConfigurationRegister).slice(0, 5)).toEqual([
-      'alternativeLocation',
-      'tileTitleLines',
-      'weatherAlerts',
-      'waterTemperatureUrl',
-      'waterTemperatureSecret',
-    ]);
+    expect(Object.keys(appConfigurationRegister).slice(0, 1)).toEqual(['tileTitleLines']);
+    expect(Object.keys(appConfigurationRegister)).toEqual(
+      expect.arrayContaining(['weatherAlerts', 'waterTemperatureUrl', 'waterTemperatureSecret'])
+    );
     expect(appConfigurationRegister.waterTemperatureSecret).toMatchObject({
       kind: 'secret',
       plugin: 'weather',
@@ -39,6 +36,27 @@ describe('Field register', () => {
     expect(appConfigurationRegister.tileTitleLines).toMatchObject({
       plugin: 'application-workspace',
       readAction: 'application-workspace.settings.read',
+    });
+  });
+
+  it('moves the alternative location to plugin app-general (contract, decision 1)', () => {
+    expect(appConfigurationRegister.alternativeLocation).toMatchObject({
+      document: 'globalSettings',
+      path: ['settings', 'locationService', 'showAlternativeLocationButton'],
+      plugin: 'app-general',
+      readAction: 'app-general.appConfiguration.read',
+      updateAction: 'app-general.appConfiguration.update',
+      minAppVersion: '4.1.0',
+      group: 'app-general.locationService',
+      switchPath: ['settings', 'locationService'],
+    });
+    expect(appConfigurationRegister.locationService).toMatchObject({
+      path: ['settings', 'locationService'],
+      kind: 'objectSwitch',
+      plugin: 'app-general',
+      minAppVersion: '2.1.3',
+      removable: false,
+      group: 'app-general.locationService',
     });
   });
 

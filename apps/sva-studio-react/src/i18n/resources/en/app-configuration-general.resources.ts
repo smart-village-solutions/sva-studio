@@ -86,9 +86,10 @@ export const appConfigurationGeneralENResources = {
     },
     fields: {
       title: 'Title',
-      titleHelp: 'Required. Without a title the app does not show the slide.',
+      titleHelp:
+        'Required. Without a title the app does not show the slide. At most {{max}} characters.',
       text: 'Text',
-      textHelp: 'Required.',
+      textHelp: 'Required. At most {{max}} characters.',
       image: 'Image',
       imageHelp: 'Required. Media selection or https address.',
       action: 'When leaving the slide',

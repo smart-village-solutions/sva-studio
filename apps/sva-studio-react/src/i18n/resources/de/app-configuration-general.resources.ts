@@ -96,9 +96,9 @@ export const appConfigurationGeneralDEResources = {
     },
     fields: {
       title: 'Titel',
-      titleHelp: 'Pflicht. Ohne Titel zeigt die App die Folie nicht.',
+      titleHelp: 'Pflicht. Ohne Titel zeigt die App die Folie nicht. Höchstens {{max}} Zeichen.',
       text: 'Text',
-      textHelp: 'Pflicht.',
+      textHelp: 'Pflicht. Höchstens {{max}} Zeichen.',
       image: 'Bild',
       imageHelp: 'Pflicht. Medienauswahl oder https-Adresse.',
       action: 'Beim Weiterblättern',

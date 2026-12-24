@@ -473,6 +473,15 @@ describe('Allgemein: Intro', () => {
     expect(screen.queryByRole('region', { name: /2 · Willkommen/ })).toBeNull();
   });
 
+  it('names the limits of title and text in their help texts (Carsten, #2602)', async () => {
+    renderPage();
+    const slide = await openSlide(/1 · Willkommen/);
+    expect(
+      slide.getByText('Pflicht. Ohne Titel zeigt die App die Folie nicht. Höchstens 200 Zeichen.')
+    ).toBeTruthy();
+    expect(slide.getByText('Pflicht. Höchstens 2000 Zeichen.')).toBeTruthy();
+  });
+
   it('says why an image address or a long text cannot be saved (review #2602)', async () => {
     renderPage();
     const slide = await openSlide(/1 · Willkommen/);

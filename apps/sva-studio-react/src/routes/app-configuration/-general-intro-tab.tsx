@@ -296,7 +296,7 @@ function SlideRow({
         )}
         <ValueRow
           label={text('general.intro.fields.title')}
-          help={text('general.intro.fields.titleHelp')}
+          help={text('general.intro.fields.titleHelp', { max: introSlides.maxTitle })}
           input="text"
           stored={undefined}
           value={slide.title}
@@ -307,7 +307,7 @@ function SlideRow({
         />
         <ValueRow
           label={text('general.intro.fields.text')}
-          help={text('general.intro.fields.textHelp')}
+          help={text('general.intro.fields.textHelp', { max: introSlides.maxText })}
           input="textarea"
           stored={undefined}
           value={slide.text}

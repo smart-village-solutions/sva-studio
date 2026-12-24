@@ -10,13 +10,23 @@ const navigateMock = vi.fn().mockResolvedValue(undefined);
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
+    params,
+    search,
     children,
     ...props
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props}>
-      {children}
-    </a>
-  ),
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key) => params?.[key] ?? '');
+    const query = search ? `?${new URLSearchParams(search)}` : '';
+    return (
+      <a href={path + query} {...props}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => navigateMock,
 }));
 
@@ -63,7 +73,7 @@ describe('GroupCreatePage', () => {
     navigateMock.mockClear();
   });
 
-  it('creates a group with normalized key and navigates to the detail page', async () => {
+  it('creates a group with normalized key and offers the detail page without redirecting', async () => {
     const createGroup = vi.fn().mockResolvedValue('group-99');
     useGroupsMock.mockReturnValue(createGroupsState({ createGroup }));
 
@@ -93,23 +103,11 @@ describe('GroupCreatePage', () => {
         description: 'Administrative Gruppe',
       });
     });
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/admin/groups/$groupId',
-      params: { groupId: 'group-99' },
-      state: expect.any(Function),
-    });
+    expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+      '/admin/groups/group-99'
+    );
 
-    const navigation = navigateMock.mock.calls[0]?.[0] as {
-      state: (previous: Record<string, unknown>) => Record<string, unknown>;
-    };
-    expect(navigation.state({ __TSR_index: 0 })).toEqual({
-      __TSR_index: 0,
-      studioSaveFeedback: {
-        kind: 'created',
-        resourceType: 'groups',
-        resourceId: 'group-99',
-      },
-    });
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('renders mutation errors', () => {

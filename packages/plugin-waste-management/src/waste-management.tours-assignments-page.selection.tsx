@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Badge } from '@sva/studio-ui-react';
 
-import { createPagedItems, defaultWastePageSize, type WastePageSize } from './pagination-search-params.js';
+import {
+  createPagedItems,
+  defaultWastePageSize,
+  type WastePageSize,
+} from './pagination-search-params.js';
 import { TourAssignmentsTable } from './waste-management.tours-assignments-table.js';
 import type { TourAssignmentLocationOption } from './waste-management.tours.locations.js';
 import {
@@ -169,7 +173,20 @@ const useDraftTourAssignments = (locations: readonly TourAssignmentLocationOptio
     });
   };
 
-  return { assignedLocationIds, selectedLocationIds, selectionChanges, changeSelection };
+  const acknowledgeSelection = (savedChanges: ReadonlyMap<string, boolean>) => {
+    setSelectionChanges(
+      (current) =>
+        new Map([...current].filter(([id, selected]) => savedChanges.get(id) !== selected))
+    );
+  };
+
+  return {
+    assignedLocationIds,
+    selectedLocationIds,
+    selectionChanges,
+    changeSelection,
+    acknowledgeSelection,
+  };
 };
 
 type TourAssignmentSelectionInput = Readonly<{
@@ -189,8 +206,13 @@ export const useTourAssignmentSelection = ({
   page,
   setPage,
 }: TourAssignmentSelectionInput) => {
-  const { assignedLocationIds, selectedLocationIds, selectionChanges, changeSelection } =
-    useDraftTourAssignments(locations);
+  const {
+    assignedLocationIds,
+    selectedLocationIds,
+    selectionChanges,
+    changeSelection,
+    acknowledgeSelection,
+  } = useDraftTourAssignments(locations);
   const [sort, setSort] = useState<Required<TourAssignmentSortOptions>>({
     field: 'cityName',
     direction: 'asc',
@@ -226,6 +248,7 @@ export const useTourAssignmentSelection = ({
   return {
     hasChanges,
     selectionChanges,
+    acknowledgeSelection,
     selectionProps: {
       loading,
       selectedLocationIds,

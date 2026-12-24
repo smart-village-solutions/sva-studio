@@ -79,6 +79,8 @@ Alle Host- und Plugin-Oberflächen importieren `Button` aus `@sva/studio-ui-reac
 - `tertiary`: nachrangige, kompakte oder wiederholt auftretende Aktion, insbesondere in Tabellen, Toolbars und Aktionsgruppen.
 - `destructive`: risikobehaftete Aktion wie Löschen, Deaktivieren oder Entziehen; erforderliche Bestätigung und Berechtigungsprüfung bleiben zusätzlich bestehen.
 
+Bestätigungsdialoge verwenden dieselbe Gewichtung. „Auswahl übernehmen“ verwendet `primary`. „Löschen“ und „Ungesicherte Änderungen verwerfen“ verwenden `destructive`.
+
 Standard-, kompakte und reine Icon-Buttons behalten eine wirksame Zielgröße von mindestens 44 × 44 Pixeln. Lokale Klassen wie `h-8 w-8` dürfen diese Mindestfläche nicht verkleinern. Reine Icon-Buttons benötigen einen zugänglichen Namen und einen Tooltip, der sowohl bei Hover als auch bei Tastaturfokus erscheint.
 
 Loading wird über die `loading`-Property des Shared-Buttons modelliert. Sie setzt `aria-busy`, verhindert eine Doppelauslösung und verwendet denselben lesbaren Zustandsvertrag wie Disabled. Disabled wird nicht durch pauschale Transparenz erzeugt. Fokus bleibt mit einem mindestens zwei Pixel starken, kontrastreichen Ring sichtbar; der frühere Scale-/Shadow-Lift ist nicht Teil des Button-Standards. Reduzierte Bewegung wird respektiert.
@@ -413,7 +415,7 @@ Der aktive Detailbereich ist die zentrale Arbeitsfläche der Seite. Seine fachli
 - Inline-Bearbeitung ist nur für kurze, risikoarme Felder vorgesehen.
 - Umfangreiche Bearbeitung nutzt Formularsektionen oder eigene Bearbeitungsrouten.
 - Destruktive Aktionen benötigen eine Bestätigung und eine klare Beschreibung der Auswirkung.
-- Nach erfolgreichem Speichern bleiben Detailseite und aktiver Reiter geöffnet. Der Erfolg wird sichtbar bestätigt. Nach dem Anlegen öffnet sich die Detailseite des neuen Datensatzes. [Speicherfeedback](./studio-save-feedback.md)
+- Nach erfolgreichem Speichern bleiben der Datensatz und der aktive Reiter geöffnet. Der Erfolg wird in der aktuellen Maske sichtbar bestätigt. Bei Neuanlagen über den One-Pager eines Standard-Inhaltstyps öffnet sich die zugehörige Standard-Detailseite. Eigenständige Verwaltungsformulare zeigen den Abschluss in derselben Maske und bieten gegebenenfalls einen Link zur Detailseite. [Speicherfeedback](./studio-save-feedback.md)
 - Pflichtfelder werden visuell und semantisch erkennbar markiert.
 - Validierungsfehler stehen am Feld und zusätzlich in einer zusammenfassenden Meldung, wenn mehrere Fehler auftreten.
 - `Abbrechen` bietet `Weiter bearbeiten` und `Änderungen verwerfen` an. Nach bestätigtem Verwerfen bleibt bei einem bestehenden Datensatz die Detailseite mit dem zuletzt gespeicherten Stand geöffnet.
@@ -565,6 +567,8 @@ Detailseiten unterscheiden drei Aktionsebenen:
 Sekundäraktionen stehen in einer kompakten Button-Gruppe oder in einem Aktionsmenü. Destruktive Aktionen stehen nicht direkt neben der Primäraktion, außer eine fachliche Prüfung zeigt, dass sie häufig und sicher erforderlich sind. Jede destruktive Aktion benötigt eine Bestätigung mit konkreter Auswirkung.
 
 Die wichtigste Aktion bleibt direkt sichtbar. Dialoge eignen sich für kurze, klar begrenzte Aufgaben oder Bestätigungen. `Schließen` beendet die Anzeige, `Abbrechen` die laufende Bearbeitung. `Änderungen verwerfen` benennt den Verlust von Eingaben ausdrücklich.
+
+Eine reguläre Bestätigung verwendet `primary`. Bei Löschung, Verlust ungespeicherter Eingaben oder Entzug eines Zugriffs kennzeichnet `destructive` die Bestätigung. Erfolgreich abgeschlossene Aktionen erhalten bei Bedarf eine separate Erfolgsmeldung.
 
 Eine Löschbestätigung benennt den betroffenen Datensatz und die konkrete Folge. Nach dem Löschen des geöffneten Datensatzes führt Studio in die zugehörige Liste zurück und stellt den bisherigen Listenkontext wieder her. Wo eine Wiederherstellung möglich ist, bietet Studio sie direkt an.
 

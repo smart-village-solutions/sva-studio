@@ -32,6 +32,7 @@ type AppShellProps = Readonly<{
   documentationPageId?: string;
   initiallyAuthenticated?: boolean;
   initialNavigation?: DocumentNavigation;
+  showUiPatterns?: boolean;
 }>;
 
 const LazyRuntimeHealthIndicator = React.lazy(async () => {
@@ -164,6 +165,7 @@ export default function AppShell({
   documentationPageId,
   initiallyAuthenticated = false,
   initialNavigation,
+  showUiPatterns = false,
 }: AppShellProps) {
   const auth = useAuth();
   const { isAuthenticated, isLoading: isAuthLoading } = auth;
@@ -192,6 +194,7 @@ export default function AppShell({
             <Sidebar
               initialNavigation={initialNavigation}
               showChangelogLink={hasInitialSession}
+              showUiPatterns={showUiPatterns}
               isMobileOpen={isMobileSidebarOpen}
               onMobileOpenChange={onMobileSidebarOpenChange}
             />

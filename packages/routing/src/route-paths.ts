@@ -14,6 +14,7 @@ export const uiRoutePaths = {
   categories: '/categories',
   interfaces: '/interfaces',
   changelog: '/changelog',
+  uiPatterns: '/ui-patterns',
   help: '/help',
   support: '/support',
   license: '/license',

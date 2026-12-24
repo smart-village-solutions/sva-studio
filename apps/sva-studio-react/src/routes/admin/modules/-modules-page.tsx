@@ -81,7 +81,6 @@ const AdminModulesPage = ({ search, onSearch }: ModulesPageProps) => {
             </div>
             <Select
               id="modules-instance"
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               value={selectedInstanceId}
               onChange={(event) =>
                 onSearch({

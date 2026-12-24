@@ -267,9 +267,19 @@ describe('WasteMasterDataTabContent', () => {
     expect(controller.setMessage).toHaveBeenCalledTimes(1);
 
     rerender(
-      <WasteMasterDataTabContent controller={controller} search={{ ...search }} tab="fractions" />
+      <WasteMasterDataTabContent
+        controller={
+          Object.assign({}, controller as object, {
+            lastOutcome: 'fraction-update-success',
+          }) as never
+        }
+        search={{ ...search }}
+        tab="fractions"
+      />
     );
     expect(controller.setMessage).toHaveBeenCalledTimes(1);
+    expect(controller.resetFractionForm).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('redirects stale fraction edit routes back to the list', () => {

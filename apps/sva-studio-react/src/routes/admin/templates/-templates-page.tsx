@@ -2,7 +2,7 @@ import { EmailVerificationTemplateCard } from '../instances/-email-verification-
 /** Server-wide text template administration for the Studio installation. */
 import * as React from 'react';
 import type { AccountInvitationPurpose, ServerAccountInvitationTemplateView } from '@sva/core';
-import { Button, StudioLoadingState } from '@sva/studio-ui-react';
+import { Button, Select, StudioLoadingState } from '@sva/studio-ui-react';
 
 import { Card } from '../../../components/ui/card';
 import { t } from '../../../i18n';
@@ -112,7 +112,11 @@ export const TemplatesPage = () => {
           {t('admin.instances.invitation.pageDescription')}
         </p>
       </header>
-      {template?.unsynchronizedInstances?.length ? <p role="status">{t('admin.instances.mailSync.savedPending')} {template.unsynchronizedInstances.join(', ')}</p> : null}
+      {template?.unsynchronizedInstances?.length ? (
+        <p role="status">
+          {t('admin.instances.mailSync.savedPending')} {template.unsynchronizedInstances.join(', ')}
+        </p>
+      ) : null}
       {loadFailed ? (
         <p role="status" className="text-sm text-destructive">
           {t('admin.instances.invitation.loadFailed')}
@@ -129,15 +133,14 @@ export const TemplatesPage = () => {
             <label className="block text-sm font-medium" htmlFor="invitation-default-purpose">
               {t('admin.instances.invitation.destinationLabel')}
             </label>
-            <select
+            <Select
               id="invitation-default-purpose"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               value={purpose}
               onChange={(event) => setPurpose(event.target.value as AccountInvitationPurpose)}
             >
               <option value="studio">{t('admin.instances.invitation.destinationStudio')}</option>
               <option value="ssf">{t('admin.instances.invitation.destinationSsf')}</option>
-            </select>
+            </Select>
             <Button
               type="button"
               onClick={() => void savePurpose()}

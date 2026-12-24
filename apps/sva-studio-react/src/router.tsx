@@ -1,5 +1,5 @@
 import { studioAdminResources } from './lib/plugins';
-import { createRouter, type RootRoute } from '@tanstack/react-router';
+import { createRouter, lazyRouteComponent, type RootRoute } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { isMockAuthRuntimeProfile, parseRuntimeProfile } from '@sva/core';
 import { PLUGIN_ROUTE_SCOPE_HEADER_NAME, readVerifiedSessionAccessSnapshot } from '@sva/plugin-sdk';
@@ -18,8 +18,17 @@ import {
   type PluginRouteScope,
 } from './lib/plugin-route-scope';
 import { appRouteBindings, studioRoutePlugins } from '#studio-app-route-bindings';
-import { createAppRootRoute } from './routes/__root';
+import { createAppRootRoute, resolveServerStudioUiPatterns } from './routes/__root';
+import { readDocumentStudioUiPatternsEnabled } from './lib/studio-runtime-config';
 import { createThemeBootstrapScript } from './lib/theme';
+
+const UiPatternsPage = lazyRouteComponent(
+  () => import('./components/ui-patterns/page'),
+  'UiPatternsPage'
+);
+const routeBindings = (showUiPatterns: boolean) =>
+  showUiPatterns ? { ...appRouteBindings, uiPatterns: UiPatternsPage } : appRouteBindings;
+
 const getRuntimeRouteFactories = createIsomorphicFn()
   .server(async () => {
     const [{ getRequest }, { resolveServerPluginRouteScope }, mod] = await Promise.all([
@@ -30,7 +39,7 @@ const getRuntimeRouteFactories = createIsomorphicFn()
     const request = getRequest();
     const pluginScope = await resolveServerPluginRouteScope(request);
     return mod.getServerRouteFactories({
-      bindings: appRouteBindings,
+      bindings: routeBindings(resolveServerStudioUiPatterns()),
       adminResources: studioAdminResources,
       plugins: studioRoutePlugins,
       pluginScope,
@@ -62,7 +71,7 @@ const getRuntimeRouteFactories = createIsomorphicFn()
       }
     }
     return mod.getClientRouteFactories({
-      bindings: appRouteBindings,
+      bindings: routeBindings(readDocumentStudioUiPatternsEnabled()),
       adminResources: studioAdminResources,
       plugins: studioRoutePlugins,
       pluginScope,

@@ -11,13 +11,23 @@ const listOrganizationsMock = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
+    params,
+    search,
     children,
     ...props
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props}>
-      {children}
-    </a>
-  ),
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key) => params?.[key] ?? '');
+    const query = search ? `?${new URLSearchParams(search)}` : '';
+    return (
+      <a href={path + query} {...props}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => navigateMock,
 }));
 
@@ -85,7 +95,7 @@ describe('OrganizationCreatePage', () => {
     });
   });
 
-  it('creates an organization and navigates to its detail page', async () => {
+  it('creates an organization and offers its detail page without redirecting', async () => {
     const createOrganization = vi.fn().mockResolvedValue({ id: 'org-2' });
     useOrganizationsMock.mockReturnValue(createState({ createOrganization }));
 
@@ -125,11 +135,10 @@ describe('OrganizationCreatePage', () => {
         contentAuthorPolicy: 'org_or_personal',
       });
     });
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/admin/organizations/$organizationId',
-      params: { organizationId: 'org-2' },
-      state: expect.any(Function),
-    });
+    expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+      '/admin/organizations/org-2'
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('offers association and institution as organization types', () => {

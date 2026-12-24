@@ -96,7 +96,27 @@ const HistoryTable = ({
   formatDate,
   formatField,
 }: HistoryTableProps) => (
-  <div className="overflow-x-auto rounded-xl border border-border bg-card">
+  <div
+    role="region"
+    aria-label={labels.tableLabel}
+    tabIndex={0}
+    onKeyDown={(event) => {
+      if (
+        event.target !== event.currentTarget ||
+        event.defaultPrevented ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+      ) {
+        return;
+      }
+
+      const scroller = event.currentTarget;
+      const previousPosition = scroller.scrollLeft;
+      scroller.scrollLeft += event.key === 'ArrowLeft' ? -40 : 40;
+      if (scroller.scrollLeft !== previousPosition) event.preventDefault();
+    }}
+    className="overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
     <table className="min-w-full border-collapse text-sm" aria-label={labels.tableLabel}>
       <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
         <tr>

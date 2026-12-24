@@ -5,6 +5,7 @@ import type { RouteDocumentation } from '@sva/plugin-sdk/route-documentation';
 import type { AccountUiRouteGuardKey } from './account-ui.routes.js';
 import type { AppRouteBindings } from './app-route-bindings.js';
 import { uiRoutePaths } from './route-paths.js';
+import { normalizeUiPatternsSearch } from './route-search.js';
 
 export type AppRouteBindingKey = Extract<keyof AppRouteBindings, string> | 'categories';
 export type UiRouteDefinition = {
@@ -89,6 +90,13 @@ export const standardUiRouteDefinitions: readonly UiRouteDefinition[] = [
     path: uiRoutePaths.changelog,
     guard: 'changelog',
     documentation: page('changelog.overview', 'overview'),
+  },
+  {
+    binding: 'uiPatterns',
+    path: uiRoutePaths.uiPatterns,
+    guard: 'uiPatterns',
+    validateSearch: normalizeUiPatternsSearch,
+    documentation: excluded('technical'),
   },
   { binding: 'help', path: uiRoutePaths.help, documentation: excluded('help-page') },
   { binding: 'support', path: uiRoutePaths.support, documentation: excluded('help-page') },

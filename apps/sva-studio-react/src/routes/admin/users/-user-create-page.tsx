@@ -1,7 +1,6 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  addStudioCreatedSaveFeedback,
   Button,
   Checkbox,
   getStudioFormFieldProps,
@@ -9,6 +8,7 @@ import {
   StudioFieldGroup,
   type StudioFormFieldError,
   StudioFormSummaryErrors,
+  StudioNotice,
   StudioPageTitle,
   StudioPersistentFormError,
   StudioSaveButton,
@@ -153,7 +153,6 @@ const UserCreateRoleAssignments = ({
 
 const useCreateUserSave = (
   usersApi: ReturnType<typeof useUsers>,
-  navigate: ReturnType<typeof useNavigate>,
   saveFeedback: ReturnType<typeof useStudioSaveFeedback>
 ) =>
   React.useCallback(
@@ -177,36 +176,19 @@ const useCreateUserSave = (
         return;
       }
 
-      const invitationSearch =
-        created.invitation.status === 'failed'
-          ? ({
-              invite: 'failed',
-              ...(created.invitation.error?.code
-                ? { inviteCode: created.invitation.error.code }
-                : {}),
-              ...(created.invitation.error?.message
-                ? { inviteMessage: created.invitation.error.message }
-                : {}),
-            } as const)
-          : undefined;
-
       saveFeedback.markSaved(operationId);
-      await navigate({
-        to: '/admin/users/$userId',
-        params: { userId: created.user.id },
-        search: invitationSearch,
-        state: (previous) => addStudioCreatedSaveFeedback(previous, 'users', created.user.id),
-      });
+      return created;
     },
-    [navigate, saveFeedback, usersApi]
+    [saveFeedback, usersApi]
   );
 
 export const UserCreatePage = () => {
-  const navigate = useNavigate();
   const usersApi = useUsers();
   const rolesApi = useRoles();
   const groupsApi = useGroups();
   const saveFeedback = useStudioSaveFeedback();
+  const [created, setCreated] =
+    React.useState<Awaited<ReturnType<ReturnType<typeof useUsers>['createUser']>>>();
   const selectableRoles = React.useMemo(
     () => selectAssignableRoles(rolesApi.roles),
     [rolesApi.roles]
@@ -255,7 +237,7 @@ export const UserCreatePage = () => {
   const selectedRoleIds = watch('roleIds');
   const sendPasswordSetupEmail = watch('sendPasswordSetupEmail');
   const isTechnicalAccount = watch('isTechnicalAccount');
-  const saveUser = useCreateUserSave(usersApi, navigate, saveFeedback);
+  const saveUser = useCreateUserSave(usersApi, saveFeedback);
 
   React.useEffect(() => {
     if (isDirty) {
@@ -283,7 +265,22 @@ export const UserCreatePage = () => {
     [selectedRoleIds, setValue]
   );
 
-  const onSubmit = handleSubmit(saveUser, () => saveFeedback.reset());
+  const onSubmit = handleSubmit(
+    async (values) => {
+      if (!created) setCreated(await saveUser(values));
+    },
+    () => saveFeedback.reset()
+  );
+  const invitationSearch =
+    created?.invitation.status === 'failed'
+      ? {
+          invite: 'failed' as const,
+          ...(created.invitation.error?.code ? { inviteCode: created.invitation.error.code } : {}),
+          ...(created.invitation.error?.message
+            ? { inviteMessage: created.invitation.error.message }
+            : {}),
+        }
+      : undefined;
 
   return (
     <section className="space-y-5" aria-busy={saveFeedback.status === 'saving'}>
@@ -299,64 +296,85 @@ export const UserCreatePage = () => {
         </Button>
       </header>
 
-      <Card className="space-y-4 p-4">
-        <form className="grid gap-4" onSubmit={onSubmit} noValidate>
-          <StudioFormSummaryErrors
-            errors={summaryErrors}
-            title={t('account.messages.validationSummary')}
-          />
-          <StudioField {...emailField} label={t('account.fields.email')} required>
-            <Input {...register('email')} type="email" />
-          </StudioField>
-          <StudioFieldGroup columns={2}>
-            <StudioField {...firstNameField} label={t('account.fields.firstName')} required>
-              <Input {...register('firstName')} />
-            </StudioField>
-            <StudioField {...lastNameField} label={t('account.fields.lastName')} required>
-              <Input {...register('lastName')} />
-            </StudioField>
-          </StudioFieldGroup>
-          <UserCreateGroupAssignments
-            selectedGroupIds={selectedGroupIds}
-            groups={selectableGroups}
-            onToggleGroup={toggleGroup}
-          />
-          <UserCreateRoleAssignments
-            selectedRoleIds={selectedRoleIds}
-            roles={selectableRoles}
-            onToggleRole={toggleRole}
-          />
-          <UserCreateAccountOptions
-            sendPasswordSetupEmail={sendPasswordSetupEmail}
-            invitationPurpose={watch('invitationPurpose')}
-            isTechnicalAccount={isTechnicalAccount}
-            onSendPasswordSetupEmailChange={(checked) =>
-              setValue('sendPasswordSetupEmail', checked, { shouldDirty: true })
-            }
-            onInvitationPurposeChange={(purpose) =>
-              setValue('invitationPurpose', purpose, { shouldDirty: true })
-            }
-            onTechnicalAccountChange={(checked) =>
-              setValue('isTechnicalAccount', checked, { shouldDirty: true })
-            }
-          />
-
-          <div className="mt-2 flex justify-end gap-3">
-            <Button asChild type="button" variant="secondary">
-              <Link to="/admin/users">{t('account.actions.cancel')}</Link>
+      {created ? (
+        <StudioNotice
+          tone={invitationSearch ? 'warning' : 'success'}
+          title={t(
+            invitationSearch ? 'admin.users.edit.invitationWarning' : 'account.actions.saved'
+          )}
+          role="status"
+          actions={
+            <Button asChild>
+              <Link
+                to="/admin/users/$userId"
+                params={{ userId: created.user.id }}
+                search={invitationSearch}
+              >
+                {t('account.actions.openDetails')}
+              </Link>
             </Button>
-            <StudioSaveButton
-              type="submit"
-              status={saveFeedback.status}
-              labels={{
-                idle: t('admin.users.actions.create'),
-                saving: t('account.actions.saving'),
-                saved: t('account.actions.saved'),
-              }}
+          }
+        />
+      ) : (
+        <Card className="space-y-4 p-4">
+          <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+            <StudioFormSummaryErrors
+              errors={summaryErrors}
+              title={t('account.messages.validationSummary')}
             />
-          </div>
-        </form>
-      </Card>
+            <StudioField {...emailField} label={t('account.fields.email')} required>
+              <Input {...register('email')} type="email" />
+            </StudioField>
+            <StudioFieldGroup columns={2}>
+              <StudioField {...firstNameField} label={t('account.fields.firstName')} required>
+                <Input {...register('firstName')} />
+              </StudioField>
+              <StudioField {...lastNameField} label={t('account.fields.lastName')} required>
+                <Input {...register('lastName')} />
+              </StudioField>
+            </StudioFieldGroup>
+            <UserCreateGroupAssignments
+              selectedGroupIds={selectedGroupIds}
+              groups={selectableGroups}
+              onToggleGroup={toggleGroup}
+            />
+            <UserCreateRoleAssignments
+              selectedRoleIds={selectedRoleIds}
+              roles={selectableRoles}
+              onToggleRole={toggleRole}
+            />
+            <UserCreateAccountOptions
+              sendPasswordSetupEmail={sendPasswordSetupEmail}
+              invitationPurpose={watch('invitationPurpose')}
+              isTechnicalAccount={isTechnicalAccount}
+              onSendPasswordSetupEmailChange={(checked) =>
+                setValue('sendPasswordSetupEmail', checked, { shouldDirty: true })
+              }
+              onInvitationPurposeChange={(purpose) =>
+                setValue('invitationPurpose', purpose, { shouldDirty: true })
+              }
+              onTechnicalAccountChange={(checked) =>
+                setValue('isTechnicalAccount', checked, { shouldDirty: true })
+              }
+            />
+
+            <div className="mt-2 flex justify-end gap-3">
+              <Button asChild type="button" variant="secondary">
+                <Link to="/admin/users">{t('account.actions.cancel')}</Link>
+              </Button>
+              <StudioSaveButton
+                type="submit"
+                status={saveFeedback.status}
+                labels={{
+                  idle: t('admin.users.actions.create'),
+                  saving: t('account.actions.saving'),
+                  saved: t('account.actions.saved'),
+                }}
+              />
+            </div>
+          </form>
+        </Card>
+      )}
 
       {usersApi.mutationError ? (
         <StudioPersistentFormError

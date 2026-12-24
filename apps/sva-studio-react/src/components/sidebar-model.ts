@@ -11,6 +11,7 @@ export type SidebarLeafItem = {
   readonly section?: 'dataManagement' | 'applications' | 'system';
   readonly moduleId?: string | null;
   readonly search?: (current: Readonly<Record<string, unknown>>) => Record<string, unknown>;
+  readonly matchesSearch?: (search: Readonly<Record<string, unknown>>) => boolean;
   readonly contentType?: string | null;
   readonly activePathPrefixes?: readonly string[];
   readonly appearance?: 'default' | 'primary';

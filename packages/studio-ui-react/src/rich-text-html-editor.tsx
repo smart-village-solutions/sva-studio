@@ -33,11 +33,13 @@ export const RichTextHtmlEditor = ({
   describedBy,
   ariaInvalid = false,
   disabled = false,
+  readOnly = false,
   preserveMarkup = false,
   htmlProfile,
   normalizeHtml,
   className,
 }: RichTextHtmlEditorProps) => {
+  const locked = disabled || readOnly;
   const [mode, setMode] = React.useState<'visual' | 'html'>('visual');
   const sanitizeAndNormalizeHtml = React.useCallback(
     (nextValue: string) =>
@@ -65,7 +67,7 @@ export const RichTextHtmlEditor = ({
   const lastHtmlDraftEmission = React.useRef<string | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
-    editable: !disabled && (!preserveMarkup || (roundTrip?.content === value && roundTrip.safe)),
+    editable: !locked && (!preserveMarkup || (roundTrip?.content === value && roundTrip.safe)),
     extensions: [
       StarterKit.configure({
         heading: {
@@ -92,6 +94,8 @@ export const RichTextHtmlEditor = ({
         id,
         role: 'textbox',
         'aria-multiline': 'true',
+        ...(readOnly && !disabled ? { 'aria-readonly': 'true', tabindex: '0' } : {}),
+        ...(disabled ? { 'aria-disabled': 'true', tabindex: '-1' } : {}),
         ...(ariaInvalid ? { 'aria-invalid': 'true' } : {}),
         ...(labelId ? { 'aria-labelledby': labelId } : {}),
         ...(describedBy ? { 'aria-describedby': describedBy } : {}),
@@ -128,10 +132,10 @@ export const RichTextHtmlEditor = ({
       const safe =
         value === '' ||
         hasSameEditorMarkup(sanitizeAndNormalizeHtml(editor.getHTML()), value, htmlProfile);
-      editor.setEditable(!disabled && safe, false);
+      editor.setEditable(!locked && safe, false);
       setRoundTrip({ content: value, safe });
     }
-  }, [editor, normalizedValue, value, disabled, preserveMarkup, sanitizeAndNormalizeHtml]);
+  }, [editor, normalizedValue, value, locked, preserveMarkup, sanitizeAndNormalizeHtml]);
 
   const protectedSource = preserveMarkup && (roundTrip?.content !== value || !roundTrip.safe);
   const visibleMode = protectedSource ? 'html' : mode;
@@ -176,7 +180,7 @@ export const RichTextHtmlEditor = ({
 
   const showVisualMode = React.useCallback(() => {
     if (!editor || protectedSource) return;
-    if (!preserveMarkup) {
+    if (!preserveMarkup && !locked) {
       const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
       editor.commands.setContent(sanitizedDraft, { emitUpdate: false });
       const normalizedHtml = sanitizeAndNormalizeHtml(editor.getHTML());
@@ -187,6 +191,7 @@ export const RichTextHtmlEditor = ({
     editor,
     htmlDraft,
     onChange,
+    locked,
     preserveMarkup,
     protectedSource,
     sanitizeAndNormalizeHtml,
@@ -212,7 +217,7 @@ export const RichTextHtmlEditor = ({
       <RichTextEditorToolbar
         editor={editor}
         mode={visibleMode}
-        disabled={disabled || protectedSource}
+        disabled={locked || protectedSource}
         visualModeDisabled={protectedSource}
         blockTypeOptions={blockTypeOptions}
         toolbarLabels={toolbarLabels}
@@ -231,7 +236,7 @@ export const RichTextHtmlEditor = ({
           describedBy={describedBy}
           visualUnavailable={protectedSource && roundTrip?.content === value}
           ariaInvalid={ariaInvalid}
-          disabled={disabled}
+          disabled={locked}
           preserveSource={preserveMarkup}
           value={value}
           htmlDraft={preserveMarkup ? value : htmlDraft}

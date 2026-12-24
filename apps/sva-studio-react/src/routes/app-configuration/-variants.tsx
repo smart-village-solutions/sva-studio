@@ -105,6 +105,7 @@ export function VariantActions({
             { name: entry.name, version: entry.version || text('unversioned'), id: entry.id }
           )}
           confirmLabel={text(dialog === 'create' ? 'confirmCreateVariant' : 'confirmDeleteVariant')}
+          confirmVariant={dialog === 'create' ? 'primary' : 'destructive'}
           cancelLabel={text('cancelVariant')}
           onConfirm={() => void confirm()}
           onCancel={() => setDialog(undefined)}

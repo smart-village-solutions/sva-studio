@@ -22,6 +22,7 @@ export const searchReferencesReadAccess = {
 
 export type AccountUiRouteGuardKey =
   | 'changelog'
+  | 'uiPatterns'
   | 'account'
   | 'accountPrivacy'
   | 'accountPrivacyDetail'
@@ -71,6 +72,7 @@ export const accountUiRouteGuardDefinitions: Record<
   AccountUiRouteGuardDefinition
 > = {
   changelog: { kind: 'protected', route: uiRoutePaths.changelog },
+  uiPatterns: { kind: 'protected', route: uiRoutePaths.uiPatterns },
   account: { kind: 'protected', route: uiRoutePaths.account },
   accountPrivacy: { kind: 'protected', route: uiRoutePaths.accountPrivacy },
   accountPrivacyDetail: { kind: 'protected', route: uiRoutePaths.accountPrivacyDetail },

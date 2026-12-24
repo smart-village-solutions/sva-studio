@@ -57,6 +57,7 @@ export const createAccountUiRouteGuard = (
 export const createAccountUiRouteGuards = (diagnostics?: RoutingDiagnosticsHook) =>
   ({
     changelog: createAccountUiRouteGuard('changelog', diagnostics),
+    uiPatterns: createAccountUiRouteGuard('uiPatterns', diagnostics),
     account: createAccountUiRouteGuard('account', diagnostics),
     accountPrivacy: createAccountUiRouteGuard('accountPrivacy', diagnostics),
     accountPrivacyDetail: createAccountUiRouteGuard('accountPrivacyDetail', diagnostics),

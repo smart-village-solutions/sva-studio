@@ -37,7 +37,7 @@ type TourAssignmentsPageProps = {
   readonly unavailable?: boolean;
   readonly message: StatusMessage | null;
   readonly onBack: () => void;
-  readonly onSubmit: (changes: ReadonlyMap<string, boolean>) => void;
+  readonly onSubmit: (changes: ReadonlyMap<string, boolean>) => Promise<boolean>;
 };
 
 export const TourAssignmentsPage = ({
@@ -55,14 +55,15 @@ export const TourAssignmentsPage = ({
   const { filteredLocations, filterProps } = useTourAssignmentLocationFilters(locations, () =>
     setPage(1)
   );
-  const { hasChanges, selectionChanges, selectionProps } = useTourAssignmentSelection({
-    locations,
-    filteredLocations,
-    loading,
-    unavailable,
-    page,
-    setPage,
-  });
+  const { hasChanges, selectionChanges, selectionProps, acknowledgeSelection } =
+    useTourAssignmentSelection({
+      locations,
+      filteredLocations,
+      loading,
+      unavailable,
+      page,
+      setPage,
+    });
   const firstFocus = useRef<HTMLButtonElement>(null);
   const focusedOnEntry = useRef(false);
   useEffect(() => {
@@ -72,6 +73,9 @@ export const TourAssignmentsPage = ({
     }
   }, []);
   const submitDisabled = loading || unavailable || !hasChanges;
+  const saveSelection = async () => {
+    if (await onSubmit(selectionChanges)) acknowledgeSelection(selectionChanges);
+  };
   return (
     <div className="space-y-4">
       <TourAssignmentsPageHeader
@@ -84,7 +88,7 @@ export const TourAssignmentsPage = ({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!submitDisabled && !saving) onSubmit(selectionChanges);
+          if (!submitDisabled && !saving) void saveSelection();
         }}
       >
         <StatusNotice message={message} />
@@ -166,7 +170,9 @@ export const WasteTourDiscardDialog = ({
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (!hasChanges) return false;
-      const nextSearch = normalizeWasteManagementSearchParams(next.search as Record<string, unknown>);
+      const nextSearch = normalizeWasteManagementSearchParams(
+        next.search as Record<string, unknown>
+      );
       return (
         current.pathname !== next.pathname ||
         nextSearch.tab !== 'tours' ||

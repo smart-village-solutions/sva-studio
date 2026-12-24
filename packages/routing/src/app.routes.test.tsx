@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const guardSpies = vi.hoisted(() => ({
   changelog: vi.fn(async () => undefined),
+  uiPatterns: vi.fn(async () => undefined),
   account: vi.fn(async () => undefined),
   accountPrivacy: vi.fn(async () => undefined),
   accountPrivacyDetail: vi.fn(async () => undefined),
@@ -534,6 +535,25 @@ describe('app.routes', () => {
       })
     ).toEqual({
       tab: 'settings',
+    });
+  });
+
+  it('only registers the protected UI patterns route when the host binds it', () => {
+    const rootRoute = { id: 'root' };
+    const findPatterns = (hostBindings: AppRouteBindings) =>
+      getClientRouteFactories({ bindings: hostBindings })
+        .map((factory) => readRouteOptions(factory(rootRoute as never)))
+        .find((route) => route.path === '/ui-patterns');
+
+    expect(findPatterns(bindings)).toBeUndefined();
+    const route = expectDefined(findPatterns({ ...bindings, uiPatterns: () => null }));
+    expect(route.beforeLoad).toBeTypeOf('function');
+    expect(
+      route.validateSearch?.({ example: 'button', state: 'disabled', extra: 'ignored' })
+    ).toEqual({ example: 'button', state: 'disabled' });
+    expect(route.validateSearch?.({ example: ['button'], state: '../disabled' })).toEqual({
+      example: undefined,
+      state: undefined,
     });
   });
 

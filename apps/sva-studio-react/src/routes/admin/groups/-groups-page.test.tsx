@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -131,13 +131,13 @@ describe('GroupsPage', () => {
 
     render(<GroupsPage />);
 
-    expect(screen.getByText('Admins')).toBeTruthy();
+    expect(within(screen.getByRole('table')).getByText('Admins')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Gruppe anlegen' }).getAttribute('href')).toBe(
       '/admin/groups/new'
     );
-    expect(screen.getByRole('link', { name: 'Admins' }).getAttribute('href')).toBe(
-      '/admin/groups/$groupId'
-    );
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: 'Admins' }).getAttribute('href')
+    ).toBe('/admin/groups/$groupId');
     await waitFor(() => expect(loadGroupDetail).toHaveBeenCalledWith('group-1'));
   });
 
@@ -166,8 +166,12 @@ describe('GroupsPage', () => {
     render(<GroupsPage />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Gruppe löschen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Gruppe löschen' }));
+    fireEvent.click(
+      within(screen.getByRole('table')).getByRole('button', { name: 'Gruppe löschen' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Gruppe löschen' })
+    );
 
     expect(refetch).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(deleteGroup).toHaveBeenCalledWith('group-1'));
@@ -226,7 +230,7 @@ describe('GroupsPage', () => {
 
     render(<GroupsPage />);
 
-    expect(screen.getByText('Admins')).toBeTruthy();
+    expect(within(screen.getByRole('table')).getByText('Admins')).toBeTruthy();
     await waitFor(() => expect(loadGroupDetail).toHaveBeenCalledWith('group-1'));
     expect(screen.queryByRole('alert')).toBeNull();
   });

@@ -42,6 +42,10 @@ export const breadcrumbRoutes: ReadonlyArray<
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.changelog') }],
   },
   {
+    pattern: /^\/ui-patterns$/,
+    build: () => [overviewBreadcrumb(), { label: t('uiPatterns.title') }],
+  },
+  {
     pattern: /^\/$/,
     build: () => [{ label: t('shell.sidebar.overview') }],
   },

@@ -171,6 +171,7 @@ export const WasteMasterDataFractionStatusDialog = ({
         value: fractionPendingStatusChange?.fraction.name ?? '',
       })}
       confirmLabel={pt('masterData.fractions.statusDialog.confirm')}
+      confirmVariant={nextActive ? 'primary' : 'destructive'}
       cancelLabel={pt('masterData.fractions.statusDialog.cancel')}
       onCancel={onCancel}
       onConfirm={onConfirm}

@@ -8,7 +8,6 @@ import {
 } from './waste-management.tours.shared.js';
 import type { WasteManagementSearchParams } from './search-params.js';
 import type { WasteManagementSchedulingOverview } from './waste-management.api.js';
-import { toEditTourSearch } from './waste-management.tours-list-view.navigation.js';
 
 type WasteViewModel = {
   readonly lastOutcome: 'create-success' | 'update-success' | null;
@@ -44,31 +43,6 @@ const navigateToToursList = (
     search: { ...search, toursView: 'list', tourId: undefined },
     replace: true,
   });
-};
-
-export const useWasteToursSuccessRedirect = ({
-  controller,
-  navigate,
-  search,
-}: {
-  readonly controller: WasteViewModel;
-  readonly navigate: ReturnType<typeof useNavigate>;
-  readonly search: WasteManagementSearchParams;
-}) => {
-  const latestSearchRef = useLatestRef(search);
-  const createdTourId =
-    search.toursView === 'create' && controller.lastOutcome === 'create-success'
-      ? controller.selectedTour?.id
-      : undefined;
-
-  useEffect(() => {
-    if (!createdTourId) return;
-    void navigate({
-      to: '/plugins/waste-management',
-      search: toEditTourSearch(latestSearchRef.current, createdTourId),
-      replace: true,
-    });
-  }, [createdTourId, latestSearchRef, navigate]);
 };
 
 export const useWasteToursEditRouteHydration = ({

@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import {
   Radio,
   Button,
+  Select,
   StudioPersistentFormError,
   StudioSaveButton,
   type StudioSaveStatus,
@@ -154,9 +155,8 @@ const MeilisearchFields = ({
       </div>
       <div className="grid gap-2">
         <Label htmlFor="meilisearch-environment">{t('interfaces.meilisearch.environment')}</Label>
-        <select
+        <Select
           id="meilisearch-environment"
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           value={draft.config.environment}
           onChange={(event) => {
             const selected = event.currentTarget.value;
@@ -173,7 +173,7 @@ const MeilisearchFields = ({
           <option value="staging">{t('interfaces.meilisearch.staging')}</option>
           <option value="development">{t('interfaces.meilisearch.development')}</option>
           <option value="test">{t('interfaces.meilisearch.test')}</option>
-        </select>
+        </Select>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="meilisearch-municipalities">

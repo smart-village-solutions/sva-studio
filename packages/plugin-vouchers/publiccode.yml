@@ -7,18 +7,27 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Erstellt Gutscheine mit Einlöseort, Vorteil und Kontingent und zeigt registrierte Einlösungen.
-    longDescription: Verwaltet Gutscheine als eigenständige Inhalte mit einem zugeordneten Ort. Redaktion und Firmeninhaber können Überschrift, Einleitung, Beschreibung, Vorteil, Kontingent und Gültigkeit pflegen. Die Übersicht zeigt das verbleibende Kontingent und die registrierten Einlösungen im aktuellen Kalenderzeitraum. Inhaltsänderungen erfordern eine Bestätigung, weil der bestehende Mainserver die Einlösungen aller Gutscheine des Ortes zurücksetzt. Die separate Sichtbarkeitsaktion erhält die Einlösungen. Das optionale Modul verwendet die vorhandenen Rollen und Berechtigungen des SVA Studios.
+    shortDescription: Gutscheine mit Einlöseort, Vorteil und Gültigkeit anlegen und Kontingent sowie
+      Einlösungen im Blick behalten.
+    longDescription: Verknüpfen Sie einen Gutschein mit seinem Einlöseort und legen Sie Vorteil,
+      Gültigkeit und Kontingent fest. Die Übersicht zeigt registrierte Einlösungen und das
+      verbleibende Kontingent. Studio warnt vor Inhaltsänderungen, die Einlösungen am Ort
+      zurücksetzen.
     features:
-      - Gutscheine erstellen und bearbeiten
-      - Registrierte Einlösungen und Kontingent ansehen
+      - Gutscheine und Einlöseorte pflegen
+      - Vorteil, Gültigkeit und Kontingent festlegen
+      - Registrierte Einlösungen einsehen
   en:
     localisedName: Vouchers
-    shortDescription: Creates vouchers with a redemption location, benefit and quota and displays registered redemptions.
-    longDescription: Manages vouchers as independent content associated with one location. Editors and business owners can maintain the title, introduction, description, benefit, quota and validity. The overview displays remaining quota and registered redemptions for the current calendar period. Content changes require confirmation because the existing Mainserver resets redemptions of all vouchers at the location. Separate visibility changes preserve redemptions. This optional module uses existing SVA Studio roles and permissions.
+    shortDescription: Create vouchers with a redemption location, offer and validity period, and track
+      quotas and redemptions.
+    longDescription: Link each voucher to a redemption location and set its offer, validity period and
+      quota. The overview shows registered redemptions and the remaining quota. Studio warns before
+      content changes that reset redemptions at the location.
     features:
-      - Create and edit vouchers
-      - Inspect registered redemptions and quota
+      - Manage vouchers and redemption locations
+      - Set the offer, validity period and quota
+      - View registered redemptions
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

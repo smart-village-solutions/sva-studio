@@ -1,5 +1,7 @@
 export const pluginReadinessInstancesAdminENResources = {
   title: 'Plugin readiness',
+  packageTitle: 'Operational readiness',
+  packageEmpty: 'The readiness status for this package is not available yet.',
   subtitle:
     'Shows the tenant lifecycle and check status for every active plugin with a lifecycle contract.',
   loading: 'Loading plugin status…',

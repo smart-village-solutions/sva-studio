@@ -1027,16 +1027,16 @@ describe('InstanceDetailPage', () => {
 
     expect(
       screen.getAllByText(
-        'Erstellt und veröffentlicht Nachrichten mit Text, Medien, Veröffentlichungszeitpunkt und optionaler Push-Benachrichtigung.'
+        'Nachrichten mit Bildern und Kategorien veröffentlichen, einen Termin planen oder bei sofortiger Veröffentlichung Push senden.'
       ).length
     ).toBeGreaterThan(0);
     expect(
-      screen.getAllByText('Erfasst Veranstaltungen mit Terminen, Veranstaltungsorten, Kontakten, Medien und Veröffentlichungsangaben.')
+      screen.getAllByText('Einzelne und wiederkehrende Veranstaltungen mit Ort, Uhrzeit und Angaben zu Eintritt und Barrierefreiheit erfassen.')
         .length
     ).toBeGreaterThan(0);
     expect(
       screen.getAllByText(
-        'Verwaltet Bilder und Dokumente zentral für Upload, Wiederverwendung in Inhalten und geschützte Auslieferung.'
+        'Bilder und Dokumente hochladen, in mehreren Inhalten verwenden und geschützte Dateien bereitstellen.'
       ).length
     ).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'IAM-Basis neu aufbauen' })).toBeTruthy();

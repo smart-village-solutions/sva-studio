@@ -7,34 +7,26 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Erstellt Umfragen mit Fragen und Zielgebieten; Freitexte können
-      moderiert und Ergebnisse exportiert werden.
-    longDescription: Erstellt Umfragen mit Fragen und Zielgebieten; Freitexte können
-      moderiert und Ergebnisse exportiert werden. Redaktionsteams strukturieren Umfragen
-      mit Fragen und Antwortoptionen. Zielgebiete grenzen die Teilnahme ein.
-      Freitextantworten lassen sich moderieren, während Ergebnisansichten und
-      Exportfunktionen die Auswertung unterstützen. Das Modul ist Teil der modularen
-      SVA-Studio-Plattform für kommunale Redaktions- und Verwaltungsprozesse. Eine
-      Instanz erhält den Fachbereich über ihre Modulzuweisung; Rollen und Berechtigungen
-      steuern die einzelnen Aktionen. Die Modulübersicht zeigt Name, Beschreibung und
-      Aktivierungsstatus, damit Verantwortliche den Zweck des Bereichs vor der Zuweisung
-      erkennen können.
+    shortDescription: Umfragen mit Fragen, Antwortoptionen, Laufzeit und Zielgebiet erstellen und
+      Ergebnisse ansehen oder exportieren.
+    longDescription: Stellen Sie Fragen und Antwortmöglichkeiten zusammen und legen Sie Laufzeit und
+      optional ein Zielgebiet fest. Sehen Sie Ergebnisse und vorhandene Freitextantworten im Studio
+      ein. Die Ergebnisse können Sie für die weitere Auswertung exportieren.
     features:
-      - Umfragen im SVA Studio nutzen
+      - Fragen und Antwortoptionen zusammenstellen
+      - Laufzeit und Zielgebiet festlegen
+      - Ergebnisse ansehen und exportieren
   en:
     localisedName: Surveys
-    shortDescription: Creates surveys with questions and target areas; free text can be
-      moderated and results exported.
-    longDescription: Creates surveys with questions and target areas; free text can be
-      moderated and results exported. This addon belongs to SVA Studio and is described
-      independently from its technical package identifier. The module overview displays
-      its public name, purpose, and current availability so administrators can
-      understand the scope before assigning it to an instance. Access to available
-      modules is still governed by the Studio module assignment and the relevant
-      permissions. The source package carries this metadata with the plugin, so it can
-      move to a separate repository together with the module.
+    shortDescription: Create surveys with questions, answer options, dates and target areas, and view or
+      export the results.
+    longDescription: Write questions and answer options, choose a participation period and optionally
+      set a target area. Review results and submitted free-text responses in Studio. Export the
+      results for further analysis.
     features:
-      - Use Surveys in SVA Studio
+      - Create questions and answer options
+      - Set dates and a target area
+      - View and export results
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

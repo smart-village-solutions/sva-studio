@@ -7,34 +7,25 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Gestaltet Cockpit-Kacheln mit Text, Bildern und Link; Kategorien,
-      Reihenfolge und Veröffentlichung steuern die Anzeige.
-    longDescription: Gestaltet Cockpit-Kacheln mit Text, Bildern und Link; Kategorien,
-      Reihenfolge und Veröffentlichung steuern die Anzeige. Redaktionsteams pflegen
-      Überschrift, Sprache und redaktionellen Inhalt einzelner Kacheln. Bilder und
-      weiterführende Links können ergänzt werden. Sortierung, Kategorisierung und
-      Veröffentlichungsstatus bestimmen die Darstellung im Cockpit. Das Modul ist Teil
-      der modularen SVA-Studio-Plattform für kommunale Redaktions- und
-      Verwaltungsprozesse. Eine Instanz erhält den Fachbereich über ihre Modulzuweisung;
-      Rollen und Berechtigungen steuern die einzelnen Aktionen. Die Modulübersicht zeigt
-      Name, Beschreibung und Aktivierungsstatus, damit Verantwortliche den Zweck des
-      Bereichs vor der Zuweisung erkennen können.
+    shortDescription: Cockpit-Kacheln mit Text, Bildern und Links gestalten und festlegen, wo und in
+      welcher Reihenfolge sie erscheinen.
+    longDescription: Erstellen Sie einzelne Kacheln in der gewünschten Sprache. Ergänzen Sie Text,
+      Bilder und einen Link. Kategorie, Sortierung und Sichtbarkeit bestimmen, wie die Kacheln im
+      Cockpit angezeigt werden.
     features:
-      - Cockpit-Kacheln im SVA Studio nutzen
+      - Kacheltexte, Bilder und Links bearbeiten
+      - Sprache, Kategorie und Reihenfolge festlegen
+      - Sichtbarkeit der Kacheln steuern
   en:
     localisedName: Cockpit Cards
-    shortDescription: Builds cockpit cards with text, images, and a link; categories, order,
-      and publication control their display.
-    longDescription: Builds cockpit cards with text, images, and a link; categories, order,
-      and publication control their display. This addon belongs to SVA Studio and is
-      described independently from its technical package identifier. The module overview
-      displays its public name, purpose, and current availability so administrators can
-      understand the scope before assigning it to an instance. Access to available
-      modules is still governed by the Studio module assignment and the relevant
-      permissions. The source package carries this metadata with the plugin, so it can
-      move to a separate repository together with the module.
+    shortDescription: Build cockpit cards with text, images and links, and choose where and in what
+      order they appear.
+    longDescription: Create individual cards in the desired language and add text, images and a link.
+      Category, sort order and visibility control how the cards appear in the cockpit.
     features:
-      - Use Cockpit Cards in SVA Studio
+      - Edit card text, images and links
+      - Set language, category and order
+      - Control card visibility
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

@@ -1,0 +1,94 @@
+{
+  "prNumber": 2606,
+  "body": "Der Paketkatalog zeigt nur die Status Geplant, Verfügbar und Aktiv. Paketkarten nennen Anbieter und Version, Kurztexte erklären den Nutzen, und die Detailseiten ergänzen Funktionen und Voraussetzungen. Die Betriebsbereitschaft von Mehrsprachigkeit ist in den Einstellungen des Pakets erreichbar.",
+  "plugins": {
+    "app-translations": {
+      "version": "0.0.6",
+      "body": "Die Paketbeschreibung erklärt die Übersetzung, Prüfung und Freigabe fester App-Texte sowie die Voraussetzung für englische Nachrichten."
+    },
+    "assistant": {
+      "version": "0.0.2",
+      "body": "Der Katalog beschreibt den geplanten Assistenten als Hilfe für Fragen direkt im Studio."
+    },
+    "categories": {
+      "version": "0.0.4",
+      "body": "Die Paketbeschreibung erläutert Ober- und Unterkategorien, Inhaltstypen und Aktivstatus."
+    },
+    "cockpit-cards": {
+      "version": "0.0.2",
+      "body": "Die Paketbeschreibung zeigt, wie Text, Bilder, Links und Sortierung die Cockpit-Kacheln gestalten."
+    },
+    "cockpit": {
+      "version": "0.0.2",
+      "body": "Der Katalog beschreibt den direkten Einstieg ins angebundene Cockpit über die Studio-Seitenleiste."
+    },
+    "construction-sites": {
+      "version": "0.0.8",
+      "body": "Die Paketbeschreibung hebt Kartenstandort, Zeitraum, Fahrtrichtung und Verkehrseinschränkungen hervor."
+    },
+    "events": {
+      "version": "0.0.3",
+      "body": "Die Paketbeschreibung nennt Einzeltermine, Wiederholungen, Eintrittspreise und Angaben zur Barrierefreiheit."
+    },
+    "faq": {
+      "version": "0.0.4",
+      "body": "Die Paketbeschreibung erklärt die Pflege von Fragen und Antworten nach Sprache, Reihenfolge und Sichtbarkeit."
+    },
+    "generic-items": {
+      "version": "0.0.3",
+      "body": "Der Katalog beschreibt generische Inhalte als Einträge mit Inhaltstyp, Text, Medien und Kontakten."
+    },
+    "ivcampus": {
+      "version": "0.0.2",
+      "body": "Die Paketbeschreibung nennt den Einstieg aus ivCampus in die Studio-Formulare für Meldungen und Veranstaltungen."
+    },
+    "jobs": {
+      "version": "0.0.7",
+      "body": "Die Paketbeschreibung unterscheidet die Laufzeit einer Stellenanzeige von ihrer öffentlichen Sichtbarkeit."
+    },
+    "news": {
+      "version": "0.0.2",
+      "body": "Der Katalog erklärt geplante Veröffentlichungen und die Möglichkeit einer Push-Nachricht bei sofortiger Veröffentlichung."
+    },
+    "notifications": {
+      "version": "0.0.2",
+      "body": "Der Katalog beschreibt den geplanten Bereich für Meldungen im Studio."
+    },
+    "poi": {
+      "version": "0.0.4",
+      "body": "Die Paketbeschreibung nennt Kartenposition, Adresse, Öffnungszeiten und öffentliche Sichtbarkeit von Orten."
+    },
+    "projects": {
+      "version": "0.0.3",
+      "body": "Der Katalog beschreibt Projekttexte, die sortierbare Bildergalerie und den redaktionellen Projektstatus."
+    },
+    "search": {
+      "version": "0.0.4",
+      "body": "Die Paketbeschreibung erläutert die Suche nach veröffentlichten Inhalten und die Pflege eigener Suchverweise."
+    },
+    "static-pages": {
+      "version": "0.0.8",
+      "body": "Die Paketbeschreibung erklärt öffentliche HTML-Seiten und Varianten für verschiedene App-Versionen."
+    },
+    "surveys": {
+      "version": "0.0.3",
+      "body": "Der Katalog beschreibt die Erstellung von Umfragen, die lesende Anzeige von Freitextantworten und den Ergebnisexport."
+    },
+    "tours": {
+      "version": "0.0.4",
+      "body": "Die Paketbeschreibung nennt das Anlegen und Bearbeiten von Touren, GPX- und KML-Import sowie Hörbeiträge an Stationen."
+    },
+    "vouchers": {
+      "version": "0.0.4",
+      "body": "Der Katalog erklärt Gültigkeit, Kontingent und Einlösungen sowie den Hinweis vor Änderungen, die Einlösungen zurücksetzen."
+    },
+    "waste-management": {
+      "version": "0.0.12",
+      "body": "Die Paketbeschreibung hebt Abfuhrtermine, Feiertagsverschiebungen und die Ausgabe im angeschlossenen Abfallkalender hervor."
+    },
+    "weather": {
+      "version": "0.0.2",
+      "body": "Der Katalog beschreibt die Einstellungen für amtliche Unwetterwarnungen und die Messquelle für die Wassertemperatur."
+    }
+  }
+}

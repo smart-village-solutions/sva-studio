@@ -7,33 +7,24 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Stellt ausgewählte Projekte mit redaktionellen Texten und einer
-      sortierbaren Bildergalerie vor.
-    longDescription: Stellt ausgewählte Projekte mit redaktionellen Texten und einer
-      sortierbaren Bildergalerie vor. Redaktionsteams pflegen Projektangaben,
-      Kurzbeschreibung und ausführliche Texte. Medien können ausgewählt, hochgeladen und
-      in eine gewünschte Reihenfolge gebracht werden. Die Veröffentlichung steuert die
-      Sichtbarkeit der Projektpräsentation. Das Modul ist Teil der modularen
-      SVA-Studio-Plattform für kommunale Redaktions- und Verwaltungsprozesse. Eine
-      Instanz erhält den Fachbereich über ihre Modulzuweisung; Rollen und Berechtigungen
-      steuern die einzelnen Aktionen. Die Modulübersicht zeigt Name, Beschreibung und
-      Aktivierungsstatus, damit Verantwortliche den Zweck des Bereichs vor der Zuweisung
-      erkennen können.
+    shortDescription: Kommunale Projekte mit Kurzbeschreibung, ausführlichem Text und sortierbarer
+      Bildergalerie vorstellen.
+    longDescription: Pflegen Sie für jedes Projekt eine Kurzbeschreibung und ausführliche Informationen.
+      Wählen Sie Bilder aus oder laden Sie neue hoch und legen Sie ihre Reihenfolge fest. Den
+      redaktionellen Fortschritt halten Sie im Projektstatus fest.
     features:
-      - Projekte im SVA Studio nutzen
+      - Projektinformationen und Beschreibungen bearbeiten
+      - Bilder hochladen und in der Galerie sortieren
+      - Redaktionellen Projektstatus pflegen
   en:
     localisedName: Projects
-    shortDescription: Presents selected projects with editorial text and an ordered image gallery.
-    longDescription: Presents selected projects with editorial text and an ordered image
-      gallery. This addon belongs to SVA Studio and is described independently from its
-      technical package identifier. The module overview displays its public name,
-      purpose, and current availability so administrators can understand the scope
-      before assigning it to an instance. Access to available modules is still governed
-      by the Studio module assignment and the relevant permissions. The source package
-      carries this metadata with the plugin, so it can move to a separate repository
-      together with the module.
+    shortDescription: Present municipal projects with a summary, detailed information and a gallery you can reorder.
+    longDescription: Write a summary and provide detailed information for each project. Select or upload
+      images and choose their order. Use the editorial status to track the project’s progress.
     features:
-      - Use Projects in SVA Studio
+      - Edit project details and descriptions
+      - Upload and reorder gallery images
+      - Maintain the editorial project status
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

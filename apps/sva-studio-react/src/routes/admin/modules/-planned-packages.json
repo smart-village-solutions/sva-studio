@@ -4,11 +4,11 @@
     "category": "content",
     "de": {
       "name": "Bilderslider",
-      "description": "Galerien und Bildfolgen zusammenstellen und als Slider in der App anzeigen."
+      "description": "Bilder zu einer Galerie zusammenstellen, ihre Reihenfolge festlegen und sie in der App zum Durchblättern anzeigen."
     },
     "en": {
       "name": "Image slider",
-      "description": "Build galleries and image sequences and display them as sliders in the app."
+      "description": "Arrange images in a gallery, choose their order and let app users swipe through them."
     }
   },
   {
@@ -16,11 +16,11 @@
     "category": "content",
     "de": {
       "name": "Content-Widget",
-      "description": "Freie Inhaltsblöcke aus Text und Medien für flexible redaktionelle Flächen zusammenstellen."
+      "description": "Texte und Medien zu einem eigenen Inhaltsblock kombinieren und diesen auf einer App-Seite platzieren."
     },
     "en": {
       "name": "Content widget",
-      "description": "Combine text and media into flexible editorial blocks."
+      "description": "Combine text and media into a custom content block and place it on an app page."
     }
   },
   {
@@ -28,11 +28,11 @@
     "category": "content",
     "de": {
       "name": "Event-Widget",
-      "description": "Ausgewählte Veranstaltungen als kompakten Teaser auf App-Seiten anzeigen."
+      "description": "Ausgewählte Termine auf einer App-Seite hervorheben und den schnellen Einstieg zur Veranstaltung ermöglichen."
     },
     "en": {
       "name": "Event widget",
-      "description": "Show selected events as compact previews on app pages."
+      "description": "Highlight selected events on an app page and give users quick access to their details."
     }
   },
   {
@@ -40,11 +40,11 @@
     "category": "content",
     "de": {
       "name": "Digitale Anzeigetafel",
-      "description": "Kommunale Informationen auf digitalen Anzeigetafeln ausspielen."
+      "description": "Kommunale Hinweise für digitale Anzeigetafeln aufbereiten und an öffentlichen Standorten zeigen."
     },
     "en": {
       "name": "Digital signage",
-      "description": "Publish municipal information to digital displays."
+      "description": "Prepare municipal notices for digital displays and show them at public locations."
     }
   },
   {
@@ -52,11 +52,11 @@
     "category": "content",
     "de": {
       "name": "Produkte und Dienstleistungen",
-      "description": "Kommunale oder lokale Angebote mit Beschreibung und Kontakthinweisen vorstellen."
+      "description": "Lokale Produkte und Dienstleistungen vorstellen und den Kontakt zum jeweiligen Anbieter ermöglichen."
     },
     "en": {
       "name": "Products and services",
-      "description": "Present local or municipal offers with descriptions and contact details."
+      "description": "Present local products and services and help people contact the provider."
     }
   },
   {
@@ -64,11 +64,11 @@
     "category": "content",
     "de": {
       "name": "Gastro-Angebote",
-      "description": "Restaurants und Cafés mit ihren Angeboten übersichtlich präsentieren."
+      "description": "Gastronomiebetriebe und ihre Angebote in der App vorstellen, damit Gäste etwas Passendes finden."
     },
     "en": {
       "name": "Food and drink",
-      "description": "Present restaurants and cafés together with what they offer."
+      "description": "Show local restaurants, cafés and their offers so visitors can find somewhere that suits them."
     }
   },
   {
@@ -76,11 +76,11 @@
     "category": "app",
     "de": {
       "name": "App-Einstellungen",
-      "description": "Einstellungen und Personalisierungsoptionen der App für ihre Nutzerinnen und Nutzer bereitstellen."
+      "description": "Festlegen, welche Optionen Menschen in den App-Einstellungen zur persönlichen Anpassung vorfinden."
     },
     "en": {
       "name": "App settings",
-      "description": "Give app users access to settings and personalization options."
+      "description": "Choose which options people can use to personalise the app in its settings."
     }
   },
   {
@@ -88,11 +88,11 @@
     "category": "app",
     "de": {
       "name": "Header",
-      "description": "Die Kopfzeile der App mit Informationen, Navigation und geeigneten Aktionen gestalten."
+      "description": "Festlegen, welche Informationen, Navigationsziele und Aktionen oben in der App erscheinen."
     },
     "en": {
       "name": "Header",
-      "description": "Design the app header with information, navigation and actions."
+      "description": "Choose the information, navigation links and actions that appear at the top of the app."
     }
   },
   {
@@ -100,11 +100,11 @@
     "category": "app",
     "de": {
       "name": "Tabbar",
-      "description": "Die untere App-Navigation und ihre zentralen Ziele konfigurieren."
+      "description": "Die wichtigsten Bereiche direkt am unteren Bildschirmrand der App erreichbar machen."
     },
     "en": {
       "name": "Tab bar",
-      "description": "Configure the bottom navigation and its main destinations."
+      "description": "Put the app’s main sections within reach in the navigation bar at the bottom of the screen."
     }
   },
   {
@@ -112,11 +112,11 @@
     "category": "app",
     "de": {
       "name": "Drawer-Navigation",
-      "description": "Das seitliche App-Menü strukturieren und die darin angezeigten Ziele festlegen."
+      "description": "Ziele für das aufklappbare Seitenmenü auswählen und in eine sinnvolle Reihenfolge bringen."
     },
     "en": {
       "name": "Drawer navigation",
-      "description": "Organize the side menu and choose which destinations appear in it."
+      "description": "Choose the destinations in the app’s slide-out menu and arrange them in order."
     }
   },
   {
@@ -124,11 +124,11 @@
     "category": "app",
     "de": {
       "name": "Intro",
-      "description": "Begrüßungsbildschirme und eine geführte Einführung für den ersten App-Start zusammenstellen."
+      "description": "Neue Nutzerinnen und Nutzer beim ersten App-Start mit einer kurzen Einführung begrüßen."
     },
     "en": {
       "name": "Introduction",
-      "description": "Build welcome screens and a guided introduction for the first app launch."
+      "description": "Welcome people with a short introduction when they open the app for the first time."
     }
   },
   {
@@ -136,11 +136,11 @@
     "category": "app",
     "de": {
       "name": "Kachelseiten",
-      "description": "App-Seiten aus Kacheln gestalten und Inhalte oder Funktionen von dort aus verlinken."
+      "description": "App-Seiten aus Kacheln zusammenstellen, über die Inhalte und Funktionen direkt erreichbar sind."
     },
     "en": {
       "name": "Tile pages",
-      "description": "Build app pages with tiles that link to content or features."
+      "description": "Build app pages with tiles that take people directly to content or features."
     }
   },
   {
@@ -148,11 +148,11 @@
     "category": "app",
     "de": {
       "name": "Listenseiten",
-      "description": "Wiederkehrende Inhalte in übersichtlichen Listen auf eigenen App-Seiten darstellen."
+      "description": "Für zusammengehörige Inhalte eine eigene App-Seite in Listenform erstellen."
     },
     "en": {
       "name": "List pages",
-      "description": "Display recurring content in structured lists on dedicated app pages."
+      "description": "Create a dedicated app page that presents related items in a list."
     }
   },
   {
@@ -160,11 +160,11 @@
     "category": "app",
     "de": {
       "name": "Widget-Leiste",
-      "description": "Widgets in einer gemeinsamen Leiste platzieren und ihre Reihenfolge festlegen."
+      "description": "Mehrere kleine Ansichten in einer Leiste zusammenfassen und die Reihenfolge der Widgets bestimmen."
     },
     "en": {
       "name": "Widget bar",
-      "description": "Arrange widgets in a shared bar and choose their order."
+      "description": "Group several compact views in one bar and decide the order of the widgets."
     }
   },
   {
@@ -172,11 +172,11 @@
     "category": "app",
     "de": {
       "name": "Störer",
-      "description": "Zeitlich relevante Hinweise und Banner auf ausgewählten App-Seiten sichtbar machen."
+      "description": "Befristete Hinweise auf ausgewählten App-Seiten als auffälliges Banner zeigen."
     },
     "en": {
       "name": "Announcement banner",
-      "description": "Display time-sensitive notices and banners on selected app pages."
+      "description": "Show time-sensitive notices as prominent banners on selected app pages."
     }
   },
   {
@@ -184,11 +184,11 @@
     "category": "app",
     "de": {
       "name": "Webview",
-      "description": "Externe Webseiten in einer integrierten Ansicht der App öffnen."
+      "description": "Verlinkte Webseiten direkt in der App anzeigen, damit Nutzerinnen und Nutzer dort weiterlesen können."
     },
     "en": {
       "name": "Webview",
-      "description": "Open external websites in an integrated app view."
+      "description": "Display linked websites inside the app so people can continue reading there."
     }
   },
   {
@@ -196,11 +196,11 @@
     "category": "app",
     "de": {
       "name": "Merkliste",
-      "description": "Interessante Inhalte als Favoriten speichern und später wiederfinden."
+      "description": "App-Inhalte als Favoriten speichern und später in einer persönlichen Liste wiederfinden."
     },
     "en": {
       "name": "Bookmarks",
-      "description": "Save interesting content as favorites and find it again later."
+      "description": "Save app content as bookmarks and find it later in a personal list."
     }
   },
   {
@@ -208,23 +208,24 @@
     "category": "services",
     "de": {
       "name": "Mängelmelder (einfach)",
-      "description": "Mängel mit Beschreibung, Standort und Foto erfassen und ihren Bearbeitungsstand verfolgen."
+      "description": "Schäden oder andere Mängel mit Standort, Foto und Beschreibung melden und den Bearbeitungsstand einsehen."
     },
     "en": {
       "name": "Issue reporting",
-      "description": "Report issues with a description, location and photo, and track their status."
+      "description": "Report damage or other local issues with a location, a photo and a description, and check their progress."
     }
   },
   {
     "id": "preview-23",
     "category": "services",
+    "provider": "TSA Public Service GmbH",
     "de": {
       "name": "Mängelmelder (mit Schnittstelle)",
-      "description": "Mängelmeldungen aus der App über eine Open311-Schnittstelle an das zuständige System übergeben."
+      "description": "Mängel aus der App melden und über die Open311-Schnittstelle zur Bearbeitung an das zuständige System weiterleiten."
     },
     "en": {
       "name": "Issue reporting with integration",
-      "description": "Send reports from the app to the responsible system through Open311."
+      "description": "Send issue reports from the app to the responsible case management system through the Open311 interface."
     }
   },
   {
@@ -232,11 +233,11 @@
     "category": "services",
     "de": {
       "name": "Fristenmelder",
-      "description": "Wichtige Fristen und Termine verwalten und mit Erinnerungen darauf aufmerksam machen."
+      "description": "Fristen und Termine festhalten und rechtzeitig auf anstehende Aufgaben hinweisen."
     },
     "en": {
       "name": "Deadline reminders",
-      "description": "Manage important deadlines and dates and send reminders."
+      "description": "Record deadlines and dates and remind people about upcoming tasks in time."
     }
   },
   {
@@ -244,11 +245,11 @@
     "category": "services",
     "de": {
       "name": "Hinweisgebersystem",
-      "description": "Einen Zugang für vertrauliche Hinweise auf mögliche Verstöße bereitstellen."
+      "description": "Einen vertraulichen Meldeweg für Hinweise auf mögliche Verstöße anbieten."
     },
     "en": {
       "name": "Whistleblowing system",
-      "description": "Provide a confidential channel to report suspected violations."
+      "description": "Offer a confidential channel for reporting suspected violations."
     }
   },
   {
@@ -256,11 +257,11 @@
     "category": "services",
     "de": {
       "name": "Rathaus-Info-System (OParl)",
-      "description": "Sitzungen, Gremien und Dokumente aus Ratsinformationssystemen über OParl zugänglich machen."
+      "description": "Rats- und Ausschusssitzungen sowie zugehörige Dokumente über eine OParl-Schnittstelle zugänglich machen."
     },
     "en": {
       "name": "Council information system (OParl)",
-      "description": "Expose meetings, committees and documents from council information systems through OParl."
+      "description": "Provide access to council and committee meetings and their documents through an OParl interface."
     }
   },
   {
@@ -268,11 +269,11 @@
     "category": "services",
     "de": {
       "name": "Kommunales Recht",
-      "description": "Satzungen und weitere kommunale Rechtsdokumente gesammelt zugänglich machen."
+      "description": "Geltende Satzungen und weitere kommunale Rechtsdokumente gesammelt zur Einsicht bereitstellen."
     },
     "en": {
       "name": "Municipal law",
-      "description": "Make bylaws and other municipal legal documents available in one place."
+      "description": "Provide one place to find current bylaws and other municipal legal documents."
     }
   },
   {
@@ -280,11 +281,11 @@
     "category": "services",
     "de": {
       "name": "Zuständigkeitsfinder",
-      "description": "Für Anliegen die zuständige Stelle und passende Kontaktmöglichkeiten finden."
+      "description": "Zu einem konkreten Anliegen die zuständige Stelle und ihre Kontaktmöglichkeiten anzeigen."
     },
     "en": {
       "name": "Department finder",
-      "description": "Find the responsible department and contact options for a concern."
+      "description": "Show which department handles a particular matter and how to contact it."
     }
   },
   {
@@ -292,11 +293,11 @@
     "category": "services",
     "de": {
       "name": "Vorteilssystem",
-      "description": "Teilnahme, Vorteile und Prämien eines kommunalen Bonusprogramms abbilden."
+      "description": "Teilnahme an einem kommunalen Bonusprogramm ermöglichen und verfügbare Vorteile und Prämien anzeigen."
     },
     "en": {
       "name": "Rewards programme",
-      "description": "Manage participation, benefits and rewards for a municipal incentive programme."
+      "description": "Let people take part in a municipal rewards programme and see the benefits and rewards available."
     }
   },
   {
@@ -304,11 +305,11 @@
     "category": "mobility",
     "de": {
       "name": "Baustellen-Widget",
-      "description": "Baustellen und Verkehrsstörungen als kompakten Ausschnitt auf anderen App-Seiten anzeigen."
+      "description": "Ausgewählte Baustellen und Verkehrseinschränkungen kompakt auf einer App-Seite zeigen."
     },
     "en": {
       "name": "Roadworks widget",
-      "description": "Show a compact selection of roadworks and traffic disruptions on other app pages."
+      "description": "Show selected roadworks and traffic restrictions in a compact view on an app page."
     }
   },
   {
@@ -316,11 +317,11 @@
     "category": "mobility",
     "de": {
       "name": "Bikesharing-Angebote",
-      "description": "Fahrradverleih-Angebote mit Stationen und Informationen zur Verfügbarkeit darstellen."
+      "description": "Fahrradverleihstationen finden und Hinweise zu verfügbaren Rädern ansehen."
     },
     "en": {
       "name": "Bike sharing",
-      "description": "Show bike rental services, stations and availability."
+      "description": "Find bike-sharing stations and check information about available bikes."
     }
   },
   {
@@ -328,11 +329,11 @@
     "category": "mobility",
     "de": {
       "name": "Carsharing-Angebote",
-      "description": "Carsharing-Angebote mit Standorten und Informationen zur Verfügbarkeit anzeigen."
+      "description": "Standorte von Carsharing-Angeboten finden und Hinweise zu verfügbaren Fahrzeugen ansehen."
     },
     "en": {
       "name": "Car sharing",
-      "description": "Show car-sharing services, locations and availability."
+      "description": "Find car-sharing locations and check information about available vehicles."
     }
   },
   {
@@ -340,11 +341,11 @@
     "category": "mobility",
     "de": {
       "name": "Karte",
-      "description": "Orte und andere räumliche Inhalte in einer interaktiven Karte darstellen."
+      "description": "Orte und andere Inhalte mit Standortbezug auf einer interaktiven Karte entdecken."
     },
     "en": {
       "name": "Map",
-      "description": "Present places and other geographical content on an interactive map."
+      "description": "Explore places and other location-based content on an interactive map."
     }
   },
   {
@@ -352,11 +353,11 @@
     "category": "mobility",
     "de": {
       "name": "Mitfahr-Börse",
-      "description": "Mitfahrangebote und Gesuche veröffentlichen und passende Fahrten finden."
+      "description": "Mitfahrangebote und Gesuche veröffentlichen und Fahrten für eine geplante Strecke finden."
     },
     "en": {
       "name": "Ride board",
-      "description": "Post ride offers and requests and find a suitable trip."
+      "description": "Post offers and requests for shared rides and find trips along a planned route."
     }
   },
   {
@@ -364,11 +365,11 @@
     "category": "mobility",
     "de": {
       "name": "ÖPNV-Abfahrtszeiten",
-      "description": "Aktuelle Abfahrten des öffentlichen Nahverkehrs für ausgewählte Haltestellen anzeigen."
+      "description": "Für ausgewählte Haltestellen sehen, wann die nächsten Busse oder Bahnen abfahren."
     },
     "en": {
       "name": "Public transport departures",
-      "description": "Show live public transport departures for selected stops."
+      "description": "See the next bus or train departures for selected stops."
     }
   },
   {
@@ -376,11 +377,11 @@
     "category": "mobility",
     "de": {
       "name": "Parken",
-      "description": "Parkmöglichkeiten, Verfügbarkeit und Reservierungsoptionen für die Kommune anzeigen."
+      "description": "Parkmöglichkeiten finden und verfügbare Stellplätze oder Reservierungsangebote der angeschlossenen Dienste anzeigen."
     },
     "en": {
       "name": "Parking",
-      "description": "Show local parking options, availability and reservations."
+      "description": "Find parking and see available spaces or reservation options from connected services."
     }
   },
   {
@@ -388,11 +389,11 @@
     "category": "mobility",
     "de": {
       "name": "Smartes Trampen",
-      "description": "Spontane Mitfahrgelegenheiten organisieren und Begegnungen vor Ort ermöglichen."
+      "description": "Kurzfristig Mitfahrgelegenheiten in der Nähe finden und spontane gemeinsame Fahrten vereinbaren."
     },
     "en": {
       "name": "On-demand rides",
-      "description": "Arrange spontaneous shared rides and connect people nearby."
+      "description": "Find nearby lifts at short notice and arrange a spontaneous shared ride."
     }
   },
   {
@@ -400,11 +401,11 @@
     "category": "mobility",
     "de": {
       "name": "Standortfreigabe",
-      "description": "Den eigenen Standort bei Bedarf für eine gemeinsame Nutzung freigeben."
+      "description": "Den eigenen Standort bei Bedarf mit anderen teilen, etwa um sich leichter zu treffen."
     },
     "en": {
       "name": "Location sharing",
-      "description": "Share your location with others when needed."
+      "description": "Share your location with others when needed, for example to make it easier to meet."
     }
   },
   {
@@ -412,11 +413,11 @@
     "category": "mobility",
     "de": {
       "name": "Wegweiser",
-      "description": "Menschen mit Wegbeschreibungen und Orientierungshinweisen zu ihrem Ziel führen."
+      "description": "Mit Wegbeschreibungen und Orientierungshinweisen zu einem ausgewählten Ziel finden."
     },
     "en": {
       "name": "Directions",
-      "description": "Guide people to their destinations with directions and orientation cues."
+      "description": "Find your way to a chosen destination with directions and orientation cues."
     }
   },
   {
@@ -424,11 +425,11 @@
     "category": "mobility",
     "de": {
       "name": "Augmented Reality",
-      "description": "Digitale Inhalte über die Kameraansicht mit der Umgebung vor Ort verbinden."
+      "description": "Digitale Informationen über die Kameraansicht an passenden Orten in der Umgebung einblenden."
     },
     "en": {
       "name": "Augmented reality",
-      "description": "Connect digital content with the local environment through the camera view."
+      "description": "Use the camera view to see digital information overlaid on relevant places nearby."
     }
   },
   {
@@ -436,11 +437,11 @@
     "category": "participation",
     "de": {
       "name": "Bürgerbeteiligung",
-      "description": "Beteiligungsverfahren mit Abstimmungen, Umfragen und Kommentaren begleiten."
+      "description": "Rückmeldungen zu kommunalen Vorhaben über Abstimmungen, Umfragen und Kommentare sammeln."
     },
     "en": {
       "name": "Community participation",
-      "description": "Support public participation with voting, surveys and comments."
+      "description": "Collect feedback on municipal proposals through votes, surveys and comments."
     }
   },
   {
@@ -448,11 +449,11 @@
     "category": "participation",
     "de": {
       "name": "Direktnachrichten",
-      "description": "Nachrichten zwischen Nutzerinnen und Nutzern innerhalb der App austauschen."
+      "description": "Anderen Nutzerinnen und Nutzern in der App eine direkte Nachricht schreiben und Antworten erhalten."
     },
     "en": {
       "name": "Direct messages",
-      "description": "Exchange messages between app users."
+      "description": "Send messages directly to other app users and receive replies inside the app."
     }
   },
   {
@@ -460,11 +461,11 @@
     "category": "participation",
     "de": {
       "name": "Feedback-Formular",
-      "description": "Feedback zu Inhalten und Funktionen über ein Formular entgegennehmen."
+      "description": "Rückmeldungen zu App-Inhalten und Funktionen über ein Formular sammeln."
     },
     "en": {
       "name": "Feedback form",
-      "description": "Collect feedback about content and features through a form."
+      "description": "Collect feedback on app content and features through a form."
     }
   },
   {
@@ -472,11 +473,11 @@
     "category": "participation",
     "de": {
       "name": "Postfach",
-      "description": "Persönliche Mitteilungen in einem eigenen Postfach bündeln und zugänglich machen."
+      "description": "Persönliche Mitteilungen an einem festen Ort in der App lesen und später wiederfinden."
     },
     "en": {
       "name": "Inbox",
-      "description": "Bring personal notifications together in a dedicated inbox."
+      "description": "Read personal notices in one place in the app and find them again later."
     }
   },
   {
@@ -484,11 +485,11 @@
     "category": "participation",
     "de": {
       "name": "Push-Nachrichten",
-      "description": "Aktuelle Informationen und Erinnerungen als Push-Benachrichtigungen an die App senden."
+      "description": "Aktuelle Hinweise und Erinnerungen als Push-Nachrichten an Geräte mit der App senden."
     },
     "en": {
       "name": "Push notifications",
-      "description": "Send updates and reminders to the app as push notifications."
+      "description": "Send timely notices and reminders as push notifications to devices with the app installed."
     }
   },
   {
@@ -496,11 +497,11 @@
     "category": "participation",
     "de": {
       "name": "Schwarzes Brett",
-      "description": "Anzeigen, Gesuche und Mitteilungen aus der Gemeinschaft auf einer digitalen Pinnwand bündeln."
+      "description": "Anzeigen, Gesuche und Mitteilungen aus der Nachbarschaft auf einem digitalen Schwarzen Brett veröffentlichen."
     },
     "en": {
       "name": "Noticeboard",
-      "description": "Collect community notices, requests and ads on a digital board."
+      "description": "Post local adverts, requests and notices on a community noticeboard."
     }
   },
   {
@@ -508,11 +509,11 @@
     "category": "participation",
     "de": {
       "name": "Social Sharing",
-      "description": "App-Inhalte als Links über soziale Netzwerke und andere Kanäle weitergeben."
+      "description": "Links zu App-Inhalten über Nachrichten, soziale Netzwerke und andere Kanäle teilen."
     },
     "en": {
       "name": "Social sharing",
-      "description": "Share links to app content via social networks and other channels."
+      "description": "Share links to app content through messages, social networks and other channels."
     }
   },
   {
@@ -520,11 +521,11 @@
     "category": "participation",
     "de": {
       "name": "Soziales Netzwerk",
-      "description": "Austausch und Beiträge innerhalb einer lokalen Community ermöglichen."
+      "description": "In einer lokalen Gemeinschaft eigene Beiträge veröffentlichen und sich darüber austauschen."
     },
     "en": {
       "name": "Social network",
-      "description": "Allow members of a local community to exchange posts and discuss them."
+      "description": "Publish posts in a local community and discuss them with other members."
     }
   },
   {
@@ -532,11 +533,11 @@
     "category": "participation",
     "de": {
       "name": "Umfrage-Widget",
-      "description": "Umfragen als Widget auf ausgewählten Seiten in der App einbinden."
+      "description": "Eine Umfrage direkt auf einer passenden App-Seite anzeigen und zur Teilnahme einladen."
     },
     "en": {
       "name": "Survey widget",
-      "description": "Embed surveys as widgets on selected app pages."
+      "description": "Display a survey on a relevant app page and invite people to take part."
     }
   },
   {
@@ -544,11 +545,11 @@
     "category": "participation",
     "de": {
       "name": "Persönliches Profil",
-      "description": "Ein eigenes App-Profil anlegen und persönliche Angaben verwalten."
+      "description": "Ein persönliches Profil in der App anlegen und die eigenen Angaben bei Bedarf aktualisieren."
     },
     "en": {
       "name": "Personal profile",
-      "description": "Create an app profile and manage personal details."
+      "description": "Create a personal profile in the app and update your details when needed."
     }
   },
   {
@@ -556,11 +557,11 @@
     "category": "participation",
     "de": {
       "name": "Chatbot-Integration",
-      "description": "Über einen KI-Chatbot Antworten auf wiederkehrende Fragen zur Kommune geben."
+      "description": "In der App über einen KI-Chatbot Antworten auf wiederkehrende Fragen zur Kommune erhalten."
     },
     "en": {
       "name": "Chatbot integration",
-      "description": "Answer recurring questions about the municipality through an AI chatbot."
+      "description": "Get answers to common questions about the municipality through an AI chatbot in the app."
     }
   },
   {
@@ -568,11 +569,11 @@
     "category": "tools",
     "de": {
       "name": "Dashboard mit Widget-Store",
-      "description": "Dashboards aus auswählbaren Widgets zusammenstellen und relevante Informationen bündeln."
+      "description": "Ein Dashboard aus auswählbaren Widgets zusammenstellen, um wichtige Informationen auf einen Blick zu sehen."
     },
     "en": {
       "name": "Dashboard with widget store",
-      "description": "Build dashboards using a selection of widgets and gather relevant information in one place."
+      "description": "Build a dashboard from a selection of widgets to see important information at a glance."
     }
   },
   {
@@ -580,11 +581,11 @@
     "category": "tools",
     "de": {
       "name": "Datenvisualisierung (Grafana)",
-      "description": "Daten und Kennzahlen über eingebundene Grafana-Dashboards sichtbar machen."
+      "description": "Vorhandene Grafana-Dashboards einbinden, um Kennzahlen und Datenverläufe anzuzeigen."
     },
     "en": {
       "name": "Data visualization (Grafana)",
-      "description": "Show data and key metrics through embedded Grafana dashboards."
+      "description": "Embed existing Grafana dashboards to display metrics and how they change over time."
     }
   },
   {
@@ -592,11 +593,11 @@
     "category": "tools",
     "de": {
       "name": "Sensor-Widget",
-      "description": "Sensorwerte aus lokalen Datenquellen in einem App-Widget darstellen."
+      "description": "Messwerte aus lokalen Datenquellen in einem App-Widget anzeigen."
     },
     "en": {
       "name": "Sensor widget",
-      "description": "Show sensor readings from local data sources in an app widget."
+      "description": "Display measurements from local sensor data sources in an app widget."
     }
   },
   {
@@ -604,11 +605,11 @@
     "category": "tools",
     "de": {
       "name": "Nutzer-Tracking",
-      "description": "Die Nutzung der App datenschutzorientiert auswerten, um beliebte Funktionen zu erkennen."
+      "description": "Mit Einwilligung auswerten, welche App-Bereiche und Funktionen genutzt werden, um Verbesserungen zu priorisieren."
     },
     "en": {
       "name": "Usage analytics",
-      "description": "Evaluate app usage with attention to privacy to identify popular features."
+      "description": "With consent, see which app areas and features people use to help prioritise improvements."
     }
   },
   {
@@ -616,11 +617,11 @@
     "category": "tools",
     "de": {
       "name": "Hilfe und Support",
-      "description": "Dokumentation und Hilfeseiten bündeln und Anfragen über das Ticketsystem ermöglichen."
+      "description": "Anleitungen und Antworten zentral sammeln und bei Bedarf eine Supportanfrage über das Ticketsystem ermöglichen."
     },
     "en": {
       "name": "Help and support",
-      "description": "Collect documentation and help pages and accept requests through the ticket system."
+      "description": "Give people one place to find guides and answers and to submit a support ticket when needed."
     }
   }
 ]

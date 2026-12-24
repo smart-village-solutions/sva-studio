@@ -12,14 +12,23 @@ import { StudioTableSurface } from '../../../components/StudioTableSurface';
 import { Card } from '../../../components/ui/card';
 import { t } from '../../../i18n';
 import {
-  activationLabel,
   filterPackages,
+  getPackageStatus,
+  getPackageStatusFilter,
   packagesMessages,
+  packageStatuses,
   studioPackages,
   type PackageEntry,
+  type PackageStatus,
 } from './-package-model';
 
 const copy = packagesMessages;
+const statusSearch = {
+  planned: { scope: 'planned', activation: undefined },
+  available: { scope: undefined, activation: 'inactive' },
+  active: { scope: undefined, activation: 'assigned' },
+} as const satisfies Record<PackageStatus, Pick<PackageSearch, 'scope' | 'activation'>>;
+
 type CatalogProps = Readonly<{
   search: PackageSearch;
   onSearch: (search: PackageSearch) => void;
@@ -38,55 +47,49 @@ const PackageLink = ({ entry, search }: { entry: PackageEntry; search: PackageSe
   </Link>
 );
 
-const PackageStatus = ({
-  entry,
-  assignedModules,
-}: {
-  entry: PackageEntry;
-  assignedModules?: readonly string[];
-}) => {
-  const status = activationLabel(entry, assignedModules);
-  return (
-    <Badge variant={entry.planned ? 'outline' : 'secondary'}>
-      {status ?? t(`${copy}.${entry.planned ? 'planned' : 'available'}`)}
-    </Badge>
-  );
-};
+const PackageStatusBadge = ({ status }: { status: PackageStatus }) => (
+  <Badge variant={status === 'planned' ? 'outline' : 'secondary'}>{t(`${copy}.${status}`)}</Badge>
+);
 
 const PackageTable = ({
   entries,
   search,
   assignedModules,
-}: Pick<CatalogProps, 'search' | 'assignedModules'> & { entries: readonly PackageEntry[] }) => (
-  <StudioTableSurface tone="background">
-    <table className="w-full border-collapse text-sm">
-      <caption className="sr-only">{t(`${copy}.title`)}</caption>
-      <thead className="bg-muted/30">
-        <tr>
-          {['package', 'category', 'status', ...(search.scope ? [] : ['version'])].map((column) => (
-            <th key={column} scope="col" className="px-3 py-2 text-left font-medium">
-              {t(`${copy}.${column}`)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map((entry) => (
-          <tr key={entry.id} className="border-t border-border align-top">
-            <th scope="row" className="px-3 py-2 text-left">
-              <PackageLink entry={entry} search={search} />
-            </th>
-            <td className="px-3 py-2">{t(`${copy}.categories.${entry.category}`)}</td>
-            <td className="px-3 py-2">
-              <PackageStatus entry={entry} assignedModules={assignedModules} />
-            </td>
-            {!search.scope ? <td className="px-3 py-2">{entry.version}</td> : null}
+}: Pick<CatalogProps, 'search' | 'assignedModules'> & { entries: readonly PackageEntry[] }) => {
+  const showVersion = entries.some((entry) => entry.version);
+  const columns = ['package', 'category', 'status', ...(showVersion ? ['version'] : [])];
+
+  return (
+    <StudioTableSurface tone="background">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">{t(`${copy}.title`)}</caption>
+        <thead className="bg-muted/30">
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col" className="px-3 py-2 text-left font-medium">
+                {t(`${copy}.${column}`)}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
-  </StudioTableSurface>
-);
+        </thead>
+        <tbody>
+          {entries.map((entry) => (
+            <tr key={entry.id} className="border-t border-border align-top">
+              <th scope="row" className="px-3 py-2 text-left">
+                <PackageLink entry={entry} search={search} />
+              </th>
+              <td className="px-3 py-2">{t(`${copy}.categories.${entry.category}`)}</td>
+              <td className="px-3 py-2">
+                <PackageStatusBadge status={getPackageStatus(entry, assignedModules)} />
+              </td>
+              {showVersion ? <td className="px-3 py-2">{entry.version}</td> : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </StudioTableSurface>
+  );
+};
 
 export const PackageCatalog = ({
   search,
@@ -95,6 +98,7 @@ export const PackageCatalog = ({
   instanceControl,
 }: CatalogProps) => {
   const entries = filterPackages(studioPackages(), search, assignedModules);
+  const selectedStatus = getPackageStatusFilter(search);
   const update = (patch: Partial<PackageSearch>) =>
     onSearch(normalizePackageSearch({ ...search, ...patch }));
   return (
@@ -108,23 +112,24 @@ export const PackageCatalog = ({
       <StudioFilterSurface className="space-y-4">
         {instanceControl}
         <div className="flex flex-wrap justify-between gap-3">
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t(`${copy}.availability`)}>
-            <Button
-              type="button"
-              variant={search.scope ? 'secondary' : 'primary'}
-              aria-pressed={!search.scope}
-              onClick={() => update({ scope: undefined })}
-            >
-              {t(`${copy}.available`)}
-            </Button>
-            <Button
-              type="button"
-              variant={search.scope ? 'primary' : 'secondary'}
-              aria-pressed={Boolean(search.scope)}
-              onClick={() => update({ scope: 'planned' })}
-            >
-              {t(`${copy}.planned`)}
-            </Button>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t(`${copy}.status`)}>
+            {packageStatuses.map((status) => (
+              <Button
+                key={status}
+                type="button"
+                variant={selectedStatus === status ? 'primary' : 'secondary'}
+                aria-pressed={selectedStatus === status}
+                onClick={() =>
+                  update(
+                    selectedStatus === status
+                      ? { scope: undefined, activation: undefined }
+                      : statusSearch[status]
+                  )
+                }
+              >
+                {t(`${copy}.${status}`)}
+              </Button>
+            ))}
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t(`${copy}.view`)}>
             <Button
@@ -145,7 +150,7 @@ export const PackageCatalog = ({
             </Button>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-medium">
             {t(`${copy}.search`)}
             <Input
@@ -173,24 +178,6 @@ export const PackageCatalog = ({
               ))}
             </Select>
           </label>
-          {assignedModules && !search.scope ? (
-            <label className="grid gap-1 text-sm font-medium">
-              {t(`${copy}.activation`)}
-              <Select
-                value={search.activation ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  update({
-                    activation: value === 'assigned' || value === 'inactive' ? value : undefined,
-                  });
-                }}
-              >
-                <option value="">{t(`${copy}.allStatuses`)}</option>
-                <option value="assigned">{t(`${copy}.assigned`)}</option>
-                <option value="inactive">{t(`${copy}.inactive`)}</option>
-              </Select>
-            </label>
-          ) : null}
         </div>
       </StudioFilterSurface>
       <p className="text-sm text-muted-foreground" role="status">
@@ -217,14 +204,21 @@ export const PackageCatalog = ({
                         <h3 className="min-w-0">
                           <PackageLink entry={entry} search={search} />
                         </h3>
-                        <PackageStatus entry={entry} assignedModules={assignedModules} />
+                        <PackageStatusBadge status={getPackageStatus(entry, assignedModules)} />
                       </div>
                       <p className="text-sm text-muted-foreground">{entry.description}</p>
-                      {entry.development ? (
-                        <p className="mt-auto text-sm text-muted-foreground">
-                          {t(`${copy}.development`)}
-                        </p>
-                      ) : null}
+                      <dl className="mt-auto space-y-1 border-t border-border pt-3 text-sm text-muted-foreground">
+                        <div className="flex flex-wrap gap-x-2">
+                          <dt>{t(`${copy}.provider`)}</dt>
+                          <dd className="font-medium text-foreground">{entry.provider}</dd>
+                        </div>
+                        {entry.version ? (
+                          <div className="flex flex-wrap gap-x-2">
+                            <dt>{t(`${copy}.version`)}</dt>
+                            <dd className="font-medium text-foreground">{entry.version}</dd>
+                          </div>
+                        ) : null}
+                      </dl>
                     </Card>
                   </li>
                 ))}

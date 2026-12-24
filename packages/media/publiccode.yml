@@ -7,34 +7,23 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Verwaltet Bilder und Dokumente zentral für Upload, Wiederverwendung in
-      Inhalten und geschützte Auslieferung.
-    longDescription: Verwaltet Bilder und Dokumente zentral für Upload, Wiederverwendung in
-      Inhalten und geschützte Auslieferung. Redaktionsteams laden Dateien in die
-      zentrale Mediathek hoch und nutzen sie in verschiedenen Inhalten. Referenzen
-      verbinden Medien mit redaktionellen Einträgen. Berechtigungen und geschützte
-      Auslieferung steuern den Zugriff auf nicht öffentliche Dateien. Das Modul ist Teil
-      der modularen SVA-Studio-Plattform für kommunale Redaktions- und
-      Verwaltungsprozesse. Eine Instanz erhält den Fachbereich über ihre Modulzuweisung;
-      Rollen und Berechtigungen steuern die einzelnen Aktionen. Die Modulübersicht zeigt
-      Name, Beschreibung und Aktivierungsstatus, damit Verantwortliche den Zweck des
-      Bereichs vor der Zuweisung erkennen können.
+    shortDescription: Bilder und Dokumente hochladen, in mehreren Inhalten verwenden und geschützte
+      Dateien bereitstellen.
+    longDescription: Die Mediathek bündelt Bilder und Dokumente für die Redaktion. Laden Sie Dateien
+      einmal hoch und wählen Sie sie bei Bedarf in weiteren Inhalten aus. Geschützte Dateien bleiben
+      Personen mit passender Berechtigung vorbehalten.
     features:
-      - Mediathek im SVA Studio nutzen
+      - Bilder und Dokumente hochladen und wiederverwenden
+      - Geschützte Dateien bereitstellen
   en:
     localisedName: Media Library
-    shortDescription: Manages images and documents centrally for upload, reuse in content,
-      and protected delivery.
-    longDescription: Manages images and documents centrally for upload, reuse in content,
-      and protected delivery. This addon belongs to SVA Studio and is described
-      independently from its technical package identifier. The module overview displays
-      its public name, purpose, and current availability so administrators can
-      understand the scope before assigning it to an instance. Access to available
-      modules is still governed by the Studio module assignment and the relevant
-      permissions. The source package carries this metadata with the plugin, so it can
-      move to a separate repository together with the module.
+    shortDescription: Upload images and documents, reuse them across content, and provide restricted access to files.
+    longDescription: The media library gives editors one place to manage images and documents. Upload
+      files once and select them again in other content. Restricted files remain available to people
+      with the appropriate permission.
     features:
-      - Use Media Library in SVA Studio
+      - Upload and reuse images and documents
+      - Provide restricted access to files
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

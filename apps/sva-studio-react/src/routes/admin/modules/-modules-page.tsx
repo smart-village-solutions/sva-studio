@@ -6,55 +6,33 @@ import { Card } from '../../../components/ui/card';
 import { usePluginTenantReadiness } from '../../../hooks/use-plugin-tenant-readiness';
 import { useInstances } from '../../../hooks/use-instances';
 import { t } from '../../../i18n';
-import { hasInterfacesAccess, hasSystemAdminRole } from '../../../lib/iam-admin-access';
 import { studioModuleIamContracts } from '../../../lib/plugins';
 import { useEffectiveAuth } from '../../../providers/effective-access-provider';
-import { PluginReadinessCard } from '../instances/-instance-plugin-readiness-card';
 import { InstanceModulesWorkspace } from './-instance-modules-workspace';
 import { PackageCatalog } from './-package-catalog';
 
-const TenantModulesPage = ({
+const UnavailableTenantPackages = ({
   assignedModules,
-  translationReadinessInstanceId,
-  allowReactivation,
 }: {
   readonly assignedModules: readonly string[];
-  readonly translationReadinessInstanceId: string;
-  readonly allowReactivation: boolean;
 }) => {
-  const pluginReadiness = usePluginTenantReadiness(translationReadinessInstanceId);
-  const assignedModuleIds = new Set(assignedModules);
   const availableModuleIds = new Set(studioModuleIamContracts.map((module) => module.moduleId));
-  const unavailableModuleIds = [...assignedModuleIds].filter(
+  const unavailableModuleIds = [...new Set(assignedModules)].filter(
     (moduleId) => !availableModuleIds.has(moduleId)
   );
+  if (!unavailableModuleIds.length) return null;
 
   return (
-    <section className="space-y-5">
-      {unavailableModuleIds.length ? (
-        <Card className="space-y-2 p-4">
-          <h2 className="font-semibold">
-            {t('admin.instances.instanceModules.detail.status.unavailable')}
-          </h2>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {unavailableModuleIds.map((moduleId) => (
-              <li key={moduleId}>{moduleId}</li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-      {translationReadinessInstanceId &&
-      (pluginReadiness.items.length > 0 || pluginReadiness.error) ? (
-        <PluginReadinessCard
-          plugins={pluginReadiness.items}
-          isLoading={pluginReadiness.isLoading}
-          activeAction={pluginReadiness.activeAction}
-          error={pluginReadiness.error}
-          onRepair={pluginReadiness.startRepair}
-          allowReactivation={allowReactivation}
-        />
-      ) : null}
-    </section>
+    <Card className="space-y-2 p-4">
+      <h2 className="font-semibold">
+        {t('admin.instances.instanceModules.detail.status.unavailable')}
+      </h2>
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        {unavailableModuleIds.map((moduleId) => (
+          <li key={moduleId}>{moduleId}</li>
+        ))}
+      </ul>
+    </Card>
   );
 };
 
@@ -169,11 +147,7 @@ export const ModulesPage = ({ search, onSearch }: ModulesPageProps) => {
         onSearch={onSearch}
         assignedModules={user.assignedModules ?? []}
       />
-      <TenantModulesPage
-        assignedModules={user.assignedModules ?? []}
-        translationReadinessInstanceId={hasInterfacesAccess(user) ? user.instanceId : ''}
-        allowReactivation={hasSystemAdminRole(user)}
-      />
+      <UnavailableTenantPackages assignedModules={user.assignedModules ?? []} />
     </div>
   ) : (
     <AdminModulesPage search={search} onSearch={onSearch} />

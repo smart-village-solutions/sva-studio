@@ -1,7 +1,7 @@
 import {
-  Badge,
   StudioDetailTabs,
   StudioPageTitle,
+  useStudioTableQuery,
   type StudioDetailTab,
 } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
@@ -9,24 +9,34 @@ import type { PackageSearch, PackageTab } from '@sva/routing/route-search';
 
 import NotFound from '../../../components/NotFound';
 import { Card } from '../../../components/ui/card';
+import { usePluginTenantReadiness } from '../../../hooks/use-plugin-tenant-readiness';
 import { t } from '../../../i18n';
+import {
+  hasInterfacesAccess,
+  hasPlatformInstanceAdminAccess,
+  hasSystemAdminRole,
+} from '../../../lib/iam-admin-access';
+import { getInstance } from '../../../lib/iam-api';
 import { studioPlugins } from '../../../lib/plugins';
 import { useEffectiveAccess, useEffectiveAuth } from '../../../providers/effective-access-provider';
+import { PluginReadinessCard } from '../instances/-instance-plugin-readiness-card';
 import {
-  activationLabel,
+  getPackageStatus,
   packagesMessages,
   studioPackages,
   type PackageEntry,
+  type PackageStatus,
 } from './-package-model';
 import { PackageVersions } from './-package-versions';
 import { SearchReferencesSettings } from './-search-references-settings';
 
 const copy = packagesMessages;
+const translationsPackageId = 'app-translations';
 const publisherUrl = 'https://smart-village.app/smart-village-solutions/';
 const searchGuide =
   'https://github.com/smart-village-solutions/sva-studio/blob/main/docs/development/runbook-sva-mainserver.md#suchplugin-einrichten';
 
-const PackageOverview = ({ entry, activation }: { entry: PackageEntry; activation?: string }) => (
+const PackageOverview = ({ entry, status }: { entry: PackageEntry; status?: PackageStatus }) => (
   <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
     <Card className="min-w-0 space-y-4 p-4">
       <section className="space-y-2" aria-labelledby="package-purpose">
@@ -66,22 +76,12 @@ const PackageOverview = ({ entry, activation }: { entry: PackageEntry; activatio
       ) : null}
     </Card>
     <Card className="min-w-0 space-y-3 p-4">
-      <h3 className="font-semibold">{t(`${copy}.availability`)}</h3>
+      <h3 className="font-semibold">{t(`${copy}.details`)}</h3>
       <dl className="space-y-3 text-sm">
-        <div>
-          <dt className="font-medium">{t(`${copy}.status`)}</dt>
-          <dd>{entry.planned ? t(`${copy}.planned`) : t(`${copy}.available`)}</dd>
-        </div>
-        {entry.development ? (
+        {status ? (
           <div>
-            <dt className="font-medium">{t(`${copy}.productStatus`)}</dt>
-            <dd>{t(`${copy}.development`)}</dd>
-          </div>
-        ) : null}
-        {activation ? (
-          <div>
-            <dt className="font-medium">{t(`${copy}.activation`)}</dt>
-            <dd>{activation}</dd>
+            <dt className="font-medium">{t(`${copy}.status`)}</dt>
+            <dd>{t(`${copy}.${status}`)}</dd>
           </div>
         ) : null}
         {entry.version ? (
@@ -112,7 +112,7 @@ const PackageOverview = ({ entry, activation }: { entry: PackageEntry; activatio
               <dt className="font-medium">{t(`${copy}.publisher`)}</dt>
               <dd>
                 <a className="break-words text-primary underline" href={publisherUrl}>
-                  Smart Village Solutions SVS GmbH
+                  {entry.provider}
                 </a>
               </dd>
               <dd>
@@ -138,11 +138,39 @@ const PackageOverview = ({ entry, activation }: { entry: PackageEntry; activatio
               </dd>
             </div>
           </>
-        ) : null}
+        ) : (
+          <div>
+            <dt className="font-medium">{t(`${copy}.provider`)}</dt>
+            <dd>{entry.provider}</dd>
+          </div>
+        )}
       </dl>
     </Card>
   </div>
 );
+
+const TranslationPackageReadiness = ({
+  instanceId,
+  packageName,
+  allowReactivation,
+}: {
+  instanceId: string;
+  packageName: string;
+  allowReactivation: boolean;
+}) => {
+  const readiness = usePluginTenantReadiness(instanceId);
+  return (
+    <PluginReadinessCard
+      packageName={packageName}
+      plugins={readiness.items.filter((item) => item.pluginId === translationsPackageId)}
+      isLoading={readiness.isLoading}
+      activeAction={readiness.activeAction}
+      error={readiness.error}
+      onRepair={readiness.startRepair}
+      allowReactivation={allowReactivation}
+    />
+  );
+};
 
 export const PackageDetail = ({
   packageId,
@@ -158,6 +186,16 @@ export const PackageDetail = ({
   const { user } = useEffectiveAuth();
   const access = useEffectiveAccess();
   const entry = studioPackages().find((item) => item.id === packageId);
+  const selectedInstanceId =
+    !user?.instanceId && hasPlatformInstanceAdminAccess(user) ? search.instance : undefined;
+  const readsInstanceAssignment = Boolean(
+    selectedInstanceId && entry?.assignable && !entry.planned
+  );
+  const selectedInstance = useStudioTableQuery(
+    ['iam-instance-detail', selectedInstanceId],
+    () => getInstance(encodeURIComponent(selectedInstanceId ?? '')),
+    readsInstanceAssignment
+  ).data?.data;
   if (!entry) return <NotFound />;
 
   const plugin = studioPlugins.find((plugin) => plugin.id === packageId);
@@ -169,19 +207,24 @@ export const PackageDetail = ({
     (action) => action.id === 'search.references.manage'
   )?.accessRequirement;
   const assigned = Boolean(user?.instanceId && user.assignedModules?.includes(packageId));
+  const translationInstanceId =
+    packageId === translationsPackageId && hasInterfacesAccess(user) ? user?.instanceId : undefined;
   const canRead = assigned && readSettings && access.decide(readSettings).status === 'allowed';
   const canManage = Boolean(
     assigned && manageSettings && access.decide(manageSettings).status === 'allowed'
   );
-  const activation = activationLabel(
-    entry,
-    user?.instanceId ? (user.assignedModules ?? []) : undefined
-  );
+  const assignedModules = user?.instanceId
+    ? user.assignedModules
+    : selectedInstance?.assignedModules;
+  const status =
+    readsInstanceAssignment && selectedInstance?.instanceId !== selectedInstanceId
+      ? undefined
+      : getPackageStatus(entry, assignedModules);
   const tabs: StudioDetailTab<PackageTab>[] = [
     {
       id: 'overview',
       label: t(`${copy}.overview`),
-      panel: <PackageOverview entry={entry} activation={activation} />,
+      panel: <PackageOverview entry={entry} status={status} />,
     },
   ];
   if (canRead) {
@@ -189,6 +232,20 @@ export const PackageDetail = ({
       id: 'settings',
       label: t(`${copy}.settings`),
       panel: <SearchReferencesSettings key={user?.instanceId} canManage={canManage} />,
+    });
+  } else if (translationInstanceId) {
+    tabs.push({
+      id: 'settings',
+      label: t(`${copy}.settings`),
+      panel:
+        tab === 'settings' ? (
+          <TranslationPackageReadiness
+            key={translationInstanceId}
+            instanceId={translationInstanceId}
+            packageName={entry.name}
+            allowReactivation={hasSystemAdminRole(user)}
+          />
+        ) : null,
     });
   } else if (
     assigned &&
@@ -226,10 +283,7 @@ export const PackageDetail = ({
   return (
     <section className="space-y-5">
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <StudioPageTitle withAccessory>{entry.name}</StudioPageTitle>
-          {entry.planned ? <Badge variant="outline">{t(`${copy}.planned`)}</Badge> : null}
-        </div>
+        <StudioPageTitle withAccessory>{entry.name}</StudioPageTitle>
         <p className="max-w-prose text-sm text-muted-foreground">
           {t(`${copy}.categories.${entry.category}`)}
         </p>

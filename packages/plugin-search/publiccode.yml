@@ -7,40 +7,26 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Mainserver-Inhalte im Studio suchen und eigene Suchverweise für häufige Anliegen hinterlegen.
-    longDescription: >-
-      Das optionale Suchmodul ergänzt die Kopfzeile des SVA Studios um einen gemeinsamen
-      Sucheinstieg und eine eigene Ergebnisseite. Es verwendet vorhandene Meilisearch-Indizes
-      für sichtbare Mainserver-Inhalte. Studio prüft jeden Treffer serverseitig mit den
-      bestehenden Ressourcenrechten des Benutzers und seiner aktiven Organisation.
-      Suchbegriff und Filter bleiben über die URL wiederherstellbar. Die Anzeige unterscheidet
-      zugängliche Ergebnisse, aggregierte Berechtigungsablehnungen und unvollständige Prüfungen.
-      Titel, Vorschauen und Filteroptionen ausgeschlossener Inhalte werden nicht ausgegeben.
-      Studio-Betreiber können Suchbegriffe mit einer Kurzbeschreibung und einem Link verbinden.
-      Veröffentlichte Verweise erscheinen bei passenden Suchen in der regulären Trefferliste.
+    shortDescription: Veröffentlichte Nachrichten, Veranstaltungen und Orte im Studio suchen und
+      passende Links für häufige Anliegen hinterlegen.
+    longDescription: Die Suche in der Kopfzeile findet veröffentlichte Inhalte, auf die Sie in Ihrer
+      Organisation Zugriff haben. Filtern Sie Treffer etwa nach Inhaltstyp oder Kategorie. In den
+      Paketeinstellungen können Sie Suchbegriffe mit einer Kurzbeschreibung und einem Link
+      verbinden. Veröffentlichte Verweise erscheinen bei passenden Suchanfragen.
     features:
-      - Sucheinstieg in der Kopfzeile und eigene Ergebnisseite
-      - Kombinierbare Filter für Inhaltstyp, Kategorie und Datenanbieter
-      - Serverseitige Ressourcenprüfung und vollständigkeitsabhängige Trefferzahlen
-      - Eigene Suchverweise für häufige Anliegen
+      - Veröffentlichte Inhalte im Studio durchsuchen
+      - Treffer nach Inhaltstyp, Kategorie und Datenanbieter filtern
+      - Eigene Suchverweise hinterlegen und veröffentlichen
   en:
     localisedName: Search
-    shortDescription: Search Mainserver content in Studio and curate links for common topics.
-    longDescription: >-
-      The optional search module adds a shared search entry to the SVA Studio header and
-      provides a dedicated results page. It uses existing Meilisearch indexes for visible
-      Mainserver content. Studio checks each result on the server using existing resource
-      permissions for the user and the active organization. Search terms and filters can
-      be restored from the URL. The interface distinguishes accessible results, aggregate
-      permission denials and incomplete checks. Titles, previews and filter options from
-      excluded content are never returned. Studio operators can associate keywords with a
-      short description and a link. Published references appear in the regular result list.
+    shortDescription: Find published news, events and places in Studio and add relevant links for common topics.
+    longDescription: Search from the header to find published content you can access in your
+      organisation. Narrow the results by content type or category. In the package settings, connect
+      search terms with a short description and a link. Published links appear in matching searches.
     features:
-      - Header entry and dedicated results page
-      - Combined content type, category and data provider filters
-      - Server-side resource checks and completeness-aware result counts
-      - Curated search references for common topics
-
+      - Search published content in Studio
+      - Filter by content type, category and data provider
+      - Add and publish links for common searches
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

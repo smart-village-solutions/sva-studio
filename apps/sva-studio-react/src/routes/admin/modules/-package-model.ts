@@ -15,12 +15,14 @@ import {
 import { resolveModuleDescription, resolveModuleName } from './-module-description';
 import plannedPackageData from './-planned-packages.json';
 
+const studioPackageProvider = 'Smart Village Solutions SVS GmbH';
 const localizedPreview = z.object({ name: z.string().min(1), description: z.string().min(1) });
 const plannedPackages = z
   .array(
     z.object({
       id: z.string().regex(/^preview-[a-z0-9-]+$/u),
       category: z.enum(packageCategories),
+      provider: z.string().trim().min(1).optional(),
       de: localizedPreview,
       en: localizedPreview,
     })
@@ -61,8 +63,8 @@ export type PackageEntry = Readonly<{
   description: string;
   detail: string;
   category: PackageCategory;
-  planned?: true;
-  development?: boolean;
+  provider: string;
+  planned?: boolean;
   version?: string;
   assignable?: boolean;
   features?: readonly string[];
@@ -71,26 +73,24 @@ export type PackageEntry = Readonly<{
 }>;
 
 export const packagesMessages = 'admin.instances.instanceModules.packages' as const;
+export const packageStatuses = ['planned', 'available', 'active'] as const;
+export type PackageStatus = (typeof packageStatuses)[number];
 
 export const studioPackages = (): readonly PackageEntry[] => {
   const locale = getActiveLocale() === 'en' ? 'en' : 'de';
-  const segmenter =
-    typeof Intl.Segmenter === 'function'
-      ? new Intl.Segmenter(locale, { granularity: 'sentence' })
-      : undefined;
   const curatedOrder = new Map(Object.keys(categories).map((id, index) => [id, index]));
   const installed: PackageEntry[] = [
     ...studioPluginCatalog.map(({ pluginId, manifest }) => ({
       id: pluginId,
       version: manifest.version,
-      development: manifest.status === 'in-development',
+      planned: manifest.status === 'in-development',
     })),
     ...studioHostModuleIamContracts.map(({ moduleId }) => ({
       id: moduleId,
       version: undefined,
-      development: undefined,
+      planned: false,
     })),
-  ].map(({ id, version, development }) => {
+  ].map(({ id, version, planned }) => {
     const contract = studioModuleIamContracts.find((module) => module.moduleId === id);
     const description = resolveModuleDescription(id, contract?.descriptionKey);
     const metadata = modulePublicCode[id];
@@ -98,19 +98,11 @@ export const studioPackages = (): readonly PackageEntry[] => {
     return {
       id,
       version,
-      development,
+      planned,
+      provider: studioPackageProvider,
       name: resolveModuleName(id),
       category: categories[id] ?? 'tools',
-      description:
-        id === 'search'
-          ? t(`${packagesMessages}.searchSummary`)
-          : segmenter && localized?.longDescription?.startsWith(description)
-            ? [...segmenter.segment(localized.longDescription)]
-                .slice(0, 2)
-                .map(({ segment }) => segment)
-                .join('')
-                .trim()
-            : description,
+      description,
       detail: localized?.longDescription || description,
       features: localized?.features,
       license: metadata?.license,
@@ -128,17 +120,36 @@ export const studioPackages = (): readonly PackageEntry[] => {
       id: 'iam',
       name: t(`${packagesMessages}.iamName`),
       category: 'tools',
+      provider: studioPackageProvider,
       description: t(`${packagesMessages}.iamDescription`),
       detail: t(`${packagesMessages}.iamDescription`),
     },
-    ...plannedPackages.map(({ id, category, [locale]: copy }) => ({
+    ...plannedPackages.map(({ id, category, provider, [locale]: copy }) => ({
       id,
       category,
+      provider: provider ?? studioPackageProvider,
       ...copy,
       detail: copy.description,
-      planned: true as const,
+      planned: true,
     })),
   ];
+};
+
+export const getPackageStatus = (
+  entry: PackageEntry,
+  assignedModules?: readonly string[]
+): PackageStatus => {
+  if (entry.planned) return 'planned';
+  const builtIn = !entry.assignable && !entry.version;
+  const assigned = entry.assignable && assignedModules?.includes(entry.id);
+  return builtIn || assigned ? 'active' : 'available';
+};
+
+export const getPackageStatusFilter = (search: PackageSearch): PackageStatus | undefined => {
+  if (search.scope === 'planned') return 'planned';
+  if (search.activation === 'assigned') return 'active';
+  if (search.activation === 'inactive') return 'available';
+  return undefined;
 };
 
 export const filterPackages = (
@@ -148,25 +159,16 @@ export const filterPackages = (
 ) => {
   const locale = getActiveLocale();
   const query = search.q?.trim().toLocaleLowerCase(locale);
-  const assigned = new Set(assignedModules);
-  const matches = entries.filter(
-    (entry) =>
-      Boolean(entry.planned) === (search.scope === 'planned') &&
+  const statusFilter = getPackageStatusFilter(search);
+  const matches = entries.filter((entry) => {
+    const status = getPackageStatus(entry, assignedModules);
+    return (
+      (statusFilter ? status === statusFilter : status !== 'planned') &&
       (!search.category || entry.category === search.category) &&
-      (!query || `${entry.name} ${entry.description}`.toLocaleLowerCase(locale).includes(query)) &&
-      (!search.activation ||
-        (assignedModules &&
-          entry.assignable &&
-          assigned.has(entry.id) === (search.activation === 'assigned')))
-  );
+      (!query || `${entry.name} ${entry.description}`.toLocaleLowerCase(locale).includes(query))
+    );
+  });
   return search.view === 'table'
     ? matches.sort((left, right) => left.name.localeCompare(right.name, locale))
     : matches;
-};
-
-export const activationLabel = (entry: PackageEntry, assignedModules?: readonly string[]) => {
-  if (entry.planned) return undefined;
-  if (!entry.assignable) return entry.version ? undefined : t(`${packagesMessages}.builtIn`);
-  if (!assignedModules) return undefined;
-  return t(`${packagesMessages}.${assignedModules.includes(entry.id) ? 'assigned' : 'inactive'}`);
 };

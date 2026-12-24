@@ -7,21 +7,21 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Redaktionelle Aufgaben im SVA Studio direkt aus einem ivCampus-Teamraum öffnen.
-    longDescription: >-
-      Das Modul stellt eine Kachel für ivCampus bereit. Redaktionsmitglieder öffnen aus ihrem
-      Teamraum die bestehenden Studio-Formulare für eine neue Meldung oder Veranstaltung.
-      Die Widget-Adresse für die Einreichung bei ivCampus ist in der Modulübersicht erreichbar.
+    shortDescription: Aus einem ivCampus-Teamraum direkt die Studio-Formulare für neue Meldungen und
+      Veranstaltungen öffnen.
+    longDescription: Die ivCampus-Kachel führt Redaktionsteams direkt zu den Studio-Formularen für neue
+      Meldungen oder Veranstaltungen. Die Widget-Adresse zur Einrichtung in ivCampus steht in der
+      Modulübersicht.
     features:
-      - Direkter Einstieg in die Studio-Redaktion
+      - Redaktionsformulare aus ivCampus öffnen
+      - Widget-Adresse zur Einrichtung in ivCampus finden
   en:
-    shortDescription: Open editorial tasks in SVA Studio directly from an ivCampus team room.
-    longDescription: >-
-      The module provides a widget for ivCampus. Editors can open the existing Studio forms
-      for a new news item or event from their team room. The module overview provides the
-      widget address for submission to ivCampus.
+    shortDescription: Open Studio forms for new news articles and events directly from an ivCampus team room.
+    longDescription: The ivCampus tile takes editors directly to Studio forms for new news articles or
+      events. The module overview provides the widget address for setting up the tile in ivCampus.
     features:
-      - Direct access to Studio editorial tasks
+      - Open Studio editing forms from ivCampus
+      - Find the widget address for setup in ivCampus
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

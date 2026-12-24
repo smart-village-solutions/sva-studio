@@ -1,6 +1,7 @@
 export const hostDEResources = {
   app: {
-    description: 'Schaltet die redaktionelle Pflege von App-Texten für die Instanz frei.',
+    description:
+      'Deutsche App-Texte wie Beschriftungen und Hinweise für die eigene Kommune bearbeiten.',
   },
   media: {
     description:

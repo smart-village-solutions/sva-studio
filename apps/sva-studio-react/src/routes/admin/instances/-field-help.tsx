@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { IconHelpCircle as CircleHelp } from '@tabler/icons-react';
+import { Button } from '@sva/studio-ui-react';
 
-import { cn } from '@/lib/utils';
 import { t } from '../../../i18n';
 import type { InstanceFieldHelpKey } from './-instances-shared-types';
 
@@ -229,20 +229,19 @@ export const FieldHelp = ({ title, what, value, source, impact, defaultHint }: F
 
   return (
     <div ref={containerRef} className="relative inline-flex items-center">
-      <button
+      <Button
         ref={buttonRef}
         type="button"
-        className={cn(
-          'inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-          open ? 'bg-accent text-accent-foreground' : 'bg-background'
-        )}
+        variant="tertiary"
+        size="icon"
+        tooltip={open ? undefined : title}
         aria-label={title}
         aria-expanded={open}
         aria-describedby={open ? popoverId : undefined}
         onClick={() => setOpen((current) => !current)}
       >
         <CircleHelp className="h-3.5 w-3.5" />
-      </button>
+      </Button>
       {open && typeof document !== 'undefined'
         ? createPortal(
             <div

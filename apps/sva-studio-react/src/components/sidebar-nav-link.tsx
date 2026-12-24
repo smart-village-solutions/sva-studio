@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '@sva/studio-ui-react';
+import type { SidebarContentLocation } from '../lib/sidebar-content-navigation';
 import type { SidebarLeafItem } from './sidebar-model';
 
-export const isLeafActive = (pathname: string, item: SidebarLeafItem) => {
-  if (!item.to) {
+export const isLeafActive = ({ pathname, search }: SidebarContentLocation, item: SidebarLeafItem) => {
+  if (!item.to || item.matchesSearch?.(search) === false) {
     return false;
   }
 

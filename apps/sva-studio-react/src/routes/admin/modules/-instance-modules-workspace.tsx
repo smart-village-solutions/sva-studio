@@ -362,6 +362,7 @@ export const InstanceModulesWorkspace = ({
             instanceId: selectedInstance?.instanceId ?? '',
           })}
           confirmLabel={t('admin.instances.instanceModules.confirmBootstrap.confirm')}
+          confirmVariant="primary"
           cancelLabel={t('admin.instances.instanceModules.confirmBootstrap.cancel')}
           onCancel={() => setBootstrapConfirmOpen(false)}
           onConfirm={async () => {

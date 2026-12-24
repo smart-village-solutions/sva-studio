@@ -60,6 +60,16 @@ Der [Flächenstandard](./studio-uebersichts-und-detailseiten-standard.md#fläche
 
 Die [Figma-Themenübersicht „04 · Muster“](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=119-581) ergänzt die Regeln mit editierbaren Beispielen. Die hier verlinkten Abschnitte halten die Kriterien für die Umsetzung und Abnahme fest.
 
+#### Klickbare Studio-Muster
+
+Im [lokalen Studio](./runtime-profile-betrieb.md) und im gemeinsamen Dev öffnet **Studio-Muster** in der normalen Seitenleiste den Komponentenkatalog (`/ui-patterns`). Im Katalog sind die Beispiele dort nach Themen gruppiert. Die Musterübersicht bietet eine Suche und verweist auf die zuständigen Fachplugins. Ein bestimmter Zustand ist direkt verlinkbar, etwa `/ui-patterns?example=button&state=disabled`. Der Nachrichtenentwurf zeigt Liste, Detailansicht, Speicherfeedback und Rückweg mit synthetischen Beispieldaten.
+
+Der Katalog liegt bei der [Studio-App](../../apps/sva-studio-react/src/components/ui-patterns/catalog.ts). Neue öffentliche UI-Bausteine erhalten dort ein Beispiel oder eine Zuordnung zum Beispiel, in dem sie zusammenspielen. Der vorhandene Vitest-Lauf prüft die Zuordnung gegen die öffentlichen Laufzeitexports. Varianten werden über die gemeinsamen Komponenten und deren Props gezeigt. Figma-Verweise ergänzen das laufende Beispiel.
+
+Die **Plugin-Inventur** auf der Musterübersicht verlinkt Vorschläge für gemeinsame Muster mit ihrer Implementierung in den Plugins und verweist auf bereits klickbare Beispiele. Das linkbare Beispiel `/ui-patterns?example=repeatable-fields` zeigt, wie Linkzeilen hinzugefügt, verschoben und entfernt werden.
+
+Die Rollenverwaltung zeigt dieselben Bausteine im Fachkontext. Die [Rollenliste](../../apps/sva-studio-react/src/routes/admin/roles/-roles-page.tsx) verwendet `StudioListPageTemplate` und `StudioDataTable`. Die [Rollendetailseite](../../apps/sva-studio-react/src/routes/admin/roles/-role-detail-page.tsx) verwendet `StudioDetailPageTemplate`, `StudioSaveButton` und `StudioPersistentFormError`.
+
 Ein Beispiel für einen aufgabenbezogenen Pattern-Katalog sind die [Carbon Design System Patterns](https://www.carbondesignsystem.com/building-blocks/core/patterns/overview).
 
 ### Standards und weitere Referenzen

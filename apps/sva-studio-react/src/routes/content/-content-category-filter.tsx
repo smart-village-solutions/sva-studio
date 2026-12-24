@@ -1,7 +1,6 @@
 import type { CategoryListItem } from '@sva/plugin-categories';
-import { SearchableMultiSelect } from '@sva/studio-ui-react';
+import { SearchableSelect, StudioField } from '@sva/studio-ui-react';
 import React from 'react';
-import { Label } from '../../components/ui/label';
 import { useOrganizationContext } from '../../hooks/use-organization-context';
 import { t } from '../../i18n';
 import { useAuth } from '../../providers/auth-provider';
@@ -16,7 +15,9 @@ export function ContentCategoryFilter({
   const { id: userId, instanceId } = useAuth().user ?? {};
   const organization = useOrganizationContext().context?.activeOrganizationId;
   const [categories, setCategories] = React.useState<readonly CategoryListItem[]>([]);
-  const [status, setStatus] = React.useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
+  const [status, setStatus] = React.useState<'loading' | 'ready' | 'forbidden' | 'error'>(
+    'loading'
+  );
 
   React.useEffect(() => {
     if (!userId) return;
@@ -51,34 +52,46 @@ export function ContentCategoryFilter({
   for (const { label } of labels) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
   const options = labels.map((option) => ({
     ...option,
-    label: (labelCounts.get(option.label) ?? 0) > 1
-      ? t('content.batch.categoryWithId', { label: option.label, id: option.value })
-      : option.label,
+    label:
+      (labelCounts.get(option.label) ?? 0) > 1
+        ? t('content.batch.categoryWithId', { label: option.label, id: option.value })
+        : option.label,
   }));
+  const fieldId = 'content-category-filter';
+  const label = t('content.batch.category');
+  const error =
+    status === 'forbidden'
+      ? t('content.batch.categoryForbidden')
+      : status === 'error'
+        ? t('content.batch.categoryError')
+        : undefined;
+
   return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor="content-category-filter">{t('content.batch.category')}</Label>
-      <SearchableMultiSelect
-        id="content-category-filter"
-        value={value ? [value] : []}
-        onValueChange={(values) => onChange(values.at(-1))}
+    <StudioField id={fieldId} label={label} error={error}>
+      <SearchableSelect
+        id={fieldId}
+        label={label}
+        showLabel={false}
+        value={value ?? ''}
+        onValueChange={(categoryId) => onChange(categoryId || undefined)}
         options={options}
-        helpText=""
-        loading={status === 'loading'}
-        errorMessage={
-          status === 'forbidden'
-            ? t('content.batch.categoryForbidden')
-            : status === 'error'
-              ? t('content.batch.categoryError')
-              : undefined
+        selectedOption={
+          value
+            ? (options.find((option) => option.value === value) ?? {
+                value,
+                label: value,
+              })
+            : undefined
         }
-        loadingText={t('content.batch.loadingCategories')}
+        describedBy={error ? `${fieldId}-error` : undefined}
+        disabled={!value && status !== 'ready'}
         emptyText={t('content.batch.emptyCategories')}
-        placeholder={t('content.batch.allCategories')}
-        searchLabel={t('content.batch.category')}
-        removeLabel={() => t('content.batch.clearCategory')}
-        unavailableText={t('content.batch.categoryError')}
+        placeholder={t(
+          status === 'loading' ? 'content.batch.loadingCategories' : 'content.batch.allCategories'
+        )}
+        searchPlaceholder={label}
+        clearLabel={t('content.batch.clearCategory')}
       />
-    </div>
+    </StudioField>
   );
 }

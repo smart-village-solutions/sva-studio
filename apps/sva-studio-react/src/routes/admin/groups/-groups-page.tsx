@@ -9,8 +9,19 @@ import { IamRuntimeDiagnosticDetails } from '../../../components/iam-runtime-dia
 import { StudioTableSurface } from '../../../components/StudioTableSurface';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
-import { Button, StudioPageTitle, StudioTableValueAction } from '@sva/studio-ui-react';
-import { Card } from '../../../components/ui/card';
+import {
+  Button,
+  StudioDataTable,
+  StudioEmptyState,
+  StudioListPageTemplate,
+  StudioStatusBadge,
+  StudioTableValueAction,
+  type StudioColumnDef,
+} from '@sva/studio-ui-react';
+import {
+  createStudioDataTableLabels,
+  createStudioDataTableSortingLabels,
+} from '../../../components/studio-data-table-labels';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { useGroups } from '../../../hooks/use-groups';
@@ -145,169 +156,160 @@ export const GroupsPage = () => {
     setDeleteGroupId(null);
   };
 
+  const columns: readonly StudioColumnDef<(typeof filteredGroups)[number]>[] = [
+    {
+      id: 'name',
+      header: t('admin.groups.table.headerName'),
+      sortable: true,
+      sortLabel: t('admin.groups.table.headerName'),
+      sortValue: (group) => group.displayName,
+      cell: (group) => (
+        <div className="space-y-1">
+          <StudioTableValueAction asChild emphasis="primary">
+            <Link to="/admin/groups/$groupId" params={{ groupId: group.id }}>
+              {group.displayName}
+            </Link>
+          </StudioTableValueAction>
+          <div className="text-xs text-muted-foreground">{group.groupKey}</div>
+          <div className="text-xs text-muted-foreground">
+            {group.description?.trim() || t('admin.groups.labels.noDescription')}
+          </div>
+        </div>
+      ),
+    },
+    { id: 'type', header: t('admin.groups.table.headerType'), cell: (group) => group.groupType },
+    {
+      id: 'roles',
+      header: t('admin.groups.table.headerRoles'),
+      cell: (group) => {
+        const labels = (detailByGroupId[group.id]?.assignedRoleIds ?? [])
+          .map((roleId) => roleNameById.get(roleId))
+          .filter((name): name is string => Boolean(name));
+        return labels.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {labels.map((label, index) => (
+              <Badge key={`${index}-${label}`} variant="outline">
+                {label}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          roleCountLabel(group.roleCount)
+        );
+      },
+    },
+    {
+      id: 'members',
+      header: t('admin.groups.table.headerMemberCount'),
+      cell: (group) => memberCountLabel(group.memberCount),
+    },
+    {
+      id: 'status',
+      header: t('admin.groups.table.headerStatus'),
+      cell: (group) => (
+        <StudioStatusBadge tone={group.isActive ? 'success' : 'neutral'}>
+          {t(group.isActive ? 'admin.groups.labels.active' : 'admin.groups.labels.inactive')}
+        </StudioStatusBadge>
+      ),
+    },
+  ];
+
   return (
     <section className="space-y-5" aria-busy={groupsApi.isLoading}>
-      <header className="space-y-2">
-        <StudioPageTitle withAccessory>{t('admin.groups.page.title')}</StudioPageTitle>
-        <p className="max-w-3xl text-sm text-muted-foreground">{t('admin.groups.page.subtitle')}</p>
-      </header>
+      <StudioListPageTemplate
+        title={t('admin.groups.page.title')}
+        description={t('admin.groups.page.subtitle')}
+        primaryAction={
+          canCreateGroups
+            ? {
+                label: t('admin.groups.actions.create'),
+                render: (
+                  <Button asChild>
+                    <Link to="/admin/groups/new">{t('admin.groups.actions.create')}</Link>
+                  </Button>
+                ),
+              }
+            : undefined
+        }
+      >
+        <StudioFilterSurface role="search">
+          <div className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted-foreground">
+            <Label htmlFor="groups-search">{t('admin.groups.filters.searchLabel')}</Label>
+            <Input
+              id="groups-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('admin.groups.filters.searchPlaceholder')}
+            />
+          </div>
+        </StudioFilterSurface>
 
-      <StudioFilterSurface className="grid gap-3 lg:grid-cols-[1fr_auto_auto]" role="search">
-        <div className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted-foreground">
-          <Label htmlFor="groups-search">{t('admin.groups.filters.searchLabel')}</Label>
-          <Input
-            id="groups-search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('admin.groups.filters.searchPlaceholder')}
-          />
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'))}
-        >
-          {t('admin.groups.actions.sort')}
-        </Button>
-        {canCreateGroups ? (
-          <Button asChild type="button">
-            <Link to="/admin/groups/new">{t('admin.groups.actions.create')}</Link>
-          </Button>
+        {!hasInstanceContext ? (
+          <Alert>
+            <AlertDescription>
+              {t('admin.groups.messages.instanceContextRequired')}
+            </AlertDescription>
+          </Alert>
         ) : null}
-      </StudioFilterSurface>
 
-      {!hasInstanceContext ? (
-        <Alert>
-          <AlertDescription>{t('admin.groups.messages.instanceContextRequired')}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {hasInstanceContext && groupsApi.error ? (
-        <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
-          <AlertDescription className="flex flex-col gap-3">
-            <span>{groupErrorMessage(groupsApi.error, 'admin.groups.messages.error')}</span>
-            <IamRuntimeDiagnosticDetails error={groupsApi.error} />
-            <div>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => void groupsApi.refetch()}
-              >
-                {t('admin.groups.actions.retry')}
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <StudioTableSurface>
-        <table
-          className="min-w-full border-collapse"
-          aria-label={t('admin.groups.table.ariaLabel')}
-        >
-          <caption className="sr-only">{t('admin.groups.table.caption')}</caption>
-          <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th
-                scope="col"
-                aria-sort={sortDirection === 'asc' ? 'ascending' : 'descending'}
-                className="px-3 py-3"
-              >
-                {t('admin.groups.table.headerName')}
-              </th>
-              <th scope="col" className="px-3 py-3">
-                {t('admin.groups.table.headerType')}
-              </th>
-              <th scope="col" className="px-3 py-3">
-                {t('admin.groups.table.headerRoles')}
-              </th>
-              <th scope="col" className="px-3 py-3">
-                {t('admin.groups.table.headerMemberCount')}
-              </th>
-              <th scope="col" className="px-3 py-3">
-                {t('admin.groups.table.headerStatus')}
-              </th>
-              <th scope="col" className="px-3 py-3 text-right">
-                {t('admin.groups.table.headerActions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredGroups.map((group) => {
-              const detail = detailByGroupId[group.id];
-              const roleLabels = (detail?.assignedRoleIds ?? [])
-                .map((roleId) => roleNameById.get(roleId))
-                .filter((roleName): roleName is string => Boolean(roleName));
-
-              return (
-                <tr
-                  key={group.id}
-                  className="border-t border-border align-top text-sm text-foreground"
+        {hasInstanceContext && groupsApi.error ? (
+          <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
+            <AlertDescription className="flex flex-col gap-3">
+              <span>{groupErrorMessage(groupsApi.error, 'admin.groups.messages.error')}</span>
+              <IamRuntimeDiagnosticDetails error={groupsApi.error} />
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void groupsApi.refetch()}
                 >
-                  <th scope="row" className="px-3 py-3 text-left font-medium">
-                    <div className="space-y-1">
-                      <StudioTableValueAction asChild emphasis="primary">
-                        <Link to="/admin/groups/$groupId" params={{ groupId: group.id }}>
-                          {group.displayName}
-                        </Link>
-                      </StudioTableValueAction>
-                      <div className="text-xs text-muted-foreground">{group.groupKey}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {group.description?.trim() || t('admin.groups.labels.noDescription')}
-                      </div>
-                    </div>
-                  </th>
-                  <td className="px-3 py-3">{group.groupType}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      {roleLabels.length > 0 ? (
-                        roleLabels.map((label) => (
-                          <Badge key={`${group.id}-${label}`} variant="outline">
-                            {label}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {roleCountLabel(group.roleCount)}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">{memberCountLabel(group.memberCount)}</td>
-                  <td className="px-3 py-3">
-                    <Badge variant="outline">
-                      {group.isActive
-                        ? t('admin.groups.labels.active')
-                        : t('admin.groups.labels.inactive')}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      {canDeleteGroups ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => setDeleteGroupId(group.id)}
-                        >
-                          {t('admin.groups.actions.delete')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </StudioTableSurface>
+                  {t('admin.groups.actions.retry')}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {hasInstanceContext && !groupsApi.isLoading && filteredGroups.length === 0 ? (
-        <Card className="p-5 text-sm text-muted-foreground" role="status">
-          {t('admin.groups.messages.emptyState')}
-        </Card>
-      ) : null}
+        {hasInstanceContext ? (
+          <StudioTableSurface>
+            <StudioDataTable
+              ariaLabel={t('admin.groups.table.ariaLabel')}
+              caption={t('admin.groups.table.caption')}
+              labels={createStudioDataTableLabels()}
+              data={filteredGroups}
+              columns={columns}
+              getRowId={(group) => group.id}
+              isLoading={groupsApi.isLoading}
+              sorting={{
+                mode: 'external',
+                state: [{ id: 'name', desc: sortDirection === 'desc' }],
+                labels: createStudioDataTableSortingLabels(),
+                onChange: (sorting) => setSortDirection(sorting[0]?.desc ? 'desc' : 'asc'),
+              }}
+              emptyState={
+                groupsApi.error ? null : (
+                  <StudioEmptyState>{t('admin.groups.messages.emptyState')}</StudioEmptyState>
+                )
+              }
+              rowActions={
+                canDeleteGroups
+                  ? (group) => (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => setDeleteGroupId(group.id)}
+                      >
+                        {t('admin.groups.actions.delete')}
+                      </Button>
+                    )
+                  : undefined
+              }
+            />
+          </StudioTableSurface>
+        ) : null}
+      </StudioListPageTemplate>
       <ConfirmDialog
         open={canDeleteGroups && Boolean(deleteGroupId)}
         title={t('admin.groups.confirm.deleteTitle')}

@@ -15,13 +15,23 @@ const refreshSessionMock = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
+    params,
+    search,
     children,
     ...props
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props}>
-      {children}
-    </a>
-  ),
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key) => params?.[key] ?? '');
+    const query = search ? `?${new URLSearchParams(search)}` : '';
+    return (
+      <a href={path + query} {...props}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => navigateMock,
 }));
 
@@ -295,16 +305,13 @@ describe('UserCreatePage', () => {
     });
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith({
-        to: '/admin/users/$userId',
-        params: { userId: 'user-msw-1' },
-        search: { invite: 'failed' },
-        state: expect.any(Function),
-      });
+      expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+        '/admin/users/user-msw-1?' + new URLSearchParams({ invite: 'failed' })
+      );
     });
   });
 
-  it('submits selected groups as the primary assignment and navigates with a warning marker when invitation delivery failed', async () => {
+  it('submits selected groups as the primary assignment and builds a detail link with a warning marker when invitation delivery failed', async () => {
     const createUser = vi.fn().mockResolvedValue({
       user: {
         id: 'user-1',
@@ -352,29 +359,18 @@ describe('UserCreatePage', () => {
       )
     );
     await waitFor(() =>
-      expect(navigateMock).toHaveBeenCalledWith({
-        to: '/admin/users/$userId',
-        params: { userId: 'user-1' },
-        search: {
-          invite: 'failed',
-          inviteCode: 'keycloak_user_not_ready',
-          inviteMessage:
-            'Der Nutzer wurde angelegt, aber Keycloak war fuer den Einladungsversand noch nicht bereit.',
-        },
-        state: expect.any(Function),
-      })
+      expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+        '/admin/users/user-1?' +
+          new URLSearchParams({
+            invite: 'failed',
+            inviteCode: 'keycloak_user_not_ready',
+            inviteMessage:
+              'Der Nutzer wurde angelegt, aber Keycloak war fuer den Einladungsversand noch nicht bereit.',
+          })
+      )
     );
 
-    const navigation = navigateMock.mock.calls.at(-1)?.[0] as
-      { state?: (previous: Record<string, unknown>) => Record<string, unknown> } | undefined;
-    expect(navigation?.state?.({ preserved: true })).toEqual({
-      preserved: true,
-      studioSaveFeedback: {
-        kind: 'created',
-        resourceId: 'user-1',
-        resourceType: 'users',
-      },
-    });
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('submits the invite flag as false when the checkbox is disabled', async () => {
@@ -468,7 +464,7 @@ describe('UserCreatePage', () => {
     );
   });
 
-  it('navigates without an invite marker when the invitation was delivered normally', async () => {
+  it('offers a detail link without an invite marker when the invitation was delivered normally', async () => {
     const createUser = vi.fn().mockResolvedValue({
       user: {
         id: 'user-2',
@@ -499,12 +495,9 @@ describe('UserCreatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nutzer anlegen' }));
 
     await waitFor(() =>
-      expect(navigateMock).toHaveBeenCalledWith({
-        to: '/admin/users/$userId',
-        params: { userId: 'user-2' },
-        search: undefined,
-        state: expect.any(Function),
-      })
+      expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+        '/admin/users/user-2'
+      )
     );
   });
 
@@ -544,16 +537,14 @@ describe('UserCreatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nutzer anlegen' }));
 
     await waitFor(() =>
-      expect(navigateMock).toHaveBeenCalledWith({
-        to: '/admin/users/$userId',
-        params: { userId: 'user-3' },
-        search: {
-          invite: 'failed',
-          inviteCode: 'internal_error',
-          inviteMessage: 'smtp failed',
-        },
-        state: expect.any(Function),
-      })
+      expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+        '/admin/users/user-3?' +
+          new URLSearchParams({
+            invite: 'failed',
+            inviteCode: 'internal_error',
+            inviteMessage: 'smtp failed',
+          })
+      )
     );
   });
 

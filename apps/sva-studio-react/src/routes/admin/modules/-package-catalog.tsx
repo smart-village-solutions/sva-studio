@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { Badge, Button, Input, Select, StudioPageTitle } from '@sva/studio-ui-react';
+import {
+  Badge,
+  Button,
+  Input,
+  Select,
+  StudioDataTable,
+  StudioPageTitle,
+  type StudioColumnDef,
+} from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import {
   normalizePackageSearch,
@@ -8,7 +16,7 @@ import {
 } from '@sva/routing/route-search';
 
 import { StudioFilterSurface } from '../../../components/StudioFilterSurface';
-import { StudioTableSurface } from '../../../components/StudioTableSurface';
+import { createStudioDataTableLabels } from '../../../components/studio-data-table-labels';
 import { Card } from '../../../components/ui/card';
 import { t } from '../../../i18n';
 import {
@@ -56,38 +64,38 @@ const PackageTable = ({
   search,
   assignedModules,
 }: Pick<CatalogProps, 'search' | 'assignedModules'> & { entries: readonly PackageEntry[] }) => {
-  const showVersion = entries.some((entry) => entry.version);
-  const columns = ['package', 'category', 'status', ...(showVersion ? ['version'] : [])];
+  const columns: StudioColumnDef<PackageEntry>[] = [
+    {
+      id: 'package',
+      header: t(`${copy}.package`),
+      cell: (entry) => <PackageLink entry={entry} search={search} />,
+    },
+    {
+      id: 'category',
+      header: t(`${copy}.category`),
+      cell: (entry) => t(`${copy}.categories.${entry.category}`),
+    },
+    {
+      id: 'status',
+      header: t(`${copy}.status`),
+      cell: (entry) => <PackageStatusBadge status={getPackageStatus(entry, assignedModules)} />,
+    },
+  ];
+  if (entries.some((entry) => entry.version)) {
+    columns.push({ id: 'version', header: t(`${copy}.version`), cell: (entry) => entry.version });
+  }
 
   return (
-    <StudioTableSurface tone="background">
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{t(`${copy}.title`)}</caption>
-        <thead className="bg-muted/30">
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col" className="px-3 py-2 text-left font-medium">
-                {t(`${copy}.${column}`)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((entry) => (
-            <tr key={entry.id} className="border-t border-border align-top">
-              <th scope="row" className="px-3 py-2 text-left">
-                <PackageLink entry={entry} search={search} />
-              </th>
-              <td className="px-3 py-2">{t(`${copy}.categories.${entry.category}`)}</td>
-              <td className="px-3 py-2">
-                <PackageStatusBadge status={getPackageStatus(entry, assignedModules)} />
-              </td>
-              {showVersion ? <td className="px-3 py-2">{entry.version}</td> : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </StudioTableSurface>
+    <StudioDataTable
+      ariaLabel={t(`${copy}.title`)}
+      labels={createStudioDataTableLabels()}
+      data={entries}
+      columns={columns}
+      emptyState={t(`${copy}.empty`)}
+      getRowId={(entry) => entry.id}
+      selectionMode="none"
+      sorting={{ mode: 'disabled' }}
+    />
   );
 };
 

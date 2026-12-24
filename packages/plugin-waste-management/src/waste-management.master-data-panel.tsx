@@ -13,14 +13,12 @@ const hasAnyMasterData = (
 ): boolean =>
   Boolean(
     overview &&
-      (
-        overview.fractions.length > 0 ||
-        overview.regions.length > 0 ||
-        overview.cities.length > 0 ||
-        overview.streets.length > 0 ||
-        overview.houseNumbers.length > 0 ||
-        overview.collectionLocations.length > 0
-      )
+    (overview.fractions.length > 0 ||
+      overview.regions.length > 0 ||
+      overview.cities.length > 0 ||
+      overview.streets.length > 0 ||
+      overview.houseNumbers.length > 0 ||
+      overview.collectionLocations.length > 0)
   );
 
 const retrySyncWasteTypes = async (
@@ -53,13 +51,17 @@ export const WasteMasterDataPanel = ({
   const dialogs = <WasteMasterDataDialogs controller={controller} />;
   const showFractionFormView = tab === 'fractions' && search.fractionsView !== 'list';
   const showLocationFormView = tab === 'locations' && search.locationsView !== 'list';
-  const showEmptyState = !showFractionFormView && !showLocationFormView && !hasAnyMasterData(controller.overview);
+  const showEmptyState =
+    !showFractionFormView && !showLocationFormView && !hasAnyMasterData(controller.overview);
 
   if (showEmptyState) {
     return (
       <>
         <div className="space-y-4">
-          <StatusNotice message={controller.message} onRetry={(action) => void retrySyncWasteTypes(controller, action)} />
+          <StatusNotice
+            message={controller.message}
+            onRetry={(action) => void retrySyncWasteTypes(controller, action)}
+          />
         </div>
         <WasteMasterDataPanelEmptyState controller={controller} search={search} />
         {dialogs}
@@ -70,7 +72,12 @@ export const WasteMasterDataPanel = ({
   return (
     <>
       <div className="space-y-4">
-        <StatusNotice message={controller.message} onRetry={(action) => void retrySyncWasteTypes(controller, action)} />
+        <StatusNotice
+          message={
+            showFractionFormView && !controller.message?.retryAction ? null : controller.message
+          }
+          onRetry={(action) => void retrySyncWasteTypes(controller, action)}
+        />
         <WasteMasterDataTabContent controller={controller} search={search} tab={tab} />
       </div>
       {dialogs}

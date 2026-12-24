@@ -1,3 +1,4 @@
+import { uiPatternsENResources } from './en/ui-patterns.resources.js';
 import { accountENResources } from './en/account.resources.js';
 import { adminENResources } from './en/admin.resources.js';
 import { contentENBatch } from './en/content.batch.resources.js';
@@ -28,5 +29,6 @@ export const enResources = {
   plugins: pluginsENResources,
   shared: sharedENResources,
   shell: shellENResources,
+  uiPatterns: uiPatternsENResources,
   studioTable: studioTableENResources,
 } as const;

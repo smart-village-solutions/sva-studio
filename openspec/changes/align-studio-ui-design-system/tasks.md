@@ -195,3 +195,19 @@ führt Umfang, Prüfergebnisse und Grenzen dieses lokalen Zwischenstands auf.
       als [Entwurfs-PR #2034](https://github.com/smart-village-solutions/sva-studio/pull/2034)
       nach `main` veröffentlichen, lokale Artefakte ausschließen und
       Changelog-Eintrag ergänzen. CI- und Merge-Freigabe bleiben eigenständig.
+
+## 10. Klickbare Studio-Muster
+
+- [x] 10.1 Dev-Host-Route, Katalog, Suche und Direktlinks für Beispielzustände implementieren.
+- [x] 10.2 Öffentliche UI-Exports bestehenden Komponentenbeispielen zuordnen und gemeinsame Host-Bausteine sowie Fachverweise aufnehmen.
+- [x] 10.3 Nachrichtenablauf mit synthetischen Datensätzen sowie Fehler-, Speicher- und Rückkehrzuständen abbilden.
+- [x] 10.4 Vollständigkeit, Bedienung und Routenzugriff mit gezielten Prüfungen nachweisen. Der Katalogtest erfasst 111 öffentliche UI-Laufzeitexports. Chromium prüft Suche, Direktlinks, Mobilansicht, Nachrichtenbearbeitung und Fokusrückgabe. Lokale Läufe mit beiden geschlossenen Runtime-Konfigurationen liefern HTTP 404.
+- [ ] 10.5 Gemeinsames Dev nach dem regulären Rollout auf den tatsächlichen Image-Stand und die Musterroute prüfen.
+
+## 11. Produktive Masken mit dem Komponentenkatalog abgleichen
+
+- [x] 11.1 Gruppen, Rechtstexte und Modulübersicht auf die gemeinsame Datentabelle umstellen. Den primären Detailzugang in Instanzübersicht und Tabellenmuster eindeutig machen.
+- [x] 11.2 Lokale Auswahl- und Darstellungsvarianten durch gemeinsame Bausteine ersetzen. Serverseitige Kontensuche und Auswahl über wechselnde Treffer erhalten.
+- [x] 11.3 Bestätigungstöne nach Aktion auflösen und das Entfernen einer Organisationsmitgliedschaft erst nach Bestätigung auslösen.
+- [x] 11.4 Bestehende Datensätze in der aktuellen Detail- oder Arbeitsmaske speichern. Verwaltungsanlagen im sichtbaren Kontext abschließen, den redaktionellen One-Pager weiterhin mit seiner Standard-Detailseite verbinden.
+- [x] 11.5 Betroffene Routentests, One-Pager und Fachmasken lokal prüfen. Typprüfung, OpenSpec-Validierung und Browserabläufe der Musterseite ergänzen den Nachweis.

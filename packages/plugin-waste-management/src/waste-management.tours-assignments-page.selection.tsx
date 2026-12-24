@@ -1,14 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { Badge } from '@sva/studio-ui-react';
 
-import { createPagedItems, defaultWastePageSize, type WastePageSize } from './pagination-search-params.js';
+import {
+  createPagedItems,
+  defaultWastePageSize,
+  type WastePageSize,
+} from './pagination-search-params.js';
 import { TourAssignmentsTable } from './waste-management.tours-assignments-table.js';
 import type { TourAssignmentLocationOption } from './waste-management.tours.locations.js';
 import {
   createTourAssignmentSelectionSummary,
   orderTourAssignmentLocations,
-  type TourAssignmentSortDirection,
   type TourAssignmentSortField,
   type TourAssignmentSortOptions,
 } from './waste-management.tours.view-model.js';
@@ -50,50 +53,33 @@ const TourAssignmentSelectionCounts = ({
   );
 };
 
-type TourAssignmentsPageSelectionProps = {
+type TourAssignmentsPageSelectionProps = ComponentProps<typeof TourAssignmentsTable> & {
   readonly loading: boolean;
-  readonly selectedLocationIds: readonly string[];
   readonly filteredLocationsCount: number;
   readonly hiddenSelectedCount: number;
-  readonly locations: readonly TourAssignmentLocationOption[];
   readonly page: number;
   readonly pageSize: WastePageSize;
   readonly pageCount: number;
   readonly onPageChange: (page: number) => void;
   readonly onPageSizeChange: (pageSize: WastePageSize) => void;
-  readonly allVisibleSelected: boolean;
-  readonly someVisibleSelected: boolean;
-  readonly sortField: TourAssignmentSortField;
-  readonly sortDirection: TourAssignmentSortDirection;
-  readonly onSortChange: (field: TourAssignmentSortField) => void;
-  readonly onToggleSelectAll: (value: boolean) => void;
-  readonly onToggleLocation: (locationId: string, checked: boolean) => void;
 };
 
 export const TourAssignmentsPageSelection = ({
   loading,
-  selectedLocationIds,
   filteredLocationsCount,
   hiddenSelectedCount,
-  locations,
   page,
   pageSize,
   pageCount,
   onPageChange,
   onPageSizeChange,
-  allVisibleSelected,
-  someVisibleSelected,
-  sortField,
-  sortDirection,
-  onSortChange,
-  onToggleSelectAll,
-  onToggleLocation,
+  ...tableProps
 }: TourAssignmentsPageSelectionProps) => {
   const pt = usePluginTranslation('wasteManagement');
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-background/70 p-4">
       <TourAssignmentSelectionCounts
-        selectedCount={selectedLocationIds.length}
+        selectedCount={tableProps.selectedLocationIds.length}
         visibleCount={filteredLocationsCount}
         hiddenSelectedCount={hiddenSelectedCount}
       />
@@ -103,23 +89,13 @@ export const TourAssignmentsPageSelection = ({
           <div className="p-4 text-sm text-muted-foreground">
             {pt('tours.table.loadingAssignments')}
           </div>
-        ) : locations.length === 0 ? (
+        ) : tableProps.locations.length === 0 ? (
           <div className="p-4 text-sm text-muted-foreground">
             {pt('tours.assignments.workspace.noLocations')}
           </div>
         ) : (
           <>
-            <TourAssignmentsTable
-              locations={locations}
-              selectedLocationIds={selectedLocationIds}
-              allVisibleSelected={allVisibleSelected}
-              someVisibleSelected={someVisibleSelected}
-              sortField={sortField}
-              sortDirection={sortDirection}
-              onSortChange={onSortChange}
-              onToggleSelectAll={onToggleSelectAll}
-              onToggleLocation={onToggleLocation}
-            />
+            <TourAssignmentsTable {...tableProps} />
             <WastePanelTableBottomBar
               pt={pt}
               page={page}
@@ -169,7 +145,20 @@ const useDraftTourAssignments = (locations: readonly TourAssignmentLocationOptio
     });
   };
 
-  return { assignedLocationIds, selectedLocationIds, selectionChanges, changeSelection };
+  const acknowledgeSelection = (savedChanges: ReadonlyMap<string, boolean>) => {
+    setSelectionChanges(
+      (current) =>
+        new Map([...current].filter(([id, selected]) => savedChanges.get(id) !== selected))
+    );
+  };
+
+  return {
+    assignedLocationIds,
+    selectedLocationIds,
+    selectionChanges,
+    changeSelection,
+    acknowledgeSelection,
+  };
 };
 
 type TourAssignmentSelectionInput = Readonly<{
@@ -189,8 +178,13 @@ export const useTourAssignmentSelection = ({
   page,
   setPage,
 }: TourAssignmentSelectionInput) => {
-  const { assignedLocationIds, selectedLocationIds, selectionChanges, changeSelection } =
-    useDraftTourAssignments(locations);
+  const {
+    assignedLocationIds,
+    selectedLocationIds,
+    selectionChanges,
+    changeSelection,
+    acknowledgeSelection,
+  } = useDraftTourAssignments(locations);
   const [sort, setSort] = useState<Required<TourAssignmentSortOptions>>({
     field: 'cityName',
     direction: 'asc',
@@ -226,6 +220,7 @@ export const useTourAssignmentSelection = ({
   return {
     hasChanges,
     selectionChanges,
+    acknowledgeSelection,
     selectionProps: {
       loading,
       selectedLocationIds,

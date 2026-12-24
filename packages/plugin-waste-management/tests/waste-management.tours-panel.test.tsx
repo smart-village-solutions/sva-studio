@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WasteToursPanel } from '../src/waste-management.tours-panel.js';
 import { normalizeWasteManagementSearchParams } from '../src/search-params.js';
@@ -34,6 +34,7 @@ const controllerMock = vi.hoisted(() => ({
   setTourForm: vi.fn(),
   setLastOutcome: vi.fn(),
   setSelectedTour: vi.fn(),
+  onSubmitAssignments: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@sva/plugin-sdk', () => ({
@@ -55,15 +56,31 @@ vi.mock('../src/use-waste-tours-view-model.js', () => ({
   useWasteToursViewModel: () => controllerMock,
 }));
 
+vi.mock('../src/waste-management.ui-access.js', () => ({
+  captureWasteTourAssignmentWriteAccess: (key: string) =>
+    key === 'authorized' ? () => true : null,
+}));
+
 vi.mock('../src/waste-management.tours-dialogs-panel.js', () => ({
   WasteToursDialogs: () => <div>dialogs</div>,
 }));
 
 vi.mock('../src/waste-management.tours-assignments-page.js', () => ({
-  TourAssignmentsPage: ({ onBack }: { onBack: () => void }) => (
-    <button type="button" onClick={onBack}>
-      Return to tour
-    </button>
+  TourAssignmentsPage: ({
+    onBack,
+    onSubmit,
+  }: {
+    onBack: () => void;
+    onSubmit: (changes: ReadonlyMap<string, boolean>) => Promise<boolean>;
+  }) => (
+    <>
+      <button type="button" onClick={onBack}>
+        Return to tour
+      </button>
+      <button type="button" onClick={() => void onSubmit(new Map([['location-1', true]]))}>
+        Save assignments
+      </button>
+    </>
   ),
 }));
 
@@ -73,6 +90,8 @@ vi.mock('../src/waste-management.tours-panel.views.js', () => ({
 }));
 
 describe('WasteToursPanel', () => {
+  afterEach(cleanup);
+
   beforeEach(() => {
     navigateMock.mockReset();
     controllerMock.setDialogOpen.mockReset();
@@ -81,6 +100,7 @@ describe('WasteToursPanel', () => {
     controllerMock.setTourForm.mockReset();
     controllerMock.setLastOutcome.mockReset();
     controllerMock.setSelectedTour.mockReset();
+    controllerMock.onSubmitAssignments.mockClear();
     controllerMock.loading = false;
     controllerMock.error = null;
     controllerMock.lastOutcome = 'create-success';
@@ -90,7 +110,7 @@ describe('WasteToursPanel', () => {
     controllerMock.tourForm = { id: 'tour-form-1' };
   });
 
-  it('opens the newly created tour in detail without losing the list filters', () => {
+  it('keeps the creation view open after creating a waste tour', () => {
     controllerMock.selectedTour = { id: 'new-tour' };
     render(
       <WasteToursPanel
@@ -112,11 +132,8 @@ describe('WasteToursPanel', () => {
       />
     );
 
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/plugins/waste-management',
-      search: expect.objectContaining({ toursView: 'edit', tourId: 'new-tour', page: 2, q: 'Bio' }),
-      replace: true,
-    });
+    expect(screen.getByText('form')).toBeTruthy();
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('keeps the edit view open after saving an existing tour', () => {
@@ -181,8 +198,42 @@ describe('WasteToursPanel', () => {
         page: 2,
       }),
       replace: true,
-      ignoreBlocker: false,
     });
+  });
+
+  it('saves assignments in place', async () => {
+    controllerMock.lastOutcome = null;
+    controllerMock.overview = {
+      tours: [
+        {
+          id: 'existing-tour',
+          name: 'Bio',
+          wasteFractionIds: [],
+          status: 'draft',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+    };
+    render(
+      <WasteToursPanel
+        assignmentContextKey="authorized"
+        search={normalizeWasteManagementSearchParams({
+          tab: 'tours',
+          toursView: 'assignments',
+          tourId: 'existing-tour',
+        })}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignments' }));
+    await waitFor(() => {
+      expect(controllerMock.onSubmitAssignments).toHaveBeenCalledWith(
+        'existing-tour',
+        new Map([['location-1', true]]),
+        expect.any(Function)
+      );
+    });
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('hydrates the edit form from the route tour id after a reload', () => {

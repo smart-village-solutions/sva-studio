@@ -168,6 +168,7 @@ export const UserListPage = () => {
         title={t(statusActionDialogKeys.title)}
         description={t(statusActionDialogKeys.description)}
         confirmLabel={t(statusActionDialogKeys.confirmLabel)}
+        confirmVariant={statusActionDialog?.action === 'activate' ? 'primary' : 'destructive'}
         cancelLabel={t('account.actions.cancel')}
         onCancel={closeStatusActionDialog}
         onConfirm={() => void onConfirmStatusAction()}

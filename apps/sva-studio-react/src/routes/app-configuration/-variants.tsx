@@ -6,6 +6,7 @@ import { changeAppConfigurationVariant } from '../../lib/app-configuration-sync-
 import { t } from '../../i18n';
 
 const text = (key: string) => t(`interfaces.appConfiguration.${key}`);
+const confirmVariants = { create: 'primary', delete: 'destructive' } as const;
 
 const variantCommand = (
   { id, revision }: AppConfigurationDocument,
@@ -105,6 +106,7 @@ export function VariantActions({
             { name: entry.name, version: entry.version || text('unversioned'), id: entry.id }
           )}
           confirmLabel={text(dialog === 'create' ? 'confirmCreateVariant' : 'confirmDeleteVariant')}
+          confirmVariant={confirmVariants[dialog]}
           cancelLabel={text('cancelVariant')}
           onConfirm={() => void confirm()}
           onCancel={() => setDialog(undefined)}

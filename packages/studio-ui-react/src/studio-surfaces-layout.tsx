@@ -10,6 +10,7 @@ export type StudioResourceHeaderMetaItem = Readonly<{
 
 export type StudioResourceHeaderProps = Readonly<{
   title: React.ReactNode;
+  titleAs?: 'h2' | 'h3' | 'h4';
   description?: React.ReactNode;
   media?: React.ReactNode;
   status?: React.ReactNode;
@@ -20,6 +21,7 @@ export type StudioResourceHeaderProps = Readonly<{
 
 export function StudioResourceHeader({
   title,
+  titleAs: Heading = 'h2',
   description,
   media,
   status,
@@ -34,7 +36,7 @@ export function StudioResourceHeader({
           {media ? <div className="shrink-0">{media}</div> : null}
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="break-words text-xl font-semibold text-foreground">{title}</h2>
+              <Heading className="break-words text-xl font-semibold text-foreground">{title}</Heading>
               {status}
             </div>
             {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
@@ -58,19 +60,29 @@ export function StudioResourceHeader({
 
 export type StudioSectionProps = Readonly<{
   title?: React.ReactNode;
+  titleAs?: 'h2' | 'h3' | 'h4';
   description?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }>;
 
-export function StudioSection({ title, description, actions, children, className }: StudioSectionProps) {
+export function StudioSection({
+  title,
+  titleAs: Heading = 'h2',
+  description,
+  actions,
+  children,
+  className,
+}: StudioSectionProps) {
   return (
     <section className={cn('min-w-0 space-y-4', className)}>
       {title || description || actions ? (
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            {title ? <h2 className="break-words text-base font-semibold text-foreground">{title}</h2> : null}
+            {title ? (
+              <Heading className="break-words text-base font-semibold text-foreground">{title}</Heading>
+            ) : null}
             {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
           </div>
           {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}

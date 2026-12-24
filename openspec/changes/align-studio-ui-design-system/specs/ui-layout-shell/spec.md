@@ -127,3 +127,37 @@ des Designsystems ausdrücklich ausweisen.
 - **THEN** bleibt die Funktion mit vorhandenen geeigneten Bausteinen bedienbar
 - **AND** werden Funktion, Istverhalten, fehlende Gestaltung, Zustände, Evidenz, Priorität und Übergang dokumentiert
 - **AND** führt die Designmigration weder still neue Backendverträge ein noch entfernt sie die Funktion
+
+## ADDED Requirements
+
+### Requirement: Studio stellt klickbare Beispiele für gemeinsame UI-Bausteine bereit
+
+Die Studio-App SHALL in der lokalen Entwicklungsumgebung und im gemeinsamen Dev einen geschützten Katalog der gemeinsamen UI-Bausteine und ihrer Bedienzustände anbieten. Der Katalog SHALL die produktiven Komponenten direkt mit synthetischen Daten verwenden und Beispiele mit stabilen URLs verknüpfen.
+
+#### Scenario: Ein Teammitglied öffnet einen verlinkten Komponentenzustand
+
+- **GIVEN** das Teammitglied ist im lokalen Studio oder im Dev-Studio angemeldet
+- **WHEN** es die Musterseite mit einem unterstützten Beispiel und Zustand aufruft
+- **THEN** zeigt der Katalog den ausgewählten Zustand samt Importen
+- **AND** sind gemeinsame Komponenten einzeln oder in ihren vorgesehenen Kombinationen abgedeckt
+
+#### Scenario: Ein Teammitglied navigiert im Komponentenkatalog
+
+- **GIVEN** die Host-Runtime stellt die Musterseite bereit und das Teammitglied ist angemeldet
+- **WHEN** es Studio-Muster in der Hauptnavigation öffnet
+- **THEN** nutzt der Katalog die Standard-Seitenleiste einschließlich der mobilen Navigation für seine Themengruppen und Beispiele
+- **AND** die Katalogübersicht bietet eine Suche nach Beispielen
+
+#### Scenario: Die Host-Runtime entscheidet über die Erreichbarkeit
+
+- **WHEN** die Seite in Staging oder Production direkt aufgerufen wird
+- **THEN** ist die Route nicht registriert und liefert HTTP 404
+- **AND** stimmen die registrierten Routen in der Serverausgabe und im Browser überein
+
+#### Scenario: Der Nachrichtenentwurf wird im Katalog bearbeitet
+
+- **WHEN** ein Teammitglied einen Beispielentwurf aus einer gefilterten und paginierten Liste öffnet und speichert
+- **THEN** bleibt es auf der Detailansicht und sieht das Ergebnis
+- **AND** erhält ein simulierter Speicherfehler die Eingaben
+- **AND** stellt die Rückkehr zur Liste deren Kontext und den Fokus auf den sichtbaren Eintrag wieder her
+- **AND** bleiben die Änderungen im lokalen Zustand des Beispiels

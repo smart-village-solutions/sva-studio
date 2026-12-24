@@ -1,9 +1,9 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import {
-  addStudioCreatedSaveFeedback,
   Button,
   StudioPageTitle,
   StudioPersistentFormError,
+  StudioNotice,
   StudioSaveButton,
   useStudioSaveFeedback,
 } from '@sva/studio-ui-react';
@@ -22,9 +22,9 @@ import {
 } from './-group-shared';
 
 export const GroupCreatePage = () => {
-  const navigate = useNavigate();
   const groupsApi = useGroups();
   const saveFeedback = useStudioSaveFeedback();
+  const [createdId, setCreatedId] = React.useState<string>();
   const [formValues, setFormValues] = React.useState(createGroupFormValues);
   const setDirtyFormValues: typeof setFormValues = (value) => {
     saveFeedback.markDirty();
@@ -32,6 +32,7 @@ export const GroupCreatePage = () => {
   };
 
   const saveGroup = async () => {
+    if (createdId) return;
     const operationId = saveFeedback.beginSaving();
     const createdGroupId = await groupsApi.createGroup(toCreateGroupPayload(formValues));
     if (!createdGroupId) {
@@ -40,11 +41,7 @@ export const GroupCreatePage = () => {
     }
 
     saveFeedback.markSaved(operationId);
-    await navigate({
-      to: '/admin/groups/$groupId',
-      params: { groupId: createdGroupId },
-      state: (previous) => addStudioCreatedSaveFeedback(previous, 'groups', createdGroupId),
-    });
+    setCreatedId(createdGroupId);
   };
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -66,41 +63,57 @@ export const GroupCreatePage = () => {
         </Button>
       </header>
 
-      <Card className="space-y-4 p-4">
-        <form className="grid gap-4" onSubmit={onSubmit}>
-          <div className="grid gap-2 text-sm text-foreground">
-            <Label htmlFor="create-group-key">{t('admin.groups.dialogs.keyLabel')}</Label>
-            <Input
-              id="create-group-key"
-              required
-              value={formValues.groupKey}
-              onChange={(event) => {
-                setDirtyFormValues((current) => ({ ...current, groupKey: event.target.value }));
-              }}
-            />
-          </div>
-          <GroupTextFields
-            descriptionId="create-group-description"
-            displayNameId="create-group-name"
-            formValues={formValues}
-            setFormValues={setDirtyFormValues}
-          />
-          <div className="mt-2 flex justify-end gap-3">
-            <Button asChild type="button" variant="secondary">
-              <Link to="/admin/groups">{t('account.actions.cancel')}</Link>
+      {createdId ? (
+        <StudioNotice
+          tone="success"
+          title={t('account.actions.saved')}
+          focusOnMount
+          role="status"
+          actions={
+            <Button asChild>
+              <Link to="/admin/groups/$groupId" params={{ groupId: createdId }}>
+                {t('account.actions.openDetails')}
+              </Link>
             </Button>
-            <StudioSaveButton
-              type="submit"
-              status={saveFeedback.status}
-              labels={{
-                idle: t('admin.groups.actions.create'),
-                saving: t('account.actions.saving'),
-                saved: t('account.actions.saved'),
-              }}
+          }
+        />
+      ) : (
+        <Card className="space-y-4 p-4">
+          <form className="grid gap-4" onSubmit={onSubmit}>
+            <div className="grid gap-2 text-sm text-foreground">
+              <Label htmlFor="create-group-key">{t('admin.groups.dialogs.keyLabel')}</Label>
+              <Input
+                id="create-group-key"
+                required
+                value={formValues.groupKey}
+                onChange={(event) => {
+                  setDirtyFormValues((current) => ({ ...current, groupKey: event.target.value }));
+                }}
+              />
+            </div>
+            <GroupTextFields
+              descriptionId="create-group-description"
+              displayNameId="create-group-name"
+              formValues={formValues}
+              setFormValues={setDirtyFormValues}
             />
-          </div>
-        </form>
-      </Card>
+            <div className="mt-2 flex justify-end gap-3">
+              <Button asChild type="button" variant="secondary">
+                <Link to="/admin/groups">{t('account.actions.cancel')}</Link>
+              </Button>
+              <StudioSaveButton
+                type="submit"
+                status={saveFeedback.status}
+                labels={{
+                  idle: t('admin.groups.actions.create'),
+                  saving: t('account.actions.saving'),
+                  saved: t('account.actions.saved'),
+                }}
+              />
+            </div>
+          </form>
+        </Card>
+      )}
 
       {groupsApi.mutationError ? (
         <StudioPersistentFormError

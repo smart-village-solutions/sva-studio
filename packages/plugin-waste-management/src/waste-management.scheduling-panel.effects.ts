@@ -87,7 +87,9 @@ export const useWasteSchedulingSuccessRedirect = ({
   readonly navigate: ReturnType<typeof useNavigate>;
   readonly search: WasteManagementSearchParams;
 }) => {
-  const schedulingViewSuccess = search.schedulingView !== 'list' && controller.lastOutcome !== null;
+  const schedulingViewSuccess =
+    (search.schedulingView === 'create' && controller.lastOutcome === 'create-success') ||
+    (search.schedulingView === 'edit' && controller.lastOutcome === 'restore-success');
 
   useEffect(() => {
     if (!schedulingViewSuccess) {

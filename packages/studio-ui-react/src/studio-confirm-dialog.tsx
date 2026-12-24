@@ -10,7 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog.js';
-import { buttonVariants } from './button.js';
 
 export type StudioConfirmDialogProps = Readonly<{
   open: boolean;
@@ -45,7 +44,8 @@ export function StudioConfirmDialog({
   const returnFocus = React.useRef<HTMLElement | null>(null);
   React.useLayoutEffect(() => {
     if (open && typeof document !== 'undefined')
-      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      returnFocus.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }, [open]);
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !cancelDisabled) {
@@ -85,9 +85,7 @@ export function StudioConfirmDialog({
               onConfirm();
             }}
             disabled={confirmDisabled}
-            className={
-              confirmVariant === 'primary' ? buttonVariants({ variant: 'primary' }) : undefined
-            }
+            variant={confirmVariant}
           >
             {confirmLabel}
           </AlertDialogAction>

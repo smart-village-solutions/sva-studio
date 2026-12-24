@@ -87,6 +87,7 @@ const InstanceActivationConfirmation = ({
     title={t('admin.instances.actions.activate')}
     description={t('admin.instances.detail.confirmActivation')}
     confirmLabel={t('admin.instances.actions.activate')}
+    confirmVariant="primary"
     cancelLabel={t('account.actions.cancel')}
     onCancel={() => setActivationConfirmation(null)}
     onConfirm={() => {

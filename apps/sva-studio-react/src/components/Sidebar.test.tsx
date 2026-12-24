@@ -346,6 +346,35 @@ it('zeigt den Tenant-Namen vor dem App-Titel und nutzt die Tenant-ID als Fallbac
 });
 
 describe('Sidebar', () => {
+  it('only shows Studio patterns when the host enables them', () => {
+    const { rerender } = renderSidebar();
+    expect(screen.queryByRole('link', { name: 'Studio-Muster' })).toBeNull();
+
+    rerender(<Sidebar showUiPatterns />);
+    expect(screen.getByRole('link', { name: 'Studio-Muster' }).getAttribute('href')).toBe(
+      '/ui-patterns'
+    );
+    expect(screen.queryByRole('button', { name: 'Formulare und Auswahl' })).toBeNull();
+  });
+
+  it('opens the current pattern group and marks only the selected example across its states', () => {
+    renderSidebar({
+      route: '/ui-patterns',
+      search: { example: 'select', state: 'disabled' },
+      props: { showUiPatterns: true },
+    });
+
+    const group = screen.getByRole('button', { name: 'Formulare und Auswahl' });
+    expect(group.getAttribute('aria-expanded')).toBe('true');
+    const selected = screen.getByRole('link', { name: 'Einfachauswahl mit Suche' });
+    expect(selected.getAttribute('aria-current')).toBe('page');
+    expect(selected.getAttribute('href')).toBe('/ui-patterns?example=select');
+    const other = screen.getByRole('link', { name: 'Mehrfachauswahl mit Suche' });
+    expect(other.getAttribute('aria-current')).toBeNull();
+    expect(other.getAttribute('href')).toBe('/ui-patterns?example=multi-select');
+    expect(screen.getByRole('link', { name: 'Studio-Muster' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('renders the document menu while the same session and organization load', () => {
     const user = { id: 'user-1', instanceId: 'tenant-a', roles: ['editor'], assignedModules: ['media'] };
     const initialNavigation = {

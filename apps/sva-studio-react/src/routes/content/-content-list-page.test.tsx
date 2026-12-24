@@ -1394,8 +1394,8 @@ describe('ContentListPage', () => {
     const trigger = screen.getByLabelText<HTMLButtonElement>('Kategorie', { selector: 'button' });
     await waitFor(() => expect(trigger.disabled).toBe(false));
     fireEvent.click(trigger);
-    expect(screen.getByRole('checkbox', { name: 'Kultur (ID 21)' })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Kultur (ID 22)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Kultur (ID 21)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Kultur (ID 22)' })).toBeTruthy();
   });
 
   it('explains the limit and lets users transfer a visible item individually', async () => {

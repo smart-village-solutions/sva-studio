@@ -20,6 +20,13 @@ Der vollständige Root-Host-Betriebspfad für Preflight, Plan und Provisioning-L
 3. `Service Accounts Enabled` aktivieren.
 4. Standard-Flow/Direct-Access nur aktivieren, wenn betrieblich zwingend notwendig.
 
+In Keycloak ab 26.8.2 unter **Client Scopes** den eingebauten Scope `kc-admin-api`
+als **Default** direkt `sva-studio-iam-service` zuweisen. Ein frisch mit Client
+Credentials ausgestelltes Token muss den Scope und die Admin-REST-API-Audience
+seines ausstellenden Realms tragen. Die Einrichtung durch einen erlaubten
+lesenden Admin-REST-Aufruf mit diesem Token bestätigen.
+[Keycloak-Migrationshinweise](https://www.keycloak.org/docs/26.8.4/upgrading/)
+
 ## 2. Rollen und Rechte (Least Privilege)
 
 Dem Service-Account ausschließlich folgende `realm-management`-Rollen zuweisen:

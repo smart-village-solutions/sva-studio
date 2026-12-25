@@ -12,6 +12,7 @@ const REQUIRED_TENANT_ADMIN_CLIENT_ROLE_NAMES = [
 ] as const;
 
 const LEGACY_TENANT_ADMIN_CLIENT_ROLE_NAME = 'manage-clients';
+const ADMIN_API_CLIENT_SCOPE = 'kc-admin-api';
 const ALLOWED_EFFECTIVE_TENANT_ADMIN_CLIENT_ROLE_NAMES = [
   ...REQUIRED_TENANT_ADMIN_CLIENT_ROLE_NAMES,
   'query-users',
@@ -38,6 +39,36 @@ const tenantAdminServiceRoleMappingsAreSafe = (
 };
 
 export class KeycloakTenantAdminAccessOperations extends KeycloakOidcClientOperations {
+  private defaultClientScopesPath(clientUuid: string): string {
+    return `/admin/realms/${encodePathSegment(this.realm)}/clients/${encodePathSegment(clientUuid)}/default-client-scopes`;
+  }
+
+  private async readTenantAdminApiScope(clientUuid: string) {
+    const realmPath = `/admin/realms/${encodePathSegment(this.realm)}`;
+    const scopes = await this.executeWithResilience<readonly { id: string; name: string }[]>({
+      method: 'GET',
+      path: `${realmPath}/client-scopes`,
+      operation: 'list_realm_client_scopes',
+    });
+    const scope = scopes.find(({ name }) => name === ADMIN_API_CLIENT_SCOPE);
+    if (!scope) return undefined;
+
+    const assigned = await this.hasDefaultClientScope(
+      this.defaultClientScopesPath(clientUuid),
+      scope.id
+    );
+    return { id: scope.id, assigned };
+  }
+
+  private async hasDefaultClientScope(path: string, scopeId: string): Promise<boolean> {
+    const scopes = await this.executeWithResilience<readonly { id: string }[]>({
+      method: 'GET',
+      path,
+      operation: 'list_client_default_scopes',
+    });
+    return scopes.some(({ id }) => id === scopeId);
+  }
+
   private async readServiceAccountDefaultRole(serviceAccountUserId: string) {
     const [realm, realmRoleMappings] = await Promise.all([
       this.getRealm(),
@@ -79,7 +110,7 @@ export class KeycloakTenantAdminAccessOperations extends KeycloakOidcClientOpera
     const path =
       `/admin/realms/${encodePathSegment(this.realm)}/users/${encodePathSegment(user.id)}` +
       `/role-mappings/clients/${encodePathSegment(realmManagementClient.id)}`;
-    const [defaultRole, directRoles, effectiveRoles] = await Promise.all([
+    const [defaultRole, directRoles, effectiveRoles, adminApiScope] = await Promise.all([
       this.readServiceAccountDefaultRole(user.id),
       this.executeWithResilience<KeycloakRoleMapping[]>({
         method: 'GET',
@@ -91,6 +122,7 @@ export class KeycloakTenantAdminAccessOperations extends KeycloakOidcClientOpera
         path: `${path}/composite`,
         operation: 'verify_effective_service_account_client_roles',
       }),
+      this.readTenantAdminApiScope(tenantAdminClient.id),
     ]);
     return {
       defaultRealmRoleId: defaultRole.defaultRole.id,
@@ -102,6 +134,7 @@ export class KeycloakTenantAdminAccessOperations extends KeycloakOidcClientOpera
         (left, right) => left.localeCompare(right)
       ),
       rolesSafe: tenantAdminServiceRoleMappingsAreSafe(directRoles, effectiveRoles),
+      ...(adminApiScope ? { adminApiScope } : {}),
     };
   }
 
@@ -193,6 +226,27 @@ export class KeycloakTenantAdminAccessOperations extends KeycloakOidcClientOpera
       realmManagementClientId: realmManagementClient.id,
       serviceAccountUserId: serviceAccountUser.id,
     });
+    await this.ensureTenantAdminApiScope(tenantAdminClient.id);
+  }
+
+  private async ensureTenantAdminApiScope(clientUuid: string): Promise<void> {
+    const adminApiScope = await this.readTenantAdminApiScope(clientUuid);
+    if (!adminApiScope || adminApiScope.assigned) return;
+
+    const defaultScopesPath = this.defaultClientScopesPath(clientUuid);
+    await this.executeWithResilience<void>({
+      method: 'PUT',
+      path: `${defaultScopesPath}/${encodePathSegment(adminApiScope.id)}`,
+      operation: 'assign_tenant_admin_api_scope',
+    });
+    if (!(await this.hasDefaultClientScope(defaultScopesPath, adminApiScope.id))) {
+      throw new KeycloakAdminRequestError({
+        message: 'Tenant admin default client scope assignment could not be verified.',
+        statusCode: 500,
+        code: 'tenant_admin_service_access_readback_failed',
+        retryable: false,
+      });
+    }
   }
 
   private async reconcileTenantAdminServiceRoleMappings(input: {

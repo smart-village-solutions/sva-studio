@@ -1,6 +1,16 @@
 import type { KeycloakReadState } from './provisioning-auth-types.js';
 import { equalSets, readPostLogoutUris } from './provisioning-auth-utils.js';
 
+export const isTenantAdminServiceAccessAligned = (
+  access: KeycloakReadState['tenantAdminServiceAccess']
+): boolean =>
+  Boolean(
+    access &&
+    access.rolesSafe &&
+    !access.defaultRealmRoleAssigned &&
+    access.adminApiScope?.assigned !== false
+  );
+
 export const readClientAlignment = (state: KeycloakReadState | undefined) => {
   const expectedClient = state?.expectedClient;
   const clientRepresentation = state?.clientRepresentation;

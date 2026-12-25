@@ -152,7 +152,11 @@ describe('service-keycloak-execution-finalize', () => {
       updateKeycloakProvisioningRun: vi.fn().mockResolvedValue(undefined),
     };
 
-    state.buildProvisioningInput.mockReturnValue({ payload: 'provisioning' });
+    state.buildProvisioningInput.mockReturnValue({
+      instanceId: 'instance-1',
+      authClientId: 'studio-client',
+      tenantAdminClient: { clientId: 'tenant-admin' },
+    });
     state.buildFinalRunSteps.mockReturnValue([
       {
         stepKey: 'roles',
@@ -172,7 +176,19 @@ describe('service-keycloak-execution-finalize', () => {
     state.areAllRequirementsSatisfied.mockReturnValue(true);
     state.buildKeycloakStatus.mockReturnValue(status);
     state.appendRunStep.mockResolvedValue(undefined);
-    const finalState = { loginMfa: { aligned: true, mode: 'optional' }, realm: { realm: 'demo' } };
+    const tenantAdminServiceAccess = {
+      defaultRealmRoleId: 'default-id',
+      defaultRealmRoleAssigned: false,
+      rolesSafe: true,
+      directRoleNames: [],
+      effectiveRoleNames: [],
+      adminApiScope: { id: 'api-scope', assigned: true },
+    };
+    const finalState = {
+      loginMfa: { aligned: true, mode: 'optional' },
+      realm: { realm: 'demo' },
+      tenantAdminServiceAccess,
+    };
     const pluginOidcClients = [
       {
         contractVersion: '1.0' as const,
@@ -183,10 +199,12 @@ describe('service-keycloak-execution-finalize', () => {
       },
     ];
     const readKeycloakStateViaProvisioner = vi.fn().mockResolvedValue(finalState);
+    const probeTenantIamAccess = vi.fn().mockResolvedValue({ status: 'ready' });
     const result = await completeRun(
       {
         repository: repository as never,
         readKeycloakStateViaProvisioner,
+        probeTenantIamAccess,
       } as never,
       {
         loaded: {
@@ -194,7 +212,10 @@ describe('service-keycloak-execution-finalize', () => {
             instanceId: 'instance-1',
             status: 'draft',
             realmMode: 'new',
+            authClientId: 'studio-client',
+            tenantAdminClient: { clientId: 'tenant-admin' },
           },
+          tenantAdminClientSecret: 'test-tenant-client-secret',
         } as never,
         runId: 'run-1',
         requestId: 'request-1',
@@ -206,6 +227,16 @@ describe('service-keycloak-execution-finalize', () => {
     );
 
     expect(result).toBe('succeeded');
+    expect(probeTenantIamAccess).toHaveBeenCalledWith({
+      instanceId: 'instance-1',
+      authClientId: 'studio-client',
+      tenantAdminClientSecret: 'test-tenant-client-secret',
+      actorId: 'actor-1',
+      requestId: 'request-1',
+    });
+    expect(probeTenantIamAccess.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.updateKeycloakProvisioningRun.mock.invocationCallOrder[0] ?? 0
+    );
     expect(readKeycloakStateViaProvisioner).toHaveBeenCalledOnce();
     expect(state.buildKeycloakStatus).toHaveBeenCalledWith(
       expect.objectContaining({ state: finalState })
@@ -251,7 +282,7 @@ describe('service-keycloak-execution-finalize', () => {
       usedTemporaryPassword: true,
       requireTenantAdmin: true,
       requireRealmBaseline: true,
-      tenantAdminServiceAccess: undefined,
+      tenantAdminServiceAccess,
     });
     expect(repository.setInstanceStatus).toHaveBeenCalledWith({
       instanceId: 'instance-1',
@@ -278,6 +309,50 @@ describe('service-keycloak-execution-finalize', () => {
       expect.anything(),
       expect.objectContaining({ stepKey: 'smtp_password', status: 'pending' })
     );
+  });
+
+  it('does not complete a new realm when the tenant client cannot access its Admin API', async () => {
+    const { completeRun } = await import('./service-keycloak-execution-finalize.js');
+    state.buildProvisioningInput.mockReturnValue({
+      instanceId: 'instance-1',
+      authClientId: 'studio-client',
+      tenantAdminClient: { clientId: 'tenant-admin' },
+    });
+    state.buildFinalRunSteps.mockReturnValue([]);
+    state.areAllRequirementsSatisfied.mockReturnValue(true);
+    const repository = {
+      listProvisioningRuns: vi.fn().mockResolvedValue([]),
+      setInstanceRealmMode: vi.fn(),
+      updateKeycloakProvisioningRun: vi.fn(),
+    };
+    const probeTenantIamAccess = vi.fn().mockResolvedValue({ status: 'blocked' });
+    await expect(
+      completeRun(
+        {
+          repository,
+          probeTenantIamAccess,
+          readKeycloakStateViaProvisioner: vi.fn().mockResolvedValue({
+            realm: { realm: 'demo' },
+            loginMfa: { aligned: true, mode: 'optional' },
+          }),
+        } as never,
+        {
+          loaded: {
+            instance: {
+              instanceId: 'instance-1',
+              realmMode: 'new',
+              authClientId: 'studio-client',
+              tenantAdminClient: { clientId: 'tenant-admin' },
+            },
+            tenantAdminClientSecret: 'test-tenant-client-secret',
+          } as never,
+          runId: 'run-1',
+          intent: 'provision',
+        }
+      )
+    ).rejects.toThrow('tenant_iam_access_not_ready');
+    expect(repository.setInstanceRealmMode).not.toHaveBeenCalled();
+    expect(repository.updateKeycloakProvisioningRun).not.toHaveBeenCalled();
   });
 
   it.each(['provision', 'reset_tenant_admin'] as const)(
@@ -327,6 +402,14 @@ describe('service-keycloak-execution-finalize', () => {
         {
           defaultRealmRoleId: 'default-id',
           defaultRealmRoleAssigned: false,
+          adminApiScope: { id: 'admin-api-scope', assigned: false },
+          rolesSafe: true,
+          directRoleNames: [],
+          effectiveRoleNames: [],
+        },
+        {
+          defaultRealmRoleId: 'default-id',
+          defaultRealmRoleAssigned: false,
           rolesSafe: true,
           directRoleNames: [],
           effectiveRoleNames: [],
@@ -364,7 +447,12 @@ describe('service-keycloak-execution-finalize', () => {
             tenantAdminTemporaryPassword: 'test-only-password',
           }
         );
-        const safe = Boolean(access && !access.defaultRealmRoleAssigned && access.rolesSafe);
+        const safe = Boolean(
+          access &&
+          !access.defaultRealmRoleAssigned &&
+          access.rolesSafe &&
+          access.adminApiScope?.assigned !== false
+        );
         expect(result).toBe(safe ? 'succeeded' : 'failed');
         if (!safe) expect(repository.setInstanceStatus).not.toHaveBeenCalled();
         expect(state.buildFinalRunSteps).toHaveBeenLastCalledWith(

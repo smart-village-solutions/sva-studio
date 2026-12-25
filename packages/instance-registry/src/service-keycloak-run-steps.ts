@@ -2,6 +2,7 @@ import type { KeycloakTenantStatus } from './keycloak-types.js';
 import type { KeycloakReadState } from './provisioning-auth-types.js';
 import type { ExecuteInstanceKeycloakProvisioningInput } from './mutation-types.js';
 import type { InstanceRegistryServiceDeps } from './service-types.js';
+import { isTenantAdminServiceAccessAligned } from './provisioning-auth-client-alignment.js';
 
 export const appendRunStep = async (
   deps: InstanceRegistryServiceDeps,
@@ -144,8 +145,7 @@ const buildTenantAdminClientCompletionStep = (
   stepKey: 'tenant_admin_client',
   title: 'Tenant-Admin-Client abgleichen',
   summary:
-    serviceAccess === null ||
-    (serviceAccess && (serviceAccess.defaultRealmRoleAssigned || !serviceAccess.rolesSafe))
+    serviceAccess !== undefined && !isTenantAdminServiceAccessAligned(serviceAccess)
       ? 'Die isolierten Service-Account-Rechte konnten nicht bestätigt werden.'
       : status.tenantAdminClientExists
         ? 'Der Tenant-Admin-Client ist vorhanden.'
@@ -155,18 +155,16 @@ const buildTenantAdminClientCompletionStep = (
     ...(serviceAccess !== undefined
       ? {
           serviceAccess,
-          reasonCode:
-            serviceAccess && !serviceAccess.defaultRealmRoleAssigned && serviceAccess.rolesSafe
-              ? 'tenant_admin_service_access_verified'
-              : 'tenant_admin_service_access_readback_failed',
+          reasonCode: isTenantAdminServiceAccessAligned(serviceAccess)
+            ? 'tenant_admin_service_access_verified'
+            : 'tenant_admin_service_access_readback_failed',
         }
       : {}),
     titleKey: 'iam.provisioning.steps.tenant_admin_client.title',
   },
   ok:
     status.tenantAdminClientExists &&
-    serviceAccess !== null &&
-    (!serviceAccess || (!serviceAccess.defaultRealmRoleAssigned && serviceAccess.rolesSafe)),
+    (serviceAccess === undefined || isTenantAdminServiceAccessAligned(serviceAccess)),
 });
 
 const buildSecretCompletionStep = (status: KeycloakTenantStatus): CompletionStep => ({

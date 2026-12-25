@@ -1,6 +1,10 @@
 import { getWorkspaceContext } from '@sva/server-runtime';
 
 import type { AuthenticatedRequestContext } from '../middleware.js';
+import {
+  KeycloakAdminRequestError,
+  KeycloakAdminUnavailableError,
+} from '../keycloak-admin-client/errors.js';
 import { isUuid } from '../shared/input-readers.js';
 import {
   authorizeInstancePermissionForUser,
@@ -58,7 +62,17 @@ export const readValidatedUserId = (request: Request, requestId?: string) => {
   return { userId } as const;
 };
 
-export const createDatabaseApiError = (error: unknown, requestId?: string) => {
+export const createUserReadApiError = (error: unknown, requestId?: string) => {
+  if (error instanceof KeycloakAdminRequestError || error instanceof KeycloakAdminUnavailableError) {
+    return createApiError(
+      503,
+      'keycloak_unavailable',
+      'Nutzerdaten konnten nicht aus Keycloak geladen werden.',
+      requestId,
+      { dependency: 'keycloak', reason_code: 'keycloak_dependency_failed' }
+    );
+  }
+
   const classified = classifyIamDiagnosticError(error, 'IAM-Datenbank ist nicht erreichbar.', requestId);
   return createApiError(classified.status, classified.code, classified.message, requestId, classified.details);
 };

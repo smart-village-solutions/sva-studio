@@ -156,14 +156,7 @@ export const createCreateUserHandlerInternal =
       ParsedCreateUserSuccess<TPayload>,
       Response
     >({
-      prepare: async ({ request, context }) => {
-        const actorContext = await deps.resolveCreateUserActorContext(request, context);
-        if (actorContext instanceof Response) {
-          return actorContext;
-        }
-
-        return actorContext;
-      },
+      prepare: ({ request, context }) => deps.resolveCreateUserActorContext(request, context),
       authorize: async () => ({}),
       idempotency: async ({ request, actor }) => await reserveCreateUserMutation(deps, { request, actor }),
       parse: async ({ parsed }) => parsed,

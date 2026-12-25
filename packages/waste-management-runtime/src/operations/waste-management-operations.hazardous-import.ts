@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
+import { compareUtf16CodeUnits } from '@sva/core';
 import {
   parseWasteHazardousImport,
   wasteManagementOperationsContract,
@@ -178,16 +179,16 @@ export const planWasteHazardousImport = async (
       id: entry.id,
       date: entry.pickupDate,
       note: entry.note,
-      locationIds: [...entry.locationIds].sort(),
+      locationIds: [...entry.locationIds].sort(compareUtf16CodeUnits),
     }));
   const linked = new Set(links.map((link) => link.locationId));
   const newLinks = [
     ...new Set(
       rows.flatMap((row) => (row.locationId && !linked.has(row.locationId) ? [row.locationId] : []))
     ),
-  ].sort();
+  ].sort(compareUtf16CodeUnits);
   const selectedLocations = [...new Set(rows.map((row) => row.locationId ?? ''))]
-    .sort()
+    .sort(compareUtf16CodeUnits)
     .map((id) => eligibleById.get(id));
   const fingerprint =
     duplicateErrors.length === 0
@@ -197,7 +198,7 @@ export const planWasteHazardousImport = async (
               tour,
               diffRows,
               removed,
-              [...retained].sort(),
+              [...retained].sort(compareUtf16CodeUnits),
               newLinks,
               selectedLocations,
             ])

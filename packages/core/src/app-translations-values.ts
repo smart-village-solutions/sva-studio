@@ -12,6 +12,8 @@ import type {
   CatalogValue,
   CatalogEditorData,
 } from './app-translations-types.js';
+import { compareUtf16CodeUnits } from './string-order.js';
+
 /** Resolve per-language inheritance; a German override does not change other inherited values. */
 export const resolveCatalogValues = (
   draft: CatalogDraft,
@@ -126,7 +128,7 @@ export const prepareCatalogRelease = async (
   const sourceRevision = await catalogDigest(basis);
   for (const locale of draft.supportedLocales) {
     const values: Record<string, CatalogValue> = {};
-    for (const key of Object.keys(draft.manifest.keys).sort()) {
+    for (const key of Object.keys(draft.manifest.keys).sort(compareUtf16CodeUnits)) {
       const text = effective[locale]?.[key];
       catalogAssert(text, 'catalog_incomplete');
       values[key] = validateCatalogValue(draft.manifest, key, text.value);

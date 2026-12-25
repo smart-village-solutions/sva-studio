@@ -1,4 +1,5 @@
 export const coreVersion = '0.0.1';
+export { compareUtf16CodeUnits } from './string-order.js';
 export {
   composePermissionCatalog,
   corePermissionCatalog,
@@ -259,7 +260,6 @@ export {
 } from './iam/account-instance-contract.js';
 export { mapstickResourcePath, mapstickStyleIds, type MapstickStyleId } from './external-interfaces-contract.js';
 export * from './app-translations.js';
-
 export {
   exportCatalogTextsJs,
   createCatalogDelivery,

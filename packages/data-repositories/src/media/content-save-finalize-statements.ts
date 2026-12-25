@@ -1,3 +1,4 @@
+import { compareUtf16CodeUnits } from '@sva/core';
 import type { SqlStatement } from '../iam/repositories/types.js';
 import { mainserverGalleryContentTypes } from './model-types.js';
 import type { MediaRepository } from './repository-types.js';
@@ -247,6 +248,6 @@ export const completeGalleryContentSaveOperationStatement = (
     input.targetType,
     input.originalTargetId ?? null,
     input.targetId,
-    [...new Set(input.assetIds)].sort(),
+    [...new Set(input.assetIds)].sort(compareUtf16CodeUnits),
   ],
 });

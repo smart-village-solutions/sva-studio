@@ -474,7 +474,7 @@ describe('Weather page', () => {
     renderPage();
     fireEvent.click(await alertsSwitch());
     clickSave();
-    await screen.findByText(/Nichts gespeichert: Die Anmeldung ist abgelaufen/);
+    expect(await screen.findByText(/Nichts gespeichert: Die Anmeldung ist abgelaufen/)).toBeTruthy();
   });
 
   it('says that it is loading while the versions are read', async () => {

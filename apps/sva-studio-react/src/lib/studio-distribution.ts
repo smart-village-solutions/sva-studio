@@ -62,7 +62,13 @@ export const resolveStudioArtifactSelection = (
   }
   // Named image manifests have historically used alphabetical order. Custom fingerprints
   // and provisioning snapshots depend on the canonical order of the workspace catalog.
-  const orderedIds = distribution === 'custom' ? available : [...available].sort();
+  const orderedIds =
+    distribution === 'custom'
+      ? available
+      : [...available].sort((left, right) => {
+          if (left === right) return 0;
+          return left < right ? -1 : 1;
+        });
   const selected = new Set(pluginIds);
   return {
     pluginIds: orderedIds.filter((id) => selected.has(id)),

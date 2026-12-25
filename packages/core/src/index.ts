@@ -1,4 +1,5 @@
 export const coreVersion = '0.0.1';
+export { compareUtf16CodeUnits } from './string-order.js';
 export {
   composePermissionCatalog,
   corePermissionCatalog,

@@ -1,6 +1,7 @@
 /** Existing catalog import operations on the caller transaction. */
 
 import {
+  compareUtf16CodeUnits,
   catalogAssert,
   catalogDigest,
   catalogTextsFormat,
@@ -29,8 +30,16 @@ const assertSourceUpgrade = (previousManifest: CatalogManifest, manifest: Catalo
     catalogAssert(
       next &&
         next.type === previous.type &&
-        JSON.stringify(Object.entries(next.placeholders).sort()) ===
-          JSON.stringify(Object.entries(previous.placeholders).sort()),
+        JSON.stringify(
+          Object.entries(next.placeholders).sort((left, right) =>
+            compareUtf16CodeUnits(left.join(','), right.join(','))
+          )
+        ) ===
+          JSON.stringify(
+            Object.entries(previous.placeholders).sort((left, right) =>
+              compareUtf16CodeUnits(left.join(','), right.join(','))
+            )
+          ),
       'catalog_export_incompatible'
     );
   }

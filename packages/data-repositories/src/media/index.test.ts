@@ -360,6 +360,23 @@ describe('media repository', () => {
     expect(statements[1]?.values).toEqual(['tenant-a', '%rathaus%', 'public', 10, 20]);
   });
 
+  it('looks up multiple assets with tenant and UUID array parameters', async () => {
+    const assetIds = [
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+    ];
+    const { executor, statements } = createQueuedExecutor([
+      assetIds.map((id) => ({ ...assetRow, id })),
+    ]);
+    const repository = createMediaRepository(executor);
+
+    await expect(repository.listAssetsByIds('tenant-a', assetIds)).resolves.toMatchObject(
+      assetIds.map((id) => ({ id }))
+    );
+    expect(statements[0]?.text).toContain('WHERE instance_id = $1\n  AND id = ANY($2::uuid[]);');
+    expect(statements[0]?.values).toEqual(['tenant-a', assetIds]);
+  });
+
   it('uses default asset list filters and normalizes nullable asset metadata fail-closed', async () => {
     const { executor, statements } = createQueuedExecutor([
       [

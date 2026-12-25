@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,10 +29,12 @@ afterEach(() => {
   cleanup();
   invalidateMock.mockReset();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
   window.history.replaceState({}, '', '/');
+  invalidateMock.mockResolvedValue(undefined);
   browserLoggerMock.debug.mockReset();
   browserLoggerMock.info.mockReset();
   browserLoggerMock.warn.mockReset();
@@ -67,6 +69,49 @@ describe('ErrorFallback', () => {
     },
     10_000
   );
+
+  it.each([
+    {
+      label: 'reports a sanitized error when router invalidation rejects',
+      rejection: new Error('private router response'),
+      reportErrorAvailable: true,
+      expectedReports: ['Route retry failed'],
+      expectedLogCalls: [],
+    },
+    {
+      label: 'uses the browser logger when native error reporting is unavailable',
+      rejection: new Error('private router response'),
+      reportErrorAvailable: false,
+      expectedReports: [],
+      expectedLogCalls: [['Route retry failed']],
+    },
+    {
+      label: 'does not report router failures already correlated by Mainserver',
+      rejection: Object.assign(new Error('private server response'), {
+        requestId: 'mainserver-request-1',
+      }),
+      reportErrorAvailable: true,
+      expectedReports: [],
+      expectedLogCalls: [],
+    },
+  ])('$label', async ({ rejection, reportErrorAvailable, expectedReports, expectedLogCalls }) => {
+    const reportErrorMock = vi.fn<(error: Error) => void>();
+    vi.stubGlobal('reportError', reportErrorAvailable ? reportErrorMock : undefined);
+    invalidateMock.mockRejectedValueOnce(rejection);
+    const ErrorFallback = await importErrorFallback();
+
+    render(
+      <ErrorFallback error={new Error('kaputt')} reset={vi.fn()} info={{ componentStack: '' }} />
+    );
+    browserLoggerMock.error.mockClear();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    });
+
+    expect(reportErrorMock.mock.calls.map(([error]) => error.message)).toEqual(expectedReports);
+    expect(browserLoggerMock.error.mock.calls).toEqual(expectedLogCalls);
+  });
 
   it('shows debug details only with explicit opt-in on local hosts', async () => {
     vi.resetModules();

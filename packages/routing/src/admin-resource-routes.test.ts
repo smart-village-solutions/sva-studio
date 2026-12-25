@@ -561,6 +561,14 @@ describe('admin resource routes', () => {
         },
         capabilities: {
           list: {
+            sorting: {
+              fields: [
+                { id: 'title', bindingKey: 'title', labelKey: 'content.title' },
+                { id: 'updatedAt', bindingKey: 'updatedAt', labelKey: 'content.updatedAt' },
+              ],
+              defaultField: 'updatedAt',
+              defaultDirection: 'desc',
+            },
             pagination: { defaultPageSize: 25, pageSizeOptions: [25, 50] },
           },
         },
@@ -571,6 +579,22 @@ describe('admin resource routes', () => {
       .map((factory) => factory(rootRoute as never))
       .map((route) => readRouteOptions(route))
       .find((route) => route.path === '/admin/content');
+
+    expect(listRoute?.validateSearch?.({ type: 'cockpit-cards.cockpit-card' })).toMatchObject({
+      type: 'cockpit-cards.cockpit-card',
+      sort: undefined,
+    });
+    expect(listRoute?.validateSearch?.({ type: 'faq.faq', sort: 'title' })).toMatchObject({
+      sort: { field: 'title', direction: 'asc' },
+    });
+    const requestedSort = { field: 'title', direction: 'asc' } as const;
+    expect(listRoute?.validateSearch?.({ type: 'faq.faq', sort: requestedSort, page: 2 })).toMatchObject({
+      sort: requestedSort,
+      page: 2,
+    });
+    expect(listRoute?.validateSearch?.({ sortBy: 'title', sortDirection: 'desc' })).toMatchObject({
+      sort: { field: 'title', direction: 'desc' },
+    });
 
     expect(
       listRoute?.validateSearch?.({

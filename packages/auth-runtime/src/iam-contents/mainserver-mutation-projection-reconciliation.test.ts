@@ -31,22 +31,25 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
     );
   });
 
-  it('materializes deferred history from the next loaded projection row', async () => {
-    state.query.mockResolvedValue({
-      rows: [
+  it.each([
+    ['generic-items.update', 'generic-items.generic-item', 'projects.project'],
+    ['jobs.update', 'jobs.job', 'jobs.job'],
+  ])('materializes deferred %s history from the next loaded projection row', async (action, journalType, contentType) => {
+    state.query.mockImplementation(async (_sql, params) => ({
+      rows: params[6].includes(journalType) ? [
         {
           operation_external_id: 'operation-1',
-          action_id: 'generic-items.update',
-          content_type: 'generic-items.generic-item',
-          content_id: 'news-1',
-          provider_content_id: 'news-1',
+          action_id: action,
+          content_type: journalType,
+          content_id: 'entry-1',
+          provider_content_id: 'entry-1',
           actor_account_id: '22222222-2222-4222-8222-222222222222',
           keycloak_subject: 'subject-1',
           display_name_ciphertext: 'encrypted-name',
           deferred_at: '2026-09-13T12:02:00.000Z',
         },
-      ],
-    });
+      ] : [],
+    }));
 
     const { reconcileDeferredMainserverMutationProjections } =
       await import('./mainserver-mutation-projection-reconciliation.js');
@@ -59,10 +62,10 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         credentialFingerprint: 'a'.repeat(64),
         rows: [
           {
-            sourceEntityType: 'projects.project',
+            sourceEntityType: contentType,
             journalContentType: 'generic-items.generic-item',
-            sourceEntityId: 'news-1',
-            contentType: 'projects.project',
+            sourceEntityId: 'entry-1',
+            contentType,
             organizationId: '33333333-3333-4333-8333-333333333333',
             title: 'Erfolgreiche Änderung',
             payload: { title: 'Erfolgreiche Änderung' },
@@ -83,9 +86,9 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         '33333333-3333-4333-8333-333333333333',
         '33333333-3333-4333-8333-333333333333',
         'a'.repeat(64),
-        ['news-1'],
-        ['generic-items.generic-item'],
-        ['projects.project'],
+        ['entry-1'],
+        ['generic-items.generic-item', contentType],
+        [contentType],
       ]
     );
     expect(state.query.mock.calls[0]?.[0]).toContain(
@@ -101,9 +104,9 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         authorDisplayMode: 'organization',
         mutationRef: 'operation-1',
         operation: 'update',
-        contentType: 'projects.project',
-        sourceEntityType: 'projects.project',
-        sourceEntityId: 'news-1',
+        contentType,
+        sourceEntityType: contentType,
+        sourceEntityId: 'entry-1',
       })
     );
     expect(state.finalizeMainserverMutationJournal).toHaveBeenCalledWith({
@@ -372,7 +375,7 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
     expect(state.query.mock.calls[0]?.[0]).toContain("journal.preimage->>'id' = ANY($6::text[])");
     expect(state.query.mock.calls[0]?.[1]).toEqual([
       'de-musterhausen', 'organization', '33333333-3333-4333-8333-333333333333',
-      null, 'b'.repeat(64), ['provider-project-1'], ['generic-items.generic-item'],
+      null, 'b'.repeat(64), ['provider-project-1'], ['generic-items.generic-item', 'projects.project'],
       ['projects.project'],
     ]);
     expect(state.recordSuccessfulExternalContentMutation).toHaveBeenCalledWith(

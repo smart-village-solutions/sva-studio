@@ -39,7 +39,6 @@ const detailAccessState = vi.hoisted(() => ({
 }));
 
 vi.mock('../src/generic-items.api.js', () => ({
-  listGenericItems: vi.fn(),
   listGenericItemCategories: vi.fn(async () => [{ id: 'cat-1', name: 'Rathaus' }]),
   getGenericItem: vi.fn(async () => ({
     id: 'generic-1',

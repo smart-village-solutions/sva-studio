@@ -13,7 +13,7 @@ import {
 const state = getProjectionTestState();
 
 describe('content projection mutation recovery and audit', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
   it('removes a deleted mainserver entity from every tenant scope', async () => {
     fixture.projectionRows = [
@@ -101,24 +101,32 @@ describe('content projection mutation recovery and audit', () => {
         projected_count: 2,
       }
     );
-    state.recordSuccessfulExternalContentDeletion.mockImplementation(async () => {
-      const syncState = fixture.syncStates.get(
-        'poi.point-of-interest::de-musterhausen::account-1::org-1::organization::poi.point-of-interest'
-      );
-      if (syncState) syncState.refresh_run_id = '00000000-0000-4000-8000-000000000002';
-    });
-
-    await refreshProjectedContentsForMainserverMutation({
-      contentType: 'poi.point-of-interest',
+    const target = {
+      contentType: 'poi.point-of-interest' as const,
       instanceId: 'de-musterhausen',
       keycloakSubject: 'kc-user-1',
       actorAccountId: 'account-1',
       organizationId: 'org-1',
-      actorDisplayName: 'Editor',
-      mutationRef: 'mutation-delete-1',
-      operation: 'delete',
-      entityId: 'poi-delete-1',
+      actingPrincipalType: 'organization' as const,
+    };
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
     });
+    const { enqueueProjectionWork } = await import('./iam-content-list-projection-sync.server.js');
+    const runningRefresh = enqueueProjectionWork(target, async () => pending);
+    try {
+      await refreshProjectedContentsForMainserverMutation({
+        ...target,
+        actorDisplayName: 'Editor',
+        mutationRef: 'mutation-delete-1',
+        operation: 'delete',
+        entityId: 'poi-delete-1',
+      });
+    } finally {
+      release();
+      await runningRefresh;
+    }
 
     expect(fixture.projectionRows).toEqual([
       expect.objectContaining({

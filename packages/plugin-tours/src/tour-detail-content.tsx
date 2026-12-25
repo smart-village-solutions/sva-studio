@@ -10,11 +10,11 @@ import {
   StudioLoadingState,
 } from '@sva/studio-ui-react';
 
-import { summaryFields, type TourSummary, type useTourRead } from './tours.pages.js';
+import type { DetailRead } from './tour-detail-context.js';
+import { summaryFields, type TourSummary } from './tours.pages.js';
 
 type Translator = ReturnType<typeof usePluginTranslation>;
 export type TourDetailRecord = TourSummary & TourDetailFields;
-export type DetailRead = ReturnType<typeof useTourRead<{ data: TourDetailRecord }>>;
 
 export type TourDetailFields = {
   id: string;

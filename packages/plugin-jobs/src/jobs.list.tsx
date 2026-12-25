@@ -2,8 +2,12 @@ import {
   formatCalendarDate,
   formatDateTimeInEditorTimeZone,
   normalizeListSearch,
+  readIamProjectedJobFields,
+  resolveIamJobTemporalState,
   toDatetimeLocalValue,
   usePluginTranslation,
+  type HostContentListViewData,
+  type IamProjectedJobFields,
   type MainserverActingPrincipalType,
 } from '@sva/plugin-sdk';
 import {
@@ -22,17 +26,20 @@ import {
   type StudioColumnDef,
 } from '@sva/studio-ui-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { jobTemporalState, type JobList } from './contract.js';
+import type { ReactNode } from 'react';
 import { resolveJobPrincipal, useJobAccess } from './jobs.access.js';
-import { listJobCategories, listJobs } from './jobs.api.js';
+import { listJobCategories } from './jobs.api.js';
 import { ListFilters, listFilters } from './jobs.list-filters.js';
+
+type JobListRow = HostContentListViewData['items'][number] & {
+  job: IamProjectedJobFields | undefined;
+};
 
 function listColumns(
   pt: ReturnType<typeof usePluginTranslation>,
   today: string,
-  principal: MainserverActingPrincipalType,
   returnSearch: Readonly<Record<string, unknown>>
-): readonly StudioColumnDef<JobList['data'][number]>[] {
+): readonly StudioColumnDef<JobListRow>[] {
   return [
     {
       id: 'title',
@@ -42,7 +49,8 @@ function listColumns(
           <Link
             to="/admin/jobs/$id"
             params={{ id: item.id }}
-            search={{ principal }}
+            search={item.credentialSource ? { principal: item.credentialSource } : {}}
+            data-content-list-row={item.id}
             state={(previous) => ({
               ...previous,
               contentListReturn: { search: returnSearch, rowId: item.id },
@@ -56,37 +64,38 @@ function listColumns(
     {
       id: 'employer',
       header: pt('fields.companies'),
-      cell: (item) => item.input.companies[0]?.name ?? '',
+      cell: (item) => item.job?.employer ?? '',
     },
     {
       id: 'owner',
       header: pt('fields.owner'),
-      cell: (item) => item.dataProvider?.name?.trim() || pt('fields.ownerUnavailable'),
+      cell: (item) => item.ownerDisplayName || pt('fields.ownerUnavailable'),
     },
     {
       id: 'employmentType',
       header: pt('fields.employmentType'),
-      cell: (item) => item.input.employmentType,
+      cell: (item) => item.job?.employmentType ?? '',
     },
     {
       id: 'visible',
       header: pt('fields.visible'),
-      cell: (item) => pt(item.visible ? 'fields.visibleYes' : 'fields.visibleNo'),
+      cell: (item) => pt((item.job?.visible ?? item.status !== 'draft') ? 'fields.visibleYes' : 'fields.visibleNo'),
     },
     {
       id: 'publicationDate',
       header: pt('fields.publicationDate'),
-      cell: (item) => formatCalendarDate(item.input.publicationDate) ?? '',
+      cell: (item) => formatCalendarDate(item.job?.publicationDate) ?? '',
     },
     {
       id: 'end',
       header: pt('fields.dateEnd'),
-      cell: (item) => formatCalendarDate(item.input.dates[0]?.dateEnd) ?? '',
+      cell: (item) => formatCalendarDate(item.job?.dateEnd) ?? '',
     },
     {
       id: 'state',
       header: pt('fields.state'),
-      cell: (item) => pt(`temporal.${jobTemporalState(item.input, today)}`),
+      cell: ({ job }) =>
+        job ? pt(`temporal.${resolveIamJobTemporalState(job.publicationDate, job.dateEnd, today)}`) : '',
     },
     {
       id: 'updated',
@@ -96,26 +105,25 @@ function listColumns(
   ];
 }
 function ListTable({
-  result,
+  items,
   today,
-  principal,
   returnSearch,
 }: Readonly<{
-  result: JobList;
+  items: HostContentListViewData['items'];
   today: string;
-  principal: MainserverActingPrincipalType;
   returnSearch: Readonly<Record<string, unknown>>;
 }>) {
   const pt = usePluginTranslation('jobs');
+  const rows = items.map((item) => ({ ...item, job: readIamProjectedJobFields(item.payload) }));
   return (
     <StudioDataTable
       sorting={{ mode: 'disabled' }}
       ariaLabel={pt('list.title')}
-      data={result.data}
+      data={rows}
       getRowId={(item) => item.id}
       selectionMode="none"
       emptyState={null}
-      columns={listColumns(pt, today, principal, returnSearch)}
+      columns={listColumns(pt, today, returnSearch)}
       labels={{
         selectionColumn: pt('fields.actions'),
         actionsColumn: pt('fields.actions'),
@@ -126,49 +134,35 @@ function ListTable({
     />
   );
 }
-function useListData(
-  query: Record<string, string | number>,
-  scope: string,
-  principal: MainserverActingPrincipalType
-) {
-  const list = useStudioTableQuery(['jobs', scope, principal, query], (signal) =>
-    listJobs(query, principal, signal)
-  );
-  const categories = useStudioTableQuery(['categories', 'jobs', scope, principal], (signal) =>
-    listJobCategories(principal, signal)
+function useListCategories(scope: string, principal: MainserverActingPrincipalType, enabled: boolean) {
+  const categories = useStudioTableQuery(
+    ['categories', 'jobs', scope, principal],
+    (signal) => listJobCategories(principal, signal),
+    enabled
   );
   return {
-    result: list.data,
-    state: list.state,
-    error: list.error,
-    refetch: list.refetch,
-    categories: { options: categories.data ?? [], unavailable: categories.error != null },
+    options: categories.data ?? [],
+    unavailable: categories.error != null,
   };
 }
 function listPagination(
-  result: JobList,
+  total: number,
   page: number,
   pageSize: number,
   navigate: ReturnType<typeof useNavigate>,
   pt: ReturnType<typeof usePluginTranslation>
 ) {
+  const navigatePage = (page: number, pageSize: number) => void navigate({
+    to: '/admin/content',
+    search: (current: Record<string, unknown>) => ({ ...current, type: 'jobs.job', page, pageSize }),
+  });
   return (
     <>
       <StudioField id="job-pageSize" label={pt('fields.pageSize')}>
         <Select
           id="job-pageSize"
           value={String(pageSize)}
-          onChange={(event) =>
-            void navigate({
-              to: '/admin/content',
-              search: (current: Record<string, unknown>) => ({
-                ...current,
-                type: 'jobs.job',
-                page: 1,
-                pageSize: Number(event.currentTarget.value),
-              }),
-            })
-          }
+          onChange={(event) => navigatePage(1, Number(event.currentTarget.value))}
         >
           {[25, 50, 100].map((size) => (
             <option key={size} value={size}>
@@ -179,44 +173,38 @@ function listPagination(
       </StudioField>
       <StudioPagination
         page={page}
-        hasNextPage={result.pagination.hasNextPage}
+        hasNextPage={page * pageSize < total}
         ariaLabel={pt('pagination.label')}
         pageLabel={pt('pagination.page', { page })}
         previousLabel={pt('pagination.previous')}
         nextLabel={pt('pagination.next')}
-        onPageChange={(next) =>
-          void navigate({
-            to: '/admin/content',
-            search: (current: Record<string, unknown>) => ({
-              ...current,
-              type: 'jobs.job',
-              q: current.search,
-              page: next,
-              pageSize,
-            }),
-          })
-        }
+        onPageChange={(next) => navigatePage(next, pageSize)}
       />
     </>
   );
 }
 export function JobsListPage({
   principalControl,
-}: Readonly<{ principalControl?: MainserverPrincipalControlModel }>) {
+  contentList,
+  children,
+}: Readonly<{
+  principalControl?: MainserverPrincipalControlModel;
+  contentList?: HostContentListViewData;
+  children?: ReactNode;
+}>) {
   const pt = usePluginTranslation('jobs');
   const access = useJobAccess();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const { page, pageSize } = normalizeListSearch(search);
   const { filters, filter, setPrincipal } = listFilters(search, navigate, pageSize);
-  const query = { ...filters, page, pageSize };
   const scope = JSON.stringify([
     access.session.instanceId,
     access.session.subjectId,
     access.session.organizationId,
   ]);
   const principal = resolveJobPrincipal(search.principal, principalControl);
-  const { result, state, error, refetch, categories } = useListData(query, scope, principal);
+  const categories = useListCategories(scope, principal, Boolean(principalControl));
   const today = toDatetimeLocalValue(new Date().toISOString()).slice(0, 10);
   return (
     <StudioOverviewPageTemplate title={pt('list.title')} description={pt('list.description')}>
@@ -228,7 +216,7 @@ export function JobsListPage({
         principal={principal}
         onPrincipalChange={setPrincipal}
         createAction={
-          access.canCreate ? (
+          access.canCreate && principalControl ? (
             <Button asChild>
               <Link to="/admin/jobs/new" search={{ principal }}>
                 {pt('actions.create')}
@@ -237,21 +225,22 @@ export function JobsListPage({
           ) : undefined
         }
       />
-      {state === 'error' || (state === 'ready' && error) ? (
-        <StudioErrorState onRetry={() => void refetch()}>
-          {pt('messages.loadError')}
+      {children}
+      {contentList?.error ? (
+        <StudioErrorState onRetry={contentList.retry}>
+          {contentList.error}
         </StudioErrorState>
       ) : null}
-      {state === 'loading' ? (
+      {(!contentList || (contentList.isLoading && contentList.items.length === 0)) ? (
         <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>
-      ) : state === 'ready' && result ? (
+      ) : (contentList.items.length > 0 || !contentList.error) ? (
         <div className="space-y-4">
-          {!result.data.length ? (
-            <StudioEmptyState>{pt('list.empty')}</StudioEmptyState>
+          {!contentList.items.length ? (
+            <StudioEmptyState>{pt(contentList.isTotalFinal ? 'list.empty' : 'list.provisionalEmpty')}</StudioEmptyState>
           ) : (
-            <ListTable result={result} today={today} principal={principal} returnSearch={search} />
+            <ListTable items={contentList.items} today={today} returnSearch={search} />
           )}
-          {listPagination(result, page, pageSize, navigate, pt)}
+          {listPagination(contentList.pagination.total, page, pageSize, navigate, pt)}
         </div>
       ) : null}
     </StudioOverviewPageTemplate>

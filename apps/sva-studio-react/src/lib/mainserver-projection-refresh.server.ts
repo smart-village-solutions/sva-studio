@@ -71,9 +71,16 @@ const parseEntityIdFromRequestPath = (request: Request): string | undefined => {
   return entityIdSegment && entityIdSegment.length > 0 ? entityIdSegment : undefined;
 };
 
-const parseEntityIdFromResponse = async (response: Response): Promise<string | undefined> => {
-  const providerEntityId = response.headers.get('x-sva-mainserver-entity-id')?.trim();
-  if (providerEntityId) return providerEntityId;
+type MutationResponseBody = {
+  meta?: { operation?: string; affectedPoiId?: string };
+  data?: { id?: unknown; voucherIdChanges?: readonly unknown[] };
+  id?: unknown;
+};
+
+const parseEntityIdFromResponse = (
+  response: Response,
+  body: MutationResponseBody | null
+): string | undefined => {
   const location = response.headers.get('location');
   if (location) {
     const locationSegments = new URL(location, 'https://studio.invalid').pathname
@@ -87,47 +94,42 @@ const parseEntityIdFromResponse = async (response: Response): Promise<string | u
     return undefined;
   }
 
-  const payload = (await response
-    .clone()
-    .json()
-    .catch(() => null)) as { data?: { id?: unknown }; id?: unknown } | null;
-  const id = payload?.data?.id ?? payload?.id;
+  const id = body?.data?.id ?? body?.id;
   return typeof id === 'string' && id.length > 0 ? id : undefined;
+};
+
+const isProjectionMutationPath = (request: Request): boolean => {
+  const pathname = new URL(request.url).pathname;
+  if (!pathname.startsWith('/api/v1/mainserver/')) return false;
+  const collection = pathname.split('/')[4];
+  return Boolean(collection && (resolveMainserverContentTypeBySegment(collection) || collection === 'content-ownership'));
+};
+
+const resolveMutationOperation = (request: Request, body: MutationResponseBody | null) => {
+  const operation = body?.meta?.operation;
+  return operation === 'update' || operation === 'create' ? operation : parseMutationOperation(request);
 };
 
 export const refreshProjectionAfterMainserverMutation = async (
   request: Request,
   response: Response,
   contentType: MainserverCollectionContentType
-): Promise<false | void> => {
-  if (!shouldRefreshProjectionForRequest(request, response)) {
-    return;
-  }
+): Promise<false | 'deferred' | void> => {
+  if (!shouldRefreshProjectionForRequest(request, response) || !isProjectionMutationPath(request)) return;
 
-  const incomplete = contentType === 'jobs.job' ? false : undefined;
+  const reportIncomplete = (): false => {
+    response.headers.set('X-SVA-Projection-Status', 'reconciliation_required');
+    return false;
+  };
   const body = (await response
     .clone()
     .json()
-    .catch(() => null)) as {
-    meta?: { operation?: string; affectedPoiId?: string };
-    data?: { voucherIdChanges?: readonly unknown[] };
-  } | null;
-  const operation =
-    body?.meta?.operation === 'update' || body?.meta?.operation === 'create'
-      ? body.meta.operation
-      : parseMutationOperation(request);
-  const entityIdFromPath = parseEntityIdFromRequestPath(request);
-  const entityIdFromResponse = await parseEntityIdFromResponse(response);
-  const providerEntityId = response.headers.get('x-sva-mainserver-entity-id')?.trim();
-  const entityId = providerEntityId || entityIdFromPath || entityIdFromResponse;
-  if ((operation === 'create' || operation === 'update') && !entityId) {
-    logger.warn('Mainserver mutation succeeded without a resolvable entity identity', {
-      contentType,
-      method: request.method,
-      requestPath: new URL(request.url).pathname,
-    });
-    return incomplete;
-  }
+    .catch(() => null)) as MutationResponseBody | null;
+  const operation = resolveMutationOperation(request, body);
+  const entityId =
+    response.headers.get('x-sva-mainserver-entity-id')?.trim() ||
+    parseEntityIdFromRequestPath(request) ||
+    parseEntityIdFromResponse(response, body);
 
   const followUpContext = readMainserverMutationFollowUpContext(request);
   if (!followUpContext) {
@@ -139,37 +141,7 @@ export const refreshProjectionAfterMainserverMutation = async (
         entityId: entityId ?? null,
       }
     );
-    return incomplete;
-  }
-
-  const mediaSaveOperationId = request.headers.get(CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER)?.trim();
-  if (mediaSaveOperationId && uuidPattern.test(mediaSaveOperationId) && entityId) {
-    try {
-      const result = await markMediaContentSaveFromMainserverMutation({
-        instanceId: followUpContext.instanceId,
-        actorSubject: followUpContext.keycloakSubject,
-        operationId: mediaSaveOperationId,
-        targetType: contentType,
-        targetId: entityId,
-      });
-      if (result !== 'marked') {
-        logger.warn('Mainserver mutation could not advance the bound media save operation', {
-          instanceId: followUpContext.instanceId,
-          contentType,
-          entityId,
-          mediaSaveOperationId,
-          reason: result,
-        });
-      }
-    } catch (error) {
-      logger.warn('Mainserver mutation media save correlation failed', {
-        instanceId: followUpContext.instanceId,
-        contentType,
-        entityId,
-        mediaSaveOperationId,
-        error: error instanceof Error ? error.name : 'unknown_error',
-      });
-    }
+    return reportIncomplete();
   }
 
   try {
@@ -177,8 +149,19 @@ export const refreshProjectionAfterMainserverMutation = async (
       instanceId: followUpContext.instanceId,
       operationExternalId: followUpContext.operationExternalId,
     });
-    const authorizationMode = journal?.authorizationMode ?? 'credential_visible_compatibility';
-    await refreshProjectedContentsForMainserverMutation({
+    if (!journal) return reportIncomplete();
+    if (journal.providerOutcome !== 'succeeded') return;
+    const authorizationMode = journal.authorizationMode ?? 'credential_visible_compatibility';
+    const confirmedEntityId = entityId ?? journal.contentId;
+    await correlateMediaSave(request, followUpContext, contentType, confirmedEntityId);
+    if ((operation === 'create' || operation === 'update') && !confirmedEntityId) {
+      logger.warn('Mainserver mutation succeeded without a resolvable entity identity', {
+        contentType,
+        method: request.method,
+        requestPath: new URL(request.url).pathname,
+      });
+    }
+    const deferred = await refreshProjectedContentsForMainserverMutation({
       instanceId: followUpContext.instanceId,
       keycloakSubject: followUpContext.keycloakSubject,
       contentType,
@@ -192,9 +175,19 @@ export const refreshProjectionAfterMainserverMutation = async (
         ? { organizationId: followUpContext.activeOrganizationId }
         : {}),
       ...(operation ? { operation } : {}),
-      ...(entityId ? { entityId } : {}),
+      ...(confirmedEntityId ? { entityId: confirmedEntityId } : {}),
+      ...(operation !== 'delete' || !confirmedEntityId ? { deferConfirmedProjection: true } : {}),
     });
-    await refreshVoucherAggregateProjection(body, followUpContext, contentType, authorizationMode);
+    const relatedPending = await refreshVoucherAggregateProjection(
+      body,
+      followUpContext,
+      contentType,
+      authorizationMode
+    );
+    if (deferred || relatedPending) {
+      response.headers.set('X-SVA-Projection-Status', 'pending');
+      return 'deferred';
+    }
   } catch (error) {
     logger.warn('Mainserver mutation projection refresh failed after a successful provider write', {
       instanceId: followUpContext.instanceId,
@@ -204,9 +197,48 @@ export const refreshProjectionAfterMainserverMutation = async (
       operationExternalId: followUpContext.operationExternalId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return incomplete;
+    return reportIncomplete();
   }
 };
+
+async function correlateMediaSave(
+  request: Request,
+  followUpContext: NonNullable<ReturnType<typeof readMainserverMutationFollowUpContext>>,
+  contentType: MainserverCollectionContentType,
+  confirmedEntityId: string | undefined
+): Promise<void> {
+  const mediaSaveOperationId = request.headers
+    .get(CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER)
+    ?.trim();
+  if (mediaSaveOperationId && uuidPattern.test(mediaSaveOperationId) && confirmedEntityId) {
+    try {
+      const result = await markMediaContentSaveFromMainserverMutation({
+        instanceId: followUpContext.instanceId,
+        actorSubject: followUpContext.keycloakSubject,
+        operationId: mediaSaveOperationId,
+        targetType: contentType,
+        targetId: confirmedEntityId,
+      });
+      if (result !== 'marked') {
+        logger.warn('Mainserver mutation could not advance the bound media save operation', {
+          instanceId: followUpContext.instanceId,
+          contentType,
+          entityId: confirmedEntityId,
+          mediaSaveOperationId,
+          reason: result,
+        });
+      }
+    } catch (error) {
+      logger.warn('Mainserver mutation media save correlation failed', {
+        instanceId: followUpContext.instanceId,
+        contentType,
+        entityId: confirmedEntityId,
+        mediaSaveOperationId,
+        error: error instanceof Error ? error.name : 'unknown_error',
+      });
+    }
+  }
+}
 
 async function refreshVoucherAggregateProjection(
   body: {
@@ -218,17 +250,20 @@ async function refreshVoucherAggregateProjection(
   authorizationMode: Parameters<
     typeof refreshProjectedContentsForMainserverMutation
   >[0]['authorizationMode']
-): Promise<void> {
+): Promise<boolean> {
+  let pending = false;
   if (body?.data?.voucherIdChanges?.length) {
     await refreshProjectedContentsForMainserverMutation({
       ...followUpContext,
       contentType: 'vouchers.voucher',
+      deferConfirmedProjection: true,
       actorDisplayName: followUpContext.actorDisplayName,
       authorizationMode: authorizationMode,
       ...(followUpContext.activeOrganizationId
         ? { organizationId: followUpContext.activeOrganizationId }
         : {}),
     });
+    pending = true;
   }
   if (contentType === 'vouchers.voucher' && body?.meta?.affectedPoiId) {
     await refreshProjectedContentsForMainserverMutation({
@@ -236,10 +271,13 @@ async function refreshVoucherAggregateProjection(
       contentType: 'poi.point-of-interest',
       operation: 'update',
       entityId: body.meta.affectedPoiId,
+      deferConfirmedProjection: true,
       authorizationMode: authorizationMode,
       ...(followUpContext.activeOrganizationId
         ? { organizationId: followUpContext.activeOrganizationId }
         : {}),
     });
+    pending = true;
   }
+  return pending;
 }

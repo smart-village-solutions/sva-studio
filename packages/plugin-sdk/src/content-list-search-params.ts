@@ -1,3 +1,5 @@
+import type { ApiPagination, IamContentListItem } from '@sva/core';
+
 import {
   assertAllowedCapabilityKeys,
   assertUniqueValues,
@@ -23,7 +25,19 @@ export type ContentListSearchParamDefinition = Readonly<{
 export type AdminResourceHostContentListDefinition = Readonly<{
   /** Show the plugin's own list view (`contentUi.bindings.list`) instead of the host list. */
   usePluginListView?: boolean;
+  /** Supply the Studio content projection to the plugin's list view. */
+  dataSource?: 'host-projection';
   searchParams?: readonly ContentListSearchParamDefinition[];
+}>;
+
+/** Snapshot and controls supplied by Studio to a plugin-rendered content list. */
+export type HostContentListViewData = Readonly<{
+  items: readonly IamContentListItem[];
+  pagination: ApiPagination;
+  isLoading: boolean;
+  isTotalFinal: boolean;
+  error?: string;
+  retry: () => void;
 }>;
 
 const contentListSearchParamFormats: ReadonlySet<string> = new Set<ContentListSearchParamFormat>([
@@ -46,7 +60,7 @@ const reservedContentListSearchParams: ReadonlySet<string> = new Set([
   'pageSize',
   'categoryId',
 ]);
-const hostContentListAllowedKeys = new Set(['usePluginListView', 'searchParams'] as const);
+const hostContentListAllowedKeys = new Set(['usePluginListView', 'dataSource', 'searchParams'] as const);
 const searchParamAllowedKeys = new Set(['param', 'format', 'values'] as const);
 
 /** Returns the normalized value, or `undefined` if the raw value does not fit the definition. */
@@ -130,6 +144,7 @@ export const normalizeHostContentListDefinition = (
     isPlainObject(definition) &&
       (definition.usePluginListView === undefined ||
         typeof definition.usePluginListView === 'boolean') &&
+      (definition.dataSource === undefined || definition.dataSource === 'host-projection') &&
       (definition.searchParams === undefined || Array.isArray(definition.searchParams))
   );
   assertAllowedCapabilityKeys(
@@ -138,7 +153,8 @@ export const normalizeHostContentListDefinition = (
     definition,
     hostContentListAllowedKeys
   );
-  if (definition.usePluginListView && !hasListBinding) {
+  if ((definition.usePluginListView && !hasListBinding) ||
+      (definition.dataSource && !definition.usePluginListView)) {
     throw new Error(`invalid_host_content_list_view:${resourceId}`);
   }
   const searchParams = definition.searchParams?.map((entry) =>
@@ -151,6 +167,7 @@ export const normalizeHostContentListDefinition = (
   );
   return {
     ...(definition.usePluginListView ? { usePluginListView: true } : {}),
+    ...(definition.dataSource ? { dataSource: definition.dataSource } : {}),
     ...(searchParams ? { searchParams } : {}),
   };
 };

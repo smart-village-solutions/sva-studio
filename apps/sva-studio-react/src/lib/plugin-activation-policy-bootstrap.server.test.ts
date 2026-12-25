@@ -1,3 +1,4 @@
+import type { ContentTypeDefinition } from '@sva/plugin-sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const configureMock = vi.fn();
@@ -8,7 +9,10 @@ const loggerInfoMock = vi.fn();
 const loggerWarnMock = vi.fn();
 const loggerErrorMock = vi.fn();
 const pluginSources: { pluginId: string }[] = [];
-const registryContentTypes: { contentType: string; mainserverGenericType?: string }[] = [];
+const registryContentTypes: Pick<
+  ContentTypeDefinition,
+  'contentType' | 'mainserverGenericType' | 'studioContentType'
+>[] = [];
 const pluginModuleIamContract = {
   moduleId: 'news',
   namespace: 'news',
@@ -116,7 +120,15 @@ beforeEach(() => {
   loggerWarnMock.mockReset();
   loggerErrorMock.mockReset();
   pluginSources.splice(0, pluginSources.length, { pluginId: 'news' });
-  registryContentTypes.splice(0, registryContentTypes.length, { contentType: 'news.article' });
+  registryContentTypes.splice(0, registryContentTypes.length, {
+    contentType: 'news.article',
+    studioContentType: {
+      requiredReadAction: 'news.read',
+      requiredCreateAction: 'news.create',
+      createPath: '/admin/news/new',
+      detailPath: '/admin/news/$id',
+    },
+  });
   snapshot.revision = 'catalog-1';
   reconcileMock.mockResolvedValue({ status: 'ready' });
   resetPluginActivationPolicyBootstrapForTests();

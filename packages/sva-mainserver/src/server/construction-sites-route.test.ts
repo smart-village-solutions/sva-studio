@@ -16,7 +16,6 @@ const state = vi.hoisted(() => ({
   csrf: false,
   credential: 'credential-1',
   entries: new Map<string, { hash: string; body?: unknown }>(),
-  list: vi.fn(),
   get: vi.fn(),
   write: vi.fn(),
   prepare: vi.fn(),
@@ -45,6 +44,7 @@ const actor = () => ({
 vi.mock('@sva/auth-runtime/server', async (original) => ({
   isMediaAssetReady: (await original<typeof import('@sva/auth-runtime/server')>())
     .isMediaAssetReady,
+  readMainserverScopeResolverMode: () => 'shadow',
   withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
     callback({ user: { instanceId: 'tenant-1', id: 'subject-1' } }),
   authorizeContentPrimitiveForUser: ({ action }: { action: string }) =>
@@ -101,24 +101,11 @@ vi.mock('@sva/server-runtime', async (original) => ({
   createSdkLogger: () => ({ warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
 }));
 vi.mock('./content-route-context.js', () => ({
+  MAINSERVER_ACTING_PRINCIPAL_HEADER: 'X-SVA-Acting-Principal-Type',
   withMainserverContextBinding: (response: Response) => response,
 }));
-vi.mock('./mutation-principal-resource-access.js', () => ({
-  filterMainserverItemsByResourceAccess: async ({
-    items,
-    ...input
-  }: {
-    items: readonly unknown[];
-    actions: readonly string[];
-  }) => {
-    const allowed = await Promise.all(
-      items.map(async (item) => {
-        const access = await state.resourceAccess({ ...input, item });
-        return input.actions.every((action) => access[action]);
-      })
-    );
-    return items.filter((_, index) => allowed[index]);
-  },
+vi.mock('./mutation-principal-actor.js', () => ({
+  resolveMainserverResourceActorOrResponse: async () => actor(),
 }));
 vi.mock('./mutation-principal.js', () => ({
   resolveMainserverMutationActor: () => state.actorFailure ?? actor(),
@@ -133,7 +120,6 @@ vi.mock('./mutation-principal.js', () => ({
 }));
 vi.mock('./service.js', () => ({
   listSvaMainserverCategories: (...args: unknown[]) => state.categories(...args),
-  listSvaMainserverConstructionSiteCandidates: (...args: unknown[]) => state.list(...args),
   getSvaMainserverConstructionSite: (...args: unknown[]) => state.get(...args),
   prepareSvaMainserverConstructionSite: (...args: unknown[]) => state.prepare(...args),
   writeSvaMainserverConstructionSite: (...args: unknown[]) => state.write(...args),
@@ -199,7 +185,6 @@ beforeEach(() => {
     processingStatus: 'ready',
     lifecycleStatus: 'active',
   });
-  state.list.mockResolvedValue([record()]);
   state.get.mockResolvedValue({ data: record(), item });
   state.prepare.mockImplementation((site, _operationId, existing) => ({
     ...(existing ? { id: existing.id } : {}),
@@ -376,19 +361,10 @@ describe('construction-sites HTTP contract', () => {
     });
     expect(state.write).toHaveBeenCalledTimes(1);
   });
-  it('authorizes records before applying the page window', async () => {
-    state.list.mockResolvedValue(
-      Array.from({ length: 27 }, (_, index) => record(String(index + 1)))
-    );
-    state.resourceAccess.mockImplementation(({ item: current, actions }) =>
-      Object.fromEntries(actions.map((action: string) => [action, current.id !== '27']))
-    );
-    const response = await dispatch(new Request(`${base}?page=2&pageSize=25`));
-    expect(await response?.json()).toMatchObject({
-      pagination: { total: 26, page: 2 },
-      data: [expect.objectContaining({ id: expect.any(String) })],
-    });
+  it('rejects the retired construction sites collection GET', async () => {
+    expect((await dispatch(new Request(base)))?.status).toBe(405);
   });
+
   it('returns detail access metadata and never exposes an unreadable construction record', async () => {
     const response = await dispatch(new Request(`${base}/42`));
     expect(response?.status).toBe(200);
@@ -403,30 +379,6 @@ describe('construction-sites HTTP contract', () => {
     const denied = await dispatch(new Request(`${base}/42`));
     expect(denied?.status).toBe(403);
     expect(await denied?.json()).not.toHaveProperty('data');
-    expect(state.write).not.toHaveBeenCalled();
-  });
-  it.each([
-    ['search=brücke&category=Verkehr&dateStart=2026-11-03&dateEnd=2026-11-04', 1],
-    ['search=Andere', 0],
-    ['category=Andere', 0],
-    ['dateStart=2026-11-11', 0],
-    ['dateEnd=2026-10-31', 0],
-  ] as const)('applies construction filters before pagination: %s', async (query, total) => {
-    state.list.mockResolvedValue([
-      {
-        ...record(),
-        input: {
-          ...input(),
-          categories: [{ name: 'Verkehr' }],
-          dates: [{ dateStart: '2026-11-01', dateEnd: '2026-11-10' }],
-        },
-      },
-    ]);
-    const response = await dispatch(new Request(`${base}?${query}`));
-    expect(response?.status).toBe(200);
-    const body = await response?.json();
-    expect(body).toMatchObject({ pagination: { total, page: 1 } });
-    expect(body.data).toHaveLength(total);
     expect(state.write).not.toHaveBeenCalled();
   });
   it('writes the new gallery order without rechecking asset availability', async () => {

@@ -1,3 +1,4 @@
+import type { HostContentListViewData } from '@sva/plugin-sdk';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -28,7 +29,6 @@ const fixture = vi.hoisted(() => {
         { ...page, canDelete: true },
       ],
     },
-    listRows: undefined as (typeof page)[] | undefined,
     navigate: vi.fn(),
     refetch: vi.fn(),
     queryState: 'ready',
@@ -71,14 +71,20 @@ vi.mock('@tanstack/react-router', () => ({
       </a>
     );
   },
-  useLocation: ({
-    select,
-  }: {
+  useLocation: (options?: {
     select: (location: {
+      pathname: string;
       state: Record<string, unknown>;
       search: Record<string, unknown>;
     }) => unknown;
-  }) => select({ state: fixture.locationState, search: fixture.search }),
+  }) => {
+    const location = {
+      pathname: '/admin/static-pages',
+      state: fixture.locationState,
+      search: fixture.search,
+    };
+    return options ? options.select(location) : location;
+  },
   useNavigate: () => fixture.navigate,
   useParams: () => ({ id: '12' }),
   useSearch: () => fixture.search,
@@ -159,16 +165,49 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
     </div>
   ),
   useStudioTableInvalidation: () => vi.fn(),
-  useStudioTableQuery: (key: string[]) => ({
+  useStudioTableQuery: () => ({
     state: fixture.queryState,
     error: fixture.queryError,
-    data: key.length === 1 ? (fixture.listRows ?? fixture.detail.variants) : fixture.detail,
+    data: fixture.detail,
     refetch: fixture.refetch,
   }),
 }));
 
 import { StaticPagesCreate, StaticPagesDetail } from '../src/editor.js';
 import { StaticPagesList } from '../src/pages.js';
+
+const listData = (
+  rows: readonly (typeof fixture.detail.variants)[number][] = fixture.detail.variants,
+  pagination = { page: 1, pageSize: 10, total: rows.length }
+): HostContentListViewData => ({
+  items:
+    fixture.queryState === 'ready'
+      ? rows.map((row) => ({
+          id: row.id,
+          instanceId: 'stadt-a',
+          contentType: 'static-pages.page',
+          title: row.name,
+          ownerDisplayName: row.ownerDisplayName,
+          authorDisplayMode: 'user',
+          author: 'Alice',
+          createdAt: row.createdAt,
+          createdBy: 'alice',
+          updatedAt: row.updatedAt,
+          updatedBy: 'alice',
+          payload: {
+            staticPageVariant: { name: row.name, version: row.version, latest: row.id === '12' },
+          },
+          status: 'published',
+          validationState: 'valid',
+          historyRef: '',
+        }))
+      : [],
+  pagination,
+  isLoading: fixture.queryState === 'loading',
+  isTotalFinal: fixture.queryState === 'ready',
+  error: fixture.queryError ? 'static-pages.error' : undefined,
+  retry: fixture.refetch,
+});
 
 afterEach(() => {
   cleanup();
@@ -183,7 +222,6 @@ afterEach(() => {
   fixture.detail.canCopy = true;
   fixture.detail.historyId = 'core-ref';
   fixture.search = {};
-  fixture.listRows = undefined;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -248,7 +286,7 @@ describe('static page detail editor', () => {
 
 describe('static page overview and creation', () => {
   it('links each row to its own variant and marks the latest', () => {
-    render(<StaticPagesList />);
+    render(<StaticPagesList contentList={listData()} />);
     const old = screen.getAllByRole('row').find((row) => row.textContent?.includes('5.2'));
     const latest = screen.getAllByRole('row').find((row) => row.textContent?.includes('5.10'));
     if (!old || !latest) throw new Error('Expected both variants');
@@ -471,14 +509,14 @@ it('keeps the editor available for a variant that cannot be copied and displays 
 });
 
 it('keeps filters in the list URL and passes the current context to detail links', () => {
-  const view = render(<StaticPagesList />);
+  const view = render(<StaticPagesList contentList={listData()} />);
   fireEvent.change(screen.getByRole('textbox', { name: 'static-pages.fields.search' }), {
     target: { value: 'MitM' },
   });
   const firstSearch = fixture.navigate.mock.lastCall?.[0].search;
   expect(firstSearch).toMatchObject({ q: 'MitM' });
   fixture.search = firstSearch;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={listData()} />);
   expect(screen.getAllByRole('row')).toHaveLength(3);
   expect(screen.getAllByRole('link', { name: 'mitmachen' })[0]?.getAttribute('href')).toContain(
     '?q=MitM'
@@ -490,18 +528,26 @@ it('keeps filters in the list URL and passes the current context to detail links
   const secondSearch = fixture.navigate.mock.lastCall?.[0].search;
   expect(secondSearch).toMatchObject({ q: 'MitM', version: 'standard' });
   fixture.search = secondSearch;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={listData([])} />);
   expect(screen.getByText('static-pages.list.noMatches')).toBeTruthy();
 });
 
-it('clamps a stale page, resets the page size and opens the next page through the URL', () => {
-  fixture.listRows = Array.from({ length: 11 }, (_, index) => ({
+it('renders the host page and opens the next page through the URL', () => {
+  const rows = Array.from({ length: 11 }, (_, index) => ({
     ...fixture.detail,
     id: String(index + 1),
     name: `Seite ${index + 1}`,
+    canDelete: true,
   }));
+  const secondPage = listData(rows.slice(10), { page: 2, pageSize: 10, total: 11 });
   fixture.search = { page: 99, pageSize: 10 };
-  const view = render(<StaticPagesList />);
+  const view = render(
+    <StaticPagesList contentList={listData([], { page: 99, pageSize: 10, total: 11 })} />
+  );
+  const stalePageSearch = fixture.navigate.mock.lastCall?.[0].search;
+  expect(stalePageSearch(fixture.search)).toEqual({ page: 2, pageSize: 10 });
+  fixture.search = { page: 2, pageSize: 10 };
+  view.rerender(<StaticPagesList contentList={secondPage} />);
   expect(screen.getAllByRole('row')).toHaveLength(2);
   expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
   expect(getButton('static-pages.list.next')).toHaveProperty('disabled', true);
@@ -514,13 +560,17 @@ it('clamps a stale page, resets the page size and opens the next page through th
     page: undefined,
   });
 
-  fixture.search = { page: -1, pageSize: 10 };
-  view.rerender(<StaticPagesList />);
+  fixture.search = { page: 1, pageSize: 10 };
+  view.rerender(
+    <StaticPagesList
+      contentList={listData(rows.slice(0, 10), { page: 1, pageSize: 10, total: 11 })}
+    />
+  );
   expect(within(screen.getByRole('table')).queryByRole('link', { name: 'Seite 11' })).toBeNull();
   fireEvent.click(getButton('static-pages.list.next'));
   expect(fixture.navigate.mock.lastCall?.[0].search).toMatchObject({ pageSize: 10, page: 2 });
   fixture.search = fixture.navigate.mock.lastCall?.[0].search;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={secondPage} />);
   expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
 });
 
@@ -530,7 +580,7 @@ it('returns focus to the visible matching variant link when returning to the lis
   vi.spyOn(HTMLAnchorElement.prototype, 'getClientRects').mockReturnValue(
     Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) })
   );
-  render(<StaticPagesList />);
+  render(<StaticPagesList contentList={listData()} />);
   const link = screen
     .getAllByRole('link', { name: 'mitmachen' })
     .find((row) => row.getAttribute('href') === '/admin/static-pages/11');
@@ -596,17 +646,17 @@ it('loads transfer candidates and refreshes the group after a confirmed transfer
 it('displays the overview loading and retry states and only offers creation when granted', () => {
   fixture.canCreate = true;
   fixture.queryState = 'loading';
-  const view = render(<StaticPagesList />);
+  const view = render(<StaticPagesList contentList={listData()} />);
   expect(screen.getByText('static-pages.loading')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'static-pages.actions.create' })).toBeNull();
   fixture.canRead = true;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={listData()} />);
   expect(
     screen.getByRole('link', { name: 'static-pages.actions.create' }).getAttribute('href')
   ).toBe('/admin/static-pages/new');
   fixture.queryState = 'error';
   fixture.queryError = true;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={listData()} />);
   expect(screen.getByText('static-pages.error')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
   expect(fixture.refetch).toHaveBeenCalledOnce();
@@ -681,6 +731,6 @@ it('leaves untouched drafts out of the way when switching variants', () => {
 
 it('shows a pending Studio follow-up after returning to the list', () => {
   fixture.locationState = { staticPageReconciliation: true };
-  render(<StaticPagesList />);
+  render(<StaticPagesList contentList={listData()} />);
   expect(screen.getByText('static-pages.outcome.reconciliation')).toBeTruthy();
 });

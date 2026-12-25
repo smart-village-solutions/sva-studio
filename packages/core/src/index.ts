@@ -93,10 +93,8 @@ export {
   type TransferIamContentOwnershipInput,
   type UpdateIamContentInput,
 } from './content-management.js';
-export {
-  buildMainserverProjectionScopeKey,
-  type MainserverProjectionScope,
-} from './mainserver-projection-scope.js';
+export * from './content-management-projection-fields.js';
+export { buildMainserverProjectionScopeKey, type MainserverProjectionScope } from './mainserver-projection-scope.js';
 
 export {
   studioImportContract,

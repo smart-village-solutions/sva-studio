@@ -381,3 +381,19 @@ Die Artefakterzeugung und das Image-Prüfwerkzeug MUST dieselbe Workspace-Profil
 - **GIVEN** der angegebene Quellcommit, die Katalogdatei oder ihr erwarteter Vertrag ist nicht lesbar
 - **WHEN** das Prüfwerkzeug das Sollinventar bestimmt
 - **THEN** scheitert die Prüfung mit einer eindeutigen Fehlermeldung
+
+### Requirement: Fachplugins beziehen Mainserver-Listendaten über die Host-Routenbindung
+
+Ein Plugin SHALL seinen registrierten Inhaltstyp zusammen mit dem zugehörigen Fachleserecht und seinen fachlichen Spalten, URL-Filtern und Aktionen am bestehenden Host-Vertrag deklarieren. Wählt das Plugin für eine projektionsgestützte Liste eine eigene Darstellung, SHALL die bestehende Host-Routenbindung typisierte Listendaten und Abgleichstatus liefern. Eigenständige Listendarstellungen und Detailpfade SHALL dieselbe Leseregel aus dem IAM-Vertrag anwenden. Die Studio-Registry SHALL eine redaktionelle Mainserver-Fachansicht oder dedizierte Listenroute ohne Host-Projektion ablehnen.
+
+#### Scenario: Fachansicht übernimmt Daten und Status vom Host
+
+- **GIVEN** ein aktiviertes Mainserver-Plugin deklariert eine Fachspalte und einen typisierten Filter
+- **WHEN** die Redaktion den regulären Listeneinstieg öffnet
+- **THEN** erhält die Fachansicht die gefilterten und autorisierten Host-Listendaten mit Abgleichstatus
+- **AND** das Öffnen der Liste startet keinen synchronen Vollscan durch einen parallelen Fachclient
+
+#### Scenario: Ein neuer Typ benötigt einen Sichtbarkeitsnachweis
+
+- **WHEN** ein weiterer Mainserver-Inhaltstyp registriert wird
+- **THEN** verlangt der Registrierungstest einen Nachweis am zuständigen Leser einschließlich seiner erreichbaren Listeneinstiege und des Detail- beziehungsweise Direktlinkzugriffs

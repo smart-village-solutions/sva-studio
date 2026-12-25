@@ -18,7 +18,7 @@ Innerhalb der Architektur übernimmt `@sva/plugin-poi` die POI-spezifische Auspr
 Das Paket exportiert über [`src/index.ts`](./src/index.ts) genau diese öffentlichen Bausteine:
 
 - `POI_CONTENT_TYPE`: Kanonischer Content-Type `poi.point-of-interest`.
-- `PoiListPage`: React-Seite für die paginierte Listenansicht im Admin-Bereich.
+- Die gemeinsame Studio-Inhaltsliste zeigt Orte mit Paginierung im Admin-Bereich.
 - `PoiCreatePage`: React-Seite zum Anlegen neuer POI.
 - `PoiEditPage`: React-Seite zum Bearbeiten bestehender POI.
 - `pluginPoi`: Vollständige `PluginDefinition` zur Registrierung im Host.

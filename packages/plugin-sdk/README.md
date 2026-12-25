@@ -21,7 +21,7 @@ Die öffentliche API wird über [`src/index.ts`](./src/index.ts) und [`src/publi
 - Admin-Ressourcen: `AdminResourceDefinition`, `definePluginAdminResources`, `createAdminResourceRegistry`, `mergeAdminResourceDefinitions`
 - Content-Typen: `ContentTypeDefinition`, `definePluginContentTypes`, `createContentTypeRegistry`, `genericContentTypeDefinition`
 - Standard-Content-Konventionen: `createStandardContentPluginContribution` sowie Factory-Funktionen für Actions, Permissions, Rollen, IAM-Contract, Content-Type und Admin-Resource
-- Host-Integration: `createMainserverCrudClient`, `requestMainserverJson`, `defineMediaPickerDefinition`, `listHostMediaAssets`, `replaceHostMediaReferences`
+- Host-Integration: `createMainserverItemClient`, `createMainserverCrudClient`, `requestMainserverJson`, `defineMediaPickerDefinition`, `listHostMediaAssets`, `replaceHostMediaReferences`
 - I18n und Guardrails: `registerPluginTranslationResolver`, `translatePluginKey`, `usePluginTranslation`, `assertPluginContributionAllowedKeys`, `assertPluginRoutePathAllowed`
 
 Zusätzlich exportiert das Package den Subpath `@sva/plugin-sdk/admin-resources` für Admin-Resource-Typen und -Hilfsfunktionen.

@@ -38,6 +38,61 @@ vi.mock(
 describe('targeted content projection mutations', () => {
   registerProjectionFixture();
 
+  it('acknowledges a confirmed POI update while the targeted Mainserver read is still pending', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    state.deferMainserverMutationProjection.mockResolvedValue(true);
+    state.getSvaMainserverPoi.mockImplementation(async () => {
+      await pending;
+      return {
+        id: 'poi-42',
+        name: 'Rathaus',
+        contentType: 'poi.point-of-interest',
+        active: true,
+        visible: true,
+        categories: [],
+        addresses: [],
+        openingHours: [],
+        webUrls: [],
+        tags: [],
+        createdAt: '2026-06-20T10:00:00Z',
+        updatedAt: '2026-06-21T10:00:00Z',
+      };
+    });
+    try {
+      await expect(
+        refreshProjectedContentsForMainserverMutation({
+          contentType: 'poi.point-of-interest',
+          instanceId: 'de-musterhausen',
+          keycloakSubject: 'kc-user-1',
+          actorAccountId: 'account-1',
+          actorDisplayName: 'Redaktion',
+          mutationRef: 'confirmed-poi',
+          organizationId: 'org-1',
+          operation: 'update',
+          entityId: 'poi-42',
+          deferConfirmedProjection: true,
+        })
+      ).resolves.toBe(true);
+      expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
+        instanceId: 'de-musterhausen',
+        operationExternalId: 'confirmed-poi',
+        pending: true,
+      });
+      expect(fixture.projectionRows).toHaveLength(0);
+    } finally {
+      finish();
+    }
+    await vi.waitFor(() =>
+      expect(fixture.projectionRows).toEqual([
+        expect.objectContaining({ source_entity_id: 'poi-42' }),
+      ])
+    );
+    expect(state.listSvaMainserverPoi).not.toHaveBeenCalled();
+  });
+
   it('passes the same confirmed POI update to persistence directly and on replay', async () => {
     const poi = {
       id: 'poi-mutation-1',
@@ -490,21 +545,22 @@ describe('targeted content projection mutations', () => {
       keycloakSubject: 'kc-third',
       actorAccountId: 'account-third',
     });
-    const transfer = () => refreshProjectedContentsForMainserverMutation({
-      actingPrincipalType: 'user',
-      authorizationMode: 'exact',
-      contentType: 'poi.point-of-interest',
-      credentialFingerprint: 'b'.repeat(64),
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-target',
-      actorAccountId: 'account-target',
-      auditActorAccountId: 'account-source',
-      actorDisplayName: 'Ausführende Person',
-      mutationRef: 'transfer-1',
-      ownershipPrincipal: { type: 'account', id: 'account-target' },
-      operation: 'update',
-      entityId: 'poi-transfer-1',
-    });
+    const transfer = () =>
+      refreshProjectedContentsForMainserverMutation({
+        actingPrincipalType: 'user',
+        authorizationMode: 'exact',
+        contentType: 'poi.point-of-interest',
+        credentialFingerprint: 'b'.repeat(64),
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-target',
+        actorAccountId: 'account-target',
+        auditActorAccountId: 'account-source',
+        actorDisplayName: 'Ausführende Person',
+        mutationRef: 'transfer-1',
+        ownershipPrincipal: { type: 'account', id: 'account-target' },
+        operation: 'update',
+        entityId: 'poi-transfer-1',
+      });
 
     state.resolveActorAccountIdWithProvision.mockImplementation(
       async ({ keycloakSubject }: { keycloakSubject: string }) =>
@@ -770,21 +826,23 @@ describe('targeted content projection mutations', () => {
       dataProviderId: 'provider-target',
     });
 
-    await expect(refreshProjectedContentsForMainserverMutation({
-      actingPrincipalType: 'organization',
-      authorizationMode: 'exact',
-      contentType: 'poi.point-of-interest',
-      credentialFingerprint: 'b'.repeat(64),
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-target',
-      actorAccountId: 'account-source',
-      actorDisplayName: 'Ausführende Person',
-      mutationRef: 'transfer-organization-1',
-      organizationId: 'org-target',
-      ownershipPrincipal: { type: 'organization', id: 'org-target' },
-      operation: 'update',
-      entityId: 'poi-transfer-organization-1',
-    })).rejects.toMatchObject({ code: 'content_transfer_target_ownership_unverified' });
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        actingPrincipalType: 'organization',
+        authorizationMode: 'exact',
+        contentType: 'poi.point-of-interest',
+        credentialFingerprint: 'b'.repeat(64),
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-target',
+        actorAccountId: 'account-source',
+        actorDisplayName: 'Ausführende Person',
+        mutationRef: 'transfer-organization-1',
+        organizationId: 'org-target',
+        ownershipPrincipal: { type: 'organization', id: 'org-target' },
+        operation: 'update',
+        entityId: 'poi-transfer-organization-1',
+      })
+    ).rejects.toMatchObject({ code: 'content_transfer_target_ownership_unverified' });
     expect(fixture.projectionRows).toEqual([]);
     expect(state.recordSuccessfulExternalContentMutation).not.toHaveBeenCalled();
     expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
@@ -873,23 +931,35 @@ describe('targeted content projection mutations', () => {
   it('does not close a confirmed transfer when a targeted follow-up cannot be deferred', async () => {
     const syncScopeKey = 'de-musterhausen::account-1::org-1::organization::news.article';
     fixture.syncStates.set(`news.article::${syncScopeKey}`, {
-      sync_scope_key: syncScopeKey, last_started_at: '2026-09-13T12:00:00.000Z',
-      last_succeeded_at: null, last_failed_at: new Date().toISOString(),
+      sync_scope_key: syncScopeKey,
+      last_started_at: '2026-09-13T12:00:00.000Z',
+      last_succeeded_at: null,
+      last_failed_at: new Date().toISOString(),
       last_error_code: 'mainserver_credentials_stale',
-      last_error_message: 'credentials not ready', projected_count: 0,
+      last_error_message: 'credentials not ready',
+      projected_count: 0,
     });
     state.deferMainserverMutationProjection.mockResolvedValue(false);
     state.loadMainserverMutationJournal.mockResolvedValue({ completedSteps: [] });
 
-    await expect(refreshProjectedContentsForMainserverMutation({
-      contentType: 'news.article', instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-user-1', actorAccountId: 'account-1',
-      auditActorAccountId: 'account-1', actorDisplayName: 'Redaktion',
-      mutationRef: 'news-transfer-not-deferred', organizationId: 'org-1',
-      ownershipPrincipal: { type: 'organization', id: 'org-1' },
-      actingPrincipalType: 'organization', authorizationMode: 'exact',
-      credentialFingerprint: 'a'.repeat(64), operation: 'update', entityId: 'news-1',
-    })).rejects.toThrow('content_transfer_projection_reconciliation_unavailable');
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        contentType: 'news.article',
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-user-1',
+        actorAccountId: 'account-1',
+        auditActorAccountId: 'account-1',
+        actorDisplayName: 'Redaktion',
+        mutationRef: 'news-transfer-not-deferred',
+        organizationId: 'org-1',
+        ownershipPrincipal: { type: 'organization', id: 'org-1' },
+        actingPrincipalType: 'organization',
+        authorizationMode: 'exact',
+        credentialFingerprint: 'a'.repeat(64),
+        operation: 'update',
+        entityId: 'news-1',
+      })
+    ).rejects.toThrow('content_transfer_projection_reconciliation_unavailable');
     expect(state.getSvaMainserverNews).not.toHaveBeenCalled();
   });
 

@@ -5,7 +5,6 @@ const state = vi.hoisted(() => ({
   authorizeMainserverDataProviderAccess: vi.fn(),
   bindReference: vi.fn(),
   completeIdempotency: vi.fn(),
-  listReferences: vi.fn(),
   loadCore: vi.fn(),
   loadReferenceByContentId: vi.fn(),
   loadReferenceBySourceEntity: vi.fn(),
@@ -36,6 +35,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@sva/auth-runtime/server', () => ({
+  readMainserverScopeResolverMode: () => 'shadow',
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
     allowed: true,
     authorizationMode: 'exact',
@@ -46,7 +46,6 @@ vi.mock('@sva/auth-runtime/server', () => ({
   authorizeContentPrimitiveForUser: state.authorize,
   bindExternalContentReference: state.bindReference,
   completeIdempotency: state.completeIdempotency,
-  listExternalContentReferences: state.listReferences,
   loadExternalContentCore: state.loadCore,
   loadExternalContentReferenceByContentId: state.loadReferenceByContentId,
   loadExternalContentReferenceBySourceEntity: state.loadReferenceBySourceEntity,
@@ -245,80 +244,13 @@ describe('projects route', () => {
     vi.resetAllMocks();
   });
 
-  it('reads every upstream page and lists every existing FeaturedProject regardless of payload markers', async () => {
+  it('rejects the retired Projects collection GET', async () => {
     prepareDefaults();
-    state.listReferences.mockResolvedValue([reference]);
-    state.loadCore.mockResolvedValue(core);
-    state.listGenericItems
-      .mockResolvedValueOnce({
-        data: [{ ...genericItem, genericType: 'PROJECT' }],
-        pagination: { page: 1, pageSize: 100, hasNextPage: true },
-      })
-      .mockResolvedValueOnce({
-        data: [genericItem, { ...genericItem, id: 'deleted', payload: { deleted: true } }],
-        pagination: { page: 2, pageSize: 100, hasNextPage: false },
-      });
-
-    const response = await dispatchSvaMainserverProjectsRequest(
-      request('/api/v1/mainserver/projects?page=1&pageSize=25')
-    );
-
-    expect(response?.status).toBe(200);
-    await expect(response?.json()).resolves.toEqual({
-      data: [
-        expect.objectContaining({ id: contentId, title: 'Projekt' }),
-        expect.objectContaining({ id: 'deleted', title: 'Projekt' }),
-      ],
-      pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 2 },
-    });
-    expect(state.listGenericItems).toHaveBeenCalledTimes(2);
-  });
-
-  it('lists Mainserver projects when optional local references are unavailable', async () => {
-    prepareDefaults();
-    state.listGenericItems.mockResolvedValue({
-      data: [genericItem],
-      pagination: { page: 1, pageSize: 100, hasNextPage: false },
-    });
-    state.listReferences.mockRejectedValue(new Error('must not be used'));
-    state.loadCore.mockRejectedValue(new Error('must not be used'));
-
     const response = await dispatchSvaMainserverProjectsRequest(
       request('/api/v1/mainserver/projects')
     );
-
-    expect(response?.status).toBe(200);
-    await expect(response?.json()).resolves.toEqual(
-      expect.objectContaining({ pagination: expect.objectContaining({ total: 1 }) })
-    );
-    expect(state.listReferences).toHaveBeenCalledTimes(1);
-    expect(state.loadCore).not.toHaveBeenCalled();
-  });
-
-  it('keeps incomplete external projects in the complete list', async () => {
-    prepareDefaults();
-    state.listReferences.mockResolvedValue([]);
-    state.listGenericItems.mockResolvedValue({
-      data: [{ ...genericItem, id: 'invalid-project', title: ' ' }, genericItem],
-      pagination: { page: 1, pageSize: 100, hasNextPage: false },
-    });
-
-    const response = await dispatchSvaMainserverProjectsRequest(
-      request('/api/v1/mainserver/projects')
-    );
-
-    expect(response?.status).toBe(200);
-    await expect(response?.json()).resolves.toMatchObject({
-      data: [
-        expect.objectContaining({ id: 'external-1' }),
-        expect.objectContaining({ id: 'invalid-project', title: ' ' }),
-      ],
-      pagination: { total: 2 },
-    });
-    expect(state.loggerWarn).not.toHaveBeenCalledWith(
-      'Skipping FeaturedProject that violates the projection contract',
-      expect.objectContaining({ source_entity_id: 'invalid-project' })
-    );
+    expect(response?.status).toBe(405);
+    expect(state.listGenericItems).not.toHaveBeenCalled();
   });
 
   it('keeps local IAM ownership separate from upstream author metadata', async () => {
@@ -959,7 +891,7 @@ describe('projects route', () => {
       message: 'Nicht erlaubt',
     });
     const forbidden = await dispatchSvaMainserverProjectsRequest(
-      request('/api/v1/mainserver/projects')
+      request(`/api/v1/mainserver/projects/${contentId}`)
     );
     expect(forbidden?.status).toBe(403);
   });

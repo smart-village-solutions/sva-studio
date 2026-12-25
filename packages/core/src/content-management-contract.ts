@@ -6,6 +6,11 @@ import type {
   IamContentValidationState,
 } from './content-management-status.js';
 import type { IamContentAccessSummary } from './content-management-access.js';
+import type {
+  IamConstructionSiteListFilters,
+  IamJobListFilters,
+  IamStaticPageVersionFilter,
+} from './content-management-projection-fields.js';
 
 import type { IamContentHistoryEntry } from './content-management-ownership.js';
 export * from './content-management-ownership.js';
@@ -63,9 +68,12 @@ export type IamContentListQuery = {
   readonly languageCode?: string;
   readonly poiId?: string;
   readonly categoryId?: string;
+  readonly jobFilters?: IamJobListFilters;
+  readonly constructionSiteFilters?: IamConstructionSiteListFilters;
+  readonly staticPageVersion?: IamStaticPageVersionFilter;
   readonly visibleTypes?: readonly string[];
   readonly status?: IamContentStatus;
-  readonly sortBy: IamContentListSortField;
+  readonly sortBy?: IamContentListSortField;
   readonly sortDirection: IamContentListSortDirection;
 };
 

@@ -292,6 +292,8 @@ eine begrenzte Same-Origin-Fassade; eine Release- oder Versionsmatrix wird nicht
 
 Der Mainserver-Inhaberwechsel nutzt die dedizierte Mutation `transferContentOwnership`. Sie aktualisiert die Zuordnung des DataProviders und erhält Inhaltsdaten und Beziehungs-IDs. Auch die stapelweise Übertragung aus der gefilterten Inhaltsübersicht führt diesen Vertrag pro Inhalt aus. Einzelheiten stehen unter [Inhaber von Inhalten übertragen](../reference/content-ownership-transfer.md).
 
+Redaktionelle Mainserver-Listen verwenden das gemeinsame Host-Lesemodell. Im automatischen Modus bestimmt das Fachleserecht den Bestand aus den autorisierten Quellsichten. Die Autorenrichtlinie bestimmt den Create-Principal. Bei statischen Seiten belegt die bestätigte Variantenmitgliedschaft den Inhaber, bei den anderen Mainserver-Typen die verifizierte DataProvider-Bindung.
+
 Inhaltsupdates und Inhaberwechsel sind getrennte Befehle. Ein gemeinsamer Editorvertrag zeigt den frisch gelesenen Inhaber und wiederholt am Save, dass Bearbeitung keine Übertragung auslöst. Der Transfer löst Ziel-Principal, Credentials und DataProvider-Binding serverseitig auf und revalidiert sie unter Lock. Die Suche nach persönlichen Zielaccounts verwendet die tenantgebundene Keycloak-Suche und schneidet deren Ergebnisse serverseitig mit aktiven, nicht technischen lokalen Account-Projektionen derselben Instanz; verschlüsselte Studio-PII erhält keinen zusätzlichen Suchindex.
 
 ### Ergänzung 2026-08: Lokale Dokumentationsarchitektur

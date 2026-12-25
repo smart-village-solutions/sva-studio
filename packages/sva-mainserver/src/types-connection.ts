@@ -51,6 +51,8 @@ export type SvaMainserverConnectionInput = {
   readonly activeOrganizationId?: string;
   readonly actingPrincipalType?: 'organization' | 'user';
   readonly credentialFingerprint?: string;
+  readonly editorialRead?: true;
+  readonly existingContent?: true;
 };
 
 export type SvaMainserverOwnershipTransferContent =

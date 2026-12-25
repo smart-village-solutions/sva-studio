@@ -135,4 +135,19 @@ describe('mainserver generic items app adapter', () => {
     );
     expect(state.dispatchSvaMainserverGenericItemsRequest).not.toHaveBeenCalled();
   });
+
+  it.each([201, 202])('preserves the provider outcome %s while the Jobs list is pending', async (status) => {
+    const data = status === 201 ? { id: '42' } : { id: '42', reconciliationRequired: true };
+    state.dispatchSvaMainserverJobsRequest.mockResolvedValueOnce(Response.json({ data }, { status }));
+    state.refreshProjectionAfterMainserverMutation.mockResolvedValueOnce('deferred');
+
+    const result = await dispatchMainserverGenericItemsRequest(
+      new Request('https://studio.test/api/v1/mainserver/jobs', { method: 'POST' })
+    );
+
+    expect(result?.status).toBe(status);
+    expect(await result?.json()).toEqual({
+      data: status === 201 ? { ...data, projectionPending: true } : data,
+    });
+  });
 });

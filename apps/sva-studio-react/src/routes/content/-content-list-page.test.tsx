@@ -1270,8 +1270,6 @@ describe('ContentListPage', () => {
     expect(searchUpdater?.(searchState)).toEqual({
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
       status: 'published',
     });
   });
@@ -1634,9 +1632,8 @@ describe('ContentListPage', () => {
     expect(searchUpdater?.(searchState)).toEqual({
       page: 1,
       pageSize: 1,
+      sort: '-updatedAt',
       status: 'published',
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
   });
 
@@ -1674,8 +1671,7 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 50,
-      sortBy: 'title',
-      sortDirection: 'asc',
+      sort: 'title',
     });
   });
 
@@ -1707,8 +1703,6 @@ describe('ContentListPage', () => {
       status: 'approved',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
   });
 
@@ -1748,8 +1742,7 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 50,
-      sortBy: 'title',
-      sortDirection: 'asc',
+      sort: 'title',
     });
   });
 
@@ -1780,7 +1773,7 @@ describe('ContentListPage', () => {
         type: 'faq.faq',
         languageCode: 'de',
         status: 'published',
-        sortBy: 'updatedAt',
+        sortBy: undefined,
         sortDirection: 'desc',
         visibleTypes: DEFAULT_VISIBLE_TYPES,
       },
@@ -1796,8 +1789,6 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
 
     fireEvent.change(screen.getByLabelText('Sprachcode'), { target: { value: ' ' } });
@@ -1808,8 +1799,6 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
 
     fireEvent.change(screen.getByLabelText('Weitere Typen'), {
@@ -1822,10 +1811,29 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
   });
+
+  it.each(['faq.faq', 'cockpit-cards.cockpit-card'])(
+    'keeps the default projected order for %s until the user sorts explicitly',
+    (type) => {
+      useContentsMock.mockReturnValue(createContentsApiResult());
+      searchState = updateRouteState({}, { type });
+      const view = render(<ContentListPage />);
+      expect(useContentsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type, sortBy: undefined }),
+        { enabled: true }
+      );
+
+      searchState = { type, sort: { field: 'title', direction: 'asc' } };
+      view.rerender(<ContentListPage />);
+      expect(useContentsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type, sortBy: 'title', sortDirection: 'asc' }),
+        { enabled: true }
+      );
+      expect(updateRouteState(searchState, { page: 2 })).toMatchObject({ sort: 'title', page: 2 });
+    }
+  );
 
   it('zeigt den Sprachfilter ausschließlich für FAQ-Inhalte', () => {
     searchState = { type: 'news.article', languageCode: 'de' };
@@ -2353,8 +2361,7 @@ describe('ContentListPage', () => {
     expect(navigation.search({ page: 3, pageSize: 25 })).toMatchObject({
       page: 1,
       pageSize: 25,
-      sortBy: 'title',
-      sortDirection: 'asc',
+      sort: 'title',
     });
   });
   const mutationRow = {

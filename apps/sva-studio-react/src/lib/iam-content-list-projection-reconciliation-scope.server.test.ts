@@ -14,7 +14,7 @@ import {
 const state = getProjectionTestState();
 
 describe('content projection reconciliation scopes', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
   it('includes the readable unscoped key for an explicit principal refresh', () => {
     expect(

@@ -9,8 +9,8 @@ import {
   updateHostMediaAsset,
 } from '@sva/plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPoi, getPoiDetail, listPoi, listPoiCategories, updatePoi } from '../src/poi.api.js';
-import { PoiCreatePage, PoiEditPage, PoiListPage } from '../src/poi.pages.js';
+import { createPoi, getPoiDetail, listPoiCategories, updatePoi } from '../src/poi.api.js';
+import { PoiCreatePage, PoiEditPage } from '../src/poi.pages.js';
 
 vi.mock('@sva/studio-ui-react', async () => {
   const actual =
@@ -39,10 +39,6 @@ vi.mock('@sva/studio-ui-react', async () => {
 });
 
 vi.mock('../src/poi.api.js', () => ({
-  listPoi: vi.fn(async () => ({
-    data: [],
-    pagination: { page: 1, pageSize: 25, hasNextPage: false },
-  })),
   getPoi: vi.fn(async () => ({
     id: 'poi-1',
     name: 'Stadtbibliothek',
@@ -356,24 +352,6 @@ describe('PoiListPage', () => {
   afterEach(() => {
     cleanup();
     resetSessionAccessSnapshot();
-  });
-
-  it('renders the empty state when no poi exist', async () => {
-    render(<PoiListPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Noch keine Orte vorhanden')).toBeTruthy();
-    });
-  });
-
-  it('renders a load error when listing poi fails', async () => {
-    vi.mocked(listPoi).mockRejectedValueOnce(new Error('boom'));
-
-    render(<PoiListPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Orte konnten nicht geladen werden.')).toBeTruthy();
-    });
   });
 
   it('creates poi mediaContents from the media library selection', async () => {

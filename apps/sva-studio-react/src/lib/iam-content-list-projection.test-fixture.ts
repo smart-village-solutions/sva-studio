@@ -67,6 +67,11 @@ vi.mock('@sva/auth-runtime/server', async () => ({
   readEffectiveSvaMainserverCredentialsWithStatus:
     state.readEffectiveSvaMainserverCredentialsWithStatus,
   readMainserverScopeResolverMode: state.readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals: (
+    await vi.importActual<typeof import('@sva/auth-runtime/server')>(
+      '../../../../packages/auth-runtime/src/iam-contents/mainserver-content-authorization.js'
+    )
+  ).resolveMainserverEditorialPrincipals,
   resolveActorAccountIdWithProvision: state.resolveActorAccountIdWithProvision,
   resolveEffectivePermissions: state.resolveEffectivePermissions,
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -163,14 +168,17 @@ export const ctx = {
   },
 };
 
-export const registerProjectionFixture = (): void => {
+export const registerProjectionFixture = (
+  scopeMode: 'automatic' | 'shadow' = 'automatic'
+): void => {
   beforeEach(() => {
-    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'automatic';
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = scopeMode;
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'legacy';
     process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'false';
     process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'false';
     resetContentProjectionRuntimeStateForTests();
     fixture.projectionRows = [];
+    fixture.staticPageOwners.clear();
     fixture.syncStates = new Map();
     fixture.projectionInsertArgs = null;
     fixture.projectionDeleteSql = null;
@@ -182,7 +190,7 @@ export const registerProjectionFixture = (): void => {
     fixture.syncScopeKeyColumnAvailable = true;
     fixture.projectionScopeKeyColumnAvailable = true;
     state.authorizeContentPrimitiveForUser.mockReset();
-    state.readConfiguredPluginTenantAccess.mockReset();
+    state.readConfiguredPluginTenantAccess.mockReset().mockResolvedValue({ allowed: true });
     state.resolveActorAccountIdWithProvision.mockReset();
     state.resolveEffectivePermissions.mockReset();
     state.withAuthenticatedUser

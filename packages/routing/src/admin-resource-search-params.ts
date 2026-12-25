@@ -51,34 +51,56 @@ const readPositiveInteger = (
   return Number.isInteger(parsed) && parsed > 0 && String(parsed) === value ? parsed : undefined;
 };
 
-const normalizeSort = (
-  capabilities: AdminResourceListCapabilities,
+const normalizeExplicitSort = (
+  sorting: NonNullable<AdminResourceListCapabilities['sorting']>,
   search: Readonly<Record<string, unknown>>
 ): AdminResourceListSortState | undefined => {
-  if (!capabilities.sorting) {
+  const rawSort = readSearchValue(search, sorting.param ?? 'sort');
+  if (!rawSort) {
     return undefined;
   }
+  const descending = rawSort.startsWith('-');
+  const field = descending ? rawSort.slice(1) : rawSort;
+  return sorting.fields.some((option) => option.id === field)
+    ? { field, direction: descending ? 'desc' : 'asc' }
+    : undefined;
+};
 
-  const param = capabilities.sorting.param ?? 'sort';
-  const declaredFields = new Set(capabilities.sorting.fields.map((field) => field.id));
-  const rawSort = readSearchValue(search, param);
-  if (!rawSort) {
-    return {
-      field: capabilities.sorting.defaultField,
-      direction: capabilities.sorting.defaultDirection,
-    };
+const normalizeContentSortFields = (
+  sorting: NonNullable<AdminResourceListCapabilities['sorting']>,
+  sortBy: unknown,
+  sortDirection: unknown
+): AdminResourceListSortState | undefined => {
+  return typeof sortBy === 'string' &&
+    (sortDirection === 'asc' || sortDirection === 'desc') &&
+    sorting.fields.some((option) => option.id === sortBy)
+    ? { field: sortBy, direction: sortDirection }
+    : undefined;
+};
+
+const normalizeSort = (
+  resource: AdminResourceDefinition,
+  search: Readonly<Record<string, unknown>>
+): AdminResourceListSortState | undefined => {
+  const sorting = resource.capabilities?.list?.sorting;
+  if (!sorting) {
+    return undefined;
   }
-
-  const direction: AdminResourceListSortDirection = rawSort.startsWith('-') ? 'desc' : 'asc';
-  const field = rawSort.startsWith('-') ? rawSort.slice(1) : rawSort;
-  if (!declaredFields.has(field)) {
-    return {
-      field: capabilities.sorting.defaultField,
-      direction: capabilities.sorting.defaultDirection,
-    };
+  const explicitSort = normalizeExplicitSort(sorting, search);
+  if (
+    resource.resourceId === 'content' ||
+    resource.contentUi?.hostContentList?.dataSource === 'host-projection'
+  ) {
+    // The host chooses each content type's default when fetching the list.
+    const normalized = search[sorting.param ?? 'sort'];
+    const sortState = normalized && typeof normalized === 'object'
+      ? (normalized as Partial<AdminResourceListSortState>)
+      : undefined;
+    return explicitSort ??
+      normalizeContentSortFields(sorting, sortState?.field, sortState?.direction) ??
+      normalizeContentSortFields(sorting, search.sortBy, search.sortDirection);
   }
-
-  return { field, direction };
+  return explicitSort ?? { field: sorting.defaultField, direction: sorting.defaultDirection };
 };
 
 const normalizeFilter = (
@@ -144,7 +166,7 @@ export const normalizeAdminResourceListSearch = (
       ? readSearchValue(search, capabilities.search.param ?? 'q')
       : undefined,
     filters: normalizeFilters(capabilities, search),
-    sort: normalizeSort(capabilities, search),
+    sort: normalizeSort(resource, search),
     page: normalizePage(capabilities.pagination, search),
     pageSize: normalizePageSize(capabilities.pagination, search),
   };

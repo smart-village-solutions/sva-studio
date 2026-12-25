@@ -1,9 +1,12 @@
 import {
   authorizeContentPrimitiveForUser,
+  readMainserverScopeResolverMode,
   withAuthenticatedUser,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
+import { readMainserverEditorialDetail } from './mutation-principal-resource-access.js';
 import {
   MAINSERVER_ACTING_PRINCIPAL_HEADER,
   withMainserverContextBinding,
@@ -63,11 +66,17 @@ const handleGetItem = async (
     request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
   );
   if (actor instanceof Response) return actor;
-  const resourceActor = await resolveMainserverResourceActor({
+  const automatic = readMainserverScopeResolverMode() === 'automatic';
+  const resolveActor = automatic
+    ? resolveMainserverResourceActorOrResponse
+    : resolveMainserverResourceActor;
+  const resourceActor = await resolveActor({
     request,
     ctx,
     authorizedActor: actor,
+    existingContent: true,
   });
+  if (resourceActor instanceof Response) return resourceActor;
   const survey = await getSvaMainserverSurvey({ ...(resourceActor ?? actor), surveyId });
   const access = resourceActor
     ? await resolveMainserverResourceAccess({
@@ -84,12 +93,14 @@ const handleGetItem = async (
         contentType: SURVEYS_CONTENT_TYPE,
         item: survey,
         forceExactScopeActions: ['surveys.read'],
+        ...(automatic ? { requiredAction: 'surveys.read' } : {}),
       })
     : {};
-  if (
-    (resourceActor && !access['surveys.read']) ||
-    (!resourceActor && request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER))
-  ) {
+  const readDenied = resourceActor
+    ? !access['surveys.read']
+    : request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+  if (readDenied) {
+    if (automatic) return errorJson(403, 'forbidden', 'forbidden');
     const exactRead = await authorizeSurveyOrResponse(ctx, 'read', surveyId, false);
     if (exactRead instanceof Response) return exactRead;
   }
@@ -140,7 +151,9 @@ const handleItemRequest = async (
     try {
       if (request.method === 'GET') {
         return withMainserverContextBinding(
-          await handleGetItem(request, ctx, routeMatch.itemId),
+          await readMainserverEditorialDetail(request, ctx.activeOrganizationId, (sourceRequest) =>
+            handleGetItem(sourceRequest, ctx, routeMatch.itemId)
+          ),
           ctx
         );
       }

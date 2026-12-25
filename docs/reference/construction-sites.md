@@ -4,7 +4,7 @@ Das optionale Plugin `construction-sites` erstellt und bearbeitet bestehende Mai
 
 ## Redaktionelle Bedienung
 
-Die Übersicht unter `/admin/content?type=construction-sites.construction-site` zeigt Titel, ersten Standort, Beginn, Ende, Zeitraumstatus und letzte Änderung. Titelsuche, Kategorie und sich überschneidender Zeitraum werden vor der Seiteneinteilung auf alle lesbaren Baustellen angewendet. Ein leerer Filtertreffer ist kein Ladefehler. Die Übersicht verwendet die vom Studio vorgegebene Identität und wartet auf einen verfügbaren Organisationskontext. Bei erlaubter persönlicher und organisatorischer Autorschaft lässt sich die Identität über den vorhandenen Umschalter auswählen.
+Die Übersicht unter `/admin/content?type=construction-sites.construction-site` zeigt Titel, ersten Standort, Beginn, Ende, Zeitraumstatus und letzte Änderung. Studio wendet Titelsuche, Kategorie und Zeitraumüberlappung vor der Seiteneinteilung auf den berechtigten Projektionsstand an. Während des Abgleichs können Sie den verfügbaren Stand weiter durchsuchen, filtern und durchblättern. Studio kennzeichnet vorläufige Trefferzahlen.
 
 Die Übersicht verwendet die gemeinsame Studio-Tabelle: Suche, Kategorie und Zeitraumfilter stehen in der Tabellenleiste, rechts daneben die berechtigungsabhängige Aktion „Baustelle anlegen“. Ein Klick auf den Titel öffnet den Eintrag; ein separater „Bearbeiten“-Button entfällt. Im Tabellenfuß stehen Trefferbereich, Seitennavigation und die Auswahl von 25, 50 oder 100 Einträgen pro Seite. Ein Wechsel der Seitengröße beginnt bei Seite 1 und erhält die Filter. Während des Nachladens sowie bei leeren Treffern oder Ladefehlern bleiben die Filter bedienbar. Die fachlichen Spalten und die bisherige serverseitige Reihenfolge bleiben erhalten.
 
@@ -20,7 +20,7 @@ Neue Baustellen sind zunächst unsichtbar. Zeitraumstatus und Sichtbarkeit sind 
 
 ## Rechte und Aktivierung
 
-Das Modul muss der Instanz zugewiesen sein. Es trägt ausschließlich `construction-sites.read`, `construction-sites.create` und `construction-sites.update` bei. Es gibt keine Löschaktion. Der bestehende Host prüft Account, Organisation, Principal, DataProvider und Objektzugriff. Das Plugin verwendet keine Berechtigungen eines anderen Fachplugins. Die auf Baustellen beschränkte Kategorieauswahl verwendet `construction-sites.read` oder `construction-sites.create` und dieselbe ausgewählte Identität wie Liste und Editor; die Kategorienverwaltung behält ihre separaten `categories.*`-Rechte. Das ausgewählte „Erstellen als“ beziehungsweise „Handeln als“ bestimmt die verwendete Identität.
+Das Modul muss der Instanz zugewiesen sein. Es trägt ausschließlich `construction-sites.read`, `construction-sites.create` und `construction-sites.update` bei. Es gibt keine Löschaktion. Der bestehende Host prüft Account, Organisation, Principal, DataProvider und Objektzugriff. Das Plugin verwendet keine Berechtigungen eines anderen Fachplugins. Die Kategorieauswahl verwendet `construction-sites.read` oder `construction-sites.create`. Stehen beide Zugänge zur Wahl, legt „Kategorien laden als“ den Zugang für die Kategorieauswahl fest. Die sichtbaren Baustellen ergeben sich aus dem vom Host autorisierten Listenstand. Die Kategorienverwaltung verwendet ihre separaten `categories.*`-Rechte.
 
 Die gemeinsame Inhaltsübersicht ordnet `ConstructionSite` diesem Plugin zu; andere GenericItem-Typen bleiben beim bestehenden zuständigen Plugin. Die technische GenericItem-Ansicht bleibt unabhängig davon bestehen.
 

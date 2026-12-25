@@ -32,6 +32,7 @@ export function EditorFeedback({ s, created }: Readonly<{ s: JobEditorState; cre
       ) : s.message ? (
         <p role="status">{pt(s.message)}</p>
       ) : null}
+      {s.record?.projectionPending ? <p role="status">{pt('messages.projectionPending')}</p> : null}
       {s.record?.writeBlockedReason ? <p role="alert">{pt('messages.blocked')}</p> : null}
       {s.categoryError ? <p role="status">{pt('messages.categoryError')}</p> : null}
       {s.pending ? (

@@ -35,14 +35,6 @@ const client = createMainserverCrudClient<
   mapListResponse: (response) => response,
 });
 
-export const listFaqs = (
-  query: Readonly<{
-    readonly page: number;
-    readonly pageSize: number;
-    readonly languageCode?: string;
-  }>,
-  signal?: AbortSignal
-) => client.list(query, signal);
 export const getFaq = (id: string) => client.get(id);
 export const getFaqDetail = (id: string, actingPrincipalType?: MainserverActingPrincipalType) =>
   client.getDetail(id, actingPrincipalType);

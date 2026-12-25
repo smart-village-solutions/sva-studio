@@ -12,6 +12,8 @@ type ReadCredentials = (input: {
   readonly keycloakSubject: string;
   readonly activeOrganizationId?: string;
   readonly actingPrincipalType?: 'organization' | 'user';
+  readonly editorialRead?: true;
+  readonly existingContent?: true;
 }) => Promise<CredentialValue | null>;
 
 type CredentialProviderOptions = Readonly<{
@@ -27,6 +29,8 @@ export const createDefaultCredentialReader = (): ReadCredentials => async (input
     keycloakSubject: input.keycloakSubject,
     activeOrganizationId: input.activeOrganizationId,
     actingPrincipalType: input.actingPrincipalType,
+    ...(input.editorialRead ? { editorialRead: true } : {}),
+    ...(input.existingContent ? { existingContent: true } : {}),
   });
   if (result.status === 'ok') {
     return {
@@ -74,7 +78,8 @@ export const createDefaultCredentialReader = (): ReadCredentials => async (input
 
 const credentialCacheKey = (connection: SvaMainserverConnectionInput): string =>
   `${connection.instanceId}:${connection.keycloakSubject}:${connection.activeOrganizationId ?? 'none'}:` +
-  `${connection.actingPrincipalType ?? 'automatic'}:${connection.credentialFingerprint ?? 'unbound'}`;
+  `${connection.actingPrincipalType ?? 'automatic'}:${connection.credentialFingerprint ?? 'unbound'}:` +
+  `${connection.editorialRead ? 'read' : 'default'}:${connection.existingContent ? 'existing' : 'default'}`;
 
 const readCredentialValue = async (
   input: CredentialProviderOptions,
@@ -87,6 +92,12 @@ const readCredentialValue = async (
       keycloakSubject: connection.keycloakSubject,
       activeOrganizationId: connection.activeOrganizationId,
       actingPrincipalType: connection.actingPrincipalType,
+      ...(connection.editorialRead ? { editorialRead: true } : {}),
+      ...(connection.existingContent &&
+      connection.actingPrincipalType === 'user' &&
+      connection.credentialFingerprint
+        ? { existingContent: true }
+        : {}),
     });
   } catch (error) {
     const normalizedError =

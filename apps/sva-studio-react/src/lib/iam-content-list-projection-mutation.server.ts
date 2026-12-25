@@ -10,8 +10,12 @@ import {
 } from '@sva/auth-runtime/server';
 import { createSdkLogger } from '@sva/server-runtime';
 
-import { isMainserverContentType, readProjectionFailureCode } from './iam-content-list-api.shared.js';
+import {
+  isMainserverContentType,
+  readProjectionFailureCode,
+} from './iam-content-list-api.shared.js';
 import { loadTransferActorProjection } from './iam-content-list-projection-authorization.server.js';
+import { reconcilePersistedMainserverProjectionRows } from './iam-content-list-projection-reconciliation.server.js';
 import type {
   ContentProjectionSyncTarget,
   MainserverProjectionMutationOperation,
@@ -19,19 +23,16 @@ import type {
 } from './iam-content-list-projection-model.server.js';
 import {
   buildProjectionLogContext,
-  countProjectedRowsForScopeWithClient,
-  deleteMainserverProjectionRowByEntity,
-  buildMainserverSyncScopeKey,
   invalidateMainserverProjectionSnapshots,
+  invalidateProjectionSiblings,
   lockMainserverProjectionType,
-  loadProjectionRefreshLeader,
-  loadProjectionSyncStateSchemaMode,
   markMainserverGlobalMutationSucceeded,
-  markMainserverProjectionSyncSucceeded,
+  markMainserverProjectionOutdated,
   markProjectionSyncFailed,
   markProjectionSyncStarted,
   upsertSingleMainserverProjectionRow,
 } from './iam-content-list-projection-repository.server.js';
+import { deleteMainserverProjectionRows } from './iam-content-list-projection-repository-transfer.server.js';
 import {
   GENERIC_ITEMS_CONTENT_TYPE,
   assertVerifiedTransferOwner,
@@ -61,6 +62,7 @@ type MutationRefreshInput = Readonly<{
   operation: MainserverProjectionMutationOperation;
   entityId: string;
   row?: MainserverProjectionRowInput;
+  deferred?: true;
 }>;
 
 const recordDeletionAudit = async (input: MutationRefreshInput): Promise<void> => {
@@ -78,23 +80,13 @@ const recordDeletionAudit = async (input: MutationRefreshInput): Promise<void> =
   });
 };
 
-const deleteProjectionMutation = async (
-  input: MutationRefreshInput,
-  refreshRunId: string
-): Promise<void> => {
+const deleteProjectionMutation = async (input: MutationRefreshInput): Promise<void> => {
   await recordDeletionAudit(input);
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
-    const leader = await loadProjectionRefreshLeader(
-      client,
-      input.target,
-      await loadProjectionSyncStateSchemaMode(client, input.target.instanceId)
-    );
-    await deleteMainserverProjectionRowByEntity(client, input.target, input.entityId);
+    await deleteMainserverProjectionRows(client, input.target, { kind: 'entity', sourceEntityId: input.entityId });
     await markMainserverGlobalMutationSucceeded(client, input.target);
-    if (leader?.refresh_run_id !== refreshRunId) return;
-    const projectedCount = await countProjectedRowsForScopeWithClient(client, input.target);
-    await markMainserverProjectionSyncSucceeded(client, input.target, projectedCount);
+    await invalidateMainserverProjectionSnapshots(client, input.target);
   });
 };
 
@@ -144,7 +136,8 @@ const upsertProjectionMutation = async (
         refreshRunId,
         actorProjection instanceof Error ? undefined : actorProjection
       );
-      await recordMutationAudit(input, row);
+      if (input.deferred) await reconcilePersistedMainserverProjectionRows(input.target, [row]);
+      else await recordMutationAudit(input, row);
       return actorProjection instanceof Error ? actorProjection : undefined;
     } catch (error) {
       lastError = error;
@@ -189,7 +182,8 @@ const isMutationFollowUpDue = async (target: ContentProjectionSyncTarget): Promi
 
 const deferMutationHistory = async (
   input: MutationRefreshInput,
-  strict = false
+  strict = false,
+  pending = false
 ): Promise<true | undefined> => {
   if (
     (input.operation !== 'create' && input.operation !== 'update') ||
@@ -201,6 +195,7 @@ const deferMutationHistory = async (
   const deferred = await deferMainserverMutationProjection({
     instanceId: input.target.instanceId,
     operationExternalId: input.target.mutationRef,
+    ...(pending ? { pending: true } : {}),
   });
   if (!deferred && strict && input.target.ownershipPrincipal) {
     const journal = await loadMainserverMutationJournal({
@@ -217,18 +212,20 @@ const deferMutationHistory = async (
 export const refreshMainserverProjectionForMutation = async (
   input: MutationRefreshInput
 ): Promise<true | undefined> => {
+  if (input.operation === 'delete') {
+    await deleteProjectionMutation(input);
+    return undefined;
+  }
   const { target } = input;
   const refreshRunId = randomUUID();
   return enqueueProjectionWork(target, async () => {
-    if (input.operation !== 'delete' && !(await isMutationFollowUpDue(target))) {
+    if (!(await isMutationFollowUpDue(target))) {
       return deferMutationHistory(input, true);
     }
-    await markProjectionSyncStarted(target, refreshRunId, 'hot');
+    await markProjectionSyncStarted(target, refreshRunId, 'hot', true);
     let actorProjectionError: void | Error;
     try {
-      actorProjectionError = await (input.operation === 'delete'
-        ? deleteProjectionMutation(input, refreshRunId)
-        : upsertProjectionMutation(input, refreshRunId));
+      actorProjectionError = await upsertProjectionMutation(input, refreshRunId);
     } catch (error) {
       await finalizeFailedMutation(input, refreshRunId, error);
       const errorCode =
@@ -258,15 +255,17 @@ const deleteStaleGenericItemSiblingProjection = async (
   entityId: string,
   operation: MainserverProjectionMutationOperation
 ): Promise<boolean> => {
-  return enqueueProjectionWork(target, () =>
+  const remove = () =>
     withInstanceScopedDb(target.instanceId, async (client) => {
       await lockMainserverProjectionType(client, target);
-      const removed = (await deleteMainserverProjectionRowByEntity(client, target, entityId)) > 0;
-      if (removed || operation === 'delete')
+      const removed = (await deleteMainserverProjectionRows(client, target, { kind: 'entity', sourceEntityId: entityId })) > 0;
+      if (removed || operation === 'delete') {
         await markMainserverGlobalMutationSucceeded(client, target);
+        if (operation === 'delete') await invalidateMainserverProjectionSnapshots(client, target);
+      }
       return removed;
-    })
-  );
+    });
+  return operation === 'delete' ? remove() : enqueueProjectionWork(target, remove);
 };
 
 const refreshGenericItemProjectionSnapshots = async (
@@ -286,7 +285,35 @@ type GenericItemSiblingRefreshInput = Readonly<{
   target: ContentProjectionSyncTarget;
   operation: MainserverProjectionMutationOperation;
   entityId: string;
+  deferred?: true;
 }>;
+
+export const queueConfirmedMainserverProjection = async (
+  input: MutationRefreshInput,
+  refresh: (input: MutationRefreshInput) => Promise<true | undefined>
+): Promise<true | undefined> => {
+  if (input.target.mutationRef && !(await deferMutationHistory(input, false, true))) {
+    const journal =
+      input.target.mutationRef &&
+      (await loadMainserverMutationJournal({
+        instanceId: input.target.instanceId,
+        operationExternalId: input.target.mutationRef,
+      }));
+    if (journal && journal.completedSteps.includes('projection_history_reconciled'))
+      return undefined;
+    throw new Error('content_projection_refresh_incomplete');
+  }
+  await markMainserverProjectionOutdated(input.target.instanceId, input.target.contentType);
+  void refresh({ ...input, ...(input.target.mutationRef ? { deferred: true } : {}) }).catch(
+    (error: unknown) => {
+      contentProjectionLogger.warn('mainserver_projection_follow_up_pending', {
+        ...buildProjectionLogContext(input.target, 'mutation_follow_up'),
+        error_code: readProjectionFailureCode(error),
+      });
+    }
+  );
+  return true;
+};
 
 const recordGenericItemDeletionAudit = async (
   input: GenericItemSiblingRefreshInput
@@ -331,6 +358,7 @@ export const refreshGenericItemSiblingProjections = async (
     input.entityId
   );
   if (loadedItem.failed) {
+    if (input.deferred) return true;
     let deferred: true | undefined;
     if (input.target.ownershipPrincipal) {
       deferred = await deferMutationHistory(input, true);
@@ -353,16 +381,7 @@ export const refreshGenericItemSiblingProjections = async (
     removedStaleSibling ||= removed;
   }
   if (input.operation === 'update' && successor && removedStaleSibling) {
-    const successorTarget = { ...input.target, contentType: successor };
-    await withInstanceScopedDb(successorTarget.instanceId, async (client) => {
-      await lockMainserverProjectionType(client, successorTarget);
-      await invalidateMainserverProjectionSnapshots(
-        client,
-        successorTarget,
-        buildMainserverSyncScopeKey(successorTarget)
-      );
-      await markMainserverGlobalMutationSucceeded(client, successorTarget);
-    });
+    await invalidateProjectionSiblings({ ...input.target, contentType: successor });
   }
 
   if (!successor || !loadedItem.item) return undefined;
@@ -372,5 +391,6 @@ export const refreshGenericItemSiblingProjections = async (
     operation: input.operation,
     entityId: input.entityId,
     row: buildGenericItemSiblingRow(successorTarget, loadedItem.item),
+    ...(input.deferred ? { deferred: true } : {}),
   });
 };

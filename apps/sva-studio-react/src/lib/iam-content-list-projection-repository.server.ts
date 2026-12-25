@@ -16,6 +16,7 @@ import {
   buildProjectionLogContext,
   contentProjectionLogger,
   buildProjectionTargetKey,
+  loadProjectionRefreshLeader,
   loadProjectionSyncStateSchemaMode,
   loadProjectionTableSchemaMode,
   type ProjectionSyncStateSchemaMode,
@@ -25,7 +26,6 @@ import {
   countProjectedRowsForScopeWithClient,
   hasNewerMainserverProjectionSuccess,
   invalidateMainserverProjectionSnapshots,
-  loadProjectionRefreshLeader,
   lockMainserverProjectionType,
   markMainserverGlobalMutationSucceeded,
   markProjectionSyncFailed,
@@ -45,13 +45,10 @@ import {
 export * from './iam-content-list-projection-repository-schema.server.js';
 export * from './iam-content-list-projection-repository-sync-state.server.js';
 
-export const deleteMainserverProjectionRowByEntity = async (
-  client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget,
-  sourceEntityId: string
-): Promise<number> => {
-  return deleteMainserverProjectionRows(client, target, { kind: 'entity', sourceEntityId });
-};
+const projectionRefreshSuperseded = () =>
+  Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
+    code: 'projection_refresh_superseded',
+  });
 
 const upsertMainserverProjectionRows = async (
   client: ProjectionDbClient,
@@ -82,9 +79,7 @@ export const upsertSingleMainserverProjectionRow = async (
     const leader = await loadProjectionRefreshLeader(client, target, schemaMode);
     if (leader?.refresh_run_id !== refreshRunId) {
       if (target.ownershipPrincipal) {
-        throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
-          code: 'projection_refresh_superseded',
-        });
+        throw projectionRefreshSuperseded();
       }
       return;
     }
@@ -105,9 +100,7 @@ export const upsertSingleMainserverProjectionRow = async (
           actorProjection.row.credentialSource
         )))
     ) {
-      throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
-        code: 'projection_refresh_superseded',
-      });
+      throw projectionRefreshSuperseded();
     }
     await upsertMainserverProjectionRows(
       client,
@@ -146,7 +139,7 @@ export const markMainserverProjectionSyncSucceeded = async (
   client: ProjectionDbClient,
   target: ContentProjectionSyncTarget,
   projectedCount: number,
-  preserveRefreshStart = false
+  fullRefresh = false
 ): Promise<void> => {
   await withProjectionSchemaModeRetry(target, 'sync-state', async () => {
     const schemaMode = await loadProjectionSyncStateSchemaMode(client, target.instanceId);
@@ -170,19 +163,22 @@ INSERT INTO iam.content_list_projection_sync_state (
   is_total_final,
   updated_at
 )
-VALUES ($1, 'mainserver', $2, $3, 'full_refresh', statement_timestamp(), statement_timestamp(), 0, NULL, NULL, $4, 'complete_fresh', $4, TRUE, NOW())
+VALUES ($1, 'mainserver', $2, $3, 'full_refresh', statement_timestamp(), CASE WHEN $5::boolean THEN statement_timestamp() END, 0, NULL, NULL, $4, CASE WHEN $5 THEN 'complete_fresh' ELSE 'empty' END, $4, $5, NOW())
 ON CONFLICT (instance_id, source_system, content_type, sync_scope_key)
 DO UPDATE SET
   last_started_at = CASE WHEN $5::boolean THEN iam.content_list_projection_sync_state.last_started_at ELSE statement_timestamp() END,
-  last_succeeded_at = statement_timestamp(),
+  last_succeeded_at = CASE WHEN $5 THEN statement_timestamp() ELSE iam.content_list_projection_sync_state.last_succeeded_at END,
   completed_generation = iam.content_list_projection_sync_state.generation,
   snapshot_invalidated = CASE WHEN $5::boolean THEN FALSE ELSE iam.content_list_projection_sync_state.snapshot_invalidated END,
   last_error_code = NULL,
   last_error_message = NULL,
   projected_count = EXCLUDED.projected_count,
-  snapshot_state = 'complete_fresh',
+  snapshot_state = CASE
+    WHEN $5 OR iam.content_list_projection_sync_state.is_total_final THEN 'complete_fresh'
+    ELSE 'empty'
+  END,
   available_count = EXCLUDED.available_count,
-  is_total_final = TRUE,
+  is_total_final = $5 OR iam.content_list_projection_sync_state.is_total_final,
   refresh_run_id = NULL,
   refresh_phase = NULL,
   updated_at = NOW();
@@ -192,7 +188,7 @@ DO UPDATE SET
           target.contentType,
           buildMainserverSyncScopeKey(target),
           projectedCount,
-          preserveRefreshStart,
+          fullRefresh,
         ]
       );
       return;
@@ -216,24 +212,27 @@ INSERT INTO iam.content_list_projection_sync_state (
   is_total_final,
   updated_at
 )
-VALUES ($1, 'mainserver', $2, 'full_refresh', statement_timestamp(), statement_timestamp(), 0, NULL, NULL, $3, 'complete_fresh', $3, TRUE, NOW())
+VALUES ($1, 'mainserver', $2, 'full_refresh', statement_timestamp(), CASE WHEN $4::boolean THEN statement_timestamp() END, 0, NULL, NULL, $3, CASE WHEN $4 THEN 'complete_fresh' ELSE 'empty' END, $3, $4, NOW())
 ON CONFLICT (instance_id, source_system, content_type)
 DO UPDATE SET
   last_started_at = CASE WHEN $4::boolean THEN iam.content_list_projection_sync_state.last_started_at ELSE statement_timestamp() END,
-  last_succeeded_at = statement_timestamp(),
+  last_succeeded_at = CASE WHEN $4 THEN statement_timestamp() ELSE iam.content_list_projection_sync_state.last_succeeded_at END,
   completed_generation = iam.content_list_projection_sync_state.generation,
   snapshot_invalidated = CASE WHEN $4::boolean THEN FALSE ELSE iam.content_list_projection_sync_state.snapshot_invalidated END,
   last_error_code = NULL,
   last_error_message = NULL,
   projected_count = EXCLUDED.projected_count,
-  snapshot_state = 'complete_fresh',
+  snapshot_state = CASE
+    WHEN $4 OR iam.content_list_projection_sync_state.is_total_final THEN 'complete_fresh'
+    ELSE 'empty'
+  END,
   available_count = EXCLUDED.available_count,
-  is_total_final = TRUE,
+  is_total_final = $4 OR iam.content_list_projection_sync_state.is_total_final,
   refresh_run_id = NULL,
   refresh_phase = NULL,
   updated_at = NOW();
     `,
-      [target.instanceId, target.contentType, projectedCount, preserveRefreshStart]
+      [target.instanceId, target.contentType, projectedCount, fullRefresh]
     );
   });
 };
@@ -298,7 +297,11 @@ const finalizeProgressiveProjectionRefresh = async (
 ): Promise<void> => {
   if (!input.finalize || input.skippedInvalidCount !== 0) return;
   await reconcileProjectionOwnerCopies(
-    client, input.target, rows, input.refreshCredentialSource, input.actorAccountId
+    client,
+    input.target,
+    rows,
+    input.refreshCredentialSource,
+    input.actorAccountId
   );
   await deleteMainserverProjectionRows(
     client,
@@ -364,9 +367,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       'projection_refresh_superseded',
       'Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'
     );
-    throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
-      code: 'projection_refresh_superseded',
-    });
+    throw projectionRefreshSuperseded();
   }
   if (rowsPersisted) {
     await reconcilePersistedMainserverProjectionRows(input.target, dedupedRows);

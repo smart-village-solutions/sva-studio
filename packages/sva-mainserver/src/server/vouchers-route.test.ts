@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
 }));
 const ctx = { user: { id: 'subject', instanceId: 'tenant' }, activeOrganizationId: 'org' };
 vi.mock('@sva/auth-runtime/server', () => ({
+  readMainserverScopeResolverMode: () => 'shadow',
   withAuthenticatedUser: (_request: Request, handler: (ctx: unknown) => unknown) => handler(ctx),
   authorizeContentPrimitiveForUser: state.local,
   authorizeMediaPrimitiveForUser: async () => ({ ok: true, actor: { instanceId: 'tenant' } }),
@@ -47,7 +48,8 @@ vi.mock('@sva/auth-runtime/server', () => ({
   completeIdempotency: state.complete,
 }));
 vi.mock('@sva/server-runtime', () => ({ createSdkLogger: () => ({ warn: vi.fn() }) }));
-vi.mock('./mutation-principal-resource-access.js', () => ({
+vi.mock('./mutation-principal-resource-access.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./mutation-principal-resource-access.js')>(),
   filterMainserverItemsByResourceAccess: async ({
     items,
     ...input
@@ -64,6 +66,9 @@ vi.mock('./mutation-principal-resource-access.js', () => ({
     return items.filter((_, index) => allowed[index]);
   },
 }));
+vi.mock('./mutation-principal-actor.js', () => ({
+  resolveMainserverResourceActorOrResponse: state.readActor,
+}));
 vi.mock('./mutation-principal.js', () => ({
   resolveMainserverMutationActor: ({ request }: { request: Request }) => ({
     instanceId: 'tenant',
@@ -75,7 +80,6 @@ vi.mock('./mutation-principal.js', () => ({
     actingPrincipalType: 'organization',
     credentialFingerprint: 'credential',
   }),
-  resolveMainserverResourceActor: state.readActor,
   resolveMainserverResourceAccess: state.access,
   authorizeMainserverCreateForPrincipal: state.provider,
   authorizeMainserverExistingContent: state.provider,
@@ -93,6 +97,7 @@ vi.mock('./service.js', () => ({
   listSvaMainserverPoi: state.locations,
 }));
 import { dispatchSvaMainserverVouchersRequest } from './vouchers-route.js';
+import { SvaMainserverError } from './errors.js';
 const voucher = {
   title: 'Eintritt',
   teaser: '',
@@ -816,6 +821,38 @@ describe('authorized voucher reads', () => {
     state.access.mockResolvedValue({ 'vouchers.read': false });
     expect((await get('/2'))?.status).toBe(403);
   });
+  it.each(['', '/locations', '/2'])(
+    'preserves a temporary credential error on voucher GET %s',
+    async (path) => {
+      state.readActor.mockResolvedValue(
+        Response.json({ error: 'database_unavailable' }, { status: 503 })
+      );
+
+      const response = await get(path);
+
+      expect(response?.status).toBe(503);
+      expect(state.list).not.toHaveBeenCalled();
+      expect(state.locations).not.toHaveBeenCalled();
+      expect(state.detail).not.toHaveBeenCalled();
+    }
+  );
+
+  it('returns a retryable error when location access cannot be checked', async () => {
+    state.readActor.mockReturnValue(actor);
+    state.locations.mockResolvedValue({
+      data: [{ id: '1', name: 'Ort', addresses: [], dataProvider: { id: 'provider' } }],
+      pagination: { hasNextPage: false },
+    });
+    state.access.mockRejectedValueOnce(
+      new SvaMainserverError({ code: 'database_unavailable', message: 'Test', statusCode: 503 })
+    );
+
+    const response = await get('/locations');
+
+    expect(response?.status).toBe(503);
+    await expect(response?.json()).resolves.toMatchObject({ error: 'database_unavailable' });
+  });
+
   it('returns only readable and editable locations without changing upstream pagination', async () => {
     expect((await get('/locations'))?.status).toBe(403);
     state.readActor.mockReturnValue(actor);

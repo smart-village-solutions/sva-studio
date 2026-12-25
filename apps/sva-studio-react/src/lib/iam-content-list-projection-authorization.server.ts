@@ -28,7 +28,7 @@ import {
 import { buildProjectionTargetKey } from './iam-content-list-projection-repository-schema.server.js';
 import { loadMainserverProjectionMutationRow } from './iam-content-list-projection-source-mutation.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
-import { resolveContentReadAction } from './mainserver-content-bindings.js';
+import { getMainserverContentBinding, resolveContentReadAction } from './mainserver-content-bindings.js';
 
 const buildCreateAction = (contentType: string): string =>
   isMainserverContentType(contentType)
@@ -163,17 +163,19 @@ export const authorizeRequestedTypes = async (
   const allowedTypes: string[] = [];
   let sawForbidden = false;
   for (const contentType of effectiveTypes) {
-    if (contentType === 'static-pages.page') {
-      const moduleAccess = await readConfiguredPluginTenantAccess(instanceId, 'static-pages');
-      const access = moduleAccess.allowed
-        ? await authorizeContentPrimitiveForUser({
-            ctx,
-            action: resolveContentReadAction(contentType),
-            resource: { contentType },
-            permissions: resolvedPermissions.permissions,
-          })
-        : undefined;
-      if (access?.ok) allowedTypes.push(contentType);
+    const readModuleId = getMainserverContentBinding(contentType)?.readModuleId;
+    if (readModuleId && !(await readConfiguredPluginTenantAccess(instanceId, readModuleId)).allowed) {
+      sawForbidden = true;
+      continue;
+    }
+    if (contentType === 'static-pages.page' && readMainserverScopeResolverMode() !== 'automatic') {
+      const access = await authorizeContentPrimitiveForUser({
+        ctx,
+        action: resolveContentReadAction(contentType),
+        resource: { contentType },
+        permissions: resolvedPermissions.permissions,
+      });
+      if (access.ok) allowedTypes.push(contentType);
       else sawForbidden = true;
       continue;
     }

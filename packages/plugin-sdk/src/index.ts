@@ -4,6 +4,10 @@ export { isPluginSemanticVersion, satisfiesVersionRange } from './plugin-platfor
 export type { HostMediaUploadCheckpoint } from './media-upload-client.js';
 // prettier-ignore
 export { normalizeContentListSearchParam, type AdminResourceHostContentListDefinition, type ContentListSearchParamDefinition, type ContentListSearchParamFormat } from './content-list-search-params.js';
+export type { HostContentListViewData } from './content-list-search-params.js';
+export { iamJobListTemporalStates, readIamProjectedJobFields, resolveIamJobTemporalState, type IamProjectedJobFields } from '@sva/core';
+export { readIamProjectedConstructionSiteFields, type IamProjectedConstructionSiteFields } from '@sva/core';
+export { compareStaticPageVersions, readIamStaticPageVariant } from '@sva/core';
 // prettier-ignore
 export type { PluginServerHandlerAccessRequirement, PluginServerHandlerExecutionContext, PluginServerHandlerModuleFactory, PluginServerExecutionHandler, PluginTechnicalServiceAccessRequirement, PluginTechnicalServiceTenantContext } from './plugins.js';
 export type {
@@ -183,6 +187,7 @@ export {
   resolveMainserverGenericItemContentType,
   resolveStandardContentAccessCapabilities,
   createMainserverCrudClient,
+  createMainserverItemClient,
   createMainserverJsonRequestHeaders,
   createMainserverMutationHeaders,
   createMainserverReadHeaders,

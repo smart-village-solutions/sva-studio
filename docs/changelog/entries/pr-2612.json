@@ -1,0 +1,58 @@
+{
+  "prNumber": 2612,
+  "body": "Studio bestätigt das Speichern von Mainserver-Inhalten, sobald der Mainserver den Schreibvorgang bestätigt. Die Fachlisten werden anschließend im Hintergrund aktualisiert. Eigene Bestandsinhalte bleiben auch bei aktiver Organisationsrichtlinie „Nur im Namen der Organisation“ mit den passenden Rechten persönlich bearbeitbar.",
+  "plugins": {
+    "cockpit-cards": {
+      "version": "0.0.3",
+      "body": "Die Übersicht der Cockpit-Karten nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "construction-sites": {
+      "version": "0.0.9",
+      "body": "In der Baustellenübersicht berücksichtigt Studio den Datumsbereich, den Ort und die Kategorien beim Filtern und Blättern."
+    },
+    "events": {
+      "version": "0.0.4",
+      "body": "Die Veranstaltungsübersicht nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "faq": {
+      "version": "0.0.5",
+      "body": "Die FAQ-Übersicht nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "generic-items": {
+      "version": "0.0.4",
+      "body": "Die Übersicht generischer Inhalte nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "jobs": {
+      "version": "0.0.8",
+      "body": "Studio bestätigt bearbeitete Stellenanzeigen auch dann zügig, wenn der Listenabgleich noch läuft. Den Stand des Abgleichs zeigt Studio am Speichervorgang an."
+    },
+    "news": {
+      "version": "0.0.3",
+      "body": "Die Nachrichtenübersicht nutzt den gemeinsamen Listenstand und wird nach Änderungen im Hintergrund aktualisiert."
+    },
+    "poi": {
+      "version": "0.0.5",
+      "body": "Die Orteübersicht nutzt den gemeinsamen Listenstand und wird nach Änderungen im Hintergrund aktualisiert."
+    },
+    "projects": {
+      "version": "0.0.4",
+      "body": "Die Projektübersicht nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "static-pages": {
+      "version": "0.0.9",
+      "body": "Die Liste der statischen Seiten nutzt den gemeinsamen Studio-Abruf. Änderungen werden im Hintergrund in die Liste übernommen."
+    },
+    "surveys": {
+      "version": "0.0.4",
+      "body": "Die Umfragenübersicht nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "tours": {
+      "version": "0.0.6",
+      "body": "Die Tourenübersicht zeigt die für die Redaktion relevanten Spalten und nutzt den gemeinsamen Listenstand von Studio."
+    },
+    "vouchers": {
+      "version": "0.0.5",
+      "body": "Die Gutscheinübersicht nutzt den gemeinsamen Listenstand von Studio."
+    }
+  }
+}

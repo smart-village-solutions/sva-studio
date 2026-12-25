@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   authorize: vi.fn(),
+  mode: vi.fn(),
   moduleAccess: vi.fn(),
   list: vi.fn(),
   detail: vi.fn(),
@@ -21,8 +22,12 @@ const state = vi.hoisted(() => ({
   finalizeFailure: vi.fn(),
 }));
 
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (original) => ({
+  resolveMainserverEditorialPrincipals: (
+    await original<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   authorizeContentPrimitiveForUser: state.authorize,
+  readMainserverScopeResolverMode: state.mode,
   readConfiguredPluginTenantAccess: state.moduleAccess,
   validateCsrf: state.validateCsrf,
   withAuthenticatedUser: (_request: Request, respond: (ctx: unknown) => Promise<Response>) =>
@@ -35,6 +40,9 @@ vi.mock('./service-internals/service-context.js', () => ({
   }),
 }));
 vi.mock('./tour-reads.js', () => ({ createTourReads: () => state }));
+vi.mock('./mutation-principal-actor.js', () => ({
+  resolveMainserverResourceActorOrResponse: state.resolveResourceActor,
+}));
 vi.mock('./mutation-principal.js', () => ({
   authorizeMainserverExistingContent: state.authorizeExisting,
   resolveMainserverResourceAccess: state.resolveLifecycleAccess,
@@ -61,12 +69,17 @@ const actor = { instanceId: 'tenant', keycloakSubject: 'user' };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  state.mode.mockReturnValue('shadow');
   state.authorize.mockResolvedValue({ ok: true, actor });
   state.moduleAccess.mockResolvedValue({ allowed: true });
   state.capability.mockReturnValue(false);
 });
 
 describe('Studio tour read routes', () => {
+  it('rejects the retired Tours collection GET', async () => {
+    expect((await dispatchSvaMainserverToursRequest(request()))?.status).toBe(405);
+  });
+
   it('checks permissions and effective module state before provider calls', async () => {
     state.authorize.mockResolvedValueOnce({
       ok: false,
@@ -79,26 +92,45 @@ describe('Studio tour read routes', () => {
       expect.objectContaining({ action: 'tours.read', resource: { contentType: 'tours.tour' } })
     );
     state.moduleAccess.mockResolvedValueOnce({ allowed: false });
-    expect((await dispatchSvaMainserverToursRequest(request()))?.status).toBe(403);
+    expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(403);
     expect(state.moduleAccess).toHaveBeenCalledWith(actor.instanceId, 'tours');
     expect(state.detail).not.toHaveBeenCalled();
     expect(state.list).not.toHaveBeenCalled();
   });
 
-  it('uses the active context for the list and for detail without a selected author', async () => {
+  it('uses a verified read scope without requiring the author selector', async () => {
+    state.mode.mockReturnValue('automatic');
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
-    state.list.mockResolvedValue({ data: [] });
+    state.resolveResourceActor.mockImplementation(async ({ request }) => ({
+      ...actor,
+      actingPrincipalType: request.headers.get('x-sva-acting-principal-type'),
+    }));
+    state.detail
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: '1', dataProvider: { id: 'dp-user' } });
+    state.resolveLifecycleAccess.mockResolvedValue({ 'tours.read': true });
+    expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(200);
+    expect(state.detail).toHaveBeenNthCalledWith(2, { ...actor, actingPrincipalType: 'user' }, '1');
+    expect(state.resolveLifecycleAccess).toHaveBeenCalledWith(
+      expect.objectContaining({
+        forceExactScopeActions: ['tours.read'],
+        item: { id: '1', dataProvider: { id: 'dp-user' } },
+      })
+    );
+    state.detail.mockResolvedValue({ id: '2', dataProvider: { id: 'foreign' } });
+    state.resolveLifecycleAccess.mockResolvedValue({ 'tours.read': false });
+    expect((await dispatchSvaMainserverToursRequest(request('/2')))?.status).toBe(403);
+  });
+
+  it('uses the active context for detail without a selected author', async () => {
+    state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
     state.detail.mockResolvedValue(null);
-    const listRequest = request('?page=2');
-    listRequest.headers.set('x-sva-acting-principal-type', 'user');
-    expect((await dispatchSvaMainserverToursRequest(listRequest))?.status).toBe(200);
     expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(404);
     const connection = {
       ...actor,
       activeOrganizationId: 'org',
       actingPrincipalType: 'organization',
     };
-    expect(state.list).toHaveBeenCalledWith(connection, { page: 2, pageSize: 25 });
     expect(state.detail).toHaveBeenCalledWith(connection, '1');
   });
 

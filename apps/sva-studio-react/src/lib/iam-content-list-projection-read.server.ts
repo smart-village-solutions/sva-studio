@@ -1,19 +1,21 @@
-import type { IamContentListItem, IamContentListQuery } from '@sva/core';
+import {
+  compareStaticPageVersions,
+  readIamStaticPageVariant,
+  type IamContentListItem,
+  type IamContentListQuery,
+} from '@sva/core';
 import {
   loadContentOwnerNames,
   readMainserverScopeResolverMode,
   withInstanceScopedDb,
 } from '@sva/auth-runtime/server';
 
+import type { MainserverContentType } from './iam-content-list-api.shared.js';
 import {
-  EMPTY_VISIBLE_TYPE_SENTINEL,
-  type MainserverContentType,
-} from './iam-content-list-api.shared.js';
-import {
-  buildProjectionDeduplicationKey,
   comparePreferredProjectionRows,
   compareProjectionRows,
   mapProjectionRow,
+  sortLanguageOrderedProjectionRows,
   type ContentProjectionSyncTarget,
   type ProjectionRow,
 } from './iam-content-list-projection-model.server.js';
@@ -26,6 +28,8 @@ import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility
 import {
   getMainserverContentBinding,
   isMainserverContentType,
+  usesMainserverLanguageOrder,
+  type MainserverContentBinding,
 } from './mainserver-content-bindings.js';
 
 /** Translates the payload filters the queried content type declares into SQL conditions. */
@@ -51,33 +55,38 @@ const appendPayloadFilterConditions = (
   }
 };
 
-export const resolveEffectiveTypes = (
-  query: IamContentListQuery
-): readonly string[] | undefined => {
-  const visibleTypes = query.visibleTypes?.filter(
-    (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
-  );
-  if (query.type && visibleTypes !== undefined) {
-    return visibleTypes.includes(query.type) ? [query.type] : [];
-  }
-  return query.type ? [query.type] : visibleTypes;
+const filterProjectedListRows = (
+  rows: ProjectionRow[],
+  query: IamContentListQuery,
+  matchesListPayload: NonNullable<MainserverContentBinding['matchesListPayload']>
+): { rows: ProjectionRow[]; provisional: boolean } => {
+  const search = query.q?.trim().toLocaleLowerCase('de');
+  const titleMatches = search
+    ? rows.filter((row) =>
+        (readIamStaticPageVariant(row.payload_json)?.name ?? row.title)
+          .toLocaleLowerCase('de')
+          .includes(search)
+      )
+    : rows;
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  let provisional = false;
+  const matches = titleMatches.filter((row) => {
+    const match = matchesListPayload(row.payload_json, query, today);
+    if (match === undefined) provisional = true;
+    return match === true;
+  });
+  return { rows: matches, provisional };
 };
 
-export const loadProjectedContentTypes = async (instanceId: string): Promise<readonly string[]> =>
-  withInstanceScopedDb(instanceId, async (client) => {
-    const result = await client.query<{ content_type: string }>(
-      `
-SELECT DISTINCT projection.content_type
-FROM iam.content_list_projection AS projection
-WHERE projection.instance_id = $1
-ORDER BY projection.content_type ASC;
-      `,
-      [instanceId]
-    );
-    return result.rows
-      .map((row) => row.content_type.trim())
-      .filter((contentType) => contentType.length > 0);
-  });
+const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
+  row.source_system === 'mainserver'
+    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
+    : row.id;
 
 const buildProjectionReadVisibilitySql = (
   rules: readonly ProjectionReadVisibilityRule[],
@@ -86,6 +95,8 @@ const buildProjectionReadVisibilitySql = (
 ): string => {
   const enforceExactScopes = readMainserverScopeResolverMode() === 'automatic';
   const perTypeClauses = rules.flatMap((rule) => {
+    const isStaticPage = rule.contentType === 'static-pages.page';
+    const ownerSource = isStaticPage ? 'static_ownership' : 'projection';
     const allowClauses: string[] = [];
     const ownerClauses: string[] = [];
     if (rule.allowGlobal) allowClauses.push('TRUE');
@@ -102,16 +113,20 @@ const buildProjectionReadVisibilitySql = (
     }
     if (rule.allowOrganizationIds.length > 0) {
       params.push([...rule.allowOrganizationIds]);
-      ownerClauses.push(`projection.owner_organization_id::text = ANY($${params.length}::text[])`);
+      ownerClauses.push(
+        `${ownerSource}.owner_organization_id::text = ANY($${params.length}::text[])`
+      );
     }
     if (rule.allowOwn && actorAccountId) {
       params.push(actorAccountId);
-      ownerClauses.push(`projection.owner_user_id::text = $${params.length}`);
+      ownerClauses.push(`${ownerSource}.owner_user_id::text = $${params.length}`);
     }
     if (ownerClauses.length > 0) {
       const ownerCondition = ownerClauses.join(' OR ');
       allowClauses.push(
-        enforceExactScopes && isMainserverContentType(rule.contentType)
+        !isStaticPage &&
+          ((enforceExactScopes && isMainserverContentType(rule.contentType)) ||
+            getMainserverContentBinding(rule.contentType)?.exactProjectionOwnership)
           ? `(projection.authorization_mode = 'exact' AND (${ownerCondition}))`
           : `(${ownerCondition})`
       );
@@ -119,9 +134,39 @@ const buildProjectionReadVisibilitySql = (
     if (allowClauses.length === 0) return [];
 
     params.push(rule.contentType);
-    return [`(projection.content_type = $${params.length} AND (${allowClauses.join(' OR ')}))`];
+    const sourceCondition = isStaticPage ? " AND projection.source_system = 'mainserver'" : '';
+    return [
+      `(projection.content_type = $${params.length}${sourceCondition} AND (${allowClauses.join(' OR ')}))`,
+    ];
   });
   return perTypeClauses.length > 0 ? `(${perTypeClauses.join(' OR ')})` : 'FALSE';
+};
+
+const markLatestStaticPageVariants = (rows: ProjectionRow[]): ProjectionRow[] => {
+  const latest = new Map<string, { id: string; version: string | null }>();
+  const variants = rows.map((row) => ({
+    row,
+    variant: readIamStaticPageVariant(row.payload_json),
+  }));
+  for (const { row, variant } of variants) {
+    if (!variant) continue;
+    const candidate = { id: row.id, version: variant.version };
+    const previous = latest.get(variant.name);
+    if (!previous || compareStaticPageVersions(candidate, previous) < 0) {
+      latest.set(variant.name, candidate);
+    }
+  }
+  return variants.map(({ row, variant }) =>
+    variant && latest.get(variant.name)?.id === row.id
+      ? {
+          ...row,
+          payload_json: {
+            ...(row.payload_json as Record<string, import('@sva/core').ContentJsonValue>),
+            staticPageVariant: { ...variant, latest: true },
+          },
+        }
+      : row
+  );
 };
 
 const mapProjectionPageWithOwners = async (
@@ -170,8 +215,13 @@ export const loadProjectionPage = async (
   rules: readonly ProjectionReadVisibilityRule[],
   actorAccountId: string | undefined,
   activeOrganizationId: string | undefined,
-  selection?: 'all'
-): Promise<{ readonly items: readonly IamContentListItem[]; readonly total: number }> =>
+  selection?: 'all',
+  fullyScopedTypes?: ReadonlySet<string>
+): Promise<{
+  readonly items: readonly IamContentListItem[];
+  readonly total: number;
+  readonly provisional: boolean;
+}> =>
   withInstanceScopedDb(instanceId, async (client) => {
     const target = {
       instanceId,
@@ -184,6 +234,9 @@ export const loadProjectionPage = async (
     return withProjectionSchemaModeRetry(target, 'table', async () => {
       const conditions = ['projection.instance_id = $1'];
       const params: unknown[] = [instanceId];
+      const matchesListPayload = query.type
+        ? getMainserverContentBinding(query.type)?.matchesListPayload
+        : undefined;
       conditions.push(buildProjectionReadVisibilitySql(rules, actorAccountId, params));
       if (query.status) {
         params.push(query.status);
@@ -198,7 +251,7 @@ export const loadProjectionPage = async (
           AND (projection.payload_json -> 'mainserverCategoryIds') ? $${params.length}::text
         )`);
       }
-      if (query.q && query.q.trim().length > 0) {
+      if (!matchesListPayload && query.q && query.q.trim().length > 0) {
         params.push(`%${query.q.trim().toLowerCase()}%`);
         const searchParam = `$${params.length}`;
         conditions.push(`(
@@ -214,6 +267,7 @@ export const loadProjectionPage = async (
           contentTypes: rules.map((rule) => rule.contentType),
           actorAccountId,
           activeOrganizationId,
+          fullyScopedTypes,
         });
         params.push([...mainserverScopeKeys]);
         conditions.push(`(
@@ -230,8 +284,10 @@ SELECT
   projection.id,
   projection.instance_id,
   projection.organization_id::text,
-  projection.owner_user_id::text,
-  projection.owner_organization_id::text,
+  CASE WHEN projection.content_type = 'static-pages.page'
+    THEN static_ownership.owner_user_id ELSE projection.owner_user_id END::text AS owner_user_id,
+  CASE WHEN projection.content_type = 'static-pages.page'
+    THEN static_ownership.owner_organization_id ELSE projection.owner_organization_id END::text AS owner_organization_id,
   projection.content_type,
   projection.title,
   projection.published_at::text,
@@ -270,6 +326,22 @@ LEFT JOIN LATERAL (
     AND reference.reconciliation_status = 'bound'
   LIMIT 1
 ) AS project_reference ON TRUE
+LEFT JOIN LATERAL (
+  SELECT content.owner_user_id, content.owner_organization_id
+  FROM iam.external_content_references AS reference
+  JOIN iam.contents AS content ON content.instance_id = reference.instance_id
+    AND content.id = reference.content_id
+    AND content.content_type = 'static-pages.page'
+    AND jsonb_typeof(content.payload_json -> 'variantIds') = 'array'
+    AND (content.payload_json -> 'variantIds') ? projection.source_entity_id
+  WHERE projection.content_type = 'static-pages.page'
+    AND projection.source_system = 'mainserver'
+    AND reference.instance_id = projection.instance_id
+    AND reference.source_system = 'mainserver'
+    AND reference.source_entity_type = 'StaticContentPage'
+    AND reference.source_entity_id = projection.payload_json ->> 'staticPageOwnershipSourceId'
+    AND reference.reconciliation_status = 'bound'
+) AS static_ownership ON TRUE
 WHERE ${conditions.join('\n  AND ')};
         `,
         params
@@ -283,9 +355,19 @@ WHERE ${conditions.join('\n  AND ')};
           dedupedRows.set(deduplicationKey, row);
         }
       }
-      const filteredRows = [...dedupedRows.values()].sort((left, right) =>
-        compareProjectionRows(left, right, query.sortBy, query.sortDirection)
-      );
+      const deduplicated =
+        query.type === 'static-pages.page'
+          ? markLatestStaticPageVariants([...dedupedRows.values()])
+          : [...dedupedRows.values()];
+      const filtered = matchesListPayload
+        ? filterProjectedListRows(deduplicated, query, matchesListPayload)
+        : { rows: deduplicated, provisional: false };
+      const filteredRows =
+        !query.sortBy && usesMainserverLanguageOrder(query.type)
+          ? sortLanguageOrderedProjectionRows(filtered.rows)
+          : filtered.rows.sort((left, right) =>
+              compareProjectionRows(left, right, query.sortBy, query.sortDirection)
+            );
       const offset = Math.max(0, (query.page - 1) * query.pageSize);
       return {
         items:
@@ -297,6 +379,7 @@ WHERE ${conditions.join('\n  AND ')};
                 filteredRows.slice(offset, offset + query.pageSize)
               ),
         total: filteredRows.length,
+        provisional: filtered.provisional,
       };
     });
   });

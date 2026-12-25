@@ -76,6 +76,7 @@ export const constructionSiteTranslationsEn = {
   principal: {
     createAs: 'Create as',
     actAs: 'Act as',
+    categoryLookupAs: 'Load categories as',
     description: 'Choose on whose behalf you are working.',
     user: 'Personal account',
     organization: 'Active organization',
@@ -84,7 +85,6 @@ export const constructionSiteTranslationsEn = {
   list: {
     title: 'Construction sites',
     description: 'Manage construction sites, dates and restrictions.',
-    empty: 'No matching construction sites.',
   },
   temporal: {
     planned: 'Planned',

@@ -4,7 +4,6 @@ import {
   readCredentialRecoveryMessage,
   readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
-import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import type {
   ContentProjectionSyncState,
   ContentProjectionSyncTarget,
@@ -18,7 +17,6 @@ import {
   countProjectedRowsForScope,
   loadProjectionSyncState,
   resetProjectionRepositoryRuntimeState,
-  toMainserverContentType,
 } from './iam-content-list-projection-repository.server.js';
 import {
   contentProjectionLogger,
@@ -100,11 +98,7 @@ const deriveProjectionSyncState = (input: {
   ) as Partial<
     Pick<
       ContentProjectionSyncState,
-      | 'lastStartedAt'
-      | 'lastSucceededAt'
-      | 'lastFailedAt'
-      | 'lastErrorCode'
-      | 'refreshPhase'
+      'lastStartedAt' | 'lastSucceededAt' | 'lastFailedAt' | 'lastErrorCode' | 'refreshPhase'
     >
   >;
 
@@ -205,10 +199,7 @@ export const isProjectionRefreshDue = (input: {
   const { lastErrorCode, lastFailedAt } = input.state;
   const { trigger } = input.options;
   const elapsedSinceFailure = (input.nowMs ?? Date.now()) - Date.parse(lastFailedAt ?? '');
-  if (
-    lastErrorCode &&
-    (trigger === 'reconciliation' || trigger === 'scheduler')
-  ) {
+  if (lastErrorCode && (trigger === 'reconciliation' || trigger === 'scheduler')) {
     const retryDelay = isIncompleteProjectionReason(lastErrorCode)
       ? MAINSERVER_PROJECTION_FRESHNESS_MS
       : trigger === 'reconciliation'
@@ -220,7 +211,8 @@ export const isProjectionRefreshDue = (input: {
     trigger !== 'manual' &&
     isDurableCredentialErrorCode(lastErrorCode) &&
     elapsedSinceFailure < DURABLE_CREDENTIAL_ERROR_COOLDOWN_MS
-  ) return false;
+  )
+    return false;
 
   if (input.options.force) return true;
 
@@ -348,28 +340,6 @@ export const triggerMainserverProjectionRefreshBatch = async (
     syncStates: await computeProjectionSyncStates(targets),
   };
 };
-
-export const buildProjectionTargets = (
-  ctx: AuthenticatedRequestContext,
-  contentTypes: readonly string[],
-  actorAccountId: string | undefined
-): readonly ContentProjectionSyncTarget[] =>
-  contentTypes.flatMap((contentType) => {
-    const mainserverContentType = toMainserverContentType(contentType);
-    if (!mainserverContentType || !ctx.user.instanceId || !actorAccountId) {
-      return [];
-    }
-
-    return [
-      {
-        instanceId: ctx.user.instanceId,
-        keycloakSubject: ctx.user.id,
-        actorAccountId,
-        contentType: mainserverContentType,
-        ...(ctx.activeOrganizationId ? { organizationId: ctx.activeOrganizationId } : {}),
-      } satisfies ContentProjectionSyncTarget,
-    ];
-  });
 
 export const computeProjectionSyncStates = async (
   targets: readonly ContentProjectionSyncTarget[]

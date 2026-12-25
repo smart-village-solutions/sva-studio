@@ -34,12 +34,10 @@ describe('cockpit cards api', () => {
       new api.CockpitCardsApiError('forbidden', 'Nicht erlaubt')
     );
 
-    api.listCockpitCards({ page: 2, pageSize: 50 });
     api.getCockpitCard('card-1');
     api.createCockpitCard({} as never, 'organization');
     api.updateCockpitCard('card-1', {} as never, 'organization');
     api.deleteCockpitCard('card-1', 'organization');
-    expect(state.list).toHaveBeenCalledWith({ page: 2, pageSize: 50 });
     expect(state.get).toHaveBeenCalledWith('card-1');
     expect(state.create).toHaveBeenCalledWith({}, 'organization');
     expect(state.update).toHaveBeenCalledWith('card-1', {}, 'organization');

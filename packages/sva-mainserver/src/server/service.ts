@@ -27,9 +27,6 @@ type DefaultService = ReturnType<typeof getDefaultService>;
 export const getSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['getConstructionSite']>
 ) => getDefaultService().getConstructionSite(...args);
-export const listSvaMainserverConstructionSiteCandidates = (
-  ...args: Parameters<DefaultService['listConstructionSiteCandidates']>
-) => getDefaultService().listConstructionSiteCandidates(...args);
 export const prepareSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['prepareConstructionSite']>
 ) => getDefaultService().prepareConstructionSite(...args);
@@ -41,9 +38,6 @@ export const recoverSvaMainserverConstructionSite = (
 ) => getDefaultService().recoverConstructionSite(...args);
 export const getSvaMainserverJob = (...args: Parameters<DefaultService['getJob']>) =>
   getDefaultService().getJob(...args);
-export const listSvaMainserverJobCandidates = (
-  ...args: Parameters<DefaultService['listJobCandidates']>
-) => getDefaultService().listJobCandidates(...args);
 export const prepareSvaMainserverJob = (...args: Parameters<DefaultService['prepareJob']>) =>
   getDefaultService().prepareJob(...args);
 export const writeSvaMainserverJob = (...args: Parameters<DefaultService['writeJob']>) =>

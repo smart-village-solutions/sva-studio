@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_MAINSERVER_VISIBLE_TYPES } from './iam-content-list-api.shared';
-import type { TargetedMutationContentType } from './iam-content-list-projection-model.server';
+import type { MainserverCollectionContentType } from './mainserver-content-bindings';
 import { serverEntryRouteDispatchers } from './server-entry-routes.server';
 
 const providerRoutes = vi.hoisted(() => ({
@@ -48,7 +48,7 @@ const mutationRoutes = {
   'jobs.job': ['generic items', 'jobs', 'PATCH', 'jobs/42', 'update'],
   'vouchers.voucher': ['generic items', 'vouchers', 'POST', 'vouchers/commit', 'update'],
 } as const satisfies Record<
-  TargetedMutationContentType,
+  MainserverCollectionContentType,
   readonly [string, keyof typeof providerRoutes, 'POST' | 'PATCH', string, 'create' | 'update']
 >;
 
@@ -113,6 +113,7 @@ describe('mainserver projection refresh', () => {
     });
     state.loadMainserverMutationJournal.mockResolvedValue({
       authorizationMode: 'exact',
+      providerOutcome: 'succeeded',
     });
   });
 
@@ -130,9 +131,12 @@ describe('mainserver projection refresh', () => {
         ...(contentType === 'vouchers.voucher' ? { meta: { operation: 'update' } } : {}),
       });
       providerRoutes[providerRoute].mockResolvedValueOnce(response);
+      state.refreshProjectedContentsForMainserverMutation.mockResolvedValueOnce(true);
 
       const dispatch = await descriptor.getDispatcher();
-      await expect(dispatch(request)).resolves.toBe(response);
+      const result = await dispatch(request);
+      expect(result?.status).toBe(response.status);
+      expect(result?.headers.get('X-SVA-Projection-Status')).toBe('pending');
       expect(providerRoutes[providerRoute]).toHaveBeenCalledExactlyOnceWith(request);
       expect(state.refreshProjectedContentsForMainserverMutation).toHaveBeenCalledExactlyOnceWith({
         instanceId: 'de-musterhausen',
@@ -147,6 +151,7 @@ describe('mainserver projection refresh', () => {
         authorizationMode: 'exact',
         operation,
         entityId: '42',
+        deferConfirmedProjection: true,
       });
     }
   );
@@ -275,6 +280,7 @@ describe('mainserver projection refresh', () => {
       authorizationMode: 'exact',
       operation: 'create',
       entityId: 'generic-1',
+      deferConfirmedProjection: true,
     });
   });
 
@@ -328,20 +334,24 @@ describe('mainserver projection refresh', () => {
     );
   });
 
-  it('preserves a successful create response when no item identity can be resolved', async () => {
+  it('queues a list refresh when a confirmed create has no resolvable item id', async () => {
+    state.refreshProjectedContentsForMainserverMutation.mockResolvedValueOnce(true);
+    const response = new Response('created', { status: 201 });
     await expect(
       refreshProjectionAfterMainserverMutation(
         new Request('https://studio.test/api/v1/mainserver/generic-items', { method: 'POST' }),
-        new Response('created', { status: 200, headers: { 'content-type': 'text/plain' } }),
+        response,
         'generic-items.generic-item'
       )
-    ).resolves.toBeUndefined();
+    ).resolves.toBe('deferred');
 
-    expect(state.refreshProjectedContentsForMainserverMutation).not.toHaveBeenCalled();
-    expect(state.loggerWarn).toHaveBeenCalledWith(
-      'Mainserver mutation succeeded without a resolvable entity identity',
-      expect.objectContaining({ contentType: 'generic-items.generic-item', method: 'POST' })
+    expect(state.refreshProjectedContentsForMainserverMutation).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'create', deferConfirmedProjection: true })
     );
+    expect(
+      state.refreshProjectedContentsForMainserverMutation.mock.calls[0]?.[0]
+    ).not.toHaveProperty('entityId');
+    expect(response.headers.get('X-SVA-Projection-Status')).toBe('pending');
   });
 
   it.each([
@@ -400,6 +410,7 @@ describe('mainserver projection refresh', () => {
       authorizationMode: 'exact',
       operation: 'update',
       entityId: 'news-42',
+      deferConfirmedProjection: true,
     });
   });
 
@@ -458,6 +469,40 @@ describe('mainserver projection refresh', () => {
       expect(result).toBe(false);
     }
   );
+  it('does not queue a projection for an unconfirmed provider operation', async () => {
+    state.loadMainserverMutationJournal.mockResolvedValueOnce({
+      authorizationMode: 'exact',
+      providerOutcome: 'pending',
+    });
+    const response = Response.json({ data: { id: 'events-42' } }, { status: 202 });
+    await expect(
+      refreshProjectionAfterMainserverMutation(
+        new Request('https://studio.test/api/v1/mainserver/events/events-42', {
+          method: 'PATCH',
+          headers: {
+            'x-sva-content-media-save-operation-id': '00000000-0000-4000-8000-000000000001',
+          },
+        }),
+        response,
+        'events.event-record'
+      )
+    ).resolves.toBeUndefined();
+    expect(state.refreshProjectedContentsForMainserverMutation).not.toHaveBeenCalled();
+    expect(state.markMediaContentSaveFromMainserverMutation).not.toHaveBeenCalled();
+    expect(response.headers.has('X-SVA-Projection-Status')).toBe(false);
+  });
+
+  it('reports a durably deferred Jobs projection after a successful write', async () => {
+    state.refreshProjectedContentsForMainserverMutation.mockResolvedValueOnce(true);
+    await expect(
+      refreshProjectionAfterMainserverMutation(
+        new Request('https://studio.test/api/v1/mainserver/jobs/42', { method: 'PATCH' }),
+        Response.json({ data: { id: '42' } }),
+        'jobs.job'
+      )
+    ).resolves.toBe('deferred');
+  });
+
   it('retries a failed Jobs follow-up with the same operation identity', async () => {
     const request = new Request('https://studio.test/api/v1/mainserver/jobs/42', {
       method: 'PATCH',
@@ -499,7 +544,7 @@ describe('mainserver projection refresh', () => {
         new Response(null, { status: 204 }),
         'news.article'
       )
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(state.loggerWarn).toHaveBeenCalledWith(
       'Mainserver mutation projection refresh failed after a successful provider write',
@@ -545,20 +590,20 @@ describe('mainserver projection refresh', () => {
     );
   });
 
-  it('keeps the mutation fachlich successful when journal loading fails', async () => {
+  it('preserves provider success and reports pending local recovery when journal loading fails', async () => {
     state.loadMainserverMutationJournal.mockRejectedValueOnce(new Error('db down'));
+    const response = Response.json({ data: { id: 'poi-1' } });
 
     await expect(
       refreshProjectionAfterMainserverMutation(
         new Request('https://studio.test/api/v1/mainserver/poi', { method: 'POST' }),
-        new Response(JSON.stringify({ data: { id: 'poi-1' } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
+        response,
         'poi.point-of-interest'
       )
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-SVA-Projection-Status')).toBe('reconciliation_required');
     expect(state.refreshProjectedContentsForMainserverMutation).not.toHaveBeenCalled();
     expect(state.loggerWarn).toHaveBeenCalledTimes(1);
   });

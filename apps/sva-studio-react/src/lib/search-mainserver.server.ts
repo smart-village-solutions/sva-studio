@@ -4,7 +4,10 @@ import {
   meilisearchPublicConfigSchema,
 } from './instance-interface-meilisearch.js';
 import {
+  readConfiguredPluginTenantAccess,
   readEffectiveSvaMainserverCredentialsWithStatus,
+  readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
   resolveEffectivePermissions,
   withAuthenticatedUser,
 } from '@sva/auth-runtime/server';
@@ -60,8 +63,15 @@ const dispatchSearchRead = async (
   } satisfies Record<Exclude<MainserverUpstreamModel, 'GenericItem'>, unknown>;
   return handlers[model](request);
 };
-// Keep only the automatically selected principal for this request, never its credentials.
-const principalByRequest = new WeakMap<Request, 'organization' | 'user'>();
+// Retain the proven source order for this request without storing any credentials.
+const principalsByRequest = new WeakMap<
+  Request,
+  {
+    sources: readonly ('organization' | 'user')[];
+    readableTypes: ReadonlySet<string>;
+    complete: boolean;
+  }
+>();
 const typeFor = async (
   context: SearchUserContext,
   candidate: SearchCandidate,
@@ -77,6 +87,7 @@ const typeFor = async (
     keycloakSubject: context.actor.id,
     activeOrganizationId: context.activeOrganizationId,
     actingPrincipalType: principal,
+    ...(readMainserverScopeResolverMode() === 'automatic' ? { editorialRead: true } : {}),
     genericItemId: candidate.id,
   });
   return {
@@ -132,10 +143,8 @@ const mapDocument = (
 
 const resolveDeniedCandidate = (
   query: SearchQuery,
-  candidate: SearchCandidate,
-  contentType: string
+  candidate: SearchCandidate
 ): SearchResolution => {
-  if (query.types.length && !query.types.includes(contentType)) return { kind: 'excluded' };
   if (
     (query.provider && candidate.providerId === undefined) ||
     (query.categories.length && candidate.categories === undefined)
@@ -152,16 +161,18 @@ const resolveDeniedCandidate = (
   return { kind: 'denied' };
 };
 
-export const resolveSearchCandidate = async (
+const resolveSearchCandidateThroughSource = async (
   context: SearchUserContext,
   query: SearchQuery,
-  candidate: SearchCandidate
+  candidate: SearchCandidate,
+  principal: 'organization' | 'user',
+  readableTypes: ReadonlySet<string>
 ): Promise<SearchResolution> => {
   try {
-    if (!principalByRequest.has(context.request)) await contextStamp(context);
-    const principal = principalByRequest.get(context.request);
-    if (!principal) return { kind: 'unresolved' };
     const { contentType, visible, source } = await typeFor(context, candidate, principal);
+    if (!readableTypes.has(contentType) || (query.types.length && !query.types.includes(contentType))) {
+      return { kind: 'excluded' };
+    }
     if (!visible) return { kind: 'unresolved' };
     const binding = getMainserverContentBinding(contentType);
     if (!binding?.upstreamModel || !binding.collectionSegment) return { kind: 'unresolved' };
@@ -181,7 +192,7 @@ export const resolveSearchCandidate = async (
       new Request(url, { method: 'GET', headers, signal: context.request.signal })
     );
     if (response?.status === 403) {
-      return resolveDeniedCandidate(query, candidate, contentType);
+      return resolveDeniedCandidate(query, candidate);
     }
     if (!response?.ok) return { kind: 'unresolved' };
     const payload: unknown = await response.json();
@@ -209,6 +220,31 @@ export const resolveSearchCandidate = async (
   }
 };
 
+export const resolveSearchCandidate = async (
+  context: SearchUserContext,
+  query: SearchQuery,
+  candidate: SearchCandidate
+): Promise<SearchResolution> => {
+  if (!principalsByRequest.has(context.request)) await contextStamp(context);
+  const principals = principalsByRequest.get(context.request);
+  if (!principals) return { kind: 'unresolved' };
+  let resolution: SearchResolution = { kind: 'unresolved' };
+  let complete = principals.complete;
+  for (const principal of principals.sources) {
+    const result = await resolveSearchCandidateThroughSource(
+      context,
+      query,
+      candidate,
+      principal,
+      principals.readableTypes
+    );
+    if (result.kind === 'allowed') return result;
+    if (result.kind === 'unresolved') complete = false;
+    else resolution = result;
+  }
+  return complete ? resolution : { kind: 'unresolved' };
+};
+
 /** Re-authenticate after the scan, including current effective permissions and organization. */
 const contextStamp = async (context: SearchUserContext): Promise<string | null> => {
   const instanceId = context.actor.instanceId;
@@ -227,19 +263,58 @@ const contextStamp = async (context: SearchUserContext): Promise<string | null> 
       keycloakSubject: current.user.id,
       organizationId: current.activeOrganizationId,
     });
-    const credentials = await readEffectiveSvaMainserverCredentialsWithStatus({
-      instanceId,
-      keycloakSubject: current.user.id,
-      activeOrganizationId: current.activeOrganizationId,
-    });
-    if (permissions.ok && credentials.status === 'ok') {
-      if (!principalByRequest.has(context.request))
-        principalByRequest.set(context.request, credentials.source);
+    const independent =
+      readMainserverScopeResolverMode() === 'automatic' && Boolean(current.activeOrganizationId);
+    const choices = independent
+      ? resolveMainserverEditorialPrincipals(current.activeOrganizationId)
+      : [undefined];
+    const credentials = await Promise.allSettled(
+      choices.map((actingPrincipalType) =>
+        readEffectiveSvaMainserverCredentialsWithStatus({
+          instanceId,
+          keycloakSubject: current.user.id,
+          activeOrganizationId: current.activeOrganizationId,
+          ...(actingPrincipalType ? { actingPrincipalType, editorialRead: true } : {}),
+        })
+      )
+    );
+    const sources = credentials.flatMap((result) =>
+      result.status === 'fulfilled' && result.value.status === 'ok' ? [result.value] : []
+    );
+    if (permissions.ok && sources.length) {
+      const complete = sources.length === choices.length;
+      const readActions = new Set(
+        permissions.permissions
+          .filter(({ action, resourceType }) => resourceType === action.split('.')[0])
+          .map(({ action }) => action)
+      );
+      const readableTypes = await Promise.all(
+        mainserverContentBindings
+          .filter((binding) => 'upstreamModel' in binding && readActions.has(binding.readAction))
+          .map(async (binding) => {
+            if ('readModuleId' in binding) {
+              const access = await readConfiguredPluginTenantAccess(instanceId, binding.readModuleId);
+              if (!access.allowed) return undefined;
+            }
+            return binding.contentType;
+          })
+      );
+      if (!principalsByRequest.has(context.request)) {
+        principalsByRequest.set(context.request, {
+          sources: sources.map(({ source }) => source),
+          readableTypes: new Set(readableTypes.filter((type) => type !== undefined)),
+          complete,
+        });
+      }
       stamp = JSON.stringify([
         permissions.permissions,
-        credentials.source,
-        credentials.organizationId,
-        credentials.credentialFingerprint,
+        readableTypes,
+        complete,
+        sources.map(({ source, organizationId, credentialFingerprint }) => [
+          source,
+          organizationId,
+          credentialFingerprint,
+        ]),
       ]);
     }
     return new Response(null, { status: permissions.ok ? 204 : 503 });

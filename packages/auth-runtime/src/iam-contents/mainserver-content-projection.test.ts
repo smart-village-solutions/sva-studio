@@ -97,7 +97,18 @@ describe('Mainserver content projection lookup', () => {
 
     expect(state.query).toHaveBeenCalledWith(
       expect.stringContaining("authorization_mode = 'exact'"),
-      ['de-musterhausen', 'news.article', 'news-1', 'account-1', 'org-1']
+      [
+        'de-musterhausen',
+        'news.article',
+        'news-1',
+        'account-1',
+        'org-1',
+        [
+          'de-musterhausen::account-1::org-1::news.article',
+          'de-musterhausen::account-1::org-1::user::news.article',
+          'de-musterhausen::account-1::org-1::organization::news.article',
+        ],
+      ]
     );
   });
 });

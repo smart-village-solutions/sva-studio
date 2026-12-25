@@ -36,12 +36,16 @@ export const resolveMutationPrincipalContext = async (input: {
   readonly keycloakSubject: string;
   readonly activeOrganizationId?: string;
   readonly actingPrincipalType?: MainserverActingPrincipalType;
+  readonly editorialRead?: true;
+  readonly existingContent?: true;
 }): Promise<ResolveMutationPrincipalContextResult> => {
   const resolved = await readEffectiveSvaMainserverCredentialsWithStatus({
     instanceId: input.instanceId,
     keycloakSubject: input.keycloakSubject,
     activeOrganizationId: input.activeOrganizationId,
     ...(input.actingPrincipalType ? { actingPrincipalType: input.actingPrincipalType } : {}),
+    ...(input.editorialRead ? { editorialRead: true } : {}),
+    ...(input.existingContent ? { existingContent: true } : {}),
   });
   if (resolved.status !== 'ok') {
     return {

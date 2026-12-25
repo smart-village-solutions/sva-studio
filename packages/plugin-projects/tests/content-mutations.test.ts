@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/projects.pages.js', () => ({
   ProjectsCreatePage: () => null,
   ProjectsEditPage: () => null,
-  ProjectsListPage: () => null,
 }));
 const api = vi.hoisted(() => ({ remove: vi.fn(), read: vi.fn(), update: vi.fn() }));
 vi.mock('../src/projects.api.js', async (importOriginal) => ({

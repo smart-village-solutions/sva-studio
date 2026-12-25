@@ -6,13 +6,9 @@ import {
   parse,
   type IntrospectionQuery,
   typeFromAST,
-  validate,
 } from 'graphql';
 import schemaSnapshot from '../../generated/schema.snapshot.json';
-import {
-  constructionSiteWriteFields,
-  constructionSiteListDocument,
-} from '../../generated/construction-sites.js';
+import { constructionSiteWriteFields } from '../../generated/construction-sites.js';
 import { constructionSiteRead } from '../construction-sites-snapshot.js';
 import { createConstructionSiteService } from './service-construction-sites.js';
 import type { WriteShape, RawRecord } from '../vouchers-snapshot.js';
@@ -124,9 +120,7 @@ function setup(defaultCategory?: string) {
           .filter((category) => category.active)
           .map(({ name }) => ({ name })),
       };
-      return call.operationName === 'SvaMainserverConstructionSiteList'
-        ? { genericItems: [read] }
-        : { genericItem: structuredClone(read) };
+      return { genericItem: structuredClone(read) };
     }
   );
   const service = createConstructionSiteService({
@@ -270,23 +264,6 @@ describe('ConstructionSite GraphQL roundtrip', () => {
 });
 
 describe('geometry service roundtrip', () => {
-  it('uses a schema-valid list projection without payload, coordinates or editor metadata', async () => {
-    const schema = buildClientSchema(schemaSnapshot.data as unknown as IntrospectionQuery);
-    expect(validate(schema, parse(constructionSiteListDocument))).toEqual([]);
-    expect(constructionSiteListDocument).not.toMatch(
-      /\b(payload|contentBlocks|mediaContents|geoLocation)\b/
-    );
-    const { service, stored } = setup();
-    (stored().payload as RawRecord).constructionSiteGeometry = { version: 99 };
-    const list = await service.listConstructionSiteCandidates(connection);
-    expect(list[0]?.input).toEqual({
-      dates: [{ dateStart: '2026-11-01', dateEnd: '2026-11-10' }],
-      locations: [{ name: 'Brücke' }],
-      categories: [{ name: 'Verkehr' }],
-    });
-    expect(list[0]).not.toHaveProperty('contentFingerprint');
-    expect(list[0]).not.toHaveProperty('writeBlockedReason');
-  });
   const geometry = {
     version: 1 as const,
     type: 'FeatureCollection' as const,

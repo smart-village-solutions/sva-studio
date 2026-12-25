@@ -79,6 +79,7 @@ export async function mutateConstructionSite(
       request,
       ctx,
       authorizedActor: authorized,
+      ...(id ? { existingContent: true } : {}),
     });
     if (isResponse(actor)) return withMutationNotApplied(actor);
     const text = await request.text();

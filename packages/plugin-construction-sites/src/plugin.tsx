@@ -17,6 +17,7 @@ const base = createStandardContentPluginContribution({
   editorBindingKey: 'constructionSitesEditor',
   hostContentList: {
     usePluginListView: true,
+    dataSource: 'host-projection',
     searchParams: [{ param: 'category' }, { param: 'dateStart' }, { param: 'dateEnd' }],
   },
 });

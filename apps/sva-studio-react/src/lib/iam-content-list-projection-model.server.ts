@@ -1,7 +1,6 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
-import type { MainserverCollectionContentType } from './mainserver-content-bindings.js';
 
 type ProjectionOwnership = Readonly<{
   organization_id: string | null;
@@ -119,8 +118,6 @@ export type TriggerProjectionRefreshResult = Readonly<{
 }>;
 
 export type MainserverProjectionMutationOperation = 'create' | 'update' | 'delete';
-
-export type TargetedMutationContentType = MainserverCollectionContentType;
 
 export type ProjectionRefreshTrigger =
   'manual' | 'mutation_follow_up' | 'reconciliation' | 'scheduler';
@@ -309,11 +306,6 @@ const resolveProjectionScopePriority = (row: ProjectionRow): number => {
   return 0;
 };
 
-export const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
-  row.source_system === 'mainserver'
-    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
-    : row.id;
-
 export const comparePreferredProjectionRows = (
   left: ProjectionRow,
   right: ProjectionRow
@@ -364,4 +356,42 @@ export const compareProjectionRows = (
   }
 
   return primaryResult !== 0 ? primaryResult : left.id.localeCompare(right.id);
+};
+
+export const sortLanguageOrderedProjectionRows = (rows: readonly ProjectionRow[]): ProjectionRow[] => {
+  const collators = new Map<string, Intl.Collator>();
+  const sortValues = rows.map((row) => {
+    const data = row.payload_json;
+    const payload =
+      data && typeof data === 'object' && !Array.isArray(data)
+        ? (data as Readonly<Record<string, unknown>>)
+        : {};
+    const language = typeof payload.languageCode === 'string' ? payload.languageCode.trim() : '';
+    const languageCode = language.toLowerCase() || 'und';
+    const weight = payload.sortWeight;
+    let collator = collators.get(languageCode);
+    if (!collator) {
+      try {
+        collator = new Intl.Collator(languageCode, { numeric: true, sensitivity: 'base' });
+      } catch {
+        collator = projectionTitleCollator;
+      }
+      collators.set(languageCode, collator);
+    }
+    return {
+      row,
+      languageCode,
+      weight: typeof weight === 'number' && Number.isInteger(weight) ? weight : 0,
+      collator,
+    };
+  });
+  return sortValues
+    .sort(
+      (left, right) =>
+        compareNormalizedProjectionText(left.languageCode, right.languageCode) ||
+        left.weight - right.weight ||
+        left.collator.compare(left.row.title, right.row.title) ||
+        (left.row.source_entity_id ?? left.row.id).localeCompare(right.row.source_entity_id ?? right.row.id)
+    )
+    .map(({ row }) => row);
 };

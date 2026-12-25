@@ -1,5 +1,16 @@
-import type { IamContentListQuery } from '@sva/core';
 import {
+  iamJobListTemporalStates,
+  readIamProjectedConstructionSiteFields,
+  readIamProjectedJobFields,
+  readIamStaticPageVariant,
+  resolveIamJobTemporalState,
+  type ContentJsonValue,
+  type IamConstructionSiteListFilters,
+  type IamContentListQuery,
+  type IamJobListFilters,
+} from '@sva/core';
+import {
+  isCalendarDate,
   normalizeContentListSearchParam,
   type ContentListSearchParamFormat,
 } from '@sva/plugin-sdk';
@@ -27,6 +38,8 @@ export type MainserverPayloadFilterParam = keyof Pick<
   'languageCode' | 'poiId'
 >;
 export type MainserverPayloadFilters = Partial<Record<MainserverPayloadFilterParam, string>>;
+type MainserverListFilters = MainserverPayloadFilters &
+  Pick<IamContentListQuery, 'jobFilters' | 'constructionSiteFilters' | 'staticPageVersion'>;
 
 export type MainserverPayloadFilter = Readonly<{
   /** Query and search param; the plugin declares it in `contentUi.hostContentList`. */
@@ -40,6 +53,8 @@ export type MainserverPayloadFilter = Readonly<{
 export type MainserverContentBinding = Readonly<{
   contentType: string;
   readAction: `${string}.read`;
+  /** Tenant module that must be available before reading its projection. */
+  readModuleId?: string;
   /**
    * Segment under `/api/v1/mainserver/` for types that use the shared mutation and projection
    * refresh path. Static pages have their own adapter route and refresh flow, so they have none.
@@ -49,8 +64,68 @@ export type MainserverContentBinding = Readonly<{
   upstreamModel?: MainserverUpstreamModel;
   /** Read permissions without an organization scope may still match organization-bound grants. */
   organizationOptional?: true;
+  exactProjectionOwnership?: true;
   payloadFilters?: readonly MainserverPayloadFilter[];
+  readListFilters?: (read: (param: string) => unknown) => MainserverListFilters;
+  matchesListPayload?: (payload: ContentJsonValue, query: IamContentListQuery, today: string) =>
+    boolean | undefined;
 }>;
+
+const readConstructionSiteListFilters = (
+  read: (param: string) => unknown
+): IamConstructionSiteListFilters => {
+  const category = normalizeContentListSearchParam({ param: 'category' }, read('category'));
+  const dateStart = read('dateStart');
+  const dateEnd = read('dateEnd');
+  return {
+    ...(category && category.length <= 1000 ? { category } : {}),
+    ...(typeof dateStart === 'string' && isCalendarDate(dateStart) ? { dateStart } : {}),
+    ...(typeof dateEnd === 'string' && isCalendarDate(dateEnd) ? { dateEnd } : {}),
+  };
+};
+
+const matchesConstructionSiteListPayload: NonNullable<MainserverContentBinding['matchesListPayload']> = (
+  payload,
+  { constructionSiteFilters }
+) => {
+  const { category, dateStart, dateEnd } = constructionSiteFilters ?? {};
+  if (!category && !dateStart && !dateEnd) return true;
+  const site = readIamProjectedConstructionSiteFields(payload);
+  if (!site) return undefined;
+  return (
+    (!category || site.categoryNames.includes(category)) &&
+    (!dateStart || (site.dateEnd !== '' && site.dateEnd >= dateStart)) &&
+    (!dateEnd || (site.dateStart !== '' && site.dateStart <= dateEnd))
+  );
+};
+
+const readJobsListFilters = (read: (param: keyof IamJobListFilters) => unknown): IamJobListFilters => {
+  const employmentType = normalizeContentListSearchParam({ param: 'employmentType' }, read('employmentType'));
+  const visible = read('visible');
+  const requestedTemporal = read('temporal');
+  const temporal = iamJobListTemporalStates.find((state) => state === requestedTemporal);
+  return {
+    ...(employmentType && employmentType.length <= 1000 ? { employmentType } : {}),
+    ...(visible === 'true' || visible === 'false' ? { visible } : {}),
+    ...(temporal ? { temporal } : {}),
+  };
+};
+
+const matchesJobListPayload: NonNullable<MainserverContentBinding['matchesListPayload']> = (
+  payload,
+  { jobFilters },
+  today
+) => {
+  const { employmentType, visible, temporal } = jobFilters ?? {};
+  if (!employmentType && !visible && !temporal) return true;
+  const job = readIamProjectedJobFields(payload);
+  if (!job) return undefined;
+  return (
+    (!employmentType || job.employmentType === employmentType) &&
+    (!visible || job.visible === (visible === 'true')) &&
+    (!temporal || resolveIamJobTemporalState(job.publicationDate, job.dateEnd, today) === temporal)
+  );
+};
 
 export const mainserverContentBindings = [
   {
@@ -97,14 +172,22 @@ export const mainserverContentBindings = [
   {
     contentType: 'construction-sites.construction-site',
     readAction: 'construction-sites.read',
+    readModuleId: 'construction-sites',
     collectionSegment: 'construction-sites',
     upstreamModel: 'GenericItem',
+    exactProjectionOwnership: true,
+    readListFilters: (read) => ({ constructionSiteFilters: readConstructionSiteListFilters(read) }),
+    matchesListPayload: matchesConstructionSiteListPayload,
   },
   {
     contentType: 'jobs.job',
     readAction: 'jobs.read',
+    readModuleId: 'jobs',
     collectionSegment: 'jobs',
     upstreamModel: 'GenericItem',
+    exactProjectionOwnership: true,
+    readListFilters: (read) => ({ jobFilters: readJobsListFilters(read) }),
+    matchesListPayload: matchesJobListPayload,
   },
   {
     contentType: 'projects.project',
@@ -120,7 +203,20 @@ export const mainserverContentBindings = [
     payloadFilters: [{ param: 'poiId', payloadKey: 'pointOfInterestId', format: 'numeric-id' }],
   },
   { contentType: 'surveys.survey', readAction: 'surveys.read', collectionSegment: 'surveys' },
-  { contentType: 'static-pages.page', readAction: 'static-pages.read' },
+  {
+    contentType: 'static-pages.page',
+    readAction: 'static-pages.read',
+    readModuleId: 'static-pages',
+    readListFilters: (read) => {
+      const version = read('version');
+      return version === 'standard' || version === 'versioned' ? { staticPageVersion: version } : {};
+    },
+    matchesListPayload: (payload, { staticPageVersion }) => {
+      if (!staticPageVersion) return true;
+      const variant = readIamStaticPageVariant(payload);
+      return variant ? (variant.version === null) === (staticPageVersion === 'standard') : undefined;
+    },
+  },
 ] as const satisfies readonly MainserverContentBinding[];
 
 type DeclaredBinding = (typeof mainserverContentBindings)[number];
@@ -164,6 +260,9 @@ export const getMainserverContentBinding = (
 export const resolveContentReadAction = (contentType: string): `${string}.read` =>
   getMainserverContentBinding(contentType)?.readAction ?? 'content.read';
 
+export const usesMainserverLanguageOrder = (contentType: string | undefined): boolean =>
+  contentType === 'faq.faq' || contentType === 'cockpit-cards.cockpit-card';
+
 export const resolveMainserverContentTypeBySegment = (
   segment: string
 ): MainserverCollectionContentType | undefined => contentTypeBySegment.get(segment);
@@ -183,3 +282,11 @@ export const readMainserverPayloadFilters = (
     })
   );
 };
+
+export const readMainserverListFilters = (
+  contentType: string | undefined,
+  read: (param: string) => unknown
+): MainserverListFilters => ({
+  ...readMainserverPayloadFilters(contentType, read),
+  ...(contentType ? getMainserverContentBinding(contentType)?.readListFilters?.(read) : undefined),
+});

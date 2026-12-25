@@ -10,7 +10,6 @@ import type {
   EventCategoryOption,
   EventContentItem,
   EventFormInput,
-  EventListQuery,
   EventListResult,
   PoiSelectItem,
 } from './events.types.js';
@@ -45,9 +44,6 @@ const eventsClient = createMainserverCrudClient<
   errorFactory: (code, message) => new EventsApiError(code, message),
   mapListResponse: (response) => response,
 });
-
-export const listEvents = async (query: EventListQuery): Promise<EventListResult> =>
-  eventsClient.list(query);
 
 export const getEvent = async (contentId: string): Promise<EventContentItem> =>
   eventsClient.get(contentId);

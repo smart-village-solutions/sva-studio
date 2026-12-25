@@ -5,16 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GenericItemsCreatePage,
   GenericItemsEditPage,
-  GenericItemsListPage,
 } from '../src/generic-items.pages.js';
-import { listGenericItems } from '../src/generic-items.api.js';
 import { registerPluginTranslationResolver } from '@sva/plugin-sdk';
 
 vi.mock('../src/generic-items.api.js', () => ({
-  listGenericItems: vi.fn(async () => ({
-    data: [],
-    pagination: { page: 1, pageSize: 25, hasNextPage: false },
-  })),
   listGenericItemCategories: vi.fn(async () => [{ id: 'cat-1', name: 'Rathaus' }]),
   getGenericItem: vi.fn(async () => ({
     id: 'generic-1',
@@ -291,40 +285,6 @@ describe('generic items pages', () => {
 
   afterEach(() => {
     cleanup();
-  });
-
-  it('renders the empty state when no generic items exist', async () => {
-    render(<GenericItemsListPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Noch keine Generic Items vorhanden')).toBeTruthy();
-    });
-  });
-
-  it('links the table title to the detail page and displays a localized timestamp', async () => {
-    vi.mocked(listGenericItems).mockResolvedValueOnce({
-      data: [
-        {
-          id: 'generic-1',
-          title: 'Bestehender Eintrag',
-          genericType: 'faq',
-          payload: {},
-          visible: true,
-          contentType: 'generic-items.generic-item',
-          status: 'published',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-02 00:00:00.000000+00',
-        },
-      ],
-      pagination: { page: 1, pageSize: 25, hasNextPage: false },
-    });
-
-    render(<GenericItemsListPage />);
-
-    const table = within(await screen.findByRole('table'));
-    const title = await table.findByRole('link', { name: 'Bestehender Eintrag' });
-    expect(title.getAttribute('href')).toBe('/admin/generic-items/generic-1');
-    expect(table.getByText('02.01.2026, 01:00')).toBeTruthy();
   });
 
   it('renders create and edit pages', async () => {

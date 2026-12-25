@@ -3,7 +3,6 @@ export {
   createProject,
   deleteProject,
   getProject,
-  listProjects,
   updateProject,
 } from './projects.api.js';
 export type {
@@ -22,10 +21,9 @@ export {
   normalizeProjectInput,
   projectToFormValues,
 } from './projects.model.js';
-export { ProjectsCreatePage, ProjectsEditPage, ProjectsListPage } from './projects.pages.js';
-import { ProjectsCreatePage, ProjectsEditPage, ProjectsListPage } from './projects.pages.js';
+export { ProjectsCreatePage, ProjectsEditPage } from './projects.pages.js';
+import { ProjectsCreatePage, ProjectsEditPage } from './projects.pages.js';
 export const pluginViewBindings = [
-  { bindingKey: 'projectsList', component: ProjectsListPage },
   { bindingKey: 'projectsDetail', component: ProjectsEditPage },
   { bindingKey: 'projectsEditor', component: ProjectsCreatePage },
 ] as const;

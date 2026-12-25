@@ -11,7 +11,7 @@ import {
 const state = getProjectionTestState();
 
 describe('content list projection sync and persistence', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
   it('refreshes requested mainserver projections synchronously', async () => {
     state.listSvaMainserverEvents.mockResolvedValue({
@@ -84,6 +84,7 @@ describe('content list projection sync and persistence', () => {
   });
 
   it('passes verified project owner and provider ID into deferred transfer reconciliation', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'automatic';
     state.resolveEffectivePermissions.mockResolvedValue({
       ok: true,
       permissions: [{ action: 'projects.read', resourceType: 'projects' }],

@@ -19,14 +19,14 @@ Die Bibliothek sitzt an der Grenze zwischen Host-Framework und Fachobjekt:
 Das Paket exportiert aktuell ausschließlich die zentralen Einstiegspunkte aus `src/index.ts`:
 
 - `EVENTS_CONTENT_TYPE`: Konstante `events.event-record` für die Content-Type-Zuordnung.
-- `EventsListPage`: Übersichtsseite mit Paginierung, Tabellenansicht und Link zum Bearbeiten.
+- Die gemeinsame Studio-Inhaltsliste zeigt Veranstaltungen mit Paginierung und Link zur Detailansicht.
 - `EventsCreatePage`: Formularseite zum Anlegen neuer Events.
 - `EventsEditPage`: Formularseite zum Laden, Aktualisieren und Löschen bestehender Events.
 - `pluginEvents`: Vollständige `PluginDefinition` für die Registrierung im Host.
 
 Nicht über `index.ts` exportiert, aber intern relevant, sind:
 
-- `events.api.ts`: `listEvents`, `getEvent`, `createEvent`, `updateEvent`, `deleteEvent` und `listPoiForEventSelection`.
+- `events.api.ts`: `getEvent`, `createEvent`, `updateEvent`, `deleteEvent` und `listPoiForEventSelection`.
 - `events.types.ts`: Typen für Event-Daten, Pagination, Forminput und POI-Auswahl.
 - `events.validation.ts`: `validateEventForm` mit Prüfungen für Titel, Datumswerte, HTTPS-URLs, Kategorienlänge und den Veranstaltervertrag.
 

@@ -1,4 +1,5 @@
 import type { usePluginTranslation } from '@sva/plugin-sdk';
+import { compareStaticPageVersions } from '@sva/plugin-sdk';
 import { notifyStudioTableDataChanged } from '@sva/plugin-sdk/studio-table-events';
 
 export type Variant = {
@@ -92,32 +93,7 @@ export const byId = (id: string, signal?: AbortSignal) =>
 export const versionLabel = (version: string | null, pt: Translator) =>
   version ?? pt('variants.standard');
 
-const numericVersion = (version: string | null) =>
-  version && /^\d+(?:\.\d+)*$/.test(version) ? version.split('.').map(BigInt) : null;
-
-function compareFallbackVersions(
-  a: string | null,
-  b: string | null,
-  aNumeric: boolean,
-  bNumeric: boolean
-) {
-  if (aNumeric !== bNumeric) return aNumeric ? -1 : 1;
-  if (a === b) return 0;
-  if (a === null) return -1;
-  if (b === null) return 1;
-  return a.localeCompare(b);
-}
-
-export const byNewestVersion = (left: Variant, right: Variant) => {
-  const a = numericVersion(left.version);
-  const b = numericVersion(right.version);
-  if (!a || !b) return compareFallbackVersions(left.version, right.version, Boolean(a), Boolean(b));
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    const difference = (b[index] ?? 0n) - (a[index] ?? 0n);
-    if (difference) return difference > 0n ? 1 : -1;
-  }
-  return left.id.localeCompare(right.id, undefined, { numeric: true });
-};
+export const byNewestVersion = compareStaticPageVersions;
 
 export const normalizeKey = (name: string) =>
   name

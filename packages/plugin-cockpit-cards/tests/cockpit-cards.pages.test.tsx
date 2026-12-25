@@ -67,7 +67,6 @@ vi.mock('../src/cockpit-cards.api.js', () => ({
       deviations: [],
       access: { 'content.changeStatus': true, 'content.publish': true },
     })),
-  listCockpitCards: state.list,
   listCockpitCardCategories: state.listCategories,
   updateCockpitCard: state.update,
 }));
@@ -836,31 +835,4 @@ describe('cockpit cards pages', () => {
     expect(screen.getByText('Angelegt')).toBeTruthy();
   });
 
-  it('renders list loading, data, empty and error states with normalized pagination', async () => {
-    const { CockpitCardsListPage } = await import('../src/cockpit-cards.pages.js');
-    state.search = { page: -1, pageSize: 42 };
-    state.list.mockResolvedValue({
-      data: [record],
-      pagination: { page: 1, pageSize: 25, hasNextPage: false },
-    });
-    const data = render(<CockpitCardsListPage />);
-    expect((await screen.findAllByText('Bestehende Karte')).length).toBeGreaterThan(0);
-    expect(state.list).toHaveBeenCalledWith({ page: 1, pageSize: 25 });
-    expect(screen.getAllByText('de').length).toBeGreaterThan(0);
-    data.unmount();
-
-    state.list.mockResolvedValue({
-      data: [],
-      pagination: { page: 1, pageSize: 50, hasNextPage: false },
-    });
-    state.search = { page: 2, pageSize: 50 };
-    const empty = render(<CockpitCardsListPage />);
-    expect(await screen.findByText('list.empty')).toBeTruthy();
-    expect(state.list).toHaveBeenLastCalledWith({ page: 2, pageSize: 50 });
-    empty.unmount();
-
-    state.list.mockRejectedValue(new Error('list failed'));
-    render(<CockpitCardsListPage />);
-    expect(await screen.findByText('messages.loadError')).toBeTruthy();
-  });
 });

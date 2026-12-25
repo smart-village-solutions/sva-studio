@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
+import { readGalleryMediaSaveId } from './gallery-media.js';
 import { z } from 'zod';
 import {
   authorizeContentPrimitiveForUser,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
-import { errorJson, isResponse } from './content-route-core.js';
+import { errorJson, isResponse, withMutationNotApplied } from './content-route-core.js';
 import {
   resolveMainserverResourceAccess,
   type MainserverMutationActor,
@@ -11,7 +13,7 @@ import {
 import { getSvaMainserverVoucherPoi } from './service.js';
 import { authorizeVoucherMedia } from './poi-route-vouchers.js';
 import { voucherHasContentChanges, voucherInputSchema } from './vouchers-model.js';
-import { raw, records, voucherContentFingerprint } from './vouchers-snapshot.js';
+import { raw, records, voucherContentFingerprint, voucherSnapshotHash } from './vouchers-snapshot.js';
 export const TYPE = 'vouchers.voucher';
 export const BASE = '/api/v1/mainserver/vouchers';
 export const preparationSchema = z
@@ -42,7 +44,8 @@ export const local = async (
     resource: { contentType, ...(contentId ? { contentId } : {}) },
     // Location options enforce exact read/update scope on every returned POI.
     credentialVisibleCompatibility:
-      action === 'poi.read' && !contentId && contentType === 'poi.point-of-interest',
+      (Boolean(contentId) && contentType === TYPE) ||
+      (action === 'poi.read' && !contentId && contentType === 'poi.point-of-interest'),
   });
   return decision.ok
     ? {
@@ -134,4 +137,40 @@ function voucherMediaIds(target: Record<string, unknown> | undefined) {
         return typeof id === 'string' ? [id] : [];
       })
     : [];
+}
+
+export function resolveVoucherPreparation(
+  request: Request,
+  operation: string,
+  actor: MainserverMutationActor,
+  body: VoucherPreparationBody
+) {
+  const reject = (status: number, code: string) =>
+    withMutationNotApplied(errorJson(status, code, code));
+  if (operation === 'commit' && actor.operationExternalId !== body.preparationId)
+    return reject(400, 'voucher_invalid_input');
+  const mediaSaveId = readGalleryMediaSaveId(request);
+  const preparationId =
+    operation === 'prepare' ? (mediaSaveId ?? randomUUID()) : body.preparationId;
+  if (!preparationId) return reject(400, 'voucher_confirmation_required');
+  if (mediaSaveId && mediaSaveId !== preparationId) return reject(409, 'voucher_media_unavailable');
+  return { preparationId, mediaSaveId };
+}
+
+export function preparedVoucherHash(
+  actor: MainserverMutationActor,
+  aggregate: VoucherAggregate,
+  body: VoucherPreparationBody,
+  operation: string,
+  mediaSaveId?: string
+) {
+  return voucherSnapshotHash({
+    fingerprint: operation === 'prepare' ? aggregate.fingerprint : body.preparationFingerprint,
+    voucher: body.voucher,
+    voucherId: body.voucherId ?? null,
+    ...(mediaSaveId ? { mediaSaveId } : {}),
+    organization: actor.activeOrganizationId ?? null,
+    principal: actor.actingPrincipalType,
+    credential: actor.credentialFingerprint,
+  });
 }

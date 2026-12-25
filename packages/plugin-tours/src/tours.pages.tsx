@@ -1,13 +1,10 @@
 import {
-  buildMainserverListUrl,
-  createMainserverReadHeaders,
-  MainserverApiError,
   normalizeListSearch,
   readPluginLocales,
   readSessionAccessSnapshot,
-  requestMainserverJson,
   subscribeSessionAccessSnapshot,
   usePluginTranslation,
+  type HostContentListViewData,
 } from '@sva/plugin-sdk';
 import {
   Button,
@@ -17,11 +14,9 @@ import {
   StudioLoadingState,
   StudioOverviewPageTemplate,
   StudioPagination,
-  useStudioTableQuery,
-  type MainserverPrincipalType,
 } from '@sva/studio-ui-react';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useSyncExternalStore } from 'react';
+import { Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
 import { tourDetailPath, toursCreatePath, toursPath } from './descriptor.js';
 
@@ -34,46 +29,7 @@ export type TourSummary = NamedRecord & {
   categories: readonly NamedRecord[];
   dataProvider?: NamedRecord | null;
 };
-type TourList = {
-  data: readonly TourSummary[];
-  pagination: { page: number; pageSize: number; hasNextPage: boolean };
-};
-type ReadError = 'forbidden' | 'notFound' | 'error';
 type Translator = ReturnType<typeof usePluginTranslation>;
-export const apiPath = '/api/v1/mainserver/tours';
-
-export function useTourRead<T>(url: string, principal?: MainserverPrincipalType) {
-  const access = useSyncExternalStore(
-    subscribeSessionAccessSnapshot,
-    readSessionAccessSnapshot,
-    readSessionAccessSnapshot
-  );
-  const result = useStudioTableQuery(
-    ['tours', url, principal],
-    (signal) =>
-      requestMainserverJson<T, MainserverApiError>({
-        url,
-        init: {
-          signal,
-          cache: 'no-store',
-          headers: principal ? createMainserverReadHeaders(principal) : undefined,
-        },
-        errorFactory: (code, message, denial) => new MainserverApiError(code, message, denial),
-      }),
-    access.isResolved && !access.hasError
-  );
-  const code = result.error instanceof MainserverApiError ? result.error.code : undefined;
-  const error: ReadError | undefined = access.hasError
-    ? 'error'
-    : result.error
-      ? code === 'not_found'
-        ? 'notFound'
-        : code === 'forbidden'
-          ? 'forbidden'
-          : 'error'
-      : undefined;
-  return { ...result, error, loading: !error && result.state === 'loading' };
-}
 
 export const summaryFields = (pt: Translator) => {
   const { locale } = readPluginLocales();
@@ -123,17 +79,72 @@ export const summaryFields = (pt: Translator) => {
   ];
 };
 
-export function ToursListPage() {
+function projectedTour(item: HostContentListViewData['items'][number]): TourSummary {
+  const payload =
+    item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+      ? (item.payload as Record<string, unknown>)
+      : {};
+  return {
+    id: item.id,
+    name: item.title,
+    updatedAt: item.updatedAt,
+    active: typeof payload.active === 'boolean' ? payload.active : undefined,
+    visible: item.status === 'published',
+    categories: Array.isArray(payload.categoryNames)
+      ? payload.categoryNames.flatMap((name: unknown, index: number) =>
+          typeof name === 'string' ? [{ id: String(index), name }] : []
+        )
+      : [],
+    dataProvider: item.ownerDisplayName ? { id: '', name: item.ownerDisplayName } : undefined,
+  };
+}
+
+function TourListStatus({ contentList, hasRows, page, pt }: {
+  contentList?: HostContentListViewData;
+  hasRows: boolean;
+  page: number;
+  pt: Translator;
+}) {
+  return (
+    <>
+      {!contentList || (contentList.isLoading && !hasRows) ? (
+        <StudioLoadingState>{pt('loading')}</StudioLoadingState>
+      ) : null}
+      {contentList?.error ? (
+        <StudioErrorState onRetry={contentList.retry}>{contentList.error}</StudioErrorState>
+      ) : null}
+      {contentList && !contentList.isLoading && !contentList.error && !hasRows ? (
+        <StudioEmptyState>
+          {pt(contentList.isTotalFinal ? (page === 1 ? 'empty' : 'emptyPage') : 'provisionalEmpty')}
+        </StudioEmptyState>
+      ) : null}
+    </>
+  );
+}
+
+export function ToursListPage({
+  contentList,
+  children,
+}: {
+  contentList?: HostContentListViewData;
+  children?: ReactNode;
+}) {
   const pt = usePluginTranslation('tours');
-  const query = normalizeListSearch(useSearch({ strict: false }));
+  const search = useSearch({ strict: false });
+  const query = normalizeListSearch(search);
+  const contentRoute = useLocation({
+    select: (location) => location.pathname === '/admin/content',
+  });
   const navigate = useNavigate();
-  const result = useTourRead<TourList>(buildMainserverListUrl(apiPath, query));
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
     readSessionAccessSnapshot,
     readSessionAccessSnapshot
   );
-  const list = result.data;
+  const rows = contentList?.items.map(projectedTour) ?? [];
+  const page = contentList?.pagination.page ?? query.page;
+  const pageSize = contentList?.pagination.pageSize ?? query.pageSize;
+  const hasNextPage = page * pageSize < (contentList?.pagination.total ?? 0);
 
   return (
     <StudioOverviewPageTemplate
@@ -147,26 +158,22 @@ export function ToursListPage() {
         ) : undefined
       }
     >
-      {result.loading ? <StudioLoadingState>{pt('loading')}</StudioLoadingState> : null}
-      {result.error ? (
-        <StudioErrorState onRetry={list ? () => void result.refetch() : undefined}>
-          {pt(result.error)}
-        </StudioErrorState>
-      ) : null}
-      {list?.data.length === 0 ? (
-        <StudioEmptyState>{pt(query.page === 1 ? 'empty' : 'emptyPage')}</StudioEmptyState>
-      ) : null}
-      {list && list.data.length > 0 ? <ToursTable list={list} query={query} pt={pt} /> : null}
-      {list && (list.pagination.page > 1 || list.pagination.hasNextPage) ? (
+      {children}
+      <TourListStatus contentList={contentList} hasRows={rows.length > 0} page={page} pt={pt} />
+      {rows.length > 0 ? <ToursTable rows={rows} query={query} pt={pt} /> : null}
+      {contentList && (page > 1 || hasNextPage) ? (
         <StudioPagination
-          page={list.pagination.page}
-          hasNextPage={list.pagination.hasNextPage}
+          page={page}
+          hasNextPage={hasNextPage}
           ariaLabel={pt('pagination')}
-          pageLabel={pt('page', { page: list.pagination.page })}
+          pageLabel={pt('page', { page })}
           previousLabel={pt('previous')}
           nextLabel={pt('next')}
-          onPageChange={(page) =>
-            void navigate({ to: toursPath, search: { page, pageSize: list.pagination.pageSize } })
+          onPageChange={(nextPage) =>
+            void navigate({
+              to: contentRoute ? '/admin/content' : toursPath,
+              search: { ...search, page: nextPage, pageSize },
+            })
           }
         />
       ) : null}
@@ -175,18 +182,18 @@ export function ToursListPage() {
 }
 
 function ToursTable({
-  list,
+  rows,
   query,
   pt,
 }: {
-  list: TourList;
+  rows: readonly TourSummary[];
   query: ReturnType<typeof normalizeListSearch>;
   pt: Translator;
 }) {
   return (
     <StudioDataTable
       ariaLabel={pt('title')}
-      data={list.data}
+      data={rows}
       columns={[
         {
           id: 'name',
@@ -202,7 +209,7 @@ function ToursTable({
             </Link>
           ),
         },
-        ...summaryFields(pt),
+        ...summaryFields(pt).filter(({ id }) => id !== 'length'),
       ]}
       getRowId={(tour) => tour.id}
       emptyState={null}

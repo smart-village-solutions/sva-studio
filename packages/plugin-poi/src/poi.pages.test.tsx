@@ -33,7 +33,6 @@ vi.mock('@sva/plugin-sdk', () => ({
 
 vi.mock('./poi.api.js', () => ({
   PoiApiError: class PoiApiError extends Error {},
-  listPoi: vi.fn(),
   listPoiCategories: vi.fn(async () => []),
   getPoi: getPoiMock,
   createPoi: createPoiMock,

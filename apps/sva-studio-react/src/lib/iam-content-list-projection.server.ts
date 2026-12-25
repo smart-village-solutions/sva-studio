@@ -1,7 +1,6 @@
 import { recoverProjectionCredentials } from './iam-content-list-projection-credential-recovery.server.js';
 import {
   withAuthenticatedUser,
-  withInstanceScopedDb,
   resolveEffectivePermissions,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
@@ -23,38 +22,25 @@ import type {
 import {
   refreshGenericItemSiblingProjections,
   refreshMainserverProjectionForMutation,
+  queueConfirmedMainserverProjection,
 } from './iam-content-list-projection-mutation.server.js';
-import {
-  invalidateMainserverProjectionSnapshots,
-  lockMainserverProjectionType,
-  markMainserverGlobalMutationSucceeded,
-} from './iam-content-list-projection-repository-sync-state.server.js';
+import { markMainserverProjectionOutdated } from './iam-content-list-projection-repository-sync-state.server.js';
 import {
   GENERIC_ITEMS_CONTENT_TYPE,
   mainserverMutationProjectionLoaders,
   registeredGenericItemContentTypes,
 } from './iam-content-list-projection-source.server.js';
 import {
-  buildProjectionTargets,
   triggerMainserverProjectionRefresh,
   triggerMainserverProjectionRefreshBatch,
 } from './iam-content-list-projection-sync.server.js';
+import { buildProjectionTargets } from './iam-content-list-projection-source-binding.server.js';
 
 export { listProjectedContents } from './iam-content-list-projection-list.server.js';
 export type { ProjectionRow } from './iam-content-list-projection-model.server.js';
 export { resetContentProjectionRuntimeStateForTests } from './iam-content-list-projection-sync.server.js';
 
-export async function markMainserverProjectionOutdated(
-  instanceId: string,
-  contentType: MainserverContentType
-): Promise<void> {
-  await withInstanceScopedDb(instanceId, async (client) => {
-    const target = { instanceId, contentType };
-    await lockMainserverProjectionType(client, target);
-    await markMainserverGlobalMutationSucceeded(client, target);
-    await invalidateMainserverProjectionSnapshots(client, target);
-  });
-}
+export { markMainserverProjectionOutdated } from './iam-content-list-projection-repository-sync-state.server.js';
 
 export const refreshProjectedContents = async (
   ctx: AuthenticatedRequestContext,
@@ -93,7 +79,7 @@ export const refreshProjectedContents = async (
   });
   if (actorAccountResult instanceof Response) return actorAccountResult;
 
-  const targets = buildProjectionTargets(ctx, mainserverTypes, actorAccountResult);
+  const targets = await buildProjectionTargets(ctx, mainserverTypes, actorAccountResult);
   const waitForCompletion = process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED === 'false';
   const refreshResult = input.recoverCredentials
     ? await recoverProjectionCredentials(
@@ -144,6 +130,7 @@ export const refreshProjectedContentsForMainserverMutation = async (input: {
   readonly authorizationMode: 'credential_visible_compatibility' | 'exact';
   readonly operation?: MainserverProjectionMutationOperation;
   readonly entityId?: string;
+  readonly deferConfirmedProjection?: true;
 }): Promise<true | undefined> => {
   if (!input.actorAccountId) return undefined;
 
@@ -172,21 +159,26 @@ export const refreshProjectedContentsForMainserverMutation = async (input: {
     (input.operation === 'create' || input.operation === 'update' || input.operation === 'delete');
 
   if (supportsTargetedMutationRefresh) {
-    if (
+    const refresh =
       input.contentType === GENERIC_ITEMS_CONTENT_TYPE ||
       registeredGenericItemContentTypes.has(input.contentType)
-    ) {
-      return refreshGenericItemSiblingProjections({
-        target,
-        operation: input.operation,
-        entityId: input.entityId,
-      });
+        ? refreshGenericItemSiblingProjections
+        : refreshMainserverProjectionForMutation;
+    const mutation = { target, operation: input.operation, entityId: input.entityId };
+    if (input.deferConfirmedProjection && input.operation !== 'delete') {
+      return queueConfirmedMainserverProjection(mutation, refresh);
     }
-    return refreshMainserverProjectionForMutation({
-      target,
-      operation: input.operation,
-      entityId: input.entityId,
+    return refresh(mutation);
+  }
+
+  if (input.deferConfirmedProjection) {
+    await markMainserverProjectionOutdated(target.instanceId, target.contentType);
+    await triggerMainserverProjectionRefresh(target, {
+      force: true,
+      awaitCompletion: false,
+      trigger: 'mutation_follow_up',
     });
+    return true;
   }
   await triggerMainserverProjectionRefresh(target, {
     force: true,

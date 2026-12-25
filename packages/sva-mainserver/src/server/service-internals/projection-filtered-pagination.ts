@@ -65,6 +65,10 @@ export const loadFilteredGenericItemProjectionPage = async (input: {
           limit: requestLimit,
           skip: upstreamSkip,
           order: input.definition.order,
+          ...(input.contentType === 'jobs.job' ? { includeJobFields: true, includeDates: true } : {}),
+          ...(input.contentType === 'construction-sites.construction-site'
+            ? { includeConstructionSiteFields: true, includeDates: true }
+            : {}),
         },
       },
       input.config

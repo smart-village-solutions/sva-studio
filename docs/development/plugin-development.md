@@ -250,7 +250,7 @@ Standardisierte CRUD-Content-Plugins sollen gemeinsame technische Muster bevorzu
 Bevorzugt:
 
 - `createStandardContentPluginContribution(...)` für Navigation, Actions, Permissions, `moduleIam`, `contentTypes` und `adminResources`
-- `createMainserverCrudClient(...)` für hostgeführte Mainserver-CRUD-Basis
+- `createMainserverItemClient(...)` für Details und Mutationen bei Host-Listen, `createMainserverCrudClient(...)` für Fachpfade mit eigener Collection
 - kleine UI-nahe Helfer wie Datetime- oder Media-Mapping aus `@sva/plugin-sdk`
 
 Nicht erlaubt:
@@ -693,6 +693,7 @@ Ein Content-Plugin legt in `contentUi.hostContentList` fest, wie sein Inhaltstyp
 
 - `searchParams`: Suchparameter, die die Host-Liste behält, solange der Typ gewählt ist. Jeder Eintrag nennt `param`, optional `format` (`text`, `lowercase` oder `numeric-id`, Standard `text`) und optional erlaubte `values`.
 - `usePluginListView`: Die Host-Liste zeigt statt ihrer Tabelle die Listenansicht des Plugins (`contentUi.bindings.list`). Ohne diese Bindung lehnt das SDK die Deklaration ab.
+- `dataSource: 'host-projection'` übergibt der Fachansicht die berechtigten Zeilen und Angaben zur Seiteneinteilung als `contentList`. Studio zeigt den Abgleichstatus an. Die Fachansicht rendert ihre Spalten, Filter und Seitennavigation. Die Option setzt `usePluginListView: true` voraus.
 
 Das SDK prüft die Deklaration beim Registrieren:
 
@@ -708,6 +709,10 @@ hostContentList: { searchParams: [{ param: 'poiId', format: 'numeric-id' }] },
 ```
 
 Filtert der Host eine Projektionsspalte nach einem dieser Parameter, muss seine Binding-Tabelle (`mainserver-content-bindings.ts`) denselben Parameter mit demselben Format führen. Die Registry-Prüfung beim Start schlägt sonst mit `mainserver_content_binding_payload_filter_mismatch` fehl.
+
+Die dedizierte Fachroute und der Typfilter verwenden dieselbe Host-Routenbindung. Bei Mainserver-Typen lehnt Studio eine eigene Listenansicht oder Listenroute ohne `dataSource: 'host-projection'` ab. Registriere mit dem Typ die Fachleseaktion, etwa `jobs.read` für `jobs.job`. Der Host entscheidet anhand der bestätigten Inhaberschaft und des wirksamen IAM-Scopes. Im automatischen Modus werden die persönlichen und organisatorischen Sichten des aktiven Kontexts zusammengeführt. Bei einer fehlgeschlagenen Teilsicht bleibt die autorisierte Anzeige verfügbar, und der Trefferstand ist vorläufig.
+
+Die Jobs-Ansicht liest die Anstellungsart aus der Host-Projektion und übergibt den URL-Filter `employmentType` aus ihrer typisierten Listenregistrierung. Der Host wendet den Filter vor der Seiteneinteilung an. Der [Registrierungstest](../../apps/sva-studio-react/src/lib/mainserver-content-registry.server.test.ts) prüft Fachleserecht und Host-Bindung. Neue registrierte Typen nimmt die [Host-Matrix](../../apps/sva-studio-react/src/lib/iam-content-list-projection-read-title-order.server.test.ts) in die Scope-Prüfung auf. Eigene Listenrouten und erlaubte oder gesperrte Direktaufrufe gehören in die bestehenden Routen- und Detailtests. Beim Ablösen eines Collection-GETs den Handler und seine entbehrlichen Aufrufer entfernen und die Ablehnung der Methode am Dispatcher prüfen. [Routenbindungstest](../../apps/sva-studio-react/src/routing/app-route-bindings.test.tsx)
 
 ### `auditEvents`
 
@@ -787,7 +792,7 @@ Das News-Plugin nutzt dieses Muster für Mainserver-News:
 
 - UI, Routen, Aktionen und Übersetzungen liegen in `@sva/plugin-news`.
 - Datenzugriff läuft über `/api/v1/mainserver/news`.
-- Die technische CRUD-Basis kann über `createMainserverCrudClient(...)` aus `@sva/plugin-sdk` bezogen werden.
+- `createMainserverItemClient(...)` aus `@sva/plugin-sdk` übernimmt Detailzugriffe, Mutationen und Kontextbindung. `createMainserverCrudClient(...)` ergänzt die Listenschnittstelle für Verbraucher mit eigener Mainserver-Collection.
 - Die App-Fassade prüft Session, Instanzkontext und lokale Content-Primitive.
 - `@sva/sva-mainserver/server` kapselt OAuth2, GraphQL und Mapping.
 - Das News-Modell nutzt dedizierte Mainserver-Felder; `contentBlocks` sind der führende Langinhalt.

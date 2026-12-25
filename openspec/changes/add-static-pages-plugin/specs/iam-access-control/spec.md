@@ -2,7 +2,7 @@
 
 ### Requirement: Statische Seiten haben variantenübergreifende Studio-Inhaberschaft
 
-Studio SHALL Bearbeiten und Löschen unabhängig nach `own`, `organization` und `all` autorisieren. Für statische Seiten gilt die dauerhafte Studio-Zuordnung im verifizierten Mainserver-Kontext als Quelle der Inhaberschaft. Die Übertragung erfordert `content.transferOwnership` und umfasst alle Varianten der Seite.
+Studio SHALL Lesen, Bearbeiten und Löschen jeweils nach der wirksamen Fachaction und ihrem Scope autorisieren. Für Lesen gilt der gemeinsame IAM-Lesevertrag. Für eingeschränkte Lesescopes im automatischen Modus benötigt jede Varianten-ID eine bestätigte Zuordnung zur Seitenfamilie. Für statische Seiten gilt die dauerhafte Studio-Zuordnung im verifizierten Mainserver-Kontext als Quelle der Inhaberschaft. Die Übertragung erfordert `content.transferOwnership` und umfasst alle Varianten der Seite.
 
 #### Scenario: Nicht zugeordneter Altbestand
 

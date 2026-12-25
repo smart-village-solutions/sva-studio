@@ -43,24 +43,6 @@ export const deleteVoucher = async (
   });
   await client.remove(id, principal);
 };
-export const listVouchers = (
-  page: number,
-  search: string,
-  principal?: MainserverActingPrincipalType,
-  filters: Readonly<{
-    poiId?: string;
-    categoryId?: string;
-    visible?: string;
-  }> = {},
-  signal?: AbortSignal
-) => {
-  const query = new URLSearchParams({ page: String(page), pageSize: '25', search });
-  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
-  return requestMainserverJson<VoucherList>({
-    url: `${base}?${query}`,
-    init: { headers: principal ? createMainserverReadHeaders(principal) : undefined, signal },
-  });
-};
 export const getVoucher = (id: string, principal: MainserverActingPrincipalType) =>
   requestMainserverJson<{
     data: VoucherRecord;

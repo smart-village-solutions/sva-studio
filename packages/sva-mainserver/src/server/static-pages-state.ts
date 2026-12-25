@@ -11,15 +11,25 @@ export const staticPageSourceId = (interfaceId: string, name: string) =>
 
 export type StaticPageOwnership = Awaited<ReturnType<typeof loadStaticPageOwnership>>;
 
+export const exactStaticPageOwnership = (ownership: StaticPageOwnership, id: string) =>
+  ownership?.variantIds.includes(id) ? ownership : undefined;
+
+export const completeStaticPageOwnership = (
+  family: readonly { id: string }[],
+  ownership: StaticPageOwnership
+) => family.every(({ id }) => exactStaticPageOwnership(ownership, id)) ? ownership : undefined;
+
 export const authorizeStaticPage = (
   ctx: AuthenticatedRequestContext,
   action: 'read' | 'create' | 'update' | 'delete' | 'transfer',
   id?: string,
-  ownership?: StaticPageOwnership
+  ownership?: StaticPageOwnership,
+  deferOwnershipCheck = false
 ) =>
   authorizeContentPrimitiveForUser({
     ctx,
     action: action === 'transfer' ? 'content.transferOwnership' : `static-pages.${action}`,
+    credentialVisibleCompatibility: action === 'read' && (!id || deferOwnershipCheck),
     resource: {
       contentType: staticPagesContentType,
       ...(id ? { contentId: id } : {}),

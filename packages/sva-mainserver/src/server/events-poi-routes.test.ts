@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   validateCsrf: vi.fn(),
   resolveActorInfo: vi.fn(),
   resolveMutationPrincipalContext: vi.fn(),
+  scopeMode: vi.fn(),
   loadCurrentMainserverDataProviderBinding: vi.fn(),
   recordMainserverDataProviderObservation: vi.fn(),
   beginMainserverMutationJournal: vi.fn(),
@@ -39,7 +40,11 @@ const state = vi.hoisted(() => ({
   getWorkspaceContext: vi.fn(() => ({ requestId: 'req-1', traceId: 'trace-1' })),
 }));
 
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
+  readMainserverScopeResolverMode: state.scopeMode,
+  resolveMainserverEditorialPrincipals: (
+    await importOriginal<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   withMediaService: (_instanceId: string, execute: (service: unknown) => unknown) =>
     execute({ replaceReferences: state.replaceReferences }),
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
@@ -144,6 +149,7 @@ const mockAuthorizedMutation = () => {
 
 describe('mainserver content route contracts', () => {
   beforeEach(() => {
+    state.scopeMode.mockReturnValue('shadow');
     state.authorizeMainserverDataProviderAccess.mockResolvedValue({
       allowed: true,
       authorizationMode: 'exact',
@@ -312,6 +318,24 @@ describe('mainserver content route contracts', () => {
     );
   });
 
+  it('reports a technical failure when the bound station selection source is unavailable', async () => {
+    mockAuthorizedMutation();
+    state.resolveMutationPrincipalContext.mockResolvedValue({
+      ok: false,
+      status: 'identity_provider_unavailable',
+    });
+
+    const response = await dispatchSvaMainserverPoiRequest(
+      createRequest('https://studio.test/api/v1/mainserver/poi?selection=station', {
+        headers: { 'X-SVA-Acting-Principal-Type': 'organization' },
+      })
+    );
+
+    expect(response?.status).toBe(503);
+    await expect(response?.json()).resolves.toMatchObject({ error: 'identity_provider_unavailable' });
+    expect(state.listSvaMainserverStationPoiOptions).not.toHaveBeenCalled();
+  });
+
   it('resolves only the requested stored POI IDs in the explicit principal', async () => {
     mockAuthorizedMutation();
     state.listSvaMainserverStationPoiOptions.mockResolvedValue({
@@ -451,6 +475,43 @@ describe('mainserver content route contracts', () => {
           dataProviderId: 'dp-other',
           forceExactScopeAuthorization: true,
         })
+      );
+    }
+  );
+
+  it.each([
+    ['events', dispatchSvaMainserverEventsRequest, state.getSvaMainserverEventDetail],
+    ['poi', dispatchSvaMainserverPoiRequest, state.getSvaMainserverPoiDetail],
+  ] as const)(
+    'keeps the automatic %s detail readable through the personal source after an organization failure',
+    async (path, dispatch, getDetail) => {
+      mockAuthorizedMutation();
+      state.scopeMode.mockReturnValue('automatic');
+      state.resolveMutationPrincipalContext.mockImplementation(async (input) =>
+        input.actingPrincipalType === 'organization'
+          ? { ok: false, status: 'database_unavailable' }
+          : { ok: true, context: { ...input, credentialFingerprint: 'a'.repeat(64) } }
+      );
+      getDetail.mockResolvedValue({
+        data: { id: 'item-1', dataProvider: { id: 'dp-user' } },
+        deviations: [],
+      });
+
+      const response = await dispatch(
+        createRequest(`https://studio.test/api/v1/mainserver/${path}/item-1`)
+      );
+
+      expect(response?.status).toBe(200);
+      await expect(response?.json()).resolves.toMatchObject({ data: { id: 'item-1' } });
+      expect(
+        state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType)
+      ).toEqual(['organization', 'user']);
+      expect(getDetail).toHaveBeenCalledOnce();
+      expect(getDetail).toHaveBeenCalledWith(
+        expect.objectContaining({ actingPrincipalType: 'user', editorialRead: true })
+      );
+      expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
+        expect.objectContaining({ action: `${path}.read`, dataProviderId: 'dp-user' })
       );
     }
   );

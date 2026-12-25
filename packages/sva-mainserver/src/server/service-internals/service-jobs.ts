@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { jobInputSchema, isJobEmploymentTypeAllowed, type JobInput } from '../jobs-contract.js';
 import {
   jobDetailDocument,
-  jobListDocument,
   jobOperationDocument,
   jobWriteDocument,
   jobWriteFields,
@@ -63,22 +62,6 @@ const getJob = async (
     throw new JobPrewriteError('job_not_found');
   const item = raw(response.genericItem);
   return { item, data: jobRead(item) };
-};
-const listJobCandidates = async (context: Context, input: SvaMainserverConnectionInput) => {
-  const data: ReturnType<typeof jobRead>[] = [];
-  for (let skip = 0; ; skip += 100) {
-    assertUpstreamScanLimit(skip);
-    const response = await execute<{ genericItems: unknown }>(
-      context,
-      input,
-      jobListDocument,
-      'SvaMainserverJobList',
-      { skip, limit: 100 }
-    );
-    const page = records(response.genericItems);
-    data.push(...page.map(jobRead));
-    if (page.length < 100) return data;
-  }
 };
 const prepareJob = (
   input: JobInput,
@@ -291,7 +274,6 @@ export const createJobService = (context: Context) => ({
   verifyJobDeleted: (input: Parameters<typeof verifyJobDeleted>[1]) =>
     verifyJobDeleted(context, input),
   getJob: (input: Parameters<typeof getJob>[1]) => getJob(context, input),
-  listJobCandidates: (input: SvaMainserverConnectionInput) => listJobCandidates(context, input),
   prepareJob,
   writeJob: (input: Parameters<typeof writeJob>[1]) => writeJob(context, input),
   verifyJobWrite: (input: Parameters<typeof verifyJobWrite>[1]) => verifyJobWrite(context, input),

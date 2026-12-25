@@ -4,6 +4,7 @@ import type { IamContentAuthorPolicy } from '@sva/core';
 import {
   createBindingLookup,
   loadRelevantBindings,
+  requiresPersonalOwner,
   type BindingLookup,
   type RelevantBindings,
 } from './mainserver-content-authorization-bindings.js';
@@ -21,6 +22,14 @@ export const readMainserverScopeResolverMode = (): MainserverScopeResolverMode =
   return configured === 'automatic' || configured === 'compatibility' || configured === 'shadow'
     ? configured
     : 'shadow';
+};
+
+export const resolveMainserverEditorialPrincipals = (
+  activeOrganizationId: string | undefined,
+  preferred: 'organization' | 'user' = 'organization'
+): readonly ('organization' | 'user')[] => {
+  if (!activeOrganizationId) return ['user'];
+  return preferred === 'user' ? ['user', 'organization'] : ['organization', 'user'];
 };
 
 export type MainserverContentAuthorizationDecision = Readonly<{
@@ -56,6 +65,7 @@ type BoundAuthorizationContext = AuthorizationContext &
     credentialFingerprint: string;
     contentAuthorPolicy?: IamContentAuthorPolicy;
     forceExactScopeAuthorization?: boolean;
+    editorialRead?: true;
   }>;
 
 const buildRequest = (
@@ -152,7 +162,14 @@ const resolveBoundAuthorizationCandidate = (
   input: BoundAuthorizationContext & Readonly<{ dataProviderId: string }>,
   bindings: RelevantBindings
 ): AuthorizationCandidate => {
-  if (bindings.error) {
+  if (
+    input.editorialRead &&
+    bindings.user?.dataProviderId === input.dataProviderId &&
+    bindings.organization?.dataProviderId === input.dataProviderId
+  ) {
+    return { allowed: false, authorizationMode: 'exact', reason: 'data_provider_mismatch' };
+  }
+  if (bindings.error && !input.editorialRead) {
     return { allowed: false, authorizationMode: 'exact', reason: bindings.error };
   }
   if (
@@ -167,6 +184,9 @@ const resolveBoundAuthorizationCandidate = (
     isAllowedForOwnership(input, { ownerOrganizationId: input.activeOrganizationId })
   ) {
     return { allowed: true, authorizationMode: 'exact', reason: 'allowed' };
+  }
+  if (bindings.error) {
+    return { allowed: false, authorizationMode: 'exact', reason: bindings.error };
   }
   // A verified owner proves this resource independently of the other read view.
   const ownReady = !bindings.needsOwn || Boolean(bindings.user);
@@ -185,22 +205,33 @@ type DataProviderAccessInput = BoundAuthorizationContext & Readonly<{ dataProvid
 
 /** Decides without bindings when the provider is missing or an unowned grant already allows access. */
 const resolveWithoutBindings = (input: DataProviderAccessInput) => {
-  if (!input.dataProviderId) return exactDecision(false, 'data_provider_missing');
+  if (!input.dataProviderId && !input.editorialRead)
+    return exactDecision(false, 'data_provider_missing');
+  if (requiresPersonalOwner(input)) return undefined;
   if (evaluateAuthorizeDecision(buildRequest(input), input.permissions).allowed) {
     return exactDecision(true, 'allowed');
   }
-  return undefined;
+  return input.dataProviderId ? undefined : exactDecision(false, 'data_provider_missing');
 };
 
 const resolveWithBindings = (
   input: DataProviderAccessInput,
   bindings: RelevantBindings
-): MainserverContentAuthorizationDecision =>
-  applyScopeResolverMode(
+): MainserverContentAuthorizationDecision => {
+  if (requiresPersonalOwner(input)) {
+    if (bindings.error) return exactDecision(false, bindings.error);
+    if (bindings.user?.dataProviderId !== input.dataProviderId) {
+      return exactDecision(false, 'data_provider_mismatch');
+    }
+    const allowed = isAllowedForOwnership(input, { ownerUserId: input.actorAccountId });
+    return exactDecision(allowed, allowed ? 'allowed' : 'forbidden');
+  }
+  return applyScopeResolverMode(
     resolveBoundAuthorizationCandidate(input, bindings),
     resolveCompatibilityAllowed(input),
     input.forceExactScopeAuthorization === true
   );
+};
 
 export const authorizeMainserverDataProviderAccess = async (
   input: DataProviderAccessInput
@@ -250,6 +281,11 @@ export const authorizeMainserverDataProviderAccessBatch = async (input: {
 }): Promise<MainserverContentAuthorizationDecision[][]> => {
   const [actor] = input.checks;
   if (!actor) return [];
-  const lookup = createBindingLookup(actor);
-  return Promise.all(input.checks.map((check) => decideTargets(check, input.targets, lookup)));
+  const lookup = createBindingLookup({ ...actor, editorialRead: undefined });
+  const editorialLookup = createBindingLookup({ ...actor, editorialRead: true });
+  return Promise.all(
+    input.checks.map((check) =>
+      decideTargets(check, input.targets, check.editorialRead ? editorialLookup : lookup)
+    )
+  );
 };

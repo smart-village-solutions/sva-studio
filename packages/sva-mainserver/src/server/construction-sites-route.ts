@@ -1,108 +1,63 @@
-import { z } from 'zod';
-import { withAuthenticatedUser, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
-import { createSdkLogger } from '@sva/server-runtime';
 import {
-  CONSTRUCTION_SITES_TYPE,
-  constructionSiteDateSchema,
-  type ConstructionSiteListItem,
-} from './construction-sites-contract.js';
+  readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
+  withAuthenticatedUser,
+  type AuthenticatedRequestContext,
+} from '@sva/auth-runtime/server';
+import { createSdkLogger } from '@sva/server-runtime';
+import { CONSTRUCTION_SITES_TYPE } from './construction-sites-contract.js';
 import { errorJson, isResponse, json, matchRequestRoute } from './content-route-core.js';
-import { withMainserverContextBinding } from './content-route-context.js';
+import {
+  MAINSERVER_ACTING_PRINCIPAL_HEADER,
+  withMainserverContextBinding,
+} from './content-route-context.js';
 import { constructionSiteLocalAccess } from './construction-sites-route-access.js';
 import { mutateConstructionSite } from './construction-sites-route-write.js';
-import {
-  resolveMainserverResourceActor,
-  resolveMainserverResourceAccess,
-} from './mutation-principal.js';
-import { filterMainserverItemsByResourceAccess } from './mutation-principal-resource-access.js';
-import {
-  getSvaMainserverConstructionSite,
-  listSvaMainserverConstructionSiteCandidates,
-} from './service.js';
-import { parseMainserverListQuery } from './list-pagination.js';
+import { toMainserverErrorResponse } from './mainserver-error-response.js';
+import { resolveMainserverResourceAccess } from './mutation-principal.js';
+import { readMainserverResourceFromEditorialSources } from './mutation-principal-resource-access.js';
+import { getSvaMainserverConstructionSite } from './service.js';
 
 const base = '/api/v1/mainserver/construction-sites';
 const logger = createSdkLogger({ component: 'sva-mainserver-construction-sites' });
-const filters = z
-  .object({
-    search: z.string().max(500).optional(),
-    category: z.string().max(1000).optional(),
-    dateStart: constructionSiteDateSchema.optional(),
-    dateEnd: constructionSiteDateSchema.optional(),
-  })
-  .refine((value) => !value.dateStart || !value.dateEnd || value.dateStart <= value.dateEnd);
-
-function matchesConstructionSite(item: ConstructionSiteListItem, filter: z.infer<typeof filters>) {
-  const date = item.input.dates[0];
-  if (
-    filter.search &&
-    !item.title.toLocaleLowerCase('de').includes(filter.search.trim().toLocaleLowerCase('de'))
-  )
-    return false;
-  if (
-    filter.category &&
-    !item.input.categories.some((category) => category.name === filter.category)
-  )
-    return false;
-  if (filter.dateStart && (!date?.dateEnd || date.dateEnd < filter.dateStart)) return false;
-  if (filter.dateEnd && (!date?.dateStart || date.dateStart > filter.dateEnd)) return false;
-  return true;
-}
-
-async function read(request: Request, ctx: AuthenticatedRequestContext, id?: string) {
+async function read(request: Request, ctx: AuthenticatedRequestContext, id: string) {
   const authorized = await constructionSiteLocalAccess(ctx, 'construction-sites.read', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor: authorized });
-  if (!actor) return errorJson(403, 'forbidden', 'forbidden');
-  const access = (
-    item: { id: string; dataProvider?: { id?: string } },
-    actions: readonly string[]
-  ) =>
-    resolveMainserverResourceAccess({
-      actor,
-      actions,
-      contentType: CONSTRUCTION_SITES_TYPE,
-      item,
-      forceExactScopeActions: actions.filter((action) => action.startsWith('construction-sites.')),
-    });
-  if (id) {
-    const result = await getSvaMainserverConstructionSite({ ...actor, siteId: id });
-    const resourceAccess = await access(result.data, [
-      'construction-sites.read',
-      'construction-sites.update',
-      'content.publish',
-      'content.changeStatus',
-    ]);
-    if (!resourceAccess['construction-sites.read']) return errorJson(403, 'forbidden', 'forbidden');
-    return json({ data: result.data, meta: { access: resourceAccess } });
-  }
-  const query = new URL(request.url).searchParams;
-  const parsed = filters.safeParse(
-    Object.fromEntries([...query.entries()].filter(([, value]) => value !== ''))
+  const sources =
+    !request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER) &&
+    readMainserverScopeResolverMode() === 'automatic'
+      ? resolveMainserverEditorialPrincipals(authorized.activeOrganizationId)
+      : [undefined];
+  const response = await readMainserverResourceFromEditorialSources(
+    { request, ctx, authorizedActor: authorized, existingContent: true },
+    sources,
+    async (actor) => {
+      try {
+        const result = await getSvaMainserverConstructionSite({ ...actor, siteId: id });
+        const access = await resolveMainserverResourceAccess({
+          actor,
+          actions: [
+            'construction-sites.read',
+            'construction-sites.update',
+            'content.publish',
+            'content.changeStatus',
+          ],
+          contentType: CONSTRUCTION_SITES_TYPE,
+          item: result.data,
+          forceExactScopeActions: ['construction-sites.read', 'construction-sites.update'],
+          requiredAction: 'construction-sites.read',
+        });
+        return access['construction-sites.read']
+          ? json({ data: result.data, meta: { access } })
+          : errorJson(403, 'forbidden', 'forbidden');
+      } catch (error) {
+        if (error instanceof Error && error.message === 'construction_site_not_found')
+          return errorJson(404, 'construction_site_not_found', 'construction_site_not_found');
+        return toMainserverErrorResponse(error, 'construction_site_request_failed');
+      }
+    }
   );
-  if (!parsed.success)
-    return errorJson(400, 'construction_site_invalid_input', 'construction_site_invalid_input');
-  const filter = parsed.data;
-  const candidates = await listSvaMainserverConstructionSiteCandidates(actor);
-  const readable = await filterMainserverItemsByResourceAccess({
-    actor,
-    actions: ['construction-sites.read'],
-    contentType: CONSTRUCTION_SITES_TYPE,
-    forceExactScopeActions: ['construction-sites.read'],
-    items: candidates.filter((item) => matchesConstructionSite(item, filter)),
-  });
-  readable.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
-  const { page, pageSize } = parseMainserverListQuery(request);
-  const start = (page - 1) * pageSize;
-  return json({
-    data: readable.slice(start, start + pageSize),
-    pagination: {
-      page,
-      pageSize,
-      hasNextPage: start + pageSize < readable.length,
-      total: readable.length,
-    },
-  });
+  return response ?? errorJson(403, 'forbidden', 'forbidden');
 }
 
 export async function dispatchSvaMainserverConstructionSitesRequest(
@@ -113,8 +68,8 @@ export async function dispatchSvaMainserverConstructionSitesRequest(
   return withAuthenticatedUser(request, async (ctx) => {
     try {
       let response: Response;
-      if (request.method === 'GET')
-        response = await read(request, ctx, route.kind === 'item' ? route.itemId : undefined);
+      if (request.method === 'GET' && route.kind === 'item')
+        response = await read(request, ctx, route.itemId);
       else if (route.kind === 'collection' && request.method === 'POST')
         response = await mutateConstructionSite(request, ctx);
       else if (route.kind === 'item' && request.method === 'PATCH')

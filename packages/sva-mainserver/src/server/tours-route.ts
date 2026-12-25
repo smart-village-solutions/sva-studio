@@ -1,6 +1,8 @@
 import {
   authorizeContentPrimitiveForUser,
   readConfiguredPluginTenantAccess,
+  readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
   validateCsrf,
   withAuthenticatedUser,
   type AuthenticatedRequestContext,
@@ -20,12 +22,13 @@ import {
   withMainserverContextBinding,
 } from './content-route-context.js';
 import { SvaMainserverError } from './errors.js';
-import { parseMainserverListQuery } from './list-pagination.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
+import { readMainserverResourceFromEditorialSources } from './mutation-principal-resource-access.js';
 import { isMainserverMutationCapabilityEnabled } from './mainserver-mutation-capabilities.js';
 import {
   resolveMainserverMutationActor,
   resolveMainserverResourceActor,
+  resolveMainserverResourceAccess,
 } from './mutation-principal.js';
 import { handleTourLifecycle } from './tour-lifecycle.js';
 import { handleTourCreate } from './tour-create.js';
@@ -62,7 +65,12 @@ const readEditor = async (
   authorizedActor: SvaMainserverConnectionInput,
   id: string
 ) => {
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverResourceActor({
+    request,
+    ctx,
+    authorizedActor,
+    existingContent: true,
+  });
   if (!actor)
     return errorJson(403, 'forbidden', 'Die Tour kann im aktiven Kontext nicht bearbeitet werden.');
   const tour = await getEditor().read(actor, id);
@@ -80,7 +88,12 @@ const writeTour = async (
 ) => {
   if (route.kind !== 'deletion-impact' && validateCsrf(request))
     return errorJson(403, 'csrf_validation_failed', 'Sicherheitsprüfung fehlgeschlagen.');
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    ...(route.kind !== 'create' ? { existingContent: true } : {}),
+  });
   if (actor instanceof Response) return actor;
   if (route.kind === 'create')
     return handleTourCreate(request, actor, getContext(), getReads(), ctx);
@@ -108,7 +121,7 @@ type TourWriteOperation =
   { kind: 'update' | 'visibility' | 'delete' | 'deletion-impact'; id: string } | { kind: 'create' };
 
 type TourOperation =
-  { kind: 'editor' | 'detail'; id: string } | { kind: 'list' } | TourWriteOperation;
+  { kind: 'editor' | 'detail'; id: string } | TourWriteOperation;
 
 const unsupportedMethod = () =>
   errorJson(405, 'method_not_allowed', 'Diese Methode wird für Touren nicht unterstützt.');
@@ -133,7 +146,6 @@ const matchTourOperation = (request: Request): TourOperation | Response | null =
   const route = matchRequestRoute(request, collectionPath, 'tours');
   if (!route) return null;
   if (route.kind === 'collection') {
-    if (request.method === 'GET') return { kind: 'list' };
     if (request.method === 'POST') return { kind: 'create' };
   } else {
     if (request.method === 'GET') return { kind: 'detail', id: route.itemId };
@@ -147,7 +159,6 @@ const routeActions = {
   create: 'tours.create',
   detail: 'tours.read',
   editor: updateAction,
-  list: 'tours.read',
   update: updateAction,
   visibility: updateAction,
   delete: 'tours.delete',
@@ -174,10 +185,44 @@ const dispatchTourOperation = async (
         ...authorizedActor,
         actingPrincipalType: authorizedActor.activeOrganizationId ? 'organization' : 'user',
       } as const;
-      if (route.kind === 'list')
-        return json(await listSvaMainserverTours(defaultActor, parseMainserverListQuery(request)));
+      if (readMainserverScopeResolverMode() === 'automatic') {
+        const preferred = request.headers.get(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+        const sources = resolveMainserverEditorialPrincipals(
+          authorizedActor.activeOrganizationId,
+          preferred === 'user' ? 'user' : 'organization'
+        );
+        const response = await readMainserverResourceFromEditorialSources(
+          { request, ctx, authorizedActor },
+          sources,
+          async (actor) => {
+            try {
+              const tour = await getSvaMainserverTour(actor, route.id);
+              if (!tour) return errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
+              const access = await resolveMainserverResourceAccess({
+                actor,
+                contentType,
+                item: { id: tour.id, dataProvider: { id: tour.dataProvider?.id } },
+                actions: ['tours.read'],
+                forceExactScopeActions: ['tours.read'],
+                requiredAction: 'tours.read',
+              });
+              return access['tours.read']
+                ? withMainserverContextBinding(json({ data: tour }), ctx)
+                : errorJson(403, 'forbidden', 'Für diese Tour fehlt das Leserecht.');
+            } catch (error) {
+              return toMainserverErrorResponse(error, 'Die Tourenanfrage konnte nicht verarbeitet werden.');
+            }
+          }
+        );
+        return response ?? errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
+      }
       const actor = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-        ? await resolveMainserverResourceActor({ request, ctx, authorizedActor })
+        ? await resolveMainserverResourceActor({
+            request,
+            ctx,
+            authorizedActor,
+            existingContent: true,
+          })
         : defaultActor;
       if (!actor)
         return errorJson(403, 'forbidden', 'Die Tour ist im gewählten Kontext nicht lesbar.');
@@ -214,7 +259,10 @@ export const dispatchSvaMainserverToursRequest = async (
           contentType,
           ...(scopedMutation && 'id' in route ? { contentId: route.id } : {}),
         },
-        ...(scopedMutation ? { credentialVisibleCompatibility: true } : {}),
+        ...(scopedMutation ||
+        (route.kind === 'detail' && readMainserverScopeResolverMode() === 'automatic')
+          ? { credentialVisibleCompatibility: true }
+          : {}),
       });
       if (!authorization.ok) {
         return errorJson(

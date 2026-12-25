@@ -59,6 +59,7 @@ export async function mutateJob(request: Request, ctx: AuthenticatedRequestConte
       request,
       ctx,
       authorizedActor: authorized,
+      ...(id ? { existingContent: true } : {}),
     });
     if (isResponse(actor)) return withMutationNotApplied(actor);
     const text = await request.text();

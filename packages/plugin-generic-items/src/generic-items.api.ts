@@ -5,7 +5,6 @@ import type {
   GenericItemContentItem,
   GenericItemCategoryOption,
   GenericItemFormInput,
-  GenericItemListQuery,
   GenericItemListResult,
 } from './generic-items.api-types.js';
 
@@ -30,10 +29,6 @@ const genericItemsClient = createMainserverCrudClient<
   errorFactory: (code: string, message?: string) => new GenericItemsApiError(code, message),
   mapListResponse: (response: GenericItemListResult) => response,
 });
-
-export const listGenericItems = async (
-  query: GenericItemListQuery
-): Promise<GenericItemListResult> => genericItemsClient.list(query);
 
 export const getGenericItem = async (contentId: string): Promise<GenericItemContentItem> =>
   genericItemsClient.get(contentId);

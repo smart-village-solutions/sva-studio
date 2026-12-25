@@ -1,3 +1,4 @@
+import type { IamProjectedConstructionSiteFields, IamProjectedJobFields } from '@sva/core';
 import type {
   SvaMainserverAccessibilityInformation,
   SvaMainserverAccessibilityInformationInput,
@@ -206,6 +207,8 @@ export type SvaMainserverGenericItemInput = {
 };
 
 export type SvaMainserverGenericItem = {
+  readonly jobList?: IamProjectedJobFields;
+  readonly constructionSiteList?: IamProjectedConstructionSiteFields;
   readonly id: string;
   readonly title: string;
   readonly contentType: 'generic-items.generic-item';

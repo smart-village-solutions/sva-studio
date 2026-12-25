@@ -2,6 +2,9 @@ import {
   loadCurrentMainserverDataProviderBinding,
   readEffectiveSvaMainserverCredentialsWithStatus,
   readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
+  withInstanceScopedDb,
+  type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import type { IamContentListItem } from '@sva/core';
 import type { SvaMainserverProjectionListItem } from '@sva/sva-mainserver';
@@ -21,6 +24,12 @@ import {
   type MainserverProjectionLoadedPage,
 } from './iam-content-list-projection-source-loaders.server.js';
 import { studioMainserverGenericTypeOwnership } from './mainserver-generic-type-registry.server.js';
+import {
+  loadProjectionSyncStateSchemaMode,
+  loadProjectionTableSchemaMode,
+  toMainserverContentType,
+} from './iam-content-list-projection-repository-schema.server.js';
+import { getMainserverContentBinding } from './mainserver-content-bindings.js';
 
 const contentProjectionLogger = createSdkLogger({
   component: 'iam-content-list-projection',
@@ -28,13 +37,15 @@ const contentProjectionLogger = createSdkLogger({
 });
 
 export const assertProjectionCredentialsReady = async (
-  target: ContentProjectionSyncTarget
+  target: ContentProjectionSyncTarget,
+  editorialRead?: true
 ): Promise<'user' | 'organization'> => {
   const result = await readEffectiveSvaMainserverCredentialsWithStatus({
     instanceId: target.instanceId,
     keycloakSubject: target.keycloakSubject,
     activeOrganizationId: target.organizationId,
     actingPrincipalType: target.actingPrincipalType,
+    ...(editorialRead ? { editorialRead: true } : {}),
   });
   if (result.status === 'ok') {
     if (
@@ -107,11 +118,16 @@ const enrichProjectionRowsWithBindingState = async (
     loadProjectionPrincipal(target, 'user', target.actorAccountId),
     loadProjectionPrincipal(target, 'organization', target.organizationId),
   ]);
-  const exact = readMainserverScopeResolverMode() === 'automatic';
+  const requiresExactOwnership = getMainserverContentBinding(
+    target.contentType
+  )?.exactProjectionOwnership;
+  const exact = requiresExactOwnership || readMainserverScopeResolverMode() === 'automatic';
+  const ambiguous =
+    exact && user?.dataProviderId && user.dataProviderId === organization?.dataProviderId;
   return {
     ...page,
     rows: page.rows.map((row) => {
-      const providerId = exact ? row.sourceDataProviderId : undefined;
+      const providerId = exact && !ambiguous ? row.sourceDataProviderId : undefined;
       return {
         ...row,
         ownerUserId:
@@ -180,6 +196,8 @@ const mapSlimProjectionRow = (
   ),
   credentialSource,
   payload: {
+    ...(item.jobList ? { jobList: item.jobList } : {}),
+    ...(item.constructionSiteList ? { constructionSiteList: item.constructionSiteList } : {}),
     ...(item.languageCode ? { languageCode: item.languageCode } : {}),
     ...(item.categoryIds?.length ? { mainserverCategoryIds: [...item.categoryIds] } : {}),
     ...(target.contentType === 'vouchers.voucher' && item.pointOfInterestId
@@ -209,11 +227,22 @@ export const loadMainserverProjectionPage = async (
     );
   }
   if (target.contentType === 'static-pages.page') {
-    return loadStaticPageProjection(target, await assertProjectionCredentialsReady(target));
+    return loadStaticPageProjection(
+      target,
+      await assertProjectionCredentialsReady(
+        target,
+        toProjectionPrincipalContext(target).editorialRead
+      )
+    );
   }
   const contentType = target.contentType;
   const refreshCredentialSource =
-    pageQuery.page === 1 ? await assertProjectionCredentialsReady(target) : undefined;
+    pageQuery.page === 1
+      ? await assertProjectionCredentialsReady(
+          target,
+          toProjectionPrincipalContext(target).editorialRead
+        )
+      : undefined;
   if (
     contentType !== 'tours.tour' &&
     (process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE ?? 'slim') !== 'legacy'
@@ -252,4 +281,50 @@ export const loadMainserverProjectionPage = async (
       pageQuery,
     })),
   });
+};
+
+export const buildProjectionTargets = async (
+  ctx: AuthenticatedRequestContext,
+  contentTypes: readonly string[],
+  actorAccountId: string | undefined
+): Promise<readonly ContentProjectionSyncTarget[]> => {
+  const targets = contentTypes.flatMap((contentType) => {
+    const mainserverContentType = toMainserverContentType(contentType);
+    if (!mainserverContentType || !ctx.user.instanceId || !actorAccountId) {
+      return [];
+    }
+
+    return [
+      {
+        instanceId: ctx.user.instanceId,
+        keycloakSubject: ctx.user.id,
+        actorAccountId,
+        contentType: mainserverContentType,
+        ...(ctx.activeOrganizationId ? { organizationId: ctx.activeOrganizationId } : {}),
+      } satisfies ContentProjectionSyncTarget,
+    ];
+  });
+  const instanceId = ctx.user.instanceId;
+  if (
+    !targets.length ||
+    !instanceId ||
+    !ctx.activeOrganizationId ||
+    readMainserverScopeResolverMode() !== 'automatic'
+  ) {
+    return targets;
+  }
+  const supportsIndependentSources = await withInstanceScopedDb(
+    instanceId,
+    async (client) =>
+      (await loadProjectionTableSchemaMode(client, instanceId)) === 'scoped' &&
+      (await loadProjectionSyncStateSchemaMode(client, instanceId)) === 'scoped'
+  );
+  return supportsIndependentSources
+    ? targets.flatMap((target) =>
+        resolveMainserverEditorialPrincipals(ctx.activeOrganizationId, 'user').map((actingPrincipalType) => ({
+          ...target,
+          actingPrincipalType,
+        }))
+      )
+    : targets;
 };

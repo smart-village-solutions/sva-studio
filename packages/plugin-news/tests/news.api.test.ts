@@ -9,7 +9,6 @@ import {
   createNews,
   deleteNews,
   getNews,
-  listNews,
   listNewsCategories,
   saveNewsEditorItem,
   setNewsVisibility,
@@ -67,42 +66,6 @@ describe('news api', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it('loads news from the mainserver facade', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: [
-          {
-            id: 'news-1',
-            title: 'News',
-            contentType: NEWS_CONTENT_TYPE,
-            payload: {},
-            contentBlocks: sampleInput.contentBlocks,
-            status: 'published',
-            author: 'Editor',
-            createdAt: '2026-01-01',
-            updatedAt: '2026-01-02',
-            publishedAt: sampleInput.publishedAt,
-          },
-        ],
-        pagination: {
-          page: 2,
-          pageSize: 50,
-          hasNextPage: true,
-        },
-      }),
-    } as Response);
-
-    await expect(listNews({ page: 2, pageSize: 50 })).resolves.toEqual({
-      data: [expect.objectContaining({ id: 'news-1' })],
-      pagination: { page: 2, pageSize: 50, hasNextPage: true },
-    });
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/mainserver/news?page=2&pageSize=50',
-      expect.any(Object)
-    );
   });
 
   it('loads available categories from the mainserver facade', async () => {
@@ -307,7 +270,7 @@ describe('news api', () => {
       } as Response);
 
     await expect(getNews('news-1')).resolves.toEqual(expect.objectContaining({ id: 'news-1' }));
-    await expect(listNews({ page: 1, pageSize: 25 })).rejects.toThrow('http_503');
+    await expect(getNews('news-1')).rejects.toThrow('http_503');
   });
 
   it('uses stable server error envelopes and HTTP fallbacks for failed responses', async () => {
@@ -330,7 +293,7 @@ describe('news api', () => {
       code: 'forbidden',
       message: 'Keine Berechtigung.',
     } satisfies Partial<NewsApiError>);
-    await expect(listNews({ page: 1, pageSize: 25 })).rejects.toMatchObject({
+    await expect(getNews('news-1')).rejects.toMatchObject({
       code: 'http_502',
       message: 'http_502',
     } satisfies Partial<NewsApiError>);

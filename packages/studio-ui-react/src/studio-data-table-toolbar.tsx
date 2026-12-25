@@ -127,8 +127,10 @@ export function StudioDataTableMobileSorting<TData>({
               handleSortingChange([{ id: nextId, desc: false }]);
             }}
           >
-            {sortingConfig.mode === 'client' ? (
-              <option value="">{sortingConfig.labels.none}</option>
+            {sortingConfig.mode === 'client' || !activeSorting ? (
+              <option value="" disabled={sortingConfig.mode === 'external'}>
+                {sortingConfig.labels.none}
+              </option>
             ) : null}
             {sortableColumns.map((column) => (
               <option key={column.id} value={column.id}>

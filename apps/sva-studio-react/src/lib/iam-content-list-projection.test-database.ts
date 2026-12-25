@@ -2,55 +2,11 @@ import {
   createSyncStateQueryHandlers,
   type TestSyncState,
 } from './iam-content-list-projection.test-database-sync-state.js';
-import type { TestProjectionRow } from './iam-content-list-projection.test-database-types.js';
+import { mapInsertedProjectionRow, readNullableString, type TestProjectionRow } from './iam-content-list-projection.test-database-types.js';
+export { mapInsertedProjectionRow } from './iam-content-list-projection.test-database-types.js';
 import { deleteProjectionQueryResult } from './iam-content-list-projection.test-database-delete.js';
 import { applyStatusAndSearchFilters } from './iam-content-list-projection.test-database-search.js';
 type TestQueryResult = { rows: unknown[]; rowCount: number };
-const readNullableString = (value: unknown): string | null =>
-  typeof value === 'string' ? value : null;
-const readPayloadJson = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-export const mapInsertedProjectionRow = (row: Record<string, unknown>): TestProjectionRow => ({
-  id: String(row.id),
-  instance_id: String(row.instance_id),
-  projection_scope_key: readNullableString(row.projection_scope_key) ?? '',
-  organization_id: readNullableString(row.organization_id),
-  owner_subject_id: readNullableString(row.owner_subject_id),
-  owner_user_id: readNullableString(row.owner_user_id),
-  owner_organization_id: readNullableString(row.owner_organization_id),
-  content_type: String(row.content_type),
-  title: String(row.title),
-  published_at: readNullableString(row.published_at),
-  publish_from: readNullableString(row.publish_from),
-  publish_until: readNullableString(row.publish_until),
-  created_at: String(row.created_at),
-  created_by: String(row.created_by),
-  updated_at: String(row.updated_at),
-  updated_by: String(row.updated_by),
-  author_display_mode: row.author_display_mode === 'user' ? 'user' : 'organization',
-  author_display_name: String(row.author_display_name),
-  payload_json: readPayloadJson(row.payload_json),
-  status: row.status as TestProjectionRow['status'],
-  validation_state: row.validation_state as TestProjectionRow['validation_state'],
-  history_ref: String(row.history_ref),
-  current_revision_ref: readNullableString(row.current_revision_ref),
-  last_audit_event_ref: readNullableString(row.last_audit_event_ref),
-  source_data_provider_id: readNullableString(row.source_data_provider_id),
-  source_data_provider_name: readNullableString(row.source_data_provider_name),
-  credential_source:
-    row.credential_source === 'organization' || row.credential_source === 'user'
-      ? row.credential_source
-      : null,
-  credential_fingerprint: readNullableString(row.credential_fingerprint),
-  authorization_mode:
-    row.authorization_mode === 'exact' ? 'exact' : 'credential_visible_compatibility',
-  source_system: 'mainserver',
-  source_entity_type: String(row.source_entity_type),
-  source_entity_id: String(row.source_entity_id),
-});
-
 export const fixture = {
   projectionRows: [] as TestProjectionRow[],
   staticPageOwners: new Map<string, { variantIds: readonly string[]; ownerUserId?: string; ownerOrganizationId?: string }>(),

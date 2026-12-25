@@ -1,11 +1,13 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 import {
   readMainserverScopeResolverMode,
+  withInstanceScopedDb,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 
 import {
   createListErrorResponse,
+  EMPTY_VISIBLE_TYPE_SENTINEL,
   isIncompleteProjectionReason,
   isMainserverContentType,
   MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
@@ -20,16 +22,12 @@ import {
   resolveProjectionActorAccountId,
 } from './iam-content-list-projection-authorization.server.js';
 import type { ContentProjectionSyncState } from './iam-content-list-projection-model.server.js';
+import { loadProjectionPage } from './iam-content-list-projection-read.server.js';
 import {
-  loadProjectedContentTypes,
-  loadProjectionPage,
-  resolveEffectiveTypes,
-} from './iam-content-list-projection-read.server.js';
-import {
-  buildProjectionTargets,
   computeProjectionSyncStates,
   maybeStartBackgroundProjectionRefresh,
 } from './iam-content-list-projection-sync.server.js';
+import { buildProjectionTargets } from './iam-content-list-projection-source-binding.server.js';
 import { buildProjectionReadVisibilityRules } from './iam-content-list-visibility.js';
 import { contentProjectionLogger } from './iam-content-list-projection-sync-worker.server.js';
 
@@ -124,6 +122,49 @@ const createUnavailableSnapshotResponse = (
   );
 };
 
+const resolveEffectiveTypes = (
+  query: IamContentListQuery
+): readonly string[] | undefined => {
+  const visibleTypes = query.visibleTypes?.filter(
+    (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
+  );
+  if (query.type && visibleTypes !== undefined) {
+    return visibleTypes.includes(query.type) ? [query.type] : [];
+  }
+  return query.type ? [query.type] : visibleTypes;
+};
+
+const loadProjectedContentTypes = async (instanceId: string): Promise<readonly string[]> =>
+  withInstanceScopedDb(instanceId, async (client) => {
+    const result = await client.query<{ content_type: string }>(
+      `
+SELECT DISTINCT projection.content_type
+FROM iam.content_list_projection AS projection
+WHERE projection.instance_id = $1
+ORDER BY projection.content_type ASC;
+      `,
+      [instanceId]
+    );
+    return result.rows
+      .map((row) => row.content_type.trim())
+      .filter((contentType) => contentType.length > 0);
+  });
+
+const findBlockingSnapshot = (
+  contentType: string | undefined,
+  unavailableTypes: ReadonlySet<MainserverContentType>,
+  syncStates: readonly ContentProjectionSyncState[]
+): ContentProjectionSyncState | undefined => {
+  if (!contentType || !isMainserverContentType(contentType) || !unavailableTypes.has(contentType)) {
+    return undefined;
+  }
+  const typeStates = syncStates.filter((state) => state.contentType === contentType);
+  if (typeStates.some((state) => state.isSyncRunning || isIncompleteProjectionReason(state.lastErrorCode))) {
+    return undefined;
+  }
+  return typeStates.find((state) => state.lastErrorCode) ?? typeStates[0];
+};
+
 export const listProjectedContents = async (
   ctx: AuthenticatedRequestContext,
   query: IamContentListQuery,
@@ -195,21 +236,8 @@ export const listProjectedContents = async (
   const unavailableMainserverTypes = new Set<MainserverContentType>(
     sourceSyncStates.map((state) => state.contentType).filter((type) => !readyTypes.has(type))
   );
-  if (
-    query.type &&
-    isMainserverContentType(query.type) &&
-    unavailableMainserverTypes.has(query.type)
-  ) {
-    const typeStates = sourceSyncStates.filter((state) => state.contentType === query.type);
-    if (
-      !typeStates.some(
-        (state) => state.isSyncRunning || isIncompleteProjectionReason(state.lastErrorCode)
-      )
-    ) {
-      const blocking = typeStates.find((state) => state.lastErrorCode) ?? typeStates[0];
-      if (blocking) return createUnavailableSnapshotResponse(blocking, instanceId, requestId);
-    }
-  }
+  const blocking = findBlockingSnapshot(query.type, unavailableMainserverTypes, sourceSyncStates);
+  if (blocking) return createUnavailableSnapshotResponse(blocking, instanceId, requestId);
   const loadableAllowedTypes = typeAuthorization.allowedTypes.filter(
     (contentType) =>
       !isMainserverContentType(contentType) || !unavailableMainserverTypes.has(contentType)

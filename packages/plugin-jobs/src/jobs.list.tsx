@@ -152,23 +152,17 @@ function listPagination(
   navigate: ReturnType<typeof useNavigate>,
   pt: ReturnType<typeof usePluginTranslation>
 ) {
+  const navigatePage = (page: number, pageSize: number) => void navigate({
+    to: '/admin/content',
+    search: (current: Record<string, unknown>) => ({ ...current, type: 'jobs.job', page, pageSize }),
+  });
   return (
     <>
       <StudioField id="job-pageSize" label={pt('fields.pageSize')}>
         <Select
           id="job-pageSize"
           value={String(pageSize)}
-          onChange={(event) =>
-            void navigate({
-              to: '/admin/content',
-              search: (current: Record<string, unknown>) => ({
-                ...current,
-                type: 'jobs.job',
-                page: 1,
-                pageSize: Number(event.currentTarget.value),
-              }),
-            })
-          }
+          onChange={(event) => navigatePage(1, Number(event.currentTarget.value))}
         >
           {[25, 50, 100].map((size) => (
             <option key={size} value={size}>
@@ -184,17 +178,7 @@ function listPagination(
         pageLabel={pt('pagination.page', { page })}
         previousLabel={pt('pagination.previous')}
         nextLabel={pt('pagination.next')}
-        onPageChange={(next) =>
-          void navigate({
-            to: '/admin/content',
-            search: (current: Record<string, unknown>) => ({
-              ...current,
-              type: 'jobs.job',
-              page: next,
-              pageSize,
-            }),
-          })
-        }
+        onPageChange={(next) => navigatePage(next, pageSize)}
       />
     </>
   );

@@ -8,6 +8,7 @@ import {
 
 import { toursTranslations } from './plugin.translations.js';
 
+export const toursApiPath = '/api/v1/mainserver/tours';
 export const toursPath = '/admin/tours';
 export const toursCreatePath = '/admin/tours/new';
 export const tourDetailPath = '/admin/tours/$id';

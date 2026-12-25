@@ -168,6 +168,14 @@ function listEmptyState(
   return <StudioEmptyState>{pt(contentList.isTotalFinal ? 'list.empty' : 'list.provisionalEmpty')}</StudioEmptyState>;
 }
 
+const listLabels = (pt: Translator) => ({
+  selectionColumn: pt('fields.actions'),
+  actionsColumn: pt('fields.actions'),
+  loading: pt('messages.loading'),
+  selectAllRows: (label: string) => label,
+  selectRow: ({ label }: { label: string }) => label,
+});
+
 export function ConstructionSitesListPage({
   principalControl,
   contentList,
@@ -241,13 +249,7 @@ export function ConstructionSitesListPage({
               ? listFooter(contentList, page, pageSize, navigatePage, pt)
               : undefined
           }
-          labels={{
-            selectionColumn: pt('fields.actions'),
-            actionsColumn: pt('fields.actions'),
-            loading: pt('messages.loading'),
-            selectAllRows: (label) => label,
-            selectRow: ({ label }) => label,
-          }}
+          labels={listLabels(pt)}
         />
       </section>
     </StudioListPageTemplate>

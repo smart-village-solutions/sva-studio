@@ -138,28 +138,12 @@ export async function markMainserverProjectionOutdated(
   });
 }
 
-export const loadProjectionRefreshLeader = async (
-  client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget,
-  schemaMode: ProjectionSyncStateSchemaMode
-): Promise<{ refresh_run_id: string | null; generation: string | null } | null> => {
-  const result = await client.query<{
-    refresh_run_id: string | null;
-    generation: string | null;
-  }>(
-    schemaMode === 'scoped'
-      ? `SELECT refresh_run_id::text, generation::text FROM iam.content_list_projection_sync_state
-         WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2
-           AND sync_scope_key = $3 LIMIT 1 FOR UPDATE;`
-      : `SELECT refresh_run_id::text, generation::text FROM iam.content_list_projection_sync_state
-         WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2
-         LIMIT 1 FOR UPDATE;`,
-    schemaMode === 'scoped'
-      ? [target.instanceId, target.contentType, buildMainserverSyncScopeKey(target)]
-      : [target.instanceId, target.contentType]
-  );
-  return result.rows[0] ?? null;
-};
+export const invalidateProjectionSiblings = async (target: ContentProjectionSyncTarget): Promise<void> =>
+  withInstanceScopedDb(target.instanceId, async (client) => {
+    await lockMainserverProjectionType(client, target);
+    await invalidateMainserverProjectionSnapshots(client, target, buildMainserverSyncScopeKey(target));
+    await markMainserverGlobalMutationSucceeded(client, target);
+  });
 
 export const loadProjectionSyncState = async (
   target: ContentProjectionSyncTarget

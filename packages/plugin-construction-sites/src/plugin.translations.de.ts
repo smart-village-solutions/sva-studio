@@ -85,8 +85,6 @@ export const constructionSiteTranslationsDe = {
   list: {
     title: 'Baustellen',
     description: 'Pflegen Sie Baustellen, Zeiträume und Einschränkungen.',
-    empty: 'Keine passenden Baustellen vorhanden.',
-    provisionalEmpty: 'Im bisher verfügbaren Stand sind keine passenden Baustellen vorhanden.',
   },
   temporal: {
     planned: 'Geplant',

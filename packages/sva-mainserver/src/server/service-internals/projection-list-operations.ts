@@ -21,7 +21,7 @@ import {
   svaMainserverSurveyProjectionListDocument,
 } from '../../generated/projection-lists.js';
 import { loadFilteredGenericItemProjectionPage } from './projection-filtered-pagination.js';
-import { mapJobListFields } from '../jobs-snapshot.js';
+import { mapJobListFields } from './generic-item-mappers.js';
 import { mapConstructionSiteListFields } from '../construction-sites-source.js';
 import { normalizeVisibleListQuery, type GraphqlExecutor } from './shared.js';
 

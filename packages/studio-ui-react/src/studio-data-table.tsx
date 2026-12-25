@@ -31,6 +31,15 @@ const compareByCodeUnit = (left: string, right: string): number => {
 
 export const compareAlphabetically = (left: string, right: string) =>
   left.localeCompare(right, 'de') || compareByCodeUnit(left, right);
+function validateExternalSorting(
+  sorting: SortingState,
+  columns: readonly { id: string }[]
+) {
+  if (sorting.length > 1 || sorting.some((entry) => !columns.some((column) => column.id === entry.id))) {
+    throw new Error('studio_data_table_external_sorting_requires_at_most_one_supported_field');
+  }
+}
+
 export function StudioDataTable<TData extends RowData>({
   ariaLabel,
   labels,
@@ -75,11 +84,8 @@ export function StudioDataTable<TData extends RowData>({
   if (sortingConfig.mode !== 'disabled' && sortableColumns.length === 0) {
     throw new Error('studio_data_table_enabled_sorting_has_no_sortable_columns');
   }
-  if (
-    sortingConfig.mode === 'external' &&
-    (sorting.length !== 1 || !sortableColumns.some((column) => column.id === sorting[0]?.id))
-  ) {
-    throw new Error('studio_data_table_external_sorting_requires_one_supported_field');
+  if (sortingConfig.mode === 'external') {
+    validateExternalSorting(sorting, sortableColumns);
   }
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);

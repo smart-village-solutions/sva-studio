@@ -1,7 +1,6 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
-import type { MainserverCollectionContentType } from './mainserver-content-bindings.js';
 
 type ProjectionOwnership = Readonly<{
   organization_id: string | null;
@@ -119,8 +118,6 @@ export type TriggerProjectionRefreshResult = Readonly<{
 }>;
 
 export type MainserverProjectionMutationOperation = 'create' | 'update' | 'delete';
-
-export type TargetedMutationContentType = MainserverCollectionContentType;
 
 export type ProjectionRefreshTrigger =
   'manual' | 'mutation_follow_up' | 'reconciliation' | 'scheduler';
@@ -308,11 +305,6 @@ const resolveProjectionScopePriority = (row: ProjectionRow): number => {
   if (row.owner_user_id) return 1;
   return 0;
 };
-
-export const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
-  row.source_system === 'mainserver'
-    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
-    : row.id;
 
 export const comparePreferredProjectionRows = (
   left: ProjectionRow,

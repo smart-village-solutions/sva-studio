@@ -105,19 +105,12 @@ const readCategoryId = (url: URL): string | undefined => {
   return categoryId;
 };
 
-export const readContentListQuery = (request: Request): IamContentListQuery => {
-  const url = new URL(request.url);
-  const page = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
-  const pageSize = Math.min(
-    MAX_CONTENT_LIST_PAGE_SIZE,
-    Math.max(1, Number.parseInt(url.searchParams.get('pageSize') ?? '25', 10) || 25)
-  );
-  const q = url.searchParams.get('q')?.trim() || undefined;
-  const typeValue = url.searchParams.get('type')?.trim();
-  const { jobFilters, constructionSiteFilters, ...payloadFilters } = readMainserverListFilters(
-    typeValue,
-    (param) => url.searchParams.get(param)
-  );
+const validateListFilters = (
+  url: URL,
+  q: string | undefined,
+  jobFilters: IamJobListFilters | undefined,
+  constructionSiteFilters: IamConstructionSiteListFilters | undefined
+): void => {
   if (jobFilters && (
     (q?.length ?? 0) > 500 ||
     (['employmentType', 'visible', 'temporal'] satisfies (keyof IamJobListFilters)[])
@@ -136,19 +129,11 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
       throw new InvalidContentListQueryError();
     }
   }
-  const categoryId = readCategoryId(url);
-  const statusValue = url.searchParams.get('status')?.trim();
+};
+
+const readContentListSort = (url: URL, typeValue: string | undefined) => {
   const sortByValue = url.searchParams.get('sortBy')?.trim();
   const sortDirectionValue = url.searchParams.get('sortDirection')?.trim();
-  const requestedVisibleTypes = url.searchParams
-    .getAll('visibleType')
-    .map((value) => value.trim())
-    .filter((value) => value.length > 0);
-  const visibleTypes = requestedVisibleTypes.filter(
-    (value) => value !== EMPTY_VISIBLE_TYPE_SENTINEL
-  );
-  const hasEmptyVisibleTypeSentinel = requestedVisibleTypes.includes(EMPTY_VISIBLE_TYPE_SENTINEL);
-
   if (
     (sortByValue !== undefined &&
       !(iamContentListSortFields as readonly string[]).includes(sortByValue)) ||
@@ -158,6 +143,45 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
     throw new InvalidContentListQueryError();
   }
 
+  return {
+    sortBy:
+      (sortByValue as IamContentListQuery['sortBy']) ??
+      (usesMainserverLanguageOrder(typeValue) ? undefined : 'updatedAt'),
+    sortDirection:
+      (sortDirectionValue as IamContentListQuery['sortDirection'] | undefined) ?? 'desc',
+  };
+};
+
+const readVisibleTypeFilter = (url: URL): Pick<IamContentListQuery, 'visibleTypes'> => {
+  const requestedVisibleTypes = url.searchParams
+    .getAll('visibleType')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+  const visibleTypes = requestedVisibleTypes.filter(
+    (value) => value !== EMPTY_VISIBLE_TYPE_SENTINEL
+  );
+  const hasEmptyVisibleTypeSentinel = requestedVisibleTypes.includes(EMPTY_VISIBLE_TYPE_SENTINEL);
+
+  if (visibleTypes.length > 0) return { visibleTypes };
+  return hasEmptyVisibleTypeSentinel ? { visibleTypes: [EMPTY_VISIBLE_TYPE_SENTINEL] } : {};
+};
+
+export const readContentListQuery = (request: Request): IamContentListQuery => {
+  const url = new URL(request.url);
+  const page = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
+  const pageSize = Math.min(
+    MAX_CONTENT_LIST_PAGE_SIZE,
+    Math.max(1, Number.parseInt(url.searchParams.get('pageSize') ?? '25', 10) || 25)
+  );
+  const q = url.searchParams.get('q')?.trim() || undefined;
+  const typeValue = url.searchParams.get('type')?.trim();
+  const { jobFilters, constructionSiteFilters, ...payloadFilters } = readMainserverListFilters(
+    typeValue,
+    (param) => url.searchParams.get(param)
+  );
+  validateListFilters(url, q, jobFilters, constructionSiteFilters);
+  const categoryId = readCategoryId(url);
+  const statusValue = url.searchParams.get('status')?.trim();
   return {
     page,
     pageSize,
@@ -170,16 +194,8 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
       : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(isIamContentStatus(statusValue) ? { status: statusValue } : {}),
-    ...(visibleTypes.length > 0
-      ? { visibleTypes }
-      : hasEmptyVisibleTypeSentinel
-        ? { visibleTypes: [EMPTY_VISIBLE_TYPE_SENTINEL] }
-        : {}),
-    sortBy:
-      (sortByValue as IamContentListQuery['sortBy']) ??
-      (usesMainserverLanguageOrder(typeValue) ? undefined : 'updatedAt'),
-    sortDirection:
-      (sortDirectionValue as IamContentListQuery['sortDirection'] | undefined) ?? 'desc',
+    ...readVisibleTypeFilter(url),
+    ...readContentListSort(url, typeValue),
   };
 };
 

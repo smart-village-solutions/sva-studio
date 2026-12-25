@@ -16,6 +16,7 @@ import {
   buildProjectionLogContext,
   contentProjectionLogger,
   buildProjectionTargetKey,
+  loadProjectionRefreshLeader,
   loadProjectionSyncStateSchemaMode,
   loadProjectionTableSchemaMode,
   type ProjectionSyncStateSchemaMode,
@@ -25,7 +26,6 @@ import {
   countProjectedRowsForScopeWithClient,
   hasNewerMainserverProjectionSuccess,
   invalidateMainserverProjectionSnapshots,
-  loadProjectionRefreshLeader,
   lockMainserverProjectionType,
   markMainserverGlobalMutationSucceeded,
   markProjectionSyncFailed,
@@ -45,13 +45,10 @@ import {
 export * from './iam-content-list-projection-repository-schema.server.js';
 export * from './iam-content-list-projection-repository-sync-state.server.js';
 
-export const deleteMainserverProjectionRowByEntity = async (
-  client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget,
-  sourceEntityId: string
-): Promise<number> => {
-  return deleteMainserverProjectionRows(client, target, { kind: 'entity', sourceEntityId });
-};
+const projectionRefreshSuperseded = () =>
+  Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
+    code: 'projection_refresh_superseded',
+  });
 
 const upsertMainserverProjectionRows = async (
   client: ProjectionDbClient,
@@ -82,12 +79,7 @@ export const upsertSingleMainserverProjectionRow = async (
     const leader = await loadProjectionRefreshLeader(client, target, schemaMode);
     if (leader?.refresh_run_id !== refreshRunId) {
       if (target.ownershipPrincipal) {
-        throw Object.assign(
-          new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'),
-          {
-            code: 'projection_refresh_superseded',
-          }
-        );
+        throw projectionRefreshSuperseded();
       }
       return;
     }
@@ -108,9 +100,7 @@ export const upsertSingleMainserverProjectionRow = async (
           actorProjection.row.credentialSource
         )))
     ) {
-      throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
-        code: 'projection_refresh_superseded',
-      });
+      throw projectionRefreshSuperseded();
     }
     await upsertMainserverProjectionRows(
       client,
@@ -377,9 +367,7 @@ export const persistMainserverProjectionRowsProgressively = async (
       'projection_refresh_superseded',
       'Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'
     );
-    throw Object.assign(new Error('Ein neuerer Mainserver-Abgleich hat diesen Lauf überholt.'), {
-      code: 'projection_refresh_superseded',
-    });
+    throw projectionRefreshSuperseded();
   }
   if (rowsPersisted) {
     await reconcilePersistedMainserverProjectionRows(input.target, dedupedRows);

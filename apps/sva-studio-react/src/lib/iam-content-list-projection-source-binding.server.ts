@@ -2,6 +2,9 @@ import {
   loadCurrentMainserverDataProviderBinding,
   readEffectiveSvaMainserverCredentialsWithStatus,
   readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
+  withInstanceScopedDb,
+  type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import type { IamContentListItem } from '@sva/core';
 import type { SvaMainserverProjectionListItem } from '@sva/sva-mainserver';
@@ -21,6 +24,11 @@ import {
   type MainserverProjectionLoadedPage,
 } from './iam-content-list-projection-source-loaders.server.js';
 import { studioMainserverGenericTypeOwnership } from './mainserver-generic-type-registry.server.js';
+import {
+  loadProjectionSyncStateSchemaMode,
+  loadProjectionTableSchemaMode,
+  toMainserverContentType,
+} from './iam-content-list-projection-repository-schema.server.js';
 import { getMainserverContentBinding } from './mainserver-content-bindings.js';
 
 const contentProjectionLogger = createSdkLogger({
@@ -273,4 +281,50 @@ export const loadMainserverProjectionPage = async (
       pageQuery,
     })),
   });
+};
+
+export const buildProjectionTargets = async (
+  ctx: AuthenticatedRequestContext,
+  contentTypes: readonly string[],
+  actorAccountId: string | undefined
+): Promise<readonly ContentProjectionSyncTarget[]> => {
+  const targets = contentTypes.flatMap((contentType) => {
+    const mainserverContentType = toMainserverContentType(contentType);
+    if (!mainserverContentType || !ctx.user.instanceId || !actorAccountId) {
+      return [];
+    }
+
+    return [
+      {
+        instanceId: ctx.user.instanceId,
+        keycloakSubject: ctx.user.id,
+        actorAccountId,
+        contentType: mainserverContentType,
+        ...(ctx.activeOrganizationId ? { organizationId: ctx.activeOrganizationId } : {}),
+      } satisfies ContentProjectionSyncTarget,
+    ];
+  });
+  const instanceId = ctx.user.instanceId;
+  if (
+    !targets.length ||
+    !instanceId ||
+    !ctx.activeOrganizationId ||
+    readMainserverScopeResolverMode() !== 'automatic'
+  ) {
+    return targets;
+  }
+  const supportsIndependentSources = await withInstanceScopedDb(
+    instanceId,
+    async (client) =>
+      (await loadProjectionTableSchemaMode(client, instanceId)) === 'scoped' &&
+      (await loadProjectionSyncStateSchemaMode(client, instanceId)) === 'scoped'
+  );
+  return supportsIndependentSources
+    ? targets.flatMap((target) =>
+        resolveMainserverEditorialPrincipals(ctx.activeOrganizationId, 'user').map((actingPrincipalType) => ({
+          ...target,
+          actingPrincipalType,
+        }))
+      )
+    : targets;
 };

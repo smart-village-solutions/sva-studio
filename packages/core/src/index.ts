@@ -79,17 +79,6 @@ export {
   type IamContentHistoryEntry,
   type IamContentListItem,
   type IamContentListQuery,
-  type IamJobListFilters,
-  type IamStaticPageVersionFilter,
-  compareStaticPageVersions,
-  readIamStaticPageVariant,
-  type IamConstructionSiteListFilters,
-  type IamProjectedConstructionSiteFields,
-  readIamProjectedConstructionSiteFields,
-  type IamProjectedJobFields,
-  iamJobListTemporalStates,
-  readIamProjectedJobFields,
-  resolveIamJobTemporalState,
   type IamContentListSortDirection,
   type IamContentListSortField,
   type IamContentOwnerPrincipal,
@@ -104,10 +93,8 @@ export {
   type TransferIamContentOwnershipInput,
   type UpdateIamContentInput,
 } from './content-management.js';
-export {
-  buildMainserverProjectionScopeKey,
-  type MainserverProjectionScope,
-} from './mainserver-projection-scope.js';
+export * from './content-management-projection-fields.js';
+export { buildMainserverProjectionScopeKey, type MainserverProjectionScope } from './mainserver-projection-scope.js';
 
 export {
   studioImportContract,

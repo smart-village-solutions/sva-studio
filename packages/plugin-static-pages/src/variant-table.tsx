@@ -1,8 +1,13 @@
+import { staticPagesPagination } from './descriptor.js';
 import { Link } from '@tanstack/react-router';
 import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
 import {
   Badge,
   Button,
+  Input,
+  Select,
+  StudioField,
+  StudioPagination,
   StudioDataTable,
   StudioTableValueAction,
   type StudioColumnDef,
@@ -128,5 +133,106 @@ export function VariantTable({
         selectRow: ({ label }) => label,
       }}
     />
+  );
+}
+
+const { pageSizeOptions: pageSizes } = staticPagesPagination;
+
+type UpdateListSearch = (changes: ListSearch) => void;
+
+export function ListFilters({
+  query,
+  version,
+  update,
+  pt,
+}: {
+  query: string;
+  version: VersionFilter;
+  update: UpdateListSearch;
+  pt: Translator;
+}) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      <StudioField id="static-pages-search" label={pt('fields.search')}>
+        <Input
+          id="static-pages-search"
+          value={query}
+          onChange={(event) =>
+            update({ q: event.currentTarget.value || undefined, page: undefined })
+          }
+        />
+      </StudioField>
+      <StudioField id="static-pages-filter" label={pt('fields.filter')}>
+        <Select
+          id="static-pages-filter"
+          value={version}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            update({
+              version: value === 'standard' || value === 'versioned' ? value : undefined,
+              page: undefined,
+            });
+          }}
+        >
+          <option value="all">{pt('variants.all')}</option>
+          <option value="standard">{pt('variants.standard')}</option>
+          <option value="versioned">{pt('variants.versioned')}</option>
+        </Select>
+      </StudioField>
+    </div>
+  );
+}
+
+export function ListPagination({
+  page,
+  pageSize,
+  start,
+  count,
+  total,
+  isTotalFinal,
+  update,
+  pt,
+}: {
+  page: number;
+  pageSize: number;
+  start: number;
+  count: number;
+  total: number;
+  isTotalFinal: boolean;
+  update: UpdateListSearch;
+  pt: Translator;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <StudioField id="static-pages-page-size" label={pt('list.pageSize')}>
+        <Select
+          id="static-pages-page-size"
+          value={pageSize}
+          onChange={(event) =>
+            update({ pageSize: Number(event.currentTarget.value), page: undefined })
+          }
+        >
+          {pageSizes.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </Select>
+      </StudioField>
+      <StudioPagination
+        page={page}
+        hasNextPage={start + pageSize < total}
+        ariaLabel={pt('list.pagination')}
+        pageLabel={
+          isTotalFinal
+            ? pt('list.results', { from: total ? start + 1 : 0, to: start + count, total })
+            : pt('list.provisionalPage', { page })
+        }
+        previousLabel={pt('list.previous')}
+        nextLabel={pt('list.next')}
+        onPageChange={(nextPage) => update({ page: nextPage })}
+        className="flex-1"
+      />
+    </div>
   );
 }

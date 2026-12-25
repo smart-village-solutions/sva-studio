@@ -9,6 +9,11 @@ export const pluginConstructionSitesTranslations = {
   de: {
     'construction-sites': {
       ...constructionSiteTranslationsDe,
+      list: {
+        ...constructionSiteTranslationsDe.list,
+        empty: 'Keine passenden Baustellen vorhanden.',
+        provisionalEmpty: 'Im bisher verfügbaren Stand sind keine passenden Baustellen vorhanden.',
+      },
       source: constructionSourceDe,
       fields: {
         ...constructionSiteTranslationsDe.fields,
@@ -20,6 +25,11 @@ export const pluginConstructionSitesTranslations = {
   en: {
     'construction-sites': {
       ...constructionSiteTranslationsEn,
+      list: {
+        ...constructionSiteTranslationsEn.list,
+        empty: 'No matching construction sites.',
+        provisionalEmpty: 'No matching construction sites in the available results.',
+      },
       source: constructionSourceEn,
       fields: {
         ...constructionSiteTranslationsEn.fields,

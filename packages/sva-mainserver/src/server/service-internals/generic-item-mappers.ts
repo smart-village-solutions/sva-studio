@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { IamProjectedJobFields } from '@sva/core';
 
 import type {
   SvaMainserverAccessibilityInformation,
@@ -35,7 +36,21 @@ import {
 import { defined, optionalString, toSvaMainserverError } from './shared.js';
 import { parseResilientDetail } from './resilient-detail-mapper.js';
 import { JOBS_GENERIC_TYPE } from '../jobs-contract.js';
-import { mapJobListFields } from '../jobs-snapshot.js';
+const readJobText = (value: unknown) => typeof value === 'string' ? value : '';
+const readJobObject = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+export const mapJobListFields = (source: Record<string, unknown>): IamProjectedJobFields | undefined =>
+  typeof source.visible === 'boolean'
+    ? {
+        employer: readJobText(readJobObject(Array.isArray(source.companies) ? source.companies[0] : undefined).name),
+        employmentType: readJobText(readJobObject(source.payload).employmentType),
+        publicationDate: readJobText(source.publicationDate).slice(0, 10),
+        dateEnd: readJobText(readJobObject(Array.isArray(source.dates) ? source.dates[0] : undefined).dateEnd).slice(0, 10),
+        visible: source.visible,
+      }
+    : undefined;
+
 
 const genericItemSchema = z.object({
   id: z.string().min(1),

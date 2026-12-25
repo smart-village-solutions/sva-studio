@@ -10,12 +10,8 @@ import {
   withInstanceScopedDb,
 } from '@sva/auth-runtime/server';
 
+import type { MainserverContentType } from './iam-content-list-api.shared.js';
 import {
-  EMPTY_VISIBLE_TYPE_SENTINEL,
-  type MainserverContentType,
-} from './iam-content-list-api.shared.js';
-import {
-  buildProjectionDeduplicationKey,
   comparePreferredProjectionRows,
   compareProjectionRows,
   mapProjectionRow,
@@ -87,33 +83,10 @@ const filterProjectedListRows = (
   return { rows: matches, provisional };
 };
 
-export const resolveEffectiveTypes = (
-  query: IamContentListQuery
-): readonly string[] | undefined => {
-  const visibleTypes = query.visibleTypes?.filter(
-    (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
-  );
-  if (query.type && visibleTypes !== undefined) {
-    return visibleTypes.includes(query.type) ? [query.type] : [];
-  }
-  return query.type ? [query.type] : visibleTypes;
-};
-
-export const loadProjectedContentTypes = async (instanceId: string): Promise<readonly string[]> =>
-  withInstanceScopedDb(instanceId, async (client) => {
-    const result = await client.query<{ content_type: string }>(
-      `
-SELECT DISTINCT projection.content_type
-FROM iam.content_list_projection AS projection
-WHERE projection.instance_id = $1
-ORDER BY projection.content_type ASC;
-      `,
-      [instanceId]
-    );
-    return result.rows
-      .map((row) => row.content_type.trim())
-      .filter((contentType) => contentType.length > 0);
-  });
+const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
+  row.source_system === 'mainserver'
+    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
+    : row.id;
 
 const buildProjectionReadVisibilitySql = (
   rules: readonly ProjectionReadVisibilityRule[],

@@ -35,7 +35,6 @@ const contentAdminResource = appAdminResources.find(
 );
 const contentListCapabilities = contentAdminResource?.capabilities?.list;
 export const contentPagination = contentListCapabilities?.pagination;
-export const contentSorting = contentListCapabilities?.sorting;
 
 export const useRestoreContentListRowFocus = (items: readonly { readonly id: string }[]) => {
   const { state: locationState } = useLocation();
@@ -148,15 +147,7 @@ const normalizeSortState = (value: unknown): ContentListSortState | undefined =>
   return undefined;
 };
 
-const resolveFallbackSortState = (): ContentListSortState | undefined =>
-  contentSorting
-    ? {
-        field: contentSorting.defaultField,
-        direction: contentSorting.defaultDirection,
-      }
-    : undefined;
-
-const resolveRouteSortState = (search: RouteSearchState): ContentListSortState | undefined => {
+export const resolveRouteSortState = (search: RouteSearchState): ContentListSortState | undefined => {
   const sortFromExplicitParams =
     typeof search.sortBy === 'string'
       ? normalizeSortState({
@@ -182,7 +173,7 @@ export const readNormalizedRouteState = (search: RouteSearchState): ContentListR
     pageSize: normalizePositiveInteger(search.pageSize, pageSizeDefault),
     ...readMainserverPayloadFilters(type, (param) => search[param]),
     ...(isIamContentCategoryId(search.categoryId) ? { categoryId: search.categoryId } : {}),
-    sort: resolveRouteSortState(search) ?? resolveFallbackSortState(),
+    sort: resolveRouteSortState(search),
   };
 };
 
@@ -191,7 +182,7 @@ export const serializeRouteState = (state: ContentListRouteState): RouteSearchSt
   ...readMainserverPayloadFilters(state.type, (param) => state[param]),
   ...(state.categoryId ? { categoryId: state.categoryId } : {}),
   ...(state.status !== 'all' ? { status: state.status } : {}),
-  ...(state.sort ? { sortBy: state.sort.field, sortDirection: state.sort.direction } : {}),
+  ...(state.sort ? { sort: state.sort.direction === 'desc' ? `-${state.sort.field}` : state.sort.field } : {}),
   page: state.page,
   pageSize: state.pageSize,
 });

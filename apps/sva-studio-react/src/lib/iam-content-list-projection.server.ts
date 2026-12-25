@@ -31,10 +31,10 @@ import {
   registeredGenericItemContentTypes,
 } from './iam-content-list-projection-source.server.js';
 import {
-  buildProjectionTargets,
   triggerMainserverProjectionRefresh,
   triggerMainserverProjectionRefreshBatch,
 } from './iam-content-list-projection-sync.server.js';
+import { buildProjectionTargets } from './iam-content-list-projection-source-binding.server.js';
 
 export { listProjectedContents } from './iam-content-list-projection-list.server.js';
 export type { ProjectionRow } from './iam-content-list-projection-model.server.js';

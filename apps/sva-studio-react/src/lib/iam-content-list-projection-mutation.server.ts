@@ -23,9 +23,8 @@ import type {
 } from './iam-content-list-projection-model.server.js';
 import {
   buildProjectionLogContext,
-  deleteMainserverProjectionRowByEntity,
-  buildMainserverSyncScopeKey,
   invalidateMainserverProjectionSnapshots,
+  invalidateProjectionSiblings,
   lockMainserverProjectionType,
   markMainserverGlobalMutationSucceeded,
   markMainserverProjectionOutdated,
@@ -33,6 +32,7 @@ import {
   markProjectionSyncStarted,
   upsertSingleMainserverProjectionRow,
 } from './iam-content-list-projection-repository.server.js';
+import { deleteMainserverProjectionRows } from './iam-content-list-projection-repository-transfer.server.js';
 import {
   GENERIC_ITEMS_CONTENT_TYPE,
   assertVerifiedTransferOwner,
@@ -84,7 +84,7 @@ const deleteProjectionMutation = async (input: MutationRefreshInput): Promise<vo
   await recordDeletionAudit(input);
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
-    await deleteMainserverProjectionRowByEntity(client, input.target, input.entityId);
+    await deleteMainserverProjectionRows(client, input.target, { kind: 'entity', sourceEntityId: input.entityId });
     await markMainserverGlobalMutationSucceeded(client, input.target);
     await invalidateMainserverProjectionSnapshots(client, input.target);
   });
@@ -258,7 +258,7 @@ const deleteStaleGenericItemSiblingProjection = async (
   const remove = () =>
     withInstanceScopedDb(target.instanceId, async (client) => {
       await lockMainserverProjectionType(client, target);
-      const removed = (await deleteMainserverProjectionRowByEntity(client, target, entityId)) > 0;
+      const removed = (await deleteMainserverProjectionRows(client, target, { kind: 'entity', sourceEntityId: entityId })) > 0;
       if (removed || operation === 'delete') {
         await markMainserverGlobalMutationSucceeded(client, target);
         if (operation === 'delete') await invalidateMainserverProjectionSnapshots(client, target);
@@ -381,16 +381,7 @@ export const refreshGenericItemSiblingProjections = async (
     removedStaleSibling ||= removed;
   }
   if (input.operation === 'update' && successor && removedStaleSibling) {
-    const successorTarget = { ...input.target, contentType: successor };
-    await withInstanceScopedDb(successorTarget.instanceId, async (client) => {
-      await lockMainserverProjectionType(client, successorTarget);
-      await invalidateMainserverProjectionSnapshots(
-        client,
-        successorTarget,
-        buildMainserverSyncScopeKey(successorTarget)
-      );
-      await markMainserverGlobalMutationSucceeded(client, successorTarget);
-    });
+    await invalidateProjectionSiblings({ ...input.target, contentType: successor });
   }
 
   if (!successor || !loadedItem.item) return undefined;

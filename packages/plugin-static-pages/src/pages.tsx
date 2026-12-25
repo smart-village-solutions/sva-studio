@@ -11,18 +11,14 @@ import {
 } from '@sva/plugin-sdk';
 import {
   Button,
-  Select,
-  Input,
   StudioEmptyState,
   StudioErrorState,
-  StudioField,
   StudioListPageTemplate,
-  StudioPagination,
 } from '@sva/studio-ui-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { VariantTable, type ListSearch } from './variant-table.js';
-import { type Translator, type VersionFilter } from './static-pages-api.js';
+import { ListFilters, ListPagination, VariantTable, type ListSearch } from './variant-table.js';
+import type { Translator } from './static-pages-api.js';
 
 const { pageSizeOptions: pageSizes, defaultPageSize } = staticPagesPagination;
 
@@ -69,105 +65,6 @@ function useReturnFocus(ready: boolean) {
   return tableRegion;
 }
 
-type UpdateListSearch = (changes: ListSearch) => void;
-
-function ListFilters({
-  query,
-  version,
-  update,
-  pt,
-}: {
-  query: string;
-  version: VersionFilter;
-  update: UpdateListSearch;
-  pt: Translator;
-}) {
-  return (
-    <div className="flex flex-wrap gap-3">
-      <StudioField id="static-pages-search" label={pt('fields.search')}>
-        <Input
-          id="static-pages-search"
-          value={query}
-          onChange={(event) =>
-            update({ q: event.currentTarget.value || undefined, page: undefined })
-          }
-        />
-      </StudioField>
-      <StudioField id="static-pages-filter" label={pt('fields.filter')}>
-        <Select
-          id="static-pages-filter"
-          value={version}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
-            update({
-              version: value === 'standard' || value === 'versioned' ? value : undefined,
-              page: undefined,
-            });
-          }}
-        >
-          <option value="all">{pt('variants.all')}</option>
-          <option value="standard">{pt('variants.standard')}</option>
-          <option value="versioned">{pt('variants.versioned')}</option>
-        </Select>
-      </StudioField>
-    </div>
-  );
-}
-
-function ListPagination({
-  page,
-  pageSize,
-  start,
-  count,
-  total,
-  isTotalFinal,
-  update,
-  pt,
-}: {
-  page: number;
-  pageSize: number;
-  start: number;
-  count: number;
-  total: number;
-  isTotalFinal: boolean;
-  update: UpdateListSearch;
-  pt: Translator;
-}) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <StudioField id="static-pages-page-size" label={pt('list.pageSize')}>
-        <Select
-          id="static-pages-page-size"
-          value={pageSize}
-          onChange={(event) =>
-            update({ pageSize: Number(event.currentTarget.value), page: undefined })
-          }
-        >
-          {pageSizes.map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </Select>
-      </StudioField>
-      <StudioPagination
-        page={page}
-        hasNextPage={start + pageSize < total}
-        ariaLabel={pt('list.pagination')}
-        pageLabel={
-          isTotalFinal
-            ? pt('list.results', { from: total ? start + 1 : 0, to: start + count, total })
-            : pt('list.provisionalPage', { page })
-        }
-        previousLabel={pt('list.previous')}
-        nextLabel={pt('list.next')}
-        onPageChange={(nextPage) => update({ page: nextPage })}
-        className="flex-1"
-      />
-    </div>
-  );
-}
-
 function CreateStaticPageLink({ search, pt }: { search: ListSearch; pt: Translator }) {
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
@@ -189,6 +86,60 @@ function CreateStaticPageLink({ search, pt }: { search: ListSearch; pt: Translat
   );
 }
 
+function projectedVariants(contentList: HostContentListViewData | undefined) {
+  return (contentList?.items ?? []).map((item) => {
+    const variant = readIamStaticPageVariant(item.payload);
+    return {
+      id: item.id,
+      name: variant?.name ?? item.title,
+      version: variant?.version,
+      latest: contentList?.isTotalFinal && variant?.latest,
+      updatedAt: item.updatedAt,
+      createdAt: item.createdAt,
+      ownerDisplayName: item.ownerDisplayName,
+    };
+  });
+}
+
+function listEmptyState(contentList: HostContentListViewData | undefined, filtered: boolean, pt: Translator) {
+  if (contentList?.error) {
+    return <StudioErrorState onRetry={contentList.retry}>{contentList.error}</StudioErrorState>;
+  }
+  const message = !contentList?.isTotalFinal ? 'list.provisionalEmpty' : filtered ? 'list.noMatches' : 'empty';
+  return <StudioEmptyState>{pt(message)}</StudioEmptyState>;
+}
+
+function useCorrectedListPage({
+  contentList,
+  ready,
+  pageSize,
+  page,
+  pathname,
+  navigate,
+}: {
+  contentList: HostContentListViewData | undefined;
+  ready: boolean;
+  pageSize: number;
+  page: number;
+  pathname: string;
+  navigate: ReturnType<typeof useNavigate>;
+}) {
+  const finalPage = contentList?.isTotalFinal
+    ? Math.max(1, Math.ceil(contentList.pagination.total / pageSize))
+    : undefined;
+  useEffect(() => {
+    if (!ready || finalPage === undefined || page <= finalPage) return;
+    void navigate({
+      to: pathname === '/admin/content' ? '/admin/content' : base,
+      search: (previous: Record<string, unknown>) => ({
+        ...previous,
+        page: finalPage > 1 ? finalPage : undefined,
+      }),
+      replace: true,
+    });
+  }, [ready, page, finalPage, pathname, navigate]);
+}
+
 export const StaticPagesList = ({
   contentList,
   children,
@@ -207,36 +158,12 @@ export const StaticPagesList = ({
       search: { ...rawSearch, ...search, ...changes },
       replace: true,
     });
-  const items = (contentList?.items ?? []).map((item) => {
-    const variant = readIamStaticPageVariant(item.payload);
-    return {
-      id: item.id,
-      name: variant?.name ?? item.title,
-      version: variant?.version,
-      latest: contentList?.isTotalFinal && variant?.latest,
-      updatedAt: item.updatedAt,
-      createdAt: item.createdAt,
-      ownerDisplayName: item.ownerDisplayName,
-    };
-  });
+  const items = projectedVariants(contentList);
   const page = contentList?.pagination.page ?? 1;
   const pageSize = contentList?.pagination.pageSize ?? search.pageSize ?? defaultPageSize;
   const start = (page - 1) * pageSize;
   const ready = Boolean(contentList && !contentList.isLoading && !contentList.error);
-  const finalPage = contentList?.isTotalFinal
-    ? Math.max(1, Math.ceil(contentList.pagination.total / pageSize))
-    : undefined;
-  useEffect(() => {
-    if (!ready || finalPage === undefined || page <= finalPage) return;
-    void navigate({
-      to: pathname === '/admin/content' ? '/admin/content' : base,
-      search: (previous: Record<string, unknown>) => ({
-        ...previous,
-        page: finalPage > 1 ? finalPage : undefined,
-      }),
-      replace: true,
-    });
-  }, [ready, page, finalPage, pathname, navigate]);
+  useCorrectedListPage({ contentList, ready, pageSize, page, pathname, navigate });
   const tableRegion = useReturnFocus(ready);
   return (
     <StudioListPageTemplate title={pt('navigation.title')} description={pt('list.description')}>
@@ -253,21 +180,7 @@ export const StaticPagesList = ({
           loading={!contentList || (contentList.isLoading && !items.length)}
           toolbar={<ListFilters query={q} version={version} update={updateSearch} pt={pt} />}
           createAction={<CreateStaticPageLink search={search} pt={pt} />}
-          emptyState={
-            contentList?.error ? (
-              <StudioErrorState onRetry={contentList.retry}>{contentList.error}</StudioErrorState>
-            ) : (
-              <StudioEmptyState>
-                {pt(
-                  !contentList?.isTotalFinal
-                    ? 'list.provisionalEmpty'
-                    : q || version !== 'all'
-                      ? 'list.noMatches'
-                      : 'empty'
-                )}
-              </StudioEmptyState>
-            )
-          }
+          emptyState={listEmptyState(contentList, Boolean(q) || version !== 'all', pt)}
           result={
             contentList && (ready || items.length > 0) ? (
               <ListPagination

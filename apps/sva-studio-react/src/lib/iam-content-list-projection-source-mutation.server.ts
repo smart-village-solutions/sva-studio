@@ -22,11 +22,11 @@ import type {
   ContentProjectionSyncTarget,
   MainserverProjectionMutationOperation,
   MainserverProjectionRowInput,
-  TargetedMutationContentType,
 } from './iam-content-list-projection-model.server.js';
 import { buildProjectionLogContext } from './iam-content-list-projection-repository.server.js';
 import {
   getMainserverContentBinding,
+  type MainserverCollectionContentType,
   type MainserverGenericItemContentType,
 } from './mainserver-content-bindings.js';
 
@@ -135,7 +135,7 @@ const createGenericItemMutationLoader =
   };
 
 export const mainserverMutationProjectionLoaders: Record<
-  TargetedMutationContentType,
+  MainserverCollectionContentType,
   MainserverMutationProjectionLoader
 > = {
   'events.event-record': async ({
@@ -255,7 +255,7 @@ export const loadMainserverProjectionMutationRow = async (
   const credentialSource: IamContentListItem['credentialSource'] =
     principalContext.actingPrincipalType;
   const loader =
-    mainserverMutationProjectionLoaders[target.contentType as TargetedMutationContentType];
+    mainserverMutationProjectionLoaders[target.contentType as MainserverCollectionContentType];
   if (loader) {
     const row = await loader({
       target,

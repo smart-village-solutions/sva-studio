@@ -85,8 +85,6 @@ export const constructionSiteTranslationsEn = {
   list: {
     title: 'Construction sites',
     description: 'Manage construction sites, dates and restrictions.',
-    empty: 'No matching construction sites.',
-    provisionalEmpty: 'No matching construction sites in the available results.',
   },
   temporal: {
     planned: 'Planned',

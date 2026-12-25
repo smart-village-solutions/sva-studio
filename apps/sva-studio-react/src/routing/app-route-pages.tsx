@@ -15,6 +15,7 @@ import { useAuth } from '../providers/auth-provider';
 import { ContentListPage } from '../routes/content/-content-list-page';
 import {
   resolveContentSortField,
+  resolveRouteSortState,
   useRestoreContentListRowFocus,
 } from '../routes/content/-content-list-route-state';
 import {
@@ -69,17 +70,20 @@ export const ProjectedPluginList = ({
 }) => {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const query = useMemo<IamContentListQuery>(
-    () => ({
-      ...normalizeListSearch(search),
-      ...(typeof search.pageSize === 'number' && search.pageSize > 0 && search.pageSize <= 100
-        ? { pageSize: search.pageSize }
-        : {}),
-      ...readMainserverListFilters(contentType, (param) => search[param]),
-      type: contentType,
-      q: typeof search.q === 'string' ? search.q : undefined,
-      sortBy: resolveContentSortField(search.sortBy, contentType),
-      sortDirection: search.sortDirection === 'asc' ? 'asc' : 'desc',
-    }),
+    () => {
+      const sort = resolveRouteSortState(search);
+      return {
+        ...normalizeListSearch(search),
+        ...(typeof search.pageSize === 'number' && search.pageSize > 0 && search.pageSize <= 100
+          ? { pageSize: search.pageSize }
+          : {}),
+        ...readMainserverListFilters(contentType, (param) => search[param]),
+        type: contentType,
+        q: typeof search.q === 'string' ? search.q : undefined,
+        sortBy: resolveContentSortField(sort?.field, contentType),
+        sortDirection: sort?.direction ?? 'desc',
+      };
+    },
     [contentType, search]
   );
   const list = useContents(query);
@@ -102,24 +106,38 @@ export const ProjectedPluginList = ({
   );
 };
 
+function useContentListScope() {
+  const { user } = useAuth();
+  const { context, isUpdating } = useOrganizationContext();
+  return {
+    hasOrganizationContext: context !== null,
+    listScope: JSON.stringify([user?.id, user?.instanceId, context?.activeOrganizationId, isUpdating]),
+  };
+}
+
+function canDisplayProjectedList(
+  usesProjection: boolean | undefined,
+  resolution: ReturnType<typeof useMainserverPrincipalControl>,
+  hasOrganizationContext: boolean
+) {
+  return usesProjection && (
+    resolution.kind === 'ready' ||
+    (hasOrganizationContext && resolution.reason === 'context_unavailable')
+  );
+}
+
 export const ContentListRoutePage = () => {
   const { type: contentType } = useSearch({ strict: false }) as { type?: string };
-  const pluginList = contentType ? pluginListViewByContentType.get(contentType) : undefined;
+  const pluginList = pluginListViewByContentType.get(contentType ?? '');
   const PluginList = pluginList?.View;
   const mutationCapabilities = useMainserverMutationCapabilities();
   const resolution = useMainserverPrincipalControl();
-  const { user } = useAuth();
-  const { context, isUpdating } = useOrganizationContext();
 
   const { permissionActions } = useContentAccess();
   const [transferListScope, setTransferListScope] = useState<string>();
-  const listScope = JSON.stringify([
-    user?.id,
-    user?.instanceId,
-    context?.activeOrganizationId,
-    isUpdating,
-  ]);
+  const { listScope, hasOrganizationContext } = useContentListScope();
   const pluginListScope = JSON.stringify([listScope, contentType]);
+  const principalControl = resolution.kind === 'ready' ? resolution.control : undefined;
   const canOpenTransferList =
     Boolean(PluginList) &&
     resolution.kind === 'ready' &&
@@ -127,19 +145,21 @@ export const ContentListRoutePage = () => {
     permissionActions.includes('content.transferOwnership') &&
     mutationCapabilities.enabledActions.includes('content.transferOwnership');
   const showTransferList = canOpenTransferList && transferListScope === pluginListScope;
-  const canShowProjectedList =
-    pluginList?.usesHostProjection &&
-    (resolution.kind === 'ready' ||
-      (context !== null && resolution.reason === 'context_unavailable'));
+  const ListView = showTransferList ? undefined : PluginList;
+  const canShowProjectedList = canDisplayProjectedList(
+    pluginList?.usesHostProjection,
+    resolution,
+    hasOrganizationContext
+  );
 
   if (PluginList && !canShowProjectedList && resolution.kind === 'unavailable') {
     return <MainserverPrincipalAlert reason={resolution.reason} />;
   }
   return (
     <div className="space-y-5">
-      {resolution.kind === 'unavailable' ? (
+      {resolution.kind === 'unavailable' && (
         <MainserverPrincipalAlert reason={resolution.reason} hideLoading />
-      ) : null}
+      )}
       {canOpenTransferList ? (
         <Button
           variant="secondary"
@@ -148,22 +168,22 @@ export const ContentListRoutePage = () => {
           {t(showTransferList ? 'content.actions.back' : 'content.batch.title')}
         </Button>
       ) : null}
-      {PluginList && contentType && !showTransferList && canShowProjectedList ? (
+      {ListView && contentType && canShowProjectedList ? (
         <ProjectedPluginList
           key={pluginListScope}
           contentType={contentType}
-          View={PluginList}
-          principalControl={resolution.kind === 'ready' ? resolution.control : undefined}
+          View={ListView}
+          principalControl={principalControl}
         />
-      ) : PluginList && !showTransferList && resolution.kind === 'ready' ? (
-        <PluginList principalControl={resolution.control} />
+      ) : ListView && principalControl ? (
+        <ListView principalControl={principalControl} />
       ) : (
         <ContentListPage
           key={listScope}
           enabledMainserverMutationActions={
-            resolution.kind === 'ready' ? mutationCapabilities.enabledActions : []
+            principalControl ? mutationCapabilities.enabledActions : []
           }
-          principalControl={resolution.kind === 'ready' ? resolution.control : undefined}
+          principalControl={principalControl}
         />
       )}
     </div>

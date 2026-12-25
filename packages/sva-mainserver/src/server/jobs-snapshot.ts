@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { IamProjectedJobFields } from '@sva/core';
 import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
 import { jobWriteFields } from '../generated/jobs.js';
 import { emptyJobContact, type JobInput, type JobRecord } from './jobs-contract.js';
@@ -28,17 +27,6 @@ const numeric = (value: unknown): number | null =>
       ? Number(value)
       : null;
 const date = (value: unknown) => string(value).slice(0, 10);
-
-export const mapJobListFields = (source: RawRecord): IamProjectedJobFields | undefined =>
-  typeof source.visible === 'boolean'
-    ? {
-        employer: string(object(Array.isArray(source.companies) ? source.companies[0] : undefined).name),
-        employmentType: string(object(source.payload).employmentType),
-        publicationDate: date(source.publicationDate),
-        dateEnd: date(object(Array.isArray(source.dates) ? source.dates[0] : undefined).dateEnd),
-        visible: source.visible,
-      }
-    : undefined;
 
 const contact = (value: unknown): JobInput['contacts'][number] => {
   const item = object(value);

@@ -1,9 +1,10 @@
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 
 import { errorJson, isResponse, json } from './content-route-core.js';
-import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
+import { MAINSERVER_ACTING_PRINCIPAL_HEADER, withMainserverContextBinding } from './content-route-context.js';
 import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import { resolveMainserverResourceAccess } from './mutation-principal.js';
+import { readMainserverEditorialDetail } from './mutation-principal-resource-access.js';
 import { PROJECTS_CONTENT_TYPE } from './projects-contract.js';
 import { mapProjectRead } from './projects-create-mapping.js';
 import {
@@ -14,7 +15,7 @@ import {
   projectAuthorizationResource,
 } from './projects-route-authorization.js';
 
-export const detailProject = async (
+const detailProject = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
   contentId: string
@@ -67,3 +68,15 @@ export const detailProject = async (
   const data = { ...project, id: context.reference?.contentId ?? project.id };
   return json(resourceActor ? { data, meta: { access } } : { data });
 };
+
+export const readProjectDetail = async (
+  request: Request,
+  ctx: AuthenticatedRequestContext,
+  contentId: string
+): Promise<Response> =>
+  withMainserverContextBinding(
+    await readMainserverEditorialDetail(request, ctx.activeOrganizationId, (sourceRequest) =>
+      detailProject(sourceRequest, ctx, contentId)
+    ),
+    ctx
+  );

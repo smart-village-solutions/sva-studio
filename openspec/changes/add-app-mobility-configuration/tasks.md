@@ -12,7 +12,7 @@ Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selecti
   - `apiKey` erscheint in keiner Studio-Antwort, keinem Konflikt, keiner Fehlermeldung und keinem Log. Eingabe bestätigt Eignung des Schlüssels für die App-Auslieferung und die konkrete Origin.
   - Geänderte Ziele gegen `httpsUrl` prüfen. Origin-Wechsel mit altem Schlüssel und Konflikt mit abweichender Ziel-Origin abweisen. Wechsel mit bestätigtem Ersatzschlüssel oder explizitem Entfernen speichern. Beim Entfernen des Ziels auch vorhandenen Schlüssel entfernen.
   - `bus.federalState`, `bus.lifeSituationsRootSearchWord`, `busBb` und unbekannte Nachbarn bleiben erhalten
-  - Einrichtung von BUS ohne von der App unterstütztes Bundesland ergibt `invalid`. Routenplaner und Entfernen von BUS-Adresse und Schlüssel bleiben unabhängig möglich.
+  - BUS-Adresse ohne von der App unterstütztes Bundesland → gespeichert, `federalState` unverändert
   - `bus`-Felder unter 5.0.0 → `rejected` (`belowMinAppVersion`)
   - Rechte: Rolle ohne Plugin-Recht → `rejected`; Plugin inaktiv → abgewiesen
 
@@ -26,7 +26,7 @@ Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selecti
 - [ ] 3.1 Formular nach Figma „App · ÖPNV und Mobilität“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Felder nach `design.md`, Entscheidungen 3–6; Hilfetexte nennen den App-Standard.
 - [ ] 3.3 Texte in DE und EN.
-- [ ] 3.4 Komponententests: Entfernen, Reihenfolge der Startansicht, Startansicht im Zustand `null`, Geheimnis, Schreibschutz ohne Schreibrecht, Variante unter 5.0.0.
+- [ ] 3.4 Komponententests: Hilfetext bei fehlendem Bundesland, Entfernen, Reihenfolge der Startansicht, Startansicht im Zustand `null`, Geheimnis, Schreibschutz ohne Schreibrecht, Variante unter 5.0.0.
 
 ## 4. Dokumentation
 

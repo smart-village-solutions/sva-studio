@@ -1,0 +1,10 @@
+{
+  "prNumber": 2559,
+  "body": "App › Modules gets an Events page. On the Weather, Places and Events pages a missing value no longer shows a „Nicht festgelegt“ badge: the field shows what the app then does and its help text says it.",
+  "plugins": {
+    "events": {
+      "version": "0.0.3",
+      "body": "Choose how the app shows events: the switch between list and calendar, the day's events below the calendar, dots per day, events per load, the dates of an event and the „Veranstaltung melden“ button with a link or the app's form. The new rights “View the app’s event settings” and “Edit the app’s event settings” open the page; content rights for events do not."
+    }
+  }
+}

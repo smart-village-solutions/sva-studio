@@ -1,4 +1,5 @@
 import { appConfigurationPlacesDEResources } from './app-configuration-places.resources';
+import { appConfigurationEventsDEResources } from './app-configuration-events.resources';
 
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationDEResources = {
@@ -11,7 +12,7 @@ export const appConfigurationDEResources = {
   targetVersionHelp:
     'Positive Versionsnummer, z. B. 2.1.0. Für eine unversionierte Kopie leer lassen.',
   variantVersionError:
-    'Gib eine positive Versionsnummer mit Punkten ein oder lass das Feld leer.',
+    'Geben Sie eine positive Versionsnummer mit Punkten ein oder lassen Sie das Feld leer.',
   variantNameUnsupported:
     'Der Mainserver würde den Dateinamen beim Anlegen verändern. Diese Datei kann im Studio derzeit nicht kopiert werden.',
   copyDescription:
@@ -24,11 +25,11 @@ export const appConfigurationDEResources = {
     deleted: 'Die Variante wurde im Mainserver gelöscht.',
     exists: 'Diese Zielversion ist bereits vorhanden.',
     stale:
-      'Die ausgewählte Variante hat sich geändert. Lade die Dateiliste neu und prüfe die aktuelle Variante.',
-    missing: 'Die ausgewählte Variante ist nicht mehr vorhanden. Aktualisiere die Dateiliste.',
+      'Die ausgewählte Variante hat sich geändert. Laden Sie die Dateiliste neu und prüfen Sie die aktuelle Variante.',
+    missing: 'Die ausgewählte Variante ist nicht mehr vorhanden. Aktualisieren Sie die Dateiliste.',
     unsupported: 'Der Mainserver kann diese Datei nicht unverändert kopieren.',
     unconfirmed:
-      'Das Ergebnis im Mainserver konnte nicht bestätigt werden. Aktualisiere die Dateiliste vor einem neuen Versuch.',
+      'Das Ergebnis im Mainserver konnte nicht bestätigt werden. Aktualisieren Sie die Dateiliste vor einem neuen Versuch.',
   },
   save: 'Im Mainserver speichern',
   saved: 'Stand im Mainserver geprüft.',
@@ -40,10 +41,10 @@ export const appConfigurationDEResources = {
   noEditor: 'Für diese Datei gibt es noch kein Studio-Formular oder das Dokument ist ungültig.',
   confirmSync: 'Auswahl bestätigen und speichern',
   unconfirmed:
-    'Der gespeicherte Stand konnte nicht bestätigt werden. Prüfe die aktuelle Fassung vor einem erneuten Speichern.',
+    'Der gespeicherte Stand konnte nicht bestätigt werden. Prüfen Sie die aktuelle Fassung vor einem erneuten Speichern.',
   reviewTitle: 'Mainserver-Stand hat sich geändert',
   reviewHelp:
-    'Prüfe die Werte der bearbeitbaren Felder. Bei widersprüchlichen Änderungen wählst du für jedes Feld den Wert, der erhalten bleiben soll. Andere Änderungen des Mainservers bleiben erhalten.',
+    'Prüfen Sie die Werte der bearbeitbaren Felder. Bei widersprüchlichen Änderungen wählen Sie für jedes Feld den Wert, der erhalten bleiben soll. Andere Änderungen des Mainservers bleiben erhalten.',
   mainserverValue: 'Aktuell im Mainserver',
   choice: 'Wert beibehalten',
   chooseValue: 'Wert auswählen',
@@ -55,14 +56,14 @@ export const appConfigurationDEResources = {
   loading: 'Konfiguration wird geladen …',
   discard: 'Änderungen verwerfen',
   loadError:
-    'Die Konfiguration konnte nicht geladen werden. Prüfe Berechtigung und Mainserver-Anbindung. Vorhandene Formularänderungen bleiben erhalten.',
+    'Die Konfiguration konnte nicht geladen werden. Prüfen Sie Berechtigung und Mainserver-Anbindung. Vorhandene Formularänderungen bleiben erhalten.',
   unversioned: 'Unversioniert',
   general: 'Allgemein',
   design: 'Design',
   alternativeLocation: 'Alternative Standortwahl anzeigen',
   lines: 'Zeilen für Service-Kacheltitel',
   linesHelp: 'Positive ganze Zahl. Leer bedeutet „nicht gesetzt“.',
-  linesError: 'Gib eine positive ganze Zahl innerhalb des sicheren Zahlenbereichs ein.',
+  linesError: 'Geben Sie eine positive ganze Zahl innerhalb des sicheren Zahlenbereichs ein.',
   missing: 'Nicht gesetzt',
   unsupported: 'Vorhandener Wert nicht unterstützt',
   yes: 'Ja',
@@ -76,13 +77,22 @@ export const appConfigurationDEResources = {
   common: {
     on: 'An',
     off: 'Aus',
-    notSet: 'Nicht festgelegt',
-    notSetYet: 'Noch nicht festgelegt.',
-    notSetInline: 'nicht festgelegt',
+    conflictPart: '{{field}}: {{value}}',
+    noValueInline: 'ohne Angabe',
+    emptyInFile: 'Leer in der Datei',
+    emptyInFileInline: 'leer in der Datei',
+    removeSetting: 'Festlegung entfernen',
     missingFile:
       'Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.',
     notInVersion: 'In dieser App-Version gibt es diese Einstellungen noch nicht.',
     fromAppVersion: 'Wirkt erst ab App {{version}}.',
+    url: {
+      scheme: 'Die Adresse muss mit https:// beginnen, zum Beispiel https://www.example.org/seite.',
+      credentials: 'Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.',
+      host: 'Die Domain der Adresse ist ungültig, zum Beispiel wegen @, %, unsichtbarer Zeichen oder einer verkürzten IP-Adresse.',
+      characters: 'Die Adresse darf keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche (\\) enthalten.',
+      length: 'Die Adresse darf höchstens 2048 Zeichen lang sein.',
+    },
     readOnlyTitle: 'Nur lesen',
     noChanges: 'Keine Änderungen',
     allSaved: 'Alle Änderungen gespeichert · zuletzt geprüft im Mainserver',
@@ -102,6 +112,8 @@ export const appConfigurationDEResources = {
     invalid: 'Bitte korrigieren Sie die markierten Felder.',
     fieldError: {
       invalidValue: 'Dieser Wert ist ungültig.',
+      numberRange: 'Bitte eine ganze Zahl von {{min}} bis {{max}} eingeben.',
+      textLength: 'Höchstens {{max}} Zeichen.',
     },
     rejected: {
       forbiddenField: 'Für mindestens eine Änderung fehlt Ihnen das Recht.',
@@ -109,6 +121,8 @@ export const appConfigurationDEResources = {
       pluginInactive: 'Das Modul ist für diese Instanz nicht aktiv.',
       belowMinAppVersion: 'Mindestens eine Einstellung wirkt in der gewählten App-Version noch nicht.',
       checkFailed: 'Messdienst konnte nicht geprüft werden.',
+      groupChoiceMismatch:
+        'Für zusammengehörige Felder gilt eine Entscheidung. Bitte wählen Sie überall denselben Stand.',
     },
     conflict: {
       description:
@@ -159,6 +173,10 @@ export const appConfigurationDEResources = {
       title: 'Orte',
       description: 'Einstellungen für Orte und Karte',
     },
+    events: {
+      title: 'Events',
+      description: 'Kalender- und Detailoptionen für Veranstaltungen',
+    },
   },
   versions: {
     label: 'App-Version',
@@ -206,6 +224,7 @@ export const appConfigurationDEResources = {
     thisVersion: '{{range}} (diese Version)',
     close: 'Schließen',
   },
+  events: appConfigurationEventsDEResources,
   weather: {
     title: 'Wetter',
     titleReadOnly: 'Wetter ansehen',
@@ -224,7 +243,6 @@ export const appConfigurationDEResources = {
       help: 'Zeigt amtliche Warnungen von OpenWeatherMap oben auf der Wetter-Seite.',
       helpOff: 'Ausgeschaltet zeigt die App keine Warnungen.',
       notSetDefault: 'Ohne Angabe gilt: keine Warnungen.',
-      notSetAction: 'Erst das Einschalten oder Ausschalten legt den Wert fest.',
     },
     water: {
       tab: 'Wassertemperatur',
@@ -232,12 +250,6 @@ export const appConfigurationDEResources = {
         'Legen Sie fest, woher das Widget „Wassertemperatur“ seine Werte bezieht. Ob und wo das Widget erscheint, wird in der Startseiten-Verwaltung der App festgelegt.',
       url: 'Adresse des Messdienstes',
       urlHelp: 'Muss mit https:// beginnen. Leer lassen entfernt Adresse und Zugangsschlüssel.',
-      urlScheme:
-        'Die Adresse muss mit https:// beginnen, zum Beispiel https://messdienst.example.org/wasser.',
-      urlCredentials: 'Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.',
-      urlCharacters:
-        'Die Adresse darf keine Leerzeichen, Steuerzeichen oder umgekehrten Schrägstriche (\\) enthalten.',
-      urlLength: 'Die Adresse darf höchstens 2048 Zeichen lang sein.',
       secret: 'Zugangsschlüssel (optional)',
       secretName: 'Zugangsschlüssel',
       secretHelp:

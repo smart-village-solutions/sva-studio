@@ -13,7 +13,6 @@ export const appConfigurationPlacesDEResources = {
     title: 'Öffnungszeiten',
     description: 'Legen Sie fest, wie die App Öffnungszeiten in der Ortsansicht eines Orts darstellt.',
   },
-  notSetAction: 'Erst das Umschalten legt den Wert fest.',
   notEvaluatedByAppVersion: 'Wird von dieser App-Version nicht ausgewertet.',
   null: 'In der Datei steht kein Wert (null).',
   nullInline: 'kein Wert (null)',

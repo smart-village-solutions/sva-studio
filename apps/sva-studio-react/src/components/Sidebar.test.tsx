@@ -112,7 +112,8 @@ vi.mock('@tanstack/react-router', () => ({
     search?: (current: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   }) =>
     (() => {
-      const { activeOptions: _activeOptions, ...anchorProps } = props;
+      const anchorProps: Record<string, unknown> = { ...props };
+      delete anchorProps.activeOptions;
       const location = readRouterLocationMock();
       const nextSearch = search ? search(location.search) : {};
       return (
@@ -1015,15 +1016,24 @@ describe('Sidebar', () => {
     ).toBeNull();
   });
 
-  it('keeps Module selected on the places page for a user with both rights (#2190)', () => {
+  it.each([
+    { page: 'places', moduleId: 'poi', issue: '#2190' },
+    { page: 'events', moduleId: 'events', issue: '#2189' },
+  ])('keeps Module selected on the $page page for a user with both rights ($issue)', ({
+    page,
+    moduleId,
+  }) => {
     decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
     renderSidebar({
       user: createSidebarUser({
         instanceId: 'demo',
-        assignedModules: ['app', 'application-workspace', 'poi'],
-        permissionActions: ['application-workspace.settings.read', 'poi.appConfiguration.read'],
+        assignedModules: ['app', 'application-workspace', moduleId],
+        permissionActions: [
+          'application-workspace.settings.read',
+          `${moduleId}.appConfiguration.read`,
+        ],
       }),
-      route: '/app-configuration/modules/places',
+      route: `/app-configuration/modules/${page}`,
     });
 
     expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
@@ -1033,7 +1043,7 @@ describe('Sidebar', () => {
   });
 
   it('hides App › Module without any module read right', () => {
-    // Only the shared settings are allowed; every app module (weather, places, …) is denied.
+    // Only the shared settings are allowed; every app module (weather, places, events, …) is denied.
     decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
       requirement.moduleId === 'application-workspace'
         ? { status: 'allowed', reason: 'allowed_by_permission' }
@@ -1284,7 +1294,7 @@ describe('Sidebar', () => {
 
     const usersToggle = screen.getByRole('button', { name: 'Benutzer' });
     const usersItem = usersToggle.closest('li');
-    expect(usersItem).toBeTruthy();
+    if (!usersItem) throw new Error('users item missing');
 
     fireEvent.focus(usersToggle);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
@@ -1292,16 +1302,16 @@ describe('Sidebar', () => {
     fireEvent.blur(usersToggle, { relatedTarget: document.body });
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
 
-    fireEvent.mouseEnter(usersItem!);
+    fireEvent.mouseEnter(usersItem);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'Accounts' }));
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
 
-    fireEvent.mouseEnter(usersItem!);
+    fireEvent.mouseEnter(usersItem);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
 
-    fireEvent.mouseLeave(usersItem!);
+    fireEvent.mouseLeave(usersItem);
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
   });
 

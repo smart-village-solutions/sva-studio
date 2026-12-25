@@ -1,6 +1,21 @@
 import { fetchPublicHttps } from '@sva/server-runtime';
+import { getNodeValue } from 'jsonc-parser';
 
-import { readWaterTemperatureTarget } from './app-configuration-reconciliation.js';
+import {
+  appConfigurationRegister as register,
+  type AppConfigurationField,
+} from '../app-configuration-register.js';
+import { nodeAt } from './app-configuration-json.js';
+
+/** Address and key of the water temperature service as stored in `raw`. Server-side only. */
+export const readWaterTemperatureTarget = (raw: string) => {
+  const value = (field: AppConfigurationField) => {
+    const node = nodeAt(raw, register[field].path);
+    const stored: unknown = node ? getNodeValue(node) : undefined;
+    return typeof stored === 'string' && stored !== '' ? stored : undefined;
+  };
+  return { url: value('waterTemperatureUrl'), secret: value('waterTemperatureSecret') };
+};
 
 const timeoutMs = 5_000;
 

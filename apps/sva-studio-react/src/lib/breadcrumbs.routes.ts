@@ -208,7 +208,7 @@ export const breadcrumbRoutes: readonly Readonly<{
     build: () => mobileAppBreadcrumbs(modulesLabel()),
   },
   // Pages under App › Module, each titled by `interfaces.appConfiguration.<id>.title`.
-  ...(['weather', 'places'] as const).map((moduleId) => ({
+  ...(['weather', 'places', 'events'] as const).map((moduleId) => ({
     pattern: new RegExp(`^/app-configuration/modules/${moduleId}$`),
     build: () => [
       ...mobileAppBreadcrumbs(modulesLabel()).slice(0, -1),

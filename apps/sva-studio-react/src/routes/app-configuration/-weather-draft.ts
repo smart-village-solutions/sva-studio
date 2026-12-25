@@ -8,6 +8,7 @@ import { text } from './-module-page';
 import { conflictRowsFor, type ConflictRow } from './-module-save';
 import { displayValue } from './-module-fields';
 import type { DraftModule, Review as ModuleReview } from './-module-form';
+import { urlErrorCode } from './-module-validation';
 
 export type Field = 'weatherAlerts' | 'waterTemperatureUrl' | 'waterTemperatureSecret';
 export type Tab = 'alerts' | 'water';
@@ -36,12 +37,14 @@ export const initialDraft = (fields: AppConfigurationFields): Draft => {
 const isUrlChanged = (draft: Draft, initial: Draft) =>
   draft.url !== initial.url && draft.url.trim() !== initial.url;
 
+/** True when the editor emptied a stored address. */
 export const isUrlCleared = (draft: Draft, initial: Draft) =>
   isUrlChanged(draft, initial) && draft.url.trim() === '';
 
 export const changesOf = (draft: Draft, initial: Draft, fields: AppConfigurationFields) => {
   const changes: AppConfigurationSave['changes'] = {};
-  if (draft.alerts !== undefined && draft.alerts !== initial.alerts)
+  // Back in its loaded position („aus“ without a value) is no change (events, decision 40).
+  if (draft.alerts !== undefined && draft.alerts !== (initial.alerts ?? false))
     changes.weatherAlerts = { set: draft.alerts };
   const url = draft.url.trim();
   if (isUrlChanged(draft, initial))
@@ -55,24 +58,6 @@ export const changesOf = (draft: Draft, initial: Draft, fields: AppConfiguration
     changes.waterTemperatureSecret = { remove: true };
   }
   return changes;
-};
-
-const urlError = (value: string) => {
-  if (value.length > 2048) return 'urlLength';
-  // The URL parser would drop or encode these; the stored text must be the one that is checked.
-  // eslint-disable-next-line no-control-regex
-  if (/[\s\u0000-\u001f\u007f\\]/u.test(value)) return 'urlCharacters';
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return 'urlScheme';
-  }
-  if (url.protocol !== 'https:') return 'urlScheme';
-  if (url.username || url.password) return 'urlCredentials';
-  return appConfigurationRegister.waterTemperatureUrl.save.safeParse(value).success
-    ? undefined
-    : 'urlScheme';
 };
 
 const secretError = (value: string) => {
@@ -111,8 +96,11 @@ export const draftErrors = (
 ): Errors => {
   const errors: Errors = {};
   const url = draft.url.trim();
-  const urlCode = isUrlChanged(draft, initial) && url !== '' ? urlError(url) : undefined;
-  if (urlCode) errors.waterTemperatureUrl = text(`weather.water.${urlCode}`);
+  const urlCode =
+    isUrlChanged(draft, initial) && url !== ''
+      ? urlErrorCode(url, appConfigurationRegister.waterTemperatureUrl.save)
+      : undefined;
+  if (urlCode) errors.waterTemperatureUrl = text(`common.url.${urlCode}`);
   const secretCode = secretCodeOf(draft, initial, fields.waterTemperatureSecret?.state);
   if (secretCode) errors.waterTemperatureSecret = text(`weather.water.${secretCode}`);
   for (const error of serverErrors) {
@@ -143,7 +131,7 @@ const secretConflict = (
   fields: AppConfigurationFields,
   changes: AppConfigurationSave['changes']
 ): ConflictRow => ({
-  field: 'waterTemperatureSecret',
+  fields: ['waterTemperatureSecret'],
   label: text('weather.water.secretName'),
   loaded: secretText(fields.waterTemperatureSecret),
   mine: text(

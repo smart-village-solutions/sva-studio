@@ -785,6 +785,13 @@ integrationDescribe('tenant provisioning recovery persistence', () => {
     const repository = createInstanceRegistryRepository(createExecutor(pool));
     const provisionInstanceAuth = vi.fn(async () => undefined);
     const deleteProvisionedRealm = vi.fn(async () => undefined);
+    const probeTenantIamAccess = vi
+      .fn<NonNullable<InstanceRegistryServiceDeps['probeTenantIamAccess']>>()
+      .mockResolvedValue({
+        status: 'ready',
+        source: 'access_probe',
+        summary: 'Tenant IAM access verified',
+      });
     const syncTenantAdminBootstrapAccount = vi.fn(async () => {
       throw new Error('local_admin_sync_failed');
     });
@@ -803,6 +810,7 @@ integrationDescribe('tenant provisioning recovery persistence', () => {
       }),
       readKeycloakStateViaProvisioner: async (input: KeycloakProvisioningInput) =>
         buildAcceptedKeycloakState(input),
+      probeTenantIamAccess,
       getKeycloakPreflight: async () => ({
         overallStatus: 'ready',
         checkedAt: new Date().toISOString(),
@@ -949,6 +957,13 @@ integrationDescribe('tenant provisioning recovery persistence', () => {
         originalChildRunId
       );
       expect(provisionInstanceAuth).toHaveBeenCalledOnce();
+      expect(probeTenantIamAccess).toHaveBeenCalledExactlyOnceWith({
+        instanceId,
+        authClientId: created.authClientId,
+        tenantAdminClientSecret,
+        actorId: queuedChild.actorId,
+        requestId: queuedChild.requestId,
+      });
       expect(syncTenantAdminBootstrapAccount).toHaveBeenCalledOnce();
       expect(deleteProvisionedRealm).not.toHaveBeenCalled();
       expect(persistedInstance?.realmMode).toBe('existing');

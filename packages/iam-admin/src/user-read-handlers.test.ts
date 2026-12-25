@@ -62,7 +62,7 @@ const createDeps = (overrides: Partial<UserReadHandlerDeps> = {}): UserReadHandl
   asApiList: vi.fn((data, pagination, requestId) => ({ data, pagination, ...(requestId ? { requestId } : {}) })),
   consumeRateLimit: vi.fn(() => null),
   createApiError: vi.fn(createApiErrorResponse),
-  createDatabaseApiError: vi.fn((error, requestId) =>
+  createUserReadApiError: vi.fn((error, requestId) =>
     createApiErrorResponse(500, 'database_unavailable', error instanceof Error ? error.message : 'failed', requestId)
   ),
   jsonResponse: vi.fn((status, body) =>

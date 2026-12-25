@@ -926,7 +926,11 @@ paths:
         '403':
           description: Konto gesperrt oder Berechtigung beziehungsweise passende Mitgliedschaft fehlt.
         '503':
-          description: Aktueller Konto- oder Sperrstatus ist nicht prüfbar.
+          description: Aktueller Konto- oder Sperrstatus ist nicht prüfbar oder die Nutzerdaten können nicht aus Keycloak geladen werden (`keycloak_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '200':
           description: Erfolgreiche Nutzerliste.
           content:
@@ -1007,6 +1011,12 @@ paths:
                 $ref: '#/components/schemas/UserItemResponse'
         '404':
           description: Nutzer nicht gefunden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Nutzerdaten können nicht aus Keycloak geladen werden (`keycloak_unavailable`).
           content:
             application/json:
               schema:

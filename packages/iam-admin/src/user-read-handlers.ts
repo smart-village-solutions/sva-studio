@@ -91,7 +91,7 @@ export const createUserReadHandlers = (deps: UserReadHandlerDeps) => {
       if (error instanceof Error && error.message === 'tenant_admin_client_not_configured') {
         return createTenantAdminClientNotConfiguredResponse(deps, access.actor);
       }
-      return deps.createDatabaseApiError(error, access.actor.requestId);
+      return deps.createUserReadApiError(error, access.actor.requestId);
     }
   };
 
@@ -139,7 +139,7 @@ export const createUserReadHandlers = (deps: UserReadHandlerDeps) => {
 
       return deps.jsonResponse(200, deps.asApiItem(projectedUser, access.actor.requestId));
     } catch (error) {
-      return deps.createDatabaseApiError(error, access.actor.requestId);
+      return deps.createUserReadApiError(error, access.actor.requestId);
     }
   };
 

@@ -8,7 +8,7 @@ import { listPlatformUsersInternal } from './platform-iam-handlers.js';
 import { consumeRateLimit } from './rate-limit.js';
 import { resolveTenantKeycloakUsersWithPagination } from './tenant-keycloak-users.js';
 import {
-  createDatabaseApiError,
+  createUserReadApiError,
   logUserProjectionDegraded,
   readValidatedUserId,
   resolveUserReadAccess,
@@ -37,7 +37,7 @@ export const {
   asApiList,
   consumeRateLimit,
   createApiError,
-  createDatabaseApiError,
+  createUserReadApiError,
   jsonResponse,
   listPlatformUsersInternal,
   logUserProjectionDegraded,

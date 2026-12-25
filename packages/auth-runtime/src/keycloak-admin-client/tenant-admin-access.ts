@@ -226,11 +226,14 @@ export class KeycloakTenantAdminAccessOperations extends KeycloakOidcClientOpera
       realmManagementClientId: realmManagementClient.id,
       serviceAccountUserId: serviceAccountUser.id,
     });
+    await this.ensureTenantAdminApiScope(tenantAdminClient.id);
+  }
 
-    const adminApiScope = await this.readTenantAdminApiScope(tenantAdminClient.id);
+  private async ensureTenantAdminApiScope(clientUuid: string): Promise<void> {
+    const adminApiScope = await this.readTenantAdminApiScope(clientUuid);
     if (!adminApiScope || adminApiScope.assigned) return;
 
-    const defaultScopesPath = this.defaultClientScopesPath(tenantAdminClient.id);
+    const defaultScopesPath = this.defaultClientScopesPath(clientUuid);
     await this.executeWithResilience<void>({
       method: 'PUT',
       path: `${defaultScopesPath}/${encodePathSegment(adminApiScope.id)}`,

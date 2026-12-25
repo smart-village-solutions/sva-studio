@@ -92,6 +92,7 @@ export const buildTenantAdminClientStep = (input: {
   standardFlowEnabledMatch: boolean;
   webOriginsMatch: boolean;
   ownershipConflict: boolean;
+  summaryKey?: string;
 }): KeycloakTenantPlan['steps'][number] => {
   const fullyAligned = [
     input.rootUrlMatch,
@@ -108,15 +109,6 @@ export const buildTenantAdminClientStep = (input: {
     input.serviceAccountsEnabledMatch &&
     !input.ownershipConflict &&
     !input.serviceAccess;
-  const summaryKey =
-    input.ownershipConflict || accessUnreadable
-      ? undefined
-      : !input.clientExists
-        ? 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.create'
-        : input.serviceAccess?.adminApiScope?.assigned === false
-          ? 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.missing'
-          : undefined;
-
   return {
     stepKey: 'tenant_admin_client',
     title: 'Tenant-Admin-Client abgleichen',
@@ -147,7 +139,7 @@ export const buildTenantAdminClientStep = (input: {
       standardFlowEnabledMatch: input.standardFlowEnabledMatch,
       webOriginsMatch: input.webOriginsMatch,
       ownershipConflict: input.ownershipConflict,
-      ...(summaryKey ? { summaryKey } : {}),
+      ...(input.summaryKey ? { summaryKey: input.summaryKey } : {}),
       ...(input.serviceAccess ? { serviceAccess: input.serviceAccess } : {}),
       ...(accessUnreadable ? { reasonCode: 'tenant_admin_service_access_unreadable' } : {}),
     },

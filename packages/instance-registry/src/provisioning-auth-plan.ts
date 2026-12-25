@@ -97,6 +97,13 @@ const buildPlanSteps = (
       input.instanceId,
       'tenant_admin_client'
     ) !== 'owned';
+  const tenantAdminClientSummaryKey = tenantAdminClientOwnershipConflict
+    ? undefined
+    : !tenantAdminClientAlignment.clientRepresentation
+      ? 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.create'
+      : input.state?.tenantAdminServiceAccess?.adminApiScope?.assigned === false
+        ? 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.missing'
+        : undefined;
   const secretAligned = Boolean(
     input.authClientSecret &&
     input.state?.keycloakClientSecret &&
@@ -146,6 +153,7 @@ const buildPlanSteps = (
       standardFlowEnabledMatch: tenantAdminClientAlignment.standardFlowEnabledMatch,
       webOriginsMatch: tenantAdminClientAlignment.webOriginsMatch,
       ownershipConflict: tenantAdminClientOwnershipConflict,
+      summaryKey: tenantAdminClientSummaryKey,
       serviceAccess: input.state?.tenantAdminServiceAccess,
     }),
     ...pluginOidcClients.map((requirement) =>

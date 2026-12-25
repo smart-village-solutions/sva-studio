@@ -212,6 +212,8 @@ describe('service-keycloak-execution-finalize', () => {
             instanceId: 'instance-1',
             status: 'draft',
             realmMode: 'new',
+            authClientId: 'studio-client',
+            tenantAdminClient: { clientId: 'tenant-admin' },
           },
           tenantAdminClientSecret: 'test-tenant-client-secret',
         } as never,
@@ -336,7 +338,12 @@ describe('service-keycloak-execution-finalize', () => {
         } as never,
         {
           loaded: {
-            instance: { instanceId: 'instance-1', realmMode: 'new' },
+            instance: {
+              instanceId: 'instance-1',
+              realmMode: 'new',
+              authClientId: 'studio-client',
+              tenantAdminClient: { clientId: 'tenant-admin' },
+            },
             tenantAdminClientSecret: 'test-tenant-client-secret',
           } as never,
           runId: 'run-1',

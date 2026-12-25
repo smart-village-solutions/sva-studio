@@ -198,6 +198,26 @@ describe('createUserReadHandlers', () => {
     expect(deps.resolveTenantKeycloakUsersWithPagination).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['listUsersInternal', 'resolveTenantKeycloakUsersWithPagination', '/api/v1/iam/users'],
+    ['getUserInternal', 'resolveUserDetail', `/api/v1/iam/users/${userDetail.id}`],
+  ] as const)('uses the user read error mapper in %s', async (handler, failingDependency, path) => {
+    const error = new Error('user read failed');
+    const mappedError = createApiErrorResponse(503, 'keycloak_unavailable', 'User read failed.', 'req-users');
+    const deps = createDeps({
+      [failingDependency]: vi.fn().mockRejectedValue(error),
+      createUserReadApiError: vi.fn(() => mappedError),
+    });
+
+    const response = await createUserReadHandlers(deps)[handler](
+      new Request(`http://localhost${path}`),
+      tenantContext
+    );
+
+    expect(deps.createUserReadApiError).toHaveBeenCalledWith(error, 'req-users');
+    expect(response).toBe(mappedError);
+  });
+
   it('returns projected user details and logs degraded external projections', async () => {
     const deps = createDeps({
       resolveKeycloakRoleNames: vi.fn(async () => {

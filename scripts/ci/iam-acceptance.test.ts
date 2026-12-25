@@ -486,7 +486,7 @@ it('composes read-handler factories with local callbacks invoking the production
     asApiList: (data, pagination) => ({ data, pagination }),
     consumeRateLimit: () => null,
     createApiError,
-    createDatabaseApiError: unexpectedReadPath,
+    createUserReadApiError: unexpectedReadPath,
     jsonResponse,
     listPlatformUsersInternal: unexpectedReadPath,
     logUserProjectionDegraded: unexpectedReadPath,

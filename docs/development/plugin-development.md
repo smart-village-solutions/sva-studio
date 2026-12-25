@@ -250,7 +250,7 @@ Standardisierte CRUD-Content-Plugins sollen gemeinsame technische Muster bevorzu
 Bevorzugt:
 
 - `createStandardContentPluginContribution(...)` für Navigation, Actions, Permissions, `moduleIam`, `contentTypes` und `adminResources`
-- `createMainserverCrudClient(...)` für hostgeführte Mainserver-CRUD-Basis
+- `createMainserverItemClient(...)` für Details und Mutationen bei Host-Listen, `createMainserverCrudClient(...)` für Fachpfade mit eigener Collection
 - kleine UI-nahe Helfer wie Datetime- oder Media-Mapping aus `@sva/plugin-sdk`
 
 Nicht erlaubt:
@@ -792,7 +792,7 @@ Das News-Plugin nutzt dieses Muster für Mainserver-News:
 
 - UI, Routen, Aktionen und Übersetzungen liegen in `@sva/plugin-news`.
 - Datenzugriff läuft über `/api/v1/mainserver/news`.
-- Die technische CRUD-Basis kann über `createMainserverCrudClient(...)` aus `@sva/plugin-sdk` bezogen werden.
+- `createMainserverItemClient(...)` aus `@sva/plugin-sdk` übernimmt Detailzugriffe, Mutationen und Kontextbindung. `createMainserverCrudClient(...)` ergänzt die Listenschnittstelle für Verbraucher mit eigener Mainserver-Collection.
 - Die App-Fassade prüft Session, Instanzkontext und lokale Content-Primitive.
 - `@sva/sva-mainserver/server` kapselt OAuth2, GraphQL und Mapping.
 - Das News-Modell nutzt dedizierte Mainserver-Felder; `contentBlocks` sind der führende Langinhalt.

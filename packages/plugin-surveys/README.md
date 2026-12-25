@@ -37,12 +37,12 @@ Der Einstiegspunkt ist [`src/index.ts`](./src/index.ts). Exportiert werden:
 - `SURVEYS_CONTENT_TYPE` als kanonischer Content-Type
 - Survey-spezifische Action- und Permission-Definitionen
 - die Create-/Edit-Seiten für hostmaterialisierte Content-Bindings
-- die Mainserver-CRUD-Fassade für Liste, Detail und Delete
+- `deleteSurvey(...)` für den hostseitigen Löschvorgang
 - Survey-Grundtypen für Listen- und Detailmodelle
 
 ## Nutzung und Integration
 
-Die Integration erfolgt über die Plugin-Definition und die hostseitigen Standard-Content-Bindings:
+Die Integration erfolgt über die Plugin-Definition und die hostseitigen Standard-Content-Bindings. Die redaktionelle Liste nutzt die Host-Projektion über `GET /api/v1/iam/contents`.
 
 ```ts
 import { pluginSurveys } from '@sva/plugin-surveys';
@@ -51,7 +51,7 @@ import { pluginSurveys } from '@sva/plugin-surveys';
 Das Paket nutzt:
 
 - `createStandardContentPluginContribution(...)` für Navigation, Actions, Permissions, `moduleIam`, `contentTypes` und `adminResources`
-- `createMainserverCrudClient(...)` für die hostgeführte Mainserver-Basis
+- `createMainserverItemClient(...)` für Mainserver-Details, Mutationen und Kontextbindung
 - `fetchIamContentHistory(...)` für den read-only Historien-Tab
 
 ## Rechte und Actions

@@ -187,6 +187,7 @@ export {
   resolveMainserverGenericItemContentType,
   resolveStandardContentAccessCapabilities,
   createMainserverCrudClient,
+  createMainserverItemClient,
   createMainserverJsonRequestHeaders,
   createMainserverMutationHeaders,
   createMainserverReadHeaders,

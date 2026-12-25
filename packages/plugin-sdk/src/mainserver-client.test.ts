@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildMainserverListUrl,
   createMainserverCrudClient,
+  createMainserverItemClient,
   createMainserverJsonRequestHeaders,
   MainserverApiError,
   requestMainserverJson,
@@ -13,6 +14,22 @@ import { omitDeviatedMainserverFields } from './mainserver-detail.js';
 describe('mainserver-client', () => {
   const readHeaders = (headers: HeadersInit | undefined): Record<string, string> =>
     Object.fromEntries(new Headers(headers).entries());
+
+  it('reads an item without exposing a collection request', async () => {
+    const fetch = vi.fn(async () => Response.json({ data: { id: 'survey-42' } }));
+    const client = createMainserverItemClient<{ id: string }, { title: string }>({
+      basePath: '/surveys',
+      fetch,
+      errorFactory: (code, message) => new MainserverApiError(code, message),
+    });
+
+    expect(client).not.toHaveProperty('list');
+    await expect(client.get('survey-42')).resolves.toEqual({ id: 'survey-42' });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      '/surveys/survey-42',
+      expect.objectContaining({ credentials: 'include' })
+    );
+  });
 
   it('proves a failed context preflight did not start a PATCH', async () => {
     const fetch = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => {

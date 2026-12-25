@@ -1,12 +1,7 @@
-import { createMainserverCrudClient } from '@sva/plugin-sdk';
-import type { MainserverActingPrincipalType } from '@sva/plugin-sdk';
+import { createMainserverItemClient, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
 
 import type { SurveyMutationInput } from './surveys.mutation.types.js';
-import type {
-  SurveyContentItem,
-  SurveyListResult,
-  SurveyLocalizedText,
-} from './surveys.types.js';
+import type { SurveyContentItem, SurveyLocalizedText } from './surveys.types.js';
 
 class SurveysApiError extends Error {
   public constructor(
@@ -208,18 +203,11 @@ const enrichUpdateInputWithLocales = (
   };
 };
 
-const surveysClient = createMainserverCrudClient<
-  SurveyContentItem,
-  SurveyMutationInput,
-  SurveyListResult,
-  SurveyListResult,
-  SurveysApiError
->({
+const surveysClient = createMainserverItemClient<SurveyContentItem, SurveyMutationInput, SurveysApiError>({
   basePath: '/api/v1/mainserver/surveys',
   errorFactory: (code, message) => new SurveysApiError(code, message),
   createBody: buildCreateSurveyBody,
   updateBody: buildUpdateSurveyBody,
-  mapListResponse: (response) => response,
 });
 
 export const getSurvey = async (contentId: string): Promise<SurveyContentItem> =>

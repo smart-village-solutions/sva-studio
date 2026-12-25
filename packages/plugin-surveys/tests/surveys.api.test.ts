@@ -3,20 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type CrudClientOptions = {
   errorFactory?: (code: string, message?: string) => Error;
   createBody?: (input: unknown) => unknown;
-  mapListResponse?: (input: unknown) => unknown;
   updateBody?: (input: unknown) => unknown;
 };
 
 let capturedOptions: CrudClientOptions | null = null;
 
 vi.mock('@sva/plugin-sdk', () => ({
-  createMainserverCrudClient: (options: CrudClientOptions) => {
+  createMainserverItemClient: (options: CrudClientOptions) => {
     capturedOptions = options;
 
     return {
       create: async (input: unknown) => options.createBody?.(input),
       get: async (contentId: unknown) => contentId,
-      list: async (query: unknown) => options.mapListResponse?.(query),
       remove: async () => undefined,
       update: async (_contentId: string, input: unknown) => options.updateBody?.(input),
     };

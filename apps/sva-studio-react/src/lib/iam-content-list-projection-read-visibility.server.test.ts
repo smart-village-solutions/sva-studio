@@ -373,7 +373,8 @@ describe('content projection read visibility', () => {
       source_entity_type: 'GenericItem',
       source_entity_id: id!,
     }));
-    fixture.syncStates.set('faq.faq', {
+    fixture.syncStates.set('faq.faq::de-musterhausen::account-1::org-1::faq.faq', {
+      sync_scope_key: 'de-musterhausen::account-1::org-1::faq.faq',
       last_started_at: null,
       last_succeeded_at: new Date().toISOString(),
       last_failed_at: null,
@@ -439,7 +440,8 @@ describe('content projection read visibility', () => {
       source_entity_type: 'GenericItem',
       source_entity_id: id!,
     }));
-    fixture.syncStates.set('vouchers.voucher', {
+    fixture.syncStates.set('vouchers.voucher::de-musterhausen::account-1::org-1::vouchers.voucher', {
+      sync_scope_key: 'de-musterhausen::account-1::org-1::vouchers.voucher',
       last_started_at: null,
       last_succeeded_at: new Date().toISOString(),
       last_failed_at: null,
@@ -500,7 +502,8 @@ describe('content projection read visibility', () => {
         source_entity_id: 'news-1',
       },
     ];
-    fixture.syncStates.set('news.article', {
+    fixture.syncStates.set('news.article::de-musterhausen::account-1::org-1::news.article', {
+      sync_scope_key: 'de-musterhausen::account-1::org-1::news.article',
       last_started_at: null,
       last_succeeded_at: new Date().toISOString(),
       last_failed_at: null,
@@ -546,6 +549,6 @@ describe('content projection read visibility', () => {
         }),
       ])
     );
-    expect(state.listSvaMainserverSurveys).toHaveBeenCalledTimes(1);
+    expect(state.listSvaMainserverSurveys).toHaveBeenCalledTimes(2);
   });
 });

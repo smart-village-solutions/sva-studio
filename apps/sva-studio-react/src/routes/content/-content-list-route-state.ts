@@ -1,4 +1,7 @@
 import { isIamContentCategoryId, type IamContentListQuery } from '@sva/core';
+import { readStudioContentListReturn } from '@sva/studio-ui-react';
+import { useLocation, useRouterState } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { appAdminResources } from '../../routing/admin-resources';
@@ -30,6 +33,42 @@ const contentAdminResource = appAdminResources.find(
 const contentListCapabilities = contentAdminResource?.capabilities?.list;
 export const contentPagination = contentListCapabilities?.pagination;
 export const contentSorting = contentListCapabilities?.sorting;
+
+export const useRestoreContentListRowFocus = (items: readonly { readonly id: string }[]) => {
+  const { state: locationState } = useLocation();
+  const rowId = readStudioContentListReturn(locationState)?.rowId;
+  const returnEntry = locationState.__TSR_key;
+  const lastFocusedRow = useRef<{ entry: string; link: HTMLElement } | undefined>(undefined);
+  const routeSettled = useRouterState({
+    select: ({ status, location, resolvedLocation }) =>
+      status === 'idle' && location.href === resolvedLocation?.href,
+  });
+
+  useEffect(() => {
+    if (!routeSettled || !rowId || !returnEntry) return;
+    const previous = lastFocusedRow.current;
+    // Access revalidation can briefly remove the focused row from the DOM.
+    if (previous?.entry === returnEntry && previous.link.isConnected) return;
+
+    // The shell focuses the main landmark when the new route commits.
+    const frame = globalThis.requestAnimationFrame(() => {
+      const main = document.getElementById('main-content');
+      const active = document.activeElement;
+      if (!main || (active !== document.body && active !== main)) return;
+
+      const rowLink = Array.from(main.querySelectorAll<HTMLElement>('[data-content-list-row]')).find(
+        (element) =>
+          element.dataset.contentListRow === rowId && element.getClientRects().length > 0
+      );
+      if (!rowLink) return;
+      rowLink.focus();
+      if (document.activeElement === rowLink) {
+        lastFocusedRow.current = { entry: returnEntry, link: rowLink };
+      }
+    });
+    return () => globalThis.cancelAnimationFrame(frame);
+  }, [items, returnEntry, routeSettled, rowId]);
+};
 const contentStatusOptions = [
   'all',
   'draft',

@@ -16,7 +16,7 @@ import { dispatchAggregatedContentListRequest } from './iam-content-list-api.ser
 const state = getProjectionTestState();
 
 describe('content projection reconciliation paging', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
   it('resolves locally assigned owners for the requested page of public HTML variants', async () => {
     state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
@@ -43,12 +43,12 @@ describe('content projection reconciliation paging', () => {
       expect.objectContaining({
         source_entity_id: '18',
         title: 'impressum',
-        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum' },
+        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum', staticPageVariant: { name: 'impressum', version: null } },
       }),
       expect.objectContaining({
         source_entity_id: '27',
         title: 'impressum (5.1)',
-        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum' },
+        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum', staticPageVariant: { name: 'impressum', version: '5.1' } },
       }),
     ]);
     state.loadContentOwnerNames.mockResolvedValueOnce(new Map([['27', 'Stadtverwaltung']]));

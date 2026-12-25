@@ -115,7 +115,12 @@ export const authorizeMutationOrResponse = async (
   if (isResponse(authorizedActor)) {
     return authorizedActor;
   }
-  return resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  return resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    ...(newsId ? { existingContent: true } : {}),
+  });
 };
 
 const listNewsForRequest = async (
@@ -182,6 +187,7 @@ export const handleItemRead = async (
     request,
     ctx,
     authorizedActor: actor,
+    existingContent: true,
   });
   const data = await getNewsForRoute(route, resourceActor ?? actor);
   const access = resourceActor

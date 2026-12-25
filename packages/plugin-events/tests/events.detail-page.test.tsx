@@ -67,7 +67,6 @@ vi.mock('../src/events.api.js', () => ({
   getEvent: vi.fn(),
   getEventDetail: vi.fn(),
   listEventCategories: vi.fn(async () => []),
-  listEvents: vi.fn(),
   listPoiForEventSelection: vi.fn(async () => []),
   updateEvent: vi.fn(),
 }));

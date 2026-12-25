@@ -15,11 +15,13 @@ export const authorizeStaticPage = (
   ctx: AuthenticatedRequestContext,
   action: 'read' | 'create' | 'update' | 'delete' | 'transfer',
   id?: string,
-  ownership?: StaticPageOwnership
+  ownership?: StaticPageOwnership,
+  deferOwnershipCheck = false
 ) =>
   authorizeContentPrimitiveForUser({
     ctx,
     action: action === 'transfer' ? 'content.transferOwnership' : `static-pages.${action}`,
+    credentialVisibleCompatibility: action === 'read' && (!id || deferOwnershipCheck),
     resource: {
       contentType: staticPagesContentType,
       ...(id ? { contentId: id } : {}),

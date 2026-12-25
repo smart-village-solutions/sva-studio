@@ -10,7 +10,6 @@ import {
 import type { ReactNode } from 'react';
 import { detailPath } from './editor-controls.js';
 import {
-  byNewestVersion,
   versionLabel,
   type VersionFilter,
   type Translator,
@@ -23,16 +22,15 @@ export type ListSearch = {
   page?: number;
   pageSize?: number;
 };
+type ListVariant = Omit<Variant, 'version'> & { version: string | null | undefined; latest?: boolean };
 
 function variantColumns({
   search,
-  latest,
   pt,
 }: {
   search: ListSearch;
-  latest: ReadonlyMap<string, Variant>;
   pt: Translator;
-}): StudioColumnDef<Variant>[] {
+}): StudioColumnDef<ListVariant>[] {
   return [
     {
       id: 'key',
@@ -56,8 +54,8 @@ function variantColumns({
       header: pt('fields.version'),
       cell: (item) => (
         <div className="flex flex-wrap items-center gap-2">
-          {versionLabel(item.version, pt)}
-          {latest.get(item.name)?.id === item.id ? (
+          {item.version === undefined ? '–' : versionLabel(item.version, pt)}
+          {item.latest ? (
             <Badge variant="secondary">{pt('variants.latest')}</Badge>
           ) : null}
         </div>
@@ -79,7 +77,6 @@ function variantColumns({
 
 export function VariantTable({
   items,
-  variants,
   search,
   toolbar,
   createAction,
@@ -88,8 +85,7 @@ export function VariantTable({
   emptyState,
   pt,
 }: {
-  items: Variant[];
-  variants: Variant[];
+  items: ListVariant[];
   search: ListSearch;
   toolbar: ReactNode;
   createAction: ReactNode;
@@ -98,14 +94,10 @@ export function VariantTable({
   emptyState: ReactNode;
   pt: Translator;
 }) {
-  const latest = new Map<string, Variant>();
-  for (const variant of [...variants].sort(byNewestVersion)) {
-    if (!latest.has(variant.name)) latest.set(variant.name, variant);
-  }
   return (
     <StudioDataTable
       ariaLabel={pt('navigation.title')}
-      columns={variantColumns({ search, latest, pt })}
+      columns={variantColumns({ search, pt })}
       data={items}
       getRowId={(item) => item.id}
       sorting={{ mode: 'disabled' }}

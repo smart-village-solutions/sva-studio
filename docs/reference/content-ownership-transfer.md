@@ -10,6 +10,8 @@ Der aktuelle Inhaber eines Mainserver-Datensatzes ist dessen aktuell gelesener D
 
 Normales Bearbeiten und Speichern ändert den Inhaber nicht. Auch ein abweichender Mutationsprincipal („Bearbeiten als“) ist keine Übertragung.
 
+Die Organisationsrichtlinie **Nur im Namen der Organisation** bestimmt die Autorenschaft bei der Neuanlage im Organisationskontext. Bestätigte eigene Inhalte bleiben mit den passenden Rechten persönlich bearbeitbar. Beim Veröffentlichen oder Zurückziehen eines persönlichen Bestandsinhalts verwendet Studio den persönlichen Zugang.
+
 Die wirksame Permission `content.transferOwnership` ist die einzige fachliche Freigabe für eine Übertragung. Mit Scope `all` darf der Actor jeden für ihn sichtbaren und vom Typvertrag unterstützten Inhalt übertragen. Derselbe globale oder kanonisch unscoped Permission-Kandidat muss dabei auch alle Resource-ID-, Organisations- und ABAC-Bedingungen erfüllen; verschiedene Grants werden nicht zu einer Freigabe kombiniert. Der bisherige Inhaber muss dafür weder aktiv noch im Studio eindeutig an einen Principal gebunden sein und benötigt keine verwendbaren Credentials. Bei `own` oder `organization` bleibt eine eindeutige Bindung erforderlich, soweit sie den jeweiligen Source-Scope nachweist.
 
 ## Bedienung

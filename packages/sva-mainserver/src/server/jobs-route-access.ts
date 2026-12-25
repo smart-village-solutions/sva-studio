@@ -1,6 +1,7 @@
 import {
   authorizeContentPrimitiveForUser,
   authorizeMainserverCreatePrincipal,
+  readConfiguredPluginTenantAccess,
   resolveEffectivePermissions,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
@@ -28,15 +29,19 @@ export const jobLocalAccess = async (
     ctx,
     action,
     resource: { contentType: JOBS_TYPE, ...(contentId ? { contentId } : {}) },
-    credentialVisibleCompatibility: false,
+    // The resource handlers authorize the record against its verified provider.
+    credentialVisibleCompatibility: action === 'jobs.read' || Boolean(contentId),
   });
-  return decision.ok
-    ? {
-        instanceId: decision.actor.instanceId,
-        keycloakSubject: decision.actor.keycloakSubject,
-        activeOrganizationId: decision.actor.organizationId ?? ctx.activeOrganizationId,
-      }
-    : errorJson(decision.status, decision.error, decision.message, decision.permissionDenial);
+  if (!decision.ok) {
+    return errorJson(decision.status, decision.error, decision.message, decision.permissionDenial);
+  }
+  const moduleAccess = await readConfiguredPluginTenantAccess(decision.actor.instanceId, 'jobs');
+  if (!moduleAccess.allowed) return errorJson(403, 'forbidden', 'forbidden');
+  return {
+    instanceId: decision.actor.instanceId,
+    keycloakSubject: decision.actor.keycloakSubject,
+    activeOrganizationId: decision.actor.organizationId ?? ctx.activeOrganizationId,
+  };
 };
 
 export async function authorizeJobCategoryLookup(

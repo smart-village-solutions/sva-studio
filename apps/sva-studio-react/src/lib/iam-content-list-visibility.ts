@@ -1,6 +1,7 @@
 import { evaluateAuthorizeDecision, type EffectivePermission } from '@sva/iam-core';
 
 import {
+  getMainserverContentBinding,
   isMainserverContentType,
   resolveContentReadAction,
 } from './mainserver-content-bindings.js';
@@ -36,6 +37,7 @@ type ProjectionReadContext = Readonly<{
   instanceId: string;
   actorAccountId: string | undefined;
   activeOrganizationId: string | undefined;
+  compatibilityMode?: boolean;
 }>;
 
 const buildExactMainserverReadRule = (
@@ -77,7 +79,10 @@ export const buildProjectionReadVisibilityRules = (
   exactMainserverContext?: ProjectionReadContext
 ): readonly ProjectionReadVisibilityRule[] =>
   contentTypes.map((contentType) => {
-    if (contentType === 'static-pages.page') {
+    if (
+      contentType === 'static-pages.page' &&
+      exactMainserverContext?.compatibilityMode !== false
+    ) {
       // The collection check ran in authorizeRequestedTypes. Only provider rows
       // from the authorized credential scope are visible, never IAM metadata records.
       return {
@@ -92,7 +97,12 @@ export const buildProjectionReadVisibilityRules = (
     const matchingPermissions = permissions.filter((permission) =>
       matchesReadPermission(permission, action)
     );
-    if (exactMainserverContext && isMainserverContentType(contentType)) {
+    if (
+      exactMainserverContext &&
+      isMainserverContentType(contentType) &&
+      (!exactMainserverContext.compatibilityMode ||
+        getMainserverContentBinding(contentType)?.exactProjectionOwnership)
+    ) {
       return buildExactMainserverReadRule(
         contentType,
         action,

@@ -412,13 +412,9 @@ describe('surveys api payload mapping', () => {
     });
   });
 
-  it('keeps the list/get/delete wrappers and the custom surveys error contract wired through the CRUD client', async () => {
-    const { deleteSurvey, getSurvey, listSurveys } = await import('../src/surveys.api.js');
+  it('keeps the get/delete wrappers and the custom surveys error contract wired through the CRUD client', async () => {
+    const { deleteSurvey, getSurvey } = await import('../src/surveys.api.js');
 
-    await expect(listSurveys({ page: 2, pageSize: 50 })).resolves.toEqual({
-      page: 2,
-      pageSize: 50,
-    });
     await expect(getSurvey('survey-42')).resolves.toBe('survey-42');
     await expect(deleteSurvey('survey-42')).resolves.toBeUndefined();
 

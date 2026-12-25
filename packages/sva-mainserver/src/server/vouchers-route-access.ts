@@ -42,7 +42,8 @@ export const local = async (
     resource: { contentType, ...(contentId ? { contentId } : {}) },
     // Location options enforce exact read/update scope on every returned POI.
     credentialVisibleCompatibility:
-      action === 'poi.read' && !contentId && contentType === 'poi.point-of-interest',
+      (Boolean(contentId) && contentType === TYPE) ||
+      (action === 'poi.read' && !contentId && contentType === 'poi.point-of-interest'),
   });
   return decision.ok
     ? {

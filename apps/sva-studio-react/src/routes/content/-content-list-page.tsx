@@ -6,9 +6,8 @@ import {
   StudioDestructiveActionDialog,
   StudioListPageTemplate,
   StudioPersistentActionResult,
-  readStudioContentListReturn,
 } from '@sva/studio-ui-react';
-import { useLocation, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import React from 'react';
 
 import { Alert, AlertDescription } from '../../components/ui/alert';
@@ -29,6 +28,7 @@ import {
   readNormalizedRouteState,
   resolveContentSortField,
   updateRouteState,
+  useRestoreContentListRowFocus,
   type ContentListRouteState,
   type RouteSearchState,
 } from './-content-list-route-state';
@@ -48,14 +48,6 @@ export const ContentListPage = ({
   principalControl,
 }: ContentListPageProps) => {
   const navigate = useNavigate();
-  const { state: locationState } = useLocation();
-  const returnOrigin = readStudioContentListReturn(locationState);
-  const returnEntry = locationState.__TSR_key;
-  const lastFocusedRow = React.useRef<{ entry: string; link: HTMLElement } | undefined>(undefined);
-  const routeSettled = useRouterState({
-    select: ({ status, location, resolvedLocation }) =>
-      status === 'idle' && location.href === resolvedLocation?.href,
-  });
   const search = useSearch({ strict: false }) as RouteSearchState;
   const auth = useAuth();
   const contentAccessApi = useContentAccess();
@@ -187,32 +179,7 @@ export const ContentListPage = ({
     },
     [navigate]
   );
-  React.useEffect(() => {
-    if (!routeSettled || !returnOrigin || !returnEntry) return;
-    const previous = lastFocusedRow.current;
-    // Access revalidation can briefly remove the focused row from the DOM.
-    if (previous?.entry === returnEntry && previous.link.isConnected) return;
-
-    // The shell focuses the main landmark when the new route commits.
-    const frame = globalThis.requestAnimationFrame(() => {
-      const main = document.getElementById('main-content');
-      const active = document.activeElement;
-      if (!main || (active !== document.body && active !== main)) return;
-
-      const rowLink = Array.from(
-        main.querySelectorAll<HTMLElement>('[data-content-list-row]')
-      ).find(
-        (element) =>
-          element.dataset.contentListRow === returnOrigin.rowId && element.getClientRects().length > 0
-      );
-      if (!rowLink) return;
-      rowLink.focus();
-      if (document.activeElement === rowLink) {
-        lastFocusedRow.current = { entry: returnEntry, link: rowLink };
-      }
-    });
-    return () => globalThis.cancelAnimationFrame(frame);
-  }, [registeredContents, returnEntry, returnOrigin, routeSettled]);
+  useRestoreContentListRowFocus(registeredContents);
   const { pagination } = contentsApi;
   const finalPageCount = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
   React.useEffect(() => {

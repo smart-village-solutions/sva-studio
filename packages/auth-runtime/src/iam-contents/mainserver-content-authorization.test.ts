@@ -115,6 +115,68 @@ describe('Mainserver content authorization', () => {
     }
   );
 
+  it('keeps verified personal reads available when the organization lookup fails', async () => {
+    const input = {
+      ...context,
+      action: 'news.read',
+      dataProviderId: 'personal-provider',
+      editorialRead: true as const,
+      permissions: [{ ...permission('organization'), action: 'news.read' }],
+    };
+    state.readCredentials.mockResolvedValueOnce({ status: 'identity_provider_unavailable' });
+    state.loadBinding.mockResolvedValue({ dataProviderId: 'personal-provider' });
+    await expect(authorizeMainserverDataProviderAccess(input)).resolves.toMatchObject({
+      allowed: true,
+      reason: 'allowed',
+    });
+    expect(state.readCredentials).toHaveBeenCalledWith(
+      expect.objectContaining({ actingPrincipalType: 'organization', editorialRead: true })
+    );
+
+    await expect(authorizeMainserverDataProviderAccess(input)).resolves.toMatchObject({
+      allowed: false,
+      reason: 'data_provider_mismatch',
+    });
+    await expect(
+      authorizeMainserverDataProviderAccess({
+        ...input,
+        dataProviderId: '',
+        permissions: [{ ...permission('all'), action: 'news.read' }],
+      })
+    ).resolves.toMatchObject({ allowed: true });
+  });
+
+  it.each(['automatic', 'shadow', 'compatibility'])(
+    'requires a confirmed personal owner for writes under org_only in %s mode',
+    async (mode) => {
+      process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = mode;
+      state.loadBinding.mockResolvedValue({ dataProviderId: 'personal-provider' });
+      const input = {
+        ...context,
+        contentAuthorPolicy: 'org_only' as const,
+        permissions: [permission('own')],
+      };
+      await expect(
+        authorizeMainserverDataProviderAccess({ ...input, dataProviderId: 'personal-provider' })
+      ).resolves.toMatchObject({ allowed: true, authorizationMode: 'exact' });
+      await expect(
+        authorizeMainserverDataProviderAccess({
+          ...input,
+          permissions: [permission('all')],
+          dataProviderId: 'other-provider',
+        })
+      ).resolves.toMatchObject({ allowed: false, reason: 'data_provider_mismatch' });
+      await expect(
+        authorizeMainserverDataProviderAccess({
+          ...input,
+          action: 'content.publish',
+          dataProviderId: 'personal-provider',
+        })
+      ).resolves.toMatchObject({ allowed: false, reason: 'forbidden' });
+      expect(state.readCredentials).not.toHaveBeenCalled();
+    }
+  );
+
   it('fails closed while the current own binding is missing', async () => {
     state.loadBinding.mockResolvedValue(undefined);
     await expect(

@@ -29,6 +29,8 @@ export const translations = {
       list: {
         description: 'Verwalte die öffentlichen Inhaltsseiten und ihre Varianten.',
         noMatches: 'Keine Varianten entsprechen der Suche oder dem Filter.',
+        provisionalEmpty: 'Im verfügbaren Stand sind keine passenden Varianten vorhanden.',
+        provisionalPage: 'Seite {{page}}',
         pageSize: 'Einträge pro Seite',
         pagination: 'Seitennavigation',
         results: '{{from}} bis {{to}} von {{total}} Ergebnissen',

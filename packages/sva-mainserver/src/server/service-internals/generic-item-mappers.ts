@@ -6,6 +6,7 @@ import type {
   SvaMainserverGenericItem,
 } from '../../types.js';
 import type { SvaMainserverGenericItemFragment } from '../../generated/generic-items.js';
+import { mapConstructionSiteListFields } from '../construction-sites-source.js';
 import {
   accessibilityInformationSchema,
   addressSchema,
@@ -33,6 +34,8 @@ import {
 } from './mappers-shared.js';
 import { defined, optionalString, toSvaMainserverError } from './shared.js';
 import { parseResilientDetail } from './resilient-detail-mapper.js';
+import { JOBS_GENERIC_TYPE } from '../jobs-contract.js';
+import { mapJobListFields } from '../jobs-snapshot.js';
 
 const genericItemSchema = z.object({
   id: z.string().min(1),
@@ -140,6 +143,11 @@ export const mapGenericItemDetail = (item: SvaMainserverGenericItemFragment | nu
 
   const createdAt = parsed.data.createdAt ?? new Date(0).toISOString();
 
+  const jobList =
+    item && parsed.data.genericType === JOBS_GENERIC_TYPE ? mapJobListFields(item) : undefined;
+  const constructionSiteList = item && parsed.data.genericType === 'ConstructionSite'
+    ? mapConstructionSiteListFields(item)
+    : undefined;
   return {
     data: {
       id: parsed.data.id,
@@ -147,6 +155,8 @@ export const mapGenericItemDetail = (item: SvaMainserverGenericItemFragment | nu
       contentType: 'generic-items.generic-item' as const,
       status: 'published' as const,
       genericType: parsed.data.genericType,
+      ...(jobList ? { jobList } : {}),
+      ...(constructionSiteList ? { constructionSiteList } : {}),
       ...mapGenericItemScalarFields(parsed.data, createdAt),
       ...mapGenericItemRelationFields(parsed.data),
       ...(mapDataProvider(parsed.data.dataProvider)

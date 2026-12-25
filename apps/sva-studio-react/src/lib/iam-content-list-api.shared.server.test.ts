@@ -56,6 +56,34 @@ describe('iam content list api shared helpers', () => {
         .not.toHaveProperty('poiId');
   });
 
+  it('accepts Jobs filters and rejects malformed Jobs queries', () => {
+    const url = 'https://studio.test/api/content?type=jobs.job';
+    const suffix = '&employmentType=%20Vollzeit%20&visible=false&temporal=planned';
+    expect(readContentListQuery(new Request(url + suffix))).toMatchObject({
+      jobFilters: { employmentType: 'Vollzeit', visible: 'false', temporal: 'planned' },
+    });
+    expect(readContentListQuery(new Request(url.replace('jobs.job', 'news.article') + suffix)))
+      .not.toHaveProperty('jobFilters');
+    for (const invalid of ['visible=yes', 'temporal=later', `q=${'x'.repeat(501)}`]) {
+      expect(() => readContentListQuery(new Request(`${url}&${invalid}`)))
+        .toThrow('invalid_content_list_query');
+    }
+  });
+
+  it('reads construction site filters and rejects invalid or inverted dates', () => {
+    const url = 'https://studio.test/api/content?type=construction-sites.construction-site';
+    const filters = '&category=Stra%C3%9Fe%20%26%20Br%C3%BCcke&dateStart=2026-03-03&dateEnd=2026-03-10';
+    expect(readContentListQuery(new Request(url + filters))).toMatchObject({
+      constructionSiteFilters: {
+        category: 'Straße & Brücke', dateStart: '2026-03-03', dateEnd: '2026-03-10',
+      },
+    });
+    for (const invalid of ['dateStart=2026-02-29', 'dateStart=2026-03-10&dateEnd=2026-03-03']) {
+      expect(() => readContentListQuery(new Request(`${url}&${invalid}`)))
+        .toThrow('invalid_content_list_query');
+    }
+  });
+
   it('normalizes the FAQ language filter and ignores it for other content types', () => {
     expect(
       readContentListQuery(

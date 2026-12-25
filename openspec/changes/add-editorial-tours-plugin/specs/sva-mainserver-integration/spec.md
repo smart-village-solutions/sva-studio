@@ -2,7 +2,7 @@
 
 ### Requirement: Typisierte Tourenadapter nutzen den bestehenden Mainserver-Pfad
 
-Das System SHALL Liste und Detail über getrennte typisierte serverseitige GraphQL-Dokumente an `tours` und `tour` anbinden. Die fachliche Pagination SHALL erst nach Begrenzung auf den gemeinsamen autorisierten Umfang erfolgen. Liste und Detail SHALL standardmäßig im aktiven persönlichen oder organisatorischen Kontext durch denselben Studio-Zugriffsvertrag geschützt sein. Für bestehende Touren SHALL der Host die gewählte Identität gemäß Autorenrichtlinie und Tourenzugriff prüfen und für Detail, Editor und Schreibaktionen verwenden. Der Toureneditor SHALL neue Entwürfe im aktiven Kontext der Tourenliste anlegen. Schreibaktionen SHALL den bestehenden Mainserver-Hostpfad mit effektiven Credentials, Principal, DataProvider, Idempotenz und Reconciliation verwenden. Veröffentlichung und Entfernen für `Tour` SHALL erst nach bestätigter Mainserver-Semantik verfügbar sein.
+Das System SHALL Liste und Detail über getrennte typisierte serverseitige GraphQL-Dokumente an `tours` und `tour` anbinden. Die fachliche Pagination SHALL erst nach Begrenzung auf den gemeinsamen autorisierten Umfang erfolgen. Liste und redaktionelles Detail SHALL denselben IAM-Lesevertrag für Mainserver-Inhalte anwenden. Für Bestandsmutationen einschließlich ihrer vorbereitenden Editor-Reads SHALL der Host den bestätigten Ressourcenprincipal verwenden. Der Toureneditor SHALL den Create-Principal gemäß der Autorenrichtlinie auflösen. Schreibaktionen SHALL den bestehenden Mainserver-Hostpfad mit effektiven Credentials, Principal, DataProvider, Idempotenz und Reconciliation verwenden. Veröffentlichung und Entfernen für `Tour` SHALL erst nach bestätigter Mainserver-Semantik verfügbar sein.
 
 #### Scenario: Liste und Detail haben getrennte Datengrenzen
 
@@ -12,7 +12,7 @@ Das System SHALL Liste und Detail über getrennte typisierte serverseitige Graph
 
 #### Scenario: Globaler Listentreffer ohne lesbares Detail wird ausgeschlossen
 
-- **GIVEN** der Mainserver ergänzt einen Treffer, dessen Detail im aktiven Kontext nicht lesbar ist
+- **GIVEN** der Mainserver ergänzt einen Treffer, dessen Detail unter dem wirksamen Fachleserecht nicht lesbar ist
 - **WHEN** der Host die Studio-Tourenliste ermittelt
 - **THEN** trägt der Treffer weder zu den angezeigten Zeilen noch zur weiteren Pagination bei
 

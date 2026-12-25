@@ -1,3 +1,4 @@
+import type { IamProjectedConstructionSiteFields, IamProjectedJobFields } from '@sva/core';
 import type {
   SvaMainserverGenericItemProjectionContentType,
   SvaMainserverProjectedPayloadField,
@@ -21,6 +22,8 @@ export type SvaMainserverProjectionListItem = Readonly<{
   active?: boolean;
   status?: string;
   categoryIds?: readonly string[];
+  jobList?: IamProjectedJobFields;
+  constructionSiteList?: IamProjectedConstructionSiteFields;
   dataProvider?: Readonly<{ id?: string; name?: string }>;
 }> &
   /** The type-specific fields the projection table declares (`payloadFields`). */

@@ -27,7 +27,12 @@ const remove = async (request: Request, ctx: AuthenticatedRequestContext, id: st
     return errorJson(403, 'csrf_validation_failed', 'csrf_validation_failed');
   const authorized = await local(ctx, 'vouchers.delete', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
   return runMainserverMutationWithFailureFinalization({
     actor,
@@ -65,7 +70,12 @@ const visibility = async (request: Request, ctx: AuthenticatedRequestContext, id
   if (!parsed.success) return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
   const authorized = await local(ctx, 'vouchers.publish', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
   return runMainserverMutationWithFailureFinalization({
     actor,

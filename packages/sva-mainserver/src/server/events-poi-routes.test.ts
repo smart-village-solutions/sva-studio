@@ -40,6 +40,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@sva/auth-runtime/server', () => ({
+  readMainserverScopeResolverMode: () => 'shadow',
   withMediaService: (_instanceId: string, execute: (service: unknown) => unknown) =>
     execute({ replaceReferences: state.replaceReferences }),
   authorizeMainserverCreatePrincipal: vi.fn(() => ({

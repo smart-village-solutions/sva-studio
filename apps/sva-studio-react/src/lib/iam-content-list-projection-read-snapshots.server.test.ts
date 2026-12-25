@@ -14,6 +14,7 @@ describe('content projection snapshot reads', () => {
   registerProjectionFixture();
 
   it('returns sync metadata together with an existing snapshot', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     fixture.projectionRows = [
       {
         id: 'news-1',

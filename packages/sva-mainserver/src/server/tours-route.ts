@@ -1,6 +1,7 @@
 import {
   authorizeContentPrimitiveForUser,
   readConfiguredPluginTenantAccess,
+  readMainserverScopeResolverMode,
   validateCsrf,
   withAuthenticatedUser,
   type AuthenticatedRequestContext,
@@ -26,6 +27,7 @@ import { isMainserverMutationCapabilityEnabled } from './mainserver-mutation-cap
 import {
   resolveMainserverMutationActor,
   resolveMainserverResourceActor,
+  resolveMainserverResourceAccess,
 } from './mutation-principal.js';
 import { handleTourLifecycle } from './tour-lifecycle.js';
 import { handleTourCreate } from './tour-create.js';
@@ -62,7 +64,12 @@ const readEditor = async (
   authorizedActor: SvaMainserverConnectionInput,
   id: string
 ) => {
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverResourceActor({
+    request,
+    ctx,
+    authorizedActor,
+    existingContent: true,
+  });
   if (!actor)
     return errorJson(403, 'forbidden', 'Die Tour kann im aktiven Kontext nicht bearbeitet werden.');
   const tour = await getEditor().read(actor, id);
@@ -80,7 +87,12 @@ const writeTour = async (
 ) => {
   if (route.kind !== 'deletion-impact' && validateCsrf(request))
     return errorJson(403, 'csrf_validation_failed', 'Sicherheitsprüfung fehlgeschlagen.');
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    ...(route.kind !== 'create' ? { existingContent: true } : {}),
+  });
   if (actor instanceof Response) return actor;
   if (route.kind === 'create')
     return handleTourCreate(request, actor, getContext(), getReads(), ctx);
@@ -176,8 +188,54 @@ const dispatchTourOperation = async (
       } as const;
       if (route.kind === 'list')
         return json(await listSvaMainserverTours(defaultActor, parseMainserverListQuery(request)));
+      if (readMainserverScopeResolverMode() === 'automatic') {
+        const preferred = request.headers.get(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+        const sources = authorizedActor.activeOrganizationId
+          ? preferred === 'user'
+            ? ['user', 'organization']
+            : ['organization', 'user']
+          : ['user'];
+        let denied = false;
+        let failure: unknown;
+        let sourceAnswered = false;
+        for (const source of sources) {
+          try {
+            const headers = new Headers(request.headers);
+            headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+            const actor = await resolveMainserverResourceActor({
+              request: new Request(request, { headers }),
+              ctx,
+              authorizedActor,
+            });
+            if (!actor) continue;
+            const tour = await getSvaMainserverTour(actor, route.id);
+            sourceAnswered = true;
+            if (!tour) continue;
+            const access = await resolveMainserverResourceAccess({
+              actor,
+              contentType,
+              item: { id: tour.id, dataProvider: { id: tour.dataProvider?.id } },
+              actions: ['tours.read'],
+              forceExactScopeActions: ['tours.read'],
+            });
+            if (access['tours.read'])
+              return withMainserverContextBinding(json({ data: tour }), ctx);
+            denied = true;
+          } catch (error) {
+            failure = error;
+          }
+        }
+        if (denied) return errorJson(403, 'forbidden', 'Für diese Tour fehlt das Leserecht.');
+        if (!sourceAnswered && failure) throw failure;
+        return errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
+      }
       const actor = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-        ? await resolveMainserverResourceActor({ request, ctx, authorizedActor })
+        ? await resolveMainserverResourceActor({
+            request,
+            ctx,
+            authorizedActor,
+            existingContent: true,
+          })
         : defaultActor;
       if (!actor)
         return errorJson(403, 'forbidden', 'Die Tour ist im gewählten Kontext nicht lesbar.');
@@ -214,7 +272,10 @@ export const dispatchSvaMainserverToursRequest = async (
           contentType,
           ...(scopedMutation && 'id' in route ? { contentId: route.id } : {}),
         },
-        ...(scopedMutation ? { credentialVisibleCompatibility: true } : {}),
+        ...(scopedMutation ||
+        (route.kind === 'detail' && readMainserverScopeResolverMode() === 'automatic')
+          ? { credentialVisibleCompatibility: true }
+          : {}),
       });
       if (!authorization.ok) {
         return errorJson(

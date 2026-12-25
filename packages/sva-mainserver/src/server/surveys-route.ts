@@ -67,6 +67,7 @@ const handleGetItem = async (
     request,
     ctx,
     authorizedActor: actor,
+    existingContent: true,
   });
   const survey = await getSvaMainserverSurvey({ ...(resourceActor ?? actor), surveyId });
   const access = resourceActor

@@ -90,7 +90,9 @@ export function listFilters(
   const filters = Object.fromEntries(
     ['search', 'category', 'dateStart', 'dateEnd'].map((key) => [
       key,
-      typeof search[key] === 'string' ? (search[key] as string) : '',
+      typeof search[key === 'search' ? 'q' : key] === 'string'
+        ? (search[key === 'search' ? 'q' : key] as string)
+        : '',
     ])
   );
   const filter = (key: string, value: string) =>
@@ -99,7 +101,7 @@ export function listFilters(
       search: (current: Record<string, unknown>) => ({
         ...current,
         type: 'construction-sites.construction-site',
-        q: key === 'search' ? value || undefined : current.search,
+        q: key === 'search' ? value || undefined : current.q,
         ...(key === 'search' ? {} : { [key]: value || undefined }),
         page: 1,
         pageSize,
@@ -118,7 +120,7 @@ export function listPrincipal(
   return (
     <MainserverPrincipalControl
       id="cs-list-principal"
-      label={pt('principal.actAs')}
+      label={pt('principal.categoryLookupAs')}
       value={principal}
       onChange={setPrincipal}
       options={resolveMainserverPrincipalOptions(principalControl, {

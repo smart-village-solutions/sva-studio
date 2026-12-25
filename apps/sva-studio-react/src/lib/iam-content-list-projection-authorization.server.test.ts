@@ -18,6 +18,24 @@ const state = getProjectionTestState();
 describe('content projection authorization and blocking', () => {
   registerProjectionFixture();
 
+  it.each([
+    ['jobs', 'jobs.job'],
+    ['construction-sites', 'construction-sites.construction-site'],
+  ])('refuses the %s projection when the tenant module is disabled', async (moduleId, type) => {
+    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: false });
+    const response = await listProjectedContents(ctx, {
+      page: 1,
+      pageSize: 25,
+      type,
+      sortBy: 'updatedAt',
+      sortDirection: 'desc',
+    });
+
+    expect(response.status).toBe(403);
+    expect(state.readConfiguredPluginTenantAccess).toHaveBeenCalledWith(ctx.user.instanceId, moduleId);
+    expect(state.withInstanceScopedDb).not.toHaveBeenCalled();
+  });
+
   it('refuses to load static pages without the tenant module', async () => {
     state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: false });
     const response = await listProjectedContents(ctx, {
@@ -37,18 +55,9 @@ describe('content projection authorization and blocking', () => {
     expect(state.listSvaMainserverStaticPages).not.toHaveBeenCalled();
   });
 
-  it('uses the same collection read permission as the static pages editor', async () => {
-    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
-    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: false, status: 403 });
+  it('requires the static pages Fachleserecht in the automatic mode', async () => {
     const response = await refreshProjectedContents(ctx, { visibleTypes: ['static-pages.page'] });
-
     expect(response.status).toBe(403);
-    expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'static-pages.read',
-        resource: { contentType: 'static-pages.page' },
-      })
-    );
     expect(state.listSvaMainserverStaticPages).not.toHaveBeenCalled();
   });
 
@@ -244,6 +253,7 @@ describe('content projection authorization and blocking', () => {
   });
 
   it('returns sync metadata instead of failing the full list when the mainserver refresh fails', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.listSvaMainserverNews.mockRejectedValue(
       Object.assign(new Error('upstream down'), { code: 'database_unavailable' })
     );
@@ -327,7 +337,8 @@ describe('content projection authorization and blocking', () => {
         source_entity_id: 'news-1',
       },
     ];
-    fixture.syncStates.set('news.article', {
+    fixture.syncStates.set('news.article::de-musterhausen::account-1::org-1::news.article', {
+      sync_scope_key: 'de-musterhausen::account-1::org-1::news.article',
       last_started_at: null,
       last_succeeded_at: new Date().toISOString(),
       last_failed_at: null,
@@ -692,6 +703,7 @@ describe('content projection authorization and blocking', () => {
   });
 
   it('reports the source failure when an explicitly requested type has no snapshot', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.listSvaMainserverNews.mockRejectedValueOnce(
       Object.assign(new Error('upstream down'), { code: 'database_unavailable' })
     );

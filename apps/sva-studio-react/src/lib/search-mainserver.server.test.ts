@@ -8,11 +8,13 @@ const state = vi.hoisted(() => ({
     activeOrganizationId: 'org',
     sessionId: 'session',
   },
+  mode: vi.fn(),
   permissions: vi.fn(),
   credentials: vi.fn(),
 }));
 vi.mock('@sva/auth-runtime/server', () => ({
   resolveEffectivePermissions: state.permissions,
+  readMainserverScopeResolverMode: state.mode,
   readEffectiveSvaMainserverCredentialsWithStatus: state.credentials,
   withAuthenticatedUser: async (_request: Request, callback: (ctx: unknown) => Promise<Response>) =>
     callback(state.current),
@@ -81,6 +83,7 @@ let context: SearchUserContext = {
 const query = { q: 'city', types: [], categories: [], provider: '', page: 1 };
 beforeEach(() => {
   vi.clearAllMocks();
+  state.mode.mockReturnValue('shadow');
   context = {
     ...context,
     request: new Request('https://studio.example/api/v1/plugins/search/query', {
@@ -131,6 +134,35 @@ describe('search uses existing resource reads', () => {
     expect(state.credentials).toHaveBeenCalledTimes(1);
     expect(state.dispatch).toHaveBeenCalledTimes(2);
   });
+  it('checks both authorized sources and accepts a personal result in the active organization', async () => {
+    state.mode.mockReturnValue('automatic');
+    state.credentials.mockImplementation(async ({ actingPrincipalType }) => ({
+      status: 'ok',
+      source: actingPrincipalType,
+      credentialFingerprint: actingPrincipalType,
+    }));
+    state.dispatch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(
+      resolveSearchCandidate(context, query, { model: 'NewsItem', id: '42' })
+    ).resolves.toMatchObject({
+      kind: 'allowed',
+    });
+    expect(
+      state.dispatch.mock.calls.map(([request]) =>
+        request.headers.get('X-SVA-Acting-Principal-Type')
+      )
+    ).toEqual(['organization', 'user']);
+    expect(state.credentials.mock.calls.map(([input]) => input)).toEqual(
+      ['organization', 'user'].map((actingPrincipalType) => ({
+        instanceId: 'town',
+        keycloakSubject: 'user',
+        activeOrganizationId: 'org',
+        actingPrincipalType,
+        editorialRead: true,
+      }))
+    );
+  });
+
   it('does not issue detail reads when automatic credential resolution is unavailable', async () => {
     state.credentials.mockResolvedValue({ status: 'acting_principal_not_allowed' });
     expect(await resolveSearchCandidate(context, query, { model: 'NewsItem', id: '42' })).toEqual({

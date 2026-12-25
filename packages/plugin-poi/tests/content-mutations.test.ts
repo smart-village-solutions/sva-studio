@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/poi.pages.js', () => ({
   PoiCreatePage: () => null,
   PoiEditPage: () => null,
-  PoiListPage: () => null,
 }));
 vi.mock('../src/poi.detail-page.js', () => ({ PoiDetailPage: () => null }));
 const api = vi.hoisted(() => ({ remove: vi.fn(), read: vi.fn(), update: vi.fn(), visibility: vi.fn() }));

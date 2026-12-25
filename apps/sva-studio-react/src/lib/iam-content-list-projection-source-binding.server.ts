@@ -21,6 +21,7 @@ import {
   type MainserverProjectionLoadedPage,
 } from './iam-content-list-projection-source-loaders.server.js';
 import { studioMainserverGenericTypeOwnership } from './mainserver-generic-type-registry.server.js';
+import { getMainserverContentBinding } from './mainserver-content-bindings.js';
 
 const contentProjectionLogger = createSdkLogger({
   component: 'iam-content-list-projection',
@@ -28,13 +29,15 @@ const contentProjectionLogger = createSdkLogger({
 });
 
 export const assertProjectionCredentialsReady = async (
-  target: ContentProjectionSyncTarget
+  target: ContentProjectionSyncTarget,
+  editorialRead?: true
 ): Promise<'user' | 'organization'> => {
   const result = await readEffectiveSvaMainserverCredentialsWithStatus({
     instanceId: target.instanceId,
     keycloakSubject: target.keycloakSubject,
     activeOrganizationId: target.organizationId,
     actingPrincipalType: target.actingPrincipalType,
+    ...(editorialRead ? { editorialRead: true } : {}),
   });
   if (result.status === 'ok') {
     if (
@@ -107,11 +110,16 @@ const enrichProjectionRowsWithBindingState = async (
     loadProjectionPrincipal(target, 'user', target.actorAccountId),
     loadProjectionPrincipal(target, 'organization', target.organizationId),
   ]);
-  const exact = readMainserverScopeResolverMode() === 'automatic';
+  const requiresExactOwnership = getMainserverContentBinding(
+    target.contentType
+  )?.exactProjectionOwnership;
+  const exact = requiresExactOwnership || readMainserverScopeResolverMode() === 'automatic';
+  const ambiguous =
+    exact && user?.dataProviderId && user.dataProviderId === organization?.dataProviderId;
   return {
     ...page,
     rows: page.rows.map((row) => {
-      const providerId = exact ? row.sourceDataProviderId : undefined;
+      const providerId = exact && !ambiguous ? row.sourceDataProviderId : undefined;
       return {
         ...row,
         ownerUserId:
@@ -180,6 +188,8 @@ const mapSlimProjectionRow = (
   ),
   credentialSource,
   payload: {
+    ...(item.jobList ? { jobList: item.jobList } : {}),
+    ...(item.constructionSiteList ? { constructionSiteList: item.constructionSiteList } : {}),
     ...(item.languageCode ? { languageCode: item.languageCode } : {}),
     ...(item.categoryIds?.length ? { mainserverCategoryIds: [...item.categoryIds] } : {}),
     ...(target.contentType === 'vouchers.voucher' && item.pointOfInterestId
@@ -209,11 +219,22 @@ export const loadMainserverProjectionPage = async (
     );
   }
   if (target.contentType === 'static-pages.page') {
-    return loadStaticPageProjection(target, await assertProjectionCredentialsReady(target));
+    return loadStaticPageProjection(
+      target,
+      await assertProjectionCredentialsReady(
+        target,
+        toProjectionPrincipalContext(target).editorialRead
+      )
+    );
   }
   const contentType = target.contentType;
   const refreshCredentialSource =
-    pageQuery.page === 1 ? await assertProjectionCredentialsReady(target) : undefined;
+    pageQuery.page === 1
+      ? await assertProjectionCredentialsReady(
+          target,
+          toProjectionPrincipalContext(target).editorialRead
+        )
+      : undefined;
   if (
     contentType !== 'tours.tour' &&
     (process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE ?? 'slim') !== 'legacy'

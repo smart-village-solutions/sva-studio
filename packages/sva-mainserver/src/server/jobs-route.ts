@@ -1,9 +1,16 @@
 import { z } from 'zod';
-import { withAuthenticatedUser, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import {
+  readMainserverScopeResolverMode,
+  withAuthenticatedUser,
+  type AuthenticatedRequestContext,
+} from '@sva/auth-runtime/server';
 import { createSdkLogger } from '@sva/server-runtime';
 import { JOBS_TYPE, jobTemporalState, type JobRecord } from './jobs-contract.js';
 import { errorJson, isResponse, json, matchRequestRoute } from './content-route-core.js';
-import { withMainserverContextBinding } from './content-route-context.js';
+import {
+  MAINSERVER_ACTING_PRINCIPAL_HEADER,
+  withMainserverContextBinding,
+} from './content-route-context.js';
 import { jobLocalAccess } from './jobs-route-access.js';
 import { removeJob } from './jobs-route-delete.js';
 import { mutateJob } from './jobs-route-write.js';
@@ -51,32 +58,62 @@ async function read(request: Request, ctx: AuthenticatedRequestContext, id?: str
   );
   const authorized = await jobLocalAccess(ctx, deleteContext ? 'jobs.delete' : 'jobs.read', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor: authorized });
+  if (id && !deleteContext) {
+    const automatic =
+      !request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER) &&
+      readMainserverScopeResolverMode() === 'automatic';
+    const sources = automatic
+      ? authorized.activeOrganizationId
+        ? ['organization', 'user']
+        : ['user']
+      : [undefined];
+    let failure: unknown;
+    let denied = false;
+    for (const source of sources) {
+      const headers = new Headers(request.headers);
+      if (source) headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+      try {
+        const actor = await resolveMainserverResourceActor({
+          request: source ? new Request(request, { headers }) : request,
+          ctx,
+          authorizedActor: authorized,
+          existingContent: true,
+        });
+        if (!actor) continue;
+        const result = await getSvaMainserverJob({ ...actor, jobId: id });
+        const resourceAccess = await resolveMainserverResourceAccess({
+          actor,
+          actions: [
+            'jobs.read',
+            'jobs.update',
+            'jobs.delete',
+            'content.publish',
+            'content.changeStatus',
+          ],
+          contentType: JOBS_TYPE,
+          item: result.data,
+          forceExactScopeActions: ['jobs.read', 'jobs.update', 'jobs.delete'],
+          requiredAction: 'jobs.read',
+        });
+        if (resourceAccess['jobs.read'])
+          return json({ data: result.data, meta: { access: resourceAccess } });
+        denied = true;
+      } catch (error) {
+        if (!failure || (failure instanceof Error && failure.message === 'job_not_found'))
+          failure = error;
+      }
+    }
+    if (!denied && failure) throw failure;
+    return errorJson(403, 'forbidden', 'forbidden');
+  }
+  const actor = await resolveMainserverResourceActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    ...(deleteContext ? { existingContent: true } : {}),
+  });
   if (!actor) return errorJson(403, 'forbidden', 'forbidden');
   if (deleteContext) return json({ data: { id } });
-  const access = (
-    item: { id: string; dataProvider?: { id?: string } },
-    actions: readonly string[]
-  ) =>
-    resolveMainserverResourceAccess({
-      actor,
-      actions,
-      contentType: JOBS_TYPE,
-      item,
-      forceExactScopeActions: actions.filter((action) => action.startsWith('jobs.')),
-    });
-  if (id) {
-    const result = await getSvaMainserverJob({ ...actor, jobId: id });
-    const resourceAccess = await access(result.data, [
-      'jobs.read',
-      'jobs.update',
-      'jobs.delete',
-      'content.publish',
-      'content.changeStatus',
-    ]);
-    if (!resourceAccess['jobs.read']) return errorJson(403, 'forbidden', 'forbidden');
-    return json({ data: result.data, meta: { access: resourceAccess } });
-  }
   const query = new URL(request.url).searchParams;
   const parsed = filters.safeParse(
     Object.fromEntries([...query.entries()].filter(([, value]) => value !== ''))
@@ -126,7 +163,7 @@ export async function dispatchSvaMainserverJobsRequest(request: Request): Promis
         error instanceof Error && /^job_[a-z_]+$/.test(error.message)
           ? error.message
           : 'job_request_failed';
-    logger.warn('Job request failed', {
+      logger.warn('Job request failed', {
         operation: 'jobs_request',
         error_code: code,
       });

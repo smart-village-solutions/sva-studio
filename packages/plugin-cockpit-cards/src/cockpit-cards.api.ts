@@ -35,8 +35,6 @@ const client = createMainserverCrudClient<
   mapListResponse: (response) => response,
 });
 
-export const listCockpitCards = (query: Readonly<{ page: number; pageSize: number }>) =>
-  client.list(query);
 export const getCockpitCard = (id: string) => client.get(id);
 export const getCockpitCardDetail = (
   id: string,

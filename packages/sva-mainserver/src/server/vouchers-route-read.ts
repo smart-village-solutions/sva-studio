@@ -45,7 +45,12 @@ export const reconcile = async (request: Request, ctx: AuthenticatedRequestConte
   if (!parsed.success) return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
   const authorized = await local(ctx, 'vouchers.read');
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
   if (actor.operationExternalId !== parsed.data.preparationId)
     return errorJson(400, 'voucher_invalid_input', 'voucher_invalid_input');
@@ -184,7 +189,12 @@ export const locations = async (request: Request, ctx: AuthenticatedRequestConte
 export const read = async (request: Request, ctx: AuthenticatedRequestContext, id?: string) => {
   const authorized = await local(ctx, 'vouchers.read', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverResourceActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    ...(id ? { existingContent: true } : {}),
+  });
   if (!actor) return errorJson(403, 'forbidden', 'forbidden');
   const connection = actor;
   if (!id) {

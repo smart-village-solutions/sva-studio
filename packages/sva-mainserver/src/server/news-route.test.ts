@@ -36,6 +36,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@sva/auth-runtime/server', () => ({
+  readMainserverScopeResolverMode: () => 'shadow',
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
     allowed: true,
     authorizationMode: 'exact',
@@ -1723,6 +1724,72 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     expect(state.changeSvaMainserverNewsVisibility).not.toHaveBeenCalled();
     expect(state.beginMainserverMutationJournal).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [true, 'content.publish'],
+    [false, 'content.changeStatus'],
+  ] as const)(
+    'sets visibility to %s for personal content under org_only using %s',
+    async (visible, action) => {
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      state.validateCsrf.mockReturnValue(null);
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: 'de-musterhausen', keycloakSubject: 'subject-1' },
+      });
+      state.resolveMutationPrincipalContext.mockImplementationOnce(async (input) => ({
+        ok: true,
+        context: {
+          ...input,
+          actingPrincipalId: input.actorAccountId,
+          credentialSource: 'user',
+          credentialFingerprint: 'b'.repeat(64),
+          contentAuthorPolicy: 'org_only',
+        },
+      }));
+      state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
+        status: 'verified',
+        dataProviderId: 'personal-provider',
+      });
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        visible: !visible,
+        dataProvider: { id: 'personal-provider' },
+      });
+
+      const response = await dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news/news-1/visibility', {
+          method: 'PATCH',
+          body: JSON.stringify({ visible }),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-SVA-Acting-Principal-Type': 'user',
+          },
+        })
+      );
+
+      expect(response?.status).toBe(200);
+      expect(state.resolveMutationPrincipalContext).toHaveBeenCalledWith(
+        expect.objectContaining({ actingPrincipalType: 'user', existingContent: true })
+      );
+      expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actingPrincipalType: 'user',
+          contentAuthorPolicy: 'org_only',
+          action,
+          dataProviderId: 'personal-provider',
+        })
+      );
+      expect(state.changeSvaMainserverNewsVisibility).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actingPrincipalType: 'user',
+          credentialFingerprint: 'b'.repeat(64),
+          existingContent: true,
+          visible,
+        })
+      );
+    }
+  );
 
   it('returns a retryable response when provider binding authorization is unavailable', async () => {
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));

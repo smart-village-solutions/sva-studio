@@ -4,7 +4,15 @@ import {
   readCredentialRecoveryMessage,
   readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
-import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import {
+  readMainserverScopeResolverMode,
+  withInstanceScopedDb,
+  type AuthenticatedRequestContext,
+} from '@sva/auth-runtime/server';
+import {
+  loadProjectionSyncStateSchemaMode,
+  loadProjectionTableSchemaMode,
+} from './iam-content-list-projection-repository-schema.server.js';
 import type {
   ContentProjectionSyncState,
   ContentProjectionSyncTarget,
@@ -100,11 +108,7 @@ const deriveProjectionSyncState = (input: {
   ) as Partial<
     Pick<
       ContentProjectionSyncState,
-      | 'lastStartedAt'
-      | 'lastSucceededAt'
-      | 'lastFailedAt'
-      | 'lastErrorCode'
-      | 'refreshPhase'
+      'lastStartedAt' | 'lastSucceededAt' | 'lastFailedAt' | 'lastErrorCode' | 'refreshPhase'
     >
   >;
 
@@ -205,10 +209,7 @@ export const isProjectionRefreshDue = (input: {
   const { lastErrorCode, lastFailedAt } = input.state;
   const { trigger } = input.options;
   const elapsedSinceFailure = (input.nowMs ?? Date.now()) - Date.parse(lastFailedAt ?? '');
-  if (
-    lastErrorCode &&
-    (trigger === 'reconciliation' || trigger === 'scheduler')
-  ) {
+  if (lastErrorCode && (trigger === 'reconciliation' || trigger === 'scheduler')) {
     const retryDelay = isIncompleteProjectionReason(lastErrorCode)
       ? MAINSERVER_PROJECTION_FRESHNESS_MS
       : trigger === 'reconciliation'
@@ -220,7 +221,8 @@ export const isProjectionRefreshDue = (input: {
     trigger !== 'manual' &&
     isDurableCredentialErrorCode(lastErrorCode) &&
     elapsedSinceFailure < DURABLE_CREDENTIAL_ERROR_COOLDOWN_MS
-  ) return false;
+  )
+    return false;
 
   if (input.options.force) return true;
 
@@ -349,12 +351,12 @@ export const triggerMainserverProjectionRefreshBatch = async (
   };
 };
 
-export const buildProjectionTargets = (
+export const buildProjectionTargets = async (
   ctx: AuthenticatedRequestContext,
   contentTypes: readonly string[],
   actorAccountId: string | undefined
-): readonly ContentProjectionSyncTarget[] =>
-  contentTypes.flatMap((contentType) => {
+): Promise<readonly ContentProjectionSyncTarget[]> => {
+  const targets = contentTypes.flatMap((contentType) => {
     const mainserverContentType = toMainserverContentType(contentType);
     if (!mainserverContentType || !ctx.user.instanceId || !actorAccountId) {
       return [];
@@ -370,6 +372,30 @@ export const buildProjectionTargets = (
       } satisfies ContentProjectionSyncTarget,
     ];
   });
+  const instanceId = ctx.user.instanceId;
+  if (
+    !targets.length ||
+    !instanceId ||
+    !ctx.activeOrganizationId ||
+    readMainserverScopeResolverMode() !== 'automatic'
+  ) {
+    return targets;
+  }
+  const supportsIndependentSources = await withInstanceScopedDb(
+    instanceId,
+    async (client) =>
+      (await loadProjectionTableSchemaMode(client, instanceId)) === 'scoped' &&
+      (await loadProjectionSyncStateSchemaMode(client, instanceId)) === 'scoped'
+  );
+  return supportsIndependentSources
+    ? targets.flatMap((target) =>
+        (['user', 'organization'] as const).map((actingPrincipalType) => ({
+          ...target,
+          actingPrincipalType,
+        }))
+      )
+    : targets;
+};
 
 export const computeProjectionSyncStates = async (
   targets: readonly ContentProjectionSyncTarget[]

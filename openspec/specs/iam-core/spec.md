@@ -1144,7 +1144,9 @@ Das System SHALL Zugriffe auf den externen SVA-Mainserver serverseitig delegiere
 
 Studio-initiierte Content-Mutationen SHALL die Credential-Quelle ausschließlich aus dem expliziten `actingPrincipalType` auflösen und SHALL nicht still auf die andere Quelle zurückfallen. `contentAuthorPolicy` SHALL beim Create die zulässigen Eigentümer-Principals bestimmen. Bei bestehenden eigenen oder organisatorischen Inhalten SHALL die konfliktfreie DataProvider-Bindung zusammen mit der serverautoritativen Ressourcen-Capability den Principal bestimmen; die Autorenrichtlinie SHALL keinen freien Principal-Wechsel erlauben.
 
-Reine Reads und nicht kausal an eine Mutation gebundene Reconciliation SHALL unabhängig von `contentAuthorPolicy` die durch den IAM-Scope erlaubte Menge bereitstellen: `own` umfasst den persönlichen Principal, `organization` umfasst den persönlichen Principal und die aktive Organisation. Persönliche Inhalte anderer Mitglieder SHALL nur mit einer ausdrücklich vergebenen `all`- oder Moderationsberechtigung sichtbar sein. Studio SHALL durch reale Contract-Tests bestimmen, welche Mainserver-Credential-Sichten für diese Menge erforderlich sind. Mehrere erforderliche Read-Sichten SHALL in Cache, Sync-State und Projection isoliert und anschließend dedupliziert vereinigt werden. Kausal an eine Mutation gebundene Reads und Reconciliation SHALL denselben `MutationPrincipalContext` wiederverwenden.
+Reine redaktionelle Reads und nicht kausal an eine Mutation gebundene Reconciliation SHALL das wirksame Leserecht des aktivierten Fachmoduls im aktuellen Konto- und Instanzkontext anwenden. `own` umfasst den bestätigten persönlichen Inhaber. `organization` umfasst den bestätigten persönlichen Inhaber und die aktive Organisation und fällt ohne aktive Organisation auf `own` zurück. `all` umfasst alle über die für diesen Scope autorisierten Zugänge tatsächlich gelieferten Inhalte derselben Instanz, einschließlich fremder und nicht zugeordneter Inhalte. Systemadministration SHALL diese Menge über reguläre instanzweite Fachrechte erhalten. Ein Organisationswechsel SHALL die instanzweite Leseentscheidung für denselben gelieferten Bestand erhalten.
+
+Die für einen Read wirksamen Sichten SHALL unabhängig von `contentAuthorPolicy` anhand realer Mainserver-Contract-Tests bestimmt werden. Studio SHALL erforderliche Sichten in Cache, Sync-State und Projektion nach Instanz, Konto und Kontext isolieren und autorisierte Kopien derselben typbezogenen Quell-ID deduplizieren. Im Modus `automatic` SHALL fehlende oder widersprüchliche Inhaberzuordnung keinen Zugriff mit `own` oder `organization` erlauben. Die in IAM Access Control geregelten expliziten Rolloutmodi bleiben maßgeblich. Eine bestätigte Zuordnung SHALL bei Ausfall einer anderen erforderlichen Sicht weiter nutzbar bleiben. Kausal an eine Mutation gebundene Reads und Reconciliation SHALL denselben `MutationPrincipalContext` wiederverwenden.
 
 #### Scenario: `org_only` erzwingt beim Create Organisations-Credentials
 
@@ -1194,6 +1196,8 @@ Reine Reads und nicht kausal an eine Mutation gebundene Reconciliation SHALL una
 - **AND** die aktive Organisation hat `contentAuthorPolicy = org_only`
 - **WHEN** der Benutzer den bestehenden Inhalt mit passender Action und `own`-Scope bearbeitet
 - **THEN** verwendet Studio `actingPrincipalType = user`
+- **AND** bestätigt Studio die persönliche Inhaberschaft vor dem Schreibvorgang unabhängig vom Rolloutmodus
+- **AND** verwendet Studio auch beim berechtigten Veröffentlichen oder Zurückziehen den persönlichen Principal
 - **AND** überträgt oder sperrt die Autorenrichtlinie den Bestandsinhalt nicht
 
 #### Scenario: Ohne `activeOrganizationId` erfolgt kein organisationsbezogener Lookup
@@ -1236,6 +1240,20 @@ Reine Reads und nicht kausal an eine Mutation gebundene Reconciliation SHALL una
 - **WHEN** Pre-Read, Read-Merge-Write, Post-Read oder Reconciliation erfolgt
 - **THEN** verwendet jeder Schritt denselben Credential-Fingerprint
 - **AND** ruft kein Schritt den allgemeinen Resolver erneut auf
+
+#### Scenario: Instanzweites Lesen umfasst fremde und nicht zugeordnete Inhalte
+
+- **GIVEN** das aktivierte Modul liefert über die autorisierten instanzweiten Sichten eigene, fremde und nicht zugeordnete Inhalte
+- **WHEN** ein Benutzer mit wirksamem Fachleserecht und Scope `all` liest
+- **THEN** liefert Studio die autorisierten Quell-IDs einmal je Fachtyp
+- **AND** ein Wechsel der aktiven Organisation ändert für denselben gelieferten Bestand weder Zeilen noch Detailzugriff
+
+#### Scenario: Automatischer Modus grenzt eingeschränkten Zugriff ab
+
+- **GIVEN** eine erforderliche Inhaberzuordnung fehlt oder ist widersprüchlich
+- **WHEN** ein Benutzer mit `own` oder `organization` im Modus `automatic` liest
+- **THEN** erscheinen die betroffenen IDs weder in Zeilen noch in der Trefferzahl und sind auch per Direktlink gesperrt
+- **AND** bestätigte erlaubte Inhalte bleiben bei einem Teilfehler sichtbar
 
 ### Requirement: Permission-Metadaten beschreiben die Laufzeitsemantik explizit
 

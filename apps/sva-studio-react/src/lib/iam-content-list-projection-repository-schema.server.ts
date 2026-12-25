@@ -103,6 +103,7 @@ export const buildMainserverReadScopeKeys = (input: {
   readonly contentTypes: readonly string[];
   readonly actorAccountId: string | undefined;
   readonly activeOrganizationId: string | undefined;
+  readonly fullyScopedTypes?: ReadonlySet<string>;
 }): readonly string[] => {
   if (!input.actorAccountId) {
     return [];
@@ -119,15 +120,17 @@ export const buildMainserverReadScopeKeys = (input: {
       const principalTypes = input.activeOrganizationId
         ? (['user', 'organization', undefined] as const)
         : (['user', undefined] as const);
-      return principalTypes.map((actingPrincipalType) =>
-        buildMainserverProjectionScopeKey({
-          instanceId: input.instanceId,
-          actorAccountId,
-          activeOrganizationId: input.activeOrganizationId,
-          ...(actingPrincipalType ? { actingPrincipalType } : {}),
-          contentType: mainserverContentType,
-        })
-      );
+      return principalTypes
+        .filter((principalType) => principalType || !input.fullyScopedTypes?.has(contentType))
+        .map((actingPrincipalType) =>
+          buildMainserverProjectionScopeKey({
+            instanceId: input.instanceId,
+            actorAccountId,
+            activeOrganizationId: input.activeOrganizationId,
+            ...(actingPrincipalType ? { actingPrincipalType } : {}),
+            contentType: mainserverContentType,
+          })
+        );
     })
     .filter((value, index, values) => values.indexOf(value) === index);
 };

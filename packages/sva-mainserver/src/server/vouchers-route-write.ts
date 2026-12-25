@@ -236,7 +236,12 @@ export const mutate = async (
   const action = body.voucherId ? 'vouchers.update' : 'vouchers.create';
   const authorized = await local(ctx, action, body.voucherId);
   if (isResponse(authorized)) return withMutationNotApplied(authorized);
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    ...(body.voucherId ? { existingContent: true } : {}),
+  });
   if (isResponse(actor)) return withMutationNotApplied(actor);
   if (operation === 'commit' && actor.operationExternalId !== body.preparationId)
     return reject(400, 'voucher_invalid_input');

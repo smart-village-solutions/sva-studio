@@ -69,6 +69,7 @@ const buildActionContext = (
       : {}),
     ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
     action,
+    ...(actor.editorialRead && action.endsWith('.read') ? { editorialRead: true as const } : {}),
     contentType: input.contentType,
     permissions: actionPermissions,
     ...(input.forceExactScopeActions?.includes(action) ||
@@ -81,7 +82,9 @@ const buildActionContext = (
 const readDataProviderId = (item: AccessCheckedItem | undefined): string =>
   item?.dataProvider?.id?.trim() ?? '';
 
-const unavailableResourceAccess = (code: 'database_unavailable' | 'identity_provider_unavailable') =>
+const unavailableResourceAccess = (
+  code: 'database_unavailable' | 'identity_provider_unavailable'
+) =>
   new SvaMainserverError({
     code,
     statusCode: 503,

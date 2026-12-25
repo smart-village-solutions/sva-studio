@@ -114,6 +114,7 @@ export const detailProject = async (
     request,
     ctx,
     authorizedActor: actor,
+    existingContent: true,
   });
   if (isResponse(resourceActor)) return resourceActor;
   const context = await loadProjectContext(resourceActor ?? actor, contentId, localContext);

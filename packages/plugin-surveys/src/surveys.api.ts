@@ -4,7 +4,6 @@ import type { MainserverActingPrincipalType } from '@sva/plugin-sdk';
 import type { SurveyMutationInput } from './surveys.mutation.types.js';
 import type {
   SurveyContentItem,
-  SurveyListQuery,
   SurveyListResult,
   SurveyLocalizedText,
 } from './surveys.types.js';
@@ -222,9 +221,6 @@ const surveysClient = createMainserverCrudClient<
   updateBody: buildUpdateSurveyBody,
   mapListResponse: (response) => response,
 });
-
-export const listSurveys = async (query: SurveyListQuery): Promise<SurveyListResult> =>
-  surveysClient.list(query);
 
 export const getSurvey = async (contentId: string): Promise<SurveyContentItem> =>
   surveysClient.get(contentId);

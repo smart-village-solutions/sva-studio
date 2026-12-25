@@ -52,7 +52,12 @@ function matchesConstructionSite(item: ConstructionSiteListItem, filter: z.infer
 async function read(request: Request, ctx: AuthenticatedRequestContext, id?: string) {
   const authorized = await constructionSiteLocalAccess(ctx, 'construction-sites.read', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverResourceActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    ...(id ? { existingContent: true } : {}),
+  });
   if (!actor) return errorJson(403, 'forbidden', 'forbidden');
   const access = (
     item: { id: string; dataProvider?: { id?: string } },

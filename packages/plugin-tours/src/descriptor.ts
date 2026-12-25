@@ -21,6 +21,7 @@ const standard = createStandardContentPluginContribution({
   listBindingKey: 'toursList',
   detailBindingKey: 'toursDetail',
   editorBindingKey: 'toursEditor',
+  hostContentList: { usePluginListView: true, dataSource: 'host-projection' },
 });
 
 export const pluginTours: PluginDescriptor = createStandardContentPluginDefinition({

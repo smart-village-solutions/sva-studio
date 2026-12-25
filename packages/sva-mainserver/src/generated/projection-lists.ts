@@ -27,9 +27,13 @@ export const svaMainserverPoiProjectionListDocument = /* GraphQL */ `
 `;
 
 export const svaMainserverGenericItemProjectionListDocument = /* GraphQL */ `
-  query SvaMainserverGenericItemProjectionList($limit: Int, $skip: Int, $order: GenericItemOrder) {
+  query SvaMainserverGenericItemProjectionList($limit: Int, $skip: Int, $order: GenericItemOrder, $includeJobFields: Boolean! = false, $includeConstructionSiteFields: Boolean! = false, $includeDates: Boolean! = false) {
     genericItems(limit: $limit, skip: $skip, order: $order) {
-      id title genericType author payload pointOfInterest { id } createdAt updatedAt publicationDate publishedAt visible ${categories} ${provider}
+      id title genericType author payload pointOfInterest { id } createdAt updatedAt publicationDate publishedAt visible ${provider}
+      categories { id name @include(if: $includeConstructionSiteFields) }
+      companies @include(if: $includeJobFields) { name }
+      locations @include(if: $includeConstructionSiteFields) { name }
+      dates @include(if: $includeDates) { dateStart @include(if: $includeConstructionSiteFields) dateEnd }
     }
   }
 `;

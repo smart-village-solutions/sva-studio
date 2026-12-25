@@ -13,6 +13,8 @@ type EffectivePermission = NonNullable<
 
 const state = vi.hoisted(() => ({
   deny: new Set<string>(),
+  scopeMode: vi.fn(),
+  moduleAccess: vi.fn(),
   actorFailure: undefined as Response | undefined,
   principal: 'user' as 'user' | 'organization',
   organizationId: undefined as string | undefined,
@@ -57,9 +59,15 @@ vi.mock('@sva/auth-runtime/server', async (original) => {
   return {
     authorizeMainserverCreatePrincipal: actual.authorizeMainserverCreatePrincipal,
     isMediaAssetReady: actual.isMediaAssetReady,
+    readMainserverScopeResolverMode: state.scopeMode,
     resolveEffectivePermissions: (input: unknown) => state.permissions(input),
+    readConfiguredPluginTenantAccess: state.moduleAccess,
     withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
-      callback({ sessionId: 'session-1', user: { instanceId: 'tenant-1', id: 'subject-1' } }),
+      callback({
+        sessionId: 'session-1',
+        activeOrganizationId: state.organizationId,
+        user: { instanceId: 'tenant-1', id: 'subject-1' },
+      }),
     authorizeContentPrimitiveForUser: ({ action }: { action: string }) =>
       Promise.resolve(
         state.deny.has(action)
@@ -127,6 +135,7 @@ vi.mock('./mutation-principal-authorization-audit.js', () => ({
   emitMainserverMutationAuthorizationAudit: (input: unknown) => state.audit(input),
 }));
 vi.mock('./content-route-context.js', () => ({
+  MAINSERVER_ACTING_PRINCIPAL_HEADER: 'X-SVA-Acting-Principal-Type',
   withMainserverContextBinding: (response: Response) => response,
 }));
 vi.mock('./mutation-principal-resource-access.js', () => ({
@@ -207,6 +216,7 @@ const request = (body: unknown, id?: string) =>
   });
 
 beforeEach(() => {
+  state.moduleAccess.mockReset().mockResolvedValue({ allowed: true });
   vi.clearAllMocks();
   state.wasGalleryRejected.mockReset().mockResolvedValue(false);
   state.reserveGallery.mockReset().mockImplementation((_input, execute) =>
@@ -568,6 +578,26 @@ describe('jobs HTTP contract', () => {
       pagination: { total: 26, page: 2 },
       data: [expect.objectContaining({ id: expect.any(String) })],
     });
+  });
+  it('opens a Job directly from the authorized personal source in an organization', async () => {
+    state.scopeMode.mockReturnValueOnce('automatic');
+    state.organizationId = 'org-1';
+    state.get
+      .mockRejectedValueOnce(new JobPrewriteError('job_not_found'))
+      .mockResolvedValueOnce({ data: record() });
+    state.resourceAccess.mockResolvedValueOnce({ 'jobs.read': true });
+    const response = await dispatch(new Request(base + '/42'));
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toMatchObject({ data: { id: '42' } });
+  });
+
+  it('denies a disabled Jobs module before reading the Mainserver', async () => {
+    state.moduleAccess.mockResolvedValue({ allowed: false });
+
+    expect((await dispatch(new Request(base)))?.status).toBe(403);
+    expect((await dispatch(new Request(`${base}/42`)))?.status).toBe(403);
+    expect(state.list).not.toHaveBeenCalled();
+    expect(state.get).not.toHaveBeenCalled();
   });
   it('returns detail access metadata and never exposes an unreadable construction record', async () => {
     const response = await dispatch(new Request(`${base}/42`));

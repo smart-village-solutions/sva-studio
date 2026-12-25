@@ -1,4 +1,9 @@
-import type { ContentJsonValue, IamContentListItem } from '@sva/core';
+import type {
+  ContentJsonValue,
+  IamContentListItem,
+  IamProjectedConstructionSiteFields,
+  IamProjectedJobFields,
+} from '@sva/core';
 
 import { createMainserverItemAccess, type PermissionView } from './iam-content-list-mainserver-access.js';
 
@@ -54,6 +59,8 @@ type MainserverPoiItem = MainserverCategorizedItem & Readonly<{
 }>;
 
 type MainserverGenericItem = MainserverCategorizedItem & Readonly<{
+  jobList?: IamProjectedJobFields;
+  constructionSiteList?: IamProjectedConstructionSiteFields;
   title?: string;
   genericType?: string;
   pointOfInterestId?: string;
@@ -265,7 +272,7 @@ export const mapTourItem = (item: Readonly<{
   updatedAt?: string | null;
   visible?: boolean | null;
   active?: boolean | null;
-  categories: readonly Readonly<{ id: string }>[];
+  categories: readonly Readonly<{ id: string; name?: string | null }>[];
   dataProvider?: Readonly<{ id: string; name?: string | null }> | null;
 }>, instanceId: string): IamContentListItem => ({
   id: item.id,
@@ -279,7 +286,11 @@ export const mapTourItem = (item: Readonly<{
   authorDisplayMode: 'organization',
   author: 'mainserver',
   ...mapDataProviderProjection(item.dataProvider ? { id: item.dataProvider.id, name: item.dataProvider.name ?? undefined } : undefined),
-  payload: toContentJsonValue({ active: item.active, mainserverCategoryIds: item.categories.map(({ id }) => id) }),
+  payload: toContentJsonValue({
+    active: item.active,
+    mainserverCategoryIds: item.categories.map(({ id }) => id),
+    categoryNames: item.categories.flatMap(({ name }) => typeof name === 'string' ? [name] : []),
+  }),
   status: item.visible === true ? 'published' : 'draft',
   validationState: 'valid',
   historyRef: `mainserver:tours:${item.id}`,
@@ -304,6 +315,8 @@ export const mapGenericItem = (
   ...mapDataProviderProjection(item.dataProvider),
   payload: toContentJsonValue({
     genericType: item.genericType,
+    ...(item.jobList ? { jobList: item.jobList } : {}),
+    ...(item.constructionSiteList ? { constructionSiteList: item.constructionSiteList } : {}),
     ...(item.pointOfInterestId ? { pointOfInterestId: item.pointOfInterestId } : {}),
     keywords: item.keywords,
     payload: item.payload,

@@ -24,6 +24,8 @@ export const englishStaticPagesTranslations = {
     list: {
       description: 'Manage public content pages and their variants.',
       noMatches: 'No variants match the search or filter.',
+      provisionalEmpty: 'There are no matching variants in the available results.',
+      provisionalPage: 'Page {{page}}',
       pageSize: 'Items per page',
       pagination: 'Pagination',
       results: '{{from}} to {{to}} of {{total}} results',

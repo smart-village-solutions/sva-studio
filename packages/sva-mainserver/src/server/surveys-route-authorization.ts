@@ -98,7 +98,12 @@ const authorizeSurveyMutation = async (
   const authorizedActor = await authorizeSurveyOrResponse(ctx, action, contentId);
   return authorizedActor instanceof Response
     ? authorizedActor
-    : resolveMainserverMutationActor({ request, ctx, authorizedActor });
+    : resolveMainserverMutationActor({
+        request,
+        ctx,
+        authorizedActor,
+        ...(contentId ? { existingContent: true } : {}),
+      });
 };
 
 export const createSurveyMutationHandler = <TInput>(input: {

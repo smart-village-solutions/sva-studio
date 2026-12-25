@@ -75,18 +75,20 @@ export async function writeStaticPage(
   ownership: Ownership,
   identity: Identity
 ) {
-  const access = await authorizeStaticPage(
-    ctx,
-    command.action,
-    current?.id,
-    current ? exactOwnership(ownership, current.id) : undefined
-  );
+  const currentOwnership = current ? exactOwnership(ownership, current.id) : undefined;
+  const access = await authorizeStaticPage(ctx, command.action, current?.id, currentOwnership);
   if (!access.ok) return new Response(null, { status: access.status });
   if (command.action === 'create' && !(await canCreateVariant(ctx, family, ownership))) {
     return new Response(null, { status: 403 });
   }
+  const personalExistingContent =
+    currentOwnership?.owner?.type === 'account' &&
+    currentOwnership.owner.id === identity.actorAccountId
+      ? ({ actingPrincipalType: 'user', existingContent: true } as const)
+      : {};
   const principal = await resolveMutationPrincipalContext({
     ...connection,
+    ...personalExistingContent,
     actorAccountId: identity.actorAccountId,
   });
   if (!principal.ok) return new Response(null, { status: 403 });
@@ -97,6 +99,7 @@ export async function writeStaticPage(
   const result = await mutateSvaMainserverStaticPage(
     {
       ...connection,
+      ...personalExistingContent,
       actingPrincipalType: principal.context.actingPrincipalType,
       credentialFingerprint: principal.context.credentialFingerprint,
     },

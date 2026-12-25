@@ -193,6 +193,38 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   const deferredDelete = new Promise<void>((resolve) => {
     releaseDelete = resolve;
   });
+  await page.route('**/api/v1/iam/contents?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('type') !== 'tours.tour') return route.fallback();
+    const currentPage = Number(params.get('page') ?? '1');
+    const pageSize = Number(params.get('pageSize') ?? '25');
+    const entry = currentPage === 1 ? { ...tour, id: '43', name: 'Stadtrundgang' } : tour;
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: entry.id,
+            title: entry.name,
+            contentType: 'tours.tour',
+            instanceId: authenticatedUser.user.instanceId,
+            ownerDisplayName: entry.dataProvider.name,
+            author: entry.dataProvider.name,
+            authorDisplayMode: 'organization',
+            createdAt: '2026-04-13T12:00:00Z',
+            updatedAt: '2026-04-13T12:00:00Z',
+            status: entry.visible ? 'published' : 'draft',
+            validationState: 'valid',
+            historyRef: `mainserver:tours:${entry.id}`,
+            payload: {
+              active: entry.active,
+              categoryNames: entry.categories.map(({ name }) => name),
+            },
+          },
+        ],
+        pagination: { page: currentPage, pageSize, total: pageSize + 1 },
+      },
+    });
+  });
   await page.route('**/api/v1/mainserver/tours**', async (route) => {
     const url = new URL(route.request().url());
     const principal = route.request().headers()['x-sva-acting-principal-type'];
@@ -288,13 +320,7 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
         json: { data: editable },
       });
     }
-    const currentPage = Number(url.searchParams.get('page'));
-    return route.fulfill({
-      json: {
-        data: [currentPage === 1 ? { ...tour, id: '43', name: 'Stadtrundgang' } : tour],
-        pagination: { page: currentPage, pageSize: 25, hasNextPage: currentPage === 1 },
-      },
-    });
+    return route.fallback();
   });
 
   await gotoHomeAsAuthenticatedUser(page);

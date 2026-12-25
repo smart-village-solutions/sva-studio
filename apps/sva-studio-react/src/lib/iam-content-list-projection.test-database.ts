@@ -53,6 +53,7 @@ export const mapInsertedProjectionRow = (row: Record<string, unknown>): TestProj
 
 export const fixture = {
   projectionRows: [] as TestProjectionRow[],
+  staticPageOwners: new Map<string, { variantIds: readonly string[]; ownerUserId?: string; ownerOrganizationId?: string }>(),
   syncStates: new Map<string, TestSyncState>(),
   projectionInsertArgs: null as readonly unknown[] | null,
   projectionInsertSql: null as string | null,
@@ -188,13 +189,25 @@ const applyProjectionFilters = (
     );
   }
   const mainserverSourceGuardIndex = text.indexOf("projection.source_system <> 'mainserver'");
+  if (text.includes('AS static_ownership')) {
+    rows = rows.map((row) => {
+      if (row.content_type !== 'static-pages.page') return row;
+      const owner = fixture.staticPageOwners.get(String(row.payload_json.staticPageOwnershipSourceId));
+      const confirmed = owner?.variantIds.includes(row.id) ? owner : undefined;
+      return {
+        ...row,
+        owner_user_id: confirmed?.ownerUserId ?? null,
+        owner_organization_id: confirmed?.ownerOrganizationId ?? null,
+      };
+    });
+  }
   const ownerOrgMatches = [
-    ...text.matchAll(/projection\.owner_organization_id::text = ANY\(\$(\d+)::text\[\]\)/g),
+    ...text.matchAll(/(?:projection|static_ownership)\.owner_organization_id::text = ANY\(\$(\d+)::text\[\]\)/g),
   ];
   const allowedOrganizationIds = ownerOrgMatches.flatMap((match) =>
     readStringArrayQueryValue(values, match)
   );
-  const visibilityOwnerUserIds = [...text.matchAll(/projection\.owner_user_id::text = \$(\d+)/g)]
+  const visibilityOwnerUserIds = [...text.matchAll(/(?:projection|static_ownership)\.owner_user_id::text = \$(\d+)/g)]
     .filter((match) => match.index < mainserverSourceGuardIndex || mainserverSourceGuardIndex < 0)
     .map((match) => values?.[Number.parseInt(match[1] ?? '0', 10) - 1])
     .filter((value): value is string => typeof value === 'string');

@@ -6,8 +6,8 @@ import {
   registerPluginTranslationResolver,
 } from '@sva/plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEvent, getEventDetail, listEvents, updateEvent } from '../src/events.api.js';
-import { EventsCreatePage, EventsEditPage, EventsListPage } from '../src/events.pages.js';
+import { createEvent, getEventDetail, updateEvent } from '../src/events.api.js';
+import { EventsCreatePage, EventsEditPage } from '../src/events.pages.js';
 
 vi.mock('@sva/studio-ui-react', async () => {
   const actual =
@@ -42,10 +42,6 @@ vi.mock('@sva/studio-ui-react', async () => {
 });
 
 vi.mock('../src/events.api.js', () => ({
-  listEvents: vi.fn(async () => ({
-    data: [],
-    pagination: { page: 1, pageSize: 25, hasNextPage: false },
-  })),
   listEventCategories: vi.fn(async () => [
     { id: 'cat-1', name: 'Kultur' },
     { id: 'cat-2', name: 'Open Air' },
@@ -245,46 +241,6 @@ describe('EventsListPage', () => {
 
   afterEach(() => {
     cleanup();
-  });
-
-  it('renders the empty state when no events exist', async () => {
-    render(<EventsListPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Noch keine Events vorhanden')).toBeTruthy();
-    });
-  });
-
-  it('renders a load error when listing events fails', async () => {
-    vi.mocked(listEvents).mockRejectedValueOnce(new Error('boom'));
-
-    render(<EventsListPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Events konnten nicht geladen werden.')).toBeTruthy();
-    });
-  });
-
-  it('renders stored date-only event values in the overview without an artificial time', async () => {
-    vi.mocked(listEvents).mockResolvedValueOnce({
-      data: [
-        {
-          id: 'event-date-only',
-          title: 'Kalendereintrag',
-          categoryName: 'Kultur',
-          dates: [{ dateStart: '2026-04-14' }],
-        },
-      ],
-      pagination: { page: 1, pageSize: 25, hasNextPage: false },
-    });
-
-    render(<EventsListPage />);
-
-    await waitFor(() => {
-      expect(screen.getAllByText('14.04.2026').length).toBeGreaterThan(1);
-    });
-
-    expect(screen.queryByText('14.04.2026, 02:00')).toBeNull();
   });
 
   it('creates inline media contents in the event payload', async () => {

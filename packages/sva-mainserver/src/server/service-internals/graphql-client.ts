@@ -1,3 +1,4 @@
+import { getOperationAST, parse } from 'graphql';
 import type { SvaMainserverConnectionInput, SvaMainserverInstanceConfig } from '../../types.js';
 
 import { buildForwardHeaders, buildLogContext, logger, withObservedHop } from './observability.js';
@@ -93,6 +94,16 @@ export const createGraphqlExecutor = (input: {
     operation: GraphqlOperationInput,
     config: SvaMainserverInstanceConfig
   ): Promise<TResult> => {
+    if (
+      operation.editorialRead &&
+      getOperationAST(parse(operation.document), operation.operationName)?.operation !== 'query'
+    ) {
+      throw toSvaMainserverError({
+        code: 'acting_principal_not_allowed',
+        statusCode: 403,
+        message: 'Der Mainserver-Lesekontext erlaubt ausschließlich Abfragen.',
+      });
+    }
     const accessToken = await input.loadAccessToken(operation, config);
 
     return withObservedHop(

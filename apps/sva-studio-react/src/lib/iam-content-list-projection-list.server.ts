@@ -57,8 +57,11 @@ const createProjectionListResponse = (input: {
   readonly total: number;
   readonly requestId?: string;
   readonly syncStates: readonly ContentProjectionSyncState[];
+  readonly provisional: boolean;
 }): Response => {
-  const isTotalFinal = input.syncStates.every((syncState) => syncState.isTotalFinal);
+  const isTotalFinal =
+    !input.provisional &&
+    input.syncStates.every((syncState) => syncState.hasSnapshot && syncState.isTotalFinal);
   const metadata =
     input.syncStates.length === 0
       ? {}
@@ -66,7 +69,13 @@ const createProjectionListResponse = (input: {
           metadata: {
             mainserverSyncStates: input.syncStates,
             hasStaleMainserverContent: input.syncStates.some((state) => state.isStale),
-            hasBlockingSyncGap: input.syncStates.some((state) => !state.hasSnapshot),
+            hasBlockingSyncGap: input.syncStates.some(
+              (state) =>
+                !input.syncStates.some(
+                  (candidate) =>
+                    candidate.contentType === state.contentType && candidate.hasSnapshot
+                )
+            ),
             hasRunningMainserverSync: input.syncStates.some((state) => state.isSyncRunning),
             ...(input.syncStates.some(reachedSelectionLimit)
               ? { selectionLimit: MAINSERVER_PROJECTION_ITEM_LIMIT }
@@ -161,32 +170,46 @@ export const listProjectedContents = async (
   });
   if (actorAccountResult instanceof Response) return actorAccountResult;
 
-  const projectionTargets = buildProjectionTargets(ctx, mainserverTypes, actorAccountResult);
+  const projectionTargets = await buildProjectionTargets(ctx, mainserverTypes, actorAccountResult);
   const syncStates = await computeProjectionSyncStates(projectionTargets);
   await maybeStartBackgroundProjectionRefresh(projectionTargets, syncStates);
-  const responseSyncStates =
+  const sourceSyncStates =
     projectionTargets.length > 0
       ? await computeProjectionSyncStates(projectionTargets)
       : syncStates;
 
-  const shouldBlockOnMissingSnapshot = Boolean(query.type) || (query.visibleTypes?.length ?? 0) > 0;
-  const blockingSyncGap = shouldBlockOnMissingSnapshot
-    ? responseSyncStates.find((syncState) => !syncState.hasSnapshot)
-    : undefined;
-  if (
-    blockingSyncGap &&
-    query.type &&
-    !blockingSyncGap.isSyncRunning &&
-    !isIncompleteProjectionReason(blockingSyncGap.lastErrorCode)
-  ) {
-    return createUnavailableSnapshotResponse(blockingSyncGap, instanceId, requestId);
-  }
-
-  const unavailableMainserverTypes = new Set<MainserverContentType>(
-    responseSyncStates
-      .filter((syncState) => !syncState.hasSnapshot)
-      .map((syncState) => syncState.contentType)
+  // Keep the authorized snapshot created before the source split during the first refresh.
+  const legacyTargets = projectionTargets.flatMap(({ actingPrincipalType, ...target }) =>
+    actingPrincipalType === 'user' &&
+    !sourceSyncStates.some((state) => state.contentType === target.contentType && state.hasSnapshot)
+      ? [target]
+      : []
   );
+  const fallbackStates = (await computeProjectionSyncStates(legacyTargets))
+    .filter((state) => state.hasSnapshot)
+    .map((state) => ({ ...state, isStale: true, isTotalFinal: false }));
+  const responseSyncStates = [...sourceSyncStates, ...fallbackStates];
+  const readyTypes = new Set(
+    responseSyncStates.filter((state) => state.hasSnapshot).map((state) => state.contentType)
+  );
+  const unavailableMainserverTypes = new Set<MainserverContentType>(
+    sourceSyncStates.map((state) => state.contentType).filter((type) => !readyTypes.has(type))
+  );
+  if (
+    query.type &&
+    isMainserverContentType(query.type) &&
+    unavailableMainserverTypes.has(query.type)
+  ) {
+    const typeStates = sourceSyncStates.filter((state) => state.contentType === query.type);
+    if (
+      !typeStates.some(
+        (state) => state.isSyncRunning || isIncompleteProjectionReason(state.lastErrorCode)
+      )
+    ) {
+      const blocking = typeStates.find((state) => state.lastErrorCode) ?? typeStates[0];
+      if (blocking) return createUnavailableSnapshotResponse(blocking, instanceId, requestId);
+    }
+  }
   const loadableAllowedTypes = typeAuthorization.allowedTypes.filter(
     (contentType) =>
       !isMainserverContentType(contentType) || !unavailableMainserverTypes.has(contentType)
@@ -194,13 +217,12 @@ export const listProjectedContents = async (
   const visibilityRules = buildProjectionReadVisibilityRules(
     loadableAllowedTypes,
     typeAuthorization.permissions,
-    readMainserverScopeResolverMode() === 'automatic'
-      ? {
-          instanceId,
-          actorAccountId: actorAccountResult,
-          activeOrganizationId: ctx.activeOrganizationId,
-        }
-      : undefined
+    {
+      instanceId,
+      actorAccountId: actorAccountResult,
+      activeOrganizationId: ctx.activeOrganizationId,
+      compatibilityMode: readMainserverScopeResolverMode() !== 'automatic',
+    }
   );
   if (selection && responseSyncStates.some(reachedSelectionLimit)) {
     return createListErrorResponse(
@@ -213,14 +235,29 @@ export const listProjectedContents = async (
   if (selection && responseSyncStates.some((state) => !state.hasSnapshot || !state.isTotalFinal)) {
     return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
   }
-  const { items, total } = await loadProjectionPage(
+  const fullyScopedTypes = new Set(
+    projectionTargets
+      .filter(
+        (target) =>
+          target.actingPrincipalType &&
+          sourceSyncStates
+            .filter((state) => state.contentType === target.contentType)
+            .every((state) => state.hasSnapshot && state.isTotalFinal)
+      )
+      .map((target) => target.contentType)
+  );
+  const { items, total, provisional } = await loadProjectionPage(
     instanceId,
     query,
     visibilityRules,
     actorAccountResult,
     ctx.activeOrganizationId,
-    selection
+    selection,
+    fullyScopedTypes
   );
+  if (selection && provisional) {
+    return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
+  }
   if (selection) {
     return Response.json(
       {
@@ -246,6 +283,7 @@ export const listProjectedContents = async (
     ),
     total,
     syncStates: responseSyncStates,
+    provisional,
     requestId,
   });
 };

@@ -75,7 +75,12 @@ const updateProject = async (
     })
   );
   if (isResponse(authorizedActor)) return authorizedActor;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
   const { keycloakSubject, activeOrganizationId } = actor;
   const connection = { instanceId, keycloakSubject, activeOrganizationId };
@@ -125,10 +130,14 @@ const updateProject = async (
         let localFollowUpFailed = Boolean(context.reference && !context.core);
         let projectCoreUpdated = false;
         if (localFollowUpFailed && context.reference)
-          await Promise.resolve(updateExternalContentReconciliationStatus({
-            instanceId, referenceId: context.reference.id,
-            status: 'reconciliation_required', errorCode: 'local_finalize_failed',
-          })).catch(() => undefined);
+          await Promise.resolve(
+            updateExternalContentReconciliationStatus({
+              instanceId,
+              referenceId: context.reference.id,
+              status: 'reconciliation_required',
+              errorCode: 'local_finalize_failed',
+            })
+          ).catch(() => undefined);
         if (context.core && context.reference)
           try {
             await updateExternalContentCore({
@@ -168,7 +177,10 @@ const updateProject = async (
           actor,
           providerOutcome: 'succeeded',
           reconciliationStatus: localFollowUpFailed ? 'reconciliation_required' : 'complete',
-          completedSteps: ['provider_write', ...(projectCoreUpdated ? ['project_core_updated'] : [])],
+          completedSteps: [
+            'provider_write',
+            ...(projectCoreUpdated ? ['project_core_updated'] : []),
+          ],
           contentId: freshItem.id,
           observedDataProviderId: freshItem.dataProvider?.id,
         });
@@ -209,7 +221,12 @@ const deleteProject = async (
     })
   );
   if (isResponse(authorizedActor)) return authorizedActor;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
   const { keycloakSubject, activeOrganizationId } = actor;
   const connection = { instanceId, keycloakSubject, activeOrganizationId };

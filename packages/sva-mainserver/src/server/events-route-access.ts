@@ -95,7 +95,12 @@ export const authorizeMutationOrResponse = async (
     authorizedActor.headers.set('X-SVA-Mutation-Outcome', 'not_applied');
     return authorizedActor;
   }
-  return resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  return resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    ...(contentId ? { existingContent: true } : {}),
+  });
 };
 
 export const handleCollectionRead = async (
@@ -140,6 +145,7 @@ export const handleItemRead = async (
     request,
     ctx,
     authorizedActor: actor,
+    existingContent: true,
   });
   const detail = await getSvaMainserverEventDetail({
     ...(resourceActor ?? actor),

@@ -76,6 +76,7 @@ export const constructionSiteTranslationsDe = {
   principal: {
     createAs: 'Erstellen als',
     actAs: 'Handeln als',
+    categoryLookupAs: 'Kategorien laden als',
     description: 'Wählen Sie, in wessen Namen Sie arbeiten.',
     user: 'Persönlicher Account',
     organization: 'Aktive Organisation',
@@ -85,6 +86,7 @@ export const constructionSiteTranslationsDe = {
     title: 'Baustellen',
     description: 'Pflegen Sie Baustellen, Zeiträume und Einschränkungen.',
     empty: 'Keine passenden Baustellen vorhanden.',
+    provisionalEmpty: 'Im bisher verfügbaren Stand sind keine passenden Baustellen vorhanden.',
   },
   temporal: {
     planned: 'Geplant',

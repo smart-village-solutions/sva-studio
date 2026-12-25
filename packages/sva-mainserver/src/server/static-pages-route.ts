@@ -4,6 +4,7 @@ import {
   loadContentOwnerNames,
   loadStaticPageOwnership,
   readConfiguredPluginTenantAccess,
+  readMainserverScopeResolverMode,
   recordStaticPageMutation,
   resolveActorAccountIdWithProvision,
   transferStaticPageOwnership,
@@ -67,27 +68,83 @@ async function read(
   id: string | undefined,
   subroute: string | undefined
 ) {
-  const access = await authorizeStaticPage(ctx, 'read', id);
+  const exact = readMainserverScopeResolverMode() === 'automatic';
+  const access = await authorizeStaticPage(ctx, 'read', exact ? undefined : id);
   if (!access.ok) return new Response(null, { status: access.status });
-  const pages = await listSvaMainserverStaticPages(connection);
+  const sources: readonly Connection[] =
+    exact && connection.activeOrganizationId
+      ? [
+          { ...connection, actingPrincipalType: 'organization', editorialRead: true },
+          { ...connection, actingPrincipalType: 'user', editorialRead: true },
+        ]
+      : [connection];
+  const catalogs = await Promise.allSettled(sources.map(listSvaMainserverStaticPages));
+  const available = catalogs.flatMap((result, index) =>
+    result.status === 'fulfilled' ? [{ source: sources[index]!, pages: result.value }] : []
+  );
+  if (!available.length) return new Response(null, { status: 503 });
+  const pages = [
+    ...new Map(
+      available.flatMap(({ pages }) => pages.map((page) => [page.id, page] as const))
+    ).values(),
+  ];
   if (!id) {
-    if (pages.length === 0) return json(pages);
-    const variants = pages.map((page) => ({
+    const familyOwnership = new Map<string, ReturnType<typeof loadStaticPageOwnership>>();
+    const visiblePages = exact
+      ? (
+          await Promise.all(
+            pages.map(async (page) => {
+              let ownership = familyOwnership.get(page.name);
+              if (!ownership) {
+                ownership = loadStaticPageOwnership({
+                  instanceId: connection.instanceId,
+                  sourceEntityId: staticPageSourceId(connection.interfaceId, page.name),
+                });
+                familyOwnership.set(page.name, ownership);
+              }
+              const access = await authorizeStaticPage(
+                ctx,
+                'read',
+                page.id,
+                exactOwnership(await ownership, page.id)
+              );
+              return access.ok ? [page] : [];
+            })
+          )
+        ).flat()
+      : pages;
+    if (visiblePages.length === 0) return json(visiblePages);
+    const variants = visiblePages.map((page) => ({
       id: page.id,
       sourceId: staticPageSourceId(connection.interfaceId, page.name),
     }));
     const names = await withInstanceScopedDb(connection.instanceId, (client) =>
       loadContentOwnerNames(client, connection.instanceId, [], variants)
     );
-    return json(pages.map((page) => ({ ...page, ownerDisplayName: names.get(page.id) })));
+    return json(visiblePages.map((page) => ({ ...page, ownerDisplayName: names.get(page.id) })));
   }
-  const entry = await getSvaMainserverStaticPage(connection, id);
-  if (!entry) return new Response(null, { status: 404 });
+  const entryResponses = await Promise.allSettled(
+    available
+      .filter(({ pages }) => !exact || pages.some((page) => page.id === id))
+      .map(({ source }) => getSvaMainserverStaticPage(source, id))
+  );
+  const entry = entryResponses.flatMap((result) =>
+    result.status === 'fulfilled' && result.value ? [result.value] : []
+  )[0];
+  if (!entry) {
+    return new Response(null, {
+      status: entryResponses.some((result) => result.status === 'rejected') ? 503 : 404,
+    });
+  }
   const family = matchingFamily(pages, entry.name);
   const ownership = await loadStaticPageOwnership({
     instanceId: connection.instanceId,
     sourceEntityId: staticPageSourceId(connection.interfaceId, entry.name),
   });
+  if (exact) {
+    const access = await authorizeStaticPage(ctx, 'read', id, exactOwnership(ownership, id));
+    if (!access.ok) return new Response(null, { status: access.status });
+  }
   const familyOwnership = completeOwnership(family, ownership);
   const transfer = await authorizeStaticPage(ctx, 'transfer', ownership?.id ?? id, familyOwnership);
   if (subroute === 'targets') {
@@ -101,7 +158,10 @@ async function read(
     canUpdateFamily(ctx, family, ownership),
     Promise.all(
       family.map(async (item) => ({
-        ...item,
+        item,
+        readable:
+          !exact ||
+          (await authorizeStaticPage(ctx, 'read', item.id, exactOwnership(ownership, item.id))).ok,
         canDelete: (
           await authorizeStaticPage(ctx, 'delete', item.id, exactOwnership(ownership, item.id))
         ).ok,
@@ -110,7 +170,9 @@ async function read(
   ]);
   return json({
     ...entry,
-    variants,
+    variants: variants
+      .filter(({ readable }) => readable)
+      .map(({ item, canDelete }) => ({ ...item, canDelete })),
     canUpdate: update.ok,
     canCopy: create.ok && update.ok && familyCanUpdate && entry.canCopySource,
     canTransfer: transfer.ok,
@@ -149,9 +211,28 @@ async function mutate(
   const input = await parseMutation(request, routeId, transfer);
   if (!input.success) return new Response(null, { status: 400 });
   const { data } = input;
-  const readAccess = await authorizeStaticPage(ctx, 'read', routeId);
+  const readAccess = await authorizeStaticPage(ctx, 'read', routeId, undefined, true);
   if (!readAccess.ok) return new Response(null, { status: readAccess.status });
-  const entry = routeId ? await getSvaMainserverStaticPage(connection, routeId) : null;
+  const personalSource =
+    routeId && connection.activeOrganizationId
+      ? ({ ...connection, actingPrincipalType: 'user', editorialRead: true } as const)
+      : undefined;
+  let readSource = connection;
+  let entry = null;
+  if (routeId) {
+    try {
+      entry = await getSvaMainserverStaticPage(connection, routeId);
+    } catch (error) {
+      if (!personalSource) throw error;
+      entry = await getSvaMainserverStaticPage(personalSource, routeId);
+      if (!entry) throw error;
+      readSource = personalSource;
+    }
+    if (!entry && personalSource) {
+      entry = await getSvaMainserverStaticPage(personalSource, routeId);
+      if (entry) readSource = personalSource;
+    }
+  }
   const name = entry?.name ?? ('action' in data && data.action === 'create' ? data.name : null);
   if (!name) return new Response(null, { status: 404 });
   const sourceEntityId = staticPageSourceId(connection.interfaceId, name);
@@ -159,16 +240,25 @@ async function mutate(
     instanceId: connection.instanceId,
     referenceId: sourceEntityId,
     execute: async () => {
-      const current = routeId ? await getSvaMainserverStaticPage(connection, routeId) : null;
+      const current = routeId ? await getSvaMainserverStaticPage(readSource, routeId) : null;
       if (routeId && current?.name !== name) return new Response(null, { status: 409 });
 
-      const pages = await listSvaMainserverStaticPages(connection);
+      const pages = await listSvaMainserverStaticPages(readSource);
       if (isCreate(data) && hasConflictingCase(pages, name)) {
         return json({ status: 'conflict' });
       }
       const family = matchingFamily(pages, name);
       const identity = { instanceId: connection.instanceId, sourceEntityId };
       const ownership = await loadStaticPageOwnership(identity);
+      if (current) {
+        const access = await authorizeStaticPage(
+          ctx,
+          'read',
+          current.id,
+          exactOwnership(ownership, current.id)
+        );
+        if (!access.ok) return new Response(null, { status: access.status });
+      }
       const actorAccountId = await resolveActorAccountIdWithProvision({
         instanceId: connection.instanceId,
         keycloakSubject: connection.keycloakSubject,
@@ -289,9 +379,13 @@ export async function dispatchSvaMainserverStaticPagesRequest(
       if (onConfirmedMutation && !subroute && response.ok) {
         const { data } = (await response.clone().json()) as { data: { status?: string } };
         if (data.status === 'saved' || data.status === 'deleted') {
-          await onConfirmedMutation(instanceId).catch(() => {
+          try {
+            await onConfirmedMutation(instanceId);
+            response.headers.set('X-SVA-Projection-Status', 'pending');
+          } catch {
+            response.headers.set('X-SVA-Projection-Status', 'reconciliation_required');
             logger.warn('Static page list could not be invalidated');
-          });
+          }
         }
       }
       return response;

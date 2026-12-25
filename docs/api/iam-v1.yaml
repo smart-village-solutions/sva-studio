@@ -1688,7 +1688,7 @@ paths:
           required: false
           schema:
             type: string
-          description: Freitextsuche innerhalb der Inhalte.
+          description: Freitextsuche innerhalb der Inhalte. Für Stellenanzeigen durchsucht sie den Titel.
         - in: query
           name: type
           required: false
@@ -1703,6 +1703,55 @@ paths:
             minLength: 1
             maxLength: 128
           description: Filtert vor der Seiteneinteilung nach der direkt zugeordneten Mainserver-Kategorie.
+        - in: query
+          name: version
+          required: false
+          schema:
+            type: string
+            enum: [standard, versioned]
+          description: Filtert statische Seiten vor der Seiteneinteilung nach Standardvariante oder App-Version.
+        - in: query
+          name: employmentType
+          required: false
+          schema:
+            type: string
+            maxLength: 1000
+          description: Filtert Stellenanzeigen vor der Seiteneinteilung nach Anstellungsart.
+        - in: query
+          name: visible
+          required: false
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: Filtert Stellenanzeigen vor der Seiteneinteilung nach Sichtbarkeit.
+        - in: query
+          name: temporal
+          required: false
+          schema:
+            type: string
+            enum: [planned, ongoing, ended, incomplete]
+          description: Filtert Stellenanzeigen nach zeitlichem Status am Abfragetag in Europe/Berlin.
+        - in: query
+          name: category
+          required: false
+          schema:
+            type: string
+            maxLength: 1000
+          description: Filtert Baustellen nach dem exakt zugeordneten Kategorienamen.
+        - in: query
+          name: dateStart
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Filtert Baustellen, deren erster Zeitraum an diesem Tag oder später endet.
+        - in: query
+          name: dateEnd
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Filtert Baustellen, deren erster Zeitraum an diesem Tag oder früher beginnt.
         - in: query
           name: selection
           required: false

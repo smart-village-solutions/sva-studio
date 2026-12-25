@@ -289,7 +289,7 @@ Modulen der jeweiligen Bausteine.
   - `packages/auth-runtime` liefert den aktiven Session- und Organisationskontext und stellt die Laufzeitgrenze für Mainserver-Aufrufe bereit.
   - Derselbe Baustein unterscheidet vollständige, fehlende, partielle, veraltete und nicht lesbare Credential-Zustände und bestätigt Provisioning-Writes über einen fingerprintgebundenen Read-back.
   - `packages/auth-runtime` orchestriert nach lokal erfolgreicher Organisationserstellung und über den expliziten Retry-Endpunkt die Lease-geschützte Provisionierung. Nur `iam.org.write` autorisiert diesen eng begrenzten Systempfad; Rollen, Gruppen und freie Accountattribute sind kein Requestbestandteil.
-  - `packages/sva-mainserver` löst daraus die effektive Credential-Quelle policy-gesteuert auf; persönliche Keycloak-Credentials bleiben nur Fallback bei `org_or_personal`.
+  - `packages/sva-mainserver` bindet Schreiboperationen an den vorgesehenen Mutationsprincipal. Redaktionelle Reads verwenden im automatischen Modus die zum IAM-Lesescope gehörenden Quellsichten.
 - Autorisierung (RBAC/ABAC) und Laufzeitentscheidungen:
   - `packages/iam-core` für zentrale Autorisierungsverträge und Entscheidungen; Runtime-Adapter liegen in `packages/auth-runtime`.
 - Organisations- und Mandantenkontext (`instanceId`) inkl. RLS-nahe Datenmodelle:
@@ -324,6 +324,8 @@ Modulen der jeweiligen Bausteine.
   - `apps/sva-studio-react/src/lib/iam-content-list-api.server.ts` als host-geführte Read-Model-Fassade für `GET /api/v1/iam/contents`, die ausschließlich aus der persistierten Projektion `iam.content_list_projection` liest und Mainserver-Typen bei Bedarf serverseitig in diese Projektion refresht
   - die interne Listenprojektion ist entlang ihrer Ownership in Modell, Repository, Source, Read, Authorization, List, Sync und Mutation getrennt; Repository-Details gliedern sich zusätzlich in Schema, Sync-State und statische SQL-Verträge, Source-Details in Loader, Binding und Mutationsquelle sowie Sync in Zustandsableitung und Worker. `iam-content-list-projection.server.ts` bleibt die schmale kompatible Exportfassade
   - der direkte Mutationspfad und die journalgebundene Reconciliation verwenden für Mainserver-Inhalte dieselbe Ableitung der Eingabe für externe Referenzen und Studio-Historie in `@sva/auth-runtime`. Der Host behält die Listenprojektion. Beide Aufrufer liefern die bereits geprüfte Provider-Identität und ihren gebundenen Mutationskontext.
+  - nach einem bestätigten Mainserver-Schreibvorgang merkt der Host den Projektionsnachlauf im vorhandenen Journal vor. Der HTTP-Pfad wartet auf die lokale Vormerkung. Der bestehende Abgleich liest anschließend die betroffene Quell-ID. Bestätigte Löschungen korrigieren den lokalen Listenstand und sperren ältere Abgleichseiten über die vorhandene Generation.
+  - die Fachlisten für Stellenanzeigen, Baustellen, Touren und statische Seiten erhalten ihre Daten und den Abgleichstatus aus der Host-Projektion über `GET /api/v1/iam/contents`. Studio prüft Tenant-Modul und Lesescope, dedupliziert, filtert und paginiert. Die Plugins gestalten ihre Fachansichten mit dem gelieferten Stand.
   - Read besitzt Visibility-SQL, Deduplizierung, Sortierung und Paging; Authorization besitzt Request-Aufbau, Typprüfung, Actor-Auflösung und Item-Access; List orchestriert Snapshot-Vorbereitung, Blocking-Entscheidung und Response-Aufbau
   - Modellentscheidungen bleiben I/O-frei, das Repository besitzt SQL- und Schema-Kompatibilität, die Source besitzt Mainserver-Page-/Detailzugriffe und Binding-Enrichment, Sync besitzt Generationen und Laufregistrierung, Mutation nutzt dieselbe Sync-Queue für gezielte Nachsynchronisation
   - die Mainserver-Projektionspersistenz ist account- und scope-isoliert: Snapshot, Deduplizierung und Sync-State werden über `instanceId`, `actorAccountId`, aktiven Organisationskontext und `contentType` getrennt geführt, damit keine Listenstände oder Fehlerzustände account-übergreifend wiederverwendet werden
@@ -1280,7 +1282,7 @@ und Kalendergitter lesen dieselben berechneten Terminobjekte.
 
 ## Baustellenplugin
 
-`@sva/plugin-construction-sites` liefert Fachschema, Liste und Editor. Browser und Studio-Mainserver-Adapter validieren an ihren jeweiligen Eingangsgrenzen; gemeinsame Vertragsfixtures prüfen die Kompatibilität. Der Server benötigt kein optionales Fachplugin zur Laufzeit. Der Host registriert Zuständigkeit, Routing, Rechte und die bestehende Inhaltsprojektion. Siehe [Baustellenreferenz](../reference/construction-sites.md).
+`@sva/plugin-construction-sites` liefert Fachschema, Listenansicht und Editor. Die Listenansicht erhält ihre Zeilen und den Abgleichstatus über die registrierte Host-Projektion. Der Host wendet Titelsuche, Kategorienfilter und Zeitraumüberlappung vor der Seiteneinteilung an. Browser und Studio-Mainserver-Adapter validieren an ihren jeweiligen Eingangsgrenzen. Gemeinsame Vertragsfixtures prüfen die Kompatibilität. Der Server benötigt kein optionales Fachplugin zur Laufzeit. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
 Der Mainserver liefert `useOnlyTimeDescription` in Datumsrelationen als Zeichenkette. Die Adapter für Baustellen und Stellenanzeigen wandeln diese für die GraphQL-Mutation in einen booleschen Wert um und vergleichen beim Rücklesen weiterhin im Leseformat.
 

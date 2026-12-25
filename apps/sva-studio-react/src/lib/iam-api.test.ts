@@ -262,6 +262,39 @@ describe('iam-api organization helpers', () => {
     );
   });
 
+  it('sends the Jobs filters to the shared list without serializing unset values', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createJsonResponse({ data: [], pagination: { page: 2, pageSize: 25, total: 0 } })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await listContents({
+      type: 'jobs.job', q: 'Straße & Brücke', page: 2, pageSize: 25,
+      sortBy: 'updatedAt', sortDirection: 'desc', jobFilters: { visible: 'false' },
+    });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'https://studio.test');
+    expect(url.pathname).toBe('/api/v1/iam/contents');
+    expect(url.searchParams.get('q')).toBe('Straße & Brücke');
+    expect(url.searchParams.get('visible')).toBe('false');
+    expect(url.searchParams.has('employmentType')).toBe(false);
+  });
+
+  it('sends the construction site filters to the shared list', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createJsonResponse({ data: [], pagination: { page: 1, pageSize: 25, total: 0 } })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await listContents({
+      type: 'construction-sites.construction-site', q: 'Brücke', page: 1, pageSize: 25,
+      sortBy: 'updatedAt', sortDirection: 'desc',
+      constructionSiteFilters: { category: 'Straße & Brücke', dateStart: '2026-03-03' },
+    });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'https://studio.test');
+    expect(url.pathname).toBe('/api/v1/iam/contents');
+    expect(url.searchParams.get('category')).toBe('Straße & Brücke');
+    expect(url.searchParams.get('dateStart')).toBe('2026-03-03');
+    expect(url.searchParams.has('dateEnd')).toBe(false);
+  });
+
   it('lists and transfers typed content ownership targets', async () => {
     const fetchMock = vi
       .fn()

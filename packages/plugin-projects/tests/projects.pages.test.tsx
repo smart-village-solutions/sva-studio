@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProjectsCreatePage, ProjectsEditPage, ProjectsListPage } from '../src/projects.pages.js';
+import { ProjectsCreatePage, ProjectsEditPage } from '../src/projects.pages.js';
 
 const renderGuarded = (element: React.ReactElement) => {
   const checks = new Set<() => boolean>();
@@ -78,7 +78,6 @@ vi.mock('../src/projects.api.js', () => ({
   deleteProject: state.delete,
   getProject: state.get,
   getProjectDetail: state.getDetail,
-  listProjects: state.list,
   updateProject: state.update,
 }));
 vi.mock('@sva/plugin-sdk', async (importOriginal) => {
@@ -354,31 +353,6 @@ describe('projects pages', () => {
     expect(state.navigate).toHaveBeenCalledWith(
       expect.objectContaining({ to: '/admin/content', state: expect.any(Function) })
     );
-  });
-
-  it('renders loading, populated pagination, empty and error list states', async () => {
-    let resolveList!: (value: unknown) => void;
-    state.list.mockReturnValueOnce(new Promise((resolve) => (resolveList = resolve)));
-    const view = render(<ProjectsListPage />);
-    expect(screen.getByText('messages.loading')).toBeTruthy();
-
-    resolveList({ data: [project], pagination: { page: 1, pageSize: 25, hasNextPage: true } });
-    await waitFor(() => expect(screen.getAllByText('Brückenbau').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole('button', { name: 'pagination.next' }));
-    expect(state.navigate).toHaveBeenCalled();
-
-    view.unmount();
-    state.list.mockResolvedValueOnce({
-      data: [],
-      pagination: { page: 1, pageSize: 25, hasNextPage: false },
-    });
-    const empty = render(<ProjectsListPage />);
-    await screen.findByText('messages.empty');
-    empty.unmount();
-
-    state.list.mockRejectedValueOnce(new Error('offline'));
-    render(<ProjectsListPage />);
-    await screen.findByText('messages.loadError');
   });
 
   it('opens the three media choices from one add action and keeps manual images editable', async () => {

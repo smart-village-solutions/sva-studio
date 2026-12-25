@@ -10,7 +10,7 @@ type PluginRegistryContract = Readonly<{
     ContentTypeDefinition,
     'contentType' | 'mainserverGenericType' | 'studioContentType'
   >[];
-  adminResources: readonly Pick<AdminResourceDefinition, 'contentUi'>[];
+  adminResources: readonly Pick<AdminResourceDefinition, 'capabilities' | 'contentUi'>[];
 }>;
 
 const assertContentTypesMatch = (contentTypes: PluginRegistryContract['contentTypes']): void => {
@@ -31,12 +31,20 @@ const assertContentTypesMatch = (contentTypes: PluginRegistryContract['contentTy
   }
 };
 
-const assertPayloadFiltersMatch = (
+const assertContentListBindingsMatch = (
   adminResources: PluginRegistryContract['adminResources']
 ): void => {
-  for (const { contentUi } of adminResources) {
+  for (const { capabilities, contentUi } of adminResources) {
     const binding = contentUi ? getMainserverContentBinding(contentUi.contentType) : undefined;
     if (!contentUi || !binding) continue;
+    const list = contentUi.hostContentList;
+    if (
+      (capabilities?.list?.dedicatedRoute || list?.usePluginListView) &&
+      (list?.dataSource !== 'host-projection' || !list.usePluginListView)
+    ) {
+      throw new Error(`mainserver_content_list_requires_host_projection:${contentUi.contentType}`);
+    }
+
     const declaredFormats = new Map(
       (contentUi.hostContentList?.searchParams ?? []).map((entry) => [
         entry.param,
@@ -63,7 +71,7 @@ export const assertMainserverContentBindingsMatchRegistry = (
   registry: PluginRegistryContract
 ): void => {
   assertContentTypesMatch(registry.contentTypes);
-  assertPayloadFiltersMatch(registry.adminResources);
+  assertContentListBindingsMatch(registry.adminResources);
 };
 
 export const mainserverContentAuthorizationBindings = mainserverContentBindings.map((binding) => ({

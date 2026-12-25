@@ -118,6 +118,7 @@ export const resolveOwnershipRouteActor = async (
   return resolveMainserverMutationActor({
     request,
     ctx,
+    existingContent: true,
     authorizedActor: {
       instanceId: resolution.actor.instanceId,
       keycloakSubject: ctx.user.id,

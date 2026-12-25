@@ -4,7 +4,6 @@ import {
   getJob,
   removeJob,
   saveJob,
-  listJobs,
   listJobCategories,
   readJobPending,
   jobRequestHash,
@@ -39,7 +38,7 @@ describe('Job HTTP client', () => {
     });
     expect((fetchMock.mock.calls[2]?.[1] as RequestInit).method).toBe('POST');
   });
-  it('encodes filters and requests categories compatible with jobs', async () => {
+  it('requests job categories for the selected principal', async () => {
     const fetchMock = vi.fn().mockImplementation(
       async () =>
         new Response(JSON.stringify({ data: [] }), {
@@ -47,27 +46,14 @@ describe('Job HTTP client', () => {
         })
     );
     vi.stubGlobal('fetch', fetchMock);
-    await listJobs({ search: 'Straße & Brücke', page: 2 });
     await listJobCategories();
-    expect(
-      new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
-    ).toBe('user');
-    expect(
-      new URL(fetchMock.mock.calls[0]?.[0] as string, 'https://test.local').searchParams.get(
-        'search'
-      )
-    ).toBe('Straße & Brücke');
-    expect(fetchMock.mock.calls[1]?.[0]).toContain('dataType=generic_item_job');
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('dataType=generic_item_job');
     expect(
       new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
     ).toBe('user');
-    await listJobs({ page: 1 }, 'organization');
-    expect(
-      new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
-    ).toBe('organization');
     await listJobCategories('organization');
     expect(
-      new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
+      new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
     ).toBe('organization');
   });
   it('keeps invalid persisted markers inert and hashes the exact request body', async () => {

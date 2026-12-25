@@ -693,6 +693,7 @@ Ein Content-Plugin legt in `contentUi.hostContentList` fest, wie sein Inhaltstyp
 
 - `searchParams`: Suchparameter, die die Host-Liste behält, solange der Typ gewählt ist. Jeder Eintrag nennt `param`, optional `format` (`text`, `lowercase` oder `numeric-id`, Standard `text`) und optional erlaubte `values`.
 - `usePluginListView`: Die Host-Liste zeigt statt ihrer Tabelle die Listenansicht des Plugins (`contentUi.bindings.list`). Ohne diese Bindung lehnt das SDK die Deklaration ab.
+- `dataSource: 'host-projection'` übergibt der Fachansicht die berechtigten Zeilen und Angaben zur Seiteneinteilung als `contentList`. Studio zeigt den Abgleichstatus an. Die Fachansicht rendert ihre Spalten, Filter und Seitennavigation. Die Option setzt `usePluginListView: true` voraus.
 
 Das SDK prüft die Deklaration beim Registrieren:
 
@@ -708,6 +709,10 @@ hostContentList: { searchParams: [{ param: 'poiId', format: 'numeric-id' }] },
 ```
 
 Filtert der Host eine Projektionsspalte nach einem dieser Parameter, muss seine Binding-Tabelle (`mainserver-content-bindings.ts`) denselben Parameter mit demselben Format führen. Die Registry-Prüfung beim Start schlägt sonst mit `mainserver_content_binding_payload_filter_mismatch` fehl.
+
+Die dedizierte Fachroute und der Typfilter verwenden dieselbe Host-Routenbindung. Bei Mainserver-Typen lehnt Studio eine eigene Listenansicht oder Listenroute ohne `dataSource: 'host-projection'` ab. Registriere mit dem Typ die Fachleseaktion, etwa `jobs.read` für `jobs.job`. Der Host entscheidet anhand der bestätigten Inhaberschaft und des wirksamen IAM-Scopes. Im automatischen Modus werden die persönlichen und organisatorischen Sichten des aktiven Kontexts zusammengeführt. Bei einer fehlgeschlagenen Teilsicht bleibt die autorisierte Anzeige verfügbar, und der Trefferstand ist vorläufig.
+
+Die Jobs-Ansicht liest die Anstellungsart aus der Host-Projektion und übergibt den URL-Filter `employmentType` aus ihrer typisierten Listenregistrierung. Der Host wendet den Filter vor der Seiteneinteilung an. Ergänze bei einem neuen Typ den [Registrierungstest](../../apps/sva-studio-react/src/lib/mainserver-content-bindings.test.ts), belege die [Sichtbarkeit im Host](../../apps/sva-studio-react/src/lib/iam-content-list-projection-read-visibility.server.test.ts) und prüfe eigene Listenrouten im [Routenbindungstest](../../apps/sva-studio-react/src/routing/app-route-bindings.test.tsx). Prüfe einen erlaubten und einen gesperrten Aufruf am zuständigen Detailadapter.
 
 ### `auditEvents`
 

@@ -5,6 +5,7 @@ import {
 } from './instance-interface-meilisearch.js';
 import {
   readEffectiveSvaMainserverCredentialsWithStatus,
+  readMainserverScopeResolverMode,
   resolveEffectivePermissions,
   withAuthenticatedUser,
 } from '@sva/auth-runtime/server';
@@ -60,8 +61,14 @@ const dispatchSearchRead = async (
   } satisfies Record<Exclude<MainserverUpstreamModel, 'GenericItem'>, unknown>;
   return handlers[model](request);
 };
-// Keep only the automatically selected principal for this request, never its credentials.
-const principalByRequest = new WeakMap<Request, 'organization' | 'user'>();
+// Retain the proven source order for this request without storing any credentials.
+const principalsByRequest = new WeakMap<
+  Request,
+  {
+    sources: readonly ('organization' | 'user')[];
+    complete: boolean;
+  }
+>();
 const typeFor = async (
   context: SearchUserContext,
   candidate: SearchCandidate,
@@ -77,6 +84,7 @@ const typeFor = async (
     keycloakSubject: context.actor.id,
     activeOrganizationId: context.activeOrganizationId,
     actingPrincipalType: principal,
+    ...(readMainserverScopeResolverMode() === 'automatic' ? { editorialRead: true } : {}),
     genericItemId: candidate.id,
   });
   return {
@@ -152,15 +160,13 @@ const resolveDeniedCandidate = (
   return { kind: 'denied' };
 };
 
-export const resolveSearchCandidate = async (
+const resolveSearchCandidateThroughSource = async (
   context: SearchUserContext,
   query: SearchQuery,
-  candidate: SearchCandidate
+  candidate: SearchCandidate,
+  principal: 'organization' | 'user'
 ): Promise<SearchResolution> => {
   try {
-    if (!principalByRequest.has(context.request)) await contextStamp(context);
-    const principal = principalByRequest.get(context.request);
-    if (!principal) return { kind: 'unresolved' };
     const { contentType, visible, source } = await typeFor(context, candidate, principal);
     if (!visible) return { kind: 'unresolved' };
     const binding = getMainserverContentBinding(contentType);
@@ -209,6 +215,25 @@ export const resolveSearchCandidate = async (
   }
 };
 
+export const resolveSearchCandidate = async (
+  context: SearchUserContext,
+  query: SearchQuery,
+  candidate: SearchCandidate
+): Promise<SearchResolution> => {
+  if (!principalsByRequest.has(context.request)) await contextStamp(context);
+  const principals = principalsByRequest.get(context.request);
+  if (!principals) return { kind: 'unresolved' };
+  let resolution: SearchResolution = { kind: 'unresolved' };
+  let complete = principals.complete;
+  for (const principal of principals.sources) {
+    const result = await resolveSearchCandidateThroughSource(context, query, candidate, principal);
+    if (result.kind === 'allowed') return result;
+    if (result.kind === 'unresolved') complete = false;
+    else resolution = result;
+  }
+  return complete ? resolution : { kind: 'unresolved' };
+};
+
 /** Re-authenticate after the scan, including current effective permissions and organization. */
 const contextStamp = async (context: SearchUserContext): Promise<string | null> => {
   const instanceId = context.actor.instanceId;
@@ -227,19 +252,38 @@ const contextStamp = async (context: SearchUserContext): Promise<string | null> 
       keycloakSubject: current.user.id,
       organizationId: current.activeOrganizationId,
     });
-    const credentials = await readEffectiveSvaMainserverCredentialsWithStatus({
-      instanceId,
-      keycloakSubject: current.user.id,
-      activeOrganizationId: current.activeOrganizationId,
-    });
-    if (permissions.ok && credentials.status === 'ok') {
-      if (!principalByRequest.has(context.request))
-        principalByRequest.set(context.request, credentials.source);
+    const independent =
+      readMainserverScopeResolverMode() === 'automatic' && Boolean(current.activeOrganizationId);
+    const choices = independent ? (['organization', 'user'] as const) : [undefined];
+    const credentials = await Promise.allSettled(
+      choices.map((actingPrincipalType) =>
+        readEffectiveSvaMainserverCredentialsWithStatus({
+          instanceId,
+          keycloakSubject: current.user.id,
+          activeOrganizationId: current.activeOrganizationId,
+          ...(actingPrincipalType ? { actingPrincipalType, editorialRead: true } : {}),
+        })
+      )
+    );
+    const sources = credentials.flatMap((result) =>
+      result.status === 'fulfilled' && result.value.status === 'ok' ? [result.value] : []
+    );
+    if (permissions.ok && sources.length) {
+      const complete = sources.length === choices.length;
+      if (!principalsByRequest.has(context.request)) {
+        principalsByRequest.set(context.request, {
+          sources: sources.map(({ source }) => source),
+          complete,
+        });
+      }
       stamp = JSON.stringify([
         permissions.permissions,
-        credentials.source,
-        credentials.organizationId,
-        credentials.credentialFingerprint,
+        complete,
+        sources.map(({ source, organizationId, credentialFingerprint }) => [
+          source,
+          organizationId,
+          credentialFingerprint,
+        ]),
       ]);
     }
     return new Response(null, { status: permissions.ok ? 204 : 503 });

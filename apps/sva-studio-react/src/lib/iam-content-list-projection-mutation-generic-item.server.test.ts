@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   registerProjectionFixture,
@@ -15,6 +15,114 @@ const state = getProjectionTestState();
 
 describe('GenericItem content projection mutations', () => {
   registerProjectionFixture();
+
+  it('returns a durable pending result before a confirmed Job can be loaded', async () => {
+    const contentType = 'jobs.job';
+    state.deferMainserverMutationProjection.mockResolvedValue(true);
+    let release!: () => void;
+    const slowRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    state.getSvaMainserverGenericItem.mockImplementation(async () => {
+      await slowRead;
+      return {
+        id: 'job-42',
+        title: 'Bauplanung',
+        contentType: 'generic-items.generic-item',
+        genericType: 'Job',
+        payload: {},
+        categories: [],
+        visible: true,
+        dataProvider: { id: 'dp-org' },
+        createdAt: '2026-06-20T10:00:00.000Z',
+        updatedAt: '2026-06-21T10:00:00.000Z',
+      };
+    });
+    try {
+      await expect(
+        refreshProjectedContentsForMainserverMutation({
+          contentType,
+          instanceId: 'de-musterhausen',
+          keycloakSubject: 'kc-user-1',
+          actorAccountId: 'account-1',
+          actorDisplayName: 'Redaktion',
+          mutationRef: 'confirmed-job',
+          organizationId: 'org-1',
+          operation: 'create',
+          entityId: 'job-42',
+          deferConfirmedProjection: true,
+        })
+      ).resolves.toBe(true);
+      expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
+        instanceId: 'de-musterhausen',
+        operationExternalId: 'confirmed-job',
+        pending: true,
+      });
+      expect(fixture.projectionRows).toHaveLength(0);
+    } finally {
+      release();
+    }
+    await vi.waitFor(() =>
+      expect(fixture.projectionRows).toEqual([
+        expect.objectContaining({ source_entity_id: 'job-42', content_type: contentType }),
+      ])
+    );
+    expect(
+      fixture.syncStates.get(
+        `${contentType}::de-musterhausen::account-1::org-1::organization::${contentType}`
+      )
+    ).toMatchObject({ is_total_final: false, last_succeeded_at: null });
+    expect(state.listSvaMainserverProjection).not.toHaveBeenCalled();
+  });
+
+  it('keeps the previous Jobs snapshot available for a deferred targeted refresh', async () => {
+    const type = 'jobs.job';
+    const scope = `de-musterhausen::account-1::org-1::${type}`;
+    const unrelatedScope = 'de-musterhausen::account-1::org-1::faq.faq';
+    const syncState = {
+      last_started_at: null,
+      last_succeeded_at: new Date().toISOString(),
+      last_failed_at: null,
+      last_error_code: null,
+      last_error_message: null,
+      projected_count: 1,
+    };
+    fixture.syncStates.set(`${type}::${scope}`, { ...syncState, sync_scope_key: scope });
+    fixture.syncStates.set(`faq.faq::${unrelatedScope}`, {
+      ...syncState,
+      sync_scope_key: unrelatedScope,
+    });
+    state.getSvaMainserverGenericItem.mockRejectedValue(new Error('Mainserver unavailable'));
+    state.deferMainserverMutationProjection.mockResolvedValue(true);
+
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        contentType: type,
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-user-1',
+        actorAccountId: 'account-1',
+        actorDisplayName: 'Redaktion',
+        mutationRef: 'job-write',
+        organizationId: 'org-1',
+        operation: 'update',
+        entityId: '42',
+        deferConfirmedProjection: true,
+      })
+    ).resolves.toBe(true);
+
+    await vi.waitFor(() => expect(state.getSvaMainserverGenericItem).toHaveBeenCalledOnce());
+    expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
+      instanceId: 'de-musterhausen',
+      operationExternalId: 'job-write',
+      pending: true,
+    });
+    expect(state.listSvaMainserverProjection).not.toHaveBeenCalled();
+    expect(fixture.syncStates.get(`${type}::${scope}`)).toMatchObject({
+      last_succeeded_at: syncState.last_succeeded_at,
+      snapshot_invalidated: true,
+    });
+    expect(fixture.syncStates.get(`faq.faq::${unrelatedScope}`)?.snapshot_invalidated).toBeFalsy();
+  });
 
   it('refreshes generic item projections after direct mainserver mutations', async () => {
     state.getSvaMainserverGenericItem.mockResolvedValue({
@@ -130,27 +238,37 @@ describe('GenericItem content projection mutations', () => {
   });
 
   it('does not close a confirmed transfer when a generic item follow-up cannot be deferred', async () => {
-    const syncScopeKey =
-      'de-musterhausen::account-1::org-1::organization::projects.project';
+    const syncScopeKey = 'de-musterhausen::account-1::org-1::organization::projects.project';
     fixture.syncStates.set(`projects.project::${syncScopeKey}`, {
-      sync_scope_key: syncScopeKey, last_started_at: '2026-09-13T12:00:00.000Z',
-      last_succeeded_at: null, last_failed_at: new Date().toISOString(),
+      sync_scope_key: syncScopeKey,
+      last_started_at: '2026-09-13T12:00:00.000Z',
+      last_succeeded_at: null,
+      last_failed_at: new Date().toISOString(),
       last_error_code: 'mainserver_credentials_stale',
-      last_error_message: 'credentials not ready', projected_count: 0,
+      last_error_message: 'credentials not ready',
+      projected_count: 0,
     });
     state.deferMainserverMutationProjection.mockResolvedValue(false);
     state.loadMainserverMutationJournal.mockResolvedValue({ completedSteps: [] });
 
-    await expect(refreshProjectedContentsForMainserverMutation({
-      contentType: 'projects.project', instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-user-1', actorAccountId: 'account-1',
-      auditActorAccountId: 'account-1', actorDisplayName: 'Redaktion',
-      mutationRef: 'project-transfer-not-deferred', organizationId: 'org-1',
-      ownershipPrincipal: { type: 'organization', id: 'org-1' },
-      actingPrincipalType: 'organization', authorizationMode: 'exact',
-      credentialFingerprint: 'a'.repeat(64), operation: 'update',
-      entityId: 'provider-project-1',
-    })).rejects.toThrow('content_transfer_projection_reconciliation_unavailable');
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        contentType: 'projects.project',
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-user-1',
+        actorAccountId: 'account-1',
+        auditActorAccountId: 'account-1',
+        actorDisplayName: 'Redaktion',
+        mutationRef: 'project-transfer-not-deferred',
+        organizationId: 'org-1',
+        ownershipPrincipal: { type: 'organization', id: 'org-1' },
+        actingPrincipalType: 'organization',
+        authorizationMode: 'exact',
+        credentialFingerprint: 'a'.repeat(64),
+        operation: 'update',
+        entityId: 'provider-project-1',
+      })
+    ).rejects.toThrow('content_transfer_projection_reconciliation_unavailable');
     expect(state.getSvaMainserverGenericItem).not.toHaveBeenCalled();
   });
 
@@ -271,6 +389,7 @@ describe('GenericItem content projection mutations', () => {
   });
 
   it('continues project refresh after filtered pages and projects every payload variant', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.resolveEffectivePermissions.mockResolvedValue({
       ok: true,
       permissions: [{ action: 'projects.read', resourceType: 'projects' }],
@@ -347,6 +466,7 @@ describe('GenericItem content projection mutations', () => {
   });
 
   it('removes stale specialized sibling projections when the generic type changes', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     const successorScope = 'de-musterhausen::account-2::org-1::cockpit-cards.cockpit-card';
     fixture.syncStates.set(`cockpit-cards.cockpit-card::${successorScope}`, {
       sync_scope_key: successorScope,
@@ -610,21 +730,23 @@ describe('GenericItem content projection mutations', () => {
     });
     state.deferMainserverMutationProjection.mockResolvedValueOnce(true);
 
-    await expect(refreshProjectedContentsForMainserverMutation({
-      contentType: 'projects.project',
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-user-1',
-      actorAccountId: 'account-1',
-      auditActorAccountId: 'account-1',
-      actorDisplayName: 'Redaktion',
-      mutationRef: 'project-transfer-1',
-      ownershipPrincipal: { type: 'account', id: 'account-1' },
-      actingPrincipalType: 'user',
-      authorizationMode: 'exact',
-      credentialFingerprint: 'a'.repeat(64),
-      operation: 'update',
-      entityId: 'provider-project-1',
-    })).resolves.toBe(true);
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        contentType: 'projects.project',
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-user-1',
+        actorAccountId: 'account-1',
+        auditActorAccountId: 'account-1',
+        actorDisplayName: 'Redaktion',
+        mutationRef: 'project-transfer-1',
+        ownershipPrincipal: { type: 'account', id: 'account-1' },
+        actingPrincipalType: 'user',
+        authorizationMode: 'exact',
+        credentialFingerprint: 'a'.repeat(64),
+        operation: 'update',
+        entityId: 'provider-project-1',
+      })
+    ).resolves.toBe(true);
 
     expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
       instanceId: 'de-musterhausen',
@@ -640,16 +762,23 @@ describe('GenericItem content projection mutations', () => {
       completedSteps: ['projection_history_reconciled'],
     });
 
-    await expect(refreshProjectedContentsForMainserverMutation({
-      contentType: 'projects.project', instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-user-1', actorAccountId: 'account-1',
-      auditActorAccountId: 'account-1', actorDisplayName: 'Redaktion',
-      mutationRef: 'project-transfer-complete-1',
-      ownershipPrincipal: { type: 'account', id: 'account-1' },
-      actingPrincipalType: 'user', authorizationMode: 'exact',
-      credentialFingerprint: 'a'.repeat(64), operation: 'update',
-      entityId: 'provider-project-1',
-    })).resolves.toBeUndefined();
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        contentType: 'projects.project',
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-user-1',
+        actorAccountId: 'account-1',
+        auditActorAccountId: 'account-1',
+        actorDisplayName: 'Redaktion',
+        mutationRef: 'project-transfer-complete-1',
+        ownershipPrincipal: { type: 'account', id: 'account-1' },
+        actingPrincipalType: 'user',
+        authorizationMode: 'exact',
+        credentialFingerprint: 'a'.repeat(64),
+        operation: 'update',
+        entityId: 'provider-project-1',
+      })
+    ).resolves.toBeUndefined();
     expect(state.loadMainserverMutationJournal).toHaveBeenCalledWith({
       instanceId: 'de-musterhausen',
       operationExternalId: 'project-transfer-complete-1',
@@ -661,21 +790,23 @@ describe('GenericItem content projection mutations', () => {
     state.listSvaMainserverGenericItems.mockRejectedValue(new Error('snapshot read failed'));
     state.deferMainserverMutationProjection.mockResolvedValueOnce(true);
 
-    await expect(refreshProjectedContentsForMainserverMutation({
-      contentType: 'projects.project',
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'kc-user-1',
-      actorAccountId: 'account-1',
-      auditActorAccountId: 'account-1',
-      actorDisplayName: 'Redaktion',
-      mutationRef: 'project-transfer-failed-1',
-      ownershipPrincipal: { type: 'account', id: 'account-1' },
-      actingPrincipalType: 'user',
-      authorizationMode: 'exact',
-      credentialFingerprint: 'a'.repeat(64),
-      operation: 'update',
-      entityId: 'provider-project-1',
-    })).rejects.toThrow('content_projection_refresh_incomplete');
+    await expect(
+      refreshProjectedContentsForMainserverMutation({
+        contentType: 'projects.project',
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'kc-user-1',
+        actorAccountId: 'account-1',
+        auditActorAccountId: 'account-1',
+        actorDisplayName: 'Redaktion',
+        mutationRef: 'project-transfer-failed-1',
+        ownershipPrincipal: { type: 'account', id: 'account-1' },
+        actingPrincipalType: 'user',
+        authorizationMode: 'exact',
+        credentialFingerprint: 'a'.repeat(64),
+        operation: 'update',
+        entityId: 'provider-project-1',
+      })
+    ).rejects.toThrow('content_projection_refresh_incomplete');
 
     expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
       instanceId: 'de-musterhausen',

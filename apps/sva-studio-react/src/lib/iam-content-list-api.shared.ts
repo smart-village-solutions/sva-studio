@@ -1,4 +1,11 @@
-import type { ApiErrorCode, ApiErrorResponse, IamContentListQuery, IamRuntimeSafeDetails } from '@sva/core';
+import type {
+  ApiErrorCode,
+  ApiErrorResponse,
+  IamConstructionSiteListFilters,
+  IamContentListQuery,
+  IamJobListFilters,
+  IamRuntimeSafeDetails,
+} from '@sva/core';
 import {
   iamContentListSortDirections,
   iamContentListSortFields,
@@ -9,7 +16,7 @@ import {
 import {
   isMainserverContentType,
   mainserverContentTypes,
-  readMainserverPayloadFilters,
+  readMainserverListFilters,
   type MainserverContentType,
 } from './mainserver-content-bindings.js';
 
@@ -106,9 +113,28 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
   );
   const q = url.searchParams.get('q')?.trim() || undefined;
   const typeValue = url.searchParams.get('type')?.trim();
-  const payloadFilters = readMainserverPayloadFilters(typeValue, (param) =>
-    url.searchParams.get(param)
+  const { jobFilters, constructionSiteFilters, ...payloadFilters } = readMainserverListFilters(
+    typeValue,
+    (param) => url.searchParams.get(param)
   );
+  if (jobFilters && (
+    (q?.length ?? 0) > 500 ||
+    (['employmentType', 'visible', 'temporal'] satisfies (keyof IamJobListFilters)[])
+      .some((param) => Boolean(url.searchParams.get(param)?.trim()) && jobFilters[param] === undefined)
+  )) {
+    throw new InvalidContentListQueryError();
+  }
+  if (constructionSiteFilters) {
+    const { dateStart, dateEnd } = constructionSiteFilters;
+    const keys = ['category', 'dateStart', 'dateEnd'] satisfies (keyof IamConstructionSiteListFilters)[];
+    if (
+      (q?.length ?? 0) > 500 ||
+      keys.some((param) => Boolean(url.searchParams.get(param)?.trim()) && constructionSiteFilters[param] === undefined) ||
+      (dateStart && dateEnd && dateStart > dateEnd)
+    ) {
+      throw new InvalidContentListQueryError();
+    }
+  }
   const categoryId = readCategoryId(url);
   const statusValue = url.searchParams.get('status')?.trim();
   const sortByValue = url.searchParams.get('sortBy')?.trim();
@@ -137,6 +163,10 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
     ...(q ? { q } : {}),
     ...(typeValue && typeValue !== 'all' ? { type: typeValue } : {}),
     ...payloadFilters,
+    ...(jobFilters && Object.keys(jobFilters).length > 0 ? { jobFilters } : {}),
+    ...(constructionSiteFilters && Object.keys(constructionSiteFilters).length > 0
+      ? { constructionSiteFilters }
+      : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(isIamContentStatus(statusValue) ? { status: statusValue } : {}),
     ...(visibleTypes.length > 0

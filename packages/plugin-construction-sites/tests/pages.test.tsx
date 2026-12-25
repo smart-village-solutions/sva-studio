@@ -1,4 +1,4 @@
-import { publishSessionAccessSnapshot } from '@sva/plugin-sdk';
+import { publishSessionAccessSnapshot, type HostContentListViewData } from '@sva/plugin-sdk';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,6 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   get: vi.fn(),
   save: vi.fn(),
-  list: vi.fn(),
   categories: vi.fn(),
   history: vi.fn(),
   realMedia: false,
@@ -67,7 +66,6 @@ vi.mock('../src/construction-sites.api.js', async (original) => ({
   ...(await original<object>()),
   getConstructionSite: (...args: unknown[]) => state.get(...args),
   saveConstructionSite: (...args: unknown[]) => state.save(...args),
-  listConstructionSites: (...args: unknown[]) => state.list(...args),
   listConstructionSiteCategories: (...args: unknown[]) => state.categories(...args),
 }));
 vi.mock('../src/construction-sites.map.js', () => ({
@@ -97,6 +95,42 @@ const record = {
     locations: [{ name: 'Brücke', latitude: 0, longitude: 0 }],
   },
 };
+const snapshot = {
+  items: [{
+    id: record.id,
+    title: record.title,
+    instanceId: 'tenant',
+    contentType: 'construction-sites.construction-site',
+    createdAt: record.updatedAt,
+    createdBy: 'Redaktion',
+    updatedAt: record.updatedAt,
+    updatedBy: 'Redaktion',
+    authorDisplayMode: 'organization',
+    author: 'Organisation',
+    historyRef: 'mainserver:construction-sites.construction-site:42',
+    status: 'draft',
+    validationState: 'valid',
+    payload: {
+      constructionSiteList: {
+        location: 'Brücke',
+        dateStart: '2026-11-01',
+        dateEnd: '2026-11-01',
+        categoryNames: ['Verkehr'],
+      },
+    },
+  }],
+  pagination: { page: 1, pageSize: 25, total: 1 },
+  isLoading: false,
+  isTotalFinal: true,
+  retry: vi.fn(),
+} satisfies HostContentListViewData;
+const ProjectedConstructionSites = (props: React.ComponentProps<typeof ConstructionSitesListPage>) => (
+  <ConstructionSitesListPage
+    contentList={snapshot}
+    principalControl={{ kind: 'fixed', value: 'user', label: 'Persönlich' }}
+    {...props}
+  />
+);
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
@@ -121,10 +155,6 @@ beforeEach(() => {
   state.get.mockResolvedValue({
     data: record,
     access: { 'construction-sites.read': true, 'construction-sites.update': true },
-  });
-  state.list.mockResolvedValue({
-    data: [record],
-    pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 1 },
   });
 });
 afterEach(cleanup);
@@ -167,9 +197,9 @@ describe('construction site editorial UI', () => {
       digest.mockRestore();
     }
   });
-  it('switches the overview and its category lookup between permitted author principals', async () => {
+  it('changes the category lookup while retaining the projected list', async () => {
     render(
-      <ConstructionSitesListPage
+      <ProjectedConstructionSites
         principalControl={{
           kind: 'selectable',
           value: 'organization',
@@ -181,11 +211,11 @@ describe('construction site editorial UI', () => {
       />
     );
     await waitFor(() =>
-      expect(state.list).toHaveBeenLastCalledWith(expect.anything(), 'organization', expect.any(AbortSignal))
+      expect(state.categories).toHaveBeenLastCalledWith('organization', expect.any(AbortSignal))
     );
-    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
-    await waitFor(() => expect(state.list).toHaveBeenLastCalledWith(expect.anything(), 'user', expect.any(AbortSignal)));
+    fireEvent.change(screen.getByLabelText('Kategorien laden als'), { target: { value: 'user' } });
     await waitFor(() => expect(state.categories).toHaveBeenLastCalledWith('user', expect.any(AbortSignal)));
+    expect(screen.getAllByRole('link', { name: 'Brückenbau' }).length).toBeGreaterThan(0);
   });
   it('opens the media details and focuses the actual invalid URL field from the error summary', async () => {
     state.realMedia = true;
@@ -264,7 +294,7 @@ describe('construction site editorial UI', () => {
     expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull();
   });
   it('uses title links and keeps filters, creation and pagination in the shared table', async () => {
-    const { container } = render(<ConstructionSitesListPage />);
+    const { container } = render(<ProjectedConstructionSites />);
     const titles = await screen.findAllByRole('link', { name: 'Brückenbau' });
     expect(titles[0]?.getAttribute('href')).toBe('/admin/construction-sites/42');
     expect(screen.queryByRole('link', { name: 'Bearbeiten', exact: true })).toBeNull();
@@ -292,38 +322,28 @@ describe('construction site editorial UI', () => {
     expect(screen.getByText('1–1 von 1 Einträgen')).toBeTruthy();
   });
   it('keeps filters focused while loading and available after empty results or failures', async () => {
-    const view = render(<ConstructionSitesListPage />);
+    const view = render(<ProjectedConstructionSites />);
     await screen.findAllByRole('link', { name: 'Brückenbau' });
-    let finish: ((value: unknown) => void) | undefined;
-    state.list.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        })
-    );
+    const empty = { ...snapshot, items: [], pagination: { page: 1, pageSize: 25, total: 0 } };
     const search = screen.getByLabelText('Titel suchen');
     search.focus();
     fireEvent.change(search, { target: { value: 'Brücke' } });
-    state.search = { search: 'Brücke' };
-    view.rerender(<ConstructionSitesListPage />);
+    state.search = { q: 'Brücke' };
+    view.rerender(<ProjectedConstructionSites contentList={{ ...empty, isLoading: true }} />);
     await screen.findByText('Baustellen werden geladen…');
     expect(screen.getByLabelText('Titel suchen')).toBe(search);
     expect(document.activeElement).toBe(search);
     expect(screen.queryByRole('link', { name: 'Brückenbau' })).toBeNull();
-    await act(async () =>
-      finish?.({
-        data: [],
-        pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 0 },
-      })
-    );
+    view.rerender(<ProjectedConstructionSites contentList={empty} />);
     await screen.findByText('Keine passenden Baustellen vorhanden.');
     expect(document.activeElement).toBe(search);
     expect(screen.getByText('0–0 von 0 Einträgen')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Zurück' }).matches(':disabled')).toBe(true);
     expect(screen.getByRole('button', { name: 'Weiter' }).matches(':disabled')).toBe(true);
-    state.list.mockRejectedValueOnce(new Error('network'));
-    state.search = { search: 'Brücke', category: 'Verkehr' };
-    view.rerender(<ConstructionSitesListPage />);
+    state.search = { q: 'Brücke', category: 'Verkehr' };
+    view.rerender(<ProjectedConstructionSites contentList={{
+      ...empty, error: 'Die Baustellen konnten nicht geladen werden.',
+    }} />);
     await screen.findByText('Die Baustellen konnten nicht geladen werden.');
     expect(document.activeElement).toBe(search);
     expect(screen.getByRole('link', { name: 'Baustelle anlegen' })).toBeTruthy();
@@ -338,29 +358,21 @@ describe('construction site editorial UI', () => {
       roles: [],
       permissionActions: ['construction-sites.read'],
     });
-    render(<ConstructionSitesListPage />);
+    render(<ProjectedConstructionSites />);
     await screen.findAllByRole('link', { name: 'Brückenbau' });
     expect(screen.queryByRole('link', { name: 'Baustelle anlegen' })).toBeNull();
   });
   it('lists the primary location, dates and temporal state, preserving filters during pagination', async () => {
-    state.search = { category: 'Verkehr', search: 'Brücke', page: 2 };
-    state.list.mockResolvedValueOnce({
-      data: [record],
-      pagination: { page: 2, pageSize: 25, hasNextPage: true, total: 51 },
-    });
+    state.search = { category: 'Verkehr', q: 'Brücke', page: 2 };
     render(
-      <ConstructionSitesListPage
+      <ProjectedConstructionSites
+        contentList={{ ...snapshot, pagination: { page: 2, pageSize: 25, total: 51 } }}
         principalControl={{ kind: 'fixed', value: 'organization', label: 'Town' }}
       />
     );
     await screen.findAllByText('Brückenbau');
     expect(screen.getAllByText('Brücke').length).toBeGreaterThan(0);
     expect(screen.getAllByText('01.11.2026').length).toBeGreaterThan(0);
-    expect(state.list).toHaveBeenCalledWith(
-      expect.objectContaining({ category: 'Verkehr', page: 2 }),
-      'organization',
-      expect.any(AbortSignal)
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
     const navigation = state.navigate.mock.calls[0]?.[0];
     expect(navigation.search(state.search)).toMatchObject({ category: 'Verkehr', page: 1 });
@@ -460,11 +472,8 @@ describe('construction site editorial UI', () => {
     });
   });
   it('distinguishes empty results and fetch failures and resets pagination when filtering', async () => {
-    state.list.mockResolvedValueOnce({
-      data: [],
-      pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 0 },
-    });
-    const first = render(<ConstructionSitesListPage />);
+    const empty = { ...snapshot, items: [], pagination: { page: 1, pageSize: 25, total: 0 } };
+    const first = render(<ProjectedConstructionSites contentList={empty} />);
     await screen.findByText('Keine passenden Baustellen vorhanden.');
     fireEvent.change(screen.getByLabelText('Titel suchen'), { target: { value: 'Brücke' } });
     expect(
@@ -474,8 +483,9 @@ describe('construction site editorial UI', () => {
     fireEvent.change(screen.getByLabelText('Ende'), { target: { value: '2026-12-31' } });
     fireEvent.change(screen.getByLabelText('Kategorien'), { target: { value: 'Verkehr' } });
     first.unmount();
-    state.list.mockRejectedValue(new Error('network'));
-    render(<ConstructionSitesListPage />);
+    render(<ProjectedConstructionSites contentList={{
+      ...empty, error: 'Die Baustellen konnten nicht geladen werden.',
+    }} />);
     await screen.findByText('Die Baustellen konnten nicht geladen werden.');
   });
   it('loads real host history and labels creation, visibility and ordinary updates', async () => {
@@ -657,7 +667,7 @@ describe('construction site list category filter', () => {
   it('reports a failed lookup at the filter while records and the other filters stay usable', async () => {
     state.categories.mockRejectedValue(new Error('network'));
     state.search = { category: 'Verkehr' };
-    render(<ConstructionSitesListPage />);
+    render(<ProjectedConstructionSites />);
     await screen.findAllByRole('link', { name: 'Brückenbau' });
     await waitFor(() => expect(filterHint()).toBe(failure));
     const select = screen.getByLabelText('Kategorien') as HTMLSelectElement;
@@ -675,7 +685,7 @@ describe('construction site list category filter', () => {
 
   it('keeps a successful empty lookup distinguishable from a failure', async () => {
     state.categories.mockResolvedValue([]);
-    render(<ConstructionSitesListPage />);
+    render(<ProjectedConstructionSites />);
     await screen.findAllByRole('link', { name: 'Brückenbau' });
     await waitFor(() => expect(state.categories).toHaveBeenCalled());
     await waitFor(() => expect(optionNames()).toEqual(['Alle Kategorien']));
@@ -687,7 +697,7 @@ describe('construction site list category filter', () => {
     state.categories.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('network'));
     const view = render(
       <StudioTableQueryProvider scope={1}>
-        <ConstructionSitesListPage />
+        <ProjectedConstructionSites />
       </StudioTableQueryProvider>
     );
     await screen.findAllByRole('link', { name: 'Brückenbau' });
@@ -696,7 +706,7 @@ describe('construction site list category filter', () => {
     view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
     view.rerender(
       <StudioTableQueryProvider scope={1}>
-        <ConstructionSitesListPage />
+        <ProjectedConstructionSites />
       </StudioTableQueryProvider>
     );
     await waitFor(() => expect(state.categories).toHaveBeenCalledTimes(2));
@@ -716,11 +726,11 @@ describe('construction site list category filter', () => {
       (principal: 'organization' | 'user') =>
         lookups[principal].shift() ?? Promise.resolve([{ id: '3', name: 'Kanal' }])
     );
-    render(<ConstructionSitesListPage principalControl={selectable} />);
+    render(<ProjectedConstructionSites principalControl={selectable} />);
     await waitFor(() =>
       expect(state.categories).toHaveBeenLastCalledWith('organization', expect.any(AbortSignal))
     );
-    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    fireEvent.change(screen.getByLabelText('Kategorien laden als'), { target: { value: 'user' } });
     await waitFor(() =>
       expect(state.categories).toHaveBeenLastCalledWith('user', expect.any(AbortSignal))
     );
@@ -731,11 +741,11 @@ describe('construction site list category filter', () => {
     expect(filterHint()).toBe(failure);
     expect(optionNames()).not.toContain('Leitungsbau');
 
-    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'organization' } });
+    fireEvent.change(screen.getByLabelText('Kategorien laden als'), { target: { value: 'organization' } });
     await waitFor(() => expect(optionNames()).toContain('Kanal'));
     expect(filterHint()).toBeUndefined();
 
-    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    fireEvent.change(screen.getByLabelText('Kategorien laden als'), { target: { value: 'user' } });
     await waitFor(() => expect(state.categories).toHaveBeenCalledTimes(4));
     expect(filterHint()).toBeUndefined();
     await act(async () => userRetry.resolve([{ id: '4', name: 'Gehweg' }]));

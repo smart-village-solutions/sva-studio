@@ -37,6 +37,16 @@ export const authorizeMainserverCreateForPrincipal = async (input: {
   readonly contentType: string;
   readonly additionalActions?: readonly string[];
 }): Promise<MainserverMutationAuthorization | Response> => {
+  if (
+    input.actor.mutationPrincipalContext.contentAuthorPolicy === 'org_only' &&
+    input.actor.mutationPrincipalContext.actingPrincipalType === 'user'
+  ) {
+    return errorJson(
+      403,
+      'acting_principal_not_allowed',
+      'Neue Inhalte benötigen den Organisationszugang.'
+    );
+  }
   const permissions = await loadMutationPermissions(input.actor);
   if (!permissions.ok) {
     return errorJson(503, 'database_unavailable', 'Berechtigungen konnten nicht geprüft werden.');

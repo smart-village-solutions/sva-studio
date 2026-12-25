@@ -12,6 +12,11 @@ const contribution = createStandardContentPluginContribution({
   listBindingKey: 'staticPagesList',
   detailBindingKey: 'staticPagesDetail',
   editorBindingKey: 'staticPagesCreate',
+  hostContentList: {
+    usePluginListView: true,
+    dataSource: 'host-projection',
+    searchParams: [{ param: 'version', values: ['standard', 'versioned'] }],
+  },
 });
 
 const createActions = ['static-pages.read', 'static-pages.create'] as const;

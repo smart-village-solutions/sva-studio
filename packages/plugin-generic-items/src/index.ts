@@ -3,13 +3,11 @@ export {
   deleteGenericItem,
   createGenericItem,
   getGenericItem,
-  listGenericItems,
   updateGenericItem,
 } from './generic-items.api.js';
 export {
   GenericItemsCreatePage,
   GenericItemsEditPage,
-  GenericItemsListPage,
 } from './generic-items.pages.js';
 import { GenericItemsCreatePage, GenericItemsEditPage } from './generic-items.pages.js';
 export const pluginViewBindings = [

@@ -25,19 +25,17 @@ export {
   type EffectiveMainserverCredentialSource,
   type EffectiveSvaMainserverCredentialsResult,
 } from './mainserver-effective-credentials.js';
-export { resolveMutationPrincipalContext } from './mainserver-mutation-principal.js';
-export type {
-  MainserverActingPrincipalType,
-  MutationPrincipalContext,
-  ResolveMutationPrincipalContextResult,
+export {
+  resolveMutationPrincipalContext,
+  type MainserverActingPrincipalType,
+  type MutationPrincipalContext,
+  type ResolveMutationPrincipalContextResult,
 } from './mainserver-mutation-principal.js';
 export {
   readSvaMainserverCredentials,
   readSvaMainserverCredentialsWithStatus,
-} from './mainserver-credentials.js';
-export type {
-  MainserverCredentialState,
-  SvaMainserverCredentials,
+  type MainserverCredentialState,
+  type SvaMainserverCredentials,
 } from './mainserver-credentials.js';
 export {
   getAuthConfig,

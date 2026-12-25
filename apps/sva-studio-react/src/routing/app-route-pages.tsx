@@ -13,7 +13,10 @@ import { readMainserverListFilters } from '../lib/mainserver-content-bindings';
 import { studioPlugins } from '../lib/plugins';
 import { useAuth } from '../providers/auth-provider';
 import { ContentListPage } from '../routes/content/-content-list-page';
-import { useRestoreContentListRowFocus } from '../routes/content/-content-list-route-state';
+import {
+  resolveContentSortField,
+  useRestoreContentListRowFocus,
+} from '../routes/content/-content-list-route-state';
 import {
   contentErrorMessage,
   ContentListRefreshControls,
@@ -74,8 +77,8 @@ export const ProjectedPluginList = ({
       ...readMainserverListFilters(contentType, (param) => search[param]),
       type: contentType,
       q: typeof search.q === 'string' ? search.q : undefined,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
+      sortBy: resolveContentSortField(search.sortBy, contentType),
+      sortDirection: search.sortDirection === 'asc' ? 'asc' : 'desc',
     }),
     [contentType, search]
   );

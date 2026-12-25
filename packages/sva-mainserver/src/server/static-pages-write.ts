@@ -137,13 +137,12 @@ async function finishWrite({
   const mutationRef = randomUUID();
   const id = result.status === 'saved' ? result.page.id : result.id;
   const knownIds = (ownership?.variantIds ?? []).filter(
-    (variantId) =>
-      family.some((item) => item.id === variantId) &&
-      !(result.status === 'deleted' && variantId === id)
+    (variantId) => !(result.status === 'deleted' && variantId === id)
   );
+  const hasVerifiedFamily = family.some((item) => knownIds.includes(item.id));
   if (
     command.action === 'create' &&
-    (initialOwner || (ownership?.owner && (knownIds.length || family.length === 0)))
+    (initialOwner || (ownership?.owner && (hasVerifiedFamily || family.length === 0)))
   ) {
     knownIds.push(id);
   }

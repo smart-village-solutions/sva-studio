@@ -96,12 +96,11 @@ const handleGetItem = async (
         ...(automatic ? { requiredAction: 'surveys.read' } : {}),
       })
     : {};
-  if (automatic && resourceActor && !access['surveys.read'])
-    return errorJson(403, 'forbidden', 'forbidden');
-  if (
-    (resourceActor && !access['surveys.read']) ||
-    (!resourceActor && request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER))
-  ) {
+  const readDenied = resourceActor
+    ? !access['surveys.read']
+    : request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+  if (readDenied) {
+    if (automatic) return errorJson(403, 'forbidden', 'forbidden');
     const exactRead = await authorizeSurveyOrResponse(ctx, 'read', surveyId, false);
     if (exactRead instanceof Response) return exactRead;
   }

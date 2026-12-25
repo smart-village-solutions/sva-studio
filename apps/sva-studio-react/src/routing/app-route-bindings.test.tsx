@@ -2209,7 +2209,9 @@ describe('appRouteBindings', () => {
 
     expect(screen.getByTestId('faq-list-page').textContent).toBe('Öffnungszeiten');
     expect(routeState.useContents).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'faq.faq', languageCode: 'de-de', page: 1, pageSize: 25 })
+      expect.objectContaining({
+        type: 'faq.faq', languageCode: 'de-de', page: 1, pageSize: 25, sortBy: undefined,
+      })
     );
     expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
   });

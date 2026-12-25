@@ -310,6 +310,31 @@ describe('static page authorization', () => {
     expect(mocks.provider).not.toHaveBeenCalled();
   });
 
+  it('keeps verified ownership when the write source omits a known family variant', async () => {
+    mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8', '9'] });
+    mocks.list.mockResolvedValue([page]);
+
+    const response = await dispatch(
+      request('/8', 'PATCH', { baseline: page.fingerprint, content: page.content })
+    );
+
+    expect(response?.status).toBe(200);
+    expect(mocks.record).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'update', variantIds: ['8', '9'] })
+    );
+  });
+
+  it('does not transfer a family when the write source omits a known variant', async () => {
+    mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8', '9'] });
+    mocks.list.mockResolvedValue([page]);
+    const target = { type: 'organization', id: 'e40f11e3-1a44-440f-8bf2-f125d665f01a' };
+
+    const response = await dispatch(request('/8/transfer', 'POST', target));
+
+    expect(response?.status).toBe(409);
+    expect(mocks.transfer).not.toHaveBeenCalled();
+  });
+
   it('binds a legacy page and transfers it in one Studio persistence operation', async () => {
     const target = { type: 'organization', id: '550e8400-e29b-41d4-a716-446655440000' };
     const response = await dispatch(request('/8/transfer', 'POST', target));

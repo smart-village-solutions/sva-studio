@@ -2,7 +2,10 @@ import { isIamContentCategoryId, type IamContentListSortField } from '@sva/core'
 import { readStudioContentListReturn } from '@sva/studio-ui-react';
 import { useLocation, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
-import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
+import {
+  readMainserverPayloadFilters,
+  usesMainserverLanguageOrder,
+} from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { appAdminResources } from '../../routing/admin-resources';
 
@@ -205,8 +208,9 @@ export const updateRouteState = (
 };
 
 export const resolveContentSortField = (
-  routeSortField: string | undefined
-): IamContentListSortField => {
+  routeSortField: unknown,
+  contentType: string | undefined
+): IamContentListSortField | undefined => {
   switch (routeSortField) {
     case 'title':
     case 'createdAt':
@@ -214,6 +218,8 @@ export const resolveContentSortField = (
     case 'publishedAt':
       return routeSortField;
     default:
-      return 'updatedAt';
+      return routeSortField === undefined && usesMainserverLanguageOrder(contentType)
+        ? undefined
+        : 'updatedAt';
   }
 };

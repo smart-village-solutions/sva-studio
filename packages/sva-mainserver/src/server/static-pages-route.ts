@@ -301,7 +301,12 @@ async function transferOwnership(
   );
   if (!access.ok) return new Response(null, { status: access.status });
   const variantIds = family.map((item) => item.id);
-  if (!variantIds.includes(current.id)) return new Response(null, { status: 409 });
+  if (
+    !variantIds.includes(current.id) ||
+    ownership?.variantIds.some((id) => !variantIds.includes(id))
+  ) {
+    return new Response(null, { status: 409 });
+  }
   if (ownership) {
     await transferStaticPageOwnership({
       instanceId: identity.instanceId,

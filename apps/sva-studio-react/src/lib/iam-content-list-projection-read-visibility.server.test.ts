@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   registerProjectionFixture,
@@ -549,6 +549,6 @@ describe('content projection read visibility', () => {
         }),
       ])
     );
-    expect(state.listSvaMainserverSurveys).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(state.listSvaMainserverSurveys).toHaveBeenCalledTimes(2));
   });
 });

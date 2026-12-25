@@ -601,6 +601,15 @@ Freischaltungshinweis sichtbar. Details stehen in der
   Leserechte werden ergänzt, das nicht erlaubte `manage-clients` wird explizit
   entzogen. Hinzufügen erfolgt vor Entzug, damit die Lesefähigkeit während der
   Migration erhalten bleibt.
+- Wenn Keycloak den eingebauten Scope `kc-admin-api` bereitstellt, weist der
+  bestätigte Provisionierungsabgleich ihn dem zugeordneten Tenant-Admin-Client
+  als Standard-Scope zu und liest die Zuweisung zurück. Der Scope liefert die
+  für die Admin REST API erforderliche Audience des Ziel-Realms.
+- Nach dem Secret-Abgleich prüft der Worker bei neuen Realms mit technischem
+  Tenant-Admin-Client den lesenden Admin-REST-Zugriff über dessen eigenen
+  Service-Account. Der Provisionierungslauf wird erst bei `ready` erfolgreich
+  abgeschlossen. Details stehen in der
+  [Instanz-Provisionierung](../operations/instance-keycloak-provisioning.md#rollen--und-rechte-modell).
 
 ### Build-, Test- und Cache-Konzept der Frontend-App
 

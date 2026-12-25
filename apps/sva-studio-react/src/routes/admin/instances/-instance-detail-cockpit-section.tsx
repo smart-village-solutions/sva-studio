@@ -111,11 +111,14 @@ export const InstanceDetailCockpitSection = ({
             <p className="break-all">{plan.fingerprint}</p>
             <p>{formatDateTime(plan.generatedAt)}</p>
             <ul>
-              {plan.steps.map((step) => (
-                <li key={step.stepKey}>
-                  {step.title}: {step.summary}
-                </li>
-              ))}
+              {plan.steps.map((step) => {
+                const { title, summary } = translateKeycloakStep(step);
+                return (
+                  <li key={step.stepKey}>
+                    {title}: {summary}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}

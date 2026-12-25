@@ -296,6 +296,7 @@ export type InstanceRegistryServiceDeps = {
   readonly probeTenantIamAccess?: (input: {
     instanceId: string;
     authClientId?: string;
+    tenantAdminClientSecret?: string;
     actorId?: string;
     requestId?: string;
   }) => Promise<IamTenantIamAxis>;

@@ -2,6 +2,7 @@ import type { InstanceRealmMode } from '@sva/core';
 import type { KeycloakTenantPlan } from './keycloak-types.js';
 import type { KeycloakReadState } from './provisioning-auth-types.js';
 import { buildPayloadFingerprint } from './payload-fingerprint.js';
+import { isTenantAdminServiceAccessAligned } from './provisioning-auth-client-alignment.js';
 import {
   isSystemAdminRoleOwnedByInstance,
   readStudioOwnedUser,
@@ -100,13 +101,21 @@ export const buildTenantAdminClientStep = (input: {
     input.standardFlowEnabledMatch,
     input.directAccessGrantsEnabledMatch,
     input.serviceAccountsEnabledMatch,
-    Boolean(input.serviceAccess?.rolesSafe && !input.serviceAccess.defaultRealmRoleAssigned),
+    isTenantAdminServiceAccessAligned(input.serviceAccess),
   ].every(Boolean);
   const accessUnreadable =
     input.clientExists &&
     input.serviceAccountsEnabledMatch &&
     !input.ownershipConflict &&
     !input.serviceAccess;
+  const summaryKey =
+    input.ownershipConflict || accessUnreadable
+      ? undefined
+      : !input.clientExists
+        ? 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.create'
+        : input.serviceAccess?.adminApiScope?.assigned === false
+          ? 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.missing'
+          : undefined;
 
   return {
     stepKey: 'tenant_admin_client',
@@ -138,6 +147,7 @@ export const buildTenantAdminClientStep = (input: {
       standardFlowEnabledMatch: input.standardFlowEnabledMatch,
       webOriginsMatch: input.webOriginsMatch,
       ownershipConflict: input.ownershipConflict,
+      ...(summaryKey ? { summaryKey } : {}),
       ...(input.serviceAccess ? { serviceAccess: input.serviceAccess } : {}),
       ...(accessUnreadable ? { reasonCode: 'tenant_admin_service_access_unreadable' } : {}),
     },

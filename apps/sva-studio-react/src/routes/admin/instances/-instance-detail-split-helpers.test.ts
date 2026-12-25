@@ -105,6 +105,15 @@ describe('instance detail split helpers', () => {
         details: { summaryKey: 'admin.instances.operations.keycloakSteps.realmBaseline.pending' },
       }).summary
     ).toContain('automatisch eingerichtet');
+    expect(
+      translateKeycloakStep({
+        title: 'Tenant-Admin-Client abgleichen',
+        summary: 'pending',
+        details: {
+          summaryKey: 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.missing',
+        },
+      }).summary
+    ).toContain('Standard-Scope kc-admin-api');
     expect(translateKeycloakStep({ title: 'Legacy title', summary: 'Legacy summary' }).title).toBe(
       'Legacy title'
     );

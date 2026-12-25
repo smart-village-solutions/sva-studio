@@ -236,6 +236,20 @@ export const completeRun = async (deps: InstanceRegistryServiceDeps, input: Comp
 
   assertParentProvisioningRunActive(provisioningRuns, input);
 
+  if (transitionNewRealm && provisioningInput.tenantAdminClient?.clientId) {
+    // The secret sync is in the worker transaction and is not yet visible to the probe's reader.
+    const tenantAdminClientSecret = input.loaded.tenantAdminClientSecret;
+    if (!tenantAdminClientSecret) throw new Error('tenant_iam_access_not_ready');
+    const tenantAccess = await deps.probeTenantIamAccess?.({
+      instanceId: provisioningInput.instanceId,
+      authClientId: provisioningInput.authClientId,
+      tenantAdminClientSecret,
+      actorId: input.actorId,
+      requestId: input.requestId,
+    });
+    if (tenantAccess?.status !== 'ready') throw new Error('tenant_iam_access_not_ready');
+  }
+
   await verifyCompletedLoginMfaPolicy(deps, input, provisioningInput, state, finalRunStatus);
 
   let snapshotInstance = input.loaded.instance;

@@ -207,6 +207,13 @@ Das System SHALL Login-Client und Tenant-Admin-Client im Provisioning und Reconc
 - **THEN** darf der Provisioning-Lauf genau diesen Client idempotent nachziehen
 - **AND** bleibt der Lauf auditierbar und deterministisch wiederholbar
 
+#### Scenario: Tenant-Admin-Client erhält die Admin-API-Audience seines Realms
+
+- **WHEN** der Provisioner einen Studio-verwalteten Tenant-Admin-Client in einem Realm mit dem eingebauten Scope `kc-admin-api` anlegt oder bestätigt abgleicht
+- **THEN** weist er diesen Scope idempotent als Standard-Scope direkt dem Tenant-Admin-Client zu und bestätigt die Zuweisung durch Readback
+- **AND** erscheint eine fehlende Zuweisung als Änderung im bestätigten Provisionierungsplan und dessen Fingerprint
+- **AND** bestätigt die bestehende Tenant-IAM-Probe bei neuen Realms nach dem Secret-Abgleich lesende Admin-REST-Aufrufe mit dem Tenant-Token, bevor die Realm-Anlage erfolgreich abgeschlossen wird
+
 ### Requirement: Keycloak-Provisioning-Run-Enqueue ist idempotent
 
 Das System SHALL Keycloak-Reconcile- und Execute-Mutationen end-to-end idempotent verarbeiten, indem ausschließlich der validierte Header `Idempotency-Key` bis zur persistenten Erzeugung von `iam.instance_keycloak_provisioning_runs` verwendet wird. `Idempotency-Key` ist der einzige unterstützte Headername für diesen Idempotenzvertrag. Die Bezeichnung `X-Idempotency-Key` kann in älteren IAM-Spezifikationen als historische Benennung vorkommen, wird jedoch von Clients nicht unterstützt und darf nicht als akzeptierter Request-Header vorausgesetzt werden.

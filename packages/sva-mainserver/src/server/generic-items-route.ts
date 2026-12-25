@@ -1,4 +1,5 @@
 import { withAuthenticatedUser, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import { readMainserverEditorialDetail } from './mutation-principal-resource-access.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
 import { errorJson, matchRequestRoute } from './content-route-core.js';
@@ -6,7 +7,6 @@ import { withMainserverContextBinding } from './content-route-context.js';
 import { isUnexpectedMainserverError, SvaMainserverError } from './errors.js';
 import {
   contentTypeFor,
-  handleListRequest,
   handleDetailRequest,
   type RouteMatch,
 } from './generic-items-route-access.js';
@@ -46,13 +46,11 @@ const dispatchAuthenticated = async (
   };
 
   try {
-    if (route.kind === 'collection' && request.method === 'GET') {
-      return await handleListRequest(request, ctx, route.contentKind, logSuccess);
-    }
-
     if (route.kind === 'item' && request.method === 'GET') {
       return withMainserverContextBinding(
-        await handleDetailRequest(request, ctx, route.contentKind, route.itemId, logSuccess),
+        await readMainserverEditorialDetail(request, ctx.activeOrganizationId, (sourceRequest) =>
+          handleDetailRequest(sourceRequest, ctx, route.contentKind, route.itemId, logSuccess)
+        ),
         ctx
       );
     }

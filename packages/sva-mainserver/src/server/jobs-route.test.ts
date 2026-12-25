@@ -30,7 +30,6 @@ const state = vi.hoisted(() => ({
   entries: new Map<string, { hash: string; body?: unknown }>(),
   remove: vi.fn(),
   verifyDeleted: vi.fn(),
-  list: vi.fn(),
   get: vi.fn(),
   write: vi.fn(),
   prepare: vi.fn(),
@@ -38,6 +37,7 @@ const state = vi.hoisted(() => ({
   finalize: vi.fn(),
   categories: vi.fn(),
   resourceAccess: vi.fn(),
+  resolveReadActor: vi.fn(),
   authorizeExisting: vi.fn(),
   replaceReferences: vi.fn(),
   replaceGalleryReferences: vi.fn(),
@@ -60,6 +60,7 @@ vi.mock('@sva/auth-runtime/server', async (original) => {
     authorizeMainserverCreatePrincipal: actual.authorizeMainserverCreatePrincipal,
     isMediaAssetReady: actual.isMediaAssetReady,
     readMainserverScopeResolverMode: state.scopeMode,
+    resolveMainserverEditorialPrincipals: actual.resolveMainserverEditorialPrincipals,
     resolveEffectivePermissions: (input: unknown) => state.permissions(input),
     readConfiguredPluginTenantAccess: state.moduleAccess,
     withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
@@ -138,22 +139,8 @@ vi.mock('./content-route-context.js', () => ({
   MAINSERVER_ACTING_PRINCIPAL_HEADER: 'X-SVA-Acting-Principal-Type',
   withMainserverContextBinding: (response: Response) => response,
 }));
-vi.mock('./mutation-principal-resource-access.js', () => ({
-  filterMainserverItemsByResourceAccess: async ({
-    items,
-    ...input
-  }: {
-    items: readonly unknown[];
-    actions: readonly string[];
-  }) => {
-    const allowed = await Promise.all(
-      items.map(async (item) => {
-        const access = await state.resourceAccess({ ...input, item });
-        return input.actions.every((action) => access[action]);
-      })
-    );
-    return items.filter((_, index) => allowed[index]);
-  },
+vi.mock('./mutation-principal-actor.js', () => ({
+  resolveMainserverResourceActorOrResponse: (...args: unknown[]) => state.resolveReadActor(...args),
 }));
 vi.mock('./mutation-principal.js', async () => ({
   ...(await import('./mutation-principal-lifecycle.js')),
@@ -177,7 +164,6 @@ vi.mock('./service.js', () => ({
   deleteSvaMainserverJob: (...args: unknown[]) => state.remove(...args),
   verifySvaMainserverJobDeleted: (...args: unknown[]) => state.verifyDeleted(...args),
   listSvaMainserverCategories: (...args: unknown[]) => state.categories(...args),
-  listSvaMainserverJobCandidates: (...args: unknown[]) => state.list(...args),
   getSvaMainserverJob: (...args: unknown[]) => state.get(...args),
   prepareSvaMainserverJob: (...args: unknown[]) => state.prepare(...args),
   writeSvaMainserverJob: (...args: unknown[]) => state.write(...args),
@@ -216,6 +202,7 @@ const request = (body: unknown, id?: string) =>
   });
 
 beforeEach(() => {
+  state.scopeMode.mockReset().mockReturnValue('shadow');
   state.moduleAccess.mockReset().mockResolvedValue({ allowed: true });
   vi.clearAllMocks();
   state.wasGalleryRejected.mockReset().mockResolvedValue(false);
@@ -298,8 +285,8 @@ beforeEach(() => {
     processingStatus: 'ready',
     lifecycleStatus: 'active',
   });
-  state.list.mockResolvedValue([record()]);
   state.get.mockResolvedValue({ data: record(), item });
+  state.resolveReadActor.mockReset().mockImplementation(async () => actor());
   state.prepare.mockImplementation((job, _operationId, existing) => ({
     ...(existing ? { id: existing.id } : {}),
     expected: {
@@ -566,40 +553,38 @@ describe('jobs HTTP contract', () => {
     expect(await response?.json()).toMatchObject({ error: 'job_outcome_unknown' });
     expect(state.write).toHaveBeenCalledTimes(1);
   });
-  it('authorizes records before applying the page window', async () => {
-    state.list.mockResolvedValue(
-      Array.from({ length: 27 }, (_, index) => record(String(index + 1)))
-    );
-    state.resourceAccess.mockImplementation(({ item: current, actions }) =>
-      Object.fromEntries(actions.map((action: string) => [action, current.id !== '27']))
-    );
-    const response = await dispatch(new Request(`${base}?page=2&pageSize=25`));
-    expect(await response?.json()).toMatchObject({
-      pagination: { total: 26, page: 2 },
-      data: [expect.objectContaining({ id: expect.any(String) })],
-    });
+  it('rejects the retired Jobs collection GET', async () => {
+    expect((await dispatch(new Request(base)))?.status).toBe(405);
   });
-  it('opens a Job directly from the authorized personal source in an organization', async () => {
+
+  it('opens a Job from the authorized personal source when the organization source is unavailable', async () => {
     state.scopeMode.mockReturnValueOnce('automatic');
     state.organizationId = 'org-1';
-    state.get
-      .mockRejectedValueOnce(new JobPrewriteError('job_not_found'))
-      .mockResolvedValueOnce({ data: record() });
+    state.resolveReadActor
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(actor());
+    state.get.mockResolvedValueOnce({ data: record() });
     state.resourceAccess.mockResolvedValueOnce({ 'jobs.read': true });
     const response = await dispatch(new Request(base + '/42'));
     expect(response?.status).toBe(200);
     expect(await response?.json()).toMatchObject({ data: { id: '42' } });
   });
 
+  it('preserves a temporary source failure when neither source can return the Job', async () => {
+    state.scopeMode.mockReturnValueOnce('automatic');
+    state.organizationId = 'org-1';
+    state.resolveReadActor.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    state.get.mockRejectedValueOnce(new JobPrewriteError('job_not_found'));
+    expect((await dispatch(new Request(base + '/42')))?.status).toBe(503);
+  });
+
   it('denies a disabled Jobs module before reading the Mainserver', async () => {
     state.moduleAccess.mockResolvedValue({ allowed: false });
 
-    expect((await dispatch(new Request(base)))?.status).toBe(403);
     expect((await dispatch(new Request(`${base}/42`)))?.status).toBe(403);
-    expect(state.list).not.toHaveBeenCalled();
     expect(state.get).not.toHaveBeenCalled();
   });
-  it('returns detail access metadata and never exposes an unreadable construction record', async () => {
+  it('returns detail access metadata and never exposes an unreadable Job record', async () => {
     const response = await dispatch(new Request(`${base}/42`));
     expect(response?.status).toBe(200);
     expect(await response?.json()).toMatchObject({
@@ -613,17 +598,6 @@ describe('jobs HTTP contract', () => {
     const denied = await dispatch(new Request(`${base}/42`));
     expect(denied?.status).toBe(403);
     expect(await denied?.json()).not.toHaveProperty('data');
-    expect(state.write).not.toHaveBeenCalled();
-  });
-  it.each([
-    ['search=brücke&employmentType=Vollzeit&visible=false', 1],
-    ['search=Andere', 0],
-    ['employmentType=Andere', 0],
-    ['visible=true', 0],
-  ] as const)('applies Job filters before pagination: %s', async (query, total) => {
-    const response = await dispatch(new Request(`${base}?${query}`));
-    expect(response?.status).toBe(200);
-    expect(await response?.json()).toMatchObject({ pagination: { total, page: 1 } });
     expect(state.write).not.toHaveBeenCalled();
   });
   it('writes the new gallery order without rechecking asset availability', async () => {

@@ -24,6 +24,14 @@ export const readMainserverScopeResolverMode = (): MainserverScopeResolverMode =
     : 'shadow';
 };
 
+export const resolveMainserverEditorialPrincipals = (
+  activeOrganizationId: string | undefined,
+  preferred: 'organization' | 'user' = 'organization'
+): readonly ('organization' | 'user')[] => {
+  if (!activeOrganizationId) return ['user'];
+  return preferred === 'user' ? ['user', 'organization'] : ['organization', 'user'];
+};
+
 export type MainserverContentAuthorizationDecision = Readonly<{
   allowed: boolean;
   authorizationMode: MainserverContentAuthorizationMode;

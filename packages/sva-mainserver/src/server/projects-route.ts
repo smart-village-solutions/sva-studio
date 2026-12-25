@@ -5,6 +5,7 @@ import {
   withExternalContentMutationLock,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
+import { readMainserverEditorialDetail } from './mutation-principal-resource-access.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
 import { errorJson, isResponse } from './content-route-core.js';
@@ -39,7 +40,7 @@ import {
   projectAuthorizationResource,
   requireProjectCsrf,
 } from './projects-route-authorization.js';
-import { detailProject, listProjects } from './projects-route-read.js';
+import { detailProject } from './projects-route-read.js';
 import {
   matchProjectRoute,
   projectMutationJson,
@@ -291,10 +292,13 @@ const dispatchAuthenticated = async (
   ctx: AuthenticatedRequestContext
 ): Promise<Response> => {
   try {
-    if (route.kind === 'collection' && request.method === 'GET')
-      return await listProjects(request, ctx);
     if (route.kind === 'item' && request.method === 'GET') {
-      return withMainserverContextBinding(await detailProject(request, ctx, route.itemId), ctx);
+      return withMainserverContextBinding(
+        await readMainserverEditorialDetail(request, ctx.activeOrganizationId, (sourceRequest) =>
+          detailProject(sourceRequest, ctx, route.itemId)
+        ),
+        ctx
+      );
     }
     if (route.kind === 'collection' && request.method === 'POST')
       return await createProject(request, ctx);

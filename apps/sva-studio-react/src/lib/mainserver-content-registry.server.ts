@@ -23,7 +23,10 @@ const assertContentTypesMatch = (contentTypes: PluginRegistryContract['contentTy
       throw new Error(`mainserver_content_binding_missing:${definition.contentType}`);
     }
     const requiredReadAction = definition.studioContentType?.requiredReadAction;
-    if (binding && requiredReadAction !== undefined && requiredReadAction !== binding.readAction) {
+    if (binding && !requiredReadAction) {
+      throw new Error(`mainserver_content_read_action_missing:${definition.contentType}`);
+    }
+    if (binding && requiredReadAction !== binding.readAction) {
       throw new Error(
         `mainserver_content_binding_read_action_mismatch:${definition.contentType}:${binding.readAction}:${requiredReadAction}`
       );
@@ -35,9 +38,13 @@ const assertContentListBindingsMatch = (
   adminResources: PluginRegistryContract['adminResources']
 ): void => {
   for (const { capabilities, contentUi } of adminResources) {
-    const binding = contentUi ? getMainserverContentBinding(contentUi.contentType) : undefined;
-    if (!contentUi || !binding) continue;
+    if (!contentUi) continue;
+    const binding = getMainserverContentBinding(contentUi.contentType);
     const list = contentUi.hostContentList;
+    if (list?.dataSource === 'host-projection' && !binding) {
+      throw new Error(`mainserver_content_binding_missing:${contentUi.contentType}`);
+    }
+    if (!binding) continue;
     if (
       (capabilities?.list?.dedicatedRoute || list?.usePluginListView) &&
       (list?.dataSource !== 'host-projection' || !list.usePluginListView)

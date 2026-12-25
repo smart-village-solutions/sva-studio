@@ -153,15 +153,15 @@ Modulen der jeweiligen Bausteine.
 - verwendet in der Bearbeitung card-basierte Tabpanels mit globalem Speichern, während Legacy-Felder außerhalb der vereinfachten Oberfläche bei Updates aus dem geladenen Datensatz erhalten bleiben
 - nutzt `@sva/plugin-sdk` für Host-Metadaten und `@sva/studio-ui-react` für gemeinsame UI-Primitives statt App-interner Komponenten
 - führt erfolgreiche Creates auf die kanonische News-Detailroute und konsumiert dort den transienten, datensatzgebundenen Save-Erfolg einmalig; partielle Medienreferenzfehler wiederholen nur den fehlgeschlagenen Referenzschritt
-- persistiert nicht direkt in lokale IAM-Contents, sondern spricht die hostgeführte Mainserver-News-Fassade per HTTP an; die Studio-Liste lädt Entwürfe ausdrücklich mit `includeInvisible=true`
+- liest die redaktionelle Fachliste aus der Host-Projektion einschließlich autorisierter Entwürfe und verwendet die News-Fassade für Detail und Mutationen
 - ergänzt bei verfügbarer Waste-Leseberechtigung den Push-Bereich unter „Einstellungen“ um eine Zielgruppenauswahl: aktive Abholorte werden erst beim Öffnen über ein schlankes hostseitiges Waste-Read-Modell geladen, im Browser ausgewählt und als stabile `{ street, zip, city }`-Schlüssel im News-Payload gespeichert; unbekannte Payload-Felder und nicht mehr auflösbare Zielschlüssel bleiben erhalten, nach bestätigter Zustellung ist die Empfängerauswahl schreibgeschützt
   11a. Plugin FAQ (`packages/plugin-faq`)
 
 - Standard-Content-Plugin mit dem Content-Type `faq.faq`; die fachlichen Datensätze bleiben Mainserver-`GenericItem`s mit dem festen Discriminator `genericType: "FAQ"`
 - kapselt Frage, reine Textantwort, BCP-47-Sprachcode und Sortiergewicht; unbekannte `payload`-Schlüssel bleiben bei Updates erhalten
-- nutzt ausschließlich die hostgeführte Fassade `/api/v1/mainserver/faqs`; diese trennt FAQ- und sonstige GenericItem-IDs, erzwingt `faq.*`-Rechte und lädt für korrekte Filter-Pagination sämtliche Upstream-Seiten
+- verwendet die Host-Projektion für die redaktionelle Liste und `/api/v1/mainserver/faqs` für Detail und Mutationen. Der Fachdispatcher prüft den FAQ-Discriminator und die jeweilige `faq.*`-Action
 - verwendet dieselbe Detail-Shell wie GenericItems: gemeinsame Tabs, beschriebene Panel-Flächen, Formularzusammenfassung, Bestätigungsdialog und URL-gesteuerte Pagination
-- übergibt den optionalen Sprachcode an die Host-Fassade; Filterung, Sortierung, Gesamtzahl und Pagination werden dort in dieser Reihenfolge auf der vollständigen FAQ-Teilmenge berechnet
+- übergibt den optionalen Sprachcode an die Host-Liste. Diese filtert und sortiert die sichtbaren FAQ-Zeilen vor Trefferzählung und Seiteneinteilung
 
 11b. Plugin Cockpit Cards (`packages/plugin-cockpit-cards`)
 

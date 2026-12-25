@@ -120,22 +120,27 @@ describe('content projection title order', () => {
 
   it.each(
     mainserverContentBindings.map(
-      ({ contentType, readAction }) => [contentType, readAction] as const
+      (binding) => [
+        binding.contentType,
+        binding.readAction,
+        'readModuleId' in binding ? binding.readModuleId : undefined,
+      ] as const
     )
   )(
     'reads %s with the same role scope in the aggregate list and typed list',
-    async (type, action) => {
+    async (type, action, readModuleId) => {
       process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'automatic';
       const row = (
         id: string,
         source: 'user' | 'organization',
-        owner: 'own' | 'organization' | 'foreign' | 'unassigned'
+        owner: 'own' | 'organization' | 'foreign-user' | 'foreign-organization' | 'unassigned'
       ) => ({
         ...projectionRow(type, id, id, source),
         projection_scope_key: `de-musterhausen::account-1::org-1::${source}::${type}`,
         credential_source: source,
-        owner_user_id: owner === 'own' ? 'account-1' : owner === 'foreign' ? 'account-2' : null,
-        owner_organization_id: owner === 'organization' ? 'org-1' : null,
+        owner_user_id: owner === 'own' ? 'account-1' : owner === 'foreign-user' ? 'account-2' : null,
+        owner_organization_id:
+          owner === 'organization' ? 'org-1' : owner === 'foreign-organization' ? 'org-2' : null,
         authorization_mode: 'exact' as const,
         payload_json:
           type === 'static-pages.page'
@@ -149,8 +154,9 @@ describe('content projection title order', () => {
         row('a', 'user', 'own'),
         row('b', 'organization', 'organization'),
         row('b', 'user', 'organization'),
-        row('c', 'user', 'foreign'),
-        row('d', 'organization', 'unassigned'),
+        row('c', 'user', 'foreign-user'),
+        row('d', 'organization', 'foreign-organization'),
+        row('e', 'organization', 'unassigned'),
         {
           ...row('legacy', 'user', 'own'),
           projection_scope_key: `de-musterhausen::account-1::org-1::${type}`,
@@ -166,6 +172,10 @@ describe('content projection title order', () => {
         });
         fixture.staticPageOwners.set('family:c', { variantIds: ['c'], ownerUserId: 'account-2' });
         fixture.staticPageOwners.set('family:d', {
+          variantIds: ['d'],
+          ownerOrganizationId: 'org-2',
+        });
+        fixture.staticPageOwners.set('family:e', {
           variantIds: ['old-id'],
           ownerUserId: 'account-1',
         });
@@ -188,7 +198,7 @@ describe('content projection title order', () => {
       for (const [accessScope, ids] of [
         ['own', ['a']],
         ['organization', ['a', 'b']],
-        ['all', ['a', 'b', 'c', 'd']],
+        ['all', ['a', 'b', 'c', 'd', 'e']],
       ] as const) {
         state.resolveEffectivePermissions.mockResolvedValue({
           ok: true,
@@ -211,36 +221,40 @@ describe('content projection title order', () => {
           });
         }
       }
-      if (type === 'jobs.job') {
-        const orgScope = `de-musterhausen::account-1::org-1::organization::${type}`;
-        const key = `${type}::${orgScope}`;
-        fixture.syncStates.set(key, {
-          ...fixture.syncStates.get(key)!,
-          last_succeeded_at: null,
-          is_total_final: false,
-          last_failed_at: new Date().toISOString(),
-          last_error_code: 'mainserver_credentials_stale',
-        });
-        fixture.projectionRows = fixture.projectionRows.filter(
-          (item) => item.credential_source === 'user'
-        );
-        const partial = await listProjectedContents(ctx, {
-          type,
-          page: 1,
-          pageSize: 10,
-          sortBy: 'title',
-          sortDirection: 'asc',
-        });
-        expect(await partial.json()).toMatchObject({
-          data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
-          pagination: { total: 3 },
-          metadata: {
-            isTotalFinal: false,
-            hasBlockingSyncGap: false,
-            hasStaleMainserverContent: true,
-          },
-        });
+      const request = { type, page: 1, pageSize: 10, sortBy: 'title', sortDirection: 'asc' } as const;
+      const orgScope = `de-musterhausen::account-1::org-1::organization::${type}`;
+      const key = `${type}::${orgScope}`;
+      fixture.syncStates.set(key, {
+        ...fixture.syncStates.get(key)!,
+        last_succeeded_at: null,
+        is_total_final: false,
+        last_failed_at: new Date().toISOString(),
+        last_error_code: 'mainserver_credentials_stale',
+      });
+      fixture.projectionRows = fixture.projectionRows.filter(
+        (item) => item.credential_source === 'user'
+      );
+      const partial = await listProjectedContents(ctx, request);
+      expect(await partial.json()).toMatchObject({
+        data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+        pagination: { total: 3 },
+        metadata: {
+          isTotalFinal: false,
+          hasBlockingSyncGap: false,
+          hasStaleMainserverContent: true,
+        },
+      });
+      if (readModuleId) {
+        state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: false });
+        const disabled = await listProjectedContents(ctx, request);
+        expect(disabled.status).toBe(403);
+        expect(await disabled.json()).not.toHaveProperty('pagination');
       }
+      state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
+      state.resolveEffectivePermissions.mockResolvedValue({ ok: true, permissions: [] });
+      const denied = await listProjectedContents(ctx, request);
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).not.toHaveProperty('pagination');
     }
   );
 
@@ -547,6 +561,44 @@ describe('content projection title order', () => {
       ['„IM OSTEN“', 'apfelfest'],
     ]);
   });
+
+  it.each(['faq.faq', 'cockpit-cards.cockpit-card'])(
+    'preserves the default editorial order for %s before pagination',
+    async (contentType) => {
+      fixture.projectionRows = [
+        ['missing', 'Legacy', {}],
+        ['last', 'Apfel', { languageCode: 'de', sortWeight: 10 }],
+        ['third', 'Zebra', { languageCode: 'de', sortWeight: 1 }],
+        ['second', 'Apfel', { languageCode: ' DE ', sortWeight: 1 }],
+        ['first', 'English', { languageCode: 'en', sortWeight: -1 }],
+      ].map(([id, title, payload]) => ({
+        ...projectionRow(contentType, String(id), String(title), 'Studio'),
+        payload_json: payload as Record<string, string | number>,
+      }));
+      markProjected(contentType, fixture.projectionRows.length);
+      state.resolveEffectivePermissions.mockResolvedValue({
+        ok: true,
+        permissions: [readPermission(contentType)],
+      });
+
+      const readPage = async (page: number) => {
+        const response = await listProjectedContents(ctx, {
+          type: contentType,
+          page,
+          pageSize: 2,
+          sortDirection: 'desc',
+        });
+        expect(response.status).toBe(200);
+        const result = await response.json();
+        expect(result.pagination.total).toBe(5);
+        return result.data.map(({ title }: { title: string }) => title);
+      };
+
+      expect(await readPage(1)).toEqual(['Apfel', 'Zebra']);
+      expect(await readPage(2)).toEqual(['Apfel', 'English']);
+      expect(await readPage(3)).toEqual(['Legacy']);
+    }
+  );
 
   it.each(['poi.point-of-interest', 'faq.faq', 'cockpit-cards.cockpit-card', 'projects.project'])(
     'applies the same title order to %s across pages',

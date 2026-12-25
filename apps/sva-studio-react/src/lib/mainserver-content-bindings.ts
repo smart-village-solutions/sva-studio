@@ -260,6 +260,9 @@ export const getMainserverContentBinding = (
 export const resolveContentReadAction = (contentType: string): `${string}.read` =>
   getMainserverContentBinding(contentType)?.readAction ?? 'content.read';
 
+export const usesMainserverLanguageOrder = (contentType: string | undefined): boolean =>
+  contentType === 'faq.faq' || contentType === 'cockpit-cards.cockpit-card';
+
 export const resolveMainserverContentTypeBySegment = (
   segment: string
 ): MainserverCollectionContentType | undefined => contentTypeBySegment.get(segment);

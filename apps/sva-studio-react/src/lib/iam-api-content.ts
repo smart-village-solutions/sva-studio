@@ -27,7 +27,7 @@ const createContentListParams = (query: IamContentListQuery): URLSearchParams =>
   const params = new URLSearchParams({
     page: String(query.page),
     pageSize: String(query.pageSize),
-    sortBy: query.sortBy,
+    ...(query.sortBy ? { sortBy: query.sortBy } : {}),
     sortDirection: query.sortDirection,
   });
 

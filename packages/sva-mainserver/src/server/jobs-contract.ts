@@ -1,6 +1,5 @@
 // Independent server boundary; browser compatibility is checked with shared fixtures.
 import { z } from 'zod';
-import { resolveIamJobTemporalState } from '@sva/core';
 
 export const JOBS_TYPE = 'jobs.job' as const;
 export const JOBS_GENERIC_TYPE = 'Job' as const;
@@ -137,10 +136,6 @@ export type JobRecord = Readonly<{
   reconciliationRequired?: boolean;
   dataProvider: Readonly<{ id: string; name?: string }>;
 }>;
-export type JobList = Readonly<{
-  data: readonly JobRecord[];
-  pagination: Readonly<{ page: number; pageSize: number; hasNextPage: boolean; total: number }>;
-}>;
 export const emptyJobContact = (): JobInput['contacts'][number] => ({
   firstName: '',
   lastName: '',
@@ -170,13 +165,6 @@ export function createJobDefaults(today: string): JobInput {
     visible: false,
   };
 }
-export function jobTemporalState(
-  value: Pick<JobInput, 'publicationDate' | 'dates'>,
-  today: string
-) {
-  return resolveIamJobTemporalState(value.publicationDate, value.dates[0]?.dateEnd, today);
-}
-
 export function isJobEmploymentTypeAllowed(
   categories: readonly { active: boolean; name: string; tagList: string | null }[],
   employmentType: unknown,

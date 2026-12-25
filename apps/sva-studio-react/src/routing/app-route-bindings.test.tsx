@@ -1657,10 +1657,11 @@ describe('appRouteBindings', () => {
     ['not_found', 404, true],
     ['organization_mainserver_credentials_missing', 404, true],
     ['forbidden', 404, true],
-    ['database_unavailable', 404, false],
+    ['database_unavailable', 404, true],
+    ['network_error', 404, true],
     ['forbidden', 403, false],
   ] as const)(
-    'tries personal credentials only for principal-specific detail failures (%s, IAM %s)',
+    'tries the other detail source after an unsuccessful source read (%s, IAM %s)',
     async (code, iamStatus, retries) => {
       routeState.params = { id: '4711' };
       routeState.organizationContext = {
@@ -1705,7 +1706,7 @@ describe('appRouteBindings', () => {
         expect((await screen.findByRole('alert')).textContent).toContain(
           'Resource principal unavailable'
         );
-        expect(routeState.requestMainserverJson).toHaveBeenCalledTimes(iamStatus === 404 ? 1 : 0);
+        expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
       }
     }
   );

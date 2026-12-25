@@ -17,6 +17,7 @@ import {
   isMainserverContentType,
   mainserverContentTypes,
   readMainserverListFilters,
+  usesMainserverLanguageOrder,
   type MainserverContentType,
 } from './mainserver-content-bindings.js';
 
@@ -174,7 +175,9 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
       : hasEmptyVisibleTypeSentinel
         ? { visibleTypes: [EMPTY_VISIBLE_TYPE_SENTINEL] }
         : {}),
-    sortBy: (sortByValue as IamContentListQuery['sortBy'] | undefined) ?? 'updatedAt',
+    sortBy:
+      (sortByValue as IamContentListQuery['sortBy']) ??
+      (usesMainserverLanguageOrder(typeValue) ? undefined : 'updatedAt'),
     sortDirection:
       (sortDirectionValue as IamContentListQuery['sortDirection'] | undefined) ?? 'desc',
   };

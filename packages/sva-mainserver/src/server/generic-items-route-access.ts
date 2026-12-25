@@ -1,8 +1,10 @@
 import {
   authorizeContentPrimitiveForUser,
+  readMainserverScopeResolverMode,
   validateCsrf,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
 import {
@@ -12,16 +14,13 @@ import {
   type RouteMatch as SharedRouteMatch,
 } from './content-route-core.js';
 import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
-import { listFaqItems } from './faq-listing.js';
-import { listCockpitCardItems } from './cockpit-cards-listing.js';
-import { parseMainserverListQuery } from './list-pagination.js';
 import {
   resolveMainserverMutationActor,
   resolveMainserverResourceAccess,
   resolveMainserverResourceActor,
   type MainserverMutationActor,
 } from './mutation-principal.js';
-import { getSvaMainserverGenericItem, listSvaMainserverGenericItems } from './service.js';
+import { getSvaMainserverGenericItem } from './service.js';
 
 const GENERIC_ITEMS_CONTENT_TYPE = 'generic-items.generic-item';
 const FAQ_CONTENT_TYPE = 'faq.faq';
@@ -127,66 +126,6 @@ export const authorizeMutation = async (
   });
 };
 
-export const handleListRequest = async (
-  request: Request,
-  ctx: AuthenticatedRequestContext,
-  contentKind: ContentKind,
-  logSuccess: (operation: string, contentId?: string) => void
-) => {
-  const actor = await authorizeOrResponse(
-    ctx,
-    pluginActionFor(contentKind, 'read'),
-    contentTypeFor(contentKind)
-  );
-  if (isResponse(actor)) {
-    return actor;
-  }
-
-  const includeInvisible = new URL(request.url).searchParams.get('includeInvisible') === 'true';
-  const languageCode = new URL(request.url).searchParams.get('languageCode') ?? undefined;
-  const input = {
-    ...actor,
-    ...parseMainserverListQuery(request),
-    includeInvisible,
-  };
-  const startedAt = Date.now();
-  const faqResult =
-    contentKind === 'faq'
-      ? await listFaqItems(input, listSvaMainserverGenericItems, languageCode)
-      : null;
-  const cockpitCardsResult =
-    contentKind === 'cockpit-cards'
-      ? await listCockpitCardItems(input, listSvaMainserverGenericItems)
-      : null;
-  const specializedResult = faqResult ?? cockpitCardsResult;
-  const data = specializedResult
-    ? { data: specializedResult.data, pagination: specializedResult.pagination }
-    : await listSvaMainserverGenericItems(input);
-  if (faqResult) {
-    logger.debug('FAQ list upstream pagination completed', {
-      operation: 'mainserver_faq_list_upstream',
-      upstream_page_count: faqResult.observability.upstreamPageCount,
-      matching_item_count: faqResult.observability.matchingItemCount,
-      duration_ms: Date.now() - startedAt,
-    });
-  }
-  if (cockpitCardsResult)
-    logger.debug('Kachel list upstream pagination completed', {
-      operation: 'mainserver_cockpit_cards_list_upstream',
-      upstream_page_count: cockpitCardsResult.observability.upstreamPageCount,
-      matching_item_count: cockpitCardsResult.observability.matchingItemCount,
-      duration_ms: Date.now() - startedAt,
-    });
-  logSuccess(
-    contentKind === 'faq'
-      ? 'mainserver_faq_list'
-      : contentKind === 'cockpit-cards'
-        ? 'mainserver_cockpit_cards_list'
-        : 'mainserver_generic-items_list'
-  );
-  return json(data);
-};
-
 export const handleDetailRequest = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
@@ -205,12 +144,17 @@ export const handleDetailRequest = async (
     return actor;
   }
 
-  const resourceActor = await resolveMainserverResourceActor({
+  const automatic = readMainserverScopeResolverMode() === 'automatic';
+  const resolveActor = automatic
+    ? resolveMainserverResourceActorOrResponse
+    : resolveMainserverResourceActor;
+  const resourceActor = await resolveActor({
     request,
     ctx,
     authorizedActor: actor,
     existingContent: true,
   });
+  if (isResponse(resourceActor)) return resourceActor;
   const data = await getSvaMainserverGenericItem({
     ...(resourceActor ?? actor),
     genericItemId: itemId,
@@ -233,8 +177,11 @@ export const handleDetailRequest = async (
         contentType: contentTypeFor(contentKind),
         item: data,
         forceExactScopeActions: [pluginActionFor(contentKind, 'read')],
+        ...(automatic ? { requiredAction: pluginActionFor(contentKind, 'read') } : {}),
       })
     : {};
+  if (automatic && resourceActor && !access[pluginActionFor(contentKind, 'read')])
+    return errorJson(403, 'forbidden', 'forbidden');
   if (
     (resourceActor && !access[pluginActionFor(contentKind, 'read')]) ||
     (!resourceActor && request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER))

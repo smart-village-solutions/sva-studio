@@ -67,6 +67,11 @@ vi.mock('@sva/auth-runtime/server', async () => ({
   readEffectiveSvaMainserverCredentialsWithStatus:
     state.readEffectiveSvaMainserverCredentialsWithStatus,
   readMainserverScopeResolverMode: state.readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals: (
+    await vi.importActual<typeof import('@sva/auth-runtime/server')>(
+      '../../../../packages/auth-runtime/src/iam-contents/mainserver-content-authorization.js'
+    )
+  ).resolveMainserverEditorialPrincipals,
   resolveActorAccountIdWithProvision: state.resolveActorAccountIdWithProvision,
   resolveEffectivePermissions: state.resolveEffectivePermissions,
   withAuthenticatedUser: state.withAuthenticatedUser,

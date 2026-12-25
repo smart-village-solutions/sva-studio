@@ -98,6 +98,17 @@ describe('iam content list api shared helpers', () => {
     ).not.toHaveProperty('languageCode');
   });
 
+  it.each(['faq.faq', 'cockpit-cards.cockpit-card'])(
+    'leaves the editorial ordering of %s in place unless a sort is requested',
+    (type) => {
+      const url = `https://studio.test/api/v1/iam/contents?type=${type}`;
+      expect(readContentListQuery(new Request(url)).sortBy).toBeUndefined();
+      expect(
+        readContentListQuery(new Request(`${url}&sortBy=title&sortDirection=asc`))
+      ).toMatchObject({ sortBy: 'title', sortDirection: 'asc' });
+    }
+  );
+
   it('accepts every supported sort field and handles error and content type values', async () => {
     expect(
       readContentListQuery(

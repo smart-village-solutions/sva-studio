@@ -5,6 +5,7 @@ import {
   loadStaticPageOwnership,
   readConfiguredPluginTenantAccess,
   readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
   recordStaticPageMutation,
   resolveActorAccountIdWithProvision,
   transferStaticPageOwnership,
@@ -73,10 +74,9 @@ async function read(
   if (!access.ok) return new Response(null, { status: access.status });
   const sources: readonly Connection[] =
     exact && connection.activeOrganizationId
-      ? [
-          { ...connection, actingPrincipalType: 'organization', editorialRead: true },
-          { ...connection, actingPrincipalType: 'user', editorialRead: true },
-        ]
+      ? resolveMainserverEditorialPrincipals(connection.activeOrganizationId).map((actingPrincipalType) => ({
+          ...connection, actingPrincipalType, editorialRead: true as const,
+        }))
       : [connection];
   const catalogs = await Promise.allSettled(sources.map(listSvaMainserverStaticPages));
   const available = catalogs.flatMap((result, index) =>
@@ -133,7 +133,8 @@ async function read(
   )[0];
   if (!entry) {
     return new Response(null, {
-      status: entryResponses.some((result) => result.status === 'rejected') ? 503 : 404,
+      status: available.length !== sources.length ||
+        entryResponses.some((result) => result.status === 'rejected') ? 503 : 404,
     });
   }
   const family = matchingFamily(pages, entry.name);

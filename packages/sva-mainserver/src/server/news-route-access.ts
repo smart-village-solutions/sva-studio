@@ -1,9 +1,11 @@
 import {
   authorizeContentPrimitiveForUser,
+  readMainserverScopeResolverMode,
   loadMainserverMutationJournal,
   resolveActorInfo,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 import type { SvaMainserverConnectionInput } from '../types.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
@@ -183,12 +185,17 @@ export const handleItemRead = async (
     return actor;
   }
 
-  const resourceActor = await resolveMainserverResourceActor({
+  const automatic = readMainserverScopeResolverMode() === 'automatic';
+  const resolveActor = automatic
+    ? resolveMainserverResourceActorOrResponse
+    : resolveMainserverResourceActor;
+  const resourceActor = await resolveActor({
     request,
     ctx,
     authorizedActor: actor,
     existingContent: true,
   });
+  if (isResponse(resourceActor)) return resourceActor;
   const data = await getNewsForRoute(route, resourceActor ?? actor);
   const access = resourceActor
     ? await resolveMainserverResourceAccess({
@@ -204,8 +211,11 @@ export const handleItemRead = async (
         contentType: NEWS_CONTENT_TYPE,
         item: data,
         forceExactScopeActions: ['news.read'],
+        ...(automatic ? { requiredAction: 'news.read' } : {}),
       })
     : {};
+  if (automatic && resourceActor && !access['news.read'])
+    return errorJson(403, 'forbidden', 'forbidden');
   if (
     (resourceActor && !access['news.read']) ||
     (!resourceActor && request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER))

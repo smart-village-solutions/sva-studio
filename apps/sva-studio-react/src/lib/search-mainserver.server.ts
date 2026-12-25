@@ -4,8 +4,10 @@ import {
   meilisearchPublicConfigSchema,
 } from './instance-interface-meilisearch.js';
 import {
+  readConfiguredPluginTenantAccess,
   readEffectiveSvaMainserverCredentialsWithStatus,
   readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
   resolveEffectivePermissions,
   withAuthenticatedUser,
 } from '@sva/auth-runtime/server';
@@ -66,6 +68,7 @@ const principalsByRequest = new WeakMap<
   Request,
   {
     sources: readonly ('organization' | 'user')[];
+    readableTypes: ReadonlySet<string>;
     complete: boolean;
   }
 >();
@@ -140,10 +143,8 @@ const mapDocument = (
 
 const resolveDeniedCandidate = (
   query: SearchQuery,
-  candidate: SearchCandidate,
-  contentType: string
+  candidate: SearchCandidate
 ): SearchResolution => {
-  if (query.types.length && !query.types.includes(contentType)) return { kind: 'excluded' };
   if (
     (query.provider && candidate.providerId === undefined) ||
     (query.categories.length && candidate.categories === undefined)
@@ -164,10 +165,14 @@ const resolveSearchCandidateThroughSource = async (
   context: SearchUserContext,
   query: SearchQuery,
   candidate: SearchCandidate,
-  principal: 'organization' | 'user'
+  principal: 'organization' | 'user',
+  readableTypes: ReadonlySet<string>
 ): Promise<SearchResolution> => {
   try {
     const { contentType, visible, source } = await typeFor(context, candidate, principal);
+    if (!readableTypes.has(contentType) || (query.types.length && !query.types.includes(contentType))) {
+      return { kind: 'excluded' };
+    }
     if (!visible) return { kind: 'unresolved' };
     const binding = getMainserverContentBinding(contentType);
     if (!binding?.upstreamModel || !binding.collectionSegment) return { kind: 'unresolved' };
@@ -187,7 +192,7 @@ const resolveSearchCandidateThroughSource = async (
       new Request(url, { method: 'GET', headers, signal: context.request.signal })
     );
     if (response?.status === 403) {
-      return resolveDeniedCandidate(query, candidate, contentType);
+      return resolveDeniedCandidate(query, candidate);
     }
     if (!response?.ok) return { kind: 'unresolved' };
     const payload: unknown = await response.json();
@@ -226,7 +231,13 @@ export const resolveSearchCandidate = async (
   let resolution: SearchResolution = { kind: 'unresolved' };
   let complete = principals.complete;
   for (const principal of principals.sources) {
-    const result = await resolveSearchCandidateThroughSource(context, query, candidate, principal);
+    const result = await resolveSearchCandidateThroughSource(
+      context,
+      query,
+      candidate,
+      principal,
+      principals.readableTypes
+    );
     if (result.kind === 'allowed') return result;
     if (result.kind === 'unresolved') complete = false;
     else resolution = result;
@@ -254,7 +265,9 @@ const contextStamp = async (context: SearchUserContext): Promise<string | null> 
     });
     const independent =
       readMainserverScopeResolverMode() === 'automatic' && Boolean(current.activeOrganizationId);
-    const choices = independent ? (['organization', 'user'] as const) : [undefined];
+    const choices = independent
+      ? resolveMainserverEditorialPrincipals(current.activeOrganizationId)
+      : [undefined];
     const credentials = await Promise.allSettled(
       choices.map((actingPrincipalType) =>
         readEffectiveSvaMainserverCredentialsWithStatus({
@@ -270,14 +283,32 @@ const contextStamp = async (context: SearchUserContext): Promise<string | null> 
     );
     if (permissions.ok && sources.length) {
       const complete = sources.length === choices.length;
+      const readActions = new Set(
+        permissions.permissions
+          .filter(({ action, resourceType }) => resourceType === action.split('.')[0])
+          .map(({ action }) => action)
+      );
+      const readableTypes = await Promise.all(
+        mainserverContentBindings
+          .filter((binding) => 'upstreamModel' in binding && readActions.has(binding.readAction))
+          .map(async (binding) => {
+            if ('readModuleId' in binding) {
+              const access = await readConfiguredPluginTenantAccess(instanceId, binding.readModuleId);
+              if (!access.allowed) return undefined;
+            }
+            return binding.contentType;
+          })
+      );
       if (!principalsByRequest.has(context.request)) {
         principalsByRequest.set(context.request, {
           sources: sources.map(({ source }) => source),
+          readableTypes: new Set(readableTypes.filter((type) => type !== undefined)),
           complete,
         });
       }
       stamp = JSON.stringify([
         permissions.permissions,
+        readableTypes,
         complete,
         sources.map(({ source, organizationId, credentialFingerprint }) => [
           source,

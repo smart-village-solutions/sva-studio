@@ -2,10 +2,16 @@ import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverDataProviderAccess,
   authorizeMainserverDataProviderAccessBatch,
+  readMainserverScopeResolverMode,
   resolveEffectivePermissions,
+  resolveMainserverEditorialPrincipals,
 } from '@sva/auth-runtime/server';
 
 import { SvaMainserverError } from './errors.js';
+import { errorJson } from './content-route-core.js';
+import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
+import { toMainserverErrorResponse } from './mainserver-error-response.js';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import type {
   DataProviderBearingItem,
   MainserverMutationActor,
@@ -13,6 +19,63 @@ import type {
 import { selectMainserverActionAccessScopePermissions } from './mutation-principal-permission-scope.js';
 
 export type MainserverResourceAccess = Readonly<Record<string, boolean>>;
+
+const readFromEditorialSources = async (
+  original: Request,
+  sources: readonly ('organization' | 'user' | undefined)[],
+  read: (request: Request) => Promise<Response | undefined>
+): Promise<Response | undefined> => {
+  let temporaryFailure: Response | undefined;
+  let unavailable: Response | undefined;
+  let denied: Response | undefined;
+  let missing: Response | undefined;
+  for (const source of sources) {
+    let request = original;
+    if (source) {
+      const headers = new Headers(request.headers);
+      headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+      request = new Request(request, { headers });
+    }
+    const response = await read(request).catch((error: unknown) =>
+      toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
+    );
+    if (!response) continue;
+    if (response.ok || sources.length === 1) return response;
+    if (response.status >= 500) temporaryFailure ??= response;
+    else if (response.status === 403) denied ??= response;
+    else if (response.status === 404) missing ??= response;
+    else unavailable ??= response;
+  }
+  return temporaryFailure ?? unavailable ?? denied ?? missing;
+};
+
+export const readMainserverResourceFromEditorialSources = (
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0],
+  sources: readonly ('organization' | 'user' | undefined)[],
+  read: (actor: MainserverMutationActor) => Promise<Response>
+): Promise<Response | undefined> =>
+  readFromEditorialSources(input.request, sources, async (request) => {
+    const actor = await resolveMainserverResourceActorOrResponse({ ...input, request });
+    if (!actor || actor instanceof Response) return actor;
+    return read(actor);
+  });
+
+export const readMainserverEditorialDetail = async (
+  request: Request,
+  activeOrganizationId: string | undefined,
+  read: (request: Request) => Promise<Response>
+): Promise<Response> => {
+  if (readMainserverScopeResolverMode() !== 'automatic') return read(request);
+
+  const result = await readFromEditorialSources(
+    request,
+    request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
+      ? [undefined]
+      : resolveMainserverEditorialPrincipals(activeOrganizationId),
+    read
+  );
+  return result ?? errorJson(404, 'not_found', 'Der Mainserver-Inhalt wurde nicht gefunden.');
+};
 
 type AccessCheckedItem = Readonly<{
   id: string;
@@ -82,9 +145,12 @@ const buildActionContext = (
 const readDataProviderId = (item: AccessCheckedItem | undefined): string =>
   item?.dataProvider?.id?.trim() ?? '';
 
-const unavailableResourceAccess = (
-  code: 'database_unavailable' | 'identity_provider_unavailable'
-) =>
+type ResourceAccessFailure = 'database_unavailable' | 'identity_provider_unavailable';
+
+const isResourceAccessFailure = (reason: string): reason is ResourceAccessFailure =>
+  reason === 'database_unavailable' || reason === 'identity_provider_unavailable';
+
+const unavailableResourceAccess = (code: ResourceAccessFailure) =>
   new SvaMainserverError({
     code,
     statusCode: 503,
@@ -115,11 +181,7 @@ export const resolveMainserverResourceAccess = async (
         contentId: input.contentId ?? input.item?.id,
         dataProviderId: readDataProviderId(input.item),
       });
-      if (
-        action === input.requiredAction &&
-        (decision.reason === 'database_unavailable' ||
-          decision.reason === 'identity_provider_unavailable')
-      ) {
+      if (action === input.requiredAction && isResourceAccessFailure(decision.reason)) {
         throw unavailableResourceAccess(decision.reason);
       }
       return [action, decision.allowed] as const;
@@ -138,7 +200,7 @@ export const filterMainserverItemsByResourceAccess = async <TItem extends Access
 ): Promise<TItem[]> => {
   if (input.items.length === 0) return [];
   const permissions = await loadActorPermissions(input.actor);
-  if (!permissions) return [];
+  if (!permissions) throw unavailableResourceAccess('database_unavailable');
 
   const checks = [];
   for (const action of input.actions) {
@@ -153,6 +215,10 @@ export const filterMainserverItemsByResourceAccess = async <TItem extends Access
       contentId: item.id,
     })),
   });
+  const failure = decisions
+    .flatMap((checks) => checks.map(({ reason }) => reason))
+    .find(isResourceAccessFailure);
+  if (failure) throw unavailableResourceAccess(failure);
   return input.items.filter((_, index) =>
     decisions.every((checkDecisions) => checkDecisions[index]?.allowed === true)
   );

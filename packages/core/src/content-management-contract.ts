@@ -184,7 +184,7 @@ export type IamContentListQuery = {
   readonly staticPageVersion?: IamStaticPageVersionFilter;
   readonly visibleTypes?: readonly string[];
   readonly status?: IamContentStatus;
-  readonly sortBy: IamContentListSortField;
+  readonly sortBy?: IamContentListSortField;
   readonly sortDirection: IamContentListSortDirection;
 };
 

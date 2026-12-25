@@ -101,7 +101,7 @@ describe('filterMainserverItemsByResourceAccess', () => {
     expect(state.authorizeBatch).not.toHaveBeenCalled();
   });
 
-  it('returns no items when actor permissions cannot be resolved', async () => {
+  it('preserves a temporary error when actor permissions cannot be resolved', async () => {
     state.resolvePermissions.mockResolvedValue({ ok: false });
     await expect(
       filterMainserverItemsByResourceAccess({
@@ -110,8 +110,23 @@ describe('filterMainserverItemsByResourceAccess', () => {
         contentType: 'poi.point-of-interest',
         items,
       })
-    ).resolves.toEqual([]);
+    ).rejects.toMatchObject({ code: 'database_unavailable', statusCode: 503 });
     expect(state.authorizeBatch).not.toHaveBeenCalled();
+  });
+
+  it('preserves a temporary binding error in a batch with a readable item', async () => {
+    state.authorizeBatch.mockResolvedValue([
+      [{ allowed: true }, { allowed: false, reason: 'identity_provider_unavailable' }],
+    ]);
+
+    await expect(
+      filterMainserverItemsByResourceAccess({
+        actor,
+        actions: ['poi.read'],
+        contentType: 'poi.point-of-interest',
+        items: items.slice(0, 2),
+      })
+    ).rejects.toMatchObject({ code: 'identity_provider_unavailable', statusCode: 503 });
   });
 
   it('returns no items when a required all-scope grant is missing', async () => {

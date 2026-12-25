@@ -32,7 +32,6 @@ import {
   normalizeLanguageFilter,
   normalizeStatusFilter,
   normalizeTypeFilter,
-  resolveContentSortField,
   serializeRouteState,
   type ContentListRouteState,
 } from './-content-list-route-state';
@@ -276,12 +275,7 @@ export const ContentListTable = ({
         sorting={{
           mode: 'external',
           labels: studioDataTableSortingLabels,
-          state: [
-            {
-              id: resolveContentSortField(routeState.sort?.field),
-              desc: (routeState.sort?.direction ?? 'desc') === 'desc',
-            },
-          ],
+          state: query.sortBy ? [{ id: query.sortBy, desc: query.sortDirection === 'desc' }] : [],
           onChange: ([nextSort]) => {
             if (nextSort) {
               navigateSearch({

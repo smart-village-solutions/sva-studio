@@ -15,7 +15,10 @@ import { useContents } from '../../hooks/use-contents';
 import { useContentAccess } from '../../hooks/use-content-access';
 import { t } from '../../i18n';
 import { EMPTY_VISIBLE_TYPE_SENTINEL } from '../../lib/iam-content-list-api.shared';
-import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
+import {
+  readMainserverPayloadFilters,
+  usesMainserverLanguageOrder,
+} from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { useAuth } from '../../providers/auth-provider';
 import {
@@ -103,7 +106,10 @@ export const ContentListPage = ({
       ...(routeState.categoryId ? { categoryId: routeState.categoryId } : {}),
       ...(routeState.status !== 'all' ? { status: routeState.status } : {}),
       visibleTypes,
-      sortBy: resolveContentSortField(routeSortField),
+      sortBy:
+        !routeSortField && usesMainserverLanguageOrder(routeState.type)
+          ? undefined
+          : resolveContentSortField(routeSortField),
       sortDirection: routeSortDirection ?? 'desc',
     }),
     [

@@ -19,6 +19,7 @@ import {
   comparePreferredProjectionRows,
   compareProjectionRows,
   mapProjectionRow,
+  sortLanguageOrderedProjectionRows,
   type ContentProjectionSyncTarget,
   type ProjectionRow,
 } from './iam-content-list-projection-model.server.js';
@@ -31,6 +32,7 @@ import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility
 import {
   getMainserverContentBinding,
   isMainserverContentType,
+  usesMainserverLanguageOrder,
   type MainserverContentBinding,
 } from './mainserver-content-bindings.js';
 
@@ -387,9 +389,12 @@ WHERE ${conditions.join('\n  AND ')};
       const filtered = matchesListPayload
         ? filterProjectedListRows(deduplicated, query, matchesListPayload)
         : { rows: deduplicated, provisional: false };
-      const filteredRows = filtered.rows.sort((left, right) =>
-        compareProjectionRows(left, right, query.sortBy, query.sortDirection)
-      );
+      const filteredRows =
+        !query.sortBy && usesMainserverLanguageOrder(query.type)
+          ? sortLanguageOrderedProjectionRows(filtered.rows)
+          : filtered.rows.sort((left, right) =>
+              compareProjectionRows(left, right, query.sortBy, query.sortDirection)
+            );
       const offset = Math.max(0, (query.page - 1) * query.pageSize);
       return {
         items:

@@ -20,9 +20,6 @@ export const jobFields = `${selection(fields)} id visible updatedAt teaser descr
 export const jobDetailDocument = `query SvaMainserverJobDetail($id: ID!) {
   genericItem(id: $id) { ${jobFields} }
 }`;
-export const jobListDocument = `query SvaMainserverJobList($limit: Int!, $skip: Int!) {
-  genericItems(genericType: "Job", limit: $limit, skip: $skip, order: id_ASC) { ${jobFields} }
-}`;
 // includeInactive requires the management integration role, proving the collision read is not visibility-filtered.
 export const jobCollisionDocument = `query SvaMainserverJobCollision($externalId: ID!, $providerId: ID!) {
   categories(includeInactive: true) { id name active tagList }

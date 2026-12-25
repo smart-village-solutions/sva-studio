@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  readMainserverScopeResolverMode,
   reserveIdempotency,
   validateCsrf,
   type AuthenticatedRequestContext,
@@ -9,9 +10,9 @@ import { errorJson, isResponse, json } from './content-route-core.js';
 import {
   finalizeMainserverMutation,
   resolveMainserverMutationActor,
-  resolveMainserverResourceActor,
   resolveMainserverResourceAccess,
 } from './mutation-principal.js';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import { filterMainserverItemsByResourceAccess } from './mutation-principal-resource-access.js';
 import {
   getSvaMainserverVoucher,
@@ -165,7 +166,12 @@ function resolveVoucherIdentityChanges(
 export const locations = async (request: Request, ctx: AuthenticatedRequestContext) => {
   const authorized = await local(ctx, 'poi.read', undefined, 'poi.point-of-interest');
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverResourceActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverResourceActorOrResponse({
+    request,
+    ctx,
+    authorizedActor: authorized,
+  });
+  if (isResponse(actor)) return actor;
   if (!actor) return errorJson(403, 'forbidden', 'forbidden');
   const page = await listSvaMainserverPoi({
     ...actor,
@@ -189,18 +195,19 @@ export const locations = async (request: Request, ctx: AuthenticatedRequestConte
 export const read = async (request: Request, ctx: AuthenticatedRequestContext, id?: string) => {
   const authorized = await local(ctx, 'vouchers.read', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverResourceActor({
+  const automatic = Boolean(id) && readMainserverScopeResolverMode() === 'automatic';
+  const actor = await resolveMainserverResourceActorOrResponse({
     request,
     ctx,
     authorizedActor: authorized,
     ...(id ? { existingContent: true } : {}),
   });
+  if (isResponse(actor)) return actor;
   if (!actor) return errorJson(403, 'forbidden', 'forbidden');
-  const connection = actor;
   if (!id) {
     const url = new URL(request.url);
     const result = await listSvaMainserverVouchers({
-      ...connection,
+      ...actor,
       ...parseMainserverListQuery(request),
       poiId: url.searchParams.get('poiId') ?? undefined,
       visible: url.searchParams.has('visible')
@@ -218,16 +225,15 @@ export const read = async (request: Request, ctx: AuthenticatedRequestContext, i
     });
     return json({ ...result, data });
   }
-  const data = await getSvaMainserverVoucher({ ...connection, voucherId: id });
-  const access = actor
-    ? await resolveMainserverResourceAccess({
-        actor,
-        actions: ['vouchers.read', 'vouchers.update', 'vouchers.publish'],
-        contentType: TYPE,
-        item: { id: data.id, dataProvider: data.dataProvider ?? undefined },
-        forceExactScopeActions: ['vouchers.read'],
-      })
-    : {};
-  if (actor && !access['vouchers.read']) return errorJson(403, 'forbidden', 'forbidden');
+  const data = await getSvaMainserverVoucher({ ...actor, voucherId: id });
+  const access = await resolveMainserverResourceAccess({
+    actor,
+    actions: ['vouchers.read', 'vouchers.update', 'vouchers.publish'],
+    contentType: TYPE,
+    item: { id: data.id, dataProvider: data.dataProvider ?? undefined },
+    forceExactScopeActions: ['vouchers.read'],
+    ...(automatic ? { requiredAction: 'vouchers.read' } : {}),
+  });
+  if (!access['vouchers.read']) return errorJson(403, 'forbidden', 'forbidden');
   return json({ data, meta: { access }, fetchedAt: new Date().toISOString() });
 };

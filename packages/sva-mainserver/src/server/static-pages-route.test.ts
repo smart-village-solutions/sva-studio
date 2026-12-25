@@ -18,7 +18,10 @@ const context = {
   activeOrganizationId: 'org-a',
 };
 
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (original) => ({
+  resolveMainserverEditorialPrincipals: (
+    await original<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   authorizeContentPrimitiveForUser: mocks.authorize,
   readMainserverScopeResolverMode: mocks.mode,
   listStaticPageOwnershipTargets: vi.fn(),
@@ -120,6 +123,14 @@ beforeEach(() => {
 });
 
 describe('static page authorization', () => {
+  it('distinguishes an unavailable catalog from a confirmed missing variant', async () => {
+    mocks.mode.mockReturnValue('automatic');
+    mocks.list.mockRejectedValueOnce(new Error('catalog unavailable')).mockResolvedValueOnce([]);
+
+    expect((await dispatch(request('/8', 'GET')))?.status).toBe(503);
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
   it('authorizes each exact variant after combining the two current catalogs', async () => {
     mocks.mode.mockReturnValue('automatic');
     mocks.list.mockImplementation(async ({ actingPrincipalType }) =>

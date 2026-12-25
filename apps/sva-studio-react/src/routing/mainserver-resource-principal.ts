@@ -161,6 +161,13 @@ const retryablePrincipalReadCodes = new Set([
   'acting_principal_not_allowed',
 ]);
 
+const temporaryPrincipalReadCodes = new Set([
+  'database_unavailable',
+  'identity_provider_unavailable',
+  'network_error',
+  'token_request_failed',
+]);
+
 const loadResourceDetail = async (
   url: string,
   principal: MainserverActingPrincipalType,
@@ -180,11 +187,16 @@ const loadResourceDetail = async (
       !alternate ||
       !isActive() ||
       !(error instanceof MainserverApiError) ||
-      !retryablePrincipalReadCodes.has(error.code)
+      !(retryablePrincipalReadCodes.has(error.code) || temporaryPrincipalReadCodes.has(error.code))
     ) {
       throw error;
     }
-    return { ...(await read(alternate)), principal: alternate };
+    try {
+      return { ...(await read(alternate)), principal: alternate };
+    } catch (alternateError) {
+      if (temporaryPrincipalReadCodes.has(error.code)) throw error;
+      throw alternateError;
+    }
   }
 };
 

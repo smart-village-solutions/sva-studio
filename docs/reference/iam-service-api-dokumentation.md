@@ -182,13 +182,12 @@ Diese Anleitung beschreibt die aktuell stabilen IAM-v1-Endpunkte, Response-Envel
 
 ## Wichtige Vertragszusagen fuer scoped Rollen-Permissions
 
-- `accessScope` lebt auf der Rollen-Permission-Zuordnung und nicht auf der Permission-Definition selbst.
-- Die stabilen Scope-Werte sind:
-  - `all`: Zugriff auf alle passenden Datensaetze im Instanzkontext
-  - `own`: Zugriff nur auf selbst erstellte Datensaetze
-  - `organization`: Zugriff auf eigene Datensaetze plus Datensaetze der aktiven Session-Organisation
-- V1 gilt nur fuer explizit scope-faehige Datensatzrechte. Admin-, System- und reine Betriebsrechte bleiben binaer.
-- Read-Modelle fuer Rollen und Nutzer duerfen Scope-Information additiv transportieren; bestehende Consumer muessen unbekannte Felder ignorieren koennen.
+- Die Rollen-Permission-Zuordnung trägt `accessScope`. Der Scope begrenzt die Ausführung der jeweils erforderlichen Action.
+- `all` umfasst die passenden Datensätze der aktiven Instanz. Bei angebundenen Quellen gilt zusätzlich, welche Datensätze diese Quelle dem verwendeten Zugang liefert.
+- `own` umfasst Datensätze mit nachgewiesener persönlicher Inhaberschaft des handelnden Kontos.
+- `organization` umfasst persönliche Datensätze und Datensätze mit nachgewiesener Inhaberschaft der aktiven Session-Organisation. Ohne aktive Organisation gilt der persönliche Umfang.
+- Explizit scope-fähige Datensatzrechte verwenden diesen Vertrag. Admin-, System- und reine Betriebsrechte bleiben binär.
+- Lesemodelle für Rollen und Nutzer dürfen Scope-Information ergänzen. Bestehende Clients müssen unbekannte Felder ignorieren können.
 - Für Benutzerdetails gilt zusätzlich: `runtimeScope` beschreibt die Laufzeitsemantik der effektiven Permission, `accessScope` nur die Rollen-Zuordnungslogik datensatzbezogener Rechte.
 
 ## Wichtige Vertragszusagen für Gruppen

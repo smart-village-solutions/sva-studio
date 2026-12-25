@@ -74,10 +74,8 @@ vi.mock('@sva/server-runtime', async (importOriginal) => {
 
 import {
   getSvaMainserverConstructionSite,
-  listSvaMainserverConstructionSiteCandidates,
   prepareSvaMainserverConstructionSite,
   getSvaMainserverJob,
-  listSvaMainserverJobCandidates,
   prepareSvaMainserverJob,
   writeSvaMainserverJob,
   recoverSvaMainserverJob,
@@ -1140,7 +1138,7 @@ describe('createSvaMainserverService', () => {
     expect(readCredentials).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves Job pagination, organization identity and nested edits through the public service lifecycle', async () => {
+  it('preserves Job organization identity and nested edits through the public service lifecycle', async () => {
     let stored: RawRecord | null = jobFixture();
     const original = structuredClone(stored);
     state.loadSvaMainserverInstanceConfig.mockResolvedValue(baseConfig);
@@ -1161,15 +1159,6 @@ describe('createSvaMainserverService', () => {
         };
         operations.push(operationName);
         switch (operationName) {
-          case 'SvaMainserverJobList':
-            return createJsonResponse(200, {
-              data: {
-                genericItems: Array.from(
-                  { length: variables.skip === 0 ? 100 : 1 },
-                  (_, index) => ({ ...stored, id: String(Number(variables.skip) + index + 1) })
-                ),
-              },
-            });
           case 'SvaMainserverJobDetail':
             return createJsonResponse(200, { data: { genericItem: stored } });
           case 'SvaMainserverJobCollision':
@@ -1222,9 +1211,6 @@ describe('createSvaMainserverService', () => {
       activeOrganizationId: 'org-1',
       actingPrincipalType: 'organization' as const,
     };
-    const listed = await listSvaMainserverJobCandidates(connection);
-    expect(listed).toHaveLength(101);
-    expect(listed.at(-1)?.id).toBe('101');
     const current = await getSvaMainserverJob({ ...connection, jobId: '42' });
     const prepared = prepareSvaMainserverJob(
       {
@@ -1277,7 +1263,7 @@ describe('createSvaMainserverService', () => {
     );
   });
 
-  it('keeps construction pagination, organization credentials and opaque media metadata through update and recovery', async () => {
+  it('keeps construction organization credentials and opaque media metadata through update and recovery', async () => {
     const blank = (shape: WriteShape) =>
       Object.fromEntries(
         Object.entries(shape).map(([key, value]) => [key, typeof value === 'object' ? [] : null])
@@ -1332,18 +1318,6 @@ describe('createSvaMainserverService', () => {
         operationName: string;
         variables: RawRecord;
       };
-      if (body.operationName === 'SvaMainserverConstructionSiteList') {
-        const skip = body.variables.skip;
-        if (skip !== 0 && skip !== 100) throw new Error('unexpected_construction_page');
-        return createJsonResponse(200, {
-          data: {
-            genericItems: Array.from({ length: skip === 0 ? 100 : 1 }, (_, index) => ({
-              ...stored,
-              id: String(skip + index + 1),
-            })),
-          },
-        });
-      }
       if (body.operationName === 'SvaMainserverConstructionSiteWrite') {
         writes++;
         stored = { ...stored, ...body.variables };
@@ -1360,9 +1334,6 @@ describe('createSvaMainserverService', () => {
       activeOrganizationId: 'org-1',
       actingPrincipalType: 'organization' as const,
     };
-    const listed = await listSvaMainserverConstructionSiteCandidates(connection);
-    expect(listed).toHaveLength(101);
-    expect(listed.at(-1)?.id).toBe('101');
     const current = await getSvaMainserverConstructionSite({ ...connection, siteId: '42' });
     expect(current.data.writeBlockedReason).toBeUndefined();
     const prepared = prepareSvaMainserverConstructionSite(

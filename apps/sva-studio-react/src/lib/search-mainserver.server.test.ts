@@ -9,12 +9,17 @@ const state = vi.hoisted(() => ({
     sessionId: 'session',
   },
   mode: vi.fn(),
+  moduleAccess: vi.fn(),
   permissions: vi.fn(),
   credentials: vi.fn(),
 }));
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (original) => ({
+  resolveMainserverEditorialPrincipals: (
+    await original<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   resolveEffectivePermissions: state.permissions,
   readMainserverScopeResolverMode: state.mode,
+  readConfiguredPluginTenantAccess: state.moduleAccess,
   readEffectiveSvaMainserverCredentialsWithStatus: state.credentials,
   withAuthenticatedUser: async (_request: Request, callback: (ctx: unknown) => Promise<Response>) =>
     callback(state.current),
@@ -67,6 +72,7 @@ vi.mock('./mainserver-generic-type-registry.server.js', () => ({
   ]),
 }));
 import { resolveSearchCandidate, searchMainserverHost } from './search-mainserver.server.js';
+import { mainserverContentBindings } from './mainserver-content-bindings.js';
 import type { SearchUserContext } from '@sva/plugin-search/server';
 let context: SearchUserContext = {
   scope: 'tenant',
@@ -84,6 +90,7 @@ const query = { q: 'city', types: [], categories: [], provider: '', page: 1 };
 beforeEach(() => {
   vi.clearAllMocks();
   state.mode.mockReturnValue('shadow');
+  state.moduleAccess.mockResolvedValue({ allowed: true });
   context = {
     ...context,
     request: new Request('https://studio.example/api/v1/plugins/search/query', {
@@ -97,8 +104,14 @@ beforeEach(() => {
     organizationId: 'org',
     credentialFingerprint: 'fingerprint-a',
   });
-  state.permissions.mockResolvedValue({ ok: true, permissions: [{ action: 'news.read' }] });
-  state.dispatch.mockImplementation(async () =>
+  state.permissions.mockResolvedValue({
+    ok: true,
+    permissions: mainserverContentBindings.map(({ readAction }) => ({
+      action: readAction,
+      resourceType: readAction.split('.')[0],
+    })),
+  });
+  state.dispatch.mockReset().mockImplementation(async () =>
     Response.json({
       data: {
         id: '42',
@@ -188,6 +201,31 @@ describe('search uses existing resource reads', () => {
       );
     }
   });
+  it('excludes the selected type without a matching read action from the denial count', async () => {
+    state.permissions.mockResolvedValue({
+      ok: true,
+      permissions: [{ action: 'events.read', resourceType: 'events' }],
+    });
+    state.dispatch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(
+      resolveSearchCandidate(
+        context,
+        { ...query, types: ['news.article'] },
+        { model: 'NewsItem', id: '42' }
+      )
+    ).resolves.toEqual({ kind: 'excluded' });
+    expect(state.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('excludes a type with a disabled module even when its read action exists', async () => {
+    state.moduleAccess.mockResolvedValue({ allowed: false });
+    state.generic.mockResolvedValue({ id: '42', genericType: 'Job', visible: true });
+    state.dispatch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(
+      resolveSearchCandidate(context, { ...query, types: ['jobs.job'] }, { model: 'GenericItem', id: '42' })
+    ).resolves.toEqual({ kind: 'excluded' });
+    expect(state.dispatch).not.toHaveBeenCalled();
+  });
   it('never exposes stale invisible candidates', async () => {
     state.dispatch.mockResolvedValueOnce(
       Response.json({ data: { id: '42', visible: false, title: 'Secret' } })
@@ -215,7 +253,7 @@ describe('search uses existing resource reads', () => {
         { model: 'NewsItem', id: '42' }
       )
     ).toEqual({ kind: 'excluded' });
-    expect(state.dispatch).toHaveBeenCalledTimes(1);
+    expect(state.dispatch).not.toHaveBeenCalled();
   });
   it('rejects stale hidden GenericItems before their detail data can escape', async () => {
     state.generic.mockResolvedValue({ id: '42', genericType: 'FAQ', visible: false });
@@ -259,8 +297,11 @@ describe('search uses existing resource reads', () => {
       await resolveSearchCandidate(context, filtered, { model: 'NewsItem', id: '42' })
     ).toEqual({ kind: 'unresolved' });
   });
-  it('invalidates old organization and changed permission contexts', async () => {
+  it('invalidates old organization, module and permission contexts', async () => {
     const stamp = await searchMainserverHost.contextStamp(context);
+    state.moduleAccess.mockResolvedValue({ allowed: false });
+    expect(await searchMainserverHost.contextStamp(context)).not.toBe(stamp);
+    state.moduleAccess.mockResolvedValue({ allowed: true });
     state.permissions.mockResolvedValue({ ok: true, permissions: [] });
     expect(await searchMainserverHost.contextStamp(context)).not.toBe(stamp);
     state.current.activeOrganizationId = 'other';

@@ -4,7 +4,6 @@ import {
 } from '../construction-sites-contract.js';
 import {
   constructionSiteDetailDocument,
-  constructionSiteListDocument,
   constructionSiteWriteDocument,
   constructionSiteOperationDocument,
 } from '../../generated/construction-sites.js';
@@ -14,7 +13,6 @@ import {
   buildConstructionSiteWrite,
   constructionSiteFingerprint,
   constructionSiteRead,
-  constructionSiteListRead,
 } from '../construction-sites-snapshot.js';
 import {
   raw,
@@ -25,7 +23,7 @@ import {
   type RawRecord,
 } from '../vouchers-snapshot.js';
 import type { ServiceContext } from './service-context.js';
-import { assertUpstreamScanLimit, withUpdatedPayload } from './shared.js';
+import { withUpdatedPayload } from './shared.js';
 
 type Context = Pick<ServiceContext, 'loadValidatedInstanceConfig' | 'executeGraphqlWithConfig'>;
 export type ConstructionSitePreparedWrite = Readonly<{
@@ -75,27 +73,6 @@ const getConstructionSite = async (
   const item = raw(response.genericItem);
   if (item.genericType !== 'ConstructionSite') throw new Error('construction_site_not_found');
   return { item, data: constructionSiteRead(item) };
-};
-const listConstructionSiteCandidates = async (
-  context: Context,
-  input: SvaMainserverConnectionInput
-) => {
-  const data: ReturnType<typeof constructionSiteListRead>[] = [];
-  let skip = 0;
-  for (;;) {
-    assertUpstreamScanLimit(skip);
-    const response = await execute<{ genericItems: unknown }>(
-      context,
-      input,
-      constructionSiteListDocument,
-      'SvaMainserverConstructionSiteList',
-      { skip, limit: 100 }
-    );
-    const page = records(response.genericItems);
-    data.push(...page.map(constructionSiteListRead));
-    if (page.length < 100) return data;
-    skip += page.length;
-  }
 };
 const prepareConstructionSite = (
   input: ConstructionSiteInput,
@@ -212,8 +189,6 @@ const writeConstructionSite = async (
 export const createConstructionSiteService = (context: Context) => ({
   getConstructionSite: (input: Parameters<typeof getConstructionSite>[1]) =>
     getConstructionSite(context, input),
-  listConstructionSiteCandidates: (input: SvaMainserverConnectionInput) =>
-    listConstructionSiteCandidates(context, input),
   prepareConstructionSite,
   writeConstructionSite: (input: Parameters<typeof writeConstructionSite>[1]) =>
     writeConstructionSite(context, input),

@@ -6,6 +6,7 @@ import {
 } from './iam-content-list-api.shared.js';
 import {
   readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
   withInstanceScopedDb,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
@@ -389,7 +390,7 @@ export const buildProjectionTargets = async (
   );
   return supportsIndependentSources
     ? targets.flatMap((target) =>
-        (['user', 'organization'] as const).map((actingPrincipalType) => ({
+        resolveMainserverEditorialPrincipals(ctx.activeOrganizationId, 'user').map((actingPrincipalType) => ({
           ...target,
           actingPrincipalType,
         }))

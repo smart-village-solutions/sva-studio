@@ -1,8 +1,10 @@
 import {
   authorizeContentPrimitiveForUser,
+  readMainserverScopeResolverMode,
   validateCsrf,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
 import {
@@ -106,11 +108,12 @@ export const handleCollectionRead = async (
   const query = parseMainserverListQuery(request);
   const { searchParams } = new URL(request.url);
   if (searchParams.get('selection') === 'station') {
-    const resourceActor = await resolveMainserverResourceActor({
+    const resourceActor = await resolveMainserverResourceActorOrResponse({
       request,
       ctx,
       authorizedActor: actor,
     });
+    if (isResponse(resourceActor)) return resourceActor;
     if (!resourceActor)
       return errorJson(
         403,
@@ -154,12 +157,17 @@ export const handleItemRead = async (
     return actor;
   }
 
-  const resourceActor = await resolveMainserverResourceActor({
+  const automatic = readMainserverScopeResolverMode() === 'automatic';
+  const resolveActor = automatic
+    ? resolveMainserverResourceActorOrResponse
+    : resolveMainserverResourceActor;
+  const resourceActor = await resolveActor({
     request,
     ctx,
     authorizedActor: actor,
     existingContent: true,
   });
+  if (isResponse(resourceActor)) return resourceActor;
   const detail = await getSvaMainserverPoiDetail({
     ...(resourceActor ?? actor),
     poiId: route.itemId,
@@ -177,8 +185,11 @@ export const handleItemRead = async (
         contentType: POI_CONTENT_TYPE,
         item: detail.data,
         forceExactScopeActions: [`${route.contentKind}.read`],
+        ...(automatic ? { requiredAction: `${route.contentKind}.read` } : {}),
       })
     : {};
+  if (automatic && resourceActor && !access[`${route.contentKind}.read`])
+    return errorJson(403, 'forbidden', 'forbidden');
   if (
     (resourceActor && !access[`${route.contentKind}.read`]) ||
     (!resourceActor && request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER))

@@ -1,4 +1,4 @@
-import { isIamContentCategoryId, type IamContentListQuery } from '@sva/core';
+import { isIamContentCategoryId, type IamContentListSortField } from '@sva/core';
 import { readStudioContentListReturn } from '@sva/studio-ui-react';
 import { useLocation, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -206,7 +206,7 @@ export const updateRouteState = (
 
 export const resolveContentSortField = (
   routeSortField: string | undefined
-): IamContentListQuery['sortBy'] => {
+): IamContentListSortField => {
   switch (routeSortField) {
     case 'title':
     case 'createdAt':

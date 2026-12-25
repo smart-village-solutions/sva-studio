@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   reserveIdempotency: vi.fn(),
   resolveActorInfo: vi.fn(),
   resolveMutationPrincipalContext: vi.fn(),
+  scopeMode: vi.fn(),
   loadCurrentMainserverDataProviderBinding: vi.fn(),
   authorizeMainserverDataProviderAccess: vi.fn(),
   recordMainserverDataProviderObservation: vi.fn(),
@@ -35,8 +36,11 @@ const state = vi.hoisted(() => ({
   getWorkspaceContext: vi.fn(() => ({ requestId: 'req-news', traceId: 'trace-news' })),
 }));
 
-vi.mock('@sva/auth-runtime/server', () => ({
-  readMainserverScopeResolverMode: () => 'shadow',
+vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
+  resolveMainserverEditorialPrincipals:
+    (await importOriginal<typeof import('@sva/auth-runtime/server')>())
+      .resolveMainserverEditorialPrincipals,
+  readMainserverScopeResolverMode: state.scopeMode,
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
     allowed: true,
     authorizationMode: 'exact',
@@ -152,6 +156,7 @@ const createRequest = (url: string, init?: RequestInit): Request =>
 
 describe('dispatchSvaMainserverNewsRequest', () => {
   beforeEach(() => {
+    state.scopeMode.mockReturnValue('shadow');
     state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
       status: 'verified',
       dataProviderId: 'dp-org-1',
@@ -196,6 +201,54 @@ describe('dispatchSvaMainserverNewsRequest', () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
+
+  it.each([
+    [undefined, 200, ['organization', 'user']],
+    ['organization', 503, ['organization']],
+  ] as const)(
+    'keeps technical credential failures distinct for the detail in context %s',
+    async (principal, status, sources) => {
+      state.scopeMode.mockReturnValue('automatic');
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: ctx.user.instanceId, keycloakSubject: ctx.user.id },
+        permissions: [],
+      });
+      state.resolveMutationPrincipalContext.mockImplementation(async ({ actingPrincipalType }) =>
+        actingPrincipalType === 'organization'
+          ? { ok: false, status: 'database_unavailable' }
+          : {
+              ok: true,
+              context: {
+                instanceId: ctx.user.instanceId,
+                keycloakSubject: ctx.user.id,
+                activeOrganizationId: ctx.activeOrganizationId,
+                actingPrincipalType: 'user',
+                credentialFingerprint: 'b'.repeat(64),
+              },
+            }
+      );
+
+      const response = await dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
+          ...(principal ? { headers: { 'X-SVA-Acting-Principal-Type': principal } } : {}),
+        })
+      );
+
+      expect(response?.status).toBe(status);
+      expect(state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType))
+        .toEqual(sources);
+      if (status === 200) {
+        expect(state.getSvaMainserverNews).toHaveBeenCalledOnce();
+        expect(state.getSvaMainserverNews).toHaveBeenCalledWith(
+          expect.objectContaining({ actingPrincipalType: 'user', editorialRead: true })
+        );
+      } else {
+        expect(state.getSvaMainserverNews).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   describe('read-only save recovery', () => {
     const operationId = 'operation-recovery-1';

@@ -233,6 +233,7 @@ export {
   authorizeMainserverDataProviderAccess,
   authorizeMainserverDataProviderAccessBatch,
   readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals,
   type MainserverContentAuthorizationDecision,
   type MainserverContentAuthorizationMode,
   type MainserverScopeResolverMode,

@@ -1,4 +1,4 @@
-import { type MailDispatchPayload, type MailTransportConfig } from '@sva/core';
+import { compareUtf16CodeUnits, type MailDispatchPayload, type MailTransportConfig } from '@sva/core';
 import {
   type WasteManagementEmailReminderConfig,
 } from '@sva/waste-management-contracts';
@@ -126,7 +126,7 @@ export const buildReminderDispatchPayload = (input: ReminderDispatchInput): Mail
       reminderMemberKeys: JSON.stringify(
         [...new Set(input.members.map((member) =>
           reminderMemberDedupeKey(input.subscriptionId, input.pickupDate, member)
-        ))].sort()
+        ))].sort(compareUtf16CodeUnits)
       ),
       pickupDate: input.pickupDate,
     },

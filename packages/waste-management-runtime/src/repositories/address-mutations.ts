@@ -1,3 +1,4 @@
+import { compareUtf16CodeUnits } from '@sva/core';
 import { applyAddressMerge, buildAddressMergePlan } from './address-merge.js';
 import type { WasteAddressImpactCounts, WasteAddressMutationPreviewInput } from '@sva/waste-management-contracts';
 import { ids, lockIds, queryRows, tableByType, parentColumnByType, unique, type QueryClient, type AddressSnapshot } from './address-mutation-shared.js';
@@ -114,7 +115,7 @@ export const mutateWasteAddressInTransaction = async (
 ): Promise<WasteAddressImpactCounts> => {
   if (input.targetEntityId) {
     if (input.mode !== 'delete' || input.targetEntityId === input.entityId) throw new Error('invalid_address_move');
-    for (const entityId of [input.entityId, input.targetEntityId].sort()) {
+    for (const entityId of [input.entityId, input.targetEntityId].sort(compareUtf16CodeUnits)) {
       await lockAddressHierarchy(client, { ...input, entityId });
     }
   } else await lockAddressHierarchy(client, input);

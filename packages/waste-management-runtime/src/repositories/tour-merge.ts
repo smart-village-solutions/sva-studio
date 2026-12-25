@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { compareUtf16CodeUnits } from '@sva/core';
 import { createSdkLogger } from '@sva/server-runtime';
 import {
   isWasteTourGlobalDateShiftApplicable,
@@ -42,7 +43,7 @@ const sameValidity = (a: WasteTourRecord, b: WasteTourRecord) =>
 
 const readMergePlan = async (client: QueryClient, input: WasteTourMergeInput) => {
   const repository = createWasteMasterDataRepository(createSqlExecutor(client));
-  const ids = [...input.tourIds].sort();
+  const ids = [...input.tourIds].sort(compareUtf16CodeUnits);
   const selected = new Set(ids);
   const tours = ordered(
     (await repository.listWasteTours()).filter((tour) => selected.has(tour.id))
@@ -95,7 +96,7 @@ const identifyPlanConflicts = ({ tours, target, shifts, globals, individualTours
     shifts
       .filter((shift) => shift.tourId === tourId)
       .map(shiftPlan)
-      .sort();
+      .sort(compareUtf16CodeUnits);
   const scopedShifts = (tourId: string) =>
     globals.filter((shift) => shift.tourIds?.includes(tourId)).map((shift) => shift.id);
   const conflicts: WasteTourMergeConflict[] = [];
@@ -105,7 +106,10 @@ const identifyPlanConflicts = ({ tours, target, shifts, globals, individualTours
     if (tour.status !== 'published') add('status');
     if (!hasSameRecurringPlan(tour, target)) add('recurrence');
     if (!sameValidity(tour, target)) add('validity');
-    if (encode([...tour.wasteFractionIds].sort()) !== encode([...target.wasteFractionIds].sort()))
+    if (
+      encode([...tour.wasteFractionIds].sort(compareUtf16CodeUnits)) !==
+      encode([...target.wasteFractionIds].sort(compareUtf16CodeUnits))
+    )
       add('fractions');
     if (tour.description !== target.description) add('notes');
     if (

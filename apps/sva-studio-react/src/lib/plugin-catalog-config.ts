@@ -96,7 +96,7 @@ const parseEntry = (value: unknown, index: number): PluginCatalogConfigEntry => 
  */
 export const parsePluginCatalogConfig = (value: unknown): readonly PluginCatalogConfigEntry[] => {
   if (!Array.isArray(value)) throw new Error('plugin_catalog_invalid');
-  return value.map(parseEntry);
+  return value.map((entry, index) => parseEntry(entry, index));
 };
 
 export const isWorkspacePluginCatalogEntry = (

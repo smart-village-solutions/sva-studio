@@ -1,3 +1,4 @@
+import { compareUtf16CodeUnits } from '@sva/core';
 import type { EffectiveAccessSnapshot, MePermissionsResponse } from '@sva/iam-core';
 import { invalidateSessionAccessSnapshot } from '@sva/plugin-sdk';
 import React from 'react';
@@ -30,7 +31,7 @@ const sortPermissionFields = (_key: string, value: unknown): unknown => {
   const fields = value as Record<string, unknown>;
   return Object.fromEntries(
     Object.keys(fields)
-      .sort()
+      .sort(compareUtf16CodeUnits)
       .map((key) => [key, fields[key]])
   );
 };
@@ -59,7 +60,7 @@ const getPermissionContinuityKey = (
   // Time-limited grants can change without a revision bump.
   const grants = payload.permissions
     .map((permission) => JSON.stringify(permission, sortPermissionFields))
-    .sort();
+    .sort(compareUtf16CodeUnits);
   return JSON.stringify([revision.instanceRevision, revision.userRevision, grants]);
 };
 

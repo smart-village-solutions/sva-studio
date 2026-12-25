@@ -33,10 +33,12 @@ export const compareAlphabetically = (left: string, right: string) =>
   left.localeCompare(right, 'de') || compareByCodeUnit(left, right);
 function validateExternalSorting(
   sorting: SortingState,
-  columns: readonly { id: string }[]
+  columns: readonly { id: string }[],
+  allowUnsorted: boolean | undefined
 ) {
-  if (sorting.length > 1 || sorting.some((entry) => !columns.some((column) => column.id === entry.id))) {
-    throw new Error('studio_data_table_external_sorting_requires_at_most_one_supported_field');
+  if (allowUnsorted && sorting.length === 0) return;
+  if (sorting.length !== 1 || !columns.some((column) => column.id === sorting[0]?.id)) {
+    throw new Error('studio_data_table_external_sorting_requires_one_supported_field');
   }
 }
 
@@ -85,7 +87,7 @@ export function StudioDataTable<TData extends RowData>({
     throw new Error('studio_data_table_enabled_sorting_has_no_sortable_columns');
   }
   if (sortingConfig.mode === 'external') {
-    validateExternalSorting(sorting, sortableColumns);
+    validateExternalSorting(sorting, sortableColumns, sortingConfig.allowUnsorted);
   }
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);

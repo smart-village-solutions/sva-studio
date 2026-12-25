@@ -274,6 +274,7 @@ export const ContentListTable = ({
         ariaLabel={t('content.table.ariaLabel')}
         sorting={{
           mode: 'external',
+          allowUnsorted: true,
           labels: studioDataTableSortingLabels,
           state: query.sortBy ? [{ id: query.sortBy, desc: query.sortDirection === 'desc' }] : [],
           onChange: ([nextSort]) => {

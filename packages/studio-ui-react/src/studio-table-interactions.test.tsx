@@ -108,6 +108,7 @@ describe('Studio table interactions', () => {
         sortingConfig={{
           mode: 'external',
           state: [],
+          allowUnsorted: true,
           labels: {
             field: 'Sortierfeld',
             direction: 'Richtung',

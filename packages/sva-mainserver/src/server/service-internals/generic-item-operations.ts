@@ -38,10 +38,12 @@ const buildGenericItemMutationVariables = (input: {
   readonly genericItemId?: string;
   readonly forceCreate?: boolean;
   readonly dataProviderId?: string;
+  readonly initialVisibility?: boolean;
 }) => ({
   ...includeTruthyField('id', input.genericItemId),
   ...includeDefinedField('forceCreate', input.forceCreate),
   ...includeTruthyField('dataProviderId', input.dataProviderId),
+  ...includeDefinedField('visible', input.initialVisibility),
   title: input.genericItem.title,
   ...includeTruthyField('author', input.genericItem.author),
   ...includeTruthyField('keywords', input.genericItem.keywords),
@@ -105,6 +107,7 @@ export const createGenericItemOperations = (executeGraphqlWithConfig: GraphqlExe
       readonly genericItemId?: string;
       readonly forceCreate?: boolean;
       readonly dataProviderId?: string;
+      readonly initialVisibility?: boolean;
     },
     config: SvaMainserverInstanceConfig
   ): Promise<SvaMainserverGenericItem> => {

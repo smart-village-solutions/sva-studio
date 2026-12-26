@@ -4,6 +4,7 @@ import { SvaMainserverError } from './errors.js';
 const state = vi.hoisted(() => ({
   withAuthenticatedUser: vi.fn(),
   authorizeContentPrimitiveForUser: vi.fn(),
+  authorizeMainserverCreatePrincipal: vi.fn(),
   authorizeMainserverDataProviderAccess: vi.fn(),
   validateCsrf: vi.fn(),
   resolveActorInfo: vi.fn(),
@@ -37,11 +38,7 @@ vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
   resolveMainserverEditorialPrincipals: (
     await importOriginal<typeof import('@sva/auth-runtime/server')>()
   ).resolveMainserverEditorialPrincipals,
-  authorizeMainserverCreatePrincipal: vi.fn(() => ({
-    allowed: true,
-    authorizationMode: 'exact',
-    reason: 'allowed',
-  })),
+  authorizeMainserverCreatePrincipal: state.authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -114,9 +111,36 @@ const mockAuthorizedMutation = () => {
   });
 };
 
+const visibilityCases = [
+  { collection: 'generic-items', body: { title: 'Freier Eintrag', genericType: 'INFO' } },
+  {
+    collection: 'faqs',
+    body: {
+      title: 'Frage',
+      genericType: 'FAQ',
+      contentBlocks: [{ body: 'Antwort' }],
+      payload: { languageCode: 'de', sortWeight: 0 },
+    },
+  },
+  {
+    collection: 'cockpit-cards',
+    body: {
+      title: 'Karte',
+      genericType: 'COCKPIT_CARD',
+      payload: { languageCode: 'de', sortWeight: 0 },
+      categories: [{ name: 'Startseite' }],
+    },
+  },
+];
+
 describe('dispatchSvaMainserverGenericItemsRequest', () => {
   beforeEach(() => {
     state.scopeMode.mockReturnValue('shadow');
+    state.authorizeMainserverCreatePrincipal.mockReturnValue({
+      allowed: true,
+      authorizationMode: 'exact',
+      reason: 'allowed',
+    });
     state.authorizeMainserverDataProviderAccess.mockResolvedValue({
       allowed: true,
       authorizationMode: 'exact',
@@ -195,7 +219,11 @@ describe('dispatchSvaMainserverGenericItemsRequest', () => {
       ],
       webUrls: [{ url: 'https://example.test/details' }],
     };
-    state.createSvaMainserverGenericItem.mockResolvedValue({ id: 'card-1' });
+    state.createSvaMainserverGenericItem.mockResolvedValue({
+      id: 'card-1',
+      visible: false,
+      dataProvider: { id: 'dp-org-1' },
+    });
     const createResponse = await dispatchSvaMainserverGenericItemsRequest(
       createRequest('https://studio.test/api/v1/mainserver/cockpit-cards', {
         method: 'POST',
@@ -203,8 +231,10 @@ describe('dispatchSvaMainserverGenericItemsRequest', () => {
       })
     );
     expect(createResponse?.status).toBe(201);
+    await expect(createResponse?.json()).resolves.toMatchObject({ data: { visible: false } });
     expect(state.createSvaMainserverGenericItem).toHaveBeenCalledWith(
       expect.objectContaining({
+        initialVisibility: false,
         genericItem: expect.objectContaining({ genericType: 'COCKPIT_CARD' }),
       })
     );
@@ -250,38 +280,109 @@ describe('dispatchSvaMainserverGenericItemsRequest', () => {
     expect(deleteResponse?.status).toBe(200);
   });
 
-  it('persists a cockpit card visibility change before reporting a successful save', async () => {
+  it.each(visibilityCases)(
+    'requires publication rights before creating visible $collection',
+    async ({ collection, body }) => {
+      mockAuthorizedMutation();
+      state.authorizeMainserverCreatePrincipal.mockImplementation(
+        ({ action }: { action: string }) => ({
+          allowed: action !== 'content.publish',
+          authorizationMode: 'exact',
+          reason: action === 'content.publish' ? 'missing_action' : 'allowed',
+        })
+      );
+
+      const response = await dispatchSvaMainserverGenericItemsRequest(
+        createRequest(`https://studio.test/api/v1/mainserver/${collection}`, {
+          method: 'POST',
+          body: JSON.stringify({ ...body, visible: true }),
+        })
+      );
+
+      expect(response?.status).toBe(403);
+      expect(state.authorizeMainserverCreatePrincipal).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'content.publish', actingPrincipalType: 'organization' })
+      );
+      expect(state.createSvaMainserverGenericItem).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(visibilityCases)(
+    'persists the selected visibility when updating $collection',
+    async ({ collection, body }) => {
+      mockAuthorizedMutation();
+      state.getSvaMainserverGenericItem
+        .mockResolvedValueOnce({ id: 'item-1', genericType: body.genericType, visible: true })
+        .mockResolvedValueOnce({ id: 'item-1', genericType: body.genericType, visible: false });
+      state.updateSvaMainserverGenericItem.mockResolvedValue({
+        id: 'item-1',
+        genericType: body.genericType,
+        visible: true,
+      });
+
+      const response = await dispatchSvaMainserverGenericItemsRequest(
+        createRequest(`https://studio.test/api/v1/mainserver/${collection}/item-1`, {
+          method: 'PATCH',
+          body: JSON.stringify({ ...body, visible: false }),
+        })
+      );
+
+      expect(state.changeSvaMainserverGenericItemVisibility).toHaveBeenCalledWith(
+        expect.objectContaining({ genericItemId: 'item-1', visible: false })
+      );
+      expect(state.updateSvaMainserverGenericItem).toHaveBeenCalledBefore(
+        state.changeSvaMainserverGenericItemVisibility
+      );
+      expect(response?.status).toBe(200);
+      await expect(response?.json()).resolves.toMatchObject({ data: { visible: false } });
+    }
+  );
+
+  it('keeps reconciliation open when the provider creates a visible record for a draft request', async () => {
     mockAuthorizedMutation();
-    state.getSvaMainserverGenericItem
-      .mockResolvedValueOnce({ id: 'card-1', genericType: 'COCKPIT_CARD', visible: true })
-      .mockResolvedValueOnce({ id: 'card-1', genericType: 'COCKPIT_CARD', visible: false });
-    state.updateSvaMainserverGenericItem.mockResolvedValue({
-      id: 'card-1',
-      genericType: 'COCKPIT_CARD',
+    state.createSvaMainserverGenericItem.mockResolvedValue({
+      id: 'generic-1',
       visible: true,
+      dataProvider: { id: 'dp-org-1' },
     });
 
     const response = await dispatchSvaMainserverGenericItemsRequest(
-      createRequest('https://studio.test/api/v1/mainserver/cockpit-cards/card-1', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          title: 'Karte',
-          genericType: 'COCKPIT_CARD',
-          visible: false,
-          payload: { languageCode: 'de', sortWeight: 0 },
-          categories: [{ name: 'Startseite' }],
-        }),
+      createRequest('https://studio.test/api/v1/mainserver/generic-items', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Entwurf', genericType: 'INFO', visible: false }),
       })
     );
 
-    expect(state.changeSvaMainserverGenericItemVisibility).toHaveBeenCalledWith(
-      expect.objectContaining({ genericItemId: 'card-1', visible: false })
+    expect(response?.status).toBe(201);
+    await expect(response?.json()).resolves.toMatchObject({
+      data: { id: 'generic-1' },
+      meta: { reconciliationStatus: 'reconciliation_required' },
+    });
+    expect(state.finalizeMainserverMutationJournal).toHaveBeenCalledWith(
+      expect.objectContaining({ lastErrorCode: 'mainserver_visibility_not_persisted' })
     );
-    expect(
-      state.changeSvaMainserverGenericItemVisibility.mock.invocationCallOrder[0]
-    ).toBeGreaterThan(state.updateSvaMainserverGenericItem.mock.invocationCallOrder[0]!);
-    expect(response?.status).toBe(200);
-    await expect(response?.json()).resolves.toMatchObject({ data: { visible: false } });
+  });
+
+  it('creates a visible item when the selected principal may publish it', async () => {
+    mockAuthorizedMutation();
+    const item = { id: 'generic-1', visible: true, dataProvider: { id: 'dp-org-1' } };
+    state.createSvaMainserverGenericItem.mockResolvedValue(item);
+
+    const response = await dispatchSvaMainserverGenericItemsRequest(
+      createRequest('https://studio.test/api/v1/mainserver/generic-items', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Sichtbarer Eintrag', genericType: 'INFO', visible: true }),
+      })
+    );
+
+    expect(response?.status).toBe(201);
+    await expect(response?.json()).resolves.toEqual({ data: item });
+    expect(state.createSvaMainserverGenericItem).toHaveBeenCalledWith(
+      expect.objectContaining({ initialVisibility: true })
+    );
+    expect(state.finalizeMainserverMutationJournal).toHaveBeenCalledWith(
+      expect.objectContaining({ reconciliationStatus: 'complete' })
+    );
   });
 
   it('reports a partial cockpit card save when visibility cannot be changed', async () => {

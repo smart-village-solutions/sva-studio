@@ -156,9 +156,9 @@ describe('faq editor pages', () => {
       'faq-visible',
     ]);
     expect(screen.getAllByRole('button', { name: 'actions.create' })).toHaveLength(1);
-    expect(screen.getAllByText('create.visibleEffect')).toHaveLength(1);
-    fireEvent.click(screen.getByLabelText('fields.visible'));
     expect(screen.getAllByText('create.hiddenEffect')).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('fields.visible'));
+    expect(screen.getAllByText('create.visibleEffect')).toHaveLength(1);
     fireEvent.click(screen.getByLabelText('fields.visible'));
 
     fireEvent.change(screen.getByLabelText('fields.question'), { target: { value: 'Neue Frage' } });
@@ -176,7 +176,7 @@ describe('faq editor pages', () => {
           genericType: 'FAQ',
           contentBlocks: [{ body: 'Eine Antwort' }],
           payload: { languageCode: 'en-US', sortWeight: 7 },
-          visible: true,
+          visible: false,
         },
         'user'
       )

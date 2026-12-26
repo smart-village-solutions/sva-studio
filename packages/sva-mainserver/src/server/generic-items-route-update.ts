@@ -33,16 +33,13 @@ import {
 const completeGenericItemUpdate = async (input: {
   actor: MainserverMutationActor;
   itemId: string;
-  contentKind: ContentKind;
   requestedVisibility: boolean | undefined;
   existingItem: Awaited<ReturnType<typeof getSvaMainserverGenericItem>>;
   savedItem: Awaited<ReturnType<typeof updateSvaMainserverGenericItem>>;
 }) => {
-  const { actor, itemId, contentKind, requestedVisibility, existingItem } = input;
+  const { actor, itemId, requestedVisibility, existingItem } = input;
   const visibilityChanged =
-    contentKind === 'cockpit-cards' &&
-    typeof requestedVisibility === 'boolean' &&
-    requestedVisibility !== existingItem.visible;
+    typeof requestedVisibility === 'boolean' && requestedVisibility !== existingItem.visible;
   let data = input.savedItem;
   if (visibilityChanged) {
     try {
@@ -68,7 +65,7 @@ const completeGenericItemUpdate = async (input: {
       return errorJson(
         502,
         'visibility_update_failed',
-        'Der Kachelinhalt wurde gespeichert, aber die Sichtbarkeit konnte nicht bestätigt werden.'
+        'Der Inhalt wurde gespeichert, aber die Sichtbarkeit konnte nicht bestätigt werden.'
       );
     }
   }
@@ -161,7 +158,6 @@ export const handleUpdateRequest = async (
       const completed = await completeGenericItemUpdate({
         actor,
         itemId,
-        contentKind,
         requestedVisibility: genericItem.visible,
         existingItem,
         savedItem: data,

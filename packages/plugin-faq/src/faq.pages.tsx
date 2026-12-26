@@ -34,7 +34,7 @@ const defaultValues: FaqFormValues = {
   answer: '',
   languageCode: 'de',
   sortWeight: 0,
-  visible: true,
+  visible: false,
   publicationDate: '',
 };
 

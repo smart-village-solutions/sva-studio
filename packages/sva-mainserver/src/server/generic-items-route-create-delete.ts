@@ -18,7 +18,9 @@ import {
   authorizeMainserverExistingContent,
   finalizeMainserverMutation,
   recordCreatedMainserverDataProvider,
+  resolveMainserverVisibilityAction,
   runMainserverMutationWithFailureFinalization,
+  toMainserverAdditionalActions,
 } from './mutation-principal.js';
 import {
   createSvaMainserverGenericItem,
@@ -51,15 +53,20 @@ export const handleCreateRequest = async (
       if (genericItem.genericType === 'Job')
         return errorJson(409, 'job_dedicated_editor_required', 'job_dedicated_editor_required');
 
+      const initialVisibility = genericItem.visible === true;
       const principalAuthorization = await authorizeMainserverCreateForPrincipal({
         actor,
         action: pluginActionFor(contentKind, 'create'),
         contentType: contentTypeFor(contentKind),
+        additionalActions: toMainserverAdditionalActions(
+          resolveMainserverVisibilityAction(false, initialVisibility)
+        ),
       });
       if (isResponse(principalAuthorization)) return principalAuthorization;
 
       const data = await createSvaMainserverGenericItem({
         ...actor,
+        initialVisibility,
         genericItem:
           contentKind === 'faq'
             ? { ...withoutEditorialAuthor(genericItem), genericType: 'FAQ' }
@@ -73,24 +80,25 @@ export const handleCreateRequest = async (
         reread: async () => await getSvaMainserverGenericItem({ ...actor, genericItemId: data.id }),
         contentType: contentTypeFor(contentKind),
       });
+      const visibilityConfirmed = data.visible === initialVisibility;
+      const reconciliationRequired =
+        !visibilityConfirmed ||
+        bindingResult.outcome === 'conflict' ||
+        bindingResult.outcome === 'reconciliation_required';
       await finalizeMainserverMutation({
         actor,
         providerOutcome: 'succeeded',
-        reconciliationStatus:
-          bindingResult.outcome === 'conflict' ||
-          bindingResult.outcome === 'reconciliation_required'
-            ? 'reconciliation_required'
-            : 'complete',
+        reconciliationStatus: reconciliationRequired ? 'reconciliation_required' : 'complete',
         completedSteps: ['provider_write', 'binding_observation'],
         contentId: data.id,
         observedDataProviderId: data.dataProvider?.id ?? bindingResult.observedDataProviderId,
+        ...(!visibilityConfirmed ? { lastErrorCode: 'mainserver_visibility_not_persisted' } : {}),
       });
       logSuccess('mainserver_generic-items_create', data.id);
       return json(
         {
           data,
-          ...(bindingResult.outcome === 'conflict' ||
-          bindingResult.outcome === 'reconciliation_required'
+          ...(reconciliationRequired
             ? { meta: { reconciliationStatus: 'reconciliation_required' } }
             : {}),
         },

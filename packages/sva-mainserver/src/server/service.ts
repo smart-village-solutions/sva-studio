@@ -197,7 +197,7 @@ export const changeSvaMainserverGenericItemVisibility = (
 ) => getDefaultService().changeGenericItemVisibility(input);
 
 export const createSvaMainserverGenericItem = (
-  input: SvaMainserverConnectionInput & { readonly genericItem: SvaMainserverGenericItemInput }
+  input: Parameters<DefaultService['createGenericItem']>[0]
 ) => getDefaultService().createGenericItem(input);
 
 export const updateSvaMainserverGenericItem = (

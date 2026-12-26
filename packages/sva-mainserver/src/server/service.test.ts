@@ -2992,6 +2992,7 @@ describe('createSvaMainserverService', () => {
     await expect(
       service.createGenericItem({
         ...connection,
+        initialVisibility: false,
         genericItem: {
           title: 'Freier Eintrag',
           genericType: 'faq',
@@ -3053,6 +3054,7 @@ describe('createSvaMainserverService', () => {
     ]);
     expect(requestBodies[2]?.variables).not.toHaveProperty('forceCreate');
     expect(requestBodies[2]?.variables?.payload).toEqual(genericItem.payload);
+    expect(requestBodies[2]?.variables?.visible).toBe(false);
     expect(requestBodies[4]?.variables).toMatchObject({
       id: 'generic-1',
       forceCreate: true,
@@ -3066,8 +3068,8 @@ describe('createSvaMainserverService', () => {
     expect(genericItemMutation).not.toContain('$teaser: String');
     expect(genericItemMutation).not.toContain('teaser: $teaser');
     expect(genericItemMutation).not.toContain('\n  teaser\n');
-    expect(genericItemMutation).not.toContain('$visible: Boolean');
-    expect(genericItemMutation).not.toContain('visible: $visible');
+    expect(genericItemMutation).toContain('$visible: Boolean');
+    expect(genericItemMutation).toContain('visible: $visible');
     expect(requestBodies[6]?.variables).toEqual({ id: 'generic-1', recordType: 'GenericItem' });
   });
 

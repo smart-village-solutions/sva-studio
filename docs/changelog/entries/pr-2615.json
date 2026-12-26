@@ -1,0 +1,18 @@
+{
+  "prNumber": 2615,
+  "body": "Generische Inhalte, FAQ und Cockpit-Karten starten als Entwurf. Studio speichert die gewählte Sichtbarkeit und prüft beim Veröffentlichen die passende Berechtigung.",
+  "plugins": {
+    "cockpit-cards": {
+      "version": "0.0.4",
+      "body": "Neue Cockpit-Karten starten als Entwurf. Studio prüft nach einer Änderung, ob die gewählte Sichtbarkeit übernommen wurde."
+    },
+    "faq": {
+      "version": "0.0.6",
+      "body": "Neue FAQ-Einträge starten als Entwurf. Änderungen an ihrer Sichtbarkeit werden gespeichert und geprüft."
+    },
+    "generic-items": {
+      "version": "0.0.5",
+      "body": "Neue generische Inhalte starten als Entwurf. Änderungen an ihrer Sichtbarkeit werden gespeichert und geprüft."
+    }
+  }
+}

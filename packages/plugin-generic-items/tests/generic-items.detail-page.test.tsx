@@ -458,7 +458,7 @@ describe('GenericItemsDetailPage', () => {
 
     await waitFor(() => {
       expect(createGenericItem).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Freier Eintrag', genericType: 'faq' }),
+        expect.objectContaining({ title: 'Freier Eintrag', genericType: 'faq', visible: false }),
         'user'
       );
     });

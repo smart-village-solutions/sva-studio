@@ -70,6 +70,14 @@ dauerhaften Readiness-Fehler innerhalb desselben Recovery-Laufs nicht doppelt;
 nur ein manueller Refresh darf sofort erneut prüfen. Vorhandene Snapshot-Zeilen
 bleiben dabei erhalten.
 
+### Fachliche Abnahme in Teststadt Dev
+
+1. Vor dem Test den ausgerollten Studio-Stand und die Mainserver-Schnittstelle im Mandanten `de-teststadt-dev` prüfen. Für schreibende Tests muss sie auf `https://de-teststadt-dev.staging-server.smart-village.app` zeigen und der Testumfang freigegeben sein.
+2. Für den Rollenvergleich ein redaktionelles Testkonto und ein eingeschränktes Testkonto verwenden. Die persönliche und organisatorische [DataProvider-Bindung](mainserver-data-provider-authoring.md) müssen verifiziert und verschieden sein. Für den Organisationsfall die aktive Testorganisation mit `org_only` verwenden. Für Stellenanzeigen muss eine auswählbare Anstellungsart vom Typ `generic_item_job` vorhanden sein.
+3. Eindeutig markierte Entwürfe mit dem jeweils erlaubten Principal anlegen. Die zurückgegebene ID mit denselben Credentials im Fachdetail lesen und Inhaber sowie Sichtbarkeit bestätigen. Danach prüfen, ob der passende Filter der Studio-Inhaltsübersicht den Datensatz liefert und der Mutationsabgleich abgeschlossen ist.
+4. Im Organisationskontext prüfen, dass eine persönliche Neuanlage abgelehnt wird. Eine berechtigte Bearbeitung eines bestehenden persönlichen Eintrags bleibt möglich. Beim Rollenvergleich auch die Ablehnung von Veröffentlichung und Inhabertransfer ohne die jeweilige Berechtigung belegen.
+5. Bei bestätigter Neuanlage mit anschließendem `404` oder `reconciliation_required` die Operationsreferenz und die Mainserver-ID zur Diagnose festhalten. Vor einer Wiederholung den ersten Schreibvorgang klären. Nach dem Test die freigegebenen Testeinträge anhand ihrer IDs bereinigen und ihre Entfernung aus Fachdetail und Liste bestätigen.
+
 ## Stille Wiederherstellung vorhandener Credentials
 
 Vor der Organisationsrücksicherung wird nach dem Keycloak-Read die ursprüngliche Browser-Anfrage erneut über die bestehende Auth-Middleware geprüft. Session, Subject, Instanz und aktive Organisation müssen unverändert sein; das aktuelle Inhaltsleserecht muss weiterhin bestehen. Die dabei gelieferte Benutzer-/Instanzrevision wird nach dem Sperrerwerb in derselben DB-Transaktion unmittelbar vor dem Credential-Write erneut gelesen und verglichen. Vor dem einmaligen Inhalts-Retry erfolgt dieselbe frische Session-/Kontext-/Berechtigungsprüfung. Fehlende Session, Kontextwechsel, Rechteentzug, geänderte Revision oder nicht prüfbare Infrastruktur verhindern die Fortsetzung; eine bereits abgeschlossene Rücksicherung wird bei verweigertem Retry nicht rückgängig gemacht. Redis-/Keycloak-Aufrufe bleiben außerhalb der Credential-Schreibtransaktion.

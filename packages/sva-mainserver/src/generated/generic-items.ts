@@ -369,6 +369,7 @@ export const svaMainserverCreateGenericItemDocument = /* GraphQL */ `
     $id: ID
     $forceCreate: Boolean
     $dataProviderId: ID
+    $visible: Boolean
     $pushNotification: Boolean
     $author: String
     $keywords: String
@@ -395,6 +396,7 @@ export const svaMainserverCreateGenericItemDocument = /* GraphQL */ `
       id: $id
       forceCreate: $forceCreate
       dataProviderId: $dataProviderId
+      visible: $visible
       pushNotification: $pushNotification
       author: $author
       keywords: $keywords

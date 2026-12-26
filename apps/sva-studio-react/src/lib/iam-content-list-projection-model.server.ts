@@ -300,25 +300,27 @@ const compareOptionalProjectionValues = (
   return compareNormalizedProjectionText(left, right) * direction;
 };
 
-const resolveProjectionScopePriority = (row: ProjectionRow): number => {
-  if (row.organization_id || row.owner_organization_id) return 2;
-  if (row.owner_user_id) return 1;
-  return 0;
+const resolveProjectionScopePriority = (row: ProjectionRow): number =>
+  row.organization_id || row.owner_organization_id ? 2 : Number(Boolean(row.owner_user_id));
+
+type ProjectionReader = Pick<ContentProjectionSyncTarget, 'actorAccountId' | 'organizationId'>;
+
+const usesOwnerCredentials = (row: ProjectionRow, reader: ProjectionReader): boolean => {
+  if (row.authorization_mode !== 'exact' || row.source_system !== 'mainserver') return false;
+  const { owner_user_id: user, owner_organization_id: org, credential_source: source } = row;
+  if (user && !org) return source === 'user' && user === reader.actorAccountId;
+  return Boolean(org && !user && source === 'organization' && org === reader.organizationId);
 };
 
 export const comparePreferredProjectionRows = (
   left: ProjectionRow,
-  right: ProjectionRow
-): number => {
-  const scopePriorityResult =
-    resolveProjectionScopePriority(right) - resolveProjectionScopePriority(left);
-  if (scopePriorityResult !== 0) return scopePriorityResult;
-
-  const updatedAtResult = right.updated_at.localeCompare(left.updated_at);
-  if (updatedAtResult !== 0) return updatedAtResult;
-
-  return right.id.localeCompare(left.id);
-};
+  right: ProjectionRow,
+  reader: ProjectionReader
+): number =>
+  resolveProjectionScopePriority(right) - resolveProjectionScopePriority(left) ||
+  right.updated_at.localeCompare(left.updated_at) ||
+  Number(usesOwnerCredentials(right, reader)) - Number(usesOwnerCredentials(left, reader)) ||
+  right.id.localeCompare(left.id);
 
 export const compareProjectionRows = (
   left: Pick<ProjectionRow, 'id' | 'title' | 'created_at' | 'updated_at' | 'published_at'>,

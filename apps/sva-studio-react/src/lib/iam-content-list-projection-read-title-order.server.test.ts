@@ -151,9 +151,10 @@ describe('content projection title order', () => {
             : {},
       });
       fixture.projectionRows = [
+        row('a', 'organization', 'own'),
         row('a', 'user', 'own'),
-        row('b', 'organization', 'organization'),
         row('b', 'user', 'organization'),
+        row('b', 'organization', 'organization'),
         row('c', 'user', 'foreign-user'),
         row('d', 'organization', 'foreign-organization'),
         row('e', 'organization', 'unassigned'),
@@ -205,6 +206,7 @@ describe('content projection title order', () => {
           permissions: [{ action, resourceType: action.split('.')[0], accessScope }],
         });
         for (const selectedType of [undefined, type]) {
+          fixture.projectionRows.reverse();
           const response = await listProjectedContents(ctx, {
             type: selectedType,
             visibleTypes: [type],
@@ -215,7 +217,11 @@ describe('content projection title order', () => {
           });
           expect(response.status).toBe(200);
           expect(await response.json()).toMatchObject({
-            data: ids.map((id) => ({ id })),
+            data: ids.map((id) => ({
+              id,
+              ...(id === 'a' ? { credentialSource: 'user' } : {}),
+              ...(id === 'b' ? { credentialSource: 'organization' } : {}),
+            })),
             pagination: { total: ids.length },
             metadata: { isTotalFinal: true },
           });
@@ -236,7 +242,7 @@ describe('content projection title order', () => {
       );
       const partial = await listProjectedContents(ctx, request);
       expect(await partial.json()).toMatchObject({
-        data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+        data: [{ id: 'a' }, { id: 'b', credentialSource: 'user' }, { id: 'c' }],
         pagination: { total: 3 },
         metadata: {
           isTotalFinal: false,

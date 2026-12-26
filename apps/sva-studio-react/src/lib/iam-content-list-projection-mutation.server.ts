@@ -67,18 +67,31 @@ type MutationRefreshInput = Readonly<{
 }>;
 
 const recordDeletionAudit = async (input: MutationRefreshInput): Promise<void> => {
-  const { target, entityId } = input;
+  const { target } = input;
   const auditActorAccountId = target.auditActorAccountId ?? target.actorAccountId;
-  if (!auditActorAccountId || !target.actorDisplayName || !target.mutationRef) return;
-  await recordSuccessfulExternalContentDeletion({
-    instanceId: target.instanceId,
-    actorAccountId: auditActorAccountId,
-    actorDisplayName: target.actorDisplayName,
-    mutationRef: target.mutationRef,
-    sourceSystem: 'mainserver',
-    sourceEntityType: target.contentType,
-    sourceEntityId: entityId,
-  });
+  if (
+    input.operation !== 'delete' ||
+    !auditActorAccountId ||
+    !target.actorDisplayName ||
+    !target.mutationRef
+  ) {
+    return;
+  }
+  const sourceEntityTypes =
+    target.contentType === 'projects.project'
+      ? ['GenericItem', 'projects.project']
+      : [target.contentType];
+  for (const sourceEntityType of sourceEntityTypes) {
+    await recordSuccessfulExternalContentDeletion({
+      instanceId: target.instanceId,
+      actorAccountId: auditActorAccountId,
+      actorDisplayName: target.actorDisplayName,
+      mutationRef: target.mutationRef,
+      sourceSystem: 'mainserver',
+      sourceEntityType,
+      sourceEntityId: input.entityId,
+    });
+  }
 };
 
 const deleteProjectionMutation = async (input: MutationRefreshInput): Promise<void> => {
@@ -292,13 +305,6 @@ const refreshGenericItemProjectionSnapshots = async (
   }
 };
 
-type GenericItemSiblingRefreshInput = Readonly<{
-  target: ContentProjectionSyncTarget;
-  operation: MainserverProjectionMutationOperation;
-  entityId: string;
-  deferred?: true;
-}>;
-
 export const queueConfirmedMainserverProjection = async (
   input: MutationRefreshInput,
   refresh: (input: MutationRefreshInput) => Promise<true | undefined>
@@ -328,40 +334,10 @@ export const queueConfirmedMainserverProjection = async (
   return true;
 };
 
-const recordGenericItemDeletionAudit = async (
-  input: GenericItemSiblingRefreshInput
-): Promise<void> => {
-  const { target } = input;
-  const auditActorAccountId = target.auditActorAccountId ?? target.actorAccountId;
-  if (
-    input.operation !== 'delete' ||
-    !auditActorAccountId ||
-    !target.actorDisplayName ||
-    !target.mutationRef
-  ) {
-    return;
-  }
-  const sourceEntityTypes =
-    target.contentType === 'projects.project'
-      ? ['GenericItem', 'projects.project']
-      : [target.contentType];
-  for (const sourceEntityType of sourceEntityTypes) {
-    await recordSuccessfulExternalContentDeletion({
-      instanceId: target.instanceId,
-      actorAccountId: auditActorAccountId,
-      actorDisplayName: target.actorDisplayName,
-      mutationRef: target.mutationRef,
-      sourceSystem: 'mainserver',
-      sourceEntityType,
-      sourceEntityId: input.entityId,
-    });
-  }
-};
-
 export const refreshGenericItemSiblingProjections = async (
-  input: GenericItemSiblingRefreshInput
+  input: MutationRefreshInput
 ): Promise<true | undefined> => {
-  await recordGenericItemDeletionAudit(input);
+  await recordDeletionAudit(input);
   if (input.operation !== 'delete' && !(await isMutationFollowUpDue(input.target))) {
     return deferMutationHistory(input, true);
   }

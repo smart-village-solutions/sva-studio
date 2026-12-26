@@ -1,6 +1,6 @@
 {
   "name": "@sva/plugin-faq",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "type": "module",
   "files": ["dist", "plugin.manifest.json", "publiccode.yml"],
   "main": "dist/index.js",

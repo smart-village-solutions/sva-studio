@@ -38,6 +38,45 @@ vi.mock(
 describe('targeted content projection mutations', () => {
   registerProjectionFixture();
 
+  it('checks personal credentials as existing content for a follow-up in an active organization', async () => {
+    state.readEffectiveSvaMainserverCredentialsWithStatus.mockResolvedValue({
+      status: 'ok',
+      source: 'user',
+      credentialFingerprint: 'b'.repeat(64),
+    });
+    state.getSvaMainserverPoi.mockResolvedValue({
+      id: 'poi-42',
+      name: 'Rathaus',
+      contentType: 'poi.point-of-interest',
+      active: true,
+      visible: true,
+      categories: [],
+      addresses: [],
+      openingHours: [],
+      webUrls: [],
+      tags: [],
+      createdAt: '2026-06-20T10:00:00Z',
+      updatedAt: '2026-06-21T10:00:00Z',
+    });
+    await refreshProjectedContentsForMainserverMutation({
+      contentType: 'poi.point-of-interest',
+      instanceId: 'de-musterhausen',
+      keycloakSubject: 'kc-user-1',
+      actorAccountId: 'account-1',
+      actingPrincipalType: 'user',
+      organizationId: 'org-1',
+      operation: 'update',
+      entityId: 'poi-42',
+    });
+    const context = expect.objectContaining({
+      actingPrincipalType: 'user',
+      activeOrganizationId: 'org-1',
+      existingContent: true,
+    });
+    expect(state.readEffectiveSvaMainserverCredentialsWithStatus).toHaveBeenCalledWith(context);
+    expect(state.getSvaMainserverPoi).toHaveBeenCalledWith(context);
+  });
+
   it('acknowledges a confirmed POI update while the targeted Mainserver read is still pending', async () => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {

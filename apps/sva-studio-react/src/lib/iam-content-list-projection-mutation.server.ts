@@ -41,6 +41,7 @@ import {
   enrichMutationProjectionRowWithBinding,
   loadGenericItemForSiblingRefresh,
   loadMainserverProjectionMutationRow,
+  toMutationProjectionConnectionContext,
   resolveGenericItemProjectionContentType,
 } from './iam-content-list-projection-source.server.js';
 import {
@@ -84,7 +85,10 @@ const deleteProjectionMutation = async (input: MutationRefreshInput): Promise<vo
   await recordDeletionAudit(input);
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
-    await deleteMainserverProjectionRows(client, input.target, { kind: 'entity', sourceEntityId: input.entityId });
+    await deleteMainserverProjectionRows(client, input.target, {
+      kind: 'entity',
+      sourceEntityId: input.entityId,
+    });
     await markMainserverGlobalMutationSucceeded(client, input.target);
     await invalidateMainserverProjectionSnapshots(client, input.target);
   });
@@ -123,7 +127,10 @@ const upsertProjectionMutation = async (
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      await assertProjectionCredentialsReady(input.target);
+      await assertProjectionCredentialsReady(
+        input.target,
+        toMutationProjectionConnectionContext(input.target)
+      );
       const loadedRow =
         input.row ?? (await loadMainserverProjectionMutationRow(input.target, input.entityId));
       const row = await enrichMutationProjectionRowWithBinding(input.target, loadedRow);
@@ -258,7 +265,11 @@ const deleteStaleGenericItemSiblingProjection = async (
   const remove = () =>
     withInstanceScopedDb(target.instanceId, async (client) => {
       await lockMainserverProjectionType(client, target);
-      const removed = (await deleteMainserverProjectionRows(client, target, { kind: 'entity', sourceEntityId: entityId })) > 0;
+      const removed =
+        (await deleteMainserverProjectionRows(client, target, {
+          kind: 'entity',
+          sourceEntityId: entityId,
+        })) > 0;
       if (removed || operation === 'delete') {
         await markMainserverGlobalMutationSucceeded(client, target);
         if (operation === 'delete') await invalidateMainserverProjectionSnapshots(client, target);
@@ -308,6 +319,8 @@ export const queueConfirmedMainserverProjection = async (
     (error: unknown) => {
       contentProjectionLogger.warn('mainserver_projection_follow_up_pending', {
         ...buildProjectionLogContext(input.target, 'mutation_follow_up'),
+        entity_id: input.entityId,
+        operation: input.operation,
         error_code: readProjectionFailureCode(error),
       });
     }
@@ -358,7 +371,7 @@ export const refreshGenericItemSiblingProjections = async (
     input.entityId
   );
   if (loadedItem.failed) {
-    if (input.deferred) return true;
+    if (input.deferred) throw loadedItem.error;
     let deferred: true | undefined;
     if (input.target.ownershipPrincipal) {
       deferred = await deferMutationHistory(input, true);

@@ -38,7 +38,7 @@ const contentProjectionLogger = createSdkLogger({
 
 export const assertProjectionCredentialsReady = async (
   target: ContentProjectionSyncTarget,
-  editorialRead?: true
+  { editorialRead, existingContent }: { editorialRead?: true; existingContent?: true }
 ): Promise<'user' | 'organization'> => {
   const result = await readEffectiveSvaMainserverCredentialsWithStatus({
     instanceId: target.instanceId,
@@ -46,6 +46,7 @@ export const assertProjectionCredentialsReady = async (
     activeOrganizationId: target.organizationId,
     actingPrincipalType: target.actingPrincipalType,
     ...(editorialRead ? { editorialRead: true } : {}),
+    ...(existingContent ? { existingContent: true } : {}),
   });
   if (result.status === 'ok') {
     if (
@@ -229,19 +230,13 @@ export const loadMainserverProjectionPage = async (
   if (target.contentType === 'static-pages.page') {
     return loadStaticPageProjection(
       target,
-      await assertProjectionCredentialsReady(
-        target,
-        toProjectionPrincipalContext(target).editorialRead
-      )
+      await assertProjectionCredentialsReady(target, toProjectionPrincipalContext(target))
     );
   }
   const contentType = target.contentType;
   const refreshCredentialSource =
     pageQuery.page === 1
-      ? await assertProjectionCredentialsReady(
-          target,
-          toProjectionPrincipalContext(target).editorialRead
-        )
+      ? await assertProjectionCredentialsReady(target, toProjectionPrincipalContext(target))
       : undefined;
   if (
     contentType !== 'tours.tour' &&
@@ -321,10 +316,12 @@ export const buildProjectionTargets = async (
   );
   return supportsIndependentSources
     ? targets.flatMap((target) =>
-        resolveMainserverEditorialPrincipals(ctx.activeOrganizationId, 'user').map((actingPrincipalType) => ({
-          ...target,
-          actingPrincipalType,
-        }))
+        resolveMainserverEditorialPrincipals(ctx.activeOrganizationId, 'user').map(
+          (actingPrincipalType) => ({
+            ...target,
+            actingPrincipalType,
+          })
+        )
       )
     : targets;
 };

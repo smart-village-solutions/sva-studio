@@ -34,7 +34,12 @@ const readFromEditorialSources = async (
     if (source) {
       const headers = new Headers(request.headers);
       headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
-      request = new Request(request, { headers });
+      // srvx NodeRequest does not carry the native Fetch private state needed for cloning.
+      request = new Request(original.url, {
+        method: original.method,
+        headers,
+        signal: original.signal,
+      });
     }
     const response = await read(request).catch((error: unknown) =>
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')

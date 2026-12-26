@@ -41,6 +41,7 @@ import {
   enrichMutationProjectionRowWithBinding,
   loadGenericItemForSiblingRefresh,
   loadMainserverProjectionMutationRow,
+  toMutationProjectionConnectionContext,
   resolveGenericItemProjectionContentType,
 } from './iam-content-list-projection-source.server.js';
 import {
@@ -66,25 +67,41 @@ type MutationRefreshInput = Readonly<{
 }>;
 
 const recordDeletionAudit = async (input: MutationRefreshInput): Promise<void> => {
-  const { target, entityId } = input;
+  const { target } = input;
   const auditActorAccountId = target.auditActorAccountId ?? target.actorAccountId;
-  if (!auditActorAccountId || !target.actorDisplayName || !target.mutationRef) return;
-  await recordSuccessfulExternalContentDeletion({
-    instanceId: target.instanceId,
-    actorAccountId: auditActorAccountId,
-    actorDisplayName: target.actorDisplayName,
-    mutationRef: target.mutationRef,
-    sourceSystem: 'mainserver',
-    sourceEntityType: target.contentType,
-    sourceEntityId: entityId,
-  });
+  if (
+    input.operation !== 'delete' ||
+    !auditActorAccountId ||
+    !target.actorDisplayName ||
+    !target.mutationRef
+  ) {
+    return;
+  }
+  const sourceEntityTypes =
+    target.contentType === 'projects.project'
+      ? ['GenericItem', 'projects.project']
+      : [target.contentType];
+  for (const sourceEntityType of sourceEntityTypes) {
+    await recordSuccessfulExternalContentDeletion({
+      instanceId: target.instanceId,
+      actorAccountId: auditActorAccountId,
+      actorDisplayName: target.actorDisplayName,
+      mutationRef: target.mutationRef,
+      sourceSystem: 'mainserver',
+      sourceEntityType,
+      sourceEntityId: input.entityId,
+    });
+  }
 };
 
 const deleteProjectionMutation = async (input: MutationRefreshInput): Promise<void> => {
   await recordDeletionAudit(input);
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
     await lockMainserverProjectionType(client, input.target);
-    await deleteMainserverProjectionRows(client, input.target, { kind: 'entity', sourceEntityId: input.entityId });
+    await deleteMainserverProjectionRows(client, input.target, {
+      kind: 'entity',
+      sourceEntityId: input.entityId,
+    });
     await markMainserverGlobalMutationSucceeded(client, input.target);
     await invalidateMainserverProjectionSnapshots(client, input.target);
   });
@@ -123,7 +140,10 @@ const upsertProjectionMutation = async (
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      await assertProjectionCredentialsReady(input.target);
+      await assertProjectionCredentialsReady(
+        input.target,
+        toMutationProjectionConnectionContext(input.target)
+      );
       const loadedRow =
         input.row ?? (await loadMainserverProjectionMutationRow(input.target, input.entityId));
       const row = await enrichMutationProjectionRowWithBinding(input.target, loadedRow);
@@ -258,7 +278,11 @@ const deleteStaleGenericItemSiblingProjection = async (
   const remove = () =>
     withInstanceScopedDb(target.instanceId, async (client) => {
       await lockMainserverProjectionType(client, target);
-      const removed = (await deleteMainserverProjectionRows(client, target, { kind: 'entity', sourceEntityId: entityId })) > 0;
+      const removed =
+        (await deleteMainserverProjectionRows(client, target, {
+          kind: 'entity',
+          sourceEntityId: entityId,
+        })) > 0;
       if (removed || operation === 'delete') {
         await markMainserverGlobalMutationSucceeded(client, target);
         if (operation === 'delete') await invalidateMainserverProjectionSnapshots(client, target);
@@ -281,13 +305,6 @@ const refreshGenericItemProjectionSnapshots = async (
   }
 };
 
-type GenericItemSiblingRefreshInput = Readonly<{
-  target: ContentProjectionSyncTarget;
-  operation: MainserverProjectionMutationOperation;
-  entityId: string;
-  deferred?: true;
-}>;
-
 export const queueConfirmedMainserverProjection = async (
   input: MutationRefreshInput,
   refresh: (input: MutationRefreshInput) => Promise<true | undefined>
@@ -308,6 +325,8 @@ export const queueConfirmedMainserverProjection = async (
     (error: unknown) => {
       contentProjectionLogger.warn('mainserver_projection_follow_up_pending', {
         ...buildProjectionLogContext(input.target, 'mutation_follow_up'),
+        entity_id: input.entityId,
+        operation: input.operation,
         error_code: readProjectionFailureCode(error),
       });
     }
@@ -315,40 +334,10 @@ export const queueConfirmedMainserverProjection = async (
   return true;
 };
 
-const recordGenericItemDeletionAudit = async (
-  input: GenericItemSiblingRefreshInput
-): Promise<void> => {
-  const { target } = input;
-  const auditActorAccountId = target.auditActorAccountId ?? target.actorAccountId;
-  if (
-    input.operation !== 'delete' ||
-    !auditActorAccountId ||
-    !target.actorDisplayName ||
-    !target.mutationRef
-  ) {
-    return;
-  }
-  const sourceEntityTypes =
-    target.contentType === 'projects.project'
-      ? ['GenericItem', 'projects.project']
-      : [target.contentType];
-  for (const sourceEntityType of sourceEntityTypes) {
-    await recordSuccessfulExternalContentDeletion({
-      instanceId: target.instanceId,
-      actorAccountId: auditActorAccountId,
-      actorDisplayName: target.actorDisplayName,
-      mutationRef: target.mutationRef,
-      sourceSystem: 'mainserver',
-      sourceEntityType,
-      sourceEntityId: input.entityId,
-    });
-  }
-};
-
 export const refreshGenericItemSiblingProjections = async (
-  input: GenericItemSiblingRefreshInput
+  input: MutationRefreshInput
 ): Promise<true | undefined> => {
-  await recordGenericItemDeletionAudit(input);
+  await recordDeletionAudit(input);
   if (input.operation !== 'delete' && !(await isMutationFollowUpDue(input.target))) {
     return deferMutationHistory(input, true);
   }
@@ -358,7 +347,7 @@ export const refreshGenericItemSiblingProjections = async (
     input.entityId
   );
   if (loadedItem.failed) {
-    if (input.deferred) return true;
+    if (input.deferred) throw loadedItem.error;
     let deferred: true | undefined;
     if (input.target.ownershipPrincipal) {
       deferred = await deferMutationHistory(input, true);

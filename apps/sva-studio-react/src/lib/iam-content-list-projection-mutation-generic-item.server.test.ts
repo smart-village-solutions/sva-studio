@@ -67,6 +67,23 @@ describe('GenericItem content projection mutations', () => {
         expect.objectContaining({ source_entity_id: 'job-42', content_type: contentType }),
       ])
     );
+    await vi.waitFor(() =>
+      expect(state.reconcileDeferredMainserverMutationProjections).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actingPrincipalType: 'organization',
+          actingPrincipalId: 'org-1',
+          activeOrganizationId: 'org-1',
+          credentialFingerprint: 'b'.repeat(64),
+          rows: [
+            expect.objectContaining({
+              sourceEntityId: 'job-42',
+              contentType: 'jobs.job',
+              journalContentType: 'generic-items.generic-item',
+            }),
+          ],
+        })
+      )
+    );
     expect(
       fixture.syncStates.get(
         `${contentType}::de-musterhausen::account-1::org-1::organization::${contentType}`
@@ -92,7 +109,9 @@ describe('GenericItem content projection mutations', () => {
       ...syncState,
       sync_scope_key: unrelatedScope,
     });
-    state.getSvaMainserverGenericItem.mockRejectedValue(new Error('Mainserver unavailable'));
+    state.getSvaMainserverGenericItem.mockRejectedValue(
+      Object.assign(new Error('Mainserver unavailable'), { code: 'network_error' })
+    );
     state.deferMainserverMutationProjection.mockResolvedValue(true);
 
     await expect(
@@ -110,7 +129,17 @@ describe('GenericItem content projection mutations', () => {
       })
     ).resolves.toBe(true);
 
-    await vi.waitFor(() => expect(state.getSvaMainserverGenericItem).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(state.loggerWarn).toHaveBeenCalledWith(
+        'mainserver_projection_follow_up_pending',
+        expect.objectContaining({
+          error_code: 'network_error',
+          entity_id: '42',
+          operation: 'update',
+        })
+      )
+    );
+    expect(state.getSvaMainserverGenericItem).toHaveBeenCalledOnce();
     expect(state.deferMainserverMutationProjection).toHaveBeenCalledWith({
       instanceId: 'de-musterhausen',
       operationExternalId: 'job-write',

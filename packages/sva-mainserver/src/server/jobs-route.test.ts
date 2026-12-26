@@ -565,7 +565,25 @@ describe('jobs HTTP contract', () => {
       .mockResolvedValueOnce(actor());
     state.get.mockResolvedValueOnce({ data: record() });
     state.resourceAccess.mockResolvedValueOnce({ 'jobs.read': true });
-    const response = await dispatch(new Request(base + '/42'));
+    // Like srvx NodeRequest, this adapter inherits Request without its private Fetch state.
+    const request = Object.create(Request.prototype, {
+      method: { value: 'GET' },
+      url: { value: base + '/42?preview=1' },
+      headers: { value: new Headers({ 'x-request-id': 'read-42' }) },
+      signal: { value: new AbortController().signal },
+    }) as Request;
+    const response = await dispatch(request);
+    expect(
+      state.resolveReadActor.mock.calls.map(([{ request: source }]) => [
+        source.headers.get('x-sva-acting-principal-type'),
+        source.headers.get('x-request-id'),
+        source.url,
+      ])
+    ).toEqual([
+      ['organization', 'read-42', request.url],
+      ['user', 'read-42', request.url],
+    ]);
+    expect(request.headers.has('x-sva-acting-principal-type')).toBe(false);
     expect(response?.status).toBe(200);
     expect(await response?.json()).toMatchObject({ data: { id: '42' } });
   });

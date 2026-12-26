@@ -89,8 +89,8 @@ export const loadGenericItemForSiblingRefresh = async (
         keycloakSubject: target.keycloakSubject,
       }),
     } as const;
-  } catch {
-    return { failed: true, item: undefined } as const;
+  } catch (error) {
+    return { failed: true, item: undefined, error } as const;
   }
 };
 

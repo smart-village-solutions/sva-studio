@@ -1298,7 +1298,7 @@ Fehlerpfad:
 5. Bestehender Inhalt wird mit genau diesem Kontext frisch gelesen; sein DataProvider ist die Autorisierungs- und Preimage-Quelle. Projection oder Cache werden dafür nicht verwendet.
 6. Read-Merge-Write, Provider-Mutation sowie ein Status- oder Visibility-Zweitschritt verwenden denselben Kontext. Hard Delete besitzt bewusst keinen Post-Read.
 7. Im Standardmodus `shadow` wird die exakte Scope-Entscheidung nur als Kandidat persistiert und der credential-sichtbare Vertrag erzwungen. `automatic` erzwingt konfliktfreie Bindungen; `compatibility` stellt den rollbackfähigen Übergangsvertrag wieder her.
-8. Ein Provider-Erfolg wird im Journal finalisiert und danach in Projection, Audit und genau einen host-owned History-Eintrag mit `coverage = studio_mutations` überführt. Lokale Folgefehler führen zu Reconciliation und ändern den Provider-Erfolg nicht.
+8. Ein Provider-Erfolg wird im Journal finalisiert und danach in Projection, Audit und genau einen host-owned History-Eintrag mit `coverage = studio_mutations` überführt. Beim gezielten Nachladen eines persönlichen Bestandsinhalts in einer aktiven Organisation verwenden Credential-Prüfung und Abruf denselben Bestandskontext. Die Policy für Neuanlagen bleibt unverändert. Lokale Folgefehler führen zu Reconciliation und ändern den Provider-Erfolg nicht. Bei fehlgeschlagenem Nachladen eines GenericItems bleiben die letzte bestätigte Liste und der offene Journaleintrag erhalten. Das Ereignis `mainserver_projection_follow_up_pending` nennt die Entitäts-ID, die Operation und den normalisierten Fehlercode.
 
 ### Szenario 17: Global sortierte Tabellenabfrage
 

@@ -351,7 +351,7 @@ WHERE ${conditions.join('\n  AND ')};
       for (const row of result.rows) {
         const deduplicationKey = buildProjectionDeduplicationKey(row);
         const existingRow = dedupedRows.get(deduplicationKey);
-        if (!existingRow || comparePreferredProjectionRows(row, existingRow) < 0) {
+        if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
           dedupedRows.set(deduplicationKey, row);
         }
       }

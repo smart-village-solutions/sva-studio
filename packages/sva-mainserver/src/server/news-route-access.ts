@@ -1,3 +1,4 @@
+import { readScopedMainserverPage } from './mutation-principal-resource-access.js';
 import {
   authorizeContentPrimitiveForUser,
   readMainserverScopeResolverMode,
@@ -66,8 +67,7 @@ const authorize = async (
       contentType: NEWS_CONTENT_TYPE,
       ...(newsId ? { contentId: newsId } : {}),
     },
-    credentialVisibleCompatibility:
-      action !== 'news.read' || (Boolean(newsId) && credentialVisibleRead),
+    credentialVisibleCompatibility: action !== 'news.read' || credentialVisibleRead,
   });
 
 export const authorizeOrResponse = async (
@@ -164,7 +164,13 @@ export const handleCollectionRead = async (
     return actor;
   }
 
-  const data = await listNewsForRequest(request, actor);
+  const data = await readScopedMainserverPage(
+    { request, ctx, authorizedActor: actor },
+    NEWS_CONTENT_TYPE,
+    'news.read',
+    (principal) => listNewsForRequest(request, principal)
+  );
+  if (isResponse(data)) return data;
   logSuccess('mainserver_news_list');
   return json(data);
 };

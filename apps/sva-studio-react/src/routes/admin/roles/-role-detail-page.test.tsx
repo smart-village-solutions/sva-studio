@@ -340,7 +340,12 @@ describe('RoleDetailPage', () => {
       expect(scopeOptions).toContain('Nur eigene Inhalte');
       expect(scopeOptions).toContain('Eigene Inhalte und Inhalte der aktiven Organisation');
 
-      fireEvent.click(screen.getAllByLabelText(/Inhalte anzeigen/)[0]!);
+      if (scope === undefined) {
+        fireEvent.change(screen.getByLabelText('Rechte suchen'), { target: { value: 'content' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Sichtbare Rechte vergeben' }));
+      } else {
+        fireEvent.click(screen.getAllByLabelText(/Inhalte anzeigen/)[0]!);
+      }
       const saveButtons = screen.getAllByRole('button', { name: 'Rechte speichern' });
       expect(saveButtons).toHaveLength(2);
       fireEvent.click(saveButtons[1]!);
@@ -1019,7 +1024,7 @@ describe('RoleDetailPage', () => {
       expect(updateRole).toHaveBeenLastCalledWith('role-2', {
         permissionAssignments: [
           { permissionId: 'perm-1', accessScope: 'all' },
-          { permissionId: 'perm-2', accessScope: 'all' },
+          { permissionId: 'perm-2' },
         ],
       });
     });

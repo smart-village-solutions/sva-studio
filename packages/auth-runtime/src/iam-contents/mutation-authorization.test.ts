@@ -117,6 +117,7 @@ describe('content mutation authorization', () => {
       authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
       resolveContentAuthorizationPermissionsMock.mockResolvedValue({
         permissions: [
+          { action: 'content.read', resourceType: 'content', accessScope: 'all' },
           {
             action: 'content.publish',
             resourceType: 'content',
@@ -133,6 +134,29 @@ describe('content mutation authorization', () => {
       expect(response?.status ?? null).toBe(status);
     }
   );
+
+  it('rejects a status-only patch without a transition before any write', async () => {
+    await expect(
+      authorizeUpdateContentActions(actor, 'content-1', content(), { status: 'draft' })
+    ).resolves.toMatchObject({ status: 400 });
+  });
+
+  it.each([
+    ['draft', 'archived', 'content.archive'],
+    ['archived', 'draft', 'content.restore'],
+    ['draft', 'in_review', 'content.changeStatus'],
+    ['draft', 'published', 'content.publish'],
+  ] as const)('requires source Read for %s to %s', async (before, status, action) => {
+    const actual =
+      await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
+    authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
+    resolveContentAuthorizationPermissionsMock.mockResolvedValue({
+      permissions: [{ action, resourceType: 'content', accessScope: 'all' }],
+    });
+    await expect(
+      authorizeUpdateContentActions(actor, 'content-1', content(before), { status })
+    ).resolves.toMatchObject({ status: 403 });
+  });
 
   it('resolves update capabilities to primitive actions', () => {
     expect(resolveUpdateContentActions(content(), { title: 'Updated' })).toEqual([

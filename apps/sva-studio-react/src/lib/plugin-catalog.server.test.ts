@@ -159,9 +159,8 @@ describe('server plugin catalog', () => {
 });
 
 it('derives assignment scopes from every registered content type and its declared operations', async () => {
-  const { configureContentTypeAuthorization, getManagedPermissionMetadata } = await import(
-    '@sva/auth-runtime/server'
-  );
+  const { configureContentTypeAuthorization, resolvePermissionRuntimeScope } =
+    await import('@sva/auth-runtime/server');
   const { studioContentTypes, pluginRegistry } = studioServerPluginCatalogReport.snapshot.registry;
   expect(studioContentTypes.length).toBeGreaterThan(0);
   configureContentTypeAuthorization([], studioContentTypes);
@@ -170,8 +169,8 @@ it('derives assignment scopes from every registered content type and its declare
     const permissions = pluginRegistry.get(namespace)?.permissions?.map(({ id }) => id) ?? [];
     if (type.requiredCreateAction) {
       expect(permissions).toContain(type.requiredCreateAction);
-      expect(getManagedPermissionMetadata(type.requiredCreateAction)?.isScopeAssignable).not.toBe(
-        true
+      expect(resolvePermissionRuntimeScope({ permissionKey: type.requiredCreateAction })).toBe(
+        'instance'
       );
     }
     const siblingTypes = studioContentTypes.filter((other) =>
@@ -193,11 +192,7 @@ it('derives assignment scopes from every registered content type and its declare
     ]) {
       if (!action) continue;
       expect(permissions).toContain(action);
-      expect(getManagedPermissionMetadata(action), action).toMatchObject({
-        runtimeScope: 'record',
-        isScopeAssignable: true,
-        supportedAccessScopes: ['all', 'own', 'organization'],
-      });
+      expect(resolvePermissionRuntimeScope({ permissionKey: action }), action).toBe('record');
     }
   }
 });

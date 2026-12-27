@@ -363,7 +363,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       permissions: [],
     });
     state.listSvaMainserverNews.mockResolvedValue({
-      data: [{ id: 'news-1' }],
+      data: [{ id: 'news-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
 
@@ -372,18 +372,21 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
 
     expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'news.read' })
+      expect.objectContaining({ action: 'news.read', credentialVisibleCompatibility: true })
     );
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: false,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: false,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
     await expect(response?.json()).resolves.toEqual({
       data: [{ id: 'news-1' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
@@ -410,16 +413,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       new Request('https://studio.test/api/v1/mainserver/news?includeInvisible=true')
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: true,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: true,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
     await expect(response?.json()).resolves.toEqual({
       data: [{ id: 'news-visible' }, { id: 'news-draft' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
@@ -528,16 +534,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       new Request('https://studio.test/api/v1/mainserver/news?page=0&pageSize=999')
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: false,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: false,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('passes visibility and editorial status filters through the studio news list route', async () => {
@@ -558,16 +567,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       )
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: true,
-      visibilityFilter: 'hidden',
-      editorialStatusFilter: 'draft',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: true,
+        visibilityFilter: 'hidden',
+        editorialStatusFilter: 'draft',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('confirms an authentication rejection before dispatch without a provider write', async () => {

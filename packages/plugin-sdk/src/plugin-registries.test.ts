@@ -1052,6 +1052,67 @@ describe('plugin registries', () => {
     ).toThrow('plugin_content_type_update_action_invalid');
   });
 
+  it.each([
+    ['read', 'news.create', 'news.create'],
+    ['create', 'news.read', 'news.read'],
+  ])(
+    'rejects a conflicting %s permission',
+    (operation, requiredReadAction, requiredCreateAction) => {
+      expect(() =>
+        createPluginRegistry([
+          {
+            ...newsPlugin,
+            contentTypes: [
+              {
+                contentType: 'news.article',
+                displayName: 'Article',
+                studioContentType: {
+                  requiredReadAction,
+                  requiredCreateAction,
+                  createPath: '/news/new',
+                  detailPath: '/news/$id',
+                },
+              },
+            ],
+          },
+        ])
+      ).toThrow(`plugin_content_type_${operation}_action_invalid`);
+    }
+  );
+
+  it('rejects a bulk delete handler without a matching record action', () => {
+    const action = {
+      id: 'news.delete',
+      titleKey: 'news.delete',
+      requiredAction: 'news.delete',
+      accessRequirement: {
+        kind: 'tenant',
+        moduleId: 'news',
+        actions: { mode: 'allOf', values: ['news.delete'] },
+      },
+    } as const;
+    expect(() =>
+      createPluginRegistry([
+        {
+          ...newsPlugin,
+          actions: [...(newsPlugin.actions ?? []), action],
+          permissions: [
+            ...(newsPlugin.permissions ?? []),
+            { id: action.id, titleKey: action.titleKey },
+          ],
+          contentTypes: [
+            {
+              contentType: 'news.article',
+              displayName: 'Article',
+              studioContentType: { requiredReadAction: 'news.read', detailPath: '/news/$id' },
+              mutations: { delete: { requiredAction: action.id, execute: async () => undefined } },
+            },
+          ],
+        },
+      ])
+    ).toThrow('plugin_content_type_delete_action_mismatch');
+  });
+
   it('rejects editable content contributions without a host history binding', () => {
     const editablePlugin: PluginDefinition = {
       ...newsPlugin,

@@ -1,3 +1,4 @@
+import type { ContentTypeDefinition } from './content-types.js';
 import { validateContentTypeMutations } from './content-type-mutations.js';
 import { assertPluginContributionAllowedKeys } from './guardrails.js';
 import {
@@ -62,6 +63,38 @@ export const assertPluginRegistryPermissions = ({
   }
 };
 
+const assertStudioActions = (
+  definition: ContentTypeDefinition,
+  namespace: string,
+  permissions: ReadonlySet<string>
+): void => {
+  const { studioContentType: studio, contentType, mutations } = definition;
+  if (!studio) return;
+  const actions = [
+    ['read', studio.requiredReadAction],
+    ['create', studio.requiredCreateAction],
+    ['update', studio.requiredUpdateAction],
+    ['delete', studio.requiredDeleteAction],
+  ] as const;
+  for (const [operation, key] of actions) {
+    if (key === undefined && operation !== 'read') continue;
+    const action = key?.trim() ?? '';
+    if (
+      parseNamespacedPluginIdentifier(action)?.namespace !== namespace ||
+      !permissions.has(action) ||
+      !action.endsWith(`.${operation}`)
+    ) {
+      throw new Error(`plugin_content_type_${operation}_action_invalid:${contentType}:${action}`);
+    }
+  }
+  if (
+    mutations?.delete &&
+    mutations.delete.requiredAction !== studio.requiredDeleteAction?.trim()
+  ) {
+    throw new Error(`plugin_content_type_delete_action_mismatch:${contentType}`);
+  }
+};
+
 export const assertPluginRegistryContentTypes = ({
   plugin,
   pluginNamespace,
@@ -103,57 +136,7 @@ export const assertPluginRegistryContentTypes = ({
       }
     }
 
-    const studioContentType = contentTypeDefinition.studioContentType;
-    if (!studioContentType) {
-      continue;
-    }
-
-    const operations = [
-      ['update', studioContentType.requiredUpdateAction],
-      ['delete', studioContentType.requiredDeleteAction],
-    ] as const;
-    for (const [operation, key] of operations) {
-      if (
-        key !== undefined &&
-        (parseNamespacedPluginIdentifier(key)?.namespace !== pluginNamespace ||
-          !pluginPermissionIds.has(key) ||
-          !key.endsWith(`.${operation}`))
-      ) {
-        throw new Error(
-          `plugin_content_type_${operation}_action_invalid:${normalizedContentType}:${key}`
-        );
-      }
-    }
-    const requiredReadAction = normalizePluginIdentifier(studioContentType.requiredReadAction);
-    const requiredCreateAction = studioContentType.requiredCreateAction?.trim();
-    const requiredReadIdentifier = parseNamespacedPluginIdentifier(requiredReadAction);
-    const requiredCreateIdentifier = requiredCreateAction
-      ? parseNamespacedPluginIdentifier(requiredCreateAction)
-      : undefined;
-
-    if (requiredReadIdentifier?.namespace !== pluginNamespace) {
-      throw new Error(
-        `plugin_content_type_read_action_namespace_mismatch:${pluginNamespace}:${requiredReadAction}:${normalizedContentType}`
-      );
-    }
-    if (
-      requiredCreateAction !== undefined &&
-      requiredCreateIdentifier?.namespace !== pluginNamespace
-    ) {
-      throw new Error(
-        `plugin_content_type_create_action_namespace_mismatch:${pluginNamespace}:${requiredCreateAction}:${normalizedContentType}`
-      );
-    }
-    if (!pluginPermissionIds.has(requiredReadAction)) {
-      throw new Error(
-        `plugin_content_type_read_action_missing:${pluginNamespace}:${requiredReadAction}:${normalizedContentType}`
-      );
-    }
-    if (requiredCreateAction && !pluginPermissionIds.has(requiredCreateAction)) {
-      throw new Error(
-        `plugin_content_type_create_action_missing:${pluginNamespace}:${requiredCreateAction}:${normalizedContentType}`
-      );
-    }
+    assertStudioActions(contentTypeDefinition, pluginNamespace, pluginPermissionIds);
   }
 };
 

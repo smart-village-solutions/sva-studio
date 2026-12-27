@@ -133,6 +133,28 @@ describe('Studio tour read routes', () => {
     expect(state.detail).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['shadow', undefined, 'user'],
+    ['compatibility', 'org', 'organization'],
+  ] as const)(
+    'supplies a concrete default principal in %s mode',
+    async (mode, organizationId, expected) => {
+      state.mode.mockReturnValue(mode);
+      state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId } });
+      state.resolveResourceActor.mockImplementation(async ({ request }) => {
+        const actingPrincipalType = request.headers.get('x-sva-acting-principal-type');
+        return actingPrincipalType ? { ...actor, actingPrincipalType } : undefined;
+      });
+      state.detail.mockResolvedValue({ id: '1', dataProvider: { id: 'dp' } });
+      state.resolveLifecycleAccess.mockResolvedValue({ 'tours.read': true });
+      expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(200);
+      expect(state.detail).toHaveBeenCalledExactlyOnceWith(
+        { ...actor, actingPrincipalType: expected },
+        '1'
+      );
+    }
+  );
+
   it('uses the active context for detail without a selected author', async () => {
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
     const connection = {

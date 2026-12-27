@@ -1,5 +1,4 @@
 import {
-  resolveContentRecordActions,
   ContentOwnershipAccountSearchError,
   listMainserverOwnershipTargets,
   loadExternalContentReferenceByContentId,
@@ -13,6 +12,7 @@ import { withMainserverContextBinding } from './content-route-context.js';
 import { readTransferOperation } from './content-ownership-transfer-reconciliation.js';
 import {
   canReadOwnershipRecord,
+  canTransferOwnershipRecord,
   loadOwnershipItem,
   matchContentOwnershipRoute,
   readTransferOperationId,
@@ -29,10 +29,7 @@ import {
 import { ownershipRouteFailureResponse } from './content-ownership-route-failure.js';
 import { SvaMainserverError } from './errors.js';
 import { resolveOwnershipSourceEnrichment } from './content-ownership-transfer-source.js';
-import {
-  resolveMainserverResourceAccess,
-  type MainserverMutationActor,
-} from './mutation-principal.js';
+import { type MainserverMutationActor } from './mutation-principal.js';
 import { projectSourceReferenceInput } from './projects-route-transport.js';
 import { getSvaMainserverSurvey } from './service.js';
 import {
@@ -127,23 +124,11 @@ const handleAuthorizedTargets = async (
     dataProviderId,
     operation: route.operation,
   });
-  const declared = resolveContentRecordActions(route.contentType);
-  const actions = declared?.requiredUpdateAction
-    ? [declared.requiredUpdateAction, 'content.transferOwnership']
-    : [];
-  if (declared && sourceEnrichment.status !== 'resolved')
-    actions.unshift(declared.requiredReadAction);
-  const access = await resolveMainserverResourceAccess({
+  const canTransfer = await canTransferOwnershipRecord(
+    route,
     actor,
-    actions,
-    contentType: route.contentType,
-    contentId: route.contentId,
-    item: current,
-    forceExactScopeActions: actions,
-    ...(sourceEnrichment.status === 'resolved' ? {} : { requireAllScopeActions: actions }),
-  });
-  const canTransfer = Boolean(
-    declared?.requiredUpdateAction && actions.every((action) => access[action])
+    current,
+    sourceEnrichment.status === 'resolved'
   );
   const resolvedSource =
     sourceEnrichment.status === 'resolved' ? sourceEnrichment.source : undefined;

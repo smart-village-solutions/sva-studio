@@ -215,11 +215,11 @@ describe('mainserver content route contracts', () => {
   it('lists events and POI after read authorization', async () => {
     mockAuthorizedMutation();
     state.listSvaMainserverEvents.mockResolvedValue({
-      data: [{ id: 'event-1' }],
+      data: [{ id: 'event-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
     state.listSvaMainserverPoi.mockResolvedValue({
-      data: [{ id: 'poi-1' }],
+      data: [{ id: 'poi-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
 
@@ -230,6 +230,11 @@ describe('mainserver content route contracts', () => {
       createRequest('https://studio.test/api/v1/mainserver/poi')
     );
 
+    for (const action of ['events.read', 'poi.read']) {
+      expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
+        expect.objectContaining({ action, credentialVisibleCompatibility: true })
+      );
+    }
     expect(eventsResponse?.status).toBe(200);
     await expect(eventsResponse?.json()).resolves.toEqual({
       data: [{ id: 'event-1' }],
@@ -240,20 +245,26 @@ describe('mainserver content route contracts', () => {
       data: [{ id: 'poi-1' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
-    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
-    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
+    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('normalizes invalid pagination query parameters for event and poi lists', async () => {
@@ -274,20 +285,26 @@ describe('mainserver content route contracts', () => {
       createRequest('https://studio.test/api/v1/mainserver/poi?page=abc&pageSize=101')
     );
 
-    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
-    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
+    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('uses the explicit acting principal for places offered to tour stations', async () => {

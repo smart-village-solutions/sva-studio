@@ -6,7 +6,7 @@ import {
   listManagedPermissionMetadata,
 } from '@sva/iam-admin';
 
-export { configureContentPermissionMetadata, getManagedPermissionMetadata };
+export { configureContentPermissionMetadata };
 
 type PermissionScopeSemanticsInput = {
   permissionKey: string;

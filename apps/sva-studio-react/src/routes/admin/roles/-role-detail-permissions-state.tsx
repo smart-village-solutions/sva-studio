@@ -55,10 +55,6 @@ export const useRolePermissionState = ({
 
       return sortPermissionIdsByCatalog(nextIds, permissionsApi.permissions);
     });
-    setPermissionScopeDraft((current) => ({
-      ...current,
-      [permissionId]: current[permissionId] ?? 'all',
-    }));
   };
 
   const table = useRolePermissionTable({
@@ -76,7 +72,6 @@ export const useRolePermissionState = ({
     permissionsApi,
     permissionsSaveFeedback,
     setPermissionDraft,
-    setPermissionScopeDraft,
     filteredPermissionTableRows: table.filteredPermissionTableRows,
   });
   const onSavePermissions = async () => {
@@ -134,15 +129,11 @@ export const useRolePermissionBulkActions = ({
   permissionsApi,
   permissionsSaveFeedback,
   setPermissionDraft,
-  setPermissionScopeDraft,
   filteredPermissionTableRows,
 }: Readonly<{
   permissionsApi: ReturnType<typeof useRolePermissions>;
   permissionsSaveFeedback: ReturnType<typeof useStudioSaveFeedback>;
   setPermissionDraft: React.Dispatch<React.SetStateAction<string[]>>;
-  setPermissionScopeDraft: React.Dispatch<
-    React.SetStateAction<Record<string, PermissionAccessScope>>
-  >;
   filteredPermissionTableRows: readonly RolePermissionTableRow[];
 }>) => {
   const assignAllPermissions = React.useCallback(() => {
@@ -151,15 +142,6 @@ export const useRolePermissionBulkActions = ({
       sortPermissionIdsByCatalog(
         permissionsApi.permissions.map((permission) => permission.id),
         permissionsApi.permissions
-      )
-    );
-    setPermissionScopeDraft((current) =>
-      permissionsApi.permissions.reduce<Record<string, PermissionAccessScope>>(
-        (acc, permission) => {
-          acc[permission.id] = current[permission.id] ?? 'all';
-          return acc;
-        },
-        { ...current }
       )
     );
   }, [permissionsApi.permissions, permissionsSaveFeedback]);
@@ -179,17 +161,6 @@ export const useRolePermissionBulkActions = ({
 
         return sortPermissionIdsByCatalog(nextIds, permissionsApi.permissions);
       });
-      if (nextAssigned) {
-        setPermissionScopeDraft((current) =>
-          permissionIds.reduce<Record<string, PermissionAccessScope>>(
-            (acc, permissionId) => {
-              acc[permissionId] = current[permissionId] ?? 'all';
-              return acc;
-            },
-            { ...current }
-          )
-        );
-      }
     },
     [permissionsApi.permissions, permissionsSaveFeedback]
   );

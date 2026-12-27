@@ -1,4 +1,3 @@
-import { resolveContentRecordActions } from './content-type-authorization.js';
 import { isConfiguredPluginTenantEffectivelyActive } from '../plugin-tenant-lifecycle/access.js';
 import {
   GENERIC_CONTENT_TYPE,
@@ -22,7 +21,7 @@ import { withAuthenticatedUser } from '../middleware.js';
 import { getSession } from '../redis-session.js';
 import {
   buildContentAuthorizeRequest,
-  type ContentReadAction,
+  requiredContentActions,
   type ContentAuthorizationAction,
   type ContentAuthorizationResource,
 } from './request-authorization.js';
@@ -112,36 +111,6 @@ export const resolveContentAuthorizationPermissions = async (
     return { error: contentPermissionUnavailable(actor.requestId) };
   }
 };
-
-const requiredContentActions = (
-  action: ContentAuthorizationAction,
-  resource: ContentAuthorizationResource
-): readonly ContentAuthorizationAction[] | undefined => {
-  if (
-    !resource.contentId ||
-    ![
-      'content.updateMetadata',
-      'content.updatePayload',
-      'content.delete',
-      'content.transferOwnership',
-    ].includes(action)
-  )
-    return [action];
-  const transfer = action === 'content.transferOwnership';
-  if (!resource.contentType || resource.contentType === GENERIC_CONTENT_TYPE) {
-    return transfer ? [action, 'content.read', 'content.updateMetadata'] : [action, 'content.read'];
-  }
-  const declared = resolveContentRecordActions(resource.contentType);
-  if (!declared || !isReadAction(declared.requiredReadAction)) return undefined;
-  if (!transfer) return [action, declared.requiredReadAction];
-  const update = declared.requiredUpdateAction;
-  return update && isUpdateAction(update)
-    ? [action, declared.requiredReadAction, update]
-    : undefined;
-};
-
-const isReadAction = (action: string): action is ContentReadAction => action.endsWith('.read');
-const isUpdateAction = (action: string): action is `${string}.update` => action.endsWith('.update');
 
 export const authorizeContentAction = async (
   actor: ResolvedContentActor['actor'],

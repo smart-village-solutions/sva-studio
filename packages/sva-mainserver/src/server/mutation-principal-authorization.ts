@@ -1,5 +1,4 @@
 import {
-  resolveContentRecordActions,
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
   beginMainserverMutationJournal,
@@ -14,7 +13,10 @@ import type {
   MainserverMutationActor,
   MainserverMutationAuthorization,
 } from './mutation-principal-types.js';
-import { selectMainserverActionAccessScopePermissions } from './mutation-principal-permission-scope.js';
+import {
+  existingContentActions,
+  selectMainserverActionAccessScopePermissions,
+} from './mutation-principal-permission-scope.js';
 
 const loadMutationPermissions = async (actor: MainserverMutationActor) =>
   resolveEffectivePermissions({
@@ -278,21 +280,8 @@ export const authorizeMainserverExistingContent = async (input: {
     );
   }
   const dataProviderId = input.item?.dataProvider?.id?.trim() ?? '';
-  const declared = resolveContentRecordActions(input.contentType);
-  const transfer = input.action === 'content.transferOwnership';
-  if (
-    !declared ||
-    (transfer && !declared.requiredUpdateAction) ||
-    (input.action.endsWith('.update') && input.action !== declared.requiredUpdateAction) ||
-    (input.action.endsWith('.delete') && input.action !== declared.requiredDeleteAction)
-  ) {
-    return errorJson(403, 'forbidden', 'Die Inhaltsaktion ist nicht verfügbar.');
-  }
-  const prerequisites = [declared.requiredReadAction];
-  if (transfer && declared.requiredUpdateAction) prerequisites.push(declared.requiredUpdateAction);
-  const actions = [
-    ...new Set([...prerequisites, input.action, ...(input.additionalActions ?? [])]),
-  ];
+  const actions = existingContentActions(input.contentType, input.action, input.additionalActions);
+  if (!actions) return errorJson(403, 'forbidden', 'Die Inhaltsaktion ist nicht verfügbar.');
   const authorization = await evaluateProviderActions({
     actor: input.actor,
     actions,

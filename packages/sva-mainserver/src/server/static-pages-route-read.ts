@@ -36,14 +36,20 @@ const listTargets = (request: Request, instanceId: string, ownership: StaticPage
 async function readStaticPageCatalogs(connection: Connection, exact: boolean) {
   const sources: readonly Connection[] =
     exact && connection.activeOrganizationId
-      ? resolveMainserverEditorialPrincipals(connection.activeOrganizationId).map((actingPrincipalType) => ({
-          ...connection, actingPrincipalType, editorialRead: true as const,
-        }))
+      ? resolveMainserverEditorialPrincipals(connection.activeOrganizationId).map(
+          (actingPrincipalType) => ({
+            ...connection,
+            actingPrincipalType,
+            editorialRead: true as const,
+          })
+        )
       : [connection];
   const catalogs = await Promise.allSettled(
     sources.map(async (source) => ({ source, pages: await listSvaMainserverStaticPages(source) }))
   );
-  const available = catalogs.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  const available = catalogs.flatMap((result) =>
+    result.status === 'fulfilled' ? [result.value] : []
+  );
   const pages = [
     ...new Map(
       available.flatMap(({ pages }) => pages.map((page) => [page.id, page] as const))
@@ -75,6 +81,43 @@ async function readStaticPageEntry(
   });
 }
 
+const readVariantAccess = (
+  ctx: AuthenticatedRequestContext,
+  family: Awaited<ReturnType<typeof listSvaMainserverStaticPages>>,
+  ownership: StaticPageOwnership
+) =>
+  Promise.all(
+    family.map(async (item) => ({
+      item,
+      readable: (
+        await authorizeStaticPage(
+          ctx,
+          'read',
+          item.id,
+          exactStaticPageOwnership(ownership, item.id)
+        )
+      ).ok,
+      canDelete: (
+        await authorizeStaticPage(
+          ctx,
+          'delete',
+          item.id,
+          exactStaticPageOwnership(ownership, item.id)
+        )
+      ).ok,
+    }))
+  );
+
+const transferDenial = (
+  complete: boolean,
+  transfer: Awaited<ReturnType<typeof authorizeStaticPage>>,
+  familyCanUpdate: boolean
+) => {
+  if (!complete) return new Response(null, { status: 409 });
+  if (!transfer.ok) return new Response(null, { status: transfer.status });
+  return familyCanUpdate ? null : new Response(null, { status: 403 });
+};
+
 export async function readStaticPages(
   request: Request,
   ctx: AuthenticatedRequestContext,
@@ -100,38 +143,20 @@ export async function readStaticPages(
   const familyOwnership = completeStaticPageOwnership(family, ownership);
   const transfer = await authorizeStaticPage(ctx, 'transfer', ownership?.id ?? id, familyOwnership);
   const familyCanUpdate = await canUpdateFamily(ctx, family, ownership);
-  const complete = hasTransferVariants(family.map(({ id }) => id), id, ownership);
+  const complete = hasTransferVariants(
+    family.map(({ id }) => id),
+    id,
+    ownership
+  );
   if (subroute === 'targets') {
-    if (!complete) return new Response(null, { status: 409 });
-    if (!familyCanUpdate) return new Response(null, { status: 403 });
-    return transfer.ok
-      ? json(await listTargets(request, connection.instanceId, ownership))
-      : new Response(null, { status: transfer.status });
+    const denial = transferDenial(complete, transfer, familyCanUpdate);
+    if (denial) return denial;
+    return json(await listTargets(request, connection.instanceId, ownership));
   }
   const [update, create, variants] = await Promise.all([
     authorizeStaticPage(ctx, 'update', id, exactStaticPageOwnership(ownership, id)),
     authorizeStaticPage(ctx, 'create'),
-    Promise.all(
-      family.map(async (item) => ({
-        item,
-        readable: (
-          await authorizeStaticPage(
-            ctx,
-            'read',
-            item.id,
-            exactStaticPageOwnership(ownership, item.id)
-          )
-        ).ok,
-        canDelete: (
-          await authorizeStaticPage(
-            ctx,
-            'delete',
-            item.id,
-            exactStaticPageOwnership(ownership, item.id)
-          )
-        ).ok,
-      }))
-    ),
+    readVariantAccess(ctx, family, ownership),
   ]);
   return json({
     ...entry,

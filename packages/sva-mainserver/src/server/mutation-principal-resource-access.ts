@@ -276,3 +276,29 @@ export const filterMainserverItemsByResourceAccess = async <TItem extends Access
     decisions.every((checkDecisions) => checkDecisions[index]?.allowed === true)
   );
 };
+
+/** Collection preflight defers ownership to the same principal that loaded the page. */
+export const readScopedMainserverPage = async <T extends { data: readonly AccessCheckedItem[] }>(
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0],
+  contentType: string,
+  action: string,
+  load: (actor: MainserverMutationActor) => Promise<T>
+): Promise<T | Response> => {
+  const request = input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
+    ? input.request
+    : withEditorialSource(
+        input.request,
+        input.authorizedActor.activeOrganizationId ? 'organization' : 'user'
+      );
+  const actor = await resolveMainserverResourceActorOrResponse({ ...input, request });
+  if (!actor) return errorJson(403, 'forbidden', 'forbidden');
+  if (actor instanceof Response) return actor;
+  const page = await load(actor);
+  const data = await filterMainserverItemsByResourceAccess({
+    actor,
+    contentType,
+    actions: [action],
+    items: page.data,
+  });
+  return { ...page, data };
+};

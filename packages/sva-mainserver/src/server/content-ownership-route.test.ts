@@ -977,40 +977,44 @@ describe('Mainserver content ownership route', () => {
   });
 
   it.each([
+    ['content_transfer_identity_conflict', 409, 'provider_write_rejected'],
     ['content_transfer_provider_rejected', 409, 'provider_write_rejected'],
     ['content_transfer_write_unavailable', 503, 'provider_write_not_sent'],
-  ] as const)('finalizes %s without reading the target', async (code, statusCode, completedStep) => {
-    state.transfer.mockRejectedValueOnce(
-      new SvaMainserverError({
-        code,
-        message: 'Transfer konnte nicht ausgeführt werden.',
-        statusCode,
-      })
-    );
+  ] as const)(
+    'finalizes %s without reading the target',
+    async (code, statusCode, completedStep) => {
+      state.transfer.mockRejectedValueOnce(
+        new SvaMainserverError({
+          code,
+          message: 'Transfer konnte nicht ausgeführt werden.',
+          statusCode,
+        })
+      );
 
-    const response = await dispatchSvaMainserverContentOwnershipRequest(
-      new Request(
-        'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/transfer',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ targetPrincipal: target.principal }),
-        }
-      )
-    );
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(
+          'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/transfer',
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ targetPrincipal: target.principal }),
+          }
+        )
+      );
 
-    expect(response?.status).toBe(statusCode);
-    expect(state.getNews).not.toHaveBeenCalledWith(
-      expect.objectContaining({ activeOrganizationId: target.connection.activeOrganizationId })
-    );
-    expect(state.finalize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        providerOutcome: 'failed',
-        reconciliationStatus: 'complete',
-        completedSteps: [completedStep],
-      })
-    );
-  });
+      expect(response?.status).toBe(statusCode);
+      expect(state.getNews).not.toHaveBeenCalledWith(
+        expect.objectContaining({ activeOrganizationId: target.connection.activeOrganizationId })
+      );
+      expect(state.finalize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          providerOutcome: 'failed',
+          reconciliationStatus: 'complete',
+          completedSteps: [completedStep],
+        })
+      );
+    }
+  );
 
   it('distinguishes failed source enrichment in the transfer audit', async () => {
     state.resolveSource.mockRejectedValueOnce(new Error('database unavailable'));

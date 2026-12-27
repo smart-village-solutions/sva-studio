@@ -26,6 +26,7 @@ export type EventsDetailPageViewProps = Readonly<{
   contentId?: string;
   formId: string;
   canSave: boolean;
+  readOnly: boolean;
   saveFeedback: ReturnType<typeof useStudioSaveFeedback>;
   mediaSavePhaseKey: string | null;
   accessCapabilities: ReturnType<typeof resolveStandardContentAccessCapabilities>;
@@ -129,8 +130,14 @@ export function EventsDetailPageView(props: EventsDetailPageViewProps) {
     <FormProvider {...methods}>
       <StudioDetailPageTemplate
         stickyActions={mode === 'create'}
-        title={mode === 'create' ? pt('detail.createTitle') : pt('detail.editTitle')}
-        description={mode === 'edit' ? pt('detail.editDescription') : undefined}
+        title={
+          mode === 'create'
+            ? pt('detail.createTitle')
+            : props.readOnly
+              ? pt('detail.readTitle')
+              : pt('detail.editTitle')
+        }
+        description={mode === 'edit' && !props.readOnly ? pt('detail.editDescription') : undefined}
         primaryAction={canSave ? <EventsDetailSaveAction {...props} /> : undefined}
         actions={<EventsDetailNavigationActions {...props} />}
       >

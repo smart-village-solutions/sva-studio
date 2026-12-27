@@ -353,6 +353,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -462,6 +463,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -692,6 +694,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -716,6 +719,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -786,15 +790,16 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
     };
-    const Harness = ({ enabled }: { enabled: boolean }) => {
+    const Harness = ({ enabled, canDelete = true }: { enabled: boolean; canDelete?: boolean }) => {
       const [isLoading, setIsLoading] = React.useState(false);
       useContentsMock.mockReturnValue(
         createContentsApiResult({
-          contents: isLoading ? [] : [content],
+          contents: isLoading ? [] : [{ ...content, access: { ...content.access, canDelete } }],
           pagination: { page: 1, pageSize: 25, total: 1 },
           isLoading,
           refetch,
@@ -819,6 +824,12 @@ describe('ContentListPage', () => {
       (screen.getAllByRole('button', { name: 'Löschen' })[0] as HTMLButtonElement).disabled
     ).toBe(true);
     expect(screen.queryByRole('button', { name: /Status von Beteiligung ändern/ })).toBeNull();
+
+    view.rerender(<Harness enabled canDelete={false} />);
+    const denied = screen.getAllByRole('button', { name: 'Löschen' })[0];
+    expect(denied?.matches(':disabled')).toBe(true);
+    denied?.click();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
 
     view.rerender(<Harness enabled />);
     expect(
@@ -866,6 +877,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -921,6 +933,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -965,6 +978,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -1004,6 +1018,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -1347,6 +1362,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: [],
               sourceKinds: ['direct_role'],
             },
@@ -1855,6 +1871,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -1894,6 +1911,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -2052,6 +2070,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -2208,6 +2227,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: false,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -2379,6 +2399,7 @@ describe('ContentListPage', () => {
       canRead: true,
       canCreate: true,
       canUpdate: true,
+      canDelete: true,
       organizationIds: [],
       sourceKinds: [],
     },

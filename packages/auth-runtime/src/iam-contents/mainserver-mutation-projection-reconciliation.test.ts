@@ -150,6 +150,7 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
           sourceEntityId: 'event-personal-1',
           contentType: 'events.event-record',
           organizationId: '33333333-3333-4333-8333-333333333333',
+          ownerUserId: '22222222-2222-4222-8222-222222222222',
           title: 'Persönlicher Termin',
           payload: {},
           status: 'draft',
@@ -165,7 +166,11 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         actorAccountId: '22222222-2222-4222-8222-222222222222',
         authorDisplayMode: 'user',
         authorDisplayName: 'Redaktion',
+        confirmedExternalOwner: { type: 'account', id: '22222222-2222-4222-8222-222222222222' },
       })
+    );
+    expect(state.recordSuccessfulExternalContentMutation.mock.calls[0]?.[0]).not.toHaveProperty(
+      'organizationId'
     );
   });
 

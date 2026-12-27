@@ -94,7 +94,7 @@ RETURNING id;
           : input.organizationId
             ? null
             : input.actorAccountId,
-      input.organizationId ?? null,
+      input.externalOwnershipUnassigned ? null : (input.organizationId ?? null),
       input.title,
       input.publishedAt ?? null,
       input.publishFrom ?? null,

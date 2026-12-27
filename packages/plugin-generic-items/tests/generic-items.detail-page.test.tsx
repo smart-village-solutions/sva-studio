@@ -131,6 +131,7 @@ describe('GenericItemsDetailPage', () => {
       isResolved: true,
       assignedModules: ['generic-items'],
       permissionActions: [
+        'categories.read',
         'generic-items.read',
         'generic-items.create',
         'generic-items.update',

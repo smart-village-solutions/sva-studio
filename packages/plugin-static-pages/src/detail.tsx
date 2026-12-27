@@ -195,7 +195,9 @@ function DetailTabs({
           icon: 'content',
           label: pt('tab.content'),
           title: pt('tab.content'),
-          description: pt('tab.contentDescription'),
+          description: page.canUpdate
+            ? pt('tab.contentDescription')
+            : pt('tab.readOnlyDescription'),
           panel: <DetailContent page={page} variants={variants} actions={actions} pt={pt} />,
         },
         {

@@ -175,6 +175,7 @@ export const contentENResources = {
     contextUnavailable:
       'The author context could not be determined unambiguously. Write actions remain blocked.',
     resourceLoading: 'The resource principal is loading. Write actions are temporarily blocked.',
+    resourceDenied: 'You do not have permission to read this content.',
     resourceUnavailable:
       'The resource principal could not be determined unambiguously. Write actions remain blocked.',
     mainserverNotReady:
@@ -220,6 +221,8 @@ export const contentENResources = {
     credentialsMissing: 'No usable credentials are configured for the selected target owner.',
     targetVerificationFailed: 'The target owner DataProvider assignment could not be confirmed.',
     unsupported: 'This content type does not support ownership transfer.',
+    checking: 'Checking transfer permission.',
+    checkFailed: 'Could not check transfer permission.',
     providerRejected: 'The Mainserver rejected the transfer.',
     reconciliationRequired:
       'The transfer result is ambiguous. Do not retry and have the operation reviewed.',

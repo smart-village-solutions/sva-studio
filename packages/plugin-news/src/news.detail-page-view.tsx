@@ -140,7 +140,9 @@ const createNewsDetailPageActions = ({
   actions: (
     <div className="flex flex-wrap gap-3">
       <Button asChild variant="secondary">
-        <Link to="/admin/content">{pt('actions.back')}</Link>
+        <Link to="/admin/content" search={{ type: 'news.article' }}>
+          {pt('actions.back')}
+        </Link>
       </Button>
       {mode === 'edit' && accessCapabilities.canDelete ? (
         <Button

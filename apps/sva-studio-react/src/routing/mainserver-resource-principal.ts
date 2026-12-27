@@ -27,7 +27,7 @@ export const readStringParam = (value: unknown, fallback = ''): string => {
 
 export type MainserverResourcePrincipalResolution =
   | Readonly<{ kind: 'loading' }>
-  | Readonly<{ kind: 'error' }>
+  | Readonly<{ kind: 'error'; denied?: boolean }>
   | Readonly<{
       kind: 'ready';
       control: MainserverPrincipalControlModel;
@@ -64,6 +64,8 @@ export const resolveContentOwnershipSupport = (
 
 export const resolveOwnershipTransferError = (error: unknown): string => {
   if (!(error instanceof MainserverApiError)) return t('content.ownership.error');
+  if (error.code === 'content_transfer_identity_conflict')
+    return t('content.batch.identityConflict');
   const key =
     error.code === 'content_transfer_permission_missing'
       ? 'permissionMissing'
@@ -326,9 +328,12 @@ export const useMainserverResourcePrincipalControl = (
           },
         });
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (active) {
-          setResolution({ kind: 'error' });
+          const denied =
+            (cause instanceof IamHttpError && cause.status === 403) ||
+            (cause instanceof MainserverApiError && ['forbidden', 'http_403'].includes(cause.code));
+          setResolution({ kind: 'error', denied });
         }
       });
 

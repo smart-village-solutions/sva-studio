@@ -95,7 +95,9 @@ export const NewsDetailSaveStatus = (props: NewsDetailSaveStatusProps) => {
           description={pt('messages.deleteNavigationError')}
           actions={
             <Button asChild size="sm" variant="secondary">
-              <Link to="/admin/content">{pt('actions.back')}</Link>
+              <Link to="/admin/content" search={{ type: 'news.article' }}>
+                {pt('actions.back')}
+              </Link>
             </Button>
           }
         />

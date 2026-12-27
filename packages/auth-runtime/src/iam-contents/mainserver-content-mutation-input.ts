@@ -23,16 +23,29 @@ export const buildMainserverContentMutation = ({
   readonly row: Pick<
     SuccessfulExternalContentMutation,
     'organizationId' | 'title' | 'payload' | 'status' | 'publishedAt' | 'authorDisplayMode'
-  > & { readonly author: string };
+  > & {
+    readonly author: string;
+    readonly ownerUserId?: string;
+    readonly ownerOrganizationId?: string;
+  };
 }): SuccessfulExternalContentMutation => {
   const ownerOnly = Boolean(ownershipPrincipal && preserveExistingContentState);
   const isPersonalAuthor = actingPrincipalType === 'user' || (!ownerOnly && !row.organizationId);
+  // Only an explicit transfer may change an existing owner. These fields are insert-only.
+  const personal = row.ownerUserId && !row.ownerOrganizationId ? row.ownerUserId : undefined;
+  const team = row.ownerOrganizationId && !row.ownerUserId ? row.ownerOrganizationId : undefined;
   return {
     ...mutation,
     sourceSystem: 'mainserver',
     ...(ownershipPrincipal ? { ownershipPrincipal } : {}),
     ...(preserveExistingContentState ? { preserveExistingContentState: true } : {}),
-    ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+    ...(ownershipPrincipal
+      ? {}
+      : personal
+        ? { confirmedExternalOwner: { type: 'account' as const, id: personal } }
+        : team
+          ? { organizationId: team }
+          : { organizationId: row.organizationId, externalOwnershipUnassigned: true }),
     title: row.title,
     payload: row.payload,
     status: row.status,

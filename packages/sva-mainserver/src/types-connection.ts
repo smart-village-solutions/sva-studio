@@ -2,6 +2,7 @@ export type SvaMainserverProviderKey = 'sva_mainserver';
 export type SvaMainserverVerificationStatus = 'ok' | 'error' | 'disabled';
 
 export type SvaMainserverErrorCode =
+  | 'content_transfer_identity_conflict'
   | 'content_transfer_provider_rejected'
   | 'content_transfer_write_unavailable'
   | 'config_not_found'

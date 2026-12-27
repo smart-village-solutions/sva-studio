@@ -72,7 +72,9 @@ function EditorActions({ view }: { view: EditorViewProps }) {
   return (
     <div className="flex gap-2">
       <Button asChild variant="secondary">
-        <Link to="/admin/content">{pt('actions.back')}</Link>
+        <Link to="/admin/content" search={{ type: 'cockpit-cards.cockpit-card' }}>
+          {pt('actions.back')}
+        </Link>
       </Button>
       {mode === 'edit' && contentId && canDelete ? (
         <Button

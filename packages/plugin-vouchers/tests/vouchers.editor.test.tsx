@@ -1,4 +1,5 @@
 import React from 'react';
+import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -156,6 +157,27 @@ const edit = async () => {
   fireEvent.change(title, { target: { value: 'Neu' } });
 };
 describe('voucher editor', () => {
+  it('only warns about edits after loading the saved voucher', async () => {
+    const checks = new Set<() => boolean>();
+    render(
+      <StudioEditorLeaveGuardProvider
+        register={(check) => {
+          checks.add(check);
+          return () => {
+            checks.delete(check);
+          };
+        }}
+      >
+        <VoucherEditor id="2" />
+      </StudioEditorLeaveGuardProvider>
+    );
+    const isDirty = () => [...checks].some((check) => check());
+    expect(isDirty()).toBe(false);
+    const title = await screen.findByLabelText(labels.fields.title);
+    expect(isDirty()).toBe(false);
+    fireEvent.change(title, { target: { value: 'Neu' } });
+    expect(isDirty()).toBe(true);
+  });
   it('opens, searches and changes multiple categories while retaining existing assignments', async () => {
     state.get.mockResolvedValue({
       data: { ...record, categories: [{ name: 'Bestandskategorie' }] },

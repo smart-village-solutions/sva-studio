@@ -130,10 +130,13 @@ export function GenericItemsDetailPage({
   const canSelectMedia = mediaCapabilities.canSelect;
   const canUploadMedia = mediaCapabilities.canUpload;
   const canUpdateMedia = mediaCapabilities.canEditAssetMetadata;
-  const { mediaAssets, refreshMediaAssets, libraryStatus } = useGenericItemsMediaAssets();
+  const { mediaAssets, refreshMediaAssets, libraryStatus } = useGenericItemsMediaAssets(
+    sessionAccess.permissionActions.includes('media.read')
+  );
   const { categoryOptions, categoryOptionsError, categoryOptionsLoading } =
-    useGenericItemsCategoryOptions(pt);
+    useGenericItemsCategoryOptions(pt, sessionAccess.permissionActions.includes('categories.read'));
   const handleLoadedItem = useGenericItemsLoadedMedia({
+    canReadReferences: sessionAccess.permissionActions.includes('media.reference.manage'),
     contentId,
     setLoadedItem,
     setMediaUsages,

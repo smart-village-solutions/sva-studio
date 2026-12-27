@@ -219,6 +219,10 @@ const loadResourceDetail = async (
   }
 };
 
+const isResourceAccessDenied = (cause: unknown) =>
+  (cause instanceof IamHttpError && cause.status === 403) ||
+  (cause instanceof MainserverApiError && ['forbidden', 'http_403'].includes(cause.code));
+
 const isPrincipal = (value: unknown): value is MainserverActingPrincipalType =>
   value === 'user' || value === 'organization';
 
@@ -330,10 +334,7 @@ export const useMainserverResourcePrincipalControl = (
       })
       .catch((cause: unknown) => {
         if (active) {
-          const denied =
-            (cause instanceof IamHttpError && cause.status === 403) ||
-            (cause instanceof MainserverApiError && ['forbidden', 'http_403'].includes(cause.code));
-          setResolution({ kind: 'error', denied });
+          setResolution({ kind: 'error', denied: isResourceAccessDenied(cause) });
         }
       });
 

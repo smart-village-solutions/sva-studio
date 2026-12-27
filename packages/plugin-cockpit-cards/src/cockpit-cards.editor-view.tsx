@@ -20,6 +20,7 @@ import { Link } from '@tanstack/react-router';
 import type * as React from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
+import { COCKPIT_CARD_CONTENT_TYPE } from './cockpit-cards.constants.js';
 import { CockpitCardMediaOverlay } from './cockpit-cards.editor-media-overlay.js';
 import type { useCockpitCardMedia } from './cockpit-cards.editor-media.js';
 import type { CockpitCardFormValues } from './cockpit-cards.types.js';
@@ -59,20 +60,11 @@ export type EditorViewProps = Readonly<{
 }>;
 
 function EditorActions({ view }: { view: EditorViewProps }) {
-  const {
-    pt,
-    mode,
-    contentId,
-    canDelete,
-    deletePending,
-    form,
-    setDeleteError,
-    setDeleteDialogOpen,
-  } = view;
+  const { pt, mode, contentId, canDelete, deletePending, form } = view;
   return (
     <div className="flex gap-2">
       <Button asChild variant="secondary">
-        <Link to="/admin/content" search={{ type: 'cockpit-cards.cockpit-card' }}>
+        <Link to="/admin/content" search={{ type: COCKPIT_CARD_CONTENT_TYPE }}>
           {pt('actions.back')}
         </Link>
       </Button>
@@ -82,8 +74,8 @@ function EditorActions({ view }: { view: EditorViewProps }) {
           variant="destructive"
           disabled={deletePending || form.formState.isSubmitting}
           onClick={() => {
-            setDeleteError(null);
-            setDeleteDialogOpen(true);
+            view.setDeleteError(null);
+            view.setDeleteDialogOpen(true);
           }}
         >
           {pt('actions.delete')}

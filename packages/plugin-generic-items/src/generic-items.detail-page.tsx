@@ -127,9 +127,6 @@ export function GenericItemsDetailPage({
       }),
     [canSave, sessionAccess.permissionActions]
   );
-  const canSelectMedia = mediaCapabilities.canSelect;
-  const canUploadMedia = mediaCapabilities.canUpload;
-  const canUpdateMedia = mediaCapabilities.canEditAssetMetadata;
   const { mediaAssets, refreshMediaAssets, libraryStatus } = useGenericItemsMediaAssets(
     sessionAccess.permissionActions.includes('media.read')
   );
@@ -223,9 +220,9 @@ export function GenericItemsDetailPage({
     hasUnsavedAfterCreate:
       (methods.formState.isDirty || mediaDirty) && !mediaReferenceSync.hasPendingRetry,
     accessCapabilities,
-    canSelectMedia,
-    canUploadMedia,
-    canUpdateMedia,
+    canSelectMedia: mediaCapabilities.canSelect,
+    canUploadMedia: mediaCapabilities.canUpload,
+    canUpdateMedia: mediaCapabilities.canEditAssetMetadata,
     mediaAssets,
     libraryStatus,
     isAssetSelectable,

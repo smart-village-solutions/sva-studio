@@ -31,6 +31,26 @@ const confirmedOwnerName = (
   provider: Readonly<{ id?: string; name?: string }> | null | undefined
 ) => provider?.name?.trim() || provider?.id?.trim();
 
+const resolveTransferLabels = (
+  transferAuthorized: boolean | 'loading' | 'error',
+  mutationCapabilities: ReturnType<typeof useMainserverMutationCapabilities>,
+  supported: boolean
+) => {
+  const labels = ownershipPanelLabels();
+  const transferHint =
+    transferAuthorized === 'error' || mutationCapabilities.error
+      ? t('content.ownership.checkFailed')
+      : transferAuthorized === 'loading' || mutationCapabilities.isLoading
+        ? t('content.ownership.checking')
+        : undefined;
+  if (!transferHint) return labels;
+  return {
+    ...labels,
+    transferForbidden: transferHint,
+    transferUnavailable: supported ? transferHint : labels.transferUnavailable,
+  };
+};
+
 export const MainserverResourcePrincipalBoundary = ({
   children,
   contentType,
@@ -146,13 +166,6 @@ export const MainserverResourcePrincipalBoundary = ({
     ) : null;
   if (!ready) return unavailable;
 
-  const labels = ownershipPanelLabels();
-  const transferHint =
-    transferAuthorized === 'error' || mutationCapabilities.error
-      ? t('content.ownership.checkFailed')
-      : transferAuthorized === 'loading' || mutationCapabilities.isLoading
-        ? t('content.ownership.checking')
-        : undefined;
   const panel = (
     <ContentOwnershipPanel
       currentOwner={
@@ -166,17 +179,11 @@ export const MainserverResourcePrincipalBoundary = ({
       }
       supported={ownershipSupport.transfer && transferCapabilityConfirmed}
       canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized === true}
-      labels={
-        transferHint
-          ? {
-              ...labels,
-              transferForbidden: transferHint,
-              transferUnavailable: ownershipSupport.transfer
-                ? transferHint
-                : labels.transferUnavailable,
-            }
-          : labels
-      }
+      labels={resolveTransferLabels(
+        transferAuthorized,
+        mutationCapabilities,
+        ownershipSupport.transfer
+      )}
       loadTargets={loadOwnershipTargets}
       resolveTransferError={resolveOwnershipTransferError}
       onTransfer={async (target) => {

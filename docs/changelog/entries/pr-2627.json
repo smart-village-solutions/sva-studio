@@ -1,0 +1,34 @@
+{
+  "prNumber": 2627,
+  "body": "Studio berücksichtigt bei neuen Inhalten den bestätigten Inhaber und zeigt Löschaktionen passend zu den Rechten je Eintrag an. Bei Übertragungen erkennen Sie, welche Einträge wegen eines Identitätskonflikts beim bisherigen Inhaber geblieben sind.",
+  "plugins": {
+    "cockpit-cards": {
+      "version": "0.0.5",
+      "body": "Der Zurück-Link führt direkt zur Inhaltsliste der Cockpit-Karten."
+    },
+    "events": {
+      "version": "0.0.5",
+      "body": "Mit Leserechten können Sie die Termine einer Veranstaltung ansehen. Die Datumsfelder bleiben dabei schreibgeschützt."
+    },
+    "faq": {
+      "version": "0.0.7",
+      "body": "Aus dem FAQ-Editor gelangen Sie zurück zur gefilterten FAQ-Liste."
+    },
+    "generic-items": {
+      "version": "0.0.6",
+      "body": "Der Editor lädt Medien und Kategorien nur mit den jeweils erforderlichen Rechten."
+    },
+    "news": {
+      "version": "0.0.4",
+      "body": "Neue Nachrichten erhalten eine eigene Kennung, wenn keine vorgegeben ist. So bleiben auch gleichnamige Entwürfe unterscheidbar. Der Zurück-Link führt zur Nachrichtenliste."
+    },
+    "static-pages": {
+      "version": "0.0.10",
+      "body": "Bei schreibgeschützten Varianten weist Studio auf das fehlende Bearbeitungsrecht hin."
+    },
+    "vouchers": {
+      "version": "0.0.6",
+      "body": "Bei bestehenden Gutscheinen erkennt Studio anhand des gespeicherten Entwurfs, ob noch Änderungen offen sind."
+    }
+  }
+}

@@ -215,6 +215,11 @@ const loadResourceDetail = async (
   }
 };
 
+const resolveControlLabel = (control?: MainserverPrincipalControlModel) =>
+  control?.kind === 'fixed'
+    ? control.label
+    : control?.options.find((option) => option.value === control.value)?.label;
+
 export const useMainserverResourcePrincipalControl = (
   contentType: string
 ): MainserverResourcePrincipalResolution => {
@@ -225,10 +230,7 @@ export const useMainserverResourcePrincipalControl = (
   const editorControl =
     editorPrincipalResolution.kind === 'ready' ? editorPrincipalResolution.control : undefined;
   const editorPrincipal = editorControl?.value;
-  const editorPrincipalLabel =
-    editorControl?.kind === 'fixed'
-      ? editorControl.label
-      : editorControl?.options.find((option) => option.value === editorPrincipal)?.label;
+  const editorPrincipalLabel = resolveControlLabel(editorControl);
   const [preferredOption, alternateOption] = resolveUnprojectedReadOptions(
     editorControl,
     requestedPrincipal

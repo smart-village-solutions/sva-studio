@@ -50,16 +50,20 @@ const withEditorialSource = (original: Request, source: 'organization' | 'user')
   return new Request(original.url, { method: original.method, headers, signal: original.signal });
 };
 
+const failurePriority = (status: number) => {
+  if (status >= 500) return 3;
+  if (status === 404) return 0;
+  if (status === 403) return 1;
+  return 2;
+};
+
 const readFromEditorialSources = async (
   original: Request,
   sources: readonly ('organization' | 'user' | undefined)[],
   read: (request: Request) => Promise<Response | undefined>
 ): Promise<Response | undefined> => {
   let readable: ReadableDetail | undefined;
-  let temporaryFailure: Response | undefined;
-  let unavailable: Response | undefined;
-  let denied: Response | undefined;
-  let missing: Response | undefined;
+  let failure: Response | undefined;
   for (const source of sources) {
     const evidence: EditorialReadEvidence = {};
     const request = source ? withEditorialSource(original, source) : original;
@@ -78,12 +82,11 @@ const readFromEditorialSources = async (
       continue;
     }
     if (response.ok || sources.length === 1) return response;
-    if (response.status >= 500) temporaryFailure ??= response;
-    else if (response.status === 403) denied ??= response;
-    else if (response.status === 404) missing ??= response;
-    else unavailable ??= response;
+    if (!failure || failurePriority(response.status) > failurePriority(failure.status)) {
+      failure = response;
+    }
   }
-  return readable?.response ?? temporaryFailure ?? unavailable ?? denied ?? missing;
+  return readable?.response ?? failure;
 };
 
 export const readMainserverResourceFromEditorialSources = (

@@ -120,8 +120,7 @@ export const getSvaMainserverTour: ReturnType<typeof createTourReads>['detail'] 
 type TourWriteOperation =
   { kind: 'update' | 'visibility' | 'delete' | 'deletion-impact'; id: string } | { kind: 'create' };
 
-type TourOperation =
-  { kind: 'editor' | 'detail'; id: string } | TourWriteOperation;
+type TourOperation = { kind: 'editor' | 'detail'; id: string } | TourWriteOperation;
 
 const unsupportedMethod = () =>
   errorJson(405, 'method_not_allowed', 'Diese Methode wird für Touren nicht unterstützt.');
@@ -181,53 +180,38 @@ const dispatchTourOperation = async (
     case 'create':
       return writeTour(request, ctx, authorizedActor, route);
     default: {
-      const defaultActor = {
-        ...authorizedActor,
-        actingPrincipalType: authorizedActor.activeOrganizationId ? 'organization' : 'user',
-      } as const;
-      if (readMainserverScopeResolverMode() === 'automatic') {
-        const sources = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-          ? [undefined]
-          : resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId);
-        const response = await readMainserverResourceFromEditorialSources(
-          { request, ctx, authorizedActor },
-          sources,
-          async (actor) => {
-            try {
-              const tour = await getSvaMainserverTour(actor, route.id);
-              if (!tour) return errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
-              const access = await resolveMainserverResourceAccess({
-                actor,
-                contentType,
-                item: { id: tour.id, dataProvider: { id: tour.dataProvider?.id } },
-                actions: ['tours.read'],
-                forceExactScopeActions: ['tours.read'],
-                requiredAction: 'tours.read',
-              });
-              return access['tours.read']
-                ? withMainserverContextBinding(json({ data: tour }), ctx)
-                : errorJson(403, 'forbidden', 'Für diese Tour fehlt das Leserecht.');
-            } catch (error) {
-              return toMainserverErrorResponse(error, 'Die Tourenanfrage konnte nicht verarbeitet werden.');
-            }
+      const sources =
+        !request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER) &&
+        readMainserverScopeResolverMode() === 'automatic'
+          ? resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId)
+          : [undefined];
+      const response = await readMainserverResourceFromEditorialSources(
+        { request, ctx, authorizedActor, useDefaultReadPrincipal: true },
+        sources,
+        async (actor) => {
+          try {
+            const tour = await getSvaMainserverTour(actor, route.id);
+            if (!tour) return errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
+            const access = await resolveMainserverResourceAccess({
+              actor,
+              contentType,
+              item: { id: tour.id, dataProvider: { id: tour.dataProvider?.id } },
+              actions: ['tours.read'],
+              forceExactScopeActions: ['tours.read'],
+              requiredAction: 'tours.read',
+            });
+            return access['tours.read']
+              ? withMainserverContextBinding(json({ data: tour }), ctx)
+              : errorJson(403, 'forbidden', 'Für diese Tour fehlt das Leserecht.');
+          } catch (error) {
+            return toMainserverErrorResponse(
+              error,
+              'Die Tourenanfrage konnte nicht verarbeitet werden.'
+            );
           }
-        );
-        return response ?? errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
-      }
-      const actor = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-        ? await resolveMainserverResourceActor({
-            request,
-            ctx,
-            authorizedActor,
-            existingContent: true,
-          })
-        : defaultActor;
-      if (!actor)
-        return errorJson(403, 'forbidden', 'Die Tour ist im gewählten Kontext nicht lesbar.');
-      const tour = await getSvaMainserverTour(actor, route.id);
-      return tour
-        ? withMainserverContextBinding(json({ data: tour }), ctx)
-        : errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
+        }
+      );
+      return response ?? errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
     }
   }
 };
@@ -257,8 +241,7 @@ export const dispatchSvaMainserverToursRequest = async (
           contentType,
           ...(scopedMutation && 'id' in route ? { contentId: route.id } : {}),
         },
-        ...(scopedMutation ||
-        (route.kind === 'detail' && readMainserverScopeResolverMode() === 'automatic')
+        ...(scopedMutation || route.kind === 'detail'
           ? { credentialVisibleCompatibility: true }
           : {}),
       });

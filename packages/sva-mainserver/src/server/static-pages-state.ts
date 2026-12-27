@@ -14,6 +14,12 @@ export type StaticPageOwnership = Awaited<ReturnType<typeof loadStaticPageOwners
 export const exactStaticPageOwnership = (ownership: StaticPageOwnership, id: string) =>
   ownership?.variantIds.includes(id) ? ownership : undefined;
 
+export const hasTransferVariants = (
+  variantIds: readonly string[],
+  currentId: string,
+  ownership: StaticPageOwnership
+) => variantIds.includes(currentId) && !ownership?.variantIds.some((id) => !variantIds.includes(id));
+
 export const completeStaticPageOwnership = (
   family: readonly { id: string }[],
   ownership: StaticPageOwnership

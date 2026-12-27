@@ -1,4 +1,5 @@
 import {
+  resolveContentRecordActions,
   readConfiguredPluginTenantAccess,
   resolveActorInfo,
   type AuthenticatedRequestContext,
@@ -163,14 +164,35 @@ export const loadOwnershipItem = async (
   }
 };
 
+export const canTransferOwnershipRecord = async (
+  route: SupportedContentOwnershipRouteMatch,
+  actor: MainserverMutationActor,
+  current: NonNullable<Awaited<ReturnType<typeof loadOwnershipItem>>>,
+  resolved: boolean
+): Promise<boolean> => {
+  const declared = resolveContentRecordActions(route.contentType);
+  if (!declared?.requiredUpdateAction) return false;
+  const actions = [declared.requiredUpdateAction, 'content.transferOwnership'];
+  if (!resolved) actions.unshift(declared.requiredReadAction);
+  const access = await resolveMainserverResourceAccess({
+    actor,
+    actions,
+    contentType: route.contentType,
+    contentId: route.contentId,
+    item: current,
+    forceExactScopeActions: actions,
+    ...(resolved ? {} : { requireAllScopeActions: actions }),
+  });
+  return actions.every((action) => access[action]);
+};
+
 export const canReadOwnershipRecord = async (
   route: SupportedContentOwnershipRouteMatch,
   actor: MainserverMutationActor,
   item: NonNullable<Awaited<ReturnType<typeof loadOwnershipItem>>>
 ): Promise<boolean> => {
-  const moduleId = ownershipModule(route.contentType);
-  if (!moduleId) return true;
-  const action = `${moduleId}.read`;
+  const action = resolveContentRecordActions(route.contentType)?.requiredReadAction;
+  if (!action) return false;
   const access = await resolveMainserverResourceAccess({
     actor,
     actions: [action],

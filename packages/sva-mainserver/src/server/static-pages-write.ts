@@ -50,7 +50,11 @@ export const canUpdateFamily = async (
 ) =>
   (
     await Promise.all(
-      family.map(({ id }) => authorizeStaticPage(ctx, 'update', id, exactStaticPageOwnership(ownership, id)))
+      family.map(async ({ id }) => {
+        const current = exactStaticPageOwnership(ownership, id);
+        const read = await authorizeStaticPage(ctx, 'read', id, current);
+        return read.ok ? authorizeStaticPage(ctx, 'update', id, current) : read;
+      })
     )
   ).every(({ ok }) => ok);
 

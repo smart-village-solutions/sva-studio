@@ -224,7 +224,7 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
       exact: true,
       contentType: definition.contentType,
       activePathPrefixes: [
-        resolveContentRoutePrefix(definition.createPath),
+        ...(definition.createPath ? [resolveContentRoutePrefix(definition.createPath)] : []),
         resolveContentRoutePrefix(definition.detailPath),
       ],
       search: (current: Readonly<Record<string, unknown>>) =>

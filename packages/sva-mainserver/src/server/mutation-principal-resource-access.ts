@@ -1,4 +1,3 @@
-import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverDataProviderAccess,
   authorizeMainserverDataProviderAccessBatch,
@@ -157,7 +156,12 @@ const buildActionContext = (
 ) => {
   const requireAllScope = input.requireAllScopeActions?.includes(action) === true;
   const actionPermissions = requireAllScope
-    ? selectMainserverActionAccessScopePermissions(permissions, action, 'content', 'all')
+    ? selectMainserverActionAccessScopePermissions(
+        permissions,
+        action,
+        action.split('.')[0] || 'content',
+        'all'
+      )
     : permissions;
   if (requireAllScope && actionPermissions.length === 0) return undefined;
   const { actor } = input;
@@ -175,10 +179,7 @@ const buildActionContext = (
     ...(actor.editorialRead && action.endsWith('.read') ? { editorialRead: true as const } : {}),
     contentType: input.contentType,
     permissions: actionPermissions,
-    ...(input.forceExactScopeActions?.includes(action) ||
-    resolveStandardEditorPermissionScope(action) === 'organization'
-      ? { forceExactScopeAuthorization: true }
-      : {}),
+    forceExactScopeAuthorization: true,
   };
 };
 
@@ -274,4 +275,27 @@ export const filterMainserverItemsByResourceAccess = async <TItem extends Access
   return input.items.filter((_, index) =>
     decisions.every((checkDecisions) => checkDecisions[index]?.allowed === true)
   );
+};
+
+/** Collection preflight defers ownership to the same principal that loaded the page. */
+export const readScopedMainserverPage = async <T extends { data: readonly AccessCheckedItem[] }>(
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0],
+  contentType: string,
+  action: string,
+  load: (actor: MainserverMutationActor) => Promise<T>
+): Promise<T | Response> => {
+  const actor = await resolveMainserverResourceActorOrResponse({
+    ...input,
+    useDefaultReadPrincipal: true,
+  });
+  if (!actor) return errorJson(403, 'forbidden', 'forbidden');
+  if (actor instanceof Response) return actor;
+  const page = await load(actor);
+  const data = await filterMainserverItemsByResourceAccess({
+    actor,
+    contentType,
+    actions: [action],
+    items: page.data,
+  });
+  return { ...page, data };
 };

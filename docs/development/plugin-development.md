@@ -681,6 +681,12 @@ export const pluginNews: PluginDefinition = {
 - Der Namespace muss der `PluginDefinition.id` entsprechen
 - Core-Typen wie `generic` und `legal` bleiben Host-Identifier und werden nicht von Plugins registriert
 
+#### Geltungsbereiche für Inhaltsrechte
+
+Ein Plugin kann keinen, einen oder mehrere Studio-Inhaltstypen anmelden. Für jeden Typ beschreibt `studioContentType` den Lesezugang mit `requiredReadAction` und `detailPath`. Für einen schreibgeschützten Typ genügt dieser Zugang. Ergänze `requiredCreateAction` zusammen mit `createPath`, bei Bearbeitung `requiredUpdateAction` und bei Löschung `requiredDeleteAction`. Die Aktionen müssen im eigenen Namensraum als Berechtigungen registriert sein. Der Standardhelfer deklariert alle vier Aktionen. Einzellöschung setzt keinen Sammelhandler voraus.
+
+Studio bietet für Read, Update und Delete automatisch `own`, `organization` und `all` an. Create hat keine Scope-Auswahl. Der Typ liefert den aktuellen persönlichen oder organisatorischen Inhaber beziehungsweise den DataProvider. IAM prüft die Rechte zentral. Ein Rollenprofil beeinflusst nur die vergebenen Rechte. Eine Abweichung vom gemeinsamen Modell erfordert eine begründete und getestete Vertragsänderung. Der [Katalogtest](../../apps/sva-studio-react/src/lib/plugin-catalog.server.test.ts) läuft über die registrierten Typen.
+
 ### `adminResources`
 
 - Plugin-beigestellte Admin-Ressourcen verwenden eine `resourceId` im Format `<pluginId>.<name>`

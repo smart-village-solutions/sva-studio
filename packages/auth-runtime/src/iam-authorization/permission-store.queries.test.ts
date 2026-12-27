@@ -15,9 +15,11 @@ const KEYCLOAK_SUBJECT = 'kc-user-1';
 const ORGANIZATION_ID = '22222222-2222-4222-8222-222222222222';
 
 describe('permission-store queries', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     vi.resetModules();
+    const { configureContentPermissionMetadata } = await import('@sva/iam-admin');
+    configureContentPermissionMetadata([{ requiredReadAction: 'news.read' }]);
     state.withInstanceScopedDb.mockImplementation(
       async (
         _instanceId: string,

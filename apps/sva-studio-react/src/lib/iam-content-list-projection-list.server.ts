@@ -1,6 +1,5 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 import {
-  readMainserverScopeResolverMode,
   withInstanceScopedDb,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
@@ -249,7 +248,6 @@ export const listProjectedContents = async (
       instanceId,
       actorAccountId: actorAccountResult,
       activeOrganizationId: ctx.activeOrganizationId,
-      compatibilityMode: readMainserverScopeResolverMode() !== 'automatic',
     }
   );
   if (selection && responseSyncStates.some(reachedSelectionLimit)) {

@@ -19,11 +19,12 @@ import { readStaticPages } from './static-pages-route-read.js';
 import {
   authorizeStaticPage,
   completeStaticPageOwnership,
+  hasTransferVariants,
   exactStaticPageOwnership,
   staticPageSourceId,
   type StaticPageOwnership,
 } from './static-pages-state.js';
-import { writeStaticPage } from './static-pages-write.js';
+import { canUpdateFamily, writeStaticPage } from './static-pages-write.js';
 
 const routePattern =
   /^\/api\/v1\/mainserver\/static-pages(?:\/([1-9]\d*)(?:\/(targets|transfer))?)?$/;
@@ -166,11 +167,9 @@ async function transferOwnership(
     completeStaticPageOwnership(family, ownership)
   );
   if (!access.ok) return new Response(null, { status: access.status });
+  if (!(await canUpdateFamily(ctx, family, ownership))) return new Response(null, { status: 403 });
   const variantIds = family.map((item) => item.id);
-  if (
-    !variantIds.includes(current.id) ||
-    ownership?.variantIds.some((id) => !variantIds.includes(id))
-  ) {
+  if (!hasTransferVariants(variantIds, current.id, ownership)) {
     return new Response(null, { status: 409 });
   }
   if (ownership) {

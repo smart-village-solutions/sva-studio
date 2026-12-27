@@ -1,3 +1,4 @@
+import { readScopedMainserverPage } from './mutation-principal-resource-access.js';
 import {
   authorizeContentPrimitiveForUser,
   readMainserverScopeResolverMode,
@@ -65,8 +66,7 @@ const authorizeOrResponse = async (
       contentType: contentTypeFor(contentKind),
       ...(contentId ? { contentId } : {}),
     },
-    credentialVisibleCompatibility:
-      action !== 'poi.read' || (Boolean(contentId) && credentialVisibleRead),
+    credentialVisibleCompatibility: action !== 'poi.read' || credentialVisibleRead,
   });
   if (!result.ok) {
     const workspaceContext = getWorkspaceContext();
@@ -96,18 +96,21 @@ export const handleCollectionRead = async (
   ctx: AuthenticatedRequestContext,
   logSuccess: (operation: string, contentId?: string) => void
 ) => {
+  const { searchParams } = new URL(request.url);
+  const station = searchParams.get('selection') === 'station';
   const actor = await authorizeOrResponse(
     ctx,
     route.contentKind,
-    pluginActionFor(route.contentKind, 'read')
+    pluginActionFor(route.contentKind, 'read'),
+    undefined,
+    !station
   );
   if (isResponse(actor)) {
     return actor;
   }
 
   const query = parseMainserverListQuery(request);
-  const { searchParams } = new URL(request.url);
-  if (searchParams.get('selection') === 'station') {
+  if (station) {
     const resourceActor = await resolveMainserverResourceActorOrResponse({
       request,
       ctx,
@@ -135,7 +138,13 @@ export const handleCollectionRead = async (
     return json(data);
   }
 
-  const data = await listSvaMainserverPoi({ ...actor, ...query });
+  const data = await readScopedMainserverPage(
+    { request, ctx, authorizedActor: actor },
+    POI_CONTENT_TYPE,
+    'poi.read',
+    (principal) => listSvaMainserverPoi({ ...principal, ...query })
+  );
+  if (isResponse(data)) return data;
   logSuccess(`mainserver_${route.contentKind}_list`);
   return json(data);
 };

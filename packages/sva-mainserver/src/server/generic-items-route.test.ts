@@ -39,6 +39,7 @@ vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
     await importOriginal<typeof import('@sva/auth-runtime/server')>()
   ).resolveMainserverEditorialPrincipals,
   authorizeMainserverCreatePrincipal: state.authorizeMainserverCreatePrincipal,
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,

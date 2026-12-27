@@ -49,7 +49,6 @@ describe('iam content list visibility', () => {
         allowGlobal: true,
         allowOrganizationIds: [],
         allowOwn: false,
-        allowCredentialCompatibility: false,
       });
     }
   );
@@ -76,14 +75,12 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOrganizationIds: ['org-1'],
       allowOwn: true,
-      allowCredentialCompatibility: true,
     });
     expect(findRule(rules, 'news.article')).toEqual({
       contentType: 'news.article',
       allowGlobal: true,
       allowOrganizationIds: [],
       allowOwn: false,
-      allowCredentialCompatibility: false,
     });
   });
 
@@ -105,7 +102,6 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOrganizationIds: ['org-1'],
       allowOwn: true,
-      allowCredentialCompatibility: true,
     });
     expect(
       isProjectionRowVisibleForRead(
@@ -163,7 +159,6 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOwn: true,
       allowOrganizationIds: ['org-1'],
-      allowCredentialCompatibility: false,
     });
   });
 
@@ -185,7 +180,6 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOrganizationIds: ['org-1'],
       allowOwn: true,
-      allowCredentialCompatibility: true,
     });
   });
 
@@ -205,11 +199,10 @@ describe('iam content list visibility', () => {
       allowGlobal: true,
       allowOrganizationIds: [],
       allowOwn: false,
-      allowCredentialCompatibility: false,
     });
   });
 
-  it('allows credential-compatible Mainserver rows only for scoped compatibility reads', () => {
+  it('requires confirmed ownership for scoped reads in every resolver mode', () => {
     const [rule] = buildProjectionReadVisibilityRules(
       ['news.article'],
       [
@@ -231,7 +224,7 @@ describe('iam content list visibility', () => {
         },
         'account-a'
       )
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isProjectionRowVisibleForRead(
         rule,

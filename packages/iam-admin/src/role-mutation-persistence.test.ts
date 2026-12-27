@@ -310,91 +310,103 @@ describe('role mutation persistence', () => {
     );
   });
 
-  it('persists updated roles and replaces permissions when provided', async () => {
+  it.each(['own', 'organization'] as const)(
+    'preserves %s for a legacy transfer assignment',
+    async (scope) => {
+      const { client, queries } = createClient([
+        [{ id: 'permission-1', permission_key: 'content.transferOwnership' }],
+        [{ id: roleId }],
+        [{ permission_id: 'permission-1', access_scope: scope }],
+        [],
+        [],
+        [],
+        [roleListRow],
+      ]);
+      const deps = createDeps(client);
+
+      await expect(
+        createRoleMutationPersistence(deps).persistUpdatedRole({
+          actor,
+          roleId,
+          existing: mutableRole,
+          displayName: 'Editor Updated',
+          description: undefined,
+          roleLevel: 25,
+          externalRoleName: 'Editor',
+          permissionIds: ['permission-1'],
+          operation: 'update',
+        })
+      ).resolves.toMatchObject({ id: roleId, roleName: 'Editor' });
+
+      expect(queries[1]?.text).toContain('FOR UPDATE');
+      expect(queries[5]?.values[3]).toEqual([scope]);
+      expect(queries[0]?.text).toContain('SELECT id::text AS id, permission_key');
+      expect(queries[3]?.text).toContain('UPDATE iam.roles');
+      expect(queries[4]?.text).toContain('DELETE FROM iam.role_permissions');
+      expect(queries[5]?.text).toContain('INSERT INTO iam.role_permissions');
+      expect(queries[5]?.text).not.toContain('$1::uuid');
+      expect(deps.notifyPermissionInvalidation).toHaveBeenCalledWith(
+        client,
+        expect.objectContaining({ trigger: 'role_updated' })
+      );
+    }
+  );
+
+  it.each(['content.publish', 'content.transferOwnership'])(
+    'persists an explicit organization grant for %s',
+    async (key) => {
+      const { client, queries } = createClient([
+        [{ id: 'permission-publish', permission_key: key }],
+        [{ id: roleId }],
+        [],
+        [roleListRow],
+      ]);
+      await createRoleMutationPersistence(createDeps(client)).persistCreatedRole({
+        actor,
+        roleKey: 'editor',
+        displayName: 'Editor',
+        externalRoleName: 'Editor',
+        roleLevel: 20,
+        permissionIds: [],
+        permissionAssignments: [
+          { permissionId: 'permission-publish', accessScope: 'organization' },
+        ],
+      });
+      const assignment = queries.find(({ text }) =>
+        text.includes('INSERT INTO iam.role_permissions')
+      );
+      expect(assignment?.values).toContainEqual(['organization']);
+    }
+  );
+
+  it('rejects a restricted Create before any role write', async () => {
     const { client, queries } = createClient([
-      [{ id: 'permission-1', permission_key: 'content.updatePayload' }],
-      [],
-      [],
+      [
+        { id: 'permission-1', permission_key: 'content.updatePayload' },
+        { id: 'permission-2', permission_key: 'content.create' },
+      ],
+      [{ id: roleId }],
       [],
       [roleListRow],
     ]);
     const deps = createDeps(client);
 
     await expect(
-      createRoleMutationPersistence(deps).persistUpdatedRole({
+      createRoleMutationPersistence(deps).persistCreatedRole({
         actor,
-        roleId,
-        existing: mutableRole,
-        displayName: 'Editor Updated',
-        description: undefined,
-        roleLevel: 25,
+        roleKey: 'editor',
+        displayName: 'Editor',
         externalRoleName: 'Editor',
-        permissionIds: ['permission-1'],
-        operation: 'update',
+        description: 'Can edit',
+        roleLevel: 20,
+        permissionIds: [],
+        permissionAssignments: [
+          { permissionId: 'permission-1', accessScope: 'organization' },
+          { permissionId: 'permission-2', accessScope: 'own' },
+        ],
       })
-    ).resolves.toMatchObject({ id: roleId, roleName: 'Editor' });
-
-    expect(queries[0]?.text).toContain('SELECT id::text AS id, permission_key');
-    expect(queries[1]?.text).toContain('UPDATE iam.roles');
-    expect(queries[2]?.text).toContain('DELETE FROM iam.role_permissions');
-    expect(queries[3]?.text).toContain('INSERT INTO iam.role_permissions');
-    expect(queries[3]?.text).not.toContain('$1::uuid');
-    expect(deps.notifyPermissionInvalidation).toHaveBeenCalledWith(
-      client,
-      expect.objectContaining({ trigger: 'role_updated' })
-    );
-  });
-
-  it('preserves the organization scope for publication grants', async () => {
-    const { client, queries } = createClient([
-      [{ id: 'permission-publish', permission_key: 'content.publish' }],
-      [{ id: roleId }],
-      [],
-      [roleListRow],
-    ]);
-    await createRoleMutationPersistence(createDeps(client)).persistCreatedRole({
-      actor,
-      roleKey: 'editor',
-      displayName: 'Editor',
-      externalRoleName: 'Editor',
-      roleLevel: 20,
-      permissionIds: [],
-      permissionAssignments: [{ permissionId: 'permission-publish', accessScope: 'organization' }],
-    });
-    const assignment = queries.find(({ text }) =>
-      text.includes('INSERT INTO iam.role_permissions')
-    );
-    expect(assignment?.values).toContainEqual(['organization']);
-  });
-
-  it('normalizes non-scope permission assignments to accessScope all before persisting', async () => {
-    const { client, queries } = createClient([
-      [
-        { id: 'permission-1', permission_key: 'content.updatePayload' },
-        { id: 'permission-2', permission_key: 'iam.role.read' },
-      ],
-      [{ id: roleId }],
-      [],
-      [roleListRow],
-    ]);
-    const deps = createDeps(client);
-
-    await createRoleMutationPersistence(deps).persistCreatedRole({
-      actor,
-      roleKey: 'editor',
-      displayName: 'Editor',
-      externalRoleName: 'Editor',
-      description: 'Can edit',
-      roleLevel: 20,
-      permissionIds: [],
-      permissionAssignments: [
-        { permissionId: 'permission-1', accessScope: 'organization' },
-        { permissionId: 'permission-2', accessScope: 'own' },
-      ],
-    });
-
-    expect(queries[2]?.text).toContain('INSERT INTO iam.role_permissions');
-    expect(queries[2]?.values[3]).toEqual(['organization', 'all']);
+    ).rejects.toThrow('tenant_permission_unavailable');
+    expect(queries).toHaveLength(1);
   });
 
   it('rejects root-only and unknown tenant permission assignments before mutation work', async () => {

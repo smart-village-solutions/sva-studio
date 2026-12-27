@@ -25,7 +25,6 @@ import type {
 } from './iam-content-list-projection-model.server.js';
 import { buildProjectionLogContext } from './iam-content-list-projection-repository.server.js';
 import {
-  getMainserverContentBinding,
   type MainserverCollectionContentType,
   type MainserverGenericItemContentType,
 } from './mainserver-content-bindings.js';
@@ -296,13 +295,7 @@ export const enrichMutationProjectionRowWithBinding = async (
     authorizationMode: principalContext.authorizationMode,
   } satisfies MainserverProjectionRowInput;
 
-  const requiresExactOwnership = getMainserverContentBinding(
-    target.contentType
-  )?.exactProjectionOwnership;
-  if (
-    (!requiresExactOwnership && principalContext.authorizationMode !== 'exact') ||
-    !row.sourceDataProviderId
-  ) {
+  if (!row.sourceDataProviderId) {
     return rowWithoutSyntheticOwner;
   }
 

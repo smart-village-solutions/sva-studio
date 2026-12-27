@@ -273,9 +273,12 @@ export const resolveMainserverResourceActorOrResponse = async (input: {
   readonly ctx: AuthenticatedRequestContext;
   readonly authorizedActor: SvaMainserverConnectionInput;
   readonly existingContent?: true;
+  readonly useDefaultReadPrincipal?: true;
 }): Promise<MainserverMutationActor | Response | undefined> => {
-  if (!input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)) return undefined;
-  const actingPrincipalType = readActingPrincipalType(input.request);
+  const explicit = input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+  if (!explicit && !(input.useDefaultReadPrincipal && input.request.method === 'GET'))
+    return undefined;
+  const actingPrincipalType = explicit ? readActingPrincipalType(input.request) : undefined;
   if (isResponse(actingPrincipalType)) return actingPrincipalType;
   const editorialRead =
     input.request.method === 'GET' &&

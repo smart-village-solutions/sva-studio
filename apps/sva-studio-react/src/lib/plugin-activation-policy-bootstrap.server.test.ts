@@ -57,6 +57,7 @@ vi.mock('./plugin-catalog.server.js', () => ({
     registry: {
       pluginModuleIamContracts: [pluginModuleIamContract],
       tenantLifecycles: [tenantLifecycle],
+      studioContentTypes: [],
       contentTypes: registryContentTypes,
       adminResources: [],
     },
@@ -150,7 +151,8 @@ describe('plugin activation policy bootstrap', () => {
       expect.arrayContaining([
         { contentType: 'news.article', readAction: 'news.read', organizationOptional: true },
         { contentType: 'jobs.job', readAction: 'jobs.read' },
-      ])
+      ]),
+      []
     );
     expect(configureMock).toHaveBeenCalledWith({
       activationPolicies: snapshot,

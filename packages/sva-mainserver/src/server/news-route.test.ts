@@ -37,9 +37,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
-  resolveMainserverEditorialPrincipals:
-    (await importOriginal<typeof import('@sva/auth-runtime/server')>())
-      .resolveMainserverEditorialPrincipals,
+  resolveMainserverEditorialPrincipals: (
+    await importOriginal<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   readMainserverScopeResolverMode: state.scopeMode,
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
     allowed: true,
@@ -47,6 +47,7 @@ vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
     resolverMode: 'automatic',
     reason: 'allowed',
   })),
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -362,7 +363,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       permissions: [],
     });
     state.listSvaMainserverNews.mockResolvedValue({
-      data: [{ id: 'news-1' }],
+      data: [{ id: 'news-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
 
@@ -371,22 +372,60 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
 
     expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'news.read' })
+      expect.objectContaining({ action: 'news.read', credentialVisibleCompatibility: true })
     );
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: false,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: false,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
     await expect(response?.json()).resolves.toEqual({
       data: [{ id: 'news-1' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
+  });
+
+  it('respects personal credentials selected by organization policy for headerless lists', async () => {
+    state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+    state.authorizeContentPrimitiveForUser.mockResolvedValue({
+      ok: true,
+      actor: { instanceId: 'tenant', keycloakSubject: 'subject', organizationId: 'org' },
+      permissions: [],
+    });
+    state.resolveMutationPrincipalContext.mockImplementation(async (input) =>
+      input.actingPrincipalType === 'organization'
+        ? { ok: false, status: 'organization_mainserver_credentials_missing' }
+        : {
+            ok: true,
+            context: {
+              ...input,
+              actingPrincipalType: 'user',
+              actingPrincipalId: input.actorAccountId,
+              contentAuthorPolicy: 'org_or_personal',
+              credentialSource: 'user',
+              credentialFingerprint: 'a'.repeat(64),
+            },
+          }
+    );
+    state.listSvaMainserverNews.mockResolvedValue({ data: [] });
+    const url = 'https://studio.test/api/v1/mainserver/news';
+    expect((await dispatchSvaMainserverNewsRequest(new Request(url)))?.status).toBe(200);
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({ actingPrincipalType: 'user', activeOrganizationId: 'org' })
+    );
+    const explicit = new Request(url, {
+      headers: { 'x-sva-acting-principal-type': 'organization' },
+    });
+    expect((await dispatchSvaMainserverNewsRequest(explicit))?.status).toBe(409);
+    expect(state.listSvaMainserverNews).toHaveBeenCalledOnce();
   });
 
   it('passes includeInvisible=true through the studio news list route', async () => {
@@ -409,16 +448,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       new Request('https://studio.test/api/v1/mainserver/news?includeInvisible=true')
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: true,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: true,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
     await expect(response?.json()).resolves.toEqual({
       data: [{ id: 'news-visible' }, { id: 'news-draft' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
@@ -527,16 +569,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       new Request('https://studio.test/api/v1/mainserver/news?page=0&pageSize=999')
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: false,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: false,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('passes visibility and editorial status filters through the studio news list route', async () => {
@@ -557,16 +602,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       )
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: true,
-      visibilityFilter: 'hidden',
-      editorialStatusFilter: 'draft',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: true,
+        visibilityFilter: 'hidden',
+        editorialStatusFilter: 'draft',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('confirms an authentication rejection before dispatch without a provider write', async () => {
@@ -1553,7 +1601,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       dataProvider: { id: 'foreign-provider' },
     });
     state.authorizeMainserverDataProviderAccess.mockImplementation(async (input) => ({
-      allowed: input.forceExactScopeAuthorization !== true,
+      allowed: input.action.endsWith('.read') || input.forceExactScopeAuthorization !== true,
       authorizationMode: 'exact',
       reason: 'data_provider_mismatch',
     }));
@@ -1706,10 +1754,14 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ action: 'news.update', dataProviderId: 'dp-org-1' })
+      expect.objectContaining({ action: 'news.read', dataProviderId: 'dp-org-1' })
     );
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
       2,
+      expect.objectContaining({ action: 'news.update', dataProviderId: 'dp-org-1' })
+    );
+    expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
+      3,
       expect.objectContaining({ action: 'content.publish', dataProviderId: 'dp-org-1' })
     );
     expect(state.beginMainserverMutationJournal).toHaveBeenCalledWith(

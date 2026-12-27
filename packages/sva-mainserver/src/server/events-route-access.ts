@@ -1,3 +1,4 @@
+import { readScopedMainserverPage } from './mutation-principal-resource-access.js';
 import {
   authorizeContentPrimitiveForUser,
   readMainserverScopeResolverMode,
@@ -60,8 +61,7 @@ const authorizeOrResponse = async (
       contentType: contentTypeFor(contentKind),
       ...(contentId ? { contentId } : {}),
     },
-    credentialVisibleCompatibility:
-      action !== 'events.read' || (Boolean(contentId) && credentialVisibleRead),
+    credentialVisibleCompatibility: action !== 'events.read' || credentialVisibleRead,
   });
   if (!result.ok) {
     const workspaceContext = getWorkspaceContext();
@@ -121,7 +121,13 @@ export const handleCollectionRead = async (
   }
 
   const listQuery = parseMainserverListQuery(request);
-  const data = await listSvaMainserverEvents({ ...actor, ...listQuery });
+  const data = await readScopedMainserverPage(
+    { request, ctx, authorizedActor: actor },
+    EVENTS_CONTENT_TYPE,
+    'events.read',
+    (principal) => listSvaMainserverEvents({ ...principal, ...listQuery })
+  );
+  if (isResponse(data)) return data;
   logSuccess(`mainserver_${route.contentKind}_list`);
   return json(data);
 };

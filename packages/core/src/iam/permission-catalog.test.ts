@@ -125,9 +125,7 @@ describe('standard editor grants', () => {
     'scopes %s records without granting administration',
     (moduleId) => {
       for (const action of ['read', 'update', 'delete']) {
-        expect(resolveStandardEditorPermissionScope(`${moduleId}.${action}`)).toBe(
-          moduleId === 'construction-sites' && action === 'delete' ? undefined : 'organization'
-        );
+        expect(resolveStandardEditorPermissionScope(`${moduleId}.${action}`)).toBe('organization');
       }
       expect(resolveStandardEditorPermissionScope(`${moduleId}.create`)).toBe('all');
       expect(resolveStandardEditorPermissionScope(`${moduleId}.manage`)).toBeUndefined();

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getConstructionSite,
+  deleteConstructionSite,
   saveConstructionSite,
   listConstructionSiteCategories,
   readConstructionSitePending,
@@ -29,6 +30,11 @@ describe('construction site HTTP client', () => {
       'operation-1'
     );
     await saveConstructionSite(undefined, { site }, 'user', 'operation-2');
+    await deleteConstructionSite('42', 'user');
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/v1/mainserver/construction-sites/42');
+    const deletion = fetchMock.mock.calls[3]?.[1] as RequestInit;
+    expect(deletion.method).toBe('DELETE');
+    expect(new Headers(deletion.headers).get('X-SVA-Context-Binding')).toBe('bound');
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/mainserver/construction-sites/42');
     const update = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(new Headers(update.headers).get('X-SVA-Context-Binding')).toBe('bound');

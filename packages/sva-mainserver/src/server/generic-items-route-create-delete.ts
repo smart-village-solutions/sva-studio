@@ -1,3 +1,5 @@
+import { CONSTRUCTION_SITES_GENERIC_TYPE } from './construction-sites-contract.js';
+import type { MainserverMutationActor } from './mutation-principal.js';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import {
@@ -108,10 +110,24 @@ export const handleCreateRequest = async (
   });
 };
 
+export const finalizeGenericItemDeletion = (
+  actor: MainserverMutationActor,
+  contentId: string,
+  observedDataProviderId?: string
+) =>
+  finalizeMainserverMutation({
+    actor,
+    providerOutcome: 'succeeded',
+    reconciliationStatus: 'complete',
+    completedSteps: ['provider_write', 'tombstone'],
+    contentId,
+    observedDataProviderId,
+  });
+
 export const handleDeleteRequest = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
-  contentKind: ContentKind,
+  contentKind: ContentKind | 'construction-sites',
   requestId: string | undefined,
   itemId: string,
   logSuccess: (operation: string, contentId?: string) => void
@@ -128,6 +144,11 @@ export const handleDeleteRequest = async (
       const existingItem = await getSvaMainserverGenericItem({ ...actor, genericItemId: itemId });
       if (existingItem?.genericType === 'Job')
         return errorJson(409, 'job_dedicated_editor_required', 'job_dedicated_editor_required');
+      if (
+        (contentKind === 'construction-sites') !==
+        (existingItem?.genericType === CONSTRUCTION_SITES_GENERIC_TYPE)
+      )
+        return errorJson(404, 'not_found', 'not_found');
       if (contentKind === 'faq' && existingItem?.genericType !== 'FAQ') {
         return errorJson(404, 'not_found', 'FAQ wurde nicht gefunden.');
       }
@@ -139,17 +160,11 @@ export const handleDeleteRequest = async (
         contentType: contentTypeFor(contentKind),
         contentId: itemId,
         item: existingItem,
+        ...(contentKind === 'construction-sites' ? { forceExactScopeAuthorization: true } : {}),
       });
       if (isResponse(providerAuthorization)) return providerAuthorization;
       const data = await deleteSvaMainserverGenericItem({ ...actor, genericItemId: itemId });
-      await finalizeMainserverMutation({
-        actor,
-        providerOutcome: 'succeeded',
-        reconciliationStatus: 'complete',
-        completedSteps: ['provider_write', 'tombstone'],
-        contentId: itemId,
-        observedDataProviderId: existingItem?.dataProvider?.id,
-      });
+      await finalizeGenericItemDeletion(actor, itemId, existingItem?.dataProvider?.id);
       logSuccess('mainserver_generic-items_delete', itemId);
       return json({ data });
     },

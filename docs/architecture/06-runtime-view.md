@@ -1689,6 +1689,8 @@ bisherigen Abläufen. Live-Mail-/Linktests sind ein getrennt freizugebender Roll
 
 Ein Baustellen-Update durchläuft Principal-/Objektprüfung, frischen Vollsnapshot, Fingerprint-Prüfung, Host-Lock, einmalige Mainserver-Mutation und unabhängigen Readback. Bei Antwortverlust prüft Recovery ausschließlich denselben gespeicherten Vorgang und führt lokale Folgeschritte nach. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
+Für `DELETE /api/v1/mainserver/construction-sites/{id}` nutzt das Studio denselben Löschablauf wie für FAQ und Cockpit-Kacheln. Vor dem Löschen prüft der Server CSRF, `construction-sites.delete`, den aktuellen Typ `ConstructionSite` und den Zugriff auf das konkrete Objekt. Die generische Löschroute lehnt diesen Typ ab. Nach erfolgreichem `destroyRecord` markiert das Studio den Datensatz lokal als gelöscht. Projekte und Gutscheine nutzen denselben Abschluss und behalten ihre eigenen Prüfungen.
+
 ## Stellenplugin
 
 Ein Job-Update durchläuft lokale Fachautorisierung, Principal-/Provider-/Objektprüfung, vollständigen frischen Snapshot, Fingerprint, providerweiten typübergreifenden externe-ID-Kollisionsread, Studio-Lock, einmalige Mutation und unabhängigen Readback. Recovery identifiziert denselben Vorgang und schreibt nicht erneut. Bestätigtes Löschen prüft die Abwesenheit unabhängig und führt lokale Medien-/Projektionsschritte nach; der Kontext für einen Lösch-Readback kann auch bei verschwundenem Objekt neu gebunden werden. Siehe [Stellenanzeigenreferenz](../reference/jobs.md).

@@ -195,7 +195,9 @@ const loadResourceDetail = async (
       });
       if (selected) return { ...result, principal: selected };
     } catch (error) {
-      if (!isRetryableRead(error)) throw error;
+      const requiresSource =
+        error instanceof MainserverApiError && error.code === 'acting_principal_type_required';
+      if (!requiresSource && !isRetryableRead(error)) throw error;
     }
     // Older and compatibility-mode servers may require an explicit source.
     if (!isActive()) throw new Error('editor_context_changed');

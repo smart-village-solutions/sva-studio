@@ -1691,7 +1691,7 @@ describe('appRouteBindings', () => {
         );
       }
       routeState.requestMainserverJson
-        .mockRejectedValueOnce(new MainserverApiError('acting_principal_not_allowed'))
+        .mockRejectedValueOnce(new MainserverApiError('acting_principal_type_required'))
         .mockRejectedValueOnce(new MainserverApiError(code));
       const { appRouteBindings } = await import('./app-route-bindings');
       render(<appRouteBindings.poiDetail />);

@@ -108,17 +108,38 @@ export const assertPluginRegistryContentTypes = ({
       continue;
     }
 
+    const operations = [
+      ['update', studioContentType.requiredUpdateAction],
+      ['delete', studioContentType.requiredDeleteAction],
+    ] as const;
+    for (const [operation, key] of operations) {
+      if (
+        key !== undefined &&
+        (parseNamespacedPluginIdentifier(key)?.namespace !== pluginNamespace ||
+          !pluginPermissionIds.has(key) ||
+          !key.endsWith(`.${operation}`))
+      ) {
+        throw new Error(
+          `plugin_content_type_${operation}_action_invalid:${normalizedContentType}:${key}`
+        );
+      }
+    }
     const requiredReadAction = normalizePluginIdentifier(studioContentType.requiredReadAction);
-    const requiredCreateAction = normalizePluginIdentifier(studioContentType.requiredCreateAction);
+    const requiredCreateAction = studioContentType.requiredCreateAction?.trim();
     const requiredReadIdentifier = parseNamespacedPluginIdentifier(requiredReadAction);
-    const requiredCreateIdentifier = parseNamespacedPluginIdentifier(requiredCreateAction);
+    const requiredCreateIdentifier = requiredCreateAction
+      ? parseNamespacedPluginIdentifier(requiredCreateAction)
+      : undefined;
 
     if (requiredReadIdentifier?.namespace !== pluginNamespace) {
       throw new Error(
         `plugin_content_type_read_action_namespace_mismatch:${pluginNamespace}:${requiredReadAction}:${normalizedContentType}`
       );
     }
-    if (requiredCreateIdentifier?.namespace !== pluginNamespace) {
+    if (
+      requiredCreateAction !== undefined &&
+      requiredCreateIdentifier?.namespace !== pluginNamespace
+    ) {
       throw new Error(
         `plugin_content_type_create_action_namespace_mismatch:${pluginNamespace}:${requiredCreateAction}:${normalizedContentType}`
       );
@@ -128,7 +149,7 @@ export const assertPluginRegistryContentTypes = ({
         `plugin_content_type_read_action_missing:${pluginNamespace}:${requiredReadAction}:${normalizedContentType}`
       );
     }
-    if (!pluginPermissionIds.has(requiredCreateAction)) {
+    if (requiredCreateAction && !pluginPermissionIds.has(requiredCreateAction)) {
       throw new Error(
         `plugin_content_type_create_action_missing:${pluginNamespace}:${requiredCreateAction}:${normalizedContentType}`
       );

@@ -40,8 +40,10 @@ export type StudioContentTypeDefinition = {
   readonly description?: string;
   readonly icon?: string;
   readonly requiredReadAction: string;
-  readonly requiredCreateAction: string;
-  readonly createPath: string;
+  readonly requiredCreateAction?: string;
+  readonly requiredUpdateAction?: string;
+  readonly requiredDeleteAction?: string;
+  readonly createPath?: string;
   readonly detailPath: string;
 };
 
@@ -108,6 +110,8 @@ const studioContentTypeDefinitionAllowedKeys = new Set([
   'icon',
   'requiredReadAction',
   'requiredCreateAction',
+  'requiredUpdateAction',
+  'requiredDeleteAction',
   'createPath',
   'detailPath',
 ] as const);
@@ -118,8 +122,16 @@ const normalizeStudioContentTypeDefinition = (
   description: definition.description?.trim() || undefined,
   icon: definition.icon?.trim() || undefined,
   requiredReadAction: normalizePluginIdentifier(definition.requiredReadAction),
-  requiredCreateAction: normalizePluginIdentifier(definition.requiredCreateAction),
-  createPath: definition.createPath.trim(),
+  ...(definition.requiredCreateAction !== undefined
+    ? { requiredCreateAction: normalizePluginIdentifier(definition.requiredCreateAction) }
+    : {}),
+  ...(definition.requiredUpdateAction !== undefined
+    ? { requiredUpdateAction: normalizePluginIdentifier(definition.requiredUpdateAction) }
+    : {}),
+  ...(definition.requiredDeleteAction !== undefined
+    ? { requiredDeleteAction: normalizePluginIdentifier(definition.requiredDeleteAction) }
+    : {}),
+  ...(definition.createPath !== undefined ? { createPath: definition.createPath.trim() } : {}),
   detailPath: definition.detailPath.trim(),
 });
 
@@ -177,13 +189,14 @@ const validateStudioContentTypeDefinition = (
 
   if (
     studioContentType.requiredReadAction.length === 0 ||
-    studioContentType.requiredCreateAction.length === 0
+    studioContentType.requiredCreateAction?.length === 0
   ) {
     throw new Error(`invalid_studio_content_type_action:${contentType}`);
   }
   if (
-    studioContentType.createPath.startsWith('/') === false ||
-    studioContentType.createPath.length === 0
+    (studioContentType.requiredCreateAction === undefined) !==
+      (studioContentType.createPath === undefined) ||
+    studioContentType.createPath?.startsWith('/') === false
   ) {
     throw new Error(`invalid_studio_content_type_create_path:${contentType}`);
   }

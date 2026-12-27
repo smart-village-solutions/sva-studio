@@ -11,6 +11,7 @@ import { getSvaMainserverStaticPage, listSvaMainserverStaticPages } from './serv
 import {
   authorizeStaticPage,
   completeStaticPageOwnership,
+  hasTransferVariants,
   exactStaticPageOwnership,
   staticPageSourceId,
   type StaticPageOwnership,
@@ -82,11 +83,11 @@ export async function readStaticPages(
   subroute: string | undefined
 ) {
   const exact = readMainserverScopeResolverMode() === 'automatic';
-  const access = await authorizeStaticPage(ctx, 'read', exact ? undefined : id);
+  const access = await authorizeStaticPage(ctx, 'read', exact ? undefined : id, undefined, true);
   if (!access.ok) return new Response(null, { status: access.status });
   const { available, pages, allSourcesAvailable } = await readStaticPageCatalogs(connection, exact);
   if (!available.length) return new Response(null, { status: 503 });
-  if (!id) return readStaticPageList(ctx, connection, exact, pages);
+  if (!id) return readStaticPageList(ctx, connection, pages);
   const entry = await readStaticPageEntry(available, allSourcesAvailable, exact, id);
   if (entry instanceof Response) return entry;
   const family = pages.filter((page) => page.name === entry.name);
@@ -94,29 +95,40 @@ export async function readStaticPages(
     instanceId: connection.instanceId,
     sourceEntityId: staticPageSourceId(connection.interfaceId, entry.name),
   });
-  if (exact) {
-    const access = await authorizeStaticPage(ctx, 'read', id, exactStaticPageOwnership(ownership, id));
-    if (!access.ok) return new Response(null, { status: access.status });
-  }
+  const read = await authorizeStaticPage(ctx, 'read', id, exactStaticPageOwnership(ownership, id));
+  if (!read.ok) return new Response(null, { status: read.status });
   const familyOwnership = completeStaticPageOwnership(family, ownership);
   const transfer = await authorizeStaticPage(ctx, 'transfer', ownership?.id ?? id, familyOwnership);
+  const familyCanUpdate = await canUpdateFamily(ctx, family, ownership);
+  const complete = hasTransferVariants(family.map(({ id }) => id), id, ownership);
   if (subroute === 'targets') {
+    if (!complete) return new Response(null, { status: 409 });
+    if (!familyCanUpdate) return new Response(null, { status: 403 });
     return transfer.ok
       ? json(await listTargets(request, connection.instanceId, ownership))
       : new Response(null, { status: transfer.status });
   }
-  const [update, create, familyCanUpdate, variants] = await Promise.all([
+  const [update, create, variants] = await Promise.all([
     authorizeStaticPage(ctx, 'update', id, exactStaticPageOwnership(ownership, id)),
     authorizeStaticPage(ctx, 'create'),
-    canUpdateFamily(ctx, family, ownership),
     Promise.all(
       family.map(async (item) => ({
         item,
-        readable:
-          !exact ||
-          (await authorizeStaticPage(ctx, 'read', item.id, exactStaticPageOwnership(ownership, item.id))).ok,
+        readable: (
+          await authorizeStaticPage(
+            ctx,
+            'read',
+            item.id,
+            exactStaticPageOwnership(ownership, item.id)
+          )
+        ).ok,
         canDelete: (
-          await authorizeStaticPage(ctx, 'delete', item.id, exactStaticPageOwnership(ownership, item.id))
+          await authorizeStaticPage(
+            ctx,
+            'delete',
+            item.id,
+            exactStaticPageOwnership(ownership, item.id)
+          )
         ).ok,
       }))
     ),
@@ -128,7 +140,7 @@ export async function readStaticPages(
       .map(({ item, canDelete }) => ({ ...item, canDelete })),
     canUpdate: update.ok,
     canCopy: create.ok && update.ok && familyCanUpdate && entry.canCopySource,
-    canTransfer: transfer.ok,
+    canTransfer: complete && transfer.ok && familyCanUpdate,
     owner: familyOwnership?.owner ?? null,
     ownerDisplayName: familyOwnership?.ownerDisplayName ?? null,
     historyId: ownership?.id ?? null,
@@ -143,33 +155,30 @@ export async function readStaticPages(
 async function readStaticPageList(
   ctx: AuthenticatedRequestContext,
   connection: Connection,
-  exact: boolean,
   pages: Awaited<ReturnType<typeof listSvaMainserverStaticPages>>
 ) {
   const familyOwnership = new Map<string, ReturnType<typeof loadStaticPageOwnership>>();
-  const visiblePages = exact
-    ? (
-        await Promise.all(
-          pages.map(async (page) => {
-            let ownership = familyOwnership.get(page.name);
-            if (!ownership) {
-              ownership = loadStaticPageOwnership({
-                instanceId: connection.instanceId,
-                sourceEntityId: staticPageSourceId(connection.interfaceId, page.name),
-              });
-              familyOwnership.set(page.name, ownership);
-            }
-            const access = await authorizeStaticPage(
-              ctx,
-              'read',
-              page.id,
-              exactStaticPageOwnership(await ownership, page.id)
-            );
-            return access.ok ? [page] : [];
-          })
-        )
-      ).flat()
-    : pages;
+  const visiblePages = (
+    await Promise.all(
+      pages.map(async (page) => {
+        let ownership = familyOwnership.get(page.name);
+        if (!ownership) {
+          ownership = loadStaticPageOwnership({
+            instanceId: connection.instanceId,
+            sourceEntityId: staticPageSourceId(connection.interfaceId, page.name),
+          });
+          familyOwnership.set(page.name, ownership);
+        }
+        const access = await authorizeStaticPage(
+          ctx,
+          'read',
+          page.id,
+          exactStaticPageOwnership(await ownership, page.id)
+        );
+        return access.ok ? [page] : [];
+      })
+    )
+  ).flat();
   if (visiblePages.length === 0) return json(visiblePages);
   const variants = visiblePages.map((page) => ({
     id: page.id,

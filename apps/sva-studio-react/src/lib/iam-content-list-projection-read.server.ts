@@ -4,11 +4,7 @@ import {
   type IamContentListItem,
   type IamContentListQuery,
 } from '@sva/core';
-import {
-  loadContentOwnerNames,
-  readMainserverScopeResolverMode,
-  withInstanceScopedDb,
-} from '@sva/auth-runtime/server';
+import { loadContentOwnerNames, withInstanceScopedDb } from '@sva/auth-runtime/server';
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
 import {
@@ -93,24 +89,12 @@ const buildProjectionReadVisibilitySql = (
   actorAccountId: string | undefined,
   params: unknown[]
 ): string => {
-  const enforceExactScopes = readMainserverScopeResolverMode() === 'automatic';
   const perTypeClauses = rules.flatMap((rule) => {
     const isStaticPage = rule.contentType === 'static-pages.page';
     const ownerSource = isStaticPage ? 'static_ownership' : 'projection';
     const allowClauses: string[] = [];
     const ownerClauses: string[] = [];
     if (rule.allowGlobal) allowClauses.push('TRUE');
-    // Static pages have a separate, credential-scoped collection authorization contract.
-    if (
-      rule.allowCredentialCompatibility &&
-      (!enforceExactScopes || rule.contentType === 'static-pages.page')
-    ) {
-      allowClauses.push(
-        enforceExactScopes
-          ? `(projection.source_system = 'mainserver' AND projection.authorization_mode = 'credential_visible_compatibility')`
-          : `(projection.source_system = 'mainserver')`
-      );
-    }
     if (rule.allowOrganizationIds.length > 0) {
       params.push([...rule.allowOrganizationIds]);
       ownerClauses.push(
@@ -124,9 +108,7 @@ const buildProjectionReadVisibilitySql = (
     if (ownerClauses.length > 0) {
       const ownerCondition = ownerClauses.join(' OR ');
       allowClauses.push(
-        !isStaticPage &&
-          ((enforceExactScopes && isMainserverContentType(rule.contentType)) ||
-            getMainserverContentBinding(rule.contentType)?.exactProjectionOwnership)
+        !isStaticPage && isMainserverContentType(rule.contentType)
           ? `(projection.authorization_mode = 'exact' AND (${ownerCondition}))`
           : `(${ownerCondition})`
       );

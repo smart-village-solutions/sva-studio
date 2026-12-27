@@ -20,7 +20,12 @@ describe('content projection reconciliation paging', () => {
 
   it('resolves locally assigned owners for the requested page of public HTML variants', async () => {
     state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
-    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: true });
+    state.resolveEffectivePermissions.mockResolvedValue({
+      ok: true,
+      permissions: [
+        { action: 'static-pages.read', resourceType: 'static-pages', accessScope: 'all' },
+      ],
+    });
     state.listSvaMainserverStaticPages.mockResolvedValue([
       { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },
       {

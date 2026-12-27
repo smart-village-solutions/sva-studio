@@ -1,4 +1,5 @@
 import {
+  resolveContentRecordActions,
   ContentOwnershipAccountSearchError,
   listMainserverOwnershipTargets,
   loadExternalContentReferenceByContentId,
@@ -126,17 +127,24 @@ const handleAuthorizedTargets = async (
     dataProviderId,
     operation: route.operation,
   });
+  const declared = resolveContentRecordActions(route.contentType);
+  const actions = declared?.requiredUpdateAction
+    ? [declared.requiredUpdateAction, 'content.transferOwnership']
+    : [];
+  if (declared && sourceEnrichment.status !== 'resolved')
+    actions.unshift(declared.requiredReadAction);
   const access = await resolveMainserverResourceAccess({
     actor,
-    actions: ['content.transferOwnership'],
+    actions,
     contentType: route.contentType,
     contentId: route.contentId,
     item: current,
-    forceExactScopeActions: ['content.transferOwnership'],
-    ...(sourceEnrichment.status === 'resolved'
-      ? {}
-      : { requireAllScopeActions: ['content.transferOwnership'] }),
+    forceExactScopeActions: actions,
+    ...(sourceEnrichment.status === 'resolved' ? {} : { requireAllScopeActions: actions }),
   });
+  const canTransfer = Boolean(
+    declared?.requiredUpdateAction && actions.every((action) => access[action])
+  );
   const resolvedSource =
     sourceEnrichment.status === 'resolved' ? sourceEnrichment.source : undefined;
   const source = {
@@ -148,7 +156,7 @@ const handleAuthorizedTargets = async (
   };
   if (route.operation === 'authorization') {
     return json({
-      data: { canTransfer: access['content.transferOwnership'] === true },
+      data: { canTransfer },
       currentOwner: {
         ...(source.principal ? { principal: source.principal } : {}),
         principalResolution: source.principalResolution,
@@ -156,7 +164,7 @@ const handleAuthorizedTargets = async (
       },
     });
   }
-  if (access['content.transferOwnership'] !== true) {
+  if (!canTransfer) {
     return errorJson(403, 'content_transfer_permission_missing', 'Die Transferberechtigung fehlt.');
   }
   return handleTargets(request, route, actor, source);

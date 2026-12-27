@@ -88,10 +88,7 @@ export const useRolePermissionState = ({
     const updated = await rolesApi.updateRole(role.id, {
       permissionAssignments: sortPermissionAssignmentsByCatalog(
         permissionDraft,
-        permissionDraft.reduce<Record<string, PermissionAccessScope>>((acc, permissionId) => {
-          acc[permissionId] = permissionScopeDraft[permissionId] ?? 'all';
-          return acc;
-        }, {}),
+        permissionScopeDraft,
         permissionsApi.permissions
       ),
     });

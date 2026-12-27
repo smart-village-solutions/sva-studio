@@ -197,7 +197,7 @@ describe('content projection snapshot reads', () => {
     });
   });
 
-  it('rolls stale exact projection rows back to credential visibility outside automatic mode', async () => {
+  it('keeps foreign rows hidden despite credential visibility in compatibility mode', async () => {
     process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'compatibility';
     fixture.projectionRows = [
       {
@@ -258,13 +258,8 @@ describe('content projection snapshot reads', () => {
     });
 
     await expect(response.json()).resolves.toMatchObject({
-      data: [
-        expect.objectContaining({
-          id: 'news-stale-exact-1',
-          access: expect.objectContaining({ state: 'editable', canUpdate: true }),
-        }),
-      ],
-      pagination: { total: 1 },
+      data: [],
+      pagination: { total: 0 },
     });
   });
 });

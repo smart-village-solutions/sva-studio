@@ -5,10 +5,8 @@ import {
   type EffectivePermission,
 } from '@sva/iam-core';
 import {
-  authorizeContentPrimitiveForUser,
   type AuthenticatedRequestContext,
   readConfiguredPluginTenantAccess,
-  readMainserverScopeResolverMode,
   resolveActorAccountIdWithProvision,
   resolveEffectivePermissions,
 } from '@sva/auth-runtime/server';
@@ -168,17 +166,6 @@ export const authorizeRequestedTypes = async (
       sawForbidden = true;
       continue;
     }
-    if (contentType === 'static-pages.page' && readMainserverScopeResolverMode() !== 'automatic') {
-      const access = await authorizeContentPrimitiveForUser({
-        ctx,
-        action: resolveContentReadAction(contentType),
-        resource: { contentType },
-        permissions: resolvedPermissions.permissions,
-      });
-      if (access.ok) allowedTypes.push(contentType);
-      else sawForbidden = true;
-      continue;
-    }
     const decision = evaluateAuthorizeDecision(
       buildTypeAuthorizeRequest(instanceId, contentType, ctx.activeOrganizationId),
       resolvedPermissions.permissions
@@ -210,7 +197,7 @@ const resolveItemAccess = (
   permissions: readonly EffectivePermission[],
   actorAccountId: string | undefined
 ): IamContentAccessSummary => {
-  const organizationId = item.organizationId ?? activeOrganizationId;
+  const organizationId = activeOrganizationId;
   const canCreate = evaluateAuthorizeDecision(
     buildListAccessAuthorizeRequest({
       instanceId,
@@ -228,18 +215,9 @@ const resolveItemAccess = (
     organizationId,
     actorAccountId,
   });
-  const compatibilityPermissions = permissions.map((permission) => ({
-    ...permission,
-    ...(permission.accessScope === 'own' || permission.accessScope === 'organization'
-      ? { accessScope: undefined }
-      : {}),
-  }));
   const canUpdate =
     item.contentType !== 'static-pages.page' &&
-    (evaluateAuthorizeDecision(updateRequest, permissions).allowed ||
-      ((item.authorizationMode === 'credential_visible_compatibility' ||
-        readMainserverScopeResolverMode() !== 'automatic') &&
-        evaluateAuthorizeDecision(updateRequest, compatibilityPermissions).allowed));
+    evaluateAuthorizeDecision(updateRequest, permissions).allowed;
 
   return canUpdate
     ? {

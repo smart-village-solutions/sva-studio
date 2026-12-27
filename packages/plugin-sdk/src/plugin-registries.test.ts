@@ -1026,6 +1026,32 @@ describe('plugin registries', () => {
     ).toThrow('plugin_access_requirement_missing:news:news.sources.list:missing');
   });
 
+  it('accepts a read-only type and rejects an undeclared update permission', () => {
+    const definition = {
+      contentType: 'news.archive',
+      displayName: 'Archive',
+      studioContentType: { requiredReadAction: 'news.read', detailPath: '/admin/archive/$id' },
+    };
+    const registry = createContentTypeRegistry([definition]);
+    expect(registry.get('news.archive')?.studioContentType).toEqual(definition.studioContentType);
+    expect(() =>
+      createPluginRegistry([
+        {
+          ...newsPlugin,
+          contentTypes: [
+            {
+              ...definition,
+              studioContentType: {
+                ...definition.studioContentType,
+                requiredUpdateAction: 'other.update',
+              },
+            },
+          ],
+        },
+      ])
+    ).toThrow('plugin_content_type_update_action_invalid');
+  });
+
   it('rejects editable content contributions without a host history binding', () => {
     const editablePlugin: PluginDefinition = {
       ...newsPlugin,

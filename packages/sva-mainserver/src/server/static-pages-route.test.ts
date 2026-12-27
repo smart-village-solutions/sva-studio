@@ -293,6 +293,25 @@ describe('static page authorization', () => {
     expect(mocks.provider).not.toHaveBeenCalled();
   });
 
+  it('denies target lookup and transfer if one variant cannot be edited', async () => {
+    mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8', '9'] });
+    mocks.authorize.mockImplementation(({ action, resource }) =>
+      action === 'static-pages.update' && resource.contentId === '9' ? denied : allowed
+    );
+    expect((await dispatch(request('/8/targets', 'GET')))?.status).toBe(403);
+    expect(
+      (
+        await dispatch(
+          request('/8/transfer', 'POST', {
+            type: 'organization',
+            id: 'e40f11e3-1a44-440f-8bf2-f125d665f01a',
+          })
+        )
+      )?.status
+    ).toBe(403);
+    expect(mocks.transfer).not.toHaveBeenCalled();
+  });
+
   it('transfers all variants without issuing a provider mutation', async () => {
     mocks.ownership.mockResolvedValue({ id: 'core-id', owner: account, variantIds: ['8', '9'] });
     const target = { type: 'organization', id: 'e40f11e3-1a44-440f-8bf2-f125d665f01a' };
@@ -329,6 +348,7 @@ describe('static page authorization', () => {
     mocks.list.mockResolvedValue([page]);
     const target = { type: 'organization', id: 'e40f11e3-1a44-440f-8bf2-f125d665f01a' };
 
+    expect((await dispatch(request('/8/targets', 'GET')))?.status).toBe(409);
     const response = await dispatch(request('/8/transfer', 'POST', target));
 
     expect(response?.status).toBe(409);

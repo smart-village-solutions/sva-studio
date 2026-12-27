@@ -181,14 +181,11 @@ const dispatchTourOperation = async (
     case 'create':
       return writeTour(request, ctx, authorizedActor, route);
     default: {
-      const defaultActor = {
-        ...authorizedActor,
-        actingPrincipalType: authorizedActor.activeOrganizationId ? 'organization' : 'user',
-      } as const;
-      if (readMainserverScopeResolverMode() === 'automatic') {
-        const sources = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-          ? [undefined]
-          : resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId);
+        const sources =
+          readMainserverScopeResolverMode() !== 'automatic' ||
+          request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
+            ? [undefined]
+            : resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId);
         const response = await readMainserverResourceFromEditorialSources(
           { request, ctx, authorizedActor },
           sources,
@@ -213,21 +210,6 @@ const dispatchTourOperation = async (
           }
         );
         return response ?? errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
-      }
-      const actor = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-        ? await resolveMainserverResourceActor({
-            request,
-            ctx,
-            authorizedActor,
-            existingContent: true,
-          })
-        : defaultActor;
-      if (!actor)
-        return errorJson(403, 'forbidden', 'Die Tour ist im gewählten Kontext nicht lesbar.');
-      const tour = await getSvaMainserverTour(actor, route.id);
-      return tour
-        ? withMainserverContextBinding(json({ data: tour }), ctx)
-        : errorJson(404, 'not_found', 'Tour wurde nicht gefunden.');
     }
   }
 };
@@ -257,8 +239,7 @@ export const dispatchSvaMainserverToursRequest = async (
           contentType,
           ...(scopedMutation && 'id' in route ? { contentId: route.id } : {}),
         },
-        ...(scopedMutation ||
-        (route.kind === 'detail' && readMainserverScopeResolverMode() === 'automatic')
+        ...(scopedMutation || route.kind === 'detail'
           ? { credentialVisibleCompatibility: true }
           : {}),
       });

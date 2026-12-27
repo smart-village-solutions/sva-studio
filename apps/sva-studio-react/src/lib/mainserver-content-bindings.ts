@@ -64,7 +64,6 @@ export type MainserverContentBinding = Readonly<{
   upstreamModel?: MainserverUpstreamModel;
   /** Read permissions without an organization scope may still match organization-bound grants. */
   organizationOptional?: true;
-  exactProjectionOwnership?: true;
   payloadFilters?: readonly MainserverPayloadFilter[];
   readListFilters?: (read: (param: string) => unknown) => MainserverListFilters;
   matchesListPayload?: (payload: ContentJsonValue, query: IamContentListQuery, today: string) =>
@@ -175,7 +174,6 @@ export const mainserverContentBindings = [
     readModuleId: 'construction-sites',
     collectionSegment: 'construction-sites',
     upstreamModel: 'GenericItem',
-    exactProjectionOwnership: true,
     readListFilters: (read) => ({ constructionSiteFilters: readConstructionSiteListFilters(read) }),
     matchesListPayload: matchesConstructionSiteListPayload,
   },
@@ -185,7 +183,6 @@ export const mainserverContentBindings = [
     readModuleId: 'jobs',
     collectionSegment: 'jobs',
     upstreamModel: 'GenericItem',
-    exactProjectionOwnership: true,
     readListFilters: (read) => ({ jobFilters: readJobsListFilters(read) }),
     matchesListPayload: matchesJobListPayload,
   },

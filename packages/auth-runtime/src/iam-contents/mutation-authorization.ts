@@ -89,7 +89,7 @@ export const authorizeUpdateContentActions = async (
   const actions = resolveUpdateContentActions(currentContent, data);
   const sourcePermissions = await resolveContentAuthorizationPermissions(
     actor,
-    currentContent.organizationId
+    actor.activeOrganizationId
   );
 
   if ('error' in sourcePermissions) {

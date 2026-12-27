@@ -135,13 +135,14 @@ describe('Studio tour read routes', () => {
 
   it('uses the active context for detail without a selected author', async () => {
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
-    state.detail.mockResolvedValue(null);
-    expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(404);
     const connection = {
       ...actor,
       activeOrganizationId: 'org',
       actingPrincipalType: 'organization',
     };
+    state.resolveResourceActor.mockResolvedValueOnce(connection);
+    state.detail.mockResolvedValue(null);
+    expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(404);
     expect(state.detail).toHaveBeenCalledWith(connection, '1');
   });
 
@@ -150,7 +151,10 @@ describe('Studio tour read routes', () => {
     input.headers.set('x-sva-acting-principal-type', 'user');
     const personalActor = { ...actor, activeOrganizationId: 'org', actingPrincipalType: 'user' };
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
-    state.resolveResourceActor.mockResolvedValueOnce(personalActor);
+    state.resolveResourceActor
+      .mockResolvedValueOnce(personalActor)
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    state.resolveLifecycleAccess.mockResolvedValue({ 'tours.read': true });
     state.detail.mockResolvedValue({ id: '1' });
 
     expect((await dispatchSvaMainserverToursRequest(input))?.status).toBe(200);
@@ -159,7 +163,16 @@ describe('Studio tour read routes', () => {
     expect(state.detail).toHaveBeenCalledOnce();
   });
 
+  it('checks read scope even in shadow mode', async () => {
+    state.resolveResourceActor.mockResolvedValue(actor);
+    state.detail.mockResolvedValue({ id: '1', dataProvider: { id: 'foreign' } });
+    state.resolveLifecycleAccess.mockResolvedValue({ 'tours.read': false });
+    expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(403);
+  });
+
   it('uses personal credentials without an organization and rejects edits', async () => {
+    state.resolveResourceActor.mockResolvedValueOnce({ ...actor, actingPrincipalType: 'user' });
+    state.resolveLifecycleAccess.mockResolvedValue({ 'tours.read': true });
     state.detail.mockResolvedValue({ id: '1' });
     expect((await dispatchSvaMainserverToursRequest(request('/1')))?.status).toBe(200);
     expect(state.detail).toHaveBeenCalledWith({ ...actor, actingPrincipalType: 'user' }, '1');

@@ -52,6 +52,7 @@ vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
     authorizationMode: 'exact',
     reason: 'allowed',
   })),
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -530,7 +531,7 @@ describe('mainserver content route contracts', () => {
         deviations: [],
       });
       state.authorizeMainserverDataProviderAccess.mockImplementation(async (input) => ({
-        allowed: input.forceExactScopeAuthorization !== true,
+        allowed: input.action.endsWith('.read') || input.forceExactScopeAuthorization !== true,
         authorizationMode: 'exact',
         reason: 'data_provider_mismatch',
       }));

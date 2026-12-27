@@ -276,66 +276,85 @@ describe('RoleDetailPage', () => {
     });
   });
 
-  it('allows switching to permissions tab and saving permission changes', async () => {
-    const updateRole = vi.fn().mockResolvedValue(true);
-
-    useRolesMock.mockReturnValue({
-      roles: [
-        {
-          id: 'role-2',
-          roleKey: 'editor',
-          roleName: 'Editor',
-          externalRoleName: 'editor',
-          managedBy: 'studio',
-          description: 'Editorial role',
-          isSystemRole: false,
-          roleLevel: 20,
-          memberCount: 3,
-          syncState: 'synced',
-          permissions: [
-            { id: 'perm-2', permissionKey: 'content.updatePayload', description: null },
-          ],
-        },
-      ],
-      isLoading: false,
-      error: null,
-      mutationError: null,
-      reconcileReport: null,
-      refetch: vi.fn(),
-      clearMutationError: vi.fn(),
-      createRole: vi.fn(),
-      updateRole,
-      deleteRole: vi.fn(),
-      retryRoleSync: vi.fn(),
-      reconcile: vi.fn(),
-    });
-
-    render(<RoleDetailPage roleId="role-2" activeTab="permissions" />);
-
-    expect(screen.getByRole('tab', { name: 'Berechtigungen' }).getAttribute('aria-selected')).toBe(
-      'true'
-    );
-    const scopeOptions = screen.getAllByRole('combobox', {
-      name: /Geltungsbereich/,
-    })[0]?.textContent;
-    expect(scopeOptions).toContain('Alle Inhalte dieser Instanz');
-    expect(scopeOptions).toContain('Nur eigene Inhalte');
-    expect(scopeOptions).toContain('Eigene Inhalte und Inhalte der aktiven Organisation');
-
-    fireEvent.click(screen.getAllByLabelText(/Inhalte anzeigen/)[0]!);
-    const saveButtons = screen.getAllByRole('button', { name: 'Rechte speichern' });
-    expect(saveButtons).toHaveLength(2);
-    fireEvent.click(saveButtons[1]!);
-
-    await waitFor(() => {
-      expect(updateRole).toHaveBeenCalledWith('role-2', {
-        permissionAssignments: [
-          { permissionId: 'perm-1', accessScope: 'all' },
-          { permissionId: 'perm-2', accessScope: 'all' },
-        ],
+  it.each(['all', 'own', 'organization', undefined] as const)(
+    'preserves %s for transfer while adding Read with the default scope',
+    async (scope) => {
+      const catalog = useRolePermissionsMock();
+      useRolePermissionsMock.mockReturnValue({
+        ...catalog,
+        permissions: catalog.permissions.map((permission: { id: string }) =>
+          permission.id === 'perm-2'
+            ? { ...permission, permissionKey: 'content.transferOwnership' }
+            : permission
+        ),
       });
-    });
-  });
+      const updateRole = vi.fn().mockResolvedValue(true);
+
+      useRolesMock.mockReturnValue({
+        roles: [
+          {
+            id: 'role-2',
+            roleKey: 'editor',
+            roleName: 'Editor',
+            externalRoleName: 'editor',
+            managedBy: 'studio',
+            description: 'Editorial role',
+            isSystemRole: false,
+            roleLevel: 20,
+            memberCount: 3,
+            syncState: 'synced',
+            permissions: [
+              {
+                id: 'perm-2',
+                permissionKey: 'content.transferOwnership',
+                description: null,
+                accessScope: scope,
+                isScopeAssignable: true,
+                supportedAccessScopes: ['all', 'own', 'organization'],
+              },
+            ],
+          },
+        ],
+        isLoading: false,
+        error: null,
+        mutationError: null,
+        reconcileReport: null,
+        refetch: vi.fn(),
+        clearMutationError: vi.fn(),
+        createRole: vi.fn(),
+        updateRole,
+        deleteRole: vi.fn(),
+        retryRoleSync: vi.fn(),
+        reconcile: vi.fn(),
+      });
+
+      render(<RoleDetailPage roleId="role-2" activeTab="permissions" />);
+
+      expect(
+        screen.getByRole('tab', { name: 'Berechtigungen' }).getAttribute('aria-selected')
+      ).toBe('true');
+      const scopeOptions = screen.getAllByRole('combobox', {
+        name: /Geltungsbereich/,
+      })[0]?.textContent;
+      expect(scopeOptions).toContain('Alle Inhalte dieser Instanz');
+      expect(scopeOptions).toContain('Nur eigene Inhalte');
+      expect(scopeOptions).toContain('Eigene Inhalte und Inhalte der aktiven Organisation');
+
+      fireEvent.click(screen.getAllByLabelText(/Inhalte anzeigen/)[0]!);
+      const saveButtons = screen.getAllByRole('button', { name: 'Rechte speichern' });
+      expect(saveButtons).toHaveLength(2);
+      fireEvent.click(saveButtons[1]!);
+
+      await waitFor(() => {
+        expect(updateRole).toHaveBeenCalledWith('role-2', {
+          permissionAssignments: [
+            { permissionId: 'perm-1', accessScope: 'all' },
+            scope ? { permissionId: 'perm-2', accessScope: scope } : { permissionId: 'perm-2' },
+          ],
+        });
+      });
+    }
+  );
 
   it('sends binary permission assignments without accessScope for non-scope permissions', async () => {
     const updateRole = vi.fn().mockResolvedValue(true);

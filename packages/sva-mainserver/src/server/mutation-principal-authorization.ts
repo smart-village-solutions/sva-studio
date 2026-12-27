@@ -1,5 +1,5 @@
-import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
+  resolveContentRecordActions,
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
   beginMainserverMutationJournal,
@@ -164,7 +164,7 @@ const evaluateProviderActions = async (input: {
       ? selectMainserverActionAccessScopePermissions(
           input.permissions.permissions,
           action,
-          'content',
+          action.split('.')[0] || 'content',
           'all'
         )
       : input.permissions.permissions;
@@ -278,7 +278,21 @@ export const authorizeMainserverExistingContent = async (input: {
     );
   }
   const dataProviderId = input.item?.dataProvider?.id?.trim() ?? '';
-  const actions = [...new Set([input.action, ...(input.additionalActions ?? [])])];
+  const declared = resolveContentRecordActions(input.contentType);
+  const transfer = input.action === 'content.transferOwnership';
+  if (
+    !declared ||
+    (transfer && !declared.requiredUpdateAction) ||
+    (input.action.endsWith('.update') && input.action !== declared.requiredUpdateAction) ||
+    (input.action.endsWith('.delete') && input.action !== declared.requiredDeleteAction)
+  ) {
+    return errorJson(403, 'forbidden', 'Die Inhaltsaktion ist nicht verfügbar.');
+  }
+  const prerequisites = [declared.requiredReadAction];
+  if (transfer && declared.requiredUpdateAction) prerequisites.push(declared.requiredUpdateAction);
+  const actions = [
+    ...new Set([...prerequisites, input.action, ...(input.additionalActions ?? [])]),
+  ];
   const authorization = await evaluateProviderActions({
     actor: input.actor,
     actions,
@@ -286,10 +300,8 @@ export const authorizeMainserverExistingContent = async (input: {
     contentId: input.contentId,
     dataProviderId,
     permissions,
-    forceExactScopeAuthorization:
-      input.forceExactScopeAuthorization === true ||
-      actions.some((action) => resolveStandardEditorPermissionScope(action) === 'organization'),
-    ...(input.requiredAccessScope === 'all' ? { requireAllScopeActions: [input.action] } : {}),
+    forceExactScopeAuthorization: true,
+    ...(input.requiredAccessScope === 'all' ? { requireAllScopeActions: actions } : {}),
   });
   if (authorization instanceof Response) return authorization;
 

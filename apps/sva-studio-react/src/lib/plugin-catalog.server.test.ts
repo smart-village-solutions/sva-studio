@@ -157,3 +157,47 @@ describe('server plugin catalog', () => {
     ).toBe(true);
   });
 });
+
+it('derives assignment scopes from every registered content type and its declared operations', async () => {
+  const { configureContentTypeAuthorization, getManagedPermissionMetadata } = await import(
+    '@sva/auth-runtime/server'
+  );
+  const { studioContentTypes, pluginRegistry } = studioServerPluginCatalogReport.snapshot.registry;
+  expect(studioContentTypes.length).toBeGreaterThan(0);
+  configureContentTypeAuthorization([], studioContentTypes);
+  for (const type of studioContentTypes) {
+    const namespace = type.contentType.split('.')[0]!;
+    const permissions = pluginRegistry.get(namespace)?.permissions?.map(({ id }) => id) ?? [];
+    if (type.requiredCreateAction) {
+      expect(permissions).toContain(type.requiredCreateAction);
+      expect(getManagedPermissionMetadata(type.requiredCreateAction)?.isScopeAssignable).not.toBe(
+        true
+      );
+    }
+    const siblingTypes = studioContentTypes.filter((other) =>
+      other.contentType.startsWith(namespace + '.')
+    );
+    if (siblingTypes.length === 1) {
+      for (const [operation, key] of [
+        ['update', type.requiredUpdateAction],
+        ['delete', type.requiredDeleteAction],
+      ] as const) {
+        if (permissions.includes(namespace + '.' + operation))
+          expect(key).toBe(namespace + '.' + operation);
+      }
+    }
+    for (const action of [
+      type.requiredReadAction,
+      type.requiredUpdateAction,
+      type.requiredDeleteAction,
+    ]) {
+      if (!action) continue;
+      expect(permissions).toContain(action);
+      expect(getManagedPermissionMetadata(action), action).toMatchObject({
+        runtimeScope: 'record',
+        isScopeAssignable: true,
+        supportedAccessScopes: ['all', 'own', 'organization'],
+      });
+    }
+  }
+});

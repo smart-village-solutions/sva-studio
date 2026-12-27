@@ -29,7 +29,6 @@ import {
   loadProjectionTableSchemaMode,
   toMainserverContentType,
 } from './iam-content-list-projection-repository-schema.server.js';
-import { getMainserverContentBinding } from './mainserver-content-bindings.js';
 
 const contentProjectionLogger = createSdkLogger({
   component: 'iam-content-list-projection',
@@ -119,16 +118,11 @@ const enrichProjectionRowsWithBindingState = async (
     loadProjectionPrincipal(target, 'user', target.actorAccountId),
     loadProjectionPrincipal(target, 'organization', target.organizationId),
   ]);
-  const requiresExactOwnership = getMainserverContentBinding(
-    target.contentType
-  )?.exactProjectionOwnership;
-  const exact = requiresExactOwnership || readMainserverScopeResolverMode() === 'automatic';
-  const ambiguous =
-    exact && user?.dataProviderId && user.dataProviderId === organization?.dataProviderId;
+  const ambiguous = user?.dataProviderId && user.dataProviderId === organization?.dataProviderId;
   return {
     ...page,
     rows: page.rows.map((row) => {
-      const providerId = exact && !ambiguous ? row.sourceDataProviderId : undefined;
+      const providerId = !ambiguous ? row.sourceDataProviderId : undefined;
       return {
         ...row,
         ownerUserId:
@@ -141,7 +135,7 @@ const enrichProjectionRowsWithBindingState = async (
           row.credentialSource === 'organization'
             ? organization?.credentialFingerprint
             : user?.credentialFingerprint,
-        authorizationMode: exact ? 'exact' : 'credential_visible_compatibility',
+        authorizationMode: 'exact',
       };
     }),
   };

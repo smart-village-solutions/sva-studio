@@ -37,9 +37,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
-  resolveMainserverEditorialPrincipals:
-    (await importOriginal<typeof import('@sva/auth-runtime/server')>())
-      .resolveMainserverEditorialPrincipals,
+  resolveMainserverEditorialPrincipals: (
+    await importOriginal<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   readMainserverScopeResolverMode: state.scopeMode,
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
     allowed: true,
@@ -47,6 +47,7 @@ vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
     resolverMode: 'automatic',
     reason: 'allowed',
   })),
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -1553,7 +1554,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       dataProvider: { id: 'foreign-provider' },
     });
     state.authorizeMainserverDataProviderAccess.mockImplementation(async (input) => ({
-      allowed: input.forceExactScopeAuthorization !== true,
+      allowed: input.action.endsWith('.read') || input.forceExactScopeAuthorization !== true,
       authorizationMode: 'exact',
       reason: 'data_provider_mismatch',
     }));
@@ -1706,10 +1707,14 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ action: 'news.update', dataProviderId: 'dp-org-1' })
+      expect.objectContaining({ action: 'news.read', dataProviderId: 'dp-org-1' })
     );
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
       2,
+      expect.objectContaining({ action: 'news.update', dataProviderId: 'dp-org-1' })
+    );
+    expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
+      3,
       expect.objectContaining({ action: 'content.publish', dataProviderId: 'dp-org-1' })
     );
     expect(state.beginMainserverMutationJournal).toHaveBeenCalledWith(

@@ -1,3 +1,4 @@
+import { resolveContentRecordActions } from './content-type-authorization.js';
 import { isConfiguredPluginTenantEffectivelyActive } from '../plugin-tenant-lifecycle/access.js';
 import {
   GENERIC_CONTENT_TYPE,
@@ -21,6 +22,7 @@ import { withAuthenticatedUser } from '../middleware.js';
 import { getSession } from '../redis-session.js';
 import {
   buildContentAuthorizeRequest,
+  type ContentReadAction,
   type ContentAuthorizationAction,
   type ContentAuthorizationResource,
 } from './request-authorization.js';
@@ -111,13 +113,45 @@ export const resolveContentAuthorizationPermissions = async (
   }
 };
 
+const requiredContentActions = (
+  action: ContentAuthorizationAction,
+  resource: ContentAuthorizationResource
+): readonly ContentAuthorizationAction[] | undefined => {
+  if (
+    !resource.contentId ||
+    ![
+      'content.updateMetadata',
+      'content.updatePayload',
+      'content.delete',
+      'content.transferOwnership',
+    ].includes(action)
+  )
+    return [action];
+  const transfer = action === 'content.transferOwnership';
+  if (!resource.contentType || resource.contentType === GENERIC_CONTENT_TYPE) {
+    return transfer ? [action, 'content.read', 'content.updateMetadata'] : [action, 'content.read'];
+  }
+  const declared = resolveContentRecordActions(resource.contentType);
+  if (!declared || !isReadAction(declared.requiredReadAction)) return undefined;
+  if (!transfer) return [action, declared.requiredReadAction];
+  const update = declared.requiredUpdateAction;
+  return update && isUpdateAction(update)
+    ? [action, declared.requiredReadAction, update]
+    : undefined;
+};
+
+const isReadAction = (action: string): action is ContentReadAction => action.endsWith('.read');
+const isUpdateAction = (action: string): action is `${string}.update` => action.endsWith('.update');
+
 export const authorizeContentAction = async (
   actor: ResolvedContentActor['actor'],
   action: ContentAuthorizationAction,
   resource: ContentAuthorizationResource = {},
   options: ContentAuthorizationOptions = {}
 ): Promise<Response | null> => {
-  const organizationId = resource.organizationId ?? actor.activeOrganizationId;
+  const organizationId = resource.contentId
+    ? actor.activeOrganizationId
+    : (resource.organizationId ?? actor.activeOrganizationId);
   try {
     const resolvedPermissions = options.permissions
       ? { permissions: options.permissions }
@@ -143,28 +177,32 @@ export const authorizeContentAction = async (
         );
     }
 
-    const request = buildContentAuthorizeRequest(actor, action, resource);
-    const decision = evaluateAuthorizeDecision(request, resolvedPermissions.permissions);
-    if (decision.allowed) {
-      return null;
-    }
+    const requiredActions = requiredContentActions(action, resource);
+    if (!requiredActions)
+      return createApiError(403, 'forbidden', 'Kein Zugriff auf den Inhalt.', actor.requestId);
+    for (const required of requiredActions) {
+      const request = buildContentAuthorizeRequest(actor, required, resource);
+      const decision = evaluateAuthorizeDecision(request, resolvedPermissions.permissions);
+      if (decision.allowed) continue;
 
-    logContentAuthorizationDenied(actor, action, resource, decision.reason);
-    const permissionDenial = createPermissionDenialDetailsForAction(action, decision.reason);
-    return createApiError(
-      403,
-      'forbidden',
-      'Keine Berechtigung für diese Inhaltsoperation.',
-      actor.requestId,
-      {
-        ...permissionDenial,
-        reason_code: 'capability_authorization_denied',
-        ...(resource.domainCapability ? { domain_capability: resource.domainCapability } : {}),
-        primitive_action: action,
-        resource_type: 'content',
-        ...(resource.contentId ? { resource_id: resource.contentId } : {}),
-      }
-    );
+      logContentAuthorizationDenied(actor, required, resource, decision.reason);
+      const permissionDenial = createPermissionDenialDetailsForAction(required, decision.reason);
+      return createApiError(
+        403,
+        'forbidden',
+        'Keine Berechtigung für diese Inhaltsoperation.',
+        actor.requestId,
+        {
+          ...permissionDenial,
+          reason_code: 'capability_authorization_denied',
+          ...(resource.domainCapability ? { domain_capability: resource.domainCapability } : {}),
+          primitive_action: required,
+          resource_type: 'content',
+          ...(resource.contentId ? { resource_id: resource.contentId } : {}),
+        }
+      );
+    }
+    return null;
   } catch (error) {
     accountLogger.error('Content authorization failed', {
       operation: 'content_authorize',

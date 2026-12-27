@@ -1230,7 +1230,7 @@ Vor Schritt 1 ruft `Promote` mit derselben GitHub-OIDC-Grenze `GET /_ops/backup/
 
 ## Redaktionelle Mainserver-Inhalte übertragen
 
-Im gemeinsamen Inhaberbereich autorisiert der Host `content.transferOwnership` auf der Quellressource und löst den ausgewählten Ziel-Principal zur bestätigten DataProvider-Bindung auf. Baustellen und Stellenanzeigen verwenden den gemeinsamen Mainserver-Transfer als GenericItem. Der Host prüft vorher das aktive Fachmodul und den exakten registrierten Fachtyp. Nach bestätigter Übertragung werden Projektion und Historie über dieselbe Vorgangs-ID nachgezogen.
+Im gemeinsamen Inhaberbereich prüft der Host Read, Update und `content.transferOwnership` auf der Quellressource und löst den ausgewählten Ziel-Principal zur bestätigten DataProvider-Bindung auf. Baustellen und Stellenanzeigen verwenden den gemeinsamen Mainserver-Transfer als GenericItem. Der Host prüft vorher das aktive Fachmodul und den exakten registrierten Fachtyp. Nach bestätigter Übertragung werden Projektion und Historie über dieselbe Vorgangs-ID nachgezogen.
 
 Ein eigenständiger Gutscheintransfer bleibt gesperrt. Die Mainserver-Mutation führt Gutscheine beim verlustfreien Transfer ihres Einlöseorts mit. Sie bricht ab, wenn der Datenanbieter eines zugehörigen Datensatzes vom erwarteten Quell-DataProvider abweicht.
 

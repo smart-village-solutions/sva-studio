@@ -1,4 +1,3 @@
-import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverDataProviderAccess,
   authorizeMainserverDataProviderAccessBatch,
@@ -157,7 +156,12 @@ const buildActionContext = (
 ) => {
   const requireAllScope = input.requireAllScopeActions?.includes(action) === true;
   const actionPermissions = requireAllScope
-    ? selectMainserverActionAccessScopePermissions(permissions, action, 'content', 'all')
+    ? selectMainserverActionAccessScopePermissions(
+        permissions,
+        action,
+        action.split('.')[0] || 'content',
+        'all'
+      )
     : permissions;
   if (requireAllScope && actionPermissions.length === 0) return undefined;
   const { actor } = input;
@@ -175,10 +179,7 @@ const buildActionContext = (
     ...(actor.editorialRead && action.endsWith('.read') ? { editorialRead: true as const } : {}),
     contentType: input.contentType,
     permissions: actionPermissions,
-    ...(input.forceExactScopeActions?.includes(action) ||
-    resolveStandardEditorPermissionScope(action) === 'organization'
-      ? { forceExactScopeAuthorization: true }
-      : {}),
+    forceExactScopeAuthorization: true,
   };
 };
 

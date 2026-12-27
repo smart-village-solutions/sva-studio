@@ -1133,8 +1133,8 @@ Der News-Editor hält historische Mainserver-Felder in einem internen Legacy-Sna
 
 Die gemeinsame Aktion `content.transferOwnership` gilt für aktivierte redaktionelle Typen mit bestätigtem Mainserver-Transfervertrag. Bei Baustellen und Stellenanzeigen bleiben Modulaktivierung und exakte Typzuordnung vor dem Provider-Write verbindlich. Gutscheine und ihr Einlöseort behalten beim Transfer denselben Datenanbieter.
 
-- `content.transferOwnership` ist von normaler Metadatenbearbeitung getrennt und wird gegen den aktuellen Source-Scope geprüft.
-- Scope `all` autorisiert den frisch gelesenen Quell-DataProvider ohne Lifecycle- oder Credential-Abhängigkeit vom bisherigen Principal; `own` und `organization` verlangen Bindungsevidenz nur zum Nachweis ihres engeren Source-Scopes.
+- Zielsuche und Übertragung verlangen Read, Update und `content.transferOwnership` am selben aktuellen Quellinhalt. Bei Sammelaktionen wird jeder Datensatz neu geprüft. Update allein verleiht kein Transferrecht.
+- Bei drei passenden Freigaben erlaubt Scope `all` den frisch gelesenen Quell-DataProvider ohne Lifecycle- oder Credential-Abhängigkeit vom bisherigen Principal; `own` und `organization` verlangen Bindungsevidenz nur zum Nachweis ihres engeren Source-Scopes.
 - Der autorisierte Actor führt Pre-Read, Provider-Write und Source-Re-Read aus. Aktivstatus, eindeutige Bindung und verwendbare Credentials bleiben ausschließlich Anforderungen an den Ziel-Principal.
 - Aktueller Inhaber ist der gegenwärtige Owner beziehungsweise Mainserver-DataProvider, niemals eine Rekonstruktion aus Audit oder Historie.
 - Transferaudits verwenden die Coverage `studio_mutations` und technische Principal-, Provider-, Operations- und Binding-Referenzen ohne E-Mail-Adressen oder Secrets.

@@ -881,6 +881,10 @@ Neu hinzugekommene Bausteine im Change `add-iam-organization-management-hierarch
 5. Gutscheine, Stellenanzeigen und Baustellen
    - Der Mainserver-Adapter reserviert Galerie-Schreibvorgänge im bestehenden Mutationsjournal. Die Auth-Runtime verwendet für Reservierungsabschluss, Medienaktivierung und Galeriereferenzen dieselbe Mandantentransaktion.
 
+## Inhaltsrechte aus der Plugin-Registry
+
+Der Studio-Host übergibt die registrierten Studio-Inhaltstypen beim Start an `configureContentTypeAuthorization`. Die Auth-Runtime ordnet Datensätze den Fachaktionen zu. IAM-Admin stellt daraus die [zuweisbaren Geltungsbereiche](../reference/content-management-core-contract.md) für Rollen und Berechtigungsabfragen bereit. Die Standardredaktion konsumiert diese Rechte wie andere Rollen. Pluginlose Kernrechte und Spezialaktionen bleiben separat klassifiziert.
+
 ## Zentraler Backup-Agent
 
 ### Ergänzung 2026-08: Resiliente Mainserver-Detailgrenze

@@ -1,4 +1,5 @@
 import {
+  resolveContentRecordActions,
   readConfiguredPluginTenantAccess,
   resolveActorInfo,
   type AuthenticatedRequestContext,
@@ -168,9 +169,8 @@ export const canReadOwnershipRecord = async (
   actor: MainserverMutationActor,
   item: NonNullable<Awaited<ReturnType<typeof loadOwnershipItem>>>
 ): Promise<boolean> => {
-  const moduleId = ownershipModule(route.contentType);
-  if (!moduleId) return true;
-  const action = `${moduleId}.read`;
+  const action = resolveContentRecordActions(route.contentType)?.requiredReadAction;
+  if (!action) return false;
   const access = await resolveMainserverResourceAccess({
     actor,
     actions: [action],

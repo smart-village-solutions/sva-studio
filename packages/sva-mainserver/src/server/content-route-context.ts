@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import type { MainserverMutationActor } from './mutation-principal-types.js';
 import { errorJson } from './content-route-core.js';
 
 export type MainserverActingPrincipalType = 'organization' | 'user';
@@ -9,6 +10,16 @@ export const MAINSERVER_CONTRACT_VERSION_HEADER = 'x-sva-mainserver-contract-ver
 export const MAINSERVER_CONTRACT_VERSION = '2';
 export const MAINSERVER_CONTEXT_BINDING_HEADER = 'x-sva-context-binding';
 export const MAINSERVER_OPERATION_ID_HEADER = 'x-sva-operation-id';
+
+// Private to one automatic GET. The actor and its source request share the same evidence.
+export type EditorialReadEvidence = {
+  credentialProviderId?: string;
+  resource?: { type: string; id: string; providerId: string };
+};
+export const editorialReadEvidence = new WeakMap<
+  Request | MainserverMutationActor,
+  EditorialReadEvidence
+>();
 
 type MainserverSessionContext = Readonly<{
   activeOrganizationId?: string;

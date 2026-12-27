@@ -1690,7 +1690,9 @@ describe('appRouteBindings', () => {
           })
         );
       }
-      routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError(code));
+      routeState.requestMainserverJson
+        .mockRejectedValueOnce(new MainserverApiError('acting_principal_type_required'))
+        .mockRejectedValueOnce(new MainserverApiError(code));
       const { appRouteBindings } = await import('./app-route-bindings');
       render(<appRouteBindings.poiDetail />);
 
@@ -1699,6 +1701,10 @@ describe('appRouteBindings', () => {
           'user'
         );
         expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(2, {
+          url: '/api/v1/mainserver/poi/4711',
+          init: { headers: createMainserverReadHeaders('organization') },
+        });
+        expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(3, {
           url: '/api/v1/mainserver/poi/4711',
           init: { headers: createMainserverReadHeaders('user') },
         });
@@ -1710,6 +1716,66 @@ describe('appRouteBindings', () => {
       }
     }
   );
+
+  it.each([undefined, 'organization'] as const)(
+    'opens a personal Jobs direct link using the server selection despite projection %s',
+    async (credentialSource) => {
+      routeState.params = { id: '909' };
+      routeState.organizationContext = {
+        activeOrganizationId: 'org-1',
+        organizations: [{
+          organizationId: 'org-1', organizationKey: 'town', displayName: 'Town',
+          organizationType: 'municipality', contentAuthorPolicy: 'org_only',
+          isActive: true, isDefaultContext: true,
+        }],
+      };
+      routeState.getContent.mockResolvedValue({ data: { credentialSource } });
+      routeState.requestMainserverJson.mockImplementation(async ({ onResponse }) => {
+        onResponse?.({ actingPrincipalType: 'user' });
+        return { data: { dataProvider: { id: 'provider-1' } } };
+      });
+      const { MainserverResourcePrincipalBoundary } =
+        await import('./mainserver-resource-principal-boundary');
+      render(
+        <MainserverResourcePrincipalBoundary contentType="jobs.job">
+          {(control) => <div data-testid="job-principal">{control.value}</div>}
+        </MainserverResourcePrincipalBoundary>
+      );
+      expect((await screen.findByTestId('job-principal')).textContent).toBe('user');
+      expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+        url: '/api/v1/mainserver/jobs/909', onResponse: expect.any(Function),
+      });
+    }
+  );
+
+  it('does not replace a denied explicit Jobs source with the projected source', async () => {
+    routeState.params = { id: '909' };
+    routeState.search = { principal: 'organization' };
+    routeState.organizationContext = {
+      activeOrganizationId: 'org-1',
+      organizations: [{
+        organizationId: 'org-1', organizationKey: 'town', displayName: 'Town',
+        organizationType: 'municipality', contentAuthorPolicy: 'org_only',
+        isActive: true, isDefaultContext: true,
+      }],
+    };
+    routeState.getContent.mockResolvedValue({ data: { credentialSource: 'user' } });
+    routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError('forbidden'));
+    const { MainserverResourcePrincipalBoundary } =
+      await import('./mainserver-resource-principal-boundary');
+    render(
+      <MainserverResourcePrincipalBoundary contentType="jobs.job">
+        {() => <div data-testid="job-editor" />}
+      </MainserverResourcePrincipalBoundary>
+    );
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByTestId('job-editor')).toBeNull();
+    expect(routeState.requestMainserverJson).toHaveBeenCalledOnce();
+    expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+      url: '/api/v1/mainserver/jobs/909',
+      init: { headers: createMainserverReadHeaders('organization') },
+    });
+  });
 
   it.each(['org_or_personal', 'org_only'] as const)(
     'uses the personal Jobs list link with the %s policy',

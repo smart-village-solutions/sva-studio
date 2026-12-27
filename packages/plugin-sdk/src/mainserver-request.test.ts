@@ -410,6 +410,7 @@ describe('mainserver-request', () => {
               headers: {
                 'content-type': 'application/json; charset=utf-8',
                 'x-sva-context-binding': 'v1.loaded-context',
+                'x-sva-acting-principal-type': 'user',
               },
             })
         ) as typeof fetch,
@@ -424,6 +425,7 @@ describe('mainserver-request', () => {
         ok: true,
         contentType: 'application/json; charset=utf-8',
         contextBinding: 'v1.loaded-context',
+        actingPrincipalType: 'user',
       })
     );
   });

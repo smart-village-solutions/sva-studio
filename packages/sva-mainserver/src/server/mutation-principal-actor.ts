@@ -13,6 +13,7 @@ import type { SvaMainserverConnectionInput } from '../types.js';
 import {
   MAINSERVER_ACTING_PRINCIPAL_HEADER,
   createMainserverContextBinding,
+  editorialReadEvidence,
   MAINSERVER_CONTRACT_VERSION,
   MAINSERVER_CONTRACT_VERSION_HEADER,
   MAINSERVER_CONTEXT_BINDING_HEADER,
@@ -94,7 +95,11 @@ export const ensureStableDataProviderIdentity = async (
       principalId: actor.mutationPrincipalContext.actingPrincipalId,
       credentialFingerprint: actor.mutationPrincipalContext.credentialFingerprint,
     });
-    if (existingBinding) return null;
+    const evidence = editorialReadEvidence.get(actor);
+    if (existingBinding) {
+      if (evidence) evidence.credentialProviderId = existingBinding.dataProviderId;
+      return null;
+    }
 
     const identity = await loadSvaMainserverDataProviderIdentity(actor);
     const observation = await recordMainserverDataProviderObservation({
@@ -106,6 +111,8 @@ export const ensureStableDataProviderIdentity = async (
       dataProviderName: identity.dataProvider.name,
       evidenceKind: 'identity_endpoint',
     });
+    if (evidence && observation.outcome !== 'conflict')
+      evidence.credentialProviderId = identity.dataProvider.id;
     if (observation.outcome === 'conflict') {
       if (options.reconcileConflicts !== true) {
         return errorJson(
@@ -281,6 +288,8 @@ export const resolveMainserverResourceActorOrResponse = async (input: {
     ...(editorialRead ? { editorialRead: true } : {}),
   });
   if (isResponse(actor)) return actor;
+  const evidence = editorialReadEvidence.get(input.request);
+  if (evidence && editorialRead) editorialReadEvidence.set(actor, evidence);
   return (await ensureStableDataProviderIdentity(actor)) ?? actor;
 };
 

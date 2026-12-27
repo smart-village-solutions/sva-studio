@@ -9,7 +9,11 @@ import {
 
 import { SvaMainserverError } from './errors.js';
 import { errorJson } from './content-route-core.js';
-import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
+import {
+  MAINSERVER_ACTING_PRINCIPAL_HEADER,
+  editorialReadEvidence,
+  type EditorialReadEvidence,
+} from './content-route-context.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
 import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import type {
@@ -20,38 +24,69 @@ import { selectMainserverActionAccessScopePermissions } from './mutation-princip
 
 export type MainserverResourceAccess = Readonly<Record<string, boolean>>;
 
+type ReadableDetail = {
+  response: Response;
+  resource: NonNullable<EditorialReadEvidence['resource']>;
+};
+
+const matchesVerifiedOwner = (
+  previous: ReadableDetail,
+  evidence: EditorialReadEvidence
+): boolean => {
+  const { resource, credentialProviderId } = evidence;
+  return Boolean(
+    resource &&
+    resource.type === previous.resource.type &&
+    resource.id === previous.resource.id &&
+    resource.providerId === previous.resource.providerId &&
+    resource.providerId === credentialProviderId
+  );
+};
+
+const withEditorialSource = (original: Request, source: 'organization' | 'user') => {
+  const headers = new Headers(original.headers);
+  headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+  // srvx NodeRequest does not carry the native Fetch private state needed for cloning.
+  return new Request(original.url, { method: original.method, headers, signal: original.signal });
+};
+
+const failurePriority = (status: number) => {
+  if (status >= 500) return 3;
+  if (status === 404) return 0;
+  if (status === 403) return 1;
+  return 2;
+};
+
 const readFromEditorialSources = async (
   original: Request,
   sources: readonly ('organization' | 'user' | undefined)[],
   read: (request: Request) => Promise<Response | undefined>
 ): Promise<Response | undefined> => {
-  let temporaryFailure: Response | undefined;
-  let unavailable: Response | undefined;
-  let denied: Response | undefined;
-  let missing: Response | undefined;
+  let readable: ReadableDetail | undefined;
+  let failure: Response | undefined;
   for (const source of sources) {
-    let request = original;
-    if (source) {
-      const headers = new Headers(request.headers);
-      headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
-      // srvx NodeRequest does not carry the native Fetch private state needed for cloning.
-      request = new Request(original.url, {
-        method: original.method,
-        headers,
-        signal: original.signal,
-      });
-    }
+    const evidence: EditorialReadEvidence = {};
+    const request = source ? withEditorialSource(original, source) : original;
+    if (sources.length > 1) editorialReadEvidence.set(request, evidence);
     const response = await read(request).catch((error: unknown) =>
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
     );
     if (!response) continue;
+    if (response.ok && source) {
+      response.headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+      const { resource, credentialProviderId } = evidence;
+      if (readable) return matchesVerifiedOwner(readable, evidence) ? response : readable.response;
+      if (!resource || !credentialProviderId || resource.providerId === credentialProviderId)
+        return response;
+      readable = { response, resource };
+      continue;
+    }
     if (response.ok || sources.length === 1) return response;
-    if (response.status >= 500) temporaryFailure ??= response;
-    else if (response.status === 403) denied ??= response;
-    else if (response.status === 404) missing ??= response;
-    else unavailable ??= response;
+    if (!failure || failurePriority(response.status) > failurePriority(failure.status)) {
+      failure = response;
+    }
   }
-  return temporaryFailure ?? unavailable ?? denied ?? missing;
+  return readable?.response ?? failure;
 };
 
 export const readMainserverResourceFromEditorialSources = (
@@ -192,7 +227,19 @@ export const resolveMainserverResourceAccess = async (
       return [action, decision.allowed] as const;
     })
   );
-  return Object.fromEntries(decisions);
+  const access = Object.fromEntries(decisions);
+  const evidence = editorialReadEvidence.get(input.actor);
+  const providerId = readDataProviderId(input.item);
+  if (
+    evidence &&
+    input.requiredAction &&
+    access[input.requiredAction] &&
+    input.item?.id &&
+    providerId
+  ) {
+    evidence.resource = { type: input.contentType, id: input.item.id, providerId };
+  }
+  return access;
 };
 
 /**

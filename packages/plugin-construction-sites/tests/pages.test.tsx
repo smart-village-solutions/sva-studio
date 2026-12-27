@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   get: vi.fn(),
   save: vi.fn(),
+  remove: vi.fn(),
   categories: vi.fn(),
   history: vi.fn(),
   realMedia: false,
@@ -65,6 +66,7 @@ vi.mock('@sva/plugin-sdk', async (original) => ({
 vi.mock('../src/construction-sites.api.js', async (original) => ({
   ...(await original<object>()),
   getConstructionSite: (...args: unknown[]) => state.get(...args),
+  deleteConstructionSite: state.remove,
   saveConstructionSite: (...args: unknown[]) => state.save(...args),
   listConstructionSiteCategories: (...args: unknown[]) => state.categories(...args),
 }));
@@ -147,6 +149,7 @@ beforeEach(() => {
       'construction-sites.read',
       'construction-sites.create',
       'construction-sites.update',
+      'construction-sites.delete',
     ],
     unscopedPermissionActions: ['construction-sites.update'],
   });
@@ -158,6 +161,43 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+it('hides deletion without resource access', async () => {
+  render(<ConstructionSitesEditPage />);
+  await screen.findByDisplayValue('Brückenbau');
+  expect(screen.queryByRole('button', { name: 'Löschen' })).toBeNull();
+});
+it('confirms deletion independently of update access and returns to the list only on success', async () => {
+  state.get.mockResolvedValueOnce({
+    data: record,
+    access: { 'construction-sites.delete': true, 'construction-sites.update': false },
+  });
+  state.remove.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce({ id: '42' });
+  render(<ConstructionSitesEditPage />);
+  const button = await screen.findByRole('button', { name: 'Löschen' });
+  fireEvent.click(button);
+  fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+  expect(state.remove).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog.textContent).toContain('Brückenbau');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+  await screen.findByText('Die Baustelle konnte nicht gelöscht werden.');
+  expect(state.navigate).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+  await waitFor(() =>
+    expect(state.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '/admin/content',
+        search: { type: 'construction-sites.construction-site', page: 1 },
+      })
+    )
+  );
+  expect(state.remove).toHaveBeenCalledWith('42', 'user');
+  expect(state.remove).toHaveBeenCalledTimes(2);
+  expect(state.save).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Löschen' })).toBeNull();
+});
+
 it('renders the shared host ownership panel in the existing content basis tab', async () => {
   render(
     <ContentOwnershipSlotsProvider value={{ panel: <p>Host-Inhaber</p> }}>

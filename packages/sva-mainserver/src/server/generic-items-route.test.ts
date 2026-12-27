@@ -934,6 +934,18 @@ describe('dispatchSvaMainserverGenericItemsRequest', () => {
     });
   });
 
+  it('requires the dedicated route to delete a construction site', async () => {
+    mockAuthorizedMutation();
+    state.getSvaMainserverGenericItem.mockResolvedValueOnce({
+      id: '42',
+      genericType: 'ConstructionSite',
+    });
+    const response = await dispatchSvaMainserverGenericItemsRequest(
+      createRequest('https://studio.test/api/v1/mainserver/generic-items/42', { method: 'DELETE' })
+    );
+    expect(response?.status).toBe(404);
+    expect(state.deleteSvaMainserverGenericItem).not.toHaveBeenCalled();
+  });
   it('deletes generic items', async () => {
     mockAuthorizedMutation();
     state.deleteSvaMainserverGenericItem.mockResolvedValue({ id: 'generic-1', deleted: true });

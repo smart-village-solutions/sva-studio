@@ -1,3 +1,4 @@
+import { handleDeleteRequest } from './generic-items-route-create-delete.js';
 import {
   readMainserverScopeResolverMode,
   resolveMainserverEditorialPrincipals,
@@ -39,12 +40,17 @@ async function read(request: Request, ctx: AuthenticatedRequestContext, id: stri
           actions: [
             'construction-sites.read',
             'construction-sites.update',
+            'construction-sites.delete',
             'content.publish',
             'content.changeStatus',
           ],
           contentType: CONSTRUCTION_SITES_TYPE,
           item: result.data,
-          forceExactScopeActions: ['construction-sites.read', 'construction-sites.update'],
+          forceExactScopeActions: [
+            'construction-sites.read',
+            'construction-sites.update',
+            'construction-sites.delete',
+          ],
           requiredAction: 'construction-sites.read',
         });
         return access['construction-sites.read']
@@ -74,6 +80,16 @@ export async function dispatchSvaMainserverConstructionSitesRequest(
         response = await mutateConstructionSite(request, ctx);
       else if (route.kind === 'item' && request.method === 'PATCH')
         response = await mutateConstructionSite(request, ctx, route.itemId);
+      else if (route.kind === 'item' && request.method === 'DELETE')
+        response = await handleDeleteRequest(
+          request,
+          ctx,
+          'construction-sites',
+          undefined,
+          route.itemId,
+          (operation, contentId) =>
+            logger.info('Construction site deleted', { operation, content_id: contentId })
+        );
       else response = errorJson(405, 'method_not_allowed', 'method_not_allowed');
       return withMainserverContextBinding(response, ctx);
     } catch (error) {

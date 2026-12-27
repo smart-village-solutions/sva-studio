@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   credential: 'credential-1',
   entries: new Map<string, { hash: string; body?: unknown }>(),
   get: vi.fn(),
+  generic: vi.fn(),
+  remove: vi.fn(),
   write: vi.fn(),
   prepare: vi.fn(),
   recover: vi.fn(),
@@ -25,6 +27,7 @@ const state = vi.hoisted(() => ({
   resourceAccess: vi.fn(),
   authorizeExisting: vi.fn(),
   replaceGalleryReferences: vi.fn(),
+  replaceReferences: vi.fn(),
   claimGalleryWrite: vi.fn(),
   reserveGallery: vi.fn(),
   settleGallery: vi.fn(),
@@ -108,6 +111,11 @@ vi.mock('./mutation-principal-actor.js', () => ({
   resolveMainserverResourceActorOrResponse: async () => actor(),
 }));
 vi.mock('./mutation-principal.js', () => ({
+  runMainserverMutationWithFailureFinalization: ({
+    operation,
+  }: {
+    operation: () => Promise<Response>;
+  }) => operation(),
   resolveMainserverMutationActor: () => state.actorFailure ?? actor(),
   resolveMainserverResourceActor: () => actor(),
   resolveMainserverResourceAccess: (input: unknown) => state.resourceAccess(input),
@@ -119,6 +127,8 @@ vi.mock('./mutation-principal.js', () => ({
   toMainserverAdditionalActions: () => [],
 }));
 vi.mock('./service.js', () => ({
+  getSvaMainserverGenericItem: state.generic,
+  deleteSvaMainserverGenericItem: state.remove,
   listSvaMainserverCategories: (...args: unknown[]) => state.categories(...args),
   getSvaMainserverConstructionSite: (...args: unknown[]) => state.get(...args),
   prepareSvaMainserverConstructionSite: (...args: unknown[]) => state.prepare(...args),
@@ -160,6 +170,7 @@ beforeEach(() => {
   );
   state.settleGallery.mockReset().mockImplementation(async (_input, _outcome, execute) => {
     await execute({
+      replaceReferences: state.replaceReferences,
       ...{
         getAssetById: state.asset,
         replaceGalleryReferences: state.replaceGalleryReferences,
@@ -202,10 +213,114 @@ beforeEach(() => {
   );
 });
 describe('construction-sites HTTP contract', () => {
-  it('does not claim unrelated routes and rejects DELETE', async () => {
+  it('does not claim unrelated routes and rejects collection DELETE', async () => {
     expect(await dispatch(new Request('https://studio.test/other'))).toBeNull();
-    expect((await dispatch(new Request(`${base}/42`, { method: 'DELETE' })))?.status).toBe(405);
+    expect((await dispatch(new Request(base, { method: 'DELETE' })))?.status).toBe(405);
     expect(state.write).not.toHaveBeenCalled();
+  });
+  const remove = () => dispatch(new Request(base + '/42', { method: 'DELETE' }));
+  it('deletes only an authorized construction site and records its tombstone', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockResolvedValue({ id: '42' });
+    expect((await remove())?.status).toBe(200);
+    expect(state.authorizeExisting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'construction-sites.delete',
+        contentType: 'construction-sites.construction-site',
+        forceExactScopeAuthorization: true,
+      })
+    );
+    expect(state.remove).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ genericItemId: '42' })
+    );
+    expect(state.finalize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentId: '42',
+        completedSteps: ['provider_write', 'tombstone', 'media_references'],
+        observedDataProviderId: 'provider-1',
+      })
+    );
+    expect(state.replaceReferences).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'construction-sites.construction-site',
+      targetId: '42',
+      references: [],
+    });
+    expect(state.reserveGallery).toHaveBeenCalledBefore(state.remove);
+    expect(state.settleGallery).toHaveBeenCalledWith(
+      expect.objectContaining({ targetType: 'construction-sites.construction-site' }),
+      'applied',
+      expect.any(Function)
+    );
+    expect(state.remove).toHaveBeenCalledBefore(state.replaceReferences);
+    expect(state.replaceReferences).toHaveBeenCalledBefore(state.finalize);
+  });
+  it('blocks deletion while a save or its creation predecessor still owns gallery settlement', async () => {
+    const previousOperationId = 'f43b23ce-40d1-4339-9b26-594d65c311d4';
+    state.generic.mockResolvedValueOnce({
+      ...record(),
+      payload: { studioConstructionSiteOperation: previousOperationId },
+    });
+    state.reserveGallery.mockResolvedValueOnce(false);
+    expect((await remove())?.status).toBe(409);
+    expect(state.reserveGallery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: JSON.stringify(['construction-sites.construction-site', 'target', '42']),
+        previousOperationId,
+      }),
+      expect.any(Function),
+      undefined
+    );
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.settleGallery).not.toHaveBeenCalled();
+    expect(state.replaceReferences).not.toHaveBeenCalled();
+  });
+  it('keeps references when the provider delete fails', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockRejectedValueOnce(new Error('provider failed'));
+    expect((await remove())?.status).toBe(502);
+    expect(state.settleGallery).toHaveBeenCalledWith(
+      expect.anything(),
+      'not_applied',
+      expect.any(Function)
+    );
+    expect(state.replaceReferences).not.toHaveBeenCalled();
+  });
+  it('records partial success without repeating a delete when media cleanup fails', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockResolvedValue({ id: '42' });
+    state.replaceReferences.mockRejectedValueOnce(new Error('media unavailable'));
+    const response = await remove();
+    expect(response?.status).toBe(202);
+    expect(await response?.json()).toMatchObject({
+      data: { id: '42', reconciliationRequired: true },
+    });
+    expect(state.remove).toHaveBeenCalledTimes(1);
+    expect(state.finalize).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        providerOutcome: 'succeeded',
+        reconciliationStatus: 'reconciliation_required',
+        lastErrorCode: 'media_reference_cleanup_failed',
+        completedSteps: ['provider_write', 'tombstone'],
+      })
+    );
+  });
+  it('blocks invalid CSRF, missing rights, foreign types and denied ownership before deletion', async () => {
+    state.csrf = true;
+    expect((await remove())?.status).toBe(403);
+    state.csrf = false;
+    state.deny.add('construction-sites.delete');
+    expect((await remove())?.status).toBe(403);
+    expect(state.generic).not.toHaveBeenCalled();
+    state.deny.clear();
+    state.generic
+      .mockResolvedValueOnce({ ...record(), genericType: 'FAQ' })
+      .mockResolvedValue(record());
+    expect((await remove())?.status).toBe(404);
+    state.authorizeExisting.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    expect((await remove())?.status).toBe(403);
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.finalize).not.toHaveBeenCalled();
   });
   it('requires the exact plugin right and CSRF before any provider write', async () => {
     state.deny.add('construction-sites.create');

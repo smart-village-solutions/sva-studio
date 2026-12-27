@@ -1,3 +1,4 @@
+import { CONSTRUCTION_SITES_TYPE } from './construction-sites-contract.js';
 import {
   authorizeContentPrimitiveForUser,
   readMainserverScopeResolverMode,
@@ -34,15 +35,18 @@ type ContentActor = {
 };
 export type RouteMatch = SharedRouteMatch<ContentKind>;
 
-export const contentTypeFor = (contentKind: ContentKind) =>
-  contentKind === 'faq'
-    ? FAQ_CONTENT_TYPE
-    : contentKind === 'cockpit-cards'
-      ? COCKPIT_CARDS_CONTENT_TYPE
-      : GENERIC_ITEMS_CONTENT_TYPE;
+type MutationKind = ContentKind | 'construction-sites';
+export const contentTypeFor = (contentKind: MutationKind) =>
+  contentKind === 'construction-sites'
+    ? CONSTRUCTION_SITES_TYPE
+    : contentKind === 'faq'
+      ? FAQ_CONTENT_TYPE
+      : contentKind === 'cockpit-cards'
+        ? COCKPIT_CARDS_CONTENT_TYPE
+        : GENERIC_ITEMS_CONTENT_TYPE;
 
 export const pluginActionFor = (
-  contentKind: ContentKind,
+  contentKind: MutationKind,
   actionName: 'read' | 'create' | 'update' | 'delete'
 ) => `${contentKind}.${actionName}`;
 
@@ -98,7 +102,7 @@ const authorizeOrResponse = async (
 export const authorizeMutation = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
-  contentKind: ContentKind,
+  contentKind: MutationKind,
   actionName: 'create' | 'update' | 'delete',
   requestId?: string,
   contentId?: string

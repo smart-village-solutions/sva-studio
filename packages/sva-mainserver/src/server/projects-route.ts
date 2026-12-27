@@ -1,3 +1,4 @@
+import { finalizeGenericItemDeletion } from './generic-items-route-create-delete.js';
 import {
   updateExternalContentCore,
   updateExternalContentReconciliationStatus,
@@ -255,14 +256,7 @@ const deleteProject = async (
           ...actor,
           genericItemId: freshItem.id,
         });
-        await finalizeMainserverMutation({
-          actor,
-          providerOutcome: 'succeeded',
-          reconciliationStatus: 'complete',
-          completedSteps: ['provider_write', 'tombstone'],
-          contentId: freshItem.id,
-          observedDataProviderId: freshItem.dataProvider?.id,
-        });
+        await finalizeGenericItemDeletion(actor, freshItem.id, freshItem.dataProvider?.id);
         return projectMutationJson(
           { data: { id: context.reference?.contentId ?? freshItem.id } },
           freshItem.id

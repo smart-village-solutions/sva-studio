@@ -1,6 +1,6 @@
 # Baustellen im Studio
 
-Das optionale Plugin `construction-sites` erstellt und bearbeitet bestehende Mainserver-`GenericItem`-Datensätze mit dem exakten Typ `ConstructionSite`. Sein Studio-Inhaltstyp lautet `construction-sites.construction-site`. Der bisherige Punktumfang benötigt keine Datenmigration und verändert weder Mainserver noch App. Die Geometrieerweiterung ist lokal umgesetzt und nutzt ebenfalls den unveränderten Mainserver; sie ist noch nicht ausgerollt. Der bestehende Distributionskatalog führt es in Studio; SSF und eine benutzerdefinierte Auswahl ohne Baustellen schließen das optionale Package aus. Der Serveradapter besitzt seinen eigenen Eingangsvertrag; gemeinsame Fixtures sichern dessen Kompatibilität zur Clientvalidierung.
+Das optionale Plugin `construction-sites` erstellt, bearbeitet und löscht Mainserver-`GenericItem`-Datensätze mit dem exakten Typ `ConstructionSite`. Sein Studio-Inhaltstyp lautet `construction-sites.construction-site`. Der bisherige Punktumfang benötigt keine Datenmigration und verändert weder Mainserver noch App. Die Geometrieerweiterung ist lokal umgesetzt und nutzt ebenfalls den unveränderten Mainserver; sie ist noch nicht ausgerollt. Der bestehende Distributionskatalog führt es in Studio; SSF und eine benutzerdefinierte Auswahl ohne Baustellen schließen das optionale Package aus. Der Serveradapter besitzt seinen eigenen Eingangsvertrag; gemeinsame Fixtures sichern dessen Kompatibilität zur Clientvalidierung.
 
 ## Redaktionelle Bedienung
 
@@ -20,7 +20,9 @@ Neue Baustellen sind zunächst unsichtbar. Zeitraumstatus und Sichtbarkeit sind 
 
 ## Rechte und Aktivierung
 
-Das Modul muss der Instanz zugewiesen sein. Es trägt ausschließlich `construction-sites.read`, `construction-sites.create` und `construction-sites.update` bei. Es gibt keine Löschaktion. Der bestehende Host prüft Account, Organisation, Principal, DataProvider und Objektzugriff. Das Plugin verwendet keine Berechtigungen eines anderen Fachplugins. Die Kategorieauswahl verwendet `construction-sites.read` oder `construction-sites.create`. Stehen beide Zugänge zur Wahl, legt „Kategorien laden als“ den Zugang für die Kategorieauswahl fest. Die sichtbaren Baustellen ergeben sich aus dem vom Host autorisierten Listenstand. Die Kategorienverwaltung verwendet ihre separaten `categories.*`-Rechte.
+Das Modul muss der Instanz zugewiesen sein. Es trägt `construction-sites.read`, `construction-sites.create`, `construction-sites.update` und `construction-sites.delete` bei. Der bestehende Host prüft Account, Organisation, Principal, DataProvider und Objektzugriff. Das Plugin verwendet keine Berechtigungen eines anderen Fachplugins. Die Kategorieauswahl verwendet `construction-sites.read` oder `construction-sites.create`. Stehen beide Zugänge zur Wahl, legt „Kategorien laden als“ den Zugang für die Kategorieauswahl fest. Die sichtbaren Baustellen ergeben sich aus dem vom Host autorisierten Listenstand. Die Kategorienverwaltung verwendet ihre separaten `categories.*`-Rechte.
+
+Wer eine bestehende Baustelle lesen und löschen darf, kann sie in der Detailansicht über „Löschen“ nach Bestätigung endgültig entfernen. Das Bearbeitungsrecht ist dafür nicht erforderlich. Nach Erfolg kehrt das Studio zur bisherigen Übersicht zurück. Bei einem Fehler bleibt der Dialog geöffnet. Eine laufende oder ungeklärte Speicherung sperrt das Löschen. Sammellöschungen sind ausgeschlossen.
 
 Die gemeinsame Inhaltsübersicht ordnet `ConstructionSite` diesem Plugin zu; andere GenericItem-Typen bleiben beim bestehenden zuständigen Plugin. Die technische GenericItem-Ansicht bleibt unabhängig davon bestehen.
 

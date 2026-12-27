@@ -1,3 +1,4 @@
+import { finalizeGenericItemDeletion } from './generic-items-route-create-delete.js';
 import { z } from 'zod';
 import {
   validateCsrf,
@@ -52,14 +53,7 @@ const remove = async (request: Request, ctx: AuthenticatedRequestContext, id: st
       });
       if (isResponse(check)) return check;
       const data = await deleteSvaMainserverVoucher({ ...actor, voucherId: id });
-      await finalizeMainserverMutation({
-        actor,
-        providerOutcome: 'succeeded',
-        reconciliationStatus: 'complete',
-        completedSteps: ['provider_write', 'tombstone'],
-        contentId: id,
-        observedDataProviderId: item.dataProvider?.id,
-      });
+      await finalizeGenericItemDeletion(actor, id, item.dataProvider?.id);
       return json({ data });
     },
   });

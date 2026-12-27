@@ -22,6 +22,7 @@ const client = createMainserverCrudClient<
   errorFactory: (code, message) => new MainserverApiError(code, message),
   mapListResponse: (response) => response,
 });
+export const deleteConstructionSite = client.remove;
 export const getConstructionSite = client.getDetail;
 export const saveConstructionSite = (
   id: string | undefined,

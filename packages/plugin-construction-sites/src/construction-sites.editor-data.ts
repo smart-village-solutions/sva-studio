@@ -109,6 +109,8 @@ export function useEditorLoads(data: ReturnType<typeof useEditorData>) {
     if (!id) return;
     let active = true;
     data.setLoading(true);
+    data.setRecord(undefined);
+    data.setResourceAccess({});
     void getConstructionSite(id, principal)
       .then(
         (result) => {

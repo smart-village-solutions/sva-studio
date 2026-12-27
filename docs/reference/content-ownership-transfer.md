@@ -50,6 +50,8 @@ Wer über die Transferberechtigung verfügt, kann **Inhalte zur Übertragung aus
 
 Studio zeigt das Ergebnis je Inhalt an. Bei einem Identitätskonflikt bleibt der Eintrag beim bisherigen Inhaber. Die Redaktion lässt die Zuordnung im Mainserver prüfen, bevor sie den betroffenen Eintrag erneut überträgt. Bereits erfolgreiche Einträge bleiben unverändert. **Im Abgleich** umfasst unbestätigte Transfers und bestätigte Mainserver-Transfers mit offenem Studio-Nachlauf. **Status aktualisieren** liest das Transferjournal. **Ergebnis schließen** blendet einen offenen Auftrag aus. Mit **Offenen Auftrag anzeigen** lässt er sich wieder öffnen. Nach einem Neuladen im selben Browser-Tab kann **Auftrag fortsetzen** die noch nicht begonnenen Übertragungen ausführen. Bereits angestoßene Übertragungen werden anhand des Journals geprüft. Findet Studio dort keinen Eintrag, kann der Benutzer den Einzeltransfer mit derselben Vorgangs-ID fortsetzen. Der Server prüft die ID unter derselben Inhaltssperre, bevor er einen Transfer ausführt. Die auftragsbezogene Auswahl ist an das Browser-Tab, den Account, die Instanz und den Organisationskontext gebunden.
 
+Bei neuen Nachrichten ohne externe ID vergibt Studio nach der Idempotenzprüfung eine eigene Kennung im Format `studio-news:<UUID>`. So bleiben auch Entwürfe mit identischem Blocktitel und Veröffentlichungszeitpunkt unterscheidbar. Beim Bearbeiten ohne Angabe einer ID übernimmt Studio die vorhandene Kennung. Nachrichten ohne bisherige Kennung erhalten beim Bearbeiten keine nachträgliche ID. Bestehende Referenzkonflikte und Importsperren bleiben wirksam.
+
 ## Unterstützte Typen
 
 | Inhaltstyp | Inhaberübertragung im Studio |

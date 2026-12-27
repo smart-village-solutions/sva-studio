@@ -274,6 +274,7 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
           type: 'organization',
           id: '33333333-3333-4333-8333-333333333333',
         },
+        organizationId: '33333333-3333-4333-8333-333333333333',
         preserveExistingContentState: true,
       })
     );

@@ -37,10 +37,14 @@ export const buildMainserverContentMutation = ({
   return {
     ...mutation,
     sourceSystem: 'mainserver',
-    ...(ownershipPrincipal ? { ownershipPrincipal } : {}),
     ...(preserveExistingContentState ? { preserveExistingContentState: true } : {}),
     ...(ownershipPrincipal
-      ? {}
+      ? {
+          ownershipPrincipal,
+          ...(ownershipPrincipal.type === 'organization'
+            ? { organizationId: ownershipPrincipal.id }
+            : {}),
+        }
       : personal
         ? { confirmedExternalOwner: { type: 'account' as const, id: personal } }
         : team

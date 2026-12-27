@@ -174,13 +174,22 @@ const loadResourceDetail = async (
   alternate: MainserverActingPrincipalType | undefined,
   isActive: () => boolean
 ) => {
-  const read = (principal: MainserverActingPrincipalType) =>
-    requestMainserverJson<{
-      readonly data: Readonly<{
-        dataProvider?: Readonly<{ id?: string; name?: string }> | null;
-      }>;
-    }>({ url, init: { headers: createMainserverReadHeaders(principal) } });
+  type Detail = { readonly data: { dataProvider?: { id?: string; name?: string } | null } };
+  const read = (source: MainserverActingPrincipalType) =>
+    requestMainserverJson<Detail>({ url, init: { headers: createMainserverReadHeaders(source) } });
   try {
+    if (alternate) {
+      let selected: MainserverActingPrincipalType | undefined;
+      const result = await requestMainserverJson<Detail>({
+        url,
+        onResponse: (meta) => {
+          selected = meta.actingPrincipalType;
+        },
+      });
+      if (selected) return { ...result, principal: selected };
+      // Older and compatibility-mode servers do not identify the selected source.
+      if (!isActive()) throw new Error('editor_context_changed');
+    }
     return { ...(await read(principal)), principal };
   } catch (error) {
     if (
@@ -218,6 +227,10 @@ export const useMainserverResourcePrincipalControl = (
     editorControl,
     requestedPrincipal
   );
+  const explicit =
+    requestedPrincipal === 'user' || requestedPrincipal === 'organization'
+      ? requestedPrincipal
+      : undefined;
   const readPrincipal = preferredOption?.value ?? editorPrincipal;
   const readLabel = preferredOption?.label ?? editorPrincipalLabel;
   const alternatePrincipal = alternateOption?.value;
@@ -257,6 +270,7 @@ export const useMainserverResourcePrincipalControl = (
 
         const projectedPrincipal = data?.credentialSource;
         const preferred =
+          explicit ??
           projectedPrincipal ??
           readPrincipal ??
           (data && editorPrincipalFallback.current.principal);
@@ -268,7 +282,11 @@ export const useMainserverResourcePrincipalControl = (
         const detail = await loadResourceDetail(
           resolveMainserverDetailUrl(contentType, contentId),
           preferred,
-          preferred === alternatePrincipal ? readPrincipal : alternatePrincipal,
+          explicit
+            ? undefined
+            : preferred === alternatePrincipal
+              ? readPrincipal
+              : alternatePrincipal,
           () => active
         );
         if (!active) return;
@@ -288,7 +306,7 @@ export const useMainserverResourcePrincipalControl = (
             kind: 'fixed',
             value: principal,
             label:
-              (projectedPrincipal && data?.sourceDataProviderName?.trim()) ||
+              (principal === projectedPrincipal && data?.sourceDataProviderName?.trim()) ||
               principalLabel ||
               editorPrincipalFallback.current.label ||
               t(
@@ -311,7 +329,7 @@ export const useMainserverResourcePrincipalControl = (
     return () => {
       active = false;
     };
-  }, [contentId, contentType, editorPrincipal, readPrincipal, alternatePrincipal]);
+  }, [contentId, contentType, editorPrincipal, readPrincipal, alternatePrincipal, explicit]);
 
   return resolution;
 };

@@ -122,6 +122,17 @@ describe('Studio tour read routes', () => {
     expect((await dispatchSvaMainserverToursRequest(request('/2')))?.status).toBe(403);
   });
 
+  it('never retries a denied explicit source in automatic mode', async () => {
+    state.mode.mockReturnValue('automatic');
+    state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
+    state.resolveResourceActor.mockResolvedValue(new Response(null, { status: 403 }));
+    const input = request('/1');
+    input.headers.set('x-sva-acting-principal-type', 'user');
+    expect((await dispatchSvaMainserverToursRequest(input))?.status).toBe(403);
+    expect(state.resolveResourceActor).toHaveBeenCalledOnce();
+    expect(state.detail).not.toHaveBeenCalled();
+  });
+
   it('uses the active context for detail without a selected author', async () => {
     state.authorize.mockResolvedValue({ ok: true, actor: { ...actor, organizationId: 'org' } });
     state.detail.mockResolvedValue(null);

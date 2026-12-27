@@ -186,11 +186,9 @@ const dispatchTourOperation = async (
         actingPrincipalType: authorizedActor.activeOrganizationId ? 'organization' : 'user',
       } as const;
       if (readMainserverScopeResolverMode() === 'automatic') {
-        const preferred = request.headers.get(MAINSERVER_ACTING_PRINCIPAL_HEADER);
-        const sources = resolveMainserverEditorialPrincipals(
-          authorizedActor.activeOrganizationId,
-          preferred === 'user' ? 'user' : 'organization'
-        );
+        const sources = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
+          ? [undefined]
+          : resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId);
         const response = await readMainserverResourceFromEditorialSources(
           { request, ctx, authorizedActor },
           sources,

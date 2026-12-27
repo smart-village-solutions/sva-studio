@@ -9,7 +9,11 @@ import {
 
 import { SvaMainserverError } from './errors.js';
 import { errorJson } from './content-route-core.js';
-import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
+import {
+  MAINSERVER_ACTING_PRINCIPAL_HEADER,
+  editorialReadEvidence,
+  type EditorialReadEvidence,
+} from './content-route-context.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
 import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import type {
@@ -20,16 +24,37 @@ import { selectMainserverActionAccessScopePermissions } from './mutation-princip
 
 export type MainserverResourceAccess = Readonly<Record<string, boolean>>;
 
+type ReadableDetail = {
+  response: Response;
+  resource: NonNullable<EditorialReadEvidence['resource']>;
+};
+
+const matchesVerifiedOwner = (
+  previous: ReadableDetail,
+  evidence: EditorialReadEvidence
+): boolean => {
+  const { resource, credentialProviderId } = evidence;
+  return Boolean(
+    resource &&
+    resource.type === previous.resource.type &&
+    resource.id === previous.resource.id &&
+    resource.providerId === previous.resource.providerId &&
+    resource.providerId === credentialProviderId
+  );
+};
+
 const readFromEditorialSources = async (
   original: Request,
   sources: readonly ('organization' | 'user' | undefined)[],
   read: (request: Request) => Promise<Response | undefined>
 ): Promise<Response | undefined> => {
+  let readable: ReadableDetail | undefined;
   let temporaryFailure: Response | undefined;
   let unavailable: Response | undefined;
   let denied: Response | undefined;
   let missing: Response | undefined;
   for (const source of sources) {
+    const evidence: EditorialReadEvidence = {};
     let request = original;
     if (source) {
       const headers = new Headers(request.headers);
@@ -40,18 +65,28 @@ const readFromEditorialSources = async (
         headers,
         signal: original.signal,
       });
+      if (sources.length > 1) editorialReadEvidence.set(request, evidence);
     }
     const response = await read(request).catch((error: unknown) =>
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
     );
     if (!response) continue;
+    if (response.ok && source) {
+      response.headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+      const { resource, credentialProviderId } = evidence;
+      if (readable) return matchesVerifiedOwner(readable, evidence) ? response : readable.response;
+      if (!resource || !credentialProviderId || resource.providerId === credentialProviderId)
+        return response;
+      readable = { response, resource };
+      continue;
+    }
     if (response.ok || sources.length === 1) return response;
     if (response.status >= 500) temporaryFailure ??= response;
     else if (response.status === 403) denied ??= response;
     else if (response.status === 404) missing ??= response;
     else unavailable ??= response;
   }
-  return temporaryFailure ?? unavailable ?? denied ?? missing;
+  return readable?.response ?? temporaryFailure ?? unavailable ?? denied ?? missing;
 };
 
 export const readMainserverResourceFromEditorialSources = (
@@ -192,7 +227,19 @@ export const resolveMainserverResourceAccess = async (
       return [action, decision.allowed] as const;
     })
   );
-  return Object.fromEntries(decisions);
+  const access = Object.fromEntries(decisions);
+  const evidence = editorialReadEvidence.get(input.actor);
+  const providerId = readDataProviderId(input.item);
+  if (
+    evidence &&
+    input.requiredAction &&
+    access[input.requiredAction] &&
+    input.item?.id &&
+    providerId
+  ) {
+    evidence.resource = { type: input.contentType, id: input.item.id, providerId };
+  }
+  return access;
 };
 
 /**

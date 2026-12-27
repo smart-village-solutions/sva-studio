@@ -100,8 +100,8 @@ vi.mock('@sva/server-runtime', async (original) => ({
   ...(await original<typeof import('@sva/server-runtime')>()),
   createSdkLogger: () => ({ warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
 }));
-vi.mock('./content-route-context.js', () => ({
-  MAINSERVER_ACTING_PRINCIPAL_HEADER: 'X-SVA-Acting-Principal-Type',
+vi.mock('./content-route-context.js', async (original) => ({
+  ...(await original<typeof import('./content-route-context.js')>()),
   withMainserverContextBinding: (response: Response) => response,
 }));
 vi.mock('./mutation-principal-actor.js', () => ({

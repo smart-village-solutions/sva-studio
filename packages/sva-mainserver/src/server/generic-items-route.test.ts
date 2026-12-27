@@ -838,7 +838,11 @@ describe('dispatchSvaMainserverGenericItemsRequest', () => {
         state.getSvaMainserverGenericItem.mock.calls.map(([input]) => input.actingPrincipalType)
       ).toEqual(['organization', 'user']);
       expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
-        expect.objectContaining({ action: readAction, dataProviderId: 'dp-user', editorialRead: true })
+        expect.objectContaining({
+          action: readAction,
+          dataProviderId: 'dp-user',
+          editorialRead: true,
+        })
       );
 
       state.getSvaMainserverGenericItem.mockClear();
@@ -847,6 +851,68 @@ describe('dispatchSvaMainserverGenericItemsRequest', () => {
       );
       expect(bound?.status).toBe(403);
       expect(state.getSvaMainserverGenericItem).toHaveBeenCalledOnce();
+    }
+  );
+
+  it.each([
+    ['dp-user', 'dp-user', 'user', 2],
+    ['dp-org', 'dp-org', 'organization', 1],
+    ['dp-foreign', 'dp-foreign', 'organization', 2],
+    ['dp-foreign', 'dp-user', 'organization', 2],
+    ['dp-user', 'denied', 'organization', 2],
+    ['dp-user', 'unavailable', 'organization', 2],
+  ] as const)(
+    'selects the verified source for %s / %s without combining access',
+    async (first, second, selected, count) => {
+      mockAuthorizedMutation();
+      state.scopeMode.mockReturnValue('automatic');
+      state.resolveMutationPrincipalContext.mockImplementation(async (input) => ({
+        ok: true,
+        context: { ...input, credentialFingerprint: 'a'.repeat(64) },
+      }));
+      state.loadCurrentMainserverDataProviderBinding.mockImplementation(
+        async ({ principalType }) => ({
+          dataProviderId: principalType === 'user' ? 'dp-user' : 'dp-org',
+        })
+      );
+      state.getSvaMainserverGenericItem.mockImplementation(
+        async ({ actingPrincipalType: source }) => {
+          if (source === 'user' && second === 'unavailable') throw new Error('offline');
+          return {
+            id: 'item-1',
+            title: source,
+            dataProvider: { id: source === 'user' ? second : first },
+          };
+        }
+      );
+      state.authorizeMainserverDataProviderAccess.mockImplementation(
+        async ({ action, actingPrincipalType: source }) => ({
+          allowed:
+            (source !== 'user' || second !== 'denied') &&
+            (action === 'generic-items.read' ||
+              action === (source === 'user' ? 'generic-items.update' : 'generic-items.delete')),
+          authorizationMode: 'exact',
+        })
+      );
+      const url = 'https://studio.test/api/v1/mainserver/generic-items/item-1';
+      const result = await dispatchSvaMainserverGenericItemsRequest(createRequest(url));
+      expect(result?.status).toBe(200);
+      expect(await result?.json()).toMatchObject({
+        data: { title: selected },
+        meta: {
+          access: {
+            'generic-items.update': selected === 'user',
+            'generic-items.delete': selected === 'organization',
+          },
+        },
+      });
+      expect(result?.headers.get('X-SVA-Acting-Principal-Type')).toBe(selected);
+      expect(state.getSvaMainserverGenericItem).toHaveBeenCalledTimes(count);
+      const explicit = await dispatchSvaMainserverGenericItemsRequest(
+        createRequest(url, { headers: { 'X-SVA-Acting-Principal-Type': 'organization' } })
+      );
+      expect(await explicit?.json()).toMatchObject({ data: { title: 'organization' } });
+      expect(state.getSvaMainserverGenericItem).toHaveBeenCalledTimes(count + 1);
     }
   );
 

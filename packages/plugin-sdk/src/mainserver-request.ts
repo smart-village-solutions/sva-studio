@@ -67,9 +67,7 @@ const createTimeoutSignal = (
   }, timeoutMs);
 
   return {
-    cancel: () => {
-      globalThis.clearTimeout(timeoutId);
-    },
+    cancel: () => globalThis.clearTimeout(timeoutId),
     signal: controller.signal,
   };
 };

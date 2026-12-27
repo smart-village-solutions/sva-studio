@@ -168,6 +168,13 @@ const temporaryPrincipalReadCodes = new Set([
   'token_request_failed',
 ]);
 
+const isRetryableRead = (error: unknown): error is MainserverApiError =>
+  error instanceof MainserverApiError &&
+  (retryablePrincipalReadCodes.has(error.code) || temporaryPrincipalReadCodes.has(error.code));
+
+const resolveProviderName = (provider?: { id?: string; name?: string } | null) =>
+  provider?.name?.trim() || provider?.id?.trim() || t('content.ownership.ownerUnresolved');
+
 const loadResourceDetail = async (
   url: string,
   principal: MainserverActingPrincipalType,
@@ -177,8 +184,8 @@ const loadResourceDetail = async (
   type Detail = { readonly data: { dataProvider?: { id?: string; name?: string } | null } };
   const read = (source: MainserverActingPrincipalType) =>
     requestMainserverJson<Detail>({ url, init: { headers: createMainserverReadHeaders(source) } });
-  try {
-    if (alternate) {
+  if (alternate) {
+    try {
       let selected: MainserverActingPrincipalType | undefined;
       const result = await requestMainserverJson<Detail>({
         url,
@@ -187,17 +194,16 @@ const loadResourceDetail = async (
         },
       });
       if (selected) return { ...result, principal: selected };
-      // Older and compatibility-mode servers do not identify the selected source.
-      if (!isActive()) throw new Error('editor_context_changed');
+    } catch (error) {
+      if (!isRetryableRead(error)) throw error;
     }
+    // Older and compatibility-mode servers may require an explicit source.
+    if (!isActive()) throw new Error('editor_context_changed');
+  }
+  try {
     return { ...(await read(principal)), principal };
   } catch (error) {
-    if (
-      !alternate ||
-      !isActive() ||
-      !(error instanceof MainserverApiError) ||
-      !(retryablePrincipalReadCodes.has(error.code) || temporaryPrincipalReadCodes.has(error.code))
-    ) {
+    if (!alternate || !isActive() || !isRetryableRead(error)) {
       throw error;
     }
     try {
@@ -291,10 +297,6 @@ export const useMainserverResourcePrincipalControl = (
         );
         if (!active) return;
         const principal = detail.principal;
-        const currentDataProviderName =
-          detail.data.dataProvider?.name?.trim() ||
-          detail.data.dataProvider?.id?.trim() ||
-          t('content.ownership.ownerUnresolved');
         const principalLabel =
           principal === alternatePrincipal
             ? editorPrincipalFallback.current.alternateLabel
@@ -316,7 +318,7 @@ export const useMainserverResourcePrincipalControl = (
               ),
           },
           owner: {
-            displayName: currentDataProviderName,
+            displayName: resolveProviderName(detail.data.dataProvider),
           },
         });
       })

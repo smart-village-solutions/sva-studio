@@ -1690,7 +1690,9 @@ describe('appRouteBindings', () => {
           })
         );
       }
-      routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError(code));
+      routeState.requestMainserverJson
+        .mockRejectedValueOnce(new MainserverApiError('acting_principal_not_allowed'))
+        .mockRejectedValueOnce(new MainserverApiError(code));
       const { appRouteBindings } = await import('./app-route-bindings');
       render(<appRouteBindings.poiDetail />);
 
@@ -1699,6 +1701,10 @@ describe('appRouteBindings', () => {
           'user'
         );
         expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(2, {
+          url: '/api/v1/mainserver/poi/4711',
+          init: { headers: createMainserverReadHeaders('organization') },
+        });
+        expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(3, {
           url: '/api/v1/mainserver/poi/4711',
           init: { headers: createMainserverReadHeaders('user') },
         });

@@ -43,6 +43,13 @@ const matchesVerifiedOwner = (
   );
 };
 
+const withEditorialSource = (original: Request, source: 'organization' | 'user') => {
+  const headers = new Headers(original.headers);
+  headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+  // srvx NodeRequest does not carry the native Fetch private state needed for cloning.
+  return new Request(original.url, { method: original.method, headers, signal: original.signal });
+};
+
 const readFromEditorialSources = async (
   original: Request,
   sources: readonly ('organization' | 'user' | undefined)[],
@@ -55,18 +62,8 @@ const readFromEditorialSources = async (
   let missing: Response | undefined;
   for (const source of sources) {
     const evidence: EditorialReadEvidence = {};
-    let request = original;
-    if (source) {
-      const headers = new Headers(request.headers);
-      headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
-      // srvx NodeRequest does not carry the native Fetch private state needed for cloning.
-      request = new Request(original.url, {
-        method: original.method,
-        headers,
-        signal: original.signal,
-      });
-      if (sources.length > 1) editorialReadEvidence.set(request, evidence);
-    }
+    const request = source ? withEditorialSource(original, source) : original;
+    if (sources.length > 1) editorialReadEvidence.set(request, evidence);
     const response = await read(request).catch((error: unknown) =>
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
     );

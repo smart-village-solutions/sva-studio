@@ -1,7 +1,13 @@
 import { CONSTRUCTION_SITES_GENERIC_TYPE } from './construction-sites-contract.js';
 import type { MainserverMutationActor } from './mutation-principal.js';
-import { withMediaService, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
-import { errorJson, isResponse, json } from './content-route-core.js';
+import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import {
+  reserveGalleryWrite,
+  finishGalleryWrite,
+  galleryWriteConflict,
+  rejectGalleryWrite,
+} from './gallery-media.js';
+import { errorJson, isRecord, isResponse, json } from './content-route-core.js';
 import {
   authorizeMutation,
   contentTypeFor,
@@ -166,14 +172,35 @@ export const handleDeleteRequest = async (
         ...(contentKind === 'construction-sites' ? { forceExactScopeAuthorization: true } : {}),
       });
       if (isResponse(providerAuthorization)) return providerAuthorization;
-      const data = await deleteSvaMainserverGenericItem({ ...actor, genericItemId: itemId });
       const site = contentKind === 'construction-sites';
+      const targetType = contentTypeFor(contentKind);
+      if (site) {
+        const { payload } = existingItem;
+        const previous = isRecord(payload) ? payload.studioConstructionSiteOperation : undefined;
+        const reserved = await reserveGalleryWrite(
+          actor,
+          {
+            targetType,
+            targetId: itemId,
+            previousOperationId: typeof previous === 'string' ? previous : undefined,
+          },
+          undefined
+        );
+        if (!reserved) return galleryWriteConflict('construction_site_content_conflict');
+      }
+      let data;
+      try {
+        data = await deleteSvaMainserverGenericItem({ ...actor, genericItemId: itemId });
+      } catch (error) {
+        if (site) await rejectGalleryWrite(actor, targetType);
+        throw error;
+      }
       if (site) {
         try {
-          await withMediaService(actor.instanceId, (service) =>
+          await finishGalleryWrite(actor, targetType, (service) =>
             service.replaceReferences({
               instanceId: actor.instanceId,
-              targetType: contentTypeFor(contentKind),
+              targetType,
               targetId: itemId,
               references: [],
             })

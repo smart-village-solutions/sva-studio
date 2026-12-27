@@ -69,7 +69,6 @@ vi.mock('@sva/auth-runtime/server', async (original) => ({
   wasMainserverGalleryWriteRejected: state.wasGalleryRejected,
   withMediaService: (_id: string, callback: (service: unknown) => unknown) =>
     callback({
-      replaceReferences: state.replaceReferences,
       getAssetById: state.asset,
       replaceGalleryReferences: state.replaceGalleryReferences,
       claimEditorialMediaWrite: state.claimGalleryWrite,
@@ -171,6 +170,7 @@ beforeEach(() => {
   );
   state.settleGallery.mockReset().mockImplementation(async (_input, _outcome, execute) => {
     await execute({
+      replaceReferences: state.replaceReferences,
       ...{
         getAssetById: state.asset,
         replaceGalleryReferences: state.replaceGalleryReferences,
@@ -246,13 +246,44 @@ describe('construction-sites HTTP contract', () => {
       targetId: '42',
       references: [],
     });
+    expect(state.reserveGallery).toHaveBeenCalledBefore(state.remove);
+    expect(state.settleGallery).toHaveBeenCalledWith(
+      expect.objectContaining({ targetType: 'construction-sites.construction-site' }),
+      'applied',
+      expect.any(Function)
+    );
     expect(state.remove).toHaveBeenCalledBefore(state.replaceReferences);
     expect(state.replaceReferences).toHaveBeenCalledBefore(state.finalize);
+  });
+  it('blocks deletion while a save or its creation predecessor still owns gallery settlement', async () => {
+    const previousOperationId = 'f43b23ce-40d1-4339-9b26-594d65c311d4';
+    state.generic.mockResolvedValueOnce({
+      ...record(),
+      payload: { studioConstructionSiteOperation: previousOperationId },
+    });
+    state.reserveGallery.mockResolvedValueOnce(false);
+    expect((await remove())?.status).toBe(409);
+    expect(state.reserveGallery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: JSON.stringify(['construction-sites.construction-site', 'target', '42']),
+        previousOperationId,
+      }),
+      expect.any(Function),
+      undefined
+    );
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.settleGallery).not.toHaveBeenCalled();
+    expect(state.replaceReferences).not.toHaveBeenCalled();
   });
   it('keeps references when the provider delete fails', async () => {
     state.generic.mockResolvedValue(record());
     state.remove.mockRejectedValueOnce(new Error('provider failed'));
     expect((await remove())?.status).toBe(502);
+    expect(state.settleGallery).toHaveBeenCalledWith(
+      expect.anything(),
+      'not_applied',
+      expect.any(Function)
+    );
     expect(state.replaceReferences).not.toHaveBeenCalled();
   });
   it('records partial success without repeating a delete when media cleanup fails', async () => {

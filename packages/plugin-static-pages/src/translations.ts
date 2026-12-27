@@ -9,6 +9,8 @@ export const translations = {
         content: 'Inhalt',
         management: 'Verwaltung',
         history: 'Historie',
+        readOnlyDescription:
+          'Du kannst diese Variante lesen. Für Änderungen fehlt dir das Bearbeitungsrecht.',
         contentDescription: 'Hier bearbeitest und veröffentlichst du die ausgewählte Variante.',
         managementDescription: 'Inhaberschaft und verfügbare Varianten der gesamten Seite.',
         historyDescription:

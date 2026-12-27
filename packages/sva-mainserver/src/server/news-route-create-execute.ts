@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { completeIdempotency, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 import { isRecord, isResponse, json } from './content-route-core.js';
@@ -83,14 +84,22 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
   });
   if (isResponse(principalAuthorization)) return principalAuthorization;
   await validateEditorialAudio(
-    { request: input.request, ctx: context, instanceId: actor.instanceId, targetType: NEWS_CONTENT_TYPE },
+    {
+      request: input.request,
+      ctx: context,
+      instanceId: actor.instanceId,
+      targetType: NEWS_CONTENT_TYPE,
+    },
     collectBlockMedia(parsed.news.contentBlocks)
   );
   input.providerWriteStarted = true;
   input.onProviderWrite();
   const data = await createSvaMainserverNews({
     ...actor,
-    news: withoutEditorialAuthor(parsed.news),
+    news: {
+      ...withoutEditorialAuthor(parsed.news),
+      externalId: parsed.news.externalId ?? `studio-news:${randomUUID()}`,
+    },
   });
   input.createdContentId = data.id;
   if (parsed.visible === false) {

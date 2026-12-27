@@ -5,6 +5,7 @@ export const englishStaticPagesTranslations = {
       content: 'Content',
       management: 'Management',
       history: 'History',
+      readOnlyDescription: 'You can view this variant. Editing requires additional permission.',
       contentDescription: 'Edit and publish the selected variant here.',
       managementDescription: 'Ownership and available variants for the entire page.',
       historyDescription: 'Publications, deletions, and ownership changes for the entire page.',

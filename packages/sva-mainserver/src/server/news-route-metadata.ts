@@ -40,11 +40,18 @@ export const preserveExistingNewsMetadata = (
   news: SvaMainserverNewsInput,
   existing: {
     readonly author?: string;
+    readonly externalId?: string;
     readonly payload?: SvaMainserverNewsPayload;
     readonly pushNotificationsSentAt?: string;
   }
 ): SvaMainserverNewsInput => {
-  const merged = mergeNewsPayload(preserveEditorialAuthor(news, existing), existing);
+  const merged = mergeNewsPayload(
+    {
+      ...preserveEditorialAuthor(news, existing),
+      ...(!news.externalId && existing.externalId ? { externalId: existing.externalId } : {}),
+    },
+    existing
+  );
   if (!existing.pushNotificationsSentAt) return merged;
 
   const existingPayload = isRecord(existing.payload) ? existing.payload : {};

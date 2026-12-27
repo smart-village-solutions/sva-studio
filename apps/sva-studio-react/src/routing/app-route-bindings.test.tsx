@@ -182,6 +182,7 @@ vi.mock('../i18n', () => ({
         'content.principal.contextLoading': 'Author context loading',
         'content.principal.contextUnavailable': 'Author context unavailable',
         'content.principal.resourceLoading': 'Resource principal loading',
+        'content.principal.resourceDenied': 'Read access denied',
         'content.principal.resourceUnavailable': 'Resource principal unavailable',
         'shell.sidebar.help': 'Help',
         'shell.sidebar.support': 'Support',
@@ -1581,7 +1582,7 @@ describe('appRouteBindings', () => {
         init: { headers: createMainserverReadHeaders('user') },
       });
     } else {
-      expect((await screen.findByRole('alert')).textContent).toContain('Resource principal unavailable');
+      expect((await screen.findByRole('alert')).textContent).toContain('Read access denied');
       expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
     }
   });
@@ -1709,9 +1710,7 @@ describe('appRouteBindings', () => {
           init: { headers: createMainserverReadHeaders('user') },
         });
       } else {
-        expect((await screen.findByRole('alert')).textContent).toContain(
-          'Resource principal unavailable'
-        );
+        expect((await screen.findByRole('alert')).textContent).toContain('Read access denied');
         expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
       }
     }

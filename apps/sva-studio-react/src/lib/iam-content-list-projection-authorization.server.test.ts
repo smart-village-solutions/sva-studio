@@ -9,7 +9,10 @@ import {
   getProjectionTestState,
 } from './iam-content-list-projection.test-fixture.js';
 
-import { resolveProjectionActorAccountId } from './iam-content-list-projection-authorization.server.js';
+import {
+  enrichProjectionItemsWithAccess,
+  resolveProjectionActorAccountId,
+} from './iam-content-list-projection-authorization.server.js';
 
 import { reauthorizeProjectionRecovery } from './iam-content-list-projection.server';
 
@@ -17,6 +20,24 @@ const state = getProjectionTestState();
 
 describe('content projection authorization and blocking', () => {
   registerProjectionFixture();
+
+  it('distinguishes own deletion from team updates and instance reads', () => {
+    const item = {
+      id: '1', instanceId: 'test', contentType: 'events.event-record', title: 'Event',
+      createdAt: '', updatedAt: '', createdBy: 'me', updatedBy: 'me', author: 'me',
+      authorDisplayMode: 'user', payload: {}, status: 'draft', validationState: 'valid', historyRef: '1',
+    } as const;
+    const rows = enrichProjectionItemsWithAccess('test', 'A', [
+      { ...item, ownerUserId: 'me' }, { ...item, ownerOrganizationId: 'A' },
+      { ...item, ownerOrganizationId: 'B' }, item,
+    ], [
+      { action: 'events.update', resourceType: 'events', accessScope: 'organization' },
+      { action: 'events.delete', resourceType: 'events', accessScope: 'own' },
+    ], 'me');
+    expect(rows.map(({access}) => [access?.canUpdate, access?.canDelete])).toEqual([
+      [true, true], [true, false], [false, false], [false, false],
+    ]);
+  });
 
   it.each([
     ['jobs', 'jobs.job'],

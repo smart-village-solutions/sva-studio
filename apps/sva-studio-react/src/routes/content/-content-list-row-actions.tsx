@@ -137,7 +137,8 @@ export const ContentRowActions = ({
     ) &&
     mutationPrincipalAvailable &&
     item.access?.state !== 'server_denied' &&
-    item.access?.canRead !== false;
+    item.access?.canRead === true &&
+    item.access.canDelete === true;
 
   return (
     <StudioTableActionButton

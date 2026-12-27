@@ -17,8 +17,7 @@ export const eventsDEEditor = {
     loading: 'Veranstaltungen werden geladen.',
     loadError: 'Veranstaltungen konnten nicht geladen werden.',
     missingContent: 'Die Veranstaltung konnte nicht geladen werden.',
-    mediaReferenceLoadError:
-      'Die Medienreferenzen konnten nicht geladen werden. Die Veranstaltung bleibt bearbeitbar.',
+    mediaReferenceLoadError: 'Die Medienreferenzen konnten nicht geladen werden.',
     degradedDataWarning:
       'Einige Mainserver-Felder konnten nicht sicher gelesen werden. Unveränderte Werte werden nicht überschrieben; Korrekturen müssen bestätigt werden.',
     degradedField: 'Betroffener Bereich: {{field}}',
@@ -38,6 +37,7 @@ export const eventsDEEditor = {
     deleteNavigationError:
       'Die Veranstaltung wurde gelöscht, aber die Inhaltsliste konnte nicht geöffnet werden.',
     validationError: 'Bitte korrigieren Sie die markierten Felder.',
+    categoriesUnavailable: 'Ohne Leserecht für Kategorien bleibt die bisherige Zuordnung erhalten.',
     categoryOptionsLoading: 'Kategorien werden geladen.',
     categoryOptionsLoadError: 'Kategorien konnten nicht geladen werden.',
     poiOptionsLoading: 'POI werden geladen.',

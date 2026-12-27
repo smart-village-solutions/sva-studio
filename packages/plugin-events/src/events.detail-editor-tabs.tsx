@@ -16,6 +16,7 @@ import type { EventCategoryOption, EventContentItem } from './events.types.js';
 type Props = Readonly<{
   pt: ReturnType<typeof usePluginTranslation>;
   mode: 'create' | 'edit';
+  readOnly?: boolean;
   contentId?: string;
   tabs: readonly EventsDetailTabDefinition[];
   activeTab: EventsDetailTabId;
@@ -66,7 +67,7 @@ export function EventsDetailEditorTabs(props: Props) {
         ...tab,
         icon: tab.id,
         panel: (
-          <div className="space-y-4">
+          <fieldset className="min-w-0 space-y-4" disabled={props.readOnly && tab.id !== 'history'}>
             {tab.id === 'basis' && mode === 'edit' ? <ContentOwnershipPanelSlot /> : null}
             {tab.id === 'basis' ? (
               <EventsDetailBasisTab
@@ -94,7 +95,7 @@ export function EventsDetailEditorTabs(props: Props) {
             ) : null}
             {tab.id === 'settings' ? <EventsDetailSettingsTab pt={pt} /> : null}
             {tab.id === 'history' ? <EventsDetailHistoryTab contentId={contentId} pt={pt} /> : null}
-          </div>
+          </fieldset>
         ),
       }))}
     />

@@ -105,7 +105,8 @@ export function useVoucherEditorState(props: VoucherEditorProps) {
   const status = useVoucherStatus(props.principalControl);
   const t = usePluginTranslation('vouchers');
   const access = useVoucherAccess(form.resourceAccess);
-  const hasChanges = props.id ? JSON.stringify(form.draft) !== form.savedDraft : form.dirty;
+  const hasChanges =
+    props.id && form.savedDraft ? JSON.stringify(form.draft) !== form.savedDraft : form.dirty;
   const guard = useStudioEditorLeaveGuard({
     enabled: true,
     hasUnsavedChanges: hasChanges || form.unknown,

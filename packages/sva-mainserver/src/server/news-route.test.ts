@@ -238,8 +238,9 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       );
 
       expect(response?.status).toBe(status);
-      expect(state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType))
-        .toEqual(sources);
+      expect(
+        state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType)
+      ).toEqual(sources);
       if (status === 200) {
         expect(state.getSvaMainserverNews).toHaveBeenCalledOnce();
         expect(state.getSvaMainserverNews).toHaveBeenCalledWith(
@@ -720,23 +721,39 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     expect(createCall?.news).toEqual(
       expect.objectContaining({ contentBlocks: newsInput.contentBlocks, pushNotification: true })
     );
+    expect(createCall?.news?.externalId).toBe(newsInput.externalId);
     expect(createCall?.news).not.toHaveProperty('author');
     expect(createCall?.news).not.toHaveProperty('payload');
     expect(state.changeSvaMainserverNewsVisibility).not.toHaveBeenCalled();
 
-    state.createSvaMainserverNews.mockResolvedValueOnce({ id: 'news-2' });
-
-    const draft = await dispatchSvaMainserverNewsRequest(
-      createRequest('https://studio.test/api/v1/mainserver/news', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': 'idem-draft' },
-        body: JSON.stringify({ ...newsInput, visible: false, pushNotification: false }),
-      })
-    );
-    await expect(draft?.json()).resolves.toEqual({ data: { id: 'news-2', visible: false } });
-    expect(state.changeSvaMainserverNewsVisibility).toHaveBeenCalledWith(
-      expect.objectContaining({ newsId: 'news-2', visible: false })
-    );
+    const draftBody = JSON.stringify({
+      ...newsInput,
+      externalId: undefined,
+      visible: false,
+      pushNotification: false,
+    });
+    for (const id of ['news-2', 'news-3']) {
+      state.createSvaMainserverNews.mockResolvedValueOnce({ id });
+      const draft = await dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': `idem-draft-${id}` },
+          body: draftBody,
+        })
+      );
+      await expect(draft?.json()).resolves.toEqual({ data: { id, visible: false } });
+      expect(state.changeSvaMainserverNewsVisibility).toHaveBeenCalledWith(
+        expect.objectContaining({ newsId: id, visible: false })
+      );
+    }
+    const draftIds = state.createSvaMainserverNews.mock.calls
+      .slice(1)
+      .map(([input]) => (input as { news: { externalId?: string } }).news.externalId);
+    expect(draftIds).toEqual([
+      expect.stringMatching(/^studio-news:[a-f0-9-]{36}$/),
+      expect.stringMatching(/^studio-news:[a-f0-9-]{36}$/),
+    ]);
+    expect(draftIds[0]).not.toBe(draftIds[1]);
 
     const rejected = await dispatchSvaMainserverNewsRequest(
       createRequest('https://studio.test/api/v1/mainserver/news', {
@@ -746,7 +763,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       })
     );
     expect(rejected?.status).toBe(400);
-    expect(state.createSvaMainserverNews).toHaveBeenCalledTimes(2);
+    expect(state.createSvaMainserverNews).toHaveBeenCalledTimes(3);
   });
 
   it('rejects push on create before calling the Mainserver when the dedicated permission is missing', async () => {
@@ -902,13 +919,14 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     state.getSvaMainserverNews.mockResolvedValue({
       id: 'news-1',
       author: 'Persistierter Autor',
+      externalId: 'studio-news:existing',
       dataProvider: { id: 'dp-org-1', name: 'Redaktion' },
     });
 
     const response = await dispatchSvaMainserverNewsRequest(
       createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
         method: 'PATCH',
-        body: JSON.stringify({ ...updateNewsInput, visible: false }),
+        body: JSON.stringify({ ...updateNewsInput, externalId: undefined, visible: false }),
       })
     );
 
@@ -918,7 +936,10 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
     expect(state.updateSvaMainserverNews).toHaveBeenCalledWith(
       expect.objectContaining({
-        news: expect.objectContaining({ author: 'Persistierter Autor' }),
+        news: expect.objectContaining({
+          author: 'Persistierter Autor',
+          externalId: 'studio-news:existing',
+        }),
       })
     );
     expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledTimes(1);

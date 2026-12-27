@@ -188,14 +188,17 @@ describe('Mainserver ownership transfer', () => {
     });
   });
 
-  it('maps a known Mainserver rejection without retry', async () => {
+  it.each([
+    ['source_provider_mismatch', 'content_transfer_provider_rejected'],
+    ['identity_conflict', 'content_transfer_identity_conflict'],
+  ])('maps %s without retry', async (code, expectedCode) => {
     const { service, fetchImpl } = setup(
       Response.json({
-        errors: [{ message: 'Owner changed', extensions: { code: 'source_provider_mismatch' } }],
+        errors: [{ message: 'Owner changed', extensions: { code } }],
       })
     );
     await expect(service.transferContentOwnership(inputFor(contents[0]))).rejects.toMatchObject({
-      code: 'content_transfer_provider_rejected',
+      code: expectedCode,
       statusCode: 409,
     });
     expect(fetchImpl).toHaveBeenCalledTimes(2);

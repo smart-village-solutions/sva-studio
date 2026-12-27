@@ -53,24 +53,22 @@ type ListAccessAuthorizeInput = Readonly<{
 
 const buildListAccessAuthorizeRequest = (input: ListAccessAuthorizeInput): AuthorizeRequest => {
   const workspaceContext = getWorkspaceContext();
-  const includeCreatedBy = input.action === buildUpdateAction(input.item.contentType);
+  const includeOwner =
+    input.action === buildUpdateAction(input.item.contentType) || input.action.endsWith('.delete');
   return {
     instanceId: input.instanceId,
     action: input.action,
     resource: {
       type: input.action.split('.')[0] || 'content',
-      ...optionalAuthorizeField('id', includeCreatedBy ? input.item.id : undefined),
+      ...optionalAuthorizeField('id', includeOwner ? input.item.id : undefined),
       ...optionalAuthorizeField('organizationId', input.organizationId),
       attributes: {
         contentType: input.item.contentType,
         ...optionalAuthorizeField('organizationId', input.organizationId),
-        ...optionalAuthorizeField(
-          'ownerUserId',
-          includeCreatedBy ? input.item.ownerUserId : undefined
-        ),
+        ...optionalAuthorizeField('ownerUserId', includeOwner ? input.item.ownerUserId : undefined),
         ...optionalAuthorizeField(
           'ownerOrganizationId',
-          includeCreatedBy ? input.item.ownerOrganizationId : undefined
+          includeOwner ? input.item.ownerOrganizationId : undefined
         ),
       },
     },
@@ -219,11 +217,24 @@ const resolveItemAccess = (
     item.contentType !== 'static-pages.page' &&
     evaluateAuthorizeDecision(updateRequest, permissions).allowed;
 
+  const canDelete =
+    isMainserverContentType(item.contentType) &&
+    evaluateAuthorizeDecision(
+      buildListAccessAuthorizeRequest({
+        instanceId,
+        action: `${item.contentType.split('.')[0]}.delete`,
+        item,
+        organizationId,
+        actorAccountId,
+      }),
+      permissions
+    ).allowed;
   return canUpdate
     ? {
         state: 'editable',
         canRead: true,
         canCreate,
+        canDelete,
         canUpdate: true,
         organizationIds: item.organizationId ? [item.organizationId] : [],
         sourceKinds: [],
@@ -232,6 +243,7 @@ const resolveItemAccess = (
         state: 'read_only',
         canRead: true,
         canCreate,
+        canDelete,
         canUpdate: false,
         reasonCode: 'content_update_missing',
         organizationIds: item.organizationId ? [item.organizationId] : [],

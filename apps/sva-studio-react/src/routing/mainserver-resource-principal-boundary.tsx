@@ -31,6 +31,26 @@ const confirmedOwnerName = (
   provider: Readonly<{ id?: string; name?: string }> | null | undefined
 ) => provider?.name?.trim() || provider?.id?.trim();
 
+const resolveTransferLabels = (
+  transferAuthorized: boolean | 'loading' | 'error',
+  mutationCapabilities: ReturnType<typeof useMainserverMutationCapabilities>,
+  supported: boolean
+) => {
+  const labels = ownershipPanelLabels();
+  const transferHint =
+    transferAuthorized === 'error' || mutationCapabilities.error
+      ? t('content.ownership.checkFailed')
+      : transferAuthorized === 'loading' || mutationCapabilities.isLoading
+        ? t('content.ownership.checking')
+        : undefined;
+  if (!transferHint) return labels;
+  return {
+    ...labels,
+    transferForbidden: transferHint,
+    transferUnavailable: supported ? transferHint : labels.transferUnavailable,
+  };
+};
+
 export const MainserverResourcePrincipalBoundary = ({
   children,
   contentType,
@@ -45,7 +65,9 @@ export const MainserverResourcePrincipalBoundary = ({
   const params = useParams({ strict: false });
   const contentId = readStringParam(params.contentId, readStringParam(params.id));
   const [resolvedOwner, setResolvedOwner] = React.useState<MainserverResolvedOwner | null>(null);
-  const [transferAuthorized, setTransferAuthorized] = React.useState(false);
+  const [transferAuthorized, setTransferAuthorized] = React.useState<boolean | 'loading' | 'error'>(
+    'loading'
+  );
   React.useEffect(() => setResolvedOwner(null), [contentId, contentType]);
   const lastReady = React.useRef<{
     key: string;
@@ -105,10 +127,10 @@ export const MainserverResourcePrincipalBoundary = ({
   );
   React.useEffect(() => {
     if (resolution.kind !== 'ready' || !ownershipSupport.owner) {
-      setTransferAuthorized(false);
+      setTransferAuthorized('loading');
       return;
     }
-    setTransferAuthorized(false);
+    setTransferAuthorized('loading');
     let active = true;
     void requestMainserverJson<{
       readonly data: Readonly<{ canTransfer: boolean }>;
@@ -122,7 +144,7 @@ export const MainserverResourcePrincipalBoundary = ({
         setResolvedOwner(response.currentOwner);
         setTransferAuthorized(response.data.canTransfer);
       },
-      () => active && setTransferAuthorized(false)
+      () => active && setTransferAuthorized('error')
     );
     return () => {
       active = false;
@@ -135,7 +157,11 @@ export const MainserverResourcePrincipalBoundary = ({
       </StudioLoadingState>
     ) : resolution.kind === 'error' ? (
       <Alert className="border-destructive/40 bg-destructive/5 text-destructive">
-        <AlertDescription>{t('content.principal.resourceUnavailable')}</AlertDescription>
+        <AlertDescription>
+          {resolution.denied
+            ? t('content.principal.resourceDenied')
+            : t('content.principal.resourceUnavailable')}
+        </AlertDescription>
       </Alert>
     ) : null;
   if (!ready) return unavailable;
@@ -152,8 +178,12 @@ export const MainserverResourcePrincipalBoundary = ({
           : ready.owner
       }
       supported={ownershipSupport.transfer && transferCapabilityConfirmed}
-      canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized}
-      labels={ownershipPanelLabels()}
+      canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized === true}
+      labels={resolveTransferLabels(
+        transferAuthorized,
+        mutationCapabilities,
+        ownershipSupport.transfer
+      )}
       loadTargets={loadOwnershipTargets}
       resolveTransferError={resolveOwnershipTransferError}
       onTransfer={async (target) => {

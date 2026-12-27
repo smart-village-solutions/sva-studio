@@ -215,6 +215,9 @@ const loadResourceDetail = async (
   }
 };
 
+const isPrincipal = (value: unknown): value is MainserverActingPrincipalType =>
+  value === 'user' || value === 'organization';
+
 const resolveControlLabel = (control?: MainserverPrincipalControlModel) =>
   control?.kind === 'fixed'
     ? control.label
@@ -235,10 +238,7 @@ export const useMainserverResourcePrincipalControl = (
     editorControl,
     requestedPrincipal
   );
-  const explicit =
-    requestedPrincipal === 'user' || requestedPrincipal === 'organization'
-      ? requestedPrincipal
-      : undefined;
+  const explicit = isPrincipal(requestedPrincipal) ? requestedPrincipal : undefined;
   const readPrincipal = preferredOption?.value ?? editorPrincipal;
   const readLabel = preferredOption?.label ?? editorPrincipalLabel;
   const alternatePrincipal = alternateOption?.value;
@@ -282,7 +282,7 @@ export const useMainserverResourcePrincipalControl = (
           projectedPrincipal ??
           readPrincipal ??
           (data && editorPrincipalFallback.current.principal);
-        if (preferred !== 'organization' && preferred !== 'user') {
+        if (!isPrincipal(preferred)) {
           setResolution({ kind: 'error' });
           return;
         }

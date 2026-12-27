@@ -1689,7 +1689,7 @@ bisherigen Abläufen. Live-Mail-/Linktests sind ein getrennt freizugebender Roll
 
 Ein Baustellen-Update durchläuft Principal-/Objektprüfung, frischen Vollsnapshot, Fingerprint-Prüfung, Host-Lock, einmalige Mainserver-Mutation und unabhängigen Readback. Bei Antwortverlust prüft Recovery ausschließlich denselben gespeicherten Vorgang und führt lokale Folgeschritte nach. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
-Für `DELETE /api/v1/mainserver/construction-sites/{id}` nutzt das Studio denselben Löschablauf wie für FAQ und Cockpit-Kacheln. Vor dem Löschen prüft der Server CSRF, `construction-sites.delete`, den aktuellen Typ `ConstructionSite` und den Zugriff auf das konkrete Objekt. Die generische Löschroute lehnt diesen Typ ab. Nach erfolgreichem `destroyRecord` markiert das Studio den Datensatz lokal als gelöscht. Projekte und Gutscheine nutzen denselben Abschluss und behalten ihre eigenen Prüfungen.
+Für `DELETE /api/v1/mainserver/construction-sites/{id}` nutzt das Studio denselben Löschablauf wie für FAQ und Cockpit-Kacheln. Vor dem Löschen prüft der Server CSRF, `construction-sites.delete`, den aktuellen Typ `ConstructionSite` und den Zugriff auf das konkrete Objekt. Die generische Löschroute lehnt diesen Typ ab. Nach erfolgreichem `destroyRecord` entfernt das Studio die Medienzuordnungen der Baustelle und markiert den Datensatz lokal als gelöscht. Scheitert die Bereinigung, meldet die Route HTTP 202 und vermerkt `reconciliation_required` im Journal. Die Löschung wird nicht wiederholt. Projekte und Gutscheine nutzen denselben Abschluss und behalten ihre eigenen Prüfungen.
 
 ## Stellenplugin
 

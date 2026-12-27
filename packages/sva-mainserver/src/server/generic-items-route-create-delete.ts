@@ -1,6 +1,6 @@
 import { CONSTRUCTION_SITES_GENERIC_TYPE } from './construction-sites-contract.js';
 import type { MainserverMutationActor } from './mutation-principal.js';
-import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
+import { withMediaService, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import {
   authorizeMutation,
@@ -113,13 +113,16 @@ export const handleCreateRequest = async (
 export const finalizeGenericItemDeletion = (
   actor: MainserverMutationActor,
   contentId: string,
-  observedDataProviderId?: string
+  observedDataProviderId?: string,
+  mediaCleared = false
 ) =>
   finalizeMainserverMutation({
     actor,
     providerOutcome: 'succeeded',
     reconciliationStatus: 'complete',
-    completedSteps: ['provider_write', 'tombstone'],
+    completedSteps: mediaCleared
+      ? ['provider_write', 'tombstone', 'media_references']
+      : ['provider_write', 'tombstone'],
     contentId,
     observedDataProviderId,
   });
@@ -164,7 +167,37 @@ export const handleDeleteRequest = async (
       });
       if (isResponse(providerAuthorization)) return providerAuthorization;
       const data = await deleteSvaMainserverGenericItem({ ...actor, genericItemId: itemId });
-      await finalizeGenericItemDeletion(actor, itemId, existingItem?.dataProvider?.id);
+      const site = contentKind === 'construction-sites';
+      if (site) {
+        try {
+          await withMediaService(actor.instanceId, (service) =>
+            service.replaceReferences({
+              instanceId: actor.instanceId,
+              targetType: contentTypeFor(contentKind),
+              targetId: itemId,
+              references: [],
+            })
+          );
+        } catch {
+          await finalizeMainserverMutation({
+            actor,
+            contentId: itemId,
+            observedDataProviderId: existingItem.dataProvider?.id,
+            providerOutcome: 'succeeded',
+            reconciliationStatus: 'reconciliation_required',
+            completedSteps: ['provider_write', 'tombstone'],
+            lastErrorCode: 'media_reference_cleanup_failed',
+          });
+          return json(
+            {
+              data: { ...data, reconciliationRequired: true },
+              meta: { reconciliationStatus: 'reconciliation_required' },
+            },
+            202
+          );
+        }
+      }
+      await finalizeGenericItemDeletion(actor, itemId, existingItem?.dataProvider?.id, site);
       logSuccess('mainserver_generic-items_delete', itemId);
       return json({ data });
     },

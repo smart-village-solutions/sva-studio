@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   resourceAccess: vi.fn(),
   authorizeExisting: vi.fn(),
   replaceGalleryReferences: vi.fn(),
+  replaceReferences: vi.fn(),
   claimGalleryWrite: vi.fn(),
   reserveGallery: vi.fn(),
   settleGallery: vi.fn(),
@@ -68,6 +69,7 @@ vi.mock('@sva/auth-runtime/server', async (original) => ({
   wasMainserverGalleryWriteRejected: state.wasGalleryRejected,
   withMediaService: (_id: string, callback: (service: unknown) => unknown) =>
     callback({
+      replaceReferences: state.replaceReferences,
       getAssetById: state.asset,
       replaceGalleryReferences: state.replaceGalleryReferences,
       claimEditorialMediaWrite: state.claimGalleryWrite,
@@ -234,8 +236,41 @@ describe('construction-sites HTTP contract', () => {
     expect(state.finalize).toHaveBeenCalledWith(
       expect.objectContaining({
         contentId: '42',
-        completedSteps: ['provider_write', 'tombstone'],
+        completedSteps: ['provider_write', 'tombstone', 'media_references'],
         observedDataProviderId: 'provider-1',
+      })
+    );
+    expect(state.replaceReferences).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'construction-sites.construction-site',
+      targetId: '42',
+      references: [],
+    });
+    expect(state.remove).toHaveBeenCalledBefore(state.replaceReferences);
+    expect(state.replaceReferences).toHaveBeenCalledBefore(state.finalize);
+  });
+  it('keeps references when the provider delete fails', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockRejectedValueOnce(new Error('provider failed'));
+    expect((await remove())?.status).toBe(502);
+    expect(state.replaceReferences).not.toHaveBeenCalled();
+  });
+  it('records partial success without repeating a delete when media cleanup fails', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockResolvedValue({ id: '42' });
+    state.replaceReferences.mockRejectedValueOnce(new Error('media unavailable'));
+    const response = await remove();
+    expect(response?.status).toBe(202);
+    expect(await response?.json()).toMatchObject({
+      data: { id: '42', reconciliationRequired: true },
+    });
+    expect(state.remove).toHaveBeenCalledTimes(1);
+    expect(state.finalize).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        providerOutcome: 'succeeded',
+        reconciliationStatus: 'reconciliation_required',
+        lastErrorCode: 'media_reference_cleanup_failed',
+        completedSteps: ['provider_write', 'tombstone'],
       })
     );
   });

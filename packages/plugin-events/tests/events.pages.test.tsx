@@ -303,11 +303,8 @@ describe('EventsListPage', () => {
   it('preserves impossible dates, blocks saving and accepts a corrected date', async () => {
     render(<EventsCreatePage />);
 
-    await waitFor(() => {
-      expect(listHostMediaAssets).toHaveBeenCalled();
-    });
-
-    fireEvent.change(screen.getByLabelText('Titel'), { target: { value: 'Konzertabend' } });
+    fireEvent.change(await screen.findByLabelText('Titel'), { target: { value: 'Konzertabend' } });
+    expect(listHostMediaAssets).not.toHaveBeenCalled();
     document.querySelectorAll('details').forEach((element) => {
       if (!element.open) fireEvent.click(element.querySelector('summary')!);
     });

@@ -284,13 +284,10 @@ export const readScopedMainserverPage = async <T extends { data: readonly Access
   action: string,
   load: (actor: MainserverMutationActor) => Promise<T>
 ): Promise<T | Response> => {
-  const request = input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-    ? input.request
-    : withEditorialSource(
-        input.request,
-        input.authorizedActor.activeOrganizationId ? 'organization' : 'user'
-      );
-  const actor = await resolveMainserverResourceActorOrResponse({ ...input, request });
+  const actor = await resolveMainserverResourceActorOrResponse({
+    ...input,
+    useDefaultReadPrincipal: true,
+  });
   if (!actor) return errorJson(403, 'forbidden', 'forbidden');
   if (actor instanceof Response) return actor;
   const page = await load(actor);

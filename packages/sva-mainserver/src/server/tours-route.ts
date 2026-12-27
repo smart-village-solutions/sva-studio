@@ -180,14 +180,13 @@ const dispatchTourOperation = async (
     case 'create':
       return writeTour(request, ctx, authorizedActor, route);
     default: {
-      const defaults = resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId);
-      const sources = request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
-        ? [undefined]
-        : readMainserverScopeResolverMode() === 'automatic'
-          ? defaults
-          : defaults.slice(0, 1);
+      const sources =
+        !request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER) &&
+        readMainserverScopeResolverMode() === 'automatic'
+          ? resolveMainserverEditorialPrincipals(authorizedActor.activeOrganizationId)
+          : [undefined];
       const response = await readMainserverResourceFromEditorialSources(
-        { request, ctx, authorizedActor },
+        { request, ctx, authorizedActor, useDefaultReadPrincipal: true },
         sources,
         async (actor) => {
           try {

@@ -393,6 +393,41 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     });
   });
 
+  it('respects personal credentials selected by organization policy for headerless lists', async () => {
+    state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+    state.authorizeContentPrimitiveForUser.mockResolvedValue({
+      ok: true,
+      actor: { instanceId: 'tenant', keycloakSubject: 'subject', organizationId: 'org' },
+      permissions: [],
+    });
+    state.resolveMutationPrincipalContext.mockImplementation(async (input) =>
+      input.actingPrincipalType === 'organization'
+        ? { ok: false, status: 'organization_mainserver_credentials_missing' }
+        : {
+            ok: true,
+            context: {
+              ...input,
+              actingPrincipalType: 'user',
+              actingPrincipalId: input.actorAccountId,
+              contentAuthorPolicy: 'org_or_personal',
+              credentialSource: 'user',
+              credentialFingerprint: 'a'.repeat(64),
+            },
+          }
+    );
+    state.listSvaMainserverNews.mockResolvedValue({ data: [] });
+    const url = 'https://studio.test/api/v1/mainserver/news';
+    expect((await dispatchSvaMainserverNewsRequest(new Request(url)))?.status).toBe(200);
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({ actingPrincipalType: 'user', activeOrganizationId: 'org' })
+    );
+    const explicit = new Request(url, {
+      headers: { 'x-sva-acting-principal-type': 'organization' },
+    });
+    expect((await dispatchSvaMainserverNewsRequest(explicit))?.status).toBe(409);
+    expect(state.listSvaMainserverNews).toHaveBeenCalledOnce();
+  });
+
   it('passes includeInvisible=true through the studio news list route', async () => {
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
     state.authorizeContentPrimitiveForUser.mockResolvedValue({

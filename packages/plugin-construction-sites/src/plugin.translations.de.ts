@@ -5,13 +5,11 @@ export const constructionSiteTranslationsDe = {
     title: 'Baustellen',
   },
   permissions: {
-    delete: 'Baustellen löschen',
     read: 'Baustellen lesen',
     create: 'Baustellen anlegen',
     update: 'Baustellen bearbeiten',
   },
   actions: {
-    delete: 'Löschen',
     create: 'Baustelle anlegen',
     edit: 'Bearbeiten',
     update: 'Änderungen speichern',
@@ -26,13 +24,6 @@ export const constructionSiteTranslationsDe = {
     recover: 'Speicherergebnis prüfen',
     reload: 'Neu laden',
     openSaved: 'Gespeicherte Baustelle öffnen',
-  },
-  deleteDialog: {
-    title: 'Baustelle löschen?',
-    description: 'Möchten Sie die Baustelle „{{title}}“ endgültig löschen?',
-    pending: 'Wird gelöscht…',
-    error: 'Die Baustelle konnte nicht gelöscht werden.',
-    done: 'Die Baustelle wurde gelöscht.',
   },
   editor: {
     create: 'Baustelle anlegen',

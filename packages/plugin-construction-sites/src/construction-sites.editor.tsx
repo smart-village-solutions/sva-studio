@@ -1,11 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
-  StudioDestructiveActionDialog,
-  addStudioDestructiveNavigationFeedback,
-  readStudioContentListReturn,
   ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
@@ -17,8 +14,7 @@ import {
   isMainserverPrincipalReady,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
-import { deleteConstructionSite } from './construction-sites.api.js';
-import { EditorFeedback } from './construction-sites.editor-feedback.js';
+import { EditorFeedback, useEditorActions } from './construction-sites.editor-feedback.js';
 import type { useConstructionSiteEditor } from './construction-sites.editor-state.js';
 import {
   ConstructionSiteBasisFields,
@@ -32,45 +28,7 @@ type Props = Readonly<{
 }>;
 export function ConstructionSiteEditor({ state: s, principalControl, history }: Props) {
   const pt = usePluginTranslation('construction-sites');
-  const listOrigin = readStudioContentListReturn(useLocation().state);
-  const navigate = useNavigate();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string>();
-  const [deleted, setDeleted] = useState(false);
-  const canDelete = s.id && s.record && !s.loading && s.access.canDelete;
-  const listSearch = listOrigin?.search ?? {
-    type: 'construction-sites.construction-site',
-    page: 1,
-  };
-  const remove = async () => {
-    if (!canDelete || !s.id || s.busy || s.pending || s.saving.current) return;
-    s.saving.current = true;
-    s.setBusy(true);
-    setDeleteError(undefined);
-    try {
-      await deleteConstructionSite(s.id, s.principal);
-    } catch {
-      setDeleteError(pt('deleteDialog.error'));
-      s.saving.current = false;
-      s.setBusy(false);
-      return;
-    }
-    const id = s.id;
-    s.guard.acknowledgeSaved(s.guard.captureRevision());
-    setDeleted(true);
-    setDialogOpen(false);
-    try {
-      await navigate({
-        to: '/admin/content',
-        search: listSearch,
-        state: (previous) =>
-          addStudioDestructiveNavigationFeedback(previous, 'construction-sites', id),
-      });
-    } catch {
-      // The deleted state keeps the list link available without allowing another write.
-      return;
-    }
-  };
+  const { listOrigin, listSearch, deleted, deleteButton, deleteDialog } = useEditorActions(s);
   const created = !s.id && Boolean(s.record);
   const canSave =
     (s.id ? Boolean(s.record) && s.access.canUpdate : s.access.canCreate) &&
@@ -84,19 +42,7 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
       description={!s.id ? pt('editor.intro') : undefined}
       actions={
         <>
-          {canDelete && !deleted ? (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={s.busy || Boolean(s.pending)}
-              onClick={() => {
-                setDeleteError(undefined);
-                setDialogOpen(true);
-              }}
-            >
-              {pt('actions.delete')}
-            </Button>
-          ) : null}
+          {deleteButton}
           <Button asChild variant="secondary">
             <Link
               to="/admin/content"
@@ -114,20 +60,7 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
         ) : undefined
       }
     >
-      {dialogOpen && canDelete ? (
-        <StudioDestructiveActionDialog
-          open
-          title={pt('deleteDialog.title')}
-          description={pt('deleteDialog.description', { title: s.record?.title ?? s.id ?? '' })}
-          confirmLabel={pt('actions.delete')}
-          pendingLabel={pt('deleteDialog.pending')}
-          cancelLabel={pt('actions.cancel')}
-          pending={s.busy}
-          errorMessage={deleteError}
-          onCancel={() => setDialogOpen(false)}
-          onConfirm={() => void remove()}
-        />
-      ) : null}
+      {deleteDialog}
       {deleted ? (
         <p role="status">{pt('deleteDialog.done')}</p>
       ) : s.loading ? (
@@ -139,7 +72,7 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (canSave && !disabled) void s.save();
+            if (!disabled) void s.save();
           }}
         >
           <EditorFeedback s={s} created={created} />

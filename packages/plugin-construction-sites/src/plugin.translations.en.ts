@@ -5,13 +5,11 @@ export const constructionSiteTranslationsEn = {
     title: 'Construction sites',
   },
   permissions: {
-    delete: 'Delete construction sites',
     read: 'Read construction sites',
     create: 'Create construction sites',
     update: 'Edit construction sites',
   },
   actions: {
-    delete: 'Delete',
     create: 'Create construction site',
     edit: 'Edit',
     update: 'Save changes',
@@ -26,13 +24,6 @@ export const constructionSiteTranslationsEn = {
     recover: 'Check save result',
     reload: 'Reload',
     openSaved: 'Open saved construction site',
-  },
-  deleteDialog: {
-    title: 'Delete construction site?',
-    description: 'Permanently delete the construction site “{{title}}”?',
-    pending: 'Deleting…',
-    error: 'The construction site could not be deleted.',
-    done: 'The construction site was deleted.',
   },
   editor: {
     create: 'Create construction site',

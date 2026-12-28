@@ -1,0 +1,10 @@
+{
+  "prNumber": 2632,
+  "body": "Beim Anlegen von Cockpit-Kacheln können Sie passende Kategorien auch ohne Zugriff auf die Kategorieverwaltung auswählen.",
+  "plugins": {
+    "cockpit-cards": {
+      "version": "0.0.6",
+      "body": "Beim Anlegen von Cockpit-Kacheln können Sie passende Kategorien auch ohne Zugriff auf die Kategorieverwaltung auswählen."
+    }
+  }
+}

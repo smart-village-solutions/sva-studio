@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   authorizeContentPrimitiveForUser,
   type AuthenticatedRequestContext,
@@ -18,6 +19,7 @@ import { parseNewsPayload } from './news-route-payload.js';
 export type ParsedNewsInput = {
   readonly news: SvaMainserverNewsInput;
   readonly rawBody: string;
+  readonly pushSchedule?: string | null;
   readonly visible?: boolean;
 };
 
@@ -187,6 +189,28 @@ const parseNewsInput = async (
 
   const publicationFields = parseNewsPublicationFields(body, visible);
   if (isResponse(publicationFields)) return publicationFields;
+  const pushSchedule = body.pushSchedule;
+  if (pushSchedule !== undefined && pushSchedule !== null) {
+    const publication = Date.parse(publicationFields.publishedAt);
+    const valid =
+      pushSchedule === 'publication'
+        ? publication > Date.now()
+        : typeof pushSchedule === 'string' &&
+          z.iso.datetime({ offset: true }).safeParse(pushSchedule).success &&
+          Date.parse(pushSchedule) > Math.max(Date.now(), publication);
+    if (
+      !options.allowPushNotification ||
+      visible !== true ||
+      body.pushNotification === true ||
+      !valid
+    ) {
+      return errorJson(
+        400,
+        'invalid_request',
+        'Der Push-Termin muss in der Zukunft und nach der Veröffentlichung liegen.'
+      );
+    }
+  }
   const sourceUrl = parseWebUrl(body.sourceUrl);
   if (sourceUrl instanceof Response) {
     return sourceUrl;
@@ -208,6 +232,7 @@ const parseNewsInput = async (
 
   return {
     rawBody,
+    ...(typeof pushSchedule === 'string' || pushSchedule === null ? { pushSchedule } : {}),
     visible,
     news: buildNewsInput({
       body,

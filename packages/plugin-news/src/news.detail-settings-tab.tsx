@@ -1,4 +1,4 @@
-import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
+import { formatDateTimeInEditorTimeZone, toDatetimeLocalValue } from '@sva/plugin-sdk';
 import {
   Checkbox,
   LocalDateTimeInput,
@@ -66,12 +66,36 @@ function NewsPushNotificationCard({
   wasteTargetingAvailability: WasteTargetingAvailability;
   onLoadWasteOverview: () => Promise<boolean>;
 }>) {
+  const {
+    setValue,
+    formState: { errors },
+  } = useFormContext<NewsDetailFormValues>();
   const pushEnabled = useWatch({ control, name: 'pushNotificationEnabled' });
+  const timing = useWatch({ control, name: 'pushTiming' });
+  const publication = useWatch({ control, name: 'scheduledPublicationAt' });
+  const future = publicationMode === 'scheduled' && Date.parse(publication) > Date.now();
+  const defaultTiming = future ? 'publication' : 'now';
+  const changed =
+    loadedItem?.pushScheduledAt &&
+    (publicationMode === 'draft' ||
+      (publicationMode === 'scheduled'
+        ? Date.parse(publication) !== Date.parse(loadedItem.publishedAt)
+        : Date.parse(loadedItem.publishedAt) > Date.now()));
+  const bindings = getStudioFormFieldProps({
+    id: 'news-push-at',
+    error: translateNewsFieldError(errors.pushLocalTime, pt),
+  });
+  useEffect(() => {
+    if (pushEnabled && timing !== 'custom' && timing !== defaultTiming)
+      setValue('pushTiming', defaultTiming);
+  }, [defaultTiming, pushEnabled, timing, setValue]);
   return (
     <StudioDetailCard
       title={pt('cards.settings.push.title')}
       description={pt('cards.settings.push.description')}
     >
+      {loadedItem?.pushStopped && <p role="alert">{pt('cards.settings.push.stopped')}</p>}
+      {loadedItem?.pushFailed && <p role="alert">{pt('cards.settings.push.failed')}</p>}
       {loadedItem?.pushNotificationsSentAt ? (
         <dl className="space-y-1 text-sm">
           <dt className="font-medium text-foreground">{pt('fields.pushNotificationsSentAt')}</dt>
@@ -79,35 +103,105 @@ function NewsPushNotificationCard({
             {formatMetadataDate(loadedItem.pushNotificationsSentAt)}
           </dd>
         </dl>
-      ) : canSendPushNotification ? (
-        <label
-          htmlFor="news-push-notification-enabled"
-          className="flex items-start gap-3 rounded-lg border border-border-subtle p-4 text-sm"
-        >
-          <Controller
-            control={control}
-            name="pushNotificationEnabled"
-            render={({ field }) => (
-              <Checkbox
-                id="news-push-notification-enabled"
-                aria-labelledby="news-push-notification-label"
-                aria-describedby="news-push-notification-hint"
-                checked={field.value}
-                disabled={publicationMode !== 'immediate'}
-                onChange={(event) => field.onChange(event.target.checked)}
-              />
+      ) : loadedItem?.pushScheduledAt ? (
+        changed ? (
+          <p role="alert">{pt('cards.settings.push.willStop')}</p>
+        ) : (
+          <>
+            <p>
+              {pt('cards.settings.push.planned', {
+                date: formatMetadataDate(loadedItem.pushScheduledAt),
+              })}
+            </p>
+            {canSendPushNotification && (
+              <label className="flex items-center gap-2">
+                <Checkbox
+                  checked={timing === 'cancel'}
+                  onChange={(event) =>
+                    setValue('pushTiming', event.target.checked ? 'cancel' : 'now', {
+                      shouldDirty: true,
+                    })
+                  }
+                />
+                {pt('cards.settings.push.cancel')}
+              </label>
             )}
-          />
-          <span className="space-y-1">
-            <span id="news-push-notification-label" className="block font-medium text-foreground">
-              {pt('fields.pushNotification')}
+          </>
+        )
+      ) : canSendPushNotification && publicationMode !== 'draft' ? (
+        <>
+          <label
+            htmlFor="news-push-notification-enabled"
+            className="flex items-start gap-3 rounded-lg border border-border-subtle p-4 text-sm"
+          >
+            <Controller
+              control={control}
+              name="pushNotificationEnabled"
+              render={({ field }) => (
+                <Checkbox
+                  id="news-push-notification-enabled"
+                  aria-labelledby="news-push-notification-label"
+                  aria-describedby="news-push-notification-hint"
+                  checked={field.value}
+                  disabled={
+                    publicationMode === 'scheduled' && !Number.isFinite(Date.parse(publication))
+                  }
+                  onChange={(event) => {
+                    setValue('pushTiming', defaultTiming);
+                    field.onChange(event.target.checked);
+                  }}
+                />
+              )}
+            />
+            <span className="space-y-1">
+              <span id="news-push-notification-label" className="block font-medium text-foreground">
+                {pt('fields.pushNotification')}
+              </span>
+              <span id="news-push-notification-hint" className="block text-muted-foreground">
+                {pt('cards.settings.push.toggleHint')}
+              </span>
             </span>
-            <span id="news-push-notification-hint" className="block text-muted-foreground">
-              {pt('cards.settings.push.toggleHint')}
-              {publicationMode !== 'immediate' ? ` ${pt('create.pushResetHint')}` : ''}
-            </span>
-          </span>
-        </label>
+          </label>
+          {pushEnabled && (
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-medium">{pt('cards.settings.push.time')}</legend>
+              {[defaultTiming, 'custom'].map((option) => (
+                <label key={option} className="flex items-center gap-2">
+                  <Radio
+                    name="pushTiming"
+                    checked={option === (timing ?? defaultTiming)}
+                    value={option}
+                    onChange={() =>
+                      setValue('pushTiming', option === 'custom' ? 'custom' : defaultTiming, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  {pt('cards.settings.push.' + option)}
+                </label>
+              ))}
+              {timing === 'custom' && (
+                <StudioField {...bindings} label={pt('cards.settings.push.time')} required>
+                  <Controller
+                    control={control}
+                    name="pushLocalTime"
+                    render={({ field }) => (
+                      <LocalDateTimeInput
+                        {...bindings.controlProps}
+                        label={pt('cards.settings.push.time')}
+                        value={field.value ?? ''}
+                        required
+                        min={toDatetimeLocalValue(future ? publication : new Date().toISOString())}
+                        onValueChange={field.onChange}
+                      />
+                    )}
+                  />
+                </StudioField>
+              )}
+            </fieldset>
+          )}
+        </>
       ) : null}
       {canSendPushNotification &&
       (pushEnabled || Boolean(loadedItem)) &&
@@ -256,12 +350,16 @@ export function NewsDetailSettingsTab({
     formState: { errors },
   } = useFormContext<NewsDetailFormValues>();
   const publicationMode = useWatch({ control, name: 'publicationMode' }) ?? 'draft';
+  const date = useWatch({ control, name: 'scheduledPublicationAt' });
+  const ready =
+    publicationMode === 'immediate' ||
+    (publicationMode === 'scheduled' && Number.isFinite(Date.parse(date)));
 
   useEffect(() => {
-    if (publicationMode !== 'immediate') {
+    if (!ready) {
       setValue('pushNotificationEnabled', false, { shouldDirty: true });
     }
-  }, [publicationMode, setValue]);
+  }, [ready, setValue]);
 
   const scheduledPublicationBindings = getStudioFormFieldProps({
     id: 'news-scheduled-publication-at',
@@ -290,8 +388,14 @@ export function NewsDetailSettingsTab({
       />
       {mode === 'create' ? publicationCard : null}
 
-      {(mode === 'edit' || publicationMode === 'immediate') &&
-      (canSendPushNotification || loadedItem?.pushNotificationsSentAt) ? (
+      {(ready ||
+        loadedItem?.pushNotificationsSentAt ||
+        loadedItem?.pushScheduledAt ||
+        loadedItem?.pushStopped) &&
+      (canSendPushNotification ||
+        loadedItem?.pushNotificationsSentAt ||
+        loadedItem?.pushScheduledAt ||
+        loadedItem?.pushStopped) ? (
         <NewsPushNotificationCard
           control={control}
           loadedItem={loadedItem}
@@ -303,7 +407,7 @@ export function NewsDetailSettingsTab({
           onLoadWasteOverview={onLoadWasteOverview}
         />
       ) : null}
-      {mode === 'create' && publicationMode !== 'immediate' ? (
+      {mode === 'create' && publicationMode === 'draft' ? (
         <p className="text-sm text-muted-foreground">{pt('create.noPushHint')}</p>
       ) : null}
       {mode === 'edit' ? publicationCard : null}

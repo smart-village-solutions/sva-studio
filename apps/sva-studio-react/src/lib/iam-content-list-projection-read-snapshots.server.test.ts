@@ -14,6 +14,7 @@ describe('content projection snapshot reads', () => {
   registerProjectionFixture();
 
   it('returns sync metadata together with an existing snapshot', async () => {
+    state.readNewsPushStates.mockResolvedValueOnce(new Map([['news-1', { pushStopped: true }]]));
     process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     fixture.projectionRows = [
       {
@@ -75,7 +76,12 @@ describe('content projection snapshot reads', () => {
     };
 
     expect(response.status).toBe(200);
-    expect(payload.data).toEqual([expect.objectContaining({ id: 'news-1' })]);
+    expect(payload.data).toEqual([
+      expect.objectContaining({
+        id: 'news-1',
+        payload: expect.objectContaining({ pushStopped: true }),
+      }),
+    ]);
     expect(payload.metadata.mainserverSyncStates).toEqual([
       expect.objectContaining({
         contentType: 'news.article',

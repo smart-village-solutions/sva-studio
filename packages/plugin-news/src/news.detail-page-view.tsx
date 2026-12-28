@@ -1,3 +1,4 @@
+import { fromDatetimeLocalValue } from '@sva/plugin-sdk';
 import * as React from 'react';
 import { FormProvider, type UseFormReturn } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
@@ -76,11 +77,24 @@ const newsCreateEffect = (values: NewsDetailFormValues, pt: PluginTranslator): s
       formatDateTimeInEditorTimeZone(values.scheduledPublicationAt) ??
       values.scheduledPublicationAt,
   });
-  if (values.publicationMode !== 'immediate' || !values.pushNotificationEnabled)
+  if (values.publicationMode === 'draft' || !values.pushNotificationEnabled)
     return `${publication} ${pt('create.noPush')}`;
   const target = values.wasteLocationKeys.length
     ? values.wasteLocationKeys.map((key) => `${key.street}, ${key.zip} ${key.city}`).join('; ')
     : pt('targeting.mode.global');
+  const date =
+    values.pushTiming === 'custom'
+      ? fromDatetimeLocalValue(values.pushLocalTime ?? '')
+      : values.pushTiming === 'publication' &&
+          Number.isFinite(Date.parse(values.scheduledPublicationAt))
+        ? new Date(Date.parse(values.scheduledPublicationAt) + 60000).toISOString()
+        : undefined;
+  if (date)
+    return (
+      publication +
+      ' ' +
+      pt('create.plannedPush', { target, date: formatDateTimeInEditorTimeZone(date) ?? date })
+    );
   return `${publication} ${pt('create.push', { target })}`;
 };
 

@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
   revealField: vi.fn(),
   withInstanceScopedDb: vi.fn(),
   getSvaMainserverNews: vi.fn(),
+  readNewsPushStates: vi.fn(async () => new Map()),
   getSvaMainserverEvent: vi.fn(),
   getSvaMainserverGenericItem: vi.fn(),
   getSvaMainserverPoi: vi.fn(),
@@ -81,6 +82,7 @@ vi.mock('@sva/auth-runtime/server', async () => ({
 }));
 
 vi.mock('@sva/sva-mainserver/server', () => ({
+  readNewsPushStates: state.readNewsPushStates,
   getSvaMainserverNews: state.getSvaMainserverNews,
   getSvaMainserverEvent: state.getSvaMainserverEvent,
   getSvaMainserverGenericItem: state.getSvaMainserverGenericItem,

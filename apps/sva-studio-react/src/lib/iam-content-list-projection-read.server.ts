@@ -181,8 +181,27 @@ const mapProjectionPageWithOwners = async (
     }
   }
   const names = await loadContentOwnerNames(client, instanceId, contentOwners, staticPageVariants);
+  const newsIds = rows
+    .filter((row) => row.content_type === 'news.article')
+    .map((row) => row.source_entity_id);
+  const pushes = newsIds.length
+    ? await (
+        await import('@sva/sva-mainserver/server')
+      ).readNewsPushStates(client, instanceId, newsIds)
+    : undefined;
   return rows.map((row) => {
-    const item = mapProjectionRow(row);
+    const mapped = mapProjectionRow(row);
+    const push =
+      row.content_type === 'news.article' ? pushes?.get(row.source_entity_id) : undefined;
+    const item = push
+      ? {
+          ...mapped,
+          payload: {
+            ...(mapped.payload && typeof mapped.payload === 'object' ? mapped.payload : {}),
+            ...push,
+          },
+        }
+      : mapped;
     const ownerDisplayName =
       row.source_system === 'iam' || row.content_type === 'static-pages.page'
         ? names.get(row.id)

@@ -1,3 +1,4 @@
+import { withNewsPushChange } from './news-push.js';
 import type { AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { isResponse, json } from './content-route-core.js';
 import { SvaMainserverError } from './errors.js';
@@ -38,7 +39,7 @@ export const handleItemUpdate = async (
       await parseAuthorizedNewsInput(inputRequest, ctx, { allowPushNotification: true }),
     execute: async (actor, parsed) => {
       let response: Response;
-      if (parsed.news.pushNotification === true) {
+      if (parsed.news.pushNotification === true || parsed.pushSchedule !== undefined) {
         const pushAuthorization = await authorizeOrResponse(
           ctx,
           'news.pushNotification',
@@ -59,24 +60,36 @@ export const handleItemUpdate = async (
             ...toMainserverAdditionalActions(
               resolveMainserverVisibilityAction(existing.visible, parsed.visible)
             ),
-            ...(parsed.news.pushNotification === true ? ['news.pushNotification'] : []),
+            ...(parsed.news.pushNotification === true || parsed.pushSchedule !== undefined
+              ? ['news.pushNotification']
+              : []),
           ],
         });
         if (isResponse(providerAuthorization)) return providerAuthorization;
         await validateEditorialAudio(
-          { request, ctx, instanceId: actor.instanceId, targetType: NEWS_CONTENT_TYPE, targetId: route.newsId },
+          {
+            request,
+            ctx,
+            instanceId: actor.instanceId,
+            targetType: NEWS_CONTENT_TYPE,
+            targetId: route.newsId,
+          },
           collectBlockMedia(parsed.news.contentBlocks),
           collectBlockMedia(existing.contentBlocks)
         );
-        response = await updateNewsForRoute(
-          { kind: 'item', newsId: route.newsId },
-          actor,
-          preserveExistingNewsMetadata(parsed.news, existing),
-          parsed.visible,
-          () => {
-            providerWriteStarted = true;
-          }
+        response = await withNewsPushChange(actor, route.newsId, existing, parsed, () =>
+          updateNewsForRoute(
+            { kind: 'item', newsId: route.newsId },
+            actor,
+            preserveExistingNewsMetadata(parsed.news, existing),
+            parsed.visible,
+            existing.visible,
+            () => {
+              providerWriteStarted = true;
+            }
+          )
         );
+        if (!response.ok) return response;
         await finalizeMainserverMutation({
           actor,
           providerOutcome: 'succeeded',
@@ -101,7 +114,7 @@ export const handleItemUpdate = async (
           newsId: route.newsId,
           reasonCode: error instanceof SvaMainserverError ? error.code : 'internal_error',
         });
-        if (parsed.news.pushNotification === true) {
+        if (parsed.news.pushNotification === true || parsed.pushSchedule !== undefined) {
           await emitNewsAuditEvent({
             ctx,
             instanceId: actor.instanceId,
@@ -120,7 +133,7 @@ export const handleItemUpdate = async (
         result: 'success',
         newsId: route.newsId,
       });
-      if (parsed.news.pushNotification === true) {
+      if (parsed.news.pushNotification === true || parsed.pushSchedule !== undefined) {
         await emitNewsAuditEvent({
           ctx,
           instanceId: actor.instanceId,
@@ -160,7 +173,10 @@ export const handleItemDelete = async (
           item: existing,
         });
         if (isResponse(providerAuthorization)) return providerAuthorization;
-        response = await deleteNewsForRoute({ kind: 'item', newsId: route.newsId }, actor);
+        response = await withNewsPushChange(actor, route.newsId, existing, { deleted: true }, () =>
+          deleteNewsForRoute({ kind: 'item', newsId: route.newsId }, actor)
+        );
+        if (!response.ok) return response;
         await finalizeMainserverMutation({
           actor,
           providerOutcome: 'succeeded',
@@ -226,7 +242,10 @@ export const handleVisibilityUpdate = async (
           ),
         });
         if (isResponse(providerAuthorization)) return providerAuthorization;
-        response = await changeNewsVisibilityForRoute(route, actor, parsed.visible);
+        response = await withNewsPushChange(actor, route.newsId, existing, parsed, () =>
+          changeNewsVisibilityForRoute(route, actor, parsed.visible)
+        );
+        if (!response.ok) return response;
         await finalizeMainserverMutation({
           actor,
           providerOutcome: 'succeeded',
@@ -273,12 +292,22 @@ const updateNewsForRoute = async (
   },
   news: SvaMainserverNewsInput,
   visible: boolean | undefined,
+  wasVisible: boolean,
   onProviderWrite: () => void
 ) => {
   onProviderWrite();
-  const data = await updateSvaMainserverNews({ ...actor, newsId: route.newsId, news });
+  const publishBeforePush =
+    wasVisible === false && visible === true && news.pushNotification === true;
+  let data = await updateSvaMainserverNews({
+    ...actor,
+    newsId: route.newsId,
+    news: publishBeforePush ? { ...news, pushNotification: false } : news,
+  });
   if (visible !== undefined) {
     await changeSvaMainserverNewsVisibility({ ...actor, newsId: route.newsId, visible });
+  }
+  if (publishBeforePush && !data.pushNotificationsSentAt) {
+    data = await updateSvaMainserverNews({ ...actor, newsId: route.newsId, news });
   }
   return json({ data: visible === undefined ? data : { ...data, visible } });
 };

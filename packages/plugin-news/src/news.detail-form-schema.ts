@@ -1,3 +1,4 @@
+import { fromDatetimeLocalValue } from '@sva/plugin-sdk';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { isPersistableManualContentMediaUrl } from '@sva/studio-ui-react';
 import { z } from 'zod';
@@ -121,6 +122,8 @@ export const newsDetailFormSchema = z
     }),
     sourceUrlDescription: z.string(),
     pushNotificationEnabled: z.boolean(),
+    pushTiming: z.enum(['publication', 'custom', 'now', 'cancel']).optional(),
+    pushLocalTime: z.string().optional(),
     wasteLocationKeys: z
       .array(z.object({ street: z.string(), zip: z.string(), city: z.string() }))
       .default([]),
@@ -157,6 +160,28 @@ export const newsDetailFormSchema = z
       });
     }
 
+    if (values.pushNotificationEnabled && values.publicationMode !== 'draft') {
+      const published =
+        values.publicationMode === 'scheduled'
+          ? Date.parse(values.scheduledPublicationAt)
+          : Date.now();
+      if (
+        values.pushTiming === 'custom' &&
+        !(
+          Date.parse(fromDatetimeLocalValue(values.pushLocalTime ?? '')) >
+          Math.max(Date.now(), published)
+        )
+      ) {
+        ctx.addIssue({ code: 'custom', path: ['pushLocalTime'], message: 'pushLocalTime' });
+      }
+      if (values.pushTiming === 'publication' && !(published > Date.now())) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['scheduledPublicationAt'],
+          message: 'pushLocalTime',
+        });
+      }
+    }
     const compatibilityPublishedAt = readCompatibilityString(
       values as Record<string, unknown>,
       'publishedAt'

@@ -182,7 +182,11 @@ const completeNewsDetailSave = async (
   options.setLoadedItem(saved);
   options.setScheduledPublicationInput(toDatetimeLocalValue(nextValues.scheduledPublicationAt));
   options.setInvalidScheduledPublicationInput(false);
-  options.setStatusMessage(newsSaveSuccessStatus(options.pt, nextValues.publicationMode));
+  options.setStatusMessage(
+    saved.pushStopped
+      ? { source: 'recovered', text: options.pt('cards.settings.push.stopped') }
+      : newsSaveSuccessStatus(options.pt, nextValues.publicationMode)
+  );
   options.saveFeedback.markSaved(operationId);
 };
 

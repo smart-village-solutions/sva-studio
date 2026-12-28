@@ -1,3 +1,4 @@
+import { scheduleCreatedNews } from './news-push.js';
 import { randomUUID } from 'node:crypto';
 import { completeIdempotency, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
@@ -78,7 +79,7 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
     actor,
     action: 'news.create',
     contentType: NEWS_CONTENT_TYPE,
-    ...(parsed.news.pushNotification === true
+    ...(parsed.news.pushNotification === true || parsed.pushSchedule
       ? { additionalActions: ['news.pushNotification'] }
       : {}),
   });
@@ -105,6 +106,21 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
   if (parsed.visible === false) {
     await changeSvaMainserverNewsVisibility({ ...actor, newsId: data.id, visible: false });
   }
+  const bindingResult = await recordCreatedMainserverDataProvider({
+    actor,
+    created: data,
+    reread: async () => await getSvaMainserverNews({ ...actor, newsId: data.id }),
+    contentType: NEWS_CONTENT_TYPE,
+  });
+  const planned =
+    parsed.pushSchedule && !data.pushNotificationsSentAt
+      ? await scheduleCreatedNews(
+          actor,
+          data.id,
+          data.publishedAt ?? parsed.news.publishedAt,
+          parsed.pushSchedule
+        )
+      : {};
   await emitNewsAuditEvent({
     ctx: context,
     instanceId: actor.instanceId,
@@ -112,7 +128,7 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
     result: 'success',
     newsId: data.id,
   });
-  if (parsed.news.pushNotification === true) {
+  if (parsed.news.pushNotification === true || parsed.pushSchedule) {
     await emitNewsAuditEvent({
       ctx: context,
       instanceId: actor.instanceId,
@@ -121,12 +137,6 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
       newsId: data.id,
     });
   }
-  const bindingResult = await recordCreatedMainserverDataProvider({
-    actor,
-    created: data,
-    reread: async () => await getSvaMainserverNews({ ...actor, newsId: data.id }),
-    contentType: NEWS_CONTENT_TYPE,
-  });
   await finalizeMainserverMutation({
     actor,
     providerOutcome: 'succeeded',
@@ -138,7 +148,11 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
     contentId: data.id,
     observedDataProviderId: data.dataProvider?.id ?? bindingResult.observedDataProviderId,
   });
-  const responseData = parsed.visible === undefined ? data : { ...data, visible: parsed.visible };
+  const responseData = {
+    ...data,
+    ...planned,
+    ...(parsed.visible === undefined ? {} : { visible: parsed.visible }),
+  };
   logSuccess('mainserver_news_create', data.id);
   const responseBody = {
     data: responseData,
@@ -187,7 +201,7 @@ const respondToNewsCreateFailure = async (
     result: 'failure',
     reasonCode: error instanceof SvaMainserverError ? error.code : 'internal_error',
   });
-  if (parsed.news.pushNotification === true) {
+  if (parsed.news.pushNotification === true || parsed.pushSchedule) {
     await emitNewsAuditEvent({
       ctx: context,
       instanceId: actor.instanceId,
@@ -211,7 +225,7 @@ const respondToNewsCreateFailure = async (
 
 export const executeNewsCreate = async (input: CreateExecutionInput): Promise<Response> => {
   const { context, parsed } = input;
-  if (parsed.news.pushNotification === true) {
+  if (parsed.news.pushNotification === true || parsed.pushSchedule) {
     const pushAuthorization = await authorizeOrResponse(context, 'news.pushNotification');
     if (isResponse(pushAuthorization)) return pushAuthorization;
   }

@@ -23,3 +23,4 @@ export {
 } from './server/service-internals/waste-operations.js';
 
 export * from './server/content-route-exports.js';
+export { newsPushRegistration, readNewsPushStates } from './server/news-push.js';

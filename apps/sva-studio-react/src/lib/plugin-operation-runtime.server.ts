@@ -24,6 +24,7 @@ import {
 } from '@sva/data-repositories/server';
 import { type PluginCatalogEntry, type PluginManifest } from '@sva/plugin-sdk';
 import {
+  newsPushRegistration,
   createOrUpdateSvaMainserverStaticContent,
   createSvaMainserverWastePickupTimes,
   deleteSvaMainserverWastePickupTimes,
@@ -387,6 +388,7 @@ export const registerStudioPluginOperationHandlers = async (): Promise<
     const handlers = await createStudioPluginOperationExecutionHandlers();
     assertStudioPluginOperationHandlerCoverage(handlers);
     registerStudioJobExecutionHandlers([
+      newsPushRegistration,
       dsrExportStudioJobRegistration,
       mediaContentSaveRecoveryStudioJobRegistration,
       mediaUploadProcessingStudioJobRegistration,

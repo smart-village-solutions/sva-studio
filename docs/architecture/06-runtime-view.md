@@ -1770,3 +1770,13 @@ Bei der Aktivierung erzeugt der Tab das Schlüsselpaar. Nach Vorbereitung durch 
 ## Statische Seiten
 
 Studio prüft Varianten-ID und sichtbare Fremdänderungen durch einen aktuellen Read. Es bestätigt den Mutationsausgang durch einen separaten Read derselben ID oder ihrer Abwesenheit. Studio aktualisiert die Zuordnung und Historie nach einem bestätigten Mainserver-Ergebnis. Bei einem Fehler in diesem Schritt zeigt Studio die fehlgeschlagene Aktualisierung an. Die Historie kann Lücken enthalten. Unklare Ausgänge lösen keine automatische Wiederholung aus. [Fachreferenz](../reference/static-pages.md)
+
+## Geplante Push-Benachrichtigungen für Nachrichten
+
+Der Mainserver veröffentlicht sichtbare Nachrichten ab `publishedAt`. Bei einem Entwurf ist kein Versand möglich. Bei „Push jetzt“ veröffentlicht Studio einen bisherigen Entwurf zuerst. Für „Push bei Veröffentlichung“ setzt Studio den Versandtermin auf eine Minute nach der zukünftigen Veröffentlichung. Ein eigener Termin muss in der Zukunft und nach der Veröffentlichung liegen. Der Editor interpretiert die Eingabe in der Studio-Zeitzone und übermittelt einen absoluten Zeitpunkt.
+
+Die News-API prüft `news.pushNotification`. Sie schreibt die Planung als Host-Job in `iam.studio_jobs` und stellt den Auftrag in derselben Datenbanktransaktion mit `run_at` bei Graphile Worker ein. Die Korrelations-ID ist die News-ID innerhalb der Instanz und des Jobtyps. Der Auftrag enthält die Referenzen auf den handelnden Benutzer und seine Zugangsbindung, aber keine Zugangstoken oder Kopie des Artikels.
+
+Eine fehlende Angabe von `pushSchedule` lässt einen bestehenden Termin bestehen. Der Wert `null` storniert ihn. Änderungen am Veröffentlichungszeitpunkt, Ausblenden und Löschen stoppen einen offenen Auftrag. Bei einer Terminänderung muss die Redaktion erneut planen. Studio sperrt konkurrierende Änderungen pro Nachricht während des Schreibens und lehnt Änderungen während eines laufenden Versands ab.
+
+Der Worker prüft Modulzugang, Zugangsbindung, aktuelle Berechtigungen, Sichtbarkeit, Veröffentlichungszeitpunkt und bisherigen Versand. Er übergibt den aktuellen Artikel über den News-Schreibpfad mit `pushNotification` an den Mainserver. Dessen `pushNotificationsSentAt` bestätigt den Versandauftrag. Die Zustellung an einzelne Endgeräte kann später erfolgen. Ein unbestätigter Auftrag wird als Fehler angezeigt und nicht automatisch wiederholt. Vor einer Neuplanung ist der Mainserver-Status zu prüfen. Mainserver-Schreibvorgang und Studio-Datenbank bilden keine gemeinsame Transaktion.

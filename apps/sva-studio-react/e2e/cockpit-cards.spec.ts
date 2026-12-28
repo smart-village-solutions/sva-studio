@@ -63,7 +63,7 @@ test('persists Kachel text and media across create, update and reload before del
       body: JSON.stringify(cockpitCardsPermissions),
     })
   );
-  await page.route('**/api/v1/mainserver/categories', (route) =>
+  await page.route('**/api/v1/mainserver/categories?dataType=generic_item_cockpit_card', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

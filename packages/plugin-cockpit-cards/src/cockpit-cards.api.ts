@@ -67,7 +67,7 @@ export const listCockpitCardCategories = async (): Promise<
     { readonly data: readonly CockpitCardCategoryOption[] },
     CockpitCardsApiError
   >({
-    url: '/api/v1/mainserver/categories',
+    url: '/api/v1/mainserver/categories?dataType=generic_item_cockpit_card',
     errorFactory: (code, message) => new CockpitCardsApiError(code, message),
   });
   return response.data;

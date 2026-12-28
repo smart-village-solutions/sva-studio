@@ -52,7 +52,9 @@ describe('cockpit cards api', () => {
       { id: 'category-1', name: 'Startseite' },
     ]);
     expect(state.requestJson).toHaveBeenCalledWith(
-      expect.objectContaining({ url: '/api/v1/mainserver/categories' })
+      expect.objectContaining({
+        url: '/api/v1/mainserver/categories?dataType=generic_item_cockpit_card',
+      })
     );
   });
 });

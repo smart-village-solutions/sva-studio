@@ -48,6 +48,7 @@ const categoryContentDataTypes = [
   'generic_item_voucher',
   'generic_item_construction_site',
   'generic_item_job',
+  'generic_item_cockpit_card',
 ] as const;
 type CategoryContentDataType = (typeof categoryContentDataTypes)[number];
 
@@ -80,6 +81,8 @@ const authorize = async (
     | CategoryAction
     | 'construction-sites.read'
     | 'construction-sites.create'
+    | 'cockpit-cards.read'
+    | 'cockpit-cards.create'
     | 'jobs.read'
     | 'jobs.create',
   request: Request
@@ -87,12 +90,17 @@ const authorize = async (
   const result = await authorizeContentPrimitiveForUser({
     ctx,
     action,
+    ...(action.startsWith('cockpit-cards.')
+      ? { resource: { contentType: 'cockpit-cards.cockpit-card' } }
+      : {}),
     ...(action.startsWith('jobs.') ? { resource: { contentType: JOBS_TYPE } } : {}),
     ...(action.startsWith('construction-sites.')
       ? { resource: { contentType: CONSTRUCTION_SITES_TYPE } }
       : {}),
   });
   if (!result.ok) {
+    if (action === 'cockpit-cards.read' && result.status === 403)
+      return authorize(ctx, 'cockpit-cards.create', request);
     if (action === 'jobs.read' && result.status === 403)
       return authorize(ctx, 'jobs.create', request);
     if (action === 'construction-sites.read' && result.status === 403)
@@ -106,7 +114,7 @@ const authorize = async (
   };
   if (action.startsWith('jobs.')) return authorizeJobCategoryLookup(request, ctx, actor);
   if (
-    action.startsWith('construction-sites.') &&
+    (action.startsWith('construction-sites.') || action.startsWith('cockpit-cards.')) &&
     request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
   )
     return (
@@ -139,7 +147,10 @@ const readCategories = async (
                 ?.split(',')
                 .map((tag) => tag.trim())
                 .includes(dataType) === true
-            : category.dataTypes.length === 0 || category.dataTypes.includes(dataType)
+            : category.dataTypes.length === 0 ||
+              category.dataTypes.includes(dataType) ||
+              (dataType === 'generic_item_cockpit_card' &&
+                category.dataTypes.includes('COCKPIT_CARD'))
         )
       : categories;
     return json({ data: filteredCategories.map(toCategoryResponseItem) });
@@ -225,21 +236,20 @@ const dispatchAuthenticated = async (
       'method_not_allowed',
       'Methode wird für Mainserver-Kategorien nicht unterstützt.'
     );
-  const constructionLookup =
+  const lookup =
     requestedAction === 'categories.read' &&
     matched.kind === 'collection' &&
-    !new URL(request.url).searchParams.has('view') &&
-    readCategoryContentDataType(request) === 'generic_item_construction_site';
-  const jobLookup =
-    requestedAction === 'categories.read' &&
-    matched.kind === 'collection' &&
-    !new URL(request.url).searchParams.has('view') &&
-    readCategoryContentDataType(request) === 'generic_item_job';
-  const action = jobLookup
-    ? 'jobs.read'
-    : constructionLookup
-      ? 'construction-sites.read'
-      : requestedAction;
+    !new URL(request.url).searchParams.has('view')
+      ? readCategoryContentDataType(request)
+      : undefined;
+  const action =
+    lookup === 'generic_item_job'
+      ? 'jobs.read'
+      : lookup === 'generic_item_construction_site'
+        ? 'construction-sites.read'
+        : lookup === 'generic_item_cockpit_card'
+          ? 'cockpit-cards.read'
+          : requestedAction;
   try {
     if (request.method !== 'GET') {
       const csrfFailure = validateCsrf(request, getWorkspaceContext().requestId);

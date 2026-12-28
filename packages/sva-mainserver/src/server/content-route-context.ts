@@ -14,7 +14,14 @@ export const MAINSERVER_OPERATION_ID_HEADER = 'x-sva-operation-id';
 // Private to one automatic GET. The actor and its source request share the same evidence.
 export type EditorialReadEvidence = {
   credentialProviderId?: string;
-  resource?: { type: string; id: string; providerId: string };
+  resource?: {
+    type: string;
+    id: string;
+    providerId: string;
+    providerName?: string;
+    instanceId: string;
+    updatedAt?: string;
+  };
 };
 export const editorialReadEvidence = new WeakMap<
   Request | MainserverMutationActor,

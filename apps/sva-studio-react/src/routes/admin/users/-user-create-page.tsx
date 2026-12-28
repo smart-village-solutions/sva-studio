@@ -38,6 +38,7 @@ type UserCreateFormValues = {
   lastName: string;
   roleIds: string[];
   groupIds: string[];
+  confirmedExternalOwner: boolean;
   sendPasswordSetupEmail: boolean;
   invitationPurpose: 'default' | 'studio' | 'ssf';
   isTechnicalAccount: boolean;
@@ -59,6 +60,7 @@ const createUserCreateSchema = () =>
     lastName: z.string().trim().min(1, t('account.validation.lastNameRequired')),
     roleIds: z.array(z.string()),
     groupIds: z.array(z.string()),
+    confirmedExternalOwner: z.boolean(),
     sendPasswordSetupEmail: z.boolean(),
     invitationPurpose: z.enum(['default', 'studio', 'ssf']),
     isTechnicalAccount: z.boolean(),
@@ -163,12 +165,22 @@ const useCreateUserSave = (
         firstName: values.firstName.trim() || undefined,
         lastName: values.lastName.trim() || undefined,
         displayName: `${values.firstName} ${values.lastName}`.trim() || undefined,
-        roleIds: values.roleIds,
-        groupIds: values.groupIds,
-        sendPasswordSetupEmail: values.sendPasswordSetupEmail,
-        invitationPurpose:
-          values.invitationPurpose === 'default' ? undefined : values.invitationPurpose,
-        isTechnicalAccount: values.isTechnicalAccount,
+        ...(values.confirmedExternalOwner
+          ? {
+              confirmedExternalOwner: true,
+              roleIds: [],
+              groupIds: [],
+              sendPasswordSetupEmail: false,
+              isTechnicalAccount: false,
+            }
+          : {
+              roleIds: values.roleIds,
+              groupIds: values.groupIds,
+              sendPasswordSetupEmail: values.sendPasswordSetupEmail,
+              invitationPurpose:
+                values.invitationPurpose === 'default' ? undefined : values.invitationPurpose,
+              isTechnicalAccount: values.isTechnicalAccount,
+            }),
       });
 
       if (!created) {
@@ -240,6 +252,7 @@ export const UserCreatePage = () => {
       lastName: '',
       roleIds: [],
       groupIds: [],
+      confirmedExternalOwner: false,
       sendPasswordSetupEmail: true,
       invitationPurpose: 'default',
       isTechnicalAccount: false,
@@ -342,31 +355,52 @@ export const UserCreatePage = () => {
                 <Input {...register('lastName')} />
               </StudioField>
             </StudioFieldGroup>
-            <UserCreateGroupAssignments
-              selectedGroupIds={selectedGroupIds}
-              groups={selectableGroups}
-              onToggleGroup={toggleGroup}
-            />
-            <UserCreateRoleAssignments
-              selectedRoleIds={selectedRoleIds}
-              roles={selectableRoles}
-              onToggleRole={toggleRole}
-            />
-            <UserCreateAccountOptions
-              sendPasswordSetupEmail={sendPasswordSetupEmail}
-              invitationPurpose={watch('invitationPurpose')}
-              isTechnicalAccount={isTechnicalAccount}
-              onSendPasswordSetupEmailChange={(checked) =>
-                setValue('sendPasswordSetupEmail', checked, { shouldDirty: true })
-              }
-              onInvitationPurposeChange={(purpose) =>
-                setValue('invitationPurpose', purpose, { shouldDirty: true })
-              }
-              onTechnicalAccountChange={(checked) =>
-                setValue('isTechnicalAccount', checked, { shouldDirty: true })
-              }
-            />
-
+            <div className="flex items-start gap-3 rounded-md border border-border/60 px-3 py-3 text-sm">
+              <Checkbox
+                id="confirmed-external-owner"
+                checked={watch('confirmedExternalOwner')}
+                aria-describedby="confirmed-external-owner-hint"
+                onChange={(event) =>
+                  setValue('confirmedExternalOwner', event.target.checked, { shouldDirty: true })
+                }
+              />
+              <div>
+                <label htmlFor="confirmed-external-owner" className="cursor-pointer font-medium">
+                  {t('admin.users.createDialog.confirmedExternalOwner')}
+                </label>
+                <p id="confirmed-external-owner-hint" className="text-muted-foreground">
+                  {t('admin.users.createDialog.confirmedExternalOwnerHint')}
+                </p>
+              </div>
+            </div>
+            {!watch('confirmedExternalOwner') && (
+              <>
+                <UserCreateGroupAssignments
+                  selectedGroupIds={selectedGroupIds}
+                  groups={selectableGroups}
+                  onToggleGroup={toggleGroup}
+                />
+                <UserCreateRoleAssignments
+                  selectedRoleIds={selectedRoleIds}
+                  roles={selectableRoles}
+                  onToggleRole={toggleRole}
+                />
+                <UserCreateAccountOptions
+                  sendPasswordSetupEmail={sendPasswordSetupEmail}
+                  invitationPurpose={watch('invitationPurpose')}
+                  isTechnicalAccount={isTechnicalAccount}
+                  onSendPasswordSetupEmailChange={(checked) =>
+                    setValue('sendPasswordSetupEmail', checked, { shouldDirty: true })
+                  }
+                  onInvitationPurposeChange={(purpose) =>
+                    setValue('invitationPurpose', purpose, { shouldDirty: true })
+                  }
+                  onTechnicalAccountChange={(checked) =>
+                    setValue('isTechnicalAccount', checked, { shouldDirty: true })
+                  }
+                />
+              </>
+            )}
             <div className="mt-2 flex justify-end gap-3">
               <Button asChild type="button" variant="secondary">
                 <Link to="/admin/users">{t('account.actions.cancel')}</Link>

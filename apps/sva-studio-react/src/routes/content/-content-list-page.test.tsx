@@ -456,6 +456,7 @@ describe('ContentListPage', () => {
             updatedAt: '2026-03-21T11:00:00.000Z',
             author: 'Editor',
             ownerDisplayName: 'Öffentlichkeitsarbeit',
+            externalOwner: true,
             payload: { hero: 'Willkommen' },
             status: 'published',
             access: {
@@ -514,7 +515,7 @@ describe('ContentListPage', () => {
     expect(screen.getAllByText('content-2')).toHaveLength(2);
     expect(screen.getAllByRole('columnheader', { name: 'Änderungsdatum' })).toHaveLength(1);
     expect(screen.getByRole('columnheader', { name: 'Inhaber' })).toBeTruthy();
-    expect(screen.getAllByText('Öffentlichkeitsarbeit').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Öffentlichkeitsarbeit (extern)').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Unbekannt').length).toBeGreaterThan(0);
     expect(screen.getAllByText('20.03.2026, 11:00')).toHaveLength(4);
     expect(screen.getAllByText('21.03.2026, 11:00')).toHaveLength(2);

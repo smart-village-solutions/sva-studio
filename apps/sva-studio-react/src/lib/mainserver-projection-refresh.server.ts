@@ -3,8 +3,7 @@ import {
   markMediaContentSaveFromMainserverMutation,
 } from '@sva/auth-runtime/server';
 import { CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER } from '@sva/plugin-sdk';
-import { readMainserverMutationFollowUpContext } from '@sva/sva-mainserver/server';
-import { createSdkLogger } from '@sva/server-runtime';
+import type { MainserverMutationFollowUpContext } from '@sva/sva-mainserver/server';
 
 import { refreshProjectedContentsForMainserverMutation } from './iam-content-list-projection.server.js';
 import {
@@ -13,11 +12,6 @@ import {
 } from './mainserver-content-bindings.js';
 
 type MainserverProjectionMutationOperation = 'create' | 'update' | 'delete';
-
-const logger = createSdkLogger({
-  component: 'mainserver-projection-refresh',
-  level: 'info',
-});
 
 const shouldRefreshProjectionForRequest = (request: Request, response: Response): boolean =>
   response.ok &&
@@ -102,12 +96,17 @@ const isProjectionMutationPath = (request: Request): boolean => {
   const pathname = new URL(request.url).pathname;
   if (!pathname.startsWith('/api/v1/mainserver/')) return false;
   const collection = pathname.split('/')[4];
-  return Boolean(collection && (resolveMainserverContentTypeBySegment(collection) || collection === 'content-ownership'));
+  return Boolean(
+    collection &&
+    (resolveMainserverContentTypeBySegment(collection) || collection === 'content-ownership')
+  );
 };
 
 const resolveMutationOperation = (request: Request, body: MutationResponseBody | null) => {
   const operation = body?.meta?.operation;
-  return operation === 'update' || operation === 'create' ? operation : parseMutationOperation(request);
+  return operation === 'update' || operation === 'create'
+    ? operation
+    : parseMutationOperation(request);
 };
 
 export const refreshProjectionAfterMainserverMutation = async (
@@ -115,7 +114,45 @@ export const refreshProjectionAfterMainserverMutation = async (
   response: Response,
   contentType: MainserverCollectionContentType
 ): Promise<false | 'deferred' | void> => {
-  if (!shouldRefreshProjectionForRequest(request, response) || !isProjectionMutationPath(request)) return;
+  if (!response.ok || !isProjectionMutationPath(request)) return;
+  if (request.method !== 'GET' && !shouldRefreshProjectionForRequest(request, response)) return;
+  const [
+    { readMainserverDetailObservation, readMainserverMutationFollowUpContext },
+    { createSdkLogger },
+  ] = await Promise.all([import('@sva/sva-mainserver/server'), import('@sva/server-runtime')]);
+  const logger = createSdkLogger({ component: 'mainserver-projection-refresh', level: 'info' });
+  if (request.method === 'GET') {
+    const observation = readMainserverDetailObservation(request);
+    if (
+      !observation ||
+      observation.type !== contentType ||
+      !observation.updatedAt ||
+      !(Date.parse(observation.updatedAt) > 0) ||
+      !observation.providerId.trim() ||
+      contentType === 'poi.point-of-interest' ||
+      contentType === 'vouchers.voucher'
+    )
+      return;
+    const target = { instanceId: observation.instanceId, contentType };
+    const version = observation.updatedAt;
+    void import('./iam-content-list-projection-repository.server.js')
+      .then(({ reconcileMainserverDetail }) =>
+        reconcileMainserverDetail(target, {
+          entity: observation.id,
+          provider: observation.providerId,
+          ...(observation.providerName ? { name: observation.providerName } : {}),
+          version,
+        })
+      )
+      .catch(() =>
+        logger.warn('Mainserver detail ownership reconciliation failed', {
+          operation: 'mainserver_detail_owner',
+          content_type: contentType,
+          instance_id: target.instanceId,
+        })
+      );
+    return;
+  }
 
   const reportIncomplete = (): false => {
     response.headers.set('X-SVA-Projection-Status', 'reconciliation_required');
@@ -153,7 +190,7 @@ export const refreshProjectionAfterMainserverMutation = async (
     if (journal.providerOutcome !== 'succeeded') return;
     const authorizationMode = journal.authorizationMode ?? 'credential_visible_compatibility';
     const confirmedEntityId = entityId ?? journal.contentId;
-    await correlateMediaSave(request, followUpContext, contentType, confirmedEntityId);
+    await correlateMediaSave(request, followUpContext, contentType, confirmedEntityId, logger);
     if ((operation === 'create' || operation === 'update') && !confirmedEntityId) {
       logger.warn('Mainserver mutation succeeded without a resolvable entity identity', {
         contentType,
@@ -203,13 +240,12 @@ export const refreshProjectionAfterMainserverMutation = async (
 
 async function correlateMediaSave(
   request: Request,
-  followUpContext: NonNullable<ReturnType<typeof readMainserverMutationFollowUpContext>>,
+  followUpContext: MainserverMutationFollowUpContext,
   contentType: MainserverCollectionContentType,
-  confirmedEntityId: string | undefined
+  confirmedEntityId: string | undefined,
+  logger: ReturnType<typeof import('@sva/server-runtime').createSdkLogger>
 ): Promise<void> {
-  const mediaSaveOperationId = request.headers
-    .get(CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER)
-    ?.trim();
+  const mediaSaveOperationId = request.headers.get(CONTENT_MEDIA_SAVE_OPERATION_ID_HEADER)?.trim();
   if (mediaSaveOperationId && uuidPattern.test(mediaSaveOperationId) && confirmedEntityId) {
     try {
       const result = await markMediaContentSaveFromMainserverMutation({
@@ -245,7 +281,7 @@ async function refreshVoucherAggregateProjection(
     meta?: { affectedPoiId?: string };
     data?: { voucherIdChanges?: readonly unknown[] };
   } | null,
-  followUpContext: NonNullable<ReturnType<typeof readMainserverMutationFollowUpContext>>,
+  followUpContext: MainserverMutationFollowUpContext,
   contentType: MainserverCollectionContentType,
   authorizationMode: Parameters<
     typeof refreshProjectedContentsForMainserverMutation

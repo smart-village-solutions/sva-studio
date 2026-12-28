@@ -173,7 +173,10 @@ export const MainserverResourcePrincipalBoundary = ({
           ? {
               principal: resolvedOwner.principal,
               principalResolution: resolvedOwner.principalResolution,
-              displayName: resolvedOwner.displayName,
+              displayName:
+                resolvedOwner.principalResolution === 'unresolved' && resolvedOwner.displayName
+                  ? t('content.ownership.externalOwner', { name: resolvedOwner.displayName })
+                  : resolvedOwner.displayName,
             }
           : ready.owner
       }

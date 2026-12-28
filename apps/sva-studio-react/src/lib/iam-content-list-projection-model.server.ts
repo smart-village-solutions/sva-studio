@@ -30,6 +30,7 @@ export type ProjectionRow = ProjectionOwnership & {
   current_revision_ref: string | null;
   last_audit_event_ref: string | null;
   source_data_provider_id: string | null;
+  external_owner?: boolean;
   source_data_provider_name: string | null;
   credential_source: IamContentListItem['credentialSource'] | null;
   credential_fingerprint: string | null;
@@ -247,6 +248,7 @@ export const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
       : row.id,
   instanceId: row.instance_id,
   ...pickPresentProjectionFields(row),
+  ...(row.external_owner ? { externalOwner: true } : {}),
   contentType: row.content_type,
   title: row.title,
   createdAt: knownProjectionTimestamp(row.created_at) ?? '',
@@ -360,7 +362,9 @@ export const compareProjectionRows = (
   return primaryResult !== 0 ? primaryResult : left.id.localeCompare(right.id);
 };
 
-export const sortLanguageOrderedProjectionRows = (rows: readonly ProjectionRow[]): ProjectionRow[] => {
+export const sortLanguageOrderedProjectionRows = (
+  rows: readonly ProjectionRow[]
+): ProjectionRow[] => {
   const collators = new Map<string, Intl.Collator>();
   const sortValues = rows.map((row) => {
     const data = row.payload_json;
@@ -393,7 +397,9 @@ export const sortLanguageOrderedProjectionRows = (rows: readonly ProjectionRow[]
         compareNormalizedProjectionText(left.languageCode, right.languageCode) ||
         left.weight - right.weight ||
         left.collator.compare(left.row.title, right.row.title) ||
-        (left.row.source_entity_id ?? left.row.id).localeCompare(right.row.source_entity_id ?? right.row.id)
+        (left.row.source_entity_id ?? left.row.id).localeCompare(
+          right.row.source_entity_id ?? right.row.id
+        )
     )
     .map(({ row }) => row);
 };

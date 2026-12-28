@@ -66,11 +66,27 @@ const readFromEditorialSources = async (
   for (const source of sources) {
     const evidence: EditorialReadEvidence = {};
     const request = source ? withEditorialSource(original, source) : original;
-    if (sources.length > 1) editorialReadEvidence.set(request, evidence);
+    editorialReadEvidence.set(request, evidence);
     const response = await read(request).catch((error: unknown) =>
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
     );
     if (!response) continue;
+    if (response.ok) {
+      // Only expose evidence from successful reads of one unambiguous resource.
+      const current = evidence.resource;
+      if (
+        readable &&
+        (!current ||
+          current.id !== readable.resource.id ||
+          current.type !== readable.resource.type ||
+          current.providerId !== readable.resource.providerId ||
+          current.instanceId !== readable.resource.instanceId)
+      ) {
+        editorialReadEvidence.delete(original);
+      } else {
+        editorialReadEvidence.set(original, evidence);
+      }
+    }
     if (response.ok && source) {
       response.headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
       const { resource, credentialProviderId } = evidence;
@@ -98,6 +114,9 @@ export const readMainserverResourceFromEditorialSources = (
     if (!actor || actor instanceof Response) return actor;
     return read(actor);
   });
+
+export const readMainserverDetailObservation = (request: Request) =>
+  editorialReadEvidence.get(request)?.resource;
 
 export const readMainserverEditorialDetail = async (
   request: Request,
@@ -238,7 +257,17 @@ export const resolveMainserverResourceAccess = async (
     input.item?.id &&
     providerId
   ) {
-    evidence.resource = { type: input.contentType, id: input.item.id, providerId };
+    const updatedAt = 'updatedAt' in input.item ? input.item.updatedAt : undefined;
+    evidence.resource = {
+      type: input.contentType,
+      id: input.item.id,
+      providerId,
+      ...(input.item.dataProvider?.name?.trim()
+        ? { providerName: input.item.dataProvider.name.trim() }
+        : {}),
+      instanceId: input.actor.instanceId,
+      ...(typeof updatedAt === 'string' ? { updatedAt } : {}),
+    };
   }
   return access;
 };

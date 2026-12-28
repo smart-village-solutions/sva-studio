@@ -190,6 +190,7 @@ export const contentDEResources = {
     title: 'Inhaber',
     currentOwner: 'Aktueller Inhaber',
     noOwner: 'Kein eindeutiger Inhaber zugeordnet',
+    externalOwner: '{{name}} (extern)',
     ownerUnresolved: 'Keinem Account oder keiner Organisation eindeutig zugeordnet.',
     ownerResolutionFailed: 'Die Account- oder Organisationszuordnung konnte nicht geprüft werden.',
     account: 'Persönlicher Account',

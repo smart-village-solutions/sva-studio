@@ -873,8 +873,7 @@ CREATE TABLE iam.content_history (
     coverage text DEFAULT 'studio_mutations'::text NOT NULL,
     mutation_ref text,
     CONSTRAINT content_history_action_chk CHECK ((action = ANY (ARRAY['created'::text, 'updated'::text, 'status_changed'::text]))),
-    CONSTRAINT content_history_coverage_chk CHECK ((coverage = 'studio_mutations'::text)),
-    CONSTRAINT content_history_origin_chk CHECK ((origin = 'studio'::text))
+    CONSTRAINT content_history_origin_coverage_chk CHECK ((((origin = 'studio'::text) AND (coverage = 'studio_mutations'::text)) OR ((origin = 'mainserver'::text) AND (coverage = 'ownership_observation'::text) AND (actor_account_id IS NULL))))
 );
 
 
@@ -1124,6 +1123,10 @@ CREATE TABLE iam.external_content_references (
     last_error_code text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    confirmed_provider_id text,
+    confirmed_provider_name text,
+    confirmed_provider_version timestamp with time zone,
+    confirmed_mainserver_config_ref text,
     CONSTRAINT external_content_references_operation_external_id_chk CHECK ((length(btrim(operation_external_id)) > 0)),
     CONSTRAINT external_content_references_reconciliation_status_chk CHECK ((reconciliation_status = ANY (ARRAY['pending'::text, 'bound'::text, 'reconciliation_required'::text, 'failed'::text]))),
     CONSTRAINT external_content_references_source_entity_type_chk CHECK ((length(btrim(source_entity_type)) > 0)),

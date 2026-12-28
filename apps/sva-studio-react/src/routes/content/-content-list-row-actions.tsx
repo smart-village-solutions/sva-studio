@@ -261,7 +261,10 @@ export const useContentColumns = ({
       {
         id: 'owner',
         header: t('content.table.headerOwner'),
-        cell: (item) => item.ownerDisplayName || t('content.table.ownerUnavailable'),
+        cell: (item) =>
+          item.externalOwner && item.ownerDisplayName
+            ? t('content.ownership.externalOwner', { name: item.ownerDisplayName })
+            : item.ownerDisplayName || t('content.table.ownerUnavailable'),
       },
       {
         id: 'createdAt',

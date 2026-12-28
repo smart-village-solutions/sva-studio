@@ -16,6 +16,13 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
     route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
   );
+  let personalTour = false;
+  await page.route('**/api/v1/iam/contents/42?contentType=tours.tour', (route) =>
+    route.fulfill({ json: { data: { credentialSource: personalTour ? 'user' : 'organization' } } })
+  );
+  await page.route('**/api/v1/iam/contents/44?contentType=tours.tour', (route) =>
+    route.fulfill({ status: 404, json: { error: 'not_found' } })
+  );
   let activeOrganizationId = 'org-1';
   await page.route('**/api/v1/iam/me/context', (route) => {
     if (route.request().method() === 'PUT') {
@@ -410,8 +417,8 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Neuer Rundweg');
   expect(writes).toHaveLength(0);
   await page.getByLabel('Länge', { exact: true }).fill('4');
-  await expect(page.locator('#tour-principal')).toHaveValue('Stadtredaktion');
-  await expect(page.locator('#tour-principal')).not.toBeEditable();
+  await expect(page.locator('#tour-principal')).toHaveValue('organization');
+  await page.locator('#tour-principal').selectOption('user');
   await page.getByRole('button', { name: 'Kategorien', exact: true }).click();
   await page.getByRole('combobox', { name: 'Kategorie suchen …' }).fill('Freizeit');
   await page.getByRole('option', { name: 'Freizeit', exact: true }).click();
@@ -462,7 +469,7 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await expect(basisTab).toHaveCount(0);
   expect(writes).toEqual([
     {
-      principal: 'organization',
+      principal: 'user',
       data: {
         name: 'Neuer Rundweg',
         lengthKm: 4,
@@ -583,8 +590,9 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
       },
     },
   ]);
+  personalTour = true;
   await page.reload();
-  await actingPrincipal.selectOption('user');
+  await expect(actingPrincipal).toHaveValue('user');
   await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
   await routeTab.click();
   await expect(routePoints).toHaveValue('52 13\n53 14');

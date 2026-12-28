@@ -2,6 +2,7 @@ import { parseContentBlocks } from './news-route-blocks.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  sendSvaMainserverNewsPush: vi.fn(),
   enqueue: vi.fn(),
   query: vi.fn(),
   withAuthenticatedUser: vi.fn(),
@@ -85,6 +86,7 @@ vi.mock('./service.js', async (importOriginal) => {
   return {
     ...actual,
     listSvaMainserverNews: state.listSvaMainserverNews,
+    sendSvaMainserverNewsPush: state.sendSvaMainserverNewsPush,
     getSvaMainserverNews: state.getSvaMainserverNews,
     createSvaMainserverNews: state.createSvaMainserverNews,
     updateSvaMainserverNews: state.updateSvaMainserverNews,
@@ -163,6 +165,7 @@ const createRequest = (url: string, init?: RequestInit): Request =>
 
 describe('dispatchSvaMainserverNewsRequest', () => {
   beforeEach(() => {
+    state.sendSvaMainserverNewsPush.mockResolvedValue('2025-01-01T00:01:01Z');
     state.scopeMode.mockReturnValue('shadow');
     state.query.mockResolvedValue({ rows: [] });
     state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
@@ -687,16 +690,48 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       state.getSvaMainserverNews.mockResolvedValue({
         id: 'news-1',
         publishedAt,
+        categories: newsInput.categories,
         visible: true,
         dataProvider: { id: 'dp-org-1' },
       });
       state.updateSvaMainserverNews.mockResolvedValue({ id: 'news-1', publishedAt });
     });
+    it.each(['news.read', 'news.update'])(
+      'verlangt %s vor dem Anlegen mit Termin',
+      async (missing) => {
+        state.reserveIdempotency.mockResolvedValue({ status: 'reserved' });
+        state.authorizeContentPrimitiveForUser.mockImplementation(async ({ action }) =>
+          action === missing
+            ? { ok: false, status: 403, error: 'forbidden', message: 'Nicht erlaubt' }
+            : {
+                ok: true,
+                actor: { instanceId: 'de-musterhausen', keycloakSubject: 'subject-1' },
+                permissions: [],
+              }
+        );
+        const result = await dispatchSvaMainserverNewsRequest(
+          createRequest('https://studio.test/api/v1/mainserver/news', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': 'denied-schedule' },
+            body: JSON.stringify({
+              ...updateNewsInput,
+              visible: true,
+              publishedAt,
+              pushSchedule: 'publication',
+            }),
+          })
+        );
+        expect(result?.status).toBe(403);
+        expect(state.createSvaMainserverNews).not.toHaveBeenCalled();
+        expect(state.enqueue).not.toHaveBeenCalled();
+      }
+    );
     it('speichert einen individuellen Termin getrennt von der neuen Nachricht', async () => {
       state.reserveIdempotency.mockResolvedValue({ status: 'reserved' });
       state.createSvaMainserverNews.mockResolvedValue({
         id: 'news-1',
         publishedAt,
+        categories: newsInput.categories,
         visible: true,
         dataProvider: { id: 'dp-org-1' },
       });
@@ -728,9 +763,9 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       expect(response?.status).toBe(200);
       expect(
         state.updateSvaMainserverNews.mock.calls.map(([input]) => input.news.pushNotification)
-      ).toEqual([false, true]);
+      ).toEqual([false]);
       expect(state.changeSvaMainserverNewsVisibility.mock.invocationCallOrder[0]).toBeLessThan(
-        state.updateSvaMainserverNews.mock.invocationCallOrder[1] ?? 0
+        state.sendSvaMainserverNewsPush.mock.invocationCallOrder[0] ?? 0
       );
     });
     it('reiht die Ankündigung eine Minute später ohne sofortigen Versand ein', async () => {
@@ -768,6 +803,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       state.getSvaMainserverNews.mockResolvedValue({
         id: 'news-1',
         publishedAt,
+        categories: newsInput.categories,
         visible: true,
         dataProvider: { id: 'dp-org-1' },
         pushNotificationsSentAt: publishedAt,
@@ -777,6 +813,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       expect(state.enqueue).not.toHaveBeenCalled();
     });
     const runWorker = async () => {
+      const { newsPushAudience } = await import('./news-route-metadata.js');
       const { newsPushRegistration } = await import('./news-push.js');
       return newsPushRegistration.handler({
         job: {
@@ -789,6 +826,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
             keycloakSubject: 'subject-1',
             credentialFingerprint: 'a'.repeat(64),
             actingPrincipalType: 'organization',
+            audience: newsPushAudience(newsInput),
             publication: true,
             publishedAt: '2025-01-01T00:00:00Z',
           },
@@ -818,18 +856,52 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       };
       const sent = { ...item, pushNotificationsSentAt: '2025-01-01T00:01:01Z' };
       state.getSvaMainserverNews.mockResolvedValueOnce(item).mockResolvedValue(sent);
-      state.updateSvaMainserverNews.mockResolvedValue(sent);
       await runWorker();
       await runWorker();
-      expect(state.updateSvaMainserverNews).toHaveBeenCalledOnce();
-      expect(state.updateSvaMainserverNews).toHaveBeenCalledWith(
-        expect.objectContaining({
-          news: expect.objectContaining({
-            pushNotification: true,
-            contentBlocks: newsInput.contentBlocks,
-          }),
-        })
+      expect(state.updateSvaMainserverNews).not.toHaveBeenCalled();
+      expect(state.sendSvaMainserverNewsPush).toHaveBeenCalledOnce();
+      expect(state.sendSvaMainserverNewsPush).toHaveBeenCalledWith(
+        expect.objectContaining({ newsId: 'news-1', news: item })
       );
+    });
+    it('sendet bei entfallener Zielgruppe auch außerhalb des Editors nicht', async () => {
+      state.getSvaMainserverNews.mockResolvedValue({
+        ...newsInput,
+        id: 'news-1',
+        visible: true,
+        publishedAt: '2025-01-01T00:00:00Z',
+        payload: { wasteLocationKeys: [{ street: 'A', city: 'B', zip: '12345' }] },
+      });
+      await expect(runWorker()).rejects.toThrow('news_push_audience_changed');
+      expect(state.sendSvaMainserverNewsPush).not.toHaveBeenCalled();
+    });
+    it('stoppt vor dem Schreiben, wenn die letzte Straße entfernt wird', async () => {
+      state.getSvaMainserverNews.mockResolvedValue({
+        ...newsInput,
+        id: 'news-1',
+        publishedAt,
+        visible: true,
+        dataProvider: { id: 'dp-org-1' },
+        payload: { wasteLocationKeys: [{ street: 'A', city: 'B', zip: '12345' }] },
+      });
+      state.query
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ id: 'job', status: 'queued' }] });
+      const result = await patch({ payload: { wasteLocationKeys: [] } });
+      await expect(result?.json()).resolves.toMatchObject({ data: { pushStopped: true } });
+      expect(state.query.mock.invocationCallOrder[2]).toBeLessThan(
+        state.updateSvaMainserverNews.mock.invocationCallOrder[0]!
+      );
+    });
+    it('verweigert den Versand nach paralleler Änderung der Sichtbarkeit', async () => {
+      state.getSvaMainserverNews.mockResolvedValueOnce({
+        id: 'news-1',
+        publishedAt,
+        visible: false,
+        dataProvider: { id: 'dp-org-1' },
+      });
+      expect((await patch({ pushSchedule: 'publication' }))?.status).toBe(409);
+      expect(state.updateSvaMainserverNews).not.toHaveBeenCalled();
     });
   });
   it('creates news and applies draft visibility in the same route flow', async () => {
@@ -1698,7 +1770,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
         news: expect.objectContaining({
           title: newsInput.title,
           contentBlocks: newsInput.contentBlocks,
-          pushNotification: true,
+          pushNotification: false,
         }),
       })
     );

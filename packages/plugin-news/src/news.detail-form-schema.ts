@@ -108,6 +108,43 @@ export const isStrictlyValidCompatibilityDate = (value: string): boolean => {
   return isValidDateString(value);
 };
 
+function validatePushTime(
+  values: Pick<
+    NewsDetailFormValues,
+    | 'pushTiming'
+    | 'pushNotificationEnabled'
+    | 'publicationMode'
+    | 'scheduledPublicationAt'
+    | 'pushLocalTime'
+  >,
+  ctx: z.RefinementCtx
+) {
+  if (values.pushNotificationEnabled && values.publicationMode !== 'draft') {
+    const published =
+      values.publicationMode === 'scheduled'
+        ? Date.parse(values.scheduledPublicationAt)
+        : Date.now();
+    if (
+      values.pushTiming === 'custom' &&
+      !(
+        Date.parse(fromDatetimeLocalValue(values.pushLocalTime ?? '')) >
+        Math.max(Date.now(), published)
+      )
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['pushLocalTime'], message: 'pushLocalTime' });
+    }
+    if (
+      (values.pushTiming === 'publication' && !(published > Date.now())) ||
+      (values.pushTiming === 'now' && published > Date.now())
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['scheduledPublicationAt'],
+        message: 'pushLocalTime',
+      });
+    }
+  }
+}
 export const newsDetailFormSchema = z
   .object({
     title: z.string().trim().min(1, 'title'),
@@ -160,28 +197,7 @@ export const newsDetailFormSchema = z
       });
     }
 
-    if (values.pushNotificationEnabled && values.publicationMode !== 'draft') {
-      const published =
-        values.publicationMode === 'scheduled'
-          ? Date.parse(values.scheduledPublicationAt)
-          : Date.now();
-      if (
-        values.pushTiming === 'custom' &&
-        !(
-          Date.parse(fromDatetimeLocalValue(values.pushLocalTime ?? '')) >
-          Math.max(Date.now(), published)
-        )
-      ) {
-        ctx.addIssue({ code: 'custom', path: ['pushLocalTime'], message: 'pushLocalTime' });
-      }
-      if (values.pushTiming === 'publication' && !(published > Date.now())) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['scheduledPublicationAt'],
-          message: 'pushLocalTime',
-        });
-      }
-    }
+    validatePushTime(values, ctx);
     const compatibilityPublishedAt = readCompatibilityString(
       values as Record<string, unknown>,
       'publishedAt'

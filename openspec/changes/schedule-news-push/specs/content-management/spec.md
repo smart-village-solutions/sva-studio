@@ -19,6 +19,10 @@ Studio MUST pro Nachricht höchstens einen Push zulassen und vor der Veröffentl
 - **WHEN** die Veröffentlichung geändert oder zurückgenommen oder die Nachricht gelöscht wird
 - **THEN** stoppt der Versand und bei einer Terminänderung warnt Studio vor der nötigen Neuplanung
 
+#### Scenario: Geänderte Zielgruppe
+- **WHEN** sich die Kategorien oder Abholorte einer geplanten Nachricht ändern
+- **THEN** stoppt der bisherige Auftrag und die Redaktion muss den Versand neu bestätigen
+
 #### Scenario: Versand erfolgt
 - **WHEN** der Mainserver den Versand bestätigt hat
 - **THEN** zeigt Studio nur noch den Versandstatus und lehnt weitere Push-Aufträge ab

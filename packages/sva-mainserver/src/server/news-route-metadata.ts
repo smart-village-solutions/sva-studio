@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { SvaMainserverNewsInput, SvaMainserverNewsPayload } from '../types.js';
 import { isRecord } from './content-route-core.js';
 
@@ -68,4 +69,13 @@ export const preserveExistingNewsMetadata = (
         : {}),
     },
   };
+};
+
+export const newsPushAudience = (news: Pick<SvaMainserverNewsInput, 'categories' | 'payload'>) => {
+  const keys = news.payload?.wasteLocationKeys ?? [];
+  const locations = keys.map(({ street, zip, city }) => JSON.stringify([street, zip, city]));
+  const categories = news.categories?.map((category) => category.name) ?? [];
+  return createHash('sha256')
+    .update(JSON.stringify([[...new Set(locations)].sort(), [...new Set(categories)].sort()]))
+    .digest('hex');
 };

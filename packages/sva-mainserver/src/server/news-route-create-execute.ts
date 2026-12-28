@@ -73,15 +73,18 @@ type CreateExecutionInput = {
   createdContentId?: string;
 };
 
+const pushActions = (parsed: CreateExecutionInput['parsed']) => {
+  if (parsed.pushSchedule) return ['news.pushNotification', 'news.read', 'news.update'];
+  return parsed.news.pushNotification ? ['news.pushNotification'] : [];
+};
+
 const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response> => {
   const { context, actor, actorInfo, idempotencyKey, parsed, logSuccess } = input;
   const principalAuthorization = await authorizeMainserverCreateForPrincipal({
     actor,
     action: 'news.create',
     contentType: NEWS_CONTENT_TYPE,
-    ...(parsed.news.pushNotification === true || parsed.pushSchedule
-      ? { additionalActions: ['news.pushNotification'] }
-      : {}),
+    additionalActions: pushActions(parsed),
   });
   if (isResponse(principalAuthorization)) return principalAuthorization;
   await validateEditorialAudio(
@@ -117,7 +120,7 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
       ? await scheduleCreatedNews(
           actor,
           data.id,
-          data.publishedAt ?? parsed.news.publishedAt,
+          { ...parsed.news, publishedAt: data.publishedAt ?? parsed.news.publishedAt },
           parsed.pushSchedule
         )
       : {};
@@ -225,8 +228,8 @@ const respondToNewsCreateFailure = async (
 
 export const executeNewsCreate = async (input: CreateExecutionInput): Promise<Response> => {
   const { context, parsed } = input;
-  if (parsed.news.pushNotification === true || parsed.pushSchedule) {
-    const pushAuthorization = await authorizeOrResponse(context, 'news.pushNotification');
+  for (const action of pushActions(parsed)) {
+    const pushAuthorization = await authorizeOrResponse(context, action);
     if (isResponse(pushAuthorization)) return pushAuthorization;
   }
   try {

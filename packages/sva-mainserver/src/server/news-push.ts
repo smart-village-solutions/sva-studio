@@ -7,7 +7,7 @@ import {
   withInstanceScopedDb,
   type StudioJobExecutionRegistration,
 } from '@sva/auth-runtime/server';
-import type { SvaMainserverNewsItem, SvaMainserverWebUrl } from '../types.js';
+import type { SvaMainserverNewsItem, SvaMainserverNewsInput } from '../types.js';
 import { errorJson, isResponse, json } from './content-route-core.js';
 import {
   authorizeMainserverExistingContent,
@@ -16,7 +16,8 @@ import {
   type MainserverMutationActor,
 } from './mutation-principal.js';
 import type { ParsedNewsInput } from './news-route-input.js';
-import { getSvaMainserverNews, updateSvaMainserverNews } from './service.js';
+import { newsPushAudience } from './news-route-metadata.js';
+import { getSvaMainserverNews, sendSvaMainserverNewsPush } from './service.js';
 
 const jobTypeId = 'news.pushNotification';
 const queueName = 'news-push';
@@ -25,7 +26,7 @@ type Row = {
   id: string;
   correlation_id: string;
   status: string;
-  input_payload: { publication: boolean; stopped?: boolean };
+  input_payload: { stopped?: boolean };
   scheduled_at: Date;
   result_payload?: { plugin?: { sentAt?: string } };
 };
@@ -63,9 +64,10 @@ const enqueue = async (
   client: Client,
   actor: MainserverMutationActor,
   newsId: string,
-  publishedAt: string,
+  news: SvaMainserverNewsInput,
   schedule: string
 ) => {
+  const { publishedAt } = news;
   const publication = schedule === 'publication';
   const runAt = new Date(publication ? Date.parse(publishedAt) + 60000 : schedule);
   if (!(runAt.getTime() > Date.parse(publishedAt))) throw new Error('news_push_invalid_schedule');
@@ -77,8 +79,8 @@ const enqueue = async (
     activeOrganizationId,
     actingPrincipalType,
     credentialFingerprint,
+    audience: newsPushAudience(news),
     publishedAt,
-    publication,
   };
   await client.query(
     `INSERT INTO iam.studio_jobs
@@ -124,125 +126,114 @@ const lockPush = async (client: Client, instanceId: string, newsId: string) => {
 export const scheduleCreatedNews = (
   actor: MainserverMutationActor,
   newsId: string,
-  publishedAt: string,
+  news: SvaMainserverNewsInput,
   schedule: string
 ) =>
   withInstanceScopedDb(actor.instanceId, async (client) => {
     const current = await lockPush(client, actor.instanceId, newsId);
     if (current && !['failed', 'cancelled'].includes(current.status)) return statusOf(current);
-    return enqueue(client, actor, newsId, publishedAt, schedule);
+    return enqueue(client, actor, newsId, news, schedule);
+  });
+
+type Change = Pick<ParsedNewsInput, 'visible' | 'pushSchedule'> & {
+  news?: ParsedNewsInput['news'];
+  deleted?: boolean;
+};
+
+const invalidatesPush = (existing: SvaMainserverNewsItem, change: Change) => {
+  if (change.visible === false) return true;
+  if (!change.news) return false;
+  return (
+    Date.parse(change.news.publishedAt) !== Date.parse(existing.publishedAt) ||
+    newsPushAudience({ ...change.news, payload: change.news.payload ?? existing.payload }) !==
+      newsPushAudience(existing)
+  );
+};
+
+const prepareChange = (
+  actor: MainserverMutationActor,
+  newsId: string,
+  existing: SvaMainserverNewsItem,
+  change: Change
+) =>
+  withInstanceScopedDb(actor.instanceId, async (client) => {
+    const row = await lockPush(client, actor.instanceId, newsId);
+    const requested = change.news?.pushNotification || Boolean(change.pushSchedule);
+    if (
+      row?.status === 'running' ||
+      (requested && (existing.pushNotificationsSentAt || row?.status === 'succeeded'))
+    )
+      return null;
+    if (row?.status !== 'queued' && row?.status !== 'retrying') return statusOf(row);
+    const stopped = invalidatesPush(existing, change);
+    if (requested) return null;
+    if (!stopped && !change.deleted && change.pushSchedule !== null) return statusOf(row);
+    await client.query(
+      `UPDATE iam.studio_jobs SET status='cancelled',finished_at=now(),updated_at=now(),
+      input_payload=input_payload || $3::jsonb WHERE instance_id=$1 AND id=$2`,
+      [actor.instanceId, row.id, JSON.stringify({ stopped })]
+    );
+    return stopped ? { pushStopped: true } : {};
   });
 
 export const withNewsPushChange = async (
   actor: MainserverMutationActor,
   newsId: string,
   existing: SvaMainserverNewsItem,
-  change: Pick<ParsedNewsInput, 'visible' | 'pushSchedule'> & {
-    news?: ParsedNewsInput['news'];
-    deleted?: boolean;
-  },
+  change: Change,
   write: () => Promise<Response>
-) =>
-  withInstanceScopedDb(actor.instanceId, async (client) => {
-    const row = await lockPush(client, actor.instanceId, newsId);
-    const send = change.news?.pushNotification === true;
-    const requested = send || Boolean(change.pushSchedule);
-    const conflict = async () => {
-      await finalizeMainserverMutation({
-        actor,
-        providerOutcome: 'failed',
-        reconciliationStatus: 'complete',
-        completedSteps: ['provider_write_not_started'],
-        contentId: newsId,
-        lastErrorCode: 'news_push_conflict',
-      });
-      return errorJson(
-        409,
-        'invalid_request',
-        'Der Push-Auftrag ist nicht mehr verfügbar. Bitte laden Sie die Nachricht erneut.'
-      );
-    };
-    if (row?.status === 'running') return conflict();
+) => {
+  // Commit cancellations before the provider write. Journal calls need their own connection.
+  let state = await prepareChange(actor, newsId, existing, change);
+  if (state && (change.news?.pushNotification || change.pushSchedule)) {
+    const latest = await getSvaMainserverNews({ ...actor, newsId });
     if (
-      requested &&
-      (existing.pushNotificationsSentAt ||
-        row?.status === 'succeeded' ||
-        (await getSvaMainserverNews({ ...actor, newsId })).pushNotificationsSentAt)
+      latest.pushNotificationsSentAt ||
+      latest.updatedAt !== existing.updatedAt ||
+      latest.visible !== existing.visible ||
+      latest.publishedAt !== existing.publishedAt ||
+      latest.dataProvider?.id !== existing.dataProvider?.id ||
+      newsPushAudience(latest) !== newsPushAudience(existing)
     )
-      return conflict();
-    const pending = row?.status === 'queued' || row?.status === 'retrying';
-    const stopped =
-      pending &&
-      (change.visible === false ||
-        Boolean(
-          change.news && Date.parse(change.news.publishedAt) !== Date.parse(existing.publishedAt)
-        ));
-    if (stopped && requested) return conflict();
-    const response = await write();
-    if (!response.ok) return response;
-    let state = statusOf(row);
-    if (pending && (stopped || change.deleted || send || change.pushSchedule !== undefined)) {
-      await client.query(
-        `UPDATE iam.studio_jobs SET status='cancelled',finished_at=now(),updated_at=now(),
-      input_payload=input_payload || $3::jsonb WHERE instance_id=$1 AND id=$2`,
-        [actor.instanceId, row.id, JSON.stringify({ stopped })]
-      );
-      state = stopped ? { pushStopped: true } : {};
-    }
-    if (change.pushSchedule && change.news) {
-      const saved = await response.clone().json();
-      if (saved.data.pushNotificationsSentAt) return response;
-      state = await enqueue(
-        client,
-        actor,
-        newsId,
-        saved.data.publishedAt ?? change.news.publishedAt,
-        change.pushSchedule
-      );
-    }
-    if (!change.news || send || !Object.keys(state).length) return response;
-    const body = await response.json();
-    return json({ ...body, data: { ...state, ...body.data } });
-  });
+      state = null;
+  }
+  if (!state) {
+    await finalizeMainserverMutation({
+      actor,
+      providerOutcome: 'failed',
+      reconciliationStatus: 'complete',
+      completedSteps: ['provider_write_not_started'],
+      contentId: newsId,
+      lastErrorCode: 'news_push_conflict',
+    });
+    return errorJson(
+      409,
+      'invalid_request',
+      'Der Push-Auftrag ist nicht mehr verfügbar. Bitte laden Sie die Nachricht erneut.'
+    );
+  }
+  const response = await write();
+  if (!response.ok || !change.news || change.news.pushNotification) return response;
+  const body = await response.json();
+  if (change.pushSchedule && !body.data.pushNotificationsSentAt) {
+    state = await scheduleCreatedNews(
+      actor,
+      newsId,
+      { ...change.news, payload: change.news.payload ?? existing.payload },
+      change.pushSchedule
+    );
+  }
+  return json({ ...body, data: { ...state, ...body.data } });
+};
 
 const jobInput = z.object({
   keycloakSubject: z.string().min(1),
   activeOrganizationId: z.string().optional(),
   actingPrincipalType: z.enum(['user', 'organization']),
   credentialFingerprint: z.string().min(1),
+  audience: z.string().length(64),
   publishedAt: z.string(),
-  publication: z.boolean(),
 });
-const urlInput = (url?: SvaMainserverWebUrl) =>
-  url && { url: url.url, description: url.description };
-const newsForPush = (item: SvaMainserverNewsItem) => {
-  const address = item.address;
-  const stripId = <T extends { readonly id?: string }>(source: T): Omit<T, 'id'> => {
-    const { id, ...copy } = source;
-    void id;
-    return copy;
-  };
-  return {
-    title: item.title,
-    publishedAt: item.publishedAt,
-    publicationDate: item.publicationDate,
-    pushNotification: true,
-    payload: item.payload,
-    sourceUrl: urlInput(item.sourceUrl),
-    address: address ? stripId(address) : undefined,
-    categories: item.categories.map(({ name }) => ({ name })),
-    contentBlocks: item.contentBlocks.map(({ title, intro, body, mediaContents }) => ({
-      title,
-      intro,
-      body,
-      mediaContents: mediaContents.map((media) => ({
-        ...stripId(media),
-        sourceUrl: urlInput(media.sourceUrl),
-      })),
-    })),
-  };
-};
-
 export const newsPushRegistration: StudioJobExecutionRegistration = {
   source: 'host',
   jobTypeId,
@@ -291,22 +282,19 @@ export const newsPushRegistration: StudioJobExecutionRegistration = {
       Date.parse(item.publishedAt) >= Date.parse(job.scheduledAt)
     )
       throw new Error('news_push_publication_changed');
+    if (newsPushAudience(item) !== input.audience) throw new Error('news_push_audience_changed');
     const access = await authorizeMainserverExistingContent({
       actor,
       contentType: 'news.article',
       action: 'news.update',
-      additionalActions: [jobTypeId],
+      additionalActions: [jobTypeId, 'news.read'],
       contentId: newsId,
       item,
       forceExactScopeAuthorization: true,
     });
     if (isResponse(access)) throw new Error('news_push_forbidden');
     try {
-      const updated = await updateSvaMainserverNews({ ...actor, newsId, news: newsForPush(item) });
-      const sentAt =
-        updated.pushNotificationsSentAt ??
-        (await getSvaMainserverNews({ ...actor, newsId })).pushNotificationsSentAt;
-      if (!sentAt) throw new Error('news_push_unconfirmed');
+      const sentAt = await sendSvaMainserverNewsPush({ ...actor, newsId, news: item });
       await finalizeMainserverMutation({
         actor,
         providerOutcome: 'succeeded',

@@ -120,8 +120,7 @@ const dispatchAuthenticated = async (
       actor_id: ctx.user.id,
       instance_id: ctx.user.instanceId,
       content_type: NEWS_CONTENT_TYPE,
-      content_id:
-        route.kind === 'item' || route.kind === 'itemVisibility' ? route.newsId : undefined,
+      content_id: 'newsId' in route ? route.newsId : undefined,
       method: request.method,
       error_code: error instanceof SvaMainserverError ? error.code : 'internal_error',
     });
@@ -147,3 +146,4 @@ export const dispatchSvaMainserverNewsRequest = async (
   }
   return response;
 };
+export { newsPushRegistration, readNewsPushStates } from './news-push.js';

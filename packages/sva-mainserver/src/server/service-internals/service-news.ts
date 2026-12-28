@@ -96,6 +96,16 @@ export const createNewsService = ({
     getNews,
     createNews,
     updateNews,
+    sendNewsPush: async (
+      input: SvaMainserverConnectionInput & {
+        newsId: string;
+        news: Pick<SvaMainserverNewsInput, 'publishedAt' | 'payload' | 'categories'>;
+      }
+    ) =>
+      newsOperations.sendNewsPushWithConfig(
+        input,
+        await loadValidatedInstanceConfig(input, 'load_instance_config')
+      ),
     deleteNews,
     changeNewsVisibility,
   };

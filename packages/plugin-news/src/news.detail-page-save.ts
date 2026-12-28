@@ -184,7 +184,7 @@ const completeNewsDetailSave = async (
   options.setInvalidScheduledPublicationInput(false);
   options.setStatusMessage(
     saved.pushStopped
-      ? { source: 'recovered', text: options.pt('cards.settings.push.stopped') }
+      ? { source: 'pushStopped', text: options.pt('cards.settings.push.stopped') }
       : newsSaveSuccessStatus(options.pt, nextValues.publicationMode)
   );
   options.saveFeedback.markSaved(operationId);

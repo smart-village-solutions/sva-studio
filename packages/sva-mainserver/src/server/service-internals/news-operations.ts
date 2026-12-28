@@ -158,6 +158,37 @@ export const createNewsOperations = (executeGraphqlWithConfig: GraphqlExecutor) 
     return mapOptionalNewsItem(response.createNewsItem);
   },
 
+  sendNewsPushWithConfig: async (
+    input: SvaMainserverConnectionInput & {
+      newsId: string;
+      news: Pick<SvaMainserverNewsInput, 'publishedAt' | 'payload' | 'categories'>;
+    },
+    config: SvaMainserverInstanceConfig
+  ) => {
+    const response = await executeGraphqlWithConfig<{
+      sendNewsItemPush?: { id: string; pushNotificationsSentAt?: string };
+    }>(
+      {
+        ...input,
+        operationName: 'SvaMainserverSendNewsItemPush',
+        document: `mutation SvaMainserverSendNewsItemPush($id: ID!, $publishedAt: String!, $locations: JSON!, $categories: [String!]!) {
+        sendNewsItemPush(id:$id, publishedAt:$publishedAt, locations:$locations, categories:$categories) { id pushNotificationsSentAt }
+      }`,
+        variables: {
+          id: input.newsId,
+          publishedAt: input.news.publishedAt,
+          locations: input.news.payload?.wasteLocationKeys ?? [],
+          categories: input.news.categories?.map((category) => category.name) ?? [],
+        },
+      },
+      config
+    );
+    const item = response.sendNewsItemPush;
+    if (item?.id !== input.newsId || !item.pushNotificationsSentAt)
+      throw new Error('news_push_unconfirmed');
+    return item.pushNotificationsSentAt;
+  },
+
   destroyNewsWithConfig: async (
     input: SvaMainserverConnectionInput & { readonly newsId: string },
     config: SvaMainserverInstanceConfig

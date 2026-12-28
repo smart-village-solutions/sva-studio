@@ -1011,6 +1011,32 @@ describe('createSvaMainserverService', () => {
     }
   );
 
+  it('dispatches only the approved news audience without rewriting content', async () => {
+    const sentAt = '2026-04-14T09:31:00Z';
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(createJsonResponse(200, { access_token: 'token-1', expires_in: 120 }))
+      .mockResolvedValueOnce(createJsonResponse(200, {
+        data: { sendNewsItemPush: { id: 'news-1', pushNotificationsSentAt: sentAt } },
+      }));
+    const service = createSvaMainserverService({
+      loadInstanceConfig: async () => baseConfig,
+      readCredentials: async () => ({ apiKey: 'key-1', apiSecret: 'secret-1' }),
+      fetchImpl,
+    });
+    const publishedAt = '2026-04-14T09:30:00Z';
+    const locations = [{ street: 'A', zip: '12345', city: 'B' }];
+    await expect(service.sendNewsPush({
+      instanceId: baseConfig.instanceId,
+      keycloakSubject: 'subject-1',
+      newsId: 'news-1',
+      news: { publishedAt, categories: [{ name: 'Test' }], payload: { wasteLocationKeys: locations } },
+    })).resolves.toBe(sentAt);
+    const body = JSON.parse(fetchImpl.mock.calls[1]![1].body);
+    expect(body.variables).toEqual({ id: 'news-1', publishedAt, locations, categories: ['Test'] });
+    expect(body.query).toContain('sendNewsItemPush(');
+    expect(body.query).not.toContain('createNewsItem');
+  });
+
   it('lists, creates, updates and deletes news with typed GraphQL variables', async () => {
     const item = {
       id: 'news-1',

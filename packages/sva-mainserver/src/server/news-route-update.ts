@@ -8,6 +8,7 @@ import { parseAuthorizedNewsInput, parseVisibilityInput } from './news-route-inp
 import { preserveExistingNewsMetadata } from './news-route-metadata.js';
 import { createNewsItemMutationHandler, emitNewsAuditEvent } from './news-route-workflow.js';
 import {
+  type MainserverMutationActor,
   authorizeMainserverExistingContent,
   finalizeMainserverMutation,
   finalizeMainserverMutationFailure,
@@ -18,6 +19,7 @@ import {
   changeSvaMainserverNewsVisibility,
   deleteSvaMainserverNews,
   getSvaMainserverNews,
+  sendSvaMainserverNewsPush,
   updateSvaMainserverNews,
 } from './service.js';
 import type { SvaMainserverNewsInput } from '../types.js';
@@ -39,7 +41,21 @@ export const handleItemUpdate = async (
       await parseAuthorizedNewsInput(inputRequest, ctx, { allowPushNotification: true }),
     execute: async (actor, parsed) => {
       let response: Response;
-      if (parsed.news.pushNotification === true || parsed.pushSchedule !== undefined) {
+      const push = parsed.news.pushNotification === true || parsed.pushSchedule !== undefined;
+      const auditUpdate = async (result: 'success' | 'failure', error?: unknown) => {
+        const event = {
+          ctx,
+          instanceId: actor.instanceId,
+          result,
+          newsId: route.newsId,
+          ...(result === 'failure'
+            ? { reasonCode: error instanceof SvaMainserverError ? error.code : 'internal_error' }
+            : {}),
+        };
+        await emitNewsAuditEvent({ ...event, actionId: 'news.update' });
+        if (push) await emitNewsAuditEvent({ ...event, actionId: 'news.pushNotification' });
+      };
+      if (push) {
         const pushAuthorization = await authorizeOrResponse(
           ctx,
           'news.pushNotification',
@@ -60,9 +76,8 @@ export const handleItemUpdate = async (
             ...toMainserverAdditionalActions(
               resolveMainserverVisibilityAction(existing.visible, parsed.visible)
             ),
-            ...(parsed.news.pushNotification === true || parsed.pushSchedule !== undefined
-              ? ['news.pushNotification']
-              : []),
+            ...(push ? ['news.pushNotification'] : []),
+            ...(parsed.pushSchedule ? ['news.read'] : []),
           ],
         });
         if (isResponse(providerAuthorization)) return providerAuthorization;
@@ -83,7 +98,7 @@ export const handleItemUpdate = async (
             actor,
             preserveExistingNewsMetadata(parsed.news, existing),
             parsed.visible,
-            existing.visible,
+
             () => {
               providerWriteStarted = true;
             }
@@ -106,42 +121,10 @@ export const handleItemUpdate = async (
           completedSteps: providerWriteStarted ? [] : ['provider_write_not_started'],
           contentId: route.newsId,
         });
-        await emitNewsAuditEvent({
-          ctx,
-          instanceId: actor.instanceId,
-          actionId: 'news.update',
-          result: 'failure',
-          newsId: route.newsId,
-          reasonCode: error instanceof SvaMainserverError ? error.code : 'internal_error',
-        });
-        if (parsed.news.pushNotification === true || parsed.pushSchedule !== undefined) {
-          await emitNewsAuditEvent({
-            ctx,
-            instanceId: actor.instanceId,
-            actionId: 'news.pushNotification',
-            result: 'failure',
-            newsId: route.newsId,
-            reasonCode: error instanceof SvaMainserverError ? error.code : 'internal_error',
-          });
-        }
+        await auditUpdate('failure', error);
         throw error;
       }
-      await emitNewsAuditEvent({
-        ctx,
-        instanceId: actor.instanceId,
-        actionId: 'news.update',
-        result: 'success',
-        newsId: route.newsId,
-      });
-      if (parsed.news.pushNotification === true || parsed.pushSchedule !== undefined) {
-        await emitNewsAuditEvent({
-          ctx,
-          instanceId: actor.instanceId,
-          actionId: 'news.pushNotification',
-          result: 'success',
-          newsId: route.newsId,
-        });
-      }
+      await auditUpdate('success');
       logSuccess('mainserver_news_update', route.newsId);
       return response;
     },
@@ -285,40 +268,34 @@ export const handleVisibilityUpdate = async (
 
 const updateNewsForRoute = async (
   route: Extract<RouteMatch, { kind: 'item' }>,
-  actor: {
-    readonly instanceId: string;
-    readonly keycloakSubject: string;
-    readonly activeOrganizationId?: string;
-  },
+  actor: MainserverMutationActor,
   news: SvaMainserverNewsInput,
   visible: boolean | undefined,
-  wasVisible: boolean,
   onProviderWrite: () => void
 ) => {
   onProviderWrite();
-  const publishBeforePush =
-    wasVisible === false && visible === true && news.pushNotification === true;
   let data = await updateSvaMainserverNews({
     ...actor,
     newsId: route.newsId,
-    news: publishBeforePush ? { ...news, pushNotification: false } : news,
+    news: news.pushNotification ? { ...news, pushNotification: false } : news,
   });
   if (visible !== undefined) {
     await changeSvaMainserverNewsVisibility({ ...actor, newsId: route.newsId, visible });
   }
-  if (publishBeforePush && !data.pushNotificationsSentAt) {
-    data = await updateSvaMainserverNews({ ...actor, newsId: route.newsId, news });
+  if (news.pushNotification && !data.pushNotificationsSentAt) {
+    const pushNotificationsSentAt = await sendSvaMainserverNewsPush({
+      ...actor,
+      newsId: route.newsId,
+      news,
+    });
+    data = { ...data, pushNotificationsSentAt };
   }
   return json({ data: visible === undefined ? data : { ...data, visible } });
 };
 
 const changeNewsVisibilityForRoute = async (
   route: Extract<RouteMatch, { kind: 'itemVisibility' }>,
-  actor: {
-    readonly instanceId: string;
-    readonly keycloakSubject: string;
-    readonly activeOrganizationId?: string;
-  },
+  actor: MainserverMutationActor,
   visible: boolean
 ) => {
   await changeSvaMainserverNewsVisibility({ ...actor, newsId: route.newsId, visible });

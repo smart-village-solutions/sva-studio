@@ -384,18 +384,16 @@ export const assertStudioPluginOperationHandlerCoverage = (
 export const registerStudioPluginOperationHandlers = async (): Promise<
   Readonly<Record<string, PluginOperationExecutionRegistration>>
 > => {
-  return (async () => {
-    const handlers = await createStudioPluginOperationExecutionHandlers();
-    assertStudioPluginOperationHandlerCoverage(handlers);
-    registerStudioJobExecutionHandlers([
-      newsPushRegistration,
-      dsrExportStudioJobRegistration,
-      mediaContentSaveRecoveryStudioJobRegistration,
-      mediaUploadProcessingStudioJobRegistration,
-      mediaInventoryScanStudioJobRegistration,
-      mediaSupersededIntakeCleanupStudioJobRegistration,
-    ]);
-    registerPluginOperationExecutionHandlers(handlers);
-    return handlers;
-  })();
+  const handlers = await createStudioPluginOperationExecutionHandlers();
+  assertStudioPluginOperationHandlerCoverage(handlers);
+  registerStudioJobExecutionHandlers([
+    newsPushRegistration,
+    dsrExportStudioJobRegistration,
+    mediaContentSaveRecoveryStudioJobRegistration,
+    mediaUploadProcessingStudioJobRegistration,
+    mediaInventoryScanStudioJobRegistration,
+    mediaSupersededIntakeCleanupStudioJobRegistration,
+  ]);
+  registerPluginOperationExecutionHandlers(handlers);
+  return handlers;
 };

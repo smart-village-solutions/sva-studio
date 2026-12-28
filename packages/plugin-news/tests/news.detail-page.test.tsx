@@ -63,7 +63,7 @@ vi.mock('@sva/studio-ui-react', async () => {
 const navigateMock = vi.fn();
 const newsDetailSettingsSourcePath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../src/news.detail-settings-tab.tsx'
+  '../src/news.detail-push-card.tsx'
 );
 
 vi.mock('@tanstack/react-router', () => ({
@@ -1225,6 +1225,23 @@ describe('NewsDetailPage', () => {
     expect(screen.queryByLabelText('Versandzeitpunkt')).toBeNull();
   });
 
+  it('requires a new push choice after switching from a planned to immediate publication', async () => {
+    render(<NewsDetailPage mode="create" />);
+    fireEvent.click(await screen.findByRole('radio', { name: /Zeitgesteuert/ }));
+    fireEvent.change(screen.getByLabelText('Zeitpunkt der Veröffentlichung'), {
+      target: { value: '2099-01-01' },
+    });
+    const time = document.getElementById('news-scheduled-publication-at-time');
+    if (!time) throw new Error('publication_time_missing');
+    fireEvent.change(time, { target: { value: '00:00' } });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Push-Benachrichtigung senden' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Sofort veröffentlichen/ }));
+    expect(
+      (screen.getByRole('checkbox', { name: 'Push-Benachrichtigung senden' }) as HTMLInputElement)
+        .checked
+    ).toBe(false);
+    expect(screen.queryByRole('radio', { name: 'Push jetzt' })).toBeNull();
+  });
   it('warns before saving a changed publication date with a planned push', async () => {
     vi.mocked(getNewsDetail).mockResolvedValueOnce({
       data: {

@@ -22,13 +22,15 @@ type MainserverCategorizedItem = Readonly<{
   dataProvider?: MainserverDataProvider;
 }>;
 
-type MainserverNewsItem = MainserverCategorizedItem & Readonly<{
-  title?: string;
-  contentBlocks?: readonly Readonly<{ title?: string }>[];
-  author: string;
-  payload?: unknown;
-  publishedAt?: string;
-}>;
+type MainserverNewsItem = MainserverCategorizedItem &
+  Readonly<{
+    pushNotificationsSentAt?: string;
+    title?: string;
+    contentBlocks?: readonly Readonly<{ title?: string }>[];
+    author: string;
+    payload?: unknown;
+    publishedAt?: string;
+  }>;
 
 type MainserverEventItem = MainserverCategorizedItem & Readonly<{
   title?: string;
@@ -161,9 +163,13 @@ const mapNewsProjectionPayload = (item: MainserverNewsItem): ContentJsonValue =>
     item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
       ? item.payload
       : undefined;
-  if (!payload && !item.categories?.length) return toContentJsonValue(item.payload);
+  if (!payload && !item.categories?.length && !item.pushNotificationsSentAt)
+    return toContentJsonValue(item.payload);
   return toContentJsonValue({
     ...payload,
+    ...(item.pushNotificationsSentAt
+      ? { pushNotificationsSentAt: item.pushNotificationsSentAt }
+      : {}),
     ...(item.categories?.length ? { categories: item.categories } : {}),
     mainserverCategoryIds: directCategoryIds(item.categories),
   });

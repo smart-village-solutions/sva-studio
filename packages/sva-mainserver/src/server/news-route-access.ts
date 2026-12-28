@@ -1,5 +1,7 @@
+import { readNewsPushStates } from './news-push.js';
 import { readScopedMainserverPage } from './mutation-principal-resource-access.js';
 import {
+  withInstanceScopedDb,
   authorizeContentPrimitiveForUser,
   readMainserverScopeResolverMode,
   loadMainserverMutationJournal,
@@ -230,7 +232,14 @@ export const handleItemRead = async (
     if (isResponse(exactRead)) return exactRead;
   }
   logSuccess('mainserver_news_detail', route.newsId);
-  return json(resourceActor ? { data, meta: { access } } : { data });
+  const state = data.pushNotificationsSentAt
+    ? {}
+    : (
+        await withInstanceScopedDb(actor.instanceId, (client) =>
+          readNewsPushStates(client, actor.instanceId, [route.newsId])
+        )
+      ).get(route.newsId);
+  return json({ data: { ...state, ...data }, ...(resourceActor ? { meta: { access } } : {}) });
 };
 
 /** Read-only recovery: never creates an actor, reserves an operation or calls the provider. */

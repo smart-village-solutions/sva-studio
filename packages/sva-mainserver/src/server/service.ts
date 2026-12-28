@@ -127,6 +127,8 @@ export const createSvaMainserverNews = (
   input: SvaMainserverConnectionInput & { readonly news: SvaMainserverNewsInput }
 ) => getDefaultService().createNews(input);
 
+export const sendSvaMainserverNewsPush = (...args: Parameters<DefaultService['sendNewsPush']>) =>
+  getDefaultService().sendNewsPush(...args);
 export const updateSvaMainserverNews = (
   input: SvaMainserverConnectionInput & {
     readonly newsId: string;

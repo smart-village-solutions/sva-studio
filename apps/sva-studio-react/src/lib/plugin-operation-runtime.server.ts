@@ -24,6 +24,7 @@ import {
 } from '@sva/data-repositories/server';
 import { type PluginCatalogEntry, type PluginManifest } from '@sva/plugin-sdk';
 import {
+  newsPushRegistration,
   createOrUpdateSvaMainserverStaticContent,
   createSvaMainserverWastePickupTimes,
   deleteSvaMainserverWastePickupTimes,
@@ -383,17 +384,16 @@ export const assertStudioPluginOperationHandlerCoverage = (
 export const registerStudioPluginOperationHandlers = async (): Promise<
   Readonly<Record<string, PluginOperationExecutionRegistration>>
 > => {
-  return (async () => {
-    const handlers = await createStudioPluginOperationExecutionHandlers();
-    assertStudioPluginOperationHandlerCoverage(handlers);
-    registerStudioJobExecutionHandlers([
-      dsrExportStudioJobRegistration,
-      mediaContentSaveRecoveryStudioJobRegistration,
-      mediaUploadProcessingStudioJobRegistration,
-      mediaInventoryScanStudioJobRegistration,
-      mediaSupersededIntakeCleanupStudioJobRegistration,
-    ]);
-    registerPluginOperationExecutionHandlers(handlers);
-    return handlers;
-  })();
+  const handlers = await createStudioPluginOperationExecutionHandlers();
+  assertStudioPluginOperationHandlerCoverage(handlers);
+  registerStudioJobExecutionHandlers([
+    newsPushRegistration,
+    dsrExportStudioJobRegistration,
+    mediaContentSaveRecoveryStudioJobRegistration,
+    mediaUploadProcessingStudioJobRegistration,
+    mediaInventoryScanStudioJobRegistration,
+    mediaSupersededIntakeCleanupStudioJobRegistration,
+  ]);
+  registerPluginOperationExecutionHandlers(handlers);
+  return handlers;
 };

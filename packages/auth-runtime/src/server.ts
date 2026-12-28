@@ -75,6 +75,15 @@ export {
   queuePluginOperationJob,
   registerPluginOperationExecutionHandlers,
   stopPluginOperationWorker,
+  type PluginOperationExecutionHandler,
+  type PluginOperationExecutionResult,
+  type PluginOperationExecutionHandlerContext,
+  type PluginOperationExecutionRegistration,
+  type PluginOperationProgressReporter,
+  type StudioJobExecutionHandler,
+  type StudioJobExecutionHandlerContext,
+  type StudioJobExecutionRegistration,
+  type StudioJobExecutionResult,
 } from './plugin-operations/runner.js';
 export {
   createPluginTenantLifecycleOrchestrator,
@@ -97,17 +106,6 @@ export {
   dsrExportStudioJobRegistration,
   dsrExportStudioJobTypeId,
 } from './iam-data-subject-rights/export-worker.js';
-export type {
-  PluginOperationExecutionHandler,
-  PluginOperationExecutionResult,
-  PluginOperationExecutionHandlerContext,
-  PluginOperationExecutionRegistration,
-  PluginOperationProgressReporter,
-  StudioJobExecutionHandler,
-  StudioJobExecutionHandlerContext,
-  StudioJobExecutionRegistration,
-  StudioJobExecutionResult,
-} from './plugin-operations/runner.js';
 export {
   persistAuthAuditEventToDb,
   persistAuthAuditEventWithClient,
@@ -317,3 +315,4 @@ export * from './app-translations.server.js';
 export { consumeGeocodingBudget } from './shared/rate-limit.js';
 export { evaluateTenantPluginAccess } from './plugin-server-handlers/tenant-authorization.js';
 export * from './iam-contents/static-page-ownership.js';
+export { enqueueStudioJobWithClient } from './plugin-operations/runner-queue.js';

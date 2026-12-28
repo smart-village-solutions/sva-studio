@@ -1011,6 +1011,101 @@ describe('createSvaMainserverService', () => {
     }
   );
 
+  describe('news push via createNewsItem', () => {
+    const publishedAt = '2025-04-14T09:30:00Z';
+    const sentAt = '2025-04-14T09:31:00Z';
+    const news = {
+      publishedAt,
+      categories: [{ name: 'Test' }],
+      dataProvider: { id: 'dp-1' },
+      payload: { wasteLocationKeys: [{ street: 'A', zip: '12345', city: 'B' }] },
+    };
+    const item = {
+      ...news,
+      id: 'news-1',
+      title: 'Aktuell',
+      visible: true,
+      payload: { ...news.payload, extra: 'unverändert' },
+      contentBlocks: [
+        {
+          id: 'block',
+          body: 'Neuer Text',
+          mediaContents: [
+            {
+              id: 'image',
+              contentType: 'image',
+              sourceUrl: { id: 'url', url: 'https://example.org/a.jpg' },
+            },
+          ],
+        },
+      ],
+    };
+    const dispatch = (changes: Record<string, unknown>) => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(createJsonResponse(200, { access_token: 'token-1', expires_in: 120 }))
+        .mockResolvedValueOnce(
+          createJsonResponse(200, { data: { newsItem: { ...item, ...changes } } })
+        )
+        .mockResolvedValueOnce(
+          createJsonResponse(200, {
+            data: { createNewsItem: { ...item, pushNotificationsSentAt: sentAt } },
+          })
+        );
+      const service = createSvaMainserverService({
+        loadInstanceConfig: async () => baseConfig,
+        readCredentials: async () => ({ apiKey: 'key-1', apiSecret: 'secret-1' }),
+        fetchImpl,
+      });
+      const result = service.sendNewsPush({
+        instanceId: baseConfig.instanceId,
+        keycloakSubject: 'subject-1',
+        newsId: item.id,
+        news,
+      });
+      return { fetchImpl, result };
+    };
+    it('sends the latest content and approved audience on the existing ID', async () => {
+      const { fetchImpl, result } = dispatch({});
+      await expect(result).resolves.toBe(sentAt);
+      const body = JSON.parse(fetchImpl.mock.calls[2]![1].body);
+      expect(body.operationName).toBe('SvaMainserverCreateNews');
+      expect(body.variables).toMatchObject({
+        id: item.id,
+        pushNotification: true,
+        forceCreate: true,
+        publishedAt,
+        title: item.title,
+        categories: news.categories,
+        payload: item.payload,
+      });
+      expect(body.variables.contentBlocks).toEqual([
+        {
+          body: 'Neuer Text',
+          mediaContents: [{ contentType: 'image', sourceUrl: { url: 'https://example.org/a.jpg' } }],
+        },
+      ]);
+    });
+    it.each([
+      { visible: false },
+      { publishedAt: sentAt },
+      { payload: {} },
+      { dataProvider: { id: 'dp-2' } },
+      { contentBlocks: [null] },
+      { payload: { ...item.payload, imageUrl: 42 } },
+      { announcements: [{ id: 'a' }] },
+    ])('rejects unsafe replay %o', async (changes) => {
+      const { fetchImpl, result } = dispatch(changes);
+      await expect(result).rejects.toThrow();
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+    it('does not enqueue again after concurrent dispatch', async () => {
+      const { fetchImpl, result } = dispatch({ pushNotificationsSentAt: sentAt });
+      await expect(result).resolves.toBe(sentAt);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('lists, creates, updates and deletes news with typed GraphQL variables', async () => {
     const item = {
       id: 'news-1',

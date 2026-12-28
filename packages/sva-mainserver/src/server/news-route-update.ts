@@ -98,7 +98,7 @@ export const handleItemUpdate = async (
             actor,
             preserveExistingNewsMetadata(parsed.news, existing),
             parsed.visible,
-
+            existing.visible,
             () => {
               providerWriteStarted = true;
             }
@@ -271,22 +271,24 @@ const updateNewsForRoute = async (
   actor: MainserverMutationActor,
   news: SvaMainserverNewsInput,
   visible: boolean | undefined,
+  wasVisible: boolean,
   onProviderWrite: () => void
 ) => {
   onProviderWrite();
+  const publishFirst = !wasVisible && news.pushNotification;
   let data = await updateSvaMainserverNews({
     ...actor,
     newsId: route.newsId,
-    news: news.pushNotification ? { ...news, pushNotification: false } : news,
+    news: publishFirst ? { ...news, pushNotification: false } : news,
   });
   if (visible !== undefined) {
     await changeSvaMainserverNewsVisibility({ ...actor, newsId: route.newsId, visible });
   }
-  if (news.pushNotification && !data.pushNotificationsSentAt) {
+  if (publishFirst && !data.pushNotificationsSentAt) {
     const pushNotificationsSentAt = await sendSvaMainserverNewsPush({
       ...actor,
       newsId: route.newsId,
-      news,
+      news: { ...news, dataProvider: data.dataProvider },
     });
     data = { ...data, pushNotificationsSentAt };
   }

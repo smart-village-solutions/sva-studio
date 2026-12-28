@@ -1770,7 +1770,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
         news: expect.objectContaining({
           title: newsInput.title,
           contentBlocks: newsInput.contentBlocks,
-          pushNotification: false,
+          pushNotification: true,
         }),
       })
     );

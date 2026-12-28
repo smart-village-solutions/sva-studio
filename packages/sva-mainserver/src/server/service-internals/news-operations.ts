@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type {
   SvaMainserverConnectionInput,
   SvaMainserverInstanceConfig,
@@ -18,7 +19,7 @@ import {
   type SvaMainserverNewsListQuery as SvaMainserverNewsListResponse,
 } from '../../generated/news.js';
 
-import { mapNewsItem, mapOptionalNewsItem } from './news-mappers.js';
+import { mapNewsItem, mapNewsItemDetail, mapOptionalNewsItem } from './news-mappers.js';
 import { assertPublishedAt, toSvaMainserverError, type GraphqlExecutor } from './shared.js';
 import { listVisibleRecordsWithConfig } from './visible-list.js';
 
@@ -119,7 +120,7 @@ export const createNewsOperations = (executeGraphqlWithConfig: GraphqlExecutor) 
   },
 
   getNewsWithConfig: async (
-    input: SvaMainserverConnectionInput & { readonly newsId: string },
+    input: SvaMainserverConnectionInput & { readonly newsId: string; readonly forPush?: boolean },
     config: SvaMainserverInstanceConfig
   ): Promise<SvaMainserverNewsItem> => {
     const response = await executeGraphqlWithConfig<SvaMainserverNewsDetailQuery>(
@@ -132,7 +133,20 @@ export const createNewsOperations = (executeGraphqlWithConfig: GraphqlExecutor) 
       config
     );
 
-    return mapOptionalNewsItem(response.newsItem);
+    if (!input.forPush) return mapOptionalNewsItem(response.newsItem);
+    // Never write a partially recovered detail back to the Mainserver.
+    const { data, deviations } = mapNewsItemDetail(response.newsItem);
+    const payload = response.newsItem?.payload ?? {};
+    const rawPayload: unknown = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    if (
+      !isDeepStrictEqual(rawPayload, data.payload) ||
+      deviations.length ||
+      !response.newsItem?.publishedAt ||
+      response.newsItem.visible !== true ||
+      (data.announcements.length && data.dataProvider?.dataType !== 'business_account')
+    )
+      throw new Error('news_push_unsafe_update');
+    return data;
   },
 
   writeNewsWithConfig: async (
@@ -156,37 +170,6 @@ export const createNewsOperations = (executeGraphqlWithConfig: GraphqlExecutor) 
     );
 
     return mapOptionalNewsItem(response.createNewsItem);
-  },
-
-  sendNewsPushWithConfig: async (
-    input: SvaMainserverConnectionInput & {
-      newsId: string;
-      news: Pick<SvaMainserverNewsInput, 'publishedAt' | 'payload' | 'categories'>;
-    },
-    config: SvaMainserverInstanceConfig
-  ) => {
-    const response = await executeGraphqlWithConfig<{
-      sendNewsItemPush?: { id: string; pushNotificationsSentAt?: string };
-    }>(
-      {
-        ...input,
-        operationName: 'SvaMainserverSendNewsItemPush',
-        document: `mutation SvaMainserverSendNewsItemPush($id: ID!, $publishedAt: String!, $locations: JSON!, $categories: [String!]!) {
-        sendNewsItemPush(id:$id, publishedAt:$publishedAt, locations:$locations, categories:$categories) { id pushNotificationsSentAt }
-      }`,
-        variables: {
-          id: input.newsId,
-          publishedAt: input.news.publishedAt,
-          locations: input.news.payload?.wasteLocationKeys ?? [],
-          categories: input.news.categories?.map((category) => category.name) ?? [],
-        },
-      },
-      config
-    );
-    const item = response.sendNewsItemPush;
-    if (item?.id !== input.newsId || !item.pushNotificationsSentAt)
-      throw new Error('news_push_unconfirmed');
-    return item.pushNotificationsSentAt;
   },
 
   destroyNewsWithConfig: async (

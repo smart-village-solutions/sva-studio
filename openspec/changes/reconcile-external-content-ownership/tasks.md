@@ -20,3 +20,7 @@
 - Zu 1.2 und 2.4 liefert im lokal geprüften Mainserver `17deaa4f` der Management-Endpunkt `GET /api/v1/accounts/:id` eine Benutzeradresse und Rolle sowie sensible OAuth-Daten. Er belegt weder eine eindeutige persönliche Studio-Identität noch die Abgrenzung von technischen Organisationszugängen. Auch die lesende Prüfung in Musterhausen belegt keine eindeutige persönliche Identität. Keine Anbindung oder Kontoanlage auf dieser Grundlage.
 - Zu 2.1 bis 2.3 sind die externe Inhaberschaft ohne lokale Bindung, die spätere Zuordnung bei gleicher Quellversion und die Trennung von Erstabgleich und Wechsel lokal umgesetzt. PostgreSQL-Tests decken Wiederholung, Rückwechsel, parallele Transfersperre, offenes Journal, Konflikt, Verbindungswechsel und Auditfehler ab. Der Nachweis der vollständigen Rechtewechsel und der Dev-Test stehen aus.
 - Zu 1.3 und 2.5 bleiben POI und Gutscheine bis zum Nachweis des vollständigen Gruppenstands vom neuen Nachzug ausgenommen.
+
+## Nachverfolgung außerhalb von PR #2634
+
+- [ ] Bei Bedarf einen geführten Wechsel der Verbindungsreferenz für einen nachweislich identischen Mandanten und Datenbestand prüfen. Bis dahin gilt das [manuelle Betriebsverfahren](../../../docs/reference/content-ownership-transfer.md#geänderter-mainserver-anschluss). Eine abweichende Verbindung bleibt standardmäßig gesperrt.

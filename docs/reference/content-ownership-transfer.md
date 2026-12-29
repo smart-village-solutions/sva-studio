@@ -24,6 +24,17 @@ Studio speichert ID, verfügbaren Namen und Quellversion. Eine Korrektur bei der
 
 Eine eindeutige verifizierte Bindung ordnet den Inhalt einem persönlichen Konto oder einer Organisation zu. Andernfalls zeigt Studio den Provider mit dem Zusatz „(extern)“. Die bisherigen lokalen Inhaber- und Organisationsbezüge entfallen. Unabhängige Leserechte bleiben bestehen. Der Abgleich legt keine Benutzer an und schreibt weder nach Keycloak noch auf den Mainserver.
 
+### Geänderter Mainserver-Anschluss
+
+Ändern sich die ID der Standardschnittstelle, die GraphQL-URL oder die OAuth-Token-URL, bleibt der Abgleich bereits bestätigter Referenzen gesperrt. Wiederholtes Aktualisieren hebt diese Sperre nicht auf. Bei einer versehentlichen Änderung die bisherige Konfiguration wiederherstellen und die Liste aktualisieren.
+
+Für einen geplanten Adresswechsel mit identischem Datenbestand ist ein freigegebener Eingriff durch den Datenbankbetrieb erforderlich.
+
+1. Zugriffe und Hintergrundabgleiche der betroffenen Instanz im Wartungsfenster anhalten, laufende Anfragen auslaufen lassen und offene Übertragungen im Journal klären. Vorab die betroffenen Referenz-IDs, Anzahl, bisherige Konfigurationsreferenz und Versionsstände sichern.
+2. Anhand der Betreiberbestätigung und der Quelldaten prüfen, dass Mandant, Inhalts- und Provider-IDs sowie Versionsverlauf unverändert sind. Bei einem anderen Datenbestand oder unklarer Identität abbrechen und die Zuordnung separat migrieren.
+3. In einer Transaktion die eindeutige aktive Standardschnittstelle der Instanz und die geprüften Zeilen in `iam.external_content_references` sperren. Den Wert aus dem Abschnitt `connection` in `reconcileObservedProviders` mit der neuen Konfiguration ermitteln. Nur für die gesicherten IDs derselben Instanz mit `source_system = 'mainserver'`, Status `bound` und unverändertem altem Fingerabdruck das Feld `confirmed_mainserver_config_ref` aktualisieren. Provider, Quellversion und Historie erhalten. Bei abweichender Trefferzahl oder abweichendem Kontrolllesen zurückrollen.
+4. Den Eingriff protokollieren, den Zugriff wieder freigeben und die betroffenen Inhaltstypen aktualisieren. Provider, Versionsstand, Rechte und Historie kontrollieren. Bei einer Rückkehr zur alten Adresse auch die Referenzen unter denselben Prüfbedingungen zurückführen.
+
 ### Externe Identität klären
 
 1. In derselben Instanz die DataProvider-ID und bestehende Bindungen prüfen. Bei mehreren möglichen Inhabern zuerst den Konflikt klären. Anzeigename und Kontaktadresse allein genügen nicht.

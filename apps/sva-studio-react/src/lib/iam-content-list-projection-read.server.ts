@@ -8,7 +8,7 @@ import { loadContentOwnerNames, withInstanceScopedDb } from '@sva/auth-runtime/s
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
 import {
-  comparePreferredProjectionRows,
+  selectProjectionRows,
   compareProjectionRows,
   mapProjectionRow,
   sortLanguageOrderedProjectionRows,
@@ -78,11 +78,6 @@ const filterProjectedListRows = (
   });
   return { rows: matches, provisional };
 };
-
-const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
-  row.source_system === 'mainserver'
-    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
-    : row.id;
 
 const buildProjectionReadVisibilitySql = (
   rules: readonly ProjectionReadVisibilityRule[],
@@ -358,18 +353,9 @@ WHERE ${conditions.join('\n  AND ')};
         params
       );
 
-      const dedupedRows = new Map<string, ProjectionRow>();
-      for (const row of result.rows) {
-        const deduplicationKey = buildProjectionDeduplicationKey(row);
-        const existingRow = dedupedRows.get(deduplicationKey);
-        if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
-          dedupedRows.set(deduplicationKey, row);
-        }
-      }
+      const selected = selectProjectionRows(result.rows, target);
       const deduplicated =
-        query.type === 'static-pages.page'
-          ? markLatestStaticPageVariants([...dedupedRows.values()])
-          : [...dedupedRows.values()];
+        query.type === 'static-pages.page' ? markLatestStaticPageVariants(selected) : selected;
       const filtered = matchesListPayload
         ? filterProjectedListRows(deduplicated, query, matchesListPayload)
         : { rows: deduplicated, provisional: false };

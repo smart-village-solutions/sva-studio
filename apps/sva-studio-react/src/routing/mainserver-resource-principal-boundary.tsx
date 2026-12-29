@@ -31,6 +31,14 @@ const confirmedOwnerName = (
   provider: Readonly<{ id?: string; name?: string }> | null | undefined
 ) => provider?.name?.trim() || provider?.id?.trim();
 
+const displayOwner = (owner: MainserverResolvedOwner) => ({
+  ...owner,
+  displayName:
+    owner.principalResolution === 'unresolved' && owner.displayName
+      ? t('content.ownership.externalOwner', { name: owner.displayName })
+      : owner.displayName,
+});
+
 const resolveTransferLabels = (
   transferAuthorized: boolean | 'loading' | 'error',
   mutationCapabilities: ReturnType<typeof useMainserverMutationCapabilities>,
@@ -168,18 +176,7 @@ export const MainserverResourcePrincipalBoundary = ({
 
   const panel = (
     <ContentOwnershipPanel
-      currentOwner={
-        resolvedOwner
-          ? {
-              principal: resolvedOwner.principal,
-              principalResolution: resolvedOwner.principalResolution,
-              displayName:
-                resolvedOwner.principalResolution === 'unresolved' && resolvedOwner.displayName
-                  ? t('content.ownership.externalOwner', { name: resolvedOwner.displayName })
-                  : resolvedOwner.displayName,
-            }
-          : ready.owner
-      }
+      currentOwner={resolvedOwner ? displayOwner(resolvedOwner) : ready.owner}
       supported={ownershipSupport.transfer && transferCapabilityConfirmed}
       canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized === true}
       labels={resolveTransferLabels(

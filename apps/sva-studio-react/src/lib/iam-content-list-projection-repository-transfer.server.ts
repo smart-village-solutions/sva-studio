@@ -1,3 +1,8 @@
+import { withInstanceScopedDb } from '@sva/auth-runtime/server';
+import {
+  invalidateMainserverProjectionSnapshots,
+  lockMainserverProjectionType,
+} from './iam-content-list-projection-repository-sync-state.server.js';
 import type {
   ContentProjectionSyncTarget,
   MainserverProjectionRowInput,
@@ -355,4 +360,16 @@ FROM candidates x`,
     [instanceId, contentType, JSON.stringify(observations), 'generic-items.generic-item']
   );
   return result.rows;
+};
+
+export const reconcileMainserverDetail = async (
+  target: Pick<ContentProjectionSyncTarget, 'instanceId' | 'contentType'>,
+  observation: { entity: string; provider: string; name?: string; version: string }
+): Promise<void> => {
+  await withInstanceScopedDb(target.instanceId, async (client) => {
+    await lockMainserverProjectionType(client, target);
+    const outcomes = await reconcileObservedProviders(client, target, [observation]);
+    if (outcomes.some((row) => row.changed || row.blocked))
+      await invalidateMainserverProjectionSnapshots(client, target);
+  });
 };

@@ -123,35 +123,9 @@ export type MainserverProjectionMutationOperation = 'create' | 'update' | 'delet
 export type ProjectionRefreshTrigger =
   'manual' | 'mutation_follow_up' | 'reconciliation' | 'scheduler';
 
-export type MainserverProjectionRowInput = Pick<
+export type MainserverProjectionRowInput = Omit<
   IamContentListItem,
-  | 'id'
-  | 'instanceId'
-  | 'organizationId'
-  | 'ownerUserId'
-  | 'ownerOrganizationId'
-  | 'contentType'
-  | 'title'
-  | 'publishedAt'
-  | 'publishFrom'
-  | 'publishUntil'
-  | 'createdAt'
-  | 'createdBy'
-  | 'updatedAt'
-  | 'updatedBy'
-  | 'authorDisplayMode'
-  | 'author'
-  | 'sourceDataProviderId'
-  | 'sourceDataProviderName'
-  | 'credentialSource'
-  | 'credentialFingerprint'
-  | 'authorizationMode'
-  | 'payload'
-  | 'status'
-  | 'validationState'
-  | 'historyRef'
-  | 'currentRevisionRef'
-  | 'lastAuditEventRef'
+  'externalOwner' | 'ownerDisplayName' | 'access'
 > &
   Readonly<{
     sourceEntityType: string;
@@ -402,4 +376,24 @@ export const sortLanguageOrderedProjectionRows = (
         )
     )
     .map(({ row }) => row);
+};
+
+const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
+  row.source_system === 'mainserver'
+    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
+    : row.id;
+
+export const selectProjectionRows = (
+  rows: readonly ProjectionRow[],
+  target: ContentProjectionSyncTarget
+) => {
+  const dedupedRows = new Map<string, ProjectionRow>();
+  for (const row of rows) {
+    const deduplicationKey = buildProjectionDeduplicationKey(row);
+    const existingRow = dedupedRows.get(deduplicationKey);
+    if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
+      dedupedRows.set(deduplicationKey, row);
+    }
+  }
+  return [...dedupedRows.values()];
 };

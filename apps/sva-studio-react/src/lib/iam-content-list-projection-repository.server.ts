@@ -36,7 +36,6 @@ import {
   deleteTransferredProjectionRowsFromOtherScopes,
   reconcileProjectionOwnerCopies,
   reconcileExternalOwners,
-  reconcileObservedProviders,
 } from './iam-content-list-projection-repository-transfer.server.js';
 import {
   buildMainserverProjectionPayloadJson,
@@ -65,18 +64,6 @@ const upsertMainserverProjectionRows = async (
         : legacyMainserverProjectionUpsertSql,
       [payloadJson]
     );
-  });
-};
-
-export const reconcileMainserverDetail = async (
-  target: Pick<ContentProjectionSyncTarget, 'instanceId' | 'contentType'>,
-  observation: { entity: string; provider: string; name?: string; version: string }
-): Promise<void> => {
-  await withInstanceScopedDb(target.instanceId, async (client) => {
-    await lockMainserverProjectionType(client, target);
-    const outcomes = await reconcileObservedProviders(client, target, [observation]);
-    if (outcomes.some((row) => row.changed || row.blocked))
-      await invalidateMainserverProjectionSnapshots(client, target);
   });
 };
 

@@ -291,29 +291,15 @@ export const executeCreateUser = async (input: {
           payload,
           responseData: result.responseData,
         });
-
-        return finalizeCreateUserResult({
-          actor,
-          identityProvider,
-          payload,
-          responseData,
-        });
+        return finalizeCreateUserResult({ actor, identityProvider, payload, responseData });
       },
     });
   } catch (error) {
-    logCreateUserFailure({
-      actor,
-      email: payload.email,
-      error,
-    });
+    logCreateUserFailure({ actor, email: payload.email, error });
 
     if (createdExternalId) {
       try {
-        await deleteCreatedExternalUser({
-          actor,
-          identityProvider,
-          createdExternalId,
-        });
+        await deleteCreatedExternalUser({ actor, identityProvider, createdExternalId });
       } catch (compensationError) {
         logCreateUserCompensationFailure({
           actor,

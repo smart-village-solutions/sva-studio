@@ -39,18 +39,9 @@ type BindingRow = Readonly<{
 }>;
 
 const bindingColumns = `
-  id::text,
-  instance_id,
-  principal_type,
-  principal_id::text,
-  credential_fingerprint,
-  data_provider_id,
-  data_provider_name,
-  status,
-  evidence_kind,
-  first_observed_at::text,
-  last_observed_at::text,
-  superseded_at::text
+  id::text, instance_id, principal_type, principal_id::text, credential_fingerprint,
+  data_provider_id, data_provider_name, status, evidence_kind,
+  first_observed_at::text, last_observed_at::text, superseded_at::text
 `;
 
 const mapBinding = (row: BindingRow): MainserverDataProviderBinding => ({

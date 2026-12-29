@@ -109,51 +109,62 @@ const resolveMutationOperation = (request: Request, body: MutationResponseBody |
     : parseMutationOperation(request);
 };
 
+const resolveEntityId = (request: Request, response: Response, body: MutationResponseBody | null) =>
+  response.headers.get('x-sva-mainserver-entity-id')?.trim() ||
+  parseEntityIdFromRequestPath(request) ||
+  parseEntityIdFromResponse(response, body);
+
+const reconcileDetailRead = async (
+  request: Request,
+  contentType: MainserverCollectionContentType
+) => {
+  const { readMainserverDetailObservation } = await import('@sva/sva-mainserver/server');
+  const observation = readMainserverDetailObservation(request);
+  if (
+    !observation ||
+    observation.type !== contentType ||
+    !observation.updatedAt ||
+    !(Date.parse(observation.updatedAt) > 0) ||
+    !observation.providerId.trim() ||
+    contentType === 'poi.point-of-interest' ||
+    contentType === 'vouchers.voucher'
+  )
+    return;
+  const { createSdkLogger } = await import('@sva/server-runtime');
+  const logger = createSdkLogger({ component: 'mainserver-projection-refresh', level: 'info' });
+  const target = { instanceId: observation.instanceId, contentType };
+  const version = observation.updatedAt;
+  void import('./iam-content-list-projection-repository-transfer.server.js')
+    .then(({ reconcileMainserverDetail }) =>
+      reconcileMainserverDetail(target, {
+        entity: observation.id,
+        provider: observation.providerId,
+        ...(observation.providerName ? { name: observation.providerName } : {}),
+        version,
+      })
+    )
+    .catch(() =>
+      logger.warn('Mainserver detail ownership reconciliation failed', {
+        operation: 'mainserver_detail_owner',
+        content_type: contentType,
+        instance_id: target.instanceId,
+      })
+    );
+};
+
 export const refreshProjectionAfterMainserverMutation = async (
   request: Request,
   response: Response,
   contentType: MainserverCollectionContentType
 ): Promise<false | 'deferred' | void> => {
   if (!response.ok || !isProjectionMutationPath(request)) return;
-  if (request.method !== 'GET' && !shouldRefreshProjectionForRequest(request, response)) return;
-  const [
-    { readMainserverDetailObservation, readMainserverMutationFollowUpContext },
-    { createSdkLogger },
-  ] = await Promise.all([import('@sva/sva-mainserver/server'), import('@sva/server-runtime')]);
+  if (request.method === 'GET') return reconcileDetailRead(request, contentType);
+  if (!shouldRefreshProjectionForRequest(request, response)) return;
+  const [{ readMainserverMutationFollowUpContext }, { createSdkLogger }] = await Promise.all([
+    import('@sva/sva-mainserver/server'),
+    import('@sva/server-runtime'),
+  ]);
   const logger = createSdkLogger({ component: 'mainserver-projection-refresh', level: 'info' });
-  if (request.method === 'GET') {
-    const observation = readMainserverDetailObservation(request);
-    if (
-      !observation ||
-      observation.type !== contentType ||
-      !observation.updatedAt ||
-      !(Date.parse(observation.updatedAt) > 0) ||
-      !observation.providerId.trim() ||
-      contentType === 'poi.point-of-interest' ||
-      contentType === 'vouchers.voucher'
-    )
-      return;
-    const target = { instanceId: observation.instanceId, contentType };
-    const version = observation.updatedAt;
-    void import('./iam-content-list-projection-repository.server.js')
-      .then(({ reconcileMainserverDetail }) =>
-        reconcileMainserverDetail(target, {
-          entity: observation.id,
-          provider: observation.providerId,
-          ...(observation.providerName ? { name: observation.providerName } : {}),
-          version,
-        })
-      )
-      .catch(() =>
-        logger.warn('Mainserver detail ownership reconciliation failed', {
-          operation: 'mainserver_detail_owner',
-          content_type: contentType,
-          instance_id: target.instanceId,
-        })
-      );
-    return;
-  }
-
   const reportIncomplete = (): false => {
     response.headers.set('X-SVA-Projection-Status', 'reconciliation_required');
     return false;
@@ -163,11 +174,7 @@ export const refreshProjectionAfterMainserverMutation = async (
     .json()
     .catch(() => null)) as MutationResponseBody | null;
   const operation = resolveMutationOperation(request, body);
-  const entityId =
-    response.headers.get('x-sva-mainserver-entity-id')?.trim() ||
-    parseEntityIdFromRequestPath(request) ||
-    parseEntityIdFromResponse(response, body);
-
+  const entityId = resolveEntityId(request, response, body);
   const followUpContext = readMainserverMutationFollowUpContext(request);
   if (!followUpContext) {
     logger.warn(

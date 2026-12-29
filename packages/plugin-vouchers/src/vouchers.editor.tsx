@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { Button, StudioDetailCard, StudioDetailPageTemplate } from '@sva/studio-ui-react';
+import { Button, StudioDetailPageTemplate } from '@sva/studio-ui-react';
 import { VoucherFormSections } from './vouchers.form.js';
 import { VoucherHistory } from './vouchers.history.js';
 import {
@@ -10,6 +10,7 @@ import {
 import { useVoucherEditorActions, type VoucherEditorActions } from './vouchers.editor-actions.js';
 import {
   VoucherEditorHeader,
+  VoucherOwnerNotice,
   VoucherEditorUsage,
   VoucherResetDialog,
 } from './vouchers.editor-panels.js';
@@ -75,7 +76,6 @@ function renderVoucherSaveAction(state: VoucherEditorState, disabled: boolean, s
 export function VoucherEditor(props: VoucherEditorProps) {
   const state = useVoucherEditorState(props);
   const actions = useVoucherEditorActions(state);
-  const location = state.record?.pointOfInterest;
   const showForm = !state.id || state.record !== null;
   const disabled =
     state.busy ||
@@ -100,26 +100,7 @@ export function VoucherEditor(props: VoucherEditorProps) {
         <p role="status">{state.t('messages.loading')}</p>
       ) : (
         <>
-          {state.id && state.record && (
-            <StudioDetailCard title={state.t('sections.owner')}>
-              <p className="text-sm text-muted-foreground">
-                {location?.id.trim() && location.name.trim() ? (
-                  <>
-                    {state.t('help.owner')}{' '}
-                    <Link
-                      to="/admin/poi/$id"
-                      params={{ id: location.id }}
-                      className="font-medium text-foreground underline underline-offset-4"
-                    >
-                      {state.t('actions.openLocation', { name: location.name })}
-                    </Link>
-                  </>
-                ) : (
-                  state.t('help.missingOwnerLocation')
-                )}
-              </p>
-            </StudioDetailCard>
-          )}
+          <VoucherOwnerNotice state={state} />
           <VoucherEditorUsage state={state} actions={actions} />
           {state.record && <VoucherHistory id={state.record.id} />}
           {showForm && <VoucherEditorForm state={state} actions={actions} disabled={disabled} />}

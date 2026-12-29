@@ -27,22 +27,15 @@ import { useUsers } from '../../../hooks/use-users';
 import { t } from '../../../i18n';
 import { userErrorMessage } from './-user-error-message';
 import { selectAssignableGroups, selectAssignableRoles } from './user-assignment-options';
-import { UserCreateAccountOptions } from './user-create-account-options';
+import {
+  ConfirmedExternalOwnerOption,
+  UserCreateAccountOptions,
+} from './user-create-account-options';
 
 const appendUnique = (values: readonly string[], nextValue: string): string[] =>
   values.includes(nextValue) ? [...values] : [...values, nextValue];
 
-type UserCreateFormValues = {
-  email: string;
-  firstName: string;
-  lastName: string;
-  roleIds: string[];
-  groupIds: string[];
-  confirmedExternalOwner: boolean;
-  sendPasswordSetupEmail: boolean;
-  invitationPurpose: 'default' | 'studio' | 'ssf';
-  isTechnicalAccount: boolean;
-};
+type UserCreateFormValues = z.infer<ReturnType<typeof createUserCreateSchema>>;
 
 type UserCreateAssignmentsProps = {
   readonly selectedRoleIds: readonly string[];
@@ -282,8 +275,6 @@ export const UserCreatePage = () => {
   const summaryErrors = collectSummaryErrors([emailField, firstNameField, lastNameField]);
   const selectedGroupIds = watch('groupIds');
   const selectedRoleIds = watch('roleIds');
-  const sendPasswordSetupEmail = watch('sendPasswordSetupEmail');
-  const isTechnicalAccount = watch('isTechnicalAccount');
   const saveUser = useCreateUserSave(usersApi, saveFeedback);
 
   React.useEffect(() => {
@@ -292,25 +283,11 @@ export const UserCreatePage = () => {
     }
   }, [isDirty, saveFeedback.markDirty]);
 
-  const toggleGroup = React.useCallback(
-    (groupId: string, checked: boolean) => {
-      const nextValue = checked
-        ? appendUnique(selectedGroupIds, groupId)
-        : selectedGroupIds.filter((entry) => entry !== groupId);
-      setValue('groupIds', nextValue, { shouldDirty: true });
-    },
-    [selectedGroupIds, setValue]
-  );
-
-  const toggleRole = React.useCallback(
-    (roleId: string, checked: boolean) => {
-      const nextValue = checked
-        ? appendUnique(selectedRoleIds, roleId)
-        : selectedRoleIds.filter((entry) => entry !== roleId);
-      setValue('roleIds', nextValue, { shouldDirty: true });
-    },
-    [selectedRoleIds, setValue]
-  );
+  const toggleAssignment = (field: 'groupIds' | 'roleIds') => (id: string, checked: boolean) => {
+    const current = form.getValues(field);
+    const next = checked ? appendUnique(current, id) : current.filter((entry) => entry !== id);
+    setValue(field, next, { shouldDirty: true });
+  };
 
   const onSubmit = handleSubmit(
     async (values) => {
@@ -355,40 +332,28 @@ export const UserCreatePage = () => {
                 <Input {...register('lastName')} />
               </StudioField>
             </StudioFieldGroup>
-            <div className="flex items-start gap-3 rounded-md border border-border/60 px-3 py-3 text-sm">
-              <Checkbox
-                id="confirmed-external-owner"
-                checked={watch('confirmedExternalOwner')}
-                aria-describedby="confirmed-external-owner-hint"
-                onChange={(event) =>
-                  setValue('confirmedExternalOwner', event.target.checked, { shouldDirty: true })
-                }
-              />
-              <div>
-                <label htmlFor="confirmed-external-owner" className="cursor-pointer font-medium">
-                  {t('admin.users.createDialog.confirmedExternalOwner')}
-                </label>
-                <p id="confirmed-external-owner-hint" className="text-muted-foreground">
-                  {t('admin.users.createDialog.confirmedExternalOwnerHint')}
-                </p>
-              </div>
-            </div>
+            <ConfirmedExternalOwnerOption
+              checked={watch('confirmedExternalOwner')}
+              onChange={(checked) =>
+                setValue('confirmedExternalOwner', checked, { shouldDirty: true })
+              }
+            />
             {!watch('confirmedExternalOwner') && (
               <>
                 <UserCreateGroupAssignments
                   selectedGroupIds={selectedGroupIds}
                   groups={selectableGroups}
-                  onToggleGroup={toggleGroup}
+                  onToggleGroup={toggleAssignment('groupIds')}
                 />
                 <UserCreateRoleAssignments
                   selectedRoleIds={selectedRoleIds}
                   roles={selectableRoles}
-                  onToggleRole={toggleRole}
+                  onToggleRole={toggleAssignment('roleIds')}
                 />
                 <UserCreateAccountOptions
-                  sendPasswordSetupEmail={sendPasswordSetupEmail}
+                  sendPasswordSetupEmail={watch('sendPasswordSetupEmail')}
                   invitationPurpose={watch('invitationPurpose')}
-                  isTechnicalAccount={isTechnicalAccount}
+                  isTechnicalAccount={watch('isTechnicalAccount')}
                   onSendPasswordSetupEmailChange={(checked) =>
                     setValue('sendPasswordSetupEmail', checked, { shouldDirty: true })
                   }

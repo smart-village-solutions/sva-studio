@@ -62,7 +62,7 @@ const state = vi.hoisted(() => ({
   loggerWarn: vi.fn(),
 }));
 
-vi.mock('./iam-content-list-projection-repository.server.js', () => ({
+vi.mock('./iam-content-list-projection-repository-transfer.server.js', () => ({
   reconcileMainserverDetail: state.reconcileMainserverDetail,
 }));
 

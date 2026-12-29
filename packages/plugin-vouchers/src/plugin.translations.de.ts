@@ -134,23 +134,6 @@ export const voucherTranslationsDe = {
     error: 'Die Anfrage konnte nicht abgeschlossen werden. Ihre Eingaben bleiben erhalten.',
     invalid: 'Bitte prüfen Sie die markierten Angaben.',
     dirtyVisibility: 'Speichern oder verwerfen Sie zuerst Ihre Inhaltsänderungen.',
-    mediaPickerLoading: 'Medien werden geladen.',
-    imagePickerEmpty: 'Keine Bilder gefunden.',
-    mediaPickerUploadRegionLabel: 'Bilddatei hochladen',
-    mediaPickerUploadTitle: 'Neues Medium hochladen',
-    mediaPickerUploadDescription:
-      'Laden Sie ein Bild hoch und prüfen Sie danach die Metadaten vor der Übernahme.',
-    mediaPickerSelectFile: 'Datei auswählen',
-    mediaPickerUploadSupportLabel: 'Unterstützt werden JPG, PNG und WebP.',
-    mediaPickerReviewTitle: 'Metadaten prüfen',
-    mediaPickerReviewDescription:
-      'Ergänzen Sie Titel, Alternativtext und weitere Metadaten, bevor das Medium übernommen wird.',
-    mediaPickerAltText: 'Alternativtext',
-    mediaPickerLicense: 'Lizenz',
-    mediaPickerBackToLibrary: 'Zurück zur Mediathek',
-    mediaPickerBackToUpload: 'Zurück zum Upload',
-    mediaPickerOpenMediaManagement: 'In Medienverwaltung öffnen',
-    mediaPickerUseMedia: 'Medium übernehmen',
     savedNavigation: 'Der Gutschein wurde gespeichert. Öffnen Sie ihn über den Bearbeiten-Link.',
     categoriesUnavailable:
       'Kategorien konnten nicht geladen werden. Vorhandene Zuordnungen bleiben im Formular erhalten.',

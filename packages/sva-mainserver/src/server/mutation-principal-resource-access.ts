@@ -11,6 +11,7 @@ import { errorJson } from './content-route-core.js';
 import {
   MAINSERVER_ACTING_PRINCIPAL_HEADER,
   editorialReadEvidence,
+  recordEditorialRead,
   type EditorialReadEvidence,
 } from './content-route-context.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
@@ -56,6 +57,26 @@ const failurePriority = (status: number) => {
   return 2;
 };
 
+const retainConsistentEvidence = (
+  original: Request,
+  previous: ReadableDetail | undefined,
+  evidence: EditorialReadEvidence
+) => {
+  const current = evidence.resource;
+  if (
+    previous &&
+    (!current ||
+      current.id !== previous.resource.id ||
+      current.type !== previous.resource.type ||
+      current.providerId !== previous.resource.providerId ||
+      current.instanceId !== previous.resource.instanceId)
+  ) {
+    editorialReadEvidence.delete(original);
+    return;
+  }
+  editorialReadEvidence.set(original, evidence);
+};
+
 const readFromEditorialSources = async (
   original: Request,
   sources: readonly ('organization' | 'user' | undefined)[],
@@ -71,22 +92,7 @@ const readFromEditorialSources = async (
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
     );
     if (!response) continue;
-    if (response.ok) {
-      // Only expose evidence from successful reads of one unambiguous resource.
-      const current = evidence.resource;
-      if (
-        readable &&
-        (!current ||
-          current.id !== readable.resource.id ||
-          current.type !== readable.resource.type ||
-          current.providerId !== readable.resource.providerId ||
-          current.instanceId !== readable.resource.instanceId)
-      ) {
-        editorialReadEvidence.delete(original);
-      } else {
-        editorialReadEvidence.set(original, evidence);
-      }
-    }
+    if (response.ok) retainConsistentEvidence(original, readable, evidence);
     if (response.ok && source) {
       response.headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
       const { resource, credentialProviderId } = evidence;
@@ -248,26 +254,8 @@ export const resolveMainserverResourceAccess = async (
     })
   );
   const access = Object.fromEntries(decisions);
-  const evidence = editorialReadEvidence.get(input.actor);
-  const providerId = readDataProviderId(input.item);
-  if (
-    evidence &&
-    input.requiredAction &&
-    access[input.requiredAction] &&
-    input.item?.id &&
-    providerId
-  ) {
-    const updatedAt = 'updatedAt' in input.item ? input.item.updatedAt : undefined;
-    evidence.resource = {
-      type: input.contentType,
-      id: input.item.id,
-      providerId,
-      ...(input.item.dataProvider?.name?.trim()
-        ? { providerName: input.item.dataProvider.name.trim() }
-        : {}),
-      instanceId: input.actor.instanceId,
-      ...(typeof updatedAt === 'string' ? { updatedAt } : {}),
-    };
+  if (input.requiredAction && access[input.requiredAction]) {
+    recordEditorialRead(input.actor, input.item, input.contentType);
   }
   return access;
 };

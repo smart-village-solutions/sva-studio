@@ -79,6 +79,8 @@ Die Tabelle zeigt das Soll für einen Typ mit vollständigem CRUD und Transfer n
 | B06 | Alle | P06 + OA | P06 | P06 + OA |
 | B07 | Keine | Keine | Keine | Keine |
 
+**Sonderfall P08.** Vor dem Wechsel dürfen B01, B04 und B06 den persönlichen Bestand von B08 lesen. Nur B01 und B04 dürfen ihn bearbeiten und übertragen. B02, B03, B05 und B07 haben keinen Zugriff. Für die freigegebene Übertragung öffnet B01 eine Kopie von P08 und wählt B02 als Ziel. B08 darf als deaktiviertes Konto nicht als Ziel auswählbar sein. Nach Neuladen prüft B02 den neuen eigenen Inhalt. Für alle Profile gilt nun dieselbe Zuordnung wie bei P02.
+
 ## 3. Browseraufträge koordinieren
 
 Verwende für jedes Konto eine eigene Instanz von [`studio-browser-user`](../../.github/agents/studio-browser-user.agent.md). Die laufende Hauptsitzung koordiniert, hält die Sollmatrix zurück und wertet die Rückmeldungen aus. Gib dem Agenten nur sein Profil und sein aktuelles Arbeitsziel. Bei knappen Plätzen in Gruppen arbeiten. Personen, die gemeinsam eine Übergabe prüfen, sollen gleichzeitig angemeldet bleiben. B08 und B09 erhalten keine Sitzung.
@@ -105,7 +107,7 @@ Für den zweiten Durchgang bekommt Mika den Link zum **Studio-Editor** von DEV-4
 
 | Agent | Auftrag und entscheidende Beobachtung |
 | --- | --- |
-| B01 | Instanz, Module und Inhaber der Testdaten bestätigen. Vollzugriff separat prüfen. P08 übernehmen und B08 als neues Ziel ausschließen. |
+| B01 | Instanz, Module und Inhaber der Testdaten bestätigen. Vollzugriff separat prüfen. Eine Kopie von P08 an B02 übertragen und B08 als neues Ziel ausschließen. |
 | B02 | Persönlichen Inhalt anlegen und erneut öffnen. OA und P03 müssen unzugänglich bleiben. Nach Abgabe von P02 den Verlust des Zugriffs prüfen. |
 | B03 | Den in der Anlagephase selbst für A angelegten Beitrag bearbeiten und erneut öffnen. Trotz Bearbeitungsrecht darf keine Übertragung möglich sein. Persönlichen Inhalt von B02 per Direktlink gegenprüfen. |
 | B04 | Vollständigen Zugriff mit regulärer Rolle prüfen. Einzel- und Sammeltransfer ausführen. B09 darf bei Mainserver-Inhalten kein verwendbares Ziel sein. |
@@ -129,7 +131,7 @@ Für den zweiten Durchgang bekommt Mika den Link zum **Studio-Editor** von DEV-4
 | Person → andere Organisation | B06 überträgt P06 an B. | B06 kann weiter lesen, verliert Bearbeiten und Löschen. B05 prüft in B. |
 | Organisation → Person | B04 überträgt OA an B02. | B02 gewinnt Zugriff, B03 verliert ihn trotz Mitgliedschaft in A. |
 | Organisation → Organisation | B05 überträgt in A eine Kopie von OA an B. | B05 verliert in A den Zugriff und erhält ihn in B zurück. |
-| Sammelübertragung | B04 wählt zwei Kopien über mehrere Seiten aus und lässt eine dritte abgewählt. Ziel ist A. | B03 prüft beide neuen Zuordnungen. B04 bestätigt den unveränderten dritten Inhaber und jedes Einzelergebnis. |
+| Sammelübertragung | B04 wählt zwei Kopien von OB über mehrere Seiten aus und lässt eine dritte abgewählt. Vor der Bestätigung prüfen, dass A als aktive Organisation derselben Instanz ein zulässiges [Transferziel](../reference/content-ownership-transfer.md) ist. Fehlt A in der Zielauswahl, den Fall als blockiert melden. | B03 prüft beide neuen Zuordnungen zu A. B04 bestätigt den unveränderten dritten Inhaber und jedes Einzelergebnis. |
 
 Bei jedem erfolgreichen Transfer müssen Datensatz-ID und fachliche Inhalte erhalten bleiben. Inhaberanzeige, Liste und Detailzugriff bei Quelle und Ziel erneut prüfen. Bei Abbruch oder Ablehnung muss der ursprüngliche Inhaber bestehen bleiben. Normales Speichern darf keinen Transfer auslösen.
 

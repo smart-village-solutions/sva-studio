@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { Button, StudioDetailPageTemplate } from '@sva/studio-ui-react';
+import { Button, StudioDetailCard, StudioDetailPageTemplate } from '@sva/studio-ui-react';
 import { VoucherFormSections } from './vouchers.form.js';
 import { VoucherHistory } from './vouchers.history.js';
 import {
@@ -99,6 +99,15 @@ export function VoucherEditor(props: VoucherEditorProps) {
         <p role="status">{state.t('messages.loading')}</p>
       ) : (
         <>
+          {state.id && state.record && (
+            <StudioDetailCard title={state.t('sections.owner')}>
+              <p className="text-sm text-muted-foreground">
+                {state.record.pointOfInterest?.name?.trim()
+                  ? state.t('help.owner', { name: state.record.pointOfInterest.name })
+                  : state.t('help.missingOwnerLocation')}
+              </p>
+            </StudioDetailCard>
+          )}
           <VoucherEditorUsage state={state} actions={actions} />
           {state.record && <VoucherHistory id={state.record.id} />}
           {showForm && <VoucherEditorForm state={state} actions={actions} disabled={disabled} />}

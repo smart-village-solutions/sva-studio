@@ -41,6 +41,7 @@ export const voucherTranslationsEn = {
     intro: 'Describe the benefit, choose its location and set redemption limits.',
   },
   sections: {
+    owner: 'Owner',
     basics: 'Basic information',
     location: 'Redemption location',
     discount: 'Benefit',
@@ -96,6 +97,10 @@ export const voucherTranslationsEn = {
     visible: 'Visible',
   },
   help: {
+    owner:
+      'You cannot change the owner here. Transfer the redemption location “{{name}}” to change the owner of all its vouchers.',
+    missingOwnerLocation:
+      'You cannot change the owner here. Check the redemption location assigned to this voucher.',
     categories: 'If needed, select one or more existing categories.',
     quotaSummary: '{{maximum}} redemptions in total · {{period}}.',
     personAboveTotal:

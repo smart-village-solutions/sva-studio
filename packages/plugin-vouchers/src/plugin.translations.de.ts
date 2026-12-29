@@ -42,6 +42,7 @@ export const voucherTranslationsDe = {
       'Beschreiben Sie den Vorteil, wählen Sie den Einlöseort und legen Sie die mögliche Nutzung fest.',
   },
   sections: {
+    owner: 'Inhaber',
     basics: 'Grunddaten',
     location: 'Einlöseort',
     discount: 'Vorteil',
@@ -97,6 +98,10 @@ export const voucherTranslationsDe = {
     visible: 'Sichtbar',
   },
   help: {
+    owner:
+      'Sie können den Inhaber hier nicht ändern. Übertragen Sie den Einlöseort „{{name}}“, um den Inhaber aller zugehörigen Gutscheine zu ändern.',
+    missingOwnerLocation:
+      'Sie können den Inhaber hier nicht ändern. Prüfen Sie die Zuordnung zum Einlöseort.',
     categories: 'Wählen Sie bei Bedarf eine oder mehrere bestehende Kategorien aus.',
     quotaSummary: 'Insgesamt {{maximum}} Einlösungen · {{period}}.',
     personAboveTotal:

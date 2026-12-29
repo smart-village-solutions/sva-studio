@@ -204,6 +204,23 @@ describe('voucher editor', () => {
       categories: [{ name: 'Bestandskategorie' }, { name: 'Freizeit' }],
     });
   });
+  it('explains ownership at the assigned location before the voucher fields', async () => {
+    await edit();
+    const hint = screen.getByText(labels.help.owner.replace('{{name}}', 'Ort'));
+    expect(
+      hint.compareDocumentPosition(screen.getByLabelText(labels.fields.title)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+  it('asks for a location check when the voucher has no linked place', async () => {
+    state.get.mockResolvedValueOnce({
+      data: { ...record, pointOfInterest: null },
+      meta: { access: { 'vouchers.read': true } },
+      fetchedAt: '2026-10-24T12:00:00Z',
+    });
+    render(<VoucherEditor id="2" />);
+    expect(await screen.findByText(labels.help.missingOwnerLocation)).toBeDefined();
+  });
   it('links back to the canonical voucher content list', async () => {
     await edit();
     expect(screen.getByRole('link', { name: labels.actions.back }).getAttribute('href')).toBe(

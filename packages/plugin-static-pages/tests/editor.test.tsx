@@ -33,6 +33,7 @@ const fixture = vi.hoisted(() => {
     refetch: vi.fn(),
     queryState: 'ready',
     queryError: false,
+    pathname: '/admin/static-pages',
     locationState: {} as Record<string, unknown>,
     canCreate: false,
     canRead: false,
@@ -46,7 +47,7 @@ vi.mock('@tanstack/react-router', () => ({
     to,
     params,
     search,
-    state: _state,
+    state,
     ...props
   }: ComponentProps<'a'> & {
     to: string;
@@ -66,7 +67,14 @@ vi.mock('@tanstack/react-router', () => ({
     }
     const query = paramsString.toString();
     return (
-      <a {...props} href={to.replace('$id', params?.id ?? '') + (query ? '?' + query : '')}>
+      <a
+        {...props}
+        href={to.replace('$id', params?.id ?? '') + (query ? '?' + query : '')}
+        onClick={(event) => {
+          event.preventDefault();
+          if (typeof state === 'function') fixture.locationState = state(fixture.locationState);
+        }}
+      >
         {children}
       </a>
     );
@@ -79,7 +87,7 @@ vi.mock('@tanstack/react-router', () => ({
     }) => unknown;
   }) => {
     const location = {
-      pathname: '/admin/static-pages',
+      pathname: fixture.pathname,
       state: fixture.locationState,
       search: fixture.search,
     };
@@ -215,6 +223,7 @@ afterEach(() => {
   fixture.refetch.mockClear();
   fixture.queryState = 'ready';
   fixture.queryError = false;
+  fixture.pathname = '/admin/static-pages';
   fixture.locationState = {};
   fixture.canCreate = false;
   fixture.canRead = false;
@@ -574,13 +583,48 @@ it('renders the host page and opens the next page through the URL', () => {
   expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
 });
 
+it.each(['/admin/content', '/admin/static-pages'])('keeps the variant origin for %s', (pathname) => {
+  fixture.pathname = pathname;
+  fixture.search = { q: 'mit', pageSize: 10, ...(pathname === '/admin/content' ? { type: 'static-pages.page' } : {}) };
+  fixture.locationState = { contentListReturn: { rowId: 'stale', search: {} } };
+  render(<StaticPagesList contentList={listData()} />);
+  const [link] = screen.getAllByRole('link', { name: 'mitmachen' });
+  if (!link) throw new Error('Missing variant link');
+  fireEvent.click(link);
+  expect(fixture.locationState.staticPagesReturnFocus).toBe('11');
+  expect(fixture.locationState.contentListReturn).toEqual(
+    pathname === '/admin/content' ? { rowId: '11', search: fixture.search } : undefined
+  );
+});
+
+it('returns from a static page to the originating content list with its search parameters', () => {
+  fixture.locationState = {
+    contentListReturn: {
+      rowId: '12',
+      search: { type: 'static-pages.page', page: 2, pageSize: 50, sortDirection: 'desc' },
+    },
+  };
+  render(<StaticPagesDetail />);
+
+  const back = screen.getByRole<HTMLAnchorElement>('link', { name: 'static-pages.actions.back' });
+  const destination = new URL(back.href);
+  expect(destination.pathname).toBe('/admin/content');
+  expect(Object.fromEntries(destination.searchParams)).toEqual({
+    type: 'static-pages.page',
+    page: '2',
+    pageSize: '50',
+    sortDirection: 'desc',
+  });
+});
+
 it('returns focus to the visible matching variant link when returning to the list', async () => {
   fixture.locationState = { staticPagesReturnFocus: '11' };
   const rect = new DOMRect();
   vi.spyOn(HTMLAnchorElement.prototype, 'getClientRects').mockReturnValue(
     Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) })
   );
-  render(<StaticPagesList contentList={listData()} />);
+  render(<main id="main-content" tabIndex={-1}><StaticPagesList contentList={listData()} /></main>);
+  screen.getByRole('main').focus();
   const link = screen
     .getAllByRole('link', { name: 'mitmachen' })
     .find((row) => row.getAttribute('href') === '/admin/static-pages/11');

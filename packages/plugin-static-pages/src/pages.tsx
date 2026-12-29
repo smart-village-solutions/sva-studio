@@ -48,7 +48,8 @@ function useReturnFocus(ready: boolean) {
     let frame = requestAnimationFrame(() => {
       // The responsive table measures its width before choosing a visible row.
       frame = requestAnimationFrame(() => {
-        if (document.activeElement && document.activeElement !== document.body) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.getElementById('main-content')) return;
         const links = tableRegion.current?.querySelectorAll<HTMLAnchorElement>(
           'a[data-static-pages-row]'
         );

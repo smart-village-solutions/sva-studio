@@ -1,5 +1,5 @@
 import { staticPagesPagination } from './descriptor.js';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, type HistoryState } from '@tanstack/react-router';
 import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
 import {
   Badge,
@@ -29,10 +29,20 @@ export type ListSearch = {
 };
 type ListVariant = Omit<Variant, 'version'> & { version: string | null | undefined; latest?: boolean };
 
+function variantReturnState(rowId: string, search?: Record<string, unknown>) {
+  return (previous: HistoryState) => ({
+    ...previous,
+    staticPagesReturnFocus: rowId,
+    contentListReturn: search ? { search, rowId } : undefined,
+  });
+}
+
 function variantColumns({
+  originSearch,
   search,
   pt,
 }: {
+  originSearch?: Record<string, unknown>;
   search: ListSearch;
   pt: Translator;
 }): StudioColumnDef<ListVariant>[] {
@@ -46,7 +56,7 @@ function variantColumns({
             to={detailPath}
             params={{ id: item.id }}
             search={search}
-            state={(previous) => ({ ...previous, staticPagesReturnFocus: item.id })}
+            state={variantReturnState(item.id, originSearch)}
             data-static-pages-row={item.id}
           >
             {item.name}
@@ -99,10 +109,12 @@ export function VariantTable({
   emptyState: ReactNode;
   pt: Translator;
 }) {
+  const { pathname, search: rawSearch } = useLocation();
+  const originSearch = pathname === '/admin/content' ? rawSearch : undefined;
   return (
     <StudioDataTable
       ariaLabel={pt('navigation.title')}
-      columns={variantColumns({ search, pt })}
+      columns={variantColumns({ search, pt, originSearch })}
       data={items}
       getRowId={(item) => item.id}
       sorting={{ mode: 'disabled' }}
@@ -119,7 +131,7 @@ export function VariantTable({
             to={detailPath}
             params={{ id: item.id }}
             search={search}
-            state={(previous) => ({ ...previous, staticPagesReturnFocus: item.id })}
+            state={variantReturnState(item.id, originSearch)}
           >
             {pt('actions.open')}
           </Link>

@@ -1,7 +1,8 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { fetchIamContentHistory, usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  readStudioContentListReturn,
   StudioDestructiveActionDialog,
   StudioContentHistory,
   StudioDetailCard,
@@ -50,6 +51,7 @@ function usePageDeletion(
   { go, invalidate }: ReturnType<typeof useDetailActions>
 ) {
   const navigate = useNavigate();
+  const origin = readStudioContentListReturn(useLocation().state);
   const [deletePendingMetadata, setDeletePendingMetadata] = useState(false);
   const onDeleted = (id: string, reconciliationRequired?: boolean) => {
     void invalidate(['static-pages'], false);
@@ -61,8 +63,8 @@ function usePageDeletion(
     if (next) go(next.id, reconciliationRequired);
     else
       void navigate({
-        to: base,
-        search: true,
+        to: origin ? '/admin/content' : base,
+        search: origin?.search ?? true,
         ignoreBlocker: true,
         state: (previous) => ({ ...previous, staticPageReconciliation: reconciliationRequired }),
       });

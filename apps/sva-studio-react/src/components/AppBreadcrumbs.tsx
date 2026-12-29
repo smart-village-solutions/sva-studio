@@ -20,15 +20,16 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
       <ol className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
-          const returnsToStaticPages = item.href === '/admin/static-pages';
-          const contentListReturn = item.href === '/admin/content' ? origin : undefined;
+          const href = item.href === '/admin/static-pages' && origin ? '/admin/content' : item.href;
+          const returnsToStaticPages = href === '/admin/static-pages';
+          const contentListReturn = href === '/admin/content' ? origin : undefined;
 
           return (
             <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-2">
               {index > 0 ? <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
-              {item.href && !isLast ? (
+              {href && !isLast ? (
                 <Link
-                  to={item.href}
+                  to={href}
                   search={
                     item.href === '/modules'
                       ? normalizePackageSearch(location.search ?? {})

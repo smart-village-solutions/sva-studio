@@ -307,17 +307,33 @@ WITH observed AS (
 ), changes AS MATERIALIZED (
   SELECT *, gen_random_uuid() AS history_id,
     previous IS NOT NULL AND previous <> provider AS external_change
-  FROM confirmed
+  FROM confirmed x
   WHERE (owner_user_id, owner_organization_id, organization_id)
     IS DISTINCT FROM (next_user, next_org, next_org)
-    OR (previous IS DISTINCT FROM provider AND next_user IS NULL AND next_org IS NULL)
+    OR (previous IS NULL AND next_user IS NULL AND next_org IS NULL)
+    OR (previous <> provider AND provider IS DISTINCT FROM (
+      -- A completed Studio transfer already recorded the change. Older transfers
+      -- cannot explain a return to the same provider after a later observation.
+      SELECT j.observed_data_provider_id
+      FROM iam.content_history h
+      LEFT JOIN iam.mainserver_mutation_journal j ON j.instance_id = h.instance_id
+        AND j.operation_external_id = h.mutation_ref AND j.action_id = 'content.transferOwnership'
+        AND j.provider_outcome = 'succeeded' AND j.reconciliation_status = 'complete'
+      WHERE h.instance_id = $1 AND h.content_id = x.content_id
+        AND (h.origin = 'mainserver' OR j.id IS NOT NULL)
+      ORDER BY h.created_at DESC, h.id DESC LIMIT 1
+    ))
 ), history AS (
   INSERT INTO iam.content_history
     (id, instance_id, content_id, actor_display_name, action, changed_fields, previous_status,
      next_status, summary, snapshot_json, origin, coverage, created_at)
   SELECT history_id, $1, content_id, 'Mainserver', 'updated',
-    ARRAY['ownerUserId','ownerOrganizationId','organizationId'] ||
-      CASE WHEN previous IS DISTINCT FROM provider THEN ARRAY['sourceDataProviderId'] ELSE ARRAY[]::text[] END,
+    array_remove(ARRAY[
+      CASE WHEN owner_user_id IS DISTINCT FROM next_user THEN 'ownerUserId' END,
+      CASE WHEN owner_organization_id IS DISTINCT FROM next_org THEN 'ownerOrganizationId' END,
+      CASE WHEN organization_id IS DISTINCT FROM next_org THEN 'organizationId' END,
+      CASE WHEN previous IS DISTINCT FROM provider THEN 'sourceDataProviderId' END
+    ], NULL),
     status, status,
     CASE WHEN external_change THEN 'Externe Änderung des Inhabers' ELSE 'Abgleich des Inhabers' END,
     payload_json, 'mainserver', 'ownership_observation', statement_timestamp()

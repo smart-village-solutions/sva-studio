@@ -306,6 +306,49 @@ it('reconciles verified owners once and rolls back an audit failure', async () =
         )
       ).rows[0].total
     ).toBe(1);
+
+    // New credentials can identify a different provider for the very same organization.
+    await client.query(
+      "UPDATE pg_temp.mainserver_data_provider_bindings SET data_provider_id = '3' WHERE data_provider_id = '2'"
+    );
+    await observe('3', 6);
+    await observe('3', 6);
+    expect((await owner()).owner_organization_id).toBe(organizationId);
+    const providerChanges = async () =>
+      (
+        await client.query(`
+      SELECT h.changed_fields, h.summary, a.payload->>'previous_provider' AS previous
+      FROM pg_temp.content_history h JOIN pg_temp.activity_logs a ON a.payload->>'history_id' = h.id::text
+      WHERE a.event_type = 'iam.content.external_owner_changed' AND a.payload->>'provider' = '3'
+    `)
+      ).rows;
+    expect(await providerChanges()).toEqual([
+      {
+        changed_fields: ['sourceDataProviderId'],
+        summary: 'Externe Änderung des Inhabers',
+        previous: '2',
+      },
+    ]);
+
+    // The Studio transfer already has a history entry when its provider is read back.
+    await client.query(`
+      UPDATE pg_temp.mainserver_mutation_journal SET provider_outcome='succeeded',
+        reconciliation_status='complete', observed_data_provider_id='1';
+      UPDATE pg_temp.contents SET owner_user_id='${userId}', owner_organization_id=NULL, organization_id=NULL;
+      INSERT INTO pg_temp.content_history
+        (id, instance_id, content_id, actor_display_name, action, summary, snapshot_json, mutation_ref, created_at)
+      SELECT gen_random_uuid(), instance_id, id, 'Editor', 'updated', 'Inhaber übertragen', '{}', 'transfer',
+        statement_timestamp() FROM pg_temp.contents;
+    `);
+    const countHistory = async () =>
+      (await client.query('SELECT count(*) FROM pg_temp.content_history')).rows;
+    const before = await countHistory();
+    await observe('1', 7);
+    expect(await countHistory()).toEqual(before);
+    expect(
+      (await client.query('SELECT confirmed_provider_id FROM pg_temp.external_content_references'))
+        .rows
+    ).toEqual([{ confirmed_provider_id: '1' }]);
   } finally {
     await client.query('ROLLBACK');
     client.release();

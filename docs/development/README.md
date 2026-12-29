@@ -82,6 +82,7 @@ Ein Beispiel für einen aufgabenbezogenen Pattern-Katalog sind die [Carbon Desig
 - [Studio-Form-Migrationsinventur](./studio-form-migrationsinventur.md)
 - [Studio-Foundations-Governance](./studio-foundations-governance.md)
 - [Browser-Testgrundlage für Studio-Instanzen](./studio-instanz-browser-testgrundlage.md)
+- [Browserabnahme für Inhalte – Testkonten, Rollen und Agentenaufträge](./inhalte-browserabnahme.md)
 - [Standard für Studio-Listen](./studio-list-page-standard.md)
 - [Inventar der Speicheraktionen](./studio-save-action-inventory.md)
 - [Feedback für Studio-Speicheraktionen](./studio-save-feedback.md)

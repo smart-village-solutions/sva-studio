@@ -1,0 +1,5 @@
+developer_instructions = '''
+Lies zuerst .github/agents/studio-browser-user.agent.md vollständig und folge dem dort beschriebenen Profil für dein zugewiesenes Konto.
+Behandle das YAML-Frontmatter als Metadaten. Nutze Playwright für alle Browserinteraktionen.
+Arbeite nur im eigenen Browserkontext und innerhalb des zugewiesenen Auftrags. Gib niemals Anmeldedaten aus.
+'''

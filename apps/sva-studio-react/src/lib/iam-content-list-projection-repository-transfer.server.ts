@@ -149,6 +149,14 @@ export const reconcileProjectionOwnerCopies = async (
   ]);
 };
 
+const matchesProjectionTarget = (
+  row: MainserverProjectionRowInput,
+  target: ContentProjectionSyncTarget
+) =>
+  row.instanceId === target.instanceId &&
+  row.sourceEntityType === target.contentType &&
+  row.contentType === target.contentType;
+
 // Called under the projection type lock, before an upsert can replace newer evidence.
 // Never wait for a Studio transfer here: its follow-up needs the same projection lock.
 export const reconcileExternalOwners = async (
@@ -156,7 +164,7 @@ export const reconcileExternalOwners = async (
   target: ContentProjectionSyncTarget,
   rows: readonly MainserverProjectionRowInput[]
 ): Promise<{ accepted: readonly MainserverProjectionRowInput[]; invalidate: boolean }> => {
-  const { instanceId, contentType } = target;
+  const { contentType } = target;
   if (
     target.mutationRef ||
     target.ownershipPrincipal ||
@@ -170,20 +178,14 @@ export const reconcileExternalOwners = async (
   >();
   const blocked = new Set<string>();
   for (const row of rows) {
-    if (
-      row.instanceId !== instanceId ||
-      row.sourceEntityType !== contentType ||
-      row.contentType !== contentType
-    )
-      throw new Error('projection_identity_mismatch');
+    if (!matchesProjectionTarget(row, target)) throw new Error('projection_identity_mismatch');
     const provider = row.sourceDataProviderId?.trim();
     if (row.authorizationMode !== 'exact' || !provider || !row.credentialFingerprint) continue;
+    // The epoch fallback is readable list data, never a source version for ownership.
+    if (!(Date.parse(row.updatedAt) > 0)) continue;
     const entity = row.sourceEntityId;
     const previous = observations.get(entity);
-    if (
-      !(Date.parse(row.updatedAt) > 0) ||
-      (previous && (previous.provider !== provider || previous.version !== row.updatedAt))
-    ) {
+    if (previous && (previous.provider !== provider || previous.version !== row.updatedAt)) {
       blocked.add(entity);
       continue;
     }
@@ -202,7 +204,12 @@ export const reconcileExternalOwners = async (
   const byEntity = new Map(outcomes.map((outcome) => [outcome.entity, outcome]));
   return {
     accepted: rows
-      .filter((row) => !blocked.has(row.sourceEntityId))
+      .filter((row) => {
+        const observed = observations.get(row.sourceEntityId);
+        return (
+          !blocked.has(row.sourceEntityId) && (!observed || observed.version === row.updatedAt)
+        );
+      })
       .map((row) => {
         const current = byEntity.get(row.sourceEntityId);
         if (!current) return row;

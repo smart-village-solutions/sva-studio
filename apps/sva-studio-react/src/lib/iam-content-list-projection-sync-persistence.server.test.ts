@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   ctx,
@@ -469,4 +469,58 @@ describe('content list projection sync and persistence', () => {
     expect(state.listSvaMainserverEvents).not.toHaveBeenCalled();
     expect(state.listSvaMainserverPoi).not.toHaveBeenCalled();
   });
+});
+
+it('keeps undated list items without treating the epoch fallback as ownership evidence', async () => {
+  const { reconcileExternalOwners } =
+    await import('./iam-content-list-projection-repository-transfer.server.js');
+  const target = {
+    instanceId: 'test',
+    contentType: 'news.article',
+    keycloakSubject: 'reader',
+  } as const;
+  const row = {
+    ...target,
+    id: '1',
+    sourceEntityId: '1',
+    sourceEntityType: target.contentType,
+    title: 'Undated',
+    createdAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+    createdBy: 'mainserver',
+    updatedBy: 'mainserver',
+    authorDisplayMode: 'organization',
+    author: 'News',
+    payload: {},
+    status: 'published',
+    validationState: 'valid',
+    historyRef: 'initial',
+    authorizationMode: 'exact',
+    credentialFingerprint: 'a'.repeat(64),
+    sourceDataProviderId: '1',
+  } as const;
+  const query = vi.fn(async () => ({ rowCount: 0, rows: [] }));
+  expect(await reconcileExternalOwners({ query }, target, [row])).toEqual({
+    accepted: [row],
+    invalidate: false,
+  });
+  expect(query).not.toHaveBeenCalled();
+
+  const dated = { ...row, updatedAt: '2026-12-29T11:00:00Z', sourceDataProviderId: '2' };
+  for (const rows of [
+    [row, dated],
+    [dated, row],
+  ]) {
+    expect(await reconcileExternalOwners({ query }, target, rows)).toEqual({
+      accepted: [dated],
+      invalidate: false,
+    });
+  }
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(
+    await reconcileExternalOwners({ query }, target, [
+      dated,
+      { ...dated, sourceDataProviderId: '3' },
+    ])
+  ).toEqual({ accepted: [], invalidate: true });
 });

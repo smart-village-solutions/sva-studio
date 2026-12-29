@@ -1,6 +1,11 @@
 import { Link, useLocation } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { Button, RichTextHtmlEditor, StudioPersistentActionResult } from '@sva/studio-ui-react';
+import {
+  Button,
+  RichTextHtmlEditor,
+  StudioPersistentActionResult,
+  readStudioContentListReturn,
+} from '@sva/studio-ui-react';
 import type { Ref } from 'react';
 import type { Translator } from './static-pages-api.js';
 
@@ -62,7 +67,7 @@ export function Editor({
   );
 }
 
-export const Back = ({
+export function Back({
   pt,
   cancel = false,
   focusRef,
@@ -70,13 +75,21 @@ export const Back = ({
   pt: Translator;
   cancel?: boolean;
   focusRef?: Ref<HTMLAnchorElement>;
-}) => (
-  <Button asChild variant="secondary">
-    <Link ref={focusRef} to={base} search={true} state={(previous) => previous}>
-      {pt(cancel ? 'actions.cancel' : 'actions.back')}
-    </Link>
-  </Button>
-);
+}) {
+  const origin = useLocation({ select: (location) => readStudioContentListReturn(location.state) });
+  return (
+    <Button asChild variant="secondary">
+      <Link
+        ref={focusRef}
+        to={origin ? '/admin/content' : base}
+        search={origin?.search ?? true}
+        state={(previous) => previous}
+      >
+        {pt(cancel ? 'actions.cancel' : 'actions.back')}
+      </Link>
+    </Button>
+  );
+}
 
 export const publishLabels = (pt: Translator, action: 'update' | 'publish') => ({
   idle: pt(`actions.${action}`),

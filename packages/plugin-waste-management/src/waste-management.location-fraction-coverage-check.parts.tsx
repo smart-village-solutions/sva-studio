@@ -189,11 +189,13 @@ const CoverageLocalities = ({
         {localities.map(({ id, label, activeCount, missingCount, incompleteCount }) => {
           const assignedCount = activeCount - missingCount - incompleteCount;
           const status =
-            missingCount === activeCount
-              ? 'localityMissing'
-              : assignedCount === activeCount
-                ? 'localityComplete'
-                : 'localityPartial';
+            activeCount === 0
+              ? 'localityNoActiveLocations'
+              : missingCount === activeCount
+                ? 'localityMissing'
+                : assignedCount === activeCount
+                  ? 'localityComplete'
+                  : 'localityPartial';
           return (
             <li key={id} className="flex flex-wrap gap-x-3 px-3 py-2">
               <span className="font-medium">{label}</span>

@@ -397,7 +397,9 @@ describe('WasteLocationFractionCoverageCheck', () => {
       localities.getByText(`${prefix}.localityComplete:{"assigned":1,"total":1}`)
     ).toBeTruthy();
     expect(localities.getByText(`${prefix}.localityPartial:{"assigned":0,"total":2}`)).toBeTruthy();
-    expect(localities.getByText(`${prefix}.localityMissing:{"assigned":0,"total":0}`)).toBeTruthy();
+    expect(
+      localities.getByText(`${prefix}.localityNoActiveLocations:{"assigned":0,"total":0}`)
+    ).toBeTruthy();
     const table = within(
       screen.getByRole('table', { name: 'masterData.collectionLocations.title' })
     );

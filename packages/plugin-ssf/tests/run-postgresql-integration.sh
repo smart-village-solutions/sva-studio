@@ -7,7 +7,7 @@ container_name="ssf-plugin-postgresql-test-$$"
 postgres_password="ssf-postgres-test"
 
 cleanup() {
-  docker rm -f "${container_name}" >/dev/null 2>&1 || true
+  docker rm -f -v "${container_name}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 

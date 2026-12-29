@@ -1,0 +1,10 @@
+{
+  "prNumber": 2634,
+  "body": "Studio zeigt externe Inhaber auch ohne zugeordnetes Studio-Konto an. Nach Prüfung einer Person können Sie einen inaktiven Zugang ohne Einladung vorbereiten.",
+  "plugins": {
+    "vouchers": {
+      "version": "0.0.7",
+      "body": "Im Gutschein können Sie den zugehörigen Einlöseort direkt öffnen. Wenn Sie den Ort übertragen, wechseln alle zugehörigen Gutscheine den Inhaber."
+    }
+  }
+}

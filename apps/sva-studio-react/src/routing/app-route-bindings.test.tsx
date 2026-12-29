@@ -161,9 +161,10 @@ vi.mock('../i18n', () => ({
   mergeI18nResources: vi.fn(),
   resetMergedI18nResources: vi.fn(),
   resetTranslatorCache: vi.fn(),
-  t: (key: string) =>
+  t: (key: string, values?: { name?: string }) =>
     (
       ({
+        'content.ownership.externalOwner': values?.name + ' (extern)',
         'interfaces.messages.loading': 'Interfaces loading fallback',
         'shell.sidebar.sections.dataManagement': 'Data management',
         'shell.sidebar.media': 'Media',
@@ -2060,7 +2061,7 @@ describe('appRouteBindings', () => {
       'false'
     );
     expect(screen.getByTestId('content-ownership-panel').textContent).toBe(
-      'Nicht zugeordneter DataProvider'
+      'Nicht zugeordneter DataProvider (extern)'
     );
   });
 

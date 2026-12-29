@@ -1,3 +1,4 @@
+import { readMainserverDetailObservation } from './mutation-principal-resource-access.js';
 import { parseContentBlocks } from './news-route-blocks.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -241,12 +242,27 @@ describe('dispatchSvaMainserverNewsRequest', () => {
             }
       );
 
-      const response = await dispatchSvaMainserverNewsRequest(
-        createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
-          ...(principal ? { headers: { 'X-SVA-Acting-Principal-Type': principal } } : {}),
-        })
+      const request = createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
+        ...(principal ? { headers: { 'X-SVA-Acting-Principal-Type': principal } } : {}),
+      });
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        dataProvider: { id: 'dp-org-1', name: 'Redaktion' },
+        updatedAt: '2026-12-01T10:00:00Z',
+      });
+      const response = await dispatchSvaMainserverNewsRequest(request);
+      expect(readMainserverDetailObservation(request)).toEqual(
+        status === 200
+          ? {
+              instanceId: ctx.user.instanceId,
+              id: 'news-1',
+              providerId: 'dp-org-1',
+              providerName: 'Redaktion',
+              type: 'news.article',
+              updatedAt: '2026-12-01T10:00:00Z',
+            }
+          : undefined
       );
-
       expect(response?.status).toBe(status);
       expect(
         state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType)

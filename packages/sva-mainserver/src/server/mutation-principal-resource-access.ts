@@ -11,6 +11,7 @@ import { errorJson } from './content-route-core.js';
 import {
   MAINSERVER_ACTING_PRINCIPAL_HEADER,
   editorialReadEvidence,
+  recordEditorialRead,
   type EditorialReadEvidence,
 } from './content-route-context.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
@@ -56,6 +57,26 @@ const failurePriority = (status: number) => {
   return 2;
 };
 
+const retainConsistentEvidence = (
+  original: Request,
+  previous: ReadableDetail | undefined,
+  evidence: EditorialReadEvidence
+) => {
+  const current = evidence.resource;
+  if (
+    previous &&
+    (!current ||
+      current.id !== previous.resource.id ||
+      current.type !== previous.resource.type ||
+      current.providerId !== previous.resource.providerId ||
+      current.instanceId !== previous.resource.instanceId)
+  ) {
+    editorialReadEvidence.delete(original);
+    return;
+  }
+  editorialReadEvidence.set(original, evidence);
+};
+
 const readFromEditorialSources = async (
   original: Request,
   sources: readonly ('organization' | 'user' | undefined)[],
@@ -66,11 +87,12 @@ const readFromEditorialSources = async (
   for (const source of sources) {
     const evidence: EditorialReadEvidence = {};
     const request = source ? withEditorialSource(original, source) : original;
-    if (sources.length > 1) editorialReadEvidence.set(request, evidence);
+    editorialReadEvidence.set(request, evidence);
     const response = await read(request).catch((error: unknown) =>
       toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
     );
     if (!response) continue;
+    if (response.ok) retainConsistentEvidence(original, readable, evidence);
     if (response.ok && source) {
       response.headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
       const { resource, credentialProviderId } = evidence;
@@ -98,6 +120,9 @@ export const readMainserverResourceFromEditorialSources = (
     if (!actor || actor instanceof Response) return actor;
     return read(actor);
   });
+
+export const readMainserverDetailObservation = (request: Request) =>
+  editorialReadEvidence.get(request)?.resource;
 
 export const readMainserverEditorialDetail = async (
   request: Request,
@@ -229,16 +254,8 @@ export const resolveMainserverResourceAccess = async (
     })
   );
   const access = Object.fromEntries(decisions);
-  const evidence = editorialReadEvidence.get(input.actor);
-  const providerId = readDataProviderId(input.item);
-  if (
-    evidence &&
-    input.requiredAction &&
-    access[input.requiredAction] &&
-    input.item?.id &&
-    providerId
-  ) {
-    evidence.resource = { type: input.contentType, id: input.item.id, providerId };
+  if (input.requiredAction && access[input.requiredAction]) {
+    recordEditorialRead(input.actor, input.item, input.contentType);
   }
   return access;
 };

@@ -35,6 +35,7 @@ import {
   deleteMainserverProjectionRows,
   deleteTransferredProjectionRowsFromOtherScopes,
   reconcileProjectionOwnerCopies,
+  reconcileExternalOwners,
 } from './iam-content-list-projection-repository-transfer.server.js';
 import {
   buildMainserverProjectionPayloadJson,
@@ -306,9 +307,10 @@ const finalizeProgressiveProjectionRefresh = async (
   await deleteMainserverProjectionRows(
     client,
     input.target,
-    rows.length === 0
+    // A rejected older observation does not mean the newer row was deleted.
+    input.rows.length === 0
       ? { kind: 'all' }
-      : { kind: 'except', retainedEntityIds: rows.map((row) => row.sourceEntityId) },
+      : { kind: 'except', retainedEntityIds: input.rows.map((row) => row.sourceEntityId) },
     input.refreshCredentialSource
   );
   const projectedCount = await countProjectedRowsForScopeWithClient(client, input.target);
@@ -319,16 +321,6 @@ export const persistMainserverProjectionRowsProgressively = async (
   input: ProgressiveProjectionPersistenceInput
 ): Promise<boolean> => {
   const dedupedRows = dedupeProjectionRows(input.rows, input.keycloakSubject);
-  const projectionPayloadJson =
-    dedupedRows.length > 0
-      ? buildMainserverProjectionPayloadJson(
-          dedupedRows,
-          input.actorAccountId,
-          buildProjectionTargetKey(input.target)
-        )
-      : null;
-
-  let rowsPersisted = false;
   let progressPersisted = false;
   let superseded = false;
   await withInstanceScopedDb(input.target.instanceId, async (client) => {
@@ -350,13 +342,21 @@ export const persistMainserverProjectionRowsProgressively = async (
         return;
       }
 
-      if (projectionPayloadJson) {
+      const observation = await reconcileExternalOwners(client, input.target, input.rows);
+      const accepted = dedupeProjectionRows(observation.accepted, input.keycloakSubject);
+      if (accepted.length) {
+        const projectionPayloadJson = buildMainserverProjectionPayloadJson(
+          accepted,
+          input.actorAccountId,
+          buildProjectionTargetKey(input.target)
+        );
         await upsertMainserverProjectionRows(client, input.target, projectionPayloadJson);
-        rowsPersisted = true;
       }
       const availableCount = await countProjectedRowsForScopeWithClient(client, input.target);
       await updateProjectionRefreshProgress(client, input, schemaMode, availableCount);
-      await finalizeProgressiveProjectionRefresh(client, input, dedupedRows);
+      await finalizeProgressiveProjectionRefresh(client, input, accepted);
+      if (observation.invalidate)
+        await invalidateMainserverProjectionSnapshots(client, input.target);
       progressPersisted = true;
     });
   });
@@ -369,7 +369,7 @@ export const persistMainserverProjectionRowsProgressively = async (
     );
     throw projectionRefreshSuperseded();
   }
-  if (rowsPersisted) {
+  if (progressPersisted && dedupedRows.length) {
     await reconcilePersistedMainserverProjectionRows(input.target, dedupedRows);
   }
   return progressPersisted;

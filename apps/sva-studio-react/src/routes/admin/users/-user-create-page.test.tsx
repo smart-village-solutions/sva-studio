@@ -140,6 +140,31 @@ describe('UserCreatePage', () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  it('prepares an inactive external owner only after explicit confirmation', async () => {
+    const createUser = vi.fn(async () => null);
+    useUsersMock.mockReturnValue(createUsersApiState({ createUser }));
+    render(<UserCreatePage />);
+
+    fireEvent.change(screen.getByLabelText('E-Mail'), { target: { value: 'alice@example.org' } });
+    fireEvent.change(screen.getByLabelText('Vorname'), { target: { value: 'Alice' } });
+    fireEvent.change(screen.getByLabelText('Nachname'), { target: { value: 'Example' } });
+
+    fireEvent.click(screen.getByLabelText('Bestätigten externen Inhaber still anlegen'));
+    expect(screen.queryByLabelText('Ziel nach dem Passwortsetzen')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nutzer anlegen' }));
+    await waitFor(() =>
+      expect(createUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmedExternalOwner: true,
+          sendPasswordSetupEmail: false,
+          roleIds: [],
+          groupIds: [],
+          isTechnicalAccount: false,
+        })
+      )
+    );
+  });
+
   it('sends an explicit SSF invitation purpose when selected', async () => {
     const createUser = vi.fn(async () => null);
     useUsersMock.mockReturnValue(createUsersApiState({ createUser }));

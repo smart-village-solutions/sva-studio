@@ -55,9 +55,15 @@ const mutationRoutes = {
 const state = vi.hoisted(() => ({
   loadMainserverMutationJournal: vi.fn(),
   markMediaContentSaveFromMainserverMutation: vi.fn(),
+  readMainserverDetailObservation: vi.fn(),
+  reconcileMainserverDetail: vi.fn(),
   readMainserverMutationFollowUpContext: vi.fn(),
   refreshProjectedContentsForMainserverMutation: vi.fn(),
   loggerWarn: vi.fn(),
+}));
+
+vi.mock('./iam-content-list-projection-repository-transfer.server.js', () => ({
+  reconcileMainserverDetail: state.reconcileMainserverDetail,
 }));
 
 vi.mock('@sva/auth-runtime/server', () => ({
@@ -75,6 +81,7 @@ vi.mock('@sva/sva-mainserver/server', () => ({
   dispatchSvaMainserverConstructionSitesRequest: providerRoutes.constructionSites,
   dispatchSvaMainserverJobsRequest: providerRoutes.jobs,
   dispatchSvaMainserverVouchersRequest: providerRoutes.vouchers,
+  readMainserverDetailObservation: state.readMainserverDetailObservation,
   readMainserverMutationFollowUpContext: state.readMainserverMutationFollowUpContext,
 }));
 
@@ -641,4 +648,31 @@ describe('mainserver projection refresh', () => {
       })
     );
   });
+});
+
+it('schedules a versioned detail observation only after a successful read of the matching type', async () => {
+  const request = new Request('https://studio.test/api/v1/mainserver/news/7');
+  state.readMainserverDetailObservation.mockReturnValue({
+    type: 'news.article',
+    instanceId: 'test',
+    id: '7',
+    providerId: '3',
+    providerName: 'Redaktion',
+    updatedAt: '2026-12-01T10:00:00Z',
+  });
+  state.reconcileMainserverDetail.mockResolvedValue(undefined);
+  await refreshProjectionAfterMainserverMutation(
+    request,
+    new Response(null, { status: 403 }),
+    'news.article'
+  );
+  await refreshProjectionAfterMainserverMutation(request, new Response(), 'events.event-record');
+  expect(state.reconcileMainserverDetail).not.toHaveBeenCalled();
+  await refreshProjectionAfterMainserverMutation(request, new Response(), 'news.article');
+  await vi.waitFor(() =>
+    expect(state.reconcileMainserverDetail).toHaveBeenCalledExactlyOnceWith(
+      { instanceId: 'test', contentType: 'news.article' },
+      { entity: '7', provider: '3', name: 'Redaktion', version: '2026-12-01T10:00:00Z' }
+    )
+  );
 });

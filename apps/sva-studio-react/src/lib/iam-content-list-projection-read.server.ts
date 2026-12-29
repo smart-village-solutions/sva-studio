@@ -8,7 +8,7 @@ import { loadContentOwnerNames, withInstanceScopedDb } from '@sva/auth-runtime/s
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
 import {
-  comparePreferredProjectionRows,
+  selectProjectionRows,
   compareProjectionRows,
   mapProjectionRow,
   sortLanguageOrderedProjectionRows,
@@ -78,11 +78,6 @@ const filterProjectedListRows = (
   });
   return { rows: matches, provisional };
 };
-
-const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
-  row.source_system === 'mainserver'
-    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
-    : row.id;
 
 const buildProjectionReadVisibilitySql = (
   rules: readonly ProjectionReadVisibilityRule[],
@@ -205,7 +200,8 @@ const mapProjectionPageWithOwners = async (
     const ownerDisplayName =
       row.source_system === 'iam' || row.content_type === 'static-pages.page'
         ? names.get(row.id)
-        : row.source_data_provider_name?.trim();
+        : row.source_data_provider_name?.trim() ||
+          (row.external_owner ? row.source_data_provider_id : undefined);
     return ownerDisplayName ? { ...item, ownerDisplayName } : item;
   });
 };
@@ -307,26 +303,35 @@ SELECT
   projection.current_revision_ref,
   projection.last_audit_event_ref,
   projection.source_data_provider_id,
-  projection.source_data_provider_name,
+  coalesce(projection.source_data_provider_name, owner_reference.confirmed_provider_name) AS source_data_provider_name,
+  owner_reference.external_owner,
   projection.credential_source,
   projection.credential_fingerprint,
   projection.authorization_mode,
   projection.source_system,
   projection.source_entity_type,
   projection.source_entity_id,
-  project_reference.content_id AS resolved_content_id
+  owner_reference.content_id AS resolved_content_id
 FROM iam.content_list_projection AS projection
 LEFT JOIN LATERAL (
-  SELECT reference.content_id::text AS content_id
+  SELECT reference.content_id::text AS content_id,
+    CASE WHEN reference.confirmed_provider_id = projection.source_data_provider_id
+      THEN reference.confirmed_provider_name END AS confirmed_provider_name,
+    reference.confirmed_provider_id = projection.source_data_provider_id
+      AND content.id IS NOT NULL AND content.owner_user_id IS NULL
+      AND content.owner_organization_id IS NULL AS external_owner
   FROM iam.external_content_references AS reference
-  WHERE projection.content_type = 'projects.project'
+  LEFT JOIN iam.contents AS content ON content.instance_id = reference.instance_id
+    AND content.id = reference.content_id AND content.content_type = projection.content_type
+  WHERE projection.source_system = 'mainserver'
     AND reference.instance_id = projection.instance_id
     AND reference.source_system = 'mainserver'
-    AND reference.source_entity_type = 'GenericItem'
+    AND reference.source_entity_type = CASE WHEN projection.content_type = 'projects.project'
+      THEN 'GenericItem' ELSE projection.content_type END
     AND reference.source_entity_id = projection.source_entity_id
     AND reference.reconciliation_status = 'bound'
   LIMIT 1
-) AS project_reference ON TRUE
+) AS owner_reference ON TRUE
 LEFT JOIN LATERAL (
   SELECT content.owner_user_id, content.owner_organization_id
   FROM iam.external_content_references AS reference
@@ -348,18 +353,9 @@ WHERE ${conditions.join('\n  AND ')};
         params
       );
 
-      const dedupedRows = new Map<string, ProjectionRow>();
-      for (const row of result.rows) {
-        const deduplicationKey = buildProjectionDeduplicationKey(row);
-        const existingRow = dedupedRows.get(deduplicationKey);
-        if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
-          dedupedRows.set(deduplicationKey, row);
-        }
-      }
+      const selected = selectProjectionRows(result.rows, target);
       const deduplicated =
-        query.type === 'static-pages.page'
-          ? markLatestStaticPageVariants([...dedupedRows.values()])
-          : [...dedupedRows.values()];
+        query.type === 'static-pages.page' ? markLatestStaticPageVariants(selected) : selected;
       const filtered = matchesListPayload
         ? filterProjectedListRows(deduplicated, query, matchesListPayload)
         : { rows: deduplicated, provisional: false };

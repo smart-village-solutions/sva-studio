@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 
-import type { MainserverMutationActor } from './mutation-principal-types.js';
+import type {
+  DataProviderBearingItem,
+  MainserverMutationActor,
+} from './mutation-principal-types.js';
 import { errorJson } from './content-route-core.js';
 
 export type MainserverActingPrincipalType = 'organization' | 'user';
@@ -14,12 +17,39 @@ export const MAINSERVER_OPERATION_ID_HEADER = 'x-sva-operation-id';
 // Private to one automatic GET. The actor and its source request share the same evidence.
 export type EditorialReadEvidence = {
   credentialProviderId?: string;
-  resource?: { type: string; id: string; providerId: string };
+  resource?: {
+    type: string;
+    id: string;
+    providerId: string;
+    providerName?: string;
+    instanceId: string;
+    updatedAt?: string;
+  };
 };
 export const editorialReadEvidence = new WeakMap<
   Request | MainserverMutationActor,
   EditorialReadEvidence
 >();
+
+export const recordEditorialRead = (
+  actor: MainserverMutationActor,
+  item: DataProviderBearingItem | undefined,
+  type: string
+) => {
+  const evidence = editorialReadEvidence.get(actor);
+  const providerId = item?.dataProvider?.id?.trim();
+  if (!evidence || !item?.id || !providerId) return;
+  const providerName = item.dataProvider?.name?.trim();
+  const updatedAt = 'updatedAt' in item ? item.updatedAt : undefined;
+  evidence.resource = {
+    type,
+    id: item.id,
+    providerId,
+    instanceId: actor.instanceId,
+    ...(providerName ? { providerName } : {}),
+    ...(typeof updatedAt === 'string' ? { updatedAt } : {}),
+  };
+};
 
 type MainserverSessionContext = Readonly<{
   activeOrganizationId?: string;

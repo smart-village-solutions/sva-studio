@@ -8,6 +8,7 @@ export const voucherTranslationsDe = {
     empty: 'Keine Gutscheine gefunden.',
   },
   actions: {
+    openLocation: 'Einlöseort „{{name}}“ öffnen',
     removeCategory: 'Kategorie {{name}} entfernen',
     create: 'Gutschein erstellen',
     edit: 'Bearbeiten',
@@ -99,7 +100,7 @@ export const voucherTranslationsDe = {
   },
   help: {
     owner:
-      'Sie können den Inhaber hier nicht ändern. Übertragen Sie den Einlöseort „{{name}}“, um den Inhaber aller zugehörigen Gutscheine zu ändern.',
+      'Sie können den Inhaber hier nicht ändern. Wenn Sie den Einlöseort übertragen, wechseln alle zugehörigen Gutscheine mit ihm den Inhaber.',
     missingOwnerLocation:
       'Sie können den Inhaber hier nicht ändern. Prüfen Sie die Zuordnung zum Einlöseort.',
     categories: 'Wählen Sie bei Bedarf eine oder mehrere bestehende Kategorien aus.',

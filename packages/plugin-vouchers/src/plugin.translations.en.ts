@@ -8,6 +8,7 @@ export const voucherTranslationsEn = {
     empty: 'No vouchers found.',
   },
   actions: {
+    openLocation: 'Open redemption location “{{name}}”',
     removeCategory: 'Remove category {{name}}',
     create: 'Create voucher',
     edit: 'Edit',
@@ -98,7 +99,7 @@ export const voucherTranslationsEn = {
   },
   help: {
     owner:
-      'You cannot change the owner here. Transfer the redemption location “{{name}}” to change the owner of all its vouchers.',
+      'You cannot change the owner here. Transferring the redemption location also transfers all its vouchers.',
     missingOwnerLocation:
       'You cannot change the owner here. Check the redemption location assigned to this voucher.',
     categories: 'If needed, select one or more existing categories.',

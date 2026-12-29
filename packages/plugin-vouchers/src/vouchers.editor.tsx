@@ -75,6 +75,7 @@ function renderVoucherSaveAction(state: VoucherEditorState, disabled: boolean, s
 export function VoucherEditor(props: VoucherEditorProps) {
   const state = useVoucherEditorState(props);
   const actions = useVoucherEditorActions(state);
+  const location = state.record?.pointOfInterest;
   const showForm = !state.id || state.record !== null;
   const disabled =
     state.busy ||
@@ -102,9 +103,20 @@ export function VoucherEditor(props: VoucherEditorProps) {
           {state.id && state.record && (
             <StudioDetailCard title={state.t('sections.owner')}>
               <p className="text-sm text-muted-foreground">
-                {state.record.pointOfInterest?.name?.trim()
-                  ? state.t('help.owner', { name: state.record.pointOfInterest.name })
-                  : state.t('help.missingOwnerLocation')}
+                {location?.id.trim() && location.name.trim() ? (
+                  <>
+                    {state.t('help.owner')}{' '}
+                    <Link
+                      to="/admin/poi/$id"
+                      params={{ id: location.id }}
+                      className="font-medium text-foreground underline underline-offset-4"
+                    >
+                      {state.t('actions.openLocation', { name: location.name })}
+                    </Link>
+                  </>
+                ) : (
+                  state.t('help.missingOwnerLocation')
+                )}
               </p>
             </StudioDetailCard>
           )}

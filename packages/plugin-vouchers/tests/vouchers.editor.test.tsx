@@ -47,12 +47,17 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({
     children,
     to,
+    params,
     search,
   }: {
     children: React.ReactNode;
     to: string;
+    params?: { id: string };
     search?: Record<string, string>;
-  }) => <a href={`${to}${search ? `?${new URLSearchParams(search)}` : ''}`}>{children}</a>,
+  }) => {
+    const path = params ? to.replace('$id', encodeURIComponent(params.id)) : to;
+    return <a href={`${path}${search ? `?${new URLSearchParams(search)}` : ''}`}>{children}</a>;
+  },
 }));
 vi.mock('../src/vouchers.api.js', () => ({
   getVoucher: state.get,
@@ -206,7 +211,11 @@ describe('voucher editor', () => {
   });
   it('explains ownership at the assigned location before the voucher fields', async () => {
     await edit();
-    const hint = screen.getByText(labels.help.owner.replace('{{name}}', 'Ort'));
+    const hint = screen.getByText(labels.help.owner);
+    const link = within(hint).getByRole('link', {
+      name: labels.actions.openLocation.replace('{{name}}', 'Ort'),
+    });
+    expect(link.getAttribute('href')).toBe('/admin/poi/1');
     expect(
       hint.compareDocumentPosition(screen.getByLabelText(labels.fields.title)) &
         Node.DOCUMENT_POSITION_FOLLOWING
@@ -219,7 +228,8 @@ describe('voucher editor', () => {
       fetchedAt: '2026-10-24T12:00:00Z',
     });
     render(<VoucherEditor id="2" />);
-    expect(await screen.findByText(labels.help.missingOwnerLocation)).toBeDefined();
+    const hint = await screen.findByText(labels.help.missingOwnerLocation);
+    expect(within(hint).queryByRole('link')).toBeNull();
   });
   it('links back to the canonical voucher content list', async () => {
     await edit();

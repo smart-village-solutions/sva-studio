@@ -54,53 +54,37 @@ const readStringArrayQueryValue = (
     : [];
 };
 
-const isMainserverCompatibilityVisible = (
-  row: TestProjectionRow,
-  allowsAllMainserverRows: boolean,
-  allowsCredentialCompatibility: boolean
-): boolean =>
-  row.source_system === 'mainserver' &&
-  (allowsAllMainserverRows ||
-    (allowsCredentialCompatibility && row.authorization_mode !== 'exact'));
-
-const hasAllowedOrganizationOwner = (
-  row: TestProjectionRow,
-  allowedOrganizationIds: readonly string[]
-): boolean => {
-  const effectiveOwnerOrganizationId = row.owner_organization_id;
-  return (
-    effectiveOwnerOrganizationId != null &&
-    allowedOrganizationIds.includes(effectiveOwnerOrganizationId)
-  );
-};
-
-const hasAllowedUserOwner = (
-  row: TestProjectionRow,
-  visibilityOwnerUserIds: readonly string[]
-): boolean => row.owner_user_id != null && visibilityOwnerUserIds.includes(row.owner_user_id);
-
-const isProjectionRowVisible = (
-  row: TestProjectionRow,
-  input: Readonly<{
-    allowedOrganizationIds: readonly string[];
-    visibilityOwnerUserIds: readonly string[];
-    allowsCredentialCompatibility: boolean;
-    allowsAllMainserverRows: boolean;
-    requiresVerifiedMainserverOwner: boolean;
-  }>
-): boolean => {
-  return (
-    isMainserverCompatibilityVisible(
-      row,
-      input.allowsAllMainserverRows,
-      input.allowsCredentialCompatibility
-    ) ||
-    ((!input.requiresVerifiedMainserverOwner ||
-      row.source_system !== 'mainserver' ||
-      row.authorization_mode === 'exact') &&
-      (hasAllowedOrganizationOwner(row, input.allowedOrganizationIds) ||
-        hasAllowedUserOwner(row, input.visibilityOwnerUserIds)))
-  );
+// Keep each type's owner parameters inside its own SQL disjunction.
+const filterVisibleProjectionRows = (
+  rows: TestProjectionRow[],
+  text: string,
+  values: readonly unknown[] | undefined
+) => {
+  const clauses = [...text.matchAll(/projection\.content_type = \$(\d+)/g)];
+  if (!clauses.length) {
+    if (/\bAND FALSE\b/.test(text)) return [];
+    if (/owner_(?:organization|user)_id::text\s*=/.test(text)) {
+      throw new Error('Unsupported projection owner predicate without a content type');
+    }
+    return rows;
+  }
+  const predicates = clauses.map((match, index) => {
+    const clause = text.slice(match.index, clauses[index + 1]?.index).split('\n  AND ')[0] ?? '';
+    const type = values?.[Number(match[1]) - 1];
+    const organization = clause.match(/owner_organization_id::text = ANY\(\$(\d+)::text\[\]\)/);
+    const organizations = organization ? readStringArrayQueryValue(values, organization) : [];
+    const user = clause.match(/owner_user_id::text = \$(\d+)/);
+    const account = user ? values?.[Number(user[1]) - 1] : undefined;
+    const exact = clause.includes("projection.authorization_mode = 'exact'");
+    const global = clause.includes('(TRUE)');
+    return (row: TestProjectionRow) =>
+      row.content_type === type &&
+      (global ||
+        ((!exact || row.authorization_mode === 'exact') &&
+          ((row.owner_user_id != null && row.owner_user_id === account) ||
+            (row.owner_organization_id != null && organizations.includes(row.owner_organization_id)))));
+  });
+  return rows.filter((row) => predicates.some((matches) => matches(row)));
 };
 
 const applyProjectionFilters = (
@@ -113,16 +97,6 @@ const applyProjectionFilters = (
     text,
     values
   );
-
-  const contentTypeMatches = [...text.matchAll(/projection\.content_type = \$(\d+)/g)];
-  if (contentTypeMatches.length > 0) {
-    const contentTypes = new Set(
-      contentTypeMatches
-        .map((match) => values?.[Number.parseInt(match[1] ?? '0', 10) - 1])
-        .filter((value): value is string => typeof value === 'string')
-    );
-    rows = rows.filter((row) => contentTypes.has(row.content_type));
-  }
 
   const payloadFilterMatches = text.matchAll(
     /(LOWER\()?BTRIM\(projection\.payload_json ->> \$(\d+)::text\)\)?\s*=\s*\$(\d+)/g
@@ -144,7 +118,6 @@ const applyProjectionFilters = (
         row.payload_json.mainserverCategoryIds.includes(categoryId)
     );
   }
-  const mainserverSourceGuardIndex = text.indexOf("projection.source_system <> 'mainserver'");
   if (text.includes('AS static_ownership')) {
     rows = rows.map((row) => {
       if (row.content_type !== 'static-pages.page') return row;
@@ -157,33 +130,7 @@ const applyProjectionFilters = (
       };
     });
   }
-  const ownerOrgMatches = [
-    ...text.matchAll(/(?:projection|static_ownership)\.owner_organization_id::text = ANY\(\$(\d+)::text\[\]\)/g),
-  ];
-  const allowedOrganizationIds = ownerOrgMatches.flatMap((match) =>
-    readStringArrayQueryValue(values, match)
-  );
-  const visibilityOwnerUserIds = [...text.matchAll(/(?:projection|static_ownership)\.owner_user_id::text = \$(\d+)/g)]
-    .filter((match) => match.index < mainserverSourceGuardIndex || mainserverSourceGuardIndex < 0)
-    .map((match) => values?.[Number.parseInt(match[1] ?? '0', 10) - 1])
-    .filter((value): value is string => typeof value === 'string');
-  const allowsCredentialCompatibility = text.includes(
-    "projection.authorization_mode = 'credential_visible_compatibility'"
-  );
-  const allowsAllMainserverRows = text.includes("(projection.source_system = 'mainserver')");
-  const requiresVerifiedMainserverOwner = text.includes("projection.authorization_mode = 'exact'");
-
-  if (allowedOrganizationIds.length > 0 || visibilityOwnerUserIds.length > 0) {
-    rows = rows.filter((row) =>
-      isProjectionRowVisible(row, {
-        allowedOrganizationIds,
-        visibilityOwnerUserIds,
-        allowsCredentialCompatibility,
-        allowsAllMainserverRows,
-        requiresVerifiedMainserverOwner,
-      })
-    );
-  }
+  rows = filterVisibleProjectionRows(rows, text, values);
 
   const projectionScopeMatches = [
     ...text.matchAll(/projection\.projection_scope_key = ANY\(\$(\d+)::text\[\]\)/g),

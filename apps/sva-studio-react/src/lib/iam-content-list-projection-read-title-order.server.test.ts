@@ -66,6 +66,24 @@ const markProjected = (contentType: string, count: number, isTotalFinal = true) 
   });
 };
 
+const markSourcesProjected = (type: string) => {
+  for (const source of ['user', 'organization']) {
+    const scope = `de-musterhausen::account-1::org-1::${source}::${type}`;
+    fixture.syncStates.set(`${type}::${scope}`, {
+      sync_scope_key: scope,
+      last_started_at: null,
+      last_succeeded_at: new Date().toISOString(),
+      last_failed_at: null,
+      last_error_code: null,
+      last_error_message: null,
+      projected_count: fixture.projectionRows.filter(
+        (item) => item.projection_scope_key === scope && item.instance_id === ctx.user.instanceId
+      ).length,
+      is_total_final: true,
+    });
+  }
+};
+
 const readPermission = (contentType: string) => {
   const [resourceType = contentType] = contentType.split('.');
   return { action: `${resourceType}.read`, resourceType };
@@ -117,6 +135,100 @@ const listTitlePages = async (contentType: string, titles: readonly string[]) =>
 
 describe('content projection title order', () => {
   registerProjectionFixture('shadow');
+
+  it('counts a bound project once by its editor ID before slicing either list', async () => {
+    const type = 'projects.project';
+    const local = { ...localContentRow('project-core', 'Alt'), content_type: type };
+    const external = {
+      ...projectionRow(type, '42', 'Aktuell', 'Studio'),
+      resolved_content_id: local.id,
+      authorization_mode: 'exact' as const,
+      credential_source: 'user' as const,
+    };
+    fixture.projectionRows = [local, external, projectionRow(type, '43', 'Weiter', 'Studio')];
+    markProjected(type, 2);
+    state.resolveEffectivePermissions.mockResolvedValue({
+      ok: true,
+      permissions: [readPermission(type)],
+    });
+    for (const selectedType of [undefined, type]) {
+      fixture.projectionRows.reverse();
+      const query = {
+        visibleTypes: [type],
+        type: selectedType,
+        pageSize: 1,
+        sortBy: 'title',
+        sortDirection: 'asc',
+      } as const;
+      const first = await listProjectedContents(ctx, { ...query, page: 1 });
+      expect(await first.json()).toMatchObject({
+        data: [{ id: local.id, title: 'Aktuell', credentialSource: 'user' }],
+        pagination: { total: 2 },
+      });
+      const second = await listProjectedContents(ctx, { ...query, page: 2 });
+      expect(await second.json()).toMatchObject({
+        data: [{ id: '43', title: 'Weiter' }],
+        pagination: { total: 2 },
+      });
+    }
+  });
+
+  it('paginates the union of per-type scopes without merging equal IDs across types', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'automatic';
+    const news = 'news.article';
+    const events = 'events.event-record';
+    const denied = 'faq.faq';
+    const visibleTypes = [news, events, denied];
+    state.resolveEffectivePermissions.mockResolvedValue({
+      ok: true,
+      permissions: [
+        { ...readPermission(news), accessScope: 'own' },
+        { ...readPermission(events), accessScope: 'organization' },
+      ],
+    });
+    const row = (type: string, id: string, title: string, source: 'user' | 'organization') => ({
+      ...projectionRow(type, id, title, source),
+      projection_scope_key: `de-musterhausen::account-1::org-1::${source}::${type}`,
+      credential_source: source,
+      owner_user_id: id === 'org' ? null : 'account-1',
+      owner_organization_id: id === 'org' ? 'org-1' : null,
+      authorization_mode: 'exact' as const,
+    });
+    fixture.projectionRows = [
+      row(denied, 'shared', 'A', 'user'),
+      row(news, 'shared', 'B', 'user'),
+      row(news, 'shared', 'B', 'organization'),
+      row(news, 'org', 'C', 'organization'),
+      row(events, 'org', 'D', 'organization'),
+      row(events, 'shared', 'E', 'user'),
+      { ...row(events, 'shared', 'F', 'user'), instance_id: 'other-tenant' },
+    ];
+    for (const type of visibleTypes) {
+      markSourcesProjected(type);
+    }
+    const read = async (page: number, type?: string) => {
+      const response = await listProjectedContents(ctx, {
+        visibleTypes,
+        type,
+        page,
+        pageSize: 2,
+        sortBy: 'title',
+        sortDirection: 'asc',
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const ownNews = { contentType: news, id: 'shared', title: 'B' };
+    const orgEvent = { contentType: events, id: 'org', title: 'D' };
+    const ownEvent = { contentType: events, id: 'shared', title: 'E' };
+    expect(await read(1)).toMatchObject({ data: [ownNews, orgEvent], pagination: { total: 3 } });
+    expect(await read(2)).toMatchObject({ data: [ownEvent], pagination: { total: 3 } });
+    expect(await read(1, news)).toMatchObject({ data: [ownNews], pagination: { total: 1 } });
+    expect(await read(1, events)).toMatchObject({
+      data: [orgEvent, ownEvent],
+      pagination: { total: 2 },
+    });
+  });
 
   it.each(
     mainserverContentBindings.map(
@@ -181,21 +293,7 @@ describe('content projection title order', () => {
           ownerUserId: 'account-1',
         });
       }
-      for (const source of ['user', 'organization']) {
-        const scope = `de-musterhausen::account-1::org-1::${source}::${type}`;
-        fixture.syncStates.set(`${type}::${scope}`, {
-          sync_scope_key: scope,
-          last_started_at: null,
-          last_succeeded_at: new Date().toISOString(),
-          last_failed_at: null,
-          last_error_code: null,
-          last_error_message: null,
-          projected_count: fixture.projectionRows.filter(
-            (item) => item.credential_source === source
-          ).length,
-          is_total_final: true,
-        });
-      }
+      markSourcesProjected(type);
       for (const [accessScope, ids] of [
         ['own', ['a']],
         ['organization', ['a', 'b']],
@@ -398,7 +496,7 @@ describe('content projection title order', () => {
       });
       process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
       state.listSvaMainserverProjection.mockImplementation(() => new Promise(() => undefined));
-      const response = await listProjectedContents(ctx, {
+      const query = {
         type,
         page: 2,
         pageSize: 1,
@@ -406,8 +504,8 @@ describe('content projection title order', () => {
         jobFilters: { employmentType: 'Vollzeit', visible: 'true', temporal: 'ongoing' },
         sortBy: 'updatedAt',
         sortDirection: 'desc',
-      });
-
+      } as const;
+      const response = await listProjectedContents(ctx, query);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
         data: [{ id: 'job-2' }],
@@ -415,6 +513,25 @@ describe('content projection title order', () => {
         metadata: { isTotalFinal: false, availableCount: 2 },
       });
       await vi.waitFor(() => expect(state.listSvaMainserverProjection).toHaveBeenCalled());
+      const requests = state.listSvaMainserverProjection.mock.calls.length;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(Date.now() + 27_000);
+        const first = await listProjectedContents(ctx, {
+          ...query,
+          page: 1,
+          sortBy: 'title',
+          sortDirection: 'asc',
+        });
+        expect(await first.json()).toMatchObject({
+          data: [{ id: 'job-1' }],
+          pagination: { page: 1, total: 2 },
+          metadata: { isTotalFinal: false },
+        });
+        expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(requests);
+      } finally {
+        vi.useRealTimers();
+      }
     }
   );
 

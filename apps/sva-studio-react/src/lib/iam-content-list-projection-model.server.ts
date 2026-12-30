@@ -215,13 +215,11 @@ export const UNKNOWN_PROJECTION_TIMESTAMP = '-infinity';
 const knownProjectionTimestamp = (value: string): string | null =>
   value === UNKNOWN_PROJECTION_TIMESTAMP ? null : value;
 
-const projectionItemId = (row: ProjectionRow): string =>
-  row.content_type === 'projects.project' && row.resolved_content_id
-    ? row.resolved_content_id
-    : row.id;
+const boundProjectId = (row: ProjectionRow) =>
+  row.content_type === 'projects.project' ? row.resolved_content_id : undefined;
 
 export const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
-  id: projectionItemId(row),
+  id: boundProjectId(row) ?? row.id,
   instanceId: row.instance_id,
   ...pickPresentProjectionFields(row),
   ...(row.external_owner ? { externalOwner: true } : {}),
@@ -295,6 +293,8 @@ export const comparePreferredProjectionRows = (
   right: ProjectionRow,
   reader: ProjectionReader
 ): number =>
+  // Prefer the authorized Mainserver row over its local core to retain the credential binding.
+  Number(right.source_system === 'mainserver') - Number(left.source_system === 'mainserver') ||
   resolveProjectionScopePriority(right) - resolveProjectionScopePriority(left) ||
   right.updated_at.localeCompare(left.updated_at) ||
   Number(usesOwnerCredentials(right, reader)) - Number(usesOwnerCredentials(left, reader)) ||
@@ -380,30 +380,16 @@ export const sortLanguageOrderedProjectionRows = (
     .map(({ row }) => row);
 };
 
-const buildProjectionDeduplicationKey = (row: ProjectionRow): string => {
-  // A bound FeaturedProject and its local IAM core open the same editor.
-  if (row.content_type === 'projects.project' && (row.source_system === 'iam' || row.resolved_content_id)) {
-    return `projects.project::${projectionItemId(row)}`;
-  }
-  return row.source_system === 'mainserver'
-    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
-    : row.id;
-};
-
-export const selectProjectionRows = (
-  rows: readonly ProjectionRow[],
-  target: ContentProjectionSyncTarget
-) => {
-  const dedupedRows = new Map<string, ProjectionRow>();
+export const selectProjectionRows = (rows: readonly ProjectionRow[], target: ProjectionReader) => {
+  const selected = new Map<string, ProjectionRow>();
   for (const row of rows) {
-    const deduplicationKey = buildProjectionDeduplicationKey(row);
-    const existingRow = dedupedRows.get(deduplicationKey);
-    if (existingRow && existingRow.source_system !== row.source_system) {
-      // Keep the authorized Mainserver row with its credential binding, never merge owner fields.
-      if (row.source_system === 'mainserver') dedupedRows.set(deduplicationKey, row);
-    } else if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
-      dedupedRows.set(deduplicationKey, row);
+    const key = boundProjectId(row) ?? (row.source_system === 'iam'
+      ? row.id
+      : ['mainserver', row.source_entity_type, row.source_entity_id].join('::'));
+    const existing = selected.get(key);
+    if (!existing || comparePreferredProjectionRows(row, existing, target) < 0) {
+      selected.set(key, row);
     }
   }
-  return [...dedupedRows.values()];
+  return [...selected.values()];
 };

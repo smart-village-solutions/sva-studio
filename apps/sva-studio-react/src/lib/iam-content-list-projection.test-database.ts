@@ -61,7 +61,13 @@ const filterVisibleProjectionRows = (
   values: readonly unknown[] | undefined
 ) => {
   const clauses = [...text.matchAll(/projection\.content_type = \$(\d+)/g)];
-  if (!clauses.length) return /\bAND FALSE\b/.test(text) ? [] : rows;
+  if (!clauses.length) {
+    if (/\bAND FALSE\b/.test(text)) return [];
+    if (/owner_(?:organization|user)_id::text\s*=/.test(text)) {
+      throw new Error('Unsupported projection owner predicate without a content type');
+    }
+    return rows;
+  }
   const predicates = clauses.map((match, index) => {
     const clause = text.slice(match.index, clauses[index + 1]?.index).split('\n  AND ')[0] ?? '';
     const type = values?.[Number(match[1]) - 1];

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createProjectionDatabaseQuery } from './iam-content-list-projection.test-database.js';
 
 import {
   registerProjectionFixture,
@@ -422,6 +423,16 @@ describe('content projection authorization and blocking', () => {
       },
       requestId: 'req-1',
     });
+  });
+
+  it('rejects unsupported owner-only SQL instead of returning unfiltered fixture rows', async () => {
+    const query = createProjectionDatabaseQuery();
+    await expect(
+      query(
+        'SELECT * FROM iam.content_list_projection AS projection WHERE projection.owner_user_id::text = $2',
+        ['de-musterhausen', 'account-1']
+      )
+    ).rejects.toThrow('Unsupported projection owner predicate');
   });
 
   it('requires an unbound grant to read own exact rows without an active organization', async () => {

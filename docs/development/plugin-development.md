@@ -701,6 +701,8 @@ Ein Content-Plugin legt in `contentUi.hostContentList` fest, wie sein Inhaltstyp
 - `usePluginListView`: Die Host-Liste zeigt statt ihrer Tabelle die Listenansicht des Plugins (`contentUi.bindings.list`). Ohne diese Bindung lehnt das SDK die Deklaration ab.
 - `dataSource: 'host-projection'` übergibt der Fachansicht die berechtigten Zeilen und Angaben zur Seiteneinteilung als `contentList`. Studio zeigt den Abgleichstatus an. Die Fachansicht rendert ihre Spalten, Filter und Seitennavigation. Die Option setzt `usePluginListView: true` voraus.
 
+Bei gebundenen Projekten verwendet die Host-Liste die lokale Editor-ID für die Zusammenführung vor Zählung und Seiteneinteilung. Liegen sowohl der lokale Kern als auch die berechtigte Mainserver-Zeile vor, liefert die Liste die Mainserver-Zeile mit ihrer eigenen Zugangsinformation. Die Leserechte werden vor dieser Zusammenführung geprüft.
+
 Das SDK prüft die Deklaration beim Registrieren:
 
 - Reservierte Parameter der Host-Liste (`type`, `q`, `status`, `page`, `sort` usw.) sind nicht erlaubt.

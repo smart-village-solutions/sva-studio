@@ -9,7 +9,7 @@ vergeben.
 | Plan | Status |
 | --- | --- |
 | [044 – Sichtbarkeit von Inhalten und Mainserver-Abgleich](./044-content-list-visibility-and-mainserver-refresh.md) | In Umsetzung |
-| [045 – Einheitliche Zugriffsrechte und Datenkonsistenz für Mainserver-Inhalte](./045-mainserver-plugin-content-lists.md) | Bestandsaufnahme begonnen |
+| [045 – Einheitliche Zugriffsrechte und Datenkonsistenz für Mainserver-Inhalte](./045-mainserver-plugin-content-lists.md) | 13 Typen auf Dev verglichen, Projektkorrektur lokal, Abnahme offen |
 
 Die [Shadow-Abnahme](./archive/035-shadow-consolidated-ci-gates.md) und der
 [CI-Cutover](./archive/036-cut-over-and-delete-legacy-ci-orchestration.md)

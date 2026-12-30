@@ -424,7 +424,7 @@ describe('content projection authorization and blocking', () => {
     });
   });
 
-  it('keeps own mainserver rows visible when no active organization is set', async () => {
+  it('requires an unbound grant to read own exact rows without an active organization', async () => {
     fixture.projectionRows = [
       {
         id: 'news-1',
@@ -433,6 +433,7 @@ describe('content projection authorization and blocking', () => {
         organization_id: null,
         owner_subject_id: null,
         owner_user_id: 'account-1',
+        authorization_mode: 'exact',
         owner_organization_id: null,
         content_type: 'news.article',
         title: 'Rathaus',
@@ -463,82 +464,35 @@ describe('content projection authorization and blocking', () => {
       last_error_message: null,
       projected_count: 1,
     });
-    state.listSvaMainserverNews.mockResolvedValue({
-      data: [
+    for (const organizationId of [undefined, 'org-1']) {
+      const permissions = [{
+        action: 'news.read',
+        resourceType: 'news',
+        ...(organizationId ? { organizationId } : {}),
+        accessScope: 'organization' as const,
+      }];
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: 'de-musterhausen', keycloakSubject: 'kc-user-1' },
+        permissions,
+      });
+      state.resolveEffectivePermissions.mockResolvedValue({ ok: true, permissions });
+      const response = await listProjectedContents(
+        { ...ctx, activeOrganizationId: undefined },
         {
-          id: 'news-1',
-          title: 'Rathaus',
-          contentType: 'news.article',
-          payload: {},
-          status: 'published',
-          author: 'Redaktion',
-          createdAt: '2026-06-20T10:00:00.000Z',
-          updatedAt: '2026-06-21T10:00:00.000Z',
-          publishedAt: '2026-06-21T09:00:00.000Z',
-          contentBlocks: [],
-        },
-      ],
-      pagination: { page: 1, pageSize: 100, hasNextPage: false },
-    });
-    state.authorizeContentPrimitiveForUser.mockImplementation(
-      async ({ action }: { action: string }) =>
-        action === 'news.read'
-          ? {
-              ok: true,
-              actor: {
-                instanceId: 'de-musterhausen',
-                keycloakSubject: 'kc-user-1',
-              },
-              permissions: [
-                {
-                  action,
-                  resourceType: 'news',
-                  organizationId: 'org-1',
-                  accessScope: 'organization',
-                },
-              ],
-            }
-          : {
-              ok: false,
-              status: 403,
-              error: 'forbidden',
-              message: 'forbidden',
-            }
-    );
-    state.resolveEffectivePermissions.mockResolvedValue({
-      ok: true,
-      permissions: [
-        {
-          action: 'news.read',
-          resourceType: 'news',
-          organizationId: 'org-1',
-          accessScope: 'organization',
-        },
-      ],
-    });
-
-    const response = await listProjectedContents(
-      {
-        ...ctx,
-        activeOrganizationId: undefined,
-      },
-      {
-        page: 1,
-        pageSize: 25,
-        visibleTypes: ['news.article'],
-        sortBy: 'updatedAt',
-        sortDirection: 'desc',
-      }
-    );
-
-    await expect(response.json()).resolves.toMatchObject({
-      data: expect.arrayContaining([expect.objectContaining({ id: 'news-1' })]),
-      pagination: {
-        page: 1,
-        pageSize: 25,
-        total: 1,
-      },
-    });
+          page: 1,
+          pageSize: 25,
+          visibleTypes: ['news.article'],
+          sortBy: 'updatedAt',
+          sortDirection: 'desc',
+        }
+      );
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        data: organizationId ? [] : [{ id: 'news-1' }],
+        pagination: { total: organizationId ? 0 : 1 },
+      });
+    }
   });
 
   it('does not fail the full list for stale legacy org-less mainserver rows in organization-scoped views', async () => {

@@ -215,11 +215,13 @@ export const UNKNOWN_PROJECTION_TIMESTAMP = '-infinity';
 const knownProjectionTimestamp = (value: string): string | null =>
   value === UNKNOWN_PROJECTION_TIMESTAMP ? null : value;
 
+const projectionItemId = (row: ProjectionRow): string =>
+  row.content_type === 'projects.project' && row.resolved_content_id
+    ? row.resolved_content_id
+    : row.id;
+
 export const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
-  id:
-    row.content_type === 'projects.project' && row.resolved_content_id
-      ? row.resolved_content_id
-      : row.id,
+  id: projectionItemId(row),
   instanceId: row.instance_id,
   ...pickPresentProjectionFields(row),
   ...(row.external_owner ? { externalOwner: true } : {}),
@@ -378,10 +380,15 @@ export const sortLanguageOrderedProjectionRows = (
     .map(({ row }) => row);
 };
 
-const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
-  row.source_system === 'mainserver'
+const buildProjectionDeduplicationKey = (row: ProjectionRow): string => {
+  // A bound FeaturedProject and its local IAM core open the same editor.
+  if (row.content_type === 'projects.project' && (row.source_system === 'iam' || row.resolved_content_id)) {
+    return `projects.project::${projectionItemId(row)}`;
+  }
+  return row.source_system === 'mainserver'
     ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
     : row.id;
+};
 
 export const selectProjectionRows = (
   rows: readonly ProjectionRow[],
@@ -391,7 +398,10 @@ export const selectProjectionRows = (
   for (const row of rows) {
     const deduplicationKey = buildProjectionDeduplicationKey(row);
     const existingRow = dedupedRows.get(deduplicationKey);
-    if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
+    if (existingRow && existingRow.source_system !== row.source_system) {
+      // Keep the authorized Mainserver row with its credential binding, never merge owner fields.
+      if (row.source_system === 'mainserver') dedupedRows.set(deduplicationKey, row);
+    } else if (!existingRow || comparePreferredProjectionRows(row, existingRow, target) < 0) {
       dedupedRows.set(deduplicationKey, row);
     }
   }

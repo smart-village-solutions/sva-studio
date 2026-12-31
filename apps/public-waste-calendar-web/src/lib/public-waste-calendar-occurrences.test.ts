@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { WasteHolidayRuleRecord } from '@sva/waste-management-contracts';
 import { calculatePublicWasteCalendarEntries } from './public-waste-calendar-occurrences.js';
 
 describe('public waste calendar occurrences', () => {
@@ -362,6 +363,122 @@ describe('public waste calendar occurrences', () => {
     expect(entries.map((entry) => entry.date)).toContain('2026-05-04');
     expect(entries.map((entry) => entry.date)).toContain('2025-05-02');
     expect(entries.map((entry) => entry.date)).not.toContain('2026-05-02');
+  });
+});
+
+describe('public waste calendar holiday rules', () => {
+  const holidayRule = (
+    id: string,
+    holidayDate: string,
+    scope?: WasteHolidayRuleRecord['scope'],
+    strategy?: WasteHolidayRuleRecord['strategy']
+  ): WasteHolidayRuleRecord => ({
+    id,
+    holidayDate,
+    holidayName: id,
+    year: 2026,
+    stateCode: 'BB',
+    sourceStatus: 'confirmed',
+    configurationStatus: scope && strategy ? 'configured' : 'draft',
+    conflictStatus: 'none',
+    ...(scope ? { scope } : {}),
+    ...(strategy ? { strategy } : {}),
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-01-01T00:00:00.000Z',
+  });
+
+  const weeklyTour = (id: string, firstDate: string, endDate: string) => ({
+    linkId: `link-${id}`,
+    locationId: 'location-1',
+    tour: {
+      id,
+      name: id,
+      recurrence: 'weekly' as const,
+      firstDate,
+      endDate,
+      fractions: [{ id: 'rest', label: 'Rest' }],
+    },
+  });
+
+  const calculate = (
+    input: Partial<Parameters<typeof calculatePublicWasteCalendarEntries>[0]> &
+      Pick<Parameters<typeof calculatePublicWasteCalendarEntries>[0], 'linkedTours'>
+  ) =>
+    calculatePublicWasteCalendarEntries({
+      referenceDate: '2026-05-01',
+      selection: { cityId: 'city-1', streetId: 'street-1' },
+      tourDateShifts: [],
+      globalDateShifts: [],
+      ...input,
+    })
+      .map((entry) => `${entry.tourName}:${entry.date}${entry.isShifted ? '*' : ''}`)
+      .sort();
+
+  // Wednesday 13 May is moved into the rest of the holiday's week (Friday 15 May).
+  it.each([
+    {
+      kind: 'global',
+      globalDateShifts: [{ id: 'shift-1', originalDate: '2026-05-13', actualDate: '2026-05-15' }],
+    },
+    {
+      kind: 'tour',
+      tourDateShifts: [
+        {
+          id: 'shift-1',
+          tourId: 'rest',
+          originalDate: '2026-05-13',
+          actualDate: '2026-05-15',
+          hasYear: true,
+        },
+      ],
+    },
+  ])('applies holiday rules after a manual $kind shift', ({ globalDateShifts, tourDateShifts }) => {
+    expect(
+      calculate({
+        linkedTours: [weeklyTour('rest', '2026-05-06', '2026-05-20')],
+        holidayRules: [holidayRule('ascension', '2026-05-14', 'full-week', 'postpone')],
+        globalDateShifts: globalDateShifts ?? [],
+        tourDateShifts: tourDateShifts ?? [],
+      })
+    ).toEqual(['rest:2026-05-06', 'rest:2026-05-16*', 'rest:2026-05-20']);
+  });
+
+  it('ignores holiday rules without scope, strategy or a valid date', () => {
+    expect(
+      calculate({
+        linkedTours: [weeklyTour('rest', '2026-05-14', '2026-05-21')],
+        holidayRules: [
+          holidayRule('no-scope', '2026-05-14', undefined, 'postpone'),
+          holidayRule('no-strategy', '2026-05-14', 'full-week'),
+          holidayRule('no-date', 'not-a-date', 'full-week', 'postpone'),
+        ],
+      })
+    ).toEqual(['rest:2026-05-14', 'rest:2026-05-21']);
+  });
+
+  it('applies holiday rules in their stored order', () => {
+    // The first rule moves Wednesday onto the second rule's holiday.
+    expect(
+      calculate({
+        linkedTours: [weeklyTour('rest', '2026-05-13', '2026-05-13')],
+        holidayRules: [
+          holidayRule('first', '2026-05-13', 'holiday-only', 'postpone'),
+          holidayRule('second', '2026-05-14', 'holiday-only', 'postpone'),
+        ],
+      })
+    ).toEqual(['rest:2026-05-15*']);
+  });
+
+  it('advances only the holiday pickup for a holiday-only advance rule', () => {
+    expect(
+      calculate({
+        linkedTours: [
+          weeklyTour('thursday', '2026-05-14', '2026-05-14'),
+          weeklyTour('wednesday', '2026-05-13', '2026-05-13'),
+        ],
+        holidayRules: [holidayRule('ascension', '2026-05-14', 'holiday-only', 'advance')],
+      })
+    ).toEqual(['thursday:2026-05-13*', 'wednesday:2026-05-13']);
   });
 });
 

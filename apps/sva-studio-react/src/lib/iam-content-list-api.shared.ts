@@ -1,4 +1,11 @@
-import type { ApiErrorCode, ApiErrorResponse, IamContentListQuery } from '@sva/core';
+import type {
+  ApiErrorCode,
+  ApiErrorResponse,
+  IamConstructionSiteListFilters,
+  IamContentListQuery,
+  IamJobListFilters,
+  IamRuntimeSafeDetails,
+} from '@sva/core';
 import {
   iamContentListSortDirections,
   iamContentListSortFields,
@@ -9,7 +16,8 @@ import {
 import {
   isMainserverContentType,
   mainserverContentTypes,
-  readMainserverPayloadFilters,
+  readMainserverListFilters,
+  usesMainserverLanguageOrder,
   type MainserverContentType,
 } from './mainserver-content-bindings.js';
 
@@ -23,6 +31,9 @@ export class InvalidContentListQueryError extends Error {
 export const DEFAULT_MAINSERVER_VISIBLE_TYPES = mainserverContentTypes;
 export const MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE = 100;
 export const MAINSERVER_PROJECTION_ITEM_LIMIT = 5_000;
+export const MAINSERVER_PROJECTION_FRESHNESS_MS = 5 * 60_000;
+export const isIncompleteProjectionReason = (code: string | undefined): boolean =>
+  code === 'projection_limit_reached' || code === 'projection_invalid_rows';
 export const EMPTY_VISIBLE_TYPE_SENTINEL = '__no_readable_content__';
 export { isMainserverContentType, type MainserverContentType };
 
@@ -66,12 +77,93 @@ export const normalizeApiErrorCode = (value: unknown): ApiErrorCode =>
     ? (value as ApiErrorCode)
     : 'internal_error';
 
+const projectionFailureCodes = new Set([
+  'config_not_found',
+  'integration_disabled',
+  'invalid_config',
+  'network_error',
+  'graphql_error',
+  'invalid_response',
+  'token_request_failed',
+  'acting_principal_not_allowed',
+  'projection_credential_changed_during_refresh',
+  'projection_refresh_superseded',
+]);
+
+export const readProjectionFailureCode = (error: unknown): string => {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  return typeof code === 'string' && projectionFailureCodes.has(code)
+    ? code
+    : normalizeApiErrorCode(code);
+};
+
 const readCategoryId = (url: URL): string | undefined => {
   const categoryId = url.searchParams.get('categoryId') ?? undefined;
   if (categoryId !== undefined && !isIamContentCategoryId(categoryId)) {
     throw new InvalidContentListQueryError();
   }
   return categoryId;
+};
+
+const validateListFilters = (
+  url: URL,
+  q: string | undefined,
+  jobFilters: IamJobListFilters | undefined,
+  constructionSiteFilters: IamConstructionSiteListFilters | undefined
+): void => {
+  if (jobFilters && (
+    (q?.length ?? 0) > 500 ||
+    (['employmentType', 'visible', 'temporal'] satisfies (keyof IamJobListFilters)[])
+      .some((param) => Boolean(url.searchParams.get(param)?.trim()) && jobFilters[param] === undefined)
+  )) {
+    throw new InvalidContentListQueryError();
+  }
+  if (constructionSiteFilters) {
+    const { dateStart, dateEnd } = constructionSiteFilters;
+    const keys = ['category', 'dateStart', 'dateEnd'] satisfies (keyof IamConstructionSiteListFilters)[];
+    if (
+      (q?.length ?? 0) > 500 ||
+      keys.some((param) => Boolean(url.searchParams.get(param)?.trim()) && constructionSiteFilters[param] === undefined) ||
+      (dateStart && dateEnd && dateStart > dateEnd)
+    ) {
+      throw new InvalidContentListQueryError();
+    }
+  }
+};
+
+const readContentListSort = (url: URL, typeValue: string | undefined) => {
+  const sortByValue = url.searchParams.get('sortBy')?.trim();
+  const sortDirectionValue = url.searchParams.get('sortDirection')?.trim();
+  if (
+    (sortByValue !== undefined &&
+      !(iamContentListSortFields as readonly string[]).includes(sortByValue)) ||
+    (sortDirectionValue !== undefined &&
+      !(iamContentListSortDirections as readonly string[]).includes(sortDirectionValue))
+  ) {
+    throw new InvalidContentListQueryError();
+  }
+
+  return {
+    sortBy:
+      (sortByValue as IamContentListQuery['sortBy']) ??
+      (usesMainserverLanguageOrder(typeValue) ? undefined : 'updatedAt'),
+    sortDirection:
+      (sortDirectionValue as IamContentListQuery['sortDirection'] | undefined) ?? 'desc',
+  };
+};
+
+const readVisibleTypeFilter = (url: URL): Pick<IamContentListQuery, 'visibleTypes'> => {
+  const requestedVisibleTypes = url.searchParams
+    .getAll('visibleType')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+  const visibleTypes = requestedVisibleTypes.filter(
+    (value) => value !== EMPTY_VISIBLE_TYPE_SENTINEL
+  );
+  const hasEmptyVisibleTypeSentinel = requestedVisibleTypes.includes(EMPTY_VISIBLE_TYPE_SENTINEL);
+
+  if (visibleTypes.length > 0) return { visibleTypes };
+  return hasEmptyVisibleTypeSentinel ? { visibleTypes: [EMPTY_VISIBLE_TYPE_SENTINEL] } : {};
 };
 
 export const readContentListQuery = (request: Request): IamContentListQuery => {
@@ -83,47 +175,27 @@ export const readContentListQuery = (request: Request): IamContentListQuery => {
   );
   const q = url.searchParams.get('q')?.trim() || undefined;
   const typeValue = url.searchParams.get('type')?.trim();
-  const payloadFilters = readMainserverPayloadFilters(typeValue, (param) =>
-    url.searchParams.get(param)
+  const { jobFilters, constructionSiteFilters, ...payloadFilters } = readMainserverListFilters(
+    typeValue,
+    (param) => url.searchParams.get(param)
   );
+  validateListFilters(url, q, jobFilters, constructionSiteFilters);
   const categoryId = readCategoryId(url);
   const statusValue = url.searchParams.get('status')?.trim();
-  const sortByValue = url.searchParams.get('sortBy')?.trim();
-  const sortDirectionValue = url.searchParams.get('sortDirection')?.trim();
-  const requestedVisibleTypes = url.searchParams
-    .getAll('visibleType')
-    .map((value) => value.trim())
-    .filter((value) => value.length > 0);
-  const visibleTypes = requestedVisibleTypes.filter(
-    (value) => value !== EMPTY_VISIBLE_TYPE_SENTINEL
-  );
-  const hasEmptyVisibleTypeSentinel = requestedVisibleTypes.includes(EMPTY_VISIBLE_TYPE_SENTINEL);
-
-  if (
-    (sortByValue !== undefined &&
-      !(iamContentListSortFields as readonly string[]).includes(sortByValue)) ||
-    (sortDirectionValue !== undefined &&
-      !(iamContentListSortDirections as readonly string[]).includes(sortDirectionValue))
-  ) {
-    throw new InvalidContentListQueryError();
-  }
-
   return {
     page,
     pageSize,
     ...(q ? { q } : {}),
     ...(typeValue && typeValue !== 'all' ? { type: typeValue } : {}),
     ...payloadFilters,
+    ...(jobFilters && Object.keys(jobFilters).length > 0 ? { jobFilters } : {}),
+    ...(constructionSiteFilters && Object.keys(constructionSiteFilters).length > 0
+      ? { constructionSiteFilters }
+      : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(isIamContentStatus(statusValue) ? { status: statusValue } : {}),
-    ...(visibleTypes.length > 0
-      ? { visibleTypes }
-      : hasEmptyVisibleTypeSentinel
-        ? { visibleTypes: [EMPTY_VISIBLE_TYPE_SENTINEL] }
-        : {}),
-    sortBy: (sortByValue as IamContentListQuery['sortBy'] | undefined) ?? 'updatedAt',
-    sortDirection:
-      (sortDirectionValue as IamContentListQuery['sortDirection'] | undefined) ?? 'desc',
+    ...readVisibleTypeFilter(url),
+    ...readContentListSort(url, typeValue),
   };
 };
 
@@ -131,13 +203,15 @@ export const createListErrorResponse = (
   status: number,
   code: ApiErrorCode,
   message: string,
-  requestId?: string
+  requestId?: string,
+  safeDetails?: IamRuntimeSafeDetails
 ): Response =>
   new Response(
     JSON.stringify({
       error: {
         code,
         message,
+        ...(safeDetails ? { safeDetails } : {}),
       },
       ...(requestId ? { requestId } : {}),
     } satisfies ApiErrorResponse),

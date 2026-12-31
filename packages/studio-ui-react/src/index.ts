@@ -1,4 +1,6 @@
 export { Alert, AlertDescription, AlertTitle } from './alert.js';
+export { StudioDisclosure, type StudioDisclosureProps } from './studio-disclosure.js';
+export { StudioNotice, type StudioNoticeProps, type StudioNoticeTone } from './studio-notice.js';
 export {
   StudioTableQueryProvider,
   useStudioTableInvalidation,
@@ -120,7 +122,9 @@ export {
 export {
   addStudioDestructiveNavigationFeedback,
   readStudioDestructiveNavigationFeedback,
+  readStudioContentListReturn,
   removeStudioActionNavigationFeedback,
+  type StudioContentListReturn,
 } from './studio-action-navigation-feedback.js';
 export {
   SearchableMultiSelect,
@@ -131,6 +135,10 @@ export {
   StudioFormSummaryErrors,
   getStudioFieldError,
   getStudioFormFieldProps,
+  type GetStudioFormFieldPropsOptions,
+  type StudioFormFieldBindings,
+  type StudioFormFieldError,
+  type StudioFormSummaryErrorsProps,
 } from './studio-form-bridge.js';
 export {
   StudioPersistentFormError,
@@ -147,12 +155,6 @@ export {
   hasStudioCreatedSaveFeedback,
   removeStudioSaveFeedback,
 } from './studio-save-navigation-feedback.js';
-export type {
-  GetStudioFormFieldPropsOptions,
-  StudioFormFieldBindings,
-  StudioFormFieldError,
-  StudioFormSummaryErrorsProps,
-} from './studio-form-bridge.js';
 export {
   StudioDataTable,
   type StudioBulkAction,
@@ -181,11 +183,13 @@ export * from './studio-state-blocks.js';
 export {
   StudioActionMenu,
   StudioEditSurface,
+  StudioInsetPanel,
   StudioResourceHeader,
   StudioSection,
   type StudioActionMenuItem,
   type StudioActionMenuProps,
   type StudioEditSurfaceProps,
+  type StudioInsetPanelProps,
   type StudioResourceHeaderMetaItem,
   type StudioResourceHeaderProps,
   type StudioSectionProps,

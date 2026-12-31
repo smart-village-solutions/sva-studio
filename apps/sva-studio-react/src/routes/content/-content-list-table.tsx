@@ -1,7 +1,9 @@
+import { ContentListRefreshControls, ContentProjectionEmptyState } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
   StudioDataTable,
+  StudioPagination,
   type MainserverPrincipalControlModel,
   type StudioBulkAction,
 } from '@sva/studio-ui-react';
@@ -30,7 +32,7 @@ import {
   normalizeLanguageFilter,
   normalizeStatusFilter,
   normalizeTypeFilter,
-  resolveContentSortField,
+  serializeRouteState,
   type ContentListRouteState,
 } from './-content-list-route-state';
 import {
@@ -39,7 +41,6 @@ import {
   useContentColumns,
   type RegisteredContentRow,
 } from './-content-list-row-actions';
-
 const ContentPaginationNav = ({
   page,
   pageCount,
@@ -61,46 +62,35 @@ const ContentPaginationNav = ({
   const resultEnd = total === 0 ? 0 : resultStart + Math.max(0, currentCount - 1);
 
   return (
-    <nav
-      aria-label={t('content.pagination.ariaLabel')}
-      className="flex flex-col gap-3 text-sm text-muted-foreground lg:flex-row lg:items-center lg:justify-between"
-    >
-      <div className="space-y-1">
-        <p aria-live="polite">
-          {t(
-            isTotalFinal
-              ? 'content.pagination.resultsLabel'
-              : 'content.pagination.partialResultsLabel',
-            { start: resultStart, end: resultEnd, total }
-          )}
-        </p>
-        <p aria-live="polite">
-          {isTotalFinal
-            ? t('content.pagination.pageLabel', { page, total: pageCount })
-            : t('content.pagination.partialPageLabel', { page })}
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={page <= 1}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          {t('content.pagination.previous')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={page >= pageCount}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          {t('content.pagination.next')}
-        </Button>
-      </div>
-    </nav>
+    <StudioPagination
+      page={page}
+      hasNextPage={page < pageCount}
+      ariaLabel={t('content.pagination.ariaLabel')}
+      pageLabel={
+        <>
+          <span className="block">
+            {t(
+              isTotalFinal
+                ? 'content.pagination.resultsLabel'
+                : 'content.pagination.partialResultsLabel',
+              {
+                start: resultStart,
+                end: resultEnd,
+                total,
+              }
+            )}
+          </span>
+          <span className="block">
+            {isTotalFinal
+              ? t('content.pagination.pageLabel', { page, total: pageCount })
+              : t('content.pagination.partialPageLabel', { page })}
+          </span>
+        </>
+      }
+      previousLabel={t('content.pagination.previous')}
+      nextLabel={t('content.pagination.next')}
+      onPageChange={onPageChange}
+    />
   );
 };
 
@@ -139,7 +129,7 @@ const ContentListFilters = ({
         </Label>
         <Input
           id="content-faq-language-filter"
-          className="w-full sm:w-64"
+          className="w-28 max-w-full"
           value={routeState.languageCode ?? ''}
           onChange={(event) =>
             navigateSearch({
@@ -174,13 +164,11 @@ const ContentListFooter = ({
   pagination,
   isTotalFinal,
   currentCount,
-  projectionSyncMessage,
   navigateSearch,
 }: Readonly<{
   pagination: ReturnType<typeof useContents>['pagination'];
   isTotalFinal: boolean;
   currentCount: number;
-  projectionSyncMessage: string | null;
   navigateSearch: (next: Partial<ContentListRouteState>) => void;
 }>) => {
   const safePage = Math.max(1, pagination.page);
@@ -204,7 +192,7 @@ const ContentListFooter = ({
       <div className="flex flex-col gap-2">
         {!isTotalFinal ? (
           <p className="text-sm text-muted-foreground" role="status">
-            {projectionSyncMessage ?? t('content.sync.running')} {t('content.sync.partial')}
+            {t('content.sync.partial')}
           </p>
         ) : null}
         <ContentPaginationNav
@@ -235,7 +223,6 @@ export const ContentListTable = ({
   effectivePermissionActions,
   enabledMainserverMutationActions,
   principalControl,
-  projectionSyncMessage,
   createDisabled,
   tableCreateLabel,
   tableCreatePath,
@@ -255,7 +242,6 @@ export const ContentListTable = ({
   effectivePermissionActions: readonly string[];
   enabledMainserverMutationActions: readonly string[];
   principalControl: MainserverPrincipalControlModel | undefined;
-  projectionSyncMessage: string | null;
   createDisabled: boolean;
   tableCreateLabel: string;
   tableCreatePath: string;
@@ -279,9 +265,8 @@ export const ContentListTable = ({
     contentsApi,
     enabledMainserverMutationActions,
     principalControl,
+    returnSearch: serializeRouteState(routeState),
   });
-  const routeSortField = routeState.sort?.field;
-  const routeSortDirection = routeState.sort?.direction;
   return (
     <section className="space-y-3">
       <ContentListTransferResult transfer={transfer} enabled={transferEnabled} />
@@ -289,13 +274,9 @@ export const ContentListTable = ({
         ariaLabel={t('content.table.ariaLabel')}
         sorting={{
           mode: 'external',
+          allowUnsorted: true,
           labels: studioDataTableSortingLabels,
-          state: [
-            {
-              id: resolveContentSortField(routeSortField),
-              desc: (routeSortDirection ?? 'desc') === 'desc',
-            },
-          ],
+          state: query.sortBy ? [{ id: query.sortBy, desc: query.sortDirection === 'desc' }] : [],
           onChange: ([nextSort]) => {
             if (nextSort) {
               navigateSearch({
@@ -310,7 +291,9 @@ export const ContentListTable = ({
         data={transfer.tableRows}
         columns={contentColumns}
         getRowId={(item) =>
-          transfer.active || item.contentType === 'static-pages.page' ? transferRowId(item) : item.id
+          transfer.active || item.contentType === 'static-pages.page'
+            ? transferRowId(item)
+            : item.id
         }
         selectionMode={transfer.active || bulkActionButtons.length > 0 ? 'multiple' : 'none'}
         canSelectRow={transfer.active ? transfer.canSelectRow : canSelectContent}
@@ -318,16 +301,23 @@ export const ContentListTable = ({
         selection={transfer.active ? transfer.selection : undefined}
         isLoading={
           contentsApi.isLoading ||
+          Boolean(
+            registeredContents.length === 0 &&
+            contentsApi.metadata?.hasBlockingSyncGap &&
+            contentsApi.metadata.hasRunningMainserverSync
+          ) ||
           contentAccessApi.isLoading ||
           authSessionPending ||
           contentAccessPending
         }
         loadingState={t('content.messages.loading')}
         emptyState={
-          <div className="space-y-2">
-            <h3 className="text-lg font-semibold text-foreground">{t('content.empty.title')}</h3>
-            <p className="text-sm text-muted-foreground">{t('content.empty.body')}</p>
-          </div>
+          !contentsApi.error &&
+          !contentAccessApi.error && (
+            <ContentProjectionEmptyState
+              isTotalFinal={contentsApi.metadata?.isTotalFinal !== false}
+            />
+          )
         }
         toolbarStart={
           <ContentListTransferActions
@@ -342,41 +332,31 @@ export const ContentListTable = ({
           />
         }
         toolbarCenter={
-          <ContentListFilters
-            routeState={routeState}
-            readableContentTypes={readableContentTypes}
-            navigateSearch={navigateSearch}
-          />
+          <>
+            <ContentListFilters
+              routeState={routeState}
+              readableContentTypes={readableContentTypes}
+              navigateSearch={navigateSearch}
+            />
+            <ContentListRefreshControls contentsApi={contentsApi} />
+          </>
         }
         toolbarEnd={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={contentsApi.refreshProjectionPending}
-              onClick={() => void contentsApi.refreshProjection({ force: true })}
-            >
-              {contentsApi.refreshProjectionPending
-                ? t('content.sync.refreshing')
-                : t('content.sync.refresh')}
+          createDisabled ? (
+            <Button type="button" disabled>
+              {tableCreateLabel}
             </Button>
-            {createDisabled ? (
-              <Button type="button" disabled>
-                {tableCreateLabel}
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link to={tableCreatePath}>{tableCreateLabel}</Link>
-              </Button>
-            )}
-          </div>
+          ) : (
+            <Button asChild>
+              <Link to={tableCreatePath}>{tableCreateLabel}</Link>
+            </Button>
+          )
         }
         footer={
           <ContentListFooter
             pagination={contentsApi.pagination}
             isTotalFinal={contentsApi.metadata?.isTotalFinal !== false}
             currentCount={registeredContents.length}
-            projectionSyncMessage={projectionSyncMessage}
             navigateSearch={navigateSearch}
           />
         }

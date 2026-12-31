@@ -2,6 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { WasteHazardousImportPreviewStep } from '../src/waste-management.tools.hazardous-import.js';
 import { WasteToolsImportSection } from '../src/waste-management.tools.import-section.js';
 import { uploadWasteManagementImportSource } from '../src/waste-management.api.js';
 import { wasteManagementPluginTranslationsDETools } from '../src/plugin.translations.de.tools.js';
@@ -43,6 +44,12 @@ const {
     async () => 'plugin-operation-input:00000000-0000-4000-8000-000000000001'
   ),
   localeState: { current: 'en' },
+}));
+
+const previewHazardous = vi.hoisted(() => vi.fn());
+vi.mock('../src/waste-management.api.operations.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/waste-management.api.operations.js')>(),
+  previewWasteHazardousImport: previewHazardous,
 }));
 
 vi.mock('../src/waste-management.api.js', async () => ({
@@ -767,4 +774,40 @@ describe('WasteToolsImportSection', () => {
     expect(transitionToReachableStep('upload', 'preview', 'validation')).toBe('upload');
     expect(transitionToReachableStep('validation', 'profile', 'validation')).toBe('profile');
   });
+});
+
+it('requires a new Schadstoffmobil preview after resolving the pickup location', async () => {
+  const blobRef = 'plugin-operation-input:00000000-0000-4000-8000-000000000001';
+  const tours = [{ id: 'target', name: 'Schadstoffmobil 2027' }];
+  const locations = [{ id: 'location', city: 'Musterort', street: 'Alle Straßen', cityWide: true }];
+  const rows = [{ line: 2, city: 'Musterort alt', date: '2027-09-15', note: '10:00 Uhr: Markt' }];
+  const base = { tours, rows, locations, errors: [], year: '2027', added: 0, removed: [], unchanged: 0 };
+  previewHazardous
+    .mockResolvedValueOnce({ ...base, locations: [] })
+    .mockResolvedValueOnce(base)
+    .mockResolvedValueOnce(base)
+    .mockResolvedValueOnce({
+      ...base, rows: [{ ...rows[0], locationId: 'location', added: true }], added: 1, fingerprint: 'fresh',
+    });
+  const onApply = vi.fn(async () => undefined);
+  render(<WasteHazardousImportPreviewStep blobRef={blobRef} running={false} onApply={onApply} onBack={vi.fn()} />);
+  await screen.findByRole('option', { name: 'Schadstoffmobil 2027' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'tools.imports.hazardous.tour' }), { target: { value: 'target' } });
+  fireEvent.click(screen.getByRole('button', { name: 'tools.imports.hazardous.refresh' }));
+  const select = await screen.findByRole('button', { name: /^tools.imports.hazardous.location:/ });
+  expect(screen.queryByRole('button', { name: 'tools.imports.hazardous.apply' })).toBeNull();
+  fireEvent.click(select);
+  fireEvent.click(await screen.findByRole('option', { name: 'Musterort · Alle Straßen' }));
+  fireEvent.click(select);
+  fireEvent.click(await screen.findByRole('button', { name: 'tours.customDates.actions.clearLocation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'tools.imports.hazardous.refresh' }));
+  expect(previewHazardous).toHaveBeenLastCalledWith(blobRef, { tourId: 'target', locations: {} });
+  fireEvent.click(await screen.findByRole('button', { name: /^tools.imports.hazardous.location:/ }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Musterort · Alle Straßen' }));
+  expect(onApply).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'tools.imports.hazardous.refresh' }));
+  expect(previewHazardous).toHaveBeenLastCalledWith(blobRef, { tourId: 'target', locations: { '2': 'location' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'tools.imports.hazardous.apply' }));
+  expect(onApply).toHaveBeenCalledWith({ tourId: 'target', locations: { '2': 'location' }, fingerprint: 'fresh' });
+  cleanup();
 });

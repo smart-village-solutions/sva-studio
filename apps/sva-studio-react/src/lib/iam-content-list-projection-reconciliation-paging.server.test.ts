@@ -8,17 +8,24 @@ import {
   mapInsertedProjectionRow,
   markMainserverProjectionOutdatedForTest as markMainserverProjectionOutdated,
   refreshProjectedContentsForTest as refreshProjectedContents,
+  resetProjectionRuntimeForTest,
   getProjectionTestState,
 } from './iam-content-list-projection.test-fixture.js';
+import { dispatchAggregatedContentListRequest } from './iam-content-list-api.server.js';
 
 const state = getProjectionTestState();
 
 describe('content projection reconciliation paging', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
-  it('projects existing public HTML variants by their exact provider IDs without local ownership', async () => {
+  it('resolves locally assigned owners for the requested page of public HTML variants', async () => {
     state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
-    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: true });
+    state.resolveEffectivePermissions.mockResolvedValue({
+      ok: true,
+      permissions: [
+        { action: 'static-pages.read', resourceType: 'static-pages', accessScope: 'all' },
+      ],
+    });
     state.listSvaMainserverStaticPages.mockResolvedValue([
       { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },
       {
@@ -38,17 +45,22 @@ describe('content projection reconciliation paging', () => {
     await expect(refresh.json()).resolves.toMatchObject({ data: { status: 'completed' } });
     expect(state.listSvaMainserverStaticPages).toHaveBeenCalledOnce();
     expect(fixture.projectionRows).toEqual([
-      expect.objectContaining({ source_entity_id: '18', title: 'impressum', payload_json: {} }),
+      expect.objectContaining({
+        source_entity_id: '18',
+        title: 'impressum',
+        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum', staticPageVariant: { name: 'impressum', version: null } },
+      }),
       expect.objectContaining({
         source_entity_id: '27',
         title: 'impressum (5.1)',
-        payload_json: {},
+        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum', staticPageVariant: { name: 'impressum', version: '5.1' } },
       }),
     ]);
+    state.loadContentOwnerNames.mockResolvedValueOnce(new Map([['27', 'Stadtverwaltung']]));
     const response = await listProjectedContents(ctx, {
       visibleTypes: ['static-pages.page'],
       page: 1,
-      pageSize: 2,
+      pageSize: 1,
       sortBy: 'updatedAt',
       sortDirection: 'asc',
     });
@@ -59,13 +71,19 @@ describe('content projection reconciliation paging', () => {
           id: '27',
           contentType: 'static-pages.page',
           title: 'impressum (5.1)',
+          ownerDisplayName: 'Stadtverwaltung',
           createdAt: '',
           updatedAt: '2026-06-22T10:00:00.000Z',
         },
-        { id: '18', createdAt: '', updatedAt: '' },
       ],
       pagination: { total: 2 },
     });
+    expect(state.loadContentOwnerNames).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ctx.user.instanceId,
+      [],
+      [{ id: '27', sourceId: 'test-interface:impressum' }]
+    );
 
     state.listSvaMainserverStaticPages.mockResolvedValue([
       { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },
@@ -316,30 +334,65 @@ describe('content projection reconciliation paging', () => {
     expect(fixture.projectionRows).toHaveLength(582);
   });
 
-  it('answers after the hot page while reconciliation continues', async () => {
+  it('accepts through HTTP before the hot pages and returns partial rows before reconciliation completes', async () => {
     process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'true';
+    process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'true';
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    const requestRefresh = () =>
+      dispatchAggregatedContentListRequest(
+        new Request('https://studio.test/api/v1/iam/contents/refresh', {
+          method: 'POST',
+          body: JSON.stringify({
+            visibleTypes: ['news.article', 'poi.point-of-interest'],
+            force: true,
+          }),
+        })
+      );
+    const requestNews = () =>
+      dispatchAggregatedContentListRequest(
+        new Request('https://studio.test/api/v1/iam/contents?type=news.article')
+      );
+    let releaseFirstPage: (() => void) | undefined;
+    const firstPageGate = new Promise<void>((resolve) => {
+      releaseFirstPage = resolve;
+    });
     let resolvePageTwo:
       | ((value: {
           data: [];
+          skippedInvalidCount: number;
           pagination: { page: number; pageSize: number; hasNextPage: false };
         }) => void)
       | undefined;
-    state.listSvaMainserverNews
+    state.listSvaMainserverProjection
+      .mockImplementationOnce(async () => {
+        await firstPageGate;
+        return {
+          data: [
+            {
+              id: 'news-hot-1',
+              title: 'Hot Page',
+              contentType: 'news.article',
+              author: 'Redaktion',
+              createdAt: '2026-06-20T10:00:00.000Z',
+              updatedAt: '2026-06-21T10:00:00.000Z',
+            },
+          ],
+          skippedInvalidCount: 0,
+          pagination: { page: 1, pageSize: 100, hasNextPage: true },
+        };
+      })
       .mockResolvedValueOnce({
         data: [
           {
-            id: 'news-hot-1',
-            title: 'Hot Page',
-            contentType: 'news.article',
-            payload: {},
-            status: 'published',
-            author: 'Redaktion',
+            id: 'poi-hot-1',
+            title: 'Test location',
+            contentType: 'poi.point-of-interest',
             createdAt: '2026-06-20T10:00:00.000Z',
             updatedAt: '2026-06-21T10:00:00.000Z',
-            contentBlocks: [],
           },
         ],
-        pagination: { page: 1, pageSize: 100, hasNextPage: true },
+        skippedInvalidCount: 0,
+        pagination: { page: 1, pageSize: 100, hasNextPage: false },
       })
       .mockImplementationOnce(
         () =>
@@ -348,24 +401,99 @@ describe('content projection reconciliation paging', () => {
           })
       );
 
-    const response = await refreshProjectedContents(ctx, {
-      visibleTypes: ['news.article'],
-      force: true,
+    const response = await requestRefresh();
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toMatchObject({ data: { status: 'accepted' } });
+    expect(fixture.projectionRows).toEqual([]);
+    const coldResponse = await requestNews();
+    expect(coldResponse?.status).toBe(200);
+    await expect(coldResponse?.json()).resolves.toMatchObject({
+      data: [],
+      metadata: { isTotalFinal: false, availableCount: 0, hasRunningMainserverSync: true },
     });
-    const payload = (await response.json()) as { data: { status: string } };
-
-    expect(payload.data.status).toBe('accepted');
-    expect(fixture.projectionRows).toEqual([
-      expect.objectContaining({ source_entity_id: 'news-hot-1' }),
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(Date.now() + 5 * 60_000));
+      const repeatedResponse = await requestRefresh();
+      await expect(repeatedResponse?.json()).resolves.toMatchObject({
+        data: { status: 'already_running' },
+      });
+      expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    releaseFirstPage?.();
+    await vi.waitFor(() => expect(resolvePageTwo).toBeTypeOf('function'));
+    expect(fixture.projectionRows.map((entry) => entry.source_entity_id)).toEqual([
+      'news-hot-1',
+      'poi-hot-1',
     ]);
-    resolvePageTwo?.({ data: [], pagination: { page: 2, pageSize: 100, hasNextPage: false } });
-    await vi.waitFor(() => expect(state.listSvaMainserverNews).toHaveBeenCalledTimes(2));
+    await expect((await requestNews())?.json()).resolves.toMatchObject({
+      data: [{ id: 'news-hot-1' }],
+      metadata: {
+        isTotalFinal: false,
+        mainserverSyncStates: [{ refreshPhase: 'reconciliation' }],
+      },
+    });
+    resolvePageTwo?.({
+      data: [],
+      skippedInvalidCount: 0,
+      pagination: { page: 2, pageSize: 100, hasNextPage: false },
+    });
     await vi.waitFor(() =>
       expect(
         fixture.syncStates.get('news.article::de-musterhausen::account-1::org-1::news.article')
           ?.last_succeeded_at
       ).toEqual(expect.any(String))
     );
+    await expect((await requestNews())?.json()).resolves.toMatchObject({
+      data: [{ id: 'news-hot-1' }],
+      metadata: { isTotalFinal: true, totalCount: 1 },
+    });
+  });
+
+  it('restarts an accepted, interrupted refresh and discards a late page from the previous run', async () => {
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'true';
+    let releaseInterruptedPage: (() => void) | undefined;
+    const interruptedPage = new Promise<void>((resolve) => {
+      releaseInterruptedPage = resolve;
+    });
+    const sourcePage = (id: string) => ({
+      data: [{
+        id,
+        contentType: 'news.article',
+        title: id,
+        createdAt: '2026-06-20T10:00:00.000Z',
+        updatedAt: '2026-06-21T10:00:00.000Z',
+      }],
+      skippedInvalidCount: 0,
+      pagination: { page: 1, pageSize: 100, hasNextPage: false },
+    });
+    state.listSvaMainserverProjection
+      .mockImplementationOnce(async () => {
+        await interruptedPage;
+        return sourcePage('before-restart');
+      })
+      .mockResolvedValueOnce(sourcePage('after-restart'));
+    const post = await refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
+    await expect(post.json()).resolves.toMatchObject({ data: { status: 'accepted' } });
+    await vi.waitFor(() => expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(1));
+
+    resetProjectionRuntimeForTest();
+    const query = { page: 1, pageSize: 25, type: 'news.article', sortBy: 'updatedAt', sortDirection: 'desc' } as const;
+    await listProjectedContents(ctx, query);
+    await vi.waitFor(() =>
+      expect(fixture.projectionRows).toEqual([
+        expect.objectContaining({ source_entity_id: 'after-restart' }),
+      ])
+    );
+    releaseInterruptedPage?.();
+    await interruptedPage;
+    await vi.waitFor(async () => {
+      const response = await listProjectedContents(ctx, query);
+      await expect(response.json()).resolves.toMatchObject({ data: [{ id: 'after-restart' }] });
+    });
   });
 
   it('persists slim projection rows without a fachliche payload', async () => {
@@ -403,14 +531,25 @@ describe('content projection reconciliation paging', () => {
     ]);
   });
 
-  it.each([[true, false, 'published'], [false, true, 'draft']] as const)(
-    'projects POI visibility %s independently of active %s', async (visible, active, status) => {
+  it.each([
+    [true, false, 'published'],
+    [false, true, 'draft'],
+  ] as const)(
+    'projects POI visibility %s independently of active %s',
+    async (visible, active, status) => {
       process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
       state.listSvaMainserverProjection.mockResolvedValue({
-        data: [{
-          id: 'poi-slim-1', contentType: 'poi.point-of-interest', title: 'Ort', visible, active,
-          createdAt: '2026-06-20T10:00:00.000Z', updatedAt: '2026-06-21T10:00:00.000Z',
-        }],
+        data: [
+          {
+            id: 'poi-slim-1',
+            contentType: 'poi.point-of-interest',
+            title: 'Ort',
+            visible,
+            active,
+            createdAt: '2026-06-20T10:00:00.000Z',
+            updatedAt: '2026-06-21T10:00:00.000Z',
+          },
+        ],
         skippedInvalidCount: 0,
         pagination: { page: 1, pageSize: 100, hasNextPage: false },
       });
@@ -512,57 +651,64 @@ describe('content projection reconciliation paging', () => {
     expect(state.listSvaMainserverNews).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['slim', 'legacy'])('filters synchronized %s news by assigned categories', async (mode) => {
-    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = mode;
-    state.resolveEffectivePermissions.mockResolvedValue({
-      ok: true,
-      permissions: [{ action: 'news.read', resourceType: 'news' }],
-    });
-    const base = {
-      contentType: 'news.article',
-      title: 'Beitrag',
-      author: 'Redaktion',
-      createdAt: '2026-06-20T10:00:00.000Z',
-      updatedAt: '2026-06-21T10:00:00.000Z',
-    };
-    const pagination = { page: 1, pageSize: 100, hasNextPage: false };
-    state.listSvaMainserverProjection.mockResolvedValue({
-      data: [
-        { ...base, id: 'matching', categoryIds: ['10'] },
-        { ...base, id: 'unrelated', categoryIds: ['20'] },
-      ],
-      skippedInvalidCount: 0,
-      pagination,
-    });
-    state.listSvaMainserverNews.mockResolvedValue({
-      data: [
-        { ...base, id: 'matching', categories: [{ id: '10', name: 'Kultur' }] },
-        {
-          ...base,
-          id: 'unrelated',
-          categories: [],
-          payload: { categoryId: '10', categories: [{ id: '10' }], mainserverCategoryIds: ['10'] },
-        },
-      ],
-      pagination,
-    });
+  it.each(['slim', 'legacy'])(
+    'filters synchronized %s news by assigned categories',
+    async (mode) => {
+      process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = mode;
+      state.resolveEffectivePermissions.mockResolvedValue({
+        ok: true,
+        permissions: [{ action: 'news.read', resourceType: 'news' }],
+      });
+      const base = {
+        contentType: 'news.article',
+        title: 'Beitrag',
+        author: 'Redaktion',
+        createdAt: '2026-06-20T10:00:00.000Z',
+        updatedAt: '2026-06-21T10:00:00.000Z',
+      };
+      const pagination = { page: 1, pageSize: 100, hasNextPage: false };
+      state.listSvaMainserverProjection.mockResolvedValue({
+        data: [
+          { ...base, id: 'matching', categoryIds: ['10'] },
+          { ...base, id: 'unrelated', categoryIds: ['20'] },
+        ],
+        skippedInvalidCount: 0,
+        pagination,
+      });
+      state.listSvaMainserverNews.mockResolvedValue({
+        data: [
+          { ...base, id: 'matching', categories: [{ id: '10', name: 'Kultur' }] },
+          {
+            ...base,
+            id: 'unrelated',
+            categories: [],
+            payload: {
+              categoryId: '10',
+              categories: [{ id: '10' }],
+              mainserverCategoryIds: ['10'],
+            },
+          },
+        ],
+        pagination,
+      });
 
-    await refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
-    const response = await listProjectedContents(ctx, {
-      type: 'news.article',
-      categoryId: '10',
-      page: 1,
-      pageSize: 25,
-      sortBy: 'title',
-      sortDirection: 'asc',
-    });
+      await refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
+      const response = await listProjectedContents(ctx, {
+        type: 'news.article',
+        categoryId: '10',
+        page: 1,
+        pageSize: 25,
+        sortBy: 'title',
+        sortDirection: 'asc',
+      });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      data: [expect.objectContaining({ id: 'matching' })],
-      pagination: { total: 1 },
-    });
-  });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        data: [expect.objectContaining({ id: 'matching' })],
+        pagination: { total: 1 },
+      });
+    }
+  );
 
   it('persists the FAQ language code from slim projection rows', async () => {
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
@@ -595,44 +741,53 @@ describe('content projection reconciliation paging', () => {
     ]);
   });
 
-  it.each(['slim', 'legacy'])('persists the voucher POI ID from %s projection rows', async (mode) => {
-    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = mode;
-    state.resolveEffectivePermissions.mockResolvedValue({
-      ok: true,
-      permissions: [{ action: 'vouchers.read', resourceType: 'vouchers' }],
-    });
-    state.listSvaMainserverProjection.mockResolvedValue({
-      data: [
-        {
-          id: 'faq-slim-1',
-          contentType: 'vouchers.voucher',
-          title: 'Frage',
-          pointOfInterestId: '33394',
-          createdAt: '2026-06-20T10:00:00.000Z',
-          updatedAt: '2026-06-21T10:00:00.000Z',
-        },
-      ],
-      skippedInvalidCount: 0,
-      pagination: { page: 1, pageSize: 100, hasNextPage: false },
-    });
+  it.each(['slim', 'legacy'])(
+    'persists the voucher POI ID from %s projection rows',
+    async (mode) => {
+      process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = mode;
+      state.resolveEffectivePermissions.mockResolvedValue({
+        ok: true,
+        permissions: [{ action: 'vouchers.read', resourceType: 'vouchers' }],
+      });
+      state.listSvaMainserverProjection.mockResolvedValue({
+        data: [
+          {
+            id: 'faq-slim-1',
+            contentType: 'vouchers.voucher',
+            title: 'Frage',
+            pointOfInterestId: '33394',
+            createdAt: '2026-06-20T10:00:00.000Z',
+            updatedAt: '2026-06-21T10:00:00.000Z',
+          },
+        ],
+        skippedInvalidCount: 0,
+        pagination: { page: 1, pageSize: 100, hasNextPage: false },
+      });
 
-    state.listSvaMainserverGenericItems.mockResolvedValue({
-      data: [{
-        id: 'faq-slim-1', contentType: 'generic-items.generic-item', genericType: 'Voucher',
-        title: 'Gutschein', pointOfInterestId: '33394',
-        createdAt: '2026-06-20T10:00:00.000Z', updatedAt: '2026-06-21T10:00:00.000Z',
-      }],
-      pagination: { page: 1, pageSize: 100, hasNextPage: false },
-    });
-    await refreshProjectedContents(ctx, { visibleTypes: ['vouchers.voucher'], force: true });
+      state.listSvaMainserverGenericItems.mockResolvedValue({
+        data: [
+          {
+            id: 'faq-slim-1',
+            contentType: 'generic-items.generic-item',
+            genericType: 'Voucher',
+            title: 'Gutschein',
+            pointOfInterestId: '33394',
+            createdAt: '2026-06-20T10:00:00.000Z',
+            updatedAt: '2026-06-21T10:00:00.000Z',
+          },
+        ],
+        pagination: { page: 1, pageSize: 100, hasNextPage: false },
+      });
+      await refreshProjectedContents(ctx, { visibleTypes: ['vouchers.voucher'], force: true });
 
-    expect(fixture.projectionRows).toEqual([
-      expect.objectContaining({
-        source_entity_id: 'faq-slim-1',
-        payload_json: expect.objectContaining({ pointOfInterestId: '33394' }),
-      }),
-    ]);
-  });
+      expect(fixture.projectionRows).toEqual([
+        expect.objectContaining({
+          source_entity_id: 'faq-slim-1',
+          payload_json: expect.objectContaining({ pointOfInterestId: '33394' }),
+        }),
+      ]);
+    }
+  );
 
   it('does not delete an existing projection when a slim upstream page skipped records', async () => {
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
@@ -759,7 +914,42 @@ describe('content projection reconciliation paging', () => {
     expect(state.listSvaMainserverProjection).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 50, pageSize: 100 })
     );
+    expect([...fixture.syncStates.values()]).toContainEqual(
+      expect.objectContaining({
+        is_total_final: false,
+        last_error_code: 'projection_limit_reached',
+      })
+    );
   });
+
+  it.each([5_000, 5_001])(
+    'distinguishes a complete survey response from cutoff at %i rows',
+    async (size) => {
+      process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+      const data = Array.from({ length: size }, (_, index) => ({
+        id: `survey-${index}`,
+        contentType: 'surveys.survey',
+        title: `Umfrage ${index}`,
+        createdAt: '2026-06-20T10:00:00.000Z',
+        updatedAt: '2026-06-21T10:00:00.000Z',
+      }));
+      state.listSvaMainserverProjection.mockResolvedValue({
+        data,
+        skippedInvalidCount: 0,
+        pagination: { page: 1, pageSize: size, hasNextPage: false },
+      });
+
+      await refreshProjectedContents(ctx, { visibleTypes: ['surveys.survey'], force: true });
+
+      expect(fixture.projectionRows).toHaveLength(5_000);
+      expect([...fixture.syncStates.values()]).toContainEqual(
+        expect.objectContaining({
+          is_total_final: size === 5_000,
+          last_error_code: size === 5_000 ? null : 'projection_limit_reached',
+        })
+      );
+    }
+  );
 
   it('does not mark a partially persisted progressive refresh as successful when a later page fails', async () => {
     state.listSvaMainserverNews
@@ -780,7 +970,7 @@ describe('content projection reconciliation paging', () => {
         ],
         pagination: { page: 1, pageSize: 25, hasNextPage: true },
       })
-      .mockRejectedValueOnce(Object.assign(new Error('page 2 failed'), { code: 'upstream_down' }));
+      .mockRejectedValueOnce(Object.assign(new Error('private upstream response'), { code: 'network_error' }));
 
     const response = await listProjectedContents(ctx, {
       page: 1,
@@ -824,9 +1014,33 @@ describe('content projection reconciliation paging', () => {
         expect.objectContaining({
           last_succeeded_at: null,
           last_failed_at: expect.any(String),
-          last_error_code: 'internal_error',
+          last_error_code: 'network_error',
         })
       );
+    });
+    const started = state.loggerInfo.mock.calls.find(([event]) => event === 'mainserver_projection_started');
+    expect(started?.[1]).toMatchObject({ refresh_run_id: expect.any(String) });
+    expect(state.loggerWarn).toHaveBeenCalledWith(
+      'mainserver_projection_page_failed',
+      expect.objectContaining({
+        refresh_run_id: started?.[1].refresh_run_id,
+        error_code: 'network_error',
+        phase: 'page',
+        page: 2,
+      })
+    );
+    expect(JSON.stringify(state.loggerWarn.mock.calls)).not.toContain('private upstream response');
+    const coldResponse = await dispatchAggregatedContentListRequest(
+      new Request('https://studio.test/api/v1/iam/contents?type=news.article')
+    );
+    expect(coldResponse?.status).toBe(503);
+    await expect(coldResponse?.json()).resolves.toMatchObject({
+      error: {
+        safeDetails: {
+          sync_error_code: 'network_error',
+          run_id: started?.[1].refresh_run_id,
+        },
+      },
     });
   });
 

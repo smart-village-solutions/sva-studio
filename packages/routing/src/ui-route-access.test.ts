@@ -7,15 +7,13 @@ import {
 } from './ui-route-access.js';
 
 const createBeforeLoadOptions = (
-  user:
-    | {
-        readonly assignedModules?: readonly string[];
-        readonly permissionActions?: readonly string[];
-        readonly permissionStatus?: 'ready' | 'degraded';
-        readonly instanceId?: string;
-        readonly roles?: readonly string[];
-      }
-    | null
+  user: {
+    readonly assignedModules?: readonly string[];
+    readonly permissionActions?: readonly string[];
+    readonly permissionStatus?: 'ready' | 'degraded';
+    readonly instanceId?: string;
+    readonly roles?: readonly string[];
+  } | null
 ) => ({
   context: {
     auth: {
@@ -84,6 +82,28 @@ describe('enforceUiRouteAccessRequirements', () => {
     ).rejects.toMatchObject(redirect({ href: '/?error=auth.insufficientRole' }));
   });
 
+  it('allows access with any one of the alternative permissions', async () => {
+    await expect(
+      enforceUiRouteAccessRequirements(
+        { requiredAnyPermissions: ['weather.appConfiguration.read', 'news.appConfiguration.read'] },
+        createBeforeLoadOptions({ permissionActions: ['news.appConfiguration.read'] })
+      )
+    ).resolves.toBeUndefined();
+  });
+
+  it('redirects when none of the alternative permissions is granted', async () => {
+    await expect(
+      enforceUiRouteAccessRequirements(
+        { requiredAnyPermissions: ['weather.appConfiguration.read'] },
+        createBeforeLoadOptions({ permissionActions: ['media.read'] })
+      )
+    ).rejects.toMatchObject(
+      redirect({
+        href: '/?error=auth.insufficientRole&requiredPermission=weather.appConfiguration.read&permissionMode=anyOf&permissionReason=permission_missing',
+      })
+    );
+  });
+
   it('allows access when only the required module is satisfied', async () => {
     await expect(
       enforceUiRouteAccessRequirements(
@@ -126,19 +146,13 @@ describe('enforceRouteAccessRequirement', () => {
 
   it('redirects protected routes without an authenticated user to login with return-to', async () => {
     await expect(
-      enforceRouteAccessRequirement(
-        { kind: 'authenticated' },
-        createBeforeLoadOptions(null)
-      )
+      enforceRouteAccessRequirement({ kind: 'authenticated' }, createBeforeLoadOptions(null))
     ).rejects.toMatchObject(loginRedirect);
   });
 
   it('allows authenticated routes without further authorization requirements', async () => {
     await expect(
-      enforceRouteAccessRequirement(
-        { kind: 'authenticated' },
-        createBeforeLoadOptions({})
-      )
+      enforceRouteAccessRequirement({ kind: 'authenticated' }, createBeforeLoadOptions({}))
     ).resolves.toBeUndefined();
   });
 
@@ -149,10 +163,7 @@ describe('enforceRouteAccessRequirement', () => {
     } as const;
 
     await expect(
-      enforceRouteAccessRequirement(
-        requirement,
-        createBeforeLoadOptions({ roles: ['support'] })
-      )
+      enforceRouteAccessRequirement(requirement, createBeforeLoadOptions({ roles: ['support'] }))
     ).resolves.toBeUndefined();
     await expect(
       enforceRouteAccessRequirement(

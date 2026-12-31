@@ -183,7 +183,12 @@ export const writeSsfTenantContentV2 = async (
   options: SsfContentWriteOptions<SsfTenantContentV2>
 ): Promise<SsfTenantContentV2> =>
   withTenantTransaction(pool, instanceId, false, async (client) => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('ssf.content.v2', 0))");
+    // System writes take this lock exclusively before validating all tenant overrides.
+    await client.query("SELECT pg_advisory_xact_lock_shared(hashtextextended('ssf.content.v2', 0))");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('ssf.content.v2.tenant:' || $1, 0))",
+      [instanceId]
+    );
     const system = await client.query<Pick<SystemRow, 'runtime_content_v2'>>(
       'SELECT runtime_content_v2 FROM ssf.server_settings WHERE singleton = true'
     );

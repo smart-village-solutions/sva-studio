@@ -125,6 +125,7 @@ export type NewsFormInput = {
   readonly address?: NewsAddress;
   readonly contentBlocks?: readonly NewsContentBlock[];
   readonly pointOfInterestId?: string;
+  readonly pushSchedule?: string | null;
   readonly pushNotification?: boolean;
   readonly payload?: NewsPayload;
   readonly visible?: boolean;
@@ -185,6 +186,8 @@ type NewsDetailEditorialFormFields = {
   sourceUrl: NewsWebUrl;
   sourceUrlDescription: string;
   pushNotificationEnabled: boolean;
+  pushTiming?: 'publication' | 'custom' | 'now' | 'cancel';
+  pushLocalTime?: string;
   wasteLocationKeys: WasteLocationKey[];
   publicationMode: NewsPublicationMode;
   scheduledPublicationAt: string;
@@ -224,6 +227,9 @@ export type NewsSavePlan = {
 };
 
 export type NewsContentItem = {
+  readonly pushScheduledAt?: string;
+  readonly pushStopped?: boolean;
+  readonly pushFailed?: boolean;
   readonly id: string;
   readonly title: string;
   readonly contentType: string;

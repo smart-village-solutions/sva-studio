@@ -49,7 +49,6 @@ describe('iam content list visibility', () => {
         allowGlobal: true,
         allowOrganizationIds: [],
         allowOwn: false,
-        allowCredentialCompatibility: false,
       });
     }
   );
@@ -76,14 +75,12 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOrganizationIds: ['org-1'],
       allowOwn: true,
-      allowCredentialCompatibility: true,
     });
     expect(findRule(rules, 'news.article')).toEqual({
       contentType: 'news.article',
       allowGlobal: true,
       allowOrganizationIds: [],
       allowOwn: false,
-      allowCredentialCompatibility: false,
     });
   });
 
@@ -105,7 +102,6 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOrganizationIds: ['org-1'],
       allowOwn: true,
-      allowCredentialCompatibility: true,
     });
     expect(
       isProjectionRowVisibleForRead(
@@ -145,6 +141,27 @@ describe('iam content list visibility', () => {
     ).toBe(false);
   });
 
+  it('uses the active organization and personal owner as independent exact read grants', () => {
+    const [rule] = buildProjectionReadVisibilityRules(
+      ['news.article'],
+      [
+        createPermission({
+          action: 'news.read',
+          resourceType: 'news',
+          accessScope: 'organization',
+        }),
+      ],
+      { instanceId: 'de-musterhausen', actorAccountId: 'account-a', activeOrganizationId: 'org-1' }
+    );
+
+    expect(rule).toEqual({
+      contentType: 'news.article',
+      allowGlobal: false,
+      allowOwn: true,
+      allowOrganizationIds: ['org-1'],
+    });
+  });
+
   it('uses surveys.read for projected survey rows instead of the generic content.read fallback', () => {
     const [rule] = buildProjectionReadVisibilityRules(
       ['surveys.survey'],
@@ -163,7 +180,6 @@ describe('iam content list visibility', () => {
       allowGlobal: false,
       allowOrganizationIds: ['org-1'],
       allowOwn: true,
-      allowCredentialCompatibility: true,
     });
   });
 
@@ -183,11 +199,10 @@ describe('iam content list visibility', () => {
       allowGlobal: true,
       allowOrganizationIds: [],
       allowOwn: false,
-      allowCredentialCompatibility: false,
     });
   });
 
-  it('allows credential-compatible Mainserver rows only for scoped compatibility reads', () => {
+  it('requires confirmed ownership for scoped reads in every resolver mode', () => {
     const [rule] = buildProjectionReadVisibilityRules(
       ['news.article'],
       [
@@ -209,7 +224,7 @@ describe('iam content list visibility', () => {
         },
         'account-a'
       )
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isProjectionRowVisibleForRead(
         rule,

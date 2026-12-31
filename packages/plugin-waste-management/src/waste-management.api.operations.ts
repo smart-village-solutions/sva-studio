@@ -1,7 +1,10 @@
+import { wasteManagementOperationsContract } from '@sva/waste-management-contracts';
 import type { StudioJobDetail, StudioJobResponse } from '@sva/plugin-sdk';
 import type {
   WasteGlobalDateShiftRecord,
   WasteHolidayRuleRecord,
+  WasteHazardousImportOptions,
+  WasteHazardousImportPreview,
   WasteLocationTourPickupDateRecord,
   WasteManagementSettingsRecord,
   WasteTourDateShiftRecord,
@@ -190,6 +193,17 @@ export const previewWasteLocationTourPickupDateImport = async (
   input: PreviewWasteLocationTourPickupDateImportInput
 ): Promise<PreviewWasteLocationTourPickupDateImportResult> =>
   requestWasteManagementMutation('/api/v1/waste-management/tools/imports/preview', input);
+
+export const previewWasteHazardousImport = (
+  blobRef: string,
+  hazardous: WasteHazardousImportOptions
+): Promise<WasteHazardousImportPreview> =>
+  requestWasteManagementMutation('/api/v1/waste-management/tools/imports/preview', {
+    importProfileId: wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,
+    sourceFormat: 'text/csv',
+    blobRef,
+    hazardous,
+  });
 
 export const startWasteManagementSeed = async (input: StartWasteManagementSeedInput = {}) =>
   requestWasteManagementJob('/api/v1/waste-management/tools/seed', {

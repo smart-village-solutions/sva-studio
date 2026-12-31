@@ -577,4 +577,4 @@ Job-Vertragstests müssen ersetzende Provider-Mutationen und unabhängigen Readb
 
 ## Statische Seiten
 
-Die Abnahme prüft die drei Scopes pro Aktion, den Zugriff nach Inhaberwechsel, HTML-Vorschau und Speicherung sowie die unabhängige Bestätigung per Mainserver-ID in einer Testkommune. [Fachreferenz](../reference/static-pages.md)
+Die Abnahme prüft in einer Testkommune die drei Scopes pro Aktion, den Zugriff nach Inhaberwechsel und die unabhängige Bestätigung der Veröffentlichung per Mainserver-ID. Sie prüft außerdem, dass sich visuell erstellte Inhalte nach dem Veröffentlichen direkt weiterbearbeiten lassen und dass HTML mit Bearbeitungsrecht auch dann editierbar bleibt, wenn der visuelle Editor es nicht darstellen kann. Bei einem Konflikt bleibt der veröffentlichte Quelltext zum Vergleich einsehbar. [Fachreferenz](../reference/static-pages.md)

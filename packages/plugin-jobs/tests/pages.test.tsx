@@ -1,7 +1,8 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { publishSessionAccessSnapshot, registerPluginTranslationResolver } from '@sva/plugin-sdk';
+import { ContentOwnershipSlotsProvider, StudioTableQueryProvider } from '@sva/studio-ui-react';
+import { publishSessionAccessSnapshot, registerPluginTranslationResolver, type HostContentListViewData } from '@sva/plugin-sdk';
 import { JobsCreatePage, JobsEditPage } from '../src/jobs.pages.js';
 import { JobsListPage } from '../src/jobs.list.js';
 import { createJobDefaults, emptyJobCompany } from '../src/contract.js';
@@ -11,7 +12,6 @@ const api = vi.hoisted(() => ({
   get: vi.fn(),
   save: vi.fn(),
   remove: vi.fn(),
-  list: vi.fn(),
   navigate: vi.fn(),
   history: vi.fn(),
   search: {} as Record<string, unknown>,
@@ -42,6 +42,7 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
+  useLocation: () => ({ state: {} }),
   useParams: () => ({ id: '42' }),
   useSearch: () => api.search,
   useNavigate: () => api.navigate,
@@ -56,7 +57,6 @@ vi.mock('../src/jobs.api.js', async (original) => ({
   getJob: api.get,
   saveJob: api.save,
   removeJob: api.remove,
-  listJobs: api.list,
 }));
 vi.mock('../src/jobs.form-media.js', () => ({ JobMediaFields: () => null }));
 vi.mock('../src/jobs.map.js', () => ({ JobMap: () => null }));
@@ -67,7 +67,7 @@ const record = {
   visible: false,
   updatedAt: '2026-11-01T12:00:00Z',
   contentFingerprint: 'a'.repeat(64),
-  dataProvider: { id: '7' },
+  dataProvider: { id: '7', name: 'Personalamt' },
   input: {
     ...createJobDefaults('2026-11-07'),
     title: 'Stadtentwicklung',
@@ -75,6 +75,44 @@ const record = {
     companies: [{ ...emptyJobCompany(), name: 'Stadtverwaltung' }],
   },
 };
+const projectedJob = {
+  id: record.id,
+  instanceId: 'fixture',
+  contentType: 'jobs.job',
+  title: record.title,
+  updatedAt: record.updatedAt,
+  updatedBy: 'editor',
+  createdAt: record.updatedAt,
+  createdBy: 'editor',
+  author: 'editor',
+  authorDisplayMode: 'user',
+  ownerDisplayName: record.dataProvider.name,
+  credentialSource: 'user',
+  status: 'draft',
+  validationState: 'valid',
+  historyRef: 'job-42',
+  payload: { jobList: {
+    employer: 'Stadtverwaltung',
+    employmentType: 'Vollzeit',
+    publicationDate: '2026-11-07',
+    dateEnd: '2026-12-05',
+    visible: false,
+  } },
+} as const satisfies HostContentListViewData['items'][number];
+const snapshot = {
+  items: [projectedJob],
+  pagination: { page: 1, pageSize: 25, total: 1 },
+  isLoading: false,
+  isTotalFinal: true,
+  retry: () => undefined,
+} satisfies HostContentListViewData;
+const ProjectedJobsList = (props: React.ComponentProps<typeof JobsListPage>) => (
+  <JobsListPage
+    contentList={snapshot}
+    principalControl={{ kind: 'fixed', value: 'user', label: 'Persönlich' }}
+    {...props}
+  />
+);
 beforeEach(() => {
   vi.clearAllMocks();
   api.search = {};
@@ -108,16 +146,26 @@ beforeEach(() => {
   api.get.mockResolvedValue({ data: record, access: { 'jobs.update': true, 'jobs.delete': true } });
   api.save.mockResolvedValue(record);
   api.remove.mockResolvedValue({ id: '42', deleted: true });
-  api.list.mockResolvedValue({
-    data: [record],
-    pagination: { page: 1, pageSize: 25, total: 1, hasNextPage: false },
-  });
+});
+
+it('renders the shared host ownership panel in the existing content basis tab', async () => {
+  render(
+    <ContentOwnershipSlotsProvider value={{ panel: <p>Host-Inhaber</p> }}>
+      <JobsEditPage />
+    </ContentOwnershipSlotsProvider>
+  );
+
+  const panel = await screen.findByText('Host-Inhaber');
+  expect(within(screen.getByRole('tabpanel', { name: 'Basis' })).getByText('Host-Inhaber')).toBe(
+    panel
+  );
+  expect(panel.closest('fieldset[disabled]')).toBeNull();
 });
 
 describe('Job list and history journeys', () => {
   it('keeps list filters in typed navigation and resets pagination when filtering', async () => {
     api.search = {
-      search: 'Stadt',
+      q: 'Stadt',
       employmentType: 'Altwert',
       visible: 'false',
       temporal: 'ended',
@@ -131,24 +179,11 @@ describe('Job list and history journeys', () => {
         return Promise.resolve();
       }
     );
-    api.list.mockResolvedValue({
-      data: [record],
-      pagination: { page: 2, pageSize: 50, total: 101, hasNextPage: true },
-    });
-    render(<JobsListPage />);
+    render(<ProjectedJobsList contentList={{
+      ...snapshot,
+      pagination: { page: 2, pageSize: 50, total: 101 },
+    }} />);
     await screen.findAllByText('Stadtverwaltung');
-    expect(api.list).toHaveBeenCalledWith(
-      {
-        search: 'Stadt',
-        employmentType: 'Altwert',
-        visible: 'false',
-        temporal: 'ended',
-        page: 2,
-        pageSize: 50,
-      },
-      'user',
-      expect.any(AbortSignal)
-    );
     expect((screen.getByLabelText('Anstellungsart') as HTMLSelectElement).value).toBe('Altwert');
     fireEvent.change(screen.getByLabelText('Titel suchen'), { target: { value: 'Neue Suche' } });
     expect(nextSearch).toMatchObject({
@@ -160,6 +195,7 @@ describe('Job list and history journeys', () => {
     });
     fireEvent.change(screen.getByLabelText('Titel suchen'), { target: { value: '' } });
     expect(nextSearch.q).toBeUndefined();
+    await screen.findByRole('option', { name: 'Vollzeit' });
     fireEvent.change(screen.getByLabelText('Anstellungsart'), { target: { value: 'Vollzeit' } });
     expect(nextSearch).toMatchObject({ employmentType: 'Vollzeit', q: 'Stadt', page: 1 });
     fireEvent.change(screen.getByLabelText('Sichtbar'), { target: { value: 'true' } });
@@ -176,13 +212,7 @@ describe('Job list and history journeys', () => {
     expect(nextSearch.page).toBe(1);
   });
 
-  it('reloads records for the selected principal and shows empty and failed lists distinctly', async () => {
-    api.list
-      .mockResolvedValueOnce({
-        data: [],
-        pagination: { page: 1, pageSize: 25, total: 0, hasNextPage: false },
-      })
-      .mockRejectedValueOnce(new Error('offline'));
+  it('keeps projected rows usable during a failed lookup and distinguishes provisional and final empty lists', async () => {
     api.categories.mockRejectedValue(new Error('lookup unavailable'));
     api.navigate.mockImplementation(
       ({ search }: { search: (current: Record<string, unknown>) => Record<string, unknown> }) => {
@@ -191,7 +221,8 @@ describe('Job list and history journeys', () => {
       }
     );
     const view = render(
-      <JobsListPage
+      <ProjectedJobsList
+        contentList={{ ...snapshot, isTotalFinal: false, items: [] }}
         principalControl={{
           kind: 'selectable',
           value: 'organization',
@@ -202,11 +233,12 @@ describe('Job list and history journeys', () => {
         }}
       />
     );
-    await screen.findByText('Keine passenden Stellenanzeigen vorhanden.');
-    expect(api.list).toHaveBeenLastCalledWith(expect.anything(), 'organization', expect.any(AbortSignal));
-    fireEvent.change(screen.getByLabelText('Handeln als'), { target: { value: 'user' } });
+    await screen.findByText('Im bisher verfügbaren Stand sind keine passenden Stellenanzeigen vorhanden.');
+    expect(api.categories).toHaveBeenLastCalledWith('organization', expect.any(AbortSignal));
+    fireEvent.change(screen.getByLabelText('Erstellen als'), { target: { value: 'user' } });
     view.rerender(
-      <JobsListPage
+      <ProjectedJobsList
+        contentList={{ ...snapshot, isTotalFinal: true, items: [], error: 'Die Stellenanzeigen konnten nicht geladen werden.' }}
         principalControl={{
           kind: 'selectable',
           value: 'organization',
@@ -218,23 +250,20 @@ describe('Job list and history journeys', () => {
       />
     );
     await screen.findByText('Die Stellenanzeigen konnten nicht geladen werden.');
-    expect(api.list).toHaveBeenLastCalledWith(expect.anything(), 'user', expect.any(AbortSignal));
+    expect(api.categories).toHaveBeenLastCalledWith('user', expect.any(AbortSignal));
+    view.rerender(<ProjectedJobsList contentList={{ ...snapshot, items: [] }} />);
+    expect(screen.getByText('Keine passenden Stellenanzeigen vorhanden.')).toBeTruthy();
   });
 
   it('renders visible records with missing optional employer, expiry and updated-time data', async () => {
-    api.list.mockResolvedValue({
-      data: [
-        {
-          ...record,
-          visible: true,
-          updatedAt: 'unbekannt',
-          input: { ...record.input, companies: [], dates: [] },
-        },
-      ],
-      pagination: { page: 1, pageSize: 25, total: 1, hasNextPage: false },
-    });
     render(
-      <JobsListPage principalControl={{ kind: 'fixed', value: 'organization', label: 'Stadt' }} />
+      <ProjectedJobsList
+        contentList={{ ...snapshot, items: [{
+          ...projectedJob, updatedAt: 'unbekannt',
+          payload: { jobList: { ...projectedJob.payload.jobList, visible: true, employer: '', dateEnd: '' } },
+        }] }}
+        principalControl={{ kind: 'fixed', value: 'organization', label: 'Stadt' }}
+      />
     );
     const row = (await screen.findAllByRole('link', { name: 'Stadtentwicklung' }))
       .map((link) => link.closest('tr'))
@@ -242,7 +271,6 @@ describe('Job list and history journeys', () => {
     expect(row?.textContent).toContain('Sichtbar');
     expect(row?.textContent).toContain('Zeitraum unvollständig');
     expect(row?.textContent).toContain('unbekannt');
-    expect(api.list).toHaveBeenLastCalledWith(expect.anything(), 'organization', expect.any(AbortSignal));
   });
 
   it('loads Job-specific history and distinguishes create, update and visibility changes', async () => {
@@ -316,8 +344,10 @@ describe('Job page acceptance', () => {
     ).toBeDefined();
   });
   it('shows the employer in the overview and routes to the dedicated editor', async () => {
-    render(<JobsListPage />);
+    render(<ProjectedJobsList />);
     expect((await screen.findAllByText('Stadtverwaltung')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'Inhaber' })).toBeTruthy();
+    expect(screen.getAllByText('Personalamt').length).toBeGreaterThan(0);
     const link = screen.getAllByRole('link', { name: 'Stadtentwicklung' })[0];
     assert.exists(link);
     expect(link.getAttribute('href')).toBe('/admin/jobs/42?principal=user');
@@ -353,12 +383,11 @@ const selectableControl = {
 describe('Job principal navigation', () => {
   it('carries the list principal into detail and create links and the destination editor', async () => {
     api.search = { principal: 'user' };
-    const list = render(<JobsListPage principalControl={selectableControl} />);
+    const list = render(<ProjectedJobsList principalControl={selectableControl} />);
     for (const link of await screen.findAllByRole('link', { name: 'Stadtentwicklung' }))
       expect(link.getAttribute('href')).toBe('/admin/jobs/42?principal=user');
     for (const link of screen.getAllByRole('link', { name: 'Stellenanzeige anlegen' }))
       expect(link.getAttribute('href')).toBe('/admin/jobs/new?principal=user');
-    expect(api.list).toHaveBeenLastCalledWith(expect.anything(), 'user', expect.any(AbortSignal));
     list.unmount();
     render(<JobsEditPage principalControl={selectableControl} />);
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('42', 'user'));
@@ -394,5 +423,128 @@ describe('Job principal navigation', () => {
       <JobsEditPage principalControl={{ kind: 'fixed', value: 'user', label: 'Persönlich' }} />
     );
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('42', 'user'));
+  });
+});
+
+describe('Job list category filter', () => {
+  const deferred = <T,>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  const filterHint = () => {
+    const select = screen.getByLabelText('Anstellungsart');
+    const id = select.getAttribute('aria-describedby');
+    return id ? document.getElementById(id)?.textContent : undefined;
+  };
+  const optionNames = () =>
+    Array.from((screen.getByLabelText('Anstellungsart') as HTMLSelectElement).options).map(
+      (option) => option.textContent
+    );
+  const failure = 'Die Anstellungsarten konnten nicht geladen werden.';
+
+  it('reports a failed lookup at the filter while records and the other filters stay usable', async () => {
+    api.categories.mockRejectedValue(new Error('lookup unavailable'));
+    api.search = { employmentType: 'Vollzeit' };
+    api.navigate.mockResolvedValue(undefined);
+    render(<ProjectedJobsList />);
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    const select = screen.getByLabelText('Anstellungsart') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('Vollzeit');
+    expect(screen.getByText(failure).closest('[role="status"]')).not.toBeNull();
+    fireEvent.change(screen.getByLabelText('Sichtbar'), { target: { value: 'true' } });
+    fireEvent.change(select, { target: { value: '' } });
+    expect(api.navigate).toHaveBeenCalledTimes(2);
+    expect(
+      api.navigate.mock.calls[1]?.[0].search({ employmentType: 'Vollzeit' }).employmentType
+    ).toBeUndefined();
+    expect(screen.queryByText('Die Stellenanzeigen konnten nicht geladen werden.')).toBeNull();
+  });
+
+  it('keeps a successful empty lookup distinguishable from a failure', async () => {
+    api.categories.mockResolvedValue([]);
+    render(<ProjectedJobsList />);
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(api.categories).toHaveBeenCalled());
+    await waitFor(() => expect(optionNames()).toEqual(['Alle Anstellungsarten']));
+    expect(filterHint()).toBeUndefined();
+    expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  it('reports a failed refetch even while an earlier empty lookup is still cached', async () => {
+    api.categories.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('lookup unavailable'));
+    const view = render(
+      <StudioTableQueryProvider scope={1}>
+        <ProjectedJobsList />
+      </StudioTableQueryProvider>
+    );
+    await screen.findAllByRole('link', { name: 'Stadtentwicklung' });
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(1));
+    expect(filterHint()).toBeUndefined();
+    view.rerender(<StudioTableQueryProvider scope={1}>{null}</StudioTableQueryProvider>);
+    view.rerender(
+      <StudioTableQueryProvider scope={1}>
+        <ProjectedJobsList />
+      </StudioTableQueryProvider>
+    );
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+    expect(optionNames()).toEqual(['Alle Anstellungsarten']);
+  });
+
+  it('resets the failure per access context and ignores a late answer from the previous one', async () => {
+    const organization = deferred<{ id: string; name: string }[]>();
+    const user = deferred<{ id: string; name: string }[]>();
+    const userRetry = deferred<{ id: string; name: string }[]>();
+    const lookups = {
+      organization: [organization.promise],
+      user: [user.promise, userRetry.promise],
+    };
+    api.categories.mockImplementation(
+      (principal: 'organization' | 'user') =>
+        lookups[principal].shift() ?? Promise.resolve([{ id: '3', name: 'Minijob' }])
+    );
+    api.search = { principal: 'organization' };
+    api.navigate.mockImplementation(
+      ({ search }: { search: (current: Record<string, unknown>) => Record<string, unknown> }) => {
+        api.search = search(api.search);
+        return Promise.resolve();
+      }
+    );
+    const view = render(<ProjectedJobsList principalControl={selectableControl} />);
+    await waitFor(() =>
+      expect(api.categories).toHaveBeenLastCalledWith('organization', expect.any(AbortSignal))
+    );
+    fireEvent.change(screen.getByLabelText('Erstellen als'), { target: { value: 'user' } });
+    view.rerender(<ProjectedJobsList principalControl={selectableControl} />);
+    await waitFor(() =>
+      expect(api.categories).toHaveBeenLastCalledWith('user', expect.any(AbortSignal))
+    );
+    await act(async () => user.reject(new Error('lookup unavailable')));
+    await waitFor(() => expect(filterHint()).toBe(failure));
+
+    await act(async () => organization.resolve([{ id: '2', name: 'Teilzeit' }]));
+    expect(filterHint()).toBe(failure);
+    expect(optionNames()).not.toContain('Teilzeit');
+
+    fireEvent.change(screen.getByLabelText('Erstellen als'), { target: { value: 'organization' } });
+    view.rerender(<ProjectedJobsList principalControl={selectableControl} />);
+    await waitFor(() => expect(optionNames()).toContain('Minijob'));
+    expect(filterHint()).toBeUndefined();
+    expect(screen.queryByText(failure)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Erstellen als'), { target: { value: 'user' } });
+    view.rerender(<ProjectedJobsList principalControl={selectableControl} />);
+    await waitFor(() => expect(api.categories).toHaveBeenCalledTimes(4));
+    expect(filterHint()).toBeUndefined();
+    await act(async () => userRetry.resolve([{ id: '4', name: 'Ausbildung' }]));
+    await waitFor(() => expect(optionNames()).toContain('Ausbildung'));
+    expect(filterHint()).toBeUndefined();
   });
 });

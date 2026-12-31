@@ -1,0 +1,10 @@
+{
+  "prNumber": 2584,
+  "body": "Die Demo-Instanz verwaltet die Sprachauswahl ihrer App in Studio Dev.",
+  "plugins": {
+    "app-translations": {
+      "version": "0.0.4",
+      "body": "Studio Dev gleicht die wirksamen Zielsprachen der Demo-Instanz mit dem Staging-Mainserver ab. Bei vorübergehenden Verbindungsfehlern wiederholt Studio den Abgleich."
+    }
+  }
+}

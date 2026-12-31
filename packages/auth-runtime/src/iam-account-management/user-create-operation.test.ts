@@ -2,7 +2,7 @@ import { DEFAULT_ACCOUNT_INVITATION_TEMPLATE } from '@sva/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  readMailTemplate: vi.fn(),
+  synchronizeMailTemplate: vi.fn(),
   persistCreatedUser: vi.fn(),
   prepareCreatedUserAssignments: vi.fn(),
   ensureManagedRealmRolesExist: vi.fn(),
@@ -32,7 +32,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../iam-instance-registry/mail-template-sync.js', () => ({
-  readMailTemplate: state.readMailTemplate,
+  synchronizeMailTemplate: state.synchronizeMailTemplate,
 }));
 vi.mock('./user-create-persistence.js', () => ({
   persistCreatedUser: state.persistCreatedUser,
@@ -80,7 +80,7 @@ vi.mock('./mainserver-user-provisioning.js', () => ({
 
 describe('executeCreateUser', () => {
   beforeEach(() => {
-    state.readMailTemplate.mockResolvedValue({ status: 'synced' });
+    state.synchronizeMailTemplate.mockResolvedValue({ status: 'synced' });
     vi.clearAllMocks();
     state.persistCreatedUser.mockResolvedValue({
       responseData: {
@@ -134,6 +134,50 @@ describe('executeCreateUser', () => {
 
     expect(createUser).toHaveBeenCalledWith(
       expect.objectContaining({ attributes: { instanceId: 'instance-1' } })
+    );
+    expect(state.accountCreateContribution).not.toHaveBeenCalled();
+  }, 15_000);
+
+  it('prepares a confirmed external person without activation, provisioning or invitation', async () => {
+    state.readAccountCreateContribution.mockReturnValueOnce(undefined);
+    const createUser = vi.fn(async () => ({ externalId: 'kc-user-1' }));
+    const { executeCreateUser } = await import('./user-create-operation.js');
+
+    const result = await executeCreateUser({
+      actor: { instanceId: 'instance-1', actorAccountId: 'actor-1' },
+      actorSubject: 'kc-actor-1',
+      identityProvider: {
+        provider: { createUser, syncRoles: vi.fn(async () => undefined) },
+        realm: 'tenant-realm',
+        source: 'instance',
+        clientId: 'tenant-admin',
+        adminRealm: 'tenant-realm',
+        executionMode: 'tenant_admin',
+      },
+      payload: {
+        email: 'alice@example.com',
+        confirmedExternalOwner: true,
+        roleIds: [],
+        sendPasswordSetupEmail: false,
+      },
+    });
+
+    expect(result.invitation.status).toBe('not_requested');
+    expect(state.provisionMainserverUserCredentials).not.toHaveBeenCalled();
+    expect(state.synchronizeMailTemplate).not.toHaveBeenCalled();
+    expect(state.persistCreatedUser).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          status: 'inactive',
+          roleIds: [],
+          groupIds: [],
+          sendPasswordSetupEmail: false,
+        }),
+      })
+    );
+    expect(createUser).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false, attributes: { instanceId: 'instance-1' } })
     );
     expect(state.accountCreateContribution).not.toHaveBeenCalled();
   }, 15_000);
@@ -877,8 +921,8 @@ describe('executeCreateUser', () => {
     expect(result.invitation.status).toBe('sent');
   });
 
-  it('keeps user creation successful and blocks a drifted custom invitation', async () => {
-    state.readMailTemplate.mockResolvedValue({ status: 'drift' });
+  it('keeps user creation successful and blocks an invitation when automatic synchronization fails', async () => {
+    state.synchronizeMailTemplate.mockResolvedValue({ status: 'failed' });
     state.resolveAuthConfigForInstance.mockResolvedValue({
       clientId: 'sva-studio',
       redirectUri: 'https://tenant.example.test/auth/callback',

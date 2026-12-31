@@ -65,8 +65,6 @@ WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2;`;
 
 const toNullableProjectionValue = <T>(value: T | null | undefined): T | null => value ?? null;
 
-const toRequiredProjectionReference = (value: string | null | undefined): string => value ?? '';
-
 const mapMainserverProjectionPayloadRow = (
   row: MainserverProjectionRowInput,
   _actorAccountId: string | undefined,
@@ -98,8 +96,8 @@ const mapMainserverProjectionPayloadRow = (
   status: row.status,
   validation_state: row.validationState,
   history_ref: row.historyRef,
-  current_revision_ref: toRequiredProjectionReference(row.currentRevisionRef),
-  last_audit_event_ref: toRequiredProjectionReference(row.lastAuditEventRef),
+  current_revision_ref: row.currentRevisionRef ?? '',
+  last_audit_event_ref: row.lastAuditEventRef ?? '',
   source_entity_type: row.sourceEntityType,
   source_entity_id: row.sourceEntityId,
 });
@@ -216,6 +214,8 @@ FROM jsonb_to_recordset($1::jsonb) AS item(
 ON CONFLICT ON CONSTRAINT content_list_projection_scope_key
 DO UPDATE SET
   id = EXCLUDED.id,
+  owner_user_id = EXCLUDED.owner_user_id,
+  owner_organization_id = EXCLUDED.owner_organization_id,
   title = EXCLUDED.title,
   published_at = EXCLUDED.published_at,
   publish_from = EXCLUDED.publish_from,
@@ -340,6 +340,8 @@ FROM jsonb_to_recordset($1::jsonb) AS item(
 ON CONFLICT ON CONSTRAINT content_list_projection_scope_key
 DO UPDATE SET
   id = EXCLUDED.id,
+  owner_user_id = EXCLUDED.owner_user_id,
+  owner_organization_id = EXCLUDED.owner_organization_id,
   title = EXCLUDED.title,
   published_at = EXCLUDED.published_at,
   publish_from = EXCLUDED.publish_from,

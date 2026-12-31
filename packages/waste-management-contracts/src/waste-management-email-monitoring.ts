@@ -15,9 +15,10 @@ export type WasteEmailSubscriptionStatus = 'pending' | 'active' | 'unsubscribed'
 export type WasteEmailDeliveryStatus = 'pending' | 'processing' | 'sent' | 'failed' | 'cancelled';
 export type WasteEmailMonitoringQuery = Readonly<{
   page: number;
-  pageSize: number;
+  pageSize: number | 'all';
   status?: WasteEmailSubscriptionStatus;
   subscriptionId?: string;
+  view?: 'detail';
   deliveryPage: number;
 }>;
 export type WasteEmailMonitoringSearchQuery = Omit<WasteEmailMonitoringQuery, 'status'> &

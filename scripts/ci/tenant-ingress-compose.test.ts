@@ -60,7 +60,7 @@ describe.each(profiles)(
       expect(source).not.toContain('HostRegexp');
     });
 
-    it('excludes sensitive path segments for every Studio host', () => {
+    it('excludes sensitive file probes for every Studio host', () => {
       const hosts = parseV1Hosts(readLabel(source, 'traefik.frontend.rule'));
       const rule = readLabel(source, `traefik.http.routers.${router}.rule`);
       const hostRule = hosts.map((host) => `Host(\`${host}\`)`).join(' || ');
@@ -70,19 +70,39 @@ describe.each(profiles)(
 
       const pattern = matcher?.[1];
       if (!pattern) throw new Error('Studio path exclusion is missing');
-      const path = new RegExp(pattern.replace('\\z', '$'), 'iu');
-      for (const blocked of ['/.env', '/api/v1/.env', '/api/.ENV.local', '/nested/.git/config']) {
-        expect(path.test(blocked)).toBe(true);
+      const path = new RegExp(pattern.replaceAll('\\z', '$'), 'iu');
+      for (const blocked of [
+        '/.env',
+        '/api/v1/.env',
+        '/api/.ENV.local',
+        '/nested/.git/config',
+        '/.svn',
+        '/nested/.SVN/entries',
+        '/.git-credentials',
+        '/nested/.git-credentials.bak',
+        '/.git-credentials.backup',
+        '/.git-credentials~',
+        '/phpinfo.php',
+        '/PHPINFO.PHP',
+      ]) {
+        expect(path.test(blocked), blocked).toBe(true);
       }
       for (const allowed of [
+        '/',
+        '/sitemap.xml',
         '/health/ready',
         '/auth/login',
+        '/api/v1/iam/me/context',
         '/.well-known/acme-challenge/token',
         '/api/.github',
         '/api/.envelope',
+        '/api/.svn-status',
+        '/api/.git-credentials-help',
         '/assets/config.env',
+        '/assets/phpinfo.php.txt',
+        '/index.php',
       ]) {
-        expect(path.test(allowed)).toBe(false);
+        expect(path.test(allowed), allowed).toBe(false);
       }
     });
 

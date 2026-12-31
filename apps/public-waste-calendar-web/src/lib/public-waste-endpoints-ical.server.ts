@@ -75,28 +75,40 @@ const resolveReminderSlotSelections = (
       new Map(fraction.slots.map((slot) => [slot.id, slot])),
     ])
   );
-  const reminderSlotSelections = new Map<string, { leadDays: number; time?: string }>();
-  for (const item of reminderItems) {
-    const slot = allowedReminderSlots.get(item.fractionId)?.get(item.slotId);
-    if (!slot) {
+  const alarms = new Map<string, { triggerDaysBefore: number; time?: string }[]>();
+  const seen = new Set<string>();
+  for (const { fractionId, slotId } of reminderItems) {
+    const slot = allowedReminderSlots.get(fractionId)?.get(slotId);
+    const key = `${fractionId}|${slotId}`;
+    if (!slot || seen.has(key)) {
       throw new Error('invalid_query_param:reminderItem');
     }
+    seen.add(key);
 
-    const timing = reminderTimings.get(item.fractionId);
+    const fractionTimings = reminderTimings.get(fractionId);
+    const timingKey = fractionTimings?.has('') ? '' : slotId;
+    const timing = fractionTimings?.get(timingKey);
     if (
       timing &&
-      ((fractionIds.length > 0 && !fractionIds.includes(item.fractionId)) ||
+      ((fractionIds.length > 0 && !fractionIds.includes(fractionId)) ||
         timing.leadDays >
           Math.min(slot.maxLeadDays, wasteManagementMasterDataContract.fractionReminderLeadDayMax))
     ) {
       throw new Error('invalid_query_param:reminderTiming');
     }
-    reminderSlotSelections.set(item.fractionId, timing ?? { leadDays: slot.defaultLeadDays });
+    fractionTimings?.delete(timingKey);
+
+    const fractionAlarms = alarms.get(fractionId) ?? [];
+    fractionAlarms.push({
+      triggerDaysBefore: timing?.leadDays ?? slot.defaultLeadDays,
+      time: timing?.time,
+    });
+    alarms.set(fractionId, fractionAlarms);
   }
-  if ([...reminderTimings.keys()].some((fractionId) => !reminderSlotSelections.has(fractionId))) {
+  if ([...reminderTimings.values()].some((timings) => timings.size > 0)) {
     throw new Error('invalid_query_param:reminderTiming');
   }
-  return reminderSlotSelections;
+  return alarms;
 };
 
 export const handlePublicWasteIcalRequest = async (input: {
@@ -126,7 +138,7 @@ export const handlePublicWasteIcalRequest = async (input: {
         : Promise.resolve([]),
     ]);
     const filteredEntries = filterCalendarEntriesByFractionIds(calendar.listEntries, fractionIds);
-    const reminderSlotSelections = resolveReminderSlotSelections(
+    const alarmsByFraction = resolveReminderSlotSelections(
       calendarReminderFractions,
       reminderItems,
       reminderTimings,
@@ -139,22 +151,12 @@ export const handlePublicWasteIcalRequest = async (input: {
       location: selectionSummary,
       events: filteredEntries.map((entry) => {
         const description = buildPublicWasteIcalEventDescription(entry);
-        const reminderSlot = reminderSlotSelections.get(entry.fractionId);
         return {
           uid: createHash('sha256').update(`public-waste-calendar:${entry.id}`).digest('hex'),
           startDate: normalizeDateForIcal(entry.date),
           summary: entry.fractionLabel,
           ...(description ? { description } : {}),
-          ...(reminderSlot
-            ? {
-                alarms: [
-                  {
-                    triggerDaysBefore: reminderSlot.leadDays,
-                    time: reminderSlot.time,
-                  },
-                ],
-              }
-            : {}),
+          alarms: alarmsByFraction.get(entry.fractionId),
         };
       }),
     });

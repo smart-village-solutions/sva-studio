@@ -173,7 +173,7 @@ const WasteToolsResultSummary = ({
         actions={
           jobId && canOpenJobDetails ? (
             <Button asChild variant="secondary">
-              <Link to="/monitoring/jobs/$jobId" params={{ jobId }}>
+              <Link to="/monitoring/jobs/$jobId" params={{ jobId }} search={{ from: 'waste-tools' }}>
                 {pt('tools.actions.openJobDetails')}
               </Link>
             </Button>

@@ -52,6 +52,9 @@ export type WasteEmailMonitoringLookup = WasteEmailMonitoringQuery & Readonly<{
 const subscriptionFilters = `($1::text IS NULL OR status = $1)
   AND ($2::text IS NULL OR (status = 'active' AND email_hash = $2))`;
 
+const pageBounds = (pageSize: WasteEmailMonitoringLookup['pageSize'], page: number) =>
+  pageSize === 'all' ? [null, 0] : [pageSize, (page - 1) * pageSize];
+
 const loadWasteEmailDeliveryHistory = async (
   executor: SqlExecutor,
   subscriptionId: string,
@@ -68,7 +71,7 @@ const loadWasteEmailDeliveryHistory = async (
       payload->'metadata'->>'pickupDate' AS "pickupDate", last_error AS "lastError"
       FROM waste_email_reminder_outbox WHERE subscription_id = $1::uuid
       ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
-    values: [subscriptionId, pageSize, (deliveryPage - 1) * pageSize],
+    values: [subscriptionId, ...pageBounds(pageSize, deliveryPage)],
   });
   return {
     deliveries: rows.rows.map(({ lastError, ...row }) => ({
@@ -84,12 +87,15 @@ export const loadWasteEmailMonitoring = async (
   query: WasteEmailMonitoringLookup
 ): Promise<WasteEmailMonitoringOverview> => {
   const filters = [query.status ?? null, query.emailHash ?? null];
-  const count = await executor.execute<{ total: number; activeTotal: number }>({
-    text: `SELECT COUNT(*) FILTER (WHERE ${subscriptionFilters})::int AS total,
+  const detail = query.view === 'detail';
+  const count = detail
+    ? null
+    : await executor.execute<{ total: number; activeTotal: number }>({
+        text: `SELECT COUNT(*) FILTER (WHERE ${subscriptionFilters})::int AS total,
       COUNT(*) FILTER (WHERE status = 'active')::int AS "activeTotal"
       FROM waste_email_reminder_subscriptions`,
-    values: filters,
-  });
+        values: filters,
+      });
   const subscriptions = await executor.execute<SubscriptionRow>({
     text: `SELECT s.id::text, s.email, s.status, c.name AS city,
       to_char(s.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt", to_char(s.activated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "activatedAt",
@@ -102,7 +108,7 @@ export const loadWasteEmailMonitoring = async (
       FROM (
         SELECT id, email, status, city_id, created_at, activated_at, unsubscribed_at
         FROM waste_email_reminder_subscriptions
-        WHERE ${subscriptionFilters}
+        WHERE ${subscriptionFilters} ${detail ? 'AND id = $5::uuid' : ''}
         ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4
       ) s
       LEFT JOIN waste_cities c ON c.id = s.city_id
@@ -125,20 +131,23 @@ export const loadWasteEmailMonitoring = async (
         ORDER BY created_at DESC, id DESC LIMIT 1
       ) doi ON true
       ORDER BY s.created_at DESC, s.id DESC`,
-    values: [...filters, query.pageSize, (query.page - 1) * query.pageSize],
+    values: detail
+      ? [...filters, 1, 0, query.subscriptionId ?? null]
+      : [...filters, ...pageBounds(query.pageSize, query.page)],
   });
-  const deliveryHistory = query.subscriptionId && (
-    !query.emailHash || subscriptions.rows.some((row) => row.id === query.subscriptionId)
-  )
-    ? await loadWasteEmailDeliveryHistory(executor, query.subscriptionId, query)
-    : { deliveries: [], deliveryTotal: 0 };
+  const deliveryHistory =
+    query.subscriptionId &&
+    (!(detail || query.emailHash) ||
+      subscriptions.rows.some((row) => row.id === query.subscriptionId))
+      ? await loadWasteEmailDeliveryHistory(executor, query.subscriptionId, query)
+      : { deliveries: [], deliveryTotal: 0 };
   return {
     subscriptions: subscriptions.rows.map(({ email, ...row }) => ({
       ...row,
       maskedEmail: maskWasteEmail(email),
     })),
-    total: count.rows[0]?.total ?? 0,
-    activeTotal: count.rows[0]?.activeTotal ?? 0,
+    total: detail ? subscriptions.rows.length : (count?.rows[0]?.total ?? 0),
+    ...(!detail ? { activeTotal: count?.rows[0]?.activeTotal ?? 0 } : {}),
     ...deliveryHistory,
   };
 };

@@ -105,14 +105,11 @@ const recordInspectedTemplate = async (
   };
 };
 
-const syncLocked = async (
-  instanceId: string,
+const assertExpectedMailTemplate = (
   kind: MailTemplateKind,
-  repository: InstanceRegistryRepository,
-  actorId?: string,
+  view: MailTemplateView,
   expected?: MailTemplateMutation
-): Promise<MailTemplateView> => {
-  const { view, provider } = await inspectMailTemplate(instanceId, kind, repository);
+) => {
   if (
     expected &&
     (view.stored.revision !== expected.expectedRevision ||
@@ -120,19 +117,57 @@ const syncLocked = async (
       !sameMailTemplateTexts(kind, view.keycloakTexts, expected.expectedKeycloakTexts ?? null))
   )
     throw new MailTemplateConflict();
+};
+
+const prepareKeycloakWrite = (
+  instanceId: string,
+  kind: MailTemplateKind,
+  repository: InstanceRegistryRepository,
+  { view, provider, usesKeycloakDefault, invitationOverrides }: Awaited<ReturnType<typeof inspectMailTemplate>>
+) => {
+  const readMessages = provider?.getEffectiveRealmEmailMessages?.bind(provider);
+  if (!readMessages) return null;
+
+  if (usesKeycloakDefault) {
+    const removeOverride = provider?.deleteRealmLocalizationText?.bind(provider);
+    if (!invitationOverrides || !removeOverride) return null;
+    return async () => {
+      for (const key of invitationOverrides) await removeOverride('de', key);
+      const { view: readback } = await inspectMailTemplate(instanceId, kind, repository);
+      return readback.status === 'synced' ? readback.keycloakTexts : null;
+    };
+  }
+
+  const updateTexts = provider?.updateRealmLocalizationTexts?.bind(provider);
+  if (!updateTexts) return null;
+  return async () => {
+    await updateTexts('de', view.studioTexts);
+    const readback = await readMessages('de');
+    return sameMailTemplateTexts(kind, view.studioTexts, readback) ? view.studioTexts : null;
+  };
+};
+
+const syncLocked = async (
+  instanceId: string,
+  kind: MailTemplateKind,
+  repository: InstanceRegistryRepository,
+  actorId?: string,
+  expected?: MailTemplateMutation
+): Promise<MailTemplateView> => {
+  const inspection = await inspectMailTemplate(instanceId, kind, repository);
+  const { view, usesKeycloakDefault } = inspection;
+  assertExpectedMailTemplate(kind, view, expected);
   if (expected?.operation === 'adopt')
     return adoptInspectedTemplate(instanceId, kind, repository, view, actorId);
   const record = (status: MailTemplateView['status'], texts?: Readonly<Record<string, string>>) =>
     recordInspectedTemplate(instanceId, kind, repository, view, status, texts);
-  if (
-    !view.keycloakTexts ||
-    !provider?.updateRealmLocalizationTexts ||
-    !provider.getEffectiveRealmEmailMessages
-  )
-    return record('failed');
-  if (sameMailTemplateTexts(kind, view.studioTexts, view.keycloakTexts))
+  if (kind === 'invitation' && view.status === 'synced') return view;
+  const writeKeycloak = prepareKeycloakWrite(instanceId, kind, repository, inspection);
+  if (!view.keycloakTexts || !writeKeycloak) return record('failed');
+  if (!usesKeycloakDefault && sameMailTemplateTexts(kind, view.studioTexts, view.keycloakTexts))
     return record('synced', view.keycloakTexts);
   const safe =
+    kind === 'invitation' ||
     expected?.operation === 'transfer' ||
     (view.stored.confirmedRealm === view.realm &&
       sameMailTemplateTexts(kind, view.stored.confirmedTexts, view.keycloakTexts));
@@ -145,9 +180,8 @@ const syncLocked = async (
     details: { area: 'mail_template', kind, result: 'requested' },
   });
   try {
-    await provider.updateRealmLocalizationTexts('de', view.studioTexts);
-    const confirmed = await provider.getEffectiveRealmEmailMessages('de');
-    if (!sameMailTemplateTexts(kind, view.studioTexts, confirmed)) return record('failed');
+    const confirmed = await writeKeycloak();
+    if (!confirmed) return record('failed');
     await repository.appendAuditEvent({
       instanceId,
       actorId,
@@ -155,7 +189,7 @@ const syncLocked = async (
       requestId: getWorkspaceContext().requestId,
       details: { area: 'mail_template', kind, result: 'confirmed' },
     });
-    return { ...(await record('synced', view.studioTexts)), keycloakTexts: view.studioTexts };
+    return { ...(await record('synced', confirmed)), keycloakTexts: confirmed };
   } catch {
     logger.warn('Mail template synchronization failed', {
       instance_id: instanceId,

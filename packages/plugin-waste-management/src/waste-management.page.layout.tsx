@@ -59,6 +59,17 @@ export const WasteManagementPageTabs = ({
   const activeTab = visibleTabIds.includes(search.tab)
     ? search.tab
     : (visibleTabIds[0] ?? search.tab);
+  const showListHeading = {
+    fractions: search.fractionsView === 'list',
+    tours: search.toursView === 'list',
+    locations: search.locationsView === 'list',
+    masterData: true,
+    scheduling: search.schedulingView === 'list',
+    tourAssignments: true,
+    output: false,
+    tools: false,
+    settings: false,
+  } satisfies Record<WasteManagementTabId, boolean>;
   return (
     <StudioDetailTabs<WasteManagementTabId>
       ariaLabel={pt('tabs.ariaLabel')}
@@ -66,13 +77,18 @@ export const WasteManagementPageTabs = ({
       onValueChange={onTabChange}
       keepMounted
       preloadOnIntent
-      tabs={visibleTabIds.map((tabId) => ({
-        id: tabId,
-        label: pt(`tabs.${wasteManagementTabTranslationKeyMap[tabId]}.title`),
-        title: null,
-        icon: wasteManagementTabIconMap[tabId],
-        panel: <WasteManagementTabContent pt={pt} tabId={tabId} content={content} />,
-      }))}
+      tabs={visibleTabIds.map((tabId) => {
+        const tabKey = wasteManagementTabTranslationKeyMap[tabId];
+        const title = pt(`tabs.${tabKey}.title`);
+        return {
+          id: tabId,
+          label: title,
+          title: showListHeading[tabId] ? title : null,
+          description: showListHeading[tabId] ? pt(`tabs.${tabKey}.body`) : undefined,
+          icon: wasteManagementTabIconMap[tabId],
+          panel: <WasteManagementTabContent pt={pt} tabId={tabId} content={content} />,
+        };
+      })}
     />
   );
 };

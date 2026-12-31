@@ -13,7 +13,7 @@ cleanup() {
 
   trap - EXIT
   echo "Removing temporary validation container: ${VALIDATION_CONTAINER_NAME}"
-  docker rm --force "${VALIDATION_CONTAINER_NAME}" >/dev/null 2>&1 || true
+  docker rm --force --volumes "${VALIDATION_CONTAINER_NAME}" >/dev/null 2>&1 || true
   exit "${exit_code}"
 }
 

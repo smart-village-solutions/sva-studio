@@ -3,6 +3,23 @@ import { voucherTranslationsDe } from './plugin.translations.de.js';
 import { voucherTranslationsEn } from './plugin.translations.en.js';
 const mediaMessages = {
   de: {
+    mediaPickerLoading: 'Medien werden geladen.',
+    imagePickerEmpty: 'Keine Bilder gefunden.',
+    mediaPickerUploadRegionLabel: 'Bilddatei hochladen',
+    mediaPickerUploadTitle: 'Neues Medium hochladen',
+    mediaPickerUploadDescription:
+      'Laden Sie ein Bild hoch und prüfen Sie danach die Metadaten vor der Übernahme.',
+    mediaPickerSelectFile: 'Datei auswählen',
+    mediaPickerUploadSupportLabel: 'Unterstützt werden JPG, PNG und WebP.',
+    mediaPickerReviewTitle: 'Metadaten prüfen',
+    mediaPickerReviewDescription:
+      'Ergänzen Sie Titel, Alternativtext und weitere Metadaten, bevor das Medium übernommen wird.',
+    mediaPickerAltText: 'Alternativtext',
+    mediaPickerLicense: 'Lizenz',
+    mediaPickerBackToLibrary: 'Zurück zur Mediathek',
+    mediaPickerBackToUpload: 'Zurück zum Upload',
+    mediaPickerOpenMediaManagement: 'In Medienverwaltung öffnen',
+    mediaPickerUseMedia: 'Medium übernehmen',
     mediaPickerTitle: 'Medium hinzufügen',
     mediaPickerDescription: 'Wählen Sie ein öffentliches Bild aus der Studio-Medienbibliothek.',
     mediaPickerLibraryAction: 'Medium aus der Bibliothek hinzufügen',
@@ -46,6 +63,21 @@ const mediaMessages = {
     mediaPickerMetadataSaveError: 'Die Metadaten konnten nicht gespeichert werden.',
   },
   en: {
+    mediaPickerLoading: 'Loading media.',
+    imagePickerEmpty: 'No images found.',
+    mediaPickerUploadRegionLabel: 'Upload image file',
+    mediaPickerUploadTitle: 'Upload new media',
+    mediaPickerUploadDescription: 'Upload an image and review its metadata before assigning it.',
+    mediaPickerSelectFile: 'Choose file',
+    mediaPickerUploadSupportLabel: 'Supported formats: JPG, PNG, and WebP.',
+    mediaPickerReviewTitle: 'Review metadata',
+    mediaPickerReviewDescription: 'Complete title, alt text, and metadata before using this asset.',
+    mediaPickerAltText: 'Alt text',
+    mediaPickerLicense: 'License',
+    mediaPickerBackToLibrary: 'Back to library',
+    mediaPickerBackToUpload: 'Back to upload',
+    mediaPickerOpenMediaManagement: 'Open in media management',
+    mediaPickerUseMedia: 'Use media',
     mediaPickerTitle: 'Add media',
     mediaPickerDescription: 'Choose a public image from the Studio media library.',
     mediaPickerLibraryAction: 'Add media from the library',
@@ -87,17 +119,30 @@ const mediaMessages = {
     mediaPickerMetadataSaveError: 'The metadata could not be saved.',
   },
 } as const;
+/** Rights of the voucher start page under App › Module (#2191). */
+const appConfigurationPermissions = {
+  de: {
+    appConfigurationRead: 'Gutschein-Startseite ansehen',
+    appConfigurationUpdate: 'Gutschein-Startseite bearbeiten',
+  },
+  en: {
+    appConfigurationRead: 'View voucher start page',
+    appConfigurationUpdate: 'Edit voucher start page',
+  },
+} as const;
 export const pluginVouchersTranslations = {
   de: {
     vouchers: {
       ...voucherTranslationsDe,
       messages: { ...voucherTranslationsDe.messages, ...mediaMessages.de },
+      permissions: { ...voucherTranslationsDe.permissions, ...appConfigurationPermissions.de },
     },
   },
   en: {
     vouchers: {
       ...voucherTranslationsEn,
       messages: { ...voucherTranslationsEn.messages, ...mediaMessages.en },
+      permissions: { ...voucherTranslationsEn.permissions, ...appConfigurationPermissions.en },
     },
   },
 } as const satisfies PluginTranslations;

@@ -5,6 +5,8 @@ import {
   StudioPageTitle,
 } from '@sva/studio-ui-react';
 
+import type { ReactNode } from 'react';
+
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
 import { Card } from '../../../components/ui/card';
@@ -28,10 +30,12 @@ export const UserEditHeader = ({
   controller,
   user,
   canUpdateUser,
+  saveAction,
 }: {
   controller: UserEditController;
   user: UserEditUser;
   canUpdateUser: boolean;
+  saveAction: ReactNode;
 }) => {
   const {
     onSendPasswordSetupEmail,
@@ -67,7 +71,11 @@ export const UserEditHeader = ({
             {user.roles.map((role) => {
               const validityLabel = formatRoleValidity(role);
               return (
-                <Badge key={role.roleId} variant="outline" className="h-auto items-start py-1">
+                <Badge
+                  key={role.roleId}
+                  variant="outline"
+                  className="h-auto flex-col items-start py-1"
+                >
                   <span className="block">{role.roleName}</span>
                   {validityLabel ? (
                     <span className="block text-[11px] text-muted-foreground">{validityLabel}</span>
@@ -76,7 +84,11 @@ export const UserEditHeader = ({
               );
             })}
             {user.groups?.map((group) => (
-              <Badge key={group.groupId} variant="outline" className="h-auto items-start py-1">
+              <Badge
+                key={group.groupId}
+                variant="outline"
+                className="h-auto flex-col items-start py-1"
+              >
                 <span className="block">{group.displayName}</span>
                 <span className="block text-[11px] text-muted-foreground">
                   {t('admin.users.edit.groupOrigin', { value: group.origin })}
@@ -114,6 +126,7 @@ export const UserEditHeader = ({
         <Button type="button" variant="secondary" onClick={retryUserLoad}>
           {t('admin.users.actions.retry')}
         </Button>
+        {saveAction}
       </div>
     </Card>
   );

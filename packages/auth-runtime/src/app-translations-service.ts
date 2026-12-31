@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { CatalogValue } from '@sva/core';
 import { loadDefaultExternalInterfaceRecord } from '@sva/data-repositories/server';
+import { createSdkLogger } from '@sva/server-runtime';
 import { withIamAppDb } from './db.js';
 import { translationServiceBindingSchema as bindingSchema } from './app-translations-binding.js';
 import { readBoundedCatalogBody } from './app-translations.js';
@@ -30,11 +31,50 @@ import {
   type TranslationServiceInput,
 } from './app-translations-service-contract.js';
 
+const logger = createSdkLogger({ component: 'app-translation-service', level: 'info' });
+const safeProviderErrorCodes = new Set([
+  'deepl_rate_limited',
+  'deepl_unavailable',
+  'ssf_translation_unavailable',
+]);
+
 const reply = (status: number, data: unknown) =>
   Response.json(data, {
     status,
     headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
   });
+
+const replyUnavailable = (
+  correlation: Record<string, unknown>,
+  reason: string,
+  providerErrorCode?: string
+) => {
+  const event = 'app_translation.service_unavailable';
+  logger.warn(event, {
+    event,
+    http_status: 503,
+    route_template: '/api/v1/app-translations/translate',
+    reason_code: reason,
+    ...(providerErrorCode ? { provider_error_code: providerErrorCode } : {}),
+  });
+  return reply(503, { ...correlation, error: 'service_unavailable', retryable: true });
+};
+
+const replyToTranslationFailure = (
+  correlation: Record<string, unknown>,
+  reason: string,
+  error: unknown
+) => {
+  if (translationFailureIsTerminal(error))
+    return reply(502, { ...correlation, error: 'translation_failed', retryable: false });
+  const providerErrorCode =
+    reason === 'translation_provider_failed' &&
+    error instanceof Error &&
+    safeProviderErrorCodes.has(error.message)
+      ? error.message
+      : undefined;
+  return replyUnavailable(correlation, reason, providerErrorCode);
+};
 
 const readAccess = async (
   instanceId: string,
@@ -93,6 +133,34 @@ const readAccess = async (
 
 type TranslationServiceAccess = NonNullable<Awaited<ReturnType<typeof readAccess>>>;
 
+const translateForService = async (
+  input: TranslationServiceInput,
+  access: TranslationServiceAccess,
+  requestSignal: AbortSignal,
+  correlation: Record<string, unknown>
+) => {
+  const deadline = AbortSignal.timeout(35000);
+  const signal = AbortSignal.any([requestSignal, deadline]);
+  const replyAborted = () =>
+    replyUnavailable(
+      correlation,
+      signal.reason === deadline.reason ? 'translation_timeout' : 'translation_request_aborted'
+    );
+  try {
+    const translated =
+      input.profileId === 'static-html-v1'
+        ? await translateStaticHtml(access.translate, input.entries[0].text, signal)
+        : await access.translate(
+            input.entries.map((entry) => entry.text),
+            signal
+          );
+    return signal.aborted ? replyAborted() : translated;
+  } catch (error) {
+    if (signal.aborted && !translationFailureIsTerminal(error)) return replyAborted();
+    throw error;
+  }
+};
+
 const accessUnchanged = (
   current: TranslationServiceAccess | null,
   access: TranslationServiceAccess
@@ -117,29 +185,20 @@ const authenticateTranslation = async (
   try {
     identity = await verifyServiceJwt(token, binding.data);
   } catch (error) {
-    const unavailable = isServiceIdentityProviderUnavailable(error);
-    return reply(unavailable ? 503 : 401, {
+    if (isServiceIdentityProviderUnavailable(error))
+      return replyUnavailable(correlation, 'service_identity_provider_unavailable');
+    return reply(401, {
       ...correlation,
-      error: unavailable ? 'service_unavailable' : 'service_authentication_invalid',
-      retryable: unavailable,
+      error: 'service_authentication_invalid',
+      retryable: false,
     });
   }
   if (identity.azp !== binding.data.clientId || identity.sub !== binding.data.subject)
     return reply(403, { ...correlation, error: 'translation_forbidden', retryable: false });
-  const { pin, request, claim } = await loadTranslationDispatch(input, binding.data.subject);
-  if (pin && pin.request !== request)
-    return reply(403, { ...correlation, error: 'translation_forbidden', retryable: false });
-  const access = await readAccess(input.instanceId, input.targetLocale, pin);
-  if (!access || JSON.stringify(access.binding) !== JSON.stringify(binding.data))
-    return reply(403, { ...correlation, error: 'translation_forbidden', retryable: false });
-  return {
-    access,
-    identity,
-    claim: () => claim(access.pin),
-  };
+  return { binding: binding.data, identity };
 };
 
-export const appTranslationServiceHandler = async (request: Request): Promise<Response> => {
+const readTranslationRequest = async (request: Request) => {
   if (request.method !== 'POST')
     return reply(405, { error: 'method_not_allowed', retryable: false });
   const token = readBearerToken(request);
@@ -152,7 +211,13 @@ export const appTranslationServiceHandler = async (request: Request): Promise<Re
   const parsed = translationServiceRequestSchema.safeParse(body.data);
   if (!parsed.success)
     return reply(400, { error: 'invalid_translation_request', retryable: false });
-  const input = parsed.data;
+  return { input: parsed.data, token };
+};
+
+export const appTranslationServiceHandler = async (request: Request): Promise<Response> => {
+  const parsed = await readTranslationRequest(request);
+  if (parsed instanceof Response) return parsed;
+  const { input, token } = parsed;
   const correlation = {
     schemaVersion: 1,
     requestId: input.requestId,
@@ -161,37 +226,45 @@ export const appTranslationServiceHandler = async (request: Request): Promise<Re
     sourceLocale: input.sourceLocale,
     targetLocale: input.targetLocale,
   };
+  let failureReason = 'translation_service_binding_check_failed';
   try {
     const authenticated = await authenticateTranslation(input, token, correlation);
     if (authenticated instanceof Response) return authenticated;
-    const { access, identity, claim } = authenticated;
+    const { binding, identity } = authenticated;
+    failureReason = 'translation_dispatch_lookup_failed';
+    const dispatch = await loadTranslationDispatch(input, binding.subject);
+    if (dispatch.pin && dispatch.pin.request !== dispatch.request)
+      return reply(403, { ...correlation, error: 'translation_forbidden', retryable: false });
+    failureReason = 'translation_access_check_failed';
+    const access = await readAccess(input.instanceId, input.targetLocale, dispatch.pin);
+    if (!access || JSON.stringify(access.binding) !== JSON.stringify(binding))
+      return reply(403, { ...correlation, error: 'translation_forbidden', retryable: false });
+    failureReason = 'translation_rate_limit_check_failed';
     const limited = consumeRateLimit({
       instanceId: input.instanceId,
       actorKeycloakSubject: `translation-service:${access.binding.subject}`,
       scope: 'bulk',
     });
     if (limited) return reply(429, { ...correlation, error: 'rate_limited', retryable: true });
-    if (!(await claim()))
-      return reply(503, { ...correlation, error: 'service_unavailable', retryable: true });
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(35000)]);
-    const translated =
-      input.profileId === 'static-html-v1'
-        ? await translateStaticHtml(access.translate, input.entries[0].text, signal)
-        : await access.translate(
-            input.entries.map((entry) => entry.text),
-            signal
-          );
-    if (signal.aborted) throw new Error('deepl_unavailable');
+    failureReason = 'translation_dispatch_claim_failed';
+    if (!(await dispatch.claim(access.pin)))
+      return replyUnavailable(correlation, 'translation_dispatch_claim_conflict');
+    failureReason = 'translation_provider_failed';
+    const translated = await translateForService(input, access, request.signal, correlation);
+    if (translated instanceof Response) return translated;
     if (typeof identity.exp === 'number' && identity.exp * 1000 <= Date.now())
       return reply(401, {
         ...correlation,
         error: 'service_authentication_invalid',
         retryable: false,
       });
+    failureReason = 'translation_result_processing_failed';
     assertTranslatedEntries(input, translated);
+    failureReason = 'translation_access_recheck_failed';
     const current = await readAccess(input.instanceId, input.targetLocale, access.pin);
     if (!accessUnchanged(current, access))
       return reply(403, { ...correlation, error: 'translation_forbidden', retryable: false });
+    failureReason = 'translation_result_processing_failed';
     const result = {
       ...correlation,
       entries: input.entries.map((entry, index) => ({ ...entry, text: translated[index] })),
@@ -200,11 +273,6 @@ export const appTranslationServiceHandler = async (request: Request): Promise<Re
       throw new Error('deepl_invalid_response');
     return reply(200, result);
   } catch (error) {
-    const terminal = translationFailureIsTerminal(error);
-    return reply(terminal ? 502 : 503, {
-      ...correlation,
-      error: terminal ? 'translation_failed' : 'service_unavailable',
-      retryable: !terminal,
-    });
+    return replyToTranslationFailure(correlation, failureReason, error);
   }
 };

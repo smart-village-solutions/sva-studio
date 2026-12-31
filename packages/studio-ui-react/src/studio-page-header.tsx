@@ -22,10 +22,12 @@ export function StudioPageTitleAccessoryProvider({
 
 export type StudioPageTitleProps = React.ComponentPropsWithoutRef<'h1'> &
   Readonly<{
+    as?: 'h1' | 'h2' | 'h3' | 'h4';
     withAccessory?: boolean;
   }>;
 
 export function StudioPageTitle({
+  as: Heading = 'h1',
   className,
   withAccessory = false,
   ...props
@@ -34,7 +36,7 @@ export function StudioPageTitle({
 
   return (
     <div className="inline-flex max-w-full min-w-0 items-center gap-1">
-      <h1
+      <Heading
         className={cn(
           'min-w-0 break-words text-3xl font-semibold leading-9 text-foreground',
           className
@@ -48,6 +50,7 @@ export function StudioPageTitle({
 
 export type StudioPageHeaderProps = Readonly<{
   title: React.ReactNode;
+  titleAs?: StudioPageTitleProps['as'];
   titleId?: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
@@ -57,6 +60,7 @@ export type StudioPageHeaderProps = Readonly<{
 
 export function StudioPageHeader({
   title,
+  titleAs,
   titleId,
   description,
   actions,
@@ -67,7 +71,7 @@ export function StudioPageHeader({
     <header className={cn('@container', className)}>
       <div className="flex min-w-0 flex-col gap-4 @min-[880px]:flex-row @min-[880px]:items-start @min-[880px]:justify-between">
         <div className="min-w-0 space-y-2">
-          <StudioPageTitle id={titleId} withAccessory={withTitleAccessory}>
+          <StudioPageTitle as={titleAs} id={titleId} withAccessory={withTitleAccessory}>
             {title}
           </StudioPageTitle>
           {description ? (

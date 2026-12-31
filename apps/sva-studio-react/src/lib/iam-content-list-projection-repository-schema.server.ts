@@ -1,3 +1,4 @@
+import { createSdkLogger } from '@sva/server-runtime';
 import {
   isMainserverContentType,
   type MainserverContentType,
@@ -8,6 +9,11 @@ import {
   type ProjectionRefreshTrigger,
 } from './iam-content-list-projection-model.server.js';
 import { buildMainserverProjectionScopeKey } from './mainserver-projection-scope.server.js';
+
+export const contentProjectionLogger = createSdkLogger({
+  component: 'iam-content-list-projection',
+  level: 'info',
+});
 
 export type ProjectionSyncStateSchemaMode = 'legacy' | 'scoped';
 export type ProjectionTableSchemaMode = 'legacy' | 'scoped';
@@ -97,6 +103,7 @@ export const buildMainserverReadScopeKeys = (input: {
   readonly contentTypes: readonly string[];
   readonly actorAccountId: string | undefined;
   readonly activeOrganizationId: string | undefined;
+  readonly fullyScopedTypes?: ReadonlySet<string>;
 }): readonly string[] => {
   if (!input.actorAccountId) {
     return [];
@@ -113,15 +120,17 @@ export const buildMainserverReadScopeKeys = (input: {
       const principalTypes = input.activeOrganizationId
         ? (['user', 'organization', undefined] as const)
         : (['user', undefined] as const);
-      return principalTypes.map((actingPrincipalType) =>
-        buildMainserverProjectionScopeKey({
-          instanceId: input.instanceId,
-          actorAccountId,
-          activeOrganizationId: input.activeOrganizationId,
-          ...(actingPrincipalType ? { actingPrincipalType } : {}),
-          contentType: mainserverContentType,
-        })
-      );
+      return principalTypes
+        .filter((principalType) => principalType || !input.fullyScopedTypes?.has(contentType))
+        .map((actingPrincipalType) =>
+          buildMainserverProjectionScopeKey({
+            instanceId: input.instanceId,
+            actorAccountId,
+            activeOrganizationId: input.activeOrganizationId,
+            ...(actingPrincipalType ? { actingPrincipalType } : {}),
+            contentType: mainserverContentType,
+          })
+        );
     })
     .filter((value, index, values) => values.indexOf(value) === index);
 };
@@ -209,11 +218,33 @@ export const buildProjectionLogContext = (
   actor_account_id: target.actorAccountId ?? null,
   content_type: target.contentType,
   instance_id: target.instanceId,
-  keycloak_subject: target.keycloakSubject,
   organization_id: target.organizationId ?? null,
-  projection_scope_key: buildProjectionTargetKey(target),
+  acting_principal_type: target.actingPrincipalType ?? null,
   refresh_trigger: trigger,
 });
 
 export const toMainserverContentType = (value: string): MainserverContentType | null =>
   isMainserverContentType(value) ? value : null;
+
+export const loadProjectionRefreshLeader = async (
+  client: ProjectionDbClient,
+  target: ContentProjectionSyncTarget,
+  schemaMode: ProjectionSyncStateSchemaMode
+): Promise<{ refresh_run_id: string | null; generation: string | null } | null> => {
+  const result = await client.query<{
+    refresh_run_id: string | null;
+    generation: string | null;
+  }>(
+    schemaMode === 'scoped'
+      ? `SELECT refresh_run_id::text, generation::text FROM iam.content_list_projection_sync_state
+         WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2
+           AND sync_scope_key = $3 LIMIT 1 FOR UPDATE;`
+      : `SELECT refresh_run_id::text, generation::text FROM iam.content_list_projection_sync_state
+         WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2
+         LIMIT 1 FOR UPDATE;`,
+    schemaMode === 'scoped'
+      ? [target.instanceId, target.contentType, buildMainserverSyncScopeKey(target)]
+      : [target.instanceId, target.contentType]
+  );
+  return result.rows[0] ?? null;
+};

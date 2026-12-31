@@ -1,3 +1,5 @@
+import { channel } from 'node:diagnostics_channel';
+
 import type { createConfiguredSsfKeycloakAuthorizationProjectionTarget } from '@sva/plugin-ssf/runtime';
 type TargetConfiguration = Parameters<
   typeof createConfiguredSsfKeycloakAuthorizationProjectionTarget
@@ -33,6 +35,7 @@ vi.mock('@sva/auth-runtime/server', () => ({
 }));
 vi.mock('@sva/data-repositories/server', () => ({ loadInstanceById: mocks.instance }));
 vi.mock('@sva/plugin-ssf/runtime', () => ({
+  SSF_DATABASE_IDLE_CLIENT_ERROR_CHANNEL: 'sva.plugin-ssf.database.idle-client-error',
   createConfiguredSsfKeycloakAuthorizationProjectionTarget: mocks.target,
   createPostgresSsfAuthorizationProjectionStore: mocks.store,
   createSsfAuthorizationProjectionRuntime: mocks.runtime,
@@ -114,4 +117,13 @@ it('binds every projection phase to the realm snapshot loaded for the lifecycle 
   expect(mocks.resolveTenant).toHaveBeenCalledWith('tenant-a', 'ssf-frontend', 'realm-a');
   expect(mocks.prepareClients).toHaveBeenCalledWith('tenant-a', 'realm-a');
   expect(mocks.provisioningClientsReady).toHaveBeenCalledWith('tenant-a', 'realm-a');
+});
+
+it('logs the affected pool when an idle SSF database client fails', async () => {
+  channel('sva.plugin-ssf.database.idle-client-error').publish('sva-studio-ssf-root');
+  await vi.waitFor(() =>
+    expect(mocks.warn).toHaveBeenCalledWith('ssf_database_idle_client_error', {
+      pool: 'sva-studio-ssf-root',
+    })
+  );
 });

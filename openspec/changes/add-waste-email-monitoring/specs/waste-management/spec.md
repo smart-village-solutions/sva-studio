@@ -20,6 +20,13 @@ Das Abfallkalender-Plugin SHALL im Studio unter Monitoring eine rein lesende, pa
 - **AND** der erste und letzte Buchstabe jedes Adressteils bleiben sichtbar, während die übrigen Zeichen maskiert werden; Teile mit höchstens zwei Zeichen werden vollständig maskiert
 - **AND** die Ansicht erläutert, dass Provider-Übergabe und Postfachempfang unterschiedliche Zustände sind
 
+#### Scenario: Versanddetails sind direkt aufrufbar
+
+- **WHEN** ein berechtigter Benutzer **Versand ansehen** öffnet oder die Detailansicht neu lädt
+- **THEN** zeigt Studio die maskierten Abo-Daten und den Versandverlauf zum gewählten Abo auf einer eigenen Ansicht
+- **AND** führt der Rücklink zur vorherigen Listenseite mit ihrem Statusfilter
+- **AND** bleibt eine eingegebene E-Mail-Adresse beim Wechsel innerhalb der Ansicht flüchtig und erscheint weder in der URL noch im persistenten Browserzustand
+
 #### Scenario: Versandstatus der Bestätigungsmail bleibt bei späteren Erinnerungen sichtbar
 
 - **WHEN** ein berechtigter Benutzer ein Abo mit gespeichertem Double-Opt-in-Auftrag betrachtet

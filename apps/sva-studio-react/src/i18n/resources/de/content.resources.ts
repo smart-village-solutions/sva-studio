@@ -1,4 +1,5 @@
 import { contentDEErrors } from './content.errors.partial.resources.js';
+import { contentDESync } from './content.sync.partial.resources.js';
 export const contentDEResources = {
   leaveGuard: {
     save: 'Speichern und fortfahren',
@@ -108,6 +109,12 @@ export const contentDEResources = {
     ariaLabel: 'Inhalte',
     headerTitle: 'Überschrift',
     headerType: 'Typ',
+    headerOwner: 'Inhaber',
+    ownerUnavailable: 'Unbekannt',
+    pushSent: 'Push versendet am {{date}}',
+    pushPlanned: 'Push geplant für {{date}}',
+    pushStopped: 'Push neu terminieren',
+    pushFailed: 'Push nicht bestätigt',
     headerPublished: 'Veröffentlichungsdatum',
     headerCreated: 'Erstellungsdatum',
     headerUpdated: 'Änderungsdatum',
@@ -174,6 +181,7 @@ export const contentDEResources = {
       'Der Autorenkontext konnte nicht eindeutig bestimmt werden. Schreibaktionen bleiben gesperrt.',
     resourceLoading:
       'Der Ressourcenprincipal wird geladen. Schreibaktionen sind vorübergehend gesperrt.',
+    resourceDenied: 'Du hast keinen Lesezugriff auf diesen Inhalt.',
     resourceUnavailable:
       'Der Ressourcenprincipal konnte nicht eindeutig bestimmt werden. Schreibaktionen bleiben gesperrt.',
     mainserverNotReady: 'Mainserver-Anbindung nicht bereit. Bitte Administration kontaktieren.',
@@ -182,6 +190,7 @@ export const contentDEResources = {
     title: 'Inhaber',
     currentOwner: 'Aktueller Inhaber',
     noOwner: 'Kein eindeutiger Inhaber zugeordnet',
+    externalOwner: '{{name}} (extern)',
     ownerUnresolved: 'Keinem Account oder keiner Organisation eindeutig zugeordnet.',
     ownerResolutionFailed: 'Die Account- oder Organisationszuordnung konnte nicht geprüft werden.',
     account: 'Persönlicher Account',
@@ -220,6 +229,8 @@ export const contentDEResources = {
     targetVerificationFailed:
       'Die DataProvider-Zuordnung des Zielinhabers konnte nicht bestätigt werden.',
     unsupported: 'Dieser Inhaltstyp unterstützt die Übertragung nicht.',
+    checking: 'Die Berechtigung zur Übertragung wird geprüft.',
+    checkFailed: 'Die Berechtigung zur Übertragung konnte nicht geprüft werden.',
     providerRejected: 'Der Mainserver hat die Übertragung abgelehnt.',
     reconciliationRequired:
       'Das Ergebnis der Übertragung ist nicht eindeutig. Bitte starte keinen weiteren Versuch und lasse den Vorgang prüfen.',
@@ -272,6 +283,7 @@ export const contentDEResources = {
     deleteRefreshError:
       'Die Löschung war erfolgreich, aber die Inhaltsliste konnte nicht aktualisiert werden.',
     loading: 'Inhalte werden geladen ...',
+    refreshing: 'Inhalte werden aktualisiert …',
     loadError: 'Inhalte konnten nicht geladen werden.',
     saveError: 'Inhalt konnte nicht gespeichert werden.',
     actionsDisabled:
@@ -353,19 +365,7 @@ export const contentDEResources = {
     copyFailure:
       'Kopieren war nicht möglich. Sie können den Text im Feld markieren und manuell kopieren.',
   },
-  sync: {
-    refresh: 'Aktualisieren',
-    refreshing: 'Synchronisiert ...',
-    running: 'Die Mainserver-Inhalte werden gerade im Hintergrund synchronisiert.',
-    partial:
-      'Die Liste ist unvollständig. Sortierung, Filter und Anzahl beziehen sich nur auf die bereits lokal verfügbaren Inhalte.',
-    runningWithSnapshot:
-      'Die Mainserver-Inhalte werden gerade im Hintergrund synchronisiert. Angezeigt wird der letzte erfolgreiche Stand von {{value}}.',
-    stale:
-      'Die angezeigten Mainserver-Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. Ein Hintergrundabgleich wurde angestoßen.',
-    staleWithError:
-      'Die angezeigten Mainserver-Inhalte stammen aus dem letzten erfolgreichen Abgleich von {{value}}. Der letzte Hintergrundabgleich meldete {{errorCode}}.',
-  },
+  sync: contentDESync,
   diagnostics: {
     title: 'Mainserver-Autorendiagnose',
     description:

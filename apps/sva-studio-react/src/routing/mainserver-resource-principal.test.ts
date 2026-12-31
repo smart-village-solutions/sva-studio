@@ -30,9 +30,9 @@ describe('resolveContentOwnershipSupport', () => {
     ['faq.faq', { owner: true, transfer: true }],
     ['news.article', { owner: true, transfer: true }],
     ['surveys.survey', { owner: true, transfer: false }],
-    ['jobs.job', { owner: false, transfer: false }],
+    ['jobs.job', { owner: true, transfer: true }],
     ['vouchers.voucher', { owner: false, transfer: false }],
-    ['construction-sites.construction-site', { owner: false, transfer: false }],
+    ['construction-sites.construction-site', { owner: true, transfer: true }],
     ['tours.tour', { owner: false, transfer: false }],
   ])('follows the adapter for %s', (contentType, support) => {
     expect(resolveContentOwnershipSupport(contentType, '7')).toEqual(support);

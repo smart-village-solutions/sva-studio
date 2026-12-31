@@ -2,6 +2,7 @@ export type SvaMainserverProviderKey = 'sva_mainserver';
 export type SvaMainserverVerificationStatus = 'ok' | 'error' | 'disabled';
 
 export type SvaMainserverErrorCode =
+  | 'content_transfer_identity_conflict'
   | 'content_transfer_provider_rejected'
   | 'content_transfer_write_unavailable'
   | 'config_not_found'
@@ -51,6 +52,8 @@ export type SvaMainserverConnectionInput = {
   readonly activeOrganizationId?: string;
   readonly actingPrincipalType?: 'organization' | 'user';
   readonly credentialFingerprint?: string;
+  readonly editorialRead?: true;
+  readonly existingContent?: true;
 };
 
 export type SvaMainserverOwnershipTransferContent =

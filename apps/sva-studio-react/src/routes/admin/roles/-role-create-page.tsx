@@ -1,13 +1,13 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  addStudioCreatedSaveFeedback,
   Button,
   getStudioFormFieldProps,
   StudioField,
   StudioFormSummaryErrors,
   StudioPageTitle,
   StudioPersistentFormError,
+  StudioNotice,
   StudioSaveButton,
   useStudioSaveFeedback,
 } from '@sva/studio-ui-react';
@@ -39,8 +39,8 @@ const createRoleCreateSchema = () =>
   });
 
 export const RoleCreatePage = () => {
-  const navigate = useNavigate();
   const saveFeedback = useStudioSaveFeedback();
+  const [createdId, setCreatedId] = React.useState<string>();
   const [mutationError, setMutationError] = React.useState<IamHttpError | null>(null);
   const roleCreateSchema = React.useMemo(() => createRoleCreateSchema(), []);
   const form = useForm<RoleCreateFormValues>({
@@ -69,6 +69,7 @@ export const RoleCreatePage = () => {
   }, [isDirty, saveFeedback.markDirty]);
 
   const saveRole = async (values: RoleCreateFormValues) => {
+    if (createdId) return;
     setMutationError(null);
     const operationId = saveFeedback.beginSaving();
     try {
@@ -79,11 +80,7 @@ export const RoleCreatePage = () => {
       });
 
       saveFeedback.markSaved(operationId);
-      await navigate({
-        to: '/admin/roles/$roleId',
-        params: { roleId: created.data.id },
-        state: (previous) => addStudioCreatedSaveFeedback(previous, 'roles', created.data.id),
-      });
+      setCreatedId(created.data.id);
     } catch (error) {
       setMutationError(asIamError(error));
       saveFeedback.markFailed(operationId);
@@ -106,51 +103,67 @@ export const RoleCreatePage = () => {
         </Button>
       </header>
 
-      <Card className="space-y-4 p-4">
-        <form className="grid gap-4" onSubmit={onSubmit} noValidate>
-          <StudioFormSummaryErrors
-            errors={summaryErrors}
-            title={t('account.messages.validationSummary')}
-          />
-          <StudioField
-            {...displayNameField}
-            label={t('admin.roles.createDialog.nameLabel')}
-            required
-          >
-            <Input
-              {...register('displayName', {
-                onChange: () => setMutationError(null),
-              })}
-              required
-            />
-          </StudioField>
-          <StudioField
-            id="create-role-description"
-            label={t('admin.roles.createDialog.descriptionLabel')}
-          >
-            <Textarea
-              {...register('description', {
-                onChange: () => setMutationError(null),
-              })}
-              id="create-role-description"
-            />
-          </StudioField>
-          <div className="mt-2 flex justify-end gap-3">
-            <Button asChild type="button" variant="secondary">
-              <Link to="/admin/roles">{t('account.actions.cancel')}</Link>
+      {createdId ? (
+        <StudioNotice
+          tone="success"
+          title={t('account.actions.saved')}
+          focusOnMount
+          role="status"
+          actions={
+            <Button asChild>
+              <Link to="/admin/roles/$roleId" params={{ roleId: createdId }}>
+                {t('account.actions.openDetails')}
+              </Link>
             </Button>
-            <StudioSaveButton
-              type="submit"
-              status={saveFeedback.status}
-              labels={{
-                idle: t('admin.roles.actions.create'),
-                saving: t('account.actions.saving'),
-                saved: t('account.actions.saved'),
-              }}
+          }
+        />
+      ) : (
+        <Card className="space-y-4 p-4">
+          <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+            <StudioFormSummaryErrors
+              errors={summaryErrors}
+              title={t('account.messages.validationSummary')}
             />
-          </div>
-        </form>
-      </Card>
+            <StudioField
+              {...displayNameField}
+              label={t('admin.roles.createDialog.nameLabel')}
+              required
+            >
+              <Input
+                {...register('displayName', {
+                  onChange: () => setMutationError(null),
+                })}
+                required
+              />
+            </StudioField>
+            <StudioField
+              id="create-role-description"
+              label={t('admin.roles.createDialog.descriptionLabel')}
+            >
+              <Textarea
+                {...register('description', {
+                  onChange: () => setMutationError(null),
+                })}
+                id="create-role-description"
+              />
+            </StudioField>
+            <div className="mt-2 flex justify-end gap-3">
+              <Button asChild type="button" variant="secondary">
+                <Link to="/admin/roles">{t('account.actions.cancel')}</Link>
+              </Button>
+              <StudioSaveButton
+                type="submit"
+                status={saveFeedback.status}
+                labels={{
+                  idle: t('admin.roles.actions.create'),
+                  saving: t('account.actions.saving'),
+                  saved: t('account.actions.saved'),
+                }}
+              />
+            </div>
+          </form>
+        </Card>
+      )}
 
       {mutationError ? (
         <StudioPersistentFormError

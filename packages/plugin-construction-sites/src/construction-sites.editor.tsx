@@ -3,18 +3,18 @@ import { Link } from '@tanstack/react-router';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
+  ContentOwnershipPanelSlot,
   StudioDetailPageTemplate,
   StudioDetailTabs,
   StudioFormSummaryErrors,
   StudioLoadingState,
   StudioSaveButton,
-  StudioPersistentFormError,
-  StudioFormSummary,
   MainserverPrincipalControl,
   resolveMainserverPrincipalOptions,
   isMainserverPrincipalReady,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
+import { EditorFeedback, useEditorActions } from './construction-sites.editor-feedback.js';
 import type { useConstructionSiteEditor } from './construction-sites.editor-state.js';
 import {
   ConstructionSiteBasisFields,
@@ -28,6 +28,7 @@ type Props = Readonly<{
 }>;
 export function ConstructionSiteEditor({ state: s, principalControl, history }: Props) {
   const pt = usePluginTranslation('construction-sites');
+  const { listOrigin, listSearch, deleted, deleteButton, deleteDialog } = useEditorActions(s);
   const created = !s.id && Boolean(s.record);
   const canSave =
     (s.id ? Boolean(s.record) && s.access.canUpdate : s.access.canCreate) &&
@@ -40,22 +41,29 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
       title={pt(s.id ? 'editor.edit' : 'editor.create')}
       description={!s.id ? pt('editor.intro') : undefined}
       actions={
-        <Button asChild variant="secondary">
-          <Link
-            to="/admin/content"
-            search={{ type: 'construction-sites.construction-site', page: 1 }}
-          >
-            {pt('actions.back')}
-          </Link>
-        </Button>
+        <>
+          {deleteButton}
+          <Button asChild variant="secondary">
+            <Link
+              to="/admin/content"
+              search={listSearch}
+              state={(previous) => ({ ...previous, contentListReturn: listOrigin })}
+            >
+              {pt('actions.back')}
+            </Link>
+          </Button>
+        </>
       }
       primaryAction={
-        canSave ? (
+        canSave && !deleted ? (
           <EditorSaveButton s={s} disabled={disabled} principalControl={principalControl} />
         ) : undefined
       }
     >
-      {s.loading ? (
+      {deleteDialog}
+      {deleted ? (
+        <p role="status">{pt('deleteDialog.done')}</p>
+      ) : s.loading ? (
         <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>
       ) : (
         <form
@@ -64,7 +72,7 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (canSave && !disabled) void s.save();
+            if (!disabled) void s.save();
           }}
         >
           <EditorFeedback s={s} created={created} />
@@ -76,36 +84,6 @@ export function ConstructionSiteEditor({ state: s, principalControl, history }: 
   );
 }
 
-function EditorFeedback({ s, created }: Readonly<{ s: Props['state']; created: boolean }>) {
-  const pt = usePluginTranslation('construction-sites');
-  return (
-    <>
-      {s.failure ? <StudioPersistentFormError message={pt(s.failure)} /> : null}
-      {s.message === 'messages.saved' ? (
-        <StudioFormSummary kind="success">{pt(s.message)}</StudioFormSummary>
-      ) : s.message ? (
-        <p role="status">{pt(s.message)}</p>
-      ) : null}
-      {s.record?.writeBlockedReason ? <p role="alert">{pt('messages.blocked')}</p> : null}
-      {s.categoryError ? <p role="status">{pt('messages.categoryError')}</p> : null}
-      {s.pending ? (
-        <StudioPersistentFormError
-          message={pt('messages.unknown')}
-          retryLabel={pt('actions.recover')}
-          retryDisabled={s.busy}
-          onRetry={() => void s.recover()}
-        />
-      ) : null}
-      {created && s.record && !s.pending ? (
-        <Button asChild>
-          <Link to="/admin/construction-sites/$id" params={{ id: s.record.id }}>
-            {pt('actions.openSaved')}
-          </Link>
-        </Button>
-      ) : null}
-    </>
-  );
-}
 function EditorPrincipal({
   s,
   created,
@@ -164,6 +142,7 @@ function EditorPanels({
     : s.access.permissionActions.includes(lifecycle);
   const fields = {
     draft: s.draft,
+    sourcePreview: s.record?.sourcePreview,
     change: s.change,
     errors: s.errors,
     categories: s.categories,
@@ -180,9 +159,12 @@ function EditorPanels({
     </fieldset>
   );
   const basis = (
-    <fieldset disabled={disabled} className="min-w-0 space-y-6">
-      <ConstructionSiteBasisFields {...fields} />
-    </fieldset>
+    <div className="space-y-6">
+      {s.id && s.record ? <ContentOwnershipPanelSlot /> : null}
+      <fieldset disabled={disabled} className="min-w-0 space-y-6">
+        <ConstructionSiteBasisFields {...fields} />
+      </fieldset>
+    </div>
   );
   const tabs = [
     { id: 'basis' as const, label: pt('tabs.basis'), icon: 'basis' as const, panel: basis },
@@ -207,7 +189,6 @@ function EditorPanels({
           message: pt('validation.invalid'),
         }))}
       />
-
       {s.id ? (
         <StudioDetailTabs
           ariaLabel={pt('tabs.label')}
@@ -226,7 +207,6 @@ function EditorPanels({
     </>
   );
 }
-
 function EditorSaveButton({
   s,
   disabled,
@@ -237,7 +217,6 @@ function EditorSaveButton({
   principalControl?: MainserverPrincipalControlModel;
 }>) {
   const pt = usePluginTranslation('construction-sites');
-  const { id } = s;
   return (
     <StudioSaveButton
       type="submit"
@@ -246,10 +225,10 @@ function EditorSaveButton({
       disabled={
         disabled ||
         s.geometryDrawing ||
-        (!id && !isMainserverPrincipalReady(principalControl, s.principal))
+        (!s.id && !isMainserverPrincipalReady(principalControl, s.principal))
       }
       labels={{
-        idle: pt(id ? 'actions.update' : 'actions.create'),
+        idle: pt(s.id ? 'actions.update' : 'actions.create'),
         saving: pt('actions.saving'),
         saved: pt('actions.saved'),
       }}

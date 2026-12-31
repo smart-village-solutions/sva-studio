@@ -213,16 +213,18 @@ export const StudioMediaImagePreview = ({
   focus,
   onFocusChange,
   disabled = false,
+  titleAs: Heading = 'h4',
 }: Readonly<{
   url: string;
   focus: MediaFocusPoint;
   disabled?: boolean;
+  titleAs?: 'h3' | 'h4';
   onFocusChange: (focus: MediaFocusPoint) => void;
 }>) => {
   const t = useContentMediaTranslation();
   return (
     <section className="space-y-4">
-      <h4 className="font-semibold">{t('editor.focusTitle')}</h4>
+      <Heading className="font-semibold">{t('editor.focusTitle')}</Heading>
       <StudioMediaImageFocus
         url={url}
         focus={focus}

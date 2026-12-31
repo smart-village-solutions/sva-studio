@@ -10,6 +10,7 @@ import * as authNavigation from '../lib/auth-navigation';
 import { setActiveLocale } from '../i18n';
 
 const useAuthMock = vi.fn();
+const locationStateMock = vi.fn((): Record<string, unknown> => ({}));
 const retryEffectiveAccessMock = vi.fn();
 const effectiveAccessMock = {
   snapshot: {
@@ -25,6 +26,7 @@ const effectiveAccessMock = {
  * Mockt den TanStack-Link für DOM-basierte Komponententests.
  */
 vi.mock('@tanstack/react-router', () => ({
+  useLocation: () => ({ state: locationStateMock() }),
   useNavigate: () => vi.fn(),
   useRouterState: (options?: {
     select?: (state: { location: { pathname: string } }) => unknown;
@@ -35,11 +37,22 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
     children,
-    ...props
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string; activeOptions?: unknown }) => {
-    const { activeOptions: _activeOptions, ...anchorProps } = props;
+    search,
+    ...anchorProps
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    activeOptions?: unknown;
+    state?: unknown;
+    search?: true | Record<string, unknown>;
+  }) => {
+    delete anchorProps.activeOptions;
+    delete anchorProps.state;
+    const query =
+      typeof search === 'object'
+        ? new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]))
+        : undefined;
     return (
-      <a href={to} {...anchorProps}>
+      <a href={query?.size ? `${to}?${query}` : to} {...anchorProps}>
         {children}
       </a>
     );
@@ -143,6 +156,7 @@ afterEach(() => {
   cleanup();
   setActiveLocale('de');
   useAuthMock.mockReset();
+  locationStateMock.mockReset();
   retryEffectiveAccessMock.mockReset();
 });
 
@@ -179,6 +193,28 @@ beforeEach(() => {
  * Testet das Rendering der AppShell in regulären und Loading-Zuständen.
  */
 describe('AppShell', () => {
+  it('links a static page breadcrumb back to the originating content list', () => {
+    locationStateMock.mockReturnValue({
+      contentListReturn: {
+        rowId: '12',
+        search: { type: 'static-pages.page', page: 2, sortDirection: 'desc' },
+      },
+    });
+    render(<AppShell currentPathname="/admin/static-pages/12">Inhalt</AppShell>);
+
+    const breadcrumb = screen.getByRole('navigation', { name: 'Brotkrumen-Navigation' });
+    const link = within(breadcrumb).getByRole<HTMLAnchorElement>('link', {
+      name: 'static-pages.navigation.title',
+    });
+    const destination = new URL(link.href);
+    expect(destination.pathname).toBe('/admin/content');
+    expect(Object.fromEntries(destination.searchParams)).toEqual({
+      type: 'static-pages.page',
+      page: '2',
+      sortDirection: 'desc',
+    });
+  });
+
   it('reserves the sidebar while the session loads without exposing navigation', async () => {
     const auth = useAuthMock();
     useAuthMock.mockReturnValue({

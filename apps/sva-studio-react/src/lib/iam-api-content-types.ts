@@ -22,6 +22,7 @@ export type IamContentProjectionSyncState = Readonly<{
   lastSucceededAt?: string;
   lastFailedAt?: string;
   lastErrorCode?: string;
+  refreshRunId?: string;
   credentialRecovery?: ContentCredentialRecovery;
   isStale: boolean;
   isSyncRunning: boolean;

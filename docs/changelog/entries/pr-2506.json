@@ -1,0 +1,10 @@
+{
+  "prNumber": 2506,
+  "body": "Im Abfallkalender akzeptiert der CSV-Import für Tourzuordnungen deutsche und ISO-Abholdaten auch gemeinsam in einer Datei. Bei einem ungültigen Datum zeigt die Vorschau die betroffene Zeile.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.4",
+      "body": "Der CSV-Import für Tourzuordnungen akzeptiert Abholdaten als TT.MM.JJJJ und JJJJ-MM-TT, auch gemischt in derselben Datei. Ungültige Daten werden in der Vorschau mit Zeilennummer angezeigt."
+    }
+  }
+}

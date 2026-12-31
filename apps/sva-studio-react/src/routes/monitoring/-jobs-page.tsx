@@ -14,7 +14,7 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { usePluginOperationJobs } from '../../hooks/use-plugin-operation-jobs';
 import { t } from '../../i18n';
 import { formatMonitoringJobsListError } from './-job-error-presentation';
@@ -220,43 +220,10 @@ export const MonitoringJobsPage = () => {
     []
   );
 
-  return (
-    <StudioListPageTemplate
-      title={t('monitoring.jobs.page.title')}
-      description={t('monitoring.jobs.page.subtitle')}
-      primaryAction={{
-        label: t('monitoring.jobs.actions.refresh'),
-        render: (
-          <Button type="button" variant="secondary" onClick={() => void jobsApi.refetch()}>
-            {t('monitoring.jobs.actions.refresh')}
-          </Button>
-        ),
-      }}
-    >
-      <div className="space-y-4">
-        {jobsApi.error ? (
-          <Alert className="border-destructive/40 text-destructive">
-            <AlertDescription>{formatMonitoringJobsListError(jobsApi.error)}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <Tabs
-          value={view}
-          onValueChange={(nextValue) => {
-            setView(nextValue === 'history' ? 'history' : 'active');
-            setPage(1);
-          }}
-        >
-          <TabsList
-            aria-label={t('monitoring.jobs.tabs.ariaLabel')}
-            className="h-auto flex-wrap justify-start"
-          >
-            <TabsTrigger value="active">{t('monitoring.jobs.tabs.active')}</TabsTrigger>
-            <TabsTrigger value="history">{t('monitoring.jobs.tabs.history')}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        <div className="grid gap-4 rounded-lg border bg-card p-4 md:grid-cols-2 xl:grid-cols-4">
+  const jobsWorkspace = (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end">
+        <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-2">
             <Label htmlFor="monitoring-job-search">
               {t('monitoring.jobs.filters.searchLabel')}
@@ -319,46 +286,99 @@ export const MonitoringJobsPage = () => {
             />
           </div>
         </div>
-
-        <StudioDataTable
-          sorting={{ mode: 'disabled' }}
-          ariaLabel={t('monitoring.jobs.table.ariaLabel')}
-          labels={studioDataTableLabels}
-          caption={t('monitoring.jobs.table.caption')}
-          columns={columns}
-          data={jobsApi.items}
-          emptyState={
-            <p className="text-sm text-muted-foreground">{t('monitoring.jobs.empty.body')}</p>
-          }
-          getRowId={(job) => job.id}
-          isLoading={jobsApi.isLoading}
-          loadingState={t('monitoring.jobs.messages.loading')}
-          selectionMode="none"
-        />
-
-        <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2">
-            <Label htmlFor="monitoring-job-page-size">
-              {t('monitoring.jobs.pagination.pageSizeLabel')}
-            </Label>
-            <Select
-              id="monitoring-job-page-size"
-              value={String(pageSize)}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50].map((value) => (
-                <option key={value} value={String(value)}>
-                  {value}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <JobsPaginationNav page={page} pageCount={totalPages} onPageChange={setPage} />
-        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          className="self-end"
+          onClick={() => void jobsApi.refetch()}
+        >
+          {t('monitoring.jobs.actions.refresh')}
+        </Button>
       </div>
+
+      {jobsApi.error ? (
+        <Alert className="border-destructive/40 text-destructive">
+          <AlertDescription>{formatMonitoringJobsListError(jobsApi.error)}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <StudioDataTable
+        sorting={{ mode: 'disabled' }}
+        ariaLabel={t('monitoring.jobs.table.ariaLabel')}
+        labels={studioDataTableLabels}
+        caption={t('monitoring.jobs.table.caption')}
+        columns={columns}
+        data={jobsApi.items}
+        emptyState={
+          <p className="text-sm text-muted-foreground">{t('monitoring.jobs.empty.body')}</p>
+        }
+        getRowId={(job) => job.id}
+        isLoading={jobsApi.isLoading}
+        loadingState={t('monitoring.jobs.messages.loading')}
+        selectionMode="none"
+      />
+
+      <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 md:flex-row md:items-end md:justify-between">
+        <div className="space-y-2">
+          <Label htmlFor="monitoring-job-page-size">
+            {t('monitoring.jobs.pagination.pageSizeLabel')}
+          </Label>
+          <Select
+            id="monitoring-job-page-size"
+            value={String(pageSize)}
+            onChange={(event) => {
+              setPageSize(Number(event.target.value));
+              setPage(1);
+            }}
+          >
+            {[10, 25, 50].map((value) => (
+              <option key={value} value={String(value)}>
+                {value}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <JobsPaginationNav page={page} pageCount={totalPages} onPageChange={setPage} />
+      </div>
+    </div>
+  );
+
+  return (
+    <StudioListPageTemplate
+      title={t('monitoring.jobs.page.title')}
+      description={t('monitoring.jobs.page.subtitle')}
+    >
+      <Tabs
+        value={view}
+        onValueChange={(nextValue) => {
+          setView(nextValue === 'history' ? 'history' : 'active');
+          setPage(1);
+        }}
+      >
+        <TabsList
+          aria-label={t('monitoring.jobs.tabs.ariaLabel')}
+          className="h-auto flex-wrap justify-start"
+        >
+          <TabsTrigger value="active">{t('monitoring.jobs.tabs.active')}</TabsTrigger>
+          <TabsTrigger value="history">{t('monitoring.jobs.tabs.history')}</TabsTrigger>
+        </TabsList>
+
+        {(['active', 'history'] as const).map((tab) => (
+          <TabsContent key={tab} value={tab} className="space-y-4">
+            {view === tab ? (
+              <>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold">{t(`monitoring.jobs.tabs.${tab}Title`)}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {t(`monitoring.jobs.tabs.${tab}Description`)}
+                  </p>
+                </div>
+                {jobsWorkspace}
+              </>
+            ) : null}
+          </TabsContent>
+        ))}
+      </Tabs>
     </StudioListPageTemplate>
   );
 };

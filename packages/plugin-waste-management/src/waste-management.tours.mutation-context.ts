@@ -8,7 +8,7 @@ export type Translate = (
 export type WasteToursSubmissionContext = Readonly<{
   state: WasteToursState;
   pt: Translate;
-  loadOverview: (active?: boolean) => Promise<void>;
+  loadOverview: (propagateError?: boolean, waitForScheduling?: boolean) => Promise<void>;
 }>;
 
 export const validateTourAssignments = (state: WasteToursState, pt: Translate) => {

@@ -1,0 +1,14 @@
+{
+  "prNumber": 2541,
+  "body": "Berechtigte Studio-Nutzer können Baustellen und Stellenanzeigen einzeln oder gesammelt an einen anderen Datenanbieter übertragen.",
+  "plugins": {
+    "construction-sites": {
+      "version": "0.0.4",
+      "body": "Berechtigte Studio-Nutzer können die Eigentümerschaft von Baustellen in der Detailansicht und für mehrere Baustellen zugleich in der Liste übertragen."
+    },
+    "jobs": {
+      "version": "0.0.4",
+      "body": "Berechtigte Studio-Nutzer können die Eigentümerschaft von Stellenanzeigen in der Detailansicht und für mehrere Stellenanzeigen zugleich in der Liste übertragen."
+    }
+  }
+}

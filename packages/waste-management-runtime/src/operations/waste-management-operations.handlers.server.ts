@@ -3,6 +3,7 @@ import {
   getWasteManagementImportCatalogEntry,
   wasteManagementOperationsContract,
 } from '@sva/waste-management-contracts';
+import { importWasteHazardousCsv } from './waste-management-operations.hazardous-import.js';
 import { runWasteConnectionCheck } from '../repositories.js';
 
 import {
@@ -106,6 +107,15 @@ export const createImportDataOperation =
   (deps: WasteOperationRuntimeDeps): WasteManagementOperationRuntime['importData'] =>
   async (instanceId, input, progressReporter) => {
     const startedAt = Date.now();
+    if (input.importProfileId === wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates) {
+      if (input.sourceFormat !== 'text/csv' || !input.blobRef || !input.hazardous || input.dryRun) {
+        throw new Error('invalid_waste_hazardous_import_input');
+      }
+      const result = await importWasteHazardousCsv(deps, instanceId, input.blobRef, input.hazardous);
+      return buildOperationSummary(startedAt, {
+        importProfileId: input.importProfileId, sourceFormat: input.sourceFormat, dryRun: false, ...result,
+      });
+    }
     if (input.sourceFormat === 'application/zip') {
       if (
         input.importProfileId !== wasteManagementOperationsContract.importProfileIds.dataPackage

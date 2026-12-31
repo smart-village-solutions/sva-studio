@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  KeycloakAdminRequestError,
+  KeycloakAdminUnavailableError,
+} from '../keycloak-admin-client/errors.js';
+
 const state = vi.hoisted(() => ({
   getWorkspaceContext: vi.fn(() => ({ requestId: 'req-1', traceId: 'trace-1' })),
   ensureFeature: vi.fn(),
@@ -171,7 +176,7 @@ describe('user-read-shared', () => {
   });
 
   it('validates the user id path segment and maps database diagnostics into API errors', async () => {
-    const { createDatabaseApiError, readValidatedUserId } = await import('./user-read-shared.js');
+    const { createUserReadApiError, readValidatedUserId } = await import('./user-read-shared.js');
     const request = new Request('https://example.test/api/v1/iam/users/user-1');
 
     expect(readValidatedUserId(request, 'req-1')).toEqual({
@@ -189,7 +194,7 @@ describe('user-read-shared', () => {
       requestId: 'req-1',
     });
 
-    const databaseError = createDatabaseApiError(new Error('db down'), 'req-db');
+    const databaseError = createUserReadApiError(new Error('db down'), 'req-db');
     await expect(databaseError.json()).resolves.toEqual({
       error: {
         code: 'database_unavailable',
@@ -198,6 +203,30 @@ describe('user-read-shared', () => {
       },
       requestId: 'req-db',
     });
+  });
+
+  it.each([
+    new KeycloakAdminRequestError({
+      message: 'Keycloak count_users failed: HTTP 401 Unauthorized',
+      statusCode: 401,
+      code: 'http_401',
+      retryable: false,
+    }),
+    new KeycloakAdminUnavailableError('Keycloak circuit is open.'),
+  ])('reports %s as a Keycloak dependency failure', async (error) => {
+    const { createUserReadApiError } = await import('./user-read-shared.js');
+    const response = createUserReadApiError(error, 'req-keycloak');
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'keycloak_unavailable',
+        message: 'Nutzerdaten konnten nicht aus Keycloak geladen werden.',
+        details: { dependency: 'keycloak', reason_code: 'keycloak_dependency_failed' },
+      },
+      requestId: 'req-keycloak',
+    });
+    expect(state.classifyIamDiagnosticError).not.toHaveBeenCalled();
   });
 
   it('logs degraded projection details only when an external lookup failed', async () => {

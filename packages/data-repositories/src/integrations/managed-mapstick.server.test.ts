@@ -95,6 +95,20 @@ describe('installation-owned Mapstick provisioning', () => {
   it('preserves explicit disablement and settings on repeat setup', async () => {
     state.existing = record({ enabled: false, publicConfig: { provider: 'mapstick' } });
     await ensureManagedMapGeocodingInterface('tenant-a', { serviceUrl: 'https://maps.example' });
+    expect(state.query).not.toHaveBeenCalledWith(
+      'SELECT id FROM iam.instances WHERE id=$1 FOR UPDATE',
+      ['tenant-a']
+    );
+    expect(state.upsert).not.toHaveBeenCalled();
+  });
+  it('preserves an interface created by another request while waiting for the tenant lock', async () => {
+    state.query.mockImplementation(async (sql: string) => {
+      if (sql.endsWith('FOR UPDATE')) {
+        state.existing = record({ enabled: false, publicConfig: { provider: 'mapstick' } });
+      }
+      return { rows: [{ id: 'tenant-a' }] };
+    });
+    await ensureManagedMapGeocodingInterface('tenant-a', { serviceUrl: 'https://maps.example' });
     expect(state.upsert).not.toHaveBeenCalled();
   });
   it('replaces the legacy default while preserving its safety switches', async () => {

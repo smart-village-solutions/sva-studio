@@ -1,0 +1,18 @@
+{
+  "prNumber": 2548,
+  "body": "Die Standortkarten für Veranstaltungen, generische Inhalte und Stellenanzeigen zeigen wieder Straßen, Flächen und Ortsnamen.",
+  "plugins": {
+    "events": {
+      "version": "0.0.2",
+      "body": "Die Grundkarte am Veranstaltungsort lädt wieder zusammen mit dem Standortmarker."
+    },
+    "generic-items": {
+      "version": "0.0.2",
+      "body": "Die Grundkarte lädt wieder bei generischen Inhalten mit Standort."
+    },
+    "jobs": {
+      "version": "0.0.5",
+      "body": "Die Grundkarte lädt wieder am Standort einer Stellenanzeige."
+    }
+  }
+}

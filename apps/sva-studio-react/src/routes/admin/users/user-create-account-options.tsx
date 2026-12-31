@@ -66,3 +66,28 @@ export const UserCreateAccountOptions = ({
     </div>
   </>
 );
+
+export const ConfirmedExternalOwnerOption = ({
+  checked,
+  onChange,
+}: {
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) => (
+  <div className="flex items-start gap-3 rounded-md border border-border/60 px-3 py-3 text-sm">
+    <Checkbox
+      id="confirmed-external-owner"
+      checked={checked}
+      aria-describedby="confirmed-external-owner-hint"
+      onChange={(event) => onChange(event.target.checked)}
+    />
+    <div>
+      <label htmlFor="confirmed-external-owner" className="cursor-pointer font-medium">
+        {t('admin.users.createDialog.confirmedExternalOwner')}
+      </label>
+      <p id="confirmed-external-owner-hint" className="text-muted-foreground">
+        {t('admin.users.createDialog.confirmedExternalOwnerHint')}
+      </p>
+    </div>
+  </div>
+);

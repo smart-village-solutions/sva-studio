@@ -1,16 +1,17 @@
-import { formatCalendarDate } from '@sva/plugin-sdk';
 /** Baustellenübersicht mit gemeinsamen Studio-Tabellenbereichen und fachlichen Spalten. */
 import {
+  formatCalendarDate,
   formatDateTimeInEditorTimeZone,
   normalizeListSearch,
+  readIamProjectedConstructionSiteFields,
   toDatetimeLocalValue,
   usePluginTranslation,
+  type HostContentListViewData,
+  type IamProjectedConstructionSiteFields,
   type MainserverActingPrincipalType,
 } from '@sva/plugin-sdk';
 import {
   Button,
-  MainserverPrincipalControl,
-  resolveMainserverPrincipalOptions,
   Select,
   StudioDataTable,
   useStudioTableQuery,
@@ -25,44 +26,51 @@ import {
   type StudioColumnDef,
 } from '@sva/studio-ui-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useConstructionSiteAccess } from './construction-sites.access.js';
-import { listConstructionSiteCategories, listConstructionSites } from './construction-sites.api.js';
-import { ListFilters, listFilters } from './construction-sites.list-filters.js';
-import { constructionSiteTemporalState, type ConstructionSiteList } from './contract.js';
+import { listConstructionSiteCategories } from './construction-sites.api.js';
+import { ListFilters, listFilters, listPrincipal } from './construction-sites.list-filters.js';
+import { constructionSiteTemporalState } from './contract.js';
 
-function useListData(
-  query: Record<string, string | number>,
+function useCategories(
   scope: string,
-  principal: MainserverActingPrincipalType
+  principal: MainserverActingPrincipalType,
+  enabled: boolean
 ) {
-  const list = useStudioTableQuery(['construction-sites', scope, principal, query], (signal) =>
-    listConstructionSites(query, principal, signal)
-  );
   const categories = useStudioTableQuery(
     ['categories', 'construction-sites', scope, principal],
-    (signal) => listConstructionSiteCategories(principal, signal)
+    (signal) => listConstructionSiteCategories(principal, signal),
+    enabled
   );
   return {
-    result: list.data,
-    state: list.state,
-    error: list.error,
-    refetch: list.refetch,
-    categories: categories.data ?? [],
+    options: categories.data ?? [],
+    unavailable: categories.error != null,
   };
 }
 type Translator = ReturnType<typeof usePluginTranslation>;
+type ConstructionSiteListRow = HostContentListViewData['items'][number] & {
+  site: IamProjectedConstructionSiteFields | undefined;
+};
 function listColumns(
   pt: Translator,
-  today: string
-): StudioColumnDef<ConstructionSiteList['data'][number]>[] {
+  today: string,
+  returnSearch: Readonly<Record<string, unknown>>
+): StudioColumnDef<ConstructionSiteListRow>[] {
   return [
     {
       id: 'title',
       header: pt('fields.title'),
       cell: (item) => (
         <StudioTableValueAction asChild emphasis="primary">
-          <Link to="/admin/construction-sites/$id" params={{ id: item.id }}>
+          <Link
+            to="/admin/construction-sites/$id"
+            params={{ id: item.id }}
+            data-content-list-row={item.id}
+            state={(previous) => ({
+              ...previous,
+              contentListReturn: { search: returnSearch, rowId: item.id },
+            })}
+          >
             {item.title}
           </Link>
         </StudioTableValueAction>
@@ -71,22 +79,27 @@ function listColumns(
     {
       id: 'location',
       header: pt('fields.locations'),
-      cell: (item) => item.input.locations[0]?.name ?? '',
+      cell: (item) => item.site?.location ?? '',
+    },
+    {
+      id: 'owner',
+      header: pt('fields.owner'),
+      cell: (item) => item.ownerDisplayName || pt('fields.ownerUnavailable'),
     },
     {
       id: 'start',
       header: pt('fields.dateStart'),
-      cell: (item) => formatCalendarDate(item.input.dates[0]?.dateStart) ?? '',
+      cell: (item) => formatCalendarDate(item.site?.dateStart) ?? '',
     },
     {
       id: 'end',
       header: pt('fields.dateEnd'),
-      cell: (item) => formatCalendarDate(item.input.dates[0]?.dateEnd) ?? '',
+      cell: (item) => formatCalendarDate(item.site?.dateEnd) ?? '',
     },
     {
       id: 'state',
       header: pt('fields.state'),
-      cell: (item) => pt(`temporal.${constructionSiteTemporalState(item.input.dates[0], today)}`),
+      cell: ({ site }) => site ? pt(`temporal.${constructionSiteTemporalState(site, today)}`) : '',
     },
     {
       id: 'updated',
@@ -96,7 +109,7 @@ function listColumns(
   ];
 }
 function listFooter(
-  result: ConstructionSiteList,
+  result: HostContentListViewData,
   page: number,
   pageSize: number,
   navigatePage: (page: number, pageSize: number) => void,
@@ -118,16 +131,18 @@ function listFooter(
         </Select>
       </StudioField>
       <div className="space-y-1">
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {pt('pagination.results', {
-            start: result.data.length ? (page - 1) * pageSize + 1 : 0,
-            end: result.data.length ? (page - 1) * pageSize + result.data.length : 0,
-            total: result.pagination.total,
-          })}
-        </p>
+        {result.isTotalFinal ? (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {pt('pagination.results', {
+              start: result.items.length ? (page - 1) * pageSize + 1 : 0,
+              end: result.items.length ? (page - 1) * pageSize + result.items.length : 0,
+              total: result.pagination.total,
+            })}
+          </p>
+        ) : null}
         <StudioPagination
           page={page}
-          hasNextPage={result.pagination.hasNextPage}
+          hasNextPage={page * pageSize < result.pagination.total}
           ariaLabel={pt('pagination.label')}
           pageLabel={pt('pagination.page', { page })}
           previousLabel={pt('pagination.previous')}
@@ -138,53 +153,44 @@ function listFooter(
     </div>
   );
 }
-function listPrincipal(
-  principalControl: MainserverPrincipalControlModel | undefined,
-  principal: MainserverActingPrincipalType,
-  setPrincipal: (principal: MainserverActingPrincipalType) => void,
-  pt: Translator
-) {
-  return (
-    <MainserverPrincipalControl
-      id="cs-list-principal"
-      label={pt('principal.actAs')}
-      value={principal}
-      onChange={setPrincipal}
-      options={resolveMainserverPrincipalOptions(principalControl, {
-        value: principal,
-        label: pt(`principal.${principal}`),
-      })}
-      contextOptions={principalControl?.contextOptions}
-      onContextChange={principalControl?.onContextChange}
-      readinessByPrincipal={principalControl?.readinessByPrincipal}
-      readinessMessage={principalControl?.readinessMessage}
-    />
-  );
-}
 function listEmptyState(
-  state: ReturnType<typeof useListData>['state'],
-  refetch: () => Promise<boolean>,
+  contentList: HostContentListViewData | undefined,
   pt: ReturnType<typeof usePluginTranslation>
 ) {
-  if (state === 'loading') return <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>;
-  if (state === 'error') {
+  if (!contentList || contentList.isLoading) {
+    return <StudioLoadingState>{pt('messages.loading')}</StudioLoadingState>;
+  }
+  if (contentList.error) {
     return (
-      <StudioErrorState onRetry={() => void refetch()}>{pt('messages.loadError')}</StudioErrorState>
+      <StudioErrorState onRetry={contentList.retry}>{contentList.error}</StudioErrorState>
     );
   }
-  return <StudioEmptyState>{pt('list.empty')}</StudioEmptyState>;
+  return <StudioEmptyState>{pt(contentList.isTotalFinal ? 'list.empty' : 'list.provisionalEmpty')}</StudioEmptyState>;
 }
+
+const listLabels = (pt: Translator) => ({
+  selectionColumn: pt('fields.actions'),
+  actionsColumn: pt('fields.actions'),
+  loading: pt('messages.loading'),
+  selectAllRows: (label: string) => label,
+  selectRow: ({ label }: { label: string }) => label,
+});
 
 export function ConstructionSitesListPage({
   principalControl,
-}: Readonly<{ principalControl?: MainserverPrincipalControlModel }>) {
+  contentList,
+  children,
+}: Readonly<{
+  principalControl?: MainserverPrincipalControlModel;
+  contentList?: HostContentListViewData;
+  children?: ReactNode;
+}>) {
   const pt = usePluginTranslation('construction-sites');
   const access = useConstructionSiteAccess();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const { page, pageSize } = normalizeListSearch(search);
   const { filters, filter } = listFilters(search, navigate, pageSize);
-  const query = { ...filters, page, pageSize };
   const scope = JSON.stringify([
     access.session.instanceId,
     access.session.subjectId,
@@ -197,7 +203,10 @@ export function ConstructionSitesListPage({
     principalControl?.kind === 'selectable'
       ? selectedPrincipal
       : (principalControl?.value ?? 'user');
-  const { result, state, error, refetch, categories } = useListData(query, scope, principal);
+  const categories = useCategories(scope, principal, Boolean(principalControl));
+  const rows = (contentList?.items ?? []).map((item) => ({
+    ...item, site: readIamProjectedConstructionSiteFields(item.payload),
+  }));
   const today = toDatetimeLocalValue(new Date().toISOString()).slice(0, 10);
   const navigatePage = (nextPage: number, nextPageSize: number) =>
     void navigate({
@@ -205,48 +214,42 @@ export function ConstructionSitesListPage({
       search: (current: Record<string, unknown>) => ({
         ...current,
         type: 'construction-sites.construction-site',
-        q: current.search,
         page: nextPage,
         pageSize: nextPageSize,
       }),
     });
   return (
     <StudioListPageTemplate title={pt('list.title')} description={pt('list.description')}>
-      {listPrincipal(principalControl, principal, setPrincipal, pt)}
-      {state === 'ready' && error ? (
-        <StudioErrorState onRetry={() => void refetch()}>
-          {pt('messages.loadError')}
+      {principalControl ? listPrincipal(principalControl, principal, setPrincipal, pt) : null}
+      {children}
+      {rows.length > 0 && contentList?.error ? (
+        <StudioErrorState onRetry={contentList.retry}>
+          {contentList.error}
         </StudioErrorState>
       ) : null}
-      <section aria-busy={state === 'loading'} aria-label={pt('list.title')}>
+      <section aria-busy={contentList?.isLoading ?? true} aria-label={pt('list.title')}>
         <StudioDataTable
           sorting={{ mode: 'disabled' }}
           ariaLabel={pt('list.title')}
-          data={state === 'ready' ? (result?.data ?? []) : []}
+          data={rows}
           getRowId={(item) => item.id}
           selectionMode="none"
-          emptyState={listEmptyState(state, refetch, pt)}
-          columns={listColumns(pt, today)}
+          emptyState={listEmptyState(contentList, pt)}
+          columns={listColumns(pt, today, search)}
           toolbarCenter={<ListFilters filters={filters} categories={categories} filter={filter} />}
           toolbarEnd={
-            access.canCreate ? (
+            access.canCreate && principalControl ? (
               <Button asChild>
                 <Link to="/admin/construction-sites/new">{pt('actions.create')}</Link>
               </Button>
             ) : undefined
           }
           footer={
-            state === 'ready' && result
-              ? listFooter(result, page, pageSize, navigatePage, pt)
+            contentList && (rows.length > 0 || (!contentList.isLoading && !contentList.error))
+              ? listFooter(contentList, page, pageSize, navigatePage, pt)
               : undefined
           }
-          labels={{
-            selectionColumn: pt('fields.actions'),
-            actionsColumn: pt('fields.actions'),
-            loading: pt('messages.loading'),
-            selectAllRows: (label) => label,
-            selectRow: ({ label }) => label,
-          }}
+          labels={listLabels(pt)}
         />
       </section>
     </StudioListPageTemplate>

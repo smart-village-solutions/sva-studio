@@ -29,6 +29,17 @@ const canonicalImportProfiles = wasteManagementDataProfiles.map((profile) => ({
 const wasteManagementPluginImportProfiles = [
   ...canonicalImportProfiles,
   {
+    profileId: wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,
+    dataProfileId: wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates,
+    jobTypeId: wasteManagementOperationsContract.jobTypeIds.importData,
+    displayName: 'Schadstoffmobil-Termine',
+    sourceFormats: ['text/csv'],
+    schemaVersion: '1.0.0',
+    schemaStrategy: 'waste-management.schadstoffmobil-termine.schema',
+    mappingStrategy: 'waste-management.schadstoffmobil-termine.mapping',
+    validation: { mode: 'preflight-and-commit' as const },
+  },
+  {
     profileId: wasteManagementOperationsContract.importProfileIds.dataPackage,
     dataProfileId: wasteManagementOperationsContract.importProfileIds.dataPackage,
     jobTypeId: wasteManagementOperationsContract.jobTypeIds.importData,

@@ -40,6 +40,7 @@ describe('SSF authorization projection contract', () => {
     expect(SSF_TENANT_PERMISSION_IDS).toEqual([
       'ssf.configuration.tenant.manage',
       'ssf.configuration.tenant.read',
+      'ssf.feedback.review',
       'ssf.recording.request',
       'ssf.recording.review',
       'ssf.recording.review.sworn',

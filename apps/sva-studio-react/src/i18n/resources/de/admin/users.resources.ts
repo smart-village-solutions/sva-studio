@@ -104,6 +104,9 @@ export const usersAdminDEResources = {
     advancedRolesHint:
       'Geben Sie eine Rolle zusätzlich direkt, wenn die ausgewählte Gruppe nicht alle benötigten Rechte enthält.',
     rolePlaceholder: 'Es sind keine direkten Rollen verfügbar.',
+    confirmedExternalOwner: 'Bestätigten externen Inhaber still anlegen',
+    confirmedExternalOwnerHint:
+      'Ich habe die Person geprüft. Studio legt einen inaktiven Zugang ohne Einladung, Rollen, Gruppen oder neuen Mainserver-Provider an. Die Verknüpfung erfolgt erst nach Prüfung des bestehenden Mainserver-Zugangs.',
     sendPasswordSetupEmail: 'Einladungs-E-Mail zum Passwort setzen senden',
     invitationPurpose: 'Ziel nach dem Passwortsetzen',
     invitationPurposeDefault: 'Systemstandard verwenden',

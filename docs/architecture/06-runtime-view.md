@@ -79,6 +79,8 @@ Bei Gutscheinen, Stellenanzeigen und Baustellen reserviert die Fachroute den Sch
 
 MP3-Uploads verwenden verpflichtend den privaten Intake und den bestehenden Scanner. Nach erfolgreicher Formatprüfung und Scan schreibt der Worker die unveränderten Audio-Bytes als claim-isoliertes Original. Der Bildeditor und die Bildderivate sind auf Bild-Assets beschränkt. Vor dem Provider-Write prüft der Host neue verwaltete Audioquellen auf Mandant, Freigabe und eine vorbereitete Referenz in der laufenden Content-Speicheroperation. Auch Bibliotheksauswahlen ohne lokalen Upload verwenden dafür dieselbe Operation. Direkte externe URLs werden für redaktionelle Saves ohne Download geprüft.
 
+Beim Abruf über `GET /api/v1/iam/media/{assetId}/delivery` prüft der Host Sichtbarkeit, Berechtigung und Freigabestatus. Ohne Auswahl verwendet er das Original. Bei expliziter Auswahl über `variant` lädt er die Varianten derselben Instanz und Asset-ID, prüft den Status `ready` und die Existenz des Objekts und löst dessen URL mit der Sichtbarkeit des Originals auf. [Formate und Abrufgrenzen](../reference/media-management.md#dateiformate-und-auslieferung)
+
 Die Medienbibliothek liest registrierte Datenbank-Assets und Objekte aus genau einem extern pro Tenant isolierten Bucket. Beide Quellen werden in derselben binären S3-Storage-Key-Reihenfolge ab einem filtergebundenen, versionierten Cursor gelesen. Der Cursor wird nur bis zum kleineren, von beiden begrenzten Quellen sicher gelesenen Scan-Stand vorgeschoben; ausgefilterte Varianten können ihn daher fortschreiben, aber keine noch ungelesenen Objekte überspringen. Registrierte Assets gewinnen bei gleichen Storage-Keys; eine exakte Gesamtzahl wird bewusst nicht ermittelt.
 
 Für Uploads aus Content-Editoren gilt ergänzend:
@@ -352,7 +354,8 @@ Fehlerpfad:
 9. Ist ein Mainserver-Snapshot älter als das Freshness-Fenster, markiert der Host die Liste als veraltet und startet den Sync im Hintergrund, blockiert die Listenanzeige aber nicht, solange bereits ein letzter erfolgreicher Snapshot existiert.
 10. Fehlt für einen angefragten Mainserver-Typ noch jeder erfolgreiche Snapshot, antwortet die Listenroute mit einem regulären Fehlervertrag statt mit einem stillen Fallback oder einem endlosen Ladeschirm.
 11. Ein manueller Refresh aus der UI ruft ebenfalls `POST /api/v1/iam/contents/refresh` auf; der Host startet oder dedupliziert den serverseitigen Sync und die UI refetcht anschließend die Liste.
-12. Die Fachlisten und Detailseiten unter `/admin/news`, `/admin/events`, `/admin/poi`, `/admin/generic-items` und `/admin/projects` rufen weiterhin ihre jeweiligen Host-Fassaden auf. Die typisierten Read-Pfade liefern autorisierte Mainserver-Datensätze auch dann, wenn kein lokaler Content-Core und keine External-Content-Reference existieren.
+12. Die Fachlisten verwenden dieselbe Host-Abfrage wie der Typfilter unter `/admin/content`. Detailseiten lesen über den jeweiligen Fachdispatcher. Der autorisierte Detailabruf kann einen Mainserver-Datensatz auch ohne lokale Core- oder Projektionszeile liefern.
+    - Für gebundene Mainserver-Inhalte prüft der Host beim Refresh und im asynchronen Detailnachlauf Version, Verbindung, Providerbindung und Transferjournal unter der Projektionssperre. Inhaber, Organisationsbezug, Historie, Audit und Invalidierung liegen in derselben Transaktion. Der Nachlauf verwendet die autorisierte Antwort ohne weiteren Upstream-Aufruf. Ohne eindeutige lokale Bindung bleibt der Provider externer Inhaber. Die Benutzerverwaltung kann getrennt davon nach Bestätigung einen inaktiven Zugang vorbereiten. Die Grenzen beschreibt [Externe Inhaberwechsel](../reference/content-ownership-transfer.md#externe-inhaberwechsel).
 13. Die tab-basierten Detail-/Editorseiten senden Create-, Update- und Delete-Requests an die jeweilige Fassade und Detailroute.
 14. Die App-Fassade prüft Session, `instanceId`, aktiven Organisationskontext, plugin-spezifische IAM-Permission und Mainserver-Credentials serverseitig.
     Create sowie Einzel-, Bulk- und Organisations-Reprovisionierung melden Credential-Erfolg erst, wenn der Keycloak-Read-back denselben Fingerprint wie der zuvor geschriebene Wert ergibt.
@@ -366,7 +369,7 @@ Fehlerpfad:
     - Für Featured Projects bleibt die Reihenfolge explizit: CSRF/IAM/Principal und Payload werden vor jedem Seiteneffekt geprüft; danach folgen Replay- oder Reservation-Prüfung, Mainserver-Create, DataProvider-Beobachtung, Visibility, optionale lokale Referenzpflege, Mutationsjournal und Idempotenz-Completion.
     - Scheitert nach bestätigtem Project-Create nur Visibility oder lokale Folgearbeit, erfindet der Host kein kompensierendes Mainserver-Delete. Ein rein lokaler Folgefehler markiert die interne Reconciliation, ergänzt aber keine DataProvider-Konfliktmetadaten in der Erfolgsantwort.
 21. Beim Speichern von News laufen zwei technische Schritte: zuerst `createNews` oder `updateNews`, danach für den redaktionellen Zustand ein separater `changeVisibility(recordType: "NewsItem")`-Aufruf.
-22. Die host-owned Studio-Newsliste liest denselben Pfad mit `includeInvisible=true` und filtert redaktionelle Stati (`Entwurf`, `Geplant`, `Veröffentlicht`) erst auf Studio-Seite aus Sichtbarkeit und `publishedAt`.
+22. Die Host-Projektion übernimmt Entwürfe aus der News-Quelle und leitet den redaktionellen Status aus Sichtbarkeit und `publishedAt` ab.
 23. Besitzt der Redakteur `waste-management.read`, lädt der News-Editor aktive Abholorte erst beim Öffnen der Zielauswahl über den dedizierten `targeting`-Scope der Waste-Master-Data-Fassade. Dieser Scope liest die benötigten Hierarchien parallel und ohne Tour-Zuordnungen; der bestehende `locations`-Scope liefert Tour-Zuordnungen weiterhin für Waste-Filter und Zuordnungsansichten. Die UI hält IDs nur für Filterung und Auswahl; beim Speichern dedupliziert der Adapter stabile Adressschlüssel und führt sie verlustfrei mit dem vorhandenen News-Payload zusammen. Ohne Ziele fehlt `wasteLocationKeys`; bei einem tatsächlich ausgelösten Push bestätigt der Redakteur diesen globalen Zustand ausdrücklich. Nach bestätigter Zustellung bleibt die gespeicherte Empfängergruppe schreibgeschützt.
 24. Der Mainserver bleibt fachlich führend; lokal werden nur Listenprojektion, Provider-Referenz und Studio-Mutationshistorie geführt. Das ist kein zweiter fachlicher Schreibpfad und keine vollständige externe Historie.
 25. Der History-Read löst externe IDs nach Möglichkeit über die Provider-Referenz auf, autorisiert `content.readHistory` und liefert kein `snapshot_json` aus. Fehlt für einen typisierten Mainserver-Inhalt der lokale History-Core, bleibt der Inhalt vollständig nutzbar und die Studio-History ist leer mit `coverage = studio_mutations`.
@@ -1174,8 +1177,8 @@ Fehlerpfad:
 
 1. Login-Warm-up, Scheduler oder manueller Refresh registrieren einen Lauf mit neuer `refresh_run_id` und Phase `hot`.
 2. Paginierbare Inhaltstypen laden Page 1 mit 100 Einträgen; Surveys laden mangels Upstream-Pagination einmal vollständig. Jede valide Page wird in derselben Transaktion nur bei weiterhin führender Run-ID geschrieben.
-3. Nach der Hot-Phase kann die API antworten. Weitere Pages werden typübergreifend im Round-Robin-Verfahren geladen; der Sync-State wechselt auf `reconciliation`.
-4. Erst die erfolgreiche letzte Page erlaubt Löschabgleich, finale Gesamtzahl und `complete_fresh`. Ein später Fehler erhält alle vorhandenen Zeilen und setzt `partial_failed` oder `complete_failed`.
+3. Der Standard-POST bestätigt die registrierte Arbeit sofort. Der Listenabruf liefert den Typzustand auch während einer ausstehenden ersten Seite. Nach den gespeicherten ersten Seiten wechseln die Typen auf `reconciliation` und weitere Seiten folgen im Round-Robin-Verfahren.
+4. Ein nachgewiesen vollständiger Quellabruf erlaubt Löschabgleich, finale Gesamtzahl und `complete_fresh`. Ein später Fehler, übersprungene Datensätze oder eine nachgewiesene Kürzung erhalten vorhandene Zeilen und lassen die Gesamtzahl vorläufig.
 5. Ein gezieltes Mutation-Upsert oder -Delete setzt vor der lokalen Änderung eine neue Generation. Bestätigte Entity-Löschungen entfernen die ID mandantenweit auch dann, wenn ein anderer Lauf inzwischen die Leader-ID des eigenen Scopes besitzt. Nur der Abschluss dieses Sync-States bleibt an die Leader-ID gebunden.
 6. Full-Refresh und gezielte Mutation teilen sich pro Projektions-Scope dieselbe In-Process-Queue. Zusätzlich serialisiert ein transaktionaler PostgreSQL-Advisory-Lock alle Projektionsschreibvorgänge je Mandant und Inhaltstyp über Replikas hinweg. Nach der Sperre prüft der Writer die führende `refresh_run_id` und neuere Erfolge in den von der tatsächlichen Credential-Quelle betroffenen Scopes.
 7. Mandantenweite Löschungen und scopeübergreifende Transfers setzen den reservierten Sync-State-Schlüssel `__mainserver_global_mutation__`. Er zählt persistierte Generationen über Replikas und Prozessneustarts; nur `completed_generation` bestätigt einen neueren Erfolg. Ältere Pages werden unabhängig von der DB-Uhr verworfen und durch einen neuen Abgleich ersetzt. Eine andere Konto-Sicht überholt den Lauf allein nicht. Die bloße Bereinigung eines GenericItem-Geschwisters bestätigt keinen vollständigen Snapshot.
@@ -1228,14 +1231,20 @@ Vor Schritt 1 ruft `Promote` mit derselben GitHub-OIDC-Grenze `GET /_ops/backup/
 4. Vor einem POI- oder Event-Update liest der Server den aktuellen Datensatz erneut und ergänzt nur deklarierte, im Request ausgelassene und fehlerfrei gelesene Passthrough-Felder. Explizite Leerwerte bleiben explizite Änderungen; bewusst korrigierte degradierte Felder benötigen eine Bestätigung im Editor.
 5. Die Mutation sendet ausschließlich Felder des typisierten GraphQL-Inputs; unbekannte Rohfelder werden nicht durchgereicht.
 
+## Redaktionelle Mainserver-Inhalte übertragen
+
+Im gemeinsamen Inhaberbereich prüft der Host Read, Update und `content.transferOwnership` auf der Quellressource und löst den ausgewählten Ziel-Principal zur bestätigten DataProvider-Bindung auf. Baustellen und Stellenanzeigen verwenden den gemeinsamen Mainserver-Transfer als GenericItem. Der Host prüft vorher das aktive Fachmodul und den exakten registrierten Fachtyp. Nach bestätigter Übertragung werden Projektion und Historie über dieselbe Vorgangs-ID nachgezogen.
+
+Ein eigenständiger Gutscheintransfer bleibt gesperrt. Die Mainserver-Mutation führt Gutscheine beim verlustfreien Transfer ihres Einlöseorts mit. Sie bricht ab, wenn der Datenanbieter eines zugehörigen Datensatzes vom erwarteten Quell-DataProvider abweicht.
+
 ## Redaktionelle Touren verwalten
 
 1. Das Tourenmodul öffnet Liste und Detail unter `/admin/tours`. Frühere Tourenlinks unter `/plugins/tours` werden weitergeleitet. Beide Ansichten und ihre Host-Fassade verlangen `tours.read` und ein aktives Modul.
-2. Der Host ermittelt den Datenanbieter aus den Mainserver-Credentials des aktiven Kontexts. Die Listenabfrage filtert beim Mainserver nach dieser Anbieter-ID vor der stabilen ID-Sortierung und Pagination. Ein zusätzlicher Treffer bestimmt, ob eine Folgeseite verfügbar ist.
-3. Der Detailpfad liest Route und Stationen und vergleicht die Anbieter-ID mit dem wirksamen Kontext. Ohne explizite Auswahl gilt der Kontext der Liste. Studio zeigt die gelieferte Reihenfolge als strukturierte Liste an.
+2. Die Fachliste und der Typfilter lesen die Host-Projektion über `GET /api/v1/iam/contents`. Im automatischen Modus führt die Projektion die autorisierten Quellsichten zusammen. Fachaktivität und Veröffentlichung bleiben eigene Werte.
+3. Der Detailpfad liest Route und Stationen aus dem Mainserver und prüft das wirksame Leserecht anhand des bestätigten Inhabers. Studio zeigt die gelieferte Stationsreihenfolge als strukturierte Liste an.
 4. Neue Touren benötigen `tours.create` im wirksamen Mutationskontext. Nach Prüfung des Principals und der Idempotenz sendet die Host-Fassade genau eine GraphQL-Schreibmutation mit `visible: false`. Der erneute Leseaufruf bestätigt Anbieter, Inhalt und Sichtbarkeit. Journal, Historie und Projektion verwenden den bestehenden Mainserver-Folgepfad.
 5. Neue Ortsentwürfe nutzen ebenfalls eine Schreibmutation mit `visible: false`. Bei einer fehlenden Bestätigung protokolliert Studio den Teilerfolg mit der zurückgegebenen Mainserver-ID.
-6. **Tour bearbeiten** lädt die originären Redaktionsfelder über `GET /api/v1/mainserver/tours/$id/editor`. „Handeln als“ erlaubt den Wechsel zwischen Organisation und persönlichem Kontext gemäß der Autorenrichtlinie. Der Host verwendet die gewählte Identität für Detail, Editor, Update, Statuswechsel und Löschen. Für den Editor prüft der Host `tours.update` im exakten DataProvider-Scope und übernimmt die Kontextbindung aus dem bestehenden Mainserver-Pfad.
+6. **Tour bearbeiten** lädt die originären Redaktionsfelder über `GET /api/v1/mainserver/tours/$id/editor`. „Handeln als“ erlaubt den Wechsel zwischen Organisation und persönlichem Kontext gemäß der Autorenrichtlinie. Der Host verwendet den ausgewählten Mutationskontext für Editor, Update, Statuswechsel und Löschen. Für den Editor prüft der Host `tours.update` im exakten DataProvider-Scope und übernimmt die Kontextbindung aus dem bestehenden Mainserver-Pfad.
 7. Die Host-Fassade ruft für das Update `createTour` mit Tour-ID, `expectedRevision` und den geänderten Feldern auf. Rails prüft Tour, Anbieter und Stations-IDs, schreibt in einer Transaktion und erhält unberührte Daten. Die Reihenfolge liegt an den Stationszuordnungen. Kategorien, Adressen, Kontakt, Betreibername und das primäre Tourbild gehören ebenfalls zum revisionsgeprüften Stand. Bildänderungen verwenden `tourImage`. `mediaContents` bearbeitet weiterhin eigenes Audio. Die Host-Fassade bestätigt den gesicherten Stand über `editableTour` und verwendet für Historie und Projektion den bestehenden Folgepfad.
 
 8. Statuswechsel und Löschen verwenden `changeVisibility` und `destroyRecord` für `Tour`. Die Host-Fassade prüft das jeweilige Recht im exakten Anbieter-Scope, liest vor und nach der Schreibmutation und aktualisiert Historie und Projektion über den bestehenden Mainserver-Folgepfad. Vor der Löschung gleicht Studio die Stations-IDs mit dem Tourenbestand des gewählten Mainserver-Datenanbieters ab. Die Vorschau verlinkt nur für die Redaktion lesbare Touren. `destroyRecord` prüft die Stationszuordnungen innerhalb der Löschtransaktion auch über Anbietergrenzen hinweg. Bei einer Mehrfachzuordnung liefert der Mainserver den bestehenden Konfliktstatus, den Studio als Löschsperre darstellt.
@@ -1287,12 +1296,14 @@ Fehlerpfad:
 
 1. Beim Create liest die App die membership-gefilterte Autorenregel des exakt aktiven Organisationskontexts. Ein fehlender oder widersprüchlicher Kontext sperrt die Schreiboberfläche sichtbar und fällt nicht auf den persönlichen Principal zurück.
 2. Bei bestehenden Inhalten lädt der V2-Client den Detaildatensatz mit dem ressourcenbezogen bestätigten Principal. Der Host löst die credential-versionierte DataProvider-Identität auf und liefert für `update` und `delete` eine ressourcengebundene `meta.access`-Action-Map. Bei einer globalen Update-Berechtigung genügt für die Editorauflösung der Credential-Scope, über den derselbe Actor den Datensatz im aktuellen Organisationskontext geladen hat; `own` und `organization` benötigen weiterhin die exakte Ownership-Bindung. Kann der jeweils erforderliche Nachweis nicht belastbar geführt werden, bleibt die Aktion im Editor ausgeblendet, während ein bereits autorisierter Read weiterhin funktioniert.
+   Bei gleichem Geltungsbereich und Änderungszeitpunkt bevorzugt die Liste unter den bereits lesbaren Zeilen die Quelle, die zum eindeutig bestimmten Inhaber passt. Für eigene Inhalte ist das der persönliche Zugang, für Inhalte der aktiven Organisation deren Zugang. Fehlt diese Quelle, bleibt eine andere autorisierte Lesequelle nutzbar. Der Detailaufruf prüft die Aktionen für die gewählte Quelle erneut.
+   Bei einem Direktlink ohne explizite Quelle entscheidet der Detailendpunkt im Modus `automatic` anhand der verifizierten DataProvider-Bindung. Ist der erste Zugriff lesbar, aber der Anbieter ein anderer, kann eine zweite autorisierte Antwort für denselben Typ, dieselbe ID und denselben Anbieter die erste ersetzen, wenn ihre Bindung zum Anbieter passt. Andernfalls bleibt die erste lesbare Antwort erhalten. Der Response-Header `X-SVA-Acting-Principal-Type` benennt die gewählte Quelle. Der Editor übernimmt diese für Folgeaufrufe. Daten und Aktionsrechte stammen immer aus derselben Antwort. Eine explizite Quelle bleibt auch bei Ablehnung verbindlich.
 3. Für die eigentliche Mutation übermittelt der Client `actingPrincipalType`, Operations-ID und gegebenenfalls die beim Detail-Read geladene Kontextbindung.
 4. Der Host validiert Session, Actor, aktive Organisation, Policy, Credential-Verfügbarkeit und die fachliche fully-qualified Action und erzeugt einen unveränderlichen Principal-Kontext mit Credential-Fingerprint.
 5. Bestehender Inhalt wird mit genau diesem Kontext frisch gelesen; sein DataProvider ist die Autorisierungs- und Preimage-Quelle. Projection oder Cache werden dafür nicht verwendet.
 6. Read-Merge-Write, Provider-Mutation sowie ein Status- oder Visibility-Zweitschritt verwenden denselben Kontext. Hard Delete besitzt bewusst keinen Post-Read.
 7. Im Standardmodus `shadow` wird die exakte Scope-Entscheidung nur als Kandidat persistiert und der credential-sichtbare Vertrag erzwungen. `automatic` erzwingt konfliktfreie Bindungen; `compatibility` stellt den rollbackfähigen Übergangsvertrag wieder her.
-8. Ein Provider-Erfolg wird im Journal finalisiert und danach in Projection, Audit und genau einen host-owned History-Eintrag mit `coverage = studio_mutations` überführt. Lokale Folgefehler führen zu Reconciliation und ändern den Provider-Erfolg nicht.
+8. Ein Provider-Erfolg wird im Journal finalisiert und danach in Projection, Audit und genau einen host-owned History-Eintrag mit `coverage = studio_mutations` überführt. Beim gezielten Nachladen eines persönlichen Bestandsinhalts in einer aktiven Organisation verwenden Credential-Prüfung und Abruf denselben Bestandskontext. Die Policy für Neuanlagen bleibt unverändert. Lokale Folgefehler führen zu Reconciliation und ändern den Provider-Erfolg nicht. Bei fehlgeschlagenem Nachladen eines GenericItems bleiben die letzte bestätigte Liste und der offene Journaleintrag erhalten. Das Ereignis `mainserver_projection_follow_up_pending` nennt die Entitäts-ID, die Operation und den normalisierten Fehlercode.
 
 ### Szenario 17: Global sortierte Tabellenabfrage
 
@@ -1524,12 +1535,12 @@ Ein angegebener Fremd-Instanzparameter wird abgewiesen.
    zuletzt gelesenen Revision. Ein Reset entfernt nur den jeweiligen Override.
 2. Der Server validiert Platzhalter und Freitext und committet zuerst den
    Studio-Sollzustand; danach läuft der gemeinsame Keycloak-Abgleich.
-3. Die Auth-Runtime löst Instanzvorlage, Servervorlage oder SVA-Standard auf und
-   kompiliert Kommunennamen sowie die HTTPS-Startseite aus `primaryHostname` in
-   drei deutsche Keycloak-Texte. Globale Änderungen erreichen erbende Instanzen.
-4. Unmittelbar vor Create-Einladung und Resend erfolgt ausschließlich der aktuelle
-   lesende Vergleich. Abweichung oder ein nicht bestätigter Abgleich blockieren
-   den Versand; weder Theme noch Texte werden dabei überschrieben.
+3. Die Auth-Runtime verwendet die Instanzvorlage, danach die allgemeine Studio-Vorlage
+   und schließlich die Texte des aktiven Keycloak-Themes. Für eine Studio-Vorlage
+   kompiliert sie Kommunennamen und HTTPS-Startseite in drei deutsche Keycloak-Texte.
+4. Vor Erstversand und erneutem Versand gleicht sie die drei Schlüssel automatisch
+   unter der Instanzsperre ab. Beim Rückfall auf Keycloak entfernt sie vorhandene
+   Realm-Overrides für diese Schlüssel und bestätigt den Rückfall durch Rücklesen.
 5. Die Auth-Runtime wählt aus dem am Account gespeicherten
    Einladungszweck das Client-/Redirect-Paar. Für `studio` bleibt der
    Instanz-Callback erhalten. Für `ssf` muss der `ssf-frontend`-Client im
@@ -1618,11 +1629,13 @@ Vorbereitung liest Ort und sämtliche Gutscheine, prüft den gesamten Berechtigu
 
 Bei Identitäts-, Tenant- oder Organisationswechsel invalidiert Studio die effektive Rechtegeneration und lädt den aktuellen Scope erneut. Client-Route-Guards verwenden danach denselben aufgelösten Snapshot wie Aktionen. Ein gewöhnlicher Ressourcen-`403` bleibt lokal; ein expliziter Snapshot-Stale-Code löst eine zusammengeführte Effective-Access-Invalidierung aus.
 
-Die planmäßige Sitzungserneuerung und die Wiederaufnahme eines Tabs laufen über dieselbe Hintergrundprüfung. Ein fälliger Timer wartet auf eine laufende Prüfung. Bei einer stillen OIDC-Wiederherstellung im selben Kontext bleiben Formular und Reiter des Toureneditors erhalten. Seine Schreibaktionen bleiben bis zur Bestätigung gesperrt. Auch nach Ablauf des vorher gemeldeten Zeitpunkts entscheidet das Ergebnis der aktuellen Sitzung und Berechtigungsprüfung über die Kontinuität.
+Die planmäßige Sitzungserneuerung und die Wiederaufnahme eines Tabs prüfen zuerst `/auth/me`. Dort kann Studio das vorhandene Token serverseitig erneuern. Antwortet die Sitzungsprüfung mit `401`, kann die bestehende stille OIDC-Wiederherstellung folgen. Ein fälliger Timer wartet auf eine laufende Prüfung. Im selben bestätigten Zugriffskontext bleiben Formular und Reiter des Toureneditors erhalten. Schreibaktionen bleiben bis zur Bestätigung gesperrt. Auch nach Ablauf des vorher gemeldeten Zeitpunkts entscheidet das Ergebnis der aktuellen Sitzung und Berechtigungsprüfung über die Kontinuität.
 
 Wenn ein bestätigter Tab wieder sichtbar wird, markiert Studio den Zugriff sofort als ungeprüft und prüft die Sitzung im Hintergrund. Darauf folgt dieselbe Berechtigungsprüfung wie bei der planmäßigen Sitzungserneuerung vor Ablauf. Solange derselbe Zugriffskontext bestätigt war und keine gegenteilige Meldung eintrifft, bleibt die bereits sichtbare Seite stehen. Der veröffentlichte Snapshot hält Tabs, Editoren und Karten stabil. Neue Client-Routenprüfungen beziehen ihre Rechte währenddessen vom Server, und neue Tabellen- und Detailabfragen warten auf das Prüfergebnis. Bereits laufende Abrufe und Antworten auf Nutzeraktionen werden im selben Zugriffskontext weiter verarbeitet. Eine Änderung macht früher gestartete Abrufe für die betroffenen Daten ungültig. Eine Löschung verwirft auch den sichtbaren Datenstand. Verliert der Editor während der Prüfung seinen Zugriffskontext, übernimmt er die alte Speicherantwort weder ins Formular noch in die Erfolgsmeldung. Bestätigt `/iam/me/permissions` denselben Zugriffskontext, dieselbe Berechtigungsrevision und dieselben effektiven Rechte einschließlich ihrer Geltungsbereiche, bleibt der sichtbare Snapshot stabil und aktive Tabellen aktualisieren sich im Hintergrund. Für die Plattformansicht bestätigt die erneuerte Sitzung dieselbe Identität und dieselben Plattformrollen. Bei abweichenden Rechten, einer fehlgeschlagenen Prüfung oder einer expliziten Invalidierung verwirft Studio den bisherigen Snapshot und die zugehörigen Tabellenzeilen. Laufende Antworten aus dem alten Kontext werden ignoriert.
 
 Der Berechtigungsvergleich sortiert JSON-Objektfelder vor dem Vergleich. Er berücksichtigt weiterhin alle Feldwerte, die Reihenfolge verschachtelter Listen und die Berechtigungsrevision.
+
+Die wiederkehrende Prüfung ausstehender Modulfreigaben nutzt denselben Hintergrundpfad. Die Schnittstellentabelle bleibt bei unverändertem Zugriff sichtbar. Nach dem Löschen einer Schnittstelle aktualisiert Studio die Tabelle über ihren laufenden Datenpfad.
 
 Die CMS-Inhaltsliste zeigt während der Hintergrundabfrage derselben Liste weiter den vorhandenen Tabellenstand. Bei einem Filterwechsel lädt sie die neue Abfrage, und beim Verlassen der Ansicht endet das Polling. Die Zeilenauswahl übersteht eine vorübergehende Rechteprüfung und das Nachladen desselben Organisationskontexts. In einem geöffneten Mainserver-Editor meldet Studio die erneute Prüfung des Ressourcen-Principals für Screenreader, ohne das Formular zu verschieben.
 
@@ -1641,6 +1654,10 @@ Bei `stale_mainserver_context` verwirft das SDK das betroffene Context-Binding. 
 
 Beim Abgleich der Sprachfreigabe ermittelt Studio die Eigennamen mit `Intl.DisplayNames` und überträgt sie zusammen mit den freigegebenen Sprachcodes. Der Mainserver liefert der App über GraphQL nur Namen für aktuell freigegebene Sprachen sowie Deutsch. Die App liest beides beim Öffnen. Bei der Einführung muss der Mainserver das zusätzliche Feld `languageNames` vor Studio unterstützen. Ein regulärer Modulabgleich ergänzt die Namen für bestehende Instanzen.
 
+Fehlt der Mainserver-Zugang beim Aussetzen, endet der Auftrag mit einem terminalen Einrichtungsfehler. Der Zugriff bleibt bis zur erfolgreichen Reaktivierung ausgesetzt. Ein Systemadmin kann die Reaktivierung auf dem Instanzhost mit `integration.manage` und seinem persönlichen Mainserver-Zugang starten. Studio prüft die Berechtigung vor der Ausführung und vor dem lokalen Abschluss. Der Mainserver muss die Sprachfreigabe bestätigen. Wiederholungen desselben Auftrags behalten den persönlichen Akteur. Nach einem endgültigen Fehler oder einer abgelaufenen Arbeitsreservierung muss ein Admin die Reaktivierung erneut starten.
+
+Fehlt bei der automatischen Ersteinrichtung ohne bestehende Mainserver-Bindung oder beim automatischen Abgleich der technische Zugang, bleibt die lokale Schnittstelleneinrichtung mit eingeschränktem Dienststatus verfügbar. Vorübergehende Keycloak- und Datenbankfehler bleiben wiederholbar. Ohne technischen Organisationszugang stößt ein Systemadmin nach dem Speichern der Übersetzungsschnittstelle einen persönlichen Abgleich an und prüft anschließend eine dynamische Übersetzung in der App.
+
 ## Atomare Änderung einer Waste-Tour mit Fraktionen
 
 Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funktion schreibt und sperrt zuerst die Tour; nach Abschluss ihrer Trigger ersetzt sie über `replace_waste_tour_fractions(...)` die geordneten Fraktionszuordnungen. Ein Fehler rollt beide Schritte einschließlich der Mainserver-Quellrevision zurück. Parallele Änderungen derselben Tour werden über die Tourzeile serialisiert; Bulk-Jahresübernahmen schreiben nach Tour-ID sortiert. Fremdschlüssel verhindern auch bei konkurrierendem Löschen einer Fraktion verwaiste Referenzen. Während Expand führt der alte Array-Write denselben Zuordnungsersatz per Trigger aus. Nach Contract bleiben die Signaturen der neuen Verbraucher unverändert.
@@ -1650,9 +1667,10 @@ Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funkt
 1. Die autorisierte API speichert Quelle und erhöhte Revision in einer eigenen
    Transaktion. Auch ein Reset erhöht die Revision.
 2. Danach liest der instanzgebundene Abgleich unter dem vorhandenen Advisory-Lock
-   aktuellen Studio-Kontext und effektive Keycloak-Texte. Nur identische Texte
-   oder ein unveränderter zuletzt bestätigter Zielstand erlauben den automatischen
-   Abgleich. Ohne sichere Ausgangsbasis erfolgt keine Überschreibung.
+   aktuellen Studio-Kontext und effektive Keycloak-Texte. Bei E-Mail-Bestätigungen
+   erlaubt ein unveränderter zuletzt bestätigter Zielstand die automatische
+   Übertragung. Bei Einladungen gilt die in Studio hinterlegte Vorlage auch dann,
+   wenn der aktuelle Text in Keycloak abweicht.
 3. Ein Transfer schreibt genau drei deutsche Schlüssel und bestätigt durch
    Rücklesen. Fehler behalten die Studio-Quelle; der Status bleibt nicht synchronisiert.
 4. GET vergleicht beide Stände ohne Schreibzugriff. Übernehmen und Übertragen
@@ -1661,11 +1679,11 @@ Der vorhandene Repository-Upsert ruft `upsert_waste_tour(...)` auf. Die DB-Funkt
 5. Instanzänderungen aktualisieren beide Projektionen; Änderungen einer allgemeinen Vorlage
    aktualisieren ausschließlich die beim Erwerb der Instanzsperre noch erbenden
    Instanzen des jeweiligen Anlasses. Reset eines Overrides verwendet die aktuelle
-   allgemeine Vorlage. Ein allgemeiner Reset verwendet den eingebauten Standard. Es gibt keinen Abgleich beim Versand.
-6. Create-Einladung und Resend prüfen den aktuellen Abgleich lesend. Bei Abweichung,
-   Ausfall oder nicht bestätigtem Fehler blockiert der Versand mit Behebungslink.
-   Ein bislang ungeprüfter Bestand, der beim aktuellen Lesen exakt dem Studio-Soll
-   entspricht, kann ohne externes Schreiben weiter verwendet werden.
+   allgemeine Vorlage. Nach einem allgemeinen Reset gelten für Einladungen die
+   Texte des aktiven Keycloak-Themes und für Bestätigungen der SVA-Standard.
+6. Erstversand und erneuter Versand starten den Abgleich bei Bedarf automatisch.
+   Bei einem fehlgeschlagenen Schreibzugriff oder Readback kann der Versand erneut
+   angefordert werden. Die Auth-Runtime prüft den dann aktuellen Stand.
 
 Der Main-Server verwendet für bestehende Registrierung und Adressänderung
 `send-verify-email`; Einladung, Passwort-Reset und Absender bleiben in ihren
@@ -1674,6 +1692,8 @@ bisherigen Abläufen. Live-Mail-/Linktests sind ein getrennt freizugebender Roll
 ## Baustellenplugin
 
 Ein Baustellen-Update durchläuft Principal-/Objektprüfung, frischen Vollsnapshot, Fingerprint-Prüfung, Host-Lock, einmalige Mainserver-Mutation und unabhängigen Readback. Bei Antwortverlust prüft Recovery ausschließlich denselben gespeicherten Vorgang und führt lokale Folgeschritte nach. Siehe [Baustellenreferenz](../reference/construction-sites.md).
+
+Für `DELETE /api/v1/mainserver/construction-sites/{id}` nutzt das Studio denselben Löschablauf wie für FAQ und Cockpit-Kacheln. Vor dem Löschen prüft der Server CSRF, `construction-sites.delete`, den aktuellen Typ `ConstructionSite` und den Zugriff auf das konkrete Objekt. Die generische Löschroute lehnt diesen Typ ab. Speichern und Löschen belegen dieselbe Galeriereservierung für die Baustelle. Eine ausstehende Speicherung oder noch nicht abgeschlossene Anlage führt vor dem Löschen zu HTTP 409. Bei einem Fehler des Löschaufrufs bleiben die Zuordnungen erhalten und die Reservierung wird freigegeben. Nach erfolgreichem `destroyRecord` entfernt das Studio beim Abschluss der Reservierung die Medienzuordnungen der Baustelle und markiert den Datensatz lokal als gelöscht. Scheitert die Bereinigung, meldet die Route HTTP 202 und vermerkt `reconciliation_required` im Journal. Die Löschung wird nicht wiederholt. Projekte und Gutscheine nutzen denselben Abschluss und behalten ihre eigenen Prüfungen.
 
 ## Stellenplugin
 
@@ -1715,6 +1735,8 @@ Suggest, Geocode, Reverse und Postleitzahl-Batch tragen dieselbe serverseitig ge
 
 ## Mainserver-Inhalte suchen
 
+Vor der Anzeige des Suchfelds ruft die Kopfzeile den Tenant-Handler `GET /api/v1/plugins/search/availability` auf. Dieser verwendet dieselbe freigegebene Anbindung und denselben Mainserver-Zugriffskontext wie die Suchabfrage, prüft den Zugriff auf die vier Meilisearch-Indizes ohne Treffer abzurufen und liefert ausschließlich die Verfügbarkeit zurück.
+
 Der angemeldete Benutzer sendet den Suchbegriff ausschließlich über die Kopfzeile; `/plugins/search` stellt die Ergebnisse mit der vorhandenen `StudioDataTable` dar. Filter und Sortierung bleiben im URL-Zustand. Der Leseprincipal wird automatisch mit der vorhandenen Credential-Policy bestimmt und an die autorisierenden Detailzugriffe gebunden, ohne manuellen Kontowechsel oder Wechsel des Zugangs nach einer Ablehnung. Der hostgeschützte Suchhandler bestimmt die konfigurierte Instanzquelle, erfasst Meilisearch-Kandidaten und prüft diese über bestehende Ressourcen-Reads. Nur zugängliche aktuelle Angaben und Filteroptionen werden ausgegeben. Sitzung, aktive Organisation, effektive Permissions und Mainserver-Verbindung werden vor der Antwort nochmals geprüft; alte UI-Anfragen werden bei Kontextwechsel verworfen. Vollständige Prüfungen liefern getrennte Zahlen für erlaubte und berechtigungsbedingt ausgeschlossene Treffer, begrenzte Läufe einen ausdrücklich unvollständigen Stand.
 
 ## Kommunaler Anwendungsarbeitsplatz
@@ -1751,3 +1773,13 @@ Bei der Aktivierung erzeugt der Tab das Schlüsselpaar. Nach Vorbereitung durch 
 ## Statische Seiten
 
 Studio prüft Varianten-ID und sichtbare Fremdänderungen durch einen aktuellen Read. Es bestätigt den Mutationsausgang durch einen separaten Read derselben ID oder ihrer Abwesenheit. Studio aktualisiert die Zuordnung und Historie nach einem bestätigten Mainserver-Ergebnis. Bei einem Fehler in diesem Schritt zeigt Studio die fehlgeschlagene Aktualisierung an. Die Historie kann Lücken enthalten. Unklare Ausgänge lösen keine automatische Wiederholung aus. [Fachreferenz](../reference/static-pages.md)
+
+## Geplante Push-Benachrichtigungen für Nachrichten
+
+Der Mainserver veröffentlicht sichtbare Nachrichten ab `publishedAt`. Bei einem Entwurf ist kein Versand möglich. Bei „Push jetzt“ veröffentlicht Studio einen bisherigen Entwurf zuerst. Für „Push bei Veröffentlichung“ setzt Studio den Versandtermin auf eine Minute nach der zukünftigen Veröffentlichung. Ein eigener Termin muss in der Zukunft und nach der Veröffentlichung liegen. Der Editor interpretiert die Eingabe in der Studio-Zeitzone und übermittelt einen absoluten Zeitpunkt.
+
+Die News-API prüft `news.pushNotification`. Sie schreibt die Planung als Host-Job in `iam.studio_jobs` und stellt den Auftrag in derselben Datenbanktransaktion mit `run_at` bei Graphile Worker ein. Die Korrelations-ID ist die News-ID innerhalb der Instanz und des Jobtyps. Der Auftrag enthält die Referenzen auf den handelnden Benutzer und seine Zugangsbindung, aber keine Zugangstoken oder Kopie des Artikels.
+
+Eine fehlende Angabe von `pushSchedule` lässt einen bestehenden Termin bestehen. Der Wert `null` storniert ihn. Änderungen am Veröffentlichungszeitpunkt, an Kategorien oder Abholorten sowie Ausblenden und Löschen stoppen einen offenen Auftrag. Studio schreibt die Stornierung vor dem Mainserver-Aufruf fest. Auch bei einem anschließenden Schreibfehler bleibt der Termin gestoppt. Die Redaktion muss ihn neu planen. Während eines laufenden Versands lehnt Studio Änderungen ab.
+
+Der Worker prüft Modulzugang, Zugangsbindung, aktuelle Berechtigungen, Sichtbarkeit, Veröffentlichungszeitpunkt und bisherigen Versand. Ein Prüfsummenvergleich bindet den Auftrag an die freigegebenen Kategorien und Abholorte. Studio nutzt für den Versand die bestehende Mutation `createNewsItem` mit der Nachrichten-ID und `pushNotification: true`. Bei einem geplanten Versand oder nach Freigabe eines Entwurfs liest Studio die sichtbare Nachricht unmittelbar vor dem Schreiben erneut. Bei abweichendem Anbieter, Termin, Zielgruppe oder unvollständig lesbaren Inhaltsblöcken bricht es ab. Der Mainserver schreibt dabei die Nachricht einschließlich ihrer verknüpften Inhalte neu. Zwischen Lesen und Schreiben können parallele Änderungen verloren gehen. Der Zeitstempel `pushNotificationsSentAt` bestätigt den Versandauftrag. Die Zustellung an einzelne Endgeräte kann später erfolgen. Ein unbestätigter Auftrag wird als Fehler angezeigt und nicht automatisch wiederholt. Vor einer Neuplanung ist der Mainserver-Status zu prüfen. Mainserver-Schreibvorgang und Studio-Datenbank bilden keine gemeinsame Transaktion.

@@ -31,6 +31,7 @@ export type ReconciledMainserverProjectionRow = Readonly<{
   organizationId?: string;
   ownerUserId?: string;
   ownerOrganizationId?: string;
+  sourceDataProviderId?: string;
   title: string;
   payload: ContentJsonValue;
   status: IamContentStatus;
@@ -85,9 +86,12 @@ const recordReconciledMutation = async (
   } catch (error) {
     if (
       error instanceof Error &&
-      ['external_content_core_reference_required_for_owner_only_replay',
-        'project_core_full_update_unverified'].includes(error.message)
-    ) return undefined;
+      [
+        'external_content_core_reference_required_for_owner_only_replay',
+        'project_core_full_update_unverified',
+      ].includes(error.message)
+    )
+      return undefined;
     if (error instanceof ContentOwnershipTransferError && error.code === 'ownership_source_changed')
       return undefined;
     throw error;
@@ -161,7 +165,14 @@ ORDER BY journal.updated_at ASC;
         input.activeOrganizationId ?? null,
         input.credentialFingerprint,
         [...new Set(input.rows.map((row) => row.sourceEntityId))],
-        [...new Set(input.rows.map((row) => row.journalContentType ?? row.sourceEntityType))],
+        [
+          ...new Set(
+            input.rows.flatMap((row) => [
+              row.journalContentType ?? row.sourceEntityType,
+              row.contentType,
+            ])
+          ),
+        ],
         [...new Set(input.rows.map((row) => row.contentType))],
       ]
     );
@@ -175,6 +186,14 @@ export const reconcileDeferredMainserverMutationProjections = async (input: {
   readonly activeOrganizationId?: string;
   readonly credentialFingerprint: string;
   readonly rows: readonly ReconciledMainserverProjectionRow[];
+  readonly completeTransferProjection?: (input: {
+    readonly instanceId: string;
+    readonly contentType: string;
+    readonly contentId: string;
+    readonly providerEntityId: string;
+    readonly operationExternalId: string;
+    readonly currentDataProviderId: string;
+  }) => Promise<boolean>;
 }): Promise<number> => {
   if (input.rows.length === 0) return 0;
   const rowsByKey = new Map(
@@ -199,6 +218,21 @@ export const reconcileDeferredMainserverMutationProjections = async (input: {
       input.actingPrincipalId
     );
     if (!row || !actorDisplayName || replayMode === 'skip') continue;
+    if (replayMode === 'owner-only' && input.completeTransferProjection) {
+      if (
+        row.sourceDataProviderId &&
+        (await input.completeTransferProjection({
+          instanceId: input.instanceId,
+          contentType: entry.content_type,
+          contentId: entry.content_id,
+          providerEntityId: row.sourceEntityId,
+          operationExternalId: entry.operation_external_id,
+          currentDataProviderId: row.sourceDataProviderId,
+        }))
+      )
+        reconciled += 1;
+      continue;
+    }
     const contentId = await recordReconciledMutation(
       buildMainserverContentMutation({
         instanceId: input.instanceId,
@@ -210,16 +244,24 @@ export const reconcileDeferredMainserverMutationProjections = async (input: {
         sourceEntityId: row.sourceEntityId,
         contentType: row.contentType,
         actingPrincipalType: input.actingPrincipalType,
-        ...confirmedTransferOwner(entry.action_id, input.actingPrincipalType, input.actingPrincipalId),
+        ...confirmedTransferOwner(
+          entry.action_id,
+          input.actingPrincipalType,
+          input.actingPrincipalId
+        ),
         preserveExistingContentState: replayMode === 'owner-only',
         row,
       })
     );
     if (!contentId) continue;
-    const independentReconciliationError =
-      [null, 'mainserver_projection_credential_cooldown', 'content_transfer_projection_refresh_failed'].includes(entry.last_error_code)
-        ? undefined
-        : entry.last_error_code;
+    const independentReconciliationError = [
+      null,
+      'mainserver_projection_follow_up_pending',
+      'mainserver_projection_credential_cooldown',
+      'content_transfer_projection_refresh_failed',
+    ].includes(entry.last_error_code)
+      ? undefined
+      : entry.last_error_code;
     await finalizeMainserverMutationJournal({
       instanceId: input.instanceId,
       operationExternalId: entry.operation_external_id,

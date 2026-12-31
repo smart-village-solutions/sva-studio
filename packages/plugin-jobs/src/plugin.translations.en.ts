@@ -49,6 +49,8 @@ export const jobTranslationsEn = {
   },
   fields: {
     title: 'Title',
+    owner: 'Owner',
+    ownerUnavailable: 'Unknown',
     externalId: 'External ID',
     employmentType: 'Employment type',
     employmentPlaceholder: 'Select employment type',
@@ -85,6 +87,7 @@ export const jobTranslationsEn = {
     actions: 'Actions',
     search: 'Search titles',
     allEmploymentTypes: 'All employment types',
+    employmentTypeLoadError: 'Employment types could not be loaded.',
     period: 'Period',
     state: 'Temporal state',
     contentBlocks: 'Additional information',
@@ -113,6 +116,7 @@ export const jobTranslationsEn = {
     title: 'Jobs',
     description: 'Manage jobs, employers and contact persons.',
     empty: 'No matching jobs found.',
+    provisionalEmpty: 'No matching jobs are available in the current snapshot.',
   },
   temporal: {
     planned: 'Planned',
@@ -150,6 +154,7 @@ export const jobTranslationsEn = {
     unknown: 'The save result is still unclear. Check the existing operation before saving again.',
     partial: 'The job listing was saved. Follow-up work is still incomplete.',
     saved: 'The job listing was saved.',
+    projectionPending: 'The list is still being updated.',
     blocked:
       'This record is currently read-only here. Additional or incomplete data first requires an administrative review.',
     categoryError: 'Employment types could not be loaded. Previous values are retained.',

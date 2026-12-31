@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   listTargets: vi.fn(),
   recordObservation: vi.fn(),
   recordTransferOutcome: vi.fn(),
+  readModuleAccess: vi.fn(),
   resolveActorInfo: vi.fn(),
   resolveSource: vi.fn(),
   resolveTarget: vi.fn(),
@@ -32,12 +33,14 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/auth-runtime/server')>()),
+  ...(await import('../../test/content-record-actions.js')),
   annotateMainserverMutationJournal: state.annotateJournal,
   hasUnresolvedMainserverOwnershipTransfer: state.hasUnresolvedTransfer,
   listMainserverOwnershipTargets: state.listTargets,
   loadMainserverMutationJournal: state.loadJournal,
   loadExternalContentReferenceByContentId: state.loadExternalContentReference,
   recordMainserverDataProviderObservation: state.recordObservation,
+  readConfiguredPluginTenantAccess: state.readModuleAccess,
   resolveActorInfo: state.resolveActorInfo,
   resolveMainserverOwnershipSource: state.resolveSource,
   resolveMainserverOwnershipTarget: state.resolveTarget,
@@ -145,6 +148,7 @@ describe('Mainserver content ownership route', () => {
     state.loadJournal.mockResolvedValue(undefined);
     state.loadExternalContentReference.mockResolvedValue(undefined);
     state.resolveActorInfo.mockResolvedValue({ actor: { instanceId: 'de-testkommune' } });
+    state.readModuleAccess.mockResolvedValue({ allowed: true });
     state.resolveMutationActor.mockResolvedValue(actor);
     state.resolveSource.mockResolvedValue({
       principal: {
@@ -154,7 +158,27 @@ describe('Mainserver content ownership route', () => {
       dataProviderId: 'provider-source',
       dataProviderName: 'Quelle',
     });
-    state.resolveResourceAccess.mockResolvedValue({ 'content.transferOwnership': true });
+    state.resolveResourceAccess.mockResolvedValue({
+      'content.transferOwnership': true,
+      'construction-sites.read': true,
+      'jobs.read': true,
+      'jobs.update': true,
+      'projects.read': true,
+      'projects.update': true,
+      'cockpit-cards.read': true,
+      'cockpit-cards.update': true,
+      'construction-sites.update': true,
+      'news.read': true,
+      'news.update': true,
+      'generic-items.read': true,
+      'generic-items.update': true,
+      'faq.read': true,
+      'faq.update': true,
+      'events.read': true,
+      'events.update': true,
+      'poi.read': true,
+      'poi.update': true,
+    });
     state.authorizePreflight.mockResolvedValue(null);
     state.authorize.mockResolvedValue({ authorizationMode: 'exact' });
     state.getNews.mockResolvedValue({
@@ -316,7 +340,7 @@ describe('Mainserver content ownership route', () => {
     });
     expect(state.resolveResourceAccess).toHaveBeenCalledWith(
       expect.objectContaining({
-        actions: ['content.transferOwnership'],
+        actions: ['news.update', 'content.transferOwnership'],
         contentId: 'news-1',
       })
     );
@@ -824,13 +848,32 @@ describe('Mainserver content ownership route', () => {
     );
     expect(response?.status).toBe(409);
 
-    state.resolveResourceAccess.mockResolvedValueOnce({ 'content.transferOwnership': false });
+    state.resolveResourceAccess
+      .mockResolvedValueOnce({ 'news.read': true })
+      .mockResolvedValueOnce({ 'content.transferOwnership': false });
     response = await dispatchSvaMainserverContentOwnershipRequest(
       new Request(
         'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/targets'
       )
     );
     expect(response?.status).toBe(403);
+  });
+
+  it('denies target lookup and hides transfer when Update excludes the source', async () => {
+    state.resolveResourceAccess.mockResolvedValue({
+      'news.read': true,
+      'news.update': false,
+      'content.transferOwnership': true,
+    });
+    const url = 'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/';
+    const result = await dispatchSvaMainserverContentOwnershipRequest(
+      new Request(url + 'authorization')
+    );
+    await expect(result?.json()).resolves.toMatchObject({ data: { canTransfer: false } });
+    expect(
+      (await dispatchSvaMainserverContentOwnershipRequest(new Request(url + 'targets')))?.status
+    ).toBe(403);
+    expect(state.listTargets).not.toHaveBeenCalled();
   });
 
   it('authorizes an orphaned source when the actor has transfer access', async () => {
@@ -849,15 +892,17 @@ describe('Mainserver content ownership route', () => {
     });
     expect(state.resolveResourceAccess).toHaveBeenCalledWith(
       expect.objectContaining({
-        requireAllScopeActions: ['content.transferOwnership'],
-        forceExactScopeActions: ['content.transferOwnership'],
+        requireAllScopeActions: ['news.read', 'news.update', 'content.transferOwnership'],
+        forceExactScopeActions: ['news.read', 'news.update', 'content.transferOwnership'],
       })
     );
   });
 
   it('returns the failed owner resolution independently of scoped transfer access', async () => {
     state.resolveSource.mockRejectedValueOnce(new Error('database unavailable'));
-    state.resolveResourceAccess.mockResolvedValueOnce({ 'content.transferOwnership': false });
+    state.resolveResourceAccess
+      .mockResolvedValueOnce({ 'news.read': true })
+      .mockResolvedValueOnce({ 'content.transferOwnership': false });
 
     const response = await dispatchSvaMainserverContentOwnershipRequest(
       new Request(
@@ -932,40 +977,44 @@ describe('Mainserver content ownership route', () => {
   });
 
   it.each([
+    ['content_transfer_identity_conflict', 409, 'provider_write_rejected'],
     ['content_transfer_provider_rejected', 409, 'provider_write_rejected'],
     ['content_transfer_write_unavailable', 503, 'provider_write_not_sent'],
-  ] as const)('finalizes %s without reading the target', async (code, statusCode, completedStep) => {
-    state.transfer.mockRejectedValueOnce(
-      new SvaMainserverError({
-        code,
-        message: 'Transfer konnte nicht ausgeführt werden.',
-        statusCode,
-      })
-    );
+  ] as const)(
+    'finalizes %s without reading the target',
+    async (code, statusCode, completedStep) => {
+      state.transfer.mockRejectedValueOnce(
+        new SvaMainserverError({
+          code,
+          message: 'Transfer konnte nicht ausgeführt werden.',
+          statusCode,
+        })
+      );
 
-    const response = await dispatchSvaMainserverContentOwnershipRequest(
-      new Request(
-        'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/transfer',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ targetPrincipal: target.principal }),
-        }
-      )
-    );
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(
+          'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/transfer',
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ targetPrincipal: target.principal }),
+          }
+        )
+      );
 
-    expect(response?.status).toBe(statusCode);
-    expect(state.getNews).not.toHaveBeenCalledWith(
-      expect.objectContaining({ activeOrganizationId: target.connection.activeOrganizationId })
-    );
-    expect(state.finalize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        providerOutcome: 'failed',
-        reconciliationStatus: 'complete',
-        completedSteps: [completedStep],
-      })
-    );
-  });
+      expect(response?.status).toBe(statusCode);
+      expect(state.getNews).not.toHaveBeenCalledWith(
+        expect.objectContaining({ activeOrganizationId: target.connection.activeOrganizationId })
+      );
+      expect(state.finalize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          providerOutcome: 'failed',
+          reconciliationStatus: 'complete',
+          completedSteps: [completedStep],
+        })
+      );
+    }
+  );
 
   it('distinguishes failed source enrichment in the transfer audit', async () => {
     state.resolveSource.mockRejectedValueOnce(new Error('database unavailable'));
@@ -1145,7 +1194,7 @@ describe('Mainserver content ownership route', () => {
     }
   );
 
-  it.each(['Voucher', 'Job'])(
+  it.each(['Voucher', 'Job', 'ConstructionSite'])(
     'keeps %s items off the generic items ownership route even without their plugin',
     async (genericType) => {
       state.getGenericItem.mockResolvedValueOnce({
@@ -1202,6 +1251,167 @@ describe('Mainserver content ownership route', () => {
     expect(state.getGenericItem).toHaveBeenCalledWith(
       expect.objectContaining({ genericItemId: 'project-source-1' })
     );
+  });
+
+  it.each([
+    ['construction-sites.construction-site', 'construction-sites.read', 'ConstructionSite'],
+    ['jobs.job', 'jobs.read', 'Job'],
+  ] as const)(
+    'checks the exact read permission before showing %s ownership',
+    async (contentType, action, genericType) => {
+      state.getGenericItem.mockResolvedValue({
+        id: '42',
+        genericType,
+        dataProvider: { id: 'provider-source' },
+      });
+      const url = `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/42`;
+      state.resolveResourceAccess.mockResolvedValue({
+        [action]: false,
+        'content.transferOwnership': true,
+      });
+
+      for (const operation of ['authorization', 'targets']) {
+        const denied = await dispatchSvaMainserverContentOwnershipRequest(
+          new Request(`${url}/${operation}`)
+        );
+        expect(denied?.status).toBe(403);
+        await expect(denied?.json()).resolves.not.toHaveProperty('currentOwner');
+      }
+      expect(state.resolveSource).not.toHaveBeenCalled();
+      expect(state.listTargets).not.toHaveBeenCalled();
+      expect(state.resolveResourceAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contentType,
+          contentId: '42',
+          actions: [action],
+          forceExactScopeActions: [action],
+        })
+      );
+
+      state.resolveResourceAccess.mockResolvedValue({
+        [action]: true,
+        'content.transferOwnership': false,
+      });
+      const allowed = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(`${url}/authorization`)
+      );
+      expect(allowed?.status).toBe(200);
+      await expect(allowed?.json()).resolves.toMatchObject({
+        data: { canTransfer: false },
+        currentOwner: { displayName: 'Quelle' },
+      });
+    }
+  );
+
+  it.each([
+    ['construction-sites.construction-site', 'construction-sites', 'ConstructionSite'],
+    ['jobs.job', 'jobs', 'Job'],
+  ] as const)(
+    'transfers %s as a GenericItem through its active module',
+    async (contentType, moduleId, genericType) => {
+      state.getGenericItem.mockResolvedValue({
+        id: '42',
+        genericType,
+        dataProvider: { id: 'provider-source' },
+      });
+      state.transfer.mockResolvedValue({
+        contentType: 'generic-item',
+        contentId: '42',
+        sourceDataProviderId: 'provider-source',
+        targetDataProviderId: 'provider-target',
+      });
+      const url = `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/42`;
+      const preflight = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(`${url}/authorization`)
+      );
+      await expect(preflight?.json()).resolves.toMatchObject({ data: { canTransfer: true } });
+      expect(state.resolveResourceAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contentType,
+          actions: [moduleId + '.update', 'content.transferOwnership'],
+        })
+      );
+
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(`${url}/transfer`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ targetPrincipal: target.principal }),
+        })
+      );
+
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get('x-sva-mainserver-entity-id')).toBe('42');
+      expect(state.readModuleAccess).toHaveBeenCalledWith('de-testkommune', moduleId);
+      expect(state.authorize).toHaveBeenCalledWith(
+        expect.objectContaining({ contentType, action: 'content.transferOwnership' })
+      );
+      expect(state.transfer).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: { type: 'generic-item', id: '42' },
+          expectedSourceDataProviderId: 'provider-source',
+          targetDataProviderId: 'provider-target',
+        })
+      );
+    }
+  );
+
+  it.each(['construction-sites.construction-site', 'jobs.job'])(
+    'rejects transfer of %s before reading the provider when the module is disabled',
+    async (contentType) => {
+      state.readModuleAccess.mockResolvedValue({ allowed: false });
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(
+          `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/42/transfer`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ targetPrincipal: target.principal }),
+          }
+        )
+      );
+
+      expect(response?.status).toBe(403);
+      expect(state.getGenericItem).not.toHaveBeenCalled();
+      expect(state.transfer).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['construction-sites.construction-site', 'jobs.job'])(
+    'rejects transfer of %s without content.transferOwnership',
+    async (contentType) => {
+      state.authorizePreflight.mockResolvedValue(new Response(null, { status: 403 }));
+      const response = await dispatchSvaMainserverContentOwnershipRequest(
+        new Request(
+          `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/42/transfer`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ targetPrincipal: target.principal }),
+          }
+        )
+      );
+
+      expect(response?.status).toBe(403);
+      expect(state.getGenericItem).not.toHaveBeenCalled();
+      expect(state.transfer).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not expose a standalone voucher transfer route', async () => {
+    const response = await dispatchSvaMainserverContentOwnershipRequest(
+      new Request(
+        'https://studio.test/api/v1/mainserver/content-ownership/vouchers.voucher/42/transfer',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ targetPrincipal: target.principal }),
+        }
+      )
+    );
+
+    expect(response).toBeNull();
+    expect(state.transfer).not.toHaveBeenCalled();
   });
 
   it('returns the Mainserver source id after transferring a projected project', async () => {

@@ -155,6 +155,91 @@ App-Konfiguration erhält eigene Rechte je zuständigem Plugin, getrennt von den
 
 Die getrennten Fachformulare für weitere Feldgruppen und Plugins gehören zum Gesamtentwurf. Der erste Editor nutzt die vorhandenen Rechte des App-Arbeitsbereichs.
 
+### Modulseiten und Versionen im Studio
+
+Seit Dezember 2026 bearbeiten Modulseiten unter **Anwendungen → App → Module** einzelne Einstellungen mit eigenen Rechten je Plugin ([ADR-073](../adr/ADR-073-modulrechte-im-gemeinsamen-app-konfigurationsabgleich.md)). Das erste Modul ist Wetter (Plugin `weather`) mit diesen Pfaden in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Unwetterwarnungen anzeigen | `settings.weather.showAlerts` | wirkt ab App 4.0.2 |
+| Adresse des Messdienstes | `settings.waterTemperature.serverUrl` | wirkt ab App 3.0.0; beginnt mit `https://`, ohne Benutzername und Passwort, ohne Leerzeichen, Steuerzeichen und `\`, höchstens 2048 Zeichen |
+| Zugangsschlüssel | `settings.waterTemperature.authSecret` | wirkt ab App 3.0.0; wird nie angezeigt; Leeren der Adresse entfernt ihn mit; ist er nicht lesbar (z. B. eine Zahl), lässt sich die Adresse erst nach seiner Korrektur im Mainserver ändern |
+
+Das Modul Orte (Plugin `poi`, Rechte `poi.appConfiguration.read` und `poi.appConfiguration.update`) bearbeitet die Darstellung der Öffnungszeiten in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Status „Geöffnet / Geschlossen“ anzeigen | `settings.showOpeningTimes` | wirkt ab App 4.0.1; ohne Wert zeigt die App den Status, bei `null` blendet sie ihn aus |
+| Gleiche Öffnungszeiten zusammenfassen | `settings.openingTimes.groupByWeekday` | wirkt ab App 5.0.0; ohne Wert und bei `null` fasst die App zusammen; fehlt `settings.openingTimes`, legt Studio das Objekt beim ersten Speichern an |
+
+Die Orte-Seite schreibt nur `true` oder `false`, nie `null`, und entfernt keinen der beiden Schlüssel. Andere Werte (z. B. `1` oder `"false"`) und ein `settings.openingTimes`, das kein Objekt ist, zeigt sie schreibgeschützt als nicht unterstützt an.
+
+Das Modul Events (Plugin `events`, Rechte `events.appConfiguration.read` und `.update`) bearbeitet diese Pfade in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Umschalter „Liste / Kalender“ anbieten | `settings.calendarToggle` | wirkt ab App 3.1.1; `null` gilt wie ohne Angabe |
+| Termine des Tages unter dem Kalender zeigen | `settings.eventCalendar.subList` | wirkt ab App 3.2.3; `null` gilt wie ohne Angabe |
+| Punkte pro Tag im Kalender | `settings.eventCalendar.dotCount` | wirkt ab App 3.2.3; ganze Zahl 1–10; `null` zeigt keine Punkte |
+| Veranstaltungen pro Ladevorgang | `sections.limitEvents` | wirkt ab App 3.2.6; ganze Zahl 1–50; wirkt nur für die über den Startseitenblock geöffnete Liste; bei `null` greift der Standard 15 nicht |
+| Termine zuerst anzeigen | `settings.eventDetail.numToRender` | wirkt ab App 4.0.1; ganze Zahl 1–50; `null` zeigt keine Termine |
+| Text des Buttons für weitere Termine | `settings.eventDetail.appointmentsShowMoreButton` | wirkt ab App 4.0.1; 1–40 Zeichen; `null` zeigt den Button ohne Text |
+| Hinweis über der Liste | `sections.eventListIntro.introText` | wirkt ab App 3.1.3; höchstens 500 Zeichen; nur Leerzeichen gilt als leer und entfernt den Hinweis |
+| Button „Veranstaltung melden“ | `sections.eventListIntro.buttonType` | wirkt ab App 4.0.3; `top` oder `bottom-floating`; „Kein Button“ entfernt auch `buttonTitle`, `url` und `formIntroText` |
+| Beschriftung des Buttons | `sections.eventListIntro.buttonTitle` | wirkt ab App 4.0.3; Pflicht mit Button; 1–40 Zeichen |
+| Link | `sections.eventListIntro.url` | wirkt ab App 4.0.3; Pflicht bei „Über der Liste“ und „Link öffnen“; Regeln wie die Messdienst-Adresse (nur `https://`, Domain so, wie sie der Browser liest) |
+| Einleitung im Formular | `sections.eventListIntro.formIntroText` | wirkt ab App 4.0.3; nur mit „Unten, schwebend“ und „Formular in der App“; Text bis 1000 Zeichen, gespeichert als `<p>` je Zeile; anderes HTML bleibt erhalten, bis es ersetzt wird |
+| Weitere Inhalte im Kalender | `settings.eventCalendar.genericItemEventSources` | wirkt ab App 5.0.0; nur angezeigt, nie geändert |
+
+Ein leeres `sections.eventListIntro` entfernt der Abgleich. `sections.showEvents`, `headlineEvents`, `buttonEvents` und `eventDetailTitle` bleiben unverändert.
+
+Das Modul Nachrichten (Plugin `news`, Rechte `news.appConfiguration.read` und `.update`) bearbeitet diese Pfade in `globalSettings`:
+
+| Feld im Studio | JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Datum in Nachrichtenlisten | `settings.news.listDateFormat` | drei Formate zur Auswahl; ein anderes gespeichertes Format bleibt als „Eigenes Format“; ohne Angabe `DD.MM.YYYY`; ab App 5.0.0 |
+| Datum in der Nachricht | `settings.news.detailDateFormat` | wie oben |
+| Nachrichten pro Ladevorgang | `sections.limitNews` | ganze Zahl 1–50 bei Änderung; Bestand darüber bleibt; ohne Angabe 15; gilt nur für die Liste, die über einen Bereich der Startseite geöffnet wird; ab App 3.2.6 |
+| Nachrichtenbereiche | `sections.categoriesNews` | geordnete Liste; ohne Angabe ein Bereich „Nachrichten“ mit allen Nachrichten; höchstens 20, ein längerer Bestand darf nicht wachsen; ab App 1.3.5 |
+| Überschrift, Titel in der Nachricht | `[*].categoryTitle`, `[*].categoryTitleDetail` | Pflicht in neuen und geänderten Bereichen, höchstens 80 Zeichen |
+| Button-Text | `[*].categoryButton` | leer entfernt den Schlüssel (kein Button) |
+| Kategorie | `[*].categoryId` | Zahl oder Ziffern-Text; leer = alle Nachrichten |
+| Weitere Kategorien für die Übersicht | `[*].indexCategoryIds` | Liste von IDs; ab App 3.0.0 |
+
+Das Studio schreibt nie eine leere Liste, weil die App damit nicht umgehen kann: Mit dem letzten Bereich entfällt der Schlüssel. `[*].rootRouteName`, `[*].parentCategoryId`, unbekannte Schlüssel, `sections.showNews`, `sections.headlineNews` und `sections.buttonNews` bleiben unverändert. `null` bei den Datumsformaten zeigt die App als unformatiertes Datum. Jede fremde Änderung an der Liste ist ein Konflikt der ganzen Liste (nur „Stand im Mainserver übernehmen“). Nachrichtenblöcke in `homeScreenConfig` mit eigenen `categoriesNews` oder eigenem `limitNews` gehen vor; die Seite weist darauf hin (`newsHomeOverride`).
+
+Die Auswahl der Kategorien lädt `GET /api/v1/mainserver/categories?dataType=news_item`. Mit `news.appConfiguration.read` und aktivem Plugin `news` liefert die Route nur `id` und `name`; mit `categories.read` bleibt die Antwort vollständig.
+
+Das Modul Gutscheine (Plugin `vouchers`, Rechte `vouchers.appConfiguration.read` und `.update`) bearbeitet die eigene Datei `voucherHome`. Ihre Wurzel ist eine Liste von Service-Kacheln; jede Kachel erscheint als Reiter. Die Datei wirkt ab App 4.0.0; das Studio legt sie nicht an.
+
+| Feld im Studio | JSON-Pfad je Kachel | Hinweis |
+| --- | --- | --- |
+| Kachelbild | `[*].tile` | `https://`, ohne Zugangsdaten, höchstens 2048 Zeichen; ein gesetztes Bild lässt sich nicht leeren; ungenutzt, wenn die Kachel `iconName`, `svg` oder `icon` hat |
+| Text für Screenreader | `[*].accessibilityLabel` | 1–200 Zeichen; Pflicht, sobald eine Kachel geändert wird |
+| Titel der Gutscheinliste | `[*].params.title` | 1–200 Zeichen; Leeren entfernt den Schlüssel |
+| Bild der Gutschein-Startseite | `[*].params.headerImage` | Regeln wie Kachelbild; „Festlegung entfernen“ entfernt den Schlüssel |
+| Kategorie-Auswahl über der Liste zeigen | `[*].params.showFilter` | `null` gilt wie ohne Angabe (an) |
+| Höchstzahl angezeigter Gutscheine | `[*].params.queryVariables.limit` | ganze Zahl 1–50 bei Änderung; Bestand darüber bleibt; leer entfernt den Schlüssel |
+| Sortierung | `[*].params.queryVariables.order` | fünf Werte zur Auswahl; andere Werte aus `GenericItemOrder` bleiben als „Eigene Sortierung“ erhalten |
+
+`routeName`, `params.query`, `params.queryVariables.categoryId`, `categoryIds`, `skipResourceFilters` und unbekannte Schlüssel bleiben unverändert. Kacheln mit einem anderen Ziel als `VoucherIndex` / `vouchers` sind schreibgeschützt. Abgleich je Kachel und Schlüssel: Kennung einer Kachel sind `routeName`, `params.query`, `categoryId` und `categoryIds`; sind Anzahl, Reihenfolge und Kennungen gleich und eindeutig, entsteht ein Konflikt nur am selben Schlüssel, sonst gilt die Listenregel (nur „Stand im Mainserver übernehmen“).
+
+Die Seite **Anwendungen → App → Allgemein** (Plugin `app-general`, Rechte `app-general.appConfiguration.read` und `.update`) bearbeitet Standort und Intro in zwei Dateien und speichert beide mit einem Speichern. Leitdokument ist `globalSettings`, Folgedokument ist `appIntroSlides`.
+
+| Feld im Studio | Datei und JSON-Pfad | Hinweis |
+| --- | --- | --- |
+| Standortfunktionen der App | `globalSettings` `settings.locationService` | Objekt-Schalter; ab App 2.1.3; ein Objekt oder `true` ist an; `false`, `null` und fehlend sind aus; Ausschalten schreibt `false`, Einschalten `{}`; gesperrt, solange das Objekt Schlüssel enthält, die das Studio nicht kennt (z. B. `sortByDistance`), oder ein Unterfeld nicht bearbeitbar ist |
+| Alternative Standortwahl anbieten | `globalSettings` `settings.locationService.showAlternativeLocationButton` | ab App 4.1.0; nur bei eingeschalteten Standortfunktionen; ohne Angabe zeigt die App den Button; früher auf der Seite „App-Konfiguration“ |
+| Ersatzstandort | `globalSettings` `settings.locationService.defaultAlternativePosition` (`lat`, `lng`) | ab App 2.3.0; nur beide Werte; Breitengrad −90 bis 90, Längengrad −180 bis 180, jeweils ungleich 0; Entfernen löscht den Schlüssel ganz; weitere Schlüssel darin machen das Feld schreibgeschützt |
+| Intro beim ersten Start zeigen | `globalSettings` `settings.onboarding` | ab App 2.3.0; ohne Angabe aus; nicht entfernbar |
+| Folien | `appIntroSlides` (Liste als Wurzel) | ab App 2.3.0; Reihenfolge, Entfernen; Titel (höchstens 200 Zeichen), Text (höchstens 2000 Zeichen) und Bild (`https://` ohne Zugangsdaten) sind Pflicht in geänderten Folien; leere Liste erlaubt (die App überspringt das Intro) |
+| Beim Weiterblättern | `[*].onLeaveSlide` | `locationService`, `pushNotifications`, `matomoTracking`, `termsAndConditions` (ab App 4.1.0) oder ohne; ein unbekannter Wert im Bestand bleibt erhalten |
+| Datenschutz-Datei | `[*].contentName` | ab App 4.1.2; nur mit `termsAndConditions`; Auswahl aus den Namen der HTML-Seiten des Mainservers; ein geänderter Name folgt deren Namensregel |
+
+`false` und fehlend sind bei `settings.locationService` nicht gleich: Nur bei genau `false` blendet der Mängelmelder „Mein Standort“ aus. Der Abgleich legt `settings.locationService` nie nebenbei an: Ein Unterwert ohne eingeschaltete Standortfunktionen ergibt `invalid` mit `requiresEnabled`. `sortByDistance`, `tours`, die Sondervarianten der Folien (`video`, `button`, `layout`, `claim`, `darkModeFill`, `privacyContentName`, `termsContentName` u. a.) und unbekannte Schlüssel bleiben unverändert. Folien, die die App verwirft (Titel, Text oder Bild ist kein Text, unbekannte Aktion), zeigt das Studio mit dem Hinweis „Wird in der App nicht angezeigt“. Die Variante von `appIntroSlides` bestimmt der Server: die versionierte Variante mit genau demselben Bereich wie die gewählte `globalSettings`-Variante, oder eine einzige unversionierte Variante, die nur von der neuesten `globalSettings`-Variante aus bearbeitbar ist. `appIntroSlides` wird nur über diese Seite gespeichert, nie allein; fehlt die Datei, legt das Studio sie nicht an.
+
+Die Modulseiten wählen die Variante über den Gültigkeitsbereich der App-Versionen: Eine Variante mit Version `v` gilt für Apps ab `v` bis vor der nächsthöheren Version, die unversionierte Variante für Apps vor der niedrigsten Version und für Apps ohne Versionsangabe. Versionsnummern werden wie `Gem::Version` verglichen; doppelte Nummern sind schreibgeschützt. Ohne Auswahl gilt die neueste Variante, ältere Varianten müssen ausdrücklich freigeschaltet werden. Dateinamen werden wie im Mainserver ohne Groß- und Kleinschreibung verglichen.
+
 ## Code-Einstiegspunkte
 
 Die Pfade sind relativ zum jeweils oben genannten Repository beziehungsweise SaaS-Worktree angegeben.

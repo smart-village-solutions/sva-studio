@@ -16,6 +16,7 @@ export type IamContentAccessSummary = {
   readonly canRead: boolean;
   readonly canCreate: boolean;
   readonly canUpdate: boolean;
+  readonly canDelete?: boolean;
   readonly reasonCode?: IamContentAccessReasonCode;
   readonly organizationIds: readonly string[];
   readonly sourceKinds: readonly ('direct_role' | 'group_role')[];

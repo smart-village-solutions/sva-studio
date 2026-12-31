@@ -2,6 +2,16 @@
 
 Dieser Guide beschreibt den aktuellen Umgang mit Medien im Studio für Redakteure und Instanzverantwortliche.
 
+## Dateiformate und Auslieferung
+
+Die Inhaltsprüfung akzeptiert JPEG, PNG und WebP als Bilder. MP3 (`audio/mpeg`) benötigt den Quarantänepfad und einen erfolgreichen Scan. Audio erhält keine Bildvarianten. Eine Dateiendung allein reicht für die Freigabe nicht aus.
+
+Der [Worker](../../packages/auth-runtime/src/iam-media/processing-variants.ts) erzeugt aus dem Bild nach Orientierung und gegebenenfalls Zuschnitt drei separate WebP-Objekte mit Qualität 82. Die [Zielgrößen](../../packages/media/src/media.presets.ts) sind 320 × 320 Pixel (`thumbnail`), 800 × 450 (`teaser`) und 1600 × 900 (`hero`). Der mittige Zuschnitt füllt das Zielformat, kleinere Bilder werden nicht vergrößert. Die Datenbank ordnet tatsächliche Maße und Speicherschlüssel in `iam.media_variants` dem Asset zu. Eine manuelle Bildkopie erhält dagegen eine eigene Asset-ID und kann separat ausgewählt werden.
+
+[GET /api/v1/iam/media/{assetId}/delivery](../../packages/auth-runtime/src/iam-media/asset-read-handlers.ts) prüft Rechte und Freigabe des Originals. Ohne Parameter liefert der Endpunkt die URL des Originals. Mit `?variant=thumbnail`, `?variant=teaser` oder `?variant=hero` liefert er die URL der gespeicherten Variante desselben Mediums ohne Neuberechnung. Bei öffentlicher Basisadresse und öffentlichem Objekt ist die URL öffentlich. Andernfalls ist sie signiert und zeitlich befristet. Für dauerhafte Inhaltsverweise keine temporäre Vorschau verwenden.
+
+Leere, unbekannte oder mehrfach angegebene Varianten führen zu HTTP 400. Fehlt die Variante, ist sie noch nicht fertig oder fehlt das Speicherobjekt, antwortet der Endpunkt mit HTTP 404 (`media_variant_unavailable`). Es gibt keinen Rückfall auf das Original. Für den Abrufnachweis aus AP 2.6 fehlen zwei erfolgreich über den vorgesehenen Ausspielweg geladene Varianten desselben Bildes mit Format, Istmaßen, Dateigröße und Sichtprüfung. Eine lokale Vorschau oder eine manuelle Kopie genügt dafür nicht.
+
 ## Zielgruppe
 
 - Redakteure, die Bilder hochladen und in News, Events oder POI verwenden

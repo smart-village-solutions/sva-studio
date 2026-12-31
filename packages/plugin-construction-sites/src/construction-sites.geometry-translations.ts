@@ -105,3 +105,25 @@ export const constructionGeometryEn = {
   map: 'Construction site map',
   showLocation: 'Edit location {{position}} on the map',
 };
+
+export const constructionSourceDe = {
+  title: 'Angaben aus der Quelle',
+  importedGeometry: 'Importierte Geometrie · nur Ansicht',
+  studioGeometry: 'Im Studio gezeichnet',
+  period: 'Zeitfenster laut Quelle',
+  links: 'Quellenlinks',
+  ownForms: 'Eigene Formen',
+  ownFormCount: 'Eigene Formen · {{count}} von 10',
+  ownEmpty: 'Noch keine eigene Strecke oder Fläche vorhanden.',
+};
+
+export const constructionSourceEn = {
+  title: 'Source information',
+  importedGeometry: 'Imported geometry · view only',
+  studioGeometry: 'Drawn in Studio',
+  period: 'Time window from the source',
+  links: 'Source links',
+  ownForms: 'Drawn shapes',
+  ownFormCount: 'Drawn shapes · {{count}} of 10',
+  ownEmpty: 'No route or area has been drawn yet.',
+};

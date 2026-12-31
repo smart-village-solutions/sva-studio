@@ -20,9 +20,16 @@ Normale Kategorieauswahlen in Content-Editoren MUST weiterhin ausschließlich ak
 
 #### Scenario: Management-Vertrag ist nicht verfügbar
 
-- **WHEN** der Ziel-Mainserver die Management-Query oder die erforderliche Management-Rolle nicht bereitstellt
-- **THEN** zeigt das Studio einen deterministischen Readiness- beziehungsweise Vertragsfehler
-- **AND** fällt es nicht unbemerkt auf eine unvollständige Active-only-Verwaltungsansicht zurück
+- **WHEN** der Ziel-Mainserver die Management-Query nicht bereitstellt oder der Abruf mit einem allgemeinen Fehler scheitert
+- **THEN** zeigt das Studio den Lade- beziehungsweise Vertragsfehler ohne ergänzenden Auswahlabruf
+
+#### Scenario: Mainserver verweigert die Kategorienverwaltung
+
+- **WHEN** der Management-Abruf `category_management_access_denied` liefert
+- **THEN** erklärt die Seite den eingeschränkten Zugriff und lädt über den bestehenden Auswahl-Endpunkt die aktiven Kategorien im selben Kontext
+- **AND** zeigt sie die aktive Liste ausdrücklich als schreibgeschützt und ohne Management-Aktionen an
+- **AND** meldet sie einen etwaigen Fehler beim Abruf der aktiven Liste
+- **AND** prüft „Erneut laden“ zuerst wieder den Management-Zugriff
 
 ### Requirement: Kategorien lassen sich vollständig und verlustfrei anlegen und bearbeiten
 

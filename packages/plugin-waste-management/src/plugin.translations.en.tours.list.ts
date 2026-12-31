@@ -8,6 +8,10 @@ export const wasteManagementPluginTranslationsENToursList = {
     tourAssignments: 'Tour visits',
   },
   actions: {
+    tourDescription: 'Unsaved changes to this tour will be lost.',
+    discardChanges: 'Discard changes',
+    backToTour: 'Back to tour',
+
     openCreate: 'New tour',
     openCalendar: 'Show annual calendar',
     createShift: 'Create replacement date',
@@ -25,6 +29,9 @@ export const wasteManagementPluginTranslationsENToursList = {
     create: 'Save tour',
     save: 'Save changes',
     saving: 'Saving…',
+    markReviewed: 'Mark tour as reviewed',
+    reviewedOn: 'Reviewed on {{value}}',
+    saveBeforeReview: 'Save your changes first.',
   },
   fields: {
     name: 'Name',
@@ -158,6 +165,10 @@ export const wasteManagementPluginTranslationsENToursList = {
     clear: 'Clear selection',
   },
   bulkStatusDialog: {
+    publicCalendarEffect:
+      'Public waste calendar: Valid dates from published tours are included for the assigned collection points.',
+    appCalendarEffect:
+      'Smart Village App: Run the Mainserver sync afterwards to make these dates available in the app.',
     reviewOpen: 'Change review',
     reviewTitle: 'Change tour review',
     reviewDescriptionOne: 'The change applies to the selected tour.',

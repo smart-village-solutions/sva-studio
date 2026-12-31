@@ -126,8 +126,6 @@ export const UserListPage = () => {
             <UserListToolbarEnd
               canUpdateUsers={canUpdateUsers}
               syncStatus={syncStatus}
-              isLoading={usersApi.isLoading}
-              total={usersApi.total}
               onSyncUsers={onSyncUsers}
             />
           }
@@ -160,6 +158,8 @@ export const UserListPage = () => {
       <UserListPaginationFooter
         page={usersApi.page}
         pageCount={pageCount}
+        total={usersApi.total}
+        isLoading={usersApi.isLoading}
         setPage={usersApi.setPage}
       />
 
@@ -168,6 +168,7 @@ export const UserListPage = () => {
         title={t(statusActionDialogKeys.title)}
         description={t(statusActionDialogKeys.description)}
         confirmLabel={t(statusActionDialogKeys.confirmLabel)}
+        confirmVariant={statusActionDialog?.action === 'activate' ? 'primary' : 'destructive'}
         cancelLabel={t('account.actions.cancel')}
         onCancel={closeStatusActionDialog}
         onConfirm={() => void onConfirmStatusAction()}

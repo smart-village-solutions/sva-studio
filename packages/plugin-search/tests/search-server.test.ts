@@ -43,6 +43,86 @@ const run = async (input = context(), patch: Partial<SearchHost> = {}) => {
   if (!handler) throw new Error('missing handler');
   return handler(input);
 };
+const availabilityContext: SearchUserContext = {
+  ...context(),
+  request: new Request('https://studio.example/api/v1/plugins/search/availability'),
+  handlerId: 'search.availability',
+};
+const checkAvailability = (patch: Partial<SearchHost>, input = availabilityContext) => {
+  const handler = createPluginServerHandlers(host(patch))['search.availability'];
+  if (!handler) throw new Error('missing handler');
+  return handler(input);
+};
+
+describe('search availability', () => {
+  const connection = {
+    url: 'https://release.example',
+    key: 'tenant-key',
+    environment: 'production',
+    municipalityIds: [1],
+  } as const;
+
+  it('probes the tenant indices without reading hits or exposing the connection', async () => {
+    const fetchSearch = vi.fn<NonNullable<SearchHost['fetchSearch']>>(async () =>
+      Response.json({ hits: [] })
+    );
+    const response = await checkAvailability({
+      loadInterfaceConnection: async () => connection,
+      fetchSearch,
+    });
+
+    expect(await response.json()).toEqual({ available: true });
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(
+      fetchSearch.mock.calls.map(([url, init]) => [
+        url.pathname,
+        JSON.parse(String(init.body)).limit,
+      ])
+    ).toEqual([
+      ['/indexes/NewsItem_production/search', 0],
+      ['/indexes/EventRecord_production/search', 0],
+      ['/indexes/PointOfInterest_production/search', 0],
+      ['/indexes/GenericItem_production/search', 0],
+    ]);
+  });
+
+  it('reports the stored interface as unavailable after disablement despite a legacy source', async () => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+    const fetchSearch = vi.fn(async () => Response.json({ hits: [] }));
+    const loadInterfaceConnection = vi.fn().mockResolvedValue(undefined);
+    const patch = { fetchSearch, loadInterfaceConnection };
+    expect(await (await checkAvailability(patch)).json()).toEqual({ available: true });
+
+    fetchSearch.mockClear();
+    loadInterfaceConnection.mockResolvedValue(null);
+    expect(await (await checkAvailability(patch)).json()).toEqual({ available: false });
+    expect(fetchSearch).not.toHaveBeenCalled();
+  });
+
+  it.each<Partial<SearchHost>>([
+    { loadGraphqlUrl: async () => null },
+    { loadInterfaceConnection: async () => null },
+    { contextStamp: async () => null },
+    { fetchSearch: async () => new Response(null, { status: 403 }) },
+  ])('reports an unavailable search when a prerequisite fails', async (patch) => {
+    const response = await checkAvailability({
+      loadInterfaceConnection: async () => connection,
+      ...patch,
+    });
+    expect(await response.json()).toEqual({ available: false });
+  });
+
+  it('rejects a platform context before opening a search connection', async () => {
+    const loadGraphqlUrl = vi.fn();
+    const response = await checkAvailability(
+      { loadGraphqlUrl },
+      { ...availabilityContext, scope: 'platform' }
+    );
+    expect(response.status).toBe(403);
+    expect(loadGraphqlUrl).not.toHaveBeenCalled();
+  });
+});
+
 describe('search HTTP boundary', () => {
   it('prefers the stored tenant interface and never falls back after it is disabled', async () => {
     const fetchSearch = vi

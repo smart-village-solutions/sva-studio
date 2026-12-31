@@ -1,6 +1,7 @@
-import { ContentSyncSupport } from './-content-sync-support';
+import { ContentProjectionStatus, ContentSyncSupport, contentErrorMessage } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
+  Button,
   type MainserverPrincipalControlModel,
   StudioDestructiveActionDialog,
   StudioListPageTemplate,
@@ -13,10 +14,6 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { useContents } from '../../hooks/use-contents';
 import { useContentAccess } from '../../hooks/use-content-access';
 import { t } from '../../i18n';
-import { formatEditorDateTime } from '../../lib/editor-date-time';
-import type { IamHttpError } from '../../lib/iam-api';
-import { getStudioPermissionDenialMessage } from '../../lib/studio-permission-denial-message';
-import type { IamContentListMetadata } from '../../lib/iam-api';
 import { EMPTY_VISIBLE_TYPE_SENTINEL } from '../../lib/iam-content-list-api.shared';
 import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
@@ -31,6 +28,7 @@ import {
   readNormalizedRouteState,
   resolveContentSortField,
   updateRouteState,
+  useRestoreContentListRowFocus,
   type ContentListRouteState,
   type RouteSearchState,
 } from './-content-list-route-state';
@@ -39,64 +37,6 @@ import { ContentListTable } from './-content-list-table';
 import { MainserverAuthoringDiagnosticsPanel } from './-mainserver-authoring-diagnostics';
 
 const EMPTY_PERMISSION_ACTIONS: readonly string[] = [];
-
-const contentErrorMessage = (error: IamHttpError | null): string => {
-  const permissionMessage = getStudioPermissionDenialMessage(error);
-  if (permissionMessage) return permissionMessage;
-  if (!error) {
-    return t('content.messages.loadError');
-  }
-
-  switch (error.code) {
-    case 'forbidden':
-      return t('content.errors.forbidden');
-    case 'database_unavailable':
-      return t('content.errors.databaseUnavailable');
-    default:
-      return t('content.messages.loadError');
-  }
-};
-
-const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
-
-const renderProjectionSyncMessage = (metadata: IamContentListMetadata): string | null => {
-  if (metadata.mainserverSyncStates.length === 0) {
-    return null;
-  }
-
-  const latestSucceededAt = metadata.mainserverSyncStates
-    .map((entry) => entry.lastSucceededAt)
-    .filter((value): value is string => typeof value === 'string')
-    .sort((left, right) => right.localeCompare(left))[0];
-  const latestErrorCode = metadata.mainserverSyncStates
-    .map((entry) => entry.lastErrorCode)
-    .find((value): value is string => typeof value === 'string' && value.length > 0);
-
-  if (metadata.hasRunningMainserverSync && latestSucceededAt) {
-    return t('content.sync.runningWithSnapshot', {
-      value: formatDateTime(latestSucceededAt),
-    });
-  }
-
-  if (metadata.hasRunningMainserverSync) {
-    return t('content.sync.running');
-  }
-
-  if (metadata.hasStaleMainserverContent && latestSucceededAt && latestErrorCode) {
-    return t('content.sync.staleWithError', {
-      value: formatDateTime(latestSucceededAt),
-      errorCode: latestErrorCode,
-    });
-  }
-
-  if (metadata.hasStaleMainserverContent && latestSucceededAt) {
-    return t('content.sync.stale', {
-      value: formatDateTime(latestSucceededAt),
-    });
-  }
-
-  return null;
-};
 
 export type ContentListPageProps = Readonly<{
   enabledMainserverMutationActions?: readonly string[];
@@ -125,9 +65,10 @@ export const ContentListPage = ({
     (contentAccessApi.permissionActions.length === 0 &&
       contentAccessApi.access === null &&
       contentAccessApi.error === null);
-  const contentListEnabled = !authSessionPending && Boolean(auth.user) && !contentAccessPending;
+  const contentListEnabled =
+    !authSessionPending && Boolean(auth.user) && !contentAccessPending && !contentAccessApi.error;
   const effectivePermissionActions =
-    authSessionPending || contentAccessPending
+    authSessionPending || contentAccessPending || contentAccessApi.error
       ? EMPTY_PERMISSION_ACTIONS
       : contentAccessApi.permissionActions;
   const unscopedPermissionActions =
@@ -162,7 +103,7 @@ export const ContentListPage = ({
       ...(routeState.categoryId ? { categoryId: routeState.categoryId } : {}),
       ...(routeState.status !== 'all' ? { status: routeState.status } : {}),
       visibleTypes,
-      sortBy: resolveContentSortField(routeSortField),
+      sortBy: resolveContentSortField(routeSortField, routeState.type),
       sortDirection: routeSortDirection ?? 'desc',
     }),
     [
@@ -180,10 +121,6 @@ export const ContentListPage = ({
     ]
   );
   const contentsApi = useContents(contentListQuery, { enabled: contentListEnabled });
-  const projectionSyncMessage = React.useMemo(
-    () => (contentsApi.metadata ? renderProjectionSyncMessage(contentsApi.metadata) : null),
-    [contentsApi.metadata]
-  );
   const creatableContentTypes = React.useMemo(
     () => filterCreatableStudioContentTypes(availableContentTypes, effectivePermissionActions),
     [availableContentTypes, effectivePermissionActions]
@@ -242,6 +179,37 @@ export const ContentListPage = ({
     },
     [navigate]
   );
+  useRestoreContentListRowFocus(registeredContents);
+  const { pagination } = contentsApi;
+  const finalPageCount = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
+  React.useEffect(() => {
+    if (
+      contentListEnabled &&
+      !contentsApi.isLoading &&
+      !contentsApi.error &&
+      (!contentsApi.metadata || contentsApi.metadata.isTotalFinal === true) &&
+      pagination.page === routeState.page &&
+      pagination.pageSize === routeState.pageSize &&
+      routeState.page > finalPageCount
+    ) {
+      void navigate({
+        to: '/admin/content',
+        replace: true,
+        search: (current: RouteSearchState) => updateRouteState(current, { page: finalPageCount }),
+      });
+    }
+  }, [
+    contentListEnabled,
+    contentsApi.isLoading,
+    contentsApi.error,
+    contentsApi.metadata,
+    finalPageCount,
+    navigate,
+    pagination.page,
+    pagination.pageSize,
+    routeState.page,
+    routeState.pageSize,
+  ]);
 
   const {
     destructiveResult,
@@ -310,21 +278,29 @@ export const ContentListPage = ({
       />
       {contentsApi.error ? (
         <Alert className="border-destructive/40 bg-destructive/5 text-destructive">
-          <AlertDescription>{contentErrorMessage(contentsApi.error)}</AlertDescription>
+          <AlertDescription>
+            <p>{contentErrorMessage(contentsApi.error)}</p>
+            {contentsApi.error.safeDetails?.run_id ? (
+              <p>{t('content.sync.runReference', { reference: contentsApi.error.safeDetails.run_id })}</p>
+            ) : contentsApi.error.requestId ? (
+              <p>{t('content.sync.requestReference', { reference: contentsApi.error.requestId })}</p>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 
       {contentAccessApi.error && !contentsApi.error ? (
         <Alert className="border-secondary/40 bg-secondary/5 text-secondary">
           <AlertDescription>{t('content.messages.accessLoadError')}</AlertDescription>
+          {contentAccessApi.retry && contentAccessApi.error.status !== 403 ? (
+            <Button type="button" variant="secondary" onClick={contentAccessApi.retry}>
+              {t('content.diagnostics.retry')}
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
 
-      {projectionSyncMessage && !contentsApi.error ? (
-        <Alert className="border-secondary/40 bg-secondary/5 text-secondary">
-          <AlertDescription>{projectionSyncMessage}</AlertDescription>
-        </Alert>
-      ) : null}
+      {!contentsApi.error && <ContentProjectionStatus metadata={contentsApi.metadata} />}
 
       <ContentListTable
         query={contentListQuery}
@@ -340,7 +316,6 @@ export const ContentListPage = ({
         effectivePermissionActions={effectivePermissionActions}
         enabledMainserverMutationActions={enabledMainserverMutationActions}
         principalControl={principalControl}
-        projectionSyncMessage={projectionSyncMessage}
         createDisabled={createDisabled}
         tableCreateLabel={tableCreateLabel}
         tableCreatePath={tableCreatePath}

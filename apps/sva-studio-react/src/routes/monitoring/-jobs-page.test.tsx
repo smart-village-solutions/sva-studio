@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StudioJobListItem, StudioJobListQuery } from '@sva/core';
@@ -8,37 +8,16 @@ import { MonitoringJobsPage } from './-jobs-page';
 const usePluginOperationJobsMock = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, params }: { children: React.ReactNode; params?: { jobId?: string }; to: string }) => (
-    <a href={to.replace('$jobId', params?.jobId ?? '')}>{children}</a>
-  ),
+  Link: ({
+    children,
+    to,
+    params,
+  }: {
+    children: React.ReactNode;
+    params?: { jobId?: string };
+    to: string;
+  }) => <a href={to.replace('$jobId', params?.jobId ?? '')}>{children}</a>,
 }));
-
-vi.mock('../../components/ui/tabs', () => {
-  let onValueChangeRef: ((value: string) => void) | undefined;
-
-  return {
-    Tabs: ({
-      children,
-      onValueChange,
-      value,
-    }: {
-      children: React.ReactNode;
-      onValueChange?: (value: string) => void;
-      value: string;
-    }) => {
-      onValueChangeRef = onValueChange;
-      return <div data-testid="tabs-root" data-value={value}>{children}</div>;
-    },
-    TabsList: ({ children }: { children: React.ReactNode }) => <div role="tablist">{children}</div>,
-    TabsTrigger: ({
-      children,
-      value,
-    }: {
-      children: React.ReactNode;
-      value: string;
-    }) => <button role="tab" type="button" onClick={() => onValueChangeRef?.(value)}>{children}</button>,
-  };
-});
 
 vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/studio-ui-react')>()),
@@ -49,7 +28,11 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
     isLoading,
     loadingState,
   }: {
-    columns: ReadonlyArray<{ cell: (row: StudioJobListItem) => React.ReactNode; header: string; id: string }>;
+    columns: ReadonlyArray<{
+      cell: (row: StudioJobListItem) => React.ReactNode;
+      header: string;
+      id: string;
+    }>;
     data: readonly StudioJobListItem[];
     emptyState: React.ReactNode;
     isLoading: boolean;
@@ -105,7 +88,8 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
 }));
 
 vi.mock('../../hooks/use-plugin-operation-jobs', () => ({
-  usePluginOperationJobs: (...args: Parameters<typeof usePluginOperationJobsMock>) => usePluginOperationJobsMock(...args),
+  usePluginOperationJobs: (...args: Parameters<typeof usePluginOperationJobsMock>) =>
+    usePluginOperationJobsMock(...args),
 }));
 
 const baseItem: StudioJobListItem = {
@@ -192,7 +176,9 @@ describe('MonitoringJobsPage', () => {
     expect(screen.getByText('Fortschritt aktualisiert')).toBeTruthy();
     expect(screen.getByText('2 / 5 Schritte (40 %)')).toBeTruthy();
     expect(screen.getByText('Normalisieren')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Öffnen' }).getAttribute('href')).toBe('/monitoring/jobs/job-1');
+    expect(screen.getByRole('link', { name: 'Öffnen' }).getAttribute('href')).toBe(
+      '/monitoring/jobs/job-1'
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }));
 
@@ -281,7 +267,20 @@ describe('MonitoringJobsPage', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Historie' }));
+    const activePanel = screen.getByRole('tabpanel', { name: 'Aktiv' });
+    expect(
+      within(activePanel).getByRole('heading', { name: 'Aktive Jobs', level: 2 })
+    ).toBeTruthy();
+    expect(within(activePanel).getByRole('button', { name: 'Aktualisieren' })).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Historie' }), { key: 'Enter' });
+
+    const historyPanel = screen.getByRole('tabpanel', { name: 'Historie' });
+    expect(
+      within(historyPanel).getByRole('heading', { name: 'Abgeschlossene Jobs', level: 2 })
+    ).toBeTruthy();
+    expect(within(historyPanel).getByRole('button', { name: 'Aktualisieren' })).toBeTruthy();
+    expect(screen.queryByRole('tabpanel', { name: 'Aktiv' })).toBeNull();
 
     await waitFor(() => {
       expect(queries).toContainEqual({

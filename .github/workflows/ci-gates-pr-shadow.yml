@@ -14,6 +14,9 @@ permissions:
   contents: read
   pull-requests: read
 
+env:
+  SVA_CI_REDIS_IMAGE: &ci_redis_image ghcr.io/smart-village-solutions/sva-studio-ci-redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
 jobs:
   scope:
     name: CI Scope
@@ -299,7 +302,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm-workspace
       - name: Start Redis
         if: needs.scope.outputs.coverage_mode != 'skip'
-        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 redis:7-alpine
+        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 "${SVA_CI_REDIS_IMAGE}"
       - name: Wait for Redis readiness
         if: needs.scope.outputs.coverage_mode != 'skip'
         run: |
@@ -355,7 +358,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm-workspace
       - name: Start Redis
         if: needs.scope.outputs.coverage_mode != 'skip'
-        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 redis:7-alpine
+        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 "${SVA_CI_REDIS_IMAGE}"
       - name: Wait for Redis readiness
         if: needs.scope.outputs.coverage_mode != 'skip'
         run: |
@@ -560,7 +563,7 @@ jobs:
     timeout-minutes: 25
     services:
       redis:
-        image: redis:7-alpine
+        image: *ci_redis_image
         ports:
           - 6379:6379
         options: >-
@@ -577,6 +580,7 @@ jobs:
           fetch-depth: 0
       - name: Setup workspace
         uses: ./.github/actions/setup-pnpm-workspace
+      - uses: ./.github/actions/prepare-ci-service-images
       - name: Run Integration contract
         env:
           POSTGRES_PASSWORD: test-postgres-password
@@ -673,6 +677,10 @@ jobs:
       - name: Run App Build contract
         if: needs.scope.outputs.app_build_mode != 'skip'
         run: pnpm nx run sva-studio-react:build
+      - uses: ./.github/actions/prepare-ci-service-images
+        if: needs.scope.outputs.runtime_verify_mode != 'skip'
+        with:
+          redis: 'true'
       - name: Run Runtime Artifact contract
         if: needs.scope.outputs.runtime_verify_mode != 'skip'
         run: pnpm verify:runtime-artifact
@@ -727,6 +735,8 @@ jobs:
       - name: Setup workspace
         if: needs.scope.outputs.db_schema_mode != 'skip'
         uses: ./.github/actions/setup-pnpm-workspace
+      - uses: ./.github/actions/prepare-ci-service-images
+        if: needs.scope.outputs.db_schema_mode != 'skip'
       - name: Run DB Schema Snapshot contract
         if: needs.scope.outputs.db_schema_mode != 'skip'
         run: pnpm exec tsx scripts/ci/check-db-schema-snapshot.ts
@@ -738,7 +748,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: smart-village-solutions/sva-studio_plugin-application-overview/.github/workflows/quality.yml@6eed4013a685c2b6ac2c9ae452ba464873956eff
+    uses: smart-village-solutions/sva-studio_plugin-application-overview/.github/workflows/quality.yml@8b4fe18b3be1bafa902b95ede6d3151f3e3cd8f4
     with:
-      plugin-ref: 6eed4013a685c2b6ac2c9ae452ba464873956eff
+      plugin-ref: 8b4fe18b3be1bafa902b95ede6d3151f3e3cd8f4
       studio-ref: ${{ github.event.pull_request.head.sha }}

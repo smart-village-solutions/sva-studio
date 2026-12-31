@@ -1,3 +1,4 @@
+import { wasteHazardousImportTranslationsDE } from './plugin.translations.hazardous-import.js';
 import { createWasteManagementToolsTranslations } from './plugin.translations.shared.sections.js';
 import {
   wasteManagementJobPhasesDE,
@@ -28,6 +29,7 @@ export const wasteManagementPluginTranslationsDETools = createWasteManagementToo
       'E-Mail-Abonnements, Empfängeradressen, Einwilligungen, Tokens und Outbox-Daten werden niemals exportiert.',
   },
   imports: {
+    hazardous: wasteHazardousImportTranslationsDE,
     title: 'Importe',
     description:
       'Importieren Sie Abfalldaten Schritt für Schritt und prüfen Sie das Ergebnis vor dem Start.',
@@ -52,7 +54,8 @@ export const wasteManagementPluginTranslationsDETools = createWasteManagementToo
     previewDelimiter: 'Erkanntes Trennzeichen: {{detected}}. Verwendetes Trennzeichen: {{active}}.',
     previewHintStreet: 'Leere Straße wird als "Alle Straßen" verarbeitet.',
     previewHintHouseNumbers: 'Leere Hausnummern werden als "Alle Hausnummern" verarbeitet.',
-    previewHintDates: 'Jede Fraktionsspalte enthält die Bezeichnung der zugeordneten Tour.',
+    previewHintDates:
+      'Abholdaten sind als TT.MM.JJJJ oder JJJJ-MM-TT möglich. Jede Fraktionsspalte enthält den Namen der zugeordneten Tour.',
     wizard: {
       navigationLabel: 'Importschritte',
       preferredBadge: 'Empfohlen',

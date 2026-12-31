@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { planWasteHazardousImport } from './waste-management-operations.hazardous-import.js';
 
 import {
   executeImport,
@@ -341,7 +342,7 @@ describe('waste-management-operations.import', () => {
     const parsed = await parseLocationTourPickupDateImport(
       {
         readBinarySource: vi.fn(async () =>
-          new TextEncoder().encode('Ort;Papier\nPerleberg;PPK.7.2\n')
+          new TextEncoder().encode('Ort;Abholdatum;Papier\nPerleberg;10.06.2026;PPK.7.2\n')
         ),
       },
       {
@@ -356,6 +357,7 @@ describe('waste-management-operations.import', () => {
       validRowCount: 1,
       invalidRowCount: 0,
       fractionNames: ['Papier'],
+      rows: [{ pickupDate: '2026-06-10' }],
     });
   });
 
@@ -378,7 +380,7 @@ describe('waste-management-operations.import', () => {
       {
         rowNumber: 2,
         column: 'Abholdatum',
-        message: 'Abholdatum muss als ISO-Datum im Format YYYY-MM-DD angegeben werden.',
+        message: 'Abholdatum muss ein gültiges Datum im Format TT.MM.JJJJ oder JJJJ-MM-TT sein.',
         value: '2026-02-30',
       },
     ]);
@@ -687,5 +689,69 @@ describe('waste-management-operations.import', () => {
     expect(repository.upsertWasteRegion).not.toHaveBeenCalled();
     expect(repository.upsertWasteCity).not.toHaveBeenCalled();
     expect(repository.upsertWasteLocationTourLink).not.toHaveBeenCalled();
+  });
+});
+
+describe('Schadstoffmobil draft import preview', () => {
+  const csv = new TextEncoder().encode(
+    'Ortsteil;Datum;Wochentag;Zeit;Standort\n' +
+    'Dorf;21.04.2027;Mittwoch;14:00 – 14:30;Kirche\n' +
+    'Dorf;21.04.2027;Mittwoch;15:00 – 15:30;Feuerwehr\n' +
+    'Dorf alte Schreibweise;22.04.2027;Donnerstag;09:00;Schule',
+  );
+  const timestamps = { createdAt: '', updatedAt: '' };
+  const draft = { id: 'target', name: 'Schadstoffmobil 2027', status: 'draft' as const, recurrence: 'custom' as const,
+    wasteFractionIds: [], ...timestamps };
+  const existing = { id: 'keep', tourId: 'target', pickupDate: '2027-04-21',
+    note: '14:00 – 14:30 Uhr: Kirche', locationIds: ['location'], ...timestamps };
+  const obsolete = { ...existing, id: 'remove', note: 'Alter Halt' };
+  const otherYear = { ...existing, id: 'other-year', pickupDate: '2026-04-21' };
+  const buildRepository = (assignments = [existing, obsolete, otherYear]) => ({
+    listWasteTours: vi.fn(async () => [
+      draft,
+      { ...draft, id: 'unscheduled', name: 'Importierter Entwurf', recurrence: null },
+      { ...draft, id: 'published', status: 'published' as const },
+      { ...draft, id: 'weekly', recurrence: 'weekly' as const },
+      { ...draft, id: 'recurring-preset', recurrence: null, customRecurrenceId: 'preset' },
+      { ...draft, id: 'scheduled', customDates: [{ date: '2027-04-21' }] },
+    ]),
+    listWasteCities: vi.fn(async () => [{ id: 'city', name: 'Dorf', ...timestamps }]),
+    listWasteRegions: vi.fn(async () => []),
+    listWasteStreets: vi.fn(async () => [{ id: 'street', cityId: 'city', name: 'Hauptstraße', ...timestamps }]),
+    listWasteHouseNumbers: vi.fn(async () => []),
+    listWasteCollectionLocations: vi.fn(async () => [
+      { id: 'location', cityId: 'city', active: true, ...timestamps },
+      { id: 'street-location', cityId: 'city', active: true, streetId: 'street', ...timestamps },
+      { id: 'inactive', cityId: 'city', active: false, ...timestamps },
+    ]),
+    listWasteLocationTourPickupDates: vi.fn(async () => []),
+    listWasteTourAssignments: vi.fn(async () => assignments),
+    listWasteLocationTourLinksByTourId: vi.fn(async () => []),
+  });
+
+  it('resolves town-wide locations, asks for unmatched places and rejects an inactive selection', async () => {
+    const repository = buildRepository();
+    const result = await planWasteHazardousImport(repository, csv, { tourId: 'target', locations: { '4': 'inactive' } });
+    expect(result.preview.tours).toEqual([
+      { id: 'target', name: 'Schadstoffmobil 2027' },
+      { id: 'unscheduled', name: 'Importierter Entwurf' },
+    ]);
+    expect(result.preview.rows.map((row) => row.locationId)).toEqual(['location', 'location', undefined]);
+    expect(result.preview.fingerprint).toBeUndefined();
+    const published = await planWasteHazardousImport(repository, csv, { tourId: 'published' });
+    expect(published.preview.errors).toEqual([{ line: 0, code: 'tour' }]);
+  });
+
+  it('keeps existing stops, previews replacements for the target year and is idempotent', async () => {
+    const selection = { tourId: 'target', locations: { '4': 'location' } };
+    const plan = await planWasteHazardousImport(buildRepository(), csv, selection);
+    expect(plan.preview).toMatchObject({ added: 2, unchanged: 1, removed: [{ id: 'remove' }] });
+    expect(plan.preview.fingerprint).toMatch(/^[a-f0-9]{64}$/);
+    const replacements = (plan.changes?.added ?? []).map(({ row, locationId }, index) => ({
+      ...existing, id: `added-${index}`, pickupDate: row.date, note: row.note, locationIds: [locationId],
+    }));
+    const replay = await planWasteHazardousImport(buildRepository([existing, otherYear, ...replacements]), csv, selection);
+    expect(replay.preview).toMatchObject({ added: 0, unchanged: 3, removed: [] });
+    expect(replay.preview.fingerprint).not.toBe(plan.preview.fingerprint);
   });
 });

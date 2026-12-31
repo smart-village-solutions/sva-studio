@@ -25,6 +25,14 @@ import type { TourFormState } from './waste-management.tours.types.js';
 
 type Translate = (key: string, variables?: Readonly<Record<string, string | number>>) => string;
 
+export const WasteTourPublicationHint = ({ visible, pt }: { visible: boolean; pt: Translate }) =>
+  visible ? (
+    <div className="space-y-1 text-sm text-muted-foreground" aria-live="polite">
+      <p>{pt('tours.bulkStatusDialog.publicCalendarEffect')}</p>
+      <p>{pt('tours.bulkStatusDialog.appCalendarEffect')}</p>
+    </div>
+  ) : null;
+
 const TourSection = ({
   title,
   description,
@@ -215,6 +223,7 @@ export const WasteToursTourFields = ({
             <option value="archived">{pt('tours.status.archived')}</option>
           </Select>
         </StudioField>
+        <WasteTourPublicationHint visible={!statusReadOnly && form.status === 'published'} pt={pt} />
       </TourSection>
     </div>
   );

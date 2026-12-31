@@ -1,4 +1,4 @@
-import { IconEdit, IconRefresh, IconTrash } from '@tabler/icons-react';
+import { IconRefresh, IconTrash } from '@tabler/icons-react';
 import { Button, StudioDataTable, StudioListPageTemplate } from '@sva/studio-ui-react';
 import React from 'react';
 import { Link } from '@tanstack/react-router';
@@ -86,8 +86,8 @@ export const RolesPage = () => {
   const showsStudioRoleDetails = isPlatformScope || roleTypeFilter === 'studio';
 
   const roleColumns = React.useMemo(
-    () => createRoleListColumns(showsStudioRoleDetails),
-    [showsStudioRoleDetails]
+    () => createRoleListColumns(showsStudioRoleDetails, !isPlatformScope),
+    [isPlatformScope, showsStudioRoleDetails]
   );
 
   const selectedApi = roleTypeFilter === 'studio' || isPlatformScope ? rolesApi : keycloakRolesApi;
@@ -189,16 +189,6 @@ export const RolesPage = () => {
 
                   return (
                     <>
-                      <Button asChild type="button" size="icon" variant="secondary">
-                        <Link
-                          to="/admin/roles/$roleId"
-                          params={{ roleId: role.id }}
-                          aria-label={t('admin.roles.actions.edit')}
-                          title={t('admin.roles.actions.edit')}
-                        >
-                          <IconEdit aria-hidden="true" className="h-4 w-4" />
-                        </Link>
-                      </Button>
                       {canUpdateRoles && localRole.syncState === 'failed' ? (
                         <Button
                           type="button"

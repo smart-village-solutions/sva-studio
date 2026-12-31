@@ -45,16 +45,27 @@ export const routeUnifiedContentOverview = async (
   getPois: () => readonly PoiRecord[]
 ) => {
   await page.route('**/api/v1/iam/contents**', async (route) => {
-    if (new URL(route.request().url()).pathname !== '/api/v1/iam/contents') {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/api/v1/iam/contents') {
       await route.fallback();
       return;
     }
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const pageSize = Number(url.searchParams.get('pageSize') ?? 25);
+    const data = [...mapEventToUnifiedContent(getEvents()), ...mapPoiToUnifiedContent(getPois())]
+      .filter(
+        (item) => !url.searchParams.has('type') || item.contentType === url.searchParams.get('type')
+      )
+      .filter(
+        (item) => !url.searchParams.has('status') || item.status === url.searchParams.get('status')
+      );
+    const offset = (page - 1) * pageSize;
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        data: [...mapEventToUnifiedContent(getEvents()), ...mapPoiToUnifiedContent(getPois())],
-        pagination: createPagination(getEvents().length + getPois().length),
+        data: data.slice(offset, offset + pageSize),
+        pagination: { page, pageSize, total: data.length },
       }),
     });
   });
@@ -193,7 +204,13 @@ export const routePoi = async (route: Route, pois: PoiRecord[]) => {
       headers: item ? { 'X-SVA-Context-Binding': 'v1.loaded-context' } : undefined,
       body: JSON.stringify(
         item
-          ? { data: { ...item, visible: item.active !== false, dataProvider: { id: 'provider-user', name: 'Editor One' } } }
+          ? {
+              data: {
+                ...item,
+                visible: item.active !== false,
+                dataProvider: { id: 'provider-user', name: 'Editor One' },
+              },
+            }
           : { error: 'not_found' }
       ),
     });

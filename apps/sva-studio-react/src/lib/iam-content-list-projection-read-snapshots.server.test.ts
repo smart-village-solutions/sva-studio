@@ -14,6 +14,8 @@ describe('content projection snapshot reads', () => {
   registerProjectionFixture();
 
   it('returns sync metadata together with an existing snapshot', async () => {
+    state.readNewsPushStates.mockResolvedValueOnce(new Map([['news-1', { pushStopped: true }]]));
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     fixture.projectionRows = [
       {
         id: 'news-1',
@@ -74,7 +76,12 @@ describe('content projection snapshot reads', () => {
     };
 
     expect(response.status).toBe(200);
-    expect(payload.data).toEqual([expect.objectContaining({ id: 'news-1' })]);
+    expect(payload.data).toEqual([
+      expect.objectContaining({
+        id: 'news-1',
+        payload: expect.objectContaining({ pushStopped: true }),
+      }),
+    ]);
     expect(payload.metadata.mainserverSyncStates).toEqual([
       expect.objectContaining({
         contentType: 'news.article',
@@ -196,7 +203,7 @@ describe('content projection snapshot reads', () => {
     });
   });
 
-  it('rolls stale exact projection rows back to credential visibility outside automatic mode', async () => {
+  it('keeps foreign rows hidden despite credential visibility in compatibility mode', async () => {
     process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'compatibility';
     fixture.projectionRows = [
       {
@@ -257,13 +264,8 @@ describe('content projection snapshot reads', () => {
     });
 
     await expect(response.json()).resolves.toMatchObject({
-      data: [
-        expect.objectContaining({
-          id: 'news-stale-exact-1',
-          access: expect.objectContaining({ state: 'editable', canUpdate: true }),
-        }),
-      ],
-      pagination: { total: 1 },
+      data: [],
+      pagination: { total: 0 },
     });
   });
 });

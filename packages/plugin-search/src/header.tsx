@@ -1,9 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { IconSearch } from '@tabler/icons-react';
-import { Button, Input } from '@sva/studio-ui-react';
+import { Button, Input, useStudioTableQuery } from '@sva/studio-ui-react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { parseSearchQuery } from './search-contract.js';
+
+const readSearchAvailability = async (signal: AbortSignal): Promise<boolean> => {
+  const response = await fetch('/api/v1/plugins/search/availability', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) return false;
+  const payload = (await response.json()) as { available?: unknown } | null;
+  return payload?.available === true;
+};
+
 export const SearchHeader = ({ onSearch }: { readonly onSearch: (q: string) => void }) => {
   const pt = usePluginTranslation('search');
   const search = useSearch({ strict: false });
@@ -12,7 +24,18 @@ export const SearchHeader = ({ onSearch }: { readonly onSearch: (q: string) => v
   const activeQuery =
     pathname === '/plugins/search' && typeof search.q === 'string' ? search.q : '';
   const [q, setQuery] = useState(activeQuery);
+  const { data: available, error, refetch } = useStudioTableQuery(
+    ['interfaces', 'search-availability'],
+    readSearchAvailability
+  );
   useEffect(() => setQuery(activeQuery), [activeQuery]);
+  useEffect(() => {
+    const recheckAvailability = () => void refetch();
+    window.addEventListener('focus', recheckAvailability);
+    return () => window.removeEventListener('focus', recheckAvailability);
+  }, [refetch]);
+  if (available !== true || error) return null;
+
   return (
     <form
       role="search"

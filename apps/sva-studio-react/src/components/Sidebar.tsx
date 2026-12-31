@@ -13,13 +13,14 @@ import { t } from '../i18n';
 import { SIDEBAR_COLLAPSED_STORAGE_KEY } from '../lib/theme';
 import { SidebarPanel } from './sidebar-panel';
 import { useSidebarAccess, type DocumentNavigation } from './sidebar-access';
-import { useSidebarSections } from './sidebar-sections';
+import { useSidebarPatternsSection, useSidebarSections } from './sidebar-sections';
 import type { SidebarLeafItem } from './sidebar-model';
 
 type SidebarProps = Readonly<{
   initialNavigation?: DocumentNavigation;
   isLoading?: boolean;
   showChangelogLink?: boolean;
+  showUiPatterns?: boolean;
   isMobileOpen?: boolean;
   onMobileOpenChange?: (open: boolean) => void;
 }>;
@@ -37,6 +38,7 @@ export default function Sidebar({
   initialNavigation,
   isLoading = false,
   showChangelogLink = false,
+  showUiPatterns = false,
   isMobileOpen = false,
   onMobileOpenChange,
 }: SidebarProps) {
@@ -90,6 +92,7 @@ export default function Sidebar({
   };
 
   const currentSections = useSidebarSections(access);
+  const patternsSection = useSidebarPatternsSection(showUiPatterns);
   const { isLoading: isAccessLoading, error: accessError } = access.contentAccessApi;
   const scopeKey =
     user &&
@@ -120,10 +123,11 @@ export default function Sidebar({
 
   // Keep only the rendered navigation while the current scope is revalidated.
   const previous = confirmedSections.current;
-  const sections =
+  const workspaceSections =
     isAccessLoading && previous && previous.scopeKey === scopeKey
       ? previous.sections
       : currentSections;
+  const sections = patternsSection ? [...workspaceSections, patternsSection] : workspaceSections;
 
   const footerItems = React.useMemo<readonly SidebarLeafItem[]>(
     () => [

@@ -1,0 +1,10 @@
+{
+  "prNumber": 2517,
+  "body": "Fixed saving Smart Speech Flow settings for the installation and its tenants.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.7",
+      "body": "Administrators can save the default configuration and tenant settings again."
+    }
+  }
+}

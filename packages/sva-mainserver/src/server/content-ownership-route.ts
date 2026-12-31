@@ -11,6 +11,8 @@ import { errorJson, isResponse, json, withMutationNotApplied } from './content-r
 import { withMainserverContextBinding } from './content-route-context.js';
 import { readTransferOperation } from './content-ownership-transfer-reconciliation.js';
 import {
+  canReadOwnershipRecord,
+  canTransferOwnershipRecord,
   loadOwnershipItem,
   matchContentOwnershipRoute,
   readTransferOperationId,
@@ -27,10 +29,7 @@ import {
 import { ownershipRouteFailureResponse } from './content-ownership-route-failure.js';
 import { SvaMainserverError } from './errors.js';
 import { resolveOwnershipSourceEnrichment } from './content-ownership-transfer-source.js';
-import {
-  resolveMainserverResourceAccess,
-  type MainserverMutationActor,
-} from './mutation-principal.js';
+import { type MainserverMutationActor } from './mutation-principal.js';
 import { projectSourceReferenceInput } from './projects-route-transport.js';
 import { getSvaMainserverSurvey } from './service.js';
 import {
@@ -109,6 +108,8 @@ const handleAuthorizedTargets = async (
   if (!matchesOwnershipContentType(route, current)) {
     return errorJson(404, 'not_found', 'Inhalt wurde nicht gefunden.');
   }
+  if (!(await canReadOwnershipRecord(route, actor, current)))
+    return errorJson(403, 'forbidden', 'forbidden');
   const dataProviderId = current.dataProvider?.id?.trim();
   if (!dataProviderId)
     return errorJson(
@@ -123,17 +124,12 @@ const handleAuthorizedTargets = async (
     dataProviderId,
     operation: route.operation,
   });
-  const access = await resolveMainserverResourceAccess({
+  const canTransfer = await canTransferOwnershipRecord(
+    route,
     actor,
-    actions: ['content.transferOwnership'],
-    contentType: route.contentType,
-    contentId: route.contentId,
-    item: current,
-    forceExactScopeActions: ['content.transferOwnership'],
-    ...(sourceEnrichment.status === 'resolved'
-      ? {}
-      : { requireAllScopeActions: ['content.transferOwnership'] }),
-  });
+    current,
+    sourceEnrichment.status === 'resolved'
+  );
   const resolvedSource =
     sourceEnrichment.status === 'resolved' ? sourceEnrichment.source : undefined;
   const source = {
@@ -145,7 +141,7 @@ const handleAuthorizedTargets = async (
   };
   if (route.operation === 'authorization') {
     return json({
-      data: { canTransfer: access['content.transferOwnership'] === true },
+      data: { canTransfer },
       currentOwner: {
         ...(source.principal ? { principal: source.principal } : {}),
         principalResolution: source.principalResolution,
@@ -153,7 +149,7 @@ const handleAuthorizedTargets = async (
       },
     });
   }
-  if (access['content.transferOwnership'] !== true) {
+  if (!canTransfer) {
     return errorJson(403, 'content_transfer_permission_missing', 'Die Transferberechtigung fehlt.');
   }
   return handleTargets(request, route, actor, source);
@@ -222,7 +218,7 @@ const dispatchAuthenticated = async (
       'Dieser Inhaltstyp unterstützt noch keinen Transfer.'
     );
   }
-  const actor = await resolveOwnershipRouteActor(request, ctx);
+  const actor = await resolveOwnershipRouteActor(request, ctx, contentType);
   if (isResponse(actor)) {
     return route.operation === 'transfer' ? withMutationNotApplied(actor) : actor;
   }

@@ -136,6 +136,7 @@
       "@sva/routing/documentation": ["packages/routing/src/route-documentation.ts"],
       "@sva/sva-mainserver": ["packages/sva-mainserver/src/index.ts"],
       "@sva/sva-mainserver/server": ["packages/sva-mainserver/src/index.server.ts"],
+      "@sva/sva-mainserver/app-configuration": ["packages/sva-mainserver/src/app-configuration-contract.ts"],
       "@sva/plugin-poi": ["packages/plugin-poi/src/index.ts"],
       "@sva/waste-management-runtime": ["packages/waste-management-runtime/src/index.ts"],
       "@sva/waste-management-runtime/repositories": ["packages/waste-management-runtime/src/repositories.ts"],

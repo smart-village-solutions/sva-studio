@@ -17,7 +17,7 @@ Fehler MUST die Quelle erhalten und einen nicht synchronisierten Status anzeigen
 
 #### Scenario: Direkte Keycloak-Änderung oder gleichzeitige Bearbeitung
 
-- **WHEN** aktuelle Keycloak-Texte vom Studio-Stand abweichen
+- **WHEN** aktuelle Keycloak-Texte der E-Mail-Bestätigung vom Studio-Stand abweichen
 - **THEN** bleiben beide sichtbar und die Studio-Quelle unverändert
 - **AND** prüfen ausdrückliche Übernahme und Übertragung die aktuelle Quellrevision sowie beide Textsnapshots erneut
 
@@ -25,13 +25,15 @@ Fehler MUST die Quelle erhalten und einen nicht synchronisierten Status anzeigen
 
 - **WHEN** relevante Instanzdaten oder die geerbte Servervorlage gespeichert werden
 - **THEN** wird die jeweilige Projektion neu kompiliert und ihr Abgleich angestoßen
-- **AND** wird eine extern abweichende Fassung nicht automatisch überschrieben
+- **AND** bleibt bei E-Mail-Bestätigungen eine extern abweichende Fassung bis zum ausdrücklichen Abgleich erhalten
 
-#### Scenario: Einladungsversand bei Abweichung
+#### Scenario: Automatischer Abgleich vor dem Einladungsversand
 
-- **WHEN** der aktuelle lesende Vergleich eine Abweichung, einen Ausfall oder einen nicht bestätigten Fehler ergibt
-- **THEN** wird der Versand mit einem Hinweis auf den Vorlagenabgleich blockiert
-- **AND** schreibt der Versand weder Realm-Texte noch Themes
+- **WHEN** eine Einladung erstmalig oder erneut versendet wird
+- **THEN** verwendet Studio die Instanzvorlage, danach die allgemeine Einladungsvorlage der Studio-Installation
+- **AND** gleicht Studio diese Quelle automatisch mit den drei deutschen Einladungsschlüsseln im zugeordneten Realm ab
+- **AND** entfernt Studio bei fehlenden Vorlagen die Overrides für diese drei Schlüssel, damit das aktive Keycloak-Theme die Texte liefert
+- **AND** startet der Versand erst, nachdem der Zielstand durch Rücklesen bestätigt ist
 
 #### Scenario: Bestehende E-Mail-Bestätigung
 

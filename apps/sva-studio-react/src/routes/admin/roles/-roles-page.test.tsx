@@ -162,7 +162,7 @@ describe('RolesPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rolle' }));
 
-    expect(screen.getAllByRole('link', { name: 'Rolle bearbeiten' })[0]?.getAttribute('href')).toBe(
+    expect(screen.getAllByRole('link', { name: 'editor' })[0]?.getAttribute('href')).toBe(
       '/admin/roles/role-2'
     );
     expect(screen.getAllByText('Editorial role').length).toBeGreaterThan(0);
@@ -534,7 +534,7 @@ describe('RolesPage', () => {
     expect(screen.getAllByText('instance_registry_admin').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Rollentyp')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Rolle anlegen' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Rolle bearbeiten' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'instance_registry_admin' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rolle löschen' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Plattform-Rollen abgleichen' }));
     expect(reconcile).toHaveBeenCalledTimes(1);
@@ -597,7 +597,7 @@ describe('RolesPage', () => {
 
     render(<RolesPage />);
 
-    expect(screen.getAllByRole('link', { name: 'Rolle bearbeiten' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'writer' }).length).toBeGreaterThan(0);
     expect(
       screen.getAllByRole('button', { name: 'Erneut synchronisieren' }).length
     ).toBeGreaterThan(0);

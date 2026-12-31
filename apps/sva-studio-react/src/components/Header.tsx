@@ -164,7 +164,7 @@ export default function Header({
         SearchHeader &&
         canSearch &&
         !organizationContext.isUpdating ? (
-          <div className="col-span-3 row-start-2 min-w-0 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:ml-2.5 lg:w-72">
+          <div className="col-span-3 row-start-2 min-w-0 empty:hidden lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:ml-2.5 lg:w-72">
             <SearchHeader
               onSearch={(q) => {
                 void navigate({

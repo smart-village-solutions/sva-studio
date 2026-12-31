@@ -37,3 +37,22 @@ export const removeStudioActionNavigationFeedback = <TState extends object>(stat
   ...state,
   studioActionFeedback: undefined,
 });
+
+export type StudioContentListReturn = Readonly<{
+  search: Readonly<Record<string, unknown>>;
+  rowId: string;
+}>;
+
+export const readStudioContentListReturn = (
+  state: unknown
+): StudioContentListReturn | undefined => {
+  const origin = (state as { contentListReturn?: StudioContentListReturn } | null)
+    ?.contentListReturn;
+  return origin &&
+    typeof origin.rowId === 'string' &&
+    origin.search &&
+    typeof origin.search === 'object' &&
+    !Array.isArray(origin.search)
+    ? origin
+    : undefined;
+};

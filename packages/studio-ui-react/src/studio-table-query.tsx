@@ -82,7 +82,7 @@ async function replaceTableData<T>(
   activeTable: ActiveTable,
   queryHash: string,
   queryKey: QueryKey,
-  data: T,
+  replace: (previous: ReadResult<T> | undefined) => ReadResult<T> | undefined,
   waitForResume: WaitForResume
 ): Promise<boolean> {
   const activation = activeTable.current;
@@ -93,7 +93,9 @@ async function replaceTableData<T>(
     activeTable.current === activation && client.getQueryCache().get(queryHash) === exactQuery;
   await client.cancelQueries({ queryKey, exact: true });
   if (!isCurrent()) return false;
-  client.setQueryData<ReadResult<T>>(queryKey, () => ({ data }));
+  const replacement = replace(client.getQueryData<ReadResult<T>>(queryKey));
+  if (!replacement) return false;
+  client.setQueryData<ReadResult<T>>(queryKey, replacement);
   // Keep the action busy until its saved result can be displayed.
   while (isCurrent()) {
     const resume = waitForResume?.();
@@ -169,7 +171,16 @@ export function useStudioTableQuery<T>(
   );
   const refetch = useCallback(async () => (await refresh()) !== undefined, [refresh]);
   const replaceDataIfCurrent = (data: T) =>
-    replaceTableData(client, activeTable, queryHash, queryKey, data, waitForResume);
+    replaceTableData<T>(client, activeTable, queryHash, queryKey, () => ({ data }), waitForResume);
+  const updateDataIfCurrent = (update: (data: T) => T) =>
+    replaceTableData<T>(
+      client,
+      activeTable,
+      queryHash,
+      queryKey,
+      (previous) => (previous && 'data' in previous ? { data: update(previous.data) } : undefined),
+      waitForResume
+    );
   const replaceData = async (data: T): Promise<void> => {
     await replaceDataIfCurrent(data);
   };
@@ -185,5 +196,6 @@ export function useStudioTableQuery<T>(
     refetch,
     replaceData,
     replaceDataIfCurrent,
+    updateDataIfCurrent,
   };
 }

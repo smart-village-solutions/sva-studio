@@ -88,6 +88,12 @@ const saveMessageKeys = {
   pending: 'admin.instances.mailSync.savedPending',
 } as const;
 
+const sourceLabels = {
+  instance: 'admin.instances.invitation.sources.instance',
+  server: 'admin.instances.invitation.sources.server',
+  sva_default: 'admin.instances.invitation.sources.keycloak',
+} as const;
+
 const notifyEditorOpened = (open: boolean, onOpen?: () => void) => {
   if (open) onOpen?.();
 };
@@ -172,7 +178,7 @@ export const AccountInvitationTemplateEditorCard = ({
           </h2>
           <p className="text-xs text-muted-foreground">
             {t('admin.instances.invitation.source', {
-              source: t(`admin.instances.invitation.sources.${source}`),
+              source: t(sourceLabels[source]),
             })}
           </p>
         </div>
@@ -196,6 +202,11 @@ export const AccountInvitationTemplateEditorCard = ({
             </DialogHeader>
             <div className="space-y-4 py-4">
               {open ? synchronization : null}
+              {source === 'sva_default' ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('admin.instances.invitation.keycloakDraftHint')}
+                </p>
+              ) : null}
               <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
                 {t('admin.instances.invitation.tokens')}
               </p>

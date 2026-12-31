@@ -76,13 +76,17 @@ GitHub Actions führt die regulären Prüfungen aus. Für eine unabhängige Inci
 Ein Swarm-Service muss vor der ersten Erreichbarkeitsprüfung das eigene Konvergenzgate bestehen. `Promote` bewertet dafür die gewünschten und laufenden Replicas, den Update-Zustand und den neuesten Task-Zustand aller aktiven Stack-Services. Ein pausiertes Update oder ein fehlgeschlagener Task beendet das Gate; ein weiter laufendes Update wird nur innerhalb des begrenzten Swarm-Zeitfensters gepollt. Erst danach folgen die maximal 50 HTTP-Erreichbarkeitsprüfungen im Abstand von zehn Sekunden. Vor Abschluss beider getrennten Fenster wird kein zusätzlicher mutierender Reparaturversuch gestartet.
 
 Für zentrale Studio-Hosts schließt der Traefik-v3-Router die Pfadsegmente
-`.env`, `.env.*` und `.git` ohne Beachtung der Groß- und Kleinschreibung aus.
-Nach der Änderung in Staging einen verschachtelten Scan-Pfad wie
-`/api/v1/.env` und einen `.git`-Pfad prüfen. Erwartet werden HTTP 404 und,
-soweit im Access-Log verfügbar, `OriginStatus=0`. Readiness und der
+`.env`, `.env.*`, `.git`, `.svn` und `.git-credentials` samt Suffixen
+mit Punkt oder Tilde aus. Am Wurzelpfad schließt er auch `/phpinfo.php` aus.
+Die Regel ignoriert Groß- und Kleinschreibung.
+Nach der Änderung in Staging die Scan-Pfade `/api/v1/.env`, `/.git/config`,
+`/.svn/entries`, `/.git-credentials.bak` und `/phpinfo.php` prüfen.
+Erwartet werden HTTP 404 und, soweit im Access-Log verfügbar,
+`OriginStatus=0`. Readiness und der
 Login-Redirect auf Root- und Tenant-Hosts dienen als Gegenprobe. Der
 Monitoring-Digest fasst bestätigte Abweisungen zusammen und weist
-HTTP-5xx weiterhin aus.
+HTTP-5xx weiterhin aus. GET-Anfragen an `/` und `/sitemap.xml` bei
+der Log-Auswertung als reguläre Pfade getrennt von Scan-Pfaden betrachten.
 
 Der Studio-Build prüft das fertige öffentliche Verzeichnis `.output/public`
 auf sensible Datei- und Verzeichnisnamen. Bei einem Treffer die Quelle des

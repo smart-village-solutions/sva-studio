@@ -31,7 +31,7 @@ it('projects explicit recording grants and competence languages independently of
     languages: ['de', 'en'],
   });
   expect(new Set(ssfPlugin.moduleIam.systemRoles[0].permissionIds)).toEqual(
-    new Set(ssfPlugin.moduleIam.permissionIds.filter((p) => p !== 'ssf.recording.access.transfer'))
+    new Set(ssfPlugin.moduleIam.permissionIds)
   );
   expect(ssfPlugin.moduleIam.permissionIds).toEqual(expect.arrayContaining(grants));
   const changed = {

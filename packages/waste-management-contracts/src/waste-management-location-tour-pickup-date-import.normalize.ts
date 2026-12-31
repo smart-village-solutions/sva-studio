@@ -1,5 +1,5 @@
 const normalizeWasteImportPickupDate = (value: string): string | null => {
-  const normalized = value.trim();
+  const normalized = value.trim().replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
     return null;
   }

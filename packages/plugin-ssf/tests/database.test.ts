@@ -1,3 +1,5 @@
+import { channel } from 'node:diagnostics_channel';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -6,6 +8,7 @@ import {
   readSsfRootDatabaseConfig,
   resolveSsfDatabasePool,
   resolveSsfRootDatabasePool,
+  SSF_DATABASE_IDLE_CLIENT_ERROR_CHANNEL,
 } from '../src/runtime.js';
 
 describe('SSF database configuration', () => {
@@ -56,6 +59,45 @@ describe('SSF database configuration', () => {
     expect(resolveSsfRootDatabasePool(environment)).toBe(resolveSsfRootDatabasePool(environment));
 
     await closeSsfDatabasePoolForShutdown();
+  });
+
+  it('bounds time spent connecting, waiting for locks and running statements', async () => {
+    const pool = resolveSsfRootDatabasePool({
+      SVA_STUDIO_SSF_ROOT_DATABASE_URL: 'postgresql://ssf-root:secret@postgres/ssf',
+      SVA_STUDIO_SSF_DB_CONNECT_TIMEOUT_MS: '1500',
+      SVA_STUDIO_SSF_DB_LOCK_TIMEOUT_MS: '0',
+    });
+
+    try {
+      expect(pool?.options).toMatchObject({
+        connectionTimeoutMillis: 1500,
+        idleTimeoutMillis: 10_000,
+        lock_timeout: 5_000,
+        statement_timeout: 30_000,
+      });
+    } finally {
+      await closeSsfDatabasePoolForShutdown();
+    }
+  });
+
+  it('handles idle client errors without publishing connection details', async () => {
+    const pool = resolveSsfDatabasePool({
+      SVA_STUDIO_SSF_DATABASE_URL: 'postgresql://ssf-runtime:secret@postgres/ssf',
+    });
+    const events = channel(SSF_DATABASE_IDLE_CLIENT_ERROR_CHANNEL);
+    const observe = vi.fn();
+    events.subscribe(observe);
+
+    try {
+      expect(pool?.emit('error', new Error('test connection detail'))).toBe(true);
+      expect(observe).toHaveBeenCalledWith(
+        'sva-studio-ssf-runtime',
+        SSF_DATABASE_IDLE_CLIENT_ERROR_CHANNEL
+      );
+    } finally {
+      events.unsubscribe(observe);
+      await closeSsfDatabasePoolForShutdown();
+    }
   });
 
   it('keeps a pool reachable when shutdown fails', async () => {

@@ -1,4 +1,6 @@
 import { usePagedRouteSync } from './waste-management.table-frame.js';
+import { usePluginTranslation } from '@sva/plugin-sdk';
+import { StudioLoadingState } from '@sva/studio-ui-react';
 
 import type { WasteMasterDataLocationsWorkspaceProps } from './waste-management.master-data-locations-workspace.types.js';
 import { WasteMasterDataLocationsTableSection } from './waste-management.master-data-locations-workspace.parts.js';
@@ -20,7 +22,7 @@ export const WasteMasterDataPagedLocationsTable = ({
   | 'onResetFilters'
   | 'onApplyFilters'
   | 'tools'
-  | 'toolContent'
+  | 'coverageView'
   | 'cities'
   | 'streets'
   | 'houseNumbers'
@@ -59,13 +61,18 @@ export const WasteMasterDataPagedLocationsTable = ({
   | 'onOpenEditTour'
   | 'getLocationLabel'
 >) => {
+  const pt = usePluginTranslation('wasteManagement');
   const safePage = pageResponseReceived ? (pageCount > 0 ? Math.min(page, pageCount) : 1) : page;
   usePagedRouteSync({
     page,
-    safePage,
+    safePage: props.coverageView ? page : safePage,
     onPageChange: props.onPageChange,
     onSyncPageChange,
   });
+
+  if (!pageResponseReceived && !props.coverageView) {
+    return <StudioLoadingState>{pt('masterData.messages.loading')}</StudioLoadingState>;
+  }
 
   return (
     <WasteMasterDataLocationsTableSection

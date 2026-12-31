@@ -120,12 +120,15 @@ export const ensureManagedMapGeocodingInterface = async (
     throw new Error('invalid_managed_mapstick_url');
   base.pathname = `${base.pathname.replace(/\/$/, '')}/`;
   await withIamDb({ instanceId, getDatabaseUrl: options.getDatabaseUrl ?? resolveIamDatabaseUrl }, async (client) => {
+    const repository = createExternalInterfaceRepository(createExecutor(client));
+    if (await repository.getByAlias(instanceId, 'map_geocoding', 'operator-mapstick')) return;
+
     // Serialize automatic setup against itself and tenant deletion within the existing transaction.
     const tenant = await client.query('SELECT id FROM iam.instances WHERE id=$1 FOR UPDATE', [
       instanceId,
     ]);
     if (!tenant.rows[0]) return;
-    const repository = createExternalInterfaceRepository(createExecutor(client));
+    // Another request may have completed setup while this transaction waited for the lock.
     const existing = await repository.getByAlias(instanceId, 'map_geocoding', 'operator-mapstick');
     if (existing) return; // Explicit edits, disablement and default changes remain authoritative.
     const currentDefault = await repository.getDefaultByTypeKey(instanceId, 'map_geocoding');

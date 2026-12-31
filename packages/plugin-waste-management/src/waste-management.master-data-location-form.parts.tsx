@@ -4,8 +4,8 @@ import type {
   WasteRegionRecord,
   WasteStreetRecord,
 } from '@sva/waste-management-contracts';
-import type { ReactNode } from 'react';
-import { usePluginTranslation } from '@sva/plugin-sdk';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import { Button, StudioFieldGroup } from '@sva/studio-ui-react';
 
 import { StudioSwitch } from '@sva/studio-ui-react';
@@ -15,6 +15,14 @@ import {
   LocationStreetHouseNumberFields,
 } from './waste-management.master-data-location-form.select-groups.js';
 import { WastePendingSaveButton } from './waste-management.pending-save-button.js';
+import {
+  LocationAssignmentsSection,
+  type LocationAssignmentsProps,
+} from './waste-management.master-data-location-assignments.js';
+import {
+  filterCoverageAssignmentTours,
+  type CoverageAssignment,
+} from './waste-management.location-fraction-coverage.js';
 
 export const LocationFormActions = ({
   cancelLabel,
@@ -99,5 +107,53 @@ export const LocationStatusSection = ({
         </span>
       </div>
     </section>
+  );
+};
+
+export const LocationFormAssignments = ({
+  coverageAssignment,
+  ...props
+}: LocationAssignmentsProps & { readonly coverageAssignment?: CoverageAssignment }) => {
+  const pt = usePluginTranslation('wasteManagement');
+  const notice = useRef<HTMLDivElement>(null);
+  const issue = coverageAssignment?.issues.find(
+    ({ locationId }) => locationId === props.locationId
+  );
+  useEffect(() => {
+    if (issue) notice.current?.focus();
+  }, [issue]);
+  if (!coverageAssignment || !issue) return <LocationAssignmentsSection {...props} />;
+
+  const fraction = props.fractions.find(({ id }) => id === coverageAssignment.fractionId);
+  return (
+    <div className="space-y-4">
+      <div
+        ref={notice}
+        tabIndex={-1}
+        className="space-y-1 rounded-md border border-border-subtle bg-surface-inset p-3 text-sm"
+      >
+        <p className="font-medium">
+          {pt('masterData.locationsWorkspace.coverage.assignmentContext', {
+            fraction: fraction?.name ?? coverageAssignment.fractionId,
+          })}
+        </p>
+        <ul className="space-y-1 text-muted-foreground">
+          {issue.gaps.map(({ startDate, endDate }) => (
+            <li key={`${startDate}:${endDate}`}>
+              {pt('masterData.locationsWorkspace.coverage.gap', {
+                startDate: formatCalendarDate(startDate) ?? startDate,
+                endDate: formatCalendarDate(endDate) ?? endDate,
+              })}
+            </li>
+          ))}
+        </ul>
+        <p>{pt('masterData.locationsWorkspace.coverage.recheckAfterAssignment')}</p>
+      </div>
+      {/* Retain matching linked tours so the user can see the saved selection. */}
+      <LocationAssignmentsSection
+        {...props}
+        tours={filterCoverageAssignmentTours(props.tours, [], coverageAssignment)}
+      />
+    </div>
   );
 };

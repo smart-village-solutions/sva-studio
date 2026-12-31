@@ -1,5 +1,6 @@
 import type { IamKeycloakRealmRole, IamKeycloakRoleCategory, IamRoleListItem } from '@sva/core';
-import type { StudioColumnDef } from '@sva/studio-ui-react';
+import { StudioTableValueAction, type StudioColumnDef } from '@sva/studio-ui-react';
+import { Link } from '@tanstack/react-router';
 
 import { Badge } from '../../../components/ui/badge';
 import { t } from '../../../i18n';
@@ -54,7 +55,8 @@ export const toKeycloakRoleRow = (role: IamKeycloakRealmRole): RoleRow => ({
 });
 
 export const createRoleListColumns = (
-  showsStudioRoleDetails: boolean
+  showsStudioRoleDetails: boolean,
+  canOpenRoleDetails: boolean
 ): readonly StudioColumnDef<RoleRow>[] => {
   const columns: StudioColumnDef<RoleRow>[] = [
     {
@@ -62,7 +64,15 @@ export const createRoleListColumns = (
       header: t('admin.roles.table.headerName'),
       cell: (role) => (
         <div className="space-y-1">
-          <span className="block font-semibold">{role.roleName}</span>
+          {canOpenRoleDetails && role.localRole ? (
+            <StudioTableValueAction asChild emphasis="primary">
+              <Link to="/admin/roles/$roleId" params={{ roleId: role.id }}>
+                {role.roleName}
+              </Link>
+            </StudioTableValueAction>
+          ) : (
+            <span className="block font-semibold">{role.roleName}</span>
+          )}
           {role.localRole ? (
             <span className="block text-xs text-muted-foreground">{role.roleKey}</span>
           ) : null}

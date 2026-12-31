@@ -12,6 +12,7 @@ export const publicWasteDE = {
   calendarExport: {
     action: 'Kalender exportieren',
     reminders: 'Kalendererinnerungen',
+    reminderNumber: '{{number}}. Erinnerung',
     leadDays: 'Vorlauf',
     time: 'Uhrzeit',
     collectionDay: 'Am Tag der Abholung',

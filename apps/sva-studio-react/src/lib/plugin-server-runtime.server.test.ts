@@ -67,6 +67,7 @@ describe('plugin server runtime loader', () => {
       pluginSources: studioServerPluginSnapshot.pluginSources,
     });
     expect(handlers['application-workspace.list']).toBeTypeOf('function');
+    expect(handlers['search.availability']).toBeTypeOf('function');
     expect(handlers['search.query']).toBeTypeOf('function');
     expect(Object.keys(handlers).some((id) => id.startsWith('ivcampus.'))).toBe(false);
   });

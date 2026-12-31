@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { jobInputSchema, isJobEmploymentTypeAllowed, type JobInput } from '../jobs-contract.js';
 import {
   jobDetailDocument,
-  jobListDocument,
   jobOperationDocument,
   jobWriteDocument,
   jobWriteFields,
@@ -13,10 +12,13 @@ import {
 import { svaMainserverDestroyRecordDocument } from '../../generated/events-poi.js';
 import type { SvaMainserverConnectionInput } from '../../types.js';
 import { assertJobWritable, buildJobWrite, jobFingerprint, jobRead } from '../jobs-snapshot.js';
-import { raw, records, voucherWriteMatches, withGraphqlDateInputs } from '../vouchers-snapshot.js';
+import { raw, records, withGraphqlDateInputs } from '../vouchers-snapshot.js';
 import type { RawRecord } from '../vouchers-snapshot.js';
 import type { ServiceContext } from './service-context.js';
+import { JobWriteError, verifyJobReadback } from './jobs-readback.js';
 import { assertUpstreamScanLimit, withUpdatedPayload } from './shared.js';
+
+export { JobWriteError } from './jobs-readback.js';
 
 type Context = Pick<
   ServiceContext,
@@ -33,15 +35,6 @@ export type JobPreparedWrite = Readonly<{
 }>;
 /** A definitive rejection before the mutation; the operation can safely be corrected. */
 export class JobPrewriteError extends Error {}
-/** Once a mutation starts, uncertain outcomes require read-only reconciliation. */
-export class JobWriteError extends Error {
-  constructor(
-    message: string,
-    readonly providerId?: string
-  ) {
-    super(message);
-  }
-}
 const execute = async <T>(
   context: Context,
   input: SvaMainserverConnectionInput,
@@ -69,22 +62,6 @@ const getJob = async (
     throw new JobPrewriteError('job_not_found');
   const item = raw(response.genericItem);
   return { item, data: jobRead(item) };
-};
-const listJobCandidates = async (context: Context, input: SvaMainserverConnectionInput) => {
-  const data: ReturnType<typeof jobRead>[] = [];
-  for (let skip = 0; ; skip += 100) {
-    assertUpstreamScanLimit(skip);
-    const response = await execute<{ genericItems: unknown }>(
-      context,
-      input,
-      jobListDocument,
-      'SvaMainserverJobList',
-      { skip, limit: 100 }
-    );
-    const page = records(response.genericItems);
-    data.push(...page.map(jobRead));
-    if (page.length < 100) return data;
-  }
 };
 const prepareJob = (
   input: JobInput,
@@ -140,23 +117,10 @@ const categoriesGuard = async (
     throw new JobPrewriteError('job_inactive_categories');
   return categories;
 };
-const verifyJobWrite = async (
+const verifyJobWrite = (
   context: Context,
   input: SvaMainserverConnectionInput & { prepared: JobPreparedWrite; jobId: string }
-) => {
-  const result = await getJob(context, input).catch(() => {
-    throw new JobWriteError('job_readback_mismatch', input.jobId);
-  });
-  const { categories, ...expected } = input.prepared.expected;
-  const categoryNames = records(result.item.categories).map((category) => category.name);
-  if (
-    !voucherWriteMatches(result.item, expected) ||
-    !records(categories ?? []).every((category) => categoryNames.includes(category.name)) ||
-    input.prepared.providerId !== result.data.dataProvider?.id
-  )
-    throw new JobWriteError('job_readback_mismatch', input.jobId);
-  return result.data;
-};
+) => verifyJobReadback(getJob(context, input), input, input.jobId, input.prepared.providerId);
 const recoverJob = async (
   context: Context,
   input: SvaMainserverConnectionInput & { prepared: JobPreparedWrite }
@@ -310,7 +274,6 @@ export const createJobService = (context: Context) => ({
   verifyJobDeleted: (input: Parameters<typeof verifyJobDeleted>[1]) =>
     verifyJobDeleted(context, input),
   getJob: (input: Parameters<typeof getJob>[1]) => getJob(context, input),
-  listJobCandidates: (input: SvaMainserverConnectionInput) => listJobCandidates(context, input),
   prepareJob,
   writeJob: (input: Parameters<typeof writeJob>[1]) => writeJob(context, input),
   verifyJobWrite: (input: Parameters<typeof verifyJobWrite>[1]) => verifyJobWrite(context, input),

@@ -12,6 +12,7 @@ export type RichTextHtmlEditorToolbarLabels = Readonly<{
   mode: string;
   visualMode: React.ReactNode;
   htmlMode: React.ReactNode;
+  visualModeUnavailable?: string;
   blockType: string;
   bulletList: React.ReactNode;
   orderedList: React.ReactNode;
@@ -35,7 +36,9 @@ export type RichTextHtmlEditorProps = Readonly<{
   describedBy?: string;
   ariaInvalid?: boolean;
   disabled?: boolean;
+  readOnly?: boolean;
   preserveMarkup?: boolean;
+  htmlProfile?: 'static-page';
   normalizeHtml?: (value: string) => string;
   className?: string;
 }>;

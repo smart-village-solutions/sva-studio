@@ -186,7 +186,7 @@ function SettingsTab({ pt, form, item }: TabInput) {
             </div>
             <div>
               <dt className="font-medium">{pt('fields.publishedAt')}</dt>
-              <dd>{item.publishedAt ?? pt('fields.notAvailable')}</dd>
+              <dd>{formatDateTimeInEditorTimeZone(item.publishedAt) ?? pt('fields.notAvailable')}</dd>
             </div>
             <div>
               <dt className="font-medium">{pt('fields.createdAt')}</dt>

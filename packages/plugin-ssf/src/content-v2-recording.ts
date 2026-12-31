@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ssfHttpsUrlSchema } from './content-v2-https.js';
+
 const hours = z.number().int().min(1).max(8760);
 const locale = z.string().max(35).regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u);
 const recordingTexts = z.array(z.object({
@@ -10,7 +12,7 @@ const fields = z.object({
   enabled: z.boolean(), passphraseFileEnabled: z.boolean().default(false), legalBasis: z.enum(['consent', 'statutory']),
   signature: z.enum(['off', 'optional', 'required']), idCheck: z.enum(['off', 'optional', 'required']),
   retentionHours: hours, verificationRequired: z.boolean(), recoveryMode: z.enum(['standard', 'enhanced']),
-  timestampAuthorityUrl: z.string().url().max(2048).refine((value) => value.startsWith('https://')),
+  timestampAuthorityUrl: ssfHttpsUrlSchema,
   auditRetentionHours: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER), texts: recordingTexts.optional(),
 }).strict();
 export const ssfRecordingPolicySchema = fields.superRefine((value, context) => {

@@ -36,7 +36,7 @@ Das System MUST den Anstellungsarten-Lookup für berechtigte Job-Leser oder Job-
 
 ### Requirement: Job-Zuständigkeit ist eindeutig und schützt Schreibwege
 
-Das System MUST exakt `Job` über die bestehende Build-time-Registry dem Inhaltstyp `jobs.job` zuordnen. Die gemeinsame Inhaltsübersicht MUST den Datensatz nur einmal darstellen und bei fehlenden Fachrechten keinen generischen Ersatz erzeugen. Technische GenericItem-/Core-Rechte MUST keinen generischen Anlage-, Schreib-, Sichtbarkeits-, Lösch- oder Ownership-Umgehungspfad für Job-Datensätze eröffnen. Updates MUST bestehenden und angefragten Typ prüfen, damit beide Umtypisierungsrichtungen erfasst sind.
+Das System MUST exakt `Job` über die bestehende Build-time-Registry dem Inhaltstyp `jobs.job` zuordnen. Die gemeinsame Inhaltsübersicht MUST den Datensatz nur einmal darstellen und bei fehlenden Fachrechten keinen generischen Ersatz erzeugen. Technische GenericItem-/Core-Rechte MUST keinen generischen Anlage-, Schreib-, Sichtbarkeits-, Lösch- oder Ownership-Umgehungspfad für Job-Datensätze eröffnen. Updates MUST bestehenden und angefragten Typ prüfen, damit beide Umtypisierungsrichtungen erfasst sind. Der fachlich zugeordnete Job kann den dedizierten Studio-Inhabertransfer unter `jobs.job` verwenden. Der Host SHALL dafür die Modulaktivierung und die Quellberechtigung `content.transferOwnership` gemäß dem Mainserver-Transfervertrag prüfen.
 
 #### Scenario: Ein Job erscheint einmal als Fachinhalt
 

@@ -445,6 +445,8 @@ Neue Suchanbindungen werden als Tenant-Schnittstelle eingerichtet. Der Host lös
 
 Das Suchplugin verwendet die vorhandene Meilisearch-Instanz ausschließlich vom Studio-Server aus. `MEILI_URL`, der geschützte `MEILI_SEARCH_KEY` und die instanzbezogene Zuordnung `MEILI_SOURCES` werden serverseitig zugeführt. Der Quellvertrag bindet Gemeindeumfang und Indexumgebung an die konfigurierte Mainserver-Verbindung. Ein Master Key ist kein Anwendungsschlüssel. Diese Erweiterung erzeugt keinen neuen Dienst oder Deploymentpfad; Einrichtungsregeln stehen im [Mainserver-Runbook](../development/runbook-sva-mainserver.md#suchplugin-einrichten).
 
+Suchverweise verwenden die Meilisearch-Schnittstelle des jeweiligen Tenants. Der Index `studio_search_references_<indexumgebung>_<instanz-id>` liegt auf dem dort konfigurierten Dienst. Der auf diesen Index beschränkte Schlüssel wird über die vorhandene Schnittstelle verschlüsselt gespeichert. Die Einrichtung ist im [Mainserver-Runbook](../development/runbook-sva-mainserver.md#studio-suchverweise-einrichten) beschrieben.
+
 ### Plugin-Version und Freigabe
 
 Ein stabiles Studio-Release kann neue interne Plugin-Versionen mit eigenen Git-Tags und Release Notes veröffentlichen. Erneut ausgelieferte Plugin-Versionen verwenden dieselbe Historie. Externe Paketupdates werden über den exakt gepinnten Paketstand und dessen Integritäts- und Kompatibilitätsnachweise übernommen.

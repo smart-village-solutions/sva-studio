@@ -1,3 +1,4 @@
+import { wasteManagementOperationsContract } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { badgeVariants, Button } from '@sva/studio-ui-react';
 import {
@@ -30,6 +31,7 @@ const WasteToolsImportProfileChooser = ({
     <div className="space-y-3">
       {orderedProfiles.map((profile) => {
         const isPrimary = profile.profileId === locationTourPickupDateProfileId;
+        const isHazardous = profile.profileId === wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates;
         const isSelected = profile.profileId === selectedProfileId;
         return (
           <Button
@@ -48,7 +50,7 @@ const WasteToolsImportProfileChooser = ({
           >
             <span className="flex flex-wrap items-center gap-2">
               <span className={`text-sm font-semibold ${isPrimary ? 'text-base' : ''}`}>
-                {profile.displayName}
+                {isHazardous ? pt('tools.imports.hazardous.title') : profile.displayName}
               </span>
               {isPrimary ? (
                 <span className={badgeVariants({ variant: 'secondary' })}>
@@ -56,7 +58,7 @@ const WasteToolsImportProfileChooser = ({
                 </span>
               ) : null}
             </span>
-            <span className="mt-2 block text-sm text-muted-foreground">{profile.description}</span>
+            <span className="mt-2 block text-sm text-muted-foreground">{isHazardous ? pt('tools.imports.hazardous.description') : profile.description}</span>
           </Button>
         );
       })}

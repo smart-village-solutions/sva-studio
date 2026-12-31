@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CoverageResults } from '../src/waste-management.location-fraction-coverage-check.parts.js';
 import { FractionRowActions } from '../src/waste-management.master-data-fraction-row-actions.js';
 import { WasteSchedulingRowActions } from '../src/waste-management.scheduling-row-actions.js';
 
@@ -50,32 +49,5 @@ describe('Waste navigation actions', () => {
 
     expect(screen.getByRole('link', { name: 'scheduling.holidayRules.editAction' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'scheduling.actions.delete' })).toBeTruthy();
-  });
-
-  it('renders coverage issue editing as a link while bulk assignment remains a button', () => {
-    const location = { id: 'location-1' } as never;
-    render(
-      <CoverageResults
-        result={{
-          checkedLocationCount: 1,
-          issues: [{ kind: 'missing', locationId: 'location-1' }],
-          includeDrafts: false,
-        }}
-        locationsById={new Map([['location-1', location]])}
-        search={{ tab: 'locations' } as never}
-        onAssign={vi.fn()}
-        onEdit={vi.fn()}
-        getLocationLabel={() => 'Ort Nord'}
-      />
-    );
-
-    expect(
-      screen.getByRole('link', { name: 'masterData.locationsWorkspace.coverage.edit' })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', {
-        name: 'masterData.locationsWorkspace.coverage.selectAndAssign',
-      })
-    ).toBeTruthy();
   });
 });

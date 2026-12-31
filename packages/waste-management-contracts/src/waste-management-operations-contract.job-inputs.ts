@@ -20,6 +20,7 @@ import type {
   WasteManagementImportProfileId,
   WasteManagementImportSourceFormat,
 } from './waste-management-operations-contract.constants.js';
+import type { WasteHazardousImportOptions } from './waste-management-hazardous-import.js';
 import type { WasteManagementDataProfileId } from './waste-management-data-exchange.js';
 
 type WasteManagementImportJobInput = {
@@ -29,6 +30,7 @@ type WasteManagementImportJobInput = {
   readonly dryRun?: boolean;
   readonly blobRef?: string;
   readonly delimiterOverride?: WasteManagementCsvDelimiter;
+  readonly hazardous?: WasteHazardousImportOptions;
 };
 
 type WasteManagementExportJobInput = {

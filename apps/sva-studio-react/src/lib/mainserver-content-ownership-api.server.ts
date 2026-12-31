@@ -66,7 +66,7 @@ const refreshTransferredOwnershipProjection = async (input: {
   readonly expectedDataProviderId: string;
   readonly principal: RecoverableMainserverOwnershipTransfer['targetPrincipal'];
   readonly preserveExistingContentState?: boolean;
-}): Promise<void> => {
+}): Promise<boolean> => {
   const target = await resolveMainserverOwnershipTarget({
     instanceId: input.followUp.instanceId,
     actorKeycloakSubject: input.followUp.keycloakSubject,
@@ -103,7 +103,7 @@ const refreshTransferredOwnershipProjection = async (input: {
     operation: 'update',
     entityId: input.providerEntityId,
   });
-  if (projectionDeferred) return;
+  if (projectionDeferred) return false;
   await finalizeMainserverMutationJournal({
     instanceId: input.followUp.instanceId,
     operationExternalId: input.operationExternalId,
@@ -111,6 +111,32 @@ const refreshTransferredOwnershipProjection = async (input: {
     reconciliationStatus: 'complete',
     completedSteps: ['target_projection_refreshed'],
     contentId: input.contentId,
+  });
+  return true;
+};
+
+export const completeDeferredOwnershipProjection = async (input: {
+  readonly instanceId: string;
+  readonly contentType: string;
+  readonly contentId: string;
+  readonly providerEntityId: string;
+  readonly operationExternalId: string;
+  readonly currentDataProviderId: string;
+}): Promise<boolean> => {
+  const { contentType } = input;
+  if (!isSvaMainserverOwnershipContentType(contentType)) return false;
+  const candidates = await loadRecoverableMainserverOwnershipTransfers(input);
+  const entry = candidates.find(({ operationExternalId }) => operationExternalId === input.operationExternalId);
+  if (!entry) return false;
+  return refreshTransferredOwnershipProjection({
+    followUp: entry.actor,
+    contentType,
+    contentId: input.contentId,
+    providerEntityId: input.providerEntityId,
+    operationExternalId: entry.operationExternalId,
+    expectedDataProviderId: entry.expectedDataProviderId,
+    principal: entry.targetPrincipal,
+    preserveExistingContentState: true,
   });
 };
 

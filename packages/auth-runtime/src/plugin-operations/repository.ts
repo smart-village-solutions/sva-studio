@@ -155,6 +155,7 @@ export const withPluginTenantLifecycleRepository = createWithPluginTenantLifecyc
 export const withStudioJobLifecycleRepositories = async <T>(
   instanceId: string,
   work: (repositories: {
+    readonly client: QueryClient;
     readonly studioJobs: StudioJobRepository;
     readonly tenantLifecycle: PluginTenantLifecycleRepository;
     readonly enqueuePluginTenantLifecycleRetry: (input: {
@@ -175,6 +176,7 @@ export const withStudioJobLifecycleRepositories = async <T>(
   withResolvedInstanceDb(resolvePool, instanceId, async (client) => {
     const executor = createSqlExecutor(client);
     return work({
+      client,
       studioJobs: createStudioJobRepository(executor),
       tenantLifecycle: createPluginTenantLifecycleRepository(executor),
       enqueuePluginTenantLifecycleRetry: (input) =>

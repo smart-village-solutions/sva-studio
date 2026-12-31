@@ -71,8 +71,10 @@ export function StudioPagination({
         className
       )}
     >
-      <p key={page} aria-live="polite" className="animate-pagination-active tabular-nums">
-        {pageLabel}
+      <p aria-live="polite" className="tabular-nums">
+        <span key={page} className="block animate-pagination-active">
+          {pageLabel}
+        </span>
       </p>
       <div className="flex items-center gap-2">
         <Button

@@ -17,6 +17,7 @@ export type MainserverMutationJournalEntry = Readonly<{
   candidateAuthorizationMode?: 'credential_visible_compatibility' | 'exact';
   candidateAllowed?: boolean;
   shadowDifference?: boolean;
+  lastErrorCode?: string;
   providerOutcome: MainserverMutationProviderOutcome;
   reconciliationStatus: MainserverMutationReconciliationStatus;
   attemptCount: number;
@@ -36,6 +37,7 @@ type JournalRow = Readonly<{
   candidate_authorization_mode?: 'credential_visible_compatibility' | 'exact' | null;
   candidate_allowed?: boolean | null;
   shadow_difference?: boolean;
+  last_error_code?: string | null;
   provider_outcome: MainserverMutationProviderOutcome;
   reconciliation_status: MainserverMutationReconciliationStatus;
   attempt_count: number;
@@ -55,6 +57,7 @@ const columns = `
   candidate_authorization_mode,
   candidate_allowed,
   shadow_difference,
+  last_error_code,
   provider_outcome,
   reconciliation_status,
   attempt_count,
@@ -82,6 +85,7 @@ const mapEntry = (row: JournalRow): MainserverMutationJournalEntry => ({
   ...(typeof row.shadow_difference === 'boolean'
     ? { shadowDifference: row.shadow_difference }
     : {}),
+  ...(row.last_error_code ? { lastErrorCode: row.last_error_code } : {}),
   providerOutcome: row.provider_outcome,
   reconciliationStatus: row.reconciliation_status,
   attemptCount: row.attempt_count,

@@ -122,6 +122,25 @@ describe('WasteToolsHistory', () => {
     );
   });
 
+  it('links an older run only with job monitoring access', () => {
+    const history = [
+      {
+        id: 'older-entry',
+        eventType: 'export.succeeded',
+        outcome: 'success',
+        occurredAt: '2026-05-10T10:00:00.000Z',
+        jobId: 'old-job',
+      },
+    ] as never;
+    const { rerender } = render(<WasteToolsHistory lastJob={null} technicalHistory={history} />);
+    fireEvent.click(screen.getByRole('button', { name: 'tools.meta.historyDetailsAction' }));
+    expect(screen.queryByRole('link', { name: 'tools.actions.openJobDetails' })).toBeNull();
+    rerender(<WasteToolsHistory lastJob={null} technicalHistory={history} canOpenJobDetails />);
+    expect(
+      screen.getByRole('link', { name: 'tools.actions.openJobDetails' }).getAttribute('href')
+    ).toBe('/monitoring/jobs/old-job');
+  });
+
   it('renders job metadata and confirms admin-only history deletion', async () => {
     const onDeleteEntry = vi.fn(async () => true);
     render(

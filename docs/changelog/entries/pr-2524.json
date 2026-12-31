@@ -1,0 +1,14 @@
+{
+  "prNumber": 2524,
+  "body": "Die Inhaltsliste behält beim Zurückkehren Filter und Seite. Der laufende Mainserver-Abgleich wird direkt angezeigt. Nach einem Inhaberwechsel werden die betroffenen Listen neu abgeglichen.",
+  "plugins": {
+    "poi": {
+      "version": "0.0.2",
+      "body": "Der Rückweg aus den Standortdetails führt zur vorherigen Ansicht. Beim Rückweg zur Inhaltsliste bleiben Filter und Seite erhalten."
+    },
+    "waste-management": {
+      "version": "0.0.6",
+      "body": "Nach einer Aktion in der Standortübersicht kehrt der Tastaturfokus zur betreffenden Zeile zurück."
+    }
+  }
+}

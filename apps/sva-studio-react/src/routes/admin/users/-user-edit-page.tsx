@@ -127,22 +127,25 @@ export const UserEditPage = ({
 
   return (
     <section className="space-y-5" aria-busy={isSaving}>
-      <UserEditHeader controller={controller} user={userApi.user} canUpdateUser={canUpdateUser} />
-
-      {canUpdateUser ? (
-        <StudioFormActionBar position="start">
-          <StudioSaveButton
-            type="submit"
-            form="user-edit-form"
-            status={saveStatus}
-            labels={{
-              idle: t('admin.users.edit.save'),
-              saving: t('account.actions.saving'),
-              saved: t('account.actions.saved'),
-            }}
-          />
-        </StudioFormActionBar>
-      ) : null}
+      <UserEditHeader
+        controller={controller}
+        user={userApi.user}
+        canUpdateUser={canUpdateUser}
+        saveAction={
+          canUpdateUser ? (
+            <StudioSaveButton
+              type="submit"
+              form="user-edit-form"
+              status={saveStatus}
+              labels={{
+                idle: t('admin.users.edit.save'),
+                saving: t('account.actions.saving'),
+                saved: t('account.actions.saved'),
+              }}
+            />
+          ) : null
+        }
+      />
 
       <UserEditTabs controller={controller} />
 

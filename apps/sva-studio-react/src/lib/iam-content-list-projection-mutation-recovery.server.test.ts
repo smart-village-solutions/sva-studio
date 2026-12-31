@@ -13,7 +13,7 @@ import {
 const state = getProjectionTestState();
 
 describe('content projection mutation recovery and audit', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
   it('removes a deleted mainserver entity from every tenant scope', async () => {
     fixture.projectionRows = [
@@ -101,24 +101,32 @@ describe('content projection mutation recovery and audit', () => {
         projected_count: 2,
       }
     );
-    state.recordSuccessfulExternalContentDeletion.mockImplementation(async () => {
-      const syncState = fixture.syncStates.get(
-        'poi.point-of-interest::de-musterhausen::account-1::org-1::organization::poi.point-of-interest'
-      );
-      if (syncState) syncState.refresh_run_id = '00000000-0000-4000-8000-000000000002';
-    });
-
-    await refreshProjectedContentsForMainserverMutation({
-      contentType: 'poi.point-of-interest',
+    const target = {
+      contentType: 'poi.point-of-interest' as const,
       instanceId: 'de-musterhausen',
       keycloakSubject: 'kc-user-1',
       actorAccountId: 'account-1',
       organizationId: 'org-1',
-      actorDisplayName: 'Editor',
-      mutationRef: 'mutation-delete-1',
-      operation: 'delete',
-      entityId: 'poi-delete-1',
+      actingPrincipalType: 'organization' as const,
+    };
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
     });
+    const { enqueueProjectionWork } = await import('./iam-content-list-projection-sync.server.js');
+    const runningRefresh = enqueueProjectionWork(target, async () => pending);
+    try {
+      await refreshProjectedContentsForMainserverMutation({
+        ...target,
+        actorDisplayName: 'Editor',
+        mutationRef: 'mutation-delete-1',
+        operation: 'delete',
+        entityId: 'poi-delete-1',
+      });
+    } finally {
+      release();
+      await runningRefresh;
+    }
 
     expect(fixture.projectionRows).toEqual([
       expect.objectContaining({
@@ -316,7 +324,7 @@ describe('content projection mutation recovery and audit', () => {
       expect.objectContaining({
         last_succeeded_at: staleSucceededAt,
         last_failed_at: expect.any(String),
-        last_error_message: 'detail failed',
+        last_error_message: 'Mainserver-Mutationsprojektion konnte nicht nachgeladen werden.',
       })
     );
 
@@ -382,7 +390,7 @@ describe('content projection mutation recovery and audit', () => {
         page: 1,
         page_size: 100,
         refresh_trigger: 'reconciliation',
-        projection_scope_key: 'de-musterhausen::account-1::org-1::events.event-record',
+        refresh_run_id: expect.any(String),
       })
     );
     expect(state.loggerWarn).toHaveBeenCalledWith(
@@ -392,8 +400,8 @@ describe('content projection mutation recovery and audit', () => {
         entity_id: 'poi-log-1',
         operation: 'update',
         refresh_trigger: 'mutation_follow_up',
-        projection_scope_key:
-          'de-musterhausen::account-1::org-1::organization::poi.point-of-interest',
+        acting_principal_type: 'organization',
+        refresh_run_id: expect.any(String),
       })
     );
   });

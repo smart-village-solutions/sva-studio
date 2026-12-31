@@ -1,7 +1,8 @@
 import React from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { Button, Select, StudioPageTitle, useStudioEditorSuspended } from '@sva/studio-ui-react';
+import { Button, Select, StudioPageHeader, useStudioEditorSuspended } from '@sva/studio-ui-react';
 import type { AppConfigurationDocument, AppConfigurationRecord } from '@sva/sva-mainserver';
+import { appConfigurationDocumentOf } from '@sva/sva-mainserver/app-configuration';
 import { readAppConfiguration } from '../../lib/app-configuration-sync-api';
 import { ContentEditorLeaveBoundary } from '../../routing/content-editor-leave-boundary';
 import { useAuth } from '../../providers/auth-provider';
@@ -57,6 +58,15 @@ function ContextEditor() {
     />
   );
 }
+
+/** A read that returned one document, not a list, nothing or a rejection. */
+const isDocument = <T,>(
+  result: { ok: true; data: T } | { ok: false }
+): result is { ok: true; data: Extract<T, AppConfigurationDocument> } =>
+  result.ok &&
+  !!result.data &&
+  !Array.isArray(result.data) &&
+  !('status' in (result.data as object));
 
 function ConfigurationPicker({
   ready,
@@ -119,7 +129,7 @@ function ConfigurationPicker({
     setBusy(true);
     try {
       const result = await read({ data: { id: selected } });
-      if (!result.ok || Array.isArray(result.data) || !result.data) throw new Error();
+      if (!isDocument(result)) throw new Error();
       cache.current.set(selected, { at: Date.now(), entry: result.data });
       setEntry(result.data);
     } catch {
@@ -145,12 +155,18 @@ function ConfigurationPicker({
   const selectionLocked = dirty || busy;
   const names = [...new Set(rows.map((row) => row.name))].sort((a, b) => a.localeCompare(b));
   return (
-    <section
-      aria-labelledby="app-configuration-heading"
-      className="space-y-4 rounded-lg border p-5"
-    >
-      <StudioPageTitle id="app-configuration-heading">{text('title')}</StudioPageTitle>
-      <fieldset hidden={!ready} disabled={!ready} className="space-y-4">
+    <section aria-labelledby="app-configuration-heading" className="space-y-5">
+      <StudioPageHeader
+        titleId="app-configuration-heading"
+        title={text('title')}
+        description={text('description')}
+        withTitleAccessory
+      />
+      <fieldset
+        hidden={!ready}
+        disabled={!ready}
+        className="min-w-0 space-y-4 rounded-lg border bg-card p-5"
+      >
         <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <label className="space-y-1">
             <span>{text('file')}</span>
@@ -208,7 +224,8 @@ function ConfigurationPicker({
           />
         )}
         {entry &&
-          (entry.fields ? (
+          // The form edits only globalSettings; other files (e.g. voucherHome) have their module page.
+          (entry.fields && appConfigurationDocumentOf(entry.name) === 'globalSettings' ? (
             <ConfigurationForm
               key={id}
               entry={entry}

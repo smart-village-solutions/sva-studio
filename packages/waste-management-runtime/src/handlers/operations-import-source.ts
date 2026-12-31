@@ -130,6 +130,9 @@ export const wasteManagementImportSourceHandlers = {
         sourceFormat: parsed.data.sourceFormat,
         blobRef: parsed.data.blobRef,
         delimiterOverride: parsed.data.delimiterOverride,
+        ...(parsed.data.importProfileId === wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates
+          ? { hazardous: parsed.data.hazardous ?? {} }
+          : {}),
       });
       return new Response(JSON.stringify(asApiItem(preview, requestId)), {
         status: 200,

@@ -128,7 +128,7 @@ Weicht der Wert eines Felds in einer anderen auswertbaren Variante ab, MUST die 
 
 ### Requirement: Nicht lesbare Versionsnummern als Fehler der ganzen Auswahl
 
-Lässt sich eine Versionsnummer der bearbeiteten Datei nicht nach `Gem::Version` lesen, MUST der Wähler statt Bereichen einen Fehler zeigen, der die betroffene Variante nennt und erklärt, dass die App dann keine Einstellungen bekommt. Speichern MUST für diese Datei gesperrt sein, bis die Nummer korrigiert oder die Variante gelöscht ist. Doppelte Nummern MUST gekennzeichnet und nur lesend sein. Ist die höchste Nummer doppelt, MUST die Seite warnen und darf keine Bearbeitungsfreigabe für diese Varianten anbieten.
+Lässt sich eine Versionsnummer der bearbeiteten Datei nicht nach `Gem::Version` lesen, MUST der Wähler statt Bereichen einen Fehler zeigen, der die betroffene Variante nennt und erklärt, dass die App dann keine Einstellungen bekommt. Speichern MUST für diese Datei gesperrt sein, bis die Nummer korrigiert oder die Variante gelöscht ist.
 
 #### Scenario: Nummer mit Zusatz
 
@@ -136,6 +136,10 @@ Lässt sich eine Versionsnummer der bearbeiteten Datei nicht nach `Gem::Version`
 - **WHEN** die Seite lädt
 - **THEN** zeigt sie statt des Wählers den Fehler „Eine Variante hat eine ungültige Versionsnummer (v3)“ mit Verweis auf „App-Konfiguration“
 - **AND** ist Speichern gesperrt
+
+### Requirement: Doppelte Versionsnummern nur lesend
+
+Doppelte Nummern MUST gekennzeichnet und nur lesend sein. Ist die höchste Nummer doppelt, MUST die Seite warnen und MUST NOT eine Bearbeitungsfreigabe für diese Varianten anbieten.
 
 #### Scenario: Doppelte Nummer
 

@@ -35,6 +35,7 @@ import {
 import { PoiDetailPage } from '../src/poi.detail-page.js';
 
 const navigateMock = vi.fn();
+let locationState: Record<string, unknown> = {};
 const leaveChecks = new Set<() => boolean>();
 const hasUnsavedChanges = () => [...leaveChecks].some((check) => check());
 const registerLeaveCheck = (check: () => boolean) => {
@@ -57,7 +58,6 @@ vi.mock('../src/poi.api.js', async () => ({
   getPoi: vi.fn(),
   getPoiDetail: vi.fn(),
   listPoiCategories: vi.fn(async () => []),
-  listPoi: vi.fn(),
   setPoiVisibility: vi.fn(),
   updatePoi: vi.fn(),
 }));
@@ -166,7 +166,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => navigateMock,
-  useLocation: () => ({ state: {} }),
+  useLocation: () => ({ state: locationState }),
 }));
 
 const resolveMockMediaAsset = (assetId: string) => {
@@ -224,6 +224,7 @@ describe('PoiDetailPage', () => {
   };
 
   beforeEach(() => {
+    locationState = {};
     leaveChecks.clear();
     publishSessionAccessSnapshot({
       isResolved: true,
@@ -411,6 +412,21 @@ describe('PoiDetailPage', () => {
 
       return labels[key] ?? key;
     });
+  });
+
+  it('returns to the filtered content list and its original page via the visible back link', async () => {
+    locationState = {
+      contentListReturn: {
+        rowId: '33394',
+        search: { type: 'poi.point-of-interest', status: 'published', page: 2 },
+      },
+    };
+    vi.mocked(getPoi).mockResolvedValue({ id: '33394', name: 'Ort', payload: {} } as never);
+    render(<PoiDetailPage mode="edit" contentId="33394" />);
+    const back = await screen.findByRole('link', { name: 'poi.actions.back' });
+    expect(back.getAttribute('href')).toBe(
+      '/admin/content?type=poi.point-of-interest&status=published&page=2'
+    );
   });
 
   afterEach(() => {

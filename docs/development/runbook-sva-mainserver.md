@@ -30,23 +30,23 @@ Dieses Runbook beschreibt Betrieb, Fehlerdiagnose und Notfallmaßnahmen für die
 
 ## Host-geführte Inhaltsübersicht
 
-Die Admin-Route `/admin/content` lädt Mainserver-Inhalte nicht mehr browserseitig über getrennte Listen-Scans. Führender Vertrag ist `GET /api/v1/iam/contents`; der Host liest dafür ausschließlich aus der persistierten Content-Listenprojektion `iam.content_list_projection`.
+Die redaktionelle Übersicht und die angebundenen Fachlisten lesen über `GET /api/v1/iam/contents`. Der Host liefert die autorisierten und deduplizierten Zeilen aus der persistierten Projektion `iam.content_list_projection` und wendet Fachfilter vor Trefferzählung und Seiteneinteilung an.
 
 Betriebsrelevante Regeln:
 
-- Browser-seitige Vollscans über `/api/v1/mainserver/news`, `/api/v1/mainserver/events` oder `/api/v1/mainserver/poi` sind für die Übersicht kein Sollzustand mehr.
+- Die früheren Listen-GETs unter `/api/v1/mainserver/` für `jobs`, `construction-sites`, `tours`, `generic-items`, `faqs`, `cockpit-cards` und `projects` antworten mit `405`. Detail-, Schreib- und Auswahlaufrufe verwenden weiterhin ihre jeweiligen Fachendpunkte.
 - Das Listen-Read-Model liegt in `iam.content_list_projection`; der Mainserver-Sync- und Fehlerstatus pro Typ und Instanz liegt in `iam.content_list_projection_sync_state`.
 - Lokale IAM-Inhalte bleiben triggerbasiert sofort in der Projektion sichtbar.
-- Mainserver-Typen (`news.article`, `events.event-record`, `poi.point-of-interest`) werden serverseitig im Hintergrund synchronisiert; der Listenrequest selbst stößt keinen synchronen Full-Refresh mehr an.
+- Der Host synchronisiert die registrierten Mainserver-Typen im Hintergrund. Ein Listenrequest wartet keinen Vollabgleich ab.
 - Ein Mainserver-Typ gilt aktuell für fünf Minuten als frisch. Ist der Snapshot älter, markiert der Host die Liste als veraltet und startet dedupliziert einen Hintergrund-Sync.
 - Existiert bereits ein letzter erfolgreicher Snapshot, bleibt dieser auch bei Sync-Fehlern lesbar. `GET /api/v1/iam/contents` liefert dann den letzten Stand plus Diagnosemetadaten statt eines blockierenden Ladepfads.
 - Existiert für einen angefragten Mainserver-Typ noch nie ein erfolgreicher Snapshot, antwortet `GET /api/v1/iam/contents` weiterhin mit einem regulären Listenfehler.
 - Der Listenresponse enthält projektionsbezogene Metadaten wie `lastSucceededAt`, `lastStartedAt`, `lastFailedAt`, `lastErrorCode`, `isStale` und `isSyncRunning`.
 - Die Übersicht kann einen manuellen Refresh über `POST /api/v1/iam/contents/refresh` auslösen. Dieser Endpunkt startet oder dedupliziert einen serverseitigen Sync; er umgeht keinen Browser- oder HTTP-Cache.
 - Die Listen-Pagination der Übersicht ist serverseitig führend. Große Bestände müssen sich daher zuerst über die Antwortzeiten von `/api/v1/iam/contents` und erst danach über einzelne Mainserver-Adapter diagnostizieren lassen.
-- Die Detail- und Mutationspfade der Fachplugins bleiben unverändert auf den jeweiligen Host-Fassaden unter `/api/v1/mainserver/*`.
-- Nach erfolgreichen hostgeführten Mainserver-Mutationen für News, Events und POI stößt der Host direkt einen typbezogenen Projektions-Refresh an, damit ein anschließender Refetch auf `/admin/content` den neuen Stand sieht.
-- Bei `org_or_personal` verwenden implizite Listen- und Hintergrund-Reads persönliche Credentials; `org_only` verwendet organisatorische Credentials. Explizite Mutation-Refreshes liegen in getrennten `user`-/`organization`-Scopes und werden von einem Full-Refresh des automatischen Scopes nicht gelöscht.
+- Im Modus `automatic` liest der Host die persönliche und bei aktiver Organisation auch die organisatorische Quellsicht. Eine bestätigte Teilmenge bleibt bei einem Quellfehler nutzbar und die Trefferzahl bleibt vorläufig. `org_only` begrenzt die Autorenwahl für Neuanlagen.
+- Redaktionelle Fachdetails unter `/api/v1/mainserver/*` können im Modus `automatic` die verfügbaren Quellsichten verwenden. Ein explizit gebundener Editor- oder Schreibkontext wird am jeweiligen Fachpfad geprüft. Ist kein erlaubter Treffer verfügbar und eine erforderliche Quellsicht technisch gestört, bleibt der technische Fehler erkennbar.
+- Nach bestätigten Mainserver-Mutationen gleicht der Host die betroffene Quell-ID gezielt ab. Der Projektionsnachlauf kann nach der fachlichen Bestätigung noch ausstehen.
 - V2-Updates und -Deletes benötigen die vom Detail-Read gelieferte Kontextbindung; reine Reads wie die Transfer-Autorisierung benötigen sie nicht. Fehlt sie für eine Mutation, lädt der aktuelle Client das Detail einmal vor; bleibt die Bindung aus, wird die Mutation vor dem Provider-Write abgebrochen.
 - Die Übersicht zeigt pro Datensatz die technische ID sowie vorhandene Erstellungs- und Veröffentlichungszeitpunkte. Fehlende Veröffentlichungszeitpunkte werden ausdrücklich als nicht gesetzt dargestellt.
 - Ein Status-Badge ist nur mit Schreibrecht und für fachlich unterstützte Übergänge interaktiv. News, Veranstaltungen, Orte und generische Inhalte verwenden `Entwurf` und `Veröffentlicht`; Umfragen unterstützen zusätzlich `Archiviert`. Die Änderung läuft über die jeweilige Host-Fassade des Fachplugins und anschließend über einen Refetch der Projektion.
@@ -54,7 +54,7 @@ Betriebsrelevante Regeln:
 
 ### Schnelldiagnose für `/admin/content`
 
-1. Im Browser-Netzwerk prüfen, dass die Übersicht `GET /api/v1/iam/contents` verwendet und keine direkte Listenserie über `mainserver/news`, `mainserver/events` oder `mainserver/poi` startet.
+1. Im Browser-Netzwerk den Aufruf von `GET /api/v1/iam/contents` für die Übersicht beziehungsweise Fachliste prüfen.
 2. Bei erfolgreicher Listenantwort die Response-Metadaten `mainserverSyncStates`, `hasStaleMainserverContent` und `hasRunningMainserverSync` prüfen.
 3. Bei Listenfehlern zuerst den Host-Response von `/api/v1/iam/contents` prüfen und unterscheiden, ob kein Snapshot vorliegt oder ein harter Host-/DB-Fehler vorliegt.
 4. Erst bei bestätigtem Mainserver-Anteil die zugehörigen Adapterpfade und ihre Fehlercodes (`database_unavailable`, `network_error`, `graphql_error`, `invalid_response`) korrelieren.
@@ -69,6 +69,14 @@ nach einer Mutation respektiert diesen persistenten Cooldown und prüft einen
 dauerhaften Readiness-Fehler innerhalb desselben Recovery-Laufs nicht doppelt;
 nur ein manueller Refresh darf sofort erneut prüfen. Vorhandene Snapshot-Zeilen
 bleiben dabei erhalten.
+
+### Fachliche Abnahme in Teststadt Dev
+
+1. Vor dem Test den ausgerollten Studio-Stand und die Mainserver-Schnittstelle im Mandanten `de-teststadt-dev` prüfen. Für schreibende Tests muss sie auf `https://de-teststadt-dev.staging-server.smart-village.app` zeigen und der Testumfang freigegeben sein.
+2. Für den Rollenvergleich ein redaktionelles Testkonto und ein eingeschränktes Testkonto verwenden. Die persönliche und organisatorische [DataProvider-Bindung](mainserver-data-provider-authoring.md) müssen verifiziert und verschieden sein. Für den Organisationsfall die aktive Testorganisation mit `org_only` verwenden. Für Stellenanzeigen muss eine auswählbare Anstellungsart vom Typ `generic_item_job` vorhanden sein.
+3. Eindeutig markierte Entwürfe mit dem jeweils erlaubten Principal anlegen. Die zurückgegebene ID mit denselben Credentials im Fachdetail lesen und Inhaber sowie Sichtbarkeit bestätigen. Danach prüfen, ob der passende Filter der Studio-Inhaltsübersicht den Datensatz liefert und der Mutationsabgleich abgeschlossen ist.
+4. Im Organisationskontext prüfen, dass eine persönliche Neuanlage abgelehnt wird. Eine berechtigte Bearbeitung eines bestehenden persönlichen Eintrags bleibt möglich. Beim Rollenvergleich auch die Ablehnung von Veröffentlichung und Inhabertransfer ohne die jeweilige Berechtigung belegen.
+5. Bei bestätigter Neuanlage mit anschließendem `404` oder `reconciliation_required` die Operationsreferenz und die Mainserver-ID zur Diagnose festhalten. Vor einer Wiederholung den ersten Schreibvorgang klären. Nach dem Test die freigegebenen Testeinträge anhand ihrer IDs bereinigen und ihre Entfernung aus Fachdetail und Liste bestätigen.
 
 ## Stille Wiederherstellung vorhandener Credentials
 
@@ -92,15 +100,15 @@ Bei nicht erfüllten Voraussetzungen den konkreten Zustand untersuchen und den b
 
 ## News-Operationen
 
-Das News-Plugin nutzt produktiv keine lokalen IAM-Content-Datensätze mehr. Der Browser ruft ausschließlich die hostgeführte Fassade unter `/api/v1/mainserver/news` und `/api/v1/mainserver/news/$newsId` auf; die App prüft Session, Instanzkontext, lokale Content-Primitive und Mainserver-Credentials, bevor ein Upstream-Call erfolgt.
+Die News-Fachliste liest über die Host-Projektion. Die News-Fassade unter `/api/v1/mainserver/news` prüft für ihre Fachaufrufe Session, Instanzkontext, Aktionsrecht und Mainserver-Zugang.
 
 | Studio-Methode                           | Lokale Primitive                                  | Mainserver-Operation                        | Hinweis                                                                                                                                                                                                                      |
 | ---------------------------------------- | ------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/mainserver/news`            | `content.read`                                    | `newsItems`                                 | Nur sichtbare Mainserver-News werden als veröffentlichte Plugin-Items abgebildet.                                                                                                                                            |
-| `GET /api/v1/mainserver/news/$newsId`    | `content.read`                                    | `newsItem(id)`                              | `not_found` wird als stabiler Fehlercode an die Plugin-Fassade zurückgegeben.                                                                                                                                                |
-| `POST /api/v1/mainserver/news`           | `content.create`                                  | `createNewsItem`                            | `publishedAt` ist verpflichtend; `contentBlocks` sind das führende Inhaltsmodell; `pushNotification` ist nur beim Erstellen erlaubt; `payload.wasteLocationKeys` schränkt ausschließlich die Push-Zustellung ein.            |
-| `PATCH /api/v1/mainserver/news/$newsId`  | `content.updateMetadata`, `content.updatePayload` | `createNewsItem(id, forceCreate: true)`     | Updates führen das vorhandene `payload` verlustfrei mit; nach bestätigter Push-Zustellung zeigt der Studio-Editor die gespeicherten Zielorte schreibgeschützt, damit das Payload die historische Empfängergruppe beschreibt. |
-| `DELETE /api/v1/mainserver/news/$newsId` | `content.delete`                                  | `destroyRecord(id, recordType: "NewsItem")` | Fachlich ein harter Löschpfad; kein lokaler Soft-Delete und kein Dual-Write.                                                                                                                                                 |
+| `GET /api/v1/mainserver/news`            | `news.read`                                      | `newsItems`                                 | Nur sichtbare Mainserver-News werden als veröffentlichte Plugin-Items abgebildet.                                                                                                                                            |
+| `GET /api/v1/mainserver/news/$newsId`    | `news.read`                                      | `newsItem(id)`                              | `not_found` wird als stabiler Fehlercode an die Plugin-Fassade zurückgegeben.                                                                                                                                                |
+| `POST /api/v1/mainserver/news`           | `news.create`                                    | `createNewsItem`                            | `publishedAt` ist verpflichtend; `contentBlocks` sind das führende Inhaltsmodell; Push erfordert zusätzlich `news.pushNotification`. `payload.wasteLocationKeys` begrenzt die Empfängergruppe.            |
+| `PATCH /api/v1/mainserver/news/$newsId`  | `news.update`                                    | `createNewsItem(id, forceCreate: true)`     | Updates führen das vorhandene `payload` verlustfrei mit; nach bestätigter Push-Zustellung zeigt der Studio-Editor die gespeicherten Zielorte schreibgeschützt, damit das Payload die historische Empfängergruppe beschreibt. |
+| `DELETE /api/v1/mainserver/news/$newsId` | `news.delete`                                    | `destroyRecord(id, recordType: "NewsItem")` | Fachlich ein harter Löschpfad; kein lokaler Soft-Delete und kein Dual-Write.                                                                                                                                                 |
 
 ## Kategorien
 
@@ -113,6 +121,12 @@ Die Kategorien-Fassade ist kein News-spezifischer Spezialfall mehr. Der Host hä
 | `POST /api/v1/mainserver/categories`                | `categories.create` | `saveCategory`                | Verlangt einen versuchsgebundenen `Idempotency-Key`; der GraphQL-Transport wiederholt Mutationen nicht automatisch.                                                                                           |
 | `PUT /api/v1/mainserver/categories/$categoryId`     | `categories.update` | `saveCategory`                | Übernimmt die ID nur aus dem Pfad und speichert das vollständige Modell.                                                                                                                                      |
 | `DELETE /api/v1/mainserver/categories/$categoryId`  | `categories.delete` | `deleteCategory`              | Löscht nur ungenutzte Kategorien und liefert andernfalls strukturierte Usage-Zahlen.                                                                                                                          |
+
+Für die vollständige Kategorienverwaltung braucht das tatsächlich verwendete Mainserver-Konto die Rolle **Studio** (`studio`) oder **Admin** (`admin`) im selben Mainserver-Mandanten. Die Mainserver-Rolle **Editor** (`editor`) genügt für `categories(includeInactive: true)` nicht. Die lokalen Studio-Berechtigungen `categories.read`, `categories.create`, `categories.update` und `categories.delete` gelten zusätzlich für die jeweilige Aktion.
+
+Bei `category_management_access_denied` in `/categories` den Request in den Studio- und Mainserver-Logs korrelieren. Ältere Studio-Versionen können eine Mainserver-Ablehnung als `502 graphql_error` mit `Access not permitted!` melden. Beim wirksamen persönlichen oder organisatorischen Mainserver-Konto Rolle und Mandantenzuordnung prüfen. Beim Wechsel bisheriger **Editor**-Konten gilt **Studio** als Zielrolle für die Konten, die tatsächlich die Kategorienverwaltung im Studio benötigen. Danach `/categories` mit dem betroffenen Konto erneut laden und prüfen, ob aktive und inaktive Kategorien angezeigt werden. [Beispielfall MeinQuartier](https://github.com/smart-village-solutions/sva-studio/issues/2516)
+
+Bei diesem Berechtigungsfehler lädt die Kategorienseite separat die bereits erlaubte Liste aktiver Kategorien im selben Kontext und zeigt sie schreibgeschützt an. Die Liste kann auch globale Kategorien enthalten. Allgemeine Lade- und Vertragsfehler bleiben sichtbar. „Erneut laden“ prüft den vollständigen Management-Zugriff erneut.
 
 Die Content-Editoren für Veranstaltungen, News, POIs und generische Inhalte verwenden diese Liste als
 abschließenden Auswahlkatalog. Redakteurinnen und Redakteure können eine oder mehrere vorhandene Kategorien
@@ -132,20 +146,24 @@ Rollback erfolgt über den Mainserver-Kill-Switch `iam.instance_integrations.ena
 
 ## Events- und POI-Operationen
 
+Für den Entwicklungsstand von PR #2644 vor der Studio-Aktualisierung den SaaS-Mainserver mit MR !1173 und Migration `20261231090000_add_recurring_exceptions_to_event_records.rb` bereitstellen. Im regulären Studio-Rollout muss Migration `0130_event_templates.sql` vor der Vorlagennutzung angewendet sein. Bei unbekannten GraphQL-Feldern zuerst das Mainserver-Schema prüfen, bei Vorlagenfehlern die Studio-Tabelle `iam.event_templates` und die aktuelle Organisation.
+
+Zur Funktionsprüfung eine wöchentliche Serie mit drei Vorkommen und einer Ausnahme erneut öffnen. Der Editor muss den Zeitraum und die Ausnahme zeigen, die Kalendersuche nur die zwei verbleibenden Termine. [Serien, POI und Vorlagen](../../packages/plugin-events/README.md#erweiterungen-für-ap-24)
+
 Events und POI folgen demselben Boundary-Muster wie News: Browser-Plugins sprechen nur hostgeführte Fassaden, während Session, `instanceId`, lokale Content-Primitive, Mainserver-Credentials, Error-Mapping und Logging serverseitig bleiben.
 
 | Studio-Methode                              | Lokale Primitive                                  | Mainserver-Operation                               | Hinweis                                                                                                                                                                                                                                               |
 | ------------------------------------------- | ------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/mainserver/events`             | `content.read`                                    | `eventRecords`                                     | Liefert veröffentlichte Event-Items mit Mainserver-Feldern für Titel, Beschreibung, Termine, Kategorie, Adresse, Ort, Kontakte, URLs, Medien, Veranstalter, Preise, Anmeldepflicht, Teilnehmerlimit, Barrierefreiheit, Tags und optionalen POI-Bezug. |
-| `GET /api/v1/mainserver/events/$eventId`    | `content.read`                                    | `eventRecord(id)`                                  | Fehlende Events werden als stabiler Fehlercode an das Plugin zurückgegeben.                                                                                                                                                                           |
-| `POST /api/v1/mainserver/events`            | `content.create`                                  | `createEventRecord`                                | Neue Events werden nicht parallel als lokale IAM-Contents geschrieben.                                                                                                                                                                                |
-| `PATCH /api/v1/mainserver/events/$eventId`  | `content.updateMetadata`, `content.updatePayload` | `createEventRecord(id, forceCreate: true)`         | Update nutzt die vorläufige Absicherung über `forceCreate` und Payload-Zeitstempel; Wiederholungen bleiben auf Snapshot-Felder wie `repeat`, `repeatDuration` und `recurring*` begrenzt.                                                              |
-| `DELETE /api/v1/mainserver/events/$eventId` | `content.delete`                                  | `destroyRecord(id, recordType: "EventRecord")`     | Phase 1 nutzt einen harten Löschpfad. Falls Staging diesen Record-Type widerlegt, wird nur dieser Pfad auf `changeVisibility(false)` umgestellt.                                                                                                      |
-| `GET /api/v1/mainserver/poi`                | `content.read`                                    | `pointsOfInterest`                                 | Dient der POI-Liste und der POI-Auswahl im Event-Editor.                                                                                                                                                                                              |
-| `GET /api/v1/mainserver/poi/$poiId`         | `content.read`                                    | `pointOfInterest(id)`                              | Liefert POI-Felder für Name, Beschreibungen, Aktivstatus, Kategorie, Adresse, Kontakt, Öffnungszeiten, Betreiber, URLs, Medien, Preise, Zertifikate, Barrierefreiheit, Tags und `payload`.                                                            |
-| `POST /api/v1/mainserver/poi`               | `content.create`                                  | `createPointOfInterest`                            | Keine Media-Uploads; Medien werden nur als URL-/Referenzmodell übertragen.                                                                                                                                                                            |
-| `PATCH /api/v1/mainserver/poi/$poiId`       | `content.updateMetadata`, `content.updatePayload` | `createPointOfInterest(id, forceCreate: true)`     | `active` und Mainserver-Sichtbarkeit bleiben getrennte Fachfelder.                                                                                                                                                                                    |
-| `DELETE /api/v1/mainserver/poi/$poiId`      | `content.delete`                                  | `destroyRecord(id, recordType: "PointOfInterest")` | Phase 1 nutzt einen harten Löschpfad.                                                                                                                                                                                                                 |
+| `GET /api/v1/mainserver/events`             | `events.read`                                    | `eventRecords`                                     | Liefert veröffentlichte Event-Items mit Mainserver-Feldern für Titel, Beschreibung, Termine, Kategorie, Adresse, Ort, Kontakte, URLs, Medien, Veranstalter, Preise, Anmeldepflicht, Teilnehmerlimit, Barrierefreiheit, Tags und optionalen POI-Bezug. |
+| `GET /api/v1/mainserver/events/$eventId`    | `events.read`                                    | `eventRecord(id)`                                  | Fehlende Events werden als stabiler Fehlercode an das Plugin zurückgegeben.                                                                                                                                                                           |
+| `POST /api/v1/mainserver/events`            | `events.create`                                  | `createEventRecord`                                | Neue Events werden nicht parallel als lokale IAM-Contents geschrieben.                                                                                                                                                                                |
+| `PATCH /api/v1/mainserver/events/$eventId`  | `events.update`                                  | `createEventRecord(id, forceCreate: true)`         | Update nutzt die vorläufige Absicherung über `forceCreate` und Payload-Zeitstempel; ab PR #2644 übermittelt der Editor Serienregel und Ausnahmen, der Host erhält `repeatDuration` aus dem Snapshot.                                                              |
+| `DELETE /api/v1/mainserver/events/$eventId` | `events.delete`                                  | `destroyRecord(id, recordType: "EventRecord")`     | Phase 1 nutzt einen harten Löschpfad. Falls Staging diesen Record-Type widerlegt, wird nur dieser Pfad auf `changeVisibility(false)` umgestellt.                                                                                                      |
+| `GET /api/v1/mainserver/poi`                | `poi.read`                                       | `pointsOfInterest`                                 | Liefert den Ortskatalog für den Veranstaltungseditor und die Tourenstationen.                                                                                                                                                                                              |
+| `GET /api/v1/mainserver/poi/$poiId`         | `poi.read`                                       | `pointOfInterest(id)`                              | Liefert POI-Felder für Name, Beschreibungen, Aktivstatus, Kategorie, Adresse, Kontakt, Öffnungszeiten, Betreiber, URLs, Medien, Preise, Zertifikate, Barrierefreiheit, Tags und `payload`.                                                            |
+| `POST /api/v1/mainserver/poi`               | `poi.create`                                     | `createPointOfInterest`                            | Keine Media-Uploads; Medien werden nur als URL-/Referenzmodell übertragen.                                                                                                                                                                            |
+| `PATCH /api/v1/mainserver/poi/$poiId`       | `poi.update`                                     | `createPointOfInterest(id, forceCreate: true)`     | `active` und Mainserver-Sichtbarkeit bleiben getrennte Fachfelder.                                                                                                                                                                                    |
+| `DELETE /api/v1/mainserver/poi/$poiId`      | `poi.delete`                                     | `destroyRecord(id, recordType: "PointOfInterest")` | Phase 1 nutzt einen harten Löschpfad.                                                                                                                                                                                                                 |
 
 ### Vollständigkeit importierter Veranstaltungen
 
@@ -216,7 +234,7 @@ Surveys folgen demselben Boundary-Muster wie News, Events und POI. Das Plugin er
 
 | Studio-Methode                                | Lokale Primitive | Mainserver-Operation                                                           | Hinweis                                                                                                                                                      |
 | --------------------------------------------- | ---------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/mainserver/surveys`              | `surveys.read`   | `surveys`                                                                      | Liefert die Mainserver-gestützte Survey-Liste für Inhaltsliste und Editor-Einstiege.                                                                         |
+| `GET /api/v1/mainserver/surveys`              | `surveys.read`   | `surveys`                                                                      | Dokumentierter API-Zugriff auf die Survey-Collection. Die redaktionelle Fachliste liest über die Host-Projektion.                                                                         |
 | `GET /api/v1/mainserver/surveys/$surveyId`    | `surveys.read`   | `survey(id)`                                                                   | Liefert den Survey-Detailvertrag für den Editor; Ergebnisdaten werden nur zusätzlich geladen, wenn `surveys.moderate` oder `surveys.export` freigegeben ist. |
 | `POST /api/v1/mainserver/surveys`             | `surveys.create` | `createOrUpdateSurvey`                                                         | Der Host mappt das vereinfachte Studio-Zielmodell auf den Mainserver-Vertrag.                                                                                |
 | `PATCH /api/v1/mainserver/surveys/$surveyId`  | `surveys.update` | `createOrUpdateSurvey(id)`                                                     | Updates bleiben hostgeführt und verwenden keinen Plugin-eigenen GraphQL-Pfad.                                                                                |
@@ -444,7 +462,7 @@ Report-Datei:
 
 ## Inhaltsprojektion betreiben
 
-Die Inhaltsübersicht verwendet standardmäßig schlanke Mainserver-Listenadapter, partielle Reads und eine frühe Antwort nach der Hot-Phase:
+Die Inhaltsübersicht verwendet standardmäßig schlanke Mainserver-Listenadapter, partielle Reads und die Antwort auf den manuellen Refresh nach der lokalen Annahme. Der Listenabruf zeigt die gespeicherten ersten Seiten und den Abschluss des Abgleichs.
 
 - `SVA_CONTENT_PROJECTION_ADAPTER_MODE=slim|legacy` (Standard: `slim`)
 - `SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED=true|false` (Standard: `true`)
@@ -461,6 +479,10 @@ Aktivierungsreihenfolge, Diagnosekriterien und Rollback sind im [Guide zur Mains
 Der Wert wird in den getrackten Remote-Profilen für Dev, Staging und Production explizit geführt. Development und Staging sind nach erfolgreicher Dev-Abnahme auf `automatic` gesetzt; Production bleibt bis zur erfolgreichen Staging-Abnahme auf `shadow`. `automatic` darf erst nach erfolgreicher Identity-Verifikation der aktiven persönlichen und organisatorischen Credential-Versionen sowie ausgewerteten Shadow-Differenzen aktiviert werden. Im automatischen Modus erweitern fehlende Bindungen den Scope nicht.
 
 Ein nicht finaler Listenstand meldet `availableCount` und `isTotalFinal=false`; `totalCount` fehlt dann bewusst. Pro Typ liefern die Refresh-Metadaten Snapshot-Zustand, Phase, abgeschlossene Page, verfügbare Anzahl, Invalid-Zähler und den letzten Fehler.
+
+Für eine Meldung aus der Inhaltsliste in Loki beim Component `iam-content-list-projection` nach `refresh_run_id` suchen. Die Oberfläche zeigt diese Referenz bei einem unvollständigen oder fehlgeschlagenen Lauf mit Metadaten an. Wenn der Listenabruf mit einem Fehler antwortet, führt die Anfragereferenz zum Ereignis `mainserver_projection_snapshot_unavailable` und von dort zur Lauf-ID, sofern ein Lauf vorlag.
+
+`mainserver_projection_started`, `mainserver_projection_first_page_saved` und `mainserver_projection_completed` unterscheiden Registrierung, erste sichtbare Daten und vollständigen Abschluss. `elapsed_ms` misst ab Beginn des Abgleichsauftrags. `mainserver_projection_incomplete` enthält den Abschlussgrund, die Anzahl geladener und die Anzahl übersprungener Zeilen. Bei einem Fehler helfen `phase`, `page` und `error_code` bei der Eingrenzung. Unbekannte Fehler werden als `internal_error` erfasst. Auf dem normalen Abgleichspfad stehen weder Zugangsdaten noch rohe Mainserver-Antworten in den Diagnoseereignissen.
 
 Rollback-Reihenfolge:
 
@@ -559,6 +581,8 @@ Für den Credential-Commit werden die vorhandenen Instanz- und Benutzerrevisions
 
 Bei aktivem Suchmodul können Benutzer mit `integration.manage` unter **Schnittstellen** den Typ **Meilisearch** hinzufügen. Die Schnittstelle enthält einen HTTPS-Origin, die Indexumgebung, die kommagetrennten Gemeinde-IDs und einen eingeschränkten Suchzugang. Studio bindet sie beim Speichern an die aktive Mainserver-Verbindung, prüft den Zugriff auf alle vier Modellindizes und speichert den Suchzugang verschlüsselt. Die Suche übernimmt die Einstellung ohne Deployment. Bei einem Wechsel der Mainserver-Verbindung muss die Suchschnittstelle erneut bestätigt werden.
 
+Für Benutzer mit `search.read` erscheint das Suchfeld nach erfolgreicher Prüfung der aktuellen Mainserver-Zugangsdaten und der Meilisearch-Indizes. Studio prüft beim Öffnen, nach Änderungen an den betroffenen Tenant-Schnittstellen und beim Zurückkehren zum Browserfenster erneut. Bei einer fehlenden oder fehlerhaften Anbindung bleibt das Suchfeld ausgeblendet.
+
 - **Gemeinsamer SaaS-Suchdienst:** `https://search.common.smart-village.app` mit einem vorab auf den Tenant und seine freigegebenen globalen Quellen begrenzten Meilisearch-Tenant-Token. Für Prignitz gelten die IDs `45,40`. Die globale ID `40` darf im Token nur für Veranstaltungen und Orte des Anbieters `176` im Landkreis Prignitz zugelassen sein.
 - **Release-Stack:** den bestätigten dedizierten Such-Origin, die lokale Gemeinde-ID und einen auf die Suchindizes beschränkten API-Schlüssel verwenden. Bad Belzig nutzt `https://search.bad-belzig.smart-village.app` und die lokale Gemeinde-ID `1`.
 
@@ -568,7 +592,7 @@ Root-Admins öffnen **Instanzen → Einstellungen** für den gewünschten aktive
 
 ### Befristeter Übergang für Sandbox und Guben
 
-Das bestehende optionale Studio-Plugin `search` verwendet `GET /api/v1/plugins/search/query`. Seine Route und der Header-Einstieg benötigen die reguläre Modulaktivierung und `search.read`. Das einzige Suchfeld befindet sich im Header; die Ergebnisse nutzen die bestehende `StudioDataTable` mit Filtern und serverseitiger Sortierung vor dem Paging. Der Leseprincipal wird mit der vorhandenen automatischen Credential-Auflösung gewählt, nicht durch einen zusätzlichen Kontowechsel. Der ausgewählte Principal bleibt für den Request gebunden; nach einer Ablehnung wird kein alternativer Zugang ausprobiert. Die fachlichen Leserechte werden anschließend weiterhin über die bestehenden Mainserver-Detailzugriffe geprüft; die Suche legt keine neuen Mainserver-Datensätze, Indizes oder Schlüssel an.
+Das bestehende optionale Studio-Plugin `search` verwendet `GET /api/v1/plugins/search/query`. Seine Route und der Header-Einstieg benötigen die reguläre Modulaktivierung und `search.read`. Das einzige Suchfeld befindet sich im Header; die Ergebnisse nutzen die bestehende `StudioDataTable` mit Filtern und serverseitiger Sortierung vor dem Paging. Im Resolvermodus `automatic` mit aktiver Organisation prüft Studio die verfügbaren persönlichen und organisatorischen Zugänge je Anfrage. Pro Kandidat prüft der zuständige Mainserver-Detailpfad das wirksame Fachleserecht mit dem jeweils gebundenen Zugang. Fehlt der Treffer in einer Quellsicht oder wird er dort abgelehnt, kann eine andere autorisierte Quellsicht ihn bestätigen. Studio zählt nur bestätigte Treffer und kennzeichnet das Ergebnis bei einem technischen Quellenausfall als unvollständig. Vor der Antwort prüft Studio Sitzung, Organisation und Berechtigungen erneut.
 
 Die serverseitige Laufzeit benötigt folgende ausdrücklich konfigurierte Werte:
 
@@ -596,11 +620,13 @@ Es gibt keinen Fallback auf `MEILI_MASTER_KEY`. Vorhandene Diagnosewerte aus `.e
 
 Der Suchlauf liest 100 Kandidaten je Upstream-Seite und autorisiert höchstens vier Ressourcen gleichzeitig. Das Scanbudget beträgt 15 Sekunden beziehungsweise 10.000 deduplizierte Kandidaten pro Anfrage; einzelne Meilisearch-Aufrufe haben fünf Sekunden Timeout. Bereits laufende Mainserver-Detailzugriffe behalten ihre bestehenden Timeouts, sodass die gesamte HTTP-Laufzeit länger als das Scanbudget sein kann. Exakte Zahlen setzen eine vollständige Erfassung unterhalb des vorhandenen Indexlimits voraus. Wiederholungen beginnen einen neuen Lauf; es gibt keine zusätzliche Suchwarteschlange oder persistente Suchhistorie. Hohe Trefferzahlen erfordern vor einer breiten Aktivierung einen repräsentativen Laufzeittest.
 
+Nur Typen mit passender Fachleseaktion und aktivem Modul kommen für Treffer und Berechtigungszählung infrage. Die Detailroute entscheidet über den konkreten Kandidaten. Ändert sich der Berechtigungs-, Modul- oder Zugangskontext während des Laufs, verwirft der Host dessen Ergebnis.
+
 | Zustand                  | Verhalten                                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `search_not_configured`  | Kein Suchschlüssel, ungültige Quellkonfiguration oder nicht passende Mainserver-Verbindung; HTTP 503 |
 | `invalid_search`         | Suchbegriff, Filter oder Paging verletzen die Eingabegrenzen; HTTP 400                               |
-| `search_context_changed` | Sitzung, Organisation oder effektive Permissions passen nicht mehr zum Anfang des Laufs; HTTP 409    |
+| `search_context_changed` | Sitzung, Organisation, effektive Rechte, Modulstatus oder Zugänge haben sich geändert. HTTP 409.       |
 | `search_unavailable`     | Meilisearch oder eine notwendige technische Prüfung ist fehlgeschlagen; HTTP 503                     |
 | Unvollständige Zählung   | Erlaubte bereits geprüfte Treffer bleiben sichtbar, die Gesamtzahl wird nicht als exakt bezeichnet   |
 
@@ -620,3 +646,16 @@ Das Produktionssecret `MEILI_SEARCH_KEY` enthält für diese Aktivierung einen n
 | `PointOfInterest_production` | Gemeinde `27` oder Gemeinde `40`, Datenanbieter `176`, Ortszuordnung `Guben` oder `Schenkendöbern` |
 
 Die [native Tenant-Token-Funktion](https://www.meilisearch.com/docs/capabilities/security/advanced/tenant_token_payload) verwendet den bestehenden Authorization-Header; der Studio-Code benötigt dafür keine zusätzliche Filterkonfiguration. Positive und negative Abfragen wurden mit diesem Token gegen alle vier Produktionsindizes geprüft: Die Kandidatenmenge beträgt bei leerem Upstream-Suchbegriff insgesamt 1.731 statt über 100.000 landesweiten Einträgen. Fremde Gemeinden und globale Inhalte außerhalb der genannten Orte ergeben keine Kandidaten; Staging-Indizes werden abgewiesen. Das ist ein vorgelagerter Quellenfilter, kein Ersatz für die weiterhin obligatorische Mainserver-Detailautorisierung jedes Treffers. Der Token bleibt ausschließlich im geschützten Produktionssecret.
+
+
+### Studio-Suchverweise einrichten
+
+Ein funktionsfähiges Such-Package verwendet die für den Tenant gespeicherte Meilisearch-Schnittstelle. Auf dem dort hinterlegten Suchdienst erhält der Tenant den Index `studio_search_references_<indexumgebung>_<instanz-id>`, zum Beispiel `studio_search_references_staging_de-studio-sandbox`. Der eindeutige Name gilt auch, wenn mehrere Tenants denselben Dienst nutzen.
+
+- Den Index mit Primärschlüssel `id`, Suchattribut `keywords` und Filterattribut `tenant` anlegen. Er speichert `id`, `tenant`, `revision` und `keywords`. Titel, Kurzbeschreibung und Ziel bleiben im Studio. Der Worker bestätigt die Indexrevision nach erfolgreichem Abschluss der [Meilisearch-Aufgabe](https://www.meilisearch.com/docs/capabilities/indexing/tasks_and_batches/async_operations).
+- In der bestehenden Meilisearch-Schnittstelle des Tenants den optionalen Schlüssel für Suchverweise hinterlegen. Er wird verschlüsselt gespeichert und auf den genannten Index mit den Aktionen `search`, `documents.add`, `documents.delete` und `tasks.get` beschränkt.
+- Bei einem Wechsel des Suchdienstes oder der Indexumgebung einen passenden Schlüssel hinterlegen und die Projektionen auf den Zielindex übertragen. Alternativ die veröffentlichten Verweise erneut veröffentlichen.
+- Existierende Tenant-Systemrollen über den IAM-Basisabgleich für das Such-Package aktualisieren. `search.references.read` erlaubt Lesen, `search.references.manage` zusammen mit dem Leserecht erlaubt Bearbeitung und Veröffentlichung.
+- Im regulären Rollout einen Verweis mit eindeutigem Testbegriff als Entwurf speichern, veröffentlichen, seine reguläre Trefferposition prüfen und ihn zurücknehmen. Bei einer unterbrochenen Statusabfrage verwendet der Worker beim nächsten Versuch dieselbe Meilisearch-Aufgabe. Ein endgültig fehlgeschlagener Job ist in den Sucheinstellungen sichtbar. Erneutes Veröffentlichen beziehungsweise erneutes Zurücknehmen startet die Projektion erneut.
+
+Die DB-Migration kann gemeinsam mit dem Release ausgerollt werden. Bei fehlender Indexkonfiguration bleiben Entwürfe bearbeitbar. Bei einer Rücknahme unterbindet die Datenbank den Zugriff sofort. Bei einer Mandantenlöschung entfernt der Betrieb verbliebene Projektionen im separaten Index nach dem Filter `tenant`.

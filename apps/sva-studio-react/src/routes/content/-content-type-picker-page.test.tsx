@@ -13,7 +13,11 @@ vi.mock('../../providers/auth-provider', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
+  Link: ({
+    children,
+    to,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
     <a href={to} {...props}>
       {children}
     </a>
@@ -108,8 +112,14 @@ describe('ContentTypePickerPage', () => {
     render(<ContentTypePickerPage />);
 
     expect(screen.getByRole('heading', { name: 'Inhaltstyp wählen' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Nachrichten' }).getAttribute('href')).toBe('/admin/news/new');
-    expect(screen.getByText('Meldungen, Artikel und redaktionelle Beiträge für die App erstellen und pflegen.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Nachrichten' }).getAttribute('href')).toBe(
+      '/admin/news/new'
+    );
+    expect(
+      screen.getByText(
+        'Meldungen, Artikel und redaktionelle Beiträge für die App erstellen und pflegen.'
+      )
+    ).toBeTruthy();
     expect(screen.queryByText('Erstellungsseite öffnen')).toBeNull();
     expect(screen.queryByText('news.article')).toBeNull();
     expect(screen.queryByText('Events')).toBeNull();
@@ -140,6 +150,9 @@ describe('ContentTypePickerPage', () => {
     expect(screen.getByRole('link', { name: 'Statische Seiten' }).getAttribute('href')).toBe(
       '/admin/static-pages/new'
     );
+    expect(
+      screen.getByText('Statische Seiten im gemeinsamen Inhaltsbereich anlegen und verwalten.')
+    ).toBeTruthy();
   });
 
   it('uses a better fallback description for unknown content types', () => {
@@ -159,8 +172,12 @@ describe('ContentTypePickerPage', () => {
 
     render(<ContentTypePickerPage />);
 
-    expect(screen.getByRole('link', { name: 'Veranstaltungen' }).getAttribute('href')).toBe('/admin/events/new');
-    expect(screen.getByText('Veranstaltungen im gemeinsamen Inhaltsbereich anlegen und verwalten.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Veranstaltungen' }).getAttribute('href')).toBe(
+      '/admin/events/new'
+    );
+    expect(
+      screen.getByText('Veranstaltungen im gemeinsamen Inhaltsbereich anlegen und verwalten.')
+    ).toBeTruthy();
   });
 
   it('renders the survey card with the dedicated survey description and route', () => {
@@ -180,9 +197,13 @@ describe('ContentTypePickerPage', () => {
 
     render(<ContentTypePickerPage />);
 
-    expect(screen.getByRole('link', { name: /Umfragen/i }).getAttribute('href')).toBe('/admin/surveys/new');
+    expect(screen.getByRole('link', { name: /Umfragen/i }).getAttribute('href')).toBe(
+      '/admin/surveys/new'
+    );
     expect(
-      screen.getByText('Umfragen als weiteren Inhaltstyp anlegen, bearbeiten und in der internen Auswertung begleiten.')
+      screen.getByText(
+        'Umfragen als weiteren Inhaltstyp anlegen, bearbeiten und in der internen Auswertung begleiten.'
+      )
     ).toBeTruthy();
   });
 
@@ -205,6 +226,10 @@ describe('ContentTypePickerPage', () => {
     render(<ContentTypePickerPage />);
 
     expect(screen.getByText('Keine anlegbaren Inhaltstypen')).toBeTruthy();
-    expect(screen.getByText('Im aktuellen Kontext steht kein Inhaltstyp mit Erstellungsrecht zur Verfügung.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Im aktuellen Kontext steht kein Inhaltstyp mit Erstellungsrecht zur Verfügung.'
+      )
+    ).toBeTruthy();
   });
 });

@@ -36,6 +36,7 @@ Empfohlene Aufrufe:
 | `system-assurance.agent.md`             | Invarianten, Gegenbeispiele, direkte Evidenz           | risikoreiche Großvorhaben                          |
 | `security-privacy.agent.md`             | Security, Privacy, Secrets, PII                        | Auth, Rollen, Tokens, Daten                        |
 | `studio-test-operator.agent.md`         | End-to-End-Studio-Tests mit Chrome MCP und Grafana MCP | manuelle Smoke-/Regressionstests, Staging-Abnahmen |
+| [Studio Browser User](../../.github/agents/studio-browser-user.agent.md) | Ein Playwright-Kontext je Nutzerprofil | [Orchestrierte Browserabnahme](./inhalte-browserabnahme.md#3-browseraufträge-koordinieren) |
 | `ux-accessibility.agent.md`             | WCAG/BITV, Tastatur, Screenreader                      | UI und Navigation                                  |
 | `i18n-content.agent.md`                 | harte Strings, Key-Konventionen, Textklarheit          | user-facing Texte                                  |
 | `user-journey-usability.agent.md`       | Nutzersicht, Friktion, Flow-Verständlichkeit           | UI-Flows, Formschritte                             |

@@ -65,20 +65,6 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
 
 vi.mock('../src/waste-management.table-frame.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/waste-management.table-frame.js')>()),
-  createPagedItems: ({
-    items,
-    page,
-    pageSize,
-  }: {
-    readonly items: readonly unknown[];
-    readonly page: number;
-    readonly pageSize: number;
-  }) => ({
-    items,
-    safePage: page,
-    pageCount: Math.max(1, Math.ceil(items.length / pageSize)),
-    totalItems: items.length,
-  }),
   usePagedRouteSync: vi.fn(),
   WastePanelTableBottomBar: () => <div data-testid="bottom-bar" />,
 }));

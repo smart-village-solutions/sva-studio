@@ -13,7 +13,9 @@ type WasteViewModel = {
   readonly lastOutcome: 'create-success' | 'update-success' | null;
   readonly overview: { readonly tours: readonly WasteTourRecord[] } | null;
   readonly schedulingOverview: WasteManagementSchedulingOverview | null;
+  readonly schedulingLoadState: 'loading' | 'ready' | 'error';
   readonly tourForm: { readonly id: string };
+  readonly selectedTour: WasteTourRecord | null;
   readonly setDialogOpen: (open: boolean) => void;
   readonly setDialogMode: (mode: 'create' | 'edit') => void;
   readonly resetTourForm: () => void;
@@ -43,51 +45,6 @@ const navigateToToursList = (
   });
 };
 
-export const useWasteToursSuccessRedirect = ({
-  controller,
-  navigate,
-  search,
-}: {
-  readonly controller: WasteViewModel;
-  readonly navigate: ReturnType<typeof useNavigate>;
-  readonly search: WasteManagementSearchParams;
-}) => {
-  const latestSearchRef = useLatestRef(search);
-  const latestControllerRef = useLatestRef({
-    resetTourForm: controller.resetTourForm,
-    setDialogOpen: controller.setDialogOpen,
-    setLastOutcome: controller.setLastOutcome,
-    setSelectedTour: controller.setSelectedTour,
-  });
-  const toursViewSuccess =
-    search.toursView !== 'list' &&
-    (controller.lastOutcome === 'create-success' || controller.lastOutcome === 'update-success');
-
-  useEffect(() => {
-    if (!toursViewSuccess) {
-      return;
-    }
-
-    const latestSearch = latestSearchRef.current;
-    const latestController = latestControllerRef.current;
-
-    latestController.setDialogOpen(false);
-    latestController.resetTourForm();
-    latestController.setSelectedTour(null);
-    latestController.setLastOutcome(null);
-    void navigate({
-      to: '/plugins/waste-management',
-      search: {
-        ...latestSearch,
-        toursView: 'list',
-        tourId: undefined,
-        duplicateFromTourId: undefined,
-      },
-      replace: true,
-    });
-  }, [latestControllerRef, latestSearchRef, navigate, toursViewSuccess]);
-};
-
 export const useWasteToursEditRouteHydration = ({
   controller,
   navigate,
@@ -115,7 +72,7 @@ export const useWasteToursEditRouteHydration = ({
       return;
     }
 
-    if (!controller.overview) {
+    if (!controller.overview || controller.schedulingLoadState === 'loading') {
       return;
     }
 
@@ -144,6 +101,7 @@ export const useWasteToursEditRouteHydration = ({
     controller.setLastOutcome(null);
   }, [
     controller.overview,
+    controller.schedulingLoadState,
     controller.schedulingOverview,
     controller.setLastOutcome,
     latestControllerRef,
@@ -154,7 +112,7 @@ export const useWasteToursEditRouteHydration = ({
   ]);
 };
 
-export const useWasteToursDuplicateRouteHydration = ({
+export const useWasteToursCreateRouteHydration = ({
   controller,
   search,
 }: {
@@ -162,11 +120,16 @@ export const useWasteToursDuplicateRouteHydration = ({
   readonly search: WasteManagementSearchParams;
 }) => {
   const hydratedSourceIdRef = useRef<string | null>(null);
-  const latestControllerRef = useLatestRef({
-    setDialogMode: controller.setDialogMode,
-    setTourForm: controller.setTourForm,
-    setSelectedTour: controller.setSelectedTour,
-  });
+  const latestControllerRef = useLatestRef(controller);
+
+  useEffect(() => {
+    if (search.toursView !== 'create' || search.duplicateFromTourId) return;
+    const latestController = latestControllerRef.current;
+    if (latestController.lastOutcome === 'create-success') return;
+    latestController.setDialogMode('create');
+    latestController.setSelectedTour(null);
+    latestController.resetTourForm();
+  }, [latestControllerRef, search.duplicateFromTourId, search.toursView]);
 
   useEffect(() => {
     if (search.toursView !== 'create' || !search.duplicateFromTourId) {

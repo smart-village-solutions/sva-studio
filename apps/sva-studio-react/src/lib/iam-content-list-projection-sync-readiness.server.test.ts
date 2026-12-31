@@ -67,6 +67,17 @@ describe('isProjectionRefreshDue', () => {
     ).toBe(true);
   });
 
+  it.each(['projection_limit_reached', 'projection_invalid_rows'])(
+    'waits for the freshness interval after %s',
+    (errorCode) => {
+      const state = failedState(errorCode, '2026-09-13T12:14:00.000Z');
+      const options = { force: true, awaitCompletion: false, trigger: 'reconciliation' } as const;
+      expect(isProjectionRefreshDue({ state, options, nowMs })).toBe(false);
+      expect(isProjectionRefreshDue({ state, options, nowMs: Date.parse('2026-09-13T12:19:00.000Z') }))
+        .toBe(true);
+    }
+  );
+
   it('allows an explicit manual refresh before the cooldown expires', () => {
     expect(
       isProjectionRefreshDue({

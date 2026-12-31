@@ -40,6 +40,40 @@ Neue implementierungsnahe Dokumentation wird hier abgelegt. Betriebsanleitungen 
 
 ## Studio-UI und Interaktionsverträge
 
+### Studio-Patterns
+
+Die Patterns beschreiben wiederkehrende Aufgaben und den Ablauf über mehrere Ansichten oder Zustände hinweg. Sie dienen als Gestaltungsleitlinien für Studio und seine Plugins.
+
+Der [Flächenstandard](./studio-uebersichts-und-detailseiten-standard.md#flächen-und-ihre-aufgaben) beschreibt, welche Bereiche Übersichts-, Anlage- und Detailseiten brauchen und welche Aufgaben diese Bereiche übernehmen.
+
+| Aufgabe                                                                           | Pattern                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eine Übersicht oder einen Listenreiter aufbauen                                   | [Seitenkopf und Arbeitsfläche](./studio-uebersichts-und-detailseiten-standard.md#flächen-und-ihre-aufgaben) · [Tabpanel und Aktionsleiste](./studio-list-page-standard.md#tabpanel-als-eigenständiger-arbeitsbereich)                                       |
+| Einen Detailreiter mit Eingaben gestalten                                         | [Detailreiter und fachliche Aktionsflächen](./studio-uebersichts-und-detailseiten-standard.md#detailreiter-tabpanels-und-fachliche-aktionsflächen)                                                                                                          |
+| Einen Datensatz prüfen oder bearbeiten und zur Liste zurückkehren                 | [Vom Datensatz in der Liste zur Detailseite und zurück](./studio-uebersichts-und-detailseiten-standard.md#vom-datensatz-in-der-liste-zur-detailseite-und-zurück)                                                                                            |
+| Eine Bearbeitung abschließen oder den gespeicherten Stand wiederherstellen        | [Änderungen speichern oder verwerfen](./studio-uebersichts-und-detailseiten-standard.md#änderungen-speichern-oder-verwerfen) · [Position der Speicheraktion](./studio-uebersichts-und-detailseiten-standard.md#primäraktion-auf-langen-bearbeitungsflächen) |
+| Einen Inhalt prüfen und für die Ausgabe bereitstellen                             | [Vorschauen, freigeben und veröffentlichen](./studio-uebersichts-und-detailseiten-standard.md#vorschauen-freigeben-und-veröffentlichen)                                                                                                                     |
+| Eine Liste eingrenzen und durch die Ergebnisse blättern                           | [Filtern und suchen](./studio-list-page-standard.md#filter-und-suche) · [Blättern](./studio-list-page-standard.md#pagination)                                                                                                                               |
+| Mehrere Datensätze auswählen und gemeinsam bearbeiten                             | [Mehrere Datensätze bearbeiten](./studio-list-page-standard.md#mehrere-datensätze-bearbeiten)                                                                                                                                                               |
+| Einen gestarteten Vorgang später wiederfinden und mit dem Ergebnis weiterarbeiten | [Einen Vorgang verfolgen und wieder aufnehmen](./action-feedback.md#einen-vorgang-verfolgen-und-wieder-aufnehmen)                                                                                                                                           |
+| Auf Ergebnisse warten oder nach einem Fehler weiterarbeiten                       | [Laden, leere Trefferlisten und Fehler](./studio-list-page-standard.md#laden-leere-trefferlisten-und-fehler) · [Speicherfeedback](./studio-save-feedback.md)                                                                                                |
+
+Die [Figma-Themenübersicht „04 · Muster“](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=119-581) ergänzt die Regeln mit editierbaren Beispielen. Die hier verlinkten Abschnitte halten die Kriterien für die Umsetzung und Abnahme fest.
+
+#### Klickbare Studio-Muster
+
+Im [lokalen Studio](./runtime-profile-betrieb.md) und im gemeinsamen Dev öffnet **Studio-Muster** in der normalen Seitenleiste den Komponentenkatalog (`/ui-patterns`). Im Katalog sind die Beispiele dort nach Themen gruppiert. Die Musterübersicht bietet eine Suche und verweist auf die zuständigen Fachplugins. Ein bestimmter Zustand ist direkt verlinkbar, etwa `/ui-patterns?example=button&state=disabled`. Der Nachrichtenentwurf zeigt Liste, Detailansicht, Speicherfeedback und Rückweg mit synthetischen Beispieldaten.
+
+Der Katalog liegt bei der [Studio-App](../../apps/sva-studio-react/src/components/ui-patterns/catalog.ts). Neue öffentliche UI-Bausteine erhalten dort ein Beispiel oder eine Zuordnung zum Beispiel, in dem sie zusammenspielen. Der vorhandene Vitest-Lauf prüft die Zuordnung gegen die öffentlichen Laufzeitexports. Varianten werden über die gemeinsamen Komponenten und deren Props gezeigt. Figma-Verweise ergänzen das laufende Beispiel.
+
+Die **Plugin-Inventur** auf der Musterübersicht verlinkt Vorschläge für gemeinsame Muster mit ihrer Implementierung in den Plugins und verweist auf bereits klickbare Beispiele. Das linkbare Beispiel `/ui-patterns?example=repeatable-fields` zeigt, wie Linkzeilen hinzugefügt, verschoben und entfernt werden.
+
+Die Rollenverwaltung zeigt dieselben Bausteine im Fachkontext. Die [Rollenliste](../../apps/sva-studio-react/src/routes/admin/roles/-roles-page.tsx) verwendet `StudioListPageTemplate` und `StudioDataTable`. Die [Rollendetailseite](../../apps/sva-studio-react/src/routes/admin/roles/-role-detail-page.tsx) verwendet `StudioDetailPageTemplate`, `StudioSaveButton` und `StudioPersistentFormError`.
+
+Ein Beispiel für einen aufgabenbezogenen Pattern-Katalog sind die [Carbon Design System Patterns](https://www.carbondesignsystem.com/building-blocks/core/patterns/overview).
+
+### Standards und weitere Referenzen
+
 - [Briefing zur Vervollständigung des Figma-Designsystems](./designsystem-figma-briefing.md)
 - [Entwicklungsbriefing: Statushinweise im Abfallkalender (L19)](./abfallkalender-status-entwicklungsbriefing.md)
 - [SSF-Administration: Navigation, Seiten und Speicherung](./ssf-v2-inhaltsverwaltung-ui.md)
@@ -48,6 +82,7 @@ Neue implementierungsnahe Dokumentation wird hier abgelegt. Betriebsanleitungen 
 - [Studio-Form-Migrationsinventur](./studio-form-migrationsinventur.md)
 - [Studio-Foundations-Governance](./studio-foundations-governance.md)
 - [Browser-Testgrundlage für Studio-Instanzen](./studio-instanz-browser-testgrundlage.md)
+- [Browserabnahme für Inhalte – Testkonten, Rollen und Agentenaufträge](./inhalte-browserabnahme.md)
 - [Standard für Studio-Listen](./studio-list-page-standard.md)
 - [Inventar der Speicheraktionen](./studio-save-action-inventory.md)
 - [Feedback für Studio-Speicheraktionen](./studio-save-feedback.md)

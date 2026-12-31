@@ -1,3 +1,5 @@
+import { channel } from 'node:diagnostics_channel';
+
 import {
   prepareInstanceSsfLoginClients,
   readInstanceSsfLoginClientsReady,
@@ -15,8 +17,22 @@ import {
   readReadySsfAuthorizationRevision,
   resolveSsfDatabasePool,
   resolveSsfRootDatabasePool,
+  SSF_DATABASE_IDLE_CLIENT_ERROR_CHANNEL,
 } from '@sva/plugin-ssf/runtime';
 import { SSF_LOGIN_CLIENT_ID } from '@sva/plugin-ssf/provisioning';
+import type { ServerRuntimeLogger } from '@sva/server-runtime';
+
+let databaseLogger: Promise<ServerRuntimeLogger> | undefined;
+channel(SSF_DATABASE_IDLE_CLIENT_ERROR_CHANNEL).subscribe((pool) => {
+  databaseLogger ??= import('@sva/server-runtime').then(({ createSdkLogger }) =>
+    createSdkLogger({ component: 'ssf-database' })
+  );
+  void databaseLogger
+    .then((logger) => logger.warn('ssf_database_idle_client_error', { pool }))
+    .catch(() => {
+      databaseLogger = undefined;
+    });
+});
 
 /** Constant-cost readiness for request paths; full subject read-back stays in reconciliation. */
 export const readStudioSsfLoginBaselineReadiness = async (

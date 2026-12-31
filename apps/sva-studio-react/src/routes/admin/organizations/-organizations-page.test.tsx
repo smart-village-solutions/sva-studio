@@ -109,7 +109,7 @@ describe('OrganizationsPage', () => {
     expect(screen.getByRole('link', { name: 'Organisation anlegen' }).getAttribute('href')).toBe(
       '/admin/organizations/new'
     );
-    expect(screen.getAllByRole('link', { name: 'Bearbeiten' })[0]!.getAttribute('href')).toBe(
+    expect(screen.getAllByRole('link', { name: 'Landkreis Alpha' })[0]!.getAttribute('href')).toBe(
       '/admin/organizations/$organizationId?tab=organization'
     );
     expect(

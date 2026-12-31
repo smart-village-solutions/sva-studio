@@ -80,15 +80,13 @@ export function PublicWasteListPanel(
         headingIdPrefix: 'upcoming-month',
       })}
       {pastEntries.length > 0 ? (
-        <section className="pickup-past-group" aria-labelledby="past-pickups-heading">
-          <h3 id="past-pickups-heading" className="pickup-month-title">
-            Vergangene Termine
-          </h3>
+        <details className="pickup-past-group">
+          <summary className="pickup-past-summary">Vergangene Termine</summary>
           {renderListMonthGroups({
             entries: pastEntries,
             headingIdPrefix: 'past-month',
           })}
-        </section>
+        </details>
       ) : null}
     </div>
   );

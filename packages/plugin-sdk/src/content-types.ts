@@ -40,8 +40,10 @@ export type StudioContentTypeDefinition = {
   readonly description?: string;
   readonly icon?: string;
   readonly requiredReadAction: string;
-  readonly requiredCreateAction: string;
-  readonly createPath: string;
+  readonly requiredCreateAction?: string;
+  readonly requiredUpdateAction?: string;
+  readonly requiredDeleteAction?: string;
+  readonly createPath?: string;
   readonly detailPath: string;
 };
 
@@ -108,6 +110,8 @@ const studioContentTypeDefinitionAllowedKeys = new Set([
   'icon',
   'requiredReadAction',
   'requiredCreateAction',
+  'requiredUpdateAction',
+  'requiredDeleteAction',
   'createPath',
   'detailPath',
 ] as const);
@@ -118,8 +122,10 @@ const normalizeStudioContentTypeDefinition = (
   description: definition.description?.trim() || undefined,
   icon: definition.icon?.trim() || undefined,
   requiredReadAction: normalizePluginIdentifier(definition.requiredReadAction),
-  requiredCreateAction: normalizePluginIdentifier(definition.requiredCreateAction),
-  createPath: definition.createPath.trim(),
+  requiredCreateAction: definition.requiredCreateAction?.trim(),
+  requiredUpdateAction: definition.requiredUpdateAction?.trim(),
+  requiredDeleteAction: definition.requiredDeleteAction?.trim(),
+  createPath: definition.createPath?.trim(),
   detailPath: definition.detailPath.trim(),
 });
 
@@ -175,23 +181,17 @@ const validateStudioContentTypeDefinition = (
     `${normalizePluginIdentifier(contentType)}.studioContentType`
   );
 
-  if (
-    studioContentType.requiredReadAction.length === 0 ||
-    studioContentType.requiredCreateAction.length === 0
-  ) {
+  const { requiredReadAction, requiredCreateAction, createPath, detailPath } = studioContentType;
+  if (!requiredReadAction || requiredCreateAction === '') {
     throw new Error(`invalid_studio_content_type_action:${contentType}`);
   }
   if (
-    studioContentType.createPath.startsWith('/') === false ||
-    studioContentType.createPath.length === 0
+    (requiredCreateAction === undefined) !== (createPath === undefined) ||
+    createPath?.startsWith('/') === false
   ) {
     throw new Error(`invalid_studio_content_type_create_path:${contentType}`);
   }
-  if (
-    studioContentType.detailPath.startsWith('/') === false ||
-    studioContentType.detailPath.length === 0 ||
-    studioContentType.detailPath.includes('$id') === false
-  ) {
+  if (!detailPath.startsWith('/') || !detailPath.includes('$id')) {
     throw new Error(`invalid_studio_content_type_detail_path:${contentType}`);
   }
 };

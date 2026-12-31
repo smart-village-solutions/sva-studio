@@ -25,9 +25,11 @@ describe('Mainserver projection content types', () => {
     ]);
     expect(contentTypesWhere(isSvaMainserverOwnershipContentType)).toEqual([
       'cockpit-cards.cockpit-card',
+      'construction-sites.construction-site',
       'events.event-record',
       'faq.faq',
       'generic-items.generic-item',
+      'jobs.job',
       'news.article',
       'poi.point-of-interest',
       'projects.project',

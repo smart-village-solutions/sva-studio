@@ -1,3 +1,4 @@
+import type { WasteHazardousImportOptions, WasteHazardousImportPreview } from '@sva/waste-management-contracts';
 import type {
   ExternalInterfaceConnectionCheckRecord,
   ExternalInterfaceRecord,
@@ -212,5 +213,6 @@ export type WasteManagementHandlerHostDeps = WasteCityHandlerDeps &
       >;
       readonly blobRef: string;
       readonly delimiterOverride?: WasteManagementCsvDelimiter;
-    }) => Promise<WasteLocationTourPickupDateImportPreview>;
+      readonly hazardous?: WasteHazardousImportOptions;
+    }) => Promise<WasteLocationTourPickupDateImportPreview | WasteHazardousImportPreview>;
   };

@@ -1,4 +1,7 @@
-export { wasteCollectionLocationSortModes } from './waste-management/collection-location-list.js';
+export {
+  wasteCollectionLocationSortModes,
+  wastePageSizes,
+} from './waste-management/collection-location-list.js';
 export * from './export-profile-definitions.js';
 export * from './import-profile-definitions.js';
 export * from './job-definitions.js';
@@ -245,3 +248,11 @@ export type { WasteHolidayApiEntry } from './waste-management-holiday-sync.js';
 export * from './waste-management-email-monitoring.js';
 export type * from './waste-management/fraction-deletion.js';
 export type * from './waste-management/master-data-tour-merge.js';
+
+export {
+  parseWasteHazardousImport,
+  type WasteHazardousImportLocation,
+  type WasteHazardousImportOptions,
+  type WasteHazardousImportPreview,
+  type WasteHazardousImportRow,
+} from './waste-management-hazardous-import.js';

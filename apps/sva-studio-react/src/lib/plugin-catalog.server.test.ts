@@ -69,7 +69,12 @@ describe('server plugin catalog', () => {
     expect(plugin?.adminResources).toEqual([
       expect.objectContaining({
         basePath: 'static-pages',
-        capabilities: { list: { dedicatedRoute: true } },
+        capabilities: {
+          list: {
+            dedicatedRoute: true,
+            pagination: { defaultPageSize: 25, pageSizeOptions: [10, 25, 50] },
+          },
+        },
         accessRequirements: expect.objectContaining({
           create: {
             kind: 'tenant',
@@ -106,7 +111,34 @@ describe('server plugin catalog', () => {
     expect(registry.pluginServerHandlerRegistry.get('search.query')?.path).toBe(
       '/api/v1/plugins/search/query'
     );
+    expect(registry.pluginServerHandlerRegistry.get('search.availability')).toMatchObject({
+      path: '/api/v1/plugins/search/availability',
+      actionId: 'search.read',
+      accessRequirement: { kind: 'tenant', moduleId: 'search' },
+    });
     expect(registry.pluginTenantLifecycleRegistry.has('app-translations')).toBe(true);
+    // Rights-only plugin: its descriptor must load so the module and its IAM contract exist.
+    expect(registry.pluginRegistry.get('weather')?.routes).toEqual([]);
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'weather')?.permissionIds
+    ).toEqual(['weather.appConfiguration.read', 'weather.appConfiguration.update']);
+    expect(registry.pluginRegistry.get('app-general')?.routes).toEqual([]);
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'app-general')
+        ?.permissionIds
+    ).toEqual(['app-general.appConfiguration.read', 'app-general.appConfiguration.update']);
+    // Places (#2190): the poi IAM contract carries its content rights and the app settings rights,
+    // so the additive permission sync (ADR-049) seeds both without touching existing roles.
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'poi')?.permissionIds
+    ).toEqual(
+      expect.arrayContaining([
+        'poi.read',
+        'poi.update',
+        'poi.appConfiguration.read',
+        'poi.appConfiguration.update',
+      ])
+    );
     expect(registry.pluginRegistry.get('app-translations')?.routes[0]?.path).toBe(
       '/plugins/app-translations'
     );
@@ -129,4 +161,43 @@ describe('server plugin catalog', () => {
       )
     ).toBe(true);
   });
+});
+
+it('derives assignment scopes from every registered content type and its declared operations', async () => {
+  const { configureContentTypeAuthorization, resolvePermissionRuntimeScope } =
+    await import('@sva/auth-runtime/server');
+  const { studioContentTypes, pluginRegistry } = studioServerPluginCatalogReport.snapshot.registry;
+  expect(studioContentTypes.length).toBeGreaterThan(0);
+  configureContentTypeAuthorization([], studioContentTypes);
+  for (const type of studioContentTypes) {
+    const namespace = type.contentType.split('.')[0]!;
+    const permissions = pluginRegistry.get(namespace)?.permissions?.map(({ id }) => id) ?? [];
+    if (type.requiredCreateAction) {
+      expect(permissions).toContain(type.requiredCreateAction);
+      expect(resolvePermissionRuntimeScope({ permissionKey: type.requiredCreateAction })).toBe(
+        'instance'
+      );
+    }
+    const siblingTypes = studioContentTypes.filter((other) =>
+      other.contentType.startsWith(namespace + '.')
+    );
+    if (siblingTypes.length === 1) {
+      for (const [operation, key] of [
+        ['update', type.requiredUpdateAction],
+        ['delete', type.requiredDeleteAction],
+      ] as const) {
+        if (permissions.includes(namespace + '.' + operation))
+          expect(key).toBe(namespace + '.' + operation);
+      }
+    }
+    for (const action of [
+      type.requiredReadAction,
+      type.requiredUpdateAction,
+      type.requiredDeleteAction,
+    ]) {
+      if (!action) continue;
+      expect(permissions).toContain(action);
+      expect(resolvePermissionRuntimeScope({ permissionKey: action }), action).toBe('record');
+    }
+  }
 });

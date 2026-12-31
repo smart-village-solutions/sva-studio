@@ -12,9 +12,19 @@ const contribution = createStandardContentPluginContribution({
   listBindingKey: 'staticPagesList',
   detailBindingKey: 'staticPagesDetail',
   editorBindingKey: 'staticPagesCreate',
+  hostContentList: {
+    usePluginListView: true,
+    dataSource: 'host-projection',
+    searchParams: [{ param: 'version', values: ['standard', 'versioned'] }],
+  },
 });
 
 const createActions = ['static-pages.read', 'static-pages.create'] as const;
+
+export const staticPagesPagination = {
+  defaultPageSize: 25,
+  pageSizeOptions: [10, 25, 50],
+} as const;
 
 export const pluginStaticPages = createStandardContentPluginDefinition({
   pluginId: 'static-pages',
@@ -24,7 +34,7 @@ export const pluginStaticPages = createStandardContentPluginDefinition({
     // Keep the variant table for direct links and navigation from the editor.
     adminResources: contribution.adminResources.map((resource) => ({
       ...resource,
-      capabilities: { list: { dedicatedRoute: true } },
+      capabilities: { list: { dedicatedRoute: true, pagination: staticPagesPagination } },
       permissions: { ...resource.permissions, create: createActions },
       accessRequirements: {
         ...resource.accessRequirements,

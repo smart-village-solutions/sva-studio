@@ -142,7 +142,7 @@ export const LocationTableActions = ({
         variant="secondary"
         className="h-11 rounded-md border-border/70 px-3"
         disabled={selectedCollectionLocationsCount === 0}
-        onClick={onOpenBulkAssignments}
+        onClick={() => onOpenBulkAssignments()}
       >
         <IconRoute aria-hidden="true" className="h-4 w-4" />
         {pt('masterData.collectionLocations.bulk.actions.openAssign', {

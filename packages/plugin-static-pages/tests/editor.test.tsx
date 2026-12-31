@@ -1,3 +1,4 @@
+import type { HostContentListViewData } from '@sva/plugin-sdk';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -10,7 +11,6 @@ const fixture = vi.hoisted(() => {
     version: '5.10',
     content: '<p>Teilnehmen</p>',
     fingerprint: 'fingerprint',
-    canEditHtml: true,
     canUpdate: true,
     canCopy: true,
     canTransfer: true,
@@ -33,10 +33,11 @@ const fixture = vi.hoisted(() => {
     refetch: vi.fn(),
     queryState: 'ready',
     queryError: false,
+    pathname: '/admin/static-pages',
     locationState: {} as Record<string, unknown>,
     canCreate: false,
     canRead: false,
-    search: {} as { sourceId?: string },
+    search: {} as Record<string, unknown>,
   };
 });
 
@@ -46,20 +47,52 @@ vi.mock('@tanstack/react-router', () => ({
     to,
     params,
     search,
+    state,
     ...props
-  }: ComponentProps<'a'> & { to: string; params?: { id: string }; search?: unknown }) => (
-    <a
-      {...props}
-      href={to.replace('$id', params?.id ?? '') + (search ? '?' + new URLSearchParams(search) : '')}
-    >
-      {children}
-    </a>
-  ),
-  useLocation: ({
-    select,
-  }: {
-    select: (location: { state: Record<string, unknown> }) => unknown;
-  }) => select({ state: fixture.locationState }),
+  }: ComponentProps<'a'> & {
+    to: string;
+    params?: { id: string };
+    search?: unknown;
+    state?: unknown;
+  }) => {
+    const values =
+      search === true
+        ? fixture.search
+        : typeof search === 'function'
+          ? search(fixture.search)
+          : search;
+    const paramsString = new URLSearchParams();
+    for (const [key, value] of Object.entries(values ?? {})) {
+      if (value !== undefined) paramsString.set(key, String(value));
+    }
+    const query = paramsString.toString();
+    return (
+      <a
+        {...props}
+        href={to.replace('$id', params?.id ?? '') + (query ? '?' + query : '')}
+        onClick={(event) => {
+          event.preventDefault();
+          if (typeof state === 'function') fixture.locationState = state(fixture.locationState);
+        }}
+      >
+        {children}
+      </a>
+    );
+  },
+  useLocation: (options?: {
+    select: (location: {
+      pathname: string;
+      state: Record<string, unknown>;
+      search: Record<string, unknown>;
+    }) => unknown;
+  }) => {
+    const location = {
+      pathname: fixture.pathname,
+      state: fixture.locationState,
+      search: fixture.search,
+    };
+    return options ? options.select(location) : location;
+  },
   useNavigate: () => fixture.navigate,
   useParams: () => ({ id: '12' }),
   useSearch: () => fixture.search,
@@ -140,10 +173,10 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
     </div>
   ),
   useStudioTableInvalidation: () => vi.fn(),
-  useStudioTableQuery: (key: string[]) => ({
+  useStudioTableQuery: () => ({
     state: fixture.queryState,
     error: fixture.queryError,
-    data: key.length === 1 ? fixture.detail.variants : fixture.detail,
+    data: fixture.detail,
     refetch: fixture.refetch,
   }),
 }));
@@ -151,20 +184,54 @@ vi.mock('@sva/studio-ui-react', async (importOriginal) => ({
 import { StaticPagesCreate, StaticPagesDetail } from '../src/editor.js';
 import { StaticPagesList } from '../src/pages.js';
 
+const listData = (
+  rows: readonly (typeof fixture.detail.variants)[number][] = fixture.detail.variants,
+  pagination = { page: 1, pageSize: 10, total: rows.length }
+): HostContentListViewData => ({
+  items:
+    fixture.queryState === 'ready'
+      ? rows.map((row) => ({
+          id: row.id,
+          instanceId: 'stadt-a',
+          contentType: 'static-pages.page',
+          title: row.name,
+          ownerDisplayName: row.ownerDisplayName,
+          authorDisplayMode: 'user',
+          author: 'Alice',
+          createdAt: row.createdAt,
+          createdBy: 'alice',
+          updatedAt: row.updatedAt,
+          updatedBy: 'alice',
+          payload: {
+            staticPageVariant: { name: row.name, version: row.version, latest: row.id === '12' },
+          },
+          status: 'published',
+          validationState: 'valid',
+          historyRef: '',
+        }))
+      : [],
+  pagination,
+  isLoading: fixture.queryState === 'loading',
+  isTotalFinal: fixture.queryState === 'ready',
+  error: fixture.queryError ? 'static-pages.error' : undefined,
+  retry: fixture.refetch,
+});
+
 afterEach(() => {
   cleanup();
   fixture.navigate.mockClear();
   fixture.refetch.mockClear();
   fixture.queryState = 'ready';
   fixture.queryError = false;
+  fixture.pathname = '/admin/static-pages';
   fixture.locationState = {};
   fixture.canCreate = false;
   fixture.canRead = false;
-  fixture.detail.canEditHtml = true;
   fixture.detail.variants[1].canDelete = true;
   fixture.detail.canCopy = true;
   fixture.detail.historyId = 'core-ref';
   fixture.search = {};
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -183,6 +250,27 @@ describe('static page detail editor', () => {
     expect(screen.getByText('Alice')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'static-pages.tab.history' }));
     expect(screen.getByText('history-host')).toBeTruthy();
+  });
+
+  it('discards the draft in place only after confirmation and restores focus', async () => {
+    render(<StaticPagesDetail />);
+    const editor = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'editor' });
+    fireEvent.change(editor(), { target: { value: 'Entwurf' } });
+    fireEvent.click(getButton('static-pages.actions.cancel'));
+    fireEvent.click(getButton('static-pages.discard.continue'));
+    expect(editor().value).toBe('Entwurf');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(getButton('static-pages.actions.cancel'))
+    );
+    fireEvent.click(getButton('static-pages.actions.cancel'));
+    fireEvent.click(getButton('static-pages.discard.confirm'));
+    expect(editor().value).toBe(fixture.detail.content);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('link', { name: 'static-pages.actions.back' })
+      )
+    );
+    expect(fixture.navigate).not.toHaveBeenCalled();
   });
 
   it('keeps unsaved text until the editor explicitly confirms a variant switch', () => {
@@ -207,7 +295,7 @@ describe('static page detail editor', () => {
 
 describe('static page overview and creation', () => {
   it('links each row to its own variant and marks the latest', () => {
-    render(<StaticPagesList />);
+    render(<StaticPagesList contentList={listData()} />);
     const old = screen.getAllByRole('row').find((row) => row.textContent?.includes('5.2'));
     const latest = screen.getAllByRole('row').find((row) => row.textContent?.includes('5.10'));
     if (!old || !latest) throw new Error('Expected both variants');
@@ -258,9 +346,7 @@ describe('static page overview and creation', () => {
     const field = screen.getByRole('textbox', { name: 'static-pages.fields.name' });
     fireEvent.change(field, { target: { value: 'neue-seite' } });
     expect(register.mock.lastCall?.[0]()).toBe(true);
-    const [, lowerAction] = screen.getAllByRole('button', { name: 'static-pages.actions.publish' });
-    if (!lowerAction) throw new Error('Expected the lower form action');
-    fireEvent.click(lowerAction);
+    fireEvent.click(screen.getByRole('button', { name: 'static-pages.actions.publish' }));
     await waitFor(() =>
       expect(fixture.navigate).toHaveBeenCalledWith(
         expect.objectContaining({ params: { id: '13' } })
@@ -268,6 +354,29 @@ describe('static page overview and creation', () => {
     );
     expect(register.mock.lastCall?.[0]()).toBe(false);
   });
+});
+
+it('retains conflict recovery on discard and loads the current content without a new draft', async () => {
+  const latest = { ...fixture.detail, content: '<p>Aktueller Stand</p>', fingerprint: 'latest' };
+  const fetchPage = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: { status: 'conflict' } }))
+    .mockResolvedValueOnce(Response.json({ data: latest }));
+  vi.stubGlobal('fetch', fetchPage);
+  render(<StaticPagesDetail />);
+  const editor = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'editor' });
+  fireEvent.change(editor(), { target: { value: 'Entwurf' } });
+  fireEvent.click(getButton('static-pages.actions.update'));
+  expect(await screen.findByText('static-pages.outcome.conflict')).toBeTruthy();
+
+  fireEvent.click(getButton('static-pages.actions.cancel'));
+  fireEvent.click(getButton('static-pages.discard.confirm'));
+  expect(editor().value).toBe(fixture.detail.content);
+  expect(screen.getByText('static-pages.outcome.conflict')).toBeTruthy();
+  fireEvent.click(getButton('static-pages.actions.refresh'));
+  await waitFor(() => expect(editor().value).toBe(latest.content));
+  expect(screen.queryByRole('button', { name: 'static-pages.actions.cancel' })).toBeNull();
+  expect(fetchPage).toHaveBeenCalledTimes(2);
 });
 
 it('offers a persistent readback action when an update has an unconfirmed outcome', async () => {
@@ -285,11 +394,30 @@ it('offers a persistent readback action when an update has an unconfirmed outcom
   expect(within(result).getByText('static-pages.outcome.unconfirmed')).toBeTruthy();
   fireEvent.click(within(result).getByRole('button', { name: 'static-pages.actions.refresh' }));
   expect(await screen.findByText('static-pages.outcome.reloaded')).toBeTruthy();
+  fireEvent.click(screen.getByText('static-pages.outcome.current'));
+  const publishedSource = screen.getByRole('textbox', { name: 'static-pages.fields.htmlSource' });
+  expect(publishedSource).toHaveProperty('readOnly', true);
+  expect(publishedSource).toHaveProperty('value', fixture.detail.content);
   expect(fetchPage).toHaveBeenCalledTimes(2);
   expect(fetchPage.mock.calls[1]?.[1].method).toBeUndefined();
   expect((screen.getByRole('textbox', { name: 'editor' }) as HTMLTextAreaElement).value).toBe(
     'Entwurf'
   );
+});
+
+it('preserves the source draft when publishing unsupported HTML is rejected', async () => {
+  const fetchPage = vi.fn().mockResolvedValue(Response.json({ data: { status: 'unsupported' } }));
+  vi.stubGlobal('fetch', fetchPage);
+  render(<StaticPagesDetail />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'editor' });
+  const draft = '<p>Entwurf</p><table><tr><td>Text</td></tr></table>';
+  fireEvent.change(editor, { target: { value: draft } });
+  fireEvent.click(getButton('static-pages.actions.update'));
+
+  expect(await screen.findByText('static-pages.outcome.unsupported')).toBeTruthy();
+  expect(editor.value).toBe(draft);
+  expect(getButton('static-pages.actions.update')).toHaveProperty('disabled', false);
+  expect(fetchPage).toHaveBeenCalledTimes(1);
 });
 
 const getButton = (key: string) => screen.getAllByRole('button', { name: key })[0];
@@ -377,46 +505,131 @@ it('normalizes and validates a new key and verifies an uncertain creation withou
   expect(fetchPage.mock.calls.map((call) => call[1].method)).toEqual(['POST', undefined]);
 });
 
-it('removes stale preview content after the editor changes and reports a failed preview', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ data: { content: '<p>Vorschau</p>' } }))
-      .mockRejectedValueOnce(new Error('timeout'))
-  );
-  render(<StaticPagesDetail />);
-  fireEvent.click(getButton('static-pages.preview'));
-  await waitFor(() =>
-    expect(screen.getByTitle('static-pages.preview').getAttribute('srcdoc')).toBe('<p>Vorschau</p>')
-  );
-  fireEvent.change(screen.getByRole('textbox', { name: 'editor' }), { target: { value: 'Neu' } });
-  expect(screen.queryByTitle('static-pages.preview')).toBeNull();
-  fireEvent.click(getButton('static-pages.preview'));
-  expect(await screen.findByText('static-pages.error')).toBeTruthy();
-});
-
-it('shows unsupported content without an editable control and displays empty history', () => {
-  fixture.detail.canEditHtml = false;
+it('keeps the editor available for a variant that cannot be copied and displays empty history', () => {
   fixture.detail.canCopy = false;
   fixture.detail.historyId = null;
   render(<StaticPagesDetail />);
-  expect(screen.queryByRole('textbox', { name: 'editor' })).toBeNull();
-  expect(screen.getByText('static-pages.outcome.unsupported')).toBeTruthy();
+  expect(screen.getByRole('textbox', { name: 'editor' })).toHaveProperty(
+    'value',
+    fixture.detail.content
+  );
   fireEvent.click(getButton('static-pages.tab.history'));
   expect(screen.getByText('static-pages.emptyHistory')).toBeTruthy();
 });
 
-it('filters the overview by key and version type', () => {
-  render(<StaticPagesList />);
+it('keeps filters in the list URL and passes the current context to detail links', () => {
+  const view = render(<StaticPagesList contentList={listData()} />);
   fireEvent.change(screen.getByRole('textbox', { name: 'static-pages.fields.search' }), {
     target: { value: 'MitM' },
   });
+  const firstSearch = fixture.navigate.mock.lastCall?.[0].search;
+  expect(firstSearch).toMatchObject({ q: 'MitM' });
+  fixture.search = firstSearch;
+  view.rerender(<StaticPagesList contentList={listData()} />);
   expect(screen.getAllByRole('row')).toHaveLength(3);
+  expect(screen.getAllByRole('link', { name: 'mitmachen' })[0]?.getAttribute('href')).toContain(
+    '?q=MitM'
+  );
+
   fireEvent.change(screen.getByRole('combobox', { name: 'static-pages.fields.filter' }), {
     target: { value: 'standard' },
   });
-  expect(screen.getByText('static-pages.empty')).toBeTruthy();
+  const secondSearch = fixture.navigate.mock.lastCall?.[0].search;
+  expect(secondSearch).toMatchObject({ q: 'MitM', version: 'standard' });
+  fixture.search = secondSearch;
+  view.rerender(<StaticPagesList contentList={listData([])} />);
+  expect(screen.getByText('static-pages.list.noMatches')).toBeTruthy();
+});
+
+it('renders the host page and opens the next page through the URL', () => {
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    ...fixture.detail,
+    id: String(index + 1),
+    name: `Seite ${index + 1}`,
+    canDelete: true,
+  }));
+  const secondPage = listData(rows.slice(10), { page: 2, pageSize: 10, total: 11 });
+  fixture.search = { page: 99, pageSize: 10 };
+  const view = render(
+    <StaticPagesList contentList={listData([], { page: 99, pageSize: 10, total: 11 })} />
+  );
+  const stalePageSearch = fixture.navigate.mock.lastCall?.[0].search;
+  expect(stalePageSearch(fixture.search)).toEqual({ page: 2, pageSize: 10 });
+  fixture.search = { page: 2, pageSize: 10 };
+  view.rerender(<StaticPagesList contentList={secondPage} />);
+  expect(screen.getAllByRole('row')).toHaveLength(2);
+  expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
+  expect(getButton('static-pages.list.next')).toHaveProperty('disabled', true);
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'static-pages.list.pageSize' }), {
+    target: { value: '25' },
+  });
+  expect(fixture.navigate.mock.lastCall?.[0].search).toMatchObject({
+    pageSize: 25,
+    page: undefined,
+  });
+
+  fixture.search = { page: 1, pageSize: 10 };
+  view.rerender(
+    <StaticPagesList
+      contentList={listData(rows.slice(0, 10), { page: 1, pageSize: 10, total: 11 })}
+    />
+  );
+  expect(within(screen.getByRole('table')).queryByRole('link', { name: 'Seite 11' })).toBeNull();
+  fireEvent.click(getButton('static-pages.list.next'));
+  expect(fixture.navigate.mock.lastCall?.[0].search).toMatchObject({ pageSize: 10, page: 2 });
+  fixture.search = fixture.navigate.mock.lastCall?.[0].search;
+  view.rerender(<StaticPagesList contentList={secondPage} />);
+  expect(within(screen.getByRole('table')).getByRole('link', { name: 'Seite 11' })).toBeTruthy();
+});
+
+it.each(['/admin/content', '/admin/static-pages'])('keeps the variant origin for %s', (pathname) => {
+  fixture.pathname = pathname;
+  fixture.search = { q: 'mit', pageSize: 10, ...(pathname === '/admin/content' ? { type: 'static-pages.page' } : {}) };
+  fixture.locationState = { contentListReturn: { rowId: 'stale', search: {} } };
+  render(<StaticPagesList contentList={listData()} />);
+  const [link] = screen.getAllByRole('link', { name: 'mitmachen' });
+  if (!link) throw new Error('Missing variant link');
+  fireEvent.click(link);
+  expect(fixture.locationState.staticPagesReturnFocus).toBe('11');
+  expect(fixture.locationState.contentListReturn).toEqual(
+    pathname === '/admin/content' ? { rowId: '11', search: fixture.search } : undefined
+  );
+});
+
+it('returns from a static page to the originating content list with its search parameters', () => {
+  fixture.locationState = {
+    contentListReturn: {
+      rowId: '12',
+      search: { type: 'static-pages.page', page: 2, pageSize: 50, sortDirection: 'desc' },
+    },
+  };
+  render(<StaticPagesDetail />);
+
+  const back = screen.getByRole<HTMLAnchorElement>('link', { name: 'static-pages.actions.back' });
+  const destination = new URL(back.href);
+  expect(destination.pathname).toBe('/admin/content');
+  expect(Object.fromEntries(destination.searchParams)).toEqual({
+    type: 'static-pages.page',
+    page: '2',
+    pageSize: '50',
+    sortDirection: 'desc',
+  });
+});
+
+it('returns focus to the visible matching variant link when returning to the list', async () => {
+  fixture.locationState = { staticPagesReturnFocus: '11' };
+  const rect = new DOMRect();
+  vi.spyOn(HTMLAnchorElement.prototype, 'getClientRects').mockReturnValue(
+    Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) })
+  );
+  render(<main id="main-content" tabIndex={-1}><StaticPagesList contentList={listData()} /></main>);
+  screen.getByRole('main').focus();
+  const link = screen
+    .getAllByRole('link', { name: 'mitmachen' })
+    .find((row) => row.getAttribute('href') === '/admin/static-pages/11');
+  expect(link).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(link));
 });
 
 it('shows the fallback before deleting the active variant', async () => {
@@ -477,17 +690,17 @@ it('loads transfer candidates and refreshes the group after a confirmed transfer
 it('displays the overview loading and retry states and only offers creation when granted', () => {
   fixture.canCreate = true;
   fixture.queryState = 'loading';
-  const view = render(<StaticPagesList />);
+  const view = render(<StaticPagesList contentList={listData()} />);
   expect(screen.getByText('static-pages.loading')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'static-pages.actions.create' })).toBeNull();
   fixture.canRead = true;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={listData()} />);
   expect(
     screen.getByRole('link', { name: 'static-pages.actions.create' }).getAttribute('href')
   ).toBe('/admin/static-pages/new');
   fixture.queryState = 'error';
   fixture.queryError = true;
-  view.rerender(<StaticPagesList />);
+  view.rerender(<StaticPagesList contentList={listData()} />);
   expect(screen.getByText('static-pages.error')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
   expect(fixture.refetch).toHaveBeenCalledOnce();
@@ -562,6 +775,6 @@ it('leaves untouched drafts out of the way when switching variants', () => {
 
 it('shows a pending Studio follow-up after returning to the list', () => {
   fixture.locationState = { staticPageReconciliation: true };
-  render(<StaticPagesList />);
+  render(<StaticPagesList contentList={listData()} />);
   expect(screen.getByText('static-pages.outcome.reconciliation')).toBeTruthy();
 });

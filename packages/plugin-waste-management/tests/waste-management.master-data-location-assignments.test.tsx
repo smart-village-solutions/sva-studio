@@ -9,6 +9,7 @@ const formatTourRecurrenceMock = vi.hoisted(() => vi.fn(() => 'weekly'));
 
 import { WasteManagementApiError } from '../src/waste-management.api.js';
 import { LocationAssignmentsSection } from '../src/waste-management.master-data-location-assignments.js';
+import { LocationFormAssignments } from '../src/waste-management.master-data-location-form.parts.js';
 
 vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/plugin-sdk')>()),
@@ -118,6 +119,53 @@ describe('LocationAssignmentsSection', () => {
     vi.useRealTimers();
   });
 
+  it('uses the existing editor and readback for tours matching the coverage finding', async () => {
+    const candidates = [
+      { ...tours[0], status: 'published', wasteFractionIds: ['rest'], endDate: '2026-12-31' },
+      { ...tours[1], status: 'published', wasteFractionIds: ['rest'], firstDate: '2027-01-01' },
+      { id: 'draft', name: 'Entwurf', status: 'draft', wasteFractionIds: ['rest'] },
+      { id: 'other', name: 'Papier', status: 'published', wasteFractionIds: ['paper'] },
+    ] as readonly WasteTourRecord[];
+    const readback = vi.fn(async () => linkRecords([existing, added]));
+    render(
+      <LocationFormAssignments
+        locationId={existing.locationId}
+        tours={candidates}
+        fractions={[]}
+        links={linkRecords([existing])}
+        onReload={readback}
+        coverageAssignment={{
+          fractionId: 'rest',
+          includeDrafts: false,
+          issues: [
+            {
+              kind: 'incomplete',
+              locationId: existing.locationId,
+              gaps: [{ startDate: '2027-01-01', endDate: '2027-12-31' }],
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(
+      screen.getByText('masterData.locationsWorkspace.coverage.assignmentContext')
+    ).toBeTruthy();
+    expect(screen.queryByText('Restmüll 2026')).toBeNull();
+    expect(screen.queryByText('Entwurf')).toBeNull();
+    expect(screen.queryByText('Papier')).toBeNull();
+    fireEvent.click(tour('2027'));
+    fireEvent.click(save());
+
+    await waitFor(() => expect(readback).toHaveBeenCalledExactlyOnceWith(existing.locationId));
+    expect(createWasteManagementLocationTourLinkMock).toHaveBeenCalledExactlyOnceWith({
+      id: added.id,
+      locationId: existing.locationId,
+      tourId: added.tourId,
+    });
+    expect(deleteWasteManagementLocationTourLinkMock).not.toHaveBeenCalled();
+  });
+
   it('describes the validity on same-name tour selections without changing their IDs', () => {
     const sameNameTours = [
       { id: existing.tourId, name: 'Restmüll', firstDate: '2026-02-01', endDate: '2026-12-31' },
@@ -169,9 +217,10 @@ describe('LocationAssignmentsSection', () => {
       />
     );
     const rowNames = () =>
-      within(screen.getByRole('table')).getAllByRole('row').slice(1).map(
-        (row) => row.querySelector('input')?.getAttribute('aria-label')
-      );
+      within(screen.getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.querySelector('input')?.getAttribute('aria-label'));
     const names = (...labels: string[]) => labels.map((name) => `tours.table.selectRow:${name}`);
     const year = screen.getByRole('combobox', { name: 'tours.filters.validityPeriodLabel' });
     expect(rowNames()).toEqual(names('Z-Tour', 'A-Tour', 'B-Tour'));
@@ -223,7 +272,9 @@ describe('LocationAssignmentsSection', () => {
     expect(tour('21')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'meta.pagination.next' }));
     expect(tour('11')).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: 'tours.table.selectRow:Restmüll 21' })).toBeNull();
+    expect(
+      screen.queryByRole('checkbox', { name: 'tours.table.selectRow:Restmüll 21' })
+    ).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: `${prefix}.actions.selectAllFiltered` }));
     expect(tour('11').checked).toBe(true);
     fireEvent.click(save());

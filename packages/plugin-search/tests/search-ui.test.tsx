@@ -32,6 +32,7 @@ registerPluginTranslationResolver((key, vars) =>
 beforeEach(() => {
   state.pathname = '/plugins/search';
   state.search = { q: 'city', types: [], categories: [], provider: '', page: 1 };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ available: true })));
 });
 afterEach(() => {
   cleanup();
@@ -111,7 +112,7 @@ describe('search interface', () => {
     );
     expect(screen.getByRole('columnheader', { name: 'search.provider' })).toBeTruthy();
   });
-  it('keeps exactly one header search field beside the results table', () => {
+  it('keeps exactly one header search field beside the results table', async () => {
     state.search = { ...state.search, q: '' };
     render(
       <>
@@ -119,7 +120,7 @@ describe('search interface', () => {
         <SearchResultsPage />
       </>
     );
-    expect(screen.getByRole('search', { name: 'search.headerLandmark' })).toBeTruthy();
+    expect(await screen.findByRole('search', { name: 'search.headerLandmark' })).toBeTruthy();
     expect(screen.getAllByRole('search')).toHaveLength(1);
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     const submit = screen.getByRole('button', { name: 'search.submit' });
@@ -127,9 +128,9 @@ describe('search interface', () => {
     submit.focus();
     expect(document.activeElement).toBe(submit);
   });
-  it('waits for a search term and preserves filters when submitting a new term', () => {
+  it('waits for a search term and preserves filters when submitting a new term', async () => {
     state.search = { ...state.search, q: '', categories: ['Culture'] };
-    const fetcher = vi.fn().mockImplementation(async () => Response.json({ data }));
+    const fetcher = vi.fn(async () => Response.json({ available: true }));
     vi.stubGlobal('fetch', fetcher);
     const view = render(
       <>
@@ -138,8 +139,12 @@ describe('search interface', () => {
       </>
     );
     expect(screen.getByText('search.initial')).toBeTruthy();
-    expect(fetcher).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' new city ' } });
+    const searchbox = await screen.findByRole('searchbox');
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/plugins/search/availability',
+      expect.objectContaining({ cache: 'no-store' })
+    );
+    fireEvent.change(searchbox, { target: { value: ' new city ' } });
     fireEvent.click(screen.getByRole('button', { name: 'search.submit' }));
     expect(state.navigate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -221,11 +226,28 @@ describe('search interface', () => {
       page: 1,
     });
   });
-  it('submits the header query with a persistent search field', () => {
+  it('keeps the search field hidden until availability passes and hides it on failure', async () => {
+    let available = false;
+    const fetcher = vi.fn(async () => Response.json({ available }));
+    vi.stubGlobal('fetch', fetcher);
+    render(<SearchHeader onSearch={vi.fn()} />);
+    expect(screen.queryByRole('search')).toBeNull();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('search')).toBeNull();
+
+    available = true;
+    fireEvent.focus(window);
+    expect(await screen.findByRole('search')).toBeTruthy();
+
+    available = false;
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.queryByRole('search')).toBeNull());
+  });
+  it('submits the header query with a persistent search field', async () => {
     const onSearch = vi.fn();
     state.pathname = '/';
     render(<SearchHeader onSearch={onSearch} />);
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' city ' } });
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: ' city ' } });
     fireEvent.submit(screen.getByRole('search'));
     expect(onSearch).toHaveBeenCalledWith('city');
     expect(screen.getByRole('search').className).not.toContain('hidden');

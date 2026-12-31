@@ -45,6 +45,14 @@ vi.mock('@sva/iam-admin', () => ({
   loadMappedUsersBySubject: (...args: unknown[]) => state.loadMappedUsersBySubjectMock(...args),
   resolveUserDetail: (...args: unknown[]) => state.resolveUserDetailMock(...args),
   resolveUsersWithPagination: (...args: unknown[]) => state.resolveUsersWithPaginationMock(...args),
+  resolveUserDisplayName: ({
+    decryptedDisplayName,
+    firstName,
+    lastName,
+    keycloakSubject,
+  }: Record<string, string>) =>
+    decryptedDisplayName ?? ([firstName, lastName].filter(Boolean).join(' ') || keycloakSubject),
+  revealField: (ciphertext: string | null) => ciphertext?.replace('ciphertext:', ''),
 }));
 
 vi.mock('../iam-account-management/shared.js', () => ({
@@ -102,6 +110,7 @@ const {
   updateContent,
   transferContentOwnership,
 } = await import('./repository.js');
+const { loadContentOwnerNames } = await import('./repository-read.js');
 
 const createContentRow = (overrides: Partial<ContentRow> = {}): ContentRow => ({
   id: 'content-1',
@@ -486,6 +495,49 @@ describe('iam content repository', () => {
     expect(state.loadOrganizationByIdMock).toHaveBeenCalledWith(
       { query: state.queryMock },
       { instanceId: 'instance-1', organizationId: 'organization-owner' }
+    );
+  });
+
+  it('looks up only requested owner names in one tenant-scoped batch', async () => {
+    const client = { query: state.queryMock };
+    const accountWithoutName = {
+      organization_name: null,
+      keycloak_subject: 'technical-subject',
+      display_name_ciphertext: null,
+      first_name_ciphertext: null,
+      last_name_ciphertext: null,
+    };
+    state.queryMock.mockResolvedValueOnce({
+      rows: [
+        {
+          ...accountWithoutName,
+          item_id: 'content-1',
+          display_name_ciphertext: 'ciphertext:Redaktion',
+        },
+        { ...accountWithoutName, item_id: 'content-2' },
+        { ...accountWithoutName, item_id: '15', organization_name: 'Stadtverwaltung' },
+      ],
+    });
+
+    await expect(loadContentOwnerNames(client, 'instance-1', [], [])).resolves.toEqual(new Map());
+    expect(state.queryMock).not.toHaveBeenCalled();
+
+    const visibleOwners = [
+      { id: 'content-1', ownerUserId: 'account-1', ownerOrganizationId: null },
+      { id: 'content-2', ownerUserId: 'account-2', ownerOrganizationId: null },
+    ];
+    const variants = [{ id: '15', sourceId: 'bound-source-key' }];
+    await expect(
+      loadContentOwnerNames(client, 'instance-1', visibleOwners, variants)
+    ).resolves.toEqual(
+      new Map([
+        ['content-1', 'Redaktion'],
+        ['15', 'Stadtverwaltung'],
+      ])
+    );
+    expect(state.queryMock).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("(content.payload_json -> 'variantIds') ? variant.id"),
+      ['instance-1', JSON.stringify(visibleOwners), JSON.stringify(variants)]
     );
   });
 

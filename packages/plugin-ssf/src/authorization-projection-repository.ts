@@ -1,4 +1,4 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 
 import {
   areSsfAuthorizationProjectionsEqual,
@@ -12,6 +12,8 @@ import {
   projectionColumns,
   type ProjectionRow,
 } from './authorization-projection-repository-mapping.js';
+import { withTenantTransaction } from './repository.transaction.js';
+
 type ProjectionQueryClient = Pick<Pool, 'query'>;
 export type SsfAuthorizationProjectionStatus =
   'pending' | 'projecting' | 'activation_pending' | 'revocation_pending' | 'ready' | 'blocked';
@@ -182,35 +184,11 @@ export const markSsfAuthorizationProjectionBlocked = async (
   return result.rowCount === 1;
 };
 
-const withTenantRead = async <T>(
-  pool: Pool,
-  instanceId: string,
-  operation: (client: PoolClient) => Promise<T>
-): Promise<T> => {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN READ ONLY');
-    await client.query('SELECT set_config($1, $2, true)', ['app.instance_id', instanceId]);
-    const result = await operation(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Preserve the original database error.
-    }
-    throw error;
-  } finally {
-    client.release();
-  }
-};
-
 export const readReadySsfAuthorizationRevision = async (
   pool: Pool,
   instanceId: string
 ): Promise<string | null> =>
-  withTenantRead(pool, instanceId, async (client) => {
+  withTenantTransaction(pool, instanceId, true, async (client) => {
     const supportedRevision = createSsfAuthorizationRevision({
       contractVersion: SSF_AUTHORIZATION_PROJECTION_VERSION,
       instanceId,
@@ -234,7 +212,7 @@ export const hasReadySsfAuthorizationProjectionSubjects = async (
   instanceId: string
 ): Promise<boolean> => {
   try {
-    return await withTenantRead(pool, instanceId, async (client) => {
+    return await withTenantTransaction(pool, instanceId, true, async (client) => {
       const result = await client.query<{ confirmed_has_subjects: boolean }>(
         `SELECT confirmed_has_subjects
            FROM ssf.authorization_projections

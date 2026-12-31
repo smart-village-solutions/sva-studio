@@ -1,0 +1,10 @@
+{
+  "prNumber": 2534,
+  "body": "Statische Seiten lassen sich direkt im HTML-Quelltext bearbeiten. Studio erklärt, wenn die visuelle Ansicht den Code verändern würde.",
+  "plugins": {
+    "static-pages": {
+      "version": "0.0.4",
+      "body": "Die HTML-Ansicht bleibt auch bei Inhalten aus dem alten CMS bearbeitbar. Wenn Studio den Code nicht unverändert veröffentlichen kann, bleibt der Entwurf erhalten."
+    }
+  }
+}

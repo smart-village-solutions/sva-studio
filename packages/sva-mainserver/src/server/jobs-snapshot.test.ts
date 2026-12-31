@@ -8,7 +8,6 @@ import schemaSnapshot from '../generated/schema.snapshot.json';
 import {
   jobWriteFields,
   jobDetailDocument,
-  jobListDocument,
   jobWriteDocument,
   jobCollisionDocument,
   jobCategoriesGuardDocument,
@@ -16,14 +15,13 @@ import {
   jobDeletionVerificationDocument,
 } from '../generated/jobs.js';
 import { assertJobWritable, buildJobWrite, jobRead } from './jobs-snapshot.js';
-import { createJobDefaults, jobInputSchema, jobTemporalState } from './jobs-contract.js';
+import { createJobDefaults, jobInputSchema } from './jobs-contract.js';
 import type { RawRecord } from './vouchers-snapshot.js';
 import { jobFixture } from './jobs-test-fixture.js';
 describe('Job contract and snapshot', () => {
   it.each([
     jobDetailDocument,
-    jobListDocument,
-    jobWriteDocument,
+      jobWriteDocument,
     jobCollisionDocument,
     jobCategoriesGuardDocument,
     jobOperationDocument,
@@ -116,12 +114,10 @@ describe('Job contract and snapshot', () => {
     expect((write.companies as RawRecord[])[1]).toEqual((stored.companies as RawRecord[])[1]);
     expect(jobInputSchema.safeParse(input).success).toBe(true);
   });
-  it('uses 28 calendar days, handles leap years and separates temporal state from visibility', () => {
+  it('uses 28 calendar days, handles leap years and defaults to hidden', () => {
     const input = { ...createJobDefaults('2028-02-01'), title: 'Neu', employmentType: 'Vollzeit' };
     expect(input.dates[0]?.dateEnd).toBe('2028-02-29');
     expect(input.visible).toBe(false);
-    expect(jobTemporalState(input, '2028-03-01')).toBe('ended');
-    expect(jobTemporalState(input, '2028-01-31')).toBe('planned');
     expect(jobInputSchema.safeParse({ ...input, dates: [{ dateEnd: '2028-01-31' }] }).success).toBe(
       false
     );

@@ -84,3 +84,15 @@
 - [x] 7.5 Relevante Unit-, Type-, Server-Runtime-, Integration-, Accessibility- und E2E-Gates sowie `pnpm test:pr` vor dem initialen PR-Push ausführen. PR #1174 bestand die vollständigen GitHub-Gates einschließlich Unit, Types, Lint, A11y, Coverage, Complexity, Schema Diff und PR Integration; der kanonische Main-E2E-Nachweis für den ausgelieferten Release-SHA war ebenfalls grün.
 - [ ] 7.6a Die erforderliche Mainserver-Baseline `ee619d0e` über den geschützten kanonischen Mainserver-Rolloutpfad bis Production nachweisen.
 - [x] 7.6b Studio erst nach positiver Staging-Matrix und expliziter Freigabe über den geschützten kanonischen Rolloutpfad nach Production promoten. Promote-Run `33116757832` hat am 27.08.2026 Staging-Parität, Studio- und Waste-Backups, Migration, Bootstrap, Postconditions, Swarm-Konvergenz, Runtime-Smoke und Digest-Verifikation für Source-SHA `8b03ceebdaa9aa0b66a9e6be43e98dbb046f6065` und Image-Digest `sha256:2a5ce7569c49f228abfc23d47b4d8501ed71577de7db25c6ce20edf086f09052` erfolgreich abgeschlossen; `/health/live` und `/health/ready` waren anschließend bereit.
+
+
+## 8. Transfer auf weitere redaktionelle Fachtypen erweitern
+
+- [x] 8.1 Den erweiterten Transfervertrag einschließlich Gutschein-Ausnahme fachlich freigeben lassen.
+- [x] 8.2 Baustellen und Stellenanzeigen in den bestehenden Transferpfad aufnehmen. Den jeweils exakten Fachtyp in Detail, Sammelauswahl und serverseitiger Prüfung verwenden. Die Verbindung mit Mainserver-Transfer und lokalen Schutzgrenzen gezielt testen.
+- [ ] 8.3 In einer vereinbarten Testumgebung für Baustellen und Stellenanzeigen den verlustfreien Transfer, bestehende Konfliktgrenzen, Wiederaufnahme und die Änderung der Lesesicht belegen.
+- [ ] 8.4 Den gemeinsamen Ortstransfer mit Gutscheinen einschließlich Kontingent, Einlösehistorie, stabilen IDs und nachgezogener Gutschein-Sicht prüfen. Gemischte Inhaber sowie eigenständige Gutscheintransfers als Negativfälle belegen.
+- [x] 8.5 Für weitere registrierte Typen den dedizierten Mainserver-Vertrag prüfen und unterstützte Ressourcen in denselben Pfad aufnehmen. Für Touren und Umfragen den fehlenden Ressourcentransfer bis zu seiner Bestätigung dokumentieren.
+- [x] 8.6 Die aktuelle Typmatrix in der Referenzdokumentation pflegen und die betroffenen arc42-Abschnitte 05, 06 und 08 abgleichen.
+
+Lokaler Nachweis für Abschnitt 8. Die Mainserver-Routentests prüfen fachlichen Transfer, inaktives Modul, fehlende Transferberechtigung, generische Umgehungsversuche und gesperrten eigenständigen Gutscheintransfer. Tests der beiden Editoren und der Host-Routenbindung prüfen den gemeinsamen Inhaberbereich. Der Host-Test zur Projektion prüft den gezielten Nachlauf mit den Zugangsdaten des Ziel-Principals sowie Journalabschluss. Die fachliche Abnahme mit echten Mainserver-Testdaten und der vollständige Studio-Nachweis für mitübertragene Gutscheine sind offen. Im geprüften Mainserver-Release-Ref `origin/saas-releases` bei `17deaa4f` fehlen Touren und Umfragen in `ContentOwnershipResourceType`.

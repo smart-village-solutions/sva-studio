@@ -3,6 +3,35 @@ import { describe, expect, it, vi } from 'vitest';
 import { createCredentialProvider } from './credentials.js';
 
 describe('credential provider cache isolation', () => {
+  it('does not reuse personal credentials selected for existing content for a create', async () => {
+    const readCredentials = vi.fn(async (input: { readonly existingContent?: true }) =>
+      input.existingContent
+        ? { apiKey: 'key', apiSecret: 'secret', credentialFingerprint: 'user-v1' }
+        : null
+    );
+    const load = createCredentialProvider({
+      readCredentials,
+      now: () => 1_000,
+      credentialCacheTtlMs: 60_000,
+      credentialCacheMaxSize: 16,
+    });
+    const base = {
+      instanceId: 'tenant-1',
+      keycloakSubject: 'subject-1',
+      activeOrganizationId: 'org-only',
+      actingPrincipalType: 'user',
+      credentialFingerprint: 'user-v1',
+    } as const;
+
+    await expect(load({ ...base, existingContent: true })).resolves.toMatchObject({
+      credentialFingerprint: 'user-v1',
+    });
+    await expect(load(base)).rejects.toMatchObject({ code: 'missing_credentials' });
+    await expect(
+      load({ ...base, credentialFingerprint: undefined, existingContent: true })
+    ).rejects.toMatchObject({ code: 'missing_credentials' });
+  });
+
   it('separates principal, organization and credential-version contexts', async () => {
     const readCredentials = vi.fn(
       async (input: {

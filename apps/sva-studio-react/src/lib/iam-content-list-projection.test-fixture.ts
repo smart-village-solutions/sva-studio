@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   readMainserverScopeResolverMode: vi.fn(
     () => process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE ?? 'shadow'
   ),
+  loadContentOwnerNames: vi.fn(),
   loadCurrentMainserverDataProviderBinding: vi.fn(),
   deferMainserverMutationProjection: vi.fn(),
   loadMainserverMutationJournal: vi.fn(),
@@ -30,6 +31,7 @@ const state = vi.hoisted(() => ({
   revealField: vi.fn(),
   withInstanceScopedDb: vi.fn(),
   getSvaMainserverNews: vi.fn(),
+  readNewsPushStates: vi.fn(async () => new Map()),
   getSvaMainserverEvent: vi.fn(),
   getSvaMainserverGenericItem: vi.fn(),
   getSvaMainserverPoi: vi.fn(),
@@ -40,6 +42,7 @@ const state = vi.hoisted(() => ({
   listSvaMainserverPoi: vi.fn(),
   listSvaMainserverSurveys: vi.fn(),
   listSvaMainserverStaticPages: vi.fn(),
+  loadSvaMainserverConnection: vi.fn(),
   listSvaMainserverProjection: vi.fn(),
   getWorkspaceContext: vi.fn(),
 }));
@@ -47,12 +50,15 @@ const state = vi.hoisted(() => ({
 export const getProjectionTestState = () => state;
 
 vi.mock('@sva/auth-runtime/server', async () => ({
+  ensureFeature: () => null,
+  getFeatureFlags: () => ({ iamAdminEnabled: true }),
   buildMainserverContentMutation: (
     await vi.importActual<
       Pick<typeof import('@sva/auth-runtime/server'), 'buildMainserverContentMutation'>
     >('../../../../packages/auth-runtime/src/iam-contents/mainserver-content-mutation-input.js')
   ).buildMainserverContentMutation,
   authorizeContentPrimitiveForUser: state.authorizeContentPrimitiveForUser,
+  loadContentOwnerNames: state.loadContentOwnerNames,
   readConfiguredPluginTenantAccess: state.readConfiguredPluginTenantAccess,
   deferMainserverMutationProjection: state.deferMainserverMutationProjection,
   loadMainserverMutationJournal: state.loadMainserverMutationJournal,
@@ -62,6 +68,11 @@ vi.mock('@sva/auth-runtime/server', async () => ({
   readEffectiveSvaMainserverCredentialsWithStatus:
     state.readEffectiveSvaMainserverCredentialsWithStatus,
   readMainserverScopeResolverMode: state.readMainserverScopeResolverMode,
+  resolveMainserverEditorialPrincipals: (
+    await vi.importActual<typeof import('@sva/auth-runtime/server')>(
+      '../../../../packages/auth-runtime/src/iam-contents/mainserver-content-authorization.js'
+    )
+  ).resolveMainserverEditorialPrincipals,
   resolveActorAccountIdWithProvision: state.resolveActorAccountIdWithProvision,
   resolveEffectivePermissions: state.resolveEffectivePermissions,
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -71,6 +82,7 @@ vi.mock('@sva/auth-runtime/server', async () => ({
 }));
 
 vi.mock('@sva/sva-mainserver/server', () => ({
+  readNewsPushStates: state.readNewsPushStates,
   getSvaMainserverNews: state.getSvaMainserverNews,
   getSvaMainserverEvent: state.getSvaMainserverEvent,
   getSvaMainserverGenericItem: state.getSvaMainserverGenericItem,
@@ -82,6 +94,8 @@ vi.mock('@sva/sva-mainserver/server', () => ({
   listSvaMainserverPoi: state.listSvaMainserverPoi,
   listSvaMainserverSurveys: state.listSvaMainserverSurveys,
   listSvaMainserverStaticPages: state.listSvaMainserverStaticPages,
+  loadSvaMainserverConnection: state.loadSvaMainserverConnection,
+  staticPageSourceId: (interfaceId: string, name: string) => `${interfaceId}:${name}`,
   listSvaMainserverProjection: state.listSvaMainserverProjection,
 }));
 
@@ -104,6 +118,8 @@ import {
   resetContentProjectionRuntimeStateForTests,
 } from './iam-content-list-projection.server';
 import { computeProjectionSyncStates } from './iam-content-list-projection-sync.server.js';
+
+export const resetProjectionRuntimeForTest = resetContentProjectionRuntimeStateForTests;
 
 export const computeProjectionSyncStatesForTest = (
   ...args: Parameters<typeof computeProjectionSyncStates>
@@ -154,14 +170,17 @@ export const ctx = {
   },
 };
 
-export const registerProjectionFixture = (): void => {
+export const registerProjectionFixture = (
+  scopeMode: 'automatic' | 'shadow' = 'automatic'
+): void => {
   beforeEach(() => {
-    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'automatic';
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = scopeMode;
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'legacy';
     process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'false';
     process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'false';
     resetContentProjectionRuntimeStateForTests();
     fixture.projectionRows = [];
+    fixture.staticPageOwners.clear();
     fixture.syncStates = new Map();
     fixture.projectionInsertArgs = null;
     fixture.projectionDeleteSql = null;
@@ -173,7 +192,7 @@ export const registerProjectionFixture = (): void => {
     fixture.syncScopeKeyColumnAvailable = true;
     fixture.projectionScopeKeyColumnAvailable = true;
     state.authorizeContentPrimitiveForUser.mockReset();
-    state.readConfiguredPluginTenantAccess.mockReset();
+    state.readConfiguredPluginTenantAccess.mockReset().mockResolvedValue({ allowed: true });
     state.resolveActorAccountIdWithProvision.mockReset();
     state.resolveEffectivePermissions.mockReset();
     state.withAuthenticatedUser
@@ -198,6 +217,11 @@ export const registerProjectionFixture = (): void => {
     state.listSvaMainserverPoi.mockReset();
     state.listSvaMainserverSurveys.mockReset();
     state.listSvaMainserverStaticPages.mockReset();
+    state.loadSvaMainserverConnection.mockReset().mockResolvedValue({
+      interfaceId: 'test-interface',
+      config: { instanceId: ctx.user.instanceId },
+    });
+    state.loadContentOwnerNames.mockReset().mockResolvedValue(new Map());
     state.listSvaMainserverProjection.mockReset();
     state.getWorkspaceContext.mockReset();
     state.loggerError.mockReset();

@@ -26,6 +26,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     getNews,
     createNews,
     updateNews,
+    sendNewsPush,
     deleteNews,
     changeNewsVisibility,
   } = createNewsService(context);
@@ -128,6 +129,7 @@ export const createSvaMainserverService = (options: SvaMainserverServiceOptions 
     updateEvent,
     updateGenericItem,
     updateNews,
+    sendNewsPush,
     updatePoi,
     updateSurvey,
     transferContentOwnership,

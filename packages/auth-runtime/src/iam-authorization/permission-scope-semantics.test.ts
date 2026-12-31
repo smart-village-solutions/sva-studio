@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  configureContentPermissionMetadata,
   isScopeSensitivePermission,
   listScopeSensitivePermissionKeys,
   projectOrganizationIdForPermission,
@@ -21,6 +22,9 @@ describe('permission scope semantics', () => {
   });
 
   it('treats scope-assignable permissions as scope-sensitive and keeps instance rights org-agnostic', () => {
+    configureContentPermissionMetadata(
+      ['news', 'events', 'poi'].map((key) => ({ requiredReadAction: key + '.read' }))
+    );
     expect(listScopeSensitivePermissionKeys()).toEqual(
       expect.arrayContaining(['content.read', 'news.read', 'events.read', 'poi.read'])
     );

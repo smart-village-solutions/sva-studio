@@ -1,20 +1,14 @@
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   GenericItemsCreatePage,
   GenericItemsEditPage,
-  GenericItemsListPage,
 } from '../src/generic-items.pages.js';
-import { listGenericItems } from '../src/generic-items.api.js';
 import { registerPluginTranslationResolver } from '@sva/plugin-sdk';
 
 vi.mock('../src/generic-items.api.js', () => ({
-  listGenericItems: vi.fn(async () => ({
-    data: [],
-    pagination: { page: 1, pageSize: 25, hasNextPage: false },
-  })),
   listGenericItemCategories: vi.fn(async () => [{ id: 'cat-1', name: 'Rathaus' }]),
   getGenericItem: vi.fn(async () => ({
     id: 'generic-1',
@@ -52,7 +46,15 @@ const navigateMock = vi.fn();
 const paramsMock = vi.fn(() => ({ id: 'generic-1' }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Link: ({
+    children,
+    to,
+    params,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    params?: { id: string };
+  }) => <a href={params ? to.replace('$id', params.id) : to}>{children}</a>,
   useNavigate: () => navigateMock,
   useParams: () => paramsMock(),
   useSearch: () => ({ page: 1, pageSize: 25 }),
@@ -283,14 +285,6 @@ describe('generic items pages', () => {
 
   afterEach(() => {
     cleanup();
-  });
-
-  it('renders the empty state when no generic items exist', async () => {
-    render(<GenericItemsListPage />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Noch keine Generic Items vorhanden')).toBeTruthy();
-    });
   });
 
   it('renders create and edit pages', async () => {

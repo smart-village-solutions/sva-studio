@@ -5,6 +5,7 @@ import {
   pluginPoiActionDefinitions,
   pluginPoiPermissionDefinitions,
 } from '../src/plugin.js';
+import { pluginPoiTranslations } from '../src/plugin.translations.js';
 
 describe('pluginPoi contract', () => {
   it('keeps the canonical standard content contract', () => {
@@ -44,6 +45,40 @@ describe('pluginPoi contract', () => {
           },
         },
       }),
+    ]);
+  });
+});
+
+describe('pluginPoi app settings rights (#2190, ADR-073)', () => {
+  const appConfiguration = ['poi.appConfiguration.read', 'poi.appConfiguration.update'];
+
+  it('adds the rights for the opening-times settings and keeps the content rights', () => {
+    expect(pluginPoi.permissions?.map((permission) => permission.id)).toEqual([
+      'poi.read',
+      'poi.create',
+      'poi.update',
+      'poi.delete',
+      ...appConfiguration,
+    ]);
+    expect(pluginPoiTranslations.de.poi.permissions).toEqual({
+      appConfigurationRead: 'Orte-Einstellungen der App ansehen',
+      appConfigurationUpdate: 'Orte-Einstellungen der App bearbeiten',
+    });
+    expect(pluginPoiTranslations.en.poi.permissions).toEqual({
+      appConfigurationRead: 'View app place settings',
+      appConfigurationUpdate: 'Edit app place settings',
+    });
+  });
+
+  it('seeds the rights into the module IAM baseline and only the system admin role', () => {
+    expect(pluginPoi.moduleIam?.permissionIds).toEqual(
+      expect.arrayContaining(['poi.read', ...appConfiguration])
+    );
+    expect(pluginPoi.moduleIam?.systemRoles).toEqual([
+      {
+        roleName: 'system_admin',
+        permissionIds: ['poi.read', 'poi.create', 'poi.update', 'poi.delete', ...appConfiguration],
+      },
     ]);
   });
 });

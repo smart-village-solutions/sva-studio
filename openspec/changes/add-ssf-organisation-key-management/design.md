@@ -29,11 +29,11 @@ privaten Schlüsselblob; ihr Dateiformat wird hier nicht geändert.
   und Ergebnis. Jede Datenabfrage und Mutation benötigt
   `ssf.recording.access.transfer` in einer gültigen Sitzung.
 - `descriptor.ts` registriert Actions, Routen, Serverhandler und Navigation.
-  Die neue Transferberechtigung wird aus automatischen `system_admin`-
-  Vollberechtigungen ausgeschlossen und bewusst über bestehendes IAM vergeben.
+  Das bestehende IAM gewährt die Transferberechtigung bei aktivem SSF-Modul
+  automatisch an `system_admin` und unterstützt die Vergabe an weitere Rollen.
   Sie ist mandantengebunden und vermittelt allein keinen entschlüsselten Inhalt.
   Öffentliche Organisationsversionen dürfen für die Transferseite auch mit
-  dieser expliziten Transferberechtigung gelesen werden; Aktivierung und Ersatz
+  dieser Transferberechtigung gelesen werden; Aktivierung und Ersatz
   bleiben der Konfigurationsverwaltung vorbehalten.
 - Vorhandene Studio-Seitentemplates, Formularfelder, Leave-Guard, Lade-/Fehler-
   zustände und DE/EN-Übersetzungen verwenden. Keine parallelen Basis-Komponenten.

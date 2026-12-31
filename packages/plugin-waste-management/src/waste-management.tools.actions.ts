@@ -1,3 +1,4 @@
+import type { WasteHazardousImportOptions } from '@sva/waste-management-contracts';
 import type { StudioJobResponse } from '@sva/plugin-sdk';
 
 import {
@@ -97,13 +98,14 @@ export const createWasteToolsActions = ({
       return null;
     }
   },
-  runImport: () =>
+  runImport: (hazardous?: WasteHazardousImportOptions) =>
     runJob('import', () =>
       startWasteManagementImport({
         importProfileId,
         sourceFormat: importSourceFormat,
         blobRef: importBlobRef.trim(),
-        dryRun: importDryRun,
+        dryRun: hazardous ? false : importDryRun,
+        ...(hazardous ? { hazardous } : {}),
         delimiterOverride,
       } satisfies StartWasteManagementImportInput)
     ),

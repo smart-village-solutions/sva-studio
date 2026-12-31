@@ -25,15 +25,6 @@ export const saveJob = (
   id
     ? client.update(id, body, principal, { operationId, contentMediaSaveOperationId })
     : client.create(body, principal, { operationId, contentMediaSaveOperationId });
-export const listJobs = (
-  query: Record<string, string | number>,
-  principal: MainserverActingPrincipalType = 'user',
-  signal?: AbortSignal
-) =>
-  requestMainserverJson<JobList>({
-    init: { headers: createMainserverReadHeaders(principal), signal },
-    url: `/api/v1/mainserver/jobs?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]))}`,
-  });
 export const listJobCategories = async (
   principal: MainserverActingPrincipalType = 'user',
   signal?: AbortSignal

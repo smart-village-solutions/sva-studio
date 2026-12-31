@@ -22,6 +22,8 @@ export type StudioConfirmDialogProps = Readonly<{
   children?: React.ReactNode;
   confirmDisabled?: boolean;
   cancelDisabled?: boolean;
+  /** Primary for confirmations that change nothing irreversibly. Default destructive. */
+  confirmVariant?: 'destructive' | 'primary';
 }>;
 
 export function StudioConfirmDialog({
@@ -35,7 +37,16 @@ export function StudioConfirmDialog({
   children,
   confirmDisabled = false,
   cancelDisabled = false,
+  confirmVariant = 'destructive',
 }: StudioConfirmDialogProps) {
+  // Opened by state, the dialog has no trigger for Radix to return focus to: remember the element
+  // that had focus and return there on close, as long as it is still on the page.
+  const returnFocus = React.useRef<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (open && typeof document !== 'undefined')
+      returnFocus.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, [open]);
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !cancelDisabled) {
       onCancel();
@@ -44,7 +55,15 @@ export function StudioConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus.current;
+          returnFocus.current = null;
+          if (!target?.isConnected || target === document.body) return;
+          event.preventDefault();
+          target.focus();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -66,6 +85,7 @@ export function StudioConfirmDialog({
               onConfirm();
             }}
             disabled={confirmDisabled}
+            variant={confirmVariant}
           >
             {confirmLabel}
           </AlertDialogAction>

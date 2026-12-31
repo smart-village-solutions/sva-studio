@@ -84,6 +84,7 @@ export const monitoringDEResources = {
       subtitle:
         'Technischer Verlauf, Runtime-Diagnostik und Ergebnisdaten für einen einzelnen Plugin-Operations-Job.',
       back: 'Zur Jobliste',
+      backToWaste: 'Zurück zum Abfallkalender',
       summaryTitle: 'Zusammenfassung',
       runtimeTitle: 'Runtime',
       resultTitle: 'Ergebnis',
@@ -127,6 +128,12 @@ export const monitoringDEResources = {
       ariaLabel: 'Job-Ansichten',
       active: 'Aktiv',
       history: 'Historie',
+      activeTitle: 'Aktive Jobs',
+      activeDescription:
+        'Wartende, laufende und für einen neuen Versuch eingeplante Plugin-Jobs prüfen.',
+      historyTitle: 'Abgeschlossene Jobs',
+      historyDescription:
+        'Ergebnisse abgeschlossener Plugin-Jobs prüfen und einzelne Läufe öffnen.',
     },
     filters: {
       searchLabel: 'Suche',

@@ -47,22 +47,24 @@ export {
   type MainserverActingPrincipalType,
 } from './mainserver-request.js';
 export type { MainserverResponseMeta } from './mainserver-request.js';
+type MainserverItemClientOptions<TItem, TMutationInput, TError extends Error> = Readonly<{
+  basePath: string;
+  errorFactory: MainserverErrorFactory<TError>;
+  fetch?: typeof fetch;
+  mapItem?: (item: TItem) => TItem;
+  createBody?: (input: TMutationInput) => unknown;
+  updateBody?: (input: TMutationInput) => unknown;
+  createHeaders?: () => HeadersInit;
+  updateHeaders?: () => HeadersInit;
+}>;
 export type MainserverCrudClientOptions<
   TItem,
   TMutationInput,
   TListResponse extends { readonly data: readonly TItem[] },
   TListResult,
   TError extends Error,
-> = Readonly<{
-  basePath: string;
-  errorFactory: MainserverErrorFactory<TError>;
-  fetch?: typeof fetch;
-  mapItem?: (item: TItem) => TItem;
+> = MainserverItemClientOptions<TItem, TMutationInput, TError> & Readonly<{
   mapListResponse: (response: TListResponse, mapItem: (item: TItem) => TItem) => TListResult;
-  createBody?: (input: TMutationInput) => unknown;
-  updateBody?: (input: TMutationInput) => unknown;
-  createHeaders?: () => HeadersInit;
-  updateHeaders?: () => HeadersInit;
 }>;
 type ApiItemResponse<T> = Readonly<{
   data: T;
@@ -191,22 +193,8 @@ const createMainserverUpdateMutation =
     }
   };
 
-const createMainserverCrudMutations = <
-  TItem,
-  TMutationInput,
-  TListResponse extends {
-    readonly data: readonly TItem[];
-  },
-  TListResult,
-  TError extends Error,
->(input: {
-  readonly options: MainserverCrudClientOptions<
-    TItem,
-    TMutationInput,
-    TListResponse,
-    TListResult,
-    TError
-  >;
+const createMainserverCrudMutations = <TItem, TMutationInput, TError extends Error>(input: {
+  readonly options: MainserverItemClientOptions<TItem, TMutationInput, TError>;
   readonly mapItem: (item: TItem) => TItem;
   readonly contextBindingStore: ReturnType<typeof createMainserverContextBindingStore>;
   readonly ensureContextBinding: (
@@ -271,16 +259,16 @@ const createMainserverCrudMutations = <
   },
 });
 
-export const createMainserverCrudClient = <
+const mapUnchangedItem = <TItem>(item: TItem): TItem => item;
+
+export const createMainserverItemClient = <
   TItem,
   TMutationInput,
-  TListResponse extends { readonly data: readonly TItem[] },
-  TListResult,
   TError extends Error = MainserverApiError,
 >(
-  options: MainserverCrudClientOptions<TItem, TMutationInput, TListResponse, TListResult, TError>
+  options: MainserverItemClientOptions<TItem, TMutationInput, TError>
 ) => {
-  const mapItem = options.mapItem ?? ((item: TItem) => item);
+  const mapItem = options.mapItem ?? mapUnchangedItem;
   const contextBindingStore = createMainserverContextBindingStore();
   const { loadDetail, loadItem } = createMainserverItemLoader({
     basePath: options.basePath,
@@ -296,15 +284,6 @@ export const createMainserverCrudClient = <
   });
 
   return {
-    list: async (query: MainserverListQuery, signal?: AbortSignal): Promise<TListResult> => {
-      const response = await requestMainserverJson<TListResponse, TError>({
-        url: buildMainserverListUrl(options.basePath, query),
-        ...(signal ? { init: { signal } } : {}),
-        fetch: options.fetch,
-        errorFactory: options.errorFactory,
-      });
-      return options.mapListResponse(response, mapItem);
-    },
     get: loadItem,
     getDetail: loadDetail,
     ...createMainserverCrudMutations({
@@ -317,3 +296,22 @@ export const createMainserverCrudClient = <
     mutationHeaders: contextBindingStore.mutationHeaders,
   };
 };
+
+export const createMainserverCrudClient = <
+  TItem,
+  TMutationInput,
+  TListResponse extends { readonly data: readonly TItem[] },
+  TListResult,
+  TError extends Error = MainserverApiError,
+>(options: MainserverCrudClientOptions<TItem, TMutationInput, TListResponse, TListResult, TError>) => ({
+  ...createMainserverItemClient(options),
+  list: async (query: MainserverListQuery, signal?: AbortSignal): Promise<TListResult> => {
+    const response = await requestMainserverJson<TListResponse, TError>({
+      url: buildMainserverListUrl(options.basePath, query),
+      ...(signal ? { init: { signal } } : {}),
+      fetch: options.fetch,
+      errorFactory: options.errorFactory,
+    });
+    return options.mapListResponse(response, options.mapItem ?? mapUnchangedItem);
+  },
+});

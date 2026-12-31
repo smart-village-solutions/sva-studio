@@ -1,0 +1,41 @@
+publiccodeYmlVersion: "0"
+name: Wetter
+url: https://github.com/smart-village-solutions/sva-studio
+platforms:
+  - web
+developmentStatus: development
+softwareType: addon
+description:
+  de:
+    shortDescription: Unwetterwarnungen für die App einstellen und die Messquelle für die angezeigte
+      Wassertemperatur festlegen.
+    longDescription: Unter „App → Module → Wetter“ legen Sie fest, ob die App amtliche Unwetterwarnungen
+      auf ihrer Wetterseite anzeigt. Für das Widget „Wassertemperatur“ können Sie die Quelle der
+      Messwerte konfigurieren. Die Einstellungen werden über die gemeinsame App-Konfiguration
+      gespeichert.
+    features:
+      - Amtliche Unwetterwarnungen in der App ein- oder ausblenden
+      - Messquelle für die Wassertemperatur einstellen
+  en:
+    localisedName: Weather
+    shortDescription: Choose whether to display severe weather warnings and set the source for water
+      temperature readings.
+    longDescription: Under App → Modules → Weather, choose whether the app displays official severe
+      weather warnings on its weather page. Configure the measurement source for the water
+      temperature widget. Studio saves these settings through the shared app configuration.
+    features:
+      - Show or hide official severe weather warnings
+      - Configure the source for water temperature readings
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Smart Village Solutions SVS GmbH
+maintenance:
+  type: community
+  contacts:
+    - name: Philipp Wilimzig
+      affiliation: Smart Village Solutions SVS GmbH
+      email: operations@smart-village.app
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - de

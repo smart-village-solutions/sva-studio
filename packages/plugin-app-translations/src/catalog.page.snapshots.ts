@@ -1,6 +1,6 @@
 import { type CatalogRelease } from '@sva/plugin-sdk/app-translations';
 import { requestCatalogDownload } from './catalog.api.js';
-import { type CatalogPageModel, errorCode } from './catalog.page.state.js';
+import { type CatalogPageModel, type ReleasePreview, errorCode } from './catalog.page.state.js';
 export const downloadTexts = async (model: CatalogPageModel, releaseId: string) => {
   const { overview, setError, setDownloadingId, setNotice, downloadController, sourceOnly } = model;
 
@@ -35,20 +35,28 @@ export const downloadTexts = async (model: CatalogPageModel, releaseId: string) 
   }
 };
 
-export const loadPreview = async (model: CatalogPageModel, id: string) => {
-  const { overview, previews, setPreviews, setError, catalog } = model;
+export const loadPreview = async (model: CatalogPageModel, id: string, locale: string) => {
+  const { overview, previews, setPreviews, catalog } = model;
 
-  if (!overview || previews[id]?.status === 'loading' || previews[id]?.status === 'ready') return;
-  setPreviews((current) => ({ ...current, [id]: { status: 'loading' } }));
+  if (
+    !overview ||
+    previews[id]?.[locale]?.status === 'loading' ||
+    previews[id]?.[locale]?.status === 'ready'
+  )
+    return;
+  const setPreview = (preview: ReleasePreview) =>
+    setPreviews((current) => ({ ...current, [id]: { ...current[id], [locale]: preview } }));
+  setPreview({ status: 'loading' });
+
   try {
     const release = await catalog<CatalogRelease>(
-      { operation: 'readRelease', releaseId: id },
+      { operation: 'readRelease', releaseId: id, previewLocale: locale },
       overview.scope
     );
-    setPreviews((current) => ({ ...current, [id]: { status: 'ready', release } }));
-  } catch (reason) {
-    setPreviews((current) => ({ ...current, [id]: { status: 'error' } }));
-    setError(errorCode(reason));
+    const artifact = release.catalogs?.[locale];
+    setPreview(artifact ? { status: 'ready', values: artifact.values } : { status: 'error' });
+  } catch {
+    setPreview({ status: 'error' });
   }
 };
 

@@ -39,6 +39,8 @@ export const wasteManagementPluginTranslationsENPage = {
       runningDeleteCountOther: '{{count}} outdated dates will be removed.',
       runningDuration: 'The transfer can take up to one hour.',
       openJob: 'View operation',
+      openLatestAttempt: 'View latest attempt',
+      openLastSuccess: 'View last successful sync',
     },
   },
 } as const;

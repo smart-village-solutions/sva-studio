@@ -4,6 +4,15 @@ import type { RouteDocumentation } from '@sva/plugin-sdk/route-documentation';
 import type { AccountUiRouteGuardKey } from './account-ui.routes.js';
 import type { AppRouteBindings } from './app-route-bindings.js';
 import { uiRoutePaths } from './route-paths.js';
+import { normalizePackageSearch, normalizePackageTab } from './route-search.js';
+
+const readPatternId = (value: unknown) =>
+  typeof value === 'string' && value.length <= 80 && /^[a-z0-9-]+$/.test(value) ? value : undefined;
+
+const normalizeUiPatternsSearch = (search: Record<string, unknown>) => ({
+  example: readPatternId(search.example),
+  state: readPatternId(search.state),
+});
 
 export type AppRouteBindingKey = Extract<keyof AppRouteBindings, string> | 'categories';
 export type UiRouteDefinition = {
@@ -14,6 +23,7 @@ export type UiRouteDefinition = {
   readonly validateSearch?: (search: Record<string, unknown>) => unknown;
   readonly requiredModuleIds?: readonly string[];
   readonly requiredPermissions?: readonly string[];
+  readonly requiredAnyPermissions?: readonly string[];
 };
 
 export const page = (
@@ -88,6 +98,13 @@ export const standardUiRouteDefinitions: readonly UiRouteDefinition[] = [
     guard: 'changelog',
     documentation: page('changelog.overview', 'overview'),
   },
+  {
+    binding: 'uiPatterns',
+    path: uiRoutePaths.uiPatterns,
+    guard: 'uiPatterns',
+    validateSearch: normalizeUiPatternsSearch,
+    documentation: excluded('technical'),
+  },
   { binding: 'help', path: uiRoutePaths.help, documentation: excluded('help-page') },
   { binding: 'support', path: uiRoutePaths.support, documentation: excluded('help-page') },
   { binding: 'license', path: uiRoutePaths.license, documentation: excluded('help-page') },
@@ -99,6 +116,17 @@ export const additionalUiRouteDefinitions: readonly UiRouteDefinition[] = [
     path: uiRoutePaths.modules,
     guard: 'modules',
     documentation: page('modules.overview', 'overview'),
+    validateSearch: normalizePackageSearch,
+  },
+  {
+    binding: 'moduleDetail',
+    path: uiRoutePaths.moduleDetail,
+    guard: 'modules',
+    documentation: page('modules.detail', 'detail'),
+    validateSearch: (search) => ({
+      ...normalizePackageSearch(search),
+      tab: normalizePackageTab(search.tab),
+    }),
   },
   {
     binding: 'monitoring',
@@ -116,6 +144,21 @@ export const additionalUiRouteDefinitions: readonly UiRouteDefinition[] = [
     binding: 'monitoringJobDetail',
     path: uiRoutePaths.monitoringJobDetail,
     guard: 'monitoringJobDetail',
+    validateSearch: (search) => {
+      const from =
+        search.from === 'waste-tools' || search.from === 'waste-sync' ? search.from : undefined;
+      const wasteReturn = search.wasteReturn;
+      return {
+        from,
+        wasteReturn:
+          from === 'waste-sync' &&
+          wasteReturn &&
+          typeof wasteReturn === 'object' &&
+          !Array.isArray(wasteReturn)
+            ? (wasteReturn as Record<string, unknown>)
+            : undefined,
+      };
+    },
     documentation: page('monitoring.job-detail', 'detail'),
   },
   {

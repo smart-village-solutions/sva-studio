@@ -1,3 +1,5 @@
+import { compareUtf16CodeUnits } from './string-order.js';
+
 /** Canonical catalog locale identifiers and limits. */
 /** Pilot defaults only; the provider's verified target list controls tenant availability. */
 export const APP_TRANSLATION_LOCALES = [
@@ -90,7 +92,7 @@ export const canonicalCatalogJson = (value: unknown): string => {
       typeof item === 'object' && item !== null && Object.getPrototypeOf(item) === Object.prototype
     );
     return `{${Object.keys(item)
-      .sort()
+      .sort(compareUtf16CodeUnits)
       .map((key) => {
         catalogAssert(
           /^[\x20-\x7e]+$/.test(key) && !['__proto__', 'constructor', 'prototype'].includes(key)
@@ -131,7 +133,7 @@ export const validateCatalogLocales = (input: unknown): AppTranslationLocale[] =
       new Set(input).size === input.length &&
       input.includes('de')
   );
-  return [...input].sort() as AppTranslationLocale[];
+  return [...input].sort(compareUtf16CodeUnits) as AppTranslationLocale[];
 };
 // The reviewed App v2 plural functions consume exactly singular and plural branches.
 const requiresPluralBranches = (manifest: CatalogManifest, key: string): boolean =>

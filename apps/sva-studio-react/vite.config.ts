@@ -326,6 +326,7 @@ const config = defineConfig({
       '@sva/routing/server': resolveAppPath('../../packages/routing/src/index.server.ts'),
       '@sva/routing/auth': resolveAppPath('../../packages/routing/src/auth.routes.ts'),
       '@sva/routing/route-search': resolveAppPath('../../packages/routing/src/route-search.ts'),
+      '@sva/routing/guards': resolveAppPath('../../packages/routing/src/guards.ts'),
       '@sva/routing': resolveAppPath('../../packages/routing/src/index.ts'),
       '@sva/auth-runtime/server': resolveAppPath('../../packages/auth-runtime/src/server.ts'),
       '@sva/auth-runtime/plugin-server-host': resolveAppPath(
@@ -463,6 +464,9 @@ const config = defineConfig({
       '@sva/instance-registry': resolveAppPath('../../packages/instance-registry/src/index.ts'),
       '@sva/sva-mainserver/server': resolveAppPath(
         '../../packages/sva-mainserver/src/index.server.ts'
+      ),
+      '@sva/sva-mainserver/app-configuration': resolveAppPath(
+        '../../packages/sva-mainserver/src/app-configuration-contract.ts'
       ),
       '@sva/sva-mainserver': resolveAppPath('../../packages/sva-mainserver/src/index.ts'),
       '@sva/plugin-waste-management/waste-management.job-definitions': resolveAppPath(

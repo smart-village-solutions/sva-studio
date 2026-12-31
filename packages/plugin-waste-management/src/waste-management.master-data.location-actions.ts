@@ -37,9 +37,10 @@ export const createWasteMasterDataLocationActions = (
     state.setLocationDialogOpen(true);
   },
   openBulkAssignmentsDialog: () => {
+    const tours = state.availableTours;
     state.setBulkAssignmentsForm({
       ...wasteMasterDataFormDefaults.createBulkAssignments(),
-      tourId: state.availableTours.length === 1 ? (state.availableTours[0]?.id ?? '') : '',
+      tourId: tours.length === 1 ? (tours[0]?.id ?? '') : '',
     });
     state.setMessage(null);
     state.setBulkAssignmentsDialogOpen(true);
@@ -52,8 +53,6 @@ export const createWasteMasterDataLocationActions = (
           : [...current, locationId]
         : current.filter((id) => id !== locationId)
     ),
-  replaceLocationSelection: (locationIds: readonly string[]) =>
-    state.setSelectedLocationIds(Array.from(new Set(locationIds))),
   toggleSelectAllFilteredLocations: async (checked: boolean) => {
     const filteredLocationIds = checked
       ? await loadFilteredLocationIds()

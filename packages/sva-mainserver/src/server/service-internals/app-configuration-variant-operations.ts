@@ -23,6 +23,8 @@ type Operations = {
     variables: Record<string, string | null>
   ) => Promise<unknown>;
   project: (entry: Source) => AppConfigurationDocument;
+  /** Whether the caller may work on files of this name. */
+  allowed: (name: string) => boolean;
 };
 
 const copyResponse = z.object({
@@ -107,6 +109,7 @@ export async function changeAppConfigurationVariant(
 ): Promise<AppConfigurationVariantResult> {
   const source = await ops.read(command.id);
   if (!source) return { status: 'missing' };
+  if (!ops.allowed(source.name)) return { status: 'rejected', reason: 'foreignDocument' };
   if (source.revision !== command.revision) return { status: 'stale' };
   try {
     return command.operation === 'create'

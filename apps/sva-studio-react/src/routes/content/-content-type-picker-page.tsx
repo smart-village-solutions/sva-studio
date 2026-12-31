@@ -1,4 +1,10 @@
-import { IconChartBar as BarChart3, IconCalendarMonth as CalendarDays, IconFileText as FileText, IconMapPin as MapPin, IconCategory as Shapes } from '@tabler/icons-react';
+import {
+  IconChartBar as BarChart3,
+  IconCalendarMonth as CalendarDays,
+  IconFileText as FileText,
+  IconMapPin as MapPin,
+  IconCategory as Shapes,
+} from '@tabler/icons-react';
 import { StudioOverviewPageTemplate } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import type { TablerIcon } from '@tabler/icons-react';
@@ -39,34 +45,33 @@ const contentTypePresentationByNamespace = {
 
 type KnownContentTypeNamespace = keyof typeof contentTypePresentationByNamespace;
 
-const resolveContentTypeNamespace = (contentType: string): string => contentType.split('.', 1)[0] ?? contentType;
+const resolveContentTypeNamespace = (contentType: string): string =>
+  contentType.split('.', 1)[0] ?? contentType;
 
 const isKnownContentTypeNamespace = (value: string): value is KnownContentTypeNamespace =>
   value in contentTypePresentationByNamespace;
 
-const resolveTypePresentation = (contentType: string): { icon: TablerIcon; description: string } => {
+const resolveTypePresentation = (
+  contentType: string,
+  label: string
+): { icon: TablerIcon; description: string } => {
   const namespace = resolveContentTypeNamespace(contentType);
   if (isKnownContentTypeNamespace(namespace)) {
     const knownPresentation = contentTypePresentationByNamespace[namespace];
-    if (namespace === 'generic-items') {
-      return {
-        icon: knownPresentation.icon,
-        description: t('content.typePicker.fallbackDescription', { type: contentType }),
-      };
-    }
     return {
       icon: knownPresentation.icon,
-      description: t(knownPresentation.descriptionKey),
+      description:
+        knownPresentation.descriptionKey === 'content.typePicker.fallbackDescription'
+          ? t(knownPresentation.descriptionKey, { type: label })
+          : t(knownPresentation.descriptionKey),
     };
   }
 
   return {
     icon: Shapes,
-    description: t('content.typePicker.fallbackDescription', { type: contentType }),
+    description: t('content.typePicker.fallbackDescription', { type: label }),
   };
 };
-
-const resolveTypeDescription = (contentType: string): string => resolveTypePresentation(contentType).description;
 
 export const ContentTypePickerPage = () => {
   const contentAccessApi = useContentAccess();
@@ -98,29 +103,33 @@ export const ContentTypePickerPage = () => {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {creatableContentTypes.map((definition) => {
             const label = resolveStudioContentTypeLabel(definition);
+            const { icon: Icon, description } = resolveTypePresentation(
+              definition.contentType,
+              label
+            );
             return (
-            <Card key={definition.contentType} className="border-border/80 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
-              <Link
-                to={definition.createPath}
-                aria-label={label}
-                className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              <Card
+                key={definition.contentType}
+                className="border-border/80 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
               >
-                <CardHeader className="space-y-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    {(() => {
-                      const Icon = resolveTypePresentation(definition.contentType).icon;
-                      return <Icon className="h-6 w-6" aria-hidden="true" />;
-                    })()}
-                  </div>
-                  <div className="space-y-2">
-                    <CardTitle>{label}</CardTitle>
-                    <CardDescription className="text-sm leading-6 text-muted-foreground">
-                      {resolveTypeDescription(definition.contentType)}
-                    </CardDescription>
-                  </div>
-                </CardHeader>
-              </Link>
-            </Card>
+                <Link
+                  to={definition.createPath}
+                  aria-label={label}
+                  className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <CardHeader className="space-y-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <div className="space-y-2">
+                      <CardTitle>{label}</CardTitle>
+                      <CardDescription className="text-sm leading-6 text-muted-foreground">
+                        {description}
+                      </CardDescription>
+                    </div>
+                  </CardHeader>
+                </Link>
+              </Card>
             );
           })}
         </div>

@@ -98,6 +98,7 @@ export interface IdentityProviderPort {
   getEffectiveRealmEmailMessages?(locale: string): Promise<Readonly<Record<string, string>>>;
   getRealmEmailTheme?(): Promise<string | undefined>;
   getRealmLocalizationTexts?(locale: string): Promise<Readonly<Record<string, string>>>;
+  deleteRealmLocalizationText?(locale: string, key: string): Promise<void>;
   updateRealmEmailTheme?(emailTheme: string): Promise<void>;
   updateRealmLocalizationTexts?(
     locale: string,

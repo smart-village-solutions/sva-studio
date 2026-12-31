@@ -654,7 +654,6 @@ describe('waste management helper modules', () => {
     locationActions.openBulkAssignmentsDialog();
     locationActions.toggleLocationSelection('location-1', true);
     locationActions.toggleLocationSelection('location-2', false);
-    locationActions.replaceLocationSelection(['location-2', 'location-2', 'location-3']);
     await locationActions.toggleSelectAllFilteredLocations(true);
     await locationActions.toggleSelectAllFilteredLocations(false);
 
@@ -664,8 +663,7 @@ describe('waste management helper modules', () => {
     expect(state.setBulkAssignmentsForm).toHaveBeenCalledWith(
       expect.objectContaining({ tourId: 'tour-1' })
     );
-    expect(state.setSelectedLocationIds).toHaveBeenCalledWith(['location-2', 'location-3']);
-    expect(state.setSelectedLocationIds).toHaveBeenCalledTimes(5);
+    expect(state.setSelectedLocationIds).toHaveBeenCalledTimes(4);
 
     const selectionResults: string[][] = [];
     const selectionState = {

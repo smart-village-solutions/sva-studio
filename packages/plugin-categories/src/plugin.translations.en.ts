@@ -28,6 +28,12 @@ export const categoriesTranslationsEn = {
     createdAt: 'Created at',
     updatedAt: 'Updated at',
   },
+  readOnly: {
+    title: 'Active categories · read only',
+    description:
+      'The connected Mainserver account does not have access to full category management. Inactive categories and editing actions are unavailable. Ask your administrator to check the Mainserver account’s role and tenant assignment.',
+    empty: 'No active categories are available to this account.',
+  },
   actions: {
     edit: 'Edit',
     createChild: 'New subcategory',

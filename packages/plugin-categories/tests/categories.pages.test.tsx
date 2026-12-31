@@ -12,6 +12,7 @@ const allPermissionActions = [
 
 const state = vi.hoisted(() => ({
   list: vi.fn(),
+  listActive: vi.fn(),
   save: vi.fn(),
   remove: vi.fn(),
   access: {
@@ -34,6 +35,7 @@ vi.mock('../src/categories.api.js', async () => {
   return {
     ...actual,
     deleteCategory: state.remove,
+    listCategories: state.listActive,
     listCategoryManagement: state.list,
     saveCategory: state.save,
   };
@@ -49,6 +51,7 @@ vi.mock('@sva/plugin-sdk', async () => {
 });
 
 import { CategoriesPage } from '../src/categories.pages.js';
+import { CategoriesApiError } from '../src/categories.api.js';
 import { initialDraft, normalizeDraft } from '../src/categories.page-support.js';
 
 const categories = [
@@ -74,6 +77,7 @@ const label = (key: string, variables?: Readonly<Record<string, string | number>
   const labels: Record<string, string> = {
     'categories.list.title': 'Kategorien',
     'categories.list.description': 'Kategorien verwalten',
+    'categories.readOnly.title': 'Aktive Kategorien · nur Lesen',
     'categories.fields.actions': 'Aktionen',
     'categories.fields.status': 'Status',
     'categories.fields.name': 'Name',
@@ -164,6 +168,7 @@ const createCategory = () => {
 describe('CategoriesPage', () => {
   beforeEach(() => {
     state.list.mockReset().mockResolvedValue(categories);
+    state.listActive.mockReset().mockResolvedValue([{ id: 'cat-active', name: 'Sichtbar' }]);
     state.save.mockReset();
     state.remove.mockReset();
     state.access.permissionActions = [...allPermissionActions];
@@ -171,6 +176,46 @@ describe('CategoriesPage', () => {
   });
 
   afterEach(cleanup);
+
+  it('shows only active categories without mutation controls on management denial, and retries management', async () => {
+    state.list.mockRejectedValueOnce(new CategoriesApiError('category_management_access_denied'));
+    render(<CategoriesPage mutationActionsLoading />);
+
+    expect(screen.queryByRole('button', { name: 'Kategorie anlegen' })).toBeNull();
+    const table = await screen.findByRole('table', { name: 'Aktive Kategorien · nur Lesen' });
+    expect(within(table).getByText('Sichtbar')).toBeTruthy();
+    for (const name of ['Kategorie anlegen', 'Bearbeiten', 'Neue Unterkategorie', 'Löschen']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.queryByText('Schreibaktionen werden geprüft.')).toBeNull();
+    expect(state.listActive).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+    expect(await screen.findByRole('table', { name: 'Kategorien-Tabelle' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kategorie anlegen' })).toBeTruthy();
+  });
+
+  it.each(['graphql_error', 'forbidden'])(
+    'does not load the active list after %s',
+    async (code) => {
+      state.list.mockRejectedValue(new CategoriesApiError(code));
+      render(<CategoriesPage />);
+
+      await screen.findByRole('button', { name: 'Erneut laden' });
+      expect(state.listActive).not.toHaveBeenCalled();
+      expect(screen.queryByRole('heading', { name: 'Aktive Kategorien · nur Lesen' })).toBeNull();
+    }
+  );
+
+  it('shows a load error when the active categories request also fails', async () => {
+    state.list.mockRejectedValue(new CategoriesApiError('category_management_access_denied'));
+    state.listActive.mockRejectedValue(new CategoriesApiError('graphql_error'));
+    render(<CategoriesPage />);
+
+    expect(await screen.findByText('Kategorien konnten nicht geladen werden.')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kategorie anlegen' })).toBeNull();
+  });
 
   it('renders the management table and enables actions from their distinct permissions', async () => {
     render(<CategoriesPage />);

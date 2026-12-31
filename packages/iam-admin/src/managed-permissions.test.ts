@@ -1,7 +1,7 @@
-import { standardEditorPermissionKeys, resolveStandardEditorPermissionScope } from '@sva/core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  configureContentPermissionMetadata,
   getManagedPermissionMetadata,
   isRootOnlyPermissionKey,
   isTenantVisiblePermissionKey,
@@ -83,6 +83,10 @@ describe('managed-permissions', () => {
   });
 
   it('does not duplicate record-scoped permissions declared by module contracts', () => {
+    configureContentPermissionMetadata([
+      { requiredReadAction: 'news.read' },
+      { requiredReadAction: 'news.read' },
+    ]);
     const newsReadPermissions = listManagedPermissionMetadata().filter(
       (permission) => permission.permissionKey === 'news.read'
     );
@@ -91,29 +95,33 @@ describe('managed-permissions', () => {
   });
 });
 
-it.each(
-  standardEditorPermissionKeys.filter(
-    (key) => resolveStandardEditorPermissionScope(key) === 'organization'
-  )
-)('retains the record scope of %s in IAM assignment and permission snapshots', (permissionKey) => {
-  expect(getManagedPermissionMetadata(permissionKey)).toMatchObject({
-    runtimeScope: 'record',
-    isScopeAssignable: true,
-    supportedAccessScopes: ['all', 'own', 'organization'],
-  });
-  expect(
-    listManagedPermissionMetadata().filter((entry) => entry.permissionKey === permissionKey)
-  ).toHaveLength(1);
-});
-
-it.each(['static-pages.update', 'static-pages.delete'])(
-  'offers all three assignment scopes for %s',
-  (permissionKey) => {
-    expect(getManagedPermissionMetadata(permissionKey)).toMatchObject({
-      moduleId: 'static-pages',
+it('replaces registered scopes without inventing actions or inheriting a previous snapshot', () => {
+  configureContentPermissionMetadata([
+    { requiredReadAction: 'example.first.read', requiredDeleteAction: 'example.first.delete' },
+    { requiredReadAction: 'example.second.read', requiredUpdateAction: 'example.second.update' },
+  ]);
+  for (const key of [
+    'example.first.read',
+    'example.first.delete',
+    'example.second.read',
+    'example.second.update',
+    'content.transferOwnership',
+    'content.publish',
+  ]) {
+    expect(getManagedPermissionMetadata(key)).toMatchObject({
       runtimeScope: 'record',
       isScopeAssignable: true,
       supportedAccessScopes: ['all', 'own', 'organization'],
     });
   }
-);
+  for (const key of [
+    'example.first.create',
+    'example.second.delete',
+    'example.first.update',
+    'news.read',
+  ]) {
+    expect(getManagedPermissionMetadata(key)).toBeUndefined();
+  }
+  configureContentPermissionMetadata([]);
+  expect(getManagedPermissionMetadata('example.second.read')).toBeUndefined();
+});

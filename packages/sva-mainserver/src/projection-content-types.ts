@@ -29,8 +29,8 @@ export const svaMainserverProjectionContentTypes = {
   'cockpit-cards.cockpit-card': { source: 'generic-items', ownership: 'transfer' },
   'projects.project': { source: 'generic-items', ownership: 'transfer' },
   'vouchers.voucher': { source: 'generic-items', payloadFields: ['pointOfInterestId'] },
-  'construction-sites.construction-site': { source: 'generic-items' },
-  'jobs.job': { source: 'generic-items' },
+  'construction-sites.construction-site': { source: 'generic-items', ownership: 'transfer' },
+  'jobs.job': { source: 'generic-items', ownership: 'transfer' },
 } as const satisfies Readonly<Record<string, SvaMainserverProjectionContentTypeDefinition>>;
 
 type ProjectionTable = typeof svaMainserverProjectionContentTypes;

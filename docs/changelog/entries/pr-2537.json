@@ -1,0 +1,10 @@
+{
+  "prNumber": 2537,
+  "body": "Studio erklärt fehlenden Zugriff auf die vollständige Kategorienverwaltung und zeigt die verfügbaren aktiven Kategorien schreibgeschützt an.",
+  "plugins": {
+    "categories": {
+      "version": "0.0.2",
+      "body": "Bei verweigertem Verwaltungszugriff zeigt die Kategorienseite aktive Kategorien zum Lesen an. Ein Hinweis erklärt, warum inaktive Kategorien und Bearbeitungsfunktionen fehlen."
+    }
+  }
+}

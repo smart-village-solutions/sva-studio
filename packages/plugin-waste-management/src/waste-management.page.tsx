@@ -134,7 +134,6 @@ export const WasteManagementPage = () => {
     uiAccess.hasError
   );
   useWasteManagementVisibleTabRedirect(navigate, search, uiAccess);
-
   return (
     <div ref={pageRef} style={pageStyle}>
       <StudioOverviewPageTemplate
@@ -159,6 +158,7 @@ export const WasteManagementPage = () => {
               loading={syncStatus.loading}
               onStartSync={() => startSync(syncStatus.refresh)}
               pt={pt}
+              returnSearch={search}
               starting={syncRunning}
               status={syncStatus.status}
             />

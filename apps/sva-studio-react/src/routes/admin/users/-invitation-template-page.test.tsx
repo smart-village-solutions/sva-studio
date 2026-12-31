@@ -1,6 +1,7 @@
 import {
   DEFAULT_ACCOUNT_INVITATION_TEMPLATE,
   DEFAULT_EMAIL_VERIFICATION_TEMPLATE,
+  type MailTemplateView,
 } from '@sva/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,7 +107,7 @@ describe('InvitationTemplatePage', () => {
 
   it('loads the inherited template and saves only the session tenant override', async () => {
     render(<InvitationTemplatePage />);
-    expect(await screen.findByText('Verwendete Vorlage: SVA-Standard')).toBeTruthy();
+    expect(await screen.findByText('Verwendete Vorlage: Keycloak-Standard')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
     await vi.waitFor(() =>
@@ -123,6 +124,55 @@ describe('InvitationTemplatePage', () => {
     expect((await screen.findByRole('status')).textContent).toContain('gespeichert');
   });
 
+  it('restores the Keycloak default and disables the action once confirmed', async () => {
+    const confirmation = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirmation);
+    const synchronization: MailTemplateView = {
+      ...defaultView,
+      template: defaultView.effectiveTemplate,
+      stored: {
+        instanceId: 'tenant-a',
+        kind: 'invitation',
+        revision: 0,
+        template: null,
+        syncStatus: 'pending',
+        confirmedRealm: null,
+        confirmedTexts: null,
+      },
+      studioTexts: { executeActionsSubject: 'Studio-Vorlage' },
+      keycloakTexts: { executeActionsSubject: 'Keycloak-Text' },
+      status: 'pending',
+      realm: 'tenant-a',
+      canAdopt: false,
+    };
+    api.getTenantAccountInvitationTemplate.mockResolvedValue({
+      data: { ...defaultView, synchronization },
+    });
+    api.updateTenantAccountInvitationTemplate.mockResolvedValue({
+      data: { ...defaultView, synchronization: { ...synchronization, status: 'synced' } },
+    });
+
+    render(<InvitationTemplatePage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Account-Einladung anpassen' }));
+    const action = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Keycloak-Standard wiederherstellen',
+    });
+    expect(action.disabled).toBe(false);
+    expect(screen.queryByText('Gespeicherter Studio-Stand')).toBeNull();
+    fireEvent.click(action);
+
+    expect(confirmation).toHaveBeenCalledWith(
+      'Die deutschen Einladungstexte im Realm entfernen und den Standard des aktiven Keycloak-Themes verwenden?'
+    );
+    expect(api.updateTenantAccountInvitationTemplate).toHaveBeenCalledWith({
+      operation: 'transfer',
+      expectedRevision: 0,
+      expectedStudioTexts: synchronization.studioTexts,
+      expectedKeycloakTexts: synchronization.keycloakTexts,
+    });
+    await vi.waitFor(() => expect(action.disabled).toBe(true));
+  });
+
   it('resets the tenant override and reloads after a revision conflict', async () => {
     vi.stubGlobal(
       'confirm',
@@ -130,7 +180,7 @@ describe('InvitationTemplatePage', () => {
     );
     api.getTenantAccountInvitationTemplate.mockResolvedValueOnce({ data: defaultView });
     render(<InvitationTemplatePage />);
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Servervorlage verwenden' }));
     await vi.waitFor(() =>
@@ -154,7 +204,7 @@ describe('InvitationTemplatePage', () => {
       .mockResolvedValueOnce({ data: defaultView })
       .mockResolvedValueOnce({ data: { ...defaultView, revision: 2, source: 'instance' } });
     render(<InvitationTemplatePage />);
-    await screen.findByText('Verwendete Vorlage: SVA-Standard');
+    await screen.findByText('Verwendete Vorlage: Keycloak-Standard');
     fireEvent.click(screen.getByRole('button', { name: 'Account-Einladung anpassen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage speichern' }));
     await vi.waitFor(() => expect(api.getTenantAccountInvitationTemplate).toHaveBeenCalledTimes(2));

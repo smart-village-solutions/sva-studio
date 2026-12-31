@@ -10,15 +10,45 @@ Der aktuelle Inhaber eines Mainserver-Datensatzes ist dessen aktuell gelesener D
 
 Normales Bearbeiten und Speichern ändert den Inhaber nicht. Auch ein abweichender Mutationsprincipal („Bearbeiten als“) ist keine Übertragung.
 
-Die wirksame Permission `content.transferOwnership` ist die einzige fachliche Freigabe für eine Übertragung. Mit Scope `all` darf der Actor jeden für ihn sichtbaren und vom Typvertrag unterstützten Inhalt übertragen. Derselbe globale oder kanonisch unscoped Permission-Kandidat muss dabei auch alle Resource-ID-, Organisations- und ABAC-Bedingungen erfüllen; verschiedene Grants werden nicht zu einer Freigabe kombiniert. Der bisherige Inhaber muss dafür weder aktiv noch im Studio eindeutig an einen Principal gebunden sein und benötigt keine verwendbaren Credentials. Bei `own` oder `organization` bleibt eine eindeutige Bindung erforderlich, soweit sie den jeweiligen Source-Scope nachweist.
+Die Organisationsrichtlinie **Nur im Namen der Organisation** bestimmt die Autorenschaft bei der Neuanlage im Organisationskontext. Bestätigte eigene Inhalte bleiben mit den passenden Rechten persönlich bearbeitbar. Beim Veröffentlichen oder Zurückziehen eines persönlichen Bestandsinhalts verwendet Studio den persönlichen Zugang.
+
+Studio prüft bei der Zielsuche und erneut unmittelbar vor der Übertragung das Leserecht, das Bearbeitungsrecht des Inhaltstyps und `content.transferOwnership` am selben Quellinhalt. Alle drei müssen den Datensatz zulassen. Bei lokalen generischen Inhalten ist `content.updateMetadata` das Bearbeitungsrecht. Mit Read und Transfer `all` sowie Update `own` lassen sich daher nur eigene persönliche Inhalte übertragen. Für das Ziel gelten weiterhin die gesonderten Zielregeln. Derselbe globale oder kanonisch unscoped Permission-Kandidat muss dabei auch alle Resource-ID-, Organisations- und ABAC-Bedingungen erfüllen; verschiedene Grants werden nicht zu einer Freigabe kombiniert. Der bisherige Inhaber muss dafür weder aktiv noch im Studio eindeutig an einen Principal gebunden sein und benötigt keine verwendbaren Credentials. Ist die Quelle nicht eindeutig zugeordnet, müssen Lesen, Bearbeiten und Übertragen jeweils mit `all` oder einem gleichwertigen globalen Bestandsrecht erlaubt sein. Bei statischen Seiten müssen für die Zielsuche und den Transfer alle bekannten Varianten vorliegen und bearbeitbar sein.
+
+Bei der ersten lokalen Zuordnung bestimmt die bestätigte Providerbindung den Inhaber. Die aktive Organisation ist der Arbeitskontext. Sie darf persönliche Inhalte nicht automatisch übernehmen. Für das Löschen in der Übersicht benötigt jede Zeile eine positive Löschentscheidung. Eine Lesefreigabe allein genügt nicht.
+
+## Externe Inhaberwechsel
+
+Beim Listenabgleich und nach einem autorisierten, versionierten Detailabruf prüft Studio den aktuellen DataProvider für bereits gebundene Inhalte. Der Detailnachlauf läuft im Hintergrund. Statische Seiten, Einlöseorte und Gutscheine bleiben ausgenommen. Eine geänderte Mainserver-Verbindung, widersprüchliche Quellstände oder ein offener Studio-Transfer verhindern die Übernahme.
+
+Studio speichert ID, verfügbaren Namen und Quellversion. Eine Korrektur bei der ersten Beobachtung erscheint als „Abgleich des Inhabers“. Ändert sich der bestätigte Provider später, erscheint „Externe Änderung des Inhabers“ auch beim Wechsel zwischen zwei externen Inhabern. Die Zeit bezeichnet die Erkennung. Die Historie nennt den Mainserver als Quelle. Das Audit hält vorherige und neue Zuordnung, Quellversion und Historienbezug fest.
+
+Eine eindeutige verifizierte Bindung ordnet den Inhalt einem persönlichen Konto oder einer Organisation zu. Andernfalls zeigt Studio den Provider mit dem Zusatz „(extern)“. Die bisherigen lokalen Inhaber- und Organisationsbezüge entfallen. Unabhängige Leserechte bleiben bestehen. Der Abgleich legt keine Benutzer an und schreibt weder nach Keycloak noch auf den Mainserver.
+
+### Geänderter Mainserver-Anschluss
+
+Ändern sich die ID der Standardschnittstelle, die GraphQL-URL oder die OAuth-Token-URL, bleibt der Abgleich bereits bestätigter Referenzen gesperrt. Wiederholtes Aktualisieren hebt diese Sperre nicht auf. Bei einer versehentlichen Änderung die bisherige Konfiguration wiederherstellen und die Liste aktualisieren.
+
+Für einen geplanten Adresswechsel mit identischem Datenbestand ist ein freigegebener Eingriff durch den Datenbankbetrieb erforderlich.
+
+1. Zugriffe und Hintergrundabgleiche der betroffenen Instanz im Wartungsfenster anhalten, laufende Anfragen auslaufen lassen und offene Übertragungen im Journal klären. Vorab die betroffenen Referenz-IDs, Anzahl, bisherige Konfigurationsreferenz und Versionsstände sichern.
+2. Anhand der Betreiberbestätigung und der Quelldaten prüfen, dass Mandant, Inhalts- und Provider-IDs sowie Versionsverlauf unverändert sind. Bei einem anderen Datenbestand oder unklarer Identität abbrechen und die Zuordnung separat migrieren.
+3. In einer Transaktion die eindeutige aktive Standardschnittstelle der Instanz und die geprüften Zeilen in `iam.external_content_references` sperren. Den Wert aus dem Abschnitt `connection` in `reconcileObservedProviders` mit der neuen Konfiguration ermitteln. Nur für die gesicherten IDs derselben Instanz mit `source_system = 'mainserver'`, Status `bound` und unverändertem altem Fingerabdruck das Feld `confirmed_mainserver_config_ref` aktualisieren. Provider, Quellversion und Historie erhalten. Bei abweichender Trefferzahl oder abweichendem Kontrolllesen zurückrollen.
+4. Den Eingriff protokollieren, den Zugriff wieder freigeben und die betroffenen Inhaltstypen aktualisieren. Provider, Versionsstand, Rechte und Historie kontrollieren. Bei einer Rückkehr zur alten Adresse auch die Referenzen unter denselben Prüfbedingungen zurückführen.
+
+### Externe Identität klären
+
+1. In derselben Instanz die DataProvider-ID und bestehende Bindungen prüfen. Bei mehreren möglichen Inhabern zuerst den Konflikt klären. Anzeigename und Kontaktadresse allein genügen nicht.
+2. Bestehende Konten und Organisationen wiederverwenden. Nur bei einer bestätigten Person ohne Konto in der Benutzerverwaltung „Bestätigten externen Inhaber still anlegen“ auswählen. Studio bereitet den Zugang inaktiv, ohne Einladung, Rollen, Gruppen oder neuen Mainserver-Provider vor.
+3. Den vorhandenen Mainserver-Zugang über die reguläre Zugangsprüfung verifizieren. Aktivierung und Rechtevergabe bleiben eigene Entscheidungen. Die stille Anlage allein gibt keinen Zugriff.
+4. Die Inhaltsliste erneut aktualisieren. Bei einer eindeutigen verifizierten Bindung ordnet Studio den Inhalt auch bei unveränderter Quellversion zu. Das ist ein Abgleich und kein weiterer externer Wechsel.
 
 ## Bedienung
 
-Im Bearbeitungsmodus steht der Bereich **Inhaber** am Anfang des ersten fachlichen Tabs. Er zeigt den aktuellen Inhaber und den dauerhaften Save-Hinweis. Nutzer mit wirksamem `content.transferOwnership` können **Inhalt übertragen** wählen, persönliche Accounts und Organisationen in einem gemeinsamen Feld suchen und den Wechsel nach einer Auswirkungsprüfung ausdrücklich bestätigen. Die Account-Suche läuft über den tenantgebundenen Keycloak-Provider und kann Namen oder E-Mail-Adressen als Suchschlüssel verwenden. Der Server übernimmt ausschließlich aktive, nicht technische und lokal derselben Instanz zugeordnete Accounts; E-Mail-Adressen werden nicht in der Trefferliste ausgegeben.
+Im Bearbeitungsmodus steht der Bereich **Inhaber** am Anfang des ersten fachlichen Tabs. Er zeigt den aktuellen Inhaber und den dauerhaften Save-Hinweis. Nutzer mit den drei wirksamen Quellrechten können **Inhalt übertragen** wählen, persönliche Accounts und Organisationen in einem gemeinsamen Feld suchen und den Wechsel nach einer Auswirkungsprüfung ausdrücklich bestätigen. Die Account-Suche läuft über den tenantgebundenen Keycloak-Provider und kann Namen oder E-Mail-Adressen als Suchschlüssel verwenden. Der Server übernimmt ausschließlich aktive, nicht technische und lokal derselben Instanz zugeordnete Accounts; E-Mail-Adressen werden nicht in der Trefferliste ausgegeben.
 
 Ohne Suchtext lädt die Auswahl weiterhin eine lokale erste Account-Seite. Ein Keycloak-Ausfall verhindert deshalb nicht das Öffnen der Auswahl. Schlägt eine eingegebene Account-Suche fehl, wird der technische Fehler kenntlich gemacht und nicht als abschließend leere Treffermenge dargestellt. Erreicht eine sehr breite Suche die feste Scan-Grenze, bleiben bereits bestätigte Treffer sichtbar und die Auswahl fordert dazu auf, den Suchbegriff weiter einzugrenzen.
 
-Die Ermittlung und Anzeige des aktuellen Inhabers ist von der Transferberechtigung getrennt. Der Autorisierungs-Endpunkt liefert deshalb auch ohne wirksames `content.transferOwnership` den frisch gelesenen Inhaberstatus mit `canTransfer: false`. Das gilt ebenso für im Editor sichtbare Typen wie Surveys, deren Transfervertrag noch nicht unterstützt wird; nur Zielsuche und Transfer bleiben dort deaktiviert.
+Die Ermittlung und Anzeige des aktuellen Inhabers ist von der Transferberechtigung getrennt. Der Autorisierungs-Endpunkt liefert deshalb auch ohne wirksames `content.transferOwnership` den frisch gelesenen Inhaberstatus mit `canTransfer: false`. Bei übertragbaren Mainserver-Inhalten prüft Studio davor das jeweilige Fachleserecht am konkreten Datensatz. Die Inhaberanzeige steht auch für im Editor sichtbare Typen zur Verfügung, etwa für Surveys, deren Transfervertrag noch nicht unterstützt wird; nur Zielsuche und Transfer bleiben dort deaktiviert.
 
 Die Zielauswahl enthält nur aktive Principals derselben Instanz. Für Mainserver-Inhalte werden verwendbare Credentials verlangt. Ist deren aktuelle DataProvider-Bindung bereits eindeutig und konfliktfrei, ist das Ziel direkt bereit. Fehlt nur die gespeicherte Bindung, bleibt das Ziel auswählbar und wird mit dem Hinweis gekennzeichnet, dass die DataProvider-Zuordnung beim bestätigten Transfer sicher geprüft wird. DataProvider-IDs oder Credentials können nicht frei eingegeben werden.
 
@@ -32,25 +62,32 @@ Der Transfer-Nachlauf prüft die Leseberechtigung des ausführenden Kontos anhan
 
 ## Statische Seiten
 
-Im Plugin **Statische Seiten** steht der Inhaberbereich im Tab **Verwaltung**. Studio prüft `content.transferOwnership` im geltenden Quell-Scope und überträgt die Zuordnung aller Varianten eines Seitenschlüssels in einer lokalen Transaktion. Der HTML-Vertrag liefert keinen DataProvider für diese Ressource. Die bestätigten Varianten-IDs bleiben an den Mainserver-Zielkontext gebunden. Beim ersten Zuordnen eines nicht zugeordneten Altbestands ist der Scope **Alle** erforderlich. [Statische Seiten im Studio](./static-pages.md)
+Im Plugin **Statische Seiten** steht der Inhaberbereich im Tab **Verwaltung**. Studio prüft die Lese- und Bearbeitungsrechte für jede Variante sowie `content.transferOwnership` im geltenden Quell-Scope und überträgt die Zuordnung aller Varianten eines Seitenschlüssels in einer lokalen Transaktion. Der HTML-Vertrag liefert keinen DataProvider für diese Ressource. Die bestätigten Varianten-IDs bleiben an den Mainserver-Zielkontext gebunden. Beim ersten Zuordnen eines nicht zugeordneten Altbestands ist der Scope **Alle** erforderlich. [Statische Seiten im Studio](./static-pages.md)
 
 ## Mehrere Inhalte übertragen
 
+Die Inhaltsübersicht und die Fachlisten für Stellenanzeigen, Baustellen und statische Seiten zeigen den Anzeigenamen in der Spalte **Inhaber**. Bei Mainserver-Inhalten gilt der DataProvider aus dem vorhandenen Listenstand. Für lokale Inhalte und zugeordnete statische Seiten lädt Studio die Namen gesammelt aus der Instanzdatenbank. Statische Seiten in der Inhaltsübersicht erhalten die notwendige Zuordnung mit dem nächsten Listenabgleich. Fehlt der Anzeigename, steht in der Spalte **Unbekannt**.
+
 In der Studio-Inhaltsübersicht lässt sich die Liste nach einer direkt zugeordneten Mainserver-Kategorie filtern. Die Kategorieauswahl setzt die Leseberechtigung für Kategorien voraus. Unterkategorien sind separat auswählbar. Studio übernimmt die IDs tatsächlicher Kategoriezuordnungen aus der Mainserver-Liste und prüft sie vor der Seiteneinteilung. Bei älteren Listenständen stehen die IDs nach der nächsten Inhaltssynchronisierung zur Verfügung. Kategorienamen und freie Zusatzfelder ändern die Treffermenge nicht.
+
+In den Fachlisten für Baustellen und Stellenanzeigen öffnet **Inhalte übertragen** die Sammelauswahl mit dem jeweiligen Inhaltstyp. **Zur Übersicht** führt zurück in die Fachliste.
 
 Wer über die Transferberechtigung verfügt, kann **Inhalte zur Übertragung auswählen** öffnen. Die Auswahl bleibt beim Blättern erhalten. **Treffer auf allen Seiten auswählen** erfasst die gefilterte Liste über alle Seiten für unterstützte Inhaltstypen mit einem passenden Mainserver-Zugang. Studio prüft beim Transfer die Berechtigung für jeden Inhalt. Bei einem unvollständigen Listenstand oder wenn das Listenlimit von 5.000 Einträgen pro Inhaltstyp erreicht ist, bleibt die Auswahl auf einzelne sichtbare Inhalte beschränkt. Studio zeigt den Grund an. Einzelne Treffer lassen sich abwählen. Eine Änderung der Filter setzt die Auswahl zurück. Bei **Auswahl übertragen** werden die ausgewählten Inhalte festgeschrieben. Nach der Zielauswahl bestätigt der Benutzer die Übertragung.
 
-Studio zeigt das Ergebnis je Inhalt an. **Im Abgleich** umfasst unbestätigte Transfers und bestätigte Mainserver-Transfers mit offenem Studio-Nachlauf. **Status aktualisieren** liest das Transferjournal. **Ergebnis schließen** blendet einen offenen Auftrag aus. Mit **Offenen Auftrag anzeigen** lässt er sich wieder öffnen. Nach einem Neuladen im selben Browser-Tab kann **Auftrag fortsetzen** die noch nicht begonnenen Übertragungen ausführen. Bereits angestoßene Übertragungen werden anhand des Journals geprüft. Findet Studio dort keinen Eintrag, kann der Benutzer den Einzeltransfer mit derselben Vorgangs-ID fortsetzen. Der Server prüft die ID unter derselben Inhaltssperre, bevor er einen Transfer ausführt. Die auftragsbezogene Auswahl ist an das Browser-Tab, den Account, die Instanz und den Organisationskontext gebunden.
+Studio zeigt das Ergebnis je Inhalt an. Bei einem Identitätskonflikt bleibt der Eintrag beim bisherigen Inhaber. Die Redaktion lässt die Zuordnung im Mainserver prüfen, bevor sie den betroffenen Eintrag erneut überträgt. Bereits erfolgreiche Einträge bleiben unverändert. **Im Abgleich** umfasst unbestätigte Transfers und bestätigte Mainserver-Transfers mit offenem Studio-Nachlauf. **Status aktualisieren** liest das Transferjournal. **Ergebnis schließen** blendet einen offenen Auftrag aus. Mit **Offenen Auftrag anzeigen** lässt er sich wieder öffnen. Nach einem Neuladen im selben Browser-Tab kann **Auftrag fortsetzen** die noch nicht begonnenen Übertragungen ausführen. Bereits angestoßene Übertragungen werden anhand des Journals geprüft. Findet Studio dort keinen Eintrag, kann der Benutzer den Einzeltransfer mit derselben Vorgangs-ID fortsetzen. Der Server prüft die ID unter derselben Inhaltssperre, bevor er einen Transfer ausführt. Die auftragsbezogene Auswahl ist an das Browser-Tab, den Account, die Instanz und den Organisationskontext gebunden.
+
+Bei neuen Nachrichten ohne externe ID vergibt Studio nach der Idempotenzprüfung eine eigene Kennung im Format `studio-news:<UUID>`. So bleiben auch Entwürfe mit identischem Blocktitel und Veröffentlichungszeitpunkt unterscheidbar. Beim Bearbeiten ohne Angabe einer ID übernimmt Studio die vorhandene Kennung. Nachrichten ohne bisherige Kennung erhalten beim Bearbeiten keine nachträgliche ID. Bestehende Referenzkonflikte und Importsperren bleiben wirksam.
 
 ## Unterstützte Typen
 
-| Typ                                             | Anzeige im Studio | Transfer im Studio |
-| ----------------------------------------------- | ----------------- | ------------------ |
-| News, Veranstaltungen, POIs                     | Ja                | Ja                 |
-| Root-GenericItems, FAQ, Cockpit Cards, Projekte | Ja                | Ja                 |
-| Touren                                          | Kein Editor       | Nein               |
-| Surveys                                         | Ja                | Nein               |
-| Legacy SurveyPolls und Batch-Importe            | Nein              | Nein               |
+| Inhaltstyp | Inhaberübertragung im Studio |
+| --- | --- |
+| Nachrichten, Veranstaltungen, Orte | Über den gemeinsamen Mainserver-Transfer |
+| Eigenständige GenericItems, FAQ, Cockpit-Karten, Projekte, Baustellen, Stellenanzeigen | Über den gemeinsamen Mainserver-Transfer unter dem registrierten Fachtyp |
+| Gutscheine | Gemeinsam mit dem übertragbaren Einlöseort. Gemischte Inhaber blockieren den gemeinsamen Transfer. |
+| Touren und Umfragen | Sobald die dedizierte Mainserver-Mutation den jeweiligen Ressourcentyp unterstützt |
+| Statische Seiten | Über die Studio-Zuordnung für die gesamte Variantenfamilie |
+| Legacy SurveyPolls und Batch-Importe | Kein redaktioneller Studio-Transfer |
 
 Die Konflikt-Changes `add-mainserver-user-conflict-reconciliation` und `auto-reconcile-deleted-user-data-provider-conflicts` pflegen Principal- und DataProvider-Bindungen. Sie übernehmen keine Content-Transfersemantik. Der Transfer konsumiert ausschließlich deren eindeutiges, aktuelles Binding-Ergebnis; eine noch fehlende Zielbindung darf er vor dem Write über denselben authentifizierten Beobachtungsvertrag erzeugen.
 

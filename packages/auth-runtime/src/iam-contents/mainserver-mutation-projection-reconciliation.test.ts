@@ -31,22 +31,25 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
     );
   });
 
-  it('materializes deferred history from the next loaded projection row', async () => {
-    state.query.mockResolvedValue({
-      rows: [
+  it.each([
+    ['generic-items.update', 'generic-items.generic-item', 'projects.project'],
+    ['jobs.update', 'jobs.job', 'jobs.job'],
+  ])('materializes deferred %s history from the next loaded projection row', async (action, journalType, contentType) => {
+    state.query.mockImplementation(async (_sql, params) => ({
+      rows: params[6].includes(journalType) ? [
         {
           operation_external_id: 'operation-1',
-          action_id: 'generic-items.update',
-          content_type: 'generic-items.generic-item',
-          content_id: 'news-1',
-          provider_content_id: 'news-1',
+          action_id: action,
+          content_type: journalType,
+          content_id: 'entry-1',
+          provider_content_id: 'entry-1',
           actor_account_id: '22222222-2222-4222-8222-222222222222',
           keycloak_subject: 'subject-1',
           display_name_ciphertext: 'encrypted-name',
           deferred_at: '2026-09-13T12:02:00.000Z',
         },
-      ],
-    });
+      ] : [],
+    }));
 
     const { reconcileDeferredMainserverMutationProjections } =
       await import('./mainserver-mutation-projection-reconciliation.js');
@@ -59,10 +62,10 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         credentialFingerprint: 'a'.repeat(64),
         rows: [
           {
-            sourceEntityType: 'projects.project',
+            sourceEntityType: contentType,
             journalContentType: 'generic-items.generic-item',
-            sourceEntityId: 'news-1',
-            contentType: 'projects.project',
+            sourceEntityId: 'entry-1',
+            contentType,
             organizationId: '33333333-3333-4333-8333-333333333333',
             title: 'Erfolgreiche Änderung',
             payload: { title: 'Erfolgreiche Änderung' },
@@ -83,9 +86,9 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         '33333333-3333-4333-8333-333333333333',
         '33333333-3333-4333-8333-333333333333',
         'a'.repeat(64),
-        ['news-1'],
-        ['generic-items.generic-item'],
-        ['projects.project'],
+        ['entry-1'],
+        ['generic-items.generic-item', contentType],
+        [contentType],
       ]
     );
     expect(state.query.mock.calls[0]?.[0]).toContain(
@@ -101,9 +104,9 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         authorDisplayMode: 'organization',
         mutationRef: 'operation-1',
         operation: 'update',
-        contentType: 'projects.project',
-        sourceEntityType: 'projects.project',
-        sourceEntityId: 'news-1',
+        contentType,
+        sourceEntityType: contentType,
+        sourceEntityId: 'entry-1',
       })
     );
     expect(state.finalizeMainserverMutationJournal).toHaveBeenCalledWith({
@@ -147,6 +150,7 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
           sourceEntityId: 'event-personal-1',
           contentType: 'events.event-record',
           organizationId: '33333333-3333-4333-8333-333333333333',
+          ownerUserId: '22222222-2222-4222-8222-222222222222',
           title: 'Persönlicher Termin',
           payload: {},
           status: 'draft',
@@ -162,7 +166,11 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         actorAccountId: '22222222-2222-4222-8222-222222222222',
         authorDisplayMode: 'user',
         authorDisplayName: 'Redaktion',
+        confirmedExternalOwner: { type: 'account', id: '22222222-2222-4222-8222-222222222222' },
       })
+    );
+    expect(state.recordSuccessfulExternalContentMutation.mock.calls[0]?.[0]).not.toHaveProperty(
+      'organizationId'
     );
   });
 
@@ -266,6 +274,7 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
           type: 'organization',
           id: '33333333-3333-4333-8333-333333333333',
         },
+        organizationId: '33333333-3333-4333-8333-333333333333',
         preserveExistingContentState: true,
       })
     );
@@ -276,6 +285,59 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
         completedSteps: ['projection_history_reconciled', 'target_projection_refreshed'],
       })
     );
+  });
+
+  it('leaves a confirmed transfer open until the host has reconciled the affected projections', async () => {
+    const principalId = '33333333-3333-4333-8333-333333333333';
+    state.query.mockResolvedValue({
+      rows: [{
+        operation_external_id: 'transfer-replay',
+        action_id: 'content.transferOwnership',
+        content_type: 'poi.point-of-interest',
+        content_id: 'poi-core',
+        provider_content_id: 'poi-source',
+        actor_account_id: '22222222-2222-4222-8222-222222222222',
+        keycloak_subject: 'subject-1',
+        display_name_ciphertext: 'encrypted-name',
+        deferred_at: '2026-09-13T12:02:00.000Z',
+        last_error_code: 'mainserver_projection_credential_cooldown',
+      }],
+    });
+    const completeTransferProjection = vi.fn<(input: unknown) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const { reconcileDeferredMainserverMutationProjections } =
+      await import('./mainserver-mutation-projection-reconciliation.js');
+    const input = {
+      instanceId: 'de-musterhausen',
+      actingPrincipalType: 'organization',
+      actingPrincipalId: principalId,
+      credentialFingerprint: 'b'.repeat(64),
+      completeTransferProjection,
+      rows: [{
+        sourceEntityType: 'poi.point-of-interest',
+        sourceEntityId: 'poi-source',
+        contentType: 'poi.point-of-interest',
+        ownerOrganizationId: principalId,
+        sourceDataProviderId: 'provider-target',
+        title: 'Standort',
+        payload: {},
+        status: 'published',
+        authorDisplayMode: 'organization',
+        author: 'Musterhausen',
+      }],
+    } as const;
+    await expect(reconcileDeferredMainserverMutationProjections(input)).resolves.toBe(0);
+    await expect(reconcileDeferredMainserverMutationProjections(input)).resolves.toBe(1);
+    expect(completeTransferProjection).toHaveBeenLastCalledWith({
+      instanceId: 'de-musterhausen',
+      contentType: 'poi.point-of-interest',
+      contentId: 'poi-core',
+      providerEntityId: 'poi-source',
+      operationExternalId: 'transfer-replay',
+      currentDataProviderId: 'provider-target',
+    });
+    expect(state.finalizeMainserverMutationJournal).not.toHaveBeenCalled();
   });
 
   it('matches a deferred project transfer by provider ID while retaining its project journal type', async () => {
@@ -319,7 +381,7 @@ describe('deferred Mainserver mutation projection reconciliation', () => {
     expect(state.query.mock.calls[0]?.[0]).toContain("journal.preimage->>'id' = ANY($6::text[])");
     expect(state.query.mock.calls[0]?.[1]).toEqual([
       'de-musterhausen', 'organization', '33333333-3333-4333-8333-333333333333',
-      null, 'b'.repeat(64), ['provider-project-1'], ['generic-items.generic-item'],
+      null, 'b'.repeat(64), ['provider-project-1'], ['generic-items.generic-item', 'projects.project'],
       ['projects.project'],
     ]);
     expect(state.recordSuccessfulExternalContentMutation).toHaveBeenCalledWith(

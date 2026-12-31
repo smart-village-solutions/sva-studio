@@ -13,6 +13,10 @@ const host = vi.hoisted(() => ({
   removeMarker: vi.fn(),
   stopDraw: vi.fn(),
   bounds: vi.fn(),
+  fitBounds: vi.fn(),
+  addSource: vi.fn(),
+  addLayer: vi.fn(),
+  getSource: vi.fn(),
   styles: vi.fn(),
   update: vi.fn(),
   draw: undefined as unknown,
@@ -37,7 +41,11 @@ vi.mock('maplibre-gl', () => ({
     }
     setStyle = vi.fn();
     addControl = vi.fn();
-    fitBounds = vi.fn();
+    fitBounds = host.fitBounds;
+    addSource = host.addSource;
+    addLayer = host.addLayer;
+    getSource = host.getSource;
+    getLayer = vi.fn();
     zoomIn = vi.fn();
     zoomOut = vi.fn();
     on(name: string, listener: (event?: unknown) => void) {
@@ -160,6 +168,7 @@ import { ConstructionSiteMap } from '../src/construction-sites.map.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  host.getSource.mockReset();
   host.options = undefined;
   host.events = {};
   host.drawEvents = {};
@@ -225,6 +234,144 @@ describe('construction site configured map', () => {
     await screen.findByText('messages.mapUnavailable');
     expect(host.options).toBeUndefined();
     expect(screen.queryByRole('group', { name: 'geometry.tools' })).toBeNull();
+  });
+  it('fits a highlighted source geometry and shows its information alongside the map', async () => {
+    host.config.mockResolvedValue({ styleUrl: 'https://maps.test/style.json' });
+    const geometryChange = vi.fn();
+    const feature = {
+      type: 'Feature' as const,
+      geometry: {
+        type: 'MultiLineString' as const,
+        coordinates: [
+          [
+            [9, 54],
+            [9.1, 54.1],
+          ],
+        ],
+      },
+      properties: {},
+    };
+    render(
+      <ConstructionSiteMap
+        latitude={null}
+        longitude={null}
+        onChange={vi.fn()}
+        onGeometryChange={geometryChange}
+        sourcePreview={{
+          geometry: {
+            bounds: [9, 54, 9.1, 54.1],
+            data: { type: 'FeatureCollection', features: [feature] },
+          },
+          periods: ['18.12. 8:00–15:00'],
+          restrictions: ['Einspurig'],
+          links: [{ url: 'https://stadt.example/baustellen', description: 'Quelle' }],
+        }}
+      />
+    );
+    await waitFor(() => expect(host.events.load).toBeDefined());
+    act(() => host.events.load?.());
+
+    expect(host.addSource).toHaveBeenCalledWith('construction-site-source', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [feature] },
+    });
+    const [, drawingStyle] = host.styles.mock.calls.find(([mode]) => mode === 'linestring') ?? [];
+    expect(host.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'line',
+        source: 'construction-site-source',
+        filter: ['!=', ['geometry-type'], 'Point'],
+        paint: expect.objectContaining({
+          'line-color': drawingStyle.lineStringColor,
+          'line-width': drawingStyle.lineStringWidth,
+          'line-dasharray': [2, 1.5],
+        }),
+      })
+    );
+    expect(host.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'fill', filter: ['==', ['geometry-type'], 'Polygon'] })
+    );
+    expect(host.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'circle', filter: ['==', ['geometry-type'], 'Point'] })
+    );
+    expect(host.fitBounds).toHaveBeenCalledWith(
+      [9, 54, 9.1, 54.1],
+      expect.objectContaining({ maxZoom: 16 })
+    );
+    expect(screen.getByText('18.12. 8:00–15:00')).toBeTruthy();
+    expect(screen.getByText('Einspurig')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Quelle' }).getAttribute('href')).toBe(
+      'https://stadt.example/baustellen'
+    );
+    expect(geometryChange).not.toHaveBeenCalled();
+  });
+  it('keeps the existing editorial position in view when fitting imported geometry', async () => {
+    host.config.mockResolvedValue({ styleUrl: 'https://maps.test/style.json' });
+    render(
+      <ConstructionSiteMap
+        latitude={52}
+        longitude={13}
+        onChange={vi.fn()}
+        onGeometryChange={vi.fn()}
+        sourcePreview={{
+          geometry: {
+            bounds: [9, 54, 9.1, 54.1],
+            data: {
+              type: 'LineString',
+              coordinates: [
+                [9, 54],
+                [9.1, 54.1],
+              ],
+            },
+          },
+          periods: [],
+          restrictions: [],
+          links: [],
+        }}
+      />
+    );
+    await waitFor(() => expect(host.events.load).toBeDefined());
+    act(() => host.events.load?.());
+    expect(host.bounds.mock.calls).toEqual([[[13, 52]], [[9, 54]], [[9.1, 54.1]]]);
+    expect(host.fitBounds).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the viewport after the save response replaces the imported geometry object', async () => {
+    host.config.mockResolvedValue({ styleUrl: 'https://maps.test/style.json' });
+    const props = {
+      latitude: 52,
+      longitude: 13,
+      onChange: vi.fn(),
+      onGeometryChange: vi.fn(),
+      sourcePreview: {
+        geometry: {
+          bounds: [9, 54, 9.1, 54.1],
+          data: {
+            type: 'LineString',
+            coordinates: [
+              [9, 54],
+              [9.1, 54.1],
+            ],
+          },
+        },
+        periods: [],
+        restrictions: [],
+        links: [],
+      },
+    } satisfies React.ComponentProps<typeof ConstructionSiteMap>;
+    const { rerender } = render(<ConstructionSiteMap {...props} />);
+    await waitFor(() => expect(host.events.load).toBeDefined());
+    act(() => host.events.load?.());
+    expect(host.bounds.mock.calls).toEqual([[[13, 52]], [[9, 54]], [[9.1, 54.1]]]);
+    expect(host.fitBounds).toHaveBeenCalledTimes(1);
+
+    const setData = vi.fn();
+    host.getSource.mockReturnValueOnce({ setData });
+    rerender(
+      <ConstructionSiteMap {...props} sourcePreview={structuredClone(props.sourcePreview)} />
+    );
+
+    expect(setData).toHaveBeenCalledWith(props.sourcePreview.geometry.data);
+    expect(host.fitBounds).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -555,15 +702,19 @@ it('does not revive the first asynchronous initialization after a StrictMode rem
 describe('construction style replacement', () => {
   it('keeps native draw sources and layers without retaining old basemap sources', async () => {
     const { preserveConstructionDrawingStyle } =
-      await import('../src/construction-sites.map-runtime.js');
+      await import('../src/construction-sites.map-style.js');
     const data = { type: 'FeatureCollection' as const, features: [] };
     const previous: import('maplibre-gl').StyleSpecification = {
       version: 8,
       sources: {
         'td-point': { type: 'geojson', data },
+        'construction-site-source': { type: 'geojson', data },
         old: { type: 'vector', url: 'https://old.example' },
       },
-      layers: [{ id: 'td-point', type: 'circle', source: 'td-point' }],
+      layers: [
+        { id: 'td-point', type: 'circle', source: 'td-point' },
+        { id: 'construction-site-source-line', type: 'line', source: 'construction-site-source' },
+      ],
     };
     const next: import('maplibre-gl').StyleSpecification = {
       version: 8,
@@ -574,18 +725,31 @@ describe('construction style replacement', () => {
     };
     const result = preserveConstructionDrawingStyle(previous, next);
     expect(result.sources['td-point']).toBe(previous.sources['td-point']);
+    expect(result.sources['construction-site-source']).toBe(
+      previous.sources['construction-site-source']
+    );
     expect(result.sources.old).toBeUndefined();
-    expect(result.layers.map(({ id }) => id)).toEqual(['background', 'td-point']);
+    expect(result.layers.map(({ id }) => id)).toEqual([
+      'background',
+      'td-point',
+      'construction-site-source-line',
+    ]);
     expect(preserveConstructionDrawingStyle(undefined, next)).toBe(next);
   });
 });
 
 it('creates the construction map with its saved style before loading the default basemap', async () => {
-  host.config.mockResolvedValue({ styleUrl: '/api/v1/iam/map-geocoding/mapstick/styles/osm-bright/style.json' });
+  host.config.mockResolvedValue({
+    styleUrl: '/api/v1/iam/map-geocoding/mapstick/styles/osm-bright/style.json',
+  });
   window.localStorage.setItem('test-map-preference', 'fiord-color');
   try {
     render(<ConstructionSiteMap latitude={51} longitude={10} onChange={vi.fn()} />);
-    await waitFor(() => expect(host.options?.style).toBe('/api/v1/iam/map-geocoding/mapstick/styles/fiord-color/style.json'));
+    await waitFor(() =>
+      expect(host.options?.style).toBe(
+        '/api/v1/iam/map-geocoding/mapstick/styles/fiord-color/style.json'
+      )
+    );
     expect(host.created).toHaveBeenCalledTimes(1);
   } finally {
     window.localStorage.removeItem('test-map-preference');

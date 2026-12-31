@@ -136,7 +136,7 @@ export const MediaAssetCard = ({ asset, referenceCount, usageStatus }: MediaAsse
         className={cn(
           'flex min-h-28 items-center justify-center border-b border-border-subtle text-center',
           previewUrl ? 'overflow-hidden bg-muted' : 'px-4 py-4',
-          isVisualPreview(previewMimeType) && !previewUrl ? 'bg-surface-inset' : 'bg-surface-inset'
+          'bg-surface-inset'
         )}
       >
         {isVisualPreview(previewMimeType) ? (

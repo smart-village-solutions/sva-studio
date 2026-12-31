@@ -1,4 +1,5 @@
 import type { IamContentListItem } from '@sva/core';
+import { readMainserverScopeResolverMode } from '@sva/auth-runtime/server';
 import { resolveMainserverGenericItemContentType } from '@sva/plugin-sdk';
 import {
   listSvaMainserverEvents,
@@ -7,6 +8,8 @@ import {
   listSvaMainserverPoi,
   listSvaMainserverStaticPages,
   listSvaMainserverSurveys,
+  loadSvaMainserverConnection,
+  staticPageSourceId,
   toursRoute,
 } from '@sva/sva-mainserver/server';
 
@@ -18,10 +21,7 @@ import {
   mapSurveyItem,
   mapTourItem,
 } from './iam-content-list-mainserver.js';
-import {
-  MAINSERVER_PROJECTION_ITEM_LIMIT,
-  type MainserverContentType,
-} from './iam-content-list-api.shared.js';
+import { type MainserverContentType } from './iam-content-list-api.shared.js';
 import {
   UNKNOWN_PROJECTION_TIMESTAMP,
   type ContentProjectionSyncTarget,
@@ -73,11 +73,13 @@ export const hasNextProjectionPage = (
   continueAfterEmptyPage = true
 ): boolean => {
   const nextPage = result.pagination.page ?? pageQuery.page;
+  if (result.pagination.hasNextPage && nextPage < pageQuery.page) {
+    throw new Error('Mainserver lieferte eine ungültige Fortsetzung der Inhaltsliste.');
+  }
   return (
     (continueAfterEmptyPage || result.data.length > 0) &&
     nextPage >= pageQuery.page &&
-    result.pagination.hasNextPage &&
-    pageQuery.page * pageQuery.pageSize < MAINSERVER_PROJECTION_ITEM_LIMIT
+    result.pagination.hasNextPage
   );
 };
 
@@ -124,17 +126,28 @@ type MainserverProjectionPageLoader = (
   }>
 ) => Promise<MainserverProjectionLoadedPage>;
 
-export const toProjectionPrincipalContext = (target: ContentProjectionSyncTarget) =>
-  target.actingPrincipalType ? { actingPrincipalType: target.actingPrincipalType } : {};
+export const toProjectionPrincipalContext = (
+  target: ContentProjectionSyncTarget
+): Pick<ContentProjectionSyncTarget, 'actingPrincipalType'> & { editorialRead?: true } => ({
+  ...(target.actingPrincipalType ? { actingPrincipalType: target.actingPrincipalType } : {}),
+  ...((target.actingPrincipalType || !target.organizationId) &&
+  readMainserverScopeResolverMode() === 'automatic'
+    ? { editorialRead: true }
+    : {}),
+});
 
 export async function loadStaticPageProjection(
   target: ContentProjectionSyncTarget,
   credentialSource: 'user' | 'organization'
 ): Promise<MainserverProjectionLoadedPage> {
+  const { interfaceId, config: staticPageConfig } = await loadSvaMainserverConnection(
+    target.instanceId
+  );
   const pages = await listSvaMainserverStaticPages({
     instanceId: target.instanceId,
     keycloakSubject: target.keycloakSubject,
     activeOrganizationId: target.organizationId,
+    staticPageConfig,
     ...toProjectionPrincipalContext(target),
   });
   return {
@@ -152,7 +165,10 @@ export async function loadStaticPageProjection(
       authorDisplayMode: 'organization',
       credentialSource,
       authorizationMode: 'credential_visible_compatibility',
-      payload: {},
+      payload: {
+        staticPageOwnershipSourceId: staticPageSourceId(interfaceId, page.name),
+        staticPageVariant: { name: page.name, version: page.version ?? null },
+      },
       status: 'published',
       validationState: 'valid',
       historyRef: `mainserver:static-pages.page:${page.id}`,

@@ -34,10 +34,7 @@ const documentFor = (revision: string, value: number) => ({
   ...row,
   canCopy: false,
   revision,
-  fields: {
-    alternativeLocation: { state: 'value', value: false },
-    tileTitleLines: { state: 'value', value },
-  },
+  fields: { tileTitleLines: { state: 'value', value } },
 });
 
 afterEach(() => {
@@ -87,11 +84,76 @@ describe('Application workspace JSON settings', () => {
         data: expect.objectContaining({
           id: '10',
           reviewedRevision: 'new',
-          changes: { tileTitleLines: 4 },
+          changes: { tileTitleLines: { set: 4 } },
           choices: { tileTitleLines: 'studio' },
         }),
       })
     );
+  });
+
+  it('marks the line count when the server rejects it', async () => {
+    state.read
+      .mockResolvedValueOnce({ ok: true, data: [row] })
+      .mockResolvedValueOnce({ ok: true, data: documentFor('old', 2) });
+    state.save.mockResolvedValueOnce({
+      ok: true,
+      data: { status: 'invalid', errors: [{ field: 'tileTitleLines', code: 'invalidValue' }] },
+    });
+    render(<AppConfigurationEditor />);
+    await screen.findByRole('option', { name: 'globalSettings' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'JSON-Datei' }), {
+      target: { value: row.name },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: row.id },
+    });
+    fireEvent.change(await screen.findByRole('spinbutton', { name: /Kacheltitel/ }), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Im Mainserver speichern' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('spinbutton', { name: /Kacheltitel/ }).getAttribute('aria-invalid')
+      ).toBe('true')
+    );
+  });
+
+  it('shows no settings form for a file of a module page such as voucherHome (#2191)', async () => {
+    const voucher = { id: '11', name: 'voucherHome', version: null, updatedAt: '2026-12-15T00:00:00Z' };
+    state.read
+      .mockResolvedValueOnce({ ok: true, data: [row, voucher] })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { ...voucher, canCopy: false, revision: 'r1', fields: {} },
+      });
+    render(<AppConfigurationEditor />);
+    await screen.findByRole('option', { name: 'voucherHome' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'JSON-Datei' }), {
+      target: { value: voucher.name },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: voucher.id },
+    });
+    expect(
+      await screen.findByText('Für diese Datei gibt es noch kein Studio-Formular oder das Dokument ist ungültig.')
+    ).toBeTruthy();
+    expect(screen.queryByRole('spinbutton', { name: /Kacheltitel/ })).toBeNull();
+  });
+
+  it('no longer offers „Alternative Standortwahl“; it belongs to Allgemein (#2181)', async () => {
+    state.read
+      .mockResolvedValueOnce({ ok: true, data: [row] })
+      .mockResolvedValueOnce({ ok: true, data: documentFor('old', 2) });
+    render(<AppConfigurationEditor />);
+    await screen.findByRole('option', { name: 'globalSettings' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'JSON-Datei' }), {
+      target: { value: row.name },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'App-Version' }), {
+      target: { value: row.id },
+    });
+    expect(await screen.findByRole('spinbutton', { name: /Kacheltitel/ })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: /Alternative Standortwahl/ })).toBeNull();
   });
 });
 

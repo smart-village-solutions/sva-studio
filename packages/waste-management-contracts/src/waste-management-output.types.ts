@@ -54,10 +54,7 @@ export type WasteCalendarPdfFractionLegendEntry = Readonly<{
   fillColor: readonly [red: number, green: number, blue: number];
 }>;
 
-type WasteCalendarPdfHintLegendEntry = Readonly<{
-  label: string;
-  description: string;
-}>;
+type WasteCalendarPdfHintLegendEntry = Omit<WasteOutputLegendHint, 'id'>;
 
 type WasteCalendarPdfPage = Readonly<{
   title: string;

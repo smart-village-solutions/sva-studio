@@ -322,3 +322,32 @@ it('redacts an unreadable identity-provider rejection', async () => {
   expect(await res.json()).toEqual({ error: { code: 'RECORDING_UNAVAILABLE' } });
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it('forwards a feedback report under the same exchanged user and tenant with the review permission', async () => {
+  const token = await sign({ ssf_permissions: ['ssf.feedback.review'] });
+  const session = await mocks.session();
+  mocks.session.mockResolvedValue({ ...session, accessToken: token });
+  request
+    .mockResolvedValueOnce(Response.json({
+      access_token: token,
+      token_type: 'Bearer',
+      issued_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+    }))
+    .mockResolvedValueOnce(Response.json({ items: [], total: 0 }));
+  const response = await gateway.forwardSsfRecordingRequest(
+    { ...ctx, handlerId: 'ssf.feedback.review' },
+    { method: 'GET', path: '/report?language=ar' },
+  );
+  expect(response.status).toBe(200);
+  expect(request.mock.calls[1]?.[0]).toBe('https://gateway.test/api/admin/feedback/review/report?language=ar');
+  expect(new Headers(request.mock.calls[1]?.[1].headers).get('authorization')).toBe('Bearer ' + token);
+});
+
+it('does not forward feedback reads with configuration permissions alone', async () => {
+  const response = await gateway.forwardSsfRecordingRequest(
+    { ...ctx, handlerId: 'ssf.feedback.review' },
+    { method: 'GET', path: '/report' },
+  );
+  expect(response.status).toBe(403);
+  expect(request).not.toHaveBeenCalled();
+});

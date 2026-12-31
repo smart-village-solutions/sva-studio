@@ -30,7 +30,10 @@ vi.mock('./mainserver-projection-refresh.server.js', () => ({
   refreshProjectionAfterMainserverMutation: vi.fn(),
 }));
 
-import { dispatchMainserverContentOwnershipRequest } from './mainserver-content-ownership-api.server.js';
+import {
+  completeDeferredOwnershipProjection,
+  dispatchMainserverContentOwnershipRequest,
+} from './mainserver-content-ownership-api.server.js';
 import { studioMainserverGenericTypeOwnership } from './mainserver-generic-type-registry.server.js';
 
 const originalActor = {
@@ -91,62 +94,69 @@ describe('mainserver content ownership API projection follow-up', () => {
     });
   });
 
-  it('refreshes the confirmed entity with target credentials without changing provider success', async () => {
-    state.dispatch.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          data: {
-            contentId: 'news-1',
-            targetPrincipal: {
-              type: 'organization',
-              id: '22222222-2222-4222-8222-222222222222',
+  it.each([
+    ['news.article', 'news-1'],
+    ['construction-sites.construction-site', 'construction-1'],
+    ['jobs.job', 'job-1'],
+  ] as const)(
+    'refreshes the confirmed %s entity under target credentials without changing provider success',
+    async (contentType, contentId) => {
+      state.dispatch.mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: {
+              contentId,
+              targetPrincipal: {
+                type: 'organization',
+                id: '22222222-2222-4222-8222-222222222222',
+              },
+              targetDataProvider: { id: 'provider-target', name: 'Zielorganisation' },
             },
-            targetDataProvider: { id: 'provider-target', name: 'Zielorganisation' },
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      )
-    );
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      );
 
-    const response = await dispatchMainserverContentOwnershipRequest(
-      new Request(
-        'https://studio.test/api/v1/mainserver/content-ownership/news.article/news-1/transfer',
-        { method: 'POST' }
-      )
-    );
+      const response = await dispatchMainserverContentOwnershipRequest(
+        new Request(
+          `https://studio.test/api/v1/mainserver/content-ownership/${contentType}/${contentId}/transfer`,
+          { method: 'POST' }
+        )
+      );
 
-    expect(response?.status).toBe(200);
-    expect(state.refreshProjection).toHaveBeenCalledWith(
-      expect.objectContaining({
-        contentType: 'news.article',
-        entityId: 'news-1',
-        organizationId: '22222222-2222-4222-8222-222222222222',
-        actorAccountId: '11111111-1111-4111-8111-111111111111',
-        actorDisplayName: 'Ausführende Person',
-        transferActorReadContext: {
-          keycloakSubject: 'kc-actor',
+      expect(response?.status).toBe(200);
+      expect(state.refreshProjection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contentType,
+          entityId: contentId,
+          organizationId: '22222222-2222-4222-8222-222222222222',
           actorAccountId: '11111111-1111-4111-8111-111111111111',
-          actingPrincipalType: 'user',
-          credentialFingerprint: 'b'.repeat(64),
-        },
-        ownershipPrincipal: {
-          type: 'organization',
-          id: '22222222-2222-4222-8222-222222222222',
-        },
-        actingPrincipalType: 'organization',
-        credentialFingerprint: 'a'.repeat(64),
-        operation: 'update',
-      })
-    );
-    expect(state.finalizeJournal).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      operationExternalId: 'operation-1',
-      providerOutcome: 'succeeded',
-      reconciliationStatus: 'complete',
-      completedSteps: ['target_projection_refreshed'],
-      contentId: 'news-1',
-    });
-  });
+          actorDisplayName: 'Ausführende Person',
+          transferActorReadContext: {
+            keycloakSubject: 'kc-actor',
+            actorAccountId: '11111111-1111-4111-8111-111111111111',
+            actingPrincipalType: 'user',
+            credentialFingerprint: 'b'.repeat(64),
+          },
+          ownershipPrincipal: {
+            type: 'organization',
+            id: '22222222-2222-4222-8222-222222222222',
+          },
+          actingPrincipalType: 'organization',
+          credentialFingerprint: 'a'.repeat(64),
+          operation: 'update',
+        })
+      );
+      expect(state.finalizeJournal).toHaveBeenCalledWith({
+        instanceId: 'instance-1',
+        operationExternalId: 'operation-1',
+        providerOutcome: 'succeeded',
+        reconciliationStatus: 'complete',
+        completedSteps: ['target_projection_refreshed'],
+        contentId,
+      });
+    }
+  );
 
   it('keeps local and provider ids separate after a confirmed project transfer', async () => {
     state.dispatch.mockResolvedValue(
@@ -253,6 +263,53 @@ describe('mainserver content ownership API projection follow-up', () => {
     );
 
     expect(state.finalizeJournal).not.toHaveBeenCalled();
+  });
+
+  it('only closes a deferred transfer after the target projection has been refreshed', async () => {
+    const operation = {
+      instanceId: originalActor.instanceId,
+      contentType: 'poi.point-of-interest',
+      contentId: 'local-poi-1',
+      providerEntityId: 'provider-poi-1',
+      operationExternalId: 'operation-deferred',
+    };
+    const pending = {
+      operationExternalId: operation.operationExternalId,
+      actor: originalActor,
+      expectedDataProviderId: 'provider-target',
+      targetPrincipal: { type: 'organization', id: '22222222-2222-4222-8222-222222222222' },
+    };
+    state.loadRecoverableTransfers.mockImplementation(
+      async ({ currentDataProviderId }: { currentDataProviderId: string }) =>
+        currentDataProviderId === pending.expectedDataProviderId ? [pending] : []
+    );
+    state.refreshProjection.mockResolvedValueOnce(true).mockResolvedValueOnce(undefined);
+
+    await expect(completeDeferredOwnershipProjection({
+      ...operation, currentDataProviderId: 'provider-source',
+    })).resolves.toBe(false);
+    expect(state.refreshProjection).not.toHaveBeenCalled();
+
+    const replay = () => completeDeferredOwnershipProjection({
+      ...operation, currentDataProviderId: 'provider-target',
+    });
+    await expect(replay()).resolves.toBe(false);
+    expect(state.finalizeJournal).not.toHaveBeenCalled();
+    await expect(replay()).resolves.toBe(true);
+    expect(state.refreshProjection).toHaveBeenLastCalledWith(expect.objectContaining({
+      entityId: operation.providerEntityId,
+      mutationRef: operation.operationExternalId,
+      preserveExistingContentState: true,
+    }));
+    expect(state.finalizeJournal).toHaveBeenCalledExactlyOnceWith({
+      instanceId: operation.instanceId,
+      operationExternalId: operation.operationExternalId,
+      providerOutcome: 'succeeded',
+      reconciliationStatus: 'complete',
+      completedSteps: ['target_projection_refreshed'],
+      contentId: operation.contentId,
+    });
+    expect(state.dispatch).not.toHaveBeenCalled();
   });
 
   it('writes account transfers into the recipient scope while retaining the audit actor', async () => {

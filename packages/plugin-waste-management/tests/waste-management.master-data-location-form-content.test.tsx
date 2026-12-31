@@ -52,11 +52,8 @@ vi.mock('@sva/studio-ui-react', () => ({
   ),
 }));
 
-vi.mock('../src/waste-management.master-data-location-assignments.js', () => ({
-  LocationAssignmentsSection: () => <div>assignments</div>,
-}));
-
 vi.mock('../src/waste-management.master-data-location-form.parts.js', () => ({
+  LocationFormAssignments: () => <div>assignments</div>,
   LocationFormActions: ({
     cancelLabel,
     saveLabel,

@@ -84,6 +84,7 @@ export const monitoringENResources = {
       subtitle:
         'Technical history, runtime diagnostics, and result data for a single plugin operation job.',
       back: 'Back to jobs',
+      backToWaste: 'Back to the waste calendar',
       summaryTitle: 'Summary',
       runtimeTitle: 'Runtime',
       resultTitle: 'Result',
@@ -127,6 +128,10 @@ export const monitoringENResources = {
       ariaLabel: 'Job views',
       active: 'Active',
       history: 'History',
+      activeTitle: 'Active jobs',
+      activeDescription: 'Review queued, running, and retrying plugin jobs.',
+      historyTitle: 'Completed jobs',
+      historyDescription: 'Review the results of completed plugin jobs and open individual runs.',
     },
     filters: {
       searchLabel: 'Search',

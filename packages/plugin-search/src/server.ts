@@ -2,6 +2,7 @@ import type {
   PluginServerExecutionHandler,
   PluginServerHandlerExecutionContext,
 } from '@sva/plugin-sdk';
+import type { ReferenceSearchResult } from './search-engine.js';
 import { executeSearch } from './search-engine.js';
 import {
   parseSearchQuery,
@@ -24,9 +25,7 @@ export const checkSearchConnection = async (
 ) => {
   const probe = parseSearchQuery({});
   await Promise.all(
-    searchModels.map((model) =>
-      readCandidatePage(connection, probe, model, 0, fetcher, 0)
-    )
+    searchModels.map((model) => readCandidatePage(connection, probe, model, 0, fetcher, 0))
   );
 };
 
@@ -41,6 +40,8 @@ export type SearchHost = Readonly<{
     graphqlUrl: string
   ) => Promise<SearchConnection | null | undefined>;
   fetchSearch?: SearchFetcher;
+  readReferences?: (instanceId: string, query: SearchQuery) => Promise<ReferenceSearchResult>;
+  handleReferences?: PluginServerExecutionHandler;
   resolve: (
     context: SearchUserContext,
     query: SearchQuery,
@@ -100,6 +101,16 @@ export const readSearchConnection = (
     municipalityIds: config.municipalityIds as number[],
   };
 };
+
+const loadSearchSource = async (host: SearchHost, instanceId: string) => {
+  const graphqlUrl = await host.loadGraphqlUrl(instanceId);
+  if (!graphqlUrl) throw new Error('search_not_configured');
+  const configured = await host.loadInterfaceConnection?.(instanceId, graphqlUrl);
+  if (configured === null) throw new Error('search_not_configured');
+  const connection = configured ?? readSearchConnection(instanceId, graphqlUrl, process.env);
+  return { graphqlUrl, configured, connection };
+};
+
 const json = (body: unknown, status = 200): Response =>
   Response.json(body, {
     status,
@@ -109,9 +120,31 @@ const json = (body: unknown, status = 200): Response =>
       'Referrer-Policy': 'no-referrer',
     },
   });
+
+const handleSearchAvailability = async (
+  host: SearchHost,
+  context: PluginServerHandlerExecutionContext
+): Promise<Response> => {
+  if (context.scope !== 'tenant' || !context.actor.instanceId)
+    return json({ error: 'forbidden' }, 403);
+  try {
+    const { connection } = await loadSearchSource(host, context.actor.instanceId);
+    if (!(await host.contextStamp(context))) return json({ available: false });
+    await checkSearchConnection(connection, host.fetchSearch ?? fetch);
+    return json({ available: true });
+  } catch {
+    return json({ available: false });
+  }
+};
+
 export const createPluginServerHandlers = (
   host: SearchHost
 ): Readonly<Record<string, PluginServerExecutionHandler>> => ({
+  'search.references.list': (context) =>
+    host.handleReferences?.(context) ?? Promise.resolve(json({ error: 'unavailable' }, 503)),
+  'search.references.save': (context) =>
+    host.handleReferences?.(context) ?? Promise.resolve(json({ error: 'unavailable' }, 503)),
+  'search.availability': (context) => handleSearchAvailability(host, context),
   'search.query': async (context) => {
     if (context.scope !== 'tenant' || !context.actor.instanceId)
       return json({ error: 'forbidden' }, 403);
@@ -123,22 +156,20 @@ export const createPluginServerHandlers = (
       return json({ error: 'invalid_search' }, 400);
     }
     try {
-      const graphqlUrl = await host.loadGraphqlUrl(context.actor.instanceId);
-      if (!graphqlUrl) return json({ error: 'search_not_configured' }, 503);
-      const configured = await host.loadInterfaceConnection?.(instanceId, graphqlUrl);
-      if (configured === null) return json({ error: 'search_not_configured' }, 503);
-      const connection = configured ?? readSearchConnection(instanceId, graphqlUrl, process.env);
+      const { graphqlUrl, configured, connection } = await loadSearchSource(host, instanceId);
       const stamp = await host.contextStamp(context);
       if (!stamp) return json({ error: 'search_context_changed' }, 409);
       const locale = context.request.headers.get('Accept-Language')?.toLowerCase().startsWith('en')
         ? 'en'
         : 'de';
+      const readReferences = host.readReferences;
       const data = await executeSearch(
         query,
         {
           readPage: (model, offset) =>
             readCandidatePage(connection, query, model, offset, host.fetchSearch),
           resolve: (candidate) => host.resolve(context, query, candidate),
+          readReferences: readReferences ? () => readReferences(instanceId, query) : undefined,
           isCurrent: async () =>
             (await host.contextStamp(context)) === stamp &&
             (await host.loadGraphqlUrl(instanceId)) === graphqlUrl &&
@@ -155,3 +186,7 @@ export const createPluginServerHandlers = (
     }
   },
 });
+
+export const createPluginJobExecutionHandlers = (runtime: {
+  readonly indexReferences: import('@sva/plugin-sdk').PluginJobExecutionHandler;
+}) => ({ 'search.references.index': runtime.indexReferences });

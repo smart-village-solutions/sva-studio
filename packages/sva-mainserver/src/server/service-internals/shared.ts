@@ -10,12 +10,18 @@ import { z } from 'zod';
 
 import { SvaMainserverError } from '../errors.js';
 
+const graphqlErrorSchema = z.object({
+  message: z.string().optional(),
+  path: z
+    .array(z.union([z.string(), z.number()]))
+    .optional()
+    .catch(undefined),
+  extensions: z.object({ code: z.string().optional() }).optional().catch(undefined),
+});
+
 type GraphqlResponse<TResult> = {
   readonly data?: TResult;
-  readonly errors?: readonly {
-    readonly message?: string;
-    readonly extensions?: { readonly code?: string };
-  }[];
+  readonly errors?: readonly z.infer<typeof graphqlErrorSchema>[];
 };
 
 export type CredentialValue = {
@@ -41,7 +47,10 @@ export type GraphqlOperationInput = SvaMainserverConnectionInput & {
   readonly document: string;
   readonly operationName: string;
   readonly variables?: Record<string, unknown>;
-  readonly mapErrorCode?: (code: string) => SvaMainserverError | undefined;
+  readonly mapErrorCode?: (
+    code: string,
+    error?: z.infer<typeof graphqlErrorSchema>
+  ) => SvaMainserverError | undefined;
   readonly allowRetry?: boolean;
 };
 
@@ -64,14 +73,7 @@ export const MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS = 10_000;
 
 const graphqlResponseSchema = z.object({
   data: z.unknown().optional(),
-  errors: z
-    .array(
-      z.object({
-        message: z.string().optional(),
-        extensions: z.object({ code: z.string().optional() }).optional().catch(undefined),
-      })
-    )
-    .optional(),
+  errors: z.array(graphqlErrorSchema).optional(),
 });
 
 export const toSvaMainserverError = (input: {
@@ -190,8 +192,8 @@ export const parseGraphqlPayload = <TResult>(
 
   const result = payloadResult.data as GraphqlResponse<TResult>;
   if (result.errors && result.errors.length > 0) {
-    const code = result.errors.length === 1 ? result.errors[0]?.extensions?.code : undefined;
-    const mappedError = code ? mapErrorCode?.(code) : undefined;
+    const error = result.errors.length === 1 ? result.errors[0] : undefined;
+    const mappedError = error ? mapErrorCode?.(error.extensions?.code ?? '', error) : undefined;
     if (mappedError) throw mappedError;
     const errorMessages = result.errors
       .map((error) => error.message?.trim())

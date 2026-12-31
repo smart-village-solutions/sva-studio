@@ -91,9 +91,10 @@ ermöglicht die Klärung. Fehlende Bus-Konfiguration betrifft nur diesen Bereich
   vorhandenen Editor. Ein eigener Text hat Vorrang vor der allgemeinen Vorlage.
   „Servervorlage verwenden“ bei Einladungen beziehungsweise „Allgemeine Vorlage verwenden“
   bei Bestätigungen entfernt den Instanz-Override und stellt die Vererbung wieder her.
-  Speichern erhält den Studio-Stand und gleicht ihn mit Keycloak ab. Fehler oder externe
-  Änderungen bleiben sichtbar; „Keycloak-Stand übernehmen“ und „Studio-Stand übertragen“
-  verlangen einen expliziten Abgleich. Es wird dabei keine E-Mail versendet.
+  Studio gleicht die Einladungsvorlage bei jeder Einladung automatisch ab. Bei einem
+  vorübergehenden Fehler kann die Einladung erneut gesendet werden. Bei Bestätigungen
+  lassen sich abweichende Texte im Keycloak-Abgleich prüfen und ausdrücklich übernehmen
+  oder übertragen.
 - **Berechtigung:** `iam.invitationTemplate.manage` gilt für beide E-Mail-Vorlagen der
   eigenen Instanz; eine andere Instanz lässt sich über diese Seite nicht auswählen.
 - **Leitfragen / Stichwörter:** Welcher Bestätigungstext gilt? Wie entferne ich einen
@@ -106,9 +107,9 @@ ermöglicht die Klärung. Fehlende Bus-Konfiguration betrifft nur diesen Bereich
 - **Route / Typ / Owner:** `/admin/templates`, Detail, Host.
 - **Nutzerziel:** Den Standardtext und das Ziel nach dem Passwortsetzen für neue Einladungen verwalten.
 - **Produktfakten:** Betreff und Nachricht werden systemweit gespeichert. Instanzen ohne eigenen
-  Text verwenden dieses Template; fehlt auch das System-Template, greift der eingebaute
-  SVA-Standard. „Zurücksetzen“ entfernt nur das System-Template und aktiviert damit wieder den
-  eingebauten Standard.
+  Text verwenden dieses Template. Fehlt auch das System-Template, verwendet Keycloak die
+  Einladungstexte seines aktiven Themes. „Keycloak-Standard verwenden“ entfernt die allgemeine
+  Einladungsvorlage.
 - **Einladungsziel:** Ohne Zielauswahl gilt Studio. Als systemweiter Standard kann
   KasselDIALOG gewählt werden; bei der Nutzeranlage ist eine abweichende
   Auswahl möglich. Erneutes Senden verwendet das am Konto gespeicherte Ziel.

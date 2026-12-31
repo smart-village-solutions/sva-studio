@@ -1,0 +1,10 @@
+{
+  "prNumber": 2545,
+  "body": "Improved Smart Speech Flow recovery after database connection or lock failures.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.8",
+      "body": "Studio stays up if an idle database connection drops, and later reconciliation can retry after a failed lock release."
+    }
+  }
+}

@@ -4,6 +4,7 @@ export const homeDEResources = {
       title: 'KasselDIALOG',
       subtitle: 'Die Steueroberfläche für den virtuellen Dolmetscher.',
       body: 'Melden Sie sich an, um Ihre Einstellungen und Benutzer zu verwalten.',
+      welcome: 'Hier verwalten Sie den virtuellen Dolmetscher der Stadt Kassel.',
     },
   },
   devAuth: {

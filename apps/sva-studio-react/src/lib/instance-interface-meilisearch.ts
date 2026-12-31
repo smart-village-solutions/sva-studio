@@ -4,6 +4,11 @@ const meilisearchEnvironments = ['production', 'staging', 'development', 'test']
 export const hasLegacyMeilisearchSource = (instanceId: string): boolean =>
   instanceId === 'bb-guben' || instanceId === 'de-studio-sandbox';
 
+export const meilisearchReferenceIndex = (
+  instanceId: string,
+  environment: (typeof meilisearchEnvironments)[number]
+): string => `studio_search_references_${environment}_${instanceId}`;
+
 export const meilisearchPublicConfigSchema = z.object({
   origin: z
     .string()
@@ -46,6 +51,7 @@ export const meilisearchInterfaceDraftSchema = z
     config: meilisearchPublicConfigSchema
       .extend({
         apiKey: z.string().trim().max(8192).regex(/^\S*$/),
+        referenceApiKey: z.string().trim().max(8192).regex(/^\S*$/).optional(),
       })
       .strict(),
   })
@@ -54,6 +60,7 @@ export const meilisearchInterfaceDraftSchema = z
 export type MeilisearchInterfaceFields = Readonly<{
   type: 'meilisearch';
   apiKeyConfigured: boolean;
+  referenceApiKeyConfigured?: boolean;
   config: z.infer<typeof meilisearchPublicConfigSchema>;
 }>;
 

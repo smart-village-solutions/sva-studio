@@ -6,13 +6,15 @@ import { useNavigate } from '@tanstack/react-router';
 import { useWasteToursViewModel } from './use-waste-tours-view-model.js';
 import { TourAssignmentsPage } from './waste-management.tours-assignments-page.js';
 import { resolveTourAssignmentLocationOptions } from './waste-management.tours.locations.js';
-import { toToursListSearch } from './waste-management.tours-list-view.navigation.js';
+import {
+  toEditTourSearch,
+  toToursListSearch,
+} from './waste-management.tours-list-view.navigation.js';
 import { captureWasteTourAssignmentWriteAccess } from './waste-management.ui-access.js';
 import { WasteToursDialogs } from './waste-management.tours-dialogs-panel.js';
 import {
-  useWasteToursDuplicateRouteHydration,
+  useWasteToursCreateRouteHydration,
   useWasteToursEditRouteHydration,
-  useWasteToursSuccessRedirect,
 } from './waste-management.tours-panel.effects.js';
 import { WasteToursFormView, WasteToursListView } from './waste-management.tours-panel.views.js';
 import type { WasteManagementSearchParams } from './search-params.js';
@@ -32,22 +34,28 @@ const WasteToursAssignmentRoute = ({
   const assignmentTour = controller.overview?.tours.find((tour) => tour.id === search.tourId);
   const assignmentLocations = useMemo(
     () =>
-      resolveTourAssignmentLocationOptions(pt, controller.masterDataOverview, assignmentTour?.id),
-    [pt, controller.masterDataOverview, assignmentTour?.id]
+      resolveTourAssignmentLocationOptions(
+        pt,
+        controller.masterDataOverview,
+        assignmentTour?.id,
+        controller.overview?.tours
+      ),
+    [pt, controller.masterDataOverview, assignmentTour?.id, controller.overview?.tours]
   );
 
-  const goToList = (saved = false) =>
+  const goBack = () =>
     void navigate({
       to: '/plugins/waste-management',
-      search: toToursListSearch(search),
+      search: assignmentTour
+        ? toEditTourSearch(search, assignmentTour.id)
+        : toToursListSearch(search),
       replace: true,
-      ignoreBlocker: saved,
     });
   if (!assignmentContextKey || !assignmentTour) {
     return (
       <>
-        <Button type="button" variant="secondary" onClick={() => goToList()}>
-          {pt('tours.assignments.actions.backToList')}
+        <Button type="button" variant="secondary" onClick={() => goBack()}>
+          {pt(assignmentTour ? 'tours.actions.backToTour' : 'tours.assignments.actions.backToList')}
         </Button>
         <StudioErrorState>
           {pt(
@@ -68,15 +76,12 @@ const WasteToursAssignmentRoute = ({
       loading={controller.assignmentContextLoading}
       unavailable={!controller.masterDataOverview}
       message={controller.message}
-      onBack={() => goToList()}
+      onBack={goBack}
       onSubmit={async (changes) => {
         const canContinue = captureWasteTourAssignmentWriteAccess(assignmentContextKey);
-        if (
-          canContinue &&
-          (await controller.onSubmitAssignments(assignmentTour.id, changes, canContinue))
-        ) {
-          goToList(true);
-        }
+        return canContinue
+          ? controller.onSubmitAssignments(assignmentTour.id, changes, canContinue)
+          : false;
       }}
     />
   );
@@ -86,22 +91,27 @@ export const WasteToursPanel = ({
   search,
   assignmentContextKey = null,
   canDuplicateTour = false,
+  canManageTours = false,
   canManageScheduling = false,
 }: {
   readonly search: WasteManagementSearchParams;
   readonly assignmentContextKey?: string | null;
   readonly canDuplicateTour?: boolean;
+  readonly canManageTours?: boolean;
   readonly canManageScheduling?: boolean;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
   const navigate = useNavigate();
   const controller = useWasteToursViewModel(pt, search);
 
-  useWasteToursSuccessRedirect({ controller, navigate, search });
   useWasteToursEditRouteHydration({ controller, navigate, search });
-  useWasteToursDuplicateRouteHydration({ controller, search });
-
-  if (controller.loading) {
+  useWasteToursCreateRouteHydration({ controller, search });
+  if (
+    controller.loading ||
+    (search.toursView === 'edit' &&
+      controller.schedulingLoadState === 'loading' &&
+      controller.tourForm.id !== search.tourId)
+  ) {
     return <StudioLoadingState>{pt('tours.messages.loading')}</StudioLoadingState>;
   }
 
@@ -127,7 +137,6 @@ export const WasteToursPanel = ({
       canManageScheduling={canManageScheduling}
     />
   );
-
   if (search.toursView !== 'list') {
     return (
       <>
@@ -135,6 +144,7 @@ export const WasteToursPanel = ({
           controller={controller}
           search={search}
           canManageAssignments={assignmentContextKey !== null}
+          canManageTours={canManageTours}
           canManageScheduling={canManageScheduling}
         />
         {dialogs}

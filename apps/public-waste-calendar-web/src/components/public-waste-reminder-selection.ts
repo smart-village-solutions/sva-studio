@@ -152,44 +152,43 @@ const useReminderSettings = (
 ) => {
   const [overrides, setOverrides] = React.useState<{
     locationKey: string;
-    byFraction: ReadonlyMap<string, WasteReminderTiming>;
+    timings: ReadonlyMap<string, WasteReminderTiming>;
   }>();
-  const items = context.supportedFractions.flatMap((fraction) => {
-    const slot = fraction.slots[0];
-    if (!slot) return [];
-
-    const maxLeadDays = Math.min(
-      slot.maxLeadDays,
-      wasteManagementMasterDataContract.fractionReminderLeadDayMax
-    );
-    const override =
-      overrides?.locationKey === locationKey ? overrides.byFraction.get(fraction.id) : undefined;
-    return [
-      {
+  const fractions = context.supportedFractions.map((fraction) => ({
+    id: fraction.id,
+    label: fraction.label,
+    slots: fraction.slots.map((slot) => {
+      const maxLeadDays = Math.min(
+        slot.maxLeadDays,
+        wasteManagementMasterDataContract.fractionReminderLeadDayMax
+      );
+      const key = JSON.stringify([fraction.id, slot.id]);
+      const override = overrides?.locationKey === locationKey ? overrides.timings.get(key) : undefined;
+      return {
+        key,
         fractionId: fraction.id,
         slotId: slot.id,
-        label: fraction.label,
         maxLeadDays,
         timing: {
           leadDays: Math.min(override?.leadDays ?? slot.defaultLeadDays, maxLeadDays),
           time: override?.time ?? '09:00',
         },
-      },
-    ];
-  });
-  const updateTiming = (fractionId: string, timing: WasteReminderTiming) => {
+      };
+    }),
+  }));
+  const items = fractions.flatMap(({ slots }) => slots);
+  const updateTiming = (key: string, timing: WasteReminderTiming) => {
     setOverrides((current) => {
-      const byFraction = new Map(
-        current?.locationKey === locationKey ? current.byFraction : undefined
-      );
-      byFraction.set(fractionId, timing);
-      return { locationKey, byFraction };
+      const timings = new Map(current?.locationKey === locationKey ? current.timings : undefined);
+      timings.set(key, timing);
+      return { locationKey, timings };
     });
   };
   return {
+    fractions,
     items,
     updateTiming,
-    complete: context.isFullySupported && items.length === context.supportedFractions.length,
+    complete: context.isFullySupported && fractions.every(({ slots }) => slots.length > 0),
     valid: items.every(({ timing }) => isWasteReminderTime(timing.time)),
   };
 };
@@ -233,10 +232,10 @@ export const usePublicWasteActionState = (input: ActionStateInput) => {
             apiOrigin
           )
         : undefined,
-    calendarItems: calendar.items,
+    calendarFractions: calendar.fractions,
     calendarSelectionComplete: calendar.complete,
     updateCalendarTiming: calendar.updateTiming,
-    emailItems: email.items,
+    emailFractions: email.fractions,
     updateEmailTiming: email.updateTiming,
     canSubmit:
       emailSelectionComplete &&

@@ -99,7 +99,9 @@ jobs:
         run: pnpm --filter sva-studio-react exec playwright install chromium
 
       - name: Start Redis for E2E
-        run: docker run -d --name sva-studio-redis-e2e -p 6379:6379 redis:7-alpine
+        run: >-
+          docker run -d --name sva-studio-redis-e2e -p 6379:6379
+          ghcr.io/smart-village-solutions/sva-studio-ci-redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 
       - name: Start required services
         run: docker compose -f compose.monitoring.yaml up -d loki otel-collector promtail

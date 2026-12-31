@@ -62,8 +62,8 @@ verlorenen oder kompromittierten alten Schlüssels dargestellt werden.
 ### Requirement: Explizite Transferberechtigung und echte Benutzeridentität
 
 Studio SHALL `ssf.recording.access.transfer` als explizite mandantengebundene
-Berechtigung für die Zugangsübertragung verwenden. Sie MUST von automatischen
-Administrationsvollrechten ausgeschlossen werden. Gateway-Aufrufe MUST mit
+Berechtigung für die Zugangsübertragung verwenden. Der Mandantenabgleich MUST
+sie bei aktivem SSF-Modul an `system_admin` vergeben. Gateway-Aufrufe MUST mit
 einem validierbaren Benutzer-Token erfolgen, das serverseitig über konfigurierten
 RFC-8693-Token-Exchange gewonnen wird. Ursprüngliches Subjekt, Tenant, Sitzung und vorhandene Authentifizierungskontext-Claims MUST erhalten bleiben. Fehlende optionale Claims sowie das Alter der Anmeldung SHALL die Aktion nicht sperren.
 

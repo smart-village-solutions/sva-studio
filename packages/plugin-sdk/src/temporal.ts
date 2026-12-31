@@ -39,6 +39,14 @@ const parseDate = (value?: string): Date | null => {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
+// Database timestamps can use a space and a short offset. Keep their precision when editing.
+const normalizeEditorInstant = (value?: string): string | undefined =>
+  value?.replace(
+    /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?)([+-]\d{2})(?::?(\d{2}))?$/,
+    (_match, day: string, time: string, hours: string, minutes?: string) =>
+      `${day}T${time}${hours}:${minutes ?? '00'}`
+  );
+
 const formatEditorDateTimeParts = (date: Date) => {
   const parts = editorDateTimePartsFormatter.formatToParts(date);
   const readPart = (type: Intl.DateTimeFormatPartTypes) =>
@@ -144,7 +152,7 @@ export const formatDateTimeInEditorTimeZone = (
   value?: string,
   locale?: string
 ): string | undefined => {
-  const date = parseDate(value);
+  const date = parseDate(normalizeEditorInstant(value));
   return date
     ? createDateTimeFormatter(resolveEditorLocale(locale), {
         year: 'numeric',
@@ -161,7 +169,7 @@ export const formatTechnicalDateTimeInEditorTimeZone = (
   value?: string,
   locale?: string
 ): string | undefined => {
-  const date = parseDate(value);
+  const date = parseDate(normalizeEditorInstant(value));
   return date
     ? createDateTimeFormatter(resolveEditorLocale(locale), {
         year: 'numeric',
@@ -177,7 +185,7 @@ export const formatTechnicalDateTimeInEditorTimeZone = (
 };
 
 export const toDatetimeLocalValue = (value?: string): string => {
-  const date = parseDate(value);
+  const date = parseDate(normalizeEditorInstant(value));
   if (!date) {
     return '';
   }
@@ -214,10 +222,11 @@ export const fromDatetimeLocalValue = (value: string, referenceValue?: string): 
     date.getUTCSeconds() === second &&
     date.getUTCMilliseconds() === millisecond;
 
-  if (referenceValue) {
-    const referenceDate = parseDate(referenceValue);
+  const normalizedReference = normalizeEditorInstant(referenceValue);
+  if (normalizedReference) {
+    const referenceDate = parseDate(normalizedReference);
     if (referenceDate && matchesInput(referenceDate)) {
-      return referenceValue;
+      return normalizedReference;
     }
   }
 

@@ -1,5 +1,6 @@
 import { contentENErrors } from './content.errors.partial.resources.js';
 
+import { contentENSync } from './content.sync.partial.resources.js';
 export const contentENResources = {
   leaveGuard: {
     save: 'Save and continue',
@@ -109,6 +110,12 @@ export const contentENResources = {
     ariaLabel: 'Content',
     headerTitle: 'Title',
     headerType: 'Type',
+    headerOwner: 'Owner',
+    ownerUnavailable: 'Unknown',
+    pushSent: 'Push sent on {{date}}',
+    pushPlanned: 'Push scheduled for {{date}}',
+    pushStopped: 'Reschedule push',
+    pushFailed: 'Push unconfirmed',
     headerPublished: 'Published at',
     headerCreated: 'Created at',
     headerUpdated: 'Updated at',
@@ -172,6 +179,7 @@ export const contentENResources = {
     contextUnavailable:
       'The author context could not be determined unambiguously. Write actions remain blocked.',
     resourceLoading: 'The resource principal is loading. Write actions are temporarily blocked.',
+    resourceDenied: 'You do not have permission to read this content.',
     resourceUnavailable:
       'The resource principal could not be determined unambiguously. Write actions remain blocked.',
     mainserverNotReady:
@@ -181,6 +189,7 @@ export const contentENResources = {
     title: 'Owner',
     currentOwner: 'Current owner',
     noOwner: 'No unambiguous owner assigned',
+    externalOwner: '{{name}} (external)',
     ownerUnresolved: 'Not unambiguously assigned to an account or organization.',
     ownerResolutionFailed: 'The account or organization assignment could not be checked.',
     account: 'Personal account',
@@ -217,6 +226,8 @@ export const contentENResources = {
     credentialsMissing: 'No usable credentials are configured for the selected target owner.',
     targetVerificationFailed: 'The target owner DataProvider assignment could not be confirmed.',
     unsupported: 'This content type does not support ownership transfer.',
+    checking: 'Checking transfer permission.',
+    checkFailed: 'Could not check transfer permission.',
     providerRejected: 'The Mainserver rejected the transfer.',
     reconciliationRequired:
       'The transfer result is ambiguous. Do not retry and have the operation reviewed.',
@@ -268,6 +279,7 @@ export const contentENResources = {
       '{{failedCount}} content items could not be deleted. The failed selection is retained.',
     deleteRefreshError: 'Deletion succeeded, but the content list could not be refreshed.',
     loading: 'Loading content ...',
+    refreshing: 'Refreshing content …',
     loadError: 'Content could not be loaded.',
     saveError: 'Content could not be saved.',
     actionsDisabled:
@@ -340,19 +352,7 @@ export const contentENResources = {
       'Instance: {{instance}}\nFunction/content type: {{contentType}}\nRecorded (UTC): {{time}}\nSource: {{source}}\nError code: {{code}}\nRecovery reason: {{reason}}\nOutcome: {{outcome}}\nOriginal request ID: {{requestId}}\nRecovery request ID: {{recoveryRequestId}}',
     copyFailure: 'Copying was unavailable. Select the text in the field and copy it manually.',
   },
-  sync: {
-    refresh: 'Refresh',
-    refreshing: 'Refreshing ...',
-    running: 'Mainserver content is currently synchronizing in the background.',
-    partial:
-      'This list is incomplete. Sorting, filters, and counts apply only to content already available locally.',
-    runningWithSnapshot:
-      'Mainserver content is currently synchronizing in the background. The last successful snapshot from {{value}} is still shown.',
-    stale:
-      'The displayed Mainserver content comes from the last successful sync at {{value}}. A background refresh was started.',
-    staleWithError:
-      'The displayed Mainserver content comes from the last successful sync at {{value}}. The last background refresh reported {{errorCode}}.',
-  },
+  sync: contentENSync,
   diagnostics: {
     title: 'Mainserver authoring diagnostics',
     description:

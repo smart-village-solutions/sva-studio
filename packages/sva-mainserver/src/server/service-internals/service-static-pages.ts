@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
+import { compareUtf16CodeUnits } from '@sva/core';
+import { sanitizeStaticPageHtml } from '@sva/core/rich-text-html';
+import { normalizeStaticPageHtmlAttribute } from '@sva/core/rich-text-html-policy';
+import { Parser } from 'htmlparser2';
 import { z } from 'zod';
 import type { SvaMainserverConnectionInput, SvaMainserverInstanceConfig } from '../../types.js';
 import type { createServiceContext } from './service-context.js';
@@ -48,7 +51,7 @@ type Html = z.output<typeof htmlSchema>;
 type Detail = Metadata & {
   content: string;
   fingerprint: string;
-  canEditHtml: boolean;
+  canCopySource: boolean;
 };
 type Outcome =
   | { status: 'saved'; page: Detail }
@@ -93,14 +96,67 @@ const fingerprint = (page: Html) =>
     .update(JSON.stringify([page.id, page.name, page.version, page.updatedAt, page.content]))
     .digest('hex');
 
+const comparableHtml = (source: string) => {
+  const tokens: string[][] = [];
+  let text = '';
+  const flushText = () => {
+    if (!text) return;
+    tokens.push(['text', text]);
+    text = '';
+  };
+  const record = (...token: string[]) => {
+    flushText();
+    tokens.push(token);
+  };
+  new Parser({
+    onopentag(name, attributes) {
+      const comparable = { ...attributes };
+      if (comparable.style) {
+        comparable.style =
+          normalizeStaticPageHtmlAttribute('style', comparable.style) ?? comparable.style;
+      }
+      if (name === 'a' && comparable.target === '_blank') {
+        const rel = (comparable.rel ?? '').trim().toLowerCase().split(/\s+/u);
+        // The sanitizer supplies both protections for links that open a tab.
+        if (rel.every((value) => ['', 'noopener', 'noreferrer'].includes(value))) {
+          comparable.rel = 'noopener noreferrer';
+        }
+      }
+      const sortedAttributes = Object.entries(comparable).sort((left, right) =>
+        compareUtf16CodeUnits(left.join(','), right.join(','))
+      );
+      record('open', name, ...sortedAttributes.flat());
+    },
+    ontext(value) {
+      text += value;
+    },
+    onclosetag(name) {
+      record('close', name);
+    },
+    oncomment(value) {
+      record('comment', value);
+    },
+    onprocessinginstruction(name, value) {
+      record('instruction', name, value);
+    },
+  }).end(source);
+  flushText();
+  return JSON.stringify(tokens);
+};
+
+const preservesHtml = (source: string, safe: string) =>
+  safe === source || comparableHtml(source) === comparableHtml(safe);
+
 const present = (page: Html): Detail => {
   const { content, ...metadata } = page;
-  const safe = sanitizeRichTextHtml(content ?? '');
+  const source = content ?? '';
   return {
     ...metadata,
-    content: safe,
+    content: source,
     fingerprint: fingerprint(page),
-    canEditHtml: safe === (content ?? '') && nameSchema.safeParse(page.name).success,
+    canCopySource:
+      nameSchema.safeParse(page.name).success &&
+      preservesHtml(source, sanitizeStaticPageHtml(source)),
   };
 };
 
@@ -157,9 +213,6 @@ export const createStaticPageService = (context: Context) => {
       if (!current) return { status: 'missing' };
       if (fingerprint(current) !== parsed.baseline) return { status: 'conflict' };
       if (parsed.action === 'delete') return remove(context, listAll, input, config, current.id);
-      if (!present(current).canEditHtml) {
-        return { status: 'unsupported' };
-      }
       return write(
         context,
         readAll,
@@ -180,7 +233,8 @@ async function write(
   target: Pick<Html, 'name' | 'version'> & { content: string },
   id: string | undefined
 ): Promise<Outcome> {
-  const content = sanitizeRichTextHtml(target.content);
+  const content = sanitizeStaticPageHtml(target.content);
+  if (!preservesHtml(target.content, content)) return { status: 'unsupported' };
   let responseId = id;
   let acknowledged = false;
   try {

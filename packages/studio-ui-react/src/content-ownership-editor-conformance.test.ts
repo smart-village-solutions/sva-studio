@@ -74,7 +74,7 @@ describe('content ownership editor conformance', () => {
       'supported={ownershipSupport.transfer && transferCapabilityConfirmed}'
     );
     expect(boundary).toContain(
-      "canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized}"
+      "canTransfer={resolution.kind === 'ready' && Boolean(user) && transferAuthorized === true}"
     );
   });
 });

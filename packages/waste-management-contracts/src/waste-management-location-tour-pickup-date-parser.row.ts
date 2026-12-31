@@ -1,4 +1,5 @@
 import type { ParsedHeaderLayout } from './waste-management-location-tour-pickup-date-parser.header.js';
+import { normalizeWasteImportPickupDate } from './waste-management-location-tour-pickup-date-import.normalize.js';
 import {
   type WasteLocationTourPickupDateImportIssue,
   type WasteLocationTourPickupDateImportRow,
@@ -9,48 +10,30 @@ export const isEmptyRow = (cells: readonly string[]): boolean =>
   cells.every((cell) => cell.trim().length === 0);
 const isUuid = (value: string): boolean =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-const isValidPickupDateValue = (value: string): boolean => {
-  const normalized = value.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-    return false;
-  }
-
-  const parsed = new Date(`${normalized}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime())) {
-    return false;
-  }
-
-  const [year, month, day] = normalized.split('-').map((entry) => Number(entry));
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() + 1 === month &&
-    parsed.getUTCDate() === day
-  );
-};
-
 const readOptionalCell = (cells: readonly string[], index: number | undefined): string =>
   index === undefined ? '' : (cells[index]?.trim() ?? '');
 
 const validateDataRow = (input: {
   readonly assignmentId: string;
   readonly city: string;
-  readonly pickupDate: string;
+  readonly rawPickupDate: string;
+  readonly pickupDate: string | null;
   readonly rowNumber: number;
   readonly issues: WasteLocationTourPickupDateImportIssue[];
 }): void => {
-  const { assignmentId, city, pickupDate, rowNumber, issues } = input;
+  const { assignmentId, city, rawPickupDate, pickupDate, rowNumber, issues } = input;
   if (!city) {
     issues.push({ rowNumber, column: 'Ort', message: 'Ort ist ein Pflichtfeld.' });
   }
-  if (pickupDate && !isValidPickupDateValue(pickupDate)) {
+  if (rawPickupDate && pickupDate === null) {
     issues.push({
       rowNumber,
       column: 'Abholdatum',
-      message: 'Abholdatum muss als ISO-Datum im Format YYYY-MM-DD angegeben werden.',
-      value: pickupDate,
+      message: 'Abholdatum muss ein gültiges Datum im Format TT.MM.JJJJ oder JJJJ-MM-TT sein.',
+      value: rawPickupDate,
     });
   }
-  if (assignmentId && !pickupDate) {
+  if (assignmentId && !rawPickupDate) {
     issues.push({
       rowNumber,
       column: 'Abholdatum',
@@ -103,11 +86,12 @@ export const parseDataRow = (input: {
   const city = cells[headerLayout.cityIndex]?.trim() ?? '';
   const rawStreet = readOptionalCell(cells, headerLayout.streetIndex);
   const rawHouseNumbers = readOptionalCell(cells, headerLayout.houseNumbersIndex);
-  const pickupDate = readOptionalCell(cells, headerLayout.pickupDateIndex);
+  const rawPickupDate = readOptionalCell(cells, headerLayout.pickupDateIndex);
+  const pickupDate = normalizeWasteImportPickupDate(rawPickupDate);
   const note = readOptionalCell(cells, headerLayout.noteIndex);
   const rowIssuesBefore = issues.length;
 
-  validateDataRow({ assignmentId, city, pickupDate, rowNumber, issues });
+  validateDataRow({ assignmentId, city, rawPickupDate, pickupDate, rowNumber, issues });
   const tourNamesByFractionName = buildTourNamesByFractionName(cells, headerLayout, fractionNames);
 
   if (Object.keys(tourNamesByFractionName).length === 0) {
@@ -129,7 +113,7 @@ export const parseDataRow = (input: {
     city,
     street: rawStreet || wasteLocationTourPickupDateImportDefaults.allStreetsName,
     houseNumbers: rawHouseNumbers || wasteLocationTourPickupDateImportDefaults.allHouseNumbersName,
-    pickupDate: pickupDate || undefined,
+    pickupDate: pickupDate ?? undefined,
     note: note || undefined,
     tourNamesByFractionName,
   };

@@ -12,7 +12,7 @@ export const useAuthSession = (): AuthContextValue => {
   const attemptSilentSessionRecovery = useSilentAuthRecovery(base);
   const handleUnauthorizedSession = useUnauthorizedAuthRecovery(base, attemptSilentSessionRecovery);
   const loadUser = useAuthLoad(base, handleUnauthorizedSession);
-  useAuthSessionEffects(base, loadUser, attemptSilentSessionRecovery);
+  useAuthSessionEffects(base, loadUser);
   const { refetch, loginWithDevAuth, refreshSession, logout } = useAuthSessionActions(
     base,
     loadUser

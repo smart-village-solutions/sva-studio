@@ -30,6 +30,23 @@ Das System MUST eine Erstellungs- und eine Bearbeitungsansicht für Inhalte bere
 
 ## ADDED Requirements
 
+### Requirement: Inhaltslisten zeigen den Inhaber lesbarer Datensätze
+
+Die Inhaltsübersicht und die Fachlisten für Stellenanzeigen, Baustellen und statische Seiten SHALL pro lesbarer Zeile den verfügbaren Anzeigenamen des Inhabers ausgeben. Mainserver-Listen SHALL den DataProvider aus dem vorhandenen Listenabruf oder dessen Projektion verwenden. Studio SHALL Namen für lokale Zuordnungen instanzgebunden gesammelt ermitteln.
+
+#### Scenario: Listenabruf zeigt die Inhaber der Datensätze
+
+- **WENN** eine berechtigte Person eine Inhaltsliste öffnet
+- **DANN** zeigt die Spalte „Inhaber“ den DataProvider oder den Namen aus der lokalen Inhaberzuordnung
+- **UND** zeigt die Spalte bei fehlendem Anzeigenamen „Unbekannt“
+- **UND** der Listenabruf benötigt keine Detailanfrage je Datensatz
+
+#### Scenario: Eine statische Seitenvariante ist lokal zugeordnet
+
+- **WENN** eine gelistete Variante zu einer bestätigten lokalen Referenz der konkreten Mainserver-Schnittstelle gehört
+- **DANN** liefert Studio den Anzeigenamen des lokalen Seiteninhabers
+- **UND** Varianten ohne bestätigte Zuordnung erhalten keinen Inhabernamen aus einer anderen Seite oder Instanz
+
 ### Requirement: Bearbeitungsansichten zeigen den aktuellen Inhaber einheitlich im ersten Tab
 
 Das System SHALL im Bearbeitungsmodus jedes vorhandenen Content-Editors den aktuellen Inhaber genau einmal am Anfang des ersten fachlichen Tabs anzeigen. Die Inhaberanzeige SHALL von der Auswahl des Erstellungs- oder Mutationsprincipals getrennt sein und für transferfähige wie nicht transferfähige Inhaltstypen denselben gemeinsamen UI-Vertrag verwenden.

@@ -12,6 +12,10 @@ const poiEditorTranslations = {
 export const poiTranslationsDe = createPoiLocaleTranslations({
   create: poiCreateTranslations.de,
   navigation: { title: 'Orte' },
+  permissions: {
+    appConfigurationRead: 'Orte-Einstellungen der App ansehen',
+    appConfigurationUpdate: 'Orte-Einstellungen der App bearbeiten',
+  },
   list: { title: 'Orte', description: 'Orte aus dem Mainserver bearbeiten.' },
   detail: poiEditorTranslations,
   editor: poiEditorTranslations,

@@ -30,6 +30,11 @@ export const wasteManagementPluginTranslationsDESettings =
       disruptionAllLocationsEnabled: 'Hinweise für alle Straßen aktivieren',
     },
     meta: {
+      provisioningStatus_not_configured: 'Nicht eingerichtet',
+      provisioningStatus_provisioning: 'Wird bereitgestellt',
+      provisioningStatus_ready: 'Bereit',
+      provisioningStatus_failed: 'Fehlgeschlagen',
+      provisioningStatus_disabled: 'Deaktiviert',
       visibleStatus: 'Status: {{value}}',
       databaseUrlConfigured: 'Datenbank-URL hinterlegt: {{value}}',
       serviceRoleKeyConfigured: 'Service-Key hinterlegt: {{value}}',

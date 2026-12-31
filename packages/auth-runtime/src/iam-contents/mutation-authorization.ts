@@ -6,6 +6,7 @@ import {
   type IamContentStatus,
 } from '@sva/core';
 
+import { createApiError } from '../iam-account-management/api-helpers.js';
 import type { UpdateContentSchemaInput } from './schemas.js';
 import type { ResolvedContentActor } from './request-context.js';
 import {
@@ -87,9 +88,12 @@ export const authorizeUpdateContentActions = async (
   data: UpdateContentSchemaInput
 ): Promise<Response | null> => {
   const actions = resolveUpdateContentActions(currentContent, data);
+  if (actions.length === 0) {
+    return createApiError(400, 'invalid_request', 'Keine Änderung angegeben.', actor.requestId);
+  }
   const sourcePermissions = await resolveContentAuthorizationPermissions(
     actor,
-    currentContent.organizationId
+    actor.activeOrganizationId
   );
 
   if ('error' in sourcePermissions) {

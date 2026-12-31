@@ -111,6 +111,7 @@ describe('SurveyDetailResultsTab', () => {
     expect(freeTextDetails?.hasAttribute('open')).toBe(true);
     expect(within(freeTextDetails as HTMLElement).getByText('Bitte mehr Sitzgelegenheiten direkt am Markt.')).toBeTruthy();
     expect(within(freeTextDetails as HTMLElement).getByText('Intern')).toBeTruthy();
+    expect(within(freeTextDetails as HTMLElement).getByText('01.07.2026, 10:00')).toBeTruthy();
   });
 
   it('renders separate export paths for all requested formats', () => {

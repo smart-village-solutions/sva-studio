@@ -11,6 +11,7 @@ import {
   createListErrorResponse,
   InvalidContentListQueryError,
   readContentListQuery,
+  readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
 import {
   listProjectedContents,
@@ -99,7 +100,7 @@ const handleProjectedContentList = async (request: Request): Promise<Response> =
         request_id: getWorkspaceContext().requestId ?? null,
         instance_id: ctx.user.instanceId ?? null,
         route: '/api/v1/iam/contents',
-        error_message: error instanceof Error ? error.message : String(error),
+        error_code: readProjectionFailureCode(error),
       });
       return createListErrorResponse(
         503,

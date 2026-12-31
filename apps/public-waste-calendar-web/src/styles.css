@@ -77,6 +77,20 @@ body {
   letter-spacing: -0.03em;
 }
 
+.pickup-past-group {
+  border-block-start: 1px solid var(--public-waste-line);
+  padding-block-start: 0.75rem;
+}
+
+.pickup-past-summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pickup-past-group > .pickup-month-group {
+  margin-block-start: 1.25rem;
+}
+
 .selection-path {
   display: flex;
   flex-wrap: wrap;
@@ -300,6 +314,18 @@ body {
 .calendar-reminder-fraction legend {
   padding: 0 0.25rem;
   font-weight: 600;
+}
+
+.calendar-reminder-slot {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.calendar-reminder-slot > legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
 }
 
 .calendar-reminder-fields {

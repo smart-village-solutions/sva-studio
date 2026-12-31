@@ -6,7 +6,8 @@ export const newsTranslationsENEditor = {
     introOptional: 'Introduction',
     categoryUnavailable:
       'Categories cannot be loaded right now. Please contact your administrator.',
-    noPushHint: 'Drafts and scheduled publications do not send push notifications.',
+    noPushHint: 'Push is unavailable for drafts.',
+    plannedPush: 'Push scheduled for {{date}}. Audience: {{target}}.',
     savedWithNewChanges:
       'The news item was created. Further changes have not been saved. When opening the saved item, you can discard those changes or stay here.',
     heading: 'News content',
@@ -16,8 +17,6 @@ export const newsTranslationsENEditor = {
     sourceOptional: 'Source (optional)',
     sourcePresent: 'Source entered',
     sourceEmpty: 'No source entered',
-    pushResetHint:
-      'Draft or scheduled publication clears the push selection. Enable it again for immediate publication if you want to send a notification.',
     actions: {
       draft: 'Create draft',
       immediate: 'Publish now',
@@ -266,6 +265,7 @@ export const newsTranslationsENEditor = {
     title: 'The title is required.',
     publishedAt: 'The publication date is required.',
     publicationDate: 'The publication date is invalid.',
+    pushLocalTime: 'Delivery must be in the future and after publication.',
     scheduledPublicationAt: 'The scheduled publication time is invalid.',
     charactersToBeShown: 'The character limit must be a non-negative integer.',
     categories: 'Categories need a name with at most 128 characters.',

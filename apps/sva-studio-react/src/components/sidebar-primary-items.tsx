@@ -1,18 +1,24 @@
 import {
   IconAppWindow,
+  IconAdjustmentsHorizontal,
+  IconApps,
   IconFileText as IconArticle,
   IconTags as IconCategory,
   IconDeviceMobile,
   IconFileText,
   IconGauge,
-  IconLanguage,
   IconLayoutDashboard,
   IconPhoto,
   IconPlugConnected,
   IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
-import { appConfigurationReadAccess } from '../lib/app-configuration-access';
+import { appTranslationsReadAccess } from '@sva/routing/guards';
+import {
+  appConfigurationReadAccess,
+  appModuleAccess,
+  appModuleIds,
+} from '../lib/app-configuration-access';
 import { t } from '../i18n';
 import {
   resolveContentRoutePrefix,
@@ -80,12 +86,7 @@ const resolvePluginNavigationItems = (access: SidebarAccess) => {
       to: item.to,
       href: item.href,
       label: t(resolvedTitleKey),
-      icon:
-        item.id === 'app-translations.navigation'
-          ? IconLanguage
-          : item.id === 'cockpit.navigation'
-            ? IconGauge
-            : pluginIconBySection[item.section],
+      icon: item.id === 'cockpit.navigation' ? IconGauge : pluginIconBySection[item.section],
       section: item.section,
       moduleId: getStudioPluginNavigationModuleId(item),
       accessScope: resolvedAccessRequirement?.kind,
@@ -128,22 +129,51 @@ const groupPluginApplications = (
   return result;
 };
 
+/** Settings pages under App in the order of #2180 (Allgemein → Design → Navigation → Module). */
+const appSettingsPages = [
+  { moduleId: 'app-general', pageId: 'general', icon: IconAdjustmentsHorizontal },
+] as const;
+
 const buildAppConfigurationItems = ({ user, decideAccess }: SidebarAccess): SidebarLeafItem[] => {
-  if (
-    !user?.instanceId ||
-    !isModuleAssignedToUser('app', user) ||
-    decideAccess(appConfigurationReadAccess).status !== 'allowed'
-  ) {
-    return [];
-  }
+  if (!user?.instanceId || !isModuleAssignedToUser('app', user)) return [];
+  const allowed = (requirement: Parameters<SidebarAccess['decideAccess']>[0]) =>
+    decideAccess(requirement).status === 'allowed';
   return [
-    {
-      kind: 'link',
-      id: 'app-configuration',
-      to: '/app-configuration',
-      label: t('interfaces.appConfiguration.title'),
-      icon: IconSettings,
-    },
+    ...(allowed(appConfigurationReadAccess)
+      ? [
+          {
+            kind: 'link' as const,
+            id: 'app-configuration',
+            to: '/app-configuration',
+            // „Module“ stays selected on its pages below /app-configuration (weather, decision 3).
+            exact: true,
+            label: t('interfaces.appConfiguration.title'),
+            icon: IconSettings,
+          },
+        ]
+      : []),
+    // Settings pages directly under App, each with its own plugin right (#2180 Menüfolge).
+    ...appSettingsPages
+      .filter(({ moduleId }) => allowed(appModuleAccess(moduleId).read))
+      .map(({ pageId, icon }) => ({
+        kind: 'link' as const,
+        id: `app-${pageId}`,
+        to: `/app-configuration/${pageId}`,
+        label: t(`interfaces.appConfiguration.${pageId}.title`),
+        icon,
+      })),
+    // Reachable with the read right of any app module (module contract, decision 4).
+    ...(appModuleIds.some((moduleId) => allowed(appModuleAccess(moduleId).read))
+      ? [
+          {
+            kind: 'link' as const,
+            id: 'app-modules',
+            to: '/app-configuration/modules',
+            label: t('interfaces.appConfiguration.modules.navigation'),
+            icon: IconApps,
+          },
+        ]
+      : []),
   ];
 };
 
@@ -210,7 +240,7 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
       exact: true,
       contentType: definition.contentType,
       activePathPrefixes: [
-        resolveContentRoutePrefix(definition.createPath),
+        ...(definition.createPath ? [resolveContentRoutePrefix(definition.createPath)] : []),
         resolveContentRoutePrefix(definition.detailPath),
       ],
       search: (current: Readonly<Record<string, unknown>>) =>
@@ -275,7 +305,10 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
   ];
 
   const appChildren: SidebarLeafItem[] = [
-    ...(canAccessAppTexts && !canAccessAdminInstances
+    ...((canAccessAppTexts && !canAccessAdminInstances) ||
+    (user?.instanceId &&
+      isModuleAssignedToUser('app', user) &&
+      access.decideAccess(appTranslationsReadAccess).status === 'allowed')
       ? [
           {
             kind: 'link' as const,
@@ -287,9 +320,6 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
         ]
       : []),
     ...buildAppConfigurationItems(access),
-    ...pluginApplicationItems.filter(
-      (item) => item.moduleId === 'app-translations' && isModuleAssignedToUser('app', user)
-    ),
   ];
   const applicationItems: SidebarItem[] = [
     ...(appChildren.length > 0
@@ -303,10 +333,7 @@ export const buildSidebarPrimaryItems = (access: SidebarAccess) => {
           },
         ]
       : []),
-    ...groupPluginApplications(
-      pluginApplicationItems.filter((item) => item.moduleId !== 'app-translations'),
-      brandingProfile.ssfTenantNavigationTitleKey
-    ),
+    ...groupPluginApplications(pluginApplicationItems, brandingProfile.ssfTenantNavigationTitleKey),
   ];
 
   const overviewItem: SidebarLeafItem = {

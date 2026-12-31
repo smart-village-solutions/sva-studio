@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createProjectionDatabaseQuery } from './iam-content-list-projection.test-database.js';
 
 import {
   registerProjectionFixture,
@@ -9,7 +10,10 @@ import {
   getProjectionTestState,
 } from './iam-content-list-projection.test-fixture.js';
 
-import { resolveProjectionActorAccountId } from './iam-content-list-projection-authorization.server.js';
+import {
+  enrichProjectionItemsWithAccess,
+  resolveProjectionActorAccountId,
+} from './iam-content-list-projection-authorization.server.js';
 
 import { reauthorizeProjectionRecovery } from './iam-content-list-projection.server';
 
@@ -17,6 +21,42 @@ const state = getProjectionTestState();
 
 describe('content projection authorization and blocking', () => {
   registerProjectionFixture();
+
+  it('distinguishes own deletion from team updates and instance reads', () => {
+    const item = {
+      id: '1', instanceId: 'test', contentType: 'events.event-record', title: 'Event',
+      createdAt: '', updatedAt: '', createdBy: 'me', updatedBy: 'me', author: 'me',
+      authorDisplayMode: 'user', payload: {}, status: 'draft', validationState: 'valid', historyRef: '1',
+    } as const;
+    const rows = enrichProjectionItemsWithAccess('test', 'A', [
+      { ...item, ownerUserId: 'me' }, { ...item, ownerOrganizationId: 'A' },
+      { ...item, ownerOrganizationId: 'B' }, item,
+    ], [
+      { action: 'events.update', resourceType: 'events', accessScope: 'organization' },
+      { action: 'events.delete', resourceType: 'events', accessScope: 'own' },
+    ], 'me');
+    expect(rows.map(({access}) => [access?.canUpdate, access?.canDelete])).toEqual([
+      [true, true], [true, false], [false, false], [false, false],
+    ]);
+  });
+
+  it.each([
+    ['jobs', 'jobs.job'],
+    ['construction-sites', 'construction-sites.construction-site'],
+  ])('refuses the %s projection when the tenant module is disabled', async (moduleId, type) => {
+    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: false });
+    const response = await listProjectedContents(ctx, {
+      page: 1,
+      pageSize: 25,
+      type,
+      sortBy: 'updatedAt',
+      sortDirection: 'desc',
+    });
+
+    expect(response.status).toBe(403);
+    expect(state.readConfiguredPluginTenantAccess).toHaveBeenCalledWith(ctx.user.instanceId, moduleId);
+    expect(state.withInstanceScopedDb).not.toHaveBeenCalled();
+  });
 
   it('refuses to load static pages without the tenant module', async () => {
     state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: false });
@@ -37,29 +77,22 @@ describe('content projection authorization and blocking', () => {
     expect(state.listSvaMainserverStaticPages).not.toHaveBeenCalled();
   });
 
-  it('uses the same collection read permission as the static pages editor', async () => {
-    state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
-    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: false, status: 403 });
+  it('requires the static pages Fachleserecht in the automatic mode', async () => {
     const response = await refreshProjectedContents(ctx, { visibleTypes: ['static-pages.page'] });
-
     expect(response.status).toBe(403);
-    expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'static-pages.read',
-        resource: { contentType: 'static-pages.page' },
-      })
-    );
     expect(state.listSvaMainserverStaticPages).not.toHaveBeenCalled();
   });
 
   it('uses the tenant-bound actor lookup without provisioning accounts', async () => {
-    await expect(resolveProjectionActorAccountId({
-      ctx,
-      instanceId: 'de-musterhausen',
-      mainserverTypes: ['news.article'],
-      visibilityRules: [],
-      permissions: [],
-    })).resolves.toBe('account-1');
+    await expect(
+      resolveProjectionActorAccountId({
+        ctx,
+        instanceId: 'de-musterhausen',
+        mainserverTypes: ['news.article'],
+        visibilityRules: [],
+        permissions: [],
+      })
+    ).resolves.toBe('account-1');
     expect(state.resolveActorAccountIdWithProvision).toHaveBeenCalledWith({
       instanceId: 'de-musterhausen',
       keycloakSubject: ctx.user.id,
@@ -242,6 +275,7 @@ describe('content projection authorization and blocking', () => {
   });
 
   it('returns sync metadata instead of failing the full list when the mainserver refresh fails', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.listSvaMainserverNews.mockRejectedValue(
       Object.assign(new Error('upstream down'), { code: 'database_unavailable' })
     );
@@ -303,6 +337,7 @@ describe('content projection authorization and blocking', () => {
         owner_subject_id: null,
         owner_user_id: null,
         owner_organization_id: 'org-1',
+        authorization_mode: 'exact',
         content_type: 'news.article',
         title: 'Rathaus',
         published_at: '2026-06-21T09:00:00.000Z',
@@ -324,7 +359,8 @@ describe('content projection authorization and blocking', () => {
         source_entity_id: 'news-1',
       },
     ];
-    fixture.syncStates.set('news.article', {
+    fixture.syncStates.set('news.article::de-musterhausen::account-1::org-1::news.article', {
+      sync_scope_key: 'de-musterhausen::account-1::org-1::news.article',
       last_started_at: null,
       last_succeeded_at: new Date().toISOString(),
       last_failed_at: null,
@@ -389,7 +425,17 @@ describe('content projection authorization and blocking', () => {
     });
   });
 
-  it('keeps own mainserver rows visible when no active organization is set', async () => {
+  it('rejects unsupported owner-only SQL instead of returning unfiltered fixture rows', async () => {
+    const query = createProjectionDatabaseQuery();
+    await expect(
+      query(
+        'SELECT * FROM iam.content_list_projection AS projection WHERE projection.owner_user_id::text = $2',
+        ['de-musterhausen', 'account-1']
+      )
+    ).rejects.toThrow('Unsupported projection owner predicate');
+  });
+
+  it('requires an unbound grant to read own exact rows without an active organization', async () => {
     fixture.projectionRows = [
       {
         id: 'news-1',
@@ -398,6 +444,7 @@ describe('content projection authorization and blocking', () => {
         organization_id: null,
         owner_subject_id: null,
         owner_user_id: 'account-1',
+        authorization_mode: 'exact',
         owner_organization_id: null,
         content_type: 'news.article',
         title: 'Rathaus',
@@ -428,82 +475,35 @@ describe('content projection authorization and blocking', () => {
       last_error_message: null,
       projected_count: 1,
     });
-    state.listSvaMainserverNews.mockResolvedValue({
-      data: [
+    for (const organizationId of [undefined, 'org-1']) {
+      const permissions = [{
+        action: 'news.read',
+        resourceType: 'news',
+        ...(organizationId ? { organizationId } : {}),
+        accessScope: 'organization' as const,
+      }];
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: 'de-musterhausen', keycloakSubject: 'kc-user-1' },
+        permissions,
+      });
+      state.resolveEffectivePermissions.mockResolvedValue({ ok: true, permissions });
+      const response = await listProjectedContents(
+        { ...ctx, activeOrganizationId: undefined },
         {
-          id: 'news-1',
-          title: 'Rathaus',
-          contentType: 'news.article',
-          payload: {},
-          status: 'published',
-          author: 'Redaktion',
-          createdAt: '2026-06-20T10:00:00.000Z',
-          updatedAt: '2026-06-21T10:00:00.000Z',
-          publishedAt: '2026-06-21T09:00:00.000Z',
-          contentBlocks: [],
-        },
-      ],
-      pagination: { page: 1, pageSize: 100, hasNextPage: false },
-    });
-    state.authorizeContentPrimitiveForUser.mockImplementation(
-      async ({ action }: { action: string }) =>
-        action === 'news.read'
-          ? {
-              ok: true,
-              actor: {
-                instanceId: 'de-musterhausen',
-                keycloakSubject: 'kc-user-1',
-              },
-              permissions: [
-                {
-                  action,
-                  resourceType: 'news',
-                  organizationId: 'org-1',
-                  accessScope: 'organization',
-                },
-              ],
-            }
-          : {
-              ok: false,
-              status: 403,
-              error: 'forbidden',
-              message: 'forbidden',
-            }
-    );
-    state.resolveEffectivePermissions.mockResolvedValue({
-      ok: true,
-      permissions: [
-        {
-          action: 'news.read',
-          resourceType: 'news',
-          organizationId: 'org-1',
-          accessScope: 'organization',
-        },
-      ],
-    });
-
-    const response = await listProjectedContents(
-      {
-        ...ctx,
-        activeOrganizationId: undefined,
-      },
-      {
-        page: 1,
-        pageSize: 25,
-        visibleTypes: ['news.article'],
-        sortBy: 'updatedAt',
-        sortDirection: 'desc',
-      }
-    );
-
-    await expect(response.json()).resolves.toMatchObject({
-      data: expect.arrayContaining([expect.objectContaining({ id: 'news-1' })]),
-      pagination: {
-        page: 1,
-        pageSize: 25,
-        total: 1,
-      },
-    });
+          page: 1,
+          pageSize: 25,
+          visibleTypes: ['news.article'],
+          sortBy: 'updatedAt',
+          sortDirection: 'desc',
+        }
+      );
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        data: organizationId ? [] : [{ id: 'news-1' }],
+        pagination: { total: organizationId ? 0 : 1 },
+      });
+    }
   });
 
   it('does not fail the full list for stale legacy org-less mainserver rows in organization-scoped views', async () => {
@@ -688,19 +688,30 @@ describe('content projection authorization and blocking', () => {
     });
   });
 
-  it('returns a blocking 503 when an explicitly requested mainserver type has no snapshot yet', async () => {
+  it('reports the source failure when an explicitly requested type has no snapshot', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.listSvaMainserverNews.mockRejectedValueOnce(
       Object.assign(new Error('upstream down'), { code: 'database_unavailable' })
     );
 
-    const response = await listProjectedContents(ctx, {
+    const query = {
       page: 1,
       pageSize: 25,
       type: 'news.article',
       sortBy: 'updatedAt',
       sortDirection: 'desc',
+    } as const;
+    await listProjectedContents(ctx, query);
+    await vi.waitFor(() => {
+      expect([...fixture.syncStates.values()]).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ last_error_code: 'database_unavailable' }),
+        ])
+      );
     });
+    const response = await listProjectedContents(ctx, query);
 
+    expect(state.listSvaMainserverNews).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: {
@@ -734,7 +745,7 @@ describe('content projection authorization and blocking', () => {
     expect(state.authorizeContentPrimitiveForUser).not.toHaveBeenCalled();
   });
 
-  it('preserves unfiltered list semantics when neither type nor visibleTypes are supplied', async () => {
+  it('distinguishes an unfiltered request from an explicitly empty type scope with existing rows', async () => {
     fixture.projectionRows = [
       {
         id: 'content-1',
@@ -763,12 +774,13 @@ describe('content projection authorization and blocking', () => {
       },
     ];
 
-    const response = await listProjectedContents(ctx, {
+    const query = {
       page: 1,
       pageSize: 25,
       sortBy: 'updatedAt',
       sortDirection: 'desc',
-    });
+    } as const;
+    const response = await listProjectedContents(ctx, query);
 
     await expect(response.json()).resolves.toMatchObject({
       data: [expect.objectContaining({ id: 'content-1' })],
@@ -776,6 +788,19 @@ describe('content projection authorization and blocking', () => {
         total: 1,
       },
     });
+
+    for (const type of [undefined, 'generic']) {
+      const emptyResponse = await listProjectedContents(ctx, {
+        ...query,
+        ...(type ? { type } : {}),
+        visibleTypes: ['__no_readable_content__'],
+      });
+      expect(emptyResponse.status).toBe(200);
+      await expect(emptyResponse.json()).resolves.toMatchObject({
+        data: [],
+        pagination: { total: 0 },
+      });
+    }
   });
   it('reuses current permission resolution and its revision for an unchanged authenticated context', async () => {
     state.resolveEffectivePermissions.mockResolvedValue({

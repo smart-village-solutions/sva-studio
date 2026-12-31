@@ -17,7 +17,6 @@ export type PermissionLookupInput = {
   geoHierarchy?: readonly string[];
 };
 
-const SCOPE_SENSITIVE_PERMISSION_KEYS = listScopeSensitivePermissionKeys();
 const TENANT_CORE_PERMISSION_KEYS = tenantCorePermissionCatalog.map((permission) => permission.key);
 
 export const ROLE_ASSIGNMENT_SOURCE_SQL = `
@@ -245,7 +244,7 @@ WHERE a.keycloak_subject = $2
       input.instanceId,
       input.keycloakSubject,
       input.organizationId,
-      SCOPE_SENSITIVE_PERMISSION_KEYS,
+      listScopeSensitivePermissionKeys(),
       TENANT_CORE_PERMISSION_KEYS,
     ]
   );
@@ -280,7 +279,7 @@ WHERE a.keycloak_subject = $2
     [
       input.instanceId,
       input.keycloakSubject,
-      SCOPE_SENSITIVE_PERMISSION_KEYS,
+      listScopeSensitivePermissionKeys(),
       TENANT_CORE_PERMISSION_KEYS,
     ]
   );

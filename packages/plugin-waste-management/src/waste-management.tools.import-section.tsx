@@ -1,9 +1,8 @@
 import type { StudioJobResponse } from '@sva/plugin-sdk';
-import type { WasteManagementImportSourceFormat } from '@sva/waste-management-contracts';
+import type { WasteHazardousImportOptions, WasteManagementImportSourceFormat } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { wasteManagementOperationsContract } from '@sva/waste-management-contracts';
 import { useEffect, useId, useMemo, useState } from 'react';
-
 import type {
   PreviewWasteLocationTourPickupDateImportResult,
   StartWasteManagementImportInput,
@@ -12,6 +11,7 @@ import {
   downloadImportPreviewErrors,
   downloadImportTemplate,
 } from './waste-management.page.support.js';
+import { WasteHazardousImportPreviewStep } from './waste-management.tools.hazardous-import.js';
 import { uploadWasteManagementImportSource } from './waste-management.api.js';
 import {
   createImportFileChangeHandler,
@@ -83,7 +83,7 @@ export const WasteToolsImportSection = ({
     value: StartWasteManagementImportInput['delimiterOverride']
   ) => void;
   readonly onRunPreview: () => Promise<PreviewWasteLocationTourPickupDateImportResult | null>;
-  readonly onStartImport: () => Promise<StudioJobResponse['data'] | null>;
+  readonly onStartImport: (hazardous?: WasteHazardousImportOptions) => Promise<StudioJobResponse['data'] | null>;
 }) => {
   const pt = usePluginTranslation('wasteManagement');
   const fileInputId = useId();
@@ -139,8 +139,8 @@ export const WasteToolsImportSection = ({
   const handleRunPreview = async () => {
     if (await onRunPreview()) setWizardStep('preview');
   };
-  const handleStartImport = async () => {
-    const job = await onStartImport();
+  const handleStartImport = async (hazardous?: WasteHazardousImportOptions) => {
+    const job = await onStartImport(hazardous);
     if (isImportResultJob(job)) {
       setImportResultJob(job);
       setWizardStep('result');
@@ -199,6 +199,17 @@ export const WasteToolsImportSection = ({
           />
         );
       case 'preview':
+        if (selectedImportProfile.profileId === wasteManagementOperationsContract.importProfileIds.hazardousCollectionDates) {
+          return (
+            <WasteHazardousImportPreviewStep
+              key={importBlobRef}
+              blobRef={importBlobRef}
+              running={running}
+              onBack={() => setWizardStep('validation')}
+              onApply={handleStartImport}
+            />
+          );
+        }
         return (
           <WasteToolsPreviewStep
             profile={selectedImportProfile}

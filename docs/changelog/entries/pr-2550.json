@@ -1,0 +1,10 @@
+{
+  "prNumber": 2550,
+  "body": "Made Smart Speech Flow authorization reads use a consistent tenant database scope.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.10",
+      "body": "Authorization reads validate the tenant identifier before opening a read-only database transaction."
+    }
+  }
+}

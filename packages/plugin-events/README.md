@@ -1,6 +1,6 @@
 # @sva/plugin-events
 
-Plugin-Bibliothek für die Verwaltung von Veranstaltungsinhalten im Admin-Bereich von SVA Studio. Das Paket bündelt die Plugin-Definition, die CRUD-Anbindung an den Mainserver, die React-Seiten für Liste und Bearbeitung sowie die zugehörige Formularvalidierung für den Content-Typ `events.event-record`.
+Plugin-Bibliothek für die Verwaltung von Veranstaltungsinhalten im Admin-Bereich von SVA Studio. Das Paket bündelt die Plugin-Definition, die CRUD-Anbindung an den Mainserver, die React-Seiten für Anlage und Bearbeitung sowie die zugehörige Formularvalidierung für den Content-Typ `events.event-record`.
 
 ## Architektur-Rolle
 
@@ -10,25 +10,23 @@ Die Bibliothek sitzt an der Grenze zwischen Host-Framework und Fachobjekt:
 
 - `src/plugin.tsx` beschreibt die Plugin-Metadaten, Übersetzungen, Audit-Events und Media-Picker-Rollen.
 - `src/events.api.ts` kapselt den Zugriff auf die Mainserver-Endpunkte `/api/v1/mainserver/events` und `/api/v1/mainserver/poi`.
-- `src/events.pages.tsx` implementiert die Admin-Oberflächen für Listen-, Anlegen- und Bearbeiten-Flows mit Komponenten aus `@sva/studio-ui-react`.
+- `src/events.pages.tsx` implementiert die Admin-Oberflächen für Anlage und Bearbeitung mit Komponenten aus `@sva/studio-ui-react`.
 - `src/events.detail-form-*-serializers.ts` hält die reine, paketinterne Serialisierung von Redaktion, Datum, Adresse, Medien und weiteren strukturierten Formularbereichen in den bestehenden Mainserver-Input.
 - `src/events.validation.ts` hält die lokale Vorvalidierung des Formulars schlank und framework-unabhängig.
 
 ## Öffentliche API
 
-Das Paket exportiert aktuell ausschließlich die zentralen Einstiegspunkte aus `src/index.ts`:
+Die paginierte Übersicht gehört zur zentralen Inhaltsverwaltung. Der [Paketeinstieg](./src/index.ts) exportiert `pluginEvents` und führt drei öffentliche Bereiche zusammen.
 
-- `EVENTS_CONTENT_TYPE`: Konstante `events.event-record` für die Content-Type-Zuordnung.
-- Die gemeinsame Studio-Inhaltsliste zeigt Veranstaltungen mit Paginierung und Link zur Detailansicht.
-- `EventsCreatePage`: Formularseite zum Anlegen neuer Events.
-- `EventsEditPage`: Formularseite zum Laden, Aktualisieren und Löschen bestehender Events.
-- `pluginEvents`: Vollständige `PluginDefinition` für die Registrierung im Host.
+- [API](./src/index.api.ts) mit `getEvent` (Datensatz), `getEventDetail` (Detailergebnis mit Feldabweichungen), `createEvent`, `updateEvent`, `deleteEvent`, `listPoiForEventSelection` und `eventParticipationSchema`.
+- [Oberfläche](./src/index.ui.ts) mit `EventsCreatePage`, `EventsEditPage`, `EventsDetailPage` und `pluginViewBindings`.
+- [Typen](./src/index.types.ts) mit `EventContentItem`, `EventFormInput`, `EventListQuery`, `EventListResult` und `PoiSelectItem`.
 
-Nicht über `index.ts` exportiert, aber intern relevant, sind:
+`EVENTS_CONTENT_TYPE` und `validateEventForm` sind paketintern.
 
-- `events.api.ts`: `getEvent`, `createEvent`, `updateEvent`, `deleteEvent` und `listPoiForEventSelection`.
-- `events.types.ts`: Typen für Event-Daten, Pagination, Forminput und POI-Auswahl.
-- `events.validation.ts`: `validateEventForm` mit Prüfungen für Titel, Datumswerte, HTTPS-URLs, Kategorienlänge und den Veranstaltervertrag.
+## Erweiterungen für AP 2.4
+
+[PR #2644](https://github.com/smart-village-solutions/sva-studio/pull/2644) beschreibt den Entwicklungsstand für [Serien, Ausnahmen und Vorlagen](../../docs/reference/cms-bad-belzig.md#4-veranstaltungen) sowie die [POI-Verknüpfung](../../docs/reference/cms-bad-belzig.md#5-orte-und-pois). Die Typen 0 bis 3 zählen Tage, Wochen, Monate und Jahre. Die Checkbox setzt `repeat` als Boolean und `recurring` im Schreibvertrag als entsprechenden Text. Bei Serienänderungen ersetzt der Mainserver die Einzeltermine innerhalb derselben Transaktion. Das Studio speichert Vorlagen pro Instanz und Organisation in `iam.event_templates`.
 
 ## Nutzung und Integration
 
@@ -44,7 +42,6 @@ import { pluginEvents } from '@sva/plugin-events';
 - Standard-Action-IDs `events.create`, `events.edit`, `events.update`, `events.delete`
 - Admin-Ressource `events.content` mit den Binding-Keys `eventsList`, `eventsDetail` und `eventsEditor`
 - Übersetzungen für Deutsch und Englisch
-- Media-Picker-Konfiguration für ein Headerbild mit Rolle `header_image`
 
 Die React-Seiten erwarten eine Host-Umgebung, in der folgende Infrastruktur bereits vorhanden ist:
 
@@ -53,7 +50,7 @@ Die React-Seiten erwarten eine Host-Umgebung, in der folgende Infrastruktur bere
 - `@sva/studio-ui-react` für Formular-, Tabellen- und Statuskomponenten
 - Mainserver-Facades für Events und POIs sowie ein `fetch`-basiertes Runtime-Environment
 
-Beim Speichern ergänzt die UI optionale Host-Media-Referenzen für das Headerbild. Beim Bearbeiten lädt sie zusätzlich bestehende Media-Referenzen und POI-Optionen nach.
+Der Editor übernimmt Medien aus der Studio-Mediathek und lädt beim Bearbeiten bestehende Medienreferenzen nach.
 
 Datum und Uhrzeit sind je Termin die primären Eingaben. Wochentag, Hinweis zur Zeit und die bestehende Mainserver-Ausgabeoption „Nur den Hinweis zur Zeit anzeigen“ (`weekday`, `timeDescription`, `useOnlyTimeDescription`) stehen beim Anlegen und Bearbeiten je Termin im einklappbaren Abschnitt „Weitere Terminangaben (optional)“. Der Abschnitt ist beim ersten Anzeigen eingeklappt, solange diese Angaben leer sind und die Option nicht aktiv ist; vorhandene Werte öffnen ihn. Danach öffnen und schließen Nutzer ihn selbst. Die Abschnittsüberschrift nennt für Screenreader zusätzlich die Terminnummer. Die Angaben sind weder Pflichtfelder noch werden sie berechnet; Öffnen, Schließen, unverändertes Speichern und Änderungen an Datum oder Uhrzeit lassen vorhandene oder importierte Werte unverändert.
 

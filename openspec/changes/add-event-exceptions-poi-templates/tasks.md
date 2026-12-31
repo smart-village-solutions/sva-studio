@@ -6,7 +6,7 @@
 - [x] Serienausnahmen, Neuberechnung und Kalenderfilter implementieren und Tests ergänzen.
 - [x] Vorlagenverwaltung und unabhängige Übernahme implementieren und prüfen.
 - [x] arc42 Abschnitte 05 und 06 sowie betroffene Betriebs- und Produktdokumentation aktualisieren.
-- [ ] Studio-Vertrag prüfen und PRs mit Abhängigkeiten dokumentieren.
+- [x] Studio-Vertrag prüfen und PRs mit Abhängigkeiten dokumentieren.
 
 ## Offene Nachweise
 

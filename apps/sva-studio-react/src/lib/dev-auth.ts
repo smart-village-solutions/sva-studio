@@ -113,6 +113,8 @@ export const createMockRouteGuardUser = (): RouteGuardUser => ({
     'weather.appConfiguration.update',
     'poi.appConfiguration.read',
     'poi.appConfiguration.update',
+    'events.appConfiguration.read',
+    'events.appConfiguration.update',
     'events.read',
     'poi.read',
     'waste-management.read',

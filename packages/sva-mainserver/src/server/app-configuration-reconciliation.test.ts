@@ -3,12 +3,16 @@ import { appConfigurationSaveSchema, type AppConfigurationSave } from '../app-co
 import {
   changedAppConfigurationFields,
   readAppConfigurationFields,
-  readWaterTemperatureTarget,
   reconcileAppConfiguration,
   validateAppConfigurationChanges,
 } from './app-configuration-reconciliation.js';
+import { readWaterTemperatureTarget } from './app-configuration-water-temperature.js';
 
-const read = (raw: string) => readAppConfigurationFields(raw, 'globalSettings')!;
+const read = (raw: string) => {
+  const fields = readAppConfigurationFields(raw, 'globalSettings');
+  if (fields === null) throw new Error('unreadable configuration');
+  return fields;
+};
 const original =
   '{"settings":{"locationService":{"showAlternativeLocationButton":false}},"appDesignSystem":{"serviceTiles":{"numberOfLines":2}},"foreign":[9007199254740993,null,false],"other":1}';
 const baseline = read(original);
@@ -97,7 +101,139 @@ describe('App configuration reconciliation', () => {
   });
 });
 
+describe('Module rules only for changed plugins', () => {
+  it('keeps replaceHtml through validation (events, decision 5)', () => {
+    const html = JSON.stringify({
+      sections: {
+        eventListIntro: {
+          buttonType: 'bottom-floating',
+          buttonTitle: 'Melden',
+          formIntroText: '<p><a href="https://x.de">L</a></p>',
+        },
+      },
+    });
+    const result = validateAppConfigurationChanges({
+      id: '3',
+      baselineRevision: 'old',
+      baseline: read(html),
+      changes: { eventsSuggestionFormIntro: { set: 'Neu', replaceHtml: true } },
+    });
+    expect(result).toMatchObject({
+      status: 'valid',
+      input: { changes: { eventsSuggestionFormIntro: { set: 'Neu', replaceHtml: true } } },
+    });
+  });
+
+  it('leaves an existing empty container untouched on unrelated saves', () => {
+    const raw =
+      '{"sections":{"eventListIntro":{}},"appDesignSystem":{"serviceTiles":{"numberOfLines":2}}}';
+    expect(
+      reconcileAppConfiguration(raw, read(raw), 'old', { ...input, baseline: read(raw) })
+    ).toEqual({ status: 'ready', content: raw.replace('"numberOfLines":2', '"numberOfLines":4') });
+  });
+});
+
+describe('Field groups (contract, decision 10; events, decision 9)', () => {
+  const raw = JSON.stringify({
+    sections: {
+      eventListIntro: {
+        introText: 'Hinweis',
+        buttonType: 'top',
+        buttonTitle: 'Melden',
+        url: 'https://a.de',
+      },
+    },
+  });
+  const groupInput = (overrides: Partial<AppConfigurationSave> = {}): AppConfigurationSave => ({
+    id: '3',
+    baselineRevision: 'old',
+    baseline: read(raw),
+    changes: { eventsSuggestionTitle: { set: 'Jetzt melden' }, eventsIntroText: { set: 'Neu' } },
+    ...overrides,
+  });
+  const foreign = raw.replace('"Melden"', '"Fremd"');
+  const reconcile = (content: string, revision: string, overrides?: Partial<AppConfigurationSave>) =>
+    reconcileAppConfiguration(content, read(content), revision, groupInput(overrides));
+
+  it('lists every changed field of a group when one of them conflicts', () => {
+    expect(reconcile(foreign, 'new')).toEqual({
+      status: 'review',
+      conflicts: ['eventsIntroText', 'eventsSuggestionTitle'],
+    });
+  });
+
+  it('rejects different choices inside one group without a write', () => {
+    expect(
+      reconcile(foreign, 'new', {
+        reviewedRevision: 'new',
+        choices: { eventsSuggestionTitle: 'studio', eventsIntroText: 'mainserver' },
+      })
+    ).toEqual({ status: 'rejected', reason: 'groupChoiceMismatch' });
+  });
+
+  it('rejects split choices inside a group even without a conflict', () => {
+    expect(
+      reconcile(raw, 'old', {
+        changes: { eventsSuggestionTitle: { set: 'Jetzt melden' } },
+        choices: { eventsSuggestionTitle: 'studio', eventsSuggestionUrl: 'mainserver' },
+      })
+    ).toEqual({ status: 'rejected', reason: 'groupChoiceMismatch' });
+  });
+
+  it('drops all changes of the group with "Stand im Mainserver"', () => {
+    expect(
+      reconcile(foreign, 'new', {
+        reviewedRevision: 'new',
+        choices: { eventsSuggestionTitle: 'mainserver', eventsIntroText: 'mainserver' },
+      })
+    ).toEqual({ status: 'ready', content: foreign });
+  });
+
+  it('applies the whole group with "Meine Änderung"', () => {
+    expect(
+      reconcile(foreign, 'new', {
+        reviewedRevision: 'new',
+        choices: { eventsSuggestionTitle: 'studio', eventsIntroText: 'studio' },
+      })
+    ).toEqual({
+      status: 'ready',
+      content: foreign.replace('"Fremd"', '"Jetzt melden"').replace('"Hinweis"', '"Neu"'),
+    });
+  });
+
+  it('keeps fields outside a group decided one by one', () => {
+    const current = original.replace('"numberOfLines":2', '"numberOfLines":3');
+    expect(
+      compare(current, 'new', {
+        changes: { tileTitleLines: { set: 4 }, alternativeLocation: { set: true } },
+      })
+    ).toEqual({ status: 'review', conflicts: ['tileTitleLines'] });
+  });
+});
+
 describe('Validation of changed values', () => {
+  it('answers events values outside their rules with invalid at the field', () => {
+    expect(
+      validateAppConfigurationChanges({
+        id: '1',
+        baselineRevision: 'r',
+        baseline: read('{}'),
+        changes: {
+          eventsCalendarDotCount: { set: 11 },
+          eventsSuggestionUrl: { set: 'https://u:p@a.de' },
+          eventsSuggestionFormIntro: { set: 'x'.repeat(1001) },
+        },
+      })
+    ).toEqual({
+      status: 'invalid',
+      errors: [
+        { field: 'eventsCalendarDotCount', code: 'invalidValue' },
+        { field: 'eventsSuggestionUrl', code: 'invalidValue' },
+        { field: 'eventsSuggestionFormIntro', code: 'invalidValue' },
+      ],
+    });
+  });
+
   const validate = (changes: AppConfigurationSave['changes'], base = baseline) =>
     validateAppConfigurationChanges({ ...input, baseline: base, changes });
 
@@ -395,7 +531,8 @@ describe('Weather fields', () => {
   });
 
   it('rejects changes to fields missing from the caller baseline', () => {
-    const { weatherAlerts: _hidden, ...visible } = read(weather);
+    const visible: Partial<ReturnType<typeof read>> = { ...read(weather) };
+    delete visible.weatherAlerts;
     expect(
       reconcileAppConfiguration(weather, read(weather), 'old', {
         id: '3',

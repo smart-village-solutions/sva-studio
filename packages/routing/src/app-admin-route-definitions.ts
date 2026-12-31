@@ -14,6 +14,7 @@ import { page, type UiRouteDefinition } from './app-route-definitions.js';
 const appModuleReadPermissions = [
   'weather.appConfiguration.read',
   'poi.appConfiguration.read',
+  'events.appConfiguration.read',
 ] as const;
 
 export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
@@ -55,6 +56,14 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     requiredModuleIds: ['app', 'poi'],
     requiredPermissions: ['poi.appConfiguration.read'],
     documentation: page('mobile-app.modules.places', 'detail'),
+  },
+  {
+    binding: 'appModuleEvents',
+    path: uiRoutePaths.appModuleEvents,
+    guard: 'account',
+    requiredModuleIds: ['app', 'events'],
+    requiredPermissions: ['events.appConfiguration.read'],
+    documentation: page('mobile-app.modules.events', 'detail'),
   },
   {
     binding: 'adminAppTranslations',

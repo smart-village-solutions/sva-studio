@@ -9,12 +9,20 @@ export {
   appConfigurationVariantCommandSchema,
 } from './app-configuration.js';
 export {
+  appConfigurationDerivedFields,
   appConfigurationDocumentOf,
   appConfigurationDocuments,
   appConfigurationFields,
   appConfigurationFieldsOf,
+  appConfigurationGroupMembers,
+  appConfigurationGroupOf,
   appConfigurationRegister,
+  appConfigurationTarget,
+  appConfigurationWritableFields,
+  sameProjection,
 } from './app-configuration-register.js';
+export { eventsSuggestionCheck } from './app-configuration-events.js';
+export { hasExactHost } from './app-configuration-kinds.js';
 export {
   compareGemVersions,
   minAppVersionEffect,

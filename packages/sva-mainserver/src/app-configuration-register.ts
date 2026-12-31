@@ -1,6 +1,7 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { kinds } from './app-configuration-kinds.js';
+import { eventsDerivedFields, eventsFields } from './app-configuration-register-events.js';
 import { placesFields } from './app-configuration-register-places.js';
 import { weatherFields } from './app-configuration-register-weather.js';
 import { workspaceFields } from './app-configuration-register-workspace.js';
@@ -17,6 +18,7 @@ export const appConfigurationRegister = {
   ...workspaceFields,
   ...weatherFields,
   ...placesFields,
+  ...eventsFields,
 } as const;
 
 export type AppConfigurationField = keyof typeof appConfigurationRegister;
@@ -25,30 +27,76 @@ export const appConfigurationFields = Object.keys(
 ) as AppConfigurationField[];
 
 type KindOf<F extends AppConfigurationField> = (typeof appConfigurationRegister)[F]['kind'];
+type ChangeOf<F extends AppConfigurationField> = (typeof kinds)[KindOf<F>]['change'];
 export type AppConfigurationFieldValue<F extends AppConfigurationField> = z.infer<
   (typeof kinds)[KindOf<F>]['value']
 >;
 
-const mapFields = <T>(map: (field: AppConfigurationField) => T) =>
-  Object.fromEntries(appConfigurationFields.map((field) => [field, map(field)])) as {
-    [F in AppConfigurationField]: T;
-  };
+/** Fields that a request may change or decide in a conflict; the others are only projected. */
+export type AppConfigurationWritableField = {
+  [F in AppConfigurationField]: ChangeOf<F> extends undefined ? never : F;
+}[AppConfigurationField];
+export const appConfigurationWritableFields = appConfigurationFields.filter(
+  (field) => kinds[appConfigurationRegister[field].kind].change !== undefined
+) as AppConfigurationWritableField[];
+
+const mapFields = <F extends AppConfigurationField, T>(
+  fields: readonly F[],
+  map: (field: F) => T
+) => Object.fromEntries(fields.map((field) => [field, map(field)]));
 
 export const appConfigurationReadShape = mapFields(
+  appConfigurationFields,
   (field) => kinds[appConfigurationRegister[field].kind].read
 ) as { [F in AppConfigurationField]: (typeof kinds)[KindOf<F>]['read'] };
 
-type ChangeSchema<T extends z.ZodType> = z.ZodUnion<
-  [z.ZodObject<{ set: T }, z.core.$strict>, z.ZodObject<{ remove: z.ZodLiteral<true> }, z.core.$strict>]
->;
-const changeOf = <T extends z.ZodType>(value: T): ChangeSchema<T> =>
-  z.union([z.object({ set: value }).strict(), z.object({ remove: z.literal(true) }).strict()]);
-/** A change sets a value of the field's type or removes the key; `null` is never a change. */
-export const appConfigurationChangeShape = mapFields((field) =>
-  changeOf(kinds[appConfigurationRegister[field].kind].value).optional()
-) as {
-  [F in AppConfigurationField]: z.ZodOptional<ChangeSchema<(typeof kinds)[KindOf<F>]['value']>>;
+export const appConfigurationChangeShape = mapFields(appConfigurationWritableFields, (field) =>
+  kinds[appConfigurationRegister[field].kind].change?.optional()
+) as { [F in AppConfigurationWritableField]: z.ZodOptional<NonNullable<ChangeOf<F>>> };
+
+/** Group of a field whose conflicts are decided together (contract, decision 10). */
+export const appConfigurationGroupOf = (field: AppConfigurationField): string | undefined =>
+  (appConfigurationRegister[field] as { group?: string }).group;
+export const appConfigurationGroupMembers = (group: string) =>
+  appConfigurationFields.filter((field) => appConfigurationGroupOf(field) === group);
+
+/**
+ * Derived read fields (contract, decision 1): computed from the raw text, shown with the right to
+ * read any field of the same plugin, never part of a request.
+ */
+export const appConfigurationDerivedFields = { ...eventsDerivedFields } as const;
+export type AppConfigurationDerivedField = keyof typeof appConfigurationDerivedFields;
+
+type Projection = { state: string; value?: unknown; html?: boolean };
+type Change = { set: unknown } | { remove: true };
+
+/** The projection a change leads to, in the form that is written (HTML text as paragraphs). */
+export const appConfigurationTarget = (field: AppConfigurationField, change: Change): Projection => {
+  if ('remove' in change) return { state: 'missing' };
+  const { kind } = appConfigurationRegister[field];
+  if (kind === 'secret') return { state: 'set' };
+  const strategy = kinds[kind] as { written?: (value: string) => object };
+  return strategy.written
+    ? { state: 'value', ...strategy.written(String(change.set)) }
+    : { state: 'value', value: change.set };
 };
+
+const equal = (left: unknown, right: unknown): boolean => {
+  if (left === right) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || !left || !right) return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        key in right &&
+        equal((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key])
+    )
+  );
+};
+/** Deep equality of two projections, like `isDeepStrictEqual` but usable in the browser. */
+export const sameProjection = (left: unknown, right: unknown) => equal(left, right);
 
 /** Document types that have at least one registered field. */
 export const appConfigurationDocuments = [

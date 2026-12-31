@@ -315,7 +315,7 @@ export function VariantDifference({
         variant="tertiary"
         size="sm"
         // Wraps on narrow screens instead of running past the card (390 px).
-        className="max-w-full justify-start whitespace-normal text-left"
+        className="h-auto max-w-full justify-start whitespace-normal text-left"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}

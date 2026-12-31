@@ -31,7 +31,7 @@ Exportierte Typen:
 Exportierte Werte und Funktionen:
 
 - `defaultMediaPresets`
-  Enthält die zentralen Standard-Presets `thumbnail`, `teaser` und `hero` als `webp`-Varianten mit Zielmaßen von 320 × 320, 800 × 450 und 1600 × 900 Pixeln. Verarbeitung und Auslieferung liegen im Host. Der [Auslieferungsendpunkt](../../docs/reference/media-management.md#dateiformate-und-auslieferung) liefert standardmäßig die URL des Originals und im Entwicklungsstand für AP 2.6 auf Anfrage die URL der gewählten Variante.
+  Enthält die zentralen Standard-Presets `thumbnail`, `teaser` und `hero` als `webp`-Varianten mit Zielmaßen von 320 × 320, 800 × 450 und 1600 × 900 Pixeln. Verarbeitung und Auslieferung liegen im Host. Der [Auslieferungsendpunkt](../../docs/reference/media-management.md#dateiformate-und-auslieferung) liefert standardmäßig die URL des Originals und auf Anfrage die URL der gewählten Variante.
 - `canDeleteMediaAsset(input)`
   Bewertet, ob ein Asset gelöscht werden darf. Die Funktion blockiert bei aktiven Referenzen, bei `legalHold` oder solange Upload beziehungsweise Verarbeitung noch nicht abgeschlossen sind.
 

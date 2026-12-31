@@ -8,18 +8,19 @@ import {
 } from 'jsonc-parser';
 
 /**
- * Root node of a readable configuration file: valid JSON and an object. A duplicate key only makes
- * the fields on its path `unsupported` (module contract, design 6), see `readNode`.
+ * Root node of a readable configuration file: valid JSON with the document's root, an object or,
+ * for a tile list such as `voucherHome`, an array. A duplicate key only makes the fields on its
+ * path `unsupported` (module contract, design 6), see `readNode`.
  */
-export const parseConfiguration = (raw: string) => {
+export const parseConfiguration = (raw: string, root: 'object' | 'array' = 'object') => {
   try {
     JSON.parse(raw);
   } catch {
     return undefined;
   }
   const errors: ParseError[] = [];
-  const root = parseTree(raw, errors, { disallowComments: true });
-  return root?.type === 'object' && !errors.length ? root : undefined;
+  const tree = parseTree(raw, errors, { disallowComments: true });
+  return tree?.type === root && !errors.length ? tree : undefined;
 };
 
 /** `undefined` = key absent, `null` = a container on the way is no object or a key is duplicated. */

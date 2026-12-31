@@ -112,7 +112,8 @@ export function ConfigurationForm({
         setChoices(undefined);
         setFeedback({ role: 'status', message: text('saved') });
       } else if (result.status === 'review') {
-        setReview(result);
+        // This form holds only fields of globalSettings, never a tile list.
+        setReview({ document: result.document, conflicts: result.conflicts as Field[] });
         setChoices(undefined);
       } else {
         if (result.status === 'invalid')

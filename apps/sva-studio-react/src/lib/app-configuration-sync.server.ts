@@ -15,6 +15,7 @@ import {
   appConfigurationDerivedFields,
   appConfigurationFields,
   appConfigurationRegister,
+  serviceTiles,
 } from '@sva/sva-mainserver/app-configuration';
 import type {
   AppConfigurationDocument,
@@ -217,7 +218,11 @@ const refusal = (
 ): AppConfigurationRejectReason | undefined => {
   const named = (keys: object) => Object.keys(keys) as AppConfigurationField[];
   const read = named(command.baseline);
-  const update = [...named(command.changes), ...named(command.choices ?? {})];
+  // A decision for one tile key belongs to its tile list (`voucherTiles[2].title`).
+  const update = [
+    ...named(command.changes),
+    ...(Object.keys(command.choices ?? {}).map(serviceTiles.fieldOfChoice) as AppConfigurationField[]),
+  ];
   if ([...read, ...update].some((field) => grants.inactive.has(field))) return 'pluginInactive';
   if (read.some((field) => !grants.read.has(field))) return 'forbiddenField';
   if (update.some((field) => !grants.update.has(field))) return 'forbiddenField';

@@ -1,5 +1,6 @@
 import { appConfigurationPlacesDEResources } from './app-configuration-places.resources';
 import { appConfigurationEventsDEResources } from './app-configuration-events.resources';
+import { appConfigurationVouchersDEResources } from './app-configuration-vouchers.resources';
 
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationDEResources = {
@@ -123,6 +124,9 @@ export const appConfigurationDEResources = {
       checkFailed: 'Messdienst konnte nicht geprüft werden.',
       groupChoiceMismatch:
         'Für zusammengehörige Felder gilt eine Entscheidung. Bitte wählen Sie überall denselben Stand.',
+      listConflict: 'Die Kacheln wurden im Mainserver geändert. Übernehmen Sie den Stand im Mainserver.',
+      invalidOrigin: 'Die Kacheln passen nicht mehr zum Stand im Mainserver. Laden Sie die Seite neu.',
+      tileNotEditable: 'Diese Kachel lässt sich hier nicht bearbeiten.',
     },
     conflict: {
       description:
@@ -136,6 +140,7 @@ export const appConfigurationDEResources = {
       choose: 'Bitte wählen',
       keepMine: 'Meine Änderung',
       keepMainserver: 'Stand im Mainserver',
+      takeMainserver: 'Stand im Mainserver übernehmen',
       choiceHelp: 'Meine Änderung ({{mine}}) oder Stand im Mainserver ({{mainserver}})',
     },
   },
@@ -172,6 +177,10 @@ export const appConfigurationDEResources = {
     poi: {
       title: 'Orte',
       description: 'Einstellungen für Orte und Karte',
+    },
+    vouchers: {
+      title: 'Gutscheine',
+      description: 'Kacheln der Gutschein-Startseite',
     },
     events: {
       title: 'Events',
@@ -225,6 +234,7 @@ export const appConfigurationDEResources = {
     close: 'Schließen',
   },
   events: appConfigurationEventsDEResources,
+  vouchers: appConfigurationVouchersDEResources,
   weather: {
     title: 'Wetter',
     titleReadOnly: 'Wetter ansehen',

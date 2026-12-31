@@ -1,8 +1,4 @@
-import {
-  appConfigurationTarget,
-  sameProjection,
-  type AppConfigurationWritableField,
-} from './app-configuration-register.js';
+import { appConfigurationTarget, sameProjection } from './app-configuration-register.js';
 import type {
   AppConfigurationChange,
   AppConfigurationFieldError,
@@ -17,7 +13,7 @@ const buttonKeys = [
   'eventsSuggestionFormIntro',
 ] as const;
 type ButtonKey = (typeof buttonKeys)[number];
-type Changes = Partial<Record<AppConfigurationWritableField, AppConfigurationChange>>;
+type Changes = Partial<Record<ButtonKey, AppConfigurationChange>>;
 
 const writes = (field: ButtonKey, changes: Changes, current: AppConfigurationFields) => {
   const change = changes[field];

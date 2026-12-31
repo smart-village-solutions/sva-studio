@@ -282,6 +282,7 @@ export function VariantDifference({
   current,
   others,
   display,
+  pick = (fields) => fields[field],
 }: {
   field: FieldName;
   label: string;
@@ -289,6 +290,8 @@ export function VariantDifference({
   current: AppConfigurationFields;
   others: { range: AppVersionRange; fields: AppConfigurationFields }[];
   display: (value: AppConfigurationFields[FieldName] | undefined) => string;
+  /** The value compared across variants; a tile list compares one key of the same tile. */
+  pick?: (fields: AppConfigurationFields) => AppConfigurationFields[FieldName] | undefined;
 }) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
@@ -299,7 +302,7 @@ export function VariantDifference({
     trigger.current?.focus();
   };
   const differing = others.filter(
-    (other) => comparable(other.fields[field]) !== comparable(current[field])
+    (other) => comparable(pick(other.fields)) !== comparable(pick(current))
   );
   if (differing.length === 0) return null;
   return (
@@ -335,7 +338,7 @@ export function VariantDifference({
                 {entry.range.id === selected.id
                   ? text('versions.thisVersion', { range: rangeLabel(entry.range) })
                   : rangeLabel(entry.range)}
-                : {display(entry.fields[field])}
+                : {display(pick(entry.fields))}
               </li>
             ))}
           </ul>

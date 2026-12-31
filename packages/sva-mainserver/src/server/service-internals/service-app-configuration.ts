@@ -11,8 +11,10 @@ import {
   type AppConfigurationSave,
   type AppConfigurationSyncResult,
 } from '../../app-configuration.js';
+import { appConfigurationChoiceField } from '../../app-configuration-service-tiles.js';
 import {
   appConfigurationDocumentOf,
+  appConfigurationFieldsOf,
   appConfigurationRegister,
 } from '../../app-configuration-register.js';
 import { minAppVersionEffect, resolveAppVersionRanges } from '../../app-version-ranges.js';
@@ -151,14 +153,18 @@ const planSave = async (
 ): Promise<Planned> => {
   const entry = await read(input, config, data.id);
   if (!entry) return { result: { status: 'missing' } };
-  if (!isAllowed(access, entry.name) || appConfigurationDocumentOf(entry.name) === undefined) {
-    return { result: foreignDocument };
-  }
+  const type = appConfigurationDocumentOf(entry.name);
+  if (!isAllowed(access, entry.name) || type === undefined) return { result: foreignDocument };
+  // Fields of another document type are refused before the file is read (contract, decision 3).
+  const own = new Set<string>(appConfigurationFieldsOf(type));
+  const named = [
+    ...Object.keys(data.changes),
+    ...Object.keys(data.choices ?? {}).map(appConfigurationChoiceField),
+  ];
+  if (named.some((field) => !own.has(field))) return { result: foreignDocument };
   const document = project(entry);
   if (!document.fields || entry.content === null) return { result: { status: 'unsupported' } };
   const fields = document.fields;
-  const named = [...Object.keys(data.changes), ...Object.keys(data.choices ?? {})];
-  if (named.some((field) => !(field in fields))) return { result: foreignDocument };
   if (await isBelowMinAppVersion(list, entry, data))
     return { result: { status: 'rejected', reason: 'belowMinAppVersion' } };
   const result = reconcileAppConfiguration(entry.content, fields, entry.revision, data);

@@ -2,15 +2,16 @@ import React from 'react';
 import { Card, CardTitle, Select, StudioField, StudioNotice } from '@sva/studio-ui-react';
 import { appConfigurationGroupOf } from '@sva/sva-mainserver/app-configuration';
 import type {
+  AppConfigurationConflict,
   AppConfigurationFields,
   AppConfigurationSave,
   AppConfigurationSyncResult,
-  AppConfigurationWritableField,
+  AppConfigurationValueField,
 } from '@sva/sva-mainserver';
 import { text } from './-module-page';
 import { displayValue } from './-module-fields';
 
-type FieldName = AppConfigurationWritableField;
+type FieldName = AppConfigurationValueField;
 type Choice = 'studio' | 'mainserver' | undefined;
 
 /**
@@ -18,12 +19,14 @@ type Choice = 'studio' | 'mainserver' | undefined;
  * group has one row for all its fields (module contract, decision 10).
  */
 export type ConflictRow = {
-  fields: readonly FieldName[];
+  fields: readonly AppConfigurationConflict[];
   label: string;
   loaded: string;
   mine: string;
   mainserver: string;
   help?: string;
+  /** A changed list only offers the Mainserver state (contract, decision 8). */
+  mainserverOnly?: boolean;
 };
 
 /** Frame 04: error notice and the card „Abweichende Felder“ with one choice per field. */
@@ -35,7 +38,7 @@ export function ConflictCard({
 }: {
   rows: ConflictRow[];
   choices: AppConfigurationSave['choices'];
-  choose: (fields: readonly FieldName[], value: Choice) => void;
+  choose: (fields: readonly AppConfigurationConflict[], value: Choice) => void;
   title: string;
 }) {
   // The revision changed, but nothing contradicts the editor's changes: only confirm.
@@ -80,15 +83,19 @@ export function ConflictCard({
               <Select
                 id={`conflict-${row.fields.join('-')}`}
                 className="w-full sm:w-[240px]"
-                value={choices?.[row.fields[0] as FieldName] ?? ''}
+                value={choices?.[row.fields[0] ?? ''] ?? ''}
                 onChange={(event) => {
                   const value = event.target.value;
                   choose(row.fields, value === 'studio' || value === 'mainserver' ? value : undefined);
                 }}
               >
                 <option value="">{text('common.conflict.choose')}</option>
-                <option value="studio">{text('common.conflict.keepMine')}</option>
-                <option value="mainserver">{text('common.conflict.keepMainserver')}</option>
+                {!row.mainserverOnly && (
+                  <option value="studio">{text('common.conflict.keepMine')}</option>
+                )}
+                <option value="mainserver">
+                  {text(row.mainserverOnly ? 'common.conflict.takeMainserver' : 'common.conflict.keepMainserver')}
+                </option>
               </Select>
             </StudioField>
           ))}

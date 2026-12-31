@@ -68,6 +68,10 @@ const AppModuleEventsRoutePage = lazyRouteComponent(
   () => import('../routes/app-configuration/-events-page'),
   'AppModuleEventsPage'
 );
+const AppModuleVouchersRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-vouchers-page'),
+  'AppModuleVouchersPage'
+);
 
 type AppTextsView = React.ComponentType<{ sourceOnly: boolean; canReadSource: boolean }>;
 
@@ -106,6 +110,7 @@ const hostAppRouteBindings = {
   appModuleWeather: AppModuleWeatherRoutePage,
   appModulePlaces: AppModulePlacesRoutePage,
   appModuleEvents: AppModuleEventsRoutePage,
+  appModuleVouchers: AppModuleVouchersRoutePage,
   content: ContentListRoutePage,
   contentCreate: ContentTypePickerPage,
   contentDetail: ContentDetailRoutePage,

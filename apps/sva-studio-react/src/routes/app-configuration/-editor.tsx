@@ -2,6 +2,7 @@ import React from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Button, Select, StudioPageHeader, useStudioEditorSuspended } from '@sva/studio-ui-react';
 import type { AppConfigurationDocument, AppConfigurationRecord } from '@sva/sva-mainserver';
+import { appConfigurationDocumentOf } from '@sva/sva-mainserver/app-configuration';
 import { readAppConfiguration } from '../../lib/app-configuration-sync-api';
 import { ContentEditorLeaveBoundary } from '../../routing/content-editor-leave-boundary';
 import { useAuth } from '../../providers/auth-provider';
@@ -223,7 +224,8 @@ function ConfigurationPicker({
           />
         )}
         {entry &&
-          (entry.fields ? (
+          // The form edits only globalSettings; other files (e.g. voucherHome) have their module page.
+          (entry.fields && appConfigurationDocumentOf(entry.name) === 'globalSettings' ? (
             <ConfigurationForm
               key={id}
               entry={entry}

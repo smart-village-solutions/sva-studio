@@ -15,6 +15,7 @@ const appModuleReadPermissions = [
   'weather.appConfiguration.read',
   'poi.appConfiguration.read',
   'events.appConfiguration.read',
+  'vouchers.appConfiguration.read',
 ] as const;
 
 export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
@@ -64,6 +65,14 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     requiredModuleIds: ['app', 'events'],
     requiredPermissions: ['events.appConfiguration.read'],
     documentation: page('mobile-app.modules.events', 'detail'),
+  },
+  {
+    binding: 'appModuleVouchers',
+    path: uiRoutePaths.appModuleVouchers,
+    guard: 'account',
+    requiredModuleIds: ['app', 'vouchers'],
+    requiredPermissions: ['vouchers.appConfiguration.read'],
+    documentation: page('mobile-app.modules.vouchers', 'detail'),
   },
   {
     binding: 'adminAppTranslations',

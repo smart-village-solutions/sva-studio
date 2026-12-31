@@ -97,7 +97,9 @@ describe('App configuration reconciliation', () => {
   });
 
   it('projects only the fields of the given document', () => {
-    expect(readAppConfigurationFields('{}', 'voucherHome')).toEqual({});
+    expect(readAppConfigurationFields('{}', 'otherDocument')).toEqual({});
+    // A tile list document needs a list as root (vouchers, `voucherHome`).
+    expect(readAppConfigurationFields('{}', 'voucherHome')).toBeNull();
   });
 });
 

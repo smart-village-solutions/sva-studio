@@ -524,6 +524,14 @@
       }
     },
     {
+      "id": "mobile-app.modules.vouchers",
+      "path": "/app-configuration/modules/vouchers",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules.weather",
       "path": "/app-configuration/modules/weather",
       "pageType": "detail",

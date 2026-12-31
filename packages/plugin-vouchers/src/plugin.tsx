@@ -17,9 +17,16 @@ const base = createStandardContentPluginContribution({
   editorBindingKey: 'vouchersEditor',
   hostContentList: { searchParams: [{ param: 'poiId', format: 'numeric-id' }] },
 });
+/**
+ * The content plugin also owns the tiles of the voucher start page in the app. Their page lives
+ * under App › Module in the host and writes through the shared app configuration reconciliation
+ * (#2191, ADR-073). Like every right of the plugin, only `system_admin` gets them by default.
+ */
 const permissions = definePluginPermissions('vouchers', [
   ...base.permissions,
   { id: 'vouchers.publish', titleKey: 'vouchers.permissions.publish' },
+  { id: 'vouchers.appConfiguration.read', titleKey: 'vouchers.permissions.appConfigurationRead' },
+  { id: 'vouchers.appConfiguration.update', titleKey: 'vouchers.permissions.appConfigurationUpdate' },
 ]);
 const actions = definePluginActions('vouchers', [
   ...base.actions,

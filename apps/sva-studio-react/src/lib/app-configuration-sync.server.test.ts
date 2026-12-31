@@ -556,3 +556,70 @@ describe('Events field scopes (events, tasks 1.5)', () => {
     });
   });
 });
+
+describe('Voucher field scopes (vouchers, task 2.3)', () => {
+  const vouchers = (operation: string) => ({
+    action: 'vouchers.' + operation,
+    resourceType: 'vouchers.' + operation.split('.')[0],
+    accessScope: 'all',
+  });
+  const weather = (operation: string) => ({
+    action: 'weather.' + operation,
+    resourceType: 'weather.' + operation.split('.')[0],
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const tiles = { state: 'value', value: [] } as const;
+  const voucherCommand = {
+    id: '9',
+    baselineRevision: 'r1',
+    baseline: { voucherTiles: tiles },
+    changes: { voucherTiles: { tiles: [{ origin: 0, changes: { title: { set: 'Neu' } } }] } },
+  } as unknown as AppConfigurationSave;
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+
+  it('saves with the voucher rights, also with a decision for one tile key, and passes only voucherHome', async () => {
+    grant(vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    state.save.mockResolvedValue({ status: 'saved', document: { id: '9', fields: { voucherTiles: tiles } } });
+    const decided = { ...voucherCommand, choices: { 'voucherTiles[0].title': 'studio' as const } };
+    expect(await saveAppConfiguration(request, decided)).toMatchObject({ ok: true, data: { status: 'saved' } });
+    expect(state.save.mock.calls[0]?.[2]).toEqual({ allFiles: false, documents: ['voucherHome'] });
+  });
+
+  it('allows only reading with the voucher read right', async () => {
+    grant(vouchers('appConfiguration.read'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('forbiddenField'));
+    expect(
+      await saveAppConfiguration(request, {
+        ...voucherCommand,
+        changes: {},
+        choices: { 'voucherTiles[0].title': 'mainserver' },
+      })
+    ).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('opens voucherHome neither to weather nor to App-Konfiguration rights, and globalSettings not to voucher rights', async () => {
+    grant(weather('appConfiguration.read'), weather('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('forbiddenField'));
+    grant(permission('read'), permission('update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('forbiddenField'));
+    grant(vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, command)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses the voucher fields while the vouchers plugin is inactive', async () => {
+    state.plugin.mockImplementation(async (_instance: string, pluginId: string) => ({
+      allowed: pluginId !== 'vouchers',
+    }));
+    // Without any other readable field the request is refused as a whole.
+    grant(vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual({ ok: false, error: 'denied' });
+    grant(permission('read'), vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.plugin).toHaveBeenCalledWith('sandbox', 'vouchers');
+  });
+});

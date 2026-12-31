@@ -1,3 +1,4 @@
+import { finalizeGenericItemDeletion } from './generic-items-route-create-delete.js';
 import {
   updateExternalContentCore,
   updateExternalContentReconciliationStatus,
@@ -5,11 +6,9 @@ import {
   withExternalContentMutationLock,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
-import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
+import { createSdkLogger } from '@sva/server-runtime';
 
 import { errorJson, isResponse } from './content-route-core.js';
-import { withMainserverContextBinding } from './content-route-context.js';
-import { isUnexpectedMainserverError, SvaMainserverError } from './errors.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
 import {
   authorizeMainserverExistingContent,
@@ -39,10 +38,11 @@ import {
   projectAuthorizationResource,
   requireProjectCsrf,
 } from './projects-route-authorization.js';
-import { detailProject, listProjects } from './projects-route-read.js';
+import { readProjectDetail } from './projects-route-read.js';
 import {
   matchProjectRoute,
   projectMutationJson,
+  projectRouteFailure,
   type ProjectRoute,
 } from './projects-route-transport.js';
 import {
@@ -75,15 +75,16 @@ const updateProject = async (
     })
   );
   if (isResponse(authorizedActor)) return authorizedActor;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
-  const context = await loadProjectContext(
-    instanceId,
-    actor.keycloakSubject,
-    contentId,
-    actor.activeOrganizationId,
-    localContext
-  );
+  const { keycloakSubject, activeOrganizationId } = actor;
+  const connection = { instanceId, keycloakSubject, activeOrganizationId };
+  const context = await loadProjectContext(connection, contentId, localContext);
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   const project = await parseProjectInput(request);
   if (isResponse(project)) return project;
@@ -129,10 +130,14 @@ const updateProject = async (
         let localFollowUpFailed = Boolean(context.reference && !context.core);
         let projectCoreUpdated = false;
         if (localFollowUpFailed && context.reference)
-          await Promise.resolve(updateExternalContentReconciliationStatus({
-            instanceId, referenceId: context.reference.id,
-            status: 'reconciliation_required', errorCode: 'local_finalize_failed',
-          })).catch(() => undefined);
+          await Promise.resolve(
+            updateExternalContentReconciliationStatus({
+              instanceId,
+              referenceId: context.reference.id,
+              status: 'reconciliation_required',
+              errorCode: 'local_finalize_failed',
+            })
+          ).catch(() => undefined);
         if (context.core && context.reference)
           try {
             await updateExternalContentCore({
@@ -172,7 +177,10 @@ const updateProject = async (
           actor,
           providerOutcome: 'succeeded',
           reconciliationStatus: localFollowUpFailed ? 'reconciliation_required' : 'complete',
-          completedSteps: ['provider_write', ...(projectCoreUpdated ? ['project_core_updated'] : [])],
+          completedSteps: [
+            'provider_write',
+            ...(projectCoreUpdated ? ['project_core_updated'] : []),
+          ],
           contentId: freshItem.id,
           observedDataProviderId: freshItem.dataProvider?.id,
         });
@@ -213,15 +221,16 @@ const deleteProject = async (
     })
   );
   if (isResponse(authorizedActor)) return authorizedActor;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
-  const context = await loadProjectContext(
-    instanceId,
-    actor.keycloakSubject,
-    contentId,
-    actor.activeOrganizationId,
-    localContext
-  );
+  const { keycloakSubject, activeOrganizationId } = actor;
+  const connection = { instanceId, keycloakSubject, activeOrganizationId };
+  const context = await loadProjectContext(connection, contentId, localContext);
   if (!context) return errorJson(404, 'not_found', 'Projekt wurde nicht gefunden.');
   try {
     return await withExternalContentMutationLock({
@@ -247,14 +256,7 @@ const deleteProject = async (
           ...actor,
           genericItemId: freshItem.id,
         });
-        await finalizeMainserverMutation({
-          actor,
-          providerOutcome: 'succeeded',
-          reconciliationStatus: 'complete',
-          completedSteps: ['provider_write', 'tombstone'],
-          contentId: freshItem.id,
-          observedDataProviderId: freshItem.dataProvider?.id,
-        });
+        await finalizeGenericItemDeletion(actor, freshItem.id, freshItem.dataProvider?.id);
         return projectMutationJson(
           { data: { id: context.reference?.contentId ?? freshItem.id } },
           freshItem.id
@@ -282,11 +284,8 @@ const dispatchAuthenticated = async (
   ctx: AuthenticatedRequestContext
 ): Promise<Response> => {
   try {
-    if (route.kind === 'collection' && request.method === 'GET')
-      return await listProjects(request, ctx);
-    if (route.kind === 'item' && request.method === 'GET') {
-      return withMainserverContextBinding(await detailProject(request, ctx, route.itemId), ctx);
-    }
+    if (route.kind === 'item' && request.method === 'GET')
+      return await readProjectDetail(request, ctx, route.itemId);
     if (route.kind === 'collection' && request.method === 'POST')
       return await createProject(request, ctx);
     if (route.kind === 'item' && request.method === 'PATCH')
@@ -295,17 +294,7 @@ const dispatchAuthenticated = async (
       return await deleteProject(request, ctx, route.itemId);
     return errorJson(405, 'method_not_allowed', 'Methode wird für Projekte nicht unterstützt.');
   } catch (error) {
-    const logFailure = isUnexpectedMainserverError(error) ? logger.error : logger.warn;
-    logFailure('Projects route failed', {
-      operation: 'mainserver_projects_request',
-      request_id: getWorkspaceContext().requestId,
-      trace_id: getWorkspaceContext().traceId,
-      actor_id: ctx.user.id,
-      instance_id: ctx.user.instanceId,
-      method: request.method,
-      error_code: error instanceof SvaMainserverError ? error.code : 'internal_error',
-    });
-    return toMainserverErrorResponse(error, 'Projektanfrage ist fehlgeschlagen.');
+    return projectRouteFailure(error, ctx, request.method);
   }
 };
 

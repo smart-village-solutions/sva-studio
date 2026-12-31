@@ -24,6 +24,12 @@ export const operationsInstancesAdminENResources = {
     fehlgeschlagen: 'Failed',
   },
   keycloakSteps: {
+    tenantAdminApiScope: {
+      create:
+        'Studio creates the tenant admin client and assigns kc-admin-api as a default scope when Keycloak provides it.',
+      missing:
+        'The tenant admin client is missing the kc-admin-api default scope. Studio will add it.',
+    },
     userProfile: {
       title: 'Reconcile Studio user profile',
       aligned: 'The Studio profile fields match the required configuration.',

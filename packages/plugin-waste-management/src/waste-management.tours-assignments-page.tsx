@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { useBlocker } from '@tanstack/react-router';
@@ -37,7 +37,7 @@ type TourAssignmentsPageProps = {
   readonly unavailable?: boolean;
   readonly message: StatusMessage | null;
   readonly onBack: () => void;
-  readonly onSubmit: (changes: ReadonlyMap<string, boolean>) => void;
+  readonly onSubmit: (changes: ReadonlyMap<string, boolean>) => Promise<boolean>;
 };
 
 export const TourAssignmentsPage = ({
@@ -55,14 +55,15 @@ export const TourAssignmentsPage = ({
   const { filteredLocations, filterProps } = useTourAssignmentLocationFilters(locations, () =>
     setPage(1)
   );
-  const { hasChanges, selectionChanges, selectionProps } = useTourAssignmentSelection({
-    locations,
-    filteredLocations,
-    loading,
-    unavailable,
-    page,
-    setPage,
-  });
+  const { hasChanges, selectionChanges, selectionProps, acknowledgeSelection } =
+    useTourAssignmentSelection({
+      locations,
+      filteredLocations,
+      loading,
+      unavailable,
+      page,
+      setPage,
+    });
   const firstFocus = useRef<HTMLButtonElement>(null);
   const focusedOnEntry = useRef(false);
   useEffect(() => {
@@ -72,6 +73,11 @@ export const TourAssignmentsPage = ({
     }
   }, []);
   const submitDisabled = loading || unavailable || !hasChanges;
+  const saveSelection = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitDisabled || saving) return;
+    if (await onSubmit(selectionChanges)) acknowledgeSelection(selectionChanges);
+  };
   return (
     <div className="space-y-4">
       <TourAssignmentsPageHeader
@@ -80,13 +86,7 @@ export const TourAssignmentsPage = ({
         onBack={onBack}
         saving={saving}
       />
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!submitDisabled && !saving) onSubmit(selectionChanges);
-        }}
-      >
+      <form className="space-y-4" onSubmit={(event) => void saveSelection(event)}>
         <StatusNotice message={message} />
         {unavailable && !loading ? (
           <StudioErrorState>{pt('tours.messages.loadError')}</StudioErrorState>
@@ -142,6 +142,17 @@ const TourAssignmentsPageHeader = ({
   );
 };
 
+type WasteTourDiscardDialogProps = {
+  readonly tourId?: string;
+  readonly duplicateFromTourId?: string;
+  readonly view: 'assignments' | 'edit' | 'create';
+  readonly discardRequested?: boolean;
+  readonly onKeepEditing?: () => void;
+  readonly onDiscard?: () => void;
+  readonly hasChanges: boolean;
+  readonly saving: boolean;
+};
+
 export const WasteTourDiscardDialog = ({
   tourId,
   duplicateFromTourId,
@@ -151,22 +162,15 @@ export const WasteTourDiscardDialog = ({
   discardRequested = false,
   onKeepEditing,
   onDiscard,
-}: {
-  readonly tourId?: string;
-  readonly duplicateFromTourId?: string;
-  readonly view: 'assignments' | 'edit' | 'create';
-  readonly discardRequested?: boolean;
-  readonly onKeepEditing?: () => void;
-  readonly onDiscard?: () => void;
-  readonly hasChanges: boolean;
-  readonly saving: boolean;
-}) => {
+}: WasteTourDiscardDialogProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const focusBeforeDiscard = useRef<HTMLElement | null>(null);
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (!hasChanges) return false;
-      const nextSearch = normalizeWasteManagementSearchParams(next.search as Record<string, unknown>);
+      const nextSearch = normalizeWasteManagementSearchParams(
+        next.search as Record<string, unknown>
+      );
       return (
         current.pathname !== next.pathname ||
         nextSearch.tab !== 'tours' ||

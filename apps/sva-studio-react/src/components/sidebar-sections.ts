@@ -1,9 +1,70 @@
+import { useRouterState } from '@tanstack/react-router';
+import {
+  IconAdjustmentsHorizontal,
+  IconBell,
+  IconComponents,
+  IconForms,
+  IconLayoutGrid,
+  IconSitemap,
+  IconTable,
+  IconTool,
+} from '@tabler/icons-react';
 import React from 'react';
 import { t } from '../i18n';
 import type { SidebarAccess } from './sidebar-access';
 import type { SidebarSection } from './sidebar-model';
 import { buildSidebarPrimaryItems } from './sidebar-primary-items';
 import { buildSidebarSystemItems } from './sidebar-system-items';
+import { groups, patterns, patternsPath } from './ui-patterns/catalog';
+
+const patternGroupIcons = {
+  foundations: IconLayoutGrid,
+  actions: IconAdjustmentsHorizontal,
+  forms: IconForms,
+  tables: IconTable,
+  feedback: IconBell,
+  editors: IconTool,
+  workflows: IconSitemap,
+} as const;
+
+export const useSidebarPatternsSection = (enabled: boolean): SidebarSection | null => {
+  const inCatalog = useRouterState({ select: (state) => state.location.pathname === patternsPath });
+  if (!enabled) return null;
+
+  return {
+    id: 'ui-patterns',
+    items: [
+      {
+        kind: 'link',
+        id: 'ui-patterns-overview',
+        to: patternsPath,
+        exact: true,
+        label: t('uiPatterns.title'),
+        icon: IconComponents,
+        matchesSearch: (search) => search.example === undefined,
+      },
+      ...(inCatalog
+        ? groups.map((group) => ({
+            kind: 'group' as const,
+            id: `ui-patterns-${group}`,
+            label: t(`uiPatterns.groups.${group}`),
+            icon: patternGroupIcons[group],
+            children: patterns
+              .filter((pattern) => pattern.group === group)
+              .map(({ id }) => ({
+                kind: 'link' as const,
+                id: `ui-patterns-example-${id}`,
+                to: patternsPath,
+                label: t(`uiPatterns.examples.${id}.title`),
+                icon: patternGroupIcons[group],
+                search: () => ({ example: id }),
+                matchesSearch: (search: Readonly<Record<string, unknown>>) => search.example === id,
+              })),
+          }))
+        : []),
+    ],
+  };
+};
 
 export const useSidebarSections = (access: SidebarAccess): readonly SidebarSection[] =>
   React.useMemo<readonly SidebarSection[]>(() => {

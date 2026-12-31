@@ -1,5 +1,6 @@
 import { IconChevronRight as ChevronRight } from '@tabler/icons-react';
 import { Link, useLocation } from '@tanstack/react-router';
+import { normalizePackageSearch } from '@sva/routing/route-search';
 import { readStudioContentListReturn } from '@sva/studio-ui-react';
 
 import { t } from '../i18n';
@@ -11,23 +12,31 @@ type AppBreadcrumbsProps = Readonly<{
 
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   const items = resolveBreadcrumbItems(pathname);
-  const origin = readStudioContentListReturn(useLocation().state);
+  const location = useLocation();
+  const origin = readStudioContentListReturn(location.state);
 
   return (
     <nav aria-label={t('shell.breadcrumbs.ariaLabel')}>
       <ol className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
-          const returnsToStaticPages = item.href === '/admin/static-pages';
-          const contentListReturn = item.href === '/admin/content' ? origin : undefined;
+          const href = item.href === '/admin/static-pages' && origin ? '/admin/content' : item.href;
+          const returnsToStaticPages = href === '/admin/static-pages';
+          const contentListReturn = href === '/admin/content' ? origin : undefined;
 
           return (
             <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-2">
               {index > 0 ? <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
-              {item.href && !isLast ? (
+              {href && !isLast ? (
                 <Link
-                  to={item.href}
-                  search={returnsToStaticPages ? true : (contentListReturn?.search ?? item.search)}
+                  to={href}
+                  search={
+                    item.href === '/modules'
+                      ? normalizePackageSearch(location.search ?? {})
+                      : returnsToStaticPages
+                        ? true
+                        : (contentListReturn?.search ?? item.search)
+                  }
                   state={
                     returnsToStaticPages
                       ? (previous) => previous

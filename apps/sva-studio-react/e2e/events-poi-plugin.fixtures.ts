@@ -65,6 +65,7 @@ export const authenticatedUser = {
     assignedModules: ['events', 'poi'],
     roles: ['editor'],
     permissionActions: [
+      'categories.read',
       'events.read',
       'events.create',
       'events.update',
@@ -79,6 +80,7 @@ export const authenticatedUser = {
 export const permissionPayload = {
   instanceId: 'de-musterhausen',
   permissions: [
+    { action: 'categories.read', resourceType: 'categories' },
     { action: 'events.read', resourceType: 'events' },
     { action: 'events.create', resourceType: 'events' },
     { action: 'events.update', resourceType: 'events' },

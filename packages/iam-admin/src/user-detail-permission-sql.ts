@@ -1,15 +1,16 @@
 import { listManagedPermissionMetadata } from './managed-permissions.js';
 
-const SCOPE_SENSITIVE_PERMISSION_KEYS_SQL = `ARRAY[${listManagedPermissionMetadata()
-  .filter((permission) => permission.runtimeScope !== 'instance')
-  .map((permission) => `'${permission.permissionKey.replaceAll("'", "''")}'`)
-  .join(', ')}]::text[]`;
+const scopeSensitivePermissionKeysSql = () =>
+  `ARRAY[${listManagedPermissionMetadata()
+    .filter((permission) => permission.runtimeScope !== 'instance')
+    .map((permission) => `'${permission.permissionKey.replaceAll("'", "''")}'`)
+    .join(', ')}]::text[]`;
 
 const buildScopeSensitivePermissionCondition = (
   permissionKeyExpression: string,
   accessScopeExpression: string
 ) =>
-  `${accessScopeExpression} IS NOT NULL OR ${permissionKeyExpression} = ANY(${SCOPE_SENSITIVE_PERMISSION_KEYS_SQL})`;
+  `${accessScopeExpression} IS NOT NULL OR ${permissionKeyExpression} = ANY(${scopeSensitivePermissionKeysSql()})`;
 
 const buildTraceOrganizationProjection = (
   permissionKeyExpression: string,

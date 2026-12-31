@@ -8,13 +8,17 @@ import {
   type CatalogRelease,
   type CatalogArtifact,
 } from './app-translations.js';
+import { compareUtf16CodeUnits } from './string-order.js';
 export const CATALOG_TEXTS_EXPORT_MAX_BYTES = 8 * 1024 * 1024;
 const verifyDescriptor = async (release: CatalogRelease, manifest: CatalogManifest) => {
   catalogAssert(/^[1-9][0-9]{0,19}$/.test(release.catalogSetRevision));
   catalogAssert(release.state === 'sealed' && release.scope.kind === 'municipal');
   catalogAssert(release.contractId === manifest.contractId);
   const locales = validateCatalogLocales(release.supportedLocales);
-  catalogAssert(Object.keys(release.catalogs).sort().join(',') === [...locales].sort().join(','));
+  catalogAssert(
+    Object.keys(release.catalogs).sort(compareUtf16CodeUnits).join(',') ===
+      [...locales].sort(compareUtf16CodeUnits).join(',')
+  );
   catalogAssert((await catalogDigest(release.descriptor)) === release.checksum);
   const descriptor = release.descriptor;
   catalogAssert(
@@ -63,8 +67,8 @@ export const verifyTextsRelease = async (release: CatalogRelease, manifest: Cata
     verifyArtifactIdentity(artifact, release, manifest, locale, descriptors);
     catalogAssert((await catalogDigest(payload)) === checksum);
     catalogAssert(
-      Object.keys(artifact.values).sort().join('\n') ===
-        Object.keys(manifest.keys).sort().join('\n')
+      Object.keys(artifact.values).sort(compareUtf16CodeUnits).join('\n') ===
+        Object.keys(manifest.keys).sort(compareUtf16CodeUnits).join('\n')
     );
     for (const [key, value] of Object.entries(artifact.values))
       validateCatalogValue(manifest, key, value);

@@ -6,7 +6,7 @@ import type {
   WasteStreetRecord,
   WasteTourRecord,
 } from '@sva/waste-management-contracts';
-import { convertRichTextHtmlToPlainText } from '@sva/core';
+import { compareUtf16CodeUnits, convertRichTextHtmlToPlainText } from '@sva/core';
 import {
   buildWasteStreetKey,
   wasteLocationTourPickupDateImportDefaults,
@@ -83,7 +83,7 @@ const addPickupText = (current: PickupText, value?: string | null): PickupText =
 
 const sortedPickupText = (value: PickupText): readonly string[] => {
   if (value === undefined) return [];
-  return typeof value === 'string' ? [value] : [...value].sort();
+  return typeof value === 'string' ? [value] : [...value].sort(compareUtf16CodeUnits);
 };
 
 const resolvePickupGroupNote = (

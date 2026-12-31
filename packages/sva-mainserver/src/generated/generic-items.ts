@@ -125,6 +125,7 @@ export type SvaMainserverGenericItemFragment = {
   readonly publicationDate?: string | null;
   readonly publishedAt?: string | null;
   readonly genericType?: string | null;
+  readonly companies?: readonly (Readonly<{ name?: string | null }> | null)[] | null;
   readonly pointOfInterest?: Readonly<{ id?: string | null }> | null;
   readonly payload?: unknown;
   readonly visible?: boolean | null;
@@ -307,6 +308,7 @@ const genericItemFields = `
   genericType
   pointOfInterest { id }
   payload
+  companies { name }
   visible
   dataProvider { id name }
   categories {
@@ -367,6 +369,7 @@ export const svaMainserverCreateGenericItemDocument = /* GraphQL */ `
     $id: ID
     $forceCreate: Boolean
     $dataProviderId: ID
+    $visible: Boolean
     $pushNotification: Boolean
     $author: String
     $keywords: String
@@ -393,6 +396,7 @@ export const svaMainserverCreateGenericItemDocument = /* GraphQL */ `
       id: $id
       forceCreate: $forceCreate
       dataProviderId: $dataProviderId
+      visible: $visible
       pushNotification: $pushNotification
       author: $author
       keywords: $keywords

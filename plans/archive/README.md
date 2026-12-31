@@ -5,6 +5,8 @@ nach GitHub Issues übertragene (`ÜBERTRAGEN`) Planrunden. Der
 [Planindex](../README.md) verweist auf die laufende Arbeit. Die Plan-IDs bleiben dauerhaft stabil und
 werden nicht neu vergeben.
 
+Die [erste Fassung von Plan 045](./045-mainserver-plugin-content-lists.md) dokumentiert den Arbeitsstand zu PR #2612. Die [Fortschreibung](../045-mainserver-plugin-content-lists.md) führt dieselbe Plan-ID weiter.
+
 ## Plugin-Einstieg und Auslieferungsprüfung
 
 [Plan 043](./043-simplify-plugin-authoring.md) dokumentiert den Schnellstart, die gemeinsame Behandlung der Speicherergebnisse und die technische Prüfung der Studio-, SSF- und Custom-Images.

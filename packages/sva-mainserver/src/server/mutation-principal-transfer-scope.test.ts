@@ -10,7 +10,8 @@ const state = vi.hoisted(() => ({
   resolvePermissions: vi.fn(),
 }));
 
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async () => ({
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverCreatePrincipal: state.authorizePrincipal,
   authorizeMainserverDataProviderAccess: state.authorizeProvider,
   beginMainserverMutationJournal: state.beginJournal,
@@ -69,6 +70,28 @@ describe('Mainserver orphaned ownership transfer scope', () => {
     state.emitAudit.mockResolvedValue(undefined);
     state.readResolverMode.mockReturnValue('shadow');
   });
+
+  it.each(['news.read', 'news.update', 'content.transferOwnership'])(
+    'blocks transfer without %s before journaling',
+    async (missing) => {
+      state.resolvePermissions.mockResolvedValue({ ok: true, permissions: [permission('all')] });
+      state.authorizeProvider.mockImplementation(({ action }) => ({
+        allowed: action !== missing,
+        reason: 'forbidden',
+        authorizationMode: 'exact',
+        resolverMode: 'automatic',
+      }));
+      const result = await authorizeMainserverExistingContent({
+        actor,
+        action: 'content.transferOwnership',
+        contentType: 'news.article',
+        contentId: item.id,
+        item,
+      });
+      expect(result).toBeInstanceOf(Response);
+      expect(state.beginJournal).not.toHaveBeenCalled();
+    }
+  );
 
   it('preflights transfer permission without creating a mutation journal', async () => {
     state.resolvePermissions.mockResolvedValue({
@@ -149,10 +172,47 @@ describe('Mainserver orphaned ownership transfer scope', () => {
     }
   );
 
+  const globalNewsGrants = ['news.read', 'news.update'].map((action) => ({
+    action,
+    resourceType: 'news',
+    accessScope: 'all',
+  }));
+
+  it.each(['news.read', 'news.update'])(
+    'does not use a scoped %s grant for an unresolved owner',
+    async (action) => {
+      state.resolvePermissions.mockResolvedValue({
+        ok: true,
+        permissions: [
+          permission('all'),
+          ...globalNewsGrants.map((grant) =>
+            grant.action === action ? { ...grant, accessScope: 'own' } : grant
+          ),
+        ],
+      });
+      state.authorizeProvider.mockImplementation(({ permissions }) => ({
+        allowed: permissions.length > 0,
+        authorizationMode: 'exact',
+        resolverMode: 'automatic',
+        reason: 'forbidden',
+      }));
+      const result = await authorizeMainserverExistingContent({
+        actor,
+        action: 'content.transferOwnership',
+        contentType: 'news.article',
+        contentId: 'news-1',
+        item,
+        requiredAccessScope: 'all',
+      });
+      expect(result).toMatchObject({ status: 403 });
+      expect(state.beginJournal).not.toHaveBeenCalled();
+    }
+  );
+
   it('allows an exact all grant even when the provider resolver is in compatibility mode', async () => {
     state.resolvePermissions.mockResolvedValue({
       ok: true,
-      permissions: [permission('all')],
+      permissions: [...globalNewsGrants, permission('all')],
     });
 
     const result = await authorizeMainserverExistingContent({
@@ -165,13 +225,17 @@ describe('Mainserver orphaned ownership transfer scope', () => {
     });
 
     expect(result).not.toBeInstanceOf(Response);
-    expect(state.authorizeProvider).toHaveBeenCalledOnce();
+    expect(state.authorizeProvider.mock.calls.map(([input]) => input.action)).toEqual([
+      'news.read',
+      'news.update',
+      'content.transferOwnership',
+    ]);
   });
 
   it('treats a canonical unscoped grant as global', async () => {
     state.resolvePermissions.mockResolvedValue({
       ok: true,
-      permissions: [permission()],
+      permissions: [...globalNewsGrants, permission()],
     });
 
     const result = await authorizeMainserverExistingContent({
@@ -213,15 +277,15 @@ describe('Mainserver orphaned ownership transfer scope', () => {
     const constrainedAll = { ...permission('all'), resourceId: 'news-other' };
     state.resolvePermissions.mockResolvedValue({
       ok: true,
-      permissions: [constrainedAll, permission('own')],
+      permissions: [...globalNewsGrants, constrainedAll, permission('own')],
     });
-    state.authorizeProvider.mockResolvedValueOnce({
-      allowed: false,
+    state.authorizeProvider.mockImplementation(({ action }) => ({
+      allowed: action !== 'content.transferOwnership',
       authorizationMode: 'exact',
       resolverMode: 'automatic',
       reason: 'forbidden',
       shadowDifference: false,
-    });
+    }));
 
     const result = await authorizeMainserverExistingContent({
       actor,

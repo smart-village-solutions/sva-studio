@@ -1,4 +1,5 @@
 import type { IamContentListItem } from '@sva/core';
+import { readMainserverScopeResolverMode } from '@sva/auth-runtime/server';
 import { resolveMainserverGenericItemContentType } from '@sva/plugin-sdk';
 import {
   listSvaMainserverEvents,
@@ -7,6 +8,8 @@ import {
   listSvaMainserverPoi,
   listSvaMainserverStaticPages,
   listSvaMainserverSurveys,
+  loadSvaMainserverConnection,
+  staticPageSourceId,
   toursRoute,
 } from '@sva/sva-mainserver/server';
 
@@ -123,17 +126,28 @@ type MainserverProjectionPageLoader = (
   }>
 ) => Promise<MainserverProjectionLoadedPage>;
 
-export const toProjectionPrincipalContext = (target: ContentProjectionSyncTarget) =>
-  target.actingPrincipalType ? { actingPrincipalType: target.actingPrincipalType } : {};
+export const toProjectionPrincipalContext = (
+  target: ContentProjectionSyncTarget
+): Pick<ContentProjectionSyncTarget, 'actingPrincipalType'> & { editorialRead?: true } => ({
+  ...(target.actingPrincipalType ? { actingPrincipalType: target.actingPrincipalType } : {}),
+  ...((target.actingPrincipalType || !target.organizationId) &&
+  readMainserverScopeResolverMode() === 'automatic'
+    ? { editorialRead: true }
+    : {}),
+});
 
 export async function loadStaticPageProjection(
   target: ContentProjectionSyncTarget,
   credentialSource: 'user' | 'organization'
 ): Promise<MainserverProjectionLoadedPage> {
+  const { interfaceId, config: staticPageConfig } = await loadSvaMainserverConnection(
+    target.instanceId
+  );
   const pages = await listSvaMainserverStaticPages({
     instanceId: target.instanceId,
     keycloakSubject: target.keycloakSubject,
     activeOrganizationId: target.organizationId,
+    staticPageConfig,
     ...toProjectionPrincipalContext(target),
   });
   return {
@@ -151,7 +165,10 @@ export async function loadStaticPageProjection(
       authorDisplayMode: 'organization',
       credentialSource,
       authorizationMode: 'credential_visible_compatibility',
-      payload: {},
+      payload: {
+        staticPageOwnershipSourceId: staticPageSourceId(interfaceId, page.name),
+        staticPageVariant: { name: page.name, version: page.version ?? null },
+      },
       status: 'published',
       validationState: 'valid',
       historyRef: `mainserver:static-pages.page:${page.id}`,

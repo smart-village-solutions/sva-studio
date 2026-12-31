@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { LoginMfaMode, TenantLoginMfaPolicyView } from '@sva/core';
-import { Button, StudioLoadingState } from '@sva/studio-ui-react';
+import { Button, Select, StudioLoadingState } from '@sva/studio-ui-react';
 import { t } from '../../../i18n';
 import { getTenantLoginMfa, updateTenantLoginMfa } from '../../../lib/iam-api';
 
@@ -78,7 +78,7 @@ export const LoginMfaPage = () => {
         >
           <label className="block space-y-2" htmlFor="login-mfa-mode">
             <span>{t('admin.instances.loginMfa.label')}</span>
-            <select
+            <Select
               id="login-mfa-mode"
               value={mode}
               disabled={saving}
@@ -86,11 +86,10 @@ export const LoginMfaPage = () => {
                 if (event.target.value === 'optional' || event.target.value === 'required')
                   setMode(event.target.value);
               }}
-              className="block w-full rounded-md border bg-background p-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             >
               <option value="optional">{t('admin.instances.loginMfa.optional')}</option>
               <option value="required">{t('admin.instances.loginMfa.required')}</option>
-            </select>
+            </Select>
           </label>
           <p>{t('admin.instances.loginMfa.enrollment')}</p>
           <div role="status" aria-live="polite" className="space-y-1">

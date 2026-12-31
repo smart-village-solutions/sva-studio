@@ -14,7 +14,7 @@ Die App wählt die höchste gespeicherte Mindestversion, die ihre eigene Version
 
 ## Rollen und Abgleich
 
-Lesen, Erstellen, Bearbeiten und Löschen haben eigene Plugin-Actions. Für Bearbeiten und Löschen gelten **Alle** in der autorisierten Kommune, **Meine Organisation** für eigene und der aktiven Organisation zugeordnete Seiten sowie **Nur meine** für die persönliche Zuordnung. Ohne belegte Zuordnung ist für Änderungen **Alle** erforderlich. Die Übertragung an einen aktiven persönlichen Account oder eine Organisation derselben Studio-Instanz erfordert `content.transferOwnership`. [Inhaber von Inhalten übertragen](./content-ownership-transfer.md)
+Lesen, Erstellen, Bearbeiten und Löschen haben eigene Plugin-Actions. Für Lesen, Bearbeiten und Löschen gelten **Alle** in der autorisierten Kommune, **Meine Organisation** für eigene und der aktiven Organisation zugeordnete Seiten sowie **Nur meine** für die persönliche Zuordnung. Ohne belegte Zuordnung ist für Änderungen **Alle** erforderlich. Die Übertragung an einen aktiven persönlichen Account oder eine Organisation derselben Studio-Instanz erfordert `content.transferOwnership` sowie Lese- und Bearbeitungsrecht für alle Varianten. [Inhaber von Inhalten übertragen](./content-ownership-transfer.md)
 
 Der Mainserver bleibt führend für HTML, IDs und Varianten. Studio autorisiert Änderungen anhand einer instanzgebundenen Seitenreferenz mit bestätigten Varianten-IDs. Vorlage und Löschziel werden frisch gelesen. Der Mainserver wird nach einem Schreibvorgang unabhängig rückgelesen. Bei unklarem Ausgang prüft die Redaktion den aktuellen Bestand. Ein Fresh Read erkennt bereits sichtbare Änderungen. Eine Fremdänderung zwischen Vergleich und Mutation kann weiterhin eintreten.
 

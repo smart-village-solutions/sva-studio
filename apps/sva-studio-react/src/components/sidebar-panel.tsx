@@ -29,7 +29,6 @@ export const SidebarPanel = ({
   const { appName } = useStudioBranding();
   const {
     location,
-    pathname,
     groupOpenState,
     flyoutGroupId,
     toggleCollapsedGroup,
@@ -143,7 +142,7 @@ export const SidebarPanel = ({
                     <li key={item.id}>
                       <SidebarLeafLink
                         item={item}
-                        isActive={isLeafActive(pathname, item)}
+                        isActive={isLeafActive(location, item)}
                         isCollapsed={isCollapsed}
                         onClick={onNavigate}
                       />

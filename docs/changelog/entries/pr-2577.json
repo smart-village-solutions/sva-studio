@@ -1,0 +1,18 @@
+{
+  "prNumber": 2577,
+  "body": "Die Inhaltsübersicht zeigt den Inhaber jedes Datensatzes an, sobald der Name verfügbar ist. Die Spalte steht auch bei Stellenanzeigen, Baustellen und statischen Seiten bereit.",
+  "plugins": {
+    "construction-sites": {
+      "version": "0.0.6",
+      "body": "Die Baustellenübersicht zeigt den Inhaber der jeweiligen Baustelle an."
+    },
+    "jobs": {
+      "version": "0.0.6",
+      "body": "Die Stellenanzeigenübersicht zeigt den Inhaber der jeweiligen Anzeige an."
+    },
+    "static-pages": {
+      "version": "0.0.7",
+      "body": "Die Übersicht statischer Seiten zeigt den zugeordneten Inhaber je Variante an."
+    }
+  }
+}

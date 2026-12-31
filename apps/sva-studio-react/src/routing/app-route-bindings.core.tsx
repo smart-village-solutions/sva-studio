@@ -3,6 +3,8 @@ import type { AppRouteBindings } from '@sva/routing';
 import {
   normalizeIamTab,
   normalizeRoleDetailTab,
+  normalizePackageSearch,
+  normalizePackageTab,
   normalizeOrganizationDetailTab,
 } from '@sva/routing/route-search';
 import {
@@ -33,6 +35,7 @@ import { LegalTextCreatePage } from '../routes/admin/legal-texts/-legal-text-cre
 import { LegalTextDetailPage } from '../routes/admin/legal-texts/-legal-text-detail-page';
 import { LegalTextsPage } from '../routes/admin/legal-texts/-legal-texts-page';
 import { ModulesPage } from '../routes/admin/modules/-modules-page';
+import { PackageDetail } from '../routes/admin/modules/-package-detail';
 import { OrganizationCreatePage } from '../routes/admin/organizations/-organization-create-page';
 import { RoleCreatePage } from '../routes/admin/roles/-role-create-page';
 import { RoleDetailPage } from '../routes/admin/roles/-role-detail-page';
@@ -93,7 +96,9 @@ const MonitoringJobDetailRoutePage = bindLazyRouteParams(
     const { from, wasteReturn } = useSearch({ strict: false });
     return {
       jobId: readStringParam(useParams({ strict: false }).jobId),
-      ...(from === 'waste-tools' || from === 'waste-sync' ? { wasteOrigin: from, wasteReturn } : {}),
+      ...(from === 'waste-tools' || from === 'waste-sync'
+        ? { wasteOrigin: from, wasteReturn }
+        : {}),
     };
   }
 );
@@ -143,6 +148,43 @@ const UserEditRoutePage = bindLazyRouteParams(
 const InstanceDetailRoutePage = () => (
   <InstanceDetailPage instanceId={readStringParam(useParams({ strict: false }).instanceId)} />
 );
+const ModulesRoutePage = () => {
+  const search = normalizePackageSearch(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  return (
+    <ModulesPage
+      search={search}
+      onSearch={(next) => {
+        void navigate({ to: '/modules', search: next, replace: true, resetScroll: false });
+      }}
+    />
+  );
+};
+const ModuleDetailRoutePage = () => {
+  const params = useParams({ strict: false });
+  const rawSearch = useSearch({ strict: false });
+  const search = normalizePackageSearch(rawSearch);
+  const packageId = readStringParam(params.packageId);
+  const navigate = useNavigate();
+  return (
+    <PackageDetail
+      packageId={packageId}
+      search={search}
+      tab={normalizePackageTab(rawSearch.tab)}
+      onTab={(tab) => {
+        void navigate({
+          to: '/modules/$packageId',
+          params: { packageId },
+          search: {
+            ...search,
+            tab: tab === 'overview' ? undefined : tab,
+          },
+          resetScroll: false,
+        });
+      }}
+    />
+  );
+};
 const RoleDetailRoutePage = () => (
   <RoleDetailPage
     roleId={readStringParam(useParams({ strict: false }).roleId)}
@@ -215,7 +257,8 @@ export const coreAppRouteBindings = {
   adminIam: IamRoutePage,
   adminIamGovernanceDetail: IamGovernanceDetailRoutePage,
   adminIamDsrDetail: IamDsrDetailRoutePage,
-  modules: ModulesPage,
+  modules: ModulesRoutePage,
+  moduleDetail: ModuleDetailRoutePage,
   monitoring: MonitoringRoutePage,
   monitoringJobs: MonitoringJobsRoutePage,
   monitoringJobDetail: MonitoringJobDetailRoutePage,

@@ -18,6 +18,7 @@ export default [
           // Pure secondary entries: no runtime route factories or server imports.
           checkDynamicDependenciesExceptions: [
             '@sva/routing/documentation',
+            '@sva/routing/route-search',
             '@sva/sva-mainserver/app-configuration',
           ],
           allow: [

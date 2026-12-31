@@ -136,11 +136,11 @@ describe('installed plugin build inputs', () => {
     };
     const code = plugin.load(plugin.resolveId('virtual:studio-module-publiccode'));
     expect(code).toContain('Nachrichten');
-    expect(code).toContain('Erstellt und veröffentlicht Nachrichten');
+    expect(code).toContain('Nachrichten mit Bildern und Kategorien veröffentlichen');
     expect(code).toContain('Mediathek');
     expect(code).toContain('"app-translations":{"name":"Mehrsprachigkeit"');
     expect(code).toContain(
-      'Feste App-Texte lokal bearbeiten, kommunale Overrides verwalten und unveränderliche Prüfstände erstellen.'
+      'Feste App-Texte für weitere Sprachen übersetzen, prüfen und als vollständigen Textstand für die App freigeben.'
     );
     expect(code).not.toContain('Smart Speech Flow');
   });

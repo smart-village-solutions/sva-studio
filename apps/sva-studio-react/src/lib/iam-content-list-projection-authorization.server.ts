@@ -5,10 +5,8 @@ import {
   type EffectivePermission,
 } from '@sva/iam-core';
 import {
-  authorizeContentPrimitiveForUser,
   type AuthenticatedRequestContext,
   readConfiguredPluginTenantAccess,
-  readMainserverScopeResolverMode,
   resolveActorAccountIdWithProvision,
   resolveEffectivePermissions,
 } from '@sva/auth-runtime/server';
@@ -28,7 +26,7 @@ import {
 import { buildProjectionTargetKey } from './iam-content-list-projection-repository-schema.server.js';
 import { loadMainserverProjectionMutationRow } from './iam-content-list-projection-source-mutation.server.js';
 import type { ProjectionReadVisibilityRule } from './iam-content-list-visibility.js';
-import { resolveContentReadAction } from './mainserver-content-bindings.js';
+import { getMainserverContentBinding, resolveContentReadAction } from './mainserver-content-bindings.js';
 
 const buildCreateAction = (contentType: string): string =>
   isMainserverContentType(contentType)
@@ -55,24 +53,22 @@ type ListAccessAuthorizeInput = Readonly<{
 
 const buildListAccessAuthorizeRequest = (input: ListAccessAuthorizeInput): AuthorizeRequest => {
   const workspaceContext = getWorkspaceContext();
-  const includeCreatedBy = input.action === buildUpdateAction(input.item.contentType);
+  const includeOwner =
+    input.action === buildUpdateAction(input.item.contentType) || input.action.endsWith('.delete');
   return {
     instanceId: input.instanceId,
     action: input.action,
     resource: {
       type: input.action.split('.')[0] || 'content',
-      ...optionalAuthorizeField('id', includeCreatedBy ? input.item.id : undefined),
+      ...optionalAuthorizeField('id', includeOwner ? input.item.id : undefined),
       ...optionalAuthorizeField('organizationId', input.organizationId),
       attributes: {
         contentType: input.item.contentType,
         ...optionalAuthorizeField('organizationId', input.organizationId),
-        ...optionalAuthorizeField(
-          'ownerUserId',
-          includeCreatedBy ? input.item.ownerUserId : undefined
-        ),
+        ...optionalAuthorizeField('ownerUserId', includeOwner ? input.item.ownerUserId : undefined),
         ...optionalAuthorizeField(
           'ownerOrganizationId',
-          includeCreatedBy ? input.item.ownerOrganizationId : undefined
+          includeOwner ? input.item.ownerOrganizationId : undefined
         ),
       },
     },
@@ -163,18 +159,9 @@ export const authorizeRequestedTypes = async (
   const allowedTypes: string[] = [];
   let sawForbidden = false;
   for (const contentType of effectiveTypes) {
-    if (contentType === 'static-pages.page') {
-      const moduleAccess = await readConfiguredPluginTenantAccess(instanceId, 'static-pages');
-      const access = moduleAccess.allowed
-        ? await authorizeContentPrimitiveForUser({
-            ctx,
-            action: resolveContentReadAction(contentType),
-            resource: { contentType },
-            permissions: resolvedPermissions.permissions,
-          })
-        : undefined;
-      if (access?.ok) allowedTypes.push(contentType);
-      else sawForbidden = true;
+    const readModuleId = getMainserverContentBinding(contentType)?.readModuleId;
+    if (readModuleId && !(await readConfiguredPluginTenantAccess(instanceId, readModuleId)).allowed) {
+      sawForbidden = true;
       continue;
     }
     const decision = evaluateAuthorizeDecision(
@@ -208,7 +195,7 @@ const resolveItemAccess = (
   permissions: readonly EffectivePermission[],
   actorAccountId: string | undefined
 ): IamContentAccessSummary => {
-  const organizationId = item.organizationId ?? activeOrganizationId;
+  const organizationId = activeOrganizationId;
   const canCreate = evaluateAuthorizeDecision(
     buildListAccessAuthorizeRequest({
       instanceId,
@@ -226,24 +213,28 @@ const resolveItemAccess = (
     organizationId,
     actorAccountId,
   });
-  const compatibilityPermissions = permissions.map((permission) => ({
-    ...permission,
-    ...(permission.accessScope === 'own' || permission.accessScope === 'organization'
-      ? { accessScope: undefined }
-      : {}),
-  }));
   const canUpdate =
     item.contentType !== 'static-pages.page' &&
-    (evaluateAuthorizeDecision(updateRequest, permissions).allowed ||
-      ((item.authorizationMode === 'credential_visible_compatibility' ||
-        readMainserverScopeResolverMode() !== 'automatic') &&
-        evaluateAuthorizeDecision(updateRequest, compatibilityPermissions).allowed));
+    evaluateAuthorizeDecision(updateRequest, permissions).allowed;
 
+  const canDelete =
+    isMainserverContentType(item.contentType) &&
+    evaluateAuthorizeDecision(
+      buildListAccessAuthorizeRequest({
+        instanceId,
+        action: `${item.contentType.split('.')[0]}.delete`,
+        item,
+        organizationId,
+        actorAccountId,
+      }),
+      permissions
+    ).allowed;
   return canUpdate
     ? {
         state: 'editable',
         canRead: true,
         canCreate,
+        canDelete,
         canUpdate: true,
         organizationIds: item.organizationId ? [item.organizationId] : [],
         sourceKinds: [],
@@ -252,6 +243,7 @@ const resolveItemAccess = (
         state: 'read_only',
         canRead: true,
         canCreate,
+        canDelete,
         canUpdate: false,
         reasonCode: 'content_update_missing',
         organizationIds: item.organizationId ? [item.organizationId] : [],

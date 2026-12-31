@@ -18,6 +18,7 @@ import type { StatusMessage } from './generic-items.detail-page.logic.js';
 import type { mapGenericItemToDetailFormValues } from './generic-items.detail-form.js';
 
 export const useGenericItemsLoadedMedia = ({
+  canReadReferences,
   contentId,
   setLoadedItem,
   setMediaUsages,
@@ -25,6 +26,7 @@ export const useGenericItemsLoadedMedia = ({
   setStatus,
   pt,
 }: Readonly<{
+  canReadReferences: boolean;
   contentId?: string;
   setLoadedItem: React.Dispatch<React.SetStateAction<GenericItemContentItem | null>>;
   setMediaUsages: React.Dispatch<React.SetStateAction<readonly ContentMediaUsage[]>>;
@@ -38,6 +40,7 @@ export const useGenericItemsLoadedMedia = ({
       setLoadedItem(item);
       const sourceMedia = item.mediaContents ?? [];
       setMediaUsages(genericItemMediaContentsToUsages(sourceMedia));
+      if (!canReadReferences) return;
       void listHostMediaReferencesByTarget({
         fetch: globalThis.fetch.bind(globalThis),
         targetType: genericItemsMediaReferenceTargetType,
@@ -57,10 +60,10 @@ export const useGenericItemsLoadedMedia = ({
           setRequiresReferenceSync(references.length > 0);
         })
         .catch(() => {
-          setStatus({ kind: 'error', text: pt('messages.loadError') });
+          setStatus({ kind: 'error', text: pt('messages.mediaReferenceLoadError') });
         });
     },
-    [contentId, pt]
+    [contentId, pt, canReadReferences]
   );
 
 export const useGenericItemsCreatedFeedback = ({

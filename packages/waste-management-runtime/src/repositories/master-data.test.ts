@@ -1008,6 +1008,17 @@ describe('waste master data repository', () => {
     expect(pageStatement?.text).toContain('id ASC');
     expect(pageStatement?.text).not.toContain('addressWithRegion');
 
+    const allLocations = createExecutor([{ id: null, total_count: '0' }]);
+    await expect(
+      createWasteMasterDataRepository(allLocations.executor).listWasteCollectionLocationPage({
+        ...query,
+        pageSize: 'all',
+      })
+    ).resolves.toEqual({ items: [], page: 1, pageSize: 'all', total: 0, pageCount: 0 });
+    expect(allLocations.statements[0]?.values).toEqual([
+      'Nord', true, 'region-1', 'city-1', 'tour-1', null, 0,
+    ]);
+
     const ids = createExecutor([{ id: 'location-1' }, { id: 'location-2' }]);
     await expect(
       createWasteMasterDataRepository(ids.executor).listWasteCollectionLocationIds({

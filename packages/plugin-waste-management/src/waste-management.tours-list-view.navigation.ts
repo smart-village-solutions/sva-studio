@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 import { useNavigate } from '@tanstack/react-router';
 
@@ -72,7 +73,7 @@ export const toToursPageSearch = (
 
 export const toToursPageSizeSearch = (
   search: WasteManagementSearchParams,
-  pageSize: number
+  pageSize: WastePageSize
 ): WasteManagementSearchParams => ({
   ...search,
   page: 1,
@@ -174,7 +175,7 @@ const createToursPagingNavigation = (search: WasteManagementSearchParams, naviga
       search: toToursPageSearch(search, page),
       replace: true,
     }),
-  setPageSize: (pageSize: number) =>
+  setPageSize: (pageSize: WastePageSize) =>
     void navigate({
       to: '/plugins/waste-management',
       search: toToursPageSizeSearch(search, pageSize),

@@ -254,13 +254,16 @@ describe('server transport', () => {
     dispatchMainserverMetadataRequestMock.mockResolvedValue(null);
     dispatchAggregatedContentListRequestMock.mockResolvedValue(null);
     dispatchMapGeocodingRequestMock.mockResolvedValue(null);
+    const loginUrl = 'https://known.studio.example.org/auth/login';
+    const location =
+      'https://identity.example.org/realms/known/protocol/openid-connect/auth?redirect_uri=https%3A%2F%2Fknown.studio.example.org%2Fauth%2Fcallback';
     dispatchAuthRouteRequestMock.mockResolvedValue(
-      new Response('auth', { status: 200, headers: { 'content-type': 'text/html' } })
+      new Response('auth', { status: 302, headers: { 'content-type': 'text/html', location } })
     );
     createStartHandlerMock.mockReturnValue(startFetch);
 
     const mod = await import('./server');
-    const response = await mod.default.fetch(new Request('http://localhost:3000/auth/login'));
+    const response = await mod.default.fetch(new Request(loginUrl));
 
     expect(registerStudioPluginOperationHandlersMock).toHaveBeenCalledTimes(1);
     await vi.waitFor(() =>
@@ -271,10 +274,15 @@ describe('server transport', () => {
       startPluginActivationPolicyFleetReconcileInBackgroundMock.mock.invocationCallOrder[0] ?? 0
     );
     expect(dispatchAuthRouteRequestMock).toHaveBeenCalledTimes(1);
+    expect(dispatchAuthRouteRequestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ url: loginUrl })
+    );
     expect(startFetch).not.toHaveBeenCalled();
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
     expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(location);
     await expect(response.text()).resolves.toBe('auth');
   });
 
@@ -333,6 +341,33 @@ describe('server transport', () => {
         })
       );
     }
+  });
+
+  it('correlates an otherwise unlogged 503 from the SSR handler', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    createSdkLoggerMock.mockReturnValue(logger);
+    createStartHandlerMock.mockReturnValue(
+      vi.fn().mockResolvedValue(new Response('backend unavailable', { status: 503 }))
+    );
+
+    const mod = await import('./server');
+    const response = await mod.default.fetch(
+      new Request('https://known.studio.example.org/private-path?token=must-not-log')
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('X-Request-Id')).toBe('req-default');
+    await expect(response.text()).resolves.toBe('backend unavailable');
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith('Studio request failed', {
+      event: 'studio.request.failed',
+      operation: 'studio_request_failed',
+      request_id: 'req-default',
+      http_status: 503,
+      host: 'known.studio.example.org',
+      method: 'GET',
+      phase: 'response',
+    });
   });
 
   it('adds the request ID and one safe operational event to early protected API failures', async () => {

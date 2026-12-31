@@ -500,6 +500,14 @@
       }
     },
     {
+      "id": "mobile-app.general",
+      "path": "/app-configuration/general",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules",
       "path": "/app-configuration/modules",
       "pageType": "overview",
@@ -508,8 +516,32 @@
       }
     },
     {
+      "id": "mobile-app.modules.events",
+      "path": "/app-configuration/modules/events",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
+      "id": "mobile-app.modules.news",
+      "path": "/app-configuration/modules/news",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules.places",
       "path": "/app-configuration/modules/places",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
+      "id": "mobile-app.modules.vouchers",
+      "path": "/app-configuration/modules/vouchers",
       "pageType": "detail",
       "owner": {
         "kind": "host"
@@ -527,6 +559,14 @@
       "id": "mobile-app.texts",
       "path": "/app-texts",
       "pageType": "overview",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
+      "id": "modules.detail",
+      "path": "/modules/$packageId",
+      "pageType": "detail",
       "owner": {
         "kind": "host"
       }

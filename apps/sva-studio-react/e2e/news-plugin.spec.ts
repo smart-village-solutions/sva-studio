@@ -1180,10 +1180,10 @@ test.describe('news plugin', () => {
     ).toEqual([]);
   });
 
-  test.describe('design system migration references', () => {
+  test.describe('responsive layout and keyboard navigation', () => {
     test.use({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
     test.beforeEach(async ({ page }) => {
-      // Keep the existing denied metadata state within this synthetic visual fixture.
+      // Keep the existing denied metadata state within this synthetic fixture.
       for (const path of [
         '**/api/v1/mainserver/mutation-capabilities',
         '**/api/v1/mainserver/content-ownership/news.article/news-visual/authorization',
@@ -1212,7 +1212,7 @@ test.describe('news plugin', () => {
     });
     for (const theme of ['sva-default', 'sva-forest'] as const) {
       for (const mode of ['light', 'dark'] as const) {
-        test(`visual migration reference ${theme} ${mode}`, async ({ page }) => {
+        test(`checks news views in ${theme} ${mode}`, async ({ page }) => {
           test.setTimeout(180_000);
           await page.clock.setFixedTime(new Date('2026-04-13T12:10:00.000Z'));
           await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1330,16 +1330,6 @@ test.describe('news plugin', () => {
                 await expect
                   .poll(async () => (await sidebar.boundingBox())?.width)
                   .toBe(width < 1280 ? 80 : 288);
-              if (width === 390 || width === 1280) {
-                // Report the whole visual matrix; every mismatch still fails this test.
-                await expect.soft(page).toHaveScreenshot(
-                  `studio-${view}-${theme}-${mode}-${width}.png`,
-                  {
-                    fullPage: true,
-                    animations: 'disabled',
-                  }
-                );
-              }
             }
             if (view === 'edit') {
               const tabs = page.getByRole('tablist').getByRole('tab');

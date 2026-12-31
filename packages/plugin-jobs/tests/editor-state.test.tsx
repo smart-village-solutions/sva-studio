@@ -183,6 +183,20 @@ describe('Job editor operations', () => {
     expect(result.current.pending).toBeDefined();
     expect(result.current.message).toBe('messages.partial');
   });
+  it('accepts a confirmed save while the durable list refresh is pending', async () => {
+    api.save.mockResolvedValue({ ...record, projectionPending: true });
+    const { result } = renderHook(() => useJobEditor(undefined, 'scope'));
+    act(() => {
+      result.current.change('employmentType', 'Vollzeit');
+      result.current.change('title', 'Road');
+    });
+    await act(async () => result.current.save());
+
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(result.current.message).toBe('messages.saved');
+    expect(result.current.pending).toBeUndefined();
+    expect(result.current.record?.projectionPending).toBe(true);
+  });
   it('reads existing dates without replacing missing values with defaults', async () => {
     api.get.mockResolvedValue({
       data: { ...record, input: { ...record.input, dates: [{ dateEnd: '' }] } },

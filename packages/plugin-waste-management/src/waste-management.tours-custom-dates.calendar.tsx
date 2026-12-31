@@ -117,9 +117,12 @@ export const TourCustomDatesSelectionDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-7xl overflow-hidden p-0">
+      <DialogContent
+        closeLabel={pt('meta.closeDialog')}
+        className="max-h-[92vh] max-w-7xl overflow-hidden p-0"
+      >
         <div className="flex h-full max-h-[92vh] flex-col bg-surface-inset">
-          <DialogHeader className="border-b border-border/50 px-6 py-5">
+          <DialogHeader className="border-b border-border/50 px-6 py-5 pr-16">
             <DialogTitle>{pt('tours.customDates.dialog.title')}</DialogTitle>
             <DialogDescription>{pt('tours.customDates.dialog.description')}</DialogDescription>
           </DialogHeader>

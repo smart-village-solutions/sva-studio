@@ -1,12 +1,12 @@
 import {
-  addStudioCreatedSaveFeedback,
   Button,
   StudioDetailPageTemplate,
   StudioPersistentFormError,
+  StudioNotice,
   StudioSaveButton,
   useStudioSaveFeedback,
 } from '@sva/studio-ui-react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import React from 'react';
 
 import { Card } from '../../../components/ui/card';
@@ -25,22 +25,17 @@ import {
   toOrganizationMutationPayload,
 } from './-organization-shared';
 
-export const OrganizationCreatePage = () => {
-  const navigate = useNavigate();
-  const organizationsApi = useOrganizations();
-  const saveFeedback = useStudioSaveFeedback();
-  const [formValues, setFormValues] = React.useState(createOrganizationFormValues);
-  const [organizationKeyMode, setOrganizationKeyMode] = React.useState<'auto' | 'manual'>('auto');
+const useOrganizationParentOptions = (organizations: readonly OrganizationParentOption[]) => {
   const [parentOrganizations, setParentOrganizations] = React.useState<
     readonly OrganizationParentOption[]
-  >(() => organizationsApi.organizations);
+  >(() => organizations);
 
   React.useEffect(() => {
     setParentOrganizations((current) => {
-      const next = mergeOrganizationParentOptions(current, organizationsApi.organizations);
+      const next = mergeOrganizationParentOptions(current, organizations);
       return areOrganizationParentOptionsEqual(current, next) ? current : next;
     });
-  }, [organizationsApi.organizations]);
+  }, [organizations]);
 
   React.useEffect(() => {
     let active = true;
@@ -68,6 +63,17 @@ export const OrganizationCreatePage = () => {
       active = false;
     };
   }, []);
+
+  return parentOrganizations;
+};
+
+export const OrganizationCreatePage = () => {
+  const organizationsApi = useOrganizations();
+  const saveFeedback = useStudioSaveFeedback();
+  const [createdId, setCreatedId] = React.useState<string>();
+  const [formValues, setFormValues] = React.useState(createOrganizationFormValues);
+  const [organizationKeyMode, setOrganizationKeyMode] = React.useState<'auto' | 'manual'>('auto');
+  const parentOrganizations = useOrganizationParentOptions(organizationsApi.organizations);
 
   const generatedOrganizationKey = React.useMemo(
     () => suggestOrganizationKey(formValues.displayName, parentOrganizations),
@@ -113,6 +119,7 @@ export const OrganizationCreatePage = () => {
   };
 
   const saveOrganization = async () => {
+    if (createdId) return;
     const submittedValues =
       organizationKeyMode === 'auto'
         ? {
@@ -131,11 +138,7 @@ export const OrganizationCreatePage = () => {
     }
 
     saveFeedback.markSaved(operationId);
-    await navigate({
-      to: '/admin/organizations/$organizationId',
-      params: { organizationId: created.id },
-      state: (previous) => addStudioCreatedSaveFeedback(previous, 'organizations', created.id),
-    });
+    setCreatedId(created.id);
   };
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -160,32 +163,51 @@ export const OrganizationCreatePage = () => {
         title={t('admin.organizations.createDialog.title')}
         description={t('admin.organizations.createDialog.description')}
       >
-        <Card className="space-y-4 p-5">
-          <OrganizationForm
-            organizations={parentOrganizations}
-            onSubmit={(event) => void onSubmit(event)}
-            onDisplayNameChange={onDisplayNameChange}
-            onOrganizationKeyChange={onOrganizationKeyChange}
-            setFormValues={updateFormValues}
-            submitAction={
-              <StudioSaveButton
-                type="submit"
-                status={saveFeedback.status}
-                labels={{
-                  idle: t('admin.organizations.actions.create'),
-                  saving: t('account.actions.saving'),
-                  saved: t('account.actions.saved'),
-                }}
-              />
-            }
-            formValues={formValues}
+        {createdId ? (
+          <StudioNotice
+            tone="success"
+            title={t('account.actions.saved')}
+            focusOnMount
+            role="status"
             actions={
-              <Button asChild type="button" variant="secondary">
-                <Link to="/admin/organizations">{t('account.actions.cancel')}</Link>
+              <Button asChild>
+                <Link
+                  to="/admin/organizations/$organizationId"
+                  params={{ organizationId: createdId }}
+                >
+                  {t('account.actions.openDetails')}
+                </Link>
               </Button>
             }
           />
-        </Card>
+        ) : (
+          <Card className="space-y-4 p-5">
+            <OrganizationForm
+              organizations={parentOrganizations}
+              onSubmit={(event) => void onSubmit(event)}
+              onDisplayNameChange={onDisplayNameChange}
+              onOrganizationKeyChange={onOrganizationKeyChange}
+              setFormValues={updateFormValues}
+              submitAction={
+                <StudioSaveButton
+                  type="submit"
+                  status={saveFeedback.status}
+                  labels={{
+                    idle: t('admin.organizations.actions.create'),
+                    saving: t('account.actions.saving'),
+                    saved: t('account.actions.saved'),
+                  }}
+                />
+              }
+              formValues={formValues}
+              actions={
+                <Button asChild type="button" variant="secondary">
+                  <Link to="/admin/organizations">{t('account.actions.cancel')}</Link>
+                </Button>
+              }
+            />
+          </Card>
+        )}
 
         {organizationsApi.mutationError ? (
           <StudioPersistentFormError

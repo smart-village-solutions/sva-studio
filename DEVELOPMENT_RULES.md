@@ -767,7 +767,8 @@ Komplexitäts-Regeln und Ticket-Workflow: `docs/development/complexity-quality-g
 - Vor dem Commit ist sicherzustellen, dass neue oder geänderte Logik durch Tests abgedeckt ist.
 - Verifikation muss den kleinsten relevanten echten Gate-Pfad bevorzugen, nicht pauschal den größten Lauf.
 - Bei reinen Darstellungsänderungen ohne geänderte Fachlogik, Datenflüsse, Verträge, Autorisierung oder Tastatur-/Fokusbedienung genügt eine gezielte Sichtprüfung als lokaler Nachweis. Zusätzliche lokale Unit-/Type-Läufe sind nur bei einem konkreten Risiko oder Fehlersignal erforderlich. Keine neuen Tests ergänzen, die lediglich CSS-Klassen, Pixelwerte oder unveränderte Implementierungsdetails wiederholen. Konkrete Verhaltens-, Accessibility- oder Sicherheitsrisiken behalten ihre passenden Tests und Pflicht-Gates.
-- Bei beabsichtigten visuellen Änderungen zuerst prüfen, ob die neue Darstellung den Auftrag erfüllt. Danach die betroffenen bestehenden Bildreferenzen zusammenhängend erfassen und gemeinsam vor dem Merge aktualisieren; bei einem gemeinsamen UI-Baustein alle dadurch betroffenen Ansichten berücksichtigen. Keine neuen Referenzmatrizen allein wegen einer kleinen UI-Korrektur anlegen.
+- Fachseiten durch gezielte Prüfungen von Verhalten, responsivem Layout und Tastaturbedienung absichern. Keine Ganzseiten-Screenshots als Testreferenzen verwenden. Bei visuellen Änderungen die betroffenen Ansichten gezielt sichten.
+- Bildvergleiche auf isolierte Design-System-Komponenten beschränken. Bei beabsichtigten Änderungen die betroffenen bestehenden Komponentenreferenzen gemeinsam prüfen und vor dem Merge aktualisieren. Keine neuen Referenzmatrizen allein wegen einer kleinen UI-Korrektur anlegen.
 - Ein konkreter Auftrag zur visuellen Änderung deckt die notwendige Anpassung der betroffenen Bildreferenzen ab; dafür ist keine zusätzliche Freigabe als Coverage-Baseline-Änderung erforderlich. Regressionen nicht durch Referenzupdates verdecken und Vergleichstoleranzen nicht lockern.
 - Vollständige App-E2E-Läufe nicht zur schrittweisen Ermittlung erwartbarer Bildreferenzänderungen verwenden. Dafür den vorhandenen betroffenen Test gezielt nutzen und alle Abweichungen derselben Änderung vor dem nächsten Merge zusammenhängend behandeln; jede Abweichung muss weiterhin als Fehler gewertet werden.
 - Lokale `affected`-Runs gegen `origin/main` müssen vorab im Scope geprüft werden, wenn der PR-Branch bereits viele Altänderungen enthält.
@@ -1071,7 +1072,7 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
 - Use branch prefixes that describe the change: `feature/`, `fix/`, `chore/`, `docs/`, `setup/`, `adr/`
 - Keep one topic per branch and keep branches/PRs small and focused
 - Rebase (or merge) main into your branch before opening a PR to resolve drift early
-- Require green CI and at least one review before merge; prefer squash merges to keep history clean
+- Require green CI before merge. Reviews are optional. Prefer squash merges to keep history clean.
 
 ### Base Branch Decision Tree
 

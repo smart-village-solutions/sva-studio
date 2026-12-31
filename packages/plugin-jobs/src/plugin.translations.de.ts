@@ -51,6 +51,8 @@ export const jobTranslationsDe = {
   },
   fields: {
     title: 'Titel',
+    owner: 'Inhaber',
+    ownerUnavailable: 'Unbekannt',
     externalId: 'Externe ID',
     employmentType: 'Anstellungsart',
     employmentPlaceholder: 'Anstellungsart auswählen',
@@ -116,6 +118,7 @@ export const jobTranslationsDe = {
     title: 'Stellenanzeigen',
     description: 'Pflegen Sie Stellen, Arbeitgeber und Ansprechpartner.',
     empty: 'Keine passenden Stellenanzeigen vorhanden.',
+    provisionalEmpty: 'Im bisher verfügbaren Stand sind keine passenden Stellenanzeigen vorhanden.',
   },
   temporal: {
     planned: 'Geplant',
@@ -156,6 +159,7 @@ export const jobTranslationsDe = {
     partial:
       'Die Stellenanzeige wurde gespeichert. Die Nachverarbeitung ist noch nicht vollständig abgeschlossen.',
     saved: 'Die Stellenanzeige wurde gespeichert.',
+    projectionPending: 'Die Stellenanzeigenliste wird noch aktualisiert.',
     blocked:
       'Dieser Eintrag kann hier nur gelesen werden. Zusätzliche oder unvollständige Daten müssen zunächst durch die Administration geprüft werden.',
     categoryError:

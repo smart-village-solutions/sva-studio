@@ -72,10 +72,10 @@ export const createWasteCollectionLocationListRepositoryPart = (
     const total = Number(result.rows[0]?.total_count ?? 0);
     return {
       items: result.rows.filter((row) => row.id !== null).map(mapPageRow),
-      page: query.page,
+      page: query.pageSize === 'all' ? 1 : query.page,
       pageSize: query.pageSize,
       total,
-      pageCount: total === 0 ? 0 : Math.ceil(total / query.pageSize),
+      pageCount: total === 0 ? 0 : query.pageSize === 'all' ? 1 : Math.ceil(total / query.pageSize),
     };
   },
   async listWasteCollectionLocationIds(filter) {

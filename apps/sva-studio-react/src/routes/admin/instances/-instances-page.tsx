@@ -5,6 +5,7 @@ import {
   StudioDataTable,
   StudioActionMenu,
   StudioListPageTemplate,
+  StudioTableValueAction,
 } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import React from 'react';
@@ -17,7 +18,14 @@ import { IamRuntimeDiagnosticDetails } from '../../../components/iam-runtime-dia
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
 import { Card } from '../../../components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Select } from '../../../components/ui/select';
@@ -56,29 +64,47 @@ export const InstancesPage = () => {
   const deleteTargetId = deleteTarget?.instanceId ?? '';
   const expectedDeleteConfirmation = `DELETE ${deleteTargetId}`;
   const deletionDisabled = deleting || deleteConfirmation !== expectedDeleteConfirmation;
+  const closeDeleteDialog = () => {
+    setDeleteTarget(null);
+    setDeleteConfirmation('');
+  };
   const submitDeletion = async () => {
     if (!deleteTarget || deletionDisabled) return;
     setDeleting(true);
     try {
-      const result = await instancesApi.deleteInstance(deleteTarget.instanceId, deleteTarget.updatedAt, deleteConfirmation);
-      if (result) { setDeleteTarget(null); setDeleteConfirmation(''); }
-    } finally { setDeleting(false); }
+      const result = await instancesApi.deleteInstance(
+        deleteTarget.instanceId,
+        deleteTarget.updatedAt,
+        deleteConfirmation
+      );
+      if (result) closeDeleteDialog();
+    } finally {
+      setDeleting(false);
+    }
   };
   const [auditExpanded, setAuditExpanded] = React.useState(false);
-  const [mainserverEntries, setMainserverEntries] = React.useState<ReadonlyMap<string, RootMainserverInterfaceListEntry>>(new Map());
+  const [mainserverEntries, setMainserverEntries] = React.useState<
+    ReadonlyMap<string, RootMainserverInterfaceListEntry>
+  >(new Map());
   const [mainserverLoadError, setMainserverLoadError] = React.useState(false);
   const [mainserverLoading, setMainserverLoading] = React.useState(true);
 
   React.useEffect(() => {
     let current = true;
-    void listRootMainserverInterfaces().then(({ data }) => {
-      if (current) setMainserverEntries(new Map(data.entries.map((entry) => [entry.instanceId, entry])));
-    }).catch(() => {
-      if (current) setMainserverLoadError(true);
-    }).finally(() => {
-      if (current) setMainserverLoading(false);
-    });
-    return () => { current = false; };
+    void listRootMainserverInterfaces()
+      .then(({ data }) => {
+        if (current)
+          setMainserverEntries(new Map(data.entries.map((entry) => [entry.instanceId, entry])));
+      })
+      .catch(() => {
+        if (current) setMainserverLoadError(true);
+      })
+      .finally(() => {
+        if (current) setMainserverLoading(false);
+      });
+    return () => {
+      current = false;
+    };
   }, []);
 
   const instanceColumns = React.useMemo<readonly StudioColumnDef<InstanceRow>[]>(
@@ -88,13 +114,11 @@ export const InstancesPage = () => {
         header: t('admin.instances.table.headerName'),
         cell: (instance) => (
           <div>
-            <Link
-              className="font-medium text-primary underline-offset-4 hover:underline"
-              to="/admin/instances/$instanceId"
-              params={{ instanceId: instance.instanceId }}
-            >
-              {instance.displayName}
-            </Link>
+            <StudioTableValueAction asChild emphasis="primary">
+              <Link to="/admin/instances/$instanceId" params={{ instanceId: instance.instanceId }}>
+                {instance.displayName}
+              </Link>
+            </StudioTableValueAction>
             <div className="text-xs text-muted-foreground">{instance.instanceId}</div>
           </div>
         ),
@@ -128,7 +152,9 @@ export const InstancesPage = () => {
         header: t('admin.instances.mainserver.title'),
         cell: (instance) => {
           if (instance.status !== 'active') return null;
-          const status = mainserverLoading ? 'loading' : mainserverEntries.get(instance.instanceId)?.status;
+          const status = mainserverLoading
+            ? 'loading'
+            : mainserverEntries.get(instance.instanceId)?.status;
           return status ? (
             <Badge variant="outline">{t(`admin.instances.mainserver.status.${status}`)}</Badge>
           ) : null;
@@ -229,63 +255,92 @@ export const InstancesPage = () => {
             </>
           }
           rowActions={(instance) => (
-            <>
-              <Button asChild size="sm" variant="secondary">
-                <Link
-                  to="/admin/instances/$instanceId"
-                  params={{ instanceId: instance.instanceId }}
-                >
-                  {t('admin.instances.actions.edit')}
-                </Link>
-              </Button>
-              <details className="relative">
-                <summary className="cursor-pointer rounded-md border border-border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring">
-                  {t('admin.instances.actions.more')}
-                </summary>
-                <StudioActionMenu
-                  className="mt-2"
-                  items={[
-                    {
-                      id: 'suspend',
-                      label: t('admin.instances.actions.suspend'),
-                      onSelect: () => void instancesApi.suspendInstance(instance.instanceId),
-                    },
-                    {
-                      id: 'archive',
-                      label: t('admin.instances.actions.archive'),
-                      variant: 'destructive',
-                      onSelect: () => void instancesApi.archiveInstance(instance.instanceId),
-                    },
-                    ...(instance.status === 'archived' ? [{
-                      id: 'delete',
-                      label: t('admin.instances.actions.delete'),
-                      variant: 'destructive' as const,
-                      onSelect: () => { instancesApi.clearMutationError(); setDeleteConfirmation(''); setDeleteTarget(instance); },
-                    }] : []),
-                  ]}
-                />
-              </details>
-            </>
+            <details className="relative">
+              <summary className="cursor-pointer rounded-md border border-border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring">
+                {t('admin.instances.actions.more')}
+              </summary>
+              <StudioActionMenu
+                className="mt-2"
+                items={[
+                  {
+                    id: 'suspend',
+                    label: t('admin.instances.actions.suspend'),
+                    onSelect: () => void instancesApi.suspendInstance(instance.instanceId),
+                  },
+                  {
+                    id: 'archive',
+                    label: t('admin.instances.actions.archive'),
+                    variant: 'destructive',
+                    onSelect: () => void instancesApi.archiveInstance(instance.instanceId),
+                  },
+                  ...(instance.status === 'archived'
+                    ? [
+                        {
+                          id: 'delete',
+                          label: t('admin.instances.actions.delete'),
+                          variant: 'destructive' as const,
+                          onSelect: () => {
+                            instancesApi.clearMutationError();
+                            setDeleteConfirmation('');
+                            setDeleteTarget(instance);
+                          },
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </details>
           )}
         />
       </StudioListPageTemplate>
 
-      <Dialog open={deleteTarget !== null} onOpenChange={() => {
-        if (!deleting) { setDeleteTarget(null); setDeleteConfirmation(''); }
-      }}>
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={() => {
+          if (!deleting) closeDeleteDialog();
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('admin.instances.actions.delete')}</DialogTitle>
-            <DialogDescription>{t('admin.instances.actions.deleteDescription', { instanceId: deleteTargetId })}</DialogDescription>
+            <DialogDescription>
+              {t('admin.instances.actions.deleteDescription', { instanceId: deleteTargetId })}
+            </DialogDescription>
           </DialogHeader>
-          <form onSubmit={(event) => { event.preventDefault(); void submitDeletion(); }} className="space-y-4">
-            <Label htmlFor="instance-delete-confirmation">{t('admin.instances.actions.deleteConfirmation', { phrase: expectedDeleteConfirmation })}</Label>
-            <Input id="instance-delete-confirmation" value={deleteConfirmation} disabled={deleting}
-              autoComplete="off" onChange={(event) => setDeleteConfirmation(event.target.value)} />
-            {instancesApi.mutationError ? <Alert className="border-destructive/40 bg-destructive/10 text-destructive"><AlertDescription>{getErrorMessage(instancesApi.mutationError)}</AlertDescription></Alert> : null}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitDeletion();
+            }}
+            className="space-y-4"
+          >
+            <Label htmlFor="instance-delete-confirmation">
+              {t('admin.instances.actions.deleteConfirmation', {
+                phrase: expectedDeleteConfirmation,
+              })}
+            </Label>
+            <Input
+              id="instance-delete-confirmation"
+              value={deleteConfirmation}
+              disabled={deleting}
+              autoComplete="off"
+              onChange={(event) => setDeleteConfirmation(event.target.value)}
+            />
+            {instancesApi.mutationError ? (
+              <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
+                <AlertDescription>{getErrorMessage(instancesApi.mutationError)}</AlertDescription>
+              </Alert>
+            ) : null}
             <DialogFooter>
-              <Button type="button" variant="secondary" disabled={deleting} onClick={() => { setDeleteTarget(null); setDeleteConfirmation(''); }}>{t('admin.instances.actions.cancelDelete')}</Button>
-              <Button type="submit" variant="destructive" disabled={deletionDisabled} aria-busy={deleting}>
+              <Button type="button" variant="secondary" disabled={deleting} onClick={closeDeleteDialog}>
+                {t('admin.instances.actions.cancelDelete')}
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={deletionDisabled}
+                aria-busy={deleting}
+              >
                 {t('admin.instances.actions.delete')}
               </Button>
             </DialogFooter>
@@ -302,7 +357,9 @@ export const InstancesPage = () => {
         </Alert>
       ) : null}
       {mainserverLoadError ? (
-        <Alert className="border-destructive/40 bg-destructive/10 text-destructive"><AlertDescription>{t('admin.instances.mainserver.error')}</AlertDescription></Alert>
+        <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
+          <AlertDescription>{t('admin.instances.mainserver.error')}</AlertDescription>
+        </Alert>
       ) : null}
 
       {instancesApi.mutationError ? (

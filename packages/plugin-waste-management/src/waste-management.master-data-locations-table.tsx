@@ -28,17 +28,21 @@ export const WasteMasterDataLocationsTable = (props: WasteMasterDataLocationsTab
         aria-label={pt('masterData.locationsWorkspace.table.caption')}
         className="rounded-none border border-border-subtle bg-card"
       >
-        <WasteMasterDataLocationsTableToolbar
-          {...props}
-          onRequestDeleteSelected={() => {
-            setDeleteError(null);
-            setBulkDeleteRequested(true);
-          }}
-        />
-        {props.toolContent}
+        {props.coverageView ? (
+          props.coverageView.toolbar
+        ) : (
+          <WasteMasterDataLocationsTableToolbar
+            {...props}
+            onRequestDeleteSelected={() => {
+              setDeleteError(null);
+              setBulkDeleteRequested(true);
+            }}
+          />
+        )}
         <WasteMasterDataLocationsTableSection
           search={props.search}
           collectionLocations={props.collectionLocations}
+          coverageView={props.coverageView}
           allFilteredLocationsSelected={props.allFilteredLocationsSelected}
           sortMode={props.sortMode}
           sortDirection={props.sortDirection}
@@ -63,7 +67,9 @@ export const WasteMasterDataLocationsTable = (props: WasteMasterDataLocationsTab
           onOpenEditLocation={props.onOpenEditLocation}
           onOpenEditTour={props.onOpenEditTour}
         />
-        {props.collectionLocations.length > 0 ? (
+        {props.coverageView ? (
+          props.coverageView.footer
+        ) : props.collectionLocations.length > 0 ? (
           <WastePanelTableBottomBar
             pt={pt}
             page={props.page}

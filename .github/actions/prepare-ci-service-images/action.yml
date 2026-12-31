@@ -1,0 +1,27 @@
+name: Prepare Studio CI service images
+description: Load the pinned PostgreSQL and Redis images used by Studio test scripts
+
+inputs:
+  redis:
+    description: Also load Redis for the runtime and image verification scripts
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Load PostgreSQL 16 from the CI mirror
+      shell: bash
+      env:
+        IMAGE_REF: ghcr.io/smart-village-solutions/sva-studio-ci-postgres@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+      run: |
+        docker pull "${IMAGE_REF}"
+        docker tag "${IMAGE_REF}" postgres:16-alpine
+
+    - name: Load Redis 7 from the CI mirror
+      if: inputs.redis == 'true'
+      shell: bash
+      env:
+        IMAGE_REF: ghcr.io/smart-village-solutions/sva-studio-ci-redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+      run: |
+        docker pull "${IMAGE_REF}"
+        docker tag "${IMAGE_REF}" redis:7-alpine

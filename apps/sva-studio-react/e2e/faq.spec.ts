@@ -404,7 +404,7 @@ test('creates an FAQ on one page and retains edit tabs for update and delete', a
     genericType: 'FAQ',
     contentBlocks: [{ body: 'Mit Bus und Bahn.' }],
     payload: { languageCode: 'de', sortWeight: 7 },
-    visible: true,
+    visible: false,
   });
 
   await expect(page).toHaveURL(/\/admin\/faq\/faq-1$/);

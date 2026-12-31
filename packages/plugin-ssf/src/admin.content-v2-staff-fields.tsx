@@ -1,5 +1,6 @@
 /** Staff locale selection and staff-owned texts. */
 import { usePluginTranslation } from '@sva/plugin-sdk';
+import { ConversationEndFields } from './admin.content-v2-end-fields.js';
 import { Select, StudioField, StudioSection } from '@sva/studio-ui-react';
 import { SsfV2Field as Field, updateSsfV2Field } from './admin.content-v2-field-control.js';
 import type { SsfRuntimeEditorProps as Props } from './admin.content-v2-runtime-fields.js';
@@ -122,6 +123,7 @@ export const StaffFields = (props: Props) => {
               kind="html"
             />
           </fieldset>
+          <ConversationEndFields {...props} path={['staff']} />
         </>
       ) : null}
     </StudioSection>

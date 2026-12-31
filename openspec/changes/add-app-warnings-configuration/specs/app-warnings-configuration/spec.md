@@ -29,7 +29,7 @@ Die Seite MUST `mowas.regionalKeys` als Liste nach `add-app-configuration-module
 
 - **GIVEN** am Index `origin` steht im aktuellen Rohtext ein Eintrag mit anderem `rs` als im geladenen Stand
 - **WHEN** ein Save diese Liste ändert
-- **THEN** zeigt die Seite den Konflikt der ganzen Liste, nur „Stand im Mainserver übernehmen“ ist möglich
+- **THEN** zeigt die Seite den Konflikt der ganzen Liste und bietet nur „Stand im Mainserver übernehmen“ an
 - **AND** schreibt der Server nichts
 
 ### Requirement: Gültiger Regionalschlüssel und beschrifteter Warnschalter

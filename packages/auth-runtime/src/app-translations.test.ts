@@ -309,6 +309,22 @@ describe('internal catalog session facade', () => {
       });
       expect(preview.status).toBe(200);
       expect((await preview.json()).data).toEqual(release);
+      const excerpt = await executeAppTranslationOperation(catalogRequest, {
+        operation: 'readRelease',
+        releaseId: release.id,
+        previewLocale: 'en',
+      });
+      expect(excerpt.status).toBe(200);
+      expect((await excerpt.json()).data).toEqual({
+        ...release,
+        catalogs: { en: release.catalogs.en },
+      });
+      const missingLanguage = await executeAppTranslationOperation(catalogRequest, {
+        operation: 'readRelease',
+        releaseId: release.id,
+        previewLocale: 'es',
+      });
+      expect(missingLanguage.status).toBe(404);
       expect(
         (
           await executeAppTranslationOperation(catalogRequest, {

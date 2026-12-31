@@ -11,7 +11,6 @@ import type { AuthLoadMode } from './auth-provider-types';
 import {
   readPendingEffectiveAccessSessionCheck,
   revalidateEffectiveAccessAfterSessionCheck,
-  requestEffectiveAccessInvalidation,
 } from './effective-access-invalidation';
 
 export const useAuthSessionEffects = (
@@ -30,11 +29,6 @@ export const useAuthSessionEffects = (
     authAttemptRef,
     recordTrail,
   } = base;
-  const refreshSessionAndAccess = React.useCallback(async () => {
-    const refreshed = await loadUser('background');
-    if (refreshed) requestEffectiveAccessInvalidation();
-  }, [loadUser]);
-
   React.useEffect(() => {
     const currentDocument = globalThis.document;
     if (!currentDocument) {
@@ -62,14 +56,13 @@ export const useAuthSessionEffects = (
     }
 
     const intervalId = currentWindow.setInterval(() => {
-      requestEffectiveAccessInvalidation();
-      void refreshSessionAndAccess();
+      revalidateEffectiveAccessAfterSessionCheck(() => loadUser('background'));
     }, MODULE_ACCESS_REVALIDATION_INTERVAL_MS);
 
     return () => {
       currentWindow.clearInterval(intervalId);
     };
-  }, [refreshSessionAndAccess, user?.moduleAccessPending]);
+  }, [loadUser, user?.moduleAccessPending]);
 
   React.useEffect(() => {
     clearSessionExpiryTimer();

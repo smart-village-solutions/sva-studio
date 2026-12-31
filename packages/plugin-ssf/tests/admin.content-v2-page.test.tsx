@@ -201,6 +201,47 @@ describe('SSF independently saved administration pages', () => {
     expect(screen.queryByLabelText('v2.recording.enabled')).toBeNull();
   });
 
+  it('saves end-of-conversation text by audience and restores the default when cleared', async () => {
+    const view = tenantView();
+    view.runtimeTemplate.staff.endConfirmation = 'Default confirmation';
+    api.readTenant.mockResolvedValue(view);
+    api.writeTenant.mockImplementation(async (overrides) => ({ ...view, overrides }));
+    render(<SsfTenantContentV2Page page="appearance" canManage />);
+    await screen.findByRole('tab', { name: 'administration.sections.staff' });
+    clickTab('administration.sections.staff');
+    fireEvent.change(screen.getByRole('textbox', { name: 'v2.endConfirmation' }), {
+      target: { value: 'Tenant confirmation' },
+    });
+    expect(screen.getByRole('textbox', { name: 'v2.endFeedbackInvitation' })).toBeDefined();
+    clickTab('administration.sections.guests');
+    expect(screen.getByRole('textbox', { name: 'v2.endConfirmation' })).toBeDefined();
+    fireEvent.change(screen.getByRole('textbox', { name: 'v2.endFeedbackInvitation' }), {
+      target: { value: 'Tell us how it went if you wish.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+    await screen.findByText('status.saved');
+    const guestOverride = {
+      locale: 'en',
+      guest: { endFeedbackInvitation: 'Tell us how it went if you wish.' },
+    };
+    expect(api.writeTenant).toHaveBeenLastCalledWith(
+      { staff: { endConfirmation: 'Tenant confirmation' }, guestLanguages: [guestOverride] },
+      revision
+    );
+
+    clickTab('administration.sections.staff');
+    fireEvent.change(screen.getByRole('textbox', { name: 'v2.endConfirmation' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+    await screen.findByText('status.saved');
+    expect(api.writeTenant).toHaveBeenLastCalledWith({ guestLanguages: [guestOverride] }, revision);
+    expect(screen.getByRole('textbox', { name: 'v2.endConfirmation' })).toHaveProperty(
+      'value',
+      'Default confirmation'
+    );
+  });
+
   it('keeps guest drafts across language and tab changes and Discard resets all of them', async () => {
     render(<SsfTenantContentV2Page page="appearance" canManage />);
     await screen.findByRole('tab', { name: 'administration.sections.guests' });

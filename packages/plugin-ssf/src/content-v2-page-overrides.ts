@@ -1,5 +1,5 @@
 /** Applies editor page ownership to the existing sparse tenant override model. */
-import type { SsfTenantEditorPage } from './content-v2-editor-contracts.js';
+import { conversationEndTextFields, type SsfTenantEditorPage } from './content-v2-editor-contracts.js';
 import type { SsfRuntimeContentV2Fields } from './content-v2-contracts.js';
 import { isSsfContentRecord as isRecord } from './content-v2-overrides.js';
 import {
@@ -30,13 +30,14 @@ const pagePaths: Readonly<Record<SsfTenantEditorPage, readonly Path[]>> = {
     ...['headline', 'green', 'yellow', 'red'].map((key) => ['staff', 'dashboard', 'load', key]),
     ['staff', 'newConversation', 'headline'],
     ['staff', 'newConversation', 'descriptionHtml'],
+    ...conversationEndTextFields.map((key) => ['staff', key]),
   ],
   languages: [['staff', 'locale']],
   feedback: [['staff', 'feedback']],
   recordings: [...recordingKeys.map((key) => ['recording', key]), ['legalTexts']],
 };
 const guestPaths: Readonly<Record<Exclude<SsfTenantEditorPage, 'recordings'>, readonly Path[]>> = {
-  appearance: [['guest', 'explanationHtml']],
+  appearance: [['guest', 'explanationHtml'], ...conversationEndTextFields.map((key) => ['guest', key])],
   feedback: [['feedback']],
   languages: [['nativeName'], ['staffName'], ['icon']],
 };
@@ -45,6 +46,10 @@ const apply = (target: Raw, base: unknown, before: unknown, after: unknown, path
   const previous = pathValue(before, path);
   const next = pathValue(after, path);
   if (equalContent(previous, next)) return;
+  if (next === undefined && conversationEndTextFields.some((key) => key === path[path.length - 1])) {
+    setSparsePath(target, path, undefined);
+    return;
+  }
   const inherited = pathValue(base, path);
   setSparsePath(
     target,

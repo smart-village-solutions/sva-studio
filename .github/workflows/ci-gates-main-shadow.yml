@@ -17,6 +17,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SVA_CI_REDIS_IMAGE: &ci_redis_image ghcr.io/smart-village-solutions/sva-studio-ci-redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
 jobs:
   lint:
     name: Lint
@@ -139,7 +142,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-pnpm-workspace
       - name: Start Redis
-        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 redis:7-alpine
+        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 "${SVA_CI_REDIS_IMAGE}"
       - name: Wait for Redis readiness
         run: |
           for i in {1..30}; do
@@ -189,7 +192,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-pnpm-workspace
       - name: Start Redis
-        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 redis:7-alpine
+        run: docker run -d --name sva-studio-redis-coverage -p 6379:6379 "${SVA_CI_REDIS_IMAGE}"
       - name: Wait for Redis readiness
         run: |
           for i in {1..30}; do
@@ -330,7 +333,7 @@ jobs:
     timeout-minutes: 25
     services:
       redis:
-        image: redis:7-alpine
+        image: *ci_redis_image
         ports:
           - 6379:6379
         options: >-
@@ -343,6 +346,7 @@ jobs:
         with:
           filter: tree:0
       - uses: ./.github/actions/setup-pnpm-workspace
+      - uses: ./.github/actions/prepare-ci-service-images
       - name: Run full Integration contract
         env:
           POSTGRES_PASSWORD: test-postgres-password
@@ -409,6 +413,7 @@ jobs:
           filter: tree:0
           fetch-depth: 0
       - uses: ./.github/actions/setup-pnpm-workspace
+      - uses: ./.github/actions/prepare-ci-service-images
       - run: pnpm exec tsx scripts/ci/check-db-schema-snapshot.ts
 
   plugin-compatibility:
@@ -416,7 +421,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: smart-village-solutions/sva-studio_plugin-application-overview/.github/workflows/quality.yml@6eed4013a685c2b6ac2c9ae452ba464873956eff
+    uses: smart-village-solutions/sva-studio_plugin-application-overview/.github/workflows/quality.yml@8b4fe18b3be1bafa902b95ede6d3151f3e3cd8f4
     with:
-      plugin-ref: 6eed4013a685c2b6ac2c9ae452ba464873956eff
+      plugin-ref: 8b4fe18b3be1bafa902b95ede6d3151f3e3cd8f4
       studio-ref: ${{ github.sha }}

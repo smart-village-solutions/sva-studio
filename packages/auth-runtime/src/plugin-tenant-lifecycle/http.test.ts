@@ -162,29 +162,49 @@ describe('plugin tenant lifecycle HTTP handlers', () => {
     );
   });
 
-  it('starts the translation repair with the authorized tenant actor', async () => {
-    state.isServiceRequest = false;
-    const request = tenantRepair();
-    const response = await startPluginTenantLifecycleInternal(request, tenantContext as never);
-    expect(response.status).toBe(202);
-    expect(state.validateSessionCsrf).toHaveBeenCalledWith(request, 'request-a');
-    expect(state.authorizeInstancePermissionForUser).toHaveBeenCalledWith({
-      ctx: tenantContext,
-      action: 'integration.manage',
-      instanceId: 'tenant-a',
-    });
-    expect(state.startConfiguredPluginTenantLifecycle).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actorAccountId: 'tenant-admin',
+  it.each(['reconcile', 'reactivate'])(
+    'starts %s with the authorized tenant actor',
+    async (operation) => {
+      state.isServiceRequest = false;
+      const request = tenantRepair('app-translations', operation);
+      const adminContext = {
+        ...tenantContext,
+        user: { ...tenantContext.user, roles: ['system_admin'] },
+      };
+      const response = await startPluginTenantLifecycleInternal(request, adminContext as never);
+      expect(response.status).toBe(202);
+      expect(state.validateSessionCsrf).toHaveBeenCalledWith(request, 'request-a');
+      expect(state.authorizeInstancePermissionForUser).toHaveBeenCalledWith({
+        ctx: adminContext,
+        action: 'integration.manage',
         instanceId: 'tenant-a',
-        usePersonalMainserverCredentials: true,
-      })
+      });
+      expect(state.startConfiguredPluginTenantLifecycle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorAccountId: 'tenant-admin',
+          instanceId: 'tenant-a',
+          operation,
+          usePersonalMainserverCredentials: true,
+        })
+      );
+    }
+  );
+
+  it('requires a tenant system administrator for translation reactivation', async () => {
+    state.isServiceRequest = false;
+    const response = await startPluginTenantLifecycleInternal(
+      tenantRepair('app-translations', 'reactivate'),
+      tenantContext as never
     );
+    expect(response.status).toBe(403);
+    expect(state.startConfiguredPluginTenantLifecycle).not.toHaveBeenCalled();
   });
 
   it.each([
     ['speech', 'reconcile', tenantUrl],
+    ['speech', 'reactivate', tenantUrl],
     ['app-translations', 'suspend', tenantUrl],
+    ['app-translations', 'reactivate', tenantUrl.replace('/tenant-a/', '/tenant-b/')],
     ['app-translations', 'reconcile', tenantUrl.replace('/tenant-a/', '/tenant-b/')],
     ['app-translations', 'reconcile', tenantUrl.replace('tenant-a.studio', 'studio')],
   ])(

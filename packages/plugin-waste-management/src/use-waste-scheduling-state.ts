@@ -31,7 +31,9 @@ export const useWasteSchedulingState = () => {
     createDefaultGlobalDateShiftForm()
   );
   const [message, setMessage] = useState<StatusMessage | null>(null);
-  const [lastOutcome, setLastOutcome] = useState<'create-success' | 'update-success' | null>(null);
+  const [lastOutcome, setLastOutcome] = useState<
+    'create-success' | 'update-success' | 'restore-success' | null
+  >(null);
   const [saving, setSaving] = useState(false);
 
   return {

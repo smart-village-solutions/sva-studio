@@ -28,9 +28,14 @@ export type SearchableMultiSelectProps = Readonly<{
   placeholder: string;
   removeLabel: (label: string) => string;
   searchLabel: string;
+  selectedOptions?: readonly SearchableMultiSelectOption[];
   unavailableText: string;
   value: readonly string[];
-}>;
+}> &
+  (
+    | Readonly<{ searchValue: string; onSearchValueChange: (value: string) => void }>
+    | Readonly<{ searchValue?: undefined; onSearchValueChange?: undefined }>
+  );
 
 const normalizeValue = (value: string) => value.trim();
 
@@ -59,17 +64,24 @@ const optionMatchesSearch = (option: SearchableMultiSelectOption, searchValue: s
   );
 };
 
-const useSelectionState = (
-  options: readonly SearchableMultiSelectOption[],
-  value: readonly string[],
-  onValueChange: (value: string[]) => void
-) => {
+const useSelectionState = ({
+  options,
+  selectedOptions,
+  value,
+  onValueChange,
+}: SearchableMultiSelectProps) => {
   const normalizedOptions = React.useMemo(() => normalizeOptions(options), [options]);
   const normalizedValue = React.useMemo(() => normalizeValues(value), [value]);
   const selectedValues = React.useMemo(() => new Set(normalizedValue), [normalizedValue]);
   const optionByValue = React.useMemo(
-    () => new Map(normalizedOptions.map((option) => [option.value, option])),
-    [normalizedOptions]
+    () =>
+      new Map(
+        normalizeOptions([...normalizedOptions, ...(selectedOptions ?? [])]).map((option) => [
+          option.value,
+          option,
+        ])
+      ),
+    [normalizedOptions, selectedOptions]
   );
   const toggleValue = React.useCallback(
     (optionValue: string) => {
@@ -99,10 +111,13 @@ const useSelectionState = (
 
 const useOpenState = (
   rootRef: React.RefObject<HTMLDivElement | null>,
-  triggerRef: React.RefObject<HTMLButtonElement | null>
+  triggerRef: React.RefObject<HTMLButtonElement | null>,
+  props: Pick<SearchableMultiSelectProps, 'searchValue' | 'onSearchValueChange'>
 ) => {
   const [open, setOpen] = React.useState(false);
-  const [searchValue, setSearchValue] = React.useState('');
+  const [localSearchValue, setLocalSearchValue] = React.useState('');
+  const searchValue = props.searchValue ?? localSearchValue;
+  const setSearchValue = props.onSearchValueChange ?? setLocalSearchValue;
   const panelRef = React.useRef<HTMLDivElement>(null);
   const close = React.useCallback(
     (focusTrigger = false) => {
@@ -110,7 +125,7 @@ const useOpenState = (
       setSearchValue('');
       if (focusTrigger) triggerRef.current?.focus();
     },
-    [triggerRef]
+    [setSearchValue, triggerRef]
   );
 
   React.useEffect(() => {
@@ -131,11 +146,14 @@ const useOpenState = (
 export function SearchableMultiSelect(props: SearchableMultiSelectProps) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
-  const selection = useSelectionState(props.options, props.value, props.onValueChange);
-  const dropdown = useOpenState(rootRef, triggerRef);
-  const filteredOptions = selection.normalizedOptions.filter((option) =>
-    optionMatchesSearch(option, dropdown.searchValue)
-  );
+  const selection = useSelectionState(props);
+  const dropdown = useOpenState(rootRef, triggerRef, props);
+  const externalSearch = props.searchValue !== undefined;
+  const filteredOptions = externalSearch
+    ? selection.normalizedOptions
+    : selection.normalizedOptions.filter((option) =>
+        optionMatchesSearch(option, dropdown.searchValue)
+      );
   const interactionDisabled = Boolean(props.disabled || props.loading || props.errorMessage);
   const helpText = props.loading ? props.loadingText : props.helpText;
 
@@ -174,7 +192,9 @@ export function SearchableMultiSelect(props: SearchableMultiSelectProps) {
             panelRef={dropdown.panelRef}
             searchLabel={props.searchLabel}
             searchValue={dropdown.searchValue}
-            showSearch={selection.normalizedOptions.length > visibleSelectOptionCount}
+            showSearch={
+              externalSearch || selection.normalizedOptions.length > visibleSelectOptionCount
+            }
             selectedValues={selection.selectedValues}
             onSearchValueChange={dropdown.setSearchValue}
             onToggleValue={selection.toggleValue}
@@ -193,7 +213,11 @@ export function SearchableMultiSelect(props: SearchableMultiSelectProps) {
         removeLabel={props.removeLabel}
         unavailableText={props.unavailableText}
         value={selection.normalizedValue}
-        onRemoveValue={selection.removeValue}
+        onRemoveValue={(optionValue) => {
+          selection.removeValue(optionValue);
+          // The removed value takes its button along; the focus stays in the field (WCAG 2.4.3).
+          triggerRef.current?.focus();
+        }}
       />
     </div>
   );

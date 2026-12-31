@@ -16,11 +16,16 @@ import { dispatchAggregatedContentListRequest } from './iam-content-list-api.ser
 const state = getProjectionTestState();
 
 describe('content projection reconciliation paging', () => {
-  registerProjectionFixture();
+  registerProjectionFixture('shadow');
 
-  it('projects existing public HTML variants by their exact provider IDs without local ownership', async () => {
+  it('resolves locally assigned owners for the requested page of public HTML variants', async () => {
     state.readConfiguredPluginTenantAccess.mockResolvedValue({ allowed: true });
-    state.authorizeContentPrimitiveForUser.mockResolvedValue({ ok: true });
+    state.resolveEffectivePermissions.mockResolvedValue({
+      ok: true,
+      permissions: [
+        { action: 'static-pages.read', resourceType: 'static-pages', accessScope: 'all' },
+      ],
+    });
     state.listSvaMainserverStaticPages.mockResolvedValue([
       { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },
       {
@@ -40,17 +45,22 @@ describe('content projection reconciliation paging', () => {
     await expect(refresh.json()).resolves.toMatchObject({ data: { status: 'completed' } });
     expect(state.listSvaMainserverStaticPages).toHaveBeenCalledOnce();
     expect(fixture.projectionRows).toEqual([
-      expect.objectContaining({ source_entity_id: '18', title: 'impressum', payload_json: {} }),
+      expect.objectContaining({
+        source_entity_id: '18',
+        title: 'impressum',
+        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum', staticPageVariant: { name: 'impressum', version: null } },
+      }),
       expect.objectContaining({
         source_entity_id: '27',
         title: 'impressum (5.1)',
-        payload_json: {},
+        payload_json: { staticPageOwnershipSourceId: 'test-interface:impressum', staticPageVariant: { name: 'impressum', version: '5.1' } },
       }),
     ]);
+    state.loadContentOwnerNames.mockResolvedValueOnce(new Map([['27', 'Stadtverwaltung']]));
     const response = await listProjectedContents(ctx, {
       visibleTypes: ['static-pages.page'],
       page: 1,
-      pageSize: 2,
+      pageSize: 1,
       sortBy: 'updatedAt',
       sortDirection: 'asc',
     });
@@ -61,13 +71,19 @@ describe('content projection reconciliation paging', () => {
           id: '27',
           contentType: 'static-pages.page',
           title: 'impressum (5.1)',
+          ownerDisplayName: 'Stadtverwaltung',
           createdAt: '',
           updatedAt: '2026-06-22T10:00:00.000Z',
         },
-        { id: '18', createdAt: '', updatedAt: '' },
       ],
       pagination: { total: 2 },
     });
+    expect(state.loadContentOwnerNames).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ctx.user.instanceId,
+      [],
+      [{ id: '27', sourceId: 'test-interface:impressum' }]
+    );
 
     state.listSvaMainserverStaticPages.mockResolvedValue([
       { id: '18', name: 'impressum', version: null, createdAt: null, updatedAt: null },

@@ -26,7 +26,7 @@ Voraussetzung: `add-app-configuration-module-contract`, `add-app-version-selecti
 - [ ] 3.1 Formular nach Figma „App · ÖPNV und Mobilität“; Komponenten aus `@sva/studio-ui-react`.
 - [ ] 3.2 Felder nach `design.md`, Entscheidungen 3–6; Hilfetexte nennen den App-Standard.
 - [ ] 3.3 Texte in DE und EN.
-- [ ] 3.4 Komponententests: Hilfetext bei fehlendem Bundesland, Entfernen, Reihenfolge der Startansicht, Startansicht im Zustand `null`, Geheimnis, Schreibschutz ohne Schreibrecht, Variante unter 5.0.0.
+- [ ] 3.4 Komponententests: dauerhafter BUS-Hinweis bei gültigem, fehlendem und ungültigem Bundesland, Entfernen, Reihenfolge der Startansicht, Startansicht im Zustand `null`, Geheimnis, Schreibschutz ohne Schreibrecht, Variante unter 5.0.0.
 
 ## 4. Dokumentation
 

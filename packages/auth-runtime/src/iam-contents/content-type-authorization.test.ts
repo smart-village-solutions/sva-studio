@@ -56,3 +56,22 @@ describe('content type authorization', () => {
     expect(resolveContentTypeReadAction('faq.faq')).toBe('faq.read');
   });
 });
+
+it('uses only declared record actions and drops them on reconfiguration', async () => {
+  const runtime = await import('./content-type-authorization.js');
+  const type = { contentType: 'example.entry', requiredReadAction: 'example.read' };
+  runtime.configureContentTypeAuthorization([], [type]);
+  expect(runtime.resolveContentTypeReadAction(type.contentType)).toBe('example.read');
+  expect(() =>
+    runtime.configureContentTypeAuthorization(
+      [{ contentType: type.contentType, readAction: 'other.read' }],
+      [type]
+    )
+  ).toThrow('content_type_read_action_invalid');
+  expect(runtime.resolveContentRecordActions(type.contentType)).toEqual(type);
+  expect(
+    runtime.resolveContentRecordActions(type.contentType)?.requiredUpdateAction
+  ).toBeUndefined();
+  runtime.configureContentTypeAuthorization([], []);
+  expect(runtime.resolveContentRecordActions(type.contentType)).toBeUndefined();
+});

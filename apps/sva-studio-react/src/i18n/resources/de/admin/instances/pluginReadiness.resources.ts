@@ -1,5 +1,7 @@
 export const pluginReadinessInstancesAdminDEResources = {
   title: 'Plugin-Betriebsbereitschaft',
+  packageTitle: 'Betriebsbereitschaft',
+  packageEmpty: 'Für dieses Paket liegt noch kein Betriebsstatus vor.',
   subtitle:
     'Zeigt den mandantenbezogenen Lifecycle- und Prüfstatus aller aktiven Plugins mit Lifecycle-Vertrag.',
   loading: 'Plugin-Status wird geladen …',
@@ -36,7 +38,8 @@ export const pluginReadinessInstancesAdminDEResources = {
     fallback: 'Dieses Plugin meldet ein Lifecycle-Problem. Ein weiterer Hinweis liegt nicht vor.',
     code: 'Fehlercode: {{code}}',
   },
-  checkMessageUnavailable: 'Das Plugin hat einen Hinweis gemeldet, der nicht angezeigt werden kann.',
+  checkMessageUnavailable:
+    'Das Plugin hat einen Hinweis gemeldet, der nicht angezeigt werden kann.',
   activeJob: 'Aktiven Job öffnen',
   activeJobAriaLabel: 'Aktiven Job für Plugin {{pluginId}} öffnen',
 } as const;

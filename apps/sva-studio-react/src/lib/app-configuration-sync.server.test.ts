@@ -6,10 +6,13 @@ import {
   changeAppConfigurationVariant as changeVariantAction,
   readAppConfiguration as readAction,
   saveAppConfiguration as saveAction,
+  saveAppConfigurationPage as savePageAction,
+  readAppConfigurationHtmlPages as htmlPagesAction,
 } from './app-configuration-sync-api';
 import {
   changeAppConfigurationVariant,
   saveAppConfiguration,
+  saveAppConfigurationPage,
 } from './app-configuration-sync.server';
 
 const state = vi.hoisted(() => ({
@@ -21,6 +24,8 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   read: vi.fn(),
   save: vi.fn(),
+  savePage: vi.fn(),
+  staticPages: vi.fn(),
   changeVariant: vi.fn(),
   lock: vi.fn(),
 }));
@@ -54,12 +59,14 @@ vi.mock('@sva/sva-mainserver/server', () => ({
   listSvaMainserverAppConfiguration: state.list,
   getSvaMainserverAppConfiguration: state.read,
   saveSvaMainserverAppConfiguration: state.save,
+  saveSvaMainserverAppConfigurationPage: state.savePage,
+  listSvaMainserverStaticPages: state.staticPages,
   changeSvaMainserverAppConfigurationVariant: state.changeVariant,
 }));
 const command: AppConfigurationSave = {
   id: '42',
   baselineRevision: 'r1',
-  baseline: { alternativeLocation: { state: 'missing' }, tileTitleLines: { state: 'missing' } },
+  baseline: { tileTitleLines: { state: 'missing' } },
   changes: { tileTitleLines: { set: 4 } },
 };
 const access = { allFiles: true, documents: ['globalSettings'] };
@@ -248,10 +255,8 @@ describe('App configuration field scopes', () => {
       ok: true,
       data: {
         ...document,
-        fields: {
-          alternativeLocation: { state: 'missing' },
-          tileTitleLines: document.fields.tileTitleLines,
-        },
+        // „Alternative Standortwahl“ belongs to Allgemein (contract, decision 1).
+        fields: { tileTitleLines: document.fields.tileTitleLines },
       },
     });
     expect(await saveAppConfiguration(request, weatherCommand)).toEqual(
@@ -283,7 +288,7 @@ describe('App configuration field scopes', () => {
     state.save.mockResolvedValue({ status: 'review', document, conflicts: ['weatherAlerts'] });
     const result = await saveAppConfiguration(request, weatherCommand);
     expect(
-      result.ok && result.data.status === 'review' && Object.keys(result.data.document.fields!)
+      result.ok && result.data.status === 'review' && Object.keys(result.data.document.fields ?? {})
     ).toEqual(['weatherAlerts', 'waterTemperatureUrl', 'waterTemperatureSecret']);
   });
 
@@ -395,7 +400,7 @@ describe('App configuration places scope (#2190)', () => {
     state.save.mockResolvedValue({ status: 'review', document, conflicts: ['placesOpenStatus'] });
     const review = await saveAppConfiguration(request, placesCommand);
     expect(
-      review.ok && review.data.status === 'review' && Object.keys(review.data.document.fields!)
+      review.ok && review.data.status === 'review' && Object.keys(review.data.document.fields ?? {})
     ).toEqual(['placesOpenStatus', 'placesGroupOpeningTimes']);
   });
 
@@ -429,5 +434,398 @@ describe('App configuration places scope (#2190)', () => {
     expect(await saveAppConfiguration(request, placesCommand)).toEqual(rejected('pluginInactive'));
     expect(state.save).not.toHaveBeenCalled();
     expect(state.plugin).toHaveBeenCalledWith('sandbox', 'poi');
+  });
+});
+
+describe('Events field scopes (events, tasks 1.5)', () => {
+  const events = (operation: 'read' | 'update') => ({
+    action: 'events.appConfiguration.' + operation,
+    resourceType: 'events.appConfiguration',
+    accessScope: 'all',
+  });
+  const content = (operation: 'read' | 'update') => ({
+    action: 'events.' + operation,
+    resourceType: 'events',
+    accessScope: 'all',
+  });
+  const grant = (...permissions: ReturnType<typeof events>[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const document = {
+    id: '42',
+    name: 'globalSettings',
+    version: null,
+    updatedAt: '2026-12-01',
+    revision: 'r1',
+    canCopy: false,
+    fields: {
+      tileTitleLines: { state: 'value', value: 2 },
+      weatherAlerts: { state: 'missing' },
+      eventsLimit: { state: 'value', value: 15 },
+    },
+    derived: { eventsHomeSectionHidden: true },
+  } as const;
+  const eventsCommand: AppConfigurationSave = {
+    id: '42',
+    baselineRevision: 'r1',
+    baseline: { eventsLimit: { state: 'value', value: 15 } },
+    changes: { eventsLimit: { set: 20 } },
+  };
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+  const derivedOf = (result: Awaited<ReturnType<typeof readAction>>) =>
+    result.ok && result.data && !Array.isArray(result.data) && 'fields' in result.data
+      ? result.data.derived
+      : 'none';
+
+  it('denies events fields to content rights and general settings rights', async () => {
+    grant(content('read'), content('update'), permission('read'), permission('update'));
+    expect(await saveAppConfiguration(request, eventsCommand)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('returns only events fields and their derived value with the events read right', async () => {
+    grant(events('read'));
+    state.read.mockResolvedValue(document);
+    expect(await readAction({ data: { id: '42' } })).toEqual({
+      ok: true,
+      data: { ...document, fields: { eventsLimit: document.fields.eventsLimit } },
+    });
+    expect(await saveAppConfiguration(request, eventsCommand)).toEqual(rejected('forbiddenField'));
+  });
+
+  it('hides the derived value without an events read right', async () => {
+    grant(permission('read'));
+    state.read.mockResolvedValue(document);
+    expect(derivedOf(await readAction({ data: { id: '42' } }))).toEqual({});
+  });
+
+  it('drops an unknown derived name instead of failing', async () => {
+    grant(events('read'));
+    state.read.mockResolvedValue({ ...document, derived: { somethingElse: true } });
+    expect(derivedOf(await readAction({ data: { id: '42' } }))).toEqual({});
+  });
+
+  it('filters the derived value in conflict results too', async () => {
+    grant(permission('read'), permission('update'));
+    state.save.mockResolvedValue({ status: 'review', document, conflicts: ['tileTitleLines'] });
+    const result = await saveAppConfiguration(request, command);
+    expect(result.ok && result.data.status === 'review' && result.data.document.derived).toEqual({});
+  });
+
+  it('lets events rights change only events fields', async () => {
+    grant(events('read'), events('update'));
+    state.save.mockResolvedValue({ status: 'saved', document });
+    const result = await saveAppConfiguration(request, eventsCommand);
+    expect(result.ok && result.data.status === 'saved' && result.data.document).toEqual({
+      ...document,
+      fields: { eventsLimit: document.fields.eventsLimit },
+    });
+    // Module rights alone reach only their document type (contract, decision 12).
+    expect(state.save).toHaveBeenCalledWith(expect.anything(), eventsCommand, {
+      ...access,
+      allFiles: false,
+    });
+  });
+
+  it('rejects a mixed request with a foreign field or a foreign choice', async () => {
+    grant(events('read'), events('update'));
+    expect(
+      await saveAppConfiguration(request, {
+        ...eventsCommand,
+        changes: { ...eventsCommand.changes, tileTitleLines: { set: 3 } },
+      })
+    ).toEqual(rejected('forbiddenField'));
+    expect(
+      await saveAppConfiguration(request, { ...eventsCommand, choices: { weatherAlerts: 'studio' } })
+    ).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects events changes when the events plugin is inactive', async () => {
+    // The workspace right keeps the request readable, so the inactive plugin is the reason.
+    state.permissions.mockResolvedValue({
+      ok: true,
+      permissions: [permission('read'), events('read'), events('update')],
+    });
+    state.plugin.mockImplementation(async (_instance: string, plugin: string) => ({
+      allowed: plugin !== 'events',
+    }));
+    expect(await saveAppConfiguration(request, eventsCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps the shared settings page working when the file also holds events fields', async () => {
+    state.save.mockResolvedValue({ status: 'saved', document });
+    const result = await saveAppConfiguration(request, command);
+    expect(result.ok && result.data.status === 'saved' && result.data.document.fields).toEqual({
+      tileTitleLines: document.fields.tileTitleLines,
+    });
+  });
+});
+
+describe('Voucher field scopes (vouchers, task 2.3)', () => {
+  const vouchers = (operation: string) => ({
+    action: 'vouchers.' + operation,
+    resourceType: 'vouchers.' + operation.split('.')[0],
+    accessScope: 'all',
+  });
+  const weather = (operation: string) => ({
+    action: 'weather.' + operation,
+    resourceType: 'weather.' + operation.split('.')[0],
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const tiles = { state: 'value', value: [] } as const;
+  const voucherCommand = {
+    id: '9',
+    baselineRevision: 'r1',
+    baseline: { voucherTiles: tiles },
+    changes: { voucherTiles: { tiles: [{ origin: 0, changes: { title: { set: 'Neu' } } }] } },
+  } as unknown as AppConfigurationSave;
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+
+  it('saves with the voucher rights, also with a decision for one tile key, and passes only voucherHome', async () => {
+    grant(vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    state.save.mockResolvedValue({ status: 'saved', document: { id: '9', fields: { voucherTiles: tiles } } });
+    const decided = { ...voucherCommand, choices: { 'voucherTiles[0].title': 'studio' as const } };
+    expect(await saveAppConfiguration(request, decided)).toMatchObject({ ok: true, data: { status: 'saved' } });
+    expect(state.save.mock.calls[0]?.[2]).toEqual({ allFiles: false, documents: ['voucherHome'] });
+  });
+
+  it('allows only reading with the voucher read right', async () => {
+    grant(vouchers('appConfiguration.read'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('forbiddenField'));
+    expect(
+      await saveAppConfiguration(request, {
+        ...voucherCommand,
+        changes: {},
+        choices: { 'voucherTiles[0].title': 'mainserver' },
+      })
+    ).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('opens voucherHome neither to weather nor to App-Konfiguration rights, and globalSettings not to voucher rights', async () => {
+    grant(weather('appConfiguration.read'), weather('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('forbiddenField'));
+    grant(permission('read'), permission('update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('forbiddenField'));
+    grant(vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, command)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses the voucher fields while the vouchers plugin is inactive', async () => {
+    state.plugin.mockImplementation(async (_instance: string, pluginId: string) => ({
+      allowed: pluginId !== 'vouchers',
+    }));
+    // Without any other readable field the request is refused as a whole.
+    grant(vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual({ ok: false, error: 'denied' });
+    grant(permission('read'), vouchers('appConfiguration.read'), vouchers('appConfiguration.update'));
+    expect(await saveAppConfiguration(request, voucherCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.plugin).toHaveBeenCalledWith('sandbox', 'vouchers');
+  });
+});
+
+describe('News field scopes (news, task 0.10)', () => {
+  const right = (plugin: string, operation: string) => ({
+    action: `${plugin}.appConfiguration.${operation}`,
+    resourceType: `${plugin}.appConfiguration`,
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const fields = {
+    newsLimit: { state: 'value', value: 15 },
+    newsSections: { state: 'missing' },
+    tileTitleLines: { state: 'value', value: 2 },
+    waterTemperatureUrl: { state: 'missing' },
+  };
+  const newsCommand = {
+    id: '2',
+    baselineRevision: 'r1',
+    baseline: { newsLimit: fields.newsLimit, newsSections: fields.newsSections },
+    changes: {
+      newsLimit: { set: 20 },
+      newsSections: { set: [{ origin: null, title: 'A', titleDetail: 'B' }] },
+    },
+  } as unknown as AppConfigurationSave;
+  const rejected = (reason: string) => ({ ok: true, data: { status: 'rejected', reason } });
+
+  it('answers a reader with only the news fields and the home screen hint', async () => {
+    grant(right('news', 'read'));
+    const derived = { newsHomeOverride: true, eventsHomeSectionHidden: true };
+    state.read.mockResolvedValue({ id: '2', fields, derived });
+    expect(await readAction({ data: { id: '2' } })).toEqual({
+      ok: true,
+      data: {
+        id: '2',
+        fields: { newsLimit: fields.newsLimit, newsSections: fields.newsSections },
+        derived: { newsHomeOverride: true },
+      },
+    });
+  });
+
+  it('saves with both rights, but not with the read right alone', async () => {
+    grant(right('news', 'read'), right('news', 'update'));
+    state.save.mockResolvedValue({ status: 'saved', document: { id: '2', fields } });
+    expect(await saveAppConfiguration(request, newsCommand)).toMatchObject({
+      ok: true,
+      data: { status: 'saved' },
+    });
+    grant(right('news', 'read'));
+    state.save.mockClear();
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('forbiddenField'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses a mixed request, other module rights and content rights', async () => {
+    grant(right('news', 'read'), right('news', 'update'));
+    const mixed = {
+      ...newsCommand,
+      changes: { newsLimit: { set: 20 }, tileTitleLines: { set: 4 } },
+    } as AppConfigurationSave;
+    expect(await saveAppConfiguration(request, mixed)).toEqual(rejected('forbiddenField'));
+    grant(right('weather', 'read'), right('weather', 'update'));
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('forbiddenField'));
+    grant({ action: 'news.read' }, { action: 'news.update' });
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual({ ok: false, error: 'denied' });
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses the news fields while the news plugin is inactive', async () => {
+    state.plugin.mockImplementation(async (_instance: string, pluginId: string) => ({
+      allowed: pluginId !== 'news',
+    }));
+    grant(right('weather', 'read'), right('news', 'read'), right('news', 'update'));
+    expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('pluginInactive'));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('Allgemein: page save over two documents (general, task 2.5)', () => {
+  const right = (plugin: string, operation: string) => ({
+    action: `${plugin}.appConfiguration.${operation}`,
+    resourceType: `${plugin}.appConfiguration`,
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const page = {
+    leadId: '1',
+    saves: [
+      {
+        id: '1',
+        baselineRevision: 'g1',
+        baseline: { onboarding: { state: 'missing' } },
+        changes: { onboarding: { set: true } },
+      },
+      {
+        id: '2',
+        baselineRevision: 'i1',
+        baseline: { introSlides: { state: 'value', value: [] } },
+        changes: { introSlides: { set: [] } },
+      },
+    ],
+  } as unknown as Parameters<typeof saveAppConfigurationPage>[1];
+  // Every save is named; the refused one first, the others unprocessed (contract, decision 11).
+  const rejectedPage = (reason: string, ids = ['1', '2']) => ({
+    ok: true,
+    data: {
+      documents: ids.map((id, index) => ({
+        id,
+        result: index === 0 ? { status: 'rejected', reason } : { status: 'unprocessed' },
+      })),
+    },
+  });
+
+  it('saves both documents with the Allgemein rights and passes their document types', async () => {
+    grant(right('app-general', 'read'), right('app-general', 'update'));
+    state.savePage.mockResolvedValue({
+      documents: [
+        { id: '1', result: { status: 'saved', document: { id: '1', fields: { onboarding: { state: 'value', value: true }, tileTitleLines: { state: 'missing' } } } } },
+        { id: '2', result: { status: 'unprocessed' } },
+      ],
+    });
+    expect(await savePageAction({ data: page })).toEqual({
+      ok: true,
+      data: {
+        documents: [
+          { id: '1', result: { status: 'saved', document: { id: '1', fields: { onboarding: { state: 'value', value: true } } } } },
+          { id: '2', result: { status: 'unprocessed' } },
+        ],
+      },
+    });
+    expect(state.savePage).toHaveBeenCalledWith(
+      { instanceId: 'sandbox', keycloakSubject: 'editor', activeOrganizationId: 'org' },
+      page,
+      { allFiles: false, documents: ['globalSettings', 'appIntroSlides'] }
+    );
+  });
+
+  it('refuses the read right alone, workspace rights and other module rights', async () => {
+    for (const permissions of [
+      [right('app-general', 'read')],
+      [permission('read'), permission('update')],
+      [right('weather', 'read'), right('weather', 'update')],
+    ]) {
+      grant(...permissions);
+      expect(await saveAppConfigurationPage(request, page)).toEqual(rejectedPage('forbiddenField'));
+    }
+    expect(state.savePage).not.toHaveBeenCalled();
+  });
+
+  it('refuses a request with a field of another plugin as a whole', async () => {
+    grant(right('app-general', 'read'), right('app-general', 'update'));
+    const mixed = {
+      ...page,
+      saves: [{ ...page.saves[0], changes: { onboarding: { set: true }, tileTitleLines: { set: 3 } } }],
+    } as typeof page;
+    expect(await saveAppConfigurationPage(request, mixed)).toEqual(
+      rejectedPage('forbiddenField', ['1'])
+    );
+    expect(state.savePage).not.toHaveBeenCalled();
+  });
+
+  it('refuses the Allgemein fields while the plugin is inactive', async () => {
+    state.plugin.mockImplementation(async (_instance: string, plugin: string) => ({
+      allowed: plugin !== 'app-general',
+    }));
+    grant(permission('read'), right('app-general', 'read'), right('app-general', 'update'));
+    expect(await saveAppConfigurationPage(request, page)).toEqual(rejectedPage('pluginInactive'));
+    expect(state.savePage).not.toHaveBeenCalled();
+  });
+});
+
+describe('Allgemein: names of the HTML pages for the privacy file (general, decision 12)', () => {
+  const right = (action: string) => ({ action, resourceType: action, accessScope: 'all' });
+  const grant = (...actions: string[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions: actions.map(right) });
+
+  it('lists each name once, sorted, without IDs or contents, for the Allgemein read right', async () => {
+    grant('app-general.appConfiguration.read');
+    state.staticPages.mockResolvedValue([
+      { id: '9', name: 'impressum', version: null, updatedAt: null, createdAt: null },
+      { id: '3', name: 'datenschutz', version: '5.0.0', updatedAt: null, createdAt: null },
+      { id: '4', name: 'datenschutz', version: null, updatedAt: null, createdAt: null },
+    ]);
+    expect(await htmlPagesAction({ data: {} })).toEqual({
+      ok: true,
+      data: ['datenschutz', 'impressum'],
+    });
+  });
+
+  it('refuses callers without the Allgemein read right, also with static page or workspace rights', async () => {
+    for (const actions of [
+      ['static-pages.read'],
+      ['application-workspace.settings.read'],
+      ['weather.appConfiguration.read'],
+    ]) {
+      grant(...actions);
+      expect(await htmlPagesAction({ data: {} })).toEqual({ ok: false, error: 'denied' });
+    }
+    expect(state.staticPages).not.toHaveBeenCalled();
   });
 });

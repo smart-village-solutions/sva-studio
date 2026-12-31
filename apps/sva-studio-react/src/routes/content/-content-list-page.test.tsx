@@ -353,6 +353,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -394,6 +395,7 @@ describe('ContentListPage', () => {
     pagination: { page: 1, pageSize: 25, total: 0 },
     metadata: null,
     isLoading: false,
+    isRefreshing: false,
     error: null,
     mutationError: null,
     refetch: vi.fn(),
@@ -453,6 +455,8 @@ describe('ContentListPage', () => {
             createdAt: '2026-03-20T10:00:00.000Z',
             updatedAt: '2026-03-21T11:00:00.000Z',
             author: 'Editor',
+            ownerDisplayName: 'Öffentlichkeitsarbeit',
+            externalOwner: true,
             payload: { hero: 'Willkommen' },
             status: 'published',
             access: {
@@ -460,6 +464,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -509,6 +514,9 @@ describe('ContentListPage', () => {
     expect(screen.getAllByText('content-1')).toHaveLength(2);
     expect(screen.getAllByText('content-2')).toHaveLength(2);
     expect(screen.getAllByRole('columnheader', { name: 'Änderungsdatum' })).toHaveLength(1);
+    expect(screen.getByRole('columnheader', { name: 'Inhaber' })).toBeTruthy();
+    expect(screen.getAllByText('Öffentlichkeitsarbeit (extern)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Unbekannt').length).toBeGreaterThan(0);
     expect(screen.getAllByText('20.03.2026, 11:00')).toHaveLength(4);
     expect(screen.getAllByText('21.03.2026, 11:00')).toHaveLength(2);
     expect(screen.getAllByText('21.03.2026, 12:00')).toHaveLength(2);
@@ -687,6 +695,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -711,6 +720,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -781,15 +791,16 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
     };
-    const Harness = ({ enabled }: { enabled: boolean }) => {
+    const Harness = ({ enabled, canDelete = true }: { enabled: boolean; canDelete?: boolean }) => {
       const [isLoading, setIsLoading] = React.useState(false);
       useContentsMock.mockReturnValue(
         createContentsApiResult({
-          contents: isLoading ? [] : [content],
+          contents: isLoading ? [] : [{ ...content, access: { ...content.access, canDelete } }],
           pagination: { page: 1, pageSize: 25, total: 1 },
           isLoading,
           refetch,
@@ -814,6 +825,12 @@ describe('ContentListPage', () => {
       (screen.getAllByRole('button', { name: 'Löschen' })[0] as HTMLButtonElement).disabled
     ).toBe(true);
     expect(screen.queryByRole('button', { name: /Status von Beteiligung ändern/ })).toBeNull();
+
+    view.rerender(<Harness enabled canDelete={false} />);
+    const denied = screen.getAllByRole('button', { name: 'Löschen' })[0];
+    expect(denied?.matches(':disabled')).toBe(true);
+    denied?.click();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
 
     view.rerender(<Harness enabled />);
     expect(
@@ -861,6 +878,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -916,6 +934,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -960,6 +979,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -999,6 +1019,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: ['org-1'],
               sourceKinds: ['direct_role'],
             },
@@ -1044,6 +1065,32 @@ describe('ContentListPage', () => {
 
     rerender(<ContentListPage />);
     expect(screen.getByText('Inhalte werden geladen ...')).toBeTruthy();
+  });
+
+  it('announces a list refresh while keeping the current rows and filters visible', () => {
+    const contents = [
+      {
+        id: 'news-1',
+        contentType: 'news.article',
+        title: 'Gemeindefest',
+        createdAt: '2026-03-20T10:00:00.000Z',
+        updatedAt: '2026-03-21T11:00:00.000Z',
+        author: 'Editor',
+        payload: {},
+        status: 'published',
+      },
+    ];
+    useContentsMock.mockReturnValue(createContentsApiResult({ contents, isRefreshing: true }));
+    const { rerender } = render(<ContentListPage />);
+
+    expect(screen.getByText('Inhalte werden aktualisiert …').closest('[role="status"]')).toBeTruthy();
+    expect(screen.getAllByText('Gemeindefest').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Aktualisieren' })).toBeTruthy();
+    expect(screen.queryByText('Inhalte werden geladen ...')).toBeNull();
+
+    useContentsMock.mockReturnValue(createContentsApiResult({ contents }));
+    rerender(<ContentListPage />);
+    expect(screen.queryByText('Inhalte werden aktualisiert …')).toBeNull();
   });
 
   it('explains an upstream failure with a support reference instead of an empty list message', () => {
@@ -1239,8 +1286,6 @@ describe('ContentListPage', () => {
     expect(searchUpdater?.(searchState)).toEqual({
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
       status: 'published',
     });
   });
@@ -1318,6 +1363,7 @@ describe('ContentListPage', () => {
               canRead: true,
               canCreate: true,
               canUpdate: true,
+              canDelete: true,
               organizationIds: [],
               sourceKinds: ['direct_role'],
             },
@@ -1363,8 +1409,8 @@ describe('ContentListPage', () => {
     const trigger = screen.getByLabelText<HTMLButtonElement>('Kategorie', { selector: 'button' });
     await waitFor(() => expect(trigger.disabled).toBe(false));
     fireEvent.click(trigger);
-    expect(screen.getByRole('checkbox', { name: 'Kultur (ID 21)' })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Kultur (ID 22)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Kultur (ID 21)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Kultur (ID 22)' })).toBeTruthy();
   });
 
   it('explains the limit and lets users transfer a visible item individually', async () => {
@@ -1603,9 +1649,8 @@ describe('ContentListPage', () => {
     expect(searchUpdater?.(searchState)).toEqual({
       page: 1,
       pageSize: 1,
+      sort: '-updatedAt',
       status: 'published',
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
   });
 
@@ -1643,8 +1688,7 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 50,
-      sortBy: 'title',
-      sortDirection: 'asc',
+      sort: 'title',
     });
   });
 
@@ -1676,8 +1720,6 @@ describe('ContentListPage', () => {
       status: 'approved',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
   });
 
@@ -1717,8 +1759,7 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 50,
-      sortBy: 'title',
-      sortDirection: 'asc',
+      sort: 'title',
     });
   });
 
@@ -1749,7 +1790,7 @@ describe('ContentListPage', () => {
         type: 'faq.faq',
         languageCode: 'de',
         status: 'published',
-        sortBy: 'updatedAt',
+        sortBy: undefined,
         sortDirection: 'desc',
         visibleTypes: DEFAULT_VISIBLE_TYPES,
       },
@@ -1765,8 +1806,6 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
 
     fireEvent.change(screen.getByLabelText('Sprachcode'), { target: { value: ' ' } });
@@ -1777,8 +1816,6 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
 
     fireEvent.change(screen.getByLabelText('Weitere Typen'), {
@@ -1791,10 +1828,29 @@ describe('ContentListPage', () => {
       status: 'published',
       page: 1,
       pageSize: 25,
-      sortBy: 'updatedAt',
-      sortDirection: 'desc',
     });
   });
+
+  it.each(['faq.faq', 'cockpit-cards.cockpit-card'])(
+    'keeps the default projected order for %s until the user sorts explicitly',
+    (type) => {
+      useContentsMock.mockReturnValue(createContentsApiResult());
+      searchState = updateRouteState({}, { type });
+      const view = render(<ContentListPage />);
+      expect(useContentsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type, sortBy: undefined }),
+        { enabled: true }
+      );
+
+      searchState = { type, sort: { field: 'title', direction: 'asc' } };
+      view.rerender(<ContentListPage />);
+      expect(useContentsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type, sortBy: 'title', sortDirection: 'asc' }),
+        { enabled: true }
+      );
+      expect(updateRouteState(searchState, { page: 2 })).toMatchObject({ sort: 'title', page: 2 });
+    }
+  );
 
   it('zeigt den Sprachfilter ausschließlich für FAQ-Inhalte', () => {
     searchState = { type: 'news.article', languageCode: 'de' };
@@ -1816,6 +1872,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -1855,6 +1912,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -2013,6 +2071,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: true,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -2169,6 +2228,7 @@ describe('ContentListPage', () => {
         canRead: true,
         canCreate: false,
         canUpdate: true,
+        canDelete: true,
         organizationIds: ['org-1'],
         sourceKinds: ['direct_role'],
       },
@@ -2322,8 +2382,7 @@ describe('ContentListPage', () => {
     expect(navigation.search({ page: 3, pageSize: 25 })).toMatchObject({
       page: 1,
       pageSize: 25,
-      sortBy: 'title',
-      sortDirection: 'asc',
+      sort: 'title',
     });
   });
   const mutationRow = {
@@ -2341,6 +2400,7 @@ describe('ContentListPage', () => {
       canRead: true,
       canCreate: true,
       canUpdate: true,
+      canDelete: true,
       organizationIds: [],
       sourceKinds: [],
     },

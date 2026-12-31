@@ -16,7 +16,6 @@ import { ProjectEditorView } from './projects.editor-view.js';
 import { createDefaultProjectFormValues } from './projects.model.js';
 import { projectFormSchema, type ProjectFormValues } from './projects.validation.js';
 
-export { ProjectsListPage } from './projects.list-page.js';
 
 type ProjectEditorProps = Readonly<{
   mode: 'create' | 'edit';

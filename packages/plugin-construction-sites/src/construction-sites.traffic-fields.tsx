@@ -103,6 +103,7 @@ export function LocationFields(props: ConstructionSiteFormProps) {
         latitude={draft.locations[locationIndex]?.latitude ?? null}
         longitude={draft.locations[locationIndex]?.longitude ?? null}
         geometry={draft.geometry}
+        sourcePreview={props.sourcePreview}
         selectedFeatureId={selectedFeatureId}
         onSelectFeature={setSelectedId}
         disabled={props.disabled}

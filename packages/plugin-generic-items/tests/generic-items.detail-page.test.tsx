@@ -39,7 +39,6 @@ const detailAccessState = vi.hoisted(() => ({
 }));
 
 vi.mock('../src/generic-items.api.js', () => ({
-  listGenericItems: vi.fn(),
   listGenericItemCategories: vi.fn(async () => [{ id: 'cat-1', name: 'Rathaus' }]),
   getGenericItem: vi.fn(async () => ({
     id: 'generic-1',
@@ -132,6 +131,7 @@ describe('GenericItemsDetailPage', () => {
       isResolved: true,
       assignedModules: ['generic-items'],
       permissionActions: [
+        'categories.read',
         'generic-items.read',
         'generic-items.create',
         'generic-items.update',
@@ -459,7 +459,7 @@ describe('GenericItemsDetailPage', () => {
 
     await waitFor(() => {
       expect(createGenericItem).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Freier Eintrag', genericType: 'faq' }),
+        expect.objectContaining({ title: 'Freier Eintrag', genericType: 'faq', visible: false }),
         'user'
       );
     });

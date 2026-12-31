@@ -1,0 +1,10 @@
+{
+  "prNumber": 2622,
+  "body": "Die Redaktion kann einzelne Baustellen nach Bestätigung endgültig löschen.",
+  "plugins": {
+    "construction-sites": {
+      "version": "0.0.10",
+      "body": "Mit dem Löschrecht können Sie eine Baustelle in der Detailansicht löschen. Nach der Bestätigung und erfolgreicher Löschung kehren Sie zur bisherigen Übersicht zurück."
+    }
+  }
+}

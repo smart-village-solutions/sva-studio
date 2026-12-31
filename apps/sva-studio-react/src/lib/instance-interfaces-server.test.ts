@@ -187,6 +187,41 @@ describe('instance-interfaces-server', () => {
     state.logger.error.mockReset();
   });
 
+  it('keeps both Meilisearch keys encrypted and carries the reference key only within its index binding', async () => {
+    state.loadSvaMainserverSettings.mockResolvedValue({ enabled: true, graphqlBaseUrl: 'https://mainserver.example/graphql' });
+    const origin = 'https://tenant-a-search.example';
+    const draft = {
+      type: 'meilisearch' as const, name: 'Meilisearch', enabled: true,
+      config: {
+        origin, environment: 'production' as const, municipalityIds: '1',
+        apiKey: 'ordinary-test-key', referenceApiKey: 'references-test-key',
+      },
+    };
+    const { buildRecordFromDraft } = await import('./instance-interface-draft-record.server');
+    const { mapRecordToStoredEntry, parseSecretConfig } = await import('./instance-interface-record-mapping.server');
+    const record = await buildRecordFromDraft({ instanceId: 'tenant-a', draft });
+    const dto = mapRecordToStoredEntry(record);
+    expect(dto).toMatchObject({ apiKeyConfigured: true, referenceApiKeyConfigured: true });
+    expect(JSON.stringify(dto)).not.toContain('references-test-key');
+    expect(parseSecretConfig(record.secretConfigCiphertext, record.id)).toEqual({
+      apiKey: 'ordinary-test-key', referenceApiKey: 'references-test-key',
+    });
+    state.loadExternalInterfaceRecordById.mockResolvedValue(record);
+    const savedWithoutChanges = await buildRecordFromDraft({
+      instanceId: 'tenant-a', existingId: record.id,
+      draft: { ...draft, config: { ...draft.config, apiKey: '', referenceApiKey: '' } },
+    });
+    expect(parseSecretConfig(savedWithoutChanges.secretConfigCiphertext, record.id).referenceApiKey)
+      .toBe('references-test-key');
+
+    const moved = await buildRecordFromDraft({
+      instanceId: 'tenant-a', existingId: record.id,
+      draft: { ...draft, config: { ...draft.config, environment: 'staging', referenceApiKey: '' } },
+    });
+    expect(parseSecretConfig(moved.secretConfigCiphertext, record.id)).toEqual({ apiKey: 'ordinary-test-key' });
+    expect(moved.publicConfig.referenceApiKeyConfigured).toBeUndefined();
+  });
+
   it('retains the encrypted DeepL key, validates language evidence and invalidates it on rotation or reactivation', async () => {
     const { buildRecordFromDraft } = await import('./instance-interface-draft-record.server');
     const { mapRecordToStoredEntry } = await import('./instance-interface-record-mapping.server');

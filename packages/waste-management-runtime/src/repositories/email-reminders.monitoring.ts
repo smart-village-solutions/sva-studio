@@ -52,6 +52,9 @@ export type WasteEmailMonitoringLookup = WasteEmailMonitoringQuery & Readonly<{
 const subscriptionFilters = `($1::text IS NULL OR status = $1)
   AND ($2::text IS NULL OR (status = 'active' AND email_hash = $2))`;
 
+const pageBounds = (pageSize: WasteEmailMonitoringLookup['pageSize'], page: number) =>
+  pageSize === 'all' ? [null, 0] : [pageSize, (page - 1) * pageSize];
+
 const loadWasteEmailDeliveryHistory = async (
   executor: SqlExecutor,
   subscriptionId: string,
@@ -68,7 +71,7 @@ const loadWasteEmailDeliveryHistory = async (
       payload->'metadata'->>'pickupDate' AS "pickupDate", last_error AS "lastError"
       FROM waste_email_reminder_outbox WHERE subscription_id = $1::uuid
       ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
-    values: [subscriptionId, pageSize, (deliveryPage - 1) * pageSize],
+    values: [subscriptionId, ...pageBounds(pageSize, deliveryPage)],
   });
   return {
     deliveries: rows.rows.map(({ lastError, ...row }) => ({
@@ -130,7 +133,7 @@ export const loadWasteEmailMonitoring = async (
       ORDER BY s.created_at DESC, s.id DESC`,
     values: detail
       ? [...filters, 1, 0, query.subscriptionId ?? null]
-      : [...filters, query.pageSize, (query.page - 1) * query.pageSize],
+      : [...filters, ...pageBounds(query.pageSize, query.page)],
   });
   const deliveryHistory =
     query.subscriptionId &&

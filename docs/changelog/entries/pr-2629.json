@@ -1,0 +1,10 @@
+{
+  "prNumber": 2629,
+  "body": "Die Inhaltsliste zeigt, wann eine Push-Benachrichtigung geplant ist oder versendet wurde. Wenn Sie den Veröffentlichungszeitpunkt ändern, stoppt Studio den geplanten Versand und weist auf die nötige Neuplanung hin.",
+  "plugins": {
+    "news": {
+      "version": "0.0.5",
+      "body": "Sie können eine Push-Benachrichtigung sofort, eine Minute nach der geplanten Veröffentlichung oder zu einem eigenen späteren Zeitpunkt versenden. Pro Nachricht ist ein Versand möglich."
+    }
+  }
+}

@@ -9,6 +9,8 @@ export const translations = {
         content: 'Inhalt',
         management: 'Verwaltung',
         history: 'Historie',
+        readOnlyDescription:
+          'Du kannst diese Variante lesen. Für Änderungen fehlt dir das Bearbeitungsrecht.',
         contentDescription: 'Hier bearbeitest und veröffentlichst du die ausgewählte Variante.',
         managementDescription: 'Inhaberschaft und verfügbare Varianten der gesamten Seite.',
         historyDescription:
@@ -29,6 +31,8 @@ export const translations = {
       list: {
         description: 'Verwalte die öffentlichen Inhaltsseiten und ihre Varianten.',
         noMatches: 'Keine Varianten entsprechen der Suche oder dem Filter.',
+        provisionalEmpty: 'Im verfügbaren Stand sind keine passenden Varianten vorhanden.',
+        provisionalPage: 'Seite {{page}}',
         pageSize: 'Einträge pro Seite',
         pagination: 'Seitennavigation',
         results: '{{from}} bis {{to}} von {{total}} Ergebnissen',
@@ -107,6 +111,8 @@ export const translations = {
       },
       navigation: { title: 'Statische Seiten' },
       fields: {
+        owner: 'Inhaber',
+        ownerUnavailable: 'Unbekannt',
         name: 'Seitenschlüssel',
         version: 'Mindest-App-Version',
         updatedAt: 'Geändert',

@@ -1,3 +1,4 @@
+import type { IamContentAuthorPolicy } from '@sva/core';
 import type { EffectivePermission } from '@sva/iam-core';
 
 import { readEffectiveSvaMainserverCredentialsWithStatus } from '../mainserver-effective-credentials.js';
@@ -14,10 +15,21 @@ type BindingActorContext = Readonly<{
   activeOrganizationId?: string;
   actingPrincipalType: 'organization' | 'user';
   credentialFingerprint: string;
+  editorialRead?: true;
 }>;
 
 export type BindingLookupContext = BindingActorContext &
-  Readonly<{ action: string; permissions: readonly EffectivePermission[] }>;
+  Readonly<{
+    action: string;
+    permissions: readonly EffectivePermission[];
+    contentAuthorPolicy?: IamContentAuthorPolicy;
+  }>;
+
+export const requiresPersonalOwner = (input: BindingLookupContext): boolean =>
+  !input.editorialRead &&
+  Boolean(input.activeOrganizationId) &&
+  input.actingPrincipalType === 'user' &&
+  input.contentAuthorPolicy === 'org_only';
 
 const hasScopedPermission = (
   permissions: readonly EffectivePermission[],
@@ -66,6 +78,7 @@ const loadBinding = async (input: {
     keycloakSubject: input.context.keycloakSubject,
     activeOrganizationId: input.context.activeOrganizationId,
     actingPrincipalType: input.principalType,
+    ...(input.context.editorialRead ? { editorialRead: true } : {}),
   });
   if (
     credentials.status === 'database_unavailable' ||
@@ -114,12 +127,21 @@ export const loadRelevantBindings = async (
   input: BindingLookupContext,
   lookup: BindingLookup = createBindingLookup(input)
 ): Promise<RelevantBindings> => {
+  if (requiresPersonalOwner(input)) {
+    const user = await lookup('user', input.actorAccountId);
+    return {
+      needsOwn: true,
+      needsOrganization: false,
+      ...(typeof user === 'object' ? { user } : {}),
+      ...(typeof user === 'string' ? { error: user } : {}),
+    };
+  }
   const needsOwn = hasScopedPermission(input.permissions, input.action, 'own');
   const needsOrganization = hasScopedPermission(input.permissions, input.action, 'organization');
   const needsUserBinding = needsOwn || needsOrganization;
   const [userLookup, organizationLookup] = await Promise.all([
     needsUserBinding ? lookup('user', input.actorAccountId) : undefined,
-    needsOrganization && input.activeOrganizationId
+    (needsOrganization || (input.editorialRead && needsOwn)) && input.activeOrganizationId
       ? lookup('organization', input.activeOrganizationId)
       : undefined,
   ]);

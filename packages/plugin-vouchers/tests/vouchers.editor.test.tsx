@@ -1,4 +1,5 @@
 import React from 'react';
+import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -46,12 +47,17 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({
     children,
     to,
+    params,
     search,
   }: {
     children: React.ReactNode;
     to: string;
+    params?: { id: string };
     search?: Record<string, string>;
-  }) => <a href={`${to}${search ? `?${new URLSearchParams(search)}` : ''}`}>{children}</a>,
+  }) => {
+    const path = params ? to.replace('$id', encodeURIComponent(params.id)) : to;
+    return <a href={`${path}${search ? `?${new URLSearchParams(search)}` : ''}`}>{children}</a>;
+  },
 }));
 vi.mock('../src/vouchers.api.js', () => ({
   getVoucher: state.get,
@@ -156,6 +162,27 @@ const edit = async () => {
   fireEvent.change(title, { target: { value: 'Neu' } });
 };
 describe('voucher editor', () => {
+  it('only warns about edits after loading the saved voucher', async () => {
+    const checks = new Set<() => boolean>();
+    render(
+      <StudioEditorLeaveGuardProvider
+        register={(check) => {
+          checks.add(check);
+          return () => {
+            checks.delete(check);
+          };
+        }}
+      >
+        <VoucherEditor id="2" />
+      </StudioEditorLeaveGuardProvider>
+    );
+    const isDirty = () => [...checks].some((check) => check());
+    expect(isDirty()).toBe(false);
+    const title = await screen.findByLabelText(labels.fields.title);
+    expect(isDirty()).toBe(false);
+    fireEvent.change(title, { target: { value: 'Neu' } });
+    expect(isDirty()).toBe(true);
+  });
   it('opens, searches and changes multiple categories while retaining existing assignments', async () => {
     state.get.mockResolvedValue({
       data: { ...record, categories: [{ name: 'Bestandskategorie' }] },
@@ -181,6 +208,28 @@ describe('voucher editor', () => {
     expect(state.prepare.mock.calls[0][0]).toMatchObject({
       categories: [{ name: 'Bestandskategorie' }, { name: 'Freizeit' }],
     });
+  });
+  it('explains ownership at the assigned location before the voucher fields', async () => {
+    await edit();
+    const hint = screen.getByText(labels.help.owner);
+    const link = within(hint).getByRole('link', {
+      name: labels.actions.openLocation.replace('{{name}}', 'Ort'),
+    });
+    expect(link.getAttribute('href')).toBe('/admin/poi/1');
+    expect(
+      hint.compareDocumentPosition(screen.getByLabelText(labels.fields.title)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+  it('asks for a location check when the voucher has no linked place', async () => {
+    state.get.mockResolvedValueOnce({
+      data: { ...record, pointOfInterest: null },
+      meta: { access: { 'vouchers.read': true } },
+      fetchedAt: '2026-10-24T12:00:00Z',
+    });
+    render(<VoucherEditor id="2" />);
+    const hint = await screen.findByText(labels.help.missingOwnerLocation);
+    expect(within(hint).queryByRole('link')).toBeNull();
   });
   it('links back to the canonical voucher content list', async () => {
     await edit();

@@ -24,6 +24,11 @@ export const operationsInstancesAdminDEResources = {
     fehlgeschlagen: 'Fehlgeschlagen',
   },
   keycloakSteps: {
+    tenantAdminApiScope: {
+      create:
+        'Studio legt den Tenant-Admin-Client an und weist kc-admin-api als Standard-Scope zu, sofern Keycloak ihn bereitstellt.',
+      missing: 'Der Standard-Scope kc-admin-api fehlt am Tenant-Admin-Client und wird ergänzt.',
+    },
     userProfile: {
       title: 'Studio-Benutzerprofil abgleichen',
       aligned: 'Die Studio-Profilfelder entsprechen dem Sollzustand.',

@@ -2,7 +2,7 @@
 
 ### Requirement: Baustellen besitzen eine fachliche Übersicht
 
-Das System MUST autorisierten Redakteuren eine Baustellenübersicht für den exakten Mainserver-Typ `ConstructionSite` mit Titel, primärem Standort, Beginn, Ende, zeitlicher Einordnung und letzter Änderung bereitstellen. Suche, Kategorienfilter, Zeitraumüberlappung und Pagination MUST auf dem gesamten autorisierten fachlichen Bestand wirken. Ausgeblendete lesbare Baustellen MUST bearbeitbar auffindbar bleiben.
+Das System MUST autorisierten Redakteuren eine Baustellenübersicht für den exakten Mainserver-Typ `ConstructionSite` mit Titel, primärem Standort, Beginn, Ende, zeitlicher Einordnung und letzter Änderung bereitstellen. Die Fachansicht MUST die von Studio bereitgestellte autorisierte Projektion verwenden. Suche, Kategorienfilter und Zeitraumüberlappung MUST vor Trefferzahl und Seiteneinteilung auf den verfügbaren autorisierten Bestand wirken. Bei einem unvollständigen Abgleich MUST die Trefferzahl vorläufig bleiben. Ausgeblendete lesbare Baustellen MUST bearbeitbar auffindbar bleiben.
 
 #### Scenario: Fachliche Filter wirken über Seitengrenzen
 

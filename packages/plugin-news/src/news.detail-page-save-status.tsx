@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import * as React from 'react';
 import {
+  Alert,
   Button,
   StudioPersistentActionResult,
   StudioPersistentFormError,
@@ -95,12 +96,16 @@ export const NewsDetailSaveStatus = (props: NewsDetailSaveStatusProps) => {
           description={pt('messages.deleteNavigationError')}
           actions={
             <Button asChild size="sm" variant="secondary">
-              <Link to="/admin/content">{pt('actions.back')}</Link>
+              <Link to="/admin/content" search={{ type: 'news.article' }}>
+                {pt('actions.back')}
+              </Link>
             </Button>
           }
         />
       ) : null}
-      {statusMessage?.source === 'recovered' || statusMessage?.source === 'success' ? (
+      {statusMessage?.source === 'pushStopped' ? (
+        <Alert>{statusMessage.text}</Alert>
+      ) : statusMessage?.source === 'recovered' || statusMessage?.source === 'success' ? (
         <StudioPersistentActionResult kind="success" title={statusMessage.text} />
       ) : statusMessage ? (
         <StudioPersistentFormError

@@ -1,4 +1,5 @@
 import {
+  compareUtf16CodeUnits,
   AppTranslationError,
   type CatalogScope,
   type AppTranslationLocale,
@@ -188,7 +189,10 @@ export const runCatalogOperation = async (
       if (scope.kind !== 'municipal' || sourceOnly)
         throw new AppTranslationError('catalog_forbidden');
       const delivery = await repo.exportCatalogDelivery(op.releaseId);
-      if (Object.keys(delivery.catalogs).sort().join(',') !== [...allowedLocales].sort().join(','))
+      if (
+        Object.keys(delivery.catalogs).sort(compareUtf16CodeUnits).join(',') !==
+        [...allowedLocales].sort(compareUtf16CodeUnits).join(',')
+      )
         throw new AppTranslationError('catalog_conflict');
       return { delivery };
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { appModuleAccess, appModuleIds } from './app-configuration-access';
+import { appModuleAccess, appModuleIds, appSettingsPageIds } from './app-configuration-access';
 
 describe('App module access', () => {
   it('derives each module page access from the field register', () => {
@@ -41,6 +41,15 @@ describe('App module access', () => {
       'poi.appConfiguration.read',
       'vouchers.appConfiguration.read',
       'weather.appConfiguration.read',
+    ]);
+  });
+
+  it('keeps the settings pages directly under App out of App › Module (#2180 Menüfolge)', () => {
+    expect(appSettingsPageIds).toEqual(['app-general']);
+    expect(appModuleIds).not.toContain('app-general');
+    expect(appModuleAccess('app-general').update.actions.values).toEqual([
+      'app-general.appConfiguration.read',
+      'app-general.appConfiguration.update',
     ]);
   });
 });

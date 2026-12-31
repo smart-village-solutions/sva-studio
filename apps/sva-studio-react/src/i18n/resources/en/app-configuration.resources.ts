@@ -1,5 +1,6 @@
 import { appConfigurationPlacesENResources } from './app-configuration-places.resources';
 import { appConfigurationEventsENResources } from './app-configuration-events.resources';
+import { appConfigurationGeneralENResources } from './app-configuration-general.resources';
 import { appConfigurationNewsENResources } from './app-configuration-news.resources';
 import { appConfigurationVouchersENResources } from './app-configuration-vouchers.resources';
 
@@ -59,9 +60,7 @@ export const appConfigurationENResources = {
   loadError:
     'The configuration could not be loaded. Check permissions and the Mainserver connection. Existing form changes are preserved.',
   unversioned: 'Unversioned',
-  general: 'General',
   design: 'Design',
-  alternativeLocation: 'Show alternative location selection',
   lines: 'Lines for service tile titles',
   linesHelp: 'Positive whole number. Empty means “not set”.',
   linesError: 'Enter a positive whole number within the safe numeric range.',
@@ -76,6 +75,11 @@ export const appConfigurationENResources = {
     'An existing value or its parent object has a different type. The preview does not change the stored configuration.',
   null: 'Empty (null)',
   common: {
+    image: {
+      change: 'Change image',
+      choose: 'Choose image',
+      none: 'No image selected',
+    },
     on: 'On',
     off: 'Off',
     conflictPart: '{{field}}: {{value}}',
@@ -115,6 +119,16 @@ export const appConfigurationENResources = {
       numberRange: 'Please enter a whole number from {{min}} to {{max}}.',
       textLength: 'At most {{max}} characters.',
     },
+    page: {
+      saved: '{{document}}: saved.',
+      unprocessed: '{{document}}: not saved.',
+      unconfirmed: '{{document}}: outcome unclear.',
+      retry: 'Saving again reconciles with the current state.',
+      partialTitle: 'Not completely saved',
+      failed: '{{document}}: not saved. {{reason}}',
+      otherVersions: 'These settings apply to other app versions than the selected one.',
+      allVersions: 'Applies to all app versions.',
+    },
     rejected: {
       forbiddenField: 'You lack the right for at least one change.',
       foreignDocument: 'This file does not belong to this page.',
@@ -125,6 +139,7 @@ export const appConfigurationENResources = {
         'One decision applies to fields that belong together. Please choose the same state for each.',
       listConflict: 'The list was changed in the Mainserver. Take the Mainserver state.',
       invalidOrigin: 'The list no longer matches the Mainserver state. Reload the page.',
+      documentRangeMismatch: 'These settings apply to other app versions than the selected one.',
       tileNotEditable: 'This tile cannot be edited here.',
     },
     conflict: {
@@ -234,6 +249,7 @@ export const appConfigurationENResources = {
     close: 'Close',
   },
   events: appConfigurationEventsENResources,
+  general: appConfigurationGeneralENResources,
   news: appConfigurationNewsENResources,
   vouchers: appConfigurationVouchersENResources,
   weather: {

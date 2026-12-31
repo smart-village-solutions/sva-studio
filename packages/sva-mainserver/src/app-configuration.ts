@@ -12,6 +12,7 @@ import {
   type AppConfigurationField,
   type AppConfigurationWritableField,
 } from './app-configuration-register.js';
+import type { IntroSlideKey } from './app-configuration-intro.js';
 import type { NewsSectionKey } from './app-configuration-news.js';
 import {
   isAppConfigurationTileList,
@@ -138,7 +139,8 @@ export type AppConfigurationRejectReason =
   | 'groupChoiceMismatch'
   | 'listConflict'
   | 'invalidOrigin'
-  | 'tileNotEditable';
+  | 'tileNotEditable'
+  | 'documentRangeMismatch';
 export type AppConfigurationFieldError = {
   field: AppConfigurationField;
   /** `invalidValue` for a changed value outside the field's rules, else a combination rule. */
@@ -149,12 +151,17 @@ export type AppConfigurationFieldError = {
     | 'secretUnreadable'
     | 'missingRequired'
     | 'buttonNeedsUrl'
-    | 'htmlReplaceRequired';
+    | 'htmlReplaceRequired'
+    | 'requiresEnabled'
+    | 'switchOffUnknownContent'
+    | 'switchOffWithValues';
   /**
    * The entry and key of a list the error concerns: a service tile by its `origin`, a news section
    * by its place in the request (a new one has no origin).
    */
-  item?: { origin: number; key: ServiceTileKey } | { index: number; key: NewsSectionKey };
+  item?:
+    | { origin: number; key: ServiceTileKey }
+    | { index: number; key: NewsSectionKey | IntroSlideKey };
 };
 export type AppConfigurationSyncResult =
   | { status: 'saved'; document: AppConfigurationDocument }

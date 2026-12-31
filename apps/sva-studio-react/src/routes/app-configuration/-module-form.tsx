@@ -30,7 +30,8 @@ export type Others = { range: AppVersionRange; fields: AppConfigurationFields }[
 export type Review<F extends string> = { document: AppConfigurationDocument; conflicts: F[] };
 type Feedback =
   | { kind: 'saved'; range: AppVersionRange; older: boolean }
-  | { kind: 'error'; message: string };
+  /** `title` replaces „Nicht gespeichert“, e.g. when part of a page was saved. */
+  | { kind: 'error'; message: string; title?: string };
 type Changes = AppConfigurationSave['changes'];
 type Choice = 'studio' | 'mainserver' | undefined;
 
@@ -221,7 +222,7 @@ function SaveFeedback({ feedback }: { feedback: Feedback | undefined }) {
     );
   if (feedback?.kind === 'error')
     return (
-      <StudioNotice tone="error" role="alert" title={text('common.notSaved')}>
+      <StudioNotice tone="error" role="alert" title={feedback.title ?? text('common.notSaved')}>
         {feedback.message}
       </StudioNotice>
     );
@@ -275,6 +276,7 @@ export function ModuleFormFrame({
   conflictTitle,
   conflictRows,
   invalid,
+  invalidStatus,
   reportDirty,
   children,
 }: {
@@ -287,6 +289,8 @@ export function ModuleFormFrame({
   conflictTitle: string;
   conflictRows: ConflictRow[];
   invalid: boolean;
+  /** Save bar text for an invalid draft; default: the general one. */
+  invalidStatus?: string;
   reportDirty: (dirty: boolean) => void;
   /** Tabs or the single area of the page; `lock` disables its inputs while saving. */
   children: (lock: Lock) => React.ReactNode;
@@ -348,6 +352,7 @@ export function ModuleFormFrame({
             editable,
             dirty,
             invalid,
+            invalidText: invalidStatus,
           })}
           action={saveAction({
             editable,

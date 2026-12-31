@@ -103,6 +103,17 @@ describe('App configuration reconciliation', () => {
   });
 });
 
+describe('Location services are never switched on by a subfield (general, decision 4)', () => {
+  const save = (raw: string, changes: AppConfigurationSave['changes']) =>
+    reconcileAppConfiguration(raw, read(raw), 'old', { ...input, baseline: read(raw), changes });
+
+  it('refuses a subfield on a file without settings.locationService and writes nothing', () => {
+    expect(save('{"settings":{"onboarding":true}}', { alternativeLocation: { set: false } })).toEqual(
+      { status: 'invalid', errors: [{ field: 'alternativeLocation', code: 'requiresEnabled' }] }
+    );
+  });
+});
+
 describe('Module rules only for changed plugins', () => {
   it('keeps replaceHtml through validation (events, decision 5)', () => {
     const html = JSON.stringify({

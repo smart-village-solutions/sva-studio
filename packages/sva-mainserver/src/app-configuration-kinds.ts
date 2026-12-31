@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { htmlTextProjection, paragraphsOf } from './app-configuration-html-text.js';
+import { introSlideEditSchema, introSlideSchema } from './app-configuration-intro.js';
 import { newsSectionEditSchema, newsSectionSchema } from './app-configuration-news.js';
 
 /**
@@ -27,6 +28,27 @@ const htmlTextField = z.union([
   unavailableField,
   z.object({ state: z.literal('value'), value: z.string(), html: z.boolean() }).strict(),
 ]);
+
+/**
+ * An object switch is on for an object or `true` and off for `false`, `null` or a missing key
+ * (contract, decision 12). `unknownContent` marks keys the register does not know: the switch
+ * cannot be turned off without losing them. `fingerprint` identifies the whole stored value, so a
+ * foreign change inside the object is a conflict of the switch group.
+ */
+const objectSwitchField = z.union([
+  unavailableField,
+  z
+    .object({
+      state: z.literal('value'),
+      value: z.boolean(),
+      unknownContent: z.boolean(),
+      fingerprint: z.string(),
+    })
+    .strict(),
+]);
+
+/** A coordinate pair as the app reads it (`lat`, `lng`; general, decision 5). */
+const coordinates = z.object({ lat: z.number(), lng: z.number() }).strict();
 
 /** A change sets a value of the field's kind or removes the key; `null` is never a change. */
 const plainChange = <T extends z.ZodType>(value: T) =>
@@ -88,12 +110,18 @@ const serviceTileEdit = z
  * - `url`: text where `""` and `null` count as missing.
  * - `secret`: only `missing`, `unsupported` or `set`, never the value.
  * - `choice`: one of the entry's `options`; any other stored value is `unsupported`.
+ * - `objectSwitch`: a switch whose path is also the object of its subfields (contract, decision
+ *   12); see `server/app-configuration-object-switch.ts`.
  * - `htmlText`: plain text written as escaped paragraphs (events, decision 5).
+ * - `coordinates`: `{ lat, lng }`; written and removed as a whole, any other key in it makes it
+ *   `unsupported`, so it is never lost (general, decision 5).
  * - `readonlyList`: shown, never changed (events, decision 6).
  * - `serviceTiles`: a list of service tiles with a fixed structure, reconciled per tile and key
  *   (vouchers, decision 3; contract, decision 8); see `server/app-configuration-service-tiles.ts`.
  * - `newsSections`: a list that grows, shrinks and is reordered as a whole (news, decision 4); see
  *   `server/app-configuration-news-sections.ts`.
+ * - `introSlides`: the slides of `appIntroSlides`, a list as root like `newsSections`, but never
+ *   removed (general, decision 7); see `server/app-configuration-intro-slides.ts`.
  * A projector per kind lives in `server/app-configuration-projection.ts`.
  */
 export const kinds = {
@@ -109,6 +137,17 @@ export const kinds = {
     change: htmlTextChange,
     written: (value: string) => htmlTextProjection(paragraphsOf(value)),
   },
+  objectSwitch: {
+    read: objectSwitchField,
+    value: z.boolean(),
+    // Only on or off: the switch is never removed (contract, decision 12).
+    change: z.object({ set: z.boolean() }).strict(),
+  },
+  coordinates: {
+    read: valueField(coordinates),
+    value: coordinates,
+    change: plainChange(coordinates),
+  },
   readonlyList: { read: valueField(z.array(z.string())), value: z.never(), change: undefined },
   serviceTiles: {
     read: valueField(z.array(serviceTile)),
@@ -121,71 +160,19 @@ export const kinds = {
     // Size and texts are checked against the loaded list and answered with `invalid`.
     change: plainChange(z.array(newsSectionEditSchema).max(1000)),
   },
+  introSlides: {
+    read: valueField(z.array(introSlideSchema)),
+    value: z.never(),
+    // Slides are checked against the loaded list and answered with `invalid`; never removed.
+    change: z.object({ set: z.array(introSlideEditSchema).max(1000) }).strict(),
+  },
 } as const;
 export type ServiceTileProjection = z.infer<typeof serviceTile>;
 export type ServiceTileEdit = z.infer<typeof serviceTileEdit>;
 export type AppConfigurationFieldKind = keyof typeof kinds;
 
-const asciiLabel = /^[\x21-\x7e]*$/u;
-/** Letters, digits and hyphens; an empty label is the trailing dot; `[…]` is an IPv6 address. */
-const hostnameLabel = /^(?:[a-z0-9-]*|\[[0-9a-f:.]+\])$/u;
-/** A label with umlauts: no ASCII beyond letters, digits and hyphens, and no look-alike forms. */
-const unicodeLabel = (label: string) =>
-  label === label.normalize('NFKC') && /^(?:[a-z0-9-]|\P{ASCII})*$/u.test(label);
+export { hasExactHost, httpsUrl } from './app-configuration-url.js';
 
-/**
- * The host as typed is the host the URL parser reads (weather, decision 30; events, decision 27).
- * The parser silently drops extra slashes, empty credentials (`https://@host`), invisible
- * characters (soft hyphen, zero-width space), folds full-width letters, decodes `%` and reads
- * `0x7f.1` as `127.0.0.1`. ASCII labels must match exactly and hold only letters, digits and
- * hyphens; a label with umlauts must become an `xn--` label and must not change under NFKC, so
- * `münchen.de` stays allowed and look-alikes such as a full-width `ｍ` are refused (events,
- * decision 41). Only the host counts: a port, also a redundant `:443`, is harmless and stays as
- * typed (events, decision 37).
- */
-export const hasExactHost = (value: string) => {
-  const authority = value.slice('https://'.length).split(/[/?#]/u, 1)[0] ?? '';
-  if (!authority || /[@%]/u.test(authority) || /\p{Cf}/u.test(authority)) return false;
-  let hostname: string;
-  try {
-    hostname = new URL(value).hostname;
-  } catch {
-    return false;
-  }
-  const typed = authority
-    .replace(/:[^:\]]*$/u, '')
-    .toLowerCase()
-    .split('.');
-  const parsed = hostname.split('.');
-  return (
-    typed.length === parsed.length &&
-    typed.every((label, index) =>
-      asciiLabel.test(label)
-        ? hostnameLabel.test(label) && label === parsed[index]
-        : unicodeLabel(label) && parsed[index]?.startsWith('xn--')
-    )
-  );
-};
-
-// The text is stored as typed, but checked through the URL parser, which drops tabs and line
-// breaks, encodes spaces, turns backslashes into slashes and accepts `https:host`. Such input is
-// refused, so the stored address is the one that was checked (weather, decision 30).
-export const httpsUrl = z
-  .string()
-  .trim()
-  .max(2048)
-  .regex(/^https:\/\//i)
-  // eslint-disable-next-line no-control-regex
-  .refine((value) => !/[\s\u0000-\u001f\u007f\\]/u.test(value))
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === 'https:' && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  })
-  .refine(hasExactHost);
 // The app sends the key as raw Authorization header: visible ASCII only, spaces only inside
 // (weather, decision 28).
 export const secretValue = z
@@ -195,6 +182,15 @@ export const secretValue = z
   .regex(/^[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?$/);
 /** Text stored trimmed, with at least one character. */
 export const trimmedText = (max: number) => z.string().trim().min(1).max(max);
+/** A coordinate between the bounds; the app treats 0 as missing (`positionHelper.ts`). */
+const coordinate = (bound: number) =>
+  z
+    .number()
+    .min(-bound)
+    .max(bound)
+    .refine((value) => value !== 0);
+/** Latitude and longitude of a place, both set and neither 0 (general, decision 5). */
+export const coordinatePair = z.object({ lat: coordinate(90), lng: coordinate(180) }).strict();
 /** A whole number within the bounds. */
 export const countBetween = (min: number, max: number) => z.number().int().min(min).max(max);
 /** Plain text of at most 1000 characters with at least one non-blank line (events, decision 5). */
@@ -228,6 +224,11 @@ export type Entry<K extends AppConfigurationFieldKind> = {
   nullAsMissing?: true;
   /** Fields decided together in a conflict (contract, decision 10); `<plugin>.<name>`. */
   group?: string;
+  /**
+   * Path of the object switch the field lives in (contract, decision 12). The field is only
+   * written while that path holds an object; the reconciliation never creates it on the side.
+   */
+  switchPath?: readonly string[];
 };
 export const entry = <K extends AppConfigurationFieldKind>(value: Entry<K>) => value;
 

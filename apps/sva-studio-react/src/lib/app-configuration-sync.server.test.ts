@@ -6,10 +6,13 @@ import {
   changeAppConfigurationVariant as changeVariantAction,
   readAppConfiguration as readAction,
   saveAppConfiguration as saveAction,
+  saveAppConfigurationPage as savePageAction,
+  readAppConfigurationHtmlPages as htmlPagesAction,
 } from './app-configuration-sync-api';
 import {
   changeAppConfigurationVariant,
   saveAppConfiguration,
+  saveAppConfigurationPage,
 } from './app-configuration-sync.server';
 
 const state = vi.hoisted(() => ({
@@ -21,6 +24,8 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   read: vi.fn(),
   save: vi.fn(),
+  savePage: vi.fn(),
+  staticPages: vi.fn(),
   changeVariant: vi.fn(),
   lock: vi.fn(),
 }));
@@ -54,12 +59,14 @@ vi.mock('@sva/sva-mainserver/server', () => ({
   listSvaMainserverAppConfiguration: state.list,
   getSvaMainserverAppConfiguration: state.read,
   saveSvaMainserverAppConfiguration: state.save,
+  saveSvaMainserverAppConfigurationPage: state.savePage,
+  listSvaMainserverStaticPages: state.staticPages,
   changeSvaMainserverAppConfigurationVariant: state.changeVariant,
 }));
 const command: AppConfigurationSave = {
   id: '42',
   baselineRevision: 'r1',
-  baseline: { alternativeLocation: { state: 'missing' }, tileTitleLines: { state: 'missing' } },
+  baseline: { tileTitleLines: { state: 'missing' } },
   changes: { tileTitleLines: { set: 4 } },
 };
 const access = { allFiles: true, documents: ['globalSettings'] };
@@ -248,10 +255,8 @@ describe('App configuration field scopes', () => {
       ok: true,
       data: {
         ...document,
-        fields: {
-          alternativeLocation: { state: 'missing' },
-          tileTitleLines: document.fields.tileTitleLines,
-        },
+        // „Alternative Standortwahl“ belongs to Allgemein (contract, decision 1).
+        fields: { tileTitleLines: document.fields.tileTitleLines },
       },
     });
     expect(await saveAppConfiguration(request, weatherCommand)).toEqual(
@@ -697,5 +702,130 @@ describe('News field scopes (news, task 0.10)', () => {
     grant(right('weather', 'read'), right('news', 'read'), right('news', 'update'));
     expect(await saveAppConfiguration(request, newsCommand)).toEqual(rejected('pluginInactive'));
     expect(state.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('Allgemein: page save over two documents (general, task 2.5)', () => {
+  const right = (plugin: string, operation: string) => ({
+    action: `${plugin}.appConfiguration.${operation}`,
+    resourceType: `${plugin}.appConfiguration`,
+    accessScope: 'all',
+  });
+  const grant = (...permissions: { action: string }[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions });
+  const page = {
+    leadId: '1',
+    saves: [
+      {
+        id: '1',
+        baselineRevision: 'g1',
+        baseline: { onboarding: { state: 'missing' } },
+        changes: { onboarding: { set: true } },
+      },
+      {
+        id: '2',
+        baselineRevision: 'i1',
+        baseline: { introSlides: { state: 'value', value: [] } },
+        changes: { introSlides: { set: [] } },
+      },
+    ],
+  } as unknown as Parameters<typeof saveAppConfigurationPage>[1];
+  // Every save is named; the refused one first, the others unprocessed (contract, decision 11).
+  const rejectedPage = (reason: string, ids = ['1', '2']) => ({
+    ok: true,
+    data: {
+      documents: ids.map((id, index) => ({
+        id,
+        result: index === 0 ? { status: 'rejected', reason } : { status: 'unprocessed' },
+      })),
+    },
+  });
+
+  it('saves both documents with the Allgemein rights and passes their document types', async () => {
+    grant(right('app-general', 'read'), right('app-general', 'update'));
+    state.savePage.mockResolvedValue({
+      documents: [
+        { id: '1', result: { status: 'saved', document: { id: '1', fields: { onboarding: { state: 'value', value: true }, tileTitleLines: { state: 'missing' } } } } },
+        { id: '2', result: { status: 'unprocessed' } },
+      ],
+    });
+    expect(await savePageAction({ data: page })).toEqual({
+      ok: true,
+      data: {
+        documents: [
+          { id: '1', result: { status: 'saved', document: { id: '1', fields: { onboarding: { state: 'value', value: true } } } } },
+          { id: '2', result: { status: 'unprocessed' } },
+        ],
+      },
+    });
+    expect(state.savePage).toHaveBeenCalledWith(
+      { instanceId: 'sandbox', keycloakSubject: 'editor', activeOrganizationId: 'org' },
+      page,
+      { allFiles: false, documents: ['globalSettings', 'appIntroSlides'] }
+    );
+  });
+
+  it('refuses the read right alone, workspace rights and other module rights', async () => {
+    for (const permissions of [
+      [right('app-general', 'read')],
+      [permission('read'), permission('update')],
+      [right('weather', 'read'), right('weather', 'update')],
+    ]) {
+      grant(...permissions);
+      expect(await saveAppConfigurationPage(request, page)).toEqual(rejectedPage('forbiddenField'));
+    }
+    expect(state.savePage).not.toHaveBeenCalled();
+  });
+
+  it('refuses a request with a field of another plugin as a whole', async () => {
+    grant(right('app-general', 'read'), right('app-general', 'update'));
+    const mixed = {
+      ...page,
+      saves: [{ ...page.saves[0], changes: { onboarding: { set: true }, tileTitleLines: { set: 3 } } }],
+    } as typeof page;
+    expect(await saveAppConfigurationPage(request, mixed)).toEqual(
+      rejectedPage('forbiddenField', ['1'])
+    );
+    expect(state.savePage).not.toHaveBeenCalled();
+  });
+
+  it('refuses the Allgemein fields while the plugin is inactive', async () => {
+    state.plugin.mockImplementation(async (_instance: string, plugin: string) => ({
+      allowed: plugin !== 'app-general',
+    }));
+    grant(permission('read'), right('app-general', 'read'), right('app-general', 'update'));
+    expect(await saveAppConfigurationPage(request, page)).toEqual(rejectedPage('pluginInactive'));
+    expect(state.savePage).not.toHaveBeenCalled();
+  });
+});
+
+describe('Allgemein: names of the HTML pages for the privacy file (general, decision 12)', () => {
+  const right = (action: string) => ({ action, resourceType: action, accessScope: 'all' });
+  const grant = (...actions: string[]) =>
+    state.permissions.mockResolvedValue({ ok: true, permissions: actions.map(right) });
+
+  it('lists each name once, sorted, without IDs or contents, for the Allgemein read right', async () => {
+    grant('app-general.appConfiguration.read');
+    state.staticPages.mockResolvedValue([
+      { id: '9', name: 'impressum', version: null, updatedAt: null, createdAt: null },
+      { id: '3', name: 'datenschutz', version: '5.0.0', updatedAt: null, createdAt: null },
+      { id: '4', name: 'datenschutz', version: null, updatedAt: null, createdAt: null },
+    ]);
+    expect(await htmlPagesAction({ data: {} })).toEqual({
+      ok: true,
+      data: ['datenschutz', 'impressum'],
+    });
+  });
+
+  it('refuses callers without the Allgemein read right, also with static page or workspace rights', async () => {
+    for (const actions of [
+      ['static-pages.read'],
+      ['application-workspace.settings.read'],
+      ['weather.appConfiguration.read'],
+    ]) {
+      grant(...actions);
+      expect(await htmlPagesAction({ data: {} })).toEqual({ ok: false, error: 'denied' });
+    }
+    expect(state.staticPages).not.toHaveBeenCalled();
   });
 });

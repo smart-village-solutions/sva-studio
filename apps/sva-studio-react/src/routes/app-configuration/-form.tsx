@@ -12,11 +12,12 @@ import { t } from '../../i18n';
 import { failureText } from './-module-save';
 
 const text = (key: string) => t(`interfaces.appConfiguration.${key}`);
-// The page edits the shared settings of `application-workspace` only.
-type Field = Extract<AppConfigurationWritableField, 'alternativeLocation' | 'tileTitleLines'>;
+// The page edits the shared settings of `application-workspace` only. „Alternative
+// Standortwahl“ moved to Allgemein (#2181; contract, decision 1).
+type Field = Extract<AppConfigurationWritableField, 'tileTitleLines'>;
 type Review = { document: AppConfigurationDocument; conflicts: AppConfigurationWritableField[] };
-const fields: Field[] = ['alternativeLocation', 'tileTitleLines'];
-const label = (field: Field) => text(field === 'tileTitleLines' ? 'lines' : field);
+const fields: Field[] = ['tileTitleLines'];
+const label = (_field: Field) => text('lines');
 const display = (field: AppConfigurationFields[Field] | undefined) =>
   field?.state === 'value'
     ? typeof field.value === 'boolean'
@@ -25,7 +26,6 @@ const display = (field: AppConfigurationFields[Field] | undefined) =>
     : text(field?.state ?? 'missing');
 
 const initialValues = (f: AppConfigurationFields | null) => ({
-  location: f?.alternativeLocation?.state === 'value' ? String(f.alternativeLocation.value) : '',
   lines: f?.tileTitleLines?.state === 'value' ? String(f.tileTitleLines.value) : '',
 });
 
@@ -33,12 +33,6 @@ const changedValues = (
   draft: ReturnType<typeof initialValues>,
   initial: ReturnType<typeof initialValues>
 ): AppConfigurationSave['changes'] => ({
-  ...(draft.location !== initial.location
-    ? {
-        alternativeLocation:
-          draft.location === '' ? { remove: true } : { set: draft.location === 'true' },
-      }
-    : {}),
   ...(draft.lines !== initial.lines
     ? { tileTitleLines: draft.lines === '' ? { remove: true } : { set: Number(draft.lines) } }
     : {}),
@@ -75,7 +69,7 @@ export function ConfigurationForm({
   // The server's save rule marked the line count; cleared by the next edit.
   const [linesRejected, setLinesRejected] = React.useState(false);
   const initial = initialValues(baseline.fields);
-  const dirty = draft.location !== initial.location || draft.lines !== initial.lines;
+  const dirty = draft.lines !== initial.lines;
   React.useLayoutEffect(() => reportDirty(dirty), [dirty, reportDirty]);
   const discard = () => {
     setDraft(initial);
@@ -194,26 +188,6 @@ function ConfigurationFieldInputs({
 }) {
   return (
     <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2">
-      <label className="space-y-1">
-        <span>
-          {text('general')} · {label('alternativeLocation')}
-        </span>
-        <Select
-          value={draft.location}
-          disabled={baseline.fields?.alternativeLocation?.state === 'unsupported'}
-          onChange={(event) => change({ ...draft, location: event.target.value })}
-        >
-          <option value="">
-            {display(
-              baseline.fields?.alternativeLocation?.state === 'unsupported'
-                ? baseline.fields.alternativeLocation
-                : undefined
-            )}
-          </option>
-          <option value="true">{text('yes')}</option>
-          <option value="false">{text('no')}</option>
-        </Select>
-      </label>
       <label className="space-y-1">
         <span>
           {text('design')} · {label('tileTitleLines')}

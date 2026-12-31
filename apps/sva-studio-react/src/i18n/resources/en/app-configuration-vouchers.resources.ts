@@ -22,11 +22,6 @@ export const appConfigurationVouchersENResources = {
     text: 'In the app it leads to “{{target}}”. The Studio only shows such tiles. They stay unchanged when saving.',
     routes: { Map: 'Map' },
   },
-  image: {
-    change: 'Change image',
-    choose: 'Choose image',
-    none: 'No image selected',
-  },
   fields: {
     tile: {
       label: 'Tile image',

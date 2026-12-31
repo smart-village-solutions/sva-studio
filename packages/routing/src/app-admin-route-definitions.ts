@@ -36,6 +36,14 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     documentation: page('mobile-app.configuration', 'overview'),
   },
   {
+    binding: 'appGeneral',
+    path: uiRoutePaths.appGeneral,
+    guard: 'account',
+    requiredModuleIds: ['app', 'app-general'],
+    requiredPermissions: ['app-general.appConfiguration.read'],
+    documentation: page('mobile-app.general', 'detail'),
+  },
+  {
     binding: 'appModules',
     path: uiRoutePaths.appModules,
     guard: 'account',

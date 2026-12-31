@@ -71,6 +71,7 @@ export function SwitchRow({
   stored,
   editable,
   difference,
+  error,
   onChange,
 }: {
   label: string;
@@ -81,6 +82,8 @@ export function SwitchRow({
   stored: Stored;
   editable: boolean;
   difference?: React.ReactNode;
+  /** A refusal of the server for this switch, e.g. of a combination rule (review #2602). */
+  error?: string;
   onChange: (value: boolean) => void;
 }) {
   const id = React.useId();
@@ -91,7 +94,8 @@ export function SwitchRow({
         id={`${id}-switch`}
         checked={value ?? fallback}
         disabled={!editable}
-        aria-describedby={`${id}-help`}
+        aria-describedby={error ? `${id}-help ${id}-error` : `${id}-help`}
+        aria-invalid={error ? true : undefined}
         onCheckedChange={onChange}
       />
       <div className="min-w-0 flex-1 space-y-1 pt-2.5">
@@ -108,6 +112,11 @@ export function SwitchRow({
         <p id={`${id}-help`} className="text-sm text-muted-foreground">
           {unsupported ? text('unsupportedHelp') : help}
         </p>
+        {error && (
+          <p id={`${id}-error`} className={noteClass.error}>
+            {error}
+          </p>
+        )}
         {difference}
       </div>
     </div>

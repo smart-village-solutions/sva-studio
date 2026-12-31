@@ -2469,14 +2469,15 @@ describe('media http handlers', () => {
   });
 
   describe('image variant delivery', () => {
+    const assetId = 'ab012345-6789-4abc-8123-456789abcdef';
     const setup = (visibility = 'protected', generationStatus = 'ready') => {
       const service = createService(visibility);
       const variants = ['thumbnail', 'teaser', 'hero'].map((variantKey) => ({
         id: variantKey,
-        assetId: 'asset-1',
+        assetId,
         variantKey,
         generationStatus,
-        storageKey: `${visibility === 'protected' ? '.protected/' : ''}tenant-a/variants/asset-1/claim/${variantKey}.webp`,
+        storageKey: `${visibility === 'protected' ? '.protected/' : ''}tenant-a/variants/${assetId}/claim/${variantKey}.webp`,
       }));
       service.listVariantsByAssetId.mockResolvedValue(variants);
       const statObject = vi.fn(async () => ({ byteSize: 123 }));
@@ -2493,9 +2494,9 @@ describe('media http handlers', () => {
         now: () => '2026-04-29T19:00:00.000Z',
         emitAuditEvent,
       });
-      const deliver = (query: string) =>
+      const deliver = (query: string, id = assetId) =>
         handlers.getMediaDelivery(
-          new Request('http://localhost/api/v1/iam/media/asset-1/delivery?' + query),
+          new Request(`http://localhost/api/v1/iam/media/${id}/delivery?${query}`),
           createContext()
         );
       return { service, statObject, resolveDelivery, authorizeAction, deliver };
@@ -2509,15 +2510,24 @@ describe('media http handlers', () => {
       const { service, statObject, resolveDelivery, authorizeAction, deliver } = setup(visibility);
       expect((await deliver('variant=' + key)).status).toBe(200);
       expect(authorizeAction).toHaveBeenCalledWith(expect.objectContaining({ action }));
-      expect(service.listVariantsByAssetId).toHaveBeenCalledWith('tenant-a', 'asset-1');
-      const storageKey = `${visibility === 'protected' ? '.protected/' : ''}tenant-a/variants/asset-1/claim/${key}.webp`;
+      expect(service.listVariantsByAssetId).toHaveBeenCalledWith('tenant-a', assetId);
+      const storageKey = `${visibility === 'protected' ? '.protected/' : ''}tenant-a/variants/${assetId}/claim/${key}.webp`;
       expect(statObject).toHaveBeenCalledWith({ instanceId: 'tenant-a', storageKey });
       expect(resolveDelivery).toHaveBeenCalledWith({
         instanceId: 'tenant-a',
-        assetId: 'asset-1',
+        assetId,
         visibility,
         storageKey,
       });
+    });
+
+    it('resolves a ready variant for an uppercase UUID using the stored asset ID', async () => {
+      const { deliver, service } = setup();
+      const stored = await service.getAssetById('tenant-a', assetId);
+      service.getAssetById.mockResolvedValueOnce(stored);
+      const response = await deliver('variant=hero', assetId.toUpperCase());
+      expect(response.status).toBe(200);
+      expect(service.listVariantsByAssetId).toHaveBeenCalledWith('tenant-a', assetId);
     });
 
     it.each(['variant=', 'variant=unknown', 'variant=hero&variant=teaser'])(

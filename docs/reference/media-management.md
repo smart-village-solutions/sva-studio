@@ -74,6 +74,12 @@ Der SDK-HTTP-Client und der direkte Storage-Transfer rufen die übergebene `fetc
 
 Das Abbrechen provisorischer Uploads zieht nur zuvor gebuchte Bytes und Asset-Zahlen vom Kontingent ab. Ausstehende, fehlgeschlagene und blockierte Uploads waren nicht gebucht und vermindern deshalb auch beim wiederholten Bereinigen keinen vorhandenen Verbrauch.
 
+## Bildvarianten abrufen
+
+[GET /api/v1/iam/media/{assetId}/delivery](../../packages/auth-runtime/src/iam-media/asset-read-handlers.ts) prüft Rechte und Freigabe des Originals. Ohne Parameter liefert der Endpunkt die URL des Originals. Mit `?variant=thumbnail`, `?variant=teaser` oder `?variant=hero` liefert er die URL der gespeicherten Variante desselben Mediums ohne Neuberechnung. Bei öffentlicher Basisadresse und öffentlichem Objekt ist die URL öffentlich. Andernfalls ist sie signiert und zeitlich befristet. Für dauerhafte Inhaltsverweise keine temporäre Vorschau verwenden.
+
+Leere, unbekannte oder mehrfach angegebene Varianten führen zu HTTP 400. Fehlt die Variante, ist sie noch nicht fertig oder fehlt das Speicherobjekt, antwortet der Endpunkt mit HTTP 404 (`media_variant_unavailable`). Es gibt keinen Rückfall auf das Original.
+
 ## Medienauswahl in Inhaltsplugins
 
 News, Events, POI, Generic Items, Projects, Cockpit Cards, Stellenanzeigen, Baustellen und Gutscheine verwenden denselben Medienblock und Auswahldialog für Bibliothek, Upload und manuelle Bildadressen. Verfügbare Aktionen richten sich nach Inhalts- und Medienrechten; die unterstützten Metadaten bleiben fachmodulspezifisch. Abfall-Branding verwendet den Dialog für ein einzelnes Einstellungsbild.

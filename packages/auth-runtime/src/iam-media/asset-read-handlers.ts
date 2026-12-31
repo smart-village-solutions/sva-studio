@@ -1,3 +1,5 @@
+import { defaultMediaPresets } from '@sva/media';
+import { MediaStorageObjectNotFoundError, MediaStorageUnavailableError } from './storage-port.js';
 import { asApiItem, createApiError } from '../shared/request-helpers.js';
 import { jsonResponse } from '../db.js';
 import type { AuthenticatedRequestContext } from '../middleware.js';
@@ -204,6 +206,35 @@ const rejectMediaDelivery = async (input: {
       );
 };
 
+const resolveVariantKey = async (
+  deps: MediaHttpHandlerDeps,
+  storage: MediaHttpHandlerDeps['storagePort'],
+  instanceId: string,
+  assetId: string,
+  selection: string[]
+): Promise<string | Response> => {
+  const [key] = selection;
+  if (selection.length !== 1 || !defaultMediaPresets.some((preset) => preset.key === key)) {
+    return createApiError(400, 'invalid_request', 'Ungültige Bildvariante.', getRequestId());
+  }
+  const variants = await deps.withMediaService(instanceId, (service) =>
+    service.listVariantsByAssetId(instanceId, assetId)
+  );
+  const variant = variants.find((item) => item.assetId === assetId && item.variantKey === key);
+  if (variant?.generationStatus === 'ready') {
+    try {
+      await storage.statObject({ instanceId, storageKey: variant.storageKey });
+      return variant.storageKey;
+    } catch (error) {
+      if (!(error instanceof MediaStorageObjectNotFoundError))
+        throw new MediaStorageUnavailableError();
+    }
+  }
+  return createApiError(404, 'not_found', 'Bildvariante nicht verfügbar.', getRequestId(), {
+    reason: 'media_variant_unavailable',
+  });
+};
+
 export const getMediaDelivery = async (
   deps: MediaHttpHandlerDeps,
   request: Request,
@@ -268,10 +299,15 @@ export const getMediaDelivery = async (
         );
       }
 
+      const selection = new URL(request.url).searchParams.getAll('variant');
+      const storageKey = selection.length
+        ? await resolveVariantKey(deps, storagePort, instanceId, assetId, selection)
+        : asset.storageKey;
+      if (storageKey instanceof Response) return storageKey;
       const delivery = await storagePort.resolveDelivery({
         instanceId,
         assetId,
-        storageKey: asset.storageKey,
+        storageKey,
         visibility,
       });
 

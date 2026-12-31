@@ -97,15 +97,7 @@ export function seriesDays(
   weekdays: readonly string[]
 ) {
   const step = Number(interval);
-  if (
-    !fromDateOnlyInputValue(start) ||
-    !fromDateOnlyInputValue(end) ||
-    !Number.isInteger(step) ||
-    step < 1 ||
-    step > 3660 ||
-    !['0', '1', '2', '3'].includes(type)
-  )
-    return [];
+  if (!validSeriesRange(start, end, type, step)) return [];
   const cursor = new Date(start);
   const span = (Date.parse(end) - cursor.getTime()) / 86400000;
   if (span < 0 || span > 3660) return [];
@@ -128,4 +120,15 @@ export function seriesDays(
     }
   }
   return result;
+}
+
+function validSeriesRange(start: string, end: string, type: string, step: number) {
+  return !(
+    !fromDateOnlyInputValue(start) ||
+    !fromDateOnlyInputValue(end) ||
+    !Number.isInteger(step) ||
+    step < 1 ||
+    step > 3660 ||
+    !['0', '1', '2', '3'].includes(type)
+  );
 }

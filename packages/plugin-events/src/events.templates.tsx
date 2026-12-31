@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createMainserverJsonRequestHeaders, requestMainserverJson } from '@sva/plugin-sdk';
+import { writeEventTemplate, readEventTemplates } from './events.api.js';
 import {
   Button,
   Input,
@@ -56,7 +56,6 @@ export function templateDraft(
 }
 type Template = { id: string; name: string; draft: ReturnType<typeof templateDraft> };
 type Library = { organizationId: string; data: readonly Template[] };
-const url = '/api/v1/mainserver/events/templates';
 
 export function applyTemplate(template: Template['draft']) {
   const values = createDefaultEventsDetailFormValues();
@@ -80,13 +79,13 @@ export function applyTemplate(template: Template['draft']) {
   };
 }
 
-export function EventTemplates({
-  methods,
-  media,
-  mode,
-  pt,
-  accessCapabilities,
-}: EventsDetailPageViewProps) {
+function templateError(error: unknown) {
+  return error instanceof Error && 'code' in error && error.code === 'duplicate_name'
+    ? 'templates.duplicate'
+    : 'templates.error';
+}
+
+function useEventTemplates({ methods, media, pt }: EventsDetailPageViewProps) {
   const [library, setLibrary] = useState<Library>();
   const [selected, setSelected] = useState('');
   const [name, setName] = useState('');
@@ -112,51 +111,49 @@ export function EventTemplates({
     setMessage('');
     try {
       if (method !== 'GET') {
-        const body = {
+        const { data } = await writeEventTemplate(method, {
           organizationId: library?.organizationId,
-          ...(method === 'POST' ? {} : { id: selected }),
-          ...(method === 'DELETE'
-            ? {}
-            : { name: name.trim(), draft: templateDraft(methods.getValues(), media.mediaUsages) }),
-        };
-        const { data } = await requestMainserverJson<{ data: { id: string } }>({
-          url,
-          init: {
-            method,
-            headers: createMainserverJsonRequestHeaders(),
-            body: JSON.stringify(body),
-          },
+          id: method === 'POST' ? undefined : selected,
+          name: name.trim(),
+          draft:
+            method === 'DELETE' ? undefined : templateDraft(methods.getValues(), media.mediaUsages),
         });
         setSelected(method === 'DELETE' ? '' : data.id);
         if (method === 'DELETE') setName('');
         setMessage(pt(method === 'DELETE' ? 'templates.deleted' : 'templates.saved'));
       }
-      setLibrary(await requestMainserverJson<Library>({ url }));
+      setLibrary(await readEventTemplates<Template>());
     } catch (error) {
-      setMessage(
-        pt(
-          error instanceof Error && 'code' in error && error.code === 'duplicate_name'
-            ? 'templates.duplicate'
-            : 'templates.error'
-        )
-      );
+      setMessage(pt(templateError(error)));
     } finally {
       setBusy(false);
     }
   }
-  function applySelectedDraft() {
-    if (!template) return;
-    if (
-      (methods.formState.isDirty || media.mediaUsages.length) &&
-      !window.confirm(pt('templates.confirmApply'))
-    )
-      return;
-    const { values, usages } = applyTemplate(template.draft);
-    methods.reset(values, { keepDefaultValues: true });
-    media.setMediaUsages(usages);
-    media.setRequiresReferenceSync(usages.some((item) => item.assetId));
-    setMessage(pt('templates.applied'));
-  }
+  return { library, template, selected, name, setName, busy, message, setMessage, choose, run };
+}
+
+function applySelectedDraft(
+  { methods, media, pt }: EventsDetailPageViewProps,
+  template: Template,
+  setMessage: (text: string) => void
+) {
+  if (
+    (methods.formState.isDirty || media.mediaUsages.length) &&
+    !window.confirm(pt('templates.confirmApply'))
+  )
+    return;
+  const { values, usages } = applyTemplate(template.draft);
+  methods.reset(values, { keepDefaultValues: true });
+  media.setMediaUsages(usages);
+  media.setRequiresReferenceSync(usages.some((item) => item.assetId));
+  setMessage(pt('templates.applied'));
+}
+
+export function EventTemplates(props: EventsDetailPageViewProps) {
+  const { mode, pt, accessCapabilities } = props;
+  const { library, template, selected, name, setName, busy, message, setMessage, choose, run } =
+    useEventTemplates(props);
+  const actionProps = { type: 'button', variant: 'secondary', disabled: !name.trim() } as const;
   return (
     <details
       className="mb-4"
@@ -183,7 +180,11 @@ export function EventTemplates({
               </Select>
             </StudioField>
             {template && mode === 'create' && (
-              <Button type="button" variant="secondary" onClick={applySelectedDraft}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => applySelectedDraft(props, template, setMessage)}
+              >
                 {pt('templates.apply')}
               </Button>
             )}
@@ -196,19 +197,12 @@ export function EventTemplates({
               />
             </StudioField>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                disabled={!name.trim()}
-                variant="secondary"
-                onClick={() => void run('POST')}
-              >
+              <Button {...actionProps} onClick={() => void run('POST')}>
                 {pt('templates.save')}
               </Button>
               {template && accessCapabilities.canUpdate && (
                 <Button
-                  type="button"
-                  disabled={!name.trim()}
-                  variant="secondary"
+                  {...actionProps}
                   onClick={() => {
                     if (window.confirm(pt('templates.confirmUpdate'))) void run('PATCH');
                   }}

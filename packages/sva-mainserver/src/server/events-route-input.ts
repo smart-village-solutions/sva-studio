@@ -274,9 +274,7 @@ export const parseEventInput = async (
   request: Request
 ): Promise<Readonly<{ event: SvaMainserverEventInput; visible?: boolean }> | Response> => {
   const body = await parseJsonObjectBody(request, 'Event-Daten müssen als Objekt gesendet werden.');
-  if (isResponse(body)) {
-    return body;
-  }
+  if (isResponse(body)) return body;
 
   const title = readString(body.title);
   if (!title) {
@@ -284,19 +282,13 @@ export const parseEventInput = async (
   }
 
   const relations = parseEventRelations(body);
-  if (isResponse(relations)) {
-    return relations;
-  }
+  if (isResponse(relations)) return relations;
 
   const dates = parseEventDates(body.dates);
-  if (isResponse(dates)) {
-    return dates;
-  }
+  if (isResponse(dates)) return dates;
 
   const participation = parseEventParticipation(body);
-  if (isResponse(participation)) {
-    return participation;
-  }
+  if (isResponse(participation)) return participation;
 
   const exceptions = z
     .array(z.string().date())

@@ -62,23 +62,7 @@ export const hasInvalidFormGeoLocation = (value?: {
 
 export const validateEventForm = (input: EventFormInput): readonly string[] => {
   const errors: string[] = [];
-  if (input.recurring === 'true' || input.recurring === true) {
-    const date = input.dates?.[0];
-    const days = seriesDays(
-      date?.dateStart ?? '',
-      date?.dateEnd ?? '',
-      String(input.recurringType),
-      String(input.recurringInterval),
-      input.recurringWeekdays?.map(String) ?? []
-    );
-    if (
-      input.dates?.length !== 1 ||
-      !days.length ||
-      input.recurringExceptions?.some((day) => !days.includes(day))
-    )
-      errors.push('series');
-  }
-
+  if (invalidSeries(input)) errors.push('series');
   if (input.title.trim().length === 0) {
     errors.push('title');
   }
@@ -155,3 +139,24 @@ export const validateEventForm = (input: EventFormInput): readonly string[] => {
 
   return errors;
 };
+
+function invalidSeries(input: EventFormInput) {
+  if (input.recurring === 'true' || input.recurring === true) {
+    const date = input.dates?.[0];
+    const days = seriesDays(
+      date?.dateStart ?? '',
+      date?.dateEnd ?? '',
+      String(input.recurringType),
+      String(input.recurringInterval),
+      input.recurringWeekdays?.map(String) ?? []
+    );
+    if (
+      input.dates?.length !== 1 ||
+      !days.length ||
+      input.recurringExceptions?.some((day) => !days.includes(day))
+    )
+      return true;
+  }
+
+  return false;
+}

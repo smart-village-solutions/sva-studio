@@ -9,7 +9,7 @@ import {
   StudioField,
 } from '@sva/studio-ui-react';
 
-import { seriesDays, formatDateOnlyForEditor } from './events.date-only.js';
+import { EventExceptions } from './events.detail-date-input.js';
 import { normalizeWeekdayOffsets } from './events.detail-form-input-serializers.js';
 import type { EventsDetailFormValues } from './events.detail-form.js';
 import type { EventCategoryOption, EventContentItem } from './events.types.js';
@@ -17,43 +17,6 @@ import { StudioDetailCard } from '@sva/studio-ui-react';
 
 const formatMetaDate = (value?: string) =>
   value ? (formatDateTimeInEditorTimeZone(value) ?? value) : '--.--.-- --:--';
-
-function EventExceptions({ pt }: { pt: (key: string) => string }) {
-  const { control, setValue } = useFormContext<EventsDetailFormValues>();
-  const basis = useWatch({ control, name: 'basis' });
-  const dates = useWatch({ control, name: 'content.dates' });
-  const days = seriesDays(
-    dates?.[0]?.dateStart ?? '',
-    dates?.[0]?.dateEnd ?? '',
-    basis.recurringType,
-    basis.recurringInterval,
-    basis.recurringWeekdays
-  );
-  const excluded = basis.recurringExceptions ?? [];
-  return (
-    <StudioField id="event-exceptions" label={pt('fields.exceptions')}>
-      <SearchableMultiSelect
-        id="event-exceptions"
-        options={days.map((day) => ({ value: day, label: formatDateOnlyForEditor(day) ?? day }))}
-        emptyText={pt('fields.noDates')}
-        helpText={pt('fields.exceptionHint')}
-        placeholder={pt('fields.selectDates')}
-        searchLabel={pt('fields.selectDates')}
-        unavailableText={pt('fields.noDates')}
-        loadingText={pt('fields.selectDates')}
-        removeLabel={(name) => pt('actions.removeException').replace('{{name}}', name)}
-        value={[...excluded]}
-        onValueChange={(value) => {
-          setValue('basis.recurring', 'true', { shouldDirty: true });
-          setValue('basis.recurringExceptions', value, { shouldDirty: true });
-        }}
-      />
-      {(dates?.length !== 1 || !days.length || excluded.some((day) => !days.includes(day))) && (
-        <p role="status">{pt('fields.seriesInvalid')}</p>
-      )}
-    </StudioField>
-  );
-}
 
 export function EventsDetailBasisTab({
   availableCategories,
@@ -87,42 +50,18 @@ export function EventsDetailBasisTab({
   ];
   // Values are Mainserver weekday offsets from Monday.
   const recurringWeekdayOptions = [
-    {
-      value: '0',
-      label: pt('fields.recurringWeekdayOptions.monday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.monday'),
-    },
-    {
-      value: '1',
-      label: pt('fields.recurringWeekdayOptions.tuesday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.tuesday'),
-    },
-    {
-      value: '2',
-      label: pt('fields.recurringWeekdayOptions.wednesday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.wednesday'),
-    },
-    {
-      value: '3',
-      label: pt('fields.recurringWeekdayOptions.thursday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.thursday'),
-    },
-    {
-      value: '4',
-      label: pt('fields.recurringWeekdayOptions.friday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.friday'),
-    },
-    {
-      value: '5',
-      label: pt('fields.recurringWeekdayOptions.saturday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.saturday'),
-    },
-    {
-      value: '6',
-      label: pt('fields.recurringWeekdayOptions.sunday'),
-      shortLabel: pt('fields.recurringWeekdayShortOptions.sunday'),
-    },
-  ];
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ].map((day, index) => ({
+    value: String(index),
+    label: pt(`fields.recurringWeekdayOptions.${day}`),
+    shortLabel: pt(`fields.recurringWeekdayShortOptions.${day}`),
+  }));
 
   if (section === 'title')
     return (

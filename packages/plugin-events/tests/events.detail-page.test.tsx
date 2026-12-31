@@ -28,6 +28,8 @@ import {
   getEventDetail,
   listEventCategories,
   listPoiForEventSelection,
+  readEventTemplates,
+  writeEventTemplate,
   updateEvent,
 } from '../src/events.api.js';
 
@@ -54,6 +56,8 @@ const openEventExtras = () => {
   });
 };
 vi.mock('../src/events.api.js', () => ({
+  readEventTemplates: vi.fn(async () => ({ organizationId: 'org', data: [] })),
+  writeEventTemplate: vi.fn(),
   createEvent: vi.fn(),
   deleteEvent: vi.fn(),
   EventsApiError: class EventsApiError extends Error {
@@ -235,6 +239,11 @@ describe('EventsDetailPage', () => {
         'events.fields.repeat': 'Wiederholung',
         'events.fields.visible': 'Sichtbar',
         'events.fields.externalId': 'Externe Kennung (optional)',
+        'events.templates.name': 'Vorlagenname',
+        'events.templates.title': 'Terminvorlagen',
+        'events.templates.selection': 'Vorlage auswählen',
+        'events.templates.apply': 'Ins Formular übernehmen',
+        'events.templates.save': 'Als neue Vorlage speichern',
         'events.fields.pointOfInterestId': 'Zugehöriger POI',
         'events.fields.pointOfInterestSearch': 'POI suchen',
         'events.fields.pointOfInterestSearchPlaceholder': 'POI suchen oder auswählen',
@@ -490,6 +499,50 @@ describe('EventsDetailPage', () => {
     expect(screen.queryByLabelText('Schlagwörter')).toBeNull();
     expect(screen.queryByLabelText('Tags')).toBeNull();
     expect(vi.mocked(listPoiForEventSelection)).not.toHaveBeenCalled();
+  });
+
+  it('applies and saves a named template without a calendar write', async () => {
+    const draft = {
+      title: 'Lesung',
+      description: 'Text',
+      categories: [],
+      pointOfInterestId: '',
+      dates: [{ timeStart: '12:00' }],
+      addresses: [],
+      contacts: [],
+      urls: [],
+      organizer: {},
+      priceInformations: [],
+      registrationRequired: false,
+      maximumAttendees: '',
+      media: [],
+    };
+    vi.mocked(readEventTemplates).mockResolvedValueOnce({
+      organizationId: 'org',
+      data: [{ id: 'one', name: 'Bibliothek', draft }],
+    });
+    vi.mocked(writeEventTemplate).mockResolvedValueOnce({ data: { id: 'two' } });
+    render(<EventsDetailPage mode="create" />);
+    fireEvent.click(await screen.findByText('Terminvorlagen'));
+    fireEvent.change(await screen.findByLabelText('Vorlage auswählen'), {
+      target: { value: 'one' },
+    });
+    fireEvent.click(screen.getByText('Ins Formular übernehmen'));
+    expect(await screen.findByDisplayValue('Lesung')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Vorlagenname'), {
+      target: { value: 'Zweite Lesung' },
+    });
+    fireEvent.click(screen.getByText('Als neue Vorlage speichern'));
+    await waitFor(() =>
+      expect(writeEventTemplate).toHaveBeenCalledWith(
+        'POST',
+        expect.objectContaining({
+          name: 'Zweite Lesung',
+          draft: expect.objectContaining({ title: 'Lesung' }),
+        })
+      )
+    );
+    expect(createEvent).not.toHaveBeenCalled();
   });
 
   it('searches and links a POI and copies its address', async () => {

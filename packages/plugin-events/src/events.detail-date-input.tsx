@@ -1,7 +1,14 @@
 import { useCallback, useRef } from 'react';
 import { useController, useFormContext, useWatch } from 'react-hook-form';
 import { resolveEditorLocale } from '@sva/plugin-sdk';
-import { DatePicker, type DatePickerError, type DatePickerLabels } from '@sva/studio-ui-react';
+import { seriesDays, formatDateOnlyForEditor } from './events.date-only.js';
+import {
+  StudioField,
+  SearchableMultiSelect,
+  DatePicker,
+  type DatePickerError,
+  type DatePickerLabels,
+} from '@sva/studio-ui-react';
 
 import type { EventsDetailFormValues } from './events.detail-form.js';
 import { indexedId, type EventsContentTranslator } from './events.detail-content-section-fields.js';
@@ -62,5 +69,42 @@ export function EventsDateInput({
         field.onChange(value ?? '');
       }}
     />
+  );
+}
+
+export function EventExceptions({ pt }: { pt: (key: string) => string }) {
+  const { control, setValue } = useFormContext<EventsDetailFormValues>();
+  const basis = useWatch({ control, name: 'basis' });
+  const dates = useWatch({ control, name: 'content.dates' });
+  const days = seriesDays(
+    dates?.[0]?.dateStart ?? '',
+    dates?.[0]?.dateEnd ?? '',
+    basis.recurringType,
+    basis.recurringInterval,
+    basis.recurringWeekdays
+  );
+  const excluded = basis.recurringExceptions ?? [];
+  return (
+    <StudioField id="event-exceptions" label={pt('fields.exceptions')}>
+      <SearchableMultiSelect
+        id="event-exceptions"
+        options={days.map((day) => ({ value: day, label: formatDateOnlyForEditor(day) ?? day }))}
+        emptyText={pt('fields.noDates')}
+        helpText={pt('fields.exceptionHint')}
+        placeholder={pt('fields.selectDates')}
+        searchLabel={pt('fields.selectDates')}
+        unavailableText={pt('fields.noDates')}
+        loadingText={pt('fields.selectDates')}
+        removeLabel={(name) => pt('actions.removeException').replace('{{name}}', name)}
+        value={[...excluded]}
+        onValueChange={(value) => {
+          setValue('basis.recurring', 'true', { shouldDirty: true });
+          setValue('basis.recurringExceptions', value, { shouldDirty: true });
+        }}
+      />
+      {(dates?.length !== 1 || !days.length || excluded.some((day) => !days.includes(day))) && (
+        <p role="status">{pt('fields.seriesInvalid')}</p>
+      )}
+    </StudioField>
   );
 }

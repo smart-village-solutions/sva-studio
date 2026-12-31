@@ -84,14 +84,10 @@ function AddressItem(props: AddressItemProps) {
   );
 }
 
-function EventVenue({ pt }: { pt: Translator }) {
-  const { control, setValue } = useFormContext<EventsDetailFormValues>();
-  const id = useWatch({ control, name: 'basis.pointOfInterestId' }) ?? '';
-  const [search, setSearch] = useState('');
-  const [opened, setOpened] = useState(false);
+function useVenueOptions(load: boolean) {
   const [items, setItems] = useState<readonly PoiSelectItem[]>();
   const [failed, setFailed] = useState(false);
-  const load = opened || Boolean(id);
+
   useEffect(() => {
     if (!load) return;
     let current = true;
@@ -107,6 +103,16 @@ function EventVenue({ pt }: { pt: Translator }) {
       current = false;
     };
   }, [load]);
+  return { items, failed };
+}
+
+function EventVenue({ pt }: { pt: Translator }) {
+  const { control, setValue } = useFormContext<EventsDetailFormValues>();
+  const id = useWatch({ control, name: 'basis.pointOfInterestId' }) ?? '';
+  const [search, setSearch] = useState('');
+  const [opened, setOpened] = useState(false);
+  const load = opened || Boolean(id);
+  const { items, failed } = useVenueOptions(load);
   const matches = items?.filter(
     (item) =>
       item.id === id || item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())

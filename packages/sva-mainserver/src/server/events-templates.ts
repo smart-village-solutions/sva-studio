@@ -110,6 +110,16 @@ export async function handleEventTemplates(request: Request, ctx: AuthenticatedR
       );
       return json({ organizationId, data: result.rows });
     });
+  return writeTemplate(request, method, actor.instanceId, organizationId);
+}
+
+async function writeTemplate(
+  request: Request,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  instanceId: string,
+  organizationId: string
+) {
+  const scope = [instanceId, organizationId];
   const schema = method === 'POST' ? creation : method === 'PATCH' ? change : removal;
   const input = schema.safeParse(await request.json().catch(() => null));
   if (!input.success || JSON.stringify(input.data).length > 300000)
@@ -118,7 +128,7 @@ export async function handleEventTemplates(request: Request, ctx: AuthenticatedR
   if (value.organizationId !== organizationId)
     return errorJson(409, 'stale_context', 'Organisation gewechselt.');
   try {
-    return await withInstanceScopedDb(actor.instanceId, async (client) => {
+    return await withInstanceScopedDb(instanceId, async (client) => {
       const result = !('draft' in value)
         ? await client.query(
             'DELETE FROM iam.event_templates WHERE instance_id=$1 AND organization_id=$2 AND id=$3 RETURNING id',

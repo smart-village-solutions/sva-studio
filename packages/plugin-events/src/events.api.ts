@@ -1,5 +1,6 @@
 import {
   buildMainserverListUrl,
+  createMainserverJsonRequestHeaders,
   createMainserverCrudClient,
   requestMainserverJson,
   translatePluginKey,
@@ -126,3 +127,21 @@ export const listPoiForEventSelection = async (): Promise<readonly PoiSelectItem
 
   return items;
 };
+
+const templatesUrl = '/api/v1/mainserver/events/templates';
+export const readEventTemplates = <T>() =>
+  requestMainserverJson<{ organizationId: string; data: readonly T[] }>({ url: templatesUrl });
+export function writeEventTemplate(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body: {
+    organizationId: string | undefined;
+    id: string | undefined;
+    name: string;
+    draft: object | undefined;
+  }
+) {
+  return requestMainserverJson<{ data: { id: string } }>({
+    url: templatesUrl,
+    init: { method, headers: createMainserverJsonRequestHeaders(), body: JSON.stringify(body) },
+  });
+}

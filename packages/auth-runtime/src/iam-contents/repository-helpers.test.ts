@@ -289,6 +289,21 @@ describe('iam content repository helpers', () => {
     );
   });
 
+  it('does not grant ownership to the active team when the provider is unresolved', async () => {
+    const client = createClient();
+    client.query
+      .mockResolvedValueOnce({ rows: [{ display_name: 'Team A' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'content-2' }] });
+    await insertContentRow(
+      client,
+      createCreateInput({
+        organizationId: '00000000-0000-0000-0000-000000000002',
+        externalOwnershipUnassigned: true,
+      })
+    );
+    expect(client.query.mock.calls[1]?.[1]?.slice(3, 5)).toEqual([null, null]);
+  });
+
   it('uses the active organization display name as create author when available', async () => {
     const client = createClient();
     client.query

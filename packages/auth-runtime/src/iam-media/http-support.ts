@@ -1,10 +1,15 @@
+import { defaultMediaPresets } from '@sva/media';
 import { getWorkspaceContext } from '@sva/server-runtime';
 
 import { emitAuthAuditEvent } from '../audit-events.js';
 import { createApiError } from '../shared/request-helpers.js';
 import type { AuthenticatedRequestContext } from '../middleware.js';
 import type { MediaService } from './service.js';
-import { MediaStorageUnavailableError, type MediaStoragePort } from './storage-port.js';
+import {
+  MediaStorageObjectNotFoundError,
+  MediaStorageUnavailableError,
+  type MediaStoragePort,
+} from './storage-port.js';
 import type { MediaPrimitiveAuthorizationResult } from './server-authorization.js';
 import type { scheduleMediaUploadProcessing } from './upload-processing-job.js';
 import type { scheduleMediaInventoryScan, getMediaInventoryScan } from './inventory-scan-job.js';
@@ -138,6 +143,35 @@ export const resolveMediaStoragePort = async (
   instanceId: string
 ): Promise<MediaStoragePort> =>
   deps.resolveStoragePort ? deps.resolveStoragePort(instanceId) : deps.storagePort;
+
+export const resolveMediaVariantStorageKey = async (
+  deps: MediaHttpHandlerDeps,
+  storage: MediaStoragePort,
+  instanceId: string,
+  assetId: string,
+  selection: string[]
+): Promise<string | Response> => {
+  const [key] = selection;
+  if (selection.length !== 1 || !defaultMediaPresets.some((preset) => preset.key === key)) {
+    return createApiError(400, 'invalid_request', 'Ungültige Bildvariante.', getMediaRequestId());
+  }
+  const variants = await deps.withMediaService(instanceId, (service) =>
+    service.listVariantsByAssetId(instanceId, assetId)
+  );
+  const variant = variants.find((item) => item.assetId === assetId && item.variantKey === key);
+  if (variant?.generationStatus === 'ready') {
+    try {
+      await storage.statObject({ instanceId, storageKey: variant.storageKey });
+      return variant.storageKey;
+    } catch (error) {
+      if (!(error instanceof MediaStorageObjectNotFoundError))
+        throw new MediaStorageUnavailableError();
+    }
+  }
+  return createApiError(404, 'not_found', 'Bildvariante nicht verfügbar.', getMediaRequestId(), {
+    reason: 'media_variant_unavailable',
+  });
+};
 
 export const readTrustedBucketObjectMetadata = async (
   deps: Pick<MediaHttpHandlerDeps, 'storagePort' | 'resolveStoragePort'>,

@@ -111,6 +111,7 @@ export type KeycloakReadState = {
     readonly directRoleNames: readonly string[];
     readonly effectiveRoleNames: readonly string[];
     readonly rolesSafe: boolean;
+    readonly adminApiScope?: { readonly id: string; readonly assigned: boolean };
   } | null;
   readonly pluginOidcClients: readonly PluginOidcClientState[];
   readonly protocolMappers: readonly {

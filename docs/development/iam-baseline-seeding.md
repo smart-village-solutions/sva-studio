@@ -97,7 +97,7 @@ Der frühere, begrenzte MCP-Auftrag für `editor` bleibt separat und unveränder
 
 Generische Core-Inhaltsaktionen prüfen für jeden konkreten Inhaltstyp zusätzlich die bestehende Modulaktivierung; Core-Grants erlauben keinen Zugriff auf deaktivierte Module. Bei Berechtigungsauflösung ohne aktive Organisation werden explizite `own`-/`organization`-Datensatzgrants auf persönliches Eigentum reduziert, ohne Organisationsbedingungen aus bloßen Mitgliedschaften zu übernehmen. Legacy-Grants ohne expliziten Datensatzscope bleiben unverändert.
 
-Modulvertragliche Ausnahmen: Gutscheine benötigen für Veröffentlichung und Zurückziehen zusätzlich `vouchers.publish` im Scope `organization`. Das Baustellenmodul unterstützt derzeit kein Löschen; `construction-sites.delete` wird daher weder bei Neuanlage noch in der Bestandsmigration gewährt. Es werden ausschließlich bereits vom jeweiligen Modul unterstützte redaktionelle Fähigkeiten vergeben.
+Modulvertragliche Ausnahmen: Gutscheine benötigen für Veröffentlichung und Zurückziehen zusätzlich `vouchers.publish` im Scope `organization`. Der Modulabgleich berücksichtigt `construction-sites.delete` für die Standardredaktion im Scope `organization`. Die historische Migration 0116 enthält dieses Recht noch nicht. Es werden ausschließlich bereits vom jeweiligen Modul unterstützte redaktionelle Fähigkeiten vergeben.
 
 Die Bestandsprüfung vergleicht neben Grants und Anzeigename auch die vollständige kanonische Rollenidentität: `role_name` und `external_role_name` gleich `standard_editor`, Rollenstufe 0, Studio-Ownership und Profilmarker `studio:standard-editor:v1`. Abweichungen bleiben unverändert und stoppen die Migration. Vier zusätzliche PostgreSQL-Fälle decken abweichende Namen, Rollenstufe und Beschreibung ab.
 

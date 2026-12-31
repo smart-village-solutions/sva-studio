@@ -27,6 +27,7 @@ type UseContentsResult = {
   readonly metadata: IamContentListMetadata | null;
   readonly credentialRecovery?: readonly ContentCredentialRecovery[];
   readonly isLoading: boolean;
+  readonly isRefreshing: boolean;
   readonly error: IamHttpError | null;
   readonly refetch: () => Promise<void>;
   readonly refetchWithOutcome: () => Promise<boolean>;
@@ -301,6 +302,7 @@ export const useContents = (
     metadata,
     credentialRecovery,
     isLoading: enabled && list.state === 'loading' && error === null,
+    isRefreshing: list.state === 'ready' && list.isFetching,
     error,
     refetch,
     refetchWithOutcome,

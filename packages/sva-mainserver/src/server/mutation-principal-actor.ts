@@ -4,6 +4,7 @@ import {
   recordMainserverDataProviderObservation,
   resolveActorInfo,
   resolveMutationPrincipalContext,
+  readMainserverScopeResolverMode,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
@@ -12,6 +13,7 @@ import type { SvaMainserverConnectionInput } from '../types.js';
 import {
   MAINSERVER_ACTING_PRINCIPAL_HEADER,
   createMainserverContextBinding,
+  editorialReadEvidence,
   MAINSERVER_CONTRACT_VERSION,
   MAINSERVER_CONTRACT_VERSION_HEADER,
   MAINSERVER_CONTEXT_BINDING_HEADER,
@@ -93,7 +95,11 @@ export const ensureStableDataProviderIdentity = async (
       principalId: actor.mutationPrincipalContext.actingPrincipalId,
       credentialFingerprint: actor.mutationPrincipalContext.credentialFingerprint,
     });
-    if (existingBinding) return null;
+    const evidence = editorialReadEvidence.get(actor);
+    if (existingBinding) {
+      if (evidence) evidence.credentialProviderId = existingBinding.dataProviderId;
+      return null;
+    }
 
     const identity = await loadSvaMainserverDataProviderIdentity(actor);
     const observation = await recordMainserverDataProviderObservation({
@@ -105,6 +111,8 @@ export const ensureStableDataProviderIdentity = async (
       dataProviderName: identity.dataProvider.name,
       evidenceKind: 'identity_endpoint',
     });
+    if (evidence && observation.outcome !== 'conflict')
+      evidence.credentialProviderId = identity.dataProvider.id;
     if (observation.outcome === 'conflict') {
       if (options.reconcileConflicts !== true) {
         return errorJson(
@@ -175,6 +183,7 @@ export const resolveMainserverMutationActor = async (input: {
   readonly request: Request;
   readonly ctx: AuthenticatedRequestContext;
   readonly authorizedActor: SvaMainserverConnectionInput;
+  readonly existingContent?: true;
 }): Promise<MainserverMutationActor | Response> => {
   const actingPrincipalType = readActingPrincipalType(input.request);
   if (isResponse(actingPrincipalType)) return actingPrincipalType;
@@ -208,6 +217,8 @@ const resolveMainserverActor = async (input: {
   readonly authorizedActor: SvaMainserverConnectionInput;
   readonly actingPrincipalType?: 'organization' | 'user';
   readonly requireCurrentContextBinding?: boolean;
+  readonly editorialRead?: true;
+  readonly existingContent?: true;
 }): Promise<MainserverMutationActor | Response> => {
   const actorInfo = await resolveActorInfo(input.request, input.ctx, {
     requireActorMembership: true,
@@ -233,6 +244,8 @@ const resolveMainserverActor = async (input: {
     keycloakSubject: input.authorizedActor.keycloakSubject,
     activeOrganizationId: input.authorizedActor.activeOrganizationId,
     actingPrincipalType: input.actingPrincipalType,
+    ...(input.editorialRead ? { editorialRead: true } : {}),
+    ...(input.existingContent ? { existingContent: true } : {}),
   });
   if (!resolved.ok) return principalResolutionError(resolved.status, resolved.reasonCode);
 
@@ -244,6 +257,10 @@ const resolveMainserverActor = async (input: {
       : {}),
     actingPrincipalType: resolved.context.actingPrincipalType,
     credentialFingerprint: resolved.context.credentialFingerprint,
+    ...(input.editorialRead ? { editorialRead: true } : {}),
+    ...(input.existingContent && resolved.context.actingPrincipalType === 'user'
+      ? { existingContent: true }
+      : {}),
     actorAccountId,
     operationExternalId: readMainserverOperationId(input.request),
     mutationPrincipalContext: resolved.context,
@@ -251,15 +268,37 @@ const resolveMainserverActor = async (input: {
   return actor;
 };
 
-export const resolveMainserverResourceActor = async (input: {
+export const resolveMainserverResourceActorOrResponse = async (input: {
   readonly request: Request;
   readonly ctx: AuthenticatedRequestContext;
   readonly authorizedActor: SvaMainserverConnectionInput;
-}): Promise<MainserverMutationActor | undefined> => {
-  if (!input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)) return undefined;
-  const actingPrincipalType = readActingPrincipalType(input.request);
-  if (isResponse(actingPrincipalType)) return undefined;
-  const actor = await resolveMainserverActor({ ...input, actingPrincipalType });
-  if (isResponse(actor)) return undefined;
-  return (await ensureStableDataProviderIdentity(actor)) ? undefined : actor;
+  readonly existingContent?: true;
+  readonly useDefaultReadPrincipal?: true;
+}): Promise<MainserverMutationActor | Response | undefined> => {
+  const explicit = input.request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER);
+  if (!explicit && !(input.useDefaultReadPrincipal && input.request.method === 'GET'))
+    return undefined;
+  const actingPrincipalType = explicit ? readActingPrincipalType(input.request) : undefined;
+  if (isResponse(actingPrincipalType)) return actingPrincipalType;
+  const editorialRead =
+    input.request.method === 'GET' &&
+    !new URL(input.request.url).pathname.endsWith('/editor') &&
+    new URL(input.request.url).searchParams.get('context') !== 'delete' &&
+    readMainserverScopeResolverMode() === 'automatic';
+  const actor = await resolveMainserverActor({
+    ...input,
+    actingPrincipalType,
+    ...(editorialRead ? { editorialRead: true } : {}),
+  });
+  if (isResponse(actor)) return actor;
+  const evidence = editorialReadEvidence.get(input.request);
+  if (evidence && editorialRead) editorialReadEvidence.set(actor, evidence);
+  return (await ensureStableDataProviderIdentity(actor)) ?? actor;
+};
+
+export const resolveMainserverResourceActor = async (
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0]
+): Promise<MainserverMutationActor | undefined> => {
+  const resolved = await resolveMainserverResourceActorOrResponse(input);
+  return isResponse(resolved) ? undefined : resolved;
 };

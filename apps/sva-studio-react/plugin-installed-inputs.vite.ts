@@ -26,12 +26,16 @@ export const modulePublicCodeInputId = 'virtual:studio-module-publiccode';
 
 type ModulePublicCode = Readonly<{
   name: string;
+  license?: string;
+  projectUrl?: string;
   description: Readonly<
     Record<
       string,
       Readonly<{
         localisedName?: string;
         shortDescription: string;
+        longDescription?: string;
+        features?: readonly string[];
       }>
     >
   >;
@@ -52,7 +56,7 @@ const readModulePublicCode = (file: string, moduleId: string): ModulePublicCode 
   ) {
     throw new Error(`module_publiccode_invalid:${moduleId}`);
   }
-  const descriptions: Record<string, { localisedName?: string; shortDescription: string }> = {};
+  const descriptions: Record<string, ModulePublicCode['description'][string]> = {};
   for (const locale of ['de', 'en']) {
     const entry = value.description[locale];
     if (
@@ -66,10 +70,30 @@ const readModulePublicCode = (file: string, moduleId: string): ModulePublicCode 
     }
     descriptions[locale] = {
       shortDescription: entry.shortDescription,
+      ...(typeof entry.longDescription === 'string' && entry.longDescription.length <= 8_000
+        ? { longDescription: entry.longDescription.trim() }
+        : {}),
+      ...(Array.isArray(entry.features) &&
+      entry.features.length <= 30 &&
+      entry.features.every(
+        (feature): feature is string => typeof feature === 'string' && feature.length <= 250
+      )
+        ? { features: entry.features }
+        : {}),
       ...(typeof entry.localisedName === 'string' ? { localisedName: entry.localisedName } : {}),
     };
   }
-  return { name: value.name.trim(), description: descriptions };
+  const license = isRecord(value.legal) ? value.legal.license : undefined;
+  const url =
+    typeof value.url === 'string' && value.url.length <= 2048 ? URL.parse(value.url) : null;
+  const projectUrl =
+    url?.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
+  return {
+    name: value.name.trim(),
+    description: descriptions,
+    ...(typeof license === 'string' && license.length <= 200 ? { license } : {}),
+    ...(projectUrl ? { projectUrl } : {}),
+  };
 };
 
 export const createModulePublicCodePlugin = (

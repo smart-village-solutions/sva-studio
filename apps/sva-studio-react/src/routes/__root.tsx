@@ -29,10 +29,13 @@ import type { DocumentNavigation } from '../components/sidebar-access';
 import { createThemeBootstrapScript } from '../lib/theme';
 import {
   FALLOW_BROWSER_BEACON_META_NAME,
+  isStudioUiPatternsEnabled,
   normalizeStudioParentDomain,
   readDocumentFallowBrowserBeaconKey,
   readDocumentStudioParentDomain,
+  readDocumentStudioUiPatternsEnabled,
   STUDIO_PARENT_DOMAIN_META_NAME,
+  STUDIO_UI_PATTERNS_META_NAME,
 } from '../lib/studio-runtime-config';
 import { AuthProvider } from '../providers/auth-provider';
 import { EffectiveAccessProvider } from '../providers/effective-access-provider';
@@ -78,6 +81,10 @@ export const resolveServerStudioParentDomain = createServerOnlyFn(() =>
   normalizeStudioParentDomain(process.env.SVA_PARENT_DOMAIN)
 );
 
+export const resolveServerStudioUiPatterns = createServerOnlyFn(() =>
+  isStudioUiPatternsEnabled(process.env.SVA_DEPLOYMENT_ENVIRONMENT, import.meta.env.DEV)
+);
+
 export const resolveServerFallowBrowserBeaconKey = createServerOnlyFn(() => {
   const key = process.env.FALLOW_BROWSER_INGEST_KEY;
   return process.env.SVA_DEPLOYMENT_ENVIRONMENT === 'staging' &&
@@ -116,6 +123,7 @@ export const loadRootData = async () => {
       studioBranding: resolveServerStudioBranding(),
       studioParentDomain: resolveServerStudioParentDomain(),
       fallowBrowserBeaconKey: resolveServerFallowBrowserBeaconKey(),
+      ...(resolveServerStudioUiPatterns() ? { studioUiPatternsEnabled: true } : {}),
     };
   }
   return {
@@ -123,6 +131,7 @@ export const loadRootData = async () => {
     studioBranding: readDocumentStudioBranding(),
     studioParentDomain: readDocumentStudioParentDomain(),
     fallowBrowserBeaconKey: readDocumentFallowBrowserBeaconKey(),
+    ...(readDocumentStudioUiPatternsEnabled() ? { studioUiPatternsEnabled: true } : {}),
   };
 };
 
@@ -134,6 +143,7 @@ export type RootLoaderData = {
   readonly studioBranding: StudioBranding;
   readonly studioParentDomain: string;
   readonly fallowBrowserBeaconKey?: string;
+  readonly studioUiPatternsEnabled?: boolean;
 };
 
 /**
@@ -169,6 +179,9 @@ export const getRootHead = ({ loaderData }: { loaderData?: RootLoaderData } = {}
           },
           ...(loaderData.fallowBrowserBeaconKey
             ? [{ name: FALLOW_BROWSER_BEACON_META_NAME, content: loaderData.fallowBrowserBeaconKey }]
+            : []),
+          ...(loaderData.studioUiPatternsEnabled
+            ? [{ name: STUDIO_UI_PATTERNS_META_NAME, content: 'enabled' }]
             : []),
         ]
       : []),
@@ -281,6 +294,9 @@ export function RootDocument({ children }: Readonly<{ children: React.ReactNode 
                         (rootLoaderData as RootLoaderData | undefined)?.initiallyAuthenticated
                       }
                       initialNavigation={(rootLoaderData as RootLoaderData | undefined)?.navigation}
+                      showUiPatterns={
+                        (rootLoaderData as RootLoaderData | undefined)?.studioUiPatternsEnabled
+                      }
                       isNavigating={isHydrated && isNavigating}
                       isMobileSidebarOpen={isMobileSidebarOpen}
                       onMobileSidebarOpenChange={setIsMobileSidebarOpen}

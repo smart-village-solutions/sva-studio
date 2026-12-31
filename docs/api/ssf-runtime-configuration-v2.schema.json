@@ -243,6 +243,8 @@
             "descriptionHtml": { "$ref": "#/$defs/html" }
           }
         },
+        "endConfirmation": { "$ref": "#/$defs/text", "description": "Text shown before confirming the end of the conversation." },
+        "endFeedbackInvitation": { "$ref": "#/$defs/text", "description": "Invitation to give voluntary feedback after the conversation ends." },
         "feedback": { "$ref": "#/$defs/feedback", "description": "Feedback form for staff after a conversation." }
       }
     },
@@ -419,7 +421,9 @@
             "storageQuestionHtml": {
               "oneOf": [{ "$ref": "#/$defs/html" }, { "type": "null" }],
               "description": "Storage question when conversationContentStorage.mode is ask; must be null when it is disabled."
-            }
+            },
+            "endConfirmation": { "$ref": "#/$defs/text", "description": "End confirmation for guests in this language." },
+            "endFeedbackInvitation": { "$ref": "#/$defs/text", "description": "Invitation to give voluntary feedback after the conversation ends." }
           }
         },
         "feedback": { "$ref": "#/$defs/feedback", "description": "Feedback form for guests in this language." }

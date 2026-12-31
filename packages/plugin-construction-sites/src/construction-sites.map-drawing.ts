@@ -1,4 +1,5 @@
 import type { TerraDraw } from 'terra-draw';
+import type { ConstructionSiteSourcePreview } from './contract.js';
 import {
   constructionSiteGeometrySchema,
   type ConstructionSiteGeometryV1,
@@ -7,6 +8,7 @@ export type MapProps = Readonly<{
   latitude: number | null;
   longitude: number | null;
   geometry?: ConstructionSiteGeometryV1 | null;
+  sourcePreview?: ConstructionSiteSourcePreview;
   disabled?: boolean;
   onChange: (latitude: number, longitude: number) => void;
   onGeometryChange: (geometry: ConstructionSiteGeometryV1 | null) => void;

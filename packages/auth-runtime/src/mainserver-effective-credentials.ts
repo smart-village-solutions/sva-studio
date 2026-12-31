@@ -15,6 +15,9 @@ export type EffectiveMainserverCredentialsInput = {
   readonly keycloakSubject: string;
   readonly activeOrganizationId?: string;
   readonly actingPrincipalType?: EffectiveMainserverCredentialSource;
+  readonly editorialRead?: true;
+  /** Credential selection only. The caller must authorize the existing resource separately. */
+  readonly existingContent?: true;
 };
 
 type OrganizationMainserverCredentialRow = {
@@ -227,6 +230,8 @@ export const readEffectiveSvaMainserverCredentialsWithStatus = async (
 
   if (
     input.actingPrincipalType === 'user' &&
+    !input.editorialRead &&
+    !input.existingContent &&
     organizationCredentialRow.content_author_policy === 'org_only'
   ) {
     return {

@@ -1,0 +1,14 @@
+{
+  "prNumber": 2641,
+  "body": "Beim Verlassen des Editors für statische Seiten bleiben die Filter und die Seite der aufrufenden Liste erhalten. Die Fraktionsprüfung weist Orte ohne aktive Abholpunkte gesondert aus.",
+  "plugins": {
+    "static-pages": {
+      "version": "0.0.11",
+      "body": "Über die Schaltfläche Zurück und die Brotkrumennavigation gelangen Sie wieder zur ursprünglichen Liste mit den gewählten Filtern und der bisherigen Seite."
+    },
+    "waste-management": {
+      "version": "0.0.14",
+      "body": "Die Fraktionsprüfung unterscheidet Orte ohne aktive Abholpunkte von Orten mit fehlenden Zuordnungen."
+    }
+  }
+}

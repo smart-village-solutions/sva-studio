@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/cockpit-cards.pages.js', () => ({
   CockpitCardsCreatePage: () => null,
   CockpitCardsEditPage: () => null,
-  CockpitCardsListPage: () => null,
 }));
 const api = vi.hoisted(() => ({ remove: vi.fn(), read: vi.fn(), update: vi.fn() }));
 vi.mock('../src/cockpit-cards.api.js', async (importOriginal) => ({

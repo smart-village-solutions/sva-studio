@@ -145,6 +145,26 @@ describe('email monitoring privacy projection', () => {
     ]);
   });
 
+  it('loads all matching subscriptions and delivery rows with the existing projections', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ total: 1, activeTotal: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'target', email: 'fixture@example.invalid' }] })
+      .mockResolvedValueOnce({ rows: [{ total: 0 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    await expect(loadWasteEmailMonitoring({ execute }, {
+      page: 3,
+      pageSize: 'all',
+      deliveryPage: 2,
+      status: 'active',
+      subscriptionId: 'target',
+    })).resolves.toMatchObject({
+      subscriptions: [{ id: 'target', maskedEmail: 'f*****e@e*************d' }],
+    });
+    expect(execute.mock.calls[1]?.[0].values).toEqual(['active', null, null, 0]);
+    expect(execute.mock.calls[3]?.[0].values).toEqual(['target', null, 0]);
+  });
+
   it('does not read delivery history for an unmatched detail in exact address search', async () => {
     const execute = vi.fn().mockResolvedValueOnce({ rows: [] });
     const result = await loadWasteEmailMonitoring(

@@ -82,7 +82,10 @@ export const createItemService = (context: ItemServiceContext) => {
   };
 
   const createGenericItem = async (
-    input: SvaMainserverConnectionInput & { readonly genericItem: SvaMainserverGenericItemInput }
+    input: SvaMainserverConnectionInput & {
+      readonly genericItem: SvaMainserverGenericItemInput;
+      readonly initialVisibility?: boolean;
+    }
   ) => {
     assertNoDedicatedRouteGenericType(input.genericItem.genericType);
     const config = await loadValidatedInstanceConfig(input, 'load_instance_config');

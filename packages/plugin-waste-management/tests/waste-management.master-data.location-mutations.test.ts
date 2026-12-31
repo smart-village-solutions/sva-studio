@@ -3,7 +3,22 @@ import { describe, expect, it, vi } from 'vitest';
 const createWasteManagementCollectionLocationMock = vi.hoisted(() => vi.fn(async () => undefined));
 const updateWasteManagementCollectionLocationMock = vi.hoisted(() => vi.fn(async () => undefined));
 const deleteWasteManagementCollectionLocationMock = vi.hoisted(() => vi.fn(async () => undefined));
-const createWasteManagementLocationTourLinksBulkMock = vi.hoisted(() => vi.fn(async () => undefined));
+const createWasteManagementLocationTourLinksBulkMock = vi.hoisted(() =>
+  vi.fn(async () => undefined)
+);
+
+const createWasteManagementLocationTourLinkMock = vi.hoisted(() =>
+  vi.fn<(input: { id: string; tourId: string; locationId: string }) => Promise<void>>(
+    async () => undefined
+  )
+);
+const getWasteManagementMasterDataOverviewMock = vi.hoisted(() =>
+  vi.fn(
+    async (): Promise<{ locationTourLinks: Array<{ tourId: string; locationId: string }> }> => ({
+      locationTourLinks: [],
+    })
+  )
+);
 
 import { createWasteMasterDataLocationMutations } from '../src/waste-management.master-data.location-mutations.js';
 import { WasteManagementApiError } from '../src/waste-management.api.js';
@@ -14,10 +29,17 @@ vi.mock('../src/waste-management.api.js', async (importOriginal) => {
     ...actual,
     createWasteManagementCollectionLocation: createWasteManagementCollectionLocationMock,
     createWasteManagementLocationTourLinksBulk: createWasteManagementLocationTourLinksBulkMock,
+    createWasteManagementLocationTourLink: createWasteManagementLocationTourLinkMock,
+    getWasteManagementMasterDataOverview: getWasteManagementMasterDataOverviewMock,
     deleteWasteManagementCollectionLocation: deleteWasteManagementCollectionLocationMock,
     updateWasteManagementCollectionLocation: updateWasteManagementCollectionLocationMock,
   };
 });
+
+vi.mock('../src/waste-management.ui-access.js', () => ({
+  captureWasteTourAssignmentWriteAccess: (key: string) =>
+    key === 'verified-context' ? () => true : null,
+}));
 
 describe('createWasteMasterDataLocationMutations', () => {
   const createState = () =>
@@ -296,38 +318,69 @@ describe('createWasteMasterDataLocationMutations', () => {
     });
   });
 
-  it('assigns the location from the coverage result without changing the table selection', async () => {
+  it('assigns different tours from the same check and skips a saved pair on retry', async () => {
+    const gap = { startDate: '2027-07-01', endDate: '2027-12-31' };
     const state = Object.assign(createState(), {
-      availableTours: [{ id: 'tour-1', status: 'published', wasteFractionIds: ['paper'] }],
-      bulkAssignmentsForm: {
-        tourId: 'tour-1',
-        coverageAssignment: {
-          fractionId: 'paper',
-          includeDrafts: false,
-          issues: [{
-            locationId: 'coverage-location',
-            kind: 'missing',
-            gaps: [{ startDate: '2027-07-01', endDate: '2027-12-31' }],
-          }],
-        },
-      },
+      availableTours: [
+        { id: 'tour-1', status: 'published', wasteFractionIds: ['paper'] },
+        { id: 'tour-2', status: 'published', wasteFractionIds: ['paper'] },
+      ],
     });
+    const coverage = {
+      fractionId: 'paper',
+      includeDrafts: false,
+      issues: ['location-a', 'location-b', 'location-c'].map((locationId) => ({
+        locationId,
+        kind: 'missing' as const,
+        gaps: [gap],
+      })),
+    };
+    const choices = new Map([
+      ['location-a', { id: 'link-a', tourId: 'tour-1' }],
+      ['location-b', { id: 'link-b', tourId: 'tour-2' }],
+    ]);
+    const loadOverview = vi.fn(async () => undefined);
     const handlers = createWasteMasterDataLocationMutations({
       state,
       pt: (key) => key,
       search: createSearch(),
-      loadOverview: vi.fn(async () => undefined),
+      loadOverview,
       loadCollectionLocationList: vi.fn(async () => undefined),
       selectedCollectionLocationIds: ['unrelated-selected-location'],
     });
     createWasteManagementLocationTourLinksBulkMock.mockClear();
+    createWasteManagementLocationTourLinkMock.mockClear();
+    createWasteManagementLocationTourLinkMock
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('save failed'));
 
-    await handlers.onSubmitBulkAssignments({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>);
+    const submit = () => handlers.onSaveCoverageAssignments(coverage, choices, 'verified-context');
+    expect(await handlers.onSaveCoverageAssignments(coverage, choices, 'other-context')).toBe(
+      'forbidden'
+    );
+    expect(createWasteManagementLocationTourLinkMock).not.toHaveBeenCalled();
+    expect(await submit()).toBe('failed');
 
-    expect(createWasteManagementLocationTourLinksBulkMock).toHaveBeenCalledExactlyOnceWith({
-      tourId: 'tour-1',
-      locationIds: ['coverage-location'],
+    expect(createWasteManagementLocationTourLinkMock.mock.calls).toEqual([
+      [{ id: 'link-a', tourId: 'tour-1', locationId: 'location-a' }],
+      [{ id: 'link-b', tourId: 'tour-2', locationId: 'location-b' }],
+    ]);
+    expect(state.setBulkAssignmentsDialogOpen).not.toHaveBeenCalled();
+    expect(loadOverview).toHaveBeenCalledWith(true);
+
+    getWasteManagementMasterDataOverviewMock.mockResolvedValueOnce({
+      locationTourLinks: [{ tourId: 'tour-1', locationId: 'location-a' }],
     });
+    expect(await submit()).toBe('saved');
+
+    expect(createWasteManagementLocationTourLinkMock).toHaveBeenCalledTimes(3);
+    expect(createWasteManagementLocationTourLinkMock).toHaveBeenLastCalledWith({
+      id: 'link-b',
+      tourId: 'tour-2',
+      locationId: 'location-b',
+    });
+    expect(createWasteManagementLocationTourLinksBulkMock).not.toHaveBeenCalled();
+    expect(state.setBulkAssignmentsDialogOpen).not.toHaveBeenCalled();
     expect(state.setSelectedLocationIds).not.toHaveBeenCalled();
   });
 

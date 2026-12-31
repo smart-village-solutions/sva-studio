@@ -1,6 +1,5 @@
 import { formatDateTimeInEditorTimeZone } from '@sva/plugin-sdk';
 import {
-  Checkbox,
   LocalDateTimeInput,
   Radio,
   StudioDetailCard,
@@ -11,7 +10,7 @@ import {
 import { useEffect, type ReactNode } from 'react';
 import { Controller, useFormContext, useWatch, type FieldError } from 'react-hook-form';
 import { translateNewsFieldError } from './news.detail-page.helpers.js';
-import { NewsDetailTargetingSection } from './news.detail-targeting-tab.js';
+import { NewsPushNotificationCard } from './news.detail-push-card.js';
 import type { NewsContentItem, NewsDetailFormValues } from './news.types.js';
 import type { WasteTargetingAvailability } from './news.waste-payload.js';
 import { type NewsWasteMasterDataOverview } from './news.waste-targeting.js';
@@ -46,83 +45,6 @@ const createManualFieldError = (message: string): FieldError => ({
 
 const formatMetadataDate = (value?: string) =>
   value ? (formatDateTimeInEditorTimeZone(value) ?? value) : missingDateValue;
-
-function NewsPushNotificationCard({
-  control,
-  loadedItem,
-  canSendPushNotification,
-  publicationMode,
-  pt,
-  wasteOverview,
-  wasteTargetingAvailability,
-  onLoadWasteOverview,
-}: Readonly<{
-  control: NewsDetailSettingsFormControl;
-  loadedItem: NewsContentItem | null;
-  canSendPushNotification: boolean;
-  publicationMode: NewsDetailFormValues['publicationMode'];
-  pt: NewsDetailSettingsTabProps['pt'];
-  wasteOverview: NewsWasteMasterDataOverview | null;
-  wasteTargetingAvailability: WasteTargetingAvailability;
-  onLoadWasteOverview: () => Promise<boolean>;
-}>) {
-  const pushEnabled = useWatch({ control, name: 'pushNotificationEnabled' });
-  return (
-    <StudioDetailCard
-      title={pt('cards.settings.push.title')}
-      description={pt('cards.settings.push.description')}
-    >
-      {loadedItem?.pushNotificationsSentAt ? (
-        <dl className="space-y-1 text-sm">
-          <dt className="font-medium text-foreground">{pt('fields.pushNotificationsSentAt')}</dt>
-          <dd className="text-muted-foreground">
-            {formatMetadataDate(loadedItem.pushNotificationsSentAt)}
-          </dd>
-        </dl>
-      ) : canSendPushNotification ? (
-        <label
-          htmlFor="news-push-notification-enabled"
-          className="flex items-start gap-3 rounded-lg border border-border-subtle p-4 text-sm"
-        >
-          <Controller
-            control={control}
-            name="pushNotificationEnabled"
-            render={({ field }) => (
-              <Checkbox
-                id="news-push-notification-enabled"
-                aria-labelledby="news-push-notification-label"
-                aria-describedby="news-push-notification-hint"
-                checked={field.value}
-                disabled={publicationMode !== 'immediate'}
-                onChange={(event) => field.onChange(event.target.checked)}
-              />
-            )}
-          />
-          <span className="space-y-1">
-            <span id="news-push-notification-label" className="block font-medium text-foreground">
-              {pt('fields.pushNotification')}
-            </span>
-            <span id="news-push-notification-hint" className="block text-muted-foreground">
-              {pt('cards.settings.push.toggleHint')}
-              {publicationMode !== 'immediate' ? ` ${pt('create.pushResetHint')}` : ''}
-            </span>
-          </span>
-        </label>
-      ) : null}
-      {canSendPushNotification &&
-      (pushEnabled || Boolean(loadedItem)) &&
-      wasteTargetingAvailability !== 'forbidden' ? (
-        <NewsDetailTargetingSection
-          overview={wasteOverview}
-          pt={pt}
-          readOnly={Boolean(loadedItem?.pushNotificationsSentAt)}
-          availability={wasteTargetingAvailability}
-          onLoadOverview={onLoadWasteOverview}
-        />
-      ) : null}
-    </StudioDetailCard>
-  );
-}
 
 function NewsPublicationModeFieldset({
   control,
@@ -256,12 +178,16 @@ export function NewsDetailSettingsTab({
     formState: { errors },
   } = useFormContext<NewsDetailFormValues>();
   const publicationMode = useWatch({ control, name: 'publicationMode' }) ?? 'draft';
+  const date = useWatch({ control, name: 'scheduledPublicationAt' });
+  const ready =
+    publicationMode === 'immediate' ||
+    (publicationMode === 'scheduled' && Number.isFinite(Date.parse(date)));
 
   useEffect(() => {
-    if (publicationMode !== 'immediate') {
+    if (!ready) {
       setValue('pushNotificationEnabled', false, { shouldDirty: true });
     }
-  }, [publicationMode, setValue]);
+  }, [ready, setValue]);
 
   const scheduledPublicationBindings = getStudioFormFieldProps({
     id: 'news-scheduled-publication-at',
@@ -290,8 +216,14 @@ export function NewsDetailSettingsTab({
       />
       {mode === 'create' ? publicationCard : null}
 
-      {(mode === 'edit' || publicationMode === 'immediate') &&
-      (canSendPushNotification || loadedItem?.pushNotificationsSentAt) ? (
+      {(ready ||
+        loadedItem?.pushNotificationsSentAt ||
+        loadedItem?.pushScheduledAt ||
+        loadedItem?.pushStopped) &&
+      (canSendPushNotification ||
+        loadedItem?.pushNotificationsSentAt ||
+        loadedItem?.pushScheduledAt ||
+        loadedItem?.pushStopped) ? (
         <NewsPushNotificationCard
           control={control}
           loadedItem={loadedItem}
@@ -303,7 +235,7 @@ export function NewsDetailSettingsTab({
           onLoadWasteOverview={onLoadWasteOverview}
         />
       ) : null}
-      {mode === 'create' && publicationMode !== 'immediate' ? (
+      {mode === 'create' && publicationMode === 'draft' ? (
         <p className="text-sm text-muted-foreground">{pt('create.noPushHint')}</p>
       ) : null}
       {mode === 'edit' ? publicationCard : null}

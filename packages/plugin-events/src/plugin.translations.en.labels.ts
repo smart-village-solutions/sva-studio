@@ -21,7 +21,9 @@ export const eventsENLabels = {
     appConfigurationUpdate: 'Edit the app’s event settings',
   },
   list: { title: 'Events', description: 'Edit Mainserver event records.' },
+  permissions: { read: 'Read events' },
   detail: {
+    readTitle: 'View event',
     createTitle: 'Create event',
     createDescription: 'Create a new event record.',
     editTitle: 'Edit event',

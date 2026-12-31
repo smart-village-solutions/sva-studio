@@ -10,8 +10,8 @@ export type IamContentHistoryEntry = {
   readonly toStatus?: IamContentStatus;
   readonly createdAt: string;
   readonly summary?: string;
-  readonly origin: 'studio';
-  readonly coverage: 'studio_mutations';
+  readonly origin: 'studio' | 'mainserver';
+  readonly coverage: 'studio_mutations' | 'ownership_observation';
 };
 
 export const iamContentOwnerPrincipalTypes = ['account', 'organization'] as const;

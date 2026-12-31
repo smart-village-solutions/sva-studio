@@ -151,6 +151,7 @@ export const useContentListDeletion = ({
   const voucherSelection = routeState.type === 'vouchers.voucher';
   const canDeleteVoucher = (item: RegisteredContentRow): boolean =>
     item.contentType === 'vouchers.voucher' &&
+    item.access?.canDelete === true &&
     resolveRowAccess(item.access, contentsApi.error).canRead &&
     item.access?.state !== 'server_denied' &&
     resolveListMutationPrincipal(item, principalControl) !== undefined &&
@@ -171,6 +172,7 @@ export const useContentListDeletion = ({
     );
     if (
       !currentItem ||
+      currentItem.access?.canDelete !== true ||
       !resolveRowAccess(currentItem.access, contentsApi.error).canRead ||
       currentItem.access?.state === 'server_denied'
     ) {

@@ -1,7 +1,6 @@
 import { pluginNews as descriptor } from './plugin.js';
 export { NEWS_CONTENT_TYPE } from './news.constants.js';
 export {
-  listNews,
   getNews,
   createNews,
   updateNews,

@@ -82,6 +82,10 @@ config_file = ".codex/agents/rollout-operator.toml"
 description = "Prüft Security-, Datenschutz- und BSI/DSGVO-Anforderungen."
 config_file = ".codex/agents/security-privacy.toml"
 
+[agents.studio-browser-user]
+description = "Übernimmt ein einzelnes Teststadt-Profil B01 bis B07 in einer isolierten Playwright-Sitzung für eine fachliche Browserabnahme."
+config_file = "agents/studio-browser-user.toml"
+
 [agents.studio-test-operator]
 description = "Testet das SVA Studio end-to-end mit Chrome MCP und verifiziert Observability über Grafana MCP."
 config_file = ".codex/agents/studio-test-operator.toml"

@@ -1,6 +1,8 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { IconX } from '@tabler/icons-react';
 import * as React from 'react';
 
+import { Button } from './button.js';
 import { useStudioEditorSuspended } from './studio-editor-leave-guard.js';
 import { cn } from './utils.js';
 
@@ -24,8 +26,8 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { closeLabel?: string }
+>(({ children, className, closeLabel, ...props }, ref) => {
   const suspended = useStudioEditorSuspended();
   return (
     <React.Activity mode={suspended ? 'hidden' : 'visible'}>
@@ -38,7 +40,22 @@ const DialogContent = React.forwardRef<
             className
           )}
           {...props}
-        />
+        >
+          {closeLabel ? (
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="tertiary"
+                size="icon"
+                aria-label={closeLabel}
+                className="absolute right-4 top-4"
+              >
+                <IconX aria-hidden="true" className="h-5 w-5" />
+              </Button>
+            </DialogClose>
+          ) : null}
+          {children}
+        </DialogPrimitive.Content>
       </DialogPortal>
     </React.Activity>
   );

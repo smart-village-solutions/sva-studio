@@ -93,16 +93,18 @@ describe('App version selection', () => {
     const view = render(area('globalSettings'));
     await screen.findByText('globalSettings:3');
     act(() => ready('globalSettings').select('2'));
+    expect(ready('globalSettings').selected?.id).toBe('2');
     state.organization = 'other';
     view.rerender(area('globalSettings'));
-    await screen.findByText('globalSettings:3');
+    expect(await screen.findByText('globalSettings:3')).toBeTruthy();
 
     act(() => ready('globalSettings').select('2'));
+    expect(ready('globalSettings').selected?.id).toBe('2');
     state.pathname = '/app-configuration';
     view.rerender(area());
     state.pathname = '/app-configuration/modules';
     view.rerender(area('globalSettings'));
-    await screen.findByText('globalSettings:3');
+    expect(await screen.findByText('globalSettings:3')).toBeTruthy();
   });
 
   it('does not preselect tied newest variants and never unlocks duplicates', async () => {

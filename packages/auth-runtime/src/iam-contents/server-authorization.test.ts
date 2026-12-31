@@ -30,7 +30,8 @@ vi.mock('@sva/iam-core', async (importOriginal) => {
   };
 });
 
-vi.mock('@sva/server-runtime', () => ({
+vi.mock('@sva/server-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/server-runtime')>()),
   getWorkspaceContext: getWorkspaceContextMock,
 }));
 

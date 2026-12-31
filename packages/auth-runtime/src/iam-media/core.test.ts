@@ -4,7 +4,11 @@ import { createMediaEditingDocument } from '@sva/media';
 
 import { createMediaHttpHandlers } from './core.js';
 import { decodeMediaListingCursor } from './listing-cursor.js';
-import { MediaStorageObjectNotFoundError, MediaStorageUnavailableError } from './storage-port.js';
+import {
+  createUnavailableMediaStoragePort,
+  MediaStorageObjectNotFoundError,
+  MediaStorageUnavailableError,
+} from './storage-port.js';
 
 const { scheduleUploadProcessing } = vi.hoisted(() => ({ scheduleUploadProcessing: vi.fn() }));
 vi.mock('./upload-processing-job.js', () => ({
@@ -26,7 +30,7 @@ const createContext = (...args: [instanceId?: string]) =>
     },
   }) as never;
 
-const createService = () => {
+const createService = (visibility = 'protected') => {
   const service = {
     listAssets: vi.fn(async () => [{ id: 'asset-1' }]),
     countAssets: vi.fn(async () => 31),
@@ -40,7 +44,7 @@ const createService = () => {
             mediaType: 'image',
             mimeType: 'image/jpeg',
             byteSize: 1234,
-            visibility: 'protected',
+            visibility,
             uploadStatus: 'processed',
             processingStatus: 'ready',
             metadata: {},
@@ -2455,11 +2459,109 @@ describe('media http handlers', () => {
 
     expect(usageResponse.status).toBe(200);
     expect(deliveryResponse.status).toBe(200);
+    expect(service.listVariantsByAssetId).not.toHaveBeenCalled();
     expect(storagePort.resolveDelivery).toHaveBeenCalledWith({
       instanceId: 'tenant-a',
       assetId: 'asset-1',
       storageKey: 'tenant-a/originals/asset-1.jpg',
       visibility: 'protected',
+    });
+  });
+
+  describe('image variant delivery', () => {
+    const assetId = 'ab012345-6789-4abc-8123-456789abcdef';
+    const setup = (visibility = 'protected', generationStatus = 'ready') => {
+      const service = createService(visibility);
+      const variants = ['thumbnail', 'teaser', 'hero'].map((variantKey) => ({
+        id: variantKey,
+        assetId,
+        variantKey,
+        generationStatus,
+        storageKey: `${visibility === 'protected' ? '.protected/' : ''}tenant-a/variants/${assetId}/claim/${variantKey}.webp`,
+      }));
+      service.listVariantsByAssetId.mockResolvedValue(variants);
+      const statObject = vi.fn(async () => ({ byteSize: 123 }));
+      const resolveDelivery = vi.fn(async () => ({
+        deliveryUrl: 'https://example.test/variant',
+        expiresAt: '2026-04-29T20:00:00.000Z',
+      }));
+      const authorizeAction = vi.fn(allowAuthorization);
+      const handlers = createMediaHttpHandlers({
+        withMediaService: async (_id, work) => work(service as never),
+        storagePort: { ...createUnavailableMediaStoragePort(), statObject, resolveDelivery },
+        authorizeAction,
+        createId: () => 'id',
+        now: () => '2026-04-29T19:00:00.000Z',
+        emitAuditEvent,
+      });
+      const deliver = (query: string, id = assetId) =>
+        handlers.getMediaDelivery(
+          new Request(`http://localhost/api/v1/iam/media/${id}/delivery?${query}`),
+          createContext()
+        );
+      return { service, statObject, resolveDelivery, authorizeAction, deliver };
+    };
+
+    it.each([
+      ['public', 'thumbnail', 'media.read'],
+      ['public', 'teaser', 'media.read'],
+      ['protected', 'hero', 'media.deliver.protected'],
+    ])('resolves %s %s with the original permissions', async (visibility, key, action) => {
+      const { service, statObject, resolveDelivery, authorizeAction, deliver } = setup(visibility);
+      expect((await deliver('variant=' + key)).status).toBe(200);
+      expect(authorizeAction).toHaveBeenCalledWith(expect.objectContaining({ action }));
+      expect(service.listVariantsByAssetId).toHaveBeenCalledWith('tenant-a', assetId);
+      const storageKey = `${visibility === 'protected' ? '.protected/' : ''}tenant-a/variants/${assetId}/claim/${key}.webp`;
+      expect(statObject).toHaveBeenCalledWith({ instanceId: 'tenant-a', storageKey });
+      expect(resolveDelivery).toHaveBeenCalledWith({
+        instanceId: 'tenant-a',
+        assetId,
+        visibility,
+        storageKey,
+      });
+    });
+
+    it('resolves a ready variant for an uppercase UUID using the stored asset ID', async () => {
+      const { deliver, service } = setup();
+      const stored = await service.getAssetById('tenant-a', assetId);
+      service.getAssetById.mockResolvedValueOnce(stored);
+      const response = await deliver('variant=hero', assetId.toUpperCase());
+      expect(response.status).toBe(200);
+      expect(service.listVariantsByAssetId).toHaveBeenCalledWith('tenant-a', assetId);
+    });
+
+    it.each(['variant=', 'variant=unknown', 'variant=hero&variant=teaser'])(
+      'rejects %s',
+      async (query) => {
+        const { service, resolveDelivery, deliver } = setup();
+        expect((await deliver(query)).status).toBe(400);
+        expect(service.listVariantsByAssetId).not.toHaveBeenCalled();
+        expect(resolveDelivery).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['pending', 'failed', 'missing', 'deleted'])(
+      'never falls back for a %s variant',
+      async (state) => {
+        const { service, statObject, resolveDelivery, deliver } = setup(
+          'public',
+          state === 'deleted' ? 'ready' : state
+        );
+        if (state === 'missing') service.listVariantsByAssetId.mockResolvedValue([]);
+        if (state === 'deleted')
+          statObject.mockRejectedValueOnce(new MediaStorageObjectNotFoundError());
+        const response = await deliver('variant=hero');
+        expect(response.status).toBe(404);
+        expect(await response.text()).toContain('media_variant_unavailable');
+        expect(resolveDelivery).not.toHaveBeenCalled();
+      }
+    );
+
+    it('distinguishes a storage outage from a missing variant', async () => {
+      const { statObject, resolveDelivery, deliver } = setup();
+      statObject.mockRejectedValueOnce(new Error('timeout'));
+      expect((await deliver('variant=hero')).status).toBe(503);
+      expect(resolveDelivery).not.toHaveBeenCalled();
     });
   });
 
@@ -2911,35 +3013,41 @@ describe('media http handlers', () => {
     expect(service.replaceContentSaveOperationReferences).not.toHaveBeenCalled();
   });
 
-  it('authorizes delivery before revealing whether an asset is ready', async () => {
-    const service = createService();
-    const existing = await service.getAssetById('tenant-a', 'asset-1');
-    if (!existing) throw new Error('fixture_asset_missing');
-    service.getAssetById.mockResolvedValue({
-      ...existing,
-      uploadStatus: 'pending',
-      processingStatus: 'pending',
-    });
-    const handlers = createMediaHttpHandlers({
-      withMediaService: async (_instanceId, work) => work(service as never),
-      storagePort: {} as never,
-      authorizeAction: async () => ({
-        ok: false,
-        error: 'forbidden',
-        status: 403,
-        message: 'Forbidden',
-      }),
-      createId: () => 'id-1',
-      now: () => '2026-04-29T19:00:00.000Z',
-      emitAuditEvent,
-    });
-    const response = await handlers.getMediaDelivery(
-      new Request('http://localhost/api/v1/iam/media/asset-1/delivery?instanceId=tenant-a'),
-      createContext()
-    );
-    expect(response.status).toBe(403);
-    expect(await response.text()).not.toContain('media_not_ready');
-  });
+  it.each(['', '&variant=hero'])(
+    'authorizes delivery before revealing readiness %s',
+    async (query) => {
+      const service = createService();
+      const existing = await service.getAssetById('tenant-a', 'asset-1');
+      if (!existing) throw new Error('fixture_asset_missing');
+      service.getAssetById.mockResolvedValue({
+        ...existing,
+        uploadStatus: 'pending',
+        processingStatus: 'pending',
+      });
+      const handlers = createMediaHttpHandlers({
+        withMediaService: async (_instanceId, work) => work(service as never),
+        storagePort: {} as never,
+        authorizeAction: async () => ({
+          ok: false,
+          error: 'forbidden',
+          status: 403,
+          message: 'Forbidden',
+        }),
+        createId: () => 'id-1',
+        now: () => '2026-04-29T19:00:00.000Z',
+        emitAuditEvent,
+      });
+      const response = await handlers.getMediaDelivery(
+        new Request(
+          'http://localhost/api/v1/iam/media/asset-1/delivery?instanceId=tenant-a' + query
+        ),
+        createContext()
+      );
+      expect(response.status).toBe(403);
+      expect(service.listVariantsByAssetId).not.toHaveBeenCalled();
+      expect(await response.text()).not.toContain('media_not_ready');
+    }
+  );
 
   it('blocks delivery, metadata mutation and new references for unfinished media', async () => {
     const service = createService();

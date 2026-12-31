@@ -4,6 +4,30 @@ import { buildProvisioningInput } from './service-keycloak-execution-payload.js'
 
 const provisionedSecretReadDelaysMs = [100, 250] as const;
 
+export const verifySyncedTenantAdminAccess = async (
+  deps: InstanceRegistryServiceDeps,
+  input: {
+    loaded: NonNullable<Awaited<ReturnType<typeof loadInstanceWithSecret>>>;
+    actorId?: string;
+    requestId?: string;
+  },
+  transitionNewRealm: boolean
+): Promise<void> => {
+  const { instance, tenantAdminClientSecret } = input.loaded;
+  if (!transitionNewRealm || !instance.tenantAdminClient?.clientId) return;
+
+  // The sync is in the worker transaction and is not yet visible to the probe's reader.
+  if (!tenantAdminClientSecret) throw new Error('tenant_iam_access_not_ready');
+  const access = await deps.probeTenantIamAccess?.({
+    instanceId: instance.instanceId,
+    authClientId: instance.authClientId,
+    tenantAdminClientSecret,
+    actorId: input.actorId,
+    requestId: input.requestId,
+  });
+  if (access?.status !== 'ready') throw new Error('tenant_iam_access_not_ready');
+};
+
 const waitForProvisionedSecretRead = async (
   deps: InstanceRegistryServiceDeps,
   delayMs: number

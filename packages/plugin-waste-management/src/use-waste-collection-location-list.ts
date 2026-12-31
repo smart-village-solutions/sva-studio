@@ -1,5 +1,4 @@
 import type {
-  WasteCollectionLocationPageSize,
   WasteCollectionLocationQuery,
   WasteCollectionLocationSelectionFilter,
 } from '@sva/waste-management-contracts';
@@ -33,7 +32,7 @@ const toQuery = (search: WasteManagementSearchParams): WasteCollectionLocationQu
   sortMode: search.locationSortMode,
   sortDirection: search.locationSortDirection,
   page: search.page,
-  pageSize: search.pageSize as WasteCollectionLocationPageSize,
+  pageSize: search.pageSize,
 });
 
 const isActiveLocationList = (search: WasteManagementSearchParams): boolean =>

@@ -1,5 +1,15 @@
 ## ADDED Requirements
 
+### Requirement: Importierte Geometrie und Quellenangaben im Detailvertrag bereitstellen
+
+Der Studio-Adapter SHALL GeoJSON aus `payload.geometry` nach der Datenstruktur prüfen und als Quellenebene im Detailvertrag ausgeben. Das bestehende redaktionelle Format unter `payload.constructionSiteGeometry` SHALL über den Zeichenvertrag geladen werden. Die Quellenebene und die Quellenangaben SHALL außerhalb des schreibbaren Formularzustands liegen.
+
+#### Scenario: Eine ungültige Quellgeometrie lässt die übrigen Angaben lesbar
+
+- **GIVEN** die Quellgeometrie enthält ungültige Koordinaten und die Baustelle besitzt ein gültiges Zeitfenster oder einen gültigen Quellenlink
+- **WHEN** der Adapter den Detaildatensatz projiziert
+- **THEN** liefert er die gültigen Quellenangaben ohne unbrauchbare Kartenkoordinaten
+
 ### Requirement: Baustellengeometrie im bestehenden GenericItem-Payload speichern
 
 Die Integration SHALL Geometrien unter `payload.constructionSiteGeometry` als GeoJSON-FeatureCollection mit `version: 1` speichern. Standortrelationen und unberührte Payload-Felder SHALL erhalten bleiben. Im Studio-Input SHALL ein ausgelassenes Geometriefeld Erhalt, ein gültiges Objekt vollständigen Ersatz und explizites `null` die Entfernung ausschließlich des reservierten Schlüssels bedeuten. Bestehende Authentifizierung, Instanzbindung, Berechtigungen, Fingerprint-Prüfung und Recovery SHALL auch für diese Änderung gelten.

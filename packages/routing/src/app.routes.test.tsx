@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const guardSpies = vi.hoisted(() => ({
   changelog: vi.fn(async () => undefined),
+  uiPatterns: vi.fn(async () => undefined),
   account: vi.fn(async () => undefined),
   accountPrivacy: vi.fn(async () => undefined),
   accountPrivacyDetail: vi.fn(async () => undefined),
@@ -37,7 +38,10 @@ const guardSpies = vi.hoisted(() => ({
 }));
 
 const createAccountUiRouteGuardMock = vi.hoisted(() =>
-  vi.fn((guardKey: keyof typeof guardSpies) => guardSpies[guardKey])
+  vi.fn(
+    (guardKey: keyof typeof guardSpies, _diagnostics?: unknown, _route?: string) =>
+      guardSpies[guardKey]
+  )
 );
 
 const createRouteMock = vi.hoisted(() =>
@@ -59,11 +63,17 @@ vi.mock('@tanstack/react-router', () => ({
   redirect: redirectMock,
 }));
 
-vi.mock('./account-ui.routes', () => ({
-  accountUiRouteGuards: guardSpies,
-  createAccountUiRouteGuards: vi.fn(() => guardSpies),
-  createAccountUiRouteGuard: createAccountUiRouteGuardMock,
-}));
+vi.mock('./account-ui.routes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./account-ui.routes')>();
+  return {
+    accountUiRouteGuards: guardSpies,
+    createAccountUiRouteGuards: vi.fn(() => guardSpies),
+    createAccountUiRouteGuard: (...args: Parameters<typeof actual.createAccountUiRouteGuard>) =>
+      args[0] === 'appTexts'
+        ? actual.createAccountUiRouteGuard(...args)
+        : createAccountUiRouteGuardMock(...args),
+  };
+});
 
 import {
   getClientRouteFactories,
@@ -257,6 +267,7 @@ const bindingKeys = [
   'adminIamGovernanceDetail',
   'adminIamDsrDetail',
   'modules',
+  'moduleDetail',
   'monitoring',
   'monitoringJobs',
   'monitoringJobDetail',
@@ -351,6 +362,10 @@ describe('app.routes', () => {
     expect(routeMap.has('/admin/iam/governance/$caseId')).toBe(true);
     expect(routeMap.has('/admin/iam/dsr/$caseId')).toBe(true);
     expect(routeMap.has('/modules')).toBe(true);
+    const packageDetail = readRouteOptions(routeMap.get('/modules/$packageId'));
+    expect(packageDetail.validateSearch?.({
+      tab: 'settings', scope: 'planned', view: 'table', q: 'Karte', activation: 'assigned',
+    })).toMatchObject({ tab: 'settings', scope: 'planned', view: 'table', q: 'Karte', activation: undefined });
     expect(routeMap.has('/monitoring')).toBe(true);
     expect(routeMap.has('/monitoring/jobs')).toBe(true);
     expect(routeMap.has('/monitoring/jobs/$jobId')).toBe(true);
@@ -521,6 +536,25 @@ describe('app.routes', () => {
       })
     ).toEqual({
       tab: 'settings',
+    });
+  });
+
+  it('only registers the protected UI patterns route when the host binds it', () => {
+    const rootRoute = { id: 'root' };
+    const findPatterns = (hostBindings: AppRouteBindings) =>
+      getClientRouteFactories({ bindings: hostBindings })
+        .map((factory) => readRouteOptions(factory(rootRoute as never)))
+        .find((route) => route.path === '/ui-patterns');
+
+    expect(findPatterns(bindings)).toBeUndefined();
+    const route = expectDefined(findPatterns({ ...bindings, uiPatterns: () => null }));
+    expect(route.beforeLoad).toBeTypeOf('function');
+    expect(
+      route.validateSearch?.({ example: 'button', state: 'disabled', extra: 'ignored' })
+    ).toEqual({ example: 'button', state: 'disabled' });
+    expect(route.validateSearch?.({ example: ['button'], state: '../disabled' })).toEqual({
+      example: undefined,
+      state: undefined,
     });
   });
 
@@ -1371,7 +1405,8 @@ describe('app.routes', () => {
       path: string,
       assignedModules: string[],
       withConfigurationAccess = false,
-      extraPermissions: string[] = []
+      extraPermissions: string[] = [],
+      catalogPermissions = ['app-texts.catalog.read', 'app-translations.catalog.read']
     ) => {
       const route = routes.find((candidate) => candidate.path === path);
       if (!route) throw new Error(`route ${path} missing`);
@@ -1382,8 +1417,7 @@ describe('app.routes', () => {
               instanceId: 'tenant',
               roles: ['editor'],
               permissionActions: [
-                'app-texts.catalog.read',
-                'app-translations.catalog.read',
+                ...catalogPermissions,
                 ...(withConfigurationAccess ? ['application-workspace.settings.read'] : []),
                 ...extraPermissions,
               ],
@@ -1399,6 +1433,21 @@ describe('app.routes', () => {
       href: '/?error=auth.insufficientRole',
     });
     await expect(checkAccess('/app-texts', ['app'])).resolves.toBeUndefined();
+    await expect(
+      checkAccess(
+        '/app-texts',
+        ['app', 'app-translations'],
+        false,
+        [],
+        ['app-translations.catalog.read']
+      )
+    ).resolves.toBeUndefined();
+    await expect(
+      checkAccess('/app-texts', ['app'], false, [], ['app-translations.catalog.read'])
+    ).rejects.toBeDefined();
+    await expect(
+      checkAccess('/app-texts', ['app-translations'], false, [], ['app-translations.catalog.read'])
+    ).rejects.toBeDefined();
     await expect(
       checkAccess('/app-configuration', ['application-workspace'], true)
     ).rejects.toBeDefined();
@@ -1476,7 +1525,52 @@ describe('app.routes', () => {
     await expect(checkAccess('/plugins/app-translations', ['app'])).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app', 'app-translations'])
-    ).resolves.toBeUndefined();
+    ).rejects.toMatchObject({ href: '/app-texts' });
+  });
+
+  it('validates package catalog filters and preserves them on valid detail tabs', () => {
+    const routes = createUiRouteFactories(bindings, { adminResources }).map((factory) =>
+      readRouteOptions(factory({ id: 'root' } as never))
+    );
+    const catalog = expectDefined(routes.find(({ path }) => path === '/modules')?.validateSearch);
+    const detail = expectDefined(
+      routes.find(({ path }) => path === '/modules/$packageId')?.validateSearch
+    );
+    const defaults = {
+      view: undefined,
+      scope: undefined,
+      category: undefined,
+      activation: undefined,
+      q: undefined,
+      instance: undefined,
+    };
+    const filters = {
+      view: 'table',
+      category: 'tools',
+      activation: 'assigned',
+      q: 'Suche',
+      instance: 'demo',
+    };
+    expect(catalog(filters)).toStrictEqual({ ...defaults, ...filters });
+    expect(detail({ ...filters, tab: 'settings' })).toStrictEqual({
+      ...defaults,
+      ...filters,
+      tab: 'settings',
+    });
+    expect(detail({ tab: 'versions' })).toStrictEqual({ ...defaults, tab: 'versions' });
+    expect(detail({ tab: 'unknown' })).toStrictEqual({ ...defaults, tab: 'overview' });
+    expect(catalog({ scope: 'planned', activation: 'inactive', category: 'unknown' })).toStrictEqual({
+      ...defaults,
+      scope: 'planned',
+    });
+    expect(catalog({ activation: 'inactive', q: '', instance: '' })).toStrictEqual({
+      ...defaults,
+      activation: 'inactive',
+    });
+    expect(
+      catalog({ activation: 'unknown', q: 'a'.repeat(121), instance: 'a'.repeat(121) })
+    ).toStrictEqual(defaults);
+    expect(catalog({ q: ['Suche'], instance: 1 })).toStrictEqual(defaults);
   });
 
   it('blocks static media usage routes when module assignment or media.read is missing', async () => {

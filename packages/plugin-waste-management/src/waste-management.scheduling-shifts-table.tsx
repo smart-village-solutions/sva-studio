@@ -1,3 +1,4 @@
+import { createPagedItems, type WastePageSize } from './pagination-search-params.js';
 import { useMemo, useRef, useState } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import {
@@ -17,7 +18,6 @@ import {
 } from './waste-management.scheduling-shifts-table.parts.js';
 import { WasteSchedulingRowActions } from './waste-management.scheduling-row-actions.js';
 import {
-  createPagedItems,
   usePagedRouteSync,
   WastePanelTableBottomBar,
   WastePanelTableTopBar,
@@ -40,10 +40,10 @@ type WasteSchedulingShiftsTableProps = {
   readonly onDeleteSchedulingRows: (rows: readonly WasteSchedulingTableEntry[]) => Promise<void>;
   readonly saving: boolean;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
   readonly onSyncPageChange?: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly toolbar?: WastePanelTableTopBarProps;
 };
 

@@ -15,7 +15,6 @@ import { WasteToursDialogs } from './waste-management.tours-dialogs-panel.js';
 import {
   useWasteToursCreateRouteHydration,
   useWasteToursEditRouteHydration,
-  useWasteToursSuccessRedirect,
 } from './waste-management.tours-panel.effects.js';
 import { WasteToursFormView, WasteToursListView } from './waste-management.tours-panel.views.js';
 import type { WasteManagementSearchParams } from './search-params.js';
@@ -35,28 +34,28 @@ const WasteToursAssignmentRoute = ({
   const assignmentTour = controller.overview?.tours.find((tour) => tour.id === search.tourId);
   const assignmentLocations = useMemo(
     () =>
-      resolveTourAssignmentLocationOptions(pt, controller.masterDataOverview, assignmentTour?.id),
-    [pt, controller.masterDataOverview, assignmentTour?.id]
+      resolveTourAssignmentLocationOptions(
+        pt,
+        controller.masterDataOverview,
+        assignmentTour?.id,
+        controller.overview?.tours
+      ),
+    [pt, controller.masterDataOverview, assignmentTour?.id, controller.overview?.tours]
   );
 
-  const goBack = (saved = false) =>
+  const goBack = () =>
     void navigate({
       to: '/plugins/waste-management',
       search: assignmentTour
         ? toEditTourSearch(search, assignmentTour.id)
         : toToursListSearch(search),
       replace: true,
-      ignoreBlocker: saved,
     });
   if (!assignmentContextKey || !assignmentTour) {
     return (
       <>
         <Button type="button" variant="secondary" onClick={() => goBack()}>
-          {pt(
-            assignmentTour
-              ? 'tours.actions.backToTour'
-              : 'tours.assignments.actions.backToList'
-          )}
+          {pt(assignmentTour ? 'tours.actions.backToTour' : 'tours.assignments.actions.backToList')}
         </Button>
         <StudioErrorState>
           {pt(
@@ -77,15 +76,12 @@ const WasteToursAssignmentRoute = ({
       loading={controller.assignmentContextLoading}
       unavailable={!controller.masterDataOverview}
       message={controller.message}
-      onBack={() => goBack()}
+      onBack={goBack}
       onSubmit={async (changes) => {
         const canContinue = captureWasteTourAssignmentWriteAccess(assignmentContextKey);
-        if (
-          canContinue &&
-          (await controller.onSubmitAssignments(assignmentTour.id, changes, canContinue))
-        ) {
-          goBack(true);
-        }
+        return canContinue
+          ? controller.onSubmitAssignments(assignmentTour.id, changes, canContinue)
+          : false;
       }}
     />
   );
@@ -108,7 +104,6 @@ export const WasteToursPanel = ({
   const navigate = useNavigate();
   const controller = useWasteToursViewModel(pt, search);
 
-  useWasteToursSuccessRedirect({ controller, navigate, search });
   useWasteToursEditRouteHydration({ controller, navigate, search });
   useWasteToursCreateRouteHydration({ controller, search });
   if (

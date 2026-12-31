@@ -28,6 +28,7 @@ export type SuccessfulExternalContentMutation = Readonly<{
   contentType: string;
   organizationId?: string;
   ownershipPrincipal?: IamContentOwnerPrincipal;
+  confirmedExternalOwner?: IamContentOwnerPrincipal;
   externalOwnershipUnassigned?: boolean;
   preserveExistingContentState?: boolean;
   title: string;

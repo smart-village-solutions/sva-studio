@@ -95,6 +95,18 @@ describe('batch ownership transfer', () => {
     }
   );
 
+  it('retains identity conflicts without retrying a rejected transfer', async () => {
+    const { initial, commit, read } = setup();
+    const fetch = vi.fn(async () =>
+      Response.json({ error: 'content_transfer_identity_conflict' }, { status: 409 })
+    );
+    vi.stubGlobal('fetch', fetch);
+    await runTransferJob(initial, true, new AbortController().signal, commit);
+    await runTransferJob(read(), true, new AbortController().signal, commit);
+    expect(fetch).toHaveBeenCalledTimes(initial.operations.length);
+    expect(read().operations.every(({ status }) => status === 'identityConflict')).toBe(true);
+  });
+
   it('shows individual rejections and only marks confirmed journal entries as transferred', async () => {
     const { initial, commit, read } = setup();
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

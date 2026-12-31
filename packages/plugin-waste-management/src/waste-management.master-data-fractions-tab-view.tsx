@@ -40,7 +40,7 @@ const WasteMasterDataFractionsFormView = ({
   <WasteMasterDataFractionCreateContent
     mode={search.fractionsView === 'edit' ? 'edit' : 'create'}
     form={controller.fractionForm}
-    message={controller.message}
+    message={controller.message?.retryAction ? null : controller.message}
     saving={controller.saving}
     onChange={(patch) => controller.setFractionForm((current) => ({ ...current, ...patch }))}
     onCancel={() => {

@@ -5,7 +5,8 @@ import {
   type MainserverActingPrincipalType,
 } from '@sva/plugin-sdk';
 
-import { apiPath, type TourSummary } from './tours.pages.js';
+import { toursApiPath } from './descriptor.js';
+import type { TourSummary } from './tours.pages.js';
 
 const client = createMainserverCrudClient<
   TourSummary,
@@ -13,7 +14,7 @@ const client = createMainserverCrudClient<
   { data: readonly TourSummary[] },
   { data: readonly TourSummary[] }
 >({
-  basePath: apiPath,
+  basePath: toursApiPath,
   errorFactory: (code, message, denial) => new MainserverApiError(code, message, denial),
   mapListResponse: (response) => response,
 });
@@ -23,7 +24,7 @@ export type TourDeletionImpact = {
   hasSharedStops: boolean;
 };
 
-const tourUrl = (id: string) => `${apiPath}/${encodeURIComponent(id)}`;
+const tourUrl = (id: string) => `${toursApiPath}/${encodeURIComponent(id)}`;
 
 export const getTourDeletionImpact = async (
   id: string,

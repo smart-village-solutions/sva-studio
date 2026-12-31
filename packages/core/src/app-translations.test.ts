@@ -117,6 +117,9 @@ describe('fixed app catalogs', () => {
   });
   it('canonicalizes without normalizing text, rejects unsafe JSON and validates placeholders', async () => {
     expect(canonicalCatalogJson({ z: '😀', a: '\n' })).toBe('{"a":"\\n","z":"😀"}');
+    expect(canonicalCatalogJson({ z: 1, a: 2, 'a-': 3, _: 4, A: 5 })).toBe(
+      '{"A":5,"_":4,"a":2,"a-":3,"z":1}'
+    );
     expect(await catalogDigest({ a: 1, z: 'x' })).toBe(await catalogDigest({ z: 'x', a: 1 }));
     for (const value of [
       NaN,

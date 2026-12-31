@@ -103,6 +103,23 @@ describe('WasteToursFormContent', () => {
     cleanup();
   });
 
+  it('focuses the creation result and offers an explicit edit link', () => {
+    const controller = {
+      lastOutcome: 'create-success',
+      selectedTour: { id: 'new-tour' },
+      tourForm: createDefaultTourForm(),
+    } as unknown as ReturnType<typeof useWasteToursViewModel>;
+    const search = { toursView: 'create' } as WasteManagementSearchParams;
+    render(<WasteToursFormView controller={controller} search={search} />);
+
+    const notice = screen.getByRole('status');
+    expect(document.activeElement).toBe(notice);
+    expect(notice.textContent).toContain('tours.messages.createSuccess');
+    expect(screen.getByRole('link', { name: 'tours.actions.edit' }).getAttribute('href')).toBe(
+      '/plugins/waste-management'
+    );
+  });
+
   it('marks only the open tour from either action bar and reflects its persisted review date', () => {
     const tour = {
       id: 'tour-1',
@@ -191,6 +208,7 @@ describe('WasteToursFormContent', () => {
       setDialogOpen: vi.fn(),
       resetTourForm: vi.fn(),
       setSelectedTour: vi.fn(),
+      setLastOutcome: vi.fn(),
       setMessage: vi.fn(),
       saving: false,
     } as unknown as ReturnType<typeof useWasteToursViewModel>;

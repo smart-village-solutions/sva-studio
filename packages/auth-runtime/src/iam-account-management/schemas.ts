@@ -6,12 +6,17 @@ import { iamRolePermissionAssignmentScopes } from '@sva/iam-core';
 import { uuidLikeString } from '../shared/validators.js';
 import { USER_STATUS } from './types.js';
 
-const competenceLanguagesSchema = z.array(z.string()).max(40).transform((values, context) => {
-  try { return normalizeCompetenceLanguages(values); } catch {
-    context.addIssue({ code: 'custom', message: 'Invalid competence languages.' });
-    return z.NEVER;
-  }
-});
+const competenceLanguagesSchema = z
+  .array(z.string())
+  .max(40)
+  .transform((values, context) => {
+    try {
+      return normalizeCompetenceLanguages(values);
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Invalid competence languages.' });
+      return z.NEVER;
+    }
+  });
 
 const hasDefinedEntries = (value: Record<string, unknown>): boolean =>
   Object.values(value).some((entry) => entry !== undefined);
@@ -33,25 +38,40 @@ const rolePermissionAssignmentSchema = z.object({
   accessScope: z.enum(iamRolePermissionAssignmentScopes).optional(),
 });
 
-export const createUserSchema = z.object({
-  email: z.string().email(),
-  firstName: z.string().trim().min(1).max(200).optional(),
-  lastName: z.string().trim().min(1).max(200).optional(),
-  displayName: z.string().trim().min(1).max(200).optional(),
-  phone: z.string().trim().min(1).max(64).optional(),
-  position: z.string().trim().max(255).optional(),
-  department: z.string().trim().max(255).optional(),
-  preferredLanguage: z.string().trim().max(16).optional(),
-  timezone: z.string().trim().max(64).optional(),
-  avatarUrl: z.string().url().max(1024).optional(),
-  notes: z.string().trim().max(2000).optional(),
-  status: z.enum(USER_STATUS).optional(),
-  roleIds: uniqueUuidArray(20).default([]),
-  groupIds: uniqueUuidArray(50).default([]),
-  sendPasswordSetupEmail: z.boolean().optional(),
-  invitationPurpose: z.enum(['studio', 'ssf']).optional(),
-  isTechnicalAccount: z.boolean().optional(),
-});
+export const createUserSchema = z
+  .object({
+    email: z.string().email(),
+    firstName: z.string().trim().min(1).max(200).optional(),
+    lastName: z.string().trim().min(1).max(200).optional(),
+    displayName: z.string().trim().min(1).max(200).optional(),
+    phone: z.string().trim().min(1).max(64).optional(),
+    position: z.string().trim().max(255).optional(),
+    department: z.string().trim().max(255).optional(),
+    preferredLanguage: z.string().trim().max(16).optional(),
+    timezone: z.string().trim().max(64).optional(),
+    avatarUrl: z.string().url().max(1024).optional(),
+    notes: z.string().trim().max(2000).optional(),
+    status: z.enum(USER_STATUS).optional(),
+    roleIds: uniqueUuidArray(20).default([]),
+    groupIds: uniqueUuidArray(50).default([]),
+    sendPasswordSetupEmail: z.boolean().optional(),
+    invitationPurpose: z.enum(['studio', 'ssf']).optional(),
+    isTechnicalAccount: z.boolean().optional(),
+    confirmedExternalOwner: z.boolean().optional(),
+  })
+  .refine(
+    (input) =>
+      !input.confirmedExternalOwner ||
+      (!input.isTechnicalAccount &&
+        !input.sendPasswordSetupEmail &&
+        (!input.status || input.status === 'inactive') &&
+        !input.roleIds.length &&
+        !input.groupIds.length),
+    {
+      message:
+        'Externe Inhaber dürfen nur inaktiv und ohne Einladung, Rollen oder Gruppen angelegt werden.',
+    }
+  );
 
 export const updateUserSchema = z
   .object({

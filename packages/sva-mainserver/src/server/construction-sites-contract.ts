@@ -1,6 +1,7 @@
 // Authoritative adapter input at the server trust boundary. Browser compatibility is tested independently.
 import { z } from 'zod';
 import { constructionSiteGeometrySchema } from './construction-sites-geometry.js';
+import type { readConstructionSiteSource } from './construction-sites-source.js';
 
 export const CONSTRUCTION_SITES_TYPE = 'construction-sites.construction-site' as const;
 export const CONSTRUCTION_SITES_GENERIC_TYPE = 'ConstructionSite' as const;
@@ -109,6 +110,7 @@ export type ConstructionSiteRecord = Readonly<{
   updatedAt: string;
   input: ConstructionSiteInput;
   contentFingerprint: string;
+  sourcePreview?: ReturnType<typeof readConstructionSiteSource>;
   writeBlockedReason?: string;
   reconciliationRequired?: boolean;
   dataProvider?: Readonly<{ id: string; name?: string }>;
@@ -122,7 +124,3 @@ export type ConstructionSiteListItem = Pick<
       locations: readonly Pick<ConstructionSiteInput['locations'][number], 'name'>[];
     };
   }>;
-export type ConstructionSiteList = Readonly<{
-  data: readonly ConstructionSiteListItem[];
-  pagination: Readonly<{ page: number; pageSize: number; hasNextPage: boolean; total: number }>;
-}>;

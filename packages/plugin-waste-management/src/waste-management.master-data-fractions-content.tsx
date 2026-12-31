@@ -1,7 +1,8 @@
+import { createPagedItems } from './pagination-search-params.js';
 import type { WasteFractionRecord } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPagedItems, usePagedRouteSync } from './waste-management.table-frame.js';
+import { usePagedRouteSync } from './waste-management.table-frame.js';
 import { useWasteTabPanelActions } from './waste-management.tab-panel-actions.js';
 import {
   createFractionSorting,

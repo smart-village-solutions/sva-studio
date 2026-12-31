@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
-import { Button } from '@sva/studio-ui-react';
+import { Button, StudioNotice } from '@sva/studio-ui-react';
 
 import type { useWasteToursViewModel } from './use-waste-tours-view-model.js';
 import { WasteTourDiscardDialog } from './waste-management.tours-assignments-page.js';
 import { WasteToursFormContent } from './waste-management.tours-form-content.js';
 import {
+  toEditTourSearch,
   toTourAssignmentsSearch,
   toToursListSearch,
 } from './waste-management.tours-list-view.navigation.js';
@@ -80,7 +81,10 @@ const useTourFormBaseline = (controller: WasteViewModel, search: WasteManagement
 
   if (search.toursView === 'edit') {
     return selectedTour && selectedTour.id === search.tourId
-      ? mapTourWithPickupDatesToForm(selectedTour, schedulingOverview?.locationTourPickupDates ?? [])
+      ? mapTourWithPickupDatesToForm(
+          selectedTour,
+          schedulingOverview?.locationTourPickupDates ?? []
+        )
       : undefined;
   }
   if (controller.lastOutcome === 'create-success') return undefined;
@@ -101,6 +105,7 @@ const useTourFormDiscard = (
     controller.setDialogOpen(false);
     controller.resetTourForm();
     controller.setSelectedTour(null);
+    controller.setLastOutcome(null);
     controller.setMessage(null);
     void navigate({
       to: '/plugins/waste-management',
@@ -129,19 +134,56 @@ const useTourFormDiscard = (
   };
 };
 
+const WasteTourCreatedNotice = ({
+  search,
+  tourId,
+  onReturnToList,
+}: {
+  search: WasteManagementSearchParams;
+  tourId: string;
+  onReturnToList: () => void;
+}) => {
+  const pt = usePluginTranslation('wasteManagement');
+  return (
+    <StudioNotice
+      tone="success"
+      role="status"
+      focusOnMount
+      title={pt('tours.messages.createSuccess')}
+      actions={
+        <>
+          <Button asChild>
+            <Link
+              to="/plugins/waste-management"
+              search={toEditTourSearch(search, tourId)}
+            >
+              {pt('tours.actions.edit')}
+            </Link>
+          </Button>
+          <Button type="button" variant="secondary" onClick={onReturnToList}>
+            {pt('tours.assignments.actions.backToList')}
+          </Button>
+        </>
+      }
+    />
+  );
+};
+
+type WasteToursFormViewProps = {
+  readonly controller: WasteViewModel;
+  readonly search: WasteManagementSearchParams;
+  readonly canManageTours?: boolean;
+  readonly canManageScheduling?: boolean;
+  readonly canManageAssignments?: boolean;
+};
+
 export const WasteToursFormView = ({
   controller,
   search,
   canManageTours = false,
   canManageScheduling = false,
   canManageAssignments = false,
-}: {
-  readonly controller: WasteViewModel;
-  readonly search: WasteManagementSearchParams;
-  readonly canManageTours?: boolean;
-  readonly canManageScheduling?: boolean;
-  readonly canManageAssignments?: boolean;
-}) => {
+}: WasteToursFormViewProps) => {
   const navigate = useNavigate();
   const pt = usePluginTranslation('wasteManagement');
   const mode = search.toursView === 'edit' ? 'edit' : 'create';
@@ -150,6 +192,16 @@ export const WasteToursFormView = ({
   const duplicateSourceTour = controller.overview?.tours.find(
     (tour) => tour.id === search.duplicateFromTourId
   );
+
+  if (mode === 'create' && controller.lastOutcome === 'create-success' && controller.selectedTour) {
+    return (
+      <WasteTourCreatedNotice
+        search={search}
+        tourId={controller.selectedTour.id}
+        onReturnToList={discard.onCancel}
+      />
+    );
+  }
 
   return (
     <>

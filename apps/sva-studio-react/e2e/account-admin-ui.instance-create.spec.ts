@@ -207,6 +207,10 @@ test('new-realm create uses the four-step flow and opens the shared cockpit', as
         },
       })
     );
+  const result = page.getByRole('status').filter({ hasText: 'Gespeichert' });
+  await expect(result).toBeFocused();
+  await expect(page).toHaveURL(/\/admin\/instances\/new$/u);
+  await result.getByRole('link', { name: 'Details öffnen' }).click();
   await expect(page).toHaveURL(/\/admin\/instances\/demo$/u);
   await expect(page.getByRole('heading', { name: 'Demo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Provisioning ausführen' })).toBeVisible();
@@ -365,6 +369,10 @@ test('existing-realm create rejects reserved choices and submits the selected el
         authRealm: 'tenant-existing',
       })
     );
+  const result = page.getByRole('status').filter({ hasText: 'Gespeichert' });
+  await expect(result).toBeFocused();
+  await expect(page).toHaveURL(/\/admin\/instances\/new$/u);
+  await result.getByRole('link', { name: 'Details öffnen' }).click();
   await expect(page).toHaveURL(/\/admin\/instances\/existing-demo$/u);
   await expect(page.getByRole('heading', { name: 'Existing Demo', exact: true })).toBeVisible();
 });

@@ -136,6 +136,14 @@ describe('Waste collection-location projection against PostgreSQL', () => {
     });
     expect(secondPage.items.map((item) => item.id)).toEqual([locationId(3), locationId(4)]);
 
+    const allLocations = await repository.listWasteCollectionLocationPage({
+      ...baseQuery,
+      page: 2,
+      pageSize: 'all',
+    });
+    expect(allLocations).toMatchObject({ page: 1, pageSize: 'all', total: 12, pageCount: 1 });
+    expect(allLocations.items).toEqual([...firstPage.items, ...secondPage.items]);
+
     const descending = await repository.listWasteCollectionLocationPage({
       ...baseQuery,
       sortDirection: 'desc',

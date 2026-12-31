@@ -22,6 +22,9 @@ export const genericItemsTranslationsEn = {
       createdNavigationError: 'The content was created, but the editing view could not be opened.',
       unsavedAfterCreate:
         'The content was created. Newer changes in this form have not been saved.',
+      categoriesUnavailable:
+        'Category assignments are preserved without permission to read categories.',
+      mediaReferenceLoadError: 'Media references could not be loaded.',
       mediaPickerLoading: 'Loading media.',
       mediaPickerLoadError: 'Media could not be loaded.',
     },

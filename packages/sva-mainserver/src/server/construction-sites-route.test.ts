@@ -16,8 +16,9 @@ const state = vi.hoisted(() => ({
   csrf: false,
   credential: 'credential-1',
   entries: new Map<string, { hash: string; body?: unknown }>(),
-  list: vi.fn(),
   get: vi.fn(),
+  generic: vi.fn(),
+  remove: vi.fn(),
   write: vi.fn(),
   prepare: vi.fn(),
   recover: vi.fn(),
@@ -26,6 +27,7 @@ const state = vi.hoisted(() => ({
   resourceAccess: vi.fn(),
   authorizeExisting: vi.fn(),
   replaceGalleryReferences: vi.fn(),
+  replaceReferences: vi.fn(),
   claimGalleryWrite: vi.fn(),
   reserveGallery: vi.fn(),
   settleGallery: vi.fn(),
@@ -45,6 +47,7 @@ const actor = () => ({
 vi.mock('@sva/auth-runtime/server', async (original) => ({
   isMediaAssetReady: (await original<typeof import('@sva/auth-runtime/server')>())
     .isMediaAssetReady,
+  readMainserverScopeResolverMode: () => 'shadow',
   withAuthenticatedUser: (_request: Request, callback: (ctx: unknown) => unknown) =>
     callback({ user: { instanceId: 'tenant-1', id: 'subject-1' } }),
   authorizeContentPrimitiveForUser: ({ action }: { action: string }) =>
@@ -100,27 +103,19 @@ vi.mock('@sva/server-runtime', async (original) => ({
   ...(await original<typeof import('@sva/server-runtime')>()),
   createSdkLogger: () => ({ warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
 }));
-vi.mock('./content-route-context.js', () => ({
+vi.mock('./content-route-context.js', async (original) => ({
+  ...(await original<typeof import('./content-route-context.js')>()),
   withMainserverContextBinding: (response: Response) => response,
 }));
-vi.mock('./mutation-principal-resource-access.js', () => ({
-  filterMainserverItemsByResourceAccess: async ({
-    items,
-    ...input
-  }: {
-    items: readonly unknown[];
-    actions: readonly string[];
-  }) => {
-    const allowed = await Promise.all(
-      items.map(async (item) => {
-        const access = await state.resourceAccess({ ...input, item });
-        return input.actions.every((action) => access[action]);
-      })
-    );
-    return items.filter((_, index) => allowed[index]);
-  },
+vi.mock('./mutation-principal-actor.js', () => ({
+  resolveMainserverResourceActorOrResponse: async () => actor(),
 }));
 vi.mock('./mutation-principal.js', () => ({
+  runMainserverMutationWithFailureFinalization: ({
+    operation,
+  }: {
+    operation: () => Promise<Response>;
+  }) => operation(),
   resolveMainserverMutationActor: () => state.actorFailure ?? actor(),
   resolveMainserverResourceActor: () => actor(),
   resolveMainserverResourceAccess: (input: unknown) => state.resourceAccess(input),
@@ -132,8 +127,9 @@ vi.mock('./mutation-principal.js', () => ({
   toMainserverAdditionalActions: () => [],
 }));
 vi.mock('./service.js', () => ({
+  getSvaMainserverGenericItem: state.generic,
+  deleteSvaMainserverGenericItem: state.remove,
   listSvaMainserverCategories: (...args: unknown[]) => state.categories(...args),
-  listSvaMainserverConstructionSiteCandidates: (...args: unknown[]) => state.list(...args),
   getSvaMainserverConstructionSite: (...args: unknown[]) => state.get(...args),
   prepareSvaMainserverConstructionSite: (...args: unknown[]) => state.prepare(...args),
   writeSvaMainserverConstructionSite: (...args: unknown[]) => state.write(...args),
@@ -174,6 +170,7 @@ beforeEach(() => {
   );
   state.settleGallery.mockReset().mockImplementation(async (_input, _outcome, execute) => {
     await execute({
+      replaceReferences: state.replaceReferences,
       ...{
         getAssetById: state.asset,
         replaceGalleryReferences: state.replaceGalleryReferences,
@@ -199,7 +196,6 @@ beforeEach(() => {
     processingStatus: 'ready',
     lifecycleStatus: 'active',
   });
-  state.list.mockResolvedValue([record()]);
   state.get.mockResolvedValue({ data: record(), item });
   state.prepare.mockImplementation((site, _operationId, existing) => ({
     ...(existing ? { id: existing.id } : {}),
@@ -217,10 +213,114 @@ beforeEach(() => {
   );
 });
 describe('construction-sites HTTP contract', () => {
-  it('does not claim unrelated routes and rejects DELETE', async () => {
+  it('does not claim unrelated routes and rejects collection DELETE', async () => {
     expect(await dispatch(new Request('https://studio.test/other'))).toBeNull();
-    expect((await dispatch(new Request(`${base}/42`, { method: 'DELETE' })))?.status).toBe(405);
+    expect((await dispatch(new Request(base, { method: 'DELETE' })))?.status).toBe(405);
     expect(state.write).not.toHaveBeenCalled();
+  });
+  const remove = () => dispatch(new Request(base + '/42', { method: 'DELETE' }));
+  it('deletes only an authorized construction site and records its tombstone', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockResolvedValue({ id: '42' });
+    expect((await remove())?.status).toBe(200);
+    expect(state.authorizeExisting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'construction-sites.delete',
+        contentType: 'construction-sites.construction-site',
+        forceExactScopeAuthorization: true,
+      })
+    );
+    expect(state.remove).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ genericItemId: '42' })
+    );
+    expect(state.finalize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentId: '42',
+        completedSteps: ['provider_write', 'tombstone', 'media_references'],
+        observedDataProviderId: 'provider-1',
+      })
+    );
+    expect(state.replaceReferences).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 'tenant-1',
+      targetType: 'construction-sites.construction-site',
+      targetId: '42',
+      references: [],
+    });
+    expect(state.reserveGallery).toHaveBeenCalledBefore(state.remove);
+    expect(state.settleGallery).toHaveBeenCalledWith(
+      expect.objectContaining({ targetType: 'construction-sites.construction-site' }),
+      'applied',
+      expect.any(Function)
+    );
+    expect(state.remove).toHaveBeenCalledBefore(state.replaceReferences);
+    expect(state.replaceReferences).toHaveBeenCalledBefore(state.finalize);
+  });
+  it('blocks deletion while a save or its creation predecessor still owns gallery settlement', async () => {
+    const previousOperationId = 'f43b23ce-40d1-4339-9b26-594d65c311d4';
+    state.generic.mockResolvedValueOnce({
+      ...record(),
+      payload: { studioConstructionSiteOperation: previousOperationId },
+    });
+    state.reserveGallery.mockResolvedValueOnce(false);
+    expect((await remove())?.status).toBe(409);
+    expect(state.reserveGallery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: JSON.stringify(['construction-sites.construction-site', 'target', '42']),
+        previousOperationId,
+      }),
+      expect.any(Function),
+      undefined
+    );
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.settleGallery).not.toHaveBeenCalled();
+    expect(state.replaceReferences).not.toHaveBeenCalled();
+  });
+  it('keeps references when the provider delete fails', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockRejectedValueOnce(new Error('provider failed'));
+    expect((await remove())?.status).toBe(502);
+    expect(state.settleGallery).toHaveBeenCalledWith(
+      expect.anything(),
+      'not_applied',
+      expect.any(Function)
+    );
+    expect(state.replaceReferences).not.toHaveBeenCalled();
+  });
+  it('records partial success without repeating a delete when media cleanup fails', async () => {
+    state.generic.mockResolvedValue(record());
+    state.remove.mockResolvedValue({ id: '42' });
+    state.replaceReferences.mockRejectedValueOnce(new Error('media unavailable'));
+    const response = await remove();
+    expect(response?.status).toBe(202);
+    expect(await response?.json()).toMatchObject({
+      data: { id: '42', reconciliationRequired: true },
+    });
+    expect(state.remove).toHaveBeenCalledTimes(1);
+    expect(state.finalize).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        providerOutcome: 'succeeded',
+        reconciliationStatus: 'reconciliation_required',
+        lastErrorCode: 'media_reference_cleanup_failed',
+        completedSteps: ['provider_write', 'tombstone'],
+      })
+    );
+  });
+  it('blocks invalid CSRF, missing rights, foreign types and denied ownership before deletion', async () => {
+    state.csrf = true;
+    expect((await remove())?.status).toBe(403);
+    state.csrf = false;
+    state.deny.add('construction-sites.delete');
+    expect((await remove())?.status).toBe(403);
+    expect(state.generic).not.toHaveBeenCalled();
+    state.deny.clear();
+    state.generic
+      .mockResolvedValueOnce({ ...record(), genericType: 'FAQ' })
+      .mockResolvedValue(record());
+    expect((await remove())?.status).toBe(404);
+    state.authorizeExisting.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    expect((await remove())?.status).toBe(403);
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.finalize).not.toHaveBeenCalled();
   });
   it('requires the exact plugin right and CSRF before any provider write', async () => {
     state.deny.add('construction-sites.create');
@@ -376,19 +476,10 @@ describe('construction-sites HTTP contract', () => {
     });
     expect(state.write).toHaveBeenCalledTimes(1);
   });
-  it('authorizes records before applying the page window', async () => {
-    state.list.mockResolvedValue(
-      Array.from({ length: 27 }, (_, index) => record(String(index + 1)))
-    );
-    state.resourceAccess.mockImplementation(({ item: current, actions }) =>
-      Object.fromEntries(actions.map((action: string) => [action, current.id !== '27']))
-    );
-    const response = await dispatch(new Request(`${base}?page=2&pageSize=25`));
-    expect(await response?.json()).toMatchObject({
-      pagination: { total: 26, page: 2 },
-      data: [expect.objectContaining({ id: expect.any(String) })],
-    });
+  it('rejects the retired construction sites collection GET', async () => {
+    expect((await dispatch(new Request(base)))?.status).toBe(405);
   });
+
   it('returns detail access metadata and never exposes an unreadable construction record', async () => {
     const response = await dispatch(new Request(`${base}/42`));
     expect(response?.status).toBe(200);
@@ -403,30 +494,6 @@ describe('construction-sites HTTP contract', () => {
     const denied = await dispatch(new Request(`${base}/42`));
     expect(denied?.status).toBe(403);
     expect(await denied?.json()).not.toHaveProperty('data');
-    expect(state.write).not.toHaveBeenCalled();
-  });
-  it.each([
-    ['search=brücke&category=Verkehr&dateStart=2026-11-03&dateEnd=2026-11-04', 1],
-    ['search=Andere', 0],
-    ['category=Andere', 0],
-    ['dateStart=2026-11-11', 0],
-    ['dateEnd=2026-10-31', 0],
-  ] as const)('applies construction filters before pagination: %s', async (query, total) => {
-    state.list.mockResolvedValue([
-      {
-        ...record(),
-        input: {
-          ...input(),
-          categories: [{ name: 'Verkehr' }],
-          dates: [{ dateStart: '2026-11-01', dateEnd: '2026-11-10' }],
-        },
-      },
-    ]);
-    const response = await dispatch(new Request(`${base}?${query}`));
-    expect(response?.status).toBe(200);
-    const body = await response?.json();
-    expect(body).toMatchObject({ pagination: { total, page: 1 } });
-    expect(body.data).toHaveLength(total);
     expect(state.write).not.toHaveBeenCalled();
   });
   it('writes the new gallery order without rechecking asset availability', async () => {

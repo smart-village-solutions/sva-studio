@@ -9,3 +9,5 @@ export type SsfVersionedContent<T> = T & { readonly contentRevision: string };
 
 export type SsfTenantEditorPage = 'appearance' | 'languages' | 'recordings' | 'feedback';
 export type SsfSystemEditorPage = 'default-configuration' | 'default-content';
+
+export const conversationEndTextFields = ['endConfirmation', 'endFeedbackInvitation'] as const;

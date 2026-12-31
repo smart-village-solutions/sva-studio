@@ -114,7 +114,12 @@ export async function removeJob(request: Request, ctx: AuthenticatedRequestConte
     return errorJson(403, 'csrf_validation_failed', 'csrf_validation_failed');
   const authorized = await jobLocalAccess(ctx, 'jobs.delete', id);
   if (isResponse(authorized)) return authorized;
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    existingContent: true,
+  });
   if (isResponse(actor)) return actor;
   const text = await request.text();
   let body: unknown;

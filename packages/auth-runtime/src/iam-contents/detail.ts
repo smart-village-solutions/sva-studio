@@ -12,6 +12,7 @@ import { loadMainserverContentProjectionCandidates } from './mainserver-content-
 import {
   authorizeReadableContentItem,
   hasGlobalContentMutationPermission,
+  hasGlobalContentReadPermission,
 } from './read-authorization.js';
 import {
   resolveContentAccess,
@@ -41,8 +42,9 @@ const loadProjectedMainserverContent = async (
   let candidates = await loadMainserverContentProjectionCandidates(projectionInput);
   if (
     candidates.length !== 1 &&
-    allowGlobalMutationFallback &&
-    (await hasGlobalContentMutationPermission(actor, contentType))
+    ((await hasGlobalContentReadPermission(actor, contentType)) ||
+      (allowGlobalMutationFallback &&
+        (await hasGlobalContentMutationPermission(actor, contentType))))
   ) {
     candidates = await loadMainserverContentProjectionCandidates({
       ...projectionInput,
@@ -97,11 +99,7 @@ export const getContentInternal = async (
           loadProjectedMainserverContent(actorResolution.actor, contentType, contentId, false),
         ]);
       } else {
-        item = await loadProjectedMainserverContent(
-          actorResolution.actor,
-          contentType,
-          contentId
-        );
+        item = await loadProjectedMainserverContent(actorResolution.actor, contentType, contentId);
         if (item) {
           projectedItem = true;
         }

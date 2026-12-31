@@ -39,7 +39,7 @@ const errorMessage = (
   fallbackKey: string
 ) => (error instanceof GenericItemsApiError ? error.message : pt(fallbackKey));
 
-export const useGenericItemsMediaAssets = () => {
+export const useGenericItemsMediaAssets = (canRead = true) => {
   const [mediaAssets, setMediaAssets] = React.useState<readonly HostMediaAssetListItem[]>([]);
 
   const [libraryLoading, setLibraryLoading] = React.useState(false);
@@ -88,13 +88,16 @@ export const useGenericItemsMediaAssets = () => {
   );
 
   React.useEffect(() => {
-    void refreshMediaAssets();
-  }, [refreshMediaAssets]);
+    if (canRead) void refreshMediaAssets();
+  }, [refreshMediaAssets, canRead]);
 
   return { mediaAssets, refreshMediaAssets, uploadMediaFile, libraryStatus };
 };
 
-export const useGenericItemsCategoryOptions = (pt: ReturnType<typeof usePluginTranslation>) => {
+export const useGenericItemsCategoryOptions = (
+  pt: ReturnType<typeof usePluginTranslation>,
+  canRead = true
+) => {
   const [categoryOptions, setCategoryOptions] = React.useState<
     readonly GenericItemCategoryOption[]
   >([]);
@@ -102,6 +105,12 @@ export const useGenericItemsCategoryOptions = (pt: ReturnType<typeof usePluginTr
   const [categoryOptionsError, setCategoryOptionsError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (!canRead) {
+      setCategoryOptions([]);
+      setCategoryOptionsError(pt('messages.categoriesUnavailable'));
+      setCategoryOptionsLoading(false);
+      return;
+    }
     void listGenericItemCategories()
       .then((categories) => {
         setCategoryOptions(categories);
@@ -114,7 +123,7 @@ export const useGenericItemsCategoryOptions = (pt: ReturnType<typeof usePluginTr
       .finally(() => {
         setCategoryOptionsLoading(false);
       });
-  }, [pt]);
+  }, [pt, canRead]);
 
   return { categoryOptions, categoryOptionsError, categoryOptionsLoading };
 };

@@ -21,7 +21,7 @@ export type WasteManagementAuditQuery = {
   readonly instanceId: string;
   readonly search?: string;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: number | 'all';
 };
 
 export type WasteManagementAuditOverview = {

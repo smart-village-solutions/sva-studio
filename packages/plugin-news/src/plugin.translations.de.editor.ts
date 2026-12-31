@@ -6,7 +6,8 @@ export const newsTranslationsDEEditor = {
     introOptional: 'Einleitung',
     categoryUnavailable:
       'Kategorien können derzeit nicht geladen werden. Bitte wenden Sie sich an Ihre Administration.',
-    noPushHint: 'Bei Entwurf oder geplanter Veröffentlichung wird kein Push versendet.',
+    noPushHint: 'Für Entwürfe ist kein Push möglich.',
+    plannedPush: 'Push geplant für {{date}}. Zielgruppe: {{target}}.',
     savedWithNewChanges:
       'Die Nachricht wurde angelegt. Weitere Änderungen sind noch nicht gespeichert. Beim Öffnen der gespeicherten Nachricht können Sie diese verwerfen oder hier weiter bearbeiten.',
     heading: 'Nachricht erfassen',
@@ -16,8 +17,6 @@ export const newsTranslationsDEEditor = {
     sourceOptional: 'Quelle (optional)',
     sourcePresent: 'Quelle eingetragen',
     sourceEmpty: 'Keine Quelle eingetragen',
-    pushResetHint:
-      'Bei Entwurf oder geplanter Veröffentlichung wird die Push-Auswahl zurückgesetzt. Für einen Versand müssen Sie sie bei sofortiger Veröffentlichung erneut aktivieren.',
     actions: {
       draft: 'Entwurf anlegen',
       immediate: 'Jetzt veröffentlichen',
@@ -277,6 +276,7 @@ export const newsTranslationsDEEditor = {
     title: 'Die Überschrift ist erforderlich.',
     publishedAt: 'Das Veröffentlichungsdatum ist erforderlich.',
     publicationDate: 'Das Publikationsdatum ist ungültig.',
+    pushLocalTime: 'Der Versand muss in der Zukunft und nach der Veröffentlichung liegen.',
     scheduledPublicationAt: 'Der geplante Veröffentlichungszeitpunkt ist ungültig.',
     charactersToBeShown: 'Die Zeichenbegrenzung muss eine nicht-negative Ganzzahl sein.',
     categories: 'Kategorien benötigen einen Namen mit maximal 128 Zeichen.',

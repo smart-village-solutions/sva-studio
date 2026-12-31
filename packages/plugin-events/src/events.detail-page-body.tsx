@@ -155,6 +155,7 @@ function EventsEditorFields(props: EventsDetailPageViewProps) {
   } = props;
   return (
     <EventsDetailEditorTabs
+      readOnly={props.readOnly}
       pt={pt}
       mode={mode}
       contentId={contentId}

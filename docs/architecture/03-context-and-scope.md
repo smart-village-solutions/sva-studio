@@ -153,7 +153,7 @@ Das optionale Gutscheinmodul verwendet den bestehenden Mainserver-Vertrag für v
 
 ## Mainserver-Suche im Studio
 
-Das optionale Suchplugin ergänzt den bestehenden Mainserver-Kontext um eine Suche über bereits sichtbar indexierte Inhalte. Es erhält Kandidaten aus Meilisearch und übernimmt die fachlichen Leseregeln der bestehenden Studio-/Mainserver-Detailzugriffe. Studio-eigene Inhalte und die Indexierung unsichtbarer Datensätze bleiben außerhalb dieses Umfangs.
+Das optionale Suchplugin ergänzt den bestehenden Mainserver-Kontext um eine Suche über bereits sichtbar indexierte Inhalte. Es erhält Kandidaten aus Meilisearch und übernimmt die fachlichen Leseregeln der bestehenden Studio-/Mainserver-Detailzugriffe. Zusätzlich verwaltet die Studiosuche mandanteneigene Suchverweise für redaktionell gewählte Ziele.
 
 ## Kommunaler Anwendungsarbeitsplatz
 

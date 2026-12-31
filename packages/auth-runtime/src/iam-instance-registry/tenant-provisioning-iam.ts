@@ -20,6 +20,7 @@ type TenantIamProbeFailureStage =
 type TenantIamProbeInput = {
   readonly instanceId: string;
   readonly authClientId?: string;
+  readonly tenantAdminClientSecret?: string;
   readonly requestId?: string;
 };
 
@@ -249,6 +250,7 @@ export const probeTenantIamAccess = async (input: TenantIamProbeInput) => {
   try {
     identityProvider = await resolveIdentityProviderForInstance(input.instanceId, {
       executionMode: 'tenant_admin',
+      tenantAdminClientSecret: input.tenantAdminClientSecret,
     });
   } catch (error) {
     logTenantIamProbeCompleted({

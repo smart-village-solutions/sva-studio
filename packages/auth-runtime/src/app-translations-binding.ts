@@ -1,4 +1,5 @@
 import {
+  compareUtf16CodeUnits,
   APP_TRANSLATION_MAX_LOCALES,
   isAppTranslationLocale,
   isValidInstanceId,
@@ -78,7 +79,9 @@ const readNewsLocales = async (instanceId: string): Promise<string[]> => {
   const selection = resolveTranslationProviders(deepL, ssf);
   const pilot = ssf ? null : readSsfTranslationConfig(instanceId);
   const pilotLocales = pilot ? await verifySsfTranslationLocales(pilot) : [];
-  return [...new Set([...selection.setup.selectedLocales, ...pilotLocales])].sort();
+  return [...new Set([...selection.setup.selectedLocales, ...pilotLocales])].sort(
+    compareUtf16CodeUnits
+  );
 };
 
 const isStudioDevDemo = (instanceId: string | null | undefined): boolean =>

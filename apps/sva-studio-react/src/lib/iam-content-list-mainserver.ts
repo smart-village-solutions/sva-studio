@@ -1,4 +1,9 @@
-import type { ContentJsonValue, IamContentListItem } from '@sva/core';
+import type {
+  ContentJsonValue,
+  IamContentListItem,
+  IamProjectedConstructionSiteFields,
+  IamProjectedJobFields,
+} from '@sva/core';
 
 import { createMainserverItemAccess, type PermissionView } from './iam-content-list-mainserver-access.js';
 
@@ -17,13 +22,15 @@ type MainserverCategorizedItem = Readonly<{
   dataProvider?: MainserverDataProvider;
 }>;
 
-type MainserverNewsItem = MainserverCategorizedItem & Readonly<{
-  title?: string;
-  contentBlocks?: readonly Readonly<{ title?: string }>[];
-  author: string;
-  payload?: unknown;
-  publishedAt?: string;
-}>;
+type MainserverNewsItem = MainserverCategorizedItem &
+  Readonly<{
+    pushNotificationsSentAt?: string;
+    title?: string;
+    contentBlocks?: readonly Readonly<{ title?: string }>[];
+    author: string;
+    payload?: unknown;
+    publishedAt?: string;
+  }>;
 
 type MainserverEventItem = MainserverCategorizedItem & Readonly<{
   title?: string;
@@ -54,6 +61,8 @@ type MainserverPoiItem = MainserverCategorizedItem & Readonly<{
 }>;
 
 type MainserverGenericItem = MainserverCategorizedItem & Readonly<{
+  jobList?: IamProjectedJobFields;
+  constructionSiteList?: IamProjectedConstructionSiteFields;
   title?: string;
   genericType?: string;
   pointOfInterestId?: string;
@@ -154,9 +163,13 @@ const mapNewsProjectionPayload = (item: MainserverNewsItem): ContentJsonValue =>
     item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
       ? item.payload
       : undefined;
-  if (!payload && !item.categories?.length) return toContentJsonValue(item.payload);
+  if (!payload && !item.categories?.length && !item.pushNotificationsSentAt)
+    return toContentJsonValue(item.payload);
   return toContentJsonValue({
     ...payload,
+    ...(item.pushNotificationsSentAt
+      ? { pushNotificationsSentAt: item.pushNotificationsSentAt }
+      : {}),
     ...(item.categories?.length ? { categories: item.categories } : {}),
     mainserverCategoryIds: directCategoryIds(item.categories),
   });
@@ -265,7 +278,7 @@ export const mapTourItem = (item: Readonly<{
   updatedAt?: string | null;
   visible?: boolean | null;
   active?: boolean | null;
-  categories: readonly Readonly<{ id: string }>[];
+  categories: readonly Readonly<{ id: string; name?: string | null }>[];
   dataProvider?: Readonly<{ id: string; name?: string | null }> | null;
 }>, instanceId: string): IamContentListItem => ({
   id: item.id,
@@ -279,7 +292,11 @@ export const mapTourItem = (item: Readonly<{
   authorDisplayMode: 'organization',
   author: 'mainserver',
   ...mapDataProviderProjection(item.dataProvider ? { id: item.dataProvider.id, name: item.dataProvider.name ?? undefined } : undefined),
-  payload: toContentJsonValue({ active: item.active, mainserverCategoryIds: item.categories.map(({ id }) => id) }),
+  payload: toContentJsonValue({
+    active: item.active,
+    mainserverCategoryIds: item.categories.map(({ id }) => id),
+    categoryNames: item.categories.flatMap(({ name }) => typeof name === 'string' ? [name] : []),
+  }),
   status: item.visible === true ? 'published' : 'draft',
   validationState: 'valid',
   historyRef: `mainserver:tours:${item.id}`,
@@ -304,6 +321,8 @@ export const mapGenericItem = (
   ...mapDataProviderProjection(item.dataProvider),
   payload: toContentJsonValue({
     genericType: item.genericType,
+    ...(item.jobList ? { jobList: item.jobList } : {}),
+    ...(item.constructionSiteList ? { constructionSiteList: item.constructionSiteList } : {}),
     ...(item.pointOfInterestId ? { pointOfInterestId: item.pointOfInterestId } : {}),
     keywords: item.keywords,
     payload: item.payload,

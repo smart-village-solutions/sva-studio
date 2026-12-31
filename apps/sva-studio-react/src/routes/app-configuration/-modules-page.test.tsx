@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModulesArea } from './-app-versions';
 import { AppModulesPage } from './-modules-page';
@@ -79,12 +79,67 @@ describe('App modules overview', () => {
     expect(screen.queryByRole('heading', { name: /^Alltag und Service/ })).toBeNull();
   });
 
+  it('shows the events tile in the content group for events readers only (#2189)', () => {
+    state.allowed.add('events.appConfiguration.read');
+    renderPage();
+    expect(screen.getByRole('heading', { level: 2, name: 'Inhalte (1)' })).toBeTruthy();
+    const tile = screen.getByRole('link', { name: /Events/ });
+    expect(tile.getAttribute('href')).toBe('/app-configuration/modules/events');
+    expect(tile.textContent).toContain('Kalender- und Detailoptionen für Veranstaltungen');
+    expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^Alltag und Service/ })).toBeNull();
+  });
+
+  it('shows the vouchers tile in „Alltag und Service“ before Wetter for voucher readers (#2191)', () => {
+    state.allowed.add('vouchers.appConfiguration.read');
+    state.allowed.add('weather.appConfiguration.read');
+    renderPage();
+    const group = screen.getByRole('heading', { level: 2, name: 'Alltag und Service (2)' }).closest('section')!;
+    const links = within(group).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/app-configuration/modules/vouchers',
+      '/app-configuration/modules/weather',
+    ]);
+    expect(links[0]!.textContent).toContain('Kacheln der Gutschein-Startseite');
+    expect(screen.queryByRole('heading', { name: /^Inhalte/ })).toBeNull();
+  });
+
+  it('shows the news tile first in „Inhalte“ for news readers (#2188)', () => {
+    state.allowed.add('news.appConfiguration.read');
+    state.allowed.add('events.appConfiguration.read');
+    renderPage();
+    const tiles = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(tiles).toEqual(['/app-configuration/modules/news', '/app-configuration/modules/events']);
+    expect(screen.getByRole('link', { name: /Nachrichten/ })).toBeTruthy();
+  });
+
+  it('does not show the news tile for content rights alone', () => {
+    state.allowed.add('news.read');
+    state.allowed.add('news.update');
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Nachrichten/ })).toBeNull();
+  });
+
+  it('does not show the vouchers tile for content rights alone', () => {
+    state.allowed.add('vouchers.read');
+    state.allowed.add('vouchers.update');
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Gutscheine/ })).toBeNull();
+  });
+
   it('does not show the places tile for content or App-Konfiguration rights alone', () => {
     for (const action of ['poi.read', 'poi.update', 'application-workspace.settings.read'])
       state.allowed.add(action);
     renderPage();
     expect(screen.queryByRole('link', { name: /Orte/ })).toBeNull();
     expect(screen.getByText('Kein App-Modul verfügbar')).toBeTruthy();
+  });
+
+  it('does not show the events tile for content rights alone', () => {
+    state.allowed.add('events.read');
+    state.allowed.add('events.update');
+    renderPage();
+    expect(screen.queryByRole('link', { name: /Events/ })).toBeNull();
   });
 
   it('shows only the loading state until the rights are known', () => {
@@ -97,7 +152,8 @@ describe('App modules overview', () => {
   });
 
   it('hides tiles and the selector without a module or globalSettings read right', () => {
-    state.allowed.add('news.appConfiguration.read');
+    // A module without a page yet.
+    state.allowed.add('waste-management.appConfiguration.read');
     renderPage();
     expect(screen.queryByRole('link', { name: /Wetter/ })).toBeNull();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();

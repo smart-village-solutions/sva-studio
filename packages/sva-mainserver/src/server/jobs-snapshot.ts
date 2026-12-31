@@ -27,6 +27,7 @@ const numeric = (value: unknown): number | null =>
       ? Number(value)
       : null;
 const date = (value: unknown) => string(value).slice(0, 10);
+
 const contact = (value: unknown): JobInput['contacts'][number] => {
   const item = object(value);
   return {

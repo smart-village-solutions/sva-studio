@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import { useLayoutEffect, useRef } from 'react';
 import {
   Button,
@@ -19,7 +20,7 @@ import {
 import { EmailMonitoringPagination } from './waste-management.email-monitoring.controls.js';
 type MonitoringListSearch = {
   page: number;
-  pageSize?: number;
+  pageSize?: WastePageSize;
   status?: WasteEmailSubscriptionStatus;
 };
 type TableProps = {
@@ -74,7 +75,7 @@ export const EmailMonitoringSubscriptionTable = ({
   returnToSubscription,
 }: TableProps & {
   onPage: (page: number) => void;
-  onPageSize: (pageSize: number) => void;
+  onPageSize: (pageSize: WastePageSize) => void;
   returnToSubscription?: string;
 }) => {
   const { heading, section } = useSubscriptionListFocus(returnToSubscription, loading);
@@ -194,11 +195,15 @@ export const EmailMonitoringDeliveryTable = ({
   error,
   onRetry,
   deliveryPage,
+  deliveryPageSize,
   onDeliveryPage,
+  onDeliveryPageSize,
 }: TableProps & {
   subscriptionId: string;
   deliveryPage: number;
+  deliveryPageSize: WastePageSize;
   onDeliveryPage: (page: number) => void;
+  onDeliveryPageSize: (pageSize: WastePageSize) => void;
   error: string | null;
   onRetry: () => void;
 }) => {
@@ -239,8 +244,10 @@ export const EmailMonitoringDeliveryTable = ({
         footer={
           <EmailMonitoringPagination
             page={deliveryPage}
+            pageSize={deliveryPageSize}
             total={data.deliveryTotal}
             onPage={onDeliveryPage}
+            onPageSize={onDeliveryPageSize}
             pt={pt}
           />
         }

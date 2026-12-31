@@ -65,6 +65,13 @@ describe('SSF V2 response contracts', () => {
       overrides: { staff: { dashboard: { headline: 'Tenant A dashboard' } } },
     });
     expect(validateRuntime(resolvedRuntime), JSON.stringify(validateRuntime.errors)).toBe(true);
+
+    const guest = resolvedRuntime.guestLanguages[0];
+    if (!guest) throw new Error('The runtime fixture must include a guest language');
+    guest.guest.endConfirmation = 'The conversation will end for both sides.';
+    resolvedRuntime.staff.endFeedbackInvitation = 'You can share feedback after the conversation.';
+    expect(validateRuntime(resolvedRuntime), JSON.stringify(validateRuntime.errors)).toBe(true);
+    expect(ssfRuntimeConfigurationV2Schema.safeParse(resolvedRuntime).success).toBe(true);
   });
 
   it('rejects unsafe links and inconsistent storage policy', () => {

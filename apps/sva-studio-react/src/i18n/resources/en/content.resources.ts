@@ -112,6 +112,10 @@ export const contentENResources = {
     headerType: 'Type',
     headerOwner: 'Owner',
     ownerUnavailable: 'Unknown',
+    pushSent: 'Push sent on {{date}}',
+    pushPlanned: 'Push scheduled for {{date}}',
+    pushStopped: 'Reschedule push',
+    pushFailed: 'Push unconfirmed',
     headerPublished: 'Published at',
     headerCreated: 'Created at',
     headerUpdated: 'Updated at',
@@ -175,6 +179,7 @@ export const contentENResources = {
     contextUnavailable:
       'The author context could not be determined unambiguously. Write actions remain blocked.',
     resourceLoading: 'The resource principal is loading. Write actions are temporarily blocked.',
+    resourceDenied: 'You do not have permission to read this content.',
     resourceUnavailable:
       'The resource principal could not be determined unambiguously. Write actions remain blocked.',
     mainserverNotReady:
@@ -184,6 +189,7 @@ export const contentENResources = {
     title: 'Owner',
     currentOwner: 'Current owner',
     noOwner: 'No unambiguous owner assigned',
+    externalOwner: '{{name}} (external)',
     ownerUnresolved: 'Not unambiguously assigned to an account or organization.',
     ownerResolutionFailed: 'The account or organization assignment could not be checked.',
     account: 'Personal account',
@@ -220,6 +226,8 @@ export const contentENResources = {
     credentialsMissing: 'No usable credentials are configured for the selected target owner.',
     targetVerificationFailed: 'The target owner DataProvider assignment could not be confirmed.',
     unsupported: 'This content type does not support ownership transfer.',
+    checking: 'Checking transfer permission.',
+    checkFailed: 'Could not check transfer permission.',
     providerRejected: 'The Mainserver rejected the transfer.',
     reconciliationRequired:
       'The transfer result is ambiguous. Do not retry and have the operation reviewed.',
@@ -271,6 +279,7 @@ export const contentENResources = {
       '{{failedCount}} content items could not be deleted. The failed selection is retained.',
     deleteRefreshError: 'Deletion succeeded, but the content list could not be refreshed.',
     loading: 'Loading content ...',
+    refreshing: 'Refreshing content …',
     loadError: 'Content could not be loaded.',
     saveError: 'Content could not be saved.',
     actionsDisabled:

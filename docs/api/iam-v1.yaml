@@ -926,7 +926,11 @@ paths:
         '403':
           description: Konto gesperrt oder Berechtigung beziehungsweise passende Mitgliedschaft fehlt.
         '503':
-          description: Aktueller Konto- oder Sperrstatus ist nicht prüfbar.
+          description: Aktueller Konto- oder Sperrstatus ist nicht prüfbar oder die Nutzerdaten können nicht aus Keycloak geladen werden (`keycloak_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '200':
           description: Erfolgreiche Nutzerliste.
           content:
@@ -1007,6 +1011,12 @@ paths:
                 $ref: '#/components/schemas/UserItemResponse'
         '404':
           description: Nutzer nicht gefunden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Nutzerdaten können nicht aus Keycloak geladen werden (`keycloak_unavailable`).
           content:
             application/json:
               schema:
@@ -1678,7 +1688,7 @@ paths:
           required: false
           schema:
             type: string
-          description: Freitextsuche innerhalb der Inhalte.
+          description: Freitextsuche innerhalb der Inhalte. Für Stellenanzeigen durchsucht sie den Titel.
         - in: query
           name: type
           required: false
@@ -1693,6 +1703,55 @@ paths:
             minLength: 1
             maxLength: 128
           description: Filtert vor der Seiteneinteilung nach der direkt zugeordneten Mainserver-Kategorie.
+        - in: query
+          name: version
+          required: false
+          schema:
+            type: string
+            enum: [standard, versioned]
+          description: Filtert statische Seiten vor der Seiteneinteilung nach Standardvariante oder App-Version.
+        - in: query
+          name: employmentType
+          required: false
+          schema:
+            type: string
+            maxLength: 1000
+          description: Filtert Stellenanzeigen vor der Seiteneinteilung nach Anstellungsart.
+        - in: query
+          name: visible
+          required: false
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: Filtert Stellenanzeigen vor der Seiteneinteilung nach Sichtbarkeit.
+        - in: query
+          name: temporal
+          required: false
+          schema:
+            type: string
+            enum: [planned, ongoing, ended, incomplete]
+          description: Filtert Stellenanzeigen nach zeitlichem Status am Abfragetag in Europe/Berlin.
+        - in: query
+          name: category
+          required: false
+          schema:
+            type: string
+            maxLength: 1000
+          description: Filtert Baustellen nach dem exakt zugeordneten Kategorienamen.
+        - in: query
+          name: dateStart
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Filtert Baustellen, deren erster Zeitraum an diesem Tag oder später endet.
+        - in: query
+          name: dateEnd
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Filtert Baustellen, deren erster Zeitraum an diesem Tag oder früher beginnt.
         - in: query
           name: selection
           required: false
@@ -2281,8 +2340,20 @@ paths:
   /api/v1/iam/media/{assetId}/delivery:
     parameters: [{ name: assetId, in: path, required: true, schema: { type: string } }]
     get:
-      summary: Medium ausliefern
-      responses: { default: { description: 'Antwort des Endpunkts.' } }
+      summary: Auslieferungsadresse für das Original oder eine gespeicherte Bildvariante abrufen
+      parameters:
+        - name: variant
+          in: query
+          description: Optional und höchstens einmal anzugeben. Ohne Auswahl wird das Original verwendet.
+          schema: { type: string, enum: [thumbnail, teaser, hero] }
+      responses:
+        '200': { description: Öffentliche oder zeitlich befristete signierte Auslieferungsadresse. }
+        '400': { description: Ungültige oder mehrfache Variantenauswahl. }
+        '403': { description: Keine Berechtigung für das Medium. }
+        '404': { description: Medium oder angeforderte Variante nicht verfügbar. }
+        '409': { description: Medium noch nicht freigegeben. }
+        '503': { description: Medienspeicher nicht erreichbar. }
+        default: { description: Sonstiger Fehler. }
   /iam/governance/workflows/{caseId}:
     parameters: [{ name: caseId, in: path, required: true, schema: { type: string } }]
     get:

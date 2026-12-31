@@ -260,6 +260,19 @@ Für ältere Tenants gilt zusätzlich:
 Zusätzlich zum menschlichen Tenant-Admin benötigt der technische Tenant-Admin-Client
 `iam.instances.tenantAdminClient.clientId` einen eigenen Service-Account im Tenant-Realm.
 
+Ab Keycloak 26.8.2 benötigt dessen Access-Token für die Admin-REST-API den Scope
+`kc-admin-api` und die Admin-API-Audience des Tenant-Realms. Der bestätigte
+Abgleich verbindet den von Keycloak bereitgestellten Scope als Standard-Scope
+mit genau diesem Client und prüft die tatsächliche Zuweisung. Bei einem Server,
+der den Scope noch nicht bereitstellt, bleibt die Client-Einrichtung kompatibel.
+[Keycloak-Migrationshinweise](https://www.keycloak.org/docs/26.8.4/upgrading/)
+
+Vor dem erfolgreichen Abschluss eines neuen Realms fordert die bestehende
+IAM-Probe mit Client-ID und Secret aus der Instanz-Registry ein frisches
+Client-Credentials-Token aus dem Tenant-Realm an. Damit liest sie Rollen,
+Benutzer und den Login-Client über die Admin-REST-API. Ein fehlgeschlagener
+Nachweis blockiert den Abschluss.
+
 ### Minimaler Rollenvertrag für den Service-Account
 
 Dem Service-Account des Tenant-Admin-Clients werden mindestens folgende

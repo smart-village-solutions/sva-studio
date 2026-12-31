@@ -8,6 +8,21 @@ import {
 import { studioServerPluginSnapshot } from './plugin-catalog.server';
 
 describe('mainserver content registry', () => {
+  it.each([
+    { contentUi: { contentType: 'news.article', hostContentList: { usePluginListView: true } } },
+    {
+      capabilities: { list: { dedicatedRoute: true } },
+      contentUi: { contentType: 'news.article' },
+    },
+  ] as const)('rejects a Mainserver list without host projection at registration', (resource) => {
+    expect(() =>
+      assertMainserverContentBindingsMatchRegistry({
+        contentTypes: [],
+        adminResources: [resource],
+      })
+    ).toThrow('mainserver_content_list_requires_host_projection:news.article');
+  });
+
   it('matches every installed plugin content type of the real catalog', () => {
     const { registry } = studioServerPluginSnapshot;
     const registeredContentTypes = new Set(registry.contentTypes.map((entry) => entry.contentType));
@@ -37,6 +52,29 @@ describe('mainserver content registry', () => {
         ],
       })
     ).toThrow('mainserver_content_binding_read_action_mismatch:jobs.job:jobs.read:jobs.view');
+  });
+
+  it('rejects an installed Mainserver type without an explicit read action', () => {
+    expect(() =>
+      assertMainserverContentBindingsMatchRegistry({
+        adminResources: [],
+        contentTypes: [{ contentType: 'tours.tour' }],
+      })
+    ).toThrow('mainserver_content_read_action_missing:tours.tour');
+  });
+
+  it('rejects a host-projected list without a corresponding content binding', () => {
+    expect(() =>
+      assertMainserverContentBindingsMatchRegistry({
+        contentTypes: [],
+        adminResources: [{
+          contentUi: {
+            contentType: 'parking.lot',
+            hostContentList: { usePluginListView: true, dataSource: 'host-projection' },
+          },
+        }],
+      })
+    ).toThrow('mainserver_content_binding_missing:parking.lot');
   });
 
   it('rejects a GenericItem content type without a host binding', () => {

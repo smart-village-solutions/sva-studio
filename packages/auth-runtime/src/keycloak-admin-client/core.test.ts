@@ -1573,9 +1573,13 @@ describe('Keycloak admin client', () => {
         extraEffectiveRole?: boolean;
         defaultMissing?: boolean;
         detachStatus?: number;
+        adminApiScope?: 'missing' | 'assigned';
+        keepScopeUnassigned?: boolean;
       } = {}
     ) => {
       let realmRoles = [defaultRole, unrelatedRole];
+      const adminApiScope = { id: 'admin-api-scope', name: 'kc-admin-api' };
+      let scopeAssigned = options.adminApiScope === 'assigned';
       const fetchImpl = vi.fn(async (input: string | URL, init?: RequestInit) => {
         const url = new URL(input);
         const path = url.pathname;
@@ -1587,6 +1591,15 @@ describe('Keycloak admin client', () => {
         }
         if (path.endsWith('/service-account-user'))
           return createJsonResponse(200, { id: 'studio-service-user' });
+        if (path === '/admin/realms/demo/client-scopes')
+          return createJsonResponse(200, options.adminApiScope ? [adminApiScope] : []);
+        const defaultScopes = '/admin/realms/demo/clients/tenant-admin-id/default-client-scopes';
+        if (path === defaultScopes && init?.method === 'GET')
+          return createJsonResponse(200, scopeAssigned ? [adminApiScope] : []);
+        if (path === `${defaultScopes}/${adminApiScope.id}` && init?.method === 'PUT') {
+          if (!options.keepScopeUnassigned) scopeAssigned = true;
+          return new Response(null, { status: 204 });
+        }
         if (path === '/admin/realms/demo')
           return createJsonResponse(200, {
             realm: 'demo',
@@ -1655,6 +1668,39 @@ describe('Keycloak admin client', () => {
       expect(fetchImpl.mock.calls.some(([url]) => String(url).includes('client-secret'))).toBe(
         false
       );
+    });
+
+    it('assigns the realm Admin API scope only to the technical client and reads it back', async () => {
+      const { client, fetchImpl } = await createSharedRealmClient({ adminApiScope: 'missing' });
+      expect((await client.getTenantAdminServiceAccess('tenant-admin')).adminApiScope).toEqual({
+        id: 'admin-api-scope',
+        assigned: false,
+      });
+
+      await client.ensureTenantAdminServiceAccess('tenant-admin');
+      await client.ensureTenantAdminServiceAccess('tenant-admin');
+
+      expect(fetchImpl.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([
+        [
+          'https://keycloak.example/admin/realms/demo/clients/tenant-admin-id/default-client-scopes/admin-api-scope',
+          expect.objectContaining({ method: 'PUT' }),
+        ],
+      ]);
+      expect((await client.getTenantAdminServiceAccess('tenant-admin')).adminApiScope).toEqual({
+        id: 'admin-api-scope',
+        assigned: true,
+      });
+    });
+
+    it('fails when Keycloak acknowledges the default scope assignment but does not apply it', async () => {
+      const { client } = await createSharedRealmClient({
+        adminApiScope: 'missing',
+        keepScopeUnassigned: true,
+      });
+      await expect(client.ensureTenantAdminServiceAccess('tenant-admin')).rejects.toMatchObject({
+        code: 'tenant_admin_service_access_readback_failed',
+        retryable: false,
+      });
     });
 
     it.each([{ keepDefault: true }, { extraEffectiveRole: true }])(
@@ -1740,7 +1786,8 @@ describe('Keycloak admin client', () => {
           { id: 'role-manage-realm', name: 'manage-realm' },
           { id: 'role-view-clients', name: 'view-clients' },
         ])
-      );
+      )
+      .mockResolvedValueOnce(createJsonResponse(200, []));
 
     const client = await createClient(fetchImpl);
 
@@ -1822,7 +1869,8 @@ describe('Keycloak admin client', () => {
           { id: 'role-manage-realm', name: 'manage-realm' },
           { id: 'role-view-clients', name: 'view-clients' },
         ])
-      );
+      )
+      .mockResolvedValueOnce(createJsonResponse(200, []));
 
     const client = await createClient(fetchImpl);
 
@@ -1833,7 +1881,7 @@ describe('Keycloak admin client', () => {
     ]);
     expect(fetchImpl.mock.calls[9]?.[1]?.method).toBe('GET');
     expect(String(fetchImpl.mock.calls[10]?.[0])).toContain('/composite');
-    expect(fetchImpl).toHaveBeenCalledTimes(11);
+    expect(fetchImpl).toHaveBeenCalledTimes(12);
   });
 
   it('adds client read access before revoking legacy client write access', async () => {
@@ -1899,7 +1947,8 @@ describe('Keycloak admin client', () => {
           { id: 'role-manage-realm', name: 'manage-realm' },
           { id: 'role-view-clients', name: 'view-clients' },
         ])
-      );
+      )
+      .mockResolvedValueOnce(createJsonResponse(200, []));
 
     const client = await createClient(fetchImpl);
 
@@ -1909,7 +1958,7 @@ describe('Keycloak admin client', () => {
     expect(fetchImpl.mock.calls[9]?.[1]?.method).toBe('DELETE');
     expect(fetchImpl.mock.calls[10]?.[1]?.method).toBe('GET');
     expect(String(fetchImpl.mock.calls[11]?.[0])).toContain('/composite');
-    expect(fetchImpl).toHaveBeenCalledTimes(12);
+    expect(fetchImpl).toHaveBeenCalledTimes(13);
   });
 
   it('fails closed when the tenant admin service role readback still has client write access', async () => {
@@ -2004,7 +2053,8 @@ describe('Keycloak admin client', () => {
           { id: 'role-query-groups', name: 'query-groups' },
           { id: 'role-query-clients', name: 'query-clients' },
         ])
-      );
+      )
+      .mockResolvedValueOnce(createJsonResponse(200, []));
 
     const client = await createClient(fetchImpl);
 
@@ -2012,7 +2062,7 @@ describe('Keycloak admin client', () => {
     expect(fetchImpl.mock.calls.slice(1).some((call) => call[1]?.method === 'POST')).toBe(false);
     expect(fetchImpl.mock.calls.some((call) => call[1]?.method === 'DELETE')).toBe(false);
     expect(String(fetchImpl.mock.calls[9]?.[0])).toContain('/composite');
-    expect(fetchImpl).toHaveBeenCalledTimes(10);
+    expect(fetchImpl).toHaveBeenCalledTimes(11);
   });
 
   it.each(['manage-clients', 'create-client', 'impersonation'])(

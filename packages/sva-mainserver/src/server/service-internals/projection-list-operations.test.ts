@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createProjectionListOperations } from './projection-list-operations.js';
+import { mapGenericItem } from './generic-item-mappers.js';
 
 const config = {
   instanceId: 'de-musterhausen',
@@ -24,6 +25,58 @@ const genericTypeOwnership = {
 } as const;
 
 describe('projection list operations', () => {
+  it('projects the Jobs columns using the same normalized fields as a single-item read', async () => {
+    const item = {
+      id: 'job-1',
+      title: 'Ausbildung',
+      genericType: 'Job',
+      visible: false,
+      publicationDate: '2026-02-01T00:00:00Z',
+      payload: { employmentType: 'Vollzeit' },
+      dates: [{ dateEnd: '2026-04-30T00:00:00Z' }],
+      companies: [{ name: 'Stadt' }, { name: 'Zweitstelle' }],
+    };
+    const execute = vi.fn().mockResolvedValue({ genericItems: [item] });
+    const result = await createProjectionListOperations(execute).listProjectionWithConfig(
+      'jobs.job', input, config, { ...genericTypeOwnership, Job: 'jobs.job' }
+    );
+    const fields = {
+      employer: 'Stadt',
+      employmentType: 'Vollzeit',
+      publicationDate: '2026-02-01',
+      dateEnd: '2026-04-30',
+      visible: false,
+    };
+    expect(result.data[0]?.jobList).toEqual(fields);
+    expect(mapGenericItem(item).jobList).toEqual(fields);
+    expect(execute.mock.calls[0]?.[0].variables).toMatchObject({ includeJobFields: true });
+  });
+
+  it('projects the same construction site fields in list and single-item reads', async () => {
+    const item = {
+      id: 'site-1',
+      title: 'Brückenbau',
+      genericType: 'ConstructionSite',
+      categories: [{ id: '1', name: 'Verkehr' }],
+      dates: [{ dateStart: '2026-03-01', dateEnd: '2026-03-15' }],
+      locations: [{ name: 'Brücke' }, { name: 'Nebenstraße' }],
+    };
+    const execute = vi.fn().mockResolvedValue({ genericItems: [item] });
+    const result = await createProjectionListOperations(execute).listProjectionWithConfig(
+      'construction-sites.construction-site', input, config,
+      { ...genericTypeOwnership, ConstructionSite: 'construction-sites.construction-site' }
+    );
+    const fields = {
+      location: 'Brücke', categoryNames: ['Verkehr'],
+      dateStart: '2026-03-01', dateEnd: '2026-03-15',
+    };
+    expect(result.data[0]?.constructionSiteList).toEqual(fields);
+    expect(mapGenericItem(item).constructionSiteList).toEqual(fields);
+    expect(execute.mock.calls[0]?.[0].variables).toMatchObject({
+      includeConstructionSiteFields: true, includeDates: true,
+    });
+  });
+
   it('loads only allowlisted compact fields and skips invalid rows', async () => {
     const execute = vi.fn().mockResolvedValue({
       newsItems: [

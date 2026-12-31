@@ -4,6 +4,7 @@ import type { WasteFractionRecord } from '@sva/waste-management-contracts';
 import { IconChecklist } from '@tabler/icons-react';
 import type { FormEvent } from 'react';
 
+import type { useCoverageCheckForm } from './use-waste-location-coverage-check.js';
 import type { WasteLocationCoverageDataStatus } from './use-waste-master-data-state.js';
 
 const CoverageDateFields = ({
@@ -87,41 +88,21 @@ const IncludeDraftsField = ({
   );
 };
 
-export const CoverageCheckForm = ({
+const CoverageCheckForm = ({
   fractions,
   disabled,
-  checking,
-  fractionId,
-  year,
-  startDate,
-  endDate,
-  includeDrafts,
-  onFractionChange,
-  onYearChange,
-  onStartDateChange,
-  onEndDateChange,
-  onIncludeDraftsChange,
+  form,
   onSubmit,
-}: Readonly<{
+}: {
   fractions: readonly WasteFractionRecord[];
-  disabled?: boolean;
-  checking?: boolean;
-  fractionId: string;
-  year: string;
-  startDate: string;
-  endDate: string;
-  includeDrafts: boolean;
-  onFractionChange: (value: string) => void;
-  onYearChange: (value: string) => void;
-  onStartDateChange: (value: string) => void;
-  onEndDateChange: (value: string) => void;
-  onIncludeDraftsChange: (value: boolean) => void;
+  disabled: boolean;
+  form: ReturnType<typeof useCoverageCheckForm>;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-}>) => {
+}) => {
   const pt = usePluginTranslation('wasteManagement');
   return (
     <form
-      className="mt-4 grid gap-3 lg:grid-cols-[minmax(220px,1fr)_120px_180px_180px_auto] lg:items-end"
+      className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(10rem,1fr)_6rem_9rem_9rem_auto] lg:items-start"
       onSubmit={onSubmit}
       noValidate
     >
@@ -131,9 +112,9 @@ export const CoverageCheckForm = ({
       >
         <Select
           id="waste-location-coverage-fraction"
-          value={fractionId}
+          value={form.fractionId}
           disabled={disabled}
-          onChange={(event) => onFractionChange(event.target.value)}
+          onChange={(event) => form.setFractionId(event.currentTarget.value)}
         >
           <option value="">{pt('masterData.locationsWorkspace.coverage.fractionUnset')}</option>
           {fractions.map((fraction) => (
@@ -144,74 +125,104 @@ export const CoverageCheckForm = ({
         </Select>
       </StudioField>
       <CoverageDateFields
-        year={year}
-        startDate={startDate}
-        endDate={endDate}
-        onYearChange={onYearChange}
-        onStartDateChange={onStartDateChange}
-        onEndDateChange={onEndDateChange}
+        year={form.year}
+        startDate={form.startDate}
+        endDate={form.endDate}
+        onYearChange={form.changeYear}
+        onStartDateChange={form.changeStartDate}
+        onEndDateChange={form.changeEndDate}
       />
-      <Button type="submit" disabled={disabled || checking} aria-busy={checking}>
+      <Button
+        type="submit"
+        className="self-end lg:mt-6 lg:self-start"
+        disabled={disabled || form.checking}
+        aria-busy={form.checking}
+      >
         <IconChecklist aria-hidden="true" className="h-4 w-4" />
         {pt(
-          checking
+          form.checking
             ? 'masterData.locationsWorkspace.coverage.checking'
             : 'masterData.locationsWorkspace.coverage.check'
         )}
       </Button>
-      <IncludeDraftsField checked={includeDrafts} onChange={onIncludeDraftsChange} />
+      <IncludeDraftsField checked={form.includeDrafts} onChange={form.setIncludeDrafts} />
     </form>
   );
 };
 
-export const CoverageFractionsAvailability = ({
+const coverageKey = 'masterData.locationsWorkspace.coverage';
+
+const CoverageDataNotice = ({
+  resource,
   status,
-  hasFractions,
-}: Readonly<{
+  empty = false,
+}: {
+  resource: 'fractions' | 'tours';
   status: WasteLocationCoverageDataStatus;
-  hasFractions: boolean;
-}>) => {
+  empty?: boolean;
+}) => {
   const pt = usePluginTranslation('wasteManagement');
-
-  if (status === 'loading' || status === 'idle') {
-    return (
-      <p className="mt-3 text-sm text-muted-foreground" role="status">
-        {pt('masterData.locationsWorkspace.coverage.fractionsLoading')}
-      </p>
-    );
-  }
-
   if (status === 'error') {
     return (
-      <p className="mt-3 text-sm text-destructive" role="alert">
-        {pt('masterData.locationsWorkspace.coverage.fractionsLoadError')}
+      <p className="mt-2 text-sm text-destructive" role="alert">
+        {pt(`${coverageKey}.${resource}LoadError`)}
       </p>
     );
   }
-
-  return hasFractions ? null : (
-    <p className="mt-3 text-sm text-muted-foreground" role="status">
-      {pt('masterData.locationsWorkspace.coverage.fractionsEmpty')}
+  if (status === 'ready' && !empty) return null;
+  const key = status === 'ready' ? 'fractionsEmpty' : `${resource}Loading`;
+  return (
+    <p className="mt-2 text-sm text-muted-foreground" role="status">
+      {pt(`${coverageKey}.${key}`)}
     </p>
   );
 };
 
-export const CoverageToursAvailability = ({
-  status,
-}: Readonly<{ status: WasteLocationCoverageDataStatus }>) => {
+export const CoverageFields = ({
+  form,
+  fractions,
+  fractionsStatus = 'ready',
+  toursStatus = 'ready',
+  locked,
+  onRunCheck,
+}: {
+  form: ReturnType<typeof useCoverageCheckForm>;
+  fractions: readonly WasteFractionRecord[];
+  fractionsStatus?: WasteLocationCoverageDataStatus;
+  toursStatus?: WasteLocationCoverageDataStatus;
+  locked: boolean;
+  onRunCheck: (event: FormEvent<HTMLFormElement>) => void;
+}) => {
   const pt = usePluginTranslation('wasteManagement');
-
-  if (status === 'loading' || status === 'idle') {
-    return (
-      <p className="mt-3 text-sm text-muted-foreground" role="status">
-        {pt('masterData.locationsWorkspace.coverage.toursLoading')}
-      </p>
-    );
-  }
-
-  return status === 'error' ? (
-    <p className="mt-3 text-sm text-destructive" role="alert">
-      {pt('masterData.locationsWorkspace.coverage.toursLoadError')}
-    </p>
-  ) : null;
+  return (
+    <section
+      id="waste-location-coverage"
+      className="mb-3 rounded-md border border-border-subtle bg-card p-4"
+      aria-labelledby="waste-location-coverage-title"
+    >
+      <h3 id="waste-location-coverage-title" className="text-lg font-semibold">
+        {pt(`${coverageKey}.title`)}
+      </h3>
+      <fieldset disabled={locked}>
+        <CoverageCheckForm
+          fractions={fractions}
+          form={form}
+          onSubmit={onRunCheck}
+          disabled={fractionsStatus !== 'ready' || toursStatus !== 'ready' || !fractions.length}
+        />
+      </fieldset>
+      <CoverageDataNotice resource="fractions" status={fractionsStatus} empty={!fractions.length} />
+      <CoverageDataNotice resource="tours" status={toursStatus} />
+      {form.errorKey ? (
+        <p className="mt-2 text-sm text-destructive" role="alert">
+          {pt(form.errorKey)}
+        </p>
+      ) : null}
+      <details className="mt-2 text-sm text-muted-foreground">
+        <summary className="cursor-pointer">{pt(`${coverageKey}.details`)}</summary>
+        <p className="mt-2">{pt(`${coverageKey}.assignmentNotice`)}</p>
+        {form.includeDrafts ? <p className="mt-1">{pt(`${coverageKey}.planningNotice`)}</p> : null}
+      </details>
+    </section>
+  );
 };

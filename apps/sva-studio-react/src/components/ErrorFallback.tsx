@@ -1,6 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { createBrowserLogger } from '@sva/monitoring-client/logging';
+import { readMainserverErrorRequestId } from '@sva/plugin-sdk';
 
 import { t } from '../i18n';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
@@ -34,7 +35,16 @@ export default function ErrorFallback({ error, reset }: Readonly<ErrorComponentP
 
   const handleRetry = () => {
     reset();
-    router.invalidate();
+    router.invalidate().catch((retryError: unknown) => {
+      if (readMainserverErrorRequestId(retryError)) return;
+
+      const message = 'Route retry failed';
+      if (typeof globalThis.reportError === 'function') {
+        globalThis.reportError(new Error(message));
+      } else {
+        browserLogger.error(message);
+      }
+    });
   };
 
   // Fehler nur in Development loggen; in Produktion wird der Fehler

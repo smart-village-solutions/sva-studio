@@ -112,7 +112,8 @@ vi.mock('@tanstack/react-router', () => ({
     search?: (current: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   }) =>
     (() => {
-      const { activeOptions: _activeOptions, ...anchorProps } = props;
+      const anchorProps: Record<string, unknown> = { ...props };
+      delete anchorProps.activeOptions;
       const location = readRouterLocationMock();
       const nextSearch = search ? search(location.search) : {};
       return (
@@ -346,6 +347,35 @@ it('zeigt den Tenant-Namen vor dem App-Titel und nutzt die Tenant-ID als Fallbac
 });
 
 describe('Sidebar', () => {
+  it('only shows Studio patterns when the host enables them', () => {
+    const { rerender } = renderSidebar();
+    expect(screen.queryByRole('link', { name: 'Studio-Muster' })).toBeNull();
+
+    rerender(<Sidebar showUiPatterns />);
+    expect(screen.getByRole('link', { name: 'Studio-Muster' }).getAttribute('href')).toBe(
+      '/ui-patterns'
+    );
+    expect(screen.queryByRole('button', { name: 'Formulare und Auswahl' })).toBeNull();
+  });
+
+  it('opens the current pattern group and marks only the selected example across its states', () => {
+    renderSidebar({
+      route: '/ui-patterns',
+      search: { example: 'select', state: 'disabled' },
+      props: { showUiPatterns: true },
+    });
+
+    const group = screen.getByRole('button', { name: 'Formulare und Auswahl' });
+    expect(group.getAttribute('aria-expanded')).toBe('true');
+    const selected = screen.getByRole('link', { name: 'Einfachauswahl mit Suche' });
+    expect(selected.getAttribute('aria-current')).toBe('page');
+    expect(selected.getAttribute('href')).toBe('/ui-patterns?example=select');
+    const other = screen.getByRole('link', { name: 'Mehrfachauswahl mit Suche' });
+    expect(other.getAttribute('aria-current')).toBeNull();
+    expect(other.getAttribute('href')).toBe('/ui-patterns?example=multi-select');
+    expect(screen.getByRole('link', { name: 'Studio-Muster' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('renders the document menu while the same session and organization load', () => {
     const user = { id: 'user-1', instanceId: 'tenant-a', roles: ['editor'], assignedModules: ['media'] };
     const initialNavigation = {
@@ -905,26 +935,26 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Sprachen' })).toBeNull();
   });
 
-  it('nests multilingual navigation under App and keeps German texts in the same group', () => {
+  it.each([
+    ['app-translations.catalog.read'],
+    ['app-texts.catalog.read', 'app-translations.catalog.read'],
+  ])('offers one App-Texte link for translation access (%j)', (...permissionActions) => {
     studioPluginNavigationMock.items = [...(appTranslationsPlugin.navigation ?? [])];
     renderSidebar({
       user: createSidebarUser({
         instanceId: 'demo',
         roles: ['system_admin'],
         assignedModules: ['app', 'app-translations'],
-        permissionActions: ['app-texts.catalog.read', 'app-translations.catalog.read'],
+        permissionActions,
       }),
-      route: '/plugins/app-translations',
+      route: '/app-texts',
     });
     const group = screen.getByRole('button', { name: 'App' });
     expect(group.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getAllByRole('button', { name: 'App' })).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Mehrsprachigkeit' }).getAttribute('href')).toBe(
-      '/plugins/app-translations'
-    );
+    expect(screen.queryByRole('link', { name: 'Mehrsprachigkeit' })).toBeNull();
     expect(screen.getByRole('link', { name: 'App-Texte' }).getAttribute('href')).toBe('/app-texts');
     fireEvent.click(group);
-    expect(screen.queryByRole('link', { name: 'Mehrsprachigkeit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'App-Texte' })).toBeNull();
   });
 
@@ -986,15 +1016,24 @@ describe('Sidebar', () => {
     ).toBeNull();
   });
 
-  it('keeps Module selected on the places page for a user with both rights (#2190)', () => {
+  it.each([
+    { page: 'places', moduleId: 'poi', issue: '#2190' },
+    { page: 'events', moduleId: 'events', issue: '#2189' },
+  ])('keeps Module selected on the $page page for a user with both rights ($issue)', ({
+    page,
+    moduleId,
+  }) => {
     decideAccessMock.mockReturnValue({ status: 'allowed', reason: 'allowed_by_permission' });
     renderSidebar({
       user: createSidebarUser({
         instanceId: 'demo',
-        assignedModules: ['app', 'application-workspace', 'poi'],
-        permissionActions: ['application-workspace.settings.read', 'poi.appConfiguration.read'],
+        assignedModules: ['app', 'application-workspace', moduleId],
+        permissionActions: [
+          'application-workspace.settings.read',
+          `${moduleId}.appConfiguration.read`,
+        ],
       }),
-      route: '/app-configuration/modules/places',
+      route: `/app-configuration/modules/${page}`,
     });
 
     expect(screen.getByRole('link', { name: 'Module' }).getAttribute('aria-current')).toBe('page');
@@ -1003,8 +1042,48 @@ describe('Sidebar', () => {
     ).toBeNull();
   });
 
+  it('shows App › Allgemein with only the Allgemein read right, not Module (#2181)', () => {
+    decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
+      requirement.moduleId === 'app-general'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
+    );
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'app-general'],
+        permissionActions: ['app-general.appConfiguration.read'],
+      }),
+      route: '/app-configuration/general',
+    });
+
+    const general = screen.getByRole('link', { name: 'Allgemein' });
+    expect(general.getAttribute('href')).toBe('/app-configuration/general');
+    expect(general.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'Module' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'App-Konfiguration' })).toBeNull();
+  });
+
+  it('hides App › Allgemein for the App-Konfiguration right alone (#2181)', () => {
+    decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
+      requirement.moduleId === 'application-workspace'
+        ? { status: 'allowed', reason: 'allowed_by_permission' }
+        : { status: 'denied', reason: 'tenant_permission_missing' }
+    );
+    renderSidebar({
+      user: createSidebarUser({
+        instanceId: 'demo',
+        assignedModules: ['app', 'application-workspace'],
+        permissionActions: ['application-workspace.settings.read'],
+      }),
+      route: '/app-configuration',
+    });
+
+    expect(screen.queryByRole('link', { name: 'Allgemein' })).toBeNull();
+  });
+
   it('hides App › Module without any module read right', () => {
-    // Only the shared settings are allowed; every app module (weather, places, …) is denied.
+    // Only the shared settings are allowed; every app module (weather, places, events, …) is denied.
     decideAccessMock.mockImplementation((requirement: { moduleId?: string }) =>
       requirement.moduleId === 'application-workspace'
         ? { status: 'allowed', reason: 'allowed_by_permission' }
@@ -1126,6 +1205,19 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Packages' })).toBeNull();
   });
 
+  it('shows Packages to a delegated search-reference reader', () => {
+    studioPluginActionLookupMock.get.mockImplementation((id) =>
+      id === 'search.references.read'
+        ? { accessRequirement: { kind: 'tenant', moduleId: 'search', actions: { mode: 'allOf', values: [id] } } }
+        : undefined
+    );
+    renderSidebar({
+      user: createSidebarUser({ instanceId: 'de-musterhausen', assignedModules: ['search'] }),
+      contentAccess: createContentAccessState({ permissionActions: ['search.references.read'] }),
+    });
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/modules');
+  });
+
   it('rendert die Anwendergemeinschaft vor Hilfe innerhalb der Bereichsnavigation', () => {
     renderSidebar({
       user: createSidebarUser({
@@ -1242,7 +1334,7 @@ describe('Sidebar', () => {
 
     const usersToggle = screen.getByRole('button', { name: 'Benutzer' });
     const usersItem = usersToggle.closest('li');
-    expect(usersItem).toBeTruthy();
+    if (!usersItem) throw new Error('users item missing');
 
     fireEvent.focus(usersToggle);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
@@ -1250,16 +1342,16 @@ describe('Sidebar', () => {
     fireEvent.blur(usersToggle, { relatedTarget: document.body });
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
 
-    fireEvent.mouseEnter(usersItem!);
+    fireEvent.mouseEnter(usersItem);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'Accounts' }));
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
 
-    fireEvent.mouseEnter(usersItem!);
+    fireEvent.mouseEnter(usersItem);
     expect(screen.getByRole('link', { name: 'Accounts' })).toBeTruthy();
 
-    fireEvent.mouseLeave(usersItem!);
+    fireEvent.mouseLeave(usersItem);
     expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
   });
 

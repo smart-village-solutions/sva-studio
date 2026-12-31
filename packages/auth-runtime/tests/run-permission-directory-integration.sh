@@ -6,7 +6,7 @@ cd "$repo_dir"
 container="identity-iam-postgresql-test-$$"
 work_dir="$(mktemp -d)"
 cleanup() {
-  docker rm -f "$container" >/dev/null 2>&1 || true
+  docker rm -f -v "$container" >/dev/null 2>&1 || true
   rm -rf "$work_dir"
 }
 trap cleanup EXIT

@@ -25,8 +25,17 @@ export const dispatchMainserverGenericItemsRequest = async (
   const response = await dispatchSvaMainserverGenericItemFamilyRequest(request);
   if (response) {
     const contentType = resolveGenericItemContentType(request);
-    const complete = await refreshProjectionAfterMainserverMutation(request, response, contentType);
-    if (contentType === 'jobs.job' && complete === false) return partialJobResponse(response);
+    const followUp = await refreshProjectionAfterMainserverMutation(request, response, contentType);
+    if (contentType === 'jobs.job' && followUp === false) return partialJobResponse(response);
+    if (contentType === 'jobs.job' && followUp === 'deferred' && response.status !== 202) {
+      const body = await response.json() as { data: Record<string, unknown> };
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      return Response.json({ ...body, data: { ...body.data, projectionPending: true } }, {
+        status: response.status,
+        headers,
+      });
+    }
   }
   return response;
 };

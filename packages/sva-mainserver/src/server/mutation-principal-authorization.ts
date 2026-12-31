@@ -1,4 +1,3 @@
-import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverCreatePrincipal,
   authorizeMainserverDataProviderAccess,
@@ -14,7 +13,10 @@ import type {
   MainserverMutationActor,
   MainserverMutationAuthorization,
 } from './mutation-principal-types.js';
-import { selectMainserverActionAccessScopePermissions } from './mutation-principal-permission-scope.js';
+import {
+  existingContentActions,
+  selectMainserverActionAccessScopePermissions,
+} from './mutation-principal-permission-scope.js';
 
 const loadMutationPermissions = async (actor: MainserverMutationActor) =>
   resolveEffectivePermissions({
@@ -37,6 +39,16 @@ export const authorizeMainserverCreateForPrincipal = async (input: {
   readonly contentType: string;
   readonly additionalActions?: readonly string[];
 }): Promise<MainserverMutationAuthorization | Response> => {
+  if (
+    input.actor.mutationPrincipalContext.contentAuthorPolicy === 'org_only' &&
+    input.actor.mutationPrincipalContext.actingPrincipalType === 'user'
+  ) {
+    return errorJson(
+      403,
+      'acting_principal_not_allowed',
+      'Neue Inhalte benötigen den Organisationszugang.'
+    );
+  }
   const permissions = await loadMutationPermissions(input.actor);
   if (!permissions.ok) {
     return errorJson(503, 'database_unavailable', 'Berechtigungen konnten nicht geprüft werden.');
@@ -154,7 +166,7 @@ const evaluateProviderActions = async (input: {
       ? selectMainserverActionAccessScopePermissions(
           input.permissions.permissions,
           action,
-          'content',
+          action.split('.')[0] || 'content',
           'all'
         )
       : input.permissions.permissions;
@@ -268,7 +280,8 @@ export const authorizeMainserverExistingContent = async (input: {
     );
   }
   const dataProviderId = input.item?.dataProvider?.id?.trim() ?? '';
-  const actions = [...new Set([input.action, ...(input.additionalActions ?? [])])];
+  const actions = existingContentActions(input.contentType, input.action, input.additionalActions);
+  if (!actions) return errorJson(403, 'forbidden', 'Die Inhaltsaktion ist nicht verfügbar.');
   const authorization = await evaluateProviderActions({
     actor: input.actor,
     actions,
@@ -276,10 +289,8 @@ export const authorizeMainserverExistingContent = async (input: {
     contentId: input.contentId,
     dataProviderId,
     permissions,
-    forceExactScopeAuthorization:
-      input.forceExactScopeAuthorization === true ||
-      actions.some((action) => resolveStandardEditorPermissionScope(action) === 'organization'),
-    ...(input.requiredAccessScope === 'all' ? { requireAllScopeActions: [input.action] } : {}),
+    forceExactScopeAuthorization: true,
+    ...(input.requiredAccessScope === 'all' ? { requireAllScopeActions: actions } : {}),
   });
   if (authorization instanceof Response) return authorization;
 

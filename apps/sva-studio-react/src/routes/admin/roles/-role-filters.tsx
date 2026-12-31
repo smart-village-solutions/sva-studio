@@ -1,3 +1,4 @@
+import { Select } from '@sva/studio-ui-react';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { t } from '../../../i18n';
@@ -39,16 +40,16 @@ export const RoleFilters = ({
     {showRoleType ? (
       <div className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted-foreground">
         <Label htmlFor="roles-type-filter">{t('admin.roles.filters.typeLabel')}</Label>
-        <select
+        <Select
           id="roles-type-filter"
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm normal-case tracking-normal text-foreground"
+          className="normal-case tracking-normal"
           value={roleType}
           onChange={(event) => onRoleTypeChange(event.target.value as RoleTypeFilter)}
         >
           <option value="studio">{t('admin.roles.filters.typeStudio')}</option>
           <option value="external">{t('admin.roles.filters.typeExternal')}</option>
           <option value="builtin">{t('admin.roles.filters.typeBuiltin')}</option>
-        </select>
+        </Select>
       </div>
     ) : null}
   </div>

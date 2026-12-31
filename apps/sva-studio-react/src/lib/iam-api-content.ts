@@ -27,7 +27,7 @@ const createContentListParams = (query: IamContentListQuery): URLSearchParams =>
   const params = new URLSearchParams({
     page: String(query.page),
     pageSize: String(query.pageSize),
-    sortBy: query.sortBy,
+    ...(query.sortBy ? { sortBy: query.sortBy } : {}),
     sortDirection: query.sortDirection,
   });
 
@@ -40,6 +40,16 @@ const createContentListParams = (query: IamContentListQuery): URLSearchParams =>
   const payloadFilters = readMainserverPayloadFilters(query.type, (param) => query[param]);
   for (const [param, value] of Object.entries(payloadFilters)) {
     params.set(param, value);
+  }
+  const typedFilters =
+    query.type === 'jobs.job' ? query.jobFilters
+      : query.type === 'construction-sites.construction-site' ? query.constructionSiteFilters
+        : undefined;
+  for (const [param, value] of Object.entries(typedFilters ?? {})) {
+    if (value !== undefined) params.set(param, value);
+  }
+  if (query.type === 'static-pages.page' && query.staticPageVersion) {
+    params.set('version', query.staticPageVersion);
   }
   if (query.categoryId) params.set('categoryId', query.categoryId);
   if (query.status) {

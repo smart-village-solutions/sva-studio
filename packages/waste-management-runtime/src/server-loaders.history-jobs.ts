@@ -1,12 +1,10 @@
-import type { WasteManagementTechnicalHistoryRecord } from '@sva/waste-management-contracts';
+import type {
+  WasteManagementAuditQuery,
+  WasteManagementTechnicalHistoryRecord,
+} from '@sva/waste-management-contracts';
 import type { WasteServerLoaderHost } from './server-loaders.js';
 
-export type WasteHistoryQuery = {
-  instanceId: string;
-  search?: string;
-  page: number;
-  pageSize: number;
-};
+export type WasteHistoryQuery = WasteManagementAuditQuery;
 const supportedJobTypeIds = [
   'waste-management.initialize-data-source',
   'waste-management.apply-migrations',
@@ -111,7 +109,7 @@ export class WasteHistoryJobLoader {
 
   private loadRows = async (
     query: WasteHistoryQuery,
-    technicalLimit: number,
+    technicalLimit: number | null,
     whereClause: ReturnType<typeof buildJobHistoryWhereClause>
   ): Promise<readonly WasteTechnicalJobHistoryRow[]> => {
     const pageSizeIndex = whereClause.values.length + 1;
@@ -215,7 +213,7 @@ WHERE ${whereClause.clause}
       })
       .filter((item): item is WasteManagementTechnicalHistoryRecord => item !== null);
 
-  loadTechnicalJobHistoryPage = async (query: WasteHistoryQuery, technicalLimit: number) => {
+  loadTechnicalJobHistoryPage = async (query: WasteHistoryQuery, technicalLimit: number | null) => {
     const whereClause = buildJobHistoryWhereClause(query);
     const rows = await this.loadRows(query, technicalLimit, whereClause);
     return { items: this.mapRows(rows), total: await this.loadTotal(query, rows, whereClause) };

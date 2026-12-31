@@ -80,9 +80,9 @@ const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
   ...optional('lastAuditEventRef', row.last_audit_event_ref),
 });
 
-const buildGlobalProjectionScopeKeys = (input: ProjectionLookupInput): readonly string[] => {
+const buildProjectionScopeKeys = (input: ProjectionLookupInput): readonly string[] => {
   const actorAccountId = input.actorAccountId;
-  if (!input.allowGlobalMutation || !actorAccountId) return [];
+  if (!actorAccountId) return [];
 
   const principalTypes: readonly (undefined | 'organization' | 'user')[] =
     input.activeOrganizationId ? [undefined, 'user', 'organization'] : [undefined, 'user'];
@@ -101,31 +101,33 @@ export const loadMainserverContentProjectionCandidates = async (
   input: ProjectionLookupInput
 ): Promise<readonly IamContentListItem[]> =>
   withInstanceScopedDb(input.instanceId, async (client) => {
-    const globalProjectionScopeKeys = buildGlobalProjectionScopeKeys(input);
-    const selectClause =
-      globalProjectionScopeKeys.length > 0
-        ? 'SELECT'
-        : 'SELECT DISTINCT ON (credential_source, owner_user_id, owner_organization_id)';
-    const principalClause =
-      globalProjectionScopeKeys.length > 0
-        ? `projection_scope_key = ANY($4::text[])
+    const projectionScopeKeys = buildProjectionScopeKeys(input);
+    if (!projectionScopeKeys.length) return [];
+    const allowGlobal = input.allowGlobalMutation === true;
+    const selectClause = allowGlobal
+      ? 'SELECT'
+      : 'SELECT DISTINCT ON (owner_user_id, owner_organization_id)';
+    const principalClause = allowGlobal
+      ? `projection_scope_key = ANY($4::text[])
   AND credential_source IN ('organization', 'user')`
-        : `authorization_mode = 'exact'
+      : `projection_scope_key = ANY($6::text[])
+  AND credential_source IN ('organization', 'user')
+  AND authorization_mode = 'exact'
   AND (
-    (credential_source = 'user' AND owner_user_id = $4::uuid)
-    OR (credential_source = 'organization' AND owner_organization_id = $5::uuid)
+    owner_user_id = $4::uuid OR owner_organization_id = $5::uuid
   )`;
-    const orderClause =
-      globalProjectionScopeKeys.length > 0
-        ? `projection_updated_at DESC,
+    const orderClause = allowGlobal
+      ? `projection_updated_at DESC,
   credential_source,
   id,
   projection_scope_key`
-        : `credential_source,
-  owner_user_id,
+      : `owner_user_id,
   owner_organization_id,
+  CASE WHEN credential_source = 'user' AND owner_user_id IS NOT NULL
+    OR credential_source = 'organization' AND owner_organization_id IS NOT NULL
+    THEN 0 ELSE 1 END,
   projection_updated_at DESC`;
-    const limit = globalProjectionScopeKeys.length > 0 ? 1 : 2;
+    const limit = allowGlobal ? 1 : 2;
     const result = await client.query<ProjectionRow>(
       `
 ${selectClause}
@@ -165,14 +167,15 @@ ORDER BY
   ${orderClause}
 LIMIT ${limit};
       `,
-      globalProjectionScopeKeys.length > 0
-        ? [input.instanceId, input.contentType, input.sourceEntityId, globalProjectionScopeKeys]
+      allowGlobal
+        ? [input.instanceId, input.contentType, input.sourceEntityId, projectionScopeKeys]
         : [
             input.instanceId,
             input.contentType,
             input.sourceEntityId,
             input.actorAccountId ?? null,
             input.activeOrganizationId ?? null,
+            projectionScopeKeys,
           ]
     );
     return result.rows.map(mapProjectionRow);

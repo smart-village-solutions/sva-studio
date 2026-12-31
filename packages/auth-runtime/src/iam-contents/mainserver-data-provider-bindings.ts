@@ -39,18 +39,9 @@ type BindingRow = Readonly<{
 }>;
 
 const bindingColumns = `
-  id::text,
-  instance_id,
-  principal_type,
-  principal_id::text,
-  credential_fingerprint,
-  data_provider_id,
-  data_provider_name,
-  status,
-  evidence_kind,
-  first_observed_at::text,
-  last_observed_at::text,
-  superseded_at::text
+  id::text, instance_id, principal_type, principal_id::text, credential_fingerprint,
+  data_provider_id, data_provider_name, status, evidence_kind,
+  first_observed_at::text, last_observed_at::text, superseded_at::text
 `;
 
 const mapBinding = (row: BindingRow): MainserverDataProviderBinding => ({
@@ -267,6 +258,16 @@ FOR UPDATE;
   });
 };
 
+// A credential proves ownership only when the provider has a single current binding.
+export const uniqueVerifiedProviderSql = `binding.status = 'verified'
+  AND NOT EXISTS (
+    SELECT 1 FROM iam.mainserver_data_provider_bindings other
+    WHERE other.instance_id = binding.instance_id
+      AND other.data_provider_id = binding.data_provider_id
+      AND other.status IN ('verified', 'pending', 'conflict')
+      AND other.id <> binding.id
+  )`;
+
 export const loadCurrentMainserverDataProviderBinding = async (input: {
   readonly instanceId: string;
   readonly principalType: MainserverPrincipalType;
@@ -282,7 +283,7 @@ WHERE binding.instance_id = $1
   AND binding.principal_type = $2
   AND binding.principal_id = $3::uuid
   AND binding.credential_fingerprint = $4
-  AND binding.status = 'verified'
+  AND ${uniqueVerifiedProviderSql}
   AND (
     (
       $2 = 'user'

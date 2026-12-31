@@ -13,7 +13,6 @@ import type {
   NewsContentItem,
   NewsDetailFormValues,
   NewsFormInput,
-  NewsListQuery,
   NewsListResult,
 } from './news.types.js';
 
@@ -79,9 +78,6 @@ const newsClient = createMainserverCrudClient<
       'Idempotency-Key': createIdempotencyKey(),
     }),
 });
-
-export const listNews = async (query: NewsListQuery): Promise<NewsListResult> =>
-  newsClient.list(query);
 
 export const listNewsCategories = async (): Promise<readonly NewsCategoryOption[]> => {
   const response = await requestMainserverJson<

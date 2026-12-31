@@ -329,6 +329,29 @@ describe('provisioning-auth readers', () => {
     expect(
       changedPermissions.steps.find((step) => step.stepKey === 'tenant_admin_client')?.action
     ).toBe('update');
+
+    access = {
+      ...access,
+      effectiveRoleNames: ['manage-users'],
+      rolesSafe: true,
+      adminApiScope: { id: 'api-scope', assigned: false },
+    };
+    const missingScope = await plan(input);
+    expect(missingScope.steps.find((step) => step.stepKey === 'tenant_admin_client')).toMatchObject(
+      {
+        action: 'update',
+        details: {
+          summaryKey: 'admin.instances.operations.keycloakSteps.tenantAdminApiScope.missing',
+          serviceAccess: { adminApiScope: { id: 'api-scope', assigned: false } },
+        },
+      }
+    );
+    access = { ...access, adminApiScope: { id: 'api-scope', assigned: true } };
+    const assignedScope = await plan(input);
+    expect(assignedScope.steps.find((step) => step.stepKey === 'tenant_admin_client')?.action).toBe(
+      'verify'
+    );
+    expect(assignedScope.fingerprint).not.toBe(missingScope.fingerprint);
   });
 
   it('marks tenant admin client drift as an update in the plan preview', async () => {

@@ -113,6 +113,12 @@ Im GitHub-PR-Pfad startet `Unit Fast Feedback` parallel zum vollständigen Restp
 
 Nicht vollständig lokal abbildbar bleiben externe PR-Dienste wie SonarCloud, Codecov und CodeQL. `pnpm test:pr` deckt jetzt aber neben der Repo-Coverage auch die lokale Patch-Coverage ab und reduziert damit die häufigsten Abweichungen zwischen lokalem Stand und GitHub-Checks deutlicher.
 
+#### Redis und PostgreSQL in GitHub Actions
+
+Die Studio-Workflows für Build, App E2E, Main-CI und PR-CI beziehen ihre Redis- und PostgreSQL-Testimages aus `ghcr.io/smart-village-solutions/sva-studio-ci-redis` und `ghcr.io/smart-village-solutions/sva-studio-ci-postgres`. Die Pakete enthalten Kopien der Docker Official Images und sind für die Runner ohne Anmeldung lesbar. Die Workflows verwenden den SHA-256-Digest des OCI-Index. Die Action [prepare-ci-service-images](../../.github/actions/prepare-ci-service-images/action.yml) lädt die Images vor und setzt ihre gewohnten Tags lokal auf dem Runner, damit Runtime- und Schema-Checks dieselben Testskripte wie in der lokalen Entwicklung ausführen.
+
+Bei einem Image-Update zuerst den Digest des Docker Official Image prüfen und den vollständigen OCI-Index einschließlich aller Plattformen unverändert kopieren. Dafür eignet sich `skopeo copy --all --preserve-digests`. Vor der Änderung der Workflow-Pins muss ein anonymer Abruf am GHCR-Ziel denselben Digest liefern. Redis und PostgreSQL 16 werden auch in der [Plugin-Referenz](https://github.com/smart-village-solutions/sva-studio_plugin-application-overview/blob/main/.github/workflows/quality.yml) verwendet. Der dortige Kompatibilitätsjob startet zusätzlich PostgreSQL 17. Nach der Freigabe des Plugin-Workflows müssen beide Studio-Aufrufer auf dessen freigegebenen Commit zeigen.
+
 ### Vor Merge oder Release
 
 - `pnpm test:unit`

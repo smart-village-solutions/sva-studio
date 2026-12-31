@@ -16,20 +16,13 @@ import {
   featureInput,
   type MapProps,
 } from './construction-sites.map-drawing.js';
-export const preserveConstructionDrawingStyle = (
-  previous: import('maplibre-gl').StyleSpecification | undefined,
-  next: import('maplibre-gl').StyleSpecification
-): import('maplibre-gl').StyleSpecification => {
-  if (!previous) return next;
-  const sources = Object.fromEntries(
-    Object.entries(previous.sources).filter(([id]) => id.startsWith('td-'))
-  );
-  const layers = previous.layers.filter(
-    (layer) =>
-      'source' in layer && typeof layer.source === 'string' && layer.source.startsWith('td-')
-  );
-  return { ...next, sources: { ...next.sources, ...sources }, layers: [...next.layers, ...layers] };
-};
+import {
+  applyConstructionStyles,
+  constructionLineColor,
+  constructionLineWidth,
+  preserveConstructionDrawingStyle,
+  sourceLayer,
+} from './construction-sites.map-style.js';
 
 type MapModule = typeof import('maplibre-gl');
 let runtime: Promise<MapModule> | undefined;
@@ -48,56 +41,6 @@ const load = () =>
       throw error;
     }));
 
-const luminance = (channels: number[]) =>
-  channels.reduce((sum, n, i) => {
-    const s = n / 255;
-    return (
-      sum + (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]!
-    );
-  }, 0);
-// Map tiles have their own theme. Keep the semantic hue but cap brightness for legible contours on light tiles.
-const canvasColor = (token: string, contour = false): `#${string}` => {
-  let channels = getComputedStyle(document.documentElement)
-    .getPropertyValue(token)
-    .trim()
-    .split(/\s+/)
-    .map(Number)
-    .slice(0, 3);
-  if (channels.length !== 3 || channels.some((n) => !Number.isFinite(n))) channels = [0, 90, 158];
-  while (contour && luminance(channels) > 0.12) channels = channels.map((n) => Math.round(n * 0.9));
-  return `#${channels.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-};
-function applyStyles(draw: TerraDraw) {
-  const primary = canvasColor('--primary', true);
-  const background = canvasColor('--background');
-  draw.setModeStyles('linestring', {
-    lineStringColor: primary,
-    lineStringWidth: 4,
-    coordinatePointColor: background,
-    coordinatePointOutlineColor: primary,
-  });
-  draw.setModeStyles('polygon', {
-    fillColor: primary,
-    fillOpacity: 0.16,
-    outlineColor: primary,
-    outlineWidth: 2,
-  });
-  draw.setModeStyles('select', {
-    selectedLineStringColor: primary,
-    selectedLineStringWidth: 4,
-    selectedPolygonColor: primary,
-    selectedPolygonOutlineColor: primary,
-    selectionPointColor: background,
-    selectionPointOutlineColor: primary,
-    midPointColor: background,
-    midPointOutlineColor: primary,
-  });
-  draw.setModeStyles('render', {
-    lineStringColor: primary,
-    polygonFillColor: primary,
-    polygonOutlineColor: primary,
-  });
-}
 function createDrawing(map: import('maplibre-gl').Map) {
   const flags = {
     feature: {
@@ -145,6 +88,7 @@ export class ConstructionSiteMapRuntime {
   map: import('maplibre-gl').Map | null = null;
   marker: import('maplibre-gl').Marker | null = null;
   private styleUrl = '';
+  private sourceGeometry?: NonNullable<MapProps['sourcePreview']>['geometry'];
   private active = true;
   private generation = 0;
   private themeObserver?: MutationObserver;
@@ -204,21 +148,72 @@ export class ConstructionSiteMapRuntime {
   }
   private startDrawing(module: MapModule, map: import('maplibre-gl').Map) {
     const positions = coordinates(this.drawing.props);
-    if (positions.length) {
+    const location = point(this.drawing.props);
+    this.updateSourceGeometry();
+    const sourceBounds = this.sourceGeometry?.bounds;
+    if (positions.length || (sourceBounds && location)) {
       const bounds = new module.LngLatBounds();
       for (const position of positions) bounds.extend(position);
-      const location = point(this.drawing.props);
       if (location) bounds.extend(location);
+      if (sourceBounds) {
+        bounds.extend([sourceBounds[0], sourceBounds[1]]);
+        bounds.extend([sourceBounds[2], sourceBounds[3]]);
+      }
       map.fitBounds(bounds, { padding: 40, maxZoom: 14, duration: 0 });
+    } else if (sourceBounds) {
+      map.fitBounds(sourceBounds, { padding: 48, maxZoom: 16, duration: 0 });
     }
     const draw = createDrawing(map);
     this.drawing.start(draw);
-    applyStyles(draw);
-    this.themeObserver = new MutationObserver(() => applyStyles(draw));
+    applyConstructionStyles(draw, map);
+    this.themeObserver = new MutationObserver(() => applyConstructionStyles(draw, map));
     this.themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class', 'style', 'data-theme', 'data-theme-mode'],
     });
+  }
+  updateSourceGeometry() {
+    const map = this.map;
+    const geometry = this.drawing.props.sourcePreview?.geometry;
+    if (!map || this.sourceGeometry === geometry) return;
+    try {
+      const source = map.getSource<import('maplibre-gl').GeoJSONSource>(sourceLayer);
+      if (source) {
+        source.setData(geometry?.data ?? { type: 'FeatureCollection', features: [] });
+      } else if (geometry) {
+        const color = constructionLineColor();
+        map.addSource(sourceLayer, { type: 'geojson', data: geometry.data });
+        map.addLayer({
+          id: `${sourceLayer}-fill`,
+          source: sourceLayer,
+          type: 'fill',
+          filter: ['==', ['geometry-type'], 'Polygon'],
+          paint: { 'fill-color': color, 'fill-opacity': 0.18 },
+        });
+        map.addLayer({
+          id: `${sourceLayer}-line`,
+          source: sourceLayer,
+          type: 'line',
+          filter: ['!=', ['geometry-type'], 'Point'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': color,
+            'line-width': constructionLineWidth,
+            'line-dasharray': [2, 1.5],
+          },
+        });
+        map.addLayer({
+          id: `${sourceLayer}-point`,
+          source: sourceLayer,
+          type: 'circle',
+          filter: ['==', ['geometry-type'], 'Point'],
+          paint: { 'circle-color': color, 'circle-radius': 6 },
+        });
+      }
+      this.sourceGeometry = geometry;
+    } catch {
+      this.onError();
+    }
   }
   private updatePoint(latitude: number, longitude: number) {
     if (!this.drawing.props.disabled && this.drawing.tool === 'location')
@@ -252,5 +247,6 @@ export class ConstructionSiteMapRuntime {
     this.map?.remove();
     this.marker = null;
     this.map = null;
+    this.sourceGeometry = undefined;
   }
 }

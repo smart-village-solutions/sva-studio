@@ -295,6 +295,8 @@ describe('standard content plugin helpers', () => {
           titleKey: 'poi.navigation.title',
           studioContentType: {
             requiredReadAction: 'poi.read',
+            requiredUpdateAction: 'poi.update',
+            requiredDeleteAction: 'poi.delete',
             requiredCreateAction: 'poi.create',
             createPath: '/admin/poi/new',
             detailPath: '/admin/poi/$id',

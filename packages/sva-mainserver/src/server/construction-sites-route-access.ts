@@ -25,7 +25,7 @@ export const constructionSiteLocalAccess = async (
     ctx,
     action,
     resource: { contentType: CONSTRUCTION_SITES_TYPE, ...(contentId ? { contentId } : {}) },
-    credentialVisibleCompatibility: false,
+    credentialVisibleCompatibility: Boolean(contentId),
   });
   return decision.ok
     ? {

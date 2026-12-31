@@ -27,9 +27,6 @@ type DefaultService = ReturnType<typeof getDefaultService>;
 export const getSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['getConstructionSite']>
 ) => getDefaultService().getConstructionSite(...args);
-export const listSvaMainserverConstructionSiteCandidates = (
-  ...args: Parameters<DefaultService['listConstructionSiteCandidates']>
-) => getDefaultService().listConstructionSiteCandidates(...args);
 export const prepareSvaMainserverConstructionSite = (
   ...args: Parameters<DefaultService['prepareConstructionSite']>
 ) => getDefaultService().prepareConstructionSite(...args);
@@ -41,9 +38,6 @@ export const recoverSvaMainserverConstructionSite = (
 ) => getDefaultService().recoverConstructionSite(...args);
 export const getSvaMainserverJob = (...args: Parameters<DefaultService['getJob']>) =>
   getDefaultService().getJob(...args);
-export const listSvaMainserverJobCandidates = (
-  ...args: Parameters<DefaultService['listJobCandidates']>
-) => getDefaultService().listJobCandidates(...args);
 export const prepareSvaMainserverJob = (...args: Parameters<DefaultService['prepareJob']>) =>
   getDefaultService().prepareJob(...args);
 export const writeSvaMainserverJob = (...args: Parameters<DefaultService['writeJob']>) =>
@@ -133,6 +127,8 @@ export const createSvaMainserverNews = (
   input: SvaMainserverConnectionInput & { readonly news: SvaMainserverNewsInput }
 ) => getDefaultService().createNews(input);
 
+export const sendSvaMainserverNewsPush = (...args: Parameters<DefaultService['sendNewsPush']>) =>
+  getDefaultService().sendNewsPush(...args);
 export const updateSvaMainserverNews = (
   input: SvaMainserverConnectionInput & {
     readonly newsId: string;
@@ -203,7 +199,7 @@ export const changeSvaMainserverGenericItemVisibility = (
 ) => getDefaultService().changeGenericItemVisibility(input);
 
 export const createSvaMainserverGenericItem = (
-  input: SvaMainserverConnectionInput & { readonly genericItem: SvaMainserverGenericItemInput }
+  input: Parameters<DefaultService['createGenericItem']>[0]
 ) => getDefaultService().createGenericItem(input);
 
 export const updateSvaMainserverGenericItem = (
@@ -307,6 +303,9 @@ export const changeSvaMainserverAppConfigurationVariant: DefaultService['changeA
 export const saveSvaMainserverAppConfiguration: DefaultService['saveAppConfiguration'] = (
   ...args
 ) => getDefaultService().saveAppConfiguration(...args);
+export const saveSvaMainserverAppConfigurationPage: DefaultService['saveAppConfigurationPage'] = (
+  ...args
+) => getDefaultService().saveAppConfigurationPage(...args);
 export const listSvaMainserverStaticPages: DefaultService['listStaticPages'] = (...args) =>
   getDefaultService().listStaticPages(...args);
 export const getSvaMainserverStaticPage: DefaultService['getStaticPage'] = (...args) =>

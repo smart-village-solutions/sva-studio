@@ -141,6 +141,55 @@ describe('content request authorization context', () => {
     getSessionMock.mockResolvedValue({ activeOrganizationId: 'org-1' });
   });
 
+  it.each(['content.read', 'content.updateMetadata', 'content.transferOwnership'])(
+    'requires %s for local transfers in the active session',
+    async (missing) => {
+      evaluateAuthorizeDecisionMock.mockImplementation(({ action }) => ({
+        allowed: action !== missing,
+        reason: 'permission_missing',
+      }));
+      const result = await authorizeContentAction(
+        {
+          instanceId: 'tenant',
+          keycloakSubject: 'subject',
+          actorDisplayName: 'Actor',
+          activeOrganizationId: 'active',
+        },
+        'content.transferOwnership',
+        {
+          contentType: 'generic',
+          contentId: 'entry',
+          organizationId: 'foreign',
+          ownerOrganizationId: 'foreign',
+        }
+      );
+      expect(result?.status).toBe(403);
+      expect(evaluateAuthorizeDecisionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: missing,
+          context: expect.objectContaining({ organizationId: 'active' }),
+        }),
+        []
+      );
+    }
+  );
+
+  it.each(['content.delete', 'content.updateMetadata', 'content.updatePayload'] as const)(
+    'rejects %s without Read',
+    async (action) => {
+      evaluateAuthorizeDecisionMock.mockImplementation(({ action }) => ({
+        allowed: action !== 'content.read',
+        reason: 'permission_missing',
+      }));
+      const result = await authorizeContentAction(
+        { instanceId: 'tenant', keycloakSubject: 'subject', actorDisplayName: 'Actor' },
+        action,
+        { contentType: 'generic', contentId: 'entry' }
+      );
+      expect(result?.status).toBe(403);
+    }
+  );
+
   it('preserves the active organization scope when resource context is omitted', async () => {
     await expect(
       authorizeContentAction(

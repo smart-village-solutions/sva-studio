@@ -10,6 +10,7 @@ vi.mock('@sva/server-runtime', () => ({
   },
 }));
 
+import { readAppConfigurationFields } from '../app-configuration-reconciliation.js';
 import { createAppConfigurationService } from './service-app-configuration.js';
 
 const raw = '{"appDesignSystem":{"serviceTiles":{"numberOfLines":2}},"foreign":9007199254740993}';
@@ -477,6 +478,364 @@ describe('App configuration module contract', () => {
     expect(await service.saveAppConfiguration(connection, alerts, access)).toEqual({
       status: 'rejected',
       reason: 'belowMinAppVersion',
+    });
+  });
+});
+
+describe('„Meine Änderung“ on the location group in an older variant (contract, decision 24)', () => {
+  const settings = (locationService: unknown) => JSON.stringify({ settings: { locationService } });
+  // From app 2.3.0 to before 4.1.0: „Alternative Standortwahl“ (4.1.0) does not work there yet.
+  const variant = (content: string) => ({ ...record, version: '2.3.0', revision: 'r2', content });
+  const variants = (current: ReturnType<typeof variant>) => ({
+    staticContents: [current, { ...current, id: '5', version: '4.1.0' }],
+  });
+  const keepMine = (loaded: string, changes: object, choices: object) => ({
+    id: record.id,
+    baselineRevision: 'r1',
+    reviewedRevision: 'r2',
+    baseline: readAppConfigurationFields(loaded, 'globalSettings') ?? {},
+    changes,
+    choices,
+  });
+
+  it('saves a switch-off: the subfields below it are not restored, so they do not count', async () => {
+    const { execute, service } = setup();
+    const current = variant(settings({ showAlternativeLocationButton: true }));
+    let written = '';
+    execute
+      .mockResolvedValueOnce({ staticContent: current })
+      .mockResolvedValueOnce(variants(current))
+      .mockImplementationOnce(async ({ variables }: { variables: { content: string } }) => {
+        written = variables.content;
+        return { createOrUpdateStaticContent: { id: record.id } };
+      })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...current, revision: 'r3', content: written },
+      }));
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        keepMine(
+          settings({ showAlternativeLocationButton: false }),
+          { locationService: { set: false } },
+          { locationService: 'studio', alternativeLocation: 'studio' }
+        ),
+        access
+      )
+    ).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(written)).toEqual({ settings: { locationService: false } });
+  });
+
+  it('refuses a field that is restored below its minimum, reading the variants only once', async () => {
+    const { execute, service } = setup();
+    const current = variant(settings(false));
+    execute
+      .mockResolvedValueOnce({ staticContent: current })
+      .mockResolvedValueOnce(variants(current));
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        keepMine(
+          settings({ showAlternativeLocationButton: false }),
+          { locationDefaultPosition: { set: { lat: 53, lng: 13 } } },
+          {
+            locationService: 'studio',
+            alternativeLocation: 'studio',
+            locationDefaultPosition: 'studio',
+          }
+        ),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('App configuration events', () => {
+  const content = JSON.stringify({
+    sections: {
+      showEvents: false,
+      eventListIntro: {
+        buttonType: 'bottom-floating',
+        buttonTitle: 'Melden',
+        formIntroText: '<p><a href="https://a.de">Link</a></p>',
+      },
+    },
+  });
+  const events = { ...record, content, version: '3.2.0' };
+  const newer = { ...events, id: '5', version: '4.0.0' };
+  const loaded = {
+    eventsIntroText: { state: 'missing' },
+    eventsSuggestionButton: { state: 'value', value: 'bottom-floating' },
+    eventsSuggestionFormIntro: {
+      state: 'value',
+      value: '<p><a href="https://a.de">Link</a></p>',
+      html: true,
+    },
+  } as const;
+  const save = (changes: object, choices?: object) => ({
+    id: events.id,
+    baselineRevision: 'r1',
+    baseline: loaded,
+    changes,
+    ...(choices ? { choices } : {}),
+  });
+
+  it('replaces HTML stock with replaceHtml through the whole save path', async () => {
+    const { execute, service } = setup();
+    const latest = { ...events, version: null };
+    execute
+      .mockResolvedValueOnce({ staticContent: latest })
+      .mockResolvedValueOnce({ staticContents: [latest] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...latest, revision: 'r2', content: execute.mock.calls[2]?.[0].variables.content },
+      }));
+    const result = await service.saveAppConfiguration(
+      connection,
+      save({ eventsSuggestionFormIntro: { set: 'Neu', replaceHtml: true } }),
+      access
+    );
+    expect(result).toMatchObject({
+      status: 'saved',
+      document: { fields: { eventsSuggestionFormIntro: { state: 'value', value: 'Neu', html: false } } },
+    });
+    expect(execute.mock.calls[2]?.[0].variables.content).toContain('"formIntroText":"<p>Neu</p>"');
+  });
+
+  it('saves the hint text but refuses the button in a variant before 4.0.3', async () => {
+    const { execute, service } = setup();
+    const after = content.replace('"eventListIntro":{', '"eventListIntro":{"introText":"Hinweis",');
+    execute
+      .mockResolvedValueOnce({ staticContent: events })
+      .mockResolvedValueOnce({ staticContents: [events, newer] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: record.id } })
+      .mockImplementationOnce(async () => ({
+        staticContent: { ...events, revision: 'r2', content: execute.mock.calls[2]?.[0].variables.content },
+      }));
+    expect(
+      await service.saveAppConfiguration(connection, save({ eventsIntroText: { set: 'Hinweis' } }), access)
+    ).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(execute.mock.calls[2]?.[0].variables.content)).toEqual(JSON.parse(after));
+
+    const refused = setup();
+    refused.execute
+      .mockResolvedValueOnce({ staticContent: events })
+      .mockResolvedValueOnce({ staticContents: [events, newer] });
+    expect(
+      await refused.service.saveAppConfiguration(
+        connection,
+        save({ eventsSuggestionButton: { remove: true } }),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+  });
+
+  it('rejects split choices inside the group without writing', async () => {
+    const { execute, service } = setup();
+    const latest = { ...events, version: null };
+    execute
+      .mockResolvedValueOnce({ staticContent: latest })
+      .mockResolvedValueOnce({ staticContents: [latest] });
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        save(
+          { eventsIntroText: { set: 'Hinweis' } },
+          { eventsIntroText: 'studio', eventsSuggestionButton: 'mainserver' }
+        ),
+        access
+      )
+    ).toEqual({ status: 'rejected', reason: 'groupChoiceMismatch' });
+    expect(execute.mock.calls.map(([request]) => request.operationName)).not.toContain(
+      'SvaMainserverUpdateStaticJson'
+    );
+  });
+
+  it('reports the derived home-section state with the document', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: events });
+    expect(await service.getAppConfiguration(connection, events.id, access)).toMatchObject({
+      derived: { eventsHomeSectionHidden: true },
+    });
+  });
+});
+
+describe('App configuration vouchers (#2191)', () => {
+  const tiles = [
+    {
+      tile: 'https://bilder.example/alle.png',
+      accessibilityLabel: 'Alle',
+      routeName: 'VoucherIndex',
+      params: { query: 'vouchers', title: 'Alle Gutscheine' },
+    },
+  ];
+  const content = JSON.stringify(tiles, null, 2);
+  const voucher = { ...record, id: '9', name: 'voucherHome', version: '4.0.0', content };
+  const newer = { ...voucher, id: '10', version: '5.0.0' };
+  const vouchers = { allFiles: false, documents: ['voucherHome'] };
+  const loaded = async (service: ReturnType<typeof setup>['service'], execute: ReturnType<typeof setup>['execute'], entry = voucher) => {
+    execute.mockResolvedValueOnce({ staticContent: entry });
+    const document = await service.getAppConfiguration(connection, entry.id, vouchers);
+    if (!document || 'status' in document || !document.fields) throw new Error('not readable');
+    return document.fields;
+  };
+  const request = (baseline: object, changes: object, choices?: object) => ({
+    id: voucher.id,
+    baselineRevision: 'r1',
+    baseline,
+    changes,
+    ...(choices ? { choices } : {}),
+  });
+  const retitle = { voucherTiles: { tiles: [{ origin: 0, changes: { title: { set: 'Neu' } } }] } };
+
+  it('reads and writes voucherHome with the voucher right only, and confirms the content', async () => {
+    const { execute, service } = setup();
+    const baseline = await loaded(service, execute);
+    const written = JSON.stringify(
+      [{ ...tiles[0], params: { query: 'vouchers', title: 'Neu' } }],
+      null,
+      2
+    );
+    execute
+      .mockResolvedValueOnce({ staticContent: voucher })
+      .mockResolvedValueOnce({ staticContents: [voucher, newer] })
+      .mockResolvedValueOnce({ createOrUpdateStaticContent: { id: voucher.id } })
+      .mockResolvedValueOnce({ staticContent: { ...voucher, revision: 'r2', content: written } });
+    expect(await service.saveAppConfiguration(connection, request(baseline, retitle), vouchers)).toMatchObject({
+      status: 'saved',
+      document: { revision: 'r2' },
+    });
+    expect(execute.mock.calls[3]?.[0].variables).toEqual({ id: '9', revision: 'r1', content: written });
+  });
+
+  it('refuses a globalSettings ID and a field of another document with voucher rights', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValue({ staticContent: record });
+    const foreign = { status: 'rejected', reason: 'foreignDocument' };
+    expect(await service.getAppConfiguration(connection, record.id, vouchers)).toEqual(foreign);
+    expect(
+      await service.saveAppConfiguration(connection, { ...request({}, retitle), id: record.id }, vouchers)
+    ).toEqual(foreign);
+    execute.mockResolvedValue({ staticContent: voucher });
+    expect(await service.saveAppConfiguration(connection, { ...command, id: voucher.id }, vouchers)).toEqual(foreign);
+  });
+
+  it('rejects a change in a variant before app 4.0.0', async () => {
+    const { execute, service } = setup();
+    const older = { ...voucher, id: '8', version: '3.0.0' };
+    const baseline = await loaded(service, execute, older);
+    execute
+      .mockResolvedValueOnce({ staticContent: older })
+      .mockResolvedValueOnce({ staticContents: [older, voucher] });
+    expect(
+      await service.saveAppConfiguration(connection, { ...request(baseline, retitle), id: older.id }, vouchers)
+    ).toEqual({ status: 'rejected', reason: 'belowMinAppVersion' });
+    expect(execute).toHaveBeenCalledTimes(3);
+  });
+
+  it('writes nothing for a missing file or an empty list', async () => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: null });
+    expect(
+      await service.saveAppConfiguration(connection, request({ voucherTiles: { state: 'value', value: [] } }, retitle), vouchers)
+    ).toEqual({ status: 'missing' });
+    const empty = { ...voucher, content: '[]' };
+    const baseline = await loaded(service, execute, empty);
+    expect(baseline).toEqual({ voucherTiles: { state: 'value', value: [] } });
+    execute
+      .mockResolvedValueOnce({ staticContent: empty })
+      .mockResolvedValueOnce({ staticContents: [empty, newer] });
+    expect(await service.saveAppConfiguration(connection, request(baseline, retitle), vouchers)).toEqual({
+      status: 'rejected',
+      reason: 'invalidOrigin',
+    });
+    expect(execute.mock.calls.some(([call]) => call.operationName === 'SvaMainserverUpdateStaticJson')).toBe(false);
+  });
+
+  it('accepts a decision for one tile key and answers a conflict without writing', async () => {
+    const { execute, service } = setup();
+    const baseline = await loaded(service, execute);
+    const foreign = {
+      ...voucher,
+      revision: 'r2',
+      content: JSON.stringify([{ ...tiles[0], params: { query: 'vouchers', title: 'Fremd' } }]),
+    };
+    execute
+      .mockResolvedValueOnce({ staticContent: foreign })
+      .mockResolvedValueOnce({ staticContents: [voucher, newer] });
+    const result = await service.saveAppConfiguration(connection, request(baseline, retitle), vouchers);
+    expect(result).toMatchObject({ status: 'review', conflicts: ['voucherTiles[0].title'] });
+    execute
+      .mockResolvedValueOnce({ staticContent: foreign })
+      .mockResolvedValueOnce({ staticContents: [voucher, newer] });
+    expect(
+      await service.saveAppConfiguration(
+        connection,
+        { ...request(baseline, retitle, { 'voucherTiles[0].title': 'mainserver' }), reviewedRevision: 'r2' },
+        vouchers
+      )
+    ).toMatchObject({ status: 'saved' });
+    expect(execute.mock.calls.some(([call]) => call.operationName === 'SvaMainserverUpdateStaticJson')).toBe(false);
+  });
+});
+
+describe('App configuration news (#2188)', () => {
+  const section = { categoryTitle: 'A', categoryTitleDetail: 'B', categoryId: 1 };
+  const content = JSON.stringify({ sections: { categoriesNews: [section] } });
+  const newest = { ...record, id: '12', version: '5.0.0', content };
+  const older = { ...record, id: '11', version: '2.1.0', content };
+  const middle = { ...record, id: '13', version: '3.0.0', content };
+  const save = async (entry: typeof older, changes: (loaded: object) => object) => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: entry });
+    const document = await service.getAppConfiguration(connection, entry.id, access);
+    if (!document || 'status' in document || !document.fields) throw new Error('not readable');
+    const list = document.fields.newsSections;
+    const [loaded] = list?.state === 'value' ? list.value : [];
+    const { fingerprint: _fingerprint, ...values } = loaded ?? { fingerprint: '' };
+    let written: string | undefined;
+    execute.mockImplementation((call: { operationName: string; variables: { content: string } }) => {
+      if (call.operationName === 'SvaMainserverStaticJsonOverview')
+        return Promise.resolve({ staticContents: [older, middle, newest] });
+      if (call.operationName === 'SvaMainserverUpdateStaticJson') {
+        written = call.variables.content;
+        return Promise.resolve({ createOrUpdateStaticContent: { id: entry.id } });
+      }
+      return Promise.resolve({ staticContent: { ...entry, content: written ?? entry.content } });
+    });
+    const result = await service.saveAppConfiguration(
+      connection,
+      {
+        id: entry.id,
+        baselineRevision: 'r1',
+        baseline: { newsSections: list, newsListDateFormat: { state: 'missing' } },
+        changes: changes(values),
+      } as Parameters<typeof service.saveAppConfiguration>[1],
+      access
+    );
+    return { result, written };
+  };
+  const belowMinimum = { status: 'rejected', reason: 'belowMinAppVersion' };
+
+  it('rejects a date format before app 5.0.0', async () => {
+    const { result, written } = await save(middle, () => ({ newsListDateFormat: { set: 'DD.MM.YYYY' } }));
+    expect(result).toEqual(belowMinimum);
+    expect(written).toBeUndefined();
+  });
+
+  it('rejects changed further categories before app 3.0.0, but saves the other keys there', async () => {
+    const further = (loaded: object) => ({
+      newsSections: { set: [{ ...loaded, indexCategoryIds: [2] }] },
+    });
+    expect(await save(older, further)).toEqual({ result: belowMinimum, written: undefined });
+    expect((await save(middle, further)).result).toMatchObject({ status: 'saved' });
+    const { result, written } = await save(older, (loaded) => ({
+      newsSections: { set: [{ ...loaded, title: 'Neu' }] },
+    }));
+    expect(result).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(written ?? '')).toEqual({
+      sections: { categoriesNews: [{ ...section, categoryTitle: 'Neu' }] },
     });
   });
 });

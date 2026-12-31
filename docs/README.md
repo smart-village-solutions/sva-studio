@@ -2,6 +2,8 @@
 
 Diese Seite ist der zentrale Einstieg in die lokale Projekt- und Betriebsdokumentation des SVA Studios. Sie führt zu den aktuell maßgeblichen Quellen und grenzt diese von zeitgebundenen Nachweisen, generierten Artefakten und der separat veröffentlichten Anwenderdokumentation ab.
 
+[CMS Bad Belzig · Technische Übergabe zu AP 2.9](./reference/cms-bad-belzig.md) führt durch Nachrichten, Veranstaltungen, Orte und Medien. [Quellen im Repository](./reference/README.md#cms-bad-belzig)
+
 ## Schnellstart nach Rolle
 
 | Wenn du ...                                         | Lies zuerst                                                         | Danach meist relevant                                                                                                                            |

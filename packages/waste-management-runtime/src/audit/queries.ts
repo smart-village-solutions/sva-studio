@@ -11,7 +11,8 @@ export const loadWasteAuditRows = async (
   input: WasteAuditFilters
 ): Promise<{ readonly rows: readonly WasteAuditRow[]; readonly total: number }> => {
   const searchPattern = buildSearchPattern(input.search);
-  const offset = (input.page - 1) * input.pageSize;
+  const limit = input.pageSize === 'all' ? null : input.pageSize;
+  const offset = limit === null ? 0 : (input.page - 1) * limit;
   const actionIds = input.actionIds?.length ? input.actionIds : null;
 
   const [itemsResult, totalResult] = await Promise.all([
@@ -43,7 +44,7 @@ WHERE instance_id = $1
 ORDER BY created_at DESC
 LIMIT $4 OFFSET $5;
 `,
-      [input.instanceId, actionIds, searchPattern, input.pageSize, offset]
+      [input.instanceId, actionIds, searchPattern, limit, offset]
     ),
     client.query<{ total: number }>(
       `

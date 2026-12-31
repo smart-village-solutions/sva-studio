@@ -63,20 +63,17 @@ Für die gemeinsame Inhaltsübersicht deklariert jedes GenericItem-Fachplugin se
 
 Der Server liest diese Zuordnung aus einem kleinen Ownership-Modul des aktivierten Plugins und lädt dafür weder React-Flächen noch den Browser-Plugin-Snapshot. Die Mainserver-Fassade akzeptiert nur registrierte GenericItem-Projektionstypen und füllt gefilterte Seiten über weitere Upstream-Seiten auf, bis die angeforderte Seite vollständig oder das Ende erreicht ist. Progressive Folgeseiten setzen den Scan am zurückgegebenen Upstream-Offset fort, statt vorherige Mainserver-Seiten erneut zu laden.
 
-## Scoped Rollen-Permissions fuer Content
+## Geltungsbereiche von Inhaltsrechten
 
-- Die datensatzbezogenen Content-Rechte koennen ueber Rollen additiv mit `accessScope` eingeschraenkt werden:
-  - `all`: keine zusaetzliche Einschraenkung
-  - `own`: nur Datensaetze mit `ownerUserId = actorAccountId`
-  - `organization`: eigene Datensaetze plus Datensaetze mit `ownerOrganizationId = aktive Session-Organisation`; ohne aktive Organisation verhaelt sich dieser Scope wie `own`
-- Diese Scope-Information lebt auf `iam.role_permissions.access_scope`, nicht auf `iam.permissions.scope`.
-- Der Content-Autorisierungspfad liefert dafuer kanonisch:
-  - `resource.attributes.ownerUserId`
-  - `resource.attributes.ownerOrganizationId`
-  - `resource.attributes.organizationId`, wenn der Datensatz organisationsrelevant ist
-  - `context.attributes.actorAccountId`
-- Fehlt dieser Kontext fuer ein scope-faehiges Content-Recht, bleibt die Entscheidung fail-closed.
-- Create-Requests duerfen `organizationId`, `ownerUserId` und `ownerOrganizationId` nicht als Payload-Override setzen; der Server leitet Owner aus Account und aktiver Organisation ab.
+Für Read, Update und Delete gilt der auf `iam.role_permissions.access_scope` gespeicherte Geltungsbereich. Create hat keine Auswahl. Neue Zuweisungen starten mit `all`. Bei einer Änderung per `permissionIds` behalten weiterhin enthaltene Rechte ihre Einschränkung. Eine bewusste Erweiterung erfordert eine explizite Angabe in `permissionAssignments`. Ungültige Kombinationen führen zur Ablehnung der Änderung.
+
+- `own` erfordert die bestätigte persönliche Inhaberschaft.
+- `organization` ergänzt die Inhalte der aktiven Organisation. Ohne aktive Organisation gilt nur der persönliche Anteil.
+- `all` umfasst die zugänglichen Inhalte derselben Instanz, auch bei unklarer lokaler Zuordnung.
+
+Die Prüfung verwendet `resource.attributes.ownerUserId`, `resource.attributes.ownerOrganizationId`, gegebenenfalls `resource.attributes.organizationId` sowie `context.attributes.actorAccountId`. Der aktive Organisationskontext stammt aus der Sitzung. Die Sichtbarkeit über Zugangsdaten allein genügt für eingeschränkte Rechte in keinem Betriebsmodus. Update und Delete benötigen zusätzlich Read am selben Datensatz. Für die [Inhaberübertragung](./content-ownership-transfer.md) ist außerdem das eigenständige Transferrecht erforderlich.
+
+Create-Anfragen dürfen `organizationId`, `ownerUserId` und `ownerOrganizationId` nicht überschreiben. Der Server leitet den Inhaber aus Konto und aktiver Organisation ab.
 
 ## Audit und History
 

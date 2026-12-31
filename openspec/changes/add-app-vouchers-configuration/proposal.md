@@ -11,7 +11,7 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Kachel
 - Je Kachel ein Reiter; im Reiter die Felder der Kachel: Kachelbild (`tile`), Text für Screenreader (`accessibilityLabel`), Titel der Gutscheinliste (`params.title`), Bild der Gutschein-Startseite nach Anmeldung (`params.headerImage`), Kategorie-Auswahl anzeigen (`params.showFilter`), Höchstzahl angezeigter Gutscheine (`params.queryVariables.limit`), Sortierung (`params.queryVariables.order`). Kacheln anlegen, entfernen und umsortieren ist im Studio nicht vorgesehen.
 - `routeName`, `params.query`, `params.queryVariables.categoryId`, `params.queryVariables.categoryIds`, `params.skipResourceFilters` und unbekannte Schlüssel werden angezeigt bzw. erhalten, nicht bearbeitet.
 - Kacheln, die nicht auf die Gutscheinliste (`VoucherIndex`) führen, sind nur sichtbar.
-- Rechte, Feldzustände, Mindest-App-Version, Listenkonflikte und fehlende Datei nach `add-app-configuration-module-contract`; modulspezifisch: Plugin `vouchers` mit `vouchers.appConfiguration.read` / `.update`, Dokumenttyp exakt `voucherHome`.
+- Rechte, Feldzustände, Mindest-App-Version, Listenkonflikte und fehlende Datei nach `add-app-configuration-module-contract`; modulspezifisch: Plugin `vouchers` mit `vouchers.appConfiguration.read` / `.update`, Dokumenttyp `voucherHome` (Name ohne Unterscheidung von Groß- und Kleinschreibung, wie im Mainserver).
 - Versionswähler „App-Version“ aus `add-app-version-selection` für die Varianten von `voucherHome`, mit grünem Hinweis bei der aktuellen und gelbem Hinweis samt „Diese Version bearbeiten“ bei älteren Versionen.
 
 ## Abhängigkeit
@@ -24,7 +24,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister mit `document`, Rech
 - Kein Text oben auf der Gutschein-Startseite (`voucherHomeText`, HTML-Datei; gehört zu den App-Texten).
 - Kein Anlegen, Entfernen und Umsortieren von Kacheln (bleibt beim SVS-Team).
 - Kein Anlegen der Datei `voucherHome` (Entscheidung Carsten, 08.12.2026).
-- Keine Bearbeitung von `categoryId` und `categoryIds` (siehe offene Fragen).
+- Keine Bearbeitung von `categoryId` und `categoryIds` (`categoryIds` nur lesbar, bestätigt durch Daniel, 16.12.2026).
 - Keine Änderung an App oder Mainserver.
 
 ## Impact

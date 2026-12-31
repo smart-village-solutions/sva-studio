@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { BreadcrumbItem } from './breadcrumbs';
+import { appConfigurationBreadcrumbRoutes } from './breadcrumbs.app-configuration';
 const overviewBreadcrumb = (): BreadcrumbItem => ({
   href: '/',
   label: t('shell.sidebar.overview'),
@@ -10,8 +11,6 @@ const mobileAppBreadcrumbs = (label: string): readonly BreadcrumbItem[] => [
   { label: t('shell.sidebar.mobileApp') },
   { label },
 ];
-
-const modulesLabel = () => t('interfaces.appConfiguration.modules.navigation');
 
 const contentEditorBreadcrumbs = (
   label: string,
@@ -31,16 +30,15 @@ const constructionSitesBreadcrumb = () => ({
   search: { type: 'construction-sites.construction-site', page: 1 } as const,
 });
 
-export const breadcrumbRoutes: ReadonlyArray<
-  Readonly<{
-    build: () => ReadonlyArray<BreadcrumbItem>;
-    pattern: RegExp;
-  }>
-> = [
+export const breadcrumbRoutes: readonly Readonly<{
+  build: () => readonly BreadcrumbItem[];
+  pattern: RegExp;
+}>[] = [
   {
     pattern: /^\/changelog$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.changelog') }],
   },
+  { pattern: /^\/ui-patterns$/, build: () => [overviewBreadcrumb(), { label: t('uiPatterns.title') }] },
   {
     pattern: /^\/$/,
     build: () => [{ label: t('shell.sidebar.overview') }],
@@ -200,23 +198,7 @@ export const breadcrumbRoutes: ReadonlyArray<
     pattern: /^\/app-texts$/,
     build: () => mobileAppBreadcrumbs(t('appTranslations.ui.sourceTitle')),
   },
-  {
-    pattern: /^\/app-configuration$/,
-    build: () => mobileAppBreadcrumbs(t('interfaces.appConfiguration.title')),
-  },
-  {
-    pattern: /^\/app-configuration\/modules$/,
-    build: () => mobileAppBreadcrumbs(modulesLabel()),
-  },
-  // Pages under App › Module, each titled by `interfaces.appConfiguration.<id>.title`.
-  ...(['weather', 'places'] as const).map((moduleId) => ({
-    pattern: new RegExp(`^/app-configuration/modules/${moduleId}$`),
-    build: () => [
-      ...mobileAppBreadcrumbs(modulesLabel()).slice(0, -1),
-      { href: '/app-configuration/modules', label: modulesLabel() },
-      { label: t(`interfaces.appConfiguration.${moduleId}.title`) },
-    ],
-  })),
+  ...appConfigurationBreadcrumbRoutes(mobileAppBreadcrumbs),
   {
     pattern: /^\/admin\/languages$/,
     build: () => [overviewBreadcrumb(), { label: t('shell.sidebar.languages') }],

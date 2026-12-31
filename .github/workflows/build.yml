@@ -72,6 +72,12 @@ jobs:
         working-directory: .build-controller
         run: node --experimental-strip-types scripts/ci/hotfix-source-contract.ts
 
+      - name: Prepare hotfix runtime verification service images
+        if: steps.hotfix.outputs.source_sha != ''
+        uses: ./.build-controller/.github/actions/prepare-ci-service-images
+        with:
+          redis: 'true'
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -90,6 +96,12 @@ jobs:
 
       - name: Setup workspace
         uses: ./.github/actions/setup-pnpm-workspace
+
+      - name: Prepare runtime verification service images
+        if: steps.hotfix.outputs.source_sha == ''
+        uses: ./.github/actions/prepare-ci-service-images
+        with:
+          redis: 'true'
 
       - name: Verify final runtime artifact
         env:
@@ -249,6 +261,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare image verification service images
+        uses: ./.github/actions/prepare-ci-service-images
+        with:
+          redis: 'true'
 
       - name: Verify Studio image
         run: |

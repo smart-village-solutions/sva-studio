@@ -42,11 +42,13 @@ export const filterTourAssignmentLocations = (
   searchQuery: string,
   region: string,
   city: string,
-  street: string
+  street: string,
+  includeMatchingOtherTours: boolean
 ) => {
   const query = searchQuery.trim().toLocaleLowerCase();
   return locations.filter(
     (location) =>
+      (includeMatchingOtherTours || location.assignedLinkId || !location.hasMatchingOtherTour) &&
       matchesTourAssignmentScope(location, region, city, street) &&
       (!query ||
         matchesSearch(location.cityName, query) ||

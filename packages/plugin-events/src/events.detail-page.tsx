@@ -201,6 +201,7 @@ export function EventsDetailPage({
       mode={mode}
       contentId={contentId}
       formId={formId}
+      readOnly={mode === 'edit' && !accessCapabilities.canUpdate}
       canSave={canSave}
       saveFeedback={saveFeedback}
       mediaSavePhaseKey={mediaSavePhaseKey}

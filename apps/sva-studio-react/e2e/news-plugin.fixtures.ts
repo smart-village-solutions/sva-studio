@@ -10,6 +10,23 @@ import {
 
 export { gotoHomeAsAuthenticatedUser, gotoShellRoot, navigateClientSide };
 
+export const projectedListItem = (
+  contentType: 'jobs.job' | 'construction-sites.construction-site',
+  title: string,
+  visible = true
+) => ({
+  id: '42',
+  instanceId: 'de-musterhausen',
+  contentType,
+  title,
+  status: visible ? 'published' : 'draft',
+  createdAt: '2026-11-01T12:00:00Z',
+  updatedAt: '2026-11-01T12:00:00Z',
+  validationState: 'valid',
+  historyRef: `mainserver:${contentType}:42`,
+  payload: {},
+});
+
 export type NewsRecord = {
   id: string;
   title: string;

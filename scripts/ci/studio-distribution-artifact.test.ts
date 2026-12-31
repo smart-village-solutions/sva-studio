@@ -474,6 +474,7 @@ describe('studio-distribution-artifact', () => {
       schemaVersion: 1,
       distribution: 'studio',
       includedPluginIds: [
+        'app-general',
         'app-translations',
         'categories',
         'cockpit',
@@ -605,6 +606,7 @@ describe('studio-distribution-artifact', () => {
       includedPluginIds: ['ssf'],
       installedPlugins: [],
       excludedWorkspacePackages: [
+        'plugin-app-general',
         'plugin-app-translations',
         'plugin-categories',
         'plugin-cockpit',

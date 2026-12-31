@@ -24,6 +24,7 @@ import {
 import { errorJson, json } from './content-route-core.js';
 import { MAINSERVER_ACTING_PRINCIPAL_HEADER } from './content-route-context.js';
 import { resolveMainserverResourceActor } from './mutation-principal.js';
+import { authorizeNewsCategoryLookup } from './news-category-lookup.js';
 import { isUnexpectedMainserverError, SvaMainserverError } from './errors.js';
 import { toMainserverErrorResponse } from './mainserver-error-response.js';
 import {
@@ -48,6 +49,7 @@ const categoryContentDataTypes = [
   'generic_item_voucher',
   'generic_item_construction_site',
   'generic_item_job',
+  'generic_item_cockpit_card',
 ] as const;
 type CategoryContentDataType = (typeof categoryContentDataTypes)[number];
 
@@ -80,6 +82,8 @@ const authorize = async (
     | CategoryAction
     | 'construction-sites.read'
     | 'construction-sites.create'
+    | 'cockpit-cards.read'
+    | 'cockpit-cards.create'
     | 'jobs.read'
     | 'jobs.create',
   request: Request
@@ -87,12 +91,17 @@ const authorize = async (
   const result = await authorizeContentPrimitiveForUser({
     ctx,
     action,
+    ...(action.startsWith('cockpit-cards.')
+      ? { resource: { contentType: 'cockpit-cards.cockpit-card' } }
+      : {}),
     ...(action.startsWith('jobs.') ? { resource: { contentType: JOBS_TYPE } } : {}),
     ...(action.startsWith('construction-sites.')
       ? { resource: { contentType: CONSTRUCTION_SITES_TYPE } }
       : {}),
   });
   if (!result.ok) {
+    if (action === 'cockpit-cards.read' && result.status === 403)
+      return authorize(ctx, 'cockpit-cards.create', request);
     if (action === 'jobs.read' && result.status === 403)
       return authorize(ctx, 'jobs.create', request);
     if (action === 'construction-sites.read' && result.status === 403)
@@ -106,7 +115,7 @@ const authorize = async (
   };
   if (action.startsWith('jobs.')) return authorizeJobCategoryLookup(request, ctx, actor);
   if (
-    action.startsWith('construction-sites.') &&
+    (action.startsWith('construction-sites.') || action.startsWith('cockpit-cards.')) &&
     request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
   )
     return (
@@ -115,6 +124,23 @@ const authorize = async (
     );
   return actor;
 };
+
+/** Categories a content type may use: those bound to it and those bound to none. */
+const isCategoryOf = (
+  category: SvaMainserverCategoriesListItem,
+  dataType: CategoryContentDataType
+) =>
+  category.dataTypes.length === 0 ||
+  category.dataTypes.includes(dataType) ||
+  (dataType === 'generic_item_cockpit_card' && category.dataTypes.includes('COCKPIT_CARD'));
+
+/** Only what the app configuration of news shows: ID and name (decision 12). */
+const readNewsCategoryNames = async (actor: CategoriesActor): Promise<Response> =>
+  json({
+    data: (await listSvaMainserverCategories(actor))
+      .filter((category) => isCategoryOf(category, 'news_item'))
+      .map(({ id, name }) => ({ id, name })),
+  });
 
 const readCategories = async (
   request: Request,
@@ -139,7 +165,7 @@ const readCategories = async (
                 ?.split(',')
                 .map((tag) => tag.trim())
                 .includes(dataType) === true
-            : category.dataTypes.length === 0 || category.dataTypes.includes(dataType)
+            : isCategoryOf(category, dataType)
         )
       : categories;
     return json({ data: filteredCategories.map(toCategoryResponseItem) });
@@ -213,6 +239,23 @@ const saveCategory = async (
   return json(result, status);
 };
 
+/** Content types whose own right opens the category choice instead of `categories.read`. */
+const lookupActions: Partial<
+  Record<CategoryContentDataType, 'jobs.read' | 'construction-sites.read' | 'cockpit-cards.read'>
+> = {
+  generic_item_cockpit_card: 'cockpit-cards.read',
+  generic_item_job: 'jobs.read',
+  generic_item_construction_site: 'construction-sites.read',
+};
+
+/** The content type of a plain category choice: a list read without a management view. */
+const lookupDataType = (request: Request, matched: CategoryRoute, action: CategoryAction) => {
+  if (action !== 'categories.read' || matched.kind !== 'collection') return undefined;
+  if (new URL(request.url).searchParams.has('view')) return undefined;
+  const dataType = readCategoryContentDataType(request);
+  return dataType instanceof Response ? undefined : dataType;
+};
+
 const dispatchAuthenticated = async (
   request: Request,
   ctx: AuthenticatedRequestContext,
@@ -225,28 +268,22 @@ const dispatchAuthenticated = async (
       'method_not_allowed',
       'Methode wird für Mainserver-Kategorien nicht unterstützt.'
     );
-  const constructionLookup =
-    requestedAction === 'categories.read' &&
-    matched.kind === 'collection' &&
-    !new URL(request.url).searchParams.has('view') &&
-    readCategoryContentDataType(request) === 'generic_item_construction_site';
-  const jobLookup =
-    requestedAction === 'categories.read' &&
-    matched.kind === 'collection' &&
-    !new URL(request.url).searchParams.has('view') &&
-    readCategoryContentDataType(request) === 'generic_item_job';
-  const action = jobLookup
-    ? 'jobs.read'
-    : constructionLookup
-      ? 'construction-sites.read'
-      : requestedAction;
+  const lookupType = lookupDataType(request, matched, requestedAction);
+  const action = (lookupType && lookupActions[lookupType]) ?? requestedAction;
   try {
     if (request.method !== 'GET') {
       const csrfFailure = validateCsrf(request, getWorkspaceContext().requestId);
       if (csrfFailure) return csrfFailure;
     }
     const actor = await authorize(ctx, action, request);
-    if (actor instanceof Response) return actor;
+    if (actor instanceof Response) {
+      // Without `categories.read`, the app configuration of news may still choose by name.
+      const lookupActor =
+        lookupType === 'news_item' && actor.status === 403
+          ? await authorizeNewsCategoryLookup(ctx)
+          : undefined;
+      return lookupActor ? await readNewsCategoryNames(lookupActor) : actor;
+    }
     if (request.method === 'GET') return await readCategories(request, matched, actor);
     if (request.method === 'DELETE' && matched.kind === 'item')
       return json(await deleteSvaMainserverCategory({ ...actor, categoryId: matched.id }));

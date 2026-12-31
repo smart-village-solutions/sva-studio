@@ -1,3 +1,4 @@
+import { createPagedItems, type WastePageSize } from './pagination-search-params.js';
 import { useEffect, useMemo, useState } from 'react';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 
@@ -18,7 +19,7 @@ type UseWasteToursSelectionStateArgs = {
   readonly tours: readonly WasteTourRecord[];
   readonly availableTourIds: readonly string[];
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly query: string;
   readonly status: WasteToursFilterStatus;
   readonly tourValidityPeriod: WasteToursFilterValidityPeriod;
@@ -40,7 +41,7 @@ const useWasteToursVisibleSelectionState = ({
   const selectedTourIdSet = useMemo(() => new Set(selectedTourIds), [selectedTourIds]);
   const filteredTourIds = useMemo(() => tours.map((tour) => tour.id), [tours]);
   const visibleTourIds = useMemo(
-    () => tours.slice((page - 1) * pageSize, page * pageSize).map((tour) => tour.id),
+    () => createPagedItems({ items: tours, page, pageSize }).items.map((tour) => tour.id),
     [page, pageSize, tours]
   );
   const allVisibleSelected =

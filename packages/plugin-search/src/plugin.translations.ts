@@ -1,3 +1,8 @@
+import { searchReferenceType } from './search-contract.js';
+
+export const searchTypeKey = (type: string): string =>
+  type === searchReferenceType ? 'reference' : (type.split('.')[0] ?? type);
+
 export const searchTranslations = {
   de: {
     search: {
@@ -42,7 +47,16 @@ export const searchTranslations = {
       readTitle: 'Suche verwenden',
       readDescription:
         'Öffentliche Mainserver-Inhalte mit den bestehenden Leserechten durchsuchen.',
+      references: {
+        read: { title: 'Suchverweise lesen', description: 'Suchverweise des Mandanten ansehen.' },
+        manage: {
+          title: 'Suchverweise verwalten',
+          description: 'Suchverweise bearbeiten, veröffentlichen und zurücknehmen.',
+        },
+        indexJob: 'Suchverweise für die Studiosuche aktualisieren',
+      },
       types: {
+        reference: 'Suchverweis',
         news: 'Nachrichten',
         events: 'Veranstaltungen',
         poi: 'Orte',
@@ -98,7 +112,19 @@ export const searchTranslations = {
       },
       readTitle: 'Use search',
       readDescription: 'Search public Mainserver content using existing read permissions.',
+      references: {
+        read: {
+          title: 'Read search references',
+          description: 'View search references for the tenant.',
+        },
+        manage: {
+          title: 'Manage search references',
+          description: 'Edit, publish and withdraw search references.',
+        },
+        indexJob: 'Update references in Studio search',
+      },
       types: {
+        reference: 'Search reference',
         news: 'News',
         events: 'Events',
         poi: 'Places',

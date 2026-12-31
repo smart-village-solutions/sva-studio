@@ -78,7 +78,6 @@ export const useSidebarPanelState = (isCollapsed: boolean, sectionsCount: number
   }, [flyoutGroupId, groupOpenState, isCollapsed, pathname, sectionsCount]);
   return {
     location,
-    pathname,
     groupOpenState,
     flyoutGroupId,
     toggleCollapsedGroup,

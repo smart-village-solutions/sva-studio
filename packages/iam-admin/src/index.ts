@@ -26,7 +26,10 @@ export { sanitizeRoleAuditDetails, sanitizeRoleErrorMessage } from './role-audit
 export { createRoleReadHandlers } from './role-read-handlers.js';
 export { type RoleReadAuthenticatedRequestContext } from './role-read-handlers.js';
 export { type RoleReadHandlerDeps } from './role-read-handlers.js';
-export { getManagedPermissionMetadata } from './managed-permissions.js';
+export {
+  configureContentPermissionMetadata,
+  getManagedPermissionMetadata,
+} from './managed-permissions.js';
 export { isRootOnlyPermissionKey } from './managed-permissions.js';
 export { isTenantVisiblePermissionKey } from './managed-permissions.js';
 export { listManagedPermissionMetadata } from './managed-permissions.js';

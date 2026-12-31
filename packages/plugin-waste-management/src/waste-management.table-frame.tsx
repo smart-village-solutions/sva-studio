@@ -1,27 +1,8 @@
 import { usePluginTranslation } from '@sva/plugin-sdk';
 import { useEffect, type ReactNode } from 'react';
 import { Button, Select } from '@sva/studio-ui-react';
-
-export const createPagedItems = <TItem,>({
-  items,
-  page,
-  pageSize,
-}: {
-  readonly items: readonly TItem[];
-  readonly page: number;
-  readonly pageSize: number;
-}) => {
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
-  const safePage = Math.min(Math.max(page, 1), pageCount);
-  const startIndex = (safePage - 1) * pageSize;
-
-  return {
-    items: items.slice(startIndex, startIndex + pageSize),
-    pageCount,
-    safePage,
-    totalItems: items.length,
-  } as const;
-};
+import { wastePageSizes } from '@sva/waste-management-contracts';
+import { normalizePageSize, type WastePageSize } from './pagination-search-params.js';
 
 export const usePagedRouteSync = ({
   page,
@@ -135,6 +116,34 @@ export const WasteCompactListSort = <TField extends string>({
   );
 };
 
+export const WastePageSizeSelect = ({
+  id,
+  label,
+  allLabel,
+  pageSize,
+  onChange,
+}: {
+  readonly id?: string;
+  readonly label: string;
+  readonly allLabel: string;
+  readonly pageSize: WastePageSize;
+  readonly onChange: (pageSize: WastePageSize) => void;
+}) => (
+  <Select
+    id={id}
+    aria-label={label}
+    className="h-9 w-auto min-w-24"
+    value={String(pageSize)}
+    onChange={(event) => onChange(normalizePageSize(event.currentTarget.value))}
+  >
+    {wastePageSizes.map((size) => (
+      <option key={size} value={size}>
+        {size === 'all' ? allLabel : size}
+      </option>
+    ))}
+  </Select>
+);
+
 export const WastePanelTableBottomBar = ({
   pt,
   page,
@@ -146,32 +155,27 @@ export const WastePanelTableBottomBar = ({
 }: {
   readonly pt: (key: string, variables?: Readonly<Record<string, string | number>>) => string;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly pageCount: number;
   readonly totalItems: number;
   readonly onPageChange: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
 }) => (
   <div className="-mt-px flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-4 text-sm text-muted-foreground">
     <div className="flex items-center gap-2">
       <span>{pt('meta.pagination.pageSizeLabel')}</span>
-      <Select
-        aria-label={pt('meta.pagination.pageSizeLabel')}
-        className="h-9 w-auto min-w-24"
-        value={String(pageSize)}
-        onChange={(event) => onPageSizeChange(Number(event.target.value))}
-      >
-        <option value="10">10</option>
-        <option value="25">25</option>
-        <option value="50">50</option>
-        <option value="100">100</option>
-      </Select>
+      <WastePageSizeSelect
+        label={pt('meta.pagination.pageSizeLabel')}
+        allLabel={pt('meta.pagination.all')}
+        pageSize={pageSize}
+        onChange={onPageSizeChange}
+      />
     </div>
     <div className="flex flex-wrap items-center gap-4">
       <p aria-live="polite">
         {pt('meta.pagination.rangeLabel', {
-          start: totalItems === 0 ? 0 : (page - 1) * pageSize + 1,
-          end: Math.min(page * pageSize, totalItems),
+          start: totalItems === 0 ? 0 : pageSize === 'all' ? 1 : (page - 1) * pageSize + 1,
+          end: pageSize === 'all' ? totalItems : Math.min(page * pageSize, totalItems),
           total: totalItems,
         })}
       </p>

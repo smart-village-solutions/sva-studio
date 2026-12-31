@@ -1,0 +1,10 @@
+{
+  "prNumber": 2603,
+  "body": "Studio verwendet für die Bereinigung von HTML-Inhalten sanitize-html 2.18.2.",
+  "plugins": {
+    "ssf": {
+      "version": "0.0.12",
+      "body": "Smart Speech Flow verwendet für die Bereinigung von HTML-Inhalten sanitize-html 2.18.2."
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "@sva/plugin-ssf",
   "license": "EUPL-1.2",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "type": "module",
   "files": [
     "dist",
@@ -46,7 +46,7 @@
     "@sva/studio-ui-react": "workspace:*",
     "json-canonicalize": "^3.0.1",
     "pg": "^8.23.1",
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.18.2",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

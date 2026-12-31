@@ -16,7 +16,11 @@ import {
 import type { EventsStatusMessage } from './events.detail-save.js';
 import { eventsErrorMessage } from './events.detail-save.js';
 import type { EventCategoryOption, EventContentItem } from './events.types.js';
-import { usePluginTranslation, type HostMediaAssetListItem } from '@sva/plugin-sdk';
+import {
+  readSessionAccessSnapshot,
+  usePluginTranslation,
+  type HostMediaAssetListItem,
+} from '@sva/plugin-sdk';
 import type { MainserverPrincipalType } from '@sva/studio-ui-react';
 
 export const useEventsDetailCategories = (
@@ -27,6 +31,14 @@ export const useEventsDetailCategories = (
   const [categoryOptionsLoading, setCategoryOptionsLoading] = React.useState(true);
   const [categoryOptionsError, setCategoryOptionsError] = React.useState<string | null>(null);
   React.useEffect(() => {
+    const permissions = readSessionAccessSnapshot().permissionActions;
+    if (permissions.includes('media.read')) void refreshMediaAssets();
+    if (!permissions.includes('categories.read')) {
+      setCategoryOptions([]);
+      setCategoryOptionsError(pt('messages.categoriesUnavailable'));
+      setCategoryOptionsLoading(false);
+      return;
+    }
     void listEventCategories()
       .then((categories) => {
         setCategoryOptions(categories);
@@ -39,7 +51,6 @@ export const useEventsDetailCategories = (
         );
       })
       .finally(() => setCategoryOptionsLoading(false));
-    void refreshMediaAssets();
   }, [pt, refreshMediaAssets]);
   return { categoryOptions, categoryOptionsLoading, categoryOptionsError };
 };
@@ -120,6 +131,7 @@ const loadMediaReferences = (
   nextValues: EventsDetailFormValues,
   active: () => boolean
 ) => {
+  if (!readSessionAccessSnapshot().permissionActions.includes('media.reference.manage')) return;
   void listHostMediaReferencesByTarget({
     fetch: globalThis.fetch.bind(globalThis),
     targetType: EVENTS_CONTENT_TYPE,

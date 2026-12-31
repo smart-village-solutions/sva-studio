@@ -71,8 +71,10 @@ test.describe('events and POI plugins', () => {
       expect(searchParams.get('type')).toBe('poi.point-of-interest');
       expect(searchParams.get('status')).toBe('published');
       expect(searchParams.get('page')).toBe('2');
-      expect(searchParams.get('sortBy')).toBe('updatedAt');
-      expect(searchParams.get('sortDirection')).toBe('asc');
+      expect(JSON.parse(searchParams.get('sort') ?? 'null')).toEqual({
+        field: 'updatedAt',
+        direction: 'asc',
+      });
     }
   });
 

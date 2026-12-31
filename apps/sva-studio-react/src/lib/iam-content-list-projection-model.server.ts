@@ -1,7 +1,6 @@
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 
 import type { MainserverContentType } from './iam-content-list-api.shared.js';
-import type { MainserverCollectionContentType } from './mainserver-content-bindings.js';
 
 type ProjectionOwnership = Readonly<{
   organization_id: string | null;
@@ -31,6 +30,7 @@ export type ProjectionRow = ProjectionOwnership & {
   current_revision_ref: string | null;
   last_audit_event_ref: string | null;
   source_data_provider_id: string | null;
+  external_owner?: boolean;
   source_data_provider_name: string | null;
   credential_source: IamContentListItem['credentialSource'] | null;
   credential_fingerprint: string | null;
@@ -120,40 +120,12 @@ export type TriggerProjectionRefreshResult = Readonly<{
 
 export type MainserverProjectionMutationOperation = 'create' | 'update' | 'delete';
 
-export type TargetedMutationContentType = MainserverCollectionContentType;
-
 export type ProjectionRefreshTrigger =
   'manual' | 'mutation_follow_up' | 'reconciliation' | 'scheduler';
 
-export type MainserverProjectionRowInput = Pick<
+export type MainserverProjectionRowInput = Omit<
   IamContentListItem,
-  | 'id'
-  | 'instanceId'
-  | 'organizationId'
-  | 'ownerUserId'
-  | 'ownerOrganizationId'
-  | 'contentType'
-  | 'title'
-  | 'publishedAt'
-  | 'publishFrom'
-  | 'publishUntil'
-  | 'createdAt'
-  | 'createdBy'
-  | 'updatedAt'
-  | 'updatedBy'
-  | 'authorDisplayMode'
-  | 'author'
-  | 'sourceDataProviderId'
-  | 'sourceDataProviderName'
-  | 'credentialSource'
-  | 'credentialFingerprint'
-  | 'authorizationMode'
-  | 'payload'
-  | 'status'
-  | 'validationState'
-  | 'historyRef'
-  | 'currentRevisionRef'
-  | 'lastAuditEventRef'
+  'externalOwner' | 'ownerDisplayName' | 'access'
 > &
   Readonly<{
     sourceEntityType: string;
@@ -243,13 +215,14 @@ export const UNKNOWN_PROJECTION_TIMESTAMP = '-infinity';
 const knownProjectionTimestamp = (value: string): string | null =>
   value === UNKNOWN_PROJECTION_TIMESTAMP ? null : value;
 
+const boundProjectId = (row: ProjectionRow) =>
+  row.content_type === 'projects.project' ? row.resolved_content_id : undefined;
+
 export const mapProjectionRow = (row: ProjectionRow): IamContentListItem => ({
-  id:
-    row.content_type === 'projects.project' && row.resolved_content_id
-      ? row.resolved_content_id
-      : row.id,
+  id: boundProjectId(row) ?? row.id,
   instanceId: row.instance_id,
   ...pickPresentProjectionFields(row),
+  ...(row.external_owner ? { externalOwner: true } : {}),
   contentType: row.content_type,
   title: row.title,
   createdAt: knownProjectionTimestamp(row.created_at) ?? '',
@@ -303,30 +276,29 @@ const compareOptionalProjectionValues = (
   return compareNormalizedProjectionText(left, right) * direction;
 };
 
-const resolveProjectionScopePriority = (row: ProjectionRow): number => {
-  if (row.organization_id || row.owner_organization_id) return 2;
-  if (row.owner_user_id) return 1;
-  return 0;
-};
+const resolveProjectionScopePriority = (row: ProjectionRow): number =>
+  row.organization_id || row.owner_organization_id ? 2 : Number(Boolean(row.owner_user_id));
 
-export const buildProjectionDeduplicationKey = (row: ProjectionRow): string =>
-  row.source_system === 'mainserver'
-    ? ['mainserver', row.source_entity_type, row.source_entity_id].join('::')
-    : row.id;
+type ProjectionReader = Pick<ContentProjectionSyncTarget, 'actorAccountId' | 'organizationId'>;
+
+const usesOwnerCredentials = (row: ProjectionRow, reader: ProjectionReader): boolean => {
+  if (row.authorization_mode !== 'exact' || row.source_system !== 'mainserver') return false;
+  const { owner_user_id: user, owner_organization_id: org, credential_source: source } = row;
+  if (user && !org) return source === 'user' && user === reader.actorAccountId;
+  return Boolean(org && !user && source === 'organization' && org === reader.organizationId);
+};
 
 export const comparePreferredProjectionRows = (
   left: ProjectionRow,
-  right: ProjectionRow
-): number => {
-  const scopePriorityResult =
-    resolveProjectionScopePriority(right) - resolveProjectionScopePriority(left);
-  if (scopePriorityResult !== 0) return scopePriorityResult;
-
-  const updatedAtResult = right.updated_at.localeCompare(left.updated_at);
-  if (updatedAtResult !== 0) return updatedAtResult;
-
-  return right.id.localeCompare(left.id);
-};
+  right: ProjectionRow,
+  reader: ProjectionReader
+): number =>
+  // Prefer the authorized Mainserver row over its local core to retain the credential binding.
+  Number(right.source_system === 'mainserver') - Number(left.source_system === 'mainserver') ||
+  resolveProjectionScopePriority(right) - resolveProjectionScopePriority(left) ||
+  right.updated_at.localeCompare(left.updated_at) ||
+  Number(usesOwnerCredentials(right, reader)) - Number(usesOwnerCredentials(left, reader)) ||
+  right.id.localeCompare(left.id);
 
 export const compareProjectionRows = (
   left: Pick<ProjectionRow, 'id' | 'title' | 'created_at' | 'updated_at' | 'published_at'>,
@@ -364,4 +336,60 @@ export const compareProjectionRows = (
   }
 
   return primaryResult !== 0 ? primaryResult : left.id.localeCompare(right.id);
+};
+
+export const sortLanguageOrderedProjectionRows = (
+  rows: readonly ProjectionRow[]
+): ProjectionRow[] => {
+  const collators = new Map<string, Intl.Collator>();
+  const sortValues = rows.map((row) => {
+    const data = row.payload_json;
+    const payload =
+      data && typeof data === 'object' && !Array.isArray(data)
+        ? (data as Readonly<Record<string, unknown>>)
+        : {};
+    const language = typeof payload.languageCode === 'string' ? payload.languageCode.trim() : '';
+    const languageCode = language.toLowerCase() || 'und';
+    const weight = payload.sortWeight;
+    let collator = collators.get(languageCode);
+    if (!collator) {
+      try {
+        collator = new Intl.Collator(languageCode, { numeric: true, sensitivity: 'base' });
+      } catch {
+        collator = projectionTitleCollator;
+      }
+      collators.set(languageCode, collator);
+    }
+    return {
+      row,
+      languageCode,
+      weight: typeof weight === 'number' && Number.isInteger(weight) ? weight : 0,
+      collator,
+    };
+  });
+  return sortValues
+    .sort(
+      (left, right) =>
+        compareNormalizedProjectionText(left.languageCode, right.languageCode) ||
+        left.weight - right.weight ||
+        left.collator.compare(left.row.title, right.row.title) ||
+        (left.row.source_entity_id ?? left.row.id).localeCompare(
+          right.row.source_entity_id ?? right.row.id
+        )
+    )
+    .map(({ row }) => row);
+};
+
+export const selectProjectionRows = (rows: readonly ProjectionRow[], target: ProjectionReader) => {
+  const selected = new Map<string, ProjectionRow>();
+  for (const row of rows) {
+    const key = boundProjectId(row) ?? (row.source_system === 'iam'
+      ? row.id
+      : ['mainserver', row.source_entity_type, row.source_entity_id].join('::'));
+    const existing = selected.get(key);
+    if (!existing || comparePreferredProjectionRows(row, existing, target) < 0) {
+      selected.set(key, row);
+    }
+  }
+  return [...selected.values()];
 };

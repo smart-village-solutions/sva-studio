@@ -14,6 +14,9 @@ import { page, type UiRouteDefinition } from './app-route-definitions.js';
 const appModuleReadPermissions = [
   'weather.appConfiguration.read',
   'poi.appConfiguration.read',
+  'events.appConfiguration.read',
+  'vouchers.appConfiguration.read',
+  'news.appConfiguration.read',
 ] as const;
 
 export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
@@ -31,6 +34,14 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     requiredModuleIds: ['app', 'application-workspace'],
     requiredPermissions: ['application-workspace.settings.read'],
     documentation: page('mobile-app.configuration', 'overview'),
+  },
+  {
+    binding: 'appGeneral',
+    path: uiRoutePaths.appGeneral,
+    guard: 'account',
+    requiredModuleIds: ['app', 'app-general'],
+    requiredPermissions: ['app-general.appConfiguration.read'],
+    documentation: page('mobile-app.general', 'detail'),
   },
   {
     binding: 'appModules',
@@ -55,6 +66,30 @@ export const adminUiRouteDefinitions: readonly UiRouteDefinition[] = [
     requiredModuleIds: ['app', 'poi'],
     requiredPermissions: ['poi.appConfiguration.read'],
     documentation: page('mobile-app.modules.places', 'detail'),
+  },
+  {
+    binding: 'appModuleEvents',
+    path: uiRoutePaths.appModuleEvents,
+    guard: 'account',
+    requiredModuleIds: ['app', 'events'],
+    requiredPermissions: ['events.appConfiguration.read'],
+    documentation: page('mobile-app.modules.events', 'detail'),
+  },
+  {
+    binding: 'appModuleVouchers',
+    path: uiRoutePaths.appModuleVouchers,
+    guard: 'account',
+    requiredModuleIds: ['app', 'vouchers'],
+    requiredPermissions: ['vouchers.appConfiguration.read'],
+    documentation: page('mobile-app.modules.vouchers', 'detail'),
+  },
+  {
+    binding: 'appModuleNews',
+    path: uiRoutePaths.appModuleNews,
+    guard: 'account',
+    requiredModuleIds: ['app', 'news'],
+    requiredPermissions: ['news.appConfiguration.read'],
+    documentation: page('mobile-app.modules.news', 'detail'),
   },
   {
     binding: 'adminAppTranslations',

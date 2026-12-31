@@ -10,6 +10,7 @@ import {
 import { useVoucherEditorActions, type VoucherEditorActions } from './vouchers.editor-actions.js';
 import {
   VoucherEditorHeader,
+  VoucherOwnerNotice,
   VoucherEditorUsage,
   VoucherResetDialog,
 } from './vouchers.editor-panels.js';
@@ -99,6 +100,7 @@ export function VoucherEditor(props: VoucherEditorProps) {
         <p role="status">{state.t('messages.loading')}</p>
       ) : (
         <>
+          <VoucherOwnerNotice state={state} />
           <VoucherEditorUsage state={state} actions={actions} />
           {state.record && <VoucherHistory id={state.record.id} />}
           {showForm && <VoucherEditorForm state={state} actions={actions} disabled={disabled} />}

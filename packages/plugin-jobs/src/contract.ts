@@ -1,5 +1,6 @@
 // Browser input validation; the server validates its own independent boundary.
 import { z } from 'zod';
+import { resolveIamJobTemporalState } from '@sva/plugin-sdk';
 
 export const JOBS_TYPE = 'jobs.job' as const;
 export const JOBS_GENERIC_TYPE = 'Job' as const;
@@ -134,6 +135,7 @@ export type JobRecord = Readonly<{
   contentFingerprint: string;
   writeBlockedReason?: string;
   reconciliationRequired?: boolean;
+  projectionPending?: boolean;
   dataProvider: Readonly<{ id: string; name?: string }>;
 }>;
 export type JobList = Readonly<{
@@ -173,13 +175,5 @@ export function jobTemporalState(
   value: Pick<JobInput, 'publicationDate' | 'dates'>,
   today: string
 ) {
-  const end = value.dates[0]?.dateEnd;
-  if (
-    typeof end !== 'string' ||
-    !jobDateSchema.safeParse(value.publicationDate).success ||
-    !jobDateSchema.safeParse(end).success ||
-    end < value.publicationDate
-  )
-    return 'incomplete';
-  return value.publicationDate > today ? 'planned' : end < today ? 'ended' : 'ongoing';
+  return resolveIamJobTemporalState(value.publicationDate, value.dates[0]?.dateEnd, today);
 }

@@ -52,6 +52,18 @@ describe('SearchableMultiSelect', () => {
     expect(onValueChange).toHaveBeenCalledWith(['Kultur']);
   });
 
+  it('moves the focus to the trigger when a chosen value is removed, as its button goes away', () => {
+    const onValueChange = vi.fn();
+    render(
+      <SearchableMultiSelect {...defaultProps} value={['Kultur']} onValueChange={onValueChange} />
+    );
+    const remove = screen.getByRole('button', { name: 'Kategorie Kultur entfernen' });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(onValueChange).toHaveBeenCalledWith([]);
+    expect(document.activeElement?.id).toBe('categories');
+  });
+
   it('keeps the panel open for multiple selections and closes it with Escape', () => {
     const onValueChange = vi.fn();
     render(<SearchableMultiSelect {...defaultProps} onValueChange={onValueChange} />);
@@ -117,6 +129,36 @@ describe('SearchableMultiSelect', () => {
     );
 
     expect(onValueChange).toHaveBeenCalledWith([]);
+  });
+
+  it('keeps selected labels while an external search returns a different set of options', () => {
+    const onSearchValueChange = vi.fn();
+    const onValueChange = vi.fn();
+    render(
+      <SearchableMultiSelect
+        {...defaultProps}
+        options={[{ label: 'Mobilität', value: 'mobility' }]}
+        selectedOptions={[{ label: 'Kultur', value: 'culture' }]}
+        value={['culture']}
+        searchValue="transport"
+        onSearchValueChange={onSearchValueChange}
+        onValueChange={onValueChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kultur' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Kategorien suchen' }), {
+      target: { value: 'sport' },
+    });
+    expect(onSearchValueChange).toHaveBeenCalledWith('sport');
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Kategorien suchen' }), {
+      key: 'ArrowDown',
+    });
+    const option = screen.getByRole('checkbox', { name: 'Mobilität' });
+    expect(document.activeElement).toBe(option);
+    fireEvent.keyDown(option, { key: 'Enter' });
+    expect(onValueChange).toHaveBeenCalledWith(['culture', 'mobility']);
+    expect(screen.queryByText('(nicht mehr verfügbar)')).toBeNull();
   });
 
   it('disables selection while loading or after a load error', () => {

@@ -36,12 +36,21 @@ export const appConfigurationFieldAccess = (field: AppConfigurationField) => {
   };
 };
 
-/** App modules with their own page under App › Module: every plugin of the register but the shared settings. */
+/**
+ * Settings pages directly under App, next to „Module“ (#2180 Menüfolge: Allgemein → Design →
+ * Navigation → Module). Each is a plugin of the register with its own page.
+ */
+export const appSettingsPageIds = ['app-general'];
+
+/** App modules with their own page under App › Module: every other plugin of the register. */
 export const appModuleIds = [
   ...new Set(
     Object.values(appConfigurationRegister)
       .map(({ plugin }) => plugin)
-      .filter((plugin) => plugin !== appConfigurationReadAccess.moduleId)
+      .filter(
+        (plugin) =>
+          plugin !== appConfigurationReadAccess.moduleId && !appSettingsPageIds.includes(plugin)
+      )
   ),
 ];
 

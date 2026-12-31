@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import {
   Button,
   StudioPageTitle,
   StudioFormSummaryErrors,
+  StudioNotice,
   getStudioFormFieldProps,
   StudioPersistentFormError,
   useStudioSaveFeedback,
@@ -45,7 +46,6 @@ const getStepIndex = (step: CreateWizardStepKey) => stepOrder.indexOf(step);
 export const InstanceCreatePage = () => {
   const instancesApi = useInstances();
   const { branding } = useStudioBranding();
-  const navigate = useNavigate();
   const [suggestedParentDomain, setSuggestedParentDomain] = React.useState('');
   const [currentStep, setCurrentStep] = React.useState<CreateWizardStepKey>('basics');
   const [stepErrors, setStepErrors] = React.useState<
@@ -59,19 +59,16 @@ export const InstanceCreatePage = () => {
   const formValues = useWatch({ control: form.control }) as CreateFormValues;
   const [returnToReview, setReturnToReview] = React.useState(false);
   const [realmSearch, setRealmSearch] = React.useState('');
-  const [realmCatalog, setRealmCatalog] = React.useState<readonly IamInstanceRealmCatalogEntry[]>(
-    []
-  );
+  const [realmCatalog, setRealmCatalog] = React.useState<readonly IamInstanceRealmCatalogEntry[]>([]);
   const [realmCatalogError, setRealmCatalogError] = React.useState<IamHttpError | null>(null);
-  const [draftReadiness, setDraftReadiness] = React.useState<IamInstanceDraftReadiness | null>(
-    null
-  );
+  const [draftReadiness, setDraftReadiness] = React.useState<IamInstanceDraftReadiness | null>(null);
   const [draftReadinessError, setDraftReadinessError] = React.useState<IamHttpError | null>(null);
   const [readinessLoading, setReadinessLoading] = React.useState(false);
   const readinessRequestRef = React.useRef(0);
   const createInFlight = React.useRef(false);
   const errorSummaryRef = React.useRef<HTMLDivElement | null>(null);
   const saveFeedback = useStudioSaveFeedback();
+  const [createdId, setCreatedId] = React.useState<string>();
 
   React.useEffect(() => {
     const parentDomain = readSuggestedParentDomain();
@@ -204,7 +201,7 @@ export const InstanceCreatePage = () => {
       return;
     }
 
-    if (createInFlight.current) return;
+    if (createInFlight.current || createdId) return;
     createInFlight.current = true;
     const readinessSequence = readinessRequestRef.current;
     try {
@@ -218,10 +215,7 @@ export const InstanceCreatePage = () => {
       }
 
       saveFeedback.markSaved(operationId);
-      await navigate({
-        to: '/admin/instances/$instanceId',
-        params: { instanceId: created.instanceId },
-      });
+      setCreatedId(created.instanceId);
     } finally {
       createInFlight.current = false;
     }
@@ -233,13 +227,11 @@ export const InstanceCreatePage = () => {
   };
 
   const errorFor = (fieldId: string) => stepErrors.find((issue) => issue.fieldId === fieldId);
-  const fieldErrorProps = (fieldId: string) =>
-    getStudioFormFieldProps({
-      id: fieldId,
-      error: errorFor(fieldId)
-        ? { type: 'validate', message: errorFor(fieldId)?.message }
-        : undefined,
-    }).controlProps;
+  const fieldErrorProps = (id: string) => {
+    const issue = errorFor(id);
+    const error = issue && { type: 'validate', message: issue.message };
+    return getStudioFormFieldProps({ id, error }).controlProps;
+  };
   const renderFieldError = (fieldId: string) => {
     const issue = errorFor(fieldId);
     return issue ? (
@@ -284,107 +276,121 @@ export const InstanceCreatePage = () => {
         />
       ) : null}
 
-      <Card className="space-y-5 p-4">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
-          {CREATE_WIZARD_STEPS.map((step, index) => {
-            const isCurrent = step.key === currentStep;
-            const isCompleted = getStepIndex(currentStep) > index;
-            const status = readStepStatus(isCompleted, isCurrent);
-            return (
-              <button
-                key={step.key}
-                type="button"
-                className={`rounded-xl border p-3 text-left transition ${
-                  isCurrent ? 'border-foreground bg-accent/40' : 'border-border bg-background'
-                }`}
-                onClick={() => moveToStep(step.key)}
-              >
-                <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {index + 1}
-                </div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-                  <span className="font-medium text-foreground">{step.title}</span>
-                  <WorkflowStatusBadge status={status} />
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">{step.description}</p>
-              </button>
-            );
-          })}
-        </div>
+      {createdId ? (
+        <StudioNotice
+          tone="success"
+          title={t('account.actions.saved')}
+          focusOnMount
+          role="status"
+          actions={
+            <Button asChild>
+              <Link to="/admin/instances/$instanceId" params={{ instanceId: createdId }}>
+                {t('account.actions.openDetails')}
+              </Link>
+            </Button>
+          }
+        />
+      ) : (
+        <Card className="space-y-5 p-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
+            {CREATE_WIZARD_STEPS.map((step, index) => {
+              const isCurrent = step.key === currentStep;
+              const isCompleted = getStepIndex(currentStep) > index;
+              const status = readStepStatus(isCompleted, isCurrent);
+              return (
+                <button
+                  key={step.key}
+                  type="button"
+                  className={`rounded-xl border p-3 text-left transition ${
+                    isCurrent ? 'border-foreground bg-accent/40' : 'border-border bg-background'
+                  }`}
+                  onClick={() => moveToStep(step.key)}
+                >
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{index + 1}</div>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-medium text-foreground">{step.title}</span>
+                    <WorkflowStatusBadge status={status} />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{step.description}</p>
+                </button>
+              );
+            })}
+          </div>
 
-        <div ref={errorSummaryRef} tabIndex={-1}>
-          <StudioFormSummaryErrors
-            errors={stepErrors.map(({ fieldId, message }) => ({ field: fieldId, message }))}
-            onSelectError={({ field }) => {
-              const step = field.startsWith('instance-admin-')
-                ? 'tenantAdmin'
-                : field === 'instance-auth-realm'
-                  ? 'auth'
-                  : 'basics';
-              setCurrentStep(step);
-            }}
-          />
-        </div>
-
-        <form className="space-y-5" onSubmit={onCreateSubmit} noValidate>
-          {currentStep === 'basics' ? (
-            <CreateBasicsStep
-              formValues={formValues}
-              updateForm={updateForm}
-              fieldErrorProps={fieldErrorProps}
-              renderFieldError={renderFieldError}
-              branding={branding}
-              suggestedParentDomain={suggestedParentDomain}
+          <div ref={errorSummaryRef} tabIndex={-1}>
+            <StudioFormSummaryErrors
+              errors={stepErrors.map(({ fieldId, message }) => ({ field: fieldId, message }))}
+              onSelectError={({ field }) => {
+                const step = field.startsWith('instance-admin-')
+                  ? 'tenantAdmin'
+                  : field === 'instance-auth-realm'
+                    ? 'auth'
+                    : 'basics';
+                setCurrentStep(step);
+              }}
             />
-          ) : null}
+          </div>
 
-          {currentStep === 'auth' ? (
-            <CreateAuthStep
-              formValues={formValues}
-              updateForm={updateForm}
-              fieldErrorProps={fieldErrorProps}
-              renderFieldError={renderFieldError}
-              realmOptions={realmOptions}
-              selectedRealmOption={selectedRealmOption}
-              realmSearch={realmSearch}
-              setRealmSearch={setRealmSearch}
-              realmCatalogError={realmCatalogError}
-              errorFor={errorFor}
-            />
-          ) : null}
+          <form className="space-y-5" onSubmit={onCreateSubmit} noValidate>
+            {currentStep === 'basics' ? (
+              <CreateBasicsStep
+                formValues={formValues}
+                updateForm={updateForm}
+                fieldErrorProps={fieldErrorProps}
+                renderFieldError={renderFieldError}
+                branding={branding}
+                suggestedParentDomain={suggestedParentDomain}
+              />
+            ) : null}
 
-          {currentStep === 'tenantAdmin' ? (
-            <CreateTenantAdminStep
-              formValues={formValues}
-              updateForm={updateForm}
-              fieldErrorProps={fieldErrorProps}
-              renderFieldError={renderFieldError}
-            />
-          ) : null}
+            {currentStep === 'auth' ? (
+              <CreateAuthStep
+                formValues={formValues}
+                updateForm={updateForm}
+                fieldErrorProps={fieldErrorProps}
+                renderFieldError={renderFieldError}
+                realmOptions={realmOptions}
+                selectedRealmOption={selectedRealmOption}
+                realmSearch={realmSearch}
+                setRealmSearch={setRealmSearch}
+                realmCatalogError={realmCatalogError}
+                errorFor={errorFor}
+              />
+            ) : null}
 
-          {currentStep === 'review' ? (
-            <CreateReviewStep
-              formValues={formValues}
-              draftReadiness={draftReadiness}
-              draftReadinessError={draftReadinessError}
+            {currentStep === 'tenantAdmin' ? (
+              <CreateTenantAdminStep
+                formValues={formValues}
+                updateForm={updateForm}
+                fieldErrorProps={fieldErrorProps}
+                renderFieldError={renderFieldError}
+              />
+            ) : null}
+
+            {currentStep === 'review' ? (
+              <CreateReviewStep
+                formValues={formValues}
+                draftReadiness={draftReadiness}
+                draftReadinessError={draftReadinessError}
+                readinessLoading={readinessLoading}
+                setReturnToReview={setReturnToReview}
+                moveToStep={moveToStep}
+                refreshDraftReadiness={refreshDraftReadiness}
+              />
+            ) : null}
+
+            <CreateWizardNavigation
+              currentStep={currentStep}
+              returnToReview={returnToReview}
+              moveToPreviousStep={moveToPreviousStep}
+              moveToNextStep={moveToNextStep}
+              saveStatus={saveFeedback.status}
               readinessLoading={readinessLoading}
-              setReturnToReview={setReturnToReview}
-              moveToStep={moveToStep}
-              refreshDraftReadiness={refreshDraftReadiness}
+              draftReadiness={draftReadiness}
             />
-          ) : null}
-
-          <CreateWizardNavigation
-            currentStep={currentStep}
-            returnToReview={returnToReview}
-            moveToPreviousStep={moveToPreviousStep}
-            moveToNextStep={moveToNextStep}
-            saveStatus={saveFeedback.status}
-            readinessLoading={readinessLoading}
-            draftReadiness={draftReadiness}
-          />
-        </form>
-      </Card>
+          </form>
+        </Card>
+      )}
     </section>
   );
 };

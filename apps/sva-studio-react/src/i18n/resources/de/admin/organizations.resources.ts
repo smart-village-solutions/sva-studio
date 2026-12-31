@@ -96,11 +96,9 @@ export const organizationsAdminDEResources = {
     title: 'Mitgliedschaften verwalten',
     description:
       'Ordnen Sie Personen {{name}} zu oder entfernen Sie sie. Bei Konten ohne System-Administrator-Rolle wird die Standardorganisation verwendet, wenn keine andere aktive Organisation ausgewählt ist.',
-    searchLabel: 'Mitglieder suchen',
     searchPlaceholder: 'Nach Name, E-Mail oder Kennung suchen',
     accountLabel: 'Benutzerkonten',
     accountPlaceholder: 'Benutzerkonten auswählen',
-    selectedCount: '{{count}} ausgewählt',
     removeSelectionLabel: '{{name}} aus Auswahl entfernen',
     loading: 'Mitglieder werden geladen.',
     availableCount: '{{count}} verfügbare Benutzerkonten gefunden.',
@@ -108,6 +106,10 @@ export const organizationsAdminDEResources = {
     defaultLabel: 'Als Standardorganisation auswählen',
     defaultBadge: 'Standardorganisation',
     saveMembershipLabel: 'Mitgliedschaft für {{name}} speichern',
+    removeDescription:
+      'Soll die Mitgliedschaft von {{member}} in {{organization}} entfernt werden?',
+    removing: 'Mitgliedschaft wird entfernt …',
+    removeError: 'Die Mitgliedschaft konnte nicht entfernt werden.',
     membersTitle: 'Zugeordnete Mitglieder',
     empty: 'Noch keine Mitgliedschaften vorhanden.',
     createdAt: 'Zugeordnet am {{value}}',

@@ -84,7 +84,7 @@ export type UserReadHandlerDeps = {
     requestId?: string,
     details?: Readonly<Record<string, unknown>>
   ) => Response;
-  readonly createDatabaseApiError: (error: unknown, requestId?: string) => Response;
+  readonly createUserReadApiError: (error: unknown, requestId?: string) => Response;
   readonly jsonResponse: (status: number, payload: unknown) => Response;
   readonly listPlatformUsersInternal: (
     request: Request,

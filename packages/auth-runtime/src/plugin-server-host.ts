@@ -29,7 +29,10 @@ import {
   createPluginOperationJob,
   markPluginOperationEnqueueFailed,
 } from './plugin-operations/core.shared.js';
-import { withStudioJobRepository } from './plugin-operations/repository.js';
+import {
+  withStudioJobLifecycleRepositories,
+  withStudioJobRepository,
+} from './plugin-operations/repository.js';
 import { queuePluginOperationJob } from './plugin-operations/runner.js';
 import { createApiError, toPayloadHash } from './shared/request-helpers.js';
 import { validateCsrf } from './shared/request-security.js';
@@ -98,6 +101,7 @@ export const pluginServerHost = {
   createPluginOperationJob,
   markPluginOperationEnqueueFailed,
   withStudioJobRepository,
+  withStudioJobLifecycleRepositories,
   queuePluginOperationJob,
   createApiError,
   toPayloadHash,

@@ -1,0 +1,14 @@
+{
+  "prNumber": 2607,
+  "body": "Die Studio-Musterseite zeigt gemeinsame Bedienelemente in ihren verschiedenen Zuständen. Tabellen, Auswahlfelder und Bestätigungsdialoge sind in den überarbeiteten Masken vereinheitlicht. Nach dem Speichern bleiben Sie beim bearbeiteten Datensatz. Neue Standardinhalte öffnen nach dem Anlegen im One-Pager ihre Detailseite.",
+  "plugins": {
+    "tours": {
+      "version": "0.0.5",
+      "body": "Die Auswahlfelder im Tourenformular verwenden den gemeinsamen Studio-Stil."
+    },
+    "waste-management": {
+      "version": "0.0.13",
+      "body": "Beim Speichern von Stammdaten, Terminen und Tourzuordnungen bleibt die bearbeitete Ansicht geöffnet. Nach dem Anlegen einer Tour können Sie die Bearbeitung über die Erfolgsmeldung öffnen. Auswahlfelder und Bestätigungsdialoge folgen dem Studio-Standard."
+    }
+  }
+}

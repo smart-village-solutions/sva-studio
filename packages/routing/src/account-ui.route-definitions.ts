@@ -14,8 +14,15 @@ export const appTranslationsReadAccess = {
   actions: { mode: 'allOf', values: ['app-translations.catalog.read'] },
 } as const satisfies PluginRouteAccessRequirement;
 
+export const searchReferencesReadAccess = {
+  kind: 'tenant',
+  moduleId: 'search',
+  actions: { mode: 'allOf', values: ['search.references.read'] },
+} as const satisfies PluginRouteAccessRequirement;
+
 export type AccountUiRouteGuardKey =
   | 'changelog'
+  | 'uiPatterns'
   | 'account'
   | 'accountPrivacy'
   | 'accountPrivacyDetail'
@@ -65,6 +72,7 @@ export const accountUiRouteGuardDefinitions: Record<
   AccountUiRouteGuardDefinition
 > = {
   changelog: { kind: 'protected', route: uiRoutePaths.changelog },
+  uiPatterns: { kind: 'protected', route: uiRoutePaths.uiPatterns },
   account: { kind: 'protected', route: uiRoutePaths.account },
   accountPrivacy: { kind: 'protected', route: uiRoutePaths.accountPrivacy },
   accountPrivacyDetail: { kind: 'protected', route: uiRoutePaths.accountPrivacyDetail },

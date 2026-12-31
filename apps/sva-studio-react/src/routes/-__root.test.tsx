@@ -9,6 +9,7 @@ import {
   resolveServerFallowBrowserBeaconKey,
   resolveServerStudioBranding,
   resolveServerStudioParentDomain,
+  resolveServerStudioUiPatterns,
   RootDocument,
 } from './__root';
 
@@ -366,6 +367,33 @@ describe('root route document', () => {
         },
       }).meta
     ).toContainEqual({ title: 'KasselDIALOG' });
+  });
+
+  it('publishes the patterns route only for the development runtime', () => {
+    for (const [environment, enabled] of [
+      ['development', true],
+      ['staging', false],
+      ['production', false],
+      ['unexpected', false],
+    ] as const) {
+      vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', environment);
+      try {
+        expect(resolveServerStudioUiPatterns()).toBe(enabled);
+        const { meta } = getRootHead({
+          loaderData: {
+            pluginRouteScope: 'platform',
+            studioBranding: 'sva-studio',
+            studioParentDomain: '',
+            studioUiPatternsEnabled: enabled,
+          },
+        });
+        expect(
+          meta.some((entry) => 'name' in entry && entry.name === 'sva-studio-ui-patterns')
+        ).toBe(enabled);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
   });
 
   it('publishes the server-resolved plugin route scope for hydration', () => {

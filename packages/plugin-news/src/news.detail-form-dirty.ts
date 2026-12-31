@@ -91,6 +91,8 @@ export const deriveDirtyNewsDetailTabs = (dirtyFields: DirtyFieldTree): DirtyTab
     ['showPublishDate'],
     ['pushNotification'],
     ['pushNotificationEnabled'],
+    ['pushTiming'],
+    ['pushLocalTime'],
     ['wasteLocationKeys'],
     ['publicationMode'],
     ['scheduledPublicationAt'],

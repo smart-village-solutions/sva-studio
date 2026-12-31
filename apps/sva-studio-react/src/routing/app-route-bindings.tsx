@@ -19,7 +19,7 @@ import { studioPlugins } from '../lib/plugins';
 import { coreAppRouteBindings } from './app-route-bindings.core';
 import { readStringParam } from './mainserver-resource-principal';
 import { createHostOwnedPluginView } from './app-plugin-view-adapter';
-import { ContentListRoutePage } from './app-route-pages';
+import { ContentListRoutePage, ProjectedPluginList, type PluginListView } from './app-route-pages';
 
 export {
   resolveMainserverPrincipalControl,
@@ -64,6 +64,22 @@ const AppModulePlacesRoutePage = lazyRouteComponent(
   () => import('../routes/app-configuration/-places-page'),
   'AppModulePlacesPage'
 );
+const AppModuleEventsRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-events-page'),
+  'AppModuleEventsPage'
+);
+const AppModuleVouchersRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-vouchers-page'),
+  'AppModuleVouchersPage'
+);
+const AppGeneralRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-general-page'),
+  'AppGeneralPage'
+);
+const AppModuleNewsRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-news-page'),
+  'AppModuleNewsPage'
+);
 
 type AppTextsView = React.ComponentType<{ sourceOnly: boolean; canReadSource: boolean }>;
 
@@ -101,6 +117,10 @@ const hostAppRouteBindings = {
   appModules: AppModulesRoutePage,
   appModuleWeather: AppModuleWeatherRoutePage,
   appModulePlaces: AppModulePlacesRoutePage,
+  appModuleEvents: AppModuleEventsRoutePage,
+  appModuleVouchers: AppModuleVouchersRoutePage,
+  appModuleNews: AppModuleNewsRoutePage,
+  appGeneral: AppGeneralRoutePage,
   content: ContentListRoutePage,
   contentCreate: ContentTypePickerPage,
   contentDetail: ContentDetailRoutePage,
@@ -177,17 +197,36 @@ export const studioRoutePlugins: readonly PluginDefinition[] = studioPlugins.map
         contributed.push({ bindingKey: listBinding, component: ContentListRoutePage });
       }
     }
-    return contributed.map((binding: PluginViewBinding) => ({
-      ...binding,
-      component:
-        plugin.id === 'app-translations' && binding.bindingKey === 'appTexts'
-          ? () => <AppTextsRoutePage Page={binding.component as AppTextsView} />
-          : (createHostOwnedPluginView(
-              plugin.id,
-              binding,
-              binding.component as React.ComponentType<never>
-            ) as unknown as PluginViewBinding['component']),
-    }));
+    return contributed.map((binding: PluginViewBinding) => {
+      const dedicatedList = plugin.adminResources?.find(
+        (resource) =>
+          resource.capabilities?.list?.dedicatedRoute &&
+          resource.contentUi?.hostContentList?.dataSource === 'host-projection' &&
+          resource.contentUi.bindings?.list?.bindingKey === binding.bindingKey
+      )?.contentUi;
+      if (dedicatedList) {
+        return {
+          ...binding,
+          component: () => (
+            <ProjectedPluginList
+              contentType={dedicatedList.contentType}
+              View={binding.component as PluginListView}
+            />
+          ),
+        };
+      }
+      return {
+        ...binding,
+        component:
+          plugin.id === 'app-translations' && binding.bindingKey === 'appTexts'
+            ? () => <AppTextsRoutePage Page={binding.component as AppTextsView} />
+            : (createHostOwnedPluginView(
+                plugin.id,
+                binding,
+                binding.component as React.ComponentType<never>
+              ) as unknown as PluginViewBinding['component']),
+      };
+    });
   })(),
 }));
 

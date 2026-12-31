@@ -124,7 +124,3 @@ export type ConstructionSiteListItem = Pick<
       locations: readonly Pick<ConstructionSiteInput['locations'][number], 'name'>[];
     };
   }>;
-export type ConstructionSiteList = Readonly<{
-  data: readonly ConstructionSiteListItem[];
-  pagination: Readonly<{ page: number; pageSize: number; hasNextPage: boolean; total: number }>;
-}>;

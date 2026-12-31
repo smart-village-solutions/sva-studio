@@ -38,6 +38,10 @@ UI-Architektur, statt eine zweite Komponentenbibliothek einzuführen.
 
 - Eine kompakte Inventur ordnet UI-Plugins und Hostoberflächen ihren bestehenden
   gemeinsamen Bausteinen, lokalen Restpfaden, Figma-Referenzen und Tests zu.
+- Der freigegebene Lieferabschnitt Studio-Muster ergänzt einen klickbaren
+  Komponentenkatalog mit Demo-Abläufen. Die Host-Route ist lokal und im
+  gemeinsamen Dev nach dem Studio-Login verfügbar. Die Beispiele verwenden
+  gemeinsame UI und synthetische Daten.
 - Foundations, Shell und News erhalten einen konkreten Funktionsbestand,
   Implementierungsschritte und geplante Nachweise.
 - Das Designsystem wird auf die vorhandenen semantischen Tokens und
@@ -84,12 +88,15 @@ UI-Architektur, statt eine zweite Komponentenbibliothek einzuführen.
 
 ## Impact
 
-- **Affected specs:** `ui-layout-shell`.
+- **Affected specs:** `ui-layout-shell`, `action-feedback-platform`.
 - **Maximaler erster Implementierungsscope:** UI-Tokens, App-Shell und bestehende
   UI-Primitives der Studio-App; `packages/studio-ui-react`; News-UI und ihre
   Tests; direkte Verbraucherprüfungen geänderter Shared-Komponenten.
 - **Spätere Implementierungsslices:** die in der Inventur benannten Plugins
   und Hostoberflächen, jeweils mit vorher konkretisierter Grenze.
+- **Abgleich mit dem Komponentenkatalog:** bestätigte Abweichungen bei
+  Verwaltungslisten, Auswahlfeldern und Bestätigungsaktionen sowie die
+  [Route nach erfolgreicher Speicherung](./specs/action-feedback-platform/spec.md).
 - **SDK:** Bestandteil des Ownership-Abgleichs; für den Pilot ist keine neue
   SDK-Schnittstelle vorgesehen.
 - **Architektur:** relevante Abschnitte

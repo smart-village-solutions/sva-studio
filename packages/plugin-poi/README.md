@@ -1,6 +1,6 @@
 # @sva/plugin-poi
 
-`@sva/plugin-poi` ist ein Studio-Plugin für die Pflege von Points of Interest (POI) im Mainserver. Das Paket bündelt Plugin-Definition, CRUD-Anbindung, Formularvalidierung und React-Seiten für Listen-, Erstell- und Bearbeitungsansichten.
+`@sva/plugin-poi` ist ein Studio-Plugin für die Pflege von Points of Interest (POI) im Mainserver. Das Paket bündelt Plugin-Definition, CRUD-Anbindung, Formularvalidierung und React-Seiten für Erstell- und Bearbeitungsansichten.
 
 ## Architektur-Rolle
 
@@ -15,15 +15,21 @@ Innerhalb der Architektur übernimmt `@sva/plugin-poi` die POI-spezifische Auspr
 
 ## Öffentliche API
 
-Das Paket exportiert über [`src/index.ts`](./src/index.ts) genau diese öffentlichen Bausteine:
+Der [Paketeinstieg](./src/index.ts) exportiert folgende Bausteine.
 
-- `POI_CONTENT_TYPE`: Kanonischer Content-Type `poi.point-of-interest`.
-- `PoiListPage`: React-Seite für die paginierte Listenansicht im Admin-Bereich.
-- `PoiCreatePage`: React-Seite zum Anlegen neuer POI.
-- `PoiEditPage`: React-Seite zum Bearbeiten bestehender POI.
-- `pluginPoi`: Vollständige `PluginDefinition` zur Registrierung im Host.
+- `pluginPoi`, `POI_CONTENT_TYPE`, `pluginViewBindings` sowie `PoiCreatePage`, `PoiEditPage` und `PoiDetailPage`.
+- `getPoi` für den Datensatz und `getPoiDetail` für das Detailergebnis einschließlich Feldabweichungen, außerdem `createPoi`, `updatePoi`, `deletePoi` und `setPoiVisibility`.
+- `PoiContentItem`, `PoiFormInput`, `PoiListQuery` und `PoiListResult`. Die Validierung bleibt paketintern.
 
-Nicht über den Paketeinstieg exportiert sind die API-Helfer, Formulartypen und Validierungsfunktionen; sie sind interne Implementierungsdetails des Plugins.
+## Orte bearbeiten und verknüpfen
+
+Die zentrale Inhaltsübersicht liefert die paginierte Liste aus der Studio-Projektion. Der Host öffnet über `poiEditor` die Neuanlage und über `poiDetail` die Bearbeitung. Der Studio-Server prüft die Berechtigung und überträgt Name, Beschreibungen, Kategorien, Adressen (`addresses`), Kontakte, Öffnungszeiten und Medien per GraphQL zum Mainserver.
+
+Im [Ortsbereich](./src/poi.detail-location-section.tsx) lassen sich Breiten- und Längengrad direkt eingeben oder über die Karte setzen. Bei aktivierter Geokodierung kann die Redaktion einen Treffer zur Adresse übernehmen. Die Rückwärtssuche schlägt zu Koordinaten eine Adresse vor. Vor dem Speichern die Zuordnung prüfen, besonders nach manuellen Änderungen.
+
+Der [Medienadapter](./src/poi.content-media-adapter.ts) überführt die geordneten Verwendungen mit dauerhafter URL und Begleitangaben in `mediaContents`. Die Studio-Referenz ordnet die Nutzung dem Asset zu. Das Entfernen aus dem Ort löscht die Datei nicht.
+
+Der [Veranstaltungseditor im Stand von PR #2644](../plugin-events/README.md#erweiterungen-für-ap-24) speichert die POI-ID und kopiert die erste Adresse samt Koordinaten. Ein Wechsel ersetzt diese Kopie. Nach dem Lösen bleiben die Felder erhalten. Spätere Änderungen am Ort werden nicht automatisch nachgeführt.
 
 ## Nutzung und Integration
 
@@ -32,7 +38,7 @@ Die Integration erfolgt über die Registrierung von `pluginPoi` im Plugin-Host. 
 Für den Betrieb sind insbesondere diese Rahmenbedingungen relevant:
 
 - React und `@tanstack/react-router` werden als Peer Dependencies vom Host bereitgestellt.
-- Die Listen- und Detailflüsse erwarten den Mainserver-CRUD-Endpunkt unter `/api/v1/mainserver/poi`.
+- Die Detailaufrufe und Schreibzugriffe erwarten den Mainserver-CRUD-Endpunkt unter `/api/v1/mainserver/poi`.
 - Für die Medienauswahl nutzt das Plugin Host-Media-Assets, übernimmt ausgewählte Bilder aber als `mediaContents` in den POI-Write-Pfad.
 - Die Bearbeitungsseiten sind auf Admin-Routen im Muster `/admin/poi`, `/admin/poi/new` und `/admin/poi/$id` ausgelegt.
 - Die Formularvalidierung erzwingt mindestens einen Namen, akzeptiert nur `https://`-Web-URLs und begrenzt `categoryName` auf 128 Zeichen.
@@ -44,7 +50,7 @@ packages/plugin-poi/
 ├── src/
 │   ├── index.ts              # Öffentliche Exporte
 │   ├── plugin.tsx            # Plugin-Definition, Actions, Permissions, Übersetzungen
-│   ├── poi.pages.tsx         # Listen- und Editor-Seiten
+│   ├── poi.pages.tsx         # Neuanlage und Bearbeitung
 │   ├── poi.api.ts            # CRUD-Client für den Mainserver
 │   ├── poi.validation.ts     # Formularvalidierung
 │   ├── poi.types.ts          # Fachliche Datentypen für POI

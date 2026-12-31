@@ -21,7 +21,6 @@ import {
   galleryWriteConflict,
   reserveGalleryWrite,
   finishGalleryWrite,
-  readGalleryMediaSaveId,
   rejectGalleryWrite,
 } from './gallery-media.js';
 import { syncVoucherMedia, reconcileVoucherReferences } from './poi-route-vouchers.js';
@@ -32,6 +31,8 @@ import {
   preparationSchema,
   local,
   authorizedAggregate,
+  resolveVoucherPreparation,
+  preparedVoucherHash,
   type VoucherPreparationBody,
   type VoucherAggregate,
 } from './vouchers-route-access.js';
@@ -236,15 +237,16 @@ export const mutate = async (
   const action = body.voucherId ? 'vouchers.update' : 'vouchers.create';
   const authorized = await local(ctx, action, body.voucherId);
   if (isResponse(authorized)) return withMutationNotApplied(authorized);
-  const actor = await resolveMainserverMutationActor({ request, ctx, authorizedActor: authorized });
+  const actor = await resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor: authorized,
+    ...(body.voucherId ? { existingContent: true } : {}),
+  });
   if (isResponse(actor)) return withMutationNotApplied(actor);
-  if (operation === 'commit' && actor.operationExternalId !== body.preparationId)
-    return reject(400, 'voucher_invalid_input');
-  const mediaSaveId = readGalleryMediaSaveId(request);
-  const preparationId =
-    operation === 'prepare' ? (mediaSaveId ?? randomUUID()) : body.preparationId;
-  if (!preparationId) return reject(400, 'voucher_confirmation_required');
-  if (mediaSaveId && mediaSaveId !== preparationId) return reject(409, 'voucher_media_unavailable');
+  const preparation = resolveVoucherPreparation(request, operation, actor, body);
+  if (isResponse(preparation)) return preparation;
+  const { preparationId, mediaSaveId } = preparation;
   const aggregate = await authorizedAggregate(ctx, actor, body, mediaSaveId);
   if (isResponse(aggregate)) return withMutationNotApplied(aggregate);
   const payloadHash = preparedVoucherHash(actor, aggregate, body, operation, mediaSaveId);
@@ -297,21 +299,3 @@ export const mutate = async (
     mediaSaveId
   );
 };
-
-function preparedVoucherHash(
-  actor: MainserverMutationActor,
-  aggregate: VoucherAggregate,
-  body: VoucherPreparationBody,
-  operation: string,
-  mediaSaveId?: string
-) {
-  return voucherSnapshotHash({
-    fingerprint: operation === 'prepare' ? aggregate.fingerprint : body.preparationFingerprint,
-    voucher: body.voucher,
-    voucherId: body.voucherId ?? null,
-    ...(mediaSaveId ? { mediaSaveId } : {}),
-    organization: actor.activeOrganizationId ?? null,
-    principal: actor.actingPrincipalType,
-    credential: actor.credentialFingerprint,
-  });
-}

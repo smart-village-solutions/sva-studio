@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { StudioDataTableMobileSorting } from './studio-data-table-toolbar.js';
 import { StudioTableLayoutProvider } from './studio-table-layout-context.js';
 import {
   StudioStatusBadge,
@@ -98,6 +99,45 @@ describe('Studio table interactions', () => {
       </StudioTableValueAction>
     );
     expect(screen.getByRole('link', { name: 'Tour 1' }).getAttribute('href')).toBe('/tours/1');
+  });
+
+  it('lets mobile users choose the first external sort field from the default order', () => {
+    const onChange = vi.fn();
+    render(
+      <StudioDataTableMobileSorting
+        sortingConfig={{
+          mode: 'external',
+          state: [],
+          allowUnsorted: true,
+          labels: {
+            field: 'Sortierfeld',
+            direction: 'Richtung',
+            none: 'Keine Spalte',
+            ascending: 'Aufsteigend',
+            descending: 'Absteigend',
+          },
+          onChange,
+        }}
+        sorting={[]}
+        sortableColumns={[
+          {
+            id: 'title',
+            header: 'Titel',
+            cell: (title: string) => title,
+            sortable: true,
+            sortLabel: 'Titel',
+            sortValue: (title: string) => title,
+          },
+        ]}
+        handleSortingChange={onChange}
+      />
+    );
+
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sortierfeld' });
+    expect(select.value).toBe('');
+    expect(select.selectedOptions.item(0)?.textContent).toBe('Keine Spalte');
+    fireEvent.change(select, { target: { value: 'title' } });
+    expect(onChange).toHaveBeenCalledWith([{ id: 'title', desc: false }]);
   });
 
   it('distinguishes editable and read-only status badges without relying on color alone', () => {

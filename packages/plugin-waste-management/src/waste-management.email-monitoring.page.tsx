@@ -38,6 +38,12 @@ const emptyData: WasteEmailMonitoringOverview = {
   deliveries: [],
   deliveryTotal: 0,
 };
+
+const resolveDeliveryPaging = (route: ReturnType<typeof normalizeWasteEmailMonitoringSearch>) => ({
+  deliveryPage: route.deliveryPage ?? 1,
+  pageSize: route.deliveryPageSize ?? emailMonitoringPageSize,
+});
+
 const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitoringSearch>) => {
   const [selection, setSelection] = useState<EmailMonitoringSelection>(() => ({
     page: route.page ?? 1,
@@ -49,8 +55,7 @@ const useEmailMonitoring = (route: ReturnType<typeof normalizeWasteEmailMonitori
   const query = route.subscriptionId
     ? {
         page: 1,
-        pageSize: emailMonitoringPageSize,
-        deliveryPage: route.deliveryPage ?? 1,
+        ...resolveDeliveryPaging(route),
         subscriptionId: route.subscriptionId,
         view: 'detail' as const,
       }
@@ -105,6 +110,7 @@ const WasteEmailMonitoringContent = ({
   }, [route.subscriptionId]);
 
   if (route.subscriptionId) {
+    const { deliveryPage, pageSize: deliveryPageSize } = resolveDeliveryPaging(route);
     return (
       <EmailMonitoringDeliveryTable
         pt={pt}
@@ -114,11 +120,28 @@ const WasteEmailMonitoringContent = ({
         loading={loading}
         error={error}
         onRetry={() => void refetch()}
-        deliveryPage={route.deliveryPage ?? 1}
+        deliveryPage={deliveryPage}
+        deliveryPageSize={deliveryPageSize}
         onDeliveryPage={(deliveryPage) =>
           void navigate({
             to: '/plugins/waste-management/email-monitoring',
-            search: { ...listSearch, subscriptionId: route.subscriptionId, deliveryPage },
+            search: {
+              ...listSearch,
+              subscriptionId: route.subscriptionId,
+              deliveryPage,
+              deliveryPageSize: route.deliveryPageSize,
+            },
+          })
+        }
+        onDeliveryPageSize={(deliveryPageSize) =>
+          void navigate({
+            to: '/plugins/waste-management/email-monitoring',
+            search: {
+              ...listSearch,
+              subscriptionId: route.subscriptionId,
+              deliveryPage: 1,
+              deliveryPageSize,
+            },
           })
         }
       />

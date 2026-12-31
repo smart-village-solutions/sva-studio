@@ -48,7 +48,7 @@ export const eventsENEditor = {
     loading: 'Loading events.',
     loadError: 'Events could not be loaded.',
     missingContent: 'The event could not be loaded.',
-    mediaReferenceLoadError: 'Could not load media references. The event remains editable.',
+    mediaReferenceLoadError: 'Could not load media references.',
     degradedDataWarning:
       'Some Mainserver fields could not be read safely. Unchanged values are not overwritten; corrections require confirmation.',
     degradedField: 'Affected section: {{field}}',
@@ -66,6 +66,8 @@ export const eventsENEditor = {
     deleteSuccess: 'Event was deleted.',
     deleteNavigationError: 'The event was deleted, but the content list could not be opened.',
     validationError: 'Please correct the highlighted fields.',
+    categoriesUnavailable:
+      'Category assignments are preserved without permission to read categories.',
     categoryOptionsLoading: 'Loading categories.',
     categoryOptionsLoadError: 'Failed to load categories.',
     poiOptionsLoading: 'Loading POI.',

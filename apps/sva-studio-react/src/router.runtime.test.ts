@@ -42,9 +42,9 @@ const routerMocks = vi.hoisted(() => {
   }));
   const routeFactorySpy = vi.fn(() => ({ id: 'materialized-route' }));
   const getClientRouteFactoriesSpy = vi.fn(() => [routeFactorySpy]);
-  const getServerRouteFactoriesSpy = vi.fn((_options: Record<string, unknown>) => [
-    routeFactorySpy,
-  ]);
+  const getServerRouteFactoriesSpy = vi.fn<(options: Record<string, unknown>) => unknown[]>(
+    () => [routeFactorySpy]
+  );
   const parseRuntimeProfile = vi.fn((value: unknown) => (typeof value === 'string' ? value : null));
   const isMockAuthRuntimeProfile = vi.fn((value: unknown) => value === 'mock-profile');
   const resolveAuthConfigForRequest = vi.fn(
@@ -72,7 +72,8 @@ const routerMocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   createRouter: routerMocks.createRouterSpy,
 }));
 
@@ -162,6 +163,7 @@ vi.mock('./lib/plugins', () => ({
 vi.mock('./routes/__root', () => ({
   rootRoute: routerMocks.rootRoute,
   createAppRootRoute: routerMocks.createRootRouteSpy,
+  resolveServerStudioUiPatterns: () => false,
 }));
 
 vi.mock('@tanstack/react-start/server', () => ({
@@ -322,10 +324,18 @@ describe('router runtime helpers', () => {
         'search.read',
         'application-workspace.settings.read',
         'application-workspace.settings.update',
+        'app-general.appConfiguration.read',
+        'app-general.appConfiguration.update',
         'weather.appConfiguration.read',
         'weather.appConfiguration.update',
         'poi.appConfiguration.read',
         'poi.appConfiguration.update',
+        'events.appConfiguration.read',
+        'events.appConfiguration.update',
+        'vouchers.appConfiguration.read',
+        'vouchers.appConfiguration.update',
+        'news.appConfiguration.read',
+        'news.appConfiguration.update',
         'events.read',
         'poi.read',
         'waste-management.read',

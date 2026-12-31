@@ -1,3 +1,4 @@
+export { readMainserverDetailObservation } from './server/mutation-principal-resource-access.js';
 export * from './server/errors.js';
 export * from './server/events-route.js';
 export * from './server/generic-items-route.js';

@@ -1,7 +1,11 @@
+import { readMainserverDetailObservation } from './mutation-principal-resource-access.js';
 import { parseContentBlocks } from './news-route-blocks.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  sendSvaMainserverNewsPush: vi.fn(),
+  enqueue: vi.fn(),
+  query: vi.fn(),
   withAuthenticatedUser: vi.fn(),
   authorizeContentPrimitiveForUser: vi.fn(),
   completeIdempotency: vi.fn(),
@@ -9,6 +13,7 @@ const state = vi.hoisted(() => ({
   reserveIdempotency: vi.fn(),
   resolveActorInfo: vi.fn(),
   resolveMutationPrincipalContext: vi.fn(),
+  scopeMode: vi.fn(),
   loadCurrentMainserverDataProviderBinding: vi.fn(),
   authorizeMainserverDataProviderAccess: vi.fn(),
   recordMainserverDataProviderObservation: vi.fn(),
@@ -35,13 +40,22 @@ const state = vi.hoisted(() => ({
   getWorkspaceContext: vi.fn(() => ({ requestId: 'req-news', traceId: 'trace-news' })),
 }));
 
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
+  withInstanceScopedDb: async (_instance: string, work: (client: object) => Promise<unknown>) =>
+    work({ query: state.query }),
+  enqueueStudioJobWithClient: state.enqueue,
+  readConfiguredPluginTenantAccess: async () => ({ allowed: true }),
+  resolveMainserverEditorialPrincipals: (
+    await importOriginal<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
+  readMainserverScopeResolverMode: state.scopeMode,
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
     allowed: true,
     authorizationMode: 'exact',
     resolverMode: 'automatic',
     reason: 'allowed',
   })),
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -73,6 +87,7 @@ vi.mock('./service.js', async (importOriginal) => {
   return {
     ...actual,
     listSvaMainserverNews: state.listSvaMainserverNews,
+    sendSvaMainserverNewsPush: state.sendSvaMainserverNewsPush,
     getSvaMainserverNews: state.getSvaMainserverNews,
     createSvaMainserverNews: state.createSvaMainserverNews,
     updateSvaMainserverNews: state.updateSvaMainserverNews,
@@ -151,6 +166,9 @@ const createRequest = (url: string, init?: RequestInit): Request =>
 
 describe('dispatchSvaMainserverNewsRequest', () => {
   beforeEach(() => {
+    state.sendSvaMainserverNewsPush.mockResolvedValue('2025-01-01T00:01:01Z');
+    state.scopeMode.mockReturnValue('shadow');
+    state.query.mockResolvedValue({ rows: [] });
     state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
       status: 'verified',
       dataProviderId: 'dp-org-1',
@@ -195,6 +213,70 @@ describe('dispatchSvaMainserverNewsRequest', () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
+
+  it.each([
+    [undefined, 200, ['organization', 'user']],
+    ['organization', 503, ['organization']],
+  ] as const)(
+    'keeps technical credential failures distinct for the detail in context %s',
+    async (principal, status, sources) => {
+      state.scopeMode.mockReturnValue('automatic');
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: ctx.user.instanceId, keycloakSubject: ctx.user.id },
+        permissions: [],
+      });
+      state.resolveMutationPrincipalContext.mockImplementation(async ({ actingPrincipalType }) =>
+        actingPrincipalType === 'organization'
+          ? { ok: false, status: 'database_unavailable' }
+          : {
+              ok: true,
+              context: {
+                instanceId: ctx.user.instanceId,
+                keycloakSubject: ctx.user.id,
+                activeOrganizationId: ctx.activeOrganizationId,
+                actingPrincipalType: 'user',
+                credentialFingerprint: 'b'.repeat(64),
+              },
+            }
+      );
+
+      const request = createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
+        ...(principal ? { headers: { 'X-SVA-Acting-Principal-Type': principal } } : {}),
+      });
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        dataProvider: { id: 'dp-org-1', name: 'Redaktion' },
+        updatedAt: '2026-12-01T10:00:00Z',
+      });
+      const response = await dispatchSvaMainserverNewsRequest(request);
+      expect(readMainserverDetailObservation(request)).toEqual(
+        status === 200
+          ? {
+              instanceId: ctx.user.instanceId,
+              id: 'news-1',
+              providerId: 'dp-org-1',
+              providerName: 'Redaktion',
+              type: 'news.article',
+              updatedAt: '2026-12-01T10:00:00Z',
+            }
+          : undefined
+      );
+      expect(response?.status).toBe(status);
+      expect(
+        state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType)
+      ).toEqual(sources);
+      if (status === 200) {
+        expect(state.getSvaMainserverNews).toHaveBeenCalledOnce();
+        expect(state.getSvaMainserverNews).toHaveBeenCalledWith(
+          expect.objectContaining({ actingPrincipalType: 'user', editorialRead: true })
+        );
+      } else {
+        expect(state.getSvaMainserverNews).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   describe('read-only save recovery', () => {
     const operationId = 'operation-recovery-1';
@@ -308,7 +390,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       permissions: [],
     });
     state.listSvaMainserverNews.mockResolvedValue({
-      data: [{ id: 'news-1' }],
+      data: [{ id: 'news-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
 
@@ -317,22 +399,60 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
 
     expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'news.read' })
+      expect.objectContaining({ action: 'news.read', credentialVisibleCompatibility: true })
     );
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: false,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: false,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
     await expect(response?.json()).resolves.toEqual({
       data: [{ id: 'news-1' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
+  });
+
+  it('respects personal credentials selected by organization policy for headerless lists', async () => {
+    state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+    state.authorizeContentPrimitiveForUser.mockResolvedValue({
+      ok: true,
+      actor: { instanceId: 'tenant', keycloakSubject: 'subject', organizationId: 'org' },
+      permissions: [],
+    });
+    state.resolveMutationPrincipalContext.mockImplementation(async (input) =>
+      input.actingPrincipalType === 'organization'
+        ? { ok: false, status: 'organization_mainserver_credentials_missing' }
+        : {
+            ok: true,
+            context: {
+              ...input,
+              actingPrincipalType: 'user',
+              actingPrincipalId: input.actorAccountId,
+              contentAuthorPolicy: 'org_or_personal',
+              credentialSource: 'user',
+              credentialFingerprint: 'a'.repeat(64),
+            },
+          }
+    );
+    state.listSvaMainserverNews.mockResolvedValue({ data: [] });
+    const url = 'https://studio.test/api/v1/mainserver/news';
+    expect((await dispatchSvaMainserverNewsRequest(new Request(url)))?.status).toBe(200);
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({ actingPrincipalType: 'user', activeOrganizationId: 'org' })
+    );
+    const explicit = new Request(url, {
+      headers: { 'x-sva-acting-principal-type': 'organization' },
+    });
+    expect((await dispatchSvaMainserverNewsRequest(explicit))?.status).toBe(409);
+    expect(state.listSvaMainserverNews).toHaveBeenCalledOnce();
   });
 
   it('passes includeInvisible=true through the studio news list route', async () => {
@@ -355,16 +475,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       new Request('https://studio.test/api/v1/mainserver/news?includeInvisible=true')
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: true,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: true,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
     await expect(response?.json()).resolves.toEqual({
       data: [{ id: 'news-visible' }, { id: 'news-draft' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
@@ -473,16 +596,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       new Request('https://studio.test/api/v1/mainserver/news?page=0&pageSize=999')
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: false,
-      visibilityFilter: 'all',
-      editorialStatusFilter: 'all',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: false,
+        visibilityFilter: 'all',
+        editorialStatusFilter: 'all',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('passes visibility and editorial status filters through the studio news list route', async () => {
@@ -503,16 +629,19 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       )
     );
 
-    expect(state.listSvaMainserverNews).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      includeInvisible: true,
-      visibilityFilter: 'hidden',
-      editorialStatusFilter: 'draft',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverNews).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        includeInvisible: true,
+        visibilityFilter: 'hidden',
+        editorialStatusFilter: 'draft',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('confirms an authentication rejection before dispatch without a provider write', async () => {
@@ -557,6 +686,240 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
   });
 
+  describe('geplanter News-Push', () => {
+    const publishedAt = '2099-01-01T00:00:00+01:00';
+    const patch = (fields: Record<string, unknown>) =>
+      dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
+          method: 'PATCH',
+          body: JSON.stringify({ ...updateNewsInput, visible: true, publishedAt, ...fields }),
+        })
+      );
+    beforeEach(() => {
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      state.validateCsrf.mockReturnValue(null);
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: 'de-musterhausen', keycloakSubject: 'subject-1' },
+        permissions: [],
+      });
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        publishedAt,
+        categories: newsInput.categories,
+        visible: true,
+        dataProvider: { id: 'dp-org-1' },
+      });
+      state.updateSvaMainserverNews.mockResolvedValue({ id: 'news-1', publishedAt });
+    });
+    it.each(['news.read', 'news.update'])(
+      'verlangt %s vor dem Anlegen mit Termin',
+      async (missing) => {
+        state.reserveIdempotency.mockResolvedValue({ status: 'reserved' });
+        state.authorizeContentPrimitiveForUser.mockImplementation(async ({ action }) =>
+          action === missing
+            ? { ok: false, status: 403, error: 'forbidden', message: 'Nicht erlaubt' }
+            : {
+                ok: true,
+                actor: { instanceId: 'de-musterhausen', keycloakSubject: 'subject-1' },
+                permissions: [],
+              }
+        );
+        const result = await dispatchSvaMainserverNewsRequest(
+          createRequest('https://studio.test/api/v1/mainserver/news', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': 'denied-schedule' },
+            body: JSON.stringify({
+              ...updateNewsInput,
+              visible: true,
+              publishedAt,
+              pushSchedule: 'publication',
+            }),
+          })
+        );
+        expect(result?.status).toBe(403);
+        expect(state.createSvaMainserverNews).not.toHaveBeenCalled();
+        expect(state.enqueue).not.toHaveBeenCalled();
+      }
+    );
+    it('speichert einen individuellen Termin getrennt von der neuen Nachricht', async () => {
+      state.reserveIdempotency.mockResolvedValue({ status: 'reserved' });
+      state.createSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        publishedAt,
+        categories: newsInput.categories,
+        visible: true,
+        dataProvider: { id: 'dp-org-1' },
+      });
+      const pushSchedule = '2099-01-01T01:00:00.000Z';
+      const response = await dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': 'new-push' },
+          body: JSON.stringify({ ...updateNewsInput, visible: true, publishedAt, pushSchedule }),
+        })
+      );
+      expect(response?.status).toBe(201);
+      await expect(response?.json()).resolves.toMatchObject({
+        data: { pushScheduledAt: pushSchedule },
+      });
+      expect(state.enqueue).toHaveBeenCalledOnce();
+      expect(state.createSvaMainserverNews.mock.calls[0]?.[0].news).not.toHaveProperty(
+        'pushSchedule'
+      );
+    });
+    it('veröffentlicht einen Entwurf vor dem Sofortversand', async () => {
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        publishedAt,
+        visible: false,
+        dataProvider: { id: 'dp-org-1' },
+      });
+      const response = await patch({ publishedAt: '2025-01-01T00:00:00Z', pushNotification: true });
+      expect(response?.status).toBe(200);
+      expect(
+        state.updateSvaMainserverNews.mock.calls.map(([input]) => input.news.pushNotification)
+      ).toEqual([false]);
+      expect(state.changeSvaMainserverNewsVisibility.mock.invocationCallOrder[0]).toBeLessThan(
+        state.sendSvaMainserverNewsPush.mock.invocationCallOrder[0] ?? 0
+      );
+    });
+    it('reiht die Ankündigung eine Minute später ohne sofortigen Versand ein', async () => {
+      const response = await patch({ pushSchedule: 'publication' });
+      expect(response?.status).toBe(200);
+      expect(state.enqueue).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          runAt: new Date('2098-12-31T23:01:00Z'),
+          maxAttempts: 1,
+          instanceId: 'de-musterhausen',
+        })
+      );
+      expect(state.updateSvaMainserverNews.mock.calls[0]?.[0].news.pushNotification).not.toBe(true);
+      await expect(response?.json()).resolves.toMatchObject({
+        data: { pushScheduledAt: '2098-12-31T23:01:00.000Z' },
+      });
+    });
+    it.each([{ visible: false }, { publishedAt: '2099-01-02T00:00:00Z' }])(
+      'stoppt bei %o',
+      async (change) => {
+        state.query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({
+          rows: [{ id: 'job', status: 'queued', scheduled_at: new Date(), input_payload: {} }],
+        });
+        const result = await patch(change);
+        await expect(result?.json()).resolves.toMatchObject({ data: { pushStopped: true } });
+        expect(state.query).toHaveBeenCalledWith(
+          expect.stringContaining("status='cancelled'"),
+          expect.anything()
+        );
+        expect(state.enqueue).not.toHaveBeenCalled();
+      }
+    );
+    it('sperrt einen weiteren Auftrag nach Versand', async () => {
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        publishedAt,
+        categories: newsInput.categories,
+        visible: true,
+        dataProvider: { id: 'dp-org-1' },
+        pushNotificationsSentAt: publishedAt,
+      });
+      expect((await patch({ pushSchedule: 'publication' }))?.status).toBe(409);
+      expect(state.updateSvaMainserverNews).not.toHaveBeenCalled();
+      expect(state.enqueue).not.toHaveBeenCalled();
+    });
+    const runWorker = async () => {
+      const { newsPushAudience } = await import('./news-route-metadata.js');
+      const { newsPushRegistration } = await import('./news-push.js');
+      return newsPushRegistration.handler({
+        job: {
+          id: 'job',
+          instanceId: 'de-musterhausen',
+          actorAccountId: 'account',
+          correlationId: 'news-1',
+          scheduledAt: '2025-01-01T00:01:00Z',
+          inputPayload: {
+            keycloakSubject: 'subject-1',
+            credentialFingerprint: 'a'.repeat(64),
+            actingPrincipalType: 'organization',
+            audience: newsPushAudience(newsInput),
+            publication: true,
+            publishedAt: '2025-01-01T00:00:00Z',
+          },
+        },
+      } as unknown as Parameters<typeof newsPushRegistration.handler>[0]);
+    };
+    it.each([{ visible: false }, { publishedAt: '2025-01-01T00:02:00Z' }])(
+      'verwirft überholte Aufträge %o',
+      async (change) => {
+        state.getSvaMainserverNews.mockResolvedValue({
+          id: 'news-1',
+          visible: true,
+          publishedAt: '2025-01-01T00:00:00Z',
+          ...change,
+        });
+        await expect(runWorker()).rejects.toThrow('news_push_publication_changed');
+        expect(state.updateSvaMainserverNews).not.toHaveBeenCalled();
+      }
+    );
+    it('sendet den aktuellen Inhalt einmal und erkennt den Versand beim Wiederanlauf', async () => {
+      const item = {
+        ...newsInput,
+        id: 'news-1',
+        visible: true,
+        publishedAt: '2025-01-01T00:00:00Z',
+        dataProvider: { id: 'dp-org-1' },
+      };
+      const sent = { ...item, pushNotificationsSentAt: '2025-01-01T00:01:01Z' };
+      state.getSvaMainserverNews.mockResolvedValueOnce(item).mockResolvedValue(sent);
+      await runWorker();
+      await runWorker();
+      expect(state.updateSvaMainserverNews).not.toHaveBeenCalled();
+      expect(state.sendSvaMainserverNewsPush).toHaveBeenCalledOnce();
+      expect(state.sendSvaMainserverNewsPush).toHaveBeenCalledWith(
+        expect.objectContaining({ newsId: 'news-1', news: item })
+      );
+    });
+    it('sendet bei entfallener Zielgruppe auch außerhalb des Editors nicht', async () => {
+      state.getSvaMainserverNews.mockResolvedValue({
+        ...newsInput,
+        id: 'news-1',
+        visible: true,
+        publishedAt: '2025-01-01T00:00:00Z',
+        payload: { wasteLocationKeys: [{ street: 'A', city: 'B', zip: '12345' }] },
+      });
+      await expect(runWorker()).rejects.toThrow('news_push_audience_changed');
+      expect(state.sendSvaMainserverNewsPush).not.toHaveBeenCalled();
+    });
+    it('stoppt vor dem Schreiben, wenn die letzte Straße entfernt wird', async () => {
+      state.getSvaMainserverNews.mockResolvedValue({
+        ...newsInput,
+        id: 'news-1',
+        publishedAt,
+        visible: true,
+        dataProvider: { id: 'dp-org-1' },
+        payload: { wasteLocationKeys: [{ street: 'A', city: 'B', zip: '12345' }] },
+      });
+      state.query
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ id: 'job', status: 'queued' }] });
+      const result = await patch({ payload: { wasteLocationKeys: [] } });
+      await expect(result?.json()).resolves.toMatchObject({ data: { pushStopped: true } });
+      expect(state.query.mock.invocationCallOrder[2]).toBeLessThan(
+        state.updateSvaMainserverNews.mock.invocationCallOrder[0]!
+      );
+    });
+    it('verweigert den Versand nach paralleler Änderung der Sichtbarkeit', async () => {
+      state.getSvaMainserverNews.mockResolvedValueOnce({
+        id: 'news-1',
+        publishedAt,
+        visible: false,
+        dataProvider: { id: 'dp-org-1' },
+      });
+      expect((await patch({ pushSchedule: 'publication' }))?.status).toBe(409);
+      expect(state.updateSvaMainserverNews).not.toHaveBeenCalled();
+    });
+  });
   it('creates news and applies draft visibility in the same route flow', async () => {
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
     state.validateCsrf.mockReturnValue(null);
@@ -618,23 +981,39 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     expect(createCall?.news).toEqual(
       expect.objectContaining({ contentBlocks: newsInput.contentBlocks, pushNotification: true })
     );
+    expect(createCall?.news?.externalId).toBe(newsInput.externalId);
     expect(createCall?.news).not.toHaveProperty('author');
     expect(createCall?.news).not.toHaveProperty('payload');
     expect(state.changeSvaMainserverNewsVisibility).not.toHaveBeenCalled();
 
-    state.createSvaMainserverNews.mockResolvedValueOnce({ id: 'news-2' });
-
-    const draft = await dispatchSvaMainserverNewsRequest(
-      createRequest('https://studio.test/api/v1/mainserver/news', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': 'idem-draft' },
-        body: JSON.stringify({ ...newsInput, visible: false, pushNotification: false }),
-      })
-    );
-    await expect(draft?.json()).resolves.toEqual({ data: { id: 'news-2', visible: false } });
-    expect(state.changeSvaMainserverNewsVisibility).toHaveBeenCalledWith(
-      expect.objectContaining({ newsId: 'news-2', visible: false })
-    );
+    const draftBody = JSON.stringify({
+      ...newsInput,
+      externalId: undefined,
+      visible: false,
+      pushNotification: false,
+    });
+    for (const id of ['news-2', 'news-3']) {
+      state.createSvaMainserverNews.mockResolvedValueOnce({ id });
+      const draft = await dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': `idem-draft-${id}` },
+          body: draftBody,
+        })
+      );
+      await expect(draft?.json()).resolves.toEqual({ data: { id, visible: false } });
+      expect(state.changeSvaMainserverNewsVisibility).toHaveBeenCalledWith(
+        expect.objectContaining({ newsId: id, visible: false })
+      );
+    }
+    const draftIds = state.createSvaMainserverNews.mock.calls
+      .slice(1)
+      .map(([input]) => (input as { news: { externalId?: string } }).news.externalId);
+    expect(draftIds).toEqual([
+      expect.stringMatching(/^studio-news:[a-f0-9-]{36}$/),
+      expect.stringMatching(/^studio-news:[a-f0-9-]{36}$/),
+    ]);
+    expect(draftIds[0]).not.toBe(draftIds[1]);
 
     const rejected = await dispatchSvaMainserverNewsRequest(
       createRequest('https://studio.test/api/v1/mainserver/news', {
@@ -644,7 +1023,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       })
     );
     expect(rejected?.status).toBe(400);
-    expect(state.createSvaMainserverNews).toHaveBeenCalledTimes(2);
+    expect(state.createSvaMainserverNews).toHaveBeenCalledTimes(3);
   });
 
   it('rejects push on create before calling the Mainserver when the dedicated permission is missing', async () => {
@@ -800,13 +1179,14 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     state.getSvaMainserverNews.mockResolvedValue({
       id: 'news-1',
       author: 'Persistierter Autor',
+      externalId: 'studio-news:existing',
       dataProvider: { id: 'dp-org-1', name: 'Redaktion' },
     });
 
     const response = await dispatchSvaMainserverNewsRequest(
       createRequest('https://studio.test/api/v1/mainserver/news/news-1', {
         method: 'PATCH',
-        body: JSON.stringify({ ...updateNewsInput, visible: false }),
+        body: JSON.stringify({ ...updateNewsInput, externalId: undefined, visible: false }),
       })
     );
 
@@ -816,7 +1196,10 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
     expect(state.updateSvaMainserverNews).toHaveBeenCalledWith(
       expect.objectContaining({
-        news: expect.objectContaining({ author: 'Persistierter Autor' }),
+        news: expect.objectContaining({
+          author: 'Persistierter Autor',
+          externalId: 'studio-news:existing',
+        }),
       })
     );
     expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledTimes(1);
@@ -1499,7 +1882,7 @@ describe('dispatchSvaMainserverNewsRequest', () => {
       dataProvider: { id: 'foreign-provider' },
     });
     state.authorizeMainserverDataProviderAccess.mockImplementation(async (input) => ({
-      allowed: input.forceExactScopeAuthorization !== true,
+      allowed: input.action.endsWith('.read') || input.forceExactScopeAuthorization !== true,
       authorizationMode: 'exact',
       reason: 'data_provider_mismatch',
     }));
@@ -1652,10 +2035,14 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     );
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ action: 'news.update', dataProviderId: 'dp-org-1' })
+      expect.objectContaining({ action: 'news.read', dataProviderId: 'dp-org-1' })
     );
     expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
       2,
+      expect.objectContaining({ action: 'news.update', dataProviderId: 'dp-org-1' })
+    );
+    expect(state.authorizeMainserverDataProviderAccess).toHaveBeenNthCalledWith(
+      3,
       expect.objectContaining({ action: 'content.publish', dataProviderId: 'dp-org-1' })
     );
     expect(state.beginMainserverMutationJournal).toHaveBeenCalledWith(
@@ -1723,6 +2110,72 @@ describe('dispatchSvaMainserverNewsRequest', () => {
     expect(state.changeSvaMainserverNewsVisibility).not.toHaveBeenCalled();
     expect(state.beginMainserverMutationJournal).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [true, 'content.publish'],
+    [false, 'content.changeStatus'],
+  ] as const)(
+    'sets visibility to %s for personal content under org_only using %s',
+    async (visible, action) => {
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      state.validateCsrf.mockReturnValue(null);
+      state.authorizeContentPrimitiveForUser.mockResolvedValue({
+        ok: true,
+        actor: { instanceId: 'de-musterhausen', keycloakSubject: 'subject-1' },
+      });
+      state.resolveMutationPrincipalContext.mockImplementationOnce(async (input) => ({
+        ok: true,
+        context: {
+          ...input,
+          actingPrincipalId: input.actorAccountId,
+          credentialSource: 'user',
+          credentialFingerprint: 'b'.repeat(64),
+          contentAuthorPolicy: 'org_only',
+        },
+      }));
+      state.loadCurrentMainserverDataProviderBinding.mockResolvedValue({
+        status: 'verified',
+        dataProviderId: 'personal-provider',
+      });
+      state.getSvaMainserverNews.mockResolvedValue({
+        id: 'news-1',
+        visible: !visible,
+        dataProvider: { id: 'personal-provider' },
+      });
+
+      const response = await dispatchSvaMainserverNewsRequest(
+        createRequest('https://studio.test/api/v1/mainserver/news/news-1/visibility', {
+          method: 'PATCH',
+          body: JSON.stringify({ visible }),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-SVA-Acting-Principal-Type': 'user',
+          },
+        })
+      );
+
+      expect(response?.status).toBe(200);
+      expect(state.resolveMutationPrincipalContext).toHaveBeenCalledWith(
+        expect.objectContaining({ actingPrincipalType: 'user', existingContent: true })
+      );
+      expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actingPrincipalType: 'user',
+          contentAuthorPolicy: 'org_only',
+          action,
+          dataProviderId: 'personal-provider',
+        })
+      );
+      expect(state.changeSvaMainserverNewsVisibility).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actingPrincipalType: 'user',
+          credentialFingerprint: 'b'.repeat(64),
+          existingContent: true,
+          visible,
+        })
+      );
+    }
+  );
 
   it('returns a retryable response when provider binding authorization is unavailable', async () => {
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
@@ -2105,5 +2558,38 @@ it.each([
 ])('rejects an invalid target media focus: %j', (focusPoint) => {
   expect(parseContentBlocks([{ mediaContents: [{ payload: { focusPoint } }] }])).toBeInstanceOf(
     Response
+  );
+});
+
+describe('News-Push-Termine', () => {
+  it.each([
+    ['publication', true, false, 200],
+    ['2099-01-01T00:02:00+01:00', true, false, 200],
+    ['2099-01-01T00:00:00+01:00', true, false, 400],
+    ['2098-12-31T22:59:00Z', true, false, 400],
+    ['publication', false, false, 400],
+    ['publication', true, true, 400],
+    ['invalid', true, false, 400],
+  ] as const)(
+    'prüft %s mit visible=%s und sofort=%s',
+    async (pushSchedule, visible, pushNotification, status) => {
+      const { parseAuthorizedNewsInput } = await import('./news-route-input.js');
+      const result = await parseAuthorizedNewsInput(
+        createRequest('https://studio.test/', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: 'Termin',
+            publishedAt: '2099-01-01T00:00:00+01:00',
+            visible,
+            pushSchedule,
+            pushNotification,
+          }),
+        }),
+        {} as Parameters<typeof parseAuthorizedNewsInput>[1],
+        { allowPushNotification: true }
+      );
+      expect(result instanceof Response ? result.status : 200).toBe(status);
+      if (!(result instanceof Response)) expect(result.pushSchedule).toBe(pushSchedule);
+    }
   );
 });

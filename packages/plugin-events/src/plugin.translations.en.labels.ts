@@ -16,8 +16,14 @@ export const eventsENLabels = {
     },
   },
   navigation: { title: 'Events' },
+  permissions: {
+    read: 'Read events',
+    appConfigurationRead: 'View the app’s event settings',
+    appConfigurationUpdate: 'Edit the app’s event settings',
+  },
   list: { title: 'Events', description: 'Edit Mainserver event records.' },
   detail: {
+    readTitle: 'View event',
     createTitle: 'Create event',
     createDescription: 'Create a new event record.',
     editTitle: 'Edit event',

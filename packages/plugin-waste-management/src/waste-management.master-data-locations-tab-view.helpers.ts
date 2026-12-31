@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
@@ -133,7 +134,7 @@ const createLocationListNavigation = (
       search: { ...search, page },
       replace: true,
     }),
-  setPageSize: (pageSize: number) =>
+  setPageSize: (pageSize: WastePageSize) =>
     void navigate({
       to: '/plugins/waste-management',
       search: { ...search, page: 1, pageSize },

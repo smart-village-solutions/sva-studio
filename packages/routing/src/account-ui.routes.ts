@@ -6,6 +6,7 @@ import {
   accountUiRouteGuardDefinitions,
   appTextsReadAccess,
   appTranslationsReadAccess,
+  searchReferencesReadAccess,
   type AccountUiRouteGuardKey,
 } from './account-ui.route-definitions.js';
 
@@ -33,6 +34,16 @@ export const createAccountUiRouteGuard = (
     requiredAnyRoles: definition.requiredAnyRoles,
     requiredRoles: definition.requiredRoles,
   });
+  if (guardKey === 'modules') {
+    return async (options: Parameters<typeof guard>[0]) => {
+      const user = await options.context.auth?.getUser();
+      if (user && evaluateRouteAccessRequirement(searchReferencesReadAccess, user).allowed) return;
+      await guard({
+        ...options,
+        context: { ...options.context, auth: { getUser: () => user ?? null } },
+      });
+    };
+  }
   if (guardKey !== 'appTexts') return guard;
 
   return async (options: Parameters<typeof guard>[0]) => {
@@ -46,6 +57,7 @@ export const createAccountUiRouteGuard = (
 export const createAccountUiRouteGuards = (diagnostics?: RoutingDiagnosticsHook) =>
   ({
     changelog: createAccountUiRouteGuard('changelog', diagnostics),
+    uiPatterns: createAccountUiRouteGuard('uiPatterns', diagnostics),
     account: createAccountUiRouteGuard('account', diagnostics),
     accountPrivacy: createAccountUiRouteGuard('accountPrivacy', diagnostics),
     accountPrivacyDetail: createAccountUiRouteGuard('accountPrivacyDetail', diagnostics),

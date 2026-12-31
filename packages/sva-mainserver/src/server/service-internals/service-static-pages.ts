@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { compareUtf16CodeUnits } from '@sva/core';
 import { sanitizeStaticPageHtml } from '@sva/core/rich-text-html';
 import { normalizeStaticPageHtmlAttribute } from '@sva/core/rich-text-html-policy';
 import { Parser } from 'htmlparser2';
@@ -121,7 +122,10 @@ const comparableHtml = (source: string) => {
           comparable.rel = 'noopener noreferrer';
         }
       }
-      record('open', name, ...Object.entries(comparable).sort().flat());
+      const sortedAttributes = Object.entries(comparable).sort((left, right) =>
+        compareUtf16CodeUnits(left.join(','), right.join(','))
+      );
+      record('open', name, ...sortedAttributes.flat());
     },
     ontext(value) {
       text += value;

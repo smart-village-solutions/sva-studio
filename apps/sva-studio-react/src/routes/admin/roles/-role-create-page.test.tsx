@@ -11,14 +11,24 @@ const useRealRoleApi = vi.hoisted(() => ({ current: false }));
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
-    children,
     to,
+    params,
+    search,
+    children,
     ...props
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props}>
-      {children}
-    </a>
-  ),
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key) => params?.[key] ?? '');
+    const query = search ? `?${new URLSearchParams(search)}` : '';
+    return (
+      <a href={path + query} {...props}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => navigateMock,
 }));
 
@@ -43,7 +53,7 @@ describe('RoleCreatePage', () => {
     useRealRoleApi.current = false;
   });
 
-  it('creates a role through HTTP and navigates to the detail page', async () => {
+  it('creates a role through HTTP and offers the detail page without redirecting', async () => {
     useRealRoleApi.current = true;
     let createPayload: unknown;
 
@@ -72,11 +82,10 @@ describe('RoleCreatePage', () => {
       });
     });
 
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/admin/roles/$roleId',
-      params: { roleId: 'role-new' },
-      state: expect.any(Function),
-    });
+    expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+      '/admin/roles/role-new'
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('renders HTTP mutation errors and stays on the page', async () => {

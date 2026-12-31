@@ -245,6 +245,8 @@ export const createStandardContentTypeDefinition = (
       ...(mainserverGenericType !== undefined ? { mainserverGenericType } : {}),
       studioContentType: {
         requiredReadAction: `${pluginId}.read`,
+        requiredUpdateAction: `${pluginId}.update`,
+        requiredDeleteAction: `${pluginId}.delete`,
         requiredCreateAction: `${pluginId}.create`,
         createPath: `/admin/${basePath ?? pluginId}/new`,
         detailPath: `/admin/${basePath ?? pluginId}/$id`,

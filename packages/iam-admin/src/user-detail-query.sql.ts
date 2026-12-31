@@ -136,7 +136,6 @@ const buildUserDetailQuery = (
     USER_DETAIL_FROM_SQL,
   ].join('');
 
-const USER_DETAIL_QUERY = buildUserDetailQuery(false, true);
 const ACCOUNT_DELETION_CONTENT_STRATEGY_QUERY = `
 SELECT
   CASE
@@ -206,7 +205,7 @@ export const readEffectiveAccountDeletionContentStrategy = async (
 
 export const selectUserDetailQuery = (schemaSupport: UserDetailSchemaSupport): string => {
   if (schemaSupport.hasStructuredPermissions) {
-    return USER_DETAIL_QUERY;
+    return buildUserDetailQuery(false, true);
   }
 
   throw new IamSchemaDriftError({

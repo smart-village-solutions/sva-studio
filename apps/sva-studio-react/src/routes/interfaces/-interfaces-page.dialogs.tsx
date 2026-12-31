@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import {
   Radio,
   Button,
+  Select,
   StudioPersistentFormError,
   StudioSaveButton,
   type StudioSaveStatus,
@@ -113,6 +114,7 @@ type InterfaceFormProps = Readonly<{
   draft: InstanceInterfaceDraft;
   hasStoredS3SecretAccessKey?: boolean;
   hasStoredMeilisearchKey?: boolean;
+  hasStoredSearchReferenceKey?: boolean;
   hasStoredMapApiKey?: boolean;
   deepLEntry?: InstanceInterfaceDeepL;
   ssfEntry?: Extract<InstanceInterface, { type: 'ssf_translation' }>;
@@ -129,10 +131,12 @@ type InterfaceFormProps = Readonly<{
 const MeilisearchFields = ({
   draft,
   hasStoredKey,
+  hasStoredSearchReferenceKey,
   onChange,
 }: {
   draft: Extract<InstanceInterfaceDraft, { type: 'meilisearch' }>;
   hasStoredKey: boolean;
+  hasStoredSearchReferenceKey: boolean;
   onChange: InterfaceFormProps['onChange'];
 }) => {
   const update = (patch: Partial<typeof draft.config>) =>
@@ -151,9 +155,8 @@ const MeilisearchFields = ({
       </div>
       <div className="grid gap-2">
         <Label htmlFor="meilisearch-environment">{t('interfaces.meilisearch.environment')}</Label>
-        <select
+        <Select
           id="meilisearch-environment"
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           value={draft.config.environment}
           onChange={(event) => {
             const selected = event.currentTarget.value;
@@ -170,7 +173,7 @@ const MeilisearchFields = ({
           <option value="staging">{t('interfaces.meilisearch.staging')}</option>
           <option value="development">{t('interfaces.meilisearch.development')}</option>
           <option value="test">{t('interfaces.meilisearch.test')}</option>
-        </select>
+        </Select>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="meilisearch-municipalities">
@@ -194,6 +197,21 @@ const MeilisearchFields = ({
           placeholder={hasStoredKey ? t('interfaces.meilisearch.keyStored') : undefined}
           onChange={(event) => update({ apiKey: event.currentTarget.value })}
         />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="meilisearch-references-key">{t('interfaces.meilisearch.referenceKey')}</Label>
+        <Input
+          id="meilisearch-references-key"
+          type="password"
+          autoComplete="new-password"
+          value={draft.config.referenceApiKey ?? ''}
+          placeholder={hasStoredSearchReferenceKey ? t('interfaces.meilisearch.referenceKeyStored') : undefined}
+          aria-describedby="meilisearch-references-key-hint"
+          onChange={(event) => update({ referenceApiKey: event.currentTarget.value })}
+        />
+        <p id="meilisearch-references-key-hint" className="text-sm text-muted-foreground">
+          {t('interfaces.meilisearch.referenceKeyHint')}
+        </p>
       </div>
     </>
   );
@@ -230,6 +248,7 @@ export const InterfaceForm = ({
   draft,
   hasStoredS3SecretAccessKey = false,
   hasStoredMeilisearchKey = false,
+  hasStoredSearchReferenceKey = false,
   hasStoredMapApiKey = false,
   deepLEntry,
   ssfEntry,
@@ -283,6 +302,7 @@ export const InterfaceForm = ({
         <MeilisearchFields
           draft={draft}
           hasStoredKey={hasStoredMeilisearchKey}
+          hasStoredSearchReferenceKey={hasStoredSearchReferenceKey}
           onChange={onChange}
         />
       ) : draft.type === 'mainserver' ? (

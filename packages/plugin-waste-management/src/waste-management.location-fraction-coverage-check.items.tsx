@@ -1,164 +1,245 @@
 import type {
-  WasteCityRecord,
   WasteCollectionLocationRecord,
-  WasteRegionRecord,
+  WasteLocationTourLinkRecord,
+  WasteTourRecord,
 } from '@sva/waste-management-contracts';
-import { usePluginTranslation } from '@sva/plugin-sdk';
-import { Button } from '@sva/studio-ui-react';
-import { IconEdit } from '@tabler/icons-react';
+import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
+import { Badge, SearchableSelect, StudioTableValueAction } from '@sva/studio-ui-react';
 
-import type { WasteLocationFractionCoverageIssue } from './waste-management.location-fraction-coverage.js';
-import { createCityOptionLabels } from './waste-management.address-option-labels.js';
+import type {
+  CoverageAssignment,
+  CoverageTourChoices,
+  WasteLocationFractionCoverageIssue,
+} from './waste-management.location-fraction-coverage.js';
+import { filterCoverageAssignmentTours } from './waste-management.location-fraction-coverage.js';
+import type {
+  WasteMasterDataLocationsTableMaps,
+  WasteMasterDataLocationsTableProps,
+} from './waste-management.master-data-locations-table.types.js';
+import {
+  WasteLocationsRowTours,
+  resolveLocationRowProjection,
+} from './waste-management.master-data-locations-table.views.row.js';
+import { formatTourDateRange } from './waste-management.tours.presentation.js';
+import { WasteTableSortButton } from './waste-management.tours.table.parts.js';
 
-const formatDate = (date: string): string => {
-  const [year, month, day] = date.split('-');
-  return `${day}.${month}.${year}`;
+const prefix = 'masterData.locationsWorkspace.coverage';
+export const coverageColumns = [
+  { field: 'city', key: 'masterData.locationsWorkspace.table.city' },
+  { field: 'address', key: `${prefix}.addressColumn` },
+  { field: 'status', key: `${prefix}.statusColumn` },
+  { field: 'gap', key: `${prefix}.gapsColumn` },
+  { field: 'tours', key: `${prefix}.assignedTours` },
+] as const;
+export type CoverageSort = {
+  field: (typeof coverageColumns)[number]['field'];
+  direction: 'asc' | 'desc';
 };
-
-export const CoverageIssueItem = ({
-  issue,
-  location,
-  onEdit,
-  getLocationLabel,
-}: Readonly<{
-  issue: WasteLocationFractionCoverageIssue;
+export type CoverageRow = {
   location: WasteCollectionLocationRecord;
-  onEdit: (
-    location: WasteCollectionLocationRecord,
-    issue: WasteLocationFractionCoverageIssue
-  ) => void;
-  getLocationLabel: (location: WasteCollectionLocationRecord) => string;
-}>) => {
+  issue?: WasteLocationFractionCoverageIssue;
+};
+
+export const CoverageTableHeader = ({
+  sort,
+  onSort,
+  canAssign,
+}: {
+  sort: CoverageSort;
+  onSort: (field: CoverageSort['field']) => void;
+  canAssign: boolean;
+}) => {
   const pt = usePluginTranslation('wasteManagement');
+  const ariaDirection = sort.direction === 'asc' ? 'ascending' : 'descending';
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border-subtle bg-card p-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="space-y-1">
-        <p className="font-medium text-foreground">{getLocationLabel(location)}</p>
-        {issue.kind === 'incomplete' ? (
-          <ul className="space-y-1 text-sm text-muted-foreground">
-            {issue.gaps.map((gap) => (
-              <li key={`${gap.startDate}:${gap.endDate}`}>
-                {pt('masterData.locationsWorkspace.coverage.gap', {
-                  startDate: formatDate(gap.startDate),
-                  endDate: formatDate(gap.endDate),
-                })}
-              </li>
-            ))}
-          </ul>
+    <thead className="bg-surface-inset text-left text-[13px] text-foreground">
+      <tr className="border-b border-border/70">
+        {coverageColumns.map(({ field, key }) => (
+          <th
+            key={field}
+            scope="col"
+            className="px-3 py-3"
+            aria-sort={sort.field === field ? ariaDirection : undefined}
+          >
+            <WasteTableSortButton
+              label={pt(key)}
+              active={sort.field === field}
+              direction={sort.direction}
+              onClick={() => onSort(field)}
+            />
+          </th>
+        ))}
+        {canAssign ? (
+          <th scope="col" className="min-w-60 px-3 py-3">
+            {pt(`${prefix}.assignTour`)}
+          </th>
         ) : null}
-      </div>
-      <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(location, issue)}>
-        <IconEdit aria-hidden="true" className="h-4 w-4" />
-        {pt('masterData.locationsWorkspace.coverage.edit')}
-      </Button>
-    </li>
+      </tr>
+    </thead>
   );
 };
 
-const collectCoverageLocalities = (
-  cities: readonly WasteCityRecord[],
-  locationsById: ReadonlyMap<string, WasteCollectionLocationRecord>,
-  missing: readonly WasteLocationFractionCoverageIssue[],
-  labels: ReadonlyMap<string, string>
-) => {
-  const missingById = new Map(missing.map((issue) => [issue.locationId, issue]));
-  const localities = cities.map(({ id, name }) => ({
-    id,
-    label: labels.get(id) ?? name,
-    activeCount: 0,
-    missingLocations: [] as {
-      location: WasteCollectionLocationRecord;
-      issue: WasteLocationFractionCoverageIssue;
-    }[],
-  }));
-  const byCity = new Map(localities.map((locality) => [locality.id, locality]));
-  for (const location of locationsById.values()) {
-    if (!location.active) continue;
-    const locality = byCity.get(location.cityId);
-    if (!locality) continue;
-    locality.activeCount += 1;
-    const issue = missingById.get(location.id);
-    if (issue) locality.missingLocations.push({ location, issue });
-  }
-  localities.sort((left, right) => left.label.localeCompare(right.label, 'de'));
-  return localities;
-};
-
-export const CoverageLocalities = ({
-  cities,
-  regions,
-  locationsById,
-  missing,
-  onEdit,
-  getLocationLabel,
-}: Readonly<{
-  cities: readonly WasteCityRecord[];
-  regions: readonly WasteRegionRecord[];
-  locationsById: ReadonlyMap<string, WasteCollectionLocationRecord>;
-  missing: readonly WasteLocationFractionCoverageIssue[];
-  onEdit: (
-    location: WasteCollectionLocationRecord,
-    issue: WasteLocationFractionCoverageIssue
-  ) => void;
-  getLocationLabel: (location: WasteCollectionLocationRecord) => string;
-}>) => {
+const CoverageGaps = ({ issue }: Pick<CoverageRow, 'issue'>) => {
   const pt = usePluginTranslation('wasteManagement');
-  const labels = createCityOptionLabels(
-    cities,
-    regions,
-    pt('masterData.locationsWorkspace.table.regionUnavailable')
-  );
-  const localities = collectCoverageLocalities(cities, locationsById, missing, labels);
+  return issue ? (
+    <ul className="space-y-1">
+      {issue.gaps.map(({ startDate, endDate }) => (
+        <li key={startDate} className="whitespace-nowrap">
+          {pt(`${prefix}.range`, {
+            startDate: formatCalendarDate(startDate) ?? startDate,
+            endDate: formatCalendarDate(endDate) ?? endDate,
+          })}
+        </li>
+      ))}
+    </ul>
+  ) : null;
+};
 
+const CoverageTourSelect = ({
+  locationId,
+  label,
+  choice,
+  tours,
+  saving,
+  onChoose,
+}: {
+  locationId: string;
+  label: string;
+  choice: string;
+  tours: readonly WasteTourRecord[];
+  saving: boolean;
+  onChoose: (tourId: string) => void;
+}) => {
+  const pt = usePluginTranslation('wasteManagement');
+  const options = tours.map((tour) => ({
+    value: tour.id,
+    label: tour.name,
+    description: formatTourDateRange(pt, tour),
+  }));
+  const description = options.find((option) => option.value === choice)?.description;
+  const id = `waste-coverage-tour-${locationId}`;
+  if (!options.length && !choice)
+    return <span className="text-muted-foreground">{pt(`${prefix}.noMatchingTours`)}</span>;
   return (
-    <section aria-labelledby="waste-location-coverage-localities">
-      <h4 id="waste-location-coverage-localities" className="mb-2 font-medium text-foreground">
-        {pt('masterData.locationsWorkspace.coverage.localityTitle')}
-      </h4>
-      <ul className="divide-y divide-border-subtle rounded-md border border-border-subtle bg-card">
-        {localities.map(({ id, label, activeCount, missingLocations }) => {
-          const assignedCount = activeCount - missingLocations.length;
-          const status =
-            assignedCount === 0
-              ? 'localityMissing'
-              : assignedCount === activeCount
-                ? 'localityComplete'
-                : 'localityPartial';
-          const row = (
-            <span className="inline-flex flex-wrap items-baseline gap-x-3">
-              <span className="font-medium text-foreground">{label}</span>
-              <span className="text-sm text-muted-foreground">
-                {pt(`masterData.locationsWorkspace.coverage.${status}`, {
-                  assigned: assignedCount,
-                  total: activeCount,
-                })}
-              </span>
-            </span>
-          );
-          return (
-            <li key={id}>
-              {missingLocations.length > 0 ? (
-                <details>
-                  <summary className="cursor-pointer rounded-md px-3 py-2">{row}</summary>
-                  <ul className="space-y-2 px-3 pb-3">
-                    {missingLocations.map(({ location, issue }) => (
-                      <CoverageIssueItem
-                        key={location.id}
-                        issue={issue}
-                        location={location}
-                        onEdit={onEdit}
-                        getLocationLabel={getLocationLabel}
-                      />
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                <p className="px-3 py-2">{row}</p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <>
+      <SearchableSelect
+        id={id}
+        label={pt(`${prefix}.assignTourForLocation`, { value: label })}
+        showLabel={false}
+        value={choice}
+        options={options}
+        placeholder={pt('masterData.collectionLocations.bulk.fields.tourUnset')}
+        searchPlaceholder={pt(`${prefix}.searchTours`)}
+        emptyText={pt(`${prefix}.noMatchingTours`)}
+        clearLabel={pt(`${prefix}.clearTour`)}
+        disabled={saving}
+        describedBy={description ? `${id}-validity` : undefined}
+        onValueChange={onChoose}
+      />
+      {description ? (
+        <p id={`${id}-validity`} className="mt-1 text-xs text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
+    </>
+  );
+};
+
+type CoverageTableRowProps = Pick<
+  WasteMasterDataLocationsTableProps,
+  'search' | 'onOpenEditTour' | 'getLocationLabel'
+> & {
+  row: CoverageRow;
+  maps: WasteMasterDataLocationsTableMaps;
+  coverage: CoverageAssignment;
+  tours: readonly WasteTourRecord[];
+  links: readonly WasteLocationTourLinkRecord[];
+  choices: CoverageTourChoices;
+  canAssign: boolean;
+  saving: boolean;
+  onChoose: (locationId: string, tourId: string) => void;
+  onEditLocation: (location: WasteCollectionLocationRecord, coverage: CoverageAssignment) => void;
+};
+
+const statusVariant = {
+  missing: 'destructive',
+  incomplete: 'secondary',
+  covered: 'outline',
+} as const;
+
+export const CoverageTableRow = ({
+  row: { location, issue },
+  maps,
+  coverage,
+  tours,
+  links,
+  choices,
+  canAssign,
+  saving,
+  search,
+  onOpenEditTour,
+  getLocationLabel,
+  onChoose,
+  onEditLocation,
+}: CoverageTableRowProps) => {
+  const pt = usePluginTranslation('wasteManagement');
+  const { cityName, regionName, streetName, houseNumberName, linkedTours } =
+    resolveLocationRowProjection(location, maps);
+  const city = cityName ?? pt('masterData.locationsWorkspace.table.cityUnavailable');
+  const street = streetName ?? pt('masterData.collectionLocations.meta.allStreets');
+  const houseNumber =
+    houseNumberName ??
+    (streetName ? pt('masterData.collectionLocations.meta.allHouseNumbers') : undefined);
+  const status = issue?.kind ?? 'covered';
+  const singleCoverage = issue ? { ...coverage, issues: [issue] } : null;
+  return (
+    <tr className="border-b border-border-subtle align-top text-sm text-foreground">
+      <th scope="row" className="px-3 py-3 text-left">
+        {singleCoverage ? (
+          <StudioTableValueAction
+            type="button"
+            onClick={() => onEditLocation(location, singleCoverage)}
+          >
+            {city}
+          </StudioTableValueAction>
+        ) : (
+          city
+        )}
+        {regionName ? (
+          <p className="text-xs font-normal text-muted-foreground">{regionName}</p>
+        ) : null}
+      </th>
+      <td className="min-w-36 px-3 py-3">
+        {street}
+        {houseNumber ? (
+          <span className="block text-xs text-muted-foreground">{houseNumber}</span>
+        ) : null}
+      </td>
+      <td className="min-w-36 px-3 py-3">
+        <Badge variant={statusVariant[status]}>{pt(`${prefix}.${status}`)}</Badge>
+      </td>
+      <td className="px-3 py-3">
+        <CoverageGaps issue={issue} />
+      </td>
+      <WasteLocationsRowTours
+        linkedTours={linkedTours}
+        search={search}
+        onOpenEditTour={onOpenEditTour}
+      />
+      {canAssign ? (
+        <td className="min-w-60 px-3 py-3">
+          {singleCoverage ? (
+            <CoverageTourSelect
+              locationId={location.id}
+              label={getLocationLabel(location)}
+              choice={choices.get(location.id)?.tourId ?? ''}
+              tours={filterCoverageAssignmentTours(tours, links, singleCoverage)}
+              saving={saving}
+              onChoose={(tourId) => onChoose(location.id, tourId)}
+            />
+          ) : null}
+        </td>
+      ) : null}
+    </tr>
   );
 };

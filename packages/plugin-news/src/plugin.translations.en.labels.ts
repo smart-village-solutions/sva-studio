@@ -8,6 +8,8 @@ export const newsTranslationsENLabels = {
     update: 'Edit news',
     delete: 'Delete news',
     pushNotification: 'Send push notifications',
+    appConfigurationRead: 'View the app’s news settings',
+    appConfigurationUpdate: 'Edit the app’s news settings',
   },
   list: {
     title: 'News',
@@ -143,7 +145,16 @@ export const newsTranslationsENLabels = {
       push: {
         title: 'Push Notifications',
         description: 'Push can only be triggered once per news entry.',
-        toggleHint: 'Saving a published news entry sends the push notification.',
+        toggleHint: 'Saving confirms your selected delivery option.',
+        now: 'Push now',
+        publication: 'Push at publication (one minute later)',
+        custom: 'Push at a later date and time',
+        time: 'Delivery time',
+        planned: 'Scheduled for {{date}}',
+        cancel: 'Cancel scheduled push on save',
+        willStop: 'Saving will cancel the scheduled push. Schedule it again after saving.',
+        stopped: 'The scheduled push was stopped. Set a new delivery time.',
+        failed: 'Delivery was not confirmed. Check its status before scheduling again.',
       },
       publication: {
         title: 'Publication',

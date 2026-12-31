@@ -3,6 +3,7 @@ import type { RouteComponent } from '@tanstack/react-router';
 export type AppRouteBindings = {
   readonly home: RouteComponent;
   readonly changelog: RouteComponent;
+  readonly uiPatterns?: RouteComponent;
   readonly account: RouteComponent;
   readonly accountPrivacy: RouteComponent;
   readonly accountPrivacyDetail: RouteComponent;
@@ -30,9 +31,13 @@ export type AppRouteBindings = {
   readonly adminInstanceDetail: RouteComponent;
   readonly appTexts: RouteComponent;
   readonly appConfiguration?: RouteComponent;
+  readonly appGeneral?: RouteComponent;
   readonly appModules?: RouteComponent;
   readonly appModuleWeather?: RouteComponent;
   readonly appModulePlaces?: RouteComponent;
+  readonly appModuleEvents?: RouteComponent;
+  readonly appModuleVouchers?: RouteComponent;
+  readonly appModuleNews?: RouteComponent;
   readonly adminAppTranslations: RouteComponent;
   readonly adminTemplates: RouteComponent;
   readonly adminRoles: RouteComponent;
@@ -48,6 +53,7 @@ export type AppRouteBindings = {
   readonly adminIamGovernanceDetail: RouteComponent;
   readonly adminIamDsrDetail: RouteComponent;
   readonly modules: RouteComponent;
+  readonly moduleDetail: RouteComponent;
   readonly monitoring: RouteComponent;
   readonly monitoringJobs: RouteComponent;
   readonly monitoringJobDetail: RouteComponent;

@@ -65,6 +65,7 @@ export type StudioDataTableSorting =
       mode: 'external';
       labels: StudioDataTableSortingLabels;
       state: SortingState;
+      allowUnsorted?: boolean;
       onChange: (sorting: SortingState) => void;
     }>;
 

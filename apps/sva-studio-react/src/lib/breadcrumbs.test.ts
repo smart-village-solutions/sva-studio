@@ -98,6 +98,23 @@ describe('resolveBreadcrumbItems', () => {
       { href: '/app-configuration/modules', label: 'Module' },
       { label: 'Orte' },
     ]);
+    expect(resolveBreadcrumbItems('/app-configuration/general')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { label: 'Allgemein' },
+    ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules/news')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { href: '/app-configuration/modules', label: 'Module' },
+      { label: 'Nachrichten' },
+    ]);
+    expect(resolveBreadcrumbItems('/app-configuration/modules/events')).toEqual([
+      { href: '/', label: 'Übersicht' },
+      { label: 'App' },
+      { href: '/app-configuration/modules', label: 'Module' },
+      { label: 'Events' },
+    ]);
     expect(resolveBreadcrumbItems('/plugins/app-translations')).toEqual([
       { href: '/', label: 'Übersicht' },
       { label: 'App' },

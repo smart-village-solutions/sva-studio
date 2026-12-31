@@ -612,6 +612,7 @@ test.describe('waste management plugin', () => {
       fixture.locationTourLinks.map(({ locationId, tourId }) => `${locationId}/${tourId}`).sort();
     const initialPairs = [`${otherLocation}/tour-2027`];
     const locationSave = page.getByRole('button', { name: 'Zuordnungen speichern', exact: true });
+    const assignmentSave = page.getByRole('button', { name: 'Änderungen speichern', exact: true });
     const expectLocationSaved = async () =>
       expect(page.getByText('Die Tour-Zuordnungen wurden aktualisiert.')).toBeVisible();
 
@@ -636,11 +637,15 @@ test.describe('waste management plugin', () => {
     await expect(confirmDiscard).toBeHidden();
     await expect(locationCheckbox).toBeChecked();
     await expect(page.getByRole('textbox', { name: 'Suche' })).toHaveValue('Pferdeschwemme');
-    await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+    await assignmentSave.click();
+    await expect.poll(storedPairs).toEqual([...initialPairs, `${pferdeschwemme}/tour-2027`]);
+    await expect(assignmentSave).toBeDisabled();
+    await expect(assignmentHeading).toBeVisible();
+    await expect(page).toHaveURL(/toursView=assignments/);
+    await returnToTour.click();
     await expect(assignmentHeading).toBeHidden();
     await expect(page).toHaveURL(/toursView=edit/);
     await expect(page).toHaveURL(/q=Restm/);
-    await expect.poll(storedPairs).toEqual([...initialPairs, `${pferdeschwemme}/tour-2027`]);
 
     await locationsTab.click();
     await expect(page).toHaveURL(/q=Pferde/);
@@ -671,9 +676,13 @@ test.describe('waste management plugin', () => {
     await assignmentCount(2026).click();
     await expect(locationCheckbox).toBeChecked();
     await locationCheckbox.uncheck();
-    await page.getByRole('button', { name: 'Änderungen speichern' }).click();
-    await expect(assignmentHeading).toBeHidden();
+    await assignmentSave.click();
     await expect.poll(storedPairs).toEqual(initialPairs);
+    await expect(assignmentSave).toBeDisabled();
+    await expect(assignmentHeading).toBeVisible();
+    await expect(page).toHaveURL(/toursView=assignments/);
+    await returnToTour.click();
+    await expect(assignmentHeading).toBeHidden();
 
     await locationsTab.click();
     await expect(tourRowCheckbox(2026)).not.toBeChecked();
@@ -1614,6 +1623,10 @@ test.describe('waste management plugin', () => {
     });
     expect(harness.requests.createdTours[0]).not.toHaveProperty('recurrence');
 
+    const result = page.getByRole('status').filter({ hasText: 'Die Abfall-Tour wurde angelegt.' });
+    await expect(result).toBeFocused();
+    await expect(page).toHaveURL(/toursView=create/);
+    await result.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     await expect(page).toHaveURL(/toursView=edit/);
     await expect(page.locator('#waste-tour-name')).toHaveValue('Ferienroute');
     await page

@@ -63,14 +63,10 @@ const helpLines = (field: Field, stored: Stored, touched: boolean): HelpLine[] =
   if (!touched && stored?.state === 'missing') {
     const fallback = text(`${key}.notSetDefault`);
     const defaultLine = field === 'placesOpenStatus' ? fallback : { appDefault: fallback };
-    return [text('common.notSetYet'), defaultLine, text('places.notSetAction')];
+    return [defaultLine];
   }
   if (!touched && stored?.state === 'null')
-    return [
-      text('places.null'),
-      { appDefault: text(`${key}.nullDefault`) },
-      text('places.notSetAction'),
-    ];
+    return [text('places.null'), { appDefault: text(`${key}.nullDefault`) }];
   return field === 'placesOpenStatus'
     ? [text(`${key}.help`)]
     : [text(`${key}.help`), { appDefault: text(`${key}.helpOff`) }];
@@ -143,7 +139,6 @@ export function PlacesForm({
                         draft[field] ?? (stored[field]?.state === 'value' ? position : undefined)
                       }
                       fallback={position}
-                      nullState
                       stored={stored[field]}
                       editable={fieldEditable(editable, effect, stored[field])}
                       difference={

@@ -1,5 +1,6 @@
 import type { fetchPublicHttps } from '@sva/server-runtime';
 import {
+  compareUtf16CodeUnits,
   AppTranslationError,
   catalogAssert,
   catalogDigest,
@@ -33,7 +34,9 @@ const prepareTranslationBatch = async (
   records: ReadonlyMap<string, ExternalInterfaceRecord>,
   job: StudioJobRecord
 ) => {
-  const keys = input.key ? [input.key] : Object.keys(data.draft.manifest.keys).sort();
+  const keys = input.key
+    ? [input.key]
+    : Object.keys(data.draft.manifest.keys).sort(compareUtf16CodeUnits);
   const slots = Object.keys(input.targetCodes).flatMap((locale) =>
     keys.map((key) => ({ locale, key }))
   );

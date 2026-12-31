@@ -72,7 +72,8 @@ const routerMocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   createRouter: routerMocks.createRouterSpy,
 }));
 
@@ -162,6 +163,7 @@ vi.mock('./lib/plugins', () => ({
 vi.mock('./routes/__root', () => ({
   rootRoute: routerMocks.rootRoute,
   createAppRootRoute: routerMocks.createRootRouteSpy,
+  resolveServerStudioUiPatterns: () => false,
 }));
 
 vi.mock('@tanstack/react-start/server', () => ({

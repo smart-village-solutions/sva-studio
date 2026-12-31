@@ -79,9 +79,11 @@ describe('InstancesPage', () => {
   beforeEach(() => {
     useInstancesMock.mockReset();
     listMainserverInterfacesMock.mockReset();
-    listMainserverInterfacesMock.mockResolvedValue({ data: { entries: [
-      { instanceId: 'demo', displayName: 'Demo', status: 'missing', config: null },
-    ] } });
+    listMainserverInterfacesMock.mockResolvedValue({
+      data: {
+        entries: [{ instanceId: 'demo', displayName: 'Demo', status: 'missing', config: null }],
+      },
+    });
   });
 
   it('shows a page error without labeling every instance as a failed read', async () => {
@@ -90,7 +92,11 @@ describe('InstancesPage', () => {
 
     render(<InstancesPage />);
 
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Mainserver-Schnittstellen konnten nicht geladen'));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Mainserver-Schnittstellen konnten nicht geladen'
+      )
+    );
     expect(screen.queryByText('Lesefehler')).toBeNull();
   });
 
@@ -115,7 +121,7 @@ describe('InstancesPage', () => {
     render(<InstancesPage />);
 
     expect(screen.getByRole('heading', { name: 'Instanzverwaltung' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Instanzliste' })).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Instanzliste' });
     expect(screen.getAllByText('Demo').length).toBeGreaterThan(0);
     expect((await screen.findAllByText('Fehlt')).length).toBeGreaterThan(0);
     const hostnameLink = screen.getAllByRole('link', { name: 'demo.studio.example.org' })[0];
@@ -125,9 +131,10 @@ describe('InstancesPage', () => {
     expect(screen.getByRole('link', { name: 'Instanz anlegen' }).getAttribute('href')).toBe(
       '/admin/instances/new'
     );
-    expect(screen.getAllByRole('link', { name: 'Bearbeiten' })[0]?.getAttribute('href')).toBe(
+    expect(within(table).getByRole('link', { name: 'Demo' }).getAttribute('href')).toBe(
       '/admin/instances/demo'
     );
+    expect(screen.queryByRole('link', { name: 'Bearbeiten' })).toBeNull();
 
     fireEvent.change(screen.getByPlaceholderText('Nach Instanz-ID oder Anzeigename suchen'), {
       target: { value: 'alpha' },
@@ -228,16 +235,28 @@ describe('InstancesPage', () => {
   });
 });
 
-
 describe('Studio tenant deletion confirmation', () => {
   afterEach(cleanup);
-  beforeEach(() => { listMainserverInterfacesMock.mockResolvedValue({ data: { entries: [] } }); });
+  beforeEach(() => {
+    listMainserverInterfacesMock.mockResolvedValue({ data: { entries: [] } });
+  });
   it('requires the exact target phrase before deleting an archived tenant', async () => {
     const deleteInstance = vi.fn().mockResolvedValue({ deleted: true });
-    useInstancesMock.mockReturnValue(createInstancesApiState({
-      instances: [{ instanceId: 'old', displayName: 'Old', status: 'archived', parentDomain: 'example.test', primaryHostname: 'old.example.test', updatedAt: '2026-11-08T00:00:00.000Z' }],
-      deleteInstance,
-    }));
+    useInstancesMock.mockReturnValue(
+      createInstancesApiState({
+        instances: [
+          {
+            instanceId: 'old',
+            displayName: 'Old',
+            status: 'archived',
+            parentDomain: 'example.test',
+            primaryHostname: 'old.example.test',
+            updatedAt: '2026-11-08T00:00:00.000Z',
+          },
+        ],
+        deleteInstance,
+      })
+    );
     render(<InstancesPage />);
     fireEvent.click(screen.getAllByText('Weitere Aktionen', { selector: 'summary' })[0]!);
     fireEvent.click(screen.getAllByText('Endgültig löschen')[0]!);
@@ -251,7 +270,9 @@ describe('Studio tenant deletion confirmation', () => {
     expect(deleteInstance).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: 'DELETE old' } });
     fireEvent.click(submit);
-    await waitFor(() => expect(deleteInstance).toHaveBeenCalledWith('old', '2026-11-08T00:00:00.000Z', 'DELETE old'));
+    await waitFor(() =>
+      expect(deleteInstance).toHaveBeenCalledWith('old', '2026-11-08T00:00:00.000Z', 'DELETE old')
+    );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
   it('does not offer deletion for active tenants', () => {

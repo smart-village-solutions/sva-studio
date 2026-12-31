@@ -73,9 +73,8 @@ Das System SHALL Suchkandidaten vor Ausgabe anhand der bestehenden Studio-Lesere
 #### Scenario: Lesen ohne manuellen Kontowechsel
 
 - **WHEN** eine Suche im bestehenden Sitzungskontext ausgeführt wird
-- **THEN** bestimmt die vorhandene Credential-Policy den Leseprincipal automatisch
-- **AND** bleibt die explizite Ressourcenautorisierung mit diesem Principal erhalten
-- **AND** führt eine Rechteablehnung nicht zum Ausprobieren eines anderen Zugangs
+- **THEN** bestimmt der gemeinsame IAM-Lesevertrag für Mainserver-Inhalte die erforderlichen Quellsichten und die Leseentscheidung
+- **AND** führt der Host die autorisierten Treffer derselben Quell-ID zusammen
 
 #### Scenario: Kontext wechselt während einer Anfrage
 
@@ -85,7 +84,7 @@ Das System SHALL Suchkandidaten vor Ausgabe anhand der bestehenden Studio-Lesere
 
 ### Requirement: Vollständigkeitsabhängige Trefferzahlen
 
-Das System SHALL erlaubte und eindeutig wegen Berechtigung ausgeschlossene Treffer desselben Such-/Filter-/Quellumfangs getrennt zählen. Eine exakte Anzeige wie „20 Ergebnisse (+ 30 ohne passende Berechtigung)“ MUST vollständig erfasste, deduplizierte und abschließend geprüfte Kandidaten voraussetzen. Ungeklärte oder technisch fehlgeschlagene Prüfungen MUST von Berechtigungsablehnungen unterschieden werden.
+Das System SHALL erlaubte und eindeutig wegen Berechtigung ausgeschlossene Treffer desselben Such-/Filter-/Quellumfangs getrennt zählen. Eine exakte Anzeige wie „20 Ergebnisse (+ 30 ohne passende Berechtigung)“ MUST vollständig erfasste, deduplizierte und abschließend geprüfte Kandidaten voraussetzen. Ungeklärte oder technisch fehlgeschlagene Prüfungen MUST von Berechtigungsablehnungen unterschieden werden. Bei fehlender wirksamer Fachleseberechtigung oder deaktiviertem Modul SHALL die Suche keine Treffer oder Trefferzahlen des Typs ausgeben.
 
 #### Scenario: Alle Kandidaten wurden geprüft
 

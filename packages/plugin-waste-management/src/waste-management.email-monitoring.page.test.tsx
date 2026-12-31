@@ -610,7 +610,8 @@ describe('email monitoring page', () => {
     }));
     vi.mocked(getWasteEmailMonitoring).mockImplementation(async ({ page, pageSize }) => ({
       ...data,
-      subscriptions: subscriptions.slice((page - 1) * pageSize, page * pageSize),
+      subscriptions:
+        pageSize === 'all' ? subscriptions : subscriptions.slice((page - 1) * pageSize, page * pageSize),
       total: subscriptions.length,
     }));
     allow([wasteEmailMonitoringPermission]);
@@ -641,6 +642,24 @@ describe('email monitoring page', () => {
     ).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'emailMonitoring.refresh' }));
     await waitFor(() => expect(getWasteEmailMonitoring).toHaveBeenCalledTimes(3));
+    fireEvent.change(screen.getByLabelText('emailMonitoring.pageSizeLabel'), {
+      target: { value: 'all' },
+    });
+    await waitFor(() =>
+      expect(getWasteEmailMonitoring).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 'all',
+        deliveryPage: 1,
+      })
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('table', { name: 'emailMonitoring.subscriptions' })).getAllByRole(
+          'row'
+        )
+      ).toHaveLength(102)
+    );
+    expect(screen.getByRole('button', { name: 'emailMonitoring.next' })).toHaveProperty('disabled', true);
     expect(document.body.textContent).not.toContain('philipp@example.de');
   });
   it('discards a late response from the previous tenant', async () => {

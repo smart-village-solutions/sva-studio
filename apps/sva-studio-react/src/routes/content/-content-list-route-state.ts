@@ -1,5 +1,11 @@
-import { isIamContentCategoryId, type IamContentListQuery } from '@sva/core';
-import { readMainserverPayloadFilters } from '../../lib/mainserver-content-bindings';
+import { isIamContentCategoryId, type IamContentListSortField } from '@sva/core';
+import { readStudioContentListReturn } from '@sva/studio-ui-react';
+import { useLocation, useRouterState } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
+import {
+  readMainserverPayloadFilters,
+  usesMainserverLanguageOrder,
+} from '../../lib/mainserver-content-bindings';
 import { studioContentTypes } from '../../lib/plugins';
 import { appAdminResources } from '../../routing/admin-resources';
 
@@ -29,7 +35,42 @@ const contentAdminResource = appAdminResources.find(
 );
 const contentListCapabilities = contentAdminResource?.capabilities?.list;
 export const contentPagination = contentListCapabilities?.pagination;
-export const contentSorting = contentListCapabilities?.sorting;
+
+export const useRestoreContentListRowFocus = (items: readonly { readonly id: string }[]) => {
+  const { state: locationState } = useLocation();
+  const rowId = readStudioContentListReturn(locationState)?.rowId;
+  const returnEntry = locationState.__TSR_key;
+  const lastFocusedRow = useRef<{ entry: string; link: HTMLElement } | undefined>(undefined);
+  const routeSettled = useRouterState({
+    select: ({ status, location, resolvedLocation }) =>
+      status === 'idle' && location.href === resolvedLocation?.href,
+  });
+
+  useEffect(() => {
+    if (!routeSettled || !rowId || !returnEntry) return;
+    const previous = lastFocusedRow.current;
+    // Access revalidation can briefly remove the focused row from the DOM.
+    if (previous?.entry === returnEntry && previous.link.isConnected) return;
+
+    // The shell focuses the main landmark when the new route commits.
+    const frame = globalThis.requestAnimationFrame(() => {
+      const main = document.getElementById('main-content');
+      const active = document.activeElement;
+      if (!main || (active !== document.body && active !== main)) return;
+
+      const rowLink = Array.from(main.querySelectorAll<HTMLElement>('[data-content-list-row]')).find(
+        (element) =>
+          element.dataset.contentListRow === rowId && element.getClientRects().length > 0
+      );
+      if (!rowLink) return;
+      rowLink.focus();
+      if (document.activeElement === rowLink) {
+        lastFocusedRow.current = { entry: returnEntry, link: rowLink };
+      }
+    });
+    return () => globalThis.cancelAnimationFrame(frame);
+  }, [items, returnEntry, routeSettled, rowId]);
+};
 const contentStatusOptions = [
   'all',
   'draft',
@@ -106,15 +147,7 @@ const normalizeSortState = (value: unknown): ContentListSortState | undefined =>
   return undefined;
 };
 
-const resolveFallbackSortState = (): ContentListSortState | undefined =>
-  contentSorting
-    ? {
-        field: contentSorting.defaultField,
-        direction: contentSorting.defaultDirection,
-      }
-    : undefined;
-
-const resolveRouteSortState = (search: RouteSearchState): ContentListSortState | undefined => {
+export const resolveRouteSortState = (search: RouteSearchState): ContentListSortState | undefined => {
   const sortFromExplicitParams =
     typeof search.sortBy === 'string'
       ? normalizeSortState({
@@ -140,7 +173,7 @@ export const readNormalizedRouteState = (search: RouteSearchState): ContentListR
     pageSize: normalizePositiveInteger(search.pageSize, pageSizeDefault),
     ...readMainserverPayloadFilters(type, (param) => search[param]),
     ...(isIamContentCategoryId(search.categoryId) ? { categoryId: search.categoryId } : {}),
-    sort: resolveRouteSortState(search) ?? resolveFallbackSortState(),
+    sort: resolveRouteSortState(search),
   };
 };
 
@@ -149,7 +182,7 @@ export const serializeRouteState = (state: ContentListRouteState): RouteSearchSt
   ...readMainserverPayloadFilters(state.type, (param) => state[param]),
   ...(state.categoryId ? { categoryId: state.categoryId } : {}),
   ...(state.status !== 'all' ? { status: state.status } : {}),
-  ...(state.sort ? { sortBy: state.sort.field, sortDirection: state.sort.direction } : {}),
+  ...(state.sort ? { sort: state.sort.direction === 'desc' ? `-${state.sort.field}` : state.sort.field } : {}),
   page: state.page,
   pageSize: state.pageSize,
 });
@@ -166,8 +199,9 @@ export const updateRouteState = (
 };
 
 export const resolveContentSortField = (
-  routeSortField: string | undefined
-): IamContentListQuery['sortBy'] => {
+  routeSortField: unknown,
+  contentType: string | undefined
+): IamContentListSortField | undefined => {
   switch (routeSortField) {
     case 'title':
     case 'createdAt':
@@ -175,6 +209,8 @@ export const resolveContentSortField = (
     case 'publishedAt':
       return routeSortField;
     default:
-      return 'updatedAt';
+      return routeSortField === undefined && usesMainserverLanguageOrder(contentType)
+        ? undefined
+        : 'updatedAt';
   }
 };

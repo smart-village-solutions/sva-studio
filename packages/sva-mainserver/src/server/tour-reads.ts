@@ -11,7 +11,7 @@ const summaryFields = `
 `;
 
 export const tourListDocument = `
-  query SvaMainserverTourList($provider: ID!, $limit: Int!, $skip: Int!) {
+  query SvaMainserverTourList($provider: ID, $limit: Int!, $skip: Int!) {
     tours(dataProviderId: $provider, limit: $limit, skip: $skip, order: id_DESC) {
       ${summaryFields}
     }
@@ -75,6 +75,7 @@ export const createTourReads = (
 ) => {
   const loadScope = async (actor: SvaMainserverConnectionInput) => {
     const config = await context.loadValidatedInstanceConfig(actor, 'load_instance_config');
+    if (actor.editorialRead) return { config, provider: undefined };
     const identity = await context.loadDataProviderIdentityWithConfig(actor, config);
     return { config, provider: identity.dataProvider.id };
   };
@@ -89,7 +90,7 @@ export const createTourReads = (
             document: tourListDocument,
             operationName: 'SvaMainserverTourList',
             variables: {
-              provider,
+              ...(provider ? { provider } : {}),
               limit: query.pageSize + 1,
               skip: (query.page - 1) * query.pageSize,
             },
@@ -98,7 +99,10 @@ export const createTourReads = (
         )
       );
       // A provider contract that ignores the filter cannot yield an honest authorized page.
-      if (!result.success || result.data.tours.some((tour) => tour.dataProvider?.id !== provider)) {
+      if (
+        !result.success ||
+        (provider && result.data.tours.some((tour) => tour.dataProvider?.id !== provider))
+      ) {
         throw invalidResponse();
       }
       const { tours } = result.data;
@@ -159,7 +163,7 @@ export const createTourReads = (
       );
       if (!result.success) throw invalidResponse();
       const { tour } = result.data;
-      if (tour?.id !== id || tour.dataProvider?.id !== provider) return null;
+      if (!tour || tour.id !== id || (provider && tour.dataProvider?.id !== provider)) return null;
       if (requireStationList && tour.tourStops == null) throw invalidResponse();
       return { ...tour, tourStops: tour.tourStops ?? [] };
     },

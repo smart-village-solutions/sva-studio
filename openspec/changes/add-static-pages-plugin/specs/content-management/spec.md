@@ -8,7 +8,8 @@ Das Studio SHALL eine Tabelle, einen Onepager und die Detailtabs Inhalt, Verwalt
 
 - **WHEN** das Mandantenmodul aktiv ist und die Redaktion das passende Studio-Recht besitzt
 - **THEN** erscheinen statische Seiten im Inhaltsmenü, in der gemeinsamen Liste und bei Neuanlage, soweit die jeweilige Aktion erlaubt ist
-- **AND** der bestehende Mainserver-Abgleich übernimmt pro sichtbarer Variante nur Metadaten mit der exakten Varianten-ID, auch bei bestehendem HTML ohne Studio-Zuordnung
+- **AND** der bestehende Mainserver-Abgleich übernimmt pro sichtbarer Variante nur Metadaten mit der exakten Varianten-ID
+- **AND** Studio wertet für eingeschränkte Lesescopes die bestätigte Studio-Zuordnung und Variantenmitgliedschaft aus. Ein wirksames `all` umfasst auch gelieferten Altbestand ohne Zuordnung.
 
 #### Scenario: Gespeicherte Variante wechseln oder als Vorlage verwenden
 

@@ -6,6 +6,7 @@ import {
   type CatalogManifest,
 } from './app-translations.js';
 import { requiredV2Keys } from './app-translations-texts-v2-keys.js';
+import { compareUtf16CodeUnits } from './string-order.js';
 export const manifestDigest = '3239ba0e6210114ef53b8cffb98830233c4f9f318052ddce92bc4b34971421d8';
 const functions: Readonly<Record<string, readonly string[]>> = {
   'components.sueReportProgress': ['step', 'ofStep'],
@@ -95,8 +96,16 @@ export const assertCompatibleV2Manifest = (manifest: CatalogManifest): void => {
         ? literalTemplates[key]
         : {};
     compatible(
-      JSON.stringify(Object.entries(definition.placeholders).sort()) ===
-        JSON.stringify(Object.entries(expected!).sort())
+      JSON.stringify(
+        Object.entries(definition.placeholders).sort((left, right) =>
+          compareUtf16CodeUnits(left.join(','), right.join(','))
+        )
+      ) ===
+        JSON.stringify(
+          Object.entries(expected!).sort((left, right) =>
+            compareUtf16CodeUnits(left.join(','), right.join(','))
+          )
+        )
     );
   }
 };
@@ -170,9 +179,9 @@ export const renderCatalogTrees = (
   version: number
 ): string[] => {
   const catalogs: string[] = [];
-  for (const locale of [...locales].sort()) {
+  for (const locale of [...locales].sort(compareUtf16CodeUnits)) {
     const tree: Tree = new Map();
-    for (const key of Object.keys(manifest.keys).sort()) {
+    for (const key of Object.keys(manifest.keys).sort(compareUtf16CodeUnits)) {
       const artifact = release.catalogs[locale];
       catalogAssert(artifact);
       const value = artifact.values[key];

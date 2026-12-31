@@ -1,8 +1,11 @@
+import { readScopedMainserverPage } from './mutation-principal-resource-access.js';
 import {
   authorizeContentPrimitiveForUser,
+  readMainserverScopeResolverMode,
   validateCsrf,
   type AuthenticatedRequestContext,
 } from '@sva/auth-runtime/server';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
 import {
@@ -58,8 +61,7 @@ const authorizeOrResponse = async (
       contentType: contentTypeFor(contentKind),
       ...(contentId ? { contentId } : {}),
     },
-    credentialVisibleCompatibility:
-      action !== 'events.read' || (Boolean(contentId) && credentialVisibleRead),
+    credentialVisibleCompatibility: action !== 'events.read' || credentialVisibleRead,
   });
   if (!result.ok) {
     const workspaceContext = getWorkspaceContext();
@@ -95,7 +97,12 @@ export const authorizeMutationOrResponse = async (
     authorizedActor.headers.set('X-SVA-Mutation-Outcome', 'not_applied');
     return authorizedActor;
   }
-  return resolveMainserverMutationActor({ request, ctx, authorizedActor });
+  return resolveMainserverMutationActor({
+    request,
+    ctx,
+    authorizedActor,
+    ...(contentId ? { existingContent: true } : {}),
+  });
 };
 
 export const handleCollectionRead = async (
@@ -114,7 +121,13 @@ export const handleCollectionRead = async (
   }
 
   const listQuery = parseMainserverListQuery(request);
-  const data = await listSvaMainserverEvents({ ...actor, ...listQuery });
+  const data = await readScopedMainserverPage(
+    { request, ctx, authorizedActor: actor },
+    EVENTS_CONTENT_TYPE,
+    'events.read',
+    (principal) => listSvaMainserverEvents({ ...principal, ...listQuery })
+  );
+  if (isResponse(data)) return data;
   logSuccess(`mainserver_${route.contentKind}_list`);
   return json(data);
 };
@@ -136,11 +149,17 @@ export const handleItemRead = async (
     return actor;
   }
 
-  const resourceActor = await resolveMainserverResourceActor({
+  const automatic = readMainserverScopeResolverMode() === 'automatic';
+  const resolveActor = automatic
+    ? resolveMainserverResourceActorOrResponse
+    : resolveMainserverResourceActor;
+  const resourceActor = await resolveActor({
     request,
     ctx,
     authorizedActor: actor,
+    existingContent: true,
   });
+  if (isResponse(resourceActor)) return resourceActor;
   const detail = await getSvaMainserverEventDetail({
     ...(resourceActor ?? actor),
     eventId: route.itemId,
@@ -158,8 +177,11 @@ export const handleItemRead = async (
         contentType: EVENTS_CONTENT_TYPE,
         item: detail.data,
         forceExactScopeActions: [`${route.contentKind}.read`],
+        ...(automatic ? { requiredAction: `${route.contentKind}.read` } : {}),
       })
     : {};
+  if (automatic && resourceActor && !access[`${route.contentKind}.read`])
+    return errorJson(403, 'forbidden', 'forbidden');
   if (
     (resourceActor && !access[`${route.contentKind}.read`]) ||
     (!resourceActor && request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER))

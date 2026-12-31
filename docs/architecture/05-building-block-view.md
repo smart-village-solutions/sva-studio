@@ -154,15 +154,15 @@ Modulen der jeweiligen Bausteine.
 - verwendet in der Bearbeitung card-basierte Tabpanels mit globalem Speichern, während Legacy-Felder außerhalb der vereinfachten Oberfläche bei Updates aus dem geladenen Datensatz erhalten bleiben
 - nutzt `@sva/plugin-sdk` für Host-Metadaten und `@sva/studio-ui-react` für gemeinsame UI-Primitives statt App-interner Komponenten
 - führt erfolgreiche Creates auf die kanonische News-Detailroute und konsumiert dort den transienten, datensatzgebundenen Save-Erfolg einmalig; partielle Medienreferenzfehler wiederholen nur den fehlgeschlagenen Referenzschritt
-- persistiert nicht direkt in lokale IAM-Contents, sondern spricht die hostgeführte Mainserver-News-Fassade per HTTP an; die Studio-Liste lädt Entwürfe ausdrücklich mit `includeInvisible=true`
+- liest die redaktionelle Fachliste aus der Host-Projektion einschließlich autorisierter Entwürfe und verwendet die News-Fassade für Detail und Mutationen
 - ergänzt bei verfügbarer Waste-Leseberechtigung den Push-Bereich unter „Einstellungen“ um eine Zielgruppenauswahl: aktive Abholorte werden erst beim Öffnen über ein schlankes hostseitiges Waste-Read-Modell geladen, im Browser ausgewählt und als stabile `{ street, zip, city }`-Schlüssel im News-Payload gespeichert; unbekannte Payload-Felder und nicht mehr auflösbare Zielschlüssel bleiben erhalten, nach bestätigter Zustellung ist die Empfängerauswahl schreibgeschützt
   11a. Plugin FAQ (`packages/plugin-faq`)
 
 - Standard-Content-Plugin mit dem Content-Type `faq.faq`; die fachlichen Datensätze bleiben Mainserver-`GenericItem`s mit dem festen Discriminator `genericType: "FAQ"`
 - kapselt Frage, reine Textantwort, BCP-47-Sprachcode und Sortiergewicht; unbekannte `payload`-Schlüssel bleiben bei Updates erhalten
-- nutzt ausschließlich die hostgeführte Fassade `/api/v1/mainserver/faqs`; diese trennt FAQ- und sonstige GenericItem-IDs, erzwingt `faq.*`-Rechte und lädt für korrekte Filter-Pagination sämtliche Upstream-Seiten
+- verwendet die Host-Projektion für die redaktionelle Liste und `/api/v1/mainserver/faqs` für Detail und Mutationen. Der Fachdispatcher prüft den FAQ-Discriminator und die jeweilige `faq.*`-Action
 - verwendet dieselbe Detail-Shell wie GenericItems: gemeinsame Tabs, beschriebene Panel-Flächen, Formularzusammenfassung, Bestätigungsdialog und URL-gesteuerte Pagination
-- übergibt den optionalen Sprachcode an die Host-Fassade; Filterung, Sortierung, Gesamtzahl und Pagination werden dort in dieser Reihenfolge auf der vollständigen FAQ-Teilmenge berechnet
+- übergibt den optionalen Sprachcode an die Host-Liste. Diese filtert und sortiert die sichtbaren FAQ-Zeilen vor Trefferzählung und Seiteneinteilung
 
 11b. Plugin Cockpit Cards (`packages/plugin-cockpit-cards`)
 
@@ -290,7 +290,7 @@ Modulen der jeweiligen Bausteine.
   - `packages/auth-runtime` liefert den aktiven Session- und Organisationskontext und stellt die Laufzeitgrenze für Mainserver-Aufrufe bereit.
   - Derselbe Baustein unterscheidet vollständige, fehlende, partielle, veraltete und nicht lesbare Credential-Zustände und bestätigt Provisioning-Writes über einen fingerprintgebundenen Read-back.
   - `packages/auth-runtime` orchestriert nach lokal erfolgreicher Organisationserstellung und über den expliziten Retry-Endpunkt die Lease-geschützte Provisionierung. Nur `iam.org.write` autorisiert diesen eng begrenzten Systempfad; Rollen, Gruppen und freie Accountattribute sind kein Requestbestandteil.
-  - `packages/sva-mainserver` löst daraus die effektive Credential-Quelle policy-gesteuert auf; persönliche Keycloak-Credentials bleiben nur Fallback bei `org_or_personal`.
+  - `packages/sva-mainserver` bindet Schreiboperationen an den vorgesehenen Mutationsprincipal. Redaktionelle Reads verwenden im automatischen Modus die zum IAM-Lesescope gehörenden Quellsichten.
 - Autorisierung (RBAC/ABAC) und Laufzeitentscheidungen:
   - `packages/iam-core` für zentrale Autorisierungsverträge und Entscheidungen; Runtime-Adapter liegen in `packages/auth-runtime`.
 - Organisations- und Mandantenkontext (`instanceId`) inkl. RLS-nahe Datenmodelle:
@@ -325,6 +325,8 @@ Modulen der jeweiligen Bausteine.
   - `apps/sva-studio-react/src/lib/iam-content-list-api.server.ts` als host-geführte Read-Model-Fassade für `GET /api/v1/iam/contents`, die ausschließlich aus der persistierten Projektion `iam.content_list_projection` liest und Mainserver-Typen bei Bedarf serverseitig in diese Projektion refresht
   - die interne Listenprojektion ist entlang ihrer Ownership in Modell, Repository, Source, Read, Authorization, List, Sync und Mutation getrennt; Repository-Details gliedern sich zusätzlich in Schema, Sync-State und statische SQL-Verträge, Source-Details in Loader, Binding und Mutationsquelle sowie Sync in Zustandsableitung und Worker. `iam-content-list-projection.server.ts` bleibt die schmale kompatible Exportfassade
   - der direkte Mutationspfad und die journalgebundene Reconciliation verwenden für Mainserver-Inhalte dieselbe Ableitung der Eingabe für externe Referenzen und Studio-Historie in `@sva/auth-runtime`. Der Host behält die Listenprojektion. Beide Aufrufer liefern die bereits geprüfte Provider-Identität und ihren gebundenen Mutationskontext.
+  - nach einem bestätigten Mainserver-Schreibvorgang merkt der Host den Projektionsnachlauf im vorhandenen Journal vor. Der HTTP-Pfad wartet auf die lokale Vormerkung. Der bestehende Abgleich liest anschließend die betroffene Quell-ID. Bestätigte Löschungen korrigieren den lokalen Listenstand und sperren ältere Abgleichseiten über die vorhandene Generation.
+  - die Fachlisten für Stellenanzeigen, Baustellen, Touren und statische Seiten erhalten ihre Daten und den Abgleichstatus aus der Host-Projektion über `GET /api/v1/iam/contents`. Studio prüft Tenant-Modul und Lesescope, dedupliziert, filtert und paginiert. Die Plugins gestalten ihre Fachansichten mit dem gelieferten Stand.
   - Read besitzt Visibility-SQL, Deduplizierung, Sortierung und Paging; Authorization besitzt Request-Aufbau, Typprüfung, Actor-Auflösung und Item-Access; List orchestriert Snapshot-Vorbereitung, Blocking-Entscheidung und Response-Aufbau
   - Modellentscheidungen bleiben I/O-frei, das Repository besitzt SQL- und Schema-Kompatibilität, die Source besitzt Mainserver-Page-/Detailzugriffe und Binding-Enrichment, Sync besitzt Generationen und Laufregistrierung, Mutation nutzt dieselbe Sync-Queue für gezielte Nachsynchronisation
   - die Mainserver-Projektionspersistenz ist account- und scope-isoliert: Snapshot, Deduplizierung und Sync-State werden über `instanceId`, `actorAccountId`, aktiven Organisationskontext und `contentType` getrennt geführt, damit keine Listenstände oder Fehlerzustände account-übergreifend wiederverwendet werden
@@ -880,6 +882,10 @@ Neu hinzugekommene Bausteine im Change `add-iam-organization-management-hierarch
 5. Gutscheine, Stellenanzeigen und Baustellen
    - Der Mainserver-Adapter reserviert Galerie-Schreibvorgänge im bestehenden Mutationsjournal. Die Auth-Runtime verwendet für Reservierungsabschluss, Medienaktivierung und Galeriereferenzen dieselbe Mandantentransaktion.
 
+## Inhaltsrechte aus der Plugin-Registry
+
+Der Studio-Host übergibt die registrierten Studio-Inhaltstypen beim Start an `configureContentTypeAuthorization`. Die Auth-Runtime ordnet Datensätze den Fachaktionen zu. IAM-Admin stellt daraus die [zuweisbaren Geltungsbereiche](../reference/content-management-core-contract.md) für Rollen und Berechtigungsabfragen bereit. Die Standardredaktion konsumiert diese Rechte wie andere Rollen. Pluginlose Kernrechte und Spezialaktionen bleiben separat klassifiziert.
+
 ## Zentraler Backup-Agent
 
 ### Ergänzung 2026-08: Resiliente Mainserver-Detailgrenze
@@ -1182,7 +1188,7 @@ Die Fassade `executeAppTranslationOperation` aus `@sva/auth-runtime/server` wird
 
 ### Mehrsprachigkeit: lokaler Pluginanschluss (Abschnitt 2B)
 
-`packages/plugin-app-translations` registriert das optionale Modul `app-translations` im vorhandenen Studio-Plugin-Katalog. Descriptor, Browserentry und Jobentry sind getrennt. Seit 2C registriert das Plugin die kommunale Katalogroute; globale Standardpflege bleibt hostgeführt. Modul-IAM liefert die drei kommunalen Katalogrechte für die vorhandene Systemadministratorrolle ausschließlich im regulären Modulabgleich nach Zuordnung. Globale Standards und Manifestimport bleiben beim bestehenden Plattformguard.
+`packages/plugin-app-translations` registriert das optionale Modul `app-translations` im vorhandenen Studio-Plugin-Katalog. Descriptor, Browserentry und Jobentry sind getrennt. Der Host führt den kommunalen Katalog unter „App → App-Texte“; die bisherige Pluginroute leitet nach ihrer Zugangsprüfung dorthin weiter. Modul-IAM liefert die drei kommunalen Katalogrechte für die vorhandene Systemadministratorrolle ausschließlich im regulären Modulabgleich nach Zuordnung. Globale Standards und Manifestimport bleiben beim bestehenden Plattformguard.
 
 Die interne Sessionfassade prüft zusätzlich den aktuellen hostseitigen Pluginzugang, bevor sie zusätzliche kommunale Sprachfassungen öffnet; deutsche Hostzugriffe verwenden eigene Rechte ohne Pluginpflicht. `readAppTranslationsLocalReadiness` prüft aktive Instanz, Katalogschema und registrierten DeepL-Typ. Providerbereitschaft stammt aus der aktuellen Instanzschnittstelle, nicht aus Runtime-Secrets. Der Host injiziert ausschließlich Marker in den Pluginjob; eine fehlende Anbieterbereitschaft degradiert den lokalen Status und lässt Einrichtung/Diagnose erreichbar.
 
@@ -1190,13 +1196,13 @@ Die bestehenden SQL-Übergänge erhalten bestätigte Suspendierung bei anschlie�
 
 ### Mehrsprachigkeit: lokaler Katalogeditor (Abschnitt 2C)
 
-Ein gemeinsamer Editor aus `@sva/plugin-app-translations` bedient die kommunale Pluginroute `/plugins/app-translations` und den Root-Pfad `/admin/app-translations`. Vorhandene Studio-UI-Komponenten, Plugin-i18n und SDK-HTTP-/CSRF-Helfer werden wiederverwendet. Der Browservertrag `@sva/plugin-sdk/app-translations` exportiert die bestehenden Core-Typen/-Validatoren; keine direkte Plugin-Core-Kante und keine Serverimporte im Browser.
+Ein gemeinsamer Editor aus `@sva/plugin-app-translations` bedient die kommunale Route `/app-texts` und den Root-Pfad `/admin/app-translations`. Vorhandene Studio-UI-Komponenten, Plugin-i18n und SDK-HTTP-/CSRF-Helfer werden wiederverwendet. Der Browservertrag `@sva/plugin-sdk/app-translations` exportiert die bestehenden Core-Typen/-Validatoren; keine direkte Plugin-Core-Kante und keine Serverimporte im Browser.
 
 Die Sessionfassade bleibt Autorisierungsgrenze für Übersicht, Entwurf, JSON-Manifestimport, sprachbezogene Bearbeitung/Reset/Korrektur, expliziten Basiswechsel und lokale Versiegelung. Metadatenlisten ergänzen das vorhandene Repository; kein neues Datenmodell. Eine einzelne synthetische Fixture im Plugin-Testbereich dient dem ausdrücklich ausgelösten Testimport. Keine automatische Befüllung, maschinelle Übersetzung oder externe Veröffentlichung.
 
 ### Deutsche App-Textbasis und Sprachverwaltung (Abschnitt 2D)
 
-Das optionale Host-Modul „App“ schaltet die kommunale Redaktion pro Instanz frei. `/app-texts` verlangt zusätzlich `app-texts.catalog.read/write/publish`. Die redaktionelle Mehrsprachigkeit verlangt beide Modulzuweisungen und ihre eigenen Katalogrechte. Root pflegt unter `/admin/app-translations` ausschließlich deutsche Standards. Derselbe Katalogeditor/Repositorybestand liefert für die Bearbeitung eine serverseitig begrenzte deutsche Projektion; Deutsch-only-Prüfstände benötigen keine Fremdsprachen. Die Liste und unveränderliche Vorschau gesicherter Textstände zeigen in beiden Ansichten alle Sprachfassungen desselben autorisierten Instanz-/Organisationsscopes, auch wenn eine Sprache inzwischen deaktiviert ist. Diese historische Leseansicht erweitert keine Schreib- oder Übersetzungsrechte. Der Pluginmodus bearbeitet ausschließlich aktuell freigegebene Fremdsprachen mit eigenen Pluginrechten und dem bestehenden Zugangsvertrag. Deutsch und Übersetzungen teilen sich den Katalog. Ohne aktive Organisation pflegt ein Systemadmin mit den jeweiligen Katalogrechten den Instanzkatalog. Bei aktiver Organisation gilt der Organisationskatalog.
+Das optionale Host-Modul „App“ schaltet die kommunale Redaktion pro Instanz frei. `/app-texts` akzeptiert das Leserecht für deutsche App-Texte oder bei aktivem Mehrsprachigkeitsmodul das Übersetzungsleserecht. Deutschpflege und Übersetzungsaktionen verwenden weiterhin ihre jeweiligen Katalogrechte. Die Sprachwahl erscheint für eingerichtete und im Entwurf übernommene Zielsprachen. Root pflegt unter `/admin/app-translations` ausschließlich deutsche Standards. Derselbe Katalogeditor/Repositorybestand liefert für die Bearbeitung eine serverseitig begrenzte deutsche Projektion; Deutsch-only-Prüfstände benötigen keine Fremdsprachen. Die Liste und unveränderliche Vorschau gesicherter Textstände zeigen alle Sprachfassungen als lesbare Vorschau desselben autorisierten Instanz-/Organisationsscopes, auch wenn eine Sprache inzwischen deaktiviert ist. Diese historische Leseansicht erweitert keine Schreib- oder Übersetzungsrechte. Der Pluginmodus bearbeitet ausschließlich aktuell freigegebene Fremdsprachen mit eigenen Pluginrechten und dem bestehenden Zugangsvertrag. Deutsch und Übersetzungen teilen sich den Katalog. Ohne aktive Organisation pflegt ein Systemadmin mit den jeweiligen Katalogrechten den Instanzkatalog. Bei aktiver Organisation gilt der Organisationskatalog.
 
 Seit Abschnitt 2E liegen Sprachwahl und Anbieterprüfung im bestehenden instanzgebundenen DeepL-Schnittstellendatensatz. Die Root-Sprachroute/-API und beide Sprachtabellen aus 0108 sind durch Migration 0109 abgelöst; Altzuordnungen bleiben als Rollbackdaten erhalten. Einrichtung erfordert `integration.manage`, aktuelle Instanz und zugewiesenes zugängliches Modul. Die Sprachabfrage ist ausdrücklich, begrenzt und an die exakte gespeicherte Konfigurationsrevision gebunden. Der API-Key bleibt verschlüsselt und serverseitig; feste offizielle Hosts und Redirectsperre verhindern eine frei wählbare Übermittlung. Es gibt keinen gemeinsamen Environment-Key. Neue abhängige Katalogmutationen verlangen eine geprüfte Konfiguration und ausgewählte technisch unterstützte Sprachen unter Transaktionssperre. Einrichtung und bestehende autorisierte Texte bleiben bei Providerstörungen erreichbar. Automatische feste Textübersetzung wird durch Abschnitt 2F ergänzt; Main-Server-/Appauslieferung und Studio-Lokalisierung bleiben offen.
 
@@ -1210,7 +1216,7 @@ Vor Anfrage und Commit werden Claim/Attempt/Worker, Heartbeat, Abbruch, aktive M
 
 ### Manueller App-Textdownload (Abschnitt 2G)
 
-Der vorhandene Session-Katalogpfad bietet mit `downloadTexts` eine lesende Dateiausgabe für eine explizite kommunale Release-ID. Das Repository bindet sie an Instanz, Organisation, gespeichertes Manifest und unveränderliche Release-Metadaten. `core/src/app-translations-texts-export.ts` prüft das bekannte App-Format, alle Sprachprüfsummen und Vollständigkeit, bevor eine gemeinsame `texts.js` ausgegeben wird. Kein Provider-, Job-, Schreib- oder Publikationspfad wird ausgeführt. Beide Studio-Seiten verwenden denselben Download; die deutsche Editorprojektion begrenzt den historischen Export nicht.
+Der vorhandene Session-Katalogpfad bietet mit `downloadTexts` eine lesende Dateiausgabe für eine explizite kommunale Release-ID. Das Repository bindet sie an Instanz, Organisation, gespeichertes Manifest und unveränderliche Release-Metadaten. `core/src/app-translations-texts-export.ts` prüft das bekannte App-Format, alle Sprachprüfsummen und Vollständigkeit, bevor eine gemeinsame `texts.js` ausgegeben wird. Kein Provider-, Job-, Schreib- oder Publikationspfad wird ausgeführt. Der gemeinsame Editor verwendet denselben Download; die deutsche Editorprojektion begrenzt den historischen Export nicht.
 
 Die versionierte Formatdefinition erhält in Format 1 die bisherigen 22 Textfunktionen; Format 2 für App 5.0.0 enthält 29 Funktionen einschließlich expliziter Pluralzweige sowie sprachlokale Verweise und Runtime-App-Namen. `textsByLocale`, `texts` und `setTextsLocale()` erlauben eine zentrale Sprachwahl bei unveränderter Zugriffssyntax. Die Datei speichert keinen React-Zustand. Der inzwischen autorisierte App-Bootstrap setzt die gespeicherte Locale vor dem Laden der App-Module. Die Sprachwahl kündigt den Neustart einschließlich möglicher ungespeicherter Eingaben an und lädt nach Bestätigung neu; dadurch werden auch Modulkonstanten aktualisiert, ohne Abonnements in allen Verbrauchern einzuführen. Beim Import einer neuen Ausgangsbasis bleiben bestehende Sprachen und gespeicherte Werte erhalten. Ausgemusterte Schlüssel werden im Entwurf behalten, aber nur aktive Manifestpfade aufgelöst und exportiert. Gesicherte Stände bleiben unverändert.
 
@@ -1281,7 +1287,7 @@ und Kalendergitter lesen dieselben berechneten Terminobjekte.
 
 ## Baustellenplugin
 
-`@sva/plugin-construction-sites` liefert Fachschema, Liste und Editor. Browser und Studio-Mainserver-Adapter validieren an ihren jeweiligen Eingangsgrenzen; gemeinsame Vertragsfixtures prüfen die Kompatibilität. Der Server benötigt kein optionales Fachplugin zur Laufzeit. Der Host registriert Zuständigkeit, Routing, Rechte und die bestehende Inhaltsprojektion. Siehe [Baustellenreferenz](../reference/construction-sites.md).
+`@sva/plugin-construction-sites` liefert Fachschema, Listenansicht und Editor. Die Listenansicht erhält ihre Zeilen und den Abgleichstatus über die registrierte Host-Projektion. Der Host wendet Titelsuche, Kategorienfilter und Zeitraumüberlappung vor der Seiteneinteilung an. Browser und Studio-Mainserver-Adapter validieren an ihren jeweiligen Eingangsgrenzen. Gemeinsame Vertragsfixtures prüfen die Kompatibilität. Der Server benötigt kein optionales Fachplugin zur Laufzeit. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
 Der Mainserver liefert `useOnlyTimeDescription` in Datumsrelationen als Zeichenkette. Die Adapter für Baustellen und Stellenanzeigen wandeln diese für die GraphQL-Mutation in einen booleschen Wert um und vergleichen beim Rücklesen weiterhin im Leseformat.
 
@@ -1311,7 +1317,9 @@ The ownership decision and release boundary are recorded in
 
 ## Baustellengeometrie im Studio
 
-Das bestehende Baustellenplugin ergänzt seinen MapLibre-Kartenpfad lokal um Terra Draw und eine Koordinatenansicht. Der Studio-Mainserver-Adapter besitzt eine unabhängige Geometrievalidierung. Die einzige Datenquelle bleibt das GenericItem-Payload; weder ein neues Workspace-Package noch eine zusätzliche Geodatenbank werden eingeführt. Nach Nutzerfestlegung wird das alte CMS nicht mehr für Baustellen verwendet. Die Erweiterung verwendet deshalb den unveränderten Mainserver und übernimmt Erhalt sowie Schlüsselentfernung im vollständigen Studio-Payload. Siehe [Baustellenreferenz](../reference/construction-sites.md).
+Die Baustellendetailabfrage prüft die importierte GeoJSON-Geometrie unter `payload.geometry`. Die Vorschau liest Zeitfenster und Quellenlinks auch aus den Relationen `dates` und `webUrls` desselben GenericItem. Die vorhandene MapLibre-Instanz stellt die importierte Geometrie als Quellenebene dar. Terra Draw verwaltet die im Studio gezeichneten Formen im Formular.
+
+Das bestehende Baustellenplugin ergänzt seinen MapLibre-Kartenpfad lokal um Terra Draw und eine Koordinatenansicht. Der Studio-Mainserver-Adapter besitzt eine unabhängige Geometrievalidierung. Im Studio gezeichnete Strecken und Flächen speichert der Adapter unter `payload.constructionSiteGeometry` im selben GenericItem. Nach Nutzerfestlegung wird das alte CMS nicht mehr für Baustellen verwendet. Die Erweiterung verwendet deshalb den unveränderten Mainserver und übernimmt Erhalt sowie Schlüsselentfernung im vollständigen Studio-Payload. Siehe [Baustellenreferenz](../reference/construction-sites.md).
 
 ### Lokale Instanzlöschung
 
@@ -1330,6 +1338,10 @@ Plugin-Datenbanken gehören ausdrücklich nicht zu ihrer Mutationsgrenze.
 ## Suchplugin und Host-Anbindung
 
 `packages/plugin-search` besitzt Descriptor, das einzige Suchfeld im Header, die Ergebnisseite mit vorhandener `StudioDataTable`, validierten Such-/Sortierzustand, Meilisearch-Kandidatenabfrage und Zählablauf. Die Sortierung erfolgt nach der Autorisierung und vor dem Paging. Das konkrete Host-Wiring in `search-mainserver.server.ts` verwendet bestehende Mainserver-Detaildispatcher, Typregistry und effektive Permissions. Der Host materialisiert Route und Serverhandler; es entsteht weder ein weiteres Suchpackage noch eine allgemeine Header- oder Autorisierungsplattform.
+
+Das Studio zeigt unter `/modules` den validierten Plugin-Katalog, Host-Module und die versionierte Planungsvorschau. `/modules/$packageId` führt zu Zweck, Verfügbarkeit, ausgelieferter Version und berechtigungsabhängigen Einstellungen. Die Instanzzuweisung verwendet den bestehenden IAM-Pfad.
+
+Suchverweise werden in den Sucheinstellungen bearbeitet. Der Host persistiert Änderung, Audit und Studio-Job in derselben mandantengebundenen Transaktion. Der Worker projiziert Suchbegriffe getrennt von den Mainserver-Indizes. Vor dem gemeinsamen Filter-, Sortier- und Paging-Ablauf bestätigt der Host Status, Mandant und Revision in PostgreSQL.
 
 ## Kommunaler Anwendungsarbeitsplatz
 

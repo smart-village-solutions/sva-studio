@@ -76,10 +76,10 @@ describe('ChangelogPage', () => {
       .mockResolvedValueOnce(Response.json([{ ...release, body: '' }]));
     vi.stubGlobal('fetch', fetchMock);
     const first = render(<ChangelogPage />);
-    await screen.findByText(t('shell.changelog.empty'));
+    expect(await screen.findByText(t('shell.changelog.empty'))).toBeTruthy();
     first.unmount();
     render(<ChangelogPage />);
-    await screen.findByText(t('shell.changelog.noNotes'));
+    expect(await screen.findByText(t('shell.changelog.noNotes'))).toBeTruthy();
   });
 
   it('shows a controlled error and can retry successfully', async () => {

@@ -116,6 +116,8 @@ Für Browser-Tests sollten diese Bereiche aktuell nur auf Erreichbarkeit, korrek
 
 ## Rollenabhängigkeit
 
+Für die gemeinsame Prüfung der Inhaltsrechte auf Dev beschreibt die [Browserabnahme für Inhalte](./inhalte-browserabnahme.md) die Testkonten, Rollen und Agentenaufträge.
+
 Die Navigation ist nicht statisch. Sichtbarkeit und Erreichbarkeit einzelner Bereiche hängen von Authentifizierung, Rollen, effektiven Berechtigungen und Feature-Flags ab.
 
 Für Browser-Tests ist deshalb zwischen mindestens drei Nutzungsarten zu unterscheiden:

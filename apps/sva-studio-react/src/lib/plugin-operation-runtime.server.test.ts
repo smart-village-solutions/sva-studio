@@ -296,6 +296,7 @@ describe('plugin operation runtime registration', () => {
       'waste-management.sync-waste-types',
     ]);
     expect(registerStudioJobExecutionHandlersMock).toHaveBeenCalledWith([
+      expect.objectContaining({ jobTypeId: 'news.pushNotification' }),
       expect.objectContaining({ jobTypeId: 'studio.dsr-export' }),
       expect.objectContaining({ jobTypeId: 'media.content-save-recovery' }),
       expect.objectContaining({ jobTypeId: 'media.process-upload' }),

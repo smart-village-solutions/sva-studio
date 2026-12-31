@@ -69,6 +69,43 @@ describe('content mutation authorization', () => {
   });
 
   it.each([
+    ['org-a', 'org-a', undefined, true],
+    ['org-b', 'org-a', undefined, false],
+    [undefined, 'org-a', undefined, false],
+    ['org-a', undefined, 'other', false],
+    [undefined, undefined, 'actor-1', true],
+  ] as const)(
+    'checks current organization %s against source %s / %s for transfer',
+    async (activeOrganizationId, ownerOrganizationId, ownerUserId, allowed) => {
+      const actual =
+        await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
+      const response = await actual.authorizeContentAction(
+        { ...actor, actorAccountId: 'actor-1', activeOrganizationId },
+        'content.transferOwnership',
+        {
+          contentId: 'entry',
+          contentType: 'generic',
+          organizationId: 'org-a',
+          ownerOrganizationId,
+          ownerUserId,
+        },
+        {
+          permissions: [
+            {
+              action: 'content.transferOwnership',
+              resourceType: 'content',
+              accessScope: 'organization',
+            },
+            { action: 'content.read', resourceType: 'content', accessScope: 'all' },
+            { action: 'content.updateMetadata', resourceType: 'content', accessScope: 'all' },
+          ],
+        }
+      );
+      expect(response?.status ?? 200).toBe(allowed ? 200 : 403);
+    }
+  );
+
+  it.each([
     ['organization', 'org-own', null],
     ['organization', 'org-other', 403],
     ['all', 'org-other', null],
@@ -80,6 +117,7 @@ describe('content mutation authorization', () => {
       authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
       resolveContentAuthorizationPermissionsMock.mockResolvedValue({
         permissions: [
+          { action: 'content.read', resourceType: 'content', accessScope: 'all' },
           {
             action: 'content.publish',
             resourceType: 'content',
@@ -96,6 +134,29 @@ describe('content mutation authorization', () => {
       expect(response?.status ?? null).toBe(status);
     }
   );
+
+  it('rejects a status-only patch without a transition before any write', async () => {
+    await expect(
+      authorizeUpdateContentActions(actor, 'content-1', content(), { status: 'draft' })
+    ).resolves.toMatchObject({ status: 400 });
+  });
+
+  it.each([
+    ['draft', 'archived', 'content.archive'],
+    ['archived', 'draft', 'content.restore'],
+    ['draft', 'in_review', 'content.changeStatus'],
+    ['draft', 'published', 'content.publish'],
+  ] as const)('requires source Read for %s to %s', async (before, status, action) => {
+    const actual =
+      await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
+    authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
+    resolveContentAuthorizationPermissionsMock.mockResolvedValue({
+      permissions: [{ action, resourceType: 'content', accessScope: 'all' }],
+    });
+    await expect(
+      authorizeUpdateContentActions(actor, 'content-1', content(before), { status })
+    ).resolves.toMatchObject({ status: 403 });
+  });
 
   it('resolves update capabilities to primitive actions', () => {
     expect(resolveUpdateContentActions(content(), { title: 'Updated' })).toEqual([
@@ -153,10 +214,7 @@ describe('content mutation authorization', () => {
       organizationId: '11111111-1111-4111-8111-111111111111',
     });
     expect(resolveContentAuthorizationPermissionsMock).toHaveBeenCalledTimes(1);
-    expect(resolveContentAuthorizationPermissionsMock).toHaveBeenCalledWith(
-      actor,
-      '11111111-1111-4111-8111-111111111111'
-    );
+    expect(resolveContentAuthorizationPermissionsMock).toHaveBeenCalledWith(actor, undefined);
   });
 
   it('checks source and destination organization for reassignment', async () => {
@@ -177,11 +235,7 @@ describe('content mutation authorization', () => {
       organizationId: '22222222-2222-4222-8222-222222222222',
     });
     expect(authorizeContentActionMock).toHaveBeenCalledTimes(2);
-    expect(resolveContentAuthorizationPermissionsMock).toHaveBeenNthCalledWith(
-      1,
-      actor,
-      '11111111-1111-4111-8111-111111111111'
-    );
+    expect(resolveContentAuthorizationPermissionsMock).toHaveBeenNthCalledWith(1, actor, undefined);
     expect(resolveContentAuthorizationPermissionsMock).toHaveBeenNthCalledWith(
       2,
       actor,

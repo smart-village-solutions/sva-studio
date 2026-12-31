@@ -72,3 +72,19 @@ describe('studio content type helpers', () => {
     expect(resolveStudioContentEditPath(item({ id: 'news-7' }), studioContentTypes)).toBe('/admin/news/news-7');
   });
 });
+
+it('keeps read-only types out of the create menu even with another create permission', () => {
+  expect(
+    filterCreatableStudioContentTypes(
+      [
+        {
+          contentType: 'news.archive',
+          displayName: 'Archive',
+          requiredReadAction: 'news.read',
+          detailPath: '/archive/$id',
+        },
+      ],
+      ['news.create', 'news.read']
+    )
+  ).toEqual([]);
+});

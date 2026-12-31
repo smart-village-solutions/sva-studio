@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StudioContentHistory, type StudioContentHistoryLabels } from './studio-content-history.js';
@@ -20,6 +20,57 @@ const labels: StudioContentHistoryLabels = {
 afterEach(cleanup);
 
 describe('StudioContentHistory', () => {
+  it('handles horizontal arrow keys only while the history region can scroll', async () => {
+    render(
+      <StudioContentHistory
+        contentId="content-1"
+        contentType="generic"
+        labels={labels}
+        formatAction={(action) => action}
+        loadHistory={async () => [
+          {
+            id: '1',
+            action: 'updated',
+            actor: 'Ada',
+            changedFields: ['title'],
+            createdAt: '2026-01-01T10:00:00Z',
+          },
+        ]}
+      />
+    );
+    const region = await screen.findByRole('region', { name: labels.tableLabel });
+    const cell = screen.getByRole('cell', { name: 'Ada' });
+    let scrollPosition = 0;
+    // Happy DOM does not clamp scroll positions to the size of the content.
+    Object.defineProperty(region, 'scrollLeft', {
+      get: () => scrollPosition,
+      set: (position: number) => {
+        scrollPosition = Math.max(0, Math.min(60, position));
+      },
+    });
+
+    region.focus();
+    expect(document.activeElement).toBe(region);
+    expect(fireEvent.keyDown(region, { key: 'ArrowLeft' })).toBe(true);
+    expect(region.scrollLeft).toBe(0);
+    expect(fireEvent.keyDown(region, { key: 'ArrowRight' })).toBe(false);
+    expect(region.scrollLeft).toBeGreaterThan(0);
+    const position = region.scrollLeft;
+
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      expect(fireEvent.keyDown(region, { key: 'ArrowRight', [modifier]: true })).toBe(true);
+    }
+    expect(fireEvent.keyDown(region, { key: 'ArrowDown' })).toBe(true);
+    expect(fireEvent.keyDown(cell, { key: 'ArrowRight' })).toBe(true);
+    const prevented = createEvent.keyDown(region, { key: 'ArrowRight' });
+    prevented.preventDefault();
+    fireEvent(region, prevented);
+    expect(region.scrollLeft).toBe(position);
+
+    expect(fireEvent.keyDown(region, { key: 'ArrowLeft' })).toBe(false);
+    expect(region.scrollLeft).toBe(0);
+  });
+
   it('loads, sorts, and renders host-owned history with its coverage notice', async () => {
     const loadHistory = vi.fn().mockResolvedValue([
       {

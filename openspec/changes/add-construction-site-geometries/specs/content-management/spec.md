@@ -1,5 +1,17 @@
 ## ADDED Requirements
 
+### Requirement: Baustellendetails zeigen georeferenzierte Quellenangaben
+
+Das Studio MUST im Inhaltsreiter importierte Punkte, Linien und Polygone aus `payload.geometry` anhand ihrer GeoJSON-Struktur prüfen und hervorheben. Linien und Polygone können aus mehreren Teilen bestehen. Der Ausschnitt MUST die Quellengeometrie und gegebenenfalls eigene Zeichnungen umfassen. Der Inhaltsreiter MUST verfügbare Zeitfenster, Einschränkungen und geprüfte Quellenlinks zur Baustelle anzeigen.
+
+#### Scenario: Eine importierte Mehrfachlinie ist in der Karte sichtbar
+
+- **GIVEN** eine Baustelle eines beliebigen Mandanten hat gültige GeoJSON-Koordinaten unter `payload.geometry`
+- **WHEN** eine berechtigte Person ihren Inhaltsreiter öffnet
+- **THEN** zeigt die Karte den importierten Abschnitt in seinem Ausschnitt und stellt vorhandene Quellenangaben daneben dar
+- **AND** kennzeichnet die Legende die importierte Geometrie als reine Ansicht und benennt die im Studio gezeichneten Formen
+- **AND** das Speichern von redaktionellen Angaben behandelt die Quellengeometrie als Bestandsdaten
+
 ### Requirement: Baustellengeometrien im Studio bearbeiten
 
 Das Studio SHALL beim Erstellen und Bearbeiten einer Baustelle zusätzlich zu vorhandenen Standortpunkten mehrere Strecken als LineStrings und gesperrte Flächen als Polygone erfassen, auswählen, ändern und löschen können. Geometrien SHALL im gemeinsamen Formular-Draft geführt und ausschließlich durch den bestehenden Speichervorgang persistiert werden. Unfertige Formen SHALL vor Speichern abgeschlossen oder ausdrücklich verworfen werden.

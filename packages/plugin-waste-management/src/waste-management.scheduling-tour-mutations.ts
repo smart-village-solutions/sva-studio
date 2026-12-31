@@ -94,7 +94,7 @@ export const createWasteSchedulingTourMutationHandlers = ({
     try {
       await deleteWasteManagementTourDateShift(state.tourShiftForm.id);
       await loadOverview(true);
-      state.setLastOutcome('update-success');
+      state.setLastOutcome('restore-success');
       state.setMessage({
         kind: 'success',
         text: pt('scheduling.tour.messages.cancellationRestored'),

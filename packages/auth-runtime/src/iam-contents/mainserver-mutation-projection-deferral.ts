@@ -3,6 +3,7 @@ import { withInstanceScopedDb } from '../iam-account-management/shared.js';
 export const deferMainserverMutationProjection = async (input: {
   readonly instanceId: string;
   readonly operationExternalId: string;
+  readonly pending?: true;
 }): Promise<boolean> => {
   const operationExternalId = input.operationExternalId.trim();
   if (!operationExternalId) throw new Error('mainserver_operation_external_id_required');
@@ -24,7 +25,7 @@ WITH deferred_update AS (
     ),
     last_error_code = COALESCE(
       last_error_code,
-      'mainserver_projection_credential_cooldown'
+      $3
     ),
     completed_at = NULL,
     updated_at = NOW()
@@ -49,7 +50,13 @@ SELECT
       AND NOT (completed_steps ? 'projection_history_reconciled')
   ) AS deferred;
       `,
-      [input.instanceId, operationExternalId]
+      [
+        input.instanceId,
+        operationExternalId,
+        input.pending
+          ? 'mainserver_projection_follow_up_pending'
+          : 'mainserver_projection_credential_cooldown',
+      ]
     );
     return result.rows[0]?.deferred === true;
   });

@@ -32,14 +32,28 @@ export type StudioNoticeProps = Readonly<{
   actions?: React.ReactNode;
   role?: 'alert' | 'status';
   className?: string;
+  /** Focuses a newly mounted result when it replaces the submitted form. */
+  focusOnMount?: boolean;
 }>;
 
+const focusNotice = (node: HTMLDivElement | null) => node?.focus();
+
 /** A notice with icon, title, description and optional actions inside the box. */
-export function StudioNotice({ tone, title, children, actions, role, className }: StudioNoticeProps) {
+export function StudioNotice({
+  tone,
+  title,
+  children,
+  actions,
+  role,
+  className,
+  focusOnMount,
+}: StudioNoticeProps) {
   const Icon = toneIcons[tone];
   return (
     <div
       role={role}
+      tabIndex={focusOnMount ? -1 : undefined}
+      ref={focusOnMount ? focusNotice : undefined}
       className={cn('flex w-full gap-3 rounded-lg border p-4 text-sm', toneClasses[tone], className)}
     >
       <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

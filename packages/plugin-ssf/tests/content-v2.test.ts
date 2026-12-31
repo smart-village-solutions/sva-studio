@@ -142,6 +142,28 @@ describe('SSF V2 content resolution', () => {
 });
 
 describe('page-owned sparse overrides', () => {
+  it('saves and resets end-dialog copy independently for staff and guest languages', () => {
+    const base = effectiveSsfRuntimeFieldsV2(template(), null);
+    base.staff.endConfirmation = 'Default staff wording';
+    const draft = structuredClone(base);
+    draft.staff.endConfirmation = 'Office wording';
+    const english = draft.guestLanguages.find((entry) => entry.locale === 'en');
+    if (!english) throw new Error('The runtime fixture must include English');
+    english.guest.endFeedbackInvitation = 'Tell us how it went if you wish.';
+
+    const saved = projectSsfTenantPageOverrides('appearance', base, null, base, draft);
+    const effective = effectiveSsfRuntimeFieldsV2(base, saved);
+    expect(effective.staff.endConfirmation).toBe('Office wording');
+    expect(effective.guestLanguages.find((entry) => entry.locale === 'en')?.guest.endFeedbackInvitation)
+      .toBe('Tell us how it went if you wish.');
+    expect(effective.guestLanguages.filter((entry) => entry.locale !== 'en'))
+      .toEqual(base.guestLanguages.filter((entry) => entry.locale !== 'en'));
+
+    const reset = projectSsfTenantPageOverrides('appearance', base, saved, effective, base);
+    expect(reset).toEqual({});
+    expect(effectiveSsfRuntimeFieldsV2(base, reset).staff.endConfirmation).toBe('Default staff wording');
+  });
+
   it('preserves explicit equal overrides and other guest fields when saving feedback', () => {
     const base = effectiveSsfRuntimeFieldsV2(template(), null);
     const raw = {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -117,7 +117,7 @@ describe('LegalTextsPage', () => {
     );
 
     expect(screen.queryByText('Datenschutzhinweise')).toBeNull();
-    expect(screen.getByText('Nutzungsbedingungen')).toBeTruthy();
+    expect(within(screen.getByRole('table')).getByText('Nutzungsbedingungen')).toBeTruthy();
 
     fireEvent.change(
       screen.getByPlaceholderText('Nach UUID, Name, Version, Sprache oder Inhalt suchen'),
@@ -130,7 +130,7 @@ describe('LegalTextsPage', () => {
     });
 
     expect(screen.queryByText('Datenschutzhinweise')).toBeNull();
-    expect(screen.getByText('Nutzungsbedingungen')).toBeTruthy();
+    expect(within(screen.getByRole('table')).getByText('Nutzungsbedingungen')).toBeTruthy();
   });
 
   it('shows retryable API errors', () => {

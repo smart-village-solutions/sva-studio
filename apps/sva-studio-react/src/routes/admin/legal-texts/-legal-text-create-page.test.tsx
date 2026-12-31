@@ -10,13 +10,23 @@ const navigateMock = vi.fn().mockResolvedValue(undefined);
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
+    params,
+    search,
     children,
     ...props
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props}>
-      {children}
-    </a>
-  ),
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key) => params?.[key] ?? '');
+    const query = search ? `?${new URLSearchParams(search)}` : '';
+    return (
+      <a href={path + query} {...props}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => navigateMock,
 }));
 
@@ -58,7 +68,7 @@ describe('LegalTextCreatePage', () => {
     navigateMock.mockClear();
   });
 
-  it('creates a legal text and navigates to the created version', async () => {
+  it('creates a legal text and links to the created version without redirecting', async () => {
     const apiState = createState();
     const createLegalText = vi.fn().mockResolvedValue({
       id: 'legal-1',
@@ -140,14 +150,13 @@ describe('LegalTextCreatePage', () => {
         ],
       });
     });
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/admin/legal-texts/$legalTextVersionId',
-      params: { legalTextVersionId: 'legal-1' },
-      state: expect.any(Function),
-    });
+    expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+      '/admin/legal-texts/legal-1'
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  it('navigates using the created legal text response even when the local list is still stale', async () => {
+  it('links using the created legal text response even when the local list is still stale', async () => {
     const createLegalText = vi.fn().mockResolvedValue({ id: 'legal-2' });
     useLegalTextsMock.mockReturnValue(createState({ createLegalText }));
 
@@ -164,11 +173,10 @@ describe('LegalTextCreatePage', () => {
     await waitFor(() => {
       expect(createLegalText).toHaveBeenCalled();
     });
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/admin/legal-texts/$legalTextVersionId',
-      params: { legalTextVersionId: 'legal-2' },
-      state: expect.any(Function),
-    });
+    expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+      '/admin/legal-texts/legal-2'
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('renders mutation errors', () => {

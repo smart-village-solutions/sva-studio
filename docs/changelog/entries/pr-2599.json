@@ -1,0 +1,10 @@
+{
+  "prNumber": 2599,
+  "body": "Die Fraktionsprüfung zeigt fehlende Tourzuordnungen und zeitliche Lücken in der sortierbaren Abholpunkt-Tabelle. Sie können pro Abholpunkt eine eigene Tour auswählen und die Zuordnungen gemeinsam speichern.",
+  "plugins": {
+    "waste-management": {
+      "version": "0.0.9",
+      "body": "Die Fraktionsprüfung zeigt zugewiesene Touren und verfügbare Touren mit Name und Gültigkeitszeitraum. Nach dem Speichern der Zuordnungen wird die Prüfung mit denselben Kriterien aktualisiert."
+    }
+  }
+}

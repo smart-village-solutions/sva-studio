@@ -84,7 +84,7 @@ export const createDefaultLocationFormValue = () => ({
 export const createDefaultGenericItemsDetailFormValues = (): GenericItemsDetailFormValues => ({
   title: '',
   genericType: '',
-  visible: true,
+  visible: false,
   author: '',
   keywords: '',
   externalId: '',

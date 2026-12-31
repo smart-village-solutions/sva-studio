@@ -27,7 +27,7 @@ export const CatalogEditor = ({ sourceOnly = true, ...props }: CatalogEditorProp
       <h2 id="catalog-editor-heading" className="text-xl font-semibold">
         {state.pt('editor')}
       </h2>
-      <CatalogLocale model={model} />
+      {state.locales.length > 1 && <CatalogLocale model={model} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
         <CatalogKeys model={model} />
         <CatalogField model={model} />

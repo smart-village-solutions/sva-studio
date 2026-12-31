@@ -11,6 +11,7 @@ import {
   emitMediaAuditEvent,
   mapMediaAuthorizationFailure as mapAuthorizationFailure,
   resolveMediaStoragePort,
+  resolveMediaVariantStorageKey,
   withMediaStorageGuard,
   type MediaHttpHandlerDeps,
 } from './http-support.js';
@@ -268,10 +269,15 @@ export const getMediaDelivery = async (
         );
       }
 
+      const selection = new URL(request.url).searchParams.getAll('variant');
+      const storageKey = selection.length
+        ? await resolveMediaVariantStorageKey(deps, storagePort, instanceId, asset.id, selection)
+        : asset.storageKey;
+      if (storageKey instanceof Response) return storageKey;
       const delivery = await storagePort.resolveDelivery({
         instanceId,
         assetId,
-        storageKey: asset.storageKey,
+        storageKey,
         visibility,
       });
 

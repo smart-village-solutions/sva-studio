@@ -2,6 +2,7 @@ import {
   createStandardContentPluginContribution,
   createStandardContentPluginDefinition,
   definePluginModuleIamContract,
+  iamJobListTemporalStates,
 } from '@sva/plugin-sdk';
 import { jobsMainserverGenericItemOwnership } from './generic-item-ownership.js';
 import { pluginJobsTranslations } from './plugin.translations.js';
@@ -17,10 +18,11 @@ const base = createStandardContentPluginContribution({
   editorBindingKey: 'jobsEditor',
   hostContentList: {
     usePluginListView: true,
+    dataSource: 'host-projection',
     searchParams: [
       { param: 'employmentType' },
-      { param: 'visible' },
-      { param: 'temporal' },
+      { param: 'visible', values: ['true', 'false'] },
+      { param: 'temporal', values: iamJobListTemporalStates },
       { param: 'principal', values: ['user', 'organization'] },
     ],
   },

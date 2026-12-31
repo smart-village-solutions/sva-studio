@@ -1039,3 +1039,43 @@ describe('news.detail-form', () => {
     });
   });
 });
+
+describe('Push-Zeitpunkt', () => {
+  const values: NewsDetailFormValues = {
+    ...createDefaultNewsDetailFormValues(),
+    title: 'Neujahr',
+    publicationMode: 'scheduled',
+    scheduledPublicationAt: '2098-12-31T23:00:00Z',
+    pushNotificationEnabled: true,
+    pushTiming: 'custom',
+  };
+  it('übergibt einen individuellen Termin in Berliner Zeit ohne sofortigen Versand', () => {
+    const input = { ...values, pushLocalTime: '2099-01-01T00:01' };
+    expect(newsDetailFormSchema.safeParse(input).success).toBe(true);
+    expect(mapNewsDetailFormValuesToMutation(input, 'create')).toMatchObject({
+      pushSchedule: '2098-12-31T23:01:00.000Z',
+      pushNotification: false,
+    });
+  });
+  it.each(['', '2099-01-01T00:00', '2098-12-31T23:59', '2020-01-01T00:00'])(
+    'verwirft %s',
+    (pushLocalTime) => {
+      const result = newsDetailFormSchema.safeParse({ ...values, pushLocalTime });
+      expect(result.error?.issues.some((issue) => issue.path[0] === 'pushLocalTime')).toBe(true);
+    }
+  );
+  it('trennt Veröffentlichung, explizite Stornierung und unveränderte Planung', () => {
+    expect(
+      mapNewsDetailFormValuesToMutation({ ...values, pushTiming: 'publication' }, 'create')
+    ).toMatchObject({ pushSchedule: 'publication', pushNotification: false });
+    expect(
+      mapNewsDetailFormValuesToMutation(
+        { ...values, pushTiming: 'cancel', pushNotificationEnabled: false },
+        'edit'
+      )
+    ).toMatchObject({ pushSchedule: null });
+    expect(
+      mapNewsDetailFormValuesToMutation({ ...values, pushNotificationEnabled: false }, 'edit')
+    ).not.toHaveProperty('pushSchedule');
+  });
+});

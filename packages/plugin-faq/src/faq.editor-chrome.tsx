@@ -19,7 +19,9 @@ export const FaqEditorActions = ({
 }>) => (
   <div className="flex flex-wrap gap-2">
     <Button asChild variant="secondary">
-      <Link to="/admin/content">{pt('actions.back')}</Link>
+      <Link to="/admin/content" search={{ type: 'faq.faq' }}>
+        {pt('actions.back')}
+      </Link>
     </Button>
     {mode === 'edit' && canDelete ? (
       <Button type="button" variant="destructive" disabled={disabled} onClick={onDelete}>

@@ -12,6 +12,7 @@ import { withMainserverContextBinding } from './content-route-context.js';
 import { readTransferOperation } from './content-ownership-transfer-reconciliation.js';
 import {
   canReadOwnershipRecord,
+  canTransferOwnershipRecord,
   loadOwnershipItem,
   matchContentOwnershipRoute,
   readTransferOperationId,
@@ -28,10 +29,7 @@ import {
 import { ownershipRouteFailureResponse } from './content-ownership-route-failure.js';
 import { SvaMainserverError } from './errors.js';
 import { resolveOwnershipSourceEnrichment } from './content-ownership-transfer-source.js';
-import {
-  resolveMainserverResourceAccess,
-  type MainserverMutationActor,
-} from './mutation-principal.js';
+import { type MainserverMutationActor } from './mutation-principal.js';
 import { projectSourceReferenceInput } from './projects-route-transport.js';
 import { getSvaMainserverSurvey } from './service.js';
 import {
@@ -126,17 +124,12 @@ const handleAuthorizedTargets = async (
     dataProviderId,
     operation: route.operation,
   });
-  const access = await resolveMainserverResourceAccess({
+  const canTransfer = await canTransferOwnershipRecord(
+    route,
     actor,
-    actions: ['content.transferOwnership'],
-    contentType: route.contentType,
-    contentId: route.contentId,
-    item: current,
-    forceExactScopeActions: ['content.transferOwnership'],
-    ...(sourceEnrichment.status === 'resolved'
-      ? {}
-      : { requireAllScopeActions: ['content.transferOwnership'] }),
-  });
+    current,
+    sourceEnrichment.status === 'resolved'
+  );
   const resolvedSource =
     sourceEnrichment.status === 'resolved' ? sourceEnrichment.source : undefined;
   const source = {
@@ -148,7 +141,7 @@ const handleAuthorizedTargets = async (
   };
   if (route.operation === 'authorization') {
     return json({
-      data: { canTransfer: access['content.transferOwnership'] === true },
+      data: { canTransfer },
       currentOwner: {
         ...(source.principal ? { principal: source.principal } : {}),
         principalResolution: source.principalResolution,
@@ -156,7 +149,7 @@ const handleAuthorizedTargets = async (
       },
     });
   }
-  if (access['content.transferOwnership'] !== true) {
+  if (!canTransfer) {
     return errorJson(403, 'content_transfer_permission_missing', 'Die Transferberechtigung fehlt.');
   }
   return handleTargets(request, route, actor, source);

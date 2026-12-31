@@ -1,9 +1,5 @@
 import type { IamCreateUserResult } from '@sva/core';
 import { loadServerAccountInvitationTemplate } from '@sva/data-repositories/server';
-import {
-  filterTenantTechnicalKeycloakRoleNames,
-  resolveTenantTechnicalKeycloakRoleNames,
-} from '@sva/iam-admin';
 import { logger, trackKeycloakCall, withInstanceScopedDb } from './shared.js';
 import { ensureManagedRealmRolesExist } from './shared-managed-role-sync.js';
 import type { IdentityProviderResolution } from './shared-runtime.js';
@@ -73,9 +69,13 @@ const syncUserRolesIfNeeded = async (input: {
   actor: CreateUserActorInfo;
   identityProvider: IdentityProviderResolution;
   keycloakSubject: string;
-  roleNames: readonly string[];
+  roles: Awaited<ReturnType<typeof prepareCreatedUserAssignments>>['effectiveRoles'];
 }) => {
-  const technicalRoleNames = filterTenantTechnicalKeycloakRoleNames(input.roleNames);
+  const { filterTenantTechnicalKeycloakRoleNames, resolveTenantTechnicalKeycloakRoleNames } =
+    await import('@sva/iam-admin');
+  const technicalRoleNames = filterTenantTechnicalKeycloakRoleNames(
+    resolveTenantTechnicalKeycloakRoleNames(input.roles)
+  );
   if (technicalRoleNames.length === 0) {
     return;
   }
@@ -200,13 +200,26 @@ const deleteCreatedExternalUser = async (input: {
 const createCoreAccountWithoutPluginClaims: AccountCreateContribution = async ({ execute }) =>
   execute({ readClaims: async () => ({ attributes: {} }) });
 
-const resolveCreateUserPayload = async (payload: CreateUserPayload) => ({
-  ...payload,
-  invitationPurpose:
-    payload.invitationPurpose ??
-    (await loadServerAccountInvitationTemplate()).defaultPurpose ??
-    'studio',
-});
+const resolveCreateUserPayload = async (payload: CreateUserPayload): Promise<CreateUserPayload> => {
+  if (payload.confirmedExternalOwner) {
+    return {
+      ...payload,
+      status: 'inactive',
+      sendPasswordSetupEmail: false,
+      roleIds: [],
+      groupIds: [],
+      isTechnicalAccount: false,
+      invitationPurpose: 'studio',
+    };
+  }
+  return {
+    ...payload,
+    invitationPurpose:
+      payload.invitationPurpose ??
+      (await loadServerAccountInvitationTemplate()).defaultPurpose ??
+      'studio',
+  };
+};
 
 export const executeCreateUser = async (input: {
   actor: CreateUserActorInfo;
@@ -249,12 +262,14 @@ export const executeCreateUser = async (input: {
         const externalId = createdIdentityUser.externalId;
         createdExternalId = externalId;
 
-        await syncUserRolesIfNeeded({
-          actor,
-          identityProvider,
-          keycloakSubject: externalId,
-          roleNames: resolveTenantTechnicalKeycloakRoleNames(assignments.effectiveRoles),
-        });
+        if (!payload.confirmedExternalOwner) {
+          await syncUserRolesIfNeeded({
+            actor,
+            identityProvider,
+            keycloakSubject: externalId,
+            roles: assignments.effectiveRoles,
+          });
+        }
 
         const result = await withInstanceScopedDb(actor.instanceId, (client) =>
           persistCreatedUser(client, {
@@ -266,6 +281,9 @@ export const executeCreateUser = async (input: {
           })
         );
 
+        if (payload.confirmedExternalOwner) {
+          return buildCreateUserResult(result.responseData, { status: 'not_requested' });
+        }
         const responseData = await resolveCreateUserResponseData({
           actor,
           actorSubject,
@@ -273,29 +291,15 @@ export const executeCreateUser = async (input: {
           payload,
           responseData: result.responseData,
         });
-
-        return finalizeCreateUserResult({
-          actor,
-          identityProvider,
-          payload,
-          responseData,
-        });
+        return finalizeCreateUserResult({ actor, identityProvider, payload, responseData });
       },
     });
   } catch (error) {
-    logCreateUserFailure({
-      actor,
-      email: payload.email,
-      error,
-    });
+    logCreateUserFailure({ actor, email: payload.email, error });
 
     if (createdExternalId) {
       try {
-        await deleteCreatedExternalUser({
-          actor,
-          identityProvider,
-          createdExternalId,
-        });
+        await deleteCreatedExternalUser({ actor, identityProvider, createdExternalId });
       } catch (compensationError) {
         logCreateUserCompensationFailure({
           actor,

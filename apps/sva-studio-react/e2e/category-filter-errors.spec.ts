@@ -3,6 +3,7 @@ import {
   gotoHomeAsAuthenticatedUser,
   mockSharedShellRequests,
   navigateClientSide,
+  projectedListItem,
 } from './news-plugin.fixtures';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -59,29 +60,13 @@ for (const { resource, contentType, dataType, filterLabel, errorText } of [
       return route.fulfill({ status: 503, json: { error: 'unavailable' } });
     });
     const listQueries: string[] = [];
-    await page.route(`**/api/v1/mainserver/${resource}?**`, (route) => {
-      listQueries.push(new URL(route.request().url()).search);
+    await page.route('**/api/v1/iam/contents?**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('type') !== contentType) return route.fallback();
+      listQueries.push(url.search);
       return route.fulfill({
         json: {
-          data: [
-            {
-              id: '42',
-              genericType: resource === 'jobs' ? 'Job' : 'ConstructionSite',
-              title: 'Brückenbau',
-              visible: true,
-              input: {
-                direction: '',
-                cause: '',
-                restrictions: [],
-                dates: [],
-                locations: [],
-                companies: [],
-                employmentType: 'full_time',
-                publicationDate: '2026-11-01',
-              },
-              updatedAt: '2026-11-01T12:00:00Z',
-            },
-          ],
+          data: [projectedListItem(contentType, 'Brückenbau')],
           pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 1 },
         },
       });
@@ -99,7 +84,7 @@ for (const { resource, contentType, dataType, filterLabel, errorText } of [
     await page.getByLabel('Titel suchen').fill('Brücke');
     await expect
       .poll(() =>
-        listQueries.some((query) => new URLSearchParams(query).get('search') === 'Brücke')
+        listQueries.some((query) => new URLSearchParams(query).get('q') === 'Brücke')
       )
       .toBe(true);
     await expect(page.getByRole('row', { name: /Brückenbau/ })).toBeVisible();

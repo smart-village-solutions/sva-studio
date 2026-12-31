@@ -97,7 +97,8 @@ export const loadBatchOwnershipTargets = async (
   throw new MainserverApiError('content_transfer_permission_missing');
 };
 
-export type TransferStatus = 'queued' | 'succeeded' | 'reconciling' | 'rejected';
+export type TransferStatus =
+  'queued' | 'succeeded' | 'reconciling' | 'rejected' | 'identityConflict';
 export type TransferOperation = Readonly<{
   item: TransferSelectionItem;
   operationId: string;
@@ -115,13 +116,13 @@ export const readTransferStatus = async (
 ): Promise<TransferStatus> => {
   try {
     const { data } = await requestMainserverJson<{
-      data: { providerOutcome: string; reconciliationStatus: string };
+      data: { providerOutcome: string; reconciliationStatus: string; reason?: string };
     }>({
       url: `${path}/operations/${encodeURIComponent(operation.operationId)}`,
       init: { headers: createMainserverReadHeaders(operation.item.principal), signal },
     });
     if (data.providerOutcome === 'failed' && data.reconciliationStatus === 'complete')
-      return 'rejected';
+      return data.reason === 'content_transfer_identity_conflict' ? 'identityConflict' : 'rejected';
     if (data.providerOutcome === 'succeeded' && data.reconciliationStatus === 'complete')
       return 'succeeded';
   } catch (error) {
@@ -152,6 +153,8 @@ export const executeTransferOperation = async (
       },
     });
   } catch (error) {
+    if (error instanceof MainserverApiError && error.code === 'content_transfer_identity_conflict')
+      return 'identityConflict';
     if (readMainserverMutationFailureOutcome(error) === 'not_applied') return 'rejected';
     if (
       error instanceof MainserverApiError &&

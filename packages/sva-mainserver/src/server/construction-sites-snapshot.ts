@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { constructionSiteGeometrySchema } from './construction-sites-geometry.js';
+import { readConstructionSiteSource } from './construction-sites-source.js';
 import { sanitizeRichTextHtml } from '@sva/core/rich-text-html';
 import type {
   ConstructionSiteInput,
@@ -175,9 +176,11 @@ export function constructionSiteRead(value: RawRecord): ConstructionSiteRecord {
     dateStart: string(date.dateStart),
     dateEnd: string(date.dateEnd),
   }));
+  const sourcePreview = readConstructionSiteSource(value, payload);
   return {
     ...identity,
     contentFingerprint: constructionSiteFingerprint(value),
+    ...(sourcePreview ? { sourcePreview } : {}),
     writeBlockedReason,
     input: {
       ...(geometry.success ? { geometry: geometry.data } : {}),

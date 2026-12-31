@@ -64,12 +64,12 @@ const optionMatchesSearch = (option: SearchableMultiSelectOption, searchValue: s
   );
 };
 
-const useSelectionState = (
-  options: readonly SearchableMultiSelectOption[],
-  selectedOptions: readonly SearchableMultiSelectOption[] | undefined,
-  value: readonly string[],
-  onValueChange: (value: string[]) => void
-) => {
+const useSelectionState = ({
+  options,
+  selectedOptions,
+  value,
+  onValueChange,
+}: SearchableMultiSelectProps) => {
   const normalizedOptions = React.useMemo(() => normalizeOptions(options), [options]);
   const normalizedValue = React.useMemo(() => normalizeValues(value), [value]);
   const selectedValues = React.useMemo(() => new Set(normalizedValue), [normalizedValue]);
@@ -146,12 +146,7 @@ const useOpenState = (
 export function SearchableMultiSelect(props: SearchableMultiSelectProps) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
-  const selection = useSelectionState(
-    props.options,
-    props.selectedOptions,
-    props.value,
-    props.onValueChange
-  );
+  const selection = useSelectionState(props);
   const dropdown = useOpenState(rootRef, triggerRef, props);
   const externalSearch = props.searchValue !== undefined;
   const filteredOptions = externalSearch

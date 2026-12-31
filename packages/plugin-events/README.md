@@ -121,3 +121,13 @@ Verfügbare Targets:
 - `packages/plugin-events/project.json`: Nx-Projektdefinition und ausführbare Targets
 - `packages/plugin-events/tests/`: ausführbare Spezifikation des erwarteten Plugin-Verhaltens
 - `packages/plugin-events/dist/`: Build-Artefakte zur Kontrolle der veröffentlichten Paketoberfläche
+
+## Terminserien und Vorlagen
+
+Für eine Wiederholung einen Zeitraum mit Start- und Enddatum eingeben, dann Muster und Intervall wählen. Wochen verwenden Montag als ersten Tag. Unter „Ausnahmen“ lassen sich einzelne Vorkommen ausschließen und wieder freigeben. Änderungen am Muster können bisherige Ausnahmen ungültig machen. Diese vor dem Speichern entfernen. Die synchrone Berechnung erlaubt einen Abstand von höchstens 3660 Tagen zwischen Start und Ende.
+
+Im Adressbereich nach einem POI suchen und den Treffer auswählen. Die erste Adresse einschließlich Koordinaten wird in die erste Veranstaltungsadresse kopiert. „Manueller Ort“ löst die Verknüpfung und lässt die Ortsdaten bearbeitbar. Spätere Änderungen am POI werden nicht automatisch übernommen.
+
+„Terminvorlagen“ speichert Formularwerte und bereits hochgeladene Medien als Referenzen. In der Neuanlage eine Vorlage auswählen, übernehmen, bearbeiten und entweder als Veranstaltung speichern oder die gewählte Vorlage mit den Formularwerten aktualisieren. Für die Kopie bleiben Uhrzeiten erhalten. Datum, Serienmuster, Sichtbarkeit, Push und externe Kennung werden nicht übernommen.
+
+Voraussetzungen sind Studio-Migration 0130 und der SaaS-Mainserver mit [MR !1173](https://gitlab.tpwd.de/ikusei/smart-village-app-mainserver/-/merge_requests/1173) einschließlich Migration. Den Mainserver zuerst bereitstellen, da ältere GraphQL-Schemata die neuen Felder ablehnen.

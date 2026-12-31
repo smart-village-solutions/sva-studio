@@ -83,7 +83,7 @@ const mapAddressPlaceToFormValue = (address?: EventAddress) => ({
   city: address?.city ?? '',
 });
 
-const mapAddressToFormValue = (address?: EventAddress): EventAddressFormValue => ({
+export const mapAddressToFormValue = (address?: EventAddress): EventAddressFormValue => ({
   ...mapAddressTextToFormValue(address),
   ...mapAddressPlaceToFormValue(address),
   geoLocation: mapGeoLocationToFormValue(address?.geoLocation),
@@ -142,7 +142,8 @@ const mapEventBasisToFormValue = (item: EventContentItem): EventsDetailFormValue
     item.categories?.map((category) => category.name.trim()).filter((name) => name.length > 0) ??
     (item.categoryName ? [item.categoryName] : []),
   pointOfInterestId: item.pointOfInterestId ?? '',
-  repeat: item.repeat ?? false,
+  repeat: item.recurring || (item.repeat ?? false),
+  ...(item.recurringExceptions ? { recurringExceptions: item.recurringExceptions } : {}),
   recurring: mapScalarToFormString(item.recurring),
   recurringType: mapScalarToFormString(item.recurringType),
   recurringInterval: mapScalarToFormString(item.recurringInterval),

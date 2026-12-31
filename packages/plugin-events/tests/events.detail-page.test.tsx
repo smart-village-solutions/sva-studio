@@ -492,6 +492,20 @@ describe('EventsDetailPage', () => {
     expect(vi.mocked(listPoiForEventSelection)).not.toHaveBeenCalled();
   });
 
+  it('searches and links a POI and copies its address', async () => {
+    vi.mocked(listPoiForEventSelection).mockResolvedValue([
+      { id: '42', name: 'Burg', addresses: [{ street: 'Burgweg' }] },
+    ]);
+    render(<EventsDetailPage mode="create" />);
+    fireEvent.change(await screen.findByLabelText('POI suchen'), { target: { value: 'burg' } });
+    await screen.findByRole('option', { name: 'Burg' });
+    const select = screen.getByLabelText('Zugehöriger POI');
+    fireEvent.change(select, { target: { value: '42' } });
+    expect(await screen.findByDisplayValue('Burgweg')).toBeTruthy();
+    fireEvent.change(select, { target: { value: '' } });
+    expect(screen.getByDisplayValue('Burgweg')).toBeTruthy();
+  });
+
   it('maps recurring type to the fixed event options', async () => {
     render(<EventsDetailPage mode="create" />);
 
@@ -512,6 +526,8 @@ describe('EventsDetailPage', () => {
       render(<EventsDetailPage mode="create" />);
       fireEvent.change(await screen.findByLabelText('Titel'), { target: { value: 'Termin' } });
       fireEvent.click(screen.getByLabelText('Wiederholung'));
+      fireEvent.change(screen.getByLabelText('Startdatum'), { target: { value: '06.01.2027' } });
+      fireEvent.change(screen.getByLabelText('Enddatum'), { target: { value: '03.02.2027' } });
       const input = document.getElementById('event-recurring-interval') as HTMLInputElement;
       fireEvent.change(input, { target: { value: invalidInterval } });
       const form = input.closest('form')!;
@@ -524,7 +540,7 @@ describe('EventsDetailPage', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /Speichern|anlegen/ })[0]!);
       await waitFor(() => expect(createEvent).toHaveBeenCalled());
       expect(vi.mocked(createEvent).mock.calls[0]?.[0]).toEqual(
-        expect.objectContaining({ recurringInterval: '2' })
+        expect.objectContaining({ recurring: 'true', recurringInterval: '2' })
       );
     }
   );

@@ -9,6 +9,7 @@ import {
   StudioField,
 } from '@sva/studio-ui-react';
 
+import { seriesDays, formatDateOnlyForEditor } from './events.date-only.js';
 import { normalizeWeekdayOffsets } from './events.detail-form-input-serializers.js';
 import type { EventsDetailFormValues } from './events.detail-form.js';
 import type { EventCategoryOption, EventContentItem } from './events.types.js';
@@ -16,6 +17,43 @@ import { StudioDetailCard } from '@sva/studio-ui-react';
 
 const formatMetaDate = (value?: string) =>
   value ? (formatDateTimeInEditorTimeZone(value) ?? value) : '--.--.-- --:--';
+
+function EventExceptions({ pt }: { pt: (key: string) => string }) {
+  const { control, setValue } = useFormContext<EventsDetailFormValues>();
+  const basis = useWatch({ control, name: 'basis' });
+  const dates = useWatch({ control, name: 'content.dates' });
+  const days = seriesDays(
+    dates?.[0]?.dateStart ?? '',
+    dates?.[0]?.dateEnd ?? '',
+    basis.recurringType,
+    basis.recurringInterval,
+    basis.recurringWeekdays
+  );
+  const excluded = basis.recurringExceptions ?? [];
+  return (
+    <StudioField id="event-exceptions" label={pt('fields.exceptions')}>
+      <SearchableMultiSelect
+        id="event-exceptions"
+        options={days.map((day) => ({ value: day, label: formatDateOnlyForEditor(day) ?? day }))}
+        emptyText={pt('fields.noDates')}
+        helpText={pt('fields.exceptionHint')}
+        placeholder={pt('fields.selectDates')}
+        searchLabel={pt('fields.selectDates')}
+        unavailableText={pt('fields.noDates')}
+        loadingText={pt('fields.selectDates')}
+        removeLabel={(name) => pt('actions.removeException').replace('{{name}}', name)}
+        value={[...excluded]}
+        onValueChange={(value) => {
+          setValue('basis.recurring', 'true', { shouldDirty: true });
+          setValue('basis.recurringExceptions', value, { shouldDirty: true });
+        }}
+      />
+      {(dates?.length !== 1 || !days.length || excluded.some((day) => !days.includes(day))) && (
+        <p role="status">{pt('fields.seriesInvalid')}</p>
+      )}
+    </StudioField>
+  );
+}
 
 export function EventsDetailBasisTab({
   availableCategories,
@@ -156,7 +194,12 @@ export function EventsDetailBasisTab({
               onChange={(event) => {
                 const nextRepeat = event.target.checked;
                 setValue('basis.repeat', nextRepeat, { shouldDirty: true });
-                if (!nextRepeat) {
+                setValue('basis.recurring', String(nextRepeat), { shouldDirty: true });
+                if (nextRepeat) {
+                  setValue('basis.recurringType', '0', { shouldDirty: true });
+                  setValue('basis.recurringInterval', '1', { shouldDirty: true });
+                } else {
+                  setValue('basis.recurringExceptions', [], { shouldDirty: true });
                   setValue('basis.recurringType', '', { shouldDirty: true });
                   setValue('basis.recurringInterval', '', { shouldDirty: true });
                   setValue('basis.recurringWeekdays', [], { shouldDirty: true });
@@ -171,6 +214,7 @@ export function EventsDetailBasisTab({
                   id="event-recurring-type"
                   value={recurringType}
                   onChange={(event) => {
+                    setValue('basis.recurring', 'true', { shouldDirty: true });
                     const nextRecurringType = event.target.value;
                     setValue('basis.recurringType', nextRecurringType, { shouldDirty: true });
                     if (nextRecurringType !== '1') {
@@ -193,9 +237,11 @@ export function EventsDetailBasisTab({
                   step="1"
                   inputMode="numeric"
                   value={recurringInterval}
-                  onChange={(event) =>
-                    setValue('basis.recurringInterval', event.target.value, { shouldDirty: true })
-                  }
+                  max="3660"
+                  onChange={(event) => {
+                    setValue('basis.recurring', 'true', { shouldDirty: true });
+                    setValue('basis.recurringInterval', event.target.value, { shouldDirty: true });
+                  }}
                 />
               </StudioField>
               {recurringType === '1' ? (
@@ -211,6 +257,7 @@ export function EventsDetailBasisTab({
                         aria-label={option.label}
                         className="min-w-11 rounded-full px-3"
                         onClick={() => {
+                          setValue('basis.recurring', 'true', { shouldDirty: true });
                           const nextWeekdays = normalizeWeekdayOffsets(
                             recurringWeekdays.includes(option.value)
                               ? recurringWeekdays.filter((entry) => entry !== option.value)
@@ -225,6 +272,7 @@ export function EventsDetailBasisTab({
                   </div>
                 </StudioField>
               ) : null}
+              <EventExceptions pt={pt} />
             </>
           ) : null}
         </StudioDetailCard>

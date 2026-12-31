@@ -33,6 +33,9 @@ export const eventEditorFieldMatrix = {
   sortDate: 'readonly',
   repeat: 'controlled',
   repeatDuration: 'passthrough',
+  recurringSource: 'readonly',
+  recurringExceptions: 'controlled',
+  pointOfInterestId: 'controlled',
   recurring: 'controlled',
   recurringType: 'controlled',
   recurringInterval: 'controlled',
@@ -217,7 +220,12 @@ export const mergePoiUpdateWithCurrent = (
   return {
     ...submitted,
     lunches: current.lunches,
-    active: preserveDefinedUnlessDegraded('active', current.active, submitted.active, degradedFields),
+    active: preserveDefinedUnlessDegraded(
+      'active',
+      current.active,
+      submitted.active,
+      degradedFields
+    ),
     mobileDescription: preserveDefinedUnlessDegraded(
       'mobileDescription',
       current.mobileDescription,

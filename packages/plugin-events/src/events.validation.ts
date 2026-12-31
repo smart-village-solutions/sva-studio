@@ -3,7 +3,7 @@ import { isPersistableManualContentMediaUrl } from '@sva/studio-ui-react';
 import { eventParticipationSchema } from './events.contract.js';
 
 import type { EventFormInput } from './events.types.js';
-import { isValidDateOnlyValue } from './events.date-only.js';
+import { isValidDateOnlyValue, seriesDays } from './events.date-only.js';
 
 const hasInvalidMaximumAttendees = (value: number | null | undefined): boolean =>
   !eventParticipationSchema.shape.maximumAttendees.safeParse(value).success;
@@ -62,6 +62,22 @@ export const hasInvalidFormGeoLocation = (value?: {
 
 export const validateEventForm = (input: EventFormInput): readonly string[] => {
   const errors: string[] = [];
+  if (input.recurring === 'true' || input.recurring === true) {
+    const date = input.dates?.[0];
+    const days = seriesDays(
+      date?.dateStart ?? '',
+      date?.dateEnd ?? '',
+      String(input.recurringType),
+      String(input.recurringInterval),
+      input.recurringWeekdays?.map(String) ?? []
+    );
+    if (
+      input.dates?.length !== 1 ||
+      !days.length ||
+      input.recurringExceptions?.some((day) => !days.includes(day))
+    )
+      errors.push('series');
+  }
 
   if (input.title.trim().length === 0) {
     errors.push('title');

@@ -263,6 +263,7 @@ const buildEventInput = (
             .filter((value): value is string => Boolean(value)),
         }
       : {}),
+    ...(body.pointOfInterestId === null ? { pointOfInterestId: null } : {}),
     ...(readString(body.pointOfInterestId)
       ? { pointOfInterestId: readString(body.pointOfInterestId) }
       : {}),
@@ -297,6 +298,14 @@ export const parseEventInput = async (
     return participation;
   }
 
+  const exceptions = z
+    .array(z.string().date())
+    .max(3661)
+    .optional()
+    .safeParse(body.recurringExceptions);
+  if (!exceptions.success || new Set(exceptions.data).size !== (exceptions.data?.length ?? 0)) {
+    return errorJson(400, 'invalid_request', 'Ungültige Ausnahmetermine.');
+  }
   const visible = readBoolean(body.visible);
   if (body.visible !== undefined && visible === undefined) {
     return errorJson(
@@ -307,7 +316,10 @@ export const parseEventInput = async (
   }
 
   return {
-    event: buildEventInput(body, title, dates, relations, participation),
+    event: {
+      ...buildEventInput(body, title, dates, relations, participation),
+      ...(exceptions.data ? { recurringExceptions: exceptions.data } : {}),
+    },
     ...(visible !== undefined ? { visible } : {}),
   };
 };

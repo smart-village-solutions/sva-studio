@@ -1424,3 +1424,7 @@ Das optionale Plugin `static-pages` verantwortet Variantenübersicht, Onepager u
 ### Plugin-Version und Freigabe
 
 Die Studio-Modulübersicht verwendet den normalisierten Plugin-Katalog als Quelle für Produktstatus und ausgelieferte Plugin-Version. Sie öffnet anhand dieser Version den Plugin-Changelog. Die Mandantenaktivierung bleibt Teil des Modulvertrags.
+
+## Veranstaltungsvorlagen und Terminserien
+
+Das Plugin `events` übernimmt Formulareingaben, Terminauswahl und POI-Suche. Die Veranstaltungsroute in `sva-mainserver` verwaltet unter `/api/v1/mainserver/events/templates` ausschließlich Studio-Vorlagen in `iam.event_templates`. RLS begrenzt die Instanz. Der Handler bindet jede Abfrage an die autorisierte aktive Organisation und prüft bei Änderungen den Organisationsbezug des geladenen Entwurfs. Lesen und Anlegen benötigen `events.create`, Änderungen `events.update`, Löschen `events.delete`. Vorlagen haben keine Inhaltsprojektion. Der SaaS-Mainserver bleibt für Veranstaltungsdatensätze, POI-Zugriff und die öffentliche Terminberechnung zuständig.

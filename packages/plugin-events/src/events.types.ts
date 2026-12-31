@@ -120,7 +120,8 @@ export type EventFormInput = {
   readonly priceInformations?: readonly EventPriceInformation[];
   readonly accessibilityInformation?: EventAccessibilityInformation;
   readonly tags?: readonly string[];
-  readonly pointOfInterestId?: string;
+  readonly pointOfInterestId?: string | null;
+  readonly recurringExceptions?: readonly string[];
   readonly repeat?: boolean;
   // The editor writes strings; the host also accepts the Mainserver read shape below, so a read
   // event can be sent back unchanged (for example on a status change from the content list).
@@ -150,6 +151,7 @@ export type EventContentItem = Omit<EventFormInput, MainserverReadShapeFields> &
 };
 
 export type PoiSelectItem = {
+  readonly addresses?: readonly EventAddress[];
   readonly id: string;
   readonly name: string;
 };

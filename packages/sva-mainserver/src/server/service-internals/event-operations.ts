@@ -70,7 +70,12 @@ const buildEventMutationVariables = (input: {
   ...(input.event.recurringWeekdays ? { recurringWeekdays: input.event.recurringWeekdays } : {}),
   ...(input.event.recurringType ? { recurringType: input.event.recurringType } : {}),
   ...(input.event.recurringInterval ? { recurringInterval: input.event.recurringInterval } : {}),
-  ...(input.event.pointOfInterestId ? { pointOfInterestId: input.event.pointOfInterestId } : {}),
+  ...(input.event.recurringExceptions
+    ? { recurringExceptions: input.event.recurringExceptions }
+    : {}),
+  ...(input.event.pointOfInterestId !== undefined
+    ? { pointOfInterestId: input.event.pointOfInterestId }
+    : {}),
 });
 
 const readEventDetail = async (

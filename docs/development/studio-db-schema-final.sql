@@ -5966,4 +5966,8 @@ ALTER TABLE iam.event_templates ENABLE ROW LEVEL SECURITY;
 CREATE POLICY event_templates_tenant ON iam.event_templates TO iam_app USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
 
 
+--
+-- PostgreSQL database dump complete
+--
 
+\unrestrict yXnebYrXGS1QwgqzqJZW49fhepGRcnqTwLNFZQO2LhAm2saFhgjngpkclDu8aMG

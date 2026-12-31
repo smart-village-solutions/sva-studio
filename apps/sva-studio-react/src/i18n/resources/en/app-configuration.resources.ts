@@ -1,4 +1,8 @@
 import { appConfigurationPlacesENResources } from './app-configuration-places.resources';
+import { appConfigurationEventsENResources } from './app-configuration-events.resources';
+import { appConfigurationGeneralENResources } from './app-configuration-general.resources';
+import { appConfigurationNewsENResources } from './app-configuration-news.resources';
+import { appConfigurationVouchersENResources } from './app-configuration-vouchers.resources';
 
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
 export const appConfigurationENResources = {
@@ -56,9 +60,7 @@ export const appConfigurationENResources = {
   loadError:
     'The configuration could not be loaded. Check permissions and the Mainserver connection. Existing form changes are preserved.',
   unversioned: 'Unversioned',
-  general: 'General',
   design: 'Design',
-  alternativeLocation: 'Show alternative location selection',
   lines: 'Lines for service tile titles',
   linesHelp: 'Positive whole number. Empty means “not set”.',
   linesError: 'Enter a positive whole number within the safe numeric range.',
@@ -73,15 +75,29 @@ export const appConfigurationENResources = {
     'An existing value or its parent object has a different type. The preview does not change the stored configuration.',
   null: 'Empty (null)',
   common: {
+    image: {
+      change: 'Change image',
+      choose: 'Choose image',
+      none: 'No image selected',
+    },
     on: 'On',
     off: 'Off',
-    notSet: 'Not set',
-    notSetYet: 'Not set yet.',
-    notSetInline: 'not set',
+    conflictPart: '{{field}}: {{value}}',
+    noValueInline: 'not specified',
+    emptyInFile: 'Empty in the file',
+    emptyInFileInline: 'empty in the file',
+    removeSetting: 'Remove setting',
     missingFile:
       'These settings do not exist for this app yet. The SVS team creates them in the Mainserver.',
     notInVersion: 'These settings do not exist in this app version yet.',
     fromAppVersion: 'Takes effect from app {{version}}.',
+    url: {
+      scheme: 'The address must start with https://, for example https://www.example.org/page.',
+      credentials: 'The address must not contain a user name or password.',
+      host: 'The domain of the address is not valid, for example because of @, %, invisible characters or a shortened IP address.',
+      characters: 'The address must not contain spaces, control characters or backslashes (\\).',
+      length: 'The address must not be longer than 2048 characters.',
+    },
     readOnlyTitle: 'Read only',
     noChanges: 'No changes',
     allSaved: 'All changes saved · last checked in the Mainserver',
@@ -100,6 +116,18 @@ export const appConfigurationENResources = {
     invalid: 'Please correct the marked fields.',
     fieldError: {
       invalidValue: 'This value is invalid.',
+      numberRange: 'Please enter a whole number from {{min}} to {{max}}.',
+      textLength: 'At most {{max}} characters.',
+    },
+    page: {
+      saved: '{{document}}: saved.',
+      unprocessed: '{{document}}: not saved.',
+      unconfirmed: '{{document}}: outcome unclear.',
+      retry: 'Saving again reconciles with the current state.',
+      partialTitle: 'Not completely saved',
+      failed: '{{document}}: not saved. {{reason}}',
+      otherVersions: 'These settings apply to other app versions than the selected one.',
+      allVersions: 'Applies to all app versions.',
     },
     rejected: {
       forbiddenField: 'You lack the right for at least one change.',
@@ -107,6 +135,12 @@ export const appConfigurationENResources = {
       pluginInactive: 'The module is not active for this instance.',
       belowMinAppVersion: 'At least one setting has no effect in the selected app version yet.',
       checkFailed: 'The measuring service could not be checked.',
+      groupChoiceMismatch:
+        'One decision applies to fields that belong together. Please choose the same state for each.',
+      listConflict: 'The list was changed in the Mainserver. Take the Mainserver state.',
+      invalidOrigin: 'The list no longer matches the Mainserver state. Reload the page.',
+      documentRangeMismatch: 'These settings apply to other app versions than the selected one.',
+      tileNotEditable: 'This tile cannot be edited here.',
     },
     conflict: {
       description:
@@ -120,6 +154,7 @@ export const appConfigurationENResources = {
       choose: 'Please choose',
       keepMine: 'My change',
       keepMainserver: 'State in the Mainserver',
+      takeMainserver: 'Take the Mainserver state',
       choiceHelp: 'My change ({{mine}}) or state in the Mainserver ({{mainserver}})',
     },
   },
@@ -153,9 +188,21 @@ export const appConfigurationENResources = {
       title: 'Weather',
       description: 'Severe weather warnings and water temperature',
     },
+    news: {
+      title: 'News',
+      description: 'Dates, number and news sections',
+    },
     poi: {
       title: 'Places',
       description: 'Settings for places and the map',
+    },
+    vouchers: {
+      title: 'Vouchers',
+      description: 'Tiles of the voucher start page',
+    },
+    events: {
+      title: 'Events',
+      description: 'Calendar and detail options for events',
     },
   },
   versions: {
@@ -201,6 +248,10 @@ export const appConfigurationENResources = {
     thisVersion: '{{range}} (this version)',
     close: 'Close',
   },
+  events: appConfigurationEventsENResources,
+  general: appConfigurationGeneralENResources,
+  news: appConfigurationNewsENResources,
+  vouchers: appConfigurationVouchersENResources,
   weather: {
     title: 'Weather',
     titleReadOnly: 'View weather',
@@ -219,7 +270,6 @@ export const appConfigurationENResources = {
       help: 'Shows official warnings from OpenWeatherMap at the top of the weather page.',
       helpOff: 'When switched off, the app shows no warnings.',
       notSetDefault: 'Without a value: no warnings.',
-      notSetAction: 'Only switching it on or off sets the value.',
     },
     water: {
       tab: 'Water temperature',
@@ -227,10 +277,6 @@ export const appConfigurationENResources = {
         'Set where the “Water temperature” widget gets its values. Whether and where the widget appears is set in the start page management of the app.',
       url: 'Address of the measuring service',
       urlHelp: 'Must start with https://. Leaving it empty removes the address and the access key.',
-      urlScheme: 'The address must start with https://, for example https://messdienst.example.org/wasser.',
-      urlCredentials: 'The address must not contain a user name or password.',
-      urlCharacters: 'The address must not contain spaces, control characters or backslashes (\\).',
-      urlLength: 'The address must not be longer than 2048 characters.',
       secret: 'Access key (optional)',
       secretName: 'Access key',
       secretHelp:

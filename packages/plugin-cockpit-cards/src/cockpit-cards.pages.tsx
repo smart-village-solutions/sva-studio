@@ -27,7 +27,6 @@ import {
 import { CockpitCardEditorView, type EditorViewProps } from './cockpit-cards.editor-view.js';
 
 export { CockpitCardsHistory } from './cockpit-cards.history.js';
-export { CockpitCardsListPage } from './cockpit-cards.list-page.js';
 
 type EditorParams = Readonly<{
   mode: 'create' | 'edit';

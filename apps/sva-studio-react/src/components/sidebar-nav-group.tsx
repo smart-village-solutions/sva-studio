@@ -19,7 +19,7 @@ const resolveGroupActiveChildId = (
     return resolveContentNavigationActiveId(location, item.children, item.knownContentTypes ?? []);
   }
 
-  return item.children.find((child) => isLeafActive(location.pathname, child))?.id ?? null;
+  return item.children.find((child) => isLeafActive(location, child))?.id ?? null;
 };
 
 export const isGroupActive = (location: SidebarLocation, item: SidebarGroupItem) =>
@@ -127,7 +127,7 @@ export const SidebarNavItem = ({
       <li key={item.id}>
         <SidebarLeafLink
           item={item}
-          isActive={isLeafActive(location.pathname, item)}
+          isActive={isLeafActive(location, item)}
           isCollapsed={isCollapsed}
           onClick={onNavigate}
         />

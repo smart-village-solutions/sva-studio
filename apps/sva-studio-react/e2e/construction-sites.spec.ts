@@ -3,6 +3,7 @@ import {
   gotoHomeAsAuthenticatedUser,
   mockSharedShellRequests,
   navigateClientSide,
+  projectedListItem,
 } from './news-plugin.fixtures';
 import type { ConstructionSiteRecord } from '@sva/plugin-construction-sites';
 
@@ -258,7 +259,9 @@ for (const { resource, contentType, navigation, menuLabel } of [
     const refresh = new Promise<void>((resolve) => {
       releaseRefresh = resolve;
     });
-    await page.route(`**/api/v1/mainserver/${resource}?**`, async (route) => {
+    await page.route('**/api/v1/iam/contents?**', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('type') !== contentType) return route.fallback();
       const refreshRead = returning;
       if (refreshRead) {
         backgroundRead = true;
@@ -267,23 +270,7 @@ for (const { resource, contentType, navigation, menuLabel } of [
       await route.fulfill({
         json: {
           data: [
-            {
-              id: '42',
-              genericType: resource === 'jobs' ? 'Job' : 'ConstructionSite',
-              title: refreshRead ? 'Brückenbau aktualisiert' : 'Brückenbau vorher',
-              visible: true,
-              input: {
-                direction: '',
-                cause: '',
-                restrictions: [],
-                dates: [],
-                locations: [],
-                companies: [],
-                employmentType: 'full_time',
-                publicationDate: '2026-11-01',
-              },
-              updatedAt: '2026-11-01T12:00:00Z',
-            },
+            projectedListItem(contentType, refreshRead ? 'Brückenbau aktualisiert' : 'Brückenbau vorher'),
           ],
           pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 1 },
         },
@@ -412,20 +399,27 @@ test('draws and edits construction site geometry and roundtrips the existing rec
       };
       return route.fulfill({ status: method === 'POST' ? 201 : 200, json: { data: saved } });
     }
+    if (!saved || !new URL(route.request().url()).pathname.endsWith('/42')) return route.fallback();
     return route.fulfill({
       headers: { 'X-SVA-Context-Binding': 'v1.loaded-context' },
-      json:
-        saved && new URL(route.request().url()).pathname.endsWith('/42')
-          ? {
-              data: saved,
-              meta: {
-                access: { 'construction-sites.read': true, 'construction-sites.update': !readOnly },
-              },
-            }
-          : {
-              data: saved ? [saved] : [],
-              pagination: { page: 1, pageSize: 25, hasNextPage: false, total: saved ? 1 : 0 },
-            },
+      json: {
+        data: saved,
+        meta: {
+          access: { 'construction-sites.read': true, 'construction-sites.update': !readOnly },
+        },
+      },
+    });
+  });
+  await page.route('**/api/v1/iam/contents?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('type') !== 'construction-sites.construction-site') return route.fallback();
+    return route.fulfill({
+      json: {
+        data: saved
+          ? [projectedListItem('construction-sites.construction-site', saved.title, saved.visible)]
+          : [],
+        pagination: { page: 1, pageSize: Number(params.get('pageSize') ?? 25), total: saved ? 1 : 0 },
+      },
     });
   });
   await gotoHomeAsAuthenticatedUser(page);
@@ -665,8 +659,8 @@ test('draws and edits construction site geometry and roundtrips the existing rec
   });
   const filtered = page.waitForRequest(
     (request) =>
-      request.url().includes('/mainserver/construction-sites?') &&
-      new URL(request.url()).searchParams.get('search') === 'Brücke'
+      request.url().includes('/iam/contents?') &&
+      new URL(request.url()).searchParams.get('q') === 'Brücke'
   );
   await page.getByLabel('Titel suchen').fill('Brücke');
   await filtered;
@@ -674,8 +668,8 @@ test('draws and edits construction site geometry and roundtrips the existing rec
   const resized = page.waitForRequest((request) => {
     const url = new URL(request.url());
     return (
-      url.pathname.endsWith('/mainserver/construction-sites') &&
-      url.searchParams.get('search') === 'Brücke' &&
+      url.pathname.endsWith('/iam/contents') &&
+      url.searchParams.get('q') === 'Brücke' &&
       url.searchParams.get('pageSize') === '50'
     );
   });

@@ -101,38 +101,44 @@ describe('Waste data exchange reference validation', () => {
       ['tour', new Set(['tour-package'])],
     ]);
 
-    await validate(
-      'waste-management.touren',
-      [
-        {
-          entityType: 'tour',
-          id: 'tour-source',
-          wasteFractionIds: ['fraction-package'],
-          customRecurrenceId: 'preset-package',
-        },
-      ] as WasteManagementDataExchangeRecord[],
-      packageSourceIds
-    );
-    await validate(
-      'waste-management.tour-einsaetze',
-      [
-        {
-          entityType: 'tourAssignment',
-          id: 'assignment-1',
-          tourId: 'tour-package',
-          locationIds: ['location-package'],
-        },
-      ] as WasteManagementDataExchangeRecord[],
-      packageSourceIds
-    );
-    await validate(
-      'waste-management.ausweichtermine',
-      [
-        { entityType: 'globalDateShift', id: 'global-1', tourIds: ['tour-package'] },
-        { entityType: 'tourDateShift', id: 'shift-1', tourId: 'tour-package' },
-      ] as WasteManagementDataExchangeRecord[],
-      packageSourceIds
-    );
+    await expect(
+      validate(
+        'waste-management.touren',
+        [
+          {
+            entityType: 'tour',
+            id: 'tour-source',
+            wasteFractionIds: ['fraction-package'],
+            customRecurrenceId: 'preset-package',
+          },
+        ] as WasteManagementDataExchangeRecord[],
+        packageSourceIds
+      )
+    ).resolves.toBeUndefined();
+    await expect(
+      validate(
+        'waste-management.tour-einsaetze',
+        [
+          {
+            entityType: 'tourAssignment',
+            id: 'assignment-1',
+            tourId: 'tour-package',
+            locationIds: ['location-package'],
+          },
+        ] as WasteManagementDataExchangeRecord[],
+        packageSourceIds
+      )
+    ).resolves.toBeUndefined();
+    await expect(
+      validate(
+        'waste-management.ausweichtermine',
+        [
+          { entityType: 'globalDateShift', id: 'global-1', tourIds: ['tour-package'] },
+          { entityType: 'tourDateShift', id: 'shift-1', tourId: 'tour-package' },
+        ] as WasteManagementDataExchangeRecord[],
+        packageSourceIds
+      )
+    ).resolves.toBeUndefined();
   });
 
   it('ignores absent and non-reference-shaped values and unknown record entities', async () => {

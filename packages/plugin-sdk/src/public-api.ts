@@ -87,6 +87,7 @@ export {
 export {
   buildMainserverListUrl,
   createMainserverCrudClient,
+  createMainserverItemClient,
   createMainserverJsonRequestHeaders,
   createMainserverMutationHeaders,
   createMainserverReadHeaders,

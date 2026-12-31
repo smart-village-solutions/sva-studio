@@ -111,6 +111,7 @@ export const wasteManagementPluginTranslationsDEMasterDataLocationsWorkspace =
       localityComplete: 'Vollständig zugeordnet ({{assigned}} von {{total}} Abholpunkten)',
       localityPartial: 'Teilweise abgedeckt ({{assigned}} von {{total}} vollständig zugeordnet)',
       localityMissing: 'Ohne Zuordnung ({{assigned}} von {{total}} Abholpunkten)',
+      localityNoActiveLocations: 'Keine aktiven Abholpunkte',
       gap: 'Nicht abgedeckt: {{startDate}} bis {{endDate}}',
       assignmentContext: 'Fraktionsprüfung für {{fraction}}',
       backToCoverage: 'Zur Fraktionsprüfung',

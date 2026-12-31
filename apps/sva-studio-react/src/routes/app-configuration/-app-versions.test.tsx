@@ -93,16 +93,28 @@ describe('App version selection', () => {
     const view = render(area('globalSettings'));
     await screen.findByText('globalSettings:3');
     act(() => ready('globalSettings').select('2'));
+    expect(ready('globalSettings').selected?.id).toBe('2');
     state.organization = 'other';
     view.rerender(area('globalSettings'));
-    await screen.findByText('globalSettings:3');
+    expect(await screen.findByText('globalSettings:3')).toBeTruthy();
 
     act(() => ready('globalSettings').select('2'));
+    expect(ready('globalSettings').selected?.id).toBe('2');
     state.pathname = '/app-configuration';
     view.rerender(area());
     state.pathname = '/app-configuration/modules';
     view.rerender(area('globalSettings'));
+    expect(await screen.findByText('globalSettings:3')).toBeTruthy();
+  });
+
+  it('keeps the selection between Allgemein and the module pages (#2181)', async () => {
+    state.pathname = '/app-configuration/general';
+    const view = render(area('globalSettings'));
     await screen.findByText('globalSettings:3');
+    act(() => ready('globalSettings').select('2'));
+    state.pathname = '/app-configuration/modules/weather';
+    view.rerender(area('globalSettings'));
+    expect(ready('globalSettings').selected?.id).toBe('2');
   });
 
   it('does not preselect tied newest variants and never unlocks duplicates', async () => {

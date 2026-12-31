@@ -26,7 +26,6 @@ import {
   useFaqEditorLoader,
 } from './faq.editor-page.logic.js';
 import { FaqEditorView } from './faq-editor-view.js';
-import { FaqListPage } from './faq-list-page.js';
 import { faqFormSchema } from './faq.model.js';
 import type { FaqFormValues } from './faq.types.js';
 
@@ -35,7 +34,7 @@ const defaultValues: FaqFormValues = {
   answer: '',
   languageCode: 'de',
   sortWeight: 0,
-  visible: true,
+  visible: false,
   publicationDate: '',
 };
 
@@ -234,5 +233,3 @@ export const FaqEditPage = ({
     />
   );
 };
-
-export { FaqListPage };

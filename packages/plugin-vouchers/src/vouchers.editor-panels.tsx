@@ -10,6 +10,7 @@ import {
   Button,
   MainserverPrincipalControl,
   resolveMainserverPrincipalOptions,
+  StudioDetailCard,
   StudioErrorState,
 } from '@sva/studio-ui-react';
 import { VoucherUsageView } from './vouchers.usage-view.js';
@@ -54,6 +55,30 @@ export function VoucherEditorHeader({ state: s, actions }: Props) {
       {s.failure && <StudioErrorState>{s.failure}</StudioErrorState>}
       {s.message && <p role="status">{s.message}</p>}
     </>
+  );
+}
+export function VoucherOwnerNotice({ state }: Pick<Props, 'state'>) {
+  if (!state.id || !state.record) return null;
+  const location = state.record.pointOfInterest;
+  return (
+    <StudioDetailCard title={state.t('sections.owner')}>
+      <p className="text-sm text-muted-foreground">
+        {location?.id.trim() && location.name.trim() ? (
+          <>
+            {state.t('help.owner')}{' '}
+            <Link
+              to="/admin/poi/$id"
+              params={{ id: location.id }}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {state.t('actions.openLocation', { name: location.name })}
+            </Link>
+          </>
+        ) : (
+          state.t('help.missingOwnerLocation')
+        )}
+      </p>
+    </StudioDetailCard>
   );
 }
 export function VoucherEditorUsage({ state: s, actions }: Props) {

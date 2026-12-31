@@ -1,5 +1,6 @@
 /** Projects source information for the detail view, outside the construction-site write contract. */
 import { z } from 'zod';
+import type { IamProjectedConstructionSiteFields } from '@sva/core';
 import type { RawRecord } from './vouchers-snapshot.js';
 
 const position = z
@@ -86,6 +87,17 @@ const rows = (value: unknown): RawRecord[] =>
   Array.isArray(value)
     ? value.filter((row) => row && typeof row === 'object' && !Array.isArray(row))
     : [];
+const listFieldText = (value: unknown): string => typeof value === 'string' ? value : '';
+
+export function mapConstructionSiteListFields(source: RawRecord): IamProjectedConstructionSiteFields {
+  const [date] = rows(source.dates);
+  return {
+    location: listFieldText(rows(source.locations)[0]?.name),
+    dateStart: listFieldText(date?.dateStart),
+    dateEnd: listFieldText(date?.dateEnd),
+    categoryNames: rows(source.categories).map(({ name }) => listFieldText(name)).filter(Boolean),
+  };
+}
 const texts = (values: unknown[]): string[] => [
   ...new Set(values.flatMap((value) => sourceText.safeParse(value).data ?? [])),
 ];

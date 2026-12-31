@@ -25,7 +25,7 @@ const jobSchema = z.object({
     .array(
       z.object({
         operationId: z.uuid(),
-        status: z.enum(['queued', 'succeeded', 'reconciling', 'rejected']),
+        status: z.enum(['queued', 'succeeded', 'reconciling', 'rejected', 'identityConflict']),
         item: z.object({
           contentType: z.string(),
           id: z.string(),

@@ -22,10 +22,12 @@ import type {
   ContentProjectionSyncTarget,
   MainserverProjectionMutationOperation,
   MainserverProjectionRowInput,
-  TargetedMutationContentType,
 } from './iam-content-list-projection-model.server.js';
 import { buildProjectionLogContext } from './iam-content-list-projection-repository.server.js';
-import type { MainserverGenericItemContentType } from './mainserver-content-bindings.js';
+import {
+  type MainserverCollectionContentType,
+  type MainserverGenericItemContentType,
+} from './mainserver-content-bindings.js';
 
 const contentProjectionLogger = createSdkLogger({
   component: 'iam-content-list-projection',
@@ -63,6 +65,9 @@ export const toMutationProjectionConnectionContext = (target: ContentProjectionS
   return {
     actingPrincipalType: context.actingPrincipalType,
     credentialFingerprint: context.credentialFingerprint,
+    ...(context.actingPrincipalType === 'user' && target.organizationId
+      ? { existingContent: true as const }
+      : {}),
   } as const;
 };
 
@@ -83,8 +88,8 @@ export const loadGenericItemForSiblingRefresh = async (
         keycloakSubject: target.keycloakSubject,
       }),
     } as const;
-  } catch {
-    return { failed: true, item: undefined } as const;
+  } catch (error) {
+    return { failed: true, item: undefined, error } as const;
   }
 };
 
@@ -129,7 +134,7 @@ const createGenericItemMutationLoader =
   };
 
 export const mainserverMutationProjectionLoaders: Record<
-  TargetedMutationContentType,
+  MainserverCollectionContentType,
   MainserverMutationProjectionLoader
 > = {
   'events.event-record': async ({
@@ -249,7 +254,7 @@ export const loadMainserverProjectionMutationRow = async (
   const credentialSource: IamContentListItem['credentialSource'] =
     principalContext.actingPrincipalType;
   const loader =
-    mainserverMutationProjectionLoaders[target.contentType as TargetedMutationContentType];
+    mainserverMutationProjectionLoaders[target.contentType as MainserverCollectionContentType];
   if (loader) {
     const row = await loader({
       target,
@@ -290,7 +295,7 @@ export const enrichMutationProjectionRowWithBinding = async (
     authorizationMode: principalContext.authorizationMode,
   } satisfies MainserverProjectionRowInput;
 
-  if (principalContext.authorizationMode !== 'exact' || !row.sourceDataProviderId) {
+  if (!row.sourceDataProviderId) {
     return rowWithoutSyntheticOwner;
   }
 
@@ -317,6 +322,7 @@ export const enrichMutationProjectionRowWithBinding = async (
 
     return {
       ...rowWithoutSyntheticOwner,
+      authorizationMode: 'exact',
       ...(ownershipType === 'organization'
         ? { ownerOrganizationId: principalId }
         : { ownerUserId: principalId }),

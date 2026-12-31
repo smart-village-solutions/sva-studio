@@ -1,4 +1,5 @@
 export { Alert, AlertDescription, AlertTitle } from './alert.js';
+export { StudioDisclosure, type StudioDisclosureProps } from './studio-disclosure.js';
 export { StudioNotice, type StudioNoticeProps, type StudioNoticeTone } from './studio-notice.js';
 export {
   StudioTableQueryProvider,
@@ -134,6 +135,10 @@ export {
   StudioFormSummaryErrors,
   getStudioFieldError,
   getStudioFormFieldProps,
+  type GetStudioFormFieldPropsOptions,
+  type StudioFormFieldBindings,
+  type StudioFormFieldError,
+  type StudioFormSummaryErrorsProps,
 } from './studio-form-bridge.js';
 export {
   StudioPersistentFormError,
@@ -150,12 +155,6 @@ export {
   hasStudioCreatedSaveFeedback,
   removeStudioSaveFeedback,
 } from './studio-save-navigation-feedback.js';
-export type {
-  GetStudioFormFieldPropsOptions,
-  StudioFormFieldBindings,
-  StudioFormFieldError,
-  StudioFormSummaryErrorsProps,
-} from './studio-form-bridge.js';
 export {
   StudioDataTable,
   type StudioBulkAction,

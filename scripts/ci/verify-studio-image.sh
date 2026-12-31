@@ -84,7 +84,7 @@ SSF_AUTH_STATUS="skipped"
 ROOT_AUTH_STATUS="skipped"
 
 cleanup() {
-  docker rm -f "${APP_NAME}" "${KEYCLOAK_NAME}" "${REDIS_NAME}" "${POSTGRES_NAME}" >/dev/null 2>&1 || true
+  docker rm -f -v "${APP_NAME}" "${KEYCLOAK_NAME}" "${REDIS_NAME}" "${POSTGRES_NAME}" >/dev/null 2>&1 || true
   docker network rm "${NETWORK_NAME}" >/dev/null 2>&1 || true
   rm -f "${ENV_FILE}" "${IMAGE_INSPECT_PATH}" "${RUNTIME_MANIFEST_PATH}" \
     "${CHUNK_PROVENANCE_PATH}" "${CHUNK_FILES_PATH}" "${PACKAGE_INVENTORY_PATH}"

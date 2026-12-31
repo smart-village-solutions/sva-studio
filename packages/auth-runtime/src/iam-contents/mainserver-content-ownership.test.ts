@@ -15,7 +15,8 @@ vi.mock('../iam-account-management/shared.js', () => ({
 vi.mock('../mainserver-effective-credentials.js', () => ({
   readEffectiveSvaMainserverCredentialsWithStatus: state.readCredentials,
 }));
-vi.mock('./mainserver-data-provider-bindings.js', () => ({
+vi.mock('./mainserver-data-provider-bindings.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./mainserver-data-provider-bindings.js')>()),
   loadCurrentMainserverDataProviderBinding: state.loadBinding,
 }));
 vi.mock('./repository.js', () => ({
@@ -75,7 +76,7 @@ describe('Mainserver ownership targets', () => {
     });
   });
 
-  it('derives the source principal from one verified binding independent of lifecycle state', async () => {
+  it('derives the source principal from one verified binding independent of login activation', async () => {
     state.query.mockResolvedValueOnce({
       rows: [
         {
@@ -100,6 +101,7 @@ describe('Mainserver ownership targets', () => {
       dataProviderId: 'provider-source',
       dataProviderName: 'Quellorganisation',
     });
+    expect(state.query.mock.calls[0]?.[0]).toContain('NOT account.is_technical_account');
     expect(state.query.mock.calls[0]?.[0]).not.toContain('organization.is_active');
     expect(state.query.mock.calls[0]?.[0]).not.toContain('account.status');
   });

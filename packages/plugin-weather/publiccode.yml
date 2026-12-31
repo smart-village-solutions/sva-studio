@@ -7,32 +7,25 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Gibt die Wetter-Einstellungen der Smart Village App unter App ›
-      Module frei.
-    longDescription: Gibt die Wetter-Einstellungen der Smart Village App unter App › Module
-      frei. Redaktionen pflegen damit Unwetterwarnungen und die Anbindung eines
-      Messdienstes für die Wassertemperatur, ohne die JSON-Datei globalSettings im
-      Mainserver von Hand zu bearbeiten. Das Modul bringt eigene Lese- und Schreibrechte
-      mit, die über die Rollenverwaltung vergeben werden. Geschrieben wird ausschließlich
-      über den gemeinsamen Abgleich der App-Konfiguration; das Modul hat keinen eigenen
-      Schreibweg. Das Modul ist Teil der modularen SVA-Studio-Plattform für kommunale
-      Redaktions- und Verwaltungsprozesse.
+    shortDescription: Unwetterwarnungen für die App einstellen und die Messquelle für die angezeigte
+      Wassertemperatur festlegen.
+    longDescription: Unter „App → Module → Wetter“ legen Sie fest, ob die App amtliche Unwetterwarnungen
+      auf ihrer Wetterseite anzeigt. Für das Widget „Wassertemperatur“ können Sie die Quelle der
+      Messwerte konfigurieren. Die Einstellungen werden über die gemeinsame App-Konfiguration
+      gespeichert.
     features:
-      - Wetter-Einstellungen der App im SVA Studio pflegen
+      - Amtliche Unwetterwarnungen in der App ein- oder ausblenden
+      - Messquelle für die Wassertemperatur einstellen
   en:
     localisedName: Weather
-    shortDescription: Grants the weather settings of the Smart Village App under App ›
-      Modules.
-    longDescription: Grants the weather settings of the Smart Village App under App ›
-      Modules. Editors maintain severe weather alerts and the connection to a water
-      temperature service without editing the globalSettings JSON file in the Mainserver
-      by hand. The module brings its own read and write permissions, which are assigned
-      through role management. Changes are written only through the shared app
-      configuration reconciliation; the module has no writer of its own. The module is
-      part of the modular SVA Studio platform for municipal editorial and administrative
-      processes.
+    shortDescription: Choose whether to display severe weather warnings and set the source for water
+      temperature readings.
+    longDescription: Under App → Modules → Weather, choose whether the app displays official severe
+      weather warnings on its weather page. Configure the measurement source for the water
+      temperature widget. Studio saves these settings through the shared app configuration.
     features:
-      - Maintain the app weather settings in SVA Studio
+      - Show or hide official severe weather warnings
+      - Configure the source for water temperature readings
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

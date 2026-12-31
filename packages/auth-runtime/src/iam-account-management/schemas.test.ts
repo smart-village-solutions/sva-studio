@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createRoleSchema } from './schemas.js';
+import { createRoleSchema, createUserSchema } from './schemas.js';
 
 describe('createRoleSchema', () => {
   it('defaults hidden roleLevel to zero when a display name is provided', () => {
@@ -30,4 +30,18 @@ describe('createRoleSchema', () => {
   it('requires a display name when no legacy key is supplied', () => {
     expect(createRoleSchema.safeParse({ permissionIds: [] }).success).toBe(false);
   });
+});
+
+it('accepts silent personal preparation only without activation, mail, roles or groups', () => {
+  const request = { email: 'owner@example.test', confirmedExternalOwner: true };
+  expect(createUserSchema.safeParse(request).success).toBe(true);
+  for (const invalid of [
+    { status: 'active' },
+    { sendPasswordSetupEmail: true },
+    { isTechnicalAccount: true },
+    { roleIds: ['12345678-1234-4123-a123-123456789012'] },
+    { groupIds: ['12345678-1234-4123-a123-123456789012'] },
+  ]) {
+    expect(createUserSchema.safeParse({ ...request, ...invalid }).success).toBe(false);
+  }
 });

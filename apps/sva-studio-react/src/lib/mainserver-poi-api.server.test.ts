@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@sva/sva-mainserver/server', () => ({
+  readMainserverDetailObservation: vi.fn(),
   dispatchSvaMainserverPoiRequest: state.dispatchSvaMainserverPoiRequest,
 }));
 

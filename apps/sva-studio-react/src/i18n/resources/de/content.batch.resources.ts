@@ -13,14 +13,18 @@ export const contentDEBatch = {
   selected: 'Ausgewählt: {{count}}',
   review: 'Auswahl übertragen',
   title: 'Inhalte übertragen',
-  confirm: '{{count}} Inhalte zum gewählten Inhaber übertragen. Studio prüft die Berechtigung für jeden Inhalt.',
+  confirm:
+    '{{count}} Inhalte zum gewählten Inhaber übertragen. Studio prüft die Berechtigung für jeden Inhalt.',
   partial: 'Alle Treffer können ausgewählt werden, sobald die Liste vollständig ist.',
-  limitReached: 'Das Listenlimit von {{limit}} Inhalten pro Typ ist erreicht. Wähle die sichtbaren Inhalte einzeln aus.',
+  limitReached:
+    'Das Listenlimit von {{limit}} Inhalten pro Typ ist erreicht. Wähle die sichtbaren Inhalte einzeln aus.',
   showOpenJob: 'Offenen Auftrag anzeigen',
   selectionError: 'Die Auswahl konnte nicht geladen werden.',
   result: 'Ergebnis der Übertragung',
   succeeded: 'Übertragen',
   reconciling: 'Im Abgleich',
+  identityConflict:
+    'Abgelehnt wegen eines Identitätskonflikts. Bitte die Zuordnung im Mainserver prüfen lassen.',
   rejected: 'Abgelehnt',
   queued: 'Noch nicht gestartet',
   continue: 'Auftrag fortsetzen',

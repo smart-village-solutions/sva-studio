@@ -27,7 +27,7 @@ export const readStringParam = (value: unknown, fallback = ''): string => {
 
 export type MainserverResourcePrincipalResolution =
   | Readonly<{ kind: 'loading' }>
-  | Readonly<{ kind: 'error' }>
+  | Readonly<{ kind: 'error'; denied?: boolean }>
   | Readonly<{
       kind: 'ready';
       control: MainserverPrincipalControlModel;
@@ -64,6 +64,8 @@ export const resolveContentOwnershipSupport = (
 
 export const resolveOwnershipTransferError = (error: unknown): string => {
   if (!(error instanceof MainserverApiError)) return t('content.ownership.error');
+  if (error.code === 'content_transfer_identity_conflict')
+    return t('content.batch.identityConflict');
   const key =
     error.code === 'content_transfer_permission_missing'
       ? 'permissionMissing'
@@ -129,21 +131,21 @@ const loadProjectedPrincipal = async (contentId: string, contentType: string) =>
 };
 
 const resolveUnprojectedReadOptions = (
-  contentType: string,
   control: MainserverPrincipalControlModel | undefined,
   requestedPrincipal: unknown
 ) => {
+  if (control?.kind === 'fixed' && control.value === 'organization') {
+    const personal = { value: 'user' as const, label: t('content.principal.user') };
+    return requestedPrincipal === 'user'
+      ? ([personal, control] as const)
+      : ([control, personal] as const);
+  }
   if (control?.kind !== 'selectable') return [undefined, undefined] as const;
-  const jobsOption =
-    contentType === 'jobs.job'
-      ? control.options.find((option) => option.value === requestedPrincipal)
-      : undefined;
-  if (jobsOption) return [jobsOption, undefined] as const;
-
-  const preferred = control.options.find((option) => option.value === control.value);
-  const alternate = control.options.find((option) => option.value !== control.value);
+  const requested = control.options.find((option) => option.value === requestedPrincipal);
+  const preferred = requested ?? control.options.find((option) => option.value === control.value);
+  const alternate = control.options.find((option) => option.value !== preferred?.value);
   const alternateReady = alternate && control.readinessByPrincipal?.[alternate.value] === 'ready';
-  return alternateReady && control.readinessByPrincipal?.[control.value] !== 'ready'
+  return !requested && alternateReady && control.readinessByPrincipal?.[control.value] !== 'ready'
     ? ([alternate, preferred] as const)
     : ([preferred, alternate] as const);
 };
@@ -161,32 +163,73 @@ const retryablePrincipalReadCodes = new Set([
   'acting_principal_not_allowed',
 ]);
 
+const temporaryPrincipalReadCodes = new Set([
+  'database_unavailable',
+  'identity_provider_unavailable',
+  'network_error',
+  'token_request_failed',
+]);
+
+const isRetryableRead = (error: unknown): error is MainserverApiError =>
+  error instanceof MainserverApiError &&
+  (retryablePrincipalReadCodes.has(error.code) || temporaryPrincipalReadCodes.has(error.code));
+
+const resolveProviderName = (provider?: { id?: string; name?: string } | null) =>
+  provider?.name?.trim() || provider?.id?.trim() || t('content.ownership.ownerUnresolved');
+
 const loadResourceDetail = async (
   url: string,
   principal: MainserverActingPrincipalType,
   alternate: MainserverActingPrincipalType | undefined,
   isActive: () => boolean
 ) => {
-  const read = (principal: MainserverActingPrincipalType) =>
-    requestMainserverJson<{
-      readonly data: Readonly<{
-        dataProvider?: Readonly<{ id?: string; name?: string }> | null;
-      }>;
-    }>({ url, init: { headers: createMainserverReadHeaders(principal) } });
+  type Detail = { readonly data: { dataProvider?: { id?: string; name?: string } | null } };
+  const read = (source: MainserverActingPrincipalType) =>
+    requestMainserverJson<Detail>({ url, init: { headers: createMainserverReadHeaders(source) } });
+  if (alternate) {
+    try {
+      let selected: MainserverActingPrincipalType | undefined;
+      const result = await requestMainserverJson<Detail>({
+        url,
+        onResponse: (meta) => {
+          selected = meta.actingPrincipalType;
+        },
+      });
+      if (selected) return { ...result, principal: selected };
+    } catch (error) {
+      const requiresSource =
+        error instanceof MainserverApiError && error.code === 'acting_principal_type_required';
+      if (!requiresSource && !isRetryableRead(error)) throw error;
+    }
+    // Older and compatibility-mode servers may require an explicit source.
+    if (!isActive()) throw new Error('editor_context_changed');
+  }
   try {
     return { ...(await read(principal)), principal };
   } catch (error) {
-    if (
-      !alternate ||
-      !isActive() ||
-      !(error instanceof MainserverApiError) ||
-      !retryablePrincipalReadCodes.has(error.code)
-    ) {
+    if (!alternate || !isActive() || !isRetryableRead(error)) {
       throw error;
     }
-    return { ...(await read(alternate)), principal: alternate };
+    try {
+      return { ...(await read(alternate)), principal: alternate };
+    } catch (alternateError) {
+      if (temporaryPrincipalReadCodes.has(error.code)) throw error;
+      throw alternateError;
+    }
   }
 };
+
+const isResourceAccessDenied = (cause: unknown) =>
+  (cause instanceof IamHttpError && cause.status === 403) ||
+  (cause instanceof MainserverApiError && ['forbidden', 'http_403'].includes(cause.code));
+
+const isPrincipal = (value: unknown): value is MainserverActingPrincipalType =>
+  value === 'user' || value === 'organization';
+
+const resolveControlLabel = (control?: MainserverPrincipalControlModel) =>
+  control?.kind === 'fixed'
+    ? control.label
+    : control?.options.find((option) => option.value === control.value)?.label;
 
 export const useMainserverResourcePrincipalControl = (
   contentType: string
@@ -198,15 +241,12 @@ export const useMainserverResourcePrincipalControl = (
   const editorControl =
     editorPrincipalResolution.kind === 'ready' ? editorPrincipalResolution.control : undefined;
   const editorPrincipal = editorControl?.value;
-  const editorPrincipalLabel =
-    editorControl?.kind === 'fixed'
-      ? editorControl.label
-      : editorControl?.options.find((option) => option.value === editorPrincipal)?.label;
+  const editorPrincipalLabel = resolveControlLabel(editorControl);
   const [preferredOption, alternateOption] = resolveUnprojectedReadOptions(
-    contentType,
     editorControl,
     requestedPrincipal
   );
+  const explicit = isPrincipal(requestedPrincipal) ? requestedPrincipal : undefined;
   const readPrincipal = preferredOption?.value ?? editorPrincipal;
   const readLabel = preferredOption?.label ?? editorPrincipalLabel;
   const alternatePrincipal = alternateOption?.value;
@@ -246,8 +286,11 @@ export const useMainserverResourcePrincipalControl = (
 
         const projectedPrincipal = data?.credentialSource;
         const preferred =
-          projectedPrincipal ?? readPrincipal ?? (data && editorPrincipalFallback.current.principal);
-        if (preferred !== 'organization' && preferred !== 'user') {
+          explicit ??
+          projectedPrincipal ??
+          readPrincipal ??
+          (data && editorPrincipalFallback.current.principal);
+        if (!isPrincipal(preferred)) {
           setResolution({ kind: 'error' });
           return;
         }
@@ -255,17 +298,15 @@ export const useMainserverResourcePrincipalControl = (
         const detail = await loadResourceDetail(
           resolveMainserverDetailUrl(contentType, contentId),
           preferred,
-          projectedPrincipal ? undefined : alternatePrincipal,
+          explicit
+            ? undefined
+            : preferred === alternatePrincipal
+              ? readPrincipal
+              : alternatePrincipal,
           () => active
         );
         if (!active) return;
         const principal = detail.principal;
-        const currentDataProviderName =
-          detail.data.dataProvider?.name?.trim() || detail.data.dataProvider?.id?.trim();
-        if (!currentDataProviderName) {
-          setResolution({ kind: 'error' });
-          return;
-        }
         const principalLabel =
           principal === alternatePrincipal
             ? editorPrincipalFallback.current.alternateLabel
@@ -277,7 +318,7 @@ export const useMainserverResourcePrincipalControl = (
             kind: 'fixed',
             value: principal,
             label:
-              (projectedPrincipal && data?.sourceDataProviderName?.trim()) ||
+              (principal === projectedPrincipal && data?.sourceDataProviderName?.trim()) ||
               principalLabel ||
               editorPrincipalFallback.current.label ||
               t(
@@ -287,26 +328,20 @@ export const useMainserverResourcePrincipalControl = (
               ),
           },
           owner: {
-            displayName: currentDataProviderName,
+            displayName: resolveProviderName(detail.data.dataProvider),
           },
         });
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (active) {
-          setResolution({ kind: 'error' });
+          setResolution({ kind: 'error', denied: isResourceAccessDenied(cause) });
         }
       });
 
     return () => {
       active = false;
     };
-  }, [
-    contentId,
-    contentType,
-    editorPrincipal,
-    readPrincipal,
-    alternatePrincipal,
-  ]);
+  }, [contentId, contentType, editorPrincipal, readPrincipal, alternatePrincipal, explicit]);
 
   return resolution;
 };

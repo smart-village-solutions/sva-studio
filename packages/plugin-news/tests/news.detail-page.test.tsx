@@ -63,7 +63,7 @@ vi.mock('@sva/studio-ui-react', async () => {
 const navigateMock = vi.fn();
 const newsDetailSettingsSourcePath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../src/news.detail-settings-tab.tsx'
+  '../src/news.detail-push-card.tsx'
 );
 
 vi.mock('@tanstack/react-router', () => ({
@@ -275,6 +275,7 @@ describe('NewsDetailPage', () => {
       return (
         labels[key] ??
         ((key.startsWith('news.create.') ||
+          key.startsWith('news.cards.settings.push.') ||
           key === 'news.actions.checkSaveOutcome' ||
           key.startsWith('news.messages.save')) &&
         typeof resource === 'string'
@@ -347,9 +348,7 @@ describe('NewsDetailPage', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Zeitgesteuert/ }));
     expect(screen.queryByRole('checkbox', { name: 'Push-Benachrichtigung senden' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Geplante Nachricht anlegen' })).toHaveLength(1);
-    expect(
-      screen.getByText(/Bei Entwurf oder geplanter Veröffentlichung wird kein Push versendet/)
-    ).toBeTruthy();
+    expect(screen.queryByText(/Push-Benachrichtigung für folgendes Zielgebiet/)).toBeNull();
     expect(screen.getAllByText(/keine Push-Benachrichtigung versendet/)).toHaveLength(1);
     fireEvent.click(screen.getByRole('radio', { name: /Sofort veröffentlichen/ }));
     await waitFor(() => {
@@ -1204,6 +1203,69 @@ describe('NewsDetailPage', () => {
     await waitFor(() => {
       expect(screen.queryByLabelText('Zeitpunkt der Veröffentlichung')).toBeNull();
     });
+  });
+
+  it('offers only publication and custom timing for a future news item', async () => {
+    render(<NewsDetailPage mode="create" />);
+    fireEvent.click(await screen.findByRole('radio', { name: /Zeitgesteuert/ }));
+    fireEvent.change(screen.getByLabelText('Zeitpunkt der Veröffentlichung'), {
+      target: { value: '2099-01-01' },
+    });
+    const time = document.getElementById('news-scheduled-publication-at-time');
+    if (!time) throw new Error('publication_time_missing');
+    fireEvent.change(time, { target: { value: '00:00' } });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Push-Benachrichtigung senden' }));
+    expect(screen.queryByRole('radio', { name: 'Push jetzt' })).toBeNull();
+    expect(
+      (screen.getByRole('radio', { name: /Push bei Veröffentlichung/ }) as HTMLInputElement).checked
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /Push verzögert/ }));
+    expect(screen.getByLabelText('Versandzeitpunkt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Entwurf/ }));
+    expect(screen.queryByLabelText('Versandzeitpunkt')).toBeNull();
+  });
+
+  it('requires a new push choice after switching from a planned to immediate publication', async () => {
+    render(<NewsDetailPage mode="create" />);
+    fireEvent.click(await screen.findByRole('radio', { name: /Zeitgesteuert/ }));
+    fireEvent.change(screen.getByLabelText('Zeitpunkt der Veröffentlichung'), {
+      target: { value: '2099-01-01' },
+    });
+    const time = document.getElementById('news-scheduled-publication-at-time');
+    if (!time) throw new Error('publication_time_missing');
+    fireEvent.change(time, { target: { value: '00:00' } });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Push-Benachrichtigung senden' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Sofort veröffentlichen/ }));
+    expect(
+      (screen.getByRole('checkbox', { name: 'Push-Benachrichtigung senden' }) as HTMLInputElement)
+        .checked
+    ).toBe(false);
+    expect(screen.queryByRole('radio', { name: 'Push jetzt' })).toBeNull();
+  });
+  it('warns before saving a changed publication date with a planned push', async () => {
+    vi.mocked(getNewsDetail).mockResolvedValueOnce({
+      data: {
+        id: '9082',
+        title: 'Termin',
+        contentType: 'news.article',
+        payload: {},
+        status: 'published',
+        author: 'Redaktion',
+        createdAt: '2026-01-01T10:00:00Z',
+        updatedAt: '2026-01-01T10:00:00Z',
+        visible: true,
+        publishedAt: '2098-12-31T23:00:00Z',
+        pushScheduledAt: '2098-12-31T23:01:00Z',
+      },
+      deviations: [],
+      access: { 'news.update': true, 'news.pushNotification': true },
+    });
+    render(<NewsDetailPage mode="edit" contentId="9082" />);
+    await screen.findByDisplayValue('Termin');
+    fireEvent.change(screen.getByLabelText('Bereich auswählen'), { target: { value: 'settings' } });
+    expect(await screen.findByText(/Geplant für/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Sofort veröffentlichen/ }));
+    expect(screen.getByText(/Beim Speichern wird der geplante Push gestoppt/)).toBeTruthy();
   });
 
   it('renders publication mode radio labels through explicit labels and descriptions', async () => {

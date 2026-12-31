@@ -1,0 +1,10 @@
+{
+  "prNumber": 2633,
+  "body": "Beim Anlegen einer Tour können Sie je nach Berechtigung persönlich oder für Ihre Organisation handeln. Beim erneuten Öffnen ist der passende Zugang vorausgewählt, sofern er verfügbar ist.",
+  "plugins": {
+    "tours": {
+      "version": "0.0.7",
+      "body": "Beim Anlegen einer Tour können Sie je nach Berechtigung persönlich oder für Ihre Organisation handeln. Beim erneuten Öffnen ist der passende Zugang vorausgewählt, sofern er verfügbar ist."
+    }
+  }
+}

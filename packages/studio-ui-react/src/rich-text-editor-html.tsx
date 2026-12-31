@@ -70,7 +70,7 @@ export function RichTextEditorHtml({
           onChange(sanitizedDraft);
         }}
         onBlur={() => {
-          if (preserveSource) return;
+          if (disabled || preserveSource) return;
           const sanitizedDraft = sanitizeAndNormalizeHtml(htmlDraft);
           setHtmlDraft(sanitizedDraft);
           if (sanitizedDraft !== value) {

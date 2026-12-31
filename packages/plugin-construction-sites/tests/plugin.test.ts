@@ -4,7 +4,7 @@ import { constructionSitesMainserverGenericItemOwnership } from '../src/generic-
 import { pluginConstructionSitesTranslations } from '../src/plugin.translations.js';
 
 describe('construction-sites plugin registration', () => {
-  it('owns the exact upstream type and only contributes read/create/update permissions', () => {
+  it('owns the exact upstream type and contributes the standard CRUD permissions', () => {
     expect(constructionSitesMainserverGenericItemOwnership).toMatchObject({
       mainserverGenericType: 'ConstructionSite',
       contentType: 'construction-sites.construction-site',
@@ -13,10 +13,9 @@ describe('construction-sites plugin registration', () => {
       'construction-sites.read',
       'construction-sites.create',
       'construction-sites.update',
+      'construction-sites.delete',
     ]);
-    expect(pluginConstructionSites.actions?.some((item) => item.id.endsWith('.delete'))).toBe(
-      false
-    );
+    expect(pluginConstructionSites.actions?.some((item) => item.id.endsWith('.delete'))).toBe(true);
     expect(pluginConstructionSites.contentHistory).toMatchObject({ mode: 'host' });
   });
   it('provides the same complete translation keys in German and English', () => {

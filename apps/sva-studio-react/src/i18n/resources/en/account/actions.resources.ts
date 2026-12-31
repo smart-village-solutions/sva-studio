@@ -2,6 +2,7 @@ export const actionsAccountENResources = {
   save: 'Save',
   saving: 'Saving…',
   saved: 'Saved',
+  openDetails: 'Open details',
   cancel: 'Cancel',
   retry: 'Retry',
   openSecuritySettings: 'Open security settings',

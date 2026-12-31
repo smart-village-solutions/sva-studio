@@ -14,11 +14,13 @@ const state = vi.hoisted(() => ({
   deleteSvaMainserverCategory: vi.fn(),
   resolveMainserverResourceActor: vi.fn(),
   permissions: vi.fn(),
+  pluginAccess: vi.fn(),
 }));
 
 vi.mock('@sva/auth-runtime/server', async (original) => ({
   ...(await original<typeof import('@sva/auth-runtime/server')>()),
   resolveEffectivePermissions: state.permissions,
+  readConfiguredPluginTenantAccess: state.pluginAccess,
   withAuthenticatedUser: state.withAuthenticatedUser,
   authorizeContentPrimitiveForUser: state.authorizeContentPrimitiveForUser,
   resolveActorInfo: state.resolveActorInfo,
@@ -228,6 +230,43 @@ describe('dispatchSvaMainserverCategoriesRequest', () => {
     });
   });
 
+  it.each(['cockpit-cards.read', 'cockpit-cards.create'])(
+    'limits %s to compatible cockpit options',
+    async (action) => {
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      allow(action);
+      state.listSvaMainserverCategories.mockResolvedValue([
+        { id: '1', name: 'Allgemein', dataTypes: [] },
+        { id: '2', name: 'Service', dataTypes: ['generic_item_cockpit_card'] },
+        { id: '4', name: 'Studio', dataTypes: ['COCKPIT_CARD'] },
+        { id: '3', name: 'Presse', dataTypes: ['news_item'] },
+      ]);
+      const url = 'https://studio.test/api/v1/mainserver/categories';
+      const response = await dispatchSvaMainserverCategoriesRequest(
+        new Request(url + '?dataType=generic_item_cockpit_card')
+      );
+      expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
+        expect.objectContaining({ action, resource: { contentType: 'cockpit-cards.cockpit-card' } })
+      );
+      await expect(response?.json()).resolves.toEqual({
+        data: [
+          { id: '1', name: 'Allgemein' },
+          { id: '2', name: 'Service' },
+          { id: '4', name: 'Studio' },
+        ],
+      });
+      for (const suffix of [
+        '',
+        '?dataType=generic_item_cockpit_card&view=management',
+        '?dataType=generic_item_cockpit_card&dataType=news_item',
+      ]) {
+        expect(
+          (await dispatchSvaMainserverCategoriesRequest(new Request(url + suffix)))?.status
+        ).toBe(403);
+      }
+    }
+  );
+
   it('allows construction editors to read only compatible choices without category-management rights', async () => {
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
     allow('construction-sites.read');
@@ -336,6 +375,73 @@ describe('dispatchSvaMainserverCategoriesRequest', () => {
       expect(state.deleteSvaMainserverCategory).not.toHaveBeenCalled();
     }
   );
+
+  describe('news lookup of the app configuration (#2188)', () => {
+    const newsUrl = 'https://studio.test/api/v1/mainserver/categories?dataType=news_item';
+    const categories = [
+      { id: '1', name: 'Allgemein', dataTypes: [], tagList: 'x', iconName: 'i' },
+      { id: '2', name: 'Amtsblatt', dataTypes: ['news_item'], tagList: 'y' },
+      { id: '3', name: 'Feste', dataTypes: ['event_record'] },
+    ];
+    /** A role without `categories.read`; the module right itself is decided by the real evaluation. */
+    const allowNews = (action: string) => {
+      allow('none');
+      state.permissions.mockResolvedValue({
+        ok: true,
+        permissions: [{ action, resourceType: 'news.appConfiguration', accessScope: 'all' }],
+      });
+    };
+    const lookup = async (url = newsUrl) => {
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      state.listSvaMainserverCategories.mockResolvedValue(categories);
+      return dispatchSvaMainserverCategoriesRequest(new Request(url));
+    };
+
+    it('gives only id and name with the module right and the active plugin', async () => {
+      allowNews('news.appConfiguration.read');
+      state.pluginAccess.mockResolvedValue({ allowed: true });
+      const response = await lookup();
+      expect(response?.status).toBe(200);
+      expect(state.pluginAccess).toHaveBeenCalledWith('de-musterhausen', 'news');
+      await expect(response?.json()).resolves.toEqual({
+        data: [
+          { id: '1', name: 'Allgemein' },
+          { id: '2', name: 'Amtsblatt' },
+        ],
+      });
+    });
+
+    it('keeps the full answer with categories.read', async () => {
+      allow('categories.read');
+      const response = await lookup();
+      await expect(response?.json()).resolves.toEqual({
+        data: [
+          { id: '1', name: 'Allgemein', tagList: 'x', iconName: 'i' },
+          { id: '2', name: 'Amtsblatt', tagList: 'y' },
+        ],
+      });
+    });
+
+    it('refuses without either right and with an inactive plugin', async () => {
+      allowNews('news.read');
+      expect((await lookup())?.status).toBe(403);
+      allowNews('news.appConfiguration.read');
+      state.pluginAccess.mockResolvedValue({ allowed: false });
+      expect((await lookup())?.status).toBe(403);
+      expect(state.listSvaMainserverCategories).not.toHaveBeenCalled();
+    });
+
+    it.each(['?view=management&dataType=news_item', '', '?dataType=event_record', '?dataType=news_item&dataType=tour'])(
+      'does not open "%s" with the module right',
+      async (query) => {
+        allowNews('news.appConfiguration.read');
+        state.pluginAccess.mockResolvedValue({ allowed: true });
+        const response = await lookup(`https://studio.test/api/v1/mainserver/categories${query}`);
+        expect(response?.status).toBe(403);
+        expect(state.listSvaMainserverCategories).not.toHaveBeenCalled();
+      }
+    );
+  });
 
   it.each([
     'https://studio.test/api/v1/mainserver/categories?dataType=unknown',

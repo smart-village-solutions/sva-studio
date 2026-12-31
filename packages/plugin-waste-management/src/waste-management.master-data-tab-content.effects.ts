@@ -17,9 +17,7 @@ export const useWasteMasterDataFractionSuccessRedirect = ({
   readonly search: WasteManagementSearchParams;
 }) => {
   const fractionViewSuccess =
-    search.fractionsView !== 'list' &&
-    (controller.lastOutcome === 'fraction-create-success' ||
-      controller.lastOutcome === 'fraction-update-success');
+    search.fractionsView === 'create' && controller.lastOutcome === 'fraction-create-success';
 
   useEffect(() => {
     if (!fractionViewSuccess) {
@@ -128,9 +126,7 @@ export const useWasteMasterDataLocationSuccessRedirect = ({
   readonly search: WasteManagementSearchParams;
 }) => {
   const locationViewSuccess =
-    search.locationsView !== 'list' &&
-    (controller.lastOutcome === 'location-create-success' ||
-      controller.lastOutcome === 'location-update-success');
+    search.locationsView === 'create' && controller.lastOutcome === 'location-create-success';
 
   useEffect(() => {
     if (!locationViewSuccess) {
@@ -211,14 +207,13 @@ export const useWasteMasterDataLocationEditRouteHydration = ({
       return;
     }
 
-    controller.setLocationDialogMode('edit');
-    controller.setMessage(null);
-    controller.setLastOutcome(null);
-
     if (hydratedLocationIdRef.current === routeLocation.id) {
       return;
     }
 
+    controller.setLocationDialogMode('edit');
+    controller.setMessage(null);
+    controller.setLastOutcome(null);
     controller.setLocationForm(wasteMasterDataFormMappers.collectionLocationToForm(routeLocation));
     hydratedLocationIdRef.current = routeLocation.id;
     setFormResetRevision((current) => current + 1);

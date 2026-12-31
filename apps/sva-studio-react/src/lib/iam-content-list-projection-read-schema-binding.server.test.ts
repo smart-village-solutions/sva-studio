@@ -334,7 +334,7 @@ describe('content projection schema and binding compatibility', () => {
     );
   });
 
-  it('persists compatibility state and credential fingerprint without inventing ownership', async () => {
+  it('persists exact state and credential fingerprint without inventing ownership', async () => {
     process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'compatibility';
     state.listSvaMainserverNews.mockResolvedValue({
       credentialSource: 'user',
@@ -374,7 +374,7 @@ describe('content projection schema and binding compatibility', () => {
         owner_organization_id: null,
         credential_source: 'user',
         credential_fingerprint: 'a'.repeat(64),
-        authorization_mode: 'credential_visible_compatibility',
+        authorization_mode: 'exact',
       }),
     ]);
   });
@@ -511,7 +511,7 @@ describe('content projection schema and binding compatibility', () => {
     });
   });
 
-  it('populates binding metadata in shadow mode without changing projected read ownership', async () => {
+  it('projects the confirmed owner in shadow mode', async () => {
     process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.loadCurrentMainserverDataProviderBinding.mockImplementation(
       async (input: { principalType: 'organization' | 'user' }) => ({
@@ -553,9 +553,9 @@ describe('content projection schema and binding compatibility', () => {
         id: 'news-shadow',
         source_data_provider_id: 'provider-organization',
         credential_fingerprint: 'b'.repeat(64),
-        authorization_mode: 'credential_visible_compatibility',
+        authorization_mode: 'exact',
         owner_user_id: null,
-        owner_organization_id: null,
+        owner_organization_id: 'org-1',
       }),
     ]);
   });

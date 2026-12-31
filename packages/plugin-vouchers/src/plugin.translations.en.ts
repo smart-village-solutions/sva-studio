@@ -8,6 +8,7 @@ export const voucherTranslationsEn = {
     empty: 'No vouchers found.',
   },
   actions: {
+    openLocation: 'Open redemption location “{{name}}”',
     removeCategory: 'Remove category {{name}}',
     create: 'Create voucher',
     edit: 'Edit',
@@ -41,6 +42,7 @@ export const voucherTranslationsEn = {
     intro: 'Describe the benefit, choose its location and set redemption limits.',
   },
   sections: {
+    owner: 'Owner',
     basics: 'Basic information',
     location: 'Redemption location',
     discount: 'Benefit',
@@ -96,6 +98,10 @@ export const voucherTranslationsEn = {
     visible: 'Visible',
   },
   help: {
+    owner:
+      'You cannot change the owner here. Transferring the redemption location also transfers all its vouchers.',
+    missingOwnerLocation:
+      'You cannot change the owner here. Check the redemption location assigned to this voucher.',
     categories: 'If needed, select one or more existing categories.',
     quotaSummary: '{{maximum}} redemptions in total · {{period}}.',
     personAboveTotal:
@@ -127,21 +133,6 @@ export const voucherTranslationsEn = {
     error: 'The request could not be completed. Your entries are retained.',
     invalid: 'Please check the highlighted fields.',
     dirtyVisibility: 'Save or discard your content changes first.',
-    mediaPickerLoading: 'Loading media.',
-    imagePickerEmpty: 'No images found.',
-    mediaPickerUploadRegionLabel: 'Upload image file',
-    mediaPickerUploadTitle: 'Upload new media',
-    mediaPickerUploadDescription: 'Upload an image and review its metadata before assigning it.',
-    mediaPickerSelectFile: 'Choose file',
-    mediaPickerUploadSupportLabel: 'Supported formats: JPG, PNG, and WebP.',
-    mediaPickerReviewTitle: 'Review metadata',
-    mediaPickerReviewDescription: 'Complete title, alt text, and metadata before using this asset.',
-    mediaPickerAltText: 'Alt text',
-    mediaPickerLicense: 'License',
-    mediaPickerBackToLibrary: 'Back to library',
-    mediaPickerBackToUpload: 'Back to upload',
-    mediaPickerOpenMediaManagement: 'Open in media management',
-    mediaPickerUseMedia: 'Use media',
     categoriesUnavailable:
       'Categories could not be loaded. Existing assignments are retained in the form.',
   },

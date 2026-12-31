@@ -52,7 +52,10 @@ const routeState = vi.hoisted(() => ({
   appCatalogReadActions: [] as string[],
   appCatalogAccessCurrent: true,
   keepPageDuringRevalidation: false,
+  useContents: vi.fn(),
 }));
+
+vi.mock('../hooks/use-contents', () => ({ useContents: routeState.useContents }));
 
 vi.mock('../providers/locale-provider', () => ({ useLocale: () => ({ locale: 'de' }) }));
 
@@ -129,13 +132,18 @@ vi.mock('../routes/app-configuration/-places-page', () => ({
   AppModulePlacesPage: () => <div data-testid="app-module-places-page">places</div>,
 }));
 
+vi.mock('../routes/app-configuration/-events-page', () => ({
+  AppModuleEventsPage: () => <div data-testid="app-module-events-page">events</div>,
+}));
+
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   lazyRouteComponent: (await importOriginal<typeof import('@tanstack/react-router')>()).lazyRouteComponent,
   useBlocker: () => ({ status: 'idle', proceed: undefined, reset: undefined }),
   useLoaderData: routeState.useLoaderData,
   useParams: () => routeState.params,
   useSearch: () => routeState.search,
-  useLocation: () => ({ pathname: '/admin/media' }),
+  useLocation: () => ({ pathname: '/admin/media', state: {} }),
+  useRouterState: () => true,
   useNavigate: () => vi.fn(),
   Link: ({ children }: { children?: unknown }) => <>{children}</>,
 }));
@@ -145,7 +153,8 @@ vi.mock('@sva/routing', () => ({
   normalizeRoleDetailTab: routeState.normalizeRoleDetailTab,
 }));
 
-vi.mock('@sva/routing/route-search', () => ({
+vi.mock('@sva/routing/route-search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sva/routing/route-search')>()),
   normalizeIamTab: routeState.normalizeIamTab,
   normalizeRoleDetailTab: routeState.normalizeRoleDetailTab,
   normalizeOrganizationDetailTab: routeState.normalizeOrganizationDetailTab,
@@ -156,9 +165,10 @@ vi.mock('../i18n', () => ({
   mergeI18nResources: vi.fn(),
   resetMergedI18nResources: vi.fn(),
   resetTranslatorCache: vi.fn(),
-  t: (key: string) =>
+  t: (key: string, values?: { name?: string }) =>
     (
       ({
+        'content.ownership.externalOwner': values?.name + ' (extern)',
         'interfaces.messages.loading': 'Interfaces loading fallback',
         'shell.sidebar.sections.dataManagement': 'Data management',
         'shell.sidebar.media': 'Media',
@@ -177,6 +187,7 @@ vi.mock('../i18n', () => ({
         'content.principal.contextLoading': 'Author context loading',
         'content.principal.contextUnavailable': 'Author context unavailable',
         'content.principal.resourceLoading': 'Resource principal loading',
+        'content.principal.resourceDenied': 'Read access denied',
         'content.principal.resourceUnavailable': 'Resource principal unavailable',
         'shell.sidebar.help': 'Help',
         'shell.sidebar.support': 'Support',
@@ -298,7 +309,15 @@ vi.mock('../lib/plugins', async () => {
       'jobs.job',
       {
         JobsEditPage: () => <div data-testid="jobs-edit-page" />,
-        JobsListPage: () => <div data-testid="jobs-list" />,
+        JobsListPage: ({
+          contentList,
+        }: {
+          contentList?: import('@sva/plugin-sdk').HostContentListViewData;
+        }) => (
+          <div data-testid="jobs-list">
+            {contentList?.items.map(({ id, title }) => <span key={id}>{title}</span>)}
+          </div>
+        ),
       },
       [['jobsDetail', 'JobsEditPage'], ['jobsList', 'JobsListPage']],
     ],
@@ -312,7 +331,9 @@ vi.mock('../lib/plugins', async () => {
         resourceId: `${id}.content`,
         contentUi: {
           contentType,
-          ...(id === 'jobs' ? { hostContentList: { usePluginListView: true } } : {}),
+          ...(id === 'jobs' || id === 'faq'
+            ? { hostContentList: { usePluginListView: true, dataSource: 'host-projection' } }
+            : {}),
           bindings: Object.fromEntries(
             views.map(([bindingKey]) => [
               bindingKey.endsWith('List') ||
@@ -333,7 +354,7 @@ vi.mock('../lib/plugins', async () => {
     viewBindings: views
       .filter(
         ([bindingKey]) =>
-          !['newsList', 'eventsList', 'genericItemsList', 'poiList', 'surveysList'].includes(
+          !['newsList', 'eventsList', 'genericItemsList', 'poiList', 'surveysList', 'projectsList', 'cockpitCardsList'].includes(
             bindingKey
           )
       )
@@ -371,7 +392,7 @@ vi.mock('../lib/plugins', async () => {
             list: { bindingKey: 'constructionSitesList' },
             detail: { bindingKey: 'constructionSitesDetail' },
           },
-          hostContentList: { usePluginListView: true },
+          hostContentList: { usePluginListView: true, dataSource: 'host-projection' },
         },
       },
     ],
@@ -380,9 +401,16 @@ vi.mock('../lib/plugins', async () => {
         bindingKey: 'constructionSitesList',
         component: ({
           principalControl,
+          contentList,
         }: {
           principalControl?: MainserverPrincipalControlModel;
-        }) => <div data-testid="construction-list-principal">{principalControl?.value}</div>,
+          contentList?: import('@sva/plugin-sdk').HostContentListViewData;
+        }) => (
+          <>
+            <div data-testid="construction-list-principal">{principalControl?.value}</div>
+            <div data-testid="construction-list-rows">{contentList?.items.map(({ title }) => title).join(', ')}</div>
+          </>
+        ),
       },
       {
         bindingKey: 'constructionSitesDetail',
@@ -398,10 +426,12 @@ vi.mock('../lib/plugins', async () => {
   return {
     studioPlugins,
     studioAdminResources: adminResources,
+    studioContentTypes: [],
     studioBuildTimeRegistry: {
       adminResources,
       contentTypes: [{ contentType: 'faq', titleKey: 'faq.navigation.title' }],
       mainserverGenericTypeRegistry: new Map([['FAQ', 'faq']]),
+      pluginPermissionRegistry: new Map(),
     },
   };
 });
@@ -734,8 +764,10 @@ vi.mock('@sva/plugin-faq', () => ({
   FaqEditPage: ({ principalControl }: { principalControl?: { value: string } }) => (
     <div data-testid="faq-edit-page" data-principal-value={principalControl?.value} />
   ),
-  FaqListPage: (props: Record<string, unknown>) => (
-    <div data-testid="faq-list-page" data-prop-keys={Object.keys(props).join(',')} />
+  FaqListPage: (props: { contentList?: import('@sva/plugin-sdk').HostContentListViewData }) => (
+    <div data-testid="faq-list-page" data-prop-keys={Object.keys(props).join(',')}>
+      {props.contentList?.items.map(({ id, title }) => <span key={id}>{title}</span>)}
+    </div>
   ),
 }));
 
@@ -756,7 +788,6 @@ vi.mock('@sva/plugin-projects', () => ({
   ProjectsEditPage: ({ principalControl }: { principalControl?: { value: string } }) => (
     <div data-testid="projects-edit-page" data-principal-value={principalControl?.value} />
   ),
-  ProjectsListPage: () => <div data-testid="projects-list-page" />,
 }));
 
 vi.mock('@sva/plugin-poi', () => ({
@@ -838,6 +869,11 @@ vi.mock('@sva/plugin-categories', () => ({
 
 describe('appRouteBindings', () => {
   beforeEach(() => {
+    routeState.useContents.mockReset().mockReturnValue({
+      contents: [],
+      pagination: { page: 1, pageSize: 25, total: 0 },
+      metadata: null,
+    });
     routeState.appCatalogReadActions = [];
     routeState.appCatalogAccessCurrent = true;
     routeState.keepPageDuringRevalidation = false;
@@ -1156,6 +1192,18 @@ describe('appRouteBindings', () => {
     render(<PlacesPage />);
 
     expect((await screen.findByTestId('app-module-places-page')).textContent).toBe('places');
+  });
+
+  it('binds the events module page lazily (#2189)', async () => {
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const EventsPage = appRouteBindings.appModuleEvents;
+    if (!EventsPage) throw new Error('missing events binding');
+    expect(EventsPage.preload).toBeTypeOf('function');
+    await EventsPage.preload?.();
+
+    render(<EventsPage />);
+
+    expect((await screen.findByTestId('app-module-events-page')).textContent).toBe('events');
   });
 
   it('renders the concrete modules binding instead of the system placeholder', async () => {
@@ -1551,7 +1599,7 @@ describe('appRouteBindings', () => {
         init: { headers: createMainserverReadHeaders('user') },
       });
     } else {
-      expect((await screen.findByRole('alert')).textContent).toContain('Resource principal unavailable');
+      expect((await screen.findByRole('alert')).textContent).toContain('Read access denied');
       expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
     }
   });
@@ -1627,10 +1675,11 @@ describe('appRouteBindings', () => {
     ['not_found', 404, true],
     ['organization_mainserver_credentials_missing', 404, true],
     ['forbidden', 404, true],
-    ['database_unavailable', 404, false],
+    ['database_unavailable', 404, true],
+    ['network_error', 404, true],
     ['forbidden', 403, false],
   ] as const)(
-    'tries personal credentials only for principal-specific detail failures (%s, IAM %s)',
+    'tries the other detail source after an unsuccessful source read (%s, IAM %s)',
     async (code, iamStatus, retries) => {
       routeState.params = { id: '4711' };
       routeState.organizationContext = {
@@ -1659,7 +1708,9 @@ describe('appRouteBindings', () => {
           })
         );
       }
-      routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError(code));
+      routeState.requestMainserverJson
+        .mockRejectedValueOnce(new MainserverApiError('acting_principal_type_required'))
+        .mockRejectedValueOnce(new MainserverApiError(code));
       const { appRouteBindings } = await import('./app-route-bindings');
       render(<appRouteBindings.poiDetail />);
 
@@ -1669,53 +1720,118 @@ describe('appRouteBindings', () => {
         );
         expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(2, {
           url: '/api/v1/mainserver/poi/4711',
+          init: { headers: createMainserverReadHeaders('organization') },
+        });
+        expect(routeState.requestMainserverJson).toHaveBeenNthCalledWith(3, {
+          url: '/api/v1/mainserver/poi/4711',
           init: { headers: createMainserverReadHeaders('user') },
         });
       } else {
-        expect((await screen.findByRole('alert')).textContent).toContain(
-          'Resource principal unavailable'
-        );
-        expect(routeState.requestMainserverJson).toHaveBeenCalledTimes(iamStatus === 404 ? 1 : 0);
+        expect((await screen.findByRole('alert')).textContent).toContain('Read access denied');
+        expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
       }
     }
   );
 
-  it('uses the personal Jobs list link while the active organization is the editor default', async () => {
+  it.each([undefined, 'organization'] as const)(
+    'opens a personal Jobs direct link using the server selection despite projection %s',
+    async (credentialSource) => {
+      routeState.params = { id: '909' };
+      routeState.organizationContext = {
+        activeOrganizationId: 'org-1',
+        organizations: [{
+          organizationId: 'org-1', organizationKey: 'town', displayName: 'Town',
+          organizationType: 'municipality', contentAuthorPolicy: 'org_only',
+          isActive: true, isDefaultContext: true,
+        }],
+      };
+      routeState.getContent.mockResolvedValue({ data: { credentialSource } });
+      routeState.requestMainserverJson.mockImplementation(async ({ onResponse }) => {
+        onResponse?.({ actingPrincipalType: 'user' });
+        return { data: { dataProvider: { id: 'provider-1' } } };
+      });
+      const { MainserverResourcePrincipalBoundary } =
+        await import('./mainserver-resource-principal-boundary');
+      render(
+        <MainserverResourcePrincipalBoundary contentType="jobs.job">
+          {(control) => <div data-testid="job-principal">{control.value}</div>}
+        </MainserverResourcePrincipalBoundary>
+      );
+      expect((await screen.findByTestId('job-principal')).textContent).toBe('user');
+      expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+        url: '/api/v1/mainserver/jobs/909', onResponse: expect.any(Function),
+      });
+    }
+  );
+
+  it('does not replace a denied explicit Jobs source with the projected source', async () => {
     routeState.params = { id: '909' };
-    routeState.search = { principal: 'user' };
+    routeState.search = { principal: 'organization' };
     routeState.organizationContext = {
       activeOrganizationId: 'org-1',
       organizations: [{
-        organizationId: 'org-1',
-        organizationKey: 'org-1',
-        displayName: 'Town',
-        organizationType: 'municipality',
-        contentAuthorPolicy: 'org_or_personal',
-        isActive: true,
-        isDefaultContext: true,
+        organizationId: 'org-1', organizationKey: 'town', displayName: 'Town',
+        organizationType: 'municipality', contentAuthorPolicy: 'org_only',
+        isActive: true, isDefaultContext: true,
       }],
     };
-    const { IamHttpError } = await import('../lib/iam-http-client');
-    routeState.getContent.mockRejectedValue(
-      new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
-    );
-    routeState.requestMainserverJson.mockResolvedValue({
-      data: { dataProvider: { id: 'provider-1' } },
-    });
+    routeState.getContent.mockResolvedValue({ data: { credentialSource: 'user' } });
+    routeState.requestMainserverJson.mockRejectedValueOnce(new MainserverApiError('forbidden'));
     const { MainserverResourcePrincipalBoundary } =
       await import('./mainserver-resource-principal-boundary');
     render(
       <MainserverResourcePrincipalBoundary contentType="jobs.job">
-        {(control) => <div data-testid="job-principal">{control.value}</div>}
+        {() => <div data-testid="job-editor" />}
       </MainserverResourcePrincipalBoundary>
     );
-
-    expect((await screen.findByTestId('job-principal')).textContent).toBe('user');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByTestId('job-editor')).toBeNull();
+    expect(routeState.requestMainserverJson).toHaveBeenCalledOnce();
     expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
       url: '/api/v1/mainserver/jobs/909',
-      init: { headers: createMainserverReadHeaders('user') },
+      init: { headers: createMainserverReadHeaders('organization') },
     });
   });
+
+  it.each(['org_or_personal', 'org_only'] as const)(
+    'uses the personal Jobs list link with the %s policy',
+    async (contentAuthorPolicy) => {
+      routeState.params = { id: '909' };
+      routeState.search = { principal: 'user' };
+      routeState.organizationContext = {
+        activeOrganizationId: 'org-1',
+        organizations: [{
+          organizationId: 'org-1',
+          organizationKey: 'org-1',
+          displayName: 'Town',
+          organizationType: 'municipality',
+          contentAuthorPolicy,
+          isActive: true,
+          isDefaultContext: true,
+        }],
+      };
+      const { IamHttpError } = await import('../lib/iam-http-client');
+      routeState.getContent.mockRejectedValue(
+        new IamHttpError({ status: 404, code: 'not_found', message: 'Test' })
+      );
+      routeState.requestMainserverJson.mockResolvedValue({
+        data: { dataProvider: { id: 'provider-1' } },
+      });
+      const { MainserverResourcePrincipalBoundary } =
+        await import('./mainserver-resource-principal-boundary');
+      render(
+        <MainserverResourcePrincipalBoundary contentType="jobs.job">
+          {(control) => <div data-testid="job-principal">{control.value}</div>}
+        </MainserverResourcePrincipalBoundary>
+      );
+
+      expect((await screen.findByTestId('job-principal')).textContent).toBe('user');
+      expect(routeState.requestMainserverJson).toHaveBeenCalledWith({
+        url: '/api/v1/mainserver/jobs/909',
+        init: { headers: createMainserverReadHeaders('user') },
+      });
+    }
+  );
 
   it('retains the mounted detail editor but disables it while its principal context is rechecked', async () => {
     routeState.params = { id: 'content-1' };
@@ -1961,7 +2077,7 @@ describe('appRouteBindings', () => {
       'false'
     );
     expect(screen.getByTestId('content-ownership-panel').textContent).toBe(
-      'Nicht zugeordneter DataProvider'
+      'Nicht zugeordneter DataProvider (extern)'
     );
   });
 
@@ -2121,6 +2237,87 @@ describe('appRouteBindings', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'content.actions.back' }));
     expect(screen.getByTestId(testId)).toBeTruthy();
+  });
+
+  it('passes the filtered host projection to the Jobs view during a refresh', async () => {
+    routeState.search = {
+      type: 'jobs.job', page: 2, pageSize: 25, q: 'Planung',
+      employmentType: 'Vollzeit', visible: 'false', temporal: 'planned',
+    };
+    routeState.useContents.mockReturnValue({
+      contents: [{ id: 'job-1', title: 'Planung' }],
+      pagination: { page: 2, pageSize: 25, total: 28 },
+      metadata: {
+        hasRunningMainserverSync: true,
+        isTotalFinal: false,
+        mainserverSyncStates: [{ contentType: 'jobs.job', isSyncRunning: true }],
+      },
+    });
+    const { appRouteBindings } = await import('./app-route-bindings');
+    render(<appRouteBindings.content />);
+
+    expect(screen.getByTestId('jobs-list').textContent).toBe('Planung');
+    expect(routeState.useContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'jobs.job', q: 'Planung', page: 2, pageSize: 25,
+        jobFilters: { employmentType: 'Vollzeit', visible: 'false', temporal: 'planned' },
+      })
+    );
+    expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
+  });
+
+  it('keeps projected Jobs visible when writing context is unavailable for the current organization', async () => {
+    routeState.search = { type: 'jobs.job' };
+    routeState.organizationContext = { activeOrganizationId: 'org-1', organizations: [] };
+    routeState.organizationContextError = new Error('unavailable');
+    routeState.useContents.mockReturnValue({
+      contents: [{ id: 'job-1', title: 'Planung' }],
+      pagination: { page: 1, pageSize: 25, total: 1 },
+    });
+    const { appRouteBindings } = await import('./app-route-bindings');
+    render(<appRouteBindings.content />);
+
+    expect(screen.getByTestId('jobs-list').textContent).toBe('Planung');
+  });
+
+  it('uses the same host projection for another registered view and its language filter', async () => {
+    routeState.search = { type: 'faq.faq', languageCode: ' DE-de ' };
+    routeState.useContents.mockReturnValue({
+      contents: [{ id: 'faq-1', title: 'Öffnungszeiten' }],
+      pagination: { page: 1, pageSize: 25, total: 1 },
+    });
+    const { appRouteBindings } = await import('./app-route-bindings');
+    render(<appRouteBindings.content />);
+
+    expect(screen.getByTestId('faq-list-page').textContent).toBe('Öffnungszeiten');
+    expect(routeState.useContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'faq.faq', languageCode: 'de-de', page: 1, pageSize: 25, sortBy: undefined,
+      })
+    );
+    expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
+  });
+
+  it('passes the construction site snapshot and range filters to the registered overview', async () => {
+    routeState.search = {
+      type: 'construction-sites.construction-site', q: 'Brücke',
+      category: 'Verkehr', dateStart: '2026-03-03', dateEnd: '2026-03-10',
+    };
+    routeState.useContents.mockReturnValue({
+      contents: [{ id: 'site-1', title: 'Brücke' }],
+      pagination: { page: 1, pageSize: 25, total: 1 },
+    });
+    const { appRouteBindings } = await import('./app-route-bindings');
+    render(<appRouteBindings.content />);
+
+    expect(screen.getByTestId('construction-list-rows').textContent).toBe('Brücke');
+    expect(routeState.useContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'construction-sites.construction-site', q: 'Brücke',
+        constructionSiteFilters: { category: 'Verkehr', dateStart: '2026-03-03', dateEnd: '2026-03-10' },
+      })
+    );
+    expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
   });
 
   it('offers organization or personal principal choice when contentAuthorPolicy is org_or_personal', async () => {
@@ -2466,7 +2663,7 @@ describe('appRouteBindings', () => {
     cleanup();
 
     render(<appRouteBindings.projectsList />);
-    expect(screen.getByTestId('projects-list-page')).toBeTruthy();
+    expect(screen.getByTestId('content-list-page')).toBeTruthy();
     cleanup();
 
     render(<appRouteBindings.projectsEditor />);

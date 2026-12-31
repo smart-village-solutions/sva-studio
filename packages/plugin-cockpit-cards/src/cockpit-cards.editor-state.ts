@@ -39,7 +39,7 @@ const defaults: CockpitCardFormValues = {
   link: '',
   linkText: '',
   openInNewTab: false,
-  visible: true,
+  visible: false,
   publicationDate: '',
 };
 

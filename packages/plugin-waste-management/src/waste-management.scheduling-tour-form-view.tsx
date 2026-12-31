@@ -1,8 +1,16 @@
 import { useNavigate } from '@tanstack/react-router';
 import { formatCalendarDate, usePluginTranslation } from '@sva/plugin-sdk';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, Button,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+  Button,
 } from '@sva/studio-ui-react';
 
 import { useWasteSchedulingViewModel } from './use-waste-scheduling-view-model.js';
@@ -18,12 +26,14 @@ const resolveRestoredDate = (controller: WasteViewModel): string | undefined => 
   if (!tour || !overview || tourShiftForm.actualDate !== null) return undefined;
   const origin = tourShiftForm.originalDate;
   const originYear = Number(origin.slice(0, 4));
-  const schedule = { ...overview,
+  const schedule = {
+    ...overview,
     tourDateShifts: overview.tourDateShifts.filter((shift) => shift.id !== tourShiftForm.id),
   };
   for (const year of [originYear, originYear + 1]) {
-    const restored = calculateTourOccurrenceEntriesForYearInternal(tour, year, schedule)
-      .find((entry) => entry.origins.includes(origin));
+    const restored = calculateTourOccurrenceEntriesForYearInternal(tour, year, schedule).find(
+      (entry) => entry.origins.includes(origin)
+    );
     if (restored) return formatCalendarDate(restored.date) ?? restored.date;
   }
   return undefined;
@@ -39,30 +49,35 @@ export const WasteSchedulingTourFormView = ({
   const navigate = useNavigate();
   const pt = usePluginTranslation('wasteManagement');
   const restoredDate = resolveRestoredDate(controller);
-  const restoreAction = controller.tourShiftForm.actualDate === null ? (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button type="button" variant="secondary" disabled={controller.saving}>
-          {pt('scheduling.tour.actions.restore')}
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{pt('scheduling.tour.actions.restore')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {restoredDate ? pt('scheduling.tour.dialog.restoreDate', { date: restoredDate })
-              : pt('scheduling.tour.dialog.restoreDescription')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{pt('scheduling.tour.actions.cancel')}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => void controller.onRestoreTourPickup()}>
+  const restoreAction =
+    controller.tourShiftForm.actualDate === null ? (
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button type="button" variant="secondary" disabled={controller.saving}>
             {pt('scheduling.tour.actions.restore')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  ) : null;
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pt('scheduling.tour.actions.restore')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {restoredDate
+                ? pt('scheduling.tour.dialog.restoreDate', { date: restoredDate })
+                : pt('scheduling.tour.dialog.restoreDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{pt('scheduling.tour.actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="primary"
+              onClick={() => void controller.onRestoreTourPickup()}
+            >
+              {pt('scheduling.tour.actions.restore')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    ) : null;
 
   return (
     <WasteSchedulingFormContent

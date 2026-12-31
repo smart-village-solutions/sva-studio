@@ -414,119 +414,27 @@ The system SHALL resolve instance-specific SVA-Mainserver endpoint configuration
 - **THEN** it reads the canonical `sva_mainserver` interface from the external-interface registry
 - **AND** disabled or missing records remain fail-closed
 
-### Requirement: News Mutations Preserve Policy-Driven Mainserver Delegation
-
-The system SHALL execute News create, update, archive, and delete mutations with the effective Mainserver credentials resolved for the active organization context. For `org_only`, the mutation path uses only the active organization's credentials. For `org_or_personal`, the mutation path prefers the active organization's credentials and falls back to the current user's Keycloak-backed credentials only when the organization has no complete credential set.
-
-#### Scenario: News mutation uses organization credentials for `org_only`
-
-- **GIVEN** a user has local Studio permission and the active organization's `contentAuthorPolicy` is `org_only`
-- **WHEN** the user submits a valid News mutation
-- **THEN** the server obtains an access token using the active organization's Mainserver credentials
-- **AND** the GraphQL mutation is executed with that token
-- **AND** the resulting News item is mapped back to the Plugin News model
-
-#### Scenario: News mutation falls back to user credentials for `org_or_personal`
-
-- **GIVEN** a user has local Studio permission and the active organization's `contentAuthorPolicy` is `org_or_personal`
-- **AND** the active organization has no complete Mainserver credentials
-- **WHEN** the user submits a valid News mutation
-- **THEN** the server obtains an access token using the current user's Keycloak-backed Mainserver credentials
-- **AND** the GraphQL mutation is executed with that token
-- **AND** the resulting News item is mapped back to the Plugin News model
-
-#### Scenario: Mainserver denies mutation
-
-- **GIVEN** the user has local Studio permission but the Mainserver denies the delegated mutation
-- **WHEN** the mutation response indicates unauthorized or forbidden
-- **THEN** Studio surfaces a deterministic authorization error
-- **AND** Studio does not retry with shared or elevated credentials
-
-### Requirement: Event And POI Mutations Preserve Policy-Driven Mainserver Delegation
-
-The system SHALL execute Event and POI create, update, archive, and delete mutations with the effective Mainserver credentials resolved for the active organization context. For `org_only`, the mutation path uses only the active organization's credentials. For `org_or_personal`, the mutation path prefers the active organization's credentials and falls back to the current user's Keycloak-backed credentials only when the organization has no complete credential set.
-
-#### Scenario: Event mutation uses organization credentials for `org_only`
-
-- **GIVEN** a user has local Studio permission and the active organization's `contentAuthorPolicy` is `org_only`
-- **WHEN** the user submits a valid Event mutation
-- **THEN** the server obtains an access token using the active organization's Mainserver credentials
-- **AND** the GraphQL mutation is executed with that token
-- **AND** the resulting Event is mapped back to the Events plugin model
-
-#### Scenario: POI mutation uses organization credentials for `org_only`
-
-- **GIVEN** a user has local Studio permission and the active organization's `contentAuthorPolicy` is `org_only`
-- **WHEN** the user submits a valid POI mutation
-- **THEN** the server obtains an access token using the active organization's Mainserver credentials
-- **AND** the GraphQL mutation is executed with that token
-- **AND** the resulting POI is mapped back to the POI plugin model
-
-#### Scenario: Event and POI mutations fall back for `org_or_personal`
-
-- **GIVEN** a user has local Studio permission and the active organization's `contentAuthorPolicy` is `org_or_personal`
-- **AND** the active organization has no complete Mainserver credentials
-- **WHEN** the user submits a valid Event or POI mutation
-- **THEN** the server obtains an access token using the current user's Keycloak-backed Mainserver credentials
-- **AND** the GraphQL mutation is executed with that token
-- **AND** the resulting entity is mapped back to the corresponding plugin model
-
-#### Scenario: Mainserver denies mutation
-
-- **GIVEN** the user has local Studio permission but the Mainserver denies the delegated Event or POI mutation
-- **WHEN** the mutation response indicates unauthorized or forbidden
-- **THEN** Studio surfaces a deterministic authorization error
-- **AND** Studio does not retry with shared or elevated credentials
-
 ### Requirement: Mainserver-Credential-Auflösung respektiert den aktiven Organisationskontext
 
-The system SHALL resolve effective SVA Mainserver credentials from the active organization context before any server-side Mainserver adapter performs token acquisition or a GraphQL call. `contentAuthorPolicy` defines whether the adapter uses only organization credentials or falls back from the active organization to the current user's Keycloak-backed credentials.
+Das System SHALL Mainserver-Zugänge vor einem Upstream-Aufruf serverseitig im aktuellen Instanz- und Sitzungskontext auflösen. Redaktionelle Reads und Content-Mutationen SHALL für die Zugangswahl den IAM-Vertrag „Delegation an den SVA-Mainserver im aktiven Organisationskontext“ anwenden.
 
-#### Scenario: `org_only` uses only active organization credentials
+#### Scenario: Redaktioneller Read verwendet die vom IAM-Scope bestimmten Sichten
 
-- **GIVEN** a server-side Mainserver adapter resolves credentials for a request with `activeOrganizationId`
-- **WHEN** the active organization's `contentAuthorPolicy` is `org_only`
-- **THEN** the adapter uses only the credentials stored for that active organization
-- **AND** it does not retry with user credentials if the organization credentials are missing or incomplete
+- **WHEN** ein fachlicher Listen-, Detail- oder unterstützter Such-Read ausgeführt wird
+- **THEN** löst der Host die durch den IAM-Lesevertrag bestimmten erforderlichen Sichten auf
+- **AND** isoliert deren Ergebnisse je Konto, Instanz und Kontext
 
-#### Scenario: `org_or_personal` falls back to the current user
+#### Scenario: Fehlender Organisationskontext
 
-- **GIVEN** a server-side Mainserver adapter resolves credentials for a request with `activeOrganizationId`
-- **WHEN** the active organization's `contentAuthorPolicy` is `org_or_personal`
-- **AND** the active organization has no complete Mainserver credentials
-- **THEN** the adapter falls back to the current user's Keycloak-backed credentials
-- **AND** it continues to reject shared instance credentials or browser-provided credentials
+- **WHEN** kein aktiver Organisationskontext validiert ist
+- **THEN** unterbleibt ein organisationsbezogener Zugriff über andere Mitgliedschaften, Hierarchien oder frühere Kontexte
+- **AND** ein ausdrücklich organisatorischer Mutationsprincipal wird mit `organization_mainserver_credentials_missing` abgewiesen
 
-#### Scenario: No active organization context blocks org-scoped credential lookup
+#### Scenario: Zugangsdaten fehlen
 
-- **GIVEN** a server-side Mainserver adapter resolves credentials for a request without `activeOrganizationId`
-- **WHEN** credential resolution starts
-- **THEN** the adapter does not trigger an organization-scoped lookup
-- **AND** it does not search across other memberships, hierarchy nodes, or previously active organization contexts for organization credentials
-
-#### Scenario: No active organization context keeps the org-only path fail-closed
-
-- **GIVEN** a server-side Mainserver adapter resolves credentials for a request without `activeOrganizationId`
-- **WHEN** the org-scoped `org_only` resolution path is required
-- **THEN** no upstream token or GraphQL request is started
-- **AND** the adapter propagates the resolver error code `organization_mainserver_credentials_missing` without remapping it
-
-#### Scenario: Adapter propagates the org-scoped resolver error unchanged
-
-- **GIVEN** a server-side Mainserver adapter resolves credentials for a request with `activeOrganizationId`
-- **WHEN** the active organization's `contentAuthorPolicy` is `org_only`
-- **AND** the active organization has no complete Mainserver credentials
-- **THEN** no upstream token or GraphQL request is started
-- **AND** the adapter propagates the resolver error code `organization_mainserver_credentials_missing` without remapping it
-
-#### Scenario: Adapter propagates the shared missing-credentials error unchanged
-
-- **GIVEN** a server-side Mainserver adapter resolves credentials for a request with `activeOrganizationId`
-- **WHEN** the active organization's `contentAuthorPolicy` is `org_or_personal`
-- **AND** the active organization has no complete Mainserver credentials
-- **AND** the current user has no complete current or legacy Mainserver credentials
-- **THEN** no upstream token or GraphQL request is started
-- **AND** the adapter propagates the resolver error code `missing_credentials` without remapping it
+- **WHEN** für einen einzeln aufgelösten Zugang erforderliche Credentials fehlen
+- **THEN** behält der Server die Fehleridentität des Resolvers bei
+- **AND** behandelt er fehlende erforderliche Read-Sichten nach dem IAM-Teilfehlerszenario
 
 ### Requirement: Mainserver credential and token caches stay isolated per active organization context
 
@@ -748,7 +656,7 @@ Credential-Kontext, aktive Abfrageorganisation, freie Autorenwerte, externe Orga
 - **WHEN** Studio den Datensatz projiziert
 - **THEN** persistiert es DataProvider und Credential-Kontext als Quellmetadaten
 - **AND** setzt keinen Owner aus Actor, aktiver Organisation oder Credential-Quelle
-- **AND** kennzeichnet die Scope-Auswertung als `credential_visible_compatibility`
+- **AND** wendet für den Lesescope die expliziten Rolloutmodi des IAM-Vertrags an. Im Modus `automatic` bleibt ein betroffener eingeschränkter Scope gesperrt.
 
 #### Scenario: Mutationsprincipal weicht vom ursprünglichen Inhaber ab
 
@@ -1501,15 +1409,13 @@ Das System MUST Existenz, Identität, fachliche Felder, Lifecycle, Veröffentlic
 
 ### Requirement: IAM autorisiert Mainserver-Content-Aktionen ohne lokale fachliche Ownership
 
-Das System MUST Studio-IAM-Actions weiterhin vor Listen-, Detail- und Mutationszugriffen prüfen. IAM MUST dabei die erlaubte Aktion und den effektiven Organisations- oder Benutzerkontext bestimmen, darf aber weder die fachliche Existenz noch Status, Autor, Veröffentlichung oder Ownership eines Mainserver-Inhalts aus einem lokalen Content-Core ableiten.
+Das System SHALL vor Listen-, Detail-, Such- und Mutationszugriffen die zum Inhaltstyp und Vorgang passende Studio-IAM-Action prüfen. Für Mainserver-Reads SHALL der Host die Inhabernachweise und Scopes nach dem IAM-Lesevertrag auswerten. Fachliche Existenz, Veröffentlichung und Status bleiben im Mainserver führend.
 
-#### Scenario: Read-Action ist vorhanden und lokaler Core fehlt
+#### Scenario: Mainserver-Bestand ist ohne lokalen Content-Core lesbar
 
-- **GIVEN** ein Mainserver-Inhalt existiert ohne lokalen Content-Core
-- **AND** der Benutzer besitzt die typspezifische Read-Action im effektiven Credential-Kontext
-- **WHEN** der Benutzer den Inhalt liest
-- **THEN** erlaubt das Studio den typisierten Mainserver-Zugriff
-- **AND** verlangt keinen lokalen Owner-Scope als zusätzliche Existenzbedingung
+- **GIVEN** der Mainserver liefert den Datensatz und das Fachmodul ist aktiv
+- **WHEN** das wirksame Fachleserecht und der gegebenenfalls erforderliche bestätigte Inhaber den Read erlauben
+- **THEN** liefert Studio den Inhalt auch ohne lokalen Content-Core
 
 ### Requirement: Lokale Folgefehler ändern bestätigte Mainserver-Mutationen nicht
 
@@ -1522,6 +1428,16 @@ Das System MUST eine vom Mainserver bestätigte Content-Mutation als fachlich er
 - **WHEN** der Mainserver das Update bestätigt
 - **THEN** antwortet der Projekte-Endpunkt erfolgreich mit dem Mainserver-Zustand
 - **AND** ein fehlender oder fehlschlagender lokaler Begleitzustand ändert diesen Erfolg nicht
+
+#### Scenario: Bestätigter Schreibvorgang mit ausstehendem Projektionsnachlauf
+
+- **GIVEN** der vorhandene Mainserver-Schreibvorgang enthält das bestätigte Provider-Ergebnis
+- **WHEN** die Inhaltsliste nachgeführt werden muss
+- **THEN** merkt der Host den Nachlauf dauerhaft am vorhandenen Vorgang vor und beantwortet die Anfrage unabhängig von einem langsamen Projektionsabruf
+- **AND** verwendet der Host beim Wiederanlauf dieselbe Vorgangs-ID und den gebundenen Kontext
+- **AND** liest der Nachlauf die betroffene Quell-ID ohne erneute Mainserver-Mutation
+- **AND** können ältere Abgleichseiten ein bestätigtes Update oder Delete nicht rückgängig machen
+- **AND** bleibt ein vorhandener Projektions- oder Reconciliation-Fehler neben dem Provider-Ergebnis erkennbar
 
 ### Requirement: Root-GenericItems verwenden ausschließlich schreibbare GraphQL-Felder
 
@@ -1744,12 +1660,12 @@ Das System MUST FAQ über den bestehenden Mainserver-GenericItem-Transport lesen
 - **THEN** liefert der Host-Adapter nur GenericItems mit `genericType` gleich `FAQ`
 - **AND** verarbeitet er einen abweichenden Typ nicht als FAQ
 
-#### Scenario: Vollständiges Paging wird vor der FAQ-Pagination gefiltert
+#### Scenario: Die Host-Projektion filtert FAQ vor der Seiteneinteilung
 
-- **GIVEN** mehrere Mainserver-Seiten, die sowohl FAQ als auch andere GenericItems enthalten
-- **WHEN** ein Benutzer eine FAQ-Seite abruft
-- **THEN** liest der Adapter alle Upstream-Seiten, bevor er nach `genericType` gleich `FAQ` filtert und sortiert
-- **AND** berechnet er die Seite und Gesamtzahl ausschließlich aus der gefilterten FAQ-Menge
+- **GIVEN** der Abgleich liefert mehrere Mainserver-Seiten mit unterschiedlichen GenericItem-Typen
+- **WHEN** der Benutzer die FAQ-Fachliste öffnet
+- **THEN** liest die Fachliste die autorisierte FAQ-Projektion über den Host
+- **AND** Typ und Fachfilter bestimmen die Ergebnismenge vor Gesamtzahl und Seiteneinteilung
 
 #### Scenario: FAQ-Write erzwingt den Diskriminator
 

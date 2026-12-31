@@ -1,10 +1,13 @@
 import type { PluginViewBinding } from '@sva/plugin-sdk';
 import {
   StudioLoadingState,
+  useStudioTableQuery,
   type MainserverPrincipalContextOption,
   type MainserverPrincipalControlModel,
 } from '@sva/studio-ui-react';
+import { useParams } from '@tanstack/react-router';
 import React from 'react';
+import { getContent } from '../lib/iam-api';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { useMainserverMutationCapabilities } from '../hooks/use-mainserver-mutation-capabilities';
 import { useOrganizationContext } from '../hooks/use-organization-context';
@@ -61,7 +64,22 @@ const TourDetailRoute = ({ Page }: { Page: PluginViewComponent }) => {
   const { enabledActions, isLoading } = useMainserverMutationCapabilities();
   const { isCurrent } = useEffectiveAccess();
   const principal = useMainserverPrincipalControl();
+  const { id } = useParams({ strict: false });
+  const control = principal.kind === 'ready' ? principal.control : undefined;
+  const selectable = control?.kind === 'selectable' && typeof id === 'string';
+  const projected = useStudioTableQuery(
+    ['tours', 'principal', id],
+    async (signal) =>
+      (await getContent(String(id), { contentType: 'tours.tour', signal })).data.credentialSource ??
+      null,
+    selectable && isCurrent
+  );
+  const initial =
+    control?.kind === 'selectable'
+      ? control.options.find((option) => option.value === projected.data)?.value
+      : undefined;
   const authorizationPending =
+    (selectable && projected.state === 'loading') ||
     !isCurrent ||
     isLoading ||
     (principal.kind === 'unavailable' && principal.reason === 'context_loading');
@@ -71,7 +89,7 @@ const TourDetailRoute = ({ Page }: { Page: PluginViewComponent }) => {
         canUpdate={enabledActions.includes('tours.update')}
         canDelete={enabledActions.includes('tours.delete')}
         authorizationPending={authorizationPending}
-        principalControl={principal.kind === 'ready' ? principal.control : undefined}
+        principalControl={control && initial ? { ...control, value: initial } : control}
       />
     </ContentEditorLeaveBoundary>
   );

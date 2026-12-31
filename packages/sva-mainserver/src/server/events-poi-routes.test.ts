@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   validateCsrf: vi.fn(),
   resolveActorInfo: vi.fn(),
   resolveMutationPrincipalContext: vi.fn(),
+  scopeMode: vi.fn(),
   loadCurrentMainserverDataProviderBinding: vi.fn(),
   recordMainserverDataProviderObservation: vi.fn(),
   beginMainserverMutationJournal: vi.fn(),
@@ -39,7 +40,11 @@ const state = vi.hoisted(() => ({
   getWorkspaceContext: vi.fn(() => ({ requestId: 'req-1', traceId: 'trace-1' })),
 }));
 
-vi.mock('@sva/auth-runtime/server', () => ({
+vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
+  readMainserverScopeResolverMode: state.scopeMode,
+  resolveMainserverEditorialPrincipals: (
+    await importOriginal<typeof import('@sva/auth-runtime/server')>()
+  ).resolveMainserverEditorialPrincipals,
   withMediaService: (_instanceId: string, execute: (service: unknown) => unknown) =>
     execute({ replaceReferences: state.replaceReferences }),
   authorizeMainserverCreatePrincipal: vi.fn(() => ({
@@ -47,6 +52,7 @@ vi.mock('@sva/auth-runtime/server', () => ({
     authorizationMode: 'exact',
     reason: 'allowed',
   })),
+  ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
   withAuthenticatedUser: state.withAuthenticatedUser,
@@ -144,6 +150,7 @@ const mockAuthorizedMutation = () => {
 
 describe('mainserver content route contracts', () => {
   beforeEach(() => {
+    state.scopeMode.mockReturnValue('shadow');
     state.authorizeMainserverDataProviderAccess.mockResolvedValue({
       allowed: true,
       authorizationMode: 'exact',
@@ -208,11 +215,11 @@ describe('mainserver content route contracts', () => {
   it('lists events and POI after read authorization', async () => {
     mockAuthorizedMutation();
     state.listSvaMainserverEvents.mockResolvedValue({
-      data: [{ id: 'event-1' }],
+      data: [{ id: 'event-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
     state.listSvaMainserverPoi.mockResolvedValue({
-      data: [{ id: 'poi-1' }],
+      data: [{ id: 'poi-1' }, { id: 'excluded', dataProvider: { id: 'foreign' } }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
 
@@ -223,6 +230,11 @@ describe('mainserver content route contracts', () => {
       createRequest('https://studio.test/api/v1/mainserver/poi')
     );
 
+    for (const action of ['events.read', 'poi.read']) {
+      expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
+        expect.objectContaining({ action, credentialVisibleCompatibility: true })
+      );
+    }
     expect(eventsResponse?.status).toBe(200);
     await expect(eventsResponse?.json()).resolves.toEqual({
       data: [{ id: 'event-1' }],
@@ -233,20 +245,26 @@ describe('mainserver content route contracts', () => {
       data: [{ id: 'poi-1' }],
       pagination: { page: 1, pageSize: 25, hasNextPage: false },
     });
-    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
-    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
+    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('normalizes invalid pagination query parameters for event and poi lists', async () => {
@@ -267,20 +285,26 @@ describe('mainserver content route contracts', () => {
       createRequest('https://studio.test/api/v1/mainserver/poi?page=abc&pageSize=101')
     );
 
-    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
-    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith({
-      instanceId: 'de-musterhausen',
-      keycloakSubject: 'subject-1',
-      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
-      page: 1,
-      pageSize: 25,
-    });
+    expect(state.listSvaMainserverEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
+    expect(state.listSvaMainserverPoi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: 'de-musterhausen',
+        keycloakSubject: 'subject-1',
+        activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+        page: 1,
+        pageSize: 25,
+        actingPrincipalType: 'organization',
+      })
+    );
   });
 
   it('uses the explicit acting principal for places offered to tour stations', async () => {
@@ -310,6 +334,24 @@ describe('mainserver content route contracts', () => {
         search: 'Kirche',
       })
     );
+  });
+
+  it('reports a technical failure when the bound station selection source is unavailable', async () => {
+    mockAuthorizedMutation();
+    state.resolveMutationPrincipalContext.mockResolvedValue({
+      ok: false,
+      status: 'identity_provider_unavailable',
+    });
+
+    const response = await dispatchSvaMainserverPoiRequest(
+      createRequest('https://studio.test/api/v1/mainserver/poi?selection=station', {
+        headers: { 'X-SVA-Acting-Principal-Type': 'organization' },
+      })
+    );
+
+    expect(response?.status).toBe(503);
+    await expect(response?.json()).resolves.toMatchObject({ error: 'identity_provider_unavailable' });
+    expect(state.listSvaMainserverStationPoiOptions).not.toHaveBeenCalled();
   });
 
   it('resolves only the requested stored POI IDs in the explicit principal', async () => {
@@ -456,6 +498,43 @@ describe('mainserver content route contracts', () => {
   );
 
   it.each([
+    ['events', dispatchSvaMainserverEventsRequest, state.getSvaMainserverEventDetail],
+    ['poi', dispatchSvaMainserverPoiRequest, state.getSvaMainserverPoiDetail],
+  ] as const)(
+    'keeps the automatic %s detail readable through the personal source after an organization failure',
+    async (path, dispatch, getDetail) => {
+      mockAuthorizedMutation();
+      state.scopeMode.mockReturnValue('automatic');
+      state.resolveMutationPrincipalContext.mockImplementation(async (input) =>
+        input.actingPrincipalType === 'organization'
+          ? { ok: false, status: 'database_unavailable' }
+          : { ok: true, context: { ...input, credentialFingerprint: 'a'.repeat(64) } }
+      );
+      getDetail.mockResolvedValue({
+        data: { id: 'item-1', dataProvider: { id: 'dp-user' } },
+        deviations: [],
+      });
+
+      const response = await dispatch(
+        createRequest(`https://studio.test/api/v1/mainserver/${path}/item-1`)
+      );
+
+      expect(response?.status).toBe(200);
+      await expect(response?.json()).resolves.toMatchObject({ data: { id: 'item-1' } });
+      expect(
+        state.resolveMutationPrincipalContext.mock.calls.map(([input]) => input.actingPrincipalType)
+      ).toEqual(['organization', 'user']);
+      expect(getDetail).toHaveBeenCalledOnce();
+      expect(getDetail).toHaveBeenCalledWith(
+        expect.objectContaining({ actingPrincipalType: 'user', editorialRead: true })
+      );
+      expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
+        expect.objectContaining({ action: `${path}.read`, dataProviderId: 'dp-user' })
+      );
+    }
+  );
+
+  it.each([
     ['events', 'PATCH', dispatchSvaMainserverEventsRequest, state.getSvaMainserverEventDetail],
     ['events', 'DELETE', dispatchSvaMainserverEventsRequest, state.getSvaMainserverEventDetail],
     ['poi', 'PATCH', dispatchSvaMainserverPoiRequest, state.getSvaMainserverPoiDetail],
@@ -469,7 +548,7 @@ describe('mainserver content route contracts', () => {
         deviations: [],
       });
       state.authorizeMainserverDataProviderAccess.mockImplementation(async (input) => ({
-        allowed: input.forceExactScopeAuthorization !== true,
+        allowed: input.action.endsWith('.read') || input.forceExactScopeAuthorization !== true,
         authorizationMode: 'exact',
         reason: 'data_provider_mismatch',
       }));

@@ -1,3 +1,5 @@
+import { scheduleCreatedNews } from './news-push.js';
+import { randomUUID } from 'node:crypto';
 import { completeIdempotency, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 import { isRecord, isResponse, json } from './content-route-core.js';
@@ -71,31 +73,57 @@ type CreateExecutionInput = {
   createdContentId?: string;
 };
 
+const pushActions = (parsed: CreateExecutionInput['parsed']) => {
+  if (parsed.pushSchedule) return ['news.pushNotification', 'news.read', 'news.update'];
+  return parsed.news.pushNotification ? ['news.pushNotification'] : [];
+};
+
 const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response> => {
   const { context, actor, actorInfo, idempotencyKey, parsed, logSuccess } = input;
   const principalAuthorization = await authorizeMainserverCreateForPrincipal({
     actor,
     action: 'news.create',
     contentType: NEWS_CONTENT_TYPE,
-    ...(parsed.news.pushNotification === true
-      ? { additionalActions: ['news.pushNotification'] }
-      : {}),
+    additionalActions: pushActions(parsed),
   });
   if (isResponse(principalAuthorization)) return principalAuthorization;
   await validateEditorialAudio(
-    { request: input.request, ctx: context, instanceId: actor.instanceId, targetType: NEWS_CONTENT_TYPE },
+    {
+      request: input.request,
+      ctx: context,
+      instanceId: actor.instanceId,
+      targetType: NEWS_CONTENT_TYPE,
+    },
     collectBlockMedia(parsed.news.contentBlocks)
   );
   input.providerWriteStarted = true;
   input.onProviderWrite();
   const data = await createSvaMainserverNews({
     ...actor,
-    news: withoutEditorialAuthor(parsed.news),
+    news: {
+      ...withoutEditorialAuthor(parsed.news),
+      externalId: parsed.news.externalId ?? `studio-news:${randomUUID()}`,
+    },
   });
   input.createdContentId = data.id;
   if (parsed.visible === false) {
     await changeSvaMainserverNewsVisibility({ ...actor, newsId: data.id, visible: false });
   }
+  const bindingResult = await recordCreatedMainserverDataProvider({
+    actor,
+    created: data,
+    reread: async () => await getSvaMainserverNews({ ...actor, newsId: data.id }),
+    contentType: NEWS_CONTENT_TYPE,
+  });
+  const planned =
+    parsed.pushSchedule && !data.pushNotificationsSentAt
+      ? await scheduleCreatedNews(
+          actor,
+          data.id,
+          { ...parsed.news, publishedAt: data.publishedAt ?? parsed.news.publishedAt },
+          parsed.pushSchedule
+        )
+      : {};
   await emitNewsAuditEvent({
     ctx: context,
     instanceId: actor.instanceId,
@@ -103,7 +131,7 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
     result: 'success',
     newsId: data.id,
   });
-  if (parsed.news.pushNotification === true) {
+  if (parsed.news.pushNotification === true || parsed.pushSchedule) {
     await emitNewsAuditEvent({
       ctx: context,
       instanceId: actor.instanceId,
@@ -112,12 +140,6 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
       newsId: data.id,
     });
   }
-  const bindingResult = await recordCreatedMainserverDataProvider({
-    actor,
-    created: data,
-    reread: async () => await getSvaMainserverNews({ ...actor, newsId: data.id }),
-    contentType: NEWS_CONTENT_TYPE,
-  });
   await finalizeMainserverMutation({
     actor,
     providerOutcome: 'succeeded',
@@ -129,7 +151,11 @@ const persistNewsCreate = async (input: CreateExecutionInput): Promise<Response>
     contentId: data.id,
     observedDataProviderId: data.dataProvider?.id ?? bindingResult.observedDataProviderId,
   });
-  const responseData = parsed.visible === undefined ? data : { ...data, visible: parsed.visible };
+  const responseData = {
+    ...data,
+    ...planned,
+    ...(parsed.visible === undefined ? {} : { visible: parsed.visible }),
+  };
   logSuccess('mainserver_news_create', data.id);
   const responseBody = {
     data: responseData,
@@ -178,7 +204,7 @@ const respondToNewsCreateFailure = async (
     result: 'failure',
     reasonCode: error instanceof SvaMainserverError ? error.code : 'internal_error',
   });
-  if (parsed.news.pushNotification === true) {
+  if (parsed.news.pushNotification === true || parsed.pushSchedule) {
     await emitNewsAuditEvent({
       ctx: context,
       instanceId: actor.instanceId,
@@ -202,8 +228,8 @@ const respondToNewsCreateFailure = async (
 
 export const executeNewsCreate = async (input: CreateExecutionInput): Promise<Response> => {
   const { context, parsed } = input;
-  if (parsed.news.pushNotification === true) {
-    const pushAuthorization = await authorizeOrResponse(context, 'news.pushNotification');
+  for (const action of pushActions(parsed)) {
+    const pushAuthorization = await authorizeOrResponse(context, action);
     if (isResponse(pushAuthorization)) return pushAuthorization;
   }
   try {

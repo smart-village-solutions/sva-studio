@@ -5,7 +5,6 @@ import { buildClientSchema, parse, validate, type IntrospectionQuery } from 'gra
 import schemaSnapshot from '../generated/schema.snapshot.json';
 import {
   constructionSiteDetailDocument,
-  constructionSiteListDocument,
   constructionSiteWriteDocument,
   constructionSiteWriteFields,
   constructionSiteOperationDocument,
@@ -71,8 +70,7 @@ function fixture() {
 describe('ConstructionSite Bestandserhalt', () => {
   it.each([
     constructionSiteDetailDocument,
-    constructionSiteListDocument,
-    constructionSiteWriteDocument,
+      constructionSiteWriteDocument,
     constructionSiteOperationDocument,
   ])('uses the existing GraphQL schema', (document) => {
     const schema = buildClientSchema(schemaSnapshot.data as unknown as IntrospectionQuery);

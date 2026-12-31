@@ -140,6 +140,9 @@ export const readTransferOperation = async (
   }
   return json({
     data: {
+      ...(entry.lastErrorCode === 'content_transfer_identity_conflict'
+        ? { reason: entry.lastErrorCode }
+        : {}),
       providerOutcome: entry.providerOutcome,
       reconciliationStatus: entry.reconciliationStatus,
     },

@@ -1,9 +1,6 @@
 import { evaluateAuthorizeDecision, type EffectivePermission } from '@sva/iam-core';
 
-import {
-  isMainserverContentType,
-  resolveContentReadAction,
-} from './mainserver-content-bindings.js';
+import { resolveContentReadAction } from './mainserver-content-bindings.js';
 
 type ProjectionRowReadView = {
   readonly contentType: string;
@@ -19,7 +16,6 @@ export type ProjectionReadVisibilityRule = {
   readonly allowGlobal: boolean;
   readonly allowOrganizationIds: readonly string[];
   readonly allowOwn: boolean;
-  readonly allowCredentialCompatibility: boolean;
 };
 
 const buildReadResourceType = (action: string): string => action.split('.')[0] ?? 'content';
@@ -67,7 +63,6 @@ const buildExactMainserverReadRule = (
       !allowGlobal && activeOrganizationId && canRead({ ownerOrganizationId: activeOrganizationId })
         ? [activeOrganizationId]
         : [],
-    allowCredentialCompatibility: false,
   };
 };
 
@@ -77,22 +72,11 @@ export const buildProjectionReadVisibilityRules = (
   exactMainserverContext?: ProjectionReadContext
 ): readonly ProjectionReadVisibilityRule[] =>
   contentTypes.map((contentType) => {
-    if (contentType === 'static-pages.page') {
-      // The collection check ran in authorizeRequestedTypes. Only provider rows
-      // from the authorized credential scope are visible, never IAM metadata records.
-      return {
-        contentType,
-        allowGlobal: false,
-        allowOrganizationIds: [],
-        allowOwn: false,
-        allowCredentialCompatibility: true,
-      };
-    }
     const action = resolveContentReadAction(contentType);
     const matchingPermissions = permissions.filter((permission) =>
       matchesReadPermission(permission, action)
     );
-    if (exactMainserverContext && isMainserverContentType(contentType)) {
+    if (exactMainserverContext) {
       return buildExactMainserverReadRule(
         contentType,
         action,
@@ -116,10 +100,6 @@ export const buildProjectionReadVisibilityRules = (
         )
       ),
       allowOwn: matchingPermissions.some(hasOwnFallback),
-      allowCredentialCompatibility: matchingPermissions.some(
-        (permission) =>
-          permission.accessScope === 'own' || permission.accessScope === 'organization'
-      ),
     };
   });
 
@@ -137,11 +117,11 @@ export const isProjectionRowVisibleForRead = (
     row.ownerOrganizationId && rule.allowOrganizationIds.includes(row.ownerOrganizationId)
   );
 
-  const compatibilityMatch =
+  if (
+    !rule.allowGlobal &&
     row.sourceSystem === 'mainserver' &&
-    row.authorizationMode === 'credential_visible_compatibility' &&
-    rule.allowCredentialCompatibility;
-  const allowed =
-    rule.allowGlobal || compatibilityMatch || organizationMatch || (rule.allowOwn && ownMatch);
-  return allowed;
+    row.authorizationMode === 'credential_visible_compatibility'
+  )
+    return false;
+  return rule.allowGlobal || organizationMatch || (rule.allowOwn && ownMatch);
 };

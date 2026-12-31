@@ -250,8 +250,10 @@ export const sortPermissionAssignmentsByCatalog = (
 
   return sortPermissionIdsByCatalog(permissionIds, catalog).map((permissionId) => {
     const permission = permissionById.get(permissionId);
-    const accessScope = normalizePermissionAccessScope(assignments[permissionId], permission);
-    return permission?.isScopeAssignable ? { permissionId, accessScope } : { permissionId };
+    const accessScope = assignments[permissionId];
+    return permission?.isScopeAssignable && accessScope
+      ? { permissionId, accessScope }
+      : { permissionId };
   });
 };
 
@@ -296,22 +298,14 @@ export const buildPermissionScopeDraft = (
       (assignment) => [assignment.permissionId, assignment.accessScope] as const
     )
   ) as Record<string, PermissionAccessScope>;
-  const permissionById = new Map(catalog.map((permission) => [permission.id, permission] as const));
-
-  return role.permissions.reduce<Record<string, PermissionAccessScope>>(
-    (acc, permission) => {
-      acc[permission.id] = normalizePermissionAccessScope(
-        byAssignment[permission.id] ?? permission.accessScope ?? 'all',
-        {
-          isScopeAssignable:
-            permission.isScopeAssignable ?? permissionById.get(permission.id)?.isScopeAssignable,
-          supportedAccessScopes:
-            permission.supportedAccessScopes ??
-            permissionById.get(permission.id)?.supportedAccessScopes,
-        }
-      );
-      return acc;
-    },
-    { ...Object.fromEntries(catalog.map((permission) => [permission.id, 'all'] as const)) }
+  // Leave missing stored scopes unspecified so an unrelated edit cannot widen them.
+  const draft: Record<string, PermissionAccessScope> = Object.fromEntries(
+    catalog.map(({ id }) => [id, 'all'] as const)
   );
+  for (const permission of role.permissions) {
+    const scope = byAssignment[permission.id] ?? permission.accessScope;
+    if (scope) draft[permission.id] = scope;
+    else delete draft[permission.id];
+  }
+  return draft;
 };

@@ -11,9 +11,25 @@ const getDraftReadinessMock = vi.fn();
 const listRealmCatalogMock = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to}>{children}</a>
-  ),
+  Link: ({
+    to,
+    params,
+    search,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, string>;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key) => params?.[key] ?? '');
+    const query = search ? `?${new URLSearchParams(search)}` : '';
+    return (
+      <a href={path + query} {...props}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => navigateMock,
 }));
 
@@ -146,10 +162,10 @@ describe('InstanceCreatePage', () => {
         },
       })
     );
-    expect(navigateMock).toHaveBeenCalledWith({
-      to: '/admin/instances/$instanceId',
-      params: { instanceId: 'demo' },
-    });
+    expect(screen.getByRole('link', { name: 'Details öffnen' }).getAttribute('href')).toBe(
+      '/admin/instances/demo'
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('links field errors and exposes accessible invalid-state metadata', () => {

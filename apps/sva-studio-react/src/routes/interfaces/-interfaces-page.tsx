@@ -253,6 +253,11 @@ export const InterfacesPage = () => {
             <InterfaceForm
               draft={editState.draft}
               hasStoredMeilisearchKey={hasStoredMeilisearchKey(editState)}
+              hasStoredSearchReferenceKey={
+                editState.mode === 'edit' &&
+                editState.entry.type === 'meilisearch' &&
+                editState.entry.referenceApiKeyConfigured
+              }
               {...translationEntries(editState)}
               deepLChecking={deepLChecking}
               onCheckDeepL={() => void onCheckDeepL()}

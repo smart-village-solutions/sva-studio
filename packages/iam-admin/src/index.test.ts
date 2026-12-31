@@ -30,6 +30,7 @@ describe('@sva/iam-admin package scaffold', () => {
       'buildUpdatedUserParams',
       'chooseActiveOrganizationId',
       'classifyTenantKeycloakRole',
+      'configureContentPermissionMetadata',
       'contentAuthorPolicySchema',
       'createActorResolutionServices',
       'createBulkDeactivateHandlerInternal',

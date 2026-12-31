@@ -131,3 +131,50 @@ export const minAppVersionEffect = (
     ? 'partial'
     : 'full';
 };
+
+/** The single newest variant of a file, unless several share the newest version. */
+export const newestAppVersionRange = (ranges: readonly AppVersionRange[]) => {
+  const [newest, ...tied] = ranges.filter((range) => range.kind === 'newest' || range.kind === 'all');
+  return newest && tied.length === 0 && !newest.duplicate ? newest : undefined;
+};
+
+const sameBound = (left: string | undefined, right: string | undefined) =>
+  left === undefined || right === undefined
+    ? left === right
+    : compareGemVersions(left, right) === 0;
+
+export type FollowerVariant =
+  | { status: 'matched' | 'allVersions'; range: AppVersionRange }
+  | { status: 'mismatch' | 'missing' | 'invalid' | 'foreignLead' };
+
+/**
+ * The variant of a follow document for the chosen variant of the lead document (contract,
+ * decision 11): the versioned variant with exactly the same range. A single unversioned variant
+ * serves every app and is editable only from the newest lead variant („Gilt für alle
+ * App-Versionen.“). Never another variant or a duplicate (#2180).
+ */
+export const resolveFollowerVariant = (
+  records: readonly AppConfigurationRecord[],
+  lead: string,
+  leadId: string,
+  follower: string
+): FollowerVariant => {
+  const leads = resolveAppVersionRanges(records, lead);
+  const followers = resolveAppVersionRanges(records, follower);
+  if (leads.status === 'invalid' || followers.status === 'invalid') return { status: 'invalid' };
+  const range = leads.ranges.find(({ id }) => id === leadId);
+  if (!range) return { status: 'foreignLead' };
+  if (followers.ranges.length === 0) return { status: 'missing' };
+  // A duplicate lead variant has no unambiguous range: nothing is bound to it.
+  if (range.duplicate) return { status: 'mismatch' };
+  const [only] = followers.ranges;
+  if (followers.ranges.length === 1 && only?.kind === 'all')
+    return range === newestAppVersionRange(leads.ranges)
+      ? { status: 'allVersions', range: only }
+      : { status: 'mismatch' };
+  const matched = followers.ranges.find(
+    (candidate) =>
+      candidate.kind !== 'all' && sameBound(candidate.from, range.from) && sameBound(candidate.to, range.to)
+  );
+  return matched && !matched.duplicate ? { status: 'matched', range: matched } : { status: 'mismatch' };
+};

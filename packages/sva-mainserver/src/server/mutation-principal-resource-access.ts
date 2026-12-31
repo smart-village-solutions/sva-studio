@@ -1,11 +1,21 @@
-import { resolveStandardEditorPermissionScope } from '@sva/core';
 import {
   authorizeMainserverDataProviderAccess,
   authorizeMainserverDataProviderAccessBatch,
+  readMainserverScopeResolverMode,
   resolveEffectivePermissions,
+  resolveMainserverEditorialPrincipals,
 } from '@sva/auth-runtime/server';
 
 import { SvaMainserverError } from './errors.js';
+import { errorJson } from './content-route-core.js';
+import {
+  MAINSERVER_ACTING_PRINCIPAL_HEADER,
+  editorialReadEvidence,
+  recordEditorialRead,
+  type EditorialReadEvidence,
+} from './content-route-context.js';
+import { toMainserverErrorResponse } from './mainserver-error-response.js';
+import { resolveMainserverResourceActorOrResponse } from './mutation-principal-actor.js';
 import type {
   DataProviderBearingItem,
   MainserverMutationActor,
@@ -13,6 +23,123 @@ import type {
 import { selectMainserverActionAccessScopePermissions } from './mutation-principal-permission-scope.js';
 
 export type MainserverResourceAccess = Readonly<Record<string, boolean>>;
+
+type ReadableDetail = {
+  response: Response;
+  resource: NonNullable<EditorialReadEvidence['resource']>;
+};
+
+const matchesVerifiedOwner = (
+  previous: ReadableDetail,
+  evidence: EditorialReadEvidence
+): boolean => {
+  const { resource, credentialProviderId } = evidence;
+  return Boolean(
+    resource &&
+    resource.type === previous.resource.type &&
+    resource.id === previous.resource.id &&
+    resource.providerId === previous.resource.providerId &&
+    resource.providerId === credentialProviderId
+  );
+};
+
+const withEditorialSource = (original: Request, source: 'organization' | 'user') => {
+  const headers = new Headers(original.headers);
+  headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+  // srvx NodeRequest does not carry the native Fetch private state needed for cloning.
+  return new Request(original.url, { method: original.method, headers, signal: original.signal });
+};
+
+const failurePriority = (status: number) => {
+  if (status >= 500) return 3;
+  if (status === 404) return 0;
+  if (status === 403) return 1;
+  return 2;
+};
+
+const retainConsistentEvidence = (
+  original: Request,
+  previous: ReadableDetail | undefined,
+  evidence: EditorialReadEvidence
+) => {
+  const current = evidence.resource;
+  if (
+    previous &&
+    (!current ||
+      current.id !== previous.resource.id ||
+      current.type !== previous.resource.type ||
+      current.providerId !== previous.resource.providerId ||
+      current.instanceId !== previous.resource.instanceId)
+  ) {
+    editorialReadEvidence.delete(original);
+    return;
+  }
+  editorialReadEvidence.set(original, evidence);
+};
+
+const readFromEditorialSources = async (
+  original: Request,
+  sources: readonly ('organization' | 'user' | undefined)[],
+  read: (request: Request) => Promise<Response | undefined>
+): Promise<Response | undefined> => {
+  let readable: ReadableDetail | undefined;
+  let failure: Response | undefined;
+  for (const source of sources) {
+    const evidence: EditorialReadEvidence = {};
+    const request = source ? withEditorialSource(original, source) : original;
+    editorialReadEvidence.set(request, evidence);
+    const response = await read(request).catch((error: unknown) =>
+      toMainserverErrorResponse(error, 'Der Mainserver-Inhalt konnte nicht geladen werden.')
+    );
+    if (!response) continue;
+    if (response.ok) retainConsistentEvidence(original, readable, evidence);
+    if (response.ok && source) {
+      response.headers.set(MAINSERVER_ACTING_PRINCIPAL_HEADER, source);
+      const { resource, credentialProviderId } = evidence;
+      if (readable) return matchesVerifiedOwner(readable, evidence) ? response : readable.response;
+      if (!resource || !credentialProviderId || resource.providerId === credentialProviderId)
+        return response;
+      readable = { response, resource };
+      continue;
+    }
+    if (response.ok || sources.length === 1) return response;
+    if (!failure || failurePriority(response.status) > failurePriority(failure.status)) {
+      failure = response;
+    }
+  }
+  return readable?.response ?? failure;
+};
+
+export const readMainserverResourceFromEditorialSources = (
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0],
+  sources: readonly ('organization' | 'user' | undefined)[],
+  read: (actor: MainserverMutationActor) => Promise<Response>
+): Promise<Response | undefined> =>
+  readFromEditorialSources(input.request, sources, async (request) => {
+    const actor = await resolveMainserverResourceActorOrResponse({ ...input, request });
+    if (!actor || actor instanceof Response) return actor;
+    return read(actor);
+  });
+
+export const readMainserverDetailObservation = (request: Request) =>
+  editorialReadEvidence.get(request)?.resource;
+
+export const readMainserverEditorialDetail = async (
+  request: Request,
+  activeOrganizationId: string | undefined,
+  read: (request: Request) => Promise<Response>
+): Promise<Response> => {
+  if (readMainserverScopeResolverMode() !== 'automatic') return read(request);
+
+  const result = await readFromEditorialSources(
+    request,
+    request.headers.has(MAINSERVER_ACTING_PRINCIPAL_HEADER)
+      ? [undefined]
+      : resolveMainserverEditorialPrincipals(activeOrganizationId),
+    read
+  );
+  return result ?? errorJson(404, 'not_found', 'Der Mainserver-Inhalt wurde nicht gefunden.');
+};
 
 type AccessCheckedItem = Readonly<{
   id: string;
@@ -54,7 +181,12 @@ const buildActionContext = (
 ) => {
   const requireAllScope = input.requireAllScopeActions?.includes(action) === true;
   const actionPermissions = requireAllScope
-    ? selectMainserverActionAccessScopePermissions(permissions, action, 'content', 'all')
+    ? selectMainserverActionAccessScopePermissions(
+        permissions,
+        action,
+        action.split('.')[0] || 'content',
+        'all'
+      )
     : permissions;
   if (requireAllScope && actionPermissions.length === 0) return undefined;
   const { actor } = input;
@@ -69,19 +201,22 @@ const buildActionContext = (
       : {}),
     ...(actor.activeOrganizationId ? { activeOrganizationId: actor.activeOrganizationId } : {}),
     action,
+    ...(actor.editorialRead && action.endsWith('.read') ? { editorialRead: true as const } : {}),
     contentType: input.contentType,
     permissions: actionPermissions,
-    ...(input.forceExactScopeActions?.includes(action) ||
-    resolveStandardEditorPermissionScope(action) === 'organization'
-      ? { forceExactScopeAuthorization: true }
-      : {}),
+    forceExactScopeAuthorization: true,
   };
 };
 
 const readDataProviderId = (item: AccessCheckedItem | undefined): string =>
   item?.dataProvider?.id?.trim() ?? '';
 
-const unavailableResourceAccess = (code: 'database_unavailable' | 'identity_provider_unavailable') =>
+type ResourceAccessFailure = 'database_unavailable' | 'identity_provider_unavailable';
+
+const isResourceAccessFailure = (reason: string): reason is ResourceAccessFailure =>
+  reason === 'database_unavailable' || reason === 'identity_provider_unavailable';
+
+const unavailableResourceAccess = (code: ResourceAccessFailure) =>
   new SvaMainserverError({
     code,
     statusCode: 503,
@@ -112,17 +247,17 @@ export const resolveMainserverResourceAccess = async (
         contentId: input.contentId ?? input.item?.id,
         dataProviderId: readDataProviderId(input.item),
       });
-      if (
-        action === input.requiredAction &&
-        (decision.reason === 'database_unavailable' ||
-          decision.reason === 'identity_provider_unavailable')
-      ) {
+      if (action === input.requiredAction && isResourceAccessFailure(decision.reason)) {
         throw unavailableResourceAccess(decision.reason);
       }
       return [action, decision.allowed] as const;
     })
   );
-  return Object.fromEntries(decisions);
+  const access = Object.fromEntries(decisions);
+  if (input.requiredAction && access[input.requiredAction]) {
+    recordEditorialRead(input.actor, input.item, input.contentType);
+  }
+  return access;
 };
 
 /**
@@ -135,7 +270,7 @@ export const filterMainserverItemsByResourceAccess = async <TItem extends Access
 ): Promise<TItem[]> => {
   if (input.items.length === 0) return [];
   const permissions = await loadActorPermissions(input.actor);
-  if (!permissions) return [];
+  if (!permissions) throw unavailableResourceAccess('database_unavailable');
 
   const checks = [];
   for (const action of input.actions) {
@@ -150,7 +285,34 @@ export const filterMainserverItemsByResourceAccess = async <TItem extends Access
       contentId: item.id,
     })),
   });
+  const failure = decisions
+    .flatMap((checks) => checks.map(({ reason }) => reason))
+    .find(isResourceAccessFailure);
+  if (failure) throw unavailableResourceAccess(failure);
   return input.items.filter((_, index) =>
     decisions.every((checkDecisions) => checkDecisions[index]?.allowed === true)
   );
+};
+
+/** Collection preflight defers ownership to the same principal that loaded the page. */
+export const readScopedMainserverPage = async <T extends { data: readonly AccessCheckedItem[] }>(
+  input: Parameters<typeof resolveMainserverResourceActorOrResponse>[0],
+  contentType: string,
+  action: string,
+  load: (actor: MainserverMutationActor) => Promise<T>
+): Promise<T | Response> => {
+  const actor = await resolveMainserverResourceActorOrResponse({
+    ...input,
+    useDefaultReadPrincipal: true,
+  });
+  if (!actor) return errorJson(403, 'forbidden', 'forbidden');
+  if (actor instanceof Response) return actor;
+  const page = await load(actor);
+  const data = await filterMainserverItemsByResourceAccess({
+    actor,
+    contentType,
+    actions: [action],
+    items: page.data,
+  });
+  return { ...page, data };
 };

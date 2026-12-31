@@ -110,6 +110,7 @@ export const wasteManagementPluginTranslationsENMasterDataLocationsWorkspace =
       localityComplete: 'Fully assigned ({{assigned}} of {{total}} collection locations)',
       localityPartial: 'Partially covered ({{assigned}} of {{total}} fully assigned)',
       localityMissing: 'Unassigned ({{assigned}} of {{total}} collection locations)',
+      localityNoActiveLocations: 'No active collection locations',
       gap: 'Not covered: {{startDate}} to {{endDate}}',
       assignmentContext: 'Coverage check for {{fraction}}',
       backToCoverage: 'Back to coverage check',

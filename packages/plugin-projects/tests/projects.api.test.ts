@@ -4,7 +4,6 @@ import {
   createProject,
   deleteProject,
   getProject,
-  listProjects,
   ProjectsApiError,
   updateProject,
 } from '../src/projects.api.js';
@@ -22,22 +21,6 @@ const input: ProjectFormInput = {
 describe('projects api', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it('lists only the featured-project response contract', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ data: [], pagination: { page: 2, pageSize: 50, hasNextPage: false } })
-    );
-    vi.stubGlobal('fetch', fetchMock);
-
-    await expect(listProjects({ page: 2, pageSize: 50 })).resolves.toEqual({
-      data: [],
-      pagination: { page: 2, pageSize: 50, hasNextPage: false },
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/mainserver/projects?page=2&pageSize=50',
-      expect.objectContaining({ credentials: 'include' })
-    );
   });
 
   it('adds an idempotency key to create requests', async () => {

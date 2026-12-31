@@ -14,6 +14,7 @@ type ConfirmDialogProps = {
   readonly title: string;
   readonly description: string;
   readonly confirmLabel: string;
+  readonly confirmVariant?: 'primary' | 'destructive';
   readonly cancelLabel: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
@@ -24,6 +25,7 @@ export const ConfirmDialog = ({
   title,
   description,
   confirmLabel,
+  confirmVariant = 'destructive',
   cancelLabel,
   onConfirm,
   onCancel,
@@ -43,7 +45,9 @@ export const ConfirmDialog = ({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={onCancel}>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+          <AlertDialogAction variant={confirmVariant} onClick={onConfirm}>
+            {confirmLabel}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

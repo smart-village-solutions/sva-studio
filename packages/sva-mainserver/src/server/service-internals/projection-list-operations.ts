@@ -21,6 +21,8 @@ import {
   svaMainserverSurveyProjectionListDocument,
 } from '../../generated/projection-lists.js';
 import { loadFilteredGenericItemProjectionPage } from './projection-filtered-pagination.js';
+import { mapJobListFields } from './generic-item-mappers.js';
+import { mapConstructionSiteListFields } from '../construction-sites-source.js';
 import { normalizeVisibleListQuery, type GraphqlExecutor } from './shared.js';
 
 type RawItem = Record<string, unknown>;
@@ -110,6 +112,10 @@ const mapItem = (
   const title = resolveTitle(source, definition) ?? id;
   const publication = stringValue(source.publishedAt) ?? stringValue(source.publicationDate);
   const provider = mapProvider(source.dataProvider);
+  const jobList = contentType === 'jobs.job' ? mapJobListFields(source) : undefined;
+  const constructionSiteList = contentType === 'construction-sites.construction-site'
+    ? mapConstructionSiteListFields(source)
+    : undefined;
   return {
     id,
     contentType,
@@ -123,6 +129,8 @@ const mapItem = (
     ...(stringValue(source.status) ? { status: stringValue(source.status) } : {}),
     ...mapCategoryIds(source),
     ...mapPayloadFields(source, contentType),
+    ...(jobList ? { jobList } : {}),
+    ...(constructionSiteList ? { constructionSiteList } : {}),
     ...(provider ? { dataProvider: provider } : {}),
   };
 };

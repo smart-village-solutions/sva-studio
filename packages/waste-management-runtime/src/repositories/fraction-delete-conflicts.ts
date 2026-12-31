@@ -1,4 +1,5 @@
 /** Collision checks reuse the production schedule materializer over the complete bounded period. */
+import { compareUtf16CodeUnits } from '@sva/core';
 import {
   isWasteTourValidityApplicable,
   type WasteFractionDeletePreview,
@@ -117,7 +118,7 @@ const occurrenceConflicts = (
     for (const [left, right] of pairs) {
       if (!ids.has(left) || !ids.has(right)) continue;
       const [locationId, pickupDate] = key.split('/');
-      conflicts.push({ tourIds: [left, right].sort(), locationId, pickupDate });
+      conflicts.push({ tourIds: [left, right].sort(compareUtf16CodeUnits), locationId, pickupDate });
     }
   }
   conflicts.sort(

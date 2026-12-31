@@ -171,6 +171,7 @@ const createController = () =>
     setDialogOpen: vi.fn(),
     setTourForm: vi.fn(),
     setSelectedTour: vi.fn(),
+    setLastOutcome: vi.fn(),
     onSubmitTour: vi.fn(),
     overview: { tours: [{ id: 'tour-1', name: 'Schadstoffmobil' }] },
     assignmentContextLoading: false,

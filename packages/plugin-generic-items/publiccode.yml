@@ -7,34 +7,26 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Erfasst frei modellierbare Inhalte mit Typ, Text, Kontakten, Ortsbezug
-      und ergänzenden Fachdaten.
-    longDescription: Erfasst frei modellierbare Inhalte mit Typ, Text, Kontakten, Ortsbezug
-      und ergänzenden Fachdaten. Dieses Modul deckt Inhalte ab, für die kein eigenes
-      Fachmodul besteht. Redaktionsteams kombinieren redaktionelle Textblöcke mit
-      Kategorien, Medien, Kontakten, Adressen und Zusatzdaten. Der Inhaltstyp macht die
-      Einträge für verschiedene Anwendungsfälle nutzbar. Das Modul ist Teil der
-      modularen SVA-Studio-Plattform für kommunale Redaktions- und Verwaltungsprozesse.
-      Eine Instanz erhält den Fachbereich über ihre Modulzuweisung; Rollen und
-      Berechtigungen steuern die einzelnen Aktionen. Die Modulübersicht zeigt Name,
-      Beschreibung und Aktivierungsstatus, damit Verantwortliche den Zweck des Bereichs
-      vor der Zuweisung erkennen können.
+    shortDescription: Einträge ohne eigenes Fachmodul mit einem Inhaltstyp versehen und mit Texten,
+      Bildern und Kontakten gestalten.
+    longDescription: Verwenden Sie generische Inhalte für Einträge, die keinem spezialisierten Modul
+      zugeordnet sind. Wählen Sie einen Inhaltstyp und ergänzen Sie je nach Bedarf Texte, Bilder,
+      Kategorien, Adressen, Kontakte und zusätzliche Angaben.
     features:
-      - Generische Inhalte im SVA Studio nutzen
+      - Einträge nach Inhaltstyp pflegen
+      - Texte, Bilder, Adressen und Kontakte hinzufügen
+      - Kategorien und Zusatzangaben ergänzen
   en:
     localisedName: Generic Content
-    shortDescription: Captures flexible content with a type, text, contacts, locations, and
-      additional domain data.
-    longDescription: Captures flexible content with a type, text, contacts, locations, and
-      additional domain data. This addon belongs to SVA Studio and is described
-      independently from its technical package identifier. The module overview displays
-      its public name, purpose, and current availability so administrators can
-      understand the scope before assigning it to an instance. Access to available
-      modules is still governed by the Studio module assignment and the relevant
-      permissions. The source package carries this metadata with the plugin, so it can
-      move to a separate repository together with the module.
+    shortDescription: Create entries without a dedicated module using a content type, text, images and
+      contact details.
+    longDescription: Use generic content for entries that do not belong in a specialised module. Choose
+      a content type and add text, images, categories, addresses, contacts and any additional
+      details you need.
     features:
-      - Use Generic Content in SVA Studio
+      - Manage entries by content type
+      - Add text, images, addresses and contact details
+      - Include categories and additional information
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

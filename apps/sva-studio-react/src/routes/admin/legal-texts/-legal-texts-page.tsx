@@ -6,9 +6,16 @@ import { StudioFilterSurface } from '../../../components/StudioFilterSurface';
 import { StudioSummaryCard } from '../../../components/StudioSummaryCard';
 import { StudioTableSurface } from '../../../components/StudioTableSurface';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
-import { Badge } from '../../../components/ui/badge';
-import { Button, StudioPageTitle, StudioTableValueAction } from '@sva/studio-ui-react';
-import { Card } from '../../../components/ui/card';
+import {
+  Button,
+  StudioDataTable,
+  StudioEmptyState,
+  StudioListPageTemplate,
+  StudioStatusBadge,
+  StudioTableValueAction,
+  type StudioColumnDef,
+} from '@sva/studio-ui-react';
+import { createStudioDataTableLabels } from '../../../components/studio-data-table-labels';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Select } from '../../../components/ui/select';
@@ -98,104 +105,79 @@ const summarizeTargets = (input: {
   });
 };
 
-const LegalTextsTable = ({
-  legalTexts,
-}: Readonly<{ legalTexts: readonly IamLegalTextListItem[] }>) => (
-  <StudioTableSurface>
-    <table
-      className="min-w-full border-collapse"
-      aria-label={t('admin.legalTexts.table.ariaLabel')}
-    >
-      <caption className="sr-only">{t('admin.legalTexts.table.caption')}</caption>
-      <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-        <tr>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerUuid')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerName')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerVersion')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerLocale')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerStatus')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerTargets')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerContent')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerPublished')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerCreated')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerUpdated')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerAcceptances')}
-          </th>
-          <th scope="col" className="px-3 py-3">
-            {t('admin.legalTexts.table.headerLastAccepted')}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {legalTexts.map((item) => (
-          <tr key={item.id} className="border-t border-border align-top">
-            <td className="px-3 py-3 text-xs text-muted-foreground">{item.id}</td>
-            <td className="px-3 py-3 text-sm">
-              <StudioTableValueAction asChild emphasis="primary">
-                <Link
-                  to="/admin/legal-texts/$legalTextVersionId"
-                  params={{ legalTextVersionId: item.id }}
-                >
-                  {item.name}
-                </Link>
-              </StudioTableValueAction>
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">{item.legalTextVersion}</td>
-            <td className="px-3 py-3 text-sm text-foreground">{item.locale}</td>
-            <td className="px-3 py-3">
-              <Badge variant="outline">{t(statusLabelKeyByValue[item.status])}</Badge>
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">
-              {summarizeTargets(item.targets ?? {})}
-            </td>
-            <td className="max-w-xs px-3 py-3 text-sm text-foreground">
-              {summarizeHtml(item.contentHtml)}
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">
-              {formatLegalTextDateTime(item.publishedAt)}
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">
-              {formatLegalTextDateTime(item.createdAt)}
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">
-              {formatLegalTextDateTime(item.updatedAt)}
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">
-              {t('admin.legalTexts.table.acceptanceSummary', {
-                active: String(item.activeAcceptanceCount),
-                total: String(item.acceptanceCount),
-              })}
-            </td>
-            <td className="px-3 py-3 text-sm text-foreground">
-              {formatLegalTextDateTime(item.lastAcceptedAt)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </StudioTableSurface>
-);
+const legalTextColumns = (): readonly StudioColumnDef<IamLegalTextListItem>[] => [
+  {
+    id: 'name',
+    header: t('admin.legalTexts.table.headerName'),
+    cell: (item) => (
+      <StudioTableValueAction asChild emphasis="primary">
+        <Link to="/admin/legal-texts/$legalTextVersionId" params={{ legalTextVersionId: item.id }}>
+          {item.name}
+        </Link>
+      </StudioTableValueAction>
+    ),
+  },
+  {
+    id: 'version',
+    header: t('admin.legalTexts.table.headerVersion'),
+    cell: (item) => item.legalTextVersion,
+  },
+  { id: 'locale', header: t('admin.legalTexts.table.headerLocale'), cell: (item) => item.locale },
+  {
+    id: 'status',
+    header: t('admin.legalTexts.table.headerStatus'),
+    cell: (item) => (
+      <StudioStatusBadge tone={item.status === 'valid' ? 'success' : 'neutral'}>
+        {t(statusLabelKeyByValue[item.status])}
+      </StudioStatusBadge>
+    ),
+  },
+  {
+    id: 'targets',
+    header: t('admin.legalTexts.table.headerTargets'),
+    cell: (item) => summarizeTargets(item.targets ?? {}),
+  },
+  {
+    id: 'content',
+    header: t('admin.legalTexts.table.headerContent'),
+    className: 'max-w-xs',
+    cell: (item) => summarizeHtml(item.contentHtml),
+  },
+  {
+    id: 'published',
+    header: t('admin.legalTexts.table.headerPublished'),
+    cell: (item) => formatLegalTextDateTime(item.publishedAt),
+  },
+  {
+    id: 'created',
+    header: t('admin.legalTexts.table.headerCreated'),
+    cell: (item) => formatLegalTextDateTime(item.createdAt),
+  },
+  {
+    id: 'updated',
+    header: t('admin.legalTexts.table.headerUpdated'),
+    cell: (item) => formatLegalTextDateTime(item.updatedAt),
+  },
+  {
+    id: 'acceptances',
+    header: t('admin.legalTexts.table.headerAcceptances'),
+    cell: (item) =>
+      t('admin.legalTexts.table.acceptanceSummary', {
+        active: String(item.activeAcceptanceCount),
+        total: String(item.acceptanceCount),
+      }),
+  },
+  {
+    id: 'lastAccepted',
+    header: t('admin.legalTexts.table.headerLastAccepted'),
+    cell: (item) => formatLegalTextDateTime(item.lastAcceptedAt),
+  },
+  {
+    id: 'id',
+    header: t('admin.legalTexts.table.headerUuid'),
+    cell: (item) => <span className="break-all">{item.id}</span>,
+  },
+];
 
 export const LegalTextsPage = () => {
   const legalTextsApi = useLegalTexts();
@@ -232,14 +214,22 @@ export const LegalTextsPage = () => {
   }, [legalTextsApi.legalTexts]);
 
   return (
-    <section className="space-y-5" aria-busy={legalTextsApi.isLoading}>
-      <header className="space-y-2">
-        <StudioPageTitle withAccessory>{t('admin.legalTexts.page.title')}</StudioPageTitle>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          {t('admin.legalTexts.page.subtitle')}
-        </p>
-      </header>
-
+    <StudioListPageTemplate
+      title={t('admin.legalTexts.page.title')}
+      description={t('admin.legalTexts.page.subtitle')}
+      primaryAction={
+        canCreateLegalTexts
+          ? {
+              label: t('admin.legalTexts.actions.create'),
+              render: (
+                <Button asChild>
+                  <Link to="/admin/legal-texts/new">{t('admin.legalTexts.actions.create')}</Link>
+                </Button>
+              ),
+            }
+          : undefined
+      }
+    >
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <StudioSummaryCard eyebrow={t('admin.legalTexts.metrics.total')} value={metrics.total} />
         <StudioSummaryCard eyebrow={t('admin.legalTexts.metrics.valid')} value={metrics.valid} />
@@ -253,7 +243,7 @@ export const LegalTextsPage = () => {
         />
       </div>
 
-      <StudioFilterSurface className="grid gap-3 lg:grid-cols-[1fr_14rem_auto]">
+      <StudioFilterSurface className="grid gap-3 lg:grid-cols-[1fr_14rem]">
         <div className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted-foreground">
           <Label htmlFor="legal-texts-search">{t('admin.legalTexts.filters.searchLabel')}</Label>
           <Input
@@ -276,13 +266,6 @@ export const LegalTextsPage = () => {
             <option value="archived">{t('admin.legalTexts.filters.statusArchived')}</option>
           </Select>
         </div>
-        {canCreateLegalTexts ? (
-          <div className="flex items-end justify-end">
-            <Button asChild type="button">
-              <Link to="/admin/legal-texts/new">{t('admin.legalTexts.actions.create')}</Link>
-            </Button>
-          </div>
-        ) : null}
       </StudioFilterSurface>
 
       {legalTextsApi.error ? (
@@ -303,25 +286,26 @@ export const LegalTextsPage = () => {
         </Alert>
       ) : null}
 
-      {filteredLegalTexts.length === 0 ? (
-        <Card className="space-y-3 p-6">
-          <h2 className="text-xl font-semibold text-foreground">
-            {t('admin.legalTexts.empty.title')}
-          </h2>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            {t('admin.legalTexts.empty.body')}
-          </p>
-          {canCreateLegalTexts ? (
-            <div>
-              <Button asChild type="button">
-                <Link to="/admin/legal-texts/new">{t('admin.legalTexts.actions.create')}</Link>
-              </Button>
-            </div>
-          ) : null}
-        </Card>
-      ) : (
-        <LegalTextsTable legalTexts={filteredLegalTexts} />
-      )}
-    </section>
+      <StudioTableSurface>
+        <StudioDataTable
+          ariaLabel={t('admin.legalTexts.table.ariaLabel')}
+          caption={t('admin.legalTexts.table.caption')}
+          labels={createStudioDataTableLabels()}
+          data={filteredLegalTexts}
+          columns={legalTextColumns()}
+          sorting={{ mode: 'disabled' }}
+          getRowId={(item) => item.id}
+          isLoading={legalTextsApi.isLoading}
+          emptyState={
+            legalTextsApi.error ? null : (
+              <StudioEmptyState>
+                <p className="font-semibold">{t('admin.legalTexts.empty.title')}</p>
+                <p>{t('admin.legalTexts.empty.body')}</p>
+              </StudioEmptyState>
+            )
+          }
+        />
+      </StudioTableSurface>
+    </StudioListPageTemplate>
   );
 };

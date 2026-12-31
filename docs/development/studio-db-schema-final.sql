@@ -873,8 +873,7 @@ CREATE TABLE iam.content_history (
     coverage text DEFAULT 'studio_mutations'::text NOT NULL,
     mutation_ref text,
     CONSTRAINT content_history_action_chk CHECK ((action = ANY (ARRAY['created'::text, 'updated'::text, 'status_changed'::text]))),
-    CONSTRAINT content_history_coverage_chk CHECK ((coverage = 'studio_mutations'::text)),
-    CONSTRAINT content_history_origin_chk CHECK ((origin = 'studio'::text))
+    CONSTRAINT content_history_origin_coverage_chk CHECK ((((origin = 'studio'::text) AND (coverage = 'studio_mutations'::text)) OR ((origin = 'mainserver'::text) AND (coverage = 'ownership_observation'::text) AND (actor_account_id IS NULL))))
 );
 
 
@@ -1124,6 +1123,10 @@ CREATE TABLE iam.external_content_references (
     last_error_code text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    confirmed_provider_id text,
+    confirmed_provider_name text,
+    confirmed_provider_version timestamp with time zone,
+    confirmed_mainserver_config_ref text,
     CONSTRAINT external_content_references_operation_external_id_chk CHECK ((length(btrim(operation_external_id)) > 0)),
     CONSTRAINT external_content_references_reconciliation_status_chk CHECK ((reconciliation_status = ANY (ARRAY['pending'::text, 'bound'::text, 'reconciliation_required'::text, 'failed'::text]))),
     CONSTRAINT external_content_references_source_entity_type_chk CHECK ((length(btrim(source_entity_type)) > 0)),
@@ -5852,6 +5855,62 @@ ALTER TABLE iam.application_workspace_settings ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY application_workspace_settings_instance_scope ON iam.application_workspace_settings USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
+
+
+--
+-- Name: studio_search_references; Type: TABLE; Schema: iam; Owner: -
+--
+
+CREATE TABLE iam.studio_search_references (
+    instance_id text NOT NULL,
+    id uuid NOT NULL,
+    title text NOT NULL,
+    keywords text[] NOT NULL,
+    description text NOT NULL,
+    url text NOT NULL,
+    status text NOT NULL,
+    revision integer NOT NULL,
+    indexed_revision integer,
+    index_job_id uuid,
+    CONSTRAINT studio_search_references_check CHECK (((indexed_revision >= 1) AND (indexed_revision <= revision))),
+    CONSTRAINT studio_search_references_description_check CHECK (((char_length(description) >= 1) AND (char_length(description) <= 500))),
+    CONSTRAINT studio_search_references_keywords_check CHECK (((cardinality(keywords) >= 1) AND (cardinality(keywords) <= 20))),
+    CONSTRAINT studio_search_references_revision_check CHECK ((revision > 0)),
+    CONSTRAINT studio_search_references_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'withdrawn'::text]))),
+    CONSTRAINT studio_search_references_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 160))),
+    CONSTRAINT studio_search_references_url_check CHECK (((char_length(url) >= 1) AND (char_length(url) <= 2048)))
+);
+
+ALTER TABLE ONLY iam.studio_search_references FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: studio_search_references studio_search_references_pkey; Type: CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.studio_search_references
+    ADD CONSTRAINT studio_search_references_pkey PRIMARY KEY (instance_id, id);
+
+
+--
+-- Name: studio_search_references studio_search_references_instance_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.studio_search_references
+    ADD CONSTRAINT studio_search_references_instance_id_fkey FOREIGN KEY (instance_id) REFERENCES iam.instances(id) ON DELETE CASCADE;
+
+
+--
+-- Name: studio_search_references; Type: ROW SECURITY; Schema: iam; Owner: -
+--
+
+ALTER TABLE iam.studio_search_references ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: studio_search_references studio_search_references_tenant; Type: POLICY; Schema: iam; Owner: -
+--
+
+CREATE POLICY studio_search_references_tenant ON iam.studio_search_references TO iam_app USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
 
 
 --

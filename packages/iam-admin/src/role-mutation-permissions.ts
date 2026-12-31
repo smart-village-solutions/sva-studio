@@ -28,22 +28,13 @@ export class UnavailableRolePermissionError extends Error {
 export const normalizeRolePermissionAssignments = (
   permissionIds: readonly string[] | undefined,
   permissionAssignments: readonly RolePermissionAssignmentInput[] | undefined
-): readonly StoredRolePermissionAssignment[] => {
-  if (permissionAssignments && permissionAssignments.length > 0) {
-    return permissionAssignments.map((assignment) => ({
-      permissionId: assignment.permissionId,
-      accessScope: assignment.accessScope ?? 'all',
-    }));
-  }
-
-  return (permissionIds ?? []).map((permissionId) => ({
-    permissionId,
-    accessScope: 'all',
-  }));
-};
+): readonly RolePermissionAssignmentInput[] =>
+  permissionAssignments?.length
+    ? permissionAssignments
+    : (permissionIds ?? []).map((permissionId) => ({ permissionId }));
 
 const hasDuplicatePermissionIds = (
-  assignments: readonly StoredRolePermissionAssignment[]
+  assignments: readonly RolePermissionAssignmentInput[]
 ): boolean => {
   const uniquePermissionIds = new Set(assignments.map((assignment) => assignment.permissionId));
   return uniquePermissionIds.size !== assignments.length;
@@ -96,23 +87,16 @@ FOR SHARE;`,
   return moduleIds.some((moduleId) => !activeModules.has(moduleId));
 };
 
-const normalizeStoredAccessScope = (
-  accessScope: IamRolePermissionAssignmentScope,
-  permissionKey: string | undefined
-): IamRolePermissionAssignmentScope => {
-  const metadata = permissionKey ? getManagedPermissionMetadata(permissionKey) : undefined;
-  if (!metadata?.isScopeAssignable) {
-    return 'all';
-  }
-
-  const supportedAccessScopes = metadata.supportedAccessScopes ?? ['all'];
-  return supportedAccessScopes.includes(accessScope) ? accessScope : 'all';
-};
+const supportsScope = (key: string, scope: IamRolePermissionAssignmentScope | undefined) =>
+  scope === undefined ||
+  scope === 'all' ||
+  getManagedPermissionMetadata(key)?.supportedAccessScopes?.includes(scope) === true;
 
 export const normalizeAssignmentsForPersistence = async (
   client: QueryClient,
   instanceId: string,
-  assignments: readonly StoredRolePermissionAssignment[]
+  assignments: readonly RolePermissionAssignmentInput[],
+  roleId?: string
 ): Promise<readonly StoredRolePermissionAssignment[]> => {
   const permissionKeyById = await loadPermissionKeysById(
     client,
@@ -128,13 +112,28 @@ export const normalizeAssignmentsForPersistence = async (
     throw new UnavailableRolePermissionError();
   }
 
-  return assignments.map((assignment) => ({
-    permissionId: assignment.permissionId,
-    accessScope: normalizeStoredAccessScope(
-      assignment.accessScope,
-      permissionKeyById.get(assignment.permissionId)
-    ),
-  }));
+  const previous = new Map<string, IamRolePermissionAssignmentScope>();
+  if (roleId && assignments.some(({ accessScope }) => accessScope === undefined)) {
+    // Separate statements so a writer waiting on the role sees the committed assignments.
+    await client.query(
+      'SELECT id FROM iam.roles WHERE instance_id = $1 AND id = $2::uuid FOR UPDATE',
+      [instanceId, roleId]
+    );
+    const stored = await client.query<{
+      permission_id: string;
+      access_scope: IamRolePermissionAssignmentScope;
+    }>(
+      'SELECT permission_id, access_scope FROM iam.role_permissions WHERE instance_id = $1 AND role_id = $2::uuid',
+      [instanceId, roleId]
+    );
+    for (const row of stored.rows) previous.set(row.permission_id, row.access_scope);
+  }
+  return assignments.map(({ permissionId, accessScope }) => {
+    const key = permissionKeyById.get(permissionId);
+    const scope = accessScope ?? previous.get(permissionId) ?? 'all';
+    if (!key || !supportsScope(key, scope)) throw new UnavailableRolePermissionError();
+    return { permissionId, accessScope: scope };
+  });
 };
 
 export const insertRolePermissionAssignments = async (
@@ -200,6 +199,20 @@ export const validateRequestedPermissions =
           400,
           'invalid_request',
           'Mindestens eine Berechtigung existiert im Tenant nicht.',
+          input.actor.requestId
+        );
+      }
+
+      if (
+        assignments.some(
+          ({ permissionId, accessScope }) =>
+            !supportsScope(permissionKeyById.get(permissionId) ?? '', accessScope)
+        )
+      ) {
+        return deps.createApiError(
+          400,
+          'invalid_request',
+          'Ungültiger Geltungsbereich für die Berechtigung.',
           input.actor.requestId
         );
       }

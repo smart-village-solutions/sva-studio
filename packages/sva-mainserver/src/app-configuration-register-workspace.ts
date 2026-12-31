@@ -11,13 +11,6 @@ const workspace = {
 
 /** Shared app settings of the page "App-Konfiguration" (plugin `application-workspace`). */
 export const workspaceFields = {
-  alternativeLocation: entry({
-    ...workspace,
-    path: ['settings', 'locationService', 'showAlternativeLocationButton'],
-    kind: 'boolean',
-    save: z.boolean(),
-    removable: true,
-  }),
   tileTitleLines: entry({
     ...workspace,
     path: ['appDesignSystem', 'serviceTiles', 'numberOfLines'],

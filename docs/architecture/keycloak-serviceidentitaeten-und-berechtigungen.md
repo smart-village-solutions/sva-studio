@@ -375,6 +375,14 @@ Realm und verwendet den Client Credentials Flow mit aktiviertem
 Service-Account. Sein Secret ist ausschließlich für den Provisioning-Worker
 bestimmt.
 
+Ab Keycloak 26.8.2 erhält `sva-studio-provisioner` den eingebauten Client-Scope
+`kc-admin-api` als Standard-Scope direkt am Client in `master`. Sein Token muss
+die Admin-REST-API-Audience von `master` tragen. Beim Anlegen und Abgleichen des
+technischen Tenant-Admin-Clients weist der Provisioner diesem entsprechend den
+Standard-Scope aus dessen Ziel-Realm zu. Die anschließende Tenant-IAM-Probe läuft
+mit dem dort ausgestellten Tenant-Token.
+[Einrichtung und Readback](../operations/instance-keycloak-provisioning.md)
+
 ### Erforderliche Keycloak-Rechte
 
 Die technische Identität benötigt die Keycloak-weiten administrativen

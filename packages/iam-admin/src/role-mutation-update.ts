@@ -99,7 +99,8 @@ export const persistUpdatedRole =
           ? await normalizeAssignmentsForPersistence(
               client,
               input.actor.instanceId,
-              normalizeRolePermissionAssignments(input.permissionIds, input.permissionAssignments)
+              normalizeRolePermissionAssignments(input.permissionIds, input.permissionAssignments),
+              input.roleId
             )
           : undefined;
       await client.query(

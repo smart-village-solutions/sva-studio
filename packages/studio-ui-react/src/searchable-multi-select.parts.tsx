@@ -82,16 +82,32 @@ export function SearchableMultiSelectOptions(props: OptionsProps) {
       tabIndex={-1}
       aria-label={props.placeholder}
       className="absolute left-0 right-0 z-20 mt-2 rounded-lg border border-border bg-popover p-2 shadow-shell"
+      onKeyDown={(event) => {
+        const { key } = event;
+        if (event.nativeEvent.isComposing || !['ArrowDown', 'ArrowUp', 'Enter'].includes(key)) {
+          return;
+        }
+
+        const choices = Array.from(
+          event.currentTarget.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]')
+        ).filter((choice) => !choice.disabled);
+        const current = choices.findIndex((choice) => choice === event.target);
+        event.preventDefault();
+        if (key === 'Enter') {
+          choices[Math.max(0, current)]?.click();
+        } else if (key === 'ArrowDown') {
+          choices[Math.min(choices.length - 1, current + 1)]?.focus();
+        } else {
+          choices[current < 0 ? choices.length - 1 : Math.max(0, current - 1)]?.focus();
+        }
+      }}
     >
       {props.showSearch ? (
         <Input
           id={`${props.id}-search`}
           value={props.searchValue}
           onChange={(event) => props.onSearchValueChange(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-          }}
-          placeholder={props.placeholder}
+          placeholder={props.searchLabel}
           aria-label={props.searchLabel}
         />
       ) : null}

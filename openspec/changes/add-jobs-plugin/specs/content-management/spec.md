@@ -51,7 +51,7 @@ Das System MUST ausschließlich aktive Kategorien mit exakt dem Tag `generic_ite
 
 ### Requirement: Die Stellenübersicht filtert vor der Seiteneinteilung
 
-Das System MUST Stellenanzeigen in der gemeinsamen Inhaltsübersicht mit Titel, primärem Arbeitgeber, Anstellungsart, Veröffentlichung, Ablauf, Sichtbarkeit und letzter Änderung anzeigen. Titelsuche sowie Anstellungsart-, Sichtbarkeits- und Laufzeitfilter MUST vor Gesamtzahl und Paginierung auf den vollständigen berechtigten Bestand wirken.
+Das System MUST Stellenanzeigen in der gemeinsamen Inhaltsübersicht mit Titel, primärem Arbeitgeber, Anstellungsart, Veröffentlichung, Ablauf, Sichtbarkeit und letzter Änderung anzeigen. Die Fachansicht MUST die von Studio bereitgestellte autorisierte Projektion verwenden. Titelsuche sowie Anstellungsart-, Sichtbarkeits- und Laufzeitfilter MUST vor Trefferzahl und Paginierung auf den verfügbaren, deduplizierten und berechtigten Bestand wirken. Bei unvollständiger Projektion oder fehlenden Feldern für einen aktiven Filter MUST die Trefferzahl vorläufig bleiben.
 
 #### Scenario: Filter und Seitenwechsel bleiben konsistent
 
@@ -59,6 +59,14 @@ Das System MUST Stellenanzeigen in der gemeinsamen Inhaltsübersicht mit Titel, 
 - **THEN** beginnt die Liste auf Seite 1 und behält die übrigen Filter
 - **AND** bleiben die Filter beim folgenden Seitenwechsel erhalten
 - **AND** erscheinen leere Treffer, Ladefehler und erreichte Scan-Grenzen als unterschiedliche Zustände
+
+#### Scenario: Die Jobs-Liste bleibt während eines langsamen Abgleichs bedienbar
+
+- **GIVEN** Studio hat bereits einen für den aktuellen Konto- und Organisationskontext autorisierten Listenstand
+- **WHEN** der Mainserver-Abruf im Hintergrund länger als das Antwortbudget des Browsers dauert
+- **THEN** zeigt Studio die vorhandenen Stellenanzeigen und ihren Abgleichstatus weiter an
+- **AND** wendet Studio Fachfilter auf die verfügbaren Zeilen an und lässt die Navigation zu autorisierten Anzeigen zu
+- **AND** erscheinen Zeilen eines früheren Konto- oder Organisationskontexts nach einem Wechsel weder in der Liste noch in der Trefferzahl
 
 ### Requirement: Laufzeit und Sichtbarkeit sind unabhängige Angaben
 

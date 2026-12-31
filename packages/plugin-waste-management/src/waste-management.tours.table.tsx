@@ -1,3 +1,4 @@
+import { createPagedItems, type WastePageSize } from './pagination-search-params.js';
 import { useMemo } from 'react';
 import type { WasteTourRecord } from '@sva/waste-management-contracts';
 import { usePluginTranslation } from '@sva/plugin-sdk';
@@ -8,7 +9,6 @@ import type {
 } from './waste-management.api.js';
 import {
   WastePanelTableBottomBar,
-  createPagedItems,
   usePagedRouteSync,
 } from './waste-management.table-frame.js';
 import {
@@ -32,10 +32,10 @@ type WasteToursTableProps = {
   readonly sortField: WasteToursSortField | null;
   readonly sortDirection: WasteToursSortDirection;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
   readonly onSyncPageChange?: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly onSortChange: (field: WasteToursSortField) => void;
   readonly onToggleSelectAllVisible: (checked: boolean) => void;
   readonly onToggleSelectedTour: (tourId: string, checked: boolean) => void;

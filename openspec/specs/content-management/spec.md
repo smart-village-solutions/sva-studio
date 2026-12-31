@@ -1266,21 +1266,27 @@ Das System MUST in sichtbaren deutschen Produkttexten die Begriffe `Nachrichten`
 
 ### Requirement: Listen- und Detailautorisierung sind deckungsgleich
 
-Das System SHALL für Inhaltslisten, Inhaltsdetails und Inhaltsmutationen dieselben Owner- und Scope-Regeln verwenden.
+Das System SHALL für dieselbe Instanz, denselben Sitzungskontext und denselben Inhaltstyp dieselbe Leseentscheidung für Standardliste, Typfilter, Fachlisten, Detail und unterstützte Suchtreffer verwenden. Für Mainserver-Inhalte SHALL der Host den IAM-Lesevertrag anwenden. Inhaltsmutationen SHALL ihre eigenen Permissions und die jeweils erforderliche Ressourcen- und Principal-Prüfung anwenden.
 
 #### Scenario: Own-Scoped Listeneintrag
 
-- **WENN** ein Benutzer nur `content.read` mit Scope `own` besitzt
-- **UND** ein Inhalt `owner_user_id` gleich dem aktuellen Account besitzt
-- **DANN** erscheint der Inhalt in der Liste
-- **UND** derselbe Benutzer kann die Detailansicht öffnen
+- **GIVEN** der Benutzer besitzt das passende Fachleserecht mit `own` und der bestätigte Inhaber ist sein Konto
+- **WHEN** er den Inhalt in einem redaktionellen Einstieg liest
+- **THEN** darf er den Inhalt in den zugehörigen Listen finden und das Detail auch per Direktlink öffnen
 
-#### Scenario: Ownerloser Inhalt
+#### Scenario: Nicht zugeordneter Inhalt
 
-- **WENN** ein Inhalt weder `owner_user_id` noch `owner_organization_id` besitzt
-- **UND** ein Benutzer nur `own` oder `organization` Scope besitzt
-- **DANN** erscheint der Inhalt nicht in der Liste
-- **UND** die Detailansicht wird verweigert
+- **GIVEN** ein Mainserver-Datensatz aus der autorisierten Quellsicht ist keiner Studio-Inhaberschaft zugeordnet
+- **WHEN** ein Benutzer mit `own` oder `organization` im Modus `automatic` liest
+- **THEN** erscheinen weder der Eintrag noch ein Detail oder Suchtreffer
+- **AND** ein Benutzer mit einem wirksamen `all` darf den gelieferten Datensatz lesen
+
+#### Scenario: Seitenvarianten folgen der bestätigten Familienzuordnung
+
+- **GIVEN** eine statische Seitenvariante ist im verifizierten Mainserver-Kontext einer bestätigten Studio-Seitenfamilie zugeordnet
+- **WHEN** eine Person die gemeinsame Liste, die gruppierte Fachliste oder einen Varianten-Direktlink öffnet
+- **THEN** folgt jede Varianten-ID dem wirksamen Fachleserecht und der bestätigten Zuordnung
+- **AND** dürfen gruppierte Zeilen und Detailantworten nur lesbare Varianten enthalten
 
 ### Requirement: Featured Projects sind eigenständige GenericItem-Fachinhalte
 
@@ -2741,3 +2747,28 @@ Löschbilanz und statische Clone-Analyse belegen.
 - **WHEN** der Abschluss geprüft wird
 - **THEN** bleibt der Change unvollständig
 - **AND** die betreffende Aufgabe darf nicht als erledigt markiert werden
+
+### Requirement: Redaktionelle Mainserver-Fachlisten verwenden den Host-Lesevertrag
+
+Der Host SHALL für projektionsgestützte Fachlisten autorisierte Zeilen, validierte URL-Parameter, Seitennavigation, Datenstand und Abgleichstatus über den bestehenden Listenpfad bereitstellen. Typbezogene Filter SHALL vor der Seiteneinteilung auf die autorisierte und deduplizierte Menge angewandt werden.
+
+#### Scenario: Stellenanzeigen filtern die Projektion serverseitig
+
+- **GIVEN** der Host projiziert Stellenanzeigen mit Titel, primärem Arbeitgeber, Anstellungsart, Sichtbarkeit, Veröffentlichungsdatum, erstem Ablaufdatum und letzter Änderung
+- **WHEN** die Redaktion Suchtext, Anstellungsart, Sichtbarkeit und zeitlichen Status kombiniert
+- **THEN** sucht der Host den Text ausschließlich im Titel und wendet die Fachfilter vor Trefferzählung und Seiteneinteilung an
+- **AND** bestimmt er den zeitlichen Status am Abfragetag in `Europe/Berlin`
+- **AND** sortiert er nach letzter Änderung absteigend und bei Gleichstand nach Quell-ID aufsteigend
+- **AND** bilden Voll- und Einzelabgleich dieselben Listenwerte
+
+#### Scenario: Teilstand und schmale Bestandszeilen bleiben bedienbar
+
+- **WHEN** ein erforderlicher Abgleich läuft, fehlschlägt oder schmale Bestandszeilen um fehlende Fachfelder ergänzt
+- **THEN** bleiben vorhandene erlaubte Zeilen lesbar
+- **AND** Datenstand, Fortschritt, Fehler und bestätigter Leerstand sind unterscheidbar
+- **AND** Kennzahlen bleiben vorläufig, solange ein erforderlicher Abgleich oder eine für den Filter erforderliche Feldabdeckung fehlt
+
+#### Scenario: Listenansicht bleibt nach bestätigter Änderung erhalten
+
+- **WHEN** eine Stellenanzeige bestätigt angelegt, geändert oder gelöscht und die gefilterte Ansicht aktualisiert wird
+- **THEN** bleiben Filter sowie die weiterhin vorhandene Seite und der erreichbare Tastaturfokus erhalten

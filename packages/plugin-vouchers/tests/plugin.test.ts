@@ -66,7 +66,7 @@ describe('voucher plugin registration', () => {
       execute: expect.any(Function),
     });
   });
-  it('resolves every declared content binding', () => {
+  it('contributes editor bindings and declares the host list binding', () => {
     const resource = pluginVouchers.adminResources?.[0];
     expect(resource?.contentUi?.bindings).toEqual({
       list: { bindingKey: 'vouchersList' },
@@ -74,7 +74,6 @@ describe('voucher plugin registration', () => {
       editor: { bindingKey: 'vouchersEditor' },
     });
     expect(pluginViewBindings.map((item) => item.bindingKey)).toEqual([
-      'vouchersList',
       'vouchersDetail',
       'vouchersEditor',
     ]);

@@ -4,6 +4,15 @@ import type { RouteDocumentation } from '@sva/plugin-sdk/route-documentation';
 import type { AccountUiRouteGuardKey } from './account-ui.routes.js';
 import type { AppRouteBindings } from './app-route-bindings.js';
 import { uiRoutePaths } from './route-paths.js';
+import { normalizePackageSearch, normalizePackageTab } from './route-search.js';
+
+const readPatternId = (value: unknown) =>
+  typeof value === 'string' && value.length <= 80 && /^[a-z0-9-]+$/.test(value) ? value : undefined;
+
+const normalizeUiPatternsSearch = (search: Record<string, unknown>) => ({
+  example: readPatternId(search.example),
+  state: readPatternId(search.state),
+});
 
 export type AppRouteBindingKey = Extract<keyof AppRouteBindings, string> | 'categories';
 export type UiRouteDefinition = {
@@ -89,6 +98,13 @@ export const standardUiRouteDefinitions: readonly UiRouteDefinition[] = [
     guard: 'changelog',
     documentation: page('changelog.overview', 'overview'),
   },
+  {
+    binding: 'uiPatterns',
+    path: uiRoutePaths.uiPatterns,
+    guard: 'uiPatterns',
+    validateSearch: normalizeUiPatternsSearch,
+    documentation: excluded('technical'),
+  },
   { binding: 'help', path: uiRoutePaths.help, documentation: excluded('help-page') },
   { binding: 'support', path: uiRoutePaths.support, documentation: excluded('help-page') },
   { binding: 'license', path: uiRoutePaths.license, documentation: excluded('help-page') },
@@ -100,6 +116,17 @@ export const additionalUiRouteDefinitions: readonly UiRouteDefinition[] = [
     path: uiRoutePaths.modules,
     guard: 'modules',
     documentation: page('modules.overview', 'overview'),
+    validateSearch: normalizePackageSearch,
+  },
+  {
+    binding: 'moduleDetail',
+    path: uiRoutePaths.moduleDetail,
+    guard: 'modules',
+    documentation: page('modules.detail', 'detail'),
+    validateSearch: (search) => ({
+      ...normalizePackageSearch(search),
+      tab: normalizePackageTab(search.tab),
+    }),
   },
   {
     binding: 'monitoring',

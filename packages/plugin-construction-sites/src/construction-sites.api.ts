@@ -22,6 +22,7 @@ const client = createMainserverCrudClient<
   errorFactory: (code, message) => new MainserverApiError(code, message),
   mapListResponse: (response) => response,
 });
+export const deleteConstructionSite = client.remove;
 export const getConstructionSite = client.getDetail;
 export const saveConstructionSite = (
   id: string | undefined,
@@ -33,15 +34,6 @@ export const saveConstructionSite = (
   id
     ? client.update(id, body, principal, { operationId, contentMediaSaveOperationId })
     : client.create(body, principal, { operationId, contentMediaSaveOperationId });
-export const listConstructionSites = (
-  query: Record<string, string | number>,
-  principal: MainserverActingPrincipalType = 'user',
-  signal?: AbortSignal
-) =>
-  requestMainserverJson<ConstructionSiteList>({
-    init: { headers: createMainserverReadHeaders(principal), signal },
-    url: `/api/v1/mainserver/construction-sites?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]))}`,
-  });
 export const listConstructionSiteCategories = async (
   principal: MainserverActingPrincipalType = 'user',
   signal?: AbortSignal

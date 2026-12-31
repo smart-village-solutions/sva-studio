@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "apps/sva-studio-react/src",
+    "apps/*/src/**/*.d.ts",
+    "packages/*/*.d.ts",
+    "packages/*/types/*.d.ts"
+  ]
+}

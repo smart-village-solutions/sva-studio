@@ -1,4 +1,4 @@
-import { searchTranslations } from './plugin.translations.js';
+import { searchTranslations, searchTypeKey } from './plugin.translations.js';
 import {
   candidateKey,
   searchModels,
@@ -18,9 +18,14 @@ export type CandidatePage = Readonly<{
   candidates: readonly SearchCandidate[];
   exhausted: boolean;
 }>;
+export type ReferenceSearchResult = Readonly<{
+  documents: readonly SearchDocument[];
+  complete: boolean;
+}>;
 export type SearchEngineHost = Readonly<{
   readPage: (model: SearchModel, offset: number) => Promise<CandidatePage>;
   resolve: (candidate: SearchCandidate) => Promise<SearchResolution>;
+  readReferences?: () => Promise<ReferenceSearchResult>;
   isCurrent: () => Promise<boolean>;
   now?: () => number;
 }>;
@@ -99,7 +104,7 @@ const sortDocuments = (
   const direction = query.sortDirection === 'desc' ? -1 : 1;
   const labels = searchTranslations[locale].search.types;
   const value = (document: SearchDocument): string => {
-    const label = labels[document.contentType.split('.')[0] as keyof typeof labels];
+    const label = labels[searchTypeKey(document.contentType) as keyof typeof labels];
     return field === 'contentType' && typeof label === 'string' ? label : document[field];
   };
   return documents.sort(
@@ -128,12 +133,17 @@ export const executeSearch = async (
   host: SearchEngineHost,
   locale: 'de' | 'en' = 'de'
 ): Promise<SearchResults> => {
-  const scan = query.q
-    ? await scanCandidates(host, host.now ?? Date.now)
-    : { documents: [], denied: 0, complete: true };
+  const empty = { documents: [], complete: true };
+  const [scan, references] = query.q
+    ? await Promise.all([
+        scanCandidates(host, host.now ?? Date.now),
+        host.readReferences?.().catch(() => ({ documents: [], complete: false })) ?? empty,
+      ])
+    : [{ ...empty, denied: 0 }, empty];
+  const documents = [...scan.documents, ...references.documents];
   if (!(await host.isCurrent())) throw new Error('search_context_changed');
   const permitted = sortDocuments(
-    scan.documents.filter((document) => matches(document, query)),
+    documents.filter((document) => matches(document, query)),
     query,
     locale
   );
@@ -142,8 +152,8 @@ export const executeSearch = async (
     items: permitted.slice(start, start + pageSize),
     allowed: permitted.length,
     denied: scan.denied,
-    complete: scan.complete,
+    complete: scan.complete && references.complete,
     hasNextPage: permitted.length > start + pageSize,
-    options: optionsFor(scan.documents),
+    options: optionsFor(documents),
   };
 };

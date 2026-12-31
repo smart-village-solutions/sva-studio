@@ -74,10 +74,8 @@ vi.mock('@sva/server-runtime', async (importOriginal) => {
 
 import {
   getSvaMainserverConstructionSite,
-  listSvaMainserverConstructionSiteCandidates,
   prepareSvaMainserverConstructionSite,
   getSvaMainserverJob,
-  listSvaMainserverJobCandidates,
   prepareSvaMainserverJob,
   writeSvaMainserverJob,
   recoverSvaMainserverJob,
@@ -1013,6 +1011,101 @@ describe('createSvaMainserverService', () => {
     }
   );
 
+  describe('news push via createNewsItem', () => {
+    const publishedAt = '2025-04-14T09:30:00Z';
+    const sentAt = '2025-04-14T09:31:00Z';
+    const news = {
+      publishedAt,
+      categories: [{ name: 'Test' }],
+      dataProvider: { id: 'dp-1' },
+      payload: { wasteLocationKeys: [{ street: 'A', zip: '12345', city: 'B' }] },
+    };
+    const item = {
+      ...news,
+      id: 'news-1',
+      title: 'Aktuell',
+      visible: true,
+      payload: { ...news.payload, extra: 'unverändert' },
+      contentBlocks: [
+        {
+          id: 'block',
+          body: 'Neuer Text',
+          mediaContents: [
+            {
+              id: 'image',
+              contentType: 'image',
+              sourceUrl: { id: 'url', url: 'https://example.org/a.jpg' },
+            },
+          ],
+        },
+      ],
+    };
+    const dispatch = (changes: Record<string, unknown>) => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(createJsonResponse(200, { access_token: 'token-1', expires_in: 120 }))
+        .mockResolvedValueOnce(
+          createJsonResponse(200, { data: { newsItem: { ...item, ...changes } } })
+        )
+        .mockResolvedValueOnce(
+          createJsonResponse(200, {
+            data: { createNewsItem: { ...item, pushNotificationsSentAt: sentAt } },
+          })
+        );
+      const service = createSvaMainserverService({
+        loadInstanceConfig: async () => baseConfig,
+        readCredentials: async () => ({ apiKey: 'key-1', apiSecret: 'secret-1' }),
+        fetchImpl,
+      });
+      const result = service.sendNewsPush({
+        instanceId: baseConfig.instanceId,
+        keycloakSubject: 'subject-1',
+        newsId: item.id,
+        news,
+      });
+      return { fetchImpl, result };
+    };
+    it('sends the latest content and approved audience on the existing ID', async () => {
+      const { fetchImpl, result } = dispatch({});
+      await expect(result).resolves.toBe(sentAt);
+      const body = JSON.parse(fetchImpl.mock.calls[2]![1].body);
+      expect(body.operationName).toBe('SvaMainserverCreateNews');
+      expect(body.variables).toMatchObject({
+        id: item.id,
+        pushNotification: true,
+        forceCreate: true,
+        publishedAt,
+        title: item.title,
+        categories: news.categories,
+        payload: item.payload,
+      });
+      expect(body.variables.contentBlocks).toEqual([
+        {
+          body: 'Neuer Text',
+          mediaContents: [{ contentType: 'image', sourceUrl: { url: 'https://example.org/a.jpg' } }],
+        },
+      ]);
+    });
+    it.each([
+      { visible: false },
+      { publishedAt: sentAt },
+      { payload: {} },
+      { dataProvider: { id: 'dp-2' } },
+      { contentBlocks: [null] },
+      { payload: { ...item.payload, imageUrl: 42 } },
+      { announcements: [{ id: 'a' }] },
+    ])('rejects unsafe replay %o', async (changes) => {
+      const { fetchImpl, result } = dispatch(changes);
+      await expect(result).rejects.toThrow();
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+    it('does not enqueue again after concurrent dispatch', async () => {
+      const { fetchImpl, result } = dispatch({ pushNotificationsSentAt: sentAt });
+      await expect(result).resolves.toBe(sentAt);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('lists, creates, updates and deletes news with typed GraphQL variables', async () => {
     const item = {
       id: 'news-1',
@@ -1140,7 +1233,7 @@ describe('createSvaMainserverService', () => {
     expect(readCredentials).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves Job pagination, organization identity and nested edits through the public service lifecycle', async () => {
+  it('preserves Job organization identity and nested edits through the public service lifecycle', async () => {
     let stored: RawRecord | null = jobFixture();
     const original = structuredClone(stored);
     state.loadSvaMainserverInstanceConfig.mockResolvedValue(baseConfig);
@@ -1161,15 +1254,6 @@ describe('createSvaMainserverService', () => {
         };
         operations.push(operationName);
         switch (operationName) {
-          case 'SvaMainserverJobList':
-            return createJsonResponse(200, {
-              data: {
-                genericItems: Array.from(
-                  { length: variables.skip === 0 ? 100 : 1 },
-                  (_, index) => ({ ...stored, id: String(Number(variables.skip) + index + 1) })
-                ),
-              },
-            });
           case 'SvaMainserverJobDetail':
             return createJsonResponse(200, { data: { genericItem: stored } });
           case 'SvaMainserverJobCollision':
@@ -1222,9 +1306,6 @@ describe('createSvaMainserverService', () => {
       activeOrganizationId: 'org-1',
       actingPrincipalType: 'organization' as const,
     };
-    const listed = await listSvaMainserverJobCandidates(connection);
-    expect(listed).toHaveLength(101);
-    expect(listed.at(-1)?.id).toBe('101');
     const current = await getSvaMainserverJob({ ...connection, jobId: '42' });
     const prepared = prepareSvaMainserverJob(
       {
@@ -1277,7 +1358,7 @@ describe('createSvaMainserverService', () => {
     );
   });
 
-  it('keeps construction pagination, organization credentials and opaque media metadata through update and recovery', async () => {
+  it('keeps construction organization credentials and opaque media metadata through update and recovery', async () => {
     const blank = (shape: WriteShape) =>
       Object.fromEntries(
         Object.entries(shape).map(([key, value]) => [key, typeof value === 'object' ? [] : null])
@@ -1332,18 +1413,6 @@ describe('createSvaMainserverService', () => {
         operationName: string;
         variables: RawRecord;
       };
-      if (body.operationName === 'SvaMainserverConstructionSiteList') {
-        const skip = body.variables.skip;
-        if (skip !== 0 && skip !== 100) throw new Error('unexpected_construction_page');
-        return createJsonResponse(200, {
-          data: {
-            genericItems: Array.from({ length: skip === 0 ? 100 : 1 }, (_, index) => ({
-              ...stored,
-              id: String(skip + index + 1),
-            })),
-          },
-        });
-      }
       if (body.operationName === 'SvaMainserverConstructionSiteWrite') {
         writes++;
         stored = { ...stored, ...body.variables };
@@ -1360,9 +1429,6 @@ describe('createSvaMainserverService', () => {
       activeOrganizationId: 'org-1',
       actingPrincipalType: 'organization' as const,
     };
-    const listed = await listSvaMainserverConstructionSiteCandidates(connection);
-    expect(listed).toHaveLength(101);
-    expect(listed.at(-1)?.id).toBe('101');
     const current = await getSvaMainserverConstructionSite({ ...connection, siteId: '42' });
     expect(current.data.writeBlockedReason).toBeUndefined();
     const prepared = prepareSvaMainserverConstructionSite(
@@ -3021,6 +3087,7 @@ describe('createSvaMainserverService', () => {
     await expect(
       service.createGenericItem({
         ...connection,
+        initialVisibility: false,
         genericItem: {
           title: 'Freier Eintrag',
           genericType: 'faq',
@@ -3082,6 +3149,7 @@ describe('createSvaMainserverService', () => {
     ]);
     expect(requestBodies[2]?.variables).not.toHaveProperty('forceCreate');
     expect(requestBodies[2]?.variables?.payload).toEqual(genericItem.payload);
+    expect(requestBodies[2]?.variables?.visible).toBe(false);
     expect(requestBodies[4]?.variables).toMatchObject({
       id: 'generic-1',
       forceCreate: true,
@@ -3095,8 +3163,8 @@ describe('createSvaMainserverService', () => {
     expect(genericItemMutation).not.toContain('$teaser: String');
     expect(genericItemMutation).not.toContain('teaser: $teaser');
     expect(genericItemMutation).not.toContain('\n  teaser\n');
-    expect(genericItemMutation).not.toContain('$visible: Boolean');
-    expect(genericItemMutation).not.toContain('visible: $visible');
+    expect(genericItemMutation).toContain('$visible: Boolean');
+    expect(genericItemMutation).toContain('visible: $visible');
     expect(requestBodies[6]?.variables).toEqual({ id: 'generic-1', recordType: 'GenericItem' });
   });
 

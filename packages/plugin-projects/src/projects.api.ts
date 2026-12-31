@@ -4,7 +4,6 @@ import type { MainserverActingPrincipalType, MainserverMutationOptions } from '@
 import type {
   ProjectContentItem,
   ProjectFormInput,
-  ProjectListQuery,
   ProjectListResult,
 } from './projects.api-types.js';
 
@@ -33,9 +32,6 @@ const projectsClient = createMainserverCrudClient<
       'Idempotency-Key': globalThis.crypto.randomUUID(),
     }),
 });
-
-export const listProjects = (query: ProjectListQuery, signal?: AbortSignal): Promise<ProjectListResult> =>
-  projectsClient.list(query, signal);
 
 export const getProject = (contentId: string): Promise<ProjectContentItem> =>
   projectsClient.get(contentId);

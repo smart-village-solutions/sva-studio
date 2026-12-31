@@ -7,18 +7,24 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Zeigt Freizeit- und Tourismustouren aus dem Mainserver an.
-    longDescription: Das Tourenmodul zeigt berechtigten Redaktionen die Tourismustouren des Datenanbieters im aktiven Benutzer- oder Organisationskontext. Die Liste bietet Zugriff auf Tourenstammdaten, Routengeometrie und Stationen. Inhalte werden im Mainserver gespeichert und Studio zeigt den vorhandenen Bestand.
+    shortDescription: Freizeit- und Tourismustouren anlegen, Strecken aus GPX oder KML übernehmen und
+      Stationen mit Hörbeiträgen ergänzen.
+    longDescription: Legen Sie Touren an und bearbeiten Sie Verlauf und Stationen. Eine vorhandene
+      Strecke können Sie aus einer GPX- oder KML-Datei einlesen. Ergänzen Sie an Stationen passende
+      Hörbeiträge, etwa für einen Rundgang mit Audioguide.
     features:
-      - Touren auflisten und öffnen
-      - Geordnete Routenpunkte und Stationen einsehen
+      - Touren anlegen und bearbeiten
+      - Strecken aus GPX oder KML übernehmen
+      - Stationen und Hörbeiträge bearbeiten
   en:
     localisedName: Tours
-    shortDescription: Displays recreation and tourism tours from Mainserver.
-    longDescription: The tours module shows editors the tourism tours associated with the data provider in the active user or organization context. The list gives access to tour details, route geometry and stops. Mainserver stores the records and Studio displays the existing tours.
+    shortDescription: Create recreation and tourism routes, import tracks from GPX or KML, and add audio to stops.
+    longDescription: Create tours and edit their routes and stops. Import an existing track from a GPX
+      or KML file. Add audio to selected stops, for example to create an audio-guided walking tour.
     features:
-      - List and open tours
-      - Inspect ordered route points and stops
+      - Create and edit tours
+      - Import routes from GPX or KML
+      - Edit stops and add audio
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

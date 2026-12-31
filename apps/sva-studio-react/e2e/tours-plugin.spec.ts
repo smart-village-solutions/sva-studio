@@ -16,6 +16,13 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
     route.fulfill({ json: { data: { enabledActions: ['tours.update', 'tours.delete'] } } })
   );
+  let personalTour = false;
+  await page.route('**/api/v1/iam/contents/42?contentType=tours.tour', (route) =>
+    route.fulfill({ json: { data: { credentialSource: personalTour ? 'user' : 'organization' } } })
+  );
+  await page.route('**/api/v1/iam/contents/44?contentType=tours.tour', (route) =>
+    route.fulfill({ status: 404, json: { error: 'not_found' } })
+  );
   let activeOrganizationId = 'org-1';
   await page.route('**/api/v1/iam/me/context', (route) => {
     if (route.request().method() === 'PUT') {
@@ -193,6 +200,38 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   const deferredDelete = new Promise<void>((resolve) => {
     releaseDelete = resolve;
   });
+  await page.route('**/api/v1/iam/contents?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('type') !== 'tours.tour') return route.fallback();
+    const currentPage = Number(params.get('page') ?? '1');
+    const pageSize = Number(params.get('pageSize') ?? '25');
+    const entry = currentPage === 1 ? { ...tour, id: '43', name: 'Stadtrundgang' } : tour;
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: entry.id,
+            title: entry.name,
+            contentType: 'tours.tour',
+            instanceId: authenticatedUser.user.instanceId,
+            ownerDisplayName: entry.dataProvider.name,
+            author: entry.dataProvider.name,
+            authorDisplayMode: 'organization',
+            createdAt: '2026-04-13T12:00:00Z',
+            updatedAt: '2026-04-13T12:00:00Z',
+            status: entry.visible ? 'published' : 'draft',
+            validationState: 'valid',
+            historyRef: `mainserver:tours:${entry.id}`,
+            payload: {
+              active: entry.active,
+              categoryNames: entry.categories.map(({ name }) => name),
+            },
+          },
+        ],
+        pagination: { page: currentPage, pageSize, total: pageSize + 1 },
+      },
+    });
+  });
   await page.route('**/api/v1/mainserver/tours**', async (route) => {
     const url = new URL(route.request().url());
     const principal = route.request().headers()['x-sva-acting-principal-type'];
@@ -288,13 +327,7 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
         json: { data: editable },
       });
     }
-    const currentPage = Number(url.searchParams.get('page'));
-    return route.fulfill({
-      json: {
-        data: [currentPage === 1 ? { ...tour, id: '43', name: 'Stadtrundgang' } : tour],
-        pagination: { page: currentPage, pageSize: 25, hasNextPage: currentPage === 1 },
-      },
-    });
+    return route.fallback();
   });
 
   await gotoHomeAsAuthenticatedUser(page);
@@ -384,8 +417,8 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Neuer Rundweg');
   expect(writes).toHaveLength(0);
   await page.getByLabel('Länge', { exact: true }).fill('4');
-  await expect(page.locator('#tour-principal')).toHaveValue('Stadtredaktion');
-  await expect(page.locator('#tour-principal')).not.toBeEditable();
+  await expect(page.locator('#tour-principal')).toHaveValue('organization');
+  await page.locator('#tour-principal').selectOption('user');
   await page.getByRole('button', { name: 'Kategorien', exact: true }).click();
   await page.getByRole('combobox', { name: 'Kategorie suchen …' }).fill('Freizeit');
   await page.getByRole('option', { name: 'Freizeit', exact: true }).click();
@@ -436,7 +469,7 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
   await expect(basisTab).toHaveCount(0);
   expect(writes).toEqual([
     {
-      principal: 'organization',
+      principal: 'user',
       data: {
         name: 'Neuer Rundweg',
         lengthKm: 4,
@@ -557,8 +590,9 @@ test('manages the tour lifecycle with the selected author', async ({ page }) => 
       },
     },
   ]);
+  personalTour = true;
   await page.reload();
-  await actingPrincipal.selectOption('user');
+  await expect(actingPrincipal).toHaveValue('user');
   await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
   await routeTab.click();
   await expect(routePoints).toHaveValue('52 13\n53 14');

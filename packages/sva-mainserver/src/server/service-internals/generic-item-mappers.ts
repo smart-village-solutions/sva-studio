@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { IamProjectedJobFields } from '@sva/core';
 
 import type {
   SvaMainserverAccessibilityInformation,
@@ -6,6 +7,7 @@ import type {
   SvaMainserverGenericItem,
 } from '../../types.js';
 import type { SvaMainserverGenericItemFragment } from '../../generated/generic-items.js';
+import { mapConstructionSiteListFields } from '../construction-sites-source.js';
 import {
   accessibilityInformationSchema,
   addressSchema,
@@ -33,6 +35,22 @@ import {
 } from './mappers-shared.js';
 import { defined, optionalString, toSvaMainserverError } from './shared.js';
 import { parseResilientDetail } from './resilient-detail-mapper.js';
+import { JOBS_GENERIC_TYPE } from '../jobs-contract.js';
+const readJobText = (value: unknown) => typeof value === 'string' ? value : '';
+const readJobObject = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+export const mapJobListFields = (source: Record<string, unknown>): IamProjectedJobFields | undefined =>
+  typeof source.visible === 'boolean'
+    ? {
+        employer: readJobText(readJobObject(Array.isArray(source.companies) ? source.companies[0] : undefined).name),
+        employmentType: readJobText(readJobObject(source.payload).employmentType),
+        publicationDate: readJobText(source.publicationDate).slice(0, 10),
+        dateEnd: readJobText(readJobObject(Array.isArray(source.dates) ? source.dates[0] : undefined).dateEnd).slice(0, 10),
+        visible: source.visible,
+      }
+    : undefined;
+
 
 const genericItemSchema = z.object({
   id: z.string().min(1),
@@ -140,6 +158,11 @@ export const mapGenericItemDetail = (item: SvaMainserverGenericItemFragment | nu
 
   const createdAt = parsed.data.createdAt ?? new Date(0).toISOString();
 
+  const jobList =
+    item && parsed.data.genericType === JOBS_GENERIC_TYPE ? mapJobListFields(item) : undefined;
+  const constructionSiteList = item && parsed.data.genericType === 'ConstructionSite'
+    ? mapConstructionSiteListFields(item)
+    : undefined;
   return {
     data: {
       id: parsed.data.id,
@@ -147,6 +170,8 @@ export const mapGenericItemDetail = (item: SvaMainserverGenericItemFragment | nu
       contentType: 'generic-items.generic-item' as const,
       status: 'published' as const,
       genericType: parsed.data.genericType,
+      ...(jobList ? { jobList } : {}),
+      ...(constructionSiteList ? { constructionSiteList } : {}),
       ...mapGenericItemScalarFields(parsed.data, createdAt),
       ...mapGenericItemRelationFields(parsed.data),
       ...(mapDataProvider(parsed.data.dataProvider)

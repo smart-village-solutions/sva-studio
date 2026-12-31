@@ -24,7 +24,15 @@ import { getPluginNewsActionDefinition, pluginNewsActionIds } from './plugin.js'
 
 export type StatusMessage = Readonly<{
   source:
-    'success' | 'recovered' | 'unknown' | 'load' | 'save' | 'delete' | 'reference' | 'navigation';
+    | 'success'
+    | 'pushStopped'
+    | 'recovered'
+    | 'unknown'
+    | 'load'
+    | 'save'
+    | 'delete'
+    | 'reference'
+    | 'navigation';
   text: string;
   requestId?: string;
   errorCode?: string;

@@ -1,6 +1,6 @@
 export const hostENResources = {
   app: {
-    description: 'Enables editorial access to app texts for the instance.',
+    description: 'Edit German app text such as labels and notices for your municipality.',
   },
   media: {
     description: 'Enables media management for uploads, references, and protected delivery.',

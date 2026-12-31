@@ -67,7 +67,6 @@ vi.mock('../src/events.api.js', () => ({
   getEvent: vi.fn(),
   getEventDetail: vi.fn(),
   listEventCategories: vi.fn(async () => []),
-  listEvents: vi.fn(),
   listPoiForEventSelection: vi.fn(async () => []),
   updateEvent: vi.fn(),
 }));
@@ -152,6 +151,7 @@ describe('EventsDetailPage', () => {
       isResolved: true,
       permissionActions: [
         'events.read',
+        'categories.read',
         'events.create',
         'events.update',
         'events.delete',
@@ -624,11 +624,18 @@ describe('EventsDetailPage', () => {
     vi.mocked(getEvent).mockResolvedValueOnce({
       id: 'event-read-only',
       title: 'Nur lesen',
+      dates: [{ dateStart: '2026-09-09' }],
     } as never);
 
     const { container } = render(<EventsDetailPage mode="edit" contentId="event-read-only" />);
 
-    await screen.findByDisplayValue('Nur lesen');
+    expect((await screen.findByDisplayValue('Nur lesen')).matches(':disabled')).toBe(true);
+    expect(listEventCategories).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Inhalt' }));
+    const date = await screen.findByLabelText('Startdatum', { selector: '#event-date-start' });
+    expect(date.matches(':disabled')).toBe(true);
+    date.focus();
+    expect(document.activeElement).not.toBe(date);
     expect(screen.queryByRole('button', { name: /Speichern|anlegen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Löschen' })).toBeNull();
 

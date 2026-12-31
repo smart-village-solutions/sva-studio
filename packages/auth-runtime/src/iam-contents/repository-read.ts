@@ -1,4 +1,9 @@
-import type { IamContentDetail, IamContentHistoryEntry, IamContentListItem } from '@sva/core';
+import type {
+  IamContentDetail,
+  IamContentHistoryEntry,
+  IamContentListItem,
+  IamContentListSortField,
+} from '@sva/core';
 import {
   loadOrganizationById,
   resolveUserDetail,
@@ -23,7 +28,7 @@ const listSortColumnByField = {
   createdAt: 'content.created_at',
   updatedAt: 'content.updated_at',
   publishedAt: 'content.published_at',
-} as const satisfies Record<LoadContentListItemsInput['sortBy'], string>;
+} as const satisfies Record<IamContentListSortField, string>;
 
 const buildBaseListQuery = (
   instanceId: string,
@@ -55,7 +60,7 @@ const buildBaseListQuery = (
     );
   }
 
-  const sortColumn = listSortColumnByField[input.sortBy];
+  const sortColumn = listSortColumnByField[input.sortBy ?? 'updatedAt'];
   const sortDirection = input.sortDirection === 'asc' ? 'ASC' : 'DESC';
 
   return {

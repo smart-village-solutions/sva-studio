@@ -11,12 +11,12 @@ import {
   MainserverApiError,
 } from '@sva/plugin-sdk';
 import { requestCatalog } from './catalog.api.js';
-import { useCatalogLanguages } from './catalog.languages.js';
+import { haveSameCatalogLanguages, useCatalogLanguages } from './catalog.languages.js';
 export const useCatalogDocumentState = () => {
   const [overview, setOverview] = useState<CatalogOverview | null>(null);
   const [contractId, setContractId] = useState('');
   const [data, setData] = useState<CatalogEditorData | null>(null);
-  const [previews, setPreviews] = useState<Record<string, ReleasePreview>>({});
+  const [previews, setPreviews] = useState<Record<string, Record<string, ReleasePreview>>>({});
   const [baseId, setBaseId] = useState('');
   const [choosingBase, setChoosingBase] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -93,14 +93,29 @@ const basisDetails = (
   const currentBase = overview?.bases.find((base) => base.id === currentBaseId);
   const availableBases =
     overview?.bases.filter(
-      (base) => !existingDraft || (base.contractId === contractId && base.id !== currentBaseId)
+      (base) =>
+        base.supportedLocales.length === 1 &&
+        base.supportedLocales[0] === 'de' &&
+        (!existingDraft || (base.contractId === contractId && base.id !== currentBaseId))
     ) ?? [];
   return { selectedBase, existingDraft, currentBaseId, currentBase, availableBases };
 };
 
-export const useCatalogPageModel = (platform: boolean, sourceOnly: boolean) => {
+const translationSetup = (data: CatalogEditorData | null, overview: CatalogOverview | null) => ({
+  setup: data?.setup ?? overview?.setup,
+  allowedLocales: data?.allowedLocales ?? overview?.allowedLocales,
+  canManageInterfaces: data?.canManageInterfaces ?? overview?.canManageInterfaces,
+});
+
+export const useCatalogPageModel = (
+  platform: boolean,
+  sourceOnlyRequested: boolean,
+  canReadSource: boolean
+) => {
+  const [sourceFallback, setSourceFallback] = useState(false);
+  const sourceOnly = sourceOnlyRequested || sourceFallback;
   const state = { ...useCatalogDocumentState(), ...useCatalogInteractionState() };
-  const { overview, job, recentJobId, translationCounts } = state;
+  const { overview, data, job, recentJobId, translationCounts } = state;
   const languages = useCatalogLanguages();
   const access = useSyncExternalStore(
     subscribeSessionAccessSnapshot,
@@ -110,24 +125,31 @@ export const useCatalogPageModel = (platform: boolean, sourceOnly: boolean) => {
   const jobActive = Boolean(job && ['queued', 'running', 'retrying'].includes(job.status));
   const hasMissingTranslations = Object.values(translationCounts ?? {}).some((count) => count > 0);
   const showJobProgress = jobActive || job?.id === recentJobId || hasMissingTranslations;
-  const permissionNamespace = sourceOnly ? 'app-texts' : 'app-translations';
-  const ready = sourceOnly || overview?.setup?.ready === true;
-  const canWrite =
-    ready &&
-    (platform || access.permissionActions.includes(`${permissionNamespace}.catalog.write`));
-  const canPublish =
-    ready &&
-    (platform || access.permissionActions.includes(`${permissionNamespace}.catalog.publish`));
+  const { setup, allowedLocales, canManageInterfaces } = translationSetup(data, overview);
+  const ready = !sourceOnly && setup?.ready === true;
+  const canChangeSource = (action: 'write' | 'publish') =>
+    canReadSource && (platform || access.permissionActions.includes(`app-texts.catalog.${action}`));
+  const canWrite = ready && access.permissionActions.includes('app-translations.catalog.write');
+  const canPublish = ready && access.permissionActions.includes('app-translations.catalog.publish');
   const catalog = <T>(
     operation: Readonly<Record<string, unknown>>,
     scope?: CatalogOverview['scope'],
-    signal?: AbortSignal
-  ) => requestCatalog<T>(operation, scope, signal, sourceOnly ? 'source' : 'translations');
+    signal?: AbortSignal,
+    mode = sourceOnly ? ('source' as const) : ('translations' as const)
+  ) => requestCatalog<T>(operation, scope, signal, mode);
   return {
     ...state,
     ...languages,
     platform,
     sourceOnly,
+    sourceFallback,
+    setSourceFallback,
+    canReadSource,
+    canWriteSource: canChangeSource('write'),
+    canSealSource: canChangeSource('publish'),
+    setup,
+    allowedLocales,
+    canManageInterfaces,
     ready,
     canWrite,
     canPublish,
@@ -140,41 +162,51 @@ export const useCatalogPageModel = (platform: boolean, sourceOnly: boolean) => {
 };
 export type CatalogPageModel = ReturnType<typeof useCatalogPageModel>;
 
-export const draftDetails = (model: CatalogPageModel) => {
-  const { overview, contractId, data, dirty, busy, canPublish, jobActive, sourceOnly } = model;
+export const draftDetails = (model: CatalogPageModel, sourceOnly = model.sourceOnly) => {
+  const { overview, contractId, data, dirty, busy, canPublish, canSealSource, jobActive } = model;
   const releases =
     overview?.releases.filter((release) => !contractId || release.contractId === contractId) ?? [];
   const locales = sourceOnly ? ['de'] : (data?.draft.supportedLocales ?? []);
   const savedDraftRelease = releases.find(
     (release) =>
       release.draftRevision === data?.draft.draftRevision &&
-      release.supportedLocales.length === locales.length &&
-      locales.every((locale) => release.supportedLocales.includes(locale))
+      haveSameCatalogLanguages(locales, release.supportedLocales)
   );
+  const translating = !sourceOnly && jobActive;
   const draftStatus = dirty
     ? 'draftUnsaved'
-    : jobActive
+    : translating
       ? 'draftTranslating'
       : savedDraftRelease
         ? 'draftSealed'
         : 'draftUnsealed';
-  const canSeal = canPublish && !busy && !dirty && !jobActive && !savedDraftRelease;
+  const canSeal =
+    (sourceOnly ? canSealSource : canPublish) &&
+    !busy &&
+    !dirty &&
+    !translating &&
+    !savedDraftRelease;
   return { releases, savedDraftRelease, draftStatus, canSeal };
 };
 
 export type CatalogPageViewModel = CatalogPageModel & {
-  mutate: (operation: Record<string, unknown>) => Promise<boolean>;
+  mutate: (
+    operation: Record<string, unknown>,
+    mode?: 'source' | 'translations'
+  ) => Promise<boolean>;
   translate: (options: Record<string, unknown>) => Promise<boolean>;
   importFile: (file: File | undefined) => Promise<void>;
   applyBase: () => Promise<void>;
-  seal: () => Promise<void>;
+  seal: (sourceOnly?: boolean) => Promise<void>;
   reloadCatalog: () => void;
   downloadTexts: (id: string) => Promise<void>;
-  loadPreview: (id: string) => Promise<void>;
+  loadPreview: (id: string, locale: string) => Promise<void>;
 };
 
 export type ReleasePreview =
-  { status: 'loading' } | { status: 'ready'; release: CatalogRelease } | { status: 'error' };
+  | { status: 'loading' }
+  | { status: 'ready'; values: NonNullable<CatalogRelease['catalogs'][string]>['values'] }
+  | { status: 'error' };
 
 export type TranslationJob = {
   id: string;

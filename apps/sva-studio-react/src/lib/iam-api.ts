@@ -67,13 +67,14 @@ export type CreateUserPayload = {
   readonly timezone?: string;
   readonly roleIds?: readonly string[];
   readonly groupIds?: readonly string[];
+  readonly confirmedExternalOwner?: boolean;
   readonly sendPasswordSetupEmail?: boolean;
   readonly invitationPurpose?: 'studio' | 'ssf';
   readonly isTechnicalAccount?: boolean;
 };
 
 export type UpdateUserPayload = Partial<
-  Omit<CreateUserPayload, 'roleIds' | 'invitationPurpose'>
+  Omit<CreateUserPayload, 'roleIds' | 'invitationPurpose' | 'confirmedExternalOwner'>
 > & {
   readonly competenceLanguages?: readonly string[];
   readonly roleIds?: readonly string[];

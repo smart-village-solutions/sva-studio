@@ -36,13 +36,19 @@ export const englishTranslations = {
         'DeepL returned an invalid response. The affected batch was not saved.',
       deepl_text_too_large: 'A text exceeds the request size limit and needs review.',
       title: 'Multilingual content',
+      originalLanguage: '{{language}} (original)',
+      setupNeeded: 'Additional app languages need to be set up first.',
+      translationsUnavailable: 'Additional app languages could not be loaded.',
+      previewBeforeRelease: 'Open a language in the preview before releasing this version.',
+      releaseLanguages: 'This version contains {{languages}}.',
+      sealGerman: 'Save German version',
+      sealMultilingual: 'Save version for {{languages}}',
       languageTag: 'en',
       sourceTitle: 'App texts',
-      setupTitle: 'Set up a translation interface',
+      setupTitle: 'Set up more app languages',
       setupReady: 'Translation interface ready',
-      setupLink: 'Open interfaces',
-      setupAdmin:
-        'Ask an instance administrator with interface management permission to complete setup.',
+      setupLink: 'Set up translation',
+      setupAdmin: 'Ask your Studio administrator for help.',
       setupReasons: {
         not_configured: 'First configure an SSF or DeepL interface for this instance.',
         disabled: 'The translation interface is disabled.',
@@ -55,12 +61,12 @@ export const englishTranslations = {
       },
       catalog_setup_required:
         'First complete and verify a translation interface. Existing texts are retained.',
-      sourceRequired: 'First create the German source under App → App texts.',
+      sourceRequired: 'Ask the person responsible for app texts to create a German draft first.',
       sourceDescription:
         'Customize German app texts for your municipality without the multilingual module.',
       configureLanguages: 'Apply current language selection',
       configureLanguagesHelp:
-        'Apply the languages enabled for this instance to the draft. Existing translations are retained. Edit German texts under App → App texts.',
+        'Adds the languages configured for your municipality to this draft. Existing translations are preserved.',
       standardsTitle: 'Shared app texts',
       description: 'Customize fixed app labels and messages for your municipality.',
       standardsDescription:
@@ -89,7 +95,7 @@ export const englishTranslations = {
         ro: 'Romanian',
       },
       editor: 'Edit texts',
-      language: 'Language',
+      language: 'App text language',
       key: 'Text key',
       search: 'Search keys or text',
       matches: '{{count}} of {{total}} texts',
@@ -121,6 +127,8 @@ export const englishTranslations = {
       standard: 'Pinned standard',
       reload: 'Reload',
       discard: 'Discard input',
+      savedRefreshFailed:
+        'Your change was saved. The current view could not be loaded. Please reload it.',
       saved: 'Draft saved in Studio. Not delivered to apps yet.',
       sealed: 'Text snapshot saved. The draft remains editable. Not delivered to apps yet.',
       draftTitle: 'Current draft',

@@ -3,12 +3,216 @@ import {
   gotoHomeAsAuthenticatedUser,
   mockSharedShellRequests,
   navigateClientSide,
+  projectedListItem,
 } from './news-plugin.fixtures';
 import type { ConstructionSiteRecord } from '@sva/plugin-construction-sites';
 
 test.use({
   storageState: { cookies: [], origins: [] },
   launchOptions: { args: ['--enable-unsafe-swiftshader'] },
+});
+
+test('shows imported source geometry and its details in the existing map', async ({ page }) => {
+  await mockSharedShellRequests(page);
+  const instanceId = 'de-musterhausen';
+  const actions = ['construction-sites.read', 'construction-sites.update'];
+  await page.route('**/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        user: {
+          id: 'editor-1',
+          name: 'Redaktion',
+          email: 'redaktion@example.test',
+          instanceId,
+          assignedModules: ['construction-sites'],
+          roles: ['editor'],
+          permissionActions: actions,
+        },
+      },
+    })
+  );
+  await page.route('**/iam/me/permissions?**', (route) =>
+    route.fulfill({
+      json: {
+        instanceId,
+        permissions: actions.map((action) => ({
+          action,
+          resourceType: 'construction-sites',
+        })),
+      },
+    })
+  );
+  await page.route('**/api/v1/mainserver/categories?**', (route) =>
+    route.fulfill({ json: { data: [] } })
+  );
+  await page.route('**/api/v1/mainserver/mutation-capabilities', (route) =>
+    route.fulfill({ json: { enabledActions: [] } })
+  );
+  await page.route('**/api/v1/iam/map-geocoding/config', (route) =>
+    route.fulfill({
+      json: {
+        provider: 'mapstick',
+        styleUrl: '/api/v1/iam/map-geocoding/mapstick/styles/osm-bright/style.json',
+        autocompleteEnabled: false,
+        geocodeEnabled: false,
+        reverseGeocodeEnabled: false,
+        killSwitchEnabled: false,
+      },
+    })
+  );
+  const section = [
+    [13.4015, 52.5197],
+    [13.4038, 52.5208],
+    [13.4061, 52.5201],
+    [13.409, 52.5214],
+  ];
+  const testRoads = [
+    [
+      [13.399, 52.522],
+      [13.404, 52.5222],
+      [13.411, 52.523],
+    ],
+    [
+      [13.399, 52.518],
+      [13.404, 52.5187],
+      [13.411, 52.519],
+    ],
+    [
+      [13.403, 52.517],
+      [13.404, 52.5208],
+      [13.405, 52.524],
+    ],
+    [
+      [13.406, 52.517],
+      [13.407, 52.5208],
+      [13.408, 52.524],
+    ],
+  ];
+  await page.route('**/api/v1/iam/map-geocoding/mapstick/styles/*/style.json', (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {
+          roads: {
+            type: 'geojson',
+            data: {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'MultiLineString', coordinates: testRoads },
+            },
+          },
+        },
+        layers: [
+          { id: 'background', type: 'background', paint: { 'background-color': '#e5ece4' } },
+          {
+            id: 'road-outline',
+            type: 'line',
+            source: 'roads',
+            paint: { 'line-color': '#b3bfb9', 'line-width': 9 },
+          },
+          {
+            id: 'roads',
+            type: 'line',
+            source: 'roads',
+            paint: { 'line-color': '#f8faf8', 'line-width': 7 },
+          },
+        ],
+      },
+    })
+  );
+  const data = {
+    id: '42',
+    genericType: 'ConstructionSite',
+    title: 'K12 – Fahrbahneinengung',
+    visible: true,
+    updatedAt: '2026-12-18T15:00:00Z',
+    contentFingerprint: 'a'.repeat(64),
+    dataProvider: { id: '18', name: 'Verkehrsredaktion' },
+    input: {
+      title: 'K12 – Fahrbahneinengung',
+      visible: true,
+      direction: 'Richtung Ortsmitte',
+      cause: 'Unterhaltungsarbeiten',
+      restrictions: [{ description: 'Verkehr einspurig' }],
+      contentBlocks: [],
+      dates: [{ dateStart: '2026-12-18', dateEnd: '2026-12-18' }],
+      locations: [],
+      categories: [],
+      mediaContents: [],
+      geometry: {
+        version: 1,
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: '857949dc-2a7f-4fdb-8f07-5527333f7043',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [13.4023, 52.5214],
+                [13.4044, 52.5216],
+                [13.406, 52.5213],
+              ],
+            },
+          },
+        ],
+      },
+    },
+    sourcePreview: {
+      geometry: {
+        bounds: [13.4015, 52.5197, 13.409, 52.5214],
+        data: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'MultiLineString', coordinates: [section] },
+            },
+          ],
+        },
+      },
+      periods: ['18.12.2026 · 08:00–15:00'],
+      restrictions: ['Verkehr einspurig'],
+      links: [
+        { url: 'https://example.test/baustellen/k12', description: 'Verkehrsmeldung der Kommune' },
+      ],
+    },
+  } satisfies ConstructionSiteRecord;
+  await page.route('**/api/v1/mainserver/construction-sites/42', (route) =>
+    route.fulfill({
+      json: {
+        data,
+        meta: {
+          access: {
+            'construction-sites.read': true,
+            'construction-sites.update': true,
+          },
+        },
+      },
+    })
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await gotoHomeAsAuthenticatedUser(page, 'Redaktion');
+  await navigateClientSide(page, '/admin/construction-sites/42');
+  await expect(page.getByLabel('Titel', { exact: true })).toHaveValue(data.title);
+  await page.getByRole('tab', { name: 'Inhalt', exact: true }).click();
+  const map = page.getByRole('region', { name: 'Baustellenkarte' });
+  await expect(map).toHaveAttribute('aria-busy', 'false');
+  await expect(map.locator('canvas')).toBeVisible();
+  await expect(map.getByText('Importierte Geometrie · nur Ansicht')).toBeVisible();
+  await expect(map.getByText('Im Studio gezeichnet', { exact: true })).toBeVisible();
+  await expect(page.getByText('18.12.2026 · 08:00–15:00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Verkehr einspurig', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Verkehrsmeldung der Kommune' })).toHaveAttribute(
+    'href',
+    'https://example.test/baustellen/k12'
+  );
+  await expect(page.getByText('Eigene Formen · 1 von 10', { exact: true })).toBeVisible();
+  await map
+    .locator('..')
+    .screenshot({ path: test.info().outputPath('baustellen-kartenlegende.png') });
 });
 
 for (const { resource, contentType, navigation, menuLabel } of [
@@ -55,7 +259,9 @@ for (const { resource, contentType, navigation, menuLabel } of [
     const refresh = new Promise<void>((resolve) => {
       releaseRefresh = resolve;
     });
-    await page.route(`**/api/v1/mainserver/${resource}?**`, async (route) => {
+    await page.route('**/api/v1/iam/contents?**', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('type') !== contentType) return route.fallback();
       const refreshRead = returning;
       if (refreshRead) {
         backgroundRead = true;
@@ -64,23 +270,7 @@ for (const { resource, contentType, navigation, menuLabel } of [
       await route.fulfill({
         json: {
           data: [
-            {
-              id: '42',
-              genericType: resource === 'jobs' ? 'Job' : 'ConstructionSite',
-              title: refreshRead ? 'Brückenbau aktualisiert' : 'Brückenbau vorher',
-              visible: true,
-              input: {
-                direction: '',
-                cause: '',
-                restrictions: [],
-                dates: [],
-                locations: [],
-                companies: [],
-                employmentType: 'full_time',
-                publicationDate: '2026-11-01',
-              },
-              updatedAt: '2026-11-01T12:00:00Z',
-            },
+            projectedListItem(contentType, refreshRead ? 'Brückenbau aktualisiert' : 'Brückenbau vorher'),
           ],
           pagination: { page: 1, pageSize: 25, hasNextPage: false, total: 1 },
         },
@@ -209,20 +399,27 @@ test('draws and edits construction site geometry and roundtrips the existing rec
       };
       return route.fulfill({ status: method === 'POST' ? 201 : 200, json: { data: saved } });
     }
+    if (!saved || !new URL(route.request().url()).pathname.endsWith('/42')) return route.fallback();
     return route.fulfill({
       headers: { 'X-SVA-Context-Binding': 'v1.loaded-context' },
-      json:
-        saved && new URL(route.request().url()).pathname.endsWith('/42')
-          ? {
-              data: saved,
-              meta: {
-                access: { 'construction-sites.read': true, 'construction-sites.update': !readOnly },
-              },
-            }
-          : {
-              data: saved ? [saved] : [],
-              pagination: { page: 1, pageSize: 25, hasNextPage: false, total: saved ? 1 : 0 },
-            },
+      json: {
+        data: saved,
+        meta: {
+          access: { 'construction-sites.read': true, 'construction-sites.update': !readOnly },
+        },
+      },
+    });
+  });
+  await page.route('**/api/v1/iam/contents?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('type') !== 'construction-sites.construction-site') return route.fallback();
+    return route.fulfill({
+      json: {
+        data: saved
+          ? [projectedListItem('construction-sites.construction-site', saved.title, saved.visible)]
+          : [],
+        pagination: { page: 1, pageSize: Number(params.get('pageSize') ?? 25), total: saved ? 1 : 0 },
+      },
     });
   });
   await gotoHomeAsAuthenticatedUser(page);
@@ -462,8 +659,8 @@ test('draws and edits construction site geometry and roundtrips the existing rec
   });
   const filtered = page.waitForRequest(
     (request) =>
-      request.url().includes('/mainserver/construction-sites?') &&
-      new URL(request.url()).searchParams.get('search') === 'Brücke'
+      request.url().includes('/iam/contents?') &&
+      new URL(request.url()).searchParams.get('q') === 'Brücke'
   );
   await page.getByLabel('Titel suchen').fill('Brücke');
   await filtered;
@@ -471,8 +668,8 @@ test('draws and edits construction site geometry and roundtrips the existing rec
   const resized = page.waitForRequest((request) => {
     const url = new URL(request.url());
     return (
-      url.pathname.endsWith('/mainserver/construction-sites') &&
-      url.searchParams.get('search') === 'Brücke' &&
+      url.pathname.endsWith('/iam/contents') &&
+      url.searchParams.get('q') === 'Brücke' &&
       url.searchParams.get('pageSize') === '50'
     );
   });

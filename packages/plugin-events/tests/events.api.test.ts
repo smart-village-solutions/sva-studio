@@ -4,33 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createEvent,
   EventsApiError,
+  getEventDetail,
   listEventCategories,
-  listEvents,
   listPoiForEventSelection,
 } from '../src/events.api.js';
 
 describe('events api', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it('lists events from the host facade', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({
-        data: [{ id: 'event-1', title: 'Stadtfest' }],
-        pagination: { page: 2, pageSize: 50, hasNextPage: true },
-      })
-    );
-    vi.stubGlobal('fetch', fetchMock);
-
-    await expect(listEvents({ page: 2, pageSize: 50 })).resolves.toEqual({
-      data: [{ id: 'event-1', title: 'Stadtfest' }],
-      pagination: { page: 2, pageSize: 50, hasNextPage: true },
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/mainserver/events?page=2&pageSize=50',
-      expect.objectContaining({ credentials: 'include' })
-    );
   });
 
   it('creates events via POST', async () => {
@@ -147,7 +128,7 @@ describe('events api', () => {
       vi.fn(async () => Response.json({ error: 'forbidden', message: 'Nope' }, { status: 403 }))
     );
 
-    await expect(listEvents({ page: 1, pageSize: 25 })).rejects.toBeInstanceOf(EventsApiError);
+    await expect(getEventDetail('event-1', 'user')).rejects.toBeInstanceOf(EventsApiError);
   });
 
   it('explains an update refused to protect unreadable source data', () => {

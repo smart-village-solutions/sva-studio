@@ -39,8 +39,15 @@ const storedSyncState = (
   fixture: SyncStateFixture,
   contentType: string,
   syncScopeKey: string
-): TestSyncState | undefined =>
-  fixture.syncStates.get(`${contentType}::${syncScopeKey}`) ?? fixture.syncStates.get(contentType);
+): TestSyncState | undefined => {
+  const scoped = fixture.syncStates.get(`${contentType}::${syncScopeKey}`);
+  if (scoped) return scoped;
+  const legacy = fixture.syncStates.get(contentType);
+  if (!fixture.syncScopeKeyColumnAvailable) return legacy;
+  // Old fixture setup uses the content type as a shorthand for an unscoped snapshot.
+  const unscoped = syncScopeKey.split('::').length === 4;
+  return unscoped && !legacy?.sync_scope_key ? legacy : undefined;
+};
 
 const setSyncState = (
   fixture: SyncStateFixture,
@@ -79,9 +86,12 @@ const partialRunningSyncState = (
   refresh_run_id: String(context.queryValue(values, firstPayloadIndex)),
   refresh_phase: String(context.queryValue(values, firstPayloadIndex + 1, 'hot')) as
     'hot' | 'reconciliation',
-  snapshot_state: 'partial_running',
+  snapshot_state: current.last_succeeded_at ? 'complete_refreshing' : 'partial_running',
   completed_page: 0,
-  is_total_final: false,
+  is_total_final: Boolean(
+    context.queryValue(values, firstPayloadIndex + (context.fixture.syncScopeKeyColumnAvailable ? 3 : 2)) &&
+      current.is_total_final
+  ),
 });
 
 const failedInsertedSyncState = (
@@ -103,22 +113,22 @@ const succeededSyncState = (
   firstPayloadIndex: number
 ): TestSyncState => {
   const projectedCount = Number(context.queryValue(values, firstPayloadIndex, 0));
-  const preserveRefreshStart = context.queryValue(values, firstPayloadIndex + 1) === true;
+  const fullRefresh = context.queryValue(values, firstPayloadIndex + 1) === true;
   return {
     ...current,
-    last_started_at: preserveRefreshStart ? current.last_started_at : new Date().toISOString(),
-    last_succeeded_at: new Date().toISOString(),
+    last_started_at: fullRefresh ? current.last_started_at : new Date().toISOString(),
+    last_succeeded_at: fullRefresh ? new Date().toISOString() : current.last_succeeded_at,
     completed_generation: current.generation ?? 0,
     last_failed_at: null,
     last_error_code: null,
     last_error_message: null,
     projected_count: projectedCount,
-    snapshot_state: 'complete_fresh',
+    snapshot_state: fullRefresh || current.is_total_final ? 'complete_fresh' : 'empty',
     available_count: projectedCount,
-    is_total_final: true,
+    is_total_final: fullRefresh || current.is_total_final === true,
     refresh_run_id: null,
     refresh_phase: null,
-    snapshot_invalidated: preserveRefreshStart ? false : current.snapshot_invalidated,
+    snapshot_invalidated: fullRefresh ? false : current.snapshot_invalidated,
   };
 };
 
@@ -140,6 +150,13 @@ const buildInsertedSyncState = (
   }
   if (text.includes('last_failed_at') && !text.includes('last_succeeded_at')) {
     return failedInsertedSyncState(context, current, values, firstPayloadIndex);
+  }
+  if (syncScopeKey === '__mainserver_global_mutation__') {
+    return {
+      ...current,
+      last_succeeded_at: new Date().toISOString(),
+      completed_generation: Number(context.queryValue(values, firstPayloadIndex)),
+    };
   }
   if (text.includes('last_succeeded_at')) {
     return succeededSyncState(context, current, values, firstPayloadIndex);

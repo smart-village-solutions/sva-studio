@@ -1,4 +1,5 @@
 export const coreVersion = '0.0.1';
+export { compareUtf16CodeUnits } from './string-order.js';
 export {
   composePermissionCatalog,
   corePermissionCatalog,
@@ -92,10 +93,8 @@ export {
   type TransferIamContentOwnershipInput,
   type UpdateIamContentInput,
 } from './content-management.js';
-export {
-  buildMainserverProjectionScopeKey,
-  type MainserverProjectionScope,
-} from './mainserver-projection-scope.js';
+export * from './content-management-projection-fields.js';
+export { buildMainserverProjectionScopeKey, type MainserverProjectionScope } from './mainserver-projection-scope.js';
 
 export {
   studioImportContract,
@@ -248,7 +247,6 @@ export {
 } from './iam/account-instance-contract.js';
 export { mapstickResourcePath, mapstickStyleIds, type MapstickStyleId } from './external-interfaces-contract.js';
 export * from './app-translations.js';
-
 export {
   exportCatalogTextsJs,
   createCatalogDelivery,

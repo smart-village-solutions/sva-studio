@@ -1,3 +1,4 @@
+import { compareUtf16CodeUnits } from '@sva/core';
 import type { SqlStatement } from '../iam/repositories/types.js';
 import type {
   MediaReferenceRecord,
@@ -191,7 +192,7 @@ FOR UPDATE;
 `,
     values: [
       instanceId,
-      [...new Set(assetIds)].sort(),
+      [...new Set(assetIds)].sort(compareUtf16CodeUnits),
       ...(newGalleryAssetIds ? [newGalleryAssetIds] : []),
     ],
   };

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { usePluginTranslation, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
+import { iamJobListTemporalStates, usePluginTranslation, type MainserverActingPrincipalType } from '@sva/plugin-sdk';
 import {
   Input,
   Select,
@@ -84,23 +84,26 @@ export function ListFilters({
   const pt = usePluginTranslation('jobs');
   return (
     <>
-      <MainserverPrincipalControl
-        id="job-list-principal"
-        label={pt('principal.actAs')}
-        value={principal}
-        onChange={onPrincipalChange}
-        options={principalOptions(principalControl, principal, pt)}
-        contextOptions={principalControl?.contextOptions}
-        onContextChange={principalControl?.onContextChange}
-        readinessByPrincipal={principalControl?.readinessByPrincipal}
-        readinessMessage={principalControl?.readinessMessage}
-      />
+      {principalControl ? (
+        <MainserverPrincipalControl
+          id="job-list-principal"
+          label={pt('principal.createAs')}
+          value={principal}
+          onChange={onPrincipalChange}
+          options={principalOptions(principalControl, principal, pt)}
+          contextOptions={principalControl.contextOptions}
+          onContextChange={principalControl.onContextChange}
+          readinessByPrincipal={principalControl.readinessByPrincipal}
+          readinessMessage={principalControl.readinessMessage}
+        />
+      ) : null}
       <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end">
         <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StudioField id="job-search" label={pt('fields.search')}>
             <Input
               id="job-search"
               type="search"
+              maxLength={500}
               value={filters.search}
               onChange={(event) => filter('search', event.currentTarget.value)}
             />
@@ -128,7 +131,7 @@ export function ListFilters({
               onChange={(event) => filter('temporal', event.currentTarget.value)}
             >
               <option value="">{pt('fields.allTemporal')}</option>
-              {(['planned', 'ongoing', 'ended', 'incomplete'] as const).map((state) => (
+              {iamJobListTemporalStates.map((state) => (
                 <option key={state} value={state}>
                   {pt(`temporal.${state}`)}
                 </option>
@@ -146,20 +149,19 @@ export function listFilters(
   navigate: ReturnType<typeof useNavigate>,
   pageSize: number
 ) {
-  const filters = Object.fromEntries(
-    ['search', 'employmentType', 'visible', 'temporal'].map((key) => [
-      key,
-      typeof search[key] === 'string' ? (search[key] as string) : '',
-    ])
-  );
+  const filters = {
+    search: typeof search.q === 'string' ? search.q : '',
+    employmentType: typeof search.employmentType === 'string' ? search.employmentType : '',
+    visible: typeof search.visible === 'string' ? search.visible : '',
+    temporal: typeof search.temporal === 'string' ? search.temporal : '',
+  };
   const filter = (key: string, value: string) =>
     void navigate({
       to: '/admin/content',
       search: (current: Record<string, unknown>) => ({
         ...current,
         type: 'jobs.job',
-        q: key === 'search' ? value || undefined : current.search,
-        ...(key === 'search' ? {} : { [key]: value || undefined }),
+        [key === 'search' ? 'q' : key]: value || undefined,
         page: 1,
         pageSize,
       }),

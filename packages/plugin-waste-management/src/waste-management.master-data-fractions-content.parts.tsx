@@ -1,3 +1,4 @@
+import type { WastePageSize } from './pagination-search-params.js';
 import { WasteListFilterChips } from './waste-management.list-filter-dialog.js';
 import { useState } from 'react';
 import { WasteListFilterDialog, WasteListSearch } from './waste-management.list-filter-dialog.js';
@@ -54,10 +55,10 @@ export type WasteFractionsContentProps = {
     options?: { readonly resetQuery: boolean }
   ) => void;
   readonly page: number;
-  readonly pageSize: number;
+  readonly pageSize: WastePageSize;
   readonly onPageChange: (page: number) => void;
   readonly onSyncPageChange?: (page: number) => void;
-  readonly onPageSizeChange: (pageSize: number) => void;
+  readonly onPageSizeChange: (pageSize: WastePageSize) => void;
   readonly saving?: boolean;
 };
 

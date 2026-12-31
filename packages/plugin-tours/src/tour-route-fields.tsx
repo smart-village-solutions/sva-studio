@@ -2,6 +2,7 @@ import type { usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Button,
   Input,
+  Select,
   StudioDetailCard,
   StudioErrorState,
   StudioField,
@@ -50,12 +51,7 @@ function TourAddressFields({
           </StudioField>
         ))}
       <StudioField id={`${prefix}kind`} label={pt('addressKind')}>
-        <select
-          id={`${prefix}kind`}
-          name={`${prefix}kind`}
-          defaultValue={kind ?? ''}
-          className="min-h-9 w-full rounded-md border bg-background px-3 text-sm"
-        >
+        <Select id={`${prefix}kind`} name={`${prefix}kind`} defaultValue={kind ?? ''}>
           <option value="">{pt('unknown')}</option>
           {kind && !addressKinds.some((option) => option === kind) ? (
             <option value={kind}>{kind}</option>
@@ -65,7 +61,7 @@ function TourAddressFields({
               {pt(addressKindLabels[value])}
             </option>
           ))}
-        </select>
+        </Select>
       </StudioField>
       {(['latitude', 'longitude'] as const).map((field) => (
         <StudioField key={field} id={`${prefix}${field}`} label={pt(field)}>

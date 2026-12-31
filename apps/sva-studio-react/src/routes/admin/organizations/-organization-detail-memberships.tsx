@@ -1,10 +1,15 @@
-import { Button, Checkbox } from '@sva/studio-ui-react';
+import {
+  Button,
+  Checkbox,
+  SearchableMultiSelect,
+  StudioDestructiveActionDialog,
+  StudioField,
+} from '@sva/studio-ui-react';
 import React from 'react';
 
 import { Badge } from '../../../components/ui/badge';
 import { Card } from '../../../components/ui/card';
 import { Label } from '../../../components/ui/label';
-import { SearchableMultiSelect } from '../../../components/ui/searchable-multi-select';
 import type { useOrganizations } from '../../../hooks/use-organizations';
 import { t } from '../../../i18n';
 import { organizationErrorMessage } from './-organization-shared';
@@ -64,95 +69,137 @@ const OrganizationMembershipList = ({
   membershipDrafts: Record<string, OrganizationMembershipDraft>;
   updateMembershipDraft: (accountId: string, patch: Partial<OrganizationMembershipDraft>) => void;
   saveMembership: (accountId: string) => Promise<void>;
-}) => (
-  <div className="space-y-3">
-    <h3 className="text-sm font-semibold text-foreground">
-      {t('admin.organizations.membershipsDialog.membersTitle')}
-    </h3>
-    {selectedOrganization.memberships.length ? (
-      <ul className="space-y-2">
-        {selectedOrganization.memberships.map((membership) => (
-          <li
-            key={membership.accountId}
-            className="rounded-lg border border-border bg-card p-3 text-sm text-foreground shadow-shell"
-          >
-            <div>
-              <p className="font-medium">{membership.displayName}</p>
-              <p className="text-xs text-muted-foreground">
-                {membership.email ?? membership.keycloakSubject}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t('admin.organizations.membershipsDialog.createdAt', {
-                  value: membership.createdAt,
-                })}
-              </p>
-            </div>
-            <div className="mt-3 grid gap-4 md:grid-cols-[auto_auto] md:items-end">
-              <Label
-                htmlFor={`membership-default-${membership.accountId}`}
-                className="flex items-center gap-2 text-sm text-foreground"
-              >
-                <Checkbox
-                  id={`membership-default-${membership.accountId}`}
-                  disabled={!canUpdateOrganization}
-                  checked={
-                    membershipDrafts[membership.accountId]?.isDefaultContext ??
-                    membership.isDefaultContext
-                  }
-                  onChange={(event) =>
-                    updateMembershipDraft(membership.accountId, {
-                      isDefaultContext: event.target.checked,
-                    })
-                  }
-                />
-                <span>{t('admin.organizations.membershipsDialog.defaultLabel')}</span>
-              </Label>
-              <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                {membership.isDefaultContext ? (
-                  <Badge
-                    className="rounded-full border-primary/40 bg-primary/10 text-primary"
-                    variant="outline"
-                  >
-                    {t('admin.organizations.membershipsDialog.defaultBadge')}
-                  </Badge>
-                ) : null}
-                {canUpdateOrganization ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      aria-label={t('admin.organizations.membershipsDialog.saveMembershipLabel', {
-                        name: membership.displayName,
-                      })}
-                      onClick={() => void saveMembership(membership.accountId)}
-                    >
-                      {t('admin.organizations.actions.save')}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      onClick={() =>
-                        void organizationsApi.removeMembership(organizationId, membership.accountId)
-                      }
-                    >
-                      {t('admin.organizations.actions.removeMembership')}
-                    </Button>
-                  </>
-                ) : null}
+}) => {
+  const [pendingMember, setPendingMember] = React.useState<Organization['memberships'][number]>();
+  const [removing, setRemoving] = React.useState(false);
+  const [removeFailed, setRemoveFailed] = React.useState(false);
+  const heading = React.useRef<HTMLHeadingElement>(null);
+
+  const removeMember = async () => {
+    if (!pendingMember || removing || !canUpdateOrganization) return;
+    setRemoving(true);
+    setRemoveFailed(false);
+    try {
+      const removed = await organizationsApi.removeMembership(
+        organizationId,
+        pendingMember.accountId
+      );
+      if (removed) setPendingMember(undefined);
+      else setRemoveFailed(true);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <h3 ref={heading} tabIndex={-1} className="text-sm font-semibold text-foreground">
+        {t('admin.organizations.membershipsDialog.membersTitle')}
+      </h3>
+      {selectedOrganization.memberships.length ? (
+        <ul className="space-y-2">
+          {selectedOrganization.memberships.map((membership) => (
+            <li
+              key={membership.accountId}
+              className="rounded-lg border border-border bg-card p-3 text-sm text-foreground shadow-shell"
+            >
+              <div>
+                <p className="font-medium">{membership.displayName}</p>
+                <p className="text-xs text-muted-foreground">
+                  {membership.email ?? membership.keycloakSubject}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t('admin.organizations.membershipsDialog.createdAt', {
+                    value: membership.createdAt,
+                  })}
+                </p>
               </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="text-sm text-muted-foreground">
-        {t('admin.organizations.membershipsDialog.empty')}
-      </p>
-    )}
-  </div>
-);
+              <div className="mt-3 grid gap-4 md:grid-cols-[auto_auto] md:items-end">
+                <Label
+                  htmlFor={`membership-default-${membership.accountId}`}
+                  className="flex items-center gap-2 text-sm text-foreground"
+                >
+                  <Checkbox
+                    id={`membership-default-${membership.accountId}`}
+                    disabled={!canUpdateOrganization}
+                    checked={
+                      membershipDrafts[membership.accountId]?.isDefaultContext ??
+                      membership.isDefaultContext
+                    }
+                    onChange={(event) =>
+                      updateMembershipDraft(membership.accountId, {
+                        isDefaultContext: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>{t('admin.organizations.membershipsDialog.defaultLabel')}</span>
+                </Label>
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  {membership.isDefaultContext ? (
+                    <Badge
+                      className="rounded-full border-primary/40 bg-primary/10 text-primary"
+                      variant="outline"
+                    >
+                      {t('admin.organizations.membershipsDialog.defaultBadge')}
+                    </Badge>
+                  ) : null}
+                  {canUpdateOrganization ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        aria-label={t('admin.organizations.membershipsDialog.saveMembershipLabel', {
+                          name: membership.displayName,
+                        })}
+                        onClick={() => void saveMembership(membership.accountId)}
+                      >
+                        {t('admin.organizations.actions.save')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setRemoveFailed(false);
+                          setPendingMember(membership);
+                        }}
+                      >
+                        {t('admin.organizations.actions.removeMembership')}
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t('admin.organizations.membershipsDialog.empty')}
+        </p>
+      )}
+      <StudioDestructiveActionDialog
+        open={canUpdateOrganization && Boolean(pendingMember)}
+        title={t('admin.organizations.actions.removeMembership')}
+        description={t('admin.organizations.membershipsDialog.removeDescription', {
+          member: pendingMember?.displayName ?? '',
+          organization: selectedOrganization.displayName,
+        })}
+        confirmLabel={t('admin.organizations.actions.removeMembership')}
+        pendingLabel={t('admin.organizations.membershipsDialog.removing')}
+        cancelLabel={t('account.actions.cancel')}
+        pending={removing}
+        errorMessage={
+          removeFailed ? t('admin.organizations.membershipsDialog.removeError') : undefined
+        }
+        fallbackFocusRef={heading}
+        onConfirm={() => void removeMember()}
+        onCancel={() => setPendingMember(undefined)}
+      />
+    </div>
+  );
+};
 
 export const OrganizationMembershipPanel = ({
   selectedOrganization,
@@ -200,40 +247,40 @@ export const OrganizationMembershipPanel = ({
         </p>
       </Card>
 
-      <form
-        className="grid gap-3"
-        aria-readonly={!canUpdateOrganization}
-        onSubmit={(event) => void onAssignMembership(event)}
-      >
+      <form className="grid gap-3" onSubmit={(event) => void onAssignMembership(event)}>
         <fieldset
           className="contents"
           disabled={!canUpdateOrganization || membershipAssignmentPending}
         >
-          <div className="grid gap-1 text-sm text-foreground">
+          <StudioField
+            id="membership-account"
+            label={t('admin.organizations.membershipsDialog.accountLabel')}
+          >
             <SearchableMultiSelect
               id="membership-account"
-              label={t('admin.organizations.membershipsDialog.accountLabel')}
-              values={membershipForm.accounts.map((account) => account.value)}
+              value={membershipForm.accounts.map((account) => account.value)}
               placeholder={t('admin.organizations.membershipsDialog.accountPlaceholder')}
-              selectedCountText={t('admin.organizations.membershipsDialog.selectedCount', {
-                count: membershipForm.accounts.length,
-              })}
-              searchPlaceholder={t('admin.organizations.membershipsDialog.searchPlaceholder')}
-              emptyText={t('admin.organizations.membershipsDialog.emptySelection')}
-              options={availableMembershipUsers.map((user) => ({
+              searchLabel={t('admin.organizations.membershipsDialog.searchPlaceholder')}
+              emptyText={t(
+                membershipUsersLoading
+                  ? 'admin.organizations.membershipsDialog.loading'
+                  : 'admin.organizations.membershipsDialog.emptySelection'
+              )}
+              unavailableText={t('admin.organizations.membershipsDialog.emptySelection')}
+              options={(membershipUsersLoading ? [] : availableMembershipUsers).map((user) => ({
                 value: user.id,
                 label: formatMembershipUserLabel(user),
                 keywords: membershipUserKeywords(user),
               }))}
               selectedOptions={membershipForm.accounts}
-              removeValueLabel={(label) =>
+              removeLabel={(label) =>
                 t('admin.organizations.membershipsDialog.removeSelectionLabel', {
                   name: label,
                 })
               }
               searchValue={membershipSearch}
               onSearchValueChange={setMembershipSearch}
-              onValuesChange={(accountIds) =>
+              onValueChange={(accountIds) =>
                 setMembershipForm((current) => ({
                   ...current,
                   accounts: accountIds.flatMap((accountId) => {
@@ -257,8 +304,10 @@ export const OrganizationMembershipPanel = ({
                   }),
                 }))
               }
-              disabled={membershipUsersLoading || membershipAssignmentPending}
+              disabled={!canUpdateOrganization || membershipAssignmentPending}
             />
+          </StudioField>
+          <div className="text-sm text-foreground">
             {membershipUsersLoading ? (
               <p className="text-xs text-muted-foreground">
                 {t('admin.organizations.membershipsDialog.loading')}
@@ -309,6 +358,7 @@ export const OrganizationMembershipPanel = ({
       </form>
 
       <OrganizationMembershipList
+        key={organizationId}
         selectedOrganization={selectedOrganization}
         organizationId={organizationId}
         organizationsApi={organizationsApi}

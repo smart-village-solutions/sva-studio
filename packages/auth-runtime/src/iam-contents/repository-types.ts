@@ -43,8 +43,8 @@ export type ContentHistoryRow = {
   next_status: IamContentStatus | null;
   created_at: string;
   summary: string | null;
-  origin: 'studio';
-  coverage: 'studio_mutations';
+  origin: 'studio' | 'mainserver';
+  coverage: 'studio_mutations' | 'ownership_observation';
 };
 
 export type CreateContentInput = {

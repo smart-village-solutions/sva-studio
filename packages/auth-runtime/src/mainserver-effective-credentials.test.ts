@@ -64,6 +64,26 @@ describe('readEffectiveSvaMainserverCredentialsWithStatus', () => {
       contentAuthorPolicy: 'org_only',
     });
     expect(state.readSvaMainserverCredentialsWithStatus).not.toHaveBeenCalled();
+
+    const personal = {
+      instanceId: 'de-musterhausen',
+      keycloakSubject: 'subject-1',
+      activeOrganizationId: '11111111-1111-1111-8111-111111111111',
+      actingPrincipalType: 'user' as const,
+    };
+    state.readSvaMainserverCredentialsWithStatus.mockResolvedValue({
+      status: 'ok',
+      credentials: { apiKey: 'user-app-1', apiSecret: 'user-secret-1' },
+    });
+    await expect(readEffectiveSvaMainserverCredentialsWithStatus(personal)).resolves.toMatchObject({
+      status: 'acting_principal_not_allowed',
+    });
+    await expect(
+      readEffectiveSvaMainserverCredentialsWithStatus({ ...personal, editorialRead: true })
+    ).resolves.toMatchObject({ status: 'ok', source: 'user', contentAuthorPolicy: 'org_only' });
+    await expect(
+      readEffectiveSvaMainserverCredentialsWithStatus({ ...personal, existingContent: true })
+    ).resolves.toMatchObject({ status: 'ok', source: 'user', contentAuthorPolicy: 'org_only' });
   });
 
   it('falls back to user credentials for org_or_personal organizations without complete org credentials', async () => {

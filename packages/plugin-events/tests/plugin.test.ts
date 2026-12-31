@@ -64,10 +64,12 @@ describe('pluginEvents app settings rights (#2189, ADR-073)', () => {
       expect.arrayContaining(['events.read', ...appConfiguration])
     );
     expect(pluginEventsTranslations.de.events.permissions).toEqual({
+      read: 'Veranstaltungen lesen',
       appConfigurationRead: 'Event-Einstellungen der App ansehen',
       appConfigurationUpdate: 'Event-Einstellungen der App bearbeiten',
     });
     expect(pluginEventsTranslations.en.events.permissions).toEqual({
+      read: 'Read events',
       appConfigurationRead: 'View the app’s event settings',
       appConfigurationUpdate: 'Edit the app’s event settings',
     });

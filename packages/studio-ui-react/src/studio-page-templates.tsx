@@ -1,12 +1,13 @@
 import * as React from 'react';
 
 import { Button, type ButtonProps } from './button.js';
-import { StudioPageHeader } from './studio-page-header.js';
+import { StudioPageHeader, type StudioPageHeaderProps } from './studio-page-header.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.js';
 import { cn } from './utils.js';
 
 export type StudioOverviewPageTemplateProps = Readonly<{
   title: React.ReactNode;
+  titleAs?: StudioPageHeaderProps['titleAs'];
   description?: React.ReactNode;
   primaryAction?: React.ReactNode;
   toolbar?: React.ReactNode;
@@ -16,6 +17,7 @@ export type StudioOverviewPageTemplateProps = Readonly<{
 
 export function StudioOverviewPageTemplate({
   title,
+  titleAs,
   description,
   primaryAction,
   toolbar,
@@ -26,6 +28,7 @@ export function StudioOverviewPageTemplate({
     <section className={cn('space-y-5', className)}>
       <StudioPageHeader
         title={title}
+        titleAs={titleAs}
         description={description}
         actions={primaryAction}
         withTitleAccessory
@@ -54,6 +57,7 @@ export type StudioListPageTab = Readonly<{
 
 export type StudioListPageTemplateProps = Readonly<{
   title: React.ReactNode;
+  titleAs?: StudioPageHeaderProps['titleAs'];
   description?: React.ReactNode;
   primaryAction?: StudioListPageAction;
   tabs?: readonly StudioListPageTab[];
@@ -85,6 +89,7 @@ const renderStudioListPageAction = (action: StudioListPageAction) => {
 
 export function StudioListPageTemplate({
   title,
+  titleAs,
   description,
   primaryAction,
   tabs,
@@ -102,6 +107,7 @@ export function StudioListPageTemplate({
     <section className={cn('space-y-5', className)}>
       <StudioPageHeader
         title={title}
+        titleAs={titleAs}
         titleId={titleId}
         description={description}
         withTitleAccessory
@@ -138,6 +144,7 @@ export function StudioListPageTemplate({
 export type StudioDetailPageTemplateProps = Readonly<{
   stickyActions?: boolean;
   title: React.ReactNode;
+  titleAs?: StudioPageHeaderProps['titleAs'];
   description?: React.ReactNode;
   actions?: React.ReactNode;
   primaryAction?: React.ReactNode;
@@ -172,6 +179,7 @@ export function StudioFormActionBar({
 export function StudioDetailPageTemplate({
   stickyActions = false,
   title,
+  titleAs,
   description,
   actions,
   primaryAction,
@@ -205,6 +213,7 @@ export function StudioDetailPageTemplate({
     >
       <StudioPageHeader
         title={title}
+        titleAs={titleAs}
         description={description}
         actions={stickyActions ? actions : headerActions}
         withTitleAccessory

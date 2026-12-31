@@ -156,6 +156,8 @@ Das System MUST bei einem manuellen oder interaktiven Refresh zuerst die neueste
 
 The host-side content-list projection SHALL apply the public content-list and Mainserver refresh contracts consistently across its internal modules. These contracts govern authorization, account isolation, snapshots, refresh acceptance and completion, retries, errors and mutation follow-up.
 
+Für Lesescope und Antwort nach einem bestätigten Schreibvorgang gelten die redaktionellen IAM- und Mainserver-Verträge. Bei mehreren erforderlichen Quellsichten SHALL Studio die Vollständigkeit erst nach erfolgreichem Abschluss aller erforderlichen Sichten bestätigen.
+
 #### Scenario: Read projection remains account- and permission-isolated
 
 - **GIVEN** two requests differ in actor account, active organization, effective permission or credential context

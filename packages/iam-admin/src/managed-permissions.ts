@@ -2,11 +2,7 @@ import {
   iamRolePermissionAssignmentScopes,
   type IamRolePermissionAssignmentScope,
 } from '@sva/iam-core';
-import {
-  standardEditorPermissionKeys,
-  resolveStandardEditorPermissionScope,
-  type IamPermissionRuntimeScope,
-} from '@sva/core';
+import { type IamPermissionRuntimeScope } from '@sva/core';
 import { studioModuleIamContracts } from '@sva/studio-module-iam';
 
 export type ManagedPermissionMetadata = Readonly<{
@@ -22,36 +18,28 @@ const RECORD_ACCESS_SCOPES = iamRolePermissionAssignmentScopes;
 const ROOT_ONLY_PERMISSION_KEYS = ['instance.registry.manage'] as const satisfies readonly string[];
 const ROOT_ONLY_PERMISSION_KEY_SET: ReadonlySet<string> = new Set(ROOT_ONLY_PERMISSION_KEYS);
 const INSTANCE_REGISTRY_PERMISSION_DESCRIPTION = 'Manage instance registry and provisioning';
-const RECORD_SCOPED_PERMISSION_KEYS = [
-  ...standardEditorPermissionKeys.filter(
-    (key) => resolveStandardEditorPermissionScope(key) === 'organization'
-  ),
-  'static-pages.update',
-  'static-pages.delete',
+const recordKeys = [
+  'content.read',
+  'content.updateMetadata',
+  'content.updatePayload',
+  'content.changeStatus',
+  'content.publish',
+  'content.archive',
+  'content.restore',
+  'content.readHistory',
+  'content.delete',
+  'content.transferOwnership',
+  'news.pushNotification',
+  'vouchers.publish',
 ];
-const RECORD_SCOPED_PERMISSION_KEY_SET: ReadonlySet<string> = new Set(
-  RECORD_SCOPED_PERMISSION_KEYS
-);
-const ORGANIZATION_CONTEXT_PERMISSION_KEYS = [] as const satisfies readonly string[];
-const ORGANIZATION_CONTEXT_PERMISSION_KEY_SET: ReadonlySet<string> = new Set(
-  ORGANIZATION_CONTEXT_PERMISSION_KEYS
-);
 
-const isRecordScopedPermission = (permissionKey: string): boolean =>
-  RECORD_SCOPED_PERMISSION_KEY_SET.has(permissionKey);
-
-const includesPermission = (permissionIds: readonly string[], permissionKey: string): boolean =>
-  permissionIds.includes(permissionKey);
-
-const resolveManagedPermissionRuntimeScope = (permissionKey: string): IamPermissionRuntimeScope => {
-  if (ORGANIZATION_CONTEXT_PERMISSION_KEY_SET.has(permissionKey)) {
-    return 'organization_context';
-  }
-  if (isRecordScopedPermission(permissionKey)) {
-    return 'record';
-  }
-  return 'instance';
-};
+const recordMetadata = (permissionKey: string): ManagedPermissionMetadata => ({
+  permissionKey,
+  moduleId: permissionKey.split('.')[0] ?? 'host',
+  runtimeScope: 'record',
+  isScopeAssignable: true,
+  supportedAccessScopes: RECORD_ACCESS_SCOPES,
+});
 
 const managedPermissionDescriptions = {
   'app.read': 'App-Link in der Sidebar anzeigen',
@@ -76,19 +64,19 @@ const managedPermissionMetadata = [
     permissionKey: 'app.read',
     moduleId: 'app',
     description: managedPermissionDescriptions['app.read'],
-    runtimeScope: resolveManagedPermissionRuntimeScope('app.read'),
+    runtimeScope: 'instance',
   },
   {
     permissionKey: 'cockpit.read',
     moduleId: 'cockpit',
     description: managedPermissionDescriptions['cockpit.read'],
-    runtimeScope: resolveManagedPermissionRuntimeScope('cockpit.read'),
+    runtimeScope: 'instance',
   },
   {
     permissionKey: 'iam.accounts.delete',
     moduleId: 'iam',
     description: managedPermissionDescriptions['iam.accounts.delete'],
-    runtimeScope: resolveManagedPermissionRuntimeScope('iam.accounts.delete'),
+    runtimeScope: 'instance',
   },
   {
     permissionKey: 'iam.authenticationPolicy.manage',
@@ -100,63 +88,65 @@ const managedPermissionMetadata = [
     permissionKey: 'iam.invitationTemplate.manage',
     moduleId: 'iam',
     description: managedPermissionDescriptions['iam.invitationTemplate.manage'],
-    runtimeScope: resolveManagedPermissionRuntimeScope('iam.invitationTemplate.manage'),
+    runtimeScope: 'instance',
   },
   {
     permissionKey: 'instance.registry.manage',
     moduleId: 'instance',
     description: managedPermissionDescriptions['instance.registry.manage'],
-    runtimeScope: resolveManagedPermissionRuntimeScope('instance.registry.manage'),
+    runtimeScope: 'instance',
   },
   ...studioModuleIamContracts.flatMap((contract) =>
     contract.permissionIds.flatMap((permissionKey) => {
       const description =
         managedPermissionDescriptions[permissionKey as keyof typeof managedPermissionDescriptions];
-      return description || isRecordScopedPermission(permissionKey)
+      return description
         ? [
             {
               permissionKey,
               moduleId: contract.moduleId,
-              ...(description ? { description } : {}),
-              runtimeScope: resolveManagedPermissionRuntimeScope(permissionKey),
-              ...(isRecordScopedPermission(permissionKey)
-                ? {
-                    isScopeAssignable: true,
-                    supportedAccessScopes: RECORD_ACCESS_SCOPES,
-                  }
-                : {}),
+              description,
+              runtimeScope: 'instance' as const,
             },
           ]
         : [];
     })
   ),
-  ...RECORD_SCOPED_PERMISSION_KEYS.filter(
-    (permissionKey) =>
-      !studioModuleIamContracts.some((contract) =>
-        includesPermission(contract.permissionIds, permissionKey)
-      )
-  ).map(
-    (permissionKey) =>
-      ({
-        permissionKey,
-        moduleId: permissionKey.split('.')[0] ?? 'host',
-        runtimeScope: resolveManagedPermissionRuntimeScope(permissionKey),
-        isScopeAssignable: true,
-        supportedAccessScopes: RECORD_ACCESS_SCOPES,
-      }) satisfies ManagedPermissionMetadata
-  ),
+  ...recordKeys.map(recordMetadata),
 ] as const satisfies readonly ManagedPermissionMetadata[];
 
-const managedPermissionMetadataByKey = new Map(
-  managedPermissionMetadata.map((entry) => [entry.permissionKey, entry] as const)
-) as ReadonlyMap<string, ManagedPermissionMetadata>;
+const baseMetadata = new Map<string, ManagedPermissionMetadata>(
+  managedPermissionMetadata.map((entry) => [entry.permissionKey, entry])
+);
+let byKey: ReadonlyMap<string, ManagedPermissionMetadata> = baseMetadata;
 
-export const listManagedPermissionMetadata = (): readonly ManagedPermissionMetadata[] =>
-  managedPermissionMetadata;
+export const configureContentPermissionMetadata = (
+  types: readonly {
+    requiredReadAction: string;
+    requiredUpdateAction?: string;
+    requiredDeleteAction?: string;
+  }[]
+): void => {
+  const next = new Map(baseMetadata);
+  for (const type of types) {
+    for (const key of [
+      type.requiredReadAction,
+      type.requiredUpdateAction,
+      type.requiredDeleteAction,
+    ]) {
+      if (key) next.set(key, recordMetadata(key));
+    }
+  }
+  byKey = next;
+};
+
+export const listManagedPermissionMetadata = (): readonly ManagedPermissionMetadata[] => [
+  ...byKey.values(),
+];
 
 export const getManagedPermissionMetadata = (
   permissionKey: string
-): ManagedPermissionMetadata | undefined => managedPermissionMetadataByKey.get(permissionKey);
+): ManagedPermissionMetadata | undefined => byKey.get(permissionKey);
 
 export const isRootOnlyPermissionKey = (permissionKey: string): boolean =>
   ROOT_ONLY_PERMISSION_KEY_SET.has(permissionKey);

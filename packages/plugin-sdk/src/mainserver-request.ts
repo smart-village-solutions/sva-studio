@@ -24,6 +24,7 @@ export type MainserverResponseMeta = Readonly<{
   ok: boolean;
   contentType: string | null;
   contextBinding?: string;
+  actingPrincipalType?: MainserverActingPrincipalType;
   durationMs: number;
 }>;
 
@@ -66,9 +67,7 @@ const createTimeoutSignal = (
   }, timeoutMs);
 
   return {
-    cancel: () => {
-      globalThis.clearTimeout(timeoutId);
-    },
+    cancel: () => globalThis.clearTimeout(timeoutId),
     signal: controller.signal,
   };
 };
@@ -289,7 +288,9 @@ export async function requestMainserverJson<T, TError extends Error = Mainserver
       });
       const method = (input.init?.method ?? 'GET').toUpperCase();
       const contextBinding = response.headers?.get(MAINSERVER_CONTEXT_BINDING_HEADER)?.trim();
+      const source = response.headers?.get(MAINSERVER_ACTING_PRINCIPAL_HEADER);
       input.onResponse?.({
+        ...(source === 'user' || source === 'organization' ? { actingPrincipalType: source } : {}),
         url: input.url,
         method,
         status: response.status,

@@ -103,7 +103,7 @@ cleanup() {
     kill "${KEYCLOAK_PID}" >/dev/null 2>&1 || true
     wait "${KEYCLOAK_PID}" >/dev/null 2>&1 || true
   fi
-  docker rm -f "${REDIS_NAME}" "${POSTGRES_NAME}" >/dev/null 2>&1 || true
+  docker rm -f -v "${REDIS_NAME}" "${POSTGRES_NAME}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 

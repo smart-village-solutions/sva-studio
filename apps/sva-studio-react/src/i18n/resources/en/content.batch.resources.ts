@@ -13,14 +13,18 @@ export const contentENBatch = {
   selected: 'Selected: {{count}}',
   review: 'Transfer selection',
   title: 'Transfer content',
-  confirm: 'Transfer {{count}} items to the selected owner. Studio checks permissions for each item.',
+  confirm:
+    'Transfer {{count}} items to the selected owner. Studio checks permissions for each item.',
   partial: 'All results can be selected once the list is complete.',
-  limitReached: 'The list limit of {{limit}} items per type has been reached. Select visible items individually.',
+  limitReached:
+    'The list limit of {{limit}} items per type has been reached. Select visible items individually.',
   showOpenJob: 'Show open transfer',
   selectionError: 'The selection could not be loaded.',
   result: 'Transfer results',
   succeeded: 'Transferred',
   reconciling: 'Reconciliation pending',
+  identityConflict:
+    'Rejected due to an identity conflict. Ask an administrator to check the Mainserver mapping.',
   rejected: 'Rejected',
   queued: 'Not started',
   continue: 'Resume transfer',

@@ -6,6 +6,11 @@ import type {
   IamContentValidationState,
 } from './content-management-status.js';
 import type { IamContentAccessSummary } from './content-management-access.js';
+import type {
+  IamConstructionSiteListFilters,
+  IamJobListFilters,
+  IamStaticPageVersionFilter,
+} from './content-management-projection-fields.js';
 
 import type { IamContentHistoryEntry } from './content-management-ownership.js';
 export * from './content-management-ownership.js';
@@ -17,7 +22,10 @@ export const iamContentAuthorizationModes = ['credential_visible_compatibility',
 export type IamContentAuthorizationMode = (typeof iamContentAuthorizationModes)[number];
 
 export const isIamContentCategoryId = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= 128 && value.trim().length > 0 && !/\p{Cc}/u.test(value);
+  typeof value === 'string' &&
+  value.length <= 128 &&
+  value.trim().length > 0 &&
+  !/\p{Cc}/u.test(value);
 
 export type IamContentListItem = {
   readonly id: string;
@@ -26,6 +34,7 @@ export type IamContentListItem = {
   readonly organizationId?: string;
   readonly ownerUserId?: string;
   readonly ownerOrganizationId?: string;
+  readonly externalOwner?: boolean;
   readonly ownerDisplayName?: string;
   readonly title: string;
   readonly publishedAt?: string;
@@ -63,9 +72,12 @@ export type IamContentListQuery = {
   readonly languageCode?: string;
   readonly poiId?: string;
   readonly categoryId?: string;
+  readonly jobFilters?: IamJobListFilters;
+  readonly constructionSiteFilters?: IamConstructionSiteListFilters;
+  readonly staticPageVersion?: IamStaticPageVersionFilter;
   readonly visibleTypes?: readonly string[];
   readonly status?: IamContentStatus;
-  readonly sortBy: IamContentListSortField;
+  readonly sortBy?: IamContentListSortField;
   readonly sortDirection: IamContentListSortDirection;
 };
 

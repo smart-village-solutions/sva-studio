@@ -228,6 +228,13 @@ describe.skipIf(!databaseUrl)('Email monitoring against PostgreSQL', () => {
     const limited = await loadWasteEmailMonitoring(executor, { ...query, page: 2, pageSize: 1 });
     expect(limited.subscriptions).toHaveLength(1);
     expect(limited).toMatchObject({ total: 2, activeTotal: 3 });
+    const allMatches = await loadWasteEmailMonitoring(executor, {
+      ...query,
+      page: 2,
+      pageSize: 'all',
+      subscriptionId: unrelated,
+    });
+    expect(allMatches).toEqual(afterDoi);
 
     await client.query(`SET search_path TO ${otherSchema}, public`);
     const foreign = await insert(address, 'active');

@@ -58,7 +58,10 @@ const configurePluginActivationPolicies =
       : activationPolicies.revision;
     // Applied on every pass: cheap, and it survives a reload of the auth-runtime module.
     await assertContentBindingsMatchRegistry(studioServerPluginSnapshot.registry);
-    authRuntime.configureContentTypeAuthorization(mainserverContentAuthorizationBindings);
+    authRuntime.configureContentTypeAuthorization(
+      mainserverContentAuthorizationBindings,
+      studioServerPluginSnapshot.registry.studioContentTypes
+    );
     if (configuredRevision !== revision) {
       authRuntime.configureInstanceRegistryPluginRuntimeSnapshot({
         activationPolicies,

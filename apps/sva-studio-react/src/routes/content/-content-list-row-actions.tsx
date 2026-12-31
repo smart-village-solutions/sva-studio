@@ -137,7 +137,8 @@ export const ContentRowActions = ({
     ) &&
     mutationPrincipalAvailable &&
     item.access?.state !== 'server_denied' &&
-    item.access?.canRead !== false;
+    item.access?.canRead === true &&
+    item.access.canDelete === true;
 
   return (
     <StudioTableActionButton
@@ -153,6 +154,37 @@ export const ContentRowActions = ({
 };
 
 const formatDateTime = (value: string): string => formatEditorDateTime(value) ?? value;
+const publicationCell = (item: IamContentListItem) => {
+  const date = item.publishedAt
+    ? formatDateTime(item.publishedAt)
+    : t('content.table.notPublished');
+  const data = item.payload;
+  if (
+    item.contentType !== 'news.article' ||
+    !data ||
+    typeof data !== 'object' ||
+    Array.isArray(data)
+  )
+    return date;
+  const label =
+    'pushNotificationsSentAt' in data && typeof data.pushNotificationsSentAt === 'string'
+      ? t('content.table.pushSent', { date: formatDateTime(data.pushNotificationsSentAt) })
+      : 'pushScheduledAt' in data && typeof data.pushScheduledAt === 'string'
+        ? t('content.table.pushPlanned', { date: formatDateTime(data.pushScheduledAt) })
+        : 'pushStopped' in data && data.pushStopped
+          ? t('content.table.pushStopped')
+          : 'pushFailed' in data && data.pushFailed
+            ? t('content.table.pushFailed')
+            : undefined;
+  return label ? (
+    <>
+      {date}
+      <span className="block text-sm text-muted-foreground">{label}</span>
+    </>
+  ) : (
+    date
+  );
+};
 
 export const useContentColumns = ({
   contentsApi,
@@ -229,7 +261,10 @@ export const useContentColumns = ({
       {
         id: 'owner',
         header: t('content.table.headerOwner'),
-        cell: (item) => item.ownerDisplayName || t('content.table.ownerUnavailable'),
+        cell: (item) =>
+          item.externalOwner && item.ownerDisplayName
+            ? t('content.ownership.externalOwner', { name: item.ownerDisplayName })
+            : item.ownerDisplayName || t('content.table.ownerUnavailable'),
       },
       {
         id: 'createdAt',
@@ -252,8 +287,7 @@ export const useContentColumns = ({
       {
         id: 'publishedAt',
         header: t('content.table.headerPublished'),
-        cell: (item) =>
-          item.publishedAt ? formatDateTime(item.publishedAt) : t('content.table.notPublished'),
+        cell: publicationCell,
         sortable: true,
         sortLabel: t('content.table.headerPublished'),
         sortValue: (item) => item.publishedAt ?? '',

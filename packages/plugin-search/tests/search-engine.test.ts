@@ -4,6 +4,7 @@ import {
   parseSearchQuery,
   readSearchQuery,
   searchQueryParams,
+  searchReferenceType,
   type SearchDocument,
 } from '../src/search-contract.js';
 const document = (id: string): SearchDocument => ({
@@ -24,6 +25,57 @@ const host = (overrides: Partial<SearchEngineHost> = {}): SearchEngineHost => ({
   ...overrides,
 });
 describe('authorized search', () => {
+  it('counts, sorts, filters and pages curated references in the same list', async () => {
+    const reference: SearchDocument = {
+      ...document('reference'),
+      title: 'After news',
+      contentType: searchReferenceType,
+      href: 'https://town.example/appointments',
+      categories: [],
+      providerId: '',
+      providerName: '',
+    };
+    const source = host({
+      readPage: async (model) => ({
+        candidates:
+          model === 'NewsItem'
+            ? Array.from({ length: 20 }, (_, i) => ({ model, id: String(i) }))
+            : [],
+        exhausted: true,
+      }),
+      resolve: async ({ id }) => ({
+        kind: 'allowed',
+        document: { ...document(id), title: 'A news story' },
+      }),
+      readReferences: async () => ({ documents: [reference], complete: true }),
+    });
+    const secondPage = await executeSearch({ ...query, page: 2 }, source);
+    expect(secondPage.items).toEqual([reference]);
+    expect(secondPage.allowed).toBe(21);
+    expect(secondPage.options.types).toContain(searchReferenceType);
+    expect((await executeSearch({ ...query, types: [searchReferenceType] }, source)).items).toEqual(
+      [reference]
+    );
+    expect((await executeSearch({ ...query, provider: '1' }, source)).allowed).toBe(20);
+  });
+
+  it('retains the regular results when the reference source fails', async () => {
+    const result = await executeSearch(
+      query,
+      host({
+        readPage: async (model) => ({
+          candidates: model === 'NewsItem' ? [{ id: '123', model }] : [],
+          exhausted: true,
+        }),
+        readReferences: async () => {
+          throw new Error('index unavailable');
+        },
+      })
+    );
+    expect(result.items).toEqual([document('123')]);
+    expect(result.complete).toBe(false);
+  });
+
   it('sorts translated content-type labels before paging in German and English', async () => {
     const testHost = host({
       readPage: async (model) => ({

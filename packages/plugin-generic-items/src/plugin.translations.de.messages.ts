@@ -65,6 +65,8 @@ export const genericItemsTranslationsDeMessages = {
     unsavedAfterCreate:
       'Der Inhalt wurde angelegt. Neuere Eingaben in diesem Formular sind noch nicht gespeichert.',
     loading: 'Generische Inhalte werden geladen.',
+    categoriesUnavailable: 'Ohne Leserecht für Kategorien bleibt die bisherige Zuordnung erhalten.',
+    mediaReferenceLoadError: 'Medienreferenzen konnten nicht geladen werden.',
     loadError: 'Generische Inhalte konnten nicht geladen werden.',
     missingContent: 'Der angeforderte generische Inhalt konnte nicht geladen werden.',
     saveError: 'Der generische Inhalt konnte nicht gespeichert werden.',

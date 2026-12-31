@@ -2,7 +2,7 @@
 
 ### Requirement: Baustellen besitzen einen eigenständigen begrenzten Plugin-Vertrag
 
-Das System MUST `@sva/plugin-construction-sites` mit Plugin-/Modul-ID `construction-sites`, Content-Type `construction-sites.construction-site` und den Fachrechten `construction-sites.read`, `construction-sites.create` und `construction-sites.update` unterstützen. Das Plugin MUST vorhandene Host-/SDK-Verträge verwenden und ohne Runtime-Abhängigkeit auf andere Fachplugins bestehen. Dieser Lieferumfang MUST ohne Delete- oder Bulk-Funktion auskommen.
+Das System MUST `@sva/plugin-construction-sites` mit Plugin-/Modul-ID `construction-sites`, Content-Type `construction-sites.construction-site` und den Fachrechten `construction-sites.read`, `construction-sites.create`, `construction-sites.update` und `construction-sites.delete` unterstützen. Das Plugin MUST vorhandene Host-/SDK-Verträge verwenden und ohne Runtime-Abhängigkeit auf andere Fachplugins bestehen. Das Plugin MUST das Löschen auf einzelne Datensätze beschränken.
 
 #### Scenario: Fachlicher Zugriff prüft Baustellenrechte
 
@@ -18,15 +18,17 @@ Das System MUST `@sva/plugin-construction-sites` mit Plugin-/Modul-ID `construct
 - **THEN** verweigert der Host den Fachzugriff nach dem bestehenden Aktivierungsvertrag
 - **AND** ist eine ausgeblendete Navigation nicht der einzige Schutz
 
-#### Scenario: Begrenzter Umfang registriert keine Löschfunktion
+#### Scenario: Einzelne Baustelle nach Bestätigung löschen
 
-- **WHEN** die Baustellenbeiträge registriert werden
-- **THEN** entstehen keine Baustellen-Delete-/Bulk-Aktion, Löschoberfläche oder fachliche Löschroute
-- **AND** erweitert die Verwendung eines Standard-Helpers den vereinbarten Umfang nicht implizit
+- **GIVEN** eine bestehende Baustelle und das Recht `construction-sites.delete` für diesen Datensatz
+- **WHEN** die Person das Löschen im Editor bestätigt
+- **THEN** prüft der Server den Typ `ConstructionSite` und den Objektzugriff und löscht über den gemeinsamen GenericItem-Pfad
+- **AND** führt das Studio nach erfolgreicher Löschung zur Übersicht zurück
+- **AND** bleibt bei fehlendem Recht oder falschem Typ der Datensatz unverändert
 
 ### Requirement: Baustellen übernehmen die exakte bestehende GenericItem-Zuständigkeit
 
-Das System MUST die Zuständigkeit für exakt `ConstructionSite` über die vorhandene Build-time-Registry deklarieren und die bestehenden Regeln zur eindeutigen gemeinsamen Inhaltsprojektion anwenden. Das Plugin MUST nicht parallel als generischer Ersatz in derselben Übersicht erscheinen. Der separat autorisierte technische Generic-Items-Zugriff MUST seinen bestehenden Vertrag behalten.
+Das System MUST die Zuständigkeit für exakt `ConstructionSite` über die vorhandene Build-time-Registry deklarieren und die bestehenden Regeln zur eindeutigen gemeinsamen Inhaltsprojektion anwenden. Das Plugin MUST nicht parallel als generischer Ersatz in derselben Übersicht erscheinen. Die technische Generic-Items-Route MUST das Löschen von Baustellen ablehnen. Der übrige technische Zugriff MUST seinen bisherigen Vertrag behalten.
 
 #### Scenario: Registrierte Baustelle erscheint genau einmal
 

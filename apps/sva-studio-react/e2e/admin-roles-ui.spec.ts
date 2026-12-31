@@ -111,6 +111,10 @@ test('role create page opens and submits successfully', async ({ page }) => {
   await expect(page.getByLabel('Rollenlevel')).toHaveCount(0);
   await page.getByRole('button', { name: 'Rolle anlegen' }).click();
 
+  const result = page.getByRole('status').filter({ hasText: 'Gespeichert' });
+  await expect(result).toBeFocused();
+  await expect(page).toHaveURL(/\/admin\/roles\/new$/);
+  await result.getByRole('link', { name: 'Details öffnen' }).click();
   await expect(page).toHaveURL(/\/admin\/roles\/role-new\?tab=general$/);
   expect(createdPayload).toMatchObject({
     displayName: 'Team Lead',

@@ -62,6 +62,13 @@ describe('Job input and ownership boundary', () => {
     ]);
     expect(pluginJobs.contentHistory).toMatchObject({ mode: 'host' });
   });
+  it('registers the Jobs view for Studio projection data', () => {
+    const jobsList = pluginJobs.adminResources?.find((resource) => resource.contentUi?.contentType === 'jobs.job');
+    expect(jobsList?.contentUi).toMatchObject({
+      bindings: { list: { bindingKey: 'jobsList' } },
+      hostContentList: { usePluginListView: true, dataSource: 'host-projection' },
+    });
+  });
   it('validates non-empty contact links and media URLs before a write', () => {
     const job = { ...createJobDefaults('2026-11-07'), title: 'Stelle', employmentType: 'Vollzeit' };
     const contact = {

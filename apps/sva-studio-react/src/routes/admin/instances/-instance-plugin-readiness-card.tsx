@@ -3,7 +3,7 @@ import type {
   PluginTenantReadinessReadModel,
   PluginTenantReadinessStatus,
 } from '@sva/plugin-sdk';
-import { Button } from '@sva/studio-ui-react';
+import { Button, StudioDetailCard } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 
 import { Alert, AlertDescription } from '../../../components/ui/alert';
@@ -101,6 +101,7 @@ const PluginLifecycleErrorNotice = ({
 };
 
 type PluginReadinessCardProps = {
+  readonly packageName?: string;
   readonly plugins: readonly PluginTenantReadinessReadModel[];
   readonly isLoading: boolean;
   readonly activeAction: string | null;
@@ -113,128 +114,163 @@ type PluginReadinessCardProps = {
 };
 
 export const PluginReadinessCard = ({
+  packageName,
   plugins,
   isLoading,
   activeAction,
   error,
   allowReactivation = true,
   onRepair,
-}: PluginReadinessCardProps) => (
-  <Card className="space-y-4 p-4">
-    <div className="space-y-1">
-      <h2 className="font-medium text-foreground">{t('admin.instances.pluginReadiness.title')}</h2>
-      <p className="text-sm text-muted-foreground">
-        {t('admin.instances.pluginReadiness.subtitle')}
-      </p>
-    </div>
+}: PluginReadinessCardProps) => {
+  const content = (
+    <>
+      {error ? (
+        <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
+          <AlertDescription>
+            {t('admin.instances.pluginReadiness.error', { message: error.message })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
-    {error ? (
-      <Alert className="border-destructive/40 bg-destructive/10 text-destructive">
-        <AlertDescription>
-          {t('admin.instances.pluginReadiness.error', { message: error.message })}
-        </AlertDescription>
-      </Alert>
-    ) : null}
+      {isLoading && plugins.length === 0 ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {t('admin.instances.pluginReadiness.loading')}
+        </p>
+      ) : null}
 
-    {isLoading && plugins.length === 0 ? (
-      <p className="text-sm text-muted-foreground" role="status">
-        {t('admin.instances.pluginReadiness.loading')}
-      </p>
-    ) : null}
+      {!isLoading && plugins.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            packageName
+              ? 'admin.instances.pluginReadiness.packageEmpty'
+              : 'admin.instances.pluginReadiness.empty'
+          )}
+        </p>
+      ) : null}
 
-    {!isLoading && plugins.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{t('admin.instances.pluginReadiness.empty')}</p>
-    ) : null}
-
-    <div className="space-y-3">
-      {plugins.map((plugin) => {
-        const repairOperations = uniqueRepairOperations(plugin).filter(
-          (operation) => operation !== 'reactivate' || allowReactivation
-        );
-        return (
-          <section
-            key={plugin.pluginId}
-            aria-labelledby={`plugin-readiness-${plugin.pluginId}`}
-            className="space-y-3 rounded-md border border-border p-3"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h3 id={`plugin-readiness-${plugin.pluginId}`} className="font-medium">
-                  {plugin.pluginId}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {t('admin.instances.pluginReadiness.policy.label', {
-                    policy: t(policyLabels[plugin.activationPolicy]),
-                  })}
-                </p>
+      <div className="space-y-3">
+        {plugins.map((plugin) => {
+          const repairOperations = uniqueRepairOperations(plugin).filter(
+            (operation) => operation !== 'reactivate' || allowReactivation
+          );
+          return (
+            <section
+              key={plugin.pluginId}
+              aria-label={packageName}
+              aria-labelledby={packageName ? undefined : `plugin-readiness-${plugin.pluginId}`}
+              className={
+                packageName ? 'space-y-3' : 'space-y-3 rounded-md border border-border p-3'
+              }
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  {!packageName ? (
+                    <h3 id={`plugin-readiness-${plugin.pluginId}`} className="font-medium">
+                      {plugin.pluginId}
+                    </h3>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    {t('admin.instances.pluginReadiness.policy.label', {
+                      policy: t(policyLabels[plugin.activationPolicy]),
+                    })}
+                  </p>
+                </div>
+                <Badge variant={statusVariants[plugin.status]}>
+                  {t(statusLabels[plugin.status])}
+                </Badge>
               </div>
-              <Badge variant={statusVariants[plugin.status]}>
-                {t(statusLabels[plugin.status])}
-              </Badge>
-            </div>
 
-            <PluginLifecycleErrorNotice plugin={plugin} />
+              <PluginLifecycleErrorNotice plugin={plugin} />
 
-            <ul className="space-y-2">
-              {plugin.checks.map((check) => (
-                <li key={check.checkId} className="flex items-start justify-between gap-3 text-sm">
-                  <div>
-                    <p className="text-foreground">{t(check.titleKey)}</p>
-                    {check.messageKey ? (
-                      <p className="text-xs text-muted-foreground">
-                        {resolveReadinessMessage(plugin.pluginId, check.messageKey) ??
-                          t('admin.instances.pluginReadiness.checkMessageUnavailable')}
-                      </p>
-                    ) : null}
-                  </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {t(statusLabels[check.status])}
-                  </span>
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-2">
+                {plugin.checks.map((check) => (
+                  <li
+                    key={check.checkId}
+                    className="flex items-start justify-between gap-3 text-sm"
+                  >
+                    <div>
+                      <p className="text-foreground">{t(check.titleKey)}</p>
+                      {check.messageKey ? (
+                        <p className="text-xs text-muted-foreground">
+                          {resolveReadinessMessage(plugin.pluginId, check.messageKey) ??
+                            t('admin.instances.pluginReadiness.checkMessageUnavailable')}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {t(statusLabels[check.status])}
+                    </span>
+                  </li>
+                ))}
+              </ul>
 
-            {plugin.activeJobId || repairOperations.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {plugin.activeJobId ? (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link
-                      to="/monitoring/jobs/$jobId"
-                      params={{ jobId: plugin.activeJobId }}
-                      aria-label={t('admin.instances.pluginReadiness.activeJobAriaLabel', {
-                        pluginId: plugin.pluginId,
-                      })}
-                    >
-                      {t('admin.instances.pluginReadiness.activeJob')}
-                    </Link>
-                  </Button>
-                ) : null}
-                {repairOperations.map((operation) => {
-                  const action = `${plugin.pluginId}:${operation}`;
-                  return (
-                    <Button
-                      key={operation}
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={activeAction !== null || Boolean(plugin.activeJobId)}
-                      onClick={() => void onRepair(plugin.pluginId, operation)}
-                      aria-label={t('admin.instances.pluginReadiness.repairAriaLabel', {
-                        pluginId: plugin.pluginId,
-                        operation: t(operationLabels[operation]),
-                      })}
-                    >
-                      {activeAction === action
-                        ? t('admin.instances.pluginReadiness.repairRunning')
-                        : t('admin.instances.pluginReadiness.repair')}
+              {plugin.activeJobId || repairOperations.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {plugin.activeJobId ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link
+                        to="/monitoring/jobs/$jobId"
+                        params={{ jobId: plugin.activeJobId }}
+                        aria-label={t('admin.instances.pluginReadiness.activeJobAriaLabel', {
+                          pluginId: packageName ?? plugin.pluginId,
+                        })}
+                      >
+                        {t('admin.instances.pluginReadiness.activeJob')}
+                      </Link>
                     </Button>
-                  );
-                })}
-              </div>
-            ) : null}
-          </section>
-        );
-      })}
-    </div>
-  </Card>
-);
+                  ) : null}
+                  {repairOperations.map((operation) => {
+                    const action = `${plugin.pluginId}:${operation}`;
+                    return (
+                      <Button
+                        key={operation}
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={activeAction !== null || Boolean(plugin.activeJobId)}
+                        onClick={() => void onRepair(plugin.pluginId, operation)}
+                        aria-label={t('admin.instances.pluginReadiness.repairAriaLabel', {
+                          pluginId: packageName ?? plugin.pluginId,
+                          operation: t(operationLabels[operation]),
+                        })}
+                      >
+                        {activeAction === action
+                          ? t('admin.instances.pluginReadiness.repairRunning')
+                          : t('admin.instances.pluginReadiness.repair')}
+                      </Button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  if (packageName) {
+    return (
+      <StudioDetailCard
+        title={t('admin.instances.pluginReadiness.packageTitle')}
+        className="max-w-3xl"
+      >
+        {content}
+      </StudioDetailCard>
+    );
+  }
+
+  return (
+    <Card className="space-y-4 p-4">
+      <div className="space-y-1">
+        <h2 className="font-medium text-foreground">
+          {t('admin.instances.pluginReadiness.title')}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t('admin.instances.pluginReadiness.subtitle')}
+        </p>
+      </div>
+      {content}
+    </Card>
+  );
+};

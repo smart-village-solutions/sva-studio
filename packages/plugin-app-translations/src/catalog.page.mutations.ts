@@ -14,7 +14,8 @@ import {
 } from './catalog.page.state.js';
 export const mutate = async (
   model: CatalogPageModel,
-  operation: Record<string, unknown>
+  operation: Record<string, unknown>,
+  mode?: 'source' | 'translations'
 ): Promise<boolean> => {
   const {
     overview,
@@ -22,14 +23,15 @@ export const mutate = async (
 
     setContractId,
     setData,
-    setPreviews,
     setDirty,
     busy,
     setBusy,
     setError,
     setNotice,
     setSealIssues,
-
+    sourceOnly,
+    canReadSource,
+    setSourceFallback,
     catalog,
   } = model;
 
@@ -38,24 +40,35 @@ export const mutate = async (
   setError('');
   setNotice('');
   try {
-    const result = await catalog<CatalogDraft | CatalogRelease>(operation, overview.scope);
-    const nextContract = 'manifest' in result ? result.manifest.contractId : result.contractId;
-    const nextData = await catalog<CatalogEditorData>(
-      { operation: 'read', contractId: nextContract },
-      overview.scope
+    const result = await catalog<CatalogDraft | CatalogRelease>(
+      operation,
+      overview.scope,
+      undefined,
+      mode
     );
-    const nextOverview = await catalog<CatalogOverview>({ operation: 'overview' }, overview.scope);
-    setOverview(nextOverview);
-    setContractId(nextContract);
-    setData(nextData);
+    const nextContract = 'manifest' in result ? result.manifest.contractId : result.contractId;
     setDirty(false);
-    if ('state' in result && result.state === 'sealed')
-      setPreviews((current) => ({
-        ...current,
-        [result.id]: { status: 'ready', release: result },
-      }));
     setSealIssues([]);
     setNotice('state' in result && result.state === 'sealed' ? 'sealed' : 'saved');
+    try {
+      const nextData = await catalog<CatalogEditorData>(
+        { operation: 'read', contractId: nextContract },
+        overview.scope
+      );
+      const nextOverview = await catalog<CatalogOverview>(
+        { operation: 'overview' },
+        overview.scope
+      );
+      setOverview(nextOverview);
+      setContractId(nextContract);
+      setData(nextData);
+    } catch {
+      setContractId(nextContract);
+      setOverview(null);
+      setData(null);
+      if (!sourceOnly && canReadSource) setSourceFallback(true);
+      else setError('savedRefreshFailed');
+    }
     return true;
   } catch (reason) {
     setError(errorCode(reason));
@@ -151,7 +164,8 @@ export const applyBase = async (model: CatalogPageModel) => {
           operation: 'createMunicipal',
           baseReleaseId: selectedBase.id,
           locales: ['de'],
-        }
+        },
+    'source'
   );
   if (saved) {
     setChoosingBase(false);
@@ -159,27 +173,28 @@ export const applyBase = async (model: CatalogPageModel) => {
   }
 };
 
-export const seal = async (model: CatalogPageModel) => {
-  const { contractId, data, setBusy, setSealIssues, sourceOnly } = model;
+export const seal = async (model: CatalogPageModel, sourceOnly = model.sourceOnly) => {
+  const { contractId, data, setBusy, setSealIssues } = model;
 
-  if (!data || !draftDetails(model).canSeal) return;
+  if (!data || !draftDetails(model, sourceOnly).canSeal) return;
   setBusy(true);
   try {
     const issues = await catalogSealIssues(data, sourceOnly);
     setSealIssues(issues);
     if (issues.length) return;
-    await mutate(model, {
-      operation: 'seal',
-      contractId,
-      expectedRevision: data.draft.draftRevision,
-    });
+    await mutate(
+      model,
+      { operation: 'seal', contractId, expectedRevision: data.draft.draftRevision },
+      sourceOnly ? 'source' : 'translations'
+    );
   } finally {
     setBusy(false);
   }
 };
 
 export const reloadCatalog = (model: CatalogPageModel) => {
-  const { setReload, setEditorVersion } = model;
+  const { setReload, setEditorVersion, setSourceFallback } = model;
+  setSourceFallback(false);
 
   setEditorVersion((value) => value + 1);
   setReload((value) => value + 1);

@@ -8,6 +8,7 @@ export const voucherTranslationsDe = {
     empty: 'Keine Gutscheine gefunden.',
   },
   actions: {
+    openLocation: 'Einlöseort „{{name}}“ öffnen',
     removeCategory: 'Kategorie {{name}} entfernen',
     create: 'Gutschein erstellen',
     edit: 'Bearbeiten',
@@ -42,6 +43,7 @@ export const voucherTranslationsDe = {
       'Beschreiben Sie den Vorteil, wählen Sie den Einlöseort und legen Sie die mögliche Nutzung fest.',
   },
   sections: {
+    owner: 'Inhaber',
     basics: 'Grunddaten',
     location: 'Einlöseort',
     discount: 'Vorteil',
@@ -97,6 +99,10 @@ export const voucherTranslationsDe = {
     visible: 'Sichtbar',
   },
   help: {
+    owner:
+      'Sie können den Inhaber hier nicht ändern. Wenn Sie den Einlöseort übertragen, wechseln alle zugehörigen Gutscheine mit ihm den Inhaber.',
+    missingOwnerLocation:
+      'Sie können den Inhaber hier nicht ändern. Prüfen Sie die Zuordnung zum Einlöseort.',
     categories: 'Wählen Sie bei Bedarf eine oder mehrere bestehende Kategorien aus.',
     quotaSummary: 'Insgesamt {{maximum}} Einlösungen · {{period}}.',
     personAboveTotal:
@@ -128,23 +134,6 @@ export const voucherTranslationsDe = {
     error: 'Die Anfrage konnte nicht abgeschlossen werden. Ihre Eingaben bleiben erhalten.',
     invalid: 'Bitte prüfen Sie die markierten Angaben.',
     dirtyVisibility: 'Speichern oder verwerfen Sie zuerst Ihre Inhaltsänderungen.',
-    mediaPickerLoading: 'Medien werden geladen.',
-    imagePickerEmpty: 'Keine Bilder gefunden.',
-    mediaPickerUploadRegionLabel: 'Bilddatei hochladen',
-    mediaPickerUploadTitle: 'Neues Medium hochladen',
-    mediaPickerUploadDescription:
-      'Laden Sie ein Bild hoch und prüfen Sie danach die Metadaten vor der Übernahme.',
-    mediaPickerSelectFile: 'Datei auswählen',
-    mediaPickerUploadSupportLabel: 'Unterstützt werden JPG, PNG und WebP.',
-    mediaPickerReviewTitle: 'Metadaten prüfen',
-    mediaPickerReviewDescription:
-      'Ergänzen Sie Titel, Alternativtext und weitere Metadaten, bevor das Medium übernommen wird.',
-    mediaPickerAltText: 'Alternativtext',
-    mediaPickerLicense: 'Lizenz',
-    mediaPickerBackToLibrary: 'Zurück zur Mediathek',
-    mediaPickerBackToUpload: 'Zurück zum Upload',
-    mediaPickerOpenMediaManagement: 'In Medienverwaltung öffnen',
-    mediaPickerUseMedia: 'Medium übernehmen',
     savedNavigation: 'Der Gutschein wurde gespeichert. Öffnen Sie ihn über den Bearbeiten-Link.',
     categoriesUnavailable:
       'Kategorien konnten nicht geladen werden. Vorhandene Zuordnungen bleiben im Formular erhalten.',

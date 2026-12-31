@@ -9,7 +9,7 @@ import {
   normalizeWasteCollectionLocationSortDirection,
   type WasteCollectionLocationSearchParams,
 } from './collection-location-search-params.js';
-import { normalizePageSize, normalizePositiveInteger } from './pagination-search-params.js';
+import { normalizePageSize, normalizePositiveInteger, type WastePageSize } from './pagination-search-params.js';
 import {
   normalizeTourStatus,
   type WasteManagementTourStatusFilter,
@@ -66,7 +66,7 @@ export type WasteManagementSearchParams = Readonly<{
   schedulingView: WasteManagementSchedulingView;
   q: string;
   page: number;
-  pageSize: number;
+  pageSize: WastePageSize;
   fractionsStatus?: WasteManagementStatusFilter;
   status: WasteManagementStatusFilter;
   tourStatus: WasteManagementTourStatusFilter;
@@ -223,7 +223,7 @@ export const normalizeWasteManagementSearchParams = (
     toursView: normalizeListView(search.toursView, wasteManagementToursViews),
     locationsView: normalizeListView(search.locationsView, wasteManagementLocationsViews),
     q: compactOptionalString(search.q) ?? '',
-    page: normalizePositiveInteger(search.page, 1),
+    page: pageSize === 'all' ? 1 : normalizePositiveInteger(search.page, 1),
     pageSize,
     fractionsStatus: normalizeStatus(search.fractionsStatus),
     status: normalizeStatus(search.status),

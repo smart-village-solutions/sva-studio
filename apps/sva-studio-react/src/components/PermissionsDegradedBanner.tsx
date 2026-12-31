@@ -42,14 +42,14 @@ export const PermissionsDegradedBanner = () => {
     <div
       role="alert"
       aria-live="polite"
-      className="flex items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+      className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 sm:grid-cols-[auto_minmax(0,1fr)_auto] dark:text-amber-200"
     >
       <AlertTriangle
         aria-hidden="true"
         className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
       />
-      <span className="flex-1">{t('shell.permissionsDegraded.message')}</span>
-      <div className="flex shrink-0 items-center gap-2">
+      <span>{t('shell.permissionsDegraded.message')}</span>
+      <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-3">
         <Button
           variant="tertiary"
           size="sm"

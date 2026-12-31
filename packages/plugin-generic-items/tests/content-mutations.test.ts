@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/generic-items.pages.js', () => ({
   GenericItemsCreatePage: () => null,
   GenericItemsEditPage: () => null,
-  GenericItemsListPage: () => null,
 }));
 const api = vi.hoisted(() => ({ remove: vi.fn(), read: vi.fn(), update: vi.fn() }));
 vi.mock('../src/generic-items.api.js', async (importOriginal) => ({

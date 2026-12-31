@@ -89,8 +89,8 @@ export const WasteToursRowShiftCell = ({
         {pt('tours.meta.shiftCount', { value: count })}
       </StudioTableValueAction>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="min-w-0 max-w-lg">
-          <DialogHeader>
+        <DialogContent closeLabel={pt('meta.closeDialog')} className="min-w-0 max-w-lg">
+          <DialogHeader className="pr-10">
             <DialogTitle className="break-words">
               {pt('tours.shiftDetails.title', { name: tourName })}
             </DialogTitle>

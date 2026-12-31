@@ -1,3 +1,4 @@
+import { fromDatetimeLocalValue } from '@sva/plugin-sdk';
 import { buildNewsSavePayload } from './news.editor-model.js';
 import { syncSnapshotFromCompatibilityValues } from './news.detail-form-snapshot.js';
 import type { CompatibilityFormValues } from './news.detail-form-compatibility-types.js';
@@ -136,14 +137,26 @@ export const mapNewsDetailFormValuesToMutation = (
     })),
   ];
 
+  const timing = normalizedValues.pushTiming;
+  const enabled =
+    normalizedValues.pushNotificationEnabled && normalizedValues.publicationMode !== 'draft';
+  const deferred = enabled && (timing === 'publication' || timing === 'custom');
+  const schedule =
+    timing === 'cancel'
+      ? null
+      : timing === 'publication'
+        ? 'publication'
+        : fromDatetimeLocalValue(normalizedValues.pushLocalTime ?? '');
   return {
     ...mutation,
     ...(categories ?? {}),
     ...(sourceUrl ? { sourceUrl } : {}),
     contentBlocks,
-    ...(normalizedValues.publicationMode === 'immediate' &&
-    shouldIncludePushNotification(mode, snapshot)
-      ? { pushNotification: normalizedValues.pushNotificationEnabled }
-      : {}),
+    ...(shouldIncludePushNotification(mode, snapshot) && (deferred || timing === 'cancel')
+      ? { pushNotification: false, pushSchedule: schedule }
+      : shouldIncludePushNotification(mode, snapshot) &&
+          (normalizedValues.publicationMode === 'immediate' || (enabled && timing === 'now'))
+        ? { pushNotification: enabled }
+        : {}),
   };
 };

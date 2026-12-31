@@ -20,6 +20,7 @@ import {
 } from './service-keycloak-secrets.js';
 import { appendRunStep, buildFinalRunSteps } from './service-keycloak-run-steps.js';
 import { buildProvisioningInput } from './service-keycloak-execution-payload.js';
+import { verifySyncedTenantAdminAccess } from './service-keycloak-execution-sync.js';
 import {
   buildKeycloakSnapshotInputFingerprint,
   KEYCLOAK_SNAPSHOT_POLICY_VERSION,
@@ -236,6 +237,7 @@ export const completeRun = async (deps: InstanceRegistryServiceDeps, input: Comp
 
   assertParentProvisioningRunActive(provisioningRuns, input);
 
+  await verifySyncedTenantAdminAccess(deps, input, transitionNewRealm);
   await verifyCompletedLoginMfaPolicy(deps, input, provisioningInput, state, finalRunStatus);
 
   let snapshotInstance = input.loaded.instance;

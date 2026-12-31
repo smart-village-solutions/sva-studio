@@ -334,7 +334,8 @@ describe('content projection schema and binding compatibility', () => {
     );
   });
 
-  it('persists compatibility state and credential fingerprint without inventing ownership', async () => {
+  it('persists exact state and credential fingerprint without inventing ownership', async () => {
+    process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'compatibility';
     state.listSvaMainserverNews.mockResolvedValue({
       credentialSource: 'user',
       data: [
@@ -373,17 +374,32 @@ describe('content projection schema and binding compatibility', () => {
         owner_organization_id: null,
         credential_source: 'user',
         credential_fingerprint: 'a'.repeat(64),
-        authorization_mode: 'credential_visible_compatibility',
+        authorization_mode: 'exact',
       }),
     ]);
   });
 
-  it('derives exact projection owners only from current verified bindings', async () => {
+  it.each(['both', 'user', 'organization'])('uses each exact binding (%s)', async (available) => {
+    const hasUserBinding = available !== 'organization';
+    const hasOrganizationBinding = available !== 'user';
+    state.readEffectiveSvaMainserverCredentialsWithStatus.mockImplementation(
+      async (input: { actingPrincipalType?: string; activeOrganizationId?: string }) => {
+        if (input.actingPrincipalType === 'user' && input.activeOrganizationId) {
+          return { status: 'acting_principal_not_allowed', actingPrincipalType: 'user' };
+        }
+        const source = input.activeOrganizationId ? 'organization' : 'user';
+        return {
+          status: 'ok',
+          source,
+          credentialFingerprint: (source === 'user' ? 'a' : 'b').repeat(64),
+        };
+      }
+    );
     state.loadCurrentMainserverDataProviderBinding.mockImplementation(
-      async (input: { principalType: 'organization' | 'user' }) => ({
-        dataProviderId:
-          input.principalType === 'organization' ? 'provider-organization' : 'provider-user',
-      })
+      async (input: { principalType: 'organization' | 'user' }) =>
+        (input.principalType === 'organization' ? hasOrganizationBinding : hasUserBinding)
+          ? { dataProviderId: `provider-${input.principalType}` }
+          : undefined
     );
     state.listSvaMainserverNews.mockResolvedValue({
       credentialSource: 'organization',
@@ -396,6 +412,19 @@ describe('content projection schema and binding compatibility', () => {
           status: 'published',
           author: 'Redaktion',
           dataProvider: { id: 'provider-organization', name: 'Organisation' },
+          createdAt: '2026-06-20T10:00:00.000Z',
+          updatedAt: '2026-06-21T10:00:00.000Z',
+          publishedAt: '2026-06-21T09:00:00.000Z',
+          contentBlocks: [],
+        },
+        {
+          id: 'news-own',
+          title: 'Eigene Nachricht',
+          contentType: 'news.article',
+          payload: {},
+          status: 'published',
+          author: 'Redaktion',
+          dataProvider: { id: 'provider-user', name: 'Redaktion' },
           createdAt: '2026-06-20T10:00:00.000Z',
           updatedAt: '2026-06-21T10:00:00.000Z',
           publishedAt: '2026-06-21T09:00:00.000Z',
@@ -431,8 +460,14 @@ describe('content projection schema and binding compatibility', () => {
       expect.objectContaining({
         id: 'news-organization',
         owner_user_id: null,
-        owner_organization_id: 'org-1',
+        owner_organization_id: hasOrganizationBinding ? 'org-1' : null,
         credential_fingerprint: 'b'.repeat(64),
+        authorization_mode: 'exact',
+      }),
+      expect.objectContaining({
+        id: 'news-own',
+        owner_user_id: hasUserBinding ? 'account-1' : null,
+        owner_organization_id: null,
         authorization_mode: 'exact',
       }),
       expect.objectContaining({
@@ -442,9 +477,41 @@ describe('content projection schema and binding compatibility', () => {
         authorization_mode: 'exact',
       }),
     ]);
+
+    const foreign = fixture.projectionRows.find((row) => row.id === 'news-foreign');
+    if (!foreign) throw new Error('Expected the foreign row to be present in the projection.');
+    fixture.projectionRows.push({
+      ...foreign,
+      id: 'news-older-snapshot',
+      source_entity_id: 'news-older-snapshot',
+      owner_organization_id: 'org-1',
+      authorization_mode: 'credential_visible_compatibility',
+    });
+    state.resolveEffectivePermissions.mockResolvedValue({
+      ok: true,
+      permissions: [
+        {
+          action: 'news.read',
+          resourceType: 'news',
+          organizationId: 'org-1',
+          accessScope: 'organization',
+        },
+      ],
+    });
+    const listed = await listProjectedContents(ctx, {
+      page: 1,
+      pageSize: 1,
+      type: 'news.article',
+      sortBy: 'title',
+      sortDirection: 'asc',
+    });
+    await expect(listed.json()).resolves.toMatchObject({
+      data: [{ id: hasUserBinding ? 'news-own' : 'news-organization' }],
+      pagination: { total: available === 'both' ? 2 : 1 },
+    });
   });
 
-  it('populates binding metadata in shadow mode without changing projected read ownership', async () => {
+  it('projects the confirmed owner in shadow mode', async () => {
     process.env.SVA_MAINSERVER_SCOPE_RESOLVER_MODE = 'shadow';
     state.loadCurrentMainserverDataProviderBinding.mockImplementation(
       async (input: { principalType: 'organization' | 'user' }) => ({
@@ -486,14 +553,14 @@ describe('content projection schema and binding compatibility', () => {
         id: 'news-shadow',
         source_data_provider_id: 'provider-organization',
         credential_fingerprint: 'b'.repeat(64),
-        authorization_mode: 'credential_visible_compatibility',
+        authorization_mode: 'exact',
         owner_user_id: null,
-        owner_organization_id: null,
+        owner_organization_id: 'org-1',
       }),
     ]);
   });
 
-  it('falls back to credential-visible ownership when binding resolution fails', async () => {
+  it('keeps exact projection authorization when binding resolution fails', async () => {
     state.loadCurrentMainserverDataProviderBinding.mockRejectedValueOnce(
       new Error('binding backend unavailable')
     );
@@ -529,7 +596,7 @@ describe('content projection schema and binding compatibility', () => {
     expect(insertedRows).toEqual([
       expect.objectContaining({
         id: 'news-binding-failure',
-        authorization_mode: 'credential_visible_compatibility',
+        authorization_mode: 'exact',
         owner_user_id: null,
         owner_organization_id: null,
       }),

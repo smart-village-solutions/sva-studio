@@ -38,7 +38,7 @@ Der DataProvider eines aktuellen Content-Reads SHALL auch dann die Quelle der ak
 - **WHEN** Studio den Datensatz projiziert
 - **THEN** persistiert es DataProvider und Credential-Kontext als Quellmetadaten
 - **AND** setzt keinen Owner aus Actor, aktiver Organisation oder Credential-Quelle
-- **AND** kennzeichnet die Scope-Auswertung als `credential_visible_compatibility`
+- **AND** folgt die Scope-Auswertung den expliziten Rolloutmodi in IAM Access Control. Im Modus `automatic` bleibt ein betroffener eingeschränkter Scope gesperrt.
 
 #### Scenario: Mutationsprincipal weicht vom aktuellen Inhaber ab
 

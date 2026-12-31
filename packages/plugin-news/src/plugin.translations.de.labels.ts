@@ -147,8 +147,19 @@ export const newsTranslationsDELabels = {
       push: {
         title: 'Push-Benachrichtigungen',
         description: 'Push kann pro Nachricht genau einmal ausgelöst werden.',
-        toggleHint:
-          'Beim Speichern einer veröffentlichten Nachricht wird die Push-Benachrichtigung versendet.',
+        toggleHint: 'Beim Speichern wird der gewählte Versandauftrag erteilt.',
+        now: 'Push jetzt',
+        publication: 'Push bei Veröffentlichung (eine Minute später)',
+        custom: 'Push verzögert zu Datum und Uhrzeit',
+        time: 'Versandzeitpunkt',
+        planned: 'Geplant für {{date}}',
+        cancel: 'Geplanten Push beim Speichern stoppen',
+        willStop:
+          'Beim Speichern wird der geplante Push gestoppt. Bitte terminieren Sie ihn anschließend neu.',
+        stopped:
+          'Der geplante Push wurde gestoppt. Bitte legen Sie den Versandzeitpunkt erneut fest.',
+        failed:
+          'Der Versand wurde nicht bestätigt. Bitte prüfen Sie den Versandstatus vor einer Neuplanung.',
       },
       publication: {
         title: 'Veröffentlichung',

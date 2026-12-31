@@ -5,6 +5,7 @@ export const englishStaticPagesTranslations = {
       content: 'Content',
       management: 'Management',
       history: 'History',
+      readOnlyDescription: 'You can view this variant. Editing requires additional permission.',
       contentDescription: 'Edit and publish the selected variant here.',
       managementDescription: 'Ownership and available variants for the entire page.',
       historyDescription: 'Publications, deletions, and ownership changes for the entire page.',
@@ -24,6 +25,8 @@ export const englishStaticPagesTranslations = {
     list: {
       description: 'Manage public content pages and their variants.',
       noMatches: 'No variants match the search or filter.',
+      provisionalEmpty: 'There are no matching variants in the available results.',
+      provisionalPage: 'Page {{page}}',
       pageSize: 'Items per page',
       pagination: 'Pagination',
       results: '{{from}} to {{to}} of {{total}} results',

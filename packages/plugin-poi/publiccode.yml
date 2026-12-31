@@ -7,33 +7,25 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Verwaltet Orte mit Adresse, Lage, Öffnungszeiten, Kontakten, Bildern
-      und weiteren Ortsinformationen.
-    longDescription: Verwaltet Orte mit Adresse, Lage, Öffnungszeiten, Kontakten, Bildern
-      und weiteren Ortsinformationen. Das Ortsverzeichnis bündelt redaktionelle
-      Beschreibungen und strukturierte Standortdaten. Teams können Kontakte, Weblinks,
-      Preise, Betreiberangaben und Medien ergänzen und den Veröffentlichungsstatus eines
-      Ortes steuern. Das Modul ist Teil der modularen SVA-Studio-Plattform für kommunale
-      Redaktions- und Verwaltungsprozesse. Eine Instanz erhält den Fachbereich über ihre
-      Modulzuweisung; Rollen und Berechtigungen steuern die einzelnen Aktionen. Die
-      Modulübersicht zeigt Name, Beschreibung und Aktivierungsstatus, damit
-      Verantwortliche den Zweck des Bereichs vor der Zuweisung erkennen können.
+    shortDescription: Orte für das Ortsverzeichnis mit Kartenposition, Adresse, Öffnungszeiten,
+      Kontakten und Bildern pflegen.
+    longDescription: Legen Sie Orte mit einer Beschreibung, Adresse und Position auf der Karte an.
+      Ergänzen Sie Öffnungszeiten, Kontaktdaten, Betreiberangaben und Bilder. Die Sichtbarkeit
+      steuert, ob der Ort öffentlich angezeigt wird.
     features:
-      - Orte im SVA Studio nutzen
+      - Orte mit Adresse und Kartenposition erfassen
+      - Öffnungszeiten, Kontakte und Bilder ergänzen
+      - Öffentliche Sichtbarkeit festlegen
   en:
     localisedName: Places
-    shortDescription: Manages places with addresses, locations, opening hours, contacts,
-      images, and other place details.
-    longDescription: Manages places with addresses, locations, opening hours, contacts,
-      images, and other place details. This addon belongs to SVA Studio and is described
-      independently from its technical package identifier. The module overview displays
-      its public name, purpose, and current availability so administrators can
-      understand the scope before assigning it to an instance. Access to available
-      modules is still governed by the Studio module assignment and the relevant
-      permissions. The source package carries this metadata with the plugin, so it can
-      move to a separate repository together with the module.
+    shortDescription: Maintain a directory of places with map locations, addresses, opening hours,
+      contact details and images.
+    longDescription: Create places with a description, an address and a map location. Add opening hours,
+      contact details, operator information and images. Choose whether each place appears publicly.
     features:
-      - Use Places in SVA Studio
+      - Add places with addresses and map locations
+      - Include opening hours, contact details and images
+      - Set public visibility
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

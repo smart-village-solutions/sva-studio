@@ -58,7 +58,6 @@ vi.mock('../src/poi.api.js', async () => ({
   getPoi: vi.fn(),
   getPoiDetail: vi.fn(),
   listPoiCategories: vi.fn(async () => []),
-  listPoi: vi.fn(),
   setPoiVisibility: vi.fn(),
   updatePoi: vi.fn(),
 }));

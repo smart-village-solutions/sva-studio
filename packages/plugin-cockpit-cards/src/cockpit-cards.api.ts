@@ -35,8 +35,6 @@ const client = createMainserverCrudClient<
   mapListResponse: (response) => response,
 });
 
-export const listCockpitCards = (query: Readonly<{ page: number; pageSize: number }>) =>
-  client.list(query);
 export const getCockpitCard = (id: string) => client.get(id);
 export const getCockpitCardDetail = (
   id: string,
@@ -69,7 +67,7 @@ export const listCockpitCardCategories = async (): Promise<
     { readonly data: readonly CockpitCardCategoryOption[] },
     CockpitCardsApiError
   >({
-    url: '/api/v1/mainserver/categories',
+    url: '/api/v1/mainserver/categories?dataType=generic_item_cockpit_card',
     errorFactory: (code, message) => new CockpitCardsApiError(code, message),
   });
   return response.data;

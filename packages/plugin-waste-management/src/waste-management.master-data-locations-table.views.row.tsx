@@ -20,7 +20,7 @@ type LinkedTour = Pick<
   'id' | 'name' | 'firstDate' | 'endDate' | 'recurrence' | 'customDates'
 >;
 
-const resolveLocationRowProjection = (
+export const resolveLocationRowProjection = (
   location: WasteCollectionLocationRecord | WasteCollectionLocationListItem,
   maps: WasteMasterDataLocationsTableMaps
 ) => {
@@ -49,7 +49,7 @@ const resolveLocationRowProjection = (
   };
 };
 
-const WasteLocationsRowTours = ({
+export const WasteLocationsRowTours = ({
   linkedTours,
   locationYear,
   locationTourStatus,

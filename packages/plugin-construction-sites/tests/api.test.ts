@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getConstructionSite,
+  deleteConstructionSite,
   saveConstructionSite,
-  listConstructionSites,
   listConstructionSiteCategories,
   readConstructionSitePending,
   constructionSiteRequestHash,
@@ -30,6 +30,11 @@ describe('construction site HTTP client', () => {
       'operation-1'
     );
     await saveConstructionSite(undefined, { site }, 'user', 'operation-2');
+    await deleteConstructionSite('42', 'user');
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/v1/mainserver/construction-sites/42');
+    const deletion = fetchMock.mock.calls[3]?.[1] as RequestInit;
+    expect(deletion.method).toBe('DELETE');
+    expect(new Headers(deletion.headers).get('X-SVA-Context-Binding')).toBe('bound');
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/mainserver/construction-sites/42');
     const update = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(new Headers(update.headers).get('X-SVA-Context-Binding')).toBe('bound');
@@ -41,7 +46,7 @@ describe('construction site HTTP client', () => {
     });
     expect((fetchMock.mock.calls[2]?.[1] as RequestInit).method).toBe('POST');
   });
-  it('encodes filters and requests categories compatible with construction sites', async () => {
+  it('requests construction site categories with the chosen credential context', async () => {
     const fetchMock = vi.fn().mockImplementation(
       async () =>
         new Response(JSON.stringify({ data: [] }), {
@@ -49,27 +54,14 @@ describe('construction site HTTP client', () => {
         })
     );
     vi.stubGlobal('fetch', fetchMock);
-    await listConstructionSites({ search: 'Straße & Brücke', page: 2 });
     await listConstructionSiteCategories();
-    expect(
-      new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
-    ).toBe('user');
-    expect(
-      new URL(fetchMock.mock.calls[0]?.[0] as string, 'https://test.local').searchParams.get(
-        'search'
-      )
-    ).toBe('Straße & Brücke');
-    expect(fetchMock.mock.calls[1]?.[0]).toContain('dataType=generic_item_construction_site');
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('dataType=generic_item_construction_site');
     expect(
       new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
     ).toBe('user');
-    await listConstructionSites({ page: 1 }, 'organization');
-    expect(
-      new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
-    ).toBe('organization');
     await listConstructionSiteCategories('organization');
     expect(
-      new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
+      new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('X-SVA-Acting-Principal-Type')
     ).toBe('organization');
   });
   it('keeps invalid persisted markers inert and hashes the exact request body', async () => {

@@ -252,7 +252,7 @@ export const listAssetsByIdsStatement = (
 ): SqlStatement => ({
   text: getAssetByIdStatement(instanceId, '').text.replace(
     'id = $2\nLIMIT 1',
-    'id = ANY($2::uuid[])'
+    () => 'id = ANY($2::uuid[])'
   ),
   values: [instanceId, [...assetIds]],
 });

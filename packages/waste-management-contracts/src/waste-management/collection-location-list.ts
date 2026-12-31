@@ -13,7 +13,8 @@ export const wasteCollectionLocationSortModes = [
 ] as const;
 export type WasteCollectionLocationSortMode = (typeof wasteCollectionLocationSortModes)[number];
 export type WasteCollectionLocationSortDirection = 'asc' | 'desc';
-export type WasteCollectionLocationPageSize = 10 | 25 | 50 | 100;
+export const wastePageSizes = [10, 25, 50, 100, 'all'] as const;
+export type WasteCollectionLocationPageSize = (typeof wastePageSizes)[number];
 
 export type WasteCollectionLocationQuery = {
   readonly q?: string;

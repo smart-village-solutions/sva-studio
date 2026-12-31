@@ -33,7 +33,7 @@ export class WasteHistoryLoaders {
 
   private loadTechnicalAuditHistoryPrefix = async (
     query: WasteHistoryQuery,
-    technicalLimit: number
+    technicalLimit: number | null
   ): Promise<{
     readonly items: readonly WasteManagementTechnicalHistoryRecord[];
     readonly total: number;
@@ -53,7 +53,7 @@ export class WasteHistoryLoaders {
       items.push(...technicalAuditPage.items);
       total = technicalAuditPage.total;
       currentPage += 1;
-    } while (items.length < total && items.length < technicalLimit);
+    } while (technicalLimit !== null && items.length < total && items.length < technicalLimit);
 
     return {
       items,
@@ -67,8 +67,9 @@ export class WasteHistoryLoaders {
     const audit = await this.host.withInstanceDb(query.instanceId, (client) =>
       listWasteManagementAuditRecords(client, query)
     );
-    const technicalOffset = (query.page - 1) * query.pageSize;
-    const technicalLimit = technicalOffset + query.pageSize;
+    const limit = query.pageSize === 'all' ? null : query.pageSize;
+    const technicalOffset = limit === null ? 0 : (query.page - 1) * limit;
+    const technicalLimit = limit === null ? null : technicalOffset + limit;
     const [
       { items: technicalJobItems, total: technicalJobTotal },
       { items: technicalAuditItems, total: technicalAuditTotal },
@@ -87,7 +88,9 @@ export class WasteHistoryLoaders {
       audit,
       ...(latestPostalCodeJob ? { latestPostalCodeJob } : {}),
       technical: {
-        items: mergedTechnicalItems.slice(technicalOffset, technicalOffset + query.pageSize),
+        items: technicalLimit === null
+          ? mergedTechnicalItems
+          : mergedTechnicalItems.slice(technicalOffset, technicalLimit),
         total: technicalAuditTotal + technicalJobTotal,
       },
     };

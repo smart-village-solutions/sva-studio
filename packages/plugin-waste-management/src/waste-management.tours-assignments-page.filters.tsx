@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { usePluginTranslation } from '@sva/plugin-sdk';
-import { Button, Input, Select, StudioField } from '@sva/studio-ui-react';
+import { Button, Checkbox, Input, Select, StudioField } from '@sva/studio-ui-react';
 
 import type { TourAssignmentLocationOption } from './waste-management.tours.locations.js';
 import {
@@ -16,6 +16,7 @@ type FilterProps = Readonly<{
   regionFilter: string;
   cityFilter: string;
   streetFilter: string;
+  includeMatchingOtherTours: boolean;
   regionOptions: readonly Option[];
   cityOptions: readonly Option[];
   streetOptions: readonly Option[];
@@ -23,6 +24,7 @@ type FilterProps = Readonly<{
   onRegionFilterChange: (value: string) => void;
   onCityFilterChange: (value: string) => void;
   onStreetFilterChange: (value: string) => void;
+  onIncludeMatchingOtherToursChange: (value: boolean) => void;
   onResetFilters: () => void;
 }>;
 
@@ -60,21 +62,15 @@ export const TourAssignmentsPageFilters = ({
   regionFilter,
   cityFilter,
   streetFilter,
-  regionOptions,
-  cityOptions,
-  streetOptions,
-  onSearchQueryChange,
-  onRegionFilterChange,
-  onCityFilterChange,
-  onStreetFilterChange,
-  onResetFilters,
+  includeMatchingOtherTours,
+  ...controls
 }: FilterProps) => {
   const pt = usePluginTranslation('wasteManagement');
   const activeFilters = [
     ['filters.searchLabel', searchQuery.trim()],
-    ['masterData.collectionLocations.fields.regionId', regionOptions.find(([id]) => id === regionFilter)?.[1]],
-    ['masterData.collectionLocations.fields.cityId', cityOptions.find(([id]) => id === cityFilter)?.[1]],
-    ['masterData.collectionLocations.fields.streetId', streetOptions.find(([id]) => id === streetFilter)?.[1]],
+    ['masterData.collectionLocations.fields.regionId', controls.regionOptions.find(([id]) => id === regionFilter)?.[1]],
+    ['masterData.collectionLocations.fields.cityId', controls.cityOptions.find(([id]) => id === cityFilter)?.[1]],
+    ['masterData.collectionLocations.fields.streetId', controls.streetOptions.find(([id]) => id === streetFilter)?.[1]],
   ] as const;
   return (
     <WastePanelTableTopBar
@@ -89,7 +85,7 @@ export const TourAssignmentsPageFilters = ({
               id="waste-tour-assignment-search"
               value={searchQuery}
               placeholder={pt('tours.assignments.workspace.searchPlaceholder')}
-              onChange={(event) => onSearchQueryChange(event.target.value)}
+              onChange={(event) => controls.onSearchQueryChange(event.target.value)}
             />
           </StudioField>
         </div>
@@ -98,34 +94,43 @@ export const TourAssignmentsPageFilters = ({
           label={pt('masterData.collectionLocations.fields.regionId')}
           unsetLabel={pt('masterData.collectionLocations.fields.regionUnset')}
           value={regionFilter}
-          options={regionOptions}
-          onChange={onRegionFilterChange}
+          options={controls.regionOptions}
+          onChange={controls.onRegionFilterChange}
         />
         <TourAssignmentLocationFilter
           id="waste-tour-assignment-city-filter"
           label={pt('masterData.collectionLocations.fields.cityId')}
           unsetLabel={pt('masterData.collectionLocations.fields.cityUnset')}
           value={cityFilter}
-          options={cityOptions}
-          onChange={onCityFilterChange}
+          options={controls.cityOptions}
+          onChange={controls.onCityFilterChange}
         />
         <TourAssignmentLocationFilter
           id="waste-tour-assignment-street-filter"
           label={pt('masterData.collectionLocations.fields.streetId')}
           unsetLabel={pt('masterData.collectionLocations.fields.streetUnset')}
           value={streetFilter}
-          options={streetOptions}
-          onChange={onStreetFilterChange}
+          options={controls.streetOptions}
+          onChange={controls.onStreetFilterChange}
         />
         <Button
           type="button"
           variant="tertiary"
-          disabled={!searchQuery && !regionFilter && !cityFilter && !streetFilter}
-          onClick={onResetFilters}
+          disabled={
+            !searchQuery && !regionFilter && !cityFilter && !streetFilter && !includeMatchingOtherTours
+          }
+          onClick={controls.onResetFilters}
         >
           {pt('tours.assignments.actions.resetFilters')}
         </Button>
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox
+          checked={includeMatchingOtherTours}
+          onChange={(event) => controls.onIncludeMatchingOtherToursChange(event.currentTarget.checked)}
+        />
+        {pt('meta.includeMatchingOtherTours')}
+      </label>
     </WastePanelTableTopBar>
   );
 };
@@ -138,6 +143,7 @@ export const useTourAssignmentLocationFilters = (
   const [regionFilter, setRegionFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [streetFilter, setStreetFilter] = useState('');
+  const [includeMatchingOtherTours, setIncludeMatchingOtherTours] = useState(false);
 
   const { regionOptions, cityOptions, streetOptions } = useMemo(
     () => getTourAssignmentFilterOptions(locations, regionFilter, cityFilter),
@@ -145,17 +151,20 @@ export const useTourAssignmentLocationFilters = (
   );
 
   const filteredLocations = useMemo(
-    () => filterTourAssignmentLocations(locations, searchQuery, regionFilter, cityFilter, streetFilter),
-    [locations, searchQuery, regionFilter, cityFilter, streetFilter]
+    () =>
+      filterTourAssignmentLocations(
+        locations,
+        searchQuery,
+        regionFilter,
+        cityFilter,
+        streetFilter,
+        includeMatchingOtherTours
+      ),
+    [locations, searchQuery, regionFilter, cityFilter, streetFilter, includeMatchingOtherTours]
   );
 
-  const changeSearchQuery = (query: string) => {
-    setSearchQuery(query);
-    resetPage();
-  };
-
-  const changeStreetFilter = (street: string) => {
-    setStreetFilter(street);
+  const changeFilter = <T,>(setValue: (value: T) => void, value: T) => {
+    setValue(value);
     resetPage();
   };
 
@@ -164,6 +173,7 @@ export const useTourAssignmentLocationFilters = (
     setRegionFilter('');
     setCityFilter('');
     setStreetFilter('');
+    setIncludeMatchingOtherTours(false);
     resetPage();
   };
 
@@ -187,13 +197,15 @@ export const useTourAssignmentLocationFilters = (
       regionFilter,
       cityFilter,
       streetFilter,
+      includeMatchingOtherTours,
       regionOptions,
       cityOptions,
       streetOptions,
-      onSearchQueryChange: changeSearchQuery,
+      onSearchQueryChange: (value) => changeFilter(setSearchQuery, value),
       onRegionFilterChange: (value: string) => changeScope(value, cityFilter),
       onCityFilterChange: (value: string) => changeScope(regionFilter, value),
-      onStreetFilterChange: changeStreetFilter,
+      onStreetFilterChange: (value) => changeFilter(setStreetFilter, value),
+      onIncludeMatchingOtherToursChange: (value) => changeFilter(setIncludeMatchingOtherTours, value),
       onResetFilters: resetFilters,
     } satisfies FilterProps,
   };

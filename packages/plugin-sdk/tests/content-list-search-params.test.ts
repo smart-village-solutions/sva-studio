@@ -49,10 +49,12 @@ describe('content list search params', () => {
     expect(
       defineFaqResource({
         usePluginListView: true,
+        dataSource: 'host-projection',
         searchParams: [{ param: ' languageCode ', format: 'lowercase', values: [' DE '] }],
       })?.contentUi?.hostContentList
     ).toEqual({
       usePluginListView: true,
+      dataSource: 'host-projection',
       searchParams: [{ param: 'languageCode', format: 'lowercase', values: ['de'] }],
     });
   });
@@ -89,6 +91,8 @@ describe('content list search params', () => {
       'invalid_content_list_search_param_values:faq.content:a',
     ],
     [{ usePluginListView: 'yes' as never }, 'invalid_host_content_list_declaration:faq.content'],
+    [{ dataSource: 'remote' as never }, 'invalid_host_content_list_declaration:faq.content'],
+    [{ dataSource: 'host-projection' }, 'invalid_host_content_list_view:faq.content'],
     [
       { searchParams: 'languageCode' as never },
       'invalid_host_content_list_declaration:faq.content',

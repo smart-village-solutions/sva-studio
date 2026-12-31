@@ -13,6 +13,9 @@ export const interfacesDEResources = {
     municipalityIds: 'Gemeinde-IDs (durch Kommas getrennt)',
     key: 'Suchschlüssel oder Tenant-Token',
     keyStored: 'Ein Suchzugang ist hinterlegt',
+    referenceKey: 'Optionaler Schlüssel für Suchverweise',
+    referenceKeyStored: 'Ein Schlüssel für Suchverweise ist hinterlegt',
+    referenceKeyHint: 'Der Schlüssel muss auf den Suchverweis-Index dieser Instanz begrenzt sein.',
     errors: {
       meilisearch_requires_search_module: 'Die Schnittstelle erfordert ein aktives Suchmodul.',
       meilisearch_invalid_config: 'Prüfe die HTTPS-Adresse, Indexumgebung und Gemeinde-IDs.',

@@ -1,13 +1,56 @@
-import { readSessionAccessSnapshot, subscribeSessionAccessSnapshot } from '@sva/plugin-sdk';
+import {
+  createMainserverReadHeaders,
+  MainserverApiError,
+  readSessionAccessSnapshot,
+  requestMainserverJson,
+  subscribeSessionAccessSnapshot,
+} from '@sva/plugin-sdk';
 import {
   isMainserverPrincipalReady,
+  useStudioTableQuery,
   type MainserverPrincipalControlModel,
   type MainserverPrincipalType,
 } from '@sva/studio-ui-react';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import type { DetailRead, TourDetailRecord } from './tour-detail-content.js';
-import { apiPath, useTourRead } from './tours.pages.js';
+import { toursApiPath } from './descriptor.js';
+import type { TourDetailRecord } from './tour-detail-content.js';
+
+type ReadError = 'forbidden' | 'notFound' | 'error';
+
+function useTourRead(
+  url: string,
+  principal: MainserverPrincipalType | undefined,
+  access: ReturnType<typeof readSessionAccessSnapshot>
+) {
+  const result = useStudioTableQuery(
+    ['tours', url, principal],
+    (signal) =>
+      requestMainserverJson<{ data: TourDetailRecord }, MainserverApiError>({
+        url,
+        init: {
+          signal,
+          cache: 'no-store',
+          headers: principal ? createMainserverReadHeaders(principal) : undefined,
+        },
+        errorFactory: (code, message, denial) => new MainserverApiError(code, message, denial),
+      }),
+    access.isResolved && !access.hasError
+  );
+  const code = result.error instanceof MainserverApiError ? result.error.code : undefined;
+  const error: ReadError | undefined = access.hasError
+    ? 'error'
+    : result.error
+      ? code === 'not_found'
+        ? 'notFound'
+        : code === 'forbidden'
+          ? 'forbidden'
+          : 'error'
+      : undefined;
+  return { ...result, error, loading: !error && result.state === 'loading' };
+}
+
+export type DetailRead = ReturnType<typeof useTourRead>;
 
 function tourCapabilities({
   canUpdate,
@@ -64,10 +107,7 @@ export function useTourDetailContext({
     scope,
     authorizationPending
   );
-  const result = useTourRead<{ data: TourDetailRecord }>(
-    `${apiPath}/${encodeURIComponent(id)}`,
-    readPrincipal
-  );
+  const result = useTourRead(`${toursApiPath}/${encodeURIComponent(id)}`, readPrincipal, access);
   const tour = result.data?.data;
   const capabilities = tourCapabilities({ canUpdate, canDelete, principalControl, tour, access });
   const editorScope = useTourEditorScope(

@@ -14,12 +14,13 @@ Der bestehende Change `add-construction-sites-plugin` schließt neue Fachfunktio
 - Erweitert die bestehenden Studio-Verträge, Validierung, Konfliktprüfung und den unabhängigen Readback. Speichern erfolgt ausschließlich mit dem bestehenden Formular-Speichervorgang.
 - Verwendet den unveränderten Mainserver-Schreibpfad: Das Studio übermittelt das vollständige Payload, erhält ausgelassene Geometrie aus dem aktuellen Snapshot und entfernt bei ausdrücklicher Löschung den Schlüssel vor dem Write.
 - Trennt die Listenprojektion vom vollständigen Detaildatensatz, damit die Übersicht keine Geometrien aller Baustellen lädt.
+- Zeigt importierte GeoJSON-Geometrien in der bestehenden Studio-Karte und verfügbare Zeitfenster, Einschränkungen und Links daneben an.
 
 ## Nicht-Ziele und maximale betroffene Bereiche
 
 - Keine Darstellung oder Bearbeitung in mobiler App oder Webversion; keine entsprechenden Änderungen an deren Repositories.
 - Kein automatisches Routing, Einrasten an Straßen, GPS-Tracking, Dateiimport/-export, PostGIS, neue Kartenanbieter oder Geocoding-Dienste.
-- Keine Löcher in Polygonen, Multi-Geometrien, Geometriesammlungen oder fachlichen Regeln pro Teilstrecke. Alle Formen gehören zur selben Baustelle und deren Zeitraum.
+- Die Bearbeitung unterstützt einfache Linien und Polygone ohne Löcher. Die Quellenansicht zeigt auch importierte Mehrfachgeometrien an. Alle Formen gehören zur selben Baustelle und deren Zeitraum.
 - Studio-Code maximal in `packages/plugin-construction-sites`, dem vorhandenen Baustellenpfad von `packages/sva-mainserver`, dessen bestehenden GraphQL-Dokumenten und den zugehörigen App-E2E-Tests. Keine neue Workspace-Bibliothek oder allgemeine Kartenplattform.
 - Keine externe Implementierungsabhängigkeit im Mainserver. Der zuvor lokal erprobte Legacy-Schutz wird nicht weiterverfolgt und bleibt ausschließlich in dessen separatem lokalen Worktree; keine Übernahme, kein Push, kein Rollout.
 - Die zuvor begonnenen Tabellen-/Toolbar-Arbeiten bleiben ein eigener Lieferumfang. Nach dem technischen Nachweis ergänzt Figma die reviewbare Ansicht 44 für den Baustelleneditor; die vorhandene Tabellenansicht 43 bleibt erhalten.

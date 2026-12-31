@@ -1,4 +1,4 @@
-import { ContentProjectionEmptyState } from './-content-sync-support';
+import { ContentListRefreshControls, ContentProjectionEmptyState } from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -32,7 +32,6 @@ import {
   normalizeLanguageFilter,
   normalizeStatusFilter,
   normalizeTypeFilter,
-  resolveContentSortField,
   serializeRouteState,
   type ContentListRouteState,
 } from './-content-list-route-state';
@@ -275,13 +274,9 @@ export const ContentListTable = ({
         ariaLabel={t('content.table.ariaLabel')}
         sorting={{
           mode: 'external',
+          allowUnsorted: true,
           labels: studioDataTableSortingLabels,
-          state: [
-            {
-              id: resolveContentSortField(routeState.sort?.field),
-              desc: (routeState.sort?.direction ?? 'desc') === 'desc',
-            },
-          ],
+          state: query.sortBy ? [{ id: query.sortBy, desc: query.sortDirection === 'desc' }] : [],
           onChange: ([nextSort]) => {
             if (nextSort) {
               navigateSearch({
@@ -343,16 +338,7 @@ export const ContentListTable = ({
               readableContentTypes={readableContentTypes}
               navigateSearch={navigateSearch}
             />
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={contentsApi.refreshProjectionPending}
-              onClick={() => void contentsApi.refreshProjection({ force: true })}
-            >
-              {contentsApi.refreshProjectionPending
-                ? t('content.sync.refreshing')
-                : t('content.sync.refresh')}
-            </Button>
+            <ContentListRefreshControls contentsApi={contentsApi} />
           </>
         }
         toolbarEnd={

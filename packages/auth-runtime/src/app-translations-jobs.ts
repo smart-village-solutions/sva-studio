@@ -1,5 +1,6 @@
 /** Fixed-catalog jobs: provider I/O stays outside the transaction that saves a batch. */
 import {
+  compareUtf16CodeUnits,
   AppTranslationError,
   catalogAssert,
   catalogDigest,
@@ -165,7 +166,9 @@ export const startCatalogTranslation = async (
   const firstPin = providers.get(locales[0]!)!.pin;
   const data = await repo.readEffective(request.contractId);
   await assertManualConfirmations(request, draft, data, locales);
-  const keys = request.key ? [request.key] : Object.keys(draft.manifest.keys).sort();
+  const keys = request.key
+    ? [request.key]
+    : Object.keys(draft.manifest.keys).sort(compareUtf16CodeUnits);
   const hasWork = await hasTranslationWork(request, data, locales, keys, providers);
   if (!hasWork) return null;
   const id = globalThis.crypto.randomUUID();

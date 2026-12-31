@@ -25,6 +25,13 @@ import { isTourFormField, useTourSave } from './tour-save.js';
 
 const api = '/api/v1/mainserver/tours';
 function useTourDraft(principalControl?: MainserverPrincipalControlModel, instanceId?: string) {
+  const [selected, setSelected] = useState<MainserverPrincipalControlModel['value']>();
+  const control =
+    principalControl?.kind === 'selectable' &&
+    selected &&
+    principalControl.options.some((option) => option.value === selected)
+      ? { ...principalControl, value: selected }
+      : principalControl;
   const [stops, setStops] = useState<Stop[]>([]);
   const navigate = useNavigate();
   const markAudioChanged: () => void = () => save.markChanged();
@@ -34,7 +41,7 @@ function useTourDraft(principalControl?: MainserverPrincipalControlModel, instan
   const save = useTourSave<{ id: string }>({
     url: api,
     method: 'POST',
-    principalControl,
+    principalControl: control,
     media: {
       usages,
       instanceId: audio.mediaInstanceId,
@@ -46,7 +53,7 @@ function useTourDraft(principalControl?: MainserverPrincipalControlModel, instan
       await navigate({ to: tourDetailPath, params: { id: data.id } });
     },
   });
-  return { audio, stops, setStops, save };
+  return { audio, stops, setStops, save, setSelected };
 }
 
 export function TourCreatePage({
@@ -54,7 +61,7 @@ export function TourCreatePage({
   instanceId,
 }: Readonly<{ principalControl?: MainserverPrincipalControlModel; instanceId?: string }>) {
   const pt = usePluginTranslation('tours');
-  const { audio, stops, setStops, save } = useTourDraft(principalControl, instanceId);
+  const { audio, stops, setStops, save, setSelected } = useTourDraft(principalControl, instanceId);
   const { principal, busy, error, submit, markChanged, referenceSyncPending } = save;
 
   return (
@@ -91,6 +98,10 @@ export function TourCreatePage({
             <TourPrincipalField
               pt={pt}
               mode="create"
+              onChange={(value) => {
+                setSelected(value);
+                markChanged();
+              }}
               principal={principal}
               principalControl={principalControl}
             />

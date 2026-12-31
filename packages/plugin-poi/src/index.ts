@@ -1,5 +1,5 @@
 export { POI_CONTENT_TYPE } from './poi.constants.js';
-export { listPoi, getPoi, getPoiDetail, createPoi, updatePoi, deletePoi, setPoiVisibility } from './poi.api.js';
+export { getPoi, getPoiDetail, createPoi, updatePoi, deletePoi, setPoiVisibility } from './poi.api.js';
 export { PoiDetailPage } from './poi.detail-page.js';
 export { PoiCreatePage, PoiEditPage } from './poi.pages.js';
 import { pluginPoi as descriptor } from './plugin.js';

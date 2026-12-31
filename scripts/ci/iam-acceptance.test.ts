@@ -3,7 +3,10 @@ import { expect, it, vi } from 'vitest';
 import { ensureEditorRoles } from '../../packages/studio-mcp/src/editor-role-baseline.ts';
 import type { PersonalMcpContext } from '../../packages/studio-mcp/src/config.ts';
 import { studioPermissionCatalog } from '../../packages/studio-module-iam/src/index.ts';
-import { getManagedPermissionMetadata } from '../../packages/iam-admin/src/managed-permissions.ts';
+import {
+  configureContentPermissionMetadata,
+  getManagedPermissionMetadata,
+} from '../../packages/iam-admin/src/managed-permissions.ts';
 import { createRoleSchema } from '../../packages/auth-runtime/src/iam-account-management/schemas.ts';
 import type { EffectivePermission } from '../../packages/iam-core/src/authorization-contract.ts';
 import { authorizeInstancePermissionForUser } from '../../packages/auth-runtime/src/instance-permission-authorization.ts';
@@ -133,7 +136,15 @@ it('report helpers summarize and render acceptance steps', () => {
 
 // Synthetic transport/storage replies only: authorization decisions are not mocked.
 const editorialTenants = () => {
-  const activeModules = new Set(['news', 'events', 'poi', 'media', 'categories']);
+  const contentModules = ['news', 'events', 'poi'];
+  const activeModules = new Set([...contentModules, 'media', 'categories']);
+  configureContentPermissionMetadata(
+    contentModules.map((moduleId) => ({
+      requiredReadAction: `${moduleId}.read`,
+      requiredUpdateAction: `${moduleId}.update`,
+      requiredDeleteAction: `${moduleId}.delete`,
+    }))
+  );
   const definitions = studioPermissionCatalog.filter(
     (permission) =>
       permission.availability.kind === 'tenant' ||
@@ -486,7 +497,7 @@ it('composes read-handler factories with local callbacks invoking the production
     asApiList: (data, pagination) => ({ data, pagination }),
     consumeRateLimit: () => null,
     createApiError,
-    createDatabaseApiError: unexpectedReadPath,
+    createUserReadApiError: unexpectedReadPath,
     jsonResponse,
     listPlatformUsersInternal: unexpectedReadPath,
     logUserProjectionDegraded: unexpectedReadPath,

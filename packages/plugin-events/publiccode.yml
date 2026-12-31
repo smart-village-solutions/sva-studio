@@ -7,33 +7,25 @@ developmentStatus: development
 softwareType: addon
 description:
   de:
-    shortDescription: Erfasst Veranstaltungen mit Terminen, Veranstaltungsorten, Kontakten,
-      Medien und Veröffentlichungsangaben.
-    longDescription: Erfasst Veranstaltungen mit Terminen, Veranstaltungsorten, Kontakten,
-      Medien und Veröffentlichungsangaben. Redaktionsteams erfassen einzelne oder
-      wiederkehrende Termine samt Uhrzeiten, Orten und Veranstaltern. Ergänzende Angaben
-      wie Preise, Zugänglichkeit und weiterführende Links können am
-      Veranstaltungseintrag gepflegt werden. Das Modul ist Teil der modularen
-      SVA-Studio-Plattform für kommunale Redaktions- und Verwaltungsprozesse. Eine
-      Instanz erhält den Fachbereich über ihre Modulzuweisung; Rollen und Berechtigungen
-      steuern die einzelnen Aktionen. Die Modulübersicht zeigt Name, Beschreibung und
-      Aktivierungsstatus, damit Verantwortliche den Zweck des Bereichs vor der Zuweisung
-      erkennen können.
+    shortDescription: Einzelne und wiederkehrende Veranstaltungen mit Ort, Uhrzeit und Angaben zu
+      Eintritt und Barrierefreiheit erfassen.
+    longDescription: Pflegen Sie Veranstaltungstermine mit Uhrzeit, Veranstaltungsort und Veranstalter.
+      Für wiederkehrende Termine legen Sie den Rhythmus fest. Eintrittspreise, Angaben zur
+      Barrierefreiheit, Bilder und weiterführende Links ergänzen den Eintrag.
     features:
-      - Veranstaltungen im SVA Studio nutzen
+      - Einzeltermine und Wiederholungen pflegen
+      - Veranstaltungsorte und Veranstalter zuordnen
+      - Eintrittspreise und Barrierefreiheit angeben
   en:
     localisedName: Events
-    shortDescription: Maintains events with dates, venues, contacts, media, and publication settings.
-    longDescription: Maintains events with dates, venues, contacts, media, and publication
-      settings. This addon belongs to SVA Studio and is described independently from its
-      technical package identifier. The module overview displays its public name,
-      purpose, and current availability so administrators can understand the scope
-      before assigning it to an instance. Access to available modules is still governed
-      by the Studio module assignment and the relevant permissions. The source package
-      carries this metadata with the plugin, so it can move to a separate repository
-      together with the module.
+    shortDescription: Create one-off and recurring events with dates, venues, admission prices and
+      accessibility information.
+    longDescription: Add event times, venues and organisers, and choose a schedule for recurring events.
+      Include admission prices, accessibility details, images and links where relevant.
     features:
-      - Use Events in SVA Studio
+      - Manage one-off and recurring events
+      - Add venues and organisers
+      - Provide admission and accessibility information
 legal:
   license: EUPL-1.2
   mainCopyrightOwner: Smart Village Solutions SVS GmbH

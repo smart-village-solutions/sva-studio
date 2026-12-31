@@ -101,6 +101,9 @@ export const usersAdminENResources = {
     advancedRolesHint:
       'Assign an additional role directly if the selected group does not grant all needed permissions.',
     rolePlaceholder: 'No direct roles are available.',
+    confirmedExternalOwner: 'Create a confirmed external owner silently',
+    confirmedExternalOwnerHint:
+      'I have verified the person. Studio creates an inactive account without sending an invitation, assigning roles or groups, or creating a Mainserver provider. Linking requires verification of the existing Mainserver credentials.',
     sendPasswordSetupEmail: 'Send invitation email to set password',
     invitationPurpose: 'Destination after password setup',
     invitationPurposeDefault: 'Use system default',

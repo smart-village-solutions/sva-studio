@@ -146,7 +146,7 @@ describe('Mainserver mutation journal', () => {
     ).resolves.toBe(true);
     expect(state.query).toHaveBeenCalledWith(
       expect.stringContaining("reconciliation_status = 'reconciliation_required'"),
-      ['de-musterhausen', 'operation-1']
+      ['de-musterhausen', 'operation-1', 'mainserver_projection_credential_cooldown']
     );
     expect(state.query.mock.calls[0]?.[0]).toContain('projection_follow_up_deferred');
     expect(state.query.mock.calls[0]?.[0]).toContain("provider_outcome = 'succeeded'");

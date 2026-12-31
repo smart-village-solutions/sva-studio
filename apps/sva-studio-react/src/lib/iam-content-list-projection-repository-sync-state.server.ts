@@ -126,28 +126,24 @@ export const invalidateMainserverProjectionSnapshots = async (
   });
 };
 
-export const loadProjectionRefreshLeader = async (
-  client: ProjectionDbClient,
-  target: ContentProjectionSyncTarget,
-  schemaMode: ProjectionSyncStateSchemaMode
-): Promise<{ refresh_run_id: string | null; generation: string | null } | null> => {
-  const result = await client.query<{
-    refresh_run_id: string | null;
-    generation: string | null;
-  }>(
-    schemaMode === 'scoped'
-      ? `SELECT refresh_run_id::text, generation::text FROM iam.content_list_projection_sync_state
-         WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2
-           AND sync_scope_key = $3 LIMIT 1 FOR UPDATE;`
-      : `SELECT refresh_run_id::text, generation::text FROM iam.content_list_projection_sync_state
-         WHERE instance_id = $1 AND source_system = 'mainserver' AND content_type = $2
-         LIMIT 1 FOR UPDATE;`,
-    schemaMode === 'scoped'
-      ? [target.instanceId, target.contentType, buildMainserverSyncScopeKey(target)]
-      : [target.instanceId, target.contentType]
-  );
-  return result.rows[0] ?? null;
-};
+export async function markMainserverProjectionOutdated(
+  instanceId: string,
+  contentType: ProjectionTypeScope['contentType']
+): Promise<void> {
+  await withInstanceScopedDb(instanceId, async (client) => {
+    const target = { instanceId, contentType };
+    await lockMainserverProjectionType(client, target);
+    await markMainserverGlobalMutationSucceeded(client, target);
+    await invalidateMainserverProjectionSnapshots(client, target);
+  });
+}
+
+export const invalidateProjectionSiblings = async (target: ContentProjectionSyncTarget): Promise<void> =>
+  withInstanceScopedDb(target.instanceId, async (client) => {
+    await lockMainserverProjectionType(client, target);
+    await invalidateMainserverProjectionSnapshots(client, target, buildMainserverSyncScopeKey(target));
+    await markMainserverGlobalMutationSucceeded(client, target);
+  });
 
 export const loadProjectionSyncState = async (
   target: ContentProjectionSyncTarget
@@ -224,7 +220,8 @@ const withProjectionSyncStateClient = async (
 export const markProjectionSyncStarted = async (
   target: ContentProjectionSyncTarget,
   refreshRunId: string,
-  refreshPhase: 'hot' | 'reconciliation'
+  refreshPhase: 'hot' | 'reconciliation',
+  preserveCompleteness = false
 ): Promise<void> => {
   await withProjectionSyncStateClient(target, async (client, schemaMode) => {
     await lockMainserverProjectionType(client, target);
@@ -256,7 +253,7 @@ DO UPDATE SET
   refresh_run_id = EXCLUDED.refresh_run_id,
   refresh_phase = EXCLUDED.refresh_phase,
   completed_page = 0, skipped_invalid_count = 0,
-  is_total_final = FALSE,
+  is_total_final = $7::boolean AND iam.content_list_projection_sync_state.is_total_final,
   updated_at = NOW();
         `,
         [
@@ -266,6 +263,7 @@ DO UPDATE SET
           refreshRunId,
           refreshPhase,
           generation,
+          preserveCompleteness,
         ]
       );
       return;
@@ -297,10 +295,10 @@ DO UPDATE SET
   refresh_phase = EXCLUDED.refresh_phase,
   completed_page = 0,
   skipped_invalid_count = 0,
-  is_total_final = FALSE,
+  is_total_final = $5::boolean AND iam.content_list_projection_sync_state.is_total_final,
   updated_at = NOW();
       `,
-      [target.instanceId, target.contentType, refreshRunId, refreshPhase]
+      [target.instanceId, target.contentType, refreshRunId, refreshPhase, preserveCompleteness]
     );
   });
 };

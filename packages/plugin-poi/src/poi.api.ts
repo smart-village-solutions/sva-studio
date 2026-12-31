@@ -9,7 +9,6 @@ import type {
   PoiCategoryOption,
   PoiContentItem,
   PoiFormInput,
-  PoiListQuery,
   PoiListResult,
 } from './poi.types.js';
 
@@ -52,8 +51,6 @@ const poiClient = createMainserverCrudClient<
   errorFactory: (code, message) => new PoiApiError(code, message),
   mapListResponse: (response) => response,
 });
-
-export const listPoi = async (query: PoiListQuery): Promise<PoiListResult> => poiClient.list(query);
 
 export const getPoi = async (contentId: string): Promise<PoiContentItem> =>
   poiClient.get(contentId);

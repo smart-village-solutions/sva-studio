@@ -28,14 +28,22 @@ export const resolveStudioContentTypeLabel = (definition: RegisteredStudioConten
   return localizedLabel === definition.titleKey ? definition.displayName : localizedLabel;
 };
 
+type CreatableContentType = RegisteredStudioContentType & {
+  requiredCreateAction: string;
+  createPath: string;
+};
+
 export const filterCreatableStudioContentTypes = (
   studioContentTypes: readonly RegisteredStudioContentType[],
   permissionActions: readonly string[]
-): readonly RegisteredStudioContentType[] =>
+): readonly CreatableContentType[] =>
   studioContentTypes.filter(
-    ({ contentType, requiredCreateAction, requiredReadAction }) =>
-      hasGrantedAction(permissionActions, requiredCreateAction) &&
-      (contentType !== 'static-pages.page' || hasGrantedAction(permissionActions, requiredReadAction))
+    (type): type is CreatableContentType =>
+      type.requiredCreateAction !== undefined &&
+      type.createPath !== undefined &&
+      hasGrantedAction(permissionActions, type.requiredCreateAction) &&
+      (type.contentType !== 'static-pages.page' ||
+        hasGrantedAction(permissionActions, type.requiredReadAction))
   );
 
 export const filterRegisteredStudioContentItems = (

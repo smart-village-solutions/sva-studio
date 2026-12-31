@@ -9,7 +9,7 @@ const controllerMock = vi.hoisted(() => ({
   loading: false,
   error: null,
   availableTours: [] as readonly { readonly id: string }[],
-  lastOutcome: 'create-success' as const,
+  lastOutcome: 'create-success' as 'create-success' | 'update-success' | null,
   overview: null as null | {
     holidayRules?: readonly {
       id: string;
@@ -460,7 +460,7 @@ describe('WasteSchedulingPanel', () => {
   });
 
   it('hydrates the global shift edit form from the route entry id after a reload', () => {
-    controllerMock.lastOutcome = null;
+    controllerMock.lastOutcome = 'update-success';
     controllerMock.overview = {
       globalDateShifts: [
         {
@@ -514,6 +514,8 @@ describe('WasteSchedulingPanel', () => {
         actualDate: '2027-01-02',
       })
     );
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(controllerMock.resetGlobalShiftForm).not.toHaveBeenCalled();
   });
 
   it('keeps a valid holiday-rule edit route intact once the overview is loaded', () => {

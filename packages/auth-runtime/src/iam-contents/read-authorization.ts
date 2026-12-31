@@ -43,15 +43,14 @@ export const authorizeReadableContentItem = (
     ownerOrganizationId: item.ownerOrganizationId,
   });
 
-export const hasGlobalContentMutationPermission = async (
+const hasGlobalPermission = async (
   actor: ResolvedContentActor['actor'],
-  contentType: string
+  action: string
 ): Promise<boolean> => {
   if (!actor.actorAccountId) {
     return false;
   }
 
-  const action = `${contentType.split('.')[0] || 'content'}.update`;
   const resourceType = readResourceTypeForAction(action);
   const sourcePermissions = await resolveContentAuthorizationPermissions(actor);
   if ('error' in sourcePermissions) {
@@ -67,6 +66,16 @@ export const hasGlobalContentMutationPermission = async (
       (!permission.accessScope || permission.accessScope === 'all')
   );
 };
+
+export const hasGlobalContentMutationPermission = (
+  actor: ResolvedContentActor['actor'],
+  contentType: string
+) => hasGlobalPermission(actor, `${contentType.split('.')[0] || 'content'}.update`);
+
+export const hasGlobalContentReadPermission = (
+  actor: ResolvedContentActor['actor'],
+  contentType: string
+) => hasGlobalPermission(actor, resolveContentTypeReadAction(contentType));
 
 export const resolveReadableContentScopes = async (
   actor: ResolvedContentActor['actor'],

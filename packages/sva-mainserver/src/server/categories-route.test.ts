@@ -230,6 +230,43 @@ describe('dispatchSvaMainserverCategoriesRequest', () => {
     });
   });
 
+  it.each(['cockpit-cards.read', 'cockpit-cards.create'])(
+    'limits %s to compatible cockpit options',
+    async (action) => {
+      state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
+      allow(action);
+      state.listSvaMainserverCategories.mockResolvedValue([
+        { id: '1', name: 'Allgemein', dataTypes: [] },
+        { id: '2', name: 'Service', dataTypes: ['generic_item_cockpit_card'] },
+        { id: '4', name: 'Studio', dataTypes: ['COCKPIT_CARD'] },
+        { id: '3', name: 'Presse', dataTypes: ['news_item'] },
+      ]);
+      const url = 'https://studio.test/api/v1/mainserver/categories';
+      const response = await dispatchSvaMainserverCategoriesRequest(
+        new Request(url + '?dataType=generic_item_cockpit_card')
+      );
+      expect(state.authorizeContentPrimitiveForUser).toHaveBeenCalledWith(
+        expect.objectContaining({ action, resource: { contentType: 'cockpit-cards.cockpit-card' } })
+      );
+      await expect(response?.json()).resolves.toEqual({
+        data: [
+          { id: '1', name: 'Allgemein' },
+          { id: '2', name: 'Service' },
+          { id: '4', name: 'Studio' },
+        ],
+      });
+      for (const suffix of [
+        '',
+        '?dataType=generic_item_cockpit_card&view=management',
+        '?dataType=generic_item_cockpit_card&dataType=news_item',
+      ]) {
+        expect(
+          (await dispatchSvaMainserverCategoriesRequest(new Request(url + suffix)))?.status
+        ).toBe(403);
+      }
+    }
+  );
+
   it('allows construction editors to read only compatible choices without category-management rights', async () => {
     state.withAuthenticatedUser.mockImplementation((_request, handler) => handler(ctx));
     allow('construction-sites.read');

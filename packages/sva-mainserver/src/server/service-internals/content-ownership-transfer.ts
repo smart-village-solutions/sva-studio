@@ -84,7 +84,10 @@ export const createContentOwnershipTransfer =
           return statusCode === undefined
             ? undefined
             : toSvaMainserverError({
-                code: 'content_transfer_provider_rejected',
+                code:
+                  code === 'identity_conflict'
+                    ? 'content_transfer_identity_conflict'
+                    : 'content_transfer_provider_rejected',
                 message: 'Der Mainserver hat die Übertragung abgelehnt.',
                 statusCode,
               });

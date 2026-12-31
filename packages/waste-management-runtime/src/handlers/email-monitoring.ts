@@ -20,7 +20,7 @@ export type WasteEmailMonitoringDeps = {
 };
 const filters = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  pageSize: z.union([z.literal('all'), z.coerce.number().int().min(1).max(100)]).default(25),
   status: z.enum(['pending', 'active', 'unsubscribed', 'expired']).optional(),
   subscriptionId: z.string().uuid().optional(),
   view: z.literal('detail').optional(),

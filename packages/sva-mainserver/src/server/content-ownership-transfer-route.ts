@@ -53,7 +53,9 @@ const finalizeUnclearTransfer = async (input: {
   error: unknown;
 }): Promise<Response | null> => {
   const errorCode = input.error instanceof SvaMainserverError ? input.error.code : undefined;
-  const providerRejected = errorCode === 'content_transfer_provider_rejected';
+  const providerRejected =
+    errorCode === 'content_transfer_provider_rejected' ||
+    errorCode === 'content_transfer_identity_conflict';
   const writeNotSent = errorCode === 'content_transfer_write_unavailable';
   if (!providerRejected && !writeNotSent && (await targetConfirmsTransfer(input))) {
     try {

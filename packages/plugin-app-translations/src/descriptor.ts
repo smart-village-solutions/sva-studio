@@ -51,20 +51,7 @@ export const appTranslationsPlugin: PluginDescriptor = {
       },
     },
   ],
-  navigation: [
-    {
-      id: 'app-translations.navigation',
-      to: '/plugins/app-translations',
-      titleKey: 'appTranslations.ui.title',
-      section: 'applications',
-      requiredAction: 'app-translations.catalog.read',
-      accessRequirement: {
-        kind: 'tenant',
-        moduleId: 'app-translations',
-        actions: { mode: 'allOf', values: ['app-translations.catalog.read'] },
-      },
-    },
-  ],
+  navigation: [],
   permissions,
   actions,
   moduleIam: definePluginModuleIamContract('app-translations', {

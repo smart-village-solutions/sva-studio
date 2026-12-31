@@ -188,4 +188,3 @@ function TileTabs({ document, version, canWrite, others, reportDirty, onSaved }:
     </ModuleFormFrame>
   );
 }
-

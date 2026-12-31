@@ -1,6 +1,6 @@
 # @sva/plugin-news
 
-`@sva/plugin-news` ist ein Plugin-Paket für die News-Verwaltung im SVA Studio. Es bündelt die Plugin-Definition, die CRUD-Anbindung an den Mainserver, formularnahe Validierung sowie React-Seiten für Listen-, Erstell- und Bearbeitungsansichten von News-Inhalten.
+`@sva/plugin-news` ist ein Plugin-Paket für die News-Verwaltung im SVA Studio. Es bündelt die Plugin-Definition, die CRUD-Anbindung an den Mainserver, formularnahe Validierung sowie React-Seiten für Erstell- und Bearbeitungsansichten von News-Inhalten.
 
 ## Architektur-Rolle
 
@@ -10,15 +10,19 @@ Die Kernrolle des Pakets ist die Integration eines standardisierten Content-Plug
 
 ## Öffentliche API
 
-Der Einstiegspunkt ist [`src/index.ts`](./src/index.ts). Exportiert werden aktuell:
+Der [Paketeinstieg](./src/index.ts) exportiert diese Bausteine.
 
-- `pluginNews` als vollständige `PluginDefinition` für die Registrierung im Plugin-System
-- `NEWS_CONTENT_TYPE` mit dem konstanten Inhaltstyp `news.article`
-- `NewsCreatePage`, `NewsEditPage` und `NewsListPage` als React-Seiten für die Studio-Oberfläche
-- `validateNewsForm` und `validateNewsPayload` für fachliche Eingabevalidierung
-- die Typen `NewsContentItem`, `NewsFormInput`, `NewsPayload` und `NewsStatus`
+- Registrierung und Oberfläche über `pluginNews`, `NEWS_CONTENT_TYPE`, `pluginViewBindings`, `NewsCreatePage`, `NewsEditPage` und `NewsDetailPage`.
+- Einzelabruf mit `getNews`, Anlage mit `createNews`, vollständige und partielle Änderungen mit `updateNews` und `updateNewsPartial`, Sichtbarkeit mit `setNewsVisibility`, Löschen mit `deleteNews`. Der Editor nutzt `saveNewsEditorItem`.
+- Validierung über `validateNewsForm` und `validateNewsPayload`. [Öffentliche Typen](./src/news.public-types.ts) sind `NewsPrincipalControl`, `NewsContentItem`, `NewsFormInput`, `NewsListQuery`, `NewsListResult`, `NewsPayload` und `WasteLocationKey`.
 
-Ergänzend kapselt [`src/news.api.ts`](./src/news.api.ts) die Mainserver-Kommunikation für Listen-, Detail-, Erstell-, Änderungs- und Löschoperationen sowie die domänenspezifische Fehlerklasse `NewsApiError`.
+## Von der Inhaltsübersicht zur Veröffentlichung
+
+Die zentrale Inhaltsübersicht liest die lokale, mit dem Mainserver abgeglichene Liste. Für die Neuanlage bindet der Host `newsEditor` ein, für eine bestehende ID `newsDetail`. Die Listenaktion für den Status liest zunächst die Nachricht und setzt dann die Sichtbarkeit.
+
+Der [Editor](./src/news.detail-form-mutation.ts) bildet aus geprüften Formularwerten Kategorien, Quellen und Inhaltsblöcke. Bilder aus der Mediathek gehen mit ihrer dauerhaften Adresse in die Medienangaben der Blöcke ein. [saveNewsEditorItem](./src/news.api.ts) wählt ohne ID POST und mit ID PATCH. Der Studio-Server prüft Instanz, handelndes Konto und Berechtigung und ruft per GraphQL `createNewsItem` auf, bei Änderungen mit ID und `forceCreate`.
+
+Ein Entwurf setzt `visible=false`. Bei sofortiger oder geplanter Veröffentlichung setzt der Editor `visible=true`. Bei Planung ist zusätzlich der Zeitpunkt `publishedAt` maßgeblich. Eine Push-Mitteilung erfordert eine eigene Berechtigung und kann separat geplant werden.
 
 ## Nutzung und Integration
 
@@ -35,7 +39,7 @@ Die Laufzeit setzt React sowie `@tanstack/react-router` als Peer Dependencies vo
 Fachlich deckt das Paket derzeit insbesondere folgende Integrationspunkte ab:
 
 - standardisierte Content-Aktionen und Berechtigungen für das Plugin `news`
-- zweckgebundene Media-Picker für Teaser- und Header-Bilder
+- Medienauswahl für Inhaltsblöcke
 - CRUD-Zugriffe auf `/api/v1/mainserver/news`
 - formularnahe Validierung für Datumswerte, Kategorien, HTTPS-URLs und Inhaltsblöcke
 - einmalige Push-Benachrichtigung beim Erstellen oder bei einer späteren vollständigen Aktualisierung, solange noch kein Push versendet wurde
@@ -65,9 +69,9 @@ packages/plugin-news/
 ```
 
 - `src/plugin.tsx` definiert Plugin-Metadaten, Aktionen, Berechtigungen, Übersetzungen und Media-Picker.
-- `src/news.pages.tsx` enthält die React-Seiten für Listen- und Detailbearbeitung im Studio.
+- `src/news.pages.tsx` bindet NewsDetailPage für Neuanlage und Bearbeitung ein.
 - `src/news.api.ts` bündelt die Mainserver-CRUD-Logik.
-- `src/news.types.ts` beschreibt die fachlichen Datenstrukturen für Formulare, Inhalte und Pagination.
+- `src/news.types.ts` beschreibt die fachlichen Datenstrukturen für Formulare, Inhalte und Listenparameter.
 - `src/news.validation.ts` kapselt die fachlichen Prüfregeln.
 - `tests/` deckt Plugin-Definition, API, Seitenlogik und Validierung ab.
 

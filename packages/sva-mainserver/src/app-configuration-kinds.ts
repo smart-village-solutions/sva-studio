@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { htmlTextProjection, paragraphsOf } from './app-configuration-html-text.js';
+import { newsSectionEditSchema, newsSectionSchema } from './app-configuration-news.js';
 
 /**
  * Field kinds and building blocks of the field register (OpenSpec
@@ -91,6 +92,8 @@ const serviceTileEdit = z
  * - `readonlyList`: shown, never changed (events, decision 6).
  * - `serviceTiles`: a list of service tiles with a fixed structure, reconciled per tile and key
  *   (vouchers, decision 3; contract, decision 8); see `server/app-configuration-service-tiles.ts`.
+ * - `newsSections`: a list that grows, shrinks and is reordered as a whole (news, decision 4); see
+ *   `server/app-configuration-news-sections.ts`.
  * A projector per kind lives in `server/app-configuration-projection.ts`.
  */
 export const kinds = {
@@ -111,6 +114,12 @@ export const kinds = {
     read: valueField(z.array(serviceTile)),
     value: z.never(),
     change: z.object({ tiles: z.array(serviceTileEdit).min(1).max(200) }).strict(),
+  },
+  newsSections: {
+    read: valueField(z.array(newsSectionSchema)),
+    value: z.never(),
+    // Size and texts are checked against the loaded list and answered with `invalid`.
+    change: plainChange(z.array(newsSectionEditSchema).max(1000)),
   },
 } as const;
 export type ServiceTileProjection = z.infer<typeof serviceTile>;

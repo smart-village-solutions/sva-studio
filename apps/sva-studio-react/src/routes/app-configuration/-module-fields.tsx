@@ -178,7 +178,7 @@ export function ValueRow({
     'aria-describedby': described.length > 0 ? described.join(' ') : undefined,
   };
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={control.id} className="text-sm font-medium">
           {label}

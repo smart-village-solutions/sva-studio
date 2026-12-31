@@ -16,6 +16,7 @@ import {
   StudioDetailPageTemplate,
   StudioDetailTabIcon,
   StudioDetailTabs,
+  StudioDisclosure,
   StudioEditSurface,
   StudioEmptyState,
   StudioErrorState,
@@ -254,6 +255,7 @@ function DetailLayoutExample() {
 }
 
 function CardsExample() {
+  const [disclosed, setDisclosed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   return (
     <div className="grid gap-3 @min-[640px]:grid-cols-2">
@@ -276,6 +278,9 @@ function CardsExample() {
       <StudioDetailCard title={fixture('settings')} description={fixture('description')}>
         <p>{fixture('longText')}</p>
       </StudioDetailCard>
+      <StudioDisclosure title={fixture('description')} open={disclosed} onOpenChange={setDisclosed}>
+        <p>{fixture('longText')}</p>
+      </StudioDisclosure>
       <StudioSummaryCard
         eyebrow={fixture('area')}
         value={8}

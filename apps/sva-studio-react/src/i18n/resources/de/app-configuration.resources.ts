@@ -1,5 +1,6 @@
 import { appConfigurationPlacesDEResources } from './app-configuration-places.resources';
 import { appConfigurationEventsDEResources } from './app-configuration-events.resources';
+import { appConfigurationNewsDEResources } from './app-configuration-news.resources';
 import { appConfigurationVouchersDEResources } from './app-configuration-vouchers.resources';
 
 /** Texts of the App area: App-Konfiguration, App-Module and app versions. */
@@ -124,8 +125,8 @@ export const appConfigurationDEResources = {
       checkFailed: 'Messdienst konnte nicht geprüft werden.',
       groupChoiceMismatch:
         'Für zusammengehörige Felder gilt eine Entscheidung. Bitte wählen Sie überall denselben Stand.',
-      listConflict: 'Die Kacheln wurden im Mainserver geändert. Übernehmen Sie den Stand im Mainserver.',
-      invalidOrigin: 'Die Kacheln passen nicht mehr zum Stand im Mainserver. Laden Sie die Seite neu.',
+      listConflict: 'Die Liste wurde im Mainserver geändert. Übernehmen Sie den Stand im Mainserver.',
+      invalidOrigin: 'Die Liste passt nicht mehr zum Stand im Mainserver. Laden Sie die Seite neu.',
       tileNotEditable: 'Diese Kachel lässt sich hier nicht bearbeiten.',
     },
     conflict: {
@@ -173,6 +174,10 @@ export const appConfigurationDEResources = {
     weather: {
       title: 'Wetter',
       description: 'Unwetterwarnungen und Wassertemperatur',
+    },
+    news: {
+      title: 'Nachrichten',
+      description: 'Datum, Anzahl und Nachrichtenbereiche',
     },
     poi: {
       title: 'Orte',
@@ -234,6 +239,7 @@ export const appConfigurationDEResources = {
     close: 'Schließen',
   },
   events: appConfigurationEventsDEResources,
+  news: appConfigurationNewsDEResources,
   vouchers: appConfigurationVouchersDEResources,
   weather: {
     title: 'Wetter',

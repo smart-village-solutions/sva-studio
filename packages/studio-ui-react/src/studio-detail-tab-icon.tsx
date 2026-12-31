@@ -3,7 +3,9 @@ import {
   IconTemperature as Temperature,
   IconCalendarMonth as Calendar,
   IconCalendarClock as CalendarClock,
+  IconCategory as Category,
   IconDatabase as Database,
+  IconEye as Eye,
   IconMapPin as MapPin,
   IconRecycle as Recycle,
   IconRoute as Route,
@@ -29,7 +31,9 @@ export type StudioDetailTabIconName =
   | 'history'
   | 'calendar'
   | 'calendarClock'
+  | 'category'
   | 'database'
+  | 'eye'
   | 'mapPin'
   | 'recycle'
   | 'route'
@@ -40,7 +44,9 @@ const studioDetailTabIcons = {
   temperature: Temperature,
   calendar: Calendar,
   calendarClock: CalendarClock,
+  category: Category,
   database: Database,
+  eye: Eye,
   mapPin: MapPin,
   recycle: Recycle,
   route: Route,

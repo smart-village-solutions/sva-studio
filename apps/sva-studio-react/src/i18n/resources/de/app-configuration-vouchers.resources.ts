@@ -66,7 +66,6 @@ export const appConfigurationVouchersDEResources = {
       missing: 'Ohne Angabe gilt: Neueste zuerst.',
       null: 'In der Datei steht kein Wert (null).',
       nullInline: 'kein Wert (null)',
-      choose: 'Bitte wählen',
       custom: 'Eigene Sortierung ({{value}})',
       options: {
         createdAt_DESC: 'Neueste zuerst',

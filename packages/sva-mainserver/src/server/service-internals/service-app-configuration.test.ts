@@ -709,3 +709,63 @@ describe('App configuration vouchers (#2191)', () => {
     expect(execute.mock.calls.some(([call]) => call.operationName === 'SvaMainserverUpdateStaticJson')).toBe(false);
   });
 });
+
+describe('App configuration news (#2188)', () => {
+  const section = { categoryTitle: 'A', categoryTitleDetail: 'B', categoryId: 1 };
+  const content = JSON.stringify({ sections: { categoriesNews: [section] } });
+  const newest = { ...record, id: '12', version: '5.0.0', content };
+  const older = { ...record, id: '11', version: '2.1.0', content };
+  const middle = { ...record, id: '13', version: '3.0.0', content };
+  const save = async (entry: typeof older, changes: (loaded: object) => object) => {
+    const { execute, service } = setup();
+    execute.mockResolvedValueOnce({ staticContent: entry });
+    const document = await service.getAppConfiguration(connection, entry.id, access);
+    if (!document || 'status' in document || !document.fields) throw new Error('not readable');
+    const list = document.fields.newsSections;
+    const [loaded] = list?.state === 'value' ? list.value : [];
+    const { fingerprint: _fingerprint, ...values } = loaded ?? { fingerprint: '' };
+    let written: string | undefined;
+    execute.mockImplementation((call: { operationName: string; variables: { content: string } }) => {
+      if (call.operationName === 'SvaMainserverStaticJsonOverview')
+        return Promise.resolve({ staticContents: [older, middle, newest] });
+      if (call.operationName === 'SvaMainserverUpdateStaticJson') {
+        written = call.variables.content;
+        return Promise.resolve({ createOrUpdateStaticContent: { id: entry.id } });
+      }
+      return Promise.resolve({ staticContent: { ...entry, content: written ?? entry.content } });
+    });
+    const result = await service.saveAppConfiguration(
+      connection,
+      {
+        id: entry.id,
+        baselineRevision: 'r1',
+        baseline: { newsSections: list, newsListDateFormat: { state: 'missing' } },
+        changes: changes(values),
+      } as Parameters<typeof service.saveAppConfiguration>[1],
+      access
+    );
+    return { result, written };
+  };
+  const belowMinimum = { status: 'rejected', reason: 'belowMinAppVersion' };
+
+  it('rejects a date format before app 5.0.0', async () => {
+    const { result, written } = await save(middle, () => ({ newsListDateFormat: { set: 'DD.MM.YYYY' } }));
+    expect(result).toEqual(belowMinimum);
+    expect(written).toBeUndefined();
+  });
+
+  it('rejects changed further categories before app 3.0.0, but saves the other keys there', async () => {
+    const further = (loaded: object) => ({
+      newsSections: { set: [{ ...loaded, indexCategoryIds: [2] }] },
+    });
+    expect(await save(older, further)).toEqual({ result: belowMinimum, written: undefined });
+    expect((await save(middle, further)).result).toMatchObject({ status: 'saved' });
+    const { result, written } = await save(older, (loaded) => ({
+      newsSections: { set: [{ ...loaded, title: 'Neu' }] },
+    }));
+    expect(result).toMatchObject({ status: 'saved' });
+    expect(JSON.parse(written ?? '')).toEqual({
+      sections: { categoriesNews: [{ ...section, categoryTitle: 'Neu' }] },
+    });
+  });
+});

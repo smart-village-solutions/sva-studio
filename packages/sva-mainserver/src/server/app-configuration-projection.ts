@@ -11,7 +11,8 @@ import {
 } from '../app-configuration-register.js';
 import type { AppConfigurationFields } from '../app-configuration.js';
 import { parseConfiguration, readNode } from './app-configuration-json.js';
-import { projectServiceTiles } from './app-configuration-service-tiles.js';
+import { projectNewsSections } from './app-configuration-news-sections.js';
+import { projectServiceTiles } from './app-configuration-service-tiles-projection.js';
 
 type Projected = NonNullable<AppConfigurationFields[Field]>;
 /** What a projector needs to know about a field or a tile key. */
@@ -33,7 +34,7 @@ const isSourceList = (value: unknown): value is { genericType: string }[] =>
 
 /** One projector per kind: a stored value other than `null` → its projection. */
 const projectors: Record<
-  Exclude<AppConfigurationFieldKind, 'serviceTiles'>,
+  Exclude<AppConfigurationFieldKind, 'serviceTiles' | 'newsSections'>,
   (stored: unknown, entry: Projectable) => Projected
 > = {
   boolean: (stored) => (typeof stored === 'boolean' ? valueOf(stored) : unsupported),
@@ -66,6 +67,7 @@ export const projectEntry = (entry: Projectable, node: Node | undefined | null):
   if (node === undefined) return missing;
   if (node === null) return unsupported;
   if (entry.kind === 'serviceTiles') return projectServiceTiles(node) as Projected;
+  if (entry.kind === 'newsSections') return projectNewsSections(node) as Projected;
   const stored: unknown = getNodeValue(node);
   if (stored === null) return nullIsMissing(entry) ? missing : { state: 'null' };
   return projectors[entry.kind](stored, entry);

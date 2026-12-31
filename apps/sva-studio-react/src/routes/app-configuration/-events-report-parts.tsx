@@ -24,8 +24,8 @@ export function ButtonSelect({
 }) {
   const id = React.useId();
   return (
-    <div className="space-y-1">
-      <label htmlFor={`${id}-select`} className="text-sm font-medium">
+    <div className="space-y-2">
+      <label htmlFor={`${id}-select`} className="block text-sm font-medium">
         {text('events.report.button')}
       </label>
       <Select
@@ -123,8 +123,8 @@ function StoredHtml({
   errorId?: string;
 }) {
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="space-y-2">
+      <label htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
       <Textarea

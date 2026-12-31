@@ -239,6 +239,7 @@ const bindingKeys = [
   'appModulePlaces',
   'appModuleEvents',
   'appModuleVouchers',
+  'appModuleNews',
   'adminAppTranslations',
   'interfaces',
   'help',
@@ -1538,6 +1539,16 @@ describe('app.routes', () => {
     await expect(
       checkAccess('/app-configuration/modules/vouchers', ['app'], false, vouchersRead)
     ).rejects.toBeDefined();
+    // News (#2188): the same rule for its own read right and plugin.
+    const newsRead = ['news.appConfiguration.read'];
+    const newsPage = '/app-configuration/modules/news';
+    await expect(
+      checkAccess('/app-configuration/modules', ['app'], false, newsRead)
+    ).resolves.toBeUndefined();
+    await expect(checkAccess(newsPage, ['app', 'news'], false, newsRead)).resolves.toBeUndefined();
+    await expect(checkAccess(newsPage, ['app'], false, newsRead)).rejects.toBeDefined();
+    for (const rights of [['news.read', 'news.update'], ['weather.appConfiguration.read']])
+      await expect(checkAccess(newsPage, ['app', 'news'], true, rights)).rejects.toBeDefined();
     await expect(
       checkAccess('/plugins/app-translations', ['app-translations'])
     ).rejects.toMatchObject({

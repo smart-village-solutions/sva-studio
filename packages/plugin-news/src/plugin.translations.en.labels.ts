@@ -8,6 +8,8 @@ export const newsTranslationsENLabels = {
     update: 'Edit news',
     delete: 'Delete news',
     pushNotification: 'Send push notifications',
+    appConfigurationRead: 'View the app’s news settings',
+    appConfigurationUpdate: 'Edit the app’s news settings',
   },
   list: {
     title: 'News',

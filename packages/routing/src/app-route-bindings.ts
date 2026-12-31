@@ -36,6 +36,7 @@ export type AppRouteBindings = {
   readonly appModulePlaces?: RouteComponent;
   readonly appModuleEvents?: RouteComponent;
   readonly appModuleVouchers?: RouteComponent;
+  readonly appModuleNews?: RouteComponent;
   readonly adminAppTranslations: RouteComponent;
   readonly adminTemplates: RouteComponent;
   readonly adminRoles: RouteComponent;

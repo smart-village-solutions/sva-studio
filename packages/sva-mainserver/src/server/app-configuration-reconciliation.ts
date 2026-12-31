@@ -1,13 +1,14 @@
-import { applyEdits, getNodeValue, modify } from 'jsonc-parser';
-
-import { paragraphsOf } from '../app-configuration-html-text.js';
+import {
+  isAppConfigurationList,
+  type AppConfigurationListField,
+  type AppConfigurationValueField as Field,
+} from '../app-configuration-list-fields.js';
 import {
   appConfigurationGroupOf as groupOf,
   appConfigurationRegister as register,
   appConfigurationTarget,
   appConfigurationWritableFields,
   sameProjection,
-  type AppConfigurationValueField as Field,
   type AppConfigurationWritableField,
 } from '../app-configuration-register.js';
 import type {
@@ -16,19 +17,24 @@ import type {
   AppConfigurationFields,
   AppConfigurationSave,
 } from '../app-configuration.js';
-import { nodeAt, nodeExists, removeIfEmpty } from './app-configuration-json.js';
 import { rulesFor } from './app-configuration-rules.js';
 import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
-import { isAppConfigurationTileList } from '../app-configuration-service-tiles.js';
-import {
-  changedServiceTileEdits,
-  reconcileServiceTiles,
-  validateServiceTiles,
-} from './app-configuration-service-tiles.js';
+import type { ListOutcome, ListStrategy } from './app-configuration-lists.js';
+import { newsSectionsStrategy } from './app-configuration-news-sections.js';
+import { serviceTilesStrategy } from './app-configuration-service-tiles.js';
+import { writeFields } from './app-configuration-write.js';
 
 export { readAppConfigurationFields } from './app-configuration-projection.js';
 
 type Changes = AppConfigurationSave['changes'];
+
+/** One strategy per list field (contract, decision 8); the plain fields share the code below. */
+const listStrategies: { [F in AppConfigurationListField]: ListStrategy<F> } = {
+  voucherTiles: serviceTilesStrategy,
+  newsSections: newsSectionsStrategy,
+};
+const listStrategy = <F extends AppConfigurationListField>(field: F) =>
+  listStrategies[field] as unknown as ListStrategy<AppConfigurationListField>;
 
 const isSecret = (field: Field) => register[field].kind === 'secret';
 const changeOf = (changes: Changes, field: Field) => changes[field] as Change | undefined;
@@ -41,16 +47,21 @@ export const changedAppConfigurationFields = (
   input: AppConfigurationSave
 ): AppConfigurationWritableField[] =>
   appConfigurationWritableFields.filter((field) => {
-    if (isAppConfigurationTileList(field)) return changedServiceTileEdits(field, input).length > 0;
+    if (isAppConfigurationList(field)) return listStrategy(field).isChanged(field, input);
     const change = changeOf(input.changes, field);
     if (!change) return false;
     if (isSecret(field)) return true;
     return !sameProjection(input.baseline[field], appConfigurationTarget(field, change));
   });
 
-/** Fields with a single value among `fields`; tile lists take their own path. */
-const valueFields = (fields: readonly AppConfigurationWritableField[]) =>
-  fields.filter((field): field is Field => !isAppConfigurationTileList(field));
+/** Minimum app versions of everything a request changes, also of keys inside list entries. */
+export const changedAppConfigurationMinimums = (input: AppConfigurationSave): string[] =>
+  changedAppConfigurationFields(input).flatMap((field) => [
+    ...(register[field].minAppVersion ? [register[field].minAppVersion] : []),
+    ...(isAppConfigurationList(field)
+      ? (listStrategy(field).minAppVersions?.(field, input) ?? [])
+      : []),
+  ]);
 
 /**
  * Checks changed values against the register's save rules. Unchanged values are never checked,
@@ -65,10 +76,10 @@ export const validateAppConfigurationChanges = (
   const errors: AppConfigurationFieldError[] = [];
   const changes: Record<string, unknown> = {};
   for (const field of changedAppConfigurationFields(input)) {
-    if (isAppConfigurationTileList(field)) {
-      const tiles = validateServiceTiles(field, input);
-      errors.push(...tiles.errors);
-      if (tiles.change) changes[field] = tiles.change;
+    if (isAppConfigurationList(field)) {
+      const list = listStrategy(field).validate(field, input);
+      errors.push(...list.errors);
+      if (list.change) changes[field] = list.change;
       continue;
     }
     const change = changeOf(input.changes, field) as Change;
@@ -148,57 +159,36 @@ const withGroups = (changed: readonly Field[], conflicts: readonly Field[]) => {
   });
 };
 
-/** The JSON written for a set value: HTML text as escaped paragraphs, everything else as typed. */
-const storedValue = (field: Field, value: unknown) =>
-  register[field].kind === 'htmlText' ? paragraphsOf(String(value)) : value;
+type Compared = Extract<ListOutcome, { status: 'compared' }>;
+
+/** The changed lists, or the first answer that ends the request. */
+const compareLists = (
+  fields: readonly AppConfigurationListField[],
+  context: Parameters<ListStrategy<AppConfigurationListField>['reconcile']>[1]
+): Compared[] | Exclude<ListOutcome, Compared> => {
+  const compared: Compared[] = [];
+  for (const field of fields) {
+    const outcome = listStrategy(field).reconcile(field, context);
+    if (outcome.status !== 'compared') return outcome;
+    compared.push(outcome);
+  }
+  return compared;
+};
 
 /**
- * A key stored as `null` (or `""` for a URL) projects as missing; a removal of it must still
- * delete the key, so it is never skipped as unchanged.
+ * Reconciles the changed plain fields and lists against the current text: one answer for all of
+ * them, and one text to write.
  */
-const isNullishStored = (raw: string, field: Field) => {
-  const node = nodeAt(raw, register[field].path);
-  const stored: unknown = node ? getNodeValue(node) : undefined;
-  return stored === null || (stored === '' && register[field].kind !== 'text');
-};
-
-/** Writes the effective changes into `raw`, then removes containers left empty by a removal. */
-const write = (
-  raw: string,
-  current: AppConfigurationFields,
-  effective: Effective,
-  modules: readonly ModuleRules[]
-) => {
-  let content = raw;
-  const removed: (readonly string[])[] = [];
-  for (const [field, change] of Object.entries(effective) as [Field, Change][]) {
-    const { path } = register[field];
-    const unchanged = sameProjection(current[field], appConfigurationTarget(field, change));
-    if (!isSecret(field) && !isNullishStored(raw, field) && unchanged) continue;
-    if ('remove' in change && !nodeExists(content, path)) continue;
-    const value = 'remove' in change ? undefined : storedValue(field, change.set);
-    content = applyEdits(content, modify(content, [...path], value, {}));
-    if ('remove' in change) removed.push(path);
-  }
-  for (const prune of modules.flatMap((module) => module.pruneOnRemove ?? []))
-    if (removed.some((path) => prune.path.every((key, index) => path[index] === key)))
-      content = removeIfEmpty(content, prune.path, prune.isEmptyKey);
-  return content;
-};
-
 export const reconcileAppConfiguration = (
   raw: string,
   current: AppConfigurationFields,
   revision: string,
   input: AppConfigurationSave
 ) => {
-  // A tile list is the whole file (`voucherHome`), so a request names nothing else (contract 3).
-  const tileList = appConfigurationWritableFields.find(
-    (field) => isAppConfigurationTileList(field) && input.changes[field]
-  );
-  if (tileList && isAppConfigurationTileList(tileList))
-    return reconcileServiceTiles(tileList, raw, current, revision, input);
-  const changed = valueFields(changedAppConfigurationFields(input));
+  const named = changedAppConfigurationFields(input);
+  const changed = named.filter((field): field is Field => !isAppConfigurationList(field));
+  const lists = compareLists(named.filter(isAppConfigurationList), { current, revision, input });
+  if (!Array.isArray(lists)) return lists;
   if (groupChoiceMismatch(input))
     return { status: 'rejected' as const, reason: 'groupChoiceMismatch' as const };
   if (isUnsupported(changed, current, input)) return { status: 'unsupported' as const };
@@ -208,9 +198,13 @@ export const reconcileAppConfiguration = (
   );
   if (
     (revision !== input.baselineRevision && input.reviewedRevision !== revision) ||
-    conflicts.some((field) => !input.choices?.[field])
+    conflicts.some((field) => !input.choices?.[field]) ||
+    lists.some((list) => list.undecided)
   )
-    return { status: 'review' as const, conflicts };
+    return {
+      status: 'review' as const,
+      conflicts: [...conflicts, ...lists.flatMap((list) => list.conflicts)],
+    };
   const modules = rulesFor(changed);
   const context = { raw, current, input };
   const effective = modules.reduce<Effective>(
@@ -222,9 +216,12 @@ export const reconcileAppConfiguration = (
     )
   );
   if (lockedByUnreadable(modules, effective, current)) return { status: 'unsupported' as const };
-  const errors = modules.flatMap((module) =>
-    (module.rules ?? []).flatMap((rule) => rule(effective, context))
-  );
+  const errors = [
+    ...modules.flatMap((module) =>
+      (module.rules ?? []).flatMap((rule) => rule(effective, context))
+    ),
+    ...lists.flatMap((list) => list.errors),
+  ];
   if (errors.length) return { status: 'invalid' as const, errors };
   // A field a module rule adds (e.g. "Kein Button") is written like a changed one, so an
   // `unsupported` stored value refuses the save as well (contract: it stays read-only). A module
@@ -232,5 +229,11 @@ export const reconcileAppConfiguration = (
   // add fields of the same plugin and right as the field that triggered them.
   if (Object.keys(effective).some((field) => current[field as Field]?.state === 'unsupported'))
     return { status: 'unsupported' as const };
-  return { status: 'ready' as const, content: write(raw, current, effective, modules) };
+  return {
+    status: 'ready' as const,
+    content: lists.reduce(
+      (content, list) => list.write(content),
+      writeFields(raw, current, effective, modules)
+    ),
+  };
 };

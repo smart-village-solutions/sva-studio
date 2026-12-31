@@ -12,8 +12,17 @@ import { text } from './-module-page';
 import { displayValue } from './-module-fields';
 import type { DraftModule, Review } from './-module-form';
 import { conflictRowsFor, type ConflictRow } from './-module-save';
-import { integerDraft, textTooLong, urlErrorCode } from './-module-validation';
-import { blankAsEmpty, sameText, switchChange, textChange, type Text } from './-events-draft-text';
+import { textTooLong, urlErrorCode } from './-module-validation';
+import {
+  blankAsEmpty,
+  loadedText,
+  numberChange,
+  numberError,
+  sameText,
+  switchChange,
+  textChange,
+  type Text,
+} from './-module-draft';
 
 /**
  * Draft of the events page (OpenSpec `add-app-events-configuration`). Texts are `undefined` when no
@@ -84,11 +93,7 @@ const valueOf = (fields: AppConfigurationFields, field: Field) => {
   const stored = fields[field];
   return stored?.state === 'value' ? stored.value : undefined;
 };
-const textOf = (fields: AppConfigurationFields, field: Field): Text => {
-  if (fields[field]?.state === 'null') return null;
-  const value = valueOf(fields, field);
-  return value === undefined ? undefined : String(value);
-};
+const textOf = (fields: AppConfigurationFields, field: Field): Text => loadedText(fields[field]);
 const switchOf = (fields: AppConfigurationFields, field: Field) => {
   const value = valueOf(fields, field);
   return typeof value === 'boolean' ? value : undefined;
@@ -120,11 +125,7 @@ export const initialDraft = (fields: AppConfigurationFields): Draft => {
   };
 };
 
-const numberChange = (draft: Text, initial: Text, field: NumberField) => {
-  if (typeof draft !== 'string' || draft === initial) return textChange(draft, initial, false);
-  const parsed = integerDraft(draft, appConfigurationRegister[field].save);
-  return parsed.value === undefined || draft.trim() === initial ? undefined : { set: parsed.value };
-};
+const numberRule = (field: NumberField) => appConfigurationRegister[field].save;
 
 const put = (changes: Changes, field: Field, change: AppConfigurationChange | undefined) => {
   if (change) (changes as Record<string, AppConfigurationChange>)[field] = change;
@@ -134,7 +135,7 @@ const listAndDetail = (draft: Draft, initial: Draft, changes: Changes) => {
   put(changes, 'eventsCalendarToggle', switchChange(draft.calendarToggle, initial.calendarToggle));
   put(changes, 'eventsCalendarSubList', switchChange(draft.subList, initial.subList));
   for (const [key, field] of numbers)
-    put(changes, field, numberChange(draft[key], initial[key], field));
+    put(changes, field, numberChange(draft[key], initial[key], numberRule(field)));
   put(
     changes,
     'eventsDetailShowMoreLabel',
@@ -216,14 +217,7 @@ export const changesOf = (draft: Draft, initial: Draft) => {
 const hasUnsentInput = (draft: Draft, initial: Draft) =>
   draft.formIntro.mode === 'replace' ||
   (draft.button !== 'none' && draft.target !== initial.target) ||
-  numbers.some(([key, field]) => {
-    const value = draft[key];
-    return (
-      typeof value === 'string' &&
-      value !== initial[key] &&
-      integerDraft(value, appConfigurationRegister[field].save).error !== undefined
-    );
-  });
+  numbers.some(([key, field]) => numberError(draft[key], initial[key], numberRule(field)));
 
 /** Which button fields the choice shows and saves (decision 4: only the chosen target is saved). */
 export const shownFields = (draft: Draft) => {
@@ -237,14 +231,8 @@ export const shownFields = (draft: Draft) => {
 
 const fieldErrors = (draft: Draft, initial: Draft, errors: Errors) => {
   for (const [key, field] of numbers) {
-    const value = draft[key];
-    if (typeof value !== 'string' || value === initial[key]) continue;
-    const { error } = integerDraft(value, appConfigurationRegister[field].save);
-    if (error)
-      errors[field] = text('common.fieldError.numberRange', {
-        min: error.min ?? '',
-        max: error.max ?? '',
-      });
+    const error = numberError(draft[key], initial[key], numberRule(field));
+    if (error) errors[field] = error;
   }
   // Only fields the page shows and sends are checked; a hidden one must not block saving.
   const shown = shownFields(draft);

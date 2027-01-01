@@ -109,13 +109,14 @@ const stripKnownOptionalJsxDevReferences = (sourceText: string): string => {
 
   // Vite also emits plain module path comments, without a closing region marker.
   const bodyStart = regionStartMatch.index + regionStartMatch[0].length;
-  const boundary = sourceText.slice(bodyStart).search(/^\/\/(?:#(?:end)?region\b| )/mu);
-  if (
-    regionStartMatch[1] &&
-    (boundary < 0 || !sourceText.startsWith('//#endregion', bodyStart + boundary))
-  ) {
-    return sourceText;
-  }
+  const boundary = sourceText
+    .slice(bodyStart)
+    .search(
+      regionStartMatch[1]
+        ? /^\/\/#endregion\b/mu
+        : /^\/\/(?:#(?:end)?region\b| (?:\.{1,2}\/|\/|[^\s]+\/|[^\s]+\.[cm]?[jt]sx?\s*$))/mu
+    );
+  if (regionStartMatch[1] && boundary < 0) return sourceText;
   const regionEndOffset = boundary < 0 ? sourceText.length : bodyStart + boundary;
   const helperRegion = sourceText.slice(regionStartMatch.index, regionEndOffset);
   const knownOptionalReferencePatterns = [

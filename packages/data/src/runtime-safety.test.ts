@@ -910,7 +910,7 @@ test('production JSX guard limits plain Vite module comments to the optional hel
   const helper = 'function developmentCreate(filePath, jsxDEV) {\n  return jsxDEV(type, props, key, isStaticChildren, {\n  });\n}\n';
   try {
     mkdirSync(server, { recursive: true });
-    writeFileSync(entry, marker + helper);
+    writeFileSync(entry, marker + '// Optional development helper\n' + helper);
     check();
     writeFileSync(entry, marker + helper + 'jsxDEV(type, props);\n');
     expect(check).toThrowError(/Command failed/);
@@ -979,7 +979,7 @@ test(
       );
       writeFileSync(
         resolve(libraryDir, 'hast-util-to-jsx-runtime+[...].mjs'),
-        '//#region ../../node_modules/.pnpm/hast-util-to-jsx-runtime@2.3.6/node_modules/hast-util-to-jsx-runtime/lib/index.js\nfunction developmentCreate(filePath, jsxDEV) {\n  return jsxDEV(type, props, key, isStaticChildren, {\n  });\n}\n//#endregion\nexport const coalescedModule = "prod-runtime";\n'
+        '//#region ../../node_modules/.pnpm/hast-util-to-jsx-runtime@2.3.6/node_modules/hast-util-to-jsx-runtime/lib/index.js\n// Optional development helper\nfunction developmentCreate(filePath, jsxDEV) {\n  return jsxDEV(type, props, key, isStaticChildren, {\n  });\n}\n//#endregion\nexport const coalescedModule = "prod-runtime";\n'
       );
 
       execFileSync('node', ['--import', 'tsx', guardScript, tempRoot]);

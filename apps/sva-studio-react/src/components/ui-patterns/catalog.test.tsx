@@ -8,6 +8,10 @@ import News from './news-example';
 import Primitive from './primitive-examples';
 import Specialized from './specialized-examples';
 
+vi.mock('@sva/plugin-sdk', async (load) => ({
+  ...(await load<typeof import('@sva/plugin-sdk')>()),
+  getHostMapGeocodingConfig: async () => ({ killSwitchEnabled: true }),
+}));
 vi.mock('../../providers/locale-provider', () => ({ useLocale: () => ({ locale: 'de' }) }));
 vi.mock('../AppBreadcrumbs', () => ({ AppBreadcrumbs: () => null }));
 
@@ -64,6 +68,14 @@ describe('Studio UI patterns catalog', () => {
       }
     }
   );
+
+  it('keeps coordinates editable when map rendering is disabled', async () => {
+    render(<Specialized id="map" state="default" />);
+    await screen.findByText('Karte nicht verfügbar');
+    const latitude = screen.getByLabelText('Breitengrad') as HTMLInputElement;
+    fireEvent.change(latitude, { target: { value: '52.1' } });
+    expect(latitude.value).toBe('52.1');
+  });
 
   it('shows button variants and disables them in the disabled preset', () => {
     render(<Primitive id="button" state="disabled" />);

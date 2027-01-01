@@ -187,7 +187,10 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
       const result = await saveStation(form, formState.mutationKey.current, record);
       const { saved } = result;
       if (result.status === 'reference_failed')
-        formState.setRetryMedia(() => result.retryReferenceSync);
+        formState.setRetryMedia(() => async () => {
+          await result.retryReferenceSync();
+          guard.acknowledgeSaved(revision);
+        });
       else {
         formState.setRetryMedia(undefined);
         guard.acknowledgeSaved(revision);
@@ -237,9 +240,7 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
       form.saving.current = true;
       access.setRefreshing(true);
       try {
-        const revision = form.guard.captureRevision();
         await form.retryMedia();
-        form.guard.acknowledgeSaved(revision);
         form.setFailed('');
         form.setRetryMedia(undefined);
         if (!initial && form.record) await openSaved(form, form.record);

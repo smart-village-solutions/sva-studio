@@ -30,8 +30,9 @@ function generalPanel({
   pt,
   current,
 }: EditorState) {
+  const disabled = !writable || busy || Boolean(open);
   return (
-    <fieldset disabled={!writable || busy || open} className="space-y-4">
+    <fieldset disabled={disabled} className="space-y-4">
       {!record && assignable && !dirty && (
         <ChooseDevice
           importing
@@ -58,9 +59,11 @@ function generalPanel({
         const props = {
           id: 'station-' + f,
           value: form[f],
-          required: ['name', 'network', 'latitude', 'longitude'].includes(f),
+          required: f !== 'description',
           readOnly: f === 'network' && Boolean(current || pending),
-          maxLength: f === 'description' ? 2000 : f === 'name' ? 255 : 128,
+          maxLength: { description: 2000, name: 255, network: 128, latitude: 128, longitude: 128 }[
+            f
+          ],
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             setForm({ ...form, [f]: e.target.value });
             guard.markChanged();
@@ -76,7 +79,7 @@ function generalPanel({
       <StationLocation
         latitude={form.latitude}
         longitude={form.longitude}
-        disabled={!writable || busy || Boolean(open)}
+        disabled={disabled}
         onChange={(point) => {
           setForm((old) => ({ ...old, ...point }));
           guard.markChanged();

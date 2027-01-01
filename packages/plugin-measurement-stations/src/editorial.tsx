@@ -48,36 +48,51 @@ export function extraPanel(editor: EditorState, group: keyof typeof groups) {
             />
           );
         if (field === 'photoAlt' && !form.photo) return null;
-        const props = {
-          id,
-          value: form[field],
-          onChange: (
-            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-          ) => update(event.target.value),
-        };
-        return (
-          <StudioField key={field} id={id} label={label} required={field === 'photoAlt'}>
-            {field === 'usage' || field === 'operation' ? (
-              <Select {...props}>
-                {site.shape[field].unwrap().options.map((v) => (
-                  <option key={v} value={v}>
-                    {pt(v || 'none')}
-                  </option>
-                ))}
-              </Select>
-            ) : field === 'vegetation' || field === 'sensor' || field === 'photoAlt' ? (
-              <Input
-                {...props}
-                required={field === 'photoAlt'}
-                maxLength={field === 'photoAlt' ? 180 : 250}
-              />
-            ) : (
-              <Textarea {...props} maxLength={site.shape[field].unwrap().maxLength ?? undefined} />
-            )}
-          </StudioField>
-        );
+        return fieldControl({ field, id, label, form, pt, update });
       })}
     </fieldset>
+  );
+}
+function fieldControl({
+  field,
+  id,
+  label,
+  form,
+  pt,
+  update,
+}: Pick<EditorState, 'pt' | 'form'> & {
+  field: Exclude<(typeof groups)[keyof typeof groups][number], 'photo'>;
+  id: string;
+  label: string;
+  update: (value: string) => void;
+}) {
+  const props = {
+    id,
+    value: form[field],
+    onChange: (
+      event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    ) => update(event.target.value),
+  };
+  return (
+    <StudioField key={field} id={id} label={label} required={field === 'photoAlt'}>
+      {field === 'usage' || field === 'operation' ? (
+        <Select {...props}>
+          {site.shape[field].unwrap().options.map((v) => (
+            <option key={v} value={v}>
+              {pt(v || 'none')}
+            </option>
+          ))}
+        </Select>
+      ) : field === 'vegetation' || field === 'sensor' || field === 'photoAlt' ? (
+        <Input
+          {...props}
+          required={field === 'photoAlt'}
+          maxLength={field === 'photoAlt' ? 180 : 250}
+        />
+      ) : (
+        <Textarea {...props} maxLength={site.shape[field].unwrap().maxLength ?? undefined} />
+      )}
+    </StudioField>
   );
 }
 const publicLabels = {

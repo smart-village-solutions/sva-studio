@@ -1,32 +1,8 @@
 import { contentENErrors } from './content.errors.partial.resources.js';
 
-import { contentENSync } from './content.sync.partial.resources.js';
+import { contentENList, contentENSync } from './content.sync.partial.resources.js';
 export const contentENResources = {
-  map: {
-    progress: 'Loaded {{total}} results so far, {{shown}} with a location',
-    clear: 'Clear {{label}} ({{value}})',
-    q: 'Search',
-    jobFilters: 'Job filters',
-    constructionSiteFilters: 'Construction site filters',
-    staticPageVersion: 'Version',
-
-    view: 'View',
-    table: 'Table',
-    map: 'Map',
-    loading: 'Loading map …',
-    error: 'Could not load the map. The filtered table remains available.',
-    empty: 'No results with a valid location.',
-    summary: '{{shown}} of {{total}} located · {{missing}} without location',
-    incomplete: 'Preliminary or limited results',
-    mixed: 'Mixed group',
-    results: 'Map results',
-    previous: 'Previous',
-    next: 'Next',
-    all: 'Show all',
-    outside: 'No results in this area.',
-    close: 'Close results',
-    count: '{{count}} results',
-  },
+  ...contentENList,
   leaveGuard: {
     save: 'Save and continue',
     sessionRecovery:
@@ -57,16 +33,6 @@ export const contentENResources = {
     languageCodeLabel: 'Language code',
     statusLabel: 'Status',
     statusAll: 'All statuses',
-  },
-  pagination: {
-    ariaLabel: 'Content pages',
-    previous: 'Previous',
-    next: 'Next',
-    pageLabel: 'Page {{page}} of {{total}}',
-    resultsLabel: '{{start}}–{{end}} of {{total}} content items',
-    partialPageLabel: 'Local page {{page}}',
-    partialResultsLabel: 'Locally available content {{start}}–{{end}} of currently {{total}}',
-    pageSizeLabel: 'Page size',
   },
   actions: {
     create: 'New content',

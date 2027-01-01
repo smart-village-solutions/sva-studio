@@ -28,3 +28,41 @@ export const contentDESync = {
   runReference: 'Abgleichreferenz für den Support {{reference}}',
   requestReference: 'Anfragereferenz für den Support {{reference}}',
 };
+
+export const contentDEList = {
+  map: {
+    progress: 'Bisher {{total}} Treffer geladen, davon {{shown}} mit Position',
+    clear: '{{label}} entfernen ({{value}})',
+    q: 'Suche',
+    jobFilters: 'Stellenfilter',
+    constructionSiteFilters: 'Baustellenfilter',
+    staticPageVersion: 'Version',
+
+    view: 'Ansicht',
+    table: 'Tabelle',
+    map: 'Karte',
+    loading: 'Karte wird geladen …',
+    error: 'Die Karte konnte nicht geladen werden. Die gefilterte Tabelle bleibt verfügbar.',
+    empty: 'Keine Treffer mit gültiger Position.',
+    summary: '{{shown}} von {{total}} mit Position · {{missing}} ohne Position',
+    incomplete: 'Vorläufiger oder begrenzter Datenstand',
+    mixed: 'Gemischte Gruppe',
+    results: 'Kartentreffer',
+    previous: 'Zurück',
+    next: 'Weiter',
+    all: 'Alle anzeigen',
+    outside: 'Keine Treffer in diesem Ausschnitt.',
+    close: 'Treffer schließen',
+    count: '{{count}} Treffer',
+  },
+  pagination: {
+    ariaLabel: 'Inhaltsseiten',
+    previous: 'Zurück',
+    next: 'Weiter',
+    pageLabel: 'Seite {{page}} von {{total}}',
+    resultsLabel: '{{start}}–{{end}} von {{total}} Inhalten',
+    partialPageLabel: 'Lokale Seite {{page}}',
+    partialResultsLabel: 'Lokal verfügbare Inhalte {{start}}–{{end}} von derzeit {{total}}',
+    pageSizeLabel: 'Seitengröße',
+  },
+};

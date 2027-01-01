@@ -26,3 +26,41 @@ export const contentENSync = {
   runReference: 'Sync reference for support {{reference}}',
   requestReference: 'Request reference for support {{reference}}',
 };
+
+export const contentENList = {
+  map: {
+    progress: 'Loaded {{total}} results so far, {{shown}} with a location',
+    clear: 'Clear {{label}} ({{value}})',
+    q: 'Search',
+    jobFilters: 'Job filters',
+    constructionSiteFilters: 'Construction site filters',
+    staticPageVersion: 'Version',
+
+    view: 'View',
+    table: 'Table',
+    map: 'Map',
+    loading: 'Loading map …',
+    error: 'Could not load the map. The filtered table remains available.',
+    empty: 'No results with a valid location.',
+    summary: '{{shown}} of {{total}} located · {{missing}} without location',
+    incomplete: 'Preliminary or limited results',
+    mixed: 'Mixed group',
+    results: 'Map results',
+    previous: 'Previous',
+    next: 'Next',
+    all: 'Show all',
+    outside: 'No results in this area.',
+    close: 'Close results',
+    count: '{{count}} results',
+  },
+  pagination: {
+    ariaLabel: 'Content pages',
+    previous: 'Previous',
+    next: 'Next',
+    pageLabel: 'Page {{page}} of {{total}}',
+    resultsLabel: '{{start}}–{{end}} of {{total}} content items',
+    partialPageLabel: 'Local page {{page}}',
+    partialResultsLabel: 'Locally available content {{start}}–{{end}} of currently {{total}}',
+    pageSizeLabel: 'Page size',
+  },
+};

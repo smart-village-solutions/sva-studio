@@ -142,7 +142,8 @@ export const ContentListRoutePage = () => {
     type?: string;
     view?: string;
   };
-  const pluginList = pluginListViewByContentType.get(contentType ?? '');
+  const typeKey = contentType ?? '';
+  const pluginList = pluginListViewByContentType.get(typeKey);
   const PluginList = pluginList?.View;
   const mutationCapabilities = useMainserverMutationCapabilities();
   const resolution = useMainserverPrincipalControl();
@@ -155,7 +156,7 @@ export const ContentListRoutePage = () => {
   const canOpenTransferList =
     Boolean(PluginList) &&
     resolution.kind === 'ready' &&
-    Boolean(contentType && isSvaMainserverTransferableContentType(contentType)) &&
+    isSvaMainserverTransferableContentType(typeKey) &&
     permissionActions.includes('content.transferOwnership') &&
     mutationCapabilities.enabledActions.includes('content.transferOwnership');
   const showTransferList = canOpenTransferList && transferListScope === pluginListScope;

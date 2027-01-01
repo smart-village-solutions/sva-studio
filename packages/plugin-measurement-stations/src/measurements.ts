@@ -9,7 +9,10 @@ export const site = z
     usage: z.enum(['', 'RA', 'G', 'A', 'AG', 'B', 'VB', 'GB', 'SST', 'FP']).optional(),
     vegetation: z.string().trim().max(250).optional(),
     guidance: z.string().trim().max(600).optional(),
-    photo: z.enum(['', 'park', 'orchard', 'garden', 'field']).optional(),
+    photo: z
+      .enum(['', 'park', 'orchard', 'garden', 'field'])
+      .or(z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|png|webp)$/))
+      .optional(),
     photoAlt: z.string().trim().max(180).optional(),
     sensor: z.string().trim().max(250).optional(),
     installation: z.string().trim().max(500).optional(),

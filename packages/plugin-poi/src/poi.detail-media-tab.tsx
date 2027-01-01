@@ -1,5 +1,6 @@
 import {
   ContentMediaUsageBlock,
+  createContentMediaUsageLabels,
   Select,
   StudioField,
   type ContentMediaUsage,
@@ -12,52 +13,6 @@ import { PoiDetailSectionCard } from './poi.detail-section-card.js';
 import { mediaContentTypeOptions } from './poi.detail-media-content-type.js';
 
 type PoiTranslator = (key: string) => string;
-
-const createPoiMediaUsageLabels = (pt: PoiTranslator) => ({
-  title: pt('cards.media.entries.title'),
-  description: pt('cards.media.entries.description'),
-  empty: pt('messages.imagePickerEmpty'),
-  actions: {
-    add: pt('messages.mediaPickerTitle'),
-    remove: pt('actions.removeImage'),
-    moveUp: pt('messages.mediaMoveUp'),
-    moveDown: pt('messages.mediaMoveDown'),
-    refreshMetadata: pt('messages.mediaRefreshMetadata'),
-    cancel: pt('actions.back'),
-    apply: pt('messages.mediaApplyMetadata'),
-  },
-  fields: {
-    url: pt('fields.url'),
-    altText: pt('messages.mediaPickerAltText'),
-    caption: pt('fields.mediaCaption'),
-    credit: pt('fields.mediaCopyright'),
-    license: pt('messages.mediaPickerLicense'),
-  },
-  states: {
-    linked: pt('messages.mediaLinked'),
-    manual: pt('messages.mediaManual'),
-    synced: pt('messages.mediaReferenceSynced'),
-    pending: pt('messages.mediaReferencePending'),
-    missing: pt('messages.mediaReferenceMissing'),
-    additional: pt('messages.mediaReferenceAdditional'),
-    unresolved: pt('messages.mediaReferenceUnresolved'),
-    failed: pt('messages.mediaReferenceFailed'),
-    previewUnavailable: pt('messages.mediaPreviewUnavailable'),
-  },
-  announcements: { moved: pt('messages.mediaMoved'), removed: pt('messages.mediaRemoved') },
-  urlFeedback: {
-    upgradedToHttps: pt('messages.mediaUrlUpgradedToHttps'),
-    insecureHttp: pt('messages.mediaUrlInsecureHttp'),
-    httpsUnavailable: pt('messages.mediaUrlHttpsUnavailable'),
-    invalid: pt('messages.mediaUrlInvalid'),
-  },
-  refresh: {
-    title: pt('messages.mediaRefreshTitle'),
-    description: pt('messages.mediaRefreshDescription'),
-    assetValue: pt('messages.mediaAssetValue'),
-    contentValue: pt('messages.mediaContentValue'),
-  },
-});
 
 const PoiMediaContentTypeField = ({
   usage,
@@ -152,7 +107,7 @@ export function PoiDetailMediaTab({
         renderAdditionalFields={({ usage, update }) => (
           <PoiMediaContentTypeField usage={usage} update={update} pt={pt} />
         )}
-        labels={createPoiMediaUsageLabels(pt)}
+        labels={createContentMediaUsageLabels(pt)}
       />
     </PoiDetailSectionCard>
   );

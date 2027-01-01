@@ -1,6 +1,10 @@
-import { deEditorial, enEditorial } from './editorial-translations.js';
+import { deEditorial, enEditorial, deMedia, enMedia } from './editorial-translations.js';
 const de = {
+  ...deMedia,
   ...deEditorial,
+  referencePending: 'Messstelle gespeichert. Der Bildverweis in der Mediathek fehlt noch.',
+  retryPhoto: 'Bildverweis erneut speichern',
+  referenceError: 'Die Mediathek konnte den Bildverweis nicht speichern.',
   devices: 'Geräte abrufen',
   choose: 'Gerät auswählen',
   assign: 'Gerät zuordnen',
@@ -56,6 +60,7 @@ const de = {
   network: 'Messnetz',
   name: 'Bezeichnung',
   description: 'Beschreibung',
+  coordinates: 'Koordinaten',
   latitude: 'Breitengrad',
   longitude: 'Längengrad',
   general: 'Allgemein',
@@ -95,6 +100,7 @@ const de = {
     errors: { load: 'Historie konnte nicht geladen werden.' },
   },
   actions: {
+    ...deMedia.actions,
     create: 'Messstelle anlegen',
     edit: 'Messstelle bearbeiten',
     update: 'Speichern',
@@ -114,7 +120,11 @@ const de = {
   },
 };
 const en: typeof de = {
+  ...enMedia,
   ...enEditorial,
+  referencePending: 'Station saved. The media library reference is pending.',
+  retryPhoto: 'Retry image reference',
+  referenceError: 'The media library could not save the image reference.',
   devices: 'Load devices',
   choose: 'Select device',
   assign: 'Assign device',
@@ -168,6 +178,7 @@ const en: typeof de = {
   network: 'Network',
   name: 'Name',
   description: 'Description',
+  coordinates: 'Coordinates',
   latitude: 'Latitude',
   longitude: 'Longitude',
   general: 'General',
@@ -199,6 +210,7 @@ const en: typeof de = {
     errors: { load: 'Could not load history.' },
   },
   actions: {
+    ...enMedia.actions,
     create: 'Create station',
     edit: 'Edit station',
     update: 'Save',

@@ -1,16 +1,10 @@
 import React from 'react';
-import {
-  Button,
-  Input,
-  Textarea,
-  StudioField,
-  MediaReferenceField,
-  Select,
-} from '@sva/studio-ui-react';
+import { Button, Input, Textarea, StudioField, Select } from '@sva/studio-ui-react';
+import { StationPhoto } from './station-photo.js';
 import type { EditorState } from './editor-state.js';
 import { site, toPublicSite } from './measurements.js';
 const groups = {
-  editorial: ['usage', 'vegetation', 'guidance', 'photo', 'photoAlt'],
+  editorial: ['usage', 'vegetation', 'guidance'],
   operations: ['operation', 'sensor', 'installation', 'maintenance'],
 } as const;
 export function extraPanel(editor: EditorState, group: keyof typeof groups) {
@@ -25,31 +19,15 @@ export function extraPanel(editor: EditorState, group: keyof typeof groups) {
           setForm((previous) => ({
             ...previous,
             [field]: value,
-            ...(field === 'photo' && !value ? { photoAlt: '' } : {}),
           }));
           guard.markChanged();
           feedback.markDirty();
         };
         const id = 'station-' + field;
         const label = pt(field);
-        if (field === 'photo')
-          return (
-            <MediaReferenceField
-              key={field}
-              id={id}
-              label={label}
-              value={form.photo}
-              options={site.shape.photo
-                .unwrap()
-                .options.filter(Boolean)
-                .map((assetId) => ({ assetId, label: pt(assetId) }))}
-              placeholder={pt('none')}
-              onChange={(id) => update(id ?? '')}
-            />
-          );
-        if (field === 'photoAlt' && !form.photo) return null;
         return fieldControl({ field, id, label, form, pt, update });
       })}
+      {group === 'editorial' && <StationPhoto editor={editor} />}
     </fieldset>
   );
 }
@@ -61,7 +39,7 @@ function fieldControl({
   pt,
   update,
 }: Pick<EditorState, 'pt' | 'form'> & {
-  field: Exclude<(typeof groups)[keyof typeof groups][number], 'photo'>;
+  field: (typeof groups)[keyof typeof groups][number];
   id: string;
   label: string;
   update: (value: string) => void;
@@ -74,7 +52,7 @@ function fieldControl({
     ) => update(event.target.value),
   };
   return (
-    <StudioField key={field} id={id} label={label} required={field === 'photoAlt'}>
+    <StudioField key={field} id={id} label={label}>
       {field === 'usage' || field === 'operation' ? (
         <Select {...props}>
           {site.shape[field].unwrap().options.map((v) => (
@@ -83,11 +61,11 @@ function fieldControl({
             </option>
           ))}
         </Select>
-      ) : field === 'vegetation' || field === 'sensor' || field === 'photoAlt' ? (
+      ) : field === 'vegetation' || field === 'sensor' ? (
         <Input
           {...props}
-          required={field === 'photoAlt'}
-          maxLength={field === 'photoAlt' ? 180 : 250}
+
+          maxLength={250}
         />
       ) : (
         <Textarea {...props} maxLength={site.shape[field].unwrap().maxLength ?? undefined} />

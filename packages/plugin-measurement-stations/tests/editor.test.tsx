@@ -1,10 +1,26 @@
 import React from 'react';
+import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pluginViewBindings } from '../src/index.js';
 
 const mocks = vi.hoisted(() => ({
   id: crypto.randomUUID(),
+  image: {
+    id: '789e6059-f394-486c-b378-ad1a15bc66e1',
+    title: 'Garten',
+    fileName: 'garden.jpg',
+    storageKey: 'originals/garden.jpg',
+    mimeType: 'image/jpeg',
+    visibility: 'public',
+    uploadStatus: 'processed',
+    processingStatus: 'ready',
+    metadata: { title: 'Garten', altText: 'Beete' },
+  },
+  delivery: {
+    isPublicUrl: true,
+    deliveryUrl: 'https://example.test/originals/789e6059-f394-486c-b378-ad1a15bc66e1.jpg',
+  },
   config: vi.fn(async () => ({ killSwitchEnabled: false, styleUrl: 'https://test.example/map' })),
   options: null as null | {
     latitude: string;
@@ -29,16 +45,33 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/plugin-sdk')>()),
   usePluginTranslation: () => (key: string) => key,
+  getHostMediaDelivery: async () => mocks.delivery,
   getHostMapGeocodingConfig: mocks.config,
   readSessionAccessSnapshot: () => mocks.access,
   requestMainserverJson: mocks.request,
   fetchIamContentHistory: async () => [],
 }));
+vi.mock('@sva/plugin-sdk/content-media', async (load) => {
+  const actual = await load<typeof import('@sva/plugin-sdk/content-media')>();
+  return {
+    ...actual,
+    useContentMediaTranslation: () => (key: string) => key,
+    listHostMediaAssets: async () => [
+      mocks.image,
+      { ...mocks.image, id: 'svg', mimeType: 'image/svg+xml' },
+    ],
+    contentMediaPickerLibrary: {
+      ...actual.contentMediaPickerLibrary,
+      getAsset: async () => mocks.image,
+      getDelivery: async () => mocks.delivery,
+    },
+  };
+});
 vi.mock('@sva/studio-ui-react', async (original) => ({
   ...(await original<typeof import('@sva/studio-ui-react')>()),
-  useStudioLocationMap: (options: typeof mocks.options) => {
+  StudioLocationMap: (options: typeof mocks.options) => {
     mocks.options = options;
-    return { containerRef: { current: null } };
+    return null;
   },
 }));
 vi.mock('maplibre-gl', () => ({ setWorkerUrl: vi.fn() }));
@@ -390,8 +423,23 @@ it('shows station health and retains the type when filtering and paging', () => 
 
 it('keeps the marker, manual coordinates, media and private details in the draft until save', async () => {
   serve();
-  render(<Detail />);
+  mocks.access.permissionActions.push('media.read', 'media.reference.manage');
+  const guards = new Set<() => boolean>();
+  const shouldWarn = () => Array.from(guards).some((check) => check());
+  render(
+    <StudioEditorLeaveGuardProvider
+      register={(check) => {
+        guards.add(check);
+        return () => {
+          guards.delete(check);
+        };
+      }}
+    >
+      <Detail />
+    </StudioEditorLeaveGuardProvider>
+  );
   await screen.findByText('Park');
+  await waitFor(() => expect(mocks.options).toBeTruthy());
   change('latitude', '91');
   change('longitude', '-181');
   expect(mocks.options?.latitude).toBeUndefined();
@@ -406,11 +454,26 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   change('usage', 'AG');
   change('vegetation', 'Salat');
   change('guidance', 'Demo');
-  change('^photo$', 'garden');
-  change('photoAlt', 'Beete');
-  change('^photo$', '');
+  expect(shouldWarn()).toBe(true);
+  const sync = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(new Response('{"data":{}}'));
+  const selectImage = async () => {
+    click('messages.mediaPickerTitle');
+    fireEvent.click(await screen.findByRole('button', { name: 'actions.selectImage' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'messages.mediaPickerUseMedia' }));
+    await screen.findByDisplayValue('Beete');
+    expect((await screen.findByAltText('Beete')).getAttribute('src')).toBe(
+      mocks.delivery.deliveryUrl
+    );
+  };
+  await selectImage();
+  click('picker.removeFromContent');
   expect(screen.queryByDisplayValue('Beete')).toBeNull();
-  change('^photo$', 'garden');
+  await selectImage();
+  change('photoAlt', '');
+  expect(screen.getByText('invalidAlt')).toBeTruthy();
   change('photoAlt', 'Hochbeete');
   tab('operations');
   expect(screen.getByRole('option', { name: 'active' })).toBeTruthy();
@@ -423,12 +486,29 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   await waitFor(() =>
     expect(mocks.request.mock.calls.some(([r]) => r.init.method === 'PATCH')).toBe(true)
   );
+  await screen.findByText('referencePending');
+  expect(shouldWarn()).toBe(true);
+  expect(JSON.parse(String(sync.mock.calls[0][1]?.body))).toMatchObject({
+    targetType: station.contentType,
+    targetId: station.id,
+    references: [{ assetId: mocks.image.id, role: 'image' }],
+  });
+  const retry = button('retryPhoto');
+  act(() => {
+    retry.click();
+    retry.click();
+  });
+  await waitFor(() => expect(screen.queryByText('referencePending')).toBeNull());
+  expect(sync).toHaveBeenCalledTimes(2);
+  expect(shouldWarn()).toBe(false);
+  expect(screen.getByDisplayValue('S1').matches(':disabled')).toBe(false);
+  expect(mocks.request.mock.calls.filter(([r]) => r.init.method === 'PATCH')).toHaveLength(1);
   const patch = mocks.request.mock.calls.find(([r]) => r.init.method === 'PATCH')?.[0];
   expect(JSON.parse(patch.init.body).payload).toMatchObject({
     latitude: 52.3,
     longitude: 12.6,
     usage: 'AG',
-    photo: 'garden',
+    photo: mocks.image.id + '.jpg',
     photoAlt: 'Hochbeete',
     maintenance: 'internal',
     operation: 'service',

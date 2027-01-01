@@ -1,4 +1,4 @@
-import { mapstickResourcePath } from '@sva/core';
+import { getHostMapGeocodingConfig } from '@sva/plugin-sdk';
 import {
   Button,
   ContentOwnershipPanel,
@@ -11,13 +11,14 @@ import {
   StudioContentHistory,
   StudioJobSummaryCard,
   StudioLoadingState,
-  StudioMapStyleControl,
+  StudioLocationMap,
+  StudioCoordinateFields,
+  type StudioLocationMapRuntime,
   StudioNotice,
   StudioTableQueryProvider,
   StudioTechnicalStatusPanel,
-  useStudioMapStyle,
 } from '@sva/studio-ui-react';
-import { useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 
 import { t } from '../../i18n';
 import { ownershipPanelLabels } from '../../routing/mainserver-resource-principal';
@@ -129,23 +130,53 @@ function RichTextExample({ state }: ExampleProps) {
 }
 
 function MapExample() {
-  const map = useStudioMapStyle(`${mapstickResourcePath}/styles/osm-bright/style.json`, null);
-  const style = map.styleUrl.split('/').at(-2) ?? 'osm-bright';
+  const [point, setPoint] = useState({ latitude: '', longitude: '' });
+  const [map, setMap] = useState<{ runtime: StudioLocationMapRuntime; styleUrl: string }>();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getHostMapGeocodingConfig()
+      .then(async (config) => {
+        if (config.killSwitchEnabled || !config.styleUrl) throw Error('map_disabled');
+        const [runtime, worker] = await Promise.all([
+          import('maplibre-gl'),
+          import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
+          import('maplibre-gl/dist/maplibre-gl.css'),
+        ]);
+        if (active) {
+          runtime.setWorkerUrl(worker.default);
+          setMap({ runtime, styleUrl: config.styleUrl });
+        }
+      })
+      .catch(() => {
+        if (active) setError('map_error');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
-    <div
-      className={`relative flex min-h-56 items-center justify-center rounded-lg border border-border ${style === 'osm-bright' ? 'bg-muted' : 'bg-accent'}`}
-    >
-      <StudioMapStyleControl
-        styleUrl={map.styleUrl}
-        onChange={map.chooseStyle}
-        t={(key) => t(`shared.${key}`)}
+    <div className="space-y-3">
+      {map && (
+        <StudioLocationMap
+          {...map}
+          {...point}
+          preferenceKey={null}
+          mapT={(key) => t(`shared.${key}`)}
+          onCoordinatesChange={setPoint}
+          onError={setError}
+        />
+      )}
+      {error && <p role="status">{fixture('mapUnavailable')}</p>}
+      <StudioCoordinateFields
+        idPrefix="example"
+        {...point}
+        summary={fixture('coordinates')}
+        latitudeLabel={fixture('latitude')}
+        longitudeLabel={fixture('longitude')}
+        onLatitudeChange={(latitude) => setPoint({ ...point, latitude })}
+        onLongitudeChange={(longitude) => setPoint({ ...point, longitude })}
       />
-      <div className="rounded-md border border-border bg-card p-3 text-center">
-        <p className="font-semibold">{fixture('mapPlace')}</p>
-        <p className="text-sm text-muted-foreground" role="status">
-          {t(`shared.studioMap.styles.${style}`)}
-        </p>
-      </div>
     </div>
   );
 }

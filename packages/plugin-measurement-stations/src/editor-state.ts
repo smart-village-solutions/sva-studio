@@ -38,13 +38,14 @@ function useForm(initial: Station | undefined, initialTab: string) {
   const [form, setForm] = React.useState(() => draft(initial));
   const [tab, setTab] = React.useState(initialTab);
   const [pending, setPending] = React.useState<{ id: string; label: string }>();
+  const [retryMedia, setRetryMedia] = React.useState<() => Promise<void>>();
   const [partial, setPartial] = React.useState(false);
   const [failed, setFailed] = React.useState('');
   const mutationKey = React.useRef(crypto.randomUUID());
   const saving = React.useRef(false);
   const feedback = useStudioSaveFeedback();
   const savedFields = draft(record);
-  const dirty = fields.some((f) => form[f] !== savedFields[f]);
+  const dirty = Boolean(retryMedia) || fields.some((f) => form[f] !== savedFields[f]);
   const reset = () => {
     setPending(undefined);
     setForm(draft(record));
@@ -67,6 +68,8 @@ function useForm(initial: Station | undefined, initialTab: string) {
     setTab,
     pending,
     setPending,
+    retryMedia,
+    setRetryMedia,
     partial,
     setPartial,
     failed,
@@ -105,6 +108,7 @@ function useAccess(record?: Station) {
     session.permissionActions.includes('measurement-stations.publish');
   const open = state.data?.pending;
   return {
+    permissionActions: session.permissionActions,
     writable,
     assignable,
     state,
@@ -150,6 +154,13 @@ function deviceActions(
   }
   return { apply, refresh };
 }
+function openSaved(form: Form, saved: Station) {
+  return form.navigate({
+    to: '/admin/measurement-stations/$id',
+    params: { id: saved.id },
+    replace: true,
+  });
+}
 function saveAction(formState: Form, { open, writable, refreshing, setRefreshing }: Access) {
   const {
     dirty,
@@ -158,15 +169,11 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     feedback,
     setFailed,
     form,
-    mutationKey,
     record,
     setRecord,
     setForm,
     pending,
-    setPartial,
     setTab,
-    setPending,
-    navigate,
   } = formState;
   async function save() {
     if (open || !writable || !dirty || refreshing || saving.current) return;
@@ -175,30 +182,34 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     const op = feedback.beginSaving();
     setFailed('');
     try {
-      const saved = await saveStation(form, mutationKey.current, record);
+      const result = await saveStation(form, formState.mutationKey.current, record);
+      const { saved } = result;
+      if (result.status === 'reference_failed')
+        formState.setRetryMedia(() => async () => {
+          await result.retryReferenceSync();
+          guard.acknowledgeSaved(revision);
+        });
+      else {
+        formState.setRetryMedia(undefined);
+        guard.acknowledgeSaved(revision);
+      }
       setRecord(saved);
       setForm(draft(saved));
-      guard.acknowledgeSaved(revision);
       feedback.markSaved(op);
       if (!record && pending) {
         setRefreshing(true);
         try {
           await bind(saved, pending.id);
         } catch {
-          setPartial(true);
+          formState.setPartial(true);
           setTab('sensors');
           return;
         } finally {
-          setPending(undefined);
+          formState.setPending(undefined);
           setRefreshing(false);
         }
       }
-      if (!record)
-        await navigate({
-          to: '/admin/measurement-stations/$id',
-          params: { id: saved.id },
-          replace: true,
-        });
+      if (!record && result.status === 'complete') await openSaved(formState, saved);
     } catch (error) {
       setFailed(
         error instanceof MainserverApiError && error.code === 'conflict' ? 'changed' : 'error'
@@ -214,11 +225,30 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
   const pt = usePluginTranslation('measurement-stations');
   const form = useForm(initial, initialTab);
   const access = useAccess(form.record);
+  const writable = access.writable && !form.retryMedia;
   return {
     ...form,
     ...access,
+    writable,
+    canPublish: access.canPublish && !form.retryMedia,
     ...deviceActions(form, access, reload),
-    save: saveAction(form, access),
+    save: saveAction(form, { ...access, writable }),
+    retry: async () => {
+      if (!form.retryMedia || form.saving.current || access.refreshing || !access.writable) return;
+      form.saving.current = true;
+      access.setRefreshing(true);
+      try {
+        await form.retryMedia();
+        form.setFailed('');
+        form.setRetryMedia(undefined);
+        if (!initial && form.record) await openSaved(form, form.record);
+      } catch {
+        form.setFailed('referenceError');
+      } finally {
+        form.saving.current = false;
+        access.setRefreshing(false);
+      }
+    },
     busy: form.feedback.status === 'saving' || access.refreshing,
     pt,
     notice,

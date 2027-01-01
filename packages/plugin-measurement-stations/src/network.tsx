@@ -168,9 +168,12 @@ const mapData = z
     timestamp: z.number().positive().optional(),
   })
   .nullable();
+export function useStationMap(enabled = true) {
+  return useLoad(enabled ? 'map' : undefined, mapData);
+}
 export function MapPage() {
   const pt = useText();
-  const { data, failed } = useLoad('map', mapData);
+  const { data, failed } = useStationMap();
   return (
     <StudioDetailCard title={pt('map')}>
       {failed ? (

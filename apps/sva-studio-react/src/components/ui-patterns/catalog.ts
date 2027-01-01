@@ -1,6 +1,5 @@
 import type { routePaths } from '@sva/routing';
 import type * as SharedUi from '@sva/studio-ui-react';
-
 export const patternsPath: typeof routePaths.ui.uiPatterns = '/ui-patterns';
 
 export const groups = [
@@ -54,7 +53,11 @@ type Pattern = Readonly<{
   related?: readonly string[];
   figma?: string;
 }>;
-
+const mapControls = [
+  'StudioMapStyleControl',
+  'StudioLocationMap',
+  'StudioCoordinateFields',
+] as const;
 export const patterns: readonly Pattern[] = [
   { id: 'tokens', group: 'foundations', family: 'primitive' },
   {
@@ -327,7 +330,7 @@ export const patterns: readonly Pattern[] = [
     family: 'specialized',
     shared: ['StudioMediaImageFocus', 'StudioMediaImageExamples', 'StudioMediaImagePreview'],
   },
-  { id: 'map', group: 'editors', family: 'specialized', shared: ['StudioMapStyleControl'] },
+  { id: 'map', group: 'editors', family: 'specialized', shared: mapControls },
   {
     id: 'ownership',
     group: 'editors',

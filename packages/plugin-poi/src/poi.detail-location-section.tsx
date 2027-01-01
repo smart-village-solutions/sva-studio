@@ -13,6 +13,7 @@ import {
   parseStudioCoordinate,
   StudioField,
   StudioFieldGroup,
+  StudioCoordinateFields,
 } from '@sva/studio-ui-react';
 
 import { PoiDetailSectionCard } from './poi.detail-section-card.js';
@@ -229,25 +230,17 @@ export function PoiDetailLocationSection({
         </Alert>
       ) : null}
 
-      <details open={createMode ? undefined : true}>
-        <summary hidden={!createMode}>{pt('create.coordinates')}</summary>
-        <StudioFieldGroup columns={2}>
-          <StudioField id="poi-latitude" label={pt('fields.latitude')}>
-            <Input
-              id="poi-latitude"
-              value={latitude}
-              onChange={(event) => onLatitudeChange(event.target.value)}
-            />
-          </StudioField>
-          <StudioField id="poi-longitude" label={pt('fields.longitude')}>
-            <Input
-              id="poi-longitude"
-              value={longitude}
-              onChange={(event) => onLongitudeChange(event.target.value)}
-            />
-          </StudioField>
-        </StudioFieldGroup>
-      </details>
+      <StudioCoordinateFields
+        idPrefix="poi"
+        createMode={createMode}
+        summary={pt('create.coordinates')}
+        latitudeLabel={pt('fields.latitude')}
+        longitudeLabel={pt('fields.longitude')}
+        latitude={latitude}
+        longitude={longitude}
+        onLatitudeChange={onLatitudeChange}
+        onLongitudeChange={onLongitudeChange}
+      />
     </PoiDetailSectionCard>
   );
 }

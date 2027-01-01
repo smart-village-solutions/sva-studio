@@ -446,7 +446,7 @@ Die App übergibt zum Beispiel `offset` als `skip`. Einstellungen wie `initialFi
 
 ### 9.2 Bestandsprüfung vom 1. Januar 2027
 
-**Kein aktueller Produktionsnachweis.** Der Quantum-Proxy lieferte beim lesenden Zugriff auf die SaaS-Datenbank wiederholt HTTP 502. Der Abgleich basiert auf dem lokalen Export vom **15. November 2026** und dem [Strukturkatalog](../reports/2026-11-15-static-json-strukturkatalog.md). Der Export enthält 866 JSON-Datensätze. Bei allen 866 stimmten Datensatz-ID, Dokumentname und Inhaltsgröße mit dem Katalog überein. Die zehn separat katalogisierten Vorlagen waren nicht Bestandteil dieses Exports.
+**Kein aktueller Produktionsnachweis.** Der Quantum-Proxy lieferte beim lesenden Zugriff auf die SaaS-Datenbank wiederholt HTTP 502. Der Abgleich basiert auf dem lokalen Export vom **15. November 2026** und dem [Strukturkatalog im Repository](https://github.com/smart-village-solutions/sva-studio/blob/main/docs/reports/2026-11-15-static-json-strukturkatalog.md). Der Export enthält 866 JSON-Datensätze. Bei allen 866 stimmten Datensatz-ID, Dokumentname und Inhaltsgröße mit dem Katalog überein. Die zehn separat katalogisierten Vorlagen waren nicht Bestandteil dieses Exports.
 
 - Von 46 Tableisten hatten 23 vier Tabs, 22 fünf Tabs und eine drei Tabs. 14 kombinierten Standardnamen und Objekte. Ein Eintrag verwendete `Screen` statt `screen`. Solche Unterschiede müssen sichtbar bleiben.
 - Vier Drawer-Dokumente waren Objekte mit eigenen Schlüsseln. 247 Dokumente enthielten auf oberster Ebene Arrays mit mindestens einem `routeName`, 232 hatten solche Einträge unter `children`. Sieben Dokumente enthielten `forAbove` oder `forBelow`. Diese Strukturmerkmale allein entscheiden noch keine Modulzuständigkeit.

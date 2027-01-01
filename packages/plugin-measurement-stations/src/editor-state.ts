@@ -38,6 +38,7 @@ function useForm(initial: Station | undefined, initialTab: string) {
   const [form, setForm] = React.useState(() => draft(initial));
   const [tab, setTab] = React.useState(initialTab);
   const [pending, setPending] = React.useState<{ id: string; label: string }>();
+  const [retryMedia, setRetryMedia] = React.useState<() => Promise<void>>();
   const [partial, setPartial] = React.useState(false);
   const [failed, setFailed] = React.useState('');
   const mutationKey = React.useRef(crypto.randomUUID());
@@ -67,6 +68,8 @@ function useForm(initial: Station | undefined, initialTab: string) {
     setTab,
     pending,
     setPending,
+    retryMedia,
+    setRetryMedia,
     partial,
     setPartial,
     failed,
@@ -176,7 +179,10 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     const op = feedback.beginSaving();
     setFailed('');
     try {
-      const saved = await saveStation(form, mutationKey.current, record);
+      const result = await saveStation(form, mutationKey.current, record);
+      const { saved } = result;
+      if (result.status === 'reference_failed')
+        formState.setRetryMedia(() => result.retryReferenceSync);
       setRecord(saved);
       setForm(draft(saved));
       guard.acknowledgeSaved(revision);
@@ -194,7 +200,7 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
           setRefreshing(false);
         }
       }
-      if (!record)
+      if (!record && result.status === 'complete')
         await navigate({
           to: '/admin/measurement-stations/$id',
           params: { id: saved.id },
@@ -218,8 +224,29 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
   return {
     ...form,
     ...access,
+    writable: access.writable && !form.retryMedia,
+    canPublish: access.canPublish && !form.retryMedia,
     ...deviceActions(form, access, reload),
     save: saveAction(form, access),
+    retry: async () => {
+      if (!form.retryMedia || access.refreshing || !access.writable) return;
+      access.setRefreshing(true);
+      try {
+        await form.retryMedia();
+        form.setFailed('');
+        form.setRetryMedia(undefined);
+        if (!initial && form.record)
+          await form.navigate({
+            to: '/admin/measurement-stations/$id',
+            params: { id: form.record.id },
+            replace: true,
+          });
+      } catch {
+        form.setFailed('referenceError');
+      } finally {
+        access.setRefreshing(false);
+      }
+    },
     busy: form.feedback.status === 'saving' || access.refreshing,
     pt,
     notice,

@@ -1,4 +1,8 @@
-import { requestMainserverJson, notifyStudioTableDataChanged } from '@sva/plugin-sdk';
+import {
+  saveContentWithHostMediaReferences,
+  requestMainserverJson,
+  notifyStudioTableDataChanged,
+} from '@sva/plugin-sdk';
 import { z } from 'zod';
 import { contentType } from './descriptor.js';
 
@@ -73,6 +77,24 @@ export async function loadStation(id: string, signal: AbortSignal) {
 }
 export async function saveStation(input: typeof empty, key: string, record?: Station) {
   const data = parseDraft(input);
+  const saveContent = () => persist(data, key, record);
+  const photo = data.payload.photo;
+  if (
+    photo === record?.payload.photo ||
+    (!photo?.includes('.') && !record?.payload.photo?.includes('.'))
+  )
+    return { status: 'complete' as const, saved: await saveContent() };
+  return saveContentWithHostMediaReferences<Station>({
+    fetch,
+    saveContent,
+    targetType: contentType,
+    getTargetId: (saved) => saved.id,
+    references: photo?.includes('.')
+      ? [{ assetId: photo.split('.')[0], role: 'image', sortOrder: 0 }]
+      : [],
+  });
+}
+async function persist(data: ReturnType<typeof parseDraft>, key: string, record?: Station) {
   const headers = new Headers({
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',

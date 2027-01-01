@@ -17,6 +17,8 @@ function EditorStatus({
   dirty,
   apply,
   notice,
+  retryMedia,
+  retry,
   partial,
   failed,
 }: EditorState) {
@@ -34,6 +36,14 @@ function EditorStatus({
         </div>
       ) : (
         notice && <p role={notice === 'checkFailed' ? 'alert' : 'status'}>{pt(notice)}</p>
+      )}
+      {retryMedia && (
+        <div role="alert">
+          {pt('referencePending')}{' '}
+          <Button type="button" disabled={busy} onClick={() => void retry()}>
+            {pt('retryPhoto')}
+          </Button>
+        </div>
       )}
       {partial && <p role="alert">{pt('partial')}</p>}
       {failed && <p role="alert">{pt(failed)}</p>}

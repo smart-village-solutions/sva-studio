@@ -440,6 +440,10 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   change('usage', 'AG');
   change('vegetation', 'Salat');
   change('guidance', 'Demo');
+  const sync = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(new Response('{"data":{}}'));
   const selectImage = async () => {
     click('messages.mediaPickerTitle');
     fireEvent.click(await screen.findByRole('button', { name: 'actions.selectImage' }));
@@ -467,6 +471,16 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   await waitFor(() =>
     expect(mocks.request.mock.calls.some(([r]) => r.init.method === 'PATCH')).toBe(true)
   );
+  await screen.findByText('referencePending');
+  expect(JSON.parse(String(sync.mock.calls[0][1]?.body))).toMatchObject({
+    targetType: station.contentType,
+    targetId: station.id,
+    references: [{ assetId: mocks.image.id, role: 'image' }],
+  });
+  click('retryPhoto');
+  await waitFor(() => expect(screen.queryByText('referencePending')).toBeNull());
+  expect(sync).toHaveBeenCalledTimes(2);
+  expect(mocks.request.mock.calls.filter(([r]) => r.init.method === 'PATCH')).toHaveLength(1);
   const patch = mocks.request.mock.calls.find(([r]) => r.init.method === 'PATCH')?.[0];
   expect(JSON.parse(patch.init.body).payload).toMatchObject({
     latitude: 52.3,

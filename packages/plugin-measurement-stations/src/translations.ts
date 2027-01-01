@@ -2,6 +2,9 @@ import { deEditorial, enEditorial, deMedia, enMedia } from './editorial-translat
 const de = {
   ...deMedia,
   ...deEditorial,
+  referencePending: 'Messstelle gespeichert. Der Bildverweis in der Mediathek fehlt noch.',
+  retryPhoto: 'Bildverweis erneut speichern',
+  referenceError: 'Die Mediathek konnte den Bildverweis nicht speichern.',
   devices: 'Geräte abrufen',
   choose: 'Gerät auswählen',
   assign: 'Gerät zuordnen',
@@ -119,6 +122,9 @@ const de = {
 const en: typeof de = {
   ...enMedia,
   ...enEditorial,
+  referencePending: 'Station saved. The media library reference is pending.',
+  retryPhoto: 'Retry image reference',
+  referenceError: 'The media library could not save the image reference.',
   devices: 'Load devices',
   choose: 'Select device',
   assign: 'Assign device',

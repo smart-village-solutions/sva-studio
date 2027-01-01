@@ -2,7 +2,7 @@
 
 ### Requirement: Eigenständige Navigation unter Seiten & Navigation
 
-Das aktive Navigationsplugin MUST unter „Anwendungen → App → Seiten & Navigation“ ab 1a den Reiter „Hauptnavigation“ und ab 1b den Reiter „Navigationsseiten“ bereitstellen. Der Host MUST dessen Rechte auch bei direkten Aufrufen prüfen. Das Startseitenplugin MUST unabhängig davon bleiben.
+Das aktive Navigationsplugin MUST unter „Anwendungen → App → Seiten & Navigation“ ab Abschnitt 0 den Reiter „Navigationsseiten“ lesend bereitstellen. Ab 1a MUST der Reiter „Hauptnavigation“ und ab 1b die Bearbeitung der Navigationsseiten verfügbar sein. Der Host MUST dessen Rechte auch bei direkten Aufrufen prüfen. Das Startseitenplugin MUST unabhängig davon bleiben.
 
 #### Scenario: Navigation deaktiviert
 
@@ -15,6 +15,37 @@ Das aktive Navigationsplugin MUST unter „Anwendungen → App → Seiten & Navi
 - **GIVEN** ein Nutzer hat das Leserecht des Navigation-Plugins, aber nicht das Schreibrecht
 - **WHEN** er die Seite öffnet
 - **THEN** sind alle Felder ausgegraut und es gibt kein Speichern
+
+### Requirement: Vorhandene Seiten und Verwendungen automatisch erkennen
+
+Studio MUST die erkennbaren Seiten und Verweise je Mandant und Vorschauversion aus den autorisierten Mainserver-Dokumenten ableiten. Es MUST bestätigte Ziele, App-Vorgaben, inaktive Einstiege und ungeklärte Fundstellen unterscheiden. Die Übersicht MUST ohne manuellen Import, vorab gepflegte Verweise oder gespeicherte Baumstruktur funktionieren. Eine abgeleitete Verknüpfung MUST NOT ein Bearbeitungsrecht begründen.
+
+#### Scenario: Zwei Wege und ein Rückverweis
+
+- **GIVEN** der [Prüfbestand](../../design.md#prüfbestand-für-die-entwicklung) für 5.0.0
+- **WHEN** die Redaktion die Übersicht erstmals öffnet
+- **THEN** führen die Liste „Rathaus“ und das Informationsmenü zur selben wirksamen Seite „Formulare“
+- **AND** der Rückverweis beendet nur den aktuellen Zweig und der fehlende Eintrag „Archiv“ bleibt als Fundstelle sichtbar
+- **AND** es erfolgt kein Schreibzugriff
+
+#### Scenario: Abweichende Version oder anderer Mandant
+
+- **GIVEN** im Prüfbestand existiert „Rathaus“ erst ab 5.0.0 und „Archiv“ ausschließlich in einer anderen Instanz
+- **WHEN** die Redaktion die Vorschau auf 4.5.0 umstellt
+- **THEN** unterscheidet Studio fehlende passende Version von fehlendem Zieldokument und liefert keine fremden Daten
+- **AND** der Weg aus dem Informationsmenü zur Seite „Formulare“ bleibt erhalten
+
+#### Scenario: Rückfall nur bei vollständig fehlendem Namen
+
+- **GIVEN** es gibt eine unversionierte Variante von `homeAbout`
+- **WHEN** bei Vorschau 5.0.0 erstmals ein `about` ab 6.0.0 hinzukommt
+- **THEN** zeigt Studio für die Anfrage `about` keine wirksame Variante mehr und erhält die unabhängige Quelle `homeAbout`
+
+#### Scenario: Unvollständige oder mehrdeutige Daten
+
+- **WHEN** ein Ziel mehrere gleichwertige Varianten, nicht lesbaren Inhalt oder eine unerwartete Struktur hat
+- **THEN** bleibt der betreffende Verweis ungeklärt und andere lesbare Zweige bleiben nutzbar
+- **AND** weder ein fehlender Einstieg noch eine ungeklärte Zuordnung berechtigt zur Bereinigung
 
 ### Requirement: Varianten und begrenzte Projektion
 
@@ -160,7 +191,7 @@ Die Auswahl MUST die wirksame Bibliotheksreihenfolge, app-eigene Symbole und die
 
 ### Requirement: Fehlende Tableiste
 
-Fehlt `tabNavigation` und nutzt die App die Tableiste, MUST der Bereich „Tabbar“ den Hinweis zur fehlenden Datei aus `add-app-configuration-module-contract` zeigen und darunter die fünf Standard-Tabs, die die App dann zeigt. Das Studio MUST NOT die Datei anlegen.
+Fehlt `tabNavigation` und nutzt die App die Tableiste, MUST der Bereich „Tabbar“ den Hinweis zur fehlenden Datei aus `add-app-configuration-module-contract` zeigen und darunter die fünf Standard-Tabs, die die App dann zeigt. Das Studio MUST NOT die Datei beim Lesen oder Bearbeiten anderer Felder anlegen. Eine ausdrückliche Neuanlage ab 1d MUST die Prüfungen für neue Tabstrukturen und Varianten durchlaufen.
 
 #### Scenario: Keine Datei tabNavigation
 
@@ -217,7 +248,7 @@ Der Drawer MUST die Schlüsselfolge von `navigation` und direkt eingebettete Par
 
 ### Requirement: Geprüfte Anlage und Löschung von Seitenvarianten
 
-Anlage und Löschung MUST bis 1d gesperrt bleiben und danach das bestehende Variantenrecht erfordern. Für eine neue Seite MUST der Host den exakten Namen, die Version und die neue ID unabhängig bestätigen. Vor dem Löschen MUST er die gewählte Variante, Verwendungen und mögliche Rückfälle erneut prüfen. Bekannte Verweise MUST zuvor separat entfernt oder umgehängt werden. Eine ungeklärte Prüfung MUST die Löschung verhindern.
+Anlage und Löschung MUST bis 1d gesperrt bleiben und danach das bestehende Variantenrecht erfordern. Für eine neue Seite MUST der Host den exakten Namen, die Version und die neue ID unabhängig bestätigen. Vor dem Löschen MUST er die gewählte Variante, Verwendungen und mögliche Rückfälle erneut prüfen. Bekannte Verweise MUST zuvor separat entfernt oder umgehängt werden. Eine ungeklärte Prüfung oder ein ungesicherter Zwischenzugriff MUST die Löschung auch über den allgemeinen Studio-Variantenweg verhindern.
 
 #### Scenario: Name nach Anlage unbestätigt
 
@@ -230,6 +261,11 @@ Anlage und Löschung MUST bis 1d gesperrt bleiben und danach das bestehende Vari
 - **WHEN** die Redaktion die Zielvariante löschen will
 - **THEN** verhindert der Host die Löschung und lässt den anderen Verweis unverändert
 
+#### Scenario: Konkurrierende Änderung während der Löschung
+
+- **WHEN** nach der Verwendungsprüfung ein weiterer Link entsteht oder sich die Zielrevision ändert
+- **THEN** wird die ungeprüfte Variante nicht gelöscht und die Prüfung muss wiederholt werden
+
 ### Requirement: Zentrale Pflege vor dezentraler Veröffentlichung
 
 Jeder Abschnitt der zentralen Pflege MUST die direkte Auswirkung auf öffentliche Varianten erklären und jede geänderte Quelle über den gemeinsamen Host separat bestätigen. Private Entwürfe, Einzelveröffentlichung und Delegation MUST bis zum Nachweis stabiler Identitäten, privater Speicherung und serverseitiger Organisationsrechte gesperrt bleiben.
@@ -238,6 +274,28 @@ Jeder Abschnitt der zentralen Pflege MUST die direkte Auswirkung auf öffentlich
 
 - **WHEN** die Redaktion ausschließlich `about` bearbeitet
 - **THEN** wird nur diese Quelle geschrieben und unabhängig zurückgelesen
+
+### Requirement: Delegierte Einträge in Abschnitt 2
+
+Studio MUST pro delegierter Seite die Zuständigkeit aus der bestätigten Zuordnung und den aktuellen Organisationsrechten prüfen. Bei unklarer Identität, ungeklärtem Wechsel oder fehlender Berechtigung MUST der Host die betroffene Änderung verweigern. Entwürfe MUST außerhalb öffentlicher App-Dokumente bleiben. Die Veröffentlichung MUST auf den ausgewählten Eintrag der bestätigten Variante begrenzt und unabhängig überprüft werden. Die [Produktentscheidungen aus 2.1](../../tasks.md#2-dezentrale-pflege) sind vor der Aktivierung festzuhalten.
+
+#### Scenario: Gemeinsame Seite mit zwei Entwürfen
+
+- **GIVEN** zwei Gemeinden verlinken dieselbe Seite und die zuständige Gemeinde bearbeitet zwei Einträge
+- **WHEN** sie nur den ersten veröffentlicht
+- **THEN** erscheint an beiden Einstiegen nur dessen Änderung und die bisherige öffentliche Fassung des zweiten bleibt erhalten
+- **AND** die andere Gemeinde sieht in JSON und Vergleich keinen Entwurf und darf die Seite nicht bearbeiten
+
+#### Scenario: Zuständigkeit oder Herkunft hat sich geändert
+
+- **WHEN** nach Öffnen des Editors die Zuständigkeit entzogen oder die Zuordnung eines Eintrags durch eine externe Umsortierung unklar wird
+- **THEN** verhindert der Host die Veröffentlichung auch bei direktem Aufruf und bewahrt die private Änderung für Berechtigte
+
+#### Scenario: Unterbrechung nach dem Schreiben
+
+- **GIVEN** der Mainserver hat die Veröffentlichung übernommen und die Bestätigung in Studio steht aus
+- **WHEN** der Vorgang nach einem Neustart erneut geöffnet wird
+- **THEN** gleicht Studio zuerst den tatsächlichen Stand ab und fügt den Eintrag nicht erneut ein
 
 ### Requirement: Wirkung je App-Version
 

@@ -1,8 +1,55 @@
-# Technischer Entwurf: Navigation (Tableiste und Menü)
+# Technischer Entwurf für Navigation und Seiten
+
+## 0. Vorhandene JSONs und ihre Verweise lesen
+
+Die [Bestandsprüfung](../../../docs/reference/app-seiten-und-navigation.md#92-bestandsprüfung-vom-1-januar-2027) belegt mehrstufige und gemeinsam verwendete Ziele. Die folgende Ableitung benötigt weder eine Einrichtungsmaske noch einen Import. Sie dient der Übersicht, der Zielauswahl und später der Verwendungsprüfung vor dem Speichern.
+
+### Datenweg im Studio
+
+1. **Zugang prüfen.** In `apps/sva-studio-react/src/lib/app-configuration-sync.server.ts` den vorhandenen Sitzungs-, Instanz- und Mainserver-Kontext sowie `app-configuration-access.ts` nutzen. Erst den berechtigten Beitrag bestimmen. Nur sein Serverpfad darf die nötigen Quellen im Mandanten lesen. Keine vom Browser gelieferte Instanz, Dokument-ID oder Rechteangabe als Beleg verwenden.
+2. **Bestand laden.** Im bestehenden Service `packages/sva-mainserver/src/server/service-internals/service-app-configuration.ts` die [autorisierte Abfrage](../../../docs/reference/static-jsons-mainserver-app.md#bestand-für-seiten-und-navigation) nur beim Bedarf des Editors ausführen. Den Rohtext serverseitig halten. Keine Abfrage je Link, kein dauerhafter Index und kein zusätzlicher Abruf für andere Modulübersichten.
+3. **Varianten bestimmen.** Nach Mandant und Dokumentname gruppieren. Wie in `app-version-ranges.ts` ohne Beachtung der Großschreibung suchen und den gespeicherten Namen unverändert behalten. Pro Name die für die Vorschau wirksame ID, Revision und Gültigkeit ermitteln. Höchste passende Version nach Mainserver-Regel, sonst unversioniert. Gleichwertige Gewinner wie `5.0` und `5.0.0`, ungültige Versionen oder Abweichungen zur Serverauswahl als ungeklärt behandeln. Keine Ersatzwahl nach ID. Die Sonderregel für `about` vor der Versionswahl anwenden.
+4. **Struktur prüfen.** `server/app-configuration-json.ts` für Rohtext und Pfade nutzen. Syntaxfehler, doppelte Schlüssel und nicht verlustfreie Werte vor einer Konvertierung erkennen. Bekannte Quellformen einschließlich noch nicht erreichbarer Dokumente einmal untersuchen. Ohne bestätigten Verbraucher ist ein Array mit `routeName` nur ein Kandidat. Eine leere, explizit verlinkte Liste ist von einer fehlenden Liste zu unterscheiden.
+5. **Verwendungen ableiten.** Pro Vorkommen Quelle mit Revision, Pfad einschließlich Index oder Originalschlüssel, Zielart, angeforderten Namen, wirksames Ziel oder Fehlergrund festhalten. App-Vorgaben erhalten den Verbraucher als Herkunft, keinen schreibbaren Pfad. Eingehende Verweise aus denselben Treffern gruppieren. Zwei Zeilen zum selben Ziel sind zwei Verwendungen. Ein über mehrere Pfade erreichbarer Quelleneintrag bleibt eine Verwendung.
+6. **Anzeigen.** Nur erlaubte Felder, Pfade, Zähler und Hinweise ausgeben. Vom aktiven Einstieg aus aufklappen, je Pfad bei wiederholter Dokument-ID stoppen. Übrige erkannte Seiten einschließlich isolierter Zyklen separat auffindbar machen. Zwischen inaktiven, unerreichbaren und ungeklärten Verweisen unterscheiden. Bei fehlenden Rechten keine fremden Fundstellen oder Rückschlüsse über Summen liefern. Beim Wechsel von Mandant, Berechtigung oder Vorschau neu auflösen und verspätete Antworten des alten Kontexts verwerfen.
+
+**Zuordnung und Rechte.** Feste Quellen über das bestehende Feldregister zuordnen. Bei frei benannten Dateien die belegte Verwendung, die passende Struktur und das Fehlen konkurrierender Modul- oder Schutzregeln gemeinsam prüfen. Dabei den bestätigten Bestand zugrunde legen. Neu eingegebene Links dürfen niemals die Freigabe des Ziels bewirken. Unklare oder isolierte Kandidaten bleiben für berechtigte Bestandsverwalter als Befund sichtbar. Erst eine bestätigte Zuordnung erlaubt den fachlichen Editor. Dafür die vorhandenen Zuständigkeiten präzisieren, keine zweite Liste aller Verknüpfungen pflegen.
+
+### Welche Verweise die App auswertet
+
+Der Verbraucher bestimmt den Pfad. Die Tabelle gilt für den geprüften Build `3bfea584`. Für frühere Builds nur die dort belegten Regeln anwenden.
+
+| Einstieg oder Form | Was auszuwerten ist | Grenze |
+| --- | --- | --- |
+| `globalSettings.navigation` | `drawer` aktiviert `navigation` mit Start über `AppStack` und `Home`. Sonst `tabNavigation`. | Inaktive Konfigurationen separat erhalten und für andere Versionsbereiche prüfen. |
+| `tabNavigation.tabConfigs[]` | Standardnamen exakt abgleichen. `Home` führt zur Startseite, `Service` zu `homeService`, `About` zu `about`. `Index` und `Events` sind Bildschirmziele. | Fehlendes Dokument nutzt die App-Vorgabe. Leere oder fehlerhafte Konfiguration gesondert prüfen. Unbekannte Standardnamen fallen weg. |
+| Individueller Tab | `screen` und `params`, bei `Service` das Objekt `tilesScreenParams` mit `staticJsonName`. Nur ohne wirksames Objekt verwendet der Stack seine Service-Vorgabe. | `Screen` ist kein Alias. Eine eigene `stackConfig` verwendet den eigenen Stack. Ohne belegte Auswertung bleibt der Einstieg ungeklärt. |
+| `navigation.<Schlüssel>` | `screen` und Parameter direkt am Eintrag, etwa `staticJsonName` oder `name`. `rootRouteName` stammt aus dem Schlüssel. | App-Vorgaben und angehängte Einstellungen separat anzeigen. Die Schlüsselreihenfolge ist relevant. |
+| Startseite | [Abschnittstypen, Quellen und Sichtbarkeit](../add-app-home-configuration/design.md#abbildung-des-standardaufbaus) auswerten, einschließlich `publicJsonFile` und Drawer-Bedingung. | Ein ausgeblendeter Abschnitt bleibt konfiguriert. Seine Quelle ist kein Beleg für einen aktiven Einstieg. |
+| `About` und Informationslisten | `about` als Array lesen. Nur wenn im Mandanten überhaupt kein `about` existiert, greift der Mainserver auf `homeAbout` zurück. | `homeAbout` als Startseitenquelle bleibt unabhängig. Der angehängte Eintrag „App-Einstellungen“ ist kein Datenbankeintrag. |
+| Kachel, Listenzeile oder Button mit `routeName` | `TilesScreen` → `params.staticJsonName` → Array. `NestedInfo` → `params.name` → Objekt mit `children[]`. Bei beiden die Einträge in Quellreihenfolge weiterverfolgen. | `NestedInfo.content` referenziert HTML. Für `ServiceTiles` die optionale Quelle `<Name>Content` gesondert zuordnen. Beides sind keine Unterseiten. |
+| Andere Ziele und verschachtelte Aktionen | `targetTabIndex` nur für Verbraucher mit Stackwechsel als Positionsverweis werten. `query`, `subQuery`, Filter, URLs, HTML- und Modulziele mit ihrem Quellpfad erhalten. | Nur bestätigte Pfade verfolgen. Keine Suche nach beliebigen gleichlautenden Strings. Unbekannte mögliche Abhängigkeiten gesondert ausweisen. |
+
+### Prüfbestand für die Entwicklung
+
+Synthetische Daten für einen Mandanten. Jede Zeile als eigene `staticContents`-Antwortzeile mit unterschiedlicher ID, Revision und `content` als JSON-Text bereitstellen. Alle Varianten außer `rathaus` sind unversioniert. Der Test zählt nur die expliziten `TilesScreen`- und `NestedInfo`-Verweise. Standardabschnitte und implizite Einstiege werden separat geprüft.
+
+| Name | Inhalt |
+| --- | --- |
+| `globalSettings` | `{"navigation":"tab"}` |
+| `tabNavigation` | `{"tabConfigs":["Home","Service","Events","About"]}` |
+| `homeService` | `[{"title":"Rathaus","routeName":"NestedInfo","params":{"name":"rathaus"}}]` |
+| `rathaus` ab 5.0.0 | `{"title":"Rathaus","children":[{"title":"Formulare","routeName":"TilesScreen","params":{"staticJsonName":"formulare"}}]}` |
+| `about` | `[{"title":"Anträge","routeName":"TilesScreen","params":{"staticJsonName":"formulare"}}]` |
+| `formulare` | `[{"title":"Zurück","routeName":"NestedInfo","params":{"name":"rathaus"}},{"title":"Archiv","routeName":"NestedInfo","params":{"name":"archiv"}}]` |
+
+- **5.0.0.** Vier aufgelöste Verweise. `formulare` hat zwei Eingänge aus `rathaus.children[0]` und `about[0]`. Beide öffnen dieselbe ID. Der Rückverweis beendet nur den betroffenen Zweig. `formulare[1].params.name` meldet das fehlende Ziel.
+- **4.5.0.** Ein aufgelöster Verweis von `about` nach `formulare`, zweimal keine passende Variante von `rathaus` und einmal kein `archiv`. Der Ausgang aus `rathaus` zählt nicht mit.
+- **Abwandlungen.** `archiv` nur in einem zweiten Mandanten anlegen. Das Ergebnis im ersten bleibt gleich. Dann im ersten Mandanten `about` durch `homeAbout` ersetzen und den Rückfall nachweisen. Ein zusätzliches `about` erst ab 6.0.0 verhindert den Rückfall auch in 5.0.0. Den fehlerhaften Verweis im Editor korrigieren, speichern und die neu eingelesenen Verwendungen ab 1b prüfen.
 
 ## Belegter Bestand
 
-Quellenprüfung: App `smart-village-app-app` `master` (`4adebd72`); Mindestversionen über die Tags. Bestand laut Strukturkatalog vom 15.11.2026 (`docs/reports/2026-11-15-static-json-strukturkatalog.md` Z. 69–74; 45 Kommunen): `tabNavigation` bei 35 Kommunen, `about` bei 25, `homeAbout` bei 23.
+Die folgenden Feldbelege stammen aus `smart-village-app-app` (`4adebd72`). Die Auswertung oben ergänzt sie um den Stand `3bfea584`. Die Mindestversionen stammen aus den App-Tags. Bestand laut Strukturkatalog vom 15.11.2026 (`docs/reports/2026-11-15-static-json-strukturkatalog.md` Z. 69–74; 45 Kommunen): `tabNavigation` bei 35 Kommunen, `about` bei 25, `homeAbout` bei 23.
 
 Grundbefund: `globalSettings.navigation` entscheidet, welche Navigation die App baut (`src/index.js` Z. 66 → `Navigator.tsx` Z. 62). `"drawer"` → Seitenmenü aus der Datei `navigation`; jeder andere Wert oder fehlend (`'tab'`, `SettingsProvider.js` Z. 8) → Tableiste aus der Datei `tabNavigation`. Im Tab-Modus ist das Menü der Standard-Tab „Menü“ mit der Liste aus der Datei `about`. Vor App 4.1.0 sind die Tabs fest in der App, und der Tab „Menü“ liest die Datei `homeAbout` (Tag `v4.0.0`).
 
@@ -12,7 +59,7 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 
 | Pfad | Verbraucher | Wirkung | Ohne Angabe | Einstufung |
 | --- | --- | --- | --- | --- |
-| Datei fehlt | `MainTabNavigator.tsx` Z. 37 | fünf Standard-Tabs Start, Service, POI, Events, Menü | – | Hinweis mit Vorschau (Entscheidung 6) |
+| Datei fehlt | `MainTabNavigator.tsx` Z. 37 | fünf Standard-Tabs Start, Service, POI, Events, Menü | – | Hinweis mit Vorschau |
 | `tabConfigs` (Reihenfolge) | `MainTabNavigator.tsx` Z. 45–73 | Reihenfolge der Tabs | – | ab 1d nach Verwendungsprüfung |
 | `tabConfigs[*]` als Zeichenkette | `MainTabNavigator.tsx` Z. 47–55, 73 | Standard-Tab `Home`/`Service`/`Index`/`Events`/`About`, Beschriftung und Icon aus der App (`texts.js` Z. 1859–1867); unbekannte Namen fallen still weg | – | nur anzeigen |
 | `tabConfigs[*].label` | `tabConfig.tsx` Z. 204 | Beschriftung unter dem Icon | – | editierbar (Pflicht) |
@@ -54,6 +101,8 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 | `navigationMenu[].title` | `about` | `[*].title` | Text | 4.1.0 |
 | `navigationMenu[].accessibilityLabel` | `about` | `[*].accessibilityLabel` | Text | 5.0.0 |
 
+**Ergänzung für die Bearbeitung.** Bei `navigation` den Objektschlüssel als Ursprung verwenden und die vollständigen Einträge umordnen. Bei `about`, `homeAbout` und Kachel-Arrays ist der Ursprung die Zeile der geladenen Revision, bei `NestedInfo` die Zeile unter `children`. Titel, Grafik und Ziel am jeweiligen Eintrag abgleichen. Zusatzfelder und `<Name>Content` bleiben an ihrer Quelle. Bei unklarer Zuordnung oder zwischenzeitlicher Änderung der Liste neu laden. Den sichtbaren Aufbau vor und nach dem Speichern prüfen, etwa bei numerischen Objektschlüsseln, die JavaScript unabhängig von der Textreihenfolge sortiert.
+
 Der Host ergänzt die bisherigen Einzelfelder um den Modus `globalSettings.navigation` und die bestätigten Bereiche für Drawer, Informationslisten, Kachel- und Listenseiten. Die Konfiguration der Bibliotheken verbleibt beim Designplugin. Der Host liefert die für den jeweiligen Build verfügbaren Symbole und ihre wirksame Reihenfolge. Er legt keine fremden Inhalte des Leitdokuments offen.
 
 ## Befunde
@@ -68,64 +117,45 @@ Der Host ergänzt die bisherigen Einzelfelder um den Modus `globalSettings.navig
 Maßgeblich sind [die Szenarien](specs/app-navigation-configuration/spec.md) und die [Verwendungsprüfung im Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#63-verwendungen-vor-strukturänderungen-prüfen).
 
 - **1a.** Für eine gemeinsame Vorschauversion jede Quelle unabhängig auflösen und einzeln speichern. Vor dem Speichern den Wirkungsbereich mit den für ihn geltenden Navigationsarten abgleichen. Auch eine im Vorschaukontext inaktive Tableiste kann für ältere Apps aktiv sein. Die Übernahme bestätigt dann ausdrücklich diese öffentliche Wirkung.
-- **1b.** Den Baum aus den wirksamen Dokumenten ableiten. Gemeinsame Ziele anhand der Dokument-ID im Mandanten öffnen. Rückverweise nur im aktuellen Pfad abbrechen. Die Vorschau zeigt nachgewiesene Darstellungen und kennzeichnet Lücken. Die Prüfung am Gerät bleibt erforderlich.
+- **1b.** Den in Abschnitt 0 abgeleiteten Baum für die Bearbeitung verwenden. Gemeinsame Ziele anhand der Dokument-ID im Mandanten öffnen. Rückverweise nur im aktuellen Pfad abbrechen. Die Vorschau zeigt nachgewiesene Darstellungen und kennzeichnet Lücken. Die Prüfung am Gerät bleibt erforderlich.
 - **1d.** Ein Auswahlfeld steuert Tableiste oder Seitenmenü. Die Zielkonfiguration muss vor dem Moduswechsel bestätigt sein. Anschließend je betroffenem Versionsbereich Einstiege, Indexziele und wirksame Tabs einschließlich Positionsansagen prüfen. Bei unklarer Wirkung bleibt die jeweilige Strukturänderung gesperrt. Erst nach Anzeige der Folgen und Bestätigung den Modus separat schreiben. Ein unbestätigter Ausgang erfordert erneutes Lesen.
 - **Seiten in 1d.** Für neue JSON-Dokumente den exakten Namen über den geprüften Mainserver-Vertrag sichern und die Identität unabhängig zurücklesen. Eine gewählte Variante erst nach gesonderter Entfernung aller Verweise und Prüfung der Rückfälle löschen. Das bestehende Variantenrecht bleibt erforderlich.
 
 Die vorhandene Listenprüfung auf ungültige oder doppelte Ursprünge und Revisionskonflikte bleibt bestehen. Für neue Einträge ist ein fehlender Ursprung nur bei erlaubter Neuanlage zulässig. Keine dauerhafte Identität aus der Listenposition ableiten. Vor der späteren Delegation stabile Identitäten und private Entwürfe nachweisen.
 
-## Frühere Entscheidungen zum Vergleich
+## Bearbeitungsgrenzen für bestehende Tabs und Menüs
 
-Die folgenden Festlegungen vom Dezember dokumentieren die Ausgangslage einschließlich der damaligen Einschränkungen und Sonderfälle. Für den aktuellen Lieferumfang gelten die oben verlinkten Anforderungen. Sie ersetzen insbesondere die frühere Bindung an das Leitdokument, das gemeinsame Speichern, die Schreibverbote für Modus, Reihenfolge und Ziele sowie die Beschränkung auf zwei Iconbibliotheken.
+- Standard-Tabs behalten den Namen und beziehen Text und Grafik aus der App. Eigene Tabs benötigen `label`. Ohne `accessibilityLabel` gilt die Beschriftung. Die tatsächliche Positionsansage einschließlich Standard-Tabs am Gerät prüfen.
+- Der vorhandene `IconPicker` berücksichtigt die [wirksamen Bibliotheken und App-Symbole](../../../docs/reference/app-seiten-und-navigation.md#93-iconbibliotheken-und-bildkacheln). `activeIconName` lässt sich entfernen, wenn das reguläre Icon als Rückfall belegt ist. Vorhandene Bild-, SVG- und `iconSet`-Varianten nicht durch einen Formularstandard verdrängen.
+- In `about` sind neue und geänderte Titel eindeutig. Vorhandene Duplikate sperren unabhängige Änderungen nicht. Der Menüeintrag behält beim Verschieben alle Parameter. Eine zwischenzeitliche Listenänderung hat Vorrang vor lokalen Validierungsfehlern.
+- `DrawerNavigator.tsx` ergänzt bestehende Routen über `currentRoutes`. `DrawerNavigatorItems.js` liest die Schlüssel mit `Object.keys`. Deshalb Reihenfolge und Entfernen sowohl bei laufender App nach Abruf als auch nach Neustart prüfen. Eine erst nach Neustart sichtbare Änderung in der Oberfläche entsprechend ankündigen.
 
-1. **Eigenes Plugin** (#2183 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 131). Lesen mit dem Leserecht des Plugins, Speichern mit dem Schreibrecht. Seite „Navigation“ unter „App“ (#2183 Menüfolge).
-2. **Versionswähler** (Philipp, 03.12.2026) mit `globalSettings` als Leitdokument und `tabNavigation` und `about` als Folgedokumenten. Der Server liefert die Versionsbereiche von `globalSettings` ohne IDs und Inhalt (Vertrag Entscheidung 11).
-3. **Navigationsart nur anzeigen** (Carsten, 09.12.2026): „Die App nutzt die Tableiste.“ bzw. „Die App nutzt das Seitenmenü.“
-4. **Seitenmenü** (Carsten, 09.12.2026). Die App baut dann keine Tableiste (`Navigator.tsx` Z. 62); auf der Startseite steht `homeAbout` (`HomeScreen.js` Z. 100–107); `about` erscheint nur über die Seite „About“ (`defaultStackConfig.tsx` Z. 140).
-   - Reiter „Tableiste“: nur der Hinweis „Die App nutzt das Seitenmenü“ mit „Die Tableiste wird deshalb in der App nicht angezeigt. Das SVS-Team kann das im Mainserver umstellen.“
-   - Reiter „Menü“: bearbeitbar, mit dem Hinweis „Die App nutzt das Seitenmenü“ und „Diese Einträge erscheinen nur, wenn ein Eintrag im Seitenmenü auf diese Liste führt.“
-5. **Tableiste** (Carsten, 09.12.2026; #2183: „Zuerst Standard-Tabs … gestalten“):
-   - Tabs in der Reihenfolge der Datei, ohne Umsortieren, Hinzufügen oder Entfernen.
-   - Standard-Tabs: Beschriftung aus der App (`texts.js` Z. 1859–1867) und „Standard-Tab der App. Beschriftung und Icon legt die App fest.“
-   - Eigene Tabs: Beschriftung (Pflicht) und Text für Screenreader, Hilfetext „Ohne Angabe: die Beschriftung.“ Dazu „Icon“ und „Icon bei aktivem Tab“ nach Entscheidung 12.
-   - Unbekannter Standard-Name (Befund 1): Warnhinweis „Wird in der App nicht angezeigt“ mit „Die App kennt keinen Standard-Tab „home“. Der Eintrag bleibt beim Speichern unverändert.“
-   - Alle anderen Schlüssel eines Tabs bleiben erhalten. Der Server lehnt Änderungen an Anzahl, Reihenfolge oder Standard-Tabs mit `rejected`, Grund `fixedTabs`, ab; ebenso einen neuen Eintrag (`origin: null`). Verglichen wird mit dem geladenen Stand; hat sich die Liste im Mainserver geändert, gilt zuerst der Listenkonflikt (Vertrag Entscheidung 8; Vertrag Entscheidung 5: modulspezifischer Grund; #2183: „serverseitige Validierung auch bei direkten API-Aufrufen“, „Nur die eigenen freigegebenen Pfade ändern“).
-6. **Fehlt `tabNavigation`**: Hinweis „Keine Tableiste angelegt“ mit dem Text zur fehlenden Datei (Vertrag Entscheidung 9), darunter „Bis dahin zeigt die App diese Standard-Tabs:“ und die fünf Standard-Tabs (`MainTabNavigator.tsx` Z. 37). Bei Seitenmenü gilt Entscheidung 4.
-7. **Menü** (#2183: „Hauptmenü“; #2180 Z. 5 und 9: „einen Menüpunkt umsortieren“):
-   - Reihenfolge mit „Nach oben“ und „Nach unten“ (Carsten, 09.12.2026).
-   - Titel (Pflicht) und Text für Screenreader, Hilfetext „Ohne Angabe: der Titel mit dem Zusatz (Taste).“
-   - Ein geänderter Titel muss eindeutig sein (Befund 4, Carsten, 09.12.2026): Feldfehler „Diesen Titel gibt es im Menü schon.“, Speicherleiste „Ungespeicherte Änderungen · Bitte einen anderen Titel wählen, dann speichern.“ Doppelte Bestandstitel sperren nicht.
-   - Hinweis „App-Einstellungen“ unter der Liste, wenn kein Eintrag `routeName: 'Settings'` hat (`About.js` Z. 57–64).
-   - Fehlt `about` oder ist die Liste leer: Hinweis zur fehlenden Datei (Vertrag Entscheidung 9).
-   - Ziele werden nicht angezeigt (Carsten, 09.12.2026). Alle anderen Schlüssel bleiben erhalten.
-   - Einträge anlegen oder entfernen geht nicht. Enthält ein Request einen neuen Eintrag (`origin: null`) oder fehlt ein Eintrag des geladenen Stands, lehnt der Server mit `rejected`, Grund `fixedMenuEntries`, ab; der Listenkonflikt geht vor (wie Entscheidung 5; Carsten, 10.12.2026).
-8. **Listen** nach Vertrag Entscheidung 8. Tabs und Menüeinträge haben keine Kennung; `origin` ist nur der Index.
-9. **Ein Speichern für beide Dateien** nach Vertrag Entscheidung 11. `globalSettings` wird nicht geschrieben.
-10. **Wirkung je App-Version** nach Vertrag Entscheidung 7: alle Felder ab App 4.1.0, Icons der Tabs und Text für Screenreader im Menü ab 5.0.0.
-11. **Keine Zeichengrenzen** (Carsten, 09.12.2026).
-12. **Icons der eigenen Tabs** (Philipp, 10.12.2026: „Bei den Settings für die Navigation sollte es auch möglich sein, die passenden Icons aus einer Icon-Bibliothek auszuwählen. An anderer Stelle sollte es zudem auch möglich, aus mehreren Icon Sets eines generell für die App zu wählen.“; #2183: `iconName`, `activeIconName` BESTAND):
-   - Felder „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) mit `IconPicker` aus `@sva/studio-ui-react` (Figma „SVA Studio/IconPicker“). Zur Auswahl stehen die Namen des Icon-Sets der App aus `add-app-design-configuration` (`settings.iconFamilies`; ohne Angabe Tabler, das Haupt-Set der App vor Ionicons, `IconProvider.tsx` Z. 22), so wie die App 5.0.0 sie kennt, auch die `-filled`-Varianten (`tabler-icons-react-native` ^3.1.0, `@expo/vector-icons` 15.1.1 `FontAwesome6`). Gespeichert wird der Name. Einen neu gewählten Namen, den es im Icon-Set der App nicht gibt, lehnt der Server mit `invalid` ab.
-   - Die App nimmt für manche Namen ein eigenes SVG (`Icon.tsx` Z. 252–269, `mappings/customSvg.tsx`, z. B. `info`) oder einen anderen Namen des Sets (`Icon.tsx` Z. 206, `mappings/tabler.tsx`, `mappings/fontawesome6.tsx`, z. B. `home` → `home-2`). Die Vorschau im Picker zeigt, was die App zeigt.
-   - Hilfetext bei „Icon bei aktivem Tab“: „Ohne Angabe: das Icon oben.“ Ein gesetztes Icon kann man dort wieder entfernen. „Icon“ lässt sich nur ersetzen, weil die App ohne `iconName`, `icon` und `svg` ein Fragezeichen zeigt (`TabBarIcon.tsx` Z. 172).
-   - Wirkt ab App 5.0.0, weil das Icon-Set der App erst dort wirkt (`IconProvider.tsx` Z. 22–51).
-   - Ein Name im Bestand außerhalb der Auswahl (z. B. `Location`, ein Schlüssel des Objekts `Icon`, `Icon.tsx` ab Z. 312) wird mit Vorschau wie in der App angezeigt und bleibt beim Speichern anderer Änderungen erhalten.
-   - Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) bekommen keine Icon-Felder, sondern den Hinweis „Dieser Tab nutzt ein Bild als Icon. Es bleibt unverändert.“ Ein gesetzter `iconName` würde das Bild verdrängen (`tabIconHelper.ts` Z. 24).
-   - Tabs mit eigenem `iconSet` (`tabConfig.tsx` Z. 216; `TabBarIcon.tsx` Z. 192): „Icon“ und „Icon bei aktivem Tab“ bleiben nur erhalten, schreibgeschützt.
-   - Keine Icons im Menü: Die App zeigt `iconName` dort nicht (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder).
+Für die Gestaltung gilt [das Fachkonzept mit den aktuellen Figma-Verweisen](../../../docs/reference/app-seiten-und-navigation.md#6-hauptnavigation). Die früheren Vorlagen zu gesperrtem Modus, festen Zielen und gemeinsamem Speichern sind abgelöst.
 
-## Frühere Gestaltungsvorlage
+## Grenzen beim Schreiben
 
-Figma-Datei „Designsystem SVA Studio“, Seite **„App · Navigation“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=523-3720
+Für die betroffene Variante die zuletzt bestätigte Quelle mit dem neuen Stand und der gewünschten Änderung vergleichen. Ein anderer Gültigkeitsbereich, eine andere ID oder eine geänderte Liste erfordern eine neue Entscheidung. Bei Strukturänderungen die verwendeten Varianten und deren Verweise einbeziehen. Die Prüfung umfasst die Vereinigungsmenge aller Versionsgrenzen vor und nach der geplanten Änderung. Pro Teilbereich die jeweilige Untergrenze und den unversionierten Rückfall berücksichtigen. Ein potenziell betroffener unbekannter Verbraucher verhindert die Freigabe. Unabhängige Änderungen bleiben möglich.
 
-| Frame | Inhalt |
-| --- | --- |
-| 01 · Tableiste | eigener Tab mit Beschriftung, Text für Screenreader und Icons; Standard-Tab mit Hinweis |
-| 02 · Menü | Titel, Text für Screenreader, „Nach oben“/„Nach unten“, Hinweis „App-Einstellungen“ |
-| 03 · Ältere Version | Version 4.1.0 bis vor 5.0.0, erst nach „Diese Version bearbeiten“ bearbeitbar (`add-app-version-selection`) |
-| 04 · Smartphone | Tableiste in schmaler Ansicht |
-| 05 · Feldfehler | Beschriftung leer |
-| 06 · Seitenmenü aktiv | Reiter Tableiste nur mit Hinweis |
-| 07 · Unbekannter Standard-Tab | Hinweis „Wird in der App nicht angezeigt“ |
-| 08 · Tableiste fehlt | Hinweis zur fehlenden Datei, Vorschau der fünf Standard-Tabs |
-| 09 · Doppelter Titel | Feldfehler im Menü |
-| 10 · Icon wählen | Auswahl mit Suche für „Icon“ eines eigenen Tabs, Icon-Set der App Tabler |
+Ein bedingtes Inhaltsupdate schützt eine Zeile. Die bestehende Studio-Sperre koordiniert nur beteiligte Studio-Aufrufe. `destroyRecord` im aktuellen Studio-Vertrag übergibt keine Revision. Weder ein letzter Lesezugriff noch die Prüfung nach der Löschung schließen einen fremden Zwischenzugriff aus.
+
+Für die Löschung verknüpfbarer Seiten deshalb den kleinsten belastbaren Schutz am schreibenden System nachweisen. Bei mehreren Schreibern muss der Mainserver die geprüfte Variante und den geprüften Verweisbestand bis zur Löschung gegen Änderungen sichern oder bei einer Änderung abbrechen. Dazu einen konkurrierenden neuen Link und eine zwischenzeitliche Änderung der Zielvariante im Test einschieben. Solange das Zielsystem diese Fälle nicht verhindert, bleibt die Seitenlöschung gesperrt. Die Prüfung auch im allgemeinen Variantenweg anwenden. Keine zweite Sperrverwaltung in Studio aufbauen.
+
+## Dezentrale Pflege
+
+**Vorschlag für 2.1.** Vor der Implementierung die folgenden Regeln mit der Produktverantwortung bestätigen. Öffentliche Inhalte bleiben im Mainserver. Nur die für Delegation und private Bearbeitung erforderlichen Daten kommen in die bestehende Studio-Datenbank. Der aus den JSONs ermittelte Baum bleibt abgeleitet.
+
+### Identität und Zugriff
+
+- Die zentrale Redaktion ordnet einer Seite im Mandanten eine stabile interne ID und genau eine verantwortliche Organisation zu. Sie bestätigt die zugehörigen Mainserver-IDs der Varianten. Neue oder ersetzte Varianten bis zur Zuordnung zentral verwalten. Eine neue Seite oder Seitenkopie erhält eine eigene ID. Links ändern die Zuständigkeit nie.
+- Jeder bearbeitete Eintrag erhält eine private ID. Zuordnung zu Variante, bestätigter Revision und Ursprung separat halten. Bei bestätigter Sortierung und Umbenennung die ID mitführen. Kopien erhalten eine neue ID. Eine Entsprechung in einer zweiten Variante muss ausdrücklich zugeordnet sein. Niemals aus Titel oder Position über Revisionen hinweg raten. Bei externer Abweichung die Bearbeitung bis zum erneuten Abgleich der Zuordnung anhalten.
+- Aus der gespeicherten Zuordnung die Organisation für die [IAM-Prüfung](../../../docs/reference/iam-authorization-api-contract.md) bestimmen. Für jede Aktion das aktive Plugin, die Instanz, den aktuellen Organisationszugriff und die erforderliche Aktion prüfen. Nur die zentrale Rolle mit Zuweisungsrecht darf die Organisation ändern. Kein Recht aus einem übergeordneten Link ableiten.
+- Für kommunale Neuanlage, Kopie und Löschung wird ein auf zugewiesene Seiten beschränktes Recht des Navigationsplugins vorgeschlagen. Das allgemeine Variantenrecht umfasst weitere Konfigurationen und wird dazu keiner Gemeinde pauschal erteilt. Bis zur bestätigten Erweiterung des Rechtevertrags führt die zentrale Stelle diese Aktionen nach 1d aus. Keine Kopie fremder privater Daten.
+- Auch die zentrale JSON-Bearbeitung, Kopien und Löschungen im allgemeinen Editor müssen Zuordnung und offene Änderungen beachten. Eine Änderung, die Eintragsidentitäten umgehen würde, bleibt dort gesperrt. Private Daten in der Datenbank über die bestehende Mandantentrennung und Organisationsprüfung schützen. Fremde Entwürfe erscheinen weder in Antworten, Verwendungen, Vergleichen noch in Protokollen.
+
+### Einzelnen Eintrag veröffentlichen
+
+1. **Privat bearbeiten.** Änderungen je Eintrag und Variante mit eigener Entwurfsrevision, öffentlicher Ausgangsrevision und gewünschter Position speichern. Bei kollidierender Entwurfsrevision vergleichen. Ein privates Verschieben auf einen öffentlichen Nachbareintrag beziehen. Wenn der Bezug entfällt, die Position erneut wählen lassen. Verwerfen entfernt nur den Entwurf.
+2. **Prüfen.** Unter der bestehenden Studio-Koordination die Berechtigung erneut prüfen, die Variante frisch lesen und Zuordnung, Ausgangsstand und öffentliche Zielverfügbarkeit abgleichen. Ausschließlich den gewählten Eintrag einfügen, ersetzen, verschieben oder bei Rücknahme entfernen. Andere Einträge behalten Inhalt und relative Reihenfolge. Neue Seiten zunächst privat zuordnen und erst mit bestätigter öffentlicher Variante verlinkbar machen.
+3. **Schreiben und bestätigen.** Vor dem Mainserver-Aufruf den offenen Vorgang beim Entwurf mit Ausgangsrevision, Aktion und erwartetem Ergebnis festhalten. Nur einen offenen Schreibvorgang je Variante zulassen. Ein bedingtes Update senden. Nach eindeutigem Rücklesen die Zuordnung und den Entwurfsstatus gemeinsam in Studio aktualisieren. Bei Rücknahme die bisherige Fassung privat erhalten. Andere Entwürfe nur bei belegter Zuordnung weiterverwenden.
+4. **Unterbrechung auflösen.** Nach Timeout oder Neustart zuerst den offenen Vorgang und die exakte ID lesen. Bei bestätigtem Sollstand nur den privaten Abschluss nachholen. Bei unverändertem Ausgangsstand und geklärtem Ende des ersten Versuchs erneute bewusste Freigabe erlauben. Bei abweichendem oder unklarem Stand Konflikt zeigen und den Entwurf behalten. Keine blinde Wiederholung.
+5. **Zuständigkeit übergeben.** Offene Vorgänge zuerst klären, Entwürfe bewusst verwerfen oder veröffentlichen. Beim Wechsel die Zuordnung unter erneuter Rechte- und Revisionsprüfung ersetzen. Die alte Organisation verliert die Schreibrechte auch in offenen Sitzungen. Bei der neuen Organisation erscheinen ausschließlich die bestätigten öffentlichen Einträge.

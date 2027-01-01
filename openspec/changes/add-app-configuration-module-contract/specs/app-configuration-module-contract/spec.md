@@ -83,6 +83,14 @@ Der Server MUST je Request die erlaubten Felder bestimmen: Plugin für den Manda
 
 Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Von einem Leitdokument ohne lesbares Feld MUST er nur Versionsbereiche und abgeleitete Werte liefern. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
 
+Für frei benannte Navigationsseiten MUST der Host die konkrete Variante dem freigegebenen Dokumenttyp zuordnen und den exakten gespeicherten Namen und die ID beim Öffnen und vor dem Schreiben erneut prüfen. Ein frei eingegebener Zielname, eine passende JSON-Form oder ein neu gesetzter Link MUST NOT allein ein Lese- oder Schreibrecht für das Zieldokument begründen. Die interne [Bestandsabfrage](../../../add-shared-app-configuration/specs/plugin-platform/spec.md#requirement-berechtigtes-lesen-des-vorhandenen-json-bestands) erweitert die vom Nutzer abrufbare Dateiliste nicht.
+
+#### Scenario: Fremde Datei als neues Kachelziel
+
+- **GIVEN** die Redaktion darf die Kachelseite bearbeiten und hat keinen Zugriff auf die Daten eines anderen Plugins
+- **WHEN** sie den Namen einer Datei dieses Plugins als `staticJsonName` einträgt
+- **THEN** erhält sie weder die Inhalte noch die Berechtigung, die fremde Datei als Navigationsseite zu ändern
+
 #### Scenario: ID einer fremden Datei
 
 - **GIVEN** eine Rolle hat nur Gutschein-Rechte

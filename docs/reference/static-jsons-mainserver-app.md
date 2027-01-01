@@ -60,6 +60,29 @@ Die App verwendet `publicJsonFile(name:, version:)`. Im gemeinsamen Abfragepfad 
 
 Diese Beschreibung des Auswahlpfads ist keine vollständige Prüfung aller Fehlerfälle, etwa ungültiger Versionsangaben.
 
+### Bestand für Seiten und Navigation
+
+Der SaaS-Stand `8c91fb93` unterstützt in `app/graphql/types/query_type.rb` die folgende Abfrage mit autorisiertem Verwaltungskontext. `staticContents` ohne Namensfilter umfasst die JSON-Dokumente des jeweiligen Mandanten. Der Resolver berücksichtigt die angeforderten Felder `content` und `revision`. Vor dem Einsatz am Zielsystem den Vertrag einschließlich Mandantentrennung prüfen.
+
+```graphql
+query NavigationInventory {
+  staticContents {
+    id
+    name
+    version
+    updatedAt
+    revision
+    content
+  }
+}
+```
+
+Die vorhandene [Studio-Übersicht](../../packages/sva-mainserver/src/generated/static-content.ts) fragt nur Metadaten ab. Für die [geplante Bestandserkennung](../../openspec/changes/add-app-navigation-configuration/design.md#datenweg-im-studio) im gemeinsamen Service die zusätzlichen Felder gezielt anfordern. Den normalen Listenabruf schlank halten. Eine abgebrochene oder teilweise fehlgeschlagene Abfrage ist kein vollständiger Bestand. Unlesbare Inhalte einzeln kennzeichnen. Keine Rohdaten anderer Beiträge an die Oberfläche oder in Protokolle geben.
+
+`staticContent(id: …)` liefert im selben Kontext den exakten Stand zum Bearbeiten und Rücklesen. `publicJsonFile` dient dem Vergleich mit der App-Wirkung. Nur wenn überhaupt kein Dokument namens `about` vorhanden ist, wird für die Anfrage `about` in `homeAbout` gesucht. Ein zu neues oder unlesbares `about` löst diesen Rückfall nicht aus.
+
+Für Neuanlagen in 1d ermöglicht der geprüfte Mainserver `preserveName`. Der aktuelle Studio-Kopieraufruf setzt es noch nicht. Die Revisionsprüfung für ein einzelnes Inhaltsupdate sichert weder eine Löschung noch Änderungen an anderen Dokumenten ab.
+
 ## Verarbeitung in der mobilen App
 
 ### Laden und lokaler Zustand
@@ -82,7 +105,7 @@ Der Hook verwendet standardmäßig das Tagesintervall; der Helfer orientiert sic
 
 `MainTabNavigator` übersetzt `tabNavigation` in vorhandene oder dynamisch konfigurierte Tabs. `DrawerNavigator` verarbeitet `navigation`. Beide besitzen lokale Ausgangs- oder Ersatzkonfigurationen.
 
-`ServiceTile` übernimmt `routeName` und `params` unmittelbar in `navigation.push(item.routeName, item.params)`. Diese Werte sind damit funktionale Verträge. Kachelseiten laden über `staticJsonName` weitere frei benannte JSONs nach. Die zusätzliche Quelle `<Name>Content` kann begleitende Inhalte liefern.
+`ServiceTile` verwendet `routeName` und die Parameter des Eintrags beim Öffnen des Ziels. Diese Werte sind damit funktionale Verträge. Kachelseiten laden über `staticJsonName` weitere frei benannte JSONs nach. Die zusätzliche Quelle `<Name>Content` kann begleitende Inhalte liefern.
 
 Bei aktivierter Personalisierung speichert die App Sichtbarkeit und Reihenfolge von Kacheln pro JSON-Name lokal. Die Zuordnung verwendet normalisierte Titel oder Accessibility-Beschriftungen. Eine serverseitige Änderung kann deshalb mit bereits gespeicherter Personalisierung zusammenwirken.
 

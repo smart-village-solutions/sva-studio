@@ -1,13 +1,16 @@
 [Tracking in GitHub Issue #2187](https://github.com/smart-village-solutions/sva-studio/issues/2187)
 
-Lieferabschnitt 1c setzt `add-app-configuration-module-contract`, `add-app-version-selection` und die freigegebenen JSON-Bereiche aus `add-shared-app-configuration` voraus.
+# 1c. Startseite
+
+**Einstieg.** Fortsetzung des [Umsetzungsplans](../add-app-navigation-configuration/tasks.md). Übernimm die Bestandsauflösung aus 0 und die gemeinsamen Rechte-, Versions- und Speicherpfade aus 1a. 1b ist keine Voraussetzung. Die App wertet Standardaufbau und eigene Liste bereits aus. Der Editor in Studio fehlt.
+
+**Ziel.** Einen Standardblock ausblenden, anschließend den Aufbau bewusst übernehmen und zwei unterschiedlich gefilterte Veranstaltungslisten anlegen. Verlinkte Inhalte bleiben beim jeweiligen Beitrag. Keine zweite Navigation und keine eigene Speicherlogik.
 
 ## 0. Vorbereitung
 
-- [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [x] 0.2 Frühere Figma-Seite „App · Startseite“ auf den Reiter „Aufbau“ beschränkt.
-- [ ] 0.2a Neuen Einstieg mit #2187 und dem gemeinsamen Navigationsvertrag abgleichen.
-- [ ] 0.3 Plugin anlegen (Planungskennung `app-home`) mit Lese- und Schreibrecht, Aktivierung je Mandant, Rollenverwaltung.
+- [ ] 0.1 Den [Standardaufbau mit zehn Einträgen](design.md#abbildung-des-standardaufbaus) als synthetischen Testfall im bestehenden Projekt nachbilden. Für fehlende, leere und `null`-Liste, eigene Liste, Tableiste und Drawer vergleichen. Vorschauversionen 4.2.0, 4.3.0 und 5.0.0 abdecken.
+- [ ] 0.2 Einstieg in #2187 mit dem gemeinsamen Navigationsvertrag abgleichen. Für die Bedienung gilt das Fachkonzept vor der früheren Figma-Seite „App · Startseite“.
+- [ ] 0.3 Den Startseitenbeitrag (Planungskennung `app-home`) mit eigenen Lese- und Schreibrechten, Aktivierung je Mandant und Rollenverwaltung registrieren.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
@@ -20,6 +23,8 @@ Lieferabschnitt 1c setzt `add-app-configuration-module-contract`, `add-app-versi
   - Anzahl ändert nur `queryVariables.limit`; 0 → `invalid`
   - Zwei Veranstaltungsblöcke mit geerbten Werten ändern. Lokale Überschrift und Button einzeln setzen und zurücksetzen. Gemeinsame Texte nur bei ausdrücklicher Änderung des Standards schreiben. Vor 4.3.0 nur `sections` bearbeiten.
   - Variante bis vor 4.3.0: `homeSections` → `rejected` (`belowMinAppVersion`); `homeShow*` speicherbar
+  - `publicJsonFile` einer zweiten Quelle im selben Mandanten wechseln. Die wirksame ID der neuen Quelle ist sichtbar. Gespeichert wird nur der Verweis im gewählten Abschnitt. Die Inhalte der beiden Dateien ändern sich nicht.
+  - `queryVariables.limit` und den Ladeumfang des weiterführenden Ziels unterscheiden. Je Listenart die tatsächlich übergebenen Variablen am Ziel prüfen. Ungeprüfte Filterübernahme kennzeichnen.
   - Rechte: nur `application-workspace.settings.*` → `rejected`; Plugin inaktiv → abgewiesen
 
 ## 2. Server und Route
@@ -44,6 +49,6 @@ Lieferabschnitt 1c setzt `add-app-configuration-module-contract`, `add-app-versi
 
 ## 5. Nachweise
 
-- [ ] 5.1 Gates: `pnpm test:unit`, `pnpm test:types`, `pnpm test:eslint`, `pnpm check:file-placement`, `openspec validate add-app-home-configuration --strict`.
+- [ ] 5.1 [Abschluss je Abschnitt](../add-app-navigation-configuration/tasks.md#abschluss-je-abschnitt) einschließlich `pnpm exec openspec validate add-app-home-configuration --strict` durchführen.
 - [ ] 5.2 Tastatur- und Screenreader-Prüfung, Smartphone-Ansicht.
-- [ ] 5.3 Abnahme auf Dev: Readback von `globalSettings` und Wirkung in einer Test-App ab 4.3.0 und vor 4.3.0.
+- [ ] 5.3 Auf Dev den oben beschriebenen Ablauf durchführen. Vor und nach Übernahme die wirksame Reihenfolge und Sichtbarkeit, die Quellen sowie `globalSettings` per ID vergleichen. Beide Veranstaltungslisten und ihre weiterführenden Ziele in der Test-App prüfen. Ältere Apps vor 4.3.0 müssen den Standard behalten.

@@ -75,6 +75,23 @@ Das vorhandene Feldregister MUST die Zuständigkeit festlegen. Vollständiges JS
 - **THEN** meldet der Host die Ergebnisse getrennt und keinen Gesamterfolg
 - **AND** offene Änderungen bleiben im Editor und bestätigte Änderungen werden nicht erneut gesendet
 
+### Requirement: Berechtigtes Lesen des vorhandenen JSON-Bestands
+
+Der Host MUST die benötigten JSON-Varianten des aktuellen Mandanten über die bestehende autorisierte Mainserver-Verbindung lesen. Die Ableitung für „Seiten & Navigation“ MUST ohne Schreibzugriff funktionieren. Der Host MUST vor Ausgabe der Übersicht auch Verwendungsorte, Zähler und Fehler nach den Rechten des Beitrags begrenzen. Ein fehlgeschlagener oder unvollständiger Abruf MUST als solcher erkennbar sein und MUST NOT als Nachweis fehlender Verwendungen dienen.
+
+#### Scenario: Eingeschränkter Zugriff auf eine gemeinsame Seite
+
+- **GIVEN** eine lesbare Seite hat einen weiteren Verweis aus einem geschützten Bereich
+- **WHEN** der Nutzer die Verwendungen öffnet
+- **THEN** erhält er nur erlaubte Fundstellen und keine Kennung, Inhalte oder Gesamtzahl mit geschützten Treffern
+- **AND** kann er über diese Ansicht keinen fremden Rohinhalt abrufen
+
+#### Scenario: Abgebrochene Bestandsabfrage
+
+- **WHEN** der Mainserver eine unvollständige Antwort liefert
+- **THEN** meldet Studio die ausstehende Prüfung und bietet erneutes Laden an
+- **AND** gibt der Host keine von der Vollständigkeit abhängige Strukturänderung frei
+
 ### Requirement: Gemeinsame Vorschau mit unabhängigen Quellen
 
 Für „Seiten & Navigation“ MUST der Host jede unabhängige Quelle für dieselbe gewählte App-Version nach der vorhandenen Mainserver-Regel auflösen. Unterschiedliche Gültigkeitsbereiche sind zulässig. Der Host MUST vor jeder Einzelspeicherung die Berechtigung, Quelle, wirksame ID, den betroffenen Bereich und die Revision erneut prüfen. Eine geänderte Zuordnung oder ein geänderter Wirkungsbereich MUST die Speicherung bis zur erneuten Prüfung stoppen. Der Vertrag für gekoppelte Moduldokumente bleibt unverändert.

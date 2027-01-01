@@ -84,6 +84,19 @@ Ist `homeScreenConfig` eine nicht leere Liste, MUST die Seite je Eintrag die Rei
 - **WHEN** der Redakteur einen anderen Abschnitt ändert und speichert
 - **THEN** bleibt der unbekannte Eintrag an seiner Position unverändert
 
+#### Scenario: Zwei Karussells mit verschiedenen Quellen
+
+- **GIVEN** zwei sichtbare Karussells verwenden die Standardquelle und eine eigene Datei über `publicJsonFile`
+- **WHEN** die Redaktion für den zweiten Abschnitt eine andere vorhandene Quelle wählt
+- **THEN** zeigt die Vorschau die dazu wirksame Variante
+- **AND** das Speichern verändert nur den Verweis im zweiten Abschnitt und keinen Inhalt der verlinkten Dateien
+
+#### Scenario: Abweichendes Ziel der Veranstaltungsliste
+
+- **GIVEN** der Startseitenblock enthält einen Filter, den die App beim Öffnen der weiterführenden Liste nicht übernimmt
+- **WHEN** die Redaktion die Vorschau prüft
+- **THEN** erkennt sie die unterschiedlichen Parameter und Ergebnisse für Block und Ziel
+
 #### Scenario: Zwei Veranstaltungsabschnitte
 
 - **GIVEN** die wirksame Variante unterstützt mehrere Abschnitte

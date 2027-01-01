@@ -25,7 +25,7 @@ Im Review (#2423, 01.12.2026) wurde vorgeschlagen, den Wähler auf den Modulseit
 ## Nicht-Ziele
 
 - Keine Änderung an App oder Mainserver, keine neue Versionslogik: Der Studio-Wähler bildet die bestehende Mainserver-Regel nur ab.
-- Kein Anlegen, Kopieren oder Löschen von Varianten im Wähler; das bleibt auf der Seite „App-Konfiguration“ (`-variants.tsx`, Recht `integration.manage`).
+- Kein Anlegen, Kopieren oder Löschen im Versionswähler. Für bestehende Variantenaktionen auf „App-Konfiguration“ und die gesonderten Seitenaktionen in 1d gilt das Variantenrecht.
 - Die Seite „App-Konfiguration“ (Datei- und Versionswahl für alle JSON-Dateien) bleibt unverändert.
 - Keine Aktion „In andere Versionen übernehmen“.
 

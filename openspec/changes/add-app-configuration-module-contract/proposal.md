@@ -17,7 +17,7 @@ Jede Modul-Spec hat diese Lücken einzeln übernommen. Dieser Change legt die Re
 
 - Feldregister je Modul: Dokumenttyp, Pfad, Feldart, zuständiges Plugin mit Actions, Mindest-App-Version.
 - Rechte je Feld: Projektion, Ausgangsstand, Änderungen und Konfliktentscheidungen enthalten nur Felder, für die der Nutzer berechtigt ist; fremde Felder führen zur Ablehnung des ganzen Requests.
-- Zugriff je Dokument: Variantenliste und Lesen nach ID nur für Dateien mit exakt dem Namen des Dokumenttyps; der Server bindet die ID nach dem Lesen an den Namen.
+- Zugriff je Dokument: Variantenliste und Lesen nach ID nur für Dateien mit exakt dem Namen des Dokumenttyps; der Server bindet die ID nach dem Lesen an den Namen. Bei frei benannten Navigationsseiten gilt diese Prüfung für die konkret zugeordnete Quelle. Eine Verknüpfung kann keine Rechte erweitern.
 - Navigation: „Module“ und die Übersicht sind mit dem Leserecht irgendeines Moduls erreichbar; Kacheln nur für erlaubte Module.
 - Neue Ergebnisstatus `rejected` (mit Grund) und `invalid` (Feldfehler), jeweils ohne Write.
 - Einheitliche Feldzustände `missing` / `null` / `unsupported` / `value`; Grenzen nur beim Speichern geänderter Felder.

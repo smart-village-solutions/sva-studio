@@ -36,6 +36,8 @@
 - [x] 3.7 Texte unter `interfaces.appConfiguration.versions.*` in DE und EN.
 - [x] 3.8 Komponententests: Optionsbeschriftungen, Schreibschutz und Freischalten, Dialog nur bei älterer Variante, Rückmeldung nennt den Bereich, Wechsel bei ungespeicherten Änderungen gesperrt, ältere Variante freischalten → Feld ändern → „Zur neuesten Version wechseln“ ist gesperrt und wechselt erst nach Speichern oder Verwerfen, Abweichungshinweis mit Werten, Geheimnis nur mit Zustand, ungültige Nummer sperrt Speichern.
 - [ ] 3.9 In „Seiten & Navigation“ die bestätigte App-Version oder eine ausdrückliche Vorschauauswahl über alle Reiter beibehalten. Abweichende Quellvarianten, Kontextwechsel und den Verlust der Freischaltung bei Quellenwechsel testen.
+- [ ] 3.10 Für die [Bestandserkennung in Abschnitt 0](../add-app-navigation-configuration/tasks.md) pro Name aus demselben Bestand eine eindeutige Variante ermitteln. `5.0` neben `5.0.0`, unterschiedliche Namensschreibung, fehlende Treffer, unversionierte Rückfälle und `about` erst oberhalb der Vorschauversion gegen die Mainserver-Auswahl prüfen. Keine Angleichung unabhängiger Quellen an `globalSettings`.
+- [ ] 3.11 Für Strukturänderungen in 1d die betroffenen Bereiche an den Versionsgrenzen aller beteiligten Quellen und App-Funktionen aufteilen. Vorher und nachher pro Teilbereich neu auflösen. Eine Änderung der Grenzen nach der Vorschau macht die Bestätigung ungültig.
 
 ## 4. Dokumentation
 

@@ -226,11 +226,6 @@ const isResourceAccessDenied = (cause: unknown) =>
 const isPrincipal = (value: unknown): value is MainserverActingPrincipalType =>
   value === 'user' || value === 'organization';
 
-const resolveControlLabel = (control?: MainserverPrincipalControlModel) =>
-  control?.kind === 'fixed'
-    ? control.label
-    : control?.options.find((option) => option.value === control.value)?.label;
-
 export const useMainserverResourcePrincipalControl = (
   contentType: string
 ): MainserverResourcePrincipalResolution => {
@@ -241,30 +236,15 @@ export const useMainserverResourcePrincipalControl = (
   const editorControl =
     editorPrincipalResolution.kind === 'ready' ? editorPrincipalResolution.control : undefined;
   const editorPrincipal = editorControl?.value;
-  const editorPrincipalLabel = resolveControlLabel(editorControl);
   const [preferredOption, alternateOption] = resolveUnprojectedReadOptions(
     editorControl,
     requestedPrincipal
   );
   const explicit = isPrincipal(requestedPrincipal) ? requestedPrincipal : undefined;
   const readPrincipal = preferredOption?.value ?? editorPrincipal;
-  const readLabel = preferredOption?.label ?? editorPrincipalLabel;
   const alternatePrincipal = alternateOption?.value;
-  const alternateLabel = alternateOption?.label;
-  const editorPrincipalFallback = React.useRef({
-    principal: editorPrincipal,
-    label: editorPrincipalLabel,
-    readLabel,
-    alternateLabel,
-  });
-  if (editorPrincipal) {
-    editorPrincipalFallback.current = {
-      principal: editorPrincipal,
-      label: editorPrincipalLabel,
-      readLabel,
-      alternateLabel,
-    };
-  }
+  const editorPrincipalFallback = React.useRef(editorPrincipal);
+  if (editorPrincipal) editorPrincipalFallback.current = editorPrincipal;
   const [resolution, setResolution] = React.useState<MainserverResourcePrincipalResolution>({
     kind: 'loading',
   });
@@ -289,7 +269,7 @@ export const useMainserverResourcePrincipalControl = (
           explicit ??
           projectedPrincipal ??
           readPrincipal ??
-          (data && editorPrincipalFallback.current.principal);
+          (data && editorPrincipalFallback.current);
         if (!isPrincipal(preferred)) {
           setResolution({ kind: 'error' });
           return;
@@ -307,25 +287,16 @@ export const useMainserverResourcePrincipalControl = (
         );
         if (!active) return;
         const principal = detail.principal;
-        const principalLabel =
-          principal === alternatePrincipal
-            ? editorPrincipalFallback.current.alternateLabel
-            : editorPrincipalFallback.current.readLabel;
-
         setResolution({
           kind: 'ready',
           control: {
             kind: 'fixed',
             value: principal,
-            label:
-              (principal === projectedPrincipal && data?.sourceDataProviderName?.trim()) ||
-              principalLabel ||
-              editorPrincipalFallback.current.label ||
-              t(
-                principal === 'organization'
-                  ? 'content.principal.organization'
-                  : 'content.principal.user'
-              ),
+            label: t(
+              principal === 'organization'
+                ? 'content.principal.organization'
+                : 'content.principal.user'
+            ),
           },
           owner: {
             displayName: resolveProviderName(detail.data.dataProvider),
@@ -343,5 +314,13 @@ export const useMainserverResourcePrincipalControl = (
     };
   }, [contentId, contentType, editorPrincipal, readPrincipal, alternatePrincipal, explicit]);
 
-  return resolution;
+  if (resolution.kind !== 'ready' || resolution.control.kind !== 'fixed') return resolution;
+  // The projected provider owns the content. The acting identity belongs to this session.
+  const principal = resolution.control.value;
+  const actor = [preferredOption, alternateOption, editorControl].find(
+    (option) => option?.value === principal
+  );
+  return actor && 'label' in actor
+    ? { ...resolution, control: { ...resolution.control, label: actor.label } }
+    : resolution;
 };

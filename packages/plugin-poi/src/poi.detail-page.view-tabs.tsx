@@ -1,5 +1,5 @@
 import { PoiDetailCreate } from './poi.detail-create.js';
-import { Button, StudioDetailTabs } from '@sva/studio-ui-react';
+import { Button, ContentOwnershipPanelSlot, StudioDetailTabs } from '@sva/studio-ui-react';
 import { Link } from '@tanstack/react-router';
 import { readSessionAccessSnapshot, usePluginTranslation } from '@sva/plugin-sdk';
 import type { PoiDetailTabId } from './poi.detail-tabs.js';
@@ -51,7 +51,17 @@ export function PoiDetailTabs({ view }: Readonly<{ view: PoiDetailPageViewModel 
         ...tab,
         icon: tab.id,
         actions: <PoiVoucherLink contentId={contentId} />,
-        panel: tabPanels[tab.id],
+        panel: (
+          <div className="space-y-4">
+            {tab.id === 'basis' ? <ContentOwnershipPanelSlot /> : null}
+            <fieldset
+              className="min-w-0"
+              disabled={view.methods.formState.disabled && tab.id !== 'history'}
+            >
+              {tabPanels[tab.id]}
+            </fieldset>
+          </div>
+        ),
       }))}
     />
   );

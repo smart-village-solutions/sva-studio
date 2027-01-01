@@ -660,13 +660,21 @@ describe('targeted content projection mutations', () => {
       sortBy: 'updatedAt',
       sortDirection: 'desc',
     } as const;
-    await refreshProjectedContentsForTest(sourceContext, refreshOptions);
+    const sourceRetry = await refreshProjectedContentsForTest(sourceContext, refreshOptions);
+    await expect(sourceRetry.json()).resolves.toMatchObject({ data: { status: 'completed' } });
     const sourceList = await listProjectedContentsForTest(sourceContext, query);
-    expect(await sourceList.json()).toMatchObject({ data: [] });
+    expect(await sourceList.json()).toMatchObject({
+      data: [],
+      metadata: { isTotalFinal: true, totalCount: 0 },
+    });
 
-    await refreshProjectedContentsForTest(thirdContext, refreshOptions);
+    const thirdRetry = await refreshProjectedContentsForTest(thirdContext, refreshOptions);
+    await expect(thirdRetry.json()).resolves.toMatchObject({ data: { status: 'completed' } });
     const thirdList = await listProjectedContentsForTest(thirdContext, query);
-    expect(await thirdList.json()).toMatchObject({ data: [{ id: poi.id }] });
+    expect(await thirdList.json()).toMatchObject({
+      data: [{ id: poi.id }],
+      metadata: { isTotalFinal: true, totalCount: 1 },
+    });
   });
 
   it.each([

@@ -188,7 +188,7 @@ export const contentENResources = {
     verificationRequired:
       'The DataProvider assignment will be verified securely when the transfer is confirmed.',
     transferUnavailable: 'Ownership transfer is not yet available for this content type.',
-    transferForbidden: 'You can edit this content, but you cannot transfer it.',
+    transferForbidden: 'You cannot transfer this content.',
     transferAction: 'Transfer content',
     dialogTitle: 'Transfer content',
     dialogDescription:

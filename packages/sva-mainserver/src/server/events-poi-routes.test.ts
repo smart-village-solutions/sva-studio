@@ -1333,27 +1333,42 @@ describe('mainserver content route contracts', () => {
     }
   );
 
-  it('denies a foreign POI when the actor lacks provider-scoped update access', async () => {
-    mockAuthorizedMutation();
-    state.getSvaMainserverPoiDetail.mockResolvedValue({
-      data: { id: 'poi-1', dataProvider: { id: 'foreign' } },
-      deviations: [],
-    });
-    state.authorizeMainserverDataProviderAccess.mockResolvedValue({
-      allowed: false,
-      reason: 'access_scope_mismatch',
-      authorizationMode: 'exact',
-    });
-    const response = await dispatchSvaMainserverPoiRequest(
-      createRequest('https://studio.test/api/v1/mainserver/poi/poi-1', {
-        method: 'PATCH',
-        body: JSON.stringify({ name: 'Ort' }),
-      })
-    );
-    expect(response?.status).toBe(403);
-    expect(state.updateSvaMainserverPoi).not.toHaveBeenCalled();
-    expect(state.changeSvaMainserverPoiVisibility).not.toHaveBeenCalled();
-  });
+  it.each([{ name: 'Ort' }, { visible: true }])(
+    'rechecks the current POI owner before applying a stale editor change %j',
+    async (change) => {
+      mockAuthorizedMutation();
+      const url = 'https://studio.test/api/v1/mainserver/poi/poi-1';
+      state.getSvaMainserverPoiDetail.mockResolvedValueOnce({
+        data: { id: 'poi-1', visible: false, dataProvider: { id: 'dp-org-1' } },
+        deviations: [],
+      });
+      const opened = await dispatchSvaMainserverPoiRequest(createRequest(url));
+      expect(opened?.status).toBe(200);
+      state.getSvaMainserverPoiDetail.mockResolvedValue({
+        data: { id: 'poi-1', visible: false, dataProvider: { id: 'foreign' } },
+        deviations: [],
+      });
+      state.authorizeMainserverDataProviderAccess.mockImplementation(({ action }) => ({
+        allowed: action !== 'poi.update',
+        reason: action === 'poi.update' ? 'access_scope_mismatch' : 'allowed',
+        authorizationMode: 'exact',
+      }));
+      const response = await dispatchSvaMainserverPoiRequest(
+        createRequest(url, { method: 'PATCH', body: JSON.stringify(change) })
+      );
+      expect(response?.status).toBe(403);
+      expect(state.authorizeMainserverDataProviderAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'poi.update',
+          dataProviderId: 'foreign',
+          forceExactScopeAuthorization: true,
+        })
+      );
+      expect(state.beginMainserverMutationJournal).not.toHaveBeenCalled();
+      expect(state.updateSvaMainserverPoi).not.toHaveBeenCalled();
+      expect(state.changeSvaMainserverPoiVisibility).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     'X-SVA-Voucher-Reset-Mode',

@@ -8,7 +8,7 @@ export function PoiDetailDescriptionTab({
   pt,
   showName = true,
 }: Readonly<{ pt: (key: string) => string; showName?: boolean }>) {
-  const { control, setValue } = useFormContext<PoiDetailFormValues>();
+  const { control, setValue, formState } = useFormContext<PoiDetailFormValues>();
   const name = useWatch({ control, name: 'name' }) ?? '';
   const description = useWatch({ control, name: 'content.description' }) ?? '';
   const mobileDescription = useWatch({ control, name: 'content.mobileDescription' }) ?? '';
@@ -38,6 +38,7 @@ export function PoiDetailDescriptionTab({
         <RichTextHtmlEditor
           id="poi-description"
           labelId={descriptionLabelId}
+          readOnly={formState.disabled}
           value={description}
           onChange={(nextValue) =>
             setValue('content.description', nextValue, { shouldDirty: true })

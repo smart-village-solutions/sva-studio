@@ -59,9 +59,6 @@ export function PoiDetailPage({
   const navigate = useNavigate();
   const location = useLocation();
   const formId = React.useId();
-  const methods = useForm<PoiDetailFormValues>({
-    defaultValues: createDefaultPoiDetailFormValues(),
-  });
   const saveFeedback = useStudioSaveFeedback();
   const [mediaSavePhaseKey, setMediaSavePhaseKey] = React.useState<string | null>(null);
   const initialSaveFeedbackShownRef = React.useRef(false);
@@ -70,6 +67,19 @@ export function PoiDetailPage({
   const [deviations, setDeviations] = React.useState<readonly { fieldGroup: string }[]>([]);
   const [loadedItem, setLoadedItem] = React.useState<PoiContentItem | null>(null);
   const [resourceAccess, setResourceAccess] = React.useState<Readonly<Record<string, boolean>>>({});
+  const sessionAccess = React.useSyncExternalStore(
+    subscribeSessionAccessSnapshot,
+    readSessionAccessSnapshot,
+    readSessionAccessSnapshot
+  );
+  const accessCapabilities = React.useMemo(
+    () => resolveStandardContentAccessCapabilities('poi', sessionAccess, resourceAccess),
+    [resourceAccess, sessionAccess]
+  );
+  const methods = useForm<PoiDetailFormValues>({
+    disabled: mode === 'edit' && (!accessCapabilities.canUpdate || !loadedItem),
+    defaultValues: createDefaultPoiDetailFormValues(),
+  });
   const [actingPrincipalType, setActingPrincipalType] = React.useState<MainserverPrincipalType>(
     principalControl?.value ?? 'user'
   );
@@ -100,15 +110,6 @@ export function PoiDetailPage({
       state: (previous) => removeStudioSaveFeedback(previous),
     });
   }, [contentId, loading, location.state, navigate, saveFeedback, methods, pt]);
-  const sessionAccess = React.useSyncExternalStore(
-    subscribeSessionAccessSnapshot,
-    readSessionAccessSnapshot,
-    readSessionAccessSnapshot
-  );
-  const accessCapabilities = React.useMemo(
-    () => resolveStandardContentAccessCapabilities('poi', sessionAccess, resourceAccess),
-    [resourceAccess, sessionAccess]
-  );
   const nextVisible = methods.watch('basis.active');
   const canSave =
     mode === 'create'

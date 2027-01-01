@@ -1,10 +1,6 @@
 import React from 'react';
 import { getHostMediaAsset, getHostMediaDelivery, usePluginTranslation } from '@sva/plugin-sdk';
-import {
-  ContentOwnershipPanelSlot,
-  isPersistableContentMediaUrl,
-  type ContentMediaAssetSnapshot,
-} from '@sva/studio-ui-react';
+import { isPersistableContentMediaUrl, type ContentMediaAssetSnapshot } from '@sva/studio-ui-react';
 import { PoiDetailBasisTab } from './poi.detail-basis-tab.js';
 import { PoiDetailContentTab } from './poi.detail-content-tab.js';
 import { PoiDetailHistoryTab } from './poi.detail-history-tab.js';
@@ -80,17 +76,14 @@ export const createPoiTabPanels = ({
   } = media;
   const tabPanels = {
     basis: (
-      <div className="space-y-4">
-        {mode === 'edit' ? <ContentOwnershipPanelSlot /> : null}
-        <PoiDetailBasisTab
-          availableCategories={categoryOptions}
-          categoryOptionsError={categoryOptionsError}
-          categoryOptionsLoading={categoryOptionsLoading}
-          loadedItem={loadedItem}
-          mode={mode}
-          pt={pt}
-        />
-      </div>
+      <PoiDetailBasisTab
+        availableCategories={categoryOptions}
+        categoryOptionsError={categoryOptionsError}
+        categoryOptionsLoading={categoryOptionsLoading}
+        loadedItem={loadedItem}
+        mode={mode}
+        pt={pt}
+      />
     ),
     content: (
       <PoiDetailContentTab

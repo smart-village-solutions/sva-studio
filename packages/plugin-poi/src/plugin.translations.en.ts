@@ -14,12 +14,14 @@ export const poiTranslationsEn = createPoiLocaleTranslations({
   detail: {
     createTitle: 'Create POI',
     createDescription: 'Create a new point of interest.',
+    readTitle: 'View POI',
     editTitle: 'Edit POI',
     editDescription: 'Update or delete the point of interest.',
   },
   editor: {
     createTitle: 'Create POI',
     createDescription: 'Create a new point of interest.',
+    readTitle: 'View POI',
     editTitle: 'Edit POI',
     editDescription: 'Update or delete the point of interest.',
   },

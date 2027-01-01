@@ -1,0 +1,10 @@
+{
+  "prNumber": 2675,
+  "body": "„Handeln als“ zeigt das verwendete Konto oder die Organisation an. Die Detailansicht berücksichtigt bei Bearbeiten und Löschen die aktuellen Rechte für den jeweiligen Inhalt.",
+  "plugins": {
+    "poi": {
+      "version": "0.0.7",
+      "body": "Orte mit reinem Lesezugriff öffnen sich in der Ansicht „Ort ansehen“. Eingabefelder und Kartenposition sind vor Änderungen geschützt. Der Hinweis zur Übertragung macht keine Aussage über das Bearbeitungsrecht."
+    }
+  }
+}

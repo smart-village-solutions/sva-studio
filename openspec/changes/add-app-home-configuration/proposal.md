@@ -6,17 +6,17 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Abschn
 
 ## What Changes
 
-- Reiter **Anwendungen → App → Seiten & Navigation → Startseite** mit Elementbibliothek, App-Vorschau und Eigenschaften nach dem [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#8-startseite-als-visueller-editor). Den abweichenden Einstieg in #2187 vor Umsetzung abgleichen.
+- **Lieferabschnitt 1c.** Reiter **Anwendungen → App → Seiten & Navigation → Startseite** mit Elementbibliothek, App-Vorschau und Eigenschaften nach dem [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#8-startseite-als-visueller-editor). Die frühere Ortsangabe in #2187 vor Umsetzung nachführen.
   - Abschnitte der Startseite (`globalSettings.homeScreenConfig`) untereinander mit „Abschnitt anzeigen“, Reihenfolge und bei Nachrichten, Orte und Touren und Veranstaltungen der Anzahl (`queryVariables.limit`).
-  - Überschrift und Button-Text bei Orte und Touren und Veranstaltungen.
-  - Solange kein `homeScreenConfig` existiert: „Abschnitt anzeigen“ für Nachrichten, Orte und Touren und Veranstaltungen über `sections.showNews`, `sections.showPointsOfInterestAndTours`, `sections.showEvents`.
+  - Überschrift und Button-Text bei Orten und Touren sowie Veranstaltungen lokal setzen und einzeln auf den gemeinsamen Standard zurücksetzen.
+  - Im Standardaufbau steuern `sections.showNews`, `sections.showPointsOfInterestAndTours` und `sections.showEvents` die Sichtbarkeit. Ab App 4.3.0 kann die Redaktion den wirksamen Aufbau mit Vorschau und Bestätigung in eine eigene Abschnittsliste übernehmen. Eine normale Feldänderung erzeugt keine Liste.
 - Eigenes Plugin mit eigenem Lese- und Schreibrecht, Planungskennung `app-home` (#2187 Z. 13).
-- Versionswähler „App-Version“ aus `add-app-version-selection`.
+- Gemeinsame Vorschauversion aus `add-app-version-selection`. Der Aufbau wird in der vorhandenen `globalSettings`-Variante gespeichert. Verknüpfte Quellen bleiben separat bearbeitbar.
 - Unterstützte Abschnitte hinzufügen, verschieben, wiederholen und entfernen. Filter, Sortierung und Quellen je Abschnitt über Formular oder berechtigte JSON-Teilbäume pflegen. Beim Wechsel der Hauptnavigation die Wirkung auf Service und „Über die App“ anzeigen.
 
 ## Abhängigkeit
 
-Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Feldzustände, Mindest-App-Version, Listenfelder, fehlende Datei) und `add-app-version-selection` voraus. Seitenaufbau wie `add-app-weather-configuration`. `sections.showNews` (`add-app-news-configuration`) und `sections.showEvents`, `headlineEvents`, `buttonEvents` (`add-app-events-configuration`) sind dort der Startseite zugeordnet.
+Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Feldzustände, Mindest-App-Version, Listenfelder, fehlende Datei) sowie `add-app-version-selection` und den gemeinsamen Host-Vertrag aus `add-shared-app-configuration` voraus. `sections.showNews` (`add-app-news-configuration`) und `sections.showEvents`, `headlineEvents`, `buttonEvents` (`add-app-events-configuration`) sind dort der Startseite zugeordnet.
 
 ## Nicht-Ziele
 

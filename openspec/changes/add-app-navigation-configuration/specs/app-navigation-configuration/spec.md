@@ -2,7 +2,7 @@
 
 ### Requirement: Eigenständige Navigation unter Seiten & Navigation
 
-Das Studio MUST die Reiter „Hauptnavigation“ und „Navigationsseiten“ unter „Anwendungen → App → Seiten & Navigation“ über das aktive Navigationsplugin bereitstellen. Der Host MUST dessen Rechte auch bei direkten Aufrufen prüfen. Das Startseitenplugin MUST unabhängig davon bleiben.
+Das aktive Navigationsplugin MUST unter „Anwendungen → App → Seiten & Navigation“ ab 1a den Reiter „Hauptnavigation“ und ab 1b den Reiter „Navigationsseiten“ bereitstellen. Der Host MUST dessen Rechte auch bei direkten Aufrufen prüfen. Das Startseitenplugin MUST unabhängig davon bleiben.
 
 #### Scenario: Navigation deaktiviert
 
@@ -37,7 +37,7 @@ Das Studio MUST den gemeinsamen Versionswähler nutzen, je Quelle die wirksame V
 - **GIVEN** `globalSettings.settings.iconFamilies` enthält eine für den Build nicht belegte Bibliothek ohne gesicherte Auflösung
 - **WHEN** der Redakteur einen eigenen Tab öffnet
 - **THEN** sind „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt
-- **AND** lehnt der Server eine Änderung daran mit `rejected`, Grund `unsupportedIconSet`, ab
+- **AND** lehnt der Server eine ungeprüfte Neuauswahl mit `rejected`, Grund `unsupportedIconSet`, ab
 
 #### Scenario: ID von globalSettings ohne Leserecht
 
@@ -47,7 +47,24 @@ Das Studio MUST den gemeinsamen Versionswähler nutzen, je Quelle die wirksame V
 
 ### Requirement: Geprüfter Wechsel der Hauptnavigation
 
-Das Studio MUST Tabbar und Drawer untereinander zeigen und die inaktive Navigation zur Vorbereitung verfügbar halten. Genau eine Navigationsart MUST aktiv sein. Die Gegenoption MUST automatisch mit Hinweis wechseln. Getrennte Plattformen und Drawer-Icons MUST bis zur Unterstützung gesperrt bleiben. Vor dem Aktivieren MUST der Host die gespeicherte Zielkonfiguration, Revisionen, Pflichtangaben und erreichbaren Einstiege prüfen. Nur die autorisierte Änderung an `globalSettings.navigation` darf den Modus wechseln.
+Das Studio MUST die wirksame Navigationsart für die gewählte App-Version und darunter beide Konfigurationen zeigen. Ab 1d MUST eine einzige gemeinsame Auswahl „Tableiste“ oder „Seitenmenü“ zunächst die Vorschau ändern. Getrennte Plattformoptionen, gekoppelte Schalter und eine Auswahl für Drawer-Icons MUST entfallen. Der Host MUST vor dem Speichern einer Konfiguration deren Wirkung über alle betroffenen Versionsbereiche prüfen. Vor einem Moduswechsel MUST die gespeicherte Zielkonfiguration bestätigt sein. Erst nach erneuter Prüfung der Revisionen, Pflichtangaben und erreichbaren Einstiege und nach Bestätigung der Folgen darf der Host ausschließlich `globalSettings.navigation` ändern. Bei ungeklärten Auswirkungen MUST die jeweilige Änderung gesperrt bleiben.
+
+#### Scenario: Inaktive Tableiste hat öffentliche Wirkung
+
+- **GIVEN** App 5.0.0 verwendet den Drawer und App 4.5.0 verwendet dieselbe unversionierte Tableiste, die in der Vorschau 5.0.0 inaktiv ist
+- **WHEN** die Redaktion ab 1a eine Beschriftung der Tableiste ändern will
+- **THEN** zeigt Studio vor dem Speichern die Wirkung für 4.5.0 und verlangt deren Bestätigung
+- **AND** ein Abbruch schreibt nichts und eine Bestätigung ändert nur die Tableiste
+
+#### Scenario: Zielkonfiguration nicht bestätigt
+
+- **WHEN** das Rücklesen der Zielkonfiguration fehlschlägt
+- **THEN** wird der Modus nicht geschrieben
+
+#### Scenario: Modus nach dem Wechsel nicht bestätigt
+
+- **WHEN** erst das Rücklesen nach dem Schreiben des Modus scheitert
+- **THEN** bleibt der Ausgang offen und Studio prüft vor jeder Wiederholung den aktuellen Stand
 
 #### Scenario: Unvollständige Zielnavigation
 
@@ -63,12 +80,24 @@ Das Studio MUST Tabbar und Drawer untereinander zeigen und die inaktive Navigati
 
 ### Requirement: Strukturänderungen an Tabs und Seiten
 
-Die Tabbar MUST bei Neuanlage oder geänderter Anzahl vier oder fünf Tabs enthalten. Unveränderte abweichende Bestandsgrößen MUST bearbeitbar bleiben. Die Startseite ist bei neuen Mandanten der erste Tab und darf nach erfolgreicher Prüfung ersetzt werden. Vor Strukturänderungen MUST der Host in Formular und JSON Verwendungsorte, Varianten, Indexverweise, Deep-Links, App-Start und Positionsansagen berücksichtigen. Bei ungeklärten Folgen MUST die betreffende Aktion gesperrt bleiben. Konflikte mit einer zwischenzeitlich geänderten Liste MUST vor dem Überschreiben gemeldet werden. Standardnamen und Zusatzfelder MUST ohne ausdrückliche Änderung erhalten bleiben. Eigene Tabs MUST eine Beschriftung und optionalen Screenreader-Text unterstützen.
+In 1a bis 1c MUST der Host Änderungen an Anzahl, Reihenfolge und Einstiegen der Tabs ablehnen. Bei Neuanlage oder geänderter Anzahl MUST die Tableiste vier oder fünf Einträge enthalten und entsprechend viele wirksame Tabs erzeugen. Unveränderte abweichende Bestandsgrößen MUST bearbeitbar bleiben. Die Startseite ist bei neuen Mandanten der erste Tab. Vor Strukturänderungen MUST der Host in Formular und JSON Verwendungsorte, Varianten, Indexverweise, Deep-Links, App-Start und Positionsansagen berücksichtigen. Bei ungeklärten Folgen MUST die betreffende Aktion gesperrt bleiben. Konflikte mit einer zwischenzeitlich geänderten Liste MUST vor dem Überschreiben gemeldet werden. Standardnamen und Zusatzfelder MUST ohne ausdrückliche Änderung erhalten bleiben. Eigene Tabs MUST eine Beschriftung und optionalen Screenreader-Text unterstützen.
+
+#### Scenario: Erster Tab ohne gesicherten Einstieg
+
+- **GIVEN** die App erwartet für Deep-Links `Home` auf `Stack0` und der neue Einstieg ist nicht nachgewiesen
+- **WHEN** die Redaktion den ersten Tab verschiebt, entfernt oder ersetzt
+- **THEN** lehnt der Host die Strukturänderung auch über JSON ab und lässt unabhängige Beschriftungen bearbeitbar
+
+#### Scenario: Vier gespeicherte, drei wirksame Tabs
+
+- **GIVEN** ein unbekannter Standardname entfällt beim Aufbau der Tableiste
+- **WHEN** eine Änderung der Anzahl zu vier gespeicherten und nur drei wirksamen Tabs führen würde
+- **THEN** sperrt der Host die Änderung und Studio zeigt den ungeklärten Eintrag
 
 #### Scenario: Bestehende Dreierleiste
 
 - **WHEN** die Redaktion nur einen Titel einer Dreierleiste ändert
-- **THEN** bleiben Anzahl und Reihenfolge erhalten und beim Hinzufügen ist die neue Größe vier zulässig
+- **THEN** bleiben Anzahl und Reihenfolge erhalten und ab 1d ist die Erweiterung auf vier Tabs nach bestandener Strukturprüfung zulässig
 
 #### Scenario: Indexverweis würde das Ziel wechseln
 
@@ -142,7 +171,13 @@ Fehlt `tabNavigation` und nutzt die App die Tableiste, MUST der Bereich „Tabba
 
 ### Requirement: Drawer und Navigationsseiten getrennt bearbeiten
 
-Der Drawer MUST die Schlüsselfolge von `navigation` und direkt eingebettete Parameter erhalten. Redaktionelle Einträge MUST ohne feste Obergrenze bearbeitbar sein. App-Vorgaben MUST gekennzeichnet und von der Speicherung ausgenommen bleiben. Der Baum MUST mehrere Wurzeln, gemeinsame Ziele, Zyklen und nicht verknüpfte Seiten berücksichtigen. `about` und `homeAbout` MUST als getrennte Quellen mit sichtbarem Rückfall angeboten werden. In `about` MUST geänderte Titel eindeutig sein. Unveränderte Duplikate MUST erhalten bleiben. Die Oberfläche MUST automatisch hinzugefügte Einstellungen und fehlende Quellen kennzeichnen.
+Der Drawer MUST die Schlüsselfolge von `navigation` und direkt eingebettete Parameter erhalten. Redaktionelle Einträge MUST ohne feste Obergrenze bearbeitbar sein. App-Vorgaben MUST gekennzeichnet und von der Speicherung ausgenommen bleiben. Der Baum MUST aus den wirksamen Quellen abgeleitet werden und mehrere Wurzeln, gemeinsame Ziele, Zyklen und „Seiten ohne bekannten Verweis“ berücksichtigen. `about` und `homeAbout` MUST als getrennte Quellen mit sichtbarem Rückfall angeboten werden. In `about` MUST geänderte Titel eindeutig sein. Unveränderte Duplikate MUST erhalten bleiben. Die Oberfläche MUST automatisch hinzugefügte Einstellungen und fehlende Quellen kennzeichnen.
+
+#### Scenario: Unvollständige Verwendungsprüfung
+
+- **GIVEN** für eine Seite ist kein Eingang bekannt, aber ein Verweis lässt sich nicht auflösen
+- **WHEN** die Redaktion die Baumansicht öffnet
+- **THEN** weist Studio die ungeklärte Verwendung aus und gibt die Zielseite nicht zum Löschen frei
 
 #### Scenario: Gemeinsame Seite
 
@@ -180,9 +215,24 @@ Der Drawer MUST die Schlüsselfolge von `navigation` und direkt eingebettete Par
 - **WHEN** der Redakteur seine umsortierte Liste speichert
 - **THEN** meldet der Server den Konflikt für die ganze Liste und bietet nur „Stand im Mainserver übernehmen“
 
+### Requirement: Geprüfte Anlage und Löschung von Seitenvarianten
+
+Anlage und Löschung MUST bis 1d gesperrt bleiben und danach das bestehende Variantenrecht erfordern. Für eine neue Seite MUST der Host den exakten Namen, die Version und die neue ID unabhängig bestätigen. Vor dem Löschen MUST er die gewählte Variante, Verwendungen und mögliche Rückfälle erneut prüfen. Bekannte Verweise MUST zuvor separat entfernt oder umgehängt werden. Eine ungeklärte Prüfung MUST die Löschung verhindern.
+
+#### Scenario: Name nach Anlage unbestätigt
+
+- **WHEN** der zurückgelesene Name vom gewünschten Namen abweicht
+- **THEN** meldet Studio die Anlage als unbestätigt und verknüpft keine Seite automatisch
+
+#### Scenario: Weitere Verwendung in einer anderen Version
+
+- **GIVEN** ein Link wurde entfernt und eine ältere App-Variante verweist noch auf dasselbe Ziel
+- **WHEN** die Redaktion die Zielvariante löschen will
+- **THEN** verhindert der Host die Löschung und lässt den anderen Verweis unverändert
+
 ### Requirement: Zentrale Pflege vor dezentraler Veröffentlichung
 
-Der erste Lieferabschnitt MUST die direkte Auswirkung auf öffentliche Varianten erklären und jede geänderte Quelle über den gemeinsamen Host separat bestätigen. Private Entwürfe, Einzelveröffentlichung und Delegation MUST bis zum Nachweis stabiler Identitäten, privater Speicherung und serverseitiger Organisationsrechte gesperrt bleiben.
+Jeder Abschnitt der zentralen Pflege MUST die direkte Auswirkung auf öffentliche Varianten erklären und jede geänderte Quelle über den gemeinsamen Host separat bestätigen. Private Entwürfe, Einzelveröffentlichung und Delegation MUST bis zum Nachweis stabiler Identitäten, privater Speicherung und serverseitiger Organisationsrechte gesperrt bleiben.
 
 #### Scenario: Nur Informationsliste geändert
 

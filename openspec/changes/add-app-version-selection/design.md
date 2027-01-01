@@ -16,7 +16,7 @@ Quellenprüfung vom 30.11.2026: Studio `main` (`47f7c2a90`), App `smart-village-
   - die Seite „App-Konfiguration“ wählt Datei und Version heute frei (`-editor.tsx`), ohne Gültigkeitsbereich
   - mit ungespeicherten Änderungen ist die Auswahl gesperrt (`selectionLocked`)
 
-## Gestaltungsvorlage (verbindlich)
+## Gestaltungsvorlage für Modulseiten (verbindlich)
 
 Figma „Designsystem SVA Studio“, Seite **„App · Versionen“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=361-5507
 
@@ -42,13 +42,13 @@ Seit dem Call am 03.12.2026: V1/V2 zeigen zusätzlich den grünen Hinweis „Akt
    - doppelte Nummern (nach `Gem::Version` gleich) erhalten zusätzlich `duplicate: true`, behalten ihren Bereichstyp und bleiben immer nur lesend. Bei einem Gleichstand auf der höchsten Nummer bleibt die Auswahl standardmäßig leer. Ein Warnhinweis fordert zur expliziten Lesewahl auf. Für die doppelten Varianten gibt es keine Freischaltung. Der Wähler erkennt den Gleichstand an mehreren Einträgen mit `kind: newest` und `duplicate: true`
    - **Verlässlich oder Fehler:** Lassen sich alle Nummern nach `Gem::Version` lesen, sind die Bereiche verlässlich. Ist auch nur eine Nummer nicht lesbar (z. B. `v3`, eingebettete Leerzeichen), liefert der Mainserver für alle Anfragen `nil`. Die Funktion gibt dann `{ status: 'invalid', invalid: [ids] }` statt Bereichen zurück; die Seite zeigt einen Fehlerzustand für die ganze Auswahl und sperrt Speichern für diese Datei.
    - Ergebnis sonst: `{ status: 'ok', ranges: [{ id, version, kind: 'newest' | 'range' | 'legacy' | 'all', duplicate: boolean, from?, to? }] }`
-3. **Bereichszustand ohne Speicherung.** Ein React-Kontext `AppVersionProvider` in einer gemeinsamen Layout-Route für `/app-configuration/modules` und alle Unterseiten hält die Auswahl und Freischaltung getrennt nach Dateiname (Startseite und Navigation je eigener Provider). Die Modulübersicht und die Wetterseite verwenden `globalSettings`; Gutschein verwendet `voucherHome`.
+3. **Bereichszustand ohne Speicherung.** Ein React-Kontext `AppVersionProvider` in einer gemeinsamen Layout-Route für `/app-configuration/modules` und alle Unterseiten hält die Auswahl und Freischaltung getrennt nach Dateiname. Die Modulübersicht und die Wetterseite verwenden `globalSettings`; Gutschein verwendet `voucherHome`. In „Seiten & Navigation“ bleibt die gewählte App-Version über alle Reiter erhalten. Die Freischaltung einer älteren Variante gilt jeweils nur für die bearbeitete Quelle.
    - Jede Seite filtert die Datensätze für ihren Dateinamen vor der Auswahl. Eine ID einer anderen Datei wird weder gelesen noch geschrieben. Beim ersten Besuch gilt der Standard der Zieldatei, beim Zurückkehren die zuvor gewählte ID dieser Datei, sofern sie weiterhin gültig ist. Fehlt die Datei, bleibt die Auswahl leer.
    - Kein URL-Parameter, kein `localStorage`, kein `sessionStorage`.
    - Neuladen, neue Anmeldung, Mandantenwechsel oder Verlassen von `/app-configuration/modules*` setzen auf die neueste Variante zurück.
 4. **Freischalten je Auswahl.** „Diese Version bearbeiten“ setzt `unlocked = true` für die aktuell gewählte ältere Variante. Ein Wechsel der Variante, der Datei oder das Verlassen des Bereichs setzt die Freischaltung zurück. Ohne Schreibrecht der Seite gibt es die Aktion nicht.
 5. **Wechsel gesperrt bei ungespeicherten Änderungen (Review Daniel, #2424).** Jede Aktion, die die Variante wechselt, ist dann gesperrt: der `Select` und der Button „Zur neuesten Version wechseln“ im Hinweis. Beide zeigen „Erst speichern oder Änderungen verwerfen“. Nach Speichern oder Verwerfen sind beide wieder bedienbar. Zusätzlich bleibt der bestehende Verlassen-Schutz aktiv.
-6. **Bestätigung nur bei älterer Variante.** Speichern in der neuesten Variante bleibt ohne Dialog.
+6. **Bestätigung auf Modulseiten.** Speichern in der neuesten Variante bleibt ohne Dialog. Für „Seiten & Navigation“ gelten die Bestätigungen für öffentliche Auswirkungen und Strukturänderungen aus dem [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md).
 7. **Abweichungshinweis aus den gelesenen Varianten.**
    - Die Seite liest beim Öffnen zusätzlich die `fields` aller anderen auswertbaren Varianten. Das sind dieselben Server-Funktionen, nur parallel; die Ergebnisse werden zwischengespeichert wie heute im Editor (`cache`).
    - Ein Feld gilt als abweichend, wenn seine Projektion (Zustand und Wert) in mindestens einer anderen Variante anders ist.

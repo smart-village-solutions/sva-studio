@@ -6,20 +6,20 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse die Beschriftungen der Tabs und 
 
 ## What Changes
 
-- Unter **Anwendungen → App → Seiten & Navigation** liefert das Navigationsplugin die Reiter **Hauptnavigation** und **Navigationsseiten**. Die Startseite bleibt ein eigener Beitrag. Den Einstieg vor Umsetzung mit #2183 und dem gemeinsamen Navigationsvertrag abgleichen.
-- Die zentrale Redaktion kann Tabbar und Drawer vorbereiten und nach Prüfung umschalten. Vor Strukturänderungen Verwendungen und Versionsgrenzen prüfen. Informationslisten und Drawer getrennt behandeln.
-- Kachel- und Listenseiten im Baum zeigen. Ziele, Abfragen und Grafiken im visuellen Editor sowie über berechtigtes JSON pflegen. Die Einzelheiten stehen im [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md).
-- Gemeinsamer Versionswähler, eigenständige Plugin-Rechte und hostgeführter Abgleich mit Rückmeldung je Quelle.
+- **1a · Bestehende Navigation.** Unter **Anwendungen → App → Seiten & Navigation → Hauptnavigation** individuelle Tabs bearbeiten und Menüeinträge sortieren. Seitenmenü und Informationslisten getrennt behandeln. Auch bei inaktiver Navigation die öffentliche Wirkung für andere App-Versionen zeigen.
+- **1b · Navigationsseiten.** Im gleichnamigen Reiter den Baum aus den wirksamen Quellen ableiten. Kacheln, Listen, Ziele und Grafiken an ihren vorhandenen Quellen pflegen.
+- **1d · Strukturänderungen.** Eine Auswahl zwischen Tableiste und Seitenmenü anbieten. Wechsel des Modus, Änderungen der Tabstruktur sowie Anlage und Löschung von Seiten jeweils erst nach dem zugehörigen Nachweis freigeben.
+- Alle Abschnitte verwenden dieselbe Vorschauversion, eigenständige Plugin-Rechte, Formular und berechtigtes JSON sowie die Einzelspeicherung über den Host. Die [Startseite in 1c](../add-app-home-configuration/proposal.md) bleibt ein eigener Beitrag. Die Abnahmekriterien stehen im [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#10-fachliche-abnahme).
 
 ## Abhängigkeit
 
 Vorausgesetzt sind `add-app-configuration-module-contract`, `add-app-version-selection` und die Erweiterung von `add-shared-app-configuration` für bestätigte Teilbäume. Die Navigation darf nur den zugeordneten Modus in `globalSettings` schreiben. Die Pflege der Bibliotheksreihenfolge bleibt bei Design.
 
-## Nicht-Ziele des ersten Lieferabschnitts
+## Nicht-Ziele der zentralen Pflege
 
 - Gemeindedelegation, private Entwürfe und Einzelveröffentlichung folgen separat. Die zentrale Verwaltung bearbeitet öffentliche Konfigurationen direkt.
 - Keine automatische Konvertierung von Listen und Kacheln, keine ungeprüfte Anlage fehlender Dokumente und keine stillen Änderungen an abhängigen Quellen.
-- Keine getrennte Plattformauswahl, gleichzeitige Hauptnavigation oder Drawer-Icons ohne App-Unterstützung.
+- Keine getrennte Plattformauswahl, gleichzeitige Hauptnavigation oder Drawer-Icons ohne App-Unterstützung. Kein zweiter gespeicherter Seitenbaum und keine vollständige Simulation aller App-Builds.
 
 ## Impact
 

@@ -13,7 +13,7 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 | Pfad | Verbraucher | Wirkung | Ohne Angabe | Einstufung |
 | --- | --- | --- | --- | --- |
 | Datei fehlt | `MainTabNavigator.tsx` Z. 37 | fünf Standard-Tabs Start, Service, POI, Events, Menü | – | Hinweis mit Vorschau (Entscheidung 6) |
-| `tabConfigs` (Reihenfolge) | `MainTabNavigator.tsx` Z. 45–73 | Reihenfolge der Tabs | – | nur anzeigen (Carsten, 09.12.2026) |
+| `tabConfigs` (Reihenfolge) | `MainTabNavigator.tsx` Z. 45–73 | Reihenfolge der Tabs | – | ab 1d nach Verwendungsprüfung |
 | `tabConfigs[*]` als Zeichenkette | `MainTabNavigator.tsx` Z. 47–55, 73 | Standard-Tab `Home`/`Service`/`Index`/`Events`/`About`, Beschriftung und Icon aus der App (`texts.js` Z. 1859–1867); unbekannte Namen fallen still weg | – | nur anzeigen |
 | `tabConfigs[*].label` | `tabConfig.tsx` Z. 204 | Beschriftung unter dem Icon | – | editierbar (Pflicht) |
 | `tabConfigs[*].accessibilityLabel` | `tabConfig.tsx` Z. 203 | Vorlesetext, immer mit dem Zusatz „(Tab i von n)“ | die Beschriftung | editierbar |
@@ -21,7 +21,7 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 | `tabConfigs[*].activeIconName` | `tabConfig.tsx` Z. 209; `tabIconHelper.ts` Z. 45–53 | Icon des gewählten Tabs, ab App 4.1.1 | `iconName` | editierbar (Philipp, 10.12.2026) |
 | `tabConfigs[*].iconSet` | `tabConfig.tsx` Z. 216; `TabBarIcon.tsx` Z. 192 | Icon-Set nur für diesen Tab, statt des Icon-Sets der App (#2183: PRÜFEN) | Icon-Set der App | erhalten |
 | `tabConfigs[*].isHighlightedTab` | `tabConfig.tsx` Z. 219 | hervorgehobener Tab | – | erhalten |
-| `tabConfigs[*].screen`, `params.*`, `tilesScreenParams.*` | `tabConfig.tsx` Z. 196–198 | Ziel des Tabs | – | erhalten, nicht angezeigt |
+| `tabConfigs[*].screen`, `params.*`, `tilesScreenParams.*` | `tabConfig.tsx` Z. 196–198 | Ziel des Tabs | – | ab 1d nach Verwendungsprüfung bearbeiten |
 | Farben (`activeTintColor` …, `themeColors.dark.*`), `tabBarIconFillOnFocus`, Feinlayout, Bild-Icons | `tabNavigationHelper.ts` Z. 21–30, `MainTabNavigator.tsx` Z. 39, `tabConfig.tsx` Z. 174–223 | Darstellung der Tableiste | – | erhalten |
 
 ### Menü im Tab-Modus (Datei `about`)
@@ -33,7 +33,7 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 | `$[*]` (Reihenfolge) | `About.js` Z. 66–90 | Einträge im Tab „Menü“ | – | editierbar (Reihenfolge) |
 | `$[*].title` | `TextListItem.tsx` Z. 130–140; Schlüssel der Liste `About.js` Z. 89 | Zeilentext | – | editierbar (Pflicht) |
 | `$[*].accessibilityLabel` | `TextListItem.tsx` Z. 206–207 | Vorlesetext | Titel mit dem Zusatz „(Taste)“ (Z. 151, `consts.js`) | editierbar |
-| `$[*].routeName`, `$[*].params.*` | `TextListItem.tsx` | Ziel beim Antippen | – | erhalten, nicht angezeigt |
+| `$[*].routeName`, `$[*].params.*` | `TextListItem.tsx` | Ziel beim Antippen | – | für bestätigte Ziele bearbeiten |
 | `$[*].iconName`, `$[*].icon` | kein Verbraucher (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder) | – | – | erhalten |
 | fester Eintrag „App-Einstellungen“ | `About.js` Z. 57–64 | wird angehängt, wenn die Liste nicht leer ist und kein Eintrag `routeName: 'Settings'` hat | – | Hinweis |
 
@@ -60,18 +60,23 @@ Der Host ergänzt die bisherigen Einzelfelder um den Modus `globalSettings.navig
 
 1. **Unbekannte Standard-Tabs verschwinden still.** Eine Zeichenkette, die keinem Standard-Tab entspricht (z. B. `"home"`), fällt in der App ohne Meldung weg (`MainTabNavigator.tsx` Z. 73).
 2. **Nebenbefund App: totes Feld `Screen`.** Einige Kommunen schreiben `Screen` (großes S); die App liest nur `screen` (`tabConfig.tsx` Z. 196). (#2183: `$.tabConfigs[*].Screen [BESTAND]`). An das App-Team melden.
-3. **Nebenbefund App: Deep-Links öffnen immer den ersten Tab** mit der Startseite (`config.ts` Z. 21–39, `index = 0`, TODO im Code). An das App-Team melden.
+3. **Deep-Links sind an die erste Position gebunden.** Die App konfiguriert `Stack0` mit `Home` (`config.ts` Z. 21–39, `index = 0`). Der tatsächliche Kaltstart ohne Link ist gesondert nachzuweisen.
 4. **Titel sind Schlüssel der Liste.** Die App nutzt den Titel im Menü als Schlüssel (`About.js` Z. 89); doppelte Titel können die Liste stören.
 
 ## Entscheidungen für die Umsetzung
 
-Maßgeblich sind [die Szenarien](specs/app-navigation-configuration/spec.md) und die [Verwendungsprüfung im Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#63-verwendungen-vor-strukturänderungen-prüfen). Bei einem Wechsel zuerst die inaktive Navigation speichern, erneut lesen und auf wirksame Ziele prüfen. Erst nach Anzeige der Folgen für die Startseite und Bestätigung den Modus separat ändern. Bei Teilfehlern bestätigte und offene Quellen einzeln benennen.
+Maßgeblich sind [die Szenarien](specs/app-navigation-configuration/spec.md) und die [Verwendungsprüfung im Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#63-verwendungen-vor-strukturänderungen-prüfen).
+
+- **1a.** Für eine gemeinsame Vorschauversion jede Quelle unabhängig auflösen und einzeln speichern. Vor dem Speichern den Wirkungsbereich mit den für ihn geltenden Navigationsarten abgleichen. Auch eine im Vorschaukontext inaktive Tableiste kann für ältere Apps aktiv sein. Die Übernahme bestätigt dann ausdrücklich diese öffentliche Wirkung.
+- **1b.** Den Baum aus den wirksamen Dokumenten ableiten. Gemeinsame Ziele anhand der Dokument-ID im Mandanten öffnen. Rückverweise nur im aktuellen Pfad abbrechen. Die Vorschau zeigt nachgewiesene Darstellungen und kennzeichnet Lücken. Die Prüfung am Gerät bleibt erforderlich.
+- **1d.** Ein Auswahlfeld steuert Tableiste oder Seitenmenü. Die Zielkonfiguration muss vor dem Moduswechsel bestätigt sein. Anschließend je betroffenem Versionsbereich Einstiege, Indexziele und wirksame Tabs einschließlich Positionsansagen prüfen. Bei unklarer Wirkung bleibt die jeweilige Strukturänderung gesperrt. Erst nach Anzeige der Folgen und Bestätigung den Modus separat schreiben. Ein unbestätigter Ausgang erfordert erneutes Lesen.
+- **Seiten in 1d.** Für neue JSON-Dokumente den exakten Namen über den geprüften Mainserver-Vertrag sichern und die Identität unabhängig zurücklesen. Eine gewählte Variante erst nach gesonderter Entfernung aller Verweise und Prüfung der Rückfälle löschen. Das bestehende Variantenrecht bleibt erforderlich.
 
 Die vorhandene Listenprüfung auf ungültige oder doppelte Ursprünge und Revisionskonflikte bleibt bestehen. Für neue Einträge ist ein fehlender Ursprung nur bei erlaubter Neuanlage zulässig. Keine dauerhafte Identität aus der Listenposition ableiten. Vor der späteren Delegation stabile Identitäten und private Entwürfe nachweisen.
 
 ## Frühere Entscheidungen zum Vergleich
 
-Die folgenden Festlegungen vom Dezember dokumentieren die Ausgangslage einschließlich der damaligen Einschränkungen und Sonderfälle. Die früheren Schreibverbote für Modus, Reihenfolge und Ziele, die Beschränkung auf zwei Iconbibliotheken und das gemeinsame Speichern beider Dateien sind durch die oben verlinkten Anforderungen ersetzt.
+Die folgenden Festlegungen vom Dezember dokumentieren die Ausgangslage einschließlich der damaligen Einschränkungen und Sonderfälle. Für den aktuellen Lieferumfang gelten die oben verlinkten Anforderungen. Sie ersetzen insbesondere die frühere Bindung an das Leitdokument, das gemeinsame Speichern, die Schreibverbote für Modus, Reihenfolge und Ziele sowie die Beschränkung auf zwei Iconbibliotheken.
 
 1. **Eigenes Plugin** (#2183 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 131). Lesen mit dem Leserecht des Plugins, Speichern mit dem Schreibrecht. Seite „Navigation“ unter „App“ (#2183 Menüfolge).
 2. **Versionswähler** (Philipp, 03.12.2026) mit `globalSettings` als Leitdokument und `tabNavigation` und `about` als Folgedokumenten. Der Server liefert die Versionsbereiche von `globalSettings` ohne IDs und Inhalt (Vertrag Entscheidung 11).

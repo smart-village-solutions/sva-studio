@@ -35,6 +35,7 @@
 - [x] 3.6 Fehlerzustand bei `status: 'invalid'` (ganze Auswahl, Speichern gesperrt) und Kennzeichnung `duplicate`, mit Verweis auf die Seite „App-Konfiguration“.
 - [x] 3.7 Texte unter `interfaces.appConfiguration.versions.*` in DE und EN.
 - [x] 3.8 Komponententests: Optionsbeschriftungen, Schreibschutz und Freischalten, Dialog nur bei älterer Variante, Rückmeldung nennt den Bereich, Wechsel bei ungespeicherten Änderungen gesperrt, ältere Variante freischalten → Feld ändern → „Zur neuesten Version wechseln“ ist gesperrt und wechselt erst nach Speichern oder Verwerfen, Abweichungshinweis mit Werten, Geheimnis nur mit Zustand, ungültige Nummer sperrt Speichern.
+- [ ] 3.9 In „Seiten & Navigation“ die bestätigte App-Version oder eine ausdrückliche Vorschauauswahl über alle Reiter beibehalten. Abweichende Quellvarianten, Kontextwechsel und den Verlust der Freischaltung bei Quellenwechsel testen.
 
 ## 4. Dokumentation
 

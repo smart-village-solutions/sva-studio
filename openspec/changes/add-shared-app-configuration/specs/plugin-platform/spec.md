@@ -2,7 +2,7 @@
 
 ### Requirement: App-Einstellungen sind im App-Zweig der Studio-Seitenleiste erreichbar
 
-Bei den mit #2180 verknüpften App-Einstellungs-Issues bezeichnet **Anwendungen → App** die Zwischenüberschrift **Anwendungen** und das Untermenü **App** in der Studio-Seitenleiste. Der Editor MUST am konkreten Unterpunkt erreichbar sein, den das jeweilige Issue nennt. Das Plugin `application-workspace` betreibt die Kachelseite für Links zu anderen Anwendungen. Die fachliche Zuständigkeit des jeweiligen Plugins gilt unabhängig vom gemeinsamen Ort in der Navigation.
+Die App-Einstellungen aus #2180 MUST unter **Anwendungen → App** in der Studio-Seitenleiste erreichbar sein. Die drei Bereiche sind **Allgemein**, **Seiten & Navigation** und **Module**. Startseite, Hauptnavigation und Navigationsseiten MUST als berechtigte Reiter in „Seiten & Navigation“ erscheinen. Design, Suche und Filter, Profile, Sprache, Texte und Analytics gehören unter „Allgemein“. Für Fachmodule MUST der Unterpunkt des jeweiligen Issues unter „Module“ gelten. Das Plugin `application-workspace` betreibt die Kachelseite für Anwendungslinks. Die Zuständigkeiten der Plugins bleiben getrennt.
 
 #### Scenario: App-Einstellungen aus dem jeweiligen Menüpunkt öffnen
 
@@ -48,6 +48,14 @@ Der Host MUST die sichtbaren Reiter aus den aktiven und lesbaren Beiträgen bild
 
 Der Host MUST in beiden Modi dieselben Rechte, Versionsgrenzen und fachlichen Prüfungen anwenden. Für nicht einzeln registrierte Eigenschaften MUST der Host einen bestätigten Dokument- oder Teilbaumumfang einschließlich Plugin, Aktion, Mandant und Variante verwenden. Jeder geänderte, neue oder entfernte Pfad MUST geprüft werden, auch beim Ersetzen von Elternobjekten und Listen. Ohne bestätigte Zuständigkeit MUST ein Schreibversuch abgewiesen werden. Für jede geänderte Quelle MUST der Host die Revision prüfen, den Stand unabhängig zurücklesen und das Ergebnis separat melden. Der bisherige Pflegeweg MUST bis zur nachgewiesenen Abdeckung erhalten bleiben.
 
+Das vorhandene Feldregister MUST die Zuständigkeit festlegen. Vollständiges JSON ist nur für eine vollständig zugeordnete Quelle zulässig. Bei gemischten Dateien MUST der Host ausschließlich freigegebene Ausschnitte liefern und fremde Werte beim Schreiben erhalten. Speziellere Feldregeln und die Geheimnisbehandlung MUST auch für Rohtext, Vergleiche, Reparatur und Konfliktantworten gelten. Bei unklarer Trennung MUST die Reparatur gesperrt bleiben.
+
+#### Scenario: Geschützter Wert in einer beschädigten Quelle
+
+- **GIVEN** ein Fehler in `globalSettings` verhindert die sichere Trennung von Startseitenfeldern und einem hinterlegten Messdienstschlüssel
+- **WHEN** eine berechtigte Person die Rohtextreparatur öffnet
+- **THEN** erhält sie nur einen Befund ohne Rohtext oder Schlüssel und kann die Datei nicht überschreiben
+
 #### Scenario: Ersetzen eines gemischten Objekts
 
 - **GIVEN** nur ein Teilbaum von `globalSettings` ist freigegeben
@@ -66,3 +74,19 @@ Der Host MUST in beiden Modi dieselben Rechte, Versionsgrenzen und fachlichen Pr
 - **WHEN** nur für die erste Quelle ein erfolgreicher Abgleich und ein passendes Rücklesen vorliegen
 - **THEN** meldet der Host die Ergebnisse getrennt und keinen Gesamterfolg
 - **AND** offene Änderungen bleiben im Editor und bestätigte Änderungen werden nicht erneut gesendet
+
+### Requirement: Gemeinsame Vorschau mit unabhängigen Quellen
+
+Für „Seiten & Navigation“ MUST der Host jede unabhängige Quelle für dieselbe gewählte App-Version nach der vorhandenen Mainserver-Regel auflösen. Unterschiedliche Gültigkeitsbereiche sind zulässig. Der Host MUST vor jeder Einzelspeicherung die Berechtigung, Quelle, wirksame ID, den betroffenen Bereich und die Revision erneut prüfen. Eine geänderte Zuordnung oder ein geänderter Wirkungsbereich MUST die Speicherung bis zur erneuten Prüfung stoppen. Der Vertrag für gekoppelte Moduldokumente bleibt unverändert.
+
+#### Scenario: Überlappende Bereiche
+
+- **GIVEN** App 5.0.0 verwendet `globalSettings` ab 5.0.0 und „Rathaus“ ab 4.5.0
+- **WHEN** die Redaktion „Rathaus“ ändert
+- **THEN** zeigt Studio vor dem Speichern die Wirkung ab 4.5.0 und bestätigt nach dem Schreiben nur die Änderung an „Rathaus“
+
+#### Scenario: Neue Variante seit dem Öffnen
+
+- **GIVEN** nach dem Öffnen von „Rathaus“ ab 4.5.0 ist eine neue Variante ab 5.0.0 hinzugekommen
+- **WHEN** die Redaktion für App 5.0.0 speichern will
+- **THEN** bleibt die Eingabe erhalten und der Host schreibt weder die bisherige noch die neue Variante

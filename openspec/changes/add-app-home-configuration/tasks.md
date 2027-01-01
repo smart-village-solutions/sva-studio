@@ -1,6 +1,6 @@
 [Tracking in GitHub Issue #2187](https://github.com/smart-village-solutions/sva-studio/issues/2187)
 
-Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-selection`.
+Lieferabschnitt 1c setzt `add-app-configuration-module-contract`, `add-app-version-selection` und die freigegebenen JSON-Bereiche aus `add-shared-app-configuration` voraus.
 
 ## 0. Vorbereitung
 
@@ -15,10 +15,10 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 1.2 Projektion: Standardaufbau bei fehlendem, `null` oder leerem `homeScreenConfig`; `sections.show*: null` als aus; `homeScreenConfig[].show: null` als an.
 - [ ] 1.3 Abschnitte und Zusatzfelder verlustfrei abgleichen. Neue Einträge und Wiederholungen nach Typ, Quelle und Version prüfen.
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
-  - ohne `homeScreenConfig`: `showEvents` geschrieben, kein `homeScreenConfig`; Änderung an `homeSections` → abgewiesen
+  - Standardaufbau bearbeiten und unveränderte Form der fehlenden, leeren oder `null`-Liste prüfen. Die ausdrückliche Umstellung ab 4.3.0 mit `showEvents: null`, Drawer-Abschnitten, Abbruch, unklarer Quelle und verweigertem Direktaufruf ohne Bestätigung testen.
   - Umsortieren erhält `publicJsonFile`, `categoriesNews`, `skipLastDivider`, unbekannte Schlüssel und Einträge
   - Anzahl ändert nur `queryVariables.limit`; 0 → `invalid`
-  - Überschrift mit eigenem `title` → Eintrag. Ohne eigenen Titel → `sections.headlineEvents`. Bei Varianten ausschließlich vor 4.3.0 bearbeiten Überschrift und Button-Text immer die Felder in `sections`, auch bei einem vorhandenen Eintrag mit beiden eigenen Texten
+  - Zwei Veranstaltungsblöcke mit geerbten Werten ändern. Lokale Überschrift und Button einzeln setzen und zurücksetzen. Gemeinsame Texte nur bei ausdrücklicher Änderung des Standards schreiben. Vor 4.3.0 nur `sections` bearbeiten.
   - Variante bis vor 4.3.0: `homeSections` → `rejected` (`belowMinAppVersion`); `homeShow*` speicherbar
   - Rechte: nur `application-workspace.settings.*` → `rejected`; Plugin inaktiv → abgewiesen
 
@@ -34,7 +34,7 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 3.2 Abschnitte, Reihenfolge, „Abschnitt anzeigen“, Anzahl, Überschrift und Button nach `design.md`, Entscheidungen 2–7; Hilfetexte „Ohne Angabe gilt: …“.
 - [ ] 3.3 Texte in DE und EN.
 - [ ] 3.4 Komponententests: Hinweis ab 4.3.0 und unveränderte `sections.show*` beim Ausblenden eines Abschnitts in einer gemischten Variante, mit und ohne `homeScreenConfig`, Variante vor 4.3.0, Schreibschutz ohne Schreibrecht.
-- [ ] 3.5 Wiederholungen, leere Liste, Widget-Grenzen und Wechsel zwischen Tabbar und Drawer ohne Verlust von Quellen prüfen.
+- [ ] 3.5 Übernahme des Standards, Wirkungsvergleich, Abbruch, Bestätigung beim letzten Abschnitt, Wiederholungen und Widget-Grenzen prüfen. Beim Wechsel der Hauptnavigation in 1d bleiben Quellen erhalten.
 
 ## 4. Dokumentation
 

@@ -1,5 +1,21 @@
 ## ADDED Requirements
 
+### Requirement: Gemeinsame Vorschauversion für Seiten und Navigation
+
+Außerhalb der nachfolgend beschriebenen Modulseiten MUST „Seiten & Navigation“ dieselbe Vorschauversion über alle drei Reiter beibehalten. Beim Einstieg und nach einem Kontextwechsel MUST die eindeutig bestätigte aktuelle App-Version des Mandanten vorausgewählt sein. Ohne Bestätigung MUST die Redaktion eine Vorschauversion wählen. Die höchste Konfigurationsnummer allein reicht dafür nicht aus. Eine ältere App-Version oder ältere Quellvariante MUST bis zur expliziten Freischaltung der Quelle schreibgeschützt sein. Ein Wechsel der Quelle oder Version MUST die Freischaltung aufheben. Ungespeicherte Eingaben MUST den Versionswechsel verhindern. Nach Neuladen oder Verlassen des Bereichs MUST wieder die Einstiegsregel gelten.
+
+#### Scenario: Spätere Konfiguration als ausgelieferte App
+
+- **GIVEN** für den Mandanten ist App 5.0.0 bestätigt und es existiert eine Variante ab 9.9.9
+- **WHEN** die Redaktion von „Startseite“ zu „Navigationsseiten“ wechselt
+- **THEN** bleibt die Vorschau bei 5.0.0 und jede Quelle zeigt ihren eigenen Gültigkeitsbereich
+
+#### Scenario: Unbekannter Auslieferungsstand
+
+- **GIVEN** keine aktuelle App-Version ist eindeutig bestätigt
+- **WHEN** die Redaktion „Seiten & Navigation“ öffnet
+- **THEN** fordert Studio vor der Bearbeitung zur Auswahl auf und bezeichnet keine Konfigurationsnummer als ausgelieferte Version
+
 ### Requirement: Ein Versionswähler für den Bereich App › Module
 
 Das Studio MUST auf der Modul-Übersicht und allen Modul-Detailseiten unter `/app-configuration/modules` einen Wähler „App-Version“ für die Varianten der bearbeiteten Datei anzeigen. Die Auswahl MUST je Konfigurationsdatei gelten und beim Seitenwechsel innerhalb des Bereichs für dieselbe Datei erhalten bleiben. Lesen und Schreiben MUST ausschließlich die Auswahl der jeweils bearbeiteten Datei verwenden.
@@ -20,7 +36,7 @@ Das Studio MUST auf der Modul-Übersicht und allen Modul-Detailseiten unter `/ap
 
 ### Requirement: Hinweis zur gewählten Version
 
-Bei einer eindeutigen neuesten Variante MUST unter dem Wähler ein grüner Hinweis „Aktuelle Version“ mit ihrem Gültigkeitsbereich stehen. Bei ausschließlich unversionierter Datei MUST der Hinweis „Änderungen gelten für alle App-Versionen“ lauten. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ stehen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
+Auf Modulseiten MUST bei einer eindeutigen neuesten Variante unter dem Wähler ein grüner Hinweis „Aktuelle Version“ mit ihrem Gültigkeitsbereich stehen. Bei ausschließlich unversionierter Datei MUST der Hinweis „Änderungen gelten für alle App-Versionen“ lauten. Bei einer älteren Variante MUST ein gelber Hinweis „Ältere Version“ stehen, der die Aktionen „Diese Version bearbeiten“ und „Zur neuesten Version wechseln“ selbst enthält.
 
 #### Scenario: Aktuelle Version
 
@@ -58,7 +74,7 @@ Der Wähler MUST jede Variante mit dem Bereich der App-Versionen benennen, für 
 
 ### Requirement: Standard ist die neueste Variante, die Auswahl wird nicht gespeichert
 
-Ohne Auswahl MUST die neueste Variante der jeweiligen Datei gelten. Bei Gleichstand auf der höchsten Nummer MUST die automatische Auswahl leer bleiben. Die Seite MUST eine explizite Lesewahl verlangen. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
+Auf Modulseiten MUST ohne Auswahl die neueste Variante der jeweiligen Datei gelten. Bei Gleichstand auf der höchsten Nummer MUST die automatische Auswahl leer bleiben. Die Seite MUST eine explizite Lesewahl verlangen. Die Auswahl MUST NOT in URL oder Browser-Speicher abgelegt werden. Neuladen, Benutzer-, Instanz- oder Organisationswechsel und das Verlassen des Bereichs MUST auf die neueste Variante zurücksetzen.
 
 #### Scenario: Zurück nach Verlassen des Bereichs
 
@@ -68,7 +84,7 @@ Ohne Auswahl MUST die neueste Variante der jeweiligen Datei gelten. Bei Gleichst
 
 ### Requirement: Ältere Varianten zunächst schreibgeschützt
 
-Ist eine ältere Variante gewählt, MUST die Seite den Hinweis „Ältere Version“ mit ihrem Gültigkeitsbereich zeigen und alle Felder schreibgeschützt darstellen. Erst die Aktion „Diese Version bearbeiten“ MUST die Felder freischalten; danach MUST der Hinweis „Sie bearbeiten eine ältere Version“ lauten. Ein Versions- oder Dateiwechsel MUST die Freischaltung aufheben.
+Ist auf einer Modulseite eine ältere Variante gewählt, MUST die Seite den Hinweis „Ältere Version“ mit ihrem Gültigkeitsbereich zeigen und alle Felder schreibgeschützt darstellen. Erst die Aktion „Diese Version bearbeiten“ MUST die Felder freischalten; danach MUST der Hinweis „Sie bearbeiten eine ältere Version“ lauten. Ein Versions- oder Dateiwechsel MUST die Freischaltung aufheben.
 
 #### Scenario: Ältere Variante öffnen
 
@@ -84,7 +100,7 @@ Ist eine ältere Variante gewählt, MUST die Seite den Hinweis „Ältere Versio
 
 ### Requirement: Speichern in älterer Variante bestätigen
 
-Speichern in einer älteren Variante MUST eine Bestätigung verlangen, die den Gültigkeitsbereich nennt. Die Rückmeldung nach dem Speichern MUST den Gültigkeitsbereich nennen. Speichern in der neuesten Variante MUST ohne Dialog erfolgen.
+Speichern in einer älteren Variante MUST eine Bestätigung verlangen, die den Gültigkeitsbereich nennt. Die Rückmeldung nach dem Speichern MUST den Gültigkeitsbereich nennen. Auf Modulseiten MUST das Speichern in der neuesten Variante ohne Dialog erfolgen. In „Seiten & Navigation“ bleiben die Bestätigungen für Strukturänderungen und öffentliche Auswirkungen erforderlich.
 
 #### Scenario: Bestätigt speichern
 

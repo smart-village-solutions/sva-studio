@@ -8,25 +8,30 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 - [ ] 0.2 Nebenbefunde `Screen` und Deep-Links (`design.md`, Befunde 2 und 3) an das App-Team melden.
 - [ ] 0.3 Plugin anlegen (Planungskennung `app-navigation`, technische ID bei der Umsetzung festlegen, #2183 Z. 13) mit Lese- und Schreibrecht, Aktivierung je Mandant; Registrierung im Plugin-Katalog und in der Rollenverwaltung wie `weather`.
 
-## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
+## 1a. Bestehende Navigation
 
-- [ ] 1.1 `tabNavigation`, `navigation`, `about`, `homeAbout`, Kachel- und Listenseiten mit den wirksamen Varianten und Begleitdokumenten auflösen. Unbekannte Schlüssel und Reihenfolge erhalten.
-- [ ] 1.2 Nur `globalSettings.navigation` für den Moduswechsel autorisieren. Leere und fehlende Quellen, fünf Standard-Tabs, Startseite, Deep-Links und `targetTabIndex` prüfen.
-- [ ] 1.3 Strukturänderungen im Formular und JSON gleich prüfen. Konflikte, doppelte und ungültige Ursprünge, bestehende Dreierleiste, Standardnamen und Positionsansagen testen.
-- [ ] 1.4 Zielkonfiguration vor Aktivierung zurücklesen. Wechsel bei Konflikt oder fehlendem Ziel verhindern. Teilerfolge je Dokument und unveränderte Quellen prüfen.
-- [ ] 1.5 Mindestversionen 4.1.0 und 5.0.0 für bisherige Felder, unbekannte Icons, Bildvarianten, leere und doppelte Titel sowie fremde Dokumente und Plugin-Rechte testen.
+- [ ] Einstieg unter „Seiten & Navigation“ und Ortsangabe in #2183 angleichen. Reiter, Breadcrumbs und direkte Zugriffe mit getrennten Rechten prüfen.
+- [ ] `tabNavigation`, `navigation`, `about` und `homeAbout` je Vorschauversion auflösen. Leere und fehlende Quellen, fünf Standard-Tabs, Rückfälle und eine bestehende Dreierleiste prüfen.
+- [ ] Individuelle Tabs und einspaltige Menüeinträge mit Formular und berechtigtem JSON bearbeiten. Umsortieren im Menü, Konflikte, unbekannte Schlüssel, Standardnamen, doppelte Titel und Mindestversionen 4.1.0 und 5.0.0 testen.
+- [ ] Die Wirkung in anderen App-Versionen vor jedem Speichern prüfen, auch bei inaktiver Navigation. Pro Quelle Rechte, Revision, Rücklesen und unbestätigte Ergebnisse testen. Modus und Tabstruktur schützen.
 
-## 2. Route und Navigation
+## 1b. Navigationsseiten
 
-- [ ] 2.1 Einstieg unter „Seiten & Navigation“ mit #2183 abgleichen. Reiter je Plugin aktivieren und Breadcrumbs sowie Direktaufrufe mit getrennten Rechten prüfen.
-- [ ] 2.2 Baum mit mehreren Wurzeln, Mehrfachverwendung, Zyklen und fehlenden Zielen umsetzen. Löschung eines Links und der Zielseite getrennt testen.
+- [ ] Baum aus wirksamen Varianten und Begleitdokumenten ableiten. Mehrere Wurzeln, gemeinsame Ziele, Zyklen und „Seiten ohne bekannten Verweis“ prüfen.
+- [ ] Dreispaltigen Editor, vorhandenen IconPicker und Mediendialog verwenden. App-eigene Symbole, aktive Icons, Bildkacheln und externe URLs prüfen.
+- [ ] Ziele, Abfragen und Sonderkonfigurationen samt verlustfreiem Moduswechsel und Rücklesen testen. Ungültige und doppelte Listenursprünge abweisen. Verknüpfungen unabhängig von Zielseiten entfernen.
 
-## 3. Oberfläche
+Der [Startseiteneditor in 1c](../add-app-home-configuration/tasks.md) bleibt beim Startseitenplugin.
 
-- [ ] 3.1 Tabbar vor Drawer, einspaltige Einträge, gekoppelte Auswahl, Sperrhinweise und Vorschau betroffener Startseitenabschnitte umsetzen.
-- [ ] 3.2 Formular und JSON für Ziele, Abfragen und Sonderkonfigurationen samt verlustfreiem Wechsel und Rücklesen testen.
-- [ ] 3.3 Dreispaltigen Editor, vorhandenen IconPicker und Mediendialog verwenden. App-eigene Symbole, aktive Icons, Bildkacheln und externe URLs prüfen.
-- [ ] 3.4 Texte DE/EN, Tastatursteuerung, Schreibschutz, Konflikte und direkte Wirkung auf die öffentliche App prüfen. Keine privaten Entwürfe im öffentlichen JSON.
+## 1d. Strukturänderungen
+
+- [ ] Eine Auswahl für Tableiste oder Seitenmenü mit Auswirkung auf die Startseite umsetzen. Zielkonfiguration separat zurücklesen. Nur `globalSettings.navigation` ändern und den Modus unabhängig bestätigen.
+- [ ] Vor Änderungen der Tabstruktur App-Start, Deep-Links, `targetTabIndex`, wirksame Anzahl und Positionsansagen je betroffenem App-Stand prüfen. Bei Unklarheit die Aktion in Formular und JSON sperren.
+- [ ] Neuanlage mit exaktem Namen, ID und Version sowie Ablehnung einer Löschung bei Verweisen, ungeklärten Varianten oder fehlendem Variantenrecht prüfen.
+
+## 3. Gemeinsame Bedienung
+
+- [ ] Texte DE/EN, Tastatursteuerung, Schreibschutz, Konflikte und direkte Wirkung auf die öffentliche App je Abschnitt prüfen. Keine privaten Entwürfe im öffentlichen JSON.
 
 ## 4. Dokumentation
 

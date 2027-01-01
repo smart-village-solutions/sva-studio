@@ -6,7 +6,7 @@ Die App-Konfigurationseditoren benötigen einen gemeinsamen, verlustfreien Mains
 
 ## Erweiterung für Seiten & Navigation
 
-Das [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md) bündelt mehrere Plugins unter einem Einstieg. Die Erweiterung betrifft die Freigabe einzelner Beiträge, bestätigte JSON-Teilbäume und die Rückmeldung je Dokument. Sie ist getrennt vom bereits freigegebenen ersten Abgleich zu prüfen. Die Ortsangaben der betroffenen Folge-Issues zu #2180 vor Umsetzung abstimmen.
+Das [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#lieferabschnitte) bündelt die Beiträge unter **Anwendungen → App → Seiten & Navigation**. Ab 1a ermittelt der bestehende Host pro unabhängiger Quelle die wirksame Variante für die gemeinsame Vorschau, prüft die bestätigten JSON-Bereiche und meldet das Ergebnis je einzelner Speicherung. Gekoppelte Moduldokumente behalten ihre bisherige Bindung. Die Erweiterung ist getrennt vom bereits freigegebenen ersten Abgleich zu prüfen. Abweichende Ortsangaben der Folge-Issues zu #2180 vor Umsetzung angleichen.
 
 ## Freigabe und Status
 

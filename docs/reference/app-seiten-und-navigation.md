@@ -2,24 +2,33 @@
 
 **Stand 1. Januar 2027 · Zielbild für Redaktion, Design und Entwicklung**
 
-Eine Gemeinde soll ihren Teil einer Kreisapp selbst gestalten und einzelne Kacheln oder Listeneinträge veröffentlichen können. Der Landkreis behält die Kontrolle über die gemeinsame Startseite, die Hauptnavigation und die Zuordnung der Bereiche. Alle beteiligten App-Manager können nachvollziehen, wie die Seiten zusammenhängen und welche App-Versionen eine Änderung erreicht.
+Zuerst soll das zentrale App-Management bestehende Apps ohne Entwicklungsunterstützung pflegen können. Alle berechtigten Einstellungen müssen erreichbar bleiben und Änderungen dürfen keine unbeteiligten Werte überschreiben. Später gestaltet jede Gemeinde ihren Teil einer Kreisapp und veröffentlicht einzelne Kacheln oder Listeneinträge. Der Landkreis behält die Kontrolle über Startseite, Hauptnavigation und die Zuordnung der Bereiche.
 
-Dieses Dokument fasst die Produktentscheidungen und die Entwürfe auf der Figma-Seite [App · Navigation](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=523-3720) zusammen. Die folgenden Bedienabläufe beschreiben das Zielbild. Hinweise zum **heutigen App-Verhalten** beruhen auf dem lokalen Quellcode. **Vorschläge** und **offene Entscheidungen** sind gesondert gekennzeichnet. Die Figma-Prototypen verwenden Beispieldaten. Sie belegen weder eine produktive Umsetzung noch die Auslieferung an Mobilgeräte.
+Dieses Dokument beschreibt die geplante Bedienung. Die [Figma-Entwürfe „App · Navigation“](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=523-3720) illustrieren das Zielbild mit Beispieldaten. Bei abweichenden Entwürfen gelten die folgenden Entscheidungen. [Abschnitt 9](#9-einordnung-in-die-bestehende-planung) trennt die Nachweise aus Quellcode und Bestandsdaten von der noch ausstehenden Abnahme auf Mobilgeräten.
 
 ## Lieferabschnitte
 
-1. **Zentrale App-Verwaltung.** Berechtigte App-Manager bearbeiten die wirksame öffentliche Konfiguration direkt. Vor dem Speichern zeigt Studio die betroffenen Dokumente, Varianten und Änderungen sowie die Wirkung beim nächsten Abruf. Lokale Änderungen im Editor sind keine privaten redaktionellen Entwürfe. Die Statusauswahl und die Vergabe von Gemeinderechten bleiben gesperrt.
-2. **Dezentrale Pflege und Einzelveröffentlichung.** Erst nach dem Nachweis stabiler Seiten- und Eintragsidentitäten, getrennter Entwürfe, serverseitiger Organisationsrechte und konfliktfreier Veröffentlichung wird der Ablauf für Gemeinden freigegeben. Dieser Nachweis ist keine Voraussetzung für die zentrale Pflege.
+| Abschnitt | Was die Redaktion danach kann | Voraussetzung für die Freigabe |
+| --- | --- | --- |
+| **1a · Bestehende Navigation** | Individuelle Tabs beschriften und Einträge im Seitenmenü oder in einer Informationsliste umsortieren | Wirksame Variante je Quelle, geschützte JSON-Bearbeitung, unveränderte Zusatzparameter und bestätigtes Rücklesen |
+| **1b · Navigationsseiten** | Kacheln und Listen bearbeiten, Bilder ersetzen, Ziele ändern und gemeinsame Verwendungen erkennen | Eindeutige Quellen und Zuständigkeiten, verlustfreier Listenabgleich, gemeinsamer Mediendialog |
+| **1c · Startseite** | Den Standardaufbau pflegen, bewusst einen eigenen Aufbau erstellen und Listen mit eigenen Filtern wiederholen | Übernahme des wirksamen Aufbaus geprüft, ältere Apps und gemeinsam verwendete Werte geschützt |
+| **1d · Strukturänderungen** | Hauptnavigation wechseln, Tabstruktur ändern und neue Seiten anlegen | Je Aktion geprüfte Einstiege, Verwendungen und Varianten. Für Neuanlagen zusätzlich exakter Name und überprüfte Identität |
+| **2 · Dezentrale Pflege** | Einzelne Einträge eigenständig veröffentlichen und Bereiche an Gemeinden vergeben | Stabile Identitäten, private Entwürfe, serverseitige Organisationsrechte und getestete Konfliktbehandlung |
+
+**Für 1a bis 1d** gilt die direkte Pflege öffentlicher Varianten. Vor jedem Speichern zeigt Studio die Quelle, die Änderungen und ihre Wirkung beim nächsten Abruf. Ungespeicherte Eingaben bleiben lokal. Jeder Abschnitt umfasst die berechtigte JSON-Bearbeitung seiner Quellen. Der bisherige Pflegeweg bleibt für offene Fälle bestehen. Erst die [Abnahme der Bestandsabdeckung](#ablösung-des-bisherigen-pflegewegs) erlaubt seine Ablösung.
+
+**Für Lieferabschnitt 2** gelten das [Kreisbeispiel](#2-durchgängiges-beispiel-einer-kreisapp) und die Gemeinderechte aus Abschnitt 3. Bis dahin gibt es keine Freigabe privater Entwürfe oder Delegation an Gemeinden.
 
 ## Technische Einordnung und Freigabe
 
-**Prüfstand 1. Januar 2027.** Der visuelle Editor ist mit den vorhandenen Datenformaten grundsätzlich umsetzbar. Die App liest öffentliche Dokumente. Der Mainserver speichert jeweils ein vollständiges Dokument in einer bestimmten Version. Ein Entwurf, eine fremde Organisation und eine Verknüpfung sind darin keine eigenständig geschützten Objekte. Die folgenden Grenzen gelten für alle später beschriebenen Zielabläufe und die Figma-Beispiele.
+**Prüfstand 1. Januar 2027.** Die App liest öffentliche Dokumente. Der Mainserver speichert jeweils ein vollständiges Dokument in einer bestimmten Version. Ein Entwurf, eine fremde Organisation und eine Verknüpfung sind darin keine eigenständig geschützten Objekte. Der Lieferabschnitt bestimmt, wann eine Funktion angeboten wird. Die folgende Kennzeichnung beschreibt, wie sie mit den vorliegenden Daten bedienbar ist.
 
 | Kennzeichnung im Studio | Bedeutung |
 | --- | --- |
 | **Formular + JSON** | Die geprüfte App verwendet diese Struktur. Studio kann dafür einen Editor anbieten. Beide Modi arbeiten am selben Stand. |
 | **Nur JSON** | Das Formular deckt den Bestand nicht vollständig ab. Die berechtigte Person darf die Originalstruktur sehen und bearbeiten. Bei unsicherer Wirkung zeigt Studio eine Warnung. |
-| **🔒 Gesperrt** | Die benannte Funktion fehlt in der App, im Mainserver oder im sicheren Studio-Schreibweg. Die Aktion bleibt sichtbar und inaktiv. Der Grund steht am Schloss, erreichbar per Maus, Tastatur und Touch. |
+| **🔒 Gesperrt** | Bei einer Einschränkung an vorhandenen Daten bleibt die betroffene Aktion inaktiv. Die Begründung ist per Maus, Tastatur und Touch erreichbar. Künftige Optionen ohne Bezug zum Bestand entfallen in der Oberfläche. |
 
 Die Kennzeichnung zeigt die technische Machbarkeit. Sie ist keine Aussage darüber, welche Editorfunktionen schon ausgeliefert sind. Eine gesperrte Funktion sperrt **nur die betroffene Aktion**. Beispielsweise bleibt ein vorhandener Drawer-Eintrag mit einem historischen Icon-Schlüssel in JSON bearbeitbar, obwohl die App das Icon nicht anzeigt. Eine fehlende Berechtigung gilt dagegen in beiden Modi.
 
@@ -29,7 +38,7 @@ Die Kennzeichnung zeigt die technische Machbarkeit. Sie ist keine Aussage darüb
 | --- | --- |
 | Tableiste, Drawer, Reihenfolge, bestehende Kachel- und Listenseiten, konfigurierte Startseitenabschnitte | **Formular + JSON** für bekannte Strukturen der gewählten App-Version. Für abweichende Strukturen ist **Nur JSON** erforderlich. Die Editorfunktionen müssen in Studio noch umgesetzt werden. |
 | Mehrere Einstiege und wiederverwendete Seiten | **Formular + JSON** für auflösbare Verweise. Studio kann einen Baum aus den wirksamen Dokumenten ableiten. Unbekannte oder nicht auflösbare Verweise sichtbar lassen. Ein fehlender Nachweis eines Links belegt keine ungenutzte Seite. |
-| Getrennte Hauptnavigation für iOS und Android, Tabbar und Drawer gleichzeitig, Drawer-Icons und abweichender Drawer-Screenreader-Text | **🔒 Gesperrt** bis die App getrennte Optionen liest und darstellt. Aktiv bleibt die gemeinsame Auswahl einer Navigationsart. |
+| Getrennte Hauptnavigation für iOS und Android, Tabbar und Drawer gleichzeitig, Drawer-Icons und abweichender Drawer-Screenreader-Text | Keine entsprechenden Bedienelemente ohne Unterstützung der App. Vorhandene Sonderwerte bleiben im berechtigten JSON erhalten. Ab 1d gibt es eine gemeinsame Auswahl der Navigationsart. |
 | Private Entwürfe einzelner Einträge, getrennte Freigabe und sichere Delegation an Gemeinden | **🔒 Gesperrt** bis Studio private Entwürfe, Seitenidentität, Zuständigkeit und berechtigtes Veröffentlichen getrennt von öffentlichen Dokumenten abbildet. Ein Feld wie `isVisible` schützt keine Daten. |
 | Kachelseite verlustfrei zur Liste umwandeln und zurück, Verweise automatisch umschreiben | **🔒 Gesperrt** bis alle betroffenen Verweise und Begleitdokumente bekannt sind und der Wechsel ohne Teilzustände gelingt. Beide vorhandenen Formate bleiben einzeln bearbeitbar. |
 | Neue frei benannte Seiten oder Varianten mit exaktem Schlüssel | **🔒 Im bisherigen Studio-Kopierweg gesperrt**, wenn der Name verändert werden könnte. Der geprüfte SaaS-Code bietet `preserveName` für neue JSON-Dokumente. Studio muss diesen Weg anbinden und Name, Version und ID zurückprüfen. |
@@ -62,7 +71,7 @@ Anwendungen
 
 Die Menüstruktur bündelt die Bedienung. Startseite und Navigation behalten ihre eigenen Plugins, ebenso Design und die weiteren Fachbereiche unter Allgemein. Aktivierung, Leserecht und Schreibrecht werden für jeden Beitrag getrennt geprüft. Wer nur die Startseite verwalten darf, erreicht genau diesen Reiter. Der gemeinsame Einstieg verleiht keine zusätzlichen Rechte. Die zentrale Verwaltung der Sprachfreigaben bleibt von der kommunalen Textpflege getrennt.
 
-Die **Seitenstruktur** ist die Übersicht im Reiter **Navigationsseiten**. **Veröffentlichung** ist ein Status am einzelnen Navigationseintrag. Beide benötigen keinen eigenen Menüpunkt.
+Die **Seitenstruktur** ist die Übersicht im Reiter **Navigationsseiten**. Ab Lieferabschnitt 2 ist **Veröffentlichung** ein Status am einzelnen Navigationseintrag. Beide benötigen keinen eigenen Menüpunkt.
 
 ### Seiten, Einträge und Ziele
 
@@ -111,7 +120,7 @@ Die folgenden Regeln sind Abnahmekriterien für die noch fehlende Entwurfs- und 
 - Das Veröffentlichen eines Eintrags lässt andere Entwürfe und fremde Bereiche unverändert. Ein Entwurf darf auch über die öffentliche JSON-Auslieferung, Trefferzahlen oder Verwendungsorte nicht vorzeitig sichtbar werden.
 - Ein Link auf eine fremde Seite gibt weder deren Bearbeitung noch deren Entwürfe frei. Die Prüfung gilt serverseitig ebenso für direkte Aufrufe, JSON-Änderungen und die Rückmeldung bei Konflikten.
 
-**Vorschlag für die Umsetzung.** Studio hält Entwürfe und Organisationszuordnungen außerhalb der öffentlichen App-JSONs. Beim Veröffentlichen wird nur die freigegebene Änderung in die neu gelesene Variante eingearbeitet. Ein Konflikt stoppt den Schreibvorgang. Die bisherige öffentliche Fassung bleibt bis zur erfolgreichen Veröffentlichung erhalten. Fremde Entwürfe sind auch im JSON-Modus ausgeschlossen. Wie die Identität eines Eintrags über Sortierung, Umbenennung und Varianten hinweg stabil bleibt, ist noch offen.
+**Vorschlag für Lieferabschnitt 2.** Studio hält Entwürfe und Organisationszuordnungen außerhalb der öffentlichen App-JSONs. Beim Veröffentlichen wird nur die freigegebene Änderung in die neu gelesene Variante eingearbeitet. Ein Konflikt stoppt den Schreibvorgang. Die bisherige öffentliche Fassung bleibt bis zur erfolgreichen Veröffentlichung erhalten. Fremde Entwürfe sind auch im JSON-Modus ausgeschlossen. Vor der Umsetzung müssen die stabile Identität über Sortierung, Umbenennung und Varianten hinweg sowie der Umgang mit einem Organisationswechsel geklärt sein.
 
 ## 4. App-Version und tatsächlich bearbeitete Variante
 
@@ -122,7 +131,7 @@ Der Versionswähler folgt dem [Studio-Konzept für App-Versionen](../../openspec
 | Seitenkopf | Welche App-Version soll der gesamte Editor darstellen? | 5.0.0 |
 | Eigenschaften der Seite | Welche Variante verwendet diese App und für wen gelten Änderungen? | „Rathaus“ ab 4.5.0 |
 
-Für jede referenzierte Konfiguration gilt die jeweils passende Mindestversion. Der Mainserver wählt die höchste passende Mindestversion und greift, soweit vorhanden, auf die unversionierte Variante zurück. Beim Navigieren bleibt die ausgewählte App-Version gleich. Eine einzige App-Vorschau kann daher mehrere unterschiedliche Konfigurationsstände enthalten.
+Die Auswahl gilt über alle drei Reiter. Studio verwendet die vorhandene Versionsberechnung. Jede Quelle liefert für die gewählte App-Version ihre höchste passende Mindestversion oder die unversionierte Variante. Die Bereiche dürfen voneinander abweichen. Ein Seitenwechsel ändert die gewählte App-Version nicht. Auch eine über mehrere Einstiege erreichte Seite öffnet dieselbe wirksame Variante.
 
 | Gewählte App | Vorhandene Varianten von „Rathaus“ | Wirksamer Bereich |
 | --- | --- | --- |
@@ -134,12 +143,14 @@ Für jede referenzierte Konfiguration gilt die jeweils passende Mindestversion. 
 
 [Version auswählen](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=814-5994) · [Schreibschutz](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=814-7318) · [Ältere Variante bearbeiten](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=814-7757) · [Speichern bestätigen](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=814-8224) · [Varianten vergleichen](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=814-8716)
 
-- Beim Einstieg ist die neueste Variante vorausgewählt. Ein grüner Hinweis nennt die Wirkung. Nach Neuladen oder Kontextwechsel beginnt die Auswahl wieder bei der neuesten Variante.
-- Eine ältere Version öffnet schreibgeschützt mit gelbem Hinweis. Berechtigte können **Diese Version bearbeiten** oder **Zur neuesten Version wechseln** wählen. Das Entsperren hebt keine Organisationsgrenze auf.
-- Beim Speichern einer älteren Variante bestätigt der Benutzer den tatsächlich betroffenen Bereich. Die Erfolgsmeldung benennt ihn erneut.
+- Beim Einstieg ist die für den Mandanten bestätigte aktuelle App-Version ausgewählt. Fehlt eine eindeutige Bestätigung, fordert Studio zur Auswahl einer Vorschauversion auf. Die höchste Konfigurationsnummer, etwa `9.9.9`, ist kein Nachweis einer ausgelieferten App. Nach Neuladen oder Kontextwechsel gilt wieder diese Einstiegsregel.
+- Eine ältere App-Version oder eine ältere Variante der gewählten Quelle öffnet schreibgeschützt. „Diese Variante bearbeiten“ gilt nur für diese Quelle und hebt keine Organisationsgrenze auf. Ein Wechsel der Quelle oder App-Version beendet die Freischaltung.
+- Vor dem Speichern zeigt Studio den gesamten betroffenen Versionsbereich der Quelle, einschließlich anderer App-Versionen und gemeinsam verwendeter Einstiege. Bei einer älteren Auswahl ist eine Bestätigung erforderlich. Die Rückmeldung nennt den Bereich erneut.
 - Abweichende Felder zeigen beispielsweise „In 1 anderen Version abweichend“. Ein Vergleich macht die Werte je Variante sichtbar.
 - Ungespeicherte Änderungen blockieren den Versionswechsel. Ungültige oder mehrdeutige Varianten dürfen nicht versehentlich überschrieben werden.
 - Wenn ein Ziel in der gewählten App-Version fehlt, zeigt die Oberfläche die Ursache. Sie darf keine andere Variante stillschweigend anlegen oder überschreiben.
+
+**Gemeinsame Vorschau, getrenntes Speichern.** Für App 5.0.0 kann `globalSettings` ab 5.0.0 gelten und „Rathaus“ ab 4.5.0. Beim Speichern von „Rathaus“ prüft der Host erneut die wirksame ID, den Bereich und die Revision dieser Quelle. Ändert sich die Zuordnung, muss die Redaktion die Wirkung erneut prüfen. Studio schreibt ausschließlich die bestätigte Quelle. Der bisherige Abgleich fest gekoppelter Moduldokumente mit gleichen Versionsbereichen bleibt unverändert.
 
 ## 5. Navigationsseiten
 
@@ -147,7 +158,7 @@ Für jede referenzierte Konfiguration gilt die jeweils passende Mindestversion. 
 
 [Baumübersicht in Figma](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=823-6460) · [Klickbarer Einstieg](https://www.figma.com/proto/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=823-6460)
 
-Die Übersicht zeigt standardmäßig **alle Navigationsseiten der ausgewählten App-Version**. Mehrere oberste Einträge sind möglich. Ihre Herkunft wird sichtbar, etwa Startseite, Tabbar oder Drawer-Menü. Die folgende Darstellung zeigt einen Ausschnitt der Beispiel-App.
+Die Übersicht leitet den Baum aus den wirksamen Dokumenten der ausgewählten App-Version ab. Sie zeigt alle erkennbaren Navigationsseiten mit ihren Einstiegen, etwa Startseite, Tabbar oder Drawer-Menü. Für die zentrale Pflege genügt die Dokument-ID der Variante im Mandanten. Beim Sortieren ordnet der vorhandene Listenabgleich die Einträge ihrem geladenen Ursprung zu. Ein separat gespeicherter Seitenbaum oder dauerhafte Eintrags-IDs sind dafür nicht erforderlich.
 
 ```text
 Gemeinden                              Startseite · Nur lesen
@@ -162,7 +173,7 @@ Bürgerservice                          Tabbar · Nur lesen
 Tourismus                              Tabbar · Nur lesen
 └── Freizeit & Kultur                  Liste · 2 Verwendungsorte
 
-Nicht verknüpfte Seiten
+Seiten ohne bekannten Verweis
 ├── Ferienprogramm                     Kacheln
 └── Archiv                             Liste · Nur lesen
 ```
@@ -172,9 +183,10 @@ Nicht verknüpfte Seiten
 - Die Baumansicht enthält ausschließlich Navigationsseiten. Einzelziele wie Öffnungszeiten, Nachrichtenabfragen und Webseiten erscheinen im Seiteneditor. Es gibt keinen Umschalter für einzelne Navigationsziele.
 - Beim Ein- oder Ausklappen bleibt die Reihenfolge der App erhalten. Beim Zurückkehren sollen Suchbegriff, Filter, aufgeklappte Zweige und Scrollposition wiederhergestellt werden.
 - Eine mehrfach verlinkte Seite erscheint an jedem sichtbaren Verwendungsort. Beide Verweise öffnen dasselbe Objekt. Die Detailansicht zeigt die Pfade und weist auf die gemeinsame Wirkung hin.
-- Nicht verknüpfte Seiten bleiben separat auffindbar. Eine Verknüpfung entfernen, eine weitere Verknüpfung anlegen und eine eigenständige Kopie erzeugen sind drei verschiedene Aktionen.
+- **Seiten ohne bekannten Verweis** bleiben separat auffindbar. Bei unvollständiger Prüfung weist Studio auf die Lücke hin. Eine Verknüpfung zu entfernen, eine weitere anzulegen und eine eigenständige Kopie zu erzeugen sind drei verschiedene Aktionen.
+- Bei einem Rückverweis auf eine Seite im aktuellen Pfad endet dieser Zweig mit einem Verweis. Andere Pfade zur gleichen Seite bleiben sichtbar. Die Reihenfolge der Einträge wird auf der jeweiligen Quellseite bearbeitet.
 
-**Vorschlag für Sonderfälle.** Bei einem Rückverweis auf eine Seite im aktuellen Pfad endet dieser Zweig mit einem Verweis. Andere Pfade zur gleichen Seite bleiben sichtbar. Vor dem Löschen einer Seite sollte Studio die betroffenen Verwendungsorte anzeigen und verhindern, dass unbemerkt ungültige Verweise entstehen. Die genaue Löschregel und das Verschieben im Baum sind noch offen.
+**Löschen einer Zielseite.** Erst ab 1d und nur mit dem erforderlichen Recht darf die Redaktion die ausdrücklich gewählte Variante löschen. Zuvor müssen alle betroffenen Verwendungen und mögliche Rückfälle auf andere Varianten geklärt sein. Bekannte Verweise sind vorab separat zu entfernen oder umzuhängen. Bei Restverweisen oder unvollständiger Prüfung bleibt das Löschen gesperrt. Es gibt keine automatische Bereinigung anderer Dokumente.
 
 ### 5.2 Detailseite als visueller Editor
 
@@ -184,7 +196,9 @@ Nicht verknüpfte Seiten
 | --- | --- | --- |
 | Zurück zur Übersicht, Suche, Navigationsseiten, Statische Seiten, Inhalte, Module und weitere Ziele | Pfad, Bearbeiten oder Vorschau, Smartphone im Design des Mandanten, Einfügepositionen und ausgewählter Eintrag | Seitenvariante, Organisation, Darstellungsform und Eigenschaften der Auswahl |
 
-In **Bearbeiten** wählt ein Klick das Element aus. Einträge lassen sich hinzufügen, verschieben, duplizieren und entfernen. Neben Drag-and-drop braucht es eine per Tastatur bedienbare Alternative. In **Vorschau** öffnet ein Klick das Ziel. Bearbeitungswerkzeuge und Entwürfe verschwinden. Fremde Seiten zeigen eine Leseansicht ohne aktive Bearbeitungswerkzeuge.
+In **Bearbeiten** wählt ein Klick das Element aus. Einträge lassen sich hinzufügen, verschieben, duplizieren und entfernen. Neben Drag-and-drop gibt es eine per Tastatur bedienbare Alternative. In **Vorschau** öffnet ein Klick das Ziel. Bearbeitungswerkzeuge und private Entwürfe verschwinden. Fremde Seiten zeigen eine Leseansicht ohne aktive Bearbeitungswerkzeuge.
+
+Die Vorschau zeigt den Aufbau, die für den geprüften App-Stand bekannten Darstellungen, die Ziele und die Auswirkungen auf weitere Verwendungen. Sie kennzeichnet Beispieldaten und unbekannte Darstellungen. Gerätespezifische Details, Personalisierung und das tatsächliche Navigationsverhalten werden in der Test-App abgenommen.
 
 Kacheln und Listen sind zwei Darstellungen derselben fachlichen Sammlung. **🔒 Darstellungswechsel gesperrt.** Bestehende Seiten zeigen ihre Darstellungsform an. Die spätere Umwandlung muss Reihenfolge, Ziele, Status, Verweise, Einleitungen und Zusatzinhalte erhalten. Ein Kachelbild muss nach dem Wechsel zur Liste und zurück wieder verfügbar sein. Auch lokale Personalisierungen können von Titel oder Screenreader-Text abhängen.
 
@@ -205,7 +219,7 @@ Auf der Startseite und auf Navigationsseiten zeigt die rechte Spalte unter **Gra
 
 **Gemischte Daten erhalten.** Im geprüften Gubener Stand hat `iconName` Vorrang vor `svg`, dann folgen `icon` und `tile`. Ein vorhandenes `tile` steuert zusätzlich die Größe, selbst wenn ein anderes Motiv erscheint. Das Formular zeigt in diesem Fall „Große Kachel“ und die wirksame Grafik getrennt. Beim Quellenwechsel die betroffenen Felder und die neue Vorschau vor der Bestätigung zeigen. Ohne eindeutige Abbildung bleibt der Wechsel 🔒 gesperrt. Alle Originalfelder bleiben im JSON bearbeitbar.
 
-**Welche Icons angeboten werden.** Maßgeblich sind der zugeordnete App-Build, die gewählte Konfigurationsvariante und die konkrete Komponente. Bei fester Bibliothek zeigt das Studio deren Namen an. Bei konfigurierbaren Apps berücksichtigt es `globalSettings.settings.iconFamilies` als Einzelwert oder geordnete Liste, die Vorgaben des Builds und dessen Namenszuordnungen. In Guben haben eingebettete SVGs bei gleichem Namen sogar Vorrang vor einem expliziten `iconSet`. Nur tatsächlich erreichbare Varianten anbieten. App-eigene Symbole werden mit ihrem vorhandenen Namen gespeichert. 🔒 Neue fest eingebettete Symbole erfordern einen passenden App-Build.
+**Welche Icons angeboten werden.** Maßgeblich sind der zugeordnete App-Build, die gewählte Konfigurationsvariante und die konkrete Komponente. Bei fester Bibliothek zeigt das Studio deren Namen an. Bei konfigurierbaren Apps berücksichtigt es `globalSettings.settings.iconFamilies` als Einzelwert oder geordnete Liste, die Vorgaben des Builds und dessen Namenszuordnungen. In Guben haben eingebettete SVGs bei gleichem Namen sogar Vorrang vor einem expliziten `iconSet`. Nur tatsächlich erreichbare Varianten anbieten. Dafür genügt der Nachweis für den zugeordneten Build. Eine automatische Erfassung sämtlicher Release-Zweige ist nicht erforderlich. App-eigene Symbole werden mit ihrem vorhandenen Namen gespeichert. 🔒 Neue fest eingebettete Symbole erfordern einen passenden App-Build.
 
 Fehlt der Nachweis für eine Variante, bleiben der Originalwert und „Vorschau nicht verfügbar“ sichtbar. Nur die ungesicherte grafische Auswahl sperren. Kein Ersatz durch ein ähnlich benanntes Studio-Icon. In der Tableiste reguläre und ausgewählte Grafik sowie `themeImages` gemäß Tab-Komponente getrennt berücksichtigen. Keine Bildkachel als Tab-Icon anbieten. Drawer-Icons bleiben gesperrt.
 
@@ -227,36 +241,35 @@ Unter **Anwendungen → App → Allgemein → Design → Icons** zeigt das Studi
 
 [Einspaltige Hauptnavigation in Figma](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-11655) · [Klickbarer Prototyp](https://www.figma.com/proto/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-11655)
 
-Die Tabbar steht oben, das Drawer-Menü darunter. Jeder Bereich enthält zuerst die Anzeigeoptionen, danach seine Einträge. Eine ausgeblendete Navigation lässt sich vorbereiten. Beim Umschalten bleiben ihre Einträge erhalten.
+Unter **Aktive Navigation** steht eine einzige Auswahl für die wirksame Variante. Darunter folgen die beiden unabhängig bearbeitbaren Bereiche. Die App bezeichnet das Seitenmenü als „Drawer“.
 
 ### 6.1 Anzeige und Plattformen
 
-[Alle Umschaltzustände](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=826-9736) · [Drawer aktivieren](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-12169) · [Tabbar aktivieren](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-13099) · [Hinweis am Schloss](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=822-6470)
+```text
+Aktive Navigation
+  ◉ Tableiste
+  ○ Seitenmenü
 
-| Radiobutton | Tabbar bei einem neuen Mandanten mit App | Drawer-Menü beim selben Mandanten |
-| --- | --- | --- |
-| Immer anzeigen | Ausgewählt | Verfügbar |
-| Nie anzeigen | Verfügbar | Ausgewählt |
-| Nur bei iOS anzeigen | Gesperrt | Gesperrt |
-| Nur bei Android anzeigen | Gesperrt | Gesperrt |
+Tableiste                  Aktiv für 5.0.0
+  Einträge bearbeiten
 
-Die aktuelle App wählt über `globalSettings.navigation` genau eine Hauptnavigation, `tab` oder `drawer`. Die Abfrage der Konfiguration übermittelt Name und App-Version. Eine getrennte Auswahl pro Betriebssystem ist bei gleicher App-Version heute nicht möglich.
+Seitenmenü                 Inaktiv für 5.0.0
+  Einträge bearbeiten
+```
 
-- Wer eine Navigation auf „Immer anzeigen“ setzt, stellt die andere automatisch auf „Nie anzeigen“.
-- Wer die aktive Navigation auf „Nie anzeigen“ setzt, aktiviert automatisch die andere.
-- Ein Hinweis benennt jeweils die automatisch geänderte Auswahl und erklärt, dass genau eine Navigation aktiv sein muss. Beispiel „Drawer-Menü automatisch auf ‚Immer anzeigen‘ gestellt. Die App benötigt eine aktive Hauptnavigation.“
-- Die Plattformoptionen tragen ein Schloss. Der Hinweis erscheint am Schloss bei Mouseover und soll auch per Tastatur und Touch erreichbar sein. Es gibt keinen dauerhaften Hinweisblock.
+Die App wählt über `globalSettings.navigation` genau eine Hauptnavigation, `tab` oder `drawer`. Neue Mandanten starten mit der Tableiste. Bis 1d zeigt Studio nur den wirksamen Modus. Ab 1d gilt die gemeinsame Auswahl für beide Plattformen. Getrennte Betriebssystemoptionen und gekoppelte Schalter entfallen. Der Wechsel erhält beide Konfigurationen.
 
-> **Plattformspezifische Auswahl noch nicht verfügbar**
-> Sobald die App getrennte Einstellungen für iOS und Android unterstützt, können Sie die gesperrten Optionen auswählen.
+Die früheren Figma-Entwürfe für [Umschaltzustände](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=826-9736), [Drawer](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-12169), [Tableiste](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-13099) und [Sperrhinweise](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=822-6470) zeigen noch die überholte doppelte Auswahl.
+
+**Inaktiv gilt nur für die gewählte App-Version.** Verwendet 5.0.0 den Drawer und 4.5.0 eine gemeinsame unversionierte Tableiste, verändert das Speichern der Tableiste bereits die Navigation von 4.5.0. Vor diesem Speichern nennt Studio die betroffenen Bereiche und verlangt die Bestätigung der öffentlichen Wirkung. Ungeklärte Auswirkungen verhindern die betroffene Änderung.
 
 #### Vor dem Aktivieren
 
 [Wechsel und Auswirkungen auf die Startseite](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=829-11157) · [Aktivierung gesperrt bei fehlendem Ziel](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=829-11681)
 
-Die Radiobuttons ändern zunächst die lokale Auswahl. Vor der Bestätigung zeigt Studio für die wirksame Version, welche Navigation aktiv wird, welche Ziele fehlen und welche Startseitenabschnitte hinzukommen oder entfallen. Beim Wechsel zur Tabbar können beispielsweise Service und „Über die App“ verschwinden. Deren Konfiguration bleibt erhalten.
+Die Auswahl ändert zunächst nur die Vorschau. Studio zeigt für alle betroffenen Versionsbereiche, welche Navigation aktiv würde, welche Ziele fehlen und welche Startseitenabschnitte hinzukommen oder entfallen. Beim Wechsel zur Tableiste können Service und „Über die App“ verschwinden. Deren Konfiguration bleibt erhalten.
 
-Der Server prüft vor der Umschaltung erneut die wirksamen Quellen, Revisionen, Pflichtangaben und erreichbaren Einstiege einschließlich belegter App-Standardwerte. Ein unvollständiges Ziel, ein ungeklärter Einstieg oder ein Konflikt verhindert die Aktivierung, die bisherige Navigation bleibt aktiv. Änderungen an der inaktiven Navigation zuerst separat speichern und zurücklesen. Erst danach darf der Host den Modus in `globalSettings.navigation` ändern. Kein automatischer Wechsel nach einem Teilfehler.
+Änderungen an der Zielnavigation zuerst separat speichern und zurücklesen. Anschließend prüft der Host die wirksamen Quellen, Revisionen, Pflichtangaben und erreichbaren Einstiege einschließlich belegter App-Standardwerte erneut. Ein unvollständiges Ziel, ein ungeklärter Einstieg oder ein Konflikt verhindert die Umschaltung. Erst nach Bestätigung ändert der Host ausschließlich `globalSettings.navigation` und liest die Variante zurück. Scheitert dieses letzte Rücklesen, ist der Modus **noch zu prüfen**. Keine automatische Wiederholung und keine Zusage, welcher Modus aktiv ist.
 
 ### 6.2 Einträge bearbeiten
 
@@ -264,30 +277,30 @@ Der ausgewählte Eintrag klappt unmittelbar in seiner Liste auf. Alle Felder fol
 
 | Eigenschaft | Tabbar | Drawer-Menü |
 | --- | --- | --- |
-| Umfang | Genau vier oder fünf Tabs | Beliebig viele redaktionelle Einträge |
-| Beschriftung und Ziel | Bearbeitbar | Bearbeitbar |
-| Reihenfolge | Verschiebbar | Redaktionelle Einträge verschiebbar |
-| Icon und Icon bei Auswahl | Konfigurierbar für unterstützte Varianten | Gleiche Position, deaktiviert mit Schloss |
+| Umfang | Vier oder fünf Tabs bei Neuanlage oder geänderter Anzahl | Beliebig viele redaktionelle Einträge |
+| Beschriftung und Ziel | Bei individuellen Tabs bearbeitbar, Zielwechsel ab 1d nach Prüfung | Bearbeitbar |
+| Reihenfolge | Ab 1d nach Prüfung verschiebbar | Redaktionelle Einträge verschiebbar |
+| Icon und Icon bei Auswahl | Konfigurierbar für unterstützte Varianten | Keine grafische Auswahl |
 | Text für Screenreader | Optional abweichend, sonst Beschriftung | Aktuell die sichtbare Beschriftung |
 | Hervorhebung | Optional für einen Tab | Keine entsprechende App-Funktion |
 
-Bei vier Tabs ist das ersatzlose Entfernen gesperrt. Ersetzen bleibt möglich. Bei fünf Tabs ist Hinzufügen gesperrt. Die Anzeige nennt Anzahl und Grund. Bei neuen Mandanten ist die Startseite der erste Tab. Sie kann verschoben, ersetzt oder unter Einhaltung der Mindestanzahl gelöscht werden. Damit entfällt nur der Tab. **Offen** bleibt, ob die erste Position grundsätzlich die Einstiegsseite beim App-Start bestimmt.
+Die Anzahl und Reihenfolge der Tabs sind bis 1d geschützt. Bei vier Tabs ist das ersatzlose Entfernen gesperrt, bei fünf das Hinzufügen. Die Anzeige nennt Anzahl und Grund. Bei neuen Mandanten ist die Startseite der erste Tab. Verschieben, Ersetzen oder Entfernen des ersten Tabs bleibt gesperrt, bis App-Start, Deep-Links, Indexverweise und Positionsansagen für den betroffenen App-Stand nachgewiesen sind. Das Entfernen eines Tabs erhält die Zielseite.
 
 **Bestandsschutz.** Die Grenze von vier bis fünf Tabs ist eine Studio-Vorgabe für neue oder in der Anzahl geänderte Tableisten. Im geprüften Bestand kommt auch eine Dreierleiste vor. Eine solche Variante mit Hinweis öffnen, im JSON-Modus vollständig bearbeiten und bei unveränderter Anzahl speichern lassen. Kein automatisches Auffüllen, Kürzen oder Ersetzen von Standard-Tabs. Beim Ändern der Anzahl die Zielgröße vier oder fünf prüfen. Vor Sortierung oder Entfernen auch indexbasierte Verweise wie `targetTabIndex` prüfen.
 
-**Heutiges App-Verhalten.** Vordefinierte Standard-Tabs können feste Positionsansagen wie „Tab 2 von 5“ enthalten. Bei Änderungen der Reihenfolge oder Anzahl sind korrekte Ansagen nachzuweisen. Im Drawer sind die vorgegebene Startseite und die von der App ergänzten Einstellungen als App-Vorgaben gekennzeichnet. Das seitliche Menü aus `navigation` ist von der Informationsliste `about` zu unterscheiden.
+**Heutiges App-Verhalten.** Im geprüften App-Stand verweist die Deep-Link-Konfiguration fest auf `Stack0` mit `Home`. Unbekannte Standardnamen können beim Aufbau entfallen. Vordefinierte Standard-Tabs können feste Ansagen wie „Tab 2 von 5“ enthalten. Deshalb sind bei Strukturänderungen die tatsächlich erzeugten Tabs und ihre Ansagen zu prüfen. Im Drawer sind die vorgegebene Startseite und die von der App ergänzten Einstellungen als App-Vorgaben gekennzeichnet. Das seitliche Menü aus `navigation` ist von der Informationsliste `about` zu unterscheiden.
 
 ### 6.3 Verwendungen vor Strukturänderungen prüfen
 
 Vor Verschieben, Ersetzen oder Entfernen eines Tabs und vor dem Umbenennen, Ersetzen oder Löschen einer Seite zeigt Studio die betroffenen Verwendungsorte und Varianten. Die Prüfung umfasst gemeinsam genutzte Seiten, eingehende Links, `targetTabIndex`, Deep-Links, den App-Start und Positionsansagen für Screenreader. Das Entfernen eines Verweises löscht niemals die Zielseite.
 
-Bei ungeklärten Abhängigkeiten oder drohenden falschen Zielen sperrt der Server nur die betroffene Strukturänderung, auch im JSON-Modus. Er nennt die Ursache und die auflösbaren Fundstellen. Keine automatische Umschreibung mehrerer Dokumente. Unabhängige Text- und Grafikänderungen bleiben möglich. Der erste Tab darf ersetzt werden, sobald Einstieg und Verweise nachweislich funktionieren.
+Bei ungeklärten Abhängigkeiten oder drohenden falschen Zielen sperrt der Server nur die betroffene Strukturänderung, auch im JSON-Modus. Er nennt die Ursache und die auflösbaren Fundstellen. Keine automatische Umschreibung mehrerer Dokumente. Unabhängige Text- und Grafikänderungen bleiben möglich. Für den ersten Tab gelten zusätzlich die Nachweise aus Abschnitt 6.2.
 
 ## 7. Gemeinsamer Editor für Navigationsziele
 
 [Formular](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-15418) · [JSON](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-15983) · [Klickbarer Dialog](https://www.figma.com/proto/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=820-15418)
 
-Tabbar, Drawer, Kachel und Listenzeile nutzen dieselbe Zielauswahl. Der Eintrag zeigt eine kurze Zusammenfassung des Ziels und seiner wichtigsten Filter. „Navigationsziel auswählen“ oder das Bearbeiten-Symbol öffnet den Dialog. Unter den Einstellungen folgt die Ergebnisvorschau. „Ziel übernehmen“ kehrt zum Eintrag zurück. Erst „Speichern“ im übergeordneten Editor schreibt die Änderung. Bei Kacheln und Listenzeilen bestimmt zusätzlich der Veröffentlichungsstatus die öffentliche Sichtbarkeit.
+Tabbar, Drawer, Kachel und Listenzeile nutzen dieselbe Zielauswahl. Der Eintrag zeigt eine kurze Zusammenfassung des Ziels und seiner wichtigsten Filter. „Navigationsziel auswählen“ oder das Bearbeiten-Symbol öffnet den Dialog. Unter den Einstellungen folgt die Ergebnisvorschau. „Ziel übernehmen“ kehrt zum Eintrag zurück. Erst „Speichern“ im übergeordneten Editor schreibt die Änderung. Ab Lieferabschnitt 2 gilt für Kacheln und Listenzeilen zusätzlich der jeweilige Veröffentlichungsstatus.
 
 ### 7.1 Formular
 
@@ -341,7 +354,7 @@ Beispiel für den Zielteil eines individuell konfigurierten Tabs „Termine“ m
 | Ziel nachweislich inkompatibel | 🔒 Als neues Formularziel gesperrt. Bestehende Sonderkonfiguration im JSON-Modus mit Warnung bearbeiten. |
 | Änderung außerhalb des erlaubten Bereichs | 🔒 In beiden Modi gesperrt. Keine fremden Werte in Fehlermeldungen ausgeben. |
 
-Der JSON-Modus bietet Zeilennummern, Syntaxhervorhebung und Formatierung. Gültige Syntax allein belegt weder eine funktionierende App-Route noch eine zulässige Änderung. Der Server muss das freigegebene Ziel, Organisationsrechte und Versionskontext für beide Modi prüfen. Der [bisherige Feldvertrag](../../openspec/changes/add-app-configuration-module-contract/design.md) muss für frei bearbeitbare Sonderparameter präzisiert werden. Das Erhalten unbekannter Schlüssel und das aktive Ändern dieser Schlüssel sind getrennte Fälle.
+Der JSON-Modus bietet Zeilennummern, Syntaxhervorhebung und Formatierung. Gültige Syntax allein belegt weder eine funktionierende App-Route noch eine zulässige Änderung. Der Server muss das freigegebene Ziel, Organisationsrechte und Versionskontext für beide Modi prüfen. Der [Feldvertrag](../../openspec/changes/add-app-configuration-module-contract/design.md) und die Zuständigkeiten aus Abschnitt 7.4 gelten auch für Sonderparameter. Das Erhalten unbekannter Schlüssel und das aktive Ändern dieser Schlüssel sind getrennte Fälle.
 
 ### 7.3 Ergebnisvorschau
 
@@ -353,15 +366,15 @@ Die Vorschau aktualisiert sich nach Änderungen. Sie unterscheidet Laden, Treffe
 
 [Vollständiges Dokument „homeService“](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=829-10021) · [Freigegebener Teilbereich „globalSettings.homeScreenConfig“](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=829-10588)
 
-Im Kopf des jeweiligen Editors öffnet **JSON bearbeiten** die wirksame Konfiguration. Die Auswahl zeigt den exakten Dokumentnamen, den Gültigkeitsbereich und bei mehreren Quellen die gerade bearbeitete Quelle. Bei einer Kachelseite lassen sich beispielsweise die Kachelliste und das ergänzende Inhaltsdokument getrennt wählen. Ein Einstieg **Weitere JSON-Konfigurationen** innerhalb des Bereichs macht nicht zugeordnete Dateien und Varianten auffindbar, auch wenn sie kein Formular und keinen bekannten Verwendungsort haben.
+Im Kopf des jeweiligen Editors öffnet **JSON bearbeiten** die wirksame Konfiguration. Die Auswahl zeigt den exakten Dokumentnamen, den Gültigkeitsbereich und bei mehreren Quellen die gerade bearbeitete Quelle. Bei einer Kachelseite lassen sich beispielsweise die Kachelliste und das ergänzende Inhaltsdokument getrennt wählen. Der Einstieg **Weitere JSON-Konfigurationen** zeigt nur Dateien und Varianten, für die das jeweilige Leserecht besteht. Das gilt auch bei fehlendem Formular oder unbekanntem Verwendungsort.
 
-Die folgenden Beispiele sind ein Mindestumfang und **keine abschließende Liste von Schlüsseln**.
+Die folgenden Beispiele beschreiben den Mindestumfang bis zur Ablösung des bisherigen Pflegewegs. Für jede Quelle genügt ein gezieltes Formular mit Zugriff auf das zugehörige JSON oder die berechtigte JSON-Bearbeitung allein. Eine automatische Erzeugung von Formularen für alle beobachteten Schlüssel ist nicht vorgesehen.
 
 | Bereich | Was im JSON-Modus sichtbar und bearbeitbar sein muss |
 | --- | --- |
-| Hauptnavigation | Vollständiges `tabNavigation` mit Farben, `themeColors`, `tabBarIconFillOnFocus` und gemischten `tabConfigs` aus Standardnamen und Objekten. Auch `stackConfig`, `tabOptions`, `tilesScreenParams`, Bildvarianten, Icon- und Textstile sowie unbekannte Eigenschaften erhalten. |
+| Hauptnavigation | Nur hier und erst ab 1d den Modus `globalSettings.navigation` nach der Aktivierungsprüfung ändern. Vollständiges `tabNavigation` mit Farben, `themeColors`, `tabBarIconFillOnFocus` und gemischten `tabConfigs` aus Standardnamen und Objekten. Auch `stackConfig`, `tabOptions`, `tilesScreenParams`, Bildvarianten, Icon- und Textstile sowie unbekannte Eigenschaften erhalten. |
 | Drawer und Informationsmenüs | `navigation` einschließlich der ursprünglichen Objektschlüssel, Reihenfolge und direkt eingebetteten Parameter. `about` und `homeAbout` separat anbieten. Den effektiven Rückfall anzeigen, ohne die Quelle umzubenennen. |
-| Startseite | `globalSettings.navigation`, `homeScreenConfig` einschließlich Wiederholungen, Typen, Abfragen und `publicJsonFile`, die zugehörigen `sections`, Widget-Konfigurationen und referenzierten Inhalte wie `homeButtons`, `homeLiveTicker`, `homeCarousel` und `homeDisturber`. Auch abweichend benannte Dateien, verschachtelte Aktionen und Zeiträume erfassen. |
+| Startseite | `globalSettings.homeScreenConfig` einschließlich Wiederholungen, Typen, Abfragen und `publicJsonFile`, die zugehörigen `sections`, Widget-Konfigurationen und referenzierten Inhalte wie `homeButtons`, `homeLiveTicker`, `homeCarousel` und `homeDisturber`. Auch abweichend benannte Dateien, verschachtelte Aktionen und Zeiträume erfassen. |
 | Kachelseiten | `homeService` und frei benannte Arrays, `routeName`, `params`, Bilder, `tile`, Icons, SVG, Stile und Spaltenangaben. Begleitdokumente `<Name>Content` mit `forAbove`, `forBelow` und den jeweiligen Vollbreitenoptionen erhalten. |
 | Listenseiten | `NestedInfo` mit `params.name`, Seitentitel, `content` als HTML-Verweis, `children`, `subQuery` und Eigenschaften pro Kind. Eigenständige Listenformate wie `about` behalten ihre ursprüngliche Form. |
 | Ziele in allen Bereichen | Verschachtelte Objekte und Arrays, unter anderem `query`, `queryVariables`, `queryOptions`, `subQuery`, `rootRouteName`, `targetTabIndex`, Web-, PDF-, Formular- und Modulziele. Die App wertet je Einstieg unterschiedliche Schlüssel aus. |
@@ -369,13 +382,22 @@ Die folgenden Beispiele sind ein Mindestumfang und **keine abschließende Liste 
 
 **Abgrenzung zu Modulen.** Ein Feld darf hier nur entfallen, wenn seine Bearbeitung für die betreffende Variante in einem anderen Studio-Bereich tatsächlich nachgewiesen ist. Eine geplante Modulmaske genügt nicht. Beispielsweise bleibt ein Veranstaltungsfilter einer einzelnen Kachel im Navigationseditor, auch wenn die allgemeinen Veranstaltungseinstellungen ein Modul pflegt. Bei gemischten Dateien wie `globalSettings` bearbeitet Studio die berechtigten Teilbäume und erhält die übrigen unverändert. Ein Verweis führt zum zuständigen Modul. Weder der Dateiname noch ein unbekanntes Feld begründen zusätzliche Rechte.
 
-**Schreibweg für bisher nicht registrierte Daten.** Der gemeinsame Host ermittelt anhand von Mandant, Quelle, Variante und Pfad den zuständigen Bereich. Für bislang nicht registrierte Konfigurationen muss er vor der Bearbeitung einen fachlich bestätigten Dokument- oder Teilbaumumfang mit Lese- und Schreibaktion zuordnen. Unbekannte Eigenschaften innerhalb dieses Umfangs dürfen bearbeitet werden, sofern kein fremder oder geschützter Pfad betroffen ist. Vor dem Schreiben prüft der Host alle geänderten, gelöschten und neu eingefügten Pfade einschließlich Änderungen durch Ersetzen übergeordneter Objekte. Ohne eindeutige Zuständigkeit bleibt der bisherige Pflegeweg erhalten. Die Ablösung ist dann für diesen Bestand offen.
+**Zuständigkeit im vorhandenen Feldregister.** Der Host prüft Mandant, Quelle, Variante, Pfad, aktives Plugin und die zugehörigen Lese- und Schreibrechte. Das gilt auch für neue oder entfernte Pfade, ersetzte Elternobjekte und verschobene Listeneinträge.
+
+| Quelle | Umfang der Bearbeitung |
+| --- | --- |
+| Vollständig zugeordnete Navigationsdatei | Das gesamte Dokument einschließlich unbekannter Parameter ist im bestätigten Umfang bearbeitbar. |
+| Gemischte Datei wie `globalSettings` | Nur die für diesen Beitrag freigegebenen Felder und Teilbäume anzeigen und ändern. Fremde Geschwister serverseitig unverändert erhalten. |
+| Geschützte Werte | Bestehende Schutzregeln gelten auch für Rohtext, Vergleich und Konfliktantwort. Beispielsweise darf der hinterlegte Messdienstschlüssel des Wettermoduls nie erscheinen. |
+| Ungeklärte Zuordnung | Keine Schreibfreigabe. Den bisherigen Pflegeweg erhalten und die Lücke vor Ablösung schließen. |
+
+Unbekannte Eigenschaften innerhalb eines bestätigten Bereichs dürfen bearbeitet werden, soweit kein speziellerer Schutz greift. Der JSON-Modus darf fachliche Sperren, etwa für den Moduswechsel oder das Löschen, nicht umgehen.
 
 ### 7.5 Regeln gegen Datenverlust
 
 1. **Original lesen.** Die Datei nach Mandant, exaktem Namen, ID und Version mit Revision laden. Die öffentliche, bereits aufgelöste App-Antwort reicht als Bearbeitungsgrundlage nicht aus. Ohne Änderung keinen Schreibvorgang auslösen.
 2. **Nur die beabsichtigte Änderung übernehmen.** Formularfelder im bestehenden Objekt aktualisieren. Unbekannte Geschwister, Reihenfolge, Wiederholungen, Zeichenketten statt Zahlen, `false`, `0`, `null`, leere Werte und fehlende Schlüssel unterscheiden. Weder App-Standardwerte noch automatisch eingefügte Menüeinträge in die Quelle zurückschreiben. Beim Sortieren den vollständigen Eintrag samt Zusatzfeldern mitführen.
-3. **Rohtext bei Sonderfällen erhalten.** Doppelte Schlüssel, ungültiges JSON und nicht verlustfrei darstellbare Zahlen vor einer normalisierenden Verarbeitung erkennen. 🔒 Formularwechsel, Formatierung und automatisches Speichern bleiben dann gesperrt. Berechtigte können den Originaltext sehen und gezielt korrigieren. Bei gemischten Rechten darf nur eine für den vollständigen betroffenen Bereich berechtigte Person den Rohtext reparieren.
+3. **Rohtext bei Sonderfällen erhalten.** Doppelte Schlüssel, ungültiges JSON und nicht verlustfrei darstellbare Zahlen vor einer normalisierenden Verarbeitung erkennen. Formularwechsel, Formatierung und automatisches Speichern bleiben dann gesperrt. Eine gezielte Rohtextreparatur setzt vollständige Lese- und Schreibrechte für den betroffenen Umfang und den sicheren Ausschluss geschützter Werte voraus. Bei unklaren Grenzen zeigt Studio nur den Befund.
 4. **Prüfen und vergleichen.** Vor dem Übernehmen geänderte und entfernte Pfade zeigen. Den Unterschied zwischen fehlender Vorschau und unzulässiger Änderung erklären. Vorherigen Stand bei Abbruch behalten. Nie automatisch unbekannte Ziele, Schreibweisen oder leere Dokumente bereinigen.
 5. **Konflikte stoppen.** Der vorhandene Mainserver-Abgleich prüft Berechtigung und Ausgangsrevision. Bei Konflikten neu lesen und Änderungen vergleichbar machen. Nach dem Schreiben die konkrete ID erneut lesen und alle unveränderten Bereiche einschließlich der Reihenfolge vergleichen. Keine vollständigen Konfigurationen in Protokolle übernehmen.
 
@@ -385,13 +407,20 @@ Die folgenden Beispiele sind ein Mindestumfang und **keine abschließende Liste 
 
 [Dreispaltiger Startseiteneditor](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=829-8734) · [Zweiter Veranstaltungsblock mit eigenem Filter](https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=829-9376)
 
-Die Startseite verwendet denselben dreispaltigen Aufbau wie eine Navigationsseite. Die mittlere Fläche zeigt das aktuelle App-Design. Bei bestehenden Apps ist sie mit den wirksamen Abschnitten befüllt. Beim bewussten Neuaufbau kann sie als leere App-Hülle beginnen.
+Die Startseite verwendet denselben dreispaltigen Aufbau wie eine Navigationsseite. Die mittlere Fläche zeigt das aktuelle App-Design und den wirksamen Aufbau. Zwei Zustände bestimmen die Bearbeitung.
+
+- **Standardaufbau verwenden.** Bei fehlender, leerer oder auf `null` gesetzter Liste `globalSettings.homeScreenConfig` zeigt Studio den Standardaufbau. Für Nachrichten, Orte und Touren sowie Veranstaltungen ändern die Schalter die jeweiligen `sections.show*`. Reihenfolge und Anzahl sind hier vorgegeben. Normale Bearbeitung legt keine Liste an.
+- **Eigenen Aufbau erstellen.** Ab App 4.3.0 übernimmt Studio auf ausdrücklichen Wunsch den wirksamen Standardaufbau als lokale Ausgangsliste. Studio übernimmt Reihenfolge, Sichtbarkeit und Quellen einschließlich der nur im Drawer sichtbaren Bereiche. Ein bisher durch `sections.showEvents: null` ausgeblendeter Veranstaltungsblock erhält zum Beispiel ausdrücklich `show: false`. Vor dem ersten Speichern zeigt Studio den Vergleich und die Wirkung auf ältere Apps. Erst die Bestätigung schreibt die nicht leere Liste in die bestehende Variante. Abbrechen erhält den bisherigen Stand. Kann Studio einen Abschnitt nicht sicher übernehmen, bleibt die Umstellung gesperrt.
+
+Mit eigenem Aufbau lassen sich Abschnitte sortieren, ergänzen und entfernen. Beim Entfernen des letzten Abschnitts zeigt Studio vor einer gesonderten Bestätigung die Rückkehr zum Standardaufbau. Die Einstellungen für ältere Apps bleiben bei der Umstellung unverändert.
 
 | Links · Elementbibliothek | Mitte · Canvas | Rechts · Eigenschaften |
 | --- | --- | --- |
 | Nach Funktion gruppierte Elemente, Suche, Verwendungshäufigkeit, Hinweis bei Einschränkungen | Elemente einfügen, auswählen, sortieren und ausblenden, zwischen Bearbeitung und Vorschau wechseln | Vertikal angeordnete Einstellungen des Abschnitts, etwa Überschrift, Datenquelle, Anzahl und Filter |
 
-Elemente können mehrfach verwendet werden. Duplizieren übernimmt die Einstellungen. Bei einer referenzierten Datenquelle bleibt zunächst dieselbe Quelle verknüpft. Änderungen am referenzierten Inhalt können damit mehrere Abschnitte betreffen. Das muss vor dem Bearbeiten der Quelle erkennbar sein.
+**Lokale und gemeinsame Einstellungen.** Beim Duplizieren übernimmt der Abschnitt die Einstellungen und behält seine verknüpfte Quelle. Vor deren Bearbeitung zeigt Studio die weiteren Verwendungen. Die Redaktion kann den Abschnitt ändern, ohne die verknüpfte Quelle zu verändern.
+
+Im eigenen Aufbau ändert die Redaktion bei Veranstaltungen sowie Orten und Touren Überschrift und Button-Text am einzelnen Abschnitt über `title` und `buttonTitle`. Auch bei bisher geerbten Texten entsteht dabei nur ein lokaler Wert. „Standardwert verwenden“ entfernt ausschließlich die gewählte lokale Angabe. Gemeinsame Texte unter `sections` sind ausdrücklich als Standardwerte gekennzeichnet. Vor ihrer Änderung zeigt Studio die betroffenen Abschnitte. So kann die erste Veranstaltungsliste „Konzerte“ heißen, während die zweite weiterhin „Termine“ anzeigt.
 
 ### 8.1 Möglichkeiten und Grenzen der heutigen App
 
@@ -412,18 +441,18 @@ Die Bibliothek lässt unterstützte Elemente nach dem Einfügen verfügbar. Bei 
 
 ## 9. Einordnung in die bestehende Planung
 
-Die Entwürfe für [Navigation #2183](../../openspec/changes/add-app-navigation-configuration/proposal.md) und [Startseite #2187](../../openspec/changes/add-app-home-configuration/proposal.md) beschreiben den gemeinsamen Einstieg. Vor der Implementierung sind die abweichenden Ortsangaben der Folge-Issues zu #2180 mit der Planung abzugleichen. Die bestehenden Plugins bleiben fachlich zuständig.
+Für [Navigation #2183](../../openspec/changes/add-app-navigation-configuration/proposal.md) und [Startseite #2187](../../openspec/changes/add-app-home-configuration/proposal.md) gilt der gemeinsame Einstieg **Anwendungen → App → Seiten & Navigation**. Die abweichenden Ortsangaben der Folge-Issues zu #2180 sind vor der Umsetzung nachzuführen. Die bestehenden Plugins bleiben fachlich zuständig.
 
 Für die Umsetzung sind der [gemeinsame Navigationsvertrag](../../openspec/changes/add-shared-app-configuration/specs/plugin-platform/spec.md), die [Referenz der statischen App-JSONs](./static-jsons-mainserver-app.md) und die [IAM-Zugriffsumfänge](./iam-authorization-api-contract.md) maßgebliche Ausgangspunkte. Die bestehenden Host-Funktionen für Variantenauswahl, Rechteprüfung, Konflikterkennung und Rücklesen sollen weiterverwendet werden.
 
 ### Vor Freigabe der jeweils betroffenen Funktion zu klären
 
-1. **Erst für die dezentrale Pflege:** Wie werden Seite, Organisation, Entwurf und veröffentlichter Stand über alle Varianten hinweg eindeutig zugeordnet? Was geschieht bei gleichzeitigen Änderungen zweier Gemeinden?
-2. Wie bleiben Links bei einem Wechsel zwischen Kachel- und Listendarstellung gültig? Was geschieht mit Verweisen auf gelöschte oder fehlende Varianten?
-3. Welche Sonderparameter darf das Studio neu schreiben und welche ausschließlich erhalten? Welche Ziele lassen sich in welchem App-Stand zuverlässig prüfen und anzeigen?
-4. Welcher Bildschirm öffnet sich beim App-Start, wenn die Startseite aus der Tabbar entfernt wurde?
-5. Wie soll eine bewusst leere Startseite gespeichert werden? Welche Abschnittsfilter müssen beim Öffnen einer weiterführenden Liste erhalten bleiben?
-6. Welche Felder sind je Variante bereits in einem Modul bearbeitbar? Bis dieser Nachweis vorliegt, ist der Zugriff auf die übrige berechtigte JSON-Konfiguration ein Pflichtbestandteil.
+- **Ab 1a** je Mandant den Nachweis der aktuellen App-Version und des zugehörigen Builds prüfen. Je Quelle die freigegebenen Pfade, Sonderparameter, unterstützten Ziele und die tatsächlich verfügbare Bearbeitung im zuständigen Modul belegen.
+- **Für 1c** je weiterführender Liste prüfen, welche Filter die App übernimmt. Die Vorschau muss abweichende Ergebnisse verständlich machen.
+- **Für 1d** den tatsächlichen Startbildschirm, die Deep-Links und Positionsansagen je betroffenem Build sowie die Auflösung fehlender Varianten prüfen. Ein ungeklärter Fall sperrt die betreffende Strukturänderung.
+- **Für 2** stabile Identitäten, Ablage privater Entwürfe, Organisationswechsel und konkurrierende Veröffentlichungen festlegen und an getrennten Gemeinden nachweisen.
+
+Der Wechsel zwischen Kachel- und Listendarstellung, getrennte Plattformnavigation und unabhängige Widget-Gruppen bleiben außerhalb dieser Lieferabschnitte. Ihre technischen Voraussetzungen blockieren die zentrale Pflege nicht.
 
 ### 9.1 Technischer Nachweis und Grenzen
 
@@ -432,7 +461,7 @@ Für die Umsetzung sind der [gemeinsame Navigationsvertrag](../../openspec/chang
 | Mobile App | `smart-village-app-app`, lokaler `master` bei `3bfea584`, App 5.0.0. Geprüft wurden unter anderem `src/screens/HomeScreen.js`, `TilesScreen.js`, `NestedInfoScreen.tsx`, die Navigatoren, `tabConfig.tsx`, `ServiceTiles.js`, `ServiceTile.tsx`, `personalizedTiles.ts` und die Listenabfragen. |
 | SaaS-Mainserver | Lokal verfügbarer Stand `origin/saas` bei `8c91fb93`. `app/graphql/types/query_type.rb` trennt öffentliche Versionsauflösung von autorisiertem Lesen. Für `about` wird `homeAbout` nur herangezogen, wenn es gar keine passenden Dokumente mit dem Namen `about` gibt. Eine fehlerhafte Versionsnummer kann die Auflösung verhindern. |
 | Speichern | `app/graphql/mutations/create_or_update_static_content.rb` prüft JSON-Syntax und bei Inhaltsänderung per ID die `expectedRevision`. Die Mutation aktualisiert ein Dokument. Sie bietet keine gemeinsame Transaktion für mehrere Verweise und keine privaten Eintragsentwürfe. Der geprüfte Schema-Stand verwendet MySQL `TEXT` und `utf8mb3`. Größen- oder Zeichensatzfehler müssen den Entwurf erhalten. |
-| Studio | Stand `7521cc41d`. Das [Feldregister](../../packages/sva-mainserver/src/app-configuration-register.ts) bindet Workspace-, Wetter- und Orte-Felder ein. Das [Speicherschema](../../packages/sva-mainserver/src/app-configuration.ts) weist unbekannte Feldnamen zurück. Die [GraphQL-Operationen](../../packages/sva-mainserver/src/generated/static-content.ts) lesen Rohinhalt und Revision. Der Kopieraufruf setzt noch kein `preserveName`. Vollständige JSON-Bearbeitung benötigt eine Erweiterung dieses Abgleichs. |
+| Studio | Beim Review auf `main` (`09e88f921`) umfasst das [Feldregister](../../packages/sva-mainserver/src/app-configuration-register.ts) den Arbeitsbereich, Allgemein, Wetter, Orte, Veranstaltungen, Gutscheine und Nachrichten. Das [Speicherschema](../../packages/sva-mainserver/src/app-configuration.ts) weist unbekannte Feldnamen zurück. Die [GraphQL-Operationen](../../packages/sva-mainserver/src/generated/static-content.ts) lesen Rohinhalt und Revision. Der Kopieraufruf setzt noch kein `preserveName`. Bestätigte JSON-Bereiche erfordern eine Erweiterung des vorhandenen Abgleichs. |
 
 **Abfragen.** Für die vier geprüften Listenabfragen in `src/queries` der App finden sich alle verwendeten Argumentnamen in den jeweiligen SaaS-Resolvern unter `app/graphql/resolvers`. Dies ist ein Namensabgleich der Basisabfragen, kein Nachweis jeder Kombination, Berechtigung oder Filterwirkung. Bei der Startseite hat die kombinierte Abfrage für Orte und Touren eigene Variablen.
 
@@ -453,7 +482,11 @@ Die App übergibt zum Beispiel `offset` als `skip`. Einstellungen wie `initialFi
 - Der Katalog verzeichnet 3.606 Navigationsvorkommen in 594 Dokumenten mit 271 Parameterformen. Ein Editor, der nur bekannte Formularfelder speichert, deckt diese Vielfalt nicht verlässlich ab.
 - Drei Datensätze waren syntaktisch ungültig. In einer `globalSettings`-Variante kam ein Schlüssel doppelt vor. Bei den 863 syntaktisch lesbaren Dokumenten zeigte ein lokaler Vergleich nach JavaScript-Parsing und erneuter Serialisierung keine Abweichung der ausgewerteten Werte oder Reihenfolge. Doppelte Schlüssel gehen bereits beim Parsen verloren. Der gesonderte Rohtextbefund ist daher entscheidend.
 
-**Vor Freigabe offen.** Den aktuellen Bestand und die ausgelieferten App- und Mainserver-Versionen erneut abgleichen. Je Quelle und Variante muss für jede berechtigte Einstellung eine tatsächliche Bearbeitungsmöglichkeit über Formular und JSON, nur JSON oder ein nachgewiesenes Modul bestehen. Ein unbekannter oder nicht zugeordneter Pfad ist ein offener Befund. Der lokale Vergleich ersetzt keinen Speichertest des künftigen Editors.
+**Reichweite des Standardaufbaus.** Von 75 `globalSettings`-Varianten aus 44 Kommunen enthielten neun Varianten aus sieben Kommunen eine nicht leere `homeScreenConfig`. Bei 37 Kommunen fehlte sie in sämtlichen Varianten. Deshalb gehört der bewusste Übergang zum eigenen Aufbau zu 1c.
+
+**Unterschiedliche Versionsbereiche.** Für die angenommene App-Version 5.0.0 wurde je Kommune die passende Variante von `globalSettings` ermittelt und die [bestehende Folgedokumentregel](../../packages/sva-mainserver/src/app-version-ranges.ts) auf die jeweils verfügbare Quelle angewandt. Die Regel hätte die Bearbeitung bei `tabNavigation` in 7 von 35 Kommunen verhindert, bei `homeService` in 9 von 36, bei `about` in 3 von 25 und bei `homeAbout` in 3 von 23. Die Werte zählen jede Quelle separat. Die Rechnung prüft die Eignung der bisherigen Regel, sie belegt weder installierte App-Versionen noch Fehler produktiver Editoren.
+
+**Vor Ablösung des bisherigen Pflegewegs.** Den aktuellen Bestand und die ausgelieferten App- und Mainserver-Versionen erneut abgleichen. Je Quelle und Variante muss für jede berechtigte Einstellung eine tatsächliche Bearbeitungsmöglichkeit über Formular und JSON, nur JSON oder ein nachgewiesenes Modul bestehen. Ein unbekannter oder nicht zugeordneter Pfad ist ein offener Befund. Der lokale Vergleich ersetzt keinen Speichertest des künftigen Editors.
 
 ### 9.3 Iconbibliotheken und Bildkacheln
 
@@ -469,33 +502,77 @@ Im Export vom 15. November 2026 hatten 447 von 586 Objekten in `homeService` auf
 
 ## 10. Fachliche Abnahme
 
-Für gesperrte Funktionen gilt bis zur Umsetzung zuerst die Prüfung auf eine inaktive Aktion mit verständlicher Begründung. Die folgenden Funktionsprüfungen beschreiben die Voraussetzung zum Entsperren.
+Die Abnahme erfolgt je Lieferabschnitt. Für noch nicht freigegebene Aktionen ist die serverseitige Ablehnung auch bei direktem Aufruf und im JSON-Modus zu prüfen. Bei sichtbaren Einschränkungen ist der Grund mit Maus, Touch und Tastatur erreichbar.
+
+### Gemeinsame Prüfungen ab 1a
+
+| Prüffall | Erwartetes Ergebnis |
+| --- | --- |
+| In `globalSettings` einen übergeordneten Schlüssel mit fremden Feldern ersetzen | Der Host lehnt den gesamten unberechtigten Schreibversuch ab. |
+| Zwischen Formular und JSON wechseln und einen Titel ändern | Zusätzliche Parameter bleiben erhalten. Bei ungültigem JSON bleibt der Eingabetext korrigierbar und kann nicht übernommen werden. |
+| Vorschau 5.0.0 öffnen und „Rathaus“ bearbeiten | Die Variante ab 4.5.0 und ihre Wirkung auf ältere Apps sind vor dem Speichern sichtbar. |
+| Ältere Variante bearbeiten | Die Seite öffnet schreibgeschützt. Erst Entsperren und Bestätigen erlauben das Speichern. Andere Varianten bleiben unverändert. |
+| Ein unbekanntes verschachteltes Feld im JSON-Modus bearbeiten, anschließend im Formular sortieren | Der neue Wert bleibt beim zugehörigen Eintrag. Alle anderen Werte, Schlüssel und Typen bleiben unverändert. |
+| Zwei Personen ändern dieselbe Variante zeitversetzt | Die zweite Speicherung erkennt die abweichende Revision. Kein unbemerkter Verlust der ersten Änderung. |
+| Nur mit Tastatur arbeiten | Alle im jeweiligen Abschnitt verfügbaren Aktionen und Sperrhinweise sind erreichbar. Nach dem Bearbeiten kehrt der Fokus zur vorherigen Position zurück. |
+| App-Version 5.0.0 ist bestätigt, eine Konfiguration trägt 9.9.9 | Studio startet bei 5.0.0. Ohne Bestätigung verlangt es eine Vorschauauswahl. |
+| `globalSettings` ab 5.0.0 und „Rathaus“ ab 4.5.0 laden | Beide werden angezeigt. Nur die bestätigte Quelle wird geschrieben. Eine zwischenzeitlich geänderte Zuordnung stoppt das Speichern. |
+| Ein geschützter Wert steht neben einem freigegebenen Pfad | Weder JSON, Vergleich noch Konfliktantwort enthalten den geschützten Wert. Bei unklarer Trennung bleibt die Rohtextreparatur gesperrt. |
+| Ein Rücklesen ist unbestätigt | Studio hält die Eingabe, meldet den offenen Ausgang und gleicht vor einem erneuten Versuch den tatsächlichen Stand ab. |
+| Zwei Quellen ändern, die zweite schlägt fehl | Nur die erste ist als bestätigt markiert. Der zweite Entwurf bleibt erhalten. |
+
+### 1a · Bestehende Navigation
+
+| Prüffall | Erwartetes Ergebnis |
+| --- | --- |
+| „Kontakt“ im Menü verschieben und die Beschriftung eines eigenen Tabs ändern | Der vollständige Menüeintrag behält sein Ziel und alle Zusatzfelder. Die Tabreihenfolge bleibt erhalten. |
+| Bestehende Dreierleiste mit einem individuellen Tab öffnen | Der Editor zeigt die Abweichung. Eine reine Titeländerung lässt Anzahl, Standardnamen und Reihenfolge unangetastet. |
+| In 5.0.0 eine inaktive Tableiste ändern, die 4.5.0 verwendet | Vor dem Speichern ist die öffentliche Wirkung für 4.5.0 zu bestätigen. Abbruch schreibt nichts. Der Modus bleibt unverändert. |
+
+### 1b · Navigationsseiten
+
+| Prüffall | Erwartetes Ergebnis |
+| --- | --- |
+| „Freizeit & Kultur“ über zwei Einstiegspunkte öffnen | Beide Wege öffnen dieselbe Seite mit zwei Verwendungsorten. Das Entfernen eines Links lässt den anderen bestehen. |
+| Bildkachel ersetzen und den Dialog abbrechen | Das alte Motiv, der Titel, der Screenreader-Text und das Ziel bleiben unverändert. |
+| Ein mehrfach verwendetes Bild aus einer Kachel entfernen und speichern | Das Original und alle anderen Verwendungen bleiben erhalten. |
+| Bei einer Kachel mit externer Bildadresse nur das Ziel ändern | Die URL bleibt im JSON unverändert. In der Mediathek entsteht kein neues Medium. |
+| Einen Rückverweis und einen ungeklärten Verweis öffnen | Der betroffene Zweig endet mit einem Hinweis. Weitere Pfade bleiben sichtbar. Kein fehlender Nachweis gilt als Löschfreigabe. |
+
+### 1c · Startseite
 
 | Prüffall | Erwartetes Ergebnis |
 | --- | --- |
 | Nur Startseitenrecht, Navigation deaktiviert | Startseite bleibt erreichbar. Direkte Aufrufe der Navigation und fremde JSON-Pfade bleiben gesperrt. |
-| In `globalSettings` einen übergeordneten Schlüssel mit fremden Feldern ersetzen | Der Host lehnt den gesamten unberechtigten Schreibversuch ab. |
+| Ohne Abschnittsliste Veranstaltungen ausblenden | Nur `sections.showEvents` ändert sich. Die App behält den Standardaufbau. |
+| „Eigenen Aufbau erstellen“ öffnen, abbrechen und anschließend bestätigt speichern | Abbruch ändert nichts. Nach Bestätigung bleiben Reihenfolge, wirkende Schalter und Quellen erhalten. Vor 4.3.0 bleibt der bisherige Standard wirksam. |
+| Zwei Veranstaltungsblöcke erben denselben Titel und Button | Die Änderung am zweiten Block betrifft nur ihn. „Standardwert verwenden“ entfernt nur den jeweiligen lokalen Wert. |
+| Zwei unterschiedlich gefilterte Veranstaltungsabschnitte anlegen | Die Vorschau zeigt die jeweiligen Ergebnisse. Die Wirkung der beiden weiterführenden Links wird separat geprüft. |
+| Letzten Abschnitt entfernen | Die Vorschau zeigt den Standardaufbau. Ohne Bestätigung bleibt die Liste unverändert. |
+
+### 1d · Strukturänderungen
+
+| Prüffall | Erwartetes Ergebnis |
+| --- | --- |
 | Einen Tab mit ungeklärtem Indexverweis verschieben | Formular und JSON verhindern die Änderung. Der betroffene Verweis ist sichtbar. |
-| Vom Drawer zur Tabbar wechseln | Die Vorschau nennt entfallende Startseitenbereiche. Bei ungültiger Tableiste oder fehlgeschlagenem Rücklesen bleibt der Drawer aktiv. |
-| Zwei Quellen ändern, die zweite schlägt fehl | Nur die erste ist als bestätigt markiert. Der zweite Entwurf bleibt erhalten. |
-| Bildkachel ersetzen und den Dialog abbrechen | Das alte Motiv, der Titel, der Screenreader-Text und das Ziel bleiben unverändert. |
-| Ein mehrfach verwendetes Bild aus einer Kachel entfernen und speichern | Das Original und alle anderen Verwendungen bleiben erhalten. |
-| Bei einer Kachel mit externer Bildadresse nur das Ziel ändern | Die URL bleibt im JSON unverändert. In der Mediathek entsteht kein neues Medium. |
+| Ersten Tab ersetzen oder die Anzahl ändern | Ohne Nachweis für Start, Deep-Links, Indexziele und Positionsansagen bleibt die Aktion gesperrt. Nach erfolgreicher Prüfung sind vier oder fünf wirksame Tabs zulässig. |
+| Aktive Navigation auswählen | Nur eine Auswahl ist möglich. Vor Bestätigung bleibt der gespeicherte Modus unverändert. |
+| Vom Drawer zur Tableiste wechseln | Fehlende Ziele oder unbestätigte Zielkonfiguration verhindern den Wechsel. Die Vorschau nennt entfallende Startseitenbereiche. Scheitert erst das Rücklesen des Modus, bleibt der Ausgang offen. |
+| Seite anlegen und später löschen | Name, ID und Variante sind bestätigt. Ein verbleibender oder ungeklärter Verweis verhindert die Löschung. |
+
+### 2 · Dezentrale Pflege
+
+| Prüffall | Erwartetes Ergebnis |
+| --- | --- |
 | Gemeinde öffnet die Baumansicht | Alle Seiten der gewählten App-Version sind auffindbar. Fremde Seiten zeigen „Nur lesen“. Einzelne Inhaltsziele stehen nur im Editor. |
-| „Freizeit & Kultur“ über zwei Einstiegspunkte öffnen | Beide Wege öffnen dieselbe Seite mit zwei Verwendungsorten. Das Entfernen eines Links lässt den anderen bestehen. |
 | Gemeinde veröffentlicht eine Kachel mit einem zweiten Eintrag im Entwurf | Die öffentliche App zeigt nur die veröffentlichte Kachel. Andere Organisationen erhalten auch über direkte Aufrufe keinen Entwurf. |
 | Fremde Seite über Formular oder JSON ändern | Beide Wege verweigern dieselbe unzulässige Änderung. Eigene Ziele lassen sich ohne zusätzliches Code-Recht bearbeiten. |
-| Tabbar bei vier und fünf Einträgen bearbeiten | Kein dritter oder sechster Tab entsteht. Die Startseite lässt sich ersetzen. Die Ansage der Tabposition stimmt nach dem Umsortieren. |
-| Eine der vier aktiven Anzeigeoptionen ändern | Genau eine Navigation bleibt aktiv. Der Hinweis nennt die automatisch geänderte Option. Die Plattformoptionen bleiben gesperrt. |
-| Zwischen Formular und JSON wechseln und einen Titel ändern | Zusätzliche Parameter bleiben erhalten. Bei ungültigem JSON bleibt der Eingabetext korrigierbar und kann nicht übernommen werden. |
-| Vorschau 5.0.0 öffnen und „Rathaus“ bearbeiten | Die Variante ab 4.5.0 und ihre Wirkung auf ältere Apps sind vor dem Speichern sichtbar. |
-| Ältere Variante bearbeiten | Die Seite öffnet schreibgeschützt. Erst Entsperren und Bestätigen erlauben das Speichern. Der neueste Stand bleibt unverändert. |
-| Zwei unterschiedlich gefilterte Veranstaltungsabschnitte anlegen | Die Vorschau zeigt die jeweiligen Ergebnisse. Die Wirkung der beiden weiterführenden Links wird separat geprüft. |
-| Nur mit Tastatur arbeiten | Auswahl, Einfügen, Sortieren, Sperrhinweise, Moduswechsel, Speichern und Rückkehr zur vorherigen Position sind erreichbar. |
-| Drei Standard- oder individuelle Tabs im Bestand öffnen | Der Editor zeigt die Abweichung. Eine reine Titeländerung lässt Anzahl, Standardnamen und Reihenfolge unangetastet. |
+
+### Ablösung des bisherigen Pflegewegs
+
+| Prüffall | Erwartetes Ergebnis |
+| --- | --- |
 | Vollständige Konfiguration außerhalb eines Zielobjekts ändern | Eine Änderung etwa an `themeColors`, `forBelowFullWidth` oder einem eigenen Startseitenabschnitt bleibt nach Speichern und Neuladen erhalten. |
-| Ein unbekanntes verschachteltes Feld im JSON-Modus bearbeiten, anschließend im Formular sortieren | Der neue Wert bleibt beim zugehörigen Eintrag. Alle anderen Werte, Schlüssel und Typen bleiben unverändert. |
-| Doppelten Schlüssel oder ungültigen Rohtext öffnen | Original bleibt lesbar und gezielt reparierbar. Automatische Normalisierung und Überschreiben des Originals sind gesperrt. |
+| Doppelten Schlüssel oder ungültigen Rohtext öffnen | Original nur bei nachweislich vollständigem Zugriff ohne geschützte Werte gezielt reparierbar. Keine automatische Normalisierung. Offene Fälle behalten ihren Pflegeweg. |
 | Gemischte Konfiguration speichern | Die Navigation darf keine Modulfelder ändern. Für jedes ausgelagerte Feld ist die bearbeitbare Gegenstelle mit Dokument, Variante und Feldpfad belegt. |
-| Zwei Personen ändern dieselbe Variante zeitversetzt | Die zweite Speicherung erkennt die abweichende Revision. Kein unbemerkter Verlust der ersten Änderung. |
 | Abdeckung je Variante vor Umstellung ermitteln | Null unzugängliche berechtigte App-Felder, null unbeabsichtigte Änderungen im Rücklesevergleich. Ungeklärte Fälle bleiben einzeln ausgewiesen. |

@@ -20,7 +20,7 @@ const editors = [
   },
   {
     name: 'POI',
-    panel: 'packages/plugin-poi/src/poi.detail-page.view-panels.tsx',
+    panel: 'packages/plugin-poi/src/poi.detail-page.view-tabs.tsx',
     actions: 'packages/plugin-poi/src/poi.detail-page.view.tsx',
   },
   {

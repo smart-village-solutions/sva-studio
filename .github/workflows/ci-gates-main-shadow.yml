@@ -307,7 +307,7 @@ jobs:
           java-version: '17'
       - name: SonarCloud Scan
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v7
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           args: >
             -Dsonar.scanner.skipJreProvisioning=true

@@ -55,7 +55,7 @@ export function readPublicSite(a: Record<string, unknown>) {
   );
   return result.success ? result.data : undefined;
 }
-export const measurement = z.strictObject({
+const measurement = z.strictObject({
   channel: z.string(),
   timestamp: z.number().int().positive(),
   value: z.number().finite(),

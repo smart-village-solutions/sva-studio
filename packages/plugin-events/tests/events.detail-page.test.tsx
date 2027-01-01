@@ -28,6 +28,8 @@ import {
   getEventDetail,
   listEventCategories,
   listPoiForEventSelection,
+  readEventTemplates,
+  writeEventTemplate,
   updateEvent,
 } from '../src/events.api.js';
 
@@ -54,6 +56,8 @@ const openEventExtras = () => {
   });
 };
 vi.mock('../src/events.api.js', () => ({
+  readEventTemplates: vi.fn(async () => ({ organizationId: 'org', data: [] })),
+  writeEventTemplate: vi.fn(),
   createEvent: vi.fn(),
   deleteEvent: vi.fn(),
   EventsApiError: class EventsApiError extends Error {
@@ -235,6 +239,11 @@ describe('EventsDetailPage', () => {
         'events.fields.repeat': 'Wiederholung',
         'events.fields.visible': 'Sichtbar',
         'events.fields.externalId': 'Externe Kennung (optional)',
+        'events.templates.name': 'Vorlagenname',
+        'events.templates.title': 'Terminvorlagen',
+        'events.templates.selection': 'Vorlage auswählen',
+        'events.templates.apply': 'Ins Formular übernehmen',
+        'events.templates.save': 'Als neue Vorlage speichern',
         'events.fields.pointOfInterestId': 'Zugehöriger POI',
         'events.fields.pointOfInterestSearch': 'POI suchen',
         'events.fields.pointOfInterestSearchPlaceholder': 'POI suchen oder auswählen',
@@ -492,6 +501,64 @@ describe('EventsDetailPage', () => {
     expect(vi.mocked(listPoiForEventSelection)).not.toHaveBeenCalled();
   });
 
+  it('applies and saves a named template without a calendar write', async () => {
+    const draft = {
+      title: 'Lesung',
+      description: 'Text',
+      categories: [],
+      pointOfInterestId: '',
+      dates: [{ timeStart: '12:00' }],
+      addresses: [],
+      contacts: [],
+      urls: [],
+      organizer: {},
+      priceInformations: [],
+      registrationRequired: false,
+      maximumAttendees: '',
+      media: [],
+    };
+    vi.mocked(readEventTemplates).mockResolvedValueOnce({
+      organizationId: 'org',
+      data: [{ id: 'one', name: 'Bibliothek', draft }],
+    });
+    vi.mocked(writeEventTemplate).mockResolvedValueOnce({ data: { id: 'two' } });
+    render(<EventsDetailPage mode="create" />);
+    fireEvent.click(await screen.findByText('Terminvorlagen'));
+    fireEvent.change(await screen.findByLabelText('Vorlage auswählen'), {
+      target: { value: 'one' },
+    });
+    fireEvent.click(screen.getByText('Ins Formular übernehmen'));
+    expect(await screen.findByDisplayValue('Lesung')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Vorlagenname'), {
+      target: { value: 'Zweite Lesung' },
+    });
+    fireEvent.click(screen.getByText('Als neue Vorlage speichern'));
+    await waitFor(() =>
+      expect(writeEventTemplate).toHaveBeenCalledWith(
+        'POST',
+        expect.objectContaining({
+          name: 'Zweite Lesung',
+          draft: expect.objectContaining({ title: 'Lesung' }),
+        })
+      )
+    );
+    expect(createEvent).not.toHaveBeenCalled();
+  });
+
+  it('searches and links a POI and copies its address', async () => {
+    vi.mocked(listPoiForEventSelection).mockResolvedValue([
+      { id: '42', name: 'Burg', addresses: [{ street: 'Burgweg' }] },
+    ]);
+    render(<EventsDetailPage mode="create" />);
+    fireEvent.change(await screen.findByLabelText('POI suchen'), { target: { value: 'burg' } });
+    await screen.findByRole('option', { name: 'Burg' });
+    const select = screen.getByLabelText('Zugehöriger POI');
+    fireEvent.change(select, { target: { value: '42' } });
+    expect(await screen.findByDisplayValue('Burgweg')).toBeTruthy();
+    fireEvent.change(select, { target: { value: '' } });
+    expect(screen.getByDisplayValue('Burgweg')).toBeTruthy();
+  });
+
   it('maps recurring type to the fixed event options', async () => {
     render(<EventsDetailPage mode="create" />);
 
@@ -512,6 +579,8 @@ describe('EventsDetailPage', () => {
       render(<EventsDetailPage mode="create" />);
       fireEvent.change(await screen.findByLabelText('Titel'), { target: { value: 'Termin' } });
       fireEvent.click(screen.getByLabelText('Wiederholung'));
+      fireEvent.change(screen.getByLabelText('Startdatum'), { target: { value: '06.01.2027' } });
+      fireEvent.change(screen.getByLabelText('Enddatum'), { target: { value: '03.02.2027' } });
       const input = document.getElementById('event-recurring-interval') as HTMLInputElement;
       fireEvent.change(input, { target: { value: invalidInterval } });
       const form = input.closest('form')!;
@@ -524,7 +593,7 @@ describe('EventsDetailPage', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /Speichern|anlegen/ })[0]!);
       await waitFor(() => expect(createEvent).toHaveBeenCalled());
       expect(vi.mocked(createEvent).mock.calls[0]?.[0]).toEqual(
-        expect.objectContaining({ recurringInterval: '2' })
+        expect.objectContaining({ recurring: 'true', recurringInterval: '2' })
       );
     }
   );

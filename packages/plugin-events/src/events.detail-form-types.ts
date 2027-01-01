@@ -34,8 +34,9 @@ export type EventsDetailFormValues = Readonly<{
   title: string;
   basis: {
     categories: string[];
-    pointOfInterestId: string;
+    pointOfInterestId: string | null;
     repeat: boolean;
+    recurringExceptions?: readonly string[];
     recurring: string;
     recurringType: string;
     recurringInterval: string;

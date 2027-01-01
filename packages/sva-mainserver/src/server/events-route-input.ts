@@ -263,6 +263,7 @@ const buildEventInput = (
             .filter((value): value is string => Boolean(value)),
         }
       : {}),
+    ...(body.pointOfInterestId === null ? { pointOfInterestId: null } : {}),
     ...(readString(body.pointOfInterestId)
       ? { pointOfInterestId: readString(body.pointOfInterestId) }
       : {}),
@@ -273,9 +274,7 @@ export const parseEventInput = async (
   request: Request
 ): Promise<Readonly<{ event: SvaMainserverEventInput; visible?: boolean }> | Response> => {
   const body = await parseJsonObjectBody(request, 'Event-Daten müssen als Objekt gesendet werden.');
-  if (isResponse(body)) {
-    return body;
-  }
+  if (isResponse(body)) return body;
 
   const title = readString(body.title);
   if (!title) {
@@ -283,20 +282,22 @@ export const parseEventInput = async (
   }
 
   const relations = parseEventRelations(body);
-  if (isResponse(relations)) {
-    return relations;
-  }
+  if (isResponse(relations)) return relations;
 
   const dates = parseEventDates(body.dates);
-  if (isResponse(dates)) {
-    return dates;
-  }
+  if (isResponse(dates)) return dates;
 
   const participation = parseEventParticipation(body);
-  if (isResponse(participation)) {
-    return participation;
-  }
+  if (isResponse(participation)) return participation;
 
+  const exceptions = z
+    .array(z.string().date())
+    .max(3661)
+    .optional()
+    .safeParse(body.recurringExceptions);
+  if (!exceptions.success || new Set(exceptions.data).size !== (exceptions.data?.length ?? 0)) {
+    return errorJson(400, 'invalid_request', 'Ungültige Ausnahmetermine.');
+  }
   const visible = readBoolean(body.visible);
   if (body.visible !== undefined && visible === undefined) {
     return errorJson(
@@ -307,7 +308,10 @@ export const parseEventInput = async (
   }
 
   return {
-    event: buildEventInput(body, title, dates, relations, participation),
+    event: {
+      ...buildEventInput(body, title, dates, relations, participation),
+      ...(exceptions.data ? { recurringExceptions: exceptions.data } : {}),
+    },
     ...(visible !== undefined ? { visible } : {}),
   };
 };

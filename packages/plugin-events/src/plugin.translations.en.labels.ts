@@ -124,6 +124,13 @@ export const eventsENLabels = {
     imageSearch: 'Search image',
     imageTags: 'Filter by tag',
     tags: 'Tags',
+    manualVenue: 'Manual venue',
+    exceptions: 'Exceptions',
+    noDates: 'No matching dates',
+    exceptionHint: 'Selected dates will be skipped.',
+    selectDates: 'Select dates',
+    seriesInvalid:
+      'Enter one date range with a start and end (maximum 3660 days), recurrence and matching exceptions.',
     pointOfInterestId: 'Related POI',
     pointOfInterestSearch: 'Search POI',
     pointOfInterestSearchPlaceholder: 'Search or select a POI',
@@ -193,6 +200,7 @@ export const eventsENLabels = {
     reverseGeocodeAddress: 'Resolve address',
     reverseGeocodingAddress: 'Resolving address',
     remove: 'Remove',
+    removeException: 'Remove exception {{name}}',
     removeCategory: 'Remove category {{name}}',
   },
 } as const;

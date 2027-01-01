@@ -1794,3 +1794,9 @@ Der Worker prüft Modulzugang, Zugangsbindung, aktuelle Berechtigungen, Sichtbar
 5. Die Redaktion speichert zunächst im Studio. Unter Veröffentlichung prüft sie die Unterschiede zum abgerufenen Standort und bestätigt die Übertragung separat. Die bestehende Freigabe bleibt gleich. Bei sichtbaren Stationen müssen Gerät und Kartenexport den Inhalt bestätigen.
 6. Die Wasserkarte wird getrennt geöffnet. Angezeigt werden die Anzahl und der Zeitpunkt aus dem Cache. Ein Cache-Eintrag beweist keine abgeschlossene Veröffentlichung eines konkreten Auftrags.
 7. Bei der lokalen Demo reserviert der Host den Auftrag unter Revisionsprüfung. Die Kartenkopie protokolliert die Vorgangs-ID vor dem Schreiben, liest das Attribut zurück und erstellt den Export. Das Studio vergleicht den Einzelabruf mit der Bestätigung und dem öffentlichen Cache. Erst dann schreibt es Kartenstand, Historie und Aktivität in einer Transaktion. Bei Zeitüberschreitung bleibt der letzte bestätigte Stand sichtbar. Eine Statusabfrage prüft nur den ursprünglichen Auftrag.
+
+## Veranstaltungsserie bearbeiten
+
+Der Editor liest bei Serien den ursprünglichen Zeitraum aus `recurringSource`. Die Checkbox steuert `repeat` und `recurring`. Der Mainserver ersetzt beim Ändern der Serie die Einzeltermine innerhalb der Schreibtransaktion und lässt die in `recurringExceptions` angegebenen Kalendertage aus. Die Kalendersuche schließt den Zeitraum selbst aus. Eine ausgelassene POI-ID bleibt unverändert, explizites `null` löst die Zuordnung.
+
+Vorlagen werden beim Öffnen des Vorlagenbereichs geladen. Bei der Übernahme erzeugt die Neuanlage eine unabhängige Kopie. Erst das Speichern der Veranstaltung durchläuft den regulären Mainserver-Schreibpfad. Bei Namenskollisionen oder gewechselter Organisation lehnt die Route die Vorlagenänderung ab.

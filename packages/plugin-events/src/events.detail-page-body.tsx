@@ -1,3 +1,4 @@
+import { EventTemplates } from './events.templates.js';
 import { Link } from '@tanstack/react-router';
 import {
   Button,
@@ -200,6 +201,7 @@ export function EventsDetailPageBody(props: EventsDetailPageViewProps) {
         canUpdateMedia={canUpdateMedia}
         navigate={navigate}
       />
+      {props.accessCapabilities.canCreate && !props.readOnly && <EventTemplates {...props} />}
       <form
         onInvalidCapture={(event) =>
           event.target instanceof HTMLElement &&

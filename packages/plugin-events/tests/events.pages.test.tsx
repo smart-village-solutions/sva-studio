@@ -510,6 +510,7 @@ describe('EventsListPage', () => {
           recurringType: 1,
           recurringInterval: 1,
           recurringWeekdays: [4, 1],
+          dates: [{ dateStart: '2026-09-05', dateEnd: '2026-10-05', timeStart: '10:00' }],
         },
       } as never);
       render(<EventsEditPage />);

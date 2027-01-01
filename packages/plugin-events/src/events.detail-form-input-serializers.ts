@@ -13,6 +13,7 @@ type SerializableBasis = Readonly<{
   categories?: readonly string[];
   pointOfInterestId?: string | null;
   repeat: boolean;
+  recurringExceptions?: readonly string[];
   recurring?: string | null;
   recurringType?: string | null;
   recurringInterval?: string | null;
@@ -142,10 +143,12 @@ export const normalizeWeekdayOffsets = (weekdays: readonly string[] | undefined)
 
 export const serializeEventBasis = (basis: SerializableBasis) => ({
   ...(serializeEventCategories(basis.categories) ?? {}),
+  ...(basis.pointOfInterestId === null ? { pointOfInterestId: null } : {}),
   ...(compactEventString(basis.pointOfInterestId)
     ? { pointOfInterestId: compactEventString(basis.pointOfInterestId) }
     : {}),
   repeat: basis.repeat,
+  ...(basis.recurringExceptions ? { recurringExceptions: basis.recurringExceptions } : {}),
   ...(compactEventString(basis.recurring)
     ? { recurring: compactEventString(basis.recurring) }
     : {}),

@@ -47,7 +47,7 @@ export const pluginActionFor = (
   actionName: 'read' | 'create' | 'update' | 'delete'
 ) => `${contentKind}.${actionName}`;
 
-const authorizeOrResponse = async (
+export const authorizeOrResponse = async (
   ctx: AuthenticatedRequestContext,
   contentKind: ContentKind,
   action: string,

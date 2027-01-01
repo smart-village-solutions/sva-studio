@@ -1,5 +1,9 @@
 import { useFieldArray, useFormContext, useWatch, type UseFormSetValue } from 'react-hook-form';
-import { Button } from '@sva/studio-ui-react';
+import { useEffect, useState } from 'react';
+import { listPoiForEventSelection } from './events.api.js';
+import type { PoiSelectItem } from './events.types.js';
+import { mapAddressToFormValue } from './events.detail-form.js';
+import { Button, Input, Select, StudioField } from '@sva/studio-ui-react';
 
 import {
   createDefaultAddress,
@@ -80,6 +84,97 @@ function AddressItem(props: AddressItemProps) {
   );
 }
 
+function useVenueOptions(load: boolean) {
+  const [items, setItems] = useState<readonly PoiSelectItem[]>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!load) return;
+    let current = true;
+    void listPoiForEventSelection().then(
+      (result) => {
+        if (current) setItems(result);
+      },
+      () => {
+        if (current) setFailed(true);
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [load]);
+  return { items, failed };
+}
+
+function EventVenue({ pt }: { pt: Translator }) {
+  const { control, setValue } = useFormContext<EventsDetailFormValues>();
+  const id = useWatch({ control, name: 'basis.pointOfInterestId' }) ?? '';
+  const [search, setSearch] = useState('');
+  const [opened, setOpened] = useState(false);
+  const load = opened || Boolean(id);
+  const { items, failed } = useVenueOptions(load);
+  const matches = items?.filter(
+    (item) =>
+      item.id === id || item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+  );
+  return (
+    <>
+      <StudioField id="event-poi-search" label={pt('fields.pointOfInterestSearch')}>
+        <Input
+          id="event-poi-search"
+          type="search"
+          placeholder={pt('fields.pointOfInterestSearchPlaceholder')}
+          value={search}
+          onFocus={() => setOpened(true)}
+          onChange={(event) => {
+            setOpened(true);
+            setSearch(event.target.value);
+          }}
+        />
+      </StudioField>
+      {load && (
+        <StudioField id="event-poi" label={pt('fields.pointOfInterestId')}>
+          <Select
+            id="event-poi"
+            value={id}
+            onChange={(event) => {
+              const selected = items?.find((item) => item.id === event.target.value);
+              setValue('basis.pointOfInterestId', selected?.id ?? null, dirty);
+              if (selected) {
+                const address = selected.addresses?.[0];
+                setValue(
+                  'content.addresses.0',
+                  {
+                    ...mapAddressToFormValue(address),
+                    addition: address?.addition || selected.name,
+                  },
+                  dirty
+                );
+                setSearch('');
+              }
+            }}
+          >
+            <option value="">{pt('fields.manualVenue')}</option>
+            {id && !matches?.some((item) => item.id === id) && <option value={id}>{id}</option>}
+            {matches?.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+          {failed ? (
+            <p role="alert">{pt('messages.poiOptionsLoadError')}</p>
+          ) : !items ? (
+            <p role="status">{pt('messages.poiOptionsLoading')}</p>
+          ) : matches?.length === 0 ? (
+            <p role="status">{pt('messages.poiOptionsEmpty')}</p>
+          ) : null}
+        </StudioField>
+      )}
+    </>
+  );
+}
+
 export function EventsAddressSection({ capabilities, pt, createMode }: LocationSectionProps) {
   const {
     control,
@@ -105,6 +200,7 @@ export function EventsAddressSection({ capabilities, pt, createMode }: LocationS
         </Button>
       }
     >
+      <EventVenue pt={pt} />
       {renderedAddresses.map((address, index) => (
         <AddressItem
           key={repeatedItemKey(addressesArray.fields[index]?.id, `fallback-address-${index}`)}

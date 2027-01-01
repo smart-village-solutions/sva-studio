@@ -67,7 +67,7 @@ Eine Nachricht mit einem bereits für einen Ort verwendeten Bild durchläuft fol
 
 ## 8. Betrieb und Fehlerdiagnose
 
-Für Serienausnahmen zuerst den Mainserver mit Änderung !1173 und Datenbankmigration `20261231090000_add_recurring_exceptions_to_event_records.rb` bereitstellen. Anschließend beim Studio-Rollout Migration 0130 für die Terminvorlagen berücksichtigen.
+Für Serienausnahmen zuerst den Mainserver mit Änderung !1173 und Datenbankmigration `20261231090000_add_recurring_exceptions_to_event_records.rb` bereitstellen. Anschließend beim Studio-Rollout Migration 0132 für die Terminvorlagen berücksichtigen.
 
 | Beobachtung | Erste Prüfung |
 | --- | --- |

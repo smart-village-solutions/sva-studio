@@ -2,6 +2,7 @@ import { authorizeMainserverCreatePrincipal } from '@sva/auth-runtime/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  templateQuery: vi.fn(),
   withAuthenticatedUser: vi.fn(),
   replaceReferences: vi.fn(),
   authorizeContentPrimitiveForUser: vi.fn(),
@@ -55,6 +56,8 @@ vi.mock('@sva/auth-runtime/server', async (importOriginal) => ({
   ...(await import('../../test/content-record-actions.js')),
   authorizeMainserverDataProviderAccess: state.authorizeMainserverDataProviderAccess,
   resolveEffectivePermissions: vi.fn(async () => ({ ok: true, permissions: [] })),
+  withInstanceScopedDb: (_id: string, fn: (client: unknown) => unknown) =>
+    fn({ query: state.templateQuery }),
   withAuthenticatedUser: state.withAuthenticatedUser,
   authorizeContentPrimitiveForUser: state.authorizeContentPrimitiveForUser,
   validateCsrf: state.validateCsrf,
@@ -212,6 +215,50 @@ describe('mainserver content route contracts', () => {
     expect(state.withAuthenticatedUser).not.toHaveBeenCalled();
   });
 
+  it('stores templates in the authorized organization without publishing dates or identities', async () => {
+    mockAuthorizedMutation();
+    const url = 'https://studio.test/api/v1/mainserver/events/templates';
+    state.templateQuery.mockResolvedValue({ rows: [{ id: 'one' }] });
+    const draft = {
+      title: 'Lesung',
+      categories: [],
+      pointOfInterestId: '42',
+      description: 'Text',
+      dates: [{ dateStart: '2027-01-06', timeStart: '12:00' }],
+      addresses: [],
+      contacts: [],
+      urls: [],
+      organizer: {},
+      priceInformations: [],
+      registrationRequired: false,
+      maximumAttendees: '',
+      media: [],
+      visible: true,
+      externalId: 'old',
+      id: 'old',
+    };
+    const save = (organizationId: string) =>
+      dispatchSvaMainserverEventsRequest(
+        createRequest(url, {
+          method: 'POST',
+          body: JSON.stringify({ name: 'Bibliothek', draft, organizationId }),
+        })
+      );
+    expect((await save('22222222-2222-4222-8222-222222222222'))?.status).toBe(409);
+    expect(state.templateQuery).not.toHaveBeenCalled();
+    expect((await save(ctx.activeOrganizationId))?.status).toBe(200);
+    const args = state.templateQuery.mock.calls[0]?.[1];
+    expect(args.slice(0, 3)).toEqual([ctx.user.instanceId, ctx.activeOrganizationId, 'Bibliothek']);
+    expect(JSON.parse(args[3])).toEqual({
+      ...draft,
+      id: undefined,
+      externalId: undefined,
+      visible: undefined,
+      dates: [{ timeStart: '12:00' }],
+    });
+    expect(state.createSvaMainserverEvent).not.toHaveBeenCalled();
+  });
+
   it('lists events and POI after read authorization', async () => {
     mockAuthorizedMutation();
     state.listSvaMainserverEvents.mockResolvedValue({
@@ -350,7 +397,9 @@ describe('mainserver content route contracts', () => {
     );
 
     expect(response?.status).toBe(503);
-    await expect(response?.json()).resolves.toMatchObject({ error: 'identity_provider_unavailable' });
+    await expect(response?.json()).resolves.toMatchObject({
+      error: 'identity_provider_unavailable',
+    });
     expect(state.listSvaMainserverStationPoiOptions).not.toHaveBeenCalled();
   });
 

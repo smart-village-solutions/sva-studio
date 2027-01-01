@@ -46,6 +46,9 @@ const eventItemSchema = z.object({
   sortDate: z.string().nullish(),
   repeat: z.boolean().nullish(),
   repeatDuration: repeatDurationSchema.nullish(),
+  recurringSource: dateSchema.nullish(),
+  recurringExceptions: z.array(z.string()).nullish(),
+  pointOfInterestId: z.string().nullish(),
   recurring: z.boolean().nullish(),
   recurringType: z.number().nullish(),
   recurringInterval: z.number().nullish(),
@@ -141,7 +144,15 @@ export const mapEventItemDetail = (
         ? { registrationRequired: parsed.data.registrationRequired }
         : {}),
       ...(maximumAttendees !== undefined ? { maximumAttendees } : {}),
-      dates: (parsed.data.dates ?? []).map(mapDate),
+      dates: parsed.data.recurringSource
+        ? [mapDate(parsed.data.recurringSource)]
+        : (parsed.data.dates ?? []).map(mapDate),
+      ...(parsed.data.pointOfInterestId
+        ? { pointOfInterestId: parsed.data.pointOfInterestId }
+        : {}),
+      ...(parsed.data.recurringExceptions
+        ? { recurringExceptions: parsed.data.recurringExceptions }
+        : {}),
       ...(optionalString(parsed.data.listDate)
         ? { listDate: optionalString(parsed.data.listDate) }
         : {}),

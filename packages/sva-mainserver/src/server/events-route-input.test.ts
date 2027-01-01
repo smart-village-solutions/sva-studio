@@ -1,7 +1,7 @@
 import { eventParticipationSchema as browserSchema } from '@sva/plugin-events';
 import { describe, expect, it } from 'vitest';
 
-import { eventParticipationSchema } from './events-route-input.js';
+import { parseEventInput, eventParticipationSchema } from './events-route-input.js';
 
 describe('event participation contract', () => {
   it.each([
@@ -19,4 +19,19 @@ describe('event participation contract', () => {
       eventParticipationSchema.safeParse(value).success
     );
   });
+});
+
+it('distinguishes removing a POI from omission and validates exception days', async () => {
+  const parse = (data: object) =>
+    parseEventInput(
+      new Request('https://studio.test/', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Markt', ...data }),
+      })
+    );
+  expect(await parse({ pointOfInterestId: null, recurringExceptions: [] })).toMatchObject({
+    event: { pointOfInterestId: null, recurringExceptions: [] },
+  });
+  expect(await parse({})).not.toHaveProperty('event.pointOfInterestId');
+  expect(await parse({ recurringExceptions: ['2027-02-29'] })).toMatchObject({ status: 400 });
 });

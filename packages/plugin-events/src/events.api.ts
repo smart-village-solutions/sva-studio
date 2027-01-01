@@ -1,5 +1,6 @@
 import {
   buildMainserverListUrl,
+  createMainserverJsonRequestHeaders,
   createMainserverCrudClient,
   requestMainserverJson,
   translatePluginKey,
@@ -107,7 +108,13 @@ export const listPoiForEventSelection = async (): Promise<readonly PoiSelectItem
       url: buildMainserverListUrl('/api/v1/mainserver/poi', { page, pageSize: 100 }),
       errorFactory: (code, message) => new EventsApiError(code, message),
     });
-    items.push(...response.data.map((item) => ({ id: item.id, name: item.name })));
+    items.push(
+      ...response.data.map((item) => ({
+        id: item.id,
+        name: item.name,
+        ...(item.addresses ? { addresses: item.addresses } : {}),
+      }))
+    );
     if (response.pagination.hasNextPage && response.data.length === 0) {
       throw new EventsApiError(
         'poi_selection_invalid_pagination',
@@ -120,3 +127,21 @@ export const listPoiForEventSelection = async (): Promise<readonly PoiSelectItem
 
   return items;
 };
+
+const templatesUrl = '/api/v1/mainserver/events/templates';
+export const readEventTemplates = <T>() =>
+  requestMainserverJson<{ organizationId: string; data: readonly T[] }>({ url: templatesUrl });
+export function writeEventTemplate(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body: {
+    organizationId: string | undefined;
+    id: string | undefined;
+    name: string;
+    draft: object | undefined;
+  }
+) {
+  return requestMainserverJson<{ data: { id: string } }>({
+    url: templatesUrl,
+    init: { method, headers: createMainserverJsonRequestHeaders(), body: JSON.stringify(body) },
+  });
+}

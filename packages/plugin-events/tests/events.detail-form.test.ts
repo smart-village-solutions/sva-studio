@@ -1,3 +1,5 @@
+import { applyTemplate, templateDraft } from '../src/events.templates.js';
+import { seriesDays } from '../src/events.date-only.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,6 +20,23 @@ describe('events.detail-form', () => {
     updatedAt: '2026-08-02T10:00:00.000Z',
     dates: [{ dateStart: '2026-09-05' }],
     ...overrides,
+  });
+
+  it('keeps the active series, exceptions and linked venue after reopening', () => {
+    const values = mapEventItemToDetailFormValues(
+      importedItem({
+        recurring: true,
+        repeat: false,
+        pointOfInterestId: '42',
+        recurringExceptions: ['2026-09-05'],
+      })
+    );
+    expect(values.basis.repeat).toBe(true);
+    expect(mapEventsDetailFormValuesToInput(values)).toMatchObject({
+      recurring: 'true',
+      pointOfInterestId: '42',
+      recurringExceptions: ['2026-09-05'],
+    });
   });
 
   it('maps participation values into the form and back without change', () => {
@@ -887,6 +906,7 @@ describe('events.detail-form', () => {
       } as never)
     ).toEqual({
       title: 'Grenzwerte',
+      pointOfInterestId: null,
       categoryName: 'Erste',
       categories: [{ name: 'Erste' }, { name: 'Zweite' }],
       dates: [{ useOnlyTimeDescription: true }],
@@ -1095,4 +1115,47 @@ it('sends an explicitly empty image list so removing the final image survives sa
   const values = createDefaultEventsDetailFormValues();
   values.content.mediaContents = [];
   expect(mapEventsDetailFormValuesToInput(values)).toHaveProperty('mediaContents', []);
+});
+
+it('offers only matching series days including clamped month ends', () => {
+  expect(seriesDays('2027-01-06', '2027-02-03', '1', '1', ['2'])).toEqual([
+    '2027-01-06',
+    '2027-01-13',
+    '2027-01-20',
+    '2027-01-27',
+    '2027-02-03',
+  ]);
+  expect(seriesDays('2027-01-31', '2027-03-31', '2', '1', [])).toEqual([
+    '2027-01-31',
+    '2027-02-28',
+    '2027-03-28',
+  ]);
+  expect(seriesDays('2027-01-06', '2027-02-03', '0', '0', [])).toEqual([]);
+});
+
+it('copies a template independently without concrete dates, status or source identity', () => {
+  const values = mapEventItemToDetailFormValues({
+    id: '42',
+    title: 'Lesung',
+    description: 'Text',
+    createdAt: '',
+    updatedAt: '',
+    contentType: 'events.event-record',
+    status: 'published',
+    visible: true,
+    externalId: 'external',
+    pointOfInterestId: '7',
+    dates: [{ dateStart: '2027-01-01', timeStart: '14:30' }],
+    categories: [{ name: 'Kultur' }],
+  });
+  const draft = templateDraft(values, []);
+  const first = applyTemplate(draft);
+  first.values.basis.categories.push('Musik');
+  const second = applyTemplate(draft);
+  expect(second.values).toMatchObject({
+    title: 'Lesung',
+    basis: { categories: ['Kultur'], pointOfInterestId: '7' },
+    content: { description: 'Text', dates: [{ dateStart: '', dateEnd: '', timeStart: '14:30' }] },
+    settings: { visible: false, externalId: '' },
+  });
 });

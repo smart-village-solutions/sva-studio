@@ -2,6 +2,7 @@ import { withAuthenticatedUser, type AuthenticatedRequestContext } from '@sva/au
 import { readMainserverEditorialDetail } from './mutation-principal-resource-access.js';
 import { createSdkLogger, getWorkspaceContext } from '@sva/server-runtime';
 
+import { handleEventTemplates } from './events-templates.js';
 import { errorJson, matchRequestRoute } from './content-route-core.js';
 import { withMainserverContextBinding } from './content-route-context.js';
 import { isUnexpectedMainserverError, SvaMainserverError } from './errors.js';
@@ -48,6 +49,9 @@ const dispatchAuthenticated = async (
   };
 
   try {
+    if (route.kind === 'item' && route.itemId === 'templates') {
+      return await handleEventTemplates(request, ctx);
+    }
     if (route.kind === 'collection' && request.method === 'GET') {
       return await handleCollectionRead(request, route, ctx, logSuccess);
     }

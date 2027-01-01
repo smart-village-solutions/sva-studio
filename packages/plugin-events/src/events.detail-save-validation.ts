@@ -57,7 +57,12 @@ export const validateEventsDetailSubmission = ({
   ];
 
   if (validationErrors.length > 0) {
-    setStatus({ kind: 'error', text: pt('messages.validationError') });
+    setStatus({
+      kind: 'error',
+      text: pt(
+        validationErrors.includes('series') ? 'fields.seriesInvalid' : 'messages.validationError'
+      ),
+    });
     focusInvalidEventField({
       validationErrors,
       invalidAddressIndex,
@@ -87,7 +92,10 @@ const focusInvalidEventField = ({
   setActiveTab: Dispatch<SetStateAction<EventsDetailTabId>>;
   setPendingFocusId: Dispatch<SetStateAction<string | null>>;
 }>) => {
-  if (validationErrors.includes('dates')) {
+  if (validationErrors.includes('series')) {
+    setActiveTab('basis');
+    setPendingFocusId('event-recurring-type');
+  } else if (validationErrors.includes('dates')) {
     methods.setFocus('content.dates.0.dateStart');
     setActiveTab('content');
   } else if (validationErrors.includes('geoLocation')) {

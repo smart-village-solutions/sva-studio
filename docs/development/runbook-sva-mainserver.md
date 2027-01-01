@@ -148,7 +148,7 @@ Rollback erfolgt über den Mainserver-Kill-Switch `iam.instance_integrations.ena
 
 ## Events- und POI-Operationen
 
-Für den Entwicklungsstand von PR #2644 vor der Studio-Aktualisierung den SaaS-Mainserver mit MR !1173 und Migration `20261231090000_add_recurring_exceptions_to_event_records.rb` bereitstellen. Im regulären Studio-Rollout muss Migration `0130_event_templates.sql` vor der Vorlagennutzung angewendet sein. Bei unbekannten GraphQL-Feldern zuerst das Mainserver-Schema prüfen, bei Vorlagenfehlern die Studio-Tabelle `iam.event_templates` und die aktuelle Organisation.
+Für den Entwicklungsstand von PR #2644 vor der Studio-Aktualisierung den SaaS-Mainserver mit MR !1173 und Migration `20261231090000_add_recurring_exceptions_to_event_records.rb` bereitstellen. Im regulären Studio-Rollout muss Migration `0132_event_templates.sql` vor der Vorlagennutzung angewendet sein. Bei unbekannten GraphQL-Feldern zuerst das Mainserver-Schema prüfen, bei Vorlagenfehlern die Studio-Tabelle `iam.event_templates` und die aktuelle Organisation.
 
 Zur Funktionsprüfung eine wöchentliche Serie mit drei Vorkommen und einer Ausnahme erneut öffnen. Der Editor muss den Zeitraum und die Ausnahme zeigen, die Kalendersuche nur die zwei verbleibenden Termine. [Serien, POI und Vorlagen](../../packages/plugin-events/README.md#erweiterungen-für-ap-24)
 

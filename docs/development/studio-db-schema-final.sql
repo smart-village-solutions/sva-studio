@@ -6058,6 +6058,59 @@ CREATE POLICY studio_search_references_tenant ON iam.studio_search_references TO
 
 
 --
+-- Name: event_templates; Type: TABLE; Schema: iam; Owner: -
+--
+
+CREATE TABLE iam.event_templates (
+    instance_id text NOT NULL,
+    organization_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    draft jsonb NOT NULL,
+    CONSTRAINT event_templates_draft_check CHECK ((jsonb_typeof(draft) = 'object'::text)),
+    CONSTRAINT event_templates_name_check CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 120)))
+);
+
+ALTER TABLE ONLY iam.event_templates FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: event_templates event_templates_pkey; Type: CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.event_templates
+    ADD CONSTRAINT event_templates_pkey PRIMARY KEY (instance_id, organization_id, id);
+
+
+--
+-- Name: event_templates_name; Type: INDEX; Schema: iam; Owner: -
+--
+
+CREATE UNIQUE INDEX event_templates_name ON iam.event_templates USING btree (instance_id, organization_id, lower(btrim(name)));
+
+
+--
+-- Name: event_templates event_templates_instance_id_organization_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.event_templates
+    ADD CONSTRAINT event_templates_instance_id_organization_id_fkey FOREIGN KEY (instance_id, organization_id) REFERENCES iam.organizations(instance_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: event_templates; Type: ROW SECURITY; Schema: iam; Owner: -
+--
+
+ALTER TABLE iam.event_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: event_templates event_templates_tenant; Type: POLICY; Schema: iam; Owner: -
+--
+
+CREATE POLICY event_templates_tenant ON iam.event_templates TO iam_app USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
+
+
+--
 -- PostgreSQL database dump complete
 --
 

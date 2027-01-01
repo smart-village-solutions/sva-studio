@@ -422,6 +422,30 @@ describe('event import round trip against the Mainserver contract', () => {
     });
   });
 
+  it('edits the source range and sends explicit removals of exceptions and venue', async () => {
+    const stored = importedEvent();
+    const { service, writes } = createHarness({
+      ...stored,
+      recurring: true,
+      pointOfInterestId: '42',
+      recurringExceptions: ['2026-09-12'],
+      recurringSource: { ...stored.dates[0], dateEnd: '2026-10-03' },
+    });
+    const { data } = await service.getEventDetail({ ...connection, eventId: stored.id });
+    expect(data).toMatchObject({
+      pointOfInterestId: '42',
+      recurringExceptions: ['2026-09-12'],
+      dates: [{ dateStart: '2026-09-05', dateEnd: '2026-10-03' }],
+    });
+    await service.updateEvent({
+      ...connection,
+      eventId: stored.id,
+      event: { ...editorSubmission(), pointOfInterestId: null, recurringExceptions: [] },
+    });
+    assertValidMutationVariables(writes[0] ?? {});
+    expect(writes[0]).toMatchObject({ pointOfInterestId: null, recurringExceptions: [] });
+  });
+
   it('keeps every field of an imported event on an unchanged editor save', async () => {
     const stored = importedEvent();
     const { service, writes } = createHarness(stored);

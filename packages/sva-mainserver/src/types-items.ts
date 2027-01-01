@@ -64,7 +64,8 @@ export type SvaMainserverEventInput = {
   readonly recurringWeekdays?: readonly string[];
   readonly recurringType?: string;
   readonly recurringInterval?: string;
-  readonly pointOfInterestId?: string;
+  readonly pointOfInterestId?: string | null;
+  readonly recurringExceptions?: readonly string[];
 };
 
 export type SvaMainserverEventItem = {
@@ -84,6 +85,8 @@ export type SvaMainserverEventItem = {
   readonly sortDate?: string;
   readonly repeat?: boolean;
   readonly repeatDuration?: SvaMainserverRepeatDuration;
+  readonly pointOfInterestId?: string;
+  readonly recurringExceptions?: readonly string[];
   readonly recurring?: boolean;
   readonly recurringType?: number;
   readonly recurringInterval?: number;

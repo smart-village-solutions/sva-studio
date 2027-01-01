@@ -144,6 +144,9 @@ export type SvaMainserverEventFragment = {
   readonly sortDate?: string | null;
   readonly repeat?: boolean | null;
   readonly repeatDuration?: SvaMainserverRepeatDurationFragment | null;
+  readonly pointOfInterestId?: string | null;
+  readonly recurringExceptions?: readonly string[] | null;
+  readonly recurringSource?: SvaMainserverDateFragment | null;
   readonly recurring?: boolean | null;
   readonly recurringType?: number | null;
   readonly recurringInterval?: number | null;
@@ -373,6 +376,8 @@ const buildEventFields = (media: string) => `
     endDate
     everyYear
   }
+  pointOfInterestId
+  recurringExceptions
   recurring
   recurringType
   recurringInterval
@@ -490,6 +495,7 @@ export const svaMainserverEventDetailDocument = `
   query SvaMainserverEventDetail($id: ID!) {
     eventRecord(id: $id) {
       ${eventFields}
+      recurringSource { id dateStart dateEnd timeStart timeEnd timeDescription useOnlyTimeDescription weekday }
     }
   }
 `;
@@ -498,6 +504,7 @@ export const svaMainserverEventUpdateSnapshotDocument = `
   query SvaMainserverEventUpdateSnapshot($id: ID!) {
     eventRecord(id: $id) {
       ${buildEventFields(`${mediaContentFields} payload`)}
+      recurringSource { id dateStart dateEnd timeStart timeEnd timeDescription useOnlyTimeDescription weekday }
     }
   }
 `;
@@ -530,6 +537,7 @@ export const svaMainserverCreateEventDocument = `
     $priceInformations: [PriceInput!]
     $accessibilityInformation: AccessibilityInformationInput
     $tags: [String!]
+    $recurringExceptions: [String!]
     $recurring: String
     $recurringWeekdays: [String!]
     $recurringType: String
@@ -563,6 +571,7 @@ export const svaMainserverCreateEventDocument = `
       priceInformations: $priceInformations
       accessibilityInformation: $accessibilityInformation
       tags: $tags
+      recurringExceptions: $recurringExceptions
       recurring: $recurring
       recurringWeekdays: $recurringWeekdays
       recurringType: $recurringType

@@ -682,3 +682,7 @@ automatisch über den vorhandenen Registry-Pfad ein. Neue Mandanten erhalten sie
 der Provisionierung, bestehende beim ersten Schnittstellen-/Kartenaufruf. Die
 Einrichtung sperrt die Mandantenzeile innerhalb der bestehenden RLS-Transaktion und
 prüft den gespeicherten Datensatz vor dem Commit unabhängig zurück.
+
+### Veranstaltungsvorlagen (0132)
+
+`iam.event_templates` speichert benannte Formularwerte und Medienreferenzen je Instanz und Organisation. Der normierte Name ist innerhalb dieses Bereichs eindeutig. Die RLS-Policy prüft die Instanz, die Veranstaltungsroute zusätzlich die aktive Organisation. Beim Löschen der Organisation entfallen ihre Vorlagen. Der Down-Schritt löscht alle Vorlagen.

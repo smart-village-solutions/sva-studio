@@ -169,7 +169,6 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     feedback,
     setFailed,
     form,
-    mutationKey,
     record,
     setRecord,
     setForm,
@@ -185,14 +184,16 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     const op = feedback.beginSaving();
     setFailed('');
     try {
-      const result = await saveStation(form, mutationKey.current, record);
+      const result = await saveStation(form, formState.mutationKey.current, record);
       const { saved } = result;
-      formState.setRetryMedia(
-        result.status === 'reference_failed' ? () => result.retryReferenceSync : undefined
-      );
+      if (result.status === 'reference_failed')
+        formState.setRetryMedia(() => result.retryReferenceSync);
+      else {
+        formState.setRetryMedia(undefined);
+        guard.acknowledgeSaved(revision);
+      }
       setRecord(saved);
       setForm(draft(saved));
-      if (result.status === 'complete') guard.acknowledgeSaved(revision);
       feedback.markSaved(op);
       if (!record && pending) {
         setRefreshing(true);

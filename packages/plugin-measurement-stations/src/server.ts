@@ -5,7 +5,7 @@ import type {
 import { z } from 'zod';
 import { soil } from './soil.js';
 import { isDeepStrictEqual } from 'node:util';
-import { publicSite, network, type Device } from './measurements.js';
+import { baseline, publicSite, network, type Device } from './measurements.js';
 import { candidates, readDevice, readTenant, type ReadSource } from './thingsboard.js';
 
 export { toPublicSite, readPublicSite } from './measurements.js';
@@ -14,7 +14,7 @@ type Config = z.infer<typeof network>;
 const code = z.string().refine((value) => Object.keys(soil).includes(value));
 const patch = z
   .discriminatedUnion('field', [
-    z.strictObject({ field: z.literal('editorial'), expected: publicSite, target: publicSite }),
+    z.strictObject({ field: z.literal('editorial'), expected: baseline, target: publicSite }),
     z.strictObject({ field: z.literal('map'), expected: z.boolean(), target: z.boolean() }),
     z.strictObject({
       field: z.enum(['Bodenart_10cm', 'Bodenart_30cm', 'Bodenart_60cm']),

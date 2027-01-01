@@ -29,6 +29,11 @@ export const publicSite = z.strictObject({
   Standortbild: site.shape.photo.unwrap(),
   Bildtext: z.string().max(180),
 });
+export const baseline = publicSite.extend({
+  Anzeigename: publicSite.shape.Anzeigename.or(z.literal('')),
+  latitude: site.shape.latitude.or(z.literal('')),
+  longitude: site.shape.longitude.or(z.literal('')),
+});
 export type PublicSite = z.infer<typeof publicSite>;
 export function toPublicSite(title: string, payload: unknown): PublicSite {
   const s = site.parse(payload);
@@ -45,7 +50,7 @@ export function toPublicSite(title: string, payload: unknown): PublicSite {
   });
 }
 export function readPublicSite(a: Record<string, unknown>) {
-  const result = publicSite.safeParse(
+  const result = baseline.safeParse(
     Object.fromEntries(Object.keys(publicSite.shape).map((k) => [k, a[k] ?? '']))
   );
   return result.success ? result.data : undefined;
@@ -64,7 +69,7 @@ export const device = z.strictObject({
   label: z.string().max(255),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
-  editorial: publicSite.optional(),
+  editorial: baseline.optional(),
   visible: z.boolean().nullable(),
   values: z.array(measurement),
 });

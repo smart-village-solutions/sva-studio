@@ -71,7 +71,11 @@ async function readMeasurements(read: ReadSource, row: z.infer<typeof entity>): 
   });
   const latitude = number(a.latitude),
     longitude = number(a.longitude);
-  const editorial = readPublicSite({ ...a, latitude, longitude });
+  const editorial = readPublicSite({
+    ...a,
+    latitude: a.latitude == null ? '' : latitude,
+    longitude: a.longitude == null ? '' : longitude,
+  });
   return device.parse({
     editorial,
     id: row.id.id,

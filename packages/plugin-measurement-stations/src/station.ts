@@ -45,13 +45,13 @@ export function draft(record?: Station) {
       }
     : empty;
 }
+export const coordinate = z
+  .string()
+  .trim()
+  .regex(/^[+-]?\d+(?:[.,]\d+)?$/)
+  .transform((v) => Number(v.replace(',', '.')));
 export function parseDraft(input: typeof empty) {
   const { name, longitude, latitude, ...rest } = input;
-  const coordinate = z
-    .string()
-    .trim()
-    .regex(/^[+-]?\d+(?:[.,]\d+)?$/)
-    .transform((v) => Number(v.replace(',', '.')));
   return {
     title: z.string().trim().min(1).max(255).parse(name),
     payload: site.parse({

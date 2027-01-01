@@ -392,6 +392,11 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   serve();
   render(<Detail />);
   await screen.findByText('Park');
+  change('latitude', '91');
+  change('longitude', '-181');
+  expect(mocks.options?.latitude).toBeUndefined();
+  expect(mocks.options?.longitude).toBeUndefined();
+  expect(screen.getByDisplayValue('91')).toBeTruthy();
   change('latitude', '51,2');
   expect(mocks.options?.latitude).toBe('51.2');
   act(() => mocks.options?.onCoordinatesChange({ latitude: '52.3', longitude: '12.6' }));
@@ -408,6 +413,7 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   change('^photo$', 'garden');
   change('photoAlt', 'Hochbeete');
   tab('operations');
+  expect(screen.getByRole('option', { name: 'active' })).toBeTruthy();
   change('^operation$', 'service');
   change('^sensor$', 'S1');
   change('^installation$', '2026');

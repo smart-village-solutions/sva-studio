@@ -25,6 +25,7 @@ it('keeps zero degrees, ignores missing channels and does not coerce map strings
   expect(device).toEqual({
     id,
     label: 'Station',
+    editorial: expect.objectContaining({ Anzeigename: '', latitude: '', longitude: '' }),
     visible: null,
     values: [{ channel: 'Lufttemperatur', value: 0, timestamp: 42, unit: '°C' }],
   });
@@ -284,7 +285,11 @@ it('publishes the saved public fields only after device and visible export agree
     maintenance: 'internal',
   });
   expect(JSON.stringify(target)).not.toContain('internal');
-  const change = { field: 'editorial' as const, target, expected: { ...target, longitude: 10 } };
+  const change = {
+    field: 'editorial' as const,
+    target,
+    expected: { ...target, longitude: '' as const, Anzeigename: '' },
+  };
   const send = () => run('change', { id, revision: 'r1', change });
   host.prepare = async () => ({ ...change, operation: 'op', deviceId: id, tenant });
   source.change.mockResolvedValue({

@@ -12,6 +12,11 @@ import {
   type StudioLocationMapRuntime,
 } from '@sva/studio-ui-react';
 
+import { coordinate, site } from './station.js';
+const mapCoordinate = (value: string, key: 'latitude' | 'longitude') => {
+  const result = coordinate.pipe(site.shape[key]).safeParse(value);
+  return result.success ? String(result.data) : undefined;
+};
 export function StationLocation({
   latitude,
   longitude,
@@ -61,8 +66,8 @@ export function StationLocation({
   const { containerRef } = useStudioLocationMap({
     runtime,
     styleUrl,
-    latitude: latitude.trim().replace(',', '.'),
-    longitude: longitude.trim().replace(',', '.'),
+    latitude: mapCoordinate(latitude, 'latitude'),
+    longitude: mapCoordinate(longitude, 'longitude'),
     onCoordinatesChange: (point) => {
       if (!disabled) onChange(point);
     },

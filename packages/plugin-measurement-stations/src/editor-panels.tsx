@@ -150,7 +150,9 @@ function publicationPanel(editor: EditorState) {
       {publicPreview(editor)}
       {current && (
         <p>
-          {pt(current.visible === null ? 'uncertain' : current.visible ? 'active' : 'inactive')}
+          {pt(
+            current.visible === null ? 'uncertain' : current.visible ? 'mapActive' : 'mapInactive'
+          )}
         </p>
       )}
       {state.data?.lastExport ? (

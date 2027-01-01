@@ -1,3 +1,4 @@
+import { buildThingsBoardRecord } from './instance-interface-thingsboard-record.server.js';
 import { randomUUID } from 'node:crypto';
 import { type ExternalInterfaceRecord } from '@sva/core';
 import {
@@ -184,8 +185,10 @@ const buildMeilisearchRecord = async (input: {
   const { origin: rawOrigin, environment, municipalityIds, apiKey, referenceApiKey } = draft.config;
   const origin = new URL(rawOrigin).origin;
   const key = apiKey || (existing?.baseUrl === origin ? previousSecrets.apiKey : undefined);
-  const sameReferenceIndex = existing?.baseUrl === origin && existing.publicConfig.environment === environment;
-  const referenceKey = referenceApiKey || (sameReferenceIndex ? previousSecrets.referenceApiKey : undefined);
+  const sameReferenceIndex =
+    existing?.baseUrl === origin && existing.publicConfig.environment === environment;
+  const referenceKey =
+    referenceApiKey || (sameReferenceIndex ? previousSecrets.referenceApiKey : undefined);
   const mainserver = await loadSvaMainserverSettings(instanceId);
   if ((draft.enabled && (!key || !mainserver?.enabled)) || (referenceKey && !key))
     throw new Error('meilisearch_incomplete');
@@ -286,6 +289,7 @@ export const buildRecordFromDraft = async (input: {
         | 'mapGeocoding'
         | 'deepl'
         | 'ssf_translation'
+        | 'thingsboard'
         | 'meilisearch';
     }
   >;
@@ -349,6 +353,7 @@ export const buildRecordFromDraft = async (input: {
     previousSecrets,
   } as const;
 
+  if (input.draft.type === 'thingsboard') return buildThingsBoardRecord({...sharedInput,draft:input.draft});
   if (input.draft.type === 'deepl') return buildDeepLRecord({ ...sharedInput, draft: input.draft });
   if (input.draft.type === 'ssf_translation')
     return buildSsfTranslationRecord({ ...sharedInput, draft: input.draft });

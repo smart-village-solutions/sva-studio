@@ -117,6 +117,15 @@ describe('server plugin catalog', () => {
       accessRequirement: { kind: 'tenant', moduleId: 'search' },
     });
     expect(registry.pluginTenantLifecycleRegistry.has('app-translations')).toBe(true);
+    expect(registry.pluginRegistry.get('measurement-stations')?.contentHistory).toEqual({
+      mode: 'host',
+      coverage: 'studio_mutations',
+    });
+    expect(
+      registry.studioContentTypes.some(
+        (entry) => entry.contentType === 'measurement-stations.station'
+      )
+    ).toBe(true);
     // Rights-only plugin: its descriptor must load so the module and its IAM contract exist.
     expect(registry.pluginRegistry.get('weather')?.routes).toEqual([]);
     expect(

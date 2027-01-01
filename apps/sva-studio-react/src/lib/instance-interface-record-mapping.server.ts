@@ -66,6 +66,10 @@ export type StoredEntry =
       Extract<InstanceInterface, { type: 'meilisearch' }>,
       'status' | 'statusMessage' | 'errorCode' | 'lastCheckedAt'
     >
+  | Omit<
+      Extract<InstanceInterface, { type: 'thingsboard' }>,
+      'status' | 'statusMessage' | 'errorCode' | 'lastCheckedAt'
+    >
   | StoredDeepL
   | Omit<
       Extract<InstanceInterface, { type: 'ssf_translation' }>,
@@ -130,6 +134,7 @@ export const mapStoredTypeToKey = (
   | 'map_geocoding'
   | 'deepl'
   | 'ssf_translation'
+  | 'thingsboard'
   | 'meilisearch' =>
   type === 'mailTransport' ? 'mail_transport' : type === 'mapGeocoding' ? 'map_geocoding' : type;
 
@@ -159,7 +164,9 @@ const mapMeilisearchRecord = (
     enabled: record.enabled,
     config: config.data,
     apiKeyConfigured: Boolean(record.secretConfigCiphertext),
-    referenceApiKeyConfigured: record.publicConfig.referenceApiKeyConfigured === true && Boolean(record.secretConfigCiphertext),
+    referenceApiKeyConfigured:
+      record.publicConfig.referenceApiKeyConfigured === true &&
+      Boolean(record.secretConfigCiphertext),
     createdAt,
     updatedAt,
     visibleStatus: record.visibleStatus,
@@ -198,6 +205,20 @@ export const mapRecordToStoredEntry = (
   const createdAt = record.createdAt ?? nowIso();
   const updatedAt = record.updatedAt ?? createdAt;
 
+  if (record.typeKey === 'thingsboard')
+    return {
+      type: 'thingsboard',
+      id: record.id,
+      instanceId: record.instanceId,
+      name: record.displayName,
+      enabled: record.enabled,
+      apiKeyConfigured: Boolean(record.secretConfigCiphertext),
+      config: { origin: coerceText(record.publicConfig.origin) },
+      createdAt,
+      updatedAt,
+      visibleStatus: record.visibleStatus,
+      lastCheckedAt: record.lastCheckedAt,
+    };
   if (record.typeKey === 'meilisearch') return mapMeilisearchRecord(record, createdAt, updatedAt);
 
   if (record.typeKey === 'ssf_translation' || record.typeKey === 'deepl')

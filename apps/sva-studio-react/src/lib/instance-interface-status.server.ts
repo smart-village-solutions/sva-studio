@@ -52,7 +52,8 @@ export const checkStoredInterfaceHealth = (entry: StoredEntry): InterfaceHealthR
       ...storedHealthDetails(persistedEntry),
     };
   }
-  if (entry.type === 'meilisearch') return { status: 'unknown', checkedAt };
+  if (entry.type === 'thingsboard' || entry.type === 'meilisearch')
+    return { status: 'unknown', checkedAt };
 
   if (entry.type === 'deepl' || entry.type === 'ssf_translation')
     return { status: 'unknown', checkedAt };

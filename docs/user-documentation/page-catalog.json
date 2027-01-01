@@ -476,6 +476,44 @@
       "titleKey": "jobs.navigation.title"
     },
     {
+      "id": "measurement-stations.content.create",
+      "path": "/admin/measurement-stations/new",
+      "pageType": "create",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      },
+      "titleKey": "measurement-stations.title"
+    },
+    {
+      "id": "measurement-stations.content.detail",
+      "path": "/admin/measurement-stations/$id",
+      "pageType": "detail",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      },
+      "titleKey": "measurement-stations.title"
+    },
+    {
+      "id": "measurement-stations.map",
+      "path": "/plugins/measurement-stations/map",
+      "pageType": "detail",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      }
+    },
+    {
+      "id": "measurement-stations.settings",
+      "path": "/plugins/measurement-stations/settings",
+      "pageType": "detail",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      }
+    },
+    {
       "id": "media.overview",
       "path": "/media",
       "pageType": "overview",

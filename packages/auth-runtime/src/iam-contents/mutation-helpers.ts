@@ -1,3 +1,4 @@
+import { type ContentStateValidationError, isContentStateValidationError } from './repository-state-validation.js';
 import type { ContentJsonValue } from '@sva/core';
 import { createSdkLogger } from '@sva/server-runtime';
 
@@ -200,3 +201,55 @@ export const rejectDedicatedEditorCoreMutation = (
       : contentType === 'static-pages.page'
         ? createApiError(409, 'conflict', 'static_page_dedicated_editor_required', requestId)
         : null;
+
+export const resolveContentStateValidationMessage = (error: ContentStateValidationError): string => {
+  switch (error.code) {
+    case 'content_author_display_mode_not_allowed':
+      return 'Die gewählte Autorenanzeige ist für diese Organisation nicht erlaubt.';
+    case 'content_author_organization_not_found':
+      return 'Die Organisation für die Autorenanzeige wurde nicht gefunden.';
+    case 'content_publication_window_invalid':
+      return 'Das Veröffentlichungsfenster ist ungültig.';
+    case 'content_published_at_required':
+      return 'Veröffentlichungsdatum ist für veröffentlichte Inhalte erforderlich.';
+    default:
+      return 'Das Veröffentlichungsfenster ist ungültig.';
+  }
+};
+
+export const createContentStateValidationResponse = (
+  error: unknown,
+  requestId?: string
+): Response | null => {
+  if (!isContentStateValidationError(error)) {
+    return null;
+  }
+
+  return createApiError(
+    400,
+    'invalid_request',
+    resolveContentStateValidationMessage(error),
+    requestId,
+    { reason_code: error.code }
+  );
+};
+
+
+export function stationRevision(
+  actor: ResolvedContentActor['actor'],
+  request: Request,
+  currentContent: { contentType: string; organizationId?: string | null },
+  data: object
+) {
+  if (currentContent.contentType !== 'measurement-stations.station') return {};
+  if (
+    !actor.activeOrganizationId ||
+    currentContent.organizationId !== actor.activeOrganizationId ||
+    Object.keys(data).some((key) => key !== 'title' && key !== 'payload')
+  )
+    return createApiError(409, 'conflict', 'station_context_changed', actor.requestId);
+  const revision = request.headers.get('if-match');
+  if (!revision)
+    return createApiError(409, 'conflict', 'content_revision_required', actor.requestId);
+  return { expectedRevision: revision.replace(/^"([^"]+)"$/, '$1') };
+}

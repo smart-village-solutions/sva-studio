@@ -1724,3 +1724,9 @@ Für statische Seiten autorisiert der Host Update und Delete unabhängig voneina
 ### Plugin-Version und Freigabe
 
 Plugin-SemVer bezeichnet den ausgelieferten Paketstand. Reine Versionssprünge ändern die Revision der Mandanten-Aktivierungsrichtlinie nicht. Änderungen der Richtlinie oder des Lifecycle-Vertrags werden weiterhin über deren eigene Revisionsmerkmale abgeglichen.
+
+## Schreibgrenzen bei Messstellen
+
+Das Studio verwaltet kommunale Entwürfe. Geräte sind je ThingsBoard-Server und Mandant höchstens einmal aktiv zugeordnet. Wechsel und Standortänderungen an der Quelle bleiben gesperrt. Direkte ThingsBoard-Zugriffe sind auf GET begrenzt.
+
+Nur eine fest konfigurierte Entwicklungsinstanz darf an die lokale Kartenkopie auf Port 18081 oder die fest benannte, geschützte Quantum-Demo Änderungen senden. Im zentralen Dev-Betrieb sind die feste HTTPS-Adresse der Quantum-Demo, die Instanz `de-teststadt-dev`, die öffentliche Dev-Basisadresse und die Deployment-Umgebung gemeinsam maßgeblich. Lokal müssen der erlaubte ThingsBoard-Ursprung und der Kartenursprung der HTTPS-Adresse entsprechen. Der Host prüft öffentliche DNS-Ziele und lehnt Weiterleitungen ab. Der Demo-Server beschränkt den Schlüssel auf vier fiktive Endgeräte, die boolesche Freigabe und Bodenarten bei 10, 30 und 60 cm. Er serialisiert Aufträge, prüft den Ausgangswert und filtert die beiden öffentlichen Dateien nach Gerät, Attribut und Kanal. Die lokale Kopie nutzt intern das lokale ThingsBoard-Demokonto. Die Quantum-Kopie hat eine eigene isolierte Datenbank, ein eigenes internes ThingsBoard-Konto und getrennte Zugänge für Betrachter und Studio. Ein administrativer Direktzugriff auf ThingsBoard umgeht diese Sperre. Für einen Betrieb außerhalb der isolierten Vorführung fehlen ein exklusiver Schreibzugang und eine gesonderte Betriebsfreigabe.

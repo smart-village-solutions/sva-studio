@@ -3,6 +3,10 @@ import { ssfInterfaceResources, ssfInterfaceTypeResources } from './interfaces-s
 
 export const interfacesENResources = {
   appConfiguration: appConfigurationENResources,
+  thingsboard: {
+    origin: 'Approved server origin without path',
+    key: 'API key (leave empty to keep the current key)',
+  },
   meilisearch: {
     origin: 'Search service HTTPS address',
     environment: 'Index environment',
@@ -15,7 +19,8 @@ export const interfacesENResources = {
     keyStored: 'A search credential is stored',
     referenceKey: 'Optional search references key',
     referenceKeyStored: 'A search references key is stored',
-    referenceKeyHint: 'The key must be restricted to the search references index for this instance.',
+    referenceKeyHint:
+      'The key must be restricted to the search references index for this instance.',
     errors: {
       meilisearch_requires_search_module:
         'The search module must be active to configure this interface.',
@@ -107,6 +112,10 @@ export const interfacesENResources = {
     countLabel: '{{count}} interfaces',
   },
   types: {
+    thingsboard: {
+      label: 'ThingsBoard',
+      description: 'Read devices and latest measurements for a network.',
+    },
     meilisearch: {
       label: 'Meilisearch',
       description: 'Connects the search module to the Mainserver search index.',

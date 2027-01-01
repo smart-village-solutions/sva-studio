@@ -3,6 +3,10 @@ import { ssfInterfaceResources, ssfInterfaceTypeResources } from './interfaces-s
 
 export const interfacesDEResources = {
   appConfiguration: appConfigurationDEResources,
+  thingsboard: {
+    origin: 'Freigegebene Serveradresse ohne Pfad',
+    key: 'API-Schlüssel (leer lassen, um den bisherigen Schlüssel zu behalten)',
+  },
   meilisearch: {
     origin: 'HTTPS-Adresse des Suchdienstes',
     environment: 'Indexumgebung',
@@ -187,6 +191,10 @@ export const interfacesDEResources = {
     countLabel: '{{count}} Schnittstelle(n)',
   },
   types: {
+    thingsboard: {
+      label: 'ThingsBoard',
+      description: 'Geräte und aktuelle Messwerte eines Messnetzes abrufen.',
+    },
     meilisearch: {
       label: 'Meilisearch',
       description: 'Verbindet das Suchmodul mit dem Mainserver-Suchindex.',

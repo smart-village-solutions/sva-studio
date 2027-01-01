@@ -76,6 +76,7 @@ coverage:
         - packages/plugin-cockpit-cards/
         - packages/plugin-construction-sites/
         - packages/plugin-jobs/
+        - packages/plugin-measurement-stations/
         - packages/plugin-projects/
         - packages/plugin-events/
         - packages/plugin-faq/

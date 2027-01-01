@@ -82,6 +82,7 @@ export type UpdateContentInput = {
   historySummary?: string;
   contentId: string;
   confirmedExternalOwner?: IamContentOwnerPrincipal;
+  expectedRevision?: string;
   preserveExistingContentState?: boolean;
   expectedSourcePrincipal?: IamContentOwnerPrincipal | null;
   organizationId?: string;

@@ -31,6 +31,17 @@ const newsContentTypeDefinition: RegisteredContentTypeDefinition = {
 };
 
 const registry = new Map<string, RegisteredContentTypeDefinition>([
+  [
+    'measurement-stations.station',
+    {
+      payloadSchema: z.strictObject({
+        network: z.string().trim().min(1).max(128),
+        description: z.string().trim().max(2000),
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      }),
+    },
+  ],
   ['news.article', newsContentTypeDefinition],
   ['news', newsContentTypeDefinition],
 ]);

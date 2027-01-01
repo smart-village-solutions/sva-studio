@@ -1,0 +1,10 @@
+{
+  "prNumber": 2659,
+  "body": "Teststadt kann in der Entwicklungsumgebung Messstellen aus ThingsBoard übernehmen und die Freigabe auf der Wasserkarte prüfen.",
+  "plugins": {
+    "measurement-stations": {
+      "version": "0.0.1",
+      "body": "Sie können Messstellen verwalten, Messwerte abrufen und vor einer Änderung der Bodenart die Auswirkung auf die nutzbare Feldkapazität sehen. Die Demo zeigt den zuletzt bestätigten Stand der Kartenfreigabe."
+    }
+  }
+}

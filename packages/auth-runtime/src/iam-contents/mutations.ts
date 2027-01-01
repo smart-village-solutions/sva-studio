@@ -12,6 +12,7 @@ import { validateCsrf } from '../iam-account-management/csrf.js';
 import { validateContentTypePayload } from './content-type-registry.js';
 import { authorizeUpdateContentActions } from './mutation-authorization.js';
 import {
+  resolveContentStateValidationMessage, createContentStateValidationResponse, stationRevision,
   rejectDedicatedEditorCoreMutation,
   createFailureResponse,
   createFailureResponseFromResponse,
@@ -23,6 +24,7 @@ import {
 import type { ResolvedContentActor } from './request-context.js';
 import { authorizeContentAction, resolveContentAccess } from './request-context.js';
 import {
+  ContentRevisionConflict,
   ContentOwnershipTransferError,
   createContent,
   deleteContent,
@@ -33,7 +35,6 @@ import {
 } from './repository.js';
 import { mapContentListItem } from './repository-mappers.js';
 import {
-  ContentStateValidationError,
   isContentStateValidationError,
 } from './repository-state-validation.js';
 import { updateContentSchema } from './schemas.js';
@@ -42,38 +43,6 @@ import { resolveCurrentOwner, transferErrorResponse } from './ownership-transfer
 export { transferContentOwnershipResponse } from './ownership-transfer-mutation.js';
 
 const logger = createSdkLogger({ component: 'iam-contents', level: 'info' });
-
-const resolveContentStateValidationMessage = (error: ContentStateValidationError): string => {
-  switch (error.code) {
-    case 'content_author_display_mode_not_allowed':
-      return 'Die gewählte Autorenanzeige ist für diese Organisation nicht erlaubt.';
-    case 'content_author_organization_not_found':
-      return 'Die Organisation für die Autorenanzeige wurde nicht gefunden.';
-    case 'content_publication_window_invalid':
-      return 'Das Veröffentlichungsfenster ist ungültig.';
-    case 'content_published_at_required':
-      return 'Veröffentlichungsdatum ist für veröffentlichte Inhalte erforderlich.';
-    default:
-      return 'Das Veröffentlichungsfenster ist ungültig.';
-  }
-};
-
-const createContentStateValidationResponse = (
-  error: unknown,
-  requestId?: string
-): Response | null => {
-  if (!isContentStateValidationError(error)) {
-    return null;
-  }
-
-  return createApiError(
-    400,
-    'invalid_request',
-    resolveContentStateValidationMessage(error),
-    requestId,
-    { reason_code: error.code }
-  );
-};
 
 export const createContentResponse = async (
   request: Request,
@@ -88,6 +57,12 @@ export const createContentResponse = async (
     actor.requestId
   );
   if (dedicatedEditorError) return dedicatedEditorError;
+  if (
+    prepared.parsedData.contentType === 'measurement-stations.station' &&
+    (!actor.activeOrganizationId || prepared.parsedData.status !== 'draft')
+  ) {
+    return createApiError(400, 'invalid_request', 'station_draft_required', actor.requestId);
+  }
   const parsedData = {
     ...prepared.parsedData,
     organizationId: actor.activeOrganizationId,
@@ -202,7 +177,10 @@ export const updateContentResponse = async (
   if (dedicatedEditorError) return dedicatedEditorError;
 
   try {
+    const revision = stationRevision(actor, request, currentContent, parsed.data);
+    if (revision instanceof Response) return revision;
     const updatedId = await updateContent({
+      ...revision,
       instanceId: actor.instanceId,
       actorAccountId: actor.actorAccountId!,
       actorDisplayName: actor.actorDisplayName,
@@ -223,6 +201,9 @@ export const updateContentResponse = async (
       ? jsonResponse(200, asApiItem({ ...item, access }, actor.requestId))
       : createApiError(404, 'not_found', 'Inhalt wurde nicht gefunden.', actor.requestId);
   } catch (error) {
+    if (error instanceof ContentRevisionConflict) {
+      return createApiError(409, 'conflict', 'content_revision_changed', actor.requestId);
+    }
     if (error instanceof ContentOwnershipTransferError)
       return transferErrorResponse(error, actor.requestId);
     const validationResponse = createContentStateValidationResponse(error, actor.requestId);

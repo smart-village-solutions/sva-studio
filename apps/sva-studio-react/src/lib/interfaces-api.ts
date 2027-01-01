@@ -52,6 +52,7 @@ const requireModuleForInterface = async (
     draft.type !== 'supabase' &&
     draft.type !== 'deepl' &&
     draft.type !== 'ssf_translation' &&
+    draft.type !== 'thingsboard' &&
     draft.type !== 'meilisearch'
   ) {
     return;
@@ -59,6 +60,7 @@ const requireModuleForInterface = async (
 
   const availableTypes = await resolveAvailableInterfaceTypes(instanceId);
   if (!availableTypes.includes(draft.type)) {
+    if (draft.type === 'thingsboard') throw new Error('thingsboard_module_required');
     throw new Error(
       draft.type === 'deepl' || draft.type === 'ssf_translation'
         ? 'deepl_requires_multilingual_module'

@@ -154,6 +154,13 @@ function deviceActions(
   }
   return { apply, refresh };
 }
+function openSaved(form: Form, saved: Station) {
+  return form.navigate({
+    to: '/admin/measurement-stations/$id',
+    params: { id: saved.id },
+    replace: true,
+  });
+}
 function saveAction(formState: Form, { open, writable, refreshing, setRefreshing }: Access) {
   const {
     dirty,
@@ -170,7 +177,6 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     setPartial,
     setTab,
     setPending,
-    navigate,
   } = formState;
   async function save() {
     if (open || !writable || !dirty || refreshing || saving.current) return;
@@ -201,12 +207,7 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
           setRefreshing(false);
         }
       }
-      if (!record && result.status === 'complete')
-        await navigate({
-          to: '/admin/measurement-stations/$id',
-          params: { id: saved.id },
-          replace: true,
-        });
+      if (!record && result.status === 'complete') await openSaved(formState, saved);
     } catch (error) {
       setFailed(
         error instanceof MainserverApiError && error.code === 'conflict' ? 'changed' : 'error'
@@ -238,12 +239,7 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
         await form.retryMedia();
         form.setFailed('');
         form.setRetryMedia(undefined);
-        if (!initial && form.record)
-          await form.navigate({
-            to: '/admin/measurement-stations/$id',
-            params: { id: form.record.id },
-            replace: true,
-          });
+        if (!initial && form.record) await openSaved(form, form.record);
       } catch {
         form.setFailed('referenceError');
       } finally {

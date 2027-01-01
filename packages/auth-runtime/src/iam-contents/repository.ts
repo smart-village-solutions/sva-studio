@@ -99,6 +99,8 @@ export const createContent = async (input: CreateContentInput): Promise<string> 
     return contentId;
   });
 
+export class ContentRevisionConflict extends Error {}
+
 export const updateContent = async (input: UpdateContentInput): Promise<string | undefined> =>
   withInstanceScopedDb(input.instanceId, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));', [
@@ -111,6 +113,16 @@ export const updateContent = async (input: UpdateContentInput): Promise<string |
     if (!current) {
       return undefined;
     }
+    if (
+      input.expectedRevision !== undefined &&
+      current.current_revision_ref !== input.expectedRevision
+    ) {
+      throw new ContentRevisionConflict();
+    }
+    if (current.content_type === 'measurement-stations.station' && (await client.query(
+      'SELECT 1 FROM iam.measurement_assignments WHERE instance_id=$1 AND content_id=$2 AND valid_until IS NULL AND pending_change IS NOT NULL',
+      [input.instanceId, input.contentId]
+    )).rowCount) throw new ContentRevisionConflict();
     if (mutationFinalized && input.confirmedExternalOwner &&
         hasExactConfirmedOwner(current, input.confirmedExternalOwner)) return input.contentId;
     if ('expectedSourcePrincipal' in input) {

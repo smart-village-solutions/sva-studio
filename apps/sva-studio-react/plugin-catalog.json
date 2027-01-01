@@ -149,6 +149,12 @@
     "sourceRef": "packages/plugin-ivcampus"
   },
   {
+    "pluginId": "measurement-stations",
+    "sourceType": "workspace",
+    "enabled": true,
+    "sourceRef": "packages/plugin-measurement-stations"
+  },
+  {
     "pluginId": "weather",
     "sourceType": "workspace",
     "enabled": true,

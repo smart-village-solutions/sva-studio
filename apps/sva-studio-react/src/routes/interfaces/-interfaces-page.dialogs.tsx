@@ -199,13 +199,17 @@ const MeilisearchFields = ({
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="meilisearch-references-key">{t('interfaces.meilisearch.referenceKey')}</Label>
+        <Label htmlFor="meilisearch-references-key">
+          {t('interfaces.meilisearch.referenceKey')}
+        </Label>
         <Input
           id="meilisearch-references-key"
           type="password"
           autoComplete="new-password"
           value={draft.config.referenceApiKey ?? ''}
-          placeholder={hasStoredSearchReferenceKey ? t('interfaces.meilisearch.referenceKeyStored') : undefined}
+          placeholder={
+            hasStoredSearchReferenceKey ? t('interfaces.meilisearch.referenceKeyStored') : undefined
+          }
           aria-describedby="meilisearch-references-key-hint"
           onChange={(event) => update({ referenceApiKey: event.currentTarget.value })}
         />
@@ -298,6 +302,29 @@ export const InterfaceForm = ({
           needsSave={translationNeedsSave}
           onChange={onChange}
         />
+      ) : draft.type === 'thingsboard' ? (
+        <div className="grid gap-2">
+          <Label htmlFor="thingsboard-origin">{t('interfaces.thingsboard.origin')}</Label>
+          <Input
+            required
+            type="url"
+            id="thingsboard-origin"
+            value={draft.config.origin}
+            onChange={(event) =>
+              onChange({ ...draft, config: { origin: event.currentTarget.value, apiKey: '' } })
+            }
+          />
+          <Label htmlFor="thingsboard-key">{t('interfaces.thingsboard.key')}</Label>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            id="thingsboard-key"
+            value={draft.config.apiKey}
+            onChange={(event) =>
+              onChange({ ...draft, config: { ...draft.config, apiKey: event.currentTarget.value } })
+            }
+          />
+        </div>
       ) : draft.type === 'meilisearch' ? (
         <MeilisearchFields
           draft={draft}

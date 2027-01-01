@@ -1426,3 +1426,7 @@ Das optionale Plugin `static-pages` verantwortet Variantenübersicht, Onepager u
 ### Plugin-Version und Freigabe
 
 Die Studio-Modulübersicht verwendet den normalisierten Plugin-Katalog als Quelle für Produktstatus und ausgelieferte Plugin-Version. Sie öffnet anhand dieser Version den Plugin-Changelog. Die Mandantenaktivierung bleibt Teil des Modulvertrags.
+
+## Messstellen
+
+Das optionale Paket `measurement-stations` liefert die Detailansicht für `measurement-stations.station`, die Messnetzeinstellungen und die Anwendung Wasserkarte. Die Stammdaten liegen in `iam.contents`. Die vorhandene Projektion versorgt die Liste unabhängig von ThingsBoard. Der Host stellt dem serverseitigen Plugin begrenzte Funktionen für Geräteabrufe, Zuordnungen, Kartenstand und die lokal begrenzte Änderung von Bodenart und Freigabe zur Verfügung. Gerätezugänge verbleiben im Host. Die [Datenbankübersicht](../development/studio-db-schema.md) beschreibt die beiden ergänzenden Tabellen.

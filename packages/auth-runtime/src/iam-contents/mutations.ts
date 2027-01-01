@@ -23,6 +23,7 @@ import {
 import type { ResolvedContentActor } from './request-context.js';
 import { authorizeContentAction, resolveContentAccess } from './request-context.js';
 import {
+  ContentRevisionConflict,
   ContentOwnershipTransferError,
   createContent,
   deleteContent,
@@ -88,6 +89,12 @@ export const createContentResponse = async (
     actor.requestId
   );
   if (dedicatedEditorError) return dedicatedEditorError;
+  if (
+    prepared.parsedData.contentType === 'measurement-stations.station' &&
+    (!actor.activeOrganizationId || prepared.parsedData.status !== 'draft')
+  ) {
+    return createApiError(400, 'invalid_request', 'station_draft_required', actor.requestId);
+  }
   const parsedData = {
     ...prepared.parsedData,
     organizationId: actor.activeOrganizationId,
@@ -202,7 +209,23 @@ export const updateContentResponse = async (
   if (dedicatedEditorError) return dedicatedEditorError;
 
   try {
+    if (
+      currentContent.contentType === 'measurement-stations.station' &&
+      (Object.keys(parsed.data).some((key) => key !== 'title' && key !== 'payload') ||
+        !actor.activeOrganizationId ||
+        currentContent.organizationId !== actor.activeOrganizationId)
+    ) {
+      return createApiError(409, 'conflict', 'station_context_changed', actor.requestId);
+    }
+    const revision =
+      currentContent.contentType === 'measurement-stations.station'
+        ? request.headers.get('if-match')
+        : null;
+    if (currentContent.contentType === 'measurement-stations.station' && !revision) {
+      return createApiError(409, 'conflict', 'content_revision_required', actor.requestId);
+    }
     const updatedId = await updateContent({
+      ...(revision ? { expectedRevision: revision.replace(/^"([^"]+)"$/, '$1') } : {}),
       instanceId: actor.instanceId,
       actorAccountId: actor.actorAccountId!,
       actorDisplayName: actor.actorDisplayName,
@@ -223,6 +246,9 @@ export const updateContentResponse = async (
       ? jsonResponse(200, asApiItem({ ...item, access }, actor.requestId))
       : createApiError(404, 'not_found', 'Inhalt wurde nicht gefunden.', actor.requestId);
   } catch (error) {
+    if (error instanceof ContentRevisionConflict) {
+      return createApiError(409, 'conflict', 'content_revision_changed', actor.requestId);
+    }
     if (error instanceof ContentOwnershipTransferError)
       return transferErrorResponse(error, actor.requestId);
     const validationResponse = createContentStateValidationResponse(error, actor.requestId);

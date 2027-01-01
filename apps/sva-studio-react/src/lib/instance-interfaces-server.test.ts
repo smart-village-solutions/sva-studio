@@ -72,6 +72,50 @@ const createMapGeocodingDraft = () => ({
 });
 
 describe('instance-interfaces-server', () => {
+  it('binds ThingsBoard credentials to the approved origin and never returns them', async () => {
+    const origin = 'https://thingsboard.example';
+    vi.stubEnv('SVA_THINGSBOARD_ORIGIN', origin);
+    try {
+      const { upsertStoredInterface } = await import('./instance-interfaces-server');
+      const draft = {
+        type: 'thingsboard' as const,
+        name: 'ThingsBoard',
+        enabled: true,
+        config: { origin, apiKey: 'example-private-test-key' },
+      };
+      state.loadDefaultExternalInterfaceRecord.mockResolvedValueOnce(null);
+      state.saveExternalInterfaceRecord.mockImplementationOnce(async (record) => {
+        state.loadExternalInterfaceRecordById
+          .mockResolvedValueOnce(record)
+          .mockResolvedValueOnce(record);
+      });
+      const entry = await upsertStoredInterface('pilot', draft);
+      expect(entry).toMatchObject({
+        type: 'thingsboard',
+        config: { origin },
+        apiKeyConfigured: true,
+      });
+      expect(JSON.stringify(entry)).not.toContain(draft.config.apiKey);
+      expect(state.protectField).toHaveBeenCalledWith(
+        JSON.stringify({ apiKey: draft.config.apiKey }),
+        expect.stringContaining(entry.id)
+      );
+      vi.stubEnv('SVA_THINGSBOARD_ORIGIN', 'https://replacement.example');
+      await expect(
+        upsertStoredInterface(
+          'pilot',
+          { ...draft, config: { origin: 'https://replacement.example', apiKey: '' } },
+          entry.id
+        )
+      ).rejects.toThrow('thingsboard_key_required');
+      await expect(upsertStoredInterface('pilot', draft)).rejects.toThrow(
+        'thingsboard_invalid_origin'
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('keeps the stored SSF key private and requires a replacement when the origin changes', async () => {
     const apiKey = 'example-ssf-credential';
     const draft = {

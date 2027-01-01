@@ -7,7 +7,11 @@ import type { ResolvedContentActor } from './request-context.js';
 
 export type ContentReadAction = `${string}.read`;
 export type ContentAuthorizationAction =
-  IamContentPrimitiveAction | ContentReadAction | `${string}.update`;
+  | IamContentPrimitiveAction
+  | ContentReadAction
+  | 'measurement-stations.create'
+  | 'measurement-stations.delete'
+  | `${string}.update`;
 
 export type ContentAuthorizationResource = {
   readonly contentId?: string;
@@ -21,7 +25,9 @@ export type ContentAuthorizationResource = {
 const deriveAuthorizeResourceType = (
   action: ContentAuthorizationAction
 ): AuthorizeRequest['resource']['type'] => {
-  return action.endsWith('.read') || action.endsWith('.update')
+  return action.startsWith('measurement-stations.') ||
+    action.endsWith('.read') ||
+    action.endsWith('.update')
     ? action.slice(0, action.lastIndexOf('.'))
     : 'content';
 };
@@ -72,6 +78,14 @@ export const requiredContentActions = (
   action: ContentAuthorizationAction,
   resource: ContentAuthorizationResource
 ): readonly ContentAuthorizationAction[] | undefined => {
+  if (resource.contentType === 'measurement-stations.station') {
+    if (action === 'content.create') return [action, 'measurement-stations.create'];
+    if (action === 'content.delete')
+      return [action, 'measurement-stations.read', 'measurement-stations.delete'];
+    if (action === 'content.updateMetadata' || action === 'content.updatePayload') {
+      return [action, 'measurement-stations.read', 'measurement-stations.update'];
+    }
+  }
   if (
     !resource.contentId ||
     ![

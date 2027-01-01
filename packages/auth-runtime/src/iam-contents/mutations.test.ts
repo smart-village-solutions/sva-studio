@@ -71,6 +71,7 @@ vi.mock('./request-context.js', () => ({
 }));
 
 vi.mock('./repository.js', () => ({
+  ContentRevisionConflict: class extends Error {},
   ContentOwnershipTransferError: class ContentOwnershipTransferError extends Error {
     constructor(readonly code: string) {
       super(code);

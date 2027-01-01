@@ -964,6 +964,15 @@ describe('iam content repository', () => {
     expect(state.insertContentHistoryMock).not.toHaveBeenCalled();
   });
 
+  it('rejects stale revisions inside the content lock without writing history', async () => {
+    state.loadCurrentContentRowMock.mockResolvedValueOnce(
+      createContentRow({ current_revision_ref: 'new' })
+    );
+    await expect(updateContent(createUpdateInput({ expectedRevision: 'old' }))).rejects.toThrow();
+    expect(state.updateContentRowMock).not.toHaveBeenCalled();
+    expect(state.insertContentHistoryMock).not.toHaveBeenCalled();
+  });
+
   it('preserves persisted author display fields on unrelated updates', async () => {
     const current = createContentRow({
       author_display_mode: 'organization',

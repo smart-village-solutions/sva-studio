@@ -176,6 +176,16 @@ const mapProjectionPageWithOwners = async (
     }
   }
   const names = await loadContentOwnerNames(client, instanceId, contentOwners, staticPageVariants);
+  const stationIds = rows
+    .filter(
+      (row) => row.content_type === 'measurement-stations.station' && row.source_system === 'iam'
+    )
+    .map((row) => row.id);
+  const stations = stationIds.length
+    ? await (
+        await import('./measurement-stations.server.js')
+      ).readStationHealth(client, instanceId, stationIds)
+    : undefined;
   const newsIds = rows
     .filter((row) => row.content_type === 'news.article')
     .map((row) => row.source_entity_id);
@@ -186,14 +196,19 @@ const mapProjectionPageWithOwners = async (
     : undefined;
   return rows.map((row) => {
     const mapped = mapProjectionRow(row);
-    const push =
-      row.content_type === 'news.article' ? pushes?.get(row.source_entity_id) : undefined;
-    const item = push
+    const health =
+      row.content_type === 'measurement-stations.station' ? stations?.get(row.id) : undefined;
+    const supplement = health
+      ? { measurementHealth: health }
+      : row.content_type === 'news.article'
+        ? pushes?.get(row.source_entity_id)
+        : undefined;
+    const item = supplement
       ? {
           ...mapped,
           payload: {
             ...(mapped.payload && typeof mapped.payload === 'object' ? mapped.payload : {}),
-            ...push,
+            ...supplement,
           },
         }
       : mapped;

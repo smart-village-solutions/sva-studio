@@ -9,8 +9,7 @@ import {
   StudioContentHistory,
 } from '@sva/studio-ui-react';
 import { StationLocation } from './location.js';
-import { MediaReferenceField, Select } from '@sva/studio-ui-react';
-import { toPublicSite, site } from './measurements.js';
+import { extraPanel, publicPreview } from './editorial.js';
 import { type EditorState } from './editor-state.js';
 import { bind } from './network.js';
 import { ChooseDevice, Profile, Values } from './sensors.js';
@@ -87,77 +86,6 @@ function generalPanel({
     </fieldset>
   );
 }
-const groups = {
-  editorial: ['usage', 'vegetation', 'guidance', 'photo', 'photoAlt'],
-  operations: ['operation', 'sensor', 'installation', 'maintenance'],
-} as const;
-function extraPanel(editor: EditorState, group: keyof typeof groups) {
-  const { form, pt, writable, busy, open, guard, feedback, setForm } = editor;
-  return (
-    <fieldset className="space-y-4" disabled={!writable || busy || open}>
-      <p className="text-sm text-muted-foreground">
-        {pt(group === 'editorial' ? 'publicHint' : 'privateHint')}
-      </p>
-      {groups[group].map((field) => {
-        const update = (value: string) => {
-          setForm((previous) => ({
-            ...previous,
-            [field]: value,
-            ...(field === 'photo' && !value ? { photoAlt: '' } : {}),
-          }));
-          guard.markChanged();
-          feedback.markDirty();
-        };
-        const id = 'station-' + field;
-        const label = pt(field);
-        if (field === 'photo')
-          return (
-            <MediaReferenceField
-              key={field}
-              id={id}
-              label={label}
-              value={form.photo}
-              options={site.shape.photo
-                .unwrap()
-                .options.filter(Boolean)
-                .map((assetId) => ({ assetId, label: pt(assetId) }))}
-              placeholder={pt('none')}
-              onChange={(id) => update(id ?? '')}
-            />
-          );
-        if (field === 'photoAlt' && !form.photo) return null;
-        const props = {
-          id,
-          value: form[field],
-          onChange: (
-            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-          ) => update(event.target.value),
-        };
-        return (
-          <StudioField key={field} id={id} label={label} required={field === 'photoAlt'}>
-            {field === 'usage' || field === 'operation' ? (
-              <Select {...props}>
-                {site.shape[field].unwrap().options.map((v) => (
-                  <option key={v} value={v}>
-                    {pt(v || 'none')}
-                  </option>
-                ))}
-              </Select>
-            ) : field === 'vegetation' || field === 'sensor' || field === 'photoAlt' ? (
-              <Input
-                {...props}
-                required={field === 'photoAlt'}
-                maxLength={field === 'photoAlt' ? 180 : 250}
-              />
-            ) : (
-              <Textarea {...props} maxLength={site.shape[field].unwrap().maxLength ?? undefined} />
-            )}
-          </StudioField>
-        );
-      })}
-    </fieldset>
-  );
-}
 function sensorPanel({
   current,
   assignable,
@@ -212,69 +140,11 @@ function sensorPanel({
     pt('unassigned')
   );
 }
-const publicLabels = {
-  Anzeigename: 'name',
-  latitude: 'latitude',
-  longitude: 'longitude',
-  Beschreibung: 'description',
-  Nutzungsart: 'usage',
-  Vegetation: 'vegetation',
-  Messhinweis: 'guidance',
-  Standortbild: 'photo',
-  Bildtext: 'photoAlt',
-} as const;
-function publicationPanel({
-  record,
-  current,
-  pt,
-  state,
-  canPublish,
-  open,
-  busy,
-  dirty,
-  apply,
-}: EditorState) {
+function publicationPanel(editor: EditorState) {
+  const { current, pt, state, canPublish, open, busy, dirty, apply } = editor;
   return (
     <div className="space-y-4">
-      {canPublish &&
-        record &&
-        current &&
-        (current.editorial ? (
-          (() => {
-            const expected = current.editorial;
-            const target = toPublicSite(record.title, record.payload);
-            const changed = (Object.keys(target) as (keyof typeof target)[]).filter(
-              (key) => target[key] !== expected[key]
-            );
-            if (dirty) return <p>{pt('saveFirst')}</p>;
-            if (!changed.length) return <p>{pt('inSync')}</p>;
-            return (
-              <section className="space-y-3">
-                <h3 className="font-semibold">{pt('preview')}</h3>
-                <dl>
-                  {changed.map((k) => (
-                    <div key={k} className="break-words">
-                      <dt className="font-medium">{pt(publicLabels[k])}</dt>
-                      <dd>
-                        {expected[k] || expected[k] === 0 ? expected[k] : pt('none')} →{' '}
-                        {target[k] || target[k] === 0 ? target[k] : pt('none')}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <Button
-                  type="button"
-                  disabled={busy || open}
-                  onClick={() => void apply({ field: 'editorial', expected, target })}
-                >
-                  {pt('applyEditorial')}
-                </Button>
-              </section>
-            );
-          })()
-        ) : (
-          <p>{pt('refreshFirst')}</p>
-        ))}
+      {publicPreview(editor)}
       {current && (
         <p>
           {pt(current.visible === null ? 'uncertain' : current.visible ? 'active' : 'inactive')}

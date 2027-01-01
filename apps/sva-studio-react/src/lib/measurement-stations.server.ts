@@ -214,27 +214,18 @@ export const measurementHost: MeasurementHost = {
         },
       });
     }),
-  snapshot: (scope, id) =>
-    withInstanceDb(
-      scope.instance,
-      async (db) =>
-        (
-          await db.query(
+  snapshot: (scope, id) => withInstanceDb(scope.instance, async (db) => {
+    const origin = mapOrigin(scope.instance) ?? '';
+    const result = await db.query(
             `SELECT a.snapshot,a.last_export AS "lastExport",a.pending_change IS NOT NULL AS pending, n.origin=$5 AS writable,a.observed_at AS "observedAt",n.stale_hours AS "staleHours"
  FROM iam.measurement_assignments a JOIN iam.measurement_networks n USING(instance_id)
  JOIN iam.contents c ON c.instance_id=a.instance_id AND c.id=a.content_id
  WHERE a.instance_id=$1 AND n.organization_id=$2 AND c.owner_organization_id=$2 AND c.content_type='measurement-stations.station'
  AND EXISTS (${member}) AND a.content_id=$4 AND a.valid_until IS NULL`,
-            [
-              ...params(scope),
-              id,
-              isDemoWriter(scope.instance, mapOrigin(scope.instance) ?? '')
-                ? mapOrigin(scope.instance)
-                : '',
-            ]
-          )
-        ).rows[0] ?? null
-    ),
+      [...params(scope), id, isDemoWriter(scope.instance, origin) ? origin : '']
+    );
+    return result.rows[0] ?? null;
+  }),
   prepare: (scope, b, id, revision, change) =>
     withInstanceDb(scope.instance, async (db) => {
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', [

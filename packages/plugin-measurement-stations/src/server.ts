@@ -4,14 +4,17 @@ import type {
 } from '@sva/plugin-sdk';
 import { z } from 'zod';
 import { soil } from './soil.js';
-import { network, type Device } from './measurements.js';
+import { isDeepStrictEqual } from 'node:util';
+import { publicSite, network, type Device } from './measurements.js';
 import { candidates, readDevice, readTenant, type ReadSource } from './thingsboard.js';
 
+export { toPublicSite, readPublicSite } from './measurements.js';
 export type Scope = { instance: string; org: string; subject: string };
 type Config = z.infer<typeof network>;
 const code = z.string().refine((value) => Object.keys(soil).includes(value));
 const patch = z
   .discriminatedUnion('field', [
+    z.strictObject({ field: z.literal('editorial'), expected: publicSite, target: publicSite }),
     z.strictObject({ field: z.literal('map'), expected: z.boolean(), target: z.boolean() }),
     z.strictObject({
       field: z.enum(['Bodenart_10cm', 'Bodenart_30cm', 'Bodenart_60cm']),
@@ -19,7 +22,7 @@ const patch = z
       target: code,
     }),
   ])
-  .refine((value) => value.expected !== value.target);
+  .refine((value) => !isDeepStrictEqual(value.expected, value.target));
 export type Command = z.infer<typeof patch> & {
   operation: string;
   deviceId: string;
@@ -45,7 +48,13 @@ export type MeasurementHost = {
   mapState: (
     scope: Scope,
     deviceId?: string
-  ) => Promise<{ visible?: boolean; url: string; count?: number; timestamp?: number } | null>;
+  ) => Promise<{
+    editorial?: Device['editorial'];
+    visible?: boolean;
+    url: string;
+    count?: number;
+    timestamp?: number;
+  } | null>;
   connection: (scope: Scope) => Promise<Source | null>;
   configured: (scope: Scope) => Promise<Binding | null>;
   configure: (scope: Scope, value: Binding) => Promise<void>;
@@ -131,7 +140,7 @@ async function confirmChange(
     .object({
       operation: z.string(),
       visible: z.boolean(),
-      value: z.union([z.boolean(), z.string()]),
+      value: z.union([z.boolean(), z.string(), publicSite]),
       timestamp: z.number(),
       count: z.number(),
     })
@@ -139,17 +148,22 @@ async function confirmChange(
   if (
     !receipt.success ||
     receipt.data.operation !== cmd.operation ||
-    receipt.data.value !== cmd.target
+    !isDeepStrictEqual(receipt.data.value, cmd.target)
   )
     return respond(null, 503);
   const current = await readDevice(active.source.read, active.config.tenant, cmd.deviceId);
   const observed =
-    cmd.field === 'map'
-      ? current.visible
-      : current.values.find((v) => 'Bodenart_' + v.depth + 'cm' === cmd.field)?.soil;
+    cmd.field === 'editorial'
+      ? current.editorial
+      : cmd.field === 'map'
+        ? current.visible
+        : current.values.find((v) => 'Bodenart_' + v.depth + 'cm' === cmd.field)?.soil;
   const map = await host.mapState(scope, cmd.deviceId);
   if (
-    observed !== cmd.target ||
+    !isDeepStrictEqual(observed, cmd.target) ||
+    (cmd.field === 'editorial' &&
+      current.visible &&
+      !isDeepStrictEqual(map?.editorial, cmd.target)) ||
     current.visible !== receipt.data.visible ||
     map?.visible !== current.visible ||
     !map.timestamp ||

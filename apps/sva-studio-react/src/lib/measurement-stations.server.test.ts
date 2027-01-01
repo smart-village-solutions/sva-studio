@@ -1,4 +1,5 @@
 // @vitest-environment node
+import {toPublicSite} from '@sva/plugin-measurement-stations/server';
 import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, it, expect, vi } from 'vitest';
@@ -231,6 +232,16 @@ it('reserves one operation against the exact saved value and resumes by operatio
       target: 'Sl3',
     })
   ).toMatchObject({ target: 'Sl3' });
+  const payload_json={description:'Updated',latitude:52,longitude:12,network:'Pilot',sensor:'internal'};
+  const target=toPublicSite('Park',payload_json);
+  const expected={...target,Beschreibung:'Old'};
+  const station={...row,title:'Park',payload_json,snapshot:{...snapshot,editorial:expected}};
+  const submit=(name:string)=>{
+    io.query.mockResolvedValueOnce(empty).mockResolvedValueOnce(result(station));
+    return prepare(scope,binding,id,'r1',{field:'editorial',expected,target:{...target,Anzeigename:name}});
+  };
+  await expect(submit('Forged')).rejects.toThrow('assignment_conflict');
+  expect(await submit('Park')).toMatchObject({expected,target});
   await host.cancel(scope, id, operation.operation);
   expect(io.query.mock.calls.at(-1)?.[1]).toEqual([scope.instance, id, operation.operation]);
 });

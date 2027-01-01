@@ -28,7 +28,15 @@ it('accepts municipal location data but rejects device claims and invalid coordi
   const type = 'measurement-stations.station';
   const site = { network: 'Pilot', description: '', latitude: 52, longitude: 12 };
   expect(validateContentTypePayload(type, site).ok).toBe(true);
+  expect(validateContentTypePayload(type, {
+    ...site, photo: 'park', photoAlt: 'Park', usage: 'RA', operation: 'service',
+    maintenance: 'internal', sensor: 'S1', installation: '2026', vegetation: 'Grass', guidance: 'Demo',
+  }).ok).toBe(true);
   for (const invalid of [
+    { photo: 'park' },
+    { photo: 'https://other.invalid/private', photoAlt: 'Park' },
+    { usage: 'unknown' },
+    { maintenance: 'x'.repeat(1001) },
     { latitude: 91 },
     { longitude: -181 },
     { network: ' ' },

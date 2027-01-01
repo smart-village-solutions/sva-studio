@@ -1,10 +1,16 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pluginViewBindings } from '../src/index.js';
 
 const mocks = vi.hoisted(() => ({
   id: crypto.randomUUID(),
+  config: vi.fn(async () => ({ killSwitchEnabled: false, styleUrl: 'https://test.example/map' })),
+  options: null as null | {
+    latitude: string;
+    longitude: string;
+    onCoordinatesChange: (point: { latitude: string; longitude: string }) => void;
+  },
   navigate: vi.fn(),
   request: vi.fn(),
   access: {
@@ -23,10 +29,20 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 vi.mock('@sva/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sva/plugin-sdk')>()),
   usePluginTranslation: () => (key: string) => key,
+  getHostMapGeocodingConfig: mocks.config,
   readSessionAccessSnapshot: () => mocks.access,
   requestMainserverJson: mocks.request,
   fetchIamContentHistory: async () => [],
 }));
+vi.mock('@sva/studio-ui-react', async (original) => ({
+  ...(await original<typeof import('@sva/studio-ui-react')>()),
+  useStudioLocationMap: (options: typeof mocks.options) => {
+    mocks.options = options;
+    return { containerRef: { current: null } };
+  },
+}));
+vi.mock('maplibre-gl', () => ({ setWorkerUrl: vi.fn() }));
+vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }));
 const Create = pluginViewBindings[1].component;
 it('saves a municipal draft with CSRF and idempotency, then opens the saved record', async () => {
   const id = crypto.randomUUID();
@@ -370,4 +386,80 @@ it('shows station health and retains the type when filtering and paging', () => 
   expect(mocks.navigate.mock.calls[1][0].search({})).toMatchObject({ pageSize: 50 });
   click('next');
   expect(mocks.navigate.mock.calls[2][0].search({})).toMatchObject({ page: 2 });
+});
+
+it('keeps the marker, manual coordinates, media and private details in the draft until save', async () => {
+  serve();
+  render(<Detail />);
+  await screen.findByText('Park');
+  change('latitude', '51,2');
+  expect(mocks.options?.latitude).toBe('51.2');
+  act(() => mocks.options?.onCoordinatesChange({ latitude: '52.3', longitude: '12.6' }));
+  expect(screen.getByDisplayValue('52.3')).toBeTruthy();
+  const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+  tab('editorial');
+  change('usage', 'AG');
+  change('vegetation', 'Salat');
+  change('guidance', 'Demo');
+  change('^photo$', 'garden');
+  change('photoAlt', 'Beete');
+  change('^photo$', '');
+  expect(screen.queryByDisplayValue('Beete')).toBeNull();
+  change('^photo$', 'garden');
+  change('photoAlt', 'Hochbeete');
+  tab('operations');
+  change('^operation$', 'service');
+  change('^sensor$', 'S1');
+  change('^installation$', '2026');
+  change('^maintenance$', 'internal');
+  expect(mocks.request.mock.calls.some(([r]) => r.init.method === 'PATCH')).toBe(false);
+  click('actions.update');
+  await waitFor(() =>
+    expect(mocks.request.mock.calls.some(([r]) => r.init.method === 'PATCH')).toBe(true)
+  );
+  const patch = mocks.request.mock.calls.find(([r]) => r.init.method === 'PATCH')?.[0];
+  expect(JSON.parse(patch.init.body).payload).toMatchObject({
+    latitude: 52.3,
+    longitude: 12.6,
+    usage: 'AG',
+    photo: 'garden',
+    photoAlt: 'Hochbeete',
+    maintenance: 'internal',
+    operation: 'service',
+  });
+});
+it('previews the public difference and transfers it without changing visibility', async () => {
+  const editorial = {
+    Anzeigename: 'Old',
+    latitude: 0,
+    longitude: 12,
+    Beschreibung: '',
+    Nutzungsart: '',
+    Vegetation: '',
+    Messhinweis: '',
+    Standortbild: '',
+    Bildtext: '',
+  };
+  serve({ ...assigned, snapshot: { ...device, editorial } });
+  render(<Detail />);
+  await screen.findByDisplayValue('Park');
+  await waitFor(() =>
+    expect(screen.getByDisplayValue('Pilot').hasAttribute('readonly')).toBe(true)
+  );
+  const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+  change('latitude', '53');
+  tab('publication');
+  expect(screen.getByText('saveFirst')).toBeTruthy();
+  tab('general');
+  change('latitude', '52');
+  tab('publication');
+  expect(screen.getByText('Old → Park')).toBeTruthy();
+  click('applyEditorial');
+  await screen.findByText('confirmedOn');
+  const request = mocks.request.mock.calls.find(([r]) => r.url.endsWith('change'))?.[0];
+  expect(JSON.parse(request.init.body).change).toEqual({
+    field: 'editorial',
+    expected: editorial,
+    target: { ...editorial, Anzeigename: 'Park', latitude: 52 },
+  });
 });

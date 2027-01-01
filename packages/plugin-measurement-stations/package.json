@@ -1,6 +1,6 @@
 {
   "name": "@sva/plugin-measurement-stations",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
   "files": [
     "dist",
@@ -25,6 +25,7 @@
   "dependencies": {
     "@sva/plugin-sdk": "workspace:*",
     "@sva/studio-ui-react": "workspace:*",
+    "maplibre-gl": "6.9.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

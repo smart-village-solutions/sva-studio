@@ -42,3 +42,11 @@
 - [x] Freigegebene, geschützte Quantum-Kopie mit eigenem ThingsBoard-Mandanten, getrenntem Vorführkonto, Datenbank und internem Schreibweg eingerichtet. Die Studio-Entwicklungsinstanz kann nur bei exakter Konfiguration schreiben. Die HTTPS-Abnahme mit temporärer Studio-Datenbank und Browser zeigte vier Marker bei 23,53 Prozent sowie nach Rücknahme drei bei 84,62 Prozent. Studio-Anmeldung und Schnittstellenauflösung waren simuliert.
 - [x] Im Dev-Container die feste Teststadt-Bindung prüfen. Negative Tests für einen fremden Tenant, falsche Basisadresse, Fremdziel, Staging, Production und fehlende Deployment-Umgebung.
 - [ ] Echte Studio-Sitzung und fachliche Abnahme stehen aus. Keine Freigabe für regulären Produktionsbetrieb.
+
+## Erweiterung um Redaktion und Inhaltskarte
+
+- [x] OpenSpec-Erweiterung am 1. Januar 2027 freigegeben.
+- [ ] Gemeinsame Inhaltskarte mit bestehenden Koordinaten, Filterwechsel, Detailnavigation und Zugriffsschutz prüfen.
+- [ ] Redaktionelle Felder, Medienauswahl und Standortkarte mit Tastatureingabe und Abbruch im vorhandenen Editor integrieren.
+- [ ] Berechtigte Veröffentlichung über bestehende Brücke, Konfliktprüfung, öffentliche Feldauswahl, sichere Anzeige und Rücklesen testen.
+- [ ] Vier fiktive Standorte unterschiedlich ausstatten und interne Karte, Wasserkarte sowie Rücknahme einer Standortänderung in Teststadt prüfen.

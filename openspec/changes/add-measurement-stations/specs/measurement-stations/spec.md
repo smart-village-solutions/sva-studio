@@ -128,3 +128,37 @@ Das Plugin SHALL die gesamte externe Geräteidentität über Verbindungsaliase h
 - **WHEN** die Anwendung Wasserkarte geöffnet wird
 - **THEN** zeigt sie Messnetz, zuletzt bestätigte sichtbare Anzahl und Bestätigungszeit oder kennzeichnet den Stand als unbekannt
 - **AND** ein ausstehender Entzug bleibt als solcher erkennbar und wird barrierefrei angekündigt
+
+### Requirement: Redaktion und gemeinsame Inhaltskarte
+
+Das Studio SHALL Messstellen mit den bestehenden Karten- und Medienfunktionen bearbeiten und in der gemeinsamen Inhaltskarte anhand derselben zugänglichen Daten wie in der Tabelle anzeigen.
+
+#### Scenario: Gespeicherten Standort ändern
+
+- **GIVEN** eine bestehende Messstelle mit Koordinaten und ohne neue optionale Felder
+- **WHEN** eine berechtigte Person die Position per Markierung oder Zahleneingabe ändert und speichert
+- **THEN** zeigen Formular und Inhaltskarte nach erneutem Laden dieselbe Position und öffnen dieselbe Messstellen-ID
+- **AND** ein Abbruch verwirft den Entwurf und Personen mit Leserechten können die Position nicht verändern
+
+#### Scenario: Ausgeblendete Messstelle finden
+
+- **WHEN** eine berechtigte Person bei vier verorteten Demostationen und drei sichtbaren Stationen von der Tabelle zur Karte wechselt
+- **THEN** findet sie intern alle vier Stationen und extern weiterhin drei
+- **AND** Filter und Organisationsgrenzen gelten für Übersicht und Details
+
+### Requirement: Kontrollierte Veröffentlichung der Standortdaten
+
+Die Demo SHALL nur die explizit freigegebenen Standortdaten einer autorisierten gespeicherten Revision an das zugeordnete Gerät und die Kartenkopie übertragen.
+
+#### Scenario: Redaktionelle Änderung prüfen
+
+- **WHEN** die Redaktion Standort, Beschreibung, Foto, Vegetation, Nutzung, Messwerthinweis und interne Wartungsdaten speichert
+- **THEN** bleiben Gerät und Export bis zur Bestätigung unverändert
+- **AND** die bestätigte Übertragung mit Veröffentlichungsrecht übernimmt ausschließlich öffentliche Felder, ohne Sichtbarkeit, Messreihen oder Geräteidentität zu ändern
+- **AND** der Export enthält keine internen Angaben oder privaten Medienadressen und stellt redaktionelle Texte als Text dar
+
+#### Scenario: Konflikt oder unvollständiger Export
+
+- **WHEN** die Revision oder Gerätezuordnung gewechselt hat, Rechte fehlen oder der Export die neuen Werte nicht bestätigt
+- **THEN** wird ein veralteter Auftrag vor dem Schreiben abgelehnt oder bei unklarem Ausgang zur Prüfung offengehalten
+- **AND** eine Wiederholung überschreibt keine zwischenzeitlich geänderten Werte

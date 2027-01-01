@@ -8,9 +8,7 @@ import {
   measurementHost as host,
 } from './measurement-stations.server.js';
 
-vi.mock('./instance-interface-draft-record.server.js', () => ({
-  isAllowedThingsBoardOrigin: () => false,
-}));
+import { isAllowedThingsBoardOrigin } from './instance-interface-draft-record.server.js';
 vi.mock('./instance-interface-record-mapping.server.js', () => ({ parseSecretConfig: () => ({}) }));
 vi.mock('@sva/auth-runtime/plugin-server-host', () => ({
   pluginServerHost: {
@@ -181,6 +179,31 @@ it('limits the protected map writer to the configured demo instance in developme
     expect(isDemoWriter('demo', origin)).toBe(false);
     vi.stubEnv('SVA_WATER_MAP_ORIGIN', 'https://other.example');
     expect(isDemoWriter('demo', 'https://other.example')).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('enables the hosted demo only for Teststadt on the Dev deployment', () => {
+  const origin = 'https://wasserkarte.smartspeechflow.de';
+  const tenant = 'de-teststadt-dev';
+  try {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SVA_PUBLIC_BASE_URL', 'https://studio-dev.smart-village.app');
+    vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', 'development');
+    expect(isDemoWriter(tenant, origin)).toBe(true);
+    expect(isAllowedThingsBoardOrigin(origin, tenant)).toBe(true);
+    expect(isDemoWriter(tenant, 'https://other.example')).toBe(false);
+    expect(isAllowedThingsBoardOrigin(origin, 'other')).toBe(false);
+    expect(isDemoWriter('other', origin)).toBe(false);
+    vi.stubEnv('SVA_PUBLIC_BASE_URL', 'https://other.example');
+    expect(isDemoWriter(tenant, origin)).toBe(false);
+    vi.stubEnv('SVA_PUBLIC_BASE_URL', 'https://studio-dev.smart-village.app');
+    for (const environment of ['staging', 'production', undefined]) {
+      vi.stubEnv('SVA_DEPLOYMENT_ENVIRONMENT', environment);
+      expect(isDemoWriter(tenant, origin)).toBe(false);
+      expect(isAllowedThingsBoardOrigin(origin, tenant)).toBe(false);
+    }
   } finally {
     vi.unstubAllEnvs();
   }

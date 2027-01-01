@@ -9,7 +9,11 @@ import type {
   Scope,
 } from '@sva/plugin-measurement-stations/server';
 import { parseSecretConfig } from './instance-interface-record-mapping.server.js';
-import { isAllowedThingsBoardOrigin } from './instance-interface-draft-record.server.js';
+import {
+  isAllowedThingsBoardOrigin,
+  protectedDemo,
+  teststadtWaterMap,
+} from './instance-interface-draft-record.server.js';
 
 const { withInstanceDb, loadDefaultExternalInterfaceRecord } = pluginServerHost;
 const member = `SELECT a.id FROM iam.accounts a JOIN iam.account_organizations m ON a.id=m.account_id
@@ -44,22 +48,24 @@ async function readJson(response: Response, compressed = false) {
 const conflict = (): never => {
   throw new Error('assignment_conflict');
 };
-const protectedDemo = 'https://wasserkarte.smartspeechflow.de';
-export const isDemoWriter = (instance: string, origin: string) =>
-  process.env.NODE_ENV === 'development' &&
-  (origin === 'http://127.0.0.1:18081' ||
-    (origin === protectedDemo && process.env.SVA_THINGSBOARD_ORIGIN === origin)) &&
-  process.env.SVA_WATER_MAP_ORIGIN === origin &&
-  instance === process.env.SVA_WATER_MAP_INSTANCE_ID;
+function mapOrigin(instance: string) {
+  const pilot = teststadtWaterMap(instance);
+  if (pilot) return pilot;
+  if (instance !== process.env.SVA_WATER_MAP_INSTANCE_ID) return undefined;
+  return process.env.SVA_WATER_MAP_ORIGIN;
+}
+export function isDemoWriter(instance: string, origin: string) {
+  if (!origin || origin !== mapOrigin(instance)) return false;
+  if (process.env.NODE_ENV !== 'development') return origin === teststadtWaterMap(instance);
+  return (
+    origin === 'http://127.0.0.1:18081' ||
+    (origin === protectedDemo && process.env.SVA_THINGSBOARD_ORIGIN === origin)
+  );
+}
 export const measurementHost: MeasurementHost = {
   async mapState(scope, deviceId) {
-    const url = process.env.SVA_WATER_MAP_ORIGIN;
-    if (
-      !url ||
-      scope.instance !== process.env.SVA_WATER_MAP_INSTANCE_ID ||
-      new URL(url).origin !== url
-    )
-      return null;
+    const url = mapOrigin(scope.instance);
+    if (!url || new URL(url).origin !== url) return null;
     const local = process.env.NODE_ENV === 'development' && url === 'http://127.0.0.1:18081';
     if (!local && !url.startsWith('https://')) return null;
     try {
@@ -120,7 +126,7 @@ export const measurementHost: MeasurementHost = {
       entry.ownerKind !== 'host' ||
       entry.typeKey !== 'thingsboard' ||
       !entry.baseUrl ||
-      !isAllowedThingsBoardOrigin(entry.baseUrl)
+      !isAllowedThingsBoardOrigin(entry.baseUrl, scope.instance)
     )
       return null;
     const origin = entry.baseUrl;
@@ -234,8 +240,8 @@ export const measurementHost: MeasurementHost = {
             [
               ...params(scope),
               id,
-              isDemoWriter(scope.instance, process.env.SVA_WATER_MAP_ORIGIN ?? '')
-                ? process.env.SVA_WATER_MAP_ORIGIN
+              isDemoWriter(scope.instance, mapOrigin(scope.instance) ?? '')
+                ? mapOrigin(scope.instance)
                 : '',
             ]
           )

@@ -162,13 +162,19 @@ export const createPluginServerExecutionHandlersFromSnapshot = async (input: {
                   host: typeof import('./application-workspace.server.js').applicationWorkspaceHost
                 ) => Readonly<Record<string, PluginServerExecutionHandler>>
               )((await import('./application-workspace.server.js')).applicationWorkspaceHost)
-            : source.pluginId === 'search'
+            : source.pluginId === 'measurement-stations'
               ? (
                   factory as (
-                    host: SearchHost
+                    host: typeof import('./measurement-stations.server.js').measurementHost
                   ) => Readonly<Record<string, PluginServerExecutionHandler>>
-                )((await import('./search-mainserver.server.js')).searchMainserverHost)
-              : (factory as () => Readonly<Record<string, PluginServerExecutionHandler>>)();
+                )((await import('./measurement-stations.server.js')).measurementHost)
+              : source.pluginId === 'search'
+                ? (
+                    factory as (
+                      host: SearchHost
+                    ) => Readonly<Record<string, PluginServerExecutionHandler>>
+                  )((await import('./search-mainserver.server.js')).searchMainserverHost)
+                : (factory as () => Readonly<Record<string, PluginServerExecutionHandler>>)();
     for (const [handlerId, handler] of Object.entries(bindings)) {
       if (typeof handler !== 'function') {
         throw new Error(`invalid_plugin_server_handler_binding:${source.pluginId}:${handlerId}`);

@@ -33,6 +33,11 @@ vi.mock('../iam-account-management/api-helpers.js', () => ({
   readPathSegment: (...args: unknown[]) => state.readPathSegmentMock(...args),
 }));
 
+vi.mock('../iam-account-management/shared.js', () => ({
+  completeIdempotency: vi.fn(),
+  reserveIdempotency: vi.fn(),
+}));
+
 vi.mock('../db.js', () => ({
   jsonResponse: (status: number, body: Record<string, unknown>) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
@@ -51,7 +56,8 @@ vi.mock('./mutation-authorization.js', () => ({
     state.authorizeUpdateContentActionsMock(...args),
 }));
 
-vi.mock('./mutation-helpers.js', () => ({
+vi.mock('./mutation-helpers.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./mutation-helpers.js')>(),
   rejectDedicatedEditorCoreMutation: (contentType: string) =>
     ['vouchers.voucher', 'jobs.job'].includes(contentType)
       ? new Response(null, { status: 409 })
@@ -71,6 +77,7 @@ vi.mock('./request-context.js', () => ({
 }));
 
 vi.mock('./repository.js', () => ({
+  ContentRevisionConflict: class extends Error {},
   ContentOwnershipTransferError: class ContentOwnershipTransferError extends Error {
     constructor(readonly code: string) {
       super(code);
@@ -401,6 +408,45 @@ describe('content mutations', () => {
       400,
       'invalid_request',
       'Die Organisation für die Autorenanzeige wurde nicht gefunden.'
+    );
+  });
+
+  it('requires an organization and a draft when creating a station', async () => {
+    const request = new Request('https://studio.test/api/v1/iam/contents');
+    const station = { contentType: 'measurement-stations.station', title: 'Park' };
+    state.parseCreateRequestMock.mockResolvedValueOnce({
+      parsedData: { ...station, status: 'published' },
+    });
+    expect((await createContentResponse(request, actor)).status).toBe(400);
+    state.parseCreateRequestMock.mockResolvedValueOnce({
+      parsedData: { ...station, status: 'draft' },
+    });
+    const personal = { ...actor, activeOrganizationId: undefined };
+    expect((await createContentResponse(request, personal)).status).toBe(400);
+    expect(state.createContentMock).not.toHaveBeenCalled();
+  });
+
+  it('locks station updates to the active organization, editor fields and exact revision', async () => {
+    const url = 'https://studio.test/api/v1/iam/contents/content-1';
+    const request = new Request(url, { headers: { 'If-Match': '"first"' } });
+    state.loadContentByIdMock.mockResolvedValue({
+      id: 'content-1',
+      contentType: 'measurement-stations.station',
+      organizationId: actor.activeOrganizationId,
+    });
+    expect(
+      (await updateContentResponse(request, { ...actor, activeOrganizationId: 'other' })).status
+    ).toBe(409);
+    state.parseRequestBodyMock.mockResolvedValueOnce({ ok: true, data: { status: 'published' } });
+    expect((await updateContentResponse(request, actor)).status).toBe(409);
+    expect((await updateContentResponse(new Request(url), actor)).status).toBe(409);
+    expect(state.updateContentMock).not.toHaveBeenCalled();
+    const { ContentRevisionConflict } = await import('./repository.js');
+    state.updateContentMock.mockRejectedValueOnce(new ContentRevisionConflict());
+    expect((await updateContentResponse(request, actor)).status).toBe(409);
+    expect((await updateContentResponse(request, actor)).status).toBe(200);
+    expect(state.updateContentMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedRevision: 'first' })
     );
   });
 

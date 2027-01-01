@@ -1,0 +1,27 @@
+publiccodeYmlVersion: "0"
+name: Messstellen
+url: https://github.com/smart-village-solutions/sva-studio
+platforms: [web]
+developmentStatus: development
+softwareType: addon
+description:
+  de:
+    shortDescription: Kommunale Messstellen und deren Standorte im Studio bearbeiten.
+    longDescription: Verwalten Sie kommunale Messstellen unabhängig von der Lebensdauer einzelner Sensoren. Pflegen Sie Bezeichnung, Beschreibung, Messnetz und Position im Studio.
+    features:
+      - Standorte erfassen und ändern
+      - Änderungen über die Historie nachvollziehen
+  en:
+    shortDescription: Edit municipal measurement stations and locations in Studio.
+    longDescription: Manage municipal measurement stations independently of individual sensor lifetimes. Edit the name, description, network and location in Studio.
+    features:
+      - Create and edit locations
+      - Review changes in the history
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Smart Village Solutions SVS GmbH
+maintenance:
+  type: community
+localisation:
+  localisationReady: true
+  availableLanguages: [de, en]

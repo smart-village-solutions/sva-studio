@@ -35,13 +35,15 @@ const assertContentTypesMatch = (contentTypes: PluginRegistryContract['contentTy
 };
 
 const assertContentListBindingsMatch = (
-  adminResources: PluginRegistryContract['adminResources']
+  {adminResources,contentTypes}: PluginRegistryContract
 ): void => {
   for (const { capabilities, contentUi } of adminResources) {
     if (!contentUi) continue;
     const binding = getMainserverContentBinding(contentUi.contentType);
     const list = contentUi.hostContentList;
-    if (list?.dataSource === 'host-projection' && !binding) {
+    if (list?.dataSource === 'host-projection' && !binding && !contentTypes.some(
+      type => type.contentType === contentUi.contentType && type.studioContentType?.requiredReadAction && type.mainserverGenericType === undefined
+    )) {
       throw new Error(`mainserver_content_binding_missing:${contentUi.contentType}`);
     }
     if (!binding) continue;
@@ -78,7 +80,7 @@ export const assertMainserverContentBindingsMatchRegistry = (
   registry: PluginRegistryContract
 ): void => {
   assertContentTypesMatch(registry.contentTypes);
-  assertContentListBindingsMatch(registry.adminResources);
+  assertContentListBindingsMatch(registry);
 };
 
 export const mainserverContentAuthorizationBindings = mainserverContentBindings.map((binding) => ({

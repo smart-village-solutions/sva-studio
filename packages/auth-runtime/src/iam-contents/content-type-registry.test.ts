@@ -23,3 +23,18 @@ describe('iam content type registry', () => {
     });
   });
 });
+
+it('accepts municipal location data but rejects device claims and invalid coordinates', () => {
+  const type = 'measurement-stations.station';
+  const site = { network: 'Pilot', description: '', latitude: 52, longitude: 12 };
+  expect(validateContentTypePayload(type, site).ok).toBe(true);
+  for (const invalid of [
+    { latitude: 91 },
+    { longitude: -181 },
+    { network: ' ' },
+    { map: true },
+    { deviceId: 'foreign' },
+  ]) {
+    expect(validateContentTypePayload(type, { ...site, ...invalid }).ok).toBe(false);
+  }
+});

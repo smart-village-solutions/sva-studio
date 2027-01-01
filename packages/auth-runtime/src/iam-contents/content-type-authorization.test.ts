@@ -75,3 +75,19 @@ it('uses only declared record actions and drops them on reconfiguration', async 
   runtime.configureContentTypeAuthorization([], []);
   expect(runtime.resolveContentRecordActions(type.contentType)).toBeUndefined();
 });
+
+it('requires station permissions in addition to host permissions on direct requests', async () => {
+  const { requiredContentActions } = await import('./request-authorization.js');
+  const resource = { contentType: 'measurement-stations.station', contentId: 'station' };
+  expect(requiredContentActions('content.create', { contentType: resource.contentType })).toContain(
+    'measurement-stations.create'
+  );
+  expect(requiredContentActions('content.updatePayload', resource)).toEqual([
+    'content.updatePayload',
+    'measurement-stations.read',
+    'measurement-stations.update',
+  ]);
+  expect(requiredContentActions('content.delete', resource)).toContain(
+    'measurement-stations.delete'
+  );
+});

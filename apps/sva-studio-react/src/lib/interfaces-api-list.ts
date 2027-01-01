@@ -39,6 +39,7 @@ export const resolveAvailableInterfaceTypes = async (
     ...(assignedModules.includes('app-translations')
       ? (['deepl', 'ssf_translation'] as const)
       : []),
+    ...(assignedModules.includes('measurement-stations') ? ['thingsboard' as const] : []),
     ...(assignedModules.includes('search') ? ['meilisearch' as const] : []),
   ];
 };
@@ -52,6 +53,10 @@ type ListInstanceInterfacesResponse = Readonly<{
 export const projectStoredEntry = async (
   instanceId: string,
   entry:
+    | Omit<
+        Extract<InstanceInterface, { type: 'thingsboard' }>,
+        'status' | 'statusMessage' | 'errorCode' | 'lastCheckedAt'
+      >
     | Omit<
         Extract<InstanceInterface, { type: 'ssf_translation' }>,
         'status' | 'statusMessage' | 'errorCode' | 'lastCheckedAt'
@@ -173,6 +178,7 @@ export const listInstanceInterfaces = async (
             (entry) =>
               (entry.type !== 'deepl' &&
                 entry.type !== 'ssf_translation' &&
+                entry.type !== 'thingsboard' &&
                 entry.type !== 'meilisearch') ||
               availableTypes.includes(entry.type)
           ),

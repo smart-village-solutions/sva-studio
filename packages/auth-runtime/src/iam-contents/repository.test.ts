@@ -97,6 +97,7 @@ vi.mock('./repository-write-helpers.js', () => ({
 }));
 
 const {
+  ContentRevisionConflict,
   ContentOwnershipTransferError,
   createContent,
   deleteContent,
@@ -824,6 +825,51 @@ describe('iam content repository', () => {
     });
   });
 
+  it.each(['transfer', 'delete', 'network', 'pending'])(
+    'protects station assignments during %s',
+    async (operation) => {
+      state.loadCurrentContentRowMock.mockResolvedValueOnce(
+        createContentRow({ content_type: 'measurement-stations.station' })
+      );
+      state.queryMock
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({
+          rows: [{ name: 'Wasserkarte', pending: operation !== 'network' }],
+        });
+      const result =
+        operation === 'transfer'
+          ? transferContentOwnership({
+              instanceId: 'instance-1',
+              actorAccountId: '00000000-0000-4000-8000-000000000001',
+              actorDisplayName: 'Actor',
+              requestId: 'request-1',
+              traceId: 'trace-1',
+              contentId: 'content-1',
+              expectedSourcePrincipal: {
+                type: 'account',
+                id: '00000000-0000-4000-8000-000000000010',
+              },
+              targetPrincipal: {
+                type: 'organization',
+                id: '00000000-0000-4000-8000-000000000020',
+              },
+            })
+          : operation === 'delete'
+            ? deleteContent(createDeleteInput())
+            : updateContent(
+                createUpdateInput({
+                  payload: { network: operation === 'network' ? 'Other' : 'Wasserkarte' },
+                })
+              );
+      await expect(result).rejects.toMatchObject(
+        operation === 'transfer' || operation === 'delete'
+          ? { code: 'ownership_source_changed' }
+          : expect.any(ContentRevisionConflict)
+      );
+      expect(state.updateContentRowMock).not.toHaveBeenCalled();
+    }
+  );
+
   it('returns undefined on update when the current content row is missing', async () => {
     state.loadCurrentContentRowMock.mockResolvedValueOnce(undefined);
 
@@ -960,6 +1006,15 @@ describe('iam content repository', () => {
     });
 
     await expect(updateContent(createUpdateInput())).rejects.toBe(error);
+    expect(state.updateContentRowMock).not.toHaveBeenCalled();
+    expect(state.insertContentHistoryMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects stale revisions inside the content lock without writing history', async () => {
+    state.loadCurrentContentRowMock.mockResolvedValueOnce(
+      createContentRow({ current_revision_ref: 'new' })
+    );
+    await expect(updateContent(createUpdateInput({ expectedRevision: 'old' }))).rejects.toThrow();
     expect(state.updateContentRowMock).not.toHaveBeenCalled();
     expect(state.insertContentHistoryMock).not.toHaveBeenCalled();
   });

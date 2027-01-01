@@ -63,11 +63,11 @@ export type EditState =
   | { mode: 'edit'; entry: InstanceInterface; draft: InstanceInterfaceDraft };
 
 export const draftFromEntry = (entry: InstanceInterface): InstanceInterfaceDraft => {
+  if (entry.type === 'thingsboard')
+    return { type:entry.type, name:entry.name, enabled:entry.enabled, config:{origin:entry.config.origin,apiKey:''} };
   if (entry.type === 'meilisearch')
     return {
-      type: 'meilisearch',
-      name: entry.name,
-      enabled: entry.enabled,
+      type: 'meilisearch', name: entry.name, enabled: entry.enabled,
       config: { ...entry.config, apiKey: '' },
     };
   if (entry.type === 'ssf_translation')

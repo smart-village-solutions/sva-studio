@@ -1,3 +1,4 @@
+import type {thingsBoardDraftSchema} from './instance-interface-thingsboard.js';
 import { ssfInterfaceDraftSchema } from './instance-interface-ssf';
 import { z } from 'zod';
 import {
@@ -14,6 +15,7 @@ import { type SsfTranslationSettings } from '@sva/core';
 import type { DeepLSettings, MailTransportAuthMode, MailTransportSecurityMode } from '@sva/core';
 
 export type InstanceInterfaceType =
+  | 'thingsboard'
   | 'deepl'
   | 'ssf_translation'
   | 'mainserver'
@@ -137,6 +139,11 @@ type InstanceInterfaceSsf = InstanceInterfaceBase &
   Readonly<{ type: 'ssf_translation'; apiKeyConfigured: boolean; config: SsfTranslationSettings }>;
 
 export type InstanceInterface =
+  | (InstanceInterfaceBase & {
+      type: 'thingsboard';
+      config: { origin: string };
+      apiKeyConfigured: boolean;
+    })
   | InstanceInterfaceSsf
   | InstanceInterfaceDeepL
   | (InstanceInterfaceBase & MeilisearchInterfaceFields)
@@ -148,6 +155,7 @@ export type InstanceInterface =
   | InstanceInterfaceMapGeocoding;
 
 export type InstanceInterfaceDraft =
+  | z.infer<typeof thingsBoardDraftSchema>
   | z.infer<typeof ssfInterfaceDraftSchema>
   | z.infer<typeof meilisearchInterfaceDraftSchema>
   | {
@@ -199,6 +207,10 @@ export const instanceInterfaceTypeMeta: Record<
   InstanceInterfaceType,
   { titleKey: string; descriptionKey: string }
 > = {
+  thingsboard: {
+    titleKey: 'interfaces.types.thingsboard.label',
+    descriptionKey: 'interfaces.types.thingsboard.description',
+  },
   ssf_translation: {
     titleKey: 'interfaces.types.ssf_translation.label',
     descriptionKey: 'interfaces.types.ssf_translation.description',
@@ -240,6 +252,8 @@ export const instanceInterfaceTypeMeta: Record<
 export const createEmptyInstanceInterfaceDraft = (
   type: InstanceInterfaceType
 ): InstanceInterfaceDraft => {
+  if (type === 'thingsboard')
+    return { type, name: 'ThingsBoard', enabled: true, config: { origin: '', apiKey: '' } };
   if (type === 'meilisearch') return emptyMeilisearchDraft();
   if (type === 'ssf_translation')
     return {

@@ -173,7 +173,7 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     navigate,
   } = formState;
   async function save() {
-    if (formState.retryMedia || open || !writable || !dirty || refreshing || saving.current) return;
+    if (open || !writable || !dirty || refreshing || saving.current) return;
     saving.current = true;
     const revision = guard.captureRevision();
     const op = feedback.beginSaving();
@@ -222,13 +222,14 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
   const pt = usePluginTranslation('measurement-stations');
   const form = useForm(initial, initialTab);
   const access = useAccess(form.record);
+  const writable = access.writable && !form.retryMedia;
   return {
     ...form,
     ...access,
-    writable: access.writable && !form.retryMedia,
+    writable,
     canPublish: access.canPublish && !form.retryMedia,
     ...deviceActions(form, access, reload),
-    save: saveAction(form, access),
+    save: saveAction(form, { ...access, writable }),
     retry: async () => {
       if (!form.retryMedia || form.saving.current || access.refreshing || !access.writable) return;
       form.saving.current = true;

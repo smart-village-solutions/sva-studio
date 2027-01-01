@@ -37,7 +37,7 @@ Geladen in `MainTabNavigator.tsx` Z. 30–34. Ein Eintrag in `tabConfigs` ist ei
 | `$[*].iconName`, `$[*].icon` | kein Verbraucher (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder) | – | – | erhalten |
 | fester Eintrag „App-Einstellungen“ | `About.js` Z. 57–64 | wird angehängt, wenn die Liste nicht leer ist und kein Eintrag `routeName: 'Settings'` hat | – | Hinweis |
 
-Die Datei `navigation` (Seitenmenü) bearbeitet dieser Change nicht (Carsten, 09.12.2026: später). Ebenso nicht: Kachel-Settings in `globalSettings`, frei benannte Inhalte (`children`, `tiles`, `widgets`) und alle Pfade mit Status PRÜFEN. Sie bleiben erhalten.
+Die Datei `navigation` versorgt den Drawer. Die Informationsliste `about` und ihre Rückfallquelle `homeAbout` werden unabhängig vom Drawer aufgelöst.
 
 ## Feldregister Navigation
 
@@ -45,18 +45,16 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 
 | Feld | Dokument | Pfad | Feldart | Mindest-App-Version |
 | --- | --- | --- | --- | --- |
-| `navigationTabs` | `tabNavigation` | `tabConfigs` | Liste; Anzahl, Reihenfolge und Standard-Tabs unveränderlich (Entscheidung 5) | 4.1.0 |
+| `navigationTabs` | `tabNavigation` | `tabConfigs` | Liste mit Verwendungsprüfung | 4.1.0 |
 | `navigationTabs[].label` | `tabNavigation` | `tabConfigs[*].label` | Text | 4.1.0 |
 | `navigationTabs[].accessibilityLabel` | `tabNavigation` | `tabConfigs[*].accessibilityLabel` | Text | 4.1.0 |
-| `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 (Entscheidung 12) |
-| `navigationTabs[].activeIconName` | `tabNavigation` | `tabConfigs[*].activeIconName` | Auswahl (Icon) | 5.0.0 (Entscheidung 12) |
-| `navigationMenu` | `about` | `$` (Liste) | Liste; Einträge anlegen und entfernen nicht möglich (Entscheidung 7) | 4.1.0 |
+| `navigationTabs[].iconName` | `tabNavigation` | `tabConfigs[*].iconName` | Auswahl (Icon) | 5.0.0 |
+| `navigationTabs[].activeIconName` | `tabNavigation` | `tabConfigs[*].activeIconName` | Auswahl (Icon) | 5.0.0 |
+| `navigationMenu` | `about` | `$` (Liste) | Informationsliste | 4.1.0 |
 | `navigationMenu[].title` | `about` | `[*].title` | Text | 4.1.0 |
 | `navigationMenu[].accessibilityLabel` | `about` | `[*].accessibilityLabel` | Text | 5.0.0 |
 
-**Abgeleitete Lesefelder** (Vertrag Entscheidungen 1 und 11, „Abgeleitete Werte aus dem Leitdokument“):
-- `navigationMode` (`tab` | `drawer`) aus `globalSettings.navigation`.
-- `iconFamily` aus `settings.iconFamilies` der gewählten `globalSettings`-Variante: die Zeichenkette oder der erste Eintrag der Liste, bei fehlendem Wert, leerer Liste oder `""` `tabler` (`IconProvider.tsx` Z. 22–55; Carsten, 14.12.2026). Die Icon-Auswahl zeigt die Namen dieses Sets (Entscheidung 12). Ist es weder `tabler` noch `fontawesome6`, sind die Icon-Felder schreibgeschützt (`rejected`, Grund `unsupportedIconSet`). Unter App 5.0.0 hat der Wert keine Wirkung, Icons sind dort schreibgeschützt.
+Der Host ergänzt die bisherigen Einzelfelder um den Modus `globalSettings.navigation` und die bestätigten Bereiche für Drawer, Informationslisten, Kachel- und Listenseiten. Die Konfiguration der Bibliotheken verbleibt beim Designplugin. Der Host liefert die für den jeweiligen Build verfügbaren Symbole und ihre wirksame Reihenfolge. Er legt keine fremden Inhalte des Leitdokuments offen.
 
 ## Befunde
 
@@ -65,7 +63,15 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
 3. **Nebenbefund App: Deep-Links öffnen immer den ersten Tab** mit der Startseite (`config.ts` Z. 21–39, `index = 0`, TODO im Code). An das App-Team melden.
 4. **Titel sind Schlüssel der Liste.** Die App nutzt den Titel im Menü als Schlüssel (`About.js` Z. 89); doppelte Titel können die Liste stören.
 
-## Entscheidungen
+## Entscheidungen für die Umsetzung
+
+Maßgeblich sind [die Szenarien](specs/app-navigation-configuration/spec.md) und die [Verwendungsprüfung im Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#63-verwendungen-vor-strukturänderungen-prüfen). Bei einem Wechsel zuerst die inaktive Navigation speichern, erneut lesen und auf wirksame Ziele prüfen. Erst nach Anzeige der Folgen für die Startseite und Bestätigung den Modus separat ändern. Bei Teilfehlern bestätigte und offene Quellen einzeln benennen.
+
+Die vorhandene Listenprüfung auf ungültige oder doppelte Ursprünge und Revisionskonflikte bleibt bestehen. Für neue Einträge ist ein fehlender Ursprung nur bei erlaubter Neuanlage zulässig. Keine dauerhafte Identität aus der Listenposition ableiten. Vor der späteren Delegation stabile Identitäten und private Entwürfe nachweisen.
+
+## Frühere Entscheidungen zum Vergleich
+
+Die folgenden Festlegungen vom Dezember dokumentieren die Ausgangslage einschließlich der damaligen Einschränkungen und Sonderfälle. Die früheren Schreibverbote für Modus, Reihenfolge und Ziele, die Beschränkung auf zwei Iconbibliotheken und das gemeinsame Speichern beider Dateien sind durch die oben verlinkten Anforderungen ersetzt.
 
 1. **Eigenes Plugin** (#2183 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“; #2180 Z. 131). Lesen mit dem Leserecht des Plugins, Speichern mit dem Schreibrecht. Seite „Navigation“ unter „App“ (#2183 Menüfolge).
 2. **Versionswähler** (Philipp, 03.12.2026) mit `globalSettings` als Leitdokument und `tabNavigation` und `about` als Folgedokumenten. Der Server liefert die Versionsbereiche von `globalSettings` ohne IDs und Inhalt (Vertrag Entscheidung 11).
@@ -102,7 +108,7 @@ Einträge nach `add-app-configuration-module-contract`, Entscheidung 1. Alle Fel
    - Tabs mit eigenem `iconSet` (`tabConfig.tsx` Z. 216; `TabBarIcon.tsx` Z. 192): „Icon“ und „Icon bei aktivem Tab“ bleiben nur erhalten, schreibgeschützt.
    - Keine Icons im Menü: Die App zeigt `iconName` dort nicht (`About.js`, `listHooks.js`; `TextListItem.tsx` Z. 97–120, `CardListItem.js` Z. 24, 125 nur Mängelmelder).
 
-## Gestaltungsvorlage
+## Frühere Gestaltungsvorlage
 
 Figma-Datei „Designsystem SVA Studio“, Seite **„App · Navigation“**: https://www.figma.com/design/TpqaB3bLGPK73ypkj7oE8G/Designsystem-SVA-Studio?node-id=523-3720
 

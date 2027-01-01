@@ -36,6 +36,7 @@ Die [technische Übergabe zu AP 2.9](./cms-bad-belzig.md) ist eigenständig lesb
 - [Komponenten-Mapping für die Account-UI](./account-ui-komponenten-mapping.md)
 - [Content-Management-Core-Vertrag](./content-management-core-contract.md)
 - [Static JSONs im SVA Mainserver und in der App](./static-jsons-mainserver-app.md)
+- [Fachkonzept für Seiten und Navigation der Smart Village App](./app-seiten-und-navigation.md)
 - [Statische Seiten im Studio](./static-pages.md)
 - [Inhaber von Inhalten übertragen](./content-ownership-transfer.md)
 - [Gutscheine im Studio](./vouchers.md)

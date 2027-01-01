@@ -1,14 +1,14 @@
 ## ADDED Requirements
 
-### Requirement: Seite „Startseite“ unter App › Module
+### Requirement: Startseite als eigenständiger Beitrag unter Seiten & Navigation
 
-Das Studio MUST die Seite `/app-configuration/modules/home` mit dem Reiter „Aufbau“ und eine Kachel „Startseite“ in der Modul-Übersicht bereitstellen. Die Seite MUST zu einem eigenen Plugin gehören. Rechte, Navigation, Versionswähler, Feldzustände und fehlende Datei MUST `add-app-configuration-module-contract` folgen, auch bei direkten API-Aufrufen.
+Das Studio MUST den Reiter „Startseite“ unter „Anwendungen → App → Seiten & Navigation“ mit eigenem Plugin und Versionswähler anbieten. Aktivierung, Berechtigungen und Feldzustände MUST auch für direkte API-Aufrufe gelten. Das Studio MUST Elementbibliothek, App-Vorschau und Eigenschaften getrennt zeigen und die gemeinsame JSON-Bearbeitung verwenden.
 
-#### Scenario: Von der Übersicht zur Startseite
+#### Scenario: Startseite ohne Navigationsrechte
 
-- **GIVEN** ein Nutzer hat das Leserecht des Startseiten-Plugins und das Plugin ist aktiv
-- **WHEN** er „App“ › „Module“ öffnet und die Kachel „Startseite“ wählt
-- **THEN** öffnet sich die Seite „Startseite“ mit dem Reiter „Aufbau“
+- **GIVEN** nur das aktive Startseiten-Plugin ist lesbar
+- **WHEN** die Redaktion „Seiten & Navigation“ öffnet
+- **THEN** erreicht sie den Reiter „Startseite“ ohne Zugriff auf die zentrale Hauptnavigation
 
 #### Scenario: Allgemeine Rechte allein genügen nicht
 
@@ -30,18 +30,18 @@ Fehlt `homeScreenConfig`, ist es `null` oder leer, MUST die Seite den Standardau
 #### Scenario: Schalter mit null
 
 - **GIVEN** `homeScreenConfig` fehlt und `sections.showNews` ist `null`
-- **WHEN** der Redakteur den Reiter „Aufbau“ öffnet
+- **WHEN** der Redakteur den Reiter „Startseite“ öffnet
 - **THEN** steht „Abschnitt anzeigen“ bei „Nachrichten“ auf aus
 
 #### Scenario: Reihenfolge ohne homeScreenConfig
 
 - **GIVEN** `homeScreenConfig` fehlt
-- **WHEN** der Redakteur den Reiter „Aufbau“ öffnet
+- **WHEN** der Redakteur den Reiter „Startseite“ öffnet
 - **THEN** sind Reihenfolge und Anzahl schreibgeschützt
 
 ### Requirement: Abschnitte mit homeScreenConfig
 
-Ist `homeScreenConfig` gesetzt, MUST die Seite je Eintrag die Reihenfolge, bei bekannten Abschnitten „Abschnitt anzeigen“ (`show`) und bei Nachrichten, Orte und Touren und Veranstaltungen auch die Anzahl (`queryVariables.limit`, ganze Zahl größer 0) bearbeitbar machen. Nicht bearbeitete Schlüssel und unbekannte Einträge MUST erhalten bleiben. Neue Einträge MUST `invalid` ergeben.
+Ist `homeScreenConfig` gesetzt, MUST die Seite je Eintrag die Reihenfolge, bei bekannten Abschnitten „Abschnitt anzeigen“ (`show`) und bei Nachrichten, Orte und Touren und Veranstaltungen auch die Anzahl (`queryVariables.limit`, ganze Zahl größer 0) bearbeitbar machen. Nicht bearbeitete Schlüssel und unbekannte Einträge MUST erhalten bleiben. Das Studio MUST unterstützte Abschnitte hinzufügen, wiederholen und entfernen können. Der Host MUST Typ, Quelle, Versionsgrenze und Zuständigkeit prüfen und unzulässige neue Einträge zurückweisen. Bei leerer Liste MUST das Studio den Rückfall auf den Standardaufbau vor dem Speichern anzeigen.
 
 #### Scenario: Umsortieren erhält Sonderangaben
 
@@ -62,10 +62,22 @@ Ist `homeScreenConfig` gesetzt, MUST die Seite je Eintrag die Reihenfolge, bei b
 - **WHEN** der Redakteur einen anderen Abschnitt ändert und speichert
 - **THEN** bleibt der unbekannte Eintrag an seiner Position unverändert
 
-#### Scenario: Neuer Abschnitt
+#### Scenario: Zwei Veranstaltungsabschnitte
 
-- **WHEN** ein Request einen Eintrag mit `origin: null` an `homeSections` sendet
-- **THEN** antwortet der Server mit `invalid` und schreibt nichts
+- **GIVEN** die wirksame Variante unterstützt mehrere Abschnitte
+- **WHEN** die Redaktion eine zweite Veranstaltungsliste mit einem anderen Filter ergänzt
+- **THEN** behalten beide ihre eigenen Abfragen und die vorhandene Liste ihre Zusatzfelder
+
+#### Scenario: Eingeschränkte Darstellung
+
+- **GIVEN** die Startseite enthält Service und „Über die App“
+- **WHEN** die Vorschau zur Tabbar wechselt
+- **THEN** kennzeichnet der Editor die ausgeblendeten Abschnitte und erhält ihre Quellen
+
+#### Scenario: Unzulässiger neuer Abschnitt
+
+- **WHEN** ein neuer Abschnitt eine nicht autorisierte Quelle referenziert
+- **THEN** lehnt der Host die Änderung vor dem Schreiben ab
 
 ### Requirement: Überschrift und Button der Listenblöcke
 

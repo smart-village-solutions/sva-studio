@@ -1,20 +1,14 @@
 ## ADDED Requirements
 
-### Requirement: Seite „Navigation“ unter App
+### Requirement: Eigenständige Navigation unter Seiten & Navigation
 
-Das Studio MUST die Seite `/app-configuration/navigation` mit dem Seitenleisten-Eintrag „Navigation“ unter „App“ bereitstellen, mit den Reitern „Tableiste“ und „Menü“. Die Seite MUST zu einem eigenen Plugin gehören. Lesen MUST das Leserecht dieses Plugins und ein aktives Plugin erfordern, Speichern zusätzlich sein Schreibrecht. Der Server MUST das auch bei direkten API-Aufrufen prüfen.
+Das Studio MUST die Reiter „Hauptnavigation“ und „Navigationsseiten“ unter „Anwendungen → App → Seiten & Navigation“ über das aktive Navigationsplugin bereitstellen. Der Host MUST dessen Rechte auch bei direkten Aufrufen prüfen. Das Startseitenplugin MUST unabhängig davon bleiben.
 
-#### Scenario: Aus der Seitenleiste zu Navigation
+#### Scenario: Navigation deaktiviert
 
-- **GIVEN** ein Nutzer mit dem Leserecht des Navigation-Plugins
-- **WHEN** er unter „App“ den Eintrag „Navigation“ wählt
-- **THEN** öffnet sich die Seite „Navigation“ mit den Reitern „Tableiste“ und „Menü“
-
-#### Scenario: Plugin nicht aktiv
-
-- **GIVEN** das Navigation-Plugin ist für den Mandanten nicht aktiv
-- **WHEN** ein Nutzer die Seite oder die API aufruft
-- **THEN** werden Seite und Request abgewiesen
+- **GIVEN** nur das Startseitenplugin ist aktiv und lesbar
+- **WHEN** die Redaktion die gemeinsame Seite öffnet
+- **THEN** bleibt die Startseite verfügbar und direkte Navigationsaktionen werden abgewiesen
 
 #### Scenario: Lesen ohne Schreibrecht
 
@@ -22,54 +16,64 @@ Das Studio MUST die Seite `/app-configuration/navigation` mit dem Seitenleisten-
 - **WHEN** er die Seite öffnet
 - **THEN** sind alle Felder ausgegraut und es gibt kein Speichern
 
-### Requirement: Versionswähler ohne Zugriff auf globalSettings
+### Requirement: Varianten und begrenzte Projektion
 
-Die Seite MUST den Versionswähler aus `add-app-version-selection` mit den Versionsbereichen von `globalSettings` zeigen. `tabNavigation` und `about` MUST Folgedokumente sein. Navigation hat kein Feld in `globalSettings`. Der Server MUST deshalb nach den Regeln „Leitdokument ohne lesbares Feld“ und „Abgeleitete Werte aus dem Leitdokument“ aus `add-app-configuration-module-contract` die Versionsbereiche von `globalSettings` und die Werte `navigationMode` und `iconFamily` der gewählten Variante liefern, wenn der Nutzer das Leserecht des Navigation-Plugins hat. IDs und Inhalt von `globalSettings` MUST NOT an den Client gehen. `globalSettings` MUST NOT geschrieben werden.
+Das Studio MUST den gemeinsamen Versionswähler nutzen, je Quelle die wirksame Variante anzeigen und ältere Varianten zunächst schreibschützen. Der Host MUST Modus und verfügbare Icons aus der wirksamen Konfiguration und dem App-Build ableiten. Die Berechtigung für einzelne Pfade MUST NOT den Zugriff auf das ganze Leitdokument eröffnen.
 
-#### Scenario: Bereiche ohne Inhalt
+#### Scenario: Bereiche ohne fremde Inhalte
 
-- **GIVEN** eine Rolle hat nur die Rechte des Navigation-Plugins
-- **WHEN** der Nutzer die Seite öffnet
-- **THEN** enthält die Antwort die Bereiche von `globalSettings`, `navigationMode` und `iconFamily`, aber keine ID und keinen Inhalt dieser Datei
+- **GIVEN** eine Rolle darf nur Navigation lesen
+- **WHEN** sie eine App-Version auswählt
+- **THEN** erhält sie die gültigen Bereiche und die benötigten Navigationswerte ohne fremde Felder aus `globalSettings`
 
 #### Scenario: Icon-Set für die Auswahl
 
-- **GIVEN** `globalSettings.settings.iconFamilies` ist `"fontawesome6"` und eine Rolle hat nur die Rechte des Navigation-Plugins
+- **GIVEN** `globalSettings.settings.iconFamilies` ist `"fontawesome6"` und die Rolle darf keine fremden Dokumente lesen
 - **WHEN** der Nutzer die Icon-Auswahl eines eigenen Tabs öffnet
 - **THEN** zeigt sie die Namen von Font Awesome 6
 
 #### Scenario: Unbekanntes Icon-Set
 
-- **GIVEN** `globalSettings.settings.iconFamilies` ist `["ionicons", "tabler"]`
+- **GIVEN** `globalSettings.settings.iconFamilies` enthält eine für den Build nicht belegte Bibliothek ohne gesicherte Auflösung
 - **WHEN** der Redakteur einen eigenen Tab öffnet
 - **THEN** sind „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt
 - **AND** lehnt der Server eine Änderung daran mit `rejected`, Grund `unsupportedIconSet`, ab
 
 #### Scenario: ID von globalSettings ohne Leserecht
 
-- **GIVEN** eine Rolle hat nur die Rechte des Navigation-Plugins
-- **WHEN** ein Request die ID einer `globalSettings`-Variante nennt
+- **GIVEN** die Rolle darf keine fremden Dokumente lesen
+- **WHEN** ein Request eine fremde `globalSettings`-Variante direkt adressiert
 - **THEN** antwortet der Server mit `rejected` (`foreignDocument`) und liefert keine Daten
 
-### Requirement: Navigationsart nur anzeigen
+### Requirement: Geprüfter Wechsel der Hauptnavigation
 
-Die Seite MUST die Navigationsart der gewählten Version als abgeleitetes Lesefeld aus `globalSettings.navigation` zeigen („Die App nutzt die Tableiste.“ oder „Die App nutzt das Seitenmenü.“). Sie MUST NOT änderbar sein. Nutzt die Version das Seitenmenü, MUST der Reiter „Tableiste“ nur den Hinweis „Die App nutzt das Seitenmenü“ mit „Die Tableiste wird deshalb in der App nicht angezeigt. Das SVS-Team kann das im Mainserver umstellen.“ zeigen, ohne Felder, auch wenn `tabNavigation` fehlt. Der Reiter „Menü“ MUST bearbeitbar bleiben und den Hinweis „Die App nutzt das Seitenmenü“ mit „Diese Einträge erscheinen nur, wenn ein Eintrag im Seitenmenü auf diese Liste führt.“ zeigen.
+Das Studio MUST Tabbar und Drawer untereinander zeigen und die inaktive Navigation zur Vorbereitung verfügbar halten. Genau eine Navigationsart MUST aktiv sein. Die Gegenoption MUST automatisch mit Hinweis wechseln. Getrennte Plattformen und Drawer-Icons MUST bis zur Unterstützung gesperrt bleiben. Vor dem Aktivieren MUST der Host die gespeicherte Zielkonfiguration, Revisionen, Pflichtangaben und erreichbaren Einstiege prüfen. Nur die autorisierte Änderung an `globalSettings.navigation` darf den Modus wechseln.
 
-#### Scenario: Seitenmenü aktiv, Tableiste
+#### Scenario: Unvollständige Zielnavigation
 
-- **GIVEN** `globalSettings.navigation` ist `"drawer"`
-- **WHEN** der Redakteur den Reiter „Tableiste“ öffnet
-- **THEN** sieht er nur den Hinweis, dass die App das Seitenmenü nutzt und die Tableiste nicht zeigt, und keine Felder
+- **GIVEN** der Drawer ist aktiv und die vorbereitete Tableiste enthält ein fehlendes Ziel
+- **WHEN** die Redaktion die Tableiste aktivieren will
+- **THEN** bleibt der Drawer aktiv und das fehlende Ziel wird genannt
 
-#### Scenario: Seitenmenü aktiv, Menü
+#### Scenario: Gültiger Wechsel
 
-- **GIVEN** `globalSettings.navigation` ist `"drawer"`
-- **WHEN** der Redakteur im Reiter „Menü“ einen Eintrag umsortiert und speichert
-- **THEN** wird `about` geschrieben und der Reiter zeigt den Hinweis, dass die Einträge nur über das Seitenmenü erscheinen
+- **WHEN** die Redaktion vom Drawer zur Tableiste wechseln möchte
+- **THEN** zeigt Studio vor der Bestätigung die Auswirkungen auf Service und „Über die App“
+- **AND** erst nach bestätigter Speicherung und Rücklesen der Zielkonfiguration wird der Modus geändert und separat überprüft
 
-### Requirement: Tabs der Tableiste
+### Requirement: Strukturänderungen an Tabs und Seiten
 
-Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der Reihenfolge der Datei zeigen. Umsortieren, Hinzufügen und Entfernen MUST NOT möglich sein; der Server MUST einen Request, der gegenüber dem geladenen Stand Anzahl oder Reihenfolge der Tabs oder einen Standard-Tab ändert oder einen neuen Eintrag (`origin: null`) enthält, ohne Write mit `rejected`, Grund `fixedTabs`, ablehnen. Hat sich die Liste seit dem Laden im Mainserver geändert, MUST zuerst der Listenkonflikt nach dem Vertrag gelten. Standard-Tabs (Zeichenkette) MUST die Beschriftung aus der App und den Hinweis „Standard-Tab der App. Beschriftung und Icon legt die App fest.“ zeigen und MUST NOT änderbar sein. Bei eigenen Tabs MUST die Beschriftung (`label`, Pflicht) und der Text für Screenreader (`accessibilityLabel`) änderbar sein. Alle anderen Schlüssel eines Tabs MUST erhalten bleiben, soweit die Anforderung „Icons der eigenen Tabs“ nichts anderes regelt.
+Die Tabbar MUST bei Neuanlage oder geänderter Anzahl vier oder fünf Tabs enthalten. Unveränderte abweichende Bestandsgrößen MUST bearbeitbar bleiben. Die Startseite ist bei neuen Mandanten der erste Tab und darf nach erfolgreicher Prüfung ersetzt werden. Vor Strukturänderungen MUST der Host in Formular und JSON Verwendungsorte, Varianten, Indexverweise, Deep-Links, App-Start und Positionsansagen berücksichtigen. Bei ungeklärten Folgen MUST die betreffende Aktion gesperrt bleiben. Konflikte mit einer zwischenzeitlich geänderten Liste MUST vor dem Überschreiben gemeldet werden. Standardnamen und Zusatzfelder MUST ohne ausdrückliche Änderung erhalten bleiben. Eigene Tabs MUST eine Beschriftung und optionalen Screenreader-Text unterstützen.
+
+#### Scenario: Bestehende Dreierleiste
+
+- **WHEN** die Redaktion nur einen Titel einer Dreierleiste ändert
+- **THEN** bleiben Anzahl und Reihenfolge erhalten und beim Hinzufügen ist die neue Größe vier zulässig
+
+#### Scenario: Indexverweis würde das Ziel wechseln
+
+- **WHEN** ein Verschieben die Bedeutung von `targetTabIndex` ungeklärt verändert
+- **THEN** verhindern Formular und JSON die Strukturänderung und zeigen die betroffene Verwendung
 
 #### Scenario: Beschriftung ändern
 
@@ -86,13 +90,13 @@ Der Reiter „Tableiste“ MUST die Tabs aus `tabNavigation.tabConfigs` in der R
 #### Scenario: Unbekannter Standard-Tab
 
 - **GIVEN** `tabConfigs` enthält die Zeichenkette `"home"`
-- **WHEN** der Redakteur den Reiter „Tableiste“ öffnet
+- **WHEN** der Redakteur den Bereich „Tabbar“ öffnet
 - **THEN** zeigt der Eintrag den Hinweis „Wird in der App nicht angezeigt“
 - **AND** bleibt der Wert beim Speichern anderer Änderungen erhalten
 
 ### Requirement: Icons der eigenen Tabs
 
-Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei aktivem Tab“ (`activeIconName`) über eine Auswahl mit Suche änderbar sein. Zur Auswahl MUST die Namen des Icon-Sets der App (`settings.iconFamilies`; ohne Angabe Tabler) stehen, die die App 5.0.0 kennt; die Vorschau MUST das Icon zeigen, das die App für den Namen zeigt. Gespeichert MUST der Name werden; einen neu gewählten Namen außerhalb des Icon-Sets der App MUST der Server mit `invalid` ablehnen. „Icon bei aktivem Tab“ MUST sich entfernen lassen, „Icon“ MUST NOT. Ein Name im Bestand außerhalb der Auswahl MUST mit Vorschau wie in der App angezeigt werden und beim Speichern anderer Änderungen erhalten bleiben. `iconSet` MUST erhalten bleiben. Bei Tabs mit eigenem `iconSet` MUST „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt sein und `iconName` und `activeIconName` MUST unverändert erhalten bleiben. Tabs mit Bild-Icon (`icon` oder `svg`, ohne `iconName`) MUST keine Icon-Felder zeigen.
+Die Auswahl MUST die wirksame Bibliotheksreihenfolge, app-eigene Symbole und die konkrete Tab-Komponente beachten. Der Server MUST neu gewählte ungültige Namen ablehnen. Bei nicht belegter Vorschau MUST der Originalwert erhalten bleiben. Reguläre und aktive Grafik sowie Bild- und Theme-Varianten MUST getrennt behandelt werden. Ein nicht unterstützter Formularweg MUST gesperrt bleiben, während berechtigte Bestandswerte im JSON bearbeitbar bleiben.
 
 #### Scenario: Icon wählen
 
@@ -108,7 +112,7 @@ Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei akt
 
 #### Scenario: Tab mit eigenem Icon-Set
 
-- **GIVEN** ein eigener Tab mit `iconSet` und `iconName`
+- **GIVEN** ein eigener Tab mit `iconSet` und `iconName` ohne belegte Unterstützung im Picker
 - **WHEN** der Redakteur den Tab öffnet und nur die Beschriftung ändert und speichert
 - **THEN** sind „Icon“ und „Icon bei aktivem Tab“ schreibgeschützt
 - **AND** bleiben `iconSet`, `iconName` und `activeIconName` unverändert
@@ -127,18 +131,30 @@ Bei eigenen Tabs ohne `iconSet` MUST „Icon“ (`iconName`) und „Icon bei akt
 
 ### Requirement: Fehlende Tableiste
 
-Fehlt `tabNavigation` und nutzt die App die Tableiste, MUST der Reiter „Tableiste“ den Hinweis zur fehlenden Datei aus `add-app-configuration-module-contract` zeigen und darunter die fünf Standard-Tabs, die die App dann zeigt. Das Studio MUST NOT die Datei anlegen.
+Fehlt `tabNavigation` und nutzt die App die Tableiste, MUST der Bereich „Tabbar“ den Hinweis zur fehlenden Datei aus `add-app-configuration-module-contract` zeigen und darunter die fünf Standard-Tabs, die die App dann zeigt. Das Studio MUST NOT die Datei anlegen.
 
 #### Scenario: Keine Datei tabNavigation
 
 - **GIVEN** für die App gibt es keine Datei `tabNavigation`
-- **WHEN** der Redakteur den Reiter „Tableiste“ öffnet
+- **WHEN** der Redakteur den Bereich „Tabbar“ öffnet
 - **THEN** sieht er den Hinweis zur fehlenden Datei und die Tabs Start, Service, POI, Events und Menü
 - **AND** legt das Studio keine Datei an
 
-### Requirement: Einträge des Menüs
+### Requirement: Drawer und Navigationsseiten getrennt bearbeiten
 
-Der Reiter „Menü“ MUST die Einträge aus `about` als Liste anbieten, mit „Nach oben“ und „Nach unten“, Titel (Pflicht) und Text für Screenreader. Ein geänderter Titel MUST in der Liste eindeutig sein; doppelte Bestandstitel MUST das Speichern nicht sperren. Hinzufügen und Entfernen MUST NOT möglich sein; einen Request, der einen neuen Eintrag (`origin: null`) enthält oder einen Eintrag des geladenen Stands weglässt, MUST der Server ohne Write mit `rejected`, Grund `fixedMenuEntries`, ablehnen. Hat sich die Liste seit dem Laden im Mainserver geändert, MUST zuerst der Listenkonflikt nach dem Vertrag gelten. Ziele MUST NOT angezeigt oder geändert werden; alle anderen Schlüssel eines Eintrags MUST erhalten bleiben. Hat kein Eintrag `routeName: 'Settings'`, MUST unter der Liste ein Hinweis stehen, dass die App „App-Einstellungen“ selbst ans Ende hängt. Fehlt `about` oder ist die Liste leer, MUST der Reiter den Hinweis zur fehlenden Datei zeigen.
+Der Drawer MUST die Schlüsselfolge von `navigation` und direkt eingebettete Parameter erhalten. Redaktionelle Einträge MUST ohne feste Obergrenze bearbeitbar sein. App-Vorgaben MUST gekennzeichnet und von der Speicherung ausgenommen bleiben. Der Baum MUST mehrere Wurzeln, gemeinsame Ziele, Zyklen und nicht verknüpfte Seiten berücksichtigen. `about` und `homeAbout` MUST als getrennte Quellen mit sichtbarem Rückfall angeboten werden. In `about` MUST geänderte Titel eindeutig sein. Unveränderte Duplikate MUST erhalten bleiben. Die Oberfläche MUST automatisch hinzugefügte Einstellungen und fehlende Quellen kennzeichnen.
+
+#### Scenario: Gemeinsame Seite
+
+- **GIVEN** zwei Einstiege führen zur selben Kachelseite
+- **WHEN** einer der Links entfernt wird
+- **THEN** bleiben die Seite und der zweite Verweis unverändert
+
+#### Scenario: Sonderziel und Bildkachel
+
+- **WHEN** die Redaktion nur die Abfrage im autorisierten JSON einer Bildkachel ändert
+- **THEN** bleiben Motiv, Screenreader-Text und unbekannte Parameter erhalten
+- **AND** beim Ersetzen des Motivs öffnet sich der gemeinsame Mediendialog
 
 #### Scenario: Menüpunkt umsortieren
 
@@ -158,43 +174,30 @@ Der Reiter „Menü“ MUST die Einträge aus `about` als Liste anbieten, mit �
 - **WHEN** der Redakteur einen anderen Eintrag umbenennt und speichert
 - **THEN** wird gespeichert und beide „Kontakt“ bleiben unverändert
 
-#### Scenario: Menüeintrag über die API anlegen
-
-- **GIVEN** das Menü enthält drei Einträge
-- **WHEN** ein Request die Liste mit einem vierten Eintrag (`origin: null`) sendet
-- **THEN** antwortet der Server mit `rejected`, Grund `fixedMenuEntries`, und schreibt nichts
-
-#### Scenario: Menüeintrag ersetzen
-
-- **GIVEN** das Menü enthält drei Einträge
-- **WHEN** ein Request zwei geladene Einträge und einen neuen Eintrag (`origin: null`) sendet
-- **THEN** antwortet der Server mit `rejected`, Grund `fixedMenuEntries`, und schreibt nichts
-
 #### Scenario: Menü im Mainserver geändert
 
 - **GIVEN** seit dem Laden kam im Mainserver ein Menüeintrag hinzu
 - **WHEN** der Redakteur seine umsortierte Liste speichert
 - **THEN** meldet der Server den Konflikt für die ganze Liste und bietet nur „Stand im Mainserver übernehmen“
 
-### Requirement: Ein Speichern für beide Dateien
+### Requirement: Zentrale Pflege vor dezentraler Veröffentlichung
 
-Die Seite MUST Änderungen aus beiden Reitern mit einem „Einstellungen speichern“ übernehmen, nach den Regeln für mehrere Dateien aus `add-app-configuration-module-contract`. Eine unveränderte Datei MUST NOT geschrieben werden.
+Der erste Lieferabschnitt MUST die direkte Auswirkung auf öffentliche Varianten erklären und jede geänderte Quelle über den gemeinsamen Host separat bestätigen. Private Entwürfe, Einzelveröffentlichung und Delegation MUST bis zum Nachweis stabiler Identitäten, privater Speicherung und serverseitiger Organisationsrechte gesperrt bleiben.
 
-#### Scenario: Nur Menü geändert
+#### Scenario: Nur Informationsliste geändert
 
-- **GIVEN** beide Dateien sind vorhanden
-- **WHEN** der Redakteur nur im Reiter „Menü“ ändert und speichert
-- **THEN** wird `about` geschrieben und `tabNavigation` nicht
+- **WHEN** die Redaktion ausschließlich `about` bearbeitet
+- **THEN** wird nur diese Quelle geschrieben und unabhängig zurückgelesen
 
 ### Requirement: Wirkung je App-Version
 
-Felder MUST die Mindest-App-Version aus dem Feldregister nach `add-app-configuration-module-contract` einhalten und darunter „Wirkt erst ab App {{Version}}.“ zeigen: alle Felder ab 4.1.0, die Icons der Tabs und der Text für Screenreader im Menü ab 5.0.0.
+Felder MUST die Mindest-App-Version aus dem Feldregister nach `add-app-configuration-module-contract` einhalten und darunter „Wirkt erst ab App {{Version}}.“ zeigen: die bisherigen Formularfelder für Tableiste und `about` ab 4.1.0, die Icons der Tabs und der Text für Screenreader in `about` ab 5.0.0. Weitere Funktionen erfordern den Nachweis für die betroffene Komponente und Version.
 
 #### Scenario: Version vor 4.1.0
 
 - **GIVEN** die Varianten von `tabNavigation` und `about` gelten nur für Apps vor 4.1.0
 - **WHEN** der Redakteur die Seite öffnet
-- **THEN** sind alle Felder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“
+- **THEN** sind die betreffenden Formularfelder schreibgeschützt mit „Wirkt erst ab App 4.1.0.“
 
 #### Scenario: Text für Screenreader im Menü vor 5.0.0
 

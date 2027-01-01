@@ -4,6 +4,10 @@
 
 Die App-Konfigurationseditoren benötigen einen gemeinsamen, verlustfreien Mainserver-Abgleich. Der vorhandene Waste-Writer kennt weder eine freie Variantenverwaltung noch feldbezogene Änderungen und unabhängigen Readback. Eigene Abgleichverfahren je Plugin würden Konflikt-, Rechte- und Datenverlustregeln vervielfachen.
 
+## Erweiterung für Seiten & Navigation
+
+Das [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md) bündelt mehrere Plugins unter einem Einstieg. Die Erweiterung betrifft die Freigabe einzelner Beiträge, bestätigte JSON-Teilbäume und die Rückmeldung je Dokument. Sie ist getrennt vom bereits freigegebenen ersten Abgleich zu prüfen. Die Ortsangaben der betroffenen Folge-Issues zu #2180 vor Umsetzung abstimmen.
+
 ## Freigabe und Status
 
 Der Gesamtentwurf bleibt freigegeben. Der erste schreibende Lieferabschnitt nutzt die Seite **Anwendungen → App → App-Konfiguration** für die JSON-Dateiliste, die exakte Versionswahl und den feldbezogenen Abgleich der zwei Felder aus „Allgemein“ und „Design“. Die Variantenaktionen nutzen denselben Abgleich. Die Neuanlage ist auf Namen begrenzt, die der Mainserver unverändert übernimmt. Weitere Fachformulare folgen getrennt.

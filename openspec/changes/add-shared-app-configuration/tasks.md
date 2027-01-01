@@ -61,3 +61,10 @@
 - [x] 7.2 Bestätigte JSON-Variante gezielt per ID löschen, nachprüfen und Rechte sowie Studio-Mutationssperre serverseitig durchsetzen.
 - [ ] 7.3 Vollständige Neuanlage für Namen mit Mainserver-Normalisierung nachweisen ([SVA-1794](https://tpwd.atlassian.net/browse/SVA-1794), für diesen PR zurückgestellt).
 - [ ] 7.4 Browser- und Runtime-Abnahme der Variantenaktionen mit freigegebenen Sandbox-Testdatensätzen.
+
+## 8. Erweiterung für Seiten & Navigation
+
+- [ ] 8.1 Plugin-Aktivierung und unterschiedliche Rechte je Reiter und direktem API-Aufruf prüfen.
+- [ ] 8.2 Zuständigkeiten je Variante inventarisieren. Registrierte Felder, freigegebene Teilbäume und offene Bestandslücken ausweisen. Keine zweite Persistenz einführen.
+- [ ] 8.3 Formular und JSON über denselben Host prüfen, einschließlich Elternersatz, Löschung, Listenreihenfolge, unbekannter Eigenschaften und fremder Module.
+- [ ] 8.4 Revision, unbestätigten Readback, Teilfehler und Wiederholung ohne erneutes Schreiben bestätigter Quellen testen.

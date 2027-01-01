@@ -6,13 +6,13 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse festlegen können, welche Abschn
 
 ## What Changes
 
-- Neue Seite **Anwendungen → App → Module → Startseite** (`/app-configuration/modules/home`, #2187 Z. 11; #2180 Z. 31) nach der Figma-Seite **„App · Startseite“**, mit dem Reiter **Aufbau**:
+- Reiter **Anwendungen → App → Seiten & Navigation → Startseite** mit Elementbibliothek, App-Vorschau und Eigenschaften nach dem [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#8-startseite-als-visueller-editor). Den abweichenden Einstieg in #2187 vor Umsetzung abgleichen.
   - Abschnitte der Startseite (`globalSettings.homeScreenConfig`) untereinander mit „Abschnitt anzeigen“, Reihenfolge und bei Nachrichten, Orte und Touren und Veranstaltungen der Anzahl (`queryVariables.limit`).
   - Überschrift und Button-Text bei Orte und Touren und Veranstaltungen.
   - Solange kein `homeScreenConfig` existiert: „Abschnitt anzeigen“ für Nachrichten, Orte und Touren und Veranstaltungen über `sections.showNews`, `sections.showPointsOfInterestAndTours`, `sections.showEvents`.
 - Eigenes Plugin mit eigenem Lese- und Schreibrecht, Planungskennung `app-home` (#2187 Z. 13).
 - Versionswähler „App-Version“ aus `add-app-version-selection`.
-- Kachel „Startseite“ in der Modul-Übersicht.
+- Unterstützte Abschnitte hinzufügen, verschieben, wiederholen und entfernen. Filter, Sortierung und Quellen je Abschnitt über Formular oder berechtigte JSON-Teilbäume pflegen. Beim Wechsel der Hauptnavigation die Wirkung auf Service und „Über die App“ anzeigen.
 
 ## Abhängigkeit
 
@@ -20,11 +20,8 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Fel
 
 ## Nicht-Ziele
 
-- Widgets und Bilder-Karussell folgen in einem eigenen Change (Carsten, 14.12.2026).
-- Kommunale Karussells und Sonderwidgets (#2187 Z. 7: „separat prüfen“).
-- Inhalte von Störer, Laufschrift, Service, Wichtig & Nützlich, Über die App und `homeList` sowie deren Überschriften.
-- Abschnitte hinzufügen oder entfernen.
-- Filter und Sortierung der Listenblöcke (`queryVariables.categoryIds`, `order*`, `onlyWithImage`), `publicJsonFile`, `categoriesNews`, `skipLastDivider`, `limitNews`, `limitEvents`, `limitPointsOfInterestAndTours`: bleiben erhalten.
+- Keine unabhängigen mehrfachen Widget-Konfigurationen, keine ungeprüfte Simulation kommunaler Sonderwidgets und keine Zusicherung einer leeren veröffentlichten Startseite.
+- Keine zweite Zuständigkeit für verlinkte Inhalte. Die Quelle bleibt über ihren zuständigen Editor oder einen bestätigten JSON-Bereich erreichbar.
 - Überschrift und Button der Nachrichtenblöcke (`sections.categoriesNews`, `add-app-news-configuration`).
 - Übrige `sections.*`-Texte anderer Bildschirme: bleiben erhalten.
 - Prüfaufgabe „Abfallkalender auf der Startseite“ (#2180 Z. 44: „prüft später“).
@@ -33,7 +30,7 @@ Setzt `add-app-configuration-module-contract` (Feldregister, Rechte je Feld, Fel
 ## Impact
 
 - Affected specs: neue Capability `app-home-configuration`
-- Affected code: neues Plugin-Paket (Planungskennung `app-home`), `packages/sva-mainserver` (Registereinträge, Abgleich), `apps/sva-studio-react/src/lib/app-configuration-sync.server.ts` (Rechte je Feld), `packages/routing` (Route, `appModules.requiredAnyPermissions`), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n)
+- Affected code: neues Plugin-Paket (Planungskennung `app-home`), `packages/sva-mainserver` (Registereinträge, Abgleich), `apps/sva-studio-react/src/lib/app-configuration-sync.server.ts` (Rechte je Feld), `packages/routing` (gemeinsamer Einstieg, Reiterrechte), `apps/sva-studio-react` (Seite, Formular, Breadcrumbs, i18n)
 - Affected arc42 sections: `docs/architecture/05-building-block-view.md` (Plugin Startseite, Registereinträge)
-- Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Startseite“
+- Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Navigation“ und Fachkonzept Abschnitt 8
 - Referenzen: App `smart-village-app-app` @`4adebd72` (`src/screens/HomeScreen.js`, `src/components/HomeSection.tsx`, `src/components/DataListSection.tsx`)

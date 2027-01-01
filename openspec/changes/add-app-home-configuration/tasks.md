@@ -5,14 +5,15 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 0. Vorbereitung
 
 - [ ] 0.1 Prüfen, ob Vertrag, `add-app-weather-configuration` und `add-app-version-selection` umgesetzt sind.
-- [x] 0.2 Figma-Seite „App · Startseite“ auf den Reiter „Aufbau“ beschränken.
+- [x] 0.2 Frühere Figma-Seite „App · Startseite“ auf den Reiter „Aufbau“ beschränkt.
+- [ ] 0.2a Neuen Einstieg mit #2187 und dem gemeinsamen Navigationsvertrag abgleichen.
 - [ ] 0.3 Plugin anlegen (Planungskennung `app-home`) mit Lese- und Schreibrecht, Aktivierung je Mandant, Rollenverwaltung.
 
 ## 1. Feldregister und Abgleich (`packages/sva-mainserver`)
 
 - [ ] 1.1 Registereinträge nach `design.md` → „Feldregister Startseite“.
 - [ ] 1.2 Projektion: Standardaufbau bei fehlendem, `null` oder leerem `homeScreenConfig`; `sections.show*: null` als aus; `homeScreenConfig[].show: null` als an.
-- [ ] 1.3 Liste `homeSections` nach Vertrag Entscheidung 8; nur `show`, `title`, `buttonTitle`, `queryVariables.limit` ändern; `origin: null` → `invalid`.
+- [ ] 1.3 Abschnitte und Zusatzfelder verlustfrei abgleichen. Neue Einträge und Wiederholungen nach Typ, Quelle und Version prüfen.
 - [ ] 1.4 Tests in `app-configuration-reconciliation.test.ts`:
   - ohne `homeScreenConfig`: `showEvents` geschrieben, kein `homeScreenConfig`; Änderung an `homeSections` → abgewiesen
   - Umsortieren erhält `publicJsonFile`, `categoriesNews`, `skipLastDivider`, unbekannte Schlüssel und Einträge
@@ -24,15 +25,16 @@ Voraussetzung: `add-app-configuration-module-contract` und `add-app-version-sele
 ## 2. Server und Route
 
 - [ ] 2.1 Startseiten-Felder in `app-configuration-sync.server.ts` nach dem Vertrag autorisieren.
-- [ ] 2.2 Route `/app-configuration/modules/home`; Leserecht in `appModules.requiredAnyPermissions`; Breadcrumbs; Kachel „Startseite“.
-- [ ] 2.3 Tests für Route, Breadcrumbs und Kachel.
+- [ ] 2.2 Reiter „Startseite“ mit eigenem Leserecht unter „Seiten & Navigation“ integrieren.
+- [ ] 2.3 Einstieg, Breadcrumbs und direkte Zugriffe bei deaktiviertem Geschwisterplugin testen.
 
 ## 3. Oberfläche
 
-- [ ] 3.1 Formular nach Figma „App · Startseite“ (Reiter „Aufbau“); Komponenten aus `@sva/studio-ui-react`.
+- [ ] 3.1 Dreispaltigen Editor und JSON-Modus nach Fachkonzept Abschnitt 8 mit Studio-Komponenten umsetzen.
 - [ ] 3.2 Abschnitte, Reihenfolge, „Abschnitt anzeigen“, Anzahl, Überschrift und Button nach `design.md`, Entscheidungen 2–7; Hilfetexte „Ohne Angabe gilt: …“.
 - [ ] 3.3 Texte in DE und EN.
 - [ ] 3.4 Komponententests: Hinweis ab 4.3.0 und unveränderte `sections.show*` beim Ausblenden eines Abschnitts in einer gemischten Variante, mit und ohne `homeScreenConfig`, Variante vor 4.3.0, Schreibschutz ohne Schreibrecht.
+- [ ] 3.5 Wiederholungen, leere Liste, Widget-Grenzen und Wechsel zwischen Tabbar und Drawer ohne Verlust von Quellen prüfen.
 
 ## 4. Dokumentation
 

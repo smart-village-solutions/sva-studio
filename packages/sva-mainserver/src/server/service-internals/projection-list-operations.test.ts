@@ -25,6 +25,91 @@ const genericTypeOwnership = {
 } as const;
 
 describe('projection list operations', () => {
+  it.each([
+    ['news.article', 'newsItems', 'address'],
+    ['events.event-record', 'eventRecords', 'location'],
+    ['poi.point-of-interest', 'pointsOfInterest', 'addresses'],
+    ['generic-items.generic-item', 'genericItems', 'locations'],
+  ] as const)('projects only valid coordinates from %s', async (type, field, place) => {
+    const point = { geoLocation: { latitude: '0', longitude: '-13.25' }, street: 'private' };
+    const raw = {
+      id: '1',
+      genericType: 'ARTICLE',
+      [place]:
+        place === 'addresses' || place === 'locations'
+          ? [{ geoLocation: { latitude: '52x', longitude: 13 } }, point]
+          : point,
+    };
+    const execute = vi.fn().mockResolvedValue({ [field]: [raw] });
+    const result = await createProjectionListOperations(execute).listProjectionWithConfig(
+      type,
+      input,
+      config,
+      genericTypeOwnership
+    );
+    expect(execute.mock.calls[0][0].document).toContain('geoLocation { latitude longitude }');
+    expect(result.data[0]?.mapPosition).toEqual({ latitude: 0, longitude: -13.25 });
+    expect(JSON.stringify(result.data)).not.toContain('private');
+  });
+
+  it('rejects repeated raw pages even if no item matches', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValue({
+        genericItems: Array.from({ length: 101 }, (_, i) => ({
+          id: String(i),
+          genericType: 'FAQ',
+        })),
+      });
+    await expect(
+      createProjectionListOperations(execute).listProjectionWithConfig(
+        'generic-items.generic-item',
+        input,
+        config,
+        genericTypeOwnership
+      )
+    ).rejects.toThrow('Repeated upstream');
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('continues past 10000 upstream rows even across empty filtered sections', async () => {
+    const execute = vi
+      .fn()
+      .mockImplementation(({ variables: { skip, limit } }) => ({
+        newsItems: [],
+        genericItems:
+          skip < 10000
+            ? Array.from({ length: limit }, (_, i) => ({
+                id: String(skip + i),
+                genericType: 'FAQ',
+              }))
+            : [{ id: 'next', genericType: 'ARTICLE' }],
+      }));
+    const ops = createProjectionListOperations(execute);
+    const first = await ops.listProjectionWithConfig(
+      'generic-items.generic-item',
+      input,
+      config,
+      genericTypeOwnership
+    );
+    expect(first.pagination.hasNextPage).toBe(true);
+    expect(first.data).toHaveLength(0);
+    const next = await ops.listProjectionWithConfig(
+      'generic-items.generic-item',
+      { ...input, page: 2, genericItemScanOffset: first.pagination.nextGenericItemScanOffset },
+      config,
+      genericTypeOwnership
+    );
+    expect(next.data[0].id).toBe('next');
+    await ops.listProjectionWithConfig(
+      'news.article',
+      { ...input, page: 101 },
+      config,
+      genericTypeOwnership
+    );
+    expect(execute.mock.lastCall?.[0].variables.skip).toBe(10000);
+  });
+
   it('projects the Jobs columns using the same normalized fields as a single-item read', async () => {
     const item = {
       id: 'job-1',
@@ -34,7 +119,10 @@ describe('projection list operations', () => {
       publicationDate: '2026-02-01T00:00:00Z',
       payload: { employmentType: 'Vollzeit' },
       dates: [{ dateEnd: '2026-04-30T00:00:00Z' }],
-      companies: [{ name: 'Stadt' }, { name: 'Zweitstelle' }],
+      companies: [
+        { name: 'Stadt', address: { geoLocation: { latitude: '52', longitude: 13 } } },
+        { name: 'Zweitstelle' },
+      ],
     };
     const execute = vi.fn().mockResolvedValue({ genericItems: [item] });
     const result = await createProjectionListOperations(execute).listProjectionWithConfig(
@@ -47,6 +135,8 @@ describe('projection list operations', () => {
       dateEnd: '2026-04-30',
       visible: false,
     };
+    expect(result.data[0]?.mapPosition).toEqual({ latitude: 52, longitude: 13 });
+    expect(mapGenericItem(item).mapPosition).toEqual({ latitude: 52, longitude: 13 });
     expect(result.data[0]?.jobList).toEqual(fields);
     expect(mapGenericItem(item).jobList).toEqual(fields);
     expect(execute.mock.calls[0]?.[0].variables).toMatchObject({ includeJobFields: true });

@@ -78,6 +78,7 @@ export const listContentMap = (
   const params = createContentListParams(query);
   params.set('view', 'map');
   if (area.bounds) params.set('bounds', area.bounds.join(','));
+  if (area.cells) params.set('cells', area.cells.join(','));
   if (area.details) params.set('details', String(area.details));
   return requestJson(`/api/v1/iam/contents?${params}`, { signal });
 };

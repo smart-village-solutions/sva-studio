@@ -1,3 +1,11 @@
+import { Input } from '../../components/ui/input';
+import { ContentCategoryFilter } from './-content-category-filter';
+import {
+  normalizeLanguageFilter,
+  normalizeStatusFilter,
+  normalizeTypeFilter,
+  type ContentListRouteState,
+} from './-content-list-route-state';
 import type { RegisteredStudioContentType } from '@sva/plugin-sdk';
 
 import { Button } from '@sva/studio-ui-react';
@@ -96,3 +104,112 @@ export const ContentTypeFilters = ({
     </>
   );
 };
+
+const ActiveContentFilters = ({
+  routeState,
+  navigateSearch,
+}: Readonly<{
+  routeState: ContentListRouteState;
+  navigateSearch: (next: Partial<ContentListRouteState>) => void;
+}>) => (
+  <>
+    {' '}
+    {(['q', 'jobFilters', 'constructionSiteFilters', 'staticPageVersion'] as const).map((key) => {
+      const active = routeState[key];
+      const value =
+        typeof active === 'string'
+          ? active
+          : Object.values(active ?? {})
+              .filter(Boolean)
+              .join(', ');
+      return (
+        value && (
+          <Button
+            key={key}
+            type="button"
+            variant="secondary"
+            onClick={() => navigateSearch({ [key]: undefined, page: 1 })}
+          >
+            {t('content.map.clear', { label: t(`content.map.${key}`), value })}
+          </Button>
+        )
+      );
+    })}
+  </>
+);
+
+export const ContentListFilters = ({
+  routeState,
+  readableContentTypes,
+  navigateSearch,
+}: Readonly<{
+  routeState: ContentListRouteState;
+  readableContentTypes: readonly RegisteredStudioContentType[];
+  navigateSearch: (next: Partial<ContentListRouteState>) => void;
+}>) => (
+  <>
+    <ActiveContentFilters routeState={routeState} navigateSearch={navigateSearch} />
+    <ContentCategoryFilter
+      value={routeState.categoryId}
+      onChange={(categoryId) => navigateSearch({ categoryId, page: 1 })}
+    />
+    <ContentTypeFilters
+      contentTypes={readableContentTypes}
+      selectedType={routeState.type}
+      onTypeChange={(type) =>
+        navigateSearch({
+          type: normalizeTypeFilter(type),
+          q: undefined,
+          jobFilters: undefined,
+          constructionSiteFilters: undefined,
+          staticPageVersion: undefined,
+          page: 1,
+        })
+      }
+    />
+    {routeState.type === 'vouchers.voucher' && routeState.poiId ? (
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={() => navigateSearch({ poiId: undefined, page: 1 })}
+      >
+        {t('content.filters.clearVoucherLocation')}
+      </Button>
+    ) : null}
+    {routeState.type === 'faq.faq' ? (
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="content-faq-language-filter">
+          {t('content.filters.languageCodeLabel')}
+        </Label>
+        <Input
+          id="content-faq-language-filter"
+          className="w-28 max-w-full"
+          value={routeState.languageCode ?? ''}
+          onChange={(event) =>
+            navigateSearch({
+              languageCode: normalizeLanguageFilter(event.currentTarget.value),
+              page: 1,
+            })
+          }
+        />
+      </div>
+    ) : null}
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="content-status-filter">{t('content.filters.statusLabel')}</Label>
+      <Select
+        id="content-status-filter"
+        value={routeState.status}
+        onChange={(event) =>
+          navigateSearch({ status: normalizeStatusFilter(event.target.value), page: 1 })
+        }
+      >
+        <option value="all">{t('content.filters.statusAll')}</option>
+        <option value="draft">{t('content.status.draft')}</option>
+        <option value="in_review">{t('content.status.inReview')}</option>
+        <option value="approved">{t('content.status.approved')}</option>
+        <option value="published">{t('content.status.published')}</option>
+        <option value="archived">{t('content.status.archived')}</option>
+      </Select>
+    </div>
+  </>
+);

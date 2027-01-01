@@ -1,4 +1,4 @@
-import type { ContentMapQuery } from './iam-api-content-types.js';
+import type { ContentMapQuery, ContentMapResult } from './iam-api-content-types.js';
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
 import { withInstanceScopedDb, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 
@@ -256,17 +256,8 @@ export const listProjectedContents = async (
       activeOrganizationId: ctx.activeOrganizationId,
     }
   );
-  if (selection && responseSyncStates.some(reachedSelectionLimit)) {
-    return createListErrorResponse(
-      409,
-      'conflict',
-      'Die Obergrenze der Inhaltsliste ist erreicht. Eine Gesamtauswahl ist nicht verfügbar.',
-      requestId
-    );
-  }
-  if (selection && responseSyncStates.some((state) => !state.hasSnapshot || !state.isTotalFinal)) {
-    return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
-  }
+  const selectionError = selection && validateSelection(responseSyncStates, requestId);
+  if (selectionError) return selectionError;
   const fullyScopedTypes = new Set(
     projectionTargets
       .filter(
@@ -288,24 +279,7 @@ export const listProjectedContents = async (
     fullyScopedTypes,
     mapQuery
   );
-  if (map) {
-    return Response.json(
-      {
-        ...map,
-        incomplete:
-          provisional ||
-          responseSyncStates.some(
-            (state) =>
-              !state.hasSnapshot ||
-              !state.isTotalFinal ||
-              state.isStale ||
-              reachedSelectionLimit(state)
-          ),
-        syncing: responseSyncStates.some((state) => state.isSyncRunning),
-      },
-      { headers: { 'Cache-Control': 'no-store' } }
-    );
-  }
+  if (map) return mapResponse(map, provisional, responseSyncStates);
   if (selection && provisional) {
     return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
   }
@@ -338,3 +312,39 @@ export const listProjectedContents = async (
     requestId,
   });
 };
+
+function mapResponse(
+  map: ContentMapResult,
+  provisional: boolean,
+  responseSyncStates: readonly ContentProjectionSyncState[]
+) {
+  return Response.json(
+    {
+      ...map,
+      incomplete:
+        provisional ||
+        responseSyncStates.some(
+          (state) => !state.hasSnapshot || !state.isTotalFinal || state.isStale
+        ),
+      syncing: responseSyncStates.some((state) => state.isSyncRunning),
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}
+
+function validateSelection(
+  responseSyncStates: readonly ContentProjectionSyncState[],
+  requestId?: string
+) {
+  if (responseSyncStates.some(reachedSelectionLimit)) {
+    return createListErrorResponse(
+      409,
+      'conflict',
+      'Die Obergrenze der Inhaltsliste ist erreicht. Eine Gesamtauswahl ist nicht verfügbar.',
+      requestId
+    );
+  }
+  if (responseSyncStates.some((state) => !state.hasSnapshot || !state.isTotalFinal)) {
+    return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
+  }
+}

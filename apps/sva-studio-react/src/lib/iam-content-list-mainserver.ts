@@ -24,6 +24,7 @@ type MainserverCategorizedItem = Readonly<{
 
 type MainserverNewsItem = MainserverCategorizedItem &
   Readonly<{
+    address?: { geoLocation?: unknown };
     pushNotificationsSentAt?: string;
     title?: string;
     contentBlocks?: readonly Readonly<{ title?: string }>[];
@@ -62,27 +63,29 @@ type MainserverPoiItem = MainserverCategorizedItem & Readonly<{
   tags?: unknown;
 }>;
 
-type MainserverGenericItem = MainserverCategorizedItem & Readonly<{
-  jobList?: IamProjectedJobFields;
-  constructionSiteList?: IamProjectedConstructionSiteFields;
-  title?: string;
-  genericType?: string;
-  pointOfInterestId?: string;
-  author?: string;
-  keywords?: string;
-  payload?: unknown;
-  contacts?: unknown;
-  webUrls?: unknown;
-  addresses?: unknown;
-  contentBlocks?: unknown;
-  openingHours?: unknown;
-  mediaContents?: unknown;
-  locations?: unknown;
-  dates?: unknown;
-  accessibilityInformations?: unknown;
-  priceInformations?: unknown;
-  publishedAt?: string;
-}>;
+type MainserverGenericItem = MainserverCategorizedItem &
+  Readonly<{
+    mapPosition?: unknown;
+    jobList?: IamProjectedJobFields;
+    constructionSiteList?: IamProjectedConstructionSiteFields;
+    title?: string;
+    genericType?: string;
+    pointOfInterestId?: string;
+    author?: string;
+    keywords?: string;
+    payload?: unknown;
+    contacts?: unknown;
+    webUrls?: unknown;
+    addresses?: unknown;
+    contentBlocks?: unknown;
+    openingHours?: unknown;
+    mediaContents?: unknown;
+    locations?: unknown;
+    dates?: unknown;
+    accessibilityInformations?: unknown;
+    priceInformations?: unknown;
+    publishedAt?: string;
+  }>;
 
 type MainserverSurveyLocalizedText = Readonly<Record<string, string>>;
 
@@ -165,10 +168,16 @@ const mapNewsProjectionPayload = (item: MainserverNewsItem): ContentJsonValue =>
     item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
       ? item.payload
       : undefined;
-  if (!payload && !item.categories?.length && !item.pushNotificationsSentAt)
+  if (
+    !payload &&
+    !item.categories?.length &&
+    !item.pushNotificationsSentAt &&
+    !item.address?.geoLocation
+  )
     return toContentJsonValue(item.payload);
   return toContentJsonValue({
     ...payload,
+    ...(item.address?.geoLocation ? { mapPosition: item.address.geoLocation } : {}),
     ...(item.pushNotificationsSentAt
       ? { pushNotificationsSentAt: item.pushNotificationsSentAt }
       : {}),
@@ -177,28 +186,32 @@ const mapNewsProjectionPayload = (item: MainserverNewsItem): ContentJsonValue =>
   });
 };
 
+const mapCategorizedItem = (
+  item: MainserverCategorizedItem,
+  instanceId: string,
+  permissions: readonly PermissionView[],
+  author: string
+) => ({
+  id: item.id, instanceId, contentType: item.contentType,
+  createdAt: item.createdAt, createdBy: author,
+  updatedAt: item.updatedAt, updatedBy: author,
+  authorDisplayMode: 'organization', author,
+  ...mapDataProviderProjection(item.dataProvider),
+  status: item.visible === false ? 'draft' : 'published',
+  validationState: 'valid',
+  access: createMainserverItemAccess(item.contentType, permissions),
+} as const);
+
 export const mapNewsItem = (
   item: MainserverNewsItem,
   instanceId: string,
   permissions: readonly PermissionView[]
 ): IamContentListItem => ({
-  id: item.id,
-  instanceId,
-  contentType: item.contentType,
+  ...mapCategorizedItem(item, instanceId, permissions, item.author),
   title: resolveNewsTitle(item),
-  createdAt: item.createdAt,
-  createdBy: item.author,
-  updatedAt: item.updatedAt,
-  updatedBy: item.author,
-  authorDisplayMode: 'organization',
-  author: item.author,
-  ...mapDataProviderProjection(item.dataProvider),
   payload: mapNewsProjectionPayload(item),
-  status: item.visible === false ? 'draft' : 'published',
-  validationState: 'valid',
   historyRef: `mainserver:news:${item.id}`,
   publishedAt: item.publishedAt,
-  access: createMainserverItemAccess(item.contentType, permissions),
 });
 
 export const mapEventItem = (
@@ -206,17 +219,8 @@ export const mapEventItem = (
   instanceId: string,
   permissions: readonly PermissionView[]
 ): IamContentListItem => ({
-  id: item.id,
-  instanceId,
-  contentType: item.contentType,
+  ...mapCategorizedItem(item, instanceId, permissions, 'mainserver'),
   title: normalizeTitle(item.title, item.id),
-  createdAt: item.createdAt,
-  createdBy: 'mainserver',
-  updatedAt: item.updatedAt,
-  updatedBy: 'mainserver',
-  authorDisplayMode: 'organization',
-  author: 'mainserver',
-  ...mapDataProviderProjection(item.dataProvider),
   payload: toContentJsonValue({
     description: item.description,
     categoryName: item.categoryName,
@@ -231,10 +235,7 @@ export const mapEventItem = (
     tags: item.tags,
     pointOfInterestId: item.pointOfInterestId,
   }),
-  status: item.visible === false ? 'draft' : 'published',
-  validationState: 'valid',
   historyRef: `mainserver:events:${item.id}`,
-  access: createMainserverItemAccess(item.contentType, permissions),
 });
 
 export const mapPoiItem = (
@@ -242,17 +243,8 @@ export const mapPoiItem = (
   instanceId: string,
   permissions: readonly PermissionView[]
 ): IamContentListItem => ({
-  id: item.id,
-  instanceId,
-  contentType: item.contentType,
+  ...mapCategorizedItem(item, instanceId, permissions, 'mainserver'),
   title: normalizeTitle(item.name, item.id),
-  createdAt: item.createdAt,
-  createdBy: 'mainserver',
-  updatedAt: item.updatedAt,
-  updatedBy: 'mainserver',
-  authorDisplayMode: 'organization',
-  author: 'mainserver',
-  ...mapDataProviderProjection(item.dataProvider),
   payload: toContentJsonValue({
     description: item.description,
     mobileDescription: item.mobileDescription,
@@ -269,22 +261,24 @@ export const mapPoiItem = (
     webUrls: item.webUrls,
     tags: item.tags,
   }),
-  status: item.visible === false ? 'draft' : 'published',
-  validationState: 'valid',
   historyRef: `mainserver:poi:${item.id}`,
-  access: createMainserverItemAccess(item.contentType, permissions),
 });
 
-export const mapTourItem = (item: Readonly<{
-  id: string;
-  name?: string | null;
-  createdAt?: string | null;
-  updatedAt?: string | null;
-  visible?: boolean | null;
-  active?: boolean | null;
-  categories: readonly Readonly<{ id: string; name?: string | null }>[];
-  dataProvider?: Readonly<{ id: string; name?: string | null }> | null;
-}>, instanceId: string): IamContentListItem => ({
+export const mapTourItem = (
+  item: Readonly<{
+    addresses?: unknown;
+    location?: unknown;
+    id: string;
+    name?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+    visible?: boolean | null;
+    active?: boolean | null;
+    categories: readonly Readonly<{ id: string; name?: string | null }>[];
+    dataProvider?: Readonly<{ id: string; name?: string | null }> | null;
+  }>,
+  instanceId: string
+): IamContentListItem => ({
   id: item.id,
   instanceId,
   contentType: 'tours.tour',
@@ -295,11 +289,17 @@ export const mapTourItem = (item: Readonly<{
   updatedBy: 'mainserver',
   authorDisplayMode: 'organization',
   author: 'mainserver',
-  ...mapDataProviderProjection(item.dataProvider ? { id: item.dataProvider.id, name: item.dataProvider.name ?? undefined } : undefined),
+  ...mapDataProviderProjection(
+    item.dataProvider
+      ? { id: item.dataProvider.id, name: item.dataProvider.name ?? undefined }
+      : undefined
+  ),
   payload: toContentJsonValue({
     active: item.active,
+    addresses: item.addresses,
+    location: item.location,
     mainserverCategoryIds: item.categories.map(({ id }) => id),
-    categoryNames: item.categories.flatMap(({ name }) => typeof name === 'string' ? [name] : []),
+    categoryNames: item.categories.flatMap(({ name }) => (typeof name === 'string' ? [name] : [])),
   }),
   status: item.visible === true ? 'published' : 'draft',
   validationState: 'valid',
@@ -312,19 +312,11 @@ export const mapGenericItem = (
   instanceId: string,
   permissions: readonly PermissionView[]
 ): IamContentListItem => ({
-  id: item.id,
-  instanceId,
-  contentType: item.contentType,
+  ...mapCategorizedItem(item, instanceId, permissions, item.author ?? 'mainserver'),
   title: normalizeTitle(item.title, item.id),
-  createdAt: item.createdAt,
-  createdBy: item.author ?? 'mainserver',
-  updatedAt: item.updatedAt,
-  updatedBy: item.author ?? 'mainserver',
-  authorDisplayMode: 'organization',
-  author: item.author ?? 'mainserver',
-  ...mapDataProviderProjection(item.dataProvider),
   payload: toContentJsonValue({
     genericType: item.genericType,
+    mapPosition: item.mapPosition,
     ...(item.jobList ? { jobList: item.jobList } : {}),
     ...(item.constructionSiteList ? { constructionSiteList: item.constructionSiteList } : {}),
     ...(item.pointOfInterestId ? { pointOfInterestId: item.pointOfInterestId } : {}),
@@ -343,11 +335,8 @@ export const mapGenericItem = (
     accessibilityInformations: item.accessibilityInformations,
     priceInformations: item.priceInformations,
   }),
-  status: item.visible === false ? 'draft' : 'published',
-  validationState: 'valid',
   historyRef: `mainserver:generic-items:${item.id}`,
   ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
-  access: createMainserverItemAccess(item.contentType, permissions),
 });
 
 const mapSurveyStatus = (status: MainserverSurveyItem['status']): IamContentListItem['status'] => {

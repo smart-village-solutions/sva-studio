@@ -1,3 +1,4 @@
+import { projectionPosition } from './mappers-shared-schemas.js';
 import type {
   SvaMainserverConnectionInput,
   SvaMainserverInstanceConfig,
@@ -127,6 +128,7 @@ const mapItem = (
     ...(typeof source.visible === 'boolean' ? { visible: source.visible } : {}),
     ...(typeof source.active === 'boolean' ? { active: source.active } : {}),
     ...(stringValue(source.status) ? { status: stringValue(source.status) } : {}),
+    ...projectionPosition(source),
     ...mapCategoryIds(source),
     ...mapPayloadFields(source, contentType),
     ...(jobList ? { jobList } : {}),
@@ -200,7 +202,9 @@ export const createProjectionListOperations = (executeGraphqlWithConfig: Graphql
   ): Promise<SvaMainserverProjectionListResult> => {
     const { source } = svaMainserverProjectionContentTypes[contentType];
     const definition = listDefinitions[source];
-    const query = normalizeVisibleListQuery(input);
+    const { pageSize } = normalizeVisibleListQuery(input);
+    // Background projection continues past the interactive list offset limit.
+    const query = { page: Math.max(1, Math.trunc(input.page)), pageSize };
     if (source === 'generic-items') {
       const page = await loadFilteredGenericItemProjectionPage({
         executeGraphqlWithConfig,

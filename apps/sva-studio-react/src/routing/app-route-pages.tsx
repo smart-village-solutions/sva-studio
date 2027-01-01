@@ -178,7 +178,11 @@ export const ContentListRoutePage = () => {
         <Button asChild variant="secondary">
           <Link
             to="/admin/content"
-            search={(current: Record<string, unknown>) => ({ ...current, view: 'map' })}
+            search={(current: Record<string, unknown>) => ({
+              ...current,
+              type: contentType,
+              view: 'map',
+            })}
           >
             {t('content.map.map')}
           </Link>

@@ -32,11 +32,17 @@ Chromium Headless Shell auf macOS arm64, 1280 × 800, lokal ausgelieferte React-
 | 5.000 | 1.434 ms | 602 ms | 2.810 Bytes | 5,24 ms |
 | 25.000 | 1.384 ms | 640 ms | 3.170 Bytes | 4,92 ms |
 
-Die Werte gelten für den isolierten Test mit simulierten Host-Abhängigkeiten. Sie schließen reale Datenbankzugriffe, Anmeldung, Fachfilterkosten und das Laden produktiver Mapstick-Kacheln aus. Ein SQL-Ausführungsplan und die Ende-zu-Ende-Ladezeit einer realen Instanz stehen aus.
+Die Werte gelten für den isolierten Test mit simulierten Host-Abhängigkeiten. Sie schließen reale Datenbankzugriffe, Anmeldung, Fachfilterkosten und das Laden produktiver Mapstick-Kacheln aus. Die Ende-zu-Ende-Ladezeit einer realen Instanz steht aus.
+
+### Nachprüfung nach dem Review
+
+- [x] Reguläre paginierte Projektion mit 5.001 Einträgen bis zur Karte, über 10.000 generische Quellzeilen, Abbruch bei Seitenwiederholung sowie Positionsübernahme prüfen.
+- [x] Fortlaufende Anzeige bei gleichen Zwischenständen, wachsende Ausdehnung und exakte Auswahl zusammengefasster Zellen prüfen.
+- [x] PostgreSQL 17 lokal über Unix-Socket mit 25.000 synthetischen POI-Zeilen, Koordinaten und je 600 zusätzlichen Zeichen prüfen. EXPLAIN ANALYZE mit Instanz- und Typfilter ergab in zwei Läufen 49–51 ms für die Übersicht und 34–36 ms für einen Ausschnitt mit 99 Treffern. Der Scan verwarf vor der Übertragung 24.901 Zeilen. Die Gruppierung konkurrierender Quell-IDs benötigt weiterhin einen Scan. Die reduzierte Testdatenbank enthielt keine Rechte- oder Bindungsdaten.
 
 ### Prüfstand
 
 - 31 Server-Tests, 149 UI- und Routentests sowie 26 Tests des Routing-Pakets bestanden. Der Projektionstest prüft unter anderem die Organisationsgrenze für Übersicht und Detailseite mit einer simulierten Datenbank.
 - App-Typprüfung, Server-Runtime, OpenAPI, Dateiplatzierung und strikte OpenSpec-Prüfung bestanden.
 - ESLint meldet für den bestehenden statischen Mainserver-Import in `app-route-pages.tsx` eine Nx-Grenzverletzung. Gegen den unveränderten Stand reproduziert.
-- Für die offenen Teilprüfungen fehlen insbesondere eine angemeldete Instanz mit mehreren Berechtigungsständen, ein realer Stilwechsel, Datenbankmessungen sowie die vollständige Abnahme bei schnellen Kontext- und Filterwechseln.
+- Für die offenen Teilprüfungen fehlen insbesondere eine angemeldete Instanz mit mehreren Berechtigungsständen, ein realer Stilwechsel, Messungen mit realen Datenmengen und Berechtigungen sowie die vollständige Abnahme bei schnellen Kontext- und Filterwechseln.

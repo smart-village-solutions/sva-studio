@@ -37,10 +37,9 @@ import {
   type RouteSearchState,
 } from './-content-list-route-state';
 import { useContentListDeletion } from './-content-list-deletion';
-import { ContentListFilters, ContentListTable } from './-content-list-table';
+import { ContentViews, ContentListTable } from './-content-list-table';
 import { MainserverAuthoringDiagnosticsPanel } from './-mainserver-authoring-diagnostics';
 
-const ContentMap = React.lazy(() => import('./-content-map'));
 const EMPTY_PERMISSION_ACTIONS: readonly string[] = [];
 
 export type ContentListPageProps = Readonly<{
@@ -327,43 +326,13 @@ export const ContentListPage = ({
 
       {!contentsApi.error && <ContentProjectionStatus metadata={contentsApi.metadata} />}
 
-      <div role="group" aria-label={t('content.map.view')} className="flex gap-1">
-        <Button
-          variant={routeState.view ? 'secondary' : 'primary'}
-          aria-pressed={!routeState.view}
-          onClick={() => navigateSearch({ view: undefined })}
-        >
-          {t('content.map.table')}
-        </Button>
-        <Button
-          variant={routeState.view ? 'primary' : 'secondary'}
-          aria-pressed={Boolean(routeState.view)}
-          onClick={() => navigateSearch({ view: 'map' })}
-        >
-          {t('content.map.map')}
-        </Button>
-      </div>
-      {routeState.view ? (
-        <>
-          <div className="flex flex-wrap items-end gap-3">
-            <ContentListFilters
-              routeState={routeState}
-              readableContentTypes={readableContentTypes}
-              navigateSearch={navigateSearch}
-            />
-          </div>
-          {contentListEnabled && (
-            <React.Suspense fallback={<p role="status">{t('content.map.loading')}</p>}>
-              <ContentMap
-                key={JSON.stringify(contentListQuery)}
-                query={contentListQuery}
-                types={readableContentTypes}
-                routeState={routeState}
-              />
-            </React.Suspense>
-          )}
-        </>
-      ) : (
+      <ContentViews
+        routeState={routeState}
+        readableContentTypes={readableContentTypes}
+        navigateSearch={navigateSearch}
+        contentListEnabled={contentListEnabled}
+        contentListQuery={contentListQuery}
+      >
         <ContentListTable
           query={contentListQuery}
           contentsApi={contentsApi}
@@ -387,7 +356,7 @@ export const ContentListPage = ({
             setPendingRowDeletion(item);
           }}
         />
-      )}
+      </ContentViews>
 
       <MainserverAuthoringDiagnosticsPanel
         enabled={effectivePermissionActions.includes('iam.monitoring.read')}

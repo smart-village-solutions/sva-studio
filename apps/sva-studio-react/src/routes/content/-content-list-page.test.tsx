@@ -443,6 +443,16 @@ describe('ContentListPage', () => {
     expect(useContentsMock.mock.calls[0]?.[0]).toBe(useContentsMock.mock.calls[1]?.[0]);
   };
 
+  it('shows the active search and clears it without losing the category', () => {
+    searchState = { q: 'Park', categoryId: '21', page: 2, pageSize: 25 };
+    useContentsMock.mockReturnValue(createContentsApiResult());
+    render(<ContentListPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Park/ }));
+    const next = navigateMock.mock.calls.at(-1)?.[0].search(searchState);
+    expect(next).toMatchObject({ page: 1, categoryId: '21' });
+    expect(next.q).toBeUndefined();
+  });
+
   it('keeps filters and the table page when switching views', () => {
     const initial = {
       type: 'poi.point-of-interest',

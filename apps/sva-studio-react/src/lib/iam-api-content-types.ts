@@ -126,8 +126,9 @@ export type ContentCredentialRecovery = Readonly<{
 }>;
 
 export type ContentBounds = [west: number, south: number, east: number, north: number];
-export type ContentMapQuery = { bounds?: ContentBounds; details?: number };
+export type ContentMapQuery = { bounds?: ContentBounds; details?: number; cells?: number[] };
 export type ContentGroup = {
+  cell: number;
   bounds: ContentBounds;
   count: number;
   type: string | null;

@@ -2,6 +2,13 @@ import { contentDEErrors } from './content.errors.partial.resources.js';
 import { contentDESync } from './content.sync.partial.resources.js';
 export const contentDEResources = {
   map: {
+    progress: 'Bisher {{total}} Treffer geladen, davon {{shown}} mit Position',
+    clear: '{{label}} entfernen ({{value}})',
+    q: 'Suche',
+    jobFilters: 'Stellenfilter',
+    constructionSiteFilters: 'Baustellenfilter',
+    staticPageVersion: 'Version',
+
     view: 'Ansicht',
     table: 'Tabelle',
     map: 'Karte',

@@ -75,3 +75,10 @@ Die Karte MUST die erste Übersicht mit einer begrenzten Anzahl serverseitig zus
 - **DANN** erfolgt keine erneute Inhaltsabfrage
 - **UND** bei höherem Detailbedarf wird nur der benötigte Bereich nachgeladen
 - **UND** globale Filterzahlen bleiben vom Ausschnitt unabhängig und veraltete Antworten ersetzen keine neueren Ergebnisse
+
+#### Scenario: Fortlaufender Standortabgleich
+
+- **WENN** eine regulär paginierte Standortquelle mehr als 5.000 Treffer liefert
+- **DANN** läuft der Abgleich bei Seitenfortschritt bis zum bestätigten Ende weiter
+- **UND** die Karte zeigt bis zum Abschluss den unbestimmten Ladefortschritt und die bekannten Treffer mit und ohne Position auch über identische Zwischenstände hinweg
+- **UND** bei überlappenden Symbolen enthält die Detailauswahl nur die beteiligten Zellen

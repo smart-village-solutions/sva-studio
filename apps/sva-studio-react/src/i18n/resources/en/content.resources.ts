@@ -3,6 +3,13 @@ import { contentENErrors } from './content.errors.partial.resources.js';
 import { contentENSync } from './content.sync.partial.resources.js';
 export const contentENResources = {
   map: {
+    progress: 'Loaded {{total}} results so far, {{shown}} with a location',
+    clear: 'Clear {{label}} ({{value}})',
+    q: 'Search',
+    jobFilters: 'Job filters',
+    constructionSiteFilters: 'Construction site filters',
+    staticPageVersion: 'Version',
+
     view: 'View',
     table: 'Table',
     map: 'Map',

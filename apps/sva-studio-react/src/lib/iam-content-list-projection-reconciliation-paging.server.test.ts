@@ -544,6 +544,7 @@ describe('content projection reconciliation paging', () => {
             id: 'poi-slim-1',
             contentType: 'poi.point-of-interest',
             title: 'Ort',
+            mapPosition: { latitude: 52, longitude: 13 },
             visible,
             active,
             createdAt: '2026-06-20T10:00:00.000Z',
@@ -555,7 +556,11 @@ describe('content projection reconciliation paging', () => {
       });
       await refreshProjectedContents(ctx, { visibleTypes: ['poi.point-of-interest'], force: true });
       expect(fixture.projectionRows).toEqual([
-        expect.objectContaining({ source_entity_id: 'poi-slim-1', status }),
+        expect.objectContaining({
+          source_entity_id: 'poi-slim-1',
+          status,
+          payload_json: { mapPosition: { latitude: 52, longitude: 13 } },
+        }),
       ]);
     }
   );
@@ -890,35 +895,51 @@ describe('content projection reconciliation paging', () => {
     );
   });
 
-  it('stops slim projection pagination at the local scan cap', async () => {
+  it('continues slim projection beyond page 50 and maps the last point', async () => {
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
     state.listSvaMainserverProjection.mockImplementation(
       async ({ page, pageSize }: { page: number; pageSize: number }) => ({
-        data: [
-          {
-            id: `news-slim-${page}`,
-            contentType: 'news.article',
-            title: `Kompakt ${page}`,
-            createdAt: '2026-06-20T10:00:00.000Z',
-            updatedAt: '2026-06-21T10:00:00.000Z',
-          },
-        ],
+        data: Array.from({ length: page === 51 ? 1 : pageSize }, (_, i) => ({
+          id: 'n' + page + '-' + i,
+          contentType: 'news.article',
+          title: 'Title',
+          mapPosition: { latitude: page, longitude: 13 },
+          createdAt: '2026-06-20T10:00:00.000Z',
+          updatedAt: '2026-06-21T10:00:00.000Z',
+        })),
         skippedInvalidCount: 0,
-        pagination: { page: Math.min(page, 50), pageSize, hasNextPage: true },
+        pagination: { page, pageSize, hasNextPage: page < 51 },
       })
     );
-
     await refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
-
-    expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(50);
-    expect(state.listSvaMainserverProjection).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 50, pageSize: 100 })
+    expect(fixture.projectionRows).toHaveLength(5001);
+    const result = await listProjectedContents(
+      ctx,
+      { page: 1, pageSize: 25, sortDirection: 'desc', visibleTypes: ['news.article'] },
+      undefined,
+      {}
     );
+    expect(await result.json()).toMatchObject({ matching: 5001, extent: [13, 1, 13, 51] });
+  });
+  it('stops repeated slim pages without declaring a complete snapshot', async () => {
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    state.listSvaMainserverProjection.mockImplementation(async ({ page }: { page: number }) => ({
+      data: [
+        {
+          id: 'repeat',
+          contentType: 'news.article',
+          title: 'Title',
+          createdAt: '2026-06-20T10:00:00.000Z',
+          updatedAt: '2026-06-21T10:00:00.000Z',
+        },
+      ],
+      skippedInvalidCount: 0,
+      pagination: { page, pageSize: 100, hasNextPage: true },
+    }));
+    await refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
+    expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(2);
     expect([...fixture.syncStates.values()]).toContainEqual(
-      expect.objectContaining({
-        is_total_final: false,
-        last_error_code: 'projection_limit_reached',
-      })
+      expect.objectContaining({ is_total_final: false })
     );
   });
 

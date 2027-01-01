@@ -9,7 +9,22 @@ import {
 import { useStudioSaveFeedback, useStudioEditorLeaveGuard } from '@sva/studio-ui-react';
 import { draft, saveStation, type Station } from './station.js';
 import { bind, changeStation, useAssignment, type Change } from './network.js';
-export const fields = ['name', 'network', 'latitude', 'longitude', 'description'] as const;
+export const fields = [
+  'name',
+  'network',
+  'latitude',
+  'longitude',
+  'description',
+  'usage',
+  'vegetation',
+  'guidance',
+  'photo',
+  'photoAlt',
+  'sensor',
+  'installation',
+  'maintenance',
+  'operation',
+] as const;
 export type EditorProps = {
   initial?: Station;
   initialTab?: string;

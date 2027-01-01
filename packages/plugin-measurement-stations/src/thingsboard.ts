@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { device, type Device } from './measurements.js';
+import { readPublicSite, device, type Device } from './measurements.js';
 
 export type ReadSource = (path: string) => Promise<unknown>;
 const entity = z.object({
@@ -27,6 +27,12 @@ const depths = [10, 30, 60, 80];
 const channels = [...depths.map((depth) => 'Bodenfeuchte_' + depth + 'cm'), 'Lufttemperatur'];
 const keys = [
   'Anzeigename',
+  'Beschreibung',
+  'Nutzungsart',
+  'Vegetation',
+  'Messhinweis',
+  'Standortbild',
+  'Bildtext',
   'latitude',
   'longitude',
   'map',
@@ -65,9 +71,18 @@ async function readMeasurements(read: ReadSource, row: z.infer<typeof entity>): 
   });
   const latitude = number(a.latitude),
     longitude = number(a.longitude);
+  const editorial = readPublicSite(
+    {
+      ...a,
+      latitude: a.latitude == null ? '' : latitude,
+      longitude: a.longitude == null ? '' : longitude,
+    },
+    'device'
+  );
   return device.parse({
+    editorial,
     id: row.id.id,
-    label: text(a.Anzeigename) || row.label || row.name,
+    label: editorial?.Anzeigename || text(a.Anzeigename) || row.label || row.name,
     values,
     visible: typeof a.map === 'boolean' ? a.map : null,
     ...(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : {}),

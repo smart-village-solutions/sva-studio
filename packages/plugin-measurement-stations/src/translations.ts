@@ -1,4 +1,6 @@
+import { deEditorial, enEditorial } from './editorial-translations.js';
 const de = {
+  ...deEditorial,
   devices: 'Geräte abrufen',
   choose: 'Gerät auswählen',
   assign: 'Gerät zuordnen',
@@ -24,8 +26,8 @@ const de = {
   checkFailed: 'Änderung nicht bestätigt. Bitte Messstand aktualisieren und prüfen.',
   lastOn: 'Zuletzt im Kartenexport sichtbar',
   lastOff: 'Zuletzt im Kartenexport ausgeblendet',
-  active: 'Kartenattribut aktiv',
-  inactive: 'Kartenattribut inaktiv',
+  mapActive: 'Kartenattribut aktiv',
+  mapInactive: 'Kartenattribut inaktiv',
   uncertain: 'Kartenattribut unbekannt',
   conflict:
     'Zuordnung prüfen. Ein direkter Wechsel ist bis zur Klärung der bisherigen Kartenfreigabe gesperrt.',
@@ -107,11 +109,12 @@ const de = {
     delete: 'Messstellen löschen',
     configure: 'Messnetz konfigurieren',
     assign: 'Gerät zuordnen',
-    publish: 'Bodenart und Kartenfreigabe ändern',
+    publish: 'Standortdaten übertragen, Bodenart und Kartenfreigabe ändern',
     map: 'Wasserkarte öffnen',
   },
 };
 const en: typeof de = {
+  ...enEditorial,
   devices: 'Load devices',
   choose: 'Select device',
   assign: 'Assign device',
@@ -137,8 +140,8 @@ const en: typeof de = {
   checkFailed: 'Change unconfirmed. Refresh and check the readings.',
   lastOn: 'Last confirmed as visible',
   lastOff: 'Last confirmed as hidden',
-  active: 'Map attribute enabled',
-  inactive: 'Map attribute disabled',
+  mapActive: 'Map attribute enabled',
+  mapInactive: 'Map attribute disabled',
   uncertain: 'Map attribute unknown',
   conflict: 'Check assignment. Replacement is locked until the previous publication is clarified.',
   import: 'Use device details',
@@ -210,7 +213,7 @@ const en: typeof de = {
     delete: 'Delete stations',
     configure: 'Configure network',
     assign: 'Assign device',
-    publish: 'Manage soil type and map visibility',
+    publish: 'Transfer site details and manage soil type and map visibility',
     map: 'Open water map',
   },
 };

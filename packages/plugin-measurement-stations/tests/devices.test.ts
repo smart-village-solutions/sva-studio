@@ -1,4 +1,5 @@
 import { it, expect, vi } from 'vitest';
+import { toPublicSite } from '../src/measurements.js';
 import { candidates, readDevice } from '../src/thingsboard.js';
 import { createPluginServerHandlers, type MeasurementHost } from '../src/server.js';
 const tenant = crypto.randomUUID();
@@ -24,6 +25,7 @@ it('keeps zero degrees, ignores missing channels and does not coerce map strings
   expect(device).toEqual({
     id,
     label: 'Station',
+    editorial: expect.objectContaining({ Anzeigename: '', latitude: '', longitude: '' }),
     visible: null,
     values: [{ channel: 'Lufttemperatur', value: 0, timestamp: 42, unit: '°C' }],
   });
@@ -271,4 +273,50 @@ it('checks soil readback and cancels only explicitly rejected operations', async
   expect(host.assign).toHaveBeenCalledOnce();
   delete host.prepare;
   expect((await run('change', input)).status).toBe(403);
+});
+
+it('publishes the saved public fields only after device and visible export agree', async () => {
+  const { run, host, source } = pilot();
+  const target = toPublicSite('Park', {
+    network: 'Pilot',
+    description: '',
+    latitude: 52,
+    longitude: 12,
+    maintenance: 'internal',
+  });
+  expect(JSON.stringify(target)).not.toContain('internal');
+  const change = {
+    field: 'editorial' as const,
+    target,
+    expected: { ...target, longitude: '' as const, Anzeigename: '' },
+  };
+  const send = () => run('change', { id, revision: 'r1', change });
+  host.prepare = async () => ({ ...change, operation: 'op', deviceId: id, tenant });
+  source.change.mockResolvedValue({
+    operation: 'op',
+    value: target,
+    visible: true,
+    timestamp: 200,
+    count: 3,
+  });
+  expect((await send()).status).toBe(503);
+  expect(host.assign).not.toHaveBeenCalled();
+  host.mapState = async () => ({
+    url: source.origin,
+    editorial: target,
+    visible: true,
+    timestamp: 200,
+    count: 3,
+  });
+  expect((await send()).status).toBe(200);
+  expect(host.assign).toHaveBeenCalledOnce();
+  expect(
+    (
+      await run('change', {
+        id,
+        revision: 'r1',
+        change: { ...change, target: { ...target, maintenance: 'private' } },
+      })
+    ).status
+  ).toBe(400);
 });

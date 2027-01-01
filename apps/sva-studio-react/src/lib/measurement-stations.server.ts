@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { gunzipSync } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
 import { pluginServerHost } from '@sva/auth-runtime/plugin-server-host';
+import { isDeepStrictEqual } from 'node:util';
+import {toPublicSite,readPublicSite} from '@sva/plugin-measurement-stations/server';
 import type { Binding, Command, MeasurementHost, Scope } from '@sva/plugin-measurement-stations/server';
 import { parseSecretConfig } from './instance-interface-record-mapping.server.js';
 import {
@@ -71,7 +73,7 @@ export const measurementHost: MeasurementHost = {
           deviceCount: z.number().int().nonnegative(),
           deviceCacheTimestamp: z.number().positive(),
           devices: z.array(
-            z.object({ id: z.string().uuid(), attributes: z.object({ map: z.literal(true) }) })
+            z.object({ id: z.string().uuid(), attributes: z.looseObject({ map: z.literal(true) }) })
           ),
         })
         .parse(data);
@@ -80,9 +82,11 @@ export const measurementHost: MeasurementHost = {
         new Set(cache.devices.map((item) => item.id)).size !== cache.deviceCount
       )
         return { url };
+      const found = cache.devices.find(item=>item.id===deviceId);
       return {
         url,
-        ...(deviceId ? { visible: cache.devices.some((item) => item.id === deviceId) } : {}),
+        ...(deviceId ? { visible: Boolean(found) } : {}),
+        ...(found ? {editorial:readPublicSite(found.attributes)}:{}),
         count: cache.deviceCount,
         timestamp: cache.deviceCacheTimestamp,
       };
@@ -210,27 +214,18 @@ export const measurementHost: MeasurementHost = {
         },
       });
     }),
-  snapshot: (scope, id) =>
-    withInstanceDb(
-      scope.instance,
-      async (db) =>
-        (
-          await db.query(
+  snapshot: (scope, id) => withInstanceDb(scope.instance, async (db) => {
+    const origin = mapOrigin(scope.instance) ?? '';
+    const result = await db.query(
             `SELECT a.snapshot,a.last_export AS "lastExport",a.pending_change IS NOT NULL AS pending, n.origin=$5 AS writable,a.observed_at AS "observedAt",n.stale_hours AS "staleHours"
  FROM iam.measurement_assignments a JOIN iam.measurement_networks n USING(instance_id)
  JOIN iam.contents c ON c.instance_id=a.instance_id AND c.id=a.content_id
  WHERE a.instance_id=$1 AND n.organization_id=$2 AND c.owner_organization_id=$2 AND c.content_type='measurement-stations.station'
  AND EXISTS (${member}) AND a.content_id=$4 AND a.valid_until IS NULL`,
-            [
-              ...params(scope),
-              id,
-              isDemoWriter(scope.instance, mapOrigin(scope.instance) ?? '')
-                ? mapOrigin(scope.instance)
-                : '',
-            ]
-          )
-        ).rows[0] ?? null
-    ),
+      [...params(scope), id, isDemoWriter(scope.instance, origin) ? origin : '']
+    );
+    return result.rows[0] ?? null;
+  }),
   prepare: (scope, b, id, revision, change) =>
     withInstanceDb(scope.instance, async (db) => {
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', [
@@ -240,10 +235,11 @@ export const measurementHost: MeasurementHost = {
       const row = (
         await db.query<{
           device_id: string;
+          title:string;payload_json:unknown;
           pending_change: Command | null;
           snapshot: Parameters<MeasurementHost['assign']>[4];
         }>(
-          `SELECT a.device_id,a.pending_change,a.snapshot FROM iam.measurement_assignments a
+          `SELECT a.device_id,a.pending_change,a.snapshot,c.title,c.payload_json FROM iam.measurement_assignments a
      JOIN iam.measurement_networks n USING(instance_id) JOIN iam.contents c ON c.instance_id=a.instance_id AND c.id=a.content_id
      JOIN iam.instance_external_interfaces i ON i.instance_id=n.instance_id AND i.id=n.interface_id
      WHERE a.instance_id=$1 AND n.organization_id=$2 AND c.owner_organization_id=$2 AND EXISTS (${member})
@@ -255,13 +251,14 @@ export const measurementHost: MeasurementHost = {
       ).rows[0];
       if (!row) return conflict();
       if (!change) return row.pending_change ?? conflict();
+      if(change.field==='editorial' && !isDeepStrictEqual(change.target,toPublicSite(row.title,row.payload_json)))return conflict();
       const before =
-        change.field === 'map'
+        change.field === 'editorial' ? row.snapshot.editorial : change.field === 'map'
           ? row.snapshot.visible
           : row.snapshot.values.find((v) => 'Bodenart_' + v.depth + 'cm' === change.field)?.soil;
       if (
         row.pending_change ||
-        before !== change.expected ||
+        !isDeepStrictEqual(before,change.expected) ||
         row.snapshot.visible === null ||
         row.device_id !== row.snapshot.id
       )

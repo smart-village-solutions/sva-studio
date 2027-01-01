@@ -8,7 +8,9 @@ import {
   StudioDetailCard,
   StudioContentHistory,
 } from '@sva/studio-ui-react';
-import { fields, type EditorState } from './editor-state.js';
+import { StationLocation } from './location.js';
+import { extraPanel, publicPreview } from './editorial.js';
+import { type EditorState } from './editor-state.js';
 import { bind } from './network.js';
 import { ChooseDevice, Profile, Values } from './sensors.js';
 import { contentType } from './descriptor.js';
@@ -28,8 +30,9 @@ function generalPanel({
   pt,
   current,
 }: EditorState) {
+  const disabled = !writable || busy || Boolean(open);
   return (
-    <fieldset disabled={!writable || busy || open} className="space-y-4">
+    <fieldset disabled={disabled} className="space-y-4">
       {!record && assignable && !dirty && (
         <ChooseDevice
           importing
@@ -52,13 +55,15 @@ function generalPanel({
           {pending.label} · {pending.id} · {pt('after')}
         </p>
       )}
-      {fields.map((f) => {
+      {(['name', 'network', 'latitude', 'longitude', 'description'] as const).map((f) => {
         const props = {
           id: 'station-' + f,
           value: form[f],
           required: f !== 'description',
           readOnly: f === 'network' && Boolean(current || pending),
-          maxLength: f === 'description' ? 2000 : f === 'name' ? 255 : 128,
+          maxLength: { description: 2000, name: 255, network: 128, latitude: 128, longitude: 128 }[
+            f
+          ],
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             setForm({ ...form, [f]: e.target.value });
             guard.markChanged();
@@ -71,6 +76,16 @@ function generalPanel({
           </StudioField>
         );
       })}
+      <StationLocation
+        latitude={form.latitude}
+        longitude={form.longitude}
+        disabled={disabled}
+        onChange={(point) => {
+          setForm((old) => ({ ...old, ...point }));
+          guard.markChanged();
+          feedback.markDirty();
+        }}
+      />
     </fieldset>
   );
 }
@@ -128,21 +143,16 @@ function sensorPanel({
     pt('unassigned')
   );
 }
-function publicationPanel({
-  current,
-  pt,
-  state,
-  canPublish,
-  open,
-  busy,
-  dirty,
-  apply,
-}: EditorState) {
+function publicationPanel(editor: EditorState) {
+  const { current, pt, state, canPublish, open, busy, dirty, apply } = editor;
   return (
-    <div>
+    <div className="space-y-4">
+      {publicPreview(editor)}
       {current && (
         <p>
-          {pt(current.visible === null ? 'uncertain' : current.visible ? 'active' : 'inactive')}
+          {pt(
+            current.visible === null ? 'uncertain' : current.visible ? 'mapActive' : 'mapInactive'
+          )}
         </p>
       )}
       {state.data?.lastExport ? (
@@ -177,6 +187,8 @@ export function editorTabs(editor: EditorState) {
   const { record, pt, current, canPublish, apply, open, busy, dirty, state } = editor;
   const panels: Record<string, React.ReactNode> = {
     general: generalPanel(editor),
+    editorial: extraPanel(editor, 'editorial'),
+    operations: extraPanel(editor, 'operations'),
     sensors: sensorPanel(editor),
     profile: current ? (
       <Profile

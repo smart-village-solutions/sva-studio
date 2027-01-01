@@ -1,6 +1,64 @@
 import { z } from 'zod';
 
-export const measurement = z.strictObject({
+export const site = z
+  .strictObject({
+    network: z.string().trim().min(1).max(128),
+    description: z.string().trim().max(2000),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    usage: z.enum(['', 'RA', 'G', 'A', 'AG', 'B', 'VB', 'GB', 'SST', 'FP']).optional(),
+    vegetation: z.string().trim().max(250).optional(),
+    guidance: z.string().trim().max(600).optional(),
+    photo: z.enum(['', 'park', 'orchard', 'garden', 'field']).optional(),
+    photoAlt: z.string().trim().max(180).optional(),
+    sensor: z.string().trim().max(250).optional(),
+    installation: z.string().trim().max(500).optional(),
+    maintenance: z.string().trim().max(1000).optional(),
+    operation: z.enum(['', 'active', 'service', 'inactive']).optional(),
+  })
+  .refine((value) => Boolean(value.photo) === Boolean(value.photoAlt));
+
+export const publicSite = z.strictObject({
+  Anzeigename: z.string().trim().min(1).max(255),
+  latitude: site.shape.latitude,
+  longitude: site.shape.longitude,
+  Beschreibung: site.shape.description,
+  Nutzungsart: z.string().max(32),
+  Vegetation: z.string().max(250),
+  Messhinweis: z.string().max(600),
+  Standortbild: site.shape.photo.unwrap(),
+  Bildtext: z.string().max(180),
+});
+export const baseline = publicSite.extend({
+  Anzeigename: publicSite.shape.Anzeigename.or(z.literal('')),
+  latitude: site.shape.latitude.or(z.literal('')),
+  longitude: site.shape.longitude.or(z.literal('')),
+});
+export type PublicSite = z.infer<typeof publicSite>;
+export function toPublicSite(title: string, payload: unknown): PublicSite {
+  const s = site.parse(payload);
+  return publicSite.parse({
+    Anzeigename: title,
+    latitude: s.latitude,
+    longitude: s.longitude,
+    Beschreibung: s.description,
+    Nutzungsart: s.usage ?? '',
+    Vegetation: s.vegetation ?? '',
+    Messhinweis: s.guidance ?? '',
+    Standortbild: s.photo ?? '',
+    Bildtext: s.photoAlt ?? '',
+  });
+}
+export function readPublicSite(a: Record<string, unknown>, source: 'device' | 'export' = 'export') {
+  const result =
+    source === 'device'
+      ? baseline.safeParse(
+          Object.fromEntries(Object.keys(publicSite.shape).map((k) => [k, a[k] ?? '']))
+        )
+      : publicSite.strip().safeParse(a);
+  return result.success ? result.data : undefined;
+}
+const measurement = z.strictObject({
   channel: z.string(),
   timestamp: z.number().int().positive(),
   value: z.number().finite(),
@@ -14,6 +72,7 @@ export const device = z.strictObject({
   label: z.string().max(255),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
+  editorial: baseline.optional(),
   visible: z.boolean().nullable(),
   values: z.array(measurement),
 });

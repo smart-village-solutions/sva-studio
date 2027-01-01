@@ -151,7 +151,10 @@ export async function bind(record: Station, id: string) {
     await api('assignment', { id: record.id, revision: record.currentRevisionRef, deviceId: id })
   );
 }
-export type Change = { field: string; expected: string | boolean; target: string | boolean };
+import type { PublicSite, Device as ObservedDevice } from './measurements.js';
+export type Change =
+  | { field: 'editorial'; expected: NonNullable<ObservedDevice['editorial']>; target: PublicSite }
+  | { field: string; expected: string | boolean; target: string | boolean };
 export async function changeStation(record: Station, change: Change | null) {
   return z
     .object({ visible: z.boolean(), timestamp: z.number() })

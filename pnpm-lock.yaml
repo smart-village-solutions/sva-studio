@@ -1338,6 +1338,9 @@ importers:
       '@tanstack/react-router':
         specifier: 1.170.46
         version: 1.170.46(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      maplibre-gl:
+        specifier: 6.9.0
+        version: 6.9.0
       react:
         specifier: ^19.3.0
         version: 19.3.0

@@ -2,12 +2,8 @@ import { requestMainserverJson, notifyStudioTableDataChanged } from '@sva/plugin
 import { z } from 'zod';
 import { contentType } from './descriptor.js';
 
-export const site = z.strictObject({
-  network: z.string().trim().min(1).max(128),
-  description: z.string().trim().max(2000),
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
-});
+import { site } from './measurements.js';
+export { site };
 const response = z.object({
   data: z.object({
     id: z.string().uuid(),
@@ -19,10 +15,29 @@ const response = z.object({
   }),
 });
 export type Station = z.infer<typeof response>['data'];
-export const empty = { name: '', description: '', network: '', latitude: '', longitude: '' };
+export const editorialDefaults = {
+  usage: '',
+  vegetation: '',
+  guidance: '',
+  photo: '',
+  photoAlt: '',
+  sensor: '',
+  installation: '',
+  maintenance: '',
+  operation: '',
+};
+export const empty = {
+  ...editorialDefaults,
+  name: '',
+  description: '',
+  network: '',
+  latitude: '',
+  longitude: '',
+};
 export function draft(record?: Station) {
   return record
     ? {
+        ...editorialDefaults,
         name: record.title,
         ...record.payload,
         latitude: String(record.payload.latitude),
@@ -30,17 +45,19 @@ export function draft(record?: Station) {
       }
     : empty;
 }
+export const coordinate = z
+  .string()
+  .trim()
+  .regex(/^[+-]?\d+(?:[.,]\d+)?$/)
+  .transform((v) => Number(v.replace(',', '.')));
 export function parseDraft(input: typeof empty) {
   const { name, longitude, latitude, ...rest } = input;
-  const coordinate = z
-    .string()
-    .trim()
-    .regex(/^[+-]?\d+(?:[.,]\d+)?$/)
-    .transform((v) => Number(v.replace(',', '.')));
   return {
     title: z.string().trim().min(1).max(255).parse(name),
     payload: site.parse({
-      ...rest,
+      ...Object.fromEntries(
+        Object.entries(rest).filter(([k, v]) => v || !(k in editorialDefaults))
+      ),
       latitude: coordinate.parse(latitude),
       longitude: coordinate.parse(longitude),
     }),

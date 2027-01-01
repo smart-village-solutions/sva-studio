@@ -3,12 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { expect, it, vi } from 'vitest';
 import {
-  isDemoWriter,
   readStationHealth,
   measurementHost as host,
 } from './measurement-stations.server.js';
 
-import { isAllowedThingsBoardOrigin } from './instance-interface-draft-record.server.js';
+import { isAllowedThingsBoardOrigin,isDemoWriter } from './instance-interface-thingsboard-record.server.js';
 vi.mock('./instance-interface-record-mapping.server.js', () => ({ parseSecretConfig: () => ({}) }));
 vi.mock('@sva/auth-runtime/plugin-server-host', () => ({
   pluginServerHost: {

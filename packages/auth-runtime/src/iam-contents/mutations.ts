@@ -12,6 +12,7 @@ import { validateCsrf } from '../iam-account-management/csrf.js';
 import { validateContentTypePayload } from './content-type-registry.js';
 import { authorizeUpdateContentActions } from './mutation-authorization.js';
 import {
+  resolveContentStateValidationMessage, createContentStateValidationResponse, stationRevision,
   rejectDedicatedEditorCoreMutation,
   createFailureResponse,
   createFailureResponseFromResponse,
@@ -34,7 +35,6 @@ import {
 } from './repository.js';
 import { mapContentListItem } from './repository-mappers.js';
 import {
-  ContentStateValidationError,
   isContentStateValidationError,
 } from './repository-state-validation.js';
 import { updateContentSchema } from './schemas.js';
@@ -43,38 +43,6 @@ import { resolveCurrentOwner, transferErrorResponse } from './ownership-transfer
 export { transferContentOwnershipResponse } from './ownership-transfer-mutation.js';
 
 const logger = createSdkLogger({ component: 'iam-contents', level: 'info' });
-
-const resolveContentStateValidationMessage = (error: ContentStateValidationError): string => {
-  switch (error.code) {
-    case 'content_author_display_mode_not_allowed':
-      return 'Die gewählte Autorenanzeige ist für diese Organisation nicht erlaubt.';
-    case 'content_author_organization_not_found':
-      return 'Die Organisation für die Autorenanzeige wurde nicht gefunden.';
-    case 'content_publication_window_invalid':
-      return 'Das Veröffentlichungsfenster ist ungültig.';
-    case 'content_published_at_required':
-      return 'Veröffentlichungsdatum ist für veröffentlichte Inhalte erforderlich.';
-    default:
-      return 'Das Veröffentlichungsfenster ist ungültig.';
-  }
-};
-
-const createContentStateValidationResponse = (
-  error: unknown,
-  requestId?: string
-): Response | null => {
-  if (!isContentStateValidationError(error)) {
-    return null;
-  }
-
-  return createApiError(
-    400,
-    'invalid_request',
-    resolveContentStateValidationMessage(error),
-    requestId,
-    { reason_code: error.code }
-  );
-};
 
 export const createContentResponse = async (
   request: Request,
@@ -209,23 +177,10 @@ export const updateContentResponse = async (
   if (dedicatedEditorError) return dedicatedEditorError;
 
   try {
-    if (
-      currentContent.contentType === 'measurement-stations.station' &&
-      (Object.keys(parsed.data).some((key) => key !== 'title' && key !== 'payload') ||
-        !actor.activeOrganizationId ||
-        currentContent.organizationId !== actor.activeOrganizationId)
-    ) {
-      return createApiError(409, 'conflict', 'station_context_changed', actor.requestId);
-    }
-    const revision =
-      currentContent.contentType === 'measurement-stations.station'
-        ? request.headers.get('if-match')
-        : null;
-    if (currentContent.contentType === 'measurement-stations.station' && !revision) {
-      return createApiError(409, 'conflict', 'content_revision_required', actor.requestId);
-    }
+    const revision = stationRevision(actor, request, currentContent, parsed.data);
+    if (revision instanceof Response) return revision;
     const updatedId = await updateContent({
-      ...(revision ? { expectedRevision: revision.replace(/^"([^"]+)"$/, '$1') } : {}),
+      ...revision,
       instanceId: actor.instanceId,
       actorAccountId: actor.actorAccountId!,
       actorDisplayName: actor.actorDisplayName,

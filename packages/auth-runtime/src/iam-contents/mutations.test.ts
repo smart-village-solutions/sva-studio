@@ -33,6 +33,11 @@ vi.mock('../iam-account-management/api-helpers.js', () => ({
   readPathSegment: (...args: unknown[]) => state.readPathSegmentMock(...args),
 }));
 
+vi.mock('../iam-account-management/shared.js', () => ({
+  completeIdempotency: vi.fn(),
+  reserveIdempotency: vi.fn(),
+}));
+
 vi.mock('../db.js', () => ({
   jsonResponse: (status: number, body: Record<string, unknown>) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
@@ -51,7 +56,8 @@ vi.mock('./mutation-authorization.js', () => ({
     state.authorizeUpdateContentActionsMock(...args),
 }));
 
-vi.mock('./mutation-helpers.js', () => ({
+vi.mock('./mutation-helpers.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./mutation-helpers.js')>(),
   rejectDedicatedEditorCoreMutation: (contentType: string) =>
     ['vouchers.voucher', 'jobs.job'].includes(contentType)
       ? new Response(null, { status: 409 })

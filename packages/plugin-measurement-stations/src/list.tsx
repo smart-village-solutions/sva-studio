@@ -50,14 +50,8 @@ export function stationRow(item: Pick<Item, 'id' | 'title' | 'payload'>, now: nu
     state,
   };
 }
-export function StationList({
-  contentList,
-  children,
-}: {
-  contentList?: HostContentListViewData;
-  children?: React.ReactNode;
-}) {
-  const t = usePluginTranslation('measurement-stations');
+function useStationList() {
+  const pt = usePluginTranslation('measurement-stations');
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
   const { page, pageSize } = normalizeListSearch(search);
@@ -81,7 +75,7 @@ export function StationList({
   const columns: readonly StudioColumnDef<ReturnType<typeof stationRow>>[] = [
     {
       id: 'title',
-      header: t('name'),
+      header: pt('name'),
       cell: (item) => (
         <StudioTableValueAction asChild emphasis="primary">
           <Link
@@ -95,22 +89,27 @@ export function StationList({
         </StudioTableValueAction>
       ),
     },
-    { id: 'network', header: t('network'), cell: (item) => item.network ?? t('unavailable') },
+    { id: 'network', header: pt('network'), cell: (item) => item.network ?? pt('unavailable') },
     {
       id: 'latest',
-      header: t('latest'),
+      header: pt('latest'),
       cell: (item) =>
         item.latest
           ? formatDateTimeInEditorTimeZone(new Date(item.latest).toISOString())
-          : t('noData'),
+          : pt('noData'),
     },
-    { id: 'attention', header: t('attention'), cell: (item) => t(item.state) },
+    { id: 'attention', header: pt('attention'), cell: (item) => pt(item.state) },
   ];
+  return { pt, search, session, update, page, pageSize, columns };
+}
+type ListProps = { contentList?: HostContentListViewData; children?: React.ReactNode };
+export function StationList({ contentList, children }: ListProps) {
+  const { pt, search, session, update, page, pageSize, columns } = useStationList();
   const now = Date.now();
   return (
-    <StudioOverviewPageTemplate title={t('title')} description={t('overview')}>
+    <StudioOverviewPageTemplate title={pt('title')} description={pt('overview')}>
       <div className="flex items-end gap-3">
-        <StudioField id="stations-query" label={t('search')}>
+        <StudioField id="stations-query" label={pt('search')}>
           <Input
             id="stations-query"
             type="search"
@@ -124,7 +123,7 @@ export function StationList({
               to="/admin/measurement-stations/new"
               state={(previous) => ({ ...previous, contentListReturn: { search } })}
             >
-              {t('actions.create')}
+              {pt('actions.create')}
             </Link>
           </Button>
         )}
@@ -134,26 +133,26 @@ export function StationList({
         <StudioErrorState onRetry={contentList.retry}>{contentList.error}</StudioErrorState>
       )}
       {!contentList || (contentList.isLoading && !contentList.items.length) ? (
-        <StudioLoadingState>{t('loading')}</StudioLoadingState>
+        <StudioLoadingState>{pt('loading')}</StudioLoadingState>
       ) : (
         <>
           <StudioDataTable
             sorting={{ mode: 'disabled' }}
-            ariaLabel={t('title')}
+            ariaLabel={pt('title')}
             data={contentList.items.map((item) => stationRow(item, now))}
             getRowId={(item) => item.id}
             selectionMode="none"
             columns={columns}
-            emptyState={<StudioEmptyState>{t('empty')}</StudioEmptyState>}
+            emptyState={<StudioEmptyState>{pt('empty')}</StudioEmptyState>}
             labels={{
-              selectionColumn: t('name'),
-              actionsColumn: t('name'),
-              loading: t('loading'),
+              selectionColumn: pt('name'),
+              actionsColumn: pt('name'),
+              loading: pt('loading'),
               selectAllRows: (label) => label,
               selectRow: ({ label }) => label,
             }}
           />
-          <StudioField id="stations-size" label={t('pageSize')}>
+          <StudioField id="stations-size" label={pt('pageSize')}>
             <Select
               id="stations-size"
               value={String(pageSize)}
@@ -169,10 +168,10 @@ export function StationList({
           <StudioPagination
             page={page}
             hasNextPage={page * pageSize < contentList.pagination.total}
-            ariaLabel={t('title')}
-            pageLabel={t('page', { page })}
-            previousLabel={t('previous')}
-            nextLabel={t('next')}
+            ariaLabel={pt('title')}
+            pageLabel={pt('page', { page })}
+            previousLabel={pt('previous')}
+            nextLabel={pt('next')}
             onPageChange={(next) => update({ page: next })}
           />
         </>

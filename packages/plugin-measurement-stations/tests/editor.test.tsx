@@ -69,7 +69,7 @@ it('does not expose save or device controls to a read-only account', () => {
   expect(screen.queryByText('devices')).toBeNull();
 });
 
-import { Profile } from '../src/network.js';
+import { Profile } from '../src/sensors.js';
 it('previews the depth before submitting one explicit soil change', () => {
   const apply = vi.fn();
   const item = {

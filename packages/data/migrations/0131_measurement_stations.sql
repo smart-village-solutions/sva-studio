@@ -14,8 +14,8 @@ CREATE TABLE iam.measurement_networks (
   stale_hours integer NOT NULL CHECK (stale_hours BETWEEN 1 AND 8760)
 );
 CREATE TABLE iam.measurement_assignments (
-  instance_id text NOT NULL REFERENCES iam.measurement_networks(instance_id),
-  content_id uuid NOT NULL REFERENCES iam.contents(id),
+  instance_id text NOT NULL REFERENCES iam.measurement_networks(instance_id) ON DELETE CASCADE,
+  content_id uuid NOT NULL REFERENCES iam.contents(id) ON DELETE CASCADE,
   origin text NOT NULL,
   tenant_id uuid NOT NULL,
   device_id uuid NOT NULL,
@@ -43,7 +43,8 @@ GRANT SELECT, INSERT, UPDATE ON iam.measurement_networks, iam.measurement_assign
 -- +goose StatementBegin
 DO $$
 BEGIN
- IF EXISTS (SELECT 1 FROM iam.measurement_networks) THEN
+ IF EXISTS (SELECT 1 FROM iam.measurement_networks)
+ OR EXISTS (SELECT 1 FROM iam.instance_external_interfaces WHERE type_key='thingsboard') THEN
    RAISE EXCEPTION 'Export and reconcile measurement assignments before rollback';
  END IF;
 END $$;

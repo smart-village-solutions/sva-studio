@@ -1,5 +1,5 @@
 import { ssfInterfaceDraftSchema } from './instance-interface-ssf';
-import { thingsBoardDraftSchema } from './instance-interfaces.js';
+import { thingsBoardDraftSchema } from './instance-interface-thingsboard.js';
 import { meilisearchInterfaceDraftSchema } from './instance-interface-meilisearch.js';
 import { deepLInterfaceDraftSchema } from './instance-interfaces';
 import { isValidInstanceId, mailTransportContract } from '@sva/core';

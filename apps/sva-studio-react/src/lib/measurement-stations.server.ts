@@ -12,8 +12,8 @@ import { parseSecretConfig } from './instance-interface-record-mapping.server.js
 import {
   isAllowedThingsBoardOrigin,
   protectedDemo,
-  teststadtWaterMap,
-} from './instance-interface-draft-record.server.js';
+  mapOrigin, isDemoWriter,
+} from './instance-interface-thingsboard-record.server.js';
 
 const { withInstanceDb, loadDefaultExternalInterfaceRecord } = pluginServerHost;
 const member = `SELECT a.id FROM iam.accounts a JOIN iam.account_organizations m ON a.id=m.account_id
@@ -48,20 +48,6 @@ async function readJson(response: Response, compressed = false) {
 const conflict = (): never => {
   throw new Error('assignment_conflict');
 };
-function mapOrigin(instance: string) {
-  const pilot = teststadtWaterMap(instance);
-  if (pilot) return pilot;
-  if (instance !== process.env.SVA_WATER_MAP_INSTANCE_ID) return undefined;
-  return process.env.SVA_WATER_MAP_ORIGIN;
-}
-export function isDemoWriter(instance: string, origin: string) {
-  if (!origin || origin !== mapOrigin(instance)) return false;
-  if (process.env.NODE_ENV !== 'development') return origin === teststadtWaterMap(instance);
-  return (
-    origin === 'http://127.0.0.1:18081' ||
-    (origin === protectedDemo && process.env.SVA_THINGSBOARD_ORIGIN === origin)
-  );
-}
 export const measurementHost: MeasurementHost = {
   async mapState(scope, deviceId) {
     const url = mapOrigin(scope.instance);

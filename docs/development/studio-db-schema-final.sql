@@ -1851,6 +1851,47 @@ ALTER TABLE ONLY iam.mainserver_mutation_journal FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: measurement_assignments; Type: TABLE; Schema: iam; Owner: -
+--
+
+CREATE TABLE iam.measurement_assignments (
+    instance_id text NOT NULL,
+    content_id uuid NOT NULL,
+    origin text NOT NULL,
+    tenant_id uuid NOT NULL,
+    device_id uuid NOT NULL,
+    valid_from timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    valid_until timestamp with time zone,
+    snapshot jsonb NOT NULL,
+    pending_change jsonb,
+    last_export jsonb,
+    observed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT measurement_assignments_check CHECK ((valid_until > valid_from))
+);
+
+ALTER TABLE ONLY iam.measurement_assignments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: measurement_networks; Type: TABLE; Schema: iam; Owner: -
+--
+
+CREATE TABLE iam.measurement_networks (
+    instance_id text NOT NULL,
+    organization_id uuid NOT NULL,
+    interface_id text NOT NULL,
+    origin text NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    stale_hours integer NOT NULL,
+    CONSTRAINT measurement_networks_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 128))),
+    CONSTRAINT measurement_networks_stale_hours_check CHECK (((stale_hours >= 1) AND (stale_hours <= 8760)))
+);
+
+ALTER TABLE ONLY iam.measurement_networks FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: media_assets; Type: TABLE; Schema: iam; Owner: -
 --
 
@@ -2935,6 +2976,22 @@ ALTER TABLE ONLY iam.mainserver_mutation_journal
 
 
 --
+-- Name: measurement_assignments measurement_assignments_pkey; Type: CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_assignments
+    ADD CONSTRAINT measurement_assignments_pkey PRIMARY KEY (instance_id, content_id, valid_from);
+
+
+--
+-- Name: measurement_networks measurement_networks_pkey; Type: CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_networks
+    ADD CONSTRAINT measurement_networks_pkey PRIMARY KEY (instance_id);
+
+
+--
 -- Name: media_assets media_assets_instance_id_id_key; Type: CONSTRAINT; Schema: iam; Owner: -
 --
 
@@ -3596,43 +3653,6 @@ CREATE INDEX idx_instance_keycloak_provisioning_steps_run_created ON iam.instanc
 
 
 --
-CREATE UNIQUE INDEX idx_instance_thingsboard_interface ON iam.instance_external_interfaces (instance_id) WHERE type_key = 'thingsboard';
-
-CREATE TABLE iam.measurement_networks (
-  instance_id text PRIMARY KEY REFERENCES iam.instances(id) ON DELETE CASCADE,
-  organization_id uuid NOT NULL REFERENCES iam.organizations(id),
-  interface_id text NOT NULL REFERENCES iam.instance_external_interfaces(id),
-  origin text NOT NULL,
-  tenant_id uuid NOT NULL,
-  name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 128),
-  stale_hours integer NOT NULL CHECK (stale_hours BETWEEN 1 AND 8760)
-);
-CREATE TABLE iam.measurement_assignments (
-  instance_id text NOT NULL REFERENCES iam.measurement_networks(instance_id),
-  content_id uuid NOT NULL REFERENCES iam.contents(id),
-  origin text NOT NULL,
-  tenant_id uuid NOT NULL,
-  device_id uuid NOT NULL,
-  valid_from timestamptz NOT NULL DEFAULT clock_timestamp(),
-  valid_until timestamptz CHECK (valid_until > valid_from),
-  snapshot jsonb NOT NULL,
-  pending_change jsonb,
-  last_export jsonb,
-  observed_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (instance_id, content_id, valid_from)
-);
-CREATE UNIQUE INDEX idx_measurement_active_device ON iam.measurement_assignments (origin,tenant_id,device_id) WHERE valid_until IS NULL;
-CREATE UNIQUE INDEX idx_measurement_active_station ON iam.measurement_assignments (content_id) WHERE valid_until IS NULL;
-ALTER TABLE iam.measurement_networks ENABLE ROW LEVEL SECURITY;
-ALTER TABLE iam.measurement_networks FORCE ROW LEVEL SECURITY;
-ALTER TABLE iam.measurement_assignments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE iam.measurement_assignments FORCE ROW LEVEL SECURITY;
-CREATE POLICY measurement_network_tenant ON iam.measurement_networks TO iam_app
-  USING (instance_id = iam.current_instance_id()) WITH CHECK (instance_id = iam.current_instance_id());
-CREATE POLICY measurement_assignment_tenant ON iam.measurement_assignments TO iam_app
-  USING (instance_id = iam.current_instance_id()) WITH CHECK (instance_id = iam.current_instance_id());
-
---
 -- Name: idx_instance_meilisearch_interface; Type: INDEX; Schema: iam; Owner: -
 --
 
@@ -3689,6 +3709,13 @@ CREATE UNIQUE INDEX idx_instance_ssf_translation_interface ON iam.instance_exter
 
 
 --
+-- Name: idx_instance_thingsboard_interface; Type: INDEX; Schema: iam; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_instance_thingsboard_interface ON iam.instance_external_interfaces USING btree (instance_id) WHERE (type_key = 'thingsboard'::text);
+
+
+--
 -- Name: idx_instance_waste_provisioning_status_updated_at; Type: INDEX; Schema: iam; Owner: -
 --
 
@@ -3721,6 +3748,20 @@ CREATE INDEX idx_legal_text_acceptances_subject ON iam.legal_text_acceptances US
 --
 
 CREATE INDEX idx_legal_text_acceptances_workspace_action ON iam.legal_text_acceptances USING btree (workspace_id, action_type) WHERE (workspace_id IS NOT NULL);
+
+
+--
+-- Name: idx_measurement_active_device; Type: INDEX; Schema: iam; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_measurement_active_device ON iam.measurement_assignments USING btree (origin, tenant_id, device_id) WHERE (valid_until IS NULL);
+
+
+--
+-- Name: idx_measurement_active_station; Type: INDEX; Schema: iam; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_measurement_active_station ON iam.measurement_assignments USING btree (content_id) WHERE (valid_until IS NULL);
 
 
 --
@@ -5005,6 +5046,46 @@ ALTER TABLE ONLY iam.mainserver_mutation_journal
 
 
 --
+-- Name: measurement_assignments measurement_assignments_content_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_assignments
+    ADD CONSTRAINT measurement_assignments_content_id_fkey FOREIGN KEY (content_id) REFERENCES iam.contents(id) ON DELETE CASCADE;
+
+
+--
+-- Name: measurement_assignments measurement_assignments_instance_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_assignments
+    ADD CONSTRAINT measurement_assignments_instance_id_fkey FOREIGN KEY (instance_id) REFERENCES iam.measurement_networks(instance_id) ON DELETE CASCADE;
+
+
+--
+-- Name: measurement_networks measurement_networks_instance_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_networks
+    ADD CONSTRAINT measurement_networks_instance_id_fkey FOREIGN KEY (instance_id) REFERENCES iam.instances(id) ON DELETE CASCADE;
+
+
+--
+-- Name: measurement_networks measurement_networks_interface_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_networks
+    ADD CONSTRAINT measurement_networks_interface_id_fkey FOREIGN KEY (interface_id) REFERENCES iam.instance_external_interfaces(id);
+
+
+--
+-- Name: measurement_networks measurement_networks_organization_id_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
+--
+
+ALTER TABLE ONLY iam.measurement_networks
+    ADD CONSTRAINT measurement_networks_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES iam.organizations(id);
+
+
+--
 -- Name: media_assets media_assets_editing_source_fkey; Type: FK CONSTRAINT; Schema: iam; Owner: -
 --
 
@@ -5741,6 +5822,32 @@ ALTER TABLE iam.mainserver_mutation_journal ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY mainserver_mutation_journal_isolation_policy ON iam.mainserver_mutation_journal USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
 
+
+--
+-- Name: measurement_assignments measurement_assignment_tenant; Type: POLICY; Schema: iam; Owner: -
+--
+
+CREATE POLICY measurement_assignment_tenant ON iam.measurement_assignments TO iam_app USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
+
+
+--
+-- Name: measurement_assignments; Type: ROW SECURITY; Schema: iam; Owner: -
+--
+
+ALTER TABLE iam.measurement_assignments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: measurement_networks measurement_network_tenant; Type: POLICY; Schema: iam; Owner: -
+--
+
+CREATE POLICY measurement_network_tenant ON iam.measurement_networks TO iam_app USING ((instance_id = iam.current_instance_id())) WITH CHECK ((instance_id = iam.current_instance_id()));
+
+
+--
+-- Name: measurement_networks; Type: ROW SECURITY; Schema: iam; Owner: -
+--
+
+ALTER TABLE iam.measurement_networks ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: organization_mainserver_credentials; Type: ROW SECURITY; Schema: iam; Owner: -

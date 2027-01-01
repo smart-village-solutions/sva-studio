@@ -1,3 +1,4 @@
+import type {thingsBoardDraftSchema} from './instance-interface-thingsboard.js';
 import { ssfInterfaceDraftSchema } from './instance-interface-ssf';
 import { z } from 'zod';
 import {
@@ -12,20 +13,6 @@ import {
 } from '@sva/core';
 import { type SsfTranslationSettings } from '@sva/core';
 import type { DeepLSettings, MailTransportAuthMode, MailTransportSecurityMode } from '@sva/core';
-
-export const thingsBoardDraftSchema = z.strictObject({
-  type: z.literal('thingsboard'),
-  name: z.string().trim().min(1).max(120),
-  enabled: z.boolean(),
-  config: z.strictObject({
-    origin: z.string().trim().max(512).url(),
-    apiKey: z
-      .string()
-      .trim()
-      .max(4096)
-      .regex(/^[!-~]*$/),
-  }),
-});
 
 export type InstanceInterfaceType =
   | 'thingsboard'

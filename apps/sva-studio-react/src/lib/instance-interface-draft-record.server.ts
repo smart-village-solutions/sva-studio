@@ -1,3 +1,4 @@
+import { buildThingsBoardRecord } from './instance-interface-thingsboard-record.server.js';
 import { randomUUID } from 'node:crypto';
 import { type ExternalInterfaceRecord } from '@sva/core';
 import {
@@ -160,21 +161,6 @@ const buildPostgresqlRecord = (input: {
   };
 };
 
-export const protectedDemo = 'https://wasserkarte.smartspeechflow.de';
-
-export function teststadtWaterMap(instance: string) {
-  return process.env.SVA_DEPLOYMENT_ENVIRONMENT === 'development' &&
-    process.env.SVA_PUBLIC_BASE_URL === 'https://studio-dev.smart-village.app' &&
-    instance === 'de-teststadt-dev' ? protectedDemo : undefined;
-}
-
-export function isAllowedThingsBoardOrigin(origin: string, instance: string) {
-  if (origin === protectedDemo && process.env.NODE_ENV !== 'development') {
-    return origin === teststadtWaterMap(instance);
-  }
-  if (process.env.NODE_ENV === 'development' && ['http://127.0.0.1:18080', 'http://127.0.0.1:18081'].includes(origin)) return true;
-  return origin.startsWith('https://') && origin === process.env.SVA_THINGSBOARD_ORIGIN;
-}
 const hasSecretInput = (draft: Parameters<typeof buildRecordFromDraft>[0]['draft']): boolean =>
   draft.type === 's3'
     ? draft.config.secretAccessKey.length > 0
@@ -367,36 +353,7 @@ export const buildRecordFromDraft = async (input: {
     previousSecrets,
   } as const;
 
-  if (input.draft.type === 'thingsboard') {
-    const { thingsBoardDraftSchema } = await import('./instance-interfaces.js');
-    const { config, enabled, name } = thingsBoardDraftSchema.parse(input.draft);
-    const origin = new URL(config.origin).origin;
-    if (config.origin !== origin || !isAllowedThingsBoardOrigin(origin, input.instanceId))
-      throw new Error('thingsboard_invalid_origin');
-    if (defaultRecord && !existing) throw new Error('interface_conflict');
-    const apiKey =
-      config.apiKey || (existing?.baseUrl === origin ? previousSecrets.apiKey : undefined);
-    if (!apiKey) throw new Error('thingsboard_key_required');
-    const secretConfigCiphertext = buildSecretCiphertext({ interfaceId, secretConfig: { apiKey } });
-    if (!secretConfigCiphertext) throw new Error('thingsboard_key_required');
-    return {
-      id: interfaceId,
-      instanceId: input.instanceId,
-      typeKey: 'thingsboard',
-      ownerKind: 'host',
-      ownerId: 'host',
-      alias: 'thingsboard',
-      displayName: name,
-      category: 'api',
-      enabled,
-      isDefault: true,
-      baseUrl: origin,
-      publicConfig: { origin },
-      secretConfigCiphertext,
-      statusCheckKind: 'thingsboard',
-      visibleStatus: enabled ? 'unknown' : 'disabled',
-    };
-  }
+  if (input.draft.type === 'thingsboard') return buildThingsBoardRecord({...sharedInput,draft:input.draft});
   if (input.draft.type === 'deepl') return buildDeepLRecord({ ...sharedInput, draft: input.draft });
   if (input.draft.type === 'ssf_translation')
     return buildSsfTranslationRecord({ ...sharedInput, draft: input.draft });

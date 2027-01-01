@@ -3,6 +3,7 @@ import { withInstanceScopedDb } from '../iam-account-management/shared.js';
 import {
   assertActiveOwnershipTarget,
   ContentOwnershipTransferError,
+  assertStationMutation,
   hasExactConfirmedOwner,
   resolveCurrentOwnerPrincipal,
 } from './repository-ownership.js';
@@ -99,7 +100,7 @@ export const createContent = async (input: CreateContentInput): Promise<string> 
     return contentId;
   });
 
-export class ContentRevisionConflict extends Error {}
+export { ContentRevisionConflict } from "./repository-ownership.js";
 
 export const updateContent = async (input: UpdateContentInput): Promise<string | undefined> =>
   withInstanceScopedDb(input.instanceId, async (client) => {
@@ -113,16 +114,7 @@ export const updateContent = async (input: UpdateContentInput): Promise<string |
     if (!current) {
       return undefined;
     }
-    if (
-      input.expectedRevision !== undefined &&
-      current.current_revision_ref !== input.expectedRevision
-    ) {
-      throw new ContentRevisionConflict();
-    }
-    if (current.content_type === 'measurement-stations.station' && (await client.query(
-      'SELECT 1 FROM iam.measurement_assignments WHERE instance_id=$1 AND content_id=$2 AND valid_until IS NULL AND pending_change IS NOT NULL',
-      [input.instanceId, input.contentId]
-    )).rowCount) throw new ContentRevisionConflict();
+    await assertStationMutation(client, current, input);
     if (mutationFinalized && input.confirmedExternalOwner &&
         hasExactConfirmedOwner(current, input.confirmedExternalOwner)) return input.contentId;
     if ('expectedSourcePrincipal' in input) {
@@ -210,6 +202,7 @@ export const transferContentOwnership = async (
       throw new ContentOwnershipTransferError('content_not_found');
     }
 
+    await assertStationMutation(client, current);
     const sourcePrincipal = resolveCurrentOwnerPrincipal(current);
     if (
       sourcePrincipal?.type !== input.expectedSourcePrincipal?.type ||
@@ -302,6 +295,7 @@ export const deleteContent = async (input: DeleteContentInput): Promise<string |
     if (!current) {
       return undefined;
     }
+    await assertStationMutation(client, current);
     if ('expectedSourcePrincipal' in input) {
       const sourcePrincipal = resolveCurrentOwnerPrincipal(current);
       const expectedSourcePrincipal = input.expectedSourcePrincipal ?? undefined;

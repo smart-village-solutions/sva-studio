@@ -477,9 +477,14 @@ it('keeps the marker, manual coordinates, media and private details in the draft
     targetId: station.id,
     references: [{ assetId: mocks.image.id, role: 'image' }],
   });
-  click('retryPhoto');
+  const retry = button('retryPhoto');
+  act(() => {
+    retry.click();
+    retry.click();
+  });
   await waitFor(() => expect(screen.queryByText('referencePending')).toBeNull());
   expect(sync).toHaveBeenCalledTimes(2);
+  expect(screen.getByDisplayValue('S1').matches(':disabled')).toBe(false);
   expect(mocks.request.mock.calls.filter(([r]) => r.init.method === 'PATCH')).toHaveLength(1);
   const patch = mocks.request.mock.calls.find(([r]) => r.init.method === 'PATCH')?.[0];
   expect(JSON.parse(patch.init.body).payload).toMatchObject({

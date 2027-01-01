@@ -173,7 +173,7 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     navigate,
   } = formState;
   async function save() {
-    if (open || !writable || !dirty || refreshing || saving.current) return;
+    if (formState.retryMedia || open || !writable || !dirty || refreshing || saving.current) return;
     saving.current = true;
     const revision = guard.captureRevision();
     const op = feedback.beginSaving();
@@ -181,8 +181,9 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     try {
       const result = await saveStation(form, mutationKey.current, record);
       const { saved } = result;
-      if (result.status === 'reference_failed')
-        formState.setRetryMedia(() => result.retryReferenceSync);
+      formState.setRetryMedia(
+        result.status === 'reference_failed' ? () => result.retryReferenceSync : undefined
+      );
       setRecord(saved);
       setForm(draft(saved));
       guard.acknowledgeSaved(revision);
@@ -229,7 +230,8 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
     ...deviceActions(form, access, reload),
     save: saveAction(form, access),
     retry: async () => {
-      if (!form.retryMedia || access.refreshing || !access.writable) return;
+      if (!form.retryMedia || form.saving.current || access.refreshing || !access.writable) return;
+      form.saving.current = true;
       access.setRefreshing(true);
       try {
         await form.retryMedia();
@@ -244,6 +246,7 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
       } catch {
         form.setFailed('referenceError');
       } finally {
+        form.saving.current = false;
         access.setRefreshing(false);
       }
     },

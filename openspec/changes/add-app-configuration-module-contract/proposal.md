@@ -17,15 +17,15 @@ Jede Modul-Spec hat diese Lücken einzeln übernommen. Dieser Change legt die Re
 
 - Feldregister je Modul: Dokumenttyp, Pfad, Feldart, zuständiges Plugin mit Actions, Mindest-App-Version.
 - Rechte je Feld: Projektion, Ausgangsstand, Änderungen und Konfliktentscheidungen enthalten nur Felder, für die der Nutzer berechtigt ist; fremde Felder führen zur Ablehnung des ganzen Requests.
-- Zugriff je Dokument: Variantenliste und Lesen nach ID nur für Dateien mit exakt dem Namen des Dokumenttyps; der Server bindet die ID nach dem Lesen an den Namen.
+- Zugriff je Dokument: Variantenliste und Lesen nach ID nur für Dateien mit exakt dem Namen des Dokumenttyps; der Server bindet die ID nach dem Lesen an den Namen. Bei frei benannten Navigationsseiten gilt diese Prüfung für die konkret zugeordnete Quelle. Eine Verknüpfung kann keine Rechte erweitern.
 - Navigation: „Module“ und die Übersicht sind mit dem Leserecht irgendeines Moduls erreichbar; Kacheln nur für erlaubte Module.
 - Neue Ergebnisstatus `rejected` (mit Grund) und `invalid` (Feldfehler), jeweils ohne Write.
 - Einheitliche Feldzustände `missing` / `null` / `unsupported` / `value`; Grenzen nur beim Speichern geänderter Felder.
 - Felder unterhalb ihrer Mindest-App-Version: schreibgeschützt mit Hinweis.
 - Listenfelder: tiefer, reihenfolgesensitiver Vergleich; bei geänderter Struktur im Konflikt nur „Stand im Mainserver übernehmen“.
-- Fehlende Datei: nur Hinweis, das Studio legt keine Datei an (Entscheidung Carsten, 08.12.2026).
+- Bei fehlender Datei zeigt die Modulseite einen Hinweis. Das Bearbeiten von Feldern legt keine Dateien an. Die ausdrückliche Anlage einer Navigationsseite in 1d setzt das separate Variantenrecht voraus.
 - Für Allgemein und Design (Carsten, 09.12.2026): `alternativeLocation` und `tileTitleLines` ziehen in deren Plugins; Mindest-App-Version je Wert einer Auswahl; mehrere Dokumente mit einem Speichern; Feldart „Objekt-Schalter“, die sich nicht ausschalten lässt, wenn unbekannte Angaben verloren gingen.
-- Für Navigation (Carsten, 09.12.2026): Leitdokument ohne lesbares Feld liefert nur Versionsbereiche; abgeleitete Werte aus dem Leitdokument ohne dessen Rohinhalt.
+- Für „Seiten & Navigation“ liefert der Host die benötigten Bereiche und abgeleiteten Werte ohne fremde Rohinhalte. Das Feldregister kann eindeutig zugeordnete Dokumente oder Teilbäume abdecken. Der Host speichert unabhängige Quellen einzeln gemäß [gemeinsamem Vertrag](../add-shared-app-configuration/specs/plugin-platform/spec.md).
 - Klarstellung: Die Bindung der Variantenliste an den Dokumenttyp gilt nur für Modulseiten; „App-Konfiguration“ zeigt mit `application-workspace.settings.read` weiter alle JSON-Dateien; Kopieren und Löschen bleiben bei `integration.manage`.
 - ADR für das Rechtemuster `<plugin>.appConfiguration.read` / `.update` und die bestätigte Rollenübernahme vor dem Feldumzug. Ein fehlgeschlagener oder unbestätigter Write stoppt die Schreibfolge über mehrere Dokumente.
 

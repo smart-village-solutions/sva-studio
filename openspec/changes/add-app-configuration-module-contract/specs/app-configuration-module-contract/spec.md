@@ -2,11 +2,11 @@
 
 ### Requirement: Feldregister je Modul
 
-Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Dokumenttyp, Pfad, Feldart, zuständigem Plugin, Lese- und Schreib-Action und Mindest-App-Version haben. Ein Feld MUST NOT mehreren Plugins gehören, ein Container MUST NOT pauschal einem Plugin zugeordnet werden.
+Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Dokumenttyp, Pfad, Feldart, zuständigem Plugin, Lese- und Schreib-Action und Mindest-App-Version haben. Ein Feld MUST NOT mehreren Plugins gehören, ein Container MUST NOT pauschal einem Plugin zugeordnet werden. Für „Seiten & Navigation“ MAY ein Registereintrag gemäß [gemeinsamem Host-Vertrag](../../../add-shared-app-configuration/specs/plugin-platform/spec.md) ein bestätigtes Dokument oder einen abgegrenzten Teilbaum einschließlich unbekannter Eigenschaften abdecken. Der Host MUST bestehende speziellere Feldregeln durchsetzen und unzugeordnete Änderungen zurückweisen.
 
 #### Scenario: Feld ohne Registereintrag
 
-- **WHEN** ein Request ein Feld nennt, das nicht im Register steht
+- **WHEN** ein Request ein Feld nennt, das weder einzeln noch durch einen bestätigten Registereintrag abgedeckt ist
 - **THEN** lehnt der Server den Request ab und schreibt nichts
 
 ### Requirement: Bestandsfelder ziehen in die Modul-Plugins
@@ -82,6 +82,14 @@ Der Server MUST je Request die erlaubten Felder bestimmen: Plugin für den Manda
 ### Requirement: Zugriff nur auf Dateien des eigenen Dokumenttyps
 
 Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Von einem Leitdokument ohne lesbares Feld MUST er nur Versionsbereiche und abgeleitete Werte liefern. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
+
+Für frei benannte Navigationsseiten MUST der Host die konkrete Variante dem freigegebenen Dokumenttyp zuordnen und den exakten gespeicherten Namen und die ID beim Öffnen und vor dem Schreiben erneut prüfen. Ein frei eingegebener Zielname, eine passende JSON-Form oder ein neu gesetzter Link MUST NOT allein ein Lese- oder Schreibrecht für das Zieldokument begründen. Die interne [Bestandsabfrage](../../../add-shared-app-configuration/specs/plugin-platform/spec.md#requirement-berechtigtes-lesen-des-vorhandenen-json-bestands) erweitert die vom Nutzer abrufbare Dateiliste nicht.
+
+#### Scenario: Fremde Datei als neues Kachelziel
+
+- **GIVEN** die Redaktion darf die Kachelseite bearbeiten und hat keinen Zugriff auf die Daten eines anderen Plugins
+- **WHEN** sie den Namen einer Datei dieses Plugins als `staticJsonName` einträgt
+- **THEN** erhält sie weder die Inhalte noch die Berechtigung, die fremde Datei als Navigationsseite zu ändern
 
 #### Scenario: ID einer fremden Datei
 
@@ -241,7 +249,7 @@ Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemei
 
 ### Requirement: Fehlende Datei nur mit Hinweis
 
-Fehlt die Datei eines Dokumenttyps für die App, MUST die Seite (bei mehreren Dokumenten: der Bereich dieses Dokuments) den Hinweis „Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.“ ohne Felder zeigen. Das Studio MUST NOT die Datei anlegen.
+Fehlt die Datei eines Dokumenttyps für die App, MUST die Seite (bei mehreren Dokumenten: der Bereich dieses Dokuments) den Hinweis „Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.“ ohne Felder zeigen. Die Modulseite MUST NOT die fehlende Datei anlegen. Eine ausdrücklich angeforderte neue Navigationsseite in 1d ist eine separate Variantenaktion nach dem [Navigationsvertrag](../../../add-app-navigation-configuration/specs/app-navigation-configuration/spec.md) und erfordert `integration.manage`.
 
 #### Scenario: Datei fehlt
 
@@ -265,7 +273,7 @@ Ein Registereintrag der Feldart Auswahl MAY je Wert eine eigene Mindest-App-Vers
 
 ### Requirement: Variante je Folgedokument
 
-Bearbeitet eine Seite mehrere Dokumente, MUST der Server zur gewählten Variante des Leitdokuments die Variante jedes Folgedokuments selbst bestimmen. Passend MUST nur eine versionierte Variante mit genau demselben Bereich sein. Eine unversionierte Einzelvariante MUST nur von der neuesten Variante aus bearbeitbar sein, mit „Gilt für alle App-Versionen.“. Sonst MUST der Server Änderungen mit `rejected`, Grund `documentRangeMismatch`, ohne Write ablehnen.
+Speichert eine Modulseite gekoppelte Dokumente als Leit- und Folgedokumente, MUST der Server zur gewählten Variante des Leitdokuments die Variante jedes Folgedokuments selbst bestimmen. Passend MUST nur eine versionierte Variante mit genau demselben Bereich sein. Eine unversionierte Einzelvariante MUST nur von der neuesten Variante aus bearbeitbar sein, mit „Gilt für alle App-Versionen.“. Sonst MUST der Server Änderungen mit `rejected`, Grund `documentRangeMismatch`, ohne Write ablehnen. Unabhängige Quellen in „Seiten & Navigation“ werden einzeln gespeichert und sind keine Folgedokumente.
 
 #### Scenario: Gleicher Bereich
 

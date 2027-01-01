@@ -12,6 +12,28 @@ Quellenprüfung: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`
 - **Mit `homeScreenConfig`** zeigt die App nur die aufgeführten Einträge in der Reihenfolge der Liste (Z. 349–424). `sections.show*` liest sie dann nicht. Sichtbarkeit kommt aus `homeScreenConfig[*].show` (`show !== false`, Z. 356, 379, 397, 414).
 - `homeScreenConfig` liest die App ab `v4.3.0` (`git grep homeScreenConfig v4.2.0 -- src` ohne Treffer). Ältere Apps zeigen immer den Standardaufbau.
 
+### Abbildung des Standardaufbaus
+
+Die Reihenfolge und die Schlüssel folgen `HomeScreen.js` und `queries/types.ts` im App-Stand `3bfea584`. Die [Bestandserkennung in Abschnitt 0](../add-app-navigation-configuration/design.md#welche-verweise-die-app-auswertet) und die Vorschau verwenden dieselbe Zuordnung. Die Tabelle beschreibt die lokale Übernahme ab 4.3.0. Vor dem Schreiben für den betroffenen Build prüfen.
+
+| Reihenfolge | Minimaler Eintrag in `homeScreenConfig` | Wirksame Quelle oder Standard |
+| --- | --- | --- |
+| 1. Laufschrift | `{"type":"liveTicker"}` | `homeLiveTicker` |
+| 2. Karussell | `{"type":"carousel"}` | `homeCarousel` |
+| 3. Widgets | `{"type":"widgets"}` | `globalSettings.widgets` und gemeinsame Darstellung, kein eigener Dateiverweis |
+| 4. Störer | `{"type":"disturber"}` | `homeDisturber` |
+| 5. Nachrichten | `{"query":"newsItems"}` | `sections.showNews`, Kategorien und permanente Ausschlüsse, 3 Treffer |
+| 6. Orte und Touren | `{"query":"pointsOfInterestAndTours"}` | `sections.showPointsOfInterestAndTours`, 10 Treffer, zufällige Reihenfolge und Bildpflicht |
+| 7. Veranstaltungen | `{"query":"eventRecords"}` | `sections.showEvents`, 3 Treffer nach Listendatum aufsteigend |
+| 8. Service | `{"type":"homeService"}` | `homeService`, nur im Drawer |
+| 9. Buttons | `{"type":"homeButtons"}` | `homeButtons` |
+| 10. Über die App | `{"type":"about"}` | `homeAbout`, nur im Drawer |
+
+- Bei statischen Dateiquellen gilt ein wirksames `publicJsonFile` am Eintrag vor dem Standardnamen. Beim Erstellen aus dem Standard keine impliziten Dateinamen oder Laufzeitwerte festschreiben. Ein belegter Standard ohne Inhalte darf leer bleiben. Einen fehlenden Inhalt nicht durch Neuanlage ersetzen.
+- Nur die drei Listen mit `query` übernehmen den jeweiligen Standardschalter. Fehlt er, ist der Block aktiv. Bei `false` oder `null` wird `show: false` gesetzt. Drawer-Bedingungen bleiben App-Logik. Ein Wechsel zur Tableiste setzt dafür kein `show: false`.
+- `type` hat Vorrang vor `query`. Neue Listen tragen nur `query`. Unbekannte oder widersprüchliche Einträge nicht automatisch umdeuten. Vorhandene wiederholte Widgets im JSON erhalten, im Formular keinen zweiten Bereich anlegen.
+- `queryVariables.limit` begrenzt die Startseitenliste. `limitNews`, `limitPointsOfInterestAndTours` und `limitEvents` sind getrennte Werte. Für den weiterführenden Button baut `HomeScreen.js` eigene Parameter auf. Zum Beispiel verwendet die Veranstaltungsliste dort den separaten Ladeumfang und `order: "listDate_ASC"`. Die Kategorienansicht für Orte und Touren startet mit leeren `queryVariables`. Keine unveränderte Filterübernahme versprechen.
+
 ### Abschnitte (`globalSettings.homeScreenConfig`)
 
 | Pfad | Verbraucher | Wirkung | Ohne Angabe | Einstufung |
@@ -20,7 +42,7 @@ Quellenprüfung: Studio `main`, App `smart-village-app-app` `master` (`4adebd72`
 | `…type` / `…query` | Z. 76–112, 364–421 | Art des Abschnitts; unbekannte Werte und `type: "pointsOfInterestAndTours"` / `"events"` zeigen nichts (Z. 109–110, 419–420) | – | anzeigen, erhalten |
 | `…show` | Z. 356, 379, 397, 414 | Abschnitt ein/aus | an; `null` = an | editierbar |
 | `…queryVariables.limit` | Z. 373, 390, 409; `HomeSection.tsx` Z. 150 | Anzahl im Listenblock | Nachrichten 3, Orte und Touren 10, Veranstaltungen 3 (Z. 374, 391, 410) | editierbar |
-| `…title` / `…buttonTitle` | Z. 384, 399, 403, 417 (`||`) | Überschrift und Button bei Orte und Touren und Veranstaltungen; bei Nachrichten ignoriert | `sections.*`, sonst App-Text | editierbar, wenn im Eintrag gesetzt |
+| `…title` / `…buttonTitle` | Z. 384, 399, 403, 417 (`||`) | Überschrift und Button bei Orte und Touren und Veranstaltungen; bei Nachrichten ignoriert | `sections.*`, sonst App-Text | lokal setzen oder auf gemeinsamen Standard zurücksetzen |
 | übrige `queryVariables`, `categoriesNews`, `publicJsonFile`, `skipLastDivider`, `limit*`, `headlineEvents`, `listType` | Z. 367–417 bzw. kein Verbraucher | – | – | erhalten |
 
 ### `globalSettings.sections`
@@ -57,12 +79,12 @@ Dokument ist jeweils `globalSettings`.
 ## Entscheidungen
 
 1. **Eigenes Plugin**, Planungskennung `app-home` (#2187 Z. 13; #2180 Z. 131: „namespaced Actions“). Rechte, Navigation, Versionswähler, Feldzustände und Listenkonflikte nach `add-app-configuration-module-contract`.
-2. **Kein `homeScreenConfig`:** Der Reiter zeigt den Standardaufbau der App (Bestand oben). „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen schreibt `sections.show*` (App-Code Z. 241–243). Überschrift und Button schreiben in `sections` (Entscheidung 5); Reihenfolge und Anzahl sind schreibgeschützt. Das Studio legt kein `homeScreenConfig` an und entfernt kein vorhandenes (Carsten, 14.12.2026).
-3. **`homeScreenConfig` vorhanden:** Reihenfolge, „Abschnitt anzeigen“ (`show`) und Anzahl (`queryVariables.limit`) je Eintrag sind editierbar. Erhalt je Eintrag über `origin` (Vertrag Entscheidung 8); übrige `queryVariables` und unbekannte Schlüssel bleiben. Neue Einträge (`origin: null`) nur nach Prüfung von Typ, Variante und Quelle übernehmen. `sections.show*` bleiben erhalten (Carsten, 14.12.2026).
-4. **Unbekannte Einträge** und Einträge ohne Wirkung bleiben an ihrer Stelle; nur die Reihenfolge ist änderbar (#2187 Z. 508).
-5. **Überschrift und Button** bei Orte und Touren und Veranstaltungen (Carsten, 09.12.2026: feste Pfade): Hat der Eintrag in `homeScreenConfig` ein eigenes `title` / `buttonTitle`, ändert die Seite diesen Unterschlüssel; sonst die Felder in `sections`. Ohne Angabe gilt der Wert aus `sections`, sonst der App-Text.
+2. **Standardaufbau.** Bei fehlender, leerer oder `null`-Liste ändern Schalter nur `sections.show*`. Texte ändern die gekennzeichneten Standardfelder. Reihenfolge und Anzahl bleiben hier vorgegeben. „Eigenen Aufbau erstellen“ übernimmt ab App 4.3.0 den Standard lokal. Die Übernahme erhält die Reihenfolge einschließlich nur im Drawer sichtbarer Abschnitte und die verwendeten Quellen. Ein ausgeschalteter Standardblock, auch bei `sections.show*: null`, benötigt im neuen Eintrag ausdrücklich `show: false`. Geerbte Texte bleiben geerbt. Erst nach Vergleich, Prüfung der wirksamen Variante und Bestätigung wird die nicht leere Liste in `globalSettings` geschrieben. Ein unklarer Abschnitt verhindert die Umstellung. Die Regel ersetzt das frühere Verbot, eine Liste anzulegen.
+3. **Eigener Aufbau.** Reihenfolge, „Abschnitt anzeigen“ (`show`) und Anzahl (`queryVariables.limit`) je Eintrag sind editierbar. Erhalt je Eintrag über `origin` (Vertrag Entscheidung 8); übrige `queryVariables` und unbekannte Schlüssel bleiben. Neue Einträge (`origin: null`) nur nach Prüfung von Typ, Variante und Quelle übernehmen. `sections.show*` bleiben erhalten. Vor dem Entfernen des letzten Eintrags den Standardaufbau zeigen und die Rückkehr bestätigen lassen.
+4. **Unbekannte Einträge** bleiben bei Änderungen an anderen Blöcken vollständig erhalten. Im Formular können sie als Ganzes verschoben werden. Für autorisierte Änderungen im JSON gelten die gemeinsamen Schutzregeln.
+5. **Überschrift und Button.** Bei konfigurierten Veranstaltungsblöcken sowie Orten und Touren setzt die Bearbeitung am Abschnitt immer `title` oder `buttonTitle` im gewählten Eintrag, auch wenn der Wert bisher geerbt war. „Standardwert verwenden“ entfernt nur diesen Schlüssel. Die App verwendet dann `sections` oder den App-Text. `sections`-Texte nur bei ausdrücklicher Änderung des gemeinsamen Standards nach Anzeige der betroffenen Blöcke schreiben. Dies ersetzt die frühere Auswahl des Schreibpfads anhand des vorhandenen Schlüssels.
 6. **Anzahl:** ganze Zahl größer 0 (`0` wirkt in der App wie ohne Angabe, `HomeSection.tsx` Z. 150). Ohne Angabe gilt: Nachrichten 3, Orte und Touren 10, Veranstaltungen 3.
-7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindest-Versionen aus dem Feldregister. In Varianten nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher) sind die Schalter `sections.show*` sowie Überschrift und Button-Text in `sections` editierbar, auch wenn `homeScreenConfig` existiert (die App liest es dort nicht). In gemischten Varianten nennt die Seite bei Eingriffen in `homeScreenConfig` die Wirkung ab 4.3.0. Der ältere Standardaufbau bleibt dabei erhalten und lässt sich über seine eigene Versionsvariante bearbeiten.
+7. **Wirkung je App-Version** nach Vertrag Entscheidung 7 mit den Mindest-Versionen aus dem Feldregister. In Varianten nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher) sind die Schalter `sections.show*` sowie Überschrift und Button-Text in `sections` editierbar, auch wenn `homeScreenConfig` existiert (die App liest es dort nicht). In gemischten Varianten nennt die Seite bei Eingriffen in `homeScreenConfig` die Wirkung ab 4.3.0. Für eine gewählte App vor 4.3.0 wird ausschließlich der Standardaufbau bearbeitet. Bei gemeinsamer Variante zeigt Studio die Wirkung geänderter Standardwerte auf neuere Apps.
 
 ## Frühere Gestaltungsvorlage zum Vergleich
 

@@ -6,7 +6,7 @@ Die App-Konfigurationseditoren benötigen einen gemeinsamen, verlustfreien Mains
 
 ## Erweiterung für Seiten & Navigation
 
-Das [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md) bündelt mehrere Plugins unter einem Einstieg. Die Erweiterung betrifft die Freigabe einzelner Beiträge, bestätigte JSON-Teilbäume und die Rückmeldung je Dokument. Sie ist getrennt vom bereits freigegebenen ersten Abgleich zu prüfen. Die Ortsangaben der betroffenen Folge-Issues zu #2180 vor Umsetzung abstimmen.
+Das [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#lieferabschnitte) bündelt die Beiträge unter **Anwendungen → App → Seiten & Navigation**. In Abschnitt 0 liest der bestehende Host den autorisierten JSON-Bestand und ermittelt pro unabhängiger Quelle die wirksame Variante für die gemeinsame Vorschau. Ab 1a prüft er die bestätigten JSON-Bereiche und meldet das Ergebnis je einzelner Speicherung. Gekoppelte Moduldokumente behalten ihre bisherige Bindung. Die Erweiterung ist getrennt vom bereits freigegebenen ersten Abgleich zu prüfen. Abweichende Ortsangaben der Folge-Issues zu #2180 vor Umsetzung angleichen.
 
 ## Freigabe und Status
 
@@ -18,7 +18,7 @@ Der Gesamtentwurf bleibt freigegeben. Der erste schreibende Lieferabschnitt nutz
 - Vor dem Write frisch lesen, erkannte Konflikte feldbezogen auflösen, nur eigene Änderungen anwenden, danach unabhängig zurücklesen.
 - Der Redakteur wählt bestehende und unversionierte Varianten, legt neue Versionen als vollständige Kopie einer gewählten Variante an und löscht gezielt Varianten.
 - Eigene Konfigurationsrechte je Plugin; zusätzliches übergreifendes Recht für das Anlegen und Löschen ganzer Dokumentvarianten.
-- Speichern nach Änderungsvorschau unmittelbar im Mainserver; keine dauerhaften Studio-Entwürfe oder separate Veröffentlichung.
+- Speichern nach Änderungsvorschau unmittelbar im Mainserver; keine dauerhaften Studio-Entwürfe oder separate Veröffentlichung in der zentralen Pflege. Für delegierte Seiten gilt später [Abschnitt 2](../add-app-navigation-configuration/design.md#dezentrale-pflege).
 - Erster Lieferabschnitt: je eine kleine Feldgruppe aus „Allgemein“ und „Design“ auf `globalSettings`, mit exakter Versionsauswahl und Readback. Als belegte erste Felder sind `settings.locationService.showAlternativeLocationButton` und `appDesignSystem.serviceTiles.numberOfLines` vorgesehen.
 
 ## Grenzen

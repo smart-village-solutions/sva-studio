@@ -14,6 +14,37 @@ const state = getProjectionTestState();
 describe('content projection schema and binding compatibility', () => {
   registerProjectionFixture();
 
+  it('refreshes each principal once when both sync states request the same POI type', async () => {
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    const contentType = 'poi.point-of-interest';
+    state.listSvaMainserverProjection.mockResolvedValue({
+      data: [
+        {
+          id: 'poi-1',
+          contentType,
+          title: 'Rathaus',
+          visible: true,
+          createdAt: '2026-06-20T10:00:00.000Z',
+          updatedAt: '2026-06-21T10:00:00.000Z',
+        },
+      ],
+      skippedInvalidCount: 0,
+      pagination: { page: 1, pageSize: 100, hasNextPage: false },
+    });
+
+    const result = await refreshProjectedContents(ctx, {
+      visibleTypes: [contentType, contentType],
+      force: true,
+    });
+    await expect(result.json()).resolves.toMatchObject({
+      data: { status: 'completed', syncStates: [{ contentType }, { contentType }] },
+    });
+    const principals = state.listSvaMainserverProjection.mock.calls.map(
+      ([input]) => input.actingPrincipalType
+    );
+    expect(principals.sort()).toEqual(['organization', 'user']);
+  });
+
   it('returns an empty list when type and visibleType do not intersect', async () => {
     const response = await listProjectedContents(ctx, {
       page: 1,

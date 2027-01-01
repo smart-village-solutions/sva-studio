@@ -4,11 +4,7 @@ import {
   usePluginTranslation,
 } from '@sva/plugin-sdk';
 import * as React from 'react';
-import {
-  useStudioLocationMap,
-  useStudioMapStyle,
-  StudioMapStyleControl,
-} from '@sva/studio-ui-react';
+import { StudioLocationMap } from '@sva/studio-ui-react';
 
 import { loadPoiLocationMapRuntime, type PoiMapLibreModule } from './poi.location-map.runtime.js';
 
@@ -54,29 +50,16 @@ export function PoiLocationMap({
     readMapStylePreferenceKey,
     readMapStylePreferenceKey
   );
-  const mapStyle = useStudioMapStyle(styleUrl, preferenceKey);
-  const mapT = usePluginTranslation('shared');
-  const { containerRef } = useStudioLocationMap({
-    runtime,
-    styleUrl: mapStyle.styleUrl,
-    latitude,
-    longitude,
-    onCoordinatesChange,
-    onError,
-  });
-
   return (
-    <div className="relative">
-      <div
-        ref={containerRef}
-        className="min-h-[320px] w-full overflow-hidden rounded-lg border border-border/70"
-      />
-      <StudioMapStyleControl
-        t={mapT}
-        styleUrl={mapStyle.styleUrl}
-        onChange={mapStyle.chooseStyle}
-        disabled={!runtime}
-      />
-    </div>
+    <StudioLocationMap
+      runtime={runtime}
+      styleUrl={styleUrl}
+      preferenceKey={preferenceKey}
+      mapT={usePluginTranslation('shared')}
+      latitude={latitude}
+      longitude={longitude}
+      onCoordinatesChange={onCoordinatesChange}
+      onError={onError}
+    />
   );
 }

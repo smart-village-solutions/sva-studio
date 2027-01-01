@@ -88,6 +88,7 @@ const UsageFields = ({
     <StudioField id={`content-media-${usage.uiId}-${suffix}`} label={label}>
       <Input
         id={`content-media-${usage.uiId}-${suffix}`}
+        maxLength={suffix === 'alt' ? supportedFields.altTextMaxLength : undefined}
         value={value}
         onChange={(event) => onUpdate(patch(event.currentTarget.value))}
       />
@@ -95,7 +96,7 @@ const UsageFields = ({
   );
   return (
     <StudioFieldGroup columns={2}>
-      {usage.localDraft ? (
+      {supportedFields.url === false ? null : usage.localDraft ? (
         <StudioField id={`content-media-${usage.uiId}-url`} label={labels.fields.url}>
           <Input id={`content-media-${usage.uiId}-url`} value="" inputMode="url" disabled />
         </StudioField>

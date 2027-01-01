@@ -61,7 +61,9 @@ export type ContentMediaUsageBlockLabels = Readonly<{
 }>;
 
 export type ContentMediaUsageSupportedFields = Readonly<{
+  url?: boolean;
   altText?: boolean;
+  altTextMaxLength?: number;
   caption?: boolean;
   credit?: boolean;
   license?: boolean;

@@ -154,7 +154,7 @@ export function ContentMediaPickerOverlay({
   translate,
 }: Readonly<{
   media: ReturnType<typeof useContentMediaPicker>;
-  onAddManual: (persistentUrl?: string) => string;
+  onAddManual?: (persistentUrl?: string) => string;
   translate: (key: string) => string;
 }>) {
   const { assets, picker, capabilities, imagesOnly } = media;

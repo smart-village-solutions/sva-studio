@@ -6,9 +6,10 @@ import {
   usePluginTranslation,
 } from '@sva/plugin-sdk';
 import {
-  StudioMapStyleControl,
-  useStudioLocationMap,
-  useStudioMapStyle,
+  StudioLocationMap,
+  StudioCoordinateFields,
+  Alert,
+  AlertDescription,
   type StudioLocationMapRuntime,
 } from '@sva/studio-ui-react';
 
@@ -62,29 +63,40 @@ export function StationLocation({
     readMapStylePreferenceKey,
     readMapStylePreferenceKey
   );
-  const { styleUrl, chooseStyle } = useStudioMapStyle(style, key);
-  const { containerRef } = useStudioLocationMap({
-    runtime,
-    styleUrl,
-    latitude: mapCoordinate(latitude, 'latitude'),
-    longitude: mapCoordinate(longitude, 'longitude'),
-    onCoordinatesChange: (point) => {
-      if (!disabled) onChange(point);
-    },
-    onError: setError,
-  });
   return (
     <>
-      {error && <p role="status">{pt('mapUnavailable')}</p>}
-      {runtime && (
-        <div className="relative" inert={disabled}>
-          <div
-            ref={containerRef}
-            className="min-h-64 w-full overflow-hidden rounded-xl border border-border"
-          />
-          <StudioMapStyleControl t={t} styleUrl={styleUrl} onChange={chooseStyle} />
-        </div>
+      {error && (
+        <Alert>
+          <AlertDescription>{pt('mapUnavailable')}</AlertDescription>
+        </Alert>
       )}
+      {runtime && (
+        <StudioLocationMap
+          runtime={runtime}
+          disabled={disabled}
+          styleUrl={style}
+          preferenceKey={key}
+          mapT={t}
+          latitude={mapCoordinate(latitude, 'latitude')}
+          longitude={mapCoordinate(longitude, 'longitude')}
+          onCoordinatesChange={(point) => {
+            if (!disabled) onChange(point);
+          }}
+          onError={setError}
+        />
+      )}
+      <StudioCoordinateFields
+        idPrefix="station"
+        required
+        maxLength={128}
+        summary={pt('coordinates')}
+        latitudeLabel={pt('latitude')}
+        longitudeLabel={pt('longitude')}
+        latitude={latitude}
+        longitude={longitude}
+        onLatitudeChange={(value) => onChange({ latitude: value, longitude })}
+        onLongitudeChange={(value) => onChange({ latitude, longitude: value })}
+      />
     </>
   );
 }

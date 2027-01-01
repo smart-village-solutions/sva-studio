@@ -105,6 +105,7 @@ function useAccess(record?: Station) {
     session.permissionActions.includes('measurement-stations.publish');
   const open = state.data?.pending;
   return {
+    permissionActions: session.permissionActions,
     writable,
     assignable,
     state,

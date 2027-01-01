@@ -55,15 +55,13 @@ function generalPanel({
           {pending.label} · {pending.id} · {pt('after')}
         </p>
       )}
-      {(['name', 'network', 'latitude', 'longitude', 'description'] as const).map((f) => {
+      {(['name', 'network', 'description'] as const).map((f) => {
         const props = {
           id: 'station-' + f,
           value: form[f],
           required: f !== 'description',
           readOnly: f === 'network' && Boolean(current || pending),
-          maxLength: { description: 2000, name: 255, network: 128, latitude: 128, longitude: 128 }[
-            f
-          ],
+          maxLength: { description: 2000, name: 255, network: 128 }[f],
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             setForm({ ...form, [f]: e.target.value });
             guard.markChanged();

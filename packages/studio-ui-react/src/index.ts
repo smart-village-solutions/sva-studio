@@ -226,6 +226,7 @@ export {
   type StudioPaginationProps,
 } from './studio-content-editor-primitives.js';
 export * from './studio-location-map.js';
+export * from './studio-location-fields.js';
 export { cn } from './utils.js';
 export {
   StudioContentHistory,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   listWasteTours: vi.fn<() => Promise<readonly unknown[]>>(),
@@ -125,28 +125,39 @@ describe('annual tour transfer transaction', () => {
     expect(mocks.listWasteTourDateShifts).toHaveBeenCalledOnce();
   });
 
-  it('locks the target year and commits only after writing the selected mapped tours', async () => {
-    const input = createInput();
-    const result = await createWasteAnnualTourTransferInTransaction(input);
-    expect(input.client.query).toHaveBeenCalledWith('BEGIN');
-    expect(input.client.query).toHaveBeenCalledWith(
-      'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));',
-      ['tenant-a', 'waste-annual-tour-transfer:2027']
-    );
-    expect(input.client.query).toHaveBeenCalledWith(expect.stringContaining('LOCK TABLE'));
-    expect(mocks.writeMappedTours).toHaveBeenCalledWith(input.client, expect.anything(), [
-      mappedTour,
-    ]);
-    expect(input.client.query).toHaveBeenCalledWith('COMMIT');
-    expect(result).toMatchObject({
-      sourceYear: 2026,
-      targetYear: 2027,
-      createdTourIds: [targetTourId],
-      createdCount: 1,
-      existingCount: 0,
-      listTarget: { tourValidityPeriod: 'next', status: 'draft' },
-    });
-  });
+  it.each([
+    { currentYear: 2026, tourValidityPeriod: 'next' },
+    { currentYear: 2027, tourValidityPeriod: 'current' },
+  ])(
+    'locks the target year and commits mapped tours for $tourValidityPeriod',
+    async ({ currentYear, tourValidityPeriod }) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      vi.setSystemTime(new Date(Date.UTC(currentYear, 0, 1)));
+      const input = { ...createInput(), currentYear };
+      const result = await createWasteAnnualTourTransferInTransaction(input);
+      expect(input.client.query).toHaveBeenCalledWith('BEGIN');
+      expect(input.client.query).toHaveBeenCalledWith(
+        'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));',
+        ['tenant-a', 'waste-annual-tour-transfer:2027']
+      );
+      expect(input.client.query).toHaveBeenCalledWith(expect.stringContaining('LOCK TABLE'));
+      expect(mocks.writeMappedTours).toHaveBeenCalledWith(input.client, expect.anything(), [
+        mappedTour,
+      ]);
+      expect(input.client.query).toHaveBeenCalledWith('COMMIT');
+      expect(result).toMatchObject({
+        sourceYear: 2026,
+        targetYear: 2027,
+        createdTourIds: [targetTourId],
+        createdCount: 1,
+        existingCount: 0,
+        listTarget: { tourValidityPeriod, status: 'draft' },
+      });
+    }
+  );
 
   it('treats an identical existing target as idempotent without writing it again', async () => {
     mocks.listWasteTours.mockResolvedValue([{ ...targetTour, createdAt: 'now', updatedAt: 'now' }]);

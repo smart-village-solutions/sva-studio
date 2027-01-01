@@ -88,6 +88,22 @@ describe('content list api dispatch', () => {
     expect(state.refreshProjectedContents).not.toHaveBeenCalled();
   });
 
+  it('uses the filtered read path for maps without requesting bulk selection', async () => {
+    state.listProjectedContents.mockResolvedValue(Response.json({ groups: [] }));
+    const url =
+      'https://studio.test/api/v1/iam/contents?view=map&status=published&bounds=10,50,12,52';
+    expect((await dispatchAggregatedContentListRequest(new Request(url)))?.status).toBe(200);
+    expect(state.listProjectedContents).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ status: 'published' }),
+      undefined,
+      { bounds: [10, 50, 12, 52] }
+    );
+    expect(
+      (await dispatchAggregatedContentListRequest(new Request(url + '&selection=all')))?.status
+    ).toBe(400);
+  });
+
   it('delegates GET /api/v1/iam/contents to the projected list handler with a normalized query', async () => {
     state.listProjectedContents.mockResolvedValue(
       new Response(

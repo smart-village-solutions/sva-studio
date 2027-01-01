@@ -42,6 +42,7 @@
     "@sva/plugin-generic-items": "workspace:*",
     "@sva/plugin-ivcampus": "workspace:*",
     "@sva/plugin-jobs": "workspace:*",
+    "@sva/plugin-measurement-stations": "workspace:*",
     "@sva/plugin-news": "workspace:*",
     "@sva/plugin-poi": "workspace:*",
     "@sva/plugin-projects": "workspace:*",
@@ -53,6 +54,7 @@
     "@sva/plugin-tours": "workspace:*",
     "@sva/plugin-vouchers": "workspace:*",
     "@sva/plugin-weather": "workspace:*",
+    "@sva/plugin-app-general": "workspace:*",
     "@sva/routing": "workspace:*",
     "@sva/server-runtime": "workspace:*",
     "@sva/studio-module-iam": "workspace:*",
@@ -69,6 +71,7 @@
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",
     "fflate": "^0.8.2",
+    "maplibre-gl": "6.9.0",
     "nitro": "3.0.260429-beta",
     "pg": "^8.23.1",
     "postcss": "^8.5.23",
@@ -101,7 +104,7 @@
     "oxc-coverage-instrument": "^0.21.2",
     "tooling-testing": "workspace:*",
     "typescript": "^6.0.3",
-    "vite": "^8.3.3",
+    "vite": "^8.3.7",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   }

@@ -85,6 +85,8 @@ const preview = {
 
 describe('WasteToursAnnualTransferDialog', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-10T09:00:00.000Z'));
     vi.clearAllMocks();
     api.preview.mockResolvedValue(preview);
     api.create.mockResolvedValue({
@@ -104,6 +106,7 @@ describe('WasteToursAnnualTransferDialog', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     vi.unstubAllGlobals();
   });

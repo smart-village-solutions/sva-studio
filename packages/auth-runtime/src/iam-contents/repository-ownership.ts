@@ -1,7 +1,7 @@
 import type { IamContentOwnerPrincipal } from '@sva/core';
 import type { withInstanceScopedDb } from '../iam-account-management/shared.js';
 import { resolveContentOwnerPrincipal } from './ownership-principal.js';
-import type { ContentRow } from './repository-types.js';
+import type { ContentRow, UpdateContentInput } from './repository-types.js';
 
 export type ContentOwnershipTransferErrorCode =
   | 'content_not_found'
@@ -82,3 +82,36 @@ export const assertActiveOwnershipTarget = async (
     throw new ContentOwnershipTransferError('ownership_target_inactive');
   }
 };
+
+export class ContentRevisionConflict extends Error {}
+
+export async function assertStationMutation(
+  client: Parameters<Parameters<typeof withInstanceScopedDb>[1]>[0],
+  row: ContentRow,
+  input?: UpdateContentInput
+) {
+  if (input?.expectedRevision !== undefined && row.current_revision_ref !== input.expectedRevision)
+    throw new ContentRevisionConflict();
+  if (row.content_type !== 'measurement-stations.station') return;
+  const result = await client.query(
+    `SELECT n.name, a.pending_change IS NOT NULL AS pending
+   FROM iam.measurement_assignments a JOIN iam.measurement_networks n USING(instance_id)
+   WHERE a.instance_id=$1 AND a.content_id=$2 AND a.valid_until IS NULL`,
+    [row.instance_id, row.id]
+  );
+  const binding = result.rows[0];
+  if (!binding) return;
+  if (!input || input.organizationId !== undefined || input.confirmedExternalOwner)
+    throw new ContentOwnershipTransferError('ownership_source_changed');
+  const payload = input.payload;
+  if (
+    binding.pending ||
+    (payload !== undefined &&
+      (!payload ||
+        typeof payload !== 'object' ||
+        Array.isArray(payload) ||
+        !('network' in payload) ||
+        payload.network !== binding.name))
+  )
+    throw new ContentRevisionConflict();
+}

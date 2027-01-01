@@ -132,6 +132,10 @@ vi.mock('../routes/app-configuration/-places-page', () => ({
   AppModulePlacesPage: () => <div data-testid="app-module-places-page">places</div>,
 }));
 
+vi.mock('../routes/app-configuration/-events-page', () => ({
+  AppModuleEventsPage: () => <div data-testid="app-module-events-page">events</div>,
+}));
+
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   lazyRouteComponent: (await importOriginal<typeof import('@tanstack/react-router')>()).lazyRouteComponent,
   useBlocker: () => ({ status: 'idle', proceed: undefined, reset: undefined }),
@@ -301,6 +305,15 @@ vi.mock('../lib/plugins', async () => {
       ],
     ],
     [
+      'measurement-stations',
+      'measurement-stations.station',
+      {
+        StationDetail: () => <div data-testid="station-detail" />,
+        StationEditor: () => <div data-testid="station-editor" />,
+      },
+      [['measurementStationsDetail', 'StationDetail'], ['measurementStationsEditor', 'StationEditor']],
+    ],
+    [
       'jobs',
       'jobs.job',
       {
@@ -327,7 +340,7 @@ vi.mock('../lib/plugins', async () => {
         resourceId: `${id}.content`,
         contentUi: {
           contentType,
-          ...(id === 'jobs' || id === 'faq'
+          ...(id === 'jobs' || id === 'faq' || id === 'measurement-stations'
             ? { hostContentList: { usePluginListView: true, dataSource: 'host-projection' } }
             : {}),
           bindings: Object.fromEntries(
@@ -425,7 +438,13 @@ vi.mock('../lib/plugins', async () => {
     studioContentTypes: [],
     studioBuildTimeRegistry: {
       adminResources,
-      contentTypes: [{ contentType: 'faq', titleKey: 'faq.navigation.title' }],
+      contentTypes: [
+        { contentType: 'faq', titleKey: 'faq.navigation.title' },
+        {
+          contentType: 'measurement-stations.station',
+          studioContentType: { requiredReadAction: 'measurement-stations.read' },
+        },
+      ],
       mainserverGenericTypeRegistry: new Map([['FAQ', 'faq']]),
       pluginPermissionRegistry: new Map(),
     },
@@ -441,6 +460,7 @@ vi.mock('../providers/auth-provider', () => ({
 }));
 
 vi.mock('../hooks/use-organization-context', () => ({
+  ORGANIZATION_CONTEXT_CHANGE_EVENT: 'studio:before-organization-switch',
   useOrganizationContext: () => ({
     context: routeState.organizationContext,
     isLoading: routeState.organizationContextIsLoading,
@@ -1190,6 +1210,18 @@ describe('appRouteBindings', () => {
     expect((await screen.findByTestId('app-module-places-page')).textContent).toBe('places');
   });
 
+  it('binds the events module page lazily (#2189)', async () => {
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const EventsPage = appRouteBindings.appModuleEvents;
+    if (!EventsPage) throw new Error('missing events binding');
+    expect(EventsPage.preload).toBeTypeOf('function');
+    await EventsPage.preload?.();
+
+    render(<EventsPage />);
+
+    expect((await screen.findByTestId('app-module-events-page')).textContent).toBe('events');
+  });
+
   it('renders the concrete modules binding instead of the system placeholder', async () => {
     const { appRouteBindings } = await import('./app-route-bindings');
 
@@ -1889,6 +1921,20 @@ describe('appRouteBindings', () => {
     expect(screen.getByTestId('news-edit-page')).toBe(editor);
     expect(editor.closest('fieldset')?.disabled).toBe(true);
     expect(screen.getByText('Resource principal loading').classList.contains('sr-only')).toBe(true);
+  });
+
+  it.each([
+    ['measurementStationsDetail', 'station-detail'],
+    ['measurementStationsEditor', 'station-editor'],
+  ] as const)('opens local %s without a Mainserver resource lookup', async (binding, testId) => {
+    routeState.authUser = { id: 'editor', instanceId: 'test' };
+    routeState.params = { id: 'local-station' };
+    const { appRouteBindings } = await import('./app-route-bindings');
+    const Page = appRouteBindings[binding];
+    render(<Page />);
+    expect(await screen.findByTestId(testId)).toBeTruthy();
+    expect(routeState.requestMainserverJson).not.toHaveBeenCalled();
+    expect(routeState.getContent).not.toHaveBeenCalled();
   });
 
   it.each([

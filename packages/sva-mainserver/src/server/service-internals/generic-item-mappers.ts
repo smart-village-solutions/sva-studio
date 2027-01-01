@@ -1,3 +1,4 @@
+import { projectionPosition } from './mappers-shared-schemas.js';
 import { z } from 'zod';
 import type { IamProjectedJobFields } from '@sva/core';
 
@@ -170,6 +171,7 @@ export const mapGenericItemDetail = (item: SvaMainserverGenericItemFragment | nu
       contentType: 'generic-items.generic-item' as const,
       status: 'published' as const,
       genericType: parsed.data.genericType,
+      ...(jobList && item ? projectionPosition(item) : {}),
       ...(jobList ? { jobList } : {}),
       ...(constructionSiteList ? { constructionSiteList } : {}),
       ...mapGenericItemScalarFields(parsed.data, createdAt),

@@ -1,14 +1,14 @@
 ## ADDED Requirements
 
-### Requirement: Seite „Startseite“ unter App › Module
+### Requirement: Startseite als eigenständiger Beitrag unter Seiten & Navigation
 
-Das Studio MUST die Seite `/app-configuration/modules/home` mit dem Reiter „Aufbau“ und eine Kachel „Startseite“ in der Modul-Übersicht bereitstellen. Die Seite MUST zu einem eigenen Plugin gehören. Rechte, Navigation, Versionswähler, Feldzustände und fehlende Datei MUST `add-app-configuration-module-contract` folgen, auch bei direkten API-Aufrufen.
+Das Studio MUST den Reiter „Startseite“ unter „Anwendungen → App → Seiten & Navigation“ mit eigenem Plugin und Versionswähler anbieten. Aktivierung, Berechtigungen und Feldzustände MUST auch für direkte API-Aufrufe gelten. Das Studio MUST Elementbibliothek, App-Vorschau und Eigenschaften getrennt zeigen und die gemeinsame JSON-Bearbeitung verwenden.
 
-#### Scenario: Von der Übersicht zur Startseite
+#### Scenario: Startseite ohne Navigationsrechte
 
-- **GIVEN** ein Nutzer hat das Leserecht des Startseiten-Plugins und das Plugin ist aktiv
-- **WHEN** er „App“ › „Module“ öffnet und die Kachel „Startseite“ wählt
-- **THEN** öffnet sich die Seite „Startseite“ mit dem Reiter „Aufbau“
+- **GIVEN** nur das aktive Startseiten-Plugin ist lesbar
+- **WHEN** die Redaktion „Seiten & Navigation“ öffnet
+- **THEN** erreicht sie den Reiter „Startseite“ ohne Zugriff auf die zentrale Hauptnavigation
 
 #### Scenario: Allgemeine Rechte allein genügen nicht
 
@@ -18,7 +18,7 @@ Das Studio MUST die Seite `/app-configuration/modules/home` mit dem Reiter „Au
 
 ### Requirement: Sichtbarkeit ohne homeScreenConfig
 
-Fehlt `homeScreenConfig`, ist es `null` oder leer, MUST die Seite den Standardaufbau der App zeigen. „Abschnitt anzeigen“ MUST dann bei Nachrichten, Orte und Touren und Veranstaltungen `sections.showNews`, `sections.showPointsOfInterestAndTours` bzw. `sections.showEvents` schreiben. `sections.show*: null` MUST als aus erscheinen. Das Studio MUST NOT `homeScreenConfig` anlegen.
+Fehlt `homeScreenConfig`, ist es `null` oder leer, MUST die Seite den Standardaufbau der App zeigen. „Abschnitt anzeigen“ MUST dann bei Nachrichten, Orte und Touren und Veranstaltungen `sections.showNews`, `sections.showPointsOfInterestAndTours` bzw. `sections.showEvents` schreiben. `sections.show*: null` MUST als aus erscheinen. Beim Bearbeiten des Standardaufbaus MUST die vorhandene Darstellung der Liste (fehlend, `null` oder leer) unverändert bleiben.
 
 #### Scenario: Veranstaltungen ausblenden
 
@@ -30,18 +30,40 @@ Fehlt `homeScreenConfig`, ist es `null` oder leer, MUST die Seite den Standardau
 #### Scenario: Schalter mit null
 
 - **GIVEN** `homeScreenConfig` fehlt und `sections.showNews` ist `null`
-- **WHEN** der Redakteur den Reiter „Aufbau“ öffnet
+- **WHEN** der Redakteur den Reiter „Startseite“ öffnet
 - **THEN** steht „Abschnitt anzeigen“ bei „Nachrichten“ auf aus
 
 #### Scenario: Reihenfolge ohne homeScreenConfig
 
 - **GIVEN** `homeScreenConfig` fehlt
-- **WHEN** der Redakteur den Reiter „Aufbau“ öffnet
+- **WHEN** der Redakteur den Reiter „Startseite“ öffnet
 - **THEN** sind Reihenfolge und Anzahl schreibgeschützt
+
+### Requirement: Bewusste Umstellung auf einen eigenen Aufbau
+
+Für eine gewählte App ab 4.3.0 MUST „Eigenen Aufbau erstellen“ den wirksamen Standard zunächst lokal als bearbeitbare Abschnittsliste übernehmen. Reihenfolge, Sichtbarkeit einschließlich ausgeblendeter Bereiche, Quellen und geerbte Texte MUST erhalten bleiben. Die Redaktion MUST die Vorschau, die Unterschiede und den Versionsbereich vor dem Speichern bestätigen. Nur bei eindeutig abbildbarem Aufbau und gültiger, nicht leerer Liste darf der Host die Umstellung in der vorhandenen Variante speichern. Die bisherigen `sections`-Werte MUST erhalten bleiben. Diese Grenzen MUST auch bei JSON-Änderungen und direkten Aufrufen gelten.
+
+#### Scenario: Umstellung ohne Änderungen übernehmen
+
+- **GIVEN** App 5.0.0 verwendet den Standardaufbau mit `sections.showEvents: null` in einer auch für ältere Apps wirksamen Variante
+- **WHEN** die Redaktion „Eigenen Aufbau erstellen“ wählt und die Übernahme bestätigt
+- **THEN** enthält die Liste beim Veranstaltungsblock `show: false` und die bisherigen Quellen und Reihenfolgen bleiben erhalten
+- **AND** Apps vor 4.3.0 verwenden weiterhin den unveränderten Standardaufbau
+
+#### Scenario: Abbruch oder unklare Übernahme
+
+- **WHEN** die Redaktion abbricht oder eine wirksame Quelle nicht eindeutig übernommen werden kann
+- **THEN** bleibt die gespeicherte Variante unverändert
+
+#### Scenario: Letzter Abschnitt entfällt
+
+- **GIVEN** ein eigener Aufbau enthält nur einen Abschnitt
+- **WHEN** die Redaktion diesen entfernt
+- **THEN** zeigt Studio vor dem Speichern den wirksamen Standardaufbau und verlangt eine ausdrückliche Bestätigung der Rückkehr
 
 ### Requirement: Abschnitte mit homeScreenConfig
 
-Ist `homeScreenConfig` gesetzt, MUST die Seite je Eintrag die Reihenfolge, bei bekannten Abschnitten „Abschnitt anzeigen“ (`show`) und bei Nachrichten, Orte und Touren und Veranstaltungen auch die Anzahl (`queryVariables.limit`, ganze Zahl größer 0) bearbeitbar machen. Nicht bearbeitete Schlüssel und unbekannte Einträge MUST erhalten bleiben. Neue Einträge MUST `invalid` ergeben.
+Ist `homeScreenConfig` eine nicht leere Liste, MUST die Seite je Eintrag die Reihenfolge, bei bekannten Abschnitten „Abschnitt anzeigen“ (`show`) und bei Nachrichten, Orte und Touren und Veranstaltungen auch die Anzahl (`queryVariables.limit`, ganze Zahl größer 0) bearbeitbar machen. Nicht bearbeitete Schlüssel und unbekannte Einträge MUST erhalten bleiben. Das Studio MUST unterstützte Abschnitte hinzufügen, wiederholen und entfernen können. Der Host MUST Typ, Quelle, Versionsgrenze und Zuständigkeit prüfen und unzulässige neue Einträge zurückweisen. Den Wechsel zum Standardaufbau MUST die Redaktion auch bei einer Änderung im JSON-Modus bestätigen.
 
 #### Scenario: Umsortieren erhält Sonderangaben
 
@@ -62,14 +84,39 @@ Ist `homeScreenConfig` gesetzt, MUST die Seite je Eintrag die Reihenfolge, bei b
 - **WHEN** der Redakteur einen anderen Abschnitt ändert und speichert
 - **THEN** bleibt der unbekannte Eintrag an seiner Position unverändert
 
-#### Scenario: Neuer Abschnitt
+#### Scenario: Zwei Karussells mit verschiedenen Quellen
 
-- **WHEN** ein Request einen Eintrag mit `origin: null` an `homeSections` sendet
-- **THEN** antwortet der Server mit `invalid` und schreibt nichts
+- **GIVEN** zwei sichtbare Karussells verwenden die Standardquelle und eine eigene Datei über `publicJsonFile`
+- **WHEN** die Redaktion für den zweiten Abschnitt eine andere vorhandene Quelle wählt
+- **THEN** zeigt die Vorschau die dazu wirksame Variante
+- **AND** das Speichern verändert nur den Verweis im zweiten Abschnitt und keinen Inhalt der verlinkten Dateien
+
+#### Scenario: Abweichendes Ziel der Veranstaltungsliste
+
+- **GIVEN** der Startseitenblock enthält einen Filter, den die App beim Öffnen der weiterführenden Liste nicht übernimmt
+- **WHEN** die Redaktion die Vorschau prüft
+- **THEN** erkennt sie die unterschiedlichen Parameter und Ergebnisse für Block und Ziel
+
+#### Scenario: Zwei Veranstaltungsabschnitte
+
+- **GIVEN** die wirksame Variante unterstützt mehrere Abschnitte
+- **WHEN** die Redaktion eine zweite Veranstaltungsliste mit einem anderen Filter ergänzt
+- **THEN** behalten beide ihre eigenen Abfragen und die vorhandene Liste ihre Zusatzfelder
+
+#### Scenario: Eingeschränkte Darstellung
+
+- **GIVEN** die Startseite enthält Service und „Über die App“
+- **WHEN** die Vorschau zur Tabbar wechselt
+- **THEN** kennzeichnet der Editor die ausgeblendeten Abschnitte und erhält ihre Quellen
+
+#### Scenario: Unzulässiger neuer Abschnitt
+
+- **WHEN** ein neuer Abschnitt eine nicht autorisierte Quelle referenziert
+- **THEN** lehnt der Host die Änderung vor dem Schreiben ab
 
 ### Requirement: Überschrift und Button der Listenblöcke
 
-Bei Orte und Touren und Veranstaltungen MUST die Seite Überschrift und Button-Text anbieten. Bei einer Variante ausschließlich vor App 4.3.0 MUST die Seite die Überschrift und den Button-Text stets in `sections` lesen und ändern. Für andere Varianten gilt: Hat der Eintrag in `homeScreenConfig` ein eigenes `title` bzw. `buttonTitle`, MUST die Seite diesen Unterschlüssel ändern, sonst das Feld in `sections`. Ohne Angabe MUST die Seite den Wert nennen, der in der App gilt. Ein geleertes Feld MUST den Schlüssel entfernen; dann gilt der Wert aus `sections`, sonst der App-Standard (`HomeScreen.js` Z. 399, 417; Carsten, 14.12.2026).
+Bei Orten und Touren sowie Veranstaltungen MUST die Bearbeitung im eigenen Aufbau `title` bzw. `buttonTitle` nur im gewählten Eintrag setzen. „Standardwert verwenden“ MUST ausschließlich den gewählten lokalen Schlüssel entfernen und den wirksamen Wert aus `sections` oder dem App-Standard zeigen. Die Änderung eines gemeinsamen Standardwerts MUST als solche kenntlich sein und vor dem Speichern die betroffenen Abschnitte zeigen. Im Standardaufbau und für gewählte App-Versionen vor 4.3.0 MUST die Bearbeitung die zugehörigen Felder in `sections` verwenden.
 
 #### Scenario: Überschrift ohne eigenen Eintragswert
 
@@ -84,9 +131,16 @@ Bei Orte und Touren und Veranstaltungen MUST die Seite Überschrift und Button-T
 - **THEN** ändert sich `title` im Eintrag
 - **AND** bleibt `sections.headlineEvents` unverändert
 
+#### Scenario: Zwei Einträge erben Überschrift und Button
+
+- **GIVEN** zwei Veranstaltungsblöcke beziehen beide Texte aus `sections`
+- **WHEN** die Redaktion beim zweiten Block Titel und Button ändert
+- **THEN** erhält nur dieser Eintrag `title` und `buttonTitle` und die gemeinsamen Werte bleiben unverändert
+- **AND** „Standardwert verwenden“ am Titel entfernt nur `title` und erhält den lokalen Button-Text
+
 ### Requirement: Wirkung je App-Version
 
-Die Seite MUST die Mindest-App-Versionen aus dem Feldregister nach `add-app-configuration-module-contract` anwenden (Abschnitte ab App 4.3.0). Gilt die Variante nur für Apps vor 4.3.0 (Bereich „bis vor 4.3.0“ oder früher), MUST „Abschnitt anzeigen“ bei Nachrichten, Orte und Touren und Veranstaltungen `sections.show*` schreiben und Überschrift und Button-Text die Felder in `sections`, auch wenn `homeScreenConfig` gesetzt ist. Deckt die Variante beide Seiten der Versionsgrenze ab, MUST die Seite bei Änderungen in `homeScreenConfig` anzeigen, dass diese erst ab App 4.3.0 gelten. Der Server MUST die zugehörigen `sections`-Felder dabei erhalten. Für Änderungen, die ausschließlich den Standardaufbau älterer Apps betreffen, MUST der Hinweis auf die dafür vorgesehene Versionsvariante verweisen. Wenn ein Text in beiden App-Zweigen aus `sections` gelesen wird, MUST die Seite ihn weiterhin über das jeweilige Feld in `sections` ändern.
+Die Seite MUST die Mindestversionen des Feldregisters beachten. Für eine gewählte App vor 4.3.0 MUST sie den Standardaufbau mit `sections.show*` und den Texten in `sections` bearbeiten, auch wenn die Variante eine Abschnittsliste enthält. Der Host MUST Änderungen am eigenen Aufbau in diesem Kontext zurückweisen. Bei einem Gültigkeitsbereich über die Versionsgrenze hinweg MUST die Seite bei Änderungen in `homeScreenConfig` die Wirkung ab 4.3.0 ausweisen und die Standardwerte für ältere Apps erhalten. Änderungen gemeinsamer Standardtexte MUST ihre Wirkung auf erbende Abschnitte ausweisen.
 
 #### Scenario: Gemischte Variante mit eigenem Aufbau
 

@@ -1,4 +1,5 @@
 import { ssfInterfaceDraftSchema } from './instance-interface-ssf';
+import { thingsBoardDraftSchema } from './instance-interface-thingsboard.js';
 import { meilisearchInterfaceDraftSchema } from './instance-interface-meilisearch.js';
 import { deepLInterfaceDraftSchema } from './instance-interfaces';
 import { isValidInstanceId, mailTransportContract } from '@sva/core';
@@ -101,6 +102,7 @@ const upsertInput = z
     draft: z.discriminatedUnion('type', [
       deepLInterfaceDraftSchema,
       ssfInterfaceDraftSchema,
+      thingsBoardDraftSchema,
       meilisearchInterfaceDraftSchema,
       s3Draft,
       supabaseDraft,
@@ -126,6 +128,7 @@ const readInterfaceId = (pathname: string): string | null => {
 const secretFieldsByType: Readonly<Record<string, readonly string[]>> = {
   deepl: ['apiKey'],
   ssf_translation: ['apiKey'],
+  thingsboard: ['apiKey'],
   meilisearch: ['apiKey', 'referenceApiKey'],
   s3: ['secretAccessKey'],
   supabase: ['databaseUrl', 'serviceRoleKey'],
@@ -174,6 +177,7 @@ const responseStatusFor = (error: unknown): number => {
     message === 'ssf_translation_disable_before_cutover'
   )
     return 409;
+  if (message.startsWith('thingsboard_')) return 400;
   if (message.startsWith('meilisearch_')) return 400;
   if (isClientValidationErrorMessage(message)) return 400;
   return 500;

@@ -1,0 +1,10 @@
+{
+  "prNumber": 2666,
+  "body": "In Teststadt können Sie Messstellen auf der Karte positionieren und öffentliche Standortdaten vor der Übernahme in die Demokarte prüfen.",
+  "plugins": {
+    "measurement-stations": {
+      "version": "0.1.0",
+      "body": "Beschreiben Sie den Standort, wählen Sie eine Illustration und erläutern Sie die Messwerte. Die Freigabe auf der Wasserkarte bleibt bei der Übertragung unverändert. Angaben zu Installation, Sensor und Wartung bleiben im Studio."
+    }
+  }
+}

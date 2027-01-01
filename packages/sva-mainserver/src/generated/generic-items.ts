@@ -125,7 +125,7 @@ export type SvaMainserverGenericItemFragment = {
   readonly publicationDate?: string | null;
   readonly publishedAt?: string | null;
   readonly genericType?: string | null;
-  readonly companies?: readonly (Readonly<{ name?: string | null }> | null)[] | null;
+  readonly companies?: readonly (Readonly<{ name?: string | null; address?: SvaMainserverAddressFragment | null }> | null)[] | null;
   readonly pointOfInterest?: Readonly<{ id?: string | null }> | null;
   readonly payload?: unknown;
   readonly visible?: boolean | null;
@@ -308,7 +308,7 @@ const genericItemFields = `
   genericType
   pointOfInterest { id }
   payload
-  companies { name }
+  companies { name address { geoLocation { latitude longitude } } }
   visible
   dataProvider { id name }
   categories {

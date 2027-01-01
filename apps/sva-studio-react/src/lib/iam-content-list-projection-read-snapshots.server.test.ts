@@ -109,7 +109,7 @@ describe('content projection snapshot reads', () => {
         updated_at: '2026-06-21T10:00:00.000Z',
         updated_by: 'account-9',
         author_display_name: 'Alice',
-        payload_json: {},
+        payload_json: { points: [{ longitude: 13, latitude: 52 }] },
         status: 'published',
         validation_state: 'valid',
         history_ref: 'history-1',
@@ -136,7 +136,7 @@ describe('content projection snapshot reads', () => {
         updated_at: '2026-06-21T10:00:00.000Z',
         updated_by: 'account-9',
         author_display_name: 'Bob',
-        payload_json: {},
+        payload_json: { points: [{ longitude: 13, latitude: 52 }] },
         status: 'published',
         validation_state: 'valid',
         history_ref: 'history-2',
@@ -192,6 +192,27 @@ describe('content projection snapshot reads', () => {
       sortDirection: 'desc',
     });
 
+    const query = {
+      page: 3,
+      pageSize: 1,
+      visibleTypes: ['generic'],
+      sortDirection: 'desc',
+    } as const;
+    const map = await listProjectedContents(ctx, query, undefined, {});
+    expect(map.headers.get('Cache-Control')).toBe('no-store');
+    await expect(map.json()).resolves.toMatchObject({
+      total: 1,
+      counts: { generic: 1 },
+      groups: [{ id: 'content-1', count: 1 }],
+    });
+    const details = await listProjectedContents(ctx, query, undefined, {
+      bounds: [13, 52, 13, 52],
+      details: 1,
+    });
+    await expect(details.json()).resolves.toMatchObject({
+      matching: 1,
+      members: [{ id: 'content-1', title: 'Visible' }],
+    });
     await expect(response.json()).resolves.toMatchObject({
       data: [expect.objectContaining({ id: 'content-1', title: 'Visible' })],
       pagination: {

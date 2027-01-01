@@ -5,6 +5,7 @@ import {
   isGemVersion,
   minAppVersionEffect,
   resolveAppVersionRanges,
+  resolveFollowerVariant,
 } from './app-version-ranges.js';
 
 const record = (id: string, version: string | null, name = 'globalSettings') =>
@@ -132,4 +133,73 @@ describe('minAppVersionEffect', () => {
 
 it('matches file names case-insensitively like the Mainserver', () => {
   expect(ok([record('1', '2.0.0', 'globalsettings')]).map(({ id }) => id)).toEqual(['1']);
+});
+
+describe('resolveFollowerVariant (contract, decision 11)', () => {
+  const intro = (id: string, version: string | null) => record(id, version, 'appIntroSlides');
+  const leads = [record('1', null), record('2', '4.1.0'), record('3', '5.0.0')];
+
+  it('picks the follower variant with exactly the same range', () => {
+    const records = [...leads, intro('11', null), intro('12', '4.1.0'), intro('13', '5.0.0')];
+    expect(resolveFollowerVariant(records, 'globalSettings', '2', 'appIntroSlides')).toMatchObject({
+      status: 'matched',
+      range: { id: '12', from: '4.1.0', to: '5.0.0' },
+    });
+    expect(resolveFollowerVariant(records, 'globalSettings', '1', 'appIntroSlides')).toMatchObject({
+      status: 'matched',
+      range: { id: '11', to: '4.1.0' },
+    });
+    expect(
+      resolveFollowerVariant(
+        [...leads, intro('13', '5.0')],
+        'globalSettings',
+        '3',
+        'appIntroSlides'
+      )
+    ).toMatchObject({ status: 'matched', range: { id: '13' } });
+  });
+
+  it('opens a single unversioned follower only from the newest lead variant', () => {
+    const records = [...leads, intro('11', null)];
+    expect(resolveFollowerVariant(records, 'globalSettings', '3', 'appIntroSlides')).toEqual({
+      status: 'allVersions',
+      range: { id: '11', version: null, kind: 'all', duplicate: false },
+    });
+    expect(resolveFollowerVariant(records, 'globalSettings', '2', 'appIntroSlides')).toEqual({
+      status: 'mismatch',
+    });
+  });
+
+  it('reports a follower without a matching variant, a missing follower and a foreign lead id', () => {
+    const records = [...leads, intro('12', '4.1.0'), intro('14', '4.5.0')];
+    expect(resolveFollowerVariant(records, 'globalSettings', '3', 'appIntroSlides')).toEqual({
+      status: 'mismatch',
+    });
+    expect(resolveFollowerVariant(leads, 'globalSettings', '3', 'appIntroSlides')).toEqual({
+      status: 'missing',
+    });
+    expect(resolveFollowerVariant(records, 'globalSettings', '12', 'appIntroSlides')).toEqual({
+      status: 'foreignLead',
+    });
+  });
+
+  it('binds nothing to a duplicate lead variant (review #2181)', () => {
+    const records = [...leads, record('4', '5.0.0'), intro('13', '5.0.0')];
+    expect(resolveFollowerVariant(records, 'globalSettings', '3', 'appIntroSlides')).toEqual({
+      status: 'mismatch',
+    });
+  });
+
+  it('never picks a duplicate follower variant', () => {
+    const records = [...leads, intro('13', '5.0.0'), intro('15', '5.0.0')];
+    expect(resolveFollowerVariant(records, 'globalSettings', '3', 'appIntroSlides')).toEqual({
+      status: 'mismatch',
+    });
+  });
+
+  it('refuses unreadable version numbers', () => {
+    expect(
+      resolveFollowerVariant([...leads, intro('16', 'x y')], 'globalSettings', '3', 'appIntroSlides')
+    ).toEqual({ status: 'invalid' });
+  });
 });

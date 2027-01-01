@@ -210,6 +210,7 @@ export type SvaMainserverGenericItemInput = {
 };
 
 export type SvaMainserverGenericItem = {
+  readonly mapPosition?: Readonly<{ latitude: number; longitude: number }>;
   readonly jobList?: IamProjectedJobFields;
   readonly constructionSiteList?: IamProjectedConstructionSiteFields;
   readonly id: string;

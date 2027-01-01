@@ -3,6 +3,7 @@ import { withInstanceScopedDb } from '../iam-account-management/shared.js';
 import {
   assertActiveOwnershipTarget,
   ContentOwnershipTransferError,
+  assertStationMutation,
   hasExactConfirmedOwner,
   resolveCurrentOwnerPrincipal,
 } from './repository-ownership.js';
@@ -99,6 +100,8 @@ export const createContent = async (input: CreateContentInput): Promise<string> 
     return contentId;
   });
 
+export { ContentRevisionConflict } from "./repository-ownership.js";
+
 export const updateContent = async (input: UpdateContentInput): Promise<string | undefined> =>
   withInstanceScopedDb(input.instanceId, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));', [
@@ -111,6 +114,7 @@ export const updateContent = async (input: UpdateContentInput): Promise<string |
     if (!current) {
       return undefined;
     }
+    await assertStationMutation(client, current, input);
     if (mutationFinalized && input.confirmedExternalOwner &&
         hasExactConfirmedOwner(current, input.confirmedExternalOwner)) return input.contentId;
     if ('expectedSourcePrincipal' in input) {
@@ -198,6 +202,7 @@ export const transferContentOwnership = async (
       throw new ContentOwnershipTransferError('content_not_found');
     }
 
+    await assertStationMutation(client, current);
     const sourcePrincipal = resolveCurrentOwnerPrincipal(current);
     if (
       sourcePrincipal?.type !== input.expectedSourcePrincipal?.type ||
@@ -290,6 +295,7 @@ export const deleteContent = async (input: DeleteContentInput): Promise<string |
     if (!current) {
       return undefined;
     }
+    await assertStationMutation(client, current);
     if ('expectedSourcePrincipal' in input) {
       const sourcePrincipal = resolveCurrentOwnerPrincipal(current);
       const expectedSourcePrincipal = input.expectedSourcePrincipal ?? undefined;

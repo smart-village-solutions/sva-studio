@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { useMainserverMutationCapabilities } from '../hooks/use-mainserver-mutation-capabilities';
 import { useOrganizationContext } from '../hooks/use-organization-context';
 import { t } from '../i18n';
+import { getMainserverContentBinding } from '../lib/mainserver-content-bindings';
 import { studioBuildTimeRegistry } from '../lib/plugins';
 import { useAuth } from '../providers/auth-provider';
 import { useEffectiveAccess } from '../providers/effective-access-provider';
@@ -203,8 +204,18 @@ export const createHostOwnedPluginView = (
     return () => <TourDetailRoute Page={Component} />;
   if (!resource?.contentUi?.contentType || !viewKind || viewKind === 'list')
     return () => <Component />;
-  // StaticContent resolves variant permissions in its own Host API and has no DataProvider.
-  if (pluginId === 'static-pages')
+  // Local projections and StaticContent enforce permissions in their own APIs without a DataProvider.
+  const { contentType, hostContentList } = resource.contentUi;
+  const localProjection =
+    hostContentList?.dataSource === 'host-projection' &&
+    !getMainserverContentBinding(contentType) &&
+    studioBuildTimeRegistry.contentTypes.some(
+      (type) =>
+        type.contentType === contentType &&
+        type.studioContentType?.requiredReadAction &&
+        type.mainserverGenericType === undefined
+    );
+  if (pluginId === 'static-pages' || localProjection)
     return () => (
       <ContentEditorLeaveBoundary protectContextChanges>
         <Component />
@@ -215,7 +226,7 @@ export const createHostOwnedPluginView = (
       Page={Component}
       pluginId={pluginId}
       binding={binding}
-      contentType={resource.contentUi!.contentType}
+      contentType={contentType}
       viewKind={viewKind}
     />
   );

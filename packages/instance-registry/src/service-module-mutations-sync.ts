@@ -189,34 +189,28 @@ export const createBootstrapAdminStructureHandler =
       return { ok: false, reason: 'conflict' };
     }
 
-    const bootstrapAssignments = await assignBootstrapModulesAndSyncIam({
+    // Module grants resolve `system_admin` by role key, so the protected role must exist first.
+    // A later failure relies on the scoped instance transaction to roll back this upsert.
+    const corePermissionReconcile = await syncProtectedSystemAdminPermissions(
+      deps,
+      input.instanceId
+    );
+    const { assignedModuleIds, permissionReconcile } = await assignBootstrapModulesAndSyncIam({
       deps,
       instanceId: input.instanceId,
       requestedModuleIds,
       managedModuleIds: [...registry.keys()],
       currentAssignedModuleIds: assignedBeforeBootstrap,
     });
-    const assignedModuleIds = bootstrapAssignments.assignedModuleIds;
-    let modulePermissionReconcile = bootstrapAssignments.permissionReconcile;
-
-    let bootstrapCompleted = false;
-    try {
-      const corePermissionReconcile = await syncProtectedSystemAdminPermissions(
-        deps,
-        input.instanceId
-      );
-      bootstrapCompleted = true;
-      modulePermissionReconcile = mergeReconcileResults(
-        modulePermissionReconcile,
-        corePermissionReconcile
-      );
-    } finally {
-      await invalidateInstancePermissionSnapshots(
-        deps,
-        input.instanceId,
-        bootstrapCompleted ? 'instance_admin_bootstrapped' : 'instance_module_assigned'
-      );
-    }
+    const modulePermissionReconcile = mergeReconcileResults(
+      permissionReconcile,
+      corePermissionReconcile
+    );
+    await invalidateInstancePermissionSnapshots(
+      deps,
+      input.instanceId,
+      'instance_admin_bootstrapped'
+    );
 
     await deps.repository.appendAuditEvent({
       instanceId: input.instanceId,

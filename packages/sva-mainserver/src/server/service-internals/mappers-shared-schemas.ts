@@ -161,3 +161,37 @@ export const openingHourSchema = z.object({
   useYear: z.boolean().nullish(),
   description: z.string().nullish(),
 });
+
+const validAxis = (value: unknown, limit: number) => {
+  const number =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim())
+        ? Number(value)
+        : NaN;
+  return Math.abs(number) <= limit ? number : undefined;
+};
+
+export const projectionPosition = (source: Record<string, unknown>) => {
+  const companies: unknown[] = Array.isArray(source.companies) ? source.companies : [];
+  const options: unknown[] = [
+    ...(Array.isArray(source.addresses) ? source.addresses : []),
+    source.address,
+    source.location,
+    ...(Array.isArray(source.locations) ? source.locations : []),
+    ...companies.map((company) =>
+      company && typeof company === 'object' && 'address' in company ? company.address : undefined
+    ),
+  ];
+  for (const entry of options) {
+    if (!entry || typeof entry !== 'object' || !('geoLocation' in entry)) continue;
+    const geo = entry.geoLocation;
+    if (!geo || typeof geo !== 'object') continue;
+    const { latitude, longitude } = geo as Record<string, unknown>;
+    const lat = validAxis(latitude, 90);
+    const lng = validAxis(longitude, 180);
+    if (lat !== undefined && lng !== undefined)
+      return { mapPosition: { latitude: lat, longitude: lng } };
+  }
+  return {};
+};

@@ -1,11 +1,13 @@
 // Generated-style documents backed by the checked-in Mainserver schema snapshot.
+const point = 'geoLocation { latitude longitude }';
+const venues = `addresses { ${point} } location { ${point} }`;
 const provider = `dataProvider { id name }`;
 const categories = `categories { id }`;
 
 export const svaMainserverNewsProjectionListDocument = /* GraphQL */ `
   query SvaMainserverNewsProjectionList($limit: Int, $skip: Int, $order: NewsItemsOrder) {
     newsItems(limit: $limit, skip: $skip, order: $order) {
-      id title contentBlocks { title } author createdAt updatedAt publicationDate publishedAt visible ${categories} ${provider}
+      id title address { ${point} } contentBlocks { title } author createdAt updatedAt publicationDate publishedAt visible ${categories} ${provider}
     }
   }
 `;
@@ -13,7 +15,7 @@ export const svaMainserverNewsProjectionListDocument = /* GraphQL */ `
 export const svaMainserverEventProjectionListDocument = /* GraphQL */ `
   query SvaMainserverEventProjectionList($limit: Int, $skip: Int, $order: EventRecordsOrder) {
     eventRecords(limit: $limit, skip: $skip, order: $order) {
-      id title createdAt updatedAt visible category { id } ${categories} ${provider}
+      id title createdAt updatedAt visible ${venues} category { id } ${categories} ${provider}
     }
   }
 `;
@@ -21,7 +23,7 @@ export const svaMainserverEventProjectionListDocument = /* GraphQL */ `
 export const svaMainserverPoiProjectionListDocument = /* GraphQL */ `
   query SvaMainserverPoiProjectionList($limit: Int, $skip: Int, $order: PointsOfInterestOrder) {
     pointsOfInterest(limit: $limit, skip: $skip, order: $order) {
-      id name createdAt updatedAt active visible category { id } ${categories} ${provider}
+      id name createdAt updatedAt active visible ${venues} category { id } ${categories} ${provider}
     }
   }
 `;
@@ -31,8 +33,9 @@ export const svaMainserverGenericItemProjectionListDocument = /* GraphQL */ `
     genericItems(limit: $limit, skip: $skip, order: $order) {
       id title genericType author payload pointOfInterest { id } createdAt updatedAt publicationDate publishedAt visible ${provider}
       categories { id name @include(if: $includeConstructionSiteFields) }
-      companies @include(if: $includeJobFields) { name }
-      locations @include(if: $includeConstructionSiteFields) { name }
+      companies @include(if: $includeJobFields) { name address { ${point} } }
+      addresses { ${point} }
+      locations { name @include(if: $includeConstructionSiteFields) ${point} }
       dates @include(if: $includeDates) { dateStart @include(if: $includeConstructionSiteFields) dateEnd }
     }
   }

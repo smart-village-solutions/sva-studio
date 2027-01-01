@@ -3,7 +3,6 @@ import { getWorkspaceContext } from '@sva/server-runtime';
 import {
   createListErrorResponse,
   MAINSERVER_PROGRESSIVE_FETCH_PAGE_SIZE,
-  MAINSERVER_PROJECTION_ITEM_LIMIT,
   normalizeApiErrorCode,
   readProjectionFailureCode,
 } from './iam-content-list-api.shared.js';
@@ -21,7 +20,10 @@ import {
   registerProjectionRun,
   persistMainserverProjectionRowsProgressively,
 } from './iam-content-list-projection-repository.server.js';
-import { loadMainserverProjectionPage } from './iam-content-list-projection-source.server.js';
+import {
+  loadMainserverProjectionPage,
+  selectProjectionPage,
+} from './iam-content-list-projection-source.server.js';
 import { runMainserverProjectionRoundRobin } from './mainserver-projection-refresh-coordinator.server.js';
 
 const MAIN_SERVER_SYNC_POLL_INTERVAL_MS = 60 * 1000;
@@ -183,6 +185,7 @@ export const refreshMainserverProjectionBatch = (
   const accumulatedRows = new Map<string, MainserverProjectionRowInput[]>();
   const refreshRunIds = new Map<string, string>();
   const skippedInvalidCounts = new Map<string, number>();
+  const observedIds = new Map<string, Set<string>>();
   const truncatedTargets = new Set<string>();
   const refreshCredentialSources = new Map<string, 'user' | 'organization'>();
   const genericItemScanOffsets = new Map<string, number>();
@@ -231,29 +234,23 @@ export const refreshMainserverProjectionBatch = (
           targetKey,
           (skippedInvalidCounts.get(targetKey) ?? 0) + result.skippedInvalidCount
         );
-        const remainingRows =
-          MAINSERVER_PROJECTION_ITEM_LIMIT - (accumulatedRows.get(targetKey)?.length ?? 0);
-        const stoppedAtPageLimit =
-          result.hasNextPage &&
-          pageQuery.page * pageQuery.pageSize >= MAINSERVER_PROJECTION_ITEM_LIMIT;
-        if (
-          stoppedAtPageLimit ||
-          result.rows.length > remainingRows ||
-          (result.hasNextPage && result.rows.length === remainingRows)
-        ) {
-          truncatedTargets.add(targetKey);
-        }
-        return {
-          data: result.rows.slice(0, remainingRows),
-          hasNextPage: result.hasNextPage && !truncatedTargets.has(targetKey),
-          nextPage: result.nextPage,
-        };
+        const seen = observedIds.get(targetKey) ?? new Set<string>();
+        observedIds.set(targetKey, seen);
+        const page = selectProjectionPage(
+          target.contentType,
+          result,
+          pageQuery,
+          accumulatedRows.get(targetKey)?.length ?? 0,
+          seen,
+          genericItemScanOffset
+        );
+        if (page.truncated) truncatedTargets.add(targetKey);
+        return page;
       },
-      async (target, pages) => {
+      async (target, pages, latestPage) => {
         const targetKey = buildProjectionTargetKey(target);
-        const rows = pages.flat().slice(0, MAINSERVER_PROJECTION_ITEM_LIMIT);
-        accumulatedRows.set(targetKey, rows);
-        const latestPage = pages.at(-1) ?? [];
+        const rows = accumulatedRows.get(targetKey) ?? [];
+        for (const row of latestPage) rows.push(row);
         const refreshRunId = refreshRunIds.get(targetKey) as string;
         const persisted = await persistMainserverProjectionRowsProgressively({
           target,
@@ -267,9 +264,17 @@ export const refreshMainserverProjectionBatch = (
           skippedInvalidCount: skippedInvalidCounts.get(targetKey) ?? 0,
         });
         logProjectionPage(
-          { ...buildProjectionLogContext(target, trigger), refresh_run_id: refreshRunId, elapsed_ms: elapsedMs() },
-          { page: pages.length, firstPagePersisted: persisted && pages.length === 1,
-            loaded: latestPage.length, projected: rows.length }
+          {
+            ...buildProjectionLogContext(target, trigger),
+            refresh_run_id: refreshRunId,
+            elapsed_ms: elapsedMs(),
+          },
+          {
+            page: pages.length,
+            firstPagePersisted: persisted && pages.length === 1,
+            loaded: latestPage.length,
+            projected: rows.length,
+          }
         );
       },
       async (target, _pages, error) => {
@@ -301,9 +306,7 @@ export const refreshMainserverProjectionBatch = (
 
     for (const target of targets) {
       const targetKey = buildProjectionTargetKey(target);
-      if (responses.has(targetKey)) {
-        continue;
-      }
+      if (responses.has(targetKey)) continue;
 
       try {
         await finalizeProjectionTarget({

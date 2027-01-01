@@ -8,6 +8,8 @@ export const newsTranslationsDELabels = {
     update: 'Nachrichten bearbeiten',
     delete: 'Nachrichten löschen',
     pushNotification: 'Push-Benachrichtigungen senden',
+    appConfigurationRead: 'Nachrichten-Einstellungen der App ansehen',
+    appConfigurationUpdate: 'Nachrichten-Einstellungen der App bearbeiten',
   },
   list: {
     title: 'Nachrichten',

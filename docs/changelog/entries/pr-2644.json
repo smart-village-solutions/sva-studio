@@ -3,7 +3,7 @@
   "body": "Die Veranstaltungsredaktion kann einzelne Serientermine ausnehmen, vorhandene Orte zuordnen und Veranstaltungen aus benannten Vorlagen anlegen.",
   "plugins": {
     "events": {
-      "version": "0.0.6",
+      "version": "0.0.7",
       "body": "Wählen Sie unter Ausnahmen die Termine aus, die entfallen sollen. Über die POI-Suche übernehmen Sie eine Adresse. Terminvorlagen speichern wiederverwendbare Angaben und Uhrzeiten. Das Datum legen Sie bei jeder neuen Veranstaltung fest."
     }
   }

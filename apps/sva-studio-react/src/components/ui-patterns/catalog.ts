@@ -219,6 +219,7 @@ export const patterns: readonly Pattern[] = [
       'CardContent',
       'CardFooter',
       'StudioDetailCard',
+      'StudioDisclosure',
     ],
     host: ['StudioSummaryCard'],
   },

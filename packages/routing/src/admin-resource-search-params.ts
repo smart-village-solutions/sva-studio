@@ -216,6 +216,7 @@ export const normalizeContentAdminResourceListSearch = (
       : rawCategoryId;
   return {
     ...normalized,
+    ...(resource.resourceId === 'content' && search.view === 'map' ? { view: 'map' as const } : {}),
     ...(isIamContentCategoryId(categoryId) ? { categoryId } : {}),
     ...(contentType === '' ? {} : { type: contentType }),
     ...normalizeContentTypeSearchParams(searchParamsByType.get(contentType) ?? [], search),

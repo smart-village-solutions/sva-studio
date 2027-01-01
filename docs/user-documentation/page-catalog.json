@@ -476,6 +476,44 @@
       "titleKey": "jobs.navigation.title"
     },
     {
+      "id": "measurement-stations.content.create",
+      "path": "/admin/measurement-stations/new",
+      "pageType": "create",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      },
+      "titleKey": "measurement-stations.title"
+    },
+    {
+      "id": "measurement-stations.content.detail",
+      "path": "/admin/measurement-stations/$id",
+      "pageType": "detail",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      },
+      "titleKey": "measurement-stations.title"
+    },
+    {
+      "id": "measurement-stations.map",
+      "path": "/plugins/measurement-stations/map",
+      "pageType": "detail",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      }
+    },
+    {
+      "id": "measurement-stations.settings",
+      "path": "/plugins/measurement-stations/settings",
+      "pageType": "detail",
+      "owner": {
+        "kind": "plugin",
+        "pluginId": "measurement-stations"
+      }
+    },
+    {
       "id": "media.overview",
       "path": "/media",
       "pageType": "overview",
@@ -500,6 +538,14 @@
       }
     },
     {
+      "id": "mobile-app.general",
+      "path": "/app-configuration/general",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules",
       "path": "/app-configuration/modules",
       "pageType": "overview",
@@ -508,8 +554,32 @@
       }
     },
     {
+      "id": "mobile-app.modules.events",
+      "path": "/app-configuration/modules/events",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
+      "id": "mobile-app.modules.news",
+      "path": "/app-configuration/modules/news",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
       "id": "mobile-app.modules.places",
       "path": "/app-configuration/modules/places",
+      "pageType": "detail",
+      "owner": {
+        "kind": "host"
+      }
+    },
+    {
+      "id": "mobile-app.modules.vouchers",
+      "path": "/app-configuration/modules/vouchers",
       "pageType": "detail",
       "owner": {
         "kind": "host"

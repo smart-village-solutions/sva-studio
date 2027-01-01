@@ -22,7 +22,7 @@ import { Switch } from '../../components/ui/switch';
 import { MailTransportFields } from './-interfaces-page.mail-fields';
 import { MapGeocodingFields } from './-interfaces-page.map-fields';
 import {
-  MainserverFields,
+  MainserverFields, ThingsBoardFields,
   PostgresqlFields,
   S3Fields,
   SupabaseFields,
@@ -199,13 +199,17 @@ const MeilisearchFields = ({
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="meilisearch-references-key">{t('interfaces.meilisearch.referenceKey')}</Label>
+        <Label htmlFor="meilisearch-references-key">
+          {t('interfaces.meilisearch.referenceKey')}
+        </Label>
         <Input
           id="meilisearch-references-key"
           type="password"
           autoComplete="new-password"
           value={draft.config.referenceApiKey ?? ''}
-          placeholder={hasStoredSearchReferenceKey ? t('interfaces.meilisearch.referenceKeyStored') : undefined}
+          placeholder={
+            hasStoredSearchReferenceKey ? t('interfaces.meilisearch.referenceKeyStored') : undefined
+          }
           aria-describedby="meilisearch-references-key-hint"
           onChange={(event) => update({ referenceApiKey: event.currentTarget.value })}
         />
@@ -298,6 +302,8 @@ export const InterfaceForm = ({
           needsSave={translationNeedsSave}
           onChange={onChange}
         />
+      ) : draft.type === 'thingsboard' ? (
+        <ThingsBoardFields draft={draft} onChange={onChange} />
       ) : draft.type === 'meilisearch' ? (
         <MeilisearchFields
           draft={draft}

@@ -12,14 +12,12 @@ export {
   appConfigurationIdSchema,
   appConfigurationSaveSchema,
   appConfigurationVariantCommandSchema,
-  type AppConfigurationVariantCommand,
-  type AppConfigurationVariantResult,
-  type AppConfigurationRecord,
-  type AppConfigurationFields,
-  type AppConfigurationSave,
-  type AppConfigurationDocument,
-  type AppConfigurationSyncResult,
 } from './app-configuration.js';
+export { appConfigurationPageSaveSchema } from './app-configuration-page.js';
 export type * from './app-configuration.js';
+export type * from './app-configuration-page.js';
+export type * from './app-configuration-list-fields.js';
+export type * from './app-configuration-news.js';
+export type * from './app-configuration-intro.js';
 export type * from './app-configuration-register.js';
 export type * from './app-version-ranges.js';

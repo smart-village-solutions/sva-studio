@@ -64,6 +64,22 @@ const AppModulePlacesRoutePage = lazyRouteComponent(
   () => import('../routes/app-configuration/-places-page'),
   'AppModulePlacesPage'
 );
+const AppModuleEventsRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-events-page'),
+  'AppModuleEventsPage'
+);
+const AppModuleVouchersRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-vouchers-page'),
+  'AppModuleVouchersPage'
+);
+const AppGeneralRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-general-page'),
+  'AppGeneralPage'
+);
+const AppModuleNewsRoutePage = lazyRouteComponent(
+  () => import('../routes/app-configuration/-news-page'),
+  'AppModuleNewsPage'
+);
 
 type AppTextsView = React.ComponentType<{ sourceOnly: boolean; canReadSource: boolean }>;
 
@@ -101,6 +117,10 @@ const hostAppRouteBindings = {
   appModules: AppModulesRoutePage,
   appModuleWeather: AppModuleWeatherRoutePage,
   appModulePlaces: AppModulePlacesRoutePage,
+  appModuleEvents: AppModuleEventsRoutePage,
+  appModuleVouchers: AppModuleVouchersRoutePage,
+  appModuleNews: AppModuleNewsRoutePage,
+  appGeneral: AppGeneralRoutePage,
   content: ContentListRoutePage,
   contentCreate: ContentTypePickerPage,
   contentDetail: ContentDetailRoutePage,

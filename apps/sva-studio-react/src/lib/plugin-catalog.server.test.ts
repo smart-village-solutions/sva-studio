@@ -117,11 +117,25 @@ describe('server plugin catalog', () => {
       accessRequirement: { kind: 'tenant', moduleId: 'search' },
     });
     expect(registry.pluginTenantLifecycleRegistry.has('app-translations')).toBe(true);
+    expect(registry.pluginRegistry.get('measurement-stations')?.contentHistory).toEqual({
+      mode: 'host',
+      coverage: 'studio_mutations',
+    });
+    expect(
+      registry.studioContentTypes.some(
+        (entry) => entry.contentType === 'measurement-stations.station'
+      )
+    ).toBe(true);
     // Rights-only plugin: its descriptor must load so the module and its IAM contract exist.
     expect(registry.pluginRegistry.get('weather')?.routes).toEqual([]);
     expect(
       registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'weather')?.permissionIds
     ).toEqual(['weather.appConfiguration.read', 'weather.appConfiguration.update']);
+    expect(registry.pluginRegistry.get('app-general')?.routes).toEqual([]);
+    expect(
+      registry.pluginModuleIamContracts.find(({ moduleId }) => moduleId === 'app-general')
+        ?.permissionIds
+    ).toEqual(['app-general.appConfiguration.read', 'app-general.appConfiguration.update']);
     // Places (#2190): the poi IAM contract carries its content rights and the app settings rights,
     // so the additive permission sync (ADR-049) seeds both without touching existing roles.
     expect(

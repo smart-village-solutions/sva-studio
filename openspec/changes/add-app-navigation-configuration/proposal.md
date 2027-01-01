@@ -1,4 +1,4 @@
-# Change: Tableiste und Menü der App im Studio einstellen
+# Change: Bestehende App-Seiten und Navigation im Studio pflegen
 
 ## Why
 
@@ -6,34 +6,27 @@ App-Verantwortliche sollen ohne JSON-Kenntnisse die Beschriftungen der Tabs und 
 
 ## What Changes
 
-- Neue Seite **Anwendungen → App → Navigation** (`/app-configuration/navigation`) nach der Figma-Seite **„App · Navigation“**, mit zwei Reitern:
-  - **Tableiste** (Datei `tabNavigation`, ab App 4.1.0): Tabs in der Reihenfolge der Datei. Bei eigenen Tabs Beschriftung, Text für Screenreader und Icons aus dem Icon-Set der App (ab App 5.0.0); Standard-Tabs nur angezeigt.
-  - **Menü** (Datei `about`, ab App 4.1.0): Reihenfolge, Titel und Text für Screenreader (ab App 5.0.0).
-- Die Navigationsart (`globalSettings.navigation`) wird nur angezeigt. Nutzt die App das Seitenmenü, zeigt der Reiter „Tableiste“ nur einen Hinweis, weil die App dann keine Tableiste baut; das Menü bleibt bearbeitbar.
-- Eigenes Plugin mit eigenem Lese- und Schreibrecht (#2183 Z. 13: „Eigenes Plugin gemäß Bedienzuschnitt.“). Planungskennung `app-navigation`, technische ID vor Umsetzung festlegen.
-- Ein „Einstellungen speichern“ für beide Reiter und beide Dateien.
-- Versionswähler „App-Version“ aus `add-app-version-selection` mit `globalSettings` als Leitdokument, ohne dass der Client diese Datei erhält.
-- Ergänzung am Vertrag `add-app-configuration-module-contract`, Entscheidung 11: „Leitdokument ohne lesbares Feld“ und „Abgeleitete Werte aus dem Leitdokument“.
+- **0 · Bestand lesen.** Die vorhandenen JSON-Dokumente des jeweiligen Mandanten laden und die Einstiege, Seiten und Verwendungen für eine Vorschauversion ohne Schreibzugriff ableiten. Fehlende Ziele und Rückverweise sind sichtbar.
+- **1a · Bestehende Navigation.** Unter **Anwendungen → App → Seiten & Navigation → Hauptnavigation** individuelle Tabs bearbeiten und Menüeinträge sortieren. Seitenmenü und Informationslisten getrennt behandeln. Auch bei inaktiver Navigation die öffentliche Wirkung für andere App-Versionen zeigen.
+- **1b · Navigationsseiten.** Im bereits lesbaren Baum den Seiteneditor öffnen. Kacheln, Listen, Ziele und Grafiken an ihren vorhandenen Quellen pflegen.
+- **1d · Strukturänderungen.** Eine Auswahl zwischen Tableiste und Seitenmenü anbieten. Wechsel des Modus, Änderungen der Tabstruktur sowie Anlage und Löschung von Seiten jeweils erst nach dem zugehörigen Nachweis freigeben.
+- **2 · Dezentrale Pflege.** Identitäten, private Entwürfe und Einzelveröffentlichung nach bestätigter Organisationszuordnung ergänzen. Die offenen fachlichen Entscheidungen sind in [2.1 des Umsetzungsplans](tasks.md#2-dezentrale-pflege) begrenzt.
+- Alle Abschnitte verwenden dieselbe Vorschauversion und eigene Plugin-Rechte. Ab 1a gelten Formular und berechtigtes JSON sowie die Einzelspeicherung über den Host. Die [Startseite in 1c](../add-app-home-configuration/proposal.md) bleibt ein eigener Beitrag. Die Abnahmekriterien stehen im [Fachkonzept](../../../docs/reference/app-seiten-und-navigation.md#10-fachliche-abnahme).
 
 ## Abhängigkeit
 
-Setzt `add-app-configuration-module-contract` (Feldregister, Feldzustände, Mindest-App-Version, Listenfelder, fehlende Datei, mehrere Dateien in einem Speichern, abgeleitete Lesefelder) und `add-app-version-selection` voraus. Seitenaufbau wie `add-app-weather-configuration`. Der gemeinsame Abgleich muss die Dokumenttypen `tabNavigation` und `about` lesen und schreiben, wie `voucherHome` in `add-app-vouchers-configuration`.
+Vorausgesetzt sind `add-app-configuration-module-contract`, `add-app-version-selection` und die Erweiterung von `add-shared-app-configuration` für bestätigte Teilbäume. Die Navigation darf nur den zugeordneten Modus in `globalSettings` schreiben. Die Pflege der Bibliotheksreihenfolge bleibt bei Design.
 
-## Nicht-Ziele
+## Nicht-Ziele der zentralen Pflege
 
-- Seitenmenü (Datei `navigation`): später, zusammen mit der Vertragsregel für Objekte mit Schlüsselfolge (Carsten, 09.12.2026).
-- Navigationsart umschalten.
-- Tabs umsortieren, Tabs oder Menüeinträge hinzufügen oder entfernen (Carsten, 09.12.2026).
-- Ziele anzeigen oder bearbeiten, frei benannte Ziele, Sonder-Queries, verschachtelte Menüs (`children`, `tiles`, `widgets`).
-- Icon-Set je Tab (`iconSet`), Bild-Icons, hervorgehobener Tab, Füllung der Icons, Farben und Feinlayout der Tableiste: bleiben erhalten. Das Icon-Set der App stellt `add-app-design-configuration` ein.
-- Icons im Menü: Die App zeigt sie dort nicht (`About.js`, `TextListItem.tsx`, `CardListItem.js`).
-- Kachel-Settings in `globalSettings` (`appDesignSystem.serviceTiles.*`, `personalizedTiles`, `citySelection` u. a.).
-- Kein Anlegen fehlender Dateien. Keine Änderung an der App und am Mainserver selbst; das Studio-Paket `packages/sva-mainserver` wird erweitert.
+- Gemeindedelegation, private Entwürfe und Einzelveröffentlichung folgen in Abschnitt 2. Die zentrale Verwaltung bearbeitet öffentliche Konfigurationen direkt.
+- Keine automatische Konvertierung von Listen und Kacheln, keine ungeprüfte Anlage fehlender Dokumente und keine stillen Änderungen an abhängigen Quellen.
+- Keine getrennte Plattformauswahl, gleichzeitige Hauptnavigation oder Drawer-Icons ohne App-Unterstützung. Kein zweiter gespeicherter Seitenbaum und keine vollständige Simulation aller App-Builds.
 
 ## Impact
 
 - Affected specs: neue Capability `app-navigation-configuration`; Ergänzung `app-configuration-module-contract`
-- Affected code: neues Plugin-Paket (Planungskennung `app-navigation`), `packages/sva-mainserver` (Dokumenttypen `tabNavigation` und `about`, Registereinträge, Bereiche ohne IDs, abgeleitete Lesefelder `navigationMode` und `iconFamily`), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Seitenleiste, Breadcrumbs, i18n)
-- Affected arc42 sections: `docs/architecture/05-building-block-view.md` (Plugin Navigation)
+- Affected code: neues Plugin-Paket (Planungskennung `app-navigation`), `packages/sva-mainserver` (Quellen, Feldregister, Varianten, Strukturprüfung und abgeleitete Werte), `packages/routing` (Route), `apps/sva-studio-react` (Seite, Formular, Seitenleiste, Breadcrumbs, i18n)
+- Affected arc42 sections: `docs/architecture/05-building-block-view.md` und `08-cross-cutting-concepts.md`. In Abschnitt 2 zusätzlich Studio-Datenschema und IAM. Für die Seitenlöschung den erforderlichen Mainserver-Schutz nachweisen.
 - Gestaltung: Figma „Designsystem SVA Studio“ → Seite „App · Navigation“
-- Referenzen: App `smart-village-app-app` @`4adebd72`
+- Referenzen: App `smart-village-app-app` `4adebd72` und `3bfea584`, SaaS-Mainserver `8c91fb93`

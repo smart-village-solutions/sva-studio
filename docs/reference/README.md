@@ -21,11 +21,22 @@ How-to-Anleitungen gehören nach [Entwicklung](../development/README.md), ausfü
 - [Routing](./routing.md)
 - [Browser-Unterstützung](./browser-support.md)
 
+## CMS Bad Belzig
+
+Die [technische Übergabe zu AP 2.9](./cms-bad-belzig.md) ist eigenständig lesbar. Für den Abgleich im Repository ergänzen sie folgende Quellen.
+
+- [Bausteine](../architecture/05-building-block-view.md), [Laufzeitabläufe](../architecture/06-runtime-view.md) und [Mainserver-Runbook](../development/runbook-sva-mainserver.md)
+- [2.3 Nachrichten](../../packages/plugin-news/README.md)
+- [2.4 Veranstaltungen](../../packages/plugin-events/README.md)
+- [2.5 Orte und POIs](../../packages/plugin-poi/README.md)
+- [2.6 Medienverwaltung](./media-management.md) und [Bildvarianten](../../packages/media/README.md)
+
 ## Technische und fachliche Verträge
 
 - [Komponenten-Mapping für die Account-UI](./account-ui-komponenten-mapping.md)
 - [Content-Management-Core-Vertrag](./content-management-core-contract.md)
 - [Static JSONs im SVA Mainserver und in der App](./static-jsons-mainserver-app.md)
+- [Fachkonzept für Seiten und Navigation der Smart Village App](./app-seiten-und-navigation.md)
 - [Statische Seiten im Studio](./static-pages.md)
 - [Inhaber von Inhalten übertragen](./content-ownership-transfer.md)
 - [Gutscheine im Studio](./vouchers.md)

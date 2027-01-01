@@ -61,3 +61,16 @@
 - [x] 7.2 Bestätigte JSON-Variante gezielt per ID löschen, nachprüfen und Rechte sowie Studio-Mutationssperre serverseitig durchsetzen.
 - [ ] 7.3 Vollständige Neuanlage für Namen mit Mainserver-Normalisierung nachweisen ([SVA-1794](https://tpwd.atlassian.net/browse/SVA-1794), für diesen PR zurückgestellt).
 - [ ] 7.4 Browser- und Runtime-Abnahme der Variantenaktionen mit freigegebenen Sandbox-Testdatensätzen.
+
+## 8. Erweiterung für Seiten & Navigation
+
+Für den [Umsetzungsplan](../add-app-navigation-configuration/tasks.md) gelten die folgenden Aufgaben zusammen mit den bereits angebundenen Lese-, Speicher- und Variantenpfaden aus 6 und 7. Offene Aufgaben zu den ursprünglichen Pilotfeldern sind keine pauschale Voraussetzung.
+
+- [ ] 8.0 In Abschnitt 0 die [Bestandsabfrage](../../../docs/reference/static-jsons-mainserver-app.md#bestand-für-seiten-und-navigation) nur im autorisierten Editor anbinden. Im Transporttest eine Abfrage bei wiederverwendeten Zielen, unveränderte Metadatenlisten anderer Module, unvollständige Antworten und keine Mutation nachweisen.
+
+- [ ] 8.1 Plugin-Aktivierung und unterschiedliche Rechte je Reiter und direktem API-Aufruf prüfen.
+- [ ] 8.2 Zuständigkeiten je Variante inventarisieren. Registrierte Felder, freigegebene Teilbäume und offene Bestandslücken ausweisen. Keine zweite Persistenz einführen.
+- [ ] 8.3 Formular und JSON über denselben Host prüfen, einschließlich Elternersatz, Löschung, Listenreihenfolge, unbekannter Eigenschaften und fremder Module.
+- [ ] 8.4 Revision, unbestätigten Readback, Teilfehler und Wiederholung ohne erneutes Schreiben bestätigter Quellen testen.
+- [ ] 8.5 Unabhängige Quellen je Vorschauversion auflösen und einzeln bestätigen. Unterschiedliche Bereiche, eine neue Variante während der Bearbeitung und den unveränderten Schutz gekoppelter Moduldokumente prüfen.
+- [ ] 8.6 Rohtextreparatur, Vergleich und Konfliktantworten mit geschützten oder nicht trennbaren Feldern prüfen. Vor Ablösung des bisherigen Pflegewegs vollständige Abdeckung und verlustfreies Rücklesen je berechtigter Variante belegen.

@@ -474,6 +474,7 @@ describe('studio-distribution-artifact', () => {
       schemaVersion: 1,
       distribution: 'studio',
       includedPluginIds: [
+        'app-general',
         'app-translations',
         'categories',
         'cockpit',
@@ -484,6 +485,7 @@ describe('studio-distribution-artifact', () => {
         'generic-items',
         'ivcampus',
         'jobs',
+        'measurement-stations',
         'news',
         'poi',
         'projects',
@@ -605,6 +607,7 @@ describe('studio-distribution-artifact', () => {
       includedPluginIds: ['ssf'],
       installedPlugins: [],
       excludedWorkspacePackages: [
+        'plugin-app-general',
         'plugin-app-translations',
         'plugin-categories',
         'plugin-cockpit',
@@ -615,6 +618,7 @@ describe('studio-distribution-artifact', () => {
         'plugin-generic-items',
         'plugin-ivcampus',
         'plugin-jobs',
+        'plugin-measurement-stations',
         'plugin-news',
         'plugin-poi',
         'plugin-projects',

@@ -3,6 +3,7 @@ import { readStudioContentListReturn } from '@sva/studio-ui-react';
 import { useLocation, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import {
+  readMainserverListFilters,
   readMainserverPayloadFilters,
   usesMainserverLanguageOrder,
 } from '../../lib/mainserver-content-bindings';
@@ -17,10 +18,15 @@ type ContentListSortState = Readonly<{
 }>;
 export type RouteSearchState = Readonly<Record<string, unknown>>;
 export type ContentListRouteState = Readonly<{
+  view?: 'map';
   type: string;
   status: StatusFilter;
   page: number;
   pageSize: number;
+  q?: string;
+  jobFilters?: import('@sva/core').IamJobListFilters;
+  constructionSiteFilters?: import('@sva/core').IamConstructionSiteListFilters;
+  staticPageVersion?: import('@sva/core').IamContentListQuery['staticPageVersion'];
   languageCode?: string;
   poiId?: string;
   categoryId?: string;
@@ -58,9 +64,10 @@ export const useRestoreContentListRowFocus = (items: readonly { readonly id: str
       const active = document.activeElement;
       if (!main || (active !== document.body && active !== main)) return;
 
-      const rowLink = Array.from(main.querySelectorAll<HTMLElement>('[data-content-list-row]')).find(
-        (element) =>
-          element.dataset.contentListRow === rowId && element.getClientRects().length > 0
+      const rowLink = Array.from(
+        main.querySelectorAll<HTMLElement>('[data-content-list-row]')
+      ).find(
+        (element) => element.dataset.contentListRow === rowId && element.getClientRects().length > 0
       );
       if (!rowLink) return;
       rowLink.focus();
@@ -147,7 +154,9 @@ const normalizeSortState = (value: unknown): ContentListSortState | undefined =>
   return undefined;
 };
 
-export const resolveRouteSortState = (search: RouteSearchState): ContentListSortState | undefined => {
+export const resolveRouteSortState = (
+  search: RouteSearchState
+): ContentListSortState | undefined => {
   const sortFromExplicitParams =
     typeof search.sortBy === 'string'
       ? normalizeSortState({
@@ -166,23 +175,35 @@ export const readNormalizedRouteState = (search: RouteSearchState): ContentListR
   const pageSizeDefault = contentPagination?.defaultPageSize ?? 25;
   const type = normalizeTypeFilter(normalizedFilters?.type ?? search.type);
 
+  const q = search.q ?? search.search;
   return {
+    ...(typeof q === 'string' && q.trim() ? { q: q.trim() } : {}),
+    ...(search.view === 'map' ? { view: 'map' as const } : {}),
     type,
     status: normalizeStatusFilter(normalizedFilters?.status ?? search.status),
     page: normalizePositiveInteger(search.page, 1),
     pageSize: normalizePositiveInteger(search.pageSize, pageSizeDefault),
-    ...readMainserverPayloadFilters(type, (param) => search[param]),
+    ...readMainserverListFilters(type, (param) => search[param]),
     ...(isIamContentCategoryId(search.categoryId) ? { categoryId: search.categoryId } : {}),
     sort: resolveRouteSortState(search),
   };
 };
 
 export const serializeRouteState = (state: ContentListRouteState): RouteSearchState => ({
+  ...(state.view ? { view: state.view } : {}),
   ...(state.type !== 'all' ? { type: state.type } : {}),
+  ...(state.q ? { q: state.q } : {}),
+  ...(state.type === 'jobs.job' ? state.jobFilters : {}),
+  ...(state.type === 'construction-sites.construction-site' ? state.constructionSiteFilters : {}),
+  ...(state.type === 'static-pages.page' && state.staticPageVersion
+    ? { version: state.staticPageVersion }
+    : {}),
   ...readMainserverPayloadFilters(state.type, (param) => state[param]),
   ...(state.categoryId ? { categoryId: state.categoryId } : {}),
   ...(state.status !== 'all' ? { status: state.status } : {}),
-  ...(state.sort ? { sort: state.sort.direction === 'desc' ? `-${state.sort.field}` : state.sort.field } : {}),
+  ...(state.sort
+    ? { sort: state.sort.direction === 'desc' ? `-${state.sort.field}` : state.sort.field }
+    : {}),
   page: state.page,
   pageSize: state.pageSize,
 });

@@ -274,7 +274,15 @@ describe('TourYearCalendarDialog', () => {
 });
 
 describe('annual calendar status with real calculation inputs', () => {
-  afterEach(() => cleanup());
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-10T09:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
   const tour = {
     id: 'status-tour',
     name: 'Status',

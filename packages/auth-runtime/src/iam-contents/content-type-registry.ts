@@ -31,6 +31,26 @@ const newsContentTypeDefinition: RegisteredContentTypeDefinition = {
 };
 
 const registry = new Map<string, RegisteredContentTypeDefinition>([
+  [
+    'measurement-stations.station',
+    {
+      payloadSchema: z.strictObject({
+        network: z.string().trim().min(1).max(128),
+        description: z.string().trim().max(2000),
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+  usage: z.enum(['', 'RA','G','A','AG','B','VB','GB','SST','FP']).optional(),
+  vegetation: z.string().trim().max(250).optional(),
+  guidance: z.string().trim().max(600).optional(),
+  photo: z.enum(['','park','orchard','garden','field']).optional(),
+  photoAlt: z.string().trim().max(180).optional(),
+  sensor: z.string().trim().max(250).optional(),
+  installation: z.string().trim().max(500).optional(),
+  maintenance: z.string().trim().max(1000).optional(),
+  operation: z.enum(['','active','service','inactive']).optional(),
+      }).refine(value=>Boolean(value.photo)===Boolean(value.photoAlt)),
+    },
+  ],
   ['news.article', newsContentTypeDefinition],
   ['news', newsContentTypeDefinition],
 ]);

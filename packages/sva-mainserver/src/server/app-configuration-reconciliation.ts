@@ -1,19 +1,15 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import {
-  applyEdits,
-  getNodeValue,
-  modify,
-  parseTree,
-  type Node,
-  type ParseError,
-} from 'jsonc-parser';
-
+  isAppConfigurationList,
+  type AppConfigurationListField,
+  type AppConfigurationValueField as Field,
+} from '../app-configuration-list-fields.js';
 import {
-  appConfigurationFields,
-  appConfigurationFieldsOf,
+  appConfigurationGroupOf as groupOf,
+  appConfigurationReaches,
   appConfigurationRegister as register,
-  type AppConfigurationField as Field,
+  appConfigurationWritableFields,
+  sameProjection,
+  type AppConfigurationWritableField,
 } from '../app-configuration-register.js';
 import type {
   AppConfigurationChange as Change,
@@ -21,128 +17,71 @@ import type {
   AppConfigurationFields,
   AppConfigurationSave,
 } from '../app-configuration.js';
+import { rulesFor } from './app-configuration-rules.js';
+import type { Effective, ModuleRules } from './app-configuration-rules-types.js';
+import type { ListOutcome, ListStrategy } from './app-configuration-lists.js';
+import { introSlidesStrategy } from './app-configuration-intro-slides.js';
+import { newsSectionsStrategy } from './app-configuration-news-sections.js';
+import { withKeptGroupValues } from './app-configuration-group-restore.js';
+import { objectSwitchErrors, switchMoved } from './app-configuration-object-switch.js';
+import { serviceTilesStrategy } from './app-configuration-service-tiles.js';
+import { writeFields } from './app-configuration-write.js';
 
-type Projected = NonNullable<AppConfigurationFields[Field]>;
+export { readAppConfigurationFields } from './app-configuration-projection.js';
+
 type Changes = AppConfigurationSave['changes'];
 
-const missing = { state: 'missing' } as const;
-const unsupported = { state: 'unsupported' } as const;
-
-/** `undefined` = key absent, `null` = a container on the way is no object or a key is duplicated. */
-const readNode = (root: Node, path: readonly string[]): Node | undefined | null => {
-  let node: Node | undefined = root;
-  for (const key of path) {
-    if (!node) return undefined;
-    if (node.type !== 'object') return null;
-    const matches: Node[] =
-      node.children?.filter((property) => property.children?.[0]?.value === key) ?? [];
-    if (matches.length > 1) return null;
-    node = matches[0]?.children?.[1];
-  }
-  return node;
+/** One strategy per list field (contract, decision 8); the plain fields share the code below. */
+const listStrategies: { [F in AppConfigurationListField]: ListStrategy<F> } = {
+  voucherTiles: serviceTilesStrategy,
+  newsSections: newsSectionsStrategy,
+  introSlides: introSlidesStrategy,
 };
-
-/**
- * Root node of a readable configuration file: valid JSON and an object. A duplicate key only makes
- * the fields on its path `unsupported` (module contract, design 6), see `readNode`.
- */
-const parse = (raw: string) => {
-  try {
-    JSON.parse(raw);
-  } catch {
-    return undefined;
-  }
-  const errors: ParseError[] = [];
-  const root = parseTree(raw, errors, { disallowComments: true });
-  return root?.type === 'object' && !errors.length ? root : undefined;
-};
-
-const typeChecks = {
-  boolean: (value: unknown) => typeof value === 'boolean',
-  number: (value: unknown) => typeof value === 'number',
-  text: (value: unknown) => typeof value === 'string',
-  url: (value: unknown) => typeof value === 'string',
-} as const;
-
-const project = (field: Field, node: Node | undefined | null): Projected => {
-  if (node === undefined) return missing;
-  if (node === null) return unsupported;
-  const value: unknown = getNodeValue(node);
-  const { kind } = register[field];
-  // The secret value never leaves the server.
-  if (kind === 'secret')
-    return value === null || value === ''
-      ? missing
-      : typeof value === 'string'
-        ? { state: 'set' }
-        : unsupported;
-  if (kind === 'url' && (value === null || value === '')) return missing;
-  if (value === null) return { state: 'null' };
-  return typeChecks[kind](value) ? ({ state: 'value', value } as Projected) : unsupported;
-};
-
-/** Projects every registered field of `document`; `null` if the file is not readable. */
-export const readAppConfigurationFields = (
-  raw: string,
-  document: string
-): AppConfigurationFields | null => {
-  const root = parse(raw);
-  if (!root) return null;
-  return Object.fromEntries(
-    appConfigurationFieldsOf(document).map((field) => [
-      field,
-      project(field, readNode(root, register[field].path)),
-    ])
-  );
-};
-
-/** Address and key of the water temperature service as stored in `raw`. Server-side only. */
-export const readWaterTemperatureTarget = (raw: string) => {
-  const root = parse(raw);
-  const value = (field: Field) => {
-    const node = root && readNode(root, register[field].path);
-    const stored: unknown = node ? getNodeValue(node) : undefined;
-    return typeof stored === 'string' && stored !== '' ? stored : undefined;
-  };
-  return { url: value('waterTemperatureUrl'), secret: value('waterTemperatureSecret') };
-};
+const listStrategy = <F extends AppConfigurationListField>(field: F) =>
+  listStrategies[field] as unknown as ListStrategy<AppConfigurationListField>;
 
 const isSecret = (field: Field) => register[field].kind === 'secret';
-
-/** Whether the field's path holds a node, whatever its value. Removing a missing path writes nothing. */
-const exists = (content: string, field: Field) => {
-  const root = parse(content);
-  return !!(root && readNode(root, register[field].path));
-};
-
-/** The projection a change leads to. */
-const target = (field: Field, change: Change): Projected =>
-  'remove' in change
-    ? missing
-    : isSecret(field)
-      ? { state: 'set' }
-      : ({ state: 'value', value: change.set } as Projected);
-
-const same = (left: Projected | undefined, right: Projected | undefined) =>
-  isDeepStrictEqual(left, right);
-
 const changeOf = (changes: Changes, field: Field) => changes[field] as Change | undefined;
 
 /**
  * Fields whose change differs from the caller's baseline. A secret change always counts: a new key
  * is never comparable, and removing also clears a stored `""` or `null` that projects as missing.
  */
-export const changedAppConfigurationFields = (input: AppConfigurationSave): Field[] =>
-  appConfigurationFields.filter((field) => {
+export const changedAppConfigurationFields = (
+  input: AppConfigurationSave
+): AppConfigurationWritableField[] =>
+  appConfigurationWritableFields.filter((field) => {
+    if (isAppConfigurationList(field)) return listStrategy(field).isChanged(field, input);
     const change = changeOf(input.changes, field);
     if (!change) return false;
     if (isSecret(field)) return true;
-    return !same(input.baseline[field], target(field, change));
+    return !appConfigurationReaches(field, input.baseline[field], change);
   });
+
+/** Minimum app versions of the given fields, also of keys inside list entries (decision 7). */
+export const appConfigurationMinimumsOf = (
+  fields: readonly AppConfigurationWritableField[],
+  input: AppConfigurationSave
+): string[] =>
+  fields.flatMap((field) => [
+    ...(register[field].minAppVersion ? [register[field].minAppVersion] : []),
+    ...(isAppConfigurationList(field)
+      ? (listStrategy(field).minAppVersions?.(field, input) ?? [])
+      : []),
+  ]);
+
+/**
+ * Minimum app versions of everything a request changes. Fields restored as loaded count too, but
+ * only once the comparison knows them: `reconcileAppConfiguration` returns them (contract, decision
+ * 24), so a field that is not written never blocks the save.
+ */
+export const changedAppConfigurationMinimums = (input: AppConfigurationSave): string[] =>
+  appConfigurationMinimumsOf(changedAppConfigurationFields(input), input);
 
 /**
  * Checks changed values against the register's save rules. Unchanged values are never checked,
- * so a stored value outside the bounds does not block saving other fields.
+ * so a stored value outside the bounds does not block saving other fields. Extra details of a
+ * change (`replaceHtml`) are kept.
  */
 export const validateAppConfigurationChanges = (
   input: AppConfigurationSave
@@ -150,8 +89,14 @@ export const validateAppConfigurationChanges = (
   | { status: 'valid'; input: AppConfigurationSave }
   | { status: 'invalid'; errors: AppConfigurationFieldError[] } => {
   const errors: AppConfigurationFieldError[] = [];
-  const changes: Record<string, Change> = {};
+  const changes: Record<string, unknown> = {};
   for (const field of changedAppConfigurationFields(input)) {
+    if (isAppConfigurationList(field)) {
+      const list = listStrategy(field).validate(field, input);
+      errors.push(...list.errors);
+      if (list.change) changes[field] = list.change;
+      continue;
+    }
     const change = changeOf(input.changes, field) as Change;
     const entry = register[field];
     if ('remove' in change) {
@@ -160,7 +105,7 @@ export const validateAppConfigurationChanges = (
       continue;
     }
     const parsed = entry.save.safeParse(change.set);
-    if (parsed.success) changes[field] = { set: parsed.data } as Change;
+    if (parsed.success) changes[field] = { ...change, set: parsed.data } as Change;
     else errors.push({ field, code: 'invalidValue' });
   }
   return errors.length
@@ -177,10 +122,12 @@ const isConflict = (
   const stored = current[field];
   // Without a comparable value, any foreign revision may have replaced the secret.
   if (isSecret(field))
-    return !same(stored, input.baseline[field]) || revision !== input.baselineRevision;
+    return !sameProjection(stored, input.baseline[field]) || revision !== input.baselineRevision;
+  // A foreign change inside an object switch concerns all its subfields (contract, decision 12).
+  if (switchMoved(field, current, input.baseline)) return true;
   return (
-    !same(stored, input.baseline[field]) &&
-    !same(stored, target(field, changeOf(input.changes, field) as Change))
+    !sameProjection(stored, input.baseline[field]) &&
+    !appConfigurationReaches(field, stored, changeOf(input.changes, field) as Change)
   );
 };
 
@@ -196,79 +143,124 @@ const isUnsupported = (
       input.baseline[field]?.state === 'unsupported'
   );
 
-type Rule = (
-  effective: Partial<Record<Field, Change>>,
-  current: AppConfigurationFields,
-  input: AppConfigurationSave
-) => AppConfigurationFieldError[];
+/** A change to fields a module locks together while one of them is unreadable (decision 21). */
+const lockedByUnreadable = (
+  modules: readonly ModuleRules[],
+  effective: Effective,
+  current: AppConfigurationFields
+) =>
+  modules.some((module) =>
+    (module.lockedTogether ?? []).some(
+      (fields) =>
+        fields.some((field) => field in effective) &&
+        fields.some((field) => current[field]?.state === 'unsupported')
+    )
+  );
 
-/** A key stored for one address never goes to another one (weather, decision 16 and 19). */
-const addressNeedsNewSecret: Rule = (effective, current) => {
-  const url = effective.waterTemperatureUrl;
-  if (!url || 'remove' in url) return [];
-  if (same(current.waterTemperatureUrl, target('waterTemperatureUrl', url))) return [];
-  if (current.waterTemperatureSecret?.state !== 'set' || effective.waterTemperatureSecret)
-    return [];
-  return [{ field: 'waterTemperatureSecret', code: 'addressNeedsNewSecret' }];
+/** Different decisions inside one field group are refused (contract, decision 10). */
+const groupChoiceMismatch = (input: AppConfigurationSave) => {
+  const byGroup = new Map<string, Set<string>>();
+  for (const [field, choice] of Object.entries(input.choices ?? {})) {
+    const group = groupOf(field as Field);
+    if (group && choice) byGroup.set(group, (byGroup.get(group) ?? new Set()).add(choice));
+  }
+  return [...byGroup.values()].some((choices) => choices.size > 1);
+};
+
+/** A conflict in a group is decided for every changed field of that group (contract, decision 10). */
+const withGroups = (changed: readonly Field[], conflicts: readonly Field[]) => {
+  const groups = new Set(conflicts.map(groupOf).filter((group) => group !== undefined));
+  return changed.filter((field) => {
+    const group = groupOf(field);
+    return conflicts.includes(field) || (group !== undefined && groups.has(group));
+  });
+};
+
+type Compared = Extract<ListOutcome, { status: 'compared' }>;
+
+/** The changed lists, or the first answer that ends the request. */
+const compareLists = (
+  fields: readonly AppConfigurationListField[],
+  context: Parameters<ListStrategy<AppConfigurationListField>['reconcile']>[1]
+): Compared[] | Exclude<ListOutcome, Compared> => {
+  const compared: Compared[] = [];
+  for (const field of fields) {
+    const outcome = listStrategy(field).reconcile(field, context);
+    if (outcome.status !== 'compared') return outcome;
+    compared.push(outcome);
+  }
+  return compared;
 };
 
 /**
- * A new key was entered for the loaded address; when another writer changed the address since,
- * the key never goes to it (weather, decision 27).
+ * Reconciles the changed plain fields and lists against the current text: one answer for all of
+ * them, and one text to write.
  */
-const addressChanged: Rule = (effective, current, input) => {
-  const secret = effective.waterTemperatureSecret;
-  if (!secret || !('set' in secret) || effective.waterTemperatureUrl) return [];
-  if (same(current.waterTemperatureUrl, input.baseline.waterTemperatureUrl)) return [];
-  return [{ field: 'waterTemperatureSecret', code: 'addressChanged' }];
-};
-
-/**
- * An unreadable stored key is never written, also not removed with its address; so the address
- * stays as it is until the key is fixed in the Mainserver (weather, decision 31).
- */
-const secretUnreadable: Rule = (effective, current) => {
-  const url = effective.waterTemperatureUrl;
-  if (!url || same(current.waterTemperatureUrl, target('waterTemperatureUrl', url))) return [];
-  return current.waterTemperatureSecret?.state === 'unsupported'
-    ? [{ field: 'waterTemperatureSecret', code: 'secretUnreadable' }]
-    : [];
-};
-
-/** Combination rules checked on the result after the conflict decisions. */
-const rules: Rule[] = [secretUnreadable, addressNeedsNewSecret, addressChanged];
-
 export const reconcileAppConfiguration = (
   raw: string,
   current: AppConfigurationFields,
   revision: string,
   input: AppConfigurationSave
 ) => {
-  const changed = changedAppConfigurationFields(input);
+  const named = changedAppConfigurationFields(input);
+  const changed = named.filter((field): field is Field => !isAppConfigurationList(field));
+  const lists = compareLists(named.filter(isAppConfigurationList), { current, revision, input });
+  if (!Array.isArray(lists)) return lists;
+  if (groupChoiceMismatch(input))
+    return { status: 'rejected' as const, reason: 'groupChoiceMismatch' as const };
   if (isUnsupported(changed, current, input)) return { status: 'unsupported' as const };
-  const conflicts = changed.filter((field) => isConflict(field, current, revision, input));
+  const conflicts = withGroups(
+    changed,
+    changed.filter((field) => isConflict(field, current, revision, input))
+  );
   if (
     (revision !== input.baselineRevision && input.reviewedRevision !== revision) ||
-    conflicts.some((field) => !input.choices?.[field])
+    conflicts.some((field) => !input.choices?.[field]) ||
+    lists.some((list) => list.undecided)
   )
-    return { status: 'review' as const, conflicts };
-  const effective = Object.fromEntries(
-    changed
-      .filter((field) => input.choices?.[field] !== 'mainserver')
-      .map((field) => [field, changeOf(input.changes, field) as Change])
-  ) as Partial<Record<Field, Change>>;
-  // Clearing the address removes the key in the same reconciliation, also a stored "" or null
-  // and a new key sent with it (weather, decisions 16 and 22).
-  const url = effective.waterTemperatureUrl;
-  if (url && 'remove' in url) effective.waterTemperatureSecret = { remove: true };
-  const errors = rules.flatMap((rule) => rule(effective, current, input));
+    return {
+      status: 'review' as const,
+      conflicts: [...conflicts, ...lists.flatMap((list) => list.conflicts)],
+    };
+  const modules = rulesFor(changed);
+  const context = { raw, current, input };
+  const kept = withKeptGroupValues(
+    Object.fromEntries(
+      changed
+        .filter((field) => input.choices?.[field] !== 'mainserver')
+        .map((field) => [field, changeOf(input.changes, field) as Change])
+    ),
+    changed,
+    conflicts,
+    current,
+    input
+  );
+  const effective = modules.reduce<Effective>(
+    (result, module) => module.expand?.(result, context) ?? result,
+    kept.effective
+  );
+  if (lockedByUnreadable(modules, effective, current)) return { status: 'unsupported' as const };
+  const errors = [
+    ...objectSwitchErrors(raw, effective, current),
+    ...modules.flatMap((module) =>
+      (module.rules ?? []).flatMap((rule) => rule(effective, context))
+    ),
+    ...lists.flatMap((list) => list.errors),
+  ];
   if (errors.length) return { status: 'invalid' as const, errors };
-  let content = raw;
-  for (const [field, change] of Object.entries(effective) as [Field, Change][]) {
-    if (!isSecret(field) && same(current[field], target(field, change))) continue;
-    if ('remove' in change && !exists(content, field)) continue;
-    const value = 'remove' in change ? undefined : change.set;
-    content = applyEdits(content, modify(content, [...register[field].path], value, {}));
-  }
-  return { status: 'ready' as const, content };
+  // A field a module rule adds (e.g. "Kein Button") is written like a changed one, so an
+  // `unsupported` stored value refuses the save as well (contract: it stays read-only). A module
+  // rule with its own message for such a value (weather: secretUnreadable) runs first. Rules only
+  // add fields of the same plugin and right as the field that triggered them.
+  if (Object.keys(effective).some((field) => current[field as Field]?.state === 'unsupported'))
+    return { status: 'unsupported' as const };
+  return {
+    status: 'ready' as const,
+    content: lists.reduce(
+      (content, list) => list.write(content),
+      writeFields(raw, current, effective, modules)
+    ),
+    // Fields restored as loaded, for their minimum app version (contract, decision 24).
+    ...(kept.restored.length ? { restored: kept.restored } : {}),
+  };
 };

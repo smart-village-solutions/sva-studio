@@ -12,13 +12,17 @@ import {
   withExternalContentMutationLock,
 } from '@sva/auth-runtime/server';
 import {
+  appConfigurationDerivedFields,
   appConfigurationFields,
   appConfigurationRegister,
+  serviceTiles,
 } from '@sva/sva-mainserver/app-configuration';
 import type {
   AppConfigurationDocument,
   AppConfigurationField,
   AppConfigurationFields,
+  AppConfigurationPageResult,
+  AppConfigurationPageSave,
   AppConfigurationRecord,
   AppConfigurationRejectReason,
   AppConfigurationSave,
@@ -101,9 +105,28 @@ const pick = (fields: AppConfigurationFields, readable: Grants['read']): AppConf
     Object.entries(fields).filter(([field]) => readable.has(field as AppConfigurationField))
   );
 
+/**
+ * A derived read field is shown with the right to read any field of its plugin; unknown names are
+ * dropped (module contract, decision 1).
+ */
+const pickDerived = (
+  derived: NonNullable<AppConfigurationDocument['derived']>,
+  readable: Grants['read']
+) => {
+  const plugins = new Set([...readable].map((field) => appConfigurationRegister[field].plugin));
+  const owners: Partial<Record<string, { plugin: string }>> = appConfigurationDerivedFields;
+  return Object.fromEntries(
+    Object.entries(derived).filter(([name]) => {
+      const owner = owners[name];
+      return owner !== undefined && plugins.has(owner.plugin);
+    })
+  );
+};
+
 const visible = (document: AppConfigurationDocument, readable: Grants['read']) => ({
   ...document,
   fields: document.fields && pick(document.fields, readable),
+  derived: document.derived && pickDerived(document.derived, readable),
 });
 
 const presentResult = <T extends AppConfigurationSyncResult | AppConfigurationVariantResult>(
@@ -197,7 +220,13 @@ const refusal = (
 ): AppConfigurationRejectReason | undefined => {
   const named = (keys: object) => Object.keys(keys) as AppConfigurationField[];
   const read = named(command.baseline);
-  const update = [...named(command.changes), ...named(command.choices ?? {})];
+  // A decision for one tile key belongs to its tile list (`voucherTiles[2].title`).
+  const update = [
+    ...named(command.changes),
+    ...(Object.keys(command.choices ?? {}).map(
+      serviceTiles.fieldOfChoice
+    ) as AppConfigurationField[]),
+  ];
   if ([...read, ...update].some((field) => grants.inactive.has(field))) return 'pluginInactive';
   if (read.some((field) => !grants.read.has(field))) return 'forbiddenField';
   if (update.some((field) => !grants.update.has(field))) return 'forbiddenField';
@@ -217,6 +246,60 @@ export const saveAppConfiguration = (request: Request, command: AppConfiguration
       return saveSvaMainserverAppConfiguration(input, command, access(grants));
     },
     present: presentResult,
+  });
+
+/**
+ * Names of the Mainserver HTML pages for the privacy file of an intro slide (general, decision 12):
+ * only for readers of the slides, names only, never IDs or contents. The pages themselves stay
+ * behind the rights of the content type `static-pages`.
+ */
+export const readAppConfigurationHtmlPages = (request: Request) =>
+  run<string[]>(request, {
+    writing: false,
+    allowed: (grants) => grants.read.has('introSlides'),
+    execute: async (input) => {
+      const { listSvaMainserverStaticPages } = await import('@sva/sva-mainserver/server');
+      const pages = await listSvaMainserverStaticPages(input);
+      return [...new Set(pages.map(({ name }) => name))].sort((left, right) =>
+        left.localeCompare(right)
+      );
+    },
+    present: (names) => names,
+  });
+
+/**
+ * Several documents with one save (contract, decision 11): every save is checked like a single
+ * one, and a single refused field rejects the whole page before the Mainserver is contacted.
+ */
+export const saveAppConfigurationPage = (request: Request, command: AppConfigurationPageSave) =>
+  run<AppConfigurationPageResult>(request, {
+    writing: true,
+    allowed: (grants) => grants.read.size > 0,
+    refuse: (grants) => {
+      const refused = command.saves.findIndex((save) => refusal(save, grants));
+      if (refused < 0) return undefined;
+      const reason = refusal(command.saves[refused] as AppConfigurationSave, grants);
+      // Every document is named, like the service does (contract, decision 11).
+      return {
+        documents: command.saves.map(({ id }, index) => ({
+          id,
+          result:
+            index === refused && reason
+              ? { status: 'rejected' as const, reason }
+              : { status: 'unprocessed' as const },
+        })),
+      };
+    },
+    execute: async (input, grants) => {
+      const { saveSvaMainserverAppConfigurationPage } = await import('@sva/sva-mainserver/server');
+      return saveSvaMainserverAppConfigurationPage(input, command, access(grants));
+    },
+    present: (data, readable) => ({
+      documents: data.documents.map(({ id, result }) => ({
+        id,
+        result: result.status === 'unprocessed' ? result : presentResult(result, readable),
+      })),
+    }),
   });
 
 export const changeAppConfigurationVariant = (

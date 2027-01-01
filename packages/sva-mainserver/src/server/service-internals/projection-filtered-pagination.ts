@@ -50,10 +50,13 @@ export const loadFilteredGenericItemProjectionPage = async (input: {
   const requestLimit = input.pageSize + 1;
   const matchingItems: unknown[] = [];
   let upstreamSkip = input.genericItemScanOffset ?? 0;
+  const pageStarts = new Set<string>();
   let nextGenericItemScanOffset: number | undefined;
 
   while (matchingItems.length < requestedEnd) {
-    if (upstreamSkip >= MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS) {
+    if (upstreamSkip - (input.genericItemScanOffset ?? 0) >= MAX_MAINSERVER_UPSTREAM_SCAN_RECORDS) {
+      if (requestedStart === 0)
+        return { items: matchingItems, hasNextPage: true, nextGenericItemScanOffset: upstreamSkip };
       throw new Error(`GenericItem projection scan limit exceeded for ${input.contentType}.`);
     }
     const response = await input.executeGraphqlWithConfig<Record<string, unknown>>(
@@ -65,7 +68,9 @@ export const loadFilteredGenericItemProjectionPage = async (input: {
           limit: requestLimit,
           skip: upstreamSkip,
           order: input.definition.order,
-          ...(input.contentType === 'jobs.job' ? { includeJobFields: true, includeDates: true } : {}),
+          ...(input.contentType === 'jobs.job'
+            ? { includeJobFields: true, includeDates: true }
+            : {}),
           ...(input.contentType === 'construction-sites.construction-site'
             ? { includeConstructionSiteFields: true, includeDates: true }
             : {}),
@@ -76,6 +81,11 @@ export const loadFilteredGenericItemProjectionPage = async (input: {
     const responseItems = response[input.definition.responseField];
     if (!Array.isArray(responseItems)) {
       throw new Error(`Invalid projection page structure for ${input.definition.responseField}.`);
+    }
+    if (responseItems.length === requestLimit) {
+      const start = String(responseItems[0]?.id);
+      if (pageStarts.has(start)) throw new Error('Repeated upstream projection page');
+      pageStarts.add(start);
     }
     for (const [index, item] of responseItems.entries()) {
       if (matchesProjectionContentType(item, input.contentType, input.genericTypeOwnership)) {

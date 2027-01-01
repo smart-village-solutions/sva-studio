@@ -47,6 +47,7 @@ const isInstanceInterfaceType = (value: unknown): value is InstanceInterfaceType
   value === 'postgresql' ||
   value === 'mailTransport' ||
   value === 'mapGeocoding' ||
+  value === 'thingsboard' ||
   value === 'meilisearch';
 
 export const isListInstanceInterfacesResponse = (

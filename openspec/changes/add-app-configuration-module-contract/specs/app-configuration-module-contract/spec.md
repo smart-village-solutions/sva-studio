@@ -2,11 +2,11 @@
 
 ### Requirement: Feldregister je Modul
 
-Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Dokumenttyp, Pfad, Feldart, zuständigem Plugin, Lese- und Schreib-Action und Mindest-App-Version haben. Ein Feld MUST NOT mehreren Plugins gehören, ein Container MUST NOT pauschal einem Plugin zugeordnet werden.
+Jedes bearbeitbare Feld einer Modulseite MUST genau einen Registereintrag mit Dokumenttyp, Pfad, Feldart, zuständigem Plugin, Lese- und Schreib-Action und Mindest-App-Version haben. Ein Feld MUST NOT mehreren Plugins gehören, ein Container MUST NOT pauschal einem Plugin zugeordnet werden. Für „Seiten & Navigation“ MAY ein Registereintrag gemäß [gemeinsamem Host-Vertrag](../../../add-shared-app-configuration/specs/plugin-platform/spec.md) ein bestätigtes Dokument oder einen abgegrenzten Teilbaum einschließlich unbekannter Eigenschaften abdecken. Der Host MUST bestehende speziellere Feldregeln durchsetzen und unzugeordnete Änderungen zurückweisen.
 
 #### Scenario: Feld ohne Registereintrag
 
-- **WHEN** ein Request ein Feld nennt, das nicht im Register steht
+- **WHEN** ein Request ein Feld nennt, das weder einzeln noch durch einen bestätigten Registereintrag abgedeckt ist
 - **THEN** lehnt der Server den Request ab und schreibt nichts
 
 ### Requirement: Bestandsfelder ziehen in die Modul-Plugins
@@ -43,13 +43,19 @@ Eine Modul-Spec MAY ein Feld festlegen, das der Server aus dem Rohtext ableitet 
 
 ### Requirement: Unterschlüssel von Listeneinträgen mit eigener Mindest-App-Version
 
-Ein Registereintrag MAY einen Unterschlüssel der Einträge eines Listenfelds mit eigener Mindest-App-Version beschreiben. Er MUST demselben Plugin wie die Liste gehören und MUST NOT ein eigenes Feld in `changes` sein. Ändert das Listenfeld diesen Unterschlüssel in einer Variante unterhalb seiner Mindest-App-Version, MUST der Server mit `rejected`, Grund `belowMinAppVersion`, ohne Write ablehnen.
+Ein Registereintrag MAY einen Unterschlüssel der Einträge eines Listenfelds mit eigener Mindest-App-Version beschreiben. Er MUST demselben Plugin wie die Liste gehören und MUST NOT ein eigenes Feld in `changes` sein. Ändert das Listenfeld diesen Unterschlüssel in einer Variante unterhalb seiner Mindest-App-Version, MUST der Server mit `rejected`, Grund `belowMinAppVersion`, ohne Write ablehnen. Das Entfernen des Unterschlüssels MUST NOT als solche Änderung zählen: Eine App, die ihn nicht kennt, ist davon nicht betroffen.
 
 #### Scenario: Unterschlüssel in älterer Variante
 
 - **GIVEN** ein Unterschlüssel einer Liste wirkt ab App 3.0.0 und die Variante gilt „bis vor 3.0.0“
 - **WHEN** ein Request ihn in einem Eintrag der Liste ändert
 - **THEN** antwortet der Server mit `rejected`, Grund `belowMinAppVersion`, und schreibt nichts
+
+#### Scenario: Unterschlüssel in älterer Variante entfernen
+
+- **GIVEN** ein Unterschlüssel einer Liste wirkt ab App 3.0.0, die Variante gilt „bis vor 3.0.0“, und ein Eintrag enthält ihn
+- **WHEN** ein Request ihn aus dem Eintrag entfernt
+- **THEN** gilt für die Änderung keine Mindest-App-Version dieses Unterschlüssels, und der Server speichert
 
 ### Requirement: Rechte je Feld
 
@@ -76,6 +82,14 @@ Der Server MUST je Request die erlaubten Felder bestimmen: Plugin für den Manda
 ### Requirement: Zugriff nur auf Dateien des eigenen Dokumenttyps
 
 Variantenliste und Lesen nach ID MUST für Nutzer ohne `application-workspace.settings.read` nur Dateien mit exakt dem Namen eines Dokumenttyps liefern, von dem der Nutzer mindestens ein Feld lesen darf. Der Server MUST beim Lesen und Speichern nach ID den Namen des gelesenen Datensatzes prüfen und eine fremde Datei mit `rejected` ablehnen. Die Variante eines Folgedokuments MUST er selbst bestimmen. Von einem Leitdokument ohne lesbares Feld MUST er nur Versionsbereiche und abgeleitete Werte liefern. Mit `application-workspace.settings.read` MUST die Seite „App-Konfiguration“ weiter alle JSON-Dateien des Mandanten auflisten und öffnen können; Kopieren und Löschen bleiben bei `integration.manage`.
+
+Für frei benannte Navigationsseiten MUST der Host die konkrete Variante dem freigegebenen Dokumenttyp zuordnen und den exakten gespeicherten Namen und die ID beim Öffnen und vor dem Schreiben erneut prüfen. Ein frei eingegebener Zielname, eine passende JSON-Form oder ein neu gesetzter Link MUST NOT allein ein Lese- oder Schreibrecht für das Zieldokument begründen. Die interne [Bestandsabfrage](../../../add-shared-app-configuration/specs/plugin-platform/spec.md#requirement-berechtigtes-lesen-des-vorhandenen-json-bestands) erweitert die vom Nutzer abrufbare Dateiliste nicht.
+
+#### Scenario: Fremde Datei als neues Kachelziel
+
+- **GIVEN** die Redaktion darf die Kachelseite bearbeiten und hat keinen Zugriff auf die Daten eines anderen Plugins
+- **WHEN** sie den Namen einer Datei dieses Plugins als `staticJsonName` einträgt
+- **THEN** erhält sie weder die Inhalte noch die Berechtigung, die fremde Datei als Navigationsseite zu ändern
 
 #### Scenario: ID einer fremden Datei
 
@@ -186,7 +200,7 @@ Listen MUST tief und reihenfolgesensitiv verglichen werden; ohne Unterschied MUS
 
 ### Requirement: Herkunft von Listeneinträgen
 
-Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ein neuer Eintrag `origin: null`. Ein `origin`, der außerhalb der Liste liegt, auf einen Eintrag mit anderer Kennung zeigt oder doppelt vorkommt, MUST der Server ohne Write mit `rejected`, Grund `invalidOrigin`, ablehnen. Eindeutig sein MUST nur ein `origin` ungleich `null`; mehrere neue Einträge MUST erlaubt sein.
+Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ein neuer Eintrag `origin: null`. Ein `origin`, der außerhalb der geladenen Liste liegt oder doppelt vorkommt, MUST der Server ohne Write mit `rejected`, Grund `invalidOrigin`, ablehnen. Hat der Eintrag im Mainserver inzwischen eine andere Kennung, gilt die Liste als seit dem Laden geändert (Konflikt). Eindeutig sein MUST nur ein `origin` ungleich `null`; mehrere neue Einträge MUST erlaubt sein.
 
 #### Scenario: Mehrere neue Einträge
 
@@ -201,7 +215,7 @@ Jeder Listeneintrag MUST seinen Index im geladenen Stand als `origin` tragen, ei
 
 ### Requirement: Feldgruppen gemeinsam entscheiden
 
-Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemeinsam entschieden wird. Die Seite MUST dann eine Entscheidung für die ganze Gruppe anbieten. Unterschiedliche `choices` innerhalb einer Gruppe MUST der Server ohne Write mit `rejected` ablehnen.
+Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemeinsam entschieden wird. Die Seite MUST dann eine Entscheidung für die ganze Gruppe anbieten. Unterschiedliche `choices` innerhalb einer Gruppe MUST der Server ohne Write mit `rejected` ablehnen. Nennt die Konfliktzeile der Gruppe eines Objekt-Schalters auch Felder, die der Redakteur nicht geändert hat und die sich im Mainserver seit dem Laden geändert haben, und tragen diese Felder in `choices` „Meine Änderung“ (`studio`), MUST der Server ihnen den Wert beim Laden zurückgeben, damit gespeichert wird, was die Zeile zeigt. Felder ohne eigene Entscheidung und Felder anderer Gruppen MUST er unverändert lassen. Ein Feld, dessen Wert beim Laden fehlte, MUST der Server entfernen. Einen Wert, der die Speicherregel nicht erfüllt oder anders geschrieben würde, als er geladen wurde, MUST er nicht schreiben; die Zeile MUST dann den Wert im Mainserver zeigen. Wiederhergestellte Felder MUST wie Änderungen für die Mindest-App-Version zählen.
 
 #### Scenario: Geteilte Entscheidung in einer Gruppe
 
@@ -209,9 +223,33 @@ Eine Modul-Spec MAY Felder zu einer Gruppe zusammenfassen, die im Konflikt gemei
 - **WHEN** ein Request für das eine `studio` und für das andere `mainserver` wählt
 - **THEN** antwortet der Server mit `rejected` und schreibt nichts
 
+#### Scenario: „Meine Änderung“ stellt die gezeigte Gruppe wieder her
+
+- **GIVEN** der Redakteur ändert ein Feld der Gruppe eines Objekt-Schalters, und im Mainserver hat jemand seit dem Laden ein anderes Feld derselben Gruppe geändert
+- **WHEN** die Konfliktzeile beide Felder nennt und der Redakteur „Meine Änderung“ wählt und bestätigt
+- **THEN** schreibt der Server die Änderung des Redakteurs und gibt dem anderen Feld seinen Wert beim Laden zurück
+
+#### Scenario: Ein nicht lesbarer Wert bleibt stehen
+
+- **GIVEN** der Mainserver hält ein Feld der Gruppe seit dem Laden in einer Form, die das Studio nicht lesen kann
+- **WHEN** der Redakteur ein anderes Feld der Gruppe ändert und „Meine Änderung“ wählt
+- **THEN** zeigt die Konfliktzeile für dieses Feld den Stand im Mainserver, und der Server speichert die Änderung, ohne das Feld zurückzuschreiben
+
+#### Scenario: Mindestversion nur für zurückgeschriebene Felder
+
+- **GIVEN** eine Variante, in der ein Feld der Gruppe noch nicht wirkt
+- **WHEN** der Redakteur den Schalter der Gruppe ausschaltet und „Meine Änderung“ wählt
+- **THEN** speichert der Server das Ausschalten, weil er die Unterfelder nicht zurückschreibt und ihre Mindestversion deshalb nicht zählt
+
+#### Scenario: Andere Gruppen stellen nichts wieder her
+
+- **GIVEN** eine Gruppe ohne Objekt-Schalter, und ein Request trägt für ein nicht geändertes Feld der Gruppe „Meine Änderung“
+- **WHEN** der Mainserver dieses Feld seit dem Laden geändert hat
+- **THEN** behält das Feld den Wert im Mainserver
+
 ### Requirement: Fehlende Datei nur mit Hinweis
 
-Fehlt die Datei eines Dokumenttyps für die App, MUST die Seite (bei mehreren Dokumenten: der Bereich dieses Dokuments) den Hinweis „Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.“ ohne Felder zeigen. Das Studio MUST NOT die Datei anlegen.
+Fehlt die Datei eines Dokumenttyps für die App, MUST die Seite (bei mehreren Dokumenten: der Bereich dieses Dokuments) den Hinweis „Für diese App gibt es diese Einstellungen noch nicht. Das SVS-Team legt sie im Mainserver an.“ ohne Felder zeigen. Die Modulseite MUST NOT die fehlende Datei anlegen. Eine ausdrücklich angeforderte neue Navigationsseite in 1d ist eine separate Variantenaktion nach dem [Navigationsvertrag](../../../add-app-navigation-configuration/specs/app-navigation-configuration/spec.md) und erfordert `integration.manage`.
 
 #### Scenario: Datei fehlt
 
@@ -235,7 +273,7 @@ Ein Registereintrag der Feldart Auswahl MAY je Wert eine eigene Mindest-App-Vers
 
 ### Requirement: Variante je Folgedokument
 
-Bearbeitet eine Seite mehrere Dokumente, MUST der Server zur gewählten Variante des Leitdokuments die Variante jedes Folgedokuments selbst bestimmen. Passend MUST nur eine versionierte Variante mit genau demselben Bereich sein. Eine unversionierte Einzelvariante MUST nur von der neuesten Variante aus bearbeitbar sein, mit „Gilt für alle App-Versionen.“. Sonst MUST der Server Änderungen mit `rejected`, Grund `documentRangeMismatch`, ohne Write ablehnen.
+Speichert eine Modulseite gekoppelte Dokumente als Leit- und Folgedokumente, MUST der Server zur gewählten Variante des Leitdokuments die Variante jedes Folgedokuments selbst bestimmen. Passend MUST nur eine versionierte Variante mit genau demselben Bereich sein. Eine unversionierte Einzelvariante MUST nur von der neuesten Variante aus bearbeitbar sein, mit „Gilt für alle App-Versionen.“. Sonst MUST der Server Änderungen mit `rejected`, Grund `documentRangeMismatch`, ohne Write ablehnen. Unabhängige Quellen in „Seiten & Navigation“ werden einzeln gespeichert und sind keine Folgedokumente.
 
 #### Scenario: Gleicher Bereich
 
@@ -378,7 +416,7 @@ Ein Request, der einen Objekt-Schalter ausschaltet und zugleich Unterfelder änd
 
 ### Requirement: Unterfelder nur bei eingeschaltetem Objekt-Schalter
 
-Ändert ein Request Unterfelder, während der Schalter aus ist, und schaltet er ihn nicht im selben Request ein, MUST der Server mit `invalid`, Code `requiresEnabled`, an den Unterfeldern ohne Write antworten. Der Server MUST NOT das Objekt nebenbei anlegen. Einschalten und Unterfelder setzen im selben Request MUST erlaubt sein.
+Ändert ein Request Unterfelder, während der Schalter aus ist, und schaltet er ihn nicht im selben Request ein, MUST der Server mit `invalid`, Code `requiresEnabled`, an den Unterfeldern ohne Write antworten. Der Server MUST NOT das Objekt nebenbei anlegen. Einschalten und Unterfelder setzen im selben Request MUST erlaubt sein. Hat der Redakteur den Schalter beim Laden eingeschaltet gesehen, wurde er seitdem im Mainserver ausgeschaltet, und entscheidet der Redakteur den Gruppenkonflikt mit „Meine Änderung“, MUST der Server den Schalter wieder einschalten und die Unterfelder schreiben; die Konfliktzeile zeigt den Schalter dafür als „An“.
 
 #### Scenario: Unterfeld bei fehlendem Schalter
 
@@ -391,6 +429,13 @@ Ein Request, der einen Objekt-Schalter ausschaltet und zugleich Unterfelder änd
 - **GIVEN** der Wert des Objekt-Schalters ist `false`
 - **WHEN** ein Request ihn einschaltet und ein Unterfeld setzt
 - **THEN** steht am Pfad ein Objekt mit diesem Unterfeld
+
+#### Scenario: Eigene Änderung nach fremdem Ausschalten behalten
+
+- **GIVEN** der Schalter war beim Laden an, der Redakteur ändert ein Unterfeld, und inzwischen hat jemand den Schalter im Mainserver auf `false` gesetzt
+- **WHEN** der Redakteur im Abgleich „Meine Änderung“ wählt und bestätigt
+- **THEN** steht am Pfad ein Objekt mit dem geänderten Unterfeld
+- **AND** mit „Stand im Mainserver“ bleibt der Schalter `false`
 
 ### Requirement: Konflikt am ganzen Objekt
 

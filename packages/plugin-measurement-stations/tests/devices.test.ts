@@ -131,3 +131,144 @@ it('requires an exact typed change and matching public evidence before closing a
   expect(source.change).toHaveBeenLastCalledWith(expect.objectContaining({ operation }), true);
   expect(assign).toHaveBeenCalledTimes(1);
 });
+
+function pilot() {
+  const network = { name: 'Pilot', interfaceId: 'interface', staleHours: 24 };
+  const origin = 'https://demo.example';
+  const source = {
+    id: network.interfaceId,
+    name: 'Wasserkarte',
+    origin,
+    read: vi.fn(async (path: string): Promise<unknown> => {
+      if (path === 'auth/user') return row;
+      if (path.includes('attributes/'))
+        return Object.entries({
+          latitude: 52,
+          longitude: '12',
+          Anzeigename: 'Park',
+          Bodenart: 'Ss',
+          Bodenart_30cm: 'Sl3',
+          Humusgehalt: 'h2',
+          map: true,
+        }).map(([key, value]) => ({ key, value }));
+      if (path.includes('timeseries'))
+        return {
+          Bodenfeuchte_30cm: [{ ts: 42, value: 14 }],
+          Bodenfeuchte_10cm: [{ ts: 42, value: 0 }],
+        };
+      return read(path);
+    }),
+    change: vi.fn(),
+  };
+  const binding = { ...network, origin, tenant };
+  const host: MeasurementHost = {
+    configured: async () => binding,
+    configure: vi.fn(),
+    connection: async () => source,
+    snapshot: async () => ({ pending: false }),
+    assign: vi.fn(),
+    mapState: async () => ({ url: origin, visible: true, count: 3, timestamp: 200 }),
+    cancel: vi.fn(),
+    prepare: vi.fn(async () => ({
+      deviceId: id,
+      tenant,
+      operation: 'op',
+      field: 'Bodenart_30cm' as const,
+      expected: 'Ss',
+      target: 'Sl3',
+    })),
+  };
+  const run = async (name: string, input?: unknown) => {
+    const handlerId = 'measurement-stations.' + name;
+    const handler = createPluginServerHandlers(host)[handlerId];
+    if (!handler) throw Error('missing handler');
+    const response = await handler({
+      handlerId,
+      scope: 'tenant',
+      actor: { id: 'actor', instanceId: 'test', roles: [] },
+      sessionId: 'session',
+      pluginId: 'measurement-stations',
+      activeOrganizationId: 'org',
+      pathParams: {},
+      request: new Request(
+        'https://studio.example/?id=' + id,
+        input ? { method: 'POST', body: JSON.stringify(input) } : {}
+      ),
+    });
+    return { status: response.status, ...(await response.json()) };
+  };
+  return { network, host, source, binding, run };
+}
+const bindInput = { id, deviceId: id, revision: 'first' };
+it('checks the interface before configuration and never returns connection secrets', async () => {
+  const { run, network, host, binding } = pilot();
+  expect(await run('configuration')).toEqual({
+    status: 200,
+    data: { network, connection: { id: 'interface', name: 'Wasserkarte' } },
+  });
+  expect((await run('saveSettings', { ...network, interfaceId: 'other' })).status).toBe(409);
+  expect(host.configure).not.toHaveBeenCalled();
+  expect(await run('saveSettings', network)).toEqual({ status: 200, data: network });
+  expect(host.configure).toHaveBeenCalledWith(expect.objectContaining({ org: 'org' }), binding);
+  expect((await run('mapState')).data).toMatchObject({ network: 'Pilot', count: 3 });
+  host.mapState = async () => null;
+  expect((await run('mapState')).data).toBeNull();
+  host.configured = async () => null;
+  host.connection = async () => null;
+  expect((await run('mapState')).data).toBeNull();
+  expect((await run('configuration')).data).toEqual({ connection: null, network: null });
+  expect((await run('devices')).status).toBe(409);
+  expect((await run('bind', bindInput)).status).toBe(409);
+});
+it('binds only the configured tenant and preserves depth overrides and coordinates', async () => {
+  const { run, source, host, binding } = pilot();
+  const inventory = await run('devices');
+  expect(inventory.data.devices).toMatchObject([
+    {
+      label: 'Park',
+      latitude: 52,
+      longitude: 12,
+      values: [
+        { soil: 'Ss', value: 0 },
+        { soil: 'Sl3', value: 14 },
+      ],
+    },
+  ]);
+  expect((await run('bind', bindInput)).data).toEqual(inventory.data.devices[0]);
+  expect(host.assign).toHaveBeenCalledWith(
+    expect.anything(),
+    binding,
+    id,
+    'first',
+    inventory.data.devices[0]
+  );
+  expect((await run('snapshot')).data).toEqual({ pending: false });
+  source.read.mockResolvedValueOnce({ tenantId: { id: crypto.randomUUID() } });
+  expect((await run('bind', bindInput)).status).toBe(409);
+  source.origin = 'https://other.example';
+  expect((await run('devices')).status).toBe(409);
+  expect(host.assign).toHaveBeenCalledTimes(1);
+});
+it('checks soil readback and cancels only explicitly rejected operations', async () => {
+  const { host, run, source } = pilot();
+  const input = {
+    id,
+    revision: 'first',
+    change: { field: 'Bodenart_30cm', expected: 'Ss', target: 'Sl3' },
+  };
+  const receipt = { operation: 'op', value: 'Sl3', visible: true, count: 3, timestamp: 199 };
+  source.change
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce({ ...receipt, operation: 'stale' })
+    .mockResolvedValueOnce({ ...receipt, timestamp: 201 })
+    .mockResolvedValue(receipt);
+  expect((await run('change', input)).status).toBe(409);
+  expect((await run('change', input)).status).toBe(503);
+  expect((await run('change', input)).status).toBe(503);
+  expect(host.cancel).toHaveBeenCalledTimes(1);
+  expect(host.assign).not.toHaveBeenCalled();
+  expect((await run('change', input)).data).toEqual(receipt);
+  expect(host.assign).toHaveBeenCalledOnce();
+  delete host.prepare;
+  expect((await run('change', input)).status).toBe(403);
+});

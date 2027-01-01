@@ -8,10 +8,11 @@ import {
 } from './measurement-stations.server.js';
 
 import { isAllowedThingsBoardOrigin,isDemoWriter } from './instance-interface-thingsboard-record.server.js';
+const audit = vi.hoisted(() => vi.fn());
 vi.mock('./instance-interface-record-mapping.server.js', () => ({ parseSecretConfig: () => ({}) }));
 vi.mock('@sva/auth-runtime/plugin-server-host', () => ({
   pluginServerHost: {
-    insertActivityLog: vi.fn(),
+    insertActivityLog: audit,
     withInstanceDb: async (
       instance: string,
       work: (db: import('pg').PoolClient) => Promise<unknown>
@@ -89,6 +90,15 @@ it.skipIf(
         "INSERT INTO iam.instance_external_interfaces(id,instance_id,type_key,owner_kind,owner_id,display_name,alias,category,base_url,status_check_kind) VALUES ($1,$2,'thingsboard','host','host','TB','thingsboard','api',$3,'thingsboard')",
         [b.interfaceId, instance, b.origin]
       );
+      // A competing transaction must not acquire the rename lock during either write.
+      const competingLocks: boolean[] = [];
+      audit.mockImplementation(async () => {
+        const { rows } = await pool.query(
+          "SELECT pg_try_advisory_xact_lock(hashtext($1),hashtext('measurement_network')) AS acquired",
+          [instance]
+        );
+        competingLocks.push(rows[0].acquired);
+      });
       await host.configure(scope, b);
       expect(await host.configured(scope)).toEqual(b);
       const ids = [randomUUID(), randomUUID()];
@@ -107,6 +117,7 @@ it.skipIf(
       await expect(host.configure(scope, { ...b, name: 'Other' })).rejects.toThrow(
         'assignment_conflict'
       );
+      expect(competingLocks).toEqual([false, false]);
       const page = await readStationHealth(pool, instance, ids);
       expect(page.size).toBe(1);
       expect(page.get(winner)).toEqual({ latest: 123, oldest: 123, hours: 24 });

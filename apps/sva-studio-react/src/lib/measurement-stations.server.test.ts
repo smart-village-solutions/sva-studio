@@ -178,7 +178,7 @@ it('keeps configuration, detail and health scoped and audits successful configur
   io.query.mockResolvedValueOnce(empty).mockResolvedValueOnce(result(binding));
   expect(await host.configured(scope)).toBeNull();
   expect(await host.configured(scope)).toEqual(binding);
-  io.query.mockResolvedValueOnce(empty);
+  io.query.mockResolvedValueOnce(empty).mockResolvedValueOnce(empty);
   await expect(host.configure(scope, binding)).rejects.toThrow('assignment_conflict');
   expect(io.audit).not.toHaveBeenCalled();
   await host.configure(scope, binding);
@@ -242,7 +242,7 @@ it('rejects lost membership, revision, competing assignments and unresolved oper
     [ok, ok, result({ ...row, device_id: id })],
     [ok, ok, empty, empty],
   ]) {
-    io.query.mockResolvedValueOnce(empty);
+    io.query.mockResolvedValueOnce(empty).mockResolvedValueOnce(empty);
     for (const step of sequence) io.query.mockResolvedValueOnce(step);
     await expect(host.assign(scope, binding, id, 'r1', snapshot)).rejects.toThrow(
       'assignment_conflict'
@@ -253,6 +253,7 @@ it('rejects lost membership, revision, competing assignments and unresolved oper
 it('records binding and publication history but no editorial revision on refresh', async () => {
   for (const previous of [empty, result(row), result({ ...row, pending_change: command })]) {
     io.query
+      .mockResolvedValueOnce(empty)
       .mockResolvedValueOnce(empty)
       .mockResolvedValueOnce(ok)
       .mockResolvedValueOnce(ok)

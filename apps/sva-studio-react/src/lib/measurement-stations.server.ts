@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { gunzipSync } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
 import { pluginServerHost } from '@sva/auth-runtime/plugin-server-host';
-import type {
-  Binding,
-  Command,
-  MeasurementHost,
-  Scope,
-} from '@sva/plugin-measurement-stations/server';
+import type { Binding, Command, MeasurementHost, Scope } from '@sva/plugin-measurement-stations/server';
 import { parseSecretConfig } from './instance-interface-record-mapping.server.js';
 import {
   isAllowedThingsBoardOrigin,
@@ -19,6 +14,8 @@ const { withInstanceDb, loadDefaultExternalInterfaceRecord } = pluginServerHost;
 const member = `SELECT a.id FROM iam.accounts a JOIN iam.account_organizations m ON a.id=m.account_id
  WHERE m.instance_id=$1 AND m.organization_id=$2 AND a.keycloak_subject=$3 AND NOT a.is_blocked AND a.soft_deleted_at IS NULL`;
 const params = (s: Scope) => [s.instance, s.org, s.subject];
+// Take the lock before the statement snapshot used for the first binding or rename.
+const networkLock = "SELECT pg_advisory_xact_lock(hashtext($1),hashtext('measurement_network'))";
 const networkColumns = `interface_id AS "interfaceId",origin,tenant_id AS tenant,name,stale_hours AS "staleHours"`;
 async function readJson(response: Response, compressed = false) {
   const reader = response.body?.getReader();
@@ -187,6 +184,7 @@ export const measurementHost: MeasurementHost = {
     ),
   configure: (scope, b) =>
     withInstanceDb(scope.instance, async (db) => {
+      await db.query(networkLock, [scope.instance]);
       const result = await db.query(
         `INSERT INTO iam.measurement_networks AS n (instance_id,organization_id,interface_id,origin,tenant_id,name,stale_hours)
  SELECT $1,$2,$4,$5,$6,$7,$8 WHERE EXISTS (${member})
@@ -289,6 +287,7 @@ export const measurementHost: MeasurementHost = {
     }),
   assign: (scope, b, id, revision, snapshot, completed) =>
     withInstanceDb(scope.instance, async (db) => {
+      await db.query(networkLock, [scope.instance]);
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', [
         scope.instance,
         id,

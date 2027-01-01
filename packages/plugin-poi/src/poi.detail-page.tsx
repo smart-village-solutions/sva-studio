@@ -76,8 +76,9 @@ export function PoiDetailPage({
     () => resolveStandardContentAccessCapabilities('poi', sessionAccess, resourceAccess),
     [resourceAccess, sessionAccess]
   );
+  const canEdit = accessCapabilities.canUpdate && loadedItem !== null;
   const methods = useForm<PoiDetailFormValues>({
-    disabled: mode === 'edit' && (!accessCapabilities.canUpdate || !loadedItem),
+    disabled: mode === 'edit' && !canEdit,
     defaultValues: createDefaultPoiDetailFormValues(),
   });
   const [actingPrincipalType, setActingPrincipalType] = React.useState<MainserverPrincipalType>(
@@ -114,8 +115,7 @@ export function PoiDetailPage({
   const canSave =
     mode === 'create'
       ? accessCapabilities.canCreate
-      : accessCapabilities.canUpdate &&
-        loadedItem !== null &&
+      : canEdit &&
         hasContentLifecycleAccess(
           resolveContentVisibilityAction(loadedItem.visible ?? true, nextVisible),
           resourceAccess
@@ -132,7 +132,6 @@ export function PoiDetailPage({
   const canUploadMedia = mediaCapabilities.canUpload;
   const canUpdateMedia = mediaCapabilities.canEditAssetMetadata;
   const [activeTab, setActiveTab] = React.useState<PoiDetailTabId>('basis');
-  const handleTabChange = setActiveTab;
   const [categoryOptions, setCategoryOptions] = React.useState<readonly PoiCategoryOption[]>([]);
   const [categoryOptionsLoading, setCategoryOptionsLoading] = React.useState(true);
   const [categoryOptionsError, setCategoryOptionsError] = React.useState<string | null>(null);
@@ -252,7 +251,7 @@ export function PoiDetailPage({
     media,
     deviationFieldLabels,
     tabs,
-    handleTabChange,
+    handleTabChange: setActiveTab,
     submit,
     remove,
   };

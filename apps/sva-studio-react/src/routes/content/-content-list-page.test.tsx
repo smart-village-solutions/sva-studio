@@ -443,6 +443,35 @@ describe('ContentListPage', () => {
     expect(useContentsMock.mock.calls[0]?.[0]).toBe(useContentsMock.mock.calls[1]?.[0]);
   };
 
+  it('shows the active search and clears it without losing the category', () => {
+    searchState = { q: 'Park', categoryId: '21', page: 2, pageSize: 25 };
+    useContentsMock.mockReturnValue(createContentsApiResult());
+    render(<ContentListPage />);
+    fireEvent.click(screen.getByRole('button', { name: /Park/ }));
+    const next = navigateMock.mock.calls.at(-1)?.[0].search(searchState);
+    expect(next).toMatchObject({ page: 1, categoryId: '21' });
+    expect(next.q).toBeUndefined();
+  });
+
+  it('keeps filters and the table page when switching views', () => {
+    const initial = {
+      type: 'poi.point-of-interest',
+      page: 3,
+      pageSize: 25,
+      status: 'published',
+      categoryId: '21',
+      sort: '-updatedAt',
+    };
+    const map = updateRouteState(initial, { view: 'map' });
+    expect(map).toEqual({ ...initial, view: 'map' });
+    expect(updateRouteState(map, { view: undefined })).toEqual(initial);
+    expect(updateRouteState(map, { page: 1, status: 'draft' })).toMatchObject({
+      view: 'map',
+      page: 1,
+      status: 'draft',
+    });
+  });
+
   it('renders contents, filters them and links to create and edit routes', () => {
     useContentsMock.mockReturnValue(
       createContentsApiResult({

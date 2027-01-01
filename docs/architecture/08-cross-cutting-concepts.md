@@ -9,6 +9,10 @@ Der Auth-Runtime-Snapshot transportiert einen optionalen, typisierten Account-Cr
 Dieser Abschnitt sammelt übergreifende Konzepte, die mehrere Bausteine
 gleichzeitig beeinflussen.
 
+## Kartenabfragen für Inhalte
+
+Die Karte verwendet denselben Zugriffskontext und dieselben Filter wie die Inhaltsliste. Die Serverantwort wird mit `no-store` ausgeliefert. Im Studio unterscheiden die Abfrageschlüssel zusätzlich Ausschnitt und Detailseite. Ein Kontextwechsel verwirft den Kartenstand. Bei einer Zugriffsverweigerung werden auch Summen und Gruppen ausgeblendet. An den Kartendienst gehen keine Inhaltsdaten.
+
 ## Zwischenspeicher für Tabellen
 
 Migrierte Tabellen verwenden TanStack Query im Arbeitsspeicher des Browsers. Die Abfragekennung enthält den bestätigten Zugriffskontext, die Ressource und ihre Abfrageparameter. Nach 30 Sekunden Inaktivität werden Ergebnisse verworfen. Konto-, Organisations- und Berechtigungswechsel verwerfen die Abfragen des vorherigen Kontexts. Autorisierungsfehler verwerfen das betroffene Ergebnis. Der Zwischenspeicher wird weder im initialen HTML noch in Web Storage abgelegt und ersetzt keine serverseitige Berechtigungsprüfung.

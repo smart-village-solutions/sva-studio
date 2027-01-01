@@ -21,6 +21,7 @@ export type SvaMainserverProjectionListItem = Readonly<{
   visible?: boolean;
   active?: boolean;
   status?: string;
+  mapPosition?: Readonly<{ latitude: number; longitude: number }>;
   categoryIds?: readonly string[];
   jobList?: IamProjectedJobFields;
   constructionSiteList?: IamProjectedConstructionSiteFields;

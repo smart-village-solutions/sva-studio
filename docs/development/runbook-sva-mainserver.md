@@ -38,6 +38,8 @@ Betriebsrelevante Regeln:
 - Das Listen-Read-Model liegt in `iam.content_list_projection`; der Mainserver-Sync- und Fehlerstatus pro Typ und Instanz liegt in `iam.content_list_projection_sync_state`.
 - Lokale IAM-Inhalte bleiben triggerbasiert sofort in der Projektion sichtbar.
 - Der Host synchronisiert die registrierten Mainserver-Typen im Hintergrund. Ein Listenrequest wartet keinen Vollabgleich ab.
+- Der reguläre paginierte Slim-Abgleich sowie Touren laufen bei Seitenfortschritt auch über 5.000 Einträge hinaus bis zum bestätigten Quellenende. Der generische Abgleich setzt die Suche nach einem Abschnitt von rund 10.000 Rohdatensätzen am nächsten Offset fort. Wiederholte Seiten führen zum Abbruch ohne Bereinigung. Für unpaginierte Quellen, den Legacy-Adapter und die Gesamtauswahl zur Inhaberübertragung bleibt die Schutzgrenze bestehen.
+- Die Kartenansicht nutzt die erste gültige Position aus der Projektion. Bei laufendem Abgleich zeigt sie die bisher bekannten gefilterten und verorteten Treffer und aktualisiert die Übersicht alle fünf Sekunden. Bestehende Slim-Zeilen erhalten Koordinaten beim nächsten erfolgreichen Abgleich.
 - Ein Mainserver-Typ gilt aktuell für fünf Minuten als frisch. Ist der Snapshot älter, markiert der Host die Liste als veraltet und startet dedupliziert einen Hintergrund-Sync.
 - Existiert bereits ein letzter erfolgreicher Snapshot, bleibt dieser auch bei Sync-Fehlern lesbar. `GET /api/v1/iam/contents` liefert dann den letzten Stand plus Diagnosemetadaten statt eines blockierenden Ladepfads.
 - Existiert für einen angefragten Mainserver-Typ noch nie ein erfolgreicher Snapshot, antwortet `GET /api/v1/iam/contents` weiterhin mit einem regulären Listenfehler.

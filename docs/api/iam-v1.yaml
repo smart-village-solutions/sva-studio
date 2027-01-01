@@ -1684,6 +1684,22 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - in: query
+          name: view
+          schema: { type: string, enum: [map] }
+          description: Gefilterte Kartengruppen statt Tabellenseiten. Nicht mit selection kombinierbar.
+        - in: query
+          name: bounds
+          schema: { type: string }
+          description: Optionaler Kartenausschnitt als West,Süd,Ost,Nord in Dezimalgrad mit inklusiven Grenzen.
+        - in: query
+          name: details
+          schema: { type: integer, minimum: 1 }
+          description: Mit view=map und bounds eine Trefferseite mit bis zu 25 Einträgen ab Seite 1 abrufen.
+        - in: query
+          name: cells
+          schema: { type: string }
+          description: Bei details bis zu 400 kommaseparierte Zellnummern von 0 bis 399 aus dem Raster der angegebenen bounds.
+        - in: query
           name: q
           required: false
           schema:
@@ -1805,6 +1821,13 @@ paths:
             refreshRunId zur Korrelation mit der Betriebsdiagnose.
             Bei selection=all liefert data je Treffer ausschließlich id, contentType, title,
             historyRef und gegebenenfalls credentialSource.
+            Bei view=map ohne bounds sind total, counts je Typ mit Position und extent global für
+            die Filterauswahl. Bei bounds ist nur matching für den Ausschnitt oder die ausgewählten
+            Zellen maßgeblich. groups enthält maximal 400 Gruppen mit cell, bounds, count, type (null bei gemischten Gruppen)
+            und bei Einzelpunkten id. Bei details enthält members stattdessen id, type
+            und title. incomplete und syncing kennzeichnen unvollständige und laufende Abgleiche.
+        '400':
+          description: Ungültige Filter, Kartengrenzen oder Parameterkombination.
         '409':
           description: >-
             Die Gesamtauswahl benötigt einen vollständigen Listenstand unterhalb des

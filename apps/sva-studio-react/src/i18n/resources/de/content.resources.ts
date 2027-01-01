@@ -1,6 +1,7 @@
 import { contentDEErrors } from './content.errors.partial.resources.js';
-import { contentDESync } from './content.sync.partial.resources.js';
+import { contentDEList, contentDESync } from './content.sync.partial.resources.js';
 export const contentDEResources = {
+  ...contentDEList,
   leaveGuard: {
     save: 'Speichern und fortfahren',
     sessionRecovery:
@@ -31,16 +32,6 @@ export const contentDEResources = {
     languageCodeLabel: 'Sprachcode',
     statusLabel: 'Status',
     statusAll: 'Alle Status',
-  },
-  pagination: {
-    ariaLabel: 'Inhaltsseiten',
-    previous: 'Zurück',
-    next: 'Weiter',
-    pageLabel: 'Seite {{page}} von {{total}}',
-    resultsLabel: '{{start}}–{{end}} von {{total}} Inhalten',
-    partialPageLabel: 'Lokale Seite {{page}}',
-    partialResultsLabel: 'Lokal verfügbare Inhalte {{start}}–{{end}} von derzeit {{total}}',
-    pageSizeLabel: 'Seitengröße',
   },
   actions: {
     create: 'Neuer Inhalt',

@@ -1,8 +1,6 @@
+import type { ContentMapQuery, ContentMapResult } from './iam-api-content-types.js';
 import type { IamContentListItem, IamContentListQuery } from '@sva/core';
-import {
-  withInstanceScopedDb,
-  type AuthenticatedRequestContext,
-} from '@sva/auth-runtime/server';
+import { withInstanceScopedDb, type AuthenticatedRequestContext } from '@sva/auth-runtime/server';
 
 import {
   createListErrorResponse,
@@ -121,9 +119,7 @@ const createUnavailableSnapshotResponse = (
   );
 };
 
-const resolveEffectiveTypes = (
-  query: IamContentListQuery
-): readonly string[] | undefined => {
+const resolveEffectiveTypes = (query: IamContentListQuery): readonly string[] | undefined => {
   const visibleTypes = query.visibleTypes?.filter(
     (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
   );
@@ -158,7 +154,11 @@ const findBlockingSnapshot = (
     return undefined;
   }
   const typeStates = syncStates.filter((state) => state.contentType === contentType);
-  if (typeStates.some((state) => state.isSyncRunning || isIncompleteProjectionReason(state.lastErrorCode))) {
+  if (
+    typeStates.some(
+      (state) => state.isSyncRunning || isIncompleteProjectionReason(state.lastErrorCode)
+    )
+  ) {
     return undefined;
   }
   return typeStates.find((state) => state.lastErrorCode) ?? typeStates[0];
@@ -167,7 +167,8 @@ const findBlockingSnapshot = (
 export const listProjectedContents = async (
   ctx: AuthenticatedRequestContext,
   query: IamContentListQuery,
-  selection?: 'all'
+  selection?: 'all',
+  mapQuery?: ContentMapQuery
 ): Promise<Response> => {
   const { getWorkspaceContext } = await import('@sva/server-runtime');
   const { requestId } = getWorkspaceContext();
@@ -182,6 +183,11 @@ export const listProjectedContents = async (
   }
 
   const requestedTypes = resolveEffectiveTypes(query);
+  if (requestedTypes?.length === 0 && mapQuery)
+    return Response.json(
+      { total: 0, counts: {}, groups: [], matching: 0 },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   if (requestedTypes?.length === 0) return createEmptyProjectionListResponse(query, requestId);
   const effectiveTypes = requestedTypes ?? (await loadProjectedContentTypes(instanceId));
 
@@ -250,17 +256,8 @@ export const listProjectedContents = async (
       activeOrganizationId: ctx.activeOrganizationId,
     }
   );
-  if (selection && responseSyncStates.some(reachedSelectionLimit)) {
-    return createListErrorResponse(
-      409,
-      'conflict',
-      'Die Obergrenze der Inhaltsliste ist erreicht. Eine Gesamtauswahl ist nicht verfügbar.',
-      requestId
-    );
-  }
-  if (selection && responseSyncStates.some((state) => !state.hasSnapshot || !state.isTotalFinal)) {
-    return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
-  }
+  const selectionError = selection && validateSelection(responseSyncStates, requestId);
+  if (selectionError) return selectionError;
   const fullyScopedTypes = new Set(
     projectionTargets
       .filter(
@@ -272,15 +269,17 @@ export const listProjectedContents = async (
       )
       .map((target) => target.contentType)
   );
-  const { items, total, provisional } = await loadProjectionPage(
+  const { items, total, provisional, map } = await loadProjectionPage(
     instanceId,
     query,
     visibilityRules,
     actorAccountResult,
     ctx.activeOrganizationId,
     selection,
-    fullyScopedTypes
+    fullyScopedTypes,
+    mapQuery
   );
+  if (map) return mapResponse(map, provisional, responseSyncStates);
   if (selection && provisional) {
     return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
   }
@@ -313,3 +312,39 @@ export const listProjectedContents = async (
     requestId,
   });
 };
+
+function mapResponse(
+  map: ContentMapResult,
+  provisional: boolean,
+  responseSyncStates: readonly ContentProjectionSyncState[]
+) {
+  return Response.json(
+    {
+      ...map,
+      incomplete:
+        provisional ||
+        responseSyncStates.some(
+          (state) => !state.hasSnapshot || !state.isTotalFinal || state.isStale
+        ),
+      syncing: responseSyncStates.some((state) => state.isSyncRunning),
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}
+
+function validateSelection(
+  responseSyncStates: readonly ContentProjectionSyncState[],
+  requestId?: string
+) {
+  if (responseSyncStates.some(reachedSelectionLimit)) {
+    return createListErrorResponse(
+      409,
+      'conflict',
+      'Die Obergrenze der Inhaltsliste ist erreicht. Eine Gesamtauswahl ist nicht verfügbar.',
+      requestId
+    );
+  }
+  if (responseSyncStates.some((state) => !state.hasSnapshot || !state.isTotalFinal)) {
+    return createListErrorResponse(409, 'conflict', 'Die Inhaltsliste ist noch nicht vollständig.');
+  }
+}

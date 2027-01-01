@@ -1,4 +1,8 @@
-import { ContentProjectionStatus, ContentSyncSupport, contentErrorMessage } from './-content-sync-support';
+import {
+  ContentProjectionStatus,
+  ContentSyncSupport,
+  contentErrorMessage,
+} from './-content-sync-support';
 import type { IamContentListQuery } from '@sva/core';
 import {
   Button,
@@ -33,7 +37,7 @@ import {
   type RouteSearchState,
 } from './-content-list-route-state';
 import { useContentListDeletion } from './-content-list-deletion';
-import { ContentListTable } from './-content-list-table';
+import { ContentViews, ContentListTable } from './-content-list-table';
 import { MainserverAuthoringDiagnosticsPanel } from './-mainserver-authoring-diagnostics';
 
 const EMPTY_PERMISSION_ACTIONS: readonly string[] = [];
@@ -56,7 +60,7 @@ export const ContentListPage = ({
     () => filterStudioContentTypesByAssignedModules(studioContentTypes, assignedModules),
     [assignedModules]
   );
-  const routeState = readNormalizedRouteState(search);
+  const routeState = React.useMemo(() => readNormalizedRouteState(search), [search]);
   const routeSortField = routeState.sort?.field;
   const routeSortDirection = routeState.sort?.direction;
   const authSessionPending = auth.isLoading || !auth.hasResolvedSession;
@@ -99,6 +103,12 @@ export const ContentListPage = ({
       page: routeState.page,
       pageSize: routeState.pageSize,
       ...(routeState.type !== 'all' ? { type: routeState.type } : {}),
+      ...(routeState.q ? { q: routeState.q } : {}),
+      ...(routeState.jobFilters ? { jobFilters: routeState.jobFilters } : {}),
+      ...(routeState.constructionSiteFilters
+        ? { constructionSiteFilters: routeState.constructionSiteFilters }
+        : {}),
+      ...(routeState.staticPageVersion ? { staticPageVersion: routeState.staticPageVersion } : {}),
       ...readMainserverPayloadFilters(routeState.type, (param) => routeState[param]),
       ...(routeState.categoryId ? { categoryId: routeState.categoryId } : {}),
       ...(routeState.status !== 'all' ? { status: routeState.status } : {}),
@@ -112,6 +122,10 @@ export const ContentListPage = ({
       routeState.page,
       routeState.pageSize,
       routeState.categoryId,
+      routeState.q,
+      routeState.jobFilters,
+      routeState.constructionSiteFilters,
+      routeState.staticPageVersion,
       routeState.languageCode,
       routeState.poiId,
       routeState.status,
@@ -120,7 +134,9 @@ export const ContentListPage = ({
       visibleTypeSignature,
     ]
   );
-  const contentsApi = useContents(contentListQuery, { enabled: contentListEnabled });
+  const contentsApi = useContents(contentListQuery, {
+    enabled: contentListEnabled && !routeState.view,
+  });
   const creatableContentTypes = React.useMemo(
     () => filterCreatableStudioContentTypes(availableContentTypes, effectivePermissionActions),
     [availableContentTypes, effectivePermissionActions]
@@ -184,6 +200,7 @@ export const ContentListPage = ({
   const finalPageCount = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
   React.useEffect(() => {
     if (
+      !routeState.view &&
       contentListEnabled &&
       !contentsApi.isLoading &&
       !contentsApi.error &&
@@ -199,6 +216,7 @@ export const ContentListPage = ({
       });
     }
   }, [
+    routeState.view,
     contentListEnabled,
     contentsApi.isLoading,
     contentsApi.error,
@@ -281,9 +299,15 @@ export const ContentListPage = ({
           <AlertDescription>
             <p>{contentErrorMessage(contentsApi.error)}</p>
             {contentsApi.error.safeDetails?.run_id ? (
-              <p>{t('content.sync.runReference', { reference: contentsApi.error.safeDetails.run_id })}</p>
+              <p>
+                {t('content.sync.runReference', {
+                  reference: contentsApi.error.safeDetails.run_id,
+                })}
+              </p>
             ) : contentsApi.error.requestId ? (
-              <p>{t('content.sync.requestReference', { reference: contentsApi.error.requestId })}</p>
+              <p>
+                {t('content.sync.requestReference', { reference: contentsApi.error.requestId })}
+              </p>
             ) : null}
           </AlertDescription>
         </Alert>
@@ -302,29 +326,37 @@ export const ContentListPage = ({
 
       {!contentsApi.error && <ContentProjectionStatus metadata={contentsApi.metadata} />}
 
-      <ContentListTable
-        query={contentListQuery}
-        contentsApi={contentsApi}
-        contentAccessApi={contentAccessApi}
-        authSessionPending={authSessionPending}
-        contentAccessPending={contentAccessPending}
+      <ContentViews
         routeState={routeState}
-        registeredContents={registeredContents}
-        bulkActionButtons={bulkActionButtons}
-        canSelectContent={canSelectContent}
         readableContentTypes={readableContentTypes}
-        effectivePermissionActions={effectivePermissionActions}
-        enabledMainserverMutationActions={enabledMainserverMutationActions}
-        principalControl={principalControl}
-        createDisabled={createDisabled}
-        tableCreateLabel={tableCreateLabel}
-        tableCreatePath={tableCreatePath}
         navigateSearch={navigateSearch}
-        onRequestDelete={(item) => {
-          setRowDeleteError(null);
-          setPendingRowDeletion(item);
-        }}
-      />
+        contentListEnabled={contentListEnabled}
+        contentListQuery={contentListQuery}
+      >
+        <ContentListTable
+          query={contentListQuery}
+          contentsApi={contentsApi}
+          contentAccessApi={contentAccessApi}
+          authSessionPending={authSessionPending}
+          contentAccessPending={contentAccessPending}
+          routeState={routeState}
+          registeredContents={registeredContents}
+          bulkActionButtons={bulkActionButtons}
+          canSelectContent={canSelectContent}
+          readableContentTypes={readableContentTypes}
+          effectivePermissionActions={effectivePermissionActions}
+          enabledMainserverMutationActions={enabledMainserverMutationActions}
+          principalControl={principalControl}
+          createDisabled={createDisabled}
+          tableCreateLabel={tableCreateLabel}
+          tableCreatePath={tableCreatePath}
+          navigateSearch={navigateSearch}
+          onRequestDelete={(item) => {
+            setRowDeleteError(null);
+            setPendingRowDeletion(item);
+          }}
+        />
+      </ContentViews>
 
       <MainserverAuthoringDiagnosticsPanel
         enabled={effectivePermissionActions.includes('iam.monitoring.read')}

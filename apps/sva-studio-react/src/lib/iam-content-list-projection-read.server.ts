@@ -1,3 +1,5 @@
+import { groupContent, mapProjectionSql } from './iam-content-map.server.js';
+import type { ContentMapQuery, ContentMapResult } from './iam-api-content-types.js';
 import {
   compareStaticPageVersions,
   readIamStaticPageVariant,
@@ -228,11 +230,13 @@ export const loadProjectionPage = async (
   actorAccountId: string | undefined,
   activeOrganizationId: string | undefined,
   selection?: 'all',
-  fullyScopedTypes?: ReadonlySet<string>
+  fullyScopedTypes?: ReadonlySet<string>,
+  mapQuery?: ContentMapQuery
 ): Promise<{
   readonly items: readonly IamContentListItem[];
   readonly total: number;
   readonly provisional: boolean;
+  readonly map?: ContentMapResult;
 }> =>
   withInstanceScopedDb(instanceId, async (client) => {
     const target = {
@@ -290,44 +294,7 @@ export const loadProjectionPage = async (
         conditions.push(`projection.content_type <> 'static-pages.page'`);
       }
 
-      const result = await client.query<ProjectionRow>(
-        `
-SELECT
-  projection.id,
-  projection.instance_id,
-  projection.organization_id::text,
-  CASE WHEN projection.content_type = 'static-pages.page'
-    THEN static_ownership.owner_user_id ELSE projection.owner_user_id END::text AS owner_user_id,
-  CASE WHEN projection.content_type = 'static-pages.page'
-    THEN static_ownership.owner_organization_id ELSE projection.owner_organization_id END::text AS owner_organization_id,
-  projection.content_type,
-  projection.title,
-  projection.published_at::text,
-  projection.publish_from::text,
-  projection.publish_until::text,
-  projection.created_at::text,
-  projection.created_by,
-  projection.updated_at::text,
-  projection.updated_by,
-  projection.author_display_mode,
-  projection.author_display_name,
-  projection.payload_json,
-  projection.status,
-  projection.validation_state,
-  projection.history_ref,
-  projection.current_revision_ref,
-  projection.last_audit_event_ref,
-  projection.source_data_provider_id,
-  coalesce(projection.source_data_provider_name, owner_reference.confirmed_provider_name) AS source_data_provider_name,
-  owner_reference.external_owner,
-  projection.credential_source,
-  projection.credential_fingerprint,
-  projection.authorization_mode,
-  projection.source_system,
-  projection.source_entity_type,
-  projection.source_entity_id,
-  owner_reference.content_id AS resolved_content_id
-FROM iam.content_list_projection AS projection
+      const from = `FROM iam.content_list_projection AS projection
 LEFT JOIN LATERAL (
   SELECT reference.content_id::text AS content_id,
     CASE WHEN reference.confirmed_provider_id = projection.source_data_provider_id
@@ -339,6 +306,7 @@ LEFT JOIN LATERAL (
   LEFT JOIN iam.contents AS content ON content.instance_id = reference.instance_id
     AND content.id = reference.content_id AND content.content_type = projection.content_type
   WHERE projection.source_system = 'mainserver'
+    ${mapQuery ? "AND projection.content_type = 'projects.project'" : ''}
     AND reference.instance_id = projection.instance_id
     AND reference.source_system = 'mainserver'
     AND reference.source_entity_type = CASE WHEN projection.content_type = 'projects.project'
@@ -363,10 +331,36 @@ LEFT JOIN LATERAL (
     AND reference.source_entity_id = projection.payload_json ->> 'staticPageOwnershipSourceId'
     AND reference.reconciliation_status = 'bound'
 ) AS static_ownership ON TRUE
-WHERE ${conditions.join('\n  AND ')};
-        `,
-        params
-      );
+WHERE ${conditions.join('\n  AND ')}`;
+      const sql = mapQuery
+        ? mapProjectionSql(from, mapQuery, params)
+        : `
+SELECT
+  projection.id,
+  projection.instance_id,
+  projection.organization_id::text,
+  CASE WHEN projection.content_type = 'static-pages.page'
+    THEN static_ownership.owner_user_id ELSE projection.owner_user_id END::text AS owner_user_id,
+  CASE WHEN projection.content_type = 'static-pages.page'
+    THEN static_ownership.owner_organization_id ELSE projection.owner_organization_id END::text AS owner_organization_id,
+  projection.content_type,
+  projection.title,
+  projection.published_at::text, projection.publish_from::text, projection.publish_until::text,
+  projection.created_at::text, projection.created_by, projection.updated_at::text,
+  projection.updated_by, projection.author_display_mode,
+  projection.author_display_name,
+  projection.payload_json,
+  projection.status, projection.validation_state, projection.history_ref,
+  projection.current_revision_ref, projection.last_audit_event_ref,
+  projection.source_data_provider_id,
+  coalesce(projection.source_data_provider_name, owner_reference.confirmed_provider_name) AS source_data_provider_name,
+  owner_reference.external_owner,
+  projection.credential_source, projection.credential_fingerprint, projection.authorization_mode,
+  projection.source_system, projection.source_entity_type,
+  projection.source_entity_id,
+  owner_reference.content_id AS resolved_content_id
+${from}`;
+      const result = await client.query<ProjectionRow>(sql, params);
 
       const selected = selectProjectionRows(result.rows, target);
       const deduplicated =
@@ -374,6 +368,14 @@ WHERE ${conditions.join('\n  AND ')};
       const filtered = matchesListPayload
         ? filterProjectedListRows(deduplicated, query, matchesListPayload)
         : { rows: deduplicated, provisional: false };
+      if (mapQuery) {
+        return {
+          items: [],
+          total: filtered.rows.length,
+          provisional: filtered.provisional,
+          map: groupContent(filtered.rows, mapQuery),
+        };
+      }
       const filteredRows =
         !query.sortBy && usesMainserverLanguageOrder(query.type)
           ? sortLanguageOrderedProjectionRows(filtered.rows)

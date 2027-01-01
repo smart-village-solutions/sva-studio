@@ -4,7 +4,7 @@
 
 Das System MUST die gültigen Zeilen jeder erfolgreich geladenen Seite innerhalb der Schutzgrenze transaktional persistieren und einen erstmaligen Typ-Snapshot nach der ersten erfolgreich persistierten Seite als partiell lesbar bereitstellen, während weitere Seiten im Hintergrund geladen werden.
 
-Der Host MUST das tatsächliche Quellenende anhand der Quellantwort feststellen. Nur wenn er alle Quellseiten innerhalb der Grenze von 5.000 Einträgen je Typ verarbeitet, dabei keine ungültigen Quellzeilen übersprungen hat und die weiterhin führende `refresh_run_id` atomar bestätigt, darf er fehlende IDs bereinigen und die endgültige Trefferzahl sowie den Zeitpunkt des vollständigen Abgleichs bestätigen.
+Der Host MUST das tatsächliche Quellenende anhand der Quellantwort feststellen. Nur wenn er alle Quellseiten unter Beachtung der für die Quelle geltenden Schutzgrenzen verarbeitet, dabei keine ungültigen Quellzeilen übersprungen hat und die weiterhin führende `refresh_run_id` atomar bestätigt, darf er fehlende IDs bereinigen und die endgültige Trefferzahl sowie den Zeitpunkt des vollständigen Abgleichs bestätigen.
 
 Der persistierte Sync-State MUST die Zustände `empty`, `partial_running`, `partial_failed`, `complete_fresh`, `complete_refreshing` und `complete_failed` unterscheiden und mindestens Refresh-Run-ID, Phase, abgeschlossene Seite, verfügbare Anzahl, Finalitätskennzeichen und den letzten sicheren Page-Fehler führen. Bei einem beendeten unvollständigen Lauf MUST der vorhandene kontext- und typbezogene Sync-State den Abschlussgrund, eine erkannte Kürzung und die Anzahl übersprungener ungültiger Zeilen ausweisen. `isSyncRunning=false`, `isTotalFinal=false` und ein fehlendes `totalCount` kennzeichnen diesen Abschluss in der Listenantwort. Der Zeitpunkt des letzten vollständigen Abgleichs bleibt erhalten.
 
@@ -77,10 +77,11 @@ Der persistierte Sync-State MUST die Zustände `empty`, `partial_running`, `part
 - **THEN** finalisiert der Host einen vollständigen leeren Snapshot
 - **AND** behandelt er die leere Seite nicht als unbekannten oder dauerhaft partiellen Zustand
 
-#### Scenario: Paginierte Quelle erreicht die Schutzgrenze
+#### Scenario: Paginierte Standortquelle erreicht 5.000 Einträge
 
 - **WHEN** nach 5.000 Einträgen die ursprüngliche Seiteninformation der Quelle eine weitere Seite anzeigt
-- **THEN** beendet der Host diesen Typ als unvollständig mit dem Grund der erreichten Abgleichgrenze und lässt vorhandene Projektionszeilen außerhalb des gelesenen Ausschnitts bestehen
+- **THEN** setzt der Host den paginierten Slim- oder Tourenabgleich bei nachweisbarem Seitenfortschritt fort
+- **AND** bei fehlendem Fortschritt oder Erreichen der Legacy-Grenze bleibt der Lauf unvollständig und vorhandene Zeilen bleiben erhalten
 - **AND** bei genau 5.000 gültigen Einträgen mit nachgewiesenem Quellenende darf der führende Lauf vollständig abschließen
 - **AND** bleibt die Gesamtauswahl bei einem unvollständigen Lauf oder bei erreichter Auswahlgrenze gesperrt
 

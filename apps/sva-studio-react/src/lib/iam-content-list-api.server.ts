@@ -1,3 +1,4 @@
+import { readContentMapQuery } from './iam-content-map.server.js';
 import {
   authorizeInstancePermissionForUser,
   ensureFeature,
@@ -84,7 +85,12 @@ const handleProjectedContentList = async (request: Request): Promise<Response> =
 
     try {
       const query = readContentListQuery(request);
-      return new URL(request.url).searchParams.get('selection') === 'all'
+      const params = new URL(request.url).searchParams;
+      if (params.get('view') === 'map') {
+        if (params.has('selection')) throw new InvalidContentListQueryError();
+        return await listProjectedContents(ctx, query, undefined, readContentMapQuery(params));
+      }
+      return params.get('selection') === 'all'
         ? await listProjectedContents(ctx, query, 'all')
         : await listProjectedContents(ctx, query);
     } catch (error) {

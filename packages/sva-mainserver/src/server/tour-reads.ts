@@ -1,3 +1,4 @@
+import { geoLocationSchema } from './service-internals/mappers-shared-schemas.js';
 import { z } from 'zod';
 
 import type { SvaMainserverConnectionInput, SvaMainserverListQuery } from '../types.js';
@@ -6,6 +7,8 @@ import { toListResult, toSvaMainserverError } from './service-internals/shared.j
 
 const summaryFields = `
   id name active visible lengthKm updatedAt createdAt
+  addresses { geoLocation { latitude longitude } }
+  location { geoLocation { latitude longitude } }
   categories { id name }
   dataProvider { id name }
 `;
@@ -37,7 +40,10 @@ export const tourStopLinksDocument = `
 `;
 
 const namedRecord = z.object({ id: z.string().min(1), name: z.string().nullish() });
+const place = z.object({ geoLocation: geoLocationSchema.nullish() }).nullish();
 const tourSummary = namedRecord.extend({
+  addresses: z.array(place).nullish(),
+  location: place,
   active: z.boolean().nullish(),
   visible: z.boolean().nullish(),
   lengthKm: z.number().int().nullish(),

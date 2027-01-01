@@ -11,7 +11,10 @@ import type { SvaMainserverProjectionListItem } from '@sva/sva-mainserver';
 import { createSdkLogger } from '@sva/server-runtime';
 import { listSvaMainserverProjection } from '@sva/sva-mainserver/server';
 
-import { createListErrorResponse } from './iam-content-list-api.shared.js';
+import {
+  createListErrorResponse,
+  MAINSERVER_PROJECTION_ITEM_LIMIT,
+} from './iam-content-list-api.shared.js';
 import type {
   ContentProjectionSyncTarget,
   MainserverProjectionRowInput,
@@ -191,6 +194,7 @@ const mapSlimProjectionRow = (
   ),
   credentialSource,
   payload: {
+    ...(item.mapPosition ? { mapPosition: item.mapPosition } : {}),
     ...(item.jobList ? { jobList: item.jobList } : {}),
     ...(item.constructionSiteList ? { constructionSiteList: item.constructionSiteList } : {}),
     ...(item.languageCode ? { languageCode: item.languageCode } : {}),
@@ -319,3 +323,37 @@ export const buildProjectionTargets = async (
       )
     : targets;
 };
+
+export function selectProjectionPage(
+  type: string,
+  result: MainserverProjectionLoadedPage,
+  query: { page: number; pageSize: number },
+  loaded: number,
+  seen: Set<string>,
+  priorOffset = 0
+) {
+  const legacy =
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE === 'legacy' && type !== 'tours.tour';
+  const bounded = legacy || type === 'static-pages.page' || type === 'surveys.survey';
+  const remaining = MAINSERVER_PROJECTION_ITEM_LIMIT - loaded;
+  const truncated =
+    bounded &&
+    (result.rows.length > remaining ||
+      (result.hasNextPage &&
+        (result.rows.length === remaining ||
+          query.page * query.pageSize >= MAINSERVER_PROJECTION_ITEM_LIMIT)));
+  if (!bounded) {
+    const offset = result.nextGenericItemScanOffset;
+    if (offset !== undefined && offset <= priorOffset)
+      throw new Error('Invalid projection continuation');
+    if (result.rows.length && result.rows.every((row) => seen.has(row.sourceEntityId)))
+      throw new Error('Repeated projection page');
+    for (const row of result.rows) seen.add(row.sourceEntityId);
+  }
+  return {
+    data: bounded ? result.rows.slice(0, remaining) : [...result.rows],
+    truncated,
+    hasNextPage: result.hasNextPage && !truncated,
+    nextPage: result.nextPage,
+  };
+}

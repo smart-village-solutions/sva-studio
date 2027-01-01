@@ -1,7 +1,8 @@
 import { contentENErrors } from './content.errors.partial.resources.js';
 
-import { contentENSync } from './content.sync.partial.resources.js';
+import { contentENList, contentENSync } from './content.sync.partial.resources.js';
 export const contentENResources = {
+  ...contentENList,
   leaveGuard: {
     save: 'Save and continue',
     sessionRecovery:
@@ -32,16 +33,6 @@ export const contentENResources = {
     languageCodeLabel: 'Language code',
     statusLabel: 'Status',
     statusAll: 'All statuses',
-  },
-  pagination: {
-    ariaLabel: 'Content pages',
-    previous: 'Previous',
-    next: 'Next',
-    pageLabel: 'Page {{page}} of {{total}}',
-    resultsLabel: '{{start}}–{{end}} of {{total}} content items',
-    partialPageLabel: 'Local page {{page}}',
-    partialResultsLabel: 'Locally available content {{start}}–{{end}} of currently {{total}}',
-    pageSizeLabel: 'Page size',
   },
   actions: {
     create: 'New content',

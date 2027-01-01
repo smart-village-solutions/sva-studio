@@ -12,7 +12,7 @@ import {
   createStudioDataTableLabels,
   createStudioDataTableSortingLabels,
 } from '../../components/studio-data-table-labels';
-import { Input } from '../../components/ui/input';
+import React from 'react';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select';
 import { useContents } from '../../hooks/use-contents';
@@ -25,13 +25,9 @@ import {
   ContentListTransferResult,
 } from './-content-list-transfer-controls';
 import { useContentListTransfer } from './-content-list-transfer-state';
-import { ContentCategoryFilter } from './-content-category-filter';
-import { ContentTypeFilters } from './-content-type-filters';
+import { ContentListFilters } from './-content-type-filters';
 import {
   contentPagination,
-  normalizeLanguageFilter,
-  normalizeStatusFilter,
-  normalizeTypeFilter,
   serializeRouteState,
   type ContentListRouteState,
 } from './-content-list-route-state';
@@ -94,71 +90,64 @@ const ContentPaginationNav = ({
   );
 };
 
-const ContentListFilters = ({
+const ContentMap = React.lazy(() => import('./-content-map'));
+
+export function ContentViews({
   routeState,
   readableContentTypes,
   navigateSearch,
-}: Readonly<{
-  routeState: ContentListRouteState;
-  readableContentTypes: readonly (typeof studioContentTypes)[number][];
-  navigateSearch: (next: Partial<ContentListRouteState>) => void;
-}>) => (
-  <>
-    <ContentCategoryFilter
-      value={routeState.categoryId}
-      onChange={(categoryId) => navigateSearch({ categoryId, page: 1 })}
-    />
-    <ContentTypeFilters
-      contentTypes={readableContentTypes}
-      selectedType={routeState.type}
-      onTypeChange={(type) => navigateSearch({ type: normalizeTypeFilter(type), page: 1 })}
-    />
-    {routeState.type === 'vouchers.voucher' && routeState.poiId ? (
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => navigateSearch({ poiId: undefined, page: 1 })}
-      >
-        {t('content.filters.clearVoucherLocation')}
-      </Button>
-    ) : null}
-    {routeState.type === 'faq.faq' ? (
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="content-faq-language-filter">
-          {t('content.filters.languageCodeLabel')}
-        </Label>
-        <Input
-          id="content-faq-language-filter"
-          className="w-28 max-w-full"
-          value={routeState.languageCode ?? ''}
-          onChange={(event) =>
-            navigateSearch({
-              languageCode: normalizeLanguageFilter(event.currentTarget.value),
-              page: 1,
-            })
-          }
-        />
+  contentListEnabled,
+  contentListQuery,
+  children,
+}: React.ComponentProps<typeof ContentListFilters> & {
+  contentListEnabled: boolean;
+  contentListQuery: IamContentListQuery;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div role="group" aria-label={t('content.map.view')} className="flex gap-1">
+        <Button
+          variant={routeState.view ? 'secondary' : 'primary'}
+          aria-pressed={!routeState.view}
+          onClick={() => navigateSearch({ view: undefined })}
+        >
+          {t('content.map.table')}
+        </Button>
+        <Button
+          variant={routeState.view ? 'primary' : 'secondary'}
+          aria-pressed={Boolean(routeState.view)}
+          onClick={() => navigateSearch({ view: 'map' })}
+        >
+          {t('content.map.map')}
+        </Button>
       </div>
-    ) : null}
-    <div className="flex flex-col gap-1">
-      <Label htmlFor="content-status-filter">{t('content.filters.statusLabel')}</Label>
-      <Select
-        id="content-status-filter"
-        value={routeState.status}
-        onChange={(event) =>
-          navigateSearch({ status: normalizeStatusFilter(event.target.value), page: 1 })
-        }
-      >
-        <option value="all">{t('content.filters.statusAll')}</option>
-        <option value="draft">{t('content.status.draft')}</option>
-        <option value="in_review">{t('content.status.inReview')}</option>
-        <option value="approved">{t('content.status.approved')}</option>
-        <option value="published">{t('content.status.published')}</option>
-        <option value="archived">{t('content.status.archived')}</option>
-      </Select>
-    </div>
-  </>
-);
+      {routeState.view ? (
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            <ContentListFilters
+              routeState={routeState}
+              readableContentTypes={readableContentTypes}
+              navigateSearch={navigateSearch}
+            />
+          </div>
+          {contentListEnabled && (
+            <React.Suspense fallback={<p role="status">{t('content.map.loading')}</p>}>
+              <ContentMap
+                key={JSON.stringify(contentListQuery)}
+                query={contentListQuery}
+                types={readableContentTypes}
+                routeState={routeState}
+              />
+            </React.Suspense>
+          )}
+        </>
+      ) : (
+        children
+      )}
+    </>
+  );
+}
 
 const ContentListFooter = ({
   pagination,

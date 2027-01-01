@@ -411,6 +411,45 @@ describe('content mutations', () => {
     );
   });
 
+  it('requires an organization and a draft when creating a station', async () => {
+    const request = new Request('https://studio.test/api/v1/iam/contents');
+    const station = { contentType: 'measurement-stations.station', title: 'Park' };
+    state.parseCreateRequestMock.mockResolvedValueOnce({
+      parsedData: { ...station, status: 'published' },
+    });
+    expect((await createContentResponse(request, actor)).status).toBe(400);
+    state.parseCreateRequestMock.mockResolvedValueOnce({
+      parsedData: { ...station, status: 'draft' },
+    });
+    const personal = { ...actor, activeOrganizationId: undefined };
+    expect((await createContentResponse(request, personal)).status).toBe(400);
+    expect(state.createContentMock).not.toHaveBeenCalled();
+  });
+
+  it('locks station updates to the active organization, editor fields and exact revision', async () => {
+    const url = 'https://studio.test/api/v1/iam/contents/content-1';
+    const request = new Request(url, { headers: { 'If-Match': '"first"' } });
+    state.loadContentByIdMock.mockResolvedValue({
+      id: 'content-1',
+      contentType: 'measurement-stations.station',
+      organizationId: actor.activeOrganizationId,
+    });
+    expect(
+      (await updateContentResponse(request, { ...actor, activeOrganizationId: 'other' })).status
+    ).toBe(409);
+    state.parseRequestBodyMock.mockResolvedValueOnce({ ok: true, data: { status: 'published' } });
+    expect((await updateContentResponse(request, actor)).status).toBe(409);
+    expect((await updateContentResponse(new Request(url), actor)).status).toBe(409);
+    expect(state.updateContentMock).not.toHaveBeenCalled();
+    const { ContentRevisionConflict } = await import('./repository.js');
+    state.updateContentMock.mockRejectedValueOnce(new ContentRevisionConflict());
+    expect((await updateContentResponse(request, actor)).status).toBe(409);
+    expect((await updateContentResponse(request, actor)).status).toBe(200);
+    expect(state.updateContentMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedRevision: 'first' })
+    );
+  });
+
   it('handles update request validation, authorization and success paths', async () => {
     const csrfResponse = new Response('csrf', { status: 403 });
     state.validateCsrfMock.mockReturnValueOnce(csrfResponse);

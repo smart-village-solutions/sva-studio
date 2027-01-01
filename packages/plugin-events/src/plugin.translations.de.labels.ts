@@ -1,3 +1,10 @@
+const editor = {
+  createTitle: 'Veranstaltung anlegen',
+  createDescription: 'Erstellen Sie einen neuen Veranstaltungseintrag.',
+  editTitle: 'Veranstaltung bearbeiten',
+  editDescription: 'Aktualisieren oder löschen Sie den Veranstaltungseintrag.',
+} as const;
+
 export const eventsDELabels = {
   pagination: {
     ariaLabel: 'Seitennavigation der Veranstaltungen',
@@ -28,19 +35,8 @@ export const eventsDELabels = {
     appConfigurationUpdate: 'Event-Einstellungen der App bearbeiten',
   },
   list: { title: 'Veranstaltungen', description: 'Veranstaltungen aus dem Mainserver bearbeiten.' },
-  detail: {
-    readTitle: 'Veranstaltung ansehen',
-    createTitle: 'Veranstaltung anlegen',
-    createDescription: 'Erstellen Sie einen neuen Veranstaltungseintrag.',
-    editTitle: 'Veranstaltung bearbeiten',
-    editDescription: 'Aktualisieren oder löschen Sie den Veranstaltungseintrag.',
-  },
-  editor: {
-    createTitle: 'Veranstaltung anlegen',
-    createDescription: 'Erstellen Sie einen neuen Veranstaltungseintrag.',
-    editTitle: 'Veranstaltung bearbeiten',
-    editDescription: 'Aktualisieren oder löschen Sie den Veranstaltungseintrag.',
-  },
+  detail: { readTitle: 'Veranstaltung ansehen', ...editor },
+  editor,
   principal: {
     createAs: 'Erstellen als',
     actAs: 'Handeln als',

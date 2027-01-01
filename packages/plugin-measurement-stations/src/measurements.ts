@@ -49,10 +49,13 @@ export function toPublicSite(title: string, payload: unknown): PublicSite {
     Bildtext: s.photoAlt ?? '',
   });
 }
-export function readPublicSite(a: Record<string, unknown>) {
-  const result = baseline.safeParse(
-    Object.fromEntries(Object.keys(publicSite.shape).map((k) => [k, a[k] ?? '']))
-  );
+export function readPublicSite(a: Record<string, unknown>, source: 'device' | 'export' = 'export') {
+  const result =
+    source === 'device'
+      ? baseline.safeParse(
+          Object.fromEntries(Object.keys(publicSite.shape).map((k) => [k, a[k] ?? '']))
+        )
+      : publicSite.strip().safeParse(a);
   return result.success ? result.data : undefined;
 }
 const measurement = z.strictObject({

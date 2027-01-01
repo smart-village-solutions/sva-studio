@@ -152,6 +152,11 @@ it('validates compressed and plain map caches before reporting visibility', asyn
     timestamp: 123,
   });
   expect(await host.mapState(scope)).toEqual({ url: origin, count: 1, timestamp: 123 });
+  const editorial = toPublicSite('Park', { network: 'Pilot', description: 'Demo', latitude: 52, longitude: 12 });
+  io.transport.mockResolvedValueOnce(Response.json({
+    ...cache, devices: [{id: snapshot.id, attributes: {map: true, ...editorial, Bodenart: 'Ss'}}],
+  }));
+  expect(await host.mapState(scope, snapshot.id)).toMatchObject({editorial,visible:true});
   for (const data of [
     {},
     { ...cache, deviceCount: 0 },

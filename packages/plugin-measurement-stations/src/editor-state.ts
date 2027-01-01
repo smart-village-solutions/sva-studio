@@ -173,9 +173,7 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
     setRecord,
     setForm,
     pending,
-    setPartial,
     setTab,
-    setPending,
   } = formState;
   async function save() {
     if (open || !writable || !dirty || refreshing || saving.current) return;
@@ -203,11 +201,11 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
         try {
           await bind(saved, pending.id);
         } catch {
-          setPartial(true);
+          formState.setPartial(true);
           setTab('sensors');
           return;
         } finally {
-          setPending(undefined);
+          formState.setPending(undefined);
           setRefreshing(false);
         }
       }

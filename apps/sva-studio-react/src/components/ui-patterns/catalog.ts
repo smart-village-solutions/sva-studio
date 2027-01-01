@@ -1,6 +1,5 @@
 import type { routePaths } from '@sva/routing';
 import type * as SharedUi from '@sva/studio-ui-react';
-
 export const patternsPath: typeof routePaths.ui.uiPatterns = '/ui-patterns';
 
 export const groups = [

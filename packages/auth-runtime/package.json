@@ -65,7 +65,7 @@
     "graphile-worker": "^0.16.6",
     "ioredis": "^5.10.1",
     "jose": "^6.2.12",
-    "openid-client": "^6.8.4",
+    "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "postcss": "^8.5.23",
     "sanitize-html": "^2.18.2",

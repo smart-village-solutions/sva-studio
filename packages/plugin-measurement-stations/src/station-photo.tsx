@@ -6,8 +6,13 @@ import {
   createContentMediaUsageLabels,
   useContentMediaPicker,
 } from '@sva/studio-ui-react';
+import { site } from './measurements.js';
 import type { EditorState } from './editor-state.js';
 import { useStationMap } from './network.js';
+
+const altText = site.shape.photoAlt.unwrap().min(1);
+const invalidAlt = (photo: string, value: string) =>
+  Boolean(photo) && !altText.safeParse(value).success;
 
 const extensions = new Map([
   ['image/jpeg', 'jpg'],
@@ -101,9 +106,7 @@ export function StationPhoto({ editor }: { editor: EditorState }) {
         onOpenLibrary={media.picker.openLibrary}
         onAddManual={media.picker.openLibrary}
       />
-      {photo && (!photoAlt.trim() || photoAlt.trim().length > 180) && (
-        <p role="alert">{pt('invalidAlt')}</p>
-      )}
+      {invalidAlt(photo, photoAlt) && <p role="alert">{pt('invalidAlt')}</p>}
       <ContentMediaPickerOverlay media={{ ...media, assets }} translate={pt} />
     </>
   );

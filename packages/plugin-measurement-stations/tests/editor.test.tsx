@@ -93,6 +93,13 @@ it('previews the depth before submitting one explicit soil change', () => {
   expect(apply).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /applySoil/ }));
   expect(apply).toHaveBeenCalledWith({ field: 'Bodenart_30cm', expected: 'Ss', target: 'Sl3' });
+  const deep = {
+    ...item,
+    values: item.values.map((v) => ({ ...v, depth: 80, channel: 'Bodenfeuchte_80cm' })),
+  };
+  rerender(<Profile item={deep} apply={apply} />);
+  fireEvent.change(screen.getByLabelText(/soil.*80/), { target: { value: 'Sl3' } });
+  expect(screen.queryByRole('button', { name: /applySoil/ })).toBeNull();
   rerender(<Profile item={item} />);
   expect(screen.queryByRole('button', { name: /applySoil/ })).toBeNull();
 });

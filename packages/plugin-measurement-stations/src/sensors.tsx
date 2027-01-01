@@ -130,6 +130,7 @@ export function Profile({
                 {pt('capacity')} · {percent(v.soil)} → {percent(code)}
               </p>
               {apply &&
+                [10, 30, 60].includes(v.depth ?? 0) &&
                 code &&
                 initialSoil &&
                 code !== initialSoil &&

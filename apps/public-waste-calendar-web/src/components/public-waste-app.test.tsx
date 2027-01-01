@@ -781,6 +781,8 @@ describe('PublicWasteApp', () => {
   });
 
   it('opens a pickup detail dialog and keeps the global actions outside the dialog', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-18T12:00:00Z'));
     renderCompletePublicWasteApp({
       calendarModel: createPublicWasteCalendarModelFixture({
         listEntries: [
